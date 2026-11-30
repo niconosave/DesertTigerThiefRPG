@@ -471,9 +471,19 @@ pub(crate) struct CatalogoPresentacion {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ArteLugar {
     grafico: GraficoRetrato,
+    compacto: Option<GraficoRetrato>,
 }
 
 impl ArteLugar {
+    pub fn grafico_para_ancho(&self, ancho: usize) -> &GraficoRetrato {
+        if ancho < self.grafico.ancho()
+            && let Some(compacto) = &self.compacto
+        {
+            return compacto;
+        }
+        &self.grafico
+    }
+
     pub fn ancho(&self) -> usize {
         self.grafico.ancho()
     }
@@ -1009,6 +1019,8 @@ struct ArteLugarDto {
     #[serde(default)]
     paleta: PaletaRetratoDto,
     base: GraficoRetratoDto,
+    #[serde(default)]
+    compacto: Option<GraficoRetratoDto>,
 }
 
 #[derive(Deserialize)]
@@ -2845,7 +2857,19 @@ fn validar_arte_lugar(
     };
     let paleta = validar_paleta_grafico(dto.paleta, &error)?;
     let grafico = validar_grafico_retrato(dto.base, &paleta, &error, "base")?;
-    Ok(ArteLugar { grafico })
+    let compacto = dto
+        .compacto
+        .map(|dto| validar_grafico_retrato(dto, &paleta, &error, "compacto"))
+        .transpose()?;
+    if compacto
+        .as_ref()
+        .is_some_and(|c| c.ancho() >= grafico.ancho())
+    {
+        return Err(error(
+            "el gráfico compacto debe ser más angosto que la base".to_owned(),
+        ));
+    }
+    Ok(ArteLugar { grafico, compacto })
 }
 
 fn validar_retrato(
