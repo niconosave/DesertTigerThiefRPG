@@ -1586,22 +1586,31 @@ impl Interfaz {
         {
             return None;
         }
+        let arte_en = |id| {
+            self.ultima_vista_mundo
+                .lugares
+                .iter()
+                .find(|lugar| lugar.id == id)?
+                .arte
+                .as_ref()
+        };
         let id = match &self.vista {
             VistaSesion::Encuentro(_) => return None,
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => v.lugar,
             VistaSesion::Disponible(_)
             | VistaSesion::EsperandoOrdenes(_)
             | VistaSesion::ProcesandoCierre { .. } => self.ultima_vista_mundo.lugar_jugador,
-            VistaSesion::PresentandoAccion(v) => v.progreso.lugar_paisaje,
-            VistaSesion::EsperandoDecision(v) => v.progreso.lugar_paisaje,
+            VistaSesion::PresentandoAccion(v) => {
+                return arte_en(v.progreso.lugar_confirmado)
+                    .or_else(|| arte_en(v.progreso.lugar_paisaje));
+            }
+            VistaSesion::EsperandoDecision(v) => {
+                return arte_en(v.progreso.lugar_confirmado)
+                    .or_else(|| arte_en(v.progreso.lugar_paisaje));
+            }
             VistaSesion::Acampando(_) | VistaSesion::Fatal(_) => return None,
         };
-        self.ultima_vista_mundo
-            .lugares
-            .iter()
-            .find(|l| l.id == id)?
-            .arte
-            .as_ref()
+        arte_en(id)
     }
 
     fn objetivo_camara(&self, mundo: &VistaMundo) -> desert_tiger_app::CoordenadaMapa {
@@ -4327,6 +4336,18 @@ mod pruebas {
         )"#,
         )
         .unwrap();
+        for nombre in ["bandido", "sirviente"] {
+            let ruta = destino.join("actors").join(format!("{nombre}.ron"));
+            let original = fs::read_to_string(&ruta).unwrap();
+            fs::write(
+                ruta,
+                original.replace(
+                    "ubicacion_inicial: EnLugar(\"costa_ambar\")",
+                    "ubicacion_inicial: EnLugar(\"zona_arida\")",
+                ),
+            )
+            .unwrap();
+        }
         if let Some(arte) = arte {
             let ruta = destino.join("places/zona_arida.ron");
             let original = fs::read_to_string(&ruta).unwrap();
@@ -4481,6 +4502,15 @@ mod pruebas {
             .arte = None;
         assert!(i.arte_lugar_visible().is_none());
         assert!(render(&i, 80, 24).content.iter().all(|c| c.symbol() != "#"));
+
+        i.ultima_vista_mundo
+            .lugares
+            .iter_mut()
+            .find(|l| l.id == destino)
+            .unwrap()
+            .arte = Some(arte.clone());
+        assert_eq!(i.arte_lugar_visible(), Some(&arte));
+        assert!(render(&i, 80, 24).content.iter().any(|c| c.symbol() == "#"));
 
         let oculto = i
             .ultima_vista_mundo
