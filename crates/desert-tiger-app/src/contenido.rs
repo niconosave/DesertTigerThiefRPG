@@ -109,6 +109,8 @@ pub struct EstiloCeldaRetrato {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ColorRetrato {
+    Reset,
+    Rgb(u8, u8, u8),
     Negro,
     Rojo,
     Verde,
@@ -2781,7 +2783,11 @@ fn validar_paleta_grafico(
 ) -> Result<BTreeMap<char, EstiloCeldaRetrato>, ErrorContenido> {
     let mut paleta = BTreeMap::new();
     for (codigo, estilo) in dto.0 {
-        if !codigo.is_ascii_graphic() || matches!(codigo, '\'' | '"' | '\\') {
+        if codigo.is_whitespace()
+            || codigo.is_control()
+            || codigo.width() != Some(1)
+            || matches!(codigo, '\'' | '"' | '\\')
+        {
             return Err(error(format!(
                 "clave de paleta de retrato no admitida: {}",
                 codigo.escape_default()
@@ -2797,7 +2803,11 @@ fn validar_paleta_grafico(
             .fondo
             .as_deref()
             .map(|texto| {
-                color_retrato(texto).ok_or_else(|| {
+                let color = match texto {
+                    "reset" => Some(ColorRetrato::Reset),
+                    _ => color_retrato(texto),
+                };
+                color.ok_or_else(|| {
                     error(format!(
                         "color de fondo de retrato desconocido: {}",
                         sanear(texto)
@@ -3001,6 +3011,16 @@ fn validar_grafico_retrato(
 }
 
 fn color_retrato(texto: &str) -> Option<ColorRetrato> {
+    if let Some(hex) = texto.strip_prefix('#') {
+        if hex.len() != 6 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return None;
+        }
+        return Some(ColorRetrato::Rgb(
+            u8::from_str_radix(&hex[..2], 16).ok()?,
+            u8::from_str_radix(&hex[2..4], 16).ok()?,
+            u8::from_str_radix(&hex[4..], 16).ok()?,
+        ));
+    }
     match texto {
         "negro" => Some(ColorRetrato::Negro),
         "rojo" => Some(ColorRetrato::Rojo),

@@ -760,3 +760,6 @@ comparan ese estado sin repetir búsquedas ni mutar cachés desde una consulta.
 Un cambio que invalide el certificado se rechaza atómicamente; no se aplica una
 conclusión obsoleta. Esto evita repetir el cálculo en presentación y cierre sin
 renunciar a comprobar que el acceso y las personas siguen siendo los mismos.
+
+La [revisión de la base](revision-base-encuentros-2026-11-24.md#ajuste-pendiente-de-responsabilidades-entre-sistemas)
+registra el ajuste futuro de autoridad entre planes, comportamientos y resolución.

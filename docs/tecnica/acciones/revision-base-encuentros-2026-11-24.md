@@ -147,3 +147,52 @@ de una salida: que una ficha espere no bloquea al grupo si otras progresan.
 No se ejecutó la batería global. Esta resolución se limita a los cuatro hallazgos;
 no afirma una auditoría exhaustiva de cada cláusula ni incluye preparación de
 equipo, sigilo, nuevas maniobras o autoría de planes desde Lua.
+
+## Ajuste pendiente de responsabilidades entre sistemas
+
+La primera entrega ya permite atacar, rescatar y robar. Esta revisión registra
+un arreglo posterior de la dirección y la resolución para consolidar esa base
+antes de ampliar el repertorio de comportamientos.
+
+Hoy `coordinar_planes` asigna un plan y un rol a cada ficha. Luego `elegir`
+vuelve a buscar el plan por prioridad y vuelve a decidir si corresponde
+evacuar, por ejemplo a partir de la posesión del botín. Además, el resolutor
+deduce parte del cometido y del motivo de bloqueo a partir de la acción
+elegida. Esto reparte una misma decisión entre varios lugares y hace que
+una espera sea ambigua.
+
+El arreglo debe seguir este orden en cada pulso:
+
+1. La acción general prepara el escenario, el objetivo y el plan inicial.
+2. El coordinador lee el estado confirmado y determina una sola dirección
+   efectiva por ficha según prioridades. El plan decide el propósito vigente
+   y asigna el cometido, el rol y el objetivo que correspondan. Si se obtiene
+   el botín, aquí se decide pasar a la salida.
+3. El comportamiento recibe esa asignación y consulta el espacio, el
+   conocimiento disponible y el estado de los participantes. Elige cómo
+   cumplir el cometido y propone una acción particular. Una reacción local,
+   como defenderse durante la salida, sigue al servicio del cometido
+   asignado. El comportamiento distingue una espera deliberada de un
+   impedimento y comunica la causa concreta cuando la conoce.
+4. Un solo resolutor arbitra las propuestas simultáneas con las reglas de
+   movimiento, combate, interacción y extracción. Las reglas pueden vivir en
+   módulos distintos. La decisión sobre orden, interferencias y confirmación
+   del pulso permanece en el resolutor.
+5. Los resultados confirmados alimentan la memoria de planes y comportamientos
+   y el registro de sucesos. La memoria aporta hechos a la próxima decisión
+   del coordinador. La presentación y los consumidores del registro leen
+   esos hechos. Al concluir, la sesión aplica al mundo el resultado validado.
+
+La primera prioridad del arreglo es que tanto la elección de la acción como
+su atribución en la memoria usen la misma asignación efectiva. Después se
+distinguirá la espera intencional del bloqueo para que aguardar una señal
+pueda durar lo previsto sin disparar una falsa falta de ruta. El límite de
+dirección seguirá protegiendo el trabajo interno del pulso. La detección de
+falta de progreso deberá distinguir una espera con condición de salida de
+un atasco. Las reglas del resolutor se extraerán cuando un cambio concreto
+justifique separarlas.
+
+Para verificar el arreglo bastará cubrir el cambio de propósito al tomar
+el botín, la prioridad entre planes con participantes compartidos y una
+espera deliberada frente a un bloqueo real, junto con regresiones acotadas
+de ataque, rescate y robo.

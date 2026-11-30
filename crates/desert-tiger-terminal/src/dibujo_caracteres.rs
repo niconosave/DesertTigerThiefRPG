@@ -36,7 +36,9 @@ pub(crate) fn dibujar_celdas(
         let fila = (py - y) as usize;
         for px in left..right {
             let celda = &celdas[fila * ancho + (px - x) as usize];
-            if celda.glifo == ' ' {
+            if celda.glifo == ' '
+                && celda.estilo.and_then(|estilo| estilo.fondo) != Some(ColorRetrato::Reset)
+            {
                 continue;
             }
             let estilo = celda
@@ -66,6 +68,8 @@ fn estilo_retrato(estilo: EstiloCeldaRetrato) -> Style {
 
 pub(crate) fn color_retrato(color: ColorRetrato) -> Color {
     match color {
+        ColorRetrato::Reset => Color::Reset,
+        ColorRetrato::Rgb(r, g, b) => Color::Rgb(r, g, b),
         ColorRetrato::Negro => Color::Black,
         ColorRetrato::Rojo => Color::Red,
         ColorRetrato::Verde => Color::Green,
@@ -120,8 +124,16 @@ mod pruebas {
                 glifo: 'y',
                 estilo: estilo(Some(ColorRetrato::Negro)),
             },
+            CeldaRetrato {
+                glifo: ' ',
+                estilo: estilo(Some(ColorRetrato::Reset)),
+            },
+            CeldaRetrato {
+                glifo: 'o',
+                estilo: estilo(Some(ColorRetrato::Reset)),
+            },
         ];
-        let mut t = Terminal::new(TestBackend::new(3, 1)).unwrap();
+        let mut t = Terminal::new(TestBackend::new(5, 1)).unwrap();
         t.draw(|f| {
             for c in &mut f.buffer_mut().content {
                 c.set_char('?').set_style(
@@ -131,7 +143,7 @@ mod pruebas {
                         .add_modifier(Modifier::BOLD | Modifier::DIM),
                 );
             }
-            dibujar_celdas(f, Rect::new(0, 0, 3, 1), 0, 0, 3, &celdas, &recursos());
+            dibujar_celdas(f, Rect::new(0, 0, 5, 1), 0, 0, 5, &celdas, &recursos());
         })
         .unwrap();
         let b = t.backend().buffer();
@@ -143,6 +155,10 @@ mod pruebas {
         assert_eq!(b[(1, 0)].bg, Color::Blue);
         assert_eq!(b[(1, 0)].modifier, Modifier::BOLD | Modifier::DIM);
         assert_eq!(b[(2, 0)].bg, NEGRO_PURO);
+        assert_eq!(b[(3, 0)].symbol(), " ");
+        assert_eq!(b[(3, 0)].bg, Color::Reset);
+        assert_eq!(b[(4, 0)].symbol(), "o");
+        assert_eq!(b[(4, 0)].bg, Color::Reset);
     }
 
     #[test]

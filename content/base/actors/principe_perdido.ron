@@ -13,6 +13,9 @@
     retrato: Some((
         paleta: {
             '0': (frente: "gris", fondo: None),
+            'H': (frente: "magentaClaro", fondo: Some("reset")),
+            'I': (frente: "negro", fondo: Some("reset")),
+            'J': (frente: "cian", fondo: Some("reset")),
             '1': (frente: "gris", fondo: None),
             '2': (frente: "blanco", fondo: None),
             '3': (frente: "grisOscuro", fondo: None),
@@ -55,7 +58,7 @@
 000000001G22222121000000
 0000001G222222F321000000
 00000031222GGF4413000000
-00000003111745C650000000
+0000000311174IJ650000000
 000000000777666666000000
 000000000777666600000000
 000000000777777100000000
@@ -76,7 +79,7 @@
 "#,
                     estilos: Some(r#"
 1344
-4BB6
+4HH6
 6666
 66E6
 "#),
@@ -90,7 +93,7 @@
 "#,
                     estilos: Some(r#"
 13D413
-4AC650
+4IJ650
 666666
 666600
 "#),
@@ -104,7 +107,7 @@
 "#,
                     estilos: Some(r#"
 13D413
-4AC650
+4IJ650
 666666
 66E600
 "#),
@@ -118,7 +121,7 @@
 "#,
                     estilos: Some(r#"
 134413
-4AC650
+4IJ650
 666666
 66E600
 "#),
@@ -134,7 +137,7 @@
 ▀▀
 "#,
                 estilos: Some(r#"
-BB
+HH
 "#),
             ),
         )),

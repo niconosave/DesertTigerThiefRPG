@@ -8,6 +8,8 @@
     retrato: Some((
         paleta: {
             '0': (frente: "gris", fondo: None),
+            'H': (frente: "magentaClaro", fondo: Some("reset")),
+            'I': (frente: "grisOscuro", fondo: Some("reset")),
             '1': (frente: "gris", fondo: None),
             '2': (frente: "azul", fondo: None),
             '3': (frente: "cian", fondo: None),
@@ -43,7 +45,7 @@
 1122323324332
 1123233323223
 0123233355223
-0002555885558
+0002555II5558
 0002255555001
 0002255521000
 1116777776110
@@ -64,7 +66,7 @@
 ▄▄
 "#,
                 estilos: Some(r#"
-55
+HH
 "#),
             ),
         )),
