@@ -2,98 +2,85 @@
     clave: "mercader",
     nombre: "Mercader",
     biografia: "Un mercader de ropas coloridas y gran bigote.",
-    ubicacion_inicial: EnLugar("zona_arida"),
+    ubicacion_inicial: EnLugar("costa_ambar"),
     caracteristicas: [],
     relaciones: [],
     retrato: Some((
         paleta: {
             '0': (frente: "gris", fondo: None),
-            'H': (frente: "amarilloClaro", fondo: Some("reset")),
-            'I': (frente: "negro", fondo: Some("reset")),
-            'J': (frente: "verdeClaro", fondo: Some("reset")),
-            'a': (frente: "blanco", fondo: None),
-            'b': (frente: "blanco", fondo: Some("amarillo")),
-            'c': (frente: "amarillo", fondo: None),
-            'd': (frente: "rojo", fondo: None),
-            'e': (frente: "rojoClaro", fondo: Some("rojo")),
-            'f': (frente: "blanco", fondo: Some("gris")),
-            'g': (frente: "amarillo", fondo: Some("magenta")),
-            'h': (frente: "magenta", fondo: Some("rojo")),
-            'i': (frente: "amarillo", fondo: Some("rojo")),
-            'j': (frente: "rojo", fondo: Some("amarillo")),
-            'k': (frente: "magenta", fondo: None),
-            'l': (frente: "rojo", fondo: Some("negro")),
-            'm': (frente: "rojo", fondo: Some("amarilloClaro")),
-            'n': (frente: "rojo", fondo: Some("magenta")),
-            'o': (frente: "negro", fondo: None),
-            'p': (frente: "negro", fondo: Some("amarillo")),
-            'q': (frente: "amarilloClaro", fondo: None),
-            'r': (frente: "amarilloClaro", fondo: Some("amarillo")),
-            's': (frente: "amarillo", fondo: Some("amarilloClaro")),
-            't': (frente: "amarilloClaro", fondo: Some("negro")),
-            'u': (frente: "negro", fondo: Some("amarilloClaro")),
-            'v': (frente: "blanco", fondo: Some("rojo")),
-            'w': (frente: "gris", fondo: Some("blanco")),
-            'x': (frente: "amarillo", fondo: Some("blanco")),
-            'y': (frente: "amarilloClaro", fondo: Some("gris")),
-            'z': (frente: "gris", fondo: Some("verde")),
-            'A': (frente: "verde", fondo: None),
-            'B': (frente: "amarillo", fondo: Some("verde")),
-            'C': (frente: "blanco", fondo: Some("verde")),
-            'D': (frente: "negro", fondo: Some("negro")),
-            'E': (frente: "verdeClaro", fondo: Some("negro")),
-            'F': (frente: "negro", fondo: Some("blanco")),
-            'G': (frente: "blanco", fondo: Some("negro")),
+            '1': (frente: "#a62c36", fondo: None),
+            '2': (frente: "#a62c36", fondo: Some("#ededda")),
+            '3': (frente: "#ededda", fondo: Some("#ededda")),
+            '4': (frente: "#ededda", fondo: Some("#a62c36")),
+            '5': (frente: "#a62c36", fondo: Some("#a62c36")),
+            '6': (frente: "#ededda", fondo: Some("#ffdd4a")),
+            '7': (frente: "#ededda", fondo: Some("#35619a")),
+            '8': (frente: "#a62c36", fondo: Some("#303337")),
+            '9': (frente: "#ededda", fondo: Some("#303337")),
+            'A': (frente: "#ededda", fondo: Some("#d6a400")),
+            'B': (frente: "#a62c36", fondo: Some("#d6a400")),
+            'C': (frente: "#ffdd4a", fondo: Some("#d6a400")),
+            'D': (frente: "#d6a400", fondo: Some("#303337")),
+            'E': (frente: "#d6a400", fondo: Some("#ffdd4a")),
+            'F': (frente: "#303337", fondo: Some("#303337")),
+            'G': (frente: "#d6a400", fondo: Some("#d6a400")),
+            'H': (frente: "#000000", fondo: Some("reset")),
+            'I': (frente: "#ffdd4a", fondo: Some("reset")),
+            'J': (frente: "#000000", fondo: Some("#d6a400")),
+            'K': (frente: "#ffdd4a", fondo: Some("#a62c36")),
+            'L': (frente: "#303337", fondo: Some("#d6a400")),
+            'M': (frente: "#303337", fondo: Some("#ededda")),
+            'N': (frente: "#d6a400", fondo: Some("#ededda")),
+            'O': (frente: "#303337", fondo: None),
+            'P': (frente: "#ededda", fondo: None),
+            'Q': (frente: "#653e73", fondo: None),
+            'R': (frente: "#653e73", fondo: Some("#653e73")),
+            'S': (frente: "#ffdd4a", fondo: Some("#ffdd4a")),
+            'T': (frente: "#303337", fondo: Some("#ffdd4a")),
+            'U': (frente: "#ffdd4a", fondo: Some("#653e73")),
+            'V': (frente: "#35619a", fondo: Some("#35619a")),
         },
         base: (
             arte: r#"
-   ▄███             
- ▄███▀█ ▄▄▀▀▀       
-▄█▀▀▀▀▀███▀▀▀▀▄     
-▀▀▄▀███▀█▀█████     
- ███▀█▀█▀▀▀▀▀▀▀     
-  ▀▀▀▀██▀██████▄    
-  ▄███▀█████(o██▄   
-   ████▀██████████  
-  ▄████▀██████▀▀▀█▀ 
-▄██▀▀▀▀▀▀▀███▀███   
-███████▀▀▀████▀▀▀█▄ 
-████████▀███▀████▀██
-▀█████▀██▀█▀▀▀██▀███
- ▀███████▀▀██▀▀█████
+                    
+                    
+                    
+                    
+    ▄▄▀▀▀▀▀▀▄▄      
+   ▀█▀█▀▀▀█▀▀▀█     
+   █▀▀▀▀▀▀▀▀▀▀▀     
+   █▀█████ )██▀▄    
+   █▀█▀█▀▀▀▀▀▀▀▀ ▄  
+   ███▀█▀▀█▀▀▀██▀▀  
+   ▀██▀█▀█▀██▀      
+  ▄███▀█▀▀▀▀███▄    
+ ▄████▀█▀▀█▀█████▄  
+ █████████████████  
 "#,
             estilos: Some(r#"
-000aaaa0000000000000
-0aaaabc0ddeee0000000
-aafbghidddjjiid00000
-ackhdddjciddddd00000
-0kddjcidlllmmmd00000
-00knlloopqqqqqqq0000
-00oooopqqqqqIJqqq000
-000ooocrqqqqqqqqqq00
-00aa0ocsqqqqootuuoo0
-kkkjvvwxyrqqquqqq000
-kkkcddaFfzccccrywad0
-kkkcddaaGAAcica0avdc
-kkkcddvaaFABjxaaCddc
-0kkcdddaafFAACCAAddc
+00000000000000000000
+00000000000000000000
+00000000000000000000
+00000000000000000000
+00001122222211000000
+00023452223467500000
+000589AB822BCD100000
+0005EFGFF3HIGGJ10000
+0005KFDGLMN9999O0O00
+00055GLFDA3MMMFFOO00
+00015FDGLFD33P000000
+00QRRSTFDNMTSRRQ0000
+0QRRRRUSTTSURRRRRQ00
+0RRRRRRVSSVRRRRRRR00
 "#),
         ),
-        rostro: Some((
-            origen: (x: 8, y: 5),
-            expresiones: {},
-        )),
         parpadeo: Some((
-            origen: (x: 12, y: 6),
+            origen: (x: 11, y: 7),
             intervalo_ms: 4500,
             duracion_ms: 250,
             ojo_cerrado: (
-                arte: r#"
-▀▀
-"#,
-                estilos: Some(r#"
-HH
-"#),
+                arte: "─",
+                estilos: Some("I"),
             ),
         )),
     )),
