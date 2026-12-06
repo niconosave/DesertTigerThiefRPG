@@ -236,6 +236,10 @@ pub enum Suceso {
         ficha: IdFicha,
         por: IdFicha,
     },
+    Soltado {
+        ficha: IdFicha,
+        por: IdFicha,
+    },
     ComportamientoIniciado {
         aliado: bool,
         tipo: TipoComportamiento,
@@ -364,7 +368,12 @@ pub struct Encuentro {
     /// Bandos en alerta en el perfil táctico.
     alerta: BTreeSet<bool>,
     /// Paso elegido para cada actor que avanza o espera en guardia.
-    pasos_guardia: BTreeMap<IdFicha, Posicion>,
+    /// Movimientos tácticos planificados para el pulso.
+    movimientos: BTreeMap<IdFicha, postura::Movimiento>,
+    /// El jugador ordenó cargar para romper un empate.
+    orden_carga: bool,
+    /// Distancia entre bandos y pulsos sin acortarla (empate).
+    medicion: postura::Medicion,
     pub desenlace: Option<Desenlace>,
     pub capturas: BTreeMap<IdFicha, IdFicha>,
     pub resultado: Option<ResultadoEncuentro>,
@@ -391,6 +400,8 @@ enum Intento {
     Mover(Posicion),
     Atacar(usize),
     Recoger(usize),
+    /// Dejar en el suelo a quien se carga.
+    Soltar,
     Liberar,
     TomarObjeto,
     Salir,
@@ -802,6 +813,18 @@ impl Encuentro {
         *self = candidato;
         Ok(())
     }
+    /// Compañeros del blanco `j` que también están en contacto con el atacante
+    /// `i` y podrían intervenir: capaces y sin nadie a cuestas.
+    pub(super) fn apoyo_en_defensa(&self, fichas: &[Ficha], j: usize, i: usize) -> i16 {
+        let apoyan = fichas.iter().filter(|k| {
+            k.id != fichas[j].id
+                && k.aliado == fichas[j].aliado
+                && k.puede_actuar()
+                && !fichas.iter().any(|c| c.transportado_por == Some(k.id))
+                && self.contacto(k.posicion, fichas[i].posicion)
+        });
+        i16::try_from(apoyan.count()).unwrap_or(i16::MAX)
+    }
     /// Resuelve los golpes del pulso desde la instantánea `antes`. Devuelve las
     /// fichas detenidas por una reacción, las que cedieron y las casillas
     /// reservadas por los ceses.
@@ -819,9 +842,17 @@ impl Encuentro {
         for ((i, j), reaccion) in golpes {
             let dado = (sortear(azar, 20)? + 1) as i16;
             let penalidad = if antes[i].golpes > 0 { 2 } else { 0 };
+            // Perfil táctico: cada compañero del blanco que también toca al
+            // atacante le estorba la maniobra. Hace más difícil acertar, no herir.
+            let apoyo = if tactico {
+                self.apoyo_en_defensa(antes, j, i)
+            } else {
+                0
+            };
             let acierto = antes[j].golpes == 2
                 || dado == 20
-                || (dado != 1 && dado + antes[i].ataque - penalidad >= 10 + antes[j].defensa);
+                || (dado != 1
+                    && dado + antes[i].ataque - penalidad >= 10 + antes[j].defensa + apoyo);
             self.sucesos.push(Suceso::Golpe {
                 atacante: antes[i].id,
                 blanco: antes[j].id,
@@ -844,6 +875,7 @@ impl Encuentro {
                 blanco: antes[j].id,
                 dado,
                 margen,
+                apoyo,
                 reaccion,
                 resultado,
             });
@@ -992,15 +1024,24 @@ impl Encuentro {
             }
         }
         self.registrar_propuestas(&intentos)?;
+        // Quien carga a alguien no puede golpear, ni por intención ni al reaccionar.
+        let puede_golpear = |i: usize| {
+            antes[i].puede_actuar()
+                && !antes
+                    .iter()
+                    .any(|c| c.transportado_por == Some(antes[i].id))
+        };
         let mut golpes: BTreeMap<(usize, usize), bool> = BTreeMap::new();
         for (i, intento) in intentos.iter().enumerate() {
-            if let Intento::Atacar(j) = intento {
+            if let Intento::Atacar(j) = intento
+                && puede_golpear(i)
+            {
                 golpes.insert((i, *j), false);
             }
         }
         // Una reacción por defensor y pulso. Toda salida amenazada cuenta, incluso dentro del alcance.
         for &i in &self.prioridad {
-            if !antes[i].puede_actuar() {
+            if !puede_golpear(i) {
                 continue;
             }
             if let Some(j) = self.prioridad.iter().copied().find(|&j| {
@@ -1074,15 +1115,26 @@ impl Encuentro {
                     por: antes[i].id,
                 });
             }
+            // Se carga a uno solo por vez.
             if let Intento::Recoger(j) = intentos[i]
                 && self.fichas[j].golpes == 2
                 && self.fichas[j].transportado_por.is_none()
+                && !self.cargando(antes[i].id)
             {
                 self.fichas[j].transportado_por = Some(self.fichas[i].id);
                 self.sucesos.push(Suceso::Recogido {
                     ficha: antes[j].id,
                     por: antes[i].id,
                 });
+            }
+            if matches!(intentos[i], Intento::Soltar) {
+                let por = antes[i].id;
+                for f in &mut self.fichas {
+                    if f.transportado_por == Some(por) {
+                        f.transportado_por = None;
+                        self.sucesos.push(Suceso::Soltado { ficha: f.id, por });
+                    }
+                }
             }
         }
         let mut destinos = BTreeMap::new();
@@ -1212,6 +1264,7 @@ impl Encuentro {
             self.registrar_combate(&antes);
             self.procesar_temple(&antes, azar)?;
             self.comprobar_dispersion();
+            self.actualizar_medicion();
         }
         self.actualizar_bloqueos_direccion();
         let progreso = self.sucesos.iter().any(Suceso::es_progreso)
@@ -1221,8 +1274,16 @@ impl Encuentro {
         } else {
             self.sin_progreso = self.sin_progreso.saturating_add(1);
         }
-        self.bloqueado = self.sin_progreso >= 8
-            || (self.desenlace.is_none() && !progreso && self.grupo_sin_direccion_practicable());
+        // En combate, el grupo no sigue la ruta de su plan sino a sus
+        // comportamientos: si la pelea se estanca lo dice el empate.
+        let en_combate =
+            self.perfil == PerfilCombate::Tactico && self.en_alerta(true) && !self.retirando;
+        let estancado = if en_combate {
+            self.empate()
+        } else {
+            self.desenlace.is_none() && !progreso && self.grupo_sin_direccion_practicable()
+        };
+        self.bloqueado = self.sin_progreso >= 8 || estancado;
         if self.bloqueado
             && self.desenlace.is_none()
             && (self.retirando || self.extraccion_fuera() || self.objetivo_muerto())
@@ -1326,6 +1387,7 @@ impl Encuentro {
         }
         self.bloqueado = false;
         self.sin_progreso = 0;
+        self.medicion.pulsos = 0;
         self.registrar_direccion(false);
     }
 }

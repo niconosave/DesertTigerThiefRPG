@@ -274,6 +274,7 @@ impl MapaPeligro {
             .map(|(p, _)| *p)
             .collect()
     }
+    #[cfg(test)]
     pub(super) fn alcanza_por_desborde(&self, p: Posicion) -> bool {
         self.casillas.get(&p).is_some_and(|c| c.desborde)
     }
@@ -297,55 +298,6 @@ impl MapaPeligro {
             })
             .min()
             .map(|(_, q)| q)
-    }
-    /// Primer paso de una ruta que minimiza `pasos + 4 × casillas de control
-    /// rival atravesadas`, hasta una casilla que cumpla `meta`.
-    #[cfg(test)]
-    pub(super) fn ruta_con_riesgo(
-        &self,
-        ficha: IdFicha,
-        meta: impl Fn(Posicion) -> bool,
-    ) -> Option<Posicion> {
-        use std::cmp::Reverse;
-        use std::collections::BinaryHeap;
-        let origen = self.posicion(ficha)?;
-        if meta(origen) {
-            return None;
-        }
-        let lado = self.escena.ficha(ficha)?.aliado;
-        let mut costes: BTreeMap<Posicion, (u32, Posicion)> =
-            BTreeMap::from([(origen, (0, origen))]);
-        let mut cola = BinaryHeap::from([Reverse((0u32, origen))]);
-        while let Some(Reverse((coste, a))) = cola.pop() {
-            if costes[&a].0 != coste {
-                continue;
-            }
-            if a != origen && meta(a) {
-                return Some(costes[&a].1);
-            }
-            for b in self.escena.vecinos_caminables(a) {
-                match self.escena.puede_ocupar(b, Some(ficha)) {
-                    Ok(()) => {}
-                    Err(ImpedimentoOcupacion::Ficha(otra))
-                        if self.escena.ficha(otra).is_some_and(|f| f.aliado == lado)
-                            && !meta(b) => {}
-                    Err(_) => continue,
-                }
-                let riesgo = if self.control_rival.contains(&b) {
-                    4
-                } else {
-                    0
-                };
-                let nuevo = coste + 1 + riesgo;
-                if costes.get(&b).is_some_and(|&(previo, _)| previo <= nuevo) {
-                    continue;
-                }
-                let primero = if a == origen { b } else { costes[&a].1 };
-                costes.insert(b, (nuevo, primero));
-                cola.push(Reverse((nuevo, b)));
-            }
-        }
-        None
     }
     pub(super) fn vecinos(&self, p: Posicion) -> Vec<Posicion> {
         self.escena.vecinos(p)
@@ -626,7 +578,7 @@ mod pruebas {
     }
 
     #[test]
-    fn peligro_apertura_y_ruta_con_riesgo() {
+    fn peligro_apertura_sobre_el_jefe() {
         let mut e = campo(1, 3);
         ubicar(&mut e, 0, 5, 8);
         ubicar(&mut e, 1, 9, 8); // jefe rival, cerca
@@ -641,10 +593,5 @@ mod pruebas {
         ubicar(&mut e, 3, 10, 9);
         let cerrado = MapaPeligro::calcular(&e, true, &BTreeMap::new());
         assert!(cerrado.apertura(atacante, jefe).is_none());
-        let destino = e.fichas[1].posicion;
-        let primero = cerrado
-            .ruta_con_riesgo(atacante, |q| cerrado.escena.contacto(q, destino))
-            .unwrap();
-        assert_eq!(distancia(primero, e.fichas[0].posicion), 1);
     }
 }

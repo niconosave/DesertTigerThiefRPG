@@ -134,7 +134,6 @@ fn papel(m: &Encuentro, p: Papel, nombre: Nombre) -> String {
     match p {
         Papel::Portador(c) => format!("Portador de {}", e(c)),
         Papel::Linea(q) => format!("Línea en ({},{})", q.x, q.y),
-        Papel::Apoyo(q) => format!("Apoyo en ({},{})", q.x, q.y),
         Papel::Cubridor(q) => format!("Cubridor en ({},{})", q.x, q.y),
         Papel::Carga {
             blanco,
@@ -170,6 +169,7 @@ fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
         MotivoComportamiento::Cerrarse { propios, rivales } => {
             format!("se cierran, {propios} contra {rivales}")
         }
+        MotivoComportamiento::Orden => "orden del jugador".into(),
         MotivoComportamiento::JefeExpuesto { jefe } => format!("jefe expuesto {}", e(jefe)),
         MotivoComportamiento::Desesperacion { jefe } => format!("desesperación, jefe {}", e(jefe)),
     }
@@ -325,15 +325,21 @@ pub(super) fn pulso(
                 blanco,
                 dado,
                 margen,
+                apoyo,
                 reaccion,
                 resultado,
             } => {
                 let _ = writeln!(
                     s,
-                    "Golpe {} → {}{}: d20 {dado}, margen {margen:+} · {resultado}",
+                    "Golpe {} → {}{}: d20 {dado}, margen {margen:+}{} · {resultado}",
                     e(*atacante),
                     e(*blanco),
-                    if *reaccion { " (reacción)" } else { "" }
+                    if *reaccion { " (reacción)" } else { "" },
+                    if *apoyo > 0 {
+                        format!(", apoyo del blanco +{apoyo}")
+                    } else {
+                        String::new()
+                    }
                 );
             }
             Traza::Temple {
@@ -410,6 +416,9 @@ pub(super) fn pulso(
             )),
             Suceso::Huyo { ficha } => Some(format!("{} huye del tablero", e(*ficha))),
             Suceso::Recogido { ficha, por } => Some(format!("{} recoge a {}", e(*por), e(*ficha))),
+            Suceso::Soltado { ficha, por } => {
+                Some(format!("{} deja en el suelo a {}", e(*por), e(*ficha)))
+            }
             Suceso::Liberado { ficha, por } => Some(format!("{} libera a {}", e(*por), e(*ficha))),
             Suceso::ObjetoRecogido { por } => Some(format!("{} toma el objeto", e(*por))),
             _ => None,
@@ -444,13 +453,12 @@ pub(super) fn pulso(
                 .indicaciones
                 .iter()
                 .map(|i| match i {
-                    IndicacionVisible::Flecha {
-                        clase,
-                        desde,
-                        hasta,
-                    } => format!(
-                        "{clase:?} ({},{})→({},{})",
-                        desde.0, desde.1, hasta.0, hasta.1
+                    IndicacionVisible::Flecha { clase, ruta } => format!(
+                        "{clase:?} {}",
+                        ruta.iter()
+                            .map(|p| format!("({},{})", p.0, p.1))
+                            .collect::<Vec<_>>()
+                            .join("→")
                     ),
                     IndicacionVisible::Casilla { clase, en } => {
                         format!("{clase:?} [{},{}]", en.0, en.1)

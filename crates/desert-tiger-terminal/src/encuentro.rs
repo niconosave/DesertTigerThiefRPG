@@ -569,43 +569,38 @@ pub(crate) fn dibujar_con(
                         }
                     }
                 }
-                IndicacionVisible::Flecha {
-                    clase,
-                    desde,
-                    hasta,
-                } => {
+                IndicacionVisible::Flecha { clase, ref ruta } => {
                     let color = match clase {
                         ClaseIndicacion::Ataque => Color::LightRed,
                         ClaseIndicacion::Rescate => Color::LightGreen,
                         ClaseIndicacion::Linea => Color::LightCyan,
                     };
-                    let (mut x, mut y) = (desde.0, desde.1);
-                    while (x, y) != (hasta.0, hasta.1) {
-                        let paso = (
-                            i32::from(hasta.0).cmp(&i32::from(x)) as i32,
-                            i32::from(hasta.1).cmp(&i32::from(y)) as i32,
-                        );
-                        x = x.saturating_add_signed(paso.0 as i16);
-                        y = y.saturating_add_signed(paso.1 as i16);
-                        let ultima = (x, y) == (hasta.0, hasta.1);
-                        let Some((sx, sy)) = en_pantalla(x, y, hasta.2) else {
+                    // Puntos por la ruta y la punta en la última casilla.
+                    for (k, par) in ruta.windows(2).enumerate() {
+                        let (a, b) = (par[0], par[1]);
+                        let ultima = k + 2 == ruta.len();
+                        let Some((sx, sy)) = en_pantalla(b.0, b.1, b.2) else {
                             continue;
                         };
+                        let paso = (
+                            i32::from(b.0) - i32::from(a.0),
+                            i32::from(b.1) - i32::from(a.1),
+                        );
                         let (columna, glifo) = if ultima {
-                            let punta = match (paso, r.ascii) {
-                                ((1, 0), false) => "→",
-                                ((-1, 0), false) => "←",
-                                ((0, -1), false) => "↑",
-                                ((0, 1), false) => "↓",
-                                ((1, -1), false) => "↗",
-                                ((-1, -1), false) => "↖",
-                                ((1, 1), false) => "↘",
-                                ((-1, 1), false) => "↙",
-                                ((1, 0), true) => ">",
-                                ((-1, 0), true) => "<",
-                                ((0, -1), true) => "^",
-                                ((0, 1), true) => "v",
-                                ((1, -1) | (-1, 1), true) => "/",
+                            let punta = match (paso.0.signum(), paso.1.signum(), r.ascii) {
+                                (1, 0, false) => "→",
+                                (-1, 0, false) => "←",
+                                (0, -1, false) => "↑",
+                                (0, 1, false) => "↓",
+                                (1, -1, false) => "↗",
+                                (-1, -1, false) => "↖",
+                                (1, 1, false) => "↘",
+                                (-1, 1, false) => "↙",
+                                (1, 0, true) => ">",
+                                (-1, 0, true) => "<",
+                                (0, -1, true) => "^",
+                                (0, 1, true) => "v",
+                                (1, -1, true) | (-1, 1, true) => "/",
                                 _ => "\\",
                             };
                             (if ocupada((sx, sy)) { sx + 1 } else { sx }, punta)
@@ -753,6 +748,8 @@ pub(crate) fn dibujar_con(
         "Enter: cerrar episodio · D: detalles · Q: salir"
     } else if !v.evacuacion_pendiente.is_empty() {
         "Evacuación incompleta: Enter auxiliar · A abandonar · D detalles · Q salir"
+    } else if v.empate {
+        "Empate: C ¡a la carga! · R retirarse · Enter esperar · D detalles · Q salir"
     } else if v.pausa_decision {
         "Sin avance: Enter reintentar · R retirarse · D detalles · Q salir"
     } else {
@@ -853,6 +850,7 @@ mod pruebas {
             finalizado: false,
             puede_retirar: true,
             pausa_decision: false,
+            empate: false,
             evacuacion_pendiente: Vec::new(),
             retirando: false,
             encuadre: None,
@@ -884,8 +882,7 @@ mod pruebas {
             }],
             indicaciones: vec![IndicacionVisible::Flecha {
                 clase: ClaseIndicacion::Ataque,
-                desde: (4, 4, 1),
-                hasta: (7, 4, 1),
+                ruta: vec![(4, 4, 1), (5, 4, 1), (6, 4, 1), (7, 4, 1)],
             }],
         };
         // Los choques no detienen el tablero; decidir sí.
@@ -1259,7 +1256,7 @@ mod pruebas {
             b.content
                 .iter()
                 .enumerate()
-                .find_map(|(i, c)| (i >= 160 && i < 880 && c.symbol() == signo).then_some(i))
+                .find_map(|(i, c)| ((160..880).contains(&i) && c.symbol() == signo).then_some(i))
                 .unwrap_or_else(|| panic!("símbolo ausente: {signo}"))
         };
         let torso = buscar(&cuerpo, "A");
@@ -1304,7 +1301,7 @@ mod pruebas {
                 .content
                 .iter()
                 .enumerate()
-                .any(|(i, c)| i >= 160 && i < 880 && c.symbol() == "A")
+                .any(|(i, c)| (160..880).contains(&i) && c.symbol() == "A")
         );
     }
     #[test]

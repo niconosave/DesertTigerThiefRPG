@@ -84,6 +84,11 @@ pub enum IntencionFrontend {
         id: u64,
         paso: u64,
     },
+    /// Rompe un empate mandando cargar al grupo.
+    OrdenarCargaEncuentro {
+        id: u64,
+        paso: u64,
+    },
     CerrarEncuentro {
         id: u64,
         paso: u64,
@@ -473,6 +478,7 @@ impl Partida {
                 | IntencionFrontend::RetirarEncuentro { .. }
                 | IntencionFrontend::ConfirmarAbandonoEncuentro { .. }
                 | IntencionFrontend::ReanudarEncuentro { .. }
+                | IntencionFrontend::OrdenarCargaEncuentro { .. }
                 | IntencionFrontend::CerrarEncuentro { .. }
         ) {
             return self.procesar_ataque(intencion);
@@ -523,6 +529,7 @@ impl Partida {
             | IntencionFrontend::RetirarEncuentro { .. }
             | IntencionFrontend::ConfirmarAbandonoEncuentro { .. }
             | IntencionFrontend::ReanudarEncuentro { .. }
+            | IntencionFrontend::OrdenarCargaEncuentro { .. }
             | IntencionFrontend::CerrarEncuentro { .. } => {
                 return Err(ErrorIntencion::FaseIncompatible);
             }
@@ -680,6 +687,7 @@ impl Partida {
             | IntencionFrontend::RetirarEncuentro { .. }
             | IntencionFrontend::ConfirmarAbandonoEncuentro { .. }
             | IntencionFrontend::ReanudarEncuentro { .. }
+            | IntencionFrontend::OrdenarCargaEncuentro { .. }
             | IntencionFrontend::CerrarEncuentro { .. } => {
                 return Err(ErrorIntencion::FaseIncompatible);
             }

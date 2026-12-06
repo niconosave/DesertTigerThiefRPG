@@ -242,13 +242,12 @@ pub enum ClaseIndicacion {
     Linea,
 }
 /// Marca sobre el tablero de lo que un actor va a hacer.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum IndicacionVisible {
-    /// Hacia dónde se manda: de su casilla a la de destino.
+    /// Por dónde va: su casilla y las de su ruta planificada.
     Flecha {
         clase: ClaseIndicacion,
-        desde: (u16, u16, u16),
-        hasta: (u16, u16, u16),
+        ruta: Vec<(u16, u16, u16)>,
     },
     /// Casilla que va a ocupar o cubrir.
     Casilla {
@@ -317,6 +316,8 @@ pub struct VistaEncuentro {
     pub finalizado: bool,
     pub puede_retirar: bool,
     pub pausa_decision: bool,
+    /// La pausa es un empate: el jugador puede retirarse, esperar o mandar cargar.
+    pub empate: bool,
     /// Nombres de los participantes cuya evacuación requiere decisión explícita.
     pub evacuacion_pendiente: Vec<ParticipanteEvacuacion>,
     pub retirando: bool,

@@ -635,3 +635,20 @@ congelado.
   libres que enemigos. El círculo solo aparece con espaldas cubiertas, como
   un barranco, un muro o una roca. Es una consecuencia del criterio, no una
   regla.
+
+### Apoyo mutuo y empate (2026-12-06)
+
+- **Los compañeros son pared.** Quien tiene compañeros al lado es más difícil
+  de golpear. Cada compañero que también toca al atacante suma +1 a la
+  defensa del blanco, sin máximo. El apoyo reduce los aciertos, pero no
+  cambia si un acierto hiere. Un frente cerrado contra un borde o una roca
+  deja menos lugares de ataque y peor acierto en cada uno. La exposición lo
+  pondera, así que las líneas salen de la búsqueda.
+- **Moverse en contacto es caro.** Cada rival pegado puede reaccionar. Las
+  rutas lo cuentan como costo al salir de la casilla de partida.
+- **El portador busca refugio.** Quien lleva a un caído se aleja hacia donde
+  al rival más le cuesta llegar, por ejemplo detrás de los suyos.
+- **Empate.** Si los dos bandos se miden a distancia y nadie la acorta, el
+  juego se detiene y el jugador decide: retirarse, esperar o mandar la carga.
+  La carga es una orden que la IA cumple, pero no se lanza desde demasiado
+  lejos: primero se acerca hasta tener a alguien a alcance de carga.

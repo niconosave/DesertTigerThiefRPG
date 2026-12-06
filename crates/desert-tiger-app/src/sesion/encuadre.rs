@@ -386,7 +386,7 @@ impl Redactor<'_> {
             .into_iter()
             .chain(participantes.iter().copied())
             .filter_map(|id| self.m.ficha(id))
-            .find(|f| self.m.ficha_observable(f))?;
+            .find(|f| f.puede_actuar() && self.m.ficha_observable(f))?;
         Some(RotuloVisible {
             aliado,
             texto: texto.into(),
@@ -395,7 +395,8 @@ impl Redactor<'_> {
             z: f.posicion.z,
         })
     }
-    /// Flechas y casillas de lo que cada participante observable va a hacer.
+    /// Flechas por la ruta planificada de cada participante observable y las
+    /// casillas de línea que van a ocupar.
     fn indicaciones(&self, b: &ComportamientoActivo) -> Vec<IndicacionVisible> {
         let mut v = vec![];
         for (id, papel) in &b.papeles {
@@ -403,31 +404,24 @@ impl Redactor<'_> {
             if !f.puede_actuar() || !self.m.ficha_observable(f) {
                 continue;
             }
-            let desde = coordenadas(f.posicion);
-            match *papel {
-                Papel::Carga { casilla, .. } | Papel::Asalto { casilla, .. }
-                    if casilla != f.posicion =>
-                {
-                    v.push(IndicacionVisible::Flecha {
-                        clase: ClaseIndicacion::Ataque,
-                        desde,
-                        hasta: coordenadas(casilla),
-                    });
-                }
-                Papel::Linea(q) | Papel::Cubridor(q) => v.push(IndicacionVisible::Casilla {
-                    clase: ClaseIndicacion::Linea,
+            let clase = match papel {
+                Papel::Carga { .. } | Papel::Asalto { .. } => ClaseIndicacion::Ataque,
+                Papel::Portador(_) => ClaseIndicacion::Rescate,
+                Papel::Linea(_) | Papel::Cubridor(_) => ClaseIndicacion::Linea,
+                _ => continue,
+            };
+            let ruta: Vec<(u16, u16, u16)> = std::iter::once(f.posicion)
+                .chain(self.m.ruta_planeada(*id))
+                .map(coordenadas)
+                .collect();
+            if ruta.len() > 1 {
+                v.push(IndicacionVisible::Flecha { clase, ruta });
+            }
+            if let Papel::Linea(q) | Papel::Cubridor(q) = *papel {
+                v.push(IndicacionVisible::Casilla {
+                    clase,
                     en: coordenadas(q),
-                }),
-                Papel::Portador(caido) => {
-                    if let Some(c) = self.m.ficha(caido).filter(|c| c.posicion != f.posicion) {
-                        v.push(IndicacionVisible::Flecha {
-                            clase: ClaseIndicacion::Rescate,
-                            desde,
-                            hasta: coordenadas(c.posicion),
-                        });
-                    }
-                }
-                _ => {}
+                });
             }
         }
         v
@@ -636,6 +630,11 @@ impl Redactor<'_> {
                     format!("{a} no lo piensa: va por {b}."),
                 ]
             }
+            (TipoComportamiento::Cargar, MotivoComportamiento::Orden) => vec![
+                format!("¡A la carga! {a} y los suyos rompen la espera."),
+                format!("Basta de medirse: {a} manda cargar."),
+                format!("{a} da la orden y el grupo se lanza."),
+            ],
             (TipoComportamiento::Cargar, _) => vec![
                 format!("{a} y los suyos son más: cargan."),
                 format!("Con el número a favor, {a} manda cargar."),
@@ -687,7 +686,7 @@ impl Redactor<'_> {
                 s(&["La línea se rompe.", "Alguien pasa la línea y se deshace."])
             }
             DesenlaceComportamiento::Rodeados => s(&[
-                "Los rodean por el otro paso.",
+                "Los atacan por dos lados.",
                 "Llegan por detrás: la línea queda rodeada.",
             ]),
             DesenlaceComportamiento::Rompen => {

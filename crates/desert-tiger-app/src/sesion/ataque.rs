@@ -299,7 +299,12 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado) -> VistaEncuentro {
     } else {
         texto
     };
-    let texto = if m.bloqueado && m.desenlace.is_none() {
+    let texto = if m.en_empate() {
+        format!(
+            "{texto} Los dos bandos se miden a distancia y nadie da el primer paso. \
+             Es el momento de retirarse... o de mandar la carga."
+        )
+    } else if m.bloqueado && m.desenlace.is_none() {
         use desert_tiger_core::encuentros::{MotivoBloqueo, TipoPlan};
         let motivo = m
             .planes
@@ -471,6 +476,7 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado) -> VistaEncuentro {
         finalizado,
         puede_retirar: a.pendiente.is_none(),
         pausa_decision: m.bloqueado || !m.decision_evacuacion.is_empty(),
+        empate: m.en_empate(),
         evacuacion_pendiente: m
             .decision_evacuacion
             .iter()
@@ -835,6 +841,7 @@ impl Partida {
             | IntencionFrontend::RetirarEncuentro { id, paso }
             | IntencionFrontend::ConfirmarAbandonoEncuentro { id, paso }
             | IntencionFrontend::ReanudarEncuentro { id, paso }
+            | IntencionFrontend::OrdenarCargaEncuentro { id, paso }
             | IntencionFrontend::CerrarEncuentro { id, paso } => (id, paso),
             _ => return Err(ErrorIntencion::FaseIncompatible),
         };
@@ -886,13 +893,19 @@ impl Partida {
             i,
             IntencionFrontend::RetirarEncuentro { .. }
                 | IntencionFrontend::ReanudarEncuentro { .. }
+                | IntencionFrontend::OrdenarCargaEncuentro { .. }
                 | IntencionFrontend::ConfirmarAbandonoEncuentro { .. }
         ) {
             // Un frame pendiente se muestra antes de aceptar otra decisión.
             if nuevo.pendiente.is_some() {
                 return Err(ErrorIntencion::FaseIncompatible);
             }
-            if !nuevo.motor.decision_evacuacion.is_empty() {
+            if matches!(i, IntencionFrontend::OrdenarCargaEncuentro { .. }) {
+                if !nuevo.motor.en_empate() {
+                    return Err(ErrorIntencion::FaseIncompatible);
+                }
+                nuevo.motor.ordenar_carga();
+            } else if !nuevo.motor.decision_evacuacion.is_empty() {
                 if matches!(i, IntencionFrontend::RetirarEncuentro { .. }) {
                     return Err(ErrorIntencion::FaseIncompatible);
                 }
@@ -1739,6 +1752,15 @@ mod pruebas {
                 };
                 if v.finalizado {
                     break;
+                }
+                if v.empate {
+                    texto.push_str(&format!("\nEMPATE (pulso {}): orden de cargar\n", v.ronda));
+                    p.procesar(IntencionFrontend::OrdenarCargaEncuentro {
+                        id: v.id,
+                        paso: v.paso,
+                    })
+                    .unwrap();
+                    continue;
                 }
                 if v.pausa_decision && v.evacuacion_pendiente.is_empty() {
                     texto.push_str(&format!("\nBLOQUEO: {}\n", v.texto));

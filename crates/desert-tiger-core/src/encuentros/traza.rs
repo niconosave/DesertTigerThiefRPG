@@ -29,6 +29,8 @@ pub enum Traza {
         blanco: IdFicha,
         dado: i16,
         margen: i16,
+        /// Compañeros del blanco que también tocan al atacante.
+        apoyo: i16,
         reaccion: bool,
         resultado: &'static str,
     },
@@ -54,6 +56,7 @@ impl Encuentro {
             Intento::Mover(p) => format!("mover a ({},{})", p.x, p.y),
             Intento::Atacar(j) => format!("atacar a #{}", id(*j)),
             Intento::Recoger(j) => format!("recoger a #{}", id(*j)),
+            Intento::Soltar => "soltar a quien carga".into(),
             Intento::Liberar => "liberar".into(),
             Intento::TomarObjeto => "tomar el objeto".into(),
             Intento::Salir => "salir".into(),

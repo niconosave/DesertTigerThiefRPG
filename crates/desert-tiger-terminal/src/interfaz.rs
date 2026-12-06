@@ -596,6 +596,13 @@ impl Interfaz {
                     });
                     self.pausa_encuentro = false;
                 }
+                KeyCode::Char('c' | 'C') if v.empate => {
+                    self.enviar(IntencionFrontend::OrdenarCargaEncuentro {
+                        id: v.id,
+                        paso: v.paso,
+                    });
+                    self.pausa_encuentro = false;
+                }
                 KeyCode::Char('r' | 'R') if !v.finalizado && v.evacuacion_pendiente.is_empty() => {
                     if v.pausa_decision && v.puede_retirar {
                         self.enviar(IntencionFrontend::RetirarEncuentro {

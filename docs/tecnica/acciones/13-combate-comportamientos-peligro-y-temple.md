@@ -896,3 +896,134 @@ Implementa la sección 14 del diseño, después de la primera prueba jugable.
 - Prueba jugable de esta iteración.
 - Valores a mirar: `VENTANA_SIMULTANEA`, `TOLERANCIA_FRENTE`,
   `HORIZONTE_ALERTA` y el choque del combustible.
+
+## 14. Correcciones tras la segunda prueba jugable (2026-12-06)
+
+Cada corrección reemplaza el concepto deficiente en vez de agregar un caso
+especial.
+
+- **Cargar a alguien.**
+  - Regla única: quien lleva a alguien a cuestas no golpea, ni por intención
+    ni al reaccionar. Se aplica en la resolución y en `atacar_en_contacto`.
+  - Se carga a uno solo por vez.
+  - Nueva acción `Intento::Soltar` y `Suceso::Soltado`. Quien carga sin un
+    papel que lo lleve (`Portador` o `Evacuado`) deja el cuerpo en el suelo.
+- **Caído en peligro.**
+  - El motivo de Al caído exige que un rival pueda alcanzar al caído en
+    `PELIGRO_CAIDO = 4` pulsos.
+  - `Salvado` es lo opuesto: el rival ya no llega en ese plazo.
+  - Antes, un caído a salvo volvía a "rescatarse" en cuanto había otro
+    momento de decidir.
+- **Un solo planificador de movimientos.**
+  - `Encuentro::movimientos` reemplaza a `pasos_guardia`.
+  - `planificar_movimientos` corre al final de `coordinar_planes` y da a cada
+    actor con destino una ruta (`Movimiento { desde, destino, ruta }`):
+    - casilla de línea o de cobertura, con riesgo 6;
+    - casilla de ataque de Cargar o Por el jefe, con riesgo 0 y sin repetir;
+    - contacto con el caído a recoger, con riesgo 3.
+  - La ruta (`Evaluador::rutas`, Dijkstra) suma 1 por paso, el riesgo si el
+    rival puede estar en contacto con la casilla cuando el actor llega, y 2
+    por pasar por la casilla de un aliado.
+  - La ejecución de los papeles sigue esa ruta.
+  - Las flechas de la presentación son la misma ruta
+    (`Encuentro::ruta_planeada`), así que ya no cruzan terreno impasable.
+  - Se borraron `casilla_de_ataque` en combate.rs y `ruta_con_riesgo` en el
+    mapa de peligro.
+- **Disposición (Juntos).**
+  - Costo de una disposición: exposición + trayecto con riesgo.
+  - Solo valen las casillas a las que se llega antes de que el rival pueda
+    alcanzarlas.
+  - Después de la ubicación inicial, hasta 3 pasadas en las que cada actor
+    vuelve a elegir sabiendo dónde quedaron los demás.
+  - La exposición suma urgencia a los ataques que llegan en
+    `HORIZONTE_CHOQUE = 3` pulsos: quien queda primero en el camino de una
+    carga está más expuesto.
+- **Desenlace de Juntos sin pasos.**
+  - Línea rota: un rival ocupa uno de sus lugares, o cae uno de los suyos.
+  - Rodeados: alguien de la línea recibe por dos lados opuestos.
+  - Se borró el papel `Apoyo`, que ya no se producía.
+
+### Verificación
+
+- Pruebas: núcleo 81, app `sesion::ataque` 19, terminal `encuentro` 14, en
+  verde. Pruebas nuevas:
+  - `cargar_impide_atacar_y_sin_papel_de_rescate_se_suelta`;
+  - `combate_eleccion_al_caido_sin_peligro_no_se_rescata`.
+- Registros de 12 semillas en `release`, 10,6 s:
+  - sin rescates en vaivén;
+  - sin flechas que salten casillas;
+  - repliegues cortos hacia atrás o hacia el costado.
+
+### Pendiente
+
+- **Dos modelos de peligro.** `MapaPeligro` sigue decidiendo aperturas,
+  llegadas para elegir comportamientos y la capa `T`. `Evaluador` decide
+  posiciones y rutas. Se unifican en un commit aparte.
+
+## 15. Apoyo mutuo, contacto, portador y empate (2026-12-06)
+
+Decisiones del usuario tras revisar tres derrotas: los compañeros forman
+pared, moverse en contacto es peligroso, el portador debe salir del peligro y
+un empate se le pregunta al jugador.
+
+- **Apoyo en defensa (regla nueva del perfil táctico).**
+  - `Encuentro::apoyo_en_defensa`: +1 a la defensa del blanco por cada
+    compañero capaz, que no carga a nadie, en contacto con el blanco y con el
+    atacante.
+  - Sin máximo: armas de más alcance podrán sumar más compañeros.
+  - Solo cambia si el golpe acierta. El margen para herir se calcula sin el
+    apoyo.
+  - El registro lo muestra como "apoyo del blanco +N".
+- **Exposición con apoyo.** Cada lugar de ataque contra un actor pesa según
+  el acierto relativo (`ACIERTO_BASE = 11` menos el apoyo que tendría). Un
+  frente cerrado, o un borde y una roca, deja menos lugares y peor acierto.
+- **Moverse en contacto.** En `Evaluador::rutas`, salir de la casilla de
+  partida cuesta `RIESGO_REACCION = 10` por cada rival pegado. Las rutas y
+  las disposiciones ya no sacan a nadie del contacto por poco.
+- **Recoger a salvo.** Solo se recoge desde una casilla sin rivales encima.
+- **Portador en el planificador.** Quien ya carga va al `refugio`: la casilla
+  alcanzable más lejos del alcance rival (`amenaza` absoluta, que cuenta a
+  los aliados como bloqueo), pesada contra la ruta con riesgo. El paso
+  codicioso sobre `MapaPeligro` se borró.
+  - El primer criterio medía el margen como `amenaza − llegada`. Huyendo de
+    un perseguidor igual de rápido ese margen no mejora, y el portador se
+    quedaba quieto.
+- **Empate.**
+  - `Encuentro::medicion` (`postura::Medicion`) guarda la menor separación
+    entre bandos (pasos hasta el choque, `amenaza_mas_cercana`) y los pulsos
+    sin acortarla.
+  - Hay empate cuando ambos bandos están en alerta y a la vista, ninguno está
+    quebrado ni en retirada, nadie del grupo está en contacto y pasan
+    `PULSOS_EMPATE = 4` pulsos sin acercarse. Alejarse también cuenta como
+    no acercarse.
+  - En combate (perfil táctico, grupo en alerta, sin retirada) solo el empate
+    detiene el encuentro por estancamiento. La ruta del plan
+    (`grupo_sin_direccion_practicable`) rige fuera del combate. Antes, ese
+    detector se adelantaba al empate.
+  - El jugador elige:
+    - retirarse (R);
+    - esperar (Enter), que reinicia la cuenta;
+    - mandar la carga (C → `IntencionFrontend::OrdenarCargaEncuentro` →
+      `Encuentro::ordenar_carga`).
+  - La orden (`orden_carga`) hace que el grupo decida cada pulso, descarta
+    Juntos y da a Cargar el motivo `Orden`. Cargar mantiene su condición de
+    alcance (`ALCANCE_CARGA`): desde lejos el grupo se acerca en guardia
+    hasta poder cargar.
+  - La orden se cumple al empezar la carga o al llegar al contacto.
+
+### Verificación
+
+- Pruebas: núcleo 87, app `sesion::ataque` 19, terminal `encuentro` 14, en
+  verde. Pruebas nuevas:
+  - `apoyo_cuenta_companeros_que_tocan_al_atacante`;
+  - `empate_cuando_nadie_acorta_la_distancia`;
+  - `empate_la_orden_de_cargar_lanza_al_grupo`;
+  - `empate_la_orden_no_carga_desde_demasiado_lejos`;
+  - `salir_del_contacto_cuesta_una_reaccion_por_rival`;
+  - `refugio_aleja_al_portador_del_rival`.
+- Registros de 12 semillas:
+  - Resultados: 6 éxitos, 4 retiradas y 2 capturas, sin bloqueos.
+  - Antes, 5 semillas terminaban en "sin ruta practicable".
+  - Las pausas de Juntos frente a frente se resolvieron solas: el Juntos se
+    quedó sin combustible y el grupo volvió a decidir.
+  - Las reacciones que quedan ocurren durante la evacuación o la huida.

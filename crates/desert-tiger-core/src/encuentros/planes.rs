@@ -184,7 +184,7 @@ impl Encuentro {
             }
         }
         if self.perfil == PerfilCombate::Tactico {
-            self.calcular_pasos_guardia();
+            self.planificar_movimientos();
         }
         Ok(())
     }

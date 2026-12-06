@@ -42,7 +42,6 @@ pub enum Papel {
     Evacuado,
     Espera,
     Linea(Posicion),
-    Apoyo(Posicion),
     /// Carga hacia una casilla de ataque propia, contra el rival junto a ella.
     Carga {
         blanco: IdFicha,
@@ -74,7 +73,7 @@ impl ClaseAccion {
             Intento::Mover(_) => Self::Moverse,
             Intento::Atacar(_) => Self::Atacar,
             Intento::Liberar | Intento::TomarObjeto => Self::ActuarSobreObjetivo,
-            Intento::Recoger(_) => Self::Recoger,
+            Intento::Recoger(_) | Intento::Soltar => Self::Recoger,
             Intento::Salir | Intento::Huir => Self::Salir,
             Intento::Abrir(_) | Intento::Cerrar(_) => Self::Puerta,
             Intento::Esperar => Self::Esperar,
@@ -207,6 +206,10 @@ impl Encuentro {
         if self.dudas.contains(&f.id) {
             return self.atacar_en_contacto(i).unwrap_or(Intento::Esperar);
         }
+        // Cargar a alguien solo tiene sentido en un papel que lo lleva.
+        if self.cargando(f.id) && !matches!(papel, Papel::Portador(_) | Papel::Evacuado) {
+            return Intento::Soltar;
+        }
         let tipo = self
             .direccion(f.id)
             .filter(|d| d.plan == plan)
@@ -216,15 +219,11 @@ impl Encuentro {
             return self.proponer_combate(i, papel, &siguiente, mapas);
         }
         // Perfil táctico: avanzar o esperar en guardia.
-        if let Some(&destino) = self.pasos_guardia.get(&f.id) {
-            if let Some(atacar) = self.atacar_en_contacto(i) {
-                return atacar;
-            }
-            return if destino == f.posicion {
-                Intento::Esperar
-            } else {
-                Intento::Mover(destino)
-            };
+        if let Some(m) = self.movimientos.get(&f.id) {
+            return self
+                .atacar_en_contacto(i)
+                .or_else(|| m.ruta.first().map(|p| Intento::Mover(*p)))
+                .unwrap_or(Intento::Esperar);
         }
         let proposito = self
             .planes
@@ -251,7 +250,6 @@ impl Encuentro {
                 }
             }
             Papel::Linea(_)
-            | Papel::Apoyo(_)
             | Papel::Carga { .. }
             | Papel::Cubridor(_)
             | Papel::Asalto { .. }
@@ -259,9 +257,17 @@ impl Encuentro {
             _ => self.comportamiento_combatir(i, &siguiente),
         }
     }
-    /// Ataca al primer rival capaz en contacto, si existe.
+    /// Si la ficha lleva a alguien a cuestas.
+    pub(super) fn cargando(&self, id: IdFicha) -> bool {
+        self.fichas.iter().any(|c| c.transportado_por == Some(id))
+    }
+    /// Ataca al primer rival capaz en contacto, si existe. Quien carga a
+    /// alguien no puede atacar.
     pub(super) fn atacar_en_contacto(&self, i: usize) -> Option<Intento> {
         let f = &self.fichas[i];
+        if self.cargando(f.id) {
+            return None;
+        }
         self.fichas.iter().enumerate().find_map(|(j, e)| {
             (e.aliado != f.aliado && e.puede_actuar() && self.contacto(f.posicion, e.posicion))
                 .then_some(Intento::Atacar(j))
@@ -454,7 +460,7 @@ impl Encuentro {
             Intento::Mover(p) => match papel {
                 Papel::Evacuado => Some(self.entrada),
                 Papel::Portador(id) => self.ficha(id).map(|h| h.posicion),
-                Papel::Linea(p) | Papel::Apoyo(p) | Papel::Cubridor(p) => Some(p),
+                Papel::Linea(p) | Papel::Cubridor(p) => Some(p),
                 Papel::Carga { casilla, .. } | Papel::Asalto { casilla, .. } => Some(casilla),
                 Papel::Huida => Some(*p),
                 _ if !f.aliado => self
