@@ -1187,3 +1187,202 @@ mientras la carga se comprometía. Hubo tres causas:
   - Antes: 21 capturas, 7 éxitos, 12 retiradas.
   - 0 bloqueos, 1 empate, 38 desenlaces `LineaRota`, 7 `Rodeados`.
   - El grupo resiste mejor la carga: menos capturas.
+
+## 19. La formación de Juntos en pasos simples (2026-12-06)
+
+### Motivo
+
+El evaluador buscaba la disposición con el mejor intercambio entre todas
+las combinaciones de casillas. Funcionaba, pero era difícil de seguir. Tenía
+además un efecto no buscado: el jefe pesaba más, así que la mejor disposición
+lo dejaba fuera de alcance y el grupo peleaba 2 contra 4. Ahora la formación
+sigue pasos explícitos (`postura/formacion.rs`).
+
+### Pasos
+
+1. **De dónde viene el enemigo.** `rumbo_rival`: el rumbo, en ocho
+   direcciones, desde el ancla hacia el centro de los rivales a la vista.
+2. **La línea.** `filas`: perpendicular al rumbo, centrada en el ancla.
+   - Tiene lugar para `rivales + 1`.
+   - Las paredes la cortan.
+   - Quien no entra forma una fila detrás.
+3. **Dónde.** `formacion` compara dos tipos de candidatos:
+   - En el lugar del grupo: la casilla libre más cercana a su centro. Si no
+     llegan a tiempo, retrocede hasta `RETROCESO_MAXIMO = 2` casillas.
+   - Contra cada paso angosto, en su boca de este lado. Cuenta solo si se
+     llega antes que el rival y en no más de `ALCANCE_DISPOSICION` pulsos.
+   - Gana la mejor `proporcion`. A igualdad, la que se forma antes.
+
+### Medidas
+
+- **Lugares de ataque.** `lugares_de_ataque`: casillas junto a la formación
+  que el rival alcanza dentro de `VENTANA_SIMULTANEA` desde su primer
+  contacto, con nuestra zona de control frenándolo.
+- **Proporción.** Los nuestros que tocan algún lugar de ataque por cada
+  rival que cabe en ellos, en centésimos.
+- **El jefe.** Va a la casilla con menos lugares de ataque alrededor; a
+  igualdad, a la fila de atrás y luego al centro. Siempre está en la
+  formación.
+- **Los demás.** Reparto por llegada, con intercambios de a dos que acortan
+  la llegada del último.
+
+### Contracarga
+
+`imaginar_juntos` compara recibir en formación con contracargar:
+
+- Formación: `2 × proporcion`, por el primer choque y el siguiente.
+- Contracarga: `100·k + 100·propios/rivales`.
+  - `k`: cuántos de los nuestros llegan a un rival adelantado antes que sus
+    compañeros (la apertura del mapa de peligro). Hacen falta al menos dos.
+  - El primer choque es `k` contra uno, con impulso. El siguiente es en
+    campo abierto.
+- Si la contracarga vale más, Juntos se descarta con la razón y `Cargar` la
+  toma como `Apertura`.
+
+### El frente se recuerda
+
+`ComportamientoActivo.frente` guarda el ancla y el rumbo (`Frente`).
+
+- Cada pulso, `reacomodar_juntos` llama a `encarar` y luego a `formar` con
+  la misma ancla: la línea no retrocede.
+- Solo gira si el rival pasa a venir de un rumbo a 90° o más
+  (`mantener_rumbo`). Sin esto, un rival en el borde entre dos rumbos hacía
+  girar la línea cada pulso y todos cambiaban de casilla.
+
+### Rodeados
+
+`lados_opuestos`: dos atacantes están en lados opuestos si el producto
+escalar de sus direcciones es negativo.
+
+- La regla anterior comparaba cada eje por separado. Así contaba como
+  rodeado al del medio de una línea atacado por las dos diagonales del
+  frente.
+- Con líneas bien orientadas eso pasaba seguido: 19 desenlaces `Rodeados`
+  en 40 semillas. Con la regla nueva, 2.
+
+### Quitado
+
+`Evaluador::disposicion`, `sin_intercepcion` y `PASADAS_DISPOSICION`. El
+intercambio sigue en uso para la guardia (`pasos_en_guardia`).
+
+### Verificación
+
+- Pruebas de encuentros: 96. Nuevas o reescritas:
+  - `juntos_ante_una_carga_forma_linea_sin_retroceder`: el jefe va al medio.
+  - `juntos_se_reacomoda_cuando_la_carga_se_compromete`: la línea gira
+    sobre la misma ancla, sin nadie suelto y con el jefe al medio.
+  - `juntos_cierra_el_paso_con_el_jefe_en_el_lugar_mas_seguro`: línea en
+    x = 19 frente al vado, cada casilla del vado tocada por dos o más, el
+    jefe donde lo alcanza una sola.
+  - `contracarga_sobre_un_rival_adelantado`: 375 contra 150; el grupo carga.
+  - `rodeado_solo_por_lados_opuestos`, `rumbo_en_ocho_direcciones`,
+    `la_linea_gira_solo_si_el_rival_viene_de_otro_lado`.
+- Fallos previos, presentes también en `0bd1cf4`:
+  - `acciones::viajar::pruebas::recorrer_todos_los_medios_sin_desfase`.
+  - 39 de la terminal.
+- Balance en 40 semillas: 8 capturas, 17 éxitos, 15 retiradas.
+  - Antes: 12, 12, 16.
+  - Juntos del grupo: 41 aguantan, 18 se rompen, 2 rodeados. Antes la
+    mayoría se rompía.
+  - 0 bloqueos y 12 empates (antes 1). Casi todos son dos líneas que se
+    esperan, o el grupo formado mientras la banda recoge a su caído.
+
+## 20. Carga en bloque, persecución y casillas de ataque sin rodeos (2026-12-06)
+
+### Vaivén por una casilla tapada
+
+`casilla_de_ataque` se quedaba con la casilla preferida mientras siguiera
+libre, sin importar cuánto costara llegar.
+
+- **Caso:** la banda quebrada junto al vado norte. La casilla de Rashak, al
+  costado de Sufan, solo se alcanzaba por el vado sur, unos 20 pasos.
+  Cuando Sufan se corría una casilla, Rashak cambiaba al norte; al pulso
+  siguiente, otra vez al sur.
+- **Efecto:** el grupo, que lo esperaba para llegar parejo, repitió el
+  ciclo 300 pulsos.
+- **Ahora:**
+  - Gana la casilla a la que se llega antes; la preferida solo desempata.
+  - Una libre que obliga a un rodeo de más de `RODEO_MAXIMO = 3` pulsos
+    sobre la casilla de ataque más cercana, libre o no, no sirve.
+  - Sin casillas libres (`tomadas = None`), cada uno se encolumna hacia la
+    más cercana y espera a que se libere.
+- **Prueba:** `la_carga_no_va_y_viene_por_una_casilla_tapada`.
+
+### La carga en pasos
+
+`imaginar_cargar` mantiene sus motivos: orden, apertura o superioridad, y
+que alguien llegue al contacto en `ALCANCE_CARGA`. Pero ya no lanza a cada
+uno hacia su casilla: forma la línea con `formacion_en_el_lugar` y la guarda
+en `frente`. Desde ahí, `conducir_carga` (en `planificar_movimientos`) la
+lleva por tres etapas (`EtapaCarga`):
+
+1. **Reunión.** Papeles `Linea`. Nadie avanza hasta que todos estén a un
+   paso de su lugar.
+2. **Avance.** Formados, `adelantar` mueve el ancla una casilla por el
+   camino hacia el rival, de preferencia derecho.
+   - En un vado la línea se corta y pasa en columna. Del otro lado se
+     vuelve a formar.
+   - `encarar` conserva el rumbo salvo un giro de 90° o más.
+3. **Acometida.** Cuando alguien llega a una casilla de ataque en
+   `ACOMETIDA = 2` pulsos, todos pasan a `Papel::Carga` con impulso
+   (`acometida`). El ritmo parejo (`acompasar_carga`) sigue valiendo en este
+   tramo.
+
+Además:
+
+- **Combustible:** reunión (`llegada`), más el camino del ancla al rival
+  (`camino_al_rival`), más `CHOQUE_CARGA`.
+- **Desenlaces:** los de siempre (`QuedaSolo`, `Rompen`, `SeEstrellan`).
+  Los que dependen del impulso solo se resuelven en la acometida.
+- **Quitado:** el «medirse» (`medir`, `PASOS_MEDICION` y su encuadre). El
+  avance en bloque lo reemplaza.
+
+### Reparto sin atravesar compañeros
+
+`asignar` medía la llegada a cada lugar como si los compañeros no ocuparan
+casillas.
+
+- **Caso:** en el vado, Sufan quedó detrás de compañeros ya quietos en su
+  lugar y la línea lo esperó para siempre.
+- **Ahora:** `llegadas_entre` cuenta a los demás actores como freno. Su
+  casilla se puede ocupar, porque se van a correr, pero no se pasa por
+  encima. El reparto los intercambia.
+
+### Persecución
+
+`TipoComportamiento::Perseguir` con motivo `EnFuga`.
+
+- **Cuándo:** el rival se quebró, o es el grupo y se retira.
+- **Orden en el repertorio:** después de `PorElJefe` y antes de Juntos y
+  Cargar.
+- **Cómo:** sin reunión. Cada uno sale directo a su casilla de ataque, con
+  impulso, y nadie espera a nadie.
+- **Desenlaces:** los de la carga. Si los perseguidores llegan desparejos
+  a un rival firme, quedan solos: es la idea de Platea.
+
+### Tecla C en un empate
+
+El bloque del corte de altura (`[`, `]`, `C`) se comía la C antes de que
+llegara a la orden de cargar, así que en el juego la orden nunca se
+enviaba. Ahora, durante un empate, la C es la orden.
+
+El test de interfaz `encuadre_pausa_por_importancia_omision_y_capa_de_peligro`
+contesta los empates con C, como un jugador.
+
+### Verificación
+
+- Pruebas de encuentros: 99, todas en verde. Nuevas:
+  - `la_carga_se_reune_y_llega_en_bloque`
+  - `la_carga_ante_un_rival_firme_se_forma`
+  - `el_grupo_persigue_a_la_banda_quebrada_sin_formarse`
+  - `la_banda_persigue_al_grupo_que_se_retira`
+  - `la_carga_no_va_y_viene_por_una_casilla_tapada`
+- Pruebas reescritas:
+  - `combate_eleccion_cargar_ante_una_apertura`: acepta lugares de línea
+    o de acometida.
+  - Quitada `combate_cargar_se_mide_dos_pulsos_y_luego_choca`.
+- App `sesion::ataque`: 19 en verde. Terminal: 133; los 39 fallos previos
+  siguen.
+- Balance en 40 semillas: 15 capturas, 14 éxitos, 11 retiradas.
+  - Cargas de la banda: 16 agotadas (antes 83), 19 rompen, 9 quedan solos.
+  - 0 empates. El combate más largo duró 89 pulsos.

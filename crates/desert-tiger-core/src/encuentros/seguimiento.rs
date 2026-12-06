@@ -46,13 +46,21 @@ pub struct ComportamientoActivo {
     pub ultimo_pulso: Option<u64>,
     pub pulsos_sin_progreso: u8,
     pub resultados: Vec<Suceso>,
-    /// Pulsos de medición restantes de Cargar.
-    pub medir: u8,
     /// Comportamiento rival al que ya se respondió.
     pub respondida: Option<IdComportamiento>,
     /// Pulso en que se inició.
     pub inicio: u64,
+    /// Frente de una formación (Juntos).
+    pub frente: Option<Frente>,
 }
+/// Frente de una formación: el centro de la primera fila y el rumbo, en
+/// ocho direcciones, hacia el que mira.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Frente {
+    pub ancla: Posicion,
+    pub rumbo: (i32, i32),
+}
+
 impl ComportamientoActivo {
     pub(super) fn nuevo(
         id: IdComportamiento,
@@ -78,9 +86,9 @@ impl ComportamientoActivo {
             ultimo_pulso: None,
             pulsos_sin_progreso: 0,
             resultados: vec![],
-            medir: 0,
             respondida: None,
             inicio: 0,
+            frente: None,
         }
     }
     pub fn terminado(&self) -> bool {

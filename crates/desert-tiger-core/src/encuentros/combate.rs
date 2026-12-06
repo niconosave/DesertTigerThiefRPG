@@ -42,12 +42,23 @@ pub enum MotivoComportamiento {
     },
     /// El jugador mandó cargar para romper un empate.
     Orden,
+    /// El rival huye o se retira.
+    EnFuga,
     JefeExpuesto {
         jefe: IdFicha,
     },
     Desesperacion {
         jefe: IdFicha,
     },
+}
+
+/// Etapas de una carga: se reúnen en línea, avanzan en bloque y acometen.
+/// La persecución acomete desde el principio.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EtapaCarga {
+    Reunion,
+    Avance,
+    Acometida,
 }
 
 /// Cómo terminó un comportamiento de combate.
@@ -75,16 +86,25 @@ fn urgencia(tipo: TipoComportamiento) -> u8 {
     match tipo {
         TipoComportamiento::AlCaido => 0,
         TipoComportamiento::PorElJefe => 1,
-        TipoComportamiento::Juntos => 2,
-        TipoComportamiento::Cargar => 3,
-        _ => 4,
+        TipoComportamiento::Perseguir => 2,
+        TipoComportamiento::Juntos => 3,
+        TipoComportamiento::Cargar => 4,
+        _ => 5,
     }
 }
-const PASOS_MEDICION: u8 = 2;
+/// Dos atacantes de `f` están en lados opuestos si hay más de un ángulo
+/// recto entre ellos. Las dos diagonales del frente no son lados opuestos.
+fn lados_opuestos(f: Posicion, a: Posicion, b: Posicion) -> bool {
+    let d = |p: u16, q: u16| i32::from(p) - i32::from(q);
+    d(a.x, f.x) * d(b.x, f.x) + d(a.y, f.y) * d(b.y, f.y) < 0
+}
 /// Pulsos sin que nadie haga nada para declarar un empate.
 const PULSOS_EMPATE: u8 = 4;
 /// Pulsos máximos de aproximación de una carga o un asalto.
 const ALCANCE_CARGA: u8 = 8;
+/// Una carga acomete cuando alguien llega a una casilla de ataque en estos
+/// pulsos: el último tramo se corre.
+const ACOMETIDA: u8 = 2;
 /// Combustible del choque, además de la aproximación (2 por pulso en contacto).
 const CHOQUE_CARGA: u8 = 4;
 const CHOQUE_ASALTO: u8 = 6;
@@ -123,6 +143,8 @@ struct Propuesta {
     papeles: BTreeMap<IdFicha, Papel>,
     /// Duración del episodio: lo que el comportamiento necesita para hacer lo suyo.
     combustible: u8,
+    /// Frente, si forma una línea.
+    frente: Option<Frente>,
 }
 
 /// Datos para iniciar una instancia nueva de combate.
@@ -132,7 +154,7 @@ pub(super) struct InicioCombate {
     pub combustible: u8,
     pub respuesta: bool,
     pub respondida: Option<IdComportamiento>,
-    pub medir: u8,
+    pub frente: Option<Frente>,
 }
 /// Decisión del perfil táctico para un plan.
 #[derive(Clone, Debug)]
@@ -285,9 +307,10 @@ impl Encuentro {
             &Rutas,
             &MapaPeligro,
         ) -> Result<Propuesta, String>;
-        let repertorio: [(TipoComportamiento, Imaginar); 4] = [
+        let repertorio: [(TipoComportamiento, Imaginar); 5] = [
             (TipoComportamiento::AlCaido, Self::imaginar_al_caido),
             (TipoComportamiento::PorElJefe, Self::imaginar_por_el_jefe),
+            (TipoComportamiento::Perseguir, Self::imaginar_perseguir),
             (TipoComportamiento::Juntos, Self::imaginar_juntos),
             (TipoComportamiento::Cargar, Self::imaginar_cargar),
         ];
@@ -356,17 +379,6 @@ impl Encuentro {
                 inicio: None,
             }));
         };
-        let medir = if propuesta.tipo == TipoComportamiento::Cargar
-            && self.combate_rival(aliado).is_some_and(|r| {
-                matches!(
-                    r.tipo,
-                    TipoComportamiento::Juntos | TipoComportamiento::Cargar
-                )
-            }) {
-            PASOS_MEDICION
-        } else {
-            0
-        };
         if orden && propuesta.tipo == TipoComportamiento::Cargar {
             self.orden_carga = false;
         }
@@ -379,7 +391,7 @@ impl Encuentro {
                 combustible: propuesta.combustible,
                 respuesta: respuesta_pendiente,
                 respondida,
-                medir,
+                frente: propuesta.frente,
             }),
         }))
     }
@@ -416,9 +428,9 @@ impl Encuentro {
         b.motivo = Some(inicio.motivo);
         b.fase = FaseComportamiento::Tension;
         b.combustible = Some(inicio.combustible);
-        b.medir = inicio.medir;
         b.respondida = inicio.respondida;
         b.inicio = pulso;
+        b.frente = inicio.frente;
         let suceso = Suceso::ComportamientoIniciado {
             aliado,
             tipo: b.tipo,
@@ -497,6 +509,7 @@ impl Encuentro {
             motivo: MotivoComportamiento::CompaneroCaido { caido },
             papeles,
             combustible: llegada.saturating_add(RESCATE_AL_CAIDO),
+            frente: None,
         })
     }
 
@@ -596,6 +609,7 @@ impl Encuentro {
             motivo,
             papeles,
             combustible: llegada.min(ALCANCE_CARGA).saturating_add(CHOQUE_ASALTO),
+            frente: None,
         })
     }
 
@@ -604,7 +618,7 @@ impl Encuentro {
         plan: &PlanLocal,
         disponibles: &[IdFicha],
         _rutas: &Rutas,
-        _mapa: &MapaPeligro,
+        mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
         let aliado = Self::bando_del_plan(plan);
         let propios = self.capaces_de(aliado);
@@ -618,28 +632,31 @@ impl Encuentro {
             return Err("hay orden de cargar".into());
         }
         if aliado
-            && !self.combate_rival(aliado).is_some_and(|r| {
-                matches!(
-                    r.tipo,
-                    TipoComportamiento::Cargar | TipoComportamiento::PorElJefe
-                )
-            })
+            && !self
+                .combate_rival(aliado)
+                .is_some_and(|r| r.tipo.es_ofensivo())
         {
             return Err("el grupo solo se cierra contra una carga o un asalto".into());
         }
-        // La línea sale de la disposición que menos expone al bando.
+        // Pasos de la formación: de dónde viene, la línea y dónde formarla.
         let evaluador = Evaluador::nuevo(self, aliado);
-        let disposicion = evaluador
-            .disposicion(disponibles)
-            .ok_or("ninguna disposición alcanzable antes que el rival")?;
-        let paso = self.contexto.pasos.iter().find(|paso| {
-            disposicion
-                .values()
-                .any(|q| paso.casillas.iter().any(|c| distancia(*q, *c) <= 2))
-        });
-        let motivo = match paso {
+        let lider = self.lider(aliado);
+        let formacion = evaluador
+            .formacion(disponibles, lider, &self.contexto.pasos)
+            .ok_or("no hay lugar para formar la línea")?;
+        // Recibir en formación vale el primer choque y lo que sigue; la
+        // contracarga gana el primer choque con ventaja y después pelea en
+        // campo abierto.
+        let formar = 2 * formacion.proporcion();
+        let contracarga = self.valor_contracarga(aliado, disponibles, mapa);
+        if contracarga > formar {
+            return Err(format!(
+                "contracargar rinde más ({contracarga} contra {formar} en formación)"
+            ));
+        }
+        let motivo = match formacion.paso {
             Some(paso) => MotivoComportamiento::PasoCercano {
-                paso: paso.id,
+                paso,
                 propios,
                 rivales,
             },
@@ -648,12 +665,37 @@ impl Encuentro {
         Ok(Propuesta {
             tipo: TipoComportamiento::Juntos,
             motivo,
-            papeles: disposicion
+            papeles: formacion
+                .casillas
                 .into_iter()
                 .map(|(f, q)| (f, Papel::Linea(q)))
                 .collect(),
             combustible: COMBUSTIBLE_JUNTOS,
+            frente: Some(formacion.frente),
         })
+    }
+
+    /// Valor de contracargar, en centésimos, comparable con
+    /// `2 × Formacion::proporcion`: el primer choque contra un rival
+    /// adelantado al que llegan `k` de los nuestros antes que sus compañeros
+    /// (`k` contra uno), más el choque siguiente en campo abierto (todos
+    /// contra todos). Hacen falta al menos dos para que sea una ventaja.
+    fn valor_contracarga(&self, aliado: bool, disponibles: &[IdFicha], mapa: &MapaPeligro) -> u32 {
+        let rivales = self.rivales_observados(aliado);
+        let k = rivales
+            .iter()
+            .map(|r| {
+                disponibles
+                    .iter()
+                    .filter(|&&f| mapa.apertura(f, r.id).is_some())
+                    .count() as u32
+            })
+            .max()
+            .unwrap_or(0);
+        if k < 2 {
+            return 0;
+        }
+        100 * k + 100 * u32::from(self.capaces_de(aliado)) / (rivales.len() as u32).max(1)
     }
 
     fn imaginar_cargar(
@@ -672,25 +714,13 @@ impl Encuentro {
         if rivales.is_empty() {
             return Err("sin rivales a la vista".into());
         }
-        let aperturas: BTreeMap<IdFicha, IdFicha> = disponibles
-            .iter()
-            .filter_map(|&f| {
-                rivales
-                    .iter()
-                    .filter_map(|&r| {
-                        let q = mapa.apertura(f, r)?;
-                        Some((mapa.llegada_propia(f, q)?, r))
-                    })
-                    .min()
-                    .map(|(_, r)| (f, r))
-            })
-            .collect();
+        let aperturas = Self::aperturas(disponibles, &rivales, mapa);
         let evaluador = Evaluador::nuevo(self, aliado);
-        let reparto = Self::repartir_casillas(&evaluador, disponibles, &aperturas, |_| true);
         // Una carga solo tiene sentido si alguien llega pronto al contacto.
-        if !reparto.values().any(|(_, _, t)| *t <= ALCANCE_CARGA) {
-            return Err(format!("nadie llega al contacto en {ALCANCE_CARGA} pulsos"));
-        }
+        let contacto = evaluador
+            .llegada_al_contacto(disponibles)
+            .filter(|t| *t <= ALCANCE_CARGA)
+            .ok_or(format!("nadie llega al contacto en {ALCANCE_CARGA} pulsos"))?;
         let propios = self.capaces_de(aliado);
         let n_rivales = u8::try_from(rivales.len()).unwrap_or(u8::MAX);
         let motivo = if aliado && self.orden_carga {
@@ -707,6 +737,104 @@ impl Encuentro {
                 "sin apertura ni superioridad ({propios} contra {n_rivales})"
             ));
         };
+        // Primero se reúnen en línea de cara al rival; la línea avanza en
+        // bloque y acomete al llegar cerca (`conducir_carga`).
+        let formacion = evaluador
+            .formacion_en_el_lugar(disponibles, self.lider(aliado))
+            .ok_or("no hay lugar para formar la línea")?;
+        let papeles = formacion
+            .casillas
+            .iter()
+            .map(|(f, q)| (*f, Papel::Linea(*q)))
+            .collect();
+        Ok(Propuesta {
+            tipo: TipoComportamiento::Cargar,
+            motivo,
+            papeles,
+            combustible: formacion
+                .llegada
+                .saturating_add(
+                    evaluador
+                        .camino_al_rival(formacion.frente.ancla)
+                        .unwrap_or(contacto),
+                )
+                .saturating_add(CHOQUE_CARGA),
+            frente: Some(formacion.frente),
+        })
+    }
+
+    /// Persecución: el rival huye o se retira. No se forma: cada uno sale
+    /// directo hacia su casilla de ataque, con impulso.
+    fn imaginar_perseguir(
+        &self,
+        plan: &PlanLocal,
+        disponibles: &[IdFicha],
+        _rutas: &Rutas,
+        mapa: &MapaPeligro,
+    ) -> Result<Propuesta, String> {
+        let aliado = Self::bando_del_plan(plan);
+        if !self.rival_en_fuga(aliado) {
+            return Err("el rival no huye ni se retira".into());
+        }
+        let rivales: Vec<IdFicha> = self
+            .rivales_observados(aliado)
+            .iter()
+            .map(|r| r.id)
+            .collect();
+        if rivales.is_empty() {
+            return Err("no se ve a nadie que perseguir".into());
+        }
+        let evaluador = Evaluador::nuevo(self, aliado);
+        let aperturas = Self::aperturas(disponibles, &rivales, mapa);
+        let (papeles, llegada) = Self::acometida(&evaluador, disponibles, &aperturas)?;
+        Ok(Propuesta {
+            tipo: TipoComportamiento::Perseguir,
+            motivo: MotivoComportamiento::EnFuga,
+            papeles,
+            combustible: llegada
+                .min(ALCANCE_CARGA)
+                .saturating_add(ALCANCE_CARGA)
+                .saturating_add(CHOQUE_CARGA),
+            frente: None,
+        })
+    }
+
+    /// Si el rival del bando huye (se quebró) o el grupo se retira.
+    fn rival_en_fuga(&self, aliado: bool) -> bool {
+        self.temple(!aliado).quebrado || (!aliado && self.retirando)
+    }
+
+    /// Para cada uno, el rival al que llega antes que su apoyo, si lo hay.
+    fn aperturas(
+        disponibles: &[IdFicha],
+        rivales: &[IdFicha],
+        mapa: &MapaPeligro,
+    ) -> BTreeMap<IdFicha, IdFicha> {
+        disponibles
+            .iter()
+            .filter_map(|&f| {
+                rivales
+                    .iter()
+                    .filter_map(|&r| {
+                        let q = mapa.apertura(f, r)?;
+                        Some((mapa.llegada_propia(f, q)?, r))
+                    })
+                    .min()
+                    .map(|(_, r)| (f, r))
+            })
+            .collect()
+    }
+
+    /// Acometida: cada uno a una casilla de ataque propia, con impulso. Quien
+    /// no tiene casilla propia va hacia la más cercana y espera a que se
+    /// libere un lugar. Devuelve también cuándo llega el último que tiene
+    /// lugar.
+    fn acometida(
+        evaluador: &Evaluador,
+        disponibles: &[IdFicha],
+        aperturas: &BTreeMap<IdFicha, IdFicha>,
+    ) -> Result<(BTreeMap<IdFicha, Papel>, u8), String> {
+        let reparto = Self::repartir_casillas(evaluador, disponibles, aperturas, |_| true);
         let llegada = reparto
             .values()
             .map(|(_, _, t)| *t)
@@ -715,8 +843,6 @@ impl Encuentro {
             .unwrap_or(0);
         let mut papeles = BTreeMap::new();
         for &f in disponibles {
-            // Quien no tiene casilla propia va hacia la más cercana y espera
-            // a que se libere un lugar.
             let (casilla, blanco) = match reparto.get(&f) {
                 Some((q, r, _)) => (*q, *r),
                 None => {
@@ -739,12 +865,102 @@ impl Encuentro {
                 },
             );
         }
-        Ok(Propuesta {
-            tipo: TipoComportamiento::Cargar,
-            motivo,
-            papeles,
-            combustible: llegada.saturating_add(CHOQUE_CARGA),
+        Ok((papeles, llegada))
+    }
+
+    /// Etapa de una carga o persecución vigente, para la presentación.
+    pub fn etapa_carga(&self, b: &ComportamientoActivo) -> Option<EtapaCarga> {
+        if !matches!(
+            b.tipo,
+            TipoComportamiento::Cargar | TipoComportamiento::Perseguir
+        ) {
+            return None;
+        }
+        if b.papeles.values().any(|p| matches!(p, Papel::Carga { .. })) {
+            return Some(EtapaCarga::Acometida);
+        }
+        let formados = b.papeles.iter().all(|(f, p)| match p {
+            Papel::Linea(q) => self
+                .ficha(*f)
+                .is_none_or(|f| !f.puede_actuar() || distancia(f.posicion, *q) <= 1),
+            _ => true,
+        });
+        Some(if formados {
+            EtapaCarga::Avance
+        } else {
+            EtapaCarga::Reunion
         })
+    }
+
+    /// Conduce una carga vigente, en pasos:
+    /// 1. **Reunión.** Cada uno va a su lugar en la línea; nadie avanza
+    ///    hasta que todos estén a un paso de su lugar.
+    /// 2. **Avance.** Formados, la línea entera avanza una casilla.
+    /// 3. **Acometida.** Cuando alguien llega a una casilla de ataque en
+    ///    `ACOMETIDA` pulsos, cada uno elige la suya y entra con impulso.
+    pub(super) fn conducir_carga(&mut self, aliado: bool) {
+        let Some(b) = self
+            .combate_vigente(aliado)
+            .filter(|b| b.tipo == TipoComportamiento::Cargar)
+        else {
+            return;
+        };
+        let (id, Some(frente)) = (b.id, b.frente) else {
+            return;
+        };
+        let lineas: BTreeMap<IdFicha, Posicion> = b
+            .papeles
+            .iter()
+            .filter(|(f, _)| self.ficha(**f).is_some_and(|f| f.puede_actuar()))
+            .filter_map(|(f, p)| match p {
+                Papel::Linea(q) => Some((*f, *q)),
+                _ => None,
+            })
+            .collect();
+        if lineas.is_empty() {
+            return;
+        }
+        let actores: Vec<IdFicha> = lineas.keys().copied().collect();
+        let evaluador = Evaluador::nuevo(self, aliado);
+        let acometer = evaluador
+            .llegada_al_contacto(&actores)
+            .is_some_and(|t| t <= ACOMETIDA);
+        let (papeles, frente) = if acometer {
+            let Ok((papeles, _)) = Self::acometida(&evaluador, &actores, &BTreeMap::new()) else {
+                return;
+            };
+            (papeles, frente)
+        } else {
+            let formados = lineas.iter().all(|(f, q)| {
+                self.ficha(*f)
+                    .is_some_and(|f| distancia(f.posicion, *q) <= 1)
+            });
+            let lider = self.lider(aliado);
+            let frente = evaluador.encarar(frente);
+            let formacion = formados
+                .then(|| evaluador.adelantar(frente))
+                .flatten()
+                .and_then(|adelante| evaluador.formar(&actores, lider, adelante, None))
+                .or_else(|| evaluador.formar(&actores, lider, frente, None));
+            let Some(formacion) = formacion else {
+                return;
+            };
+            let papeles = formacion
+                .casillas
+                .iter()
+                .map(|(f, q)| (*f, Papel::Linea(*q)))
+                .collect();
+            (papeles, formacion.frente)
+        };
+        if let Some(b) = self.comportamientos.get_mut(&id) {
+            b.frente = Some(frente);
+            b.papeles.extend(papeles.iter().map(|(f, p)| (*f, *p)));
+        }
+        for (f, p) in papeles {
+            if let Some(d) = self.direcciones.get_mut(&f).filter(|d| d.id == id) {
+                d.papel = p;
+            }
+        }
     }
 
     // Ejecución por papel.
@@ -758,7 +974,6 @@ impl Encuentro {
     ) -> Intento {
         let f = &self.fichas[i];
         let en_contacto = self.atacar_en_contacto(i);
-        let instancia = self.direccion(f.id).and_then(|d| self.comportamiento(d.id));
         let ocupada = |p: Posicion| {
             self.fichas
                 .iter()
@@ -788,20 +1003,7 @@ impl Encuentro {
                 if !self.movimientos.contains_key(&f.id) {
                     return self.comportamiento_combatir(i, siguiente);
                 }
-                let midiendo =
-                    instancia.is_some_and(|b| b.medir > 0 && b.fase == FaseComportamiento::Tension);
-                let mapa = mapas.de(f.aliado);
-                match paso {
-                    // Se miden: se acercan hasta quedar a un paso del contacto.
-                    Some(p)
-                        if midiendo
-                            && (mapa.llegada_rival(p).is_some_and(|t| t < 1)
-                                || mapa.llegada_rival(f.posicion).is_some_and(|t| t <= 1)) =>
-                    {
-                        Intento::Esperar
-                    }
-                    _ => avanzar(),
-                }
+                avanzar()
             }
             Papel::Portador(caido) => {
                 let Some(j) = self.indice_de(caido) else {
@@ -913,7 +1115,6 @@ impl Encuentro {
             }
         }
         // Fase.
-        let mut medir = b.medir;
         let choque = match b.tipo {
             TipoComportamiento::Juntos => {
                 contacto
@@ -922,14 +1123,7 @@ impl Encuentro {
                         _ => true,
                     })
             }
-            TipoComportamiento::Cargar => {
-                if medir > 0 {
-                    medir -= 1;
-                    medir == 0
-                } else {
-                    contacto
-                }
-            }
+            TipoComportamiento::Cargar | TipoComportamiento::Perseguir => contacto,
             TipoComportamiento::AlCaido => b.papeles.iter().any(|(f, p)| match p {
                 Papel::Portador(c) => self.ficha(*c).is_some_and(|c| {
                     c.transportado_por == Some(*f)
@@ -987,7 +1181,6 @@ impl Encuentro {
         if let Some(b) = self.comportamientos.get_mut(&id) {
             b.papeles = papeles;
             b.fase = fase;
-            b.medir = medir;
             b.combustible = Some(combustible);
             b.desenlace = desenlace;
         }
@@ -1044,10 +1237,6 @@ impl Encuentro {
                     return Some(DesenlaceComportamiento::LineaRota);
                 }
                 // Rodeados: alguien de la línea recibe por dos lados opuestos.
-                let opuestos = |f: Posicion, a: Posicion, b: Posicion| {
-                    let d = |p: u16, q: u16| i32::from(p) - i32::from(q);
-                    d(a.x, f.x) * d(b.x, f.x) < 0 || d(a.y, f.y) * d(b.y, f.y) < 0
-                };
                 let rodeados = capaces.iter().any(|f| {
                     let encima: Vec<Posicion> = rivales
                         .iter()
@@ -1056,11 +1245,11 @@ impl Encuentro {
                         .collect();
                     encima
                         .iter()
-                        .any(|a| encima.iter().any(|b| opuestos(f.posicion, *a, *b)))
+                        .any(|a| encima.iter().any(|b| lados_opuestos(f.posicion, *a, *b)))
                 });
                 rodeados.then_some(DesenlaceComportamiento::Rodeados)
             }
-            TipoComportamiento::Cargar => {
+            TipoComportamiento::Cargar | TipoComportamiento::Perseguir => {
                 let blancos: BTreeSet<IdFicha> = papeles
                     .values()
                     .filter_map(|p| match p {
@@ -1501,12 +1690,13 @@ pub(super) mod pruebas {
             b.motivo,
             Some(MotivoComportamiento::Apertura { blanco: IdFicha(4) })
         );
-        // Cada participante va a una casilla de ataque propia.
+        // Cada participante tiene un lugar propio: en la línea si todavía se
+        // reúnen, o junto al rival si ya acometen.
         let casillas: Vec<Posicion> = b
             .papeles
             .values()
             .filter_map(|p| match p {
-                Papel::Carga { casilla, .. } => Some(*casilla),
+                Papel::Carga { casilla, .. } | Papel::Linea(casilla) => Some(*casilla),
                 _ => None,
             })
             .collect();
@@ -1535,11 +1725,12 @@ pub(super) mod pruebas {
     // Carga pareja.
 
     #[test]
-    fn carga_el_adelantado_aguarda_a_los_demas() {
+    fn la_carga_se_reune_y_llega_en_bloque() {
+        // Un defensor ya cerca del grupo y el resto lejos: antes, el
+        // adelantado llegaba primero y lo bajaban.
         let mut e = campamento(2, 3, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         let norte = e.contexto.pasos[0].casillas[0].y;
-        // El grupo frente al paso; un defensor ya cerca, el resto lejos.
         ubicar(
             &mut e,
             &[
@@ -1553,19 +1744,105 @@ pub(super) mod pruebas {
         );
         e.alerta.extend([true, false]);
         coordinar(&mut e);
-        assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Cargar));
-        let m = |id: u16| &e.movimientos[&IdFicha(id)];
-        let mas_lento = [2, 4, 5].iter().map(|&id| m(id).ruta.len()).max().unwrap();
-        assert!(m(3).ruta.len() + 1 < mas_lento);
-        assert!(m(3).espera, "el adelantado aguarda: {:?}", m(3));
-        assert!(m(3).siguiente().is_none());
-        // El más lento nunca aguarda, y fuera de la carga nadie aguarda.
+        let b = combate_de(&e, false).unwrap();
+        assert_eq!(b.tipo, TipoComportamiento::Cargar);
+        // Primero se reúnen: todos con un lugar en la línea.
         assert!(
-            [2, 4, 5]
-                .iter()
-                .any(|&id| m(id).ruta.len() == mas_lento && !m(id).espera)
+            b.papeles.values().all(|p| matches!(p, Papel::Linea(_))),
+            "{:?}",
+            b.papeles
         );
-        assert!(!m(0).espera && !m(1).espera);
+        // Cuando el primero de la banda toca al grupo, los demás llegan con él.
+        let banda = [2, 3, 4, 5].map(IdFicha);
+        let mut azar = Semilla(7);
+        for _ in 0..40 {
+            e.avanzar(&mut azar).unwrap();
+            let cerca = |f: &Ficha| {
+                e.fichas
+                    .iter()
+                    .filter(|o| o.aliado && o.puede_actuar())
+                    .map(|o| distancia(o.posicion, f.posicion))
+                    .min()
+                    .unwrap_or(u16::MAX)
+            };
+            let distancias: Vec<u16> = banda
+                .iter()
+                .filter_map(|id| e.ficha(*id))
+                .filter(|f| f.puede_actuar())
+                .map(cerca)
+                .collect();
+            if distancias.contains(&1) {
+                assert!(
+                    distancias.iter().filter(|d| **d <= 2).count() >= 3,
+                    "llegan de a uno: {distancias:?}"
+                );
+                return;
+            }
+        }
+        panic!("la carga nunca llega");
+    }
+
+    // Persecución.
+
+    /// Papeles de acometida del comportamiento vigente del bando.
+    fn acometen(e: &Encuentro, aliado: bool) -> bool {
+        combate_de(e, aliado)
+            .unwrap()
+            .papeles
+            .values()
+            .all(|p| matches!(p, Papel::Carga { impulso: true, .. }))
+    }
+
+    #[test]
+    fn el_grupo_persigue_a_la_banda_quebrada_sin_formarse() {
+        let mut e = campamento(3, 3, 0);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        ubicar(&mut e, &[(0, 14, 1), (1, 14, 0), (2, 14, 2)]);
+        ubicar(&mut e, &[(3, 22, 3), (4, 23, 4), (5, 22, 5), (6, 23, 6)]);
+        e.alerta.extend([true, false]);
+        e.temple.entry(false).or_default().quebrado = true;
+        coordinar(&mut e);
+        let b = combate_de(&e, true).unwrap();
+        assert_eq!(b.tipo, TipoComportamiento::Perseguir);
+        assert_eq!(b.motivo, Some(MotivoComportamiento::EnFuga));
+        // Sin reunión: cada uno sale directo, con impulso, y nadie espera.
+        assert!(acometen(&e, true), "{:?}", b.papeles);
+        for id in [0, 1, 2] {
+            assert!(!e.movimientos[&IdFicha(id)].espera);
+        }
+    }
+
+    #[test]
+    fn la_banda_persigue_al_grupo_que_se_retira() {
+        let mut e = campamento(3, 3, 0);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        ubicar(&mut e, &[(0, 14, 1), (1, 14, 0), (2, 14, 2)]);
+        ubicar(&mut e, &[(3, 20, 4), (4, 21, 4), (5, 21, 5), (6, 21, 3)]);
+        e.alerta.extend([true, false]);
+        e.reconsiderar(true);
+        coordinar(&mut e);
+        assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Perseguir));
+        assert!(acometen(&e, false));
+    }
+
+    #[test]
+    fn la_carga_ante_un_rival_firme_se_forma() {
+        // El mismo cuadro sin retirada: la banda no persigue, carga, y
+        // antes de acometer se reúne en línea.
+        let mut e = campamento(3, 3, 0);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        ubicar(&mut e, &[(0, 12, 1), (1, 12, 0), (2, 12, 2)]);
+        ubicar(&mut e, &[(3, 20, 4), (4, 21, 4), (5, 21, 5), (6, 21, 3)]);
+        e.alerta.extend([true, false]);
+        coordinar(&mut e);
+        assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Cargar));
+        assert!(
+            combate_de(&e, false)
+                .unwrap()
+                .papeles
+                .values()
+                .all(|p| matches!(p, Papel::Linea(_)))
+        );
     }
 
     #[test]
@@ -1590,13 +1867,42 @@ pub(super) mod pruebas {
         for ((id, x, _), d) in grupo.iter().zip(&destinos) {
             assert!(x - d.x.min(*x) <= 2, "{id} retrocede de x={x} a {d:?}");
         }
-        // Nadie queda suelto: cada uno toca a otro de los suyos.
-        for d in &destinos {
+        // Nadie queda suelto y el jefe está en el medio de la línea.
+        let linea = linea(&e);
+        assert_eq!(medio_de_la_linea(&linea), IdFicha(0), "{linea:?}");
+    }
+
+    /// Casillas de la línea de un Juntos del grupo.
+    fn linea(e: &Encuentro) -> BTreeMap<IdFicha, Posicion> {
+        combate_de(e, true)
+            .unwrap()
+            .papeles
+            .iter()
+            .filter_map(|(f, p)| match p {
+                Papel::Linea(q) => Some((*f, *q)),
+                _ => None,
+            })
+            .collect()
+    }
+    /// Una línea de tres: cada uno toca a otro y el del medio toca a los dos.
+    fn medio_de_la_linea(linea: &BTreeMap<IdFicha, Posicion>) -> IdFicha {
+        for (f, q) in linea {
             assert!(
-                destinos.iter().any(|o| o != d && distancia(*o, *d) == 1),
-                "{d:?} queda suelto en {destinos:?}"
+                linea.iter().any(|(o, r)| o != f && distancia(*q, *r) == 1),
+                "{f:?} queda suelto en {linea:?}"
             );
         }
+        *linea
+            .iter()
+            .find(|(f, q)| {
+                linea
+                    .iter()
+                    .filter(|(o, r)| o != f && distancia(**q, **r) == 1)
+                    .count()
+                    == 2
+            })
+            .unwrap()
+            .0
     }
 
     #[test]
@@ -1612,6 +1918,7 @@ pub(super) mod pruebas {
         e.pulso += 1;
         coordinar(&mut e);
         assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Juntos));
+        let ancla = combate_de(&e, true).unwrap().frente.map(|f| f.ancla);
         ubicar(
             &mut e,
             &[
@@ -1627,16 +1934,156 @@ pub(super) mod pruebas {
         e.pulso += 1;
         coordinar(&mut e);
         assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Juntos));
-        let m = &e.movimientos[&IdFicha(2)];
-        let rivales: Vec<Posicion> = e
-            .fichas
+        // La línea gira hacia la banda sobre la misma ancla: nadie queda
+        // suelto y el jefe va al medio.
+        assert_eq!(combate_de(&e, true).unwrap().frente.map(|f| f.ancla), ancla);
+        let linea = linea(&e);
+        assert_eq!(medio_de_la_linea(&linea), IdFicha(0), "{linea:?}");
+        for (f, q) in &linea {
+            assert_eq!(e.movimientos[f].destino, *q);
+        }
+    }
+
+    /// Decisiones del grupo registradas en la traza.
+    fn decisiones_del_grupo(e: &Encuentro) -> Vec<&Vec<Evaluacion>> {
+        e.traza
             .iter()
-            .filter(|f| !f.aliado)
-            .map(|f| f.posicion)
-            .collect();
+            .filter_map(|t| match t {
+                Traza::Decision {
+                    aliado: true,
+                    evaluados,
+                    ..
+                } => Some(evaluados),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn contracarga_sobre_un_rival_adelantado() {
+        // La banda carga 4 contra 3, pero Nazur va muy adelante: los tres del
+        // grupo lo alcanzan antes que sus compañeros.
+        let mut e = campamento(3, 3, 0);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        ubicar(&mut e, &[(0, 14, 1), (1, 14, 0), (2, 14, 2)]);
+        ubicar(&mut e, &[(4, 17, 1), (3, 23, 3), (5, 24, 4), (6, 23, 5)]);
+        e.alerta.extend([true, false]);
+        for _ in 0..2 {
+            coordinar(&mut e);
+            e.pulso += 1;
+        }
+        assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Cargar));
+        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Cargar));
+        let respuesta = decisiones_del_grupo(&e).pop().unwrap();
         assert!(
-            rivales.iter().any(|r| e.contacto(m.destino, *r)),
-            "Rashak va a pelear: {m:?}"
+            respuesta
+                .iter()
+                .any(|(t, r)| *t == TipoComportamiento::Juntos
+                    && matches!(r, Err(m) if m.contains("contracargar"))),
+            "{respuesta:?}"
+        );
+    }
+
+    #[test]
+    fn juntos_cierra_el_paso_con_el_jefe_en_el_lugar_mas_seguro() {
+        // La banda carga desde la otra orilla y el grupo llega antes al vado:
+        // forma en su boca, de este lado.
+        let mut e = campamento(3, 3, 0);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        let vado = e.contexto.pasos[0].casillas.clone();
+        let norte = vado[0].y;
+        ubicar(
+            &mut e,
+            &[(0, 17, norte), (1, 17, norte + 1), (2, 16, norte)],
+        );
+        ubicar(
+            &mut e,
+            &[
+                (3, 24, norte),
+                (4, 24, norte + 1),
+                (5, 25, norte),
+                (6, 25, norte + 1),
+            ],
+        );
+        e.alerta.extend([true, false]);
+        for _ in 0..2 {
+            coordinar(&mut e);
+            e.pulso += 1;
+        }
+        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Juntos));
+        assert!(matches!(
+            combate_de(&e, true).unwrap().motivo,
+            Some(MotivoComportamiento::PasoCercano { .. })
+        ));
+        let linea = linea(&e);
+        assert!(linea.values().all(|q| q.x == 19), "{linea:?}");
+        medio_de_la_linea(&linea);
+        // Cada casilla del vado queda tocada por al menos dos de los
+        // nuestros, y el jefe está donde solo una casilla del vado lo alcanza.
+        for v in &vado {
+            assert!(linea.values().filter(|q| distancia(**q, *v) == 1).count() >= 2);
+        }
+        let jefe = linea[&IdFicha(0)];
+        assert_eq!(vado.iter().filter(|v| distancia(jefe, **v) == 1).count(), 1);
+    }
+
+    #[test]
+    fn rodeado_solo_por_lados_opuestos() {
+        let f = p(19, 5);
+        // Las dos diagonales del frente: no.
+        assert!(!lados_opuestos(f, p(20, 4), p(20, 6)));
+        // Frente y costado: no.
+        assert!(!lados_opuestos(f, p(20, 5), p(19, 6)));
+        // Frente y espalda, o diagonales cruzadas: sí.
+        assert!(lados_opuestos(f, p(20, 5), p(18, 5)));
+        assert!(lados_opuestos(f, p(20, 4), p(18, 6)));
+        assert!(lados_opuestos(f, p(20, 4), p(18, 5)));
+    }
+
+    #[test]
+    fn la_carga_no_va_y_viene_por_una_casilla_tapada() {
+        // Prueba jugable: la banda quebrada junto al vado norte y el grupo
+        // cargando. La casilla de Rashak, al costado de Sufan, solo se
+        // alcanzaba por el vado sur; cuando Sufan se corría, cambiaba al
+        // norte. Rashak iba y venía, y los demás lo esperaban.
+        let semilla = (0..40)
+            .find(|s| {
+                let e = campamento(3, 3, *s);
+                e.contexto.pasos[0].casillas[0].y == 3
+            })
+            .unwrap();
+        let mut e = campamento(3, 3, semilla);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        let kazir = indice(&e, 3);
+        e.fichas[kazir].golpes = 2;
+        let nazur = indice(&e, 4);
+        e.fichas[nazur].salio = true;
+        ubicar(
+            &mut e,
+            &[
+                (0, 14, 0),
+                (1, 14, 1),
+                (2, 14, 2),
+                (3, 15, 2),
+                (4, 30, 16),
+                (5, 21, 3),
+                (6, 21, 4),
+            ],
+        );
+        e.alerta.extend([true, false]);
+        e.temple.entry(false).or_default().quebrado = true;
+        coordinar(&mut e);
+        let rashak = &e.movimientos[&IdFicha(2)];
+        assert!(rashak.ruta.len() <= 8, "Rashak da un rodeo: {rashak:?}");
+        // En pulsos reales, el grupo llega al contacto en pocos pulsos.
+        jugar(&mut e, semilla, 12);
+        assert!(
+            e.desenlace.is_some() || e.grupo_en_contacto(),
+            "{:?}",
+            e.fichas
+                .iter()
+                .map(|f| (f.id, f.posicion))
+                .collect::<Vec<_>>()
         );
     }
 
@@ -1856,8 +2303,6 @@ pub(super) mod pruebas {
         coordinar(&mut e);
         let carga = combate_de(&e, true).unwrap().clone();
         assert_eq!(carga.tipo, TipoComportamiento::Cargar);
-        // Contra Juntos, la carga se mide dos pulsos.
-        assert_eq!(carga.medir, PASOS_MEDICION);
         // Los defensores respondieron a esa carga: la marcan como respondida.
         let respuesta = combate_de(&e, false).unwrap().clone();
         assert_eq!(respuesta.respondida, Some(carga.id));
@@ -1874,34 +2319,6 @@ pub(super) mod pruebas {
         assert_eq!(iniciados(&e), 0);
         assert_eq!(combate_de(&e, false).unwrap().id, respuesta.id);
     }
-    #[test]
-    fn combate_cargar_se_mide_dos_pulsos_y_luego_choca() {
-        let mut e = campamento(3, 1, 0);
-        // Los defensores ya están alerta; el grupo todavía no ve peligro.
-        e.alerta.insert(false);
-        coordinar(&mut e);
-        e.espacios_descubiertos.insert(IdEspacio(1));
-        let norte = e.contexto.pasos[0].casillas[0].y;
-        ubicar(
-            &mut e,
-            &[(0, 15, norte), (1, 15, norte + 1), (2, 16, norte)],
-        );
-        e.pulso += 1;
-        coordinar(&mut e);
-        let id = combate_de(&e, true).unwrap().id;
-        let antes = e.fichas.clone();
-        e.registrar_combate(&antes);
-        assert_eq!(
-            e.comportamiento(id).unwrap().fase,
-            FaseComportamiento::Tension
-        );
-        e.registrar_combate(&antes);
-        assert_eq!(
-            e.comportamiento(id).unwrap().fase,
-            FaseComportamiento::Choque
-        );
-    }
-
     // Golpes del perfil táctico.
 
     /// G0 (fuerte, ataque 2) junto a B3 en la orilla; el resto lejos.

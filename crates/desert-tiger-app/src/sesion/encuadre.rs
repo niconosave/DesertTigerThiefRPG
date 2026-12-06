@@ -6,8 +6,9 @@ use crate::encuentro::{
 };
 use desert_tiger_core::IdActor;
 use desert_tiger_core::encuentros::{
-    ComportamientoActivo, DesenlaceComportamiento, Encuentro, FaseComportamiento, Ficha, IdFicha,
-    MotivoComportamiento, Papel, PerfilCombate, Posicion, Suceso, TipoComportamiento,
+    ComportamientoActivo, DesenlaceComportamiento, Encuentro, EtapaCarga, FaseComportamiento,
+    Ficha, IdFicha, MotivoComportamiento, Papel, PerfilCombate, Posicion, Suceso,
+    TipoComportamiento,
 };
 
 /// Elige el encuadre del último pulso. `antes` es la instantánea previa al
@@ -69,26 +70,6 @@ pub(super) fn encuadrar(
                 ImportanciaEncuadre::Alta,
                 vec![usize::from(f.id.0)],
                 &variantes,
-            ));
-        }
-    }
-    // Tensión: una carga que se mide sin chocar todavía.
-    for aliado in [true, false] {
-        if let Some(b) = m.combate_vigente(aliado)
-            && b.tipo == TipoComportamiento::Cargar
-            && b.medir > 0
-            && b.fase == FaseComportamiento::Tension
-            && b.inicio < m.pulso
-            && r.alguno_observable(&b.participantes)
-        {
-            candidatos.push(r.encuadre(
-                TipoEncuadre::Tension,
-                ImportanciaEncuadre::Media,
-                r.foco(&b.participantes),
-                &[
-                    "Se miden a un paso.".to_owned(),
-                    "Nadie da el primer golpe todavía.".to_owned(),
-                ],
             ));
         }
     }
@@ -235,12 +216,18 @@ pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisib
                 return None;
             }
             let tension = b.fase != FaseComportamiento::Choque;
+            let etapa = m.etapa_carga(b);
             let fase = match (b.tipo, tension) {
                 (TipoComportamiento::Juntos, true) => "forman",
                 (TipoComportamiento::Juntos, false) => "sostienen",
-                (TipoComportamiento::Cargar, true) if b.medir > 0 => "se miden",
-                (TipoComportamiento::Cargar, true) => "avanzan",
+                (TipoComportamiento::Cargar, true) => match etapa {
+                    Some(EtapaCarga::Reunion) => "se reúnen",
+                    Some(EtapaCarga::Avance) => "avanzan en bloque",
+                    _ => "acometen",
+                },
                 (TipoComportamiento::Cargar, false) => "chocan",
+                (TipoComportamiento::Perseguir, true) => "persiguen",
+                (TipoComportamiento::Perseguir, false) => "los alcanzan",
                 (TipoComportamiento::AlCaido, true) => "acuden",
                 (TipoComportamiento::AlCaido, false) => "lo cubren",
                 (TipoComportamiento::PorElJefe, true) => "se abren paso",
@@ -260,6 +247,7 @@ pub(super) fn nombre_comportamiento(tipo: TipoComportamiento) -> &'static str {
     match tipo {
         TipoComportamiento::Juntos => "Juntos",
         TipoComportamiento::Cargar => "Cargar",
+        TipoComportamiento::Perseguir => "Perseguir",
         TipoComportamiento::AlCaido => "Al caído",
         TipoComportamiento::PorElJefe => "Por el jefe",
         TipoComportamiento::Huir => "Huir",
@@ -271,6 +259,7 @@ fn rotulo_comportamiento(tipo: TipoComportamiento) -> &'static str {
     match tipo {
         TipoComportamiento::Juntos => "¡Juntos!",
         TipoComportamiento::Cargar => "¡Carga!",
+        TipoComportamiento::Perseguir => "¡A por ellos!",
         TipoComportamiento::AlCaido => "¡Al caído!",
         TipoComportamiento::PorElJefe => "¡Por el jefe!",
         TipoComportamiento::Huir => "¡Huyen!",
@@ -633,6 +622,11 @@ impl Redactor<'_> {
                 format!("Basta de medirse: {a} manda cargar."),
                 format!("{a} da la orden y el grupo se lanza."),
             ],
+            (TipoComportamiento::Perseguir, _) => vec![
+                format!("{a} ve que se van: ¡a por ellos!"),
+                format!("{a} y los suyos se lanzan detrás de los que huyen."),
+                format!("No hay que dejarlos ir: {a} sale a perseguirlos."),
+            ],
             (TipoComportamiento::Cargar, _) => vec![
                 format!("{a} y los suyos son más: cargan."),
                 format!("Con el número a favor, {a} manda cargar."),
@@ -727,6 +721,9 @@ impl Redactor<'_> {
             DesenlaceComportamiento::Agotado => match tipo {
                 TipoComportamiento::Cargar => {
                     s(&["La carga pierde el empuje.", "El impulso se agota."])
+                }
+                TipoComportamiento::Perseguir => {
+                    s(&["Los pierden de vista.", "Dejan de perseguirlos."])
                 }
                 _ => s(&["Se les acaba el empuje.", "No pueden sostenerlo más."]),
             },

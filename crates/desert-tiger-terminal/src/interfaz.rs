@@ -469,7 +469,11 @@ impl Interfaz {
             self.enviar(IntencionFrontend::CancelarEspera { espera });
             return;
         }
-        if matches!(evento.code, KeyCode::Char('[' | ']' | 'c' | 'C')) {
+        // En un empate, `C` es la orden de cargar, no el corte automático.
+        let empate = matches!(&self.vista, VistaSesion::Encuentro(v) if v.empate);
+        if matches!(evento.code, KeyCode::Char('[' | ']'))
+            || (matches!(evento.code, KeyCode::Char('c' | 'C')) && !empate)
+        {
             let encuentro = match &self.vista {
                 VistaSesion::Encuentro(v) => Some(v.clone()),
                 _ => self.partida.encuentro_suspendido(),
@@ -3250,6 +3254,12 @@ mod pruebas {
                 VistaSesion::Encuentro(v) if v.finalizado => break,
                 VistaSesion::Encuentro(v) if !v.evacuacion_pendiente.is_empty() => {
                     i.manejar_tecla(tecla(KeyCode::Char('a')));
+                }
+                // Un empate espera la decisión del jugador: cargar. Si queda
+                // un cuadro por mostrar, la orden espera a que se muestre.
+                VistaSesion::Encuentro(v) if v.empate && v.pausa_decision => {
+                    i.manejar_tecla(tecla(KeyCode::Char('c')));
+                    i.avanzar_animacion(Duration::from_millis(1));
                 }
                 _ => i.avanzar_animacion(Duration::from_millis(1)),
             }

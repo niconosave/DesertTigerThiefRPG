@@ -170,6 +170,7 @@ fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
             format!("se cierran, {propios} contra {rivales}")
         }
         MotivoComportamiento::Orden => "orden del jugador".into(),
+        MotivoComportamiento::EnFuga => "el rival huye o se retira".into(),
         MotivoComportamiento::JefeExpuesto { jefe } => format!("jefe expuesto {}", e(jefe)),
         MotivoComportamiento::Desesperacion { jefe } => format!("desesperación, jefe {}", e(jefe)),
     }
@@ -231,7 +232,7 @@ pub(super) fn pulso(
         if let Some(b) = m.combate_vigente(aliado) {
             let _ = writeln!(
                 s,
-                "{} {:?} · {} · combustible {} · medir {} · motivo {}",
+                "{} {:?} · {} · combustible {}{}{} · motivo {}",
                 bando(aliado),
                 b.tipo,
                 match b.fase {
@@ -240,7 +241,15 @@ pub(super) fn pulso(
                     FaseComportamiento::Unica => "única",
                 },
                 b.combustible.unwrap_or(0),
-                b.medir,
+                m.etapa_carga(b)
+                    .map(|e| format!(" · {e:?}"))
+                    .unwrap_or_default(),
+                b.frente
+                    .map(|f| format!(
+                        " · frente ({},{}) rumbo {:?}",
+                        f.ancla.x, f.ancla.y, f.rumbo
+                    ))
+                    .unwrap_or_default(),
                 b.motivo
                     .map(|mo| motivo(m, mo, nombre))
                     .unwrap_or_else(|| "-".into())

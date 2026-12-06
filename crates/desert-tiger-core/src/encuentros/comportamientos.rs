@@ -18,6 +18,7 @@ pub enum TipoComportamiento {
     // De combate, solo en el perfil táctico.
     Juntos,
     Cargar,
+    Perseguir,
     AlCaido,
     PorElJefe,
     // Forzado por el quiebre de los defensores.
@@ -27,12 +28,12 @@ impl TipoComportamiento {
     pub fn es_combate(self) -> bool {
         matches!(
             self,
-            Self::Juntos | Self::Cargar | Self::AlCaido | Self::PorElJefe
+            Self::Juntos | Self::Cargar | Self::Perseguir | Self::AlCaido | Self::PorElJefe
         )
     }
     /// Comportamientos con los que un bando va a buscar el combate.
     pub fn es_ofensivo(self) -> bool {
-        matches!(self, Self::Cargar | Self::PorElJefe)
+        matches!(self, Self::Cargar | Self::Perseguir | Self::PorElJefe)
     }
 }
 
@@ -46,7 +47,8 @@ pub enum Papel {
     Evacuado,
     Espera,
     Linea(Posicion),
-    /// Carga hacia una casilla de ataque propia, contra el rival junto a ella.
+    /// Acometida de una carga o una persecución: hacia una casilla de ataque
+    /// propia, contra el rival junto a ella.
     Carga {
         blanco: IdFicha,
         casilla: Posicion,

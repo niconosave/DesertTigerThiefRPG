@@ -1,12 +1,12 @@
 //! Postura: cómo le iría al bando el choque con una disposición imaginada y
 //! qué casillas le convienen.
 //!
-//! No hay formaciones programadas. El frente, el círculo o la línea en un paso
-//! salen de buscar la disposición con el mejor intercambio de golpes cuando el
-//! rival llega: los golpes que recibimos contra los que devolvemos. Cada
+//! La guardia busca la disposición con el mejor intercambio de golpes cuando
+//! el rival llega: los golpes que recibimos contra los que devolvemos. Cada
 //! rival toma el lugar de ataque que alcanza primero, con los nuestros
 //! frenándolo con su zona de control; cada uno de los nuestros golpea una vez
-//! si toca a algún atacante.
+//! si toca a algún atacante. La formación de Juntos, en cambio, sigue pasos
+//! simples (ver `formacion`).
 //!
 //! También planifica los movimientos tácticos del pulso: cada actor con un
 //! destino recibe una ruta que evita las casillas que el rival alcanza antes
@@ -15,6 +15,8 @@
 use super::*;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
+
+mod formacion;
 
 /// Horizonte, en pulsos, de las llegadas rivales que se calculan para el
 /// intercambio.
@@ -62,10 +64,11 @@ const PESO_MARGEN: u32 = 2;
 /// Costo extra de pasar por la casilla de un aliado: se puede, porque se
 /// mueve, pero si hay un rodeo libre conviene tomarlo.
 const COSTO_ALIADO: u32 = 2;
+/// Cuántos pulsos más que hasta la casilla de ataque más cercana vale la
+/// pena caminar por una libre; más que eso es un rodeo.
+const RODEO_MAXIMO: u8 = 3;
 /// En una carga, cuántos pulsos antes que el más lento puede llegar alguien.
 const LLEGADA_PAREJA: usize = 1;
-/// Pasadas de reajuste de una disposición.
-const PASADAS_DISPOSICION: usize = 3;
 
 /// Seguimiento de la distancia entre bandos: la menor separación (pasos hasta
 /// el choque) desde el último acercamiento y los pulsos sin acortarla.
@@ -637,117 +640,6 @@ impl Evaluador {
             .and_then(|p| self.indice.get(p).copied())
     }
 
-    /// Busca la disposición de menor costo para los actores indicados: el
-    /// intercambio del conjunto más el trayecto de cada uno, que encarece
-    /// pasar cerca del rival. Solo cuentan las casillas a las que cada uno
-    /// llega sin que el rival lo intercepte en el camino: el último paso sí
-    /// puede ser entrar en contacto, que es elegir pelear ahí. Ubica de a uno, del más valioso al menos, y
-    /// después cada actor vuelve a elegir sabiendo dónde quedaron los demás.
-    pub(super) fn disposicion(&self, actores: &[IdFicha]) -> Option<BTreeMap<IdFicha, Posicion>> {
-        let amenaza = self.amenaza();
-        let mut orden: Vec<IdFicha> = actores.to_vec();
-        orden.sort_by_key(|id| (Reverse(self.peso(*id)), *id));
-        let trayectos: Vec<Vec<Nodo>> = orden
-            .iter()
-            .map(|id| {
-                self.origen(*id)
-                    .map(|o| self.rutas(o, RIESGO_REPLIEGUE, &amenaza, ALCANCE_DISPOSICION))
-            })
-            .collect::<Option<_>>()?;
-        let alcanzables: Vec<Vec<bool>> = trayectos
-            .iter()
-            .map(|nodos| Self::sin_intercepcion(nodos, &amenaza))
-            .collect();
-        // Los que no se mueven (caídos) siguen donde están.
-        let fijos: Vec<(IdFicha, Posicion)> = self
-            .miembros
-            .iter()
-            .filter(|(id, _, movil)| !movil && !actores.contains(id))
-            .filter_map(|(id, _, _)| self.actuales.get(id).map(|p| (*id, *p)))
-            .collect();
-        let mut elegidas: Vec<Option<usize>> = vec![None; orden.len()];
-        let elegir = |k: usize, elegidas: &[Option<usize>]| -> Option<usize> {
-            let mut base: Vec<(IdFicha, Posicion)> = fijos.clone();
-            base.extend(
-                elegidas
-                    .iter()
-                    .enumerate()
-                    .filter(|(j, _)| *j != k)
-                    .filter_map(|(j, c)| c.map(|c| (orden[j], self.posiciones[c]))),
-            );
-            let tomadas: BTreeSet<usize> = elegidas
-                .iter()
-                .enumerate()
-                .filter(|(j, _)| *j != k)
-                .filter_map(|(_, c)| *c)
-                .collect();
-            let mut mejor: Option<(i64, usize)> = None;
-            for (c, nodo) in trayectos[k].iter().enumerate() {
-                if !alcanzables[k][c] || tomadas.contains(&c) {
-                    continue;
-                }
-                // Llegar a pelear no es riesgo del camino: el último paso no
-                // paga lo que cuesta pasar por donde el rival alcanza.
-                let llegada = if nodo.tiempo >= amenaza[c] && nodo.previo != c {
-                    nodo.costo - RIESGO_REPLIEGUE
-                } else {
-                    nodo.costo
-                };
-                base.push((orden[k], self.posiciones[c]));
-                let costo = self.intercambio(&base) + i64::from(llegada);
-                base.pop();
-                if mejor.is_none_or(|(m, mc)| (costo, c) < (m, mc)) {
-                    mejor = Some((costo, c));
-                }
-            }
-            mejor.map(|(_, c)| c)
-        };
-        for k in 0..orden.len() {
-            elegidas[k] = Some(elegir(k, &elegidas)?);
-        }
-        for _ in 0..PASADAS_DISPOSICION {
-            let mut cambio = false;
-            for k in 0..orden.len() {
-                let c = elegir(k, &elegidas)?;
-                if elegidas[k] != Some(c) {
-                    elegidas[k] = Some(c);
-                    cambio = true;
-                }
-            }
-            if !cambio {
-                break;
-            }
-        }
-        Some(
-            orden
-                .iter()
-                .zip(elegidas)
-                .filter_map(|(id, c)| c.map(|c| (*id, self.posiciones[c])))
-                .collect(),
-        )
-    }
-
-    /// Casillas a las que se llega sin que el rival intercepte el camino:
-    /// todas las anteriores se pisan antes de que pueda alcanzarlas. La última
-    /// puede estar en contacto. Quedarse siempre es posible.
-    fn sin_intercepcion(nodos: &[Nodo], amenaza: &[u8]) -> Vec<bool> {
-        let mut seguro = vec![false; nodos.len()];
-        let mut orden: Vec<usize> = (0..nodos.len())
-            .filter(|c| nodos[*c].costo != u32::MAX)
-            .collect();
-        orden.sort_by_key(|c| nodos[*c].tiempo);
-        for &c in &orden {
-            let n = &nodos[c];
-            seguro[c] = n.previo == c || (n.tiempo < amenaza[c] && seguro[n.previo]);
-        }
-        (0..nodos.len())
-            .map(|c| {
-                let n = &nodos[c];
-                n.costo != u32::MAX && (seguro[c] || seguro[n.previo])
-            })
-            .collect()
-    }
-
     /// Casillas libres en contacto con algún enemigo, con el enemigo. Una
     /// casilla ocupada por un aliado no está libre.
     pub(super) fn casillas_de_ataque(&self) -> Vec<(Posicion, IdFicha)> {
@@ -763,15 +655,21 @@ impl Evaluador {
         v
     }
 
-    /// Casilla de ataque para `ficha`: la preferida si sigue libre junto a un
-    /// enemigo admitido, si no la que alcanza antes. Ignora las `tomadas` por
-    /// otros y las ocupadas por aliados.
+    /// Casilla de ataque para `ficha` junto a un enemigo admitido: la que
+    /// alcanza antes; la preferida solo desempata.
+    ///
+    /// Con `tomadas`, solo cuentan las libres: ni tomadas por otros ni
+    /// ocupadas por aliados. Y solo si no obligan a un rodeo: una casilla
+    /// libre que se alcanza más de `RODEO_MAXIMO` pulsos después que la más
+    /// cercana (libre o no) no sirve; mejor encolumnarse. Sin `tomadas`,
+    /// cualquiera: quien no tiene lugar va hacia la más cercana y espera a
+    /// que se libere.
     fn casilla_de_ataque(
         &self,
         ficha: IdFicha,
         preferida: Posicion,
         admite: impl Fn(IdFicha) -> bool,
-        tomadas: &BTreeSet<Posicion>,
+        tomadas: Option<&BTreeSet<Posicion>>,
     ) -> Option<Posicion> {
         let propia = self.actuales.get(&ficha).copied();
         let ocupadas: BTreeSet<Posicion> = self
@@ -780,23 +678,22 @@ impl Evaluador {
             .filter(|(id, _)| **id != ficha && self.movil(**id))
             .map(|(_, p)| *p)
             .collect();
-        let libres: Vec<Posicion> = self
+        let libre = |q: &Posicion| {
+            tomadas.is_none_or(|t| !t.contains(q) && (Some(*q) == propia || !ocupadas.contains(q)))
+        };
+        let llegadas = self.llegadas_de(ficha);
+        let candidatas: Vec<(u8, u16, Posicion, bool)> = self
             .casillas_de_ataque()
             .into_iter()
-            .filter(|(q, r)| {
-                admite(*r) && !tomadas.contains(q) && (Some(*q) == propia || !ocupadas.contains(q))
-            })
-            .map(|(q, _)| q)
+            .filter(|(_, r)| admite(*r))
+            .filter_map(|(q, _)| Some((*llegadas.get(&q)?, distancia(q, preferida), q, libre(&q))))
             .collect();
-        if libres.contains(&preferida) {
-            return Some(preferida);
-        }
-        let llegadas = self.llegadas_de(ficha);
-        libres
+        let cercana = candidatas.iter().map(|(t, ..)| *t).min()?;
+        candidatas
             .into_iter()
-            .filter_map(|q| llegadas.get(&q).map(|t| (*t, distancia(q, preferida), q)))
+            .filter(|(t, _, _, libre)| *libre && *t <= cercana.saturating_add(RODEO_MAXIMO))
             .min()
-            .map(|(_, _, q)| q)
+            .map(|(_, _, q, _)| q)
     }
 
     /// Movimiento de `ficha` hacia el más barato de los `destinos`, por la
@@ -955,6 +852,7 @@ impl Encuentro {
         self.movimientos.clear();
         for aliado in [true, false] {
             self.reacomodar_juntos(aliado);
+            self.conducir_carga(aliado);
             let capaces: Vec<(IdFicha, Posicion, Papel, bool)> = self
                 .fichas
                 .iter()
@@ -1023,11 +921,15 @@ impl Encuentro {
                 let destino = match papel {
                     Papel::Linea(q) | Papel::Cubridor(q) => Some((vec![q], RIESGO_REPLIEGUE)),
                     Papel::Carga { casilla, .. } => evaluador
-                        .casilla_de_ataque(id, casilla, |_| true, &tomadas)
+                        .casilla_de_ataque(id, casilla, |_| true, Some(&tomadas))
+                        .or_else(|| evaluador.casilla_de_ataque(id, casilla, |_| true, None))
                         .map(|q| (vec![q], 0)),
                     Papel::Asalto { jefe, casilla } => evaluador
-                        .casilla_de_ataque(id, casilla, |r| r == jefe, &tomadas)
-                        .or_else(|| evaluador.casilla_de_ataque(id, casilla, |_| true, &tomadas))
+                        .casilla_de_ataque(id, casilla, |r| r == jefe, Some(&tomadas))
+                        .or_else(|| {
+                            evaluador.casilla_de_ataque(id, casilla, |_| true, Some(&tomadas))
+                        })
+                        .or_else(|| evaluador.casilla_de_ataque(id, casilla, |r| r == jefe, None))
                         .map(|q| (vec![q], 0)),
                     Papel::Portador(caido) if !self.cargando(id) => self.ficha(caido).map(|c| {
                         let libres = evaluador
@@ -1055,20 +957,26 @@ impl Encuentro {
                     self.movimientos.insert(id, m);
                 }
             }
+            // En la persecución nadie espera a nadie: solo la carga acompasa.
             let cargan: Vec<IdFicha> = capaces
                 .iter()
-                .filter(|(_, _, papel, combate)| *combate && matches!(papel, Papel::Carga { .. }))
+                .filter(|(id, _, papel, _)| {
+                    matches!(papel, Papel::Carga { .. })
+                        && self
+                            .direccion(*id)
+                            .and_then(|d| self.comportamiento(d.id))
+                            .is_some_and(|b| b.tipo == TipoComportamiento::Cargar)
+                })
                 .map(|(id, _, _, _)| *id)
                 .collect();
             self.acompasar_carga(&cargan);
         }
     }
 
-    /// Juntos es mantenerse unidos con el mejor intercambio frente a lo que
-    /// hace el rival ahora, no clavarse en las casillas elegidas al empezar:
-    /// cada pulso se vuelve a buscar la disposición de la línea. Quedarse
-    /// cuesta menos que moverse, y salir del contacto cuesta reacciones, así
-    /// que nadie se desacomoda por poco.
+    /// Juntos se mantiene de cara a lo que hace el rival ahora: cada pulso,
+    /// con la misma ancla, se vuelve a mirar de dónde viene y se reparte la
+    /// línea. El ancla no se mueve, así que la línea gira pero no retrocede;
+    /// y solo gira si el rival viene de otro lado, no por un paso al costado.
     fn reacomodar_juntos(&mut self, aliado: bool) {
         let Some(b) = self
             .combate_vigente(aliado)
@@ -1076,7 +984,13 @@ impl Encuentro {
         else {
             return;
         };
-        let id = b.id;
+        let (id, Some(frente)) = (b.id, b.frente) else {
+            return;
+        };
+        let paso = match b.motivo {
+            Some(MotivoComportamiento::PasoCercano { paso, .. }) => Some(paso),
+            _ => None,
+        };
         let actores: Vec<IdFicha> = b
             .papeles
             .iter()
@@ -1085,10 +999,16 @@ impl Encuentro {
             })
             .map(|(f, _)| *f)
             .collect();
-        let Some(disposicion) = Evaluador::nuevo(self, aliado).disposicion(&actores) else {
+        let lider = self.lider(aliado);
+        let evaluador = Evaluador::nuevo(self, aliado);
+        let frente = evaluador.encarar(frente);
+        let Some(formacion) = evaluador.formar(&actores, lider, frente, paso) else {
             return;
         };
-        for (f, q) in disposicion {
+        if let Some(b) = self.comportamientos.get_mut(&id) {
+            b.frente = Some(frente);
+        }
+        for (f, q) in formacion.casillas {
             if let Some(b) = self.comportamientos.get_mut(&id) {
                 b.papeles.insert(f, Papel::Linea(q));
             }

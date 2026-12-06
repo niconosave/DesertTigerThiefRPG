@@ -17,7 +17,7 @@ mod resultado;
 mod seguimiento;
 mod temple;
 mod traza;
-pub use combate::{DesenlaceComportamiento, MotivoComportamiento, PerfilCombate};
+pub use combate::{DesenlaceComportamiento, EtapaCarga, MotivoComportamiento, PerfilCombate};
 pub use comportamientos::{ClaseAccion, Papel, TipoComportamiento};
 pub use conocimiento::ContextoNavegacion;
 pub use elementos::{AparienciaLocal, EnvolventeLocal};
@@ -26,7 +26,7 @@ pub use planes::{DireccionFicha, MotivoBloqueo};
 pub use resultado::{CausaFin, ResultadoBien, ResultadoEncuentro, ResultadoFicha};
 pub use seguimiento::{
     CambioDireccion, ComportamientoActivo, EstadoComportamiento, FaseComportamiento, FasePlan,
-    MemoriaPlan, SucesoDireccion,
+    Frente, MemoriaPlan, SucesoDireccion,
 };
 pub use temple::EstadoTemple;
 pub use traza::{Evaluacion, Traza};

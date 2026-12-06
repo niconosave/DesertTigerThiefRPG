@@ -694,3 +694,56 @@ Próximo paso acordado: simplificar la IA del grupo en pasos explícitos.
 1. Identificar de dónde viene el enemigo.
 2. Elegir una formación; al principio, una línea.
 3. Si hay un paso angosto cerca y alejado de la carga, apoyarse en él.
+
+### La formación en pasos simples (2026-12-06)
+
+El Juntos ya no busca la mejor de todas las disposiciones posibles. Sigue
+tres pasos que se pueden leer en el tablero:
+
+1. Mira de dónde viene el enemigo.
+2. Forma una línea de cara a él. Quien no entra va a una segunda fila.
+3. Elige dónde formar: donde está o contra un paso angosto al que llega
+   antes que el rival. Gana el lugar donde pelean más de los nuestros por
+   cada rival que puede pelear.
+
+**El jefe** siempre está en la formación, en su lugar más seguro: la casilla
+con menos lugares de ataque alrededor. En campo abierto suele ser el centro.
+En la boca de un paso, la punta a la que llega una sola casilla del paso. Si
+la línea se llena, va a la fila de atrás.
+
+**Contracarga.** Cargar tiene una ventaja: el impulso. Si un rival se
+adelanta y dos o más de los nuestros lo alcanzan antes que sus compañeros,
+el grupo compara las dos opciones:
+
+- recibir en formación vale lo mismo en el primer choque y en el siguiente;
+- contracargar gana el primer choque con ventaja, y el siguiente se pelea en
+  campo abierto.
+
+Sin paso angosto, la contracarga suele ganar. Frente a un buen paso, solo si
+llegan los tres sobre el adelantado.
+
+**La línea no gira por poco.** Recuerda hacia dónde mira y solo gira si el
+enemigo pasa a venir de otro lado.
+
+### Carga y persecución (2026-12-06)
+
+**La carga avanza en bloque.** Antes, cada uno corría a su casilla desde
+donde estaba: el que estaba más cerca llegaba solo y lo bajaban. Ahora la
+carga tiene tres momentos:
+
+1. Se reúnen en línea de cara al enemigo.
+2. Avanzan juntos, una casilla por vez. Por un vado pasan en columna y del
+   otro lado se vuelven a formar.
+3. A dos pasos, cada uno elige a quién golpear y entra con impulso.
+
+Reunirse lleva tiempo, y ese tiempo es del defensor: puede formar su línea o
+ganar un paso angosto. Por eso cargar es una decisión: acercarse
+desordenado a un enemigo es peligroso.
+
+**La persecución no se forma.** Cuando el rival huye (se quebró), o el
+grupo se retira, se sale directo detrás de ellos. Es rápida y desordenada,
+y si quien parecía huir resulta estar firme, los perseguidores llegan de a
+uno y quedan solos. Es lo que les pasó a los persas en Platea.
+
+Pendiente: un grupo en retirada todavía no puede darse vuelta y formar
+contra sus perseguidores. Sin eso, el caso de Platea solo se da en parte.
