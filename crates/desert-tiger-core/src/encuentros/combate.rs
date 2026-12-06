@@ -427,7 +427,6 @@ impl Encuentro {
             respuesta: inicio.respuesta,
         };
         self.sucesos.push(suceso);
-        self.borrar_dudas(aliado);
     }
 
     // Imaginar: cada comportamiento busca su motivo sobre el mapa.
@@ -769,7 +768,7 @@ impl Encuentro {
         let paso = self
             .movimientos
             .get(&f.id)
-            .and_then(|m| m.ruta.first().copied())
+            .and_then(postura::Movimiento::siguiente)
             .filter(|p| !ocupada(*p));
         let avanzar = || paso.map(Intento::Mover).unwrap_or(Intento::Esperar);
         match papel {
@@ -1168,7 +1167,6 @@ impl Encuentro {
         self.perfil == PerfilCombate::Tactico
             && self.desenlace.is_none()
             && !self.retirando
-            && self.medicion.menor > 0
             && self.medicion.pulsos >= PULSOS_EMPATE
             && !self.grupo_en_contacto()
             && self.en_alerta(true)
@@ -1534,6 +1532,114 @@ pub(super) mod pruebas {
         assert_eq!(e.elegir(portador), Intento::Soltar);
     }
 
+    // Carga pareja.
+
+    #[test]
+    fn carga_el_adelantado_aguarda_a_los_demas() {
+        let mut e = campamento(2, 3, 0);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        let norte = e.contexto.pasos[0].casillas[0].y;
+        // El grupo frente al paso; un defensor ya cerca, el resto lejos.
+        ubicar(
+            &mut e,
+            &[
+                (0, 16, norte),
+                (1, 16, norte + 1),
+                (3, 22, norte),
+                (2, 27, 8),
+                (4, 27, 9),
+                (5, 28, 8),
+            ],
+        );
+        e.alerta.extend([true, false]);
+        coordinar(&mut e);
+        assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Cargar));
+        let m = |id: u16| &e.movimientos[&IdFicha(id)];
+        let mas_lento = [2, 4, 5].iter().map(|&id| m(id).ruta.len()).max().unwrap();
+        assert!(m(3).ruta.len() + 1 < mas_lento);
+        assert!(m(3).espera, "el adelantado aguarda: {:?}", m(3));
+        assert!(m(3).siguiente().is_none());
+        // El más lento nunca aguarda, y fuera de la carga nadie aguarda.
+        assert!(
+            [2, 4, 5]
+                .iter()
+                .any(|&id| m(id).ruta.len() == mas_lento && !m(id).espera)
+        );
+        assert!(!m(0).espera && !m(1).espera);
+    }
+
+    #[test]
+    fn juntos_ante_una_carga_forma_linea_sin_retroceder() {
+        // Pulso 26 de una prueba jugable: el grupo frente a la banda, que
+        // inicia una carga. Con Rashak adelantado en (18,1), el Juntos lo
+        // dejaba de pantalla o mandaba a todos 4 o 5 casillas atrás.
+        let mut e = campamento(3, 3, 0);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        let grupo = [(0, 15, 1), (1, 16, 0), (2, 18, 1)];
+        ubicar(&mut e, &grupo);
+        ubicar(&mut e, &[(3, 19, 3), (4, 20, 4), (5, 18, 4), (6, 18, 3)]);
+        e.alerta.extend([true, false]);
+        coordinar(&mut e);
+        e.pulso += 1;
+        coordinar(&mut e);
+        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Juntos));
+        let destinos: Vec<Posicion> = grupo
+            .iter()
+            .map(|(id, _, _)| e.movimientos[&IdFicha(*id)].destino)
+            .collect();
+        for ((id, x, _), d) in grupo.iter().zip(&destinos) {
+            assert!(x - d.x.min(*x) <= 2, "{id} retrocede de x={x} a {d:?}");
+        }
+        // Nadie queda suelto: cada uno toca a otro de los suyos.
+        for d in &destinos {
+            assert!(
+                destinos.iter().any(|o| o != d && distancia(*o, *d) == 1),
+                "{d:?} queda suelto en {destinos:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn juntos_se_reacomoda_cuando_la_carga_se_compromete() {
+        // Pulso 22 de una prueba jugable: Sufan y Hazek le pegan a Nadin y
+        // Rashak quedó suelto, sin tocar a nadie.
+        let mut e = campamento(3, 3, 0);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        ubicar(&mut e, &[(0, 15, 1), (1, 16, 0), (2, 18, 1)]);
+        ubicar(&mut e, &[(3, 19, 3), (4, 20, 4), (5, 18, 4), (6, 18, 3)]);
+        e.alerta.extend([true, false]);
+        coordinar(&mut e);
+        e.pulso += 1;
+        coordinar(&mut e);
+        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Juntos));
+        ubicar(
+            &mut e,
+            &[
+                (0, 17, 0),
+                (1, 17, 1),
+                (2, 15, 2),
+                (3, 17, 3),
+                (6, 17, 2),
+                (5, 18, 2),
+                (4, 20, 4),
+            ],
+        );
+        e.pulso += 1;
+        coordinar(&mut e);
+        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Juntos));
+        let m = &e.movimientos[&IdFicha(2)];
+        let rivales: Vec<Posicion> = e
+            .fichas
+            .iter()
+            .filter(|f| !f.aliado)
+            .map(|f| f.posicion)
+            .collect();
+        assert!(
+            rivales.iter().any(|r| e.contacto(m.destino, *r)),
+            "Rashak va a pelear: {m:?}"
+        );
+    }
+
     // Apoyo mutuo.
 
     #[test]
@@ -1583,6 +1689,22 @@ pub(super) mod pruebas {
         ubicar(&mut e, &[(0, 15, norte)]);
         medir(&mut e, 1);
         assert!(!e.empate());
+    }
+    #[test]
+    fn empate_despues_de_un_choque_se_mide_de_nuevo() {
+        let mut e = campamento(3, 1, 0);
+        acercar_grupo(&mut e);
+        e.alerta.extend([true, false]);
+        medir(&mut e, 1);
+        // Choque: un defensor pegado a Ashur.
+        let norte = e.contexto.pasos[0].casillas[0].y;
+        ubicar(&mut e, &[(4, 13, norte - 1)]);
+        medir(&mut e, 1);
+        assert_eq!(e.medicion, postura::Medicion::default(), "hubo contacto");
+        // Se separan y nadie vuelve a acercarse.
+        ubicar(&mut e, &[(4, 24, 8)]);
+        medir(&mut e, PULSOS_EMPATE + 1);
+        assert!(e.empate());
     }
     #[test]
     fn empate_la_orden_de_cargar_lanza_al_grupo() {
@@ -1753,21 +1875,6 @@ pub(super) mod pruebas {
         assert_eq!(combate_de(&e, false).unwrap().id, respuesta.id);
     }
     #[test]
-    fn combate_ciclo_las_dudas_se_borran_con_el_comportamiento_siguiente() {
-        let mut e = campamento(3, 1, 0);
-        e.dudas.insert(IdFicha(4));
-        e.dudas.insert(IdFicha(1));
-        // Los defensores ya están alerta; el grupo todavía no ve peligro.
-        e.alerta.insert(false);
-        coordinar(&mut e);
-        assert!(hay(&e, |s| matches!(
-            s,
-            Suceso::ComportamientoIniciado { aliado: false, .. }
-        )));
-        // Solo se borran las del bando que inicia.
-        assert_eq!(e.dudas, BTreeSet::from([IdFicha(1)]));
-    }
-    #[test]
     fn combate_cargar_se_mide_dos_pulsos_y_luego_choca() {
         let mut e = campamento(3, 1, 0);
         // Los defensores ya están alerta; el grupo todavía no ve peligro.
@@ -1913,9 +2020,22 @@ pub(super) mod pruebas {
         e.procesar_temple(&antes, &mut Secuencia::nueva(&[19, 19], 0))
             .unwrap();
         assert_eq!(dudas(&e), 2);
-        assert_eq!(e.dudas.len(), 2);
         assert!(!e.temple(false).quebrado);
         assert_eq!(e.temple(false).hechos_graves, 1);
+    }
+    #[test]
+    fn temple_la_duda_no_perdura_despues_de_la_cadena() {
+        let (mut e, antes) = caida();
+        e.procesar_temple(&antes, &mut Secuencia::nueva(&[19, 19], 0))
+            .unwrap();
+        // El bando se sobrepuso: el hecho siguiente vuelve a chequear a los
+        // mismos, pero con el desgaste acumulado.
+        e.sucesos.clear();
+        e.procesar_temple(&antes, &mut Secuencia::nueva(&[19, 19], 0))
+            .unwrap();
+        assert_eq!(dudas(&e), 2);
+        assert!(!e.temple(false).quebrado);
+        assert_eq!(e.temple(false).hechos_graves, 2);
     }
     #[test]
     fn temple_todos_fallan_y_el_bando_se_quiebra() {
@@ -1924,8 +2044,6 @@ pub(super) mod pruebas {
             .unwrap();
         assert!(e.temple(false).quebrado);
         assert!(hay(&e, |s| *s == Suceso::Quiebre { aliado: false }));
-        // El quiebre sustituye a las dudas.
-        assert!(e.dudas.is_empty());
     }
     #[test]
     fn temple_un_exito_corta_la_cadena() {
@@ -1982,7 +2100,7 @@ pub(super) mod pruebas {
             let cronica = jugar(&mut e, semilla, 300);
             assert_eq!(cronica.len(), 1, "{cronica:#?}");
             assert!(e.comportamientos.values().all(|b| !b.tipo.es_combate()));
-            assert!(e.dudas.is_empty());
+            assert_eq!(dudas(&e), 0);
             assert_eq!(e.temple(true), EstadoTemple::default());
             assert!(e.desenlace.is_some());
         }

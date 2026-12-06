@@ -387,8 +387,6 @@ pub struct Encuentro {
     pub perfil: PerfilCombate,
     /// Temple por bando (aliado = true).
     temple: BTreeMap<bool, EstadoTemple>,
-    /// Fichas en duda.
-    dudas: BTreeSet<IdFicha>,
     /// Marca de cierre: todos los defensores huyeron.
     pub rival_disperso: bool,
     /// Bandos que perdieron un compañero en el pulso anterior.
@@ -1387,7 +1385,8 @@ impl Encuentro {
         }
         self.bloqueado = false;
         self.sin_progreso = 0;
-        self.medicion.pulsos = 0;
+        // Cada decisión del jugador abre una medición nueva.
+        self.medicion = Default::default();
         self.registrar_direccion(false);
     }
 }

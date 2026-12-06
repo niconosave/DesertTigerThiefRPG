@@ -1091,6 +1091,7 @@ impl Partida {
             impacto.puede_retirar = false;
             impacto.finalizado = false;
             impacto.pausa_decision = false;
+            impacto.empate = false;
             impacto.evacuacion_pendiente.clear();
             for ficha in &mut movimiento.fichas {
                 ficha.impacto = None;
@@ -1160,14 +1161,23 @@ mod pruebas {
         p.vista = VistaSesion::Disponible(p.mundo_visible.clone());
         (p, objetivo)
     }
-    /// Si el pulso quedó esperando la decisión de evacuación, confirma que los
-    /// incapacitados quedan atrás. Falla ante un bloqueo sin evacuación.
+    /// Responde como jugador las decisiones del encuentro: ante un empate
+    /// manda la carga; ante una evacuación incompleta confirma que los
+    /// incapacitados quedan atrás. Falla ante cualquier otro bloqueo.
     fn avanzar_o_abandonar(p: &mut Partida) -> bool {
         let VistaSesion::Encuentro(v) = p.vista() else {
             panic!("no hay encuentro")
         };
         if !v.pausa_decision {
             return false;
+        }
+        if v.empate {
+            p.procesar(IntencionFrontend::OrdenarCargaEncuentro {
+                id: v.id,
+                paso: v.paso,
+            })
+            .unwrap();
+            return true;
         }
         assert!(
             !v.evacuacion_pendiente.is_empty(),
@@ -1755,14 +1765,7 @@ mod pruebas {
                 }
                 if v.empate {
                     texto.push_str(&format!("\nEMPATE (pulso {}): orden de cargar\n", v.ronda));
-                    p.procesar(IntencionFrontend::OrdenarCargaEncuentro {
-                        id: v.id,
-                        paso: v.paso,
-                    })
-                    .unwrap();
-                    continue;
-                }
-                if v.pausa_decision && v.evacuacion_pendiente.is_empty() {
+                } else if v.pausa_decision && v.evacuacion_pendiente.is_empty() {
                     texto.push_str(&format!("\nBLOQUEO: {}\n", v.texto));
                     break;
                 }

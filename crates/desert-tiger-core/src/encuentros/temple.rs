@@ -1,7 +1,10 @@
 //! Temple: chequeos de moral, cadena de dudas y quiebre de un bando.
 //!
-//! No hay chequeos hasta que ocurre un hecho grave. Un fallo deja a la ficha en
-//! duda y obliga a chequear a sus compañeros; si todo el bando duda, se quiebra.
+//! No hay chequeos hasta que ocurre un hecho grave. Un fallo es una duda y
+//! obliga a chequear a sus compañeros; si todo el bando duda, se quiebra. La
+//! duda existe solo dentro de la cadena de ese hecho: si el bando no se quiebra,
+//! se sobrepone y no queda nada. Lo que se acumula es el desgaste (hechos
+//! graves y heridas), que vuelve más peligroso cada chequeo siguiente.
 use super::*;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -32,9 +35,6 @@ impl Encuentro {
     }
     pub fn temple(&self, aliado: bool) -> EstadoTemple {
         self.temple.get(&aliado).copied().unwrap_or_default()
-    }
-    pub fn en_duda(&self, ficha: IdFicha) -> bool {
-        self.dudas.contains(&ficha)
     }
     /// Líder de un bando: el actor jugador para el grupo y el objetivo para los defensores.
     pub fn lider(&self, aliado: bool) -> Option<IdFicha> {
@@ -186,7 +186,8 @@ impl Encuentro {
             })
             .map(|f| f.id)
     }
-    /// Recorre los hechos graves del pulso y aplica dudas y quiebres.
+    /// Recorre los hechos graves del pulso: cada uno es una cadena de
+    /// chequeos que puede quebrar al bando.
     pub(super) fn procesar_temple(
         &mut self,
         antes: &[Ficha],
@@ -201,9 +202,10 @@ impl Encuentro {
                 estado.hechos_graves = estado.hechos_graves.saturating_add(1);
             }
             let mut chequeados = BTreeSet::new();
+            let mut dudan = BTreeSet::new();
             let mut cola: std::collections::VecDeque<IdFicha> = hecho.primeros.clone().into();
             while let Some(id) = cola.pop_front() {
-                if !chequeados.insert(id) || self.dudas.contains(&id) {
+                if !chequeados.insert(id) {
                     continue;
                 }
                 let Some(f) = self.indice(id).map(|i| self.fichas[i].clone()) else {
@@ -212,7 +214,7 @@ impl Encuentro {
                 if !f.puede_actuar() || self.chequear(&f, &hecho.descripcion, azar)? {
                     continue;
                 }
-                self.dudas.insert(id);
+                dudan.insert(id);
                 self.sucesos.push(Suceso::Duda { ficha: id });
                 let companeros: Vec<_> = self
                     .prioridad
@@ -230,7 +232,7 @@ impl Encuentro {
             }
             let todos_dudan = {
                 let mut capaces = self.capaces(hecho.aliado).peekable();
-                capaces.peek().is_some() && capaces.all(|f| self.dudas.contains(&f.id))
+                capaces.peek().is_some() && capaces.all(|f| dudan.contains(&f.id))
             };
             if todos_dudan {
                 self.quebrar(hecho.aliado);
@@ -245,30 +247,8 @@ impl Encuentro {
         }
         estado.quebrado = true;
         self.sucesos.push(Suceso::Quiebre { aliado });
-        // El quiebre sustituye a la duda: el bando entero se va.
-        let bando: Vec<_> = self
-            .fichas
-            .iter()
-            .filter(|f| f.aliado == aliado)
-            .map(|f| f.id)
-            .collect();
-        for id in bando {
-            self.dudas.remove(&id);
-        }
         if aliado {
             self.reconsiderar(true);
-        }
-    }
-    /// Borra las dudas de un bando al iniciar su comportamiento de combate siguiente.
-    pub(super) fn borrar_dudas(&mut self, aliado: bool) {
-        let bando: Vec<_> = self
-            .fichas
-            .iter()
-            .filter(|f| f.aliado == aliado)
-            .map(|f| f.id)
-            .collect();
-        for id in bando {
-            self.dudas.remove(&id);
         }
     }
 }

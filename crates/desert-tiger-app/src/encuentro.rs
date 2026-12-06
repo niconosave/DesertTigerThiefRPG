@@ -270,7 +270,6 @@ pub struct EncuadreEncuentro {
 pub enum PosturaFicha {
     #[default]
     Firme,
-    Duda,
     Huye,
 }
 /// Comportamiento de combate de un bando y su fase, para la línea fija.

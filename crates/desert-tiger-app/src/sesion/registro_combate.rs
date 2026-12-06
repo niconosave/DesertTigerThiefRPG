@@ -272,9 +272,6 @@ pub(super) fn pulso(
             format!("golpes {}", f.golpes)
         };
         let mut extra = vec![];
-        if m.en_duda(f.id) {
-            extra.push("duda".to_owned());
-        }
         if m.huyendo(f.id) {
             extra.push("huye".to_owned());
         }

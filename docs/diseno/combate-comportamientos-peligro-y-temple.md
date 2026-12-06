@@ -343,15 +343,19 @@ caer al compañero desde más cerca o, si cae el líder, todo el bando.
 - Si supera el chequeo, no pasa nada.
 - Si falla, **duda** y obliga a chequear a cada compañero que lo vea. Cada
   actor chequea una sola vez por hecho.
-- Si **todos** los actores capaces del bando dudan a la vez, el bando **se
-  quiebra** y huye junto.
+- Si **todos** los actores capaces del bando dudan en esa cadena, el bando
+  **se quiebra** y huye junto.
 
 ### La duda
 
-Quien duda no avanza hacia el enemigo, no se ofrece para cargar y se queda
-atrás. Sigue defendiéndose y atacando a quien entra en su alcance. Su postura
-se ve en el tablero. La duda dura hasta que su plan elige el comportamiento
-de combate siguiente.
+La duda existe solo dentro de la cadena de chequeos de un hecho grave. Si el
+bando no se quiebra, se sobrepone y no queda nada: nadie sigue dudando ni se
+queda atrás. Se muestra como un momento («Sufan vacila»), no como un estado.
+
+El combate no se vuelve más propenso a huir por acumular dudas. Cada momento
+de miedo es una oportunidad para el desastre. Cuanto peor está el bando, más
+cosas malas pasan, más chequeos hay y más difícil es superarlos por el
+desgaste acumulado (heridas y hechos graves).
 
 No existe la huida individual. Así se conserva a los compañeros del jugador
 y se evita que un combate termine con cada uno corriendo por su lado.
@@ -652,3 +656,41 @@ congelado.
   juego se detiene y el jugador decide: retirarse, esperar o mandar la carga.
   La carga es una orden que la IA cumple, pero no se lanza desde demasiado
   lejos: primero se acerca hasta tener a alguien a alcance de carga.
+
+### Duda sin estado y carga pareja (2026-12-06)
+
+- **La duda no perdura.** Antes, quien fallaba un chequeo quedaba en duda
+  hasta el comportamiento siguiente de su bando. En una pausa eso podía no
+  llegar nunca, y el frente lo esperaba para siempre. Ahora la duda vive solo
+  dentro de la cadena de un hecho grave.
+- **La carga es una acción conjunta.** Quienes cargan se acompasan para
+  golpear a la vez: nadie llega más de un pulso antes que el más lento. Es
+  propio de la carga, no de todo movimiento. Por eso cargar es una conducta
+  atípica y significativa. En el resto de las situaciones cada uno avanza a
+  su gusto.
+- **El empate es que nadie quiera combatir.** Un bando a la ofensiva (Cargar
+  o Por el jefe) quiere combatir aunque aguarde a los suyos.
+- **Idea para más adelante:** que el líder elija formaciones (línea, L) según
+  lo que necesita el bando.
+
+### El intercambio de golpes (2026-12-06)
+
+La postura ya no mide solo cuánto recibe el bando. Mide el **intercambio**
+cuando el rival llega: los golpes que recibimos contra los que devolvemos.
+Cada uno golpea una vez por pulso, y solo si toca a un atacante. Uno
+adelantado que hace de pantalla recibe a varios y devuelve uno. En línea, cada
+atacante queda tocando a más de los nuestros y cada uno tiene a quién
+pegarle. La línea sale de ahí, sin programarla.
+
+### El Juntos se reacomoda (2026-12-06)
+
+La formación del Juntos no se fija al empezar. Cada pulso el grupo vuelve a
+mirar dónde va a llegar la carga y corrige su línea. Llegar a la línea puede
+implicar quedar en contacto: ese último paso no se castiga, porque es
+justamente el que hay que dar. Con esto el rezagado camina hacia sus
+compañeros en vez de quedarse quieto.
+
+Próximo paso acordado: simplificar la IA del grupo en pasos explícitos.
+1. Identificar de dónde viene el enemigo.
+2. Elegir una formación; al principio, una línea.
+3. Si hay un paso angosto cerca y alejado de la carga, apoyarse en él.

@@ -30,6 +30,10 @@ impl TipoComportamiento {
             Self::Juntos | Self::Cargar | Self::AlCaido | Self::PorElJefe
         )
     }
+    /// Comportamientos con los que un bando va a buscar el combate.
+    pub fn es_ofensivo(self) -> bool {
+        matches!(self, Self::Cargar | Self::PorElJefe)
+    }
 }
 
 /// Lo que hace cada participante dentro de su comportamiento.
@@ -203,9 +207,6 @@ impl Encuentro {
                 .min_by_key(|&(p, (coste, _))| (*coste, *p))
                 .map(|(_, &(_, primero))| primero)
         };
-        if self.dudas.contains(&f.id) {
-            return self.atacar_en_contacto(i).unwrap_or(Intento::Esperar);
-        }
         // Cargar a alguien solo tiene sentido en un papel que lo lleva.
         if self.cargando(f.id) && !matches!(papel, Papel::Portador(_) | Papel::Evacuado) {
             return Intento::Soltar;
@@ -222,7 +223,7 @@ impl Encuentro {
         if let Some(m) = self.movimientos.get(&f.id) {
             return self
                 .atacar_en_contacto(i)
-                .or_else(|| m.ruta.first().map(|p| Intento::Mover(*p)))
+                .or_else(|| m.siguiente().map(Intento::Mover))
                 .unwrap_or(Intento::Esperar);
         }
         let proposito = self

@@ -281,8 +281,6 @@ fn rotulo_comportamiento(tipo: TipoComportamiento) -> &'static str {
 pub(super) fn postura(m: &Encuentro, f: &Ficha) -> PosturaFicha {
     if m.huyendo(f.id) {
         PosturaFicha::Huye
-    } else if m.en_duda(f.id) {
-        PosturaFicha::Duda
     } else {
         PosturaFicha::Firme
     }

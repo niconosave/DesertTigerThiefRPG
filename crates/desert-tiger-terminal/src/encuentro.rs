@@ -469,9 +469,7 @@ pub(crate) fn dibujar_con(
                 } else {
                     'E'
                 };
-                let color = if f.postura == PosturaFicha::Duda && f.golpes < 2 {
-                    Color::Magenta
-                } else if f.postura == PosturaFicha::Huye && f.golpes < 2 {
+                let color = if f.postura == PosturaFicha::Huye && f.golpes < 2 {
                     Color::Gray
                 } else if f.golpes > 0 {
                     Color::LightRed
@@ -626,13 +624,21 @@ pub(crate) fn dibujar_con(
                 .saturating_sub(largo / 2)
                 .min(a.width.saturating_sub(largo + 1))
                 .max(1);
-            let mut fila = sy.saturating_sub(1).max(2);
-            while fila > 2
+            // Encima del actor; en la fila de arriba del tablero no hay lugar
+            // y el rótulo taparía las casillas vecinas: va debajo.
+            let arriba = sy > 2;
+            let mut fila = if arriba { sy - 1 } else { sy + 1 };
+            let limite = if arriba {
+                2
+            } else {
+                a.height.saturating_sub(3)
+            };
+            while fila != limite
                 && puestos
                     .iter()
                     .any(|&(f, i, l)| f == fila && x0 < i + l && i < x0 + largo)
             {
-                fila -= 1;
+                fila = if arriba { fila - 1 } else { fila + 1 };
             }
             puestos.push((fila, x0, largo));
             frame.render_widget(
@@ -927,6 +933,72 @@ mod pruebas {
             pantalla.contains('→') || pantalla.contains('>'),
             "{pantalla}"
         );
+    }
+    #[test]
+    fn rotulo_en_la_fila_de_arriba_no_tapa_las_casillas_de_la_linea() {
+        use desert_tiger_app::{EncuadreEncuentro, ImportanciaEncuadre, RotuloVisible};
+        let recursos = RecursosVisuales::cargar(
+            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/terminal"),
+        )
+        .unwrap();
+        let mut v = fixture();
+        // Con corte 2, la fila 1 del tablero es la primera de la pantalla.
+        let fila = 1;
+        v.encuadre = Some(EncuadreEncuentro {
+            tipo: TipoEncuadre::Comportamiento,
+            importancia: ImportanciaEncuadre::Alta,
+            foco: vec![0],
+            texto: "Juntos.".into(),
+            rotulos: vec![RotuloVisible {
+                aliado: true,
+                texto: "¡Juntos!".into(),
+                x: 4,
+                y: fila,
+                z: 1,
+            }],
+            indicaciones: [3, 5, 6]
+                .into_iter()
+                .map(|x| IndicacionVisible::Casilla {
+                    clase: ClaseIndicacion::Linea,
+                    en: (x, fila, 1),
+                })
+                .collect(),
+        });
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 30)).unwrap();
+        terminal
+            .draw(|f| {
+                dibujar_con(
+                    f,
+                    &v,
+                    &recursos,
+                    false,
+                    false,
+                    CamaraEncuentro {
+                        corte: 2,
+                        manual: true,
+                        centro: None,
+                    },
+                    PresentacionEncuentro {
+                        foco: true,
+                        episodio: true,
+                        peligro: false,
+                    },
+                )
+            })
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        let marcadas = buffer
+            .content()
+            .iter()
+            .filter(|c| c.bg == Color::Rgb(0, 70, 100))
+            .count();
+        assert_eq!(marcadas, 6, "las tres casillas, de dos columnas cada una");
+        let pantalla: String = (0..buffer.area.height)
+            .flat_map(|y| (0..buffer.area.width).map(move |x| (x, y)))
+            .map(|p| buffer[p].symbol().to_owned())
+            .collect();
+        assert!(pantalla.contains("¡Juntos!"));
     }
     #[test]
     fn esquinas_de_muros_conservan_coronamiento() {

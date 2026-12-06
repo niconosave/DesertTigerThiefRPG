@@ -507,7 +507,6 @@ impl Encuentro {
             bloqueado: false,
             perfil: PerfilCombate::Generico,
             temple: BTreeMap::new(),
-            dudas: BTreeSet::new(),
             rival_disperso: false,
             caida_reciente: BTreeSet::new(),
         };

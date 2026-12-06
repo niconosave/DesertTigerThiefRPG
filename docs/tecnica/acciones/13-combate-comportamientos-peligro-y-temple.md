@@ -1027,3 +1027,163 @@ un empate se le pregunta al jugador.
   - Las pausas de Juntos frente a frente se resolvieron solas: el Juntos se
     quedó sin combustible y el grupo volvió a decidir.
   - Las reacciones que quedan ocurren durante la evacuación o la huida.
+
+## 16. Duda sin estado, carga pareja y empate corregido (2026-12-06)
+
+Correcciones tras la tercera prueba jugable. En un combate el grupo quedó 45
+pulsos quieto sin que apareciera el empate.
+
+- **La duda no perdura.** Se borraron `Encuentro::dudas`, `en_duda`,
+  `borrar_dudas`, la rama de `elegir` que dejaba esperando a quien dudaba y
+  la postura `PosturaFicha::Duda`. `procesar_temple` lleva un conjunto local
+  por hecho grave: si todos los capaces dudan en esa cadena, el bando se
+  quiebra; si no, no queda nada. `Suceso::Duda` sigue como momento visible.
+  - Causa: Ashur quedó en duda sin que su bando empezara otro
+    comportamiento. El ritmo del frente lo contaba como el rezagado que puede
+    avanzar, así que Nadin y Rashak lo esperaban para siempre.
+- **Medición del empate.**
+  - El contacto reinicia la medición (`Medicion::default()`). Antes la menor
+    separación quedaba en 0 después del primer choque y el empate no podía
+    volver a saltar en todo el combate.
+  - Cada decisión del jugador (`reconsiderar`) abre una medición nueva.
+    Antes solo reiniciaba la cuenta, y una carga ordenada después de un
+    repliegue no bajaba de la marca vieja.
+  - Un bando a la ofensiva (`TipoComportamiento::es_ofensivo`: Cargar, Por
+    el jefe) cuenta como acercarse. El empate es que ninguno quiera combatir.
+  - Se borró la condición `menor > 0` de `empate`: la cubre
+    `grupo_en_contacto`.
+- **Carga pareja.**
+  - `Movimiento::espera` y `Movimiento::siguiente`: un actor puede aguardar
+    un pulso sin abandonar su ruta. Las flechas siguen mostrando la ruta.
+  - `acompasar_carga` corre al final de la planificación de cada bando, solo
+    para los papeles `Carga`. Nadie llega más de `LLEGADA_PAREJA = 1` pulso
+    antes que el más lento. No aguarda quien está parado en la ruta de otro
+    que carga, porque le abre el camino. Quien está trabado por alguien que
+    no carga no marca el ritmo.
+  - La primera versión se trababa en el paso de ancho 2: el adelantado
+    aguardaba sobre la ruta del más lento.
+- **Urgencia relativa.** En `exposicion`, lo inminente se mide desde el
+  primer choque del bando (`valor_ataque(adelanto, retraso)`), no en tiempo
+  absoluto. Con el tiempo absoluto, alejarse de una carga siempre exponía
+  menos, y el Juntos retrocedía 4 o 5 casillas cuando la banda cargaba: la
+  carga lo agarraba a mitad de camino. Prueba
+  `juntos_ante_una_carga_forma_linea_sin_retroceder` (§17), que reproduce
+  el pulso 26 de una prueba jugable.
+- **Presentación.**
+  - El frame de impacto también apaga `empate`. Antes la terminal ofrecía la
+    carga mientras quedaba un frame pendiente y la intención se rechazaba.
+  - El jugador simulado de las pruebas (`avanzar_o_abandonar`) responde el
+    empate mandando la carga.
+
+### Verificación
+
+- Pruebas: núcleo 90, app `sesion::ataque` 19, terminal `encuentro` 14, en
+  verde. Pruebas nuevas:
+  - `juntos_ante_una_carga_forma_linea_sin_retroceder` (ver §17);
+  - `temple_la_duda_no_perdura_despues_de_la_cadena`;
+  - `empate_despues_de_un_choque_se_mide_de_nuevo`;
+  - `carga_el_adelantado_aguarda_a_los_demas`.
+- Registros de 12 semillas:
+  - Resultados: 4 éxitos, 4 retiradas y 4 capturas, sin bloqueos ni
+    empates.
+  - Sin la urgencia relativa eran 9 capturas y 3 retiradas.
+  - La carga inicial de la banda llega junta. "Queda solo" aparece en 3
+    semillas, en cargas que empiezan con alguien ya en contacto.
+
+### Pendiente
+
+- **Respuesta a la carga.** El golpe es simultáneo, pero la carga concentra
+  atacantes y su impulso hace que cada acierto hiera. La línea solo golpea a
+  quien la toca. Queda a decidir con el usuario.
+- **Rótulo de la carga en el registro.** Muestra la casilla asignada al
+  inicio aunque el planificador ya haya elegido otra.
+
+## 17. Intercambio de golpes en lugar de exposición (2026-12-06)
+
+Cuarta prueba jugable: ante la carga, el Juntos dejaba a uno adelantado, dos
+casillas hacia la carga y separado de los otros dos. La carga le caía a ese
+solo, dos contra uno, y los otros no tocaban a nadie. Decisión del usuario:
+el problema es la formación, no las reglas del golpe.
+
+- **Causa.** `exposicion` medía solo lo que recibe cada uno de los nuestros.
+  Con la zona de control frenando al rival, el adelantado funcionaba como
+  pantalla: los otros dos quedaban "fuera de alcance". Era un actor muy
+  expuesto y dos a salvo, y eso puntuaba mejor que tres en línea.
+- **`Evaluador::intercambio`** reemplaza a `exposicion`. Calcula el costo
+  del choque: lo que recibimos menos lo que devolvemos.
+  - Cada rival toma el lugar de ataque libre que alcanza primero. Entre
+    empates, toma el que menos de los nuestros toca.
+  - Cada atacante golpea al más valioso de los que toca. Lo cubren los otros
+    capaces que también tocan ese lugar.
+  - Cada uno de los nuestros que toca a un atacante golpea una vez, al menos
+    cubierto. Pesa `PESO_REPLICA = 2`, como un actor sano.
+  - `valor_choque(adelanto)`: cuenta solo lo que llega dentro de
+    `VENTANA_SIMULTANEA` desde el primer choque del bando. Lo inminente pesa
+    más (`HORIZONTE_CHOQUE`).
+  - El resultado es `i64`. `pasos_en_guardia` y `disposicion` comparan costos
+    con signo.
+- **Rótulos en la terminal.** En la primera fila del tablero no hay lugar
+  encima del actor. Ahí el rótulo («¡Juntos!») se dibujaba sobre la misma
+  fila y tapaba las casillas de la línea: de tres casillas marcadas se veía
+  una. Ahora va debajo, y los rótulos que se pisan se apilan hacia abajo.
+
+### Verificación
+
+- Pruebas: núcleo 90, app `sesion::ataque` 19, terminal `encuentro` 15, en
+  verde.
+  - `juntos_ante_una_carga_forma_linea_sin_retroceder`: el pulso 26 de la
+    prueba jugable. Ahora forma (14,0), (15,0), (16,0). Con la exposición,
+    Rashak quedaba suelto en (18,1).
+  - `rotulo_en_la_fila_de_arriba_no_tapa_las_casillas_de_la_linea`: con la
+    ubicación anterior se ve 1 de 6 celdas marcadas.
+- Balance en 40 semillas:
+  - Exposición con urgencia relativa: 22 capturas, 7 éxitos, 11 retiradas.
+  - Intercambio: 21 capturas, 7 éxitos, 12 retiradas.
+  - Las variaciones entre corridas de 12 semillas eran ruido de los dados.
+
+## 18. El Juntos se reacomoda cada pulso (2026-12-06)
+
+### Problema
+
+En la tercera prueba jugable Rashak quedó separado y quieto varios pulsos
+mientras la carga se comprometía. Hubo tres causas:
+
+1. El Juntos elegía su disposición una sola vez, al empezar. Si la carga
+   cambiaba de rumbo, la formación seguía apuntando al lugar viejo.
+2. El evaluador desempataba entre rivales de una forma distinta de la que
+   usa `repartir_casillas`. Imaginaba choques que no iban a ocurrir.
+3. Una ruta era practicable solo si ninguna casilla quedaba al alcance del
+   rival. Así, toda casilla de contacto quedaba prohibida. El último paso,
+   además, pagaba `RIESGO_REPLIEGUE` aunque fuera justamente el paso de
+   llegar a la línea.
+
+### Cambios
+
+- **`reacomodar_juntos`.** Al planificar cada bando, si hay un Juntos
+  vigente se recalcula `Evaluador::disposicion` con los participantes
+  capaces. El `Papel::Linea` nuevo se escribe en el comportamiento y en
+  `direcciones[f].papel`.
+- **Sin desempate propio.** `intercambio` ordena los pares
+  `(tiempo, rival, casilla)` y cada rival toma su primera casilla, igual
+  que el reparto real.
+- **`sin_intercepcion`.** Recorre las casillas por tiempo de llegada.
+  - Una casilla es segura si se llega antes que la amenaza y desde otra
+    segura.
+  - Es alcanzable si es segura o si su previa lo es: el último paso puede
+    ser de contacto.
+- **Último paso sin riesgo de repliegue.** Si la casilla de destino está
+  amenazada al llegar y el paso viene de otra casilla, se descuenta
+  `RIESGO_REPLIEGUE`.
+
+### Verificación
+
+- Pruebas: núcleo 91; app `sesion::ataque` 19; terminal 133 de 172.
+  - Los 39 fallos de la terminal (campamento, música, audio, interfaz:
+    `FaseIncompatible` al comenzar el campamento) ya están en `f324710`.
+  - `juntos_se_reacomoda_cuando_la_carga_se_compromete`: la banda se
+    reubica después de que empieza el Juntos. El destino de Rashak debe
+    quedar en contacto con un rival.
+- Balance en 40 semillas: 12 capturas, 12 éxitos, 16 retiradas.
+  - Antes: 21 capturas, 7 éxitos, 12 retiradas.
+  - 0 bloqueos, 1 empate, 38 desenlaces `LineaRota`, 7 `Rodeados`.
+  - El grupo resiste mejor la carga: menos capturas.
