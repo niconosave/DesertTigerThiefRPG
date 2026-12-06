@@ -1,12 +1,14 @@
 #[cfg(test)]
 mod apertura_pruebas;
 mod ataque;
+mod encuadre;
 mod espera;
 mod eventos_partida;
 #[cfg(test)]
 mod eventos_pruebas;
 #[cfg(test)]
 mod pasajes_pruebas;
+mod registro_combate;
 use crate::contenido::{
     ArteLugar, ClaveTipoTile, ContenidoValidado, CoordenadaMapa, EstadoMapa, RetratoActor,
 };
@@ -1267,7 +1269,7 @@ mod pruebas {
         };
         let inicial = lista(&mundo);
         assert!(inicial.contains(&id("Costa Ámbar"))); // vecino desconocido
-        assert!(inicial.contains(&id("Paso Escarpado"))); // conocido por Bandido
+        assert!(inicial.contains(&id("Shahraz de las Siete Puertas"))); // conocido por Rashak
         assert!(!inicial.contains(&id("Valle del Drâa"))); // conocido por Cazador, fuera del grupo
         assert!(!inicial.contains(&mundo.ubicacion_grupo()));
         for nombre in ["Valle del Drâa", "Río Izir", "CORDILLERA DE AZRUM"] {
@@ -1322,7 +1324,7 @@ mod pruebas {
         let ficha = p
             .consultar_ficha(v.id, ExtremoRelacion::Actor(jugador))
             .unwrap();
-        assert_eq!(ficha.nombre, "Príncipe Perdido");
+        assert_eq!(ficha.nombre, "Ashur");
         assert!(ficha.entradas.iter().any(|e| matches!(e, EntradaFicha::Caracteristica { clave, descripcion: None, .. } if clave == "rasgoNuevo")));
         assert!(ficha.entradas.iter().any(|e| matches!(e, EntradaFicha::Relacion(r) if matches!(&r.vinculo, crate::VinculoFicha::Registrado { sentido: SentidoRelacionFicha::Saliente, .. }))));
         let cazador = IdActor::desde_posicion(2).unwrap();
@@ -1529,6 +1531,8 @@ mod pruebas {
         let origen = p.mundo.ubicacion_grupo();
         let oeste = c.claves().lugar_por_clave("mar_de_poniente").unwrap();
         let este = c.claves().lugar_por_clave("mar_de_levante").unwrap();
+        // El viaje real solo provee una escena; los traslados se fabrican.
+        let vecino = c.claves().lugar_por_clave("costa_ambar").unwrap();
         let contexto = ContextoAccion {
             inicio: p.inicio,
             rumbos: &p.rumbos,
@@ -1537,7 +1541,7 @@ mod pruebas {
             &mut p.mundo,
             acciones::SolicitudAccion::Viajar {
                 actor: jugador,
-                destino: oeste,
+                destino: vecino,
             },
             &contexto,
             p.azar.as_mut(),
@@ -1587,11 +1591,19 @@ mod pruebas {
         assert_eq!(p.vista(), publico);
         assert_eq!(p.vision.proyectar(&p.mapa).1, vision);
     }
+    /// Contenido oficial con la partida clásica, sin la apertura de campaña.
     fn contenido() -> ContenidoValidado {
-        crate::cargar_contenido(
-            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
-        )
-        .unwrap()
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NUMERO: AtomicUsize = AtomicUsize::new(0);
+        let raiz = std::env::temp_dir().join(format!(
+            "desert-tiger-sesion-{}-{}",
+            std::process::id(),
+            NUMERO.fetch_add(1, Ordering::Relaxed)
+        ));
+        super::eventos_pruebas::preparar_contenido_clasico(&raiz);
+        let contenido = crate::cargar_contenido(&raiz).unwrap();
+        let _ = std::fs::remove_dir_all(&raiz);
+        contenido
     }
 
     struct ContenidoDescriptivo(std::path::PathBuf);
@@ -1605,26 +1617,27 @@ mod pruebas {
                 std::process::id(),
                 NUMERO.fetch_add(1, Ordering::Relaxed)
             ));
-            fn copiar(origen: &std::path::Path, destino: &std::path::Path) {
-                std::fs::create_dir(destino).unwrap();
-                for entrada in std::fs::read_dir(origen).unwrap() {
-                    let entrada = entrada.unwrap();
-                    let destino = destino.join(entrada.file_name());
-                    if entrada.file_type().unwrap().is_dir() {
-                        copiar(&entrada.path(), &destino);
-                    } else {
-                        std::fs::copy(entrada.path(), destino).unwrap();
-                    }
-                }
-            }
-            copiar(
-                &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
-                &raiz,
-            );
+            super::eventos_pruebas::preparar_contenido_clasico(&raiz);
             for entrada in std::fs::read_dir(raiz.join("places")).unwrap() {
                 let ruta = entrada.unwrap().path();
                 let clave = ruta.file_stem().unwrap().to_str().unwrap();
-                let texto = std::fs::read_to_string(&ruta).unwrap();
+                // Solo la Hamada Roja conserva arte: se quita el arte oficial.
+                let mut dentro_del_arte = false;
+                let texto = std::fs::read_to_string(&ruta)
+                    .unwrap()
+                    .lines()
+                    .filter(|l| {
+                        if l.starts_with("    arte: Some((") {
+                            dentro_del_arte = true;
+                        }
+                        let conservar = !dentro_del_arte;
+                        if dentro_del_arte && *l == "    ))," {
+                            dentro_del_arte = false;
+                        }
+                        conservar
+                    })
+                    .map(|l| format!("{l}\n"))
+                    .collect::<String>();
                 let descripcion = if texto
                     .lines()
                     .any(|l| l.trim_start().starts_with("descripcion:"))

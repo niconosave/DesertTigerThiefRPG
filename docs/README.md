@@ -13,6 +13,9 @@ proyecto. La fuente principal de intención es el [diseño general](./diseno-gen
 | [`diseno/encuentros-espacio-planes-y-sistemas.md`](./diseno/encuentros-espacio-planes-y-sistemas.md) | Nuevo diseño de mecánicas: volumen, corte visual, elementos, contexto, planes y cierre causal; alcance inicial y sistemas futuros. |
 | [`tecnica/acciones/10-encuentros-y-atacar.md`](./tecnica/acciones/10-encuentros-y-atacar.md) | Diseño técnico del subsistema de encuentros y Atacar, con contratos de integración y reglas mecánicas pendientes. |
 | [`tecnica/acciones/12-base-espacial-y-planes-encuentros.md`](./tecnica/acciones/12-base-espacial-y-planes-encuentros.md) | Base implementada de encuentros: espacio 3D, planes, eventos adaptados y corte; revisión jugable pendiente. |
+| [`diseno/combate-comportamientos-peligro-y-temple.md`](./diseno/combate-comportamientos-peligro-y-temple.md) | Diseño propuesto: comportamientos como unidad de decisión; combate con mapa de peligro, notas tácticas, temple y encuadres. |
+| [`tecnica/acciones/13-combate-comportamientos-peligro-y-temple.md`](./tecnica/acciones/13-combate-comportamientos-peligro-y-temple.md) | Contrato técnico propuesto: nuevo modelo de comportamientos y combate en el campamento. |
+| [`planes/pendientes/2026-12-05-58-combate-comportamientos-peligro-y-temple.md`](./planes/pendientes/2026-12-05-58-combate-comportamientos-peligro-y-temple.md) | Bloques y verificación de los comportamientos y el combate. |
 | [`planes/base-espacial-y-planes-encuentros.md`](./planes/base-espacial-y-planes-encuentros.md) | Bloques 052 a 057 de sustitución directa y revisión jugable integrada. |
 | [`metodologia-desarrollo.md`](./metodologia-desarrollo.md) | Define cómo se diseñan, implementan y verifican los incrementos. |
 | [`contenido/`](./contenido/) | Contiene briefs creativos del mundo sin duplicar los datos RON concretos. |

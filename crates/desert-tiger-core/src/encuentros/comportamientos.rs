@@ -1,10 +1,183 @@
-//! Cometidos genéricos; las reglas del pulso permanecen en el resolutor.
+//! Repertorio de comportamientos y propuesta de acciones por papel.
+//!
+//! El plan elige el comportamiento y asigna un papel a cada participante; este
+//! módulo traduce el papel en la acción del pulso. Las reglas físicas siguen en
+//! el resolutor.
+use super::combate::Mapas;
 use super::*;
+
+/// Comportamientos que un plan puede elegir.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum TipoComportamiento {
+    // Genéricos.
+    Explorar,
+    Combatir,
+    ActuarSobreObjetivo,
+    Evacuar,
+    Esperar,
+    // De combate, solo en el perfil táctico.
+    Juntos,
+    Cargar,
+    AlCaido,
+    PorElJefe,
+    // Forzado por el quiebre de los defensores.
+    Huir,
+}
+impl TipoComportamiento {
+    pub fn es_combate(self) -> bool {
+        matches!(
+            self,
+            Self::Juntos | Self::Cargar | Self::AlCaido | Self::PorElJefe
+        )
+    }
+}
+
+/// Lo que hace cada participante dentro de su comportamiento.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Papel {
+    Explorador,
+    Combatiente,
+    Recuperador,
+    Portador(IdFicha),
+    Evacuado,
+    Espera,
+    Linea(Posicion),
+    Apoyo(Posicion),
+    /// Carga hacia una casilla de ataque propia, contra el rival junto a ella.
+    Carga {
+        blanco: IdFicha,
+        casilla: Posicion,
+        impulso: bool,
+    },
+    Cubridor(Posicion),
+    Asalto {
+        jefe: IdFicha,
+        casilla: Posicion,
+    },
+    Huida,
+}
+
+/// Clase de la última acción propuesta para una ficha.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ClaseAccion {
+    Moverse,
+    Atacar,
+    ActuarSobreObjetivo,
+    Recoger,
+    Salir,
+    Puerta,
+    Esperar,
+}
+impl ClaseAccion {
+    pub(super) fn de(intento: &Intento) -> Self {
+        match intento {
+            Intento::Mover(_) => Self::Moverse,
+            Intento::Atacar(_) => Self::Atacar,
+            Intento::Liberar | Intento::TomarObjeto => Self::ActuarSobreObjetivo,
+            Intento::Recoger(_) => Self::Recoger,
+            Intento::Salir | Intento::Huir => Self::Salir,
+            Intento::Abrir(_) | Intento::Cerrar(_) => Self::Puerta,
+            Intento::Esperar => Self::Esperar,
+        }
+    }
+}
+
 impl Encuentro {
+    /// La misión del grupo ya está resuelta o perdida y corresponde salir.
+    pub(super) fn condicion_salida(&self) -> bool {
+        self.objetivo_muerto()
+            || self
+                .botin
+                .as_ref()
+                .is_some_and(|b| b.portador.is_some() || b.fuera)
+            || (self.rescate
+                && self
+                    .indice_objetivo()
+                    .is_some_and(|j| !self.fichas[j].cautivo))
+    }
+    pub(super) fn objetivo_conocido(&self) -> bool {
+        self.botin
+            .as_ref()
+            .is_some_and(|b| self.terreno_descubierto(b.posicion))
+            || self
+                .indice_objetivo()
+                .is_some_and(|j| self.ficha_observable(&self.fichas[j]))
+    }
+    /// Plan de misión en retirada o en condición de salida.
+    pub(super) fn plan_en_salida(&self, plan: &PlanLocal) -> bool {
+        plan.tipo != TipoPlan::Oposicion
+            && (plan.proposito == PropositoPlan::Retirarse || self.condicion_salida())
+    }
+    /// Comportamiento genérico que corresponde al plan en este momento.
+    pub(super) fn tipo_generico(&self, plan: &PlanLocal) -> TipoComportamiento {
+        if self.plan_en_salida(plan) {
+            TipoComportamiento::Evacuar
+        } else if plan.tipo == TipoPlan::Oposicion {
+            TipoComportamiento::Combatir
+        } else if !self.objetivo_conocido() {
+            TipoComportamiento::Explorar
+        } else if matches!(
+            plan.proposito,
+            PropositoPlan::Rescatar | PropositoPlan::Recuperar
+        ) {
+            TipoComportamiento::ActuarSobreObjetivo
+        } else {
+            TipoComportamiento::Combatir
+        }
+    }
+    /// Papel genérico de una ficha en el plan, sin la asignación de portadores.
+    pub(super) fn papel_generico(&self, plan: &PlanLocal, f: &Ficha) -> Papel {
+        if self.plan_en_salida(plan) {
+            Papel::Evacuado
+        } else if !f.aliado {
+            Papel::Combatiente
+        } else if !self.objetivo_conocido() {
+            Papel::Explorador
+        } else if matches!(
+            plan.proposito,
+            PropositoPlan::Rescatar | PropositoPlan::Recuperar
+        ) {
+            Papel::Recuperador
+        } else {
+            Papel::Combatiente
+        }
+    }
+    /// Plan activo de mayor prioridad que incluye a la ficha.
+    pub(super) fn plan_vigente(&self, f: &Ficha) -> Option<&PlanLocal> {
+        self.planes
+            .iter()
+            .filter(|p| p.estado == EstadoPlan::Activo && p.participantes.contains(&f.id))
+            .min_by_key(|p| (std::cmp::Reverse(p.prioridad), p.id))
+    }
+    /// Papel asignado este pulso, o derivado del plan vigente si no hubo decisión.
+    pub(super) fn papel_de(&self, i: usize) -> Option<(IdPlan, Papel)> {
+        let f = &self.fichas[i];
+        let plan = self.plan_vigente(f)?;
+        Some(match self.direccion(f.id) {
+            Some(d) if d.plan == plan.id => (d.plan, d.papel),
+            _ => (plan.id, self.papel_generico(plan, f)),
+        })
+    }
+
+    #[cfg(test)]
     pub(super) fn elegir(&self, i: usize) -> Intento {
+        self.elegir_con(i, &Mapas::nuevo(self))
+    }
+    pub(super) fn elegir_con(&self, i: usize, mapas: &Mapas) -> Intento {
         let f = &self.fichas[i];
         if !f.puede_actuar() {
             return Intento::Esperar;
+        }
+        let Some((plan, papel)) = self.papel_de(i) else {
+            return Intento::Esperar;
+        };
+        if let Some((plan_puerta, puerta, estado)) = self.interacciones_puerta.get(&f.id)
+            && self.direccion(f.id).is_some_and(|d| d.plan == *plan_puerta)
+        {
+            return match estado {
+                EstadoPuerta::Abierta => Intento::Abrir(*puerta),
+                EstadoPuerta::Cerrada => Intento::Cerrar(*puerta),
+            };
         }
         let rutas = std::cell::OnceCell::new();
         let siguiente = |meta, adyacente| {
@@ -31,49 +204,68 @@ impl Encuentro {
                 .min_by_key(|&(p, (coste, _))| (*coste, *p))
                 .map(|(_, &(_, primero))| primero)
         };
-        let objetivo = self.indice_objetivo().map(|j| &self.fichas[j]);
+        if self.dudas.contains(&f.id) {
+            return self.atacar_en_contacto(i).unwrap_or(Intento::Esperar);
+        }
+        let tipo = self
+            .direccion(f.id)
+            .filter(|d| d.plan == plan)
+            .and_then(|d| self.comportamiento(d.id))
+            .map(|b| b.tipo);
+        if tipo.is_some_and(|t| t.es_combate() || t == TipoComportamiento::Huir) {
+            return self.proponer_combate(i, papel, &siguiente, mapas);
+        }
+        // Perfil táctico: avanzar o esperar en guardia.
+        if let Some(&destino) = self.pasos_guardia.get(&f.id) {
+            if let Some(atacar) = self.atacar_en_contacto(i) {
+                return atacar;
+            }
+            return if destino == f.posicion {
+                Intento::Esperar
+            } else {
+                Intento::Mover(destino)
+            };
+        }
         let proposito = self
             .planes
             .iter()
-            .filter(|p| p.estado == EstadoPlan::Activo && p.participantes.contains(&f.id))
-            .min_by_key(|p| (std::cmp::Reverse(p.prioridad), p.id))
+            .find(|p| p.id == plan)
             .map(|p| p.proposito);
-        if proposito.is_none() {
-            return Intento::Esperar;
-        }
-        if let Some((plan, puerta, estado)) = self.interacciones_puerta.get(&f.id)
-            && self.direccion(f.id).is_some_and(|d| d.plan == *plan)
-        {
-            return match estado {
-                EstadoPuerta::Abierta => Intento::Abrir(*puerta),
-                EstadoPuerta::Cerrada => Intento::Cerrar(*puerta),
-            };
-        }
-        let retirando = f.aliado
-            && (proposito == Some(PropositoPlan::Retirarse)
-                || if self.rescate {
-                    !objetivo.unwrap().cautivo || objetivo.unwrap().muerto()
+        match papel {
+            Papel::Evacuado | Papel::Portador(_) if f.aliado => {
+                self.comportamiento_evacuar(i, &siguiente)
+            }
+            Papel::Espera => Intento::Esperar,
+            Papel::Recuperador => self.comportamiento_recuperar(i, &siguiente),
+            Papel::Explorador => {
+                if let Some(intento) = self.comportamiento_explorar(i, &siguiente) {
+                    intento
+                } else if matches!(
+                    proposito,
+                    Some(PropositoPlan::Rescatar | PropositoPlan::Recuperar)
+                ) && f.aliado
+                {
+                    self.comportamiento_recuperar(i, &siguiente)
                 } else {
-                    self.objetivo_muerto()
-                        || self
-                            .botin
-                            .as_ref()
-                            .is_some_and(|b| b.portador.is_some() || b.fuera)
-                });
-        if retirando {
-            return self.comportamiento_evacuar(i, &siguiente);
+                    self.comportamiento_combatir(i, &siguiente)
+                }
+            }
+            Papel::Linea(_)
+            | Papel::Apoyo(_)
+            | Papel::Carga { .. }
+            | Papel::Cubridor(_)
+            | Papel::Asalto { .. }
+            | Papel::Huida => self.proponer_combate(i, papel, &siguiente, mapas),
+            _ => self.comportamiento_combatir(i, &siguiente),
         }
-        if let Some(intento) = self.comportamiento_explorar(i, &siguiente) {
-            return intento;
-        }
-        if matches!(
-            proposito,
-            Some(PropositoPlan::Rescatar | PropositoPlan::Recuperar)
-        ) && f.aliado
-        {
-            return self.comportamiento_recuperar(i, &siguiente);
-        }
-        self.comportamiento_combatir(i, &siguiente)
+    }
+    /// Ataca al primer rival capaz en contacto, si existe.
+    pub(super) fn atacar_en_contacto(&self, i: usize) -> Option<Intento> {
+        let f = &self.fichas[i];
+        self.fichas.iter().enumerate().find_map(|(j, e)| {
+            (e.aliado != f.aliado && e.puede_actuar() && self.contacto(f.posicion, e.posicion))
+                .then_some(Intento::Atacar(j))
+        })
     }
     fn comportamiento_evacuar(
         &self,
@@ -93,9 +285,9 @@ impl Encuentro {
                         && p.golpes == 2
                         && !p.salio
                         && p.transportado_por.is_none()
-                        && self.direccion(f.id).is_none_or(
-                            |d| matches!(d.rol, RolEncuentro::Auxiliador(id) if id == p.id),
-                        )
+                        && self
+                            .direccion(f.id)
+                            .is_none_or(|d| matches!(d.papel, Papel::Portador(id) if id == p.id))
                 })
                 .min_by_key(|(_, p)| distancia(f.posicion, p.posicion))
         {
@@ -125,17 +317,7 @@ impl Encuentro {
         siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
     ) -> Option<Intento> {
         let f = &self.fichas[i];
-        let objetivo_conocido = self
-            .botin
-            .as_ref()
-            .is_some_and(|b| self.terreno_descubierto(b.posicion))
-            || self
-                .indice_objetivo()
-                .is_some_and(|j| self.ficha_observable(&self.fichas[j]));
-        if objetivo_conocido {
-            return None;
-        }
-        if !f.aliado {
+        if self.objetivo_conocido() || !f.aliado {
             return None;
         }
         self.frontera_exploracion(i)
@@ -154,29 +336,16 @@ impl Encuentro {
         // Mantener el destino del comportamiento hasta alcanzarlo o perder su ruta.
         // Suspender el plan no obliga a elegir otra frontera al reanudarlo.
         if let Some(d) = self.direccion(f.id)
-            && let Some(b) = self.comportamiento(d.id).or_else(|| {
-                self.comportamientos.values().find(|b| {
-                    b.plan == d.plan
-                        && b.rol == d.rol
-                        && b.participantes.contains(&f.id)
-                        && b.cometido == Cometido::Alcanzar
-                        && matches!(
-                            b.estado,
-                            EstadoComportamiento::Activo
-                                | EstadoComportamiento::Suspendido
-                                | EstadoComportamiento::Bloqueado
-                        )
-                })
-            })
+            && let Some(b) = self.comportamiento(d.id)
             && b.plan == d.plan
-            && b.cometido == Cometido::Alcanzar
+            && b.tipo == TipoComportamiento::Explorar
             && matches!(
                 b.estado,
                 EstadoComportamiento::Activo
                     | EstadoComportamiento::Suspendido
                     | EstadoComportamiento::Bloqueado
             )
-            && let Some(p) = b.destino
+            && let Some(&p) = b.destinos.get(&f.id)
             && self
                 .espacio_en(p)
                 .is_some_and(|espacio| !self.espacios_descubiertos.contains(&espacio))
@@ -225,13 +394,11 @@ impl Encuentro {
         siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
     ) -> Intento {
         let f = &self.fichas[i];
-        let objetivo = self.indice_objetivo().map(|j| &self.fichas[j]);
-
-        let posicion = self
-            .botin
-            .as_ref()
-            .map(|b| b.posicion)
-            .unwrap_or_else(|| objetivo.unwrap().posicion);
+        let posicion = match (&self.botin, self.indice_objetivo()) {
+            (Some(b), _) => b.posicion,
+            (None, Some(j)) => self.fichas[j].posicion,
+            (None, None) => return Intento::Esperar,
+        };
         if self.contacto(f.posicion, posicion) {
             return if self.botin.is_some() {
                 Intento::TomarObjeto
@@ -248,13 +415,13 @@ impl Encuentro {
             .map(Intento::Mover)
             .unwrap_or(Intento::Esperar)
     }
-    fn comportamiento_combatir(
+    pub(super) fn comportamiento_combatir(
         &self,
         i: usize,
         siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
     ) -> Intento {
         let f = &self.fichas[i];
-
+        let objetivo = self.indice_objetivo().map(|j| self.fichas[j].actor);
         let enemigos = self.fichas.iter().enumerate().filter(|(_, e)| {
             e.aliado != f.aliado
                 && self.participante_observable_por(f, e)
@@ -264,7 +431,7 @@ impl Encuentro {
                     || (!self.rescate
                         && self.botin.is_none()
                         && f.aliado
-                        && e.actor == self.fichas[self.indice_objetivo().unwrap()].actor
+                        && Some(e.actor) == objetivo
                         && !e.muerto()))
         });
         let blanco = enemigos
@@ -279,5 +446,107 @@ impl Encuentro {
         siguiente(self.fichas[j].posicion, true)
             .map(Intento::Mover)
             .unwrap_or(Intento::Esperar)
+    }
+    /// Destino que la propuesta deja registrado en el comportamiento.
+    fn destino_propuesto(&self, i: usize, papel: Papel, intento: &Intento) -> Option<Posicion> {
+        let f = &self.fichas[i];
+        match intento {
+            Intento::Mover(p) => match papel {
+                Papel::Evacuado => Some(self.entrada),
+                Papel::Portador(id) => self.ficha(id).map(|h| h.posicion),
+                Papel::Linea(p) | Papel::Apoyo(p) | Papel::Cubridor(p) => Some(p),
+                Papel::Carga { casilla, .. } | Papel::Asalto { casilla, .. } => Some(casilla),
+                Papel::Huida => Some(*p),
+                _ if !f.aliado => self
+                    .fichas
+                    .iter()
+                    .filter(|e| {
+                        e.aliado != f.aliado
+                            && e.puede_actuar()
+                            && self.participante_observable_por(f, e)
+                    })
+                    .min_by_key(|e| (distancia(f.posicion, e.posicion), e.id))
+                    .map(|e| e.posicion),
+                _ => self
+                    .botin
+                    .as_ref()
+                    .filter(|b| self.terreno_descubierto(b.posicion))
+                    .map(|b| b.posicion)
+                    .or_else(|| {
+                        self.indice_objetivo()
+                            .filter(|&j| self.ficha_observable(&self.fichas[j]))
+                            .map(|j| self.fichas[j].posicion)
+                    })
+                    .or_else(|| self.frontera_exploracion(i)),
+            },
+            Intento::Atacar(j) | Intento::Recoger(j) => Some(self.fichas[*j].posicion),
+            Intento::Salir => Some(self.entrada),
+            _ => None,
+        }
+    }
+    /// Registra en cada comportamiento lo que propusieron sus participantes.
+    pub(super) fn registrar_propuestas(
+        &mut self,
+        intentos: &[Intento],
+    ) -> Result<(), ErrorEncuentro> {
+        let mut bloqueos: BTreeMap<IdComportamiento, (usize, Option<MotivoBloqueo>)> =
+            BTreeMap::new();
+        for (i, intento) in intentos.iter().enumerate() {
+            let ficha = self.fichas[i].id;
+            let Some(d) = self.direcciones.get(&ficha).cloned() else {
+                continue;
+            };
+            self.consumir_transicion()?;
+            let destino = self.destino_propuesto(i, d.papel, intento);
+            let objetivo = self.objetivo;
+            let fichas_j = |j: usize| self.fichas[j].id;
+            let referencias = match intento {
+                Intento::Atacar(j) | Intento::Recoger(j) => Some(vec![fichas_j(*j)]),
+                Intento::Liberar => Some(objetivo.into_iter().collect()),
+                Intento::Esperar | Intento::Abrir(_) | Intento::Cerrar(_) => None,
+                _ => Some(vec![]),
+            };
+            let clase = ClaseAccion::de(intento);
+            let b = self
+                .comportamientos
+                .get_mut(&d.id)
+                .ok_or("comportamiento de la dirección inexistente")?;
+            if !matches!(
+                intento,
+                Intento::Esperar | Intento::Abrir(_) | Intento::Cerrar(_)
+            ) || destino.is_some()
+            {
+                match destino {
+                    // El destino de exploración se pierde al pasar a otra clase de acción.
+                    Some(p) if clase == ClaseAccion::Moverse => {
+                        b.destinos.insert(ficha, p);
+                    }
+                    Some(p) if b.tipo != TipoComportamiento::Explorar => {
+                        b.destinos.insert(ficha, p);
+                    }
+                    _ => {
+                        b.destinos.remove(&ficha);
+                    }
+                }
+            }
+            if let Some(r) = referencias {
+                b.referencias.insert(ficha, r);
+            }
+            let entrada = bloqueos.entry(d.id).or_insert((0, None));
+            match d.bloqueo {
+                Some(m) => {
+                    entrada.1.get_or_insert(m);
+                }
+                None => entrada.0 += 1,
+            }
+        }
+        for (id, (libres, motivo)) in bloqueos {
+            if libres == 0 {
+                self.cambiar_comportamiento(id, EstadoComportamiento::Bloqueado, motivo);
+            } else {
+                self.cambiar_comportamiento(id, EstadoComportamiento::Activo, None);
+            }
+        }
+        Ok(())
     }
 }

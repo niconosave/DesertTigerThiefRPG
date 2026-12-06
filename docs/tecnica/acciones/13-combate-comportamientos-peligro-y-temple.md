@@ -1,0 +1,898 @@
+# Comportamientos como unidad de decisión, mapa de peligro y temple
+
+| Campo | Valor |
+|---|---|
+| Estado | Implementado en código (PLAN-2026-058, bloques 1 a 6); pendiente de la prueba jugable |
+| Versión | 0.3 |
+| Fecha | 2026-12-06 |
+| Mecánicas | [Combate: comportamientos, mapa de peligro y temple](../../diseno/combate-comportamientos-peligro-y-temple.md), versión 0.2 |
+| Ejecución | [PLAN-2026-058](../../planes/pendientes/2026-12-05-58-combate-comportamientos-peligro-y-temple.md) |
+
+## 1. Autoridad y alcance
+
+Este contrato traduce el diseño de mecánicas a código. Modifica el
+[contrato 12](./12-base-espacial-y-planes-encuentros.md) en dos partes:
+
+- **Sustituye** el modelo de comportamientos de su sección 8 y del
+  complemento 053. El comportamiento pasa a ser la unidad de decisión que el
+  plan elige y que propone las acciones de sus participantes. Esta sustitución
+  se aplica a **todos** los encuentros.
+- **Agrega** el perfil táctico: comportamientos de combate, mapa de peligro,
+  notas tácticas, resultados de golpe con ceder, temple y encuadres. El perfil
+  se activa al iniciar **Atacar** con escenario `Campamento` y queda fijo
+  durante el encuentro.
+
+Se conservan el espacio XYZ, la generación, los tipos de plan, las
+prioridades, el pulso simultáneo con confirmación atómica, el presupuesto de
+dirección, las puertas, la evacuación y el cierre causal.
+
+Fuera del perfil, los encuentros (Gorun, el rescate de Tamin, la copa, el
+palacio y los demás escenarios) deben comportarse exactamente igual que hoy.
+La sustitución del modelo de comportamientos es un cambio de estructura, no
+de reglas, para ellos.
+
+No se agregan crates ni dependencias. No cambian el formato RON ni la API de
+Lua. No hace falta contenido nuevo: la Característica existente `orgulloso`
+se usa como modificador opcional del temple.
+
+### Punto de partida
+
+El código parte del commit `070cec1`. El prototipo de amenaza, cobertura y
+apertura del 2026-12-04 se descartó sin integrarse. Su respaldo completo está
+en la carpeta local ignorada por git
+`ignorethisverylonglynamedfolderpleasebecauseithasthingsthatshouldnotbepushtogit/respaldo-prototipo-combate-posicional-2026-12-05/`.
+
+De ese prototipo se recupera una sola idea, reescrita aquí: separar de
+`mapa_rutas` la construcción de la escena conocida por un participante
+(`escena_conocida_por`), para que el mapa de peligro respete el mismo
+conocimiento que la navegación.
+
+### Cómo funcionan hoy los comportamientos
+
+Conviene dejarlo escrito, porque es lo que cambia:
+
+1. `coordinar_planes` asigna a cada ficha un `RolEncuentro` (Actuante,
+   Auxiliador, Evacuado, Oponente) y un `Cometido`.
+2. `elegir(i)` decide la acción de cada ficha con funciones fijas según el
+   propósito del plan: evacuar, explorar, recuperar o combatir.
+3. `resolver` sobrescribe el `Cometido` según la acción elegida.
+4. `preparar_comportamientos` crea o reutiliza un `ComportamientoActivo` **de
+   una sola ficha**, deduciendo su destino y referencias a partir de la
+   acción ya elegida.
+5. `registrar_direccion` actualiza estados, pulsos y resultados.
+
+Es decir: hoy el comportamiento **registra** lo que la ficha ya decidió. Con
+este contrato el comportamiento **decide**.
+
+## 2. Módulos y responsabilidades
+
+| Ubicación | Responsabilidad |
+|---|---|
+| `core::encuentros::planes` | Cada plan elige su comportamiento y asigna papeles. Reemplaza la asignación de roles y cometidos. |
+| `core::encuentros::comportamientos` | Repertorio, tipos de papel y propuesta de acciones por papel. Los genéricos se traducen desde las funciones actuales sin cambiar su lógica. |
+| `core::encuentros::combate` (nuevo) | Los cuatro comportamientos de combate: imaginar, fases, combustible, ejecución y desenlaces. |
+| `core::encuentros::seguimiento` | Ciclo de vida de las instancias, estados, pulsos, resultados y sucesos de dirección. Pierde la deducción posterior de destinos. |
+| `core::encuentros::notas` (nuevo) | Notas tácticas `Paso` y `Rodeo`: tipos, generación y validación. |
+| `core::encuentros::peligro` (nuevo) | Mapa de peligro de un bando. Funciones puras sobre una instantánea. |
+| `core::encuentros::temple` (nuevo) | Chequeos, cadena de dudas y quiebre. |
+| `core::encuentros::espacio` | Se agrega `escena_conocida_por`. Sin cambios de reglas. |
+| `core::encuentros::generacion` | Corrige los espacios del campamento y emite sus notas. |
+| `core::encuentros` (`mod.rs`) | Estado del perfil, resultados de golpe del perfil, aplicación de `Cede` y sucesos nuevos. |
+| `core::encuentros::resultado` | Marca `rival_disperso` en el resultado. |
+| `app::sesion::ataque` | Activa el perfil, redacta encuadres y textos, mapea el cierre. |
+| `app::encuentro` | Tipos públicos del encuadre, la postura y los comportamientos visibles. |
+| `terminal::encuentro` y `terminal::interfaz` | Pausas por importancia, foco, línea de comportamientos, postura y capa de desarrollo del peligro. |
+
+Ningún tipo de dirección (`Cometido`, `RolEncuentro`, `ComportamientoActivo`,
+`DireccionFicha`) se usa fuera del núcleo. El cambio de modelo no afecta la
+fachada de la app ni la terminal.
+
+## 3. Modelo de comportamientos
+
+### Repertorio
+
+```rust
+pub enum TipoComportamiento {
+    // Genéricos, traducidos desde las funciones actuales.
+    Explorar,
+    Combatir,
+    ActuarSobreObjetivo,
+    Evacuar,
+    Esperar,
+    // De combate, solo en el perfil táctico.
+    Juntos,
+    Cargar,
+    AlCaido,
+    PorElJefe,
+    // Forzado por el quiebre de los defensores.
+    Huir,
+}
+```
+
+| Tipo | Origen | Qué hace cada participante |
+|---|---|---|
+| `Explorar` | `comportamiento_explorar` y `frontera_exploracion` | Va a la frontera conocida más cercana, conservando su destino hasta descubrirla o perder la ruta. |
+| `Combatir` | `comportamiento_combatir` | Ataca al rival observable más cercano en contacto, o se acerca a él. |
+| `ActuarSobreObjetivo` | `comportamiento_recuperar` | Se acerca al cautivo o al botín, libera o toma, y ataca a un rival en contacto si lo traba. |
+| `Evacuar` | `comportamiento_evacuar` y la asignación de auxiliadores | Los portadores recogen a su herido asignado; todos van a la salida y salen. |
+| `Esperar` | Sin propósito activo | Espera. |
+| `Juntos`, `Cargar`, `AlCaido`, `PorElJefe` | Nuevos | Ver sección 6. |
+| `Huir` | Nuevo | Va al borde del escenario con mayor llegada rival y lo abandona. |
+
+### Papeles
+
+```rust
+pub enum Papel {
+    Explorador,
+    Combatiente,
+    Recuperador,
+    Portador(IdFicha),   // reemplaza RolEncuentro::Auxiliador
+    Evacuado,
+    Espera,
+    Linea(Posicion),
+    Apoyo(Posicion),
+    Carga { blanco: IdFicha, impulso: bool },
+    Cubridor(Posicion),
+    Asalto { jefe: IdFicha },
+    Huida,
+}
+```
+
+`Papel` reemplaza a `RolEncuentro` y a `Cometido`, que se eliminan.
+
+### Instancia
+
+```rust
+pub struct ComportamientoActivo {
+    pub id: IdComportamiento,
+    pub plan: IdPlan,
+    pub tipo: TipoComportamiento,
+    pub participantes: Vec<IdFicha>,
+    pub papeles: BTreeMap<IdFicha, Papel>,
+    pub motivo: Option<MotivoComportamiento>,
+    pub fase: FaseComportamiento,          // Unica | Tension | Choque
+    pub combustible: Option<u8>,           // None en los genéricos
+    pub desenlace: Option<DesenlaceComportamiento>,
+    pub destinos: BTreeMap<IdFicha, Posicion>,
+    pub referencias: BTreeMap<IdFicha, Vec<IdFicha>>,
+    pub estado: EstadoComportamiento,
+    pub bloqueo: Option<MotivoBloqueo>,
+    pub pulsos: u64,
+    pub ultimo_pulso: Option<u64>,
+    pub pulsos_sin_progreso: u8,
+    pub resultados: Vec<Suceso>,
+    pub medir: u8,                          // pulsos de medición restantes de Cargar
+    pub respondida: Option<IdComportamiento>,
+}
+
+pub struct DireccionFicha {
+    pub id: IdComportamiento,
+    pub plan: IdPlan,
+    pub papel: Papel,
+    pub bloqueo: Option<MotivoBloqueo>,
+    /// Clase de la última acción propuesta. Reemplaza la sobrescritura del cometido.
+    pub accion: Option<ClaseAccion>,
+}
+
+pub enum ClaseAccion { Moverse, Atacar, ActuarSobreObjetivo, Recoger, Salir, Puerta, Esperar }
+```
+
+`EstadoComportamiento` conserva sus seis valores: Activo, Suspendido,
+Bloqueado, Cumplido, Interrumpido y Cancelado.
+
+### Secuencia del pulso
+
+1. **Decidir** (`planes`). En orden de prioridad, cada plan con participantes
+   disponibles conserva su comportamiento o elige otro (ver reglas abajo).
+   Asigna papeles y escribe `DireccionFicha`.
+2. **Proponer** (`comportamientos` y `combate`). `elegir(i)` toma el papel de
+   la ficha y devuelve su `Intento`. Una interacción con puerta solicitada se
+   sigue ejecutando antes que el papel, como hoy. Se escribe
+   `DireccionFicha::accion`.
+3. **Resolver.** Sin cambios fuera del perfil. En el perfil, con los
+   resultados de golpe de la sección 7.
+4. **Registrar** (`seguimiento`). Estados, pulsos, resultados, fases,
+   combustible, desenlaces y sucesos de dirección.
+
+`preparar_comportamientos` desaparece: la instancia ya existe desde el paso 1
+y conoce sus destinos porque los asignó.
+
+### Reglas de decisión del plan
+
+| Situación del plan | Comportamiento |
+|---|---|
+| Plan de retirada, o misión en condición de salida (objetivo muerto, botín tomado, cautivo liberado) | `Evacuar`, con la misma asignación de portadores de hoy. |
+| Plan de oposición con su bando quebrado | `Huir`. |
+| Perfil táctico, rivales observados y sin condición de salida | El elegido por la sección 6. Si ninguno se ofrece, `Combatir`. |
+| Incursión con el objetivo todavía desconocido | `Explorar`. |
+| Incursión para rescatar o recuperar | `ActuarSobreObjetivo`. |
+| Incursión para atacar, u oposición | `Combatir`. |
+| Sin propósito activo | `Esperar`. |
+
+Los genéricos se revisan en cada pulso. Si el tipo elegido coincide con el
+de la instancia vigente, se conserva la misma instancia y su identidad. Los
+de combate se revisan solo en sus momentos de decisión (sección 6).
+
+### Invariantes que se conservan
+
+Las pruebas actuales de `planes_locales_*` y `base_pendiente_*` expresan
+invariantes del seguimiento. Se conservan, adaptando solo cómo se consultan:
+
+- **Estabilidad.** Coordinar dos veces sin cambios conserva la identidad del
+  comportamiento. Retirarse asigna otro; reanudar vuelve al plan de misión.
+- **Suspensión y reanudación.** Suspender el plan suspende su instancia.
+  Reanudar reactiva la misma instancia, con sus pulsos, destinos y resultados,
+  sin reiniciarla.
+- **Resultados únicos.** Los pulsos y resultados se registran una vez por
+  instancia; registrar de nuevo no los duplica.
+- **Auxilio único.** Un herido tiene un solo `Portador(herido)`. Si el
+  portador cae, se asigna otro.
+- **Incapacidad.** Una ficha incapacitada sale de los participantes sin
+  borrar los resultados ya registrados. La instancia queda `Interrumpido`
+  solo si no le quedan participantes; si quedan, sigue `Activo`. La prueba
+  `planes_locales_incapacidad_interrumpe_sin_borrar_progreso` se reescribe
+  para afirmar esto.
+- **Bloqueos.** `SinRuta`, `ParticipanteNoDisponible`, `SinParticipantes` y
+  `PresupuestoAgotado` conservan su significado. Decidir comportamiento y
+  asignar cada papel consumen presupuesto de dirección.
+- **Fase del plan.** Se sigue derivando igual: `Objetivo` si algún
+  participante propuso actuar sobre el objetivo, `Oposicion` si alguno propuso
+  atacar, y `Aproximacion` en otro caso. Ahora se lee de
+  `DireccionFicha::accion` en lugar del cometido sobrescrito.
+
+## 4. Notas tácticas
+
+### Tipos
+
+```rust
+pub struct IdPaso(pub u16);
+
+pub struct PasoTactico {
+    pub id: IdPaso,
+    /// Casillas transitables que forman el paso, ordenadas por posición.
+    pub casillas: Vec<Posicion>,
+    /// Defensores necesarios para cerrarlo: casillas de entrada simultánea.
+    pub ancho: u8,
+    pub une: (IdEspacio, IdEspacio),
+    /// Otros pasos que unen el mismo par de espacios.
+    pub rodeos: Vec<IdPaso>,
+}
+```
+
+`ContextoLocal` agrega `pub pasos: Vec<PasoTactico>`. Los rodeos se derivan al
+generar: dos pasos son rodeo uno del otro si unen el mismo par de espacios.
+
+### Campamento
+
+La receta actual del campamento (31 × 17) traza un barranco en `x = 20` con
+dos huecos de dos casillas, en `y ∈ {norte, norte+1}` y `y ∈ {sur, sur+1}`.
+Sin embargo, sus espacios se dividen en `x = 15` y su única conexión está en
+`(15, 8)`, que no coincide con el barranco. Se corrige:
+
+- espacio 0, «orilla de entrada»: `x ∈ 0..=19`;
+- espacio 1, «campamento»: `x ∈ 21..=30`;
+- dos conexiones, una por paso, con su recorrido sobre `x = 20`;
+- dos `PasoTactico` de ancho 2, cada uno rodeo del otro.
+
+La salida (`(2, 8)`) no cambia. La prueba
+`ciclo3_campamento_conectado_reproducible_con_dos_pasos` se actualiza para
+afirmar los espacios, conexiones y pasos nuevos. El rescate de Tamin también
+usa este escenario: se verifica que su exploración siga funcionando con las
+conexiones corregidas.
+
+### Validación y vigencia
+
+`validar_geometria` rechaza pasos con casillas no transitables, ancho cero o
+mayor que la cantidad de casillas, espacios inexistentes o rodeos que no
+unan el mismo par. En esta versión las notas no se recalculan: un comando de
+autor que cambie el terreno no las actualiza. Los comportamientos nunca
+confían solo en una nota y verifican ocupación y peligro al usarla.
+
+## 5. Mapa de peligro
+
+### Entrada
+
+```rust
+pub(super) struct MapaPeligro { /* ver abajo */ }
+
+impl MapaPeligro {
+    pub(super) fn calcular(
+        encuentro: &Encuentro,
+        bando_aliado: bool,
+        hipotesis: &BTreeMap<IdFicha, Posicion>,
+    ) -> Self;
+}
+```
+
+- **Bando lector**: el de `bando_aliado`.
+- **Escena**: la unión de lo que conocen los miembros capaces del bando,
+  construida con `escena_conocida_por`. Los defensores conocen su campamento
+  entero.
+- **Fuentes rivales**: las fichas rivales capaces que algún miembro capaz del
+  bando observa (`participante_observable_por`). Las ocultas no proyectan.
+- **Hipótesis**: posiciones alternativas de fichas propias, para imaginar una
+  ejecución sin mover nada. Vacía para leer el tablero actual.
+
+### Algoritmo
+
+1. **Control propio.** Casillas transitables con las que alguna ficha propia
+   capaz tiene `contacto`, anotando qué fichas las controlan.
+2. **Inundación rival con freno.** Para cada fuente, un recorrido en anchura
+   por `vecinos_caminables` con costo 1 por paso. No atraviesa casillas que
+   `puede_ocupar` rechaza para esa fuente. Al entrar en una casilla de
+   control registra la llegada, pero no sigue expandiendo desde ella.
+3. **Llegada para atacar.** Para cada casilla `p`, la llegada de una fuente
+   es el menor tiempo en que alcanza alguna casilla `q` con `contacto(q, p)`.
+4. **Capacidad.** El **frente** son las casillas de control alcanzadas. Se
+   empareja cada casilla del frente con una ficha propia distinta que la
+   controle (emparejamiento bipartito por caminos de aumento), procesando las
+   casillas por `(llegada más temprana, posición)`. Las casillas sin
+   pareja son **brechas**.
+5. **Desborde.** Se repite la expansión desde cada brecha, con su tiempo de
+   llegada, sin freno en esa casilla. Lo que se alcanza así queda marcado
+   como alcanzado por desborde.
+6. **Inundación propia.** El mismo recorrido desde las fichas propias
+   capaces, frenado por el control rival, sin el paso de capacidad. Da la
+   llegada del apoyo.
+
+Los tiempos se guardan como `u8` saturado. El tablero máximo es 64 × 64 × 16
+y hay pocas fichas, por lo que el costo es despreciable. Todas las colecciones
+son `BTreeMap` o `BTreeSet` y los empates se ordenan por posición e
+identidad, para que el resultado sea determinista.
+
+### Datos y consultas
+
+```rust
+struct CasillaPeligro {
+    /// Llegada para atacar esta casilla, por fuente rival.
+    rivales: BTreeMap<IdFicha, u8>,
+    /// Llegada para apoyar esta casilla, por ficha propia.
+    propios: BTreeMap<IdFicha, u8>,
+    controlada_por: BTreeSet<IdFicha>,
+    brecha: bool,
+    desborde: bool,
+}
+```
+
+| Consulta | Devuelve |
+|---|---|
+| `llegada_rival(p)` | La menor llegada rival a `p`. |
+| `llegada_apoyo(p, excluir)` | La menor llegada propia a `p`, sin contar a `excluir`. |
+| `atacantes_simultaneos(p, horizonte)` | Cantidad de vecinas `q` de `p`, con `contacto(q, p)` y transitables, que una fuente rival alcanza en `horizonte` pulsos o menos. Se limita a la cantidad de fuentes distintas que las alcanzan. |
+| `brechas()` | Las casillas del frente sin defensor. |
+| `alcanza_por_desborde(p)` | Si la inundación rival llega a `p` atravesando una brecha. |
+| `apertura(ficha, blanco)` | La casilla en contacto con `blanco` a la que `ficha` llega antes que cualquier apoyo de `blanco`, si existe. |
+| `ruta_con_riesgo(ficha, destino)` | El primer paso de una ruta que minimiza `pasos + 4 × casillas de control rival atravesadas`. |
+
+### Vigencia
+
+Se calcula en la fase de decisión del pulso, una vez por bando con
+comportamiento de combate activo o por decidir. Vive solo durante ese pulso
+y no se guarda en el `Encuentro`.
+
+## 6. Comportamientos de combate
+
+### Motivos y desenlaces
+
+```rust
+pub enum MotivoComportamiento {
+    PasoCercano { paso: IdPaso, propios: u8, rivales: u8 },
+    Apertura { blanco: IdFicha },
+    Superioridad { propios: u8, rivales: u8 },
+    CompaneroCaido { caido: IdFicha },
+    JefeExpuesto { jefe: IdFicha },
+    Desesperacion { jefe: IdFicha },
+}
+
+pub enum DesenlaceComportamiento {
+    LineaAguanta, LineaRota, Rodeados,
+    Rompen, SeEstrellan, QuedaSolo(IdFicha),
+    Salvado, LleganTarde, CaeOtro(IdFicha),
+    JefeCae, JefeAguanta, Expuestos,
+    Agotado,
+}
+```
+
+### Estado del perfil
+
+El `Encuentro` agrega:
+
+```rust
+perfil: PerfilCombate,                    // Generico | Tactico
+temple: BTreeMap<bool, EstadoTemple>,     // por bando (aliado = true)
+dudas: BTreeSet<IdFicha>,
+```
+
+### Líder
+
+`lider(bando)`: para los atacantes, la ficha del actor jugador, que es la
+primera del grupo. Para los defensores, la ficha objetivo del ataque.
+
+### Momentos de decisión
+
+En el perfil, un plan con rivales observados decide comportamiento de
+combate si:
+
+1. su comportamiento vigente no es de combate;
+2. su comportamiento de combate se agotó o llegó a su desenlace el pulso
+   anterior;
+3. el rival inició un comportamiento nuevo el pulso anterior y todavía no se
+   respondió (ver respuesta);
+4. el pulso anterior cayó un compañero (incapacitado o muerto).
+
+En los demás pulsos conserva la instancia vigente.
+
+### Elegir: imaginar en orden de urgencia
+
+Cada comportamiento de combate implementa:
+
+```rust
+fn imaginar(enc: &Encuentro, plan: IdPlan, mapa: &MapaPeligro)
+    -> Option<Propuesta>; // motivo + papeles + destinos
+```
+
+Devuelve `None` si no encuentra su motivo o no puede ejecutarse. El plan
+recorre los comportamientos en este orden de urgencia y elige el primero que
+se ofrece:
+
+| Orden | Comportamiento | Se ofrece si |
+|---:|---|---|
+| 1 | **Al caído** | Hay un compañero con `golpes == 2`, no transportado, y la llegada propia a una casilla en contacto con él es ≤ llegada rival + 1. El bando tiene al menos dos capaces. |
+| 2 | **Por el jefe** | `apertura(f, jefe)` existe para algún participante (`JefeExpuesto`), o el bando tiene menos capaces que el rival y acumula 2 o más hechos graves (`Desesperacion`). |
+| 3 | **Juntos** | El bando tiene igual o menos capaces que el rival, existe un `PasoTactico` con su lado propio identificable y la mejor línea imaginada llega antes que el rival y no deja brechas. Para el plan atacante, además, el comportamiento rival vigente tiene que ser Cargar o Por el jefe. |
+| 4 | **Cargar** | Existe una apertura sobre algún rival, o el bando tiene más capaces que el rival. |
+
+Si ninguno se ofrece, el plan usa `Combatir`.
+
+La condición del atacante en Juntos evita un empate eterno en el que los dos
+bandos sostienen posiciones sin acercarse.
+
+### Respuesta
+
+Cuando el rival inicia un comportamiento nuevo, el plan vuelve a elegir una
+vez. Cambia solo si el elegido es distinto del vigente y además el vigente
+está en `Tension` o el elegido tiene más urgencia. Se registra `respondida`
+para no volver a responder al mismo comportamiento.
+
+### Combustible
+
+| Comportamiento | Combustible inicial | Consumo |
+|---|---:|---|
+| Juntos | 12 | 1 por pulso; 2 si algún participante está en contacto con un rival |
+| Cargar | 6 | Igual |
+| Al caído | 8 | Igual |
+| Por el jefe | 8 | Igual |
+
+Los valores son iniciales y se ajustan en la prueba jugable. Al llegar a cero
+el comportamiento termina con `DesenlaceComportamiento::Agotado`, salvo que en
+ese pulso se cumpla otro desenlace. Al terminar, la instancia pasa a
+`Cumplido` si su desenlace es bueno, o a `Interrumpido` si es malo o se agotó.
+
+### Ejecución y desenlaces
+
+Las fichas en duda solo atacan a un rival en contacto o esperan, cualquiera
+sea su papel.
+
+| Comportamiento | Imaginar | Tensión → Choque | Acción por papel | Desenlace |
+|---|---|---|---|---|
+| **Juntos** | Para cada paso candidato, dos líneas posibles: las casillas del paso o las casillas propias contiguas. Asignar fichas por costo de ruta y evaluar con `hipotesis`. Elegir por `(brechas, máximo de atacantes simultáneos con horizonte 6, costo total)`. Los sobrantes van a `Apoyo` detrás de un miembro de la línea. | Pasa a choque cuando todas las casillas de línea están ocupadas o hay contacto con un rival. | `Linea(p)`: ir a `p`; en `p`, atacar a un rival en contacto o esperar. Si cedió, volver a `p` si está libre. | `LineaRota`: un rival ocupa una casilla del lado propio más allá de la línea, o una casilla de línea queda vacía sin poder volver a ocuparse. `Rodeados`: `alcanza_por_desborde` de una casilla de apoyo con llegada ≤ 2, o un rival entra por un rodeo. `LineaAguanta`: se agota el combustible sin lo anterior. |
+| **Cargar** | Asignar a cada participante un blanco: primero los que tienen apertura, después por llegada; equilibrando cuántos van a cada blanco. | Si el comportamiento rival es Juntos o Cargar, `medir = 2`: acercarse hasta casillas con llegada rival = 1 y esperar. Luego, choque. | `Carga`: ir por ruta hasta el contacto con el blanco y atacarlo. `impulso` vale hasta su primer ataque resuelto. | `Rompen`: algún blanco cedió, cayó o quedó con atacantes simultáneos ≥ 2 sin apoyo. `QuedaSolo(f)`: un participante queda con ≥ 2 rivales en contacto y sin un propio en contacto. `SeEstrellan`: todos usaron su impulso sin lo anterior. |
+| **Al caído** | `Portador`: el capaz más cercano por ruta al caído. `Cubridor`: el resto, cada uno en una casilla contigua al caído con la llegada rival más temprana. | Pasa a choque cuando el portador está en contacto con el caído. | `Portador`: ir al contacto, `Intento::Recoger`, después alejarse hacia la casilla propia con mayor llegada rival. `Cubridor(p)`: ir a `p` y atacar a un rival en contacto. | `Salvado`: el portador lo carga y su llegada rival es ≥ 3. `LleganTarde`: el caído muere o un rival lo alcanza antes que el portador. `CaeOtro(f)`: el portador queda incapacitado. |
+| **Por el jefe** | Cada participante, `ruta_con_riesgo` hacia una casilla en contacto con el jefe rival. | Pasa a choque cuando un participante entra en contacto con el jefe. | `Asalto`: seguir la ruta y atacar al jefe en contacto. Si un rival lo traba y no puede avanzar, atacar a ese rival. | `JefeCae`: el jefe rival queda incapacitado. `Expuestos`: la mitad o más de los participantes con ≥ 2 rivales en contacto. `JefeAguanta`: se agota el combustible. |
+
+### Fin del combate y progreso
+
+Los comportamientos no cuentan como progreso para `sin_progreso`. Moverse,
+ceder y golpear sí. El límite de 8 pulsos sin progreso sigue funcionando como
+red de seguridad. Las reglas de Juntos para el atacante y el máximo de dos
+pulsos de medición impiden los empates deliberados.
+
+## 7. Resultados de un golpe en el perfil
+
+Se conserva el dado: `d20 + ataque − penalidad por herida` contra
+`10 + defensa`, con el 20 natural como acierto y el 1 natural como fallo.
+Cambia lo que produce un acierto:
+
+```text
+margen = dado + ataque − penalidad − (10 + defensa)
+
+herida  si  dado == 20  o  margen ≥ 5  o  el blanco ya está incapacitado
+si no:
+  reacción         → detiene el movimiento, sin herida
+  golpe con impulso → cede
+  golpe ordinario  → cede
+  cede sin casilla posible → herida
+golpe con impulso y herida → herida y cede
+```
+
+**Ceder.** La casilla de destino es una vecina transitable del blanco,
+desocupada y no reservada, que maximiza la distancia de Chebyshev al
+atacante. Los empates se resuelven por posición. Los ceses se aplican después
+de los golpes y antes de los movimientos ordinarios. El blanco que cede pierde
+su movimiento del pulso, y su casilla de destino queda reservada. Se registra
+`Suceso::Cede { ficha, por, desde, hasta }`.
+
+## 8. Temple
+
+```rust
+pub(super) struct EstadoTemple { pub hechos_graves: u8, pub quebrado: bool }
+```
+
+### Chequeo
+
+Se tira `d20`. Se supera si el resultado es ≤ al umbral:
+
+| Término | Valor |
+|---|---:|
+| Base | 17 |
+| Herido (`golpes ≥ 1`) | −2 |
+| Hechos graves acumulados por el bando | −1 cada uno, hasta −6 |
+| Rivales capaces observados > propios capaces | −2 |
+| Líder propio capaz a distancia ≤ 2 (sin contarse a sí mismo) | +2 |
+| Líder propio incapacitado o muerto | −4 |
+| Característica `orgulloso` | +1 |
+
+El umbral se limita a `2..=19`. Con la base, un chequeo se supera el 85 % de
+las veces. Los valores se ajustan en la prueba jugable.
+
+### Hechos graves y cadena
+
+Al final de `resolver`, después de golpes, ceses, comportamientos y
+desenlaces, se recorren los hechos graves del pulso en orden de prioridad
+física:
+
+| Hecho | Quién chequea primero |
+|---|---|
+| Un compañero queda incapacitado o muere | El compañero capaz más cercano que lo observa |
+| El líder del bando queda incapacitado o muere | Todos los capaces del bando, en orden de prioridad |
+| El comportamiento de combate del bando termina en un desenlace malo (`LineaRota`, `Rodeados`, `SeEstrellan`, `QuedaSolo`, `LleganTarde`, `CaeOtro`, `Expuestos`) | El participante más expuesto |
+| Una ficha recibe una herida | Esa ficha |
+
+Cada hecho incrementa `hechos_graves` del bando. Si el primero falla, entra
+en `dudas` y hace chequear a cada compañero capaz que lo observa; quienes
+fallan propagan igual. Cada ficha chequea a lo sumo una vez por hecho. Se
+registra `Suceso::Duda { ficha }` por cada fallo.
+
+Si todos los capaces del bando están en `dudas`, el bando se quiebra:
+`quebrado = true` y `Suceso::Quiebre { aliado }`.
+
+Las dudas de un bando se borran cuando su plan inicia el comportamiento de
+combate siguiente.
+
+### Quiebre
+
+- **Atacantes:** se llama a `reconsiderar(true)`, que activa la retirada,
+  la evacuación de heridos y la decisión de abandono existentes.
+- **Defensores:** su plan de oposición pasa a `Huir`. Cada participante va
+  hacia la casilla del borde del escenario con la mayor llegada rival y, al
+  estar en el borde, `salio = true`, con `Suceso::Huyo { ficha }`. Mientras
+  huye sigue provocando reacciones. Cuando no queda ningún defensor capaz en
+  el tablero y el objetivo no está muerto ni incapacitado, se llama a
+  `reconsiderar(true)` para el grupo y el resultado lleva
+  `rival_disperso = true`. El cierre es una `RetiradaResuelta` normal: el
+  objetivo permanece en su Lugar y se conservan las heridas, muertes y
+  capturas ocurridas. Si el objetivo quedó incapacitado en el tablero, el
+  grupo lo sigue atacando con `Combatir` y el encuentro puede terminar con
+  éxito.
+
+## 9. Encuadres
+
+### Sucesos nuevos del núcleo
+
+```rust
+Suceso::ComportamientoIniciado { aliado: bool, tipo: TipoComportamiento,
+    motivo: MotivoComportamiento, participantes: Vec<IdFicha>, respuesta: bool },
+Suceso::FaseComportamiento { aliado: bool, tipo: TipoComportamiento,
+    fase: FaseComportamiento },
+Suceso::DesenlaceComportamiento { aliado: bool, tipo: TipoComportamiento,
+    desenlace: DesenlaceComportamiento },
+Suceso::Cede { ficha: IdFicha, por: IdFicha, desde: Posicion, hasta: Posicion },
+Suceso::Duda { ficha: IdFicha },
+Suceso::Quiebre { aliado: bool },
+Suceso::Huyo { ficha: IdFicha },
+```
+
+Solo los comportamientos de combate emiten los tres primeros. `es_progreso`
+devuelve `true` para `Cede` y `Huyo`, y `false` para los demás sucesos
+nuevos.
+
+### Vista pública
+
+```rust
+pub enum ImportanciaEncuadre { Baja, Media, Alta, Remate }
+
+pub enum TipoEncuadre {
+    Situacion, Comportamiento, Respuesta, Tension, Choque,
+    Desenlace, Duda, Caida, Quiebre,
+}
+
+pub struct EncuadreEncuentro {
+    pub tipo: TipoEncuadre,
+    pub importancia: ImportanciaEncuadre,
+    /// Identidades de las fichas en foco, como en `FichaEncuentro::id`.
+    pub foco: Vec<usize>,
+    pub texto: String,
+}
+
+pub enum PosturaFicha { Firme, Duda, Huye }
+
+pub struct ComportamientoVisible { pub aliado: bool, pub nombre: String, pub fase: String }
+```
+
+`VistaEncuentro` agrega `encuadre: Option<EncuadreEncuentro>` y
+`comportamientos: Vec<ComportamientoVisible>`. `FichaEncuentro` agrega
+`postura: PosturaFicha`. Fuera del perfil, `encuadre` es `None`,
+`comportamientos` está vacía y la postura es `Firme`.
+
+### Selección y redacción
+
+La app recorre los sucesos del pulso y elige **un solo** encuadre, el de mayor
+importancia. Ante un empate, gana el primero.
+
+| Suceso | Tipo | Importancia |
+|---|---|---|
+| Primer pulso con rivales observados | `Situacion` | Alta |
+| `ComportamientoIniciado` | `Comportamiento` o `Respuesta` | Alta |
+| `FaseComportamiento` a `Tension` de Cargar con medición | `Tension` | Media |
+| `Cede`, o `Golpe` con herida | `Choque` | Media |
+| Una ficha queda incapacitada o muere | `Caida` | Alta |
+| `DesenlaceComportamiento` | `Desenlace` | Remate |
+| `Duda` | `Duda` | Media |
+| `Quiebre` | `Quiebre` | Remate |
+
+Solo se encuadran sucesos cuyas fichas son observables por el grupo. El
+comportamiento rival se anuncia solo si alguno de sus participantes es
+observable.
+
+El texto se redacta en la app con los nombres de los Actores. Cada combinación
+de comportamiento y motivo, y cada desenlace, tienen dos o tres variantes,
+elegidas por `pulso % variantes` para que sea determinista. El texto sugiere
+sin explicar la regla.
+
+### Terminal
+
+| Importancia | Pausa a velocidad normal |
+|---|---:|
+| Baja | 0 ms |
+| Media | 900 ms |
+| Alta | 1600 ms |
+| Remate | 2600 ms |
+
+- La pausa demora la próxima `AvanzarEncuentro`. No consume pulsos.
+- Durante la pausa se resaltan las fichas en foco y se atenúan las demás.
+- `+` y `−` escalan la pausa igual que el intervalo del encuentro. `S` omite
+  las pausas.
+- Una línea fija muestra el comportamiento y la fase de cada bando, por
+  ejemplo `Grupo: Cargar (se miden) · Banda: Juntos (sostienen)`.
+- La postura de duda se marca sobre la ficha con un color distinto.
+- **Capa de desarrollo:** `VistaEncuentro` agrega
+  `peligro: Vec<CasillaPeligroVisible>` con la llegada rival mínima y la
+  marca de brecha para las casillas observables, calculadas para el bando
+  del grupo. La tecla `T` alterna la capa, que muestra la llegada como un
+  dígito y las brechas con un color. No consume pulsos.
+
+## 10. Errores y límites
+
+- Ninguna función nueva provoca `panic` en caminos normales. Las búsquedas
+  de fichas por identidad devuelven `ErrorEncuentro` si fallan. Los `unwrap`
+  actuales de `seguimiento` sobre instancias existentes se reemplazan por
+  errores al reescribir el módulo.
+- Decidir comportamiento y asignar papeles consumen presupuesto de
+  dirección. Si se agota, se aplica el descarte existente antes de resolver o
+  consumir azar.
+- El azar del temple y de los golpes usa la `FuenteAzar` del encuentro, para
+  que las pruebas sean reproducibles.
+- La confirmación del pulso sigue siendo atómica: un error deja el
+  `Encuentro` como estaba.
+
+### Deuda técnica registrada: el golpe como acción particular
+
+El diseño general entiende las acciones particulares como pruebas básicas al
+estilo de D&D (atacar, saltar, nadar) con las mismas reglas en cualquier
+contexto, para que el jugador pueda estimar sus probabilidades. Este contrato
+define el golpe y sus resultados (herida, ceder, impulso, acorralado) como
+reglas del encuentro. Queda como deuda acordada con el usuario el
+2026-12-05: más adelante, el golpe se reformulará como la acción particular
+`Atacar`, documentada en `particulares/`, y los resultados de la sección 7
+pasarán a ser resultados de esa prueba. No forma parte del PLAN-2026-058.
+
+## 11. Verificación
+
+| Contrato | Prueba |
+|---|---|
+| Sustitución del modelo | Todas las pruebas de encuentros del núcleo pasan, con las adaptaciones de consulta de la sección 3. Las pruebas de sesión de Gorun, rescate, copa y palacio dan los mismos resultados que antes del cambio. |
+| Instancias de varios participantes | Un plan de grupo crea una sola instancia con un papel por ficha; una ficha incapacitada sale sin interrumpir a las demás. |
+| Notas del campamento | Dos pasos de ancho 2, cada uno rodeo del otro; espacios y conexiones sobre el barranco; validación de pasos inválidos; el rescate de Tamin sigue explorando. |
+| Peligro: freno | Pasillo de ancho 1 con un defensor: sin brechas, nada alcanzado detrás. |
+| Peligro: capacidad | Pasillo de ancho 3 con un defensor: dos brechas y desborde detrás. |
+| Peligro: campo abierto | Un defensor en campo abierto: atacantes simultáneos 8 y desborde. |
+| Peligro: tiempos e hipótesis | Las llegadas coinciden con los pasos reales; una hipótesis no muta el encuentro. |
+| Peligro: conocimiento | Una fuente rival oculta no proyecta. |
+| Elección | Defensores en inferioridad con un paso: Juntos. Apertura: Cargar. Caído alcanzable: Al caído. Jefe con apertura: Por el jefe. Sin motivo: Combatir. |
+| Ciclo | El combustible agota el comportamiento; la respuesta ocurre una vez por comportamiento rival; las dudas se borran con el siguiente. |
+| Cargar | Se miden dos pulsos contra Juntos; el primer golpe con impulso hace ceder. |
+| Golpes | Acierto justo: cede. Acorralado: herida. Margen ≥ 5: herida. Reacción: detiene sin herir. |
+| Temple | Con azar controlado: el fallo propaga la cadena; todos fallan y el bando se quiebra; un éxito corta la cadena. |
+| Quiebre | Los defensores huyen por el borde y el cierre marca `rival_disperso`; los atacantes inician la retirada existente. |
+| Perfil | Fuera de Atacar en el campamento no hay comportamientos de combate, ceses ni temple. |
+| Sesión | Atacar a Kazir en el campamento termina con consecuencias aplicadas una sola vez y encuadres sin fichas ocultas. |
+| Terminal | La pausa por importancia demora el avance sin pedir pulsos; `S` la omite; `T` alterna la capa. |
+
+La prueba jugable del usuario se registra aparte en el plan.
+
+## 12. Resultado de la implementación
+
+Implementado el 2026-12-06 en la rama `feature/attack-n-rescue-actions`. Esta
+sección registra dónde el código se apartó del texto anterior y los valores
+vigentes. Si algo de las secciones 3 a 9 la contradice, rige esta sección.
+
+### Desviaciones
+
+| Tema | Contrato original | Implementación | Motivo |
+|---|---|---|---|
+| Espacios del campamento | El barranco separa los espacios. | La columna `x = 20` (los pasos) pertenece al espacio 0, «orilla de entrada» (`x ≤ 20`); el espacio 1, «campamento», va de 21 a 30. | Las casillas de un paso necesitan un espacio. El de entrada evita que el grupo «vea» el campamento desde el paso antes de cruzar. |
+| Inundación rival | Frenada por el control propio. | Además, las fichas del mismo bando de la fuente no bloquean su paso. | Sin esto, un rival detrás de otro rival no llegaba a ninguna parte. |
+| Desborde | Las brechas dejan de frenar. | El freno final es el de las casillas emparejadas, más las controladas por un defensor que quedó libre. Un defensor ya ocupado con su casilla del frente no frena en ninguna otra. | Con la regla original, un defensor contaba dos veces. |
+| Prueba de campo abierto | Atacantes simultáneos 8 y desborde. | Atacantes simultáneos 8 y 7 brechas en el anillo. | Con un solo defensor no hay desborde que medir más allá de las brechas. |
+| `apertura` | Casilla a la que se llega antes que cualquier apoyo. | Casilla en contacto con el blanco a la que la ficha llega **estrictamente** antes que cualquier rival del blanco que no sea el blanco mismo (`llegada_rival_sin`). | Precisión de la definición. |
+| Conocimiento del bando | Unión de lo que conocen los miembros. | Escena conocida por el primer miembro capaz (`escena_conocida_por`). | En los escenarios actuales todos comparten la escena; la unión real queda para cuando haya conocimiento individual. |
+| Juntos: brechas | Brechas junto al paso. | Solo cuentan las brechas del lado rival. Las del lado propio solo se alcanzan por el rodeo, que vigila el desenlace `Rodeados`. | Con dos pasos, contar el rodeo impedía cerrar cualquiera. El diseño pide que los defensores cierren uno y que el grupo lea el rodeo. |
+| Juntos: motivo | Inferioridad y un paso cercano. | Además, ningún rival observado puede estar ya en el lado propio. | Si no, la línea nacía rota en el mismo pulso. |
+| Cargar: motivo | Apertura o superioridad. | Además, algún participante tiene que poder llegar al contacto dentro del combustible inicial (6). | Evita cargas que se agotan sin tocar a nadie. |
+| Cargar: desenlace | `Rompen` o `SeEstrellan` al resolver el choque. | `QuedaSolo` puede ocurrir en cualquier momento; `Rompen` y `SeEstrellan` se deciden cuando ya no queda ningún impulso sin usar. | La carga se juzga entera, no por el primer golpe. |
+| Al caído: motivo | Caído alcanzable antes que el rival. | Además, el caído no está muerto, y si un rival ya está en contacto con él, algún compañero también tiene que estarlo. | Evita iniciar y terminar en *Llegan tarde* en el mismo pulso. |
+| Gracia del desenlace | No prevista. | Los desenlaces de situación (`Expuestos`, `LineaRota`, `Rodeados`, `LleganTarde`) no se juzgan en el pulso en que el comportamiento empieza. Las caídas, el agotamiento y los éxitos sí. | Lo que ya pasaba al empezar es el motivo, no el resultado. |
+| Hechos graves | Las heridas suman al acumulado. | Las heridas obligan a chequear, pero no suman a `hechos_graves`. | Con heridas acumulando, los bandos se quebraban demasiado pronto. |
+| Suceso de herida | No previsto. | `Suceso::Herida { atacante, blanco }`, con `es_progreso` falso. | El temple y los encuadres necesitan distinguir el golpe que hiere del que hace ceder. |
+| Fase del plan de oposición | No prevista. | Un plan `Oposicion` registra fase `Oposicion` en su memoria. | Coherencia del seguimiento con los planes de los defensores. |
+| Resolución de golpes | Dentro de `resolver`. | Extraída a `resolver_golpes(antes, golpes, azar)`, que devuelve fichas detenidas, fichas que cedieron y casillas reservadas. | Permite probar los resultados de golpe con dados controlados. |
+| Dispersión | El objetivo huyó. | También cuando los suyos se lo llevaron fuera del tablero incapacitado (`salio`), si no queda ningún defensor capaz y el bando se quebró. | Antes el encuentro quedaba sin cierre. |
+| Cierre | Sin cambios. | Un defensor que huyó queda `Permanece(lugar)`. Un evacuado que salió, pero cuyo portador volvió a entrar y no salió, cierra como `Salio` y no como `Transportado`: se corrigió un error previo de `resultado`. | La validación de la conclusión fallaba en esos casos. |
+| `llegada_apoyo` | Consulta del mapa. | Implementada, pero ningún comportamiento la usa todavía. | Queda disponible para Yo los detengo y la cobertura. |
+
+### Presentación
+
+- **Situación:** la sesión recuerda si el grupo ya vio rivales
+  (`rivales_vistos`), para encuadrar el primer avistamiento una sola vez.
+- **Tensión:** como el inicio de un comportamiento no emite un cambio de fase
+  a `Tension`, el encuadre `Tension` aparece en los pulsos siguientes
+  mientras una carga se mide.
+- **Texto:** el texto del encuadre precede al texto de situación en el pie
+  de la terminal.
+- **Línea fija:** muestra `Grupo: … · Banda: …`. Las fases visibles son:
+  - Juntos: *forman* o *sostienen*.
+  - Cargar: *se miden*, *avanzan* o *chocan*.
+  - Al caído: *acuden* o *lo cubren*.
+  - Por el jefe: *se abren paso* o *asaltan*.
+- **Postura:** la duda se dibuja en magenta y la huida en gris. Durante la
+  pausa, las fichas fuera de foco se atenúan.
+- **Consultas públicas nuevas del núcleo:** `combate_vigente(aliado)`,
+  `grupo_observa_rivales()`, `huyendo(ficha)` y `peligro_visible()`.
+
+### Valores vigentes
+
+| Valor | Vigente |
+|---|---|
+| Combustible | Juntos 12; Cargar 6; Al caído 8; Por el jefe 8. Consumo de 1 por pulso, o de 2 con contacto. |
+| Medición de Cargar contra Juntos o Cargar | 2 pulsos |
+| Horizonte de atacantes simultáneos de una línea | 6 pulsos |
+| Herida | d20 natural 20, margen ≥ 5, o blanco incapacitado |
+| Temple | Base 17. −2 si está herido. −1 por hecho grave acumulado (máximo −6). −2 en inferioridad observada. +2 con el líder capaz a 2 casillas o menos. −4 con el líder caído. +1 si es `orgulloso`. Rango 2 a 19. |
+
+### Partidas de diagnóstico
+
+La prueba ignorada `diagnostico_cronicas_del_campamento` juega 12 partidas
+reproducibles con el perfil activo:
+
+| Disposición | Desenlaces (semillas 0 a 5) | Duración |
+|---|---|---|
+| 3 atacantes contra 4 defensores | Derrota, Retirada (dispersos), Retirada (dispersos), Éxito, Retirada, Retirada (dispersos) | 26 a 45 pulsos |
+| 4 atacantes contra 3 defensores | Retirada, Retirada, Éxito, Éxito, Éxito, Éxito | 56 a 72 pulsos |
+
+En inferioridad, los defensores cierran un paso con Juntos desde el primer
+pulso. La línea aguanta y, cuando el grupo da la vuelta por el otro paso,
+termina en *Rodeados*. Hay cargas que se estrellan y otras que rompen, Al
+caído, Por el jefe por desesperación, dudas y un quiebre en casi todas las
+partidas.
+
+El cálculo es costoso en compilación de depuración: las 12 partidas tardan
+varios minutos, porque cada línea imaginada recalcula un mapa de peligro.
+Conviene medir el ritmo en `release` durante la prueba jugable.
+
+### Pendiente
+
+- La prueba jugable del usuario (sección 11 del diseño).
+- Ajustar los valores con lo que muestre esa prueba.
+
+
+## 13. Segunda iteración: posición, contacto y episodios (2026-12-06)
+
+Implementa la sección 14 del diseño, después de la primera prueba jugable.
+
+### Núcleo
+
+- `encuentros/postura.rs`: el `Evaluador` arma una vez el grafo de casillas
+  transitables, las fuentes rivales observadas y el peso de cada actor. Desde
+  ahí calcula, sin clonar el encuentro:
+  - la exposición: ataques simultáneos dentro de `VENTANA_SIMULTANEA`, con un
+    horizonte de 24 pulsos;
+  - la amenaza más cercana, que da la alerta;
+  - los pasos en guardia;
+  - la disposición de menor exposición, que da la línea de Juntos;
+  - las casillas de ataque y las llegadas de cada ficha.
+- **Alerta:** `Encuentro::alerta`, actualizada al comenzar
+  `coordinar_planes` en el perfil táctico, con `HORIZONTE_ALERTA = 12`.
+  - Es persistente y emite `Suceso::Alerta { aliado, ficha, rival }`.
+  - Sin alerta, `decidir_combate` no decide nada.
+- **Pasos en guardia:** `Encuentro::pasos_guardia`, para los Combatientes y
+  Exploradores.
+  - El atacante progresa con `TOLERANCIA_FRENTE = 1`.
+  - El defensor en alerta usa exposición + 2 × distancia.
+  - El defensor sin alerta espera.
+- **Juntos** usa `Evaluador::disposicion`. El motivo es `PasoCercano` si la
+  línea queda a dos casillas o menos de un paso. Si no, es el nuevo
+  `MotivoComportamiento::Cerrarse`. Se borró `evaluar_linea`. El grupo solo
+  se cierra contra una carga o un asalto rival.
+- **Contacto:**
+  - `Papel::Carga { blanco, casilla, impulso }` y
+    `Papel::Asalto { jefe, casilla }` llevan una casilla de ataque propia,
+    asignada por `repartir_casillas`: sin repetir, por llegada, con
+    preferencia por el blanco de la apertura.
+  - Por el jefe llena primero las casillas junto al jefe.
+  - Al ejecutar, si la casilla dejó de servir, `casilla_de_ataque` toma la
+    libre más cercana junto a un rival.
+  - Cargar exige que alguien llegue en `ALCANCE_CARGA = 8` pulsos.
+- **Combustible por episodio** (`Propuesta::combustible`):
+  - Cargar: llegada + 4.
+  - Por el jefe: llegada + 6.
+  - Al caído: llegada + 6.
+  - Juntos: 12.
+
+### Presentación
+
+- `EncuadreEncuentro` suma `rotulos` (`RotuloVisible`) e `indicaciones`
+  (`IndicacionVisible::Flecha` o `Casilla`, con `ClaseIndicacion`).
+  `TipoEncuadre::Alerta` lleva el rótulo «¡Atentos!».
+- Cierre, alerta, comportamiento y respuesta de un mismo pulso se unen en un
+  solo encuadre.
+- `VistaEncuentro::foco_episodio` incluye:
+  - los participantes del último comportamiento iniciado;
+  - su objeto: blancos, jefe asaltado o caído;
+  - el comportamiento rival que le responde.
+- Terminal:
+  - Pausa de 1600 ms para pensar: comportamiento, respuesta, alerta y
+    situación. Pausa de 900 ms para respirar: desenlace y quiebre. Sin pausa
+    en choques, dudas, caídas y tensión.
+  - Al pensar, el terreno lejos de los actores en foco (más de 2 casillas)
+    pasa a gris oscuro.
+  - Rótulo en negrita, con el color del bando, junto al actor que encabeza.
+  - Flechas rojas de ataque, verdes de rescate y casillas de línea en azul.
+  - Durante el episodio, las fichas ajenas a él se ven atenuadas.
+- El registro de combate anota alertas, casillas de carga y asalto, rótulos e
+  indicaciones.
+
+### Verificación
+
+- Núcleo: `cargo test -p desert-tiger-core encuentros`, 79 en verde. Pruebas
+  nuevas:
+  - `postura_alerta_cuando_el_rival_puede_atacar_pronto`;
+  - `postura_el_frente_avanza_parejo`;
+  - `postura_defensores_sin_alerta_esperan`;
+  - el reparto de casillas distintas en
+    `combate_eleccion_cargar_ante_una_apertura`.
+- App: `cargo test -p desert-tiger-app sesion::ataque`, 19 en verde.
+- Terminal: `cargo test -p desert-tiger-terminal encuentro`, 14 en verde,
+  incluida `episodio_pausa_al_pensar_y_dibuja_rotulo_y_flecha`.
+- Registros contra Kazir, 6 semillas, en `release`: 4,3 s en total y sin
+  bloqueos.
+  - El grupo avanza en frente desde la alerta.
+  - La banda carga con cuatro casillas distintas.
+  - El grupo responde con Juntos contra el barranco.
+- Si un registro termina en un bloqueo sin evacuación pendiente,
+  `registrar_combates_contra_kazir` lo anota como `BLOQUEO`.
+
+### Pendiente
+
+- Prueba jugable de esta iteración.
+- Valores a mirar: `VENTANA_SIMULTANEA`, `TOLERANCIA_FRENTE`,
+  `HORIZONTE_ALERTA` y el choque del combustible.

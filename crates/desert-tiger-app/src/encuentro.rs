@@ -200,6 +200,96 @@ pub struct FichaEncuentro {
     pub golpes: u8,
     pub salio: bool,
     pub transportado: bool,
+    pub postura: PosturaFicha,
+}
+/// Peso de un encuadre: decide cuánto se detiene la presentación.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum ImportanciaEncuadre {
+    Baja,
+    Media,
+    Alta,
+    Remate,
+}
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TipoEncuadre {
+    Situacion,
+    Comportamiento,
+    Respuesta,
+    Tension,
+    Choque,
+    Desenlace,
+    Duda,
+    Caida,
+    Quiebre,
+    /// Un bando ve venir al rival.
+    Alerta,
+}
+/// Rótulo breve que se dibuja junto a quienes deciden.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RotuloVisible {
+    pub aliado: bool,
+    pub texto: String,
+    /// Casilla del actor junto al que va el rótulo.
+    pub x: u16,
+    pub y: u16,
+    pub z: u16,
+}
+/// Qué intención muestra una indicación.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ClaseIndicacion {
+    Ataque,
+    Rescate,
+    Linea,
+}
+/// Marca sobre el tablero de lo que un actor va a hacer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum IndicacionVisible {
+    /// Hacia dónde se manda: de su casilla a la de destino.
+    Flecha {
+        clase: ClaseIndicacion,
+        desde: (u16, u16, u16),
+        hasta: (u16, u16, u16),
+    },
+    /// Casilla que va a ocupar o cubrir.
+    Casilla {
+        clase: ClaseIndicacion,
+        en: (u16, u16, u16),
+    },
+}
+/// El momento del pulso que la presentación destaca.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EncuadreEncuentro {
+    pub tipo: TipoEncuadre,
+    pub importancia: ImportanciaEncuadre,
+    /// Identidades de las fichas en foco, como en `FichaEncuentro::id`.
+    pub foco: Vec<usize>,
+    pub texto: String,
+    pub rotulos: Vec<RotuloVisible>,
+    pub indicaciones: Vec<IndicacionVisible>,
+}
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum PosturaFicha {
+    #[default]
+    Firme,
+    Duda,
+    Huye,
+}
+/// Comportamiento de combate de un bando y su fase, para la línea fija.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ComportamientoVisible {
+    pub aliado: bool,
+    pub nombre: String,
+    pub fase: String,
+}
+/// Casilla de la capa de desarrollo de peligro.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CasillaPeligroVisible {
+    pub x: u16,
+    pub y: u16,
+    pub z: u16,
+    /// Pulsos que tarda el rival más rápido en poder atacarla.
+    pub llegada: Option<u8>,
+    pub brecha: bool,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ParticipanteEvacuacion {
@@ -230,4 +320,12 @@ pub struct VistaEncuentro {
     /// Nombres de los participantes cuya evacuación requiere decisión explícita.
     pub evacuacion_pendiente: Vec<ParticipanteEvacuacion>,
     pub retirando: bool,
+    /// Momento destacado del pulso; `None` fuera del perfil táctico.
+    pub encuadre: Option<EncuadreEncuentro>,
+    /// Fichas del episodio en curso: quienes actúan, su objeto y quien
+    /// responde. Vacío si no hay episodio.
+    pub foco_episodio: Vec<usize>,
+    pub comportamientos: Vec<ComportamientoVisible>,
+    /// Capa de desarrollo; vacía fuera del perfil táctico.
+    pub peligro: Vec<CasillaPeligroVisible>,
 }

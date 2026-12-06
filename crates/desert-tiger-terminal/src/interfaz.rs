@@ -78,6 +78,12 @@ pub(crate) struct Interfaz {
     retirada_encuentro: bool,
     reloj_encuentro: Duration,
     intervalo_encuentro: Duration,
+    /// Pausa del encuadre del último pulso, ya escalada por la velocidad.
+    pausa_encuadre: Duration,
+    capa_peligro: bool,
+    /// Carpeta del registro de desarrollo de encuentros; `None` lo desactiva.
+    carpeta_registros: Option<std::path::PathBuf>,
+    archivos_registro: HashMap<u64, std::path::PathBuf>,
     altura_corte: Cell<u16>,
     encuentro_vista_id: Cell<Option<u64>>,
     camara_encuentro: Cell<Option<(u16, u16)>>,
@@ -130,7 +136,11 @@ impl Interfaz {
             omitir_encuentro: false,
             retirada_encuentro: false,
             reloj_encuentro: Duration::ZERO,
-            intervalo_encuentro: Duration::from_millis(350),
+            intervalo_encuentro: crate::encuentro::INTERVALO_BASE,
+            pausa_encuadre: Duration::ZERO,
+            capa_peligro: false,
+            carpeta_registros: None,
+            archivos_registro: HashMap::new(),
             altura_corte: Cell::new(2),
             encuentro_vista_id: Cell::new(None),
             camara_encuentro: Cell::new(None),
@@ -374,7 +384,10 @@ impl Interfaz {
             && !v.pausa_decision
         {
             self.reloj_encuentro += transcurrido;
-            if self.omitir_encuentro || self.reloj_encuentro >= self.intervalo_encuentro {
+            // La pausa del encuadre demora el próximo pulso sin consumir ninguno.
+            if self.omitir_encuentro
+                || self.reloj_encuentro >= self.intervalo_encuentro + self.pausa_encuadre
+            {
                 self.reloj_encuentro = Duration::ZERO;
                 if self.retirada_encuentro && v.puede_retirar {
                     self.retirada_encuentro = false;
@@ -411,7 +424,7 @@ impl Interfaz {
             return if self.omitir_encuentro {
                 Duration::from_millis(1)
             } else {
-                self.intervalo_encuentro
+                (self.intervalo_encuentro + self.pausa_encuadre)
                     .saturating_sub(self.reloj_encuentro)
                     .min(PASO_ANIMACION)
             };
@@ -607,12 +620,17 @@ impl Interfaz {
                     self.intervalo_encuentro = self
                         .intervalo_encuentro
                         .div_f32(2.0)
-                        .max(Duration::from_millis(40))
+                        .max(Duration::from_millis(40));
+                    self.pausa_encuadre =
+                        crate::encuentro::pausa_encuadre(&v, self.intervalo_encuentro);
                 }
                 KeyCode::Char('-') => {
                     self.intervalo_encuentro =
-                        (self.intervalo_encuentro * 2).min(Duration::from_secs(2))
+                        (self.intervalo_encuentro * 2).min(Duration::from_secs(2));
+                    self.pausa_encuadre =
+                        crate::encuentro::pausa_encuadre(&v, self.intervalo_encuentro);
                 }
+                KeyCode::Char('t' | 'T') => self.capa_peligro = !self.capa_peligro,
                 _ => {}
             }
             return;
@@ -937,10 +955,52 @@ impl Interfaz {
         }
     }
 
+    /// Activa el registro de desarrollo de encuentros en `carpeta`.
+    pub(crate) fn registrar_encuentros_en(&mut self, carpeta: std::path::PathBuf) {
+        self.carpeta_registros = Some(carpeta);
+    }
+    /// Agrega al archivo del encuentro el texto pendiente de su registro. Los
+    /// errores de escritura no interrumpen la partida.
+    fn volcar_registro(&mut self) {
+        let Some((id, texto)) = self.partida.tomar_registro_encuentro() else {
+            return;
+        };
+        let Some(carpeta) = &self.carpeta_registros else {
+            return;
+        };
+        let archivo = self
+            .archivos_registro
+            .entry(id)
+            .or_insert_with(|| {
+                let segundos = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                carpeta.join(format!("encuentro-{segundos}-{id}.log"))
+            })
+            .clone();
+        let _ = std::fs::create_dir_all(carpeta);
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(archivo)
+        {
+            use std::io::Write;
+            let _ = f.write_all(texto.as_bytes());
+        }
+    }
     fn enviar(&mut self, intencion: IntencionFrontend) {
-        match self.partida.procesar(intencion) {
+        let resultado = self.partida.procesar(intencion);
+        self.volcar_registro();
+        match resultado {
             Ok(vista) => {
                 self.vista = vista;
+                self.pausa_encuadre = match &self.vista {
+                    VistaSesion::Encuentro(v) => {
+                        crate::encuentro::pausa_encuadre(v, self.intervalo_encuentro)
+                    }
+                    _ => Duration::ZERO,
+                };
                 self.planificacion = crate::planificacion_rutas::EstadoPlanificacion::default();
                 if !matches!(
                     self.vista,
@@ -1037,7 +1097,7 @@ impl Interfaz {
             .set((frame.area().width, frame.area().height));
         if let VistaSesion::Encuentro(v) = &self.vista {
             self.preparar_vista_encuentro(v);
-            crate::encuentro::dibujar(
+            crate::encuentro::dibujar_con(
                 frame,
                 v,
                 recursos,
@@ -1047,6 +1107,11 @@ impl Interfaz {
                     corte: self.altura_corte.get(),
                     manual: self.corte_manual.get(),
                     centro: self.camara_encuentro.get(),
+                },
+                crate::encuentro::PresentacionEncuentro {
+                    foco: self.pausa_encuentro || self.reloj_encuentro < self.pausa_encuadre,
+                    episodio: true,
+                    peligro: self.capa_peligro,
                 },
             );
             if self.confirmar_salida {
@@ -3052,6 +3117,137 @@ mod pruebas {
             i.avanzar_espera();
         }
         assert!(matches!(i.vista, VistaSesion::Disponible(_)));
+    }
+
+    #[test]
+    fn encuadre_pausa_por_importancia_omision_y_capa_de_peligro() {
+        fn copiar(a: &std::path::Path, b: &std::path::Path) {
+            std::fs::create_dir_all(b).unwrap();
+            for e in std::fs::read_dir(a).unwrap() {
+                let e = e.unwrap();
+                let destino = b.join(e.file_name());
+                if e.path().is_dir() {
+                    copiar(&e.path(), &destino);
+                } else {
+                    std::fs::copy(e.path(), destino).unwrap();
+                }
+            }
+        }
+        let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let carpeta = std::env::temp_dir().join(format!("dt-encuadre-ui-{}", std::process::id()));
+        copiar(&raiz.join("content/base"), &carpeta);
+        // La banda de Kazir acampa junto al punto de partida.
+        for actor in [
+            "jefe_bandido_kazir",
+            "bandido_nazur",
+            "bandido_hazek",
+            "bandido_sufan",
+        ] {
+            let archivo = carpeta.join(format!("actors/{actor}.ron"));
+            let fuente = std::fs::read_to_string(&archivo)
+                .unwrap()
+                .replace("EnLugar(\"lomas_de_anir\")", "EnLugar(\"costa_ambar\")");
+            std::fs::write(archivo, fuente).unwrap();
+        }
+        let c = cargar_contenido(&carpeta).unwrap();
+        std::fs::remove_dir_all(carpeta).unwrap();
+        let mut i = Interfaz::nueva(
+            Partida::nueva(&c, ConfiguracionPartida { semilla: Some(42) }).unwrap(),
+        )
+        .unwrap();
+        for _ in 0..100 {
+            match i.vista.clone() {
+                VistaSesion::Disponible(_) => break,
+                VistaSesion::PresentandoEvento(v) => {
+                    i.enviar(IntencionFrontend::ContinuarEvento { presentacion: v.id })
+                }
+                VistaSesion::EsperandoDecisionEvento(v) => {
+                    i.enviar(IntencionFrontend::ResponderEvento {
+                        presentacion: v.id,
+                        opcion: v.opciones[0].id,
+                    })
+                }
+                VistaSesion::ProcesandoCierre { token } => {
+                    i.enviar(IntencionFrontend::ContinuarCierre { token })
+                }
+                otra => panic!("prólogo inesperado: {otra:?}"),
+            }
+        }
+        let tecla = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        i.manejar_tecla(tecla(KeyCode::Char('t')));
+        let (opciones, foco) = i.objetivos_ataque.as_mut().unwrap();
+        *foco = opciones.iter().position(|o| o.nombre() == "Kazir").unwrap();
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        assert!(matches!(&i.vista, VistaSesion::Encuentro(v)
+            if v.escenario == desert_tiger_app::EscenarioEncuentro::Campamento));
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        assert!(!i.pausa_encuentro);
+        let paso = |i: &Interfaz| match &i.vista {
+            VistaSesion::Encuentro(v) => v.paso,
+            _ => u64::MAX,
+        };
+        // Avanza hasta el primer encuadre con pausa.
+        let mut encuadre = None;
+        for _ in 0..400 {
+            if let VistaSesion::Encuentro(v) = &i.vista
+                && let Some(e) = &v.encuadre
+                && e.importancia >= desert_tiger_app::ImportanciaEncuadre::Media
+            {
+                encuadre = Some(e.clone());
+                break;
+            }
+            i.avanzar_animacion(i.intervalo_encuentro);
+        }
+        let encuadre = encuadre.expect("ningún encuadre con pausa");
+        let pausa = i.pausa_encuadre;
+        assert!(pausa >= Duration::from_millis(900), "{encuadre:?}");
+        // Pasado el intervalo, la pausa sigue demorando el próximo pulso.
+        let antes = paso(&i);
+        i.avanzar_animacion(i.intervalo_encuentro);
+        assert_eq!(paso(&i), antes);
+        let r = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
+        let mut t = Terminal::new(TestBackend::new(100, 30)).unwrap();
+        t.draw(|f| i.dibujar(f, &r)).unwrap();
+        let pantalla: String = t
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect();
+        assert!(pantalla.contains(encuadre.texto.split(' ').next().unwrap()));
+        // Cumplida la pausa, avanza.
+        i.avanzar_animacion(pausa);
+        assert!(paso(&i) > antes);
+        // `+` acorta las pausas como el intervalo.
+        i.manejar_tecla(tecla(KeyCode::Char('+')));
+        if let VistaSesion::Encuentro(v) = &i.vista {
+            assert_eq!(
+                i.pausa_encuadre,
+                crate::encuentro::pausa_encuadre(v, i.intervalo_encuentro)
+            );
+            assert!(i.intervalo_encuentro < crate::encuentro::INTERVALO_BASE);
+        }
+        // `T` alterna la capa de peligro sin pedir pulsos.
+        let antes = paso(&i);
+        i.manejar_tecla(tecla(KeyCode::Char('t')));
+        assert!(i.capa_peligro);
+        t.draw(|f| i.dibujar(f, &r)).unwrap();
+        assert_eq!(paso(&i), antes);
+        i.manejar_tecla(tecla(KeyCode::Char('T')));
+        assert!(!i.capa_peligro);
+        // `S` omite las pausas hasta el final.
+        i.manejar_tecla(tecla(KeyCode::Char('s')));
+        for _ in 0..2000 {
+            match &i.vista {
+                VistaSesion::Encuentro(v) if v.finalizado => break,
+                VistaSesion::Encuentro(v) if !v.evacuacion_pendiente.is_empty() => {
+                    i.manejar_tecla(tecla(KeyCode::Char('a')));
+                }
+                _ => i.avanzar_animacion(Duration::from_millis(1)),
+            }
+        }
+        assert!(matches!(&i.vista, VistaSesion::Encuentro(v) if v.finalizado));
     }
 
     #[test]

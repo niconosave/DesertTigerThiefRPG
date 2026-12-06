@@ -16,6 +16,12 @@ pub(super) struct AtaqueActivo {
     pendiente: Option<VistaEncuentro>,
     secuencia: u64,
     fronteras: std::collections::BTreeSet<&'static str>,
+    /// Encuadre del último pulso, elegido al avanzar.
+    encuadre: Option<crate::encuentro::EncuadreEncuentro>,
+    /// Si el grupo ya vio rivales: el primer avistamiento se encuadra una vez.
+    rivales_vistos: bool,
+    /// Texto del registro de desarrollo aún no entregado a la interfaz.
+    registro: String,
 }
 pub(super) fn cautivo(m: &Mundo, a: IdActor) -> bool {
     m.relaciones()
@@ -376,6 +382,7 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado) -> VistaEncuentro {
             golpes: f.golpes,
             salio: f.salio,
             transportado: f.transportado_por.is_some(),
+            postura: super::encuadre::postura(m, f),
         })
         .collect();
     let detalle = m
@@ -475,9 +482,22 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado) -> VistaEncuentro {
             })
             .collect(),
         retirando: m.retirando,
+        encuadre: a.encuadre.clone(),
+        foco_episodio: super::encuadre::foco_episodio(m),
+        comportamientos: super::encuadre::comportamientos_visibles(m),
+        peligro: super::encuadre::peligro(m),
     }
 }
 impl Partida {
+    /// Entrega el texto pendiente del registro de desarrollo del encuentro en
+    /// curso, con la identidad del encuentro. Cada llamada vacía lo pendiente.
+    pub fn tomar_registro_encuentro(&mut self) -> Option<(u64, String)> {
+        let a = self.ataque.as_mut()?;
+        if a.registro.is_empty() {
+            return None;
+        }
+        Some((a.id, std::mem::take(&mut a.registro)))
+    }
     /// Vista local durante un relato suspendido, sin adelantar reglas ni azar.
     pub fn encuentro_suspendido(&self) -> Option<VistaEncuentro> {
         if !matches!(
@@ -679,6 +699,14 @@ impl Partida {
             _ => return Err(ErrorIntencion::FaseIncompatible),
         }
         .map_err(|_| ErrorIntencion::AccionRechazada(RechazoAccion::DestinoInvalido))?;
+        let mut motor = motor;
+        // El perfil táctico rige al atacar en el campamento y queda fijo.
+        if !rescate
+            && matches!(objetivo, ExtremoRelacion::Actor(_))
+            && motor.escenario == Escenario::Campamento
+        {
+            motor.activar_perfil_tactico();
+        }
         // Flujo separado de resolución, independiente del número de sorteos del generador.
         azar = ChaCha12Rng::seed_from_u64(seed ^ 0x617461717565);
         self.ordinal = self
@@ -696,7 +724,27 @@ impl Partida {
             pendiente: None,
             secuencia: 0,
             fronteras: Default::default(),
+            encuadre: None,
+            rivales_vistos: false,
+            registro: String::new(),
         };
+        let mut activo = activo;
+        {
+            let presentacion = self.contenido.presentacion();
+            let nombre = |actor| {
+                presentacion
+                    .actor(actor)
+                    .map(|a| a.nombre().to_owned())
+                    .unwrap_or_else(|| "Combatiente".into())
+            };
+            let objetivo = activo
+                .motor
+                .objetivo
+                .and_then(|id| activo.motor.ficha(id))
+                .map(|f| nombre(f.actor))
+                .unwrap_or_else(|| "un objetivo".into());
+            activo.registro = super::registro_combate::cabecera(&activo.motor, &objetivo, &nombre);
+        }
         self.inicio = InstanteAccion {
             fecha: self.mundo.fecha(),
             fraccion: self.resto,
@@ -889,11 +937,31 @@ impl Partida {
             .map(|f| f.posicion)
             .collect::<Vec<_>>();
         let mut azar = AzarChaCha(nuevo.azar.clone());
+        let antes = nuevo.motor.fichas.clone();
         if let Err(e) = nuevo.motor.avanzar(&mut azar) {
             self.fatal(CodigoFatalSesion::Motor, e.to_string());
             return Ok(self.vista());
         }
         nuevo.azar = azar.0;
+        {
+            let presentacion = self.contenido.presentacion();
+            let nombre = |actor| {
+                presentacion
+                    .actor(actor)
+                    .map(|a| a.nombre().to_owned())
+                    .unwrap_or_else(|| "Combatiente".into())
+            };
+            nuevo.encuadre =
+                super::encuadre::encuadrar(&nuevo.motor, &antes, nuevo.rivales_vistos, &nombre);
+            let bloque = super::registro_combate::pulso(
+                &nuevo.motor,
+                &antes,
+                nuevo.encuadre.as_ref(),
+                &nombre,
+            );
+            nuevo.registro.push_str(&bloque);
+            nuevo.rivales_vistos |= nuevo.motor.grupo_observa_rivales();
+        }
         let mut operaciones = vec![];
         if let Some(b) = &nuevo.motor.botin
             && b.fuera
@@ -1032,12 +1100,21 @@ mod pruebas {
     use desert_tiger_core::{LoteOperaciones, UbicacionActor};
 
     fn partida() -> (Partida, IdActor) {
+        partida_con_semilla(42)
+    }
+    fn partida_con_semilla(semilla: u64) -> (Partida, IdActor) {
         let c = crate::cargar_contenido(
             &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
         )
         .unwrap();
         let objetivo = c.claves().actor_por_clave("miraz").unwrap();
-        let mut p = Partida::nueva(&c, crate::ConfiguracionPartida { semilla: Some(42) }).unwrap();
+        let mut p = Partida::nueva(
+            &c,
+            crate::ConfiguracionPartida {
+                semilla: Some(semilla),
+            },
+        )
+        .unwrap();
         for _ in 0..100 {
             let intencion = match p.vista() {
                 VistaSesion::Disponible(_) => break,
@@ -1069,6 +1146,27 @@ mod pruebas {
             proyectar_mundo(&p.mundo, &p.mapa, &p.contenido, &p.vision, None).unwrap();
         p.vista = VistaSesion::Disponible(p.mundo_visible.clone());
         (p, objetivo)
+    }
+    /// Si el pulso quedó esperando la decisión de evacuación, confirma que los
+    /// incapacitados quedan atrás. Falla ante un bloqueo sin evacuación.
+    fn avanzar_o_abandonar(p: &mut Partida) -> bool {
+        let VistaSesion::Encuentro(v) = p.vista() else {
+            panic!("no hay encuentro")
+        };
+        if !v.pausa_decision {
+            return false;
+        }
+        assert!(
+            !v.evacuacion_pendiente.is_empty(),
+            "encuentro bloqueado: {}",
+            v.texto
+        );
+        p.procesar(IntencionFrontend::ConfirmarAbandonoEncuentro {
+            id: v.id,
+            paso: v.paso,
+        })
+        .unwrap();
+        true
     }
     fn avanzar(p: &mut Partida) {
         let VistaSesion::Encuentro(v) = p.vista() else {
@@ -1458,14 +1556,14 @@ mod pruebas {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
             }
-            if let VistaSesion::Encuentro(v) = p.vista() {
-                if v.pausa_decision {
-                    p.procesar(IntencionFrontend::RetirarEncuentro {
-                        id: v.id,
-                        paso: v.paso,
-                    })
-                    .unwrap();
-                }
+            if let VistaSesion::Encuentro(v) = p.vista()
+                && v.pausa_decision
+            {
+                p.procesar(IntencionFrontend::RetirarEncuentro {
+                    id: v.id,
+                    paso: v.paso,
+                })
+                .unwrap();
             }
             avanzar(&mut p);
         }
@@ -1577,7 +1675,10 @@ mod pruebas {
                 .unwrap();
             assert_eq!(EscenarioConfigurado::Automatico.motor(&p.mundo), esperado);
         }
-        for clave in ["zahrim", "miraz"] {
+        for (clave, esperado) in [
+            ("zahrim", Escenario::DosAlturas),
+            ("miraz", Escenario::Palacio),
+        ] {
             let perfil = p
                 .contenido
                 .encuentros()
@@ -1586,8 +1687,141 @@ mod pruebas {
                 .iter()
                 .find(|o| o.actor == clave)
                 .unwrap();
-            assert_eq!(perfil.escenario.motor(&p.mundo), Escenario::Palacio);
+            assert_eq!(perfil.escenario.motor(&p.mundo), esperado);
         }
+    }
+    /// Herramienta de análisis: juega el ataque a Kazir con varias semillas y
+    /// escribe el registro de desarrollo de cada combate.
+    ///
+    /// `DT_REGISTROS=<carpeta> DT_SEMILLAS=<n> cargo test -p desert-tiger-app
+    /// --lib registrar_combates_contra_kazir -- --ignored --nocapture`
+    #[test]
+    #[ignore = "herramienta: escribe registros de combate"]
+    fn registrar_combates_contra_kazir() {
+        let carpeta = std::env::var("DT_REGISTROS")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|_| std::env::temp_dir().join("dt-registros-combate"));
+        let semillas: u64 = std::env::var("DT_SEMILLAS")
+            .ok()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(6);
+        std::fs::create_dir_all(&carpeta).unwrap();
+        for semilla in 0..semillas {
+            let (mut p, _) = partida_con_semilla(semilla);
+            let destino = p
+                .contenido
+                .claves()
+                .lugar_por_clave("lomas_de_anir")
+                .unwrap();
+            p.mundo
+                .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
+                    actor: p.mundo.actor_jugador(),
+                    destino,
+                }))
+                .unwrap();
+            p.mundo_visible =
+                proyectar_mundo(&p.mundo, &p.mapa, &p.contenido, &p.vision, None).unwrap();
+            p.vista = VistaSesion::Disponible(p.mundo_visible.clone());
+            let jefe = p
+                .contenido
+                .claves()
+                .actor_por_clave("jefe_bandido_kazir")
+                .unwrap();
+            p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: jefe })
+                .unwrap();
+            let mut texto = String::new();
+            for _ in 0..800 {
+                if let Some((_, t)) = p.tomar_registro_encuentro() {
+                    texto.push_str(&t);
+                }
+                let VistaSesion::Encuentro(v) = p.vista() else {
+                    panic!()
+                };
+                if v.finalizado {
+                    break;
+                }
+                if v.pausa_decision && v.evacuacion_pendiente.is_empty() {
+                    texto.push_str(&format!("\nBLOQUEO: {}\n", v.texto));
+                    break;
+                }
+                if avanzar_o_abandonar(&mut p) {
+                    continue;
+                }
+                avanzar(&mut p);
+            }
+            let archivo = carpeta.join(format!("kazir-semilla-{semilla}.log"));
+            std::fs::write(&archivo, texto).unwrap();
+            println!("{}", archivo.display());
+        }
+    }
+    #[test]
+    fn encuadre_atacar_a_kazir_encuadra_sin_fichas_ocultas() {
+        use crate::encuentro::{ImportanciaEncuadre, TipoEncuadre};
+        let (mut p, _) = partida();
+        let destino = p
+            .contenido
+            .claves()
+            .lugar_por_clave("lomas_de_anir")
+            .unwrap();
+        p.mundo
+            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
+                actor: p.mundo.actor_jugador(),
+                destino,
+            }))
+            .unwrap();
+        p.mundo_visible =
+            proyectar_mundo(&p.mundo, &p.mapa, &p.contenido, &p.vision, None).unwrap();
+        p.vista = VistaSesion::Disponible(p.mundo_visible.clone());
+        let jefe = p
+            .contenido
+            .claves()
+            .actor_por_clave("jefe_bandido_kazir")
+            .unwrap();
+        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: jefe })
+            .unwrap();
+        let mut tipos = vec![];
+        let mut con_comportamientos = false;
+        let mut situaciones = 0;
+        for _ in 0..800 {
+            let VistaSesion::Encuentro(v) = p.vista() else {
+                panic!()
+            };
+            if let Some(e) = &v.encuadre {
+                assert!(!e.texto.is_empty());
+                // El foco solo nombra fichas que el grupo ve.
+                assert!(
+                    e.foco.iter().all(|id| v.fichas.iter().any(|f| f.id == *id)),
+                    "{e:?}"
+                );
+                if e.tipo == TipoEncuadre::Situacion {
+                    situaciones += 1;
+                }
+                tipos.push((e.tipo, e.importancia));
+            }
+            con_comportamientos |= !v.comportamientos.is_empty();
+            if v.finalizado {
+                break;
+            }
+            if avanzar_o_abandonar(&mut p) {
+                continue;
+            }
+            avanzar(&mut p);
+        }
+        assert!(matches!(p.vista(), VistaSesion::Encuentro(v) if v.finalizado));
+        assert_eq!(situaciones, 1, "{tipos:?}");
+        assert!(con_comportamientos);
+        assert!(
+            tipos
+                .iter()
+                .any(|(t, _)| *t == TipoEncuadre::Comportamiento),
+            "{tipos:?}"
+        );
+        assert!(
+            tipos.iter().any(|(_, i)| *i == ImportanciaEncuadre::Remate),
+            "{tipos:?}"
+        );
+        cierre(&mut p);
+        assert!(p.ataque.is_none());
     }
     #[test]
     fn ciclo3_bandidos_campamento_abierto_termina_y_no_libera_cautivo() {
@@ -1626,22 +1860,20 @@ mod pruebas {
         let antes = motor.fichas.clone();
         avanzar(&mut p);
         let despues = &p.ataque.as_ref().unwrap().motor.fichas;
-        for aliado in [true, false] {
-            assert!(
-                antes
-                    .iter()
-                    .zip(despues)
-                    .any(|(a, b)| a.aliado == aliado && a.posicion != b.posicion)
-            );
-        }
+        // El grupo avanza; los defensores esperan en guardia hasta verlo venir.
+        assert!(
+            antes
+                .iter()
+                .zip(despues)
+                .any(|(a, b)| a.aliado && a.posicion != b.posicion)
+        );
         for _ in 0..800 {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
             }
-            assert!(
-                !matches!(p.vista(),VistaSesion::Encuentro(v) if v.pausa_decision),
-                "campamento bloqueado"
-            );
+            if avanzar_o_abandonar(&mut p) {
+                continue;
+            }
             avanzar(&mut p);
         }
         assert!(matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado));

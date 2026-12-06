@@ -3494,10 +3494,10 @@ mod pruebas {
     #[test]
     fn lugar_admite_descripcion_y_arte_opcionales_sin_cambiar_su_logica() {
         let fixture = fixture_temporal();
-        let ruta = fixture.0.join("places/zona_arida.ron");
+        let ruta = fixture.0.join("places/costa_ambar.ron");
         let original = fs::read_to_string(&ruta).unwrap();
         let anterior = cargar_contenido(&fixture.0).unwrap();
-        let id = anterior.claves().lugar_por_clave("zona_arida").unwrap();
+        let id = anterior.claves().lugar_por_clave("costa_ambar").unwrap();
         let lugar = anterior.presentacion().lugar(id).unwrap();
         assert!(lugar.arte().is_none());
         // La descripción puede existir en el contenido oficial; quitar los
@@ -3728,7 +3728,7 @@ mod pruebas {
     #[test]
     fn lugar_rechaza_descripciones_inseguras_y_arte_invalido_con_origen_correcto() {
         let fixture = fixture_temporal();
-        let ruta = fixture.0.join("places/zona_arida.ron");
+        let ruta = fixture.0.join("places/costa_ambar.ron");
         let original = fs::read_to_string(&ruta).unwrap();
         for (campos, contexto) in [
             (r#"descripcion: "Ves\u{1b}[31mroca","#, "descripcion"),
@@ -3772,7 +3772,7 @@ mod pruebas {
                 .unwrap();
             assert_eq!(d.clase(), ClaseDiagnosticoContenido::ValorInvalido);
             assert!(
-                matches!(d.origen(), OrigenDiagnosticoContenido::Archivo { ruta_relativa } if ruta_relativa == Path::new("places/zona_arida.ron"))
+                matches!(d.origen(), OrigenDiagnosticoContenido::Archivo { ruta_relativa } if ruta_relativa == Path::new("places/costa_ambar.ron"))
             );
             assert!(matches!(
                 d.elemento(),
@@ -3798,7 +3798,7 @@ mod pruebas {
         ] {
             fs::write(
                 &archivo,
-                original.replace("ubicacion_inicial: EnLugar(\"zona_arida\")", reemplazo),
+                original.replace("ubicacion_inicial: EnLugar(\"costa_ambar\")", reemplazo),
             )
             .unwrap();
             let error = cargar_contenido(&fixture.0)
@@ -3809,12 +3809,12 @@ mod pruebas {
             );
         }
         fs::write(&archivo, &original).unwrap();
-        let archivo = fixture.0.join("actors/bandido.ron");
+        let archivo = fixture.0.join("actors/sirviente.ron");
         let original = fs::read_to_string(&archivo).unwrap();
         fs::write(
             &archivo,
             original.replace(
-                "ubicacion_inicial: EnLugar(\"zona_arida\")",
+                "ubicacion_inicial: EnLugar(\"costa_ambar\")",
                 "ubicacion_inicial: FueraDelEscenario",
             ),
         )
@@ -3898,7 +3898,7 @@ mod pruebas {
         ] {
             escribir(entrada);
             let c = cargar_contenido(&fixture.0).unwrap();
-            let id = IdLugar::desde_posicion(1).unwrap();
+            let id = IdLugar::desde_posicion(2).unwrap();
             assert_eq!(c.presentacion().lugar(id).unwrap().simbolo(), esperado);
             let p = crate::Partida::nueva(&c, crate::ConfiguracionPartida { semilla: Some(0) })
                 .unwrap();
@@ -4121,7 +4121,7 @@ mod pruebas {
         let destinos =
             desert_tiger_core::acciones::destinos_disponibles(&mundo, mundo.actor_jugador())
                 .unwrap();
-        assert_eq!(destinos.len(), 59);
+        assert_eq!(destinos.len(), 52);
         for region in regiones {
             assert!(!destinos.contains(&region.id()));
             assert!(mundo.lugares_conectados(region.id()).unwrap().is_empty());
@@ -4148,7 +4148,7 @@ mod pruebas {
                     .unwrap()
                     .coordenada_central()
                     .is_some()
-                    && ![39, 40, 41]
+                    && ![40, 41, 42]
                         .into_iter()
                         .any(|i| lugar.id() == IdLugar::desde_posicion(i).unwrap())
             );
@@ -4259,7 +4259,7 @@ mod pruebas {
         let actor = fixture.0.join("actors/principe_perdido.ron");
         let texto = fs::read_to_string(&actor)
             .unwrap()
-            .replace("Lugar(\"zona_arida\")", "Lugar(\"vardanes\")");
+            .replace("Lugar(\"costa_ambar\")", "Lugar(\"vardanes\")");
         fs::write(&actor, texto).unwrap();
         assert!(cargar_contenido(&fixture.0).is_err());
     }
@@ -4287,26 +4287,26 @@ mod pruebas {
             mundo.grupo().integrantes(),
             contenido.interno.plantilla_mundo.companeros.as_slice()
         );
-        assert_eq!(mundo.relaciones().len(), 266);
+        assert_eq!(mundo.relaciones().len(), 280);
         assert_eq!(
-            mundo.lugares_conectados(IdLugar::desde_posicion(1).expect("ID válido")),
+            mundo.lugares_conectados(IdLugar::desde_posicion(2).expect("ID válido")),
             Some(
                 [
-                    IdLugar::desde_posicion(9).expect("ID válido"),
-                    IdLugar::desde_posicion(21).expect("ID válido"),
-                    IdLugar::desde_posicion(49).expect("ID válido"),
-                    IdLugar::desde_posicion(73).expect("ID válido"),
+                    IdLugar::desde_posicion(10).expect("ID válido"),
+                    IdLugar::desde_posicion(22).expect("ID válido"),
+                    IdLugar::desde_posicion(50).expect("ID válido"),
+                    IdLugar::desde_posicion(74).expect("ID válido"),
                 ]
                 .as_slice()
             )
         );
-        assert_eq!(contenido.presentacion().lugares().len(), 81);
+        assert_eq!(contenido.presentacion().lugares().len(), 82);
         for (origen, intermedio, destino) in [
-            (0, 20, 5),
-            (1, 21, 2),
-            (2, 22, 10),
-            (10, 23, 14),
-            (14, 24, 11),
+            (1, 21, 6),
+            (2, 22, 3),
+            (3, 23, 11),
+            (11, 24, 15),
+            (15, 25, 12),
         ] {
             let origen = IdLugar::desde_posicion(origen).expect("ID válido");
             let intermedio = IdLugar::desde_posicion(intermedio).expect("ID válido");
@@ -4330,37 +4330,26 @@ mod pruebas {
                     .contains(&destino)
             );
         }
-        assert_eq!(contenido.presentacion().actores().len(), 21);
+        assert_eq!(contenido.presentacion().actores().len(), 27);
         let bandido = IdActor::desde_posicion(1).expect("ID válido");
         let cazador = IdActor::desde_posicion(2).expect("ID válido");
         let id_lugar = |posicion| IdLugar::desde_posicion(posicion).expect("ID válido");
         assert_eq!(
             mundo.lugares_conocidos(bandido),
-            Some(
-                [
-                    id_lugar(0),
-                    id_lugar(1),
-                    id_lugar(20),
-                    id_lugar(21),
-                    id_lugar(60),
-                    id_lugar(61),
-                    id_lugar(62)
-                ]
-                .as_slice()
-            )
+            Some([id_lugar(62), id_lugar(63)].as_slice())
         );
         assert!(
             mundo
-                .actor_conoce_lugar(cazador, id_lugar(10))
+                .actor_conoce_lugar(cazador, id_lugar(11))
                 .expect("consulta válida")
         );
         assert_eq!(contenido.politicas().len(), 1);
         assert_eq!(
-            contenido.presentacion().lugares()[0].nombre(),
+            contenido.presentacion().lugares()[1].nombre(),
             "Hamada Roja"
         );
         assert_eq!(
-            contenido.presentacion().lugares()[2].nombre(),
+            contenido.presentacion().lugares()[3].nombre(),
             "Valle del Drâa"
         );
         let retrato = contenido.presentacion().actores()[0]
@@ -4377,7 +4366,7 @@ mod pruebas {
             retrato.base().celdas()[ojo].estilo,
             Some(EstiloCeldaRetrato {
                 frente: ColorRetrato::Cian,
-                fondo: None,
+                fondo: Some(ColorRetrato::Reset),
             })
         );
     }
@@ -4645,7 +4634,7 @@ mod pruebas {
             .expect("fecha válida");
         let esperado = SolicitudAccion::Viajar {
             actor: IdActor::desde_posicion(2).expect("ID válido"),
-            destino: IdLugar::desde_posicion(0).expect("ID válido"),
+            destino: IdLugar::desde_posicion(1).expect("ID válido"),
         };
         assert_eq!(
             evaluar_politica(politica, &mundo, contenido.claves()).expect("evaluación de febrero"),
@@ -4654,7 +4643,7 @@ mod pruebas {
         assert_eq!(mundo.fecha().mes(), Mes::Febrero);
         assert_eq!(
             mundo.ubicacion_actor(IdActor::desde_posicion(2).expect("ID válido")),
-            Some(IdLugar::desde_posicion(2).expect("ID válido"))
+            Some(IdLugar::desde_posicion(3).expect("ID válido"))
         );
     }
 

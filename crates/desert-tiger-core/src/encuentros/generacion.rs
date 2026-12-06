@@ -200,6 +200,7 @@ impl Encuentro {
                 },
                 ataque: if tiene("fuerte") { 2 } else { 0 },
                 defensa: if tiene("agil") { 2 } else { 0 },
+                orgulloso: tiene("orgulloso"),
                 salio: false,
                 transportado_por: None,
             });
@@ -230,10 +231,11 @@ impl Encuentro {
         }
         let mut elementos = Vec::new();
         let mut contexto = ContextoLocal::default();
-        let umbral = if escenario == Escenario::Palacio {
-            11
-        } else {
-            15
+        let umbral = match escenario {
+            Escenario::Palacio => 11,
+            // La orilla de entrada incluye la columna del barranco y sus pasos.
+            Escenario::Campamento => 20,
+            _ => 15,
         };
         contexto.espacios.push(EspacioLocal {
             id: IdEspacio(0),
@@ -297,22 +299,57 @@ impl Encuentro {
         } else {
             None
         };
-        contexto.conexiones.push(ConexionLocal {
-            id: IdConexion(0),
-            desde: IdEspacio(0),
-            hasta: IdEspacio(1),
-            recorrido: vec![Posicion {
-                x: if escenario == Escenario::Palacio {
-                    11
-                } else {
-                    15
-                },
-                y: 8,
-                z: 1,
-            }],
-            control,
-            salida: false,
-        });
+        if escenario == Escenario::Campamento {
+            contexto.espacios[0].nombre = "orilla de entrada".into();
+            contexto.espacios[1].nombre = "campamento".into();
+            // Una conexión y un paso táctico por cada hueco del barranco.
+            for (k, (conexion, y0)) in [(IdConexion(0), norte), (IdConexion(2), sur)]
+                .into_iter()
+                .enumerate()
+            {
+                let casillas = vec![
+                    Posicion { x: 20, y: y0, z: 1 },
+                    Posicion {
+                        x: 20,
+                        y: y0 + 1,
+                        z: 1,
+                    },
+                ];
+                contexto.conexiones.push(ConexionLocal {
+                    id: conexion,
+                    desde: IdEspacio(0),
+                    hasta: IdEspacio(1),
+                    recorrido: casillas.clone(),
+                    control: None,
+                    salida: false,
+                });
+                contexto.pasos.push(PasoTactico {
+                    id: IdPaso(k as u16),
+                    casillas,
+                    ancho: 2,
+                    une: (IdEspacio(0), IdEspacio(1)),
+                    rodeos: vec![],
+                });
+            }
+            notas::derivar_rodeos(&mut contexto.pasos);
+        } else {
+            contexto.conexiones.push(ConexionLocal {
+                id: IdConexion(0),
+                desde: IdEspacio(0),
+                hasta: IdEspacio(1),
+                recorrido: vec![Posicion {
+                    x: if escenario == Escenario::Palacio {
+                        11
+                    } else {
+                        15
+                    },
+                    y: 8,
+                    z: 1,
+                }],
+                control,
+                salida: false,
+            });
+        }
         contexto.conexiones.push(ConexionLocal {
             id: IdConexion(1),
             desde: IdEspacio(0),
@@ -454,6 +491,9 @@ impl Encuentro {
             memoria_terreno: BTreeMap::new(),
             memoria_elementos: BTreeMap::new(),
             sucesos: vec![],
+            traza: vec![],
+            alerta: BTreeSet::new(),
+            pasos_guardia: BTreeMap::new(),
             desenlace: None,
             capturas: BTreeMap::new(),
             resultado: None,
@@ -463,6 +503,11 @@ impl Encuentro {
             prioridad,
             sin_progreso: 0,
             bloqueado: false,
+            perfil: PerfilCombate::Generico,
+            temple: BTreeMap::new(),
+            dudas: BTreeSet::new(),
+            rival_disperso: false,
+            caida_reciente: BTreeSet::new(),
         };
         encuentro
             .validar_geometria()

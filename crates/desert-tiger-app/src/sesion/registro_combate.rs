@@ -1,0 +1,470 @@
+//! Registro de desarrollo de un encuentro: un bloque de texto por pulso, con
+//! el tablero completo y las razones de cada decisión. Es omnisciente: sirve
+//! para analizar combates, no para el jugador.
+use crate::encuentro::{EncuadreEncuentro, IndicacionVisible};
+use desert_tiger_core::IdActor;
+use desert_tiger_core::encuentros::{
+    Celda, Encuentro, FaseComportamiento, Ficha, IdFicha, MotivoComportamiento, Papel, Posicion,
+    Suceso, Traza,
+};
+use std::fmt::Write;
+
+type Nombre<'a> = &'a dyn Fn(IdActor) -> String;
+
+/// Letra de una ficha en el mapa: mayúscula para el grupo, minúscula para el rival.
+fn letra(f: &Ficha) -> char {
+    let base = if f.aliado { b'A' } else { b'a' };
+    char::from(base + (f.id.0 % 26) as u8)
+}
+
+fn etiqueta(m: &Encuentro, id: IdFicha, nombre: Nombre) -> String {
+    m.ficha(id)
+        .map(|f| format!("{}:{}", letra(f), nombre(f.actor)))
+        .unwrap_or_else(|| format!("#{}", id.0))
+}
+
+/// Cabecera del registro al iniciar el encuentro.
+pub(super) fn cabecera(m: &Encuentro, objetivo: &str, nombre: Nombre) -> String {
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "# Encuentro contra {objetivo} · escenario {:?} · perfil {:?}",
+        m.escenario, m.perfil
+    );
+    let _ = writeln!(
+        s,
+        "Leyenda: A-Z grupo, a-z rival (letra = id), x incapacitado, % muerto, \
+         # roca o muro, ~ vacío, . suelo, = paso táctico."
+    );
+    for paso in &m.contexto.pasos {
+        let casillas: Vec<_> = paso
+            .casillas
+            .iter()
+            .map(|p| format!("({},{})", p.x, p.y))
+            .collect();
+        let _ = writeln!(
+            s,
+            "Paso {:?}: {} ancho {}",
+            paso.id,
+            casillas.join(" "),
+            paso.ancho
+        );
+    }
+    for f in &m.fichas {
+        let _ = writeln!(
+            s,
+            "  {} #{} {} · {} · ataque {} defensa {}{}",
+            letra(f),
+            f.id.0,
+            nombre(f.actor),
+            if f.aliado { "grupo" } else { "rival" },
+            f.ataque,
+            f.defensa,
+            if m.lider(f.aliado) == Some(f.id) {
+                " · líder"
+            } else {
+                ""
+            }
+        );
+    }
+    s.push_str(&mapa(m));
+    s
+}
+
+/// Mapa omnisciente del nivel donde están las fichas.
+fn mapa(m: &Encuentro) -> String {
+    let z = m
+        .fichas
+        .iter()
+        .find(|f| !f.salio)
+        .map(|f| f.posicion.z)
+        .unwrap_or(1);
+    let pasos: Vec<Posicion> = m
+        .contexto
+        .pasos
+        .iter()
+        .flat_map(|p| p.casillas.iter().copied())
+        .collect();
+    let mut s = String::new();
+    let decenas: String = (0..m.ancho)
+        .map(|x| char::from(b'0' + (x / 10 % 10) as u8))
+        .collect();
+    let unidades: String = (0..m.ancho)
+        .map(|x| char::from(b'0' + (x % 10) as u8))
+        .collect();
+    let _ = writeln!(s, "    {decenas}\n    {unidades}");
+    for y in 0..m.alto {
+        let fila: String = (0..m.ancho)
+            .map(|x| {
+                let p = Posicion { x, y, z };
+                let ficha = m
+                    .fichas
+                    .iter()
+                    .filter(|f| !f.salio && f.transportado_por.is_none() && f.posicion == p)
+                    .max_by_key(|f| f.puede_actuar());
+                if let Some(f) = ficha {
+                    return if f.golpes >= 3 {
+                        '%'
+                    } else if f.golpes == 2 {
+                        'x'
+                    } else {
+                        letra(f)
+                    };
+                }
+                let encima = m.terreno(p);
+                let debajo = z
+                    .checked_sub(1)
+                    .and_then(|zz| m.terreno(Posicion { z: zz, ..p }));
+                match (encima, debajo) {
+                    (Some(Celda::Muro | Celda::Solido(_)), _) => '#',
+                    // Sin suelo debajo: vacío.
+                    (_, Some(Celda::Vacio | Celda::Aire)) | (Some(Celda::Vacio), _) => '~',
+                    _ if pasos.contains(&p) => '=',
+                    _ => '.',
+                }
+            })
+            .collect();
+        let _ = writeln!(s, "{y:>3} {fila}");
+    }
+    s
+}
+
+fn papel(m: &Encuentro, p: Papel, nombre: Nombre) -> String {
+    let e = |id| etiqueta(m, id, nombre);
+    match p {
+        Papel::Portador(c) => format!("Portador de {}", e(c)),
+        Papel::Linea(q) => format!("Línea en ({},{})", q.x, q.y),
+        Papel::Apoyo(q) => format!("Apoyo en ({},{})", q.x, q.y),
+        Papel::Cubridor(q) => format!("Cubridor en ({},{})", q.x, q.y),
+        Papel::Carga {
+            blanco,
+            casilla,
+            impulso,
+        } => format!(
+            "Carga sobre {} desde ({},{}){}",
+            e(blanco),
+            casilla.x,
+            casilla.y,
+            if impulso { " (con impulso)" } else { "" }
+        ),
+        Papel::Asalto { jefe, casilla } => {
+            format!("Asalto a {} desde ({},{})", e(jefe), casilla.x, casilla.y)
+        }
+        otro => format!("{otro:?}"),
+    }
+}
+
+fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
+    let e = |id| etiqueta(m, id, nombre);
+    match mo {
+        MotivoComportamiento::PasoCercano {
+            paso,
+            propios,
+            rivales,
+        } => format!("paso {paso:?}, {propios} contra {rivales}"),
+        MotivoComportamiento::Apertura { blanco } => format!("apertura sobre {}", e(blanco)),
+        MotivoComportamiento::Superioridad { propios, rivales } => {
+            format!("superioridad {propios} contra {rivales}")
+        }
+        MotivoComportamiento::CompaneroCaido { caido } => format!("caído {}", e(caido)),
+        MotivoComportamiento::Cerrarse { propios, rivales } => {
+            format!("se cierran, {propios} contra {rivales}")
+        }
+        MotivoComportamiento::JefeExpuesto { jefe } => format!("jefe expuesto {}", e(jefe)),
+        MotivoComportamiento::Desesperacion { jefe } => format!("desesperación, jefe {}", e(jefe)),
+    }
+}
+
+fn bando(aliado: bool) -> &'static str {
+    if aliado { "Grupo" } else { "Banda" }
+}
+
+/// Bloque del último pulso. `antes` es la instantánea previa al pulso.
+pub(super) fn pulso(
+    m: &Encuentro,
+    antes: &[Ficha],
+    encuadre: Option<&EncuadreEncuentro>,
+    nombre: Nombre,
+) -> String {
+    let e = |id| etiqueta(m, id, nombre);
+    let mut s = String::new();
+    let _ = writeln!(s, "\n── Pulso {} ──", m.pulso);
+    s.push_str(&mapa(m));
+    // Decisiones.
+    for t in &m.traza {
+        if let Traza::Decision {
+            aliado,
+            momento,
+            vigente,
+            evaluados,
+            elegido,
+            nuevo,
+        } = t
+        {
+            let _ = writeln!(
+                s,
+                "Decisión {} ({momento}; vigente {}):",
+                bando(*aliado),
+                vigente
+                    .map(|v| format!("{v:?}"))
+                    .unwrap_or("ninguno".into())
+            );
+            for (tipo, r) in evaluados {
+                match r {
+                    Ok(mo) => {
+                        let _ = writeln!(s, "  ✓ {tipo:?}: {}", motivo(m, *mo, nombre));
+                    }
+                    Err(razon) => {
+                        let _ = writeln!(s, "  ✗ {tipo:?}: {razon}");
+                    }
+                }
+            }
+            let _ = writeln!(
+                s,
+                "  → {} {elegido:?}",
+                if *nuevo { "inicia" } else { "conserva" }
+            );
+        }
+    }
+    // Comportamientos de combate vigentes.
+    for aliado in [true, false] {
+        if let Some(b) = m.combate_vigente(aliado) {
+            let _ = writeln!(
+                s,
+                "{} {:?} · {} · combustible {} · medir {} · motivo {}",
+                bando(aliado),
+                b.tipo,
+                match b.fase {
+                    FaseComportamiento::Tension => "tensión",
+                    FaseComportamiento::Choque => "choque",
+                    FaseComportamiento::Unica => "única",
+                },
+                b.combustible.unwrap_or(0),
+                b.medir,
+                b.motivo
+                    .map(|mo| motivo(m, mo, nombre))
+                    .unwrap_or_else(|| "-".into())
+            );
+        }
+    }
+    // Fichas: estado, papel y propuesta.
+    let propuestas: Vec<(IdFicha, Papel, &str)> = m
+        .traza
+        .iter()
+        .filter_map(|t| match t {
+            Traza::Propuesta {
+                ficha,
+                papel,
+                intento,
+            } => Some((*ficha, *papel, intento.as_str())),
+            _ => None,
+        })
+        .collect();
+    for (a, f) in antes.iter().zip(&m.fichas) {
+        if a.salio {
+            continue;
+        }
+        let estado = if f.golpes >= 3 {
+            "muerto".to_owned()
+        } else if f.golpes == 2 {
+            "incapacitado".to_owned()
+        } else {
+            format!("golpes {}", f.golpes)
+        };
+        let mut extra = vec![];
+        if m.en_duda(f.id) {
+            extra.push("duda".to_owned());
+        }
+        if m.huyendo(f.id) {
+            extra.push("huye".to_owned());
+        }
+        if f.salio {
+            extra.push("salió".to_owned());
+        }
+        if let Some(t) = f.transportado_por {
+            extra.push(format!("llevado por {}", e(t)));
+        }
+        let tipo = m
+            .direccion(f.id)
+            .and_then(|d| m.comportamiento(d.id))
+            .map(|b| format!("{:?}", b.tipo));
+        let propuesta = propuestas
+            .iter()
+            .find(|(id, _, _)| *id == f.id)
+            .map(|(_, p, i)| {
+                format!(
+                    " · {} / {} → {i}",
+                    tipo.as_deref().unwrap_or("?"),
+                    papel(m, *p, nombre)
+                )
+            })
+            .unwrap_or_default();
+        let movido = if a.posicion != f.posicion {
+            format!(" (desde {},{})", a.posicion.x, a.posicion.y)
+        } else {
+            String::new()
+        };
+        let _ = writeln!(
+            s,
+            "  {} ({},{}){movido} {estado}{}{propuesta}",
+            e(f.id),
+            f.posicion.x,
+            f.posicion.y,
+            if extra.is_empty() {
+                String::new()
+            } else {
+                format!(" [{}]", extra.join(", "))
+            }
+        );
+    }
+    // Golpes y temple.
+    for t in &m.traza {
+        match t {
+            Traza::Golpe {
+                atacante,
+                blanco,
+                dado,
+                margen,
+                reaccion,
+                resultado,
+            } => {
+                let _ = writeln!(
+                    s,
+                    "Golpe {} → {}{}: d20 {dado}, margen {margen:+} · {resultado}",
+                    e(*atacante),
+                    e(*blanco),
+                    if *reaccion { " (reacción)" } else { "" }
+                );
+            }
+            Traza::Temple {
+                ficha,
+                hecho,
+                umbral,
+                dado,
+                supera,
+            } => {
+                let _ = writeln!(
+                    s,
+                    "Temple {} por {hecho}: d20 {dado} contra {umbral} · {}",
+                    e(*ficha),
+                    if *supera { "aguanta" } else { "duda" }
+                );
+            }
+            _ => {}
+        }
+    }
+    // Sucesos con peso narrativo.
+    for su in &m.sucesos {
+        let linea = match su {
+            Suceso::ComportamientoIniciado {
+                aliado,
+                tipo,
+                motivo: mo,
+                respuesta,
+                ..
+            } => Some(format!(
+                "{} inicia {tipo:?} por {}{}",
+                bando(*aliado),
+                motivo(m, *mo, nombre),
+                if *respuesta { " (respuesta)" } else { "" }
+            )),
+            Suceso::FaseComportamiento { aliado, tipo, fase } => {
+                Some(format!("{} {tipo:?} pasa a {fase:?}", bando(*aliado)))
+            }
+            Suceso::DesenlaceComportamiento {
+                aliado,
+                tipo,
+                desenlace,
+            } => Some(format!(
+                "{} {tipo:?} termina: {desenlace:?}",
+                bando(*aliado)
+            )),
+            Suceso::Cede {
+                ficha,
+                por,
+                desde,
+                hasta,
+            } => Some(format!(
+                "{} cede ante {}: ({},{}) → ({},{})",
+                e(*ficha),
+                e(*por),
+                desde.x,
+                desde.y,
+                hasta.x,
+                hasta.y
+            )),
+            Suceso::Herida { atacante, blanco } => {
+                Some(format!("{} hiere a {}", e(*atacante), e(*blanco)))
+            }
+            Suceso::Duda { ficha } => Some(format!("{} duda", e(*ficha))),
+            Suceso::Quiebre { aliado } => Some(format!("QUIEBRE {}", bando(*aliado))),
+            Suceso::Alerta {
+                aliado,
+                ficha,
+                rival,
+            } => Some(format!(
+                "ALERTA {}: {} ve a {}",
+                bando(*aliado),
+                e(*ficha),
+                e(*rival)
+            )),
+            Suceso::Huyo { ficha } => Some(format!("{} huye del tablero", e(*ficha))),
+            Suceso::Recogido { ficha, por } => Some(format!("{} recoge a {}", e(*por), e(*ficha))),
+            Suceso::Liberado { ficha, por } => Some(format!("{} libera a {}", e(*por), e(*ficha))),
+            Suceso::ObjetoRecogido { por } => Some(format!("{} toma el objeto", e(*por))),
+            _ => None,
+        };
+        if let Some(l) = linea {
+            let _ = writeln!(s, "* {l}");
+        }
+    }
+    for (a, f) in antes.iter().zip(&m.fichas) {
+        if a.golpes < 2 && f.golpes >= 2 {
+            let _ = writeln!(s, "* {} cae", e(f.id));
+        }
+    }
+    if let Some(en) = encuadre {
+        let _ = writeln!(
+            s,
+            "Encuadre [{:?} · {:?}]: {} (foco {:?})",
+            en.importancia, en.tipo, en.texto, en.foco
+        );
+        for r in &en.rotulos {
+            let _ = writeln!(
+                s,
+                "  rótulo {} «{}» en ({},{})",
+                bando(r.aliado),
+                r.texto,
+                r.x,
+                r.y
+            );
+        }
+        if !en.indicaciones.is_empty() {
+            let marcas: Vec<String> = en
+                .indicaciones
+                .iter()
+                .map(|i| match i {
+                    IndicacionVisible::Flecha {
+                        clase,
+                        desde,
+                        hasta,
+                    } => format!(
+                        "{clase:?} ({},{})→({},{})",
+                        desde.0, desde.1, hasta.0, hasta.1
+                    ),
+                    IndicacionVisible::Casilla { clase, en } => {
+                        format!("{clase:?} [{},{}]", en.0, en.1)
+                    }
+                })
+                .collect();
+            let _ = writeln!(s, "  indicaciones: {}", marcas.join(", "));
+        }
+    }
+    if m.retirando {
+        let _ = writeln!(s, "El grupo se retira.");
+    }
+    if let Some(d) = m.desenlace {
+        let _ = writeln!(s, "FIN: {d:?} · rival disperso {}", m.rival_disperso);
+    }
+    s
+}

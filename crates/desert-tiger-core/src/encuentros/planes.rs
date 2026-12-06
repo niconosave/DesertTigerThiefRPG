@@ -1,22 +1,7 @@
-//! Dirección genérica: autoridad, roles y cometidos independientes de las reglas.
+//! Dirección: cada plan elige su comportamiento y asigna un papel a cada
+//! participante disponible.
 use super::*;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum RolEncuentro {
-    Actuante,
-    Auxiliador(IdFicha),
-    Evacuado,
-    Oponente,
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Cometido {
-    Alcanzar,
-    AfrontarOposicion,
-    ActuarSobreObjetivo,
-    Auxiliar,
-    Evacuar,
-    Esperar,
-}
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MotivoBloqueo {
     SinParticipantes,
@@ -29,9 +14,10 @@ pub enum MotivoBloqueo {
 pub struct DireccionFicha {
     pub id: IdComportamiento,
     pub plan: IdPlan,
-    pub rol: RolEncuentro,
-    pub cometido: Cometido,
+    pub papel: Papel,
     pub bloqueo: Option<MotivoBloqueo>,
+    /// Clase de la última acción propuesta.
+    pub accion: Option<ClaseAccion>,
 }
 impl Encuentro {
     pub fn direccion(&self, ficha: IdFicha) -> Option<&DireccionFicha> {
@@ -45,8 +31,70 @@ impl Encuentro {
         self.transiciones_direccion += 1;
         Ok(())
     }
+    fn nueva_identidad_comportamiento(&mut self) -> Result<IdComportamiento, ErrorEncuentro> {
+        let id = IdComportamiento(self.proximo_comportamiento);
+        self.proximo_comportamiento = self.proximo_comportamiento.checked_add(1).ok_or(
+            ErrorEncuentro::IdentidadesAgotadas {
+                dominio: "comportamiento",
+            },
+        )?;
+        Ok(id)
+    }
+    /// Instancia vigente del plan, de cualquier tipo.
+    pub(super) fn instancia_vigente(&self, plan: IdPlan) -> Option<&ComportamientoActivo> {
+        self.comportamientos
+            .values()
+            .filter(|b| {
+                b.plan == plan
+                    && matches!(
+                        b.estado,
+                        EstadoComportamiento::Activo
+                            | EstadoComportamiento::Suspendido
+                            | EstadoComportamiento::Bloqueado
+                    )
+            })
+            .max_by_key(|b| b.id)
+    }
+    /// Conserva la instancia vigente del mismo tipo o crea una nueva.
+    pub(super) fn instancia_para(
+        &mut self,
+        plan: IdPlan,
+        tipo: TipoComportamiento,
+        participantes: &[IdFicha],
+    ) -> Result<IdComportamiento, ErrorEncuentro> {
+        if let Some(b) = self.instancia_vigente(plan).filter(|b| b.tipo == tipo) {
+            let id = b.id;
+            let b = self
+                .comportamientos
+                .get_mut(&id)
+                .ok_or("instancia ausente")?;
+            b.participantes = participantes.to_vec();
+            b.papeles.retain(|f, _| participantes.contains(f));
+            return Ok(id);
+        }
+        let id = self.nueva_identidad_comportamiento()?;
+        self.comportamientos.insert(
+            id,
+            ComportamientoActivo::nuevo(id, plan, tipo, participantes),
+        );
+        self.historial_direccion.push(SucesoDireccion {
+            pulso: self.pulso,
+            plan,
+            participantes: participantes.to_vec(),
+            cambio: CambioDireccion::Comportamiento {
+                id,
+                anterior: None,
+                nuevo: EstadoComportamiento::Activo,
+                motivo: None,
+            },
+        });
+        Ok(id)
+    }
     pub(super) fn coordinar_planes(&mut self) -> Result<(), ErrorEncuentro> {
-        let anteriores = std::mem::take(&mut self.direcciones);
+        if self.perfil == PerfilCombate::Tactico {
+            self.actualizar_alerta();
+        }
+        self.direcciones.clear();
         self.rutas_decision.clear();
         let mut orden: Vec<_> = self
             .planes
@@ -64,19 +112,7 @@ impl Encuentro {
         let mut reservados = BTreeSet::new();
         for (_, _, i) in orden {
             self.consumir_transicion()?;
-            let plan = &self.planes[i];
-            let grupo = plan.tipo != TipoPlan::Oposicion;
-            let retirada = grupo
-                && (plan.proposito == PropositoPlan::Retirarse
-                    || self.objetivo_muerto()
-                    || self
-                        .botin
-                        .as_ref()
-                        .is_some_and(|b| b.portador.is_some() || b.fuera)
-                    || (self.rescate
-                        && self
-                            .indice_objetivo()
-                            .is_some_and(|j| !self.fichas[j].cautivo)));
+            let plan = self.planes[i].clone();
             let mut disponibles: Vec<_> = self
                 .fichas
                 .iter()
@@ -96,83 +132,113 @@ impl Encuentro {
             self.planes[i].bloqueo =
                 disponibles
                     .is_empty()
-                    .then_some(if self.planes[i].participantes.is_empty() {
+                    .then_some(if plan.participantes.is_empty() {
                         MotivoBloqueo::SinParticipantes
                     } else {
                         MotivoBloqueo::ParticipanteNoDisponible
                     });
+            if disponibles.is_empty() {
+                continue;
+            }
+            let mut rutas = BTreeMap::new();
+            for &id in &disponibles {
+                let indice = self
+                    .fichas
+                    .iter()
+                    .position(|a| a.id == id)
+                    .ok_or("ficha inexistente")?;
+                rutas.insert(id, self.mapa_rutas(indice));
+            }
+            let decision = self.decidir_combate(&plan, &disponibles, &rutas)?;
+            let (tipo, papeles, inicio) = match decision {
+                Some(d) => (d.tipo, d.papeles, d.inicio),
+                None => {
+                    let (tipo, papeles) =
+                        self.decidir_generico(&plan, &disponibles, &rutas, &mut reservados);
+                    (tipo, papeles, None)
+                }
+            };
+            let comportamiento = self.instancia_para(plan.id, tipo, &disponibles)?;
+            if let Some(inicio) = inicio {
+                self.iniciar_combate(comportamiento, &plan, inicio);
+            }
             for id in disponibles {
                 self.consumir_transicion()?;
-                let f = self.ficha(id).unwrap();
-                let indice = self.fichas.iter().position(|a| a.id == id).unwrap();
-                let rutas = self.mapa_rutas(indice);
-                let aux = if retirada
-                    && f.aliado
-                    && !self.fichas.iter().any(|h| h.transportado_por == Some(id))
-                {
-                    self.fichas
-                        .iter()
-                        .filter(|h| {
-                            h.aliado
-                                && !h.cautivo
-                                && !h.salio
-                                && h.golpes == 2
-                                && h.transportado_por.is_none()
-                                && !reservados.contains(&h.id)
-                                && !self.abandonados_confirmados.contains(&h.id)
-                        })
-                        .filter_map(|h| {
-                            rutas
-                                .iter()
-                                .filter(|(p, _)| self.contacto(**p, h.posicion))
-                                .map(|(_, (coste, _))| *coste)
-                                .min()
-                                .map(|coste| (coste, h.id))
-                        })
-                        .min()
-                        .map(|(_, id)| id)
-                } else {
-                    None
-                };
-                let (rol, cometido) = if let Some(h) = aux {
-                    reservados.insert(h);
-                    (RolEncuentro::Auxiliador(h), Cometido::Auxiliar)
-                } else if retirada {
-                    (RolEncuentro::Evacuado, Cometido::Evacuar)
-                } else if f.aliado {
-                    (RolEncuentro::Actuante, Cometido::Alcanzar)
-                } else {
-                    (RolEncuentro::Oponente, Cometido::AfrontarOposicion)
-                };
-                let comportamiento = if let Some(anterior) = anteriores
-                    .get(&id)
-                    .filter(|d| d.plan == self.planes[i].id && d.rol == rol)
-                {
-                    anterior.id
-                } else {
-                    let siguiente = self.proximo_comportamiento.checked_add(1).ok_or(
-                        ErrorEncuentro::IdentidadesAgotadas {
-                            dominio: "comportamiento",
-                        },
-                    )?;
-                    let nuevo = IdComportamiento(self.proximo_comportamiento);
-                    self.proximo_comportamiento = siguiente;
-                    nuevo
-                };
-                self.rutas_decision.insert(id, rutas);
+                let papel = papeles.get(&id).copied().unwrap_or(Papel::Espera);
+                if let Some(r) = rutas.remove(&id) {
+                    self.rutas_decision.insert(id, r);
+                }
+                if let Some(b) = self.comportamientos.get_mut(&comportamiento) {
+                    b.papeles.insert(id, papel);
+                }
                 self.direcciones.insert(
                     id,
                     DireccionFicha {
                         id: comportamiento,
-                        plan: self.planes[i].id,
-                        rol,
-                        cometido,
+                        plan: plan.id,
+                        papel,
                         bloqueo: None,
+                        accion: None,
                     },
                 );
             }
         }
+        if self.perfil == PerfilCombate::Tactico {
+            self.calcular_pasos_guardia();
+        }
         Ok(())
+    }
+    /// Comportamiento genérico del plan, con la asignación de portadores.
+    fn decidir_generico(
+        &self,
+        plan: &PlanLocal,
+        disponibles: &[IdFicha],
+        rutas: &BTreeMap<IdFicha, BTreeMap<Posicion, (u32, Posicion)>>,
+        reservados: &mut BTreeSet<IdFicha>,
+    ) -> (TipoComportamiento, BTreeMap<IdFicha, Papel>) {
+        let tipo = self.tipo_generico(plan);
+        let salida = self.plan_en_salida(plan);
+        let mut papeles = BTreeMap::new();
+        for &id in disponibles {
+            let Some(f) = self.ficha(id) else { continue };
+            let portador = if salida
+                && f.aliado
+                && !self.fichas.iter().any(|h| h.transportado_por == Some(id))
+            {
+                let rutas = &rutas[&id];
+                self.fichas
+                    .iter()
+                    .filter(|h| {
+                        h.aliado
+                            && !h.cautivo
+                            && !h.salio
+                            && h.golpes == 2
+                            && h.transportado_por.is_none()
+                            && !reservados.contains(&h.id)
+                            && !self.abandonados_confirmados.contains(&h.id)
+                    })
+                    .filter_map(|h| {
+                        rutas
+                            .iter()
+                            .filter(|(p, _)| self.contacto(**p, h.posicion))
+                            .map(|(_, (coste, _))| *coste)
+                            .min()
+                            .map(|coste| (coste, h.id))
+                    })
+                    .min()
+                    .map(|(_, id)| id)
+            } else {
+                None
+            };
+            let papel = if let Some(h) = portador {
+                reservados.insert(h);
+                Papel::Portador(h)
+            } else {
+                self.papel_generico(plan, f)
+            };
+            papeles.insert(id, papel);
+        }
+        (tipo, papeles)
     }
     pub(super) fn actualizar_bloqueos_direccion(&mut self) {
         for plan in self

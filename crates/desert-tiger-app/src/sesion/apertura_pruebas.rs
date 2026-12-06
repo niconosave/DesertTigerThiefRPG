@@ -216,10 +216,10 @@ fn orientacion_inicial_nombres_conocimientos_y_enlace_maritimo() {
     let mut p = nueva();
     relatos(&mut p, 0);
     let claves = p.contenido.claves();
-    for (clave, nombre, lugar) in [
-        ("bandido", "Rashak", "zarabad"),
-        ("sirviente", "Nadin", "ur_eshan"),
-        ("principe_perdido", "Ashur", "ur_eshan"),
+    for (clave, nombre, lugares) in [
+        ("bandido", "Rashak", &["shahraz", "zarabad"][..]),
+        ("sirviente", "Nadin", &["ur_eshan"][..]),
+        ("principe_perdido", "Ashur", &["ur_eshan"][..]),
     ] {
         let actor = claves.actor_por_clave(clave).unwrap();
         assert_eq!(
@@ -228,7 +228,11 @@ fn orientacion_inicial_nombres_conocimientos_y_enlace_maritimo() {
         );
         assert_eq!(
             p.mundo.lugares_conocidos(actor).unwrap(),
-            &[claves.lugar_por_clave(lugar).unwrap()]
+            lugares
+                .iter()
+                .map(|l| claves.lugar_por_clave(l).unwrap())
+                .collect::<Vec<_>>()
+                .as_slice()
         );
     }
     let ciudad = claves.lugar_por_clave("zarabad").unwrap();

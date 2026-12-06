@@ -236,6 +236,9 @@ Se añadirán tipos cuando sean necesarios: posición defendible, ocultamiento,
 escalada, saltos, bordes peligrosos o rutas candidatas. Su utilización desde nuevos
 programas narrativos se diseñará en la integración posterior.
 
+El [diseño del combate con comportamientos](./combate-comportamientos-peligro-y-temple.md#5-notas-tácticas-del-escenario)
+propone los primeros tipos tácticos, Paso y Rodeo, para el ataque al campamento.
+
 ## 9. Planes genéricos y comportamientos
 
 El plan inicial depende del propósito y la situación. Atacar busca eliminar un

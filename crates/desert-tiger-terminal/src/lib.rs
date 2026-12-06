@@ -210,6 +210,7 @@ fn ejecutar_interactivo(
     let mut interfaz = Interfaz::nueva(partida)
         .map_err(ErrorTerminal)?
         .con_retratos(retratos);
+    interfaz.registrar_encuentros_en(PathBuf::from("target/registros-combate"));
     // El mapa ya es visible cuando se abre audio y empieza la síntesis diferida.
     terminal
         .draw(|frame| interfaz.dibujar(frame, &recursos))

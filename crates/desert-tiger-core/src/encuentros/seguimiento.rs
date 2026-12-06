@@ -19,21 +19,78 @@ pub enum EstadoComportamiento {
     Interrumpido,
     Cancelado,
 }
+/// Fase dramática de un comportamiento. Los genéricos tienen una sola.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FaseComportamiento {
+    Unica,
+    Tension,
+    Choque,
+}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ComportamientoActivo {
     pub id: IdComportamiento,
     pub plan: IdPlan,
+    pub tipo: TipoComportamiento,
     pub participantes: Vec<IdFicha>,
-    pub rol: RolEncuentro,
-    pub cometido: Cometido,
-    pub destino: Option<Posicion>,
+    pub papeles: BTreeMap<IdFicha, Papel>,
+    pub motivo: Option<MotivoComportamiento>,
+    pub fase: FaseComportamiento,
+    /// `None` en los genéricos.
+    pub combustible: Option<u8>,
+    pub desenlace: Option<DesenlaceComportamiento>,
+    pub destinos: BTreeMap<IdFicha, Posicion>,
+    pub referencias: BTreeMap<IdFicha, Vec<IdFicha>>,
     pub estado: EstadoComportamiento,
-    pub motivo: Option<MotivoBloqueo>,
+    pub bloqueo: Option<MotivoBloqueo>,
     pub pulsos: u64,
     pub ultimo_pulso: Option<u64>,
     pub pulsos_sin_progreso: u8,
-    pub referencias: Vec<IdFicha>,
     pub resultados: Vec<Suceso>,
+    /// Pulsos de medición restantes de Cargar.
+    pub medir: u8,
+    /// Comportamiento rival al que ya se respondió.
+    pub respondida: Option<IdComportamiento>,
+    /// Pulso en que se inició.
+    pub inicio: u64,
+}
+impl ComportamientoActivo {
+    pub(super) fn nuevo(
+        id: IdComportamiento,
+        plan: IdPlan,
+        tipo: TipoComportamiento,
+        participantes: &[IdFicha],
+    ) -> Self {
+        Self {
+            id,
+            plan,
+            tipo,
+            participantes: participantes.to_vec(),
+            papeles: BTreeMap::new(),
+            motivo: None,
+            fase: FaseComportamiento::Unica,
+            combustible: None,
+            desenlace: None,
+            destinos: BTreeMap::new(),
+            referencias: BTreeMap::new(),
+            estado: EstadoComportamiento::Activo,
+            bloqueo: None,
+            pulsos: 0,
+            ultimo_pulso: None,
+            pulsos_sin_progreso: 0,
+            resultados: vec![],
+            medir: 0,
+            respondida: None,
+            inicio: 0,
+        }
+    }
+    pub fn terminado(&self) -> bool {
+        matches!(
+            self.estado,
+            EstadoComportamiento::Cumplido
+                | EstadoComportamiento::Interrumpido
+                | EstadoComportamiento::Cancelado
+        )
+    }
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MemoriaPlan {
@@ -78,19 +135,21 @@ impl Encuentro {
         &self.historial_direccion
     }
 
-    fn cambiar_comportamiento(
+    pub(super) fn cambiar_comportamiento(
         &mut self,
         id: IdComportamiento,
         nuevo: EstadoComportamiento,
         motivo: Option<MotivoBloqueo>,
     ) {
-        let b = self.comportamientos.get_mut(&id).unwrap();
-        if b.estado == nuevo && b.motivo == motivo {
+        let Some(b) = self.comportamientos.get_mut(&id) else {
+            return;
+        };
+        if b.estado == nuevo && b.bloqueo == motivo {
             return;
         }
         let anterior = b.estado;
         b.estado = nuevo;
-        b.motivo = motivo;
+        b.bloqueo = motivo;
         self.historial_direccion.push(SucesoDireccion {
             pulso: self.pulso,
             plan: b.plan,
@@ -102,128 +161,6 @@ impl Encuentro {
                 motivo,
             },
         });
-    }
-    pub(super) fn preparar_comportamientos(
-        &mut self,
-        intentos: &[Intento],
-    ) -> Result<(), ErrorEncuentro> {
-        for (i, intento) in intentos.iter().enumerate() {
-            self.consumir_transicion()?;
-            let ficha = self.fichas[i].id;
-            let Some(d) = self.direcciones.get(&ficha).cloned() else {
-                continue;
-            };
-            let destino = match intento {
-                Intento::Mover(_) => match d.rol {
-                    RolEncuentro::Evacuado => Some(self.entrada),
-                    RolEncuentro::Auxiliador(id) => self.ficha(id).map(|f| f.posicion),
-                    RolEncuentro::Oponente => self
-                        .fichas
-                        .iter()
-                        .filter(|f| {
-                            f.aliado != self.fichas[i].aliado
-                                && f.puede_actuar()
-                                && self.participante_observable_por(&self.fichas[i], f)
-                        })
-                        .min_by_key(|f| (distancia(self.fichas[i].posicion, f.posicion), f.id))
-                        .map(|f| f.posicion),
-                    RolEncuentro::Actuante => self
-                        .botin
-                        .as_ref()
-                        .filter(|b| self.terreno_descubierto(b.posicion))
-                        .map(|b| b.posicion)
-                        .or_else(|| {
-                            self.indice_objetivo()
-                                .filter(|&j| self.ficha_observable(&self.fichas[j]))
-                                .map(|j| self.fichas[j].posicion)
-                        })
-                        .or_else(|| self.frontera_exploracion(i)),
-                },
-                Intento::Atacar(j) | Intento::Recoger(j) => Some(self.fichas[*j].posicion),
-                Intento::Salir => Some(self.entrada),
-                _ => None,
-            };
-            let reutilizable = self
-                .comportamientos
-                .values()
-                .find(|b| {
-                    b.plan == d.plan
-                        && b.participantes == [ficha]
-                        && b.rol == d.rol
-                        && b.cometido == d.cometido
-                        && matches!(
-                            b.estado,
-                            EstadoComportamiento::Activo
-                                | EstadoComportamiento::Suspendido
-                                | EstadoComportamiento::Bloqueado
-                        )
-                })
-                .map(|b| b.id);
-            let id = if let Some(id) = reutilizable {
-                id
-            } else {
-                let id = IdComportamiento(self.proximo_comportamiento);
-                self.proximo_comportamiento = self.proximo_comportamiento.checked_add(1).ok_or(
-                    ErrorEncuentro::IdentidadesAgotadas {
-                        dominio: "comportamiento",
-                    },
-                )?;
-                self.comportamientos.insert(
-                    id,
-                    ComportamientoActivo {
-                        id,
-                        plan: d.plan,
-                        participantes: vec![ficha],
-                        rol: d.rol,
-                        cometido: d.cometido,
-                        destino,
-                        estado: EstadoComportamiento::Activo,
-                        motivo: None,
-                        pulsos: 0,
-                        ultimo_pulso: None,
-                        pulsos_sin_progreso: 0,
-                        referencias: vec![],
-                        resultados: vec![],
-                    },
-                );
-                self.historial_direccion.push(SucesoDireccion {
-                    pulso: self.pulso,
-                    plan: d.plan,
-                    participantes: vec![ficha],
-                    cambio: CambioDireccion::Comportamiento {
-                        id,
-                        anterior: None,
-                        nuevo: EstadoComportamiento::Activo,
-                        motivo: None,
-                    },
-                });
-                id
-            };
-            self.direcciones.get_mut(&ficha).unwrap().id = id;
-            if !matches!(
-                intento,
-                Intento::Esperar | Intento::Abrir(_) | Intento::Cerrar(_)
-            ) || destino.is_some()
-            {
-                self.comportamientos.get_mut(&id).unwrap().destino = destino;
-            }
-            if !matches!(
-                intento,
-                Intento::Esperar | Intento::Abrir(_) | Intento::Cerrar(_)
-            ) {
-                self.comportamientos.get_mut(&id).unwrap().referencias = match intento {
-                    Intento::Atacar(j) | Intento::Recoger(j) => vec![self.fichas[*j].id],
-                    Intento::Liberar => self.objetivo.into_iter().collect(),
-                    _ => vec![],
-                };
-            }
-            if let Some(motivo) = d.bloqueo {
-                self.cambiar_comportamiento(id, EstadoComportamiento::Bloqueado, Some(motivo));
-            } else {
-                self.cambiar_comportamiento(id, EstadoComportamiento::Activo, None);
-            }
-        }
-        Ok(())
     }
     pub(super) fn registrar_direccion(&mut self, pulso_resuelto: bool) {
         for p in &self.planes {
@@ -256,13 +193,14 @@ impl Encuentro {
             } else if self
                 .direcciones
                 .values()
-                .any(|d| d.plan == p.id && d.cometido == Cometido::ActuarSobreObjetivo)
+                .any(|d| d.plan == p.id && d.accion == Some(ClaseAccion::ActuarSobreObjetivo))
             {
                 FasePlan::Objetivo
-            } else if self
-                .direcciones
-                .values()
-                .any(|d| d.plan == p.id && d.cometido == Cometido::AfrontarOposicion)
+            } else if p.tipo == TipoPlan::Oposicion
+                || self
+                    .direcciones
+                    .values()
+                    .any(|d| d.plan == p.id && d.accion == Some(ClaseAccion::Atacar))
             {
                 FasePlan::Oposicion
             } else {
@@ -325,7 +263,7 @@ impl Encuentro {
                 .iter()
                 .any(|id| self.direcciones.get(id).is_some_and(|d| d.id == b.id));
             let logrado=b.participantes.iter().all(|id|self.ficha(*id).is_some_and(|f|f.salio))
-                || b.destino.is_some_and(|p| b.participantes.iter().any(|id|self.ficha(*id).is_some_and(|f|f.posicion==p)))
+                || b.destinos.iter().any(|(id, p)| b.participantes.contains(id) && self.ficha(*id).is_some_and(|f| f.posicion == *p))
                 || b.resultados.iter().any(|s|matches!(s,Suceso::Liberado{..}|Suceso::ObjetoRecogido{..}|Suceso::Recogido{..}))
                 || b.resultados.iter().any(|s|matches!(s,Suceso::Golpe{blanco,acierto:true,..} if self.ficha(*blanco).is_some_and(|f|f.golpes>=2)));
             let mut nuevo = match plan.map(|p| p.estado) {
@@ -378,10 +316,24 @@ impl Encuentro {
                         | Suceso::ObjetoRecogido { por }
                         | Suceso::Liberado { por, .. }
                         | Suceso::Recogido { por, .. } => participantes.contains(por),
+                        Suceso::Cede { ficha, por, .. } => {
+                            participantes.contains(ficha) || participantes.contains(por)
+                        }
+                        Suceso::Herida { atacante, .. } => participantes.contains(atacante),
+                        Suceso::Duda { ficha } | Suceso::Huyo { ficha } => {
+                            participantes.contains(ficha)
+                        }
+                        Suceso::ComportamientoIniciado { .. }
+                        | Suceso::FaseComportamiento { .. }
+                        | Suceso::DesenlaceComportamiento { .. }
+                        | Suceso::Quiebre { .. }
+                        | Suceso::Alerta { .. } => false,
                     })
                     .cloned()
                     .collect();
-                let b = self.comportamientos.get_mut(&id).unwrap();
+                let Some(b) = self.comportamientos.get_mut(&id) else {
+                    continue;
+                };
                 b.pulsos += 1;
                 b.ultimo_pulso = Some(self.pulso);
                 let progreso = resultados.iter().any(Suceso::es_progreso);

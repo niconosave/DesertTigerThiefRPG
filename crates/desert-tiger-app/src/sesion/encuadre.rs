@@ -1,0 +1,751 @@
+//! Encuadres del combate táctico: de los sucesos del pulso se elige un solo
+//! momento, el más importante, y se redacta con los nombres de los Actores.
+use crate::encuentro::{
+    CasillaPeligroVisible, ClaseIndicacion, ComportamientoVisible, EncuadreEncuentro,
+    ImportanciaEncuadre, IndicacionVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
+};
+use desert_tiger_core::IdActor;
+use desert_tiger_core::encuentros::{
+    ComportamientoActivo, DesenlaceComportamiento, Encuentro, FaseComportamiento, Ficha, IdFicha,
+    MotivoComportamiento, Papel, PerfilCombate, Posicion, Suceso, TipoComportamiento,
+};
+
+/// Elige el encuadre del último pulso. `antes` es la instantánea previa al
+/// pulso; `rivales_vistos` indica si el grupo ya había visto rivales.
+pub(super) fn encuadrar(
+    m: &Encuentro,
+    antes: &[Ficha],
+    rivales_vistos: bool,
+    nombre: &dyn Fn(IdActor) -> String,
+) -> Option<EncuadreEncuentro> {
+    if m.perfil != PerfilCombate::Tactico {
+        return None;
+    }
+    let r = Redactor { m, nombre };
+    let mut candidatos: Vec<EncuadreEncuentro> = vec![];
+    let alerta_del_grupo = m
+        .sucesos
+        .iter()
+        .any(|s| matches!(s, Suceso::Alerta { aliado: true, .. }));
+    if !rivales_vistos && !alerta_del_grupo && m.grupo_observa_rivales() {
+        let foco: Vec<_> = m
+            .fichas
+            .iter()
+            .filter(|f| !f.aliado && f.puede_actuar() && m.ficha_observable(f))
+            .map(|f| usize::from(f.id.0))
+            .collect();
+        let quien = r.sujeto(true);
+        candidatos.push(r.encuadre(
+            TipoEncuadre::Situacion,
+            ImportanciaEncuadre::Alta,
+            foco,
+            &[
+                format!("{quien} divisa a los defensores."),
+                format!("Hay gente esperando. {quien} los ve."),
+                format!("{quien} descubre a los defensores al otro lado."),
+            ],
+        ));
+    }
+    for s in &m.sucesos {
+        if let Some(e) = r.suceso(s) {
+            candidatos.push(e);
+        }
+    }
+    // Caídas: fichas que quedaron incapacitadas o murieron en el pulso.
+    for (a, f) in antes.iter().zip(&m.fichas) {
+        if a.golpes < 2 && f.golpes >= 2 && !f.cautivo && m.ficha_observable(f) {
+            let x = r.nombre_de(f.id);
+            let variantes = if f.golpes >= 3 {
+                vec![format!("{x} muere."), format!("{x} cae y ya no se mueve.")]
+            } else {
+                vec![
+                    format!("{x} cae."),
+                    format!("{x} se desploma."),
+                    format!("{x} queda en el suelo."),
+                ]
+            };
+            candidatos.push(r.encuadre(
+                TipoEncuadre::Caida,
+                ImportanciaEncuadre::Alta,
+                vec![usize::from(f.id.0)],
+                &variantes,
+            ));
+        }
+    }
+    // Tensión: una carga que se mide sin chocar todavía.
+    for aliado in [true, false] {
+        if let Some(b) = m.combate_vigente(aliado)
+            && b.tipo == TipoComportamiento::Cargar
+            && b.medir > 0
+            && b.fase == FaseComportamiento::Tension
+            && b.inicio < m.pulso
+            && r.alguno_observable(&b.participantes)
+        {
+            candidatos.push(r.encuadre(
+                TipoEncuadre::Tension,
+                ImportanciaEncuadre::Media,
+                r.foco(&b.participantes),
+                &[
+                    "Se miden a un paso.".to_owned(),
+                    "Nadie da el primer golpe todavía.".to_owned(),
+                ],
+            ));
+        }
+    }
+    // Un episodio: quien decide y quien responde se muestran juntos, después
+    // del cierre de lo anterior si lo hubo.
+    if candidatos.iter().any(|c| es_episodio(c.tipo)) {
+        return Some(unir_episodio(candidatos));
+    }
+    // El de mayor importancia; ante un empate, el primero.
+    let mut elegido: Option<EncuadreEncuentro> = None;
+    for c in candidatos {
+        if elegido
+            .as_ref()
+            .is_none_or(|e| c.importancia > e.importancia)
+        {
+            elegido = Some(c);
+        }
+    }
+    elegido
+}
+
+fn es_episodio(tipo: TipoEncuadre) -> bool {
+    matches!(
+        tipo,
+        TipoEncuadre::Alerta | TipoEncuadre::Comportamiento | TipoEncuadre::Respuesta
+    )
+}
+
+/// Une cierre, alerta, comportamiento y respuesta del pulso en un solo encuadre.
+fn unir_episodio(candidatos: Vec<EncuadreEncuentro>) -> EncuadreEncuentro {
+    let orden = |t: TipoEncuadre| match t {
+        TipoEncuadre::Desenlace | TipoEncuadre::Quiebre => 0,
+        TipoEncuadre::Alerta => 1,
+        TipoEncuadre::Comportamiento => 2,
+        TipoEncuadre::Respuesta => 3,
+        _ => 4,
+    };
+    let mut partes: Vec<EncuadreEncuentro> = candidatos
+        .into_iter()
+        .filter(|c| orden(c.tipo) < 4)
+        .collect();
+    partes.sort_by_key(|c| orden(c.tipo));
+    let tipo = partes
+        .iter()
+        .map(|c| c.tipo)
+        .find(|t| es_episodio(*t))
+        .unwrap_or(TipoEncuadre::Comportamiento);
+    let mut unido = EncuadreEncuentro {
+        tipo,
+        importancia: ImportanciaEncuadre::Alta,
+        foco: vec![],
+        texto: String::new(),
+        rotulos: vec![],
+        indicaciones: vec![],
+    };
+    for c in partes {
+        unido.importancia = unido.importancia.max(c.importancia);
+        for id in c.foco {
+            if !unido.foco.contains(&id) {
+                unido.foco.push(id);
+            }
+        }
+        if !unido.texto.is_empty() {
+            unido.texto.push(' ');
+        }
+        unido.texto.push_str(&c.texto);
+        unido.rotulos.extend(c.rotulos);
+        unido.indicaciones.extend(c.indicaciones);
+    }
+    unido
+}
+
+fn coordenadas(p: Posicion) -> (u16, u16, u16) {
+    (p.x, p.y, p.z)
+}
+
+/// Quienes son objeto de un comportamiento: blancos, jefe asaltado, caído.
+fn objetos(b: &ComportamientoActivo) -> Vec<IdFicha> {
+    let mut v = vec![];
+    for papel in b.papeles.values() {
+        let id = match *papel {
+            Papel::Carga { blanco, .. } => blanco,
+            Papel::Asalto { jefe, .. } => jefe,
+            Papel::Portador(caido) => caido,
+            _ => continue,
+        };
+        if !v.contains(&id) {
+            v.push(id);
+        }
+    }
+    v
+}
+
+/// Fichas del episodio en curso: el comportamiento iniciado más reciente, su
+/// objeto y el comportamiento rival que le responde o al que responde.
+pub(super) fn foco_episodio(m: &Encuentro) -> Vec<usize> {
+    if m.perfil != PerfilCombate::Tactico {
+        return vec![];
+    }
+    let vigentes: Vec<&ComportamientoActivo> = [true, false]
+        .into_iter()
+        .filter_map(|a| m.combate_vigente(a))
+        .filter(|b| b.tipo.es_combate())
+        .collect();
+    let Some(ultimo) = vigentes.iter().max_by_key(|b| b.inicio) else {
+        return vec![];
+    };
+    let mut ids: Vec<IdFicha> = ultimo.participantes.clone();
+    ids.extend(objetos(ultimo));
+    for otro in &vigentes {
+        if otro.id != ultimo.id
+            && (otro.respondida == Some(ultimo.id) || ultimo.respondida == Some(otro.id))
+        {
+            ids.extend(otro.participantes.iter().copied());
+            ids.extend(objetos(otro));
+        }
+    }
+    let mut foco: Vec<usize> = vec![];
+    for id in ids {
+        if m.ficha(id).is_some_and(|f| m.ficha_observable(f)) && !foco.contains(&usize::from(id.0))
+        {
+            foco.push(usize::from(id.0));
+        }
+    }
+    foco
+}
+
+/// Comportamiento y fase de cada bando para la línea fija. El del rival solo
+/// aparece si alguno de sus participantes es observable.
+pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisible> {
+    if m.perfil != PerfilCombate::Tactico {
+        return vec![];
+    }
+    [true, false]
+        .into_iter()
+        .filter_map(|aliado| {
+            let b = m.combate_vigente(aliado)?;
+            let visible = aliado
+                || b.participantes
+                    .iter()
+                    .filter_map(|id| m.ficha(*id))
+                    .any(|f| m.ficha_observable(f));
+            if !visible {
+                return None;
+            }
+            let tension = b.fase != FaseComportamiento::Choque;
+            let fase = match (b.tipo, tension) {
+                (TipoComportamiento::Juntos, true) => "forman",
+                (TipoComportamiento::Juntos, false) => "sostienen",
+                (TipoComportamiento::Cargar, true) if b.medir > 0 => "se miden",
+                (TipoComportamiento::Cargar, true) => "avanzan",
+                (TipoComportamiento::Cargar, false) => "chocan",
+                (TipoComportamiento::AlCaido, true) => "acuden",
+                (TipoComportamiento::AlCaido, false) => "lo cubren",
+                (TipoComportamiento::PorElJefe, true) => "se abren paso",
+                (TipoComportamiento::PorElJefe, false) => "asaltan",
+                _ => "",
+            };
+            Some(ComportamientoVisible {
+                aliado,
+                nombre: nombre_comportamiento(b.tipo).into(),
+                fase: fase.into(),
+            })
+        })
+        .collect()
+}
+
+pub(super) fn nombre_comportamiento(tipo: TipoComportamiento) -> &'static str {
+    match tipo {
+        TipoComportamiento::Juntos => "Juntos",
+        TipoComportamiento::Cargar => "Cargar",
+        TipoComportamiento::AlCaido => "Al caído",
+        TipoComportamiento::PorElJefe => "Por el jefe",
+        TipoComportamiento::Huir => "Huir",
+        _ => "Combatir",
+    }
+}
+
+fn rotulo_comportamiento(tipo: TipoComportamiento) -> &'static str {
+    match tipo {
+        TipoComportamiento::Juntos => "¡Juntos!",
+        TipoComportamiento::Cargar => "¡Carga!",
+        TipoComportamiento::AlCaido => "¡Al caído!",
+        TipoComportamiento::PorElJefe => "¡Por el jefe!",
+        TipoComportamiento::Huir => "¡Huyen!",
+        _ => "¡Combate!",
+    }
+}
+
+pub(super) fn postura(m: &Encuentro, f: &Ficha) -> PosturaFicha {
+    if m.huyendo(f.id) {
+        PosturaFicha::Huye
+    } else if m.en_duda(f.id) {
+        PosturaFicha::Duda
+    } else {
+        PosturaFicha::Firme
+    }
+}
+
+pub(super) fn peligro(m: &Encuentro) -> Vec<CasillaPeligroVisible> {
+    m.peligro_visible()
+        .into_iter()
+        .map(|(p, llegada, brecha)| CasillaPeligroVisible {
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            llegada,
+            brecha,
+        })
+        .collect()
+}
+
+struct Redactor<'a> {
+    m: &'a Encuentro,
+    nombre: &'a dyn Fn(IdActor) -> String,
+}
+impl Redactor<'_> {
+    fn nombre_de(&self, id: IdFicha) -> String {
+        self.m
+            .ficha(id)
+            .map(|f| (self.nombre)(f.actor))
+            .unwrap_or_else(|| "Alguien".into())
+    }
+    fn observable(&self, id: IdFicha) -> bool {
+        self.m.ficha(id).is_some_and(|f| self.m.ficha_observable(f))
+    }
+    fn alguno_observable(&self, ids: &[IdFicha]) -> bool {
+        ids.iter().any(|id| self.observable(*id))
+    }
+    fn foco(&self, ids: &[IdFicha]) -> Vec<usize> {
+        ids.iter()
+            .filter(|id| self.observable(**id))
+            .map(|id| usize::from(id.0))
+            .collect()
+    }
+    /// Nombre que encabeza a un bando: su líder si es visible y está en pie,
+    /// si no el primero visible y capaz.
+    fn sujeto(&self, aliado: bool) -> String {
+        let capaz_visible =
+            |f: &Ficha| f.aliado == aliado && f.puede_actuar() && self.m.ficha_observable(f);
+        self.m
+            .lider(aliado)
+            .and_then(|id| self.m.ficha(id))
+            .filter(|f| capaz_visible(f))
+            .or_else(|| self.m.fichas.iter().find(|f| capaz_visible(f)))
+            .map(|f| (self.nombre)(f.actor))
+            .unwrap_or_else(|| {
+                if aliado {
+                    "El grupo".into()
+                } else {
+                    "Los defensores".into()
+                }
+            })
+    }
+    /// Sujeto de un comportamiento: el primer participante observable.
+    fn sujeto_de(&self, aliado: bool, participantes: &[IdFicha]) -> String {
+        let lider = self.m.lider(aliado).filter(|l| participantes.contains(l));
+        lider
+            .into_iter()
+            .chain(participantes.iter().copied())
+            .find(|id| self.observable(*id))
+            .map(|id| self.nombre_de(id))
+            .unwrap_or_else(|| self.sujeto(aliado))
+    }
+    fn encuadre(
+        &self,
+        tipo: TipoEncuadre,
+        importancia: ImportanciaEncuadre,
+        foco: Vec<usize>,
+        variantes: &[String],
+    ) -> EncuadreEncuentro {
+        let n = variantes.len().max(1) as u64;
+        let texto = variantes
+            .get((self.m.pulso % n) as usize)
+            .cloned()
+            .unwrap_or_default();
+        EncuadreEncuentro {
+            tipo,
+            importancia,
+            foco,
+            texto,
+            rotulos: vec![],
+            indicaciones: vec![],
+        }
+    }
+    /// Rótulo junto al actor que encabeza a los participantes observables.
+    fn rotulo(
+        &self,
+        aliado: bool,
+        participantes: &[IdFicha],
+        texto: &str,
+    ) -> Option<RotuloVisible> {
+        let lider = self.m.lider(aliado).filter(|l| participantes.contains(l));
+        let f = lider
+            .into_iter()
+            .chain(participantes.iter().copied())
+            .filter_map(|id| self.m.ficha(id))
+            .find(|f| self.m.ficha_observable(f))?;
+        Some(RotuloVisible {
+            aliado,
+            texto: texto.into(),
+            x: f.posicion.x,
+            y: f.posicion.y,
+            z: f.posicion.z,
+        })
+    }
+    /// Flechas y casillas de lo que cada participante observable va a hacer.
+    fn indicaciones(&self, b: &ComportamientoActivo) -> Vec<IndicacionVisible> {
+        let mut v = vec![];
+        for (id, papel) in &b.papeles {
+            let Some(f) = self.m.ficha(*id) else { continue };
+            if !f.puede_actuar() || !self.m.ficha_observable(f) {
+                continue;
+            }
+            let desde = coordenadas(f.posicion);
+            match *papel {
+                Papel::Carga { casilla, .. } | Papel::Asalto { casilla, .. }
+                    if casilla != f.posicion =>
+                {
+                    v.push(IndicacionVisible::Flecha {
+                        clase: ClaseIndicacion::Ataque,
+                        desde,
+                        hasta: coordenadas(casilla),
+                    });
+                }
+                Papel::Linea(q) | Papel::Cubridor(q) => v.push(IndicacionVisible::Casilla {
+                    clase: ClaseIndicacion::Linea,
+                    en: coordenadas(q),
+                }),
+                Papel::Portador(caido) => {
+                    if let Some(c) = self.m.ficha(caido).filter(|c| c.posicion != f.posicion) {
+                        v.push(IndicacionVisible::Flecha {
+                            clase: ClaseIndicacion::Rescate,
+                            desde,
+                            hasta: coordenadas(c.posicion),
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+        v
+    }
+    fn suceso(&self, s: &Suceso) -> Option<EncuadreEncuentro> {
+        match s {
+            Suceso::ComportamientoIniciado {
+                aliado,
+                tipo,
+                motivo,
+                participantes,
+                respuesta,
+            } => {
+                if !self.alguno_observable(participantes) {
+                    return None;
+                }
+                let a = self.sujeto_de(*aliado, participantes);
+                let mut variantes = self.inicio(&a, *tipo, *motivo);
+                if *respuesta {
+                    for v in &mut variantes {
+                        *v = format!("En respuesta, {}", minuscula_inicial(v, &a));
+                    }
+                }
+                let mut foco = self.foco(participantes);
+                if let MotivoComportamiento::Apertura { blanco: x }
+                | MotivoComportamiento::CompaneroCaido { caido: x }
+                | MotivoComportamiento::JefeExpuesto { jefe: x }
+                | MotivoComportamiento::Desesperacion { jefe: x } = motivo
+                    && self.observable(*x)
+                {
+                    foco.push(usize::from(x.0));
+                }
+                let instancia = self.m.combate_vigente(*aliado).filter(|b| b.tipo == *tipo);
+                if let Some(b) = instancia {
+                    for x in objetos(b) {
+                        if self.observable(x) && !foco.contains(&usize::from(x.0)) {
+                            foco.push(usize::from(x.0));
+                        }
+                    }
+                }
+                let mut e = self.encuadre(
+                    if *respuesta {
+                        TipoEncuadre::Respuesta
+                    } else {
+                        TipoEncuadre::Comportamiento
+                    },
+                    ImportanciaEncuadre::Alta,
+                    foco,
+                    &variantes,
+                );
+                e.rotulos
+                    .extend(self.rotulo(*aliado, participantes, rotulo_comportamiento(*tipo)));
+                if let Some(b) = instancia {
+                    e.indicaciones = self.indicaciones(b);
+                }
+                Some(e)
+            }
+            Suceso::Alerta {
+                aliado,
+                ficha,
+                rival,
+            } => {
+                if !self.observable(*ficha) || !self.observable(*rival) {
+                    return None;
+                }
+                let (x, r) = (self.nombre_de(*ficha), self.nombre_de(*rival));
+                let variantes = if *aliado {
+                    vec![
+                        format!("{x} ve venir a {r}."),
+                        format!("{x} levanta la mano: ahí está {r}."),
+                        format!("{x} se detiene. {r} está cerca."),
+                    ]
+                } else {
+                    vec![
+                        format!("{x} da la voz: vienen."),
+                        format!("{x} señala a {r}. Los defensores se aprestan."),
+                        format!("{x} los ve llegar."),
+                    ]
+                };
+                let mut e = self.encuadre(
+                    TipoEncuadre::Alerta,
+                    ImportanciaEncuadre::Alta,
+                    vec![usize::from(ficha.0), usize::from(rival.0)],
+                    &variantes,
+                );
+                e.rotulos
+                    .extend(self.rotulo(*aliado, &[*ficha], "¡Atentos!"));
+                Some(e)
+            }
+            Suceso::DesenlaceComportamiento {
+                aliado,
+                tipo,
+                desenlace,
+            } => {
+                let participantes: Vec<IdFicha> = self
+                    .m
+                    .fichas
+                    .iter()
+                    .filter(|f| f.aliado == *aliado)
+                    .map(|f| f.id)
+                    .collect();
+                if !self.alguno_observable(&participantes) {
+                    return None;
+                }
+                let variantes = self.desenlace(*aliado, *tipo, *desenlace);
+                Some(self.encuadre(
+                    TipoEncuadre::Desenlace,
+                    ImportanciaEncuadre::Remate,
+                    vec![],
+                    &variantes,
+                ))
+            }
+            Suceso::Cede { ficha, por, .. } => {
+                if !self.observable(*ficha) || !self.observable(*por) {
+                    return None;
+                }
+                let (x, y) = (self.nombre_de(*ficha), self.nombre_de(*por));
+                Some(self.encuadre(
+                    TipoEncuadre::Choque,
+                    ImportanciaEncuadre::Media,
+                    vec![usize::from(ficha.0), usize::from(por.0)],
+                    &[
+                        format!("{x} retrocede ante {y}."),
+                        format!("{y} hace ceder a {x}."),
+                        format!("{x} pierde terreno frente a {y}."),
+                    ],
+                ))
+            }
+            Suceso::Herida { atacante, blanco } => {
+                if !self.observable(*atacante) || !self.observable(*blanco) {
+                    return None;
+                }
+                let (x, y) = (self.nombre_de(*blanco), self.nombre_de(*atacante));
+                Some(self.encuadre(
+                    TipoEncuadre::Choque,
+                    ImportanciaEncuadre::Media,
+                    vec![usize::from(blanco.0), usize::from(atacante.0)],
+                    &[
+                        format!("{y} hiere a {x}."),
+                        format!("{x} recibe un golpe de {y}."),
+                        format!("{y} encuentra un hueco y {x} sangra."),
+                    ],
+                ))
+            }
+            Suceso::Duda { ficha } => {
+                if !self.observable(*ficha) {
+                    return None;
+                }
+                let x = self.nombre_de(*ficha);
+                Some(self.encuadre(
+                    TipoEncuadre::Duda,
+                    ImportanciaEncuadre::Media,
+                    vec![usize::from(ficha.0)],
+                    &[
+                        format!("{x} duda."),
+                        format!("{x} mira hacia atrás."),
+                        format!("A {x} le tiembla el arma."),
+                    ],
+                ))
+            }
+            Suceso::Quiebre { aliado } => {
+                let variantes: Vec<String> = if *aliado {
+                    vec![
+                        "El grupo se quiebra: cada uno busca la salida.".into(),
+                        "Nadie quiere seguir. El grupo retrocede.".into(),
+                    ]
+                } else {
+                    vec![
+                        "Los defensores se quiebran y huyen.".into(),
+                        "La defensa rompe filas: escapan.".into(),
+                        "Se acabó para ellos. Los defensores corren.".into(),
+                    ]
+                };
+                Some(self.encuadre(
+                    TipoEncuadre::Quiebre,
+                    ImportanciaEncuadre::Remate,
+                    vec![],
+                    &variantes,
+                ))
+            }
+            _ => None,
+        }
+    }
+    fn inicio(
+        &self,
+        a: &str,
+        tipo: TipoComportamiento,
+        motivo: MotivoComportamiento,
+    ) -> Vec<String> {
+        match (tipo, motivo) {
+            (TipoComportamiento::Juntos, MotivoComportamiento::PasoCercano { .. }) => vec![
+                format!("{a} y los suyos cierran el paso."),
+                format!("{a} reúne a los suyos en el paso, hombro con hombro."),
+                format!("Los de {a} se plantan juntos en el paso."),
+            ],
+            (TipoComportamiento::Juntos, _) => vec![
+                format!("{a} y los suyos se cierran, espalda con espalda."),
+                format!("{a} llama a los suyos: ¡juntos!"),
+                format!("Los de {a} se apiñan y esperan."),
+            ],
+            (TipoComportamiento::Cargar, MotivoComportamiento::Apertura { blanco }) => {
+                let b = self.nombre_de(blanco);
+                vec![
+                    format!("{a} ve a {b} descubierto y se lanza."),
+                    format!("{b} quedó sin cobertura: {a} carga."),
+                    format!("{a} no lo piensa: va por {b}."),
+                ]
+            }
+            (TipoComportamiento::Cargar, _) => vec![
+                format!("{a} y los suyos son más: cargan."),
+                format!("Con el número a favor, {a} manda cargar."),
+            ],
+            (TipoComportamiento::AlCaido, MotivoComportamiento::CompaneroCaido { caido }) => {
+                let c = self.nombre_de(caido);
+                vec![
+                    format!("{a} corre hacia {c}, caído."),
+                    format!("¡{c} está en el suelo! {a} va por él."),
+                    format!("{a} no deja a {c} atrás."),
+                ]
+            }
+            (TipoComportamiento::PorElJefe, MotivoComportamiento::Desesperacion { jefe }) => {
+                let j = self.nombre_de(jefe);
+                vec![
+                    format!("Sin otra salida, {a} y los suyos van por {j}."),
+                    format!("Todo o nada: {a} busca a {j}."),
+                ]
+            }
+            (TipoComportamiento::PorElJefe, MotivoComportamiento::JefeExpuesto { jefe }) => {
+                let j = self.nombre_de(jefe);
+                vec![
+                    format!("{a} ve un hueco hasta {j}."),
+                    format!("{j} quedó expuesto. {a} y los suyos van por él."),
+                    format!("Si cae {j}, caen todos. {a} lo sabe."),
+                ]
+            }
+            (t, _) => vec![format!("{a}: {}.", nombre_comportamiento(t))],
+        }
+    }
+    fn desenlace(
+        &self,
+        aliado: bool,
+        tipo: TipoComportamiento,
+        d: DesenlaceComportamiento,
+    ) -> Vec<String> {
+        let jefe = || {
+            self.m
+                .lider(!aliado)
+                .map(|j| self.nombre_de(j))
+                .unwrap_or_else(|| "el jefe".into())
+        };
+        let s = |v: &[&str]| v.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
+        match d {
+            DesenlaceComportamiento::LineaAguanta => {
+                s(&["La línea aguanta.", "El paso sigue cerrado."])
+            }
+            DesenlaceComportamiento::LineaRota => {
+                s(&["La línea se rompe.", "Alguien pasa la línea y se deshace."])
+            }
+            DesenlaceComportamiento::Rodeados => s(&[
+                "Los rodean por el otro paso.",
+                "Llegan por detrás: la línea queda rodeada.",
+            ]),
+            DesenlaceComportamiento::Rompen => {
+                s(&["La carga abre un hueco.", "La carga rompe la defensa."])
+            }
+            DesenlaceComportamiento::SeEstrellan => {
+                s(&["La carga se estrella.", "La carga choca y no pasa."])
+            }
+            DesenlaceComportamiento::QuedaSolo(f) => {
+                let x = self.nombre_de(f);
+                vec![
+                    format!("{x} queda solo en la carga."),
+                    format!("{x} se adelantó demasiado y queda solo."),
+                ]
+            }
+            DesenlaceComportamiento::Salvado => s(&["Lo ponen a salvo.", "Lo sacan del alcance."]),
+            DesenlaceComportamiento::LleganTarde => s(&["Llegan tarde.", "No llegan a tiempo."]),
+            DesenlaceComportamiento::CaeOtro(f) => {
+                let x = self.nombre_de(f);
+                vec![
+                    format!("{x} también cae."),
+                    format!("Al intentarlo, cae {x}."),
+                ]
+            }
+            DesenlaceComportamiento::JefeCae => {
+                let j = jefe();
+                vec![format!("¡Cae {j}!"), format!("{j} se desploma.")]
+            }
+            DesenlaceComportamiento::JefeAguanta => {
+                let j = jefe();
+                vec![
+                    format!("{j} aguanta el asalto."),
+                    format!("El asalto sobre {j} se disuelve."),
+                ]
+            }
+            DesenlaceComportamiento::Expuestos => s(&[
+                "Quedan expuestos y el asalto se deshace.",
+                "Rodeados en el asalto, retroceden.",
+            ]),
+            DesenlaceComportamiento::Agotado => match tipo {
+                TipoComportamiento::Cargar => {
+                    s(&["La carga pierde el empuje.", "El impulso se agota."])
+                }
+                _ => s(&["Se les acaba el empuje.", "No pueden sostenerlo más."]),
+            },
+        }
+    }
+}
+
+/// Pasa a minúscula la inicial de una variante, salvo que empiece con un nombre.
+fn minuscula_inicial(v: &str, nombre: &str) -> String {
+    if v.starts_with(nombre) {
+        return v.to_owned();
+    }
+    let mut c = v.chars();
+    match c.next() {
+        Some('¡') => v.to_owned(),
+        Some(p) => p.to_lowercase().chain(c).collect(),
+        None => String::new(),
+    }
+}

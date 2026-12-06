@@ -4,6 +4,12 @@ Aquí viven los planes aprobados o en preparación cuya implementación todavía
 terminó. Deben crearse desde [`../PLANTILLA.md`](../PLANTILLA.md) y conservar
 referencias precisas a la documentación técnica que define el trabajo.
 
+## Combate con comportamientos, mapa de peligro y temple
+
+[PLAN-2026-058](./2026-12-05-58-combate-comportamientos-peligro-y-temple.md) implementa
+los comportamientos como unidad de decisión y el combate táctico en el ataque al campamento de Kazir. Los
+bloques 1 a 6 están implementados (2026-12-06); falta la prueba jugable del usuario.
+
 ## Base espacial y planes de encuentros
 
 Los [bloques 052 a 057](../base-espacial-y-planes-encuentros.md) están

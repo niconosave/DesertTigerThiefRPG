@@ -517,8 +517,8 @@ mod pruebas {
         )
         .unwrap();
         let (mundo, _) = c.instanciar_estado().unwrap();
-        let hamada = ExtremoRelacion::Lugar(IdLugar::desde_posicion(0).unwrap());
-        let region = ExtremoRelacion::Lugar(IdLugar::desde_posicion(25).unwrap());
+        let hamada = ExtremoRelacion::Lugar(IdLugar::desde_posicion(1).unwrap());
+        let region = ExtremoRelacion::Lugar(IdLugar::desde_posicion(26).unwrap());
         let ficha_region = proyectar(&mundo, &c, region).unwrap();
         assert!(ficha_region.entradas.iter().any(|e| matches!(e, EntradaFicha::Relacion(r) if r.etiqueta == "Abarca: Hamada Roja" && r.referencia.elemento == hamada)));
         let ficha_hamada = proyectar(&mundo, &c, hamada).unwrap();
@@ -679,7 +679,7 @@ mod pruebas {
             libertad
         );
         let compartido = proyectar(&mundo, &c, libertad).unwrap();
-        assert_eq!(compartido.entradas.len(), 2);
+        assert_eq!(compartido.entradas.len(), 3);
         assert!(
             mundo
                 .hermanos_de(actor("farid"))
@@ -691,7 +691,9 @@ mod pruebas {
             relacion(&ficha("farid"), "Prisionero de: Dahran"),
             capitan.elemento
         );
-        assert!(!ficha("bandido").entradas.iter().any(|e| matches!(e, EntradaFicha::Relacion(r) if r.etiqueta == "Sirviente de: Príncipe Perdido")));
+        assert!(!ficha("bandido").entradas.iter().any(
+            |e| matches!(e, EntradaFicha::Relacion(r) if r.etiqueta == "Sirviente de: Ashur")
+        ));
     }
 
     #[test]
@@ -704,12 +706,12 @@ mod pruebas {
         let (antes, _) = c.instanciar_estado().unwrap();
         let id = |i| IdActor::desde_posicion(i).unwrap();
         let ficha = |i| proyectar(&mundo, &c, ExtremoRelacion::Actor(id(i))).unwrap();
-        assert_eq!(mundo.actores().len(), 21);
+        assert_eq!(mundo.actores().len(), 27);
         {
             let actor = 3;
             let sirviente = ficha(actor);
             assert!(sirviente.entradas.iter().any(|e| matches!(e,
-                EntradaFicha::Relacion(r) if r.etiqueta == "Sirviente de: Príncipe Perdido"
+                EntradaFicha::Relacion(r) if r.etiqueta == "Sirviente de: Ashur"
                 && r.referencia.elemento == ExtremoRelacion::Actor(id(0))
                 && matches!(r.vinculo, VinculoFicha::Registrado { tipo: TipoRelacion::Sirviente, sentido: SentidoRelacionFicha::Saliente, .. }))));
             assert!(ficha(0).entradas.iter().any(|e| matches!(e,
@@ -718,7 +720,7 @@ mod pruebas {
                 && matches!(r.vinculo, VinculoFicha::Registrado { tipo: TipoRelacion::Sirviente, sentido: SentidoRelacionFicha::Entrante, .. }))));
             assert!(mundo.hermanos_de(id(actor)).unwrap().is_empty());
         }
-        assert!(ficha(0).biografia.unwrap().contains("exiliado"));
+        assert!(ficha(0).biografia.unwrap().contains("huye"));
         assert!(
             !mundo
                 .actor(id(0))
@@ -764,8 +766,16 @@ mod pruebas {
             assert!(
                 explicacion.contains("Abuelo paterno") && explicacion.contains("Abuela paterna")
             );
-            assert!(rey.entradas.iter().any(|e|matches!(e,EntradaFicha::Relacion(r) if r.etiqueta=="Padre de: Príncipe Perdido")));
-            assert!(ficha(7).entradas.iter().any(|e|matches!(e,EntradaFicha::Relacion(r) if r.etiqueta=="Madre de: Príncipe Perdido")));
+            assert!(
+                rey.entradas.iter().any(
+                    |e| matches!(e,EntradaFicha::Relacion(r) if r.etiqueta=="Padre de: Ashur")
+                )
+            );
+            assert!(
+                ficha(7).entradas.iter().any(
+                    |e| matches!(e,EntradaFicha::Relacion(r) if r.etiqueta=="Madre de: Ashur")
+                )
+            );
             let hermano = ficha(8);
             assert!(
                 hermano
@@ -775,6 +785,6 @@ mod pruebas {
             );
         }
         assert_eq!(mundo, antes);
-        assert_eq!(mundo.relaciones().len(), 266);
+        assert_eq!(mundo.relaciones().len(), 280);
     }
 }

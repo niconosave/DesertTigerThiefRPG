@@ -1,12 +1,16 @@
 //! Reproducción local de estados ya resueltos; no contiene reglas de combate.
 use crate::recursos::RecursosVisuales;
-use desert_tiger_app::{EscenarioEncuentro, ObjetivoAtaque, TerrenoEncuentro, VistaEncuentro};
+use desert_tiger_app::{
+    ClaseIndicacion, EscenarioEncuentro, IndicacionVisible, ObjetivoAtaque, PosturaFicha,
+    TerrenoEncuentro, TipoEncuadre, VistaEncuentro,
+};
 use ratatui::{
     Frame,
     layout::Rect,
-    style::{Color, Style},
+    style::{Color, Modifier, Style},
     widgets::{Clear, Paragraph},
 };
+use std::time::Duration;
 #[derive(Clone)]
 pub(crate) enum ObjetivoSeleccion {
     Actor(ObjetivoAtaque),
@@ -156,6 +160,54 @@ pub(crate) struct CamaraEncuentro {
     pub centro: Option<(u16, u16)>,
 }
 
+/// Qué agrega la presentación del combate táctico sobre el tablero.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct PresentacionEncuentro {
+    /// Momento de pensar: el mapa se apaga salvo quienes deciden, con su
+    /// rótulo y las marcas de lo que van a hacer.
+    pub foco: bool,
+    /// Durante un episodio, las fichas ajenas a él se ven atenuadas.
+    pub episodio: bool,
+    /// Capa de desarrollo con la llegada rival y las brechas.
+    pub peligro: bool,
+}
+
+/// Intervalo de referencia del encuentro: a esa velocidad rigen las pausas base.
+pub(crate) const INTERVALO_BASE: Duration = Duration::from_millis(350);
+
+/// Pausa del encuadre a velocidad normal, escalada como el intervalo. Solo se
+/// detiene el tablero para pensar (alguien decide) o para respirar tras un
+/// cierre; los choques, dudas y caídas pasan sin cortar el ritmo.
+pub(crate) fn pausa_encuadre(v: &VistaEncuentro, intervalo: Duration) -> Duration {
+    let base = match v.encuadre.as_ref().map(|e| e.tipo) {
+        Some(
+            TipoEncuadre::Comportamiento
+            | TipoEncuadre::Respuesta
+            | TipoEncuadre::Alerta
+            | TipoEncuadre::Situacion,
+        ) => 1600,
+        Some(TipoEncuadre::Desenlace | TipoEncuadre::Quiebre) => 900,
+        _ => return Duration::ZERO,
+    };
+    Duration::from_millis(base).mul_f64(intervalo.as_secs_f64() / INTERVALO_BASE.as_secs_f64())
+}
+
+/// Línea fija con el comportamiento y la fase de cada bando.
+pub(crate) fn linea_comportamientos(v: &VistaEncuentro) -> String {
+    v.comportamientos
+        .iter()
+        .map(|c| {
+            let bando = if c.aliado { "Grupo" } else { "Banda" };
+            if c.fase.is_empty() {
+                format!("{bando}: {}", c.nombre)
+            } else {
+                format!("{bando}: {} ({})", c.nombre, c.fase)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
 pub(crate) fn dibujar(
     frame: &mut Frame<'_>,
     v: &VistaEncuentro,
@@ -164,6 +216,52 @@ pub(crate) fn dibujar(
     detalle: bool,
     camara: CamaraEncuentro,
 ) {
+    dibujar_con(
+        frame,
+        v,
+        r,
+        pausa,
+        detalle,
+        camara,
+        PresentacionEncuentro::default(),
+    );
+}
+
+pub(crate) fn dibujar_con(
+    frame: &mut Frame<'_>,
+    v: &VistaEncuentro,
+    r: &RecursosVisuales,
+    pausa: bool,
+    detalle: bool,
+    camara: CamaraEncuentro,
+    presentacion: PresentacionEncuentro,
+) {
+    let foco_encuadre: Option<&[usize]> = v
+        .encuadre
+        .as_ref()
+        .filter(|e| presentacion.foco && !e.foco.is_empty())
+        .map(|e| e.foco.as_slice());
+    let foco_episodio: Option<&[usize]> = (presentacion.episodio
+        && foco_encuadre.is_none()
+        && !v.foco_episodio.is_empty()
+        && !v.finalizado)
+        .then_some(v.foco_episodio.as_slice());
+    // Al pensar, solo se ve el terreno cercano a quienes están en foco.
+    let cercanas: Vec<(u16, u16)> = foco_encuadre
+        .map(|foco| {
+            v.fichas
+                .iter()
+                .filter(|f| foco.contains(&f.id))
+                .map(|f| (f.x, f.y))
+                .collect()
+        })
+        .unwrap_or_default();
+    let apagada = |x: u16, y: u16| {
+        foco_encuadre.is_some()
+            && !cercanas
+                .iter()
+                .any(|&(fx, fy)| fx.abs_diff(x) <= 2 && fy.abs_diff(y) <= 2)
+    };
     let CamaraEncuentro {
         corte,
         manual: corte_manual,
@@ -211,6 +309,13 @@ pub(crate) fn dibujar(
         .style(r.ui.titulo),
         Rect::new(1, 0, a.width - 2, 1),
     );
+    let comportamientos = linea_comportamientos(v);
+    if !comportamientos.is_empty() {
+        frame.render_widget(
+            Paragraph::new(comportamientos).style(r.ui.secundario),
+            Rect::new(1, 1, a.width - 2, 1),
+        );
+    }
     let ancho = (a.width.saturating_sub(2) / 2).min(v.ancho).max(1);
     let centro = foco(v)
         .map(|f| (f.x, f.y))
@@ -301,6 +406,18 @@ pub(crate) fn dibujar(
                         continue;
                     }
                     let sy = fila as u16;
+                    let (color, fondo) = if apagada(x, y) {
+                        (
+                            Color::Rgb(60, 60, 60),
+                            if fondo == Color::Reset {
+                                Color::Reset
+                            } else {
+                                Color::Rgb(22, 22, 22)
+                            },
+                        )
+                    } else {
+                        (color, fondo)
+                    };
                     for dx in 0..2 {
                         if t == TerrenoEncuentro::Desconocido {
                             desconocidos.insert((sx + dx, sy));
@@ -352,12 +469,24 @@ pub(crate) fn dibujar(
                 } else {
                     'E'
                 };
-                let color = if f.golpes > 0 {
+                let color = if f.postura == PosturaFicha::Duda && f.golpes < 2 {
+                    Color::Magenta
+                } else if f.postura == PosturaFicha::Huye && f.golpes < 2 {
+                    Color::Gray
+                } else if f.golpes > 0 {
                     Color::LightRed
                 } else if f.aliado {
                     Color::Cyan
                 } else {
                     Color::Yellow
+                };
+                let (color, modificador) = match (foco_encuadre, foco_episodio) {
+                    (Some(foco), _) if foco.contains(&f.id) => (color, Modifier::BOLD),
+                    (Some(_), _) => (Color::DarkGray, Modifier::empty()),
+                    (None, Some(foco)) if !foco.contains(&f.id) => {
+                        (Color::DarkGray, Modifier::empty())
+                    }
+                    _ => (color, Modifier::empty()),
                 };
                 propietarios.insert(
                     (izquierda + (f.x - ox) * 2, fila as u16),
@@ -365,7 +494,8 @@ pub(crate) fn dibujar(
                 );
                 frame.buffer_mut()[(izquierda + (f.x - ox) * 2, fila as u16)]
                     .set_char(glifo)
-                    .set_fg(color);
+                    .set_fg(color)
+                    .set_style(Style::default().add_modifier(modificador));
                 if torso && let Some(acierto) = f.impacto {
                     let sx = izquierda + (f.x - ox) * 2 + 1;
                     frame.buffer_mut()[(sx, fila as u16)]
@@ -417,9 +547,150 @@ pub(crate) fn dibujar(
                 .set_bg(if f.aliado { Color::Cyan } else { Color::Yellow });
         }
     }
+    // Casilla en pantalla de una posición del tablero, a la altura del torso.
+    let en_pantalla = |x: u16, y: u16, z: u16| -> Option<(u16, u16)> {
+        if x < ox || x >= ox + ancho {
+            return None;
+        }
+        let z = (z + 1).min(corte);
+        let fila = 2 + i32::from(y) - oy - i32::from(z);
+        (fila >= 2 && fila < i32::from(2 + alto)).then(|| (izquierda + (x - ox) * 2, fila as u16))
+    };
+    if let Some(e) = v.encuadre.as_ref().filter(|_| foco_encuadre.is_some()) {
+        let ocupada = |p: (u16, u16)| matches!(propietarios.get(&p), Some((_, Some(_))));
+        for ind in &e.indicaciones {
+            match *ind {
+                IndicacionVisible::Casilla { en, .. } => {
+                    if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                        for dx in 0..2 {
+                            if let Some(c) = frame.buffer_mut().cell_mut((sx + dx, sy)) {
+                                c.set_bg(Color::Rgb(0, 70, 100));
+                            }
+                        }
+                    }
+                }
+                IndicacionVisible::Flecha {
+                    clase,
+                    desde,
+                    hasta,
+                } => {
+                    let color = match clase {
+                        ClaseIndicacion::Ataque => Color::LightRed,
+                        ClaseIndicacion::Rescate => Color::LightGreen,
+                        ClaseIndicacion::Linea => Color::LightCyan,
+                    };
+                    let (mut x, mut y) = (desde.0, desde.1);
+                    while (x, y) != (hasta.0, hasta.1) {
+                        let paso = (
+                            i32::from(hasta.0).cmp(&i32::from(x)) as i32,
+                            i32::from(hasta.1).cmp(&i32::from(y)) as i32,
+                        );
+                        x = x.saturating_add_signed(paso.0 as i16);
+                        y = y.saturating_add_signed(paso.1 as i16);
+                        let ultima = (x, y) == (hasta.0, hasta.1);
+                        let Some((sx, sy)) = en_pantalla(x, y, hasta.2) else {
+                            continue;
+                        };
+                        let (columna, glifo) = if ultima {
+                            let punta = match (paso, r.ascii) {
+                                ((1, 0), false) => "→",
+                                ((-1, 0), false) => "←",
+                                ((0, -1), false) => "↑",
+                                ((0, 1), false) => "↓",
+                                ((1, -1), false) => "↗",
+                                ((-1, -1), false) => "↖",
+                                ((1, 1), false) => "↘",
+                                ((-1, 1), false) => "↙",
+                                ((1, 0), true) => ">",
+                                ((-1, 0), true) => "<",
+                                ((0, -1), true) => "^",
+                                ((0, 1), true) => "v",
+                                ((1, -1) | (-1, 1), true) => "/",
+                                _ => "\\",
+                            };
+                            (if ocupada((sx, sy)) { sx + 1 } else { sx }, punta)
+                        } else {
+                            (sx + 1, if r.ascii { "." } else { "·" })
+                        };
+                        if let Some(c) = frame.buffer_mut().cell_mut((columna, sy)) {
+                            c.set_symbol(glifo)
+                                .set_style(Style::default().fg(color).add_modifier(Modifier::BOLD));
+                        }
+                    }
+                }
+            }
+        }
+        // Rótulos junto a quienes deciden, sin pisarse entre ellos.
+        let mut puestos: Vec<(u16, u16, u16)> = vec![];
+        for rot in &e.rotulos {
+            let Some((sx, sy)) = en_pantalla(rot.x, rot.y, rot.z) else {
+                continue;
+            };
+            let largo = rot.texto.chars().count() as u16 + 2;
+            let x0 = sx
+                .saturating_sub(largo / 2)
+                .min(a.width.saturating_sub(largo + 1))
+                .max(1);
+            let mut fila = sy.saturating_sub(1).max(2);
+            while fila > 2
+                && puestos
+                    .iter()
+                    .any(|&(f, i, l)| f == fila && x0 < i + l && i < x0 + largo)
+            {
+                fila -= 1;
+            }
+            puestos.push((fila, x0, largo));
+            frame.render_widget(
+                Paragraph::new(format!(" {} ", rot.texto)).style(
+                    Style::default()
+                        .fg(Color::Black)
+                        .bg(if rot.aliado {
+                            Color::LightCyan
+                        } else {
+                            Color::LightYellow
+                        })
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Rect::new(x0, fila, largo.min(a.width.saturating_sub(x0)), 1),
+            );
+        }
+    }
+    if presentacion.peligro {
+        for c in &v.peligro {
+            if c.z > corte || c.x < ox || c.x >= ox + ancho {
+                continue;
+            }
+            let fila = 2 + i32::from(c.y) - oy - i32::from(c.z);
+            if fila < 2 || fila >= i32::from(2 + alto) {
+                continue;
+            }
+            // La marca va en la segunda columna de la casilla: no tapa fichas.
+            let punto = (izquierda + (c.x - ox) * 2 + 1, fila as u16);
+            if matches!(propietarios.get(&punto), Some((_, Some(_)))) {
+                continue;
+            }
+            let digito = c
+                .llegada
+                .map(|t| char::from(b'0' + t.min(9)))
+                .unwrap_or('·');
+            let celda = &mut frame.buffer_mut()[punto];
+            celda.set_char(digito).set_fg(if c.brecha {
+                Color::LightRed
+            } else {
+                Color::DarkGray
+            });
+            if c.brecha {
+                celda.set_bg(Color::Rgb(70, 0, 0));
+            }
+        }
+    }
     let pie = 2 + alto;
+    let texto = match &v.encuadre {
+        Some(e) if !v.finalizado => format!("{} {}", e.texto, v.texto),
+        _ => v.texto.clone(),
+    };
     frame.render_widget(
-        Paragraph::new(if v.evacuacion_pendiente.is_empty() { v.texto.clone() } else {
+        Paragraph::new(if v.evacuacion_pendiente.is_empty() { texto } else {
                 format!("No se pudo evacuar a: {}. Enter: continuar el auxilio. A: confirmar que quedan atrás.", v.evacuacion_pendiente.iter().map(|p| format!("{} ({})", p.nombre, p.motivo)).collect::<Vec<_>>().join(", "))
             })
             .wrap(ratatui::widgets::Wrap { trim: true })
@@ -485,7 +756,7 @@ pub(crate) fn dibujar(
     } else if v.pausa_decision {
         "Sin avance: Enter reintentar · R retirarse · D detalles · Q salir"
     } else {
-        "Enter/Espacio pausa · R retirada · +/- velocidad · S omitir · D detalles · Q salir"
+        "Enter/Espacio pausa · R retirada · +/- velocidad · S omitir · T peligro · D detalles · Q salir"
     };
     frame.render_widget(
         Paragraph::new(controles).style(r.ui.barra_acciones),
@@ -574,6 +845,7 @@ mod pruebas {
                 golpes: 1,
                 salio: false,
                 transportado: false,
+                postura: PosturaFicha::Firme,
             }],
             texto: "El grupo entra en combate.".into(),
             detalle: vec![],
@@ -583,9 +855,82 @@ mod pruebas {
             pausa_decision: false,
             evacuacion_pendiente: Vec::new(),
             retirando: false,
+            encuadre: None,
+            foco_episodio: vec![],
+            comportamientos: vec![],
+            peligro: vec![],
         }
     }
 
+    #[test]
+    fn episodio_pausa_al_pensar_y_dibuja_rotulo_y_flecha() {
+        use desert_tiger_app::{EncuadreEncuentro, ImportanciaEncuadre, RotuloVisible};
+        let recursos = RecursosVisuales::cargar(
+            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/terminal"),
+        )
+        .unwrap();
+        let mut v = fixture();
+        let encuadre = |tipo| EncuadreEncuentro {
+            tipo,
+            importancia: ImportanciaEncuadre::Alta,
+            foco: vec![0],
+            texto: "Prueba carga.".into(),
+            rotulos: vec![RotuloVisible {
+                aliado: true,
+                texto: "¡Carga!".into(),
+                x: 4,
+                y: 4,
+                z: 1,
+            }],
+            indicaciones: vec![IndicacionVisible::Flecha {
+                clase: ClaseIndicacion::Ataque,
+                desde: (4, 4, 1),
+                hasta: (7, 4, 1),
+            }],
+        };
+        // Los choques no detienen el tablero; decidir sí.
+        v.encuadre = Some(encuadre(TipoEncuadre::Choque));
+        assert_eq!(pausa_encuadre(&v, INTERVALO_BASE), Duration::ZERO);
+        v.encuadre = Some(encuadre(TipoEncuadre::Comportamiento));
+        assert!(pausa_encuadre(&v, INTERVALO_BASE) > Duration::ZERO);
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 30)).unwrap();
+        terminal
+            .draw(|f| {
+                dibujar_con(
+                    f,
+                    &v,
+                    &recursos,
+                    false,
+                    false,
+                    CamaraEncuentro {
+                        corte: 2,
+                        manual: true,
+                        centro: None,
+                    },
+                    PresentacionEncuentro {
+                        foco: true,
+                        episodio: true,
+                        peligro: false,
+                    },
+                )
+            })
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        let pantalla: String = (0..buffer.area.height)
+            .map(|y| {
+                (0..buffer.area.width)
+                    .map(|x| buffer[(x, y)].symbol().to_owned())
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(pantalla.contains("¡Carga!"), "{pantalla}");
+        assert!(
+            pantalla.contains('→') || pantalla.contains('>'),
+            "{pantalla}"
+        );
+    }
     #[test]
     fn esquinas_de_muros_conservan_coronamiento() {
         let mut v = fixture();

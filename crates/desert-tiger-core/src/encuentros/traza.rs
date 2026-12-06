@@ -1,0 +1,65 @@
+//! Traza de desarrollo del pulso: por qué decidió cada bando, qué propuso cada
+//! ficha y cómo se resolvieron golpes y chequeos. No afecta las reglas; sirve
+//! para registrar y analizar combates.
+use super::*;
+
+/// Resultado de imaginar un comportamiento: su motivo o la razón del descarte.
+pub type Evaluacion = (TipoComportamiento, Result<MotivoComportamiento, String>);
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Traza {
+    /// Un bando en un momento de decisión.
+    Decision {
+        aliado: bool,
+        momento: String,
+        vigente: Option<TipoComportamiento>,
+        evaluados: Vec<Evaluacion>,
+        elegido: TipoComportamiento,
+        /// `true` si se inicia una instancia nueva.
+        nuevo: bool,
+    },
+    /// Lo que propuso una ficha con su papel.
+    Propuesta {
+        ficha: IdFicha,
+        papel: Papel,
+        intento: String,
+    },
+    Golpe {
+        atacante: IdFicha,
+        blanco: IdFicha,
+        dado: i16,
+        margen: i16,
+        reaccion: bool,
+        resultado: &'static str,
+    },
+    Temple {
+        ficha: IdFicha,
+        hecho: String,
+        umbral: i16,
+        dado: i16,
+        supera: bool,
+    },
+}
+
+impl Encuentro {
+    pub(super) fn describir_intento(&self, intento: &Intento) -> String {
+        let id = |j: usize| {
+            self.fichas
+                .get(j)
+                .map(|f| format!("{}", f.id.0))
+                .unwrap_or_else(|| "?".into())
+        };
+        match intento {
+            Intento::Esperar => "esperar".into(),
+            Intento::Mover(p) => format!("mover a ({},{})", p.x, p.y),
+            Intento::Atacar(j) => format!("atacar a #{}", id(*j)),
+            Intento::Recoger(j) => format!("recoger a #{}", id(*j)),
+            Intento::Liberar => "liberar".into(),
+            Intento::TomarObjeto => "tomar el objeto".into(),
+            Intento::Salir => "salir".into(),
+            Intento::Abrir(e) => format!("abrir {e:?}"),
+            Intento::Cerrar(e) => format!("cerrar {e:?}"),
+            Intento::Huir => "huir".into(),
+        }
+    }
+}

@@ -60,6 +60,8 @@ pub struct ResultadoEncuentro {
     pub objetivo_cumplido: bool,
     pub fichas: BTreeMap<IdFicha, ResultadoFicha>,
     pub bienes: BTreeMap<IdObjeto, ResultadoBien>,
+    /// Todos los defensores huyeron del tablero.
+    pub rival_disperso: bool,
 }
 impl Encuentro {
     pub fn pendientes_evacuacion(&self) -> Vec<IdFicha> {
@@ -166,10 +168,15 @@ impl Encuentro {
             .map(|f| {
                 let r = if f.muerto() {
                     ResultadoFicha::Muerto
+                } else if f.salio && !f.aliado {
+                    // Un defensor que huyó sigue en el Lugar del encuentro.
+                    ResultadoFicha::Permanece(self.lugar)
                 } else if f.salio {
+                    // Si el portador volvió a entrar y no salió, el evacuado salió solo.
                     self.evacuados
                         .get(&f.id)
                         .copied()
+                        .filter(|por| self.ficha(*por).is_some_and(|p| p.salio))
                         .map(ResultadoFicha::Transportado)
                         .unwrap_or(ResultadoFicha::Salio)
                 } else if let Some(captor) = self.capturas.get(&f.id) {
@@ -200,6 +207,7 @@ impl Encuentro {
             objetivo_cumplido: logro,
             fichas,
             bienes,
+            rival_disperso: self.rival_disperso,
         };
         self.validar_conclusion(&resultado)?;
         // Desenlace es únicamente la etiqueta resumida de presentación.
@@ -236,7 +244,12 @@ impl Encuentro {
             let valido = match r.fichas[&f.id] {
                 ResultadoFicha::Muerto => f.muerto(),
                 ResultadoFicha::Salio => {
-                    f.salio && !f.muerto() && !self.evacuados.contains_key(&f.id)
+                    f.salio
+                        && !f.muerto()
+                        && self
+                            .evacuados
+                            .get(&f.id)
+                            .is_none_or(|por| self.ficha(*por).is_none_or(|p| !p.salio))
                 }
                 ResultadoFicha::Transportado(por) => {
                     f.salio
@@ -255,7 +268,7 @@ impl Encuentro {
                 ResultadoFicha::Permanece(lugar) => {
                     lugar == self.lugar
                         && !f.muerto()
-                        && !f.salio
+                        && (!f.salio || !f.aliado)
                         && !self.capturas.contains_key(&f.id)
                 }
             };
@@ -291,7 +304,7 @@ impl Encuentro {
             CausaFin::Captura => !salieron && !self.capturas.is_empty(),
             CausaFin::Derrota => !salieron && self.capturas.is_empty(),
         };
-        if !valida || r.objetivo_cumplido != logro {
+        if !valida || r.objetivo_cumplido != logro || r.rival_disperso != self.rival_disperso {
             return Err("causa de conclusión incompatible".into());
         }
         if salieron

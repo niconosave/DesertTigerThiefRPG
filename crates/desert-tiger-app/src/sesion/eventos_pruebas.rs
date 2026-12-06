@@ -5,6 +5,38 @@ use std::{
 };
 static NUMERO: AtomicUsize = AtomicUsize::new(0);
 struct Fixture(PathBuf);
+/// Copia el contenido oficial con la partida clásica: el grupo empieza en la
+/// Hamada Roja con Rashak y Nadin, sin eventos ni colectivos. Aísla las
+/// mecánicas de sesión de la apertura de campaña.
+pub(super) fn preparar_contenido_clasico(p: &Path) {
+    let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    copiar(&raiz.join("content/base"), p);
+    std::fs::remove_dir_all(p.join("events")).unwrap();
+    std::fs::remove_dir_all(p.join("collectives")).unwrap();
+    let world = p.join("world.ron");
+    let texto = std::fs::read_to_string(&world)
+        .unwrap()
+        .replace("colectivos: [\"compania_dahran\"],", "")
+        .replace(
+            "companeros_iniciales: [",
+            "companeros_iniciales: [\"bandido\",",
+        );
+    std::fs::write(world, texto).unwrap();
+    for k in ["principe_perdido", "sirviente", "bandido"] {
+        let ruta = p.join("actors").join(format!("{k}.ron"));
+        let texto = std::fs::read_to_string(&ruta).unwrap().replace(
+            "ubicacion_inicial: EnLugar(\"costa_ambar\")",
+            "ubicacion_inicial: EnLugar(\"zona_arida\")",
+        );
+        std::fs::write(ruta, texto).unwrap();
+    }
+    let ruta = p.join("actors/dahran.ron");
+    let texto = std::fs::read_to_string(&ruta).unwrap().replace(
+        "ubicacion_inicial: EnColectivo(\"compania_dahran\")",
+        "ubicacion_inicial: EnLugar(\"zarabad\")",
+    );
+    std::fs::write(ruta, texto).unwrap();
+}
 fn copiar(a: &Path, b: &Path) {
     std::fs::create_dir_all(b).unwrap();
     for e in std::fs::read_dir(a).unwrap() {
@@ -25,34 +57,7 @@ impl Fixture {
             std::process::id(),
             NUMERO.fetch_add(1, Ordering::Relaxed)
         ));
-        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        copiar(&raiz.join("content/base"), &p);
-        // Estas pruebas aíslan las mecánicas de la apertura de campaña.
-        std::fs::remove_dir_all(p.join("events")).unwrap();
-        std::fs::remove_dir_all(p.join("collectives")).unwrap();
-        let world = p.join("world.ron");
-        let texto = std::fs::read_to_string(&world)
-            .unwrap()
-            .replace("colectivos: [\"compania_dahran\"],", "")
-            .replace(
-                "companeros_iniciales: [",
-                "companeros_iniciales: [\"bandido\",",
-            );
-        std::fs::write(world, texto).unwrap();
-        for k in ["principe_perdido", "sirviente", "bandido"] {
-            let ruta = p.join("actors").join(format!("{k}.ron"));
-            let texto = std::fs::read_to_string(&ruta).unwrap().replace(
-                "ubicacion_inicial: EnLugar(\"costa_ambar\")",
-                "ubicacion_inicial: EnLugar(\"zona_arida\")",
-            );
-            std::fs::write(ruta, texto).unwrap();
-        }
-        let ruta = p.join("actors/dahran.ron");
-        let texto = std::fs::read_to_string(&ruta).unwrap().replace(
-            "ubicacion_inicial: EnColectivo(\"compania_dahran\")",
-            "ubicacion_inicial: EnLugar(\"zarabad\")",
-        );
-        std::fs::write(ruta, texto).unwrap();
+        preparar_contenido_clasico(&p);
         std::fs::create_dir(p.join("events")).unwrap();
         Self(p)
     }
@@ -157,10 +162,8 @@ fn demo_completa_reanuda_encadena_y_sustituye_sin_cambiar_fecha_por_eventos() {
     assert!(vistos.iter().any(|s| s == "demo_llegada"));
     assert_eq!(p.mundo.ubicacion_grupo(), destino);
     assert!(variable(&p, "demoContinuar") && variable(&p, "demoCadenaA"));
-    let c =
-        crate::cargar_contenido(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base"))
-            .unwrap();
-    let mut sin = Partida::con_azar(&c, Box::new(Favorable)).unwrap();
+    let sin_eventos = Fixture::nuevo();
+    let mut sin = sin_eventos.partida();
     sin.procesar(IntencionFrontend::ComenzarViaje { destino })
         .unwrap();
     terminar(&mut sin, 0);
@@ -295,7 +298,7 @@ fn carga_rechaza_ciclos_campos_referencias_y_controles_no_admitidos() {
     let f = Fixture::nuevo();
     let original = simple("ver", "partida.disponible", "return true");
     for texto in [
-        original.replace("partida.disponible", "rescatar.inicio"),
+        original.replace("partida.disponible", "punto.inexistente"),
         original.replace("clave:\"ver\",puntos", "clave:\"ver\",tiempo:2,puntos"),
         original.replace("control:Continuar", "control:InterrumpirAccion"),
         original.replace("Some(\"fin\")", "Some(\"ver\")"),

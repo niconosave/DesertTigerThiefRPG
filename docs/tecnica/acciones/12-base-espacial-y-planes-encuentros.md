@@ -340,6 +340,12 @@ un ataque genérico universal.
 
 ## 8. Comportamientos y resolución
 
+> **Sustituida** el 2026-12-06 por el modelo de comportamientos de la
+> [sección 3 del contrato 13](./13-combate-comportamientos-peligro-y-temple.md#3-modelo-de-comportamientos).
+> El plan elige un `TipoComportamiento` y asigna un `Papel` a cada participante;
+> `RolEncuentro` y `Cometido` ya no existen. La resolución del pulso descrita
+> aquí sigue vigente, con el orden actualizado en ese contrato.
+
 ComportamientoActivo guarda ID, plan propietario, cometido, participantes,
 destinos/referencias, progreso y resultados. El repertorio inicial:
 Alcanzar, AfrontarOposicion, ActuarSobreObjetivo, Auxiliar, Evacuar y Esperar.
@@ -687,6 +693,12 @@ genérica. Los sistemas de preparación, sigilo, combate dinámico y generación
 modular seguirán ampliándose con reglamentos y entregas propios.
 
 ## Complemento implementado de dirección persistente (053)
+
+> **Sustituido en parte** el 2026-12-06 por el
+> [contrato 13](./13-combate-comportamientos-peligro-y-temple.md): las
+> instancias admiten varios participantes con un papel cada uno, y
+> `preparar_comportamientos` se reemplazó por `registrar_propuestas`. El
+> presupuesto, los bloqueos y la continuidad se conservan.
 
 El contrato de planes y comportamientos se concreta en `encuentros/planes.rs`,
 `comportamientos.rs` y `seguimiento.rs`. `PlanLocal` guarda configuración y tipo;

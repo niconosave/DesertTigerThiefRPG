@@ -150,7 +150,7 @@ impl Encuentro {
         {
             return Err(ReferenciaInvalida);
         }
-        Ok(())
+        self.validar_pasos()
     }
 
     pub(super) fn suelo(&self, p: Posicion) -> bool {
@@ -292,6 +292,17 @@ impl Encuentro {
             .collect()
     }
 
+    /// Casilla donde un actor puede pararse, sin contar a otros actores.
+    pub(super) fn transitable(&self, p: Posicion) -> bool {
+        self.terreno(p).is_some()
+            && self.suelo(p)
+            && self.obstaculo_en_perfil(p).is_none()
+            && self.puerta_cerrada_en(p).is_none()
+            && self
+                .puerta_cerrada_en(Posicion { z: p.z + 1, ..p })
+                .is_none()
+    }
+
     pub fn puede_ocupar(
         &self,
         p: Posicion,
@@ -381,9 +392,16 @@ impl Encuentro {
     pub(super) fn mapa_rutas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
         #[cfg(test)]
         BUSQUEDAS_PRUEBA.with(|n| n.set(n.get() + 1));
-        let Ok(conocido) = self.contexto_navegacion(self.fichas[desde].id) else {
-            return BTreeMap::new();
-        };
+        match self.escena_conocida_por(self.fichas[desde].id) {
+            Some(escena) => escena.mapa_rutas_fisicas(desde),
+            None => BTreeMap::new(),
+        }
+    }
+
+    /// Copia del escenario limitada a lo que conoce el participante: terreno,
+    /// elementos y presencias. Las fichas desconocidas quedan fuera del tablero.
+    pub(super) fn escena_conocida_por(&self, participante: IdFicha) -> Option<Encuentro> {
+        let conocido = self.contexto_navegacion(participante).ok()?;
         let mut escena = self.clone();
         for (p, _) in self.voxeles() {
             let i = usize::from((p.z * self.alto + p.y) * self.ancho + p.x);
@@ -417,7 +435,7 @@ impl Encuentro {
                 f.salio = true;
             }
         }
-        escena.mapa_rutas_fisicas(desde)
+        Some(escena)
     }
 
     pub(super) fn mapa_rutas_fisicas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
