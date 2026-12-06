@@ -3,10 +3,11 @@
 mod contenido;
 mod encuentro;
 pub use encuentro::{
-    CasillaPeligroVisible, ClaseIndicacion, ComportamientoVisible, EncuadreEncuentro,
-    EscenarioEncuentro, FichaEncuentro, ImportanciaEncuadre, IndicacionVisible, ObjetivoAtaque,
-    ObjetivoObjeto, ObjetoEncuentro, ParticipanteEvacuacion, PosturaFicha, RotuloVisible,
-    TerrenoEncuentro, TipoEncuadre, VistaEncuentro,
+    CasillaPeligroVisible, ClaseIndicacion, ComportamientoVisible, EfectoVisible,
+    EncuadreEncuentro, EscenarioEncuentro, FichaEncuentro, GravedadHerida, ImportanciaEncuadre,
+    IndicacionVisible, ManchaVisible, ObjetivoAtaque, ObjetivoObjeto, ObjetoEncuentro,
+    ParticipanteEvacuacion, PosturaFicha, RotuloVisible, TerrenoEncuentro, TipoEncuadre,
+    VistaEncuentro,
 };
 mod eventos;
 pub use eventos::{IdOpcionEvento, IdPresentacionEvento, OpcionEvento, VistaEvento};

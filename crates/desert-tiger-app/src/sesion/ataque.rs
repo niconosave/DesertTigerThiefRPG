@@ -20,6 +20,10 @@ pub(super) struct AtaqueActivo {
     encuadre: Option<crate::encuentro::EncuadreEncuentro>,
     /// Si el grupo ya vio rivales: el primer avistamiento se encuadra una vez.
     rivales_vistos: bool,
+    /// Efectos del último pulso.
+    efectos: Vec<crate::encuentro::EfectoVisible>,
+    /// Sangre de los pulsos anteriores al último.
+    manchas: Vec<crate::encuentro::ManchaVisible>,
     /// Texto del registro de desarrollo aún no entregado a la interfaz.
     registro: String,
 }
@@ -492,6 +496,9 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado) -> VistaEncuentro {
         foco_episodio: super::encuadre::foco_episodio(m),
         comportamientos: super::encuadre::comportamientos_visibles(m),
         peligro: super::encuadre::peligro(m),
+        efectos: a.efectos.clone(),
+        manchas: a.manchas.clone(),
+        anunciado: false,
     }
 }
 impl Partida {
@@ -732,6 +739,8 @@ impl Partida {
             fronteras: Default::default(),
             encuadre: None,
             rivales_vistos: false,
+            efectos: vec![],
+            manchas: vec![],
             registro: String::new(),
         };
         let mut activo = activo;
@@ -966,6 +975,9 @@ impl Partida {
             };
             nuevo.encuadre =
                 super::encuadre::encuadrar(&nuevo.motor, &antes, nuevo.rivales_vistos, &nombre);
+            let previas = std::mem::take(&mut nuevo.efectos);
+            nuevo.manchas.extend(super::encuadre::manchas(&previas));
+            nuevo.efectos = super::encuadre::efectos(&nuevo.motor, &antes);
             let bloque = super::registro_combate::pulso(
                 &nuevo.motor,
                 &antes,
@@ -1096,6 +1108,16 @@ impl Partida {
             for ficha in &mut movimiento.fichas {
                 ficha.impacto = None;
             }
+            // Los golpes se ven en el impacto; el movimiento trae lo que se
+            // desplaza y la sangre que ya cayó.
+            let (golpes, desplazamientos): (Vec<_>, Vec<_>) = movimiento
+                .efectos
+                .drain(..)
+                .partition(|e| matches!(e, crate::encuentro::EfectoVisible::Herida { .. }));
+            movimiento.manchas.extend(super::encuadre::manchas(&golpes));
+            movimiento.efectos = desplazamientos;
+            movimiento.anunciado = true;
+            impacto.efectos = golpes;
             nuevo.pendiente = Some(movimiento);
         }
         preparado.confirmar(&mut self.mundo);
@@ -1718,6 +1740,73 @@ mod pruebas {
     ///
     /// `DT_REGISTROS=<carpeta> DT_SEMILLAS=<n> cargo test -p desert-tiger-app
     /// --lib registrar_combates_contra_kazir -- --ignored --nocapture`
+    /// Partida en las lomas de Anir, con el ataque a Kazir ya comenzado.
+    fn atacar_a_kazir(semilla: u64) -> Partida {
+        let (mut p, _) = partida_con_semilla(semilla);
+        let destino = p
+            .contenido
+            .claves()
+            .lugar_por_clave("lomas_de_anir")
+            .unwrap();
+        p.mundo
+            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
+                actor: p.mundo.actor_jugador(),
+                destino,
+            }))
+            .unwrap();
+        p.mundo_visible =
+            proyectar_mundo(&p.mundo, &p.mapa, &p.contenido, &p.vision, None).unwrap();
+        p.vista = VistaSesion::Disponible(p.mundo_visible.clone());
+        let jefe = p
+            .contenido
+            .claves()
+            .actor_por_clave("jefe_bandido_kazir")
+            .unwrap();
+        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: jefe })
+            .unwrap();
+        p
+    }
+    #[test]
+    fn la_sangre_vuela_en_el_impacto_y_queda_en_el_piso() {
+        use crate::encuentro::EfectoVisible;
+        let mut p = atacar_a_kazir(3);
+        let (mut heridas, mut manchas) = (0, 0);
+        for _ in 0..800 {
+            let VistaSesion::Encuentro(v) = p.vista() else {
+                panic!()
+            };
+            if v.finalizado || (v.pausa_decision && v.evacuacion_pendiente.is_empty() && !v.empate)
+            {
+                break;
+            }
+            for e in &v.efectos {
+                if let EfectoVisible::Herida { en, sangre, .. } = e {
+                    // La sangre cae donde estaba el herido o al lado.
+                    assert!(en.0.abs_diff(sangre.0) <= 1 && en.1.abs_diff(sangre.1) <= 1);
+                    // Se ve en el impacto, con el herido todavía ahí.
+                    assert!(
+                        v.fichas
+                            .iter()
+                            .any(|f| (f.x, f.y, f.z) == *en && f.impacto == Some(true)),
+                        "{e:?}"
+                    );
+                    heridas += 1;
+                }
+            }
+            // Lo que cae queda: las manchas nunca se borran.
+            assert!(v.manchas.len() >= manchas);
+            manchas = v.manchas.len();
+            if avanzar_o_abandonar(&mut p) {
+                continue;
+            }
+            avanzar(&mut p);
+        }
+        assert!(heridas > 0, "nadie salió herido");
+        assert!(
+            manchas >= heridas,
+            "{manchas} manchas para {heridas} heridas"
+        );
+    }
     #[test]
     #[ignore = "herramienta: escribe registros de combate"]
     fn registrar_combates_contra_kazir() {
@@ -1730,28 +1819,7 @@ mod pruebas {
             .unwrap_or(6);
         std::fs::create_dir_all(&carpeta).unwrap();
         for semilla in 0..semillas {
-            let (mut p, _) = partida_con_semilla(semilla);
-            let destino = p
-                .contenido
-                .claves()
-                .lugar_por_clave("lomas_de_anir")
-                .unwrap();
-            p.mundo
-                .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
-                    actor: p.mundo.actor_jugador(),
-                    destino,
-                }))
-                .unwrap();
-            p.mundo_visible =
-                proyectar_mundo(&p.mundo, &p.mapa, &p.contenido, &p.vision, None).unwrap();
-            p.vista = VistaSesion::Disponible(p.mundo_visible.clone());
-            let jefe = p
-                .contenido
-                .claves()
-                .actor_por_clave("jefe_bandido_kazir")
-                .unwrap();
-            p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: jefe })
-                .unwrap();
+            let mut p = atacar_a_kazir(semilla);
             let mut texto = String::new();
             for _ in 0..800 {
                 if let Some((_, t)) = p.tomar_registro_encuentro() {

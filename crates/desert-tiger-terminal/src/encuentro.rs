@@ -1,8 +1,8 @@
 //! Reproducción local de estados ya resueltos; no contiene reglas de combate.
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
-    ClaseIndicacion, EscenarioEncuentro, IndicacionVisible, ObjetivoAtaque, PosturaFicha,
-    TerrenoEncuentro, TipoEncuadre, VistaEncuentro,
+    ClaseIndicacion, EfectoVisible, EscenarioEncuentro, GravedadHerida, IndicacionVisible,
+    ObjetivoAtaque, PosturaFicha, TerrenoEncuentro, TipoEncuadre, VistaEncuentro,
 };
 use ratatui::{
     Frame,
@@ -170,6 +170,22 @@ pub(crate) struct PresentacionEncuentro {
     pub episodio: bool,
     /// Capa de desarrollo con la llegada rival y las brechas.
     pub peligro: bool,
+    /// En qué momento del pulso está la presentación.
+    pub momento: Momento,
+}
+
+/// Momentos de un pulso, uno después del otro: primero el anuncio del
+/// encuadre y después un foco por cada efecto.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) enum Momento {
+    /// El anuncio: rótulos y flechas, sin efectos.
+    Encuadre,
+    /// Foco en el efecto `indice`; `avance` de su animación, de 0 a 1 (más
+    /// allá de 1 queda el último fotograma).
+    Efecto { indice: usize, avance: f32 },
+    /// Pasaron todos los focos: queda lo que dejaron.
+    #[default]
+    Resto,
 }
 
 /// Intervalo de referencia del encuentro: a esa velocidad rigen las pausas base.
@@ -179,7 +195,16 @@ pub(crate) const INTERVALO_BASE: Duration = Duration::from_millis(350);
 /// detiene el tablero para pensar (alguien decide) o para respirar tras un
 /// cierre; los choques, dudas y caídas pasan sin cortar el ritmo.
 pub(crate) fn pausa_encuadre(v: &VistaEncuentro, intervalo: Duration) -> Duration {
-    let base = match v.encuadre.as_ref().map(|e| e.tipo) {
+    let focos: u64 = v.efectos.iter().map(foco_efecto).sum();
+    escalar(Duration::from_millis(anuncio(v) + focos), intervalo)
+}
+
+/// Pausa del anuncio del encuadre, en milisegundos a velocidad normal.
+fn anuncio(v: &VistaEncuentro) -> u64 {
+    if v.anunciado {
+        return 0;
+    }
+    match v.encuadre.as_ref().map(|e| e.tipo) {
         Some(
             TipoEncuadre::Comportamiento
             | TipoEncuadre::Respuesta
@@ -187,9 +212,69 @@ pub(crate) fn pausa_encuadre(v: &VistaEncuentro, intervalo: Duration) -> Duratio
             | TipoEncuadre::Situacion,
         ) => 1600,
         Some(TipoEncuadre::Desenlace | TipoEncuadre::Quiebre) => 900,
-        _ => return Duration::ZERO,
-    };
-    Duration::from_millis(base).mul_f64(intervalo.as_secs_f64() / INTERVALO_BASE.as_secs_f64())
+        _ => 0,
+    }
+}
+
+/// Animación de un efecto, en tres fotogramas, a velocidad normal.
+const ANIMACION_EFECTO: u64 = 900;
+
+/// Foco de cada efecto: su animación y un momento para mirarlo.
+fn foco_efecto(e: &EfectoVisible) -> u64 {
+    match e {
+        EfectoVisible::Herida { .. } => ANIMACION_EFECTO + 500,
+        EfectoVisible::Empuje { .. } | EfectoVisible::Levanta { .. } => ANIMACION_EFECTO + 200,
+    }
+}
+
+/// Momento del pulso tras `transcurrido` desde que llegó la vista.
+pub(crate) fn momento(v: &VistaEncuentro, transcurrido: Duration, intervalo: Duration) -> Momento {
+    let mut inicio = escalar(Duration::from_millis(anuncio(v)), intervalo);
+    if transcurrido < inicio {
+        return Momento::Encuadre;
+    }
+    let animacion = escalar(Duration::from_millis(ANIMACION_EFECTO), intervalo);
+    for (indice, e) in v.efectos.iter().enumerate() {
+        let fin = inicio + escalar(Duration::from_millis(foco_efecto(e)), intervalo);
+        if transcurrido < fin {
+            return Momento::Efecto {
+                indice,
+                avance: (transcurrido - inicio).as_secs_f32()
+                    / animacion.as_secs_f32().max(f32::EPSILON),
+            };
+        }
+        inicio = fin;
+    }
+    Momento::Resto
+}
+
+/// Cada cuánto redibujar durante la animación de un efecto.
+pub(crate) fn paso_efecto(intervalo: Duration) -> Duration {
+    escalar(Duration::from_millis(ANIMACION_EFECTO / 6), intervalo)
+}
+
+fn escalar(base: Duration, intervalo: Duration) -> Duration {
+    base.mul_f64(intervalo.as_secs_f64() / INTERVALO_BASE.as_secs_f64())
+}
+
+/// Punta de flecha en la dirección del paso.
+fn punta(paso: (i32, i32), ascii: bool) -> &'static str {
+    match (paso.0.signum(), paso.1.signum(), ascii) {
+        (1, 0, false) => "→",
+        (-1, 0, false) => "←",
+        (0, -1, false) => "↑",
+        (0, 1, false) => "↓",
+        (1, -1, false) => "↗",
+        (-1, -1, false) => "↖",
+        (1, 1, false) => "↘",
+        (-1, 1, false) => "↙",
+        (1, 0, true) => ">",
+        (-1, 0, true) => "<",
+        (0, -1, true) => "^",
+        (0, 1, true) => "v",
+        (1, -1, true) | (-1, 1, true) => "/",
+        _ => "\\",
+    }
 }
 
 /// Línea fija con el comportamiento y la fase de cada bando.
@@ -236,11 +321,22 @@ pub(crate) fn dibujar_con(
     camara: CamaraEncuentro,
     presentacion: PresentacionEncuentro,
 ) {
-    let foco_encuadre: Option<&[usize]> = v
-        .encuadre
-        .as_ref()
-        .filter(|e| presentacion.foco && !e.foco.is_empty())
-        .map(|e| e.foco.as_slice());
+    // En el foco de un efecto se ven solo sus protagonistas; el anuncio del
+    // pulso ya pasó y sus rótulos no se dibujan.
+    let foco_efecto: Option<Vec<usize>> = match presentacion.momento {
+        Momento::Efecto { indice, .. } => v.efectos.get(indice).map(|e| {
+            let (sufre, causa) = e.protagonistas();
+            std::iter::once(sufre).chain(causa).collect()
+        }),
+        _ => None,
+    };
+    let anuncio = presentacion.foco && foco_efecto.is_none();
+    let foco_encuadre: Option<&[usize]> = foco_efecto.as_deref().or_else(|| {
+        v.encuadre
+            .as_ref()
+            .filter(|e| anuncio && !e.foco.is_empty())
+            .map(|e| e.foco.as_slice())
+    });
     let foco_episodio: Option<&[usize]> = (presentacion.episodio
         && foco_encuadre.is_none()
         && !v.foco_episodio.is_empty()
@@ -554,7 +650,169 @@ pub(crate) fn dibujar_con(
         let fila = 2 + i32::from(y) - oy - i32::from(z);
         (fila >= 2 && fila < i32::from(2 + alto)).then(|| (izquierda + (x - ox) * 2, fila as u16))
     };
-    if let Some(e) = v.encuadre.as_ref().filter(|_| foco_encuadre.is_some()) {
+    // Sangre en el piso, junto a la casilla: no tapa a nadie.
+    let en_piso = |x: u16, y: u16, z: u16| -> Option<(u16, u16)> {
+        if z > corte || x < ox || x >= ox + ancho {
+            return None;
+        }
+        let fila = 2 + i32::from(y) - oy - i32::from(z);
+        (fila >= 2 && fila < i32::from(2 + alto))
+            .then(|| (izquierda + (x - ox) * 2 + 1, fila as u16))
+            .filter(|p| !desconocidos.contains(p))
+    };
+    // Qué efectos ya pasaron, cuál está en foco y en qué fotograma: el
+    // golpe, lo que vuela y lo que queda.
+    let (pasados, en_curso) = match presentacion.momento {
+        Momento::Encuadre => (0, None),
+        Momento::Efecto { indice, avance } => (
+            indice,
+            Some((indice, ((avance.max(0.0) * 3.0) as u8).min(2))),
+        ),
+        Momento::Resto => (v.efectos.len(), None),
+    };
+    let mut manchas: Vec<((u16, u16, u16), bool)> =
+        v.manchas.iter().map(|m| (m.en, m.grande)).collect();
+    let caidos = v
+        .efectos
+        .iter()
+        .enumerate()
+        .filter(|(k, _)| *k < pasados || en_curso == Some((*k, 2)));
+    for (_, e) in caidos {
+        if let EfectoVisible::Herida {
+            en,
+            sangre,
+            gravedad,
+            ..
+        } = *e
+        {
+            manchas.push((sangre, false));
+            if gravedad != GravedadHerida::Herida {
+                manchas.push((en, gravedad == GravedadHerida::Muerte));
+            }
+        }
+    }
+    for (en, grande) in manchas {
+        if let Some(p) = en_piso(en.0, en.1, en.2)
+            && !matches!(propietarios.get(&p), Some((_, Some(_))))
+        {
+            let celda = &mut frame.buffer_mut()[p];
+            if grande {
+                celda.set_char(';').set_fg(Color::Rgb(170, 0, 0));
+                celda.set_bg(Color::Rgb(50, 0, 0));
+            } else if celda.symbol() != ";" {
+                celda.set_char(',').set_fg(Color::Rgb(150, 0, 0));
+            }
+        }
+    }
+    let mut carteles: Vec<((u16, u16), &str, Color)> = vec![];
+    if let Some((indice, fotograma)) = en_curso
+        && let Some(e) = v.efectos.get(indice)
+    {
+        // Quien lo causó, resaltado en blanco.
+        if let (_, Some(causa)) = e.protagonistas()
+            && let Some(f) = v.fichas.iter().find(|f| f.id == causa)
+            && let Some(p) = en_pantalla(f.x, f.y, f.z)
+            && let Some(c) = frame.buffer_mut().cell_mut(p)
+        {
+            c.set_style(
+                Style::default()
+                    .fg(Color::Black)
+                    .bg(Color::White)
+                    .add_modifier(Modifier::BOLD),
+            );
+        }
+        match *e {
+            EfectoVisible::Herida { en, sangre, .. } => match fotograma {
+                0 => {
+                    if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                        if let Some(c) = frame.buffer_mut().cell_mut((sx, sy)) {
+                            c.set_bg(Color::Red);
+                        }
+                        if let Some(c) = frame.buffer_mut().cell_mut((sx + 1, sy)) {
+                            c.set_symbol("*").set_style(
+                                Style::default()
+                                    .fg(Color::White)
+                                    .add_modifier(Modifier::BOLD),
+                            );
+                        }
+                    }
+                }
+                1 => {
+                    let vuelo = if sangre == en {
+                        en_pantalla(en.0, en.1, en.2)
+                            .map(|(sx, sy)| (sx + 1, sy.saturating_sub(1).max(2)))
+                    } else {
+                        en_pantalla(sangre.0, sangre.1, sangre.2).map(|(sx, sy)| {
+                            let ocupada = matches!(propietarios.get(&(sx, sy)), Some((_, Some(_))));
+                            (if ocupada { sx + 1 } else { sx }, sy)
+                        })
+                    };
+                    if let Some(c) = vuelo.and_then(|p| frame.buffer_mut().cell_mut(p)) {
+                        c.set_symbol("'").set_style(
+                            Style::default()
+                                .fg(Color::LightRed)
+                                .add_modifier(Modifier::BOLD),
+                        );
+                    }
+                }
+                _ => {}
+            },
+            EfectoVisible::Empuje { desde, hasta, .. } => {
+                if let Some((sx, sy)) = en_pantalla(desde.0, desde.1, desde.2) {
+                    let paso = (
+                        i32::from(hasta.0) - i32::from(desde.0),
+                        i32::from(hasta.1) - i32::from(desde.1),
+                    );
+                    let marca = match fotograma {
+                        0 => Some(((sx, sy), punta(paso, r.ascii), Color::White)),
+                        1 => Some(((sx + 1, sy), if r.ascii { "." } else { "·" }, Color::Gray)),
+                        _ => None,
+                    };
+                    if let Some((punto, glifo, color)) = marca
+                        && !matches!(propietarios.get(&punto), Some((_, Some(_))))
+                        && let Some(c) = frame.buffer_mut().cell_mut(punto)
+                    {
+                        c.set_symbol(glifo)
+                            .set_style(Style::default().fg(color).add_modifier(Modifier::BOLD));
+                    }
+                }
+            }
+            EfectoVisible::Levanta { en, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    if let Some(c) = frame.buffer_mut().cell_mut((sx + 1, sy)) {
+                        c.set_symbol("+").set_style(
+                            Style::default()
+                                .fg(Color::LightGreen)
+                                .add_modifier(Modifier::BOLD),
+                        );
+                    }
+                    carteles.push(((sx, sy), "¡Arriba!", Color::LightGreen));
+                }
+            }
+        }
+    }
+    for ((sx, sy), texto, color) in carteles {
+        let largo = texto.chars().count() as u16 + 2;
+        let x0 = sx
+            .saturating_sub(largo / 2)
+            .min(a.width.saturating_sub(largo + 1))
+            .max(1);
+        let fila = if sy > 2 { sy - 1 } else { sy + 1 };
+        frame.render_widget(
+            Paragraph::new(format!(" {texto} ")).style(
+                Style::default()
+                    .fg(Color::Black)
+                    .bg(color)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Rect::new(x0, fila, largo.min(a.width.saturating_sub(x0)), 1),
+        );
+    }
+    if let Some(e) = v
+        .encuadre
+        .as_ref()
+        .filter(|_| anuncio && foco_encuadre.is_some())
+    {
         let ocupada = |p: (u16, u16)| matches!(propietarios.get(&p), Some((_, Some(_))));
         for ind in &e.indicaciones {
             match *ind {
@@ -585,23 +843,10 @@ pub(crate) fn dibujar_con(
                             i32::from(b.1) - i32::from(a.1),
                         );
                         let (columna, glifo) = if ultima {
-                            let punta = match (paso.0.signum(), paso.1.signum(), r.ascii) {
-                                (1, 0, false) => "→",
-                                (-1, 0, false) => "←",
-                                (0, -1, false) => "↑",
-                                (0, 1, false) => "↓",
-                                (1, -1, false) => "↗",
-                                (-1, -1, false) => "↖",
-                                (1, 1, false) => "↘",
-                                (-1, 1, false) => "↙",
-                                (1, 0, true) => ">",
-                                (-1, 0, true) => "<",
-                                (0, -1, true) => "^",
-                                (0, 1, true) => "v",
-                                (1, -1, true) | (-1, 1, true) => "/",
-                                _ => "\\",
-                            };
-                            (if ocupada((sx, sy)) { sx + 1 } else { sx }, punta)
+                            (
+                                if ocupada((sx, sy)) { sx + 1 } else { sx },
+                                punta(paso, r.ascii),
+                            )
                         } else {
                             (sx + 1, if r.ascii { "." } else { "·" })
                         };
@@ -863,6 +1108,9 @@ mod pruebas {
             foco_episodio: vec![],
             comportamientos: vec![],
             peligro: vec![],
+            efectos: vec![],
+            manchas: vec![],
+            anunciado: false,
         }
     }
 
@@ -915,6 +1163,7 @@ mod pruebas {
                         foco: true,
                         episodio: true,
                         peligro: false,
+                        momento: Momento::Resto,
                     },
                 )
             })
@@ -933,6 +1182,203 @@ mod pruebas {
             pantalla.contains('→') || pantalla.contains('>'),
             "{pantalla}"
         );
+    }
+    /// Pantalla con la vista de prueba en un momento de la animación.
+    fn pantalla_con(v: &VistaEncuentro, momento: Momento) -> Vec<Vec<(String, Color, Color)>> {
+        let recursos = RecursosVisuales::cargar(
+            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/terminal"),
+        )
+        .unwrap();
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 30)).unwrap();
+        terminal
+            .draw(|f| {
+                dibujar_con(
+                    f,
+                    v,
+                    &recursos,
+                    false,
+                    false,
+                    CamaraEncuentro {
+                        corte: 2,
+                        manual: true,
+                        centro: None,
+                    },
+                    PresentacionEncuentro {
+                        foco: momento == Momento::Encuadre,
+                        momento,
+                        ..Default::default()
+                    },
+                )
+            })
+            .unwrap();
+        let b = terminal.backend().buffer();
+        (0..b.area.height)
+            .map(|y| {
+                (0..b.area.width)
+                    .map(|x| {
+                        let c = &b[(x, y)];
+                        (c.symbol().to_owned(), c.fg, c.bg)
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+    /// Vista de prueba con un rival en (3,4) que hiere a la ficha de (4,4).
+    fn herida() -> VistaEncuentro {
+        use desert_tiger_app::{EfectoVisible, GravedadHerida};
+        let mut v = fixture();
+        v.fichas.push(FichaEncuentro {
+            id: 1,
+            impacto: None,
+            nombre: "Rival".into(),
+            x: 3,
+            aliado: false,
+            golpes: 0,
+            ..v.fichas[0].clone()
+        });
+        v.efectos = vec![EfectoVisible::Herida {
+            herido: 0,
+            atacante: Some(1),
+            en: (4, 4, 1),
+            sangre: (5, 4, 1),
+            gravedad: GravedadHerida::Herida,
+        }];
+        v
+    }
+    type Pantalla = Vec<Vec<(String, Color, Color)>>;
+    fn contar(p: &Pantalla, f: &dyn Fn(&(String, Color, Color)) -> bool) -> usize {
+        p.iter().flatten().filter(|c| f(c)).count()
+    }
+    #[test]
+    fn la_herida_destella_la_sangre_vuela_y_queda_en_el_piso() {
+        let mut v = herida();
+        // Una herida detiene el tablero, aunque el encuadre sea un choque.
+        assert!(pausa_encuadre(&v, INTERVALO_BASE) > Duration::ZERO);
+        let en = |avance| Momento::Efecto { indice: 0, avance };
+        let golpe = pantalla_con(&v, en(0.1));
+        assert_eq!(contar(&golpe, &|c| c.2 == Color::Red), 1, "destello");
+        // Quien hirió, resaltado en blanco.
+        assert_eq!(contar(&golpe, &|c| c.0 == "E" && c.2 == Color::White), 1);
+        assert_eq!(contar(&golpe, &|c| c.0 == ","), 0);
+        let vuelo = pantalla_con(&v, en(0.5));
+        assert_eq!(contar(&vuelo, &|c| c.0 == "'" && c.1 == Color::LightRed), 1);
+        let piso = pantalla_con(&v, en(1.0));
+        assert_eq!(
+            contar(&piso, &|c| c.0 == "," && c.1 == Color::Rgb(150, 0, 0)),
+            1
+        );
+        assert_eq!(contar(&piso, &|c| c.0 == "'"), 0);
+        // Pasado el foco, la sangre queda y nadie sigue resaltado.
+        let resto = pantalla_con(&v, Momento::Resto);
+        assert_eq!(contar(&resto, &|c| c.0 == ","), 1);
+        assert_eq!(contar(&resto, &|c| c.2 == Color::White), 0);
+        // Al pulso siguiente la mancha viene en la vista y no detiene nada.
+        v.efectos.clear();
+        v.manchas = vec![desert_tiger_app::ManchaVisible {
+            en: (5, 4, 1),
+            grande: false,
+        }];
+        assert_eq!(pausa_encuadre(&v, INTERVALO_BASE), Duration::ZERO);
+        assert_eq!(
+            contar(&pantalla_con(&v, Momento::Resto), &|c| c.0 == ","),
+            1
+        );
+    }
+    #[test]
+    fn primero_el_anuncio_y_despues_cada_efecto_en_su_foco() {
+        use desert_tiger_app::{EncuadreEncuentro, ImportanciaEncuadre, RotuloVisible};
+        let mut v = herida();
+        let segundo = desert_tiger_app::EfectoVisible::Empuje {
+            empujado: 0,
+            por: 1,
+            desde: (4, 4, 1),
+            hasta: (5, 4, 1),
+        };
+        v.efectos.push(segundo);
+        v.encuadre = Some(EncuadreEncuentro {
+            tipo: TipoEncuadre::Comportamiento,
+            importancia: ImportanciaEncuadre::Alta,
+            foco: vec![1],
+            texto: "Acometen.".into(),
+            rotulos: vec![RotuloVisible {
+                aliado: false,
+                texto: "¡Acometen!".into(),
+                x: 3,
+                y: 4,
+                z: 1,
+            }],
+            indicaciones: vec![],
+        });
+        let ms = Duration::from_millis;
+        let i = INTERVALO_BASE;
+        assert_eq!(momento(&v, ms(0), i), Momento::Encuadre);
+        assert!(matches!(
+            momento(&v, ms(1700), i),
+            Momento::Efecto { indice: 0, .. }
+        ));
+        assert!(matches!(
+            momento(&v, ms(1600 + 1400 + 100), i),
+            Momento::Efecto { indice: 1, .. }
+        ));
+        assert_eq!(momento(&v, pausa_encuadre(&v, i), i), Momento::Resto);
+        // Si ya se anunció en la vista anterior del pulso, se va directo a
+        // los efectos.
+        let mut siguiente = v.clone();
+        siguiente.anunciado = true;
+        assert!(matches!(
+            momento(&siguiente, ms(0), i),
+            Momento::Efecto { indice: 0, .. }
+        ));
+        // A doble velocidad todo dura la mitad.
+        assert_eq!(pausa_encuadre(&v, i / 2) * 2, pausa_encuadre(&v, i));
+        let texto = |p: &Pantalla| -> String { p.iter().flatten().map(|c| c.0.clone()).collect() };
+        // El anuncio no lleva efectos encima.
+        let anuncio = pantalla_con(&v, Momento::Encuadre);
+        assert!(texto(&anuncio).contains("¡Acometen!"));
+        assert_eq!(contar(&anuncio, &|c| c.2 == Color::Red || c.0 == ","), 0);
+        // El foco de la herida no lleva el rótulo del anuncio.
+        let foco = pantalla_con(
+            &v,
+            Momento::Efecto {
+                indice: 0,
+                avance: 0.1,
+            },
+        );
+        assert!(!texto(&foco).contains("¡Acometen!"));
+        assert_eq!(contar(&foco, &|c| c.2 == Color::Red), 1);
+        // En el foco del empuje, la sangre de la herida ya está en el piso.
+        let empuje = pantalla_con(
+            &v,
+            Momento::Efecto {
+                indice: 1,
+                avance: 0.1,
+            },
+        );
+        assert_eq!(contar(&empuje, &|c| c.0 == ","), 1);
+        assert_eq!(contar(&empuje, &|c| c.2 == Color::Red), 0);
+    }
+    #[test]
+    fn levantar_a_un_caido_se_anuncia() {
+        let mut v = fixture();
+        v.efectos = vec![desert_tiger_app::EfectoVisible::Levanta {
+            por: 0,
+            caido: 1,
+            en: (4, 4, 1),
+            aliado: true,
+        }];
+        let texto: String = pantalla_con(
+            &v,
+            Momento::Efecto {
+                indice: 0,
+                avance: 0.0,
+            },
+        )
+        .iter()
+        .flatten()
+        .map(|c| c.0.clone())
+        .collect();
+        assert!(texto.contains("¡Arriba!"));
     }
     #[test]
     fn rotulo_en_la_fila_de_arriba_no_tapa_las_casillas_de_la_linea() {
@@ -983,6 +1429,7 @@ mod pruebas {
                         foco: true,
                         episodio: true,
                         peligro: false,
+                        momento: Momento::Resto,
                     },
                 )
             })

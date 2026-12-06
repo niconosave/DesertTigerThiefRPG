@@ -1404,3 +1404,35 @@ cuadro propio. La intención de la carga no se veía nunca.
   casillas de la línea se siguen marcando. La acometida tiene su cuadro
   («¡Acometen!»), que detiene la acción con las flechas de todos. Las flechas
   viven solo en esos cuadros.
+
+## 22. Efectos en el tablero: sangre, empujes y quien levanta a un caído (2026-12-06)
+
+Primera etapa de la presentación dramática del combate (después vienen los
+sonidos y el texto sobre la acción).
+
+- La app calcula los efectos de cada pulso (`encuadre::efectos`) a partir de
+  la instantánea previa y los sucesos:
+  - `EfectoVisible::Herida { en, sangre, gravedad }` para quien perdió
+    aguante (herida, caída o muerte). La sangre salta en la dirección del
+    golpe a la casilla vecina si se puede pisar (`vecinos_caminables`); si
+    no, cae a los pies del herido.
+  - `EfectoVisible::Empuje { desde, hasta }` por cada `Suceso::Cede`.
+  - `EfectoVisible::Levanta { en, aliado }` por cada `Suceso::Recogido`.
+- Los golpes se muestran en la vista de impacto (con las fichas donde estaban
+  al golpear); los empujes y levantamientos, en la vista del movimiento.
+- La sangre queda: `VistaEncuentro::manchas` acumula las gotas de pulsos
+  anteriores (y de la vista de impacto, en la de movimiento). Una caída deja
+  además una mancha bajo el cuerpo; una muerte, una mancha grande.
+- Cada efecto tiene su propio momento de foco, separado del anuncio. El pulso
+  se ve como una secuencia (`encuentro::momento`): primero el anuncio del
+  encuadre (1,6 s, con rótulos y flechas, sin efectos) y después un foco por
+  efecto, uno detrás del otro (1,4 s una herida, 1,1 s un empuje o un
+  levantamiento; todo escalado con la velocidad). En cada foco se apaga el
+  resto del tablero: solo se ven quien lo sufre y quien lo causa
+  (`EfectoVisible::protagonistas`), este último resaltado en blanco.
+- La animación dura 900 ms en tres fotogramas: el destello del golpe, la gota
+  en el aire y la gota en el piso. El empuje deja una punta y polvo; quien
+  levanta a un caído lleva el cartel «¡Arriba!». La sangre de los focos ya
+  pasados queda en el piso.
+- El anuncio ocurre una vez por pulso: la vista de movimiento que sigue a la
+  de impacto lleva `anunciado` y va directo a sus efectos.

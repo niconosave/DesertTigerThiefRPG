@@ -420,13 +420,26 @@ impl Interfaz {
         if self.confirmar_salida {
             return PASO_ANIMACION;
         }
-        if matches!(self.vista, VistaSesion::Encuentro(_)) && !self.pausa_encuentro {
+        if let VistaSesion::Encuentro(v) = &self.vista
+            && !self.pausa_encuentro
+        {
+            // Mientras se animan los efectos, cada fotograma se dibuja a tiempo.
+            let paso = match crate::encuentro::momento(
+                v,
+                self.reloj_encuentro,
+                self.intervalo_encuentro,
+            ) {
+                crate::encuentro::Momento::Efecto { .. } => {
+                    crate::encuentro::paso_efecto(self.intervalo_encuentro)
+                }
+                _ => PASO_ANIMACION,
+            };
             return if self.omitir_encuentro {
                 Duration::from_millis(1)
             } else {
                 (self.intervalo_encuentro + self.pausa_encuadre)
                     .saturating_sub(self.reloj_encuentro)
-                    .min(PASO_ANIMACION)
+                    .min(paso)
             };
         }
         let intervalo = if self.campamento.is_some()
@@ -1108,6 +1121,8 @@ impl Interfaz {
             .set((frame.area().width, frame.area().height));
         if let VistaSesion::Encuentro(v) = &self.vista {
             self.preparar_vista_encuentro(v);
+            let momento =
+                crate::encuentro::momento(v, self.reloj_encuentro, self.intervalo_encuentro);
             crate::encuentro::dibujar_con(
                 frame,
                 v,
@@ -1120,9 +1135,12 @@ impl Interfaz {
                     centro: self.camara_encuentro.get(),
                 },
                 crate::encuentro::PresentacionEncuentro {
-                    foco: self.pausa_encuentro || self.reloj_encuentro < self.pausa_encuadre,
+                    foco: momento == crate::encuentro::Momento::Encuadre
+                        || (self.pausa_encuentro
+                            && !matches!(momento, crate::encuentro::Momento::Efecto { .. })),
                     episodio: true,
                     peligro: self.capa_peligro,
+                    momento,
                 },
             );
             if self.confirmar_salida {

@@ -912,7 +912,11 @@ impl Encuentro {
             .copied()
             .filter(|f| self.ficha(*f).is_some_and(|f| f.puede_actuar()))
             .collect();
-        let Some(aliado) = actores.first().and_then(|f| self.ficha(*f)).map(|f| f.aliado) else {
+        let Some(aliado) = actores
+            .first()
+            .and_then(|f| self.ficha(*f))
+            .map(|f| f.aliado)
+        else {
             return BTreeMap::new();
         };
         let evaluador = Evaluador::nuevo(self, aliado);

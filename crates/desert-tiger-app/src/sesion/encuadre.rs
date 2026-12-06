@@ -1,8 +1,9 @@
 //! Encuadres del combate táctico: de los sucesos del pulso se elige un solo
 //! momento, el más importante, y se redacta con los nombres de los Actores.
 use crate::encuentro::{
-    CasillaPeligroVisible, ClaseIndicacion, ComportamientoVisible, EncuadreEncuentro,
-    ImportanciaEncuadre, IndicacionVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
+    CasillaPeligroVisible, ClaseIndicacion, ComportamientoVisible, EfectoVisible,
+    EncuadreEncuentro, GravedadHerida, ImportanciaEncuadre, IndicacionVisible, ManchaVisible,
+    PosturaFicha, RotuloVisible, TipoEncuadre,
 };
 use desert_tiger_core::IdActor;
 use desert_tiger_core::encuentros::{
@@ -10,6 +11,121 @@ use desert_tiger_core::encuentros::{
     Ficha, IdFicha, MotivoComportamiento, Papel, PerfilCombate, Posicion, Suceso,
     TipoComportamiento,
 };
+
+/// Efectos del último pulso sobre el tablero. `antes` es la instantánea
+/// previa: los golpes se ven donde estaban al darse.
+///
+/// - Quien perdió aguante sangra: la sangre salta en la dirección del golpe,
+///   a la casilla vecina si se puede pisar, o cae a sus pies.
+/// - Quien cede terreno deja la marca del empuje.
+/// - Quien levanta a un compañero caído lo muestra.
+pub(super) fn efectos(m: &Encuentro, antes: &[Ficha]) -> Vec<EfectoVisible> {
+    if m.perfil != PerfilCombate::Tactico {
+        return vec![];
+    }
+    let previa = |id: IdFicha| antes.iter().find(|f| f.id == id);
+    let mut v = vec![];
+    for f in &m.fichas {
+        let Some(a) = previa(f.id) else { continue };
+        if f.golpes <= a.golpes || !m.ficha_observable(f) {
+            continue;
+        }
+        let gravedad = match f.golpes {
+            0 | 1 => GravedadHerida::Herida,
+            2 => GravedadHerida::Caida,
+            _ => GravedadHerida::Muerte,
+        };
+        let golpe = m.sucesos.iter().rev().find_map(|s| match s {
+            Suceso::Golpe {
+                atacante,
+                blanco,
+                acierto: true,
+                ..
+            } if *blanco == f.id => previa(*atacante),
+            _ => None,
+        });
+        let en = a.posicion;
+        let sangre = golpe
+            .map(|x| {
+                (
+                    (i32::from(en.x) - i32::from(x.posicion.x)).signum(),
+                    (i32::from(en.y) - i32::from(x.posicion.y)).signum(),
+                )
+            })
+            .filter(|d| *d != (0, 0))
+            .and_then(|(dx, dy)| {
+                m.vecinos_caminables(en).into_iter().find(|q| {
+                    i32::from(q.x) - i32::from(en.x) == dx && i32::from(q.y) - i32::from(en.y) == dy
+                })
+            })
+            .unwrap_or(en);
+        v.push(EfectoVisible::Herida {
+            herido: usize::from(f.id.0),
+            atacante: golpe
+                .filter(|x| m.ficha(x.id).is_some_and(|x| m.ficha_observable(x)))
+                .map(|x| usize::from(x.id.0)),
+            en: coordenadas(en),
+            sangre: coordenadas(sangre),
+            gravedad,
+        });
+    }
+    for s in &m.sucesos {
+        match s {
+            Suceso::Cede {
+                ficha,
+                por,
+                desde,
+                hasta,
+            } if m.ficha(*ficha).is_some_and(|f| m.ficha_observable(f)) => {
+                v.push(EfectoVisible::Empuje {
+                    empujado: usize::from(ficha.0),
+                    por: usize::from(por.0),
+                    desde: coordenadas(*desde),
+                    hasta: coordenadas(*hasta),
+                });
+            }
+            Suceso::Recogido { ficha, por } => {
+                if let Some(f) = m.ficha(*por).filter(|f| m.ficha_observable(f)) {
+                    v.push(EfectoVisible::Levanta {
+                        por: usize::from(por.0),
+                        caido: usize::from(ficha.0),
+                        en: coordenadas(f.posicion),
+                        aliado: f.aliado,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    v
+}
+
+/// Sangre que dejan en el piso los efectos de un pulso: una gota donde cae
+/// y, si cayó o murió, también donde quedó el cuerpo.
+pub(super) fn manchas(efectos: &[EfectoVisible]) -> Vec<ManchaVisible> {
+    let mut v = vec![];
+    for e in efectos {
+        if let EfectoVisible::Herida {
+            en,
+            sangre,
+            gravedad,
+            ..
+        } = *e
+        {
+            v.push(ManchaVisible {
+                en: sangre,
+                grande: false,
+            });
+            if gravedad != GravedadHerida::Herida {
+                v.push(ManchaVisible {
+                    en,
+                    grande: gravedad == GravedadHerida::Muerte,
+                });
+            }
+        }
+    }
+    v
+}
 
 /// Elige el encuadre del último pulso. `antes` es la instantánea previa al
 /// pulso; `rivales_vistos` indica si el grupo ya había visto rivales.
