@@ -380,6 +380,18 @@ pub(super) fn pulso(
                 motivo(m, *mo, nombre),
                 if *respuesta { " (respuesta)" } else { "" }
             )),
+            Suceso::Acometida {
+                aliado,
+                participantes,
+            } => Some(format!(
+                "{} acomete: {}",
+                bando(*aliado),
+                participantes
+                    .iter()
+                    .map(|f| etiqueta(m, *f, nombre))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
             Suceso::FaseComportamiento { aliado, tipo, fase } => {
                 Some(format!("{} {tipo:?} pasa a {fase:?}", bando(*aliado)))
             }

@@ -1386,3 +1386,21 @@ contesta los empates con C, como un jugador.
 - Balance en 40 semillas: 15 capturas, 14 éxitos, 11 retiradas.
   - Cargas de la banda: 16 agotadas (antes 83), 19 rompen, 9 quedan solos.
   - 0 empates. El combate más largo duró 89 pulsos.
+
+## 21. Flechas de intención en los anuncios de carga (2026-12-06)
+
+Desde la carga en bloque, el anuncio «¡Carga!» llegaba con papeles de línea:
+las flechas mostraban la reunión, no el ataque, y la acometida no tenía
+cuadro propio. La intención de la carga no se veía nunca.
+
+- `Encuentro::intencion_de_ataque(b)` devuelve, para cada participante de una
+  carga o persecución, el camino hasta su casilla de ataque: la ruta
+  planificada del pulso si ya acomete, o el camino que tomaría si acometiera
+  ahora (mismo reparto que `acometida`, ruta de `movimiento`).
+- `Suceso::Acometida { aliado, participantes }` se emite en `conducir_carga`
+  cuando la línea deja de avanzar y acomete.
+- En la presentación, el anuncio de Cargar o Perseguir dibuja flechas rojas
+  (`ClaseIndicacion::Ataque`) para todos los participantes observables; las
+  casillas de la línea se siguen marcando. La acometida tiene su cuadro
+  («¡Acometen!»), que detiene la acción con las flechas de todos. Las flechas
+  viven solo en esos cuadros.

@@ -892,6 +892,50 @@ impl Encuentro {
         })
     }
 
+    /// Camino que cada participante de una carga o persecución tiene en mente
+    /// hasta su casilla de ataque, para mostrar la intención. Quien ya
+    /// acomete muestra la ruta planificada del pulso; quien todavía forma la
+    /// línea, el camino que tomaría si acometiera ahora.
+    pub fn intencion_de_ataque(
+        &self,
+        b: &ComportamientoActivo,
+    ) -> BTreeMap<IdFicha, Vec<Posicion>> {
+        if !matches!(
+            b.tipo,
+            TipoComportamiento::Cargar | TipoComportamiento::Perseguir
+        ) {
+            return BTreeMap::new();
+        }
+        let actores: Vec<IdFicha> = b
+            .papeles
+            .keys()
+            .copied()
+            .filter(|f| self.ficha(*f).is_some_and(|f| f.puede_actuar()))
+            .collect();
+        let Some(aliado) = actores.first().and_then(|f| self.ficha(*f)).map(|f| f.aliado) else {
+            return BTreeMap::new();
+        };
+        let evaluador = Evaluador::nuevo(self, aliado);
+        let Ok((imaginados, _)) = Self::acometida(&evaluador, &actores, &BTreeMap::new()) else {
+            return BTreeMap::new();
+        };
+        let amenaza = evaluador.amenaza();
+        actores
+            .iter()
+            .filter_map(|&f| {
+                let planeada = self.ruta_planeada(f);
+                if matches!(b.papeles.get(&f), Some(Papel::Carga { .. })) && !planeada.is_empty() {
+                    return Some((f, planeada));
+                }
+                let Some(Papel::Carga { casilla, .. }) = imaginados.get(&f) else {
+                    return None;
+                };
+                let m = evaluador.movimiento(f, &[*casilla], 0, &amenaza)?;
+                (!m.ruta.is_empty()).then_some((f, m.ruta))
+            })
+            .collect()
+    }
+
     /// Conduce una carga vigente, en pasos:
     /// 1. **Reunión.** Cada uno va a su lugar en la línea; nadie avanza
     ///    hasta que todos estén a un paso de su lugar.
@@ -952,6 +996,12 @@ impl Encuentro {
                 .collect();
             (papeles, formacion.frente)
         };
+        if acometer {
+            self.sucesos.push(Suceso::Acometida {
+                aliado,
+                participantes: actores,
+            });
+        }
         if let Some(b) = self.comportamientos.get_mut(&id) {
             b.frente = Some(frente);
             b.papeles.extend(papeles.iter().map(|(f, p)| (*f, *p)));
@@ -1752,11 +1802,19 @@ pub(super) mod pruebas {
             "{:?}",
             b.papeles
         );
+        // Pero ya se ve la intención: el camino de cada uno hasta el grupo.
+        let intencion = e.intencion_de_ataque(b);
+        assert_eq!(intencion.len(), b.papeles.len(), "{intencion:?}");
         // Cuando el primero de la banda toca al grupo, los demás llegan con él.
         let banda = [2, 3, 4, 5].map(IdFicha);
         let mut azar = Semilla(7);
+        let mut acometida = false;
         for _ in 0..40 {
             e.avanzar(&mut azar).unwrap();
+            acometida |= e
+                .sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::Acometida { aliado: false, .. }));
             let cerca = |f: &Ficha| {
                 e.fichas
                     .iter()
@@ -1776,6 +1834,7 @@ pub(super) mod pruebas {
                     distancias.iter().filter(|d| **d <= 2).count() >= 3,
                     "llegan de a uno: {distancias:?}"
                 );
+                assert!(acometida, "llegan sin anunciar la acometida");
                 return;
             }
         }

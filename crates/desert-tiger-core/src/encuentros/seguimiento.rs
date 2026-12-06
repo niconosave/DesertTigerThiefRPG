@@ -335,6 +335,7 @@ impl Encuentro {
                         Suceso::ComportamientoIniciado { .. }
                         | Suceso::FaseComportamiento { .. }
                         | Suceso::DesenlaceComportamiento { .. }
+                        | Suceso::Acometida { .. }
                         | Suceso::Quiebre { .. }
                         | Suceso::Alerta { .. } => false,
                     })

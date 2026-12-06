@@ -543,7 +543,7 @@ impl Evaluador {
 
     /// Cuándo puede un rival estar en contacto con cada casilla, frente a la
     /// disposición actual del bando.
-    fn amenaza(&self) -> Vec<u8> {
+    pub(super) fn amenaza(&self) -> Vec<u8> {
         let llegadas = self.llegadas_rivales(&self.actual(), SIN_LLEGADA - 1);
         (0..self.posiciones.len())
             .map(|c| {
@@ -698,7 +698,7 @@ impl Evaluador {
 
     /// Movimiento de `ficha` hacia el más barato de los `destinos`, por la
     /// ruta de menor riesgo.
-    fn movimiento(
+    pub(super) fn movimiento(
         &self,
         ficha: IdFicha,
         destinos: &[Posicion],

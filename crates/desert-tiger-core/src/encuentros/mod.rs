@@ -257,6 +257,12 @@ pub enum Suceso {
         tipo: TipoComportamiento,
         desenlace: DesenlaceComportamiento,
     },
+    /// La línea de una carga deja de avanzar en bloque y acomete: cada
+    /// participante ya tiene su casilla de ataque y su camino.
+    Acometida {
+        aliado: bool,
+        participantes: Vec<IdFicha>,
+    },
     Cede {
         ficha: IdFicha,
         por: IdFicha,
@@ -294,6 +300,7 @@ impl Suceso {
             Self::ComportamientoIniciado { .. }
             | Self::FaseComportamiento { .. }
             | Self::DesenlaceComportamiento { .. }
+            | Self::Acometida { .. }
             | Self::Herida { .. }
             | Self::Duda { .. }
             | Self::Quiebre { .. }

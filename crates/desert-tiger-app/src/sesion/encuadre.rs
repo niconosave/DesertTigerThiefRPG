@@ -383,9 +383,12 @@ impl Redactor<'_> {
         })
     }
     /// Flechas por la ruta planificada de cada participante observable y las
-    /// casillas de línea que van a ocupar.
+    /// casillas de línea que van a ocupar. En una carga o persecución, la
+    /// flecha es la intención: el camino de cada uno hasta su casilla de
+    /// ataque, aunque primero se forme la línea.
     fn indicaciones(&self, b: &ComportamientoActivo) -> Vec<IndicacionVisible> {
         let mut v = vec![];
+        let intencion = self.m.intencion_de_ataque(b);
         for (id, papel) in &b.papeles {
             let Some(f) = self.m.ficha(*id) else { continue };
             if !f.puede_actuar() || !self.m.ficha_observable(f) {
@@ -397,8 +400,12 @@ impl Redactor<'_> {
                 Papel::Linea(_) | Papel::Cubridor(_) => ClaseIndicacion::Linea,
                 _ => continue,
             };
+            let (clase, camino) = match intencion.get(id) {
+                Some(camino) => (ClaseIndicacion::Ataque, camino.clone()),
+                None => (clase, self.m.ruta_planeada(*id)),
+            };
             let ruta: Vec<(u16, u16, u16)> = std::iter::once(f.posicion)
-                .chain(self.m.ruta_planeada(*id))
+                .chain(camino)
                 .map(coordenadas)
                 .collect();
             if ruta.len() > 1 {
@@ -406,7 +413,7 @@ impl Redactor<'_> {
             }
             if let Papel::Linea(q) | Papel::Cubridor(q) = *papel {
                 v.push(IndicacionVisible::Casilla {
-                    clase,
+                    clase: ClaseIndicacion::Linea,
                     en: coordenadas(q),
                 });
             }
@@ -462,6 +469,36 @@ impl Redactor<'_> {
                 e.rotulos
                     .extend(self.rotulo(*aliado, participantes, rotulo_comportamiento(*tipo)));
                 if let Some(b) = instancia {
+                    e.indicaciones = self.indicaciones(b);
+                }
+                Some(e)
+            }
+            Suceso::Acometida {
+                aliado,
+                participantes,
+            } => {
+                if !self.alguno_observable(participantes) {
+                    return None;
+                }
+                let a = self.sujeto_de(*aliado, participantes);
+                let variantes = [
+                    format!("{a} y los suyos rompen la marcha y acometen."),
+                    format!("¡Ahora! La línea de {a} se lanza al choque."),
+                    format!("Ya están encima: {a} y los suyos acometen."),
+                ];
+                let mut e = self.encuadre(
+                    TipoEncuadre::Comportamiento,
+                    ImportanciaEncuadre::Alta,
+                    self.foco(participantes),
+                    &variantes,
+                );
+                e.rotulos
+                    .extend(self.rotulo(*aliado, participantes, "¡Acometen!"));
+                if let Some(b) = self
+                    .m
+                    .combate_vigente(*aliado)
+                    .filter(|b| b.tipo == TipoComportamiento::Cargar)
+                {
                     e.indicaciones = self.indicaciones(b);
                 }
                 Some(e)
