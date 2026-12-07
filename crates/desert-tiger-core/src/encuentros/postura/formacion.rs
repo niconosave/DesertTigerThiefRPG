@@ -244,11 +244,11 @@ impl Evaluador {
                     let ((a, ka), (b, kb)) = (reparto[i], reparto[j]);
                     let antes = (
                         tiempo(a, ka).max(tiempo(b, kb)),
-                        tiempo(a, ka) + tiempo(b, kb),
+                        u16::from(tiempo(a, ka)) + u16::from(tiempo(b, kb)),
                     );
                     let despues = (
                         tiempo(a, kb).max(tiempo(b, ka)),
-                        tiempo(a, kb) + tiempo(b, ka),
+                        u16::from(tiempo(a, kb)) + u16::from(tiempo(b, ka)),
                     );
                     if despues < antes {
                         reparto[i].1 = kb;
