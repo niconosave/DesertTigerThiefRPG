@@ -6,7 +6,7 @@ use std::hash::{Hash, Hasher};
 use std::time::Duration;
 
 use crate::animacion::{PASO_ANIMACION, PASO_FOGATA, RelojVisual};
-use crate::audio::{AmbienteSonoro, AvisoAudio, PasoCombate, SonidoCombate};
+use crate::audio::{AmbienteSonoro, AvisoAudio, PasoCombate, SonidoCombate, Timbre};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, MouseButton, MouseEvent, MouseEventKind};
 use desert_tiger_app::{
@@ -443,7 +443,7 @@ impl Interfaz {
     /// mientras el tablero se mueve.
     fn marcar_sonidos(&mut self) {
         use crate::encuentro::Momento;
-        use desert_tiger_app::{EfectoVisible, GravedadHerida, PasoVisible};
+        use desert_tiger_app::{EfectoVisible, GravedadHerida, PasoVisible, VozFicha};
         let VistaSesion::Encuentro(v) = &self.vista else {
             self.paso_combate = PasoCombate::default();
             self.sonado = None;
@@ -497,14 +497,21 @@ impl Interfaz {
             if let Momento::Efecto { indice, .. } = momento
                 && let Some(e) = v.efectos.get(indice)
             {
-                self.sonidos_combate.push(match e {
-                    EfectoVisible::Herida { gravedad, .. } => match gravedad {
-                        GravedadHerida::Herida => SonidoCombate::Herida,
-                        GravedadHerida::Caida => SonidoCombate::Caida,
-                        GravedadHerida::Muerte => SonidoCombate::Muerte,
+                // Suena la garganta de quien se queja o hace la fuerza.
+                let timbre = |id: usize| match v.fichas.iter().find(|f| f.id == id).map(|f| f.voz) {
+                    Some(VozFicha::Tigre) => Timbre::Tigre,
+                    _ => Timbre::Humano,
+                };
+                self.sonidos_combate.push(match *e {
+                    EfectoVisible::Herida {
+                        herido, gravedad, ..
+                    } => match gravedad {
+                        GravedadHerida::Herida => SonidoCombate::Herida(timbre(herido)),
+                        GravedadHerida::Caida => SonidoCombate::Caida(timbre(herido)),
+                        GravedadHerida::Muerte => SonidoCombate::Muerte(timbre(herido)),
                     },
-                    EfectoVisible::Empuje { .. } => SonidoCombate::Empuje,
-                    EfectoVisible::Levanta { .. } => SonidoCombate::Levanta,
+                    EfectoVisible::Empuje { por, .. } => SonidoCombate::Empuje(timbre(por)),
+                    EfectoVisible::Levanta { por, .. } => SonidoCombate::Levanta(timbre(por)),
                 });
             }
             self.sonado = Some((clave, Some(etapa)));
@@ -2827,6 +2834,7 @@ mod pruebas_pasos {
             salio: false,
             transportado: false,
             postura: PosturaFicha::Firme,
+            voz: Default::default(),
         }
     }
 
@@ -3490,7 +3498,7 @@ mod pruebas {
             if sonidos.iter().any(|s| {
                 matches!(
                     s,
-                    SonidoCombate::Herida | SonidoCombate::Caida | SonidoCombate::Muerte
+                    SonidoCombate::Herida(_) | SonidoCombate::Caida(_) | SonidoCombate::Muerte(_)
                 )
             }) && pasos.len() > 1
             {
@@ -3500,7 +3508,7 @@ mod pruebas {
         assert!(
             sonidos.iter().any(|s| matches!(
                 s,
-                SonidoCombate::Herida | SonidoCombate::Caida | SonidoCombate::Muerte
+                SonidoCombate::Herida(_) | SonidoCombate::Caida(_) | SonidoCombate::Muerte(_)
             )),
             "{sonidos:?}"
         );

@@ -201,6 +201,15 @@ pub struct FichaEncuentro {
     pub salio: bool,
     pub transportado: bool,
     pub postura: PosturaFicha,
+    /// Con qué voz se queja, gruñe o hace fuerza.
+    pub voz: VozFicha,
+}
+/// Garganta de quien está en la ficha: la gente tigre no suena como un hombre.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum VozFicha {
+    #[default]
+    Humana,
+    Tigre,
 }
 /// Peso de un encuadre: decide cuánto se detiene la presentación.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]

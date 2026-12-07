@@ -67,43 +67,68 @@ impl AmbienteSonoro {
     }
 }
 
-/// Sonido breve del combate, disparado en su momento de foco.
+/// Sonido breve del combate, disparado en su momento de foco. Los que llevan
+/// voz dicen con qué garganta suenan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SonidoCombate {
     /// Dos hojas que chocan sin herir.
     Choque,
     /// Un corte y el quejido del herido.
-    Herida,
+    Herida(Timbre),
     /// Un corte, el gemido y el cuerpo que cae.
-    Caida,
+    Caida(Timbre),
     /// Un corte, el último aliento y el cuerpo que cae.
-    Muerte,
-    /// Escudos que chocan, el gruñido y los pies que se arrastran.
-    Empuje,
-    /// El esfuerzo de levantar a un caído.
-    Levanta,
+    Muerte(Timbre),
+    /// Escudos que chocan, el gruñido de quien empuja y los pies que se
+    /// arrastran.
+    Empuje(Timbre),
+    /// El esfuerzo de quien levanta a un caído.
+    Levanta(Timbre),
     /// Cuero y metal: el equipo de muchos que se lanzan a la vez.
     Acometida,
 }
 
+/// Garganta de quien se queja o hace fuerza.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Timbre {
+    #[default]
+    Humano,
+    /// Gente tigre: gruñe y bufa.
+    Tigre,
+}
+
 impl SonidoCombate {
+    /// Clase en los bits bajos; el timbre, en el alto.
     #[cfg(feature = "audio")]
     fn codigo(self) -> u8 {
-        self as u8
+        let (clase, timbre) = match self {
+            Self::Choque => (0, Timbre::Humano),
+            Self::Herida(t) => (1, t),
+            Self::Caida(t) => (2, t),
+            Self::Muerte(t) => (3, t),
+            Self::Empuje(t) => (4, t),
+            Self::Levanta(t) => (5, t),
+            Self::Acometida => (6, Timbre::Humano),
+        };
+        clase | if timbre == Timbre::Tigre { 0x80 } else { 0 }
     }
     #[cfg(feature = "audio")]
     fn desde(codigo: u8) -> Option<Self> {
-        [
-            Self::Choque,
-            Self::Herida,
-            Self::Caida,
-            Self::Muerte,
-            Self::Empuje,
-            Self::Levanta,
-            Self::Acometida,
-        ]
-        .get(usize::from(codigo))
-        .copied()
+        let t = if codigo & 0x80 != 0 {
+            Timbre::Tigre
+        } else {
+            Timbre::Humano
+        };
+        Some(match codigo & 0x7f {
+            0 => Self::Choque,
+            1 => Self::Herida(t),
+            2 => Self::Caida(t),
+            3 => Self::Muerte(t),
+            4 => Self::Empuje(t),
+            5 => Self::Levanta(t),
+            6 => Self::Acometida,
+            _ => return None,
+        })
     }
 }
 

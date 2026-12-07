@@ -1467,6 +1467,13 @@ Segunda etapa de la presentación dramática. Todo se sintetiza en el momento
   corriendo, hebillas y anillas rebotan tras el golpe. La primera versión, con
   pisadas sueltas a intervalos al azar y ruido de ataque seco, sonaba a un CD
   que salta.
+- **Voces de la gente tigre.** `FichaEncuentro::voz` (`VozFicha`) sale de la
+  característica `hombreTigre` del actor. Los sonidos con voz (`Herida`,
+  `Caida`, `Muerte`, `Empuje`, `Levanta`) llevan el `Timbre` de quien se queja
+  (el herido) o hace la fuerza (quien empuja o levanta). La `Laringe` del tigre
+  es más grave (tono ×0,55), con formantes más bajos y abiertos, aspereza de
+  gruñido (ciclos desparejos, uno de cada dos más débil, ronquido a 27 Hz) y
+  más aire; herido o caído, bufa entre los colmillos antes del gruñido.
 - **Cuándo suenan** (`Interfaz::marcar_sonidos`): la acometida, con la vista
   en la que un bando empieza a correr; los choques sin herida, al terminar el
   anuncio; cada efecto, al entrar en su foco. Los pasos se oyen solo mientras

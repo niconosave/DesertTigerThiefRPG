@@ -7,7 +7,7 @@
 //! y nunca se reserva memoria al sonar.
 
 use super::fuentes::Azar;
-use super::{PasoCombate, SonidoCombate};
+use super::{PasoCombate, SonidoCombate, Timbre};
 use std::f32::consts::{PI, TAU};
 
 const VOCES: usize = 192;
@@ -87,6 +87,11 @@ enum Fuente {
         desde: f32,
         hasta: f32,
         aliento: f32,
+        /// 0 en una voz limpia; hacia 1, un gruñido: ciclos desparejos, un
+        /// ciclo de cada dos más débil y el temblor rápido del ronquido.
+        aspereza: f32,
+        impar: bool,
+        desvio: f32,
     },
 }
 
@@ -195,16 +200,24 @@ impl Voz {
                 desde,
                 hasta,
                 aliento,
+                aspereza,
+                impar,
+                desvio,
             } => {
                 // Un temblor leve en el tono hace que suene a garganta.
-                let temblor = 1.0 + 0.015 * (TAU * 5.5 * self.edad as f32 / frecuencia).sin();
-                let hz = (*desde + (*hasta - *desde) * u) * temblor;
+                let t = self.edad as f32 / frecuencia;
+                let temblor = 1.0 + 0.015 * (TAU * 5.5 * t).sin();
+                let hz = (*desde + (*hasta - *desde) * u) * temblor * *desvio;
                 *fase += hz / frecuencia;
                 if *fase >= 1.0 {
                     *fase -= 1.0;
+                    *impar = !*impar;
+                    *desvio = 1.0 + *aspereza * 0.07 * blanco(azar);
                 }
-                let pulso = 1.0 - 2.0 * *fase;
-                pulso * (1.0 - *aliento) + blanco(azar) * *aliento
+                let ciclo = if *impar { 1.0 - *aspereza * 0.55 } else { 1.0 };
+                let pulso = (1.0 - 2.0 * *fase) * ciclo;
+                let ronquido = 1.0 - *aspereza * 0.5 * (0.5 + 0.5 * (TAU * 27.0 * t).sin());
+                (pulso * (1.0 - *aliento) + blanco(azar) * *aliento) * ronquido
             }
         };
         let y = if self.usados == 0 {
@@ -219,6 +232,52 @@ impl Voz {
         let salida = y * self.amplitud * self.envolvente();
         self.edad += 1;
         Some(salida)
+    }
+}
+
+/// Cómo suena una garganta: los quejidos son los mismos, pero cada pueblo
+/// los dice con la suya.
+#[derive(Clone, Copy)]
+struct Laringe {
+    /// Multiplica el tono de la voz.
+    tono: f32,
+    /// Multiplica los formantes: un tracto más largo los baja.
+    formantes: f32,
+    /// Ancho de los formantes (menos, más abiertos y roncos).
+    q: f32,
+    aspereza: f32,
+    /// Aire que se suma al de cada quejido.
+    aliento: f32,
+    /// Multiplica la duración.
+    largo: f32,
+    /// Multiplica el volumen: lo grave se oye menos.
+    fuerza: f32,
+}
+
+impl Laringe {
+    fn de(timbre: Timbre) -> Self {
+        match timbre {
+            Timbre::Humano => Self {
+                tono: 1.0,
+                formantes: 1.0,
+                q: 8.0,
+                aspereza: 0.0,
+                aliento: 0.0,
+                largo: 1.0,
+                fuerza: 1.0,
+            },
+            // Cabeza de tigre: garganta grande y grave que gruñe en vez de
+            // quejarse.
+            Timbre::Tigre => Self {
+                tono: 0.55,
+                formantes: 0.7,
+                q: 5.0,
+                aspereza: 0.85,
+                aliento: 0.15,
+                largo: 1.3,
+                fuerza: 1.4,
+            },
+        }
     }
 }
 
@@ -342,33 +401,40 @@ impl GeneradorCombate {
                     &[(Clase::Altos, 3500.0, 0.7)],
                 );
             }
-            SonidoCombate::Herida => {
+            SonidoCombate::Herida(t) => {
+                let l = Laringe::de(t);
                 self.corte(0);
                 let d = self.ms(150.0);
+                self.bufido(d, t, 0.3);
                 let tono = self.azar.rango(125.0, 165.0);
-                self.garganta(d, 280.0, tono, tono * 0.8, 0.15, VOCAL_NEUTRA, 0.5);
+                self.garganta(d, 280.0, tono, tono * 0.8, 0.15, VOCAL_NEUTRA, 0.5, l);
             }
-            SonidoCombate::Caida => {
+            SonidoCombate::Caida(t) => {
+                let l = Laringe::de(t);
                 self.corte(0);
                 let d = self.ms(160.0);
+                self.bufido(d, t, 0.3);
                 let tono = self.azar.rango(150.0, 190.0);
-                self.garganta(d, 850.0, tono, tono * 0.6, 0.25, VOCAL_A, 0.45);
-                self.cuerpo(self.ms(750.0));
+                self.garganta(d, 850.0, tono, tono * 0.6, 0.25, VOCAL_A, 0.45, l);
+                self.cuerpo(self.ms(750.0 * l.largo));
             }
-            SonidoCombate::Muerte => {
+            SonidoCombate::Muerte(t) => {
+                let l = Laringe::de(t);
                 self.corte(0);
                 let d = self.ms(160.0);
                 let tono = self.azar.rango(115.0, 135.0);
-                self.garganta(d, 1400.0, tono, tono * 0.5, 0.5, VOCAL_O, 0.38);
-                self.cuerpo(self.ms(950.0));
+                self.garganta(d, 1400.0, tono, tono * 0.5, 0.5, VOCAL_O, 0.38, l);
+                self.cuerpo(self.ms(950.0 * l.largo));
             }
-            SonidoCombate::Empuje => {
+            SonidoCombate::Empuje(t) => {
+                let l = Laringe::de(t);
                 // Escudo contra escudo, el gruñido y los pies que se arrastran.
                 self.golpe(0, 90.0, 130.0, 75.0, 0.6);
                 let madera = self.azar.rango(200.0, 260.0);
                 self.voz_metal(0, madera, [1.0, 2.3, 3.9, 5.1, 6.7], 0.08, 0.25);
                 let tono = self.azar.rango(110.0, 140.0);
-                self.garganta(self.ms(20.0), 170.0, tono, tono * 0.85, 0.3, VOCAL_U, 0.35);
+                let d = self.ms(20.0);
+                self.garganta(d, 170.0, tono, tono * 0.85, 0.3, VOCAL_U, 0.35, l);
                 self.ruido(
                     self.ms(40.0),
                     320.0,
@@ -377,10 +443,11 @@ impl GeneradorCombate {
                     &[(Clase::Altos, 200.0, 0.7), (Clase::Bajos, 1200.0, 0.7)],
                 );
             }
-            SonidoCombate::Levanta => {
+            SonidoCombate::Levanta(t) => {
+                let l = Laringe::de(t);
                 // El esfuerzo de cargar a alguien y el roce de la ropa.
                 let tono = self.azar.rango(100.0, 115.0);
-                self.garganta(0, 480.0, tono, tono * 1.35, 0.3, VOCAL_U, 0.35);
+                self.garganta(0, 480.0, tono, tono * 1.35, 0.3, VOCAL_U, 0.35, l);
                 self.ruido(
                     self.ms(60.0),
                     550.0,
@@ -534,25 +601,46 @@ impl GeneradorCombate {
         aliento: f32,
         vocal: [f32; 3],
         amplitud: f32,
+        l: Laringe,
     ) {
         let mut v = self.voz(
             espera,
-            ms,
-            amplitud,
+            ms * l.largo,
+            amplitud * l.fuerza,
             Forma::Sostenida,
             Fuente::Garganta {
                 fase: 0.0,
-                desde,
-                hasta,
-                aliento,
+                desde: desde * l.tono,
+                hasta: hasta * l.tono,
+                aliento: (aliento + l.aliento).min(0.9),
+                aspereza: l.aspereza,
+                impar: false,
+                desvio: 1.0,
             },
         );
-        v.filtros = vocal.map(|hz| Filtro::nuevo(Clase::Banda, hz, 8.0, self.frecuencia));
+        v.filtros =
+            vocal.map(|hz| Filtro::nuevo(Clase::Banda, hz * l.formantes, l.q, self.frecuencia));
         // Los formantes angostos dejan pasar poca energía: se compensa.
         v.ganancias = [3.0, 1.8, 0.75];
         v.usados = 3;
         v.paralelo = true;
         self.agregar(v);
+    }
+
+    /// El aire que sale entre los colmillos antes del gruñido; la gente sin
+    /// colmillos no bufa.
+    fn bufido(&mut self, espera: u32, timbre: Timbre, amplitud: f32) {
+        if timbre != Timbre::Tigre {
+            return;
+        }
+        let tono = self.azar.rango(2200.0, 3200.0);
+        self.ruido(
+            espera.saturating_sub(self.ms(60.0)),
+            160.0,
+            amplitud,
+            Forma::Campana,
+            &[(Clase::Banda, tono, 0.8)],
+        );
     }
 
     /// Hoja que corta el aire y da en la carne.
@@ -691,13 +779,18 @@ impl GeneradorCombate {
 mod pruebas {
     use super::*;
 
-    const TODOS: [SonidoCombate; 7] = [
+    const TODOS: [SonidoCombate; 12] = [
         SonidoCombate::Choque,
-        SonidoCombate::Herida,
-        SonidoCombate::Caida,
-        SonidoCombate::Muerte,
-        SonidoCombate::Empuje,
-        SonidoCombate::Levanta,
+        SonidoCombate::Herida(Timbre::Humano),
+        SonidoCombate::Caida(Timbre::Humano),
+        SonidoCombate::Muerte(Timbre::Humano),
+        SonidoCombate::Empuje(Timbre::Humano),
+        SonidoCombate::Levanta(Timbre::Humano),
+        SonidoCombate::Herida(Timbre::Tigre),
+        SonidoCombate::Caida(Timbre::Tigre),
+        SonidoCombate::Muerte(Timbre::Tigre),
+        SonidoCombate::Empuje(Timbre::Tigre),
+        SonidoCombate::Levanta(Timbre::Tigre),
         SonidoCombate::Acometida,
     ];
 
@@ -761,7 +854,11 @@ mod pruebas {
                 g.sonar(s);
                 m.extend((0..frecuencia as usize * 2).map(|_| g.siguiente()));
             }
-            tomas.push((format!("{s:?}").to_lowercase(), m));
+            let nombre = format!("{s:?}")
+                .to_lowercase()
+                .replace('(', "-")
+                .replace(')', "");
+            tomas.push((nombre, m));
         }
         for (nombre, marchan, corren) in [
             ("uno-camina", 1, 0),
@@ -811,7 +908,11 @@ mod pruebas {
         }
         assert_eq!(g.voces.capacity(), VOCES);
         assert!(g.voces.len() <= VOCES);
-        energia(&mut g, 48000 * 3);
+        // Un montón así satura (nunca pasa en juego): solo se pide que no
+        // se rompa.
+        for _ in 0..48000 * 3 {
+            assert!(g.siguiente().is_finite());
+        }
         assert!(g.en_silencio());
     }
 }

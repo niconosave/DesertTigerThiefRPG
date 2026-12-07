@@ -1,5 +1,7 @@
 use super::*;
-use crate::encuentro::{FichaEncuentro, ObjetivoAtaque, TerrenoEncuentro, VistaEncuentro};
+use crate::encuentro::{
+    FichaEncuentro, ObjetivoAtaque, TerrenoEncuentro, VistaEncuentro, VozFicha,
+};
 use desert_tiger_core::encuentros::{
     Celda, Desenlace, Encuentro, Escenario, ResultadoFicha, Suceso,
 };
@@ -26,6 +28,17 @@ pub(super) struct AtaqueActivo {
     manchas: Vec<crate::encuentro::ManchaVisible>,
     /// Texto del registro de desarrollo aún no entregado a la interfaz.
     registro: String,
+}
+/// La gente tigre tiene su propia garganta.
+fn voz(m: &Mundo, a: IdActor) -> VozFicha {
+    let tigre = m
+        .actor(a)
+        .is_some_and(|a| a.caracteristicas().any(|c| c.como_str() == "hombreTigre"));
+    if tigre {
+        VozFicha::Tigre
+    } else {
+        VozFicha::Humana
+    }
 }
 pub(super) fn cautivo(m: &Mundo, a: IdActor) -> bool {
     m.relaciones()
@@ -160,7 +173,7 @@ fn tiempo_encuentro(pulso: u64) -> Result<desert_tiger_core::TiempoAccion, Strin
             .map_err(|_| "fracción fuera de rango")?,
     })
 }
-fn vista(a: &AtaqueActivo, c: &ContenidoValidado) -> VistaEncuentro {
+fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuentro {
     let m = &a.motor;
     let nombre = |actor| {
         c.presentacion()
@@ -392,6 +405,7 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado) -> VistaEncuentro {
             salio: f.salio,
             transportado: f.transportado_por.is_some(),
             postura: super::encuadre::postura(m, f),
+            voz: voz(mundo, f.actor),
         })
         .collect();
     let detalle = m
@@ -523,7 +537,7 @@ impl Partida {
         if let Some((motor, _)) = &self.eventos.encuentro {
             activo.motor = motor.clone();
         }
-        Some(vista(&activo, &self.contenido))
+        Some(vista(&activo, &self.contenido, &self.mundo))
     }
     pub(super) fn restaurar_encuentro(&mut self) -> Result<(), String> {
         let (motor, _) = self
@@ -534,7 +548,7 @@ impl Partida {
         let activo = self.ataque.as_mut().ok_or("ataque ausente")?;
         activo.motor = motor;
         activo.secuencia = activo.secuencia.checked_add(1).ok_or("secuencia agotada")?;
-        self.vista = VistaSesion::Encuentro(vista(activo, &self.contenido));
+        self.vista = VistaSesion::Encuentro(vista(activo, &self.contenido, &self.mundo));
         Ok(())
     }
     fn publicar_frontera_encuentro(&mut self) -> Result<bool, String> {
@@ -764,7 +778,7 @@ impl Partida {
             fecha: self.mundo.fecha(),
             fraccion: self.resto,
         };
-        self.vista = VistaSesion::Encuentro(vista(&activo, &self.contenido));
+        self.vista = VistaSesion::Encuentro(vista(&activo, &self.contenido, &self.mundo));
         self.ataque = Some(activo);
         Ok(())
     }
@@ -933,7 +947,7 @@ impl Partida {
                     .motor
                     .reconsiderar(matches!(i, IntencionFrontend::RetirarEncuentro { .. }));
             }
-            self.vista = VistaSesion::Encuentro(vista(&nuevo, &self.contenido));
+            self.vista = VistaSesion::Encuentro(vista(&nuevo, &self.contenido, &self.mundo));
             self.ataque = Some(nuevo);
             return Ok(self.vista());
         }
@@ -1082,7 +1096,7 @@ impl Partida {
                 return Ok(self.vista());
             }
         };
-        let mut movimiento = vista(&nuevo, &self.contenido);
+        let mut movimiento = vista(&nuevo, &self.contenido, &self.mundo);
         let mut impacto = movimiento.clone();
         if !movimiento.detalle.is_empty() {
             // La reacción/ataque se ve en el origen; después se muestra el movimiento colectivo.
@@ -1765,6 +1779,28 @@ mod pruebas {
         p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: jefe })
             .unwrap();
         p
+    }
+    #[test]
+    fn la_gente_tigre_tiene_su_propia_voz() {
+        let p = atacar_a_kazir(3);
+        let VistaSesion::Encuentro(v) = p.vista() else {
+            panic!()
+        };
+        let voces: Vec<_> = v
+            .fichas
+            .iter()
+            .map(|f| (f.nombre.as_str(), f.voz))
+            .collect();
+        assert!(
+            voces
+                .iter()
+                .any(|(n, voz)| n.contains("Kazir") && *voz == VozFicha::Tigre),
+            "{voces:?}"
+        );
+        assert!(
+            voces.iter().any(|(_, voz)| *voz == VozFicha::Humana),
+            "{voces:?}"
+        );
     }
     #[test]
     fn la_sangre_vuela_en_el_impacto_y_queda_en_el_piso() {

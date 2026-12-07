@@ -7,7 +7,7 @@ pub use encuentro::{
     EncuadreEncuentro, EscenarioEncuentro, FichaEncuentro, GravedadHerida, ImportanciaEncuadre,
     IndicacionVisible, ManchaVisible, ObjetivoAtaque, ObjetivoObjeto, ObjetoEncuentro,
     ParticipanteEvacuacion, PasoVisible, PosturaFicha, RotuloVisible, TerrenoEncuentro,
-    TipoEncuadre, VistaEncuentro,
+    TipoEncuadre, VistaEncuentro, VozFicha,
 };
 mod eventos;
 pub use eventos::{IdOpcionEvento, IdPresentacionEvento, OpcionEvento, VistaEvento};

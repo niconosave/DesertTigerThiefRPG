@@ -1094,6 +1094,7 @@ mod pruebas {
                 salio: false,
                 transportado: false,
                 postura: PosturaFicha::Firme,
+                voz: Default::default(),
             }],
             texto: "El grupo entra en combate.".into(),
             detalle: vec![],
