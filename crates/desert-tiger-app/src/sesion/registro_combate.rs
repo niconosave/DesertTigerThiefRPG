@@ -454,7 +454,10 @@ pub(super) fn pulso(
         let _ = writeln!(
             s,
             "Encuadre [{:?} · {:?}]: {} (foco {:?})",
-            en.importancia, en.tipo, en.texto, en.foco
+            en.importancia,
+            en.tipo,
+            en.texto(),
+            en.foco
         );
         for r in &en.rotulos {
             let _ = writeln!(

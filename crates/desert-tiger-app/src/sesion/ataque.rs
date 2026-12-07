@@ -988,10 +988,10 @@ impl Partida {
                     .unwrap_or_else(|| "Combatiente".into())
             };
             nuevo.encuadre =
-                super::encuadre::encuadrar(&nuevo.motor, &antes, nuevo.rivales_vistos, &nombre);
+                super::encuadre::encuadrar(&nuevo.motor, nuevo.rivales_vistos, &nombre);
             let previas = std::mem::take(&mut nuevo.efectos);
             nuevo.manchas.extend(super::encuadre::manchas(&previas));
-            nuevo.efectos = super::encuadre::efectos(&nuevo.motor, &antes);
+            nuevo.efectos = super::encuadre::efectos(&nuevo.motor, &antes, &nombre);
             let bloque = super::registro_combate::pulso(
                 &nuevo.motor,
                 &antes,
@@ -1127,7 +1127,7 @@ impl Partida {
             let (golpes, desplazamientos): (Vec<_>, Vec<_>) = movimiento
                 .efectos
                 .drain(..)
-                .partition(|e| matches!(e, crate::encuentro::EfectoVisible::Herida { .. }));
+                .partition(|e| matches!(e.clase, crate::encuentro::ClaseEfecto::Herida { .. }));
             movimiento.manchas.extend(super::encuadre::manchas(&golpes));
             movimiento.efectos = desplazamientos;
             movimiento.anunciado = true;
@@ -1804,7 +1804,7 @@ mod pruebas {
     }
     #[test]
     fn la_sangre_vuela_en_el_impacto_y_queda_en_el_piso() {
-        use crate::encuentro::EfectoVisible;
+        use crate::encuentro::ClaseEfecto;
         let mut p = atacar_a_kazir(3);
         let (mut heridas, mut manchas) = (0, 0);
         for _ in 0..800 {
@@ -1816,14 +1816,20 @@ mod pruebas {
                 break;
             }
             for e in &v.efectos {
-                if let EfectoVisible::Herida { en, sangre, .. } = e {
+                if let ClaseEfecto::Herida {
+                    en, sangre, herido, ..
+                } = e.clase
+                {
+                    // La frase nombra al herido: así se sabe quién es su letra.
+                    let nombre = &v.fichas.iter().find(|f| f.id == herido).unwrap().nombre;
+                    assert!(e.frase.texto.contains(nombre.as_str()), "{e:?}");
                     // La sangre cae donde estaba el herido o al lado.
                     assert!(en.0.abs_diff(sangre.0) <= 1 && en.1.abs_diff(sangre.1) <= 1);
                     // Se ve en el impacto, con el herido todavía ahí.
                     assert!(
                         v.fichas
                             .iter()
-                            .any(|f| (f.x, f.y, f.z) == *en && f.impacto == Some(true)),
+                            .any(|f| (f.x, f.y, f.z) == en && f.impacto == Some(true)),
                         "{e:?}"
                     );
                     heridas += 1;
@@ -1916,7 +1922,7 @@ mod pruebas {
                 panic!()
             };
             if let Some(e) = &v.encuadre {
-                assert!(!e.texto.is_empty());
+                assert!(!e.texto().is_empty());
                 // El foco solo nombra fichas que el grupo ve.
                 assert!(
                     e.foco.iter().all(|id| v.fichas.iter().any(|f| f.id == *id)),

@@ -487,7 +487,7 @@ impl EstadoCampamento {
     }
 }
 
-fn envolver(texto: &str, ancho: usize) -> Vec<String> {
+pub(crate) fn envolver(texto: &str, ancho: usize) -> Vec<String> {
     let mut filas = Vec::new();
     for parrafo in texto.split('\n') {
         let mut fila = String::new();

@@ -443,7 +443,7 @@ impl Interfaz {
     /// mientras el tablero se mueve.
     fn marcar_sonidos(&mut self) {
         use crate::encuentro::Momento;
-        use desert_tiger_app::{EfectoVisible, GravedadHerida, PasoVisible, VozFicha};
+        use desert_tiger_app::{ClaseEfecto, GravedadHerida, PasoVisible, VozFicha};
         let VistaSesion::Encuentro(v) = &self.vista else {
             self.paso_combate = PasoCombate::default();
             self.sonado = None;
@@ -502,16 +502,16 @@ impl Interfaz {
                     Some(VozFicha::Tigre) => Timbre::Tigre,
                     _ => Timbre::Humano,
                 };
-                self.sonidos_combate.push(match *e {
-                    EfectoVisible::Herida {
+                self.sonidos_combate.push(match e.clase {
+                    ClaseEfecto::Herida {
                         herido, gravedad, ..
                     } => match gravedad {
                         GravedadHerida::Herida => SonidoCombate::Herida(timbre(herido)),
                         GravedadHerida::Caida => SonidoCombate::Caida(timbre(herido)),
                         GravedadHerida::Muerte => SonidoCombate::Muerte(timbre(herido)),
                     },
-                    EfectoVisible::Empuje { por, .. } => SonidoCombate::Empuje(timbre(por)),
-                    EfectoVisible::Levanta { por, .. } => SonidoCombate::Levanta(timbre(por)),
+                    ClaseEfecto::Empuje { por, .. } => SonidoCombate::Empuje(timbre(por)),
+                    ClaseEfecto::Levanta { por, .. } => SonidoCombate::Levanta(timbre(por)),
                 });
             }
             self.sonado = Some((clave, Some(etapa)));
@@ -3455,7 +3455,7 @@ mod pruebas {
             .iter()
             .map(|c| c.symbol())
             .collect();
-        assert!(pantalla.contains(encuadre.texto.split(' ').next().unwrap()));
+        assert!(pantalla.contains(encuadre.texto().split(' ').next().unwrap()));
         // Cumplida la pausa, avanza.
         i.avanzar_animacion(pausa);
         assert!(paso(&i) > antes);

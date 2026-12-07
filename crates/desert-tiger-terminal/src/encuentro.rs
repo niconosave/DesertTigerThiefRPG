@@ -1,8 +1,9 @@
 //! Reproducción local de estados ya resueltos; no contiene reglas de combate.
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
-    ClaseIndicacion, EfectoVisible, EscenarioEncuentro, GravedadHerida, IndicacionVisible,
-    ObjetivoAtaque, PosturaFicha, TerrenoEncuentro, TipoEncuadre, VistaEncuentro,
+    ClaseEfecto, ClaseIndicacion, EfectoVisible, EscenarioEncuentro, FraseVisible, GravedadHerida,
+    IndicacionVisible, ObjetivoAtaque, PosturaFicha, TerrenoEncuentro, TipoEncuadre,
+    VistaEncuentro,
 };
 use ratatui::{
     Frame,
@@ -199,21 +200,29 @@ pub(crate) fn pausa_encuadre(v: &VistaEncuentro, intervalo: Duration) -> Duratio
     escalar(Duration::from_millis(anuncio(v) + focos), intervalo)
 }
 
-/// Pausa del anuncio del encuadre, en milisegundos a velocidad normal.
+/// Pausa del anuncio del encuadre, en milisegundos a velocidad normal: la de
+/// su tipo y el tiempo de leer lo que explica.
 fn anuncio(v: &VistaEncuentro) -> u64 {
-    if v.anunciado {
+    let Some(e) = v.encuadre.as_ref().filter(|_| !v.anunciado) else {
+        return 0;
+    };
+    let base = match e.tipo {
+        TipoEncuadre::Comportamiento
+        | TipoEncuadre::Respuesta
+        | TipoEncuadre::Alerta
+        | TipoEncuadre::Situacion => 1600,
+        TipoEncuadre::Desenlace | TipoEncuadre::Quiebre => 900,
+        _ => 0,
+    };
+    base + e.frases.iter().map(|f| lectura(&f.texto)).sum::<u64>()
+}
+
+/// Lo que se alarga una pausa para leer una frase, a velocidad normal.
+fn lectura(texto: &str) -> u64 {
+    if texto.is_empty() {
         return 0;
     }
-    match v.encuadre.as_ref().map(|e| e.tipo) {
-        Some(
-            TipoEncuadre::Comportamiento
-            | TipoEncuadre::Respuesta
-            | TipoEncuadre::Alerta
-            | TipoEncuadre::Situacion,
-        ) => 1600,
-        Some(TipoEncuadre::Desenlace | TipoEncuadre::Quiebre) => 900,
-        _ => 0,
-    }
+    (300 + 15 * texto.chars().count() as u64).min(1500)
 }
 
 /// Animación de un efecto, en tres fotogramas, a velocidad normal.
@@ -221,10 +230,11 @@ const ANIMACION_EFECTO: u64 = 900;
 
 /// Foco de cada efecto: su animación y un momento para mirarlo.
 fn foco_efecto(e: &EfectoVisible) -> u64 {
-    match e {
-        EfectoVisible::Herida { .. } => ANIMACION_EFECTO + 500,
-        EfectoVisible::Empuje { .. } | EfectoVisible::Levanta { .. } => ANIMACION_EFECTO + 200,
-    }
+    let mirar = match e.clase {
+        ClaseEfecto::Herida { .. } => 500,
+        ClaseEfecto::Empuje { .. } | ClaseEfecto::Levanta { .. } => 200,
+    };
+    ANIMACION_EFECTO + mirar + lectura(&e.frase.texto)
 }
 
 /// Momento del pulso tras `transcurrido` desde que llegó la vista.
@@ -255,6 +265,86 @@ pub(crate) fn paso_efecto(intervalo: Duration) -> Duration {
 
 fn escalar(base: Duration, intervalo: Duration) -> Duration {
     base.mul_f64(intervalo.as_secs_f64() / INTERVALO_BASE.as_secs_f64())
+}
+
+/// Ancho máximo del texto que explica lo que pasa.
+const ANCHO_EXPLICACION: u16 = 44;
+
+/// Escribe las frases en la primera franja libre debajo de `puntos` (las
+/// fichas en pantalla), o encima si abajo no hay; sin puntos, al pie del
+/// tablero. `filas` es el rango de filas del tablero y `ocupadas`, lo que no
+/// se puede tapar.
+fn dibujar_explicacion(
+    frame: &mut Frame<'_>,
+    frases: &[&FraseVisible],
+    puntos: &[(u16, u16)],
+    filas: (u16, u16),
+    ocupadas: &std::collections::BTreeSet<(u16, u16)>,
+) {
+    let a = frame.area();
+    let ancho = ANCHO_EXPLICACION.min(a.width.saturating_sub(4)).max(8);
+    let lineas: Vec<(String, Color)> = frases
+        .iter()
+        .flat_map(|f| {
+            let color = match f.aliado {
+                Some(true) => Color::LightCyan,
+                Some(false) => Color::LightYellow,
+                None => Color::White,
+            };
+            crate::campamento::envolver(&f.texto, usize::from(ancho - 2))
+                .into_iter()
+                .map(move |l| (l, color))
+        })
+        .filter(|(l, _)| !l.trim().is_empty())
+        .collect();
+    let Some(largo) = lineas
+        .iter()
+        .map(|(l, _)| l.chars().count() as u16 + 2)
+        .max()
+    else {
+        return;
+    };
+    let n = lineas.len() as u16;
+    let (arriba, abajo) = filas;
+    let centro = match (
+        puntos.iter().map(|p| p.0).min(),
+        puntos.iter().map(|p| p.0).max(),
+    ) {
+        (Some(x0), Some(x1)) => (x0 + x1) / 2 + 1,
+        _ => a.width / 2,
+    };
+    let x0 = centro
+        .saturating_sub(largo / 2)
+        .min(a.width.saturating_sub(largo + 1))
+        .max(1);
+    let libre = |fila: u16| {
+        fila >= arriba
+            && fila + n <= abajo
+            && (fila..fila + n).all(|y| (x0..x0 + largo).all(|x| !ocupadas.contains(&(x, y))))
+    };
+    let (y0, y1) = match (
+        puntos.iter().map(|p| p.1).min(),
+        puntos.iter().map(|p| p.1).max(),
+    ) {
+        (Some(y0), Some(y1)) => (y0, y1),
+        _ => (abajo, abajo),
+    };
+    let fila = (y1 + 1..abajo)
+        .find(|&f| libre(f))
+        .or_else(|| (arriba..y0.saturating_sub(n)).rev().find(|&f| libre(f)))
+        .unwrap_or_else(|| (y1 + 1).min(abajo.saturating_sub(n)).max(arriba));
+    for (k, (linea, color)) in lineas.into_iter().enumerate() {
+        let y = fila + k as u16;
+        if y >= a.height {
+            break;
+        }
+        let area = Rect::new(x0, y, largo.min(a.width.saturating_sub(x0)), 1);
+        frame.render_widget(Clear, area);
+        frame.render_widget(
+            Paragraph::new(format!(" {linea} ")).style(Style::default().fg(color).bg(Color::Reset)),
+            area,
+        );
+    }
 }
 
 /// Punta de flecha en la dirección del paso.
@@ -678,12 +768,12 @@ pub(crate) fn dibujar_con(
         .enumerate()
         .filter(|(k, _)| *k < pasados || en_curso == Some((*k, 2)));
     for (_, e) in caidos {
-        if let EfectoVisible::Herida {
+        if let ClaseEfecto::Herida {
             en,
             sangre,
             gravedad,
             ..
-        } = *e
+        } = e.clase
         {
             manchas.push((sangre, false));
             if gravedad != GravedadHerida::Herida {
@@ -721,8 +811,8 @@ pub(crate) fn dibujar_con(
                     .add_modifier(Modifier::BOLD),
             );
         }
-        match *e {
-            EfectoVisible::Herida { en, sangre, .. } => match fotograma {
+        match e.clase {
+            ClaseEfecto::Herida { en, sangre, .. } => match fotograma {
                 0 => {
                     if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
                         if let Some(c) = frame.buffer_mut().cell_mut((sx, sy)) {
@@ -757,7 +847,7 @@ pub(crate) fn dibujar_con(
                 }
                 _ => {}
             },
-            EfectoVisible::Empuje { desde, hasta, .. } => {
+            ClaseEfecto::Empuje { desde, hasta, .. } => {
                 if let Some((sx, sy)) = en_pantalla(desde.0, desde.1, desde.2) {
                     let paso = (
                         i32::from(hasta.0) - i32::from(desde.0),
@@ -777,7 +867,7 @@ pub(crate) fn dibujar_con(
                     }
                 }
             }
-            EfectoVisible::Levanta { en, .. } => {
+            ClaseEfecto::Levanta { en, .. } => {
                 if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
                     if let Some(c) = frame.buffer_mut().cell_mut((sx + 1, sy)) {
                         c.set_symbol("+").set_style(
@@ -931,10 +1021,52 @@ pub(crate) fn dibujar_con(
         }
     }
     let pie = 2 + alto;
-    let texto = match &v.encuadre {
-        Some(e) if !v.finalizado => format!("{} {}", e.texto, v.texto),
-        _ => v.texto.clone(),
+    // Lo que pasa, debajo de quienes lo protagonizan: en el foco de un efecto,
+    // su frase; en el anuncio, las del encuadre. Sin fondo y en el color de
+    // cada bando, para leerlo con calma sin competir con los rótulos.
+    let explicacion: Option<(Vec<&FraseVisible>, Vec<usize>)> = match presentacion.momento {
+        Momento::Efecto { indice, .. } => v.efectos.get(indice).map(|e| {
+            let (sufre, causa) = e.protagonistas();
+            (
+                vec![&e.frase],
+                std::iter::once(sufre).chain(causa).collect(),
+            )
+        }),
+        _ if anuncio && !v.finalizado => v
+            .encuadre
+            .as_ref()
+            .map(|e| (e.frases.iter().collect(), e.foco.clone())),
+        _ => None,
     };
+    if let Some((frases, ids)) = explicacion {
+        let puntos: Vec<(u16, u16)> = v
+            .fichas
+            .iter()
+            .filter(|f| ids.contains(&f.id))
+            .filter_map(|f| en_pantalla(f.x, f.y, f.z))
+            .collect();
+        // Ni las fichas (con la columna de su marca) ni los rótulos y
+        // carteles se tapan.
+        let mut ocupadas: std::collections::BTreeSet<(u16, u16)> = propietarios
+            .iter()
+            .filter(|(_, (_, id))| id.is_some())
+            .flat_map(|(&(x, y), _)| [(x, y), (x + 1, y)])
+            .collect();
+        let b = frame.buffer_mut();
+        for y in b.area.top()..b.area.bottom() {
+            for x in b.area.left()..b.area.right() {
+                if matches!(
+                    b[(x, y)].bg,
+                    Color::LightCyan | Color::LightYellow | Color::LightGreen
+                ) {
+                    ocupadas.insert((x, y));
+                }
+            }
+        }
+        dibujar_explicacion(frame, &frases, &puntos, (2, pie), &ocupadas);
+    }
+    // Abajo queda solo el objetivo: lo que pasa se lee junto a la acción.
+    let texto = v.texto.clone();
     frame.render_widget(
         Paragraph::new(if v.evacuacion_pendiente.is_empty() { texto } else {
                 format!("No se pudo evacuar a: {}. Enter: continuar el auxilio. A: confirmar que quedan atrás.", v.evacuacion_pendiente.iter().map(|p| format!("{} ({})", p.nombre, p.motivo)).collect::<Vec<_>>().join(", "))
@@ -1127,7 +1259,7 @@ mod pruebas {
             tipo,
             importancia: ImportanciaEncuadre::Alta,
             foco: vec![0],
-            texto: "Prueba carga.".into(),
+            frases: vec![frase(Some(true), "Prueba carga.")],
             rotulos: vec![RotuloVisible {
                 aliado: true,
                 texto: "¡Carga!".into(),
@@ -1140,11 +1272,11 @@ mod pruebas {
                 ruta: vec![(4, 4, 1), (5, 4, 1), (6, 4, 1), (7, 4, 1)],
             }],
         };
-        // Los choques no detienen el tablero; decidir sí.
-        v.encuadre = Some(encuadre(TipoEncuadre::Choque));
-        assert_eq!(pausa_encuadre(&v, INTERVALO_BASE), Duration::ZERO);
+        // Una duda solo se detiene a que se lea; decidir, más.
+        v.encuadre = Some(encuadre(TipoEncuadre::Duda));
+        let duda = pausa_encuadre(&v, INTERVALO_BASE);
         v.encuadre = Some(encuadre(TipoEncuadre::Comportamiento));
-        assert!(pausa_encuadre(&v, INTERVALO_BASE) > Duration::ZERO);
+        assert!(Duration::ZERO < duda && duda < pausa_encuadre(&v, INTERVALO_BASE));
         let mut terminal =
             ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 30)).unwrap();
         terminal
@@ -1225,9 +1357,15 @@ mod pruebas {
             })
             .collect()
     }
+    fn frase(aliado: Option<bool>, texto: &str) -> FraseVisible {
+        FraseVisible {
+            aliado,
+            texto: texto.into(),
+        }
+    }
     /// Vista de prueba con un rival en (3,4) que hiere a la ficha de (4,4).
     fn herida() -> VistaEncuentro {
-        use desert_tiger_app::{EfectoVisible, GravedadHerida};
+        use desert_tiger_app::GravedadHerida;
         let mut v = fixture();
         v.fichas.push(FichaEncuentro {
             id: 1,
@@ -1238,12 +1376,15 @@ mod pruebas {
             golpes: 0,
             ..v.fichas[0].clone()
         });
-        v.efectos = vec![EfectoVisible::Herida {
-            herido: 0,
-            atacante: Some(1),
-            en: (4, 4, 1),
-            sangre: (5, 4, 1),
-            gravedad: GravedadHerida::Herida,
+        v.efectos = vec![EfectoVisible {
+            clase: ClaseEfecto::Herida {
+                herido: 0,
+                atacante: Some(1),
+                en: (4, 4, 1),
+                sangre: (5, 4, 1),
+                gravedad: GravedadHerida::Herida,
+            },
+            frase: frase(Some(false), "Rival hiere a Kazir."),
         }];
         v
     }
@@ -1290,18 +1431,21 @@ mod pruebas {
     fn primero_el_anuncio_y_despues_cada_efecto_en_su_foco() {
         use desert_tiger_app::{EncuadreEncuentro, ImportanciaEncuadre, RotuloVisible};
         let mut v = herida();
-        let segundo = desert_tiger_app::EfectoVisible::Empuje {
-            empujado: 0,
-            por: 1,
-            desde: (4, 4, 1),
-            hasta: (5, 4, 1),
+        let segundo = EfectoVisible {
+            clase: ClaseEfecto::Empuje {
+                empujado: 0,
+                por: 1,
+                desde: (4, 4, 1),
+                hasta: (5, 4, 1),
+            },
+            frase: frase(Some(false), "Rival hace ceder a Kazir."),
         };
         v.efectos.push(segundo);
         v.encuadre = Some(EncuadreEncuentro {
             tipo: TipoEncuadre::Comportamiento,
             importancia: ImportanciaEncuadre::Alta,
             foco: vec![1],
-            texto: "Acometen.".into(),
+            frases: vec![frase(Some(false), "Acometen.")],
             rotulos: vec![RotuloVisible {
                 aliado: false,
                 texto: "¡Acometen!".into(),
@@ -1313,13 +1457,16 @@ mod pruebas {
         });
         let ms = Duration::from_millis;
         let i = INTERVALO_BASE;
+        // Leer alarga un poco cada pausa.
+        let (anunciar, herir) = (anuncio(&v), foco_efecto(&v.efectos[0]));
+        assert!(anunciar > 1600 && herir > ANIMACION_EFECTO + 500);
         assert_eq!(momento(&v, ms(0), i), Momento::Encuadre);
         assert!(matches!(
-            momento(&v, ms(1700), i),
+            momento(&v, ms(anunciar + 100), i),
             Momento::Efecto { indice: 0, .. }
         ));
         assert!(matches!(
-            momento(&v, ms(1600 + 1400 + 100), i),
+            momento(&v, ms(anunciar + herir + 100), i),
             Momento::Efecto { indice: 1, .. }
         ));
         assert_eq!(momento(&v, pausa_encuadre(&v, i), i), Momento::Resto);
@@ -1337,6 +1484,16 @@ mod pruebas {
         // El anuncio no lleva efectos encima.
         let anuncio = pantalla_con(&v, Momento::Encuadre);
         assert!(texto(&anuncio).contains("¡Acometen!"));
+        // Lo que explica va junto a la acción, sin fondo y en el color del
+        // bando; abajo queda solo el objetivo.
+        assert!(texto(&anuncio).contains("Acometen. "));
+        assert_eq!(
+            contar(&anuncio, &|c| c.0 == "."
+                && c.1 == Color::LightYellow
+                && c.2 == Color::Reset),
+            1
+        );
+        assert!(!texto(&pantalla_con(&v, Momento::Resto)).contains("Acometen. "));
         assert_eq!(contar(&anuncio, &|c| c.2 == Color::Red || c.0 == ","), 0);
         // El foco de la herida no lleva el rótulo del anuncio.
         let foco = pantalla_con(
@@ -1347,6 +1504,7 @@ mod pruebas {
             },
         );
         assert!(!texto(&foco).contains("¡Acometen!"));
+        assert!(texto(&foco).contains("Rival hiere a Kazir."));
         assert_eq!(contar(&foco, &|c| c.2 == Color::Red), 1);
         // En el foco del empuje, la sangre de la herida ya está en el piso.
         let empuje = pantalla_con(
@@ -1362,11 +1520,14 @@ mod pruebas {
     #[test]
     fn levantar_a_un_caido_se_anuncia() {
         let mut v = fixture();
-        v.efectos = vec![desert_tiger_app::EfectoVisible::Levanta {
-            por: 0,
-            caido: 1,
-            en: (4, 4, 1),
-            aliado: true,
+        v.efectos = vec![EfectoVisible {
+            clase: ClaseEfecto::Levanta {
+                por: 0,
+                caido: 1,
+                en: (4, 4, 1),
+                aliado: true,
+            },
+            frase: frase(Some(true), "Kazir levanta a Nadin."),
         }];
         let texto: String = pantalla_con(
             &v,
@@ -1395,7 +1556,7 @@ mod pruebas {
             tipo: TipoEncuadre::Comportamiento,
             importancia: ImportanciaEncuadre::Alta,
             foco: vec![0],
-            texto: "Juntos.".into(),
+            frases: vec![frase(Some(true), "Juntos.")],
             rotulos: vec![RotuloVisible {
                 aliado: true,
                 texto: "¡Juntos!".into(),

@@ -225,10 +225,8 @@ pub enum TipoEncuadre {
     Comportamiento,
     Respuesta,
     Tension,
-    Choque,
     Desenlace,
     Duda,
-    Caida,
     Quiebre,
     /// Un bando ve venir al rival.
     Alerta,
@@ -271,11 +269,24 @@ pub enum GravedadHerida {
     Caida,
     Muerte,
 }
-/// Efecto breve sobre el tablero. Cada uno tiene su propio momento de foco,
-/// después del encuadre del pulso. Las fichas se identifican como en
+/// Frase que explica lo que pasa, del bando de quien la protagoniza (`None`
+/// si no es de ninguno en particular).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FraseVisible {
+    pub aliado: Option<bool>,
+    pub texto: String,
+}
+/// Efecto breve sobre el tablero, con la frase que lo cuenta. Cada uno tiene
+/// su propio momento de foco, después del encuadre del pulso.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EfectoVisible {
+    pub clase: ClaseEfecto,
+    pub frase: FraseVisible,
+}
+/// Qué muestra un efecto. Las fichas se identifican como en
 /// `FichaEncuentro::id`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum EfectoVisible {
+pub enum ClaseEfecto {
     /// Golpe que hiere: destello en `en` y la sangre que salta hasta
     /// `sangre` y queda en el piso.
     Herida {
@@ -303,12 +314,12 @@ pub enum EfectoVisible {
 impl EfectoVisible {
     /// Quien lo sufre o lo recibe y quien lo causa.
     pub fn protagonistas(&self) -> (usize, Option<usize>) {
-        match *self {
-            Self::Herida {
+        match self.clase {
+            ClaseEfecto::Herida {
                 herido, atacante, ..
             } => (herido, atacante),
-            Self::Empuje { empujado, por, .. } => (empujado, Some(por)),
-            Self::Levanta { caido, por, .. } => (caido, Some(por)),
+            ClaseEfecto::Empuje { empujado, por, .. } => (empujado, Some(por)),
+            ClaseEfecto::Levanta { caido, por, .. } => (caido, Some(por)),
         }
     }
 }
@@ -325,9 +336,20 @@ pub struct EncuadreEncuentro {
     pub importancia: ImportanciaEncuadre,
     /// Identidades de las fichas en foco, como en `FichaEncuentro::id`.
     pub foco: Vec<usize>,
-    pub texto: String,
+    /// Lo que pasa, frase por frase, cada una del bando que la protagoniza.
+    pub frases: Vec<FraseVisible>,
     pub rotulos: Vec<RotuloVisible>,
     pub indicaciones: Vec<IndicacionVisible>,
+}
+impl EncuadreEncuentro {
+    /// Las frases seguidas, como se leen.
+    pub fn texto(&self) -> String {
+        self.frases
+            .iter()
+            .map(|f| f.texto.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
 }
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum PosturaFicha {

@@ -1,9 +1,9 @@
 //! Encuadres del combate táctico: de los sucesos del pulso se elige un solo
 //! momento, el más importante, y se redacta con los nombres de los Actores.
 use crate::encuentro::{
-    CasillaPeligroVisible, ClaseIndicacion, ComportamientoVisible, EfectoVisible,
-    EncuadreEncuentro, GravedadHerida, ImportanciaEncuadre, IndicacionVisible, ManchaVisible,
-    PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
+    CasillaPeligroVisible, ClaseEfecto, ClaseIndicacion, ComportamientoVisible, EfectoVisible,
+    EncuadreEncuentro, FraseVisible, GravedadHerida, ImportanciaEncuadre, IndicacionVisible,
+    ManchaVisible, PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
 };
 use desert_tiger_core::IdActor;
 use desert_tiger_core::encuentros::{
@@ -19,10 +19,18 @@ use desert_tiger_core::encuentros::{
 ///   a la casilla vecina si se puede pisar, o cae a sus pies.
 /// - Quien cede terreno deja la marca del empuje.
 /// - Quien levanta a un compañero caído lo muestra.
-pub(super) fn efectos(m: &Encuentro, antes: &[Ficha]) -> Vec<EfectoVisible> {
+///
+/// Cada uno lleva la frase que lo cuenta, con los nombres: así se sabe quién
+/// es cada letra.
+pub(super) fn efectos(
+    m: &Encuentro,
+    antes: &[Ficha],
+    nombre: &dyn Fn(IdActor) -> String,
+) -> Vec<EfectoVisible> {
     if m.perfil != PerfilCombate::Tactico {
         return vec![];
     }
+    let r = Redactor { m, nombre };
     let previa = |id: IdFicha| antes.iter().find(|f| f.id == id);
     let mut v = vec![];
     for f in &m.fichas {
@@ -59,14 +67,17 @@ pub(super) fn efectos(m: &Encuentro, antes: &[Ficha]) -> Vec<EfectoVisible> {
                 })
             })
             .unwrap_or(en);
-        v.push(EfectoVisible::Herida {
-            herido: usize::from(f.id.0),
-            atacante: golpe
-                .filter(|x| m.ficha(x.id).is_some_and(|x| m.ficha_observable(x)))
-                .map(|x| usize::from(x.id.0)),
-            en: coordenadas(en),
-            sangre: coordenadas(sangre),
-            gravedad,
+        let atacante = golpe.filter(|x| m.ficha(x.id).is_some_and(|x| m.ficha_observable(x)));
+        let frase = r.herida(f, atacante, gravedad, v.len());
+        v.push(EfectoVisible {
+            clase: ClaseEfecto::Herida {
+                herido: usize::from(f.id.0),
+                atacante: atacante.map(|x| usize::from(x.id.0)),
+                en: coordenadas(en),
+                sangre: coordenadas(sangre),
+                gravedad,
+            },
+            frase,
         });
     }
     for s in &m.sucesos {
@@ -77,20 +88,46 @@ pub(super) fn efectos(m: &Encuentro, antes: &[Ficha]) -> Vec<EfectoVisible> {
                 desde,
                 hasta,
             } if m.ficha(*ficha).is_some_and(|f| m.ficha_observable(f)) => {
-                v.push(EfectoVisible::Empuje {
-                    empujado: usize::from(ficha.0),
-                    por: usize::from(por.0),
-                    desde: coordenadas(*desde),
-                    hasta: coordenadas(*hasta),
+                let (x, y) = (r.nombre_de(*ficha), r.nombre_de(*por));
+                let frase = r.frase(
+                    m.ficha(*por).map(|f| f.aliado),
+                    v.len(),
+                    &[
+                        format!("{x} retrocede ante {y}."),
+                        format!("{y} hace ceder a {x}."),
+                        format!("{x} pierde terreno frente a {y}."),
+                    ],
+                );
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Empuje {
+                        empujado: usize::from(ficha.0),
+                        por: usize::from(por.0),
+                        desde: coordenadas(*desde),
+                        hasta: coordenadas(*hasta),
+                    },
+                    frase,
                 });
             }
             Suceso::Recogido { ficha, por } => {
                 if let Some(f) = m.ficha(*por).filter(|f| m.ficha_observable(f)) {
-                    v.push(EfectoVisible::Levanta {
-                        por: usize::from(por.0),
-                        caido: usize::from(ficha.0),
-                        en: coordenadas(f.posicion),
-                        aliado: f.aliado,
+                    let (y, c) = (r.nombre_de(*por), r.nombre_de(*ficha));
+                    let frase = r.frase(
+                        Some(f.aliado),
+                        v.len(),
+                        &[
+                            format!("{y} levanta a {c} del suelo."),
+                            format!("{y} carga con {c}."),
+                            format!("{y} no deja a {c} en el suelo."),
+                        ],
+                    );
+                    v.push(EfectoVisible {
+                        clase: ClaseEfecto::Levanta {
+                            por: usize::from(por.0),
+                            caido: usize::from(ficha.0),
+                            en: coordenadas(f.posicion),
+                            aliado: f.aliado,
+                        },
+                        frase,
                     });
                 }
             }
@@ -105,12 +142,12 @@ pub(super) fn efectos(m: &Encuentro, antes: &[Ficha]) -> Vec<EfectoVisible> {
 pub(super) fn manchas(efectos: &[EfectoVisible]) -> Vec<ManchaVisible> {
     let mut v = vec![];
     for e in efectos {
-        if let EfectoVisible::Herida {
+        if let ClaseEfecto::Herida {
             en,
             sangre,
             gravedad,
             ..
-        } = *e
+        } = e.clase
         {
             v.push(ManchaVisible {
                 en: sangre,
@@ -127,11 +164,11 @@ pub(super) fn manchas(efectos: &[EfectoVisible]) -> Vec<ManchaVisible> {
     v
 }
 
-/// Elige el encuadre del último pulso. `antes` es la instantánea previa al
-/// pulso; `rivales_vistos` indica si el grupo ya había visto rivales.
+/// Elige el encuadre del último pulso; `rivales_vistos` indica si el grupo
+/// ya había visto rivales. Heridas, caídas y empujes no se encuadran: cada
+/// uno tiene su efecto, con su foco y su frase.
 pub(super) fn encuadrar(
     m: &Encuentro,
-    antes: &[Ficha],
     rivales_vistos: bool,
     nombre: &dyn Fn(IdActor) -> String,
 ) -> Option<EncuadreEncuentro> {
@@ -155,6 +192,7 @@ pub(super) fn encuadrar(
         candidatos.push(r.encuadre(
             TipoEncuadre::Situacion,
             ImportanciaEncuadre::Alta,
+            Some(true),
             foco,
             &[
                 format!("{quien} divisa a los defensores."),
@@ -166,27 +204,6 @@ pub(super) fn encuadrar(
     for s in &m.sucesos {
         if let Some(e) = r.suceso(s) {
             candidatos.push(e);
-        }
-    }
-    // Caídas: fichas que quedaron incapacitadas o murieron en el pulso.
-    for (a, f) in antes.iter().zip(&m.fichas) {
-        if a.golpes < 2 && f.golpes >= 2 && !f.cautivo && m.ficha_observable(f) {
-            let x = r.nombre_de(f.id);
-            let variantes = if f.golpes >= 3 {
-                vec![format!("{x} muere."), format!("{x} cae y ya no se mueve.")]
-            } else {
-                vec![
-                    format!("{x} cae."),
-                    format!("{x} se desploma."),
-                    format!("{x} queda en el suelo."),
-                ]
-            };
-            candidatos.push(r.encuadre(
-                TipoEncuadre::Caida,
-                ImportanciaEncuadre::Alta,
-                vec![usize::from(f.id.0)],
-                &variantes,
-            ));
         }
     }
     // Un episodio: quien decide y quien responde se muestran juntos, después
@@ -237,7 +254,7 @@ fn unir_episodio(candidatos: Vec<EncuadreEncuentro>) -> EncuadreEncuentro {
         tipo,
         importancia: ImportanciaEncuadre::Alta,
         foco: vec![],
-        texto: String::new(),
+        frases: vec![],
         rotulos: vec![],
         indicaciones: vec![],
     };
@@ -248,10 +265,7 @@ fn unir_episodio(candidatos: Vec<EncuadreEncuentro>) -> EncuadreEncuentro {
                 unido.foco.push(id);
             }
         }
-        if !unido.texto.is_empty() {
-            unido.texto.push(' ');
-        }
-        unido.texto.push_str(&c.texto);
+        unido.frases.extend(c.frases);
         unido.rotulos.extend(c.rotulos);
         unido.indicaciones.extend(c.indicaciones);
     }
@@ -464,23 +478,73 @@ impl Redactor<'_> {
             .map(|id| self.nombre_de(id))
             .unwrap_or_else(|| self.sujeto(aliado))
     }
+    /// Una de las variantes, elegida por el pulso; `orden` separa las de un
+    /// mismo pulso para que no digan todas lo mismo.
+    fn frase(&self, aliado: Option<bool>, orden: usize, variantes: &[String]) -> FraseVisible {
+        let n = variantes.len().max(1) as u64;
+        let texto = variantes
+            .get(((self.m.pulso + orden as u64) % n) as usize)
+            .cloned()
+            .unwrap_or_default();
+        FraseVisible { aliado, texto }
+    }
+    /// La herida, la caída o la muerte, contada desde quien golpea si se lo
+    /// ve y si no desde quien la sufre.
+    fn herida(
+        &self,
+        f: &Ficha,
+        atacante: Option<&Ficha>,
+        gravedad: GravedadHerida,
+        orden: usize,
+    ) -> FraseVisible {
+        let x = self.nombre_de(f.id);
+        let Some(a) = atacante else {
+            let variantes = match gravedad {
+                GravedadHerida::Herida => {
+                    vec![format!("{x} recibe una herida."), format!("{x} sangra.")]
+                }
+                GravedadHerida::Caida => vec![
+                    format!("{x} cae."),
+                    format!("{x} se desploma."),
+                    format!("{x} queda en el suelo."),
+                ],
+                GravedadHerida::Muerte => {
+                    vec![format!("{x} muere."), format!("{x} cae y ya no se mueve.")]
+                }
+            };
+            return self.frase(Some(f.aliado), orden, &variantes);
+        };
+        let y = self.nombre_de(a.id);
+        let variantes = match gravedad {
+            GravedadHerida::Herida => vec![
+                format!("{y} hiere a {x}."),
+                format!("{x} recibe un golpe de {y}."),
+                format!("{y} encuentra un hueco y {x} sangra."),
+            ],
+            GravedadHerida::Caida => vec![
+                format!("{y} derriba a {x}."),
+                format!("{x} cae bajo el golpe de {y}."),
+            ],
+            GravedadHerida::Muerte => vec![
+                format!("{y} mata a {x}."),
+                format!("{x} cae ante {y} y ya no se mueve."),
+            ],
+        };
+        self.frase(Some(a.aliado), orden, &variantes)
+    }
     fn encuadre(
         &self,
         tipo: TipoEncuadre,
         importancia: ImportanciaEncuadre,
+        aliado: Option<bool>,
         foco: Vec<usize>,
         variantes: &[String],
     ) -> EncuadreEncuentro {
-        let n = variantes.len().max(1) as u64;
-        let texto = variantes
-            .get((self.m.pulso % n) as usize)
-            .cloned()
-            .unwrap_or_default();
         EncuadreEncuentro {
             tipo,
             importancia,
             foco,
-            texto,
+            frases: vec![self.frase(aliado, 0, variantes)],
             rotulos: vec![],
             indicaciones: vec![],
         }
@@ -587,6 +651,7 @@ impl Redactor<'_> {
                         TipoEncuadre::Comportamiento
                     },
                     ImportanciaEncuadre::Alta,
+                    Some(*aliado),
                     foco,
                     &variantes,
                 );
@@ -613,6 +678,7 @@ impl Redactor<'_> {
                 let mut e = self.encuadre(
                     TipoEncuadre::Comportamiento,
                     ImportanciaEncuadre::Alta,
+                    Some(*aliado),
                     self.foco(participantes),
                     &variantes,
                 );
@@ -652,6 +718,7 @@ impl Redactor<'_> {
                 let mut e = self.encuadre(
                     TipoEncuadre::Alerta,
                     ImportanciaEncuadre::Alta,
+                    Some(*aliado),
                     vec![usize::from(ficha.0), usize::from(rival.0)],
                     &variantes,
                 );
@@ -678,40 +745,9 @@ impl Redactor<'_> {
                 Some(self.encuadre(
                     TipoEncuadre::Desenlace,
                     ImportanciaEncuadre::Remate,
+                    Some(*aliado),
                     vec![],
                     &variantes,
-                ))
-            }
-            Suceso::Cede { ficha, por, .. } => {
-                if !self.observable(*ficha) || !self.observable(*por) {
-                    return None;
-                }
-                let (x, y) = (self.nombre_de(*ficha), self.nombre_de(*por));
-                Some(self.encuadre(
-                    TipoEncuadre::Choque,
-                    ImportanciaEncuadre::Media,
-                    vec![usize::from(ficha.0), usize::from(por.0)],
-                    &[
-                        format!("{x} retrocede ante {y}."),
-                        format!("{y} hace ceder a {x}."),
-                        format!("{x} pierde terreno frente a {y}."),
-                    ],
-                ))
-            }
-            Suceso::Herida { atacante, blanco } => {
-                if !self.observable(*atacante) || !self.observable(*blanco) {
-                    return None;
-                }
-                let (x, y) = (self.nombre_de(*blanco), self.nombre_de(*atacante));
-                Some(self.encuadre(
-                    TipoEncuadre::Choque,
-                    ImportanciaEncuadre::Media,
-                    vec![usize::from(blanco.0), usize::from(atacante.0)],
-                    &[
-                        format!("{y} hiere a {x}."),
-                        format!("{x} recibe un golpe de {y}."),
-                        format!("{y} encuentra un hueco y {x} sangra."),
-                    ],
                 ))
             }
             Suceso::Duda { ficha } => {
@@ -722,6 +758,7 @@ impl Redactor<'_> {
                 Some(self.encuadre(
                     TipoEncuadre::Duda,
                     ImportanciaEncuadre::Media,
+                    self.m.ficha(*ficha).map(|f| f.aliado),
                     vec![usize::from(ficha.0)],
                     &[
                         format!("{x} duda."),
@@ -746,6 +783,7 @@ impl Redactor<'_> {
                 Some(self.encuadre(
                     TipoEncuadre::Quiebre,
                     ImportanciaEncuadre::Remate,
+                    Some(*aliado),
                     vec![],
                     &variantes,
                 ))
