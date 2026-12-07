@@ -6,8 +6,8 @@ pub use encuentro::{
     CasillaPeligroVisible, ClaseIndicacion, ComportamientoVisible, EfectoVisible,
     EncuadreEncuentro, EscenarioEncuentro, FichaEncuentro, GravedadHerida, ImportanciaEncuadre,
     IndicacionVisible, ManchaVisible, ObjetivoAtaque, ObjetivoObjeto, ObjetoEncuentro,
-    ParticipanteEvacuacion, PosturaFicha, RotuloVisible, TerrenoEncuentro, TipoEncuadre,
-    VistaEncuentro,
+    ParticipanteEvacuacion, PasoVisible, PosturaFicha, RotuloVisible, TerrenoEncuentro,
+    TipoEncuadre, VistaEncuentro,
 };
 mod eventos;
 pub use eventos::{IdOpcionEvento, IdPresentacionEvento, OpcionEvento, VistaEvento};

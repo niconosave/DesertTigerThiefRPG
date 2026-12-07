@@ -1,9 +1,10 @@
 use super::configuracion::ConfiguracionAudio;
 #[cfg(test)]
 use super::configuracion::ConfiguracionFogataAudio;
-use super::{ambientes::GeneradorAmbientes, fogata::GeneradorFogata};
+use super::{PasoCombate, SonidoCombate};
+use super::{ambientes::GeneradorAmbientes, combate::GeneradorCombate, fogata::GeneradorFogata};
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering},
 };
 
@@ -24,6 +25,9 @@ pub(super) struct Comunicacion {
     pub silencio: Arc<AtomicU8>,
     pub orden_musica: Arc<AtomicU32>,
     pub estado_musica: Arc<AtomicU64>,
+    /// Sonidos de combate pendientes; el hilo de audio los toma sin esperar.
+    pub sonidos: Arc<Mutex<Vec<u8>>>,
+    pub pasos: Arc<AtomicU8>,
 }
 impl Comunicacion {
     pub(super) fn informar_fallo(&self, codigo: u8) {
@@ -39,6 +43,7 @@ pub(super) struct MotorAudio {
     generador: GeneradorFogata,
     ambientes: GeneradorAmbientes,
     musica: ReproductorMusica,
+    combate: GeneradorCombate,
     frecuencia: u32,
     entrada_ms: u32,
     salida_ms: u32,
@@ -60,6 +65,7 @@ impl MotorAudio {
             generador,
             musica,
             ambientes,
+            combate: GeneradorCombate::nuevo(frecuencia, 0x636f6d62617465),
             frecuencia,
             entrada_ms,
             salida_ms,
@@ -88,6 +94,7 @@ impl MotorAudio {
         let cierre = orden == CERRAR;
         if cierre {
             self.musica.cancelar(20);
+            self.combate.callar();
         } else if orden & FOGATA == 0 {
             self.musica.ordenar(0);
         }
@@ -118,6 +125,20 @@ impl MotorAudio {
                 .ordenar(if self.orden & FOGATA != 0 { id } else { 0 });
         }
     }
+    pub(super) fn sonar(&mut self, codigo: u8) {
+        if self.orden != CERRAR
+            && let Some(sonido) = SonidoCombate::desde(codigo)
+        {
+            self.combate.sonar(sonido);
+        }
+    }
+    pub(super) fn pasos(&mut self, codigo: u8) {
+        self.combate.pasos(if self.orden == CERRAR {
+            PasoCombate::default()
+        } else {
+            PasoCombate::desde(codigo)
+        });
+    }
     pub(super) fn estado_musica(&self) -> u64 {
         self.musica.estado()
     }
@@ -135,12 +156,14 @@ impl MotorAudio {
             }
         }
         suma += self.musica.siguiente();
+        suma += self.combate.siguiente();
         0.8 * (suma / 0.8).tanh()
     }
     pub(super) fn en_silencio(&self) -> bool {
         self.fogata.silencio()
             && self.capas.iter().all(Rampa::silencio)
             && self.musica.en_silencio()
+            && self.combate.en_silencio()
     }
 }
 #[cfg(test)]

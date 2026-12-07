@@ -268,6 +268,10 @@ fn sincronizar_audio(
         audio.ajustes_musica(),
     );
     audio.solicitar_musica(interfaz.solicitud_musica());
+    for sonido in interfaz.tomar_sonidos_combate() {
+        audio.sonar(sonido);
+    }
+    audio.pasos(interfaz.paso_combate());
     if let Some(aviso) = audio.tomar_aviso() {
         interfaz.recibir_aviso_audio(aviso);
     }

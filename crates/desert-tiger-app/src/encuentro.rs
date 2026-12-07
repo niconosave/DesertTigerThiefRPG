@@ -332,6 +332,19 @@ pub struct ComportamientoVisible {
     pub aliado: bool,
     pub nombre: String,
     pub fase: String,
+    /// Cómo se mueve el bando, para el sonido de sus pasos.
+    pub paso: PasoVisible,
+}
+/// Cómo se mueve un bando en su comportamiento.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Ord, PartialOrd)]
+pub enum PasoVisible {
+    /// Sin un movimiento de conjunto que se oiga.
+    #[default]
+    Quieto,
+    /// Se reúnen o avanzan en bloque.
+    Marcha,
+    /// Acometen o persiguen.
+    Carrera,
 }
 /// Casilla de la capa de desarrollo de peligro.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

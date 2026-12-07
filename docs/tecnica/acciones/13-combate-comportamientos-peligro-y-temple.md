@@ -1436,3 +1436,45 @@ sonidos y el texto sobre la acción).
   pasados queda en el piso.
 - El anuncio ocurre una vez por pulso: la vista de movimiento que sigue a la
   de impacto lleva `anunciado` y va directo a sus efectos.
+
+## 23. Sonidos del combate (2026-12-06)
+
+Segunda etapa de la presentación dramática. Todo se sintetiza en el momento
+(`terminal/src/audio/combate.rs`), sin archivos de sonido.
+
+- **Voces.** Cada sonido es una suma de voces breves con su envolvente:
+  ruido filtrado (con barrido para el silbido de la hoja), parciales
+  inarmónicos de una barra libre (metal), un seno que baja de tono (golpes
+  sordos) y una garganta (pulsos con aliento y temblor) por tres formantes de
+  una vocal (quejidos). Las voces viven en un depósito de 128 lugares: el
+  hilo de audio nunca reserva memoria.
+- **Sonidos** (`SonidoCombate`): `Choque` (dos hojas, sin herida), `Herida`
+  (corte y quejido), `Caida` (corte, gemido largo y cuerpo que cae),
+  `Muerte` (corte, último aliento y cuerpo), `Empuje` (escudos, gruñido y pies
+  que se arrastran), `Levanta` (esfuerzo y roce de ropa) y `Acometida` (el
+  cuero se tensa y la tropa arranca: pisadas que se apuran, cada una sacudiendo
+  el equipo).
+- **Pasos** (`PasoCombate { marchan, corren }`): se oye a cada ficha que
+  cambió de casilla desde la vista anterior, sea cual sea el motivo (carga,
+  formación, huida, retirada o cualquier otro movimiento); no dependen de un
+  comportamiento. Corre quien huye, quien avanzó más de una casilla y quien va
+  en un bando que acomete o persigue (`ComportamientoVisible::paso`); el resto
+  camina. Al que llevan en brazos no se lo oye: se oye a quien lo carga. Cada
+  uno (`Caminante`, hasta 6, los que corren primero) lleva su compás, parecido
+  pero no igual al de los otros (520–620 ms caminando, 290–340 ms corriendo).
+  La pisada se arma con granos (`Fuente::Granos`, impulsos sueltos): el talón
+  hunde la arena, la planta la hace crujir al rodar y el peso suena sordo;
+  corriendo, hebillas y anillas rebotan tras el golpe. La primera versión, con
+  pisadas sueltas a intervalos al azar y ruido de ataque seco, sonaba a un CD
+  que salta.
+- **Cuándo suenan** (`Interfaz::marcar_sonidos`): la acometida, con la vista
+  en la que un bando empieza a correr; los choques sin herida, al terminar el
+  anuncio; cada efecto, al entrar en su foco. Los pasos se oyen solo mientras
+  el tablero se mueve (no durante anuncios, focos ni pausas). Al omitir el
+  combate (S) no suena nada.
+- **Transporte.** La interfaz encola códigos en un `Mutex<Vec<u8>>`; el hilo
+  de audio los toma con `try_lock` (si está ocupado, en el próximo bloque).
+  Los pasos van en un atómico.
+- Para escuchar cada sonido aparte:
+  `DT_SONIDOS=carpeta cargo test -p desert-tiger-terminal grabar_sonidos_de_combate -- --ignored`
+  graba un WAV por sonido (tres variantes seguidas) y los pasos.

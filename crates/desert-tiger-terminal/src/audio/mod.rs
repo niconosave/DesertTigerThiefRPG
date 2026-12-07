@@ -1,5 +1,7 @@
 #[cfg(feature = "audio")]
 mod ambientes;
+#[cfg(feature = "audio")]
+mod combate;
 mod configuracion;
 #[cfg(feature = "audio")]
 mod dispositivo;
@@ -62,6 +64,76 @@ impl AmbienteSonoro {
             | (u8::from(self.rio) << 3)
             | (u8::from(self.mar) << 4)
             | (u8::from(self.bosque) << 5)
+    }
+}
+
+/// Sonido breve del combate, disparado en su momento de foco.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SonidoCombate {
+    /// Dos hojas que chocan sin herir.
+    Choque,
+    /// Un corte y el quejido del herido.
+    Herida,
+    /// Un corte, el gemido y el cuerpo que cae.
+    Caida,
+    /// Un corte, el último aliento y el cuerpo que cae.
+    Muerte,
+    /// Escudos que chocan, el gruñido y los pies que se arrastran.
+    Empuje,
+    /// El esfuerzo de levantar a un caído.
+    Levanta,
+    /// Cuero y metal: el equipo de muchos que se lanzan a la vez.
+    Acometida,
+}
+
+impl SonidoCombate {
+    #[cfg(feature = "audio")]
+    fn codigo(self) -> u8 {
+        self as u8
+    }
+    #[cfg(feature = "audio")]
+    fn desde(codigo: u8) -> Option<Self> {
+        [
+            Self::Choque,
+            Self::Herida,
+            Self::Caida,
+            Self::Muerte,
+            Self::Empuje,
+            Self::Levanta,
+            Self::Acometida,
+        ]
+        .get(usize::from(codigo))
+        .copied()
+    }
+}
+
+/// Cuántos se mueven en el tablero, caminando o corriendo.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PasoCombate {
+    pub(crate) marchan: u8,
+    pub(crate) corren: u8,
+}
+
+impl PasoCombate {
+    /// Tope de lo que se transmite: más que esto ya suena a tropa.
+    const TOPE: u8 = 7;
+
+    #[cfg_attr(not(feature = "audio"), allow(dead_code))]
+    pub(crate) fn quieto(self) -> bool {
+        self.marchan == 0 && self.corren == 0
+    }
+
+    #[cfg_attr(not(feature = "audio"), allow(dead_code))]
+    fn codigo(self) -> u8 {
+        self.marchan.min(Self::TOPE) | (self.corren.min(Self::TOPE) << 3)
+    }
+
+    #[cfg_attr(not(feature = "audio"), allow(dead_code))]
+    fn desde(codigo: u8) -> Self {
+        Self {
+            marchan: codigo & Self::TOPE,
+            corren: (codigo >> 3) & Self::TOPE,
+        }
     }
 }
 
@@ -206,6 +278,24 @@ impl ControlAudio {
         }
         #[cfg(not(feature = "audio"))]
         let _ = evento;
+    }
+
+    pub(crate) fn sonar(&self, sonido: SonidoCombate) {
+        #[cfg(feature = "audio")]
+        if let Some(salida) = &self.salida {
+            salida.sonar(sonido.codigo());
+        }
+        #[cfg(not(feature = "audio"))]
+        let _ = sonido;
+    }
+
+    pub(crate) fn pasos(&self, paso: PasoCombate) {
+        #[cfg(feature = "audio")]
+        if let Some(salida) = &self.salida {
+            salida.pasos(paso.codigo());
+        }
+        #[cfg(not(feature = "audio"))]
+        let _ = paso;
     }
 
     pub(crate) fn estado_musica(&self) -> Option<crate::musica_campamento::ProgresoMusica> {

@@ -92,6 +92,13 @@ fn escribir<T: SizedSample + FromSample<f32>>(
     let orden = comunicacion.orden.load(Ordering::Acquire);
     motor.ordenar(orden);
     motor.ordenar_musica(comunicacion.orden_musica.load(Ordering::Acquire));
+    motor.pasos(comunicacion.pasos.load(Ordering::Acquire));
+    // Sin esperar: si la interfaz está encolando, se toman en el próximo bloque.
+    if let Ok(mut cola) = comunicacion.sonidos.try_lock() {
+        for codigo in cola.drain(..) {
+            motor.sonar(codigo);
+        }
+    }
     let mut fallo = comunicacion.fallo.load(Ordering::Acquire) != 0;
     for cuadro in datos.chunks_mut(canales) {
         let muestra = if fallo { 0.0 } else { motor.siguiente() };
@@ -168,6 +175,18 @@ impl SalidaAudio {
             _stream: stream,
             comunicacion,
         })
+    }
+
+    pub(super) fn sonar(&self, codigo: u8) {
+        if let Ok(mut cola) = self.comunicacion.sonidos.lock()
+            && cola.len() < 32
+        {
+            cola.push(codigo);
+        }
+    }
+
+    pub(super) fn pasos(&self, codigo: u8) {
+        self.comunicacion.pasos.store(codigo, Ordering::Release);
     }
 
     pub(super) fn ordenar(&self, orden: u8) {

@@ -3,7 +3,7 @@
 use crate::encuentro::{
     CasillaPeligroVisible, ClaseIndicacion, ComportamientoVisible, EfectoVisible,
     EncuadreEncuentro, GravedadHerida, ImportanciaEncuadre, IndicacionVisible, ManchaVisible,
-    PosturaFicha, RotuloVisible, TipoEncuadre,
+    PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
 };
 use desert_tiger_core::IdActor;
 use desert_tiger_core::encuentros::{
@@ -350,10 +350,18 @@ pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisib
                 (TipoComportamiento::PorElJefe, false) => "asaltan",
                 _ => "",
             };
+            let paso = match (b.tipo, tension, etapa) {
+                (_, false, _) => PasoVisible::Quieto,
+                (TipoComportamiento::Cargar, _, Some(EtapaCarga::Acometida))
+                | (TipoComportamiento::Perseguir, _, _) => PasoVisible::Carrera,
+                (TipoComportamiento::Cargar, _, _) => PasoVisible::Marcha,
+                _ => PasoVisible::Quieto,
+            };
             Some(ComportamientoVisible {
                 aliado,
                 nombre: nombre_comportamiento(b.tipo).into(),
                 fase: fase.into(),
+                paso,
             })
         })
         .collect()

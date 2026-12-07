@@ -6,7 +6,7 @@ use std::hash::{Hash, Hasher};
 use std::time::Duration;
 
 use crate::animacion::{PASO_ANIMACION, PASO_FOGATA, RelojVisual};
-use crate::audio::{AmbienteSonoro, AvisoAudio};
+use crate::audio::{AmbienteSonoro, AvisoAudio, PasoCombate, SonidoCombate};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, MouseButton, MouseEvent, MouseEventKind};
 use desert_tiger_app::{
@@ -23,6 +23,7 @@ use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use unicode_width::UnicodeWidthChar;
 
 use crate::recursos::RecursosVisuales;
+
 #[cfg(test)]
 use crate::{dibujo_caracteres::color_retrato, recursos::NEGRO_PURO};
 #[cfg(test)]
@@ -81,6 +82,19 @@ pub(crate) struct Interfaz {
     /// Pausa del encuadre del último pulso, ya escalada por la velocidad.
     pausa_encuadre: Duration,
     capa_peligro: bool,
+    /// Sonidos del combate aún no entregados al audio.
+    sonidos_combate: Vec<SonidoCombate>,
+    /// Pasos que se oyen ahora en el combate.
+    paso_combate: PasoCombate,
+    /// Vista y momento del pulso ya sonados: (encuentro, paso, anunciado) y
+    /// la etapa (0 el anuncio, k+1 el efecto k, `usize::MAX` el resto).
+    sonado: Option<((u64, u64, bool), Option<usize>)>,
+    /// Cómo se movía cada bando (grupo, banda) en la vista anterior.
+    pasos_bandos: [desert_tiger_app::PasoVisible; 2],
+    /// Dónde estaba cada ficha en la vista anterior, para oír a quien se movió.
+    posiciones: Vec<(usize, (u16, u16, u16))>,
+    /// Quienes llegaron caminando o corriendo a la vista actual.
+    andan: PasoCombate,
     /// Carpeta del registro de desarrollo de encuentros; `None` lo desactiva.
     carpeta_registros: Option<std::path::PathBuf>,
     archivos_registro: HashMap<u64, std::path::PathBuf>,
@@ -139,6 +153,12 @@ impl Interfaz {
             intervalo_encuentro: crate::encuentro::INTERVALO_BASE,
             pausa_encuadre: Duration::ZERO,
             capa_peligro: false,
+            sonidos_combate: vec![],
+            paso_combate: PasoCombate::default(),
+            sonado: None,
+            pasos_bandos: Default::default(),
+            posiciones: Vec::new(),
+            andan: PasoCombate::default(),
             carpeta_registros: None,
             archivos_registro: HashMap::new(),
             altura_corte: Cell::new(2),
@@ -414,6 +434,94 @@ impl Interfaz {
         if !self.confirmar_salida {
             self.reloj.avanzar(transcurrido);
         }
+        self.marcar_sonidos();
+    }
+
+    /// Sonidos del combate, cada uno al entrar en su momento: el equipo de
+    /// los que acometen con el anuncio, las hojas que chocan sin herir al
+    /// terminar el anuncio, y cada efecto en su foco. Los pasos se oyen solo
+    /// mientras el tablero se mueve.
+    fn marcar_sonidos(&mut self) {
+        use crate::encuentro::Momento;
+        use desert_tiger_app::{EfectoVisible, GravedadHerida, PasoVisible};
+        let VistaSesion::Encuentro(v) = &self.vista else {
+            self.paso_combate = PasoCombate::default();
+            self.sonado = None;
+            self.pasos_bandos = Default::default();
+            self.posiciones.clear();
+            return;
+        };
+        let detenido = self.pausa_encuentro
+            || self.mostrar_detalle
+            || self.confirmar_salida
+            || v.finalizado
+            || v.pausa_decision;
+        if self.omitir_encuentro {
+            self.paso_combate = PasoCombate::default();
+            return;
+        }
+        let clave = (v.id, v.paso, v.anunciado);
+        if self.sonado.map(|(c, _)| c) != Some(clave) {
+            if self.sonado.is_some_and(|((id, ..), _)| id != v.id) {
+                self.posiciones.clear();
+            }
+            self.sonado = Some((clave, None));
+            for (k, aliado) in [true, false].into_iter().enumerate() {
+                let paso = v
+                    .comportamientos
+                    .iter()
+                    .find(|c| c.aliado == aliado)
+                    .map_or(PasoVisible::Quieto, |c| c.paso);
+                if paso == PasoVisible::Carrera && self.pasos_bandos[k] != PasoVisible::Carrera {
+                    self.sonidos_combate.push(SonidoCombate::Acometida);
+                }
+                self.pasos_bandos[k] = paso;
+            }
+            self.andan = andan(&v.fichas, &self.posiciones, self.pasos_bandos);
+            self.posiciones = v.fichas.iter().map(|f| (f.id, (f.x, f.y, f.z))).collect();
+        }
+        let momento = crate::encuentro::momento(v, self.reloj_encuentro, self.intervalo_encuentro);
+        let etapa = match momento {
+            Momento::Encuadre => 0,
+            Momento::Efecto { indice, .. } => indice + 1,
+            Momento::Resto => usize::MAX,
+        };
+        let anterior = self.sonado.and_then(|(_, e)| e);
+        if anterior != Some(etapa) {
+            if etapa > 0 && anterior.is_none_or(|e| e == 0) {
+                let fallos = v.fichas.iter().filter(|f| f.impacto == Some(false)).count();
+                for _ in 0..fallos.min(3) {
+                    self.sonidos_combate.push(SonidoCombate::Choque);
+                }
+            }
+            if let Momento::Efecto { indice, .. } = momento
+                && let Some(e) = v.efectos.get(indice)
+            {
+                self.sonidos_combate.push(match e {
+                    EfectoVisible::Herida { gravedad, .. } => match gravedad {
+                        GravedadHerida::Herida => SonidoCombate::Herida,
+                        GravedadHerida::Caida => SonidoCombate::Caida,
+                        GravedadHerida::Muerte => SonidoCombate::Muerte,
+                    },
+                    EfectoVisible::Empuje { .. } => SonidoCombate::Empuje,
+                    EfectoVisible::Levanta { .. } => SonidoCombate::Levanta,
+                });
+            }
+            self.sonado = Some((clave, Some(etapa)));
+        }
+        self.paso_combate = if detenido || momento != Momento::Resto {
+            PasoCombate::default()
+        } else {
+            self.andan
+        };
+    }
+
+    pub(crate) fn tomar_sonidos_combate(&mut self) -> Vec<SonidoCombate> {
+        std::mem::take(&mut self.sonidos_combate)
+    }
+
+    pub(crate) fn paso_combate(&self) -> PasoCombate {
+        self.paso_combate
     }
 
     pub(crate) fn espera_animacion(&self, recursos: &RecursosVisuales) -> Duration {
@@ -2667,6 +2775,101 @@ fn poner_celda(frame: &mut Frame<'_>, x: u16, y: u16, caracter: char, estilo: St
     }
 }
 
+/// Quienes cambiaron de casilla desde la vista anterior. Corre quien huye,
+/// quien va en un bando que acomete o persigue, y quien avanzó más de una
+/// casilla; el resto camina. Al que llevan en brazos no se lo oye: se oye a
+/// quien lo carga.
+fn andan(
+    fichas: &[desert_tiger_app::FichaEncuentro],
+    antes: &[(usize, (u16, u16, u16))],
+    bandos: [desert_tiger_app::PasoVisible; 2],
+) -> PasoCombate {
+    use desert_tiger_app::{PasoVisible, PosturaFicha};
+    let mut paso = PasoCombate::default();
+    for f in fichas.iter().filter(|f| !f.transportado && !f.salio) {
+        let Some(&(_, (x, y, z))) = antes.iter().find(|(id, _)| *id == f.id) else {
+            continue;
+        };
+        let distancia = x.abs_diff(f.x).max(y.abs_diff(f.y)).max(z.abs_diff(f.z));
+        if distancia == 0 {
+            continue;
+        }
+        let bando = bandos[usize::from(!f.aliado)];
+        let corre =
+            distancia > 1 || f.postura == PosturaFicha::Huye || bando == PasoVisible::Carrera;
+        let cuenta = if corre {
+            &mut paso.corren
+        } else {
+            &mut paso.marchan
+        };
+        *cuenta = cuenta.saturating_add(1);
+    }
+    paso
+}
+
+#[cfg(test)]
+mod pruebas_pasos {
+    use super::*;
+    use desert_tiger_app::{FichaEncuentro, PasoVisible, PosturaFicha};
+
+    fn ficha(id: usize, x: u16, aliado: bool) -> FichaEncuentro {
+        FichaEncuentro {
+            cautivo: false,
+            rescatado: false,
+            id,
+            impacto: None,
+            nombre: String::new(),
+            x,
+            y: 0,
+            z: 0,
+            aliado,
+            golpes: 0,
+            salio: false,
+            transportado: false,
+            postura: PosturaFicha::Firme,
+        }
+    }
+
+    #[test]
+    fn se_oye_a_cada_uno_que_cambio_de_casilla() {
+        let antes = [
+            (0, (0, 0, 0)),
+            (1, (5, 0, 0)),
+            (2, (9, 0, 0)),
+            (3, (3, 0, 0)),
+        ];
+        let mut huye = ficha(2, 10, false);
+        huye.postura = PosturaFicha::Huye;
+        let mut cargado = ficha(3, 4, true);
+        cargado.transportado = true;
+        let fichas = [
+            ficha(0, 1, true),  // camina una casilla
+            ficha(1, 5, true),  // quieto
+            huye,               // corre: huye
+            cargado,            // lo llevan: se oye a quien lo carga
+            ficha(4, 2, false), // recién aparece: sin posición anterior
+        ];
+        let quietos = [PasoVisible::Quieto; 2];
+        assert_eq!(
+            andan(&fichas, &antes, quietos),
+            PasoCombate {
+                marchan: 1,
+                corren: 1
+            }
+        );
+        // El bando que acomete corre aunque avance una casilla.
+        let acometen = [PasoVisible::Carrera, PasoVisible::Quieto];
+        assert_eq!(
+            andan(&fichas, &antes, acometen),
+            PasoCombate {
+                marchan: 0,
+                corren: 2
+            }
+        );
+        assert!(andan(&fichas, &[], quietos).quieto());
+    }
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
@@ -3265,7 +3468,44 @@ mod pruebas {
         assert_eq!(paso(&i), antes);
         i.manejar_tecla(tecla(KeyCode::Char('T')));
         assert!(!i.capa_peligro);
-        // `S` omite las pausas hasta el final.
+        // Jugando, suenan los golpes cada uno en su foco, y se oyen pasos
+        // mientras el tablero se mueve.
+        i.tomar_sonidos_combate();
+        let mut sonidos = vec![];
+        let mut pasos = BTreeSet::new();
+        for _ in 0..6000 {
+            match &i.vista {
+                VistaSesion::Encuentro(v) if v.finalizado => break,
+                VistaSesion::Encuentro(v) if !v.evacuacion_pendiente.is_empty() => {
+                    i.manejar_tecla(tecla(KeyCode::Char('a')));
+                }
+                VistaSesion::Encuentro(v) if v.empate && v.pausa_decision => {
+                    i.manejar_tecla(tecla(KeyCode::Char('c')));
+                }
+                _ => {}
+            }
+            i.avanzar_animacion(Duration::from_millis(50));
+            sonidos.extend(i.tomar_sonidos_combate());
+            pasos.insert(format!("{:?}", i.paso_combate()));
+            if sonidos.iter().any(|s| {
+                matches!(
+                    s,
+                    SonidoCombate::Herida | SonidoCombate::Caida | SonidoCombate::Muerte
+                )
+            }) && pasos.len() > 1
+            {
+                break;
+            }
+        }
+        assert!(
+            sonidos.iter().any(|s| matches!(
+                s,
+                SonidoCombate::Herida | SonidoCombate::Caida | SonidoCombate::Muerte
+            )),
+            "{sonidos:?}"
+        );
+        assert!(pasos.len() > 1, "nunca se oyeron pasos: {pasos:?}");
+        // `S` omite las pausas hasta el final, en silencio.
         i.manejar_tecla(tecla(KeyCode::Char('s')));
         for _ in 0..2000 {
             match &i.vista {
@@ -3283,6 +3523,8 @@ mod pruebas {
             }
         }
         assert!(matches!(&i.vista, VistaSesion::Encuentro(v) if v.finalizado));
+        assert!(i.tomar_sonidos_combate().is_empty());
+        assert_eq!(i.paso_combate(), PasoCombate::default());
     }
 
     #[test]
