@@ -478,6 +478,8 @@ impl Encuentro {
             memoria_planes: BTreeMap::new(),
             historial_direccion: vec![],
             objetivo: objetivo.map(|_| fichas[grupo.len()].id),
+            // Al atacar a alguien, él manda a los suyos.
+            lider_defensores: objetivo.map(|_| fichas[grupo.len()].id),
             fichas,
             entrada: Posicion { z: 1, x: 2, y: 8 },
             pulso: 0,

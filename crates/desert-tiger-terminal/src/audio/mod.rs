@@ -86,6 +86,9 @@ pub(crate) enum SonidoCombate {
     Levanta(Timbre),
     /// Cuero y metal: el equipo de muchos que se lanzan a la vez.
     Acometida,
+    /// Una hoja que sierra las ataduras, el chasquido de la cuerda y el
+    /// alivio del liberado.
+    Libera(Timbre),
 }
 
 /// Garganta de quien se queja o hace fuerza.
@@ -109,6 +112,7 @@ impl SonidoCombate {
             Self::Empuje(t) => (4, t),
             Self::Levanta(t) => (5, t),
             Self::Acometida => (6, Timbre::Humano),
+            Self::Libera(t) => (7, t),
         };
         clase | if timbre == Timbre::Tigre { 0x80 } else { 0 }
     }
@@ -127,6 +131,7 @@ impl SonidoCombate {
             4 => Self::Empuje(t),
             5 => Self::Levanta(t),
             6 => Self::Acometida,
+            7 => Self::Libera(t),
             _ => return None,
         })
     }

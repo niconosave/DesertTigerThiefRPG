@@ -36,7 +36,9 @@ impl Encuentro {
     pub fn temple(&self, aliado: bool) -> EstadoTemple {
         self.temple.get(&aliado).copied().unwrap_or_default()
     }
-    /// Líder de un bando: el actor jugador para el grupo y el objetivo para los defensores.
+    /// Líder de un bando: el actor jugador para el grupo; para los
+    /// defensores, quien los manda, si lo hay. Sin líder, nada lo protege ni
+    /// se va por él.
     pub fn lider(&self, aliado: bool) -> Option<IdFicha> {
         if aliado {
             self.fichas
@@ -44,7 +46,7 @@ impl Encuentro {
                 .find(|f| f.aliado && !f.cautivo)
                 .map(|f| f.id)
         } else {
-            self.objetivo
+            self.lider_defensores
         }
     }
     fn capaces(&self, aliado: bool) -> impl Iterator<Item = &Ficha> {

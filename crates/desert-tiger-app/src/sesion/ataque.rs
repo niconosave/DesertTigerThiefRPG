@@ -708,29 +708,30 @@ impl Partida {
                 &mut AzarChaCha(azar.clone()),
                 escenario.motor(&self.mundo),
             ),
-            ExtremoRelacion::Actor(a) => {
-                let constructor = if rescate {
-                    Encuentro::nuevo_rescate
-                } else {
-                    Encuentro::nuevo_con_escenario
-                };
-                constructor(
-                    &self.mundo,
-                    &grupo,
-                    a,
-                    &defensores,
-                    &mut AzarChaCha(azar.clone()),
-                    escenario.motor(&self.mundo),
-                )
-            }
+            ExtremoRelacion::Actor(a) if rescate => Encuentro::nuevo_rescate(
+                &self.mundo,
+                &grupo,
+                a,
+                captor_rescate,
+                &defensores,
+                &mut AzarChaCha(azar.clone()),
+                escenario.motor(&self.mundo),
+            ),
+            ExtremoRelacion::Actor(a) => Encuentro::nuevo_con_escenario(
+                &self.mundo,
+                &grupo,
+                a,
+                &defensores,
+                &mut AzarChaCha(azar.clone()),
+                escenario.motor(&self.mundo),
+            ),
             _ => return Err(ErrorIntencion::FaseIncompatible),
         }
         .map_err(|_| ErrorIntencion::AccionRechazada(RechazoAccion::DestinoInvalido))?;
         let mut motor = motor;
-        // El perfil táctico rige al atacar en el campamento y queda fijo.
-        if !rescate
-            && matches!(objetivo, ExtremoRelacion::Actor(_))
-            && motor.escenario == Escenario::Campamento
+        // El perfil táctico rige al atacar o rescatar en el campamento y
+        // queda fijo.
+        if matches!(objetivo, ExtremoRelacion::Actor(_)) && motor.escenario == Escenario::Campamento
         {
             motor.activar_perfil_tactico();
         }
@@ -1611,6 +1612,15 @@ mod pruebas {
         let objetivo = preparar_rescate(&mut p, false);
         p.procesar(IntencionFrontend::ComenzarRescate { objetivo })
             .unwrap();
+        // Manda a los guardias su captor, no el cautivo.
+        let motor = &p.ataque.as_ref().unwrap().motor;
+        let kazir = p
+            .contenido
+            .claves()
+            .actor_por_clave("jefe_bandido_kazir")
+            .unwrap();
+        let lider = motor.lider(false).and_then(|id| motor.ficha(id)).unwrap();
+        assert_eq!(lider.actor, kazir);
         for _ in 0..1000 {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
@@ -1647,12 +1657,32 @@ mod pruebas {
         assert!(
             matches!(p.vista(),VistaSesion::Encuentro(v) if v.rescate && v.fichas.iter().any(|f|f.cautivo && f.rescatado))
         );
+        // En el campamento, el rescate se juega con el perfil táctico.
+        assert_eq!(
+            p.ataque.as_ref().unwrap().motor.perfil,
+            desert_tiger_core::encuentros::PerfilCombate::Tactico
+        );
+        let mut liberaciones = vec![];
         for _ in 0..400 {
-            if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
+            let VistaSesion::Encuentro(v) = p.vista() else {
+                panic!()
+            };
+            if v.finalizado {
                 break;
             }
+            liberaciones.extend(
+                v.efectos
+                    .iter()
+                    .filter(|e| matches!(e.clase, crate::encuentro::ClaseEfecto::Libera { .. }))
+                    .map(|e| e.frase.texto.clone()),
+            );
             avanzar(&mut p);
         }
+        // La liberación tiene su momento, con la frase que la cuenta.
+        assert!(
+            liberaciones.iter().any(|t| t.contains("Tamin")),
+            "{liberaciones:?}"
+        );
         assert_eq!(
             p.ataque.as_ref().unwrap().motor.desenlace,
             Some(Desenlace::Exito)

@@ -173,6 +173,10 @@ fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
         MotivoComportamiento::EnFuga => "el rival huye o se retira".into(),
         MotivoComportamiento::JefeExpuesto { jefe } => format!("jefe expuesto {}", e(jefe)),
         MotivoComportamiento::Desesperacion { jefe } => format!("desesperación, jefe {}", e(jefe)),
+        MotivoComportamiento::Contracarga { propios, rivales } => {
+            format!("contracarga, {propios} contra {rivales}")
+        }
+        MotivoComportamiento::Liberado { rescatado } => format!("{} liberado", e(rescatado)),
     }
 }
 

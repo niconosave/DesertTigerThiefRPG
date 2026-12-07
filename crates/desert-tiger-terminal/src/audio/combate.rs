@@ -456,6 +456,44 @@ impl GeneradorCombate {
                     &[(Clase::Banda, 2500.0, 0.8)],
                 );
             }
+            SonidoCombate::Libera(t) => {
+                let l = Laringe::de(t);
+                // Tres pasadas de la hoja por la cuerda.
+                for k in 0..3 {
+                    let d = self.ms(130.0 * k as f32);
+                    let (desde, hasta) = if k % 2 == 0 {
+                        (1800.0, 3400.0)
+                    } else {
+                        (3400.0, 1800.0)
+                    };
+                    let mut sierra = self.voz(
+                        d,
+                        110.0,
+                        0.22,
+                        Forma::Campana,
+                        Fuente::Ruido {
+                            barrido: Some((desde, hasta, 2.0)),
+                        },
+                    );
+                    sierra.filtros[0] = Filtro::nuevo(Clase::Banda, desde, 2.0, self.frecuencia);
+                    sierra.usados = 1;
+                    self.agregar(sierra);
+                }
+                // La cuerda que cede.
+                let chasquido = self.ms(400.0);
+                self.ruido(
+                    chasquido,
+                    35.0,
+                    0.45,
+                    Forma::Percusion,
+                    &[(Clase::Altos, 1500.0, 0.7)],
+                );
+                self.golpe(chasquido, 40.0, 220.0, 120.0, 0.3);
+                // Y el aire que suelta el que estaba atado.
+                let tono = self.azar.rango(115.0, 135.0);
+                let d = self.ms(520.0);
+                self.garganta(d, 600.0, tono * 1.1, tono * 0.75, 0.6, VOCAL_A, 0.3, l);
+            }
             SonidoCombate::Acometida => {
                 // El cuero se tensa al arrancar y la tropa sale a la carrera:
                 // los pasos se apuran y cada uno sacude el equipo.
@@ -779,7 +817,7 @@ impl GeneradorCombate {
 mod pruebas {
     use super::*;
 
-    const TODOS: [SonidoCombate; 12] = [
+    const TODOS: [SonidoCombate; 14] = [
         SonidoCombate::Choque,
         SonidoCombate::Herida(Timbre::Humano),
         SonidoCombate::Caida(Timbre::Humano),
@@ -791,6 +829,8 @@ mod pruebas {
         SonidoCombate::Muerte(Timbre::Tigre),
         SonidoCombate::Empuje(Timbre::Tigre),
         SonidoCombate::Levanta(Timbre::Tigre),
+        SonidoCombate::Libera(Timbre::Humano),
+        SonidoCombate::Libera(Timbre::Tigre),
         SonidoCombate::Acometida,
     ];
 

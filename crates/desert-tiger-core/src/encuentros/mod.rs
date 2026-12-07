@@ -362,6 +362,9 @@ pub struct Encuentro {
     rutas_decision: BTreeMap<IdFicha, BTreeMap<Posicion, (u32, Posicion)>>,
     pub fichas: Vec<Ficha>,
     pub objetivo: Option<IdFicha>,
+    /// Quien manda a los defensores, si alguien lo hace: no siempre es el
+    /// objetivo (en un rescate, el objetivo es el cautivo y manda su captor).
+    lider_defensores: Option<IdFicha>,
     pub entrada: Posicion,
     pub pulso: u64,
     pub retirando: bool,
@@ -597,10 +600,13 @@ impl Encuentro {
     pub fn extraccion_fuera(&self) -> bool {
         self.rescatado_fuera() || self.botin.as_ref().is_some_and(|b| b.fuera)
     }
+    /// Rescate de `cautivo`; si entre los guardias está su `captor`, él los
+    /// manda.
     pub fn nuevo_rescate(
         mundo: &Mundo,
         grupo: &[IdActor],
         cautivo: IdActor,
+        captor: Option<IdActor>,
         guardias: &[IdActor],
         azar: &mut dyn FuenteAzar,
         escenario: Escenario,
@@ -619,6 +625,12 @@ impl Encuentro {
         let i = e.indice_objetivo().unwrap();
         e.fichas[i].aliado = true;
         e.fichas[i].cautivo = true;
+        e.lider_defensores = captor.and_then(|c| {
+            e.fichas
+                .iter()
+                .find(|f| !f.aliado && f.actor == c)
+                .map(|f| f.id)
+        });
         Ok(e)
     }
     pub fn rescatado_fuera(&self) -> bool {
@@ -2107,6 +2119,7 @@ mod pruebas {
                 &m,
                 &[actor(0), actor(1)],
                 actor(2),
+                None,
                 &[],
                 &mut Dado(19),
                 Escenario::Campamento,
@@ -2140,6 +2153,7 @@ mod pruebas {
             &m,
             &[actor(0), actor(1)],
             actor(2),
+            None,
             &[],
             &mut Dado(19),
             Escenario::Campamento,

@@ -233,6 +233,8 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
     let mirar = match e.clase {
         ClaseEfecto::Herida { .. } => 500,
         ClaseEfecto::Empuje { .. } | ClaseEfecto::Levanta { .. } => 200,
+        // Soltar a quien vinieron a buscar merece mirarlo un poco más.
+        ClaseEfecto::Libera { .. } => 600,
     };
     ANIMACION_EFECTO + mirar + lectura(&e.frase.texto)
 }
@@ -879,6 +881,21 @@ pub(crate) fn dibujar_con(
                     carteles.push(((sx, sy), "¡Arriba!", Color::LightGreen));
                 }
             }
+            ClaseEfecto::Libera { en, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    // Las ataduras, el corte y los pedazos que caen.
+                    let (glifo, color) = match fotograma {
+                        0 => ("#", Color::Yellow),
+                        1 => ("/", Color::White),
+                        _ => ("'", Color::DarkGray),
+                    };
+                    if let Some(c) = frame.buffer_mut().cell_mut((sx + 1, sy)) {
+                        c.set_symbol(glifo)
+                            .set_style(Style::default().fg(color).add_modifier(Modifier::BOLD));
+                    }
+                    carteles.push(((sx, sy), "¡Libre!", Color::LightGreen));
+                }
+            }
         }
     }
     for ((sx, sy), texto, color) in carteles {
@@ -1516,6 +1533,32 @@ mod pruebas {
         );
         assert_eq!(contar(&empuje, &|c| c.0 == ","), 1);
         assert_eq!(contar(&empuje, &|c| c.2 == Color::Red), 0);
+    }
+    #[test]
+    fn liberar_al_cautivo_tiene_su_momento() {
+        let mut v = fixture();
+        v.efectos = vec![EfectoVisible {
+            clase: ClaseEfecto::Libera {
+                por: 0,
+                liberado: 1,
+                en: (4, 4, 1),
+            },
+            frase: frase(Some(true), "Kazir corta las ataduras de Tamin."),
+        }];
+        assert!(foco_efecto(&v.efectos[0]) > ANIMACION_EFECTO + 600);
+        let texto: String = pantalla_con(
+            &v,
+            Momento::Efecto {
+                indice: 0,
+                avance: 0.0,
+            },
+        )
+        .iter()
+        .flatten()
+        .map(|c| c.0.clone())
+        .collect();
+        assert!(texto.contains("¡Libre!"));
+        assert!(texto.contains("corta las ataduras de Tamin."));
     }
     #[test]
     fn levantar_a_un_caido_se_anuncia() {

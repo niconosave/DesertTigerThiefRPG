@@ -21,6 +21,8 @@ pub enum TipoComportamiento {
     Perseguir,
     AlCaido,
     PorElJefe,
+    /// Con el cautivo liberado y rivales cerca: rodearlo y sacarlo.
+    Escoltar,
     // Forzado por el quiebre de los defensores.
     Huir,
 }
@@ -28,7 +30,12 @@ impl TipoComportamiento {
     pub fn es_combate(self) -> bool {
         matches!(
             self,
-            Self::Juntos | Self::Cargar | Self::Perseguir | Self::AlCaido | Self::PorElJefe
+            Self::Juntos
+                | Self::Cargar
+                | Self::Perseguir
+                | Self::AlCaido
+                | Self::PorElJefe
+                | Self::Escoltar
         )
     }
     /// Comportamientos con los que un bando va a buscar el combate.
@@ -60,6 +67,11 @@ pub enum Papel {
         casilla: Posicion,
     },
     Huida,
+    /// Junto al rescatado (o a quien lo carga), camino de la salida. Si en el
+    /// pulso anterior lo golpearon sin que devolviera, `devolver`.
+    Escolta {
+        devolver: bool,
+    },
 }
 
 /// Clase de la última acción propuesta para una ficha.
@@ -218,6 +230,13 @@ impl Encuentro {
             .filter(|d| d.plan == plan)
             .and_then(|d| self.comportamiento(d.id))
             .map(|b| b.tipo);
+        if tipo == Some(TipoComportamiento::Escoltar) {
+            return match papel {
+                Papel::Escolta { devolver } => self.escoltar(i, devolver, &siguiente, mapas),
+                // El rescatado y quien lo carga van a la salida.
+                _ => self.comportamiento_evacuar(i, &siguiente),
+            };
+        }
         if tipo.is_some_and(|t| t.es_combate() || t == TipoComportamiento::Huir) {
             return self.proponer_combate(i, papel, &siguiente, mapas);
         }
@@ -276,7 +295,7 @@ impl Encuentro {
                 .then_some(Intento::Atacar(j))
         })
     }
-    fn comportamiento_evacuar(
+    pub(super) fn comportamiento_evacuar(
         &self,
         i: usize,
         siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,

@@ -17,6 +17,7 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 
 mod formacion;
+pub(super) use formacion::Formacion;
 
 /// Horizonte, en pulsos, de las llegadas rivales que se calculan para el
 /// intercambio.

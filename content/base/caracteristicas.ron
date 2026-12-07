@@ -212,6 +212,11 @@
             descripcion: "El lugar cuenta con defensas construidas.",
         ),
         (
+            clave: "agil",
+            nombre: "Ágil",
+            descripcion: "Se mueve con rapidez y esquiva con facilidad. Cada acción determina si considera esta cualidad.",
+        ),
+        (
             clave: "fuerte",
             nombre: "Fuerte",
             descripcion: "Destaca por su fuerza física. Cada acción determina si considera esta cualidad.",

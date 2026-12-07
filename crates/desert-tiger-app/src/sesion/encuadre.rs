@@ -18,7 +18,7 @@ use desert_tiger_core::encuentros::{
 /// - Quien perdió aguante sangra: la sangre salta en la dirección del golpe,
 ///   a la casilla vecina si se puede pisar, o cae a sus pies.
 /// - Quien cede terreno deja la marca del empuje.
-/// - Quien levanta a un compañero caído lo muestra.
+/// - Quien levanta a un compañero caído o libera al cautivo lo muestra.
 ///
 /// Cada uno lleva la frase que lo cuenta, con los nombres: así se sabe quién
 /// es cada letra.
@@ -107,6 +107,28 @@ pub(super) fn efectos(
                     },
                     frase,
                 });
+            }
+            Suceso::Liberado { ficha, por } => {
+                if let Some(l) = m.ficha(*ficha).filter(|f| m.ficha_observable(f)) {
+                    let (y, c) = (r.nombre_de(*por), r.nombre_de(*ficha));
+                    let frase = r.frase(
+                        m.ficha(*por).map(|f| f.aliado),
+                        v.len(),
+                        &[
+                            format!("{y} corta las ataduras de {c}."),
+                            format!("{y} suelta a {c}: está libre."),
+                            format!("{y} libera a {c}."),
+                        ],
+                    );
+                    v.push(EfectoVisible {
+                        clase: ClaseEfecto::Libera {
+                            por: usize::from(por.0),
+                            liberado: usize::from(ficha.0),
+                            en: coordenadas(l.posicion),
+                        },
+                        frase,
+                    });
+                }
             }
             Suceso::Recogido { ficha, por } => {
                 if let Some(f) = m.ficha(*por).filter(|f| m.ficha_observable(f)) {
@@ -362,9 +384,13 @@ pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisib
                 (TipoComportamiento::AlCaido, false) => "lo cubren",
                 (TipoComportamiento::PorElJefe, true) => "se abren paso",
                 (TipoComportamiento::PorElJefe, false) => "asaltan",
+                (TipoComportamiento::Escoltar, true) => "lo sacan",
+                (TipoComportamiento::Escoltar, false) => "se abren paso",
                 _ => "",
             };
             let paso = match (b.tipo, tension, etapa) {
+                // La escolta no se queda: sigue corriendo aunque la alcancen.
+                (TipoComportamiento::Escoltar, _, _) => PasoVisible::Carrera,
                 (_, false, _) => PasoVisible::Quieto,
                 (TipoComportamiento::Cargar, _, Some(EtapaCarga::Acometida))
                 | (TipoComportamiento::Perseguir, _, _) => PasoVisible::Carrera,
@@ -387,6 +413,7 @@ pub(super) fn nombre_comportamiento(tipo: TipoComportamiento) -> &'static str {
         TipoComportamiento::Cargar => "Cargar",
         TipoComportamiento::Perseguir => "Perseguir",
         TipoComportamiento::AlCaido => "Al caído",
+        TipoComportamiento::Escoltar => "Escoltar",
         TipoComportamiento::PorElJefe => "Por el jefe",
         TipoComportamiento::Huir => "Huir",
         _ => "Combatir",
@@ -399,6 +426,7 @@ fn rotulo_comportamiento(tipo: TipoComportamiento) -> &'static str {
         TipoComportamiento::Cargar => "¡Carga!",
         TipoComportamiento::Perseguir => "¡A por ellos!",
         TipoComportamiento::AlCaido => "¡Al caído!",
+        TipoComportamiento::Escoltar => "¡Sáquenlo!",
         TipoComportamiento::PorElJefe => "¡Por el jefe!",
         TipoComportamiento::Huir => "¡Huyen!",
         _ => "¡Combate!",
@@ -821,6 +849,11 @@ impl Redactor<'_> {
                 format!("Basta de medirse: {a} manda cargar."),
                 format!("{a} da la orden y el grupo se lanza."),
             ],
+            (TipoComportamiento::Cargar, MotivoComportamiento::Contracarga { .. }) => vec![
+                format!("{a} no espera la carga: sale a su encuentro."),
+                format!("Quietos los arrollan. {a} manda salirles al paso."),
+                format!("{a} y los suyos responden la carga con otra."),
+            ],
             (TipoComportamiento::Perseguir, _) => vec![
                 format!("{a} ve que se van: ¡a por ellos!"),
                 format!("{a} y los suyos se lanzan detrás de los que huyen."),
@@ -851,6 +884,14 @@ impl Redactor<'_> {
                     format!("{a} ve un hueco hasta {j}."),
                     format!("{j} quedó expuesto. {a} y los suyos van por él."),
                     format!("Si cae {j}, caen todos. {a} lo sabe."),
+                ]
+            }
+            (TipoComportamiento::Escoltar, MotivoComportamiento::Liberado { rescatado }) => {
+                let r = self.nombre_de(rescatado);
+                vec![
+                    format!("{a} y los suyos rodean a {r} y buscan la salida."),
+                    format!("Con {r} en el medio, {a} se abre camino hacia afuera."),
+                    format!("¡Ya lo tienen! Ahora hay que sacar a {r} de ahí."),
                 ]
             }
             (t, _) => vec![format!("{a}: {}.", nombre_comportamiento(t))],

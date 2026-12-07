@@ -303,6 +303,12 @@ pub enum ClaseEfecto {
         desde: (u16, u16, u16),
         hasta: (u16, u16, u16),
     },
+    /// `por` libera al cautivo `liberado`, que está en `en`.
+    Libera {
+        por: usize,
+        liberado: usize,
+        en: (u16, u16, u16),
+    },
     /// `por`, en `en`, levanta a `caido`.
     Levanta {
         por: usize,
@@ -320,6 +326,7 @@ impl EfectoVisible {
             } => (herido, atacante),
             ClaseEfecto::Empuje { empujado, por, .. } => (empujado, Some(por)),
             ClaseEfecto::Levanta { caido, por, .. } => (caido, Some(por)),
+            ClaseEfecto::Libera { liberado, por, .. } => (liberado, Some(por)),
         }
     }
 }
