@@ -140,13 +140,18 @@ pub struct RetratoActor {
 impl RetratoActor {
     pub(crate) fn provisional() -> Self {
         let filas = [
-            "   ###   ",
-            "  #####  ",
-            "  #####  ",
-            "   ###   ",
-            "  #####  ",
-            " ####### ",
-            "#########",
+   "                ",
+   "                ",
+   "                ",
+   "      ▄█████▄   ",
+   "      ███████   ",
+   "      ████▏o█   ",
+   "      ████████  ",
+   "       ██████   ",
+   "       █████    ",
+   "▄▄████████████▄ ",
+   "████████████████",
+   "████████████████",
         ];
         let estilo = Some(EstiloCeldaRetrato {
             frente: ColorRetrato::GrisOscuro,
@@ -154,7 +159,7 @@ impl RetratoActor {
         });
         Self {
             base: GraficoRetrato {
-                ancho: 9,
+                ancho: 16,
                 alto: filas.len(),
                 celdas: filas
                     .iter()
