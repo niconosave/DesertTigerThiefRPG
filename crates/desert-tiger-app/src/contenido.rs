@@ -4292,7 +4292,7 @@ mod pruebas {
             mundo.grupo().integrantes(),
             contenido.interno.plantilla_mundo.companeros.as_slice()
         );
-        assert_eq!(mundo.relaciones().len(), 280);
+        assert_eq!(mundo.relaciones().len(), 282);
         assert_eq!(
             mundo.lugares_conectados(IdLugar::desde_posicion(2).expect("ID válido")),
             Some(
@@ -4335,7 +4335,7 @@ mod pruebas {
                     .contains(&destino)
             );
         }
-        assert_eq!(contenido.presentacion().actores().len(), 27);
+        assert_eq!(contenido.presentacion().actores().len(), 29);
         let bandido = IdActor::desde_posicion(1).expect("ID válido");
         let cazador = IdActor::desde_posicion(2).expect("ID válido");
         let id_lugar = |posicion| IdLugar::desde_posicion(posicion).expect("ID válido");

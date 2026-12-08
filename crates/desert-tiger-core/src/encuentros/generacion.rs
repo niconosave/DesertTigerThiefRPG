@@ -1,4 +1,5 @@
 //! Recetas acotadas y validación de la disposición inicial.
+use super::vigilancia::Puesto;
 use super::*;
 impl Encuentro {
     pub(super) fn construir(
@@ -93,14 +94,18 @@ impl Encuentro {
             };
             match escenario {
                 Escenario::Palacio => {
+                    // Tres salas. A la intermedia se entra por la puerta
+                    // principal o por el pasillo de servicio; al salón del
+                    // tesoro, por el arco o por una puerta lateral.
                     for x in [11, 21] {
-                        rect(x, 1, x, 7, Celda::Muro);
-                        rect(x, 9, x, 15, Celda::Muro);
+                        rect(x, 1, x, 15, Celda::Muro);
                     }
-                    for x in [16, 25] {
-                        for y in [4, 12] {
-                            rect(x, y, x + 1, y + 1, Celda::Muro);
-                        }
+                    for (x, y) in ABERTURAS_PALACIO {
+                        rect(x, y, x, y, Celda::Suelo);
+                    }
+                    // Columnas que tapan la vista.
+                    for (x, y) in [(14, 4), (14, 11), (18, 4), (18, 11), (24, 4), (24, 11)] {
+                        rect(x, y, x + 1, y + 1, Celda::Muro);
                     }
                 }
                 Escenario::Ciudad => {
@@ -282,20 +287,37 @@ impl Encuentro {
                 control: None,
                 salida: false,
             });
+            contexto.conexiones.push(ConexionLocal {
+                id: IdConexion(3),
+                desde: IdEspacio(0),
+                hasta: IdEspacio(1),
+                recorrido: vec![Posicion { x: 11, y: 14, z: 1 }],
+                control: None,
+                salida: false,
+            });
+            contexto.conexiones.push(ConexionLocal {
+                id: IdConexion(4),
+                desde: IdEspacio(1),
+                hasta: IdEspacio(2),
+                recorrido: vec![Posicion { x: 21, y: 2, z: 1 }],
+                control: Some(IdElementoLocal(1)),
+                salida: false,
+            });
         }
         let control = if escenario == Escenario::Palacio {
-            let id = IdElementoLocal(0);
-            elementos.push(ElementoLocal {
-                id,
-                clase: ClaseElemento::PuertaManual {
-                    conexion: IdConexion(0),
-                    estado: EstadoPuerta::Cerrada,
-                },
-                posicion: Posicion { x: 11, y: 8, z: 1 },
-                alto: 2,
-                definido: true,
-            });
-            Some(id)
+            for (id, conexion, x, y) in [(0, 0, 11, 8), (1, 4, 21, 2)] {
+                elementos.push(ElementoLocal {
+                    id: IdElementoLocal(id),
+                    clase: ClaseElemento::PuertaManual {
+                        conexion: IdConexion(conexion),
+                        estado: EstadoPuerta::Cerrada,
+                    },
+                    posicion: Posicion { x, y, z: 1 },
+                    alto: 2,
+                    definido: true,
+                });
+            }
+            Some(IdElementoLocal(0))
         } else {
             None
         };
@@ -497,6 +519,7 @@ impl Encuentro {
             alerta: BTreeSet::new(),
             movimientos: BTreeMap::new(),
             orden_carga: false,
+            abrirse_paso: false,
             medicion: Default::default(),
             desenlace: None,
             capturas: BTreeMap::new(),
@@ -511,6 +534,9 @@ impl Encuentro {
             temple: BTreeMap::new(),
             rival_disperso: false,
             caida_reciente: BTreeSet::new(),
+            vigias: BTreeMap::new(),
+            alarma: false,
+            vigilancia_prevista: vec![],
         };
         encuentro
             .validar_geometria()
@@ -531,4 +557,43 @@ impl Encuentro {
         encuentro.registrar_direccion(false);
         Ok(encuentro)
     }
+
+    /// Puestos de guardia del escenario, el del líder primero. Sin puestos
+    /// no hay infiltración.
+    pub(super) fn puestos_de_guardia(&self) -> Vec<Puesto> {
+        let p = |x, y| Posicion { x, y, z: 1 };
+        let fijo = |x, y, mirada| Puesto {
+            puntos: vec![p(x, y)],
+            mirada,
+        };
+        match self.escenario {
+            Escenario::Palacio => vec![
+                // Quien manda mira el arco desde el salón del tesoro.
+                fijo(25, 9, (-1, 0)),
+                // Un guardia cuida la puerta principal desde adentro.
+                fijo(13, 9, (-1, 0)),
+                // Otro recorre la sala intermedia de punta a punta.
+                Puesto {
+                    puntos: vec![p(17, 2), p(17, 14)],
+                    mirada: (0, 1),
+                },
+            ],
+            Escenario::Campamento => vec![
+                // El jefe, junto al fuego, mira hacia el paso del sur.
+                fijo(23, 10, (-1, 1)),
+                // Un centinela va y viene vigilando el paso del norte.
+                Puesto {
+                    puntos: vec![p(22, 2), p(22, 8)],
+                    mirada: (0, 1),
+                },
+                fijo(27, 11, (1, 0)),
+                fijo(24, 3, (0, -1)),
+            ],
+            _ => vec![],
+        }
+    }
 }
+
+/// Aberturas de los muros del palacio: puerta principal, pasillo de
+/// servicio, arco y puerta lateral.
+const ABERTURAS_PALACIO: [(u16, u16); 4] = [(11, 8), (11, 14), (21, 8), (21, 2)];

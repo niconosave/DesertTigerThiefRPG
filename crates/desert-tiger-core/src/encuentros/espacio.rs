@@ -393,6 +393,9 @@ impl Encuentro {
         #[cfg(test)]
         BUSQUEDAS_PRUEBA.with(|n| n.set(n.get() + 1));
         match self.escena_conocida_por(self.fichas[desde].id) {
+            Some(escena) if self.infiltrandose() && self.fichas[desde].aliado => {
+                escena.mapa_rutas_sigilosas(desde)
+            }
             Some(escena) => escena.mapa_rutas_fisicas(desde),
             None => BTreeMap::new(),
         }

@@ -1,0 +1,985 @@
+//! Vigilancia: guardias que miran y oyen mientras el grupo se infiltra.
+//!
+//! Cada guardia sigue una rutina: un puesto fijo mirando hacia un lado o una
+//! ronda que va y vuelve. Ve en un cono, de cerca alrededor suyo, y los muros
+//! y las puertas cerradas le tapan la vista. Un ruido no da la alarma: el
+//! guardia se vuelve, va a mirar y, si no ve a nadie, vuelve a su rutina. La
+//! alarma la da quien ve a un intruso o recibe un golpe; desde ahí los
+//! defensores saben del grupo y empieza el combate.
+//!
+//! Mientras dura la infiltración el grupo elige rutas que evitan lo que los
+//! guardias que conoce van a ver: prevé sus rutinas unos pulsos y prefiere
+//! esperar o dar un rodeo antes que cruzar una mirada.
+use super::*;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, VecDeque};
+
+/// Hasta dónde ve un guardia, en casillas.
+pub const ALCANCE_VISTA: u16 = 7;
+/// Alcance de los ruidos, en pasos de recorrido (una puerta cerrada en el
+/// medio cuenta como varios).
+const RUIDO_PUERTA: u32 = 5;
+const RUIDO_LIBERAR: u32 = 5;
+/// Una puerta cerrada amortigua el ruido como estos pasos.
+const AMORTIGUA_PUERTA: u32 = 3;
+/// Pulsos que el grupo prevé las rutinas de los guardias que conoce.
+const HORIZONTE_SIGILO: u8 = 16;
+/// Costo, en pasos, de quedar a la vista de un guardia.
+const COSTO_VISTO: u32 = 40;
+/// Costo extra de abrir una puerta al infiltrarse: hace ruido.
+const COSTO_PUERTA_SIGILO: u32 = 12;
+/// Pausa de una ronda en cada extremo.
+const PAUSA_RONDA: usize = 2;
+
+/// Dónde está un guardia en un momento de su rutina y hacia dónde mira.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PasoVigia {
+    pub en: Posicion,
+    pub mirada: (i8, i8),
+}
+
+/// Rutina y estado de un guardia.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Vigia {
+    /// Ciclo de la rutina: una sola casilla si es un puesto fijo.
+    rutina: Vec<PasoVigia>,
+    /// Paso de la rutina donde está (o adonde vuelve tras un desvío).
+    indice: usize,
+    /// Desvío para ir a ver un ruido y volver; vacío si está tranquilo.
+    desvio: VecDeque<PasoVigia>,
+    pub mirada: (i8, i8),
+}
+impl Vigia {
+    /// Próximo paso: el del desvío, si lo hay, o el siguiente de la rutina.
+    fn objetivo(&self) -> PasoVigia {
+        self.desvio
+            .front()
+            .copied()
+            .unwrap_or(self.rutina[(self.indice + 1) % self.rutina.len()])
+    }
+    fn avanzar(&mut self) {
+        let paso = self.objetivo();
+        if self.desvio.pop_front().is_none() {
+            self.indice = (self.indice + 1) % self.rutina.len();
+        }
+        self.mirada = paso.mirada;
+    }
+    pub fn de_ronda(&self) -> bool {
+        self.rutina.len() > 1
+    }
+    /// Oyó algo y fue a ver: todavía no volvió a su rutina.
+    pub fn inquieto(&self) -> bool {
+        !self.desvio.is_empty()
+    }
+}
+
+/// Cómo se aposta un guardia al empezar el encuentro.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct Puesto {
+    /// La primera casilla es donde empieza; con más de una, hace la ronda
+    /// entre ellas, ida y vuelta.
+    pub puntos: Vec<Posicion>,
+    /// Hacia dónde mira en un puesto fijo.
+    pub mirada: (i8, i8),
+}
+
+fn direccion(a: Posicion, b: Posicion) -> (i8, i8) {
+    (
+        (i32::from(b.x) - i32::from(a.x)).signum() as i8,
+        (i32::from(b.y) - i32::from(a.y)).signum() as i8,
+    )
+}
+
+/// Si el vector `(vx, vy)` cae en el cono de 90° alrededor de `mirada`.
+fn en_cono(mirada: (i8, i8), vx: i32, vy: i32) -> bool {
+    let (dx, dy) = (i32::from(mirada.0), i32::from(mirada.1));
+    match (dx, dy) {
+        (0, 0) => false,
+        (0, _) => vy * dy > 0 && vx.abs() <= vy * dy,
+        (_, 0) => vx * dx > 0 && vy.abs() <= vx * dx,
+        _ => vx * dx >= 0 && vy * dy >= 0,
+    }
+}
+
+/// Media vuelta a la izquierda y a la derecha.
+fn girar(m: (i8, i8)) -> [(i8, i8); 2] {
+    [(-m.1, m.0), (m.1, -m.0)]
+}
+
+impl Encuentro {
+    /// El grupo se infiltra: hay guardias y todavía nadie dio la alarma.
+    pub fn infiltrandose(&self) -> bool {
+        !self.vigias.is_empty() && !self.alarma
+    }
+    pub fn vigia(&self, ficha: IdFicha) -> Option<&Vigia> {
+        self.vigias.get(&ficha)
+    }
+
+    /// Aposta a los defensores: el líder toma el primer puesto y el resto los
+    /// siguientes, en orden. Quien no tiene puesto vigila donde está, mirando
+    /// hacia la entrada.
+    pub(super) fn apostar(&mut self, puestos: &[Puesto]) {
+        if puestos.is_empty() {
+            return;
+        }
+        let lider = self.lider(false);
+        let mut defensores: Vec<IdFicha> = self
+            .fichas
+            .iter()
+            .filter(|f| !f.aliado && f.puede_actuar())
+            .map(|f| f.id)
+            .collect();
+        defensores.sort_by_key(|id| (Some(*id) != lider, *id));
+        let mut restantes = puestos.iter();
+        for id in defensores {
+            let puesto = restantes.next();
+            let Some(i) = self.fichas.iter().position(|f| f.id == id) else {
+                continue;
+            };
+            if let Some(p) = puesto {
+                self.fichas[i].posicion = p.puntos[0];
+            }
+            let desde = self.fichas[i].posicion;
+            let rutina = match puesto {
+                Some(p) if p.puntos.len() > 1 => self.rutina_de_ronda(&p.puntos),
+                _ => vec![PasoVigia {
+                    en: desde,
+                    mirada: puesto
+                        .map(|p| p.mirada)
+                        .unwrap_or_else(|| direccion(desde, self.entrada)),
+                }],
+            };
+            let mirada = rutina[0].mirada;
+            self.vigias.insert(
+                id,
+                Vigia {
+                    rutina,
+                    indice: 0,
+                    desvio: VecDeque::new(),
+                    mirada,
+                },
+            );
+        }
+    }
+
+    /// Ciclo de una ronda: de punto a punto y de vuelta, con una pausa en
+    /// cada extremo mirando hacia donde venía.
+    fn rutina_de_ronda(&self, puntos: &[Posicion]) -> Vec<PasoVigia> {
+        let mut paradas: Vec<Posicion> = puntos.to_vec();
+        paradas.extend(puntos.iter().rev().skip(1));
+        let mut rutina: Vec<PasoVigia> = vec![];
+        let mut actual = paradas[0];
+        let mut mirada = (0, 0);
+        for &destino in paradas.iter().skip(1) {
+            for q in self.camino_de_guardia(actual, destino) {
+                mirada = direccion(actual, q);
+                rutina.push(PasoVigia { en: q, mirada });
+                actual = q;
+            }
+            for _ in 0..PAUSA_RONDA {
+                rutina.push(PasoVigia { en: actual, mirada });
+            }
+        }
+        // La última parada es el primer punto: el ciclo empieza ahí.
+        rutina.rotate_right(1);
+        if rutina.is_empty() {
+            rutina.push(PasoVigia {
+                en: puntos[0],
+                mirada: (1, 0),
+            });
+        }
+        rutina
+    }
+
+    /// Camino por casillas transitables, sin contar a nadie: los guardias
+    /// conocen su casa. No incluye la casilla de partida.
+    fn camino_de_guardia(&self, desde: Posicion, hasta: Posicion) -> Vec<Posicion> {
+        let mut previo: BTreeMap<Posicion, Posicion> = BTreeMap::from([(desde, desde)]);
+        let mut cola = VecDeque::from([desde]);
+        while let Some(a) = cola.pop_front() {
+            if a == hasta {
+                break;
+            }
+            for b in self.vecinos_caminables(a) {
+                if let std::collections::btree_map::Entry::Vacant(e) = previo.entry(b) {
+                    e.insert(a);
+                    cola.push_back(b);
+                }
+            }
+        }
+        // Si no se llega, el más cercano al que se llega.
+        let fin = if previo.contains_key(&hasta) {
+            hasta
+        } else {
+            *previo
+                .keys()
+                .min_by_key(|p| (distancia(**p, hasta), **p))
+                .unwrap_or(&desde)
+        };
+        let mut camino = vec![];
+        let mut p = fin;
+        while p != desde {
+            camino.push(p);
+            p = previo[&p];
+        }
+        camino.reverse();
+        camino
+    }
+
+    /// Una casilla tapa la vista: muro, sólido o puerta cerrada.
+    fn opaca(&self, p: Posicion) -> bool {
+        matches!(self.terreno(p), Some(Celda::Muro | Celda::Solido(_)) | None)
+            || self.puerta_cerrada_en(p).is_some()
+    }
+
+    /// Ninguna casilla entre `a` y `b` (sin contarlas) tapa la vista.
+    fn linea_libre(&self, a: Posicion, b: Posicion) -> bool {
+        let (x0, y0) = (i32::from(a.x), i32::from(a.y));
+        let (x1, y1) = (i32::from(b.x), i32::from(b.y));
+        let (dx, dy) = ((x1 - x0).abs(), -(y1 - y0).abs());
+        let (sx, sy) = ((x1 - x0).signum(), (y1 - y0).signum());
+        let (mut x, mut y, mut err) = (x0, y0, dx + dy);
+        loop {
+            if (x, y) == (x1, y1) {
+                return true;
+            }
+            if (x, y) != (x0, y0)
+                && self.opaca(Posicion {
+                    x: x as u16,
+                    y: y as u16,
+                    z: a.z,
+                })
+            {
+                return false;
+            }
+            let e2 = 2 * err;
+            if e2 >= dy {
+                err += dy;
+                x += sx;
+            }
+            if e2 <= dx {
+                err += dx;
+                y += sy;
+            }
+        }
+    }
+
+    /// Si desde `desde` se ve `q` mirando alrededor: al alcance de la vista
+    /// y sin nada en el medio.
+    pub(super) fn a_la_vista(&self, desde: Posicion, q: Posicion) -> bool {
+        q.z == desde.z && distancia(desde, q) <= ALCANCE_VISTA && self.linea_libre(desde, q)
+    }
+
+    /// Si quien está en `desde` mirando hacia `mirada` ve la casilla `q`: de
+    /// cerca, alrededor suyo; más lejos, en su cono y sin nada en el medio.
+    pub fn ve(&self, desde: Posicion, mirada: (i8, i8), q: Posicion) -> bool {
+        if q.z != desde.z || q == desde {
+            return false;
+        }
+        let d = distancia(desde, q);
+        if d <= 1 {
+            return self.contacto(desde, q);
+        }
+        d <= ALCANCE_VISTA
+            && en_cono(
+                mirada,
+                i32::from(q.x) - i32::from(desde.x),
+                i32::from(q.y) - i32::from(desde.y),
+            )
+            && self.linea_libre(desde, q)
+    }
+
+    /// Casillas que ve quien está en `desde` mirando hacia `mirada`.
+    fn cono(&self, desde: Posicion, mirada: (i8, i8)) -> Vec<Posicion> {
+        let mut v = vec![];
+        let (x0, y0) = (
+            desde.x.saturating_sub(ALCANCE_VISTA),
+            desde.y.saturating_sub(ALCANCE_VISTA),
+        );
+        for y in y0..=(desde.y + ALCANCE_VISTA).min(self.alto.saturating_sub(1)) {
+            for x in x0..=(desde.x + ALCANCE_VISTA).min(self.ancho.saturating_sub(1)) {
+                let q = Posicion { x, y, z: desde.z };
+                if self.suelo(q) && self.ve(desde, mirada, q) {
+                    v.push(q);
+                }
+            }
+        }
+        v
+    }
+
+    /// Casillas que vigilan ahora los guardias capaces que cumplen `incluir`.
+    pub fn casillas_vigiladas(&self, incluir: impl Fn(&Ficha) -> bool) -> BTreeSet<Posicion> {
+        if !self.infiltrandose() {
+            return BTreeSet::new();
+        }
+        self.vigias
+            .iter()
+            .filter_map(|(id, v)| Some((self.ficha(*id)?, v)))
+            .filter(|(f, _)| f.puede_actuar() && incluir(f))
+            .flat_map(|(f, v)| self.cono(f.posicion, v.mirada))
+            .collect()
+    }
+
+    /// Lo que harán los guardias que el grupo ve en los próximos pulsos si
+    /// nada los altera: en `[t]`, las casillas vigiladas al terminar el pulso
+    /// `t`. Se calcula una vez por pulso, al empezar a decidir.
+    pub(super) fn prever_vigilancia(&mut self) {
+        self.vigilancia_prevista.clear();
+        if !self.infiltrandose() {
+            return;
+        }
+        let mut guardias: Vec<(Posicion, Vigia)> = self
+            .vigias
+            .iter()
+            .filter_map(|(id, v)| Some((self.ficha(*id)?, v)))
+            .filter(|(f, _)| f.puede_actuar() && self.ficha_observable(f))
+            .map(|(f, v)| (f.posicion, v.clone()))
+            .collect();
+        let mut previstas = vec![];
+        for t in 0..=HORIZONTE_SIGILO {
+            if t > 0 {
+                for (p, v) in &mut guardias {
+                    let paso = v.objetivo();
+                    if distancia(*p, paso.en) <= 1 {
+                        *p = paso.en;
+                        v.avanzar();
+                    }
+                }
+            }
+            previstas.push(
+                guardias
+                    .iter()
+                    .flat_map(|(p, v)| self.cono(*p, v.mirada))
+                    .collect(),
+            );
+        }
+        self.vigilancia_prevista = previstas;
+    }
+
+    /// Rutas de una ficha del grupo que se infiltra, sobre lo que conoce: un
+    /// recorrido en el tiempo que evita quedar a la vista de los guardias que
+    /// ve. Esperar en el lugar es un paso más; el primer paso puede ser
+    /// quedarse. Más allá del horizonte solo cuenta lo que se vigila siempre.
+    pub(super) fn mapa_rutas_sigilosas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
+        let ficha = &self.fichas[desde];
+        let origen = ficha.posicion;
+        let celdas = usize::from(self.ancho) * usize::from(self.alto) * usize::from(self.altura);
+        let indice = |p: Posicion| {
+            (usize::from(p.z) * usize::from(self.alto) + usize::from(p.y)) * usize::from(self.ancho)
+                + usize::from(p.x)
+        };
+        let capas = usize::from(HORIZONTE_SIGILO) + 1;
+        // Vigilada en la capa t; la última capa es "siempre".
+        let mut vigilada = vec![false; celdas * capas];
+        for (t, v) in self.vigilancia_prevista.iter().enumerate().take(capas - 1) {
+            for q in v {
+                vigilada[t * celdas + indice(*q)] = true;
+            }
+        }
+        if let Some(primera) = self.vigilancia_prevista.get(1) {
+            for q in primera {
+                if self
+                    .vigilancia_prevista
+                    .iter()
+                    .skip(1)
+                    .all(|v| v.contains(q))
+                {
+                    vigilada[(capas - 1) * celdas + indice(*q)] = true;
+                }
+            }
+        }
+        // Como en las rutas físicas: no se pasa por un rival ni por un
+        // compañero trabado en combate.
+        let bloqueadas: BTreeSet<Posicion> = self
+            .fichas
+            .iter()
+            .filter(|f| {
+                f.id != ficha.id
+                    && f.puede_actuar()
+                    && (f.aliado != ficha.aliado
+                        || self.fichas.iter().any(|enemigo| {
+                            enemigo.puede_actuar()
+                                && enemigo.aliado != f.aliado
+                                && self.contacto(f.posicion, enemigo.posicion)
+                        }))
+            })
+            .map(|f| f.posicion)
+            .collect();
+        // Pasos desde cada casilla, con su costo, calculados una sola vez.
+        let mut pasos: Vec<Option<Vec<(Posicion, u32)>>> = vec![None; celdas];
+        let ultima = HORIZONTE_SIGILO;
+        let mut costo = vec![u32::MAX; celdas * capas];
+        let mut primero: Vec<Option<Posicion>> = vec![None; celdas * capas];
+        let estado = |p: Posicion, t: u8| usize::from(t) * celdas + indice(p);
+        costo[estado(origen, 0)] = 0;
+        primero[estado(origen, 0)] = Some(origen);
+        let mut cola = BinaryHeap::from([Reverse((0u32, 0u8, origen))]);
+        while let Some(Reverse((c, t, a))) = cola.pop() {
+            let k = estado(a, t);
+            if costo[k] != c {
+                continue;
+            }
+            let previo = primero[k];
+            let t2 = (t + 1).min(ultima);
+            let desde_a = pasos[indice(a)].get_or_insert_with(|| {
+                std::iter::once((a, 1))
+                    .chain(
+                        self.vecinos(a)
+                            .into_iter()
+                            .filter(|b| !bloqueadas.contains(b))
+                            .map(|b| {
+                                let costo = if self.puerta_cerrada_en(b).is_some() {
+                                    2 + COSTO_PUERTA_SIGILO
+                                } else {
+                                    1
+                                };
+                                (b, costo)
+                            }),
+                    )
+                    .collect()
+            });
+            for &(b, paso) in desde_a.iter() {
+                let visto = vigilada[usize::from(t2) * celdas + indice(b)];
+                let nuevo = c + paso + if visto { COSTO_VISTO } else { 0 };
+                let k2 = estado(b, t2);
+                if costo[k2] <= nuevo {
+                    continue;
+                }
+                costo[k2] = nuevo;
+                primero[k2] = if a == origen && t == 0 {
+                    Some(b)
+                } else {
+                    previo
+                };
+                cola.push(Reverse((nuevo, t2, b)));
+            }
+        }
+        let mut rutas: BTreeMap<Posicion, (u32, Posicion)> = BTreeMap::new();
+        for (p, _) in self.voxeles() {
+            let mejor = (0..capas)
+                .map(|t| {
+                    (
+                        costo[t * celdas + indice(p)],
+                        primero[t * celdas + indice(p)],
+                    )
+                })
+                .min_by_key(|(c, _)| *c);
+            if let Some((c, Some(q))) = mejor
+                && c != u32::MAX
+            {
+                rutas.insert(p, (c, q));
+            }
+        }
+        rutas.insert(origen, (0, origen));
+        rutas
+    }
+
+    /// Lo que hace un guardia mientras dura la infiltración: seguir su
+    /// rutina o su desvío.
+    pub(super) fn intento_vigia(&self, i: usize) -> Option<Intento> {
+        if !self.infiltrandose() {
+            return None;
+        }
+        let f = &self.fichas[i];
+        let v = self.vigias.get(&f.id)?;
+        let paso = v.objetivo();
+        Some(
+            if paso.en != f.posicion && self.vecinos_caminables(f.posicion).contains(&paso.en) {
+                Intento::Mover(paso.en)
+            } else {
+                Intento::Esperar
+            },
+        )
+    }
+
+    /// Distancia de recorrido desde un ruido, hasta `alcance`.
+    fn propagar_ruido(&self, origen: Posicion, alcance: u32) -> BTreeMap<Posicion, u32> {
+        let mut costos = BTreeMap::from([(origen, 0u32)]);
+        let mut cola = BinaryHeap::from([Reverse((0u32, origen))]);
+        while let Some(Reverse((c, a))) = cola.pop() {
+            if costos[&a] != c {
+                continue;
+            }
+            for b in self.vecinos(a) {
+                let nuevo = c
+                    + 1
+                    + if self.puerta_cerrada_en(b).is_some() {
+                        AMORTIGUA_PUERTA
+                    } else {
+                        0
+                    };
+                if nuevo > alcance || costos.get(&b).is_some_and(|&p| p <= nuevo) {
+                    continue;
+                }
+                costos.insert(b, nuevo);
+                cola.push(Reverse((nuevo, b)));
+            }
+        }
+        costos
+    }
+
+    /// El guardia oye algo en `ruido`: se vuelve, va a mirar, mira alrededor
+    /// y vuelve a su rutina.
+    fn oir(&mut self, id: IdFicha, ruido: Posicion) {
+        let Some(f) = self.ficha(id).cloned() else {
+            return;
+        };
+        let Some(v) = self.vigias.get(&id).cloned() else {
+            return;
+        };
+        let cerca = self
+            .camino_de_guardia(f.posicion, ruido)
+            .into_iter()
+            .take_while(|q| *q != ruido)
+            .collect::<Vec<_>>();
+        let mut desvio = VecDeque::new();
+        let mut actual = f.posicion;
+        for q in cerca {
+            desvio.push_back(PasoVigia {
+                en: q,
+                mirada: direccion(actual, q),
+            });
+            actual = q;
+        }
+        let hacia = if actual == ruido {
+            v.mirada
+        } else {
+            direccion(actual, ruido)
+        };
+        for mirada in [hacia, girar(hacia)[0], girar(hacia)[1], hacia] {
+            desvio.push_back(PasoVigia { en: actual, mirada });
+        }
+        let regreso = v.rutina[v.indice].en;
+        for q in self.camino_de_guardia(actual, regreso) {
+            desvio.push_back(PasoVigia {
+                en: q,
+                mirada: direccion(actual, q),
+            });
+            actual = q;
+        }
+        let v = self.vigias.get_mut(&id).expect("vigía");
+        v.desvio = desvio;
+        if f.posicion != ruido {
+            v.mirada = direccion(f.posicion, ruido);
+        }
+    }
+
+    fn dar_alarma(&mut self, guardia: IdFicha, intruso: IdFicha) {
+        self.alarma = true;
+        self.contexto.revision_conocimiento += 1;
+        self.sucesos.push(Suceso::Alarma { guardia, intruso });
+    }
+
+    /// Al final del pulso: los guardias avanzan en su rutina, oyen los ruidos
+    /// del grupo y miran. Un golpe entre bandos o un intruso a la vista dan
+    /// la alarma.
+    pub(super) fn vigilar(&mut self) {
+        if !self.infiltrandose() {
+            return;
+        }
+        let ids: Vec<IdFicha> = self.vigias.keys().copied().collect();
+        for id in &ids {
+            let Some(f) = self.ficha(*id).filter(|f| f.puede_actuar()).cloned() else {
+                continue;
+            };
+            let v = self.vigias.get_mut(id).expect("vigía");
+            if f.posicion == v.objetivo().en {
+                v.avanzar();
+            }
+        }
+        let aliado = |e: &Encuentro, id: IdFicha| e.ficha(id).is_some_and(|f| f.aliado);
+        let golpe = self.sucesos.iter().find_map(|s| match *s {
+            Suceso::Golpe {
+                atacante, blanco, ..
+            } if aliado(self, atacante) != aliado(self, blanco) => {
+                Some(if aliado(self, atacante) {
+                    (blanco, atacante)
+                } else {
+                    (atacante, blanco)
+                })
+            }
+            _ => None,
+        });
+        if let Some((guardia, intruso)) = golpe {
+            self.dar_alarma(guardia, intruso);
+            return;
+        }
+        let ruidos: Vec<(Posicion, u32)> = self
+            .sucesos
+            .iter()
+            .filter_map(|s| match *s {
+                Suceso::PuertaCambiada { elemento, por, .. } if aliado(self, por) => self
+                    .elementos
+                    .iter()
+                    .find(|e| e.id == elemento)
+                    .map(|e| (e.posicion, RUIDO_PUERTA)),
+                Suceso::Liberado { ficha, .. } => {
+                    self.ficha(ficha).map(|f| (f.posicion, RUIDO_LIBERAR))
+                }
+                _ => None,
+            })
+            .collect();
+        for (origen, alcance) in ruidos {
+            let oido = self.propagar_ruido(origen, alcance);
+            for id in &ids {
+                if self
+                    .ficha(*id)
+                    .is_some_and(|f| f.puede_actuar() && oido.contains_key(&f.posicion))
+                {
+                    self.oir(*id, origen);
+                    self.sucesos.push(Suceso::Oye {
+                        guardia: *id,
+                        ruido: origen,
+                    });
+                }
+            }
+        }
+        for id in &ids {
+            let Some(g) = self.ficha(*id).filter(|f| f.puede_actuar()) else {
+                continue;
+            };
+            let mirada = self.vigias[id].mirada;
+            if let Some(intruso) = self
+                .fichas
+                .iter()
+                .filter(|f| f.aliado && f.puede_actuar())
+                .find(|f| self.ve(g.posicion, mirada, f.posicion))
+                .map(|f| f.id)
+            {
+                self.dar_alarma(*id, intruso);
+                return;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+pub(super) mod pruebas {
+    use super::super::combate::pruebas::{Semilla, actor, datos_mundo, jugar, rescate_infiltrado};
+    use super::*;
+    use crate::{IdLugar, ObjetoInicial, RelacionInicial, TipoRelacion};
+
+    /// Robo en el palacio: el grupo es `actor(0..grupo)`; el custodio, el
+    /// primero de los `guardias`.
+    pub(crate) fn robo_palacio(grupo: usize, guardias: usize, semilla: u64) -> Encuentro {
+        let mut d = datos_mundo(grupo, guardias, &[]);
+        let objeto = IdObjeto::desde_posicion(0).unwrap();
+        d.relaciones.push(RelacionInicial {
+            mercancia: None,
+            tipo: TipoRelacion::GuardadoEn,
+            origen: ExtremoRelacion::Objeto(objeto),
+            destino: ExtremoRelacion::Lugar(IdLugar::desde_posicion(0).unwrap()),
+        });
+        let m = Mundo::nuevo_con_elementos(
+            d,
+            0,
+            vec![ObjetoInicial {
+                id: objeto,
+                caracteristicas: vec![],
+            }],
+        )
+        .unwrap();
+        let g: Vec<_> = (0..grupo).map(actor).collect();
+        let d: Vec<_> = (grupo + 1..grupo + 1 + guardias).map(actor).collect();
+        let mut e = Encuentro::nuevo_recuperacion(
+            &m,
+            &g,
+            objeto,
+            Some(actor(grupo + 1)),
+            &d,
+            &mut Semilla(semilla),
+            Escenario::Palacio,
+        )
+        .unwrap();
+        e.activar_perfil_tactico();
+        e
+    }
+    fn p(x: u16, y: u16) -> Posicion {
+        Posicion { x, y, z: 1 }
+    }
+    fn guardia(e: &Encuentro, k: usize) -> IdFicha {
+        e.fichas.iter().filter(|f| !f.aliado).nth(k).unwrap().id
+    }
+
+    #[test]
+    fn el_cono_mira_hacia_adelante_y_los_muros_tapan() {
+        let e = robo_palacio(3, 3, 0);
+        // El custodio, en (25, 9), mira hacia el arco.
+        let miraz = e.ficha(guardia(&e, 0)).unwrap().posicion;
+        assert_eq!(miraz, p(25, 9));
+        let mirada = e.vigia(guardia(&e, 0)).unwrap().mirada;
+        assert!(e.ve(miraz, mirada, p(22, 8)));
+        // A la espalda no ve, salvo pegado a él.
+        assert!(!e.ve(miraz, mirada, p(28, 9)));
+        assert!(e.ve(miraz, mirada, p(26, 9)));
+        // Fuera del cono, aunque esté cerca.
+        assert!(!e.ve(miraz, mirada, p(25, 4 + 2)));
+        // Las columnas tapan: (24, 4)-(25, 5) entre él y (23, 2).
+        assert!(!e.ve(p(24, 7), (0, -1), p(24, 2)));
+        // El muro entre salas tapa.
+        assert!(!e.ve(miraz, mirada, p(19, 9)));
+    }
+
+    #[test]
+    fn la_ronda_va_y_vuelve() {
+        let mut e = robo_palacio(3, 3, 0);
+        let ronda = guardia(&e, 2);
+        assert!(e.vigia(ronda).unwrap().de_ronda());
+        let mut ys = vec![];
+        for _ in 0..30 {
+            e.avanzar(&mut Semilla(1)).unwrap();
+            if e.alarma {
+                break;
+            }
+            ys.push(e.ficha(ronda).unwrap().posicion.y);
+        }
+        let fondo = ys.iter().position(|y| *y == 14).expect("llega al fondo");
+        assert!(ys[fondo..].iter().any(|y| *y < 10), "{ys:?}");
+    }
+
+    #[test]
+    fn el_ruido_hace_mirar_sin_dar_la_alarma() {
+        let mut e = robo_palacio(1, 2, 0);
+        // El grupo abre la puerta principal: el guardia de adentro lo oye,
+        // se vuelve y va a mirar.
+        let puerta = guardia(&e, 1);
+        e.fichas[0].posicion = p(10, 7);
+        e.sucesos.push(Suceso::PuertaCambiada {
+            elemento: IdElementoLocal(0),
+            por: e.fichas[0].id,
+            estado: EstadoPuerta::Abierta,
+        });
+        e.vigilar();
+        assert!(
+            e.sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::Oye { guardia, .. } if *guardia == puerta))
+        );
+        assert!(e.vigia(puerta).unwrap().inquieto());
+        // La puerta sigue cerrada: no ve a nadie todavía.
+        assert!(!e.alarma);
+    }
+
+    #[test]
+    fn un_golpe_da_la_alarma() {
+        let mut e = robo_palacio(1, 1, 0);
+        let g = guardia(&e, 0);
+        e.sucesos.push(Suceso::Golpe {
+            atacante: e.fichas[0].id,
+            blanco: g,
+            acierto: false,
+            reaccion: false,
+        });
+        e.vigilar();
+        assert!(e.alarma);
+        assert!(!e.infiltrandose());
+    }
+
+    #[test]
+    fn mientras_se_infiltran_nadie_entra_en_alerta() {
+        let mut e = rescate_infiltrado(3, 3, 0);
+        assert!(e.infiltrandose());
+        for _ in 0..3 {
+            e.avanzar(&mut Semilla(2)).unwrap();
+        }
+        if !e.alarma {
+            assert!(!e.en_alerta(true) && !e.en_alerta(false));
+            let defensor = e.fichas.iter().find(|f| !f.aliado).unwrap();
+            assert!(
+                e.fichas
+                    .iter()
+                    .filter(|f| f.aliado)
+                    .all(|f| !e.participante_observable_por(defensor, f))
+            );
+        }
+    }
+
+    /// Cuántos robos y rescates terminan sin alarma, con alarma después de
+    /// tomar el objetivo o con alarma antes.
+    fn resumen(crear: fn(u64) -> Encuentro, semillas: u64) -> BTreeMap<String, u32> {
+        let mut r = BTreeMap::new();
+        for s in 0..semillas {
+            let mut e = crear(s);
+            let cronica = jugar(&mut e, s, 400);
+            let alarma = cronica.iter().position(|l| l.contains("ALARMA"));
+            let tomado = cronica
+                .iter()
+                .position(|l| l.contains("libera") || l.contains("toma el botín"));
+            let clave = format!(
+                "{} · {:?}",
+                match (alarma, tomado) {
+                    (None, _) => "sin alarma",
+                    (Some(_), None) => "alarma sin tomarlo",
+                    (Some(a), Some(t)) if a < t => "alarma antes de tomarlo",
+                    _ => "alarma después de tomarlo",
+                },
+                e.desenlace
+            );
+            *r.entry(clave).or_insert(0) += 1;
+        }
+        r
+    }
+
+    #[test]
+    fn el_robo_y_el_rescate_terminan_sin_bloquearse() {
+        for s in 0..4 {
+            for mut e in [robo_palacio(3, 3, s), rescate_infiltrado(3, 4, s)] {
+                jugar(&mut e, s, 600);
+                assert!(e.desenlace.is_some() && !e.bloqueado, "{s}");
+            }
+        }
+    }
+
+    #[test]
+    fn los_ataques_tambien_entran_en_silencio_y_terminan() {
+        for escenario in [Escenario::Palacio, Escenario::Campamento] {
+            for s in 0..3 {
+                let m = super::super::combate::pruebas::mundo(3, 3, &[]);
+                let g: Vec<_> = (0..3).map(actor).collect();
+                let d: Vec<_> = (4..7).map(actor).collect();
+                let mut e = Encuentro::nuevo_con_escenario(
+                    &m,
+                    &g,
+                    actor(3),
+                    &d,
+                    &mut Semilla(s),
+                    escenario,
+                )
+                .unwrap();
+                e.activar_perfil_tactico();
+                assert!(e.infiltrandose());
+                // El objetivo manda y toma el primer puesto.
+                assert_eq!(e.lider(false), e.objetivo);
+                jugar(&mut e, s, 600);
+                assert!(e.desenlace.is_some() && !e.bloqueado, "{escenario:?} {s}");
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "diagnóstico: imprime cómo terminan las infiltraciones"]
+    fn diagnostico_infiltraciones() {
+        println!("robo: {:#?}", resumen(|s| robo_palacio(3, 3, s), 20));
+        println!(
+            "rescate: {:#?}",
+            resumen(|s| rescate_infiltrado(3, 4, s), 20)
+        );
+        for s in 0..2 {
+            let mut e = robo_palacio(3, 3, s);
+            println!("robo {s}: {:#?}", jugar(&mut e, s, 400));
+            let mut e = rescate_infiltrado(3, 4, s);
+            println!("rescate {s}: {:#?}", jugar(&mut e, s, 400));
+        }
+    }
+}
+
+#[cfg(test)]
+mod dibujo {
+    use super::super::combate::pruebas::{Semilla, rescate_infiltrado};
+    use super::pruebas::robo_palacio;
+    use super::*;
+
+    /// Tablero en texto: muros, conos, guardias (con su mirada) y el grupo.
+    fn dibujar(e: &Encuentro) -> String {
+        let conos = e.casillas_vigiladas(|_| true);
+        let mut s = String::new();
+        for y in 0..e.alto {
+            for x in 0..e.ancho {
+                let p = Posicion { x, y, z: 1 };
+                let ficha = e.fichas.iter().find(|f| f.posicion == p && !f.salio);
+                let c = if let Some(f) = ficha {
+                    if f.aliado {
+                        if f.cautivo {
+                            '@'
+                        } else {
+                            (b'0' + f.id.0 as u8) as char
+                        }
+                    } else {
+                        match e.vigia(f.id).map(|v| v.mirada) {
+                            Some((0, -1)) => '^',
+                            Some((0, 1)) => 'v',
+                            Some((-1, 0)) => '<',
+                            Some((1, 0)) => '>',
+                            Some(_) => 'X',
+                            None => 'E',
+                        }
+                    }
+                } else if e
+                    .botin
+                    .as_ref()
+                    .is_some_and(|b| b.posicion == p && b.portador.is_none())
+                {
+                    '$'
+                } else if e.puerta_cerrada_en(p).is_some() {
+                    '+'
+                } else if !e.suelo(p) {
+                    '#'
+                } else if conos.contains(&p) {
+                    '.'
+                } else {
+                    ' '
+                };
+                s.push(c);
+            }
+            s.push('\n');
+        }
+        s
+    }
+
+    #[test]
+    #[ignore = "diagnóstico: dibuja una infiltración pulso a pulso"]
+    fn diagnostico_dibujar_infiltracion() {
+        let semilla: u64 = std::env::var("SEMILLA")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
+        let rescate = std::env::var("RESCATE").is_ok();
+        let mut e = if rescate {
+            rescate_infiltrado(3, 4, semilla)
+        } else {
+            robo_palacio(3, 3, semilla)
+        };
+        let mut azar = Semilla(semilla ^ 0x9e37);
+        for _ in 0..80 {
+            println!(
+                "pulso {} {:?}\n{}",
+                e.pulso,
+                e.sucesos
+                    .iter()
+                    .filter(|s| !matches!(s, Suceso::Paso { .. }))
+                    .collect::<Vec<_>>(),
+                dibujar(&e)
+            );
+            if e.alarma || e.desenlace.is_some() {
+                break;
+            }
+            e.avanzar(&mut azar).unwrap();
+        }
+    }
+}
+
+#[cfg(test)]
+mod medicion {
+    use super::super::combate::pruebas::Semilla;
+    use super::pruebas::robo_palacio;
+    #[test]
+    #[ignore = "diagnóstico: mide el tiempo por pulso"]
+    fn diagnostico_tiempo_por_pulso() {
+        let mut e = robo_palacio(3, 3, 0);
+        let mut azar = Semilla(7);
+        for _ in 0..60 {
+            let t = std::time::Instant::now();
+            let infiltrados = e.infiltrandose();
+            e.avanzar(&mut azar).unwrap();
+            println!(
+                "pulso {} {} {:?}",
+                e.pulso,
+                if infiltrados { "sigilo" } else { "combate" },
+                t.elapsed()
+            );
+            if e.desenlace.is_some() {
+                break;
+            }
+        }
+    }
+}

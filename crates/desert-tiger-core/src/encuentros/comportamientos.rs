@@ -120,10 +120,12 @@ impl Encuentro {
                 .indice_objetivo()
                 .is_some_and(|j| self.ficha_observable(&self.fichas[j]))
     }
-    /// Plan de misión en retirada o en condición de salida.
+    /// Plan de misión en retirada o en condición de salida. Si el jugador
+    /// ordenó abrirse paso, la salida espera a que termine la pelea.
     pub(super) fn plan_en_salida(&self, plan: &PlanLocal) -> bool {
         plan.tipo != TipoPlan::Oposicion
-            && (plan.proposito == PropositoPlan::Retirarse || self.condicion_salida())
+            && (plan.proposito == PropositoPlan::Retirarse
+                || (self.condicion_salida() && !self.abrirse_paso))
     }
     /// Comportamiento genérico que corresponde al plan en este momento.
     pub(super) fn tipo_generico(&self, plan: &PlanLocal) -> TipoComportamiento {
@@ -195,6 +197,9 @@ impl Encuentro {
                 EstadoPuerta::Abierta => Intento::Abrir(*puerta),
                 EstadoPuerta::Cerrada => Intento::Cerrar(*puerta),
             };
+        }
+        if let Some(intento) = self.intento_vigia(i) {
+            return intento;
         }
         let rutas = std::cell::OnceCell::new();
         let siguiente = |meta, adyacente| {

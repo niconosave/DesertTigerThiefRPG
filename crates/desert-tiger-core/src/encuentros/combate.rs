@@ -60,6 +60,10 @@ pub enum MotivoComportamiento {
     Liberado {
         rescatado: IdFicha,
     },
+    /// Alguien del grupo tiene el botín y hay rivales a la vista.
+    ConElBotin {
+        portador: IdFicha,
+    },
 }
 
 /// Etapas de una carga: se reúnen en línea, avanzan en bloque y acometen.
@@ -413,24 +417,65 @@ impl Encuentro {
             }),
         }))
     }
-    /// Con el cautivo libre y rivales a la vista y en alerta, el grupo lo
-    /// escolta: el rescatado (o quien lo carga, si no puede caminar) va a la
-    /// salida y los demás lo rodean. Sin rivales, la salida es la genérica.
+    /// A quien el bando pone en el lugar más seguro de la línea: lo que el
+    /// grupo vino a buscar, si ya es suyo; si no, su líder.
+    pub(super) fn resguardado(&self, aliado: bool) -> Option<IdFicha> {
+        aliado
+            .then(|| self.protegido().map(|(f, _)| f))
+            .flatten()
+            .or_else(|| self.lider(aliado))
+    }
+    /// Los de la línea que entran al contacto: todos menos lo que el grupo
+    /// vino a buscar, que se queda en su lugar, detrás de los que acometen.
+    fn acometen(&self, aliado: bool, linea: &[IdFicha]) -> Vec<IdFicha> {
+        let protegido = aliado.then(|| self.protegido()).flatten().map(|(f, _)| f);
+        let acometen: Vec<IdFicha> = linea
+            .iter()
+            .copied()
+            .filter(|f| Some(*f) != protegido)
+            .collect();
+        if acometen.is_empty() {
+            linea.to_vec()
+        } else {
+            acometen
+        }
+    }
+    /// Lo que el grupo vino a buscar ya es suyo: el cautivo libre o quien
+    /// lleva el botín. Es a quien hay que sacar.
+    fn protegido(&self) -> Option<(IdFicha, MotivoComportamiento)> {
+        let rescatado = self
+            .objetivo
+            .filter(|_| self.rescate)
+            .and_then(|id| self.ficha(id))
+            .filter(|r| !r.cautivo && !r.salio && !r.muerto())
+            .map(|r| (r.id, MotivoComportamiento::Liberado { rescatado: r.id }));
+        let portador = || {
+            self.botin
+                .as_ref()
+                .and_then(|b| b.portador)
+                .and_then(|id| self.ficha(id))
+                .filter(|f| f.aliado && f.puede_actuar())
+                .map(|f| (f.id, MotivoComportamiento::ConElBotin { portador: f.id }))
+        };
+        rescatado.or_else(portador)
+    }
+    /// Con lo que vinieron a buscar en su poder, y rivales a la vista y en
+    /// alerta, el grupo lo escolta: el rescatado o el portador del botín (o
+    /// quien carga al rescatado, si no puede caminar) va a la salida y los
+    /// demás lo rodean. Sin rivales, la salida es la genérica.
     fn decidir_escolta(
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
     ) -> Option<DecisionCombate> {
         let aliado = Self::bando_del_plan(plan);
-        let rescatado = self
-            .objetivo
-            .filter(|_| self.rescate && aliado)
-            .and_then(|id| self.ficha(id))
-            .filter(|r| !r.cautivo && !r.salio && !r.muerto())?;
+        if !aliado {
+            return None;
+        }
+        let (rescatado, motivo) = self.protegido()?;
         if self.rivales_observados(aliado).is_empty() || !self.en_alerta(aliado) {
             return None;
         }
-        let rescatado = rescatado.id;
         let vigente = self
             .instancia_vigente(plan.id)
             .filter(|b| b.tipo == TipoComportamiento::Escoltar)
@@ -485,7 +530,7 @@ impl Encuentro {
         }
         self.traza.push(Traza::Decision {
             aliado,
-            momento: "cautivo liberado".into(),
+            momento: "con lo que vinieron a buscar".into(),
             vigente: None,
             evaluados: vec![],
             elegido: TipoComportamiento::Escoltar,
@@ -495,7 +540,7 @@ impl Encuentro {
             tipo: TipoComportamiento::Escoltar,
             papeles,
             inicio: Some(InicioCombate {
-                motivo: MotivoComportamiento::Liberado { rescatado },
+                motivo,
                 combustible: COMBUSTIBLE_ESCOLTA,
                 respuesta: false,
                 respondida: None,
@@ -844,8 +889,10 @@ impl Encuentro {
     /// impulso.
     fn rival_viene_con_impulso(&self, aliado: bool) -> bool {
         self.combate_rival(aliado).is_some_and(|r| {
-            matches!(r.tipo, TipoComportamiento::Cargar | TipoComportamiento::Perseguir)
-                && r.fase != FaseComportamiento::Choque
+            matches!(
+                r.tipo,
+                TipoComportamiento::Cargar | TipoComportamiento::Perseguir
+            ) && r.fase != FaseComportamiento::Choque
         })
     }
 
@@ -854,10 +901,14 @@ impl Encuentro {
     /// proporción de la formación (`Formacion::proporcion`). Si el rival
     /// llega con impulso, el primer choque pierde `VENTAJA_IMPULSO`: quieto,
     /// la línea cede ante él.
-    fn recibir_en_formacion(&self, aliado: bool, disponibles: &[IdFicha]) -> Option<(Formacion, u32)> {
+    fn recibir_en_formacion(
+        &self,
+        aliado: bool,
+        disponibles: &[IdFicha],
+    ) -> Option<(Formacion, u32)> {
         let formacion = Evaluador::nuevo(self, aliado).formacion(
             disponibles,
-            self.lider(aliado),
+            self.resguardado(aliado),
             &self.contexto.pasos,
         )?;
         let siguiente = formacion.proporcion();
@@ -877,8 +928,7 @@ impl Encuentro {
     /// todos.
     fn valor_contracarga(&self, aliado: bool, disponibles: &[IdFicha], mapa: &MapaPeligro) -> u32 {
         let rivales = self.rivales_observados(aliado);
-        let abierto =
-            100 * u32::from(self.capaces_de(aliado)) / (rivales.len() as u32).max(1);
+        let abierto = 100 * u32::from(self.capaces_de(aliado)) / (rivales.len() as u32).max(1);
         let k = rivales
             .iter()
             .map(|r| {
@@ -889,17 +939,29 @@ impl Encuentro {
             })
             .max()
             .unwrap_or(0);
-        let primero = if k >= 2 { (100 * k).max(abierto) } else { abierto };
+        let primero = if k >= 2 {
+            (100 * k).max(abierto)
+        } else {
+            abierto
+        };
         primero + abierto
     }
 
     /// Si conviene salir al encuentro de un ataque rival (carga, asalto o
     /// persecución) en vez de recibirlo en formación.
-    fn contracarga_conviene(&self, aliado: bool, disponibles: &[IdFicha], mapa: &MapaPeligro) -> bool {
-        self.combate_rival(aliado).is_some_and(|r| r.tipo.es_ofensivo())
+    fn contracarga_conviene(
+        &self,
+        aliado: bool,
+        disponibles: &[IdFicha],
+        mapa: &MapaPeligro,
+    ) -> bool {
+        self.combate_rival(aliado)
+            .is_some_and(|r| r.tipo.es_ofensivo())
             && self
                 .recibir_en_formacion(aliado, disponibles)
-                .is_none_or(|(_, formar)| self.valor_contracarga(aliado, disponibles, mapa) > formar)
+                .is_none_or(|(_, formar)| {
+                    self.valor_contracarga(aliado, disponibles, mapa) > formar
+                })
     }
 
     fn imaginar_cargar(
@@ -949,7 +1011,7 @@ impl Encuentro {
         // Primero se reúnen en línea de cara al rival; la línea avanza en
         // bloque y acomete al llegar cerca (`conducir_carga`).
         let formacion = evaluador
-            .formacion_en_el_lugar(disponibles, self.lider(aliado))
+            .formacion_en_el_lugar(disponibles, self.resguardado(aliado))
             .ok_or("no hay lugar para formar la línea")?;
         let papeles = formacion
             .casillas
@@ -1129,7 +1191,8 @@ impl Encuentro {
             return BTreeMap::new();
         };
         let evaluador = Evaluador::nuevo(self, aliado);
-        let Ok((imaginados, _)) = Self::acometida(&evaluador, &actores, &BTreeMap::new()) else {
+        let acometen = self.acometen(aliado, &actores);
+        let Ok((imaginados, _)) = Self::acometida(&evaluador, &acometen, &BTreeMap::new()) else {
             return BTreeMap::new();
         };
         let amenaza = evaluador.amenaza();
@@ -1177,12 +1240,13 @@ impl Encuentro {
         if lineas.is_empty() {
             return;
         }
-        let actores: Vec<IdFicha> = lineas.keys().copied().collect();
+        let mut actores: Vec<IdFicha> = lineas.keys().copied().collect();
         let evaluador = Evaluador::nuevo(self, aliado);
         let acometer = evaluador
             .llegada_al_contacto(&actores)
             .is_some_and(|t| t <= ACOMETIDA);
         let (papeles, frente) = if acometer {
+            actores = self.acometen(aliado, &actores);
             let Ok((papeles, _)) = Self::acometida(&evaluador, &actores, &BTreeMap::new()) else {
                 return;
             };
@@ -1192,7 +1256,7 @@ impl Encuentro {
                 self.ficha(*f)
                     .is_some_and(|f| distancia(f.posicion, *q) <= 1)
             });
-            let lider = self.lider(aliado);
+            let lider = self.resguardado(aliado);
             let frente = evaluador.encarar(frente);
             let formacion = formados
                 .then(|| evaluador.adelantar(frente))
@@ -1663,7 +1727,21 @@ impl Encuentro {
     /// alguien llegue al contacto a tiempo; mientras, avanza en guardia.
     pub fn ordenar_carga(&mut self) {
         self.orden_carga = true;
+        // Con lo que vinieron a buscar en su poder, cargar es abrirse paso:
+        // la salida espera a que el rival deje de cerrarles el camino.
+        self.abrirse_paso = self.condicion_salida();
         self.reconsiderar(false);
+    }
+    /// La pelea por abrirse paso termina cuando el rival se quiebra o ya no
+    /// está a la vista, o cuando el grupo mismo se quiebra.
+    pub(super) fn revisar_abrirse_paso(&mut self) {
+        if self.abrirse_paso
+            && (self.rivales_observados(true).is_empty()
+                || self.temple(false).quebrado
+                || self.temple(true).quebrado)
+        {
+            self.abrirse_paso = false;
+        }
     }
     pub fn combate_vigente(&self, aliado: bool) -> Option<&ComportamientoActivo> {
         self.combate_rival(!aliado)
@@ -1731,13 +1809,20 @@ pub(super) mod pruebas {
             Ok(((self.0 >> 33) as usize) % n.get())
         }
     }
-    fn actor(i: usize) -> IdActor {
+    pub(crate) fn actor(i: usize) -> IdActor {
         IdActor::desde_posicion(i).unwrap()
     }
     /// Mundo con `grupo` atacantes, el objetivo y `defensores`.
     pub(crate) fn mundo(grupo: usize, defensores: usize, rasgos: &[(usize, &str)]) -> Mundo {
+        Mundo::nuevo(datos_mundo(grupo, defensores, rasgos)).unwrap()
+    }
+    pub(crate) fn datos_mundo(
+        grupo: usize,
+        defensores: usize,
+        rasgos: &[(usize, &str)],
+    ) -> DatosInicialesMundo {
         let lugar = IdLugar::desde_posicion(0).unwrap();
-        Mundo::nuevo(DatosInicialesMundo {
+        DatosInicialesMundo {
             colectivos: vec![],
             mapa: IdMapa::desde_posicion(0).unwrap(),
             fecha: Fecha::nueva(2026, Mes::Enero, 1).unwrap(),
@@ -1760,17 +1845,22 @@ pub(super) mod pruebas {
             companeros: (1..grupo.max(2)).map(actor).collect(),
             variables_globales: vec![],
             relaciones: vec![],
-        })
-        .unwrap()
+        }
     }
     pub(crate) fn campamento(grupo: usize, defensores: usize, semilla: u64) -> Encuentro {
         let mut e = campamento_generico(grupo, defensores, semilla);
         e.activar_perfil_tactico();
         e
     }
-    /// Rescate táctico en el campamento: el cautivo es `actor(grupo)` y su
-    /// captor, el primero de los `guardias`.
+    /// Rescate táctico en el campamento con la alarma ya dada: el combate.
     pub(crate) fn rescate_campamento(grupo: usize, guardias: usize, semilla: u64) -> Encuentro {
+        let mut e = rescate_infiltrado(grupo, guardias, semilla);
+        e.alarma = true;
+        e
+    }
+    /// Rescate táctico en el campamento, entrando en silencio: el cautivo es
+    /// `actor(grupo)` y su captor, el primero de los `guardias`.
+    pub(crate) fn rescate_infiltrado(grupo: usize, guardias: usize, semilla: u64) -> Encuentro {
         let m = mundo(grupo, guardias, &[(0, "fuerte"), (grupo + 1, "fuerte")]);
         let g: Vec<_> = (0..grupo).map(actor).collect();
         let d: Vec<_> = (grupo + 1..grupo + 1 + guardias).map(actor).collect();
@@ -1787,11 +1877,12 @@ pub(super) mod pruebas {
         e.activar_perfil_tactico();
         e
     }
+    /// Campamento con la alarma ya dada: el combate, sin infiltración.
     fn campamento_generico(grupo: usize, defensores: usize, semilla: u64) -> Encuentro {
         let m = mundo(grupo, defensores, &[(0, "fuerte"), (grupo, "fuerte")]);
         let g: Vec<_> = (0..grupo).map(actor).collect();
         let d: Vec<_> = (grupo + 1..grupo + 1 + defensores).map(actor).collect();
-        Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::nuevo_con_escenario(
             &m,
             &g,
             actor(grupo),
@@ -1799,7 +1890,9 @@ pub(super) mod pruebas {
             &mut Semilla(semilla),
             Escenario::Campamento,
         )
-        .unwrap()
+        .unwrap();
+        e.alarma = true;
+        e
     }
     fn nombre(e: &Encuentro, id: IdFicha) -> String {
         let f = e.ficha(id).unwrap();
@@ -1877,6 +1970,23 @@ pub(super) mod pruebas {
                         "{} levanta a {}",
                         nombre(e, *por),
                         nombre(e, *ficha)
+                    )),
+                    Suceso::ObjetoRecogido { por } => {
+                        Some(format!("{} toma el botín", nombre(e, *por)))
+                    }
+                    Suceso::PuertaCambiada { por, estado, .. } => {
+                        Some(format!("{} deja la puerta {estado:?}", nombre(e, *por)))
+                    }
+                    Suceso::Oye { guardia, ruido } => Some(format!(
+                        "{} oye algo en ({}, {})",
+                        nombre(e, *guardia),
+                        ruido.x,
+                        ruido.y
+                    )),
+                    Suceso::Alarma { guardia, intruso } => Some(format!(
+                        "ALARMA: {} descubre a {}",
+                        nombre(e, *guardia),
+                        nombre(e, *intruso)
                     )),
                     _ => None,
                 };
@@ -1961,7 +2071,9 @@ pub(super) mod pruebas {
             *resumen.entry(format!("{:?}", e.desenlace)).or_insert(0) += 1;
         }
         println!("{semillas} rescates 3 contra 4: {resumen:?}");
-        println!("con contracarga {contracargas} · cae el líder {cae_lider} · cae el jefe rival {cae_jefe}");
+        println!(
+            "con contracarga {contracargas} · cae el líder {cae_lider} · cae el jefe rival {cae_jefe}"
+        );
     }
 
     /// Rescate con el cautivo ya liberado, el grupo a su lado y los guardias
@@ -2002,6 +2114,54 @@ pub(super) mod pruebas {
         e
     }
 
+    #[test]
+    fn la_orden_de_cargar_con_el_rescatado_abre_paso_y_lo_resguarda() {
+        let mut e = rescatado_entre_guardias(0);
+        let rescatado = e.objetivo.unwrap();
+        coordinar(&mut e);
+        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Escoltar));
+        // El jugador ordena cargar: el grupo pelea en vez de salir. Los
+        // guardias están cerca, así que acometen todos menos el rescatado,
+        // que se queda en su lugar de la línea, detrás.
+        e.ordenar_carga();
+        assert!(e.abrirse_paso);
+        coordinar(&mut e);
+        let b = combate_de(&e, true).unwrap();
+        assert_eq!(b.tipo, TipoComportamiento::Cargar, "{:?}", e.traza);
+        assert_eq!(b.motivo, Some(MotivoComportamiento::Orden));
+        for (f, p) in &b.papeles {
+            if *f == rescatado {
+                assert!(matches!(p, Papel::Linea(_)), "{:?}", b.papeles);
+            } else {
+                assert!(matches!(p, Papel::Carga { .. }), "{:?}", b.papeles);
+            }
+        }
+        // La orden sigue en pie después del choque: no vuelven a escoltar.
+        e.pulso += 1;
+        coordinar(&mut e);
+        assert!(e.abrirse_paso);
+        assert_ne!(tipo_de(&e, true), Some(TipoComportamiento::Escoltar));
+        // Quebrado el rival, el camino está abierto: lo sacan.
+        e.temple.insert(
+            false,
+            EstadoTemple {
+                quebrado: true,
+                ..Default::default()
+            },
+        );
+        e.pulso += 1;
+        coordinar(&mut e);
+        assert!(!e.abrirse_paso);
+        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Escoltar));
+    }
+    #[test]
+    fn retirarse_anula_la_orden_de_abrirse_paso() {
+        let mut e = rescatado_entre_guardias(0);
+        coordinar(&mut e);
+        e.ordenar_carga();
+        e.reconsiderar(true);
+        assert!(!e.abrirse_paso);
+    }
     #[test]
     fn la_escolta_rodea_al_rescatado_devuelve_golpes_y_lo_saca() {
         let mut devoluciones = 0;
@@ -2136,6 +2296,8 @@ pub(super) mod pruebas {
     fn combate_eleccion_juntos_con_defensores_en_inferioridad_junto_a_un_paso() {
         // Tres atacantes en la orilla; el jefe y un defensor en el campamento.
         let mut e = campamento(3, 1, 0);
+        e.fichas[3].posicion = p(27, 8);
+        e.fichas[4].posicion = p(23, 4);
         acercar_grupo(&mut e);
         coordinar(&mut e);
         let b = combate_de(&e, false).unwrap();
@@ -3013,7 +3175,13 @@ pub(super) mod pruebas {
         for semilla in 0..3 {
             let mut e = campamento_generico(3, 3, semilla);
             let cronica = jugar(&mut e, semilla, 300);
-            assert_eq!(cronica.len(), 1, "{cronica:#?}");
+            // Solo el cierre y, si alguien cae, que lo levanten.
+            assert!(
+                cronica
+                    .iter()
+                    .all(|l| l.starts_with("fin") || l.contains("levanta")),
+                "{cronica:#?}"
+            );
             assert!(e.comportamientos.values().all(|b| !b.tipo.es_combate()));
             assert_eq!(dudas(&e), 0);
             assert_eq!(e.temple(true), EstadoTemple::default());

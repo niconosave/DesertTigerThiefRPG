@@ -130,6 +130,54 @@ pub(super) fn efectos(
                     });
                 }
             }
+            Suceso::Oye { guardia, ruido } => {
+                if let Some(g) = m.ficha(*guardia).filter(|f| m.ficha_observable(f)) {
+                    let n = r.nombre_de(*guardia);
+                    let frase = r.frase(
+                        Some(false),
+                        v.len(),
+                        &[
+                            format!("{n} oye algo. Se da vuelta y va a mirar."),
+                            format!("¿Qué fue eso? {n} deja su puesto para ver."),
+                            format!("Un ruido. {n} se queda quieto, escuchando."),
+                        ],
+                    );
+                    v.push(EfectoVisible {
+                        clase: ClaseEfecto::Oye {
+                            guardia: usize::from(guardia.0),
+                            en: coordenadas(g.posicion),
+                            hacia: coordenadas(*ruido),
+                        },
+                        frase,
+                    });
+                }
+            }
+            Suceso::Alarma { guardia, intruso } => {
+                if let (Some(g), Some(i)) = (m.ficha(*guardia), m.ficha(*intruso)) {
+                    let (n, x) = (r.nombre_de(*guardia), r.nombre_de(*intruso));
+                    let frase = r.frase(
+                        Some(false),
+                        v.len(),
+                        &[
+                            format!("{n} ve a {x}. «¡Intrusos!», grita."),
+                            format!("¡Los descubrieron! {n} da la alarma."),
+                            format!("{n} se cruza con {x} y grita para que vengan todos."),
+                        ],
+                    );
+                    v.push(EfectoVisible {
+                        clase: ClaseEfecto::Alarma {
+                            guardia: usize::from(guardia.0),
+                            intruso: usize::from(intruso.0),
+                            en: coordenadas(if m.ficha_observable(g) {
+                                g.posicion
+                            } else {
+                                i.posicion
+                            }),
+                        },
+                        frase,
+                    });
+                }
+            }
             Suceso::Recogido { ficha, por } => {
                 if let Some(f) = m.ficha(*por).filter(|f| m.ficha_observable(f)) {
                     let (y, c) = (r.nombre_de(*por), r.nombre_de(*ficha));
@@ -892,6 +940,14 @@ impl Redactor<'_> {
                     format!("{a} y los suyos rodean a {r} y buscan la salida."),
                     format!("Con {r} en el medio, {a} se abre camino hacia afuera."),
                     format!("¡Ya lo tienen! Ahora hay que sacar a {r} de ahí."),
+                ]
+            }
+            (TipoComportamiento::Escoltar, MotivoComportamiento::ConElBotin { portador }) => {
+                let p = self.nombre_de(portador);
+                vec![
+                    format!("{p} tiene el botín. {a} y los suyos lo rodean y buscan la salida."),
+                    format!("Con {p} y el botín en el medio, {a} se abre camino hacia afuera."),
+                    "¡Ya es suyo! Ahora hay que sacarlo de ahí.".to_string(),
                 ]
             }
             (t, _) => vec![format!("{a}: {}.", nombre_comportamiento(t))],

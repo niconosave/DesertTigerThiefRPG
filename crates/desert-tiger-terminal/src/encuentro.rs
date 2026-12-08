@@ -235,6 +235,9 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         ClaseEfecto::Empuje { .. } | ClaseEfecto::Levanta { .. } => 200,
         // Soltar a quien vinieron a buscar merece mirarlo un poco más.
         ClaseEfecto::Libera { .. } => 600,
+        ClaseEfecto::Oye { .. } => 400,
+        // Que los descubran cambia todo: hay que verlo.
+        ClaseEfecto::Alarma { .. } => 800,
     };
     ANIMACION_EFECTO + mirar + lectura(&e.frase.texto)
 }
@@ -896,6 +899,36 @@ pub(crate) fn dibujar_con(
                     carteles.push(((sx, sy), "¡Libre!", Color::LightGreen));
                 }
             }
+            ClaseEfecto::Oye { en, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    if let Some(c) = frame.buffer_mut().cell_mut((sx + 1, sy)) {
+                        c.set_symbol("?").set_style(
+                            Style::default()
+                                .fg(Color::LightYellow)
+                                .add_modifier(Modifier::BOLD),
+                        );
+                    }
+                    if fotograma > 0 {
+                        carteles.push(((sx, sy), "¿?", Color::LightYellow));
+                    }
+                }
+            }
+            ClaseEfecto::Alarma { en, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    if let Some(c) = frame.buffer_mut().cell_mut((sx + 1, sy)) {
+                        c.set_symbol("!").set_style(
+                            Style::default()
+                                .fg(if fotograma == 1 {
+                                    Color::White
+                                } else {
+                                    Color::LightRed
+                                })
+                                .add_modifier(Modifier::BOLD),
+                        );
+                    }
+                    carteles.push(((sx, sy), "¡Alarma!", Color::LightRed));
+                }
+            }
         }
     }
     for ((sx, sy), texto, color) in carteles {
@@ -1006,6 +1039,26 @@ pub(crate) fn dibujar_con(
                 ),
                 Rect::new(x0, fila, largo.min(a.width.saturating_sub(x0)), 1),
             );
+        }
+    }
+    // Lo que vigilan los guardias mientras el grupo se infiltra: un tinte en
+    // el piso, debajo de lo que haya.
+    for &(x, y, z) in &v.vigiladas {
+        if z > corte || x < ox || x >= ox + ancho {
+            continue;
+        }
+        let fila = 2 + i32::from(y) - oy - i32::from(z);
+        if fila < 2 || fila >= i32::from(2 + alto) {
+            continue;
+        }
+        for dx in 0..2 {
+            let punto = (izquierda + (x - ox) * 2 + dx, fila as u16);
+            if desconocidos.contains(&punto) {
+                continue;
+            }
+            if let Some(c) = frame.buffer_mut().cell_mut(punto) {
+                c.set_bg(Color::Rgb(60, 50, 0));
+            }
         }
     }
     if presentacion.peligro {
@@ -1258,6 +1311,7 @@ mod pruebas {
             foco_episodio: vec![],
             comportamientos: vec![],
             peligro: vec![],
+            vigiladas: vec![],
             efectos: vec![],
             manchas: vec![],
             anunciado: false,

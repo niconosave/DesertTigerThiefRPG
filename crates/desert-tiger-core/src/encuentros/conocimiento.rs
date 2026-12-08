@@ -25,6 +25,37 @@ impl ContextoNavegacion {
     }
 }
 impl Encuentro {
+    /// El grupo descubre las salas que tiene a la vista: mira alrededor
+    /// hasta donde ve un guardia y a través de las aberturas, sin que los
+    /// muros ni las puertas cerradas lo dejen ver más allá.
+    pub(super) fn asomarse(&mut self) {
+        let mut nuevos = BTreeSet::new();
+        for f in self.fichas.iter().filter(|f| f.aliado && f.puede_actuar()) {
+            let p = f.posicion;
+            let alcance = vigilancia::ALCANCE_VISTA;
+            for y in p.y.saturating_sub(alcance)..=(p.y + alcance).min(self.alto - 1) {
+                for x in p.x.saturating_sub(alcance)..=(p.x + alcance).min(self.ancho - 1) {
+                    let q = Posicion { x, y, z: p.z };
+                    let Some(espacio) = self.espacio_en(q) else {
+                        continue;
+                    };
+                    if !self.espacios_descubiertos.contains(&espacio)
+                        && !nuevos.contains(&espacio)
+                        && self.suelo(q)
+                        && self.a_la_vista(p, q)
+                    {
+                        nuevos.insert(espacio);
+                    }
+                }
+            }
+        }
+        for e in nuevos {
+            if self.espacios_descubiertos.insert(e) {
+                self.contexto.revision_conocimiento += 1;
+                self.descubierta = true;
+            }
+        }
+    }
     pub fn elementos_recordados(&self) -> impl Iterator<Item = &ElementoLocal> {
         self.memoria_elementos.values()
     }
@@ -42,6 +73,11 @@ impl Encuentro {
         }
         if observador.aliado {
             return self.ficha_observable(blanco);
+        }
+        // Mientras el grupo se infiltra, nadie dio la alarma: los defensores
+        // no saben de él.
+        if self.infiltrandose() {
+            return false;
         }
         let Some(destino) = self.espacio_en(blanco.posicion) else {
             return false;
@@ -94,25 +130,11 @@ impl Encuentro {
             .iter()
             .filter(|f| {
                 !f.salio
-                    && (f.aliado == ficha.aliado
-                        || if propio {
-                            self.ficha_observable(f)
-                        } else {
-                            let destino = self.espacio_en(f.posicion);
-                            self.fichas
-                                .iter()
-                                .filter(|a| !a.aliado && !a.salio && !a.muerto())
-                                .filter_map(|a| self.espacio_en(a.posicion))
-                                .any(|origen| {
-                                    Some(origen) == destino
-                                        || self.conexiones_desde(origen).any(|c| {
-                                            !c.salida
-                                                && self.conexion_abierta(c)
-                                                && (Some(c.desde) == destino
-                                                    || Some(c.hasta) == destino)
-                                        })
-                                })
-                        })
+                    && if propio {
+                        f.aliado == ficha.aliado || self.ficha_observable(f)
+                    } else {
+                        self.participante_observable_por(ficha, f)
+                    }
             })
             .map(|f| f.id)
             .collect();

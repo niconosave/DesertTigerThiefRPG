@@ -1,0 +1,12 @@
+(
+    clave: "guardia_qasim",
+    nombre: "Qasim",
+    biografia: "Guerrero a sueldo de Miraz. Recorre de punta a punta las salas del palacio de Nuris durante su guardia.",
+    ubicacion_inicial: EnLugar("nuris"),
+    caracteristicas: ["hombreTigre"],
+    relaciones: [
+        (tipo: Sirviente, destino: Actor("miraz")),
+    ],
+    retrato: None,
+    politica: Ninguna,
+)

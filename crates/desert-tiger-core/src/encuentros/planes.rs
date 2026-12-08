@@ -94,6 +94,8 @@ impl Encuentro {
         if self.perfil == PerfilCombate::Tactico {
             self.actualizar_alerta();
         }
+        self.revisar_abrirse_paso();
+        self.prever_vigilancia();
         self.direcciones.clear();
         self.rutas_decision.clear();
         let mut orden: Vec<_> = self
@@ -142,6 +144,10 @@ impl Encuentro {
             }
             let mut rutas = BTreeMap::new();
             for &id in &disponibles {
+                // Un guardia que vigila sigue su rutina: no necesita rutas.
+                if self.infiltrandose() && self.vigia(id).is_some() {
+                    continue;
+                }
                 let indice = self
                     .fichas
                     .iter()

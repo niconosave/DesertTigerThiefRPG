@@ -1,0 +1,12 @@
+(
+    clave: "guardia_idris",
+    nombre: "Idris",
+    biografia: "Guerrero a sueldo de Miraz. Custodia la puerta principal del palacio de Nuris y no deja pasar a nadie sin permiso.",
+    ubicacion_inicial: EnLugar("nuris"),
+    caracteristicas: ["hombreTigre"],
+    relaciones: [
+        (tipo: Sirviente, destino: Actor("miraz")),
+    ],
+    retrato: None,
+    politica: Ninguna,
+)

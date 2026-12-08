@@ -66,6 +66,20 @@ pub(super) fn cabecera(m: &Encuentro, objetivo: &str, nombre: Nombre) -> String 
                 ""
             }
         );
+        if let Some(v) = m.vigia(f.id) {
+            let _ = writeln!(
+                s,
+                "    vigía {} · mira hacia {:?}",
+                if v.de_ronda() { "de ronda" } else { "fijo" },
+                v.mirada
+            );
+        }
+    }
+    if m.infiltrandose() {
+        let _ = writeln!(
+            s,
+            "Se entra en silencio: la vigilancia sigue hasta la alarma."
+        );
     }
     s.push_str(&mapa(m));
     s
@@ -177,6 +191,7 @@ fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
             format!("contracarga, {propios} contra {rivales}")
         }
         MotivoComportamiento::Liberado { rescatado } => format!("{} liberado", e(rescatado)),
+        MotivoComportamiento::ConElBotin { portador } => format!("{} lleva el botín", e(portador)),
     }
 }
 
@@ -443,6 +458,20 @@ pub(super) fn pulso(
             }
             Suceso::Liberado { ficha, por } => Some(format!("{} libera a {}", e(*por), e(*ficha))),
             Suceso::ObjetoRecogido { por } => Some(format!("{} toma el objeto", e(*por))),
+            Suceso::PuertaCambiada { por, estado, .. } => {
+                Some(format!("{} deja la puerta {estado:?}", e(*por)))
+            }
+            Suceso::Oye { guardia, ruido } => Some(format!(
+                "{} oye algo en ({},{}) y va a mirar",
+                e(*guardia),
+                ruido.x,
+                ruido.y
+            )),
+            Suceso::Alarma { guardia, intruso } => Some(format!(
+                "ALARMA: {} descubre a {}",
+                e(*guardia),
+                e(*intruso)
+            )),
             _ => None,
         };
         if let Some(l) = linea {
@@ -495,6 +524,9 @@ pub(super) fn pulso(
     }
     if m.retirando {
         let _ = writeln!(s, "El grupo se retira.");
+    }
+    if m.abrirse_paso {
+        let _ = writeln!(s, "El grupo se abre paso peleando.");
     }
     if let Some(d) = m.desenlace {
         let _ = writeln!(s, "FIN: {d:?} · rival disperso {}", m.rival_disperso);

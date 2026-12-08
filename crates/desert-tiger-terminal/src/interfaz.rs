@@ -513,6 +513,8 @@ impl Interfaz {
                     ClaseEfecto::Empuje { por, .. } => SonidoCombate::Empuje(timbre(por)),
                     ClaseEfecto::Levanta { por, .. } => SonidoCombate::Levanta(timbre(por)),
                     ClaseEfecto::Libera { liberado, .. } => SonidoCombate::Libera(timbre(liberado)),
+                    ClaseEfecto::Oye { guardia, .. } => SonidoCombate::Oye(timbre(guardia)),
+                    ClaseEfecto::Alarma { guardia, .. } => SonidoCombate::Alarma(timbre(guardia)),
                 });
             }
             self.sonado = Some((clave, Some(etapa)));

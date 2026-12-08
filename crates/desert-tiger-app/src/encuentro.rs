@@ -316,6 +316,18 @@ pub enum ClaseEfecto {
         en: (u16, u16, u16),
         aliado: bool,
     },
+    /// El guardia `guardia`, en `en`, oye algo hacia `hacia` y va a mirar.
+    Oye {
+        guardia: usize,
+        en: (u16, u16, u16),
+        hacia: (u16, u16, u16),
+    },
+    /// El guardia `guardia`, en `en`, descubre a `intruso` y da la alarma.
+    Alarma {
+        guardia: usize,
+        intruso: usize,
+        en: (u16, u16, u16),
+    },
 }
 impl EfectoVisible {
     /// Quien lo sufre o lo recibe y quien lo causa.
@@ -327,6 +339,10 @@ impl EfectoVisible {
             ClaseEfecto::Empuje { empujado, por, .. } => (empujado, Some(por)),
             ClaseEfecto::Levanta { caido, por, .. } => (caido, Some(por)),
             ClaseEfecto::Libera { liberado, por, .. } => (liberado, Some(por)),
+            ClaseEfecto::Oye { guardia, .. } => (guardia, None),
+            ClaseEfecto::Alarma {
+                guardia, intruso, ..
+            } => (intruso, Some(guardia)),
         }
     }
 }
@@ -433,6 +449,8 @@ pub struct VistaEncuentro {
     pub comportamientos: Vec<ComportamientoVisible>,
     /// Capa de desarrollo; vacía fuera del perfil táctico.
     pub peligro: Vec<CasillaPeligroVisible>,
+    /// Mientras el grupo se infiltra: lo que vigilan los guardias que ve.
+    pub vigiladas: Vec<(u16, u16, u16)>,
     /// Efectos de este momento del pulso.
     pub efectos: Vec<EfectoVisible>,
     /// Sangre de pulsos anteriores.

@@ -332,6 +332,9 @@ impl Encuentro {
                         Suceso::Duda { ficha } | Suceso::Huyo { ficha } => {
                             participantes.contains(ficha)
                         }
+                        Suceso::Oye { guardia, .. } | Suceso::Alarma { guardia, .. } => {
+                            participantes.contains(guardia)
+                        }
                         Suceso::ComportamientoIniciado { .. }
                         | Suceso::FaseComportamiento { .. }
                         | Suceso::DesenlaceComportamiento { .. }

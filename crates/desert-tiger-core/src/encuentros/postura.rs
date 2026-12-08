@@ -781,6 +781,10 @@ impl Encuentro {
     /// Un bando entra en alerta cuando un enemigo conocido puede atacar a uno
     /// de los suyos dentro del horizonte de alerta. La alerta no se pierde.
     pub(super) fn actualizar_alerta(&mut self) {
+        // Al infiltrarse nadie busca pelea: la alerta empieza con la alarma.
+        if self.infiltrandose() {
+            return;
+        }
         for aliado in [true, false] {
             if self.alerta.contains(&aliado) {
                 continue;
@@ -1000,7 +1004,7 @@ impl Encuentro {
             })
             .map(|(f, _)| *f)
             .collect();
-        let lider = self.lider(aliado);
+        let lider = self.resguardado(aliado);
         let evaluador = Evaluador::nuevo(self, aliado);
         let frente = evaluador.encarar(frente);
         let Some(formacion) = evaluador.formar(&actores, lider, frente, paso) else {

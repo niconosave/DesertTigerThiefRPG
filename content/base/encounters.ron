@@ -5,7 +5,7 @@
 (
     recuperaciones: [
         (objeto: "copa_dos_mareas", custodio: "miraz", escenario: Palacio,
-         defensores: []),
+         defensores: ["guardia_idris", "guardia_qasim"]),
     ],
     rescates: [
         (actor: "tamin", captor: "jefe_bandido_kazir", escenario: Campamento,
@@ -15,6 +15,6 @@
         (actor: "ogro_gorun", escenario: Recinto, defensores: []),
         (actor: "jefe_bandido_kazir", escenario: Campamento, defensores: ["bandido_nazur", "bandido_hazek", "bandido_sufan"]),
         (actor: "zahrim", escenario: DosAlturas, defensores: ["dahran"]),
-        (actor: "miraz", escenario: Palacio, defensores: []),
+        (actor: "miraz", escenario: Palacio, defensores: ["guardia_idris", "guardia_qasim"]),
     ],
 )

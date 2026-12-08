@@ -17,6 +17,7 @@ mod resultado;
 mod seguimiento;
 mod temple;
 mod traza;
+mod vigilancia;
 pub use combate::{DesenlaceComportamiento, EtapaCarga, MotivoComportamiento, PerfilCombate};
 pub use comportamientos::{ClaseAccion, Papel, TipoComportamiento};
 pub use conocimiento::ContextoNavegacion;
@@ -30,6 +31,7 @@ pub use seguimiento::{
 };
 pub use temple::EstadoTemple;
 pub use traza::{Evaluacion, Traza};
+pub use vigilancia::{ALCANCE_VISTA, PasoVigia, Vigia};
 
 use crate::azar::FuenteAzar;
 use crate::{ExtremoRelacion, IdActor, IdObjeto, Mundo};
@@ -282,6 +284,16 @@ pub enum Suceso {
     Huyo {
         ficha: IdFicha,
     },
+    /// Un guardia oye un ruido del grupo y va a mirar.
+    Oye {
+        guardia: IdFicha,
+        ruido: Posicion,
+    },
+    /// Un guardia ve a un intruso (o lo golpean) y da la alarma.
+    Alarma {
+        guardia: IdFicha,
+        intruso: IdFicha,
+    },
     /// Un bando ve que el rival puede alcanzarlo pronto.
     Alerta {
         aliado: bool,
@@ -382,6 +394,9 @@ pub struct Encuentro {
     movimientos: BTreeMap<IdFicha, postura::Movimiento>,
     /// El jugador ordenó cargar para romper un empate.
     orden_carga: bool,
+    /// El jugador ordenó cargar teniendo que salir: el grupo se abre paso
+    /// peleando y sale cuando el rival ya no le cierra el camino.
+    pub abrirse_paso: bool,
     /// Distancia entre bandos y pulsos sin acortarla (empate).
     medicion: postura::Medicion,
     pub desenlace: Option<Desenlace>,
@@ -401,6 +416,12 @@ pub struct Encuentro {
     pub rival_disperso: bool,
     /// Bandos que perdieron un compañero en el pulso anterior.
     caida_reciente: BTreeSet<bool>,
+    /// Rutina y estado de cada guardia mientras el grupo se infiltra.
+    vigias: BTreeMap<IdFicha, vigilancia::Vigia>,
+    /// Algún guardia dio la alarma: los defensores saben del grupo.
+    pub alarma: bool,
+    /// Lo que vigilarán los guardias que ve el grupo en los próximos pulsos.
+    vigilancia_prevista: Vec<BTreeSet<Posicion>>,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Intento {
@@ -549,12 +570,17 @@ impl Encuentro {
         azar: &mut dyn FuenteAzar,
         escenario: Escenario,
     ) -> Result<Self, ErrorEncuentro> {
-        Self::construir(mundo, grupo, Some(objetivo), defensores, azar, escenario)
+        let mut e = Self::construir(mundo, grupo, Some(objetivo), defensores, azar, escenario)?;
+        e.apostar(&e.puestos_de_guardia());
+        Ok(e)
     }
+    /// Robo de `objeto`; si entre los guardias está su `custodio`, él los
+    /// manda.
     pub fn nuevo_recuperacion(
         mundo: &Mundo,
         grupo: &[IdActor],
         objeto: IdObjeto,
+        custodio: Option<IdActor>,
         guardias: &[IdActor],
         azar: &mut dyn FuenteAzar,
         escenario: Escenario,
@@ -579,6 +605,13 @@ impl Encuentro {
             portador: None,
             fuera: false,
         });
+        e.lider_defensores = custodio.and_then(|c| {
+            e.fichas
+                .iter()
+                .find(|f| !f.aliado && f.actor == c)
+                .map(|f| f.id)
+        });
+        e.apostar(&e.puestos_de_guardia());
         Ok(e)
     }
     pub fn objetivo_mundo(&self) -> ExtremoRelacion {
@@ -611,7 +644,7 @@ impl Encuentro {
         azar: &mut dyn FuenteAzar,
         escenario: Escenario,
     ) -> Result<Self, ErrorEncuentro> {
-        let mut e = Self::nuevo_con_escenario(mundo, grupo, cautivo, guardias, azar, escenario)?;
+        let mut e = Self::construir(mundo, grupo, Some(cautivo), guardias, azar, escenario)?;
         e.rescate = true;
         e.planes[0].tipo = TipoPlan::IncursionRescatar;
         e.planes[0].proposito = PropositoPlan::Rescatar;
@@ -631,6 +664,7 @@ impl Encuentro {
                 .find(|f| !f.aliado && f.actor == c)
                 .map(|f| f.id)
         });
+        e.apostar(&e.puestos_de_guardia());
         Ok(e)
     }
     pub fn rescatado_fuera(&self) -> bool {
@@ -987,7 +1021,11 @@ impl Encuentro {
             .map(|i| self.elegir_con(i, &mapas))
             .collect::<Vec<_>>();
         drop(mapas);
-        for intento in &mut intentos {
+        for (intento, f) in intentos.iter_mut().zip(&antes) {
+            // Una ruta sigilosa puede pedir quedarse: es esperar.
+            if *intento == Intento::Mover(f.posicion) {
+                *intento = Intento::Esperar;
+            }
             if let Intento::Mover(p) = *intento
                 && let Some(puerta) = self.puerta_cerrada_en(p)
             {
@@ -1275,6 +1313,8 @@ impl Encuentro {
                 b.portador = None;
             }
         }
+        self.asomarse();
+        self.vigilar();
         self.recordar_terreno();
         self.evaluar_conclusion()?;
         if self.perfil == PerfilCombate::Tactico && self.desenlace.is_none() {
@@ -1346,6 +1386,9 @@ impl Encuentro {
     }
     pub fn reconsiderar(&mut self, retirada: bool) {
         self.retirando = retirada;
+        if retirada {
+            self.abrirse_paso = false;
+        }
         if retirada
             && !self.planes.iter().any(|p| {
                 p.proposito == PropositoPlan::Retirarse
@@ -1994,6 +2037,7 @@ mod pruebas {
             &m,
             &[actor(0), actor(1), actor(2)],
             objeto,
+            None,
             &[actor(3)],
             &mut Dado(19),
             Escenario::Palacio,
@@ -2046,6 +2090,7 @@ mod pruebas {
                 &m,
                 &[actor(0), actor(1)],
                 objeto,
+                None,
                 &[],
                 &mut Dado(19),
                 Escenario::Campamento,
@@ -2752,6 +2797,13 @@ mod pruebas {
             Escenario::Palacio,
         )
         .unwrap();
+        // Sin el pasillo de servicio, a la sala intermedia solo se ve por la
+        // puerta.
+        e.contexto.conexiones.retain(|c| c.id != IdConexion(3));
+        for z in 0..=2 {
+            let i = usize::from((z * e.alto + 14) * e.ancho + 11);
+            e.celdas[i] = Celda::Muro;
+        }
         let p = Posicion { x: 17, y: 8, z: 1 };
         assert_eq!(e.terreno_recordado(p), None);
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };

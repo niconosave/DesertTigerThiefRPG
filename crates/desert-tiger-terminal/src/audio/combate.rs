@@ -494,6 +494,24 @@ impl GeneradorCombate {
                 let d = self.ms(520.0);
                 self.garganta(d, 600.0, tono * 1.1, tono * 0.75, 0.6, VOCAL_A, 0.3, l);
             }
+            SonidoCombate::Oye(t) => {
+                let l = Laringe::de(t);
+                // Un "¿mm?" bajo, con la boca cerrada, que sube al final.
+                let tono = self.azar.rango(105.0, 120.0);
+                self.garganta(0, 420.0, tono, tono * 1.4, 0.15, VOCAL_U, 0.22, l);
+            }
+            SonidoCombate::Alarma(t) => {
+                let l = Laringe::de(t);
+                // "¡Eh!": un grito que sube y se corta, y el de otro que
+                // responde a lo lejos.
+                let tono = self.azar.rango(170.0, 200.0);
+                self.garganta(0, 380.0, tono, tono * 1.3, 0.35, VOCAL_A, 0.7, l);
+                let d = self.ms(450.0);
+                self.garganta(d, 520.0, tono * 1.25, tono * 0.9, 0.4, VOCAL_A, 0.45, l);
+                let eco = self.ms(900.0);
+                let otro = self.azar.rango(140.0, 165.0);
+                self.garganta(eco, 450.0, otro, otro * 1.2, 0.4, VOCAL_O, 0.25, l);
+            }
             SonidoCombate::Acometida => {
                 // El cuero se tensa al arrancar y la tropa sale a la carrera:
                 // los pasos se apuran y cada uno sacude el equipo.
@@ -817,7 +835,11 @@ impl GeneradorCombate {
 mod pruebas {
     use super::*;
 
-    const TODOS: [SonidoCombate; 14] = [
+    const TODOS: [SonidoCombate; 18] = [
+        SonidoCombate::Oye(Timbre::Humano),
+        SonidoCombate::Oye(Timbre::Tigre),
+        SonidoCombate::Alarma(Timbre::Humano),
+        SonidoCombate::Alarma(Timbre::Tigre),
         SonidoCombate::Choque,
         SonidoCombate::Herida(Timbre::Humano),
         SonidoCombate::Caida(Timbre::Humano),

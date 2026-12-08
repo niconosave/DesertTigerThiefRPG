@@ -448,6 +448,16 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
                 nombre(m.ficha(*por)?.actor),
                 nombre(m.ficha(*ficha)?.actor)
             )),
+            Suceso::Oye { guardia, .. } => {
+                let g = m.ficha(*guardia)?;
+                m.ficha_observable(g)
+                    .then(|| format!("{} oye algo y va a mirar.", nombre(g.actor)))
+            }
+            Suceso::Alarma { guardia, intruso } => Some(format!(
+                "{} descubre a {} y da la alarma.",
+                nombre(m.ficha(*guardia)?.actor),
+                nombre(m.ficha(*intruso)?.actor)
+            )),
             _ => None,
         })
         .collect();
@@ -510,6 +520,11 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
         foco_episodio: super::encuadre::foco_episodio(m),
         comportamientos: super::encuadre::comportamientos_visibles(m),
         peligro: super::encuadre::peligro(m),
+        vigiladas: m
+            .casillas_vigiladas(|g| m.ficha_observable(g))
+            .into_iter()
+            .map(|p| (p.x, p.y, p.z))
+            .collect(),
         efectos: a.efectos.clone(),
         manchas: a.manchas.clone(),
         anunciado: false,
@@ -634,7 +649,7 @@ impl Partida {
             .contenido
             .encuentros()
             .ok_or(ErrorIntencion::FaseIncompatible)?;
-        let (escenario, claves_defensa, captor_rescate) =
+        let (escenario, claves_defensa, lider_defensa) =
             if let ExtremoRelacion::Objeto(o) = objetivo {
                 let r = config
                     .recuperaciones
@@ -646,7 +661,7 @@ impl Partida {
                     std::iter::once(&r.custodio)
                         .chain(&r.defensores)
                         .collect::<Vec<_>>(),
-                    None,
+                    self.contenido.claves().actor_por_clave(&r.custodio),
                 )
             } else if rescate {
                 let r = config
@@ -704,6 +719,7 @@ impl Partida {
                 &self.mundo,
                 &grupo,
                 o,
+                lider_defensa,
                 &defensores,
                 &mut AzarChaCha(azar.clone()),
                 escenario.motor(&self.mundo),
@@ -712,7 +728,7 @@ impl Partida {
                 &self.mundo,
                 &grupo,
                 a,
-                captor_rescate,
+                lider_defensa,
                 &defensores,
                 &mut AzarChaCha(azar.clone()),
                 escenario.motor(&self.mundo),
@@ -729,12 +745,12 @@ impl Partida {
         }
         .map_err(|_| ErrorIntencion::AccionRechazada(RechazoAccion::DestinoInvalido))?;
         let mut motor = motor;
-        // El perfil táctico rige al atacar o rescatar en el campamento y
-        // queda fijo.
-        if matches!(objetivo, ExtremoRelacion::Actor(_)) && motor.escenario == Escenario::Campamento
-        {
+        // El perfil táctico rige en el campamento y en el palacio, donde se
+        // entra en silencio, y queda fijo.
+        if matches!(motor.escenario, Escenario::Campamento | Escenario::Palacio) {
             motor.activar_perfil_tactico();
         }
+        let captor_rescate = if rescate { lider_defensa } else { None };
         // Flujo separado de resolución, independiente del número de sorteos del generador.
         azar = ChaCha12Rng::seed_from_u64(seed ^ 0x617461717565);
         self.ordinal = self
@@ -1318,14 +1334,16 @@ mod pruebas {
                 .unwrap();
         }
         if sin_guardias {
-            p.mundo
-                .aplicar_lote(LoteOperaciones::uno(
-                    OperacionMundo::AnadirCaracteristicaActor {
-                        actor: p.contenido.claves().actor_por_clave("miraz").unwrap(),
-                        caracteristica: Caracteristica::nueva("muerto".into()).unwrap(),
-                    },
-                ))
-                .unwrap();
+            for clave in ["miraz", "guardia_idris", "guardia_qasim"] {
+                p.mundo
+                    .aplicar_lote(LoteOperaciones::uno(
+                        OperacionMundo::AnadirCaracteristicaActor {
+                            actor: p.contenido.claves().actor_por_clave(clave).unwrap(),
+                            caracteristica: Caracteristica::nueva("muerto".into()).unwrap(),
+                        },
+                    ))
+                    .unwrap();
+            }
         }
         p.mundo_visible =
             proyectar_mundo(&p.mundo, &p.mapa, &p.contenido, &p.vision, None).unwrap();
@@ -1351,11 +1369,20 @@ mod pruebas {
                 .iter()
                 .filter(|f| !f.aliado)
                 .count(),
-            1
+            3
         );
+        // Se entra en silencio: se ven los conos hasta que alguien da la alarma.
+        let (mut conos, mut alarma) = (false, false);
         for _ in 0..1000 {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
+            }
+            if let VistaSesion::Encuentro(v) = p.vista() {
+                conos |= !v.vigiladas.is_empty();
+                alarma |= v
+                    .efectos
+                    .iter()
+                    .any(|e| matches!(e.clase, crate::encuentro::ClaseEfecto::Alarma { .. }));
             }
             if let VistaSesion::Encuentro(v) = p.vista()
                 && v.pausa_decision
@@ -1369,6 +1396,8 @@ mod pruebas {
             avanzar(&mut p);
         }
         assert!(matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado));
+        assert!(conos);
+        assert_eq!(alarma, p.ataque.as_ref().unwrap().motor.alarma);
         let fuera = p
             .ataque
             .as_ref()
