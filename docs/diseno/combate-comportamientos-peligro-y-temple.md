@@ -747,3 +747,151 @@ uno y quedan solos. Es lo que les pasó a los persas en Platea.
 
 Pendiente: un grupo en retirada todavía no puede darse vuelta y formar
 contra sus perseguidores. Sin eso, el caso de Platea solo se da en parte.
+
+## 15. Giros: lo que buscamos y lo que tenemos (notas para retomar)
+
+Notas de una discusión del 2026-12-07 y 2026-12-08. No eligen un sistema:
+juntan ideas y conceptos para cuando volvamos al tema.
+
+### Lo que buscamos
+
+Hoy el combate funciona como un balance estadístico: en muchos combates los
+resultados se reparten de forma más o menos pareja y esperable. Lo que
+buscamos es otra cosa. Como en Platea, en cada combate tiene que existir la
+oportunidad de que todo se dé vuelta y cambie el curso de la historia.
+Además, el giro tiene que poder leerse: si sale del azar, se siente como una
+moneda al aire.
+
+El giro tampoco ocurre una sola vez. César pierde en Dirraquio, Pompeyo
+parece tener la guerra ganada, y en Farsalia se da vuelta. La ventaja va y
+viene. Una variable que cruza un umbral explica un giro, pero no varios.
+
+Lo que nos interesa es el porqué. No queremos identificar el elemento de una
+batalla que produjo un giro e imitarlo con una mecánica. Queremos entender
+el principio que gobierna esa dinámica, para poder armar muchos sistemas
+distintos que lo sigan.
+
+### Lo que muestra la historia
+
+- **Platea combinó varias dinámicas legibles que se dispararon unas a
+  otras.**
+  1. El ejército persa, hecho de pueblos que no hablaban la misma lengua,
+     estaba desorganizado.
+  2. Los persas creyeron que los griegos habían huido, se confiaron y
+     corrieron sin orden.
+  3. Los espartanos fueron cabezas duras: no se retiraban sin antes
+     consultar a sus compañeros, aun con el enemigo encima.
+  4. La armadura pesada les permitía aguantar a muchos sin cansarse ni
+     herirse.
+  5. El pánico pasó en cascada de un grupo a otro.
+  6. Los griegos persiguieron sin dar tiempo a reagruparse.
+- **César en Farsalia logró el mismo efecto** con lanceros escondidos
+  contra una caballería que no los esperaba.
+- **En la mayoría de las batallas clásicas morían menos del 20% de los
+  combatientes.** El desgaste casi nunca decidía. Un ejército que huía y
+  lograba reagruparse podía volver a pelear muchas veces. Las batallas
+  tenían más que ver con el posicionamiento que con la destrucción. Un juego
+  de ejércitos masivos no necesitaría una mecánica para matar una unidad,
+  sino una para que pierda cohesión, de golpe o en partes. Y la cohesión
+  también se puede recuperar: los ejércitos se achican y se agrandan.
+- **Para ganar hay que exponerse, y eso explica las esperas largas.** En
+  Dirraquio, César y Pompeyo extendieron murallas por kilómetros para ganar
+  posiciones desde donde tirar dardos. Respondían torre con torre más alta,
+  y ninguno salía de su posición porque los dos temían al otro. Antes de
+  Platea, griegos y persas esperaban, cada uno en el terreno donde era
+  fuerte. Existe también la estrategia contraria: comprometerlo todo rápido
+  y con fuerza, como la Blitzkrieg.
+- **La tecnología cambia algunas dinámicas.** La Primera Guerra Mundial fue
+  de desgaste, como dicen las leyes de Lanchester, y por eso las bajas
+  superaron con creces el 20% histórico. Ya se anunciaba en las guerras
+  napoleónicas y en la guerra civil estadounidense.
+
+Con un puñado de combatientes no se dan las dinámicas de los ejércitos
+masivos, pero hay dinámicas de pocos que se parecen. Hay que cuidarse de
+tomar teorías que solo tengan una relación superficial con nuestro caso.
+
+### Lo que producen las mecánicas actuales
+
+Empezamos por el desgaste a propósito: era lo más rápido para ver el
+combate funcionar.
+
+- **El golpe es simétrico.** Las estadísticas son parecidas, así que cada
+  intercambio vale casi lo mismo para los dos bandos, y el apoyo suma más
+  número. Gana el que tiene más gente.
+- **El temple amplifica al que va ganando.** Pierde puntos por heridas, por
+  hechos graves acumulados y por la inferioridad numérica, que son medidas
+  de "vas perdiendo". El quiebre confirma el resultado en vez de darlo
+  vuelta. El único factor del momento es el líder (−4 si cae, +2 si está
+  cerca), y por eso los combates del rescate se decidían por Ashur.
+- **Nadie se equivoca.** La IA decide con el estado real, así que no hay
+  creencias falsas, ni sorpresa, ni exceso de confianza.
+- **No existe el orden como estado.** Correr, perseguir o cruzar un paso no
+  desordena a nadie.
+- **La cascada de duda no tiene estructura.** El bando es un solo bloque,
+  la duda no deja rastro y el quiebre termina el combate: no hay fase de
+  reagruparse o ser alcanzado.
+- **Aprovechar la ventaja no cuesta nada.** Seguir golpeando no expone más
+  que no golpear.
+
+La contracarga mostró algo importante. Es casi la única mecánica de estado:
+cuenta cómo estás parado en ese instante, no cuánto daño se juntó. Y fue lo
+que dio vuelta los resultados del rescate, sobre todo cuando el choque
+agarró a la banda cruzando el paso.
+
+### Conceptos para considerar
+
+Son candidatos, no decisiones.
+
+- **Retroalimentación positiva y negativa** (Marc LeBlanc, GDC 1999; Salen y
+  Zimmerman, *Rules of Play*).
+  - Positiva: el que gana se escapa.
+  - Negativa: la ventaja se gasta o se reinicia.
+  - El tenis es un ejemplo: cada game empieza de cero y el deuce deja al
+    borde de ganar.
+- **Victoria por estado contra victoria por acumulación.** El jaque mate es
+  un estado: se puede ganar con menos material.
+- **Retroalimentación negativa con demora produce oscilación** (dinámica de
+  sistemas; predadores y presas de Lotka-Volterra). Sin demora, el sistema
+  se estabiliza. Con demora, se pasa de largo y vuelve. En la batalla, la
+  demora puede ser la percepción: el que gana sigue actuando como si ganara
+  cuando la situación ya cambió.
+- **Aprovechar la ventaja expone.** La ventaja solo se cobra
+  comprometiéndose: perseguir, extenderse, dejar la posición. Cada
+  compromiso abre una oportunidad al otro.
+- **Intransitividad** (piedra, papel o tijera; Shapley, 1964).
+  - Cada postura tiene una respuesta, y comprometerse revela la propia.
+  - Si cada uno responde a lo último del otro, la ventaja da vueltas.
+  - Decide la vuelta siguiente quien todavía tiene una respuesta sin usar:
+    la reserva.
+  - La contracarga ya es un par así: la formación vence a la carga, y la
+    carga vence a quien espera quieto.
+- **Maniobra contra desgaste** (John Boyd, ciclo OODA). Se gana rompiendo la
+  cohesión del otro con un desajuste entre lo que cree y lo que pasa, no
+  destruyéndolo.
+- **Fricción** (Clausewitz). Todo plan se degrada al ejecutarse, y más en
+  grupos poco cohesionados.
+- **Cohesión que se pierde y se recupera.** Es la variable que surge de la
+  historia: se gasta al exponerse, se recupera al reagruparse, y la
+  persecución decide si hay tiempo para recuperarla.
+
+### Lecturas
+
+- *Characteristics of Games* (Elias, Garfield y Gutschera): la ventaja que
+  se acumula y los mecanismos de alcance desde la estructura del juego.
+- *Rules of Play* (Salen y Zimmerman): sistemas y retroalimentación en
+  juegos.
+- David Sirlin, *Playing to Win*, y el concepto de "yomi": cómo la
+  intransitividad y leer al rival hacen que una partida vaya y vuelva.
+- Donella Meadows, *Thinking in Systems*: demoras, oscilación y bucles.
+- Ardant du Picq, *Études sur le combat*: las batallas se deciden por efecto
+  moral, y las bajas ocurren sobre todo en la huida.
+- Juegos que modelan la cohesión: la serie *Great Battles of History* (GMT)
+  y la huida en cadena de *Total War*.
+
+### Cómo medirlo
+
+En cada pulso de la simulación se mira qué bando va adelante, por número de
+capaces y heridas. Después se cuenta cuántas veces cambia el bando que va
+adelante a lo largo de un combate. Esperamos que hoy sea casi siempre cero o
+uno. Un diseño con giros debería mostrar varios. Sirve como referencia para
+comparar diseños, no como objetivo de balance.
