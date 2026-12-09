@@ -314,9 +314,10 @@ ocupa el lado opuesto. Revisado por el usuario el 2026-12-09.
     debajo y sube al subsuelo del palacio.
 - **Tres niveles**:
   - la **planta baja**, con el patio, las alas y la sala de honor;
-  - un **primer piso** sobre las alas, al que se sube por escaleras desde
-    las alas, y que baja a la sala de honor por otra escalera o da a una
-    galería sobre ella;
+  - un **primer piso** sobre las alas, con **al menos dos escaleras** en
+    lugares distintos (desde un ala, desde otra ala o hasta la sala de
+    honor). Subir no puede ser una trampa: si cortan una escalera, queda la
+    otra. Más adelante se va a poder bajar con una cuerda por una ventana;
   - un **subsuelo**, debajo de un ala, con el **calabozo** (donde se tiene
     a los prisioneros) y la salida de la alcantarilla. Se sube a la planta
     baja por una escalera.
