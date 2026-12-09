@@ -4,14 +4,6 @@ Aquí viven los planes aprobados o en preparación cuya implementación todavía
 terminó. Deben crearse desde [`../PLANTILLA.md`](../PLANTILLA.md) y conservar
 referencias precisas a la documentación técnica que define el trabajo.
 
-## Generación de escenarios por tipo
-
-[PLAN-2026-059](./2026-12-09-59-separar-receta-del-encuentro.md) es la etapa 1
-de la [hoja de ruta](../generacion-de-escenarios.md): separa la receta del resto
-de la generación sin cambiar ningún escenario, según el
-[contrato 15](../../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md).
-Está en curso.
-
 ## Combate con comportamientos, mapa de peligro y temple
 
 [PLAN-2026-058](./2026-12-05-58-combate-comportamientos-peligro-y-temple.md) implementa

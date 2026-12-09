@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | En curso: etapa 1 (PLAN-2026-059) |
+| Estado | Etapa 1 terminada; sigue la etapa 2 (PLAN-2026-060, a escribir) |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../diseno/encuentros-generacion-de-escenarios.md) |
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
@@ -13,13 +13,13 @@ y se puede probar antes de seguir.
 
 Siguiendo la [metodología](../metodologia-desarrollo.md#4-ciclo-incremental),
 cada plan se escribe con detalle cuando la etapa anterior está jugada. Hoy solo
-el primero tiene archivo.
+el primero tiene archivo, ya completado.
 
 ## Etapas
 
 | Plan | Etapa | Qué cambia para el jugador | Depende de |
 |---|---|---|---|
-| [PLAN-2026-059](./pendientes/2026-12-09-59-separar-receta-del-encuentro.md) | 1. Receta separada | Nada: el terreno sale idéntico. | — |
+| [PLAN-2026-059](./completados/2026-12-09-59-separar-receta-del-encuentro.md) (completado) | 1. Receta separada | Nada: el terreno sale idéntico. | — |
 | PLAN-2026-060 (a crear) | 2. Tipo y semilla del lugar | Zarabad pasa a ser un palacio, como Nuris. El mismo lugar se ve igual durante la partida. Los descampados estrenan su receta. Gorun pelea sin sus eventos. | 059 |
 | PLAN-2026-061 (a crear) | 3. Vigilancia sacada del terreno | Todo encuentro con guardias empieza sin alarma y con guardias en puestos; en Zarabad ya no te ven venir. | 060 |
 | PLAN-2026-062 (a crear) | 4. Participantes deducidos | Se puede atacar, rescatar o robar a cualquiera; quién defiende sale de las relaciones. Desaparece `encounters.ron`. | 061 |

@@ -789,7 +789,15 @@ impl Encuentro {
         azar: &mut dyn FuenteAzar,
         escenario: Escenario,
     ) -> Result<Self, ErrorEncuentro> {
-        let mut e = Self::construir(mundo, grupo, Some(objetivo), defensores, azar, escenario)?;
+        let mut e = Self::construir(
+            mundo,
+            grupo,
+            Some(objetivo),
+            defensores,
+            None,
+            azar,
+            escenario,
+        )?;
         e.apostar(&e.puestos_de_guardia());
         Ok(e)
     }
@@ -812,18 +820,7 @@ impl Encuentro {
                 detalle: "objeto fuera del lugar",
             });
         }
-        let mut e = Self::construir(mundo, grupo, None, guardias, azar, escenario)?;
-        let posicion = Posicion { z: 1, x: 27, y: 8 };
-        e.celdas[usize::from(posicion.y * e.ancho + posicion.x)] = Celda::Suelo;
-        e.botin = Some(Botin {
-            ubicacion_inicial: mundo
-                .destino_ubicacion(ExtremoRelacion::Objeto(objeto))
-                .ok_or("objeto sin ubicación")?,
-            objeto,
-            posicion,
-            portador: None,
-            fuera: false,
-        });
+        let mut e = Self::construir(mundo, grupo, None, guardias, Some(objeto), azar, escenario)?;
         e.lider_defensores = custodio.and_then(|c| {
             e.fichas
                 .iter()
@@ -872,7 +869,7 @@ impl Encuentro {
         azar: &mut dyn FuenteAzar,
         escenario: Escenario,
     ) -> Result<Self, ErrorEncuentro> {
-        let mut e = Self::construir(mundo, grupo, Some(cautivo), guardias, azar, escenario)?;
+        let mut e = Self::construir(mundo, grupo, Some(cautivo), guardias, None, azar, escenario)?;
         e.rescate = true;
         e.planes[0].proposito = PropositoPlan::Rescatar;
         if let Some(m) = e.memoria_planes.get_mut(&e.planes[0].id) {
@@ -3415,5 +3412,130 @@ mod pruebas {
             assert_eq!(e.celdas.len(), usize::from(e.ancho * e.alto * e.altura));
             assert!(e.fichas.iter().all(|f| e.suelo(f.posicion)));
         }
+    }
+
+    /// Fija cómo salen hoy las recetas (PLAN-2026-059): una huella por
+    /// escenario y constructor, sobre 16 semillas y tres tamaños de defensa.
+    #[test]
+    fn huellas_de_las_recetas_actuales() {
+        use crate::{ObjetoInicial, RelacionInicial, TipoRelacion};
+        struct Lcg(u64);
+        impl FuenteAzar for Lcg {
+            fn elegir_indice(
+                &mut self,
+                n: NonZeroUsize,
+            ) -> Result<usize, crate::azar::ErrorFuenteAzar> {
+                self.0 = self
+                    .0
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                Ok(((self.0 >> 33) % n.get() as u64) as usize)
+            }
+        }
+        fn fnv(h: &mut u64, texto: &str) {
+            for b in texto.bytes() {
+                *h ^= u64::from(b);
+                *h = h.wrapping_mul(0x100000001b3);
+            }
+        }
+        let objeto = IdObjeto::desde_posicion(0).unwrap();
+        let mut d = datos(8, 3);
+        d.relaciones.push(RelacionInicial {
+            mercancia: None,
+            tipo: TipoRelacion::GuardadoEn,
+            origen: ExtremoRelacion::Objeto(objeto),
+            destino: ExtremoRelacion::Lugar(IdLugar::desde_posicion(0).unwrap()),
+        });
+        let m = Mundo::nuevo_con_elementos(
+            d,
+            0,
+            vec![ObjetoInicial {
+                id: objeto,
+                caracteristicas: vec![],
+            }],
+        )
+        .unwrap();
+        let grupo = [actor(0), actor(1), actor(2)];
+        let escenarios = [
+            Escenario::Recinto,
+            Escenario::Campamento,
+            Escenario::Palacio,
+            Escenario::Ciudad,
+            Escenario::Bosque,
+            Escenario::Montana,
+            Escenario::Playa,
+            Escenario::DosAlturas,
+        ];
+        let mut obtenidas = vec![];
+        for escenario in escenarios {
+            for constructor in 0..3 {
+                let mut h = 0xcbf29ce484222325u64;
+                for semilla in 0..16u64 {
+                    for n in [0usize, 1, 3] {
+                        let defensores: Vec<_> = (4..4 + n).map(actor).collect();
+                        let mut azar = Lcg(semilla);
+                        let resultado = match constructor {
+                            0 => Encuentro::nuevo_con_escenario(
+                                &m,
+                                &grupo,
+                                actor(3),
+                                &defensores,
+                                &mut azar,
+                                escenario,
+                            ),
+                            1 => Encuentro::nuevo_rescate(
+                                &m,
+                                &grupo,
+                                actor(3),
+                                defensores.first().copied(),
+                                &defensores,
+                                &mut azar,
+                                escenario,
+                            ),
+                            _ => Encuentro::nuevo_recuperacion(
+                                &m,
+                                &grupo,
+                                objeto,
+                                defensores.first().copied(),
+                                &defensores,
+                                &mut azar,
+                                escenario,
+                            ),
+                        };
+                        fnv(&mut h, &format!("{resultado:?}"));
+                        fnv(&mut h, &format!("{}", azar.0));
+                    }
+                }
+                obtenidas.push(h);
+            }
+        }
+        // Por escenario, en el orden de `escenarios`: matar, rescatar, robar.
+        let esperadas: [u64; 24] = [
+            0xa979682a5efea637,
+            0x1bd958e04f0482dd,
+            0xcceb826ed61e7fc9,
+            0x742dcf2d56c81db3,
+            0x93df15dc2125635d,
+            0xe442a6a39559b5c1,
+            0xe718b9e9e843ef51,
+            0xaabde5047827c36d,
+            0x98be634ff1b41867,
+            0xa33e7c5daf5b57f7,
+            0xefac0bca69fa1a6b,
+            0x35c0f7c37fdd23bb,
+            0x4905dfb28230353f,
+            0xc0bf0235249260ab,
+            0x3828a04eae6cdf59,
+            0x5207217d6684a737,
+            0x7875aef84c47bdf3,
+            0xb55fd984ab0a7937,
+            0xf2a287a7ed6358ef,
+            0x9984971ce709f76f,
+            0xeafd659bd64fd799,
+            0x984ce5176f04c4da,
+            0xec452495357cb4e2,
+            0xeb2379860e92e045,
+        ];
+        assert_eq!(obtenidas, esperadas);
     }
 }

@@ -243,6 +243,16 @@ muros, para no cambiar el orden en que saca del azar).
 `paso_sur`, `puesto_jefe`, …), que el encuentro sigue exponiendo a Lua. Se van
 con esas recetas.
 
+**Estado tras la etapa 1.** `Plano` existe con `referencias` y un segundo campo
+transitorio, `conocidos: BTreeSet<IdEspacio>`: los espacios que el grupo conoce
+al empezar, que la etapa 3 reemplaza por lo que se ve desde la entrada.
+`espacio_entrada` y `espacio_blanco` llegan con el análisis (etapa 3), y
+`Punto` solo tiene `Honor` hasta que una receta deje los demás. Las
+herramientas implementadas son `nuevo`, `rellenar`, `espacio`, `conexion`,
+`plataforma`, `escalera` y `punto`, más `poner` para escribir una sola celda;
+`muro_con_aberturas`, `puerta` y `dispersar` se agregan con la primera receta
+que las use, porque las recetas actuales numeran sus conexiones a mano.
+
 ### 4.5 Recetas
 
 ```rust

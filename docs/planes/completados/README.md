@@ -7,6 +7,12 @@ las verificaciones y cualquier desviación encontrada.
 Mover un plan aquí no sustituye actualizar la documentación técnica cuando la
 implementación cambia una decisión o un contrato.
 
+## Generación de escenarios por tipo
+
+| Fecha | Plan | Resultado |
+|---|---|---|
+| 2026-12-09 | [PLAN-2026-059](./2026-12-09-59-separar-receta-del-encuentro.md) | La receta deja un `Plano` y la colocación y el armado lo usan sin saber qué receta lo hizo; los ocho escenarios salen idénticos. |
+
 ## Eventos narrativos
 
 | Fecha | Plan | Resultado |

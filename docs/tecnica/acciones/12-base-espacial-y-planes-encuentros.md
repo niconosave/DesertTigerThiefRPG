@@ -234,6 +234,11 @@ Descubrir un impedimento actualiza el conocimiento relevante antes de replantear
 
 ## 6. Generación y traducción de escenarios
 
+> El [contrato 15](./15-generacion-de-escenarios-por-tipo.md) va reemplazando
+> esta sección. Desde PLAN-2026-059, cada receta deja un `Plano` en
+> `encuentros/generacion/recetas/legado.rs` y la colocación está en
+> `generacion/colocacion.rs`; las plantas de abajo siguen siendo las mismas.
+
 La acción general entrega PerfilEscenario, propósito tipado, participantes y
 situación mundial. El generador produce geometría, elementos, contexto, posiciones
 iniciales y referencias. Su RNG es distinto del de resolución.
