@@ -17,6 +17,9 @@ proyecto. La fuente principal de intención es el [diseño general](./diseno-gen
 | [`tecnica/acciones/13-combate-comportamientos-peligro-y-temple.md`](./tecnica/acciones/13-combate-comportamientos-peligro-y-temple.md) | Contrato técnico propuesto: nuevo modelo de comportamientos y combate en el campamento. |
 | [`planes/pendientes/2026-12-05-58-combate-comportamientos-peligro-y-temple.md`](./planes/pendientes/2026-12-05-58-combate-comportamientos-peligro-y-temple.md) | Bloques y verificación de los comportamientos y el combate. |
 | [`planes/base-espacial-y-planes-encuentros.md`](./planes/base-espacial-y-planes-encuentros.md) | Bloques 052 a 057 de sustitución directa y revisión jugable integrada. |
+| [`diseno/encuentros-generacion-de-escenarios.md`](./diseno/encuentros-generacion-de-escenarios.md) | Diseño acordado: escenarios por tipo deducidos del mundo, semilla por lugar, vigilancia sacada del terreno y participantes por relaciones. |
+| [`tecnica/acciones/15-generacion-de-escenarios-por-tipo.md`](./tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) | Contrato técnico aprobado de la generación por tipo. |
+| [`planes/generacion-de-escenarios.md`](./planes/generacion-de-escenarios.md) | Hoja de ruta en seis etapas de la generación por tipo. |
 | [`metodologia-desarrollo.md`](./metodologia-desarrollo.md) | Define cómo se diseñan, implementan y verifican los incrementos. |
 | [`contenido/`](./contenido/) | Contiene briefs creativos del mundo sin duplicar los datos RON concretos. |
 | [`tecnica/`](./tecnica/) | Contiene la arquitectura general y los diseños técnicos específicos. |

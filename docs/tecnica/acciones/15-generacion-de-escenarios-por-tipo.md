@@ -1,414 +1,699 @@
-# Generación de escenarios por tipo
+# Generación de escenarios por tipo: contrato técnico
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto, pendiente de revisión del usuario |
-| Versión | 0.1 |
+| Estado | Aprobado por el usuario (2026-12-09); sin implementar |
+| Versión | 0.2 |
 | Fecha | 2026-12-09 |
-| Modifica | [Contrato 12](./12-base-espacial-y-planes-encuentros.md) (sección 6, generación) y [`encounters.ron`](../../../content/base/encounters.ron), que desaparece |
-| Prepara | [Escenarios volumétricos modulares](../componentes/29-escenarios-volumetricos-modulares.md) |
+| Diseño | [Encuentros: generación de escenarios por tipo](../../diseno/encuentros-generacion-de-escenarios.md) |
+| Modifica | [Contrato 12](./12-base-espacial-y-planes-encuentros.md), sección 6 (generación y traducción de escenarios) |
+| Plan | [Hoja de ruta de la generación de escenarios](../../planes/generacion-de-escenarios.md) |
 
-## 1. Problema
+## 1. Propósito y alcance
 
-El combate ya es genérico: comportamientos, planes, mapa de peligro, temple y
-vigilancia deciden según la geometría y las fichas, sin preguntar en qué
-escenario están. La generación no lo es.
+Este contrato traduce a Rust el [diseño de la generación por
+tipo](../../diseno/encuentros-generacion-de-escenarios.md). Fija los módulos,
+los tipos, la API entre el core y la app, los invariantes, los errores y cómo
+se verifica cada cosa. No contiene pasos de implementación: esos están en la
+[hoja de ruta](../../planes/generacion-de-escenarios.md).
 
-| Qué | Cómo está hoy | Dónde |
+**Incluye:**
+
+- La deducción de misiones, del tipo de escenario y de los participantes a
+  partir del `Mundo`.
+- La semilla por lugar.
+- La receta como etapa separada, con herramientas de dibujo.
+- El análisis de vigilancia y la colocación.
+- Los cambios de contenido (`GuardiaDe`, `guerrero`) y la eliminación de
+  `encounters.ron`.
+- El reemplazo de `Escenario` por `TipoEscenario` en el core, la app y la
+  terminal.
+- El retiro de las recetas actuales, que se guardan como referencia fuera del
+  código.
+
+**Excluye**, con su punto de extensión en la sección 10:
+
+- la construcción modular del [doc 29](../componentes/29-escenarios-volumetricos-modulares.md);
+- los requisitos de escenario pedidos por eventos narrativos;
+- los personajes genéricos;
+- el comportamiento en combate de los presentes, que se diseña aparte antes
+  de la etapa 6.
+
+Las formas concretas de cada receta nueva (sección 4 del diseño) se fijan en
+el plan de la etapa 5, después de que el usuario las revise. Este contrato
+solo define qué tiene que entregar una receta.
+
+## 2. Responsabilidades
+
+| Crate | Responsable de | No hace |
 |---|---|---|
-| Qué escenario se usa | Se elige a mano por objetivo: Miraz → `Palacio`, Zahrim → `DosAlturas`, Kazir → `Campamento`. Nuris y Zarabad tienen las mismas características, pero dan escenarios distintos. | `encounters.ron` |
-| A quién se puede atacar, rescatar o robar | Solo a quien tenga una entrada escrita a mano en `encounters.ron`. | `sesion/ataque.rs` |
-| Quién defiende | Una lista fija de claves por objetivo. El código descarta a los ausentes y a los muertos, pero no mira quién más está ahí. | `encounters.ron` |
-| La forma del lugar | Una receta por variante de `Escenario`, con coordenadas fijas. El azar casi no participa. | `generacion.rs` |
-| Puestos de guardia | Solo existen para Palacio y Campamento, con coordenadas y miradas fijas. En los demás escenarios no hay infiltración. | `puestos_de_guardia` |
-| Si el combate empieza descubierto | Sí en todos los escenarios, salvo Recinto y Palacio. Por eso en Zarabad te ven venir. | `construir` |
-| Entrada, objetivo, defensores | Entrada en (2,8), objetivo y botín en (27,8), defensores en fila desde (17,8). DosAlturas no genera con 3 defensores porque no entran en la fila. | `construir` |
-| Semilla | Se sortea una nueva en cada ataque. No hay semilla por lugar. | `sesion/ataque.rs` |
-| Anclajes de eventos | `brecha_norte` y `brecha_sur` solo existen en la receta de Recinto, para el evento de Gorun. | `gorun_contacto.ron` |
+| `desert-tiger-core` | Deducir misiones, tipo, ambientación y participantes; construir, analizar, poblar y validar el escenario; producir el `Encuentro`. | No conoce claves de contenido, archivos ni textos de presentación. |
+| `desert-tiger-app` | Guardar la semilla de la partida; derivar la semilla del lugar con su clave; ofrecer las misiones según el estado del jugador; armar la `Situacion`; presentar el tipo y los textos. | No decide el tipo, los participantes ni la geometría. |
+| `desert-tiger-terminal` | Mostrar el nombre del tipo de escenario. | No interpreta el tipo para otra cosa. |
 
-Este documento reemplaza todo eso por un generador que construye escenarios
-**por tipo**, deducido de hechos oficiales del mundo.
+Ninguna de las tres capas puede tener ramas por un lugar, un actor o un objeto
+concretos (invariante I1).
 
-## 2. Principios
+## 3. Módulos del core
 
-1. **Por tipo, nunca por lugar ni por personaje.** El código no sabe que existe
-   Nuris, ni Miraz. Sabe qué es una ciudad, qué es gobernar y qué es un
-   guardia. Que un palacio ponga hoy una puerta siempre en el mismo lugar está
-   bien. Que lo haga solo para un lugar no.
-2. **Solo información oficial.** El generador lee lo que está en los RON y se
-   muestra en el juego (por ejemplo, en el menú de acampar): las
-   características del lugar, las relaciones y las características de los
-   actores. No hay datos escondidos que armen el lugar desde atrás, ni campos
-   de los RON pensados solo para el generador («este lugar tiene palacio»).
-3. **Los hechos son de la ficción; las consecuencias las deduce el código.**
-   Las relaciones dicen cosas reales de la ficción (`Gobierna`, `GuardiaDe`,
-   `Sirviente`), no reglas mecánicas (`fuerteContra`). Qué implican para el
-   combate lo decide una lógica en código, que es donde corresponde que esté
-   fija y que irá creciendo con reglas nuevas.
-4. **Cualquier lugar puede generar un escenario.** Si un personaje se mueve a
-   otro lugar, o un diseñador lo cambia de lugar, el ataque sigue funcionando
-   sin escribir código.
-5. **Modificable sin tocar código.** El juego tiene que poder modificarse. Quien
-   crea un personaje, un tesoro o un lugar nuevo solo edita archivos RON, y el
-   código tiene que saber usarlo: atacarlo, robarlo, rescatarlo y generar su
-   escenario, sin listas que haya que completar aparte.
-6. **Sin módulos todavía.** Las recetas de este documento construyen el terreno
-   directamente, con funciones simples de dibujo. La construcción modular del
-   [doc 29](../componentes/29-escenarios-volumetricos-modulares.md) queda para
-   después. Lo único que se cuida ahora es que la receta sea una etapa
-   separada del resto de la cadena, para que el día de mañana se pueda
-   reemplazar por una construcción modular sin tocar las demás etapas.
+`encuentros/generacion.rs` pasa a ser un directorio:
 
-## 3. La cadena de generación
+| Módulo | Contenido |
+|---|---|
+| `generacion/mod.rs` | `Encuentro::generar`: orquesta la cadena, los reintentos y la validación final. |
+| `generacion/mision.rs` | `Situacion`, `Mision`, `misiones_posibles` y el responsable de cada misión. |
+| `generacion/vocabulario.rs` | Las claves de características que el generador reconoce (sección 5). Es el único lugar del código con esas cadenas. |
+| `generacion/tipo.rs` | `TipoEscenario`, `Terreno`, `Asentamiento`, `Ambiente`, y las tablas de deducción. |
+| `generacion/plano.rs` | `Plano`, `Zona`, `Punto` y las herramientas de dibujo. |
+| `generacion/recetas/` | Una receta por terreno y por asentamiento. Hasta la etapa 5 conviven con `legado.rs`, que tiene las ocho recetas actuales. |
+| `generacion/analisis.rs` | `Analisis`: pasos, accesos, puestos, lugar del jefe y del blanco. |
+| `generacion/participantes.rs` | `Papel`, `Participante` y las reglas de presencia. |
+| `generacion/colocacion.rs` | Posiciones iniciales de cada ficha. |
 
-```text
-Situación ─► Tipo ─► Semilla ─► Receta ─► Análisis ─► Participantes ─► Colocación ─► Validación
+`azar.rs` (en la raíz del core) suma un generador derivable (sección 4.3).
+
+`vigilancia.rs` conserva `Puesto` y `apostar`. Pierde `puestos_de_guardia`,
+que pasa a ser el resultado del análisis.
+
+## 4. Tipos y API
+
+### 4.1 Misión y situación
+
+```rust
+/// Lo que el grupo vino a hacer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Mision {
+    Matar(IdActor),
+    Rescatar(IdActor),
+    Robar(IdObjeto),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Situacion {
+    pub lugar: IdLugar,
+    /// El jugador y los integrantes vivos del grupo, en ese orden.
+    pub grupo: Vec<IdActor>,
+    pub mision: Mision,
+}
+
+/// Misiones que el mundo admite en el lugar del grupo, ordenadas.
+pub fn misiones_posibles(mundo: &Mundo, grupo: &[IdActor]) -> Vec<Mision>;
 ```
 
-Cada etapa recibe lo que dejó la anterior y no conoce cómo trabajó. Así cada
-una se puede mejorar sola.
+`misiones_posibles` aplica las reglas de la sección 5 del diseño:
 
-### 3.1 Situación
+- `Matar(a)`: `a` está en el lugar, no está muerto y no es del grupo.
+- `Rescatar(a)`: además, `a` es `PrisioneroDe` o `EsclavoDe` de alguien.
+- `Robar(o)`: `o` está en el lugar, tiene la característica `tesoro` y no lo
+  lleva nadie del grupo.
 
-Lo que se conoce antes de generar:
+Las condiciones del jugador (estar en un colectivo, cautivo, muerto o
+incapacitado) siguen en la app, porque son del estado de la sesión.
 
-- El lugar del mundo donde está el grupo.
-- El grupo del jugador.
-- La misión y su blanco:
-  - **Matar** a un actor.
-  - **Rescatar** a un actor que es `PrisioneroDe` o `EsclavoDe` alguien.
-  - **Robar** un objeto.
+El **responsable** de la misión es quien la defiende y manda:
 
-### 3.2 Tipo de escenario
-
-El tipo se arma en dos capas, que se combinan:
-
-- **Terreno.** Sale de las características del lugar.
-- **Asentamiento.** Sale de la situación: quién es el atacado y qué relación
-  tiene con el lugar.
-
-Así, un campamento en un bosque es un claro entre árboles, y un campamento en
-las lomas es un barranco entre rocas, sin escribir una receta por
-combinación.
-
-**Terreno**, en orden de prioridad (gana la primera regla que aplica):
-
-| Regla | Terreno |
+| Misión | Responsable |
 |---|---|
-| `civilizado` o `poblado` | Calles |
-| `boscoso` | Bosque |
-| `montanoso`, `empinado` o `elevado` | Ladera |
-| `costero` o `maritimo` | Costa |
-| Ninguna de las anteriores | Descampado |
+| `Matar(a)` | `a` |
+| `Rescatar(a)` | El destino de la primera relación `PrisioneroDe` o `EsclavoDe` de `a`, por orden de id de relación |
+| `Robar(o)` | Quien lleva `o` (`LlevadoPor`); si nadie, quien `Gobierna` el lugar (el de menor id si hay más de uno); si nadie, ninguno |
 
-**Asentamiento**:
+### 4.2 Tipo y ambientación
 
-| Regla | Asentamiento |
+```rust
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Terreno { Calles, Bosque, Ladera, Costa, Pantano, Ribera, Descampado }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Asentamiento { Ninguno, Palacio, Campamento }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TipoEscenario {
+    pub terreno: Terreno,
+    pub asentamiento: Asentamiento,
+}
+
+/// Rasgos del lugar que no deciden el tipo, pero sí el aspecto.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Ambiente {
+    Arido, Rocoso, Sombreado, RiscoEstrecho, Puerto, Mercado,
+    /// Agua que se puede vadear: el vado de la ribera, más franjas en el pantano.
+    AguasSomeras,
+    Caudaloso,
+    Fertil,
+}
+
+pub(crate) fn deducir_tipo(mundo: &Mundo, situacion: &Situacion) -> TipoEscenario;
+pub(crate) fn ambientacion(mundo: &Mundo, lugar: IdLugar) -> BTreeSet<Ambiente>;
+```
+
+Las reglas son las tablas de la sección 3.2 del diseño, escritas como arreglos
+de filas `(condición, resultado)` que se recorren en orden. Agregar una regla
+es agregar una fila.
+
+«Tiene gente propia en el lugar» quiere decir: algún actor del lugar es
+`GuardiaDe` o `Sirviente` del responsable.
+
+`TipoEscenario::codigo() -> u64` da un número fijo por combinación, escrito
+explícitamente (no derivado del orden de las variantes), para que reordenar el
+`enum` no cambie las semillas.
+
+### 4.3 Semillas
+
+```rust
+// azar.rs
+/// SplitMix64: reproducible, sin dependencias y estable entre versiones.
+pub struct AzarDerivado { estado: u64 }
+impl AzarDerivado { pub fn nuevo(semilla: u64) -> Self; }
+impl FuenteAzar for AzarDerivado { /* elección uniforme por rechazo */ }
+
+/// Combina dos valores en una semilla nueva (finalizador de SplitMix64).
+pub fn mezclar(a: u64, b: u64) -> u64;
+/// Huella estable de un texto (FNV-1a de 64 bits).
+pub fn huella(texto: &str) -> u64;
+```
+
+- La `Partida` guarda `semilla: u64`: la de `ConfiguracionPartida` o, si no
+  vino, la que se sacó del sistema.
+- La app calcula `semilla_lugar = mezclar(semilla, huella(clave_lugar))` con la
+  clave del lugar en el catálogo de claves. Usar la clave, y no el `IdLugar`,
+  hace que agregar lugares al contenido no cambie los escenarios de los demás.
+- El core calcula `mezclar(semilla_lugar, tipo.codigo())` y con eso crea el
+  `AzarDerivado` del escenario.
+- **Los participantes** usan otra fuente: la que la app crea en cada ataque,
+  como hoy.
+
+No se agrega ninguna dependencia: el core sigue sin dependencias externas.
+
+### 4.4 Plano y herramientas de dibujo
+
+La receta escribe sobre un `Plano`, que es todo lo que el escenario sabe antes
+de tener participantes:
+
+```rust
+/// Rectángulo de la planta, con los extremos incluidos.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Zona { pub x0: u16, pub y0: u16, pub x1: u16, pub y1: u16 }
+
+/// Lugares con significado que toda receta de asentamiento deja.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub(crate) enum Punto { Honor, Tesoro, Cautiverio }
+
+pub(crate) struct Plano {
+    pub ancho: u16,
+    pub alto: u16,
+    pub altura: u16,
+    pub celdas: Vec<Celda>,
+    pub elementos: Vec<ElementoLocal>,
+    /// Espacios y conexiones; los pasos los completa el análisis.
+    pub contexto: ContextoLocal,
+    pub puntos: BTreeMap<Punto, Posicion>,
+    /// Salida del grupo, en un borde.
+    pub entrada: Posicion,
+    pub espacio_entrada: IdEspacio,
+    /// Espacio donde están el jefe y el blanco.
+    pub espacio_blanco: IdEspacio,
+}
+```
+
+Herramientas, como métodos de `Plano`:
+
+| Método | Qué hace |
 |---|---|
-| El blanco o su custodio `Gobierna` el lugar, y el terreno es Calles | Palacio |
-| El blanco o su custodio tiene gente propia en el lugar (sirvientes o guardias), y el terreno no es Calles | Campamento |
-| Ninguna de las anteriores | Ninguno: se pelea en el terreno abierto |
+| `nuevo(ancho, alto, altura)` | Plano vacío dentro de `MAX_ANCHO`, `MAX_PROFUNDIDAD` y `MAX_ALTURA`. |
+| `rellenar(zona, celda)` | Escribe la columna de cada casilla: `Suelo` en z 0; `Muro` de z 0 a 2; `Vacio` deja la columna vacía. Es la misma convención de hoy. |
+| `dispersar(celda, zona, porcentaje, respetar, azar)` | Pone `celda` en un porcentaje de las casillas de `zona`, salteando las de `respetar`. |
+| `espacio(nombre, zona) -> IdEspacio` | Registra un espacio. |
+| `conexion(desde, hasta, recorrido) -> IdConexion` | Registra una conexión. |
+| `muro_con_aberturas(linea, aberturas, separa) -> Vec<IdConexion>` | Un muro con huecos; cada hueco es una conexión entre los dos espacios de `separa`. |
+| `puerta(conexion) -> IdElementoLocal` | Una `PuertaManual` cerrada sobre la conexión. |
+| `plataforma(zona, z, apoyos)` | Suelo elevado y sus pilares. |
+| `escalera(recorrido, separa) -> IdConexion` | Los escalones con su apoyo y la conexión vertical. |
+| `punto(punto, posicion)` | Registra un `Punto`. |
 
-Para el robo, el custodio del objeto se deduce en la sección 3.6. Para el
-rescate, el custodio es el captor (`PrisioneroDe`/`EsclavoDe`).
+Las herramientas no se adaptan a lo que ya hay: la receta es responsable de no
+pisarse. La validación final detecta lo que quede mal.
 
-Con el contenido actual:
+Cada herramienta se agrega con la primera receta que la usa. Las recetas
+actuales no necesitan `dispersar` (el recinto conserva su propio sorteo de
+muros, para no cambiar el orden en que saca del azar).
 
-| Ataque | Hechos | Tipo |
+**Transitorio.** Mientras existan las recetas actuales, `Plano` lleva también
+`referencias: Vec<(String, Posicion)>` con los nombres de hoy (`brecha_norte`,
+`paso_sur`, `puesto_jefe`, …), que el encuentro sigue exponiendo a Lua. Se van
+con esas recetas.
+
+### 4.5 Recetas
+
+```rust
+pub(crate) fn construir(
+    tipo: TipoEscenario,
+    ambiente: &BTreeSet<Ambiente>,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Plano, ErrorEncuentro>;
+```
+
+- Una receta no recibe la misión ni los participantes. El plano de un lugar
+  depende solo de `(tipo, ambiente, semilla)` (invariante I2).
+- Toda receta de asentamiento deja los tres `Punto`. Las recetas de terreno sin
+  asentamiento dejan al menos `Honor`, que es donde va el blanco.
+- **Hasta la etapa 5**, `construir` usa las recetas actuales (`legado.rs`)
+  según esta tabla. El descampado no tiene ninguna parecida, así que estrena
+  su receta nueva en la etapa 2, con la forma de la sección 4.1 del diseño. Es
+  la primera receta que usa `dispersar`.
+
+| Tipo | Receta |
+|---|---|
+| Calles + Ninguno | Ciudad (actual) |
+| Calles + Palacio | Palacio (actual) |
+| Bosque + Ninguno | Bosque (actual) |
+| Ladera + Ninguno | Montaña (actual) |
+| Costa, Pantano o Ribera + Ninguno | Playa (actual) |
+| Descampado + Ninguno | Descampado (nueva) |
+| Cualquier terreno + Campamento | Campamento (actual) |
+
+  El recinto y DosAlturas no corresponden a ningún tipo: desde la etapa 2 solo
+  los usan las pruebas.
+- **Desde la etapa 5**, cada terreno tiene su receta, y el asentamiento se
+  dibuja encima en la zona del lado opuesto a la entrada. Las recetas actuales
+  salen del código, también de las pruebas (sección 8.3). Antes de borrarlas se
+  guardan como referencia en `docs/referencia/escenarios-viejos/`: `legado.rs`
+  tal como quedó y un dibujo en texto de cada mapa. Fuera de los crates no se
+  compilan, así que el juego no puede usarlas.
+
+### 4.6 Análisis
+
+```rust
+pub(crate) struct Analisis {
+    pub pasos: Vec<PasoTactico>,
+    /// Puestos en orden de prioridad; el primero es el del jefe.
+    pub puestos: Vec<Puesto>,
+    pub lugar_jefe: Posicion,
+    /// Dónde va el tesoro o el cautivo.
+    pub lugar_resguardado: Posicion,
+}
+
+pub(crate) fn analizar(plano: &Plano) -> Result<Analisis, ErrorEncuentro>;
+```
+
+El análisis solo lee el `Plano`; no sabe qué receta lo hizo.
+
+1. **Espacios por cercanía al blanco.** Se ordenan los espacios por distancia
+   al `espacio_blanco` en el grafo de conexiones, sin contar la salida.
+2. **Accesos de un espacio.** Las casillas transitables del espacio que están
+   en contacto con una casilla transitable de un espacio más lejano. Cada
+   componente conexa es un acceso, con su ancho.
+3. **Puestos**, en este orden:
+   1. el jefe, en `Honor` (o, si falta, en la casilla del espacio del blanco
+      más lejana de la entrada), mirando hacia el acceso más cercano a la
+      entrada;
+   2. por cada acceso del espacio del blanco, del más cercano a la entrada al
+      más lejano:
+      - si es angosto (ancho 2 o menos), un puesto fijo en la casilla del
+        espacio a dos pasos del acceso, mirando hacia el acceso;
+      - si es ancho, una ronda entre sus dos puntas, una casilla hacia adentro;
+   3. si el espacio tiene dos o más accesos angostos, una ronda entre los dos
+      primeros puestos;
+   4. lo mismo para el espacio siguiente en distancia, y así hasta la entrada,
+      sin incluir el espacio de la entrada.
+4. **Lugar resguardado**: `Tesoro` en un robo y `Cautiverio` en un rescate; si
+   falta, la casilla del espacio del blanco más lejana de la entrada distinta
+   del lugar del jefe.
+5. **Pasos tácticos**: los accesos angostos, con `notas::derivar_rodeos`.
+
+Con la receta actual del campamento, el resultado esperado es: el jefe junto a
+la fogata, un centinela en cada paso del barranco y una ronda entre ellos. Es
+la vigilancia que hoy está escrita a mano.
+
+### 4.7 Participantes
+
+```rust
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Papel { Defensor, Presente }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Participante {
+    pub actor: IdActor,
+    pub papel: Papel,
+    /// El responsable de la misión.
+    pub jefe: bool,
+}
+
+pub(crate) fn deducir_participantes(
+    mundo: &Mundo,
+    situacion: &Situacion,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Vec<Participante>, ErrorEncuentro>;
+```
+
+- Los candidatos son los actores vivos del lugar que no son del grupo, en orden
+  de `IdActor`, para que el sorteo sea reproducible.
+- Cada candidato pasa por una lista ordenada de **reglas de presencia**. La
+  primera que decide, gana:
+
+```rust
+enum Presencia { Siempre(Papel), Posible(Papel), Ausente }
+type ReglaPresencia = fn(&ContextoPresencia, IdActor) -> Option<Presencia>;
+const REGLAS: &[ReglaPresencia] = &[es_responsable, es_guardia, es_sirviente];
+```
+
+| Regla | Decide |
+|---|---|
+| `es_responsable` | El responsable, si está en el lugar: `Siempre(Defensor)`, con `jefe = true`. |
+| `es_guardia` | `GuardiaDe` el responsable: `Siempre(Defensor)`. |
+| `es_sirviente` | `Sirviente` del responsable: `Posible(Defensor)` si tiene `guerrero` o `navegante`; si no, `Posible(Presente)`. |
+| Ninguna regla decide | `Ausente`. |
+
+- `Posible` se sortea con `PRESENCIA_SIRVIENTE = (1, 2)`: una de cada dos.
+- En un rescate, el cautivo no es candidato: es una ficha del grupo, cautiva,
+  como hoy.
+- En `Matar`, el blanco es el propio responsable.
+- **Hasta la etapa 6**, los `Presente` no se agregan al encuentro.
+- El total de fichas sigue limitado a 32. Si los candidatos superan el límite,
+  se descartan primero los `Posible` y después los de mayor `IdActor`.
+
+Una regla nueva (alguien `cobarde`, un niño, un `EnemigoDe`) es una función
+más en `REGLAS`.
+
+### 4.8 Colocación
+
+```rust
+pub(crate) fn colocar(
+    plano: &Plano,
+    analisis: &Analisis,
+    situacion: &Situacion,
+    participantes: &[Participante],
+    mundo: &Mundo,
+) -> Result<Vec<Ficha>, ErrorEncuentro>;
+```
+
+- **El grupo**, en las casillas libres más cercanas a `plano.entrada`, dentro
+  del espacio de la entrada, por distancia de recorrido.
+- **El cautivo** (en un rescate), en `lugar_resguardado`.
+- **El jefe**, en `lugar_jefe`.
+- **Los demás defensores**, en las casillas libres más cercanas al jefe.
+  Después, `apostar(&analisis.puestos)` los lleva a sus puestos y arma sus
+  rondas, como hoy.
+- **Los presentes** (desde la etapa 6), en casillas de su espacio lejos de los
+  accesos.
+- Si una casilla está ocupada o no es transitable, se usa la libre más
+  cercana por recorrido. Si no queda ninguna, es un error del intento.
+
+Las estadísticas de cada ficha (`fuerte`, `agil`, `herido`, `incapacitado`,
+`orgulloso`) se calculan como hoy.
+
+**Transitorio.** Hasta la etapa 4 se conserva la colocación actual (el grupo en
+columna junto a la entrada, los defensores en fila o en la grilla del
+campamento, la plataforma de DosAlturas), movida a `colocacion.rs` sin cambios.
+Así las etapas 1 a 3 no cambian dónde empieza nadie.
+
+### 4.9 `Encuentro::generar`
+
+```rust
+impl Encuentro {
+    pub fn generar(
+        mundo: &Mundo,
+        situacion: &Situacion,
+        semilla_lugar: u64,
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<Self, ErrorEncuentro>;
+}
+```
+
+Orden:
+
+1. Validar la misión contra el mundo (sección 7).
+2. `deducir_tipo` y `ambientacion`.
+3. `deducir_participantes` con `azar`.
+4. Crear `AzarDerivado` con `mezclar(semilla_lugar, tipo.codigo())`.
+5. Hasta `INTENTOS_GENERACION = 8` veces, sacando siempre de ese mismo
+   generador: `construir` → `analizar` → `colocar` → armar el `Encuentro` →
+   `apostar` → validar. El primer intento válido gana.
+6. Si ninguno es válido: `GeneracionAgotada`.
+
+El encuentro armado conoce al principio solo el espacio de la entrada, y se
+ejecuta `asomarse` para que el grupo descubra lo que ve desde ahí. Desaparece
+la regla por escenario de `descubierta` y `espacios_descubiertos`.
+
+El sorteo de `prioridad` de las fichas usa `azar`, no el generador del lugar.
+
+**Transitorio.** En las etapas 2 y 3, `generar` recibe además la lista de
+defensores que hoy da `encounters.ron`, en lugar de deducirlos. La etapa 4 quita
+ese parámetro.
+
+Los planes iniciales se arman como hoy: `Asaltar` y `Defender`, que `apostar`
+cambia a `Infiltrarse`/`Emboscar` y `Vigilar` si hay puestos.
+
+### 4.10 Cambios en `Encuentro`
+
+| Antes | Después |
+|---|---|
+| `pub escenario: Escenario` | `pub tipo: TipoEscenario` |
+| `pub enum Escenario` | Desaparece |
+| `nuevo`, `nuevo_con_escenario`, `nuevo_rescate`, `nuevo_recuperacion` | Desaparecen; los reemplaza `generar` |
+| `puestos_de_guardia()` | Desaparece; los puestos vienen del análisis |
+| `referencias` | Se llena con los `Punto` del plano, con los nombres `"entrada"`, `"honor"`, `"tesoro"` y `"cautiverio"` |
+| `lider_defensores` | El participante con `jefe = true` |
+
+`encuentro:referencia(nombre)` sigue existiendo para Lua, con esos nombres.
+Los nombres viejos (`brecha_norte`, `paso_sur`, …) desaparecen junto con las
+recetas actuales.
+
+### 4.11 Integración en la app
+
+- **`Partida`** suma `semilla: u64`. `con_azar` la recibe como parámetro.
+- **Misiones ofrecidas.** `objetivos`, `objetivos_rescate` y
+  `objetivos_objeto` filtran `misiones_posibles` por tipo de misión, después de
+  las condiciones del jugador que ya tienen.
+- **Inicio.** `crear_ataque_local` recibe una `Mision`, arma la `Situacion`,
+  calcula la semilla del lugar (sección 4.3) y llama a `Encuentro::generar` con
+  el azar del ataque, como hoy. `captor_rescate` sale de `lider_defensores`.
+- **Se eliminan** `encounters.ron`, `ConfigEncuentros`, `EscenarioConfigurado`,
+  `ObjetivoConfigurado`, `RescateConfigurado`, `RecuperacionConfigurada` y
+  `ContenidoValidado::encuentros`.
+- **Textos.** Los textos de presentación de `vista` se eligen por `terreno` y
+  `asentamiento`. La ambientación agrega detalle cuando corresponde.
+- **`VistaEncuentro`** cambia `escenario: EscenarioEncuentro` por
+  `tipo: TipoEscenario`, reexportado por la app.
+- **El registro de combate** muestra el tipo en el encabezado.
+
+### 4.12 Terminal
+
+La etiqueta del escenario sale de `tipo`: el asentamiento si hay
+(«palacio», «campamento en la ladera»), o el terreno si no («calles»,
+«bosque»). Ningún otro cálculo de la terminal usa el tipo.
+
+## 5. Contenido
+
+### 5.1 Vocabulario reconocido
+
+Estas son las únicas claves de contenido que el código del generador
+reconoce. Todas viven en `generacion/vocabulario.rs`:
+
+| Dónde | Claves | Para qué |
 |---|---|---|
-| Miraz en Nuris | `civilizado`; Miraz `Gobierna` Nuris | Calles + Palacio |
-| Zahrim en Zarabad | `civilizado`; Zahrim `Gobierna` Zarabad | Calles + Palacio |
-| Kazir en Lomas de Anir | `arido, rocoso, elevado`; tiene guardias en el lugar | Ladera + Campamento |
-| Robar la copa en Nuris | Guardada en Nuris; su custodio es quien gobierna Nuris | Calles + Palacio |
-| Rescatar a Tamin | Prisionero de Kazir, en Lomas de Anir | Ladera + Campamento |
+| Características del lugar | `civilizado`, `poblado`, `boscoso`, `montanoso`, `empinado`, `elevado`, `costero`, `maritimo`, `pantanoso`, `fluvial`, `vado` | Terreno |
+| Características del lugar | `arido`, `rocoso`, `sombreado`, `riscoEstrecho`, `puerto`, `muelle`, `mercado`, `vado`, `aguasSomeras`, `caudaloso`, `fertil` | Ambientación |
+| Características del actor | `guerrero`, `navegante` | Defensor o presente |
+| Características del actor | `muerto`, `incapacitado`, `herido`, `fuerte`, `agil`, `orgulloso` | Si participa y sus estadísticas (ya en uso) |
+| Características del objeto | `tesoro` | Qué se puede robar |
+| Relaciones | `Gobierna`, `GuardiaDe`, `Sirviente`, `PrisioneroDe`, `EsclavoDe`, `LlevadoPor` | Asentamiento, participantes, misiones |
 
-Las características que no deciden el tipo (por ejemplo `arido` o `rocoso`)
-igual llegan a la receta como **ambientación**: deciden si los obstáculos son
-rocas, árboles o tiendas, y cuántos hay.
+Una característica que el generador no reconoce no tiene efecto. Así, un
+contenido modificado puede agregar características sin romper nada.
 
-Las reglas viven en una tabla en código, en un solo lugar
-(`encuentros/generacion/tipo.rs`). Agregar una regla es agregar una fila.
+### 5.2 Relación `GuardiaDe`
 
-### 3.3 Semilla del lugar
+- `TipoRelacion::GuardiaDe`, de actor a actor, no simétrica.
+- En la app: variante del DTO, conversión, mensaje de extremos inválidos
+  («esta relación exige dos Actores») y etiquetas de la ficha: «Guardia de:» y
+  «Custodiado por:».
 
-La semilla de generación se deriva de la semilla de la partida, el lugar y el
-tipo. El mismo lugar, atacado de la misma forma, se ve igual durante toda la
-partida. Con otro tipo (por ejemplo, atacar a un mercader en Nuris en vez de al
-rey) se genera otro escenario del mismo lugar.
+Válido, en `actors/guardia_idris.ron`:
 
-La semilla de los **participantes** es otra: se sortea en cada ataque. El
-palacio es el mismo, pero quién está adentro ese día puede cambiar (sección
-3.6).
+```ron
+relaciones: [
+    (tipo: GuardiaDe, destino: Actor("miraz")),
+],
+```
 
-### 3.4 Receta
+Inválido (el destino no es un actor), rechazado al cargar:
 
-Cada terreno y cada asentamiento tiene su receta (sección 4). La receta
-construye el escenario directamente, como hoy, pero en forma procedural: usa la
-semilla para decidir tamaños, cantidades y posiciones dentro de los límites de
-su tipo, en vez de coordenadas fijas.
+```ron
+(tipo: GuardiaDe, destino: Lugar("nuris")),
+```
 
-Para no repetir loops de pared por pared, las recetas comparten funciones
-simples de dibujo:
+### 5.3 Característica `guerrero`
 
-| Función | Qué hace |
+Entrada nueva en `caracteristicas.ron`:
+
+```ron
+(clave: "guerrero", nombre: "Guerrero", descripcion: "Sabe pelear con armas y está dispuesto a hacerlo por los suyos."),
+```
+
+### 5.4 Cambios en el contenido base
+
+| Archivo | Cambio |
 |---|---|
-| `rellenar(zona, celda)` | Pinta suelo, muro, vacío o agua en un rectángulo. |
-| `dispersar(celda, densidad, zona)` | Rocas, troncos o tiendas sueltos según la semilla, sin tapar los recorridos que la receta reservó. |
-| `muro_con_aberturas(línea, aberturas)` | Un muro con huecos; cada hueco queda registrado como conexión. |
-| `puerta(abertura)` | Una puerta manual sobre una abertura. |
-| `plataforma(zona, altura)` y `escalera(desde, hasta)` | Una superficie elevada con apoyos, y la escalera como conexión vertical. |
-| `espacio(nombre, zona)` y `anclaje(nombre, posición)` | Registran un espacio con nombre y un lugar con significado («lugar de honor», «fogata», «tesoro»). |
+| `actors/guardia_idris.ron`, `actors/guardia_qasim.ron` | `Sirviente` → `GuardiaDe` Miraz |
+| `actors/bandido_nazur.ron`, `actors/bandido_hazek.ron`, `actors/bandido_sufan.ron` | `Sirviente` → `GuardiaDe` Kazir |
+| `caracteristicas.ron` | Se agrega `guerrero` |
+| `encounters.ron` | Se elimina |
+| `events/encuentros/gorun_*.ron` | Se mueven a `content/demos/gorun/events/encuentros/`, con un README que explica por qué están aplazados. No se cargan en el juego base. |
 
-No son módulos: no se adaptan a lo que ya hay, no tienen conectores ni
-resuelven choques entre sí. Son atajos para escribir recetas, y la receta es
-responsable de usarlos sin pisarse.
+### 5.5 Compatibilidad
 
-La receta entrega el escenario con tres cosas, que es lo que recibe el resto de
-la cadena:
+- No hay compatibilidad con contenido viejo: mientras dure el desarrollo,
+  nadie arma contenido aparte del base. `encounters.ron` se borra junto con
+  su carga, sin chequeos especiales.
+- `Sirviente` no cambia de significado. Quien era guardia y estaba marcado como
+  sirviente sigue pudiendo defender si tiene `guerrero` o `navegante`.
 
-- **Tiles** 3D.
-- **Elementos**: hoy, puertas.
-- **Contexto**: espacios, conexiones y anclajes.
+## 6. Invariantes
 
-### 3.5 Análisis
-
-Después de la receta, un análisis recorre el escenario y completa el contexto que la
-receta no dejó:
-
-- **Navegación**: superficies, conexiones y alturas.
-- **Pasos angostos**, con su ancho y sus rodeos (ya existe: `notas`).
-- **La salida del grupo**, en el borde por donde entran.
-- **Puestos de guardia y rondas**, deducidos de la geometría, no del tipo:
-  - un puesto fijo mirando cada acceso al espacio del blanco, desde adentro;
-  - una ronda entre dos accesos del mismo espacio, si hay más de uno;
-  - el lugar del jefe en el anclaje de honor (trono, fogata, tesoro), o junto
-    al blanco si no lo hay.
-
-  Así cualquier escenario con accesos vigilables permite infiltrarse: un
-  campamento tendrá centinelas en sus pasos y rondas entre ellos, sin que
-  nadie los escriba para ese campamento.
-- **Dónde va el blanco**: el objeto robado en el anclaje de tesoro, el
-  prisionero en el lugar más resguardado, el atacado en el anclaje de honor.
-
-Si en el futuro llegan los módulos, cada uno podrá aportar su propio contexto
-(una escalera sabe que es una escalera) y el análisis solo completará lo que
-falte.
-
-### 3.6 Participantes
-
-Quién está en la pelea se deduce de los actores que están en el lugar y de sus
-relaciones con el blanco. Cada participante recibe un **rol de presencia**:
-
-| Rol | Qué hace en el encuentro |
+| Id | Invariante |
 |---|---|
-| **Defensor** | Pelea para defender al blanco o al custodio. |
-| **Presente** | Estaba ahí. No pelea: se aparta, se esconde o huye. |
-| **Ausente** | No se agrega. |
+| I1 | El código de generación no compara identificadores ni claves de lugares, actores u objetos concretos. Solo usa el vocabulario de la sección 5.1. |
+| I2 | El plano depende solo de `(tipo, ambiente, semilla_lugar)`. La misión y los participantes no lo cambian. |
+| I3 | Con la misma `Situacion`, el mismo mundo y las mismas semillas, `generar` da el mismo `Encuentro`. |
+| I4 | Todo `Encuentro` que devuelve `generar` pasa `validar_geometria`, tiene recorrido entre la salida, el blanco y cada ficha, y su misión se puede cumplir. |
+| I5 | Las etapas no se miran por dentro: la receta no ve participantes, el análisis no ve la receta, los participantes no ven la geometría. |
+| I6 | Toda clave del vocabulario existe en el catálogo de características del contenido base. |
+| I7 | Si hay defensores además del jefe y el espacio del blanco tiene accesos, hay al menos un puesto por acceso hasta agotar los defensores. |
+| I8 | El core sigue sin dependencias externas; no hay `unwrap` ni `expect` fuera de las pruebas. |
 
-Reglas iniciales. Son la lógica en código del principio 3, y van a crecer:
+## 7. Errores y validaciones
 
-1. **El blanco** está siempre (si es un actor). En un robo o un rescate, el
-   **custodio** también está.
-2. **`GuardiaDe` el blanco o el custodio**, en el lugar → siempre está, como
-   defensor.
-3. **`Sirviente` del blanco o del custodio**, en el lugar → **puede estar**:
-   se sortea con la semilla del ataque. Si está:
-   - con la característica `guerrero` o `navegante` → defensor;
-   - si no → presente.
-4. **Quien no tiene relación** con el blanco ni con el custodio → ausente,
-   aunque esté en el lugar. Un lugar puede ser una ciudad entera: solo entran
-   los que tienen que ver con la pelea.
-
-Ejemplo: un capitán `navegante` que es `Sirviente` del rey puede estar en el
-palacio ese día o no; si está, defiende al rey. Una administradora que es
-`Sirviente` del rey puede estar; si está, no pelea.
-
-Las condiciones futuras se suman a esta lógica: alguien `cobarde` que no
-defiende, alguien débil o un niño que siempre es presente, un `EnemigoDe` que
-se alegra del ataque.
-
-**Custodio de un objeto.** El objeto `GuardadoEn` el lugar lo custodia quien lo
-lleva (`LlevadoPor`), y si nadie lo lleva, quien gobierna el lugar. Si nadie lo
-gobierna, el objeto está en el escenario sin custodio y lo defienden solo los
-guardias que haya.
-
-### 3.7 Colocación
-
-Cada participante va a un lugar según su rol:
-
-- **El jefe** (el blanco atacado, el custodio o el captor), al anclaje de
-  honor.
-- **Los defensores**, a los puestos y rondas del análisis, primero los más
-  cercanos al blanco. Los que sobran, cerca del jefe.
-- **Los presentes**, en lugares de su espacio lejos de los accesos.
-- **El grupo**, en la salida.
-
-Si no entran todos, se colocan en las casillas libres más cercanas a su lugar
-ideal, en vez de fallar (lo que hoy le pasa a DosAlturas con 3 defensores).
-
-### 3.8 Validación
-
-Se comprueba:
-
-- que hay recorrido entre la salida y el blanco, y entre todos los
-  participantes;
-- que la misión se puede cumplir: el objeto está en un lugar alcanzable, el
-  prisionero también;
-- que hay lugar para todos.
-
-Si algo falla, se prueba de nuevo derivando otra semilla del mismo lugar, con
-un máximo de intentos (como hoy, ocho). Como la semilla es derivada, el
-resultado sigue siendo el mismo en toda la partida.
-
-## 4. Las recetas de cada tipo
-
-Las recetas buscan ser **reconocibles y variables**. Cada tipo tiene una
-estructura fija (un palacio siempre tiene salas encadenadas) y lo demás lo
-varía la semilla: tamaños, cantidad, posición de accesos y orientación. La
-entrada del grupo puede quedar en cualquier borde; la receta construye todo
-en coordenadas relativas a la entrada.
-
-### 4.1 Terrenos
-
-| Terreno | Forma | Varía con la semilla | Ambientación |
-|---|---|---|---|
-| **Calles** | Manzanas (bloques de casas) separadas por calles y callejones, con una plaza. | Cantidad y tamaño de manzanas, ancho de calles, ubicación de la plaza. | `puerto`/`muelle` → un borde de agua con muelle. `mercado` → puestos en la plaza (obstáculos bajos). |
-| **Bosque** | Troncos dispersos con claros. | Densidad, posición de los claros, sendas entre árboles. | `sombreado` → más denso. |
-| **Ladera** | Terreno en dos o tres alturas, separadas por desniveles, con rampas o escaleras naturales y rocas. Absorbe a la actual `Montana`. | Cantidad de niveles, dónde están las rampas, rocas. | `riscoEstrecho` → pasos de una casilla. `rocoso` → más rocas. |
-| **Costa** | Agua en un borde, arena, rocas. | Forma de la orilla, rocas, entrantes de agua. | `muelle` → un muelle que entra al agua. |
-| **Descampado** | Abierto, con pocos obstáculos. | Obstáculos sueltos. | `arido` → arena; `rocoso` → rocas. |
-
-### 4.2 Asentamientos
-
-**Palacio.** Va dentro del terreno Calles: el grupo entra por la calle y el
-palacio ocupa el lado opuesto.
-
-- Un edificio con un muro exterior y **dos a cuatro salas** encadenadas: la
-  primera es el acceso y la última es la sala de honor, con el anclaje del
-  jefe y, si hay robo, el del tesoro.
-- **Puerta principal** con puerta manual, y un **acceso de servicio** por
-  otro lado.
-- Entre salas, aberturas o puertas, a veces más de una. Así puede haber
-  rodeos.
-- **Columnas** en las salas grandes, que tapan la vista.
-- A veces una **galería elevada** con escalera en la sala de honor. Esto
-  reemplaza a `DosAlturas`: las dos alturas pasan a ser una variante del
-  palacio, no un tipo aparte.
-
-**Campamento.** Va dentro de cualquier terreno que no sea Calles.
-
-- Una **barrera** (barranco en ladera, empalizada en descampado, maleza en
-  bosque, agua en costa) que rodea el campamento y se cruza por **uno a tres
-  pasos**.
-- Adentro, **tiendas** (obstáculos pequeños) y una **fogata** con el anclaje
-  de honor.
-- Si hay prisionero, un **corral** apartado de la fogata.
-
-Con el análisis de la sección 3.5, los pasos tendrán centinelas y habrá rondas
-entre ellos. Es lo que hoy tiene el campamento escrito a mano.
-
-**Ninguno.** Se pelea en el terreno. El blanco está en el lado opuesto a la
-entrada, cerca de un anclaje elegido por el análisis (un claro, una roca
-alta).
-
-### 4.3 Tamaño
-
-El tamaño del escenario lo elige la receta, entre un mínimo y un máximo por tipo,
-según la cantidad de participantes. Hoy todo mide 31×17, y eso deja de ser
-obligatorio.
-
-## 5. Qué desaparece
-
-- **`encounters.ron`.** Se deducen:
-  - **Atacar**: cualquier actor vivo del lugar que no esté en el grupo.
-  - **Rescatar**: cualquier actor del lugar que sea `PrisioneroDe` o
-    `EsclavoDe` de alguien, y que no esté en el grupo.
-  - **Robar**: cualquier objeto del lugar con la característica `tesoro` que
-    no lleve el grupo.
-- **`Escenario` como enum de recetas por nombre** (`Recinto`, `Palacio`,
-  `DosAlturas`, ...). Lo reemplaza el par terreno + asentamiento.
-- **`puestos_de_guardia` por escenario.** Los puestos salen del análisis.
-- **`descubierta` por escenario.** Todos los encuentros empiezan con los
-  defensores en sus puestos y sin alarma. Si hay puestos, el grupo se infiltra;
-  si no, entra abiertamente (la regla de hoy, decisión 3 del doc 14).
-- **Coordenadas fijas** de entrada, blanco y defensores.
-- **Los textos de presentación por escenario** en `sesion/ataque.rs`. Pasan a
-  armarse por terreno y asentamiento («Te preparás para entrar en un palacio»
-  + la ambientación).
-
-## 6. Cambios de contenido
-
-| Cambio | Para qué |
+| Situación | Error |
 |---|---|
-| Nueva relación `GuardiaDe` (actor → actor) | Distinguir al guardia del sirviente. |
-| Nueva característica `guerrero` | Que un sirviente defienda aunque no sea guardia. |
-| Guardia Idris y Guardia Qasim: `Sirviente` → `GuardiaDe` Miraz | Hoy lo de «guardia» solo está en el nombre del archivo. |
-| Nazur, Hazek y Sufan: `Sirviente` → `GuardiaDe` Kazir | Son la banda de Kazir: están siempre con él y pelean por él. |
-| Gorun y su evento | Se conservan, pero el evento `gorun_contacto` se desactiva: pide anclajes de un escenario fijo. Se traduce cuando el generador esté armado. Gorun queda como un actor más, que se puede atacar como cualquiera. |
+| El blanco no está en el lugar, está muerto o es del grupo | `ReferenciaInvalida { referencia, detalle }` |
+| `Rescatar` sin captor | `ReferenciaInvalida { detalle: "cautivo sin captor" }` |
+| `Robar` de un objeto que no está en el lugar o que lleva el grupo | `ReferenciaInvalida` |
+| Más de 32 fichas después de descartar | `ReglaInvalida("demasiados participantes")` (no debería ocurrir: el descarte lo evita) |
+| Un intento deja geometría inválida, sin recorrido o sin lugar para alguien | Error del intento; se reintenta |
+| Ocho intentos fallidos | `GeneracionAgotada { intentos: 8, ultimo }` |
+| La fuente de azar falla | `Azar(…)` |
 
-Con el contenido actual, el resultado esperado:
+La app traduce los errores de `generar` a `ErrorIntencion::AccionRechazada`,
+como hoy. Ningún error deja un encuentro a medias ni consume tiempo del mundo.
 
-| Ataque | Defensores | Presentes posibles |
-|---|---|---|
-| Miraz | Idris, Qasim | Zulema (administradora) |
-| Zahrim | Dahran, si está en Zarabad (es `navegante`) | Sahmun (adivino) |
-| Kazir | Nazur, Hazek, Sufan | — |
+## 8. Pruebas y aceptación
 
-## 7. Etapas de implementación
+### 8.1 Unitarias (core)
 
-Cada etapa deja el juego jugable y los tests pasando.
+- `deducir_tipo`: una prueba por fila de cada tabla, con mundos mínimos.
+- `ambientacion`: cada característica reconocida y una no reconocida.
+- `misiones_posibles`: actor vivo, muerto, del grupo, cautivo, esclavo,
+  objeto con y sin `tesoro`, objeto llevado por el grupo.
+- Responsable: los tres casos, incluido el robo sin custodio.
+- Reglas de presencia: guardia, sirviente guerrero, sirviente sin
+  característica, sin relación; el sorteo con una fuente fija.
+- `AzarDerivado`, `mezclar` y `huella`: valores de referencia fijos, para
+  detectar cualquier cambio de semillas.
+- Análisis sobre planos dibujados a mano: un acceso angosto, dos angostos (con
+  ronda), uno ancho, dos espacios encadenados.
 
-1. **Receta como etapa separada.** Se separa la receta del resto de
-   `construir` (participantes, planes, puestos) y se crean las funciones de
-   dibujo de 3.4. Las recetas actuales se reescriben con ellas. El resultado es
-   el mismo terreno de hoy. Esta etapa solo mueve código.
-2. **Tipo y semilla.** Se reemplaza `Escenario` por terreno + asentamiento,
-   deducido con las reglas de 3.2, y se deriva la semilla del lugar. Se borra
-   la elección de escenario de `encounters.ron`.
-3. **Análisis.** Puestos, rondas, salida y lugar del blanco salen del análisis.
-   Se borran `puestos_de_guardia` y `descubierta` por escenario. Zarabad
-   empieza sin alarma.
-4. **Participantes.** Deducción y colocación por rol (3.6 y 3.7), con
-   `GuardiaDe` y `guerrero` en el contenido (sección 6). Se borra `encounters.ron` y se
-   desactiva el evento de Gorun. Al principio, los presentes se tratan como
-   ausentes.
-5. **Recetas nuevas.** Las recetas de la sección 4, con variación por semilla.
-   Desaparecen `Recinto`, `DosAlturas` y `Montana` como recetas.
-6. **Presentes.** Soporte en el combate para quien no pelea: no ataca, se
-   aparta o huye, no cuenta como rival. Es el primer paso hacia los terceros y
-   las facciones.
+### 8.2 Propiedades (core)
 
-**Tests.** Los tests que dependen de coordenadas fijas (`paso_norte`,
-`brecha_norte`, la fila de defensores) se reemplazan por propiedades que se
-comprueban sobre muchas semillas: el escenario se genera, hay recorridos, la
-misión se puede cumplir, hay puestos donde hay accesos, la misma semilla da el
-mismo escenario. Los tests de combate que necesitan una situación exacta arman
-su propio terreno con las funciones de dibujo.
+Para cada combinación de terreno y asentamiento, cada misión y 64 semillas:
 
-## 8. Fuera de alcance
+- `generar` devuelve un encuentro (I4);
+- dos generaciones con la misma semilla dan el mismo plano (I2, I3), aunque
+  cambie el azar de los participantes;
+- se cumple I7.
 
-Quedan previstos en el diseño, pero no se implementan ahora:
+### 8.3 Regresión del combate
 
-- **Construcción modular** del doc 29: módulos que se adaptan entre sí, con
-  conectores y resolución de choques. Reemplazaría el interior de las recetas
-  (3.4), sin cambiar las demás etapas de la cadena.
-- **Eventos Lua que piden elementos del escenario.** Se enchufarían como
-  requisitos antes de la receta, expresados como roles («un acceso
-  alternativo al espacio del blanco»), nunca como coordenadas.
-- **Personajes genéricos** sin nombre (guardias de relleno). Se enchufarían en
-  la deducción de participantes.
-- Pisos interiores de las casas de las calles, techos, saltos y escalada.
+En la etapa 1, las recetas producen exactamente el mismo terreno y sacan del
+azar en el mismo orden que hoy, así que las pruebas del combate no cambian.
+
+De la etapa 2 a la 4, las pruebas que necesitan una situación exacta usan las
+recetas actuales como **escenarios fijos de prueba**:
+`pruebas::encuentro_fijo(receta, mundo, grupo, mision, defensores, azar)`,
+que se salta la deducción.
+
+En la etapa 5 las recetas actuales salen del código, y `encuentro_fijo` pasa a
+recibir un `Plano`. Cada prueba usa un plano chico dibujado en la propia
+prueba con las herramientas de 4.4 (una escalera, una puerta, un paso
+angosto), o un tipo con semilla fija cuando lo que se prueba es el escenario
+entero.
+
+### 8.4 App y contenido
+
+- I6: todas las claves del vocabulario existen en `caracteristicas.ron`.
+- Las misiones del contenido base: matar a Miraz, Zahrim, Kazir y Gorun;
+  rescatar a Tamin; robar la copa.
+- Nuris y Zarabad dan Calles + Palacio; Lomas de Anir da Ladera + Campamento;
+  la Marisma Verde da Pantano, aunque también es `fluvial`; el vado de Tamrut
+  da Ribera con `AguasSomeras`.
+- Un contenido de prueba con un actor y un tesoro nuevos, sin tocar código: se
+  pueden atacar y robar (principio 5 del diseño).
+- Mover a un actor a otro lugar cambia el escenario según el lugar nuevo.
+- La misma partida y el mismo lugar dan el mismo terreno en dos ataques
+  seguidos.
+- Las pruebas que usaban los eventos de Gorun pasan a definir sus propios
+  eventos de prueba, como ya hacen otras pruebas de eventos.
+
+### 8.5 Diagnóstico
+
+El barrido de escenarios (prueba ignorada) recorre todos los tipos con 0, 1 y 3
+defensores y varias semillas, y resume desenlaces y bloqueos. Se corre antes de
+dar por terminada cada etapa que cambie el terreno o la vigilancia.
+
+### 8.6 Prueba manual
+
+- Atacar a Miraz y a Zahrim: los dos en palacio, con guardias en sus puestos y
+  sin alarma al empezar.
+- Atacar a Kazir: centinelas en los pasos y una ronda.
+- Robar la copa y rescatar a Tamin.
+- Atacar a Gorun: sin eventos, como un actor más.
+- Desde la etapa 5: mapas más grandes que 31 × 17 se ven bien con la cámara
+  del encuentro.
+
+### 8.7 Relación entre contratos y verificación
+
+| Contrato | Se verifica en |
+|---|---|
+| Tablas de tipo (4.2) | 8.1, 8.4 |
+| Semillas (4.3) | 8.1 (valores fijos), 8.2, 8.4 |
+| Recetas y plano (4.4, 4.5) | 8.2, 8.3 |
+| Análisis (4.6) | 8.1, 8.2 (I7), 8.6 |
+| Participantes (4.7) | 8.1, 8.4 |
+| `generar` (4.9) | 8.2, 8.5 |
+| Contenido (5) | 8.4 |
+| Invariantes (6) | I1 por revisión; I2 a I7 en 8.2 y 8.4; I8 con `clippy` y la revisión |
 
 ## 9. Riesgos
 
-- **Variación que rompe el combate.** Un escenario nuevo puede dejar a la IA
-  sin opciones (como pasó con la escalera de DosAlturas). Cada receta nueva se
-  prueba con el barrido de escenarios en varias semillas antes de darla por
-  buena.
-- **Reglas de participantes que dan peleas absurdas.** Por ejemplo, ningún
-  defensor porque la banda no salió sorteada. Es un resultado válido de la
-  ficción, pero el barrido debe mostrar cuántas veces pasa, para decidir si
-  ajustar las reglas o el contenido.
-- **Cambio de semilla entre versiones.** La semilla del lugar es estable dentro
-  de una versión de las recetas. Una partida guardada con una versión anterior
-  puede ver otro escenario después de actualizar; es aceptable.
+- **Cambios de comportamiento del combate en la etapa 3.** Con puestos en todos
+  los escenarios, todo ataque con guardias empieza infiltrándose. Puede cambiar
+  mucho los desenlaces. El barrido lo mide antes de cerrar la etapa.
+- **Acceso ancho en terrenos abiertos.** En las recetas actuales sin muros, la
+  frontera entre espacios es una línea entera. La ronda la cubre, pero puede
+  sentirse artificial; las recetas nuevas tienen que dejar accesos reconocibles.
+- **Semillas que cambian sin querer.** Cualquier cambio en el orden en que una
+  receta saca del azar cambia todos sus escenarios. Las pruebas con valores
+  fijos lo detectan, y el plan de cada receta lo registra como cambio
+  esperado.
+- **Pruebas que pierden su escenario.** En la etapa 5, las pruebas que
+  dependían de una geometría de las recetas actuales (la escalera de
+  DosAlturas, las puertas del palacio) se reescriben sobre planos dibujados en
+  la prueba. Podrían pasar sin probar lo mismo que antes: el plan de la etapa
+  lista cada una con lo que probaba.
+
+## 10. Puntos de extensión
+
+| Extensión | Dónde se engancha |
+|---|---|
+| Construcción modular (doc 29) | Reemplaza el interior de las recetas. `Plano` es la interfaz: los módulos escribirían celdas, elementos, espacios, conexiones y puntos, y sumarían su propio contexto al análisis. |
+| Requisitos de eventos narrativos | Un parámetro `requisitos` antes de `construir`, expresado como papeles («un acceso alternativo al espacio del blanco»). El análisis comprobaría que se cumplen. |
+| Personajes genéricos | Una regla de presencia que crea actores temporales del encuentro. |
+| Presentes en combate | Etapa 6, con su propio diseño: qué hace un presente, cómo lo ve la IA y cómo lo ve el jugador. |
+| Reglas nuevas de presencia | Funciones nuevas en `REGLAS`. |
+| Tipos nuevos | Filas nuevas en las tablas de 4.2 y una receta nueva. |
+
+## 11. Preguntas bloqueantes
+
+Ninguna para las etapas 1 a 4. La etapa 5 espera la revisión del usuario de
+las recetas (sección 4 del diseño), y la etapa 6 espera el diseño del
+comportamiento de los presentes.
