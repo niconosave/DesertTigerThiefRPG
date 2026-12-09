@@ -810,12 +810,6 @@ impl Partida {
             _ => return Err(ErrorIntencion::FaseIncompatible),
         }
         .map_err(|_| ErrorIntencion::AccionRechazada(RechazoAccion::DestinoInvalido))?;
-        let mut motor = motor;
-        // El perfil táctico rige en el campamento y en el palacio, donde se
-        // entra en silencio, y queda fijo.
-        if matches!(motor.escenario, Escenario::Campamento | Escenario::Palacio) {
-            motor.activar_perfil_tactico();
-        }
         let captor_rescate = if rescate { lider_defensa } else { None };
         // Flujo separado de resolución, independiente del número de sorteos del generador.
         azar = ChaCha12Rng::seed_from_u64(seed ^ 0x617461717565);
@@ -1752,11 +1746,6 @@ mod pruebas {
             .unwrap();
         assert!(
             matches!(p.vista(),VistaSesion::Encuentro(v) if v.rescate && v.fichas.iter().any(|f|f.cautivo && f.rescatado))
-        );
-        // En el campamento, el rescate se juega con el perfil táctico.
-        assert_eq!(
-            p.ataque.as_ref().unwrap().motor.perfil,
-            desert_tiger_core::encuentros::PerfilCombate::Tactico
         );
         let mut liberaciones = vec![];
         for _ in 0..400 {

@@ -91,7 +91,7 @@ impl MapaPeligro {
         let mut control: BTreeMap<Posicion, BTreeSet<IdFicha>> = BTreeMap::new();
         for &id in &self.propios {
             let Some(p) = self.posicion(id) else { continue };
-            for q in self.escena.vecinos(p) {
+            for q in self.escena.contactos(p) {
                 control.entry(q).or_default().insert(id);
             }
         }
@@ -100,7 +100,7 @@ impl MapaPeligro {
         }
         for &id in &self.fuentes {
             let Some(p) = self.posicion(id) else { continue };
-            self.control_rival.extend(self.escena.vecinos(p));
+            self.control_rival.extend(self.escena.contactos(p));
         }
         // 2. Inundación rival con freno en todo el control.
         let freno: BTreeSet<Posicion> = control.keys().copied().collect();
@@ -159,7 +159,7 @@ impl MapaPeligro {
             };
             // 3. Llegada para atacar cada casilla.
             for (&q, &t) in &tiempos {
-                for p in self.escena.vecinos(q) {
+                for p in self.escena.contactos(q) {
                     let entrada = self.casilla(p).rivales.entry(s).or_insert(u8::MAX);
                     *entrada = (*entrada).min(t);
                 }
@@ -230,7 +230,7 @@ impl MapaPeligro {
     /// Consulta del contrato que ningún comportamiento usa todavía.
     #[allow(dead_code)]
     pub(super) fn llegada_apoyo(&self, p: Posicion, excluir: Option<IdFicha>) -> Option<u8> {
-        let mut candidatas = self.escena.vecinos(p);
+        let mut candidatas = self.escena.contactos(p);
         candidatas.push(p);
         candidatas
             .iter()
@@ -252,7 +252,7 @@ impl MapaPeligro {
     pub(super) fn atacantes_simultaneos(&self, p: Posicion, horizonte: u8) -> u8 {
         let mut casillas = 0u8;
         let mut fuentes = BTreeSet::new();
-        for q in self.escena.vecinos(p) {
+        for q in self.escena.contactos(p) {
             let llegan: Vec<_> = self
                 .alcance_rival
                 .iter()
@@ -289,7 +289,7 @@ impl MapaPeligro {
     pub(super) fn apertura(&self, ficha: IdFicha, blanco: IdFicha) -> Option<Posicion> {
         let destino = self.posicion(blanco)?;
         self.escena
-            .vecinos(destino)
+            .contactos(destino)
             .into_iter()
             .filter_map(|q| {
                 let propia = self.llegada_propia(ficha, q)?;
@@ -301,6 +301,9 @@ impl MapaPeligro {
     }
     pub(super) fn vecinos(&self, p: Posicion) -> Vec<Posicion> {
         self.escena.vecinos(p)
+    }
+    pub(super) fn contactos(&self, p: Posicion) -> Vec<Posicion> {
+        self.escena.contactos(p)
     }
     /// Casillas observables con su llegada rival mínima y la marca de brecha.
     pub(super) fn resumen(&self) -> impl Iterator<Item = (Posicion, Option<u8>, bool)> + '_ {

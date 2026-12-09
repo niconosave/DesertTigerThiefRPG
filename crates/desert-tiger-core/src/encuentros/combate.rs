@@ -1,4 +1,4 @@
-//! Comportamientos de combate del perfil táctico.
+//! Comportamientos de combate.
 //!
 //! Cada bando imagina sus comportamientos en orden de urgencia sobre el mapa
 //! de peligro y elige el primero que encuentra su motivo. El comportamiento
@@ -9,14 +9,6 @@ use super::temple::desenlace_malo;
 use super::*;
 use std::cell::OnceCell;
 use std::cmp::Reverse;
-
-/// Perfil de combate del encuentro, fijo desde su inicio.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum PerfilCombate {
-    #[default]
-    Generico,
-    Tactico,
-}
 
 /// Por qué un bando eligió su comportamiento de combate.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -188,7 +180,7 @@ pub(super) struct InicioCombate {
     pub respondida: Option<IdComportamiento>,
     pub frente: Option<Frente>,
 }
-/// Decisión del perfil táctico para un plan.
+/// Decisión de combate para un plan.
 #[derive(Clone, Debug)]
 /// Comportamiento que un plan usa en el pulso, con los papeles y, si empieza
 /// un combate, cómo empieza.
@@ -273,18 +265,14 @@ impl Encuentro {
         p.x == 0 || p.y == 0 || p.x + 1 == self.ancho || p.y + 1 == self.alto
     }
 
-    /// Repertorio de combate del perfil táctico, para los planes que
-    /// combaten (asaltar y defender). `None` deja la decisión a los
-    /// genéricos.
+    /// Repertorio de combate, para los planes que combaten (asaltar y
+    /// defender). `None` deja la decisión al plan: todavía no hay combate.
     pub(super) fn decidir_combate(
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
         rutas: &Rutas,
     ) -> Result<Option<Decision>, ErrorEncuentro> {
-        if self.perfil == PerfilCombate::Generico {
-            return Ok(None);
-        }
         let aliado = Self::bando_del_plan(plan);
         // Sin alerta no hay combate que decidir: el bando sigue su plan.
         if self.rivales_observados(aliado).is_empty() || !self.en_alerta(aliado) {
@@ -715,7 +703,7 @@ impl Encuentro {
                     .iter()
                     .filter(|&&f| !self.cargando(f) && !self.trabado(f))
                     .filter_map(|&f| {
-                        mapa.vecinos(c.posicion)
+                        mapa.contactos(c.posicion)
                             .into_iter()
                             .filter(|q| self.sin_rivales_encima(*q, aliado))
                             .filter_map(|q| mapa.llegada_propia(f, q))
@@ -1441,7 +1429,8 @@ impl Encuentro {
     /// Conduce una carga vigente, en pasos:
     /// 1. **Reunión.** Cada uno va a su lugar en la línea; nadie avanza
     ///    hasta que todos estén a un paso de su lugar.
-    /// 2. **Avance.** Formados, la línea entera avanza una casilla.
+    /// 2. **Avance.** Formados, la línea entera avanza una casilla. Si la
+    ///    línea no entra adelante, se corta y sigue en columna.
     /// 3. **Acometida.** Cuando alguien llega a una casilla de ataque en
     ///    `ACOMETIDA` pulsos, cada uno elige la suya y entra con impulso.
     pub(super) fn conducir_carga(&mut self, aliado: bool) {
@@ -1471,7 +1460,21 @@ impl Encuentro {
         let acometer = evaluador
             .llegada_al_contacto(&actores)
             .is_some_and(|t| t <= ACOMETIDA);
-        let (papeles, frente) = if acometer {
+        let formados = lineas.iter().all(|(f, q)| {
+            self.ficha(*f)
+                .is_some_and(|f| distancia(f.posicion, *q) <= 1)
+        });
+        let lider = self.resguardado(aliado);
+        let frente = evaluador.encarar(frente);
+        // Formada, la línea avanza al frente siguiente. Si ahí no entra (un
+        // paso angosto, una escalera), se corta y sigue en columna: cada uno
+        // por su camino a su casilla de ataque.
+        let adelante = formados
+            .then(|| evaluador.adelantar(frente))
+            .flatten()
+            .map(|adelante| evaluador.formar(&actores, lider, adelante, None));
+        let en_columna = matches!(adelante, Some(None));
+        let (papeles, frente) = if acometer || en_columna {
             actores = self.acometen(aliado, &actores);
             let blanco = Self::blanco_de_carga(&evaluador, &actores);
             let Ok((papeles, _)) = Self::acometida(&evaluador, &actores, &BTreeMap::new(), blanco)
@@ -1480,16 +1483,8 @@ impl Encuentro {
             };
             (papeles, frente)
         } else {
-            let formados = lineas.iter().all(|(f, q)| {
-                self.ficha(*f)
-                    .is_some_and(|f| distancia(f.posicion, *q) <= 1)
-            });
-            let lider = self.resguardado(aliado);
-            let frente = evaluador.encarar(frente);
-            let formacion = formados
-                .then(|| evaluador.adelantar(frente))
+            let formacion = adelante
                 .flatten()
-                .and_then(|adelante| evaluador.formar(&actores, lider, adelante, None))
                 .or_else(|| evaluador.formar(&actores, lider, frente, None));
             let Some(formacion) = formacion else {
                 return;
@@ -1955,8 +1950,7 @@ impl Encuentro {
     /// Empate: los dos bandos en alerta y a la vista, sin contacto, y nadie
     /// acortó la distancia al rival en `PULSOS_EMPATE` pulsos.
     pub(super) fn empate(&self) -> bool {
-        self.perfil == PerfilCombate::Tactico
-            && self.desenlace.is_none()
+        self.desenlace.is_none()
             && self
                 .plan_activo(true)
                 .is_some_and(|p| p.tipo == TipoPlan::Asaltar)
@@ -1981,12 +1975,8 @@ impl Encuentro {
             .is_some_and(|f| !f.salio && f.puede_actuar() && self.temple(f.aliado).quebrado)
     }
     /// Capa de desarrollo: casillas observables con la llegada rival mínima y
-    /// la marca de brecha, calculadas para el bando del grupo. Vacía fuera del
-    /// perfil táctico.
+    /// la marca de brecha, calculadas para el bando del grupo.
     pub fn peligro_visible(&self) -> Vec<(Posicion, Option<u8>, bool)> {
-        if self.perfil != PerfilCombate::Tactico {
-            return vec![];
-        }
         MapaPeligro::calcular(self, true, &BTreeMap::new())
             .resumen()
             .filter(|(p, _, _)| self.punto_observable(*p))
@@ -2072,11 +2062,6 @@ pub(super) mod pruebas {
             relaciones: vec![],
         }
     }
-    pub(crate) fn campamento(grupo: usize, defensores: usize, semilla: u64) -> Encuentro {
-        let mut e = campamento_generico(grupo, defensores, semilla);
-        e.activar_perfil_tactico();
-        e
-    }
     /// Rescate táctico en el campamento con la alarma ya dada: el combate.
     pub(crate) fn rescate_campamento(grupo: usize, guardias: usize, semilla: u64) -> Encuentro {
         let mut e = rescate_infiltrado(grupo, guardias, semilla);
@@ -2091,7 +2076,7 @@ pub(super) mod pruebas {
         let m = mundo(grupo, guardias, &[(0, "fuerte"), (grupo + 1, "fuerte")]);
         let g: Vec<_> = (0..grupo).map(actor).collect();
         let d: Vec<_> = (grupo + 1..grupo + 1 + guardias).map(actor).collect();
-        let mut e = Encuentro::nuevo_rescate(
+        Encuentro::nuevo_rescate(
             &m,
             &g,
             actor(grupo),
@@ -2100,9 +2085,7 @@ pub(super) mod pruebas {
             &mut Semilla(semilla),
             Escenario::Campamento,
         )
-        .unwrap();
-        e.activar_perfil_tactico();
-        e
+        .unwrap()
     }
     /// Ataque al jefe del campamento, entrando en silencio: el objetivo es
     /// el primero de los `guardias`.
@@ -2110,7 +2093,7 @@ pub(super) mod pruebas {
         let m = mundo(grupo, guardias, &[(0, "fuerte"), (grupo, "fuerte")]);
         let g: Vec<_> = (0..grupo).map(actor).collect();
         let d: Vec<_> = (grupo + 1..grupo + 1 + guardias).map(actor).collect();
-        let mut e = Encuentro::nuevo_con_escenario(
+        Encuentro::nuevo_con_escenario(
             &m,
             &g,
             actor(grupo),
@@ -2118,12 +2101,10 @@ pub(super) mod pruebas {
             &mut Semilla(semilla),
             Escenario::Campamento,
         )
-        .unwrap();
-        e.activar_perfil_tactico();
-        e
+        .unwrap()
     }
     /// Campamento con la alarma ya dada: el combate, sin infiltración.
-    fn campamento_generico(grupo: usize, defensores: usize, semilla: u64) -> Encuentro {
+    pub(crate) fn campamento(grupo: usize, defensores: usize, semilla: u64) -> Encuentro {
         let m = mundo(grupo, defensores, &[(0, "fuerte"), (grupo, "fuerte")]);
         let g: Vec<_> = (0..grupo).map(actor).collect();
         let d: Vec<_> = (grupo + 1..grupo + 1 + defensores).map(actor).collect();
@@ -3284,7 +3265,7 @@ pub(super) mod pruebas {
         assert_eq!(iniciados(&e), 0);
         assert_eq!(combate_de(&e, false).unwrap().id, respuesta.id);
     }
-    // Golpes del perfil táctico.
+    // Golpes.
 
     /// G0 (fuerte, ataque 2) junto a B3 en la orilla; el resto lejos.
     fn duelo() -> Encuentro {
@@ -3473,26 +3454,6 @@ pub(super) mod pruebas {
         assert!(!e.rival_disperso);
     }
 
-    // Perfil.
-
-    #[test]
-    fn perfil_generico_sin_combate_ceses_ni_temple() {
-        for semilla in 0..3 {
-            let mut e = campamento_generico(3, 3, semilla);
-            let cronica = jugar(&mut e, semilla, 300);
-            // Solo el cierre y, si alguien cae, que lo levanten.
-            assert!(
-                cronica
-                    .iter()
-                    .all(|l| l.starts_with("fin") || l.contains("levanta")),
-                "{cronica:#?}"
-            );
-            assert!(e.comportamientos.values().all(|b| !b.tipo.es_combate()));
-            assert_eq!(dudas(&e), 0);
-            assert_eq!(e.temple(true), EstadoTemple::default());
-            assert!(e.desenlace.is_some());
-        }
-    }
     /// Juega un ataque emboscado hasta que el plan ofrece decidir desde el
     /// mirador. Ninguna otra decisión debería aparecer antes.
     fn hasta_el_mirador(semilla: u64) -> Encuentro {

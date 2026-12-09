@@ -66,7 +66,7 @@ impl Encuentro {
     /// Algún rival capaz a la vista está al alcance de una carga sobre lo
     /// que sacan y les gana el camino a la salida.
     fn rodeados(&self) -> bool {
-        if self.perfil != PerfilCombate::Tactico || !self.en_alerta(true) {
+        if !self.en_alerta(true) {
             return false;
         }
         let Some(protegido) = self.protegido().and_then(|(id, _)| self.ficha(id)) else {

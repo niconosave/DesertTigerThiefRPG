@@ -834,7 +834,7 @@ pub(super) mod pruebas {
         .unwrap();
         let g: Vec<_> = (0..grupo).map(actor).collect();
         let d: Vec<_> = (grupo + 1..grupo + 1 + guardias).map(actor).collect();
-        let mut e = Encuentro::nuevo_recuperacion(
+        Encuentro::nuevo_recuperacion(
             &m,
             &g,
             objeto,
@@ -843,9 +843,7 @@ pub(super) mod pruebas {
             &mut Semilla(semilla),
             Escenario::Palacio,
         )
-        .unwrap();
-        e.activar_perfil_tactico();
-        e
+        .unwrap()
     }
     fn p(x: u16, y: u16) -> Posicion {
         Posicion { x, y, z: 1 }
@@ -1041,7 +1039,6 @@ pub(super) mod pruebas {
                     escenario,
                 )
                 .unwrap();
-                e.activar_perfil_tactico();
                 assert!(e.infiltrandose());
                 // El objetivo manda y toma el primer puesto.
                 assert_eq!(e.lider(false), e.objetivo);

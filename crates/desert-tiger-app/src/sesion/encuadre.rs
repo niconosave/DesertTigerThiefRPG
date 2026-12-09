@@ -8,8 +8,7 @@ use crate::encuentro::{
 use desert_tiger_core::IdActor;
 use desert_tiger_core::encuentros::{
     ComportamientoActivo, DesenlaceComportamiento, Encuentro, EtapaCarga, FaseComportamiento,
-    Ficha, IdFicha, MotivoComportamiento, Papel, PerfilCombate, Posicion, Suceso,
-    TipoComportamiento,
+    Ficha, IdFicha, MotivoComportamiento, Papel, Posicion, Suceso, TipoComportamiento,
 };
 
 /// Efectos del último pulso sobre el tablero. `antes` es la instantánea
@@ -27,9 +26,6 @@ pub(super) fn efectos(
     antes: &[Ficha],
     nombre: &dyn Fn(IdActor) -> String,
 ) -> Vec<EfectoVisible> {
-    if m.perfil != PerfilCombate::Tactico {
-        return vec![];
-    }
     let r = Redactor { m, nombre };
     let previa = |id: IdFicha| antes.iter().find(|f| f.id == id);
     let mut v = vec![];
@@ -326,9 +322,6 @@ pub(super) fn encuadrar(
     rivales_vistos: bool,
     nombre: &dyn Fn(IdActor) -> String,
 ) -> Option<EncuadreEncuentro> {
-    if m.perfil != PerfilCombate::Tactico {
-        return None;
-    }
     let r = Redactor { m, nombre };
     let mut candidatos: Vec<EncuadreEncuentro> = vec![];
     let alerta_del_grupo = m
@@ -450,9 +443,6 @@ fn objetos(b: &ComportamientoActivo) -> Vec<IdFicha> {
 /// Fichas del episodio en curso: el comportamiento iniciado más reciente, su
 /// objeto y el comportamiento rival que le responde o al que responde.
 pub(super) fn foco_episodio(m: &Encuentro) -> Vec<usize> {
-    if m.perfil != PerfilCombate::Tactico {
-        return vec![];
-    }
     let vigentes: Vec<&ComportamientoActivo> = [true, false]
         .into_iter()
         .filter_map(|a| m.combate_vigente(a))
@@ -484,9 +474,6 @@ pub(super) fn foco_episodio(m: &Encuentro) -> Vec<usize> {
 /// Comportamiento y fase de cada bando para la línea fija. El del rival solo
 /// aparece si alguno de sus participantes es observable.
 pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisible> {
-    if m.perfil != PerfilCombate::Tactico {
-        return vec![];
-    }
     [true, false]
         .into_iter()
         .filter_map(|aliado| {

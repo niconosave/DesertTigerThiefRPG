@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | En implementación (etapas 1 a 3) |
+| Estado | En implementación (etapas 1 a 4) |
 | Versión | 0.1 |
 | Fecha | 2026-12-08 |
 | Mecánicas | [Espacio, planes y sistemas](../../diseno/encuentros-espacio-planes-y-sistemas.md) (sección 9) y [Combate](../../diseno/combate-comportamientos-peligro-y-temple.md) |
@@ -339,6 +339,19 @@ Cada etapa deja todos los tests pasando y se puede probar jugando.
 4. **Sistema táctico por defecto.** `Asaltar` y `Defender` en todos los
    escenarios; se borra el perfil genérico. Es el tema ya acordado; con los
    planes armados consiste en elegir el plan inicial por escenario.
+   - **Hecho (2026-12-08).** Se borró `PerfilCombate`: todo encuentro usa el
+     repertorio, la ubicación, el temple y la resolución de golpes con apoyo e
+     impulso. No queda rama genérica en `resolver_golpes`, `decidir_combate`,
+     planes ni encuadre.
+   - Al probar todos los escenarios con alturas apareció una diferencia entre
+     el evaluador y las reglas: el evaluador contaba un paso de escalera como
+     contacto, pero para golpear o recoger hay que estar al mismo nivel. Ahora
+     el evaluador, el mapa de peligro y «al caído» usan `contactos` (vecinas
+     en contacto real) y la carga cuya línea no entra adelante sigue en
+     columna, como ya decía `adelantar`.
+   - Quedan dos límites previos a esta etapa: en Palacio 3 contra 1, algunas
+     semillas terminan en sin avance (bloqueo 6) y DosAlturas no genera con
+     3 defensores (`PerfilNoCabe`).
 5. **Primera oportunidad dentro de un plan.** `GuardiaAlPaso` con
    `Derribar`/`PasarDeLargo`, junto con el diseño de mecánicas del golpe
    sorpresa y de la alarma por ruido o testigos.
@@ -359,9 +372,7 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
   `alerta`, `cautivo = false`). En la etapa 2 hay que darles constructores que
   armen el plan correspondiente (por ejemplo, `rescatado_entre_guardias` ya en
   `Salir`).
-- **Perfil genérico.** Hasta la etapa 4 conviven escenarios tácticos y
-  genéricos. Hasta entonces, `Asaltar` en un escenario genérico delega en
-  `decidir_generico`.
+- **Perfil genérico.** Resuelto en la etapa 4: ya no existe.
 
 ## 8. Decisiones tomadas (2026-12-08)
 

@@ -20,7 +20,7 @@ pub enum TipoComportamiento {
     /// Acercarse sin ser visto al objetivo, o a un mirador desde donde se lo
     /// ve, y esperar ahí.
     Acechar,
-    // De combate, solo en el perfil táctico.
+    // De combate.
     Juntos,
     Cargar,
     Perseguir,

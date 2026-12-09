@@ -26,13 +26,6 @@ struct HechoGrave {
 }
 
 impl Encuentro {
-    pub fn activar_perfil_tactico(&mut self) {
-        self.perfil = PerfilCombate::Tactico;
-        self.temple = BTreeMap::from([
-            (true, EstadoTemple::default()),
-            (false, EstadoTemple::default()),
-        ]);
-    }
     pub fn temple(&self, aliado: bool) -> EstadoTemple {
         self.temple.get(&aliado).copied().unwrap_or_default()
     }

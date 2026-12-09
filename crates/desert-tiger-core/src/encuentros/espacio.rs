@@ -285,6 +285,15 @@ impl Encuentro {
         r
     }
 
+    /// Vecinas en contacto: desde ellas se golpea o se recoge. Un paso de
+    /// escalera comunica niveles, pero no pone en contacto.
+    pub(super) fn contactos(&self, p: Posicion) -> Vec<Posicion> {
+        self.vecinos(p)
+            .into_iter()
+            .filter(|q| self.contacto(p, *q))
+            .collect()
+    }
+
     pub fn vecinos_caminables(&self, p: Posicion) -> Vec<Posicion> {
         self.vecinos(p)
             .into_iter()

@@ -1,7 +1,7 @@
 //! Asaltar: llegar al objetivo abiertamente, combatiendo a quien se
-//! interponga. En el perfil táctico, el repertorio de combate decide cuándo
-//! cerrarse, cargar o ir por un caído; fuera de combate, el plan explora y
-//! actúa sobre el objetivo.
+//! interponga. En combate, el repertorio de combate decide cuándo cerrarse,
+//! cargar o ir por un caído; fuera de combate, el plan explora y actúa sobre
+//! el objetivo.
 use super::super::combate::Decision;
 use super::super::*;
 use super::{Cambio, Rutas};

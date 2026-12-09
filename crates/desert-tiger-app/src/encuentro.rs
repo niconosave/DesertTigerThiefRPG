@@ -461,13 +461,13 @@ pub struct VistaEncuentro {
     /// Decisión pendiente: el encuentro no avanza hasta responderla.
     pub decision: Option<DecisionVisible>,
     pub retirando: bool,
-    /// Momento destacado del pulso; `None` fuera del perfil táctico.
+    /// Momento destacado del pulso, si lo hay.
     pub encuadre: Option<EncuadreEncuentro>,
     /// Fichas del episodio en curso: quienes actúan, su objeto y quien
     /// responde. Vacío si no hay episodio.
     pub foco_episodio: Vec<usize>,
     pub comportamientos: Vec<ComportamientoVisible>,
-    /// Capa de desarrollo; vacía fuera del perfil táctico.
+    /// Capa de desarrollo: llegada rival y brechas.
     pub peligro: Vec<CasillaPeligroVisible>,
     /// Mientras el grupo se infiltra: lo que vigilan los guardias que ve.
     pub vigiladas: Vec<(u16, u16, u16)>,

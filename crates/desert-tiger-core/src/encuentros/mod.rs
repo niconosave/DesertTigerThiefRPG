@@ -19,7 +19,7 @@ mod temple;
 mod traza;
 mod ubicacion;
 mod vigilancia;
-pub use combate::{DesenlaceComportamiento, EtapaCarga, MotivoComportamiento, PerfilCombate};
+pub use combate::{DesenlaceComportamiento, EtapaCarga, MotivoComportamiento};
 pub use comportamientos::{ClaseAccion, Papel, TipoComportamiento};
 pub use conocimiento::ContextoNavegacion;
 pub use elementos::{AparienciaLocal, EnvolventeLocal};
@@ -364,7 +364,7 @@ pub struct Ficha {
     pub golpes: u8,
     pub ataque: i16,
     pub defensa: i16,
-    /// Modifica el temple del perfil táctico.
+    /// Modifica el temple.
     pub orgulloso: bool,
     pub salio: bool,
     pub transportado_por: Option<IdFicha>,
@@ -599,7 +599,7 @@ pub struct Encuentro {
     pub sucesos: Vec<Suceso>,
     /// Traza de desarrollo del último pulso.
     pub traza: Vec<Traza>,
-    /// Bandos en alerta en el perfil táctico.
+    /// Bandos en alerta.
     alerta: BTreeSet<bool>,
     /// Paso elegido para cada actor que avanza o espera en guardia.
     /// Movimientos tácticos planificados para el pulso.
@@ -620,8 +620,6 @@ pub struct Encuentro {
     prioridad: Vec<usize>,
     sin_progreso: u8,
     pub bloqueado: bool,
-    /// Perfil de combate, fijo durante el encuentro.
-    pub perfil: PerfilCombate,
     /// Temple por bando (aliado = true).
     temple: BTreeMap<bool, EstadoTemple>,
     /// Marca de cierre: todos los defensores huyeron.
@@ -1118,7 +1116,6 @@ impl Encuentro {
         golpes: BTreeMap<(usize, usize), bool>,
         azar: &mut dyn FuenteAzar,
     ) -> Result<GolpesResueltos, ErrorEncuentro> {
-        let tactico = self.perfil == PerfilCombate::Tactico;
         let mut danos = vec![0u8; antes.len()];
         let mut detenidos = BTreeSet::new();
         // (blanco, atacante, ya herido por este golpe)
@@ -1133,7 +1130,7 @@ impl Encuentro {
             // guardia que no se enteró no ubicó a nadie.
             let desprevenido = !self.ubicado(antes[j].id, antes[i].id);
             let defensa = if desprevenido { 0 } else { antes[j].defensa };
-            let apoyo = if tactico && !desprevenido {
+            let apoyo = if !desprevenido {
                 self.apoyo_en_defensa(antes, j, i)
             } else {
                 0
@@ -1149,14 +1146,13 @@ impl Encuentro {
             });
             let margen = dado + antes[i].ataque - penalidad - (10 + defensa);
             let herida = dado == 20 || margen >= 5 || antes[j].golpes == 2;
-            let resultado = match (acierto, tactico, reaccion, herida) {
+            let resultado = match (acierto, reaccion, herida) {
                 (false, ..) => "falla",
-                (true, false, _, _) => "acierta",
-                (true, true, true, true) => "detiene e hiere",
-                (true, true, true, false) => "detiene",
-                (true, true, false, true) if self.impulso(antes[i].id) => "hiere con impulso",
-                (true, true, false, true) => "hiere",
-                (true, true, false, false) => "acierto justo",
+                (true, true, true) => "detiene e hiere",
+                (true, true, false) => "detiene",
+                (true, false, true) if self.impulso(antes[i].id) => "hiere con impulso",
+                (true, false, true) => "hiere",
+                (true, false, false) => "acierto justo",
             };
             self.traza.push(Traza::Golpe {
                 atacante: antes[i].id,
@@ -1171,14 +1167,7 @@ impl Encuentro {
             if !acierto {
                 continue;
             }
-            if !tactico {
-                danos[j] = danos[j].saturating_add(1);
-                if reaccion {
-                    detenidos.insert(j);
-                }
-                continue;
-            }
-            // Perfil táctico: un acierto justo hace ceder; uno amplio hiere.
+            // Un acierto justo hace ceder; uno amplio hiere.
             if herida {
                 danos[j] = danos[j].saturating_add(1);
                 self.sucesos.push(Suceso::Herida {
@@ -1316,16 +1305,14 @@ impl Encuentro {
                 d.accion = Some(ClaseAccion::de(intento));
             }
         }
-        if self.perfil == PerfilCombate::Tactico {
-            for (ficha, intento) in antes.iter().zip(&intentos) {
-                if let Some(d) = self.direcciones.get(&ficha.id) {
-                    let traza = Traza::Propuesta {
-                        ficha: ficha.id,
-                        papel: d.papel,
-                        intento: self.describir_intento(intento),
-                    };
-                    self.traza.push(traza);
-                }
+        for (ficha, intento) in antes.iter().zip(&intentos) {
+            if let Some(d) = self.direcciones.get(&ficha.id) {
+                let traza = Traza::Propuesta {
+                    ficha: ficha.id,
+                    papel: d.papel,
+                    intento: self.describir_intento(intento),
+                };
+                self.traza.push(traza);
             }
         }
         self.registrar_propuestas(&intentos)?;
@@ -1570,7 +1557,7 @@ impl Encuentro {
         self.actualizar_ubicacion();
         self.recordar_terreno();
         self.evaluar_conclusion()?;
-        if self.perfil == PerfilCombate::Tactico && self.desenlace.is_none() {
+        if self.desenlace.is_none() {
             self.registrar_combate(&antes);
             self.procesar_temple(&antes, azar)?;
             self.comprobar_dispersion();
@@ -1590,8 +1577,7 @@ impl Encuentro {
         // En combate, el grupo no sigue la ruta de su plan sino a sus
         // comportamientos: si la pelea se estanca, el plan lo ofrece como
         // empate.
-        let en_combate =
-            self.perfil == PerfilCombate::Tactico && self.en_alerta(true) && !self.retirandose();
+        let en_combate = self.en_alerta(true) && !self.retirandose();
         let estancado = !en_combate
             && self.desenlace.is_none()
             && !progreso
@@ -2647,8 +2633,13 @@ mod pruebas {
         }
         e.descubierta = true;
         // Todos los golpes fallan: comprobamos posicionamiento, sin que una baja abra espacio.
+        // Una pelea en la que nadie acierta termina ofreciéndose como sin
+        // avance; para entonces ya rodearon.
         e.espacios_descubiertos.insert(IdEspacio(1));
         for _ in 0..12 {
+            if e.oportunidad.is_some() {
+                break;
+            }
             e.avanzar(&mut Dado(0)).unwrap();
         }
         assert!(
@@ -2732,28 +2723,33 @@ mod pruebas {
             Posicion { z: 1, x: 14, y: 7 },
             Posicion { z: 1, x: 15, y: 8 }
         ));
-        let antes = e.fichas.clone();
-        e.avanzar(&mut Dado(0)).unwrap();
-        assert!(
-            e.sucesos
+        // Cada bando se mueve cuando su plan lo decide (la defensa espera
+        // hasta ver venir al grupo): de a una casilla, sin pisarse.
+        let mut movieron = [false, false];
+        for _ in 0..30 {
+            if e.desenlace.is_some() || e.oportunidad.is_some() || movieron == [true, true] {
+                break;
+            }
+            let antes = e.fichas.clone();
+            e.avanzar(&mut Dado(0)).unwrap();
+            for s in &e.sucesos {
+                if let Suceso::Paso { ficha, .. } = s {
+                    movieron[usize::from(ficha.0 >= 5)] = true;
+                }
+            }
+            for (a, b) in antes.iter().zip(&e.fichas) {
+                assert!(distancia(a.posicion, b.posicion) <= 1);
+            }
+            let ocupadas = e.fichas.iter().filter(|f| f.puede_actuar()).count();
+            let posiciones = e
+                .fichas
                 .iter()
-                .any(|s| matches!(s,Suceso::Paso{ficha,..} if ficha.0<5))
-        );
-        assert!(
-            e.sucesos
-                .iter()
-                .any(|s| matches!(s,Suceso::Paso{ficha,..} if ficha.0>=5))
-        );
-        for (a, b) in antes.iter().zip(&e.fichas) {
-            assert!(distancia(a.posicion, b.posicion) <= 1);
+                .filter(|f| f.puede_actuar())
+                .map(|f| f.posicion)
+                .collect::<BTreeSet<_>>();
+            assert_eq!(posiciones.len(), ocupadas);
         }
-        let posiciones = e
-            .fichas
-            .iter()
-            .filter(|f| f.puede_actuar())
-            .map(|f| f.posicion)
-            .collect::<BTreeSet<_>>();
-        assert_eq!(posiciones.len(), 10);
+        assert_eq!(movieron, [true, true]);
     }
     #[test]
     fn generacion_reproducible_y_retirada_carga_a_los_incapacitados() {

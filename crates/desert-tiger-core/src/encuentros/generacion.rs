@@ -523,8 +523,10 @@ impl Encuentro {
             prioridad,
             sin_progreso: 0,
             bloqueado: false,
-            perfil: PerfilCombate::Generico,
-            temple: BTreeMap::new(),
+            temple: BTreeMap::from([
+                (true, EstadoTemple::default()),
+                (false, EstadoTemple::default()),
+            ]),
             rival_disperso: false,
             caida_reciente: BTreeSet::new(),
             vigias: BTreeMap::new(),

@@ -183,7 +183,7 @@ impl Evaluador {
             .iter()
             .map(|p| {
                 escena
-                    .vecinos(*p)
+                    .contactos(*p)
                     .into_iter()
                     .filter_map(|q| indice.get(&q).copied())
                     .collect()

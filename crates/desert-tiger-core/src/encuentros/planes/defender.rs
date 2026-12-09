@@ -1,5 +1,5 @@
-//! Defender: combatir a los intrusos. En el perfil táctico, el repertorio de
-//! combate decide; fuera de él, cada uno va por el intruso más cercano.
+//! Defender: combatir a los intrusos. En combate decide el repertorio de
+//! combate; si no elige nada, cada uno va por el intruso más cercano.
 use super::super::combate::Decision;
 use super::super::*;
 use super::{Cambio, Rutas};

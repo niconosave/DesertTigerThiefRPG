@@ -148,9 +148,7 @@ impl Encuentro {
         Ok(id)
     }
     pub(super) fn coordinar_planes(&mut self) -> Result<(), ErrorEncuentro> {
-        if self.perfil == PerfilCombate::Tactico {
-            self.actualizar_alerta();
-        }
+        self.actualizar_alerta();
         self.revisar_planes(false)?;
         self.prever_vigilancia();
         self.direcciones.clear();
@@ -245,9 +243,7 @@ impl Encuentro {
                 );
             }
         }
-        if self.perfil == PerfilCombate::Tactico {
-            self.planificar_movimientos();
-        }
+        self.planificar_movimientos();
         Ok(())
     }
     /// Comportamiento que el plan usa este pulso, según su tipo.
