@@ -74,9 +74,9 @@ impl Encuentro {
         if observador.aliado {
             return self.ficha_observable(blanco);
         }
-        // Mientras el grupo se infiltra, nadie dio la alarma: los defensores
-        // no saben de él.
-        if self.infiltrandose() {
+        // Un guardia que no vio al grupo ni oyó el grito de un compañero no
+        // sabe de él.
+        if !self.enterado(observador.id) {
             return false;
         }
         let Some(destino) = self.espacio_en(blanco.posicion) else {

@@ -781,12 +781,15 @@ impl Encuentro {
     /// Un bando entra en alerta cuando un enemigo conocido puede atacar a uno
     /// de los suyos dentro del horizonte de alerta. La alerta no se pierde.
     pub(super) fn actualizar_alerta(&mut self) {
-        // Al infiltrarse nadie busca pelea: la alerta empieza con la alarma.
-        if self.infiltrandose() {
-            return;
-        }
         for aliado in [true, false] {
-            if self.alerta.contains(&aliado) {
+            // En silencio nadie busca pelea: los guardias, hasta la alarma; el
+            // grupo, mientras su plan busca no ser visto.
+            let en_silencio = if aliado {
+                self.grupo_en_silencio()
+            } else {
+                self.guardia_tranquila()
+            };
+            if en_silencio || self.alerta.contains(&aliado) {
                 continue;
             }
             let evaluador = Evaluador::nuevo(self, aliado);
@@ -865,7 +868,8 @@ impl Encuentro {
                 .filter_map(|f| {
                     let d = self.direcciones.get(&f.id)?;
                     let plan = self.planes.iter().find(|p| p.id == d.plan)?;
-                    if self.plan_en_salida(plan) {
+                    // Los planes que evacuan o vigilan no se mueven en guardia.
+                    if plan.tipo.evacua() || plan.tipo == TipoPlan::Vigilar {
                         return None;
                     }
                     let combate = self
@@ -936,6 +940,11 @@ impl Encuentro {
                         })
                         .or_else(|| evaluador.casilla_de_ataque(id, casilla, |r| r == jefe, None))
                         .map(|q| (vec![q], 0)),
+                    // Trabado, se queda peleando; libre, va adonde más rinde.
+                    Papel::Pelea if self.trabado(id) => None,
+                    Papel::Pelea => self
+                        .casilla_de_pelea(&evaluador, id, &tomadas)
+                        .map(|q| (vec![q], 0)),
                     Papel::Portador(caido) if !self.cargando(id) => self.ficha(caido).map(|c| {
                         let libres = evaluador
                             .contactos_de(c.posicion)
@@ -956,7 +965,10 @@ impl Encuentro {
                     continue;
                 };
                 if let Some(m) = evaluador.movimiento(id, &destinos, riesgo, &amenaza) {
-                    if matches!(papel, Papel::Carga { .. } | Papel::Asalto { .. }) {
+                    if matches!(
+                        papel,
+                        Papel::Carga { .. } | Papel::Asalto { .. } | Papel::Pelea
+                    ) {
                         tomadas.insert(m.destino);
                     }
                     self.movimientos.insert(id, m);

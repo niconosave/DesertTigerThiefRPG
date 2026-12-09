@@ -185,6 +185,9 @@ fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
         }
         MotivoComportamiento::Orden => "orden del jugador".into(),
         MotivoComportamiento::EnFuga => "el rival huye o se retira".into(),
+        MotivoComportamiento::Trabados { propios, rivales } => {
+            format!("trabados, {propios} contra {rivales}")
+        }
         MotivoComportamiento::JefeExpuesto { jefe } => format!("jefe expuesto {}", e(jefe)),
         MotivoComportamiento::Desesperacion { jefe } => format!("desesperación, jefe {}", e(jefe)),
         MotivoComportamiento::Contracarga { propios, rivales } => {
@@ -352,14 +355,16 @@ pub(super) fn pulso(
                 margen,
                 apoyo,
                 reaccion,
+                desprevenido,
                 resultado,
             } => {
                 let _ = writeln!(
                     s,
-                    "Golpe {} → {}{}: d20 {dado}, margen {margen:+}{} · {resultado}",
+                    "Golpe {} → {}{}{}: d20 {dado}, margen {margen:+}{} · {resultado}",
                     e(*atacante),
                     e(*blanco),
                     if *reaccion { " (reacción)" } else { "" },
+                    if *desprevenido { " (desprevenido)" } else { "" },
                     if *apoyo > 0 {
                         format!(", apoyo del blanco +{apoyo}")
                     } else {
@@ -467,10 +472,45 @@ pub(super) fn pulso(
                 ruido.x,
                 ruido.y
             )),
+            Suceso::CambioPlan {
+                aliado,
+                desde,
+                hacia,
+                origen,
+            } => Some(format!(
+                "{} pasa de {desde:?} a {hacia:?} ({origen:?})",
+                bando(*aliado)
+            )),
+            Suceso::Eleccion { situacion, opcion } => {
+                let quien = if m.jugador_decide() {
+                    "El jugador"
+                } else {
+                    "Con el jugador caído, el grupo"
+                };
+                Some(format!("{quien} elige {opcion:?} ante {situacion:?}"))
+            }
+            Suceso::Orientarse { ficha } => {
+                Some(format!("{} busca dónde están los rivales", e(*ficha)))
+            }
             Suceso::Alarma { guardia, intruso } => Some(format!(
                 "ALARMA: {} descubre a {}",
                 e(*guardia),
                 e(*intruso)
+            )),
+            Suceso::Pisada {
+                ficha,
+                guardia,
+                oida,
+            } => Some(format!(
+                "PISADA: {} pasa pegado a {}: {}",
+                e(*ficha),
+                e(*guardia),
+                if *oida { "la oye" } else { "no la oye" }
+            )),
+            Suceso::Grito { guardia, oyentes } => Some(format!(
+                "GRITO: {} grita; se enteran {}",
+                e(*guardia),
+                oyentes.iter().map(|o| e(*o)).collect::<Vec<_>>().join(", ")
             )),
             _ => None,
         };
@@ -522,11 +562,22 @@ pub(super) fn pulso(
             let _ = writeln!(s, "  indicaciones: {}", marcas.join(", "));
         }
     }
-    if m.retirando {
-        let _ = writeln!(s, "El grupo se retira.");
-    }
-    if m.abrirse_paso {
-        let _ = writeln!(s, "El grupo se abre paso peleando.");
+    let plan = |aliado| {
+        m.plan_activo(aliado).map_or("ninguno".to_owned(), |p| {
+            if p.consignas.is_empty() {
+                format!("{:?}", p.tipo)
+            } else {
+                format!("{:?} {:?}", p.tipo, p.consignas)
+            }
+        })
+    };
+    let _ = writeln!(s, "Planes: Grupo {} · Banda {}", plan(true), plan(false));
+    if let Some(o) = &m.oportunidad {
+        let _ = writeln!(
+            s,
+            "DECISIÓN pendiente: {:?} · opciones {:?}",
+            o.situacion, o.opciones
+        );
     }
     if let Some(d) = m.desenlace {
         let _ = writeln!(s, "FIN: {d:?} · rival disperso {}", m.rival_disperso);

@@ -159,9 +159,9 @@ pub(super) fn efectos(
                         Some(false),
                         v.len(),
                         &[
-                            format!("{n} ve a {x}. «¡Intrusos!», grita."),
-                            format!("¡Los descubrieron! {n} da la alarma."),
-                            format!("{n} se cruza con {x} y grita para que vengan todos."),
+                            format!("{n} ve a {x}."),
+                            format!("¡Los descubrieron! {n} vio a {x}."),
+                            format!("{n} se cruza con {x}."),
                         ],
                     );
                     v.push(EfectoVisible {
@@ -173,6 +173,90 @@ pub(super) fn efectos(
                             } else {
                                 i.posicion
                             }),
+                        },
+                        frase,
+                    });
+                }
+            }
+            // El grito solo se muestra si se ve a quien grita: lo que
+            // oyen los demás guardias queda en su lugar.
+            Suceso::Grito { guardia, oyentes } => {
+                if let Some(g) = m.ficha(*guardia).filter(|g| m.ficha_observable(g)) {
+                    let n = r.nombre_de(*guardia);
+                    let quienes = oyentes
+                        .iter()
+                        .filter(|o| r.observable(**o))
+                        .map(|o| r.nombre_de(*o))
+                        .collect::<Vec<_>>();
+                    let oyen = match quienes.as_slice() {
+                        [] => String::new(),
+                        [uno] => format!(" {uno} lo oye."),
+                        [resto @ .., ultimo] => {
+                            format!(" {} y {ultimo} lo oyen.", resto.join(", "))
+                        }
+                    };
+                    let frase = r.frase(
+                        Some(false),
+                        v.len(),
+                        &[
+                            format!("«¡Intrusos!», grita {n}.{oyen}"),
+                            format!("{n} da la voz de alarma.{oyen}"),
+                            format!("«¡A mí, a mí!», grita {n}.{oyen}"),
+                        ],
+                    );
+                    v.push(EfectoVisible {
+                        clase: ClaseEfecto::Grito {
+                            guardia: usize::from(guardia.0),
+                            en: coordenadas(g.posicion),
+                        },
+                        frase,
+                    });
+                }
+            }
+            // La pisada se cuenta en dos tiempos: primero el paso en
+            // silencio, después si el guardia la oyó.
+            Suceso::Pisada {
+                ficha,
+                guardia,
+                oida,
+            } => {
+                if let (Some(f), Some(g)) = (m.ficha(*ficha), m.ficha(*guardia)) {
+                    let (x, n) = (r.nombre_de(*ficha), r.nombre_de(*guardia));
+                    let frase = r.frase(
+                        Some(true),
+                        v.len(),
+                        &[
+                            format!("{x} pasa en silencio junto a {n}…"),
+                            format!("{x} contiene el aliento y se desliza detrás de {n}…"),
+                            format!("{x} pisa con cuidado, pegado a {n}…"),
+                        ],
+                    );
+                    v.push(EfectoVisible {
+                        clase: ClaseEfecto::Sigilo {
+                            ficha: usize::from(ficha.0),
+                            guardia: usize::from(guardia.0),
+                            en: coordenadas(f.posicion),
+                        },
+                        frase,
+                    });
+                    let resultado = if *oida {
+                        vec![
+                            format!("¡{n} oye la pisada y se da vuelta!"),
+                            format!("Cruje el suelo: {n} se gira de golpe."),
+                        ]
+                    } else {
+                        vec![
+                            format!("{n} no oye nada."),
+                            format!("{n} sigue mirando hacia otro lado."),
+                        ]
+                    };
+                    let frase = r.frase(Some(false), v.len(), &resultado);
+                    v.push(EfectoVisible {
+                        clase: ClaseEfecto::Pisada {
+                            ficha: usize::from(ficha.0),
+                            guardia: usize::from(guardia.0),
+                            en: coordenadas(g.posicion),
+                            oida: *oida,
                         },
                         frase,
                     });
@@ -432,6 +516,8 @@ pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisib
                 (TipoComportamiento::AlCaido, false) => "lo cubren",
                 (TipoComportamiento::PorElJefe, true) => "se abren paso",
                 (TipoComportamiento::PorElJefe, false) => "asaltan",
+                (TipoComportamiento::Pelear, true) => "se acercan",
+                (TipoComportamiento::Pelear, false) => "pelean",
                 (TipoComportamiento::Escoltar, true) => "lo sacan",
                 (TipoComportamiento::Escoltar, false) => "se abren paso",
                 _ => "",
@@ -463,6 +549,7 @@ pub(super) fn nombre_comportamiento(tipo: TipoComportamiento) -> &'static str {
         TipoComportamiento::AlCaido => "Al caído",
         TipoComportamiento::Escoltar => "Escoltar",
         TipoComportamiento::PorElJefe => "Por el jefe",
+        TipoComportamiento::Pelear => "Pelear",
         TipoComportamiento::Huir => "Huir",
         _ => "Combatir",
     }
@@ -476,6 +563,7 @@ fn rotulo_comportamiento(tipo: TipoComportamiento) -> &'static str {
         TipoComportamiento::AlCaido => "¡Al caído!",
         TipoComportamiento::Escoltar => "¡Sáquenlo!",
         TipoComportamiento::PorElJefe => "¡Por el jefe!",
+        TipoComportamiento::Pelear => "¡Duro con ellos!",
         TipoComportamiento::Huir => "¡Huyen!",
         _ => "¡Combate!",
     }
@@ -484,6 +572,12 @@ fn rotulo_comportamiento(tipo: TipoComportamiento) -> &'static str {
 pub(super) fn postura(m: &Encuentro, f: &Ficha) -> PosturaFicha {
     if m.huyendo(f.id) {
         PosturaFicha::Huye
+    } else if m
+        .sucesos
+        .iter()
+        .any(|s| matches!(s, Suceso::Orientarse { ficha } if *ficha == f.id))
+    {
+        PosturaFicha::Busca
     } else {
         PosturaFicha::Firme
     }
@@ -919,6 +1013,11 @@ impl Redactor<'_> {
                     format!("{a} no deja a {c} atrás."),
                 ]
             }
+            (TipoComportamiento::PorElJefe, MotivoComportamiento::Orden) => vec![
+                format!("¡Ahora! {a} y los suyos salen de las sombras."),
+                format!("{a} da la señal y el grupo se lanza sobre su presa."),
+                format!("Ya no hay que esconderse: {a} y los suyos se lanzan."),
+            ],
             (TipoComportamiento::PorElJefe, MotivoComportamiento::Desesperacion { jefe }) => {
                 let j = self.nombre_de(jefe);
                 vec![
@@ -934,6 +1033,11 @@ impl Redactor<'_> {
                     format!("Si cae {j}, caen todos. {a} lo sabe."),
                 ]
             }
+            (TipoComportamiento::Pelear, _) => vec![
+                format!("{a} y los suyos ya están encima: se pelea donde se está."),
+                format!("Nadie se suelta: {a} y los suyos siguen peleando."),
+                format!("Cuerpo a cuerpo, {a} y los suyos buscan el hueco."),
+            ],
             (TipoComportamiento::Escoltar, MotivoComportamiento::Liberado { rescatado }) => {
                 let r = self.nombre_de(rescatado);
                 vec![

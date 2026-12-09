@@ -18,6 +18,7 @@ cada acción.
 | [`10-encuentros-y-atacar.md`](./10-encuentros-y-atacar.md) | Base de encuentros implementada y propuestas anteriores; la próxima etapa se rige por el contrato 12. |
 | [`12-base-espacial-y-planes-encuentros.md`](./12-base-espacial-y-planes-encuentros.md) | Contrato de sustitución: volumen 3D, elementos/contexto, planes, puerta, efectos atómicos y corte visual en terminal. No implementado. |
 | [`13-combate-comportamientos-peligro-y-temple.md`](./13-combate-comportamientos-peligro-y-temple.md) | Propuesto: comportamientos como unidad de decisión de los planes; combate con mapa de peligro, notas tácticas, temple y encuadres en el ataque al campamento. |
+| [`14-planes-con-logica-propia-y-decisiones.md`](./14-planes-con-logica-propia-y-decisiones.md) | Propuesto: cada plan con su lógica de comportamientos y transiciones; oportunidades de decisión del jugador en transiciones y dentro de los planes. |
 | [`borradores/05-viajar-redisenio.md`](./borradores/05-viajar-redisenio.md) | Reglamento aprobado de `Viajar`, conservado en su ruta para mantener referencias. |
 | [`borradores/CONTEXTO-viajar-redisenio.md`](./borradores/CONTEXTO-viajar-redisenio.md) | Traspaso histórico de la etapa anterior al motor actual. |
 | [`borradores/CONTEXTO-viajar-territorio-segunda-iteracion.md`](./borradores/CONTEXTO-viajar-territorio-segunda-iteracion.md) | Traspaso activo para diseñar una segunda iteración de Viajar y Lugares, centrada en territorio y planificación. |

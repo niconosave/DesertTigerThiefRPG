@@ -393,7 +393,10 @@ impl Encuentro {
         #[cfg(test)]
         BUSQUEDAS_PRUEBA.with(|n| n.set(n.get() + 1));
         match self.escena_conocida_por(self.fichas[desde].id) {
-            Some(escena) if self.infiltrandose() && self.fichas[desde].aliado => {
+            // Mientras el grupo va en silencio (infiltrándose, emboscando o
+            // saliendo sin que nadie sepa de él), sus rutas evitan lo que
+            // vigilarán los guardias.
+            Some(escena) if self.grupo_en_silencio() && self.fichas[desde].aliado => {
                 escena.mapa_rutas_sigilosas(desde)
             }
             Some(escena) => escena.mapa_rutas_fisicas(desde),

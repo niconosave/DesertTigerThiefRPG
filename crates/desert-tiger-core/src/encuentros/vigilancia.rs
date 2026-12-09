@@ -1,11 +1,12 @@
 //! Vigilancia: guardias que miran y oyen mientras el grupo se infiltra.
 //!
 //! Cada guardia sigue una rutina: un puesto fijo mirando hacia un lado o una
-//! ronda que va y vuelve. Ve en un cono, de cerca alrededor suyo, y los muros
-//! y las puertas cerradas le tapan la vista. Un ruido no da la alarma: el
-//! guardia se vuelve, va a mirar y, si no ve a nadie, vuelve a su rutina. La
-//! alarma la da quien ve a un intruso o recibe un golpe; desde ahí los
-//! defensores saben del grupo y empieza el combate.
+//! ronda que va y vuelve. Ve solo en un cono, y los muros y las puertas
+//! cerradas le tapan la vista. Un ruido no da la alarma: el guardia se
+//! vuelve, va a mirar y, si no ve a nadie, vuelve a su rutina. Descubre al
+//! grupo quien ve a un intruso, recibe un golpe u oye una pisada pegada a él
+//! (es difícil); el que descubre grita, y la alarma se propaga de grito en
+//! grito.
 //!
 //! Mientras dura la infiltración el grupo elige rutas que evitan lo que los
 //! guardias que conoce van a ver: prevé sus rutinas unos pulsos y prefiere
@@ -25,9 +26,15 @@ const AMORTIGUA_PUERTA: u32 = 3;
 /// Pulsos que el grupo prevé las rutinas de los guardias que conoce.
 const HORIZONTE_SIGILO: u8 = 16;
 /// Costo, en pasos, de quedar a la vista de un guardia.
-const COSTO_VISTO: u32 = 40;
+pub(super) const COSTO_VISTO: u32 = 40;
 /// Costo extra de abrir una puerta al infiltrarse: hace ruido.
 const COSTO_PUERTA_SIGILO: u32 = 12;
+/// Hasta dónde llega el grito de un guardia, en pasos de recorrido (una
+/// puerta cerrada lo amortigua como al ruido).
+pub(super) const ALCANCE_GRITO: u32 = 8;
+/// Una pisada pegada a un guardia desprevenido se oye con un d20 desde este
+/// valor: 18 o más, el 15 %.
+const OIDO_PISADA: usize = 18;
 /// Pausa de una ronda en cada extremo.
 const PAUSA_RONDA: usize = 2;
 
@@ -101,15 +108,71 @@ fn en_cono(mirada: (i8, i8), vx: i32, vy: i32) -> bool {
     }
 }
 
+/// Casillas entre `a` y `b` en línea recta, sin contarlas.
+pub(super) fn linea(a: Posicion, b: Posicion) -> Vec<Posicion> {
+    let (x0, y0) = (i32::from(a.x), i32::from(a.y));
+    let (x1, y1) = (i32::from(b.x), i32::from(b.y));
+    let (dx, dy) = ((x1 - x0).abs(), -(y1 - y0).abs());
+    let (sx, sy) = ((x1 - x0).signum(), (y1 - y0).signum());
+    let (mut x, mut y, mut err) = (x0, y0, dx + dy);
+    let mut v = vec![];
+    while (x, y) != (x1, y1) {
+        if (x, y) != (x0, y0) {
+            v.push(Posicion {
+                x: x as u16,
+                y: y as u16,
+                z: a.z,
+            });
+        }
+        let e2 = 2 * err;
+        if e2 >= dy {
+            err += dy;
+            x += sx;
+        }
+        if e2 <= dx {
+            err += dx;
+            y += sy;
+        }
+    }
+    v
+}
+
 /// Media vuelta a la izquierda y a la derecha.
 fn girar(m: (i8, i8)) -> [(i8, i8); 2] {
     [(-m.1, m.0), (m.1, -m.0)]
 }
 
 impl Encuentro {
-    /// El grupo se infiltra: hay guardias y todavía nadie dio la alarma.
-    pub fn infiltrandose(&self) -> bool {
+    /// Hecho: hay guardias apostados y nadie dio la alarma. Los defensores
+    /// no saben del grupo y siguen su rutina.
+    pub fn guardia_tranquila(&self) -> bool {
         !self.vigias.is_empty() && !self.alarma
+    }
+    /// Si el defensor sabe del grupo. Sin guardias apostados lo saben todos.
+    pub fn enterado(&self, id: IdFicha) -> bool {
+        !self.vigias.contains_key(&id) || self.enterados.contains(&id)
+    }
+    /// Si el plan del grupo es entrar sin ser visto: infiltrarse o emboscar.
+    pub fn infiltrandose(&self) -> bool {
+        self.plan_activo(true)
+            .is_some_and(|p| matches!(p.tipo, TipoPlan::Infiltrarse | TipoPlan::Emboscar))
+    }
+    /// Si el grupo se mueve en silencio: nadie dio la alarma y su plan busca
+    /// no ser visto. Al lanzarse al ataque deja de esconderse aunque los
+    /// guardias todavía no lo sepan.
+    pub fn grupo_en_silencio(&self) -> bool {
+        self.guardia_tranquila() && self.plan_activo(true).is_some_and(|p| p.tipo.sigiloso())
+    }
+    /// Si la ficha ya está peleando: el grupo, cuando dejó de esconderse; un
+    /// defensor, cuando se enteró. Quien no pelea no golpea al paso: un
+    /// guardia desprevenido no ve venir a nadie y el grupo en silencio no se
+    /// delata atacando a quien tiene al lado.
+    pub(super) fn peleando(&self, f: &Ficha) -> bool {
+        if f.aliado {
+            !self.grupo_en_silencio()
+        } else {
+            self.enterado(f.id)
+        }
     }
     pub fn vigia(&self, ficha: IdFicha) -> Option<&Vigia> {
         self.vigias.get(&ficha)
@@ -159,6 +222,20 @@ impl Encuentro {
                     mirada,
                 },
             );
+        }
+        // Con guardias apostados, el grupo entra en silencio y los guardias
+        // vigilan. A matar a alguien se entra emboscando; a llevarse algo,
+        // infiltrándose.
+        if self.vigias.is_empty() {
+            return;
+        }
+        for plan in &mut self.planes {
+            plan.tipo = match plan.tipo {
+                TipoPlan::Asaltar if plan.proposito == PropositoPlan::Atacar => TipoPlan::Emboscar,
+                TipoPlan::Asaltar => TipoPlan::Infiltrarse,
+                TipoPlan::Defender => TipoPlan::Vigilar,
+                otro => otro,
+            };
         }
     }
 
@@ -233,35 +310,8 @@ impl Encuentro {
     }
 
     /// Ninguna casilla entre `a` y `b` (sin contarlas) tapa la vista.
-    fn linea_libre(&self, a: Posicion, b: Posicion) -> bool {
-        let (x0, y0) = (i32::from(a.x), i32::from(a.y));
-        let (x1, y1) = (i32::from(b.x), i32::from(b.y));
-        let (dx, dy) = ((x1 - x0).abs(), -(y1 - y0).abs());
-        let (sx, sy) = ((x1 - x0).signum(), (y1 - y0).signum());
-        let (mut x, mut y, mut err) = (x0, y0, dx + dy);
-        loop {
-            if (x, y) == (x1, y1) {
-                return true;
-            }
-            if (x, y) != (x0, y0)
-                && self.opaca(Posicion {
-                    x: x as u16,
-                    y: y as u16,
-                    z: a.z,
-                })
-            {
-                return false;
-            }
-            let e2 = 2 * err;
-            if e2 >= dy {
-                err += dy;
-                x += sx;
-            }
-            if e2 <= dx {
-                err += dx;
-                y += sy;
-            }
-        }
+    pub(super) fn linea_libre(&self, a: Posicion, b: Posicion) -> bool {
+        linea(a, b).iter().all(|q| !self.opaca(*q))
     }
 
     /// Si desde `desde` se ve `q` mirando alrededor: al alcance de la vista
@@ -270,15 +320,16 @@ impl Encuentro {
         q.z == desde.z && distancia(desde, q) <= ALCANCE_VISTA && self.linea_libre(desde, q)
     }
 
-    /// Si quien está en `desde` mirando hacia `mirada` ve la casilla `q`: de
-    /// cerca, alrededor suyo; más lejos, en su cono y sin nada en el medio.
+    /// Si quien está en `desde` mirando hacia `mirada` ve la casilla `q`: en
+    /// su cono y sin nada en el medio. Lo que tiene a la espalda no lo ve,
+    /// aunque esté al lado.
     pub fn ve(&self, desde: Posicion, mirada: (i8, i8), q: Posicion) -> bool {
         if q.z != desde.z || q == desde {
             return false;
         }
         let d = distancia(desde, q);
-        if d <= 1 {
-            return self.contacto(desde, q);
+        if d <= 1 && !self.contacto(desde, q) {
+            return false;
         }
         d <= ALCANCE_VISTA
             && en_cono(
@@ -307,15 +358,13 @@ impl Encuentro {
         v
     }
 
-    /// Casillas que vigilan ahora los guardias capaces que cumplen `incluir`.
+    /// Casillas que vigilan ahora los guardias capaces que cumplen `incluir`
+    /// y todavía no saben del grupo.
     pub fn casillas_vigiladas(&self, incluir: impl Fn(&Ficha) -> bool) -> BTreeSet<Posicion> {
-        if !self.infiltrandose() {
-            return BTreeSet::new();
-        }
         self.vigias
             .iter()
             .filter_map(|(id, v)| Some((self.ficha(*id)?, v)))
-            .filter(|(f, _)| f.puede_actuar() && incluir(f))
+            .filter(|(f, _)| f.puede_actuar() && !self.enterado(f.id) && incluir(f))
             .flat_map(|(f, v)| self.cono(f.posicion, v.mirada))
             .collect()
     }
@@ -325,7 +374,7 @@ impl Encuentro {
     /// `t`. Se calcula una vez por pulso, al empezar a decidir.
     pub(super) fn prever_vigilancia(&mut self) {
         self.vigilancia_prevista.clear();
-        if !self.infiltrandose() {
+        if !self.guardia_tranquila() {
             return;
         }
         let mut guardias: Vec<(Posicion, Vigia)> = self
@@ -474,13 +523,13 @@ impl Encuentro {
         rutas
     }
 
-    /// Lo que hace un guardia mientras dura la infiltración: seguir su
-    /// rutina o su desvío.
+    /// Lo que hace un guardia mientras no sabe del grupo: seguir su rutina
+    /// o su desvío.
     pub(super) fn intento_vigia(&self, i: usize) -> Option<Intento> {
-        if !self.infiltrandose() {
+        let f = &self.fichas[i];
+        if self.enterado(f.id) {
             return None;
         }
-        let f = &self.fichas[i];
         let v = self.vigias.get(&f.id)?;
         let paso = v.objetivo();
         Some(
@@ -564,20 +613,67 @@ impl Encuentro {
         }
     }
 
+    /// El guardia descubre al grupo: ve a un intruso o lo golpean. Se entera
+    /// solo él; los demás, cuando oigan su grito.
     fn dar_alarma(&mut self, guardia: IdFicha, intruso: IdFicha) {
+        if !self.enterados.insert(guardia) {
+            return;
+        }
         self.alarma = true;
         self.contexto.revision_conocimiento += 1;
         self.sucesos.push(Suceso::Alarma { guardia, intruso });
     }
 
-    /// Al final del pulso: los guardias avanzan en su rutina, oyen los ruidos
-    /// del grupo y miran. Un golpe entre bandos o un intruso a la vista dan
-    /// la alarma.
-    pub(super) fn vigilar(&mut self) {
-        if !self.infiltrandose() {
-            return;
+    /// Para las pruebas: todos los defensores ya saben del grupo.
+    #[cfg(test)]
+    pub(crate) fn alarma_general(&mut self) {
+        self.alarma = true;
+        self.enterados = self
+            .fichas
+            .iter()
+            .filter(|f| !f.aliado)
+            .map(|f| f.id)
+            .collect();
+    }
+
+    /// Defensores capaces que todavía no saben del grupo.
+    pub(super) fn sin_enterarse(&self) -> Vec<IdFicha> {
+        self.fichas
+            .iter()
+            .filter(|f| !f.aliado && f.puede_actuar() && !self.enterado(f.id))
+            .map(|f| f.id)
+            .collect()
+    }
+
+    /// Los compañeros que oirían gritar a quien está en `desde`.
+    pub(super) fn al_alcance_del_grito(&self, desde: Posicion) -> Vec<IdFicha> {
+        let oido = self.propagar_ruido(desde, ALCANCE_GRITO);
+        self.sin_enterarse()
+            .into_iter()
+            .filter(|id| {
+                self.ficha(*id)
+                    .is_some_and(|f| oido.contains_key(&f.posicion))
+            })
+            .collect()
+    }
+
+    /// Al final del pulso: los guardias que no saben del grupo avanzan en su
+    /// rutina, oyen los ruidos del grupo y miran; ver a un intruso o recibir
+    /// un golpe los entera. Los que ya sabían gritan, y quien los oye se
+    /// entera: el aviso corre de a un salto por pulso.
+    pub(super) fn vigilar(&mut self, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
+        if self.vigias.is_empty() {
+            return Ok(());
         }
-        let ids: Vec<IdFicha> = self.vigias.keys().copied().collect();
+        // Gritan los que ya sabían antes de este pulso y los que descubren
+        // al grupo ahora; los que se enteran por el grito, recién el próximo.
+        let mut gritan: Vec<IdFicha> = self.enterados.iter().copied().collect();
+        let ids: Vec<IdFicha> = self
+            .vigias
+            .keys()
+            .copied()
+            .filter(|id| !self.enterado(*id))
+            .collect();
         for id in &ids {
             let Some(f) = self.ficha(*id).filter(|f| f.puede_actuar()).cloned() else {
                 continue;
@@ -588,21 +684,27 @@ impl Encuentro {
             }
         }
         let aliado = |e: &Encuentro, id: IdFicha| e.ficha(id).is_some_and(|f| f.aliado);
-        let golpe = self.sucesos.iter().find_map(|s| match *s {
-            Suceso::Golpe {
-                atacante, blanco, ..
-            } if aliado(self, atacante) != aliado(self, blanco) => {
-                Some(if aliado(self, atacante) {
-                    (blanco, atacante)
-                } else {
-                    (atacante, blanco)
-                })
+        let golpes: Vec<(IdFicha, IdFicha)> = self
+            .sucesos
+            .iter()
+            .filter_map(|s| match *s {
+                Suceso::Golpe {
+                    atacante, blanco, ..
+                } if aliado(self, atacante) != aliado(self, blanco) => {
+                    Some(if aliado(self, atacante) {
+                        (blanco, atacante)
+                    } else {
+                        (atacante, blanco)
+                    })
+                }
+                _ => None,
+            })
+            .collect();
+        for (guardia, intruso) in golpes {
+            if !self.enterado(guardia) {
+                self.dar_alarma(guardia, intruso);
+                gritan.push(guardia);
             }
-            _ => None,
-        });
-        if let Some((guardia, intruso)) = golpe {
-            self.dar_alarma(guardia, intruso);
-            return;
         }
         let ruidos: Vec<(Posicion, u32)> = self
             .sucesos
@@ -622,9 +724,10 @@ impl Encuentro {
         for (origen, alcance) in ruidos {
             let oido = self.propagar_ruido(origen, alcance);
             for id in &ids {
-                if self
-                    .ficha(*id)
-                    .is_some_and(|f| f.puede_actuar() && oido.contains_key(&f.posicion))
+                if !self.enterado(*id)
+                    && self
+                        .ficha(*id)
+                        .is_some_and(|f| f.puede_actuar() && oido.contains_key(&f.posicion))
                 {
                     self.oir(*id, origen);
                     self.sucesos.push(Suceso::Oye {
@@ -635,7 +738,10 @@ impl Encuentro {
             }
         }
         for id in &ids {
-            let Some(g) = self.ficha(*id).filter(|f| f.puede_actuar()) else {
+            let Some(g) = self
+                .ficha(*id)
+                .filter(|f| f.puede_actuar() && !self.enterado(f.id))
+            else {
                 continue;
             };
             let mirada = self.vigias[id].mirada;
@@ -647,9 +753,56 @@ impl Encuentro {
                 .map(|f| f.id)
             {
                 self.dar_alarma(*id, intruso);
-                return;
+                gritan.push(*id);
             }
         }
+        // Quien dio un paso y quedó pegado a un guardia que no se enteró
+        // puede delatarse con la pisada.
+        let pasos: Vec<(IdFicha, Posicion)> = self
+            .sucesos
+            .iter()
+            .filter_map(|s| match *s {
+                Suceso::Paso { ficha, hasta, .. } if aliado(self, ficha) => Some((ficha, hasta)),
+                _ => None,
+            })
+            .collect();
+        for id in &ids {
+            let Some(g) = self
+                .ficha(*id)
+                .filter(|f| f.puede_actuar() && !self.enterado(f.id))
+                .cloned()
+            else {
+                continue;
+            };
+            let Some(&(intruso, _)) = pasos.iter().find(|(f, q)| {
+                self.ficha(*f).is_some_and(|f| f.puede_actuar()) && self.contacto(g.posicion, *q)
+            }) else {
+                continue;
+            };
+            let oida = super::sortear(azar, 20)? + 1 >= OIDO_PISADA;
+            self.sucesos.push(Suceso::Pisada {
+                ficha: intruso,
+                guardia: *id,
+                oida,
+            });
+            if oida {
+                self.dar_alarma(*id, intruso);
+                gritan.push(*id);
+            }
+        }
+        for guardia in gritan {
+            let Some(g) = self.ficha(guardia).filter(|f| f.puede_actuar()) else {
+                continue;
+            };
+            let oyentes = self.al_alcance_del_grito(g.posicion);
+            if oyentes.is_empty() {
+                continue;
+            }
+            self.enterados.extend(oyentes.iter().copied());
+            self.contexto.revision_conocimiento += 1;
+            self.sucesos.push(Suceso::Grito { guardia, oyentes });
+        }
+        Ok(())
     }
 }
 
@@ -709,9 +862,9 @@ pub(super) mod pruebas {
         assert_eq!(miraz, p(25, 9));
         let mirada = e.vigia(guardia(&e, 0)).unwrap().mirada;
         assert!(e.ve(miraz, mirada, p(22, 8)));
-        // A la espalda no ve, salvo pegado a él.
+        // A la espalda no ve, ni siquiera pegado a él.
         assert!(!e.ve(miraz, mirada, p(28, 9)));
-        assert!(e.ve(miraz, mirada, p(26, 9)));
+        assert!(!e.ve(miraz, mirada, p(26, 9)));
         // Fuera del cono, aunque esté cerca.
         assert!(!e.ve(miraz, mirada, p(25, 4 + 2)));
         // Las columnas tapan: (24, 4)-(25, 5) entre él y (23, 2).
@@ -725,12 +878,15 @@ pub(super) mod pruebas {
         let mut e = robo_palacio(3, 3, 0);
         let ronda = guardia(&e, 2);
         assert!(e.vigia(ronda).unwrap().de_ronda());
+        // Sin nadie del grupo en juego: solo cuenta la ronda (si no, ahora
+        // pueden sorprenderlo por la espalda y cortarla).
+        for p in e.planes.iter_mut().filter(|p| p.tipo.del_grupo()) {
+            p.participantes.clear();
+        }
         let mut ys = vec![];
         for _ in 0..30 {
             e.avanzar(&mut Semilla(1)).unwrap();
-            if e.alarma {
-                break;
-            }
+            assert!(!e.alarma);
             ys.push(e.ficha(ronda).unwrap().posicion.y);
         }
         let fondo = ys.iter().position(|y| *y == 14).expect("llega al fondo");
@@ -749,7 +905,7 @@ pub(super) mod pruebas {
             por: e.fichas[0].id,
             estado: EstadoPuerta::Abierta,
         });
-        e.vigilar();
+        e.vigilar(&mut Semilla(0)).unwrap();
         assert!(
             e.sucesos
                 .iter()
@@ -770,9 +926,9 @@ pub(super) mod pruebas {
             acierto: false,
             reaccion: false,
         });
-        e.vigilar();
+        e.vigilar(&mut Semilla(0)).unwrap();
         assert!(e.alarma);
-        assert!(!e.infiltrandose());
+        assert!(!e.guardia_tranquila());
     }
 
     #[test]
@@ -818,6 +974,45 @@ pub(super) mod pruebas {
             *r.entry(clave).or_insert(0) += 1;
         }
         r
+    }
+
+    #[test]
+    fn descubiertos_eligen_defenderse_ir_por_el_botin_o_retirarse() {
+        let mut e = robo_palacio(3, 3, 0);
+        let mut azar = Semilla(7);
+        for _ in 0..300 {
+            if e.oportunidad
+                .as_ref()
+                .is_some_and(|o| o.situacion == Situacion::Descubiertos)
+            {
+                break;
+            }
+            if let Some(o) = e.oportunidad.clone() {
+                e.elegir(o.por_defecto()).unwrap();
+                continue;
+            }
+            e.avanzar(&mut azar).unwrap();
+        }
+        let o = e.oportunidad.clone().expect("los descubren");
+        assert_eq!(
+            o.opciones,
+            vec![Opcion::Defenderse, Opcion::PorElObjetivo, Opcion::Retirarse]
+        );
+        let consignas = |opcion| {
+            let mut c = e.clone();
+            c.elegir(opcion).unwrap();
+            let p = c.plan_activo(true).unwrap();
+            (p.tipo, p.consignas.clone())
+        };
+        assert_eq!(
+            consignas(Opcion::Defenderse),
+            (TipoPlan::Asaltar, vec![Consigna::Resistir])
+        );
+        // En un robo, ir por el objetivo es ir por el botín.
+        assert_eq!(
+            consignas(Opcion::PorElObjetivo),
+            (TipoPlan::Asaltar, vec![Consigna::AlObjetivo])
+        );
     }
 
     #[test]

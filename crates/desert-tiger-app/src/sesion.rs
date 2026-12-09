@@ -72,22 +72,12 @@ pub enum IntencionFrontend {
         id: u64,
         paso: u64,
     },
-    RetirarEncuentro {
+    /// Responde la decisión que el encuentro ofrece: `opcion` es el índice
+    /// en `VistaEncuentro::decision`.
+    ElegirEncuentro {
         id: u64,
         paso: u64,
-    },
-    ConfirmarAbandonoEncuentro {
-        id: u64,
-        paso: u64,
-    },
-    ReanudarEncuentro {
-        id: u64,
-        paso: u64,
-    },
-    /// Rompe un empate mandando cargar al grupo.
-    OrdenarCargaEncuentro {
-        id: u64,
-        paso: u64,
+        opcion: usize,
     },
     CerrarEncuentro {
         id: u64,
@@ -475,10 +465,7 @@ impl Partida {
                 | IntencionFrontend::ComenzarRescate { .. }
                 | IntencionFrontend::ComenzarRecuperacion { .. }
                 | IntencionFrontend::AvanzarEncuentro { .. }
-                | IntencionFrontend::RetirarEncuentro { .. }
-                | IntencionFrontend::ConfirmarAbandonoEncuentro { .. }
-                | IntencionFrontend::ReanudarEncuentro { .. }
-                | IntencionFrontend::OrdenarCargaEncuentro { .. }
+                | IntencionFrontend::ElegirEncuentro { .. }
                 | IntencionFrontend::CerrarEncuentro { .. }
         ) {
             return self.procesar_ataque(intencion);
@@ -526,10 +513,7 @@ impl Partida {
             | IntencionFrontend::ComenzarRescate { .. }
             | IntencionFrontend::ComenzarRecuperacion { .. }
             | IntencionFrontend::AvanzarEncuentro { .. }
-            | IntencionFrontend::RetirarEncuentro { .. }
-            | IntencionFrontend::ConfirmarAbandonoEncuentro { .. }
-            | IntencionFrontend::ReanudarEncuentro { .. }
-            | IntencionFrontend::OrdenarCargaEncuentro { .. }
+            | IntencionFrontend::ElegirEncuentro { .. }
             | IntencionFrontend::CerrarEncuentro { .. } => {
                 return Err(ErrorIntencion::FaseIncompatible);
             }
@@ -684,10 +668,7 @@ impl Partida {
             | IntencionFrontend::ComenzarRescate { .. }
             | IntencionFrontend::ComenzarRecuperacion { .. }
             | IntencionFrontend::AvanzarEncuentro { .. }
-            | IntencionFrontend::RetirarEncuentro { .. }
-            | IntencionFrontend::ConfirmarAbandonoEncuentro { .. }
-            | IntencionFrontend::ReanudarEncuentro { .. }
-            | IntencionFrontend::OrdenarCargaEncuentro { .. }
+            | IntencionFrontend::ElegirEncuentro { .. }
             | IntencionFrontend::CerrarEncuentro { .. } => {
                 return Err(ErrorIntencion::FaseIncompatible);
             }

@@ -204,7 +204,7 @@ impl Encuentro {
                 .any(|d| d.plan == p.id && d.accion == Some(ClaseAccion::ActuarSobreObjetivo))
             {
                 FasePlan::Objetivo
-            } else if p.tipo == TipoPlan::Oposicion
+            } else if !p.tipo.del_grupo()
                 || self
                     .direcciones
                     .values()
@@ -329,18 +329,21 @@ impl Encuentro {
                             participantes.contains(ficha) || participantes.contains(por)
                         }
                         Suceso::Herida { atacante, .. } => participantes.contains(atacante),
-                        Suceso::Duda { ficha } | Suceso::Huyo { ficha } => {
-                            participantes.contains(ficha)
-                        }
-                        Suceso::Oye { guardia, .. } | Suceso::Alarma { guardia, .. } => {
-                            participantes.contains(guardia)
-                        }
+                        Suceso::Duda { ficha }
+                        | Suceso::Huyo { ficha }
+                        | Suceso::Orientarse { ficha } => participantes.contains(ficha),
+                        Suceso::Oye { guardia, .. }
+                        | Suceso::Alarma { guardia, .. }
+                        | Suceso::Grito { guardia, .. } => participantes.contains(guardia),
+                        Suceso::Pisada { ficha, .. } => participantes.contains(ficha),
                         Suceso::ComportamientoIniciado { .. }
                         | Suceso::FaseComportamiento { .. }
                         | Suceso::DesenlaceComportamiento { .. }
                         | Suceso::Acometida { .. }
                         | Suceso::Quiebre { .. }
-                        | Suceso::Alerta { .. } => false,
+                        | Suceso::Alerta { .. }
+                        | Suceso::CambioPlan { .. }
+                        | Suceso::Eleccion { .. } => false,
                     })
                     .cloned()
                     .collect();

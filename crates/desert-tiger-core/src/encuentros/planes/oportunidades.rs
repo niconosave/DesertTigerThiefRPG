@@ -1,0 +1,174 @@
+//! Oportunidades: decisiones que un plan le ofrece al jugador. Mientras hay
+//! una pendiente el encuentro no avanza; `elegir` la responde. Una opción
+//! puede cambiar de plan o dejar una consigna dentro del plan.
+use super::super::*;
+
+impl Encuentro {
+    /// Al final del pulso, después de `revisar_planes(true)`, la decisión
+    /// que espera al jugador, si la hay: una evacuación incompleta, un cambio
+    /// de plan ofrecido, una oportunidad dentro del plan del grupo o un grupo
+    /// que no consigue avanzar.
+    /// Ofrece la decisión que corresponda. Si el personaje del jugador (el
+    /// líder del grupo) está incapacitado, no puede decidir: elige el plan,
+    /// con la opción por defecto. Si esa elección falla, queda ofrecida.
+    pub(crate) fn ofrecer_oportunidad(&mut self) {
+        self.proponer_oportunidad();
+        if let Some(o) = &self.oportunidad
+            && !self.jugador_decide()
+        {
+            let _ = self.elegir(o.por_defecto());
+        }
+    }
+    /// Si el personaje del jugador está en condiciones de decidir: no está
+    /// incapacitado. Afuera, a salvo, sigue decidiendo por los de adentro.
+    pub fn jugador_decide(&self) -> bool {
+        self.lider(true)
+            .and_then(|id| self.ficha(id))
+            .is_none_or(|f| f.golpes < 2)
+    }
+    fn proponer_oportunidad(&mut self) {
+        if self.desenlace.is_some() {
+            self.oportunidad = None;
+            return;
+        }
+        if !self.decision_evacuacion.is_empty() {
+            let plan = self.plan_activo(true).map(|p| p.id).unwrap_or(IdPlan(0));
+            // Auxiliar solo si queda adentro alguien que pueda: los que
+            // salieron no vuelven a entrar.
+            let auxilio = self.fichas.iter().any(|f| f.aliado && f.puede_actuar());
+            let opciones = auxilio
+                .then_some(Opcion::Auxiliar)
+                .into_iter()
+                .chain([Opcion::Abandonar])
+                .collect();
+            self.oportunidad = Some(Oportunidad {
+                plan,
+                situacion: Situacion::EvacuacionIncompleta {
+                    caidos: self.decision_evacuacion.clone(),
+                },
+                opciones,
+            });
+            return;
+        }
+        if self.oportunidad.is_some() {
+            return;
+        }
+        if let Some(plan) = self.plan_activo(true).cloned()
+            && let Some((situacion, opciones)) = self.oportunidad_de_plan(&plan)
+            && (situacion.repetible() || !plan.respondidas.contains(&situacion))
+        {
+            self.oportunidad = Some(Oportunidad {
+                plan: plan.id,
+                situacion,
+                opciones,
+            });
+            return;
+        }
+        if self.bloqueado {
+            let plan = self.plan_activo(true).map(|p| p.id).unwrap_or(IdPlan(0));
+            let mut opciones = vec![Opcion::Reintentar];
+            if !self.retirandose() {
+                opciones.push(Opcion::Retirarse);
+            }
+            self.oportunidad = Some(Oportunidad {
+                plan,
+                situacion: Situacion::SinAvance,
+                opciones,
+            });
+        }
+    }
+    /// Respuesta del jugador a la oportunidad pendiente. No ejecuta un pulso:
+    /// cambia de plan o deja una consigna, y la elección se registra como
+    /// suceso al empezar el pulso siguiente.
+    pub fn elegir(&mut self, opcion: Opcion) -> Result<(), ErrorEncuentro> {
+        let incompatible = ErrorEncuentro::EstadoIncompatible {
+            operacion: "elegir sin una oportunidad que lo ofrezca",
+        };
+        let Some(o) = self.oportunidad.clone() else {
+            return Err(incompatible);
+        };
+        if !o.opciones.contains(&opcion) {
+            return Err(incompatible);
+        }
+        let mut candidato = self.clone();
+        candidato.oportunidad = None;
+        let antes = candidato.sucesos.len();
+        candidato.aplicar_eleccion(&o, opcion)?;
+        let nuevos: Vec<Suceso> = candidato.sucesos.drain(antes..).collect();
+        candidato.sucesos_pendientes.push(Suceso::Eleccion {
+            situacion: o.situacion,
+            opcion,
+        });
+        candidato.sucesos_pendientes.extend(nuevos);
+        *self = candidato;
+        Ok(())
+    }
+    fn aplicar_eleccion(&mut self, o: &Oportunidad, opcion: Opcion) -> Result<(), ErrorEncuentro> {
+        if !o.situacion.repetible()
+            && let Some(p) = self.planes.iter_mut().find(|p| p.id == o.plan)
+        {
+            p.respondidas.insert(o.situacion.clone());
+        }
+        let eleccion = OrigenPlan::Eleccion {
+            desde: o.plan,
+            opcion,
+        };
+        // Si nadie da el primer paso, ya no se están defendiendo de nadie:
+        // responda lo que responda, el plan vuelve a su criterio.
+        if o.situacion == Situacion::Empate {
+            self.cumplir_consigna(Consigna::Resistir);
+        }
+        match (&o.situacion, opcion) {
+            (Situacion::EvacuacionIncompleta { .. }, _) => {
+                return self.responder_evacuacion(opcion == Opcion::Abandonar);
+            }
+            (_, Opcion::Retirarse) => self.reconsiderar(true),
+            (Situacion::Descubiertos, Opcion::Defenderse) => {
+                let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
+                self.agregar_consignas(id, &[Consigna::Resistir]);
+            }
+            // Ir por el objetivo: si vinieron a matar a alguien, es el jefe
+            // de la banda; si no, lo que vinieron a llevarse.
+            (Situacion::Descubiertos, Opcion::PorElObjetivo) => {
+                let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
+                let consigna = if self.mision_de_matar() {
+                    Consigna::PorElJefe
+                } else {
+                    Consigna::AlObjetivo
+                };
+                self.agregar_consignas(id, &[consigna]);
+            }
+            // Formar línea y cargar desde el mirador: primero se arriman sin
+            // ser vistos; la carga sale de cerca (ver `Emboscar`).
+            (Situacion::EnPosicion, Opcion::Cargar) => {
+                self.agregar_consignas(o.plan, &[Consigna::Arrimarse]);
+            }
+            // Escabullirse no cambia de plan: siguen emboscando.
+            (Situacion::EnPosicion, Opcion::Escabullirse) => {
+                self.agregar_consignas(o.plan, &[Consigna::Escabullirse]);
+            }
+            (Situacion::Descubiertos | Situacion::EnPosicion, _) => {
+                self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
+            }
+            (Situacion::Rodeados, Opcion::AbrirsePaso) => {
+                let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
+                self.agregar_consignas(id, &[Consigna::AbrirsePaso, Consigna::Cargar]);
+            }
+            (Situacion::Empate, Opcion::Cargar) => {
+                self.agregar_consignas(o.plan, &[Consigna::Cargar]);
+            }
+            _ => {}
+        }
+        self.reabrir();
+        Ok(())
+    }
+    fn agregar_consignas(&mut self, plan: IdPlan, consignas: &[Consigna]) {
+        if let Some(p) = self.planes.iter_mut().find(|p| p.id == plan) {
+            for c in consignas {
+                if !p.tiene(*c) {
+                    p.consignas.push(*c);
+                }
+            }
+        }
+    }
+}

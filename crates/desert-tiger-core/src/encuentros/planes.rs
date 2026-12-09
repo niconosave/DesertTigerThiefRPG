@@ -1,6 +1,63 @@
 //! Dirección: cada plan elige su comportamiento y asigna un papel a cada
 //! participante disponible.
+//!
+//! Cada tipo de plan tiene su lógica en un submódulo con tres partes: qué
+//! comportamiento usa (`decidir_*`), con qué criterio pasa a otro plan
+//! (`cambio_*`) y qué decisión le ofrece al jugador (`oportunidad_*`). Este
+//! módulo solo despacha según el tipo.
+use super::combate::Decision;
 use super::*;
+
+mod asaltar;
+mod cambios;
+mod defender;
+mod emboscar;
+mod huir;
+mod infiltrarse;
+mod oportunidades;
+mod retirada;
+mod salir;
+mod vigilar;
+
+use super::combate::Rutas;
+
+/// Paso a otro plan que decide la lógica del plan vigente.
+pub(super) struct Cambio {
+    pub hacia: TipoPlan,
+    pub motivo: MotivoCambioPlan,
+    /// Si el cambio se le ofrece antes al jugador: la situación y las
+    /// opciones. Sin respuesta, se toma el cambio tal cual.
+    pub ofrecido: Option<(Situacion, Vec<Opcion>)>,
+    /// Lo que el plan nuevo hereda como consigna al tomarse el cambio sin
+    /// preguntar.
+    pub consignas: Vec<Consigna>,
+}
+
+impl PlanLocal {
+    pub(super) fn inicial(
+        id: IdPlan,
+        tipo: TipoPlan,
+        proposito: PropositoPlan,
+        participantes: Vec<IdFicha>,
+    ) -> Self {
+        Self {
+            tipo,
+            id,
+            proposito,
+            prioridad: 10,
+            participantes,
+            estado: EstadoPlan::Activo,
+            bloqueo: None,
+            origen: OrigenPlan::Inicial,
+            puesto: None,
+            consignas: vec![],
+            respondidas: BTreeSet::new(),
+        }
+    }
+    pub fn tiene(&self, consigna: Consigna) -> bool {
+        self.consignas.contains(&consigna)
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MotivoBloqueo {
@@ -94,7 +151,7 @@ impl Encuentro {
         if self.perfil == PerfilCombate::Tactico {
             self.actualizar_alerta();
         }
-        self.revisar_abrirse_paso();
+        self.revisar_planes(false)?;
         self.prever_vigilancia();
         self.direcciones.clear();
         self.rutas_decision.clear();
@@ -108,11 +165,14 @@ impl Encuentro {
                     EstadoPlan::Suspendido | EstadoPlan::Cumplido | EstadoPlan::Cancelado
                 )
             })
-            .map(|(i, p)| (std::cmp::Reverse(p.prioridad), p.id, i))
+            // A igual prioridad, el grupo tiene la iniciativa y la banda
+            // responde. No depende de cuándo se creó cada plan: un cambio de
+            // plan no debe ceder la iniciativa.
+            .map(|(i, p)| (std::cmp::Reverse(p.prioridad), !p.tipo.del_grupo(), p.id, i))
             .collect();
         orden.sort();
         let mut reservados = BTreeSet::new();
-        for (_, _, i) in orden {
+        for (.., i) in orden {
             self.consumir_transicion()?;
             let plan = self.planes[i].clone();
             let mut disponibles: Vec<_> = self
@@ -145,7 +205,7 @@ impl Encuentro {
             let mut rutas = BTreeMap::new();
             for &id in &disponibles {
                 // Un guardia que vigila sigue su rutina: no necesita rutas.
-                if self.infiltrandose() && self.vigia(id).is_some() {
+                if plan.tipo == TipoPlan::Vigilar {
                     continue;
                 }
                 let indice = self
@@ -155,15 +215,11 @@ impl Encuentro {
                     .ok_or("ficha inexistente")?;
                 rutas.insert(id, self.mapa_rutas(indice));
             }
-            let decision = self.decidir_combate(&plan, &disponibles, &rutas)?;
-            let (tipo, papeles, inicio) = match decision {
-                Some(d) => (d.tipo, d.papeles, d.inicio),
-                None => {
-                    let (tipo, papeles) =
-                        self.decidir_generico(&plan, &disponibles, &rutas, &mut reservados);
-                    (tipo, papeles, None)
-                }
-            };
+            let Decision {
+                tipo,
+                papeles,
+                inicio,
+            } = self.decidir_plan(&plan, &disponibles, &rutas, &mut reservados)?;
             let comportamiento = self.instancia_para(plan.id, tipo, &disponibles)?;
             if let Some(inicio) = inicio {
                 self.iniciar_combate(comportamiento, &plan, inicio);
@@ -194,16 +250,57 @@ impl Encuentro {
         }
         Ok(())
     }
-    /// Comportamiento genérico del plan, con la asignación de portadores.
-    fn decidir_generico(
+    /// Comportamiento que el plan usa este pulso, según su tipo.
+    fn decidir_plan(
+        &mut self,
+        plan: &PlanLocal,
+        disponibles: &[IdFicha],
+        rutas: &Rutas,
+        reservados: &mut BTreeSet<IdFicha>,
+    ) -> Result<Decision, ErrorEncuentro> {
+        Ok(match plan.tipo {
+            TipoPlan::Infiltrarse => self.decidir_infiltrarse(plan, disponibles, rutas, reservados),
+            TipoPlan::Emboscar => self.decidir_emboscar(plan, disponibles, rutas, reservados),
+            TipoPlan::Asaltar => self.decidir_asaltar(plan, disponibles, rutas, reservados)?,
+            TipoPlan::Salir => self.decidir_salir(plan, disponibles, rutas, reservados),
+            TipoPlan::Retirada => self.decidir_retirada(plan, disponibles, rutas, reservados),
+            TipoPlan::Vigilar => self.decidir_vigilar(disponibles),
+            TipoPlan::Defender => self.decidir_defender(plan, disponibles, rutas, reservados)?,
+            TipoPlan::Huir => self.decidir_huir(plan, disponibles),
+        })
+    }
+    /// Paso a otro plan que decide la lógica del plan, si corresponde.
+    pub(super) fn cambio_de_plan(&self, plan: &PlanLocal) -> Option<Cambio> {
+        match plan.tipo {
+            TipoPlan::Infiltrarse => self.cambio_infiltrarse(plan),
+            TipoPlan::Emboscar => self.cambio_emboscar(plan),
+            TipoPlan::Asaltar => self.cambio_asaltar(plan),
+            TipoPlan::Salir => self.cambio_salir(plan),
+            TipoPlan::Retirada => None,
+            TipoPlan::Vigilar => self.cambio_vigilar(),
+            TipoPlan::Defender => self.cambio_defender(),
+            TipoPlan::Huir => None,
+        }
+    }
+    /// Decisión que el plan le ofrece al jugador sin cambiar de plan.
+    pub(super) fn oportunidad_de_plan(&self, plan: &PlanLocal) -> Option<(Situacion, Vec<Opcion>)> {
+        match plan.tipo {
+            TipoPlan::Asaltar => self.oportunidad_asaltar(),
+            TipoPlan::Salir => self.oportunidad_salir(),
+            _ => None,
+        }
+    }
+    /// Comportamiento genérico del plan, con la asignación de portadores:
+    /// explorar, actuar sobre el objetivo, combatir o evacuar.
+    pub(super) fn decidir_generico(
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        rutas: &BTreeMap<IdFicha, BTreeMap<Posicion, (u32, Posicion)>>,
+        rutas: &Rutas,
         reservados: &mut BTreeSet<IdFicha>,
-    ) -> (TipoComportamiento, BTreeMap<IdFicha, Papel>) {
+    ) -> Decision {
         let tipo = self.tipo_generico(plan);
-        let salida = self.plan_en_salida(plan);
+        let salida = plan.tipo.evacua();
         let mut papeles = BTreeMap::new();
         for &id in disponibles {
             let Some(f) = self.ficha(id) else { continue };
@@ -244,7 +341,11 @@ impl Encuentro {
             };
             papeles.insert(id, papel);
         }
-        (tipo, papeles)
+        Decision {
+            tipo,
+            papeles,
+            inicio: None,
+        }
     }
     pub(super) fn actualizar_bloqueos_direccion(&mut self) {
         for plan in self

@@ -173,6 +173,103 @@ fn tiempo_encuentro(pulso: u64) -> Result<desert_tiger_core::TiempoAccion, Strin
             .map_err(|_| "fracción fuera de rango")?,
     })
 }
+/// La decisión que el plan del grupo ofrece, en palabras: qué pasa y qué
+/// puede elegir el jugador.
+fn decision_visible(
+    m: &Encuentro,
+    nombre: &impl Fn(IdActor) -> String,
+) -> Option<crate::encuentro::DecisionVisible> {
+    use desert_tiger_core::encuentros::{MotivoBloqueo, Opcion, Situacion};
+    let o = m.oportunidad.as_ref()?;
+    let de_ficha = |id| m.ficha(id).map(|f| nombre(f.actor));
+    let texto = match &o.situacion {
+        Situacion::Descubiertos => {
+            let guardia = m.sucesos.iter().find_map(|s| match s {
+                Suceso::Alarma { guardia, .. } => de_ficha(*guardia),
+                _ => None,
+            });
+            match guardia {
+                Some(g) => format!("¡{g} da la alarma! Los descubrieron. ¿Qué hacen?"),
+                None => "¡Los descubrieron! ¿Qué hacen?".into(),
+            }
+        }
+        Situacion::EnPosicion => {
+            let objetivo = m
+                .objetivo
+                .and_then(de_ficha)
+                .unwrap_or_else(|| "el objetivo".into());
+            format!(
+                "Se acercaron a {objetivo} y los guardias no los vieron. \
+                 ¿Se escabullen hasta él o forman línea y cargan?"
+            )
+        }
+        Situacion::Rodeados => {
+            "Tienen lo que vinieron a buscar, pero los guardias les cierran el camino a la salida."
+                .into()
+        }
+        Situacion::Empate => "Los dos bandos se miden a distancia y nadie da el primer paso. \
+             Es el momento de retirarse... o de mandar la carga."
+            .into(),
+        Situacion::SinAvance => {
+            let motivo = m
+                .plan_activo(true)
+                .and_then(|p| p.bloqueo)
+                .or_else(|| m.planes.iter().find_map(|p| p.bloqueo));
+            match motivo {
+                Some(MotivoBloqueo::SinRuta) => {
+                    "El grupo no encuentra una ruta practicable hacia su siguiente objetivo."
+                }
+                Some(MotivoBloqueo::ParticipanteNoDisponible) => {
+                    "No hay un participante disponible para continuar esta tarea."
+                }
+                Some(MotivoBloqueo::SinParticipantes) => {
+                    "El plan no tiene participantes asignados."
+                }
+                Some(MotivoBloqueo::PresupuestoAgotado) => "Se alcanzó el límite de planificación.",
+                _ => "El grupo no consigue avanzar.",
+            }
+            .into()
+        }
+        Situacion::EvacuacionIncompleta { caidos } => format!(
+            "No se pudo evacuar a: {}.",
+            caidos
+                .iter()
+                .filter_map(|id| de_ficha(*id))
+                .map(|n| format!("{n} (incapacitado, sin evacuar)"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    };
+    let etiqueta = |opcion: Opcion| -> &'static str {
+        match opcion {
+            Opcion::DejarDecidir => "Que decidan ellos",
+            Opcion::Cargar if o.situacion == Situacion::EnPosicion => "Formar línea y cargar",
+            Opcion::Cargar => "¡A la carga!",
+            Opcion::Escabullirse => "Escabullirse hasta el objetivo",
+            Opcion::Defenderse => "Hacerse fuertes y defenderse",
+            Opcion::PorElObjetivo if m.rescate => "Ir por el cautivo",
+            Opcion::PorElObjetivo if m.botin.is_some() => "Ir por el botín",
+            Opcion::PorElObjetivo => "Ir por el objetivo",
+            Opcion::Retirarse => "Retirarse",
+            Opcion::AbrirsePaso => "Abrirse paso peleando",
+            Opcion::SeguirSaliendo => "Seguir saliendo",
+            Opcion::Esperar => "Esperar",
+            Opcion::Reintentar => "Reintentar",
+            Opcion::Auxiliar => "Seguir auxiliándolos",
+            Opcion::Abandonar => "Dejarlos atrás",
+        }
+    };
+    let por_defecto = o.por_defecto();
+    Some(crate::encuentro::DecisionVisible {
+        texto,
+        opciones: o.opciones.iter().map(|x| etiqueta(*x).to_owned()).collect(),
+        por_defecto: o
+            .opciones
+            .iter()
+            .position(|x| *x == por_defecto)
+            .unwrap_or(0),
+    })
+}
 fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuentro {
     let m = &a.motor;
     let nombre = |actor| {
@@ -204,7 +301,7 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
             }
         } else if b.portador.is_some() {
             format!("Ya tienen {nombre}. El grupo busca la salida para llevárselo.")
-        } else if m.retirando {
+        } else if m.retirandose() {
             "El grupo intenta retirarse. El tesoro sigue en el lugar.".into()
         } else {
             format!(
@@ -220,7 +317,7 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
                 Desenlace::Captura {..}=>"El grupo queda fuera de combate. La oposición captura a quienes logra alcanzar.".into(),
                 Desenlace::Derrota=>"El rescate termina con el grupo fuera de combate. Las pérdidas y heridas permanecen.".into(),
             }
-        } else if m.retirando {
+        } else if m.retirandose() {
             format!(
                 "El grupo intenta retirarse del lugar. {quien} necesita alcanzar la salida para quedar a salvo."
             )
@@ -240,7 +337,7 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
         Desenlace::Captura{..}=>"El grupo queda fuera de combate. La oposición captura a quienes logra alcanzar.".into(),
         Desenlace::Derrota=>"El enfrentamiento termina con el grupo fuera de combate. Sus pérdidas y heridas permanecen.".into(),
     }
-    } else if m.retirando {
+    } else if m.retirandose() {
         "El grupo intenta retirarse y sacar a sus compañeros del lugar.".into()
     } else if m.objetivo_muerto() {
         "El objetivo ha caído. El grupo busca la salida.".into()
@@ -316,34 +413,10 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
     } else {
         texto
     };
-    let texto = if m.en_empate() {
-        format!(
-            "{texto} Los dos bandos se miden a distancia y nadie da el primer paso. \
-             Es el momento de retirarse... o de mandar la carga."
-        )
-    } else if m.bloqueado && m.desenlace.is_none() {
-        use desert_tiger_core::encuentros::{MotivoBloqueo, TipoPlan};
-        let motivo = m
-            .planes
-            .iter()
-            .filter(|p| p.tipo != TipoPlan::Oposicion)
-            .find_map(|p| p.bloqueo);
-        let aviso = match motivo {
-            Some(MotivoBloqueo::SinRuta) => {
-                "El grupo no encuentra una ruta practicable hacia su siguiente objetivo."
-            }
-            Some(MotivoBloqueo::ParticipanteNoDisponible) => {
-                "No hay un participante disponible para continuar esta tarea."
-            }
-            Some(MotivoBloqueo::SinParticipantes) => "El plan no tiene participantes asignados.",
-            Some(MotivoBloqueo::PresupuestoAgotado) => {
-                "Se alcanzó el límite de planificación. Podés reintentar o pedir la retirada."
-            }
-            _ => "El grupo no consigue avanzar. Podés reconsiderar la misión o pedir la retirada.",
-        };
-        format!("{texto} {aviso}")
+    let decision = if a.pendiente.is_none() {
+        decision_visible(m, &nombre)
     } else {
-        texto
+        None
     };
     let mut celdas: Vec<TerrenoEncuentro> = m
         .voxeles()
@@ -454,10 +527,15 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
                     .then(|| format!("{} oye algo y va a mirar.", nombre(g.actor)))
             }
             Suceso::Alarma { guardia, intruso } => Some(format!(
-                "{} descubre a {} y da la alarma.",
+                "{} descubre a {}.",
                 nombre(m.ficha(*guardia)?.actor),
                 nombre(m.ficha(*intruso)?.actor)
             )),
+            Suceso::Grito { guardia, .. } => {
+                let g = m.ficha(*guardia)?;
+                m.ficha_observable(g)
+                    .then(|| format!("{} grita y da la alarma.", nombre(g.actor)))
+            }
             _ => None,
         })
         .collect();
@@ -502,20 +580,8 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
         detalle,
         ronda: m.pulso,
         finalizado,
-        puede_retirar: a.pendiente.is_none(),
-        pausa_decision: m.bloqueado || !m.decision_evacuacion.is_empty(),
-        empate: m.en_empate(),
-        evacuacion_pendiente: m
-            .decision_evacuacion
-            .iter()
-            .filter_map(|id| m.ficha(*id))
-            .map(|f| crate::ParticipanteEvacuacion {
-                id: usize::from(f.id.0),
-                nombre: nombre(f.actor),
-                motivo: "incapacitado, sin evacuar".into(),
-            })
-            .collect(),
-        retirando: m.retirando,
+        decision,
+        retirando: m.retirandose(),
         encuadre: a.encuadre.clone(),
         foco_episodio: super::encuadre::foco_episodio(m),
         comportamientos: super::encuadre::comportamientos_visibles(m),
@@ -878,10 +944,7 @@ impl Partida {
         }
         let (id, paso) = match i {
             IntencionFrontend::AvanzarEncuentro { id, paso }
-            | IntencionFrontend::RetirarEncuentro { id, paso }
-            | IntencionFrontend::ConfirmarAbandonoEncuentro { id, paso }
-            | IntencionFrontend::ReanudarEncuentro { id, paso }
-            | IntencionFrontend::OrdenarCargaEncuentro { id, paso }
+            | IntencionFrontend::ElegirEncuentro { id, paso, .. }
             | IntencionFrontend::CerrarEncuentro { id, paso } => (id, paso),
             _ => return Err(ErrorIntencion::FaseIncompatible),
         };
@@ -929,41 +992,21 @@ impl Partida {
             .secuencia
             .checked_add(1)
             .ok_or(ErrorIntencion::FaseIncompatible)?;
-        if matches!(
-            i,
-            IntencionFrontend::RetirarEncuentro { .. }
-                | IntencionFrontend::ReanudarEncuentro { .. }
-                | IntencionFrontend::OrdenarCargaEncuentro { .. }
-                | IntencionFrontend::ConfirmarAbandonoEncuentro { .. }
-        ) {
-            // Un frame pendiente se muestra antes de aceptar otra decisión.
+        if let IntencionFrontend::ElegirEncuentro { opcion, .. } = i {
+            // Un frame pendiente se muestra antes de aceptar la decisión.
             if nuevo.pendiente.is_some() {
                 return Err(ErrorIntencion::FaseIncompatible);
             }
-            if matches!(i, IntencionFrontend::OrdenarCargaEncuentro { .. }) {
-                if !nuevo.motor.en_empate() {
-                    return Err(ErrorIntencion::FaseIncompatible);
-                }
-                nuevo.motor.ordenar_carga();
-            } else if !nuevo.motor.decision_evacuacion.is_empty() {
-                if matches!(i, IntencionFrontend::RetirarEncuentro { .. }) {
-                    return Err(ErrorIntencion::FaseIncompatible);
-                }
-                nuevo
-                    .motor
-                    .responder_evacuacion(matches!(
-                        i,
-                        IntencionFrontend::ConfirmarAbandonoEncuentro { .. }
-                    ))
-                    .map_err(|_| ErrorIntencion::FaseIncompatible)?;
-            } else {
-                if matches!(i, IntencionFrontend::ConfirmarAbandonoEncuentro { .. }) {
-                    return Err(ErrorIntencion::FaseIncompatible);
-                }
-                nuevo
-                    .motor
-                    .reconsiderar(matches!(i, IntencionFrontend::RetirarEncuentro { .. }));
-            }
+            let elegida = nuevo
+                .motor
+                .oportunidad
+                .as_ref()
+                .and_then(|o| o.opciones.get(opcion).copied())
+                .ok_or(ErrorIntencion::FaseIncompatible)?;
+            nuevo
+                .motor
+                .elegir(elegida)
+                .map_err(|_| ErrorIntencion::FaseIncompatible)?;
             self.vista = VistaSesion::Encuentro(vista(&nuevo, &self.contenido, &self.mundo));
             self.ataque = Some(nuevo);
             return Ok(self.vista());
@@ -977,10 +1020,7 @@ impl Partida {
             }
             return Ok(self.vista());
         }
-        if nuevo.motor.desenlace.is_some()
-            || nuevo.motor.bloqueado
-            || !nuevo.motor.decision_evacuacion.is_empty()
-        {
+        if nuevo.motor.desenlace.is_some() || nuevo.motor.oportunidad.is_some() {
             return Err(ErrorIntencion::FaseIncompatible);
         }
         let posiciones = nuevo
@@ -1131,11 +1171,8 @@ impl Partida {
                     vf.z = posiciones[f].z;
                 }
             }
-            impacto.puede_retirar = false;
             impacto.finalizado = false;
-            impacto.pausa_decision = false;
-            impacto.empate = false;
-            impacto.evacuacion_pendiente.clear();
+            impacto.decision = None;
             for ficha in &mut movimiento.fichas {
                 ficha.impacto = None;
             }
@@ -1214,35 +1251,62 @@ mod pruebas {
         p.vista = VistaSesion::Disponible(p.mundo_visible.clone());
         (p, objetivo)
     }
-    /// Responde como jugador las decisiones del encuentro: ante un empate
-    /// manda la carga; ante una evacuación incompleta confirma que los
-    /// incapacitados quedan atrás. Falla ante cualquier otro bloqueo.
+    /// Elige la opción con ese rótulo en la decisión pendiente, o la opción
+    /// por defecto si no se da rótulo.
+    fn elegir(p: &mut Partida, rotulo: Option<&str>) {
+        let VistaSesion::Encuentro(v) = p.vista() else {
+            panic!("no hay encuentro")
+        };
+        let d = v.decision.as_ref().expect("no hay decisión pendiente");
+        let opcion = match rotulo {
+            Some(r) => d
+                .opciones
+                .iter()
+                .position(|o| o == r)
+                .unwrap_or_else(|| panic!("sin opción {r}: {:?}", d.opciones)),
+            None => d.por_defecto,
+        };
+        p.procesar(IntencionFrontend::ElegirEncuentro {
+            id: v.id,
+            paso: v.paso,
+            opcion,
+        })
+        .unwrap();
+    }
+    /// Responde como jugador las decisiones del encuentro: manda la carga
+    /// cuando se ofrece y confirma que los incapacitados quedan atrás. Falla
+    /// si el grupo quedó sin avance.
     fn avanzar_o_abandonar(p: &mut Partida) -> bool {
         let VistaSesion::Encuentro(v) = p.vista() else {
             panic!("no hay encuentro")
         };
-        if !v.pausa_decision {
+        let Some(d) = &v.decision else {
             return false;
-        }
-        if v.empate {
-            p.procesar(IntencionFrontend::OrdenarCargaEncuentro {
-                id: v.id,
-                paso: v.paso,
-            })
-            .unwrap();
-            return true;
-        }
+        };
         assert!(
-            !v.evacuacion_pendiente.is_empty(),
+            !d.opciones.iter().any(|o| o == "Reintentar"),
             "encuentro bloqueado: {}",
-            v.texto
+            d.texto
         );
-        p.procesar(IntencionFrontend::ConfirmarAbandonoEncuentro {
-            id: v.id,
-            paso: v.paso,
-        })
-        .unwrap();
+        let rotulo = ["¡A la carga!", "Dejarlos atrás"]
+            .into_iter()
+            .find(|r| d.opciones.iter().any(|o| o == r));
+        elegir(p, rotulo);
         true
+    }
+    /// Ante una decisión se retira si se puede; si no, deja la opción por
+    /// defecto.
+    fn elegir_retirada_o_defecto(p: &mut Partida) {
+        let retirarse = matches!(
+            p.vista(),
+            VistaSesion::Encuentro(v) if v.decision.as_ref().is_some_and(|d| d.opciones.iter().any(|o| o == "Retirarse"))
+        );
+        elegir(p, retirarse.then_some("Retirarse"));
+    }
+    /// Ya no hay retirada en cualquier momento: los tests que necesitan el
+    /// desenlace de retirada se la ordenan al motor directamente.
+    fn ordenar_retirada(p: &mut Partida) {
+        p.ataque.as_mut().unwrap().motor.reconsiderar(true);
     }
     fn avanzar(p: &mut Partida) {
         let VistaSesion::Encuentro(v) = p.vista() else {
@@ -1384,14 +1448,9 @@ mod pruebas {
                     .iter()
                     .any(|e| matches!(e.clase, crate::encuentro::ClaseEfecto::Alarma { .. }));
             }
-            if let VistaSesion::Encuentro(v) = p.vista()
-                && v.pausa_decision
-            {
-                p.procesar(IntencionFrontend::RetirarEncuentro {
-                    id: v.id,
-                    paso: v.paso,
-                })
-                .unwrap();
+            if matches!(p.vista(), VistaSesion::Encuentro(v) if v.decision.is_some()) {
+                elegir_retirada_o_defecto(&mut p);
+                continue;
             }
             avanzar(&mut p);
         }
@@ -1474,29 +1533,49 @@ mod pruebas {
             f.golpes = 2;
             let actor = f.actor;
             m.reconsiderar(true);
-            m.planes.clear();
+            // Se retiran, pero nadie queda para cargar al herido.
+            for plan in &mut m.planes {
+                plan.participantes.clear();
+            }
             actor
         };
         let ubicacion_objeto = p.mundo.destino_ubicacion(ExtremoRelacion::Objeto(objeto));
         let antes = p.resto;
         for _ in 0..8 {
+            if matches!(p.vista(), VistaSesion::Encuentro(v) if v.decision.is_some()) {
+                break;
+            }
             avanzar(&mut p);
         }
         let VistaSesion::Encuentro(v) = p.vista() else {
             panic!()
         };
-        assert!(!v.evacuacion_pendiente.is_empty());
+        let d = v.decision.as_ref().expect("evacuación pendiente");
+        let abandonar = d
+            .opciones
+            .iter()
+            .position(|o| o == "Dejarlos atrás")
+            .unwrap();
         assert!(p.mundo.grupo().contiene(actor));
         let pulso = p.ataque.as_ref().unwrap().motor.pulso;
-        let decision = IntencionFrontend::ConfirmarAbandonoEncuentro {
+        let decision = IntencionFrontend::ElegirEncuentro {
             id: v.id,
             paso: v.paso,
+            opcion: abandonar,
         };
         p.procesar(decision).unwrap();
         let vista = p.vista();
         assert!(p.procesar(decision).is_err());
         assert_eq!(p.vista(), vista);
         assert_eq!(p.ataque.as_ref().unwrap().motor.pulso, pulso);
+        {
+            // Con el herido abandonado, el resto vuelve a la retirada.
+            let m = &mut p.ataque.as_mut().unwrap().motor;
+            let grupo: Vec<_> = m.fichas.iter().filter(|f| f.aliado).map(|f| f.id).collect();
+            for plan in &mut m.planes {
+                plan.participantes = grupo.clone();
+            }
+        }
         for _ in 0..100 {
             if matches!(p.vista(), VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
@@ -1611,14 +1690,7 @@ mod pruebas {
         let ubicacion = p.mundo.destino_ubicacion(ExtremoRelacion::Objeto(objeto));
         p.procesar(IntencionFrontend::ComenzarRecuperacion { objetivo: objeto })
             .unwrap();
-        let VistaSesion::Encuentro(v) = p.vista() else {
-            panic!()
-        };
-        p.procesar(IntencionFrontend::RetirarEncuentro {
-            id: v.id,
-            paso: v.paso,
-        })
-        .unwrap();
+        ordenar_retirada(&mut p);
         for _ in 0..100 {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
@@ -1654,14 +1726,9 @@ mod pruebas {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
             }
-            if let VistaSesion::Encuentro(v) = p.vista()
-                && v.pausa_decision
-            {
-                p.procesar(IntencionFrontend::RetirarEncuentro {
-                    id: v.id,
-                    paso: v.paso,
-                })
-                .unwrap();
+            if matches!(p.vista(), VistaSesion::Encuentro(v) if v.decision.is_some()) {
+                elegir_retirada_o_defecto(&mut p);
+                continue;
             }
             avanzar(&mut p);
         }
@@ -1752,14 +1819,7 @@ mod pruebas {
                 .count(),
             4
         );
-        let VistaSesion::Encuentro(v) = p.vista() else {
-            panic!()
-        };
-        p.procesar(IntencionFrontend::RetirarEncuentro {
-            id: v.id,
-            paso: v.paso,
-        })
-        .unwrap();
+        ordenar_retirada(&mut p);
         for _ in 0..150 {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
@@ -1870,7 +1930,10 @@ mod pruebas {
             let VistaSesion::Encuentro(v) = p.vista() else {
                 panic!()
             };
-            if v.finalizado || (v.pausa_decision && v.evacuacion_pendiente.is_empty() && !v.empate)
+            if v.finalizado
+                || v.decision
+                    .as_ref()
+                    .is_some_and(|d| d.opciones.iter().any(|o| o == "Reintentar"))
             {
                 break;
             }
@@ -1932,11 +1995,12 @@ mod pruebas {
                 if v.finalizado {
                     break;
                 }
-                if v.empate {
-                    texto.push_str(&format!("\nEMPATE (pulso {}): orden de cargar\n", v.ronda));
-                } else if v.pausa_decision && v.evacuacion_pendiente.is_empty() {
-                    texto.push_str(&format!("\nBLOQUEO: {}\n", v.texto));
-                    break;
+                if let Some(d) = &v.decision {
+                    if d.opciones.iter().any(|o| o == "Reintentar") {
+                        texto.push_str(&format!("\nBLOQUEO: {}\n", d.texto));
+                        break;
+                    }
+                    texto.push_str(&format!("\nDECISIÓN (pulso {}): {}\n", v.ronda, d.texto));
                 }
                 if avanzar_o_abandonar(&mut p) {
                     continue;
@@ -2180,8 +2244,11 @@ mod pruebas {
                 }
                 VistaSesion::Encuentro(v) if v.finalizado => break,
                 VistaSesion::Encuentro(v) => {
-                    assert!(!v.pausa_decision, "encuentro bloqueado");
-                    avanzar(&mut p);
+                    if v.decision.is_some() {
+                        avanzar_o_abandonar(&mut p);
+                    } else {
+                        avanzar(&mut p);
+                    }
                 }
                 otra => panic!("estado inesperado: {otra:?}"),
             }
@@ -2267,14 +2334,7 @@ mod pruebas {
         let estado = p.ataque.as_ref().unwrap().motor.clone();
         assert!(p.procesar(viejo).is_err());
         assert_eq!(p.ataque.as_ref().unwrap().motor, estado);
-        let VistaSesion::Encuentro(v) = p.vista() else {
-            panic!()
-        };
-        p.procesar(IntencionFrontend::RetirarEncuentro {
-            id: v.id,
-            paso: v.paso,
-        })
-        .unwrap();
+        ordenar_retirada(&mut p);
         for _ in 0..200 {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
@@ -2308,10 +2368,9 @@ mod pruebas {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
             }
-            assert!(
-                !matches!(p.vista(),VistaSesion::Encuentro(v) if v.pausa_decision),
-                "episodio bloqueado"
-            );
+            if avanzar_o_abandonar(&mut p) {
+                continue;
+            }
             avanzar(&mut p);
         }
         assert!(matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado));

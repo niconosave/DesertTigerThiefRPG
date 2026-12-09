@@ -238,6 +238,10 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         ClaseEfecto::Oye { .. } => 400,
         // Que los descubran cambia todo: hay que verlo.
         ClaseEfecto::Alarma { .. } => 800,
+        ClaseEfecto::Grito { .. } => 500,
+        // Una pausa para leer el paso en silencio antes de saber si lo oyó.
+        ClaseEfecto::Sigilo { .. } => 700,
+        ClaseEfecto::Pisada { .. } => 600,
     };
     ANIMACION_EFECTO + mirar + lectura(&e.frase.texto)
 }
@@ -416,6 +420,11 @@ pub(crate) fn dibujar_con(
     camara: CamaraEncuentro,
     presentacion: PresentacionEncuentro,
 ) {
+    // La decisión se ofrece cuando terminó de verse el pulso que la trajo.
+    let decision = v
+        .decision
+        .as_ref()
+        .filter(|_| presentacion.momento == Momento::Resto);
     // En el foco de un efecto se ven solo sus protagonistas; el anuncio del
     // pulso ya pasó y sus rótulos no se dibujan.
     let foco_efecto: Option<Vec<usize>> = match presentacion.momento {
@@ -691,6 +700,14 @@ pub(crate) fn dibujar_con(
                         .set_symbol(if acierto { "*" } else { "-" })
                         .set_fg(color);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
+                } else if torso && f.postura == PosturaFicha::Busca && f.golpes < 2 {
+                    // Busca a los rivales que todavía no ubicó.
+                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    frame.buffer_mut()[(sx, fila as u16)]
+                        .set_symbol("?")
+                        .set_fg(Color::LightYellow)
+                        .set_style(Style::default().add_modifier(Modifier::BOLD));
+                    propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 }
             }
             if let Some(o) = &v.objeto
@@ -929,6 +946,32 @@ pub(crate) fn dibujar_con(
                     carteles.push(((sx, sy), "¡Alarma!", Color::LightRed));
                 }
             }
+            ClaseEfecto::Grito { en, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    carteles.push(((sx, sy), "¡Intrusos!", Color::LightRed));
+                }
+            }
+            ClaseEfecto::Sigilo { en, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    carteles.push(((sx, sy), "Shh…", Color::Gray));
+                }
+            }
+            ClaseEfecto::Pisada { en, oida, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    if oida {
+                        if let Some(c) = frame.buffer_mut().cell_mut((sx + 1, sy)) {
+                            c.set_symbol("!").set_style(
+                                Style::default()
+                                    .fg(Color::LightRed)
+                                    .add_modifier(Modifier::BOLD),
+                            );
+                        }
+                        carteles.push(((sx, sy), "¡Lo oyó!", Color::LightRed));
+                    } else {
+                        carteles.push(((sx, sy), "Nada", Color::Gray));
+                    }
+                }
+            }
         }
     }
     for ((sx, sy), texto, color) in carteles {
@@ -1138,11 +1181,21 @@ pub(crate) fn dibujar_con(
     // Abajo queda solo el objetivo: lo que pasa se lee junto a la acción.
     let texto = v.texto.clone();
     frame.render_widget(
-        Paragraph::new(if v.evacuacion_pendiente.is_empty() { texto } else {
-                format!("No se pudo evacuar a: {}. Enter: continuar el auxilio. A: confirmar que quedan atrás.", v.evacuacion_pendiente.iter().map(|p| format!("{} ({})", p.nombre, p.motivo)).collect::<Vec<_>>().join(", "))
-            })
-            .wrap(ratatui::widgets::Wrap { trim: true })
-            .style(r.ui.texto_normal),
+        Paragraph::new(match decision {
+            None => texto,
+            Some(d) => format!(
+                "{}\n{}",
+                d.texto,
+                d.opciones
+                    .iter()
+                    .enumerate()
+                    .map(|(i, o)| format!("{}) {o}", i + 1))
+                    .collect::<Vec<_>>()
+                    .join(" · ")
+            ),
+        })
+        .wrap(ratatui::widgets::Wrap { trim: true })
+        .style(r.ui.texto_normal),
         Rect::new(1, pie, a.width - 2, 3.min(a.height.saturating_sub(pie))),
     );
     let roster = v
@@ -1199,14 +1252,14 @@ pub(crate) fn dibujar_con(
     }
     let controles = if v.finalizado {
         "Enter: cerrar episodio · D: detalles · Q: salir"
-    } else if !v.evacuacion_pendiente.is_empty() {
-        "Evacuación incompleta: Enter auxiliar · A abandonar · D detalles · Q salir"
-    } else if v.empate {
-        "Empate: C ¡a la carga! · R retirarse · Enter esperar · D detalles · Q salir"
-    } else if v.pausa_decision {
-        "Sin avance: Enter reintentar · R retirarse · D detalles · Q salir"
+    } else if let Some(d) = decision {
+        &format!(
+            "Decisión: 1-{} elegir · Enter: {} · D detalles · Q salir",
+            d.opciones.len(),
+            d.opciones.get(d.por_defecto).map_or("", String::as_str)
+        )
     } else {
-        "Enter/Espacio pausa · R retirada · +/- velocidad · S omitir · T peligro · D detalles · Q salir"
+        "Enter/Espacio pausa · +/- velocidad · S omitir · T peligro · D detalles · Q salir"
     };
     frame.render_widget(
         Paragraph::new(controles).style(r.ui.barra_acciones),
@@ -1302,10 +1355,7 @@ mod pruebas {
             detalle: vec![],
             ronda: 1,
             finalizado: false,
-            puede_retirar: true,
-            pausa_decision: false,
-            empate: false,
-            evacuacion_pendiente: Vec::new(),
+            decision: None,
             retirando: false,
             encuadre: None,
             foco_episodio: vec![],
@@ -2090,12 +2140,11 @@ mod pruebas {
         )
         .unwrap();
         let mut v = fixture();
-        v.evacuacion_pendiente = vec![desert_tiger_app::ParticipanteEvacuacion {
-            id: 1,
-            nombre: "Nadine".into(),
-            motivo: "incapacitado, sin evacuar".into(),
-        }];
-        v.pausa_decision = true;
+        v.decision = Some(desert_tiger_app::DecisionVisible {
+            texto: "No se pudo evacuar a: Nadine (incapacitado, sin evacuar).".into(),
+            opciones: vec!["Seguir auxiliándolos".into(), "Dejarlos atrás".into()],
+            por_defecto: 0,
+        });
         let antes = v.clone();
         let mut t = Terminal::new(TestBackend::new(100, 30)).unwrap();
         t.draw(|f| {
@@ -2121,8 +2170,9 @@ mod pruebas {
             .map(|c| c.symbol())
             .collect::<String>();
         assert!(texto.contains("Nadine"));
-        assert!(texto.contains("Enter auxiliar"));
-        assert!(texto.contains("A abandonar"));
+        assert!(texto.contains("1) Seguir auxiliándolos"));
+        assert!(texto.contains("2) Dejarlos atrás"));
+        assert!(texto.contains("Enter: Seguir auxiliándolos"));
         assert_eq!(v, antes);
     }
     #[test]

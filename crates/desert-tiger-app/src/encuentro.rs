@@ -328,6 +328,22 @@ pub enum ClaseEfecto {
         intruso: usize,
         en: (u16, u16, u16),
     },
+    /// El guardia `guardia`, en `en`, grita: los guardias cercanos se enteran.
+    Grito { guardia: usize, en: (u16, u16, u16) },
+    /// `ficha`, en `en`, pasa en silencio pegada a `guardia`, que no se
+    /// enteró. El resultado viene en el efecto siguiente (`Pisada`).
+    Sigilo {
+        ficha: usize,
+        guardia: usize,
+        en: (u16, u16, u16),
+    },
+    /// El guardia `guardia`, en `en`, oyó (`oida`) o no la pisada de `ficha`.
+    Pisada {
+        ficha: usize,
+        guardia: usize,
+        en: (u16, u16, u16),
+        oida: bool,
+    },
 }
 impl EfectoVisible {
     /// Quien lo sufre o lo recibe y quien lo causa.
@@ -343,6 +359,9 @@ impl EfectoVisible {
             ClaseEfecto::Alarma {
                 guardia, intruso, ..
             } => (intruso, Some(guardia)),
+            ClaseEfecto::Grito { guardia, .. } => (guardia, None),
+            ClaseEfecto::Sigilo { ficha, guardia, .. } => (guardia, Some(ficha)),
+            ClaseEfecto::Pisada { ficha, guardia, .. } => (guardia, Some(ficha)),
         }
     }
 }
@@ -379,6 +398,8 @@ pub enum PosturaFicha {
     #[default]
     Firme,
     Huye,
+    /// Ve rivales que todavía no ubicó: este pulso lo pasa buscándolos.
+    Busca,
 }
 /// Comportamiento de combate de un bando y su fase, para la línea fija.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -410,11 +431,14 @@ pub struct CasillaPeligroVisible {
     pub llegada: Option<u8>,
     pub brecha: bool,
 }
+/// Decisión que el plan del grupo le ofrece al jugador. El encuentro espera
+/// hasta que elija.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ParticipanteEvacuacion {
-    pub id: usize,
-    pub nombre: String,
-    pub motivo: String,
+pub struct DecisionVisible {
+    pub texto: String,
+    pub opciones: Vec<String>,
+    /// La opción que deja al grupo seguir su propio criterio.
+    pub por_defecto: usize,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VistaEncuentro {
@@ -434,12 +458,8 @@ pub struct VistaEncuentro {
     pub detalle: Vec<String>,
     pub ronda: u64,
     pub finalizado: bool,
-    pub puede_retirar: bool,
-    pub pausa_decision: bool,
-    /// La pausa es un empate: el jugador puede retirarse, esperar o mandar cargar.
-    pub empate: bool,
-    /// Nombres de los participantes cuya evacuación requiere decisión explícita.
-    pub evacuacion_pendiente: Vec<ParticipanteEvacuacion>,
+    /// Decisión pendiente: el encuentro no avanza hasta responderla.
+    pub decision: Option<DecisionVisible>,
     pub retirando: bool,
     /// Momento destacado del pulso; `None` fuera del perfil táctico.
     pub encuadre: Option<EncuadreEncuentro>,

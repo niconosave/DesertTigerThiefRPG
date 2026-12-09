@@ -248,10 +248,8 @@ impl Encuentro {
             return;
         }
         estado.quebrado = true;
+        // El plan del bando decide qué hacer con el quiebre.
         self.sucesos.push(Suceso::Quiebre { aliado });
-        if aliado {
-            self.reconsiderar(true);
-        }
     }
 }
 

@@ -76,7 +76,6 @@ pub(crate) struct Interfaz {
     objetivos_ataque: Option<(Vec<crate::encuentro::ObjetivoSeleccion>, usize)>,
     pausa_encuentro: bool,
     omitir_encuentro: bool,
-    retirada_encuentro: bool,
     reloj_encuentro: Duration,
     intervalo_encuentro: Duration,
     /// Pausa del encuadre del último pulso, ya escalada por la velocidad.
@@ -148,7 +147,6 @@ impl Interfaz {
             seleccion_rescate: false,
             pausa_encuentro: true,
             omitir_encuentro: false,
-            retirada_encuentro: false,
             reloj_encuentro: Duration::ZERO,
             intervalo_encuentro: crate::encuentro::INTERVALO_BASE,
             pausa_encuadre: Duration::ZERO,
@@ -401,26 +399,30 @@ impl Interfaz {
             && !self.pausa_encuentro
             && !self.mostrar_detalle
             && !v.finalizado
-            && !v.pausa_decision
         {
+            // Una decisión espera a que se vea el pulso que la trajo (la
+            // alarma, el golpe): el reloj sigue hasta el final de la
+            // presentación y no pide otro pulso. Omitir se corta: hay que
+            // mirar.
+            if v.decision.is_some() {
+                self.omitir_encuentro = false;
+                self.reloj_encuentro += transcurrido;
+                self.marcar_sonidos();
+                if !self.confirmar_salida {
+                    self.reloj.avanzar(transcurrido);
+                }
+                return;
+            }
             self.reloj_encuentro += transcurrido;
             // La pausa del encuadre demora el próximo pulso sin consumir ninguno.
             if self.omitir_encuentro
                 || self.reloj_encuentro >= self.intervalo_encuentro + self.pausa_encuadre
             {
                 self.reloj_encuentro = Duration::ZERO;
-                if self.retirada_encuentro && v.puede_retirar {
-                    self.retirada_encuentro = false;
-                    self.enviar(IntencionFrontend::RetirarEncuentro {
-                        id: v.id,
-                        paso: v.paso,
-                    });
-                } else {
-                    self.enviar(IntencionFrontend::AvanzarEncuentro {
-                        id: v.id,
-                        paso: v.paso,
-                    });
-                }
+                self.enviar(IntencionFrontend::AvanzarEncuentro {
+                    id: v.id,
+                    paso: v.paso,
+                });
             }
         }
         if matches!(self.vista, VistaSesion::EsperandoOrdenes(_))
@@ -455,7 +457,7 @@ impl Interfaz {
             || self.mostrar_detalle
             || self.confirmar_salida
             || v.finalizado
-            || v.pausa_decision;
+            || self.decision_a_la_vista(v);
         if self.omitir_encuentro {
             self.paso_combate = PasoCombate::default();
             return;
@@ -502,20 +504,30 @@ impl Interfaz {
                     Some(VozFicha::Tigre) => Timbre::Tigre,
                     _ => Timbre::Humano,
                 };
-                self.sonidos_combate.push(match e.clase {
+                let sonido = match e.clase {
                     ClaseEfecto::Herida {
                         herido, gravedad, ..
-                    } => match gravedad {
+                    } => Some(match gravedad {
                         GravedadHerida::Herida => SonidoCombate::Herida(timbre(herido)),
                         GravedadHerida::Caida => SonidoCombate::Caida(timbre(herido)),
                         GravedadHerida::Muerte => SonidoCombate::Muerte(timbre(herido)),
-                    },
-                    ClaseEfecto::Empuje { por, .. } => SonidoCombate::Empuje(timbre(por)),
-                    ClaseEfecto::Levanta { por, .. } => SonidoCombate::Levanta(timbre(por)),
-                    ClaseEfecto::Libera { liberado, .. } => SonidoCombate::Libera(timbre(liberado)),
-                    ClaseEfecto::Oye { guardia, .. } => SonidoCombate::Oye(timbre(guardia)),
-                    ClaseEfecto::Alarma { guardia, .. } => SonidoCombate::Alarma(timbre(guardia)),
-                });
+                    }),
+                    ClaseEfecto::Empuje { por, .. } => Some(SonidoCombate::Empuje(timbre(por))),
+                    ClaseEfecto::Levanta { por, .. } => Some(SonidoCombate::Levanta(timbre(por))),
+                    ClaseEfecto::Libera { liberado, .. } => {
+                        Some(SonidoCombate::Libera(timbre(liberado)))
+                    }
+                    ClaseEfecto::Oye { guardia, .. } => Some(SonidoCombate::Oye(timbre(guardia))),
+                    ClaseEfecto::Alarma { guardia, .. } | ClaseEfecto::Grito { guardia, .. } => {
+                        Some(SonidoCombate::Alarma(timbre(guardia)))
+                    }
+                    // El paso en silencio no suena; si lo oye, se sobresalta.
+                    ClaseEfecto::Sigilo { .. } => None,
+                    ClaseEfecto::Pisada { guardia, oida, .. } => {
+                        oida.then(|| SonidoCombate::Oye(timbre(guardia)))
+                    }
+                };
+                self.sonidos_combate.extend(sonido);
             }
             self.sonado = Some((clave, Some(etapa)));
         }
@@ -552,7 +564,15 @@ impl Interfaz {
                 }
                 _ => PASO_ANIMACION,
             };
-            return if self.omitir_encuentro {
+            return if v.decision.is_some() {
+                // Con una decisión no se pide otro pulso: se espera al final
+                // de la presentación y después, a la tecla. Nunca cero: con
+                // espera cero no se lee el teclado.
+                match self.pausa_encuadre.saturating_sub(self.reloj_encuentro) {
+                    Duration::ZERO => PASO_ANIMACION,
+                    resta => resta.min(paso),
+                }
+            } else if self.omitir_encuentro {
                 Duration::from_millis(1)
             } else {
                 (self.intervalo_encuentro + self.pausa_encuadre)
@@ -600,11 +620,7 @@ impl Interfaz {
             self.enviar(IntencionFrontend::CancelarEspera { espera });
             return;
         }
-        // En un empate, `C` es la orden de cargar, no el corte automático.
-        let empate = matches!(&self.vista, VistaSesion::Encuentro(v) if v.empate);
-        if matches!(evento.code, KeyCode::Char('[' | ']'))
-            || (matches!(evento.code, KeyCode::Char('c' | 'C')) && !empate)
-        {
+        if matches!(evento.code, KeyCode::Char('[' | ']' | 'c' | 'C')) {
             let encuentro = match &self.vista {
                 VistaSesion::Encuentro(v) => Some(v.clone()),
                 _ => self.partida.encuentro_suspendido(),
@@ -716,39 +732,37 @@ impl Interfaz {
                     id: v.id,
                     paso: v.paso,
                 }),
-                KeyCode::Enter if v.pausa_decision => {
-                    self.enviar(IntencionFrontend::ReanudarEncuentro {
+                // Las decisiones las ofrece el plan: Enter toma la opción por
+                // defecto y los dígitos eligen por número.
+                // Antes de que termine de verse el pulso, Enter lo adelanta
+                // hasta la decisión.
+                KeyCode::Enter if v.decision.is_some() && !self.decision_a_la_vista(&v) => {
+                    self.reloj_encuentro = self.pausa_encuadre;
+                    self.pausa_encuentro = false;
+                }
+                KeyCode::Enter if v.decision.is_some() => {
+                    let opcion = v.decision.as_ref().map_or(0, |d| d.por_defecto);
+                    self.enviar(IntencionFrontend::ElegirEncuentro {
                         id: v.id,
                         paso: v.paso,
+                        opcion,
+                    });
+                    self.pausa_encuentro = false;
+                }
+                KeyCode::Char(c @ '1'..='9')
+                    if self.decision_a_la_vista(&v)
+                        && v.decision
+                            .as_ref()
+                            .is_some_and(|d| (c as usize - '1' as usize) < d.opciones.len()) =>
+                {
+                    self.enviar(IntencionFrontend::ElegirEncuentro {
+                        id: v.id,
+                        paso: v.paso,
+                        opcion: c as usize - '1' as usize,
                     });
                     self.pausa_encuentro = false;
                 }
                 KeyCode::Enter | KeyCode::Char(' ') => self.pausa_encuentro = !self.pausa_encuentro,
-                KeyCode::Char('a' | 'A') if !v.evacuacion_pendiente.is_empty() => {
-                    self.enviar(IntencionFrontend::ConfirmarAbandonoEncuentro {
-                        id: v.id,
-                        paso: v.paso,
-                    });
-                    self.pausa_encuentro = false;
-                }
-                KeyCode::Char('c' | 'C') if v.empate => {
-                    self.enviar(IntencionFrontend::OrdenarCargaEncuentro {
-                        id: v.id,
-                        paso: v.paso,
-                    });
-                    self.pausa_encuentro = false;
-                }
-                KeyCode::Char('r' | 'R') if !v.finalizado && v.evacuacion_pendiente.is_empty() => {
-                    if v.pausa_decision && v.puede_retirar {
-                        self.enviar(IntencionFrontend::RetirarEncuentro {
-                            id: v.id,
-                            paso: v.paso,
-                        });
-                    } else {
-                        self.retirada_encuentro = true;
-                    }
-                    self.pausa_encuentro = false;
-                }
                 KeyCode::Char('d' | 'D') => {
                     self.mostrar_detalle = !self.mostrar_detalle;
                     self.pausa_encuentro = true;
@@ -788,7 +802,6 @@ impl Interfaz {
                         self.objetivos_ataque = None;
                         self.pausa_encuentro = true;
                         self.omitir_encuentro = false;
-                        self.retirada_encuentro = false;
                         self.reloj_encuentro = Duration::ZERO;
                         let intencion = match elegido {
                             crate::encuentro::ObjetivoSeleccion::Objeto(o) => {
@@ -1130,6 +1143,12 @@ impl Interfaz {
             use std::io::Write;
             let _ = f.write_all(texto.as_bytes());
         }
+    }
+    /// Si la decisión pendiente ya se ofrece: terminó de verse el pulso.
+    fn decision_a_la_vista(&self, v: &desert_tiger_app::VistaEncuentro) -> bool {
+        v.decision.is_some()
+            && crate::encuentro::momento(v, self.reloj_encuentro, self.intervalo_encuentro)
+                == crate::encuentro::Momento::Resto
     }
     fn enviar(&mut self, intencion: IntencionFrontend) {
         let resultado = self.partida.procesar(intencion);
@@ -2890,6 +2909,19 @@ mod pruebas {
     use ratatui::backend::TestBackend;
     use std::path::PathBuf;
 
+    /// La tecla con que el jugador responde una decisión en las pruebas:
+    /// el número de la carga o del abandono, o Enter para la opción por
+    /// defecto.
+    fn tecla_decision(v: &desert_tiger_app::VistaEncuentro) -> KeyCode {
+        let d = v.decision.as_ref().unwrap();
+        ["¡A la carga!", "Dejarlos atrás"]
+            .iter()
+            .find_map(|r| d.opciones.iter().position(|o| o == r))
+            .map_or(KeyCode::Enter, |n| {
+                KeyCode::Char(char::from(b'1' + n as u8))
+            })
+    }
+
     #[test]
     fn objetos_terminal_robar_copa_y_verla_en_la_ficha_del_portador() {
         fn copiar(a: &std::path::Path, b: &std::path::Path) {
@@ -3347,6 +3379,10 @@ mod pruebas {
             if matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
             }
+            // Omitir no decide por el jugador: cada decisión pausa.
+            if matches!(&i.vista,VistaSesion::Encuentro(v) if v.decision.is_some()) {
+                i.manejar_tecla(tecla(KeyCode::Enter));
+            }
             i.avanzar_animacion(Duration::from_millis(1));
         }
         assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado));
@@ -3487,11 +3523,17 @@ mod pruebas {
         for _ in 0..6000 {
             match &i.vista {
                 VistaSesion::Encuentro(v) if v.finalizado => break,
-                VistaSesion::Encuentro(v) if !v.evacuacion_pendiente.is_empty() => {
-                    i.manejar_tecla(tecla(KeyCode::Char('a')));
-                }
-                VistaSesion::Encuentro(v) if v.empate && v.pausa_decision => {
-                    i.manejar_tecla(tecla(KeyCode::Char('c')));
+                VistaSesion::Encuentro(v) if v.decision.is_some() => {
+                    // Con una decisión pendiente se sigue leyendo el teclado:
+                    // una espera cero no lo lee nunca.
+                    let recursos = RecursosVisuales::cargar(
+                        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/terminal"),
+                    )
+                    .unwrap();
+                    let decidir = tecla(tecla_decision(v));
+                    i.avanzar_animacion(Duration::from_secs(60));
+                    assert!(!i.espera_animacion(&recursos).is_zero());
+                    i.manejar_tecla(decidir);
                 }
                 _ => {}
             }
@@ -3521,13 +3563,11 @@ mod pruebas {
         for _ in 0..2000 {
             match &i.vista {
                 VistaSesion::Encuentro(v) if v.finalizado => break,
-                VistaSesion::Encuentro(v) if !v.evacuacion_pendiente.is_empty() => {
-                    i.manejar_tecla(tecla(KeyCode::Char('a')));
-                }
-                // Un empate espera la decisión del jugador: cargar. Si queda
-                // un cuadro por mostrar, la orden espera a que se muestre.
-                VistaSesion::Encuentro(v) if v.empate && v.pausa_decision => {
-                    i.manejar_tecla(tecla(KeyCode::Char('c')));
+                // Una decisión espera al jugador: carga si se ofrece y deja
+                // atrás a los que no se pueden evacuar. Si queda un cuadro
+                // por mostrar, la elección espera a que se muestre.
+                VistaSesion::Encuentro(v) if v.decision.is_some() => {
+                    i.manejar_tecla(tecla(tecla_decision(v)));
                     i.avanzar_animacion(Duration::from_millis(1));
                 }
                 _ => i.avanzar_animacion(Duration::from_millis(1)),

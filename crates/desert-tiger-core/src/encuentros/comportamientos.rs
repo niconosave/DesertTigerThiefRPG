@@ -15,12 +15,20 @@ pub enum TipoComportamiento {
     ActuarSobreObjetivo,
     Evacuar,
     Esperar,
+    /// Guardias en su puesto o su ronda, mientras nadie dio la alarma.
+    Vigilar,
+    /// Acercarse sin ser visto al objetivo, o a un mirador desde donde se lo
+    /// ve, y esperar ahí.
+    Acechar,
     // De combate, solo en el perfil táctico.
     Juntos,
     Cargar,
     Perseguir,
     AlCaido,
     PorElJefe,
+    /// Trabados cuerpo a cuerpo: cada uno pelea donde está y aprovecha lo
+    /// que encuentra. Quien quedó libre va adonde más rinde.
+    Pelear,
     /// Con el cautivo liberado y rivales cerca: rodearlo y sacarlo.
     Escoltar,
     // Forzado por el quiebre de los defensores.
@@ -35,6 +43,7 @@ impl TipoComportamiento {
                 | Self::Perseguir
                 | Self::AlCaido
                 | Self::PorElJefe
+                | Self::Pelear
                 | Self::Escoltar
         )
     }
@@ -67,6 +76,23 @@ pub enum Papel {
         casilla: Posicion,
     },
     Huida,
+    /// Pelea trabada: golpea al rival a mano que más rinde; si no tiene
+    /// ninguno, va a la casilla de ataque que más rinde.
+    Pelea,
+    /// Guardia que sigue su rutina de vigilancia.
+    Vigia,
+    /// Guardia que sabe del grupo y va hacia un compañero que no sabe,
+    /// hasta que lo oiga gritar.
+    Avisar(IdFicha),
+    /// Emboscando: su lugar junto al mirador, al que llega sin ser visto y
+    /// donde espera.
+    Apostado(Posicion),
+    /// Escabulléndose: hacia una casilla junto a `blanco` sin ser visto, para
+    /// atacarlo al llegar.
+    Acecho {
+        blanco: IdFicha,
+        casilla: Posicion,
+    },
     /// Junto al rescatado (o a quien lo carga), camino de la salida. Si en el
     /// pulso anterior lo golpearon sin que devolviera, `devolver`.
     Escolta {
@@ -120,18 +146,13 @@ impl Encuentro {
                 .indice_objetivo()
                 .is_some_and(|j| self.ficha_observable(&self.fichas[j]))
     }
-    /// Plan de misión en retirada o en condición de salida. Si el jugador
-    /// ordenó abrirse paso, la salida espera a que termine la pelea.
-    pub(super) fn plan_en_salida(&self, plan: &PlanLocal) -> bool {
-        plan.tipo != TipoPlan::Oposicion
-            && (plan.proposito == PropositoPlan::Retirarse
-                || (self.condicion_salida() && !self.abrirse_paso))
-    }
     /// Comportamiento genérico que corresponde al plan en este momento.
     pub(super) fn tipo_generico(&self, plan: &PlanLocal) -> TipoComportamiento {
-        if self.plan_en_salida(plan) {
+        if plan.tipo.evacua() {
             TipoComportamiento::Evacuar
-        } else if plan.tipo == TipoPlan::Oposicion {
+        } else if plan.tipo == TipoPlan::Vigilar {
+            TipoComportamiento::Vigilar
+        } else if !plan.tipo.del_grupo() {
             TipoComportamiento::Combatir
         } else if !self.objetivo_conocido() {
             TipoComportamiento::Explorar
@@ -146,8 +167,13 @@ impl Encuentro {
     }
     /// Papel genérico de una ficha en el plan, sin la asignación de portadores.
     pub(super) fn papel_generico(&self, plan: &PlanLocal, f: &Ficha) -> Papel {
-        if self.plan_en_salida(plan) {
+        if plan.tipo.evacua() {
             Papel::Evacuado
+        } else if plan.tipo == TipoPlan::Vigilar
+            && self.vigia(f.id).is_some()
+            && !self.enterado(f.id)
+        {
+            Papel::Vigia
         } else if !f.aliado {
             Papel::Combatiente
         } else if !self.objetivo_conocido() {
@@ -179,7 +205,7 @@ impl Encuentro {
     }
 
     #[cfg(test)]
-    pub(super) fn elegir(&self, i: usize) -> Intento {
+    pub(super) fn intento_de(&self, i: usize) -> Intento {
         self.elegir_con(i, &Mapas::nuevo(self))
     }
     pub(super) fn elegir_con(&self, i: usize, mapas: &Mapas) -> Intento {
@@ -198,8 +224,8 @@ impl Encuentro {
                 EstadoPuerta::Cerrada => Intento::Cerrar(*puerta),
             };
         }
-        if let Some(intento) = self.intento_vigia(i) {
-            return intento;
+        if papel == Papel::Vigia {
+            return self.intento_vigia(i).unwrap_or(Intento::Esperar);
         }
         let rutas = std::cell::OnceCell::new();
         let siguiente = |meta, adyacente| {
@@ -262,6 +288,26 @@ impl Encuentro {
                 self.comportamiento_evacuar(i, &siguiente)
             }
             Papel::Espera => Intento::Esperar,
+            Papel::Avisar(c) => self
+                .ficha(c)
+                .and_then(|c| siguiente(c.posicion, true))
+                .map(Intento::Mover)
+                .unwrap_or(Intento::Esperar),
+            Papel::Apostado(q) if f.posicion == q => Intento::Esperar,
+            Papel::Apostado(q) => siguiente(q, false)
+                .map(Intento::Mover)
+                .unwrap_or(Intento::Esperar),
+            Papel::Acecho { blanco, casilla } => {
+                let a_mano = self.fichas.iter().position(|b| {
+                    b.id == blanco && b.puede_actuar() && self.contacto(f.posicion, b.posicion)
+                });
+                match a_mano {
+                    Some(j) => Intento::Atacar(j),
+                    None => siguiente(casilla, false)
+                        .map(Intento::Mover)
+                        .unwrap_or(Intento::Esperar),
+                }
+            }
             Papel::Recuperador => self.comportamiento_recuperar(i, &siguiente),
             Papel::Explorador => {
                 if let Some(intento) = self.comportamiento_explorar(i, &siguiente) {
@@ -289,10 +335,10 @@ impl Encuentro {
         self.fichas.iter().any(|c| c.transportado_por == Some(id))
     }
     /// Ataca al primer rival capaz en contacto, si existe. Quien carga a
-    /// alguien no puede atacar.
+    /// alguien no puede atacar, y quien todavía no pelea no busca pelea.
     pub(super) fn atacar_en_contacto(&self, i: usize) -> Option<Intento> {
         let f = &self.fichas[i];
-        if self.cargando(f.id) {
+        if self.cargando(f.id) || !self.peleando(f) {
             return None;
         }
         self.fichas.iter().enumerate().find_map(|(j, e)| {
@@ -337,12 +383,7 @@ impl Encuentro {
         if let Some(p) = siguiente(self.entrada, false) {
             return Intento::Mover(p);
         }
-        if let Some(j) = self.fichas.iter().enumerate().find_map(|(j, e)| {
-            (!e.aliado && e.puede_actuar() && self.contacto(f.posicion, e.posicion)).then_some(j)
-        }) {
-            return Intento::Atacar(j);
-        }
-        Intento::Esperar
+        self.atacar_en_contacto(i).unwrap_or(Intento::Esperar)
     }
     fn comportamiento_explorar(
         &self,
@@ -439,10 +480,8 @@ impl Encuentro {
                 Intento::Liberar
             };
         }
-        if let Some(j) = self.fichas.iter().enumerate().find_map(|(j, e)| {
-            (!e.aliado && e.puede_actuar() && self.contacto(f.posicion, e.posicion)).then_some(j)
-        }) {
-            return Intento::Atacar(j);
+        if let Some(golpe) = self.atacar_en_contacto(i) {
+            return golpe;
         }
         siguiente(posicion, true)
             .map(Intento::Mover)

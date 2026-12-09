@@ -32,6 +32,8 @@ pub enum Traza {
         /// Compañeros del blanco que también tocan al atacante.
         apoyo: i16,
         reaccion: bool,
+        /// El blanco no se había enterado: no se defendió.
+        desprevenido: bool,
         resultado: &'static str,
     },
     Temple {

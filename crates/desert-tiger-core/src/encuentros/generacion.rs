@@ -435,28 +435,22 @@ impl Encuentro {
         } else {
             PropositoPlan::Recuperar
         };
-        let mut planes = vec![PlanLocal {
-            tipo: if objetivo.is_some() {
-                TipoPlan::IncursionAtacar
-            } else {
-                TipoPlan::IncursionRobar
-            },
-            id: IdPlan(0),
-            proposito,
-            prioridad: 10,
-            participantes: fichas.iter().filter(|f| f.aliado).map(|f| f.id).collect(),
-            estado: EstadoPlan::Activo,
-            bloqueo: None,
-        }];
-        planes.push(PlanLocal {
-            tipo: TipoPlan::Oposicion,
-            id: IdPlan(2),
-            proposito: PropositoPlan::Atacar,
-            prioridad: 10,
-            participantes: fichas.iter().filter(|f| !f.aliado).map(|f| f.id).collect(),
-            estado: EstadoPlan::Activo,
-            bloqueo: None,
-        });
+        // Sin guardias apostados, el grupo entra abiertamente; `apostar`
+        // cambia a infiltración y vigilancia si los hay.
+        let planes = vec![
+            PlanLocal::inicial(
+                IdPlan(0),
+                TipoPlan::Asaltar,
+                proposito,
+                fichas.iter().filter(|f| f.aliado).map(|f| f.id).collect(),
+            ),
+            PlanLocal::inicial(
+                IdPlan(2),
+                TipoPlan::Defender,
+                PropositoPlan::Atacar,
+                fichas.iter().filter(|f| !f.aliado).map(|f| f.id).collect(),
+            ),
+        ];
         let mut encuentro = Self {
             lugar: mundo.ubicacion_grupo(),
             botin: None,
@@ -505,7 +499,6 @@ impl Encuentro {
             fichas,
             entrada: Posicion { z: 1, x: 2, y: 8 },
             pulso: 0,
-            retirando: false,
             descubierta: !matches!(escenario, Escenario::Recinto | Escenario::Palacio),
             espacios_descubiertos: if matches!(escenario, Escenario::Recinto | Escenario::Palacio) {
                 BTreeSet::from([IdEspacio(0)])
@@ -518,13 +511,13 @@ impl Encuentro {
             traza: vec![],
             alerta: BTreeSet::new(),
             movimientos: BTreeMap::new(),
-            orden_carga: false,
-            abrirse_paso: false,
             medicion: Default::default(),
             desenlace: None,
             capturas: BTreeMap::new(),
             resultado: None,
             decision_evacuacion: Vec::new(),
+            oportunidad: None,
+            sucesos_pendientes: Vec::new(),
             abandonados_confirmados: BTreeSet::new(),
             evacuados: BTreeMap::new(),
             prioridad,
@@ -536,6 +529,9 @@ impl Encuentro {
             caida_reciente: BTreeSet::new(),
             vigias: BTreeMap::new(),
             alarma: false,
+            enterados: BTreeSet::new(),
+            vistas: None,
+            ubicados: BTreeMap::new(),
             vigilancia_prevista: vec![],
         };
         encuentro
