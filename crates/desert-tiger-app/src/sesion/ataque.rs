@@ -2360,7 +2360,10 @@ mod pruebas {
         assert_eq!(tiempo, p.resto);
     }
     #[test]
-    fn ataque_sesion_episodio_completo_sin_guion_de_resultado() {
+    fn ataque_sesion_episodio_completo_avanza_y_termina() {
+        // El combate se juega de verdad: ganar o perder depende del azar y
+        // del balance, que va a seguir cambiando. Lo que se exige es que
+        // avance sin trabarse, termine y el cierre devuelva la partida.
         let (mut p, objetivo) = partida();
         p.procesar(IntencionFrontend::ComenzarAtaque { objetivo })
             .unwrap();
@@ -2374,12 +2377,9 @@ mod pruebas {
             avanzar(&mut p);
         }
         assert!(matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado));
-        assert_eq!(
-            p.ataque.as_ref().unwrap().motor.desenlace,
-            Some(Desenlace::Exito)
-        );
+        assert!(p.ataque.as_ref().unwrap().motor.desenlace.is_some());
         cierre(&mut p);
-        assert!(matches!(p.vista(), VistaSesion::Disponible(_)));
+        assert!(!matches!(p.vista(), VistaSesion::Encuentro(_)));
     }
     #[test]
     fn ataque_sesion_captura_persistente_y_rechazo_viaje() {
@@ -2491,6 +2491,7 @@ mod pruebas {
             Some(Desenlace::Exito)
         );
         cierre(&mut p);
+        assert!(matches!(p.vista(), VistaSesion::Disponible(_)));
         assert!(
             p.mundo
                 .actor(objetivo)
