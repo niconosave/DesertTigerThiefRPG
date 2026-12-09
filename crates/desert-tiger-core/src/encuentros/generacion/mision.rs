@@ -43,6 +43,54 @@ pub(super) fn gobernante(mundo: &Mundo, lugar: IdLugar) -> Option<IdActor> {
         .min()
 }
 
+/// Misiones que el mundo admite en el lugar del grupo, ordenadas (contrato
+/// 15, 4.1). Las condiciones del jugador (estar cautivo, en un colectivo,
+/// incapacitado) las mira la app.
+pub fn misiones_posibles(mundo: &Mundo, grupo: &[IdActor]) -> Vec<Mision> {
+    let lugar = mundo.ubicacion_grupo();
+    let cautivo = |a: IdActor| {
+        [TipoRelacion::PrisioneroDe, TipoRelacion::EsclavoDe]
+            .into_iter()
+            .flat_map(|tipo| relaciones(mundo, ExtremoRelacion::Actor(a), tipo))
+            .any(|r| r.origen() == ExtremoRelacion::Actor(a))
+    };
+    let prisionero = |a: IdActor| {
+        relaciones(mundo, ExtremoRelacion::Actor(a), TipoRelacion::PrisioneroDe)
+            .any(|r| r.origen() == ExtremoRelacion::Actor(a))
+    };
+    let mut misiones: Vec<Mision> = vec![];
+    for a in mundo.actores_en_lugar(lugar).into_iter().flatten() {
+        if grupo.contains(&a.id()) || a.caracteristicas().any(|c| c.como_str() == "muerto") {
+            continue;
+        }
+        // A un prisionero se lo rescata, no se lo ataca.
+        if prisionero(a.id()) {
+            misiones.push(Mision::Rescatar(a.id()));
+            continue;
+        }
+        misiones.push(Mision::Matar(a.id()));
+        if cautivo(a.id()) {
+            misiones.push(Mision::Rescatar(a.id()));
+        }
+    }
+    for o in mundo.objetos() {
+        let id = o.id();
+        let llevado_por_el_grupo = matches!(
+            mundo.destino_ubicacion(ExtremoRelacion::Objeto(id)),
+            Some(ExtremoRelacion::Actor(a)) if grupo.contains(&a)
+        );
+        if mundo.ubicacion_objeto(id) == Some(lugar)
+            && o.caracteristicas()
+                .any(|c| c.como_str() == super::vocabulario::TESORO)
+            && !llevado_por_el_grupo
+        {
+            misiones.push(Mision::Robar(id));
+        }
+    }
+    misiones.sort();
+    misiones
+}
+
 /// Quien defiende la misión y manda a los suyos.
 pub fn responsable(mundo: &Mundo, situacion: &SituacionMision) -> Option<IdActor> {
     match situacion.mision {

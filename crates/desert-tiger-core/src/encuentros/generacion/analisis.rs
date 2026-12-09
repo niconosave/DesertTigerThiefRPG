@@ -16,6 +16,8 @@ pub(super) struct Analisis {
     pub pasos: Vec<PasoTactico>,
     /// Puestos en orden de prioridad; el primero es el del jefe.
     pub puestos: Vec<Puesto>,
+    /// Donde espera el jefe: el lugar de honor.
+    pub lugar_jefe: Posicion,
     /// Dónde va el tesoro o el cautivo.
     pub lugar_resguardado: Posicion,
 }
@@ -318,6 +320,7 @@ impl Encuentro {
         Ok(Analisis {
             pasos,
             puestos,
+            lugar_jefe,
             lugar_resguardado,
         })
     }

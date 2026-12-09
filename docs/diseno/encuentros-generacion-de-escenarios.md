@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Acordado con el usuario; las recetas de la sección 4 están pendientes de su revisión |
-| Versión | 0.3 |
+| Estado | Acordado con el usuario; palacio y campamento revisados (2026-12-09) |
+| Versión | 0.4 |
 | Fecha | 2026-12-09 |
 | Alcance | Cómo se elige, construye y puebla el escenario de un encuentro a partir del mundo |
 | Técnica | [Contrato 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) y [hoja de ruta](../planes/generacion-de-escenarios.md) |
@@ -218,7 +218,9 @@ que se alegra del ataque.
 robots. Quien tiene la característica `disciplinado` (soldados, la guardia de
 un palacio) cuida su puesto y cumple su ronda. Quien no la tiene (los
 bandidos de un campamento) deambula, se distrae y mira para otro lado: su
-rutina varía y deja huecos. Esos huecos son las oportunidades que el grupo
+rutina varía y deja huecos. Esos guardias están ahí horas seguidas, así que
+la distracción dura un buen rato: mira hacia otro lado de 5 a 8 pulsos, o se
+aparta de su puesto un buen rato y después vuelve. Esos huecos son las oportunidades que el grupo
 espera antes de decidir que no hay paso oculto (contrato 14, «Sin paso
 oculto»). Con disciplina, una vuelta de la ronda alcanza para saberlo; sin
 ella, puede convenir esperar más.
@@ -263,11 +265,12 @@ partida.
 
 ## 4. Las recetas de cada tipo
 
-> Pendiente de revisión del usuario. El usuario delegó este diseño y puede
-> pedir cambios sobre cualquiera de estas formas.
+> El usuario revisó el palacio y el campamento el 2026-12-09. Las formas de
+> los terrenos siguen como se propusieron y se revisan jugándolas al terminar
+> cada plan.
 
 Las recetas buscan ser **reconocibles y variables**. Cada tipo tiene una
-estructura fija (un palacio siempre tiene salas encadenadas), y la semilla
+estructura fija (un palacio siempre tiene su patio y su sala de honor), y la semilla
 varía el resto: tamaños, cantidades, posición de los accesos y orientación.
 La entrada del grupo puede quedar en cualquier borde.
 
@@ -290,30 +293,54 @@ baja.
 ### 4.2 Asentamientos
 
 **Palacio.** Va dentro de las calles: el grupo entra por la calle y el palacio
-ocupa el lado opuesto.
+ocupa el lado opuesto. Revisado por el usuario el 2026-12-09.
 
-- Un edificio con muro exterior y **dos a cuatro salas** encadenadas. La
-  primera es la de acceso; la última es la sala de honor, con el lugar del
-  jefe y, si hay robo, el tesoro.
-- Una **puerta principal**, con puerta, y un **acceso de servicio** por otro
-  lado.
-- Entre salas, aberturas o puertas, a veces más de una: así hay rodeos.
-- **Columnas** en las salas grandes, que tapan la vista.
-- A veces, una **galería elevada** con escalera en la sala de honor. Reemplaza
-  al escenario de dos alturas: las dos alturas pasan a ser una variante del
-  palacio.
+- Un edificio con muro exterior alrededor de un **patio abierto**. El patio es
+  el centro del palacio y un lugar **expuesto**: desde él se ve casi todo, y
+  quien quiere llegar a la sala de honor tiene que cruzarlo o rodearlo.
+- Alrededor del patio, las **alas**: salas de un lado y del otro, con
+  **galerías de columnas** que dan al patio. Las columnas tapan a medias, así
+  que rodear el patio por la galería es más lento pero menos visto que
+  cruzarlo.
+- La **sala de honor**, del lado del patio opuesto a la puerta principal, con
+  el lugar del jefe. Llegan a ella **varios caminos**: de frente por el patio,
+  por cada ala y por el piso de arriba.
+- **Varias direcciones para entrar**, cada una por otro lado del palacio:
+  - la **puerta principal**, con puerta, hacia la calle por donde llega el
+    grupo;
+  - un **acceso de servicio**, con puerta, en un costado, que da a un ala
+    (las cocinas, los depósitos);
+  - la **alcantarilla**: una reja en la calle baja a un canal que corre por
+    debajo y sube al subsuelo del palacio.
+- **Tres niveles**:
+  - la **planta baja**, con el patio, las alas y la sala de honor;
+  - un **primer piso** sobre las alas, al que se sube por escaleras desde
+    las alas, y que baja a la sala de honor por otra escalera o da a una
+    galería sobre ella;
+  - un **subsuelo**, debajo de un ala, con el **calabozo** (donde se tiene
+    a los prisioneros) y la salida de la alcantarilla. Se sube a la planta
+    baja por una escalera.
+- El **tesoro** se guarda en una cámara apartada: junto a la sala de honor
+  o en el primer piso.
+- La semilla varía de qué lado quedan el servicio y la alcantarilla, cuántas
+  salas tiene cada ala, el tamaño del patio, qué ala tiene el primer piso y
+  dónde está la cámara del tesoro.
+- **Preparado para más adelante**: el muro exterior y las fachadas del
+  primer piso son donde se va a poder **escalar** y **entrar por ventanas**
+  cuando existan esas reglas. Hasta entonces no hay ventanas ni se trepa.
 
-Un palacio **no es un pasillo**: las salas no van todas en fila de la entrada
-al fondo. Se ramifican, el acceso de servicio da a otra sala y hay más de un
-camino hasta la de honor.
+Un palacio **no es un pasillo**: las salas no van en fila de la entrada al
+fondo, y cada entrada abre caminos distintos hasta la sala de honor.
 
-**Campamento.** Va en cualquier terreno que no sea calles. Es **abierto**: se
-llega desde varios lados, no solo de izquierda a derecha. La entrada del
-grupo varía y el mapa puede ser más grande que el resto.
+**Campamento.** Va en cualquier terreno que no sea calles. Revisado por el
+usuario el 2026-12-09.
 
-- Una **barrera** que rodea el campamento y se cruza por **uno a tres pasos**:
-  un barranco en la ladera, una empalizada en el descampado, maleza en el
-  bosque, el agua en la costa, la ribera y el pantano.
+- Está **en el centro** de un mapa más grande que el resto (cerca de
+  48 × 30), y el terreno lo rodea por todos lados. La entrada del grupo puede
+  quedar en cualquier borde: se llega desde varios lados.
+- Una **barrera** que rodea el campamento y se cruza por **dos o tres
+  pasos**: un barranco en la ladera, maleza en el bosque, empalizada en el
+  resto de los terrenos secos, el agua en la costa, la ribera y el pantano.
 - Adentro, **tiendas** y una **fogata**, que es el lugar de honor.
 - Un **corral** apartado de la fogata, donde se tiene a los prisioneros.
 
@@ -323,7 +350,8 @@ entrada, en un lugar que elige el análisis: un claro, una roca alta.
 ### 4.3 Tamaño
 
 Cada receta elige el tamaño entre un mínimo y un máximo, con la semilla del
-lugar. Hoy todo mide 31 × 17; deja de ser obligatorio.
+lugar. Hoy todo mide 31 × 17; deja de ser obligatorio. El campamento usa
+mapas más grandes (cerca de 48 × 30) y la terminal los recorre con su cámara.
 
 El escenario no depende de la misión ni de quién está: un palacio tiene
 siempre su sala de honor, su lugar para el tesoro y su lugar para prisioneros,
@@ -379,14 +407,15 @@ Quedan previstos, pero no se hacen ahora:
   alternativo al espacio del blanco»), nunca como coordenadas.
 - **Personajes genéricos** sin nombre, como guardias de relleno. Se sumarían a
   la deducción de participantes.
-- Pisos y techos en las casas de las calles, saltos y escalada.
+- Pisos y techos en las casas de las calles, saltos, escalada y ventanas. El
+  palacio tiene pisos, pero se entra solo por sus puertas y su alcantarilla.
 
 ## 7. Decisiones a revisar
 
 Tomadas para poder avanzar; el usuario puede cambiarlas:
 
 - Un sirviente está presente **la mitad de las veces**.
-- Las formas de la sección 4.
+- Las formas de los terrenos (sección 4.1).
 
 ## 8. Riesgos
 

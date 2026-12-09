@@ -4,8 +4,8 @@ use crate::encuentro::{
 };
 use desert_tiger_core::azar::{huella, mezclar};
 use desert_tiger_core::encuentros::{
-    Asentamiento, Celda, Desenlace, Encuentro, Mision, ResultadoFicha, SituacionMision, Suceso,
-    Terreno, TipoEscenario, responsable,
+    Asentamiento, Celda, ClaseDistraccion, Desenlace, Encuentro, Mision, ResultadoFicha,
+    SituacionMision, Suceso, Terreno, TipoEscenario, misiones_posibles, responsable,
 };
 use desert_tiger_core::{Caracteristica, ExtremoRelacion, OperacionMundo, TipoRelacion};
 /// Textos de presentación del escenario por terreno y asentamiento: el del
@@ -108,38 +108,20 @@ pub(super) fn cautivo(m: &Mundo, a: IdActor) -> bool {
         .iter()
         .any(|r| r.tipo() == TipoRelacion::PrisioneroDe && r.origen() == ExtremoRelacion::Actor(a))
 }
-pub(super) fn objetivos(m: &Mundo, c: &ContenidoValidado) -> Vec<ObjetivoAtaque> {
-    if m.colectivo_de(m.actor_jugador()).is_some()
-        || cautivo(m, m.actor_jugador())
-        || m.actor(m.actor_jugador()).is_none_or(|a| {
-            a.caracteristicas()
-                .any(|c| matches!(c.como_str(), "muerto" | "incapacitado"))
-        })
-    {
-        return vec![];
-    }
-    c.encuentros()
-        .into_iter()
-        .flat_map(|c| &c.objetivos)
-        .filter_map(|o| {
-            let actor = c.claves().actor_por_clave(&o.actor)?;
-            if actor == m.actor_jugador()
-                || m.grupo().contiene(actor)
-                || m.ubicacion_actor(actor) != Some(m.ubicacion_grupo())
-                || m.actor(actor)?
-                    .caracteristicas()
-                    .any(|v| v.como_str() == "muerto")
-            {
-                return None;
-            }
-            Some(ObjetivoAtaque {
-                actor,
-                nombre: c.presentacion().actor(actor)?.nombre().to_owned(),
-            })
+/// El jugador y los integrantes vivos del grupo, en ese orden.
+fn grupo_de_ataque(m: &Mundo) -> Vec<IdActor> {
+    std::iter::once(m.actor_jugador())
+        .chain(m.grupo().integrantes().iter().copied())
+        .filter(|&id| {
+            m.actor(id)
+                .is_some_and(|a| !a.caracteristicas().any(|c| c.como_str() == "muerto"))
         })
         .collect()
 }
-pub(super) fn objetivos_rescate(m: &Mundo, c: &ContenidoValidado) -> Vec<ObjetivoAtaque> {
+/// Lo que el mundo admite en el lugar del grupo, si el jugador puede atacar:
+/// no está en un colectivo ni cautivo, muerto o incapacitado (contrato 15,
+/// 4.11).
+fn misiones(m: &Mundo) -> Vec<Mision> {
     if m.colectivo_de(m.actor_jugador()).is_some()
         || cautivo(m, m.actor_jugador())
         || m.actor(m.actor_jugador()).is_none_or(|a| {
@@ -149,34 +131,35 @@ pub(super) fn objetivos_rescate(m: &Mundo, c: &ContenidoValidado) -> Vec<Objetiv
     {
         return vec![];
     }
-    c.encuentros()
+    misiones_posibles(m, &grupo_de_ataque(m))
+}
+pub(super) fn objetivos(m: &Mundo, c: &ContenidoValidado) -> Vec<ObjetivoAtaque> {
+    misiones(m)
         .into_iter()
-        .flat_map(|c| &c.rescates)
-        .filter_map(|r| {
-            let actor = c.claves().actor_por_clave(&r.actor)?;
-            let captor = c.claves().actor_por_clave(&r.captor)?;
-            let relaciones = m
-                .relaciones()
-                .iter()
-                .filter(|r| {
-                    r.tipo() == TipoRelacion::PrisioneroDe
-                        && r.origen() == ExtremoRelacion::Actor(actor)
-                })
-                .collect::<Vec<_>>();
-            if m.grupo().contiene(actor)
-                || actor == m.actor_jugador()
-                || m.colectivo_de(actor).is_some()
-                || m.grupo().contiene(captor)
-                || captor == m.actor_jugador()
-                || m.ubicacion_actor(actor) != Some(m.ubicacion_grupo())
-                || m.actor(actor)?
-                    .caracteristicas()
-                    .any(|c| c.como_str() == "muerto")
-                || relaciones.len() != 1
-                || relaciones[0].destino() != ExtremoRelacion::Actor(captor)
-            {
+        .filter_map(|mision| match mision {
+            Mision::Matar(actor) => Some(ObjetivoAtaque {
+                actor,
+                nombre: c.presentacion().actor(actor)?.nombre().to_owned(),
+            }),
+            _ => None,
+        })
+        .collect()
+}
+/// Los cautivos que se pueden rescatar: quien los tiene no es del grupo.
+pub(super) fn objetivos_rescate(m: &Mundo, c: &ContenidoValidado) -> Vec<ObjetivoAtaque> {
+    let grupo = grupo_de_ataque(m);
+    misiones(m)
+        .into_iter()
+        .filter_map(|mision| {
+            let Mision::Rescatar(actor) = mision else {
                 return None;
-            }
+            };
+            let situacion = SituacionMision {
+                lugar: m.ubicacion_grupo(),
+                grupo: grupo.clone(),
+                mision,
+            };
+            responsable(m, &situacion).filter(|captor| !grupo.contains(captor))?;
             Some(ObjetivoAtaque {
                 actor,
                 nombre: c.presentacion().actor(actor)?.nombre().into(),
@@ -185,43 +168,14 @@ pub(super) fn objetivos_rescate(m: &Mundo, c: &ContenidoValidado) -> Vec<Objetiv
         .collect()
 }
 pub(super) fn objetivos_objeto(m: &Mundo, c: &ContenidoValidado) -> Vec<crate::ObjetivoObjeto> {
-    if m.colectivo_de(m.actor_jugador()).is_some()
-        || cautivo(m, m.actor_jugador())
-        || m.actor(m.actor_jugador()).is_none_or(|a| {
-            a.caracteristicas()
-                .any(|c| matches!(c.como_str(), "muerto" | "incapacitado"))
-        })
-    {
-        return vec![];
-    }
-    c.encuentros()
+    misiones(m)
         .into_iter()
-        .flat_map(|cfg| &cfg.recuperaciones)
-        .filter_map(|r| {
-            let objeto = c.claves().objeto_por_clave(&r.objeto)?;
-            if m.ubicacion_objeto(objeto) != Some(m.ubicacion_grupo()) {
-                return None;
-            }
-            if let Some(ExtremoRelacion::Actor(a)) =
-                m.destino_ubicacion(ExtremoRelacion::Objeto(objeto))
-                && (a == m.actor_jugador() || m.grupo().contiene(a))
-            {
-                return None;
-            }
-            if let Some(ExtremoRelacion::Actor(a)) =
-                m.destino_ubicacion(ExtremoRelacion::Objeto(objeto))
-                && c.claves().actor_por_clave(&r.custodio) != Some(a)
-                && !r
-                    .defensores
-                    .iter()
-                    .any(|d| c.claves().actor_por_clave(d) == Some(a))
-            {
-                return None;
-            }
-            Some(crate::ObjetivoObjeto {
+        .filter_map(|mision| match mision {
+            Mision::Robar(objeto) => Some(crate::ObjetivoObjeto {
                 objeto,
                 nombre: c.presentacion().objeto(objeto)?.nombre.clone(),
-            })
+            }),
+            _ => None,
         })
         .collect()
 }
@@ -539,6 +493,7 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
             salio: f.salio,
             transportado: f.transportado_por.is_some(),
             postura: super::encuadre::postura(m, f),
+            distraido: !m.enterado(f.id) && m.vigia(f.id).is_some_and(|v| v.distraido()),
             voz: voz(mundo, f.actor),
         })
         .collect();
@@ -586,6 +541,17 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
                 let g = m.ficha(*guardia)?;
                 m.ficha_observable(g)
                     .then(|| format!("{} oye algo y va a mirar.", nombre(g.actor)))
+            }
+            Suceso::Distraccion { guardia, clase } => {
+                let g = m.ficha(*guardia)?;
+                m.ficha_observable(g).then(|| match clase {
+                    ClaseDistraccion::Mira => {
+                        format!("{} se distrae y mira para otro lado.", nombre(g.actor))
+                    }
+                    ClaseDistraccion::SeAparta => {
+                        format!("{} se aparta de su puesto un rato.", nombre(g.actor))
+                    }
+                })
             }
             Suceso::Alarma { guardia, intruso } => Some(format!(
                 "{} descubre a {}.",
@@ -764,69 +730,7 @@ impl Partida {
         objetivo: ExtremoRelacion,
         rescate: bool,
     ) -> Result<(), ErrorIntencion> {
-        let grupo = std::iter::once(self.mundo.actor_jugador())
-            .chain(self.mundo.grupo().integrantes().iter().copied())
-            .filter(|&id| {
-                self.mundo
-                    .actor(id)
-                    .is_some_and(|a| !a.caracteristicas().any(|c| c.como_str() == "muerto"))
-            })
-            .collect::<Vec<_>>();
-        let config = self
-            .contenido
-            .encuentros()
-            .ok_or(ErrorIntencion::FaseIncompatible)?;
-        let claves_defensa = if let ExtremoRelacion::Objeto(o) = objetivo {
-            let r = config
-                .recuperaciones
-                .iter()
-                .find(|r| self.contenido.claves().objeto_por_clave(&r.objeto) == Some(o))
-                .ok_or(ErrorIntencion::FaseIncompatible)?;
-            std::iter::once(&r.custodio)
-                .chain(&r.defensores)
-                .collect::<Vec<_>>()
-        } else if rescate {
-            let r = config
-                .rescates
-                .iter()
-                .find(|r| {
-                    self.contenido
-                        .claves()
-                        .actor_por_clave(&r.actor)
-                        .map(ExtremoRelacion::Actor)
-                        == Some(objetivo)
-                })
-                .ok_or(ErrorIntencion::FaseIncompatible)?;
-            std::iter::once(&r.captor)
-                .chain(&r.defensores)
-                .collect::<Vec<_>>()
-        } else {
-            let r = config
-                .objetivos
-                .iter()
-                .find(|r| {
-                    self.contenido
-                        .claves()
-                        .actor_por_clave(&r.actor)
-                        .map(ExtremoRelacion::Actor)
-                        == Some(objetivo)
-                })
-                .ok_or(ErrorIntencion::FaseIncompatible)?;
-            r.defensores.iter().collect::<Vec<_>>()
-        };
-        let defensores = claves_defensa
-            .into_iter()
-            .filter_map(|k| self.contenido.claves().actor_por_clave(k))
-            .filter(|&a| {
-                ExtremoRelacion::Actor(a) != objetivo
-                    && !grupo.contains(&a)
-                    && self.mundo.ubicacion_actor(a) == Some(self.mundo.ubicacion_grupo())
-                    && self
-                        .mundo
-                        .actor(a)
-                        .is_some_and(|a| !a.caracteristicas().any(|c| c.como_str() == "muerto"))
-            })
-            .collect::<Vec<_>>();
+        let grupo = grupo_de_ataque(&self.mundo);
         let seed = self
             .azar
             .elegir_indice(NonZeroUsize::new(u32::MAX as usize).unwrap())
@@ -854,7 +758,6 @@ impl Partida {
             &self.mundo,
             &situacion,
             semilla_lugar,
-            &defensores,
             &mut AzarChaCha(azar.clone()),
         )
         .map_err(|_| ErrorIntencion::AccionRechazada(RechazoAccion::DestinoInvalido))?;
@@ -1059,6 +962,11 @@ impl Partida {
         }
         if let Some(mut pendiente) = nuevo.pendiente.take() {
             pendiente.paso = nuevo.secuencia;
+            // Desde ahora la sangre está en el piso: el estado del ataque es
+            // lo que se ve, también si la vista se vuelve a armar (después de
+            // un evento, por ejemplo).
+            nuevo.manchas = pendiente.manchas.clone();
+            nuevo.efectos = pendiente.efectos.clone();
             self.vista = VistaSesion::Encuentro(pendiente);
             self.ataque = Some(nuevo);
             if let Err(e) = self.publicar_frontera_encuentro() {
@@ -1201,7 +1109,14 @@ impl Partida {
         };
         let mut movimiento = vista(&nuevo, &self.contenido, &self.mundo);
         let mut impacto = movimiento.clone();
-        if !movimiento.detalle.is_empty() {
+        // Si el encuentro termina con heridas, no hay pulso siguiente que deje
+        // la sangre en el piso: el cuadro final va después del impacto.
+        let ultima_sangre = movimiento.finalizado
+            && movimiento
+                .efectos
+                .iter()
+                .any(|e| matches!(e.clase, crate::encuentro::ClaseEfecto::Herida { .. }));
+        if !movimiento.detalle.is_empty() || ultima_sangre {
             // La reacción/ataque se ve en el origen; después se muestra el movimiento colectivo.
             for (f, _) in nuevo
                 .motor
@@ -1252,11 +1167,14 @@ mod pruebas {
     fn partida() -> (Partida, IdActor) {
         partida_con_semilla(42)
     }
+    fn contenido_base() -> std::path::PathBuf {
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content/base")
+    }
     fn partida_con_semilla(semilla: u64) -> (Partida, IdActor) {
-        let c = crate::cargar_contenido(
-            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
-        )
-        .unwrap();
+        partida_desde(&contenido_base(), semilla)
+    }
+    fn partida_desde(raiz: &std::path::Path, semilla: u64) -> (Partida, IdActor) {
+        let c = crate::cargar_contenido(raiz).unwrap();
         let objetivo = c.claves().actor_por_clave("miraz").unwrap();
         let mut p = Partida::nueva(
             &c,
@@ -1849,6 +1767,82 @@ mod pruebas {
         );
     }
     #[test]
+    fn rescatar_a_rima_la_libera_de_zahrim() {
+        // Rima es esclava de Zahrim, no prisionera: el rescate la libera
+        // igual. Un compañero cae, como en la partida que encontró el error.
+        let (mut p, _) = partida();
+        let claves = p.contenido.claves();
+        let (rima, zahrim) = (
+            claves.actor_por_clave("rima").unwrap(),
+            claves.actor_por_clave("zahrim").unwrap(),
+        );
+        let zarabad = claves.lugar_por_clave("zarabad").unwrap();
+        p.mundo
+            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
+                actor: p.mundo.actor_jugador(),
+                destino: zarabad,
+            }))
+            .unwrap();
+        p.mundo_visible =
+            proyectar_mundo(&p.mundo, &p.mapa, &p.contenido, &p.vision, None).unwrap();
+        p.vista = VistaSesion::Disponible(p.mundo_visible.clone());
+        assert!(
+            objetivos_rescate(&p.mundo, &p.contenido)
+                .iter()
+                .any(|o| o.actor == rima)
+        );
+        p.procesar(IntencionFrontend::ComenzarRescate { objetivo: rima })
+            .unwrap();
+        let motor = &mut p.ataque.as_mut().unwrap().motor;
+        for f in &mut motor.fichas {
+            if !f.aliado {
+                f.golpes = 3;
+            }
+        }
+        let caido = motor
+            .fichas
+            .iter()
+            .position(|f| f.aliado && !f.cautivo && f.actor != p.mundo.actor_jugador())
+            .unwrap();
+        motor.fichas[caido].golpes = 2;
+        for _ in 0..800 {
+            match p.vista() {
+                VistaSesion::Encuentro(v) if v.finalizado => break,
+                VistaSesion::Encuentro(v) if v.decision.is_some() => {
+                    elegir(&mut p, None);
+                }
+                VistaSesion::Encuentro(_) => avanzar(&mut p),
+                otra => panic!("{otra:?}"),
+            }
+        }
+        assert_eq!(
+            p.ataque.as_ref().unwrap().motor.desenlace,
+            Some(Desenlace::Exito)
+        );
+        assert!(p.mundo.grupo().contiene(rima));
+        assert!(
+            p.mundo
+                .relaciones()
+                .iter()
+                .any(|r| r.tipo() == TipoRelacion::LiberadoDe
+                    && r.origen() == ExtremoRelacion::Actor(rima)
+                    && r.destino() == ExtremoRelacion::Actor(zahrim))
+        );
+        let VistaSesion::Encuentro(v) = p.vista() else {
+            panic!()
+        };
+        p.procesar(IntencionFrontend::CerrarEncuentro {
+            id: v.id,
+            paso: v.paso,
+        })
+        .unwrap();
+        assert!(
+            !matches!(p.vista(), VistaSesion::Fatal(_)),
+            "{:?}",
+            p.vista()
+        );
+    }
+    #[test]
     fn rescate_sesion_retirada_guarda_cautiverio_y_guarnicion() {
         let (mut p, _) = partida();
         let objetivo = preparar_rescate(&mut p, false);
@@ -1953,7 +1947,6 @@ mod pruebas {
                 &p.mundo,
                 &situacion,
                 mezclar(p.semilla, huella(clave)),
-                &[],
                 &mut AzarChaCha(ChaCha12Rng::seed_from_u64(sorteos as u64)),
             )
             .unwrap();
@@ -2041,6 +2034,10 @@ mod pruebas {
             let VistaSesion::Encuentro(v) = p.vista() else {
                 panic!()
             };
+            // Lo que cae queda: las manchas nunca se borran. La sangre de un
+            // pulso aparece en la vista siguiente, también en la final.
+            assert!(v.manchas.len() >= manchas);
+            manchas = v.manchas.len();
             if v.finalizado
                 || v.decision
                     .as_ref()
@@ -2068,9 +2065,6 @@ mod pruebas {
                     heridas += 1;
                 }
             }
-            // Lo que cae queda: las manchas nunca se borran.
-            assert!(v.manchas.len() >= manchas);
-            manchas = v.manchas.len();
             if avanzar_o_abandonar(&mut p) {
                 continue;
             }
@@ -2411,9 +2405,176 @@ mod pruebas {
         assert!(p.eventos.encuentro.is_none());
         assert_ne!(p.resto, antes);
     }
+    /// Copia el contenido base a una carpeta temporal nueva.
+    fn copiar_contenido_base(nombre: &str) -> std::path::PathBuf {
+        fn copiar(desde: &std::path::Path, hasta: &std::path::Path) {
+            std::fs::create_dir_all(hasta).unwrap();
+            for entrada in std::fs::read_dir(desde).unwrap() {
+                let entrada = entrada.unwrap();
+                let destino = hasta.join(entrada.file_name());
+                if entrada.file_type().unwrap().is_dir() {
+                    copiar(&entrada.path(), &destino);
+                } else {
+                    std::fs::copy(entrada.path(), destino).unwrap();
+                }
+            }
+        }
+        let raiz = std::env::temp_dir().join(format!("dt-{nombre}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&raiz);
+        copiar(&contenido_base(), &raiz);
+        raiz
+    }
+    #[test]
+    fn un_actor_y_un_tesoro_nuevos_se_atacan_y_roban_sin_tocar_codigo() {
+        // Contrato 15, 8.4 (principio 5 del diseño): solo contenido.
+        let raiz = copiar_contenido_base("actor-y-tesoro-nuevos");
+        std::fs::write(
+            raiz.join("actors/visir_prueba.ron"),
+            r#"(
+    clave: "visir_prueba",
+    nombre: "Visir de prueba",
+    biografia: "Un visir que solo existe en esta prueba.",
+    ubicacion_inicial: EnLugar("nuris"),
+    caracteristicas: [],
+    relaciones: [],
+    retrato: None,
+    politica: Ninguna,
+)"#,
+        )
+        .unwrap();
+        std::fs::write(
+            raiz.join("actors/escolta_prueba.ron"),
+            r#"(
+    clave: "escolta_prueba",
+    nombre: "Escolta de prueba",
+    biografia: "Cuida al visir de prueba.",
+    ubicacion_inicial: EnLugar("nuris"),
+    caracteristicas: ["guerrero"],
+    relaciones: [
+        (tipo: GuardiaDe, destino: Actor("visir_prueba")),
+    ],
+    retrato: None,
+    politica: Ninguna,
+)"#,
+        )
+        .unwrap();
+        std::fs::write(
+            raiz.join("objects/anillo_prueba.ron"),
+            r#"(
+    clave: "anillo_prueba",
+    nombre: "Anillo de prueba",
+    descripcion: "Un anillo que solo existe en esta prueba.",
+    caracteristicas: ["tesoro"],
+    relaciones: [
+        (tipo: GuardadoEn, destino: Lugar("nuris")),
+    ],
+)"#,
+        )
+        .unwrap();
+        let mundo = std::fs::read_to_string(raiz.join("world.ron")).unwrap();
+        let mundo = mundo
+            .replacen(
+                r#"objetos: ["copa_dos_mareas"]"#,
+                r#"objetos: ["copa_dos_mareas", "anillo_prueba"]"#,
+                1,
+            )
+            .replacen(
+                r#""bandido_hazek","#,
+                r#""bandido_hazek", "visir_prueba", "escolta_prueba","#,
+                1,
+            );
+        std::fs::write(raiz.join("world.ron"), mundo).unwrap();
+        let (mut p, _) = partida_desde(&raiz, 42);
+        let _ = std::fs::remove_dir_all(&raiz);
+        let claves = p.contenido.claves();
+        let (visir, escolta) = (
+            claves.actor_por_clave("visir_prueba").unwrap(),
+            claves.actor_por_clave("escolta_prueba").unwrap(),
+        );
+        let anillo = claves.objeto_por_clave("anillo_prueba").unwrap();
+        let nuris = claves.lugar_por_clave("nuris").unwrap();
+        if p.mundo.ubicacion_grupo() != nuris {
+            p.mundo
+                .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
+                    actor: p.mundo.actor_jugador(),
+                    destino: nuris,
+                }))
+                .unwrap();
+        }
+        assert!(
+            objetivos(&p.mundo, &p.contenido)
+                .iter()
+                .any(|o| o.actor == visir)
+        );
+        assert!(
+            objetivos_objeto(&p.mundo, &p.contenido)
+                .iter()
+                .any(|o| o.objeto == anillo)
+        );
+        // Atacarlo arma el escenario con su escolta, deducida de la relación.
+        p.mundo_visible =
+            proyectar_mundo(&p.mundo, &p.mapa, &p.contenido, &p.vision, None).unwrap();
+        p.vista = VistaSesion::Disponible(p.mundo_visible.clone());
+        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: visir })
+            .unwrap();
+        let motor = &p.ataque.as_ref().expect("ataque").motor;
+        for actor in [visir, escolta] {
+            assert!(motor.fichas.iter().any(|f| f.actor == actor && !f.aliado));
+        }
+    }
+    #[test]
+    fn las_misiones_del_contenido_base_salen_del_mundo() {
+        // Contrato 15, 8.4: sin listas escritas a mano.
+        let (mut p, _) = partida();
+        let contenido = p.contenido.clone();
+        let claves = contenido.claves();
+        let ir = |p: &mut Partida, lugar: &str| {
+            let destino = claves.lugar_por_clave(lugar).unwrap();
+            if p.mundo.ubicacion_grupo() == destino {
+                return;
+            }
+            p.mundo
+                .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
+                    actor: p.mundo.actor_jugador(),
+                    destino,
+                }))
+                .unwrap();
+        };
+        let actor = |k| claves.actor_por_clave(k).unwrap();
+        for (lugar, blancos) in [
+            ("nuris", &["miraz"][..]),
+            ("zarabad", &["zahrim"]),
+            ("lomas_de_anir", &["jefe_bandido_kazir"]),
+            ("costa_ambar", &["ogro_gorun"]),
+        ] {
+            ir(&mut p, lugar);
+            let atacables: Vec<IdActor> = objetivos(&p.mundo, &p.contenido)
+                .iter()
+                .map(|o| o.actor)
+                .collect();
+            for b in blancos {
+                assert!(atacables.contains(&actor(b)), "{lugar}: {b}");
+            }
+        }
+        ir(&mut p, "lomas_de_anir");
+        assert!(
+            objetivos_rescate(&p.mundo, &p.contenido)
+                .iter()
+                .any(|o| o.actor == actor("tamin"))
+        );
+        ir(&mut p, "nuris");
+        let copa = claves.objeto_por_clave("copa_dos_mareas").unwrap();
+        assert!(
+            objetivos_objeto(&p.mundo, &p.contenido)
+                .iter()
+                .any(|o| o.objeto == copa)
+        );
+    }
     #[test]
     fn objetivos_de_prueba_ogro_banda_y_cautivo() {
         let (mut p, _) = partida();
+        // Los defensores salen de las relaciones: Gorun está solo y Kazir
+        // tiene tres guardias.
         for (lugar, clave, defensores) in [
             ("costa_ambar", "ogro_gorun", 0),
             ("lomas_de_anir", "jefe_bandido_kazir", 3),
@@ -2431,15 +2592,20 @@ mod pruebas {
                     .iter()
                     .any(|o| o.actor == objetivo)
             );
-            let perfil = p
-                .contenido
-                .encuentros()
-                .unwrap()
-                .objetivos
-                .iter()
-                .find(|o| o.actor == clave)
-                .unwrap();
-            assert_eq!(perfil.defensores.len(), defensores);
+            let situacion = SituacionMision {
+                lugar: destino,
+                grupo: vec![p.mundo.actor_jugador()],
+                mision: Mision::Matar(objetivo),
+            };
+            let e = Encuentro::generar(
+                &p.mundo,
+                &situacion,
+                0,
+                &mut AzarChaCha(ChaCha12Rng::seed_from_u64(0)),
+            )
+            .unwrap();
+            let guardias = e.fichas.iter().filter(|f| !f.aliado).count();
+            assert_eq!(guardias, defensores + 1, "{clave}");
         }
         let preso = p.contenido.claves().actor_por_clave("tamin").unwrap();
         assert!(cautivo(&p.mundo, preso));

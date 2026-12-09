@@ -190,7 +190,13 @@ Bloqueado, Cumplido, Interrumpido y Cancelado.
    sigue ejecutando antes que el papel, como hoy. Se escribe
    `DireccionFicha::accion`.
 3. **Resolver.** Sin cambios fuera del perfil. En el perfil, con los
-   resultados de golpe de la sección 7.
+   resultados de golpe de la sección 7. Cada casilla la toma un solo
+   aspirante: el primero en prioridad que la quiere; si ese no puede moverse
+   (la casilla a la que va no se libera), la toma el siguiente que la quiere y
+   sí puede. Así un cruce posible entre compañeros no se pierde porque un
+   tercero de más prioridad quería la misma casilla (2026-12-09, etapa 4 de
+   la generación por tipo: guardias que se apartan y vuelven quedaban
+   trabados para siempre).
 4. **Registrar** (`seguimiento`). Estados, pulsos, resultados, fases,
    combustible, desenlaces y sucesos de dirección.
 
@@ -483,7 +489,10 @@ sea su papel.
 ### Fin del combate y progreso
 
 Los comportamientos no cuentan como progreso para `sin_progreso`. Moverse,
-ceder y golpear sí. El límite de 8 pulsos sin progreso sigue funcionando como
+ceder y golpear sí. También esperar escondido la oportunidad: mientras el
+plan sigiloso del grupo tiene meta y no venció su plazo, o venció y la
+decisión «sin paso oculto» todavía no se respondió (contrato 14, 8), el plan
+mide su propio avance y no hay atasco. El límite de 8 pulsos sin progreso sigue funcionando como
 red de seguridad. Las reglas de Juntos para el atacante y el máximo de dos
 pulsos de medición impiden los empates deliberados.
 

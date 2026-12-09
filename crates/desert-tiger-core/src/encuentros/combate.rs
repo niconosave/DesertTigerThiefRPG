@@ -2049,10 +2049,14 @@ pub(super) mod pruebas {
                 .map(|i| ActorInicial {
                     id: actor(i),
                     ubicacion: UbicacionActor::EnLugar(lugar),
+                    // Los defensores cumplen su rutina: las pruebas exactas
+                    // no dependen de sus distracciones.
                     caracteristicas: rasgos
                         .iter()
                         .filter(|(k, _)| *k == i)
-                        .map(|(_, r)| Caracteristica::nueva((*r).into()).unwrap())
+                        .map(|(_, r)| *r)
+                        .chain((i >= grupo).then_some("disciplinado"))
+                        .map(|r| Caracteristica::nueva(r.into()).unwrap())
                         .collect(),
                 })
                 .collect(),
@@ -2218,6 +2222,9 @@ pub(super) mod pruebas {
                         ruido.x,
                         ruido.y
                     )),
+                    Suceso::Distraccion { guardia, clase } => {
+                        Some(format!("{} se distrae ({clase:?})", nombre(e, *guardia)))
+                    }
                     Suceso::Alarma { guardia, intruso } => Some(format!(
                         "ALARMA: {} descubre a {}",
                         nombre(e, *guardia),
@@ -2518,9 +2525,9 @@ pub(super) mod pruebas {
     }
 
     /// Azar que devuelve una secuencia fija de índices y luego `resto`.
-    struct Secuencia(std::collections::VecDeque<usize>, usize);
+    pub(crate) struct Secuencia(std::collections::VecDeque<usize>, usize);
     impl Secuencia {
-        fn nueva(v: &[usize], resto: usize) -> Self {
+        pub(crate) fn nueva(v: &[usize], resto: usize) -> Self {
             Self(v.iter().copied().collect(), resto)
         }
     }

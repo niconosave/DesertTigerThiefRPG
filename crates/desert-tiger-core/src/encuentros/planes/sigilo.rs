@@ -13,7 +13,9 @@
 //! sigilosas, que ya esperan a que pase una ronda. El plazo es una vuelta de
 //! la ronda más larga que ven: las rutinas se repiten, así que otra vuelta no
 //! trae nada nuevo. Sin rondas, `ESPERA_MINIMA`: se arriman lo más que pueden
-//! y ahí deciden. Vencido el plazo, no hay paso oculto.
+//! y ahí deciden. Si alguno de los que ven no tiene disciplina, puede
+//! distraerse: esperan dos vueltas y al menos `ESPERA_INDISCIPLINA` pulsos.
+//! Vencido el plazo, no hay paso oculto.
 use super::super::*;
 use super::Cambio;
 
@@ -22,6 +24,9 @@ pub(super) const RADIO_PUESTO: u16 = 2;
 /// Pulsos sin avanzar para dar por perdido el paso oculto, aunque no haya
 /// rondas que esperar.
 const ESPERA_MINIMA: u16 = 4;
+/// Pulsos que se espera, al menos, a que un guardia sin disciplina se
+/// distraiga.
+const ESPERA_INDISCIPLINA: u16 = 30;
 
 impl Encuentro {
     /// Mide el avance de los planes sigilosos activos del grupo, al final
@@ -111,15 +116,38 @@ impl Encuentro {
     }
 
     /// Una vuelta de la ronda más larga que el grupo ve, o `ESPERA_MINIMA`.
+    /// Si entre los que ve hay alguno sin disciplina, vale la pena esperar
+    /// más a que se distraiga: dos vueltas, y al menos `ESPERA_INDISCIPLINA`.
     pub(crate) fn plazo_de_espera(&self) -> u16 {
-        self.vigias
+        let vistos: Vec<(&Ficha, &Vigia)> = self
+            .vigias
             .iter()
             .filter_map(|(id, v)| Some((self.ficha(*id)?, v)))
-            .filter(|(f, v)| f.puede_actuar() && self.ficha_observable(f) && v.de_ronda())
+            .filter(|(f, _)| f.puede_actuar() && self.ficha_observable(f))
+            .collect();
+        let vuelta = vistos
+            .iter()
+            .filter(|(_, v)| v.de_ronda())
             .map(|(_, v)| v.vuelta())
             .max()
-            .unwrap_or(0)
-            .max(ESPERA_MINIMA)
+            .unwrap_or(0);
+        if vistos.iter().any(|(f, _)| !f.disciplinado) {
+            vuelta.saturating_mul(2).max(ESPERA_INDISCIPLINA)
+        } else {
+            vuelta.max(ESPERA_MINIMA)
+        }
+    }
+
+    /// El grupo espera escondido su oportunidad: su plan sigiloso tiene meta
+    /// y, o no venció el plazo, o venció y todavía no se decidió qué hacer.
+    /// No es un atasco: el plan mide su avance y, si no hay paso oculto, el
+    /// jugador decide.
+    pub(crate) fn esperando_oportunidad(&self) -> bool {
+        self.plan_activo(true).is_some_and(|p| {
+            matches!(p.tipo, TipoPlan::Infiltrarse | TipoPlan::Emboscar)
+                && p.avance.mejor.is_some()
+                && (!self.sin_paso_oculto(p) || !p.respondidas.contains(&Situacion::SinPasoOculto))
+        })
     }
 
     /// Pasó el plazo sin que el grupo avanzara: no hay paso oculto.
@@ -181,7 +209,7 @@ impl Encuentro {
     /// todos donde nadie vigilará); si no hay ninguno así, del más cercano.
     fn lugares_para_cargar(&self, miembros: &[IdFicha]) -> Option<BTreeMap<IdFicha, Posicion>> {
         let cercanos = self.por_cercania(miembros);
-        let a_salvo = |q: Posicion| !self.vigilancia_prevista.iter().any(|v| v.contains(&q));
+        let a_salvo = |q: Posicion| self.a_salvo(q);
         cercanos
             .iter()
             .find_map(|b| {

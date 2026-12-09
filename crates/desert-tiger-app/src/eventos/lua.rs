@@ -520,6 +520,7 @@ impl Programa {
                             ("Madre", TipoRelacion::Madre),
                             ("EsclavoDe", TipoRelacion::EsclavoDe),
                             ("Sirviente", TipoRelacion::Sirviente),
+                            ("GuardiaDe", TipoRelacion::GuardiaDe),
                             ("MatadoPor", TipoRelacion::MatadoPor),
                             ("Conoce", TipoRelacion::Conoce),
                             ("Conectado", TipoRelacion::Conectado),

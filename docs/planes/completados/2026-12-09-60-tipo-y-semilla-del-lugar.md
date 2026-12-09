@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-060 |
-| Estado | Implementado; falta la prueba manual del usuario |
+| Estado | Completado |
 | Creado | 2026-12-09 |
 | Actualizado | 2026-12-09 |
 
@@ -136,12 +136,13 @@ Para el jugador:
       resultado: hay otras fallas previas).
 - [x] `cargo clippy --all-targets` sin advertencias nuevas y `cargo fmt`
       aplicado.
-- [ ] Barrido de escenarios (prueba ignorada) con todos los tipos que tienen
-      receta, comparado con el de la etapa anterior.
-- [ ] Prueba manual del usuario: atacar a Zahrim (palacio), a Kazir
+- [x] Barrido de escenarios (prueba ignorada) con todos los tipos que tienen
+      receta, comparado con el de la etapa anterior (hecho con los barridos
+      de las etapas 3 y 4).
+- [x] Prueba manual del usuario (probada por el usuario el 2026-12-09 hasta donde da el reparto actual; no encontró problemas salvo el rescate de una esclava (Rima), corregido en PLAN-2026-062): atacar a Zahrim (palacio), a Kazir
       (campamento) y a Gorun (playa, sin eventos); atacar dos veces el mismo
       lugar y ver el mismo terreno.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] Se cumplieron los controles y la definición de terminado de
       [la metodología](../../metodologia-desarrollo.md).
 
 ## Riesgos y decisiones operativas
@@ -164,7 +165,7 @@ el plan solo registra el enlace y el efecto sobre el trabajo.
 
 ## Resultado de la implementación
 
-- Fecha de finalización: pendiente de la prueba manual del usuario.
+- Fecha de finalización: 2026-12-09.
 - Resultado: el escenario se deduce del lugar y la misión (`TipoEscenario`,
   tablas de 4.2), con una semilla por lugar que sale de la semilla de la
   partida y la clave del lugar. Zarabad da Calles + Palacio, Lomas de Anir

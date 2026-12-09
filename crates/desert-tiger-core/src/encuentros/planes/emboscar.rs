@@ -180,11 +180,7 @@ impl Encuentro {
         !miembros.is_empty()
             && miembros.iter().all(|id| {
                 self.ficha(*id).is_some_and(|f| {
-                    distancia(f.posicion, puesto) <= RADIO_PUESTO
-                        && !self
-                            .vigilancia_prevista
-                            .iter()
-                            .any(|v| v.contains(&f.posicion))
+                    distancia(f.posicion, puesto) <= RADIO_PUESTO && self.a_salvo(f.posicion)
                 })
             })
     }
@@ -245,7 +241,7 @@ impl Encuentro {
         mirador: Posicion,
         miembros: &[IdFicha],
     ) -> Option<BTreeMap<IdFicha, Posicion>> {
-        let a_salvo = |q: Posicion| !self.vigilancia_prevista.iter().any(|v| v.contains(&q));
+        let a_salvo = |q: Posicion| self.a_salvo(q);
         if !a_salvo(mirador) || !self.transitable(mirador) {
             return None;
         }

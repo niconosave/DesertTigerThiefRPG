@@ -27,6 +27,17 @@ pub(super) const AMBIENTES: &[(&[&str], Ambiente)] = &[
     (&["fertil"], Ambiente::Fertil),
 ];
 
+/// Características del actor por las que un sirviente defiende a su señor
+/// en vez de quedar como presente.
+pub(super) const SABE_PELEAR: &[&str] = &["guerrero", "navegante"];
+
+/// Característica de un objeto que se puede robar.
+pub(super) const TESORO: &str = "tesoro";
+
+/// Característica del defensor que cumple siempre su rutina (contrato 15,
+/// 4.13).
+pub(crate) const DISCIPLINADO: &str = "disciplinado";
+
 /// Todas las claves de características del vocabulario, para comprobar que
 /// existen en el catálogo del contenido (invariante I6).
 pub fn claves_de_caracteristicas() -> impl Iterator<Item = &'static str> {
@@ -34,5 +45,7 @@ pub fn claves_de_caracteristicas() -> impl Iterator<Item = &'static str> {
         .iter()
         .flat_map(|(claves, _)| claves.iter())
         .chain(AMBIENTES.iter().flat_map(|(claves, _)| claves.iter()))
+        .chain(SABE_PELEAR)
+        .chain([&DISCIPLINADO, &TESORO])
         .copied()
 }

@@ -8,6 +8,8 @@
         (clave: "calculador", nombre: "Calculador", descripcion: "Sopesa las ventajas y los riesgos de sus decisiones."),
         (clave: "severo", nombre: "Severo", descripcion: "Exige disciplina y juzga con dureza las faltas."),
         (clave: "astuto", nombre: "Astuto", descripcion: "Busca oportunidades y sabe ocultar sus intenciones."),
+        (clave: "guerrero", nombre: "Guerrero", descripcion: "Sabe pelear con armas y está dispuesto a hacerlo por los suyos."),
+        (clave: "disciplinado", nombre: "Disciplinado", descripcion: "Cumple su guardia sin distraerse, por largas que sean las horas."),
         (clave: "adivino", nombre: "Adivino", descripcion: "Practica artes de interpretación de presagios; este rasgo no garantiza sus resultados."),
         (clave: "esclavo", nombre: "Esclavitud", descripcion: "Está sometido al servicio y la autoridad de otra persona. Sus restricciones se definen en las reglas y los acontecimientos correspondientes."),
         (clave: "riguroso", nombre: "Riguroso", descripcion: "Da importancia a cumplir los acuerdos y las tareas asumidas."),

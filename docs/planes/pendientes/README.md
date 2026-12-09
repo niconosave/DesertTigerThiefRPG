@@ -6,16 +6,10 @@ referencias precisas a la documentación técnica que define el trabajo.
 
 ## Generación de escenarios por tipo
 
-[PLAN-2026-060](./2026-12-09-60-tipo-y-semilla-del-lugar.md) es la etapa 2 de
-la [hoja de ruta](../generacion-de-escenarios.md): el escenario se deduce del
-lugar y de la misión, con una semilla por lugar. Está implementado y espera
-la prueba manual del usuario.
-
-[PLAN-2026-061](./2026-12-09-61-vigilancia-sacada-del-terreno.md) es la
-etapa 3: los puestos, los pasos y el lugar resguardado salen del análisis del
-escenario, y el grupo empieza conociendo solo lo que ve. Está implementado y
-espera la prueba manual del usuario. Incluye la decisión «sin paso oculto»
-de los planes sigilosos.
+Las etapas 1 a 4 de la [hoja de ruta](../generacion-de-escenarios.md) están
+completadas. La etapa 5 (recetas nuevas) se hace en cuatro planes; el primero
+es [PLAN-2026-063](./2026-12-09-63-calles-y-palacio.md): calles y palacio
+con patio, tres entradas y tres niveles, para Nuris y Zarabad.
 
 ## Combate con comportamientos, mapa de peligro y temple
 

@@ -42,6 +42,10 @@ struct Ficticio {
     n: usize,
     fuera: Vec<usize>,
     muertos: Vec<usize>,
+    /// Características de cada actor, además de `muerto`.
+    rasgos_actor: Vec<(usize, &'static str)>,
+    /// Si el objeto es un tesoro.
+    tesoro: bool,
     relaciones: Vec<(TipoRelacion, ExtremoRelacion, ExtremoRelacion)>,
 }
 impl Ficticio {
@@ -51,8 +55,14 @@ impl Ficticio {
             n,
             fuera: vec![],
             muertos: vec![],
+            rasgos_actor: vec![],
+            tesoro: true,
             relaciones: vec![],
         }
+    }
+    fn rasgo(mut self, i: usize, clave: &'static str) -> Self {
+        self.rasgos_actor.push((i, clave));
+        self
     }
     fn con(
         mut self,
@@ -103,10 +113,17 @@ impl Ficticio {
                 .map(|i| ActorInicial {
                     id: actor(i),
                     ubicacion: UbicacionActor::EnLugar(lugar(usize::from(self.fuera.contains(&i)))),
-                    caracteristicas: if self.muertos.contains(&i) {
-                        rasgos(&["muerto"])
-                    } else {
-                        vec![]
+                    caracteristicas: {
+                        let mut claves: Vec<&str> = self
+                            .rasgos_actor
+                            .iter()
+                            .filter(|(j, _)| *j == i)
+                            .map(|(_, c)| *c)
+                            .collect();
+                        if self.muertos.contains(&i) {
+                            claves.push("muerto");
+                        }
+                        rasgos(&claves)
                     },
                 })
                 .collect(),
@@ -120,7 +137,11 @@ impl Ficticio {
             0,
             vec![ObjetoInicial {
                 id: objeto(),
-                caracteristicas: rasgos(&["tesoro"]),
+                caracteristicas: if self.tesoro {
+                    rasgos(&["tesoro"])
+                } else {
+                    vec![]
+                },
             }],
         )
         .unwrap()
@@ -260,13 +281,133 @@ fn responsable_de_cada_mision() {
     assert_eq!(mision::responsable(&m, &robar), None);
 }
 
+/// Siempre la misma opción (o la última, si no hay tantas).
+struct Fija(usize);
+impl FuenteAzar for Fija {
+    fn elegir_indice(&mut self, n: NonZeroUsize) -> Result<usize, crate::azar::ErrorFuenteAzar> {
+        Ok(self.0.min(n.get() - 1))
+    }
+}
+
+#[test]
+fn misiones_posibles_en_el_lugar() {
+    // Actores 2 a 6: 2 vivo, 3 muerto, 4 prisionero, 5 esclavo, 6 en otro
+    // lugar. El grupo (0 y 1) no es blanco; al prisionero se lo rescata, no
+    // se lo mata.
+    let mut f = Ficticio::nuevo(&[], 5)
+        .con(TipoRelacion::PrisioneroDe, a(4), a(2))
+        .con(TipoRelacion::EsclavoDe, a(5), a(2));
+    f.muertos = vec![3];
+    f.fuera = vec![6];
+    let grupo = [actor(0), actor(1)];
+    let m = f.mundo();
+    assert_eq!(
+        misiones_posibles(&m, &grupo),
+        vec![
+            Mision::Matar(actor(2)),
+            Mision::Matar(actor(5)),
+            Mision::Rescatar(actor(4)),
+            Mision::Rescatar(actor(5)),
+            Mision::Robar(objeto()),
+        ]
+    );
+    // Sin `tesoro`, el objeto no se roba; si lo lleva el grupo, tampoco.
+    let mut sin_tesoro = Ficticio::nuevo(&[], 1);
+    sin_tesoro.tesoro = false;
+    assert_eq!(
+        misiones_posibles(&sin_tesoro.mundo(), &grupo),
+        vec![Mision::Matar(actor(2))]
+    );
+    let llevado = Ficticio::nuevo(&[], 1)
+        .con(
+            TipoRelacion::LlevadoPor,
+            ExtremoRelacion::Objeto(objeto()),
+            a(1),
+        )
+        .mundo();
+    assert_eq!(
+        misiones_posibles(&llevado, &grupo),
+        vec![Mision::Matar(actor(2))]
+    );
+}
+
+#[test]
+fn reglas_de_presencia() {
+    use participantes::{Papel, Participante, deducir_participantes};
+    // El jefe es 2. 3 es su guardia; 4, sirviente guerrero; 5, sirviente
+    // navegante; 6, sirviente sin oficio; 7, sin relación; 8, guardia de
+    // otro.
+    let m = Ficticio::nuevo(&[], 7)
+        .con(TipoRelacion::GuardiaDe, a(3), a(2))
+        .con(TipoRelacion::Sirviente, a(4), a(2))
+        .con(TipoRelacion::Sirviente, a(5), a(2))
+        .con(TipoRelacion::Sirviente, a(6), a(2))
+        .con(TipoRelacion::GuardiaDe, a(8), a(7))
+        .rasgo(4, "guerrero")
+        .rasgo(5, "navegante")
+        .mundo();
+    let s = situacion(Mision::Matar(actor(2)));
+    let p = |actor_: usize, papel, jefe| Participante {
+        actor: actor(actor_),
+        papel,
+        jefe,
+    };
+    // Con el sorteo a favor, están los tres sirvientes.
+    assert_eq!(
+        deducir_participantes(&m, &s, &mut Fija(0)).unwrap(),
+        vec![
+            p(2, Papel::Defensor, true),
+            p(3, Papel::Defensor, false),
+            p(4, Papel::Defensor, false),
+            p(5, Papel::Defensor, false),
+            p(6, Papel::Presente, false),
+        ]
+    );
+    // En contra, solo el jefe y su guardia.
+    assert_eq!(
+        deducir_participantes(&m, &s, &mut Fija(1)).unwrap(),
+        vec![p(2, Papel::Defensor, true), p(3, Papel::Defensor, false)]
+    );
+    // En un rescate, el cautivo no es candidato y el captor es el jefe.
+    let m = Ficticio::nuevo(&[], 2)
+        .con(TipoRelacion::PrisioneroDe, a(2), a(3))
+        .mundo();
+    assert_eq!(
+        deducir_participantes(&m, &situacion(Mision::Rescatar(actor(2))), &mut Fija(0)).unwrap(),
+        vec![p(3, Papel::Defensor, true)]
+    );
+}
+
+#[test]
+fn a_lo_sumo_32_fichas_descartando_primero_a_los_posibles() {
+    use participantes::deducir_participantes;
+    // El jefe (2), 28 guardias (3 a 30) y 4 sirvientes guerreros (31 a 34):
+    // con el grupo de dos caben 30.
+    let mut f = Ficticio::nuevo(&[], 33);
+    for g in 3..=30 {
+        f = f.con(TipoRelacion::GuardiaDe, a(g), a(2));
+    }
+    for s in 31..=34 {
+        f = f
+            .con(TipoRelacion::Sirviente, a(s), a(2))
+            .rasgo(s, "guerrero");
+    }
+    let m = f.mundo();
+    let ps = deducir_participantes(&m, &situacion(Mision::Matar(actor(2))), &mut Fija(0)).unwrap();
+    assert_eq!(ps.len(), 30);
+    // Quedan el jefe, los 28 guardias y el sirviente de menor id.
+    assert_eq!(ps.last().map(|p| p.actor), Some(actor(31)));
+    let e = Encuentro::generar(&m, &situacion(Mision::Matar(actor(2))), 0, &mut Fija(0)).unwrap();
+    assert_eq!(e.fichas.len(), 32);
+}
+
 #[test]
 fn generar_valida_la_mision() {
     let mut f = Ficticio::nuevo(&[], 2);
     f.fuera = vec![2];
     f.muertos = vec![3];
     let m = f.mundo();
-    let generar = |mision| Encuentro::generar(&m, &situacion(mision), 1, &[], &mut Lcg(0));
+    let generar = |mision| Encuentro::generar(&m, &situacion(mision), 1, &mut Lcg(0));
     let detalle = |r: Result<Encuentro, ErrorEncuentro>| match r {
         Err(ErrorEncuentro::ReferenciaInvalida { detalle, .. }) => detalle,
         otro => panic!("{otro:?}"),
@@ -281,13 +422,7 @@ fn generar_valida_la_mision() {
         "blanco del grupo"
     );
     let m = Ficticio::nuevo(&[], 2).mundo();
-    let r = Encuentro::generar(
-        &m,
-        &situacion(Mision::Rescatar(actor(2))),
-        1,
-        &[],
-        &mut Lcg(0),
-    );
+    let r = Encuentro::generar(&m, &situacion(Mision::Rescatar(actor(2))), 1, &mut Lcg(0));
     assert_eq!(detalle(r), "cautivo sin captor");
 }
 
@@ -300,11 +435,12 @@ fn el_mismo_lugar_da_el_mismo_terreno() {
                 a(2),
                 ExtremoRelacion::Lugar(lugar(0)),
             )
+            .con(TipoRelacion::GuardiaDe, a(3), a(2))
+            .con(TipoRelacion::GuardiaDe, a(4), a(2))
             .mundo();
         let s = situacion(Mision::Matar(actor(2)));
-        let defensores = [actor(3), actor(4)];
-        let uno = Encuentro::generar(&m, &s, 77, &defensores, &mut Lcg(1)).unwrap();
-        let otro = Encuentro::generar(&m, &s, 77, &defensores, &mut Lcg(9)).unwrap();
+        let uno = Encuentro::generar(&m, &s, 77, &mut Lcg(1)).unwrap();
+        let otro = Encuentro::generar(&m, &s, 77, &mut Lcg(9)).unwrap();
         assert_eq!(uno.celdas, otro.celdas, "{rasgos:?}");
         assert_eq!(uno.contexto, otro.contexto, "{rasgos:?}");
         assert_eq!(uno.tipo, tipo::deducir_tipo(&m, &s));
@@ -312,17 +448,17 @@ fn el_mismo_lugar_da_el_mismo_terreno() {
     // En el descampado, otra semilla de lugar da otra disposición.
     let m = Ficticio::nuevo(&[], 1).mundo();
     let s = situacion(Mision::Matar(actor(2)));
-    let primero = Encuentro::generar(&m, &s, 0, &[], &mut Lcg(0))
-        .unwrap()
-        .celdas;
+    let primero = Encuentro::generar(&m, &s, 0, &mut Lcg(0)).unwrap().celdas;
     assert!((1..8).any(|semilla| {
-        Encuentro::generar(&m, &s, semilla, &[], &mut Lcg(0))
+        Encuentro::generar(&m, &s, semilla, &mut Lcg(0))
             .unwrap()
             .celdas
             != primero
     }));
 }
 
+/// En el descampado no hay gente propia (si la hubiera, sería un
+/// campamento): pelea el jefe solo, si está.
 #[test]
 fn el_descampado_se_genera_con_cualquier_semilla() {
     for rasgos in [&[][..], &["rocoso"], &["arido"]] {
@@ -330,24 +466,16 @@ fn el_descampado_se_genera_con_cualquier_semilla() {
             .con(TipoRelacion::PrisioneroDe, a(2), a(3))
             .mundo();
         for semilla in 0..64 {
-            for n in [0usize, 1, 3] {
-                let defensores: Vec<_> = (3..3 + n).map(actor).collect();
-                for mision in [
-                    Mision::Matar(actor(2)),
-                    Mision::Rescatar(actor(2)),
-                    Mision::Robar(objeto()),
-                ] {
-                    let e = Encuentro::generar(
-                        &m,
-                        &situacion(mision),
-                        semilla,
-                        &defensores,
-                        &mut Lcg(semilla),
-                    )
-                    .unwrap_or_else(|e| panic!("{rasgos:?} {semilla} {n} {mision:?}: {e:?}"));
-                    assert_eq!(e.tipo.terreno, Terreno::Descampado);
-                    assert_eq!(e.validar_geometria(), Ok(()));
-                }
+            for mision in [
+                Mision::Matar(actor(2)),
+                Mision::Rescatar(actor(2)),
+                Mision::Robar(objeto()),
+            ] {
+                let e = Encuentro::generar(&m, &situacion(mision), semilla, &mut Lcg(semilla))
+                    .unwrap_or_else(|e| panic!("{rasgos:?} {semilla} {mision:?}: {e:?}"));
+                assert_eq!(e.tipo.terreno, Terreno::Descampado);
+                assert_eq!(e.tipo.asentamiento, Asentamiento::Ninguno);
+                assert_eq!(e.validar_geometria(), Ok(()));
             }
         }
     }
@@ -468,9 +596,10 @@ fn al_llegar_el_grupo_conoce_solo_lo_que_ve() {
 }
 
 /// I7 (contrato 15): con defensores además del jefe, cada acceso del espacio
-/// del blanco tiene su puesto, hasta agotar los defensores. Para cada tipo
-/// con receta y cada misión: 64 semillas en el descampado, cuyo terreno sale
-/// de la semilla, y 8 en las recetas actuales, que casi no cambian con ella.
+/// del blanco tiene su puesto, hasta agotar los defensores. Para cada
+/// terreno, con y sin gobierno (palacio en la ciudad), y cada misión. Los
+/// guardias (`GuardiaDe` del actor 2) hacen de cualquier otro terreno un
+/// campamento.
 #[test]
 fn un_puesto_por_acceso_del_blanco() {
     let terrenos: [&[&'static str]; 7] = [
@@ -482,54 +611,45 @@ fn un_puesto_por_acceso_del_blanco() {
         &["fluvial"],
         &[],
     ];
-    // Ninguno, palacio (si es ciudad) y campamento (si no lo es).
-    let asentamientos: [Option<TipoRelacion>; 3] = [
-        None,
-        Some(TipoRelacion::Gobierna),
-        Some(TipoRelacion::Sirviente),
-    ];
     for rasgos in terrenos {
-        for asentamiento in asentamientos {
-            let mut f = Ficticio::nuevo(rasgos, 6).con(TipoRelacion::PrisioneroDe, a(7), a(2));
-            f = match asentamiento {
-                Some(TipoRelacion::Gobierna) => f.con(
-                    TipoRelacion::Gobierna,
-                    a(2),
-                    ExtremoRelacion::Lugar(lugar(0)),
-                ),
-                Some(tipo) => f.con(tipo, a(3), a(2)),
-                None => f,
-            };
-            let m = f.mundo();
-            // Con gente propia, el descampado es un campamento: su terreno ya
-            // no sale de la semilla.
-            let semillas = if rasgos.is_empty() && asentamiento.is_none() {
-                64
-            } else {
-                8
-            };
-            for semilla in 0..semillas {
-                // Sin defensores además del jefe, I7 no pide nada.
-                for n in [1usize, 3] {
+        for gobierna in [false, true] {
+            // Sin defensores además del jefe, I7 no pide nada.
+            for n in [1usize, 3] {
+                let mut f = Ficticio::nuevo(rasgos, 6)
+                    .con(TipoRelacion::PrisioneroDe, a(7), a(2))
+                    .con(
+                        TipoRelacion::LlevadoPor,
+                        ExtremoRelacion::Objeto(objeto()),
+                        a(2),
+                    );
+                if gobierna {
+                    f = f.con(
+                        TipoRelacion::Gobierna,
+                        a(2),
+                        ExtremoRelacion::Lugar(lugar(0)),
+                    );
+                }
+                for g in 3..3 + n {
+                    f = f.con(TipoRelacion::GuardiaDe, a(g), a(2));
+                }
+                let m = f.mundo();
+                for semilla in 0..8 {
                     for mision in [
                         Mision::Matar(actor(2)),
                         Mision::Rescatar(actor(7)),
                         Mision::Robar(objeto()),
                     ] {
-                        let mut defensores: Vec<_> = (3..3 + n).map(actor).collect();
-                        if !matches!(mision, Mision::Matar(_)) {
-                            defensores.insert(0, actor(2));
-                        }
                         let s = situacion(mision);
-                        let e = Encuentro::generar(&m, &s, semilla, &defensores, &mut Lcg(semilla))
+                        let e = Encuentro::generar(&m, &s, semilla, &mut Lcg(semilla))
                             .unwrap_or_else(|e| {
-                                panic!("{rasgos:?} {semilla} {n} {mision:?}: {e:?}")
+                                panic!("{rasgos:?} {gobierna} {semilla} {n} {mision:?}: {e:?}")
                             });
+                        let guardias = e.fichas.iter().filter(|f| !f.aliado).count();
+                        assert_eq!(guardias, n + 1, "el jefe y sus guardias");
                         // En las recetas de hoy, el blanco está en el último
                         // espacio.
                         let blanco = IdEspacio(e.contexto.espacios.len() as u16 - 1);
                         let accesos = e.accesos_del_blanco(blanco);
-                        let guardias = e.fichas.iter().filter(|f| !f.aliado).count();
                         let en_el_blanco = apostados(&e)
                             .iter()
                             .filter(|((x, y), ..)| {
@@ -540,7 +660,7 @@ fn un_puesto_por_acceso_del_blanco() {
                         assert!(
                             en_el_blanco.saturating_sub(1)
                                 >= accesos.min(guardias.saturating_sub(1)),
-                            "{rasgos:?} {asentamiento:?} {semilla} {n} {mision:?}: \
+                            "{rasgos:?} {gobierna} {semilla} {n} {mision:?}: \
                              {en_el_blanco} en el blanco, {accesos} accesos, {guardias} guardias"
                         );
                     }

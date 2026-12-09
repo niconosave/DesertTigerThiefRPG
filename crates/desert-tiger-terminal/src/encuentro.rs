@@ -699,6 +699,13 @@ pub(crate) fn dibujar_con(
                         .set_fg(Color::LightYellow)
                         .set_style(Style::default().add_modifier(Modifier::BOLD));
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
+                } else if torso && f.distraido && f.golpes < 2 {
+                    // Un guardia distraído: mira a otro lado o se apartó.
+                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    frame.buffer_mut()[(sx, fila as u16)]
+                        .set_symbol("~")
+                        .set_fg(Color::LightCyan);
+                    propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 }
             }
             if let Some(o) = &v.objeto
@@ -1343,6 +1350,7 @@ mod pruebas {
                 salio: false,
                 transportado: false,
                 postura: PosturaFicha::Firme,
+                distraido: false,
                 voz: Default::default(),
             }],
             texto: "El grupo entra en combate.".into(),

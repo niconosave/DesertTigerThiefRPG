@@ -4,8 +4,8 @@
 use crate::encuentro::{EncuadreEncuentro, IndicacionVisible};
 use desert_tiger_core::IdActor;
 use desert_tiger_core::encuentros::{
-    Celda, Encuentro, FaseComportamiento, Ficha, IdFicha, MotivoComportamiento, Papel, Posicion,
-    Suceso, Traza,
+    Celda, ClaseDistraccion, Encuentro, FaseComportamiento, Ficha, IdFicha, MotivoComportamiento,
+    Papel, Posicion, Suceso, Traza,
 };
 use std::fmt::Write;
 
@@ -472,6 +472,10 @@ pub(super) fn pulso(
                 ruido.x,
                 ruido.y
             )),
+            Suceso::Distraccion { guardia, clase } => Some(match clase {
+                ClaseDistraccion::Mira => format!("{} se distrae mirando a otro lado", e(*guardia)),
+                ClaseDistraccion::SeAparta => format!("{} se aparta de su puesto", e(*guardia)),
+            }),
             Suceso::CambioPlan {
                 aliado,
                 desde,

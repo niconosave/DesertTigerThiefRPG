@@ -2856,6 +2856,7 @@ mod pruebas_pasos {
             salio: false,
             transportado: false,
             postura: PosturaFicha::Firme,
+            distraido: false,
             voz: Default::default(),
         }
     }

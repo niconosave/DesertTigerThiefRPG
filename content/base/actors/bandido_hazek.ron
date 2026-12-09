@@ -5,7 +5,7 @@
     ubicacion_inicial: EnLugar("lomas_de_anir"),
     caracteristicas: ["hombreTigre", "fuerte"],
     relaciones: [
-        (tipo: Sirviente, destino: Actor("jefe_bandido_kazir")),
+        (tipo: GuardiaDe, destino: Actor("jefe_bandido_kazir")),
     ],
     retrato: None,
     politica: Ninguna,

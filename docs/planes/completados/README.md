@@ -12,6 +12,9 @@ implementación cambia una decisión o un contrato.
 | Fecha | Plan | Resultado |
 |---|---|---|
 | 2026-12-09 | [PLAN-2026-059](./2026-12-09-59-separar-receta-del-encuentro.md) | La receta deja un `Plano` y la colocación y el armado lo usan sin saber qué receta lo hizo; los ocho escenarios salen idénticos. |
+| 2026-12-09 | [PLAN-2026-060](./2026-12-09-60-tipo-y-semilla-del-lugar.md) | El escenario se deduce del lugar y la misión, con una semilla por lugar; Zarabad es un palacio y los descampados tienen receta. |
+| 2026-12-09 | [PLAN-2026-061](./2026-12-09-61-vigilancia-sacada-del-terreno.md) | Puestos, rondas, pasos y lugar resguardado salen del análisis del terreno; los ataques empiezan sin alarma; decisión «sin paso oculto». |
+| 2026-12-09 | [PLAN-2026-062](./2026-12-09-62-participantes-deducidos.md) | Defensores y misiones salen del mundo; se borra `encounters.ron`; los guardias sin disciplina se distraen. |
 
 ## Eventos narrativos
 

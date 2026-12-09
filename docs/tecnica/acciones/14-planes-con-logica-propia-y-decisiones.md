@@ -532,7 +532,8 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
   - **Esperar la oportunidad.** Mientras no avanzan siguen sus rutas
     sigilosas, que ya esperan a que pase una ronda. El plazo es una vuelta
     de la ronda más larga que ven: las rutinas se repiten, así que una
-    segunda vuelta no trae nada nuevo (cambiará con la disciplina, etapa 4).
+    segunda vuelta no trae nada nuevo. Con guardias sin disciplina a la
+    vista, la espera es más larga (contrato 15, 4.13).
     Sin rondas, el plazo mínimo (`ESPERA_MINIMA`): el grupo se arrima lo más
     que puede sin ser visto y ahí decide. El escenario empieza igual, sin
     alarma: el jugador primero ve el lugar.
@@ -547,6 +548,22 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
     - «Retirarse».
   - **Arrimándose ya decidieron:** si no avanzan en el plazo, cargan desde
     donde están, sin volver a preguntar.
+  - **No se exponen (2026-12-09, etapa 4).** La ruta sigilosa sigue
+    eligiendo el camino más barato, pero su primer paso no entra en la vista
+    de un guardia que conocen ni abre una puerta que alguno de ellos oiría
+    (`RUIDO_PUERTA`), si pueden quedarse escondidos donde están. Sin paso
+    oculto esperan escondidos, y al vencer el plazo decide el jugador; antes
+    cruzaban igual cuando todo camino pasaba por una mirada.
+  - **Lo que vigilan siempre y lo que no vigilan nunca.** La previsión sigue
+    a los guardias hasta que todos vuelven a su rutina (un distraído, uno
+    que fue a ver un ruido) y una vuelta más de la ronda más larga. Más allá
+    del horizonte cuenta lo que vigilan durante todo un horizonte ya de
+    vuelta en su rutina; un distraído al empezar la previsión no borra lo que
+    vigila siempre. El mirador y los lugares de la línea están a salvo si
+    nadie los vigila nunca en ese recorrido, no solo en el horizonte.
+  - **Esperar no es atascarse.** Mientras esperan la oportunidad (con meta,
+    dentro del plazo, o vencido sin decisión todavía) no corre la cuenta de
+    pulsos sin progreso (contrato 13, 6).
   - **Liberado el cautivo con la alarma dada** (`Situacion::Liberado`),
     `Salir` pregunta una vez: «hacerse fuertes con él» (`Defenderse`:
     `Asaltar` con `Resistir` y `AbrirsePaso`; se cierran en el mejor lugar

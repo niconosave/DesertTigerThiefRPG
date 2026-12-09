@@ -303,6 +303,8 @@ pub enum TipoRelacion {
     TratosCon,
     ComerciaCon,
     Sirviente,
+    /// Lo protege: un guardia de su señor.
+    GuardiaDe,
     EsclavoDe,
     Padre,
     Madre,
@@ -343,6 +345,7 @@ impl TipoRelacion {
             | Self::MatadoPor
             | Self::EsclavoDe
             | Self::Sirviente
+            | Self::GuardiaDe
             | Self::EnemigoDe
             | Self::PactoCon
             | Self::PrisioneroDe
@@ -1535,9 +1538,11 @@ impl Mundo {
                             && r.origen == origen
                             && r.destino == destino
                     });
+                    // Se rescata a un prisionero o a un esclavo: los dos quedan
+                    // liberados de quien los tenía.
                     let mut cambio = false;
                     for r in &mut relaciones_virtuales {
-                        if r.tipo == TipoRelacion::PrisioneroDe
+                        if matches!(r.tipo, TipoRelacion::PrisioneroDe | TipoRelacion::EsclavoDe)
                             && r.origen == origen
                             && r.destino == destino
                         {
@@ -1566,14 +1571,19 @@ impl Mundo {
                         por_actor[actor.indice().unwrap()].push(id);
                         por_actor[rescatador.indice().unwrap()].push(id);
                     }
-                    if !relaciones_virtuales
-                        .iter()
-                        .any(|r| r.tipo == TipoRelacion::PrisioneroDe && r.origen == origen)
-                    {
-                        resolver_actor_mut(&mut actores_virtuales, actor)
-                            .unwrap()
-                            .caracteristicas
-                            .retain(|c| c.como_str() != "prisionero");
+                    for (tipo, rasgo) in [
+                        (TipoRelacion::PrisioneroDe, "prisionero"),
+                        (TipoRelacion::EsclavoDe, "esclavo"),
+                    ] {
+                        if !relaciones_virtuales
+                            .iter()
+                            .any(|r| r.tipo == tipo && r.origen == origen)
+                        {
+                            resolver_actor_mut(&mut actores_virtuales, actor)
+                                .unwrap()
+                                .caracteristicas
+                                .retain(|c| c.como_str() != rasgo);
+                        }
                     }
                     if cambio {
                         cambios.push(CambioConfirmado::RescateConfirmado {

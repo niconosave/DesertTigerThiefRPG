@@ -1,41 +1,5 @@
 use crate::IdActor;
-use crate::contenido::CatalogoClaves;
 pub use desert_tiger_core::encuentros::{Asentamiento, Terreno, TipoEscenario};
-use serde::Deserialize;
-use std::path::Path;
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct ConfigEncuentros {
-    #[serde(default)]
-    pub rescates: Vec<RescateConfigurado>,
-    #[serde(default)]
-    pub recuperaciones: Vec<RecuperacionConfigurada>,
-    #[serde(default)]
-    pub objetivos: Vec<ObjetivoConfigurado>,
-}
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct ObjetivoConfigurado {
-    pub actor: String,
-    #[serde(default)]
-    pub defensores: Vec<String>,
-}
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct RescateConfigurado {
-    pub actor: String,
-    pub captor: String,
-    #[serde(default)]
-    pub defensores: Vec<String>,
-}
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct RecuperacionConfigurada {
-    pub objeto: String,
-    pub custodio: String,
-    #[serde(default)]
-    pub defensores: Vec<String>,
-}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ObjetivoObjeto {
     pub objeto: crate::IdObjeto,
@@ -50,70 +14,6 @@ pub struct ObjetoEncuentro {
     pub z: u16,
     pub recogido: bool,
     pub fuera: bool,
-}
-impl ConfigEncuentros {
-    pub(crate) fn cargar(raiz: &Path, claves: &CatalogoClaves) -> Result<Option<Self>, String> {
-        let ruta = raiz.join("encounters.ron");
-        let texto = match std::fs::read_to_string(&ruta) {
-            Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(format!("{}: {e}", ruta.display())),
-        };
-        let c: Self = ron::from_str(&texto).map_err(|e| format!("{}: {e}", ruta.display()))?;
-        let mut vistos = std::collections::BTreeSet::new();
-        for o in &c.objetivos {
-            if !vistos.insert(&o.actor)
-                || claves.actor_por_clave(&o.actor).is_none()
-                || o.defensores.len() > 8
-            {
-                return Err("encounters.ron: objetivo inválido o repetido".into());
-            }
-            let mut defensa = std::collections::BTreeSet::new();
-            for d in &o.defensores {
-                if d == &o.actor || !defensa.insert(d) || claves.actor_por_clave(d).is_none() {
-                    return Err("encounters.ron: defensor inválido o repetido".into());
-                }
-            }
-        }
-        let mut vistos = std::collections::BTreeSet::new();
-        for r in &c.rescates {
-            if !vistos.insert(&r.actor)
-                || r.actor == r.captor
-                || claves.actor_por_clave(&r.actor).is_none()
-                || claves.actor_por_clave(&r.captor).is_none()
-                || r.defensores.len() > 8
-            {
-                return Err("encounters.ron: rescate inválido".into());
-            }
-            let mut defensa = std::collections::BTreeSet::new();
-            for d in &r.defensores {
-                if d == &r.actor
-                    || d == &r.captor
-                    || !defensa.insert(d)
-                    || claves.actor_por_clave(d).is_none()
-                {
-                    return Err("encounters.ron: defensor de rescate inválido".into());
-                }
-            }
-        }
-        let mut objetos = std::collections::BTreeSet::new();
-        for r in &c.recuperaciones {
-            if !objetos.insert(&r.objeto)
-                || claves.objeto_por_clave(&r.objeto).is_none()
-                || claves.actor_por_clave(&r.custodio).is_none()
-                || r.defensores.len() > 8
-            {
-                return Err("encounters.ron: recuperación inválida".into());
-            }
-            let mut defensa = std::collections::BTreeSet::new();
-            for d in &r.defensores {
-                if d == &r.custodio || !defensa.insert(d) || claves.actor_por_clave(d).is_none() {
-                    return Err("encounters.ron: defensor de tesoro inválido".into());
-                }
-            }
-        }
-        Ok(Some(c))
-    }
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ObjetivoAtaque {
@@ -147,6 +47,9 @@ pub struct FichaEncuentro {
     pub salio: bool,
     pub transportado: bool,
     pub postura: PosturaFicha,
+    /// Un guardia sin disciplina que mira a otro lado o se apartó de su
+    /// puesto.
+    pub distraido: bool,
     /// Con qué voz se queja, gruñe o hace fuerza.
     pub voz: VozFicha,
 }

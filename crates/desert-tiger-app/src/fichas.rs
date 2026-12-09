@@ -287,6 +287,10 @@ pub(crate) fn proyectar(
                 (SentidoRelacionFicha::Saliente, "Sirviente de:")
             }
             TipoRelacion::Sirviente => (SentidoRelacionFicha::Entrante, "Servido por:"),
+            TipoRelacion::GuardiaDe if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Guardia de:")
+            }
+            TipoRelacion::GuardiaDe => (SentidoRelacionFicha::Entrante, "Custodiado por:"),
             TipoRelacion::Conectado => (SentidoRelacionFicha::Simetrica, "Conectado con"),
             TipoRelacion::Abarca if relacion.origen() == elemento => {
                 (SentidoRelacionFicha::Saliente, "Abarca:")

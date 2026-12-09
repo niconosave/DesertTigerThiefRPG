@@ -333,6 +333,7 @@ impl Encuentro {
                         | Suceso::Huyo { ficha }
                         | Suceso::Orientarse { ficha } => participantes.contains(ficha),
                         Suceso::Oye { guardia, .. }
+                        | Suceso::Distraccion { guardia, .. }
                         | Suceso::Alarma { guardia, .. }
                         | Suceso::Grito { guardia, .. } => participantes.contains(guardia),
                         Suceso::Pisada { ficha, .. } => participantes.contains(ficha),

@@ -3,6 +3,7 @@
 mod analisis;
 mod colocacion;
 pub mod mision;
+mod participantes;
 mod plano;
 #[cfg(test)]
 mod pruebas;
@@ -12,7 +13,7 @@ mod vocabulario;
 
 use super::*;
 use crate::azar::{AzarDerivado, mezclar};
-pub use mision::{Mision, SituacionMision, responsable};
+pub use mision::{Mision, SituacionMision, misiones_posibles, responsable};
 use plano::{Plano, Punto};
 use recetas::Receta;
 pub use recetas::RecetaLegado;
@@ -37,30 +38,40 @@ struct Pedido<'a> {
 
 impl Encuentro {
     /// Genera el encuentro de una misión en el lugar del grupo. El terreno
-    /// sale de la semilla del lugar; el resto del azar, de `azar`.
-    /// Transitorio hasta la etapa 4: los defensores vienen de afuera.
+    /// sale de la semilla del lugar; quién está y el resto del azar, de
+    /// `azar`.
     pub fn generar(
         mundo: &Mundo,
         situacion: &SituacionMision,
         semilla_lugar: u64,
-        defensores: &[IdActor],
         azar: &mut dyn FuenteAzar,
     ) -> Result<Self, ErrorEncuentro> {
         validar_mision(mundo, situacion)?;
-        let jefe = mision::responsable(mundo, situacion);
-        if matches!(situacion.mision, Mision::Rescatar(_)) && jefe.is_none() {
+        if matches!(situacion.mision, Mision::Rescatar(_))
+            && mision::responsable(mundo, situacion).is_none()
+        {
             return Err(ErrorEncuentro::ReferenciaInvalida {
                 referencia: blanco(situacion.mision),
                 detalle: "cautivo sin captor",
             });
         }
         let tipo = tipo::deducir_tipo(mundo, situacion);
+        // Hasta la etapa 6 solo entran los que pelean. Al matar, el jefe es
+        // el propio objetivo, que va aparte.
+        let participantes = participantes::deducir_participantes(mundo, situacion, azar)?;
+        let jefe = participantes.iter().find(|p| p.jefe).map(|p| p.actor);
+        let defensores: Vec<IdActor> = participantes
+            .iter()
+            .filter(|p| p.papel == participantes::Papel::Defensor)
+            .filter(|p| !matches!(situacion.mision, Mision::Matar(a) if a == p.actor))
+            .map(|p| p.actor)
+            .collect();
         let pedido = Pedido {
             mundo,
             grupo: &situacion.grupo,
             mision: situacion.mision,
             jefe,
-            defensores,
+            defensores: &defensores,
             tipo,
             ambiente: tipo::ambientacion(mundo, situacion.lugar),
             receta: Receta::de(tipo),
@@ -221,15 +232,8 @@ impl Encuentro {
         {
             return Err("participantes inválidos".into());
         }
-        let mut plano = pedido.receta.construir(&pedido.ambiente, azar_lugar)?;
-        let fichas = colocacion::colocar_legado(
-            &mut plano,
-            mundo,
-            grupo,
-            objetivo,
-            defensores,
-            pedido.receta,
-        )?;
+        let plano = pedido.receta.construir(&pedido.ambiente, azar_lugar)?;
+        let fichas = colocacion::fichas(mundo, grupo, objetivo, defensores, plano.entrada)?;
         let azar = match azar_ataque {
             Some(azar) => azar,
             None => azar_lugar,
@@ -252,12 +256,13 @@ impl Encuentro {
         );
         let analisis = encuentro.analizar(espacio_entrada, espacio_blanco, honor)?;
         encuentro.contexto.pasos = analisis.pasos;
-        encuentro.recordar_terreno();
-        encuentro.registrar_direccion(false);
         if let Some(objeto) = botin {
             colocacion::colocar_botin(&mut encuentro, mundo, objeto, analisis.lugar_resguardado)?;
         }
         encuentro.ajustar_a_la_mision(pedido, analisis.lugar_resguardado);
+        encuentro.colocar_por_papel(espacio_entrada, analisis.lugar_jefe)?;
+        encuentro.recordar_terreno();
+        encuentro.registrar_direccion(false);
         encuentro.apostar(&analisis.puestos);
         encuentro.asomarse();
         encuentro.recordar_terreno();
@@ -404,6 +409,9 @@ impl Encuentro {
             vistas: None,
             ubicados: BTreeMap::new(),
             vigilancia_prevista: vec![],
+            vigilancia_siempre: BTreeSet::new(),
+            vigilancia_alguna_vez: BTreeSet::new(),
+            puertas_oidas: BTreeSet::new(),
         }
     }
 

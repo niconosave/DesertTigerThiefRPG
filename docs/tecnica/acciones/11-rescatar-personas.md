@@ -85,7 +85,10 @@ estar presente. En perfiles con información oculta se revela cuando corresponde
   tiene `cautivo=true`, por lo que inicialmente no actúa. `Intento::Liberar` genera
   `Suceso::Liberado`. La salida del objetivo determina el éxito de la extracción.
 - Mundo: `OperacionMundo::ConfirmarRescate` valida referencias y cautiverio, cambia
-  la relación, registra SalvadoPor sin duplicados y limpia el rasgo legado. La
+  la relación, registra SalvadoPor sin duplicados y limpia el rasgo legado.
+  Desde la etapa 4 de la generación por tipo también se rescata a un esclavo:
+  `PrisioneroDe` y `EsclavoDe` pasan a `LiberadoDe`, y se limpian los rasgos
+  `prisionero` y `esclavo` si no queda otra relación así. La
   incorporación usa IncorporarCompanero en el mismo lote preparado.
 - App: se reutiliza el adaptador `Partida.ataque` y `AtaqueActivo` de los encuentros,
   con captor declarado y confirmación de extracción. No se copia el motor ni se

@@ -9,7 +9,7 @@ pub use error::ErrorEncuentro;
 mod generacion;
 pub use generacion::{
     Ambiente, Asentamiento, Mision, RecetaLegado, SituacionMision, Terreno, TipoEscenario,
-    ambientacion, claves_de_caracteristicas, deducir_tipo, responsable,
+    ambientacion, claves_de_caracteristicas, deducir_tipo, misiones_posibles, responsable,
 };
 mod notas;
 mod peligro;
@@ -36,7 +36,7 @@ pub use seguimiento::{
 };
 pub use temple::EstadoTemple;
 pub use traza::{Evaluacion, Traza};
-pub use vigilancia::{ALCANCE_VISTA, PasoVigia, Vigia};
+pub use vigilancia::{ALCANCE_VISTA, ClaseDistraccion, PasoVigia, Vigia};
 
 use crate::azar::FuenteAzar;
 use crate::{ExtremoRelacion, IdActor, IdObjeto, Mundo};
@@ -390,6 +390,9 @@ pub struct Ficha {
     pub defensa: i16,
     /// Modifica el temple.
     pub orgulloso: bool,
+    /// Cumple siempre su rutina de guardia; sin disciplina, se distrae
+    /// (contrato 15, 4.13).
+    pub disciplinado: bool,
     pub salio: bool,
     pub transportado_por: Option<IdFicha>,
 }
@@ -488,6 +491,11 @@ pub enum Suceso {
     },
     Huyo {
         ficha: IdFicha,
+    },
+    /// Un guardia sin disciplina se distrae: mira a otro lado o se aparta.
+    Distraccion {
+        guardia: IdFicha,
+        clase: ClaseDistraccion,
     },
     /// Un guardia oye un ruido del grupo y va a mirar.
     Oye {
@@ -648,6 +656,13 @@ pub struct Encuentro {
     pub enterados: BTreeSet<IdFicha>,
     /// Lo que vigilarán los guardias que ve el grupo en los próximos pulsos.
     vigilancia_prevista: Vec<BTreeSet<Posicion>>,
+    /// Lo que esos guardias vigilan siempre, de vuelta en su rutina: cuenta
+    /// más allá del horizonte de la previsión.
+    vigilancia_siempre: BTreeSet<Posicion>,
+    /// Lo que esos guardias vigilarán alguna vez: lo de afuera está a salvo.
+    vigilancia_alguna_vez: BTreeSet<Posicion>,
+    /// Puertas cerradas que, al abrirlas, oiría alguno de esos guardias.
+    puertas_oidas: BTreeSet<IdElementoLocal>,
     /// Rivales que cada ficha veía al cierre del último pulso; `None` antes
     /// del primero. Ver `ubicacion`.
     vistas: Option<BTreeMap<IdFicha, BTreeSet<IdFicha>>>,
@@ -706,6 +721,44 @@ fn movimientos_permitidos(destinos: &BTreeMap<usize, Posicion>, fichas: &[Ficha]
         .copied()
         .filter(|&i| disponible(i, i, destinos, fichas, &mut BTreeSet::new()))
         .collect()
+}
+
+/// Cada casilla para uno solo: el primero en prioridad que la quiere. Si ese
+/// no puede moverse (la casilla a la que va no se libera), la toma el
+/// siguiente que la quiere y sí puede: un cruce posible no se pierde porque
+/// otro de más prioridad quería la misma casilla.
+fn repartir_destinos(
+    aspirantes: &[(usize, Posicion)],
+    reservados: &BTreeSet<Posicion>,
+    fichas: &[Ficha],
+) -> BTreeMap<usize, Posicion> {
+    let mut descartados = BTreeSet::new();
+    loop {
+        let mut tomadas = reservados.clone();
+        let mut destinos = BTreeMap::new();
+        for &(i, p) in aspirantes {
+            if !descartados.contains(&i) && tomadas.insert(p) {
+                destinos.insert(i, p);
+            }
+        }
+        let permitidos: BTreeSet<usize> = movimientos_permitidos(&destinos, fichas)
+            .into_iter()
+            .collect();
+        let trabados: Vec<usize> = destinos
+            .iter()
+            .filter(|&(i, p)| {
+                !permitidos.contains(i)
+                    && aspirantes
+                        .iter()
+                        .any(|(j, q)| q == p && j != i && !descartados.contains(j))
+            })
+            .map(|(i, _)| *i)
+            .collect();
+        if trabados.is_empty() {
+            return destinos;
+        }
+        descartados.extend(trabados);
+    }
 }
 
 fn distancia(a: Posicion, b: Posicion) -> u16 {
@@ -1301,7 +1354,7 @@ impl Encuentro {
                 golpes.insert((i, j), true);
             }
         }
-        let (detenidos, cedidos, mut reservados) = self.resolver_golpes(&antes, golpes, azar)?;
+        let (detenidos, cedidos, reservados) = self.resolver_golpes(&antes, golpes, azar)?;
         for &i in &self.prioridad {
             if !self.fichas[i].puede_actuar() {
                 continue;
@@ -1383,7 +1436,7 @@ impl Encuentro {
                 }
             }
         }
-        let mut destinos = BTreeMap::new();
+        let mut aspirantes = vec![];
         for &i in &self.prioridad {
             if matches!(intentos[i], Intento::Huir)
                 && self.fichas[i].puede_actuar()
@@ -1395,10 +1448,8 @@ impl Encuentro {
                 continue;
             }
             if self.fichas[i].puede_actuar() && !detenidos.contains(&i) && !cedidos.contains(&i) {
-                if let Intento::Mover(p) = intentos[i]
-                    && reservados.insert(p)
-                {
-                    destinos.insert(i, p);
+                if let Intento::Mover(p) = intentos[i] {
+                    aspirantes.push((i, p));
                 }
                 if matches!(intentos[i], Intento::Salir) {
                     let id = self.fichas[i].id;
@@ -1423,6 +1474,7 @@ impl Encuentro {
                 }
             }
         }
+        let destinos = repartir_destinos(&aspirantes, &reservados, &self.fichas);
         let permitidos = movimientos_permitidos(&destinos, &self.fichas);
         for i in permitidos {
             let p = destinos[&i];
@@ -1494,8 +1546,11 @@ impl Encuentro {
         self.medir_avance();
         self.revisar_planes(true)?;
         self.actualizar_bloqueos_direccion();
+        // Esperar escondido la oportunidad no es estar trabado: el plan
+        // sigiloso mide su propio avance y decide al vencer el plazo.
         let progreso = self.sucesos.iter().any(Suceso::es_progreso)
-            || antes.iter().zip(&self.fichas).any(|(a, b)| a != b);
+            || antes.iter().zip(&self.fichas).any(|(a, b)| a != b)
+            || self.esperando_oportunidad();
         if progreso {
             self.sin_progreso = 0;
         } else {
@@ -1593,7 +1648,7 @@ mod pruebas {
                 .map(|i| ActorInicial {
                     id: actor(i),
                     ubicacion: UbicacionActor::EnLugar(lugar),
-                    caracteristicas: vec![],
+                    caracteristicas: vec![Caracteristica::nueva("disciplinado".into()).unwrap()],
                 })
                 .collect(),
             actor_jugador: actor(0),
@@ -2285,6 +2340,35 @@ mod pruebas {
         }
     }
     #[test]
+    fn rescatar_a_un_esclavo_lo_libera_de_su_amo() {
+        use crate::{
+            ExtremoRelacion, LoteOperaciones, OperacionMundo as Op, RelacionInicial, TipoRelacion,
+        };
+        let mut d = datos(3, 2);
+        d.relaciones.push(RelacionInicial {
+            mercancia: None,
+            tipo: TipoRelacion::EsclavoDe,
+            origen: ExtremoRelacion::Actor(actor(1)),
+            destino: ExtremoRelacion::Actor(actor(2)),
+        });
+        let mut m = Mundo::nuevo(d).unwrap();
+        m.aplicar_lote(LoteOperaciones::uno(Op::ConfirmarRescate {
+            actor: actor(1),
+            captor: actor(2),
+            rescatador: actor(0),
+        }))
+        .unwrap();
+        let tipos: Vec<_> = m
+            .relaciones_de(ExtremoRelacion::Actor(actor(1)))
+            .unwrap()
+            .iter()
+            .map(|id| m.relacion(*id).unwrap().tipo())
+            .collect();
+        assert!(tipos.contains(&TipoRelacion::LiberadoDe));
+        assert!(tipos.contains(&TipoRelacion::SalvadoPor));
+        assert!(!tipos.contains(&TipoRelacion::EsclavoDe));
+    }
+    #[test]
     fn rescate_libera_y_extrae_incluso_incapacitado() {
         let m = mundo(3, 2);
         for golpes in [0, 2] {
@@ -2669,6 +2753,12 @@ mod pruebas {
         assert_eq!(movimientos_permitidos(&rueda, &tres.fichas), vec![0, 1, 2]);
         let trabada = BTreeMap::from([(0, b), (1, c)]);
         assert!(movimientos_permitidos(&trabada, &tres.fichas).is_empty());
+        // Si el primero que quiere una casilla no puede moverse, la toma el
+        // siguiente que sí: el cruce no se pierde.
+        let aspirantes = [(2, a), (0, b), (1, a)];
+        let destinos = repartir_destinos(&aspirantes, &BTreeSet::new(), &tres.fichas);
+        assert_eq!(destinos, BTreeMap::from([(0, b), (1, a)]));
+        assert_eq!(movimientos_permitidos(&destinos, &tres.fichas), vec![0, 1]);
     }
     #[test]
     fn auxiliar_solo_si_alguien_llega_y_al_elegirlo_siguen() {

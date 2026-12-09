@@ -372,7 +372,6 @@ pub struct ContenidoValidado {
 
 struct ContenidoValidadoInterno {
     objetos: Vec<ObjetoInicial>,
-    encuentros: Option<crate::encuentro::ConfigEncuentros>,
     plantilla_mundo: DatosInicialesMundo,
     presentacion: CatalogoPresentacion,
     claves: CatalogoClaves,
@@ -381,10 +380,6 @@ struct ContenidoValidadoInterno {
 }
 
 impl ContenidoValidado {
-    pub(crate) fn encuentros(&self) -> Option<&crate::encuentro::ConfigEncuentros> {
-        self.interno.encuentros.as_ref()
-    }
-
     pub(crate) fn eventos(&self) -> &crate::eventos::contenido::Catalogo {
         &self.interno.eventos
     }
@@ -1138,6 +1133,7 @@ enum TipoRelacionDto {
     TratosCon,
     ComerciaCon,
     Sirviente,
+    GuardiaDe,
     EsclavoDe,
     Padre,
     Madre,
@@ -1732,11 +1728,8 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
             "cita anterior a la fecha inicial".into(),
         ));
     }
-    let encuentros = crate::encuentro::ConfigEncuentros::cargar(&raiz_canonica, &claves)
-        .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?;
     let contenido = ContenidoValidado {
         interno: Arc::new(ContenidoValidadoInterno {
-            encuentros,
             plantilla_mundo: datos,
             objetos,
             presentacion: CatalogoPresentacion {
@@ -2528,6 +2521,7 @@ fn validar_relaciones(
 
             TipoRelacionDto::EsclavoDe => TipoRelacion::EsclavoDe,
             TipoRelacionDto::Sirviente => TipoRelacion::Sirviente,
+            TipoRelacionDto::GuardiaDe => TipoRelacion::GuardiaDe,
             TipoRelacionDto::Padre => TipoRelacion::Padre,
             TipoRelacionDto::Madre => TipoRelacion::Madre,
             TipoRelacionDto::MatadoPor => TipoRelacion::MatadoPor,
@@ -2710,7 +2704,8 @@ fn validar_relaciones(
                 | TipoRelacion::Madre
                 | TipoRelacion::MatadoPor
                 | TipoRelacion::EsclavoDe
-                | TipoRelacion::Sirviente => "esta relación exige dos Actores",
+                | TipoRelacion::Sirviente
+                | TipoRelacion::GuardiaDe => "esta relación exige dos Actores",
                 TipoRelacion::Conectado => "Conectado exige dos Lugares",
                 TipoRelacion::OrigenDe => "OrigenDe exige dos Lugares",
                 TipoRelacion::AfluenteDe => "AfluenteDe exige dos Lugares",

@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado por el usuario (2026-12-09); etapas 1 a 3 implementadas |
-| Versión | 0.2 |
+| Estado | Aprobado por el usuario (2026-12-09); etapas 1 a 4 implementadas |
+| Versión | 0.3 |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../../diseno/encuentros-generacion-de-escenarios.md) |
 | Modifica | [Contrato 12](./12-base-espacial-y-planes-encuentros.md), sección 6 (generación y traducción de escenarios) |
@@ -103,6 +103,8 @@ pub fn misiones_posibles(mundo: &Mundo, grupo: &[IdActor]) -> Vec<Mision>;
 `misiones_posibles` aplica las reglas de la sección 5 del diseño:
 
 - `Matar(a)`: `a` está en el lugar, no está muerto y no es del grupo.
+  Tampoco es prisionero (`PrisioneroDe`): a un prisionero se lo rescata
+  (precisión de la etapa 4, como hacía la app).
 - `Rescatar(a)`: además, `a` es `PrisioneroDe` o `EsclavoDe` de alguien.
 - `Robar(o)`: `o` está en el lugar, tiene la característica `tesoro` y no lo
   lleva nadie del grupo.
@@ -258,6 +260,43 @@ herramientas implementadas son `nuevo`, `rellenar`, `espacio`, `conexion`,
 `muro_con_aberturas`, `puerta` y `dispersar` se agregan con la primera receta
 que las use, porque las recetas actuales numeran sus conexiones a mano.
 
+**Niveles (etapa 5).** Para que haya subsuelo, el plano tiene un **nivel
+del suelo**: la z de la losa sobre la que se camina en la calle.
+
+```rust
+pub(crate) struct Plano {
+    // …
+    /// z de la losa de la planta baja; 0 si no hay nada debajo.
+    pub nivel: u16,
+}
+```
+
+- `nuevo(ancho, alto, altura)` deja `nivel` en 0, como hoy, y
+  `con_subsuelo(nivel)` lo sube. Con `nivel` mayor que 0, todo lo que está
+  debajo es tierra maciza (`Suelo`) hasta que se excava.
+- `rellenar` escribe relativo a `nivel`: `Suelo` llena la columna de z 0 a
+  `nivel`; `Muro` va de z 0 a `nivel + 2`. Con `nivel` 0 es la convención de
+  siempre.
+- Un nivel caminable necesita su losa y dos celdas de aire encima, así que
+  entre dos losas hay tres z. El palacio usa `nivel` 3: el canal y el
+  calabozo caminan en z 1, la planta baja en z 4 y el primer piso en z 7,
+  con `altura` 10.
+
+Herramientas nuevas, que se agregan con la receta que las usa:
+
+| Método | Qué hace |
+|---|---|
+| `con_subsuelo(nivel)` | Sube el nivel del suelo y llena de tierra lo que queda debajo. |
+| `excavar(zona, piso)` | Vacía la columna entre `piso` y `nivel`: deja la losa en `piso`, aire encima y la losa de `nivel` como techo. |
+| `levantar(zona, hasta)` | Muro desde el suelo de la zona hasta la z `hasta`, para las paredes de más de un piso. |
+| `espacio_entre(nombre, zona, z0, z1)` | Como `espacio`, pero solo entre esas alturas, para espacios apilados (un ala y su primer piso, el calabozo debajo). `espacio` sigue ocupando toda la altura. |
+| `muro_con_aberturas` y `puerta` | Los de la tabla de arriba, con la primera receta que los usa. |
+
+El movimiento, la vista y el análisis ya trabajan por posición en tres
+dimensiones: las escaleras son conexiones, y la vista no cruza de un nivel a
+otro. Por eso un guardia en el primer piso no ve el patio. Ver entre niveles
+(una galería que mira hacia abajo) queda fuera del alcance de la etapa 5.
+
 ### 4.5 Recetas
 
 ```rust
@@ -299,11 +338,32 @@ pub(crate) fn construir(
   deja sus casillas libres. El descampado mide 31 × 17 por esa misma razón, y
   `dispersar` recibe las zonas que no puede tocar.
 - **Desde la etapa 5**, cada terreno tiene su receta, y el asentamiento se
-  dibuja encima en la zona del lado opuesto a la entrada. Las recetas actuales
-  salen del código, también de las pruebas (sección 8.3). Antes de borrarlas se
-  guardan como referencia en `docs/referencia/escenarios-viejos/`: `legado.rs`
-  tal como quedó y un dibujo en texto de cada mapa. Fuera de los crates no se
-  compilan, así que el juego no puede usarlas.
+  dibuja encima: el palacio en el lado opuesto a la entrada, el campamento en
+  el centro del mapa (diseño 4.2). La etapa se hace en cuatro planes, por lo
+  que se juega:
+
+| Plan | Recetas nuevas | Lugares que cambian |
+|---|---|---|
+| 063 | Calles y palacio | Nuris, Zarabad |
+| 064 | Ladera y campamento; mapas grandes en la terminal | Lomas de Anir (Kazir, Tamin) |
+| 065 | Bosque, costa, ribera y pantano, cada uno con su campamento | Los que el mundo tenga de esos terrenos |
+| 066 | Ninguna: se borran las recetas actuales | — |
+
+  Mientras tanto, `Receta` suma una variante por receta nueva, y la tabla de
+  arriba pierde la fila que cada plan reemplaza. En el plan 066 las recetas
+  actuales salen del código, también de las pruebas (sección 8.3). Antes de
+  borrarlas se guardan como referencia en
+  `docs/referencia/escenarios-viejos/`: `legado.rs` tal como quedó y un
+  dibujo en texto de cada mapa. Fuera de los crates no se compilan, así que
+  el juego no puede usarlas.
+- **Lo que toda receta nueva garantiza**, y las pruebas comprueban para
+  muchas semillas:
+  - el plano pasa la validación, y los `Punto` del tipo se alcanzan
+    caminando desde la entrada;
+  - un asentamiento tiene al menos dos accesos al espacio del blanco desde la
+    entrada; el palacio, tres entradas distintas desde la calle (principal,
+    servicio y alcantarilla);
+  - las mismas `(tipo, ambiente, semilla)` dan el mismo plano.
 
 ### 4.6 Análisis
 
@@ -454,6 +514,14 @@ columna junto a la entrada, los defensores en fila o en la grilla del
 campamento, la plataforma de DosAlturas), movida a `colocacion.rs` sin cambios.
 Así las etapas 1 a 3 no cambian dónde empieza nadie.
 
+**Estado tras la etapa 4.** La colocación transitoria se borró (también el
+caso especial de DosAlturas). `colocacion::fichas` arma todas las fichas en la
+entrada y `Encuentro::colocar_por_papel` las reparte después del análisis:
+el grupo por recorrido desde la entrada dentro de su espacio; el jefe
+(`lider_defensores`) en `lugar_jefe`; los demás en las libres más cercanas a
+él por recorrido. La casilla del cautivo cuenta como ocupada. Las huellas del
+terreno de las pruebas no cambiaron.
+
 ### 4.9 `Encuentro::generar`
 
 ```rust
@@ -494,6 +562,13 @@ ahora salga.
 **Transitorio.** En las etapas 2 y 3, `generar` recibe además la lista de
 defensores que hoy da `encounters.ron`, en lugar de deducirlos. La etapa 4 quita
 ese parámetro.
+
+**Estado tras la etapa 4.** `generar` ya no recibe defensores: los deduce
+(al matar, el blanco no se cuenta entre los defensores; el jefe es el
+participante marcado como tal). El orden de cada intento es: receta → fichas
+en la entrada → armado → análisis → tesoro y cautivo al lugar resguardado →
+ajuste a la misión → colocación por papel → `apostar` → `asomarse` →
+validación.
 
 Los planes iniciales se arman como hoy: `Asaltar` y `Defender`, que `apostar`
 cambia a `Infiltrarse`/`Emboscar` y `Vigilar` si hay puestos.
@@ -537,6 +612,58 @@ La etiqueta del escenario sale de `tipo`: el asentamiento si hay
 («palacio», «campamento en la ladera»), o el terreno si no («calles»,
 «bosque»). Ningún otro cálculo de la terminal usa el tipo.
 
+### 4.13 Disciplina
+
+Agregado el 2026-12-09, a pedido del usuario después de probar la etapa 3
+(diseño 3.5). Va en la etapa 4.
+
+- `Ficha` suma `disciplinado: bool`, calculado como `orgulloso`: la
+  característica `disciplinado` del actor.
+- Un vigía **sin** disciplina, tranquilo (no se enteró del grupo ni está
+  yendo a ver un ruido), en su rutina y sin otra distracción, empieza una
+  distracción con `DISTRACCION = (1, 15)` en cada pulso. Se sortea en
+  `vigilar`, con el azar del pulso, y solo para los indisciplinados: un
+  escenario con todos disciplinados saca del azar lo mismo que antes. Mitad y
+  mitad:
+  - **Mira a otro lado**: durante `MIRAR_OTRO_LADO = 5..=8` pulsos mira hacia
+    una de las direcciones que no se tocan con la de su rutina (la opuesta o
+    las de los costados), sorteada. Después vuelve a mirar como antes.
+  - **Se aparta**: elige al azar una casilla transitable y libre a
+    `APARTARSE = 4..=8` pasos de recorrido de donde está, **hacia adentro**
+    (ninguna más cerca de la entrada que su puesto), va hasta ella, se
+    queda `MIRAR_OTRO_LADO` pulsos y vuelve. Usa el mismo desvío que cuando va
+    a ver un ruido (`Vigia::desvio`); mientras camina mira hacia donde va. Si
+    no hay adónde apartarse, mira a otro lado. Hacia adentro: deja el hueco y
+    no sale al encuentro de quien llega (agregado al medir los combates contra
+    Kazir: apartándose hacia cualquier lado, los bandidos se topaban con el
+    grupo que entraba y la distracción jugaba en contra).
+- Lo que ve un distraído es lo que cubre su cono en ese momento: un
+  distraído también descubre al grupo.
+- Oír un ruido corta la distracción, igual que corta la rutina.
+- `Vigia::inquieto()` sigue diciendo solo si fue a ver un ruido.
+- **Lo que prevé el grupo** (`prever_vigilancia`) no es lo que va a pasar,
+  sino lo que puede esperar. Ve que el guardia mira para otro lado y cuenta
+  con que siga así lo mínimo: hasta completar 5 pulsos desde que empezó.
+  Del que se aparta, ve hacia dónde camina: cuenta con que llegue, se quede lo
+  mínimo y vuelva. Si dura más, el grupo lo aprovecha al volver a mirar.
+- **La espera antes de «sin paso oculto»** (contrato 14, 8): si entre los
+  guardias que ve hay alguno sin disciplina, el plazo es el mayor entre dos
+  vueltas de la ronda más larga y `ESPERA_INDISCIPLINA = 30` pulsos. Con
+  todos disciplinados queda como está: una vuelta, o 4 pulsos sin rondas.
+- `Suceso::Distraccion { guardia, clase }`, con `ClaseDistraccion::{Mira,
+  SeAparta}`, al empezar. `Vigia::distraido()` dice si lo está.
+- **Terminal**: un `~` sobre el guardia distraído, como el `?` del que oyó
+  algo. Si tiene las dos marcas, gana el `?`.
+- **Contenido**: `disciplinado` en `caracteristicas.ron`. Lo tienen los
+  guardias del palacio (Idris y Qasim) y Dahran. Los bandidos de Kazir no lo
+  tienen.
+- **Pruebas**: un guardia sin disciplina, con una fuente de azar fija, se
+  distrae de las dos maneras y vuelve a su rutina; un disciplinado no saca
+  del azar; el grupo infiltrado cruza mientras el guardia mira a otro lado;
+  el plazo de la espera con y sin indisciplinados. Las pruebas de combate
+  que dependen de un guardia exacto le dan `disciplinado` en el mundo de
+  prueba.
+
 ## 5. Contenido
 
 ### 5.1 Vocabulario reconocido
@@ -549,6 +676,7 @@ reconoce. Todas viven en `generacion/vocabulario.rs`:
 | Características del lugar | `civilizado`, `poblado`, `boscoso`, `montanoso`, `empinado`, `elevado`, `costero`, `maritimo`, `pantanoso`, `fluvial`, `vado` | Terreno |
 | Características del lugar | `arido`, `rocoso`, `sombreado`, `riscoEstrecho`, `puerto`, `muelle`, `mercado`, `vado`, `aguasSomeras`, `caudaloso`, `fertil` | Ambientación |
 | Características del actor | `guerrero`, `navegante` | Defensor o presente |
+| Características del actor | `disciplinado` | Si cumple siempre su rutina (4.13) |
 | Características del actor | `muerto`, `incapacitado`, `herido`, `fuerte`, `agil`, `orgulloso` | Si participa y sus estadísticas (ya en uso) |
 | Características del objeto | `tesoro` | Qué se puede robar |
 | Relaciones | `Gobierna`, `GuardiaDe`, `Sirviente`, `PrisioneroDe`, `EsclavoDe`, `LlevadoPor` | Asentamiento, participantes, misiones |
@@ -585,13 +713,20 @@ Entrada nueva en `caracteristicas.ron`:
 (clave: "guerrero", nombre: "Guerrero", descripcion: "Sabe pelear con armas y está dispuesto a hacerlo por los suyos."),
 ```
 
+### 5.3 bis Característica `disciplinado`
+
+```ron
+(clave: "disciplinado", nombre: "Disciplinado", descripcion: "Cumple su guardia sin distraerse, por largas que sean las horas."),
+```
+
 ### 5.4 Cambios en el contenido base
 
 | Archivo | Cambio |
 |---|---|
 | `actors/guardia_idris.ron`, `actors/guardia_qasim.ron` | `Sirviente` → `GuardiaDe` Miraz |
 | `actors/bandido_nazur.ron`, `actors/bandido_hazek.ron`, `actors/bandido_sufan.ron` | `Sirviente` → `GuardiaDe` Kazir |
-| `caracteristicas.ron` | Se agrega `guerrero` |
+| `caracteristicas.ron` | Se agregan `guerrero` y `disciplinado` |
+| `actors/guardia_idris.ron`, `actors/guardia_qasim.ron`, `actors/dahran.ron` | Se agrega `disciplinado` |
 | `encounters.ron` | Se elimina |
 | `events/encuentros/gorun_*.ron` | Se mueven a `content/demos/gorun/events/encuentros/`, con un README que explica por qué están aplazados. No se cargan en el juego base. |
 
@@ -679,7 +814,7 @@ terreno. Reciben los mismos argumentos que los constructores viejos más
 la `RecetaLegado`, así que las pruebas del combate cambiaron solo la llamada.
 En la etapa 5 se reducen a uno que recibe un `Plano`.
 
-En la etapa 5 las recetas actuales salen del código, y `encuentro_fijo` pasa a
+En el plan 066 las recetas actuales salen del código, y `encuentro_fijo` pasa a
 recibir un `Plano`. Cada prueba usa un plano chico dibujado en la propia
 prueba con las herramientas de 4.4 (una escalera, una puerta, un paso
 angosto), o un tipo con semilla fija cuando lo que se prueba es el escenario
@@ -711,7 +846,8 @@ dar por terminada cada etapa que cambie el terreno o la vigilancia.
 
 - Atacar a Miraz y a Zahrim: los dos en palacio, con guardias en sus puestos y
   sin alarma al empezar.
-- Atacar a Kazir: centinelas en los pasos y una ronda.
+- Atacar a Kazir: centinelas en los pasos y una ronda. Desde la etapa 4, los
+  bandidos se distraen (`~`) y el grupo aprovecha para pasar.
 - Robar la copa y rescatar a Tamin.
 - Atacar a Gorun: sin eventos, como un actor más.
 - Desde la etapa 5: mapas más grandes que 31 × 17 se ven bien con la cámara
@@ -726,6 +862,7 @@ dar por terminada cada etapa que cambie el terreno o la vigilancia.
 | Recetas y plano (4.4, 4.5) | 8.2, 8.3 |
 | Análisis (4.6) | 8.1, 8.2 (I7), 8.6 |
 | Participantes (4.7) | 8.1, 8.4 |
+| Disciplina (4.13) | 4.13 (pruebas), 8.6 |
 | `generar` (4.9) | 8.2, 8.5 |
 | Contenido (5) | 8.4 |
 | Invariantes (6) | I1 por revisión; I2 a I7 en 8.2 y 8.4; I8 con `clippy` y la revisión |
@@ -761,6 +898,6 @@ dar por terminada cada etapa que cambie el terreno o la vigilancia.
 
 ## 11. Preguntas bloqueantes
 
-Ninguna para las etapas 1 a 4. La etapa 5 espera la revisión del usuario de
-las recetas (sección 4 del diseño), y la etapa 6 espera el diseño del
+Ninguna para las etapas 1 a 5: el usuario revisó el palacio y el campamento
+el 2026-12-09. La etapa 6 (presentes, plan 067) espera el diseño del
 comportamiento de los presentes.

@@ -2,29 +2,31 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Etapa 1 terminada; etapas 2 y 3 implementadas, falta la prueba manual del usuario (PLAN-2026-060 y 061) |
+| Estado | Etapas 1 a 4 terminadas; la etapa 5 empieza con el PLAN-2026-063 |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../diseno/encuentros-generacion-de-escenarios.md) |
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
 
 La generación pasa de recetas fijas por objetivo a escenarios por tipo,
-deducidos del mundo. Se hace en seis etapas. **Cada una deja el juego jugable**
+deducidos del mundo. Se hace en seis etapas; la quinta, en cuatro planes. **Cada una deja el juego jugable**
 y se puede probar antes de seguir.
 
 Siguiendo la [metodología](../metodologia-desarrollo.md#4-ciclo-incremental),
-cada plan se escribe con detalle cuando la etapa anterior está jugada. Hoy solo
-los dos primeros tienen archivo.
+cada plan se escribe con detalle cuando la etapa anterior está jugada.
 
 ## Etapas
 
 | Plan | Etapa | Qué cambia para el jugador | Depende de |
 |---|---|---|---|
 | [PLAN-2026-059](./completados/2026-12-09-59-separar-receta-del-encuentro.md) (completado) | 1. Receta separada | Nada: el terreno sale idéntico. | — |
-| [PLAN-2026-060](./pendientes/2026-12-09-60-tipo-y-semilla-del-lugar.md) | 2. Tipo y semilla del lugar | Zarabad pasa a ser un palacio, como Nuris. El mismo lugar se ve igual durante la partida. Los descampados estrenan su receta. Gorun pelea sin sus eventos. | 059 |
-| [PLAN-2026-061](./pendientes/2026-12-09-61-vigilancia-sacada-del-terreno.md) | 3. Vigilancia sacada del terreno | Todo encuentro con guardias empieza sin alarma y con guardias en puestos; en Zarabad ya no te ven venir. | 060 |
-| PLAN-2026-062 (a crear) | 4. Participantes deducidos | Se puede atacar, rescatar o robar a cualquiera; quién defiende sale de las relaciones. Desaparece `encounters.ron`. | 061 |
-| PLAN-2026-063 (a crear) | 5. Recetas nuevas | Lugares variados por semilla: calles, bosques, laderas, costas, riberas, pantanos, palacios y campamentos nuevos. Los escenarios viejos dejan el juego. | 062 y la revisión del usuario de las recetas |
-| PLAN-2026-064 (a crear) | 6. Presentes | Sirvientes que estaban ahí y no pelean. | 063 y el diseño del comportamiento de los presentes |
+| [PLAN-2026-060](./completados/2026-12-09-60-tipo-y-semilla-del-lugar.md) (completado) | 2. Tipo y semilla del lugar | Zarabad pasa a ser un palacio, como Nuris. El mismo lugar se ve igual durante la partida. Los descampados estrenan su receta. Gorun pelea sin sus eventos. | 059 |
+| [PLAN-2026-061](./completados/2026-12-09-61-vigilancia-sacada-del-terreno.md) (completado) | 3. Vigilancia sacada del terreno | Todo encuentro con guardias empieza sin alarma y con guardias en puestos; en Zarabad ya no te ven venir. | 060 |
+| [PLAN-2026-062](./completados/2026-12-09-62-participantes-deducidos.md) (completado) | 4. Participantes deducidos | Se puede atacar, rescatar o robar a cualquiera; quién defiende sale de las relaciones. Desaparece `encounters.ron`. | 061 |
+| [PLAN-2026-063](./pendientes/2026-12-09-63-calles-y-palacio.md) | 5a. Calles y palacio | Nuris y Zarabad estrenan calles con manzanas y un palacio con patio, tres entradas (principal, servicio y alcantarilla), primer piso y subsuelo. | 062 |
+| PLAN-2026-064 (a crear) | 5b. Ladera y campamento | Kazir y Tamin están en un campamento en el centro de una ladera, al que se llega desde cualquier borde. La terminal muestra mapas grandes. | 063 |
+| PLAN-2026-065 (a crear) | 5c. Bosque, costa, ribera y pantano | Cada uno con su receta y su campamento. | 064 |
+| PLAN-2026-066 (a crear) | 5d. Retiro de los escenarios viejos | Nada en el juego: las recetas viejas pasan a `docs/referencia/` y las pruebas usan planos propios. | 065 |
+| PLAN-2026-067 (a crear) | 6. Presentes | Sirvientes que estaban ahí y no pelean. | 066 y el diseño del comportamiento de los presentes |
 
 ### 1. Receta separada
 
@@ -78,18 +80,33 @@ los dos primeros tienen archivo.
 
 ### 5. Recetas nuevas
 
-- Una receta por terreno y por asentamiento, según la sección 4 del diseño,
-  con las formas que el usuario apruebe. La del descampado ya existe y se
-  ajusta si la revisión lo pide.
-- Las recetas actuales salen del código, también de las pruebas, que pasan a
-  usar planos dibujados en la propia prueba (contrato, 8.3).
-- Antes de borrarlas, se guardan como referencia en
-  `docs/referencia/escenarios-viejos/`: el archivo tal como quedó y un dibujo
-  en texto de cada mapa. Fuera de los crates no se compilan.
-- Campamento abierto, al que se llega desde varios lados, con la entrada
-  variable y quizás un mapa más grande; palacio que no sea una fila de salas
-  (diseño 4.2). Pedido del usuario después de probar la etapa 3.
-- Se revisa en la terminal que los mapas más grandes se vean bien.
+Se hace en cuatro planes, por lo que se juega (contrato 15, 4.5). Cada uno deja
+jugables los lugares que cambia. Las formas son las de la sección 4 del
+diseño, con el palacio y el campamento que revisó el usuario.
+
+- **5a. Calles y palacio.**
+  - Calles con manzanas, calles, callejones y una plaza.
+  - El palacio tiene un patio expuesto, alas con galerías y una sala de
+    honor a la que se llega por varios caminos.
+  - Tres entradas: principal, servicio y alcantarilla.
+  - Tres niveles: primer piso, planta baja y subsuelo con calabozo.
+  - Estrena los niveles del plano y las herramientas de muros, puertas y
+    espacios apilados.
+- **5b. Ladera y campamento.**
+  - El campamento queda en el centro de un mapa más grande, con una barrera
+    y dos o tres pasos.
+  - La entrada del grupo puede quedar en cualquier borde.
+  - Se revisa en la terminal que los mapas grandes se vean y se recorran
+    bien.
+- **5c. Bosque, costa, ribera y pantano.** Cada terreno tiene su receta, y
+  el campamento se apoya en cada uno con la barrera que le corresponde.
+- **5d. Retiro.**
+  - Las recetas actuales salen del código, también de las pruebas, que pasan
+    a usar planos dibujados en la propia prueba (contrato, 8.3).
+  - Antes de borrarlas, se guardan como referencia en
+    `docs/referencia/escenarios-viejos/`: el archivo tal como quedó y un
+    dibujo en texto de cada mapa. Fuera de los crates no se compilan.
+- La receta del descampado ya existe y se ajusta si la revisión lo pide.
 
 ### 6. Presentes
 
@@ -103,5 +120,5 @@ Cada plan se cierra con su prueba jugable y se archiva al terminar, según la
 [definición de terminado](../metodologia-desarrollo.md#8-definición-de-terminado).
 Al terminar la etapa 4, el contrato 15 pasa a describir el código real de las
 etapas 1 a 4, y el contrato 12 (sección 6) queda reemplazado. Al terminar la
-etapa 5, no queda en el código nada de los escenarios viejos: solo su copia de
-referencia.
+etapa 5 (plan 066), no queda en el código nada de los escenarios viejos: solo
+su copia de referencia.

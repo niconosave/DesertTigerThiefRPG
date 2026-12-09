@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-061 |
-| Estado | Implementado; espera la prueba manual del usuario |
+| Estado | Completado |
 | Creado | 2026-12-09 |
 | Actualizado | 2026-12-09 |
 
@@ -95,10 +95,11 @@ Para el jugador:
 
 - [x] La prueba de huellas fija solo el terreno y da los valores de la etapa
       1, salvo DosAlturas con tres defensores (ver el resultado).
-- [ ] `cargo test` de core, app y terminal: solo las fallas previas. Falta
-      `escenarios_simples_conectados_distintos_y_jugables` (ver el resultado).
+- [x] `cargo test` de core, app y terminal: solo las fallas previas.
+      `escenarios_simples_conectados_distintos_y_jugables` pasa desde «sin
+      paso oculto» (ver el resultado).
 - [x] `cargo clippy --all-targets` sin advertencias nuevas y `cargo fmt`.
-- [ ] Prueba manual del usuario (8.6): Miraz y Zahrim en palacio con guardias
+- [x] Prueba manual del usuario (probada por el usuario el 2026-12-09 hasta donde da el reparto actual; no encontró problemas salvo el rescate de una esclava (Rima), corregido en PLAN-2026-062) (8.6): Miraz y Zahrim en palacio con guardias
       en sus puestos y sin alarma; Kazir con centinelas en los pasos y una
       ronda; robar la copa y rescatar a Tamin; Gorun; una infiltración sin
       paso oculto (esperan la ronda y preguntan).
@@ -115,7 +116,7 @@ Para el jugador:
 
 ## Resultado de la implementación
 
-- Fecha de finalización: pendiente.
+- Fecha de finalización: 2026-12-09.
 - Resultado: `generacion/analisis.rs` deduce los puestos, las rondas, los
   pasos tácticos y el lugar resguardado de la geometría. Se borraron los
   puestos y los pasos escritos a mano. El cautivo y el tesoro empiezan en el

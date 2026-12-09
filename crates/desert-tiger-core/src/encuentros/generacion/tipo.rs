@@ -103,9 +103,8 @@ const ASENTAMIENTOS: &[ReglaAsentamiento] = &[
     ),
 ];
 
-/// Relaciones que hacen de alguien gente propia del responsable. La etapa 4
-/// suma `GuardiaDe`.
-const GENTE_PROPIA: &[TipoRelacion] = &[TipoRelacion::Sirviente];
+/// Relaciones que hacen de alguien gente propia del responsable.
+const GENTE_PROPIA: &[TipoRelacion] = &[TipoRelacion::Sirviente, TipoRelacion::GuardiaDe];
 
 pub fn deducir_tipo(mundo: &Mundo, situacion: &SituacionMision) -> TipoEscenario {
     let lugar = situacion.lugar;
