@@ -7,6 +7,10 @@ mod error;
 mod espacio;
 pub use error::ErrorEncuentro;
 mod generacion;
+pub use generacion::{
+    Ambiente, Asentamiento, Mision, RecetaLegado, SituacionMision, Terreno, TipoEscenario,
+    ambientacion, claves_de_caracteristicas, deducir_tipo, responsable,
+};
 mod notas;
 mod peligro;
 mod planes;
@@ -203,8 +207,19 @@ pub struct PlanLocal {
     pub puesto: Option<Posicion>,
     /// Lo que el jugador decidió dentro del plan; muere con él.
     pub consignas: Vec<Consigna>,
+    /// Cuánto se acercó el grupo a la meta del plan, si es sigiloso.
+    pub avance: Avance,
     /// Oportunidades que el jugador ya respondió en este plan.
     pub respondidas: BTreeSet<Situacion>,
+}
+/// Cuánto avanzó un plan sigiloso hacia su meta y desde cuándo no avanza
+/// (ver `planes/sigilo.rs`).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Avance {
+    /// Los pasos más cortos a la meta que logró el más cercano del grupo.
+    pub mejor: Option<u16>,
+    /// Pulsos seguidos sin avanzar.
+    pub quietos: u16,
 }
 /// Por qué existe un plan.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -232,6 +247,9 @@ pub enum MotivoCambioPlan {
     EnPosicion,
     /// La línea se arrimó sin ser vista hasta cerca del enemigo: carga.
     Arrimados,
+    /// El grupo no consiguió acercarse sin ser visto en una vuelta de la
+    /// ronda.
+    SinPasoOculto,
     /// Lo que vinieron a buscar ya es suyo (o se perdió para siempre).
     ObjetivoEnMano,
     /// Lo que sacaban volvió a quedar en el suelo: hay que recuperarlo.
@@ -258,8 +276,9 @@ pub enum Consigna {
     /// Emboscando: acercarse todos sin ser vistos hasta el objetivo y
     /// atacarlo al llegar.
     Escabullirse,
-    /// Emboscando, al formar línea y cargar: la línea se arrima sin ser
-    /// vista al enemigo más cercano y, ya cerca, carga.
+    /// Al formar línea y cargar (emboscando, o infiltrándose sin paso
+    /// oculto): la línea se arrima sin ser vista al enemigo más cercano y,
+    /// ya cerca, carga.
     Arrimarse,
     /// Descubiertos: hacerse fuertes en un lugar fácil de defender y pelear
     /// con los que vengan. Se cumple cuando el rival se quiebra o cuando
@@ -281,6 +300,11 @@ pub enum Situacion {
     Rodeados,
     /// Nadie acorta la distancia al rival.
     Empate,
+    /// Infiltrándose o emboscando, el grupo no encontró cómo acercarse sin
+    /// ser visto en una vuelta de la ronda.
+    SinPasoOculto,
+    /// Rescatando, liberaron al cautivo con la alarma dada.
+    Liberado,
     /// El grupo no consigue avanzar.
     SinAvance,
     /// Hay caídos que no se pudieron sacar.
@@ -306,7 +330,7 @@ pub enum Opcion {
     /// Hacerse fuertes y pelear con los que tienen cerca.
     Defenderse,
     /// Lanzarse por lo que vinieron a buscar: el objetivo, el botín o el
-    /// cautivo.
+    /// cautivo. Sin paso oculto, ir a la carrera.
     PorElObjetivo,
     Retirarse,
     AbrirsePaso,
@@ -541,18 +565,6 @@ pub enum ComandoEncuentro {
     Despejar { posicion: Posicion, alto: u16 },
     Reubicar { actor: IdActor, posicion: Posicion },
 }
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum Escenario {
-    #[default]
-    Recinto,
-    Campamento,
-    Palacio,
-    Ciudad,
-    Bosque,
-    Montana,
-    Playa,
-    DosAlturas,
-}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Botin {
     pub ubicacion_inicial: ExtremoRelacion,
@@ -566,7 +578,7 @@ pub struct Encuentro {
     pub lugar: crate::IdLugar,
     pub botin: Option<Botin>,
     pub rescate: bool,
-    pub escenario: Escenario,
+    pub tipo: TipoEscenario,
     pub referencias: BTreeMap<String, Posicion>,
     pub ancho: u16,
     pub alto: u16,
@@ -662,6 +674,40 @@ fn sortear(azar: &mut dyn FuenteAzar, n: usize) -> Result<usize, ErrorEncuentro>
     azar.elegir_indice(NonZeroUsize::new(n).ok_or("sorteo vacío")?)
         .map_err(|e| ErrorEncuentro::Azar(e.to_string()))
 }
+/// Quiénes pueden ir a su destino: está libre, o quien lo ocupa también se
+/// mueve. Compañeros que se cruzan o rotan (un ciclo que vuelve al primero,
+/// todos del mismo bando) se mueven juntos; entre rivales, no.
+fn movimientos_permitidos(destinos: &BTreeMap<usize, Posicion>, fichas: &[Ficha]) -> Vec<usize> {
+    fn disponible(
+        i: usize,
+        origen: usize,
+        d: &BTreeMap<usize, Posicion>,
+        f: &[Ficha],
+        visitados: &mut BTreeSet<usize>,
+    ) -> bool {
+        if !visitados.insert(i) {
+            return i == origen && visitados.iter().all(|&k| f[k].aliado == f[origen].aliado);
+        }
+        let Some(p) = d.get(&i) else {
+            return false;
+        };
+        if let Some(j) = f
+            .iter()
+            .enumerate()
+            .find_map(|(j, f)| (j != i && f.puede_actuar() && f.posicion == *p).then_some(j))
+        {
+            disponible(j, origen, d, f, visitados)
+        } else {
+            true
+        }
+    }
+    destinos
+        .keys()
+        .copied()
+        .filter(|&i| disponible(i, i, destinos, fichas, &mut BTreeSet::new()))
+        .collect()
+}
+
 fn distancia(a: Posicion, b: Posicion) -> u16 {
     a.x.abs_diff(b.x).max(a.y.abs_diff(b.y))
 }
@@ -772,64 +818,6 @@ impl Encuentro {
         self.fichas.iter().find(|f| f.id == id)
     }
 
-    pub fn nuevo(
-        mundo: &Mundo,
-        grupo: &[IdActor],
-        objetivo: IdActor,
-        defensores: &[IdActor],
-        azar: &mut dyn FuenteAzar,
-    ) -> Result<Self, ErrorEncuentro> {
-        Self::nuevo_con_escenario(mundo, grupo, objetivo, defensores, azar, Escenario::Recinto)
-    }
-    pub fn nuevo_con_escenario(
-        mundo: &Mundo,
-        grupo: &[IdActor],
-        objetivo: IdActor,
-        defensores: &[IdActor],
-        azar: &mut dyn FuenteAzar,
-        escenario: Escenario,
-    ) -> Result<Self, ErrorEncuentro> {
-        let mut e = Self::construir(
-            mundo,
-            grupo,
-            Some(objetivo),
-            defensores,
-            None,
-            azar,
-            escenario,
-        )?;
-        e.apostar(&e.puestos_de_guardia());
-        Ok(e)
-    }
-    /// Robo de `objeto`; si entre los guardias está su `custodio`, él los
-    /// manda.
-    pub fn nuevo_recuperacion(
-        mundo: &Mundo,
-        grupo: &[IdActor],
-        objeto: IdObjeto,
-        custodio: Option<IdActor>,
-        guardias: &[IdActor],
-        azar: &mut dyn FuenteAzar,
-        escenario: Escenario,
-    ) -> Result<Self, ErrorEncuentro> {
-        if mundo.objeto(objeto).is_none()
-            || mundo.ubicacion_objeto(objeto) != Some(mundo.ubicacion_grupo())
-        {
-            return Err(ErrorEncuentro::ReferenciaInvalida {
-                referencia: ExtremoRelacion::Objeto(objeto),
-                detalle: "objeto fuera del lugar",
-            });
-        }
-        let mut e = Self::construir(mundo, grupo, None, guardias, Some(objeto), azar, escenario)?;
-        e.lider_defensores = custodio.and_then(|c| {
-            e.fichas
-                .iter()
-                .find(|f| !f.aliado && f.actor == c)
-                .map(|f| f.id)
-        });
-        e.apostar(&e.puestos_de_guardia());
-        Ok(e)
-    }
     pub fn objetivo_mundo(&self) -> ExtremoRelacion {
         if let Some(b) = &self.botin {
             ExtremoRelacion::Objeto(b.objeto)
@@ -857,39 +845,6 @@ impl Encuentro {
     }
     pub fn extraccion_fuera(&self) -> bool {
         self.rescatado_fuera() || self.botin.as_ref().is_some_and(|b| b.fuera)
-    }
-    /// Rescate de `cautivo`; si entre los guardias está su `captor`, él los
-    /// manda.
-    pub fn nuevo_rescate(
-        mundo: &Mundo,
-        grupo: &[IdActor],
-        cautivo: IdActor,
-        captor: Option<IdActor>,
-        guardias: &[IdActor],
-        azar: &mut dyn FuenteAzar,
-        escenario: Escenario,
-    ) -> Result<Self, ErrorEncuentro> {
-        let mut e = Self::construir(mundo, grupo, Some(cautivo), guardias, None, azar, escenario)?;
-        e.rescate = true;
-        e.planes[0].proposito = PropositoPlan::Rescatar;
-        if let Some(m) = e.memoria_planes.get_mut(&e.planes[0].id) {
-            m.proposito_inicial = PropositoPlan::Rescatar;
-        }
-        let cautivo_id = e.objetivo.expect("objetivo del rescate");
-        for plan in e.planes.iter_mut().skip(1) {
-            plan.participantes.retain(|id| *id != cautivo_id);
-        }
-        let i = e.indice_objetivo().unwrap();
-        e.fichas[i].aliado = true;
-        e.fichas[i].cautivo = true;
-        e.lider_defensores = captor.and_then(|c| {
-            e.fichas
-                .iter()
-                .find(|f| !f.aliado && f.actor == c)
-                .map(|f| f.id)
-        });
-        e.apostar(&e.puestos_de_guardia());
-        Ok(e)
     }
     pub fn rescatado_fuera(&self) -> bool {
         self.rescate
@@ -1468,33 +1423,7 @@ impl Encuentro {
                 }
             }
         }
-        fn disponible(
-            i: usize,
-            d: &BTreeMap<usize, Posicion>,
-            f: &[Ficha],
-            visitados: &mut BTreeSet<usize>,
-        ) -> bool {
-            if !visitados.insert(i) {
-                return false;
-            }
-            let Some(p) = d.get(&i) else {
-                return false;
-            };
-            if let Some(j) = f
-                .iter()
-                .enumerate()
-                .find_map(|(j, f)| (j != i && f.puede_actuar() && f.posicion == *p).then_some(j))
-            {
-                disponible(j, d, f, visitados)
-            } else {
-                true
-            }
-        }
-        let permitidos = destinos
-            .keys()
-            .copied()
-            .filter(|&i| disponible(i, &destinos, &self.fichas, &mut BTreeSet::new()))
-            .collect::<Vec<_>>();
+        let permitidos = movimientos_permitidos(&destinos, &self.fichas);
         for i in permitidos {
             let p = destinos[&i];
             let desde = self.fichas[i].posicion;
@@ -1562,6 +1491,7 @@ impl Encuentro {
         }
         // Con los hechos del pulso, cada plan decide si cambia; los cambios
         // que puede decidir el jugador quedan ofrecidos.
+        self.medir_avance();
         self.revisar_planes(true)?;
         self.actualizar_bloqueos_direccion();
         let progreso = self.sucesos.iter().any(Suceso::es_progreso)
@@ -1685,7 +1615,8 @@ mod pruebas {
             }
         }
         let mut e =
-            Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+            Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+                .unwrap();
         e.fichas[0].posicion = Posicion { x: 5, y: 8, z: 1 };
         e.fichas[1].posicion = Posicion { x: 6, y: 8, z: 1 };
         e.recordar_terreno();
@@ -1718,7 +1649,8 @@ mod pruebas {
     #[test]
     fn base_pendiente_bloqueos_distinguen_ruta_y_disponibilidad() {
         let mut e =
-            Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+            Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+                .unwrap();
         let conexiones = e.contexto.conexiones.clone();
         e.contexto.conexiones.clear();
         e.avanzar(&mut Dado(0)).unwrap();
@@ -1760,13 +1692,13 @@ mod pruebas {
     }
     #[test]
     fn base_pendiente_puerta_resultado_por_participante() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(3, 2),
             &[actor(0), actor(1)],
             actor(2),
             &[],
             &mut Dado(19),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
@@ -1855,7 +1787,8 @@ mod pruebas {
     #[test]
     fn base_pendiente_conclusion_reutiliza_rutas_y_rechaza_estado_cambiado() {
         let mut e =
-            Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+            Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+                .unwrap();
         e.fichas[0].golpes = 2;
         espacio::BUSQUEDAS_PRUEBA.with(|n| n.set(0));
         e.avanzar(&mut Dado(0)).unwrap();
@@ -1882,7 +1815,8 @@ mod pruebas {
     #[test]
     fn planes_locales_oposicion_tiene_resultado_propio() {
         let mut e =
-            Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+            Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+                .unwrap();
         e.fichas[0].golpes = 2;
         e.avanzar(&mut Dado(0)).unwrap();
         assert_eq!(
@@ -1915,7 +1849,8 @@ mod pruebas {
             }
         }
         let mut e =
-            Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+            Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+                .unwrap();
         e.fichas[0].posicion = Posicion { x: 5, y: 8, z: 1 };
         e.fichas[1].posicion = Posicion { x: 6, y: 8, z: 1 };
         e.recordar_terreno();
@@ -1926,13 +1861,13 @@ mod pruebas {
     }
     #[test]
     fn planes_locales_memoria_suspension_reanudacion_y_sucesos_unicos() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         assert_eq!(
@@ -1991,13 +1926,13 @@ mod pruebas {
     }
     #[test]
     fn planes_locales_incapacidad_interrumpe_sin_borrar_progreso() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(3, 2),
             &[actor(0), actor(1)],
             actor(2),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         e.avanzar(&mut Dado(0)).unwrap();
@@ -2022,13 +1957,13 @@ mod pruebas {
     }
     #[test]
     fn planes_locales_exploracion_elige_frontera_mas_cercana() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 9, y: 2, z: 1 };
@@ -2057,7 +1992,8 @@ mod pruebas {
     #[test]
     fn errores_locales_conservan_ids_y_rechazan_antes_de_mutar() {
         let mundo = mundo(3, 2);
-        let mut e = Encuentro::nuevo(&mundo, &[actor(0)], actor(2), &[], &mut Dado(0)).unwrap();
+        let mut e =
+            Encuentro::nuevo_de_prueba(&mundo, &[actor(0)], actor(2), &[], &mut Dado(0)).unwrap();
         let posicion = Posicion {
             x: e.ancho,
             y: 0,
@@ -2091,13 +2027,13 @@ mod pruebas {
     }
     #[test]
     fn consecuencias_locales_decision_abandono_y_contabilidad_completa() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(3, 2),
             &[actor(0), actor(1)],
             actor(2),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         e.fichas[1].golpes = 2;
@@ -2149,13 +2085,13 @@ mod pruebas {
     }
     #[test]
     fn consecuencias_locales_captura_parcial_no_atraviesa_espacios() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(3, 2),
             &[actor(0), actor(1)],
             actor(2),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         e.fichas[0].golpes = 2;
@@ -2212,14 +2148,14 @@ mod pruebas {
             }],
         )
         .unwrap();
-        let mut e = Encuentro::nuevo_recuperacion(
+        let mut e = Encuentro::fijo_robo(
             &m,
             &[actor(0), actor(1), actor(2)],
             objeto,
             None,
             &[actor(3)],
             &mut Dado(19),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         e.fichas.iter_mut().find(|f| !f.aliado).unwrap().ataque = -1000;
@@ -2227,6 +2163,17 @@ mod pruebas {
         for _ in 0..300 {
             if e.desenlace.is_some() {
                 break;
+            }
+            // El guardia mira el camino: van a la carrera por el botín (con
+            // un dado fijo, pelear con él no termina nunca).
+            if let Some(o) = &e.oportunidad {
+                let opcion = if o.opciones.contains(&Opcion::PorElObjetivo) {
+                    Opcion::PorElObjetivo
+                } else {
+                    o.por_defecto()
+                };
+                e.elegir(opcion).unwrap();
+                continue;
             }
             e.avanzar(&mut Dado(10)).unwrap();
             for f in e.fichas.iter().filter(|f| f.aliado && f.posicion.x > 11) {
@@ -2267,14 +2214,14 @@ mod pruebas {
         )
         .unwrap();
         for caer in [false, true] {
-            let mut e = Encuentro::nuevo_recuperacion(
+            let mut e = Encuentro::fijo_robo(
                 &m,
                 &[actor(0), actor(1)],
                 objeto,
                 None,
                 &[],
                 &mut Dado(19),
-                Escenario::Campamento,
+                RecetaLegado::Campamento,
             )
             .unwrap();
             assert_eq!(e.fichas.len(), 2);
@@ -2341,14 +2288,14 @@ mod pruebas {
     fn rescate_libera_y_extrae_incluso_incapacitado() {
         let m = mundo(3, 2);
         for golpes in [0, 2] {
-            let mut e = Encuentro::nuevo_rescate(
+            let mut e = Encuentro::fijo_rescate(
                 &m,
                 &[actor(0), actor(1)],
                 actor(2),
                 None,
                 &[],
                 &mut Dado(19),
-                Escenario::Campamento,
+                RecetaLegado::Campamento,
             )
             .unwrap();
             let objetivo = e.indice_objetivo().unwrap();
@@ -2375,14 +2322,14 @@ mod pruebas {
     #[test]
     fn rescate_retirada_sin_liberar_no_es_exito() {
         let m = mundo(3, 2);
-        let mut e = Encuentro::nuevo_rescate(
+        let mut e = Encuentro::fijo_rescate(
             &m,
             &[actor(0), actor(1)],
             actor(2),
             None,
             &[],
             &mut Dado(19),
-            Escenario::Campamento,
+            RecetaLegado::Campamento,
         )
         .unwrap();
         e.reconsiderar(true);
@@ -2401,13 +2348,13 @@ mod pruebas {
         let m = mundo(7, 3);
         let mut formas = Vec::new();
         for escenario in [
-            Escenario::Palacio,
-            Escenario::Ciudad,
-            Escenario::Bosque,
-            Escenario::Montana,
-            Escenario::Playa,
+            RecetaLegado::Palacio,
+            RecetaLegado::Ciudad,
+            RecetaLegado::Bosque,
+            RecetaLegado::Montana,
+            RecetaLegado::Playa,
         ] {
-            let mut e = Encuentro::nuevo_con_escenario(
+            let mut e = Encuentro::fijo_matar(
                 &m,
                 &[actor(0), actor(1), actor(2)],
                 actor(3),
@@ -2416,7 +2363,7 @@ mod pruebas {
                 escenario,
             )
             .unwrap();
-            let otra = Encuentro::nuevo_con_escenario(
+            let otra = Encuentro::fijo_matar(
                 &m,
                 &[actor(0), actor(1), actor(2)],
                 actor(3),
@@ -2460,29 +2407,71 @@ mod pruebas {
         }
     }
     #[test]
+    fn en_el_bosque_sin_paso_oculto_la_emboscada_ofrece_ir_a_la_carrera() {
+        // Tres guardias cortan el bosque de punta a punta: el grupo ve al
+        // objetivo pero no tiene cómo llegarle sin ser visto. Antes iba y
+        // venía al ritmo de la ronda sin terminar nunca.
+        let m = mundo(7, 3);
+        let mut e = Encuentro::fijo_matar(
+            &m,
+            &[actor(0), actor(1), actor(2)],
+            actor(3),
+            &[actor(4), actor(5), actor(6)],
+            &mut Dado(19),
+            RecetaLegado::Bosque,
+        )
+        .unwrap();
+        for _ in 0..60 {
+            if e.oportunidad.is_some() {
+                break;
+            }
+            e.avanzar(&mut Dado(19)).unwrap();
+        }
+        let o = e.oportunidad.clone().expect("decide");
+        assert_eq!(o.situacion, Situacion::SinPasoOculto);
+        assert!(!e.alarma);
+        let elegido = |opcion| {
+            let mut c = e.clone();
+            c.elegir(opcion).unwrap();
+            let p = c.plan_activo(true).unwrap();
+            (p.tipo, p.consignas.clone())
+        };
+        // A la carrera, en una misión de matar: derecho al jefe.
+        assert_eq!(
+            elegido(Opcion::PorElObjetivo),
+            (TipoPlan::Asaltar, vec![Consigna::PorElJefe])
+        );
+        assert_eq!(
+            elegido(Opcion::Cargar),
+            (TipoPlan::Emboscar, vec![Consigna::Arrimarse])
+        );
+    }
+    #[test]
     fn ciclo3_campamento_conectado_reproducible_con_dos_pasos() {
         let m = mundo(7, 3);
         for dado in [0, 19] {
-            let e = Encuentro::nuevo_con_escenario(
+            let e = Encuentro::fijo_matar(
                 &m,
                 &[actor(0), actor(1), actor(2)],
                 actor(3),
                 &[actor(4), actor(5), actor(6)],
                 &mut Dado(dado),
-                Escenario::Campamento,
+                RecetaLegado::Campamento,
             )
             .unwrap();
-            let otra = Encuentro::nuevo_con_escenario(
+            let otra = Encuentro::fijo_matar(
                 &m,
                 &[actor(0), actor(1), actor(2)],
                 actor(3),
                 &[actor(4), actor(5), actor(6)],
                 &mut Dado(dado),
-                Escenario::Campamento,
+                RecetaLegado::Campamento,
             )
             .unwrap();
             assert_eq!(e, otra);
-            assert!(e.descubierta);
+            // Al llegar solo conocen la orilla de entrada: el campamento
+            // queda lejos de la vista.
+            assert_eq!(e.espacios_descubiertos, BTreeSet::from([IdEspacio(0)]));
             assert!(!e.contacto_hostil());
             assert!(!e.referencias.contains_key("brecha_norte"));
             let mut vistos = BTreeSet::from([e.entrada]);
@@ -2547,13 +2536,13 @@ mod pruebas {
     #[test]
     fn notas_tacticas_rechazan_pasos_invalidos() {
         let m = mundo(5, 2);
-        let base = Encuentro::nuevo_con_escenario(
+        let base = Encuentro::fijo_matar(
             &m,
             &[actor(0), actor(1)],
             actor(2),
             &[actor(3), actor(4)],
             &mut Dado(0),
-            Escenario::Campamento,
+            RecetaLegado::Campamento,
         )
         .unwrap();
         base.validar_geometria().unwrap();
@@ -2575,7 +2564,8 @@ mod pruebas {
     fn ciclo2_comandos_locales_validan_y_no_confirman_prefijos_invalidos() {
         let m = mundo(3, 2);
         let mut e =
-            Encuentro::nuevo(&m, &[actor(0), actor(1)], actor(2), &[], &mut Dado(19)).unwrap();
+            Encuentro::nuevo_de_prueba(&m, &[actor(0), actor(1)], actor(2), &[], &mut Dado(19))
+                .unwrap();
         let inicial = e.clone();
         let abrir = ComandoEncuentro::Despejar {
             posicion: Posicion { z: 1, x: 15, y: 7 },
@@ -2617,7 +2607,7 @@ mod pruebas {
     #[test]
     fn companeros_rodean_al_aliado_que_ya_combate() {
         let m = mundo(4, 3);
-        let mut e = Encuentro::nuevo(
+        let mut e = Encuentro::nuevo_de_prueba(
             &m,
             &[actor(0), actor(1), actor(2)],
             actor(3),
@@ -2648,9 +2638,93 @@ mod pruebas {
         assert_eq!(posiciones.len(), 4);
     }
     #[test]
+    fn los_companeros_se_cruzan_en_un_paso_angosto() {
+        let m = mundo(3, 1);
+        let mut e =
+            Encuentro::nuevo_de_prueba(&m, &[actor(0), actor(1)], actor(2), &[], &mut Dado(19))
+                .unwrap();
+        // Uno va hacia adentro y el otro hacia afuera, por la brecha.
+        let (a, b) = (
+            Posicion { x: 14, y: 8, z: 1 },
+            Posicion { x: 15, y: 8, z: 1 },
+        );
+        e.fichas[0].posicion = a;
+        e.fichas[1].posicion = b;
+        e.fichas[2].posicion = Posicion { x: 27, y: 8, z: 1 };
+        let destinos = BTreeMap::from([(0, b), (1, a)]);
+        assert_eq!(movimientos_permitidos(&destinos, &e.fichas), vec![0, 1]);
+        // Un rival no se deja atravesar.
+        e.fichas[1].posicion = Posicion { x: 2, y: 8, z: 1 };
+        e.fichas[2].posicion = b;
+        let destinos = BTreeMap::from([(0, b), (2, a)]);
+        assert!(movimientos_permitidos(&destinos, &e.fichas).is_empty());
+        // Tres compañeros en rueda también rotan; si uno no se mueve, nadie.
+        e.fichas[1].posicion = b;
+        e.fichas[2].posicion = Posicion { x: 27, y: 8, z: 1 };
+        let c = Posicion { x: 14, y: 9, z: 1 };
+        let mut tres = e.clone();
+        tres.fichas[2].aliado = true;
+        tres.fichas[2].posicion = c;
+        let rueda = BTreeMap::from([(0, b), (1, c), (2, a)]);
+        assert_eq!(movimientos_permitidos(&rueda, &tres.fichas), vec![0, 1, 2]);
+        let trabada = BTreeMap::from([(0, b), (1, c)]);
+        assert!(movimientos_permitidos(&trabada, &tres.fichas).is_empty());
+    }
+    #[test]
+    fn auxiliar_solo_si_alguien_llega_y_al_elegirlo_siguen() {
+        let m = mundo(3, 1);
+        let base =
+            Encuentro::nuevo_de_prueba(&m, &[actor(0), actor(1)], actor(2), &[], &mut Dado(19))
+                .unwrap();
+        let caido = Posicion { x: 5, y: 12, z: 1 };
+        let preparar = |encerrado: bool| {
+            let mut e = base.clone();
+            e.fichas[0].posicion = Posicion { x: 2, y: 8, z: 1 };
+            e.fichas[1].posicion = caido;
+            e.fichas[1].golpes = 2;
+            e.fichas[2].golpes = 3;
+            if encerrado {
+                for y in 11..=13 {
+                    for x in 4..=6 {
+                        if (x, y) != (5, 12) {
+                            for z in 0..=2 {
+                                let i = usize::from((z * e.alto + y) * e.ancho + x);
+                                e.celdas[i] = Celda::Muro;
+                            }
+                        }
+                    }
+                }
+            }
+            e.recordar_terreno();
+            e.decision_evacuacion = vec![e.fichas[1].id];
+            e.bloqueado = true;
+            e.ofrecer_oportunidad();
+            e
+        };
+        let encerrado = preparar(true);
+        assert_eq!(
+            encerrado.oportunidad.as_ref().unwrap().opciones,
+            vec![Opcion::Abandonar]
+        );
+        let mut libre = preparar(false);
+        assert_eq!(
+            libre.oportunidad.as_ref().unwrap().opciones,
+            vec![Opcion::Auxiliar, Opcion::Abandonar]
+        );
+        libre.elegir(Opcion::Auxiliar).unwrap();
+        assert!(!libre.bloqueado);
+        assert!(
+            libre
+                .planes
+                .iter()
+                .all(|p| p.estado != EstadoPlan::Bloqueado)
+        );
+    }
+    #[test]
     fn ataques_simultaneos_no_anulan_la_intencion_del_rival() {
         let m = mundo(2, 1);
-        let mut e = Encuentro::nuevo(&m, &[actor(0)], actor(1), &[], &mut Dado(19)).unwrap();
+        let mut e =
+            Encuentro::nuevo_de_prueba(&m, &[actor(0)], actor(1), &[], &mut Dado(19)).unwrap();
         e.fichas[0].posicion = Posicion { z: 1, x: 20, y: 8 };
         e.fichas[1].posicion = Posicion { z: 1, x: 21, y: 8 };
         e.fichas[0].golpes = 1;
@@ -2671,7 +2745,8 @@ mod pruebas {
     fn reaccion_al_rodear_acierta_detiene_y_fallo_permite_paso() {
         for (dado, se_mueve) in [(19, false), (0, true)] {
             let m = mundo(2, 1);
-            let mut e = Encuentro::nuevo(&m, &[actor(0)], actor(1), &[], &mut Dado(19)).unwrap();
+            let mut e =
+                Encuentro::nuevo_de_prueba(&m, &[actor(0)], actor(1), &[], &mut Dado(19)).unwrap();
             e.fichas[0].posicion = Posicion { z: 1, x: 20, y: 8 };
             e.fichas[1].posicion = Posicion { z: 1, x: 21, y: 8 };
             e.entrada = Posicion { z: 1, x: 21, y: 7 };
@@ -2703,7 +2778,8 @@ mod pruebas {
         let m = mundo(10, 5);
         let grupo = (0..5).map(actor).collect::<Vec<_>>();
         let defensa = (6..10).map(actor).collect::<Vec<_>>();
-        let mut e = Encuentro::nuevo(&m, &grupo, actor(5), &defensa, &mut Dado(0)).unwrap();
+        let mut e =
+            Encuentro::nuevo_de_prueba(&m, &grupo, actor(5), &defensa, &mut Dado(0)).unwrap();
         e.descubierta = true;
         for (i, f) in e.fichas.iter_mut().enumerate() {
             f.posicion = Posicion {
@@ -2752,10 +2828,10 @@ mod pruebas {
     fn generacion_reproducible_y_retirada_carga_a_los_incapacitados() {
         let m = mundo(4, 3);
         let grupo = [actor(0), actor(1), actor(2)];
-        let mut e = Encuentro::nuevo(&m, &grupo, actor(3), &[], &mut Dado(0)).unwrap();
+        let mut e = Encuentro::nuevo_de_prueba(&m, &grupo, actor(3), &[], &mut Dado(0)).unwrap();
         assert_eq!(
             e,
-            Encuentro::nuevo(&m, &grupo, actor(3), &[], &mut Dado(0)).unwrap()
+            Encuentro::nuevo_de_prueba(&m, &grupo, actor(3), &[], &mut Dado(0)).unwrap()
         );
         e.fichas[1].golpes = 2;
         e.fichas[2].golpes = 2;
@@ -2774,13 +2850,13 @@ mod pruebas {
     }
     #[test]
     fn contexto_local_rechaza_puerta_compartida_por_conexiones_distintas() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         let mut falsa = e
@@ -2801,7 +2877,8 @@ mod pruebas {
     #[test]
     fn espacio_local_rechaza_botin_sin_apoyo() {
         let mut e =
-            Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+            Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+                .unwrap();
         e.botin = Some(Botin {
             objeto: IdObjeto::desde_posicion(0).unwrap(),
             ubicacion_inicial: ExtremoRelacion::Lugar(IdLugar::desde_posicion(0).unwrap()),
@@ -2817,7 +2894,8 @@ mod pruebas {
 
     #[test]
     fn contexto_local_navegacion_no_publica_el_blanco_oculto() {
-        let e = Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+        let e = Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+            .unwrap();
         let contexto = e.contexto_navegacion(e.fichas[0].id).unwrap();
         assert_eq!(contexto.voxel(e.fichas[1].posicion), None);
         assert!(!contexto.participantes().contains(&e.fichas[1].id));
@@ -2843,7 +2921,7 @@ mod pruebas {
 
     #[test]
     fn espacio_local_rechaza_ciclo_de_transportistas() {
-        let mut e = Encuentro::nuevo(
+        let mut e = Encuentro::nuevo_de_prueba(
             &mundo(3, 2),
             &[actor(0), actor(1)],
             actor(2),
@@ -2863,13 +2941,13 @@ mod pruebas {
 
     #[test]
     fn espacio_local_dos_alturas_y_cuerpos_de_altura_dos() {
-        let e = Encuentro::nuevo_con_escenario(
+        let e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::DosAlturas,
+            RecetaLegado::DosAlturas,
         )
         .unwrap();
         assert_eq!((e.ancho, e.alto, e.altura), (31, 17, 8));
@@ -2908,13 +2986,13 @@ mod pruebas {
     #[test]
     fn contexto_local_rechaza_escalera_sin_altura_de_transicion() {
         let m = mundo(2, 1);
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &m,
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::DosAlturas,
+            RecetaLegado::DosAlturas,
         )
         .unwrap();
         let anterior = e.clone();
@@ -2928,15 +3006,17 @@ mod pruebas {
 
     #[test]
     fn consecuencias_locales_captor_en_otra_altura_necesita_acceso() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(19),
-            Escenario::DosAlturas,
+            RecetaLegado::DosAlturas,
         )
         .unwrap();
+        // El captor espera arriba, en la plataforma.
+        e.fichas[1].posicion = Posicion { x: 24, y: 7, z: 4 };
         e.fichas[0].golpes = 2;
         let mut aislado = e.clone();
         aislado
@@ -2952,13 +3032,13 @@ mod pruebas {
 
     #[test]
     fn vista_local_memoria_de_puerta_no_revela_cierre_fuera_de_observacion() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
@@ -2984,18 +3064,21 @@ mod pruebas {
     #[test]
     fn contexto_local_puerta_oculta_cambios_del_espacio_recordado() {
         let m = mundo(2, 1);
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &m,
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         // Sin el pasillo de servicio, a la sala intermedia solo se ve por la
         // puerta.
         e.contexto.conexiones.retain(|c| c.id != IdConexion(3));
+        let pasillo = Posicion { x: 11, y: 14, z: 1 };
+        e.contexto.pasos.retain(|p| !p.casillas.contains(&pasillo));
+        notas::derivar_rodeos(&mut e.contexto.pasos);
         for z in 0..=2 {
             let i = usize::from((z * e.alto + 14) * e.ancho + 11);
             e.celdas[i] = Celda::Muro;
@@ -3025,13 +3108,13 @@ mod pruebas {
 
     #[test]
     fn contexto_local_rechaza_control_de_puerta_ajeno() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         assert_eq!(e.espacio_en(e.entrada), Some(IdEspacio(0)));
@@ -3046,7 +3129,8 @@ mod pruebas {
     #[test]
     fn espacio_local_obstaculo_en_la_cabeza_impide_el_paso() {
         let mut e =
-            Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+            Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+                .unwrap();
         let p = Posicion { x: 3, y: 8, z: 1 };
         let id = IdElementoLocal(42);
         e.elementos.push(ElementoLocal {
@@ -3065,13 +3149,13 @@ mod pruebas {
 
     #[test]
     fn contexto_local_invalida_revision_al_cambiar_puerta() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
@@ -3084,7 +3168,8 @@ mod pruebas {
     #[test]
     fn planes_locales_comportamiento_estable_y_reanudacion_sin_reinicio() {
         let mut e =
-            Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+            Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+                .unwrap();
         let actor = e.fichas[0].id;
         e.coordinar_planes().unwrap();
         let original = e.direccion(actor).unwrap().id;
@@ -3103,7 +3188,8 @@ mod pruebas {
 
     #[test]
     fn planes_locales_rutas_no_revelan_destino_oculto() {
-        let e = Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+        let e = Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+            .unwrap();
         let rutas = e.mapa_rutas(0);
         assert!(!rutas.contains_key(&e.fichas[1].posicion));
         assert!(rutas.contains_key(&Posicion { x: 16, y: 8, z: 1 }));
@@ -3111,7 +3197,7 @@ mod pruebas {
 
     #[test]
     fn planes_locales_auxilio_unico_y_sustitucion_por_incapacidad() {
-        let mut e = Encuentro::nuevo(
+        let mut e = Encuentro::nuevo_de_prueba(
             &mundo(5, 4),
             &[actor(0), actor(1), actor(2), actor(3)],
             actor(4),
@@ -3150,7 +3236,8 @@ mod pruebas {
     #[test]
     fn planes_locales_cancelado_no_se_reanuda_y_sin_participantes_bloquea() {
         let mut e =
-            Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+            Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+                .unwrap();
         e.planes[0].estado = EstadoPlan::Cancelado;
         e.reconsiderar(true);
         e.reconsiderar(false);
@@ -3172,7 +3259,8 @@ mod pruebas {
     #[test]
     fn planes_locales_prioridad_no_cambia_orden_fisico() {
         let mut e =
-            Encuentro::nuevo(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0)).unwrap();
+            Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
+                .unwrap();
         let orden = e.prioridad.clone();
         e.fichas[0].posicion = e.entrada;
         e.reconsiderar(true);
@@ -3191,13 +3279,13 @@ mod pruebas {
     }
     #[test]
     fn puerta_local_cierre_compite_con_cruce_sin_aplastar() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         // Lo que se prueba es la puerta: el grupo va directo al objetivo, sin
@@ -3231,13 +3319,13 @@ mod pruebas {
 
     #[test]
     fn puerta_local_abrir_y_cerrar_no_se_encadenan_en_un_pulso() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
@@ -3287,13 +3375,13 @@ mod pruebas {
 
     #[test]
     fn puerta_local_rechaza_cierre_ocupado_y_persiste_abierta() {
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
@@ -3314,13 +3402,13 @@ mod pruebas {
     }
     #[test]
     fn generacion_local_palacio_separa_los_tres_salones() {
-        let e = Encuentro::nuevo_con_escenario(
+        let e = Encuentro::fijo_matar(
             &mundo(2, 1),
             &[actor(0)],
             actor(1),
             &[],
             &mut Dado(0),
-            Escenario::Palacio,
+            RecetaLegado::Palacio,
         )
         .unwrap();
         assert_eq!(
@@ -3346,13 +3434,13 @@ mod pruebas {
     #[test]
     fn generacion_local_exteriores_sin_muro_perimetral() {
         for escenario in [
-            Escenario::Campamento,
-            Escenario::Ciudad,
-            Escenario::Bosque,
-            Escenario::Montana,
-            Escenario::Playa,
+            RecetaLegado::Campamento,
+            RecetaLegado::Ciudad,
+            RecetaLegado::Bosque,
+            RecetaLegado::Montana,
+            RecetaLegado::Playa,
         ] {
-            let e = Encuentro::nuevo_con_escenario(
+            let e = Encuentro::fijo_matar(
                 &mundo(2, 1),
                 &[actor(0)],
                 actor(1),
@@ -3377,7 +3465,7 @@ mod pruebas {
                     .iter()
                     .all(|p| p.x < e.ancho && p.y < e.alto)
             );
-            if escenario == Escenario::Campamento {
+            if escenario == RecetaLegado::Campamento {
                 assert!(!e.suelo(Posicion { x: 20, y: 0, z: 1 }));
                 assert!(!e.suelo(Posicion {
                     x: 20,
@@ -3390,16 +3478,16 @@ mod pruebas {
     #[test]
     fn generacion_local_todos_los_perfiles_respetan_limites() {
         for escenario in [
-            Escenario::Recinto,
-            Escenario::Campamento,
-            Escenario::Palacio,
-            Escenario::Ciudad,
-            Escenario::Bosque,
-            Escenario::Montana,
-            Escenario::Playa,
-            Escenario::DosAlturas,
+            RecetaLegado::Recinto,
+            RecetaLegado::Campamento,
+            RecetaLegado::Palacio,
+            RecetaLegado::Ciudad,
+            RecetaLegado::Bosque,
+            RecetaLegado::Montana,
+            RecetaLegado::Playa,
+            RecetaLegado::DosAlturas,
         ] {
-            let e = Encuentro::nuevo_con_escenario(
+            let e = Encuentro::fijo_matar(
                 &mundo(2, 1),
                 &[actor(0)],
                 actor(1),
@@ -3414,8 +3502,9 @@ mod pruebas {
         }
     }
 
-    /// Fija cómo salen hoy las recetas (PLAN-2026-059): una huella por
-    /// escenario y constructor, sobre 16 semillas y tres tamaños de defensa.
+    /// Fija el terreno de las recetas actuales (PLAN-2026-059): una huella
+    /// por escenario y constructor, sobre 16 semillas y tres tamaños de
+    /// defensa. Los valores son los de la etapa 1, salvo donde se indica.
     #[test]
     fn huellas_de_las_recetas_actuales() {
         use crate::{ObjetoInicial, RelacionInicial, TipoRelacion};
@@ -3457,14 +3546,14 @@ mod pruebas {
         .unwrap();
         let grupo = [actor(0), actor(1), actor(2)];
         let escenarios = [
-            Escenario::Recinto,
-            Escenario::Campamento,
-            Escenario::Palacio,
-            Escenario::Ciudad,
-            Escenario::Bosque,
-            Escenario::Montana,
-            Escenario::Playa,
-            Escenario::DosAlturas,
+            RecetaLegado::Recinto,
+            RecetaLegado::Campamento,
+            RecetaLegado::Palacio,
+            RecetaLegado::Ciudad,
+            RecetaLegado::Bosque,
+            RecetaLegado::Montana,
+            RecetaLegado::Playa,
+            RecetaLegado::DosAlturas,
         ];
         let mut obtenidas = vec![];
         for escenario in escenarios {
@@ -3475,7 +3564,7 @@ mod pruebas {
                         let defensores: Vec<_> = (4..4 + n).map(actor).collect();
                         let mut azar = Lcg(semilla);
                         let resultado = match constructor {
-                            0 => Encuentro::nuevo_con_escenario(
+                            0 => Encuentro::fijo_matar(
                                 &m,
                                 &grupo,
                                 actor(3),
@@ -3483,7 +3572,7 @@ mod pruebas {
                                 &mut azar,
                                 escenario,
                             ),
-                            1 => Encuentro::nuevo_rescate(
+                            1 => Encuentro::fijo_rescate(
                                 &m,
                                 &grupo,
                                 actor(3),
@@ -3492,7 +3581,7 @@ mod pruebas {
                                 &mut azar,
                                 escenario,
                             ),
-                            _ => Encuentro::nuevo_recuperacion(
+                            _ => Encuentro::fijo_robo(
                                 &m,
                                 &grupo,
                                 objeto,
@@ -3502,7 +3591,21 @@ mod pruebas {
                                 escenario,
                             ),
                         };
-                        fnv(&mut h, &format!("{resultado:?}"));
+                        // Solo el terreno: desde la etapa 3, los puestos, los
+                        // pasos y lo que se conoce salen del análisis.
+                        let texto = match &resultado {
+                            Ok(e) => format!(
+                                "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
+                                e.celdas,
+                                e.elementos,
+                                e.contexto.espacios,
+                                e.contexto.conexiones,
+                                e.entrada,
+                                e.referencias
+                            ),
+                            Err(err) => format!("{err:?}"),
+                        };
+                        fnv(&mut h, &texto);
                         fnv(&mut h, &format!("{}", azar.0));
                     }
                 }
@@ -3511,30 +3614,33 @@ mod pruebas {
         }
         // Por escenario, en el orden de `escenarios`: matar, rescatar, robar.
         let esperadas: [u64; 24] = [
-            0xa979682a5efea637,
-            0x1bd958e04f0482dd,
-            0xcceb826ed61e7fc9,
-            0x742dcf2d56c81db3,
-            0x93df15dc2125635d,
-            0xe442a6a39559b5c1,
-            0xe718b9e9e843ef51,
-            0xaabde5047827c36d,
-            0x98be634ff1b41867,
-            0xa33e7c5daf5b57f7,
-            0xefac0bca69fa1a6b,
-            0x35c0f7c37fdd23bb,
-            0x4905dfb28230353f,
-            0xc0bf0235249260ab,
-            0x3828a04eae6cdf59,
-            0x5207217d6684a737,
-            0x7875aef84c47bdf3,
-            0xb55fd984ab0a7937,
-            0xf2a287a7ed6358ef,
-            0x9984971ce709f76f,
-            0xeafd659bd64fd799,
-            0x984ce5176f04c4da,
-            0xec452495357cb4e2,
-            0xeb2379860e92e045,
+            0xc30478b84e2dae3c,
+            0xc30478b84e2dae3c,
+            0x161a2c8e1ad77518,
+            0xbcc3890f8d62d35b,
+            0xbcc3890f8d62d35b,
+            0x33ce9f598244962d,
+            0x1492eb9cc4195c21,
+            0x1492eb9cc4195c21,
+            0x28c028f4d224fb1,
+            0x49cda2d2a4bba619,
+            0x49cda2d2a4bba619,
+            0x980465f5b6c7a6a1,
+            0x50983ede046c89f1,
+            0x50983ede046c89f1,
+            0x3d1642fa8edcfd69,
+            0x1dbd6d52978a6279,
+            0x1dbd6d52978a6279,
+            0x9b96e7b999233ab1,
+            0x272570e65dc6ecc9,
+            0x272570e65dc6ecc9,
+            0x89f6441ff41c20eb,
+            // DosAlturas con tres defensores: en la etapa 1 fallaba (la
+            // colocación vieja los ponía en un muro); desde la etapa 3 se
+            // valida después de apostar y sale.
+            0x27ef06ab8276ad99,
+            0x27ef06ab8276ad99,
+            0x45a700ce131ab8a1,
         ];
         assert_eq!(obtenidas, esperadas);
     }

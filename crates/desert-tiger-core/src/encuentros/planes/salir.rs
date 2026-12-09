@@ -53,9 +53,17 @@ impl Encuentro {
         }
         None
     }
-    /// Rodeados: el rival está encima de lo que sacan y más cerca de la
-    /// salida que ellos. Abrirse paso peleando o seguir saliendo.
-    pub(super) fn oportunidad_salir(&self) -> Option<(Situacion, Vec<Opcion>)> {
+    /// Liberado el cautivo con la alarma dada: hacerse fuertes con él o
+    /// salir corriendo (una vez por plan). Rodeados: el rival está encima de
+    /// lo que sacan y más cerca de la salida que ellos; abrirse paso
+    /// peleando o seguir saliendo.
+    pub(super) fn oportunidad_salir(&self, plan: &PlanLocal) -> Option<(Situacion, Vec<Opcion>)> {
+        if self.rescate && self.alarma && !plan.respondidas.contains(&Situacion::Liberado) {
+            return Some((
+                Situacion::Liberado,
+                vec![Opcion::Defenderse, Opcion::SeguirSaliendo],
+            ));
+        }
         self.rodeados().then(|| {
             (
                 Situacion::Rodeados,

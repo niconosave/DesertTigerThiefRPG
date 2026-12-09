@@ -2076,14 +2076,14 @@ pub(super) mod pruebas {
         let m = mundo(grupo, guardias, &[(0, "fuerte"), (grupo + 1, "fuerte")]);
         let g: Vec<_> = (0..grupo).map(actor).collect();
         let d: Vec<_> = (grupo + 1..grupo + 1 + guardias).map(actor).collect();
-        Encuentro::nuevo_rescate(
+        Encuentro::fijo_rescate(
             &m,
             &g,
             actor(grupo),
             Some(actor(grupo + 1)),
             &d,
             &mut Semilla(semilla),
-            Escenario::Campamento,
+            RecetaLegado::Campamento,
         )
         .unwrap()
     }
@@ -2093,13 +2093,13 @@ pub(super) mod pruebas {
         let m = mundo(grupo, guardias, &[(0, "fuerte"), (grupo, "fuerte")]);
         let g: Vec<_> = (0..grupo).map(actor).collect();
         let d: Vec<_> = (grupo + 1..grupo + 1 + guardias).map(actor).collect();
-        Encuentro::nuevo_con_escenario(
+        Encuentro::fijo_matar(
             &m,
             &g,
             actor(grupo),
             &d,
             &mut Semilla(semilla),
-            Escenario::Campamento,
+            RecetaLegado::Campamento,
         )
         .unwrap()
     }
@@ -2108,13 +2108,13 @@ pub(super) mod pruebas {
         let m = mundo(grupo, defensores, &[(0, "fuerte"), (grupo, "fuerte")]);
         let g: Vec<_> = (0..grupo).map(actor).collect();
         let d: Vec<_> = (grupo + 1..grupo + 1 + defensores).map(actor).collect();
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &m,
             &g,
             actor(grupo),
             &d,
             &mut Semilla(semilla),
-            Escenario::Campamento,
+            RecetaLegado::Campamento,
         )
         .unwrap();
         e.alarma_general();
@@ -2316,7 +2316,10 @@ pub(super) mod pruebas {
     fn rescatado_entre_guardias(semilla: u64) -> Encuentro {
         let mut e = rescate_campamento(3, 2, semilla);
         let j = e.indice_objetivo().unwrap();
-        let c = e.fichas[j].posicion;
+        // El cautivo, en medio del campamento: con lugar detrás para los
+        // guardias.
+        let c = Posicion { x: 25, y: 8, z: 1 };
+        e.fichas[j].posicion = c;
         e.fichas[j].cautivo = false;
         let liberado = e.fichas[j].id;
         for plan in &mut e.planes {
@@ -2326,6 +2329,7 @@ pub(super) mod pruebas {
             }
         }
         e.espacios_descubiertos.insert(IdEspacio(1));
+        e.recordar_terreno();
         let mapa = MapaPeligro::calcular(&e, true, &BTreeMap::new());
         let vecinos = mapa.vecinos(c);
         for (k, q) in vecinos.iter().take(3).enumerate() {
@@ -2381,6 +2385,7 @@ pub(super) mod pruebas {
         coordinar(&mut e);
         assert_eq!(plan_del_grupo(&e), TipoPlan::Salir);
         assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Escoltar));
+        salen_corriendo(&mut e);
         // Los guardias les ganan el camino a la salida: el plan lo ofrece.
         assert_eq!(ofrecida(&mut e), Some(Situacion::Rodeados));
         e.elegir(Opcion::AbrirsePaso).unwrap();
@@ -2417,6 +2422,7 @@ pub(super) mod pruebas {
     fn rodeados_seguir_saliendo_no_se_vuelve_a_ofrecer() {
         let mut e = rescatado_rodeado(0);
         coordinar(&mut e);
+        salen_corriendo(&mut e);
         assert_eq!(ofrecida(&mut e), Some(Situacion::Rodeados));
         e.elegir(Opcion::SeguirSaliendo).unwrap();
         assert!(e.oportunidad.is_none());
@@ -2430,6 +2436,7 @@ pub(super) mod pruebas {
         let mut e = rescatado_entre_guardias(0);
         coordinar(&mut e);
         assert_eq!(plan_del_grupo(&e), TipoPlan::Salir);
+        salen_corriendo(&mut e);
         assert_eq!(ofrecida(&mut e), None);
     }
     #[test]
@@ -2447,6 +2454,11 @@ pub(super) mod pruebas {
                 }
                 if !e.decision_evacuacion.is_empty() {
                     e.responder_evacuacion(true).unwrap();
+                    continue;
+                }
+                // Liberado con la alarma dada: salen corriendo.
+                if let Some(o) = &e.oportunidad {
+                    e.elegir(o.por_defecto()).unwrap();
                     continue;
                 }
                 // Quien quedó por devolver un golpe y tiene al agresor encima
@@ -2543,6 +2555,12 @@ pub(super) mod pruebas {
         e.coordinar_planes().unwrap();
     }
     /// Lo que el plan del grupo le ofrecería al jugador al terminar el pulso.
+    /// Liberado el cautivo con la alarma dada, el plan pregunta primero si
+    /// se hacen fuertes o salen corriendo: salen corriendo.
+    fn salen_corriendo(e: &mut Encuentro) {
+        assert_eq!(ofrecida(e), Some(Situacion::Liberado));
+        e.elegir(Opcion::SeguirSaliendo).unwrap();
+    }
     fn ofrecida(e: &mut Encuentro) -> Option<Situacion> {
         e.oportunidad = None;
         e.revisar_planes(true).unwrap();
@@ -3477,11 +3495,16 @@ pub(super) mod pruebas {
             assert!(!e.alarma && e.guardia_tranquila());
             let o = e.oportunidad.as_ref().unwrap();
             assert_eq!(o.opciones, vec![Opcion::Escabullirse, Opcion::Cargar]);
-            // Ven al objetivo, y ningún guardia está a su alcance de vista.
+            // Ven al objetivo, nadie vigila el mirador y los guardias fijos
+            // no lo tienen a su alcance (la ronda va y viene).
             let mirador = e.plan_activo(true).unwrap().puesto.unwrap();
             let jefe = e.ficha(e.objetivo.unwrap()).unwrap().posicion;
             assert!(e.linea_libre(mirador, jefe));
+            assert!(!e.vigilancia_prevista.iter().any(|v| v.contains(&mirador)));
             for g in e.fichas.iter().filter(|f| !f.aliado) {
+                if e.vigia(g.id).is_some_and(|v| v.de_ronda()) {
+                    continue;
+                }
                 assert!(distancia(mirador, g.posicion) > super::super::vigilancia::ALCANCE_VISTA);
             }
         }

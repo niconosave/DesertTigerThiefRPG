@@ -1,0 +1,38 @@
+//! Las claves de contenido que el generador reconoce (contrato 15, 5.1). Es
+//! el único lugar del código de generación con esas cadenas.
+use super::tipo::{Ambiente, Terreno};
+
+/// Características del lugar que deciden el terreno, en orden: gana la
+/// primera fila que se cumple. El pantano va antes que la ribera porque un
+/// pantano puede ser también `fluvial`.
+pub(super) const TERRENOS: &[(&[&str], Terreno)] = &[
+    (&["civilizado", "poblado"], Terreno::Calles),
+    (&["boscoso"], Terreno::Bosque),
+    (&["montanoso", "empinado", "elevado"], Terreno::Ladera),
+    (&["costero", "maritimo"], Terreno::Costa),
+    (&["pantanoso"], Terreno::Pantano),
+    (&["fluvial", "vado"], Terreno::Ribera),
+];
+
+/// Características del lugar que deciden el aspecto.
+pub(super) const AMBIENTES: &[(&[&str], Ambiente)] = &[
+    (&["arido"], Ambiente::Arido),
+    (&["rocoso"], Ambiente::Rocoso),
+    (&["sombreado"], Ambiente::Sombreado),
+    (&["riscoEstrecho"], Ambiente::RiscoEstrecho),
+    (&["puerto", "muelle"], Ambiente::Puerto),
+    (&["mercado"], Ambiente::Mercado),
+    (&["vado", "aguasSomeras"], Ambiente::AguasSomeras),
+    (&["caudaloso"], Ambiente::Caudaloso),
+    (&["fertil"], Ambiente::Fertil),
+];
+
+/// Todas las claves de características del vocabulario, para comprobar que
+/// existen en el catálogo del contenido (invariante I6).
+pub fn claves_de_caracteristicas() -> impl Iterator<Item = &'static str> {
+    TERRENOS
+        .iter()
+        .flat_map(|(claves, _)| claves.iter())
+        .chain(AMBIENTES.iter().flat_map(|(claves, _)| claves.iter()))
+        .copied()
+}

@@ -1,5 +1,7 @@
 //! Infiltrarse: llegar al objetivo y actuar sobre él sin ser visto. Las rutas
-//! del grupo evitan lo que vigilarán los guardias (`mapa_rutas`).
+//! del grupo evitan lo que vigilarán los guardias (`mapa_rutas`). Si no hay
+//! paso oculto (ver `sigilo`), el jugador decide; formar línea y cargar es
+//! arrimarse como en `Emboscar`.
 use super::super::combate::Decision;
 use super::super::*;
 use super::{Cambio, Rutas};
@@ -12,11 +14,18 @@ impl Encuentro {
         rutas: &Rutas,
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Decision {
+        if plan.tiene(Consigna::Arrimarse) {
+            return Decision {
+                tipo: TipoComportamiento::Acechar,
+                papeles: self.arrimarse(disponibles),
+                inicio: None,
+            };
+        }
         self.decidir_generico(plan, disponibles, rutas, reservados)
     }
     /// Con lo buscado en mano, a la salida (en silencio, si nadie los vio).
-    /// Descubiertos, el jugador decide cómo responder; si no, asaltan.
-    pub(super) fn cambio_infiltrarse(&self, _plan: &PlanLocal) -> Option<Cambio> {
+    /// Descubiertos, o sin paso oculto, el jugador decide cómo responder.
+    pub(super) fn cambio_infiltrarse(&self, plan: &PlanLocal) -> Option<Cambio> {
         if self.condicion_salida() {
             return Some(Cambio {
                 hacia: TipoPlan::Salir,
@@ -33,14 +42,20 @@ impl Encuentro {
                 ofrecido: None,
             });
         }
-        self.alarma.then(|| Cambio {
-            hacia: TipoPlan::Asaltar,
-            motivo: MotivoCambioPlan::Descubiertos,
-            consignas: vec![],
-            ofrecido: Some((
-                Situacion::Descubiertos,
-                vec![Opcion::Defenderse, Opcion::PorElObjetivo, Opcion::Retirarse],
-            )),
-        })
+        if plan.tiene(Consigna::Arrimarse) {
+            return self.cambio_arrimarse(plan);
+        }
+        if self.alarma {
+            return Some(Cambio {
+                hacia: TipoPlan::Asaltar,
+                motivo: MotivoCambioPlan::Descubiertos,
+                consignas: vec![],
+                ofrecido: Some((
+                    Situacion::Descubiertos,
+                    vec![Opcion::Defenderse, Opcion::PorElObjetivo, Opcion::Retirarse],
+                )),
+            });
+        }
+        self.sin_paso_oculto(plan).then(|| self.ofrecer_sin_paso())
     }
 }

@@ -1,20 +1,19 @@
-// Objetivos públicamente localizables, con oposición explícita.
-// Escenarios: Automatico (por terreno), Recinto, Campamento, Palacio,
-// Ciudad, Bosque, Montana, Playa, DosAlturas. Omitir escenario usa Automatico.
-// Gorun conserva Recinto porque sus eventos utilizan los anclajes de ese perfil.
+// Objetivos públicamente localizables, con oposición explícita. El escenario
+// se deduce del lugar y de la misión. Transitorio: la etapa 4 de la generación
+// de escenarios deduce también los defensores y este archivo desaparece.
 (
     recuperaciones: [
-        (objeto: "copa_dos_mareas", custodio: "miraz", escenario: Palacio,
+        (objeto: "copa_dos_mareas", custodio: "miraz",
          defensores: ["guardia_idris", "guardia_qasim"]),
     ],
     rescates: [
-        (actor: "tamin", captor: "jefe_bandido_kazir", escenario: Campamento,
+        (actor: "tamin", captor: "jefe_bandido_kazir",
          defensores: ["bandido_nazur", "bandido_hazek", "bandido_sufan"]),
     ],
     objetivos: [
-        (actor: "ogro_gorun", escenario: Recinto, defensores: []),
-        (actor: "jefe_bandido_kazir", escenario: Campamento, defensores: ["bandido_nazur", "bandido_hazek", "bandido_sufan"]),
-        (actor: "zahrim", escenario: DosAlturas, defensores: ["dahran"]),
-        (actor: "miraz", escenario: Palacio, defensores: ["guardia_idris", "guardia_qasim"]),
+        (actor: "ogro_gorun", defensores: []),
+        (actor: "jefe_bandido_kazir", defensores: ["bandido_nazur", "bandido_hazek", "bandido_sufan"]),
+        (actor: "zahrim", defensores: ["dahran"]),
+        (actor: "miraz", defensores: ["guardia_idris", "guardia_qasim"]),
     ],
 )

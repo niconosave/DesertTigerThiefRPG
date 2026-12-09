@@ -33,10 +33,10 @@ impl Encuentro {
         }
         if !self.decision_evacuacion.is_empty() {
             let plan = self.plan_activo(true).map(|p| p.id).unwrap_or(IdPlan(0));
-            // Auxiliar solo si queda adentro alguien que pueda: los que
-            // salieron no vuelven a entrar.
-            let auxilio = self.fichas.iter().any(|f| f.aliado && f.puede_actuar());
-            let opciones = auxilio
+            // Auxiliar solo si queda adentro alguien que pueda llegar hasta
+            // un caído: los que salieron no vuelven a entrar.
+            let opciones = self
+                .auxilio_posible()
                 .then_some(Opcion::Auxiliar)
                 .into_iter()
                 .chain([Opcion::Abandonar])
@@ -119,17 +119,20 @@ impl Encuentro {
             self.cumplir_consigna(Consigna::Resistir);
         }
         match (&o.situacion, opcion) {
+            // Como toda decisión, reabre los planes: si no, quien va a
+            // auxiliar sigue trabado y la pregunta vuelve.
             (Situacion::EvacuacionIncompleta { .. }, _) => {
-                return self.responder_evacuacion(opcion == Opcion::Abandonar);
+                self.responder_evacuacion(opcion == Opcion::Abandonar)?;
             }
             (_, Opcion::Retirarse) => self.reconsiderar(true),
             (Situacion::Descubiertos, Opcion::Defenderse) => {
                 let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
                 self.agregar_consignas(id, &[Consigna::Resistir]);
             }
-            // Ir por el objetivo: si vinieron a matar a alguien, es el jefe
-            // de la banda; si no, lo que vinieron a llevarse.
-            (Situacion::Descubiertos, Opcion::PorElObjetivo) => {
+            // Ir por el objetivo (descubiertos, o a la carrera sin paso
+            // oculto): si vinieron a matar a alguien, es el jefe de la
+            // banda; si no, lo que vinieron a llevarse.
+            (Situacion::Descubiertos | Situacion::SinPasoOculto, Opcion::PorElObjetivo) => {
                 let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
                 let consigna = if self.mision_de_matar() {
                     Consigna::PorElJefe
@@ -142,6 +145,20 @@ impl Encuentro {
             // ser vistos; la carga sale de cerca (ver `Emboscar`).
             (Situacion::EnPosicion, Opcion::Cargar) => {
                 self.agregar_consignas(o.plan, &[Consigna::Arrimarse]);
+            }
+            // Sin paso oculto, formar línea y cargar es arrimarse igual que
+            // desde el mirador: ya no se escabullen.
+            (Situacion::SinPasoOculto, Opcion::Cargar) => {
+                if let Some(p) = self.planes.iter_mut().find(|p| p.id == o.plan) {
+                    p.consignas.retain(|c| *c != Consigna::Escabullirse);
+                }
+                self.agregar_consignas(o.plan, &[Consigna::Arrimarse]);
+            }
+            // Liberado el cautivo: hacerse fuertes con él en el mejor lugar
+            // que tengan y salir cuando nadie les cierre el camino.
+            (Situacion::Liberado, Opcion::Defenderse) => {
+                let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
+                self.agregar_consignas(id, &[Consigna::Resistir, Consigna::AbrirsePaso]);
             }
             // Escabullirse no cambia de plan: siguen emboscando.
             (Situacion::EnPosicion, Opcion::Escabullirse) => {
@@ -162,8 +179,11 @@ impl Encuentro {
         self.reabrir();
         Ok(())
     }
+    /// Una consigna nueva cambia la meta del plan: el avance se vuelve a
+    /// medir desde cero.
     fn agregar_consignas(&mut self, plan: IdPlan, consignas: &[Consigna]) {
         if let Some(p) = self.planes.iter_mut().find(|p| p.id == plan) {
+            p.avance = Avance::default();
             for c in consignas {
                 if !p.tiene(*c) {
                     p.consignas.push(*c);

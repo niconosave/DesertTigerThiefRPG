@@ -2,10 +2,73 @@ use super::*;
 use crate::encuentro::{
     FichaEncuentro, ObjetivoAtaque, TerrenoEncuentro, VistaEncuentro, VozFicha,
 };
+use desert_tiger_core::azar::{huella, mezclar};
 use desert_tiger_core::encuentros::{
-    Celda, Desenlace, Encuentro, Escenario, ResultadoFicha, Suceso,
+    Asentamiento, Celda, Desenlace, Encuentro, Mision, ResultadoFicha, SituacionMision, Suceso,
+    Terreno, TipoEscenario, responsable,
 };
 use desert_tiger_core::{Caracteristica, ExtremoRelacion, OperacionMundo, TipoRelacion};
+/// Textos de presentación del escenario por terreno y asentamiento: el del
+/// comienzo y el de mientras dura la pelea.
+fn presentacion(tipo: TipoEscenario) -> (&'static str, &'static str) {
+    match (tipo.asentamiento, tipo.terreno) {
+        (Asentamiento::Palacio, _) => (
+            "Te preparás para entrar en un palacio de amplios salones, columnas y accesos vigilados.",
+            "El grupo avanza entre columnas y salones para alcanzar a su objetivo.",
+        ),
+        (Asentamiento::Campamento, terreno) => (
+            match terreno {
+                Terreno::Bosque => {
+                    "Te preparás para atacar un campamento en el bosque. Más allá de los árboles, los defensores vigilan los dos pasos de un barranco seco."
+                }
+                Terreno::Costa => {
+                    "Te preparás para atacar un campamento junto a la costa. Los defensores vigilan los dos pasos de un barranco seco."
+                }
+                Terreno::Ribera => {
+                    "Te preparás para atacar un campamento junto al río. Los defensores vigilan los dos pasos de un barranco seco."
+                }
+                Terreno::Pantano => {
+                    "Te preparás para atacar un campamento en el pantano. Los defensores vigilan los dos pasos de un barranco seco."
+                }
+                Terreno::Descampado => {
+                    "Te preparás para atacar un campamento en campo abierto. Los defensores vigilan los dos pasos de un barranco seco."
+                }
+                Terreno::Ladera | Terreno::Calles => {
+                    "Te preparás para atacar un campamento entre las lomas. Más allá de las rocas, los defensores vigilan los dos pasos de un barranco seco."
+                }
+            },
+            "El grupo busca abrirse paso entre las rocas y los defensores para alcanzar a su objetivo.",
+        ),
+        (Asentamiento::Ninguno, Terreno::Calles) => (
+            "Te preparás para atacar entre las calles y callejones de la ciudad.",
+            "El grupo se abre paso entre las manzanas y sus defensores.",
+        ),
+        (Asentamiento::Ninguno, Terreno::Bosque) => (
+            "Te preparás para atacar en un bosque. Los troncos obligan a buscar pasos entre los árboles.",
+            "El grupo maniobra entre los troncos para alcanzar a su objetivo.",
+        ),
+        (Asentamiento::Ninguno, Terreno::Ladera) => (
+            "Te preparás para atacar entre rocas y desniveles. Los vacíos dejan un paso estrecho por la ladera.",
+            "El grupo avanza por los pasos de la ladera, entre las rocas y sus adversarios.",
+        ),
+        (Asentamiento::Ninguno, Terreno::Costa) => (
+            "Te preparás para atacar en la playa, entre rocas dispersas y la orilla. El agua limita el terreno transitable.",
+            "El grupo avanza por la arena y busca paso entre las rocas de la costa.",
+        ),
+        (Asentamiento::Ninguno, Terreno::Ribera) => (
+            "Te preparás para atacar en la orilla del río, entre rocas dispersas. El agua limita el terreno transitable.",
+            "El grupo avanza por la orilla y busca paso entre las rocas.",
+        ),
+        (Asentamiento::Ninguno, Terreno::Pantano) => (
+            "Te preparás para atacar en el pantano. El agua estancada limita el terreno transitable.",
+            "El grupo avanza por la tierra firme del pantano, buscando paso.",
+        ),
+        (Asentamiento::Ninguno, Terreno::Descampado) => (
+            "Te preparás para atacar en campo abierto, entre rocas sueltas. No hay dónde esconderse.",
+            "El grupo cruza el descampado para alcanzar a su objetivo.",
+        ),
+    }
+}
 #[derive(Clone)]
 pub(super) struct AtaqueActivo {
     id: u64,
@@ -203,6 +266,19 @@ fn decision_visible(
                  ¿Se escabullen hasta él o forman línea y cargan?"
             )
         }
+        Situacion::SinPasoOculto => "Esperaron a que la ronda pasara, pero no hay forma de \
+             acercarse sin que los vean. ¿Forman línea y cargan, van a la carrera o se retiran?"
+            .into(),
+        Situacion::Liberado => {
+            let cautivo = m
+                .objetivo
+                .and_then(de_ficha)
+                .unwrap_or_else(|| "el cautivo".into());
+            format!(
+                "¡{cautivo} está libre, pero la alarma ya sonó! \
+                 ¿Se hacen fuertes con él o salen corriendo?"
+            )
+        }
         Situacion::Rodeados => {
             "Tienen lo que vinieron a buscar, pero los guardias les cierran el camino a la salida."
                 .into()
@@ -243,15 +319,35 @@ fn decision_visible(
     let etiqueta = |opcion: Opcion| -> &'static str {
         match opcion {
             Opcion::DejarDecidir => "Que decidan ellos",
-            Opcion::Cargar if o.situacion == Situacion::EnPosicion => "Formar línea y cargar",
+            Opcion::Cargar
+                if matches!(
+                    o.situacion,
+                    Situacion::EnPosicion | Situacion::SinPasoOculto
+                ) =>
+            {
+                "Formar línea y cargar"
+            }
             Opcion::Cargar => "¡A la carga!",
             Opcion::Escabullirse => "Escabullirse hasta el objetivo",
+            Opcion::Defenderse if o.situacion == Situacion::Liberado => "Hacerse fuertes con él",
             Opcion::Defenderse => "Hacerse fuertes y defenderse",
+            Opcion::PorElObjetivo if o.situacion == Situacion::SinPasoOculto && m.rescate => {
+                "A la carrera por el cautivo"
+            }
+            Opcion::PorElObjetivo
+                if o.situacion == Situacion::SinPasoOculto && m.botin.is_some() =>
+            {
+                "A la carrera: tomar el botín y huir"
+            }
+            Opcion::PorElObjetivo if o.situacion == Situacion::SinPasoOculto => {
+                "A la carrera por el objetivo"
+            }
             Opcion::PorElObjetivo if m.rescate => "Ir por el cautivo",
             Opcion::PorElObjetivo if m.botin.is_some() => "Ir por el botín",
             Opcion::PorElObjetivo => "Ir por el objetivo",
             Opcion::Retirarse => "Retirarse",
             Opcion::AbrirsePaso => "Abrirse paso peleando",
+            Opcion::SeguirSaliendo if o.situacion == Situacion::Liberado => "Salir corriendo",
             Opcion::SeguirSaliendo => "Seguir saliendo",
             Opcion::Esperar => "Esperar",
             Opcion::Reintentar => "Reintentar",
@@ -341,48 +437,13 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
         "El grupo intenta retirarse y sacar a sus compañeros del lugar.".into()
     } else if m.objetivo_muerto() {
         "El objetivo ha caído. El grupo busca la salida.".into()
-    } else if m.escenario != Escenario::Recinto {
-        let (inicio, curso) = match m.escenario {
-            Escenario::Palacio => (
-                "Te preparás para entrar en un palacio de amplios salones, columnas y accesos vigilados.",
-                "El grupo avanza entre columnas y salones para alcanzar a su objetivo.",
-            ),
-            Escenario::DosAlturas => (
-                "Te preparás para entrar en un palacio de dos alturas. Una escalera conduce al salón elevado, sostenido por columnas.",
-                "El grupo avanza entre los pilares y la escalera para alcanzar el salón superior.",
-            ),
-            Escenario::Ciudad => (
-                "Te preparás para atacar entre las calles y callejones de la ciudad.",
-                "El grupo se abre paso entre las manzanas y sus defensores.",
-            ),
-            Escenario::Bosque => (
-                "Te preparás para atacar en un bosque. Los troncos obligan a buscar pasos entre los árboles.",
-                "El grupo maniobra entre los troncos para alcanzar a su objetivo.",
-            ),
-            Escenario::Montana => (
-                "Te preparás para atacar entre rocas y desniveles. Los vacíos dejan un paso estrecho por la ladera.",
-                "El grupo avanza por los pasos de la ladera, entre las rocas y sus adversarios.",
-            ),
-            Escenario::Playa => (
-                "Te preparás para atacar en la playa, entre rocas dispersas y la orilla. El agua limita el terreno transitable.",
-                "El grupo avanza por la arena y busca paso entre las rocas de la costa.",
-            ),
-            _ => (
-                "Te preparás para atacar un campamento entre las lomas. Más allá de las rocas, los defensores vigilan los dos pasos de un barranco seco.",
-                "El grupo busca abrirse paso entre las rocas y los defensores para alcanzar a su objetivo.",
-            ),
-        };
+    } else {
+        let (inicio, curso) = presentacion(m.tipo);
         if m.pulso == 0 {
             inicio.into()
         } else {
             curso.into()
         }
-    } else if m.descubierta {
-        "El grupo entra en combate e intenta abrirse paso hasta su objetivo.".into()
-    } else if m.pulso == 0 {
-        "Te preparás para atacar. El objetivo espera al otro lado del recinto.".into()
-    } else {
-        "El grupo se aproxima al objetivo a través de los cuartos.".into()
     };
     let texto = if let Some(resultado) = &m.resultado {
         let quedaron: Vec<_> = resultado
@@ -568,7 +629,7 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
                 fuera: b.fuera,
             }),
         rescate: m.rescate,
-        escenario: m.escenario,
+        tipo: m.tipo,
         id: a.id,
         paso: a.secuencia,
         ancho: m.ancho,
@@ -715,53 +776,44 @@ impl Partida {
             .contenido
             .encuentros()
             .ok_or(ErrorIntencion::FaseIncompatible)?;
-        let (escenario, claves_defensa, lider_defensa) =
-            if let ExtremoRelacion::Objeto(o) = objetivo {
-                let r = config
-                    .recuperaciones
-                    .iter()
-                    .find(|r| self.contenido.claves().objeto_por_clave(&r.objeto) == Some(o))
-                    .ok_or(ErrorIntencion::FaseIncompatible)?;
-                (
-                    r.escenario,
-                    std::iter::once(&r.custodio)
-                        .chain(&r.defensores)
-                        .collect::<Vec<_>>(),
-                    self.contenido.claves().actor_por_clave(&r.custodio),
-                )
-            } else if rescate {
-                let r = config
-                    .rescates
-                    .iter()
-                    .find(|r| {
-                        self.contenido
-                            .claves()
-                            .actor_por_clave(&r.actor)
-                            .map(ExtremoRelacion::Actor)
-                            == Some(objetivo)
-                    })
-                    .ok_or(ErrorIntencion::FaseIncompatible)?;
-                (
-                    r.escenario,
-                    std::iter::once(&r.captor)
-                        .chain(&r.defensores)
-                        .collect::<Vec<_>>(),
-                    self.contenido.claves().actor_por_clave(&r.captor),
-                )
-            } else {
-                let r = config
-                    .objetivos
-                    .iter()
-                    .find(|r| {
-                        self.contenido
-                            .claves()
-                            .actor_por_clave(&r.actor)
-                            .map(ExtremoRelacion::Actor)
-                            == Some(objetivo)
-                    })
-                    .ok_or(ErrorIntencion::FaseIncompatible)?;
-                (r.escenario, r.defensores.iter().collect::<Vec<_>>(), None)
-            };
+        let claves_defensa = if let ExtremoRelacion::Objeto(o) = objetivo {
+            let r = config
+                .recuperaciones
+                .iter()
+                .find(|r| self.contenido.claves().objeto_por_clave(&r.objeto) == Some(o))
+                .ok_or(ErrorIntencion::FaseIncompatible)?;
+            std::iter::once(&r.custodio)
+                .chain(&r.defensores)
+                .collect::<Vec<_>>()
+        } else if rescate {
+            let r = config
+                .rescates
+                .iter()
+                .find(|r| {
+                    self.contenido
+                        .claves()
+                        .actor_por_clave(&r.actor)
+                        .map(ExtremoRelacion::Actor)
+                        == Some(objetivo)
+                })
+                .ok_or(ErrorIntencion::FaseIncompatible)?;
+            std::iter::once(&r.captor)
+                .chain(&r.defensores)
+                .collect::<Vec<_>>()
+        } else {
+            let r = config
+                .objetivos
+                .iter()
+                .find(|r| {
+                    self.contenido
+                        .claves()
+                        .actor_por_clave(&r.actor)
+                        .map(ExtremoRelacion::Actor)
+                        == Some(objetivo)
+                })
+                .ok_or(ErrorIntencion::FaseIncompatible)?;
+            r.defensores.iter().collect::<Vec<_>>()
+        };
         let defensores = claves_defensa
             .into_iter()
             .filter_map(|k| self.contenido.claves().actor_por_clave(k))
@@ -780,37 +832,37 @@ impl Partida {
             .elegir_indice(NonZeroUsize::new(u32::MAX as usize).unwrap())
             .map_err(|_| ErrorIntencion::FaseIncompatible)? as u64;
         let mut azar = ChaCha12Rng::seed_from_u64(seed);
-        let motor = match objetivo {
-            ExtremoRelacion::Objeto(o) => Encuentro::nuevo_recuperacion(
-                &self.mundo,
-                &grupo,
-                o,
-                lider_defensa,
-                &defensores,
-                &mut AzarChaCha(azar.clone()),
-                escenario.motor(&self.mundo),
-            ),
-            ExtremoRelacion::Actor(a) if rescate => Encuentro::nuevo_rescate(
-                &self.mundo,
-                &grupo,
-                a,
-                lider_defensa,
-                &defensores,
-                &mut AzarChaCha(azar.clone()),
-                escenario.motor(&self.mundo),
-            ),
-            ExtremoRelacion::Actor(a) => Encuentro::nuevo_con_escenario(
-                &self.mundo,
-                &grupo,
-                a,
-                &defensores,
-                &mut AzarChaCha(azar.clone()),
-                escenario.motor(&self.mundo),
-            ),
+        let mision = match objetivo {
+            ExtremoRelacion::Objeto(o) => Mision::Robar(o),
+            ExtremoRelacion::Actor(a) if rescate => Mision::Rescatar(a),
+            ExtremoRelacion::Actor(a) => Mision::Matar(a),
             _ => return Err(ErrorIntencion::FaseIncompatible),
-        }
+        };
+        let situacion = SituacionMision {
+            lugar: self.mundo.ubicacion_grupo(),
+            grupo: grupo.clone(),
+            mision,
+        };
+        // El mismo lugar se ve igual durante toda la partida.
+        let clave = self
+            .contenido
+            .claves()
+            .clave_lugar(situacion.lugar)
+            .ok_or(ErrorIntencion::FaseIncompatible)?;
+        let semilla_lugar = mezclar(self.semilla, huella(clave));
+        let motor = Encuentro::generar(
+            &self.mundo,
+            &situacion,
+            semilla_lugar,
+            &defensores,
+            &mut AzarChaCha(azar.clone()),
+        )
         .map_err(|_| ErrorIntencion::AccionRechazada(RechazoAccion::DestinoInvalido))?;
-        let captor_rescate = if rescate { lider_defensa } else { None };
+        let captor_rescate = if rescate {
+            responsable(&self.mundo, &situacion)
+        } else {
+            None
+        };
         // Flujo separado de resolución, independiente del número de sorteos del generador.
         azar = ChaCha12Rng::seed_from_u64(seed ^ 0x617461717565);
         self.ordinal = self
@@ -1621,7 +1673,9 @@ mod pruebas {
             p.ataque.as_ref().unwrap().motor.fichas.len(),
             1 + antes.len()
         );
-        // Otro integrante recoge y extrae el tesoro; la posesión final es del líder.
+        // Otro integrante recoge y extrae el tesoro; la posesión final es del
+        // líder. Está en el arco del salón: ve las dos salas y es quien tiene
+        // el tesoro más cerca.
         let lider = p.mundo.actor_jugador();
         let motor = &mut p.ataque.as_mut().unwrap().motor;
         let i = motor
@@ -1629,7 +1683,7 @@ mod pruebas {
             .iter()
             .position(|f| f.aliado && f.actor != lider)
             .unwrap();
-        motor.fichas[i].posicion = motor.botin.as_ref().unwrap().posicion;
+        motor.fichas[i].posicion = desert_tiger_core::encuentros::Posicion { x: 22, y: 8, z: 1 };
         for _ in 0..500 {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
@@ -1744,14 +1798,16 @@ mod pruebas {
         let antes = p.resto;
         p.procesar(IntencionFrontend::ComenzarRescate { objetivo })
             .unwrap();
-        assert!(
-            matches!(p.vista(),VistaSesion::Encuentro(v) if v.rescate && v.fichas.iter().any(|f|f.cautivo && f.rescatado))
-        );
+        assert!(matches!(p.vista(),VistaSesion::Encuentro(v) if v.rescate));
+        // Tamin espera al fondo del campamento: aparece como el cautivo a
+        // rescatar cuando el grupo lo ve.
+        let mut visto_cautivo = false;
         let mut liberaciones = vec![];
         for _ in 0..400 {
             let VistaSesion::Encuentro(v) = p.vista() else {
                 panic!()
             };
+            visto_cautivo |= v.fichas.iter().any(|f| f.cautivo && f.rescatado);
             if v.finalizado {
                 break;
             }
@@ -1763,6 +1819,7 @@ mod pruebas {
             );
             avanzar(&mut p);
         }
+        assert!(visto_cautivo);
         // La liberación tiene su momento, con la frase que la cuenta.
         assert!(
             liberaciones.iter().any(|t| t.contains("Tamin")),
@@ -1824,38 +1881,88 @@ mod pruebas {
         assert!(!p.mundo.grupo().contiene(objetivo));
     }
     #[test]
-    fn escenarios_seleccionan_terreno_y_palacios_explicitos() {
-        let (mut p, _) = partida();
-        use crate::encuentro::EscenarioConfigurado;
-        for (lugar, esperado) in [
-            ("zarabad", Escenario::Ciudad),
-            ("bosque_oscuro", Escenario::Bosque),
-            ("monte_tazir", Escenario::Montana),
-            ("costa_ambar", Escenario::Playa),
-        ] {
-            let destino = p.contenido.claves().lugar_por_clave(lugar).unwrap();
+    fn tipo_de_escenario_del_contenido_base() {
+        use desert_tiger_core::encuentros::{Ambiente, ambientacion, deducir_tipo};
+        let (p, _) = partida();
+        let claves = p.contenido.claves();
+        let actor = |k| claves.actor_por_clave(k).unwrap();
+        let lugar = |k| claves.lugar_por_clave(k).unwrap();
+        let tipo = |l, mision| {
+            let t = deducir_tipo(
+                &p.mundo,
+                &SituacionMision {
+                    lugar: lugar(l),
+                    grupo: vec![],
+                    mision,
+                },
+            );
+            (t.terreno, t.asentamiento)
+        };
+        let copa = claves.objeto_por_clave("copa_dos_mareas").unwrap();
+        let palacio = (Terreno::Calles, Asentamiento::Palacio);
+        let campamento = (Terreno::Ladera, Asentamiento::Campamento);
+        assert_eq!(tipo("nuris", Mision::Matar(actor("miraz"))), palacio);
+        assert_eq!(tipo("zarabad", Mision::Matar(actor("zahrim"))), palacio);
+        assert_eq!(tipo("nuris", Mision::Robar(copa)), palacio);
+        let kazir = Mision::Matar(actor("jefe_bandido_kazir"));
+        assert_eq!(tipo("lomas_de_anir", kazir), campamento);
+        assert_eq!(
+            tipo("lomas_de_anir", Mision::Rescatar(actor("tamin"))),
+            campamento
+        );
+        let gorun = Mision::Matar(actor("ogro_gorun"));
+        assert_eq!(
+            tipo("costa_ambar", gorun),
+            (Terreno::Costa, Asentamiento::Ninguno)
+        );
+        // El terreno sale solo del lugar: cualquier misión sirve para mirarlo.
+        assert_eq!(tipo("marisma_verde", gorun).0, Terreno::Pantano);
+        assert_eq!(tipo("vado_de_tamrut", gorun).0, Terreno::Ribera);
+        assert!(ambientacion(&p.mundo, lugar("vado_de_tamrut")).contains(&Ambiente::AguasSomeras));
+    }
+    #[test]
+    fn el_mismo_lugar_se_ve_igual_en_toda_la_partida() {
+        // El azar de la partida avanza entre ataque y ataque; el terreno no
+        // depende de él, solo de la semilla de la partida y del lugar.
+        let terreno = |sorteos: usize| {
+            let (mut p, _) = partida_con_semilla(42);
+            for _ in 0..sorteos {
+                p.azar
+                    .elegir_indice(NonZeroUsize::new(1000).unwrap())
+                    .unwrap();
+            }
+            let destino = p
+                .contenido
+                .claves()
+                .lugar_por_clave("lomas_de_anir")
+                .unwrap();
             p.mundo
                 .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
                     actor: p.mundo.actor_jugador(),
                     destino,
                 }))
                 .unwrap();
-            assert_eq!(EscenarioConfigurado::Automatico.motor(&p.mundo), esperado);
-        }
-        for (clave, esperado) in [
-            ("zahrim", Escenario::DosAlturas),
-            ("miraz", Escenario::Palacio),
-        ] {
-            let perfil = p
-                .contenido
-                .encuentros()
-                .unwrap()
-                .objetivos
-                .iter()
-                .find(|o| o.actor == clave)
-                .unwrap();
-            assert_eq!(perfil.escenario.motor(&p.mundo), esperado);
-        }
+            let tamin = p.contenido.claves().actor_por_clave("tamin").unwrap();
+            let situacion = SituacionMision {
+                lugar: destino,
+                grupo: vec![p.mundo.actor_jugador()],
+                mision: Mision::Rescatar(tamin),
+            };
+            let clave = p.contenido.claves().clave_lugar(destino).unwrap();
+            let e = Encuentro::generar(
+                &p.mundo,
+                &situacion,
+                mezclar(p.semilla, huella(clave)),
+                &[],
+                &mut AzarChaCha(ChaCha12Rng::seed_from_u64(sorteos as u64)),
+            )
+            .unwrap();
+            (0..e.altura)
+                .flat_map(|z| (0..e.alto).flat_map(move |y| (0..e.ancho).map(move |x| (x, y, z))))
+                .map(|(x, y, z)| e.terreno(desert_tiger_core::encuentros::Posicion { x, y, z }))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(terreno(0), terreno(7));
     }
     /// Herramienta de análisis: juega el ataque a Kazir con varias semillas y
     /// escribe el registro de desarrollo de cada combate.
@@ -1890,7 +1997,22 @@ mod pruebas {
     }
     #[test]
     fn la_gente_tigre_tiene_su_propia_voz() {
-        let p = atacar_a_kazir(3);
+        let mut p = atacar_a_kazir(3);
+        // Kazir espera del otro lado del barranco: hay que verlo primero.
+        let ve_a_kazir = |p: &Partida| {
+            matches!(p.vista(), VistaSesion::Encuentro(v)
+                if v.fichas.iter().any(|f| f.nombre.contains("Kazir")))
+        };
+        for _ in 0..400 {
+            if ve_a_kazir(&p) {
+                break;
+            }
+            if matches!(p.vista(), VistaSesion::Encuentro(v) if v.decision.is_some()) {
+                elegir(&mut p, None);
+                continue;
+            }
+            avanzar(&mut p);
+        }
         let VistaSesion::Encuentro(v) = p.vista() else {
             panic!()
         };
@@ -2098,10 +2220,12 @@ mod pruebas {
         let VistaSesion::Encuentro(inicial) = p.vista() else {
             panic!()
         };
-        assert!(!inicial.celdas.contains(&TerrenoEncuentro::Desconocido));
+        // Del otro lado del barranco no se ve: el campamento empieza
+        // desconocido.
+        assert!(inicial.celdas.contains(&TerrenoEncuentro::Desconocido));
         assert!(inicial.texto.contains("campamento"));
         let motor = &p.ataque.as_ref().unwrap().motor;
-        assert_eq!(motor.escenario, Escenario::Campamento);
+        assert_eq!(motor.tipo.asentamiento, Asentamiento::Campamento);
         assert_eq!(motor.fichas.iter().filter(|f| !f.aliado).count(), 4);
         assert!(motor.fichas.iter().all(|f| f.actor != preso));
         let antes = motor.fichas.clone();
@@ -2133,45 +2257,66 @@ mod pruebas {
                 .caracteristicas()
                 .any(|c| c.como_str() == "muerto")
         );
-        let ogro = p
-            .contenido
-            .encuentros()
-            .unwrap()
-            .objetivos
-            .iter()
-            .find(|o| o.actor == "ogro_gorun")
-            .unwrap();
-        assert_eq!(ogro.escenario.motor(&p.mundo), Escenario::Recinto);
+    }
+    fn copiar(a: &std::path::Path, b: &std::path::Path) {
+        std::fs::create_dir_all(b).unwrap();
+        for e in std::fs::read_dir(a).unwrap() {
+            let e = e.unwrap();
+            let destino = b.join(e.file_name());
+            if e.path().is_dir() {
+                copiar(&e.path(), &destino);
+            } else {
+                std::fs::copy(e.path(), destino).unwrap();
+            }
+        }
+    }
+    /// El contenido base más los eventos aplazados de Gorun, con el contacto
+    /// adaptado a dos rocas de la costa (la receta de hoy para su lugar).
+    fn contenido_con_gorun() -> crate::ContenidoValidado {
+        let tmp = std::env::temp_dir().join(format!("dt-gorun-{}", std::process::id()));
+        copiar_con_gorun(&tmp);
+        let contenido = crate::cargar_contenido(&tmp).unwrap();
+        std::fs::remove_dir_all(tmp).unwrap();
+        contenido
+    }
+    fn copiar_con_gorun(tmp: &std::path::Path) {
+        let raiz = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content");
+        copiar(&raiz.join("base"), tmp);
+        copiar(
+            &raiz.join("demos/gorun/events/encuentros"),
+            &tmp.join("events/encuentros"),
+        );
+        let contacto = tmp.join("events/encuentros/gorun_contacto.ron");
+        let fuente = std::fs::read_to_string(&contacto).unwrap();
+        let adaptada = fuente
+            .replace(
+                "encuentro:referencia('brecha_norte')",
+                "{x = 10, y = 3, z = 1}",
+            )
+            .replace(
+                "encuentro:referencia('brecha_sur')",
+                "{x = 20, y = 8, z = 1}",
+            );
+        assert_ne!(fuente, adaptada);
+        std::fs::write(&contacto, adaptada).unwrap();
     }
     #[test]
     fn eventos_locales_3d_efectos_mixtos_atomicos_y_reubicacion() {
-        fn copiar(a: &std::path::Path, b: &std::path::Path) {
-            std::fs::create_dir_all(b).unwrap();
-            for e in std::fs::read_dir(a).unwrap() {
-                let e = e.unwrap();
-                let destino = b.join(e.file_name());
-                if e.path().is_dir() {
-                    copiar(&e.path(), &destino);
-                } else {
-                    std::fs::copy(e.path(), destino).unwrap();
-                }
-            }
-        }
-        for (valido, x, y) in [(false, 0, 0), (true, 20, 8)] {
+        // Sobre la costa de Gorun: (10, 3) es una roca, (7, 14) agua y (24, 8)
+        // arena libre.
+        for (valido, x, y) in [(false, 7, 14), (true, 24, 8)] {
             let (mut p, _) = partida();
             let ogro = preparar_ogro(&mut p);
-            let raiz =
-                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content/base");
             let tmp = std::env::temp_dir()
                 .join(format!("dt-ciclo2-mixto-{}-{valido}", std::process::id()));
-            copiar(&raiz, &tmp);
+            copiar_con_gorun(&tmp);
             let fuente = format!(
                 r##"(
                 clave:"prueba_mixta",prioridad:10000,puntos:["encuentro.antes_vineta"],
                 filtros:(objetivo:Some(Actor("ogro_gorun"))),condicion:"return true",inicio:"cambiar",
                 pasos:[Efectos(clave:"cambiar",salidas:["fin"],resolver:r#"return {{
                     operaciones={{op.anadir_caracteristica('samir','herido')}},
-                    encuentro={{op_encuentro.despejar(15,7,1,2),op_encuentro.reubicar('ogro_gorun',{x},{y},1)}},
+                    encuentro={{op_encuentro.despejar(10,3,1,2),op_encuentro.reubicar('ogro_gorun',{x},{y},1)}},
                     siguiente='fin'}}"#),Fin(clave:"fin",control:Continuar)]
             )"##
             );
@@ -2190,11 +2335,11 @@ mod pruebas {
             assert_eq!(herido, valido);
             let local = &p.eventos.encuentro.as_ref().unwrap().0;
             assert_eq!(
-                local.terreno(desert_tiger_core::encuentros::Posicion { z: 1, x: 15, y: 7 }),
+                local.terreno(desert_tiger_core::encuentros::Posicion { z: 1, x: 10, y: 3 }),
                 Some(if valido { Celda::Aire } else { Celda::Muro })
             );
             let ficha = local.fichas.iter().find(|f| f.actor == ogro).unwrap();
-            assert_eq!(ficha.posicion.x, if valido { 20 } else { 27 });
+            assert_eq!(ficha.posicion.x, if valido { 24 } else { 27 });
             if valido {
                 assert!(matches!(p.vista(), VistaSesion::PresentandoEvento(_)));
             } else {
@@ -2206,6 +2351,7 @@ mod pruebas {
     fn eventos_locales_3d_gorun_transformacion_continua_hasta_cierre_sin_repetir() {
         let (mut p, _) = partida();
         let ogro = preparar_ogro(&mut p);
+        p.contenido = contenido_con_gorun();
         let antes = p.resto;
         p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: ogro })
             .unwrap();
@@ -2219,8 +2365,8 @@ mod pruebas {
                         .expect("tablero conservado durante el relato");
                     escenas.insert(v.evento.clone());
                     if v.evento == "gorun_contacto" && v.paso == "brecha" {
-                        assert_eq!(local.celdas[31 * 17 + 7 * 31 + 15], TerrenoEncuentro::Aire);
-                        assert_eq!(local.celdas[31 * 17 + 9 * 31 + 15], TerrenoEncuentro::Aire);
+                        assert_eq!(local.celdas[31 * 17 + 3 * 31 + 10], TerrenoEncuentro::Aire);
+                        assert_eq!(local.celdas[31 * 17 + 8 * 31 + 20], TerrenoEncuentro::Aire);
                         vio_brecha = true;
                     }
                     let motor = p.ataque.as_ref().unwrap().motor.clone();

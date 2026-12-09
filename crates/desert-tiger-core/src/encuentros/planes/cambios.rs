@@ -125,6 +125,7 @@ impl Encuentro {
                 p.estado = EstadoPlan::Activo;
                 p.participantes = participantes;
                 p.origen = origen.clone();
+                p.avance = Avance::default();
                 p.id
             }
             None => {

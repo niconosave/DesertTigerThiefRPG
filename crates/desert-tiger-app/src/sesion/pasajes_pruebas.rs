@@ -11,7 +11,7 @@ fn pasajes_integran_contenido_planificacion_y_relato_sin_barco_propio() {
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
     )
     .unwrap();
-    let mut p = Partida::con_azar(&c, Box::new(Favorable)).unwrap();
+    let mut p = Partida::con_azar(&c, Box::new(Favorable), 0).unwrap();
     for _ in 0..20 {
         if let VistaSesion::PresentandoEvento(v) = p.vista() {
             p.procesar(IntencionFrontend::ContinuarEvento { presentacion: v.id })

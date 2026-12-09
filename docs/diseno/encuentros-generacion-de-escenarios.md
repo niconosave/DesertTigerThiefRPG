@@ -214,6 +214,15 @@ Las condiciones futuras se suman a esta lógica: alguien `cobarde` que no
 defiende; alguien débil, o un niño, que es siempre presente; un `EnemigoDe`
 que se alegra del ataque.
 
+**Disciplina** (pedido del usuario, 2026-12-09). Los defensores no son
+robots. Quien tiene la característica `disciplinado` (soldados, la guardia de
+un palacio) cuida su puesto y cumple su ronda. Quien no la tiene (los
+bandidos de un campamento) deambula, se distrae y mira para otro lado: su
+rutina varía y deja huecos. Esos huecos son las oportunidades que el grupo
+espera antes de decidir que no hay paso oculto (contrato 14, «Sin paso
+oculto»). Con disciplina, una vuelta de la ronda alcanza para saberlo; sin
+ella, puede convenir esperar más.
+
 **Custodio de un objeto.** Lo custodia quien lo lleva (`LlevadoPor`); si nadie
 lo lleva, quien gobierna el lugar. Si nadie lo gobierna, el objeto no tiene
 custodio y solo lo defienden los guardias que haya.
@@ -230,6 +239,11 @@ Cada participante va a un lugar según su papel:
 - **El grupo** va a la salida.
 
 Si no entran todos, cada uno va a la casilla libre más cercana a su lugar.
+
+**No siempre hay con qué.** La disposición no siempre es la mejor: a veces no
+hay gente para todos los puestos, o no hay un lugar bien resguardado para el
+tesoro o el prisionero. Los puestos que nadie cubre y un lugar resguardado
+que no lo es tanto también dan oportunidades.
 
 Al empezar, el grupo conoce el espacio de la entrada y lo que se ve desde ahí.
 El resto lo descubre mirando, como ya pasa durante el encuentro.
@@ -289,7 +303,13 @@ ocupa el lado opuesto.
   al escenario de dos alturas: las dos alturas pasan a ser una variante del
   palacio.
 
-**Campamento.** Va en cualquier terreno que no sea calles.
+Un palacio **no es un pasillo**: las salas no van todas en fila de la entrada
+al fondo. Se ramifican, el acceso de servicio da a otra sala y hay más de un
+camino hasta la de honor.
+
+**Campamento.** Va en cualquier terreno que no sea calles. Es **abierto**: se
+llega desde varios lados, no solo de izquierda a derecha. La entrada del
+grupo varía y el mapa puede ser más grande que el resto.
 
 - Una **barrera** que rodea el campamento y se cruza por **uno a tres pasos**:
   un barranco en la ladera, una empalizada en el descampado, maleza en el

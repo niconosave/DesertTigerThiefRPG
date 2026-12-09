@@ -68,7 +68,7 @@ impl Fixture {
         crate::cargar_contenido(&self.0).unwrap()
     }
     fn partida(&self) -> Partida {
-        Partida::con_azar(&self.contenido(), Box::new(Favorable)).unwrap()
+        Partida::con_azar(&self.contenido(), Box::new(Favorable), 0).unwrap()
     }
 }
 impl Drop for Fixture {

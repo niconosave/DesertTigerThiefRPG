@@ -28,8 +28,8 @@ pub(super) fn cabecera(m: &Encuentro, objetivo: &str, nombre: Nombre) -> String 
     let mut s = String::new();
     let _ = writeln!(
         s,
-        "# Encuentro contra {objetivo} · escenario {:?}",
-        m.escenario
+        "# Encuentro contra {objetivo} · {:?} con {:?}",
+        m.tipo.terreno, m.tipo.asentamiento
     );
     let _ = writeln!(
         s,

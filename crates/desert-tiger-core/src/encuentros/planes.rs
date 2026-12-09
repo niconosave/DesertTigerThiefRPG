@@ -17,6 +17,7 @@ mod infiltrarse;
 mod oportunidades;
 mod retirada;
 mod salir;
+mod sigilo;
 mod vigilar;
 
 use super::combate::Rutas;
@@ -51,6 +52,7 @@ impl PlanLocal {
             origen: OrigenPlan::Inicial,
             puesto: None,
             consignas: vec![],
+            avance: Avance::default(),
             respondidas: BTreeSet::new(),
         }
     }
@@ -282,7 +284,7 @@ impl Encuentro {
     pub(super) fn oportunidad_de_plan(&self, plan: &PlanLocal) -> Option<(Situacion, Vec<Opcion>)> {
         match plan.tipo {
             TipoPlan::Asaltar => self.oportunidad_asaltar(),
-            TipoPlan::Salir => self.oportunidad_salir(),
+            TipoPlan::Salir => self.oportunidad_salir(plan),
             _ => None,
         }
     }

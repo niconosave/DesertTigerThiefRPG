@@ -2,6 +2,7 @@
 //! recetas actuales, que la etapa 4 reemplaza por la colocación por papel.
 use super::super::*;
 use super::plano::{Plano, Zona};
+use super::recetas::{Receta, RecetaLegado};
 
 /// Arma las fichas del grupo, del objetivo y de los defensores en las
 /// casillas de hoy, y limpia el terreno donde no se pueda pisar.
@@ -11,7 +12,7 @@ pub(super) fn colocar_legado(
     grupo: &[IdActor],
     objetivo: Option<IdActor>,
     defensores: &[IdActor],
-    escenario: Escenario,
+    receta: Receta,
 ) -> Result<Vec<Ficha>, ErrorEncuentro> {
     let mut fichas = Vec::new();
     let mut vistos = BTreeSet::new();
@@ -42,7 +43,7 @@ pub(super) fn colocar_legado(
             }
         } else if i == grupo.len() && objetivo.is_some() {
             Posicion { z: 1, x: 27, y: 8 }
-        } else if escenario == Escenario::Campamento {
+        } else if receta == Receta::Legado(RecetaLegado::Campamento) {
             let j = i - grupo.len() - usize::from(objetivo.is_some());
             Posicion {
                 z: 1,
@@ -85,7 +86,7 @@ pub(super) fn colocar_legado(
             transportado_por: None,
         });
     }
-    if escenario == Escenario::DosAlturas {
+    if receta == Receta::Legado(RecetaLegado::DosAlturas) {
         // Los defensores esperan arriba, en la plataforma.
         for (j, ficha) in fichas.iter_mut().filter(|f| !f.aliado).enumerate() {
             ficha.posicion = Posicion {

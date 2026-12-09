@@ -516,3 +516,39 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
 - **Con el jugador caído decide el plan.** Si el personaje del jugador (el
   líder del grupo) está incapacitado, la oportunidad se responde sola con la
   opción por defecto. Si salió a salvo sigue decidiendo por los de adentro.
+- **Sin paso oculto (2026-12-09, pedido del usuario).** Con los puestos
+  sacados del terreno (etapa 3 de la
+  [generación por tipo](./15-generacion-de-escenarios-por-tipo.md)), a veces
+  no hay forma de llegar sin ser visto. En el bosque, tres guardias forman
+  una franja; la ruta sigilosa encontraba un hueco «más allá del horizonte»
+  (donde se supone que nadie vigila) que se cerraba al acercarse, y el grupo
+  iba y venía al ritmo de la ronda sin terminar nunca.
+  - **Avance.** `Infiltrarse` y `Emboscar` miden si se acercan a su meta: lo
+    que vinieron a buscar (`Infiltrarse`), el mirador (`Emboscar`), el
+    objetivo (escabulléndose) o el enemigo más cercano (arrimándose).
+    Avanzan si el más cercano de ellos queda a menos pasos de la meta que
+    nunca antes en el plan. Mientras exploran no hay meta y no se mide: si
+    los ven explorando, la alarma trae su propia decisión.
+  - **Esperar la oportunidad.** Mientras no avanzan siguen sus rutas
+    sigilosas, que ya esperan a que pase una ronda. El plazo es una vuelta
+    de la ronda más larga que ven: las rutinas se repiten, así que una
+    segunda vuelta no trae nada nuevo (cambiará con la disciplina, etapa 4).
+    Sin rondas, el plazo mínimo (`ESPERA_MINIMA`): el grupo se arrima lo más
+    que puede sin ser visto y ahí decide. El escenario empieza igual, sin
+    alarma: el jugador primero ve el lugar.
+  - **La decisión** (`Situacion::SinPasoOculto`), una vez por plan:
+    - «Formar línea y cargar» (`Cargar`): la consigna `Arrimarse`, ahora
+      también de `Infiltrarse`. La línea se pone fuera de la vista a dos
+      casillas del enemigo más cercano y carga desde ahí; si los ven antes, o
+      si no pueden arrimarse más sin ser vistos, cargan desde donde estén.
+    - «A la carrera» (`PorElObjetivo`): matar es correr al jefe y matarlo
+      antes de que lo protejan (`PorElJefe`); robar o rescatar es ir derecho
+      a lo buscado (`AlObjetivo`) y salir lo más rápido posible.
+    - «Retirarse».
+  - **Arrimándose ya decidieron:** si no avanzan en el plazo, cargan desde
+    donde están, sin volver a preguntar.
+  - **Liberado el cautivo con la alarma dada** (`Situacion::Liberado`),
+    `Salir` pregunta una vez: «hacerse fuertes con él» (`Defenderse`:
+    `Asaltar` con `Resistir` y `AbrirsePaso`; se cierran en el mejor lugar
+    que tengan, como un paso angosto, y salen cuando nadie les cierra el
+    camino) o «salir corriendo» (`SeguirSaliendo`).

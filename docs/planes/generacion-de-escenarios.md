@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Etapa 1 terminada; sigue la etapa 2 (PLAN-2026-060, a escribir) |
+| Estado | Etapa 1 terminada; etapas 2 y 3 implementadas, falta la prueba manual del usuario (PLAN-2026-060 y 061) |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../diseno/encuentros-generacion-de-escenarios.md) |
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
@@ -13,15 +13,15 @@ y se puede probar antes de seguir.
 
 Siguiendo la [metodología](../metodologia-desarrollo.md#4-ciclo-incremental),
 cada plan se escribe con detalle cuando la etapa anterior está jugada. Hoy solo
-el primero tiene archivo, ya completado.
+los dos primeros tienen archivo.
 
 ## Etapas
 
 | Plan | Etapa | Qué cambia para el jugador | Depende de |
 |---|---|---|---|
 | [PLAN-2026-059](./completados/2026-12-09-59-separar-receta-del-encuentro.md) (completado) | 1. Receta separada | Nada: el terreno sale idéntico. | — |
-| PLAN-2026-060 (a crear) | 2. Tipo y semilla del lugar | Zarabad pasa a ser un palacio, como Nuris. El mismo lugar se ve igual durante la partida. Los descampados estrenan su receta. Gorun pelea sin sus eventos. | 059 |
-| PLAN-2026-061 (a crear) | 3. Vigilancia sacada del terreno | Todo encuentro con guardias empieza sin alarma y con guardias en puestos; en Zarabad ya no te ven venir. | 060 |
+| [PLAN-2026-060](./pendientes/2026-12-09-60-tipo-y-semilla-del-lugar.md) | 2. Tipo y semilla del lugar | Zarabad pasa a ser un palacio, como Nuris. El mismo lugar se ve igual durante la partida. Los descampados estrenan su receta. Gorun pelea sin sus eventos. | 059 |
+| [PLAN-2026-061](./pendientes/2026-12-09-61-vigilancia-sacada-del-terreno.md) | 3. Vigilancia sacada del terreno | Todo encuentro con guardias empieza sin alarma y con guardias en puestos; en Zarabad ya no te ven venir. | 060 |
 | PLAN-2026-062 (a crear) | 4. Participantes deducidos | Se puede atacar, rescatar o robar a cualquiera; quién defiende sale de las relaciones. Desaparece `encounters.ron`. | 061 |
 | PLAN-2026-063 (a crear) | 5. Recetas nuevas | Lugares variados por semilla: calles, bosques, laderas, costas, riberas, pantanos, palacios y campamentos nuevos. Los escenarios viejos dejan el juego. | 062 y la revisión del usuario de las recetas |
 | PLAN-2026-064 (a crear) | 6. Presentes | Sirvientes que estaban ahí y no pelean. | 063 y el diseño del comportamiento de los presentes |
@@ -71,6 +71,9 @@ el primero tiene archivo, ya completado.
 - Contenido: `GuardiaDe`, `guerrero` y los cambios de la sección 5.4 del
   contrato.
 - Se borra `encounters.ron` y su carga.
+- Disciplina (diseño 3.5): `disciplinado` en el contenido; los defensores sin
+  disciplina deambulan, se distraen y miran para otro lado. La espera antes de
+  «sin paso oculto» se ajusta a eso.
 - Los presentes todavía no se agregan.
 
 ### 5. Recetas nuevas
@@ -83,6 +86,9 @@ el primero tiene archivo, ya completado.
 - Antes de borrarlas, se guardan como referencia en
   `docs/referencia/escenarios-viejos/`: el archivo tal como quedó y un dibujo
   en texto de cada mapa. Fuera de los crates no se compilan.
+- Campamento abierto, al que se llega desde varios lados, con la entrada
+  variable y quizás un mapa más grande; palacio que no sea una fila de salas
+  (diseño 4.2). Pedido del usuario después de probar la etapa 3.
 - Se revisa en la terminal que los mapas más grandes se vean bien.
 
 ### 6. Presentes

@@ -2944,14 +2944,10 @@ mod pruebas {
             .unwrap()
             .replace("Lugar(\"nuris\")", "Lugar(\"costa_ambar\")");
         std::fs::write(ruta, texto).unwrap();
-        // Este caso comprueba el glifo visible desde el inicio; Palacio lo oculta
-        // hasta descubrir la habitación, cubierto por las pruebas de sesión.
-        let encuentros = tmp.join("encounters.ron");
-        let texto = std::fs::read_to_string(&encuentros).unwrap().replace(
-            "custodio: \"miraz\", escenario: Palacio",
-            "custodio: \"miraz\", escenario: Campamento",
-        );
-        std::fs::write(encuentros, texto).unwrap();
+        // Este caso comprueba el glifo visible desde el inicio: en la costa,
+        // sin nadie que gobierne el lugar, se pelea en campo abierto y se ve
+        // todo. El palacio lo oculta hasta descubrir la habitación, cubierto
+        // por las pruebas de sesión.
         let c = cargar_contenido(&tmp).unwrap();
         std::fs::remove_dir_all(tmp).unwrap();
         let mut i = Interfaz::nueva(
@@ -3005,28 +3001,35 @@ mod pruebas {
             "Copa de las Dos Mareas"
         );
         i.manejar_tecla(tecla(KeyCode::Enter));
-        assert!(
-            matches!(&i.vista,VistaSesion::Encuentro(v) if v.recuperacion && v.objeto.is_some())
-        );
+        assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.recuperacion));
         let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
         let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
-        t.draw(|f| i.dibujar(f, &recursos)).unwrap();
-        let texto = t
-            .backend()
-            .buffer()
-            .content
-            .iter()
-            .map(|c| c.symbol())
-            .collect::<String>();
-        assert!(texto.contains("RECUPERAR"));
-        assert!(texto.contains("$"));
+        let mut pantalla = |i: &Interfaz| {
+            t.draw(|f| i.dibujar(f, &recursos)).unwrap();
+            t.backend()
+                .buffer()
+                .content
+                .iter()
+                .map(|c| c.symbol())
+                .collect::<String>()
+        };
+        assert!(pantalla(&i).contains("RECUPERAR"));
         i.manejar_tecla(tecla(KeyCode::Enter));
+        // La copa está guardada al fondo del salón: se dibuja cuando la ven.
+        let mut vio_la_copa = false;
         for _ in 0..500 {
             if matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
             }
+            if !vio_la_copa
+                && matches!(&i.vista, VistaSesion::Encuentro(v) if v.objeto.as_ref().is_some_and(|o| !o.recogido))
+            {
+                assert!(pantalla(&i).contains("$"));
+                vio_la_copa = true;
+            }
             i.avanzar_animacion(Duration::from_secs(1));
         }
+        assert!(vio_la_copa);
         assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado));
         i.manejar_tecla(tecla(KeyCode::Enter));
         for _ in 0..100 {
@@ -3060,12 +3063,6 @@ mod pruebas {
             .unwrap()
             .replace("Lugar(\"lomas_de_anir\")", "Lugar(\"costa_ambar\")");
         std::fs::write(archivo, texto).unwrap();
-        let escenarios = temporal.join("encounters.ron");
-        let fuente = std::fs::read_to_string(&escenarios).unwrap().replace(
-            r#"actor: "tamin", captor: "jefe_bandido_kazir", escenario: Campamento"#,
-            r#"actor: "tamin", captor: "jefe_bandido_kazir", escenario: DosAlturas"#,
-        );
-        std::fs::write(escenarios, fuente).unwrap();
         let c = cargar_contenido(&temporal).unwrap();
         std::fs::remove_dir_all(temporal).unwrap();
         let mut i = Interfaz::nueva(
@@ -3101,38 +3098,35 @@ mod pruebas {
         assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.rescate));
         let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
         let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
-        t.draw(|f| i.dibujar(f, &recursos)).unwrap();
-        let texto = t
-            .backend()
-            .buffer()
-            .content
-            .iter()
-            .map(|c| c.symbol())
-            .collect::<String>();
-        assert!(texto.contains("RESCATE"));
-        assert!(texto.contains("@"));
+        let mut pantalla = |i: &Interfaz| {
+            t.draw(|f| i.dibujar(f, &recursos)).unwrap();
+            t.backend()
+                .buffer()
+                .content
+                .iter()
+                .map(|c| c.symbol())
+                .collect::<String>()
+        };
+        assert!(pantalla(&i).contains("RESCATE"));
         i.manejar_tecla(tecla(KeyCode::Enter));
-        let mut vio_escalera = false;
-        let mut vio_rescatado_arriba = false;
+        // Tamin espera en el lugar resguardado: se marca con @ cuando lo ven.
+        let mut vio_a_tamin = false;
+        // Las alturas (escalera y plataforma) vuelven a probarse con la galería
+        // elevada del palacio, en la etapa 5 de la generación por tipo.
         for _ in 0..1000 {
-            if let VistaSesion::Encuentro(v) = &i.vista {
-                vio_escalera |= v.fichas.iter().any(|f| f.aliado && f.z > 1);
-                vio_rescatado_arriba |= v.fichas.iter().any(|f| f.nombre == "Tamin" && f.z == 4);
-            }
             if matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
             }
+            if !vio_a_tamin
+                && matches!(&i.vista, VistaSesion::Encuentro(v) if v.fichas.iter().any(|f| f.rescatado && !f.salio))
+            {
+                assert!(pantalla(&i).contains("@"));
+                vio_a_tamin = true;
+            }
             i.avanzar_animacion(Duration::from_secs(1));
         }
+        assert!(vio_a_tamin);
         assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado));
-        assert!(
-            vio_escalera,
-            "el grupo recorre la escalera antes de evacuar"
-        );
-        assert!(
-            vio_rescatado_arriba,
-            "el cautivo ocupa la plataforma superior"
-        );
         i.manejar_tecla(tecla(KeyCode::Enter));
         for _ in 0..100 {
             if matches!(i.vista, VistaSesion::Disponible(_)) {
@@ -3149,10 +3143,50 @@ mod pruebas {
         );
     }
 
+    /// El contenido base más los eventos aplazados de Gorun, con el contacto
+    /// adaptado a dos rocas de la costa, donde hoy pelea.
+    fn contenido_con_gorun(
+        raiz: &std::path::Path,
+        prueba: &str,
+    ) -> desert_tiger_app::ContenidoValidado {
+        fn copiar(a: &std::path::Path, b: &std::path::Path) {
+            std::fs::create_dir_all(b).unwrap();
+            for e in std::fs::read_dir(a).unwrap() {
+                let e = e.unwrap();
+                let destino = b.join(e.file_name());
+                if e.path().is_dir() {
+                    copiar(&e.path(), &destino);
+                } else {
+                    std::fs::copy(e.path(), destino).unwrap();
+                }
+            }
+        }
+        let tmp = std::env::temp_dir().join(format!("dt-gorun-ui-{prueba}-{}", std::process::id()));
+        copiar(&raiz.join("content/base"), &tmp);
+        copiar(
+            &raiz.join("content/demos/gorun/events/encuentros"),
+            &tmp.join("events/encuentros"),
+        );
+        let contacto = tmp.join("events/encuentros/gorun_contacto.ron");
+        let fuente = std::fs::read_to_string(&contacto)
+            .unwrap()
+            .replace(
+                "encuentro:referencia('brecha_norte')",
+                "{x = 10, y = 3, z = 1}",
+            )
+            .replace(
+                "encuentro:referencia('brecha_sur')",
+                "{x = 20, y = 8, z = 1}",
+            );
+        std::fs::write(&contacto, fuente).unwrap();
+        let c = cargar_contenido(&tmp).unwrap();
+        std::fs::remove_dir_all(tmp).unwrap();
+        c
+    }
     #[test]
     fn ciclo2_terminal_evento_suspende_tablero_y_reanuda() {
         let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let c = cargar_contenido(&raiz.join("content/base")).unwrap();
+        let c = contenido_con_gorun(&raiz, "ciclo2");
         let mut i = Interfaz::nueva(
             Partida::nueva(&c, ConfiguracionPartida { semilla: Some(42) }).unwrap(),
         )
@@ -3210,7 +3244,9 @@ mod pruebas {
                         assert!(contacto);
                         return;
                     }
-                    if i.pausa_encuentro {
+                    // Una pausa o una decisión (Gorun da la alarma): Enter
+                    // sigue con la opción por defecto.
+                    if i.pausa_encuentro || v.decision.is_some() {
                         i.manejar_tecla(tecla(KeyCode::Enter));
                     }
                     i.avanzar_animacion(Duration::from_secs(1));
@@ -3224,7 +3260,7 @@ mod pruebas {
     #[test]
     fn corte_altura_controles_en_encuentro_suspendido_no_avanzan_evento() {
         let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let c = cargar_contenido(&raiz.join("content/base")).unwrap();
+        let c = contenido_con_gorun(&raiz, "corte");
         let mut i = Interfaz::nueva(
             Partida::nueva(&c, ConfiguracionPartida { semilla: Some(42) }).unwrap(),
         )
@@ -3295,8 +3331,15 @@ mod pruebas {
         let archivo = carpeta.join("actors/miraz.ron");
         let fuente = std::fs::read_to_string(&archivo)
             .unwrap()
-            .replace("EnLugar(\"nuris\")", "EnLugar(\"costa_ambar\")");
+            .replace("EnLugar(\"nuris\")", "EnLugar(\"costa_ambar\")")
+            .replace("Lugar(\"nuris\")", "Lugar(\"costa_ambar\")");
         std::fs::write(archivo, fuente).unwrap();
+        // El palacio sale del tipo: Miraz gobierna la costa y la costa es una ciudad.
+        let costa = carpeta.join("places/costa_ambar.ron");
+        let fuente = std::fs::read_to_string(&costa)
+            .unwrap()
+            .replace("[\"costero\",", "[\"civilizado\", \"costero\",");
+        std::fs::write(costa, fuente).unwrap();
         let c = cargar_contenido(&carpeta).unwrap();
         std::fs::remove_dir_all(carpeta).unwrap();
         let mut i = Interfaz::nueva(
@@ -3330,9 +3373,13 @@ mod pruebas {
         let VistaSesion::Encuentro(inicial) = i.vista.clone() else {
             panic!("{:?}", i.vista)
         };
+        // Miraz gobierna una costa civilizada: calles con palacio.
         assert_eq!(
-            inicial.escenario,
-            desert_tiger_app::EscenarioEncuentro::Palacio
+            (inicial.tipo.terreno, inicial.tipo.asentamiento),
+            (
+                desert_tiger_app::Terreno::Calles,
+                desert_tiger_app::Asentamiento::Palacio
+            )
         );
         i.manejar_tecla(tecla(KeyCode::Char(']')));
         assert!(i.corte_manual.get());
@@ -3458,7 +3505,7 @@ mod pruebas {
         *foco = opciones.iter().position(|o| o.nombre() == "Kazir").unwrap();
         i.manejar_tecla(tecla(KeyCode::Enter));
         assert!(matches!(&i.vista, VistaSesion::Encuentro(v)
-            if v.escenario == desert_tiger_app::EscenarioEncuentro::Campamento));
+            if v.tipo.asentamiento == desert_tiger_app::Asentamiento::Campamento));
         i.manejar_tecla(tecla(KeyCode::Enter));
         assert!(!i.pausa_encuentro);
         let paso = |i: &Interfaz| match &i.vista {

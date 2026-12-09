@@ -21,10 +21,8 @@
 use super::super::combate::Decision;
 use super::super::vigilancia::{ALCANCE_VISTA, COSTO_VISTO, linea};
 use super::super::*;
+use super::sigilo::RADIO_PUESTO;
 use super::{Cambio, Rutas};
-
-/// Cuánto se aleja del mirador el lugar de cada uno: el grupo espera junto.
-const RADIO_PUESTO: u16 = 2;
 
 impl Encuentro {
     pub(super) fn decidir_emboscar(
@@ -105,80 +103,10 @@ impl Encuentro {
             .collect()
     }
 
-    /// Arrimándose: cada uno a una casilla a dos pasos del enemigo más
-    /// cercano, sin ser visto. Quien llega espera ahí a los demás.
-    fn arrimarse(&self, disponibles: &[IdFicha]) -> BTreeMap<IdFicha, Papel> {
-        let lugares = self.lugares_para_cargar(disponibles).unwrap_or_default();
-        disponibles
-            .iter()
-            .map(|id| {
-                let papel = lugares
-                    .get(id)
-                    .map_or(Papel::Espera, |q| Papel::Apostado(*q));
-                (*id, papel)
-            })
-            .collect()
-    }
-
-    /// Dónde forma la línea antes de cargar: a dos casillas del enemigo más
-    /// cercano al que pueden arrimarse sin quedar a la vista (con lugar para
-    /// todos donde nadie vigilará); si no hay ninguno así, del más cercano.
-    fn lugares_para_cargar(&self, miembros: &[IdFicha]) -> Option<BTreeMap<IdFicha, Posicion>> {
-        let cercanos = self.por_cercania(miembros);
-        let a_salvo = |q: Posicion| !self.vigilancia_prevista.iter().any(|v| v.contains(&q));
-        cercanos
-            .iter()
-            .find_map(|b| {
-                self.lugares_alrededor(*b, miembros, |q| {
-                    distancia(q, *b) == RADIO_PUESTO && a_salvo(q)
-                })
-            })
-            .or_else(|| {
-                let b = *cercanos.first()?;
-                self.lugares_alrededor(b, miembros, |q| distancia(q, b) == RADIO_PUESTO)
-            })
-    }
-
-    /// Los enemigos a la vista, del más cercano a los miembros al más lejano.
-    fn por_cercania(&self, miembros: &[IdFicha]) -> Vec<Posicion> {
-        let propias: Vec<Posicion> = miembros
-            .iter()
-            .filter_map(|id| self.ficha(*id).map(|f| f.posicion))
-            .collect();
-        let mut rivales: Vec<(u16, Posicion)> = self
-            .rivales_observados(true)
-            .iter()
-            .filter_map(|r| {
-                let d = propias.iter().map(|p| distancia(*p, r.posicion)).min()?;
-                Some((d, r.posicion))
-            })
-            .collect();
-        rivales.sort();
-        rivales.into_iter().map(|(_, p)| p).collect()
-    }
-
-    /// Todos los que pueden actuar están en su lugar para cargar, o a un paso.
-    fn arrimados(&self, plan: &PlanLocal) -> bool {
-        let miembros: Vec<IdFicha> = plan
-            .participantes
-            .iter()
-            .copied()
-            .filter(|id| self.ficha(*id).is_some_and(|f| f.puede_actuar()))
-            .collect();
-        let Some(lugares) = self.lugares_para_cargar(&miembros) else {
-            return false;
-        };
-        !miembros.is_empty()
-            && miembros.iter().all(|id| {
-                self.ficha(*id)
-                    .zip(lugares.get(id))
-                    .is_some_and(|(f, q)| distancia(f.posicion, *q) <= 1)
-            })
-    }
-
     /// Con el objetivo muerto, a la salida; quebrados, se retiran.
     /// Escabulléndose, la alarma los lanza sobre el objetivo. Si no, al ser
-    /// descubiertos o al llegar al mirador, el jugador decide.
+    /// descubiertos, al llegar al mirador o si no hay paso oculto (ver
+    /// `sigilo`), el jugador decide.
     pub(super) fn cambio_emboscar(&self, plan: &PlanLocal) -> Option<Cambio> {
         let cambio = |hacia, motivo, ofrecido| {
             Some(Cambio {
@@ -197,29 +125,18 @@ impl Encuentro {
         // Escabulléndose ya decidieron: al sonar la alarma, cada uno se
         // lanza sobre el objetivo.
         if plan.tiene(Consigna::Escabullirse) {
-            return self.alarma.then(|| Cambio {
-                hacia: TipoPlan::Asaltar,
-                motivo: MotivoCambioPlan::Descubiertos,
-                ofrecido: None,
-                consignas: vec![Consigna::PorElJefe],
-            });
+            if self.alarma {
+                return Some(Cambio {
+                    hacia: TipoPlan::Asaltar,
+                    motivo: MotivoCambioPlan::Descubiertos,
+                    ofrecido: None,
+                    consignas: vec![Consigna::PorElJefe],
+                });
+            }
+            return self.sin_paso_oculto(plan).then(|| self.ofrecer_sin_paso());
         }
-        // Arrimándose ya decidieron cargar: cargan al llegar cerca o en
-        // cuanto los vean.
         if plan.tiene(Consigna::Arrimarse) {
-            let motivo = if self.alarma {
-                MotivoCambioPlan::Descubiertos
-            } else if self.arrimados(plan) {
-                MotivoCambioPlan::Arrimados
-            } else {
-                return None;
-            };
-            return Some(Cambio {
-                hacia: TipoPlan::Asaltar,
-                motivo,
-                ofrecido: None,
-                consignas: vec![Consigna::Cargar],
-            });
+            return self.cambio_arrimarse(plan);
         }
         if self.alarma {
             return cambio(
@@ -241,7 +158,7 @@ impl Encuentro {
                 )),
             );
         }
-        None
+        self.sin_paso_oculto(plan).then(|| self.ofrecer_sin_paso())
     }
 
     /// Todos los que pueden actuar están juntos en el mirador: a no más de
@@ -333,63 +250,5 @@ impl Encuentro {
             return None;
         }
         self.lugares_alrededor(mirador, miembros, a_salvo)
-    }
-
-    /// Un lugar para cada miembro alrededor de `centro`, de lo más cercano a
-    /// lo más lejano (hasta `RADIO_PUESTO`), en casillas transitables que
-    /// cumplen `admite` y sin rivales encima. El más cercano a cada casilla
-    /// la toma. `None` si no hay lugar para todos.
-    fn lugares_alrededor(
-        &self,
-        centro: Posicion,
-        miembros: &[IdFicha],
-        admite: impl Fn(Posicion) -> bool,
-    ) -> Option<BTreeMap<IdFicha, Posicion>> {
-        let libre = |q: Posicion| {
-            self.transitable(q)
-                && admite(q)
-                && !self
-                    .fichas
-                    .iter()
-                    .any(|r| !r.aliado && r.puede_actuar() && r.posicion == q)
-        };
-        let mut casillas: Vec<Posicion> = vec![];
-        let mut visto = BTreeSet::from([centro]);
-        let mut frontera = vec![centro];
-        if libre(centro) {
-            casillas.push(centro);
-        }
-        while !frontera.is_empty() && casillas.len() < miembros.len() {
-            let mut siguiente = vec![];
-            for a in frontera {
-                for b in self.vecinos_caminables(a) {
-                    if distancia(centro, b) <= RADIO_PUESTO && visto.insert(b) {
-                        siguiente.push(b);
-                        if libre(b) {
-                            casillas.push(b);
-                        }
-                    }
-                }
-            }
-            frontera = siguiente;
-        }
-        if casillas.len() < miembros.len() {
-            return None;
-        }
-        let mut libres: Vec<IdFicha> = miembros.to_vec();
-        let mut lugares = BTreeMap::new();
-        for q in casillas {
-            let Some(k) = libres
-                .iter()
-                .enumerate()
-                .filter_map(|(k, id)| Some((distancia(self.ficha(*id)?.posicion, q), *id, k)))
-                .min()
-                .map(|(.., k)| k)
-            else {
-                break;
-            };
-            lugares.insert(libres.remove(k), q);
-        }
-        Some(lugares)
     }
 }

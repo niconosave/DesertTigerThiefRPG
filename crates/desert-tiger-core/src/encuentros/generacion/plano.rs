@@ -18,6 +18,9 @@ impl Zona {
     pub(crate) fn casilla(x: u16, y: u16) -> Self {
         Self::nueva(x, y, x, y)
     }
+    pub(crate) fn contiene(self, x: u16, y: u16) -> bool {
+        (self.x0..=self.x1).contains(&x) && (self.y0..=self.y1).contains(&y)
+    }
 }
 
 /// Lugares con significado que deja la receta.
@@ -41,12 +44,13 @@ pub(crate) struct Plano {
     pub puntos: BTreeMap<Punto, Posicion>,
     /// Salida del grupo, en un borde.
     pub entrada: Posicion,
+    /// Espacio donde está la entrada: lo único que el grupo conoce al llegar.
+    pub espacio_entrada: IdEspacio,
+    /// Espacio donde están el jefe y el blanco.
+    pub espacio_blanco: IdEspacio,
     /// Transitorio: los nombres que hoy se exponen a Lua. Se van con las
     /// recetas actuales.
     pub referencias: Vec<(String, Posicion)>,
-    /// Transitorio: lo que el grupo conoce al empezar. Lo reemplaza lo que
-    /// se ve desde la entrada (etapa 3).
-    pub conocidos: BTreeSet<IdEspacio>,
 }
 
 impl Plano {
@@ -67,8 +71,9 @@ impl Plano {
             contexto: ContextoLocal::default(),
             puntos: BTreeMap::new(),
             entrada: Posicion { x: 0, y: 0, z: 1 },
+            espacio_entrada: IdEspacio(0),
+            espacio_blanco: IdEspacio(0),
             referencias: vec![],
-            conocidos: BTreeSet::new(),
         })
     }
 
@@ -177,6 +182,29 @@ impl Plano {
         self.conexion(separa.0, separa.1, recorrido)
     }
 
+    /// Pone `celda` en `porcentaje` de cada cien casillas de la zona,
+    /// recorridas por filas, salteando las de `respetar`.
+    pub(crate) fn dispersar(
+        &mut self,
+        celda: Celda,
+        zona: Zona,
+        porcentaje: usize,
+        respetar: &[Zona],
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<(), ErrorEncuentro> {
+        for y in zona.y0..=zona.y1 {
+            for x in zona.x0..=zona.x1 {
+                if respetar.iter().any(|r| r.contiene(x, y)) {
+                    continue;
+                }
+                if sortear(azar, 100)? < porcentaje {
+                    self.rellenar(Zona::casilla(x, y), celda);
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn punto(&mut self, punto: Punto, posicion: Posicion) {
         self.puntos.insert(punto, posicion);
     }
@@ -202,6 +230,45 @@ mod pruebas {
         p.rellenar(Zona::casilla(1, 1), Celda::Suelo);
         assert_eq!(en(&p, 1, 1, 0), Celda::Suelo);
         assert!((1..3).all(|z| en(&p, 1, 1, z) == Celda::Aire));
+    }
+
+    #[test]
+    fn dispersar_respeta_zonas_y_porcentaje() {
+        struct Siempre(usize);
+        impl FuenteAzar for Siempre {
+            fn elegir_indice(
+                &mut self,
+                _: std::num::NonZeroUsize,
+            ) -> Result<usize, crate::azar::ErrorFuenteAzar> {
+                Ok(self.0)
+            }
+        }
+        let mut p = Plano::nuevo(6, 4, 4).unwrap();
+        p.rellenar(Zona::nueva(0, 0, 5, 3), Celda::Suelo);
+        let libre = Zona::nueva(0, 1, 5, 1);
+        p.dispersar(
+            Celda::Muro,
+            Zona::nueva(0, 0, 5, 3),
+            10,
+            &[libre],
+            &mut Siempre(5),
+        )
+        .unwrap();
+        let muro = |p: &Plano, x, y| p.celda(Posicion { x, y, z: 0 }) == Some(Celda::Muro);
+        assert!(muro(&p, 0, 0) && muro(&p, 5, 3));
+        assert!((0..6).all(|x| !muro(&p, x, 1)));
+        // Con un sorteo por encima del porcentaje no pone nada.
+        let mut q = Plano::nuevo(6, 4, 4).unwrap();
+        q.rellenar(Zona::nueva(0, 0, 5, 3), Celda::Suelo);
+        q.dispersar(
+            Celda::Muro,
+            Zona::nueva(0, 0, 5, 3),
+            10,
+            &[],
+            &mut Siempre(10),
+        )
+        .unwrap();
+        assert!(!muro(&q, 0, 0));
     }
 
     #[test]

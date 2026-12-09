@@ -1,6 +1,6 @@
 use crate::IdActor;
 use crate::contenido::CatalogoClaves;
-pub use desert_tiger_core::encuentros::Escenario as EscenarioEncuentro;
+pub use desert_tiger_core::encuentros::{Asentamiento, Terreno, TipoEscenario};
 use serde::Deserialize;
 use std::path::Path;
 #[derive(Clone, Debug, Deserialize)]
@@ -13,59 +13,9 @@ pub(crate) struct ConfigEncuentros {
     #[serde(default)]
     pub objetivos: Vec<ObjetivoConfigurado>,
 }
-#[derive(Clone, Copy, Debug, Default, Deserialize)]
-pub(crate) enum EscenarioConfigurado {
-    #[default]
-    Automatico,
-    Recinto,
-    Campamento,
-    Palacio,
-    Ciudad,
-    Bosque,
-    Montana,
-    Playa,
-    DosAlturas,
-}
-impl EscenarioConfigurado {
-    pub fn motor(
-        self,
-        mundo: &desert_tiger_core::Mundo,
-    ) -> desert_tiger_core::encuentros::Escenario {
-        use desert_tiger_core::encuentros::Escenario;
-        match self {
-            Self::Automatico => {
-                let lugar = mundo.lugar(mundo.ubicacion_grupo());
-                let tiene = |tag: &str| {
-                    lugar.is_some_and(|l| l.caracteristicas().any(|c| c.como_str() == tag))
-                };
-                if tiene("civilizado") {
-                    Escenario::Ciudad
-                } else if tiene("boscoso") {
-                    Escenario::Bosque
-                } else if tiene("montanoso") {
-                    Escenario::Montana
-                } else if tiene("costero") {
-                    Escenario::Playa
-                } else {
-                    Escenario::Campamento
-                }
-            }
-            Self::Palacio => Escenario::Palacio,
-            Self::Ciudad => Escenario::Ciudad,
-            Self::Bosque => Escenario::Bosque,
-            Self::Montana => Escenario::Montana,
-            Self::Playa => Escenario::Playa,
-            Self::DosAlturas => Escenario::DosAlturas,
-            Self::Recinto => desert_tiger_core::encuentros::Escenario::Recinto,
-            Self::Campamento => desert_tiger_core::encuentros::Escenario::Campamento,
-        }
-    }
-}
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ObjetivoConfigurado {
-    #[serde(default)]
-    pub escenario: EscenarioConfigurado,
     pub actor: String,
     #[serde(default)]
     pub defensores: Vec<String>,
@@ -77,8 +27,6 @@ pub(crate) struct RescateConfigurado {
     pub captor: String,
     #[serde(default)]
     pub defensores: Vec<String>,
-    #[serde(default)]
-    pub escenario: EscenarioConfigurado,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -87,8 +35,6 @@ pub(crate) struct RecuperacionConfigurada {
     pub custodio: String,
     #[serde(default)]
     pub defensores: Vec<String>,
-    #[serde(default)]
-    pub escenario: EscenarioConfigurado,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ObjetivoObjeto {
@@ -446,7 +392,7 @@ pub struct VistaEncuentro {
     pub recuperacion: bool,
     pub objeto: Option<ObjetoEncuentro>,
     pub rescate: bool,
-    pub escenario: EscenarioEncuentro,
+    pub tipo: TipoEscenario,
     pub id: u64,
     pub paso: u64,
     pub ancho: u16,

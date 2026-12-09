@@ -356,6 +356,8 @@ pub struct Partida {
     vista: VistaSesion,
     mundo_visible: VistaMundo,
     azar: Box<dyn FuenteAzar>,
+    /// Semilla de la partida: de ella sale la de cada lugar.
+    semilla: u64,
     ejecucion: Option<EjecucionIntervenida>,
     paso: Option<IdPaso>,
     opciones: Vec<OpcionViaje>,
@@ -385,11 +387,13 @@ impl Partida {
         Self::con_azar(
             contenido,
             Box::new(AzarChaCha(ChaCha12Rng::seed_from_u64(semilla))),
+            semilla,
         )
     }
     fn con_azar(
         contenido: &ContenidoValidado,
         azar: Box<dyn FuenteAzar>,
+        semilla: u64,
     ) -> Result<Self, ErrorCrearPartida> {
         let (mundo, mapa) = contenido
             .instanciar_estado()
@@ -423,6 +427,7 @@ impl Partida {
             vista: VistaSesion::Disponible(base.clone()),
             mundo_visible: base,
             azar,
+            semilla,
             ejecucion: None,
             paso: None,
             opciones: Vec::new(),
@@ -1287,7 +1292,7 @@ mod pruebas {
             }
         }
         let c = contenido();
-        let mut p = Partida::con_azar(&c, Box::new(SinAzar)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(SinAzar), 0).unwrap();
         let jugador = p.mundo.actor_jugador();
         let lugar = p.mundo.ubicacion_actor(jugador).unwrap();
         p.mundo
@@ -1363,7 +1368,7 @@ mod pruebas {
             }
         }
         let cuenta = Rc::new(Cell::new(0));
-        let mut p = Partida::con_azar(&contenido(), Box::new(Contado(cuenta.clone()))).unwrap();
+        let mut p = Partida::con_azar(&contenido(), Box::new(Contado(cuenta.clone())), 0).unwrap();
         p.resto = FraccionDia::nueva(300_000_000).unwrap();
         let fecha = p.mundo.fecha();
         let lugar = p.mundo.ubicacion_actor(p.mundo.actor_jugador());
@@ -1420,7 +1425,7 @@ mod pruebas {
 
     #[test]
     fn acampar_rechaza_muerto_y_calendario_no_desborda_parcialmente() {
-        let mut p = Partida::con_azar(&contenido(), Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&contenido(), Box::new(AzarFavorable), 0).unwrap();
         let fecha = p.mundo.fecha();
         let limite = Fecha::nueva(9999, desert_tiger_core::Mes::Diciembre, 31).unwrap();
         let meses = (9999 - u32::from(fecha.anio())) * 12 + 11;
@@ -1440,7 +1445,7 @@ mod pruebas {
         ));
         assert_eq!(p.mundo.fecha(), limite);
         assert_eq!(p.resto.partes(), 123);
-        let mut p = Partida::con_azar(&contenido(), Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&contenido(), Box::new(AzarFavorable), 0).unwrap();
         p.mundo
             .aplicar_lote(
                 LoteOperaciones::nuevo(vec![OperacionMundo::AnadirCaracteristicaActor {
@@ -1461,7 +1466,7 @@ mod pruebas {
     #[test]
     fn campamento_sin_companeros_admite_ficha_vacia_y_cierre() {
         let c = contenido();
-        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let lugar = p.mundo.ubicacion_actor(p.mundo.actor_jugador()).unwrap();
         let operaciones = p
             .mundo
@@ -1515,7 +1520,7 @@ mod pruebas {
     #[test]
     fn vision_observa_traslados_confirmados_en_orden_y_no_los_npc() {
         let c = contenido();
-        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let jugador = p.mundo.actor_jugador();
         let origen = p.mundo.ubicacion_grupo();
         let oeste = c.claves().lugar_por_clave("mar_de_poniente").unwrap();
@@ -1664,7 +1669,7 @@ mod pruebas {
     fn descripcion_y_arte_del_lugar_se_proyectan_sin_modificar_el_mundo() {
         let fixture = ContenidoDescriptivo::nuevo();
         let c = fixture.cargar();
-        let p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let zona = c.claves().lugar_por_clave("zona_arida").unwrap();
         let vista = p.mundo_visible();
         let lugar = vista.lugares.iter().find(|l| l.id == zona).unwrap();
@@ -1761,7 +1766,7 @@ mod pruebas {
         let c = fixture.cargar();
         let destino = c.claves().lugar_por_clave("valle_fertil").unwrap();
         let origen = c.claves().lugar_por_clave("zona_arida").unwrap();
-        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let primera = recorrer_con_descripciones(&mut p, destino);
         assert!(
             primera.len() > 1,
@@ -1780,7 +1785,7 @@ mod pruebas {
     #[test]
     fn mapa_de_desarrollo_muestra_terreno_actual_sin_cambiar_memoria() {
         let c = contenido();
-        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let origen = CoordenadaMapa { x: 0, y: 0 };
         p.vision.observar(&p.mapa, origen);
         p.vision.observar(
@@ -1813,7 +1818,7 @@ mod pruebas {
     #[test]
     fn expresiones_de_vineta_llegan_al_grupo_y_se_limpian_al_final() {
         let c = contenido();
-        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let mut vista = p.mundo_visible();
         let antes = p.mundo_visible();
         vista.mostrar_expresion_grupo(Some("angry"));
@@ -1951,7 +1956,7 @@ mod pruebas {
             }
             // Se comprueba además la alcanzabilidad sin incidentes. Las semillas
             // ordinarias pueden terminar válidamente sin alcanzar el destino.
-            let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+            let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
             let mut v = p
                 .procesar(IntencionFrontend::ComenzarViaje { destino })
                 .unwrap();

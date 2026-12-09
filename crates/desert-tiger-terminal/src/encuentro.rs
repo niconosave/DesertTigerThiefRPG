@@ -1,9 +1,9 @@
 //! Reproducción local de estados ya resueltos; no contiene reglas de combate.
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
-    ClaseEfecto, ClaseIndicacion, EfectoVisible, EscenarioEncuentro, FraseVisible, GravedadHerida,
-    IndicacionVisible, ObjetivoAtaque, PosturaFicha, TerrenoEncuentro, TipoEncuadre,
-    VistaEncuentro,
+    Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, FraseVisible, GravedadHerida,
+    IndicacionVisible, ObjetivoAtaque, PosturaFicha, Terreno, TerrenoEncuentro, TipoEncuadre,
+    TipoEscenario, VistaEncuentro,
 };
 use ratatui::{
     Frame,
@@ -487,16 +487,7 @@ pub(crate) fn dibujar_con(
             } else {
                 "ATAQUE"
             },
-            match v.escenario {
-                EscenarioEncuentro::Recinto => "recinto",
-                EscenarioEncuentro::Campamento => "campamento",
-                EscenarioEncuentro::Palacio => "palacio",
-                EscenarioEncuentro::Ciudad => "ciudad",
-                EscenarioEncuentro::Bosque => "bosque",
-                EscenarioEncuentro::Montana => "montaña",
-                EscenarioEncuentro::Playa => "playa",
-                EscenarioEncuentro::DosAlturas => "dos alturas",
-            },
+            etiqueta_escenario(v.tipo),
             v.ronda,
             if pausa { "pausa" } else { "en curso" },
             corte.min(v.altura.saturating_sub(1)),
@@ -1324,7 +1315,10 @@ mod pruebas {
             recuperacion: false,
             objeto: None,
             rescate: false,
-            escenario: EscenarioEncuentro::Recinto,
+            tipo: TipoEscenario {
+                terreno: Terreno::Descampado,
+                asentamiento: Asentamiento::Ninguno,
+            },
             id: 1,
             paso: 0,
             ancho: 9,
@@ -2233,14 +2227,22 @@ mod pruebas {
             .collect::<String>();
         assert!(texto.contains("A-"));
         v.celdas[4 * 9 + 3] = TerrenoEncuentro::Muro;
+        let tipo = |terreno, asentamiento| TipoEscenario {
+            terreno,
+            asentamiento,
+        };
         for (escenario, nombre) in [
-            (EscenarioEncuentro::Bosque, "bosque"),
-            (EscenarioEncuentro::Montana, "montaña"),
-            (EscenarioEncuentro::Playa, "playa"),
-            (EscenarioEncuentro::Ciudad, "ciudad"),
-            (EscenarioEncuentro::Palacio, "palacio"),
+            (tipo(Terreno::Bosque, Asentamiento::Ninguno), "bosque"),
+            (tipo(Terreno::Ladera, Asentamiento::Ninguno), "ladera"),
+            (tipo(Terreno::Costa, Asentamiento::Ninguno), "costa"),
+            (tipo(Terreno::Calles, Asentamiento::Ninguno), "calles"),
+            (tipo(Terreno::Calles, Asentamiento::Palacio), "palacio"),
+            (
+                tipo(Terreno::Ladera, Asentamiento::Campamento),
+                "campamento en ladera",
+            ),
         ] {
-            v.escenario = escenario;
+            v.tipo = escenario;
             t.draw(|f| {
                 dibujar(
                     f,
@@ -2299,5 +2301,24 @@ mod pruebas {
             )
         })
         .unwrap();
+    }
+}
+
+/// Nombre del escenario para el encabezado: el asentamiento si hay, si no el
+/// terreno (contrato 15, 4.12).
+fn etiqueta_escenario(tipo: TipoEscenario) -> String {
+    let terreno = match tipo.terreno {
+        Terreno::Calles => "calles",
+        Terreno::Bosque => "bosque",
+        Terreno::Ladera => "ladera",
+        Terreno::Costa => "costa",
+        Terreno::Pantano => "pantano",
+        Terreno::Ribera => "ribera",
+        Terreno::Descampado => "descampado",
+    };
+    match tipo.asentamiento {
+        Asentamiento::Ninguno => terreno.into(),
+        Asentamiento::Palacio => "palacio".into(),
+        Asentamiento::Campamento => format!("campamento en {terreno}"),
     }
 }

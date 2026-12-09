@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado por el usuario (2026-12-09); sin implementar |
+| Estado | Aprobado por el usuario (2026-12-09); etapas 1 a 3 implementadas |
 | Versión | 0.2 |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../../diseno/encuentros-generacion-de-escenarios.md) |
@@ -109,6 +109,11 @@ pub fn misiones_posibles(mundo: &Mundo, grupo: &[IdActor]) -> Vec<Mision>;
 
 Las condiciones del jugador (estar en un colectivo, cautivo, muerto o
 incapacitado) siguen en la app, porque son del estado de la sesión.
+
+**Estado tras la etapa 2.** El tipo se llama `SituacionMision`, porque
+`encuentros::Situacion` ya existe y es la situación de los planes de
+combate. `responsable` es público: la app lo usa para saber quién tiene al
+cautivo en un rescate. `misiones_posibles` llega en la etapa 4.
 
 El **responsable** de la misión es quien la defiende y manda:
 
@@ -284,6 +289,15 @@ pub(crate) fn construir(
 
   El recinto y DosAlturas no corresponden a ningún tipo: desde la etapa 2 solo
   los usan las pruebas.
+
+  **Estado tras la etapa 2.** Las recetas actuales se identifican con
+  `RecetaLegado`, y `Receta` es `Legado(RecetaLegado)` o `Descampado`. Los
+  puestos de guardia de cada receta actual están en `legado.rs`, junto a su
+  receta; el descampado no tiene puestos. `deducir_tipo` y `ambientacion` son
+  públicos, porque la app y sus pruebas los usan. Mientras exista la
+  colocación transitoria, el plano depende de los participantes: la receta
+  deja sus casillas libres. El descampado mide 31 × 17 por esa misma razón, y
+  `dispersar` recibe las zonas que no puede tocar.
 - **Desde la etapa 5**, cada terreno tiene su receta, y el asentamiento se
   dibuja encima en la zona del lado opuesto a la entrada. Las recetas actuales
   salen del código, también de las pruebas (sección 8.3). Antes de borrarlas se
@@ -334,6 +348,29 @@ El análisis solo lee el `Plano`; no sabe qué receta lo hizo.
 Con la receta actual del campamento, el resultado esperado es: el jefe junto a
 la fogata, un centinela en cada paso del barranco y una ronda entre ellos. Es
 la vigilancia que hoy está escrita a mano.
+
+**Estado tras la etapa 3.** Precisiones de la implementación
+(`generacion/analisis.rs`):
+
+- El análisis corre sobre el encuentro recién armado, para usar sus reglas de
+  movimiento (suelo, vecinos, escaleras), y solo lee la geometría. Por eso va
+  después de la colocación transitoria; la etapa 4 puede volver al orden de
+  4.9.
+- Solo cuentan las casillas a las que se llega caminando desde la entrada:
+  así no aparecen puestos arriba de los muros.
+- El contacto entre espacios es en cruz, y una puerta no corta un acceso.
+- El centinela de un acceso angosto se para en línea recta desde la casilla
+  del medio del acceso, hasta dos pasos hacia adentro sin salir del espacio.
+- La ronda entre dos pasos angostos va por detrás de los centinelas, un paso
+  más adentro, para no empezar sobre la casilla de uno de ellos.
+- Las casillas de un paso táctico son las de afuera en contacto con el
+  acceso: el hueco mismo cuando el muro es del espacio de afuera, como en las
+  recetas actuales. Es lo que el combate ya usaba para cerrar un paso.
+- El lugar resguardado tampoco coincide con ningún puesto.
+- `Analisis` no guarda `lugar_jefe`: es el primer puesto.
+- Quien no tiene puesto vigila donde lo dejó la colocación; si un puesto quedó
+  sobre su casilla, desde la libre más cercana (transitorio hasta la
+  colocación por papel de la etapa 4).
 
 ### 4.7 Participantes
 
@@ -446,6 +483,13 @@ ejecuta `asomarse` para que el grupo descubra lo que ve desde ahí. Desaparece
 la regla por escenario de `descubierta` y `espacios_descubiertos`.
 
 El sorteo de `prioridad` de las fichas usa `azar`, no el generador del lugar.
+
+**Estado tras la etapa 3.** El orden implementado es: receta → colocación
+transitoria → armado → análisis → tesoro y cautivo al lugar resguardado →
+ajuste a la misión → `apostar` → `asomarse` → validación (geometría y
+recorridos). Validar después de apostar hace que DosAlturas con tres
+defensores, que antes fallaba porque la colocación vieja los ponía en un muro,
+ahora salga.
 
 **Transitorio.** En las etapas 2 y 3, `generar` recibe además la lista de
 defensores que hoy da `encounters.ron`, en lugar de deducirlos. La etapa 4 quita
@@ -621,6 +665,19 @@ De la etapa 2 a la 4, las pruebas que necesitan una situación exacta usan las
 recetas actuales como **escenarios fijos de prueba**:
 `pruebas::encuentro_fijo(receta, mundo, grupo, mision, defensores, azar)`,
 que se salta la deducción.
+
+**Estado tras la etapa 2.** `encuentro_fijo` es `Encuentro::fijo`, privado,
+y las pruebas lo usan a través de un ayudante por forma de encuentro:
+`fijo_matar`, `fijo_rescate` y `fijo_robo`, más `nuevo_de_prueba` (matar en
+el recinto).
+
+**Estado tras la etapa 3.** Como todo escenario con defensores tiene
+guardias, `nuevo_de_prueba` es el combate abierto de las pruebas de
+mecánicas: llama a `abrir_combate`, que da la alarma y deja los planes
+iniciales de un ataque sin guardias. La prueba de huellas fija solo el
+terreno. Reciben los mismos argumentos que los constructores viejos más
+la `RecetaLegado`, así que las pruebas del combate cambiaron solo la llamada.
+En la etapa 5 se reducen a uno que recibe un `Plano`.
 
 En la etapa 5 las recetas actuales salen del código, y `encuentro_fijo` pasa a
 recibir un `Plano`. Cada prueba usa un plano chico dibujado en la propia

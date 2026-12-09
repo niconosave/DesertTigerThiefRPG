@@ -79,6 +79,24 @@ impl Encuentro {
             .map(|f| f.id)
             .collect()
     }
+    /// Si alguien del grupo que sigue adentro y puede actuar llega caminando
+    /// hasta alguno de los caídos que esperan ayuda.
+    pub(super) fn auxilio_posible(&self) -> bool {
+        let caidos: Vec<Posicion> = self
+            .decision_evacuacion
+            .iter()
+            .filter_map(|id| self.ficha(*id).map(|f| f.posicion))
+            .collect();
+        self.fichas
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| f.aliado && f.puede_actuar())
+            .any(|(i, _)| {
+                self.mapa_rutas(i)
+                    .keys()
+                    .any(|p| caidos.iter().any(|c| self.contacto(*p, *c)))
+            })
+    }
     /// Respuesta explícita: no ejecuta un pulso, no tira dados ni mueve fichas.
     pub fn responder_evacuacion(&mut self, abandonar: bool) -> Result<(), ErrorEncuentro> {
         if self.decision_evacuacion.is_empty() || self.resultado.is_some() {

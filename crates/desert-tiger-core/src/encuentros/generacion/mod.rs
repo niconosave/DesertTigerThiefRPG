@@ -1,29 +1,195 @@
 //! Generación de encuentros: la receta deja un plano, y el resto lo puebla,
 //! lo arma y lo valida sin saber qué receta lo hizo (contrato 15).
+mod analisis;
 mod colocacion;
+pub mod mision;
 mod plano;
+#[cfg(test)]
+mod pruebas;
 mod recetas;
+pub mod tipo;
+mod vocabulario;
 
-use super::vigilancia::Puesto;
 use super::*;
+use crate::azar::{AzarDerivado, mezclar};
+pub use mision::{Mision, SituacionMision, responsable};
 use plano::{Plano, Punto};
+use recetas::Receta;
+pub use recetas::RecetaLegado;
+pub use tipo::{Ambiente, Asentamiento, Terreno, TipoEscenario, ambientacion, deducir_tipo};
+pub use vocabulario::claves_de_caracteristicas;
 
 /// Intentos de una receta antes de rendirse.
 const INTENTOS_GENERACION: u8 = 8;
 
+/// Todo lo que la cadena necesita saber antes de construir.
+struct Pedido<'a> {
+    mundo: &'a Mundo,
+    grupo: &'a [IdActor],
+    mision: Mision,
+    /// Quien manda a los defensores, si está.
+    jefe: Option<IdActor>,
+    defensores: &'a [IdActor],
+    tipo: TipoEscenario,
+    ambiente: BTreeSet<Ambiente>,
+    receta: Receta,
+}
+
 impl Encuentro {
-    pub(super) fn construir(
+    /// Genera el encuentro de una misión en el lugar del grupo. El terreno
+    /// sale de la semilla del lugar; el resto del azar, de `azar`.
+    /// Transitorio hasta la etapa 4: los defensores vienen de afuera.
+    pub fn generar(
+        mundo: &Mundo,
+        situacion: &SituacionMision,
+        semilla_lugar: u64,
+        defensores: &[IdActor],
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<Self, ErrorEncuentro> {
+        validar_mision(mundo, situacion)?;
+        let jefe = mision::responsable(mundo, situacion);
+        if matches!(situacion.mision, Mision::Rescatar(_)) && jefe.is_none() {
+            return Err(ErrorEncuentro::ReferenciaInvalida {
+                referencia: blanco(situacion.mision),
+                detalle: "cautivo sin captor",
+            });
+        }
+        let tipo = tipo::deducir_tipo(mundo, situacion);
+        let pedido = Pedido {
+            mundo,
+            grupo: &situacion.grupo,
+            mision: situacion.mision,
+            jefe,
+            defensores,
+            tipo,
+            ambiente: tipo::ambientacion(mundo, situacion.lugar),
+            receta: Receta::de(tipo),
+        };
+        let mut azar_lugar = AzarDerivado::nuevo(mezclar(semilla_lugar, tipo.codigo()));
+        Self::construir(&pedido, &mut azar_lugar, Some(azar))
+    }
+
+    /// Encuentro de prueba sobre una receta actual, sin deducir nada: el
+    /// mismo azar dibuja el terreno y sortea la prioridad, como antes de la
+    /// etapa 2 (contrato 15, 8.3).
+    #[cfg(test)]
+    fn fijo(
         mundo: &Mundo,
         grupo: &[IdActor],
-        objetivo: Option<IdActor>,
+        mision: Mision,
+        jefe: Option<IdActor>,
         defensores: &[IdActor],
-        botin: Option<IdObjeto>,
         azar: &mut dyn FuenteAzar,
-        escenario: Escenario,
+        receta: RecetaLegado,
+    ) -> Result<Self, ErrorEncuentro> {
+        let pedido = Pedido {
+            mundo,
+            grupo,
+            mision,
+            jefe,
+            defensores,
+            tipo: recetas::legado::tipo_representado(receta),
+            ambiente: BTreeSet::new(),
+            receta: Receta::Legado(receta),
+        };
+        Self::construir(&pedido, azar, None)
+    }
+    /// Combate abierto en el recinto, para las pruebas de las mecánicas del
+    /// combate: los guardias se apostan como en cualquier encuentro, pero la
+    /// alarma ya está dada, así que todos saben del grupo y nadie se infiltra.
+    #[cfg(test)]
+    pub(crate) fn nuevo_de_prueba(
+        mundo: &Mundo,
+        grupo: &[IdActor],
+        objetivo: IdActor,
+        defensores: &[IdActor],
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<Self, ErrorEncuentro> {
+        let mut e = Self::fijo_matar(
+            mundo,
+            grupo,
+            objetivo,
+            defensores,
+            azar,
+            RecetaLegado::Recinto,
+        )?;
+        e.abrir_combate();
+        Ok(e)
+    }
+    #[cfg(test)]
+    pub(crate) fn fijo_matar(
+        mundo: &Mundo,
+        grupo: &[IdActor],
+        objetivo: IdActor,
+        defensores: &[IdActor],
+        azar: &mut dyn FuenteAzar,
+        receta: RecetaLegado,
+    ) -> Result<Self, ErrorEncuentro> {
+        let mision = Mision::Matar(objetivo);
+        Self::fijo(
+            mundo,
+            grupo,
+            mision,
+            Some(objetivo),
+            defensores,
+            azar,
+            receta,
+        )
+    }
+    /// Rescate de `cautivo`; si entre los guardias está su `captor`, él los
+    /// manda.
+    #[cfg(test)]
+    pub(crate) fn fijo_rescate(
+        mundo: &Mundo,
+        grupo: &[IdActor],
+        cautivo: IdActor,
+        captor: Option<IdActor>,
+        guardias: &[IdActor],
+        azar: &mut dyn FuenteAzar,
+        receta: RecetaLegado,
+    ) -> Result<Self, ErrorEncuentro> {
+        let mision = Mision::Rescatar(cautivo);
+        Self::fijo(mundo, grupo, mision, captor, guardias, azar, receta)
+    }
+    /// Robo de `objeto`; si entre los guardias está su `custodio`, él los
+    /// manda.
+    #[cfg(test)]
+    pub(crate) fn fijo_robo(
+        mundo: &Mundo,
+        grupo: &[IdActor],
+        objeto: IdObjeto,
+        custodio: Option<IdActor>,
+        guardias: &[IdActor],
+        azar: &mut dyn FuenteAzar,
+        receta: RecetaLegado,
+    ) -> Result<Self, ErrorEncuentro> {
+        if mundo.objeto(objeto).is_none()
+            || mundo.ubicacion_objeto(objeto) != Some(mundo.ubicacion_grupo())
+        {
+            return Err(ErrorEncuentro::ReferenciaInvalida {
+                referencia: ExtremoRelacion::Objeto(objeto),
+                detalle: "objeto fuera del lugar",
+            });
+        }
+        let mision = Mision::Robar(objeto);
+        Self::fijo(mundo, grupo, mision, custodio, guardias, azar, receta)
+    }
+
+    /// Intenta la receta hasta que un plano sirva, y después ajusta el
+    /// encuentro a la misión y aposta a los guardias. Sin `azar_ataque`, el
+    /// azar del lugar sortea también la prioridad.
+    fn construir(
+        pedido: &Pedido,
+        azar_lugar: &mut dyn FuenteAzar,
+        mut azar_ataque: Option<&mut dyn FuenteAzar>,
     ) -> Result<Self, ErrorEncuentro> {
         let mut ultimo = ErrorEncuentro::from("sin receta válida");
         for _ in 0..INTENTOS_GENERACION {
-            match Self::intentar(mundo, grupo, objetivo, defensores, botin, azar, escenario) {
+            let ataque: Option<&mut dyn FuenteAzar> = match azar_ataque {
+                Some(ref mut azar) => Some(&mut **azar),
+                None => None,
+            };
+            match Self::intentar(pedido, &mut *azar_lugar, ataque) {
                 Ok(e) => return Ok(e),
                 Err(error) => ultimo = error,
             }
@@ -34,30 +200,47 @@ impl Encuentro {
         })
     }
 
-    fn intentar(
-        mundo: &Mundo,
-        grupo: &[IdActor],
-        objetivo: Option<IdActor>,
-        defensores: &[IdActor],
-        botin: Option<IdObjeto>,
-        azar: &mut dyn FuenteAzar,
-        escenario: Escenario,
+    fn intentar<'a>(
+        pedido: &Pedido,
+        azar_lugar: &'a mut dyn FuenteAzar,
+        azar_ataque: Option<&'a mut dyn FuenteAzar>,
     ) -> Result<Self, ErrorEncuentro> {
+        let Pedido {
+            mundo,
+            grupo,
+            defensores,
+            ..
+        } = *pedido;
+        let (objetivo, botin) = match pedido.mision {
+            Mision::Matar(a) | Mision::Rescatar(a) => (Some(a), None),
+            Mision::Robar(o) => (None, Some(o)),
+        };
         if grupo.is_empty()
             || grupo.len() + defensores.len() + usize::from(objetivo.is_some()) > 32
             || objetivo.is_some_and(|o| grupo.contains(&o))
         {
             return Err("participantes inválidos".into());
         }
-        let mut plano = recetas::legado::construir_legado(escenario, azar)?;
-        let fichas =
-            colocacion::colocar_legado(&mut plano, mundo, grupo, objetivo, defensores, escenario)?;
+        let mut plano = pedido.receta.construir(&pedido.ambiente, azar_lugar)?;
+        let fichas = colocacion::colocar_legado(
+            &mut plano,
+            mundo,
+            grupo,
+            objetivo,
+            defensores,
+            pedido.receta,
+        )?;
+        let azar = match azar_ataque {
+            Some(azar) => azar,
+            None => azar_lugar,
+        };
         let mut prioridad = (0..fichas.len()).collect::<Vec<_>>();
         for i in (1..prioridad.len()).rev() {
             let j = sortear(azar, i + 1)?;
             prioridad.swap(i, j);
         }
         let honor = plano.puntos.get(&Punto::Honor).copied();
+        let (espacio_entrada, espacio_blanco) = (plano.espacio_entrada, plano.espacio_blanco);
         let objetivo = objetivo.map(|_| fichas[grupo.len()].id);
         let mut encuentro = Self::armar(
             mundo.ubicacion_grupo(),
@@ -65,30 +248,67 @@ impl Encuentro {
             fichas,
             prioridad,
             objetivo,
-            escenario,
+            pedido.tipo,
         );
-        encuentro
-            .validar_geometria()
+        let analisis = encuentro.analizar(espacio_entrada, espacio_blanco, honor)?;
+        encuentro.contexto.pasos = analisis.pasos;
+        encuentro.recordar_terreno();
+        encuentro.registrar_direccion(false);
+        if let Some(objeto) = botin {
+            colocacion::colocar_botin(&mut encuentro, mundo, objeto, analisis.lugar_resguardado)?;
+        }
+        encuentro.ajustar_a_la_mision(pedido, analisis.lugar_resguardado);
+        encuentro.apostar(&analisis.puestos);
+        encuentro.asomarse();
+        encuentro.recordar_terreno();
+        encuentro.validar_armado()?;
+        Ok(encuentro)
+    }
+
+    /// La geometría es válida y todos los participantes se pueden alcanzar
+    /// caminando.
+    fn validar_armado(&self) -> Result<(), ErrorEncuentro> {
+        self.validar_geometria()
             .map_err(ErrorEncuentro::Geometria)?;
-        let mut prueba = encuentro.clone();
+        let mut prueba = self.clone();
         for f in &mut prueba.fichas {
             f.salio = true;
         }
         let rutas = prueba.mapa_rutas_fisicas(0);
-        if encuentro
-            .fichas
-            .iter()
-            .any(|f| !rutas.contains_key(&f.posicion))
-        {
+        if self.fichas.iter().any(|f| !rutas.contains_key(&f.posicion)) {
             return Err("receta sin recorrido entre participantes".into());
         }
-        encuentro.recordar_terreno();
-        encuentro.registrar_direccion(false);
-        if let Some(objeto) = botin {
-            let posicion = honor.ok_or("receta sin lugar de honor")?;
-            colocacion::colocar_botin(&mut encuentro, mundo, objeto, posicion)?;
+        Ok(())
+    }
+
+    /// Lo que cambia según la misión, una vez armado: el cautivo pasa al
+    /// grupo y espera en el lugar resguardado, y el jefe manda.
+    fn ajustar_a_la_mision(&mut self, pedido: &Pedido, resguardado: Posicion) {
+        if let Mision::Rescatar(_) = pedido.mision {
+            self.rescate = true;
+            self.planes[0].proposito = PropositoPlan::Rescatar;
+            if let Some(m) = self.memoria_planes.get_mut(&self.planes[0].id) {
+                m.proposito_inicial = PropositoPlan::Rescatar;
+            }
+            if let Some(cautivo) = self.objetivo {
+                for plan in self.planes.iter_mut().skip(1) {
+                    plan.participantes.retain(|id| *id != cautivo);
+                }
+            }
+            if let Some(i) = self.indice_objetivo() {
+                self.fichas[i].aliado = true;
+                self.fichas[i].cautivo = true;
+                self.fichas[i].posicion = resguardado;
+            }
         }
-        Ok(encuentro)
+        if !matches!(pedido.mision, Mision::Matar(_)) {
+            self.lider_defensores = pedido.jefe.and_then(|c| {
+                self.fichas
+                    .iter()
+                    .find(|f| !f.aliado && f.actor == c)
+                    .map(|f| f.id)
+            });
+        }
     }
 
     /// Arma el encuentro con el plano y las fichas ya colocadas.
@@ -98,7 +318,7 @@ impl Encuentro {
         fichas: Vec<Ficha>,
         prioridad: Vec<usize>,
         objetivo: Option<IdFicha>,
-        escenario: Escenario,
+        tipo: TipoEscenario,
     ) -> Self {
         let proposito = if objetivo.is_some() {
             PropositoPlan::Atacar
@@ -121,12 +341,11 @@ impl Encuentro {
                 fichas.iter().filter(|f| !f.aliado).map(|f| f.id).collect(),
             ),
         ];
-        let descubierta = plano.conocidos.len() == plano.contexto.espacios.len();
         Self {
             lugar,
             botin: None,
             rescate: false,
-            escenario,
+            tipo,
             referencias: plano.referencias.into_iter().collect(),
             ancho: plano.ancho,
             alto: plano.alto,
@@ -151,8 +370,10 @@ impl Encuentro {
             fichas,
             entrada: plano.entrada,
             pulso: 0,
-            descubierta,
-            espacios_descubiertos: plano.conocidos,
+            descubierta: false,
+            // Al llegar, el grupo conoce solo donde entra; lo demás lo ve
+            // al asomarse.
+            espacios_descubiertos: BTreeSet::from([plano.espacio_entrada]),
             memoria_terreno: BTreeMap::new(),
             memoria_elementos: BTreeMap::new(),
             sucesos: vec![],
@@ -190,41 +411,53 @@ impl Encuentro {
     #[cfg(test)]
     pub(super) fn desde_plano_de_prueba(plano: Plano) -> Self {
         let lugar = crate::IdLugar::desde_posicion(0).expect("lugar de prueba");
-        Self::armar(lugar, plano, vec![], vec![], None, Escenario::default())
+        Self::armar(
+            lugar,
+            plano,
+            vec![],
+            vec![],
+            None,
+            recetas::legado::tipo_representado(RecetaLegado::Recinto),
+        )
     }
+}
 
-    /// Puestos de guardia del escenario, el del líder primero. Sin puestos
-    /// no hay infiltración.
-    pub(super) fn puestos_de_guardia(&self) -> Vec<Puesto> {
-        let p = |x, y| Posicion { x, y, z: 1 };
-        let fijo = |x, y, mirada| Puesto {
-            puntos: vec![p(x, y)],
-            mirada,
-        };
-        match self.escenario {
-            Escenario::Palacio => vec![
-                // Quien manda mira el arco desde el salón del tesoro.
-                fijo(25, 9, (-1, 0)),
-                // Un guardia cuida la puerta principal desde adentro.
-                fijo(13, 9, (-1, 0)),
-                // Otro recorre la sala intermedia de punta a punta.
-                Puesto {
-                    puntos: vec![p(17, 2), p(17, 14)],
-                    mirada: (0, 1),
-                },
-            ],
-            Escenario::Campamento => vec![
-                // El jefe, junto al fuego, mira hacia el paso del sur.
-                fijo(23, 10, (-1, 1)),
-                // Un centinela va y viene vigilando el paso del norte.
-                Puesto {
-                    puntos: vec![p(22, 2), p(22, 8)],
-                    mirada: (0, 1),
-                },
-                fijo(27, 11, (1, 0)),
-                fijo(24, 3, (0, -1)),
-            ],
-            _ => vec![],
+/// El blanco de la misión como extremo del mundo.
+fn blanco(mision: Mision) -> ExtremoRelacion {
+    match mision {
+        Mision::Matar(a) | Mision::Rescatar(a) => ExtremoRelacion::Actor(a),
+        Mision::Robar(o) => ExtremoRelacion::Objeto(o),
+    }
+}
+
+/// La misión tiene que poder cumplirse en el lugar del grupo (contrato 15,
+/// sección 7).
+fn validar_mision(mundo: &Mundo, situacion: &SituacionMision) -> Result<(), ErrorEncuentro> {
+    let invalida = |detalle| ErrorEncuentro::ReferenciaInvalida {
+        referencia: blanco(situacion.mision),
+        detalle,
+    };
+    if situacion.lugar != mundo.ubicacion_grupo() {
+        return Err(invalida("el grupo no está en el lugar"));
+    }
+    match situacion.mision {
+        Mision::Matar(a) | Mision::Rescatar(a) => {
+            let actor = mundo.actor(a).ok_or(invalida("actor inexistente"))?;
+            if mundo.ubicacion_actor(a) != Some(situacion.lugar) {
+                return Err(invalida("blanco fuera del lugar"));
+            }
+            if actor.caracteristicas().any(|c| c.como_str() == "muerto") {
+                return Err(invalida("blanco muerto"));
+            }
+            if situacion.grupo.contains(&a) {
+                return Err(invalida("blanco del grupo"));
+            }
+        }
+        Mision::Robar(o) => {
+            if mundo.objeto(o).is_none() || mundo.ubicacion_objeto(o) != Some(situacion.lugar) {
+                return Err(invalida("objeto fuera del lugar"));
+            }
         }
     }
+    Ok(())
 }

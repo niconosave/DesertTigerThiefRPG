@@ -1,0 +1,67 @@
+//! Lo que el grupo vino a hacer y quién lo defiende (contrato 15, 4.1).
+use super::super::*;
+use crate::{IdLugar, IdObjeto, Relacion, TipoRelacion};
+
+/// Lo que el grupo vino a hacer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Mision {
+    Matar(IdActor),
+    Rescatar(IdActor),
+    Robar(IdObjeto),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SituacionMision {
+    pub lugar: IdLugar,
+    /// El jugador y los integrantes vivos del grupo, en ese orden.
+    pub grupo: Vec<IdActor>,
+    pub mision: Mision,
+}
+
+/// Relaciones de un tipo que tocan a `extremo`, por orden de id.
+pub(super) fn relaciones(
+    mundo: &Mundo,
+    extremo: ExtremoRelacion,
+    tipo: TipoRelacion,
+) -> impl Iterator<Item = &Relacion> + '_ {
+    mundo
+        .relaciones_de(extremo)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|id| mundo.relacion(*id))
+        .filter(move |r| r.tipo() == tipo)
+}
+
+/// Quien gobierna el lugar; el de menor id si hay más de uno.
+pub(super) fn gobernante(mundo: &Mundo, lugar: IdLugar) -> Option<IdActor> {
+    relaciones(mundo, ExtremoRelacion::Lugar(lugar), TipoRelacion::Gobierna)
+        .filter(|r| r.destino() == ExtremoRelacion::Lugar(lugar))
+        .filter_map(|r| match r.origen() {
+            ExtremoRelacion::Actor(a) => Some(a),
+            _ => None,
+        })
+        .min()
+}
+
+/// Quien defiende la misión y manda a los suyos.
+pub fn responsable(mundo: &Mundo, situacion: &SituacionMision) -> Option<IdActor> {
+    match situacion.mision {
+        Mision::Matar(a) => Some(a),
+        Mision::Rescatar(a) => [TipoRelacion::PrisioneroDe, TipoRelacion::EsclavoDe]
+            .into_iter()
+            .flat_map(|tipo| relaciones(mundo, ExtremoRelacion::Actor(a), tipo))
+            .filter(|r| r.origen() == ExtremoRelacion::Actor(a))
+            .min_by_key(|r| r.id())
+            .and_then(|r| match r.destino() {
+                ExtremoRelacion::Actor(captor) => Some(captor),
+                _ => None,
+            }),
+        Mision::Robar(o) => relaciones(mundo, ExtremoRelacion::Objeto(o), TipoRelacion::LlevadoPor)
+            .filter(|r| r.origen() == ExtremoRelacion::Objeto(o))
+            .find_map(|r| match r.destino() {
+                ExtremoRelacion::Actor(a) => Some(a),
+                _ => None,
+            })
+            .or_else(|| gobernante(mundo, situacion.lugar)),
+    }
+}

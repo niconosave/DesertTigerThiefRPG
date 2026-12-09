@@ -386,13 +386,13 @@ mod pruebas {
         .unwrap();
         let grupo_ids: Vec<_> = (0..grupo).map(actor).collect();
         let defensores_ids: Vec<_> = (grupo + 1..n).map(actor).collect();
-        let mut e = Encuentro::nuevo_con_escenario(
+        let mut e = Encuentro::fijo_matar(
             &mundo,
             &grupo_ids,
             actor(grupo),
             &defensores_ids,
             &mut Dado,
-            Escenario::Playa,
+            RecetaLegado::Playa,
         )
         .unwrap();
         let (ancho, alto) = (e.ancho, e.alto);
@@ -410,6 +410,7 @@ mod pruebas {
         e.contexto.conexiones.retain(|c| c.salida);
         e.contexto.pasos.clear();
         e.espacios_descubiertos = BTreeSet::from([IdEspacio(0)]);
+        e.abrir_combate();
         // Fichas fuera del tablero hasta ubicarlas.
         for (k, f) in e.fichas.iter_mut().enumerate() {
             f.posicion = Posicion {
