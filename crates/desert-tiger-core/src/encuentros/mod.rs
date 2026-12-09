@@ -298,8 +298,9 @@ pub enum Situacion {
     EnPosicion,
     /// Saliendo con lo que vinieron a buscar, el rival les cierra el paso.
     Rodeados,
-    /// Nadie acorta la distancia al rival.
-    Empate,
+    /// Nadie toma la iniciativa: ningún bando acorta la distancia al otro
+    /// ni sale a buscarlo, se vean o no.
+    Inactividad,
     /// Infiltrándose o emboscando, el grupo no encontró cómo acercarse sin
     /// ser visto en una vuelta de la ronda.
     SinPasoOculto,
@@ -315,7 +316,7 @@ impl Situacion {
     pub fn repetible(&self) -> bool {
         matches!(
             self,
-            Self::Empate | Self::SinAvance | Self::EvacuacionIncompleta { .. }
+            Self::Inactividad | Self::SinAvance | Self::EvacuacionIncompleta { .. }
         )
     }
 }
@@ -624,7 +625,7 @@ pub struct Encuentro {
     /// Paso elegido para cada actor que avanza o espera en guardia.
     /// Movimientos tácticos planificados para el pulso.
     movimientos: BTreeMap<IdFicha, postura::Movimiento>,
-    /// Distancia entre bandos y pulsos sin acortarla (empate).
+    /// Distancia entre bandos y pulsos sin acortarla (inactividad).
     medicion: postura::Medicion,
     pub desenlace: Option<Desenlace>,
     pub capturas: BTreeMap<IdFicha, IdFicha>,
@@ -1558,7 +1559,7 @@ impl Encuentro {
         }
         // En combate, el grupo no sigue la ruta de su plan sino a sus
         // comportamientos: si la pelea se estanca, el plan lo ofrece como
-        // empate.
+        // inactividad.
         let en_combate = self.en_alerta(true) && !self.retirandose();
         let estancado = !en_combate
             && self.desenlace.is_none()

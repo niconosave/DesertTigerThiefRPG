@@ -228,7 +228,7 @@ pub struct Oportunidad {
 pub enum Situacion {
     Descubiertos { por: IdFicha },
     Rodeados,
-    Empate,
+    Empate,                      // hoy `Inactividad` (contrato 13, §24)
     GuardiaAlPaso { guardia: IdFicha },
     EvacuacionIncompleta { caidos: Vec<IdFicha> },
 }

@@ -804,7 +804,7 @@ impl Encuentro {
         }
     }
     /// Mide cuánto le falta a la banda para chocar con el grupo y cuenta los
-    /// pulsos en que nadie quiso acortar esa distancia: la base del empate.
+    /// pulsos en que nadie quiso acortar esa distancia: la base de la inactividad.
     /// El contacto cierra la medición; cuando los bandos se separan, se mide
     /// de nuevo desde ahí. Un bando a la ofensiva quiere combatir aunque
     /// aguarde a los suyos: cuenta como acercarse.

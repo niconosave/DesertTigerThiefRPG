@@ -237,8 +237,8 @@ fn decision_visible(
             "Tienen lo que vinieron a buscar, pero los guardias les cierran el camino a la salida."
                 .into()
         }
-        Situacion::Empate => "Los dos bandos se miden a distancia y nadie da el primer paso. \
-             Es el momento de retirarse... o de mandar la carga."
+        Situacion::Inactividad => "Nadie da el primer paso: ni el grupo avanza ni los defensores \
+             salen a buscarlo. ¿Avanzan, esperan o se retiran?"
             .into(),
         Situacion::SinAvance => {
             let motivo = m

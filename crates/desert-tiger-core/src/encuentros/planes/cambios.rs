@@ -223,7 +223,7 @@ impl Encuentro {
         }
     }
     /// Después de una decisión del jugador, el encuentro sigue: los planes
-    /// trabados vuelven a intentarlo y la medición del empate empieza de nuevo.
+    /// trabados vuelven a intentarlo y la medición de la inactividad empieza de nuevo.
     pub(crate) fn reabrir(&mut self) {
         self.oportunidad = None;
         for p in &mut self.planes {

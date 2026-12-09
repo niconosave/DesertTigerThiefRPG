@@ -33,7 +33,7 @@ pub enum MotivoComportamiento {
         propios: u8,
         rivales: u8,
     },
-    /// El jugador mandó cargar para romper un empate.
+    /// El jugador mandó cargar porque nadie daba el primer paso.
     Orden,
     /// El rival huye o se retira.
     EnFuga,
@@ -117,8 +117,8 @@ fn lados_opuestos(f: Posicion, a: Posicion, b: Posicion) -> bool {
     let d = |p: u16, q: u16| i32::from(p) - i32::from(q);
     d(a.x, f.x) * d(b.x, f.x) + d(a.y, f.y) * d(b.y, f.y) < 0
 }
-/// Pulsos sin que nadie haga nada para declarar un empate.
-const PULSOS_EMPATE: u8 = 4;
+/// Pulsos sin que nadie tome la iniciativa para declarar inactividad.
+const PULSOS_INACTIVIDAD: u8 = 4;
 /// Pulsos máximos de aproximación de una carga o un asalto.
 pub(super) const ALCANCE_CARGA: u8 = 8;
 /// Una carga acomete cuando alguien llega a una casilla de ataque en estos
@@ -292,7 +292,7 @@ impl Encuentro {
         // lanzarse; mientras tanto, el grupo vuelve a decidir cada pulso. Si
         // ya pelean cuerpo a cuerpo y la orden no puede cumplirse, se da por
         // cumplida después de decidir.
-        // Resistir dura hasta que el rival se quiebra; el empate también lo
+        // Resistir dura hasta que el rival se quiebra; la inactividad también lo
         // termina, al responderlo el jugador.
         if aliado && self.temple(false).quebrado {
             self.cumplir_consigna(Consigna::Resistir);
@@ -1947,18 +1947,20 @@ impl Encuentro {
             .iter()
             .any(|f| f.aliado && f.puede_actuar() && self.rivales_en_contacto(f) > 0)
     }
-    /// Empate: los dos bandos en alerta y a la vista, sin contacto, y nadie
-    /// acortó la distancia al rival en `PULSOS_EMPATE` pulsos.
-    pub(super) fn empate(&self) -> bool {
+    /// Inactividad: los dos bandos saben uno del otro (en alerta), sin
+    /// contacto, y nadie acortó la distancia al rival ni tomó la ofensiva en
+    /// `PULSOS_INACTIVIDAD` pulsos. No hace falta que se vean: si el grupo
+    /// se hace fuerte y los defensores esperan detrás de un muro, nadie da el
+    /// primer paso igual, y le toca decidir al jugador.
+    pub(super) fn inactividad(&self) -> bool {
         self.desenlace.is_none()
             && self
                 .plan_activo(true)
                 .is_some_and(|p| p.tipo == TipoPlan::Asaltar)
-            && self.medicion.pulsos >= PULSOS_EMPATE
+            && self.medicion.pulsos >= PULSOS_INACTIVIDAD
             && !self.grupo_en_contacto()
             && self.en_alerta(true)
             && self.en_alerta(false)
-            && self.grupo_observa_rivales()
             && !self.temple(true).quebrado
             && !self.temple(false).quebrado
     }
@@ -3071,7 +3073,7 @@ pub(super) mod pruebas {
         assert_eq!(e.apoyo_en_defensa(&e.fichas, blanco, atacante), 0);
     }
 
-    // Empate.
+    // Inactividad.
 
     fn medir(e: &mut Encuentro, pulsos: u8) {
         for _ in 0..pulsos {
@@ -3079,28 +3081,28 @@ pub(super) mod pruebas {
         }
     }
     #[test]
-    fn empate_cuando_nadie_acorta_la_distancia() {
+    fn inactividad_cuando_nadie_acorta_la_distancia() {
         let mut e = campamento(3, 1, 0);
         acercar_grupo(&mut e);
         e.alerta.extend([true, false]);
         // La primera medición fija la distancia; después nadie la acorta.
-        medir(&mut e, PULSOS_EMPATE);
-        assert!(!e.empate());
+        medir(&mut e, PULSOS_INACTIVIDAD);
+        assert!(!e.inactividad());
         medir(&mut e, 1);
-        assert!(e.empate());
+        assert!(e.inactividad());
         // El plan lo ofrece; esperar reinicia la cuenta.
-        assert_eq!(ofrecida(&mut e), Some(Situacion::Empate));
+        assert_eq!(ofrecida(&mut e), Some(Situacion::Inactividad));
         e.elegir(Opcion::Esperar).unwrap();
-        assert!(!e.empate());
+        assert!(!e.inactividad());
         // Si alguien se acerca, se mide de nuevo desde ahí.
-        medir(&mut e, PULSOS_EMPATE);
+        medir(&mut e, PULSOS_INACTIVIDAD);
         let norte = e.contexto.pasos[0].casillas[0].y;
         ubicar(&mut e, &[(0, 15, norte)]);
         medir(&mut e, 1);
-        assert!(!e.empate());
+        assert!(!e.inactividad());
     }
     #[test]
-    fn empate_despues_de_un_choque_se_mide_de_nuevo() {
+    fn inactividad_despues_de_un_choque_se_mide_de_nuevo() {
         let mut e = campamento(3, 1, 0);
         acercar_grupo(&mut e);
         e.alerta.extend([true, false]);
@@ -3112,18 +3114,18 @@ pub(super) mod pruebas {
         assert_eq!(e.medicion, postura::Medicion::default(), "hubo contacto");
         // Se separan y nadie vuelve a acercarse.
         ubicar(&mut e, &[(4, 24, 8)]);
-        medir(&mut e, PULSOS_EMPATE + 1);
-        assert!(e.empate());
+        medir(&mut e, PULSOS_INACTIVIDAD + 1);
+        assert!(e.inactividad());
     }
     #[test]
-    fn empate_la_orden_de_cargar_lanza_al_grupo() {
+    fn inactividad_la_orden_de_cargar_lanza_al_grupo() {
         let mut e = campamento(3, 1, 0);
         acercar_grupo(&mut e);
         e.alerta.extend([true, false]);
-        medir(&mut e, PULSOS_EMPATE + 1);
-        assert_eq!(ofrecida(&mut e), Some(Situacion::Empate));
+        medir(&mut e, PULSOS_INACTIVIDAD + 1);
+        assert_eq!(ofrecida(&mut e), Some(Situacion::Inactividad));
         e.elegir(Opcion::Cargar).unwrap();
-        assert!(!e.empate());
+        assert!(!e.inactividad());
         coordinar(&mut e);
         let b = combate_de(&e, true).unwrap();
         assert_eq!(b.tipo, TipoComportamiento::Cargar);
@@ -3131,7 +3133,34 @@ pub(super) mod pruebas {
         assert!(!e.consigna(Consigna::Cargar), "la orden se cumplió");
     }
     #[test]
-    fn empate_la_orden_no_carga_desde_demasiado_lejos() {
+    fn inactividad_sin_verse_tambien_se_ofrece() {
+        // El grupo se hizo fuerte lejos, fuera de la vista de los defensores,
+        // y nadie sale a buscar al otro: no es un empate a la vista, pero
+        // tampoco nadie toma la iniciativa.
+        // Sin haber entrado al campamento, el grupo no ve lo que pasa
+        // adentro.
+        let mut e = campamento(3, 1, 0);
+        ubicar(&mut e, &[(0, 3, 8), (1, 3, 9), (2, 3, 7)]);
+        e.alerta.extend([true, false]);
+        let plan = e.plan_activo(true).unwrap().id;
+        e.planes
+            .iter_mut()
+            .find(|p| p.id == plan)
+            .unwrap()
+            .consignas
+            .push(Consigna::Resistir);
+        assert!(!e.grupo_observa_rivales());
+        medir(&mut e, PULSOS_INACTIVIDAD + 1);
+        assert_eq!(ofrecida(&mut e), Some(Situacion::Inactividad));
+        // Mandar avanzar deja de resistir y lanza la orden, que sigue en pie
+        // mientras se acercan.
+        e.elegir(Opcion::Cargar).unwrap();
+        assert!(!e.consigna(Consigna::Resistir));
+        assert!(e.consigna(Consigna::Cargar));
+        assert!(!e.inactividad());
+    }
+    #[test]
+    fn inactividad_la_orden_no_carga_desde_demasiado_lejos() {
         let mut e = campamento(3, 1, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 3, 8), (1, 3, 9), (2, 3, 7)]);

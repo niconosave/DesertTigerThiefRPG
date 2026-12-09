@@ -654,6 +654,8 @@ congelado.
   al rival más le cuesta llegar, por ejemplo detrás de los suyos.
 - **Empate.** Si los dos bandos se miden a distancia y nadie la acorta, el
   juego se detiene y el jugador decide: retirarse, esperar o mandar la carga.
+  Desde el 2026-12-09 se llama **inactividad** y no exige que se vean (ver
+  abajo).
   La carga es una orden que la IA cumple, pero no se lanza desde demasiado
   lejos: primero se acerca hasta tener a alguien a alcance de carga.
 
@@ -672,6 +674,23 @@ congelado.
   o Por el jefe) quiere combatir aunque aguarde a los suyos.
 - **Idea para más adelante:** que el líder elija formaciones (línea, L) según
   lo que necesita el bando.
+
+### Inactividad en lugar de empate (2026-12-09)
+
+Pedido del usuario. El problema no es que los bandos queden parejos, sino que
+**nadie toma la iniciativa**:
+
+- Con la alarma dada, si ningún bando acorta la distancia ni sale a buscar al
+  otro, el juego se detiene y el jugador decide: avanzar (la carga, que se
+  acerca primero si están lejos), esperar o retirarse.
+- **No hace falta que se vean.** Si el grupo se hace fuerte fuera de la vista y
+  los defensores esperan en su sala, la situación es la misma: nadie da el
+  primer paso. Antes no se ofrecía nada, porque se pedía que el grupo viera a
+  los rivales.
+- Si el grupo **no se anima** a entrar a un lugar, también es inactividad: le
+  toca decidir al jugador.
+- Si el grupo **quiere avanzar y no puede** (está trabado), no es inactividad:
+  es un error del juego y se corrige.
 
 ### El intercambio de golpes (2026-12-06)
 

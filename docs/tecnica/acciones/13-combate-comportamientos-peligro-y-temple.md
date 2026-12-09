@@ -1494,3 +1494,26 @@ Segunda etapa de la presentación dramática. Todo se sintetiza en el momento
 - Para escuchar cada sonido aparte:
   `DT_SONIDOS=carpeta cargo test -p desert-tiger-terminal grabar_sonidos_de_combate -- --ignored`
   graba un WAV por sonido (tres variantes seguidas) y los pasos.
+
+## 24. Inactividad en lugar de empate (2026-12-09)
+
+Diseño: [inactividad en lugar de
+empate](../../diseno/combate-comportamientos-peligro-y-temple.md#inactividad-en-lugar-de-empate-2026-12-09).
+
+- `Situacion::Empate` pasa a ser `Situacion::Inactividad`, y
+  `Encuentro::empate` pasa a ser `Encuentro::inactividad`. `PULSOS_EMPATE`
+  pasa a ser `PULSOS_INACTIVIDAD`, con el mismo valor (4).
+- La condición pierde `grupo_observa_rivales()`. Basta con que los dos bandos
+  estén en alerta, sin contacto ni quiebre, con el plan `Asaltar` activo y
+  sin acortar la distancia (`Medicion`) durante `PULSOS_INACTIVIDAD` pulsos.
+  La medición ya usaba lo que el grupo conoce, así que no cambia.
+- Las opciones y sus efectos no cambian: `Cargar` cumple `Resistir` y deja la
+  orden, que primero acerca al grupo si está lejos; `Esperar` abre una
+  medición nueva; `Retirarse` reconsidera.
+- `SinAvance` queda para los atascos reales: el grupo quiere moverse y no
+  puede. Que aparezca es un error que se corrige.
+- Texto de la app: «Nadie da el primer paso: ni el grupo avanza ni los
+  defensores salen a buscarlo. ¿Avanzan, esperan o se retiran?».
+- Prueba nueva: `inactividad_sin_verse_tambien_se_ofrece`. Las cuatro pruebas
+  `empate_*` se renombraron a `inactividad_*`.
+- El barrido de infiltraciones termina en todos los casos.

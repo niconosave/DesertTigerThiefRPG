@@ -58,9 +58,9 @@ impl Encuentro {
     }
     /// Nadie acorta la distancia: cargar, retirarse o esperar.
     pub(super) fn oportunidad_asaltar(&self) -> Option<(Situacion, Vec<Opcion>)> {
-        self.empate().then(|| {
+        self.inactividad().then(|| {
             (
-                Situacion::Empate,
+                Situacion::Inactividad,
                 vec![Opcion::Cargar, Opcion::Retirarse, Opcion::Esperar],
             )
         })

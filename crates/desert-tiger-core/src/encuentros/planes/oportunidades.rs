@@ -115,7 +115,7 @@ impl Encuentro {
         };
         // Si nadie da el primer paso, ya no se están defendiendo de nadie:
         // responda lo que responda, el plan vuelve a su criterio.
-        if o.situacion == Situacion::Empate {
+        if o.situacion == Situacion::Inactividad {
             self.cumplir_consigna(Consigna::Resistir);
         }
         match (&o.situacion, opcion) {
@@ -171,7 +171,7 @@ impl Encuentro {
                 let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
                 self.agregar_consignas(id, &[Consigna::AbrirsePaso, Consigna::Cargar]);
             }
-            (Situacion::Empate, Opcion::Cargar) => {
+            (Situacion::Inactividad, Opcion::Cargar) => {
                 self.agregar_consignas(o.plan, &[Consigna::Cargar]);
             }
             _ => {}
