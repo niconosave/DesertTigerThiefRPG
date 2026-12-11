@@ -11,10 +11,16 @@ use ratatui::{
 pub enum PincelEditor {
     Retrato(Pincel),
     Casa,
+    PincelColor,
+    PincelGlifo,
+    Puntero,
 }
 
 use PincelEditor::{Casa, Retrato};
 const CATALOGO: &[PincelEditor] = &[
+    PincelEditor::Puntero,
+    PincelEditor::PincelColor,
+    PincelEditor::PincelGlifo,
     Retrato(Pincel::Busto),
     Retrato(Pincel::Cabeza),
     Retrato(Pincel::Pelo),
@@ -26,12 +32,23 @@ impl PincelEditor {
         match self {
             Retrato(p) => p.nombre(),
             Casa => "Casa",
+            Self::PincelColor => "PincelColor",
+            Self::PincelGlifo => "PincelGlifo",
+            Self::Puntero => "Puntero",
+        }
+    }
+
+    fn color_de_tipo(self) -> Color {
+        match self {
+            Self::Puntero => Color::LightCyan,
+            Self::PincelColor | Self::PincelGlifo => Color::LightYellow,
+            Retrato(_) | Casa => Color::LightGreen,
         }
     }
 }
 
 pub struct Pinceles {
-    ranuras: [PincelEditor; 3],
+    ranuras: [PincelEditor; 4],
     activa: usize,
     pub abierto: bool,
     inicio: usize,
@@ -43,9 +60,10 @@ impl Default for Pinceles {
     fn default() -> Self {
         Self {
             ranuras: [
+                PincelEditor::Puntero,
+                PincelEditor::PincelColor,
                 Retrato(Pincel::Busto),
                 Retrato(Pincel::Cabeza),
-                Retrato(Pincel::Pelo),
             ],
             activa: 0,
             abierto: true,
@@ -65,10 +83,6 @@ impl Pinceles {
         self.ranuras[self.activa]
     }
 
-    pub fn estado(&self) -> String {
-        format!("{} {}", self.activa + 1, self.actual().nombre())
-    }
-
     pub fn mouse(&mut self, evento: MouseEvent) -> bool {
         if !self.abierto {
             self.arrastrando_barra = false;
@@ -79,7 +93,7 @@ impl Pinceles {
             .contains(Position::new(evento.column, evento.row));
         let filas = usize::from(self.panel.height.saturating_sub(2));
         let maximo = CATALOGO.len().saturating_sub(filas);
-        let barra = self.panel.right().saturating_sub(2);
+        let fin_botones = self.panel.right().saturating_sub(1 + u16::from(maximo > 0));
         let fila = evento.row.saturating_sub(self.panel.y + 1) as usize;
         match evento.kind {
             MouseEventKind::ScrollUp if dentro => self.inicio = self.inicio.saturating_sub(1),
@@ -87,11 +101,11 @@ impl Pinceles {
             MouseEventKind::Down(MouseButton::Left)
                 if dentro && evento.row > self.panel.y && fila < filas =>
             {
-                if evento.column == barra && maximo > 0 {
+                if evento.column == fin_botones && maximo > 0 {
                     self.arrastrando_barra = true;
                     self.inicio = fila * maximo / filas.saturating_sub(1).max(1);
                 } else if evento.column > self.panel.x
-                    && evento.column < barra
+                    && evento.column < fin_botones
                     && let Some(&pincel) = CATALOGO.get(self.inicio + fila)
                 {
                     self.ranuras[self.activa] = pincel;
@@ -117,7 +131,7 @@ impl Pinceles {
             self.panel = Rect::ZERO;
             return;
         }
-        let filas = (espacio.height - 2).min(3);
+        let filas = usize::from(espacio.height - 2).min(CATALOGO.len()) as u16;
         self.panel = Rect::new(espacio.right() - ancho, espacio.y, ancho, filas + 2);
         f.render_widget(Clear, self.panel);
         f.render_widget(
@@ -133,14 +147,22 @@ impl Pinceles {
             .enumerate()
         {
             let fila = self.panel.y + 1 + i as u16;
+            let color = pincel.color_de_tipo();
             let estilo = if *pincel == self.actual() {
-                Style::default().fg(Color::Black).bg(Color::LightBlue)
+                Style::default().fg(Color::Black).bg(color)
             } else {
-                Style::default().fg(Color::LightBlue)
+                Style::default().fg(color)
             };
+            let mut etiqueta = pincel.nombre().to_owned();
+            for (indice, asignado) in self.ranuras.iter().enumerate() {
+                if asignado == pincel {
+                    etiqueta.push(' ');
+                    etiqueta.push(char::from(b'1' + indice as u8));
+                }
+            }
             f.render_widget(
-                Paragraph::new(pincel.nombre()).style(estilo),
-                Rect::new(self.panel.x + 1, fila, ancho - 3, 1),
+                Paragraph::new(etiqueta).style(estilo),
+                Rect::new(self.panel.x + 1, fila, ancho - 2 - u16::from(maximo > 0), 1),
             );
         }
         if maximo > 0 {

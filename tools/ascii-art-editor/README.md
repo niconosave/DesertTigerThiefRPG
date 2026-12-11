@@ -15,11 +15,11 @@ El tamaño sugerido para retratos es de 24 × 14 celdas, como el retrato de Ashu
 
 Al abrir el editor, los pinceles están a la izquierda y las capas encima del color, a la derecha.
 
-Para componer un busto de perfil, elegí **1**, **2** y **3** en ese orden y apretá **Espacio** después de cada elección.
+Para componer un busto de perfil, colocá **Busto** con **3** y **Cabeza** con **4**, apretando **Espacio** después de cada elección. Asigná **Pelo** a una ranura desde el panel para agregarlo.
 
 | Control | Acción |
 |---|---|
-| **1 / 2 / 3** | Elige una ranura de pincel. Al abrir el editor contienen busto, cabeza y pelo. |
+| **1 / 2 / 3 / 4** | Elige una ranura de pincel. Al abrir el editor contienen Puntero, PincelColor, Busto y Cabeza. El número aparece al lado del nombre de cada pincel asignado. |
 | **R** | Abre o cierra el panel. Hacé clic en un pincel para asignarlo a la ranura activa. Usá la rueda o la barra lateral para recorrer la lista. |
 | **Espacio** | Coloca el pincel de la ranura activa. |
 | **F** | Coloca una casa en el cursor. |
@@ -44,6 +44,31 @@ Para componer un busto de perfil, elegí **1**, **2** y **3** en ese orden y apr
 | **E** | Exporta el dibujo actual como fragmento RON, junto al proyecto. |
 | **Esc** | Sale. Si hay cambios sin guardar, pide confirmación. |
 
+La lista muestra el **Puntero** en cian, los pinceles que modifican piezas en amarillo y los que las crean en verde.
+
+Asigná **Puntero** a una ranura para seleccionar piezas con un clic o deseleccionar
+con un clic en un espacio vacío. La pieza seleccionada muestra los tiradores de tamaño
+y sus controles de edición. Podés reservar otra ranura para **PincelColor**
+y alternar entre los dos con las teclas numéricas.
+
+Elegí **PincelColor** en la lista de pinceles para pintar sobre una pieza. Seleccionala con
+**Mayús+clic**, **Tab** o el panel de capas. En la paleta, usá clic izquierdo para
+elegir el color del glifo y clic derecho para elegir el fondo. Pintá con clic
+izquierdo o arrastrá sobre el dibujo. Hacé clic derecho o arrastrá con ese botón para borrar
+los retoques de glifo y fondo. Solo se pintan los canales que elegiste.
+Los retoques se guardan con la pieza, acompañan su tamaño y aparecen en la
+exportación. Cada trazo se puede deshacer de una vez.
+
+**PincelGlifo** cambia los glifos de una pieza. Elegí un símbolo en **Unicode**
+o **ASCII** y pintá con clic izquierdo. La rueda recorre el catálogo. En **Color**
+podés preparar también un color de glifo con clic izquierdo y de fondo con clic
+derecho. El botón **[−]** limpia los colores del pincel para seguir pintando
+solo caracteres. Un clic derecho sobre el lienzo restaura el carácter de base.
+
+El proyecto guarda los glifos retocados en `caracteres` y los colores en
+`retoques`. Ambas capas usan las coordenadas originales de la pieza y se
+aplican al exportarla.
+
 Las etiquetas azules aparecen al seleccionar una pieza. Arrastralas hacia arriba
 o abajo para probar variantes. Al soltar, la etiqueta vuelve a su lugar y la
 variante elegida queda aplicada.
@@ -54,7 +79,7 @@ una pupila `o`, `O` o `)`. La variante **Tigre** usa `)` y fuerza
 **Sin dibujo** para conservar el hocico de Bandido.
 
 En un lienzo de 24 × 14, las piezas se colocan alineadas al agregarlas en el
-orden **1**, **2**, **3**, con **Espacio** después de cada tecla. Con **Forma** elegí las variantes de cada referencia.
+orden **Busto**, **Cabeza**, **Pelo**, con **Espacio** después de seleccionar cada pincel. Con **Forma** elegí las variantes de cada referencia.
 
 | Referencia | Torso | Cabeza | Pelo o tocado |
 |---|---|---|---|

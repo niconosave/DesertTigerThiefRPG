@@ -1,7 +1,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::color::{Estilo, Rgb};
-use crate::escena::{Celda, Lienzo, MAX_LADO};
+use crate::escena::{Caracteres, Celda, Lienzo, MAX_LADO, Retoques, celda_original};
 
 #[path = "patrones_retrato.rs"]
 mod patrones;
@@ -266,6 +266,10 @@ pub struct PiezaRetrato {
     pub color_personalizado: Option<Rgb>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color_cuello: Option<Rgb>,
+    #[serde(default, skip_serializing_if = "Retoques::is_empty")]
+    pub(crate) retoques: Retoques,
+    #[serde(default, skip_serializing_if = "Caracteres::is_empty")]
+    pub(crate) caracteres: Caracteres,
 }
 
 impl PiezaRetrato {
@@ -300,6 +304,8 @@ impl PiezaRetrato {
             color: false,
             color_personalizado: None,
             color_cuello: None,
+            retoques: Retoques::new(),
+            caracteres: Caracteres::new(),
         };
         if let Some(recorte) = pieza.recorte_tocado() {
             pieza.recortar_caja_tocado(recorte);
@@ -616,20 +622,25 @@ impl PiezaRetrato {
             && self.barba.valido()
     }
 
-    fn coordenadas_forma(&self, x: u16, y: u16) -> (usize, usize) {
+    pub fn medidas_forma(&self) -> (u16, u16) {
         let ancho = match self.pincel {
             Pincel::Busto => 18,
-            Pincel::Cabeza if self.es_tigre() => usize::from(ANCHO_TIGRE),
-            Pincel::Cabeza => usize::from(ANCHO_CABEZA),
+            Pincel::Cabeza if self.es_tigre() => ANCHO_TIGRE,
+            Pincel::Cabeza => ANCHO_CABEZA,
             Pincel::Ojos => 2,
-            Pincel::Pelo => usize::from(
-                self.recorte_tocado()
-                    .map_or(ANCHO_PELO, |recorte| recorte.ancho),
-            ),
+            Pincel::Pelo => self
+                .recorte_tocado()
+                .map_or(ANCHO_PELO, |recorte| recorte.ancho),
         };
-        let x = (2 * usize::from(x) + 1) * ancho / (2 * usize::from(self.ancho));
-        let y = (2 * usize::from(y) + 1) * self.forma().glifos.len() / (2 * usize::from(self.alto));
-        (x, y)
+        (ancho, self.forma().glifos.len() as u16)
+    }
+
+    fn coordenadas_forma(&self, x: u16, y: u16) -> (usize, usize) {
+        let (ancho, alto) = self.medidas_forma();
+        (
+            celda_original(x as i16, self.ancho, ancho) as usize,
+            celda_original(y as i16, self.alto, alto) as usize,
+        )
     }
 
     pub fn glifo(&self, x: u16, y: u16) -> Option<char> {

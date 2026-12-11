@@ -1,4 +1,4 @@
-use crate::color::Rgb;
+use crate::{color::Rgb, escena::Tinta};
 use crossterm::event::{KeyCode, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::{
     Frame,
@@ -57,6 +57,7 @@ struct CampoColor {
     original: Rgb,
     color: Rgb,
     hex: String,
+    elegido: bool,
 }
 
 impl CampoColor {
@@ -65,11 +66,13 @@ impl CampoColor {
             original: color,
             color,
             hex: color.hex(),
+            elegido: false,
         }
     }
 
     fn elegir(&mut self, color: Rgb) {
         self.color = color;
+        self.elegido = true;
         self.hex = color.hex();
     }
 }
@@ -154,6 +157,7 @@ pub struct DialogoColor {
     foco: Control,
     muestra: (u16, u16),
     reemplazar_hex: bool,
+    retoque: bool,
     arrastre: Option<usize>,
 }
 
@@ -174,7 +178,21 @@ impl DialogoColor {
             foco: Control::Paleta,
             muestra: muestra_cercana(base),
             reemplazar_hex: true,
+            retoque: false,
             arrastre: None,
+        }
+    }
+
+    pub fn para_retoques() -> Self {
+        let mut panel = Self::nuevo("Glifo", Rgb(255, 255, 255), Some(("Fondo", Rgb::NEGRO)));
+        panel.retoque = true;
+        panel
+    }
+
+    pub fn tinta(&self) -> Tinta {
+        Tinta {
+            frente: self.campos[0].elegido.then_some(self.campos[0].color),
+            fondo: self.campos[1].elegido.then_some(self.campos[1].color),
         }
     }
 
@@ -250,6 +268,7 @@ impl DialogoColor {
                     campo.hex.push(c);
                     if let Some(color) = Rgb::leer(&campo.hex) {
                         campo.color = color;
+                        campo.elegido = true;
                     }
                 }
             }
@@ -301,21 +320,34 @@ impl DialogoColor {
         let d = Distribucion::nueva(pantalla);
         let pos = Position::new(evento.column, evento.row);
         match evento.kind {
-            MouseEventKind::Down(MouseButton::Left) => {
+            MouseEventKind::Down(boton @ (MouseButton::Left | MouseButton::Right))
+                if self.retoque || boton == MouseButton::Left =>
+            {
                 self.arrastre = None;
                 if d.objetivo.contains(pos) && self.secundario.is_some() {
                     let x = pos.x - d.objetivo.x;
-                    if x < 7 {
+                    if self.retoque && (17..=19).contains(&x) {
+                        for campo in &mut self.campos {
+                            campo.elegido = false;
+                        }
+                    } else if x < 7 {
                         self.elegir_objetivo(0);
                     } else if x < 16 {
                         self.elegir_objetivo(1);
                     }
                 } else if d.paleta.contains(pos) {
+                    // Calculá la muestra antes de cambiar el canal, que también cambia el scroll.
                     let x = (pos.x - d.paleta.x) / d.ancho_muestra;
                     let y = self.fila_inicial(d.paleta.height) + pos.y - d.paleta.y;
+                    if self.retoque {
+                        self.elegir_objetivo(usize::from(boton == MouseButton::Right));
+                    }
                     self.enfocar(Control::Paleta);
                     self.elegir_muestra(x, y);
                 } else if d.sliders.contains(pos) {
+                    if self.retoque {
+                        self.elegir_objetivo(usize::from(boton == MouseButton::Right));
+                    }
                     let canal = usize::from(pos.y - d.sliders.y);
                     self.enfocar(Control::Canal(canal));
                     self.arrastre = Some(canal);
@@ -328,12 +360,12 @@ impl DialogoColor {
                     }
                 }
             }
-            MouseEventKind::Drag(MouseButton::Left) => {
+            MouseEventKind::Drag(MouseButton::Left | MouseButton::Right) => {
                 if let Some(canal) = self.arrastre {
                     self.mover_slider(canal, pos.x, d.sliders);
                 }
             }
-            MouseEventKind::Up(MouseButton::Left) => self.arrastre = None,
+            MouseEventKind::Up(MouseButton::Left | MouseButton::Right) => self.arrastre = None,
             _ => {}
         }
         None
@@ -345,6 +377,10 @@ impl DialogoColor {
         self.cambiar_canal(canal, |_| ((x * 255 + paso / 2) / paso) as u8);
     }
 
+    pub fn editando_hex(&self) -> bool {
+        self.foco == Control::Hex
+    }
+
     pub fn arrastrando(&self) -> bool {
         self.arrastre.is_some()
     }
@@ -353,7 +389,13 @@ impl DialogoColor {
         let d = Distribucion::nueva(panel);
         f.render_widget(Clear, d.area);
         f.render_widget(
-            Block::default().borders(Borders::ALL).title(" Color "),
+            Block::default()
+                .borders(Borders::ALL)
+                .title(if self.retoque {
+                    " PincelColor "
+                } else {
+                    " Color "
+                }),
             d.area,
         );
         let campo = &self.campos[self.objetivo];
@@ -364,7 +406,11 @@ impl DialogoColor {
                     estilo_foco(self.objetivo == 0),
                 ),
                 Span::styled(format!(" [{secundario}]"), estilo_foco(self.objetivo == 1)),
-                Span::raw("  Espacio cambia"),
+                Span::raw(if self.retoque {
+                    " [−]"
+                } else {
+                    "  Espacio cambia"
+                }),
             ])
         } else {
             Line::raw(format!("{} · flechas o clic", self.principal))
@@ -432,7 +478,11 @@ impl DialogoColor {
                     Span::raw("[Cerrar] "),
                     Span::styled(
                         if estado.is_empty() {
-                            "Tab controles"
+                            if self.retoque {
+                                "Izq glifo · Der fondo"
+                            } else {
+                                "Tab controles"
+                            }
                         } else {
                             estado
                         },

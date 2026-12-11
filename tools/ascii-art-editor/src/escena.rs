@@ -1,7 +1,7 @@
 use crate::color::{Estilo, Rgb};
 use crate::retrato::{PiezaRetrato, Pincel};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -29,6 +29,23 @@ pub enum Ventanas {
     Grandes,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct Tinta {
+    pub frente: Option<Rgb>,
+    pub fondo: Option<Rgb>,
+}
+
+pub type Retoques = BTreeMap<(i16, i16), Tinta>;
+pub type Caracteres = BTreeMap<(i16, i16), char>;
+
+pub fn caracter_editable(glifo: char) -> bool {
+    !glifo.is_whitespace() && unicode_width::UnicodeWidthChar::width(glifo) == Some(1)
+}
+
+pub fn celda_original(posicion: i16, medida: u16, original: u16) -> i16 {
+    ((2 * i32::from(posicion) + 1) * i32::from(original)).div_euclid(2 * i32::from(medida)) as i16
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Casa {
@@ -39,6 +56,10 @@ pub struct Casa {
     pub techo: Techo,
     pub material: Material,
     pub ventanas: Ventanas,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    retoques: Retoques,
+    #[serde(default, skip_serializing_if = "Caracteres::is_empty")]
+    caracteres: Caracteres,
 }
 impl Casa {
     pub fn nueva(x: u16, y: u16) -> Self {
@@ -50,6 +71,8 @@ impl Casa {
             techo: Techo::DosAguas,
             material: Material::Tejas,
             ventanas: Ventanas::Chicas,
+            retoques: Retoques::new(),
+            caracteres: Caracteres::new(),
         }
     }
 
@@ -170,6 +193,104 @@ impl Limites {
 }
 
 impl Objeto {
+    fn dibujar(&self, lienzo: &mut Lienzo) {
+        let (retoques, caracteres) = match self {
+            Self::Casa(casa) => (&casa.retoques, &casa.caracteres),
+            Self::Retrato(pieza) => (&pieza.retoques, &pieza.caracteres),
+        };
+        if retoques.is_empty() && caracteres.is_empty() {
+            self.dibujar_base(lienzo);
+            return;
+        }
+        lienzo.trazo = Some(BTreeSet::new());
+        self.dibujar_base(lienzo);
+        for (x, y) in lienzo.trazo.take().unwrap_or_default() {
+            let original = self.celda_original(x, y);
+            let celda =
+                &mut lienzo.celdas[usize::from(y) * usize::from(lienzo.ancho) + usize::from(x)];
+            if let Some(&glifo) = caracteres.get(&original) {
+                celda.glifo = glifo;
+            }
+            if let Some(tinta) = retoques.get(&original) {
+                if let Some(frente) = tinta.frente {
+                    celda.estilo.frente = frente;
+                }
+                if let Some(fondo) = tinta.fondo {
+                    celda.estilo.fondo = Some(fondo);
+                }
+            }
+        }
+    }
+
+    fn dibujar_base(&self, lienzo: &mut Lienzo) {
+        match self {
+            Self::Casa(casa) => casa.dibujar(lienzo),
+            Self::Retrato(pieza) => pieza.dibujar(lienzo),
+        }
+    }
+
+    pub fn celdas_dibujadas(&self, ancho: u16, alto: u16) -> BTreeSet<(u16, u16)> {
+        let mut lienzo = Lienzo::nuevo(ancho, alto);
+        lienzo.trazo = Some(BTreeSet::new());
+        self.dibujar_base(&mut lienzo);
+        lienzo.trazo.unwrap_or_default()
+    }
+
+    fn celda_original(&self, x: u16, y: u16) -> (i16, i16) {
+        let l = self.limites();
+        let (ancho, alto) = match self {
+            Self::Casa(_) => (17, 11),
+            Self::Retrato(pieza) => pieza.medidas_forma(),
+        };
+        (
+            celda_original(x as i16 - l.x as i16, l.ancho, ancho),
+            celda_original(y as i16 - l.y as i16, l.alto, alto),
+        )
+    }
+
+    pub fn pintar(&mut self, x: u16, y: u16, tinta: Tinta) {
+        if tinta == Tinta::default() {
+            return;
+        }
+        let celda = self.celda_original(x, y);
+        let anterior = self.retoques_mut().entry(celda).or_default();
+        anterior.frente = tinta.frente.or(anterior.frente);
+        anterior.fondo = tinta.fondo.or(anterior.fondo);
+    }
+
+    pub fn borrar_retoque(&mut self, x: u16, y: u16) {
+        let celda = self.celda_original(x, y);
+        self.retoques_mut().remove(&celda);
+    }
+
+    pub fn retocar_caracter(&mut self, x: u16, y: u16, glifo: Option<char>) {
+        let celda = self.celda_original(x, y);
+        let caracteres = match self {
+            Self::Casa(casa) => &mut casa.caracteres,
+            Self::Retrato(pieza) => &mut pieza.caracteres,
+        };
+        if let Some(glifo) = glifo {
+            caracteres.insert(celda, glifo);
+        } else {
+            caracteres.remove(&celda);
+        }
+    }
+
+    fn caracteres_validos(&self) -> bool {
+        let caracteres = match self {
+            Self::Casa(casa) => &casa.caracteres,
+            Self::Retrato(pieza) => &pieza.caracteres,
+        };
+        caracteres.values().copied().all(caracter_editable)
+    }
+
+    fn retoques_mut(&mut self) -> &mut Retoques {
+        match self {
+            Self::Casa(casa) => &mut casa.retoques,
+            Self::Retrato(pieza) => &mut pieza.retoques,
+        }
+    }
+
     pub fn minimo(&self) -> (u16, u16) {
         match self {
             Self::Casa(_) => (MIN_ANCHO, MIN_ALTO),
@@ -370,6 +491,7 @@ impl Escena {
                 let c = objeto.limites();
                 let (min_ancho, min_alto) = objeto.minimo();
                 matches!(objeto, Objeto::Retrato(pieza) if !pieza.forma_valida())
+                    || !objeto.caracteres_validos()
                     || c.ancho < min_ancho
                     || c.alto < min_alto
                     || u32::from(c.x) + u32::from(c.ancho) > u32::from(self.ancho)
@@ -384,21 +506,9 @@ impl Escena {
     }
 
     pub fn rasterizar(&self) -> Lienzo {
-        let mut lienzo = Lienzo {
-            ancho: self.ancho,
-            celdas: vec![
-                Celda {
-                    glifo: ' ',
-                    estilo: Estilo::nuevo(Rgb(182, 184, 184), None)
-                };
-                usize::from(self.ancho) * usize::from(self.alto)
-            ],
-        };
+        let mut lienzo = Lienzo::nuevo(self.ancho, self.alto);
         for objeto in &self.objetos {
-            match objeto {
-                Objeto::Casa(casa) => casa.dibujar(&mut lienzo),
-                Objeto::Retrato(pieza) => pieza.dibujar(&mut lienzo),
-            }
+            objeto.dibujar(&mut lienzo);
         }
         lienzo
     }
@@ -479,8 +589,23 @@ pub struct Celda {
 pub struct Lienzo {
     ancho: u16,
     celdas: Vec<Celda>,
+    trazo: Option<BTreeSet<(u16, u16)>>,
 }
 impl Lienzo {
+    fn nuevo(ancho: u16, alto: u16) -> Self {
+        Self {
+            ancho,
+            celdas: vec![
+                Celda {
+                    glifo: ' ',
+                    estilo: Estilo::nuevo(Rgb(182, 184, 184), None)
+                };
+                usize::from(ancho) * usize::from(alto)
+            ],
+            trazo: None,
+        }
+    }
+
     pub fn ancho(&self) -> u16 {
         self.ancho
     }
@@ -491,6 +616,9 @@ impl Lienzo {
             && let Some(destino) = self.celdas.get_mut(usize::from(y) * ancho + usize::from(x))
         {
             *destino = celda;
+            if let Some(trazo) = &mut self.trazo {
+                trazo.insert((x, y));
+            }
         }
     }
     pub fn color_debajo(&self, x: u16, y: u16) -> Option<Rgb> {

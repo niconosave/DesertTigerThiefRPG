@@ -1,0 +1,211 @@
+use crate::escena::caracter_editable;
+use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+use ratatui::{
+    Frame,
+    layout::{Position, Rect},
+    style::{Color, Style},
+    text::{Line, Span},
+    widgets::Paragraph,
+};
+
+const PESTANAS: [(Pestana, &str); 3] = [
+    (Pestana::Unicode, " Unicode "),
+    (Pestana::Ascii, " ASCII "),
+    (Pestana::Color, " Color "),
+];
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Pestana {
+    #[default]
+    Unicode,
+    Ascii,
+    Color,
+}
+
+pub struct SelectorCaracter {
+    pestana: Pestana,
+    unicode: Vec<char>,
+    ascii: Vec<char>,
+    inicio: usize,
+    elegido: Option<char>,
+}
+
+impl Default for SelectorCaracter {
+    fn default() -> Self {
+        let unicode = [
+            0x2580..=0x259f,   // Bloques y tramas
+            0x2500..=0x257f,   // Líneas y marcos
+            0x1fb00..=0x1fb92, // Símbolos de terminales antiguos
+            0x2190..=0x21ff,   // Flechas
+            0x25a0..=0x25ff,   // Figuras geométricas
+            0x2200..=0x22ff,   // Símbolos matemáticos
+            0x2801..=0x28ff,   // Patrones braille
+            0x00a1..=0x00ff,   // Latin-1
+        ]
+        .into_iter()
+        .flatten()
+        .filter_map(char::from_u32)
+        .filter(|&c| caracter_editable(c))
+        .collect();
+        Self {
+            pestana: Pestana::Unicode,
+            unicode,
+            ascii: ('!'..='~').collect(),
+            inicio: 0,
+            elegido: None,
+        }
+    }
+}
+
+impl SelectorCaracter {
+    pub fn usa_color(&self) -> bool {
+        self.pestana == Pestana::Color
+    }
+
+    pub fn elegido(&self) -> Option<char> {
+        self.elegido
+    }
+
+    pub fn cuerpo(area: Rect) -> Rect {
+        Rect::new(
+            area.x,
+            area.y.saturating_add(1),
+            area.width,
+            area.height.saturating_sub(1),
+        )
+    }
+
+    fn caracteres(&self) -> &[char] {
+        match self.pestana {
+            Pestana::Unicode => &self.unicode,
+            Pestana::Ascii => &self.ascii,
+            Pestana::Color => &[],
+        }
+    }
+
+    fn dimensiones(area: Rect) -> (usize, usize) {
+        (
+            usize::from(area.width / 2).max(1),
+            usize::from(area.height.saturating_sub(2)),
+        )
+    }
+
+    fn ultima_fila(&self, columnas: usize, filas: usize) -> usize {
+        self.caracteres()
+            .len()
+            .div_ceil(columnas)
+            .saturating_sub(filas)
+    }
+
+    pub fn mouse(&mut self, evento: MouseEvent, area: Rect) -> bool {
+        let pos = Position::new(evento.column, evento.row);
+        if !area.contains(pos) {
+            return false;
+        }
+        if pos.y == area.y {
+            if evento.kind == MouseEventKind::Down(MouseButton::Left) {
+                let mut x = usize::from(pos.x - area.x);
+                for (pestana, titulo) in PESTANAS {
+                    if x < titulo.len() {
+                        self.pestana = pestana;
+                        self.inicio = 0;
+                        break;
+                    }
+                    x -= titulo.len();
+                }
+            }
+            return true;
+        }
+        if self.usa_color() {
+            return false;
+        }
+
+        let (columnas, filas) = Self::dimensiones(area);
+        let maximo = self.ultima_fila(columnas, filas);
+        match evento.kind {
+            MouseEventKind::ScrollUp => self.inicio = self.inicio.saturating_sub(1),
+            MouseEventKind::ScrollDown => self.inicio = (self.inicio + 1).min(maximo),
+            MouseEventKind::Down(MouseButton::Left) => {
+                if pos.y == area.bottom() - 1 {
+                    if pos.x == area.right() - 3 {
+                        self.inicio = self.inicio.saturating_sub(filas);
+                    } else if pos.x == area.right() - 1 {
+                        self.inicio = (self.inicio + filas).min(maximo);
+                    }
+                } else {
+                    let fila = usize::from(pos.y - area.y - 1);
+                    let columna = usize::from((pos.x - area.x) / 2);
+                    if columna < columnas
+                        && let Some(&c) = self
+                            .caracteres()
+                            .get((self.inicio + fila) * columnas + columna)
+                    {
+                        self.elegido = Some(c);
+                    }
+                }
+            }
+            _ => {}
+        }
+        true
+    }
+
+    pub fn dibujar(&mut self, f: &mut Frame<'_>, area: Rect) {
+        let pestanas = PESTANAS.map(|(pestana, titulo)| {
+            let estilo = if pestana == self.pestana {
+                Style::default().fg(Color::Black).bg(Color::LightYellow)
+            } else {
+                Style::default().fg(Color::LightYellow)
+            };
+            Span::styled(titulo, estilo)
+        });
+        f.render_widget(
+            Paragraph::new(Line::from(pestanas.to_vec())),
+            Rect::new(area.x, area.y, area.width, 1),
+        );
+        if self.usa_color() {
+            return;
+        }
+
+        let (columnas, filas) = Self::dimensiones(area);
+        let maximo = self.ultima_fila(columnas, filas);
+        self.inicio = self.inicio.min(maximo);
+        for (i, &c) in self
+            .caracteres()
+            .iter()
+            .skip(self.inicio * columnas)
+            .take(filas * columnas)
+            .enumerate()
+        {
+            let x = area.x + (i % columnas) as u16 * 2;
+            let y = area.y + 1 + (i / columnas) as u16;
+            let celda = &mut f.buffer_mut()[(x, y)];
+            celda.set_char(c);
+            if self.elegido == Some(c) {
+                celda.set_fg(Color::Black).set_bg(Color::LightYellow);
+            }
+        }
+        let pie = area.bottom() - 1;
+        let estado = self.elegido.map_or_else(
+            || "Elegí un carácter".to_owned(),
+            |c| format!("{c}  U+{:04X}", u32::from(c)),
+        );
+        f.render_widget(
+            Paragraph::new(estado),
+            Rect::new(area.x, pie, area.width.saturating_sub(4), 1),
+        );
+        if maximo > 0 {
+            let arriba = &mut f.buffer_mut()[(area.right() - 3, pie)];
+            arriba.set_char('↑').set_fg(if self.inicio > 0 {
+                Color::LightYellow
+            } else {
+                Color::DarkGray
+            });
+            let abajo = &mut f.buffer_mut()[(area.right() - 1, pie)];
+            abajo.set_char('↓').set_fg(if self.inicio < maximo {
+                Color::LightYellow
+            } else {
+                Color::DarkGray
+            });
+        }
+    }
+}

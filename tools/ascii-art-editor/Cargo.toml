@@ -9,6 +9,7 @@ crossterm.workspace = true
 ratatui.workspace = true
 ron.workspace = true
 serde.workspace = true
+unicode-width.workspace = true
 
 [lints]
 workspace = true
