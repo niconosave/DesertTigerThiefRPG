@@ -24,14 +24,42 @@ const BIGOTE_SUPERIOR: u8 = 3;
 const BARBA_FRONDOSA: u8 = 3;
 const BUSTO_ZAHRIM: u8 = 3;
 const BUSTO_PIEL: u8 = 4;
+const BUSTO_AZUL: u8 = 5;
+const BUSTO_ROSA: u8 = 6;
+const BUSTO_BANDA_ROJA: u8 = 7;
+const BUSTO_CAPA_AZUL: u8 = 8;
+const BUSTO_MANTO_MARFIL: u8 = 9;
+const BUSTO_CUELLO_ALTO: u8 = 10;
+const BUSTO_ARMADURA_LAMINAR: u8 = 11;
+const BUSTO_CORAZA_ESCAMAS: u8 = 12;
+const BUSTO_MANTO_ROJO: u8 = 13;
 const ANCHO_BUSTO_ZAHRIM: u16 = 20;
 const PELO_CORTO_SUELTO: u8 = 0;
 const SOMBRERO_TURBANTE: u8 = 0;
 const SOMBRERO_CORONA: u8 = 1;
 const SOMBRERO_PENACHO: u8 = 2;
+const SOMBRERO_AZUL: u8 = 3;
+const SOMBRERO_AROS: u8 = 4;
+const SOMBRERO_ARO_ABIERTO: u8 = 5;
+const SOMBRERO_CAPUCHA_AZUL: u8 = 6;
+const SOMBRERO_CAPUCHA_MARFIL: u8 = 7;
+const SOMBRERO_PUNTIAGUDO: u8 = 8;
+const SOMBRERO_CASCO_ALADO: u8 = 9;
+const SOMBRERO_CASCO_LAMINAR: u8 = 10;
+const SOMBRERO_CASCO_CRESTA: u8 = 11;
+const SOMBRERO_CASCO_TURBANTE: u8 = 12;
+const SOMBRERO_CASCO_CONICO: u8 = 13;
+const SOMBRERO_PENACHO_BLANCO: u8 = 14;
 const PELO_MUJER: u8 = 1;
 const PELO_MUJER_CORTO: u8 = 2;
 const PELO_RECOGIDO: u8 = 3;
+const PELO_MECHONES: u8 = 4;
+const PELO_TRENZAS: u8 = 5;
+const PELO_COLETA_RUBIA: u8 = 6;
+const PELO_ONDAS_DORADAS: u8 = 7;
+const PELO_BARBA_GRIS: u8 = 8;
+const PELO_CRESTA_COBRIZA: u8 = 9;
+const PELO_BARBA_COBRIZA: u8 = 10;
 const ANCHO_TIGRE: u16 = 13;
 const ANCHO_CABEZA: u16 = 12;
 const ANCHO_PELO: u16 = 13;
@@ -68,6 +96,76 @@ const PENACHO: RecorteTocado = RecorteTocado {
     margen_y: 0,
     ancho: 12,
     alto: 7,
+};
+const PENACHO_BLANCO: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 0,
+    margen_y: 0,
+    ancho: ANCHO_PELO,
+    alto: 8,
+};
+const CAPUCHA_AZUL: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 0,
+    margen_y: 0,
+    ancho: 12,
+    alto: 7,
+};
+const TOCADO_AZUL: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 1,
+    margen_y: 0,
+    ancho: 12,
+    alto: 8,
+};
+const PUNTIAGUDO: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 0,
+    margen_y: 0,
+    ancho: ANCHO_PELO,
+    alto: 5,
+};
+const AROS: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 4,
+    margen_y: 5,
+    ancho: 8,
+    alto: 3,
+};
+const ARO_ABIERTO: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 3,
+    margen_y: 6,
+    ancho: 3,
+    alto: 2,
+};
+const TRENZAS: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO_LARGO,
+    margen_x: 0,
+    margen_y: 1,
+    ancho: 13,
+    alto: 11,
+};
+const BARBA_GRIS: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO_LARGO,
+    margen_x: 3,
+    margen_y: 3,
+    ancho: 10,
+    alto: 9,
+};
+const CRESTA_COBRIZA: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 2,
+    margen_y: 0,
+    ancho: 9,
+    alto: 7,
+};
+const BARBA_COBRIZA: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO_LARGO,
+    margen_x: 0,
+    margen_y: 3,
+    ancho: 13,
+    alto: 9,
 };
 const CORONA: RecorteTocado = RecorteTocado {
     alto_referencia: ALTO_PELO,
@@ -312,9 +410,28 @@ impl PiezaRetrato {
             (Pincel::Pelo, PELO_CORTO_SUELTO) => Some(CORTO_SUELTO),
             (Pincel::Sombrero, SOMBRERO_TURBANTE) => Some(TURBANTE),
             (Pincel::Sombrero, SOMBRERO_CORONA) => Some(CORONA),
-            (Pincel::Sombrero, SOMBRERO_PENACHO) => Some(PENACHO),
+            (Pincel::Sombrero, SOMBRERO_PENACHO | SOMBRERO_CASCO_ALADO | SOMBRERO_CASCO_CRESTA) => {
+                Some(PENACHO)
+            }
+            (
+                Pincel::Sombrero,
+                SOMBRERO_AZUL
+                | SOMBRERO_CAPUCHA_MARFIL
+                | SOMBRERO_CASCO_LAMINAR
+                | SOMBRERO_CASCO_TURBANTE
+                | SOMBRERO_CASCO_CONICO,
+            ) => Some(TOCADO_AZUL),
+            (Pincel::Sombrero, SOMBRERO_AROS) => Some(AROS),
+            (Pincel::Sombrero, SOMBRERO_ARO_ABIERTO) => Some(ARO_ABIERTO),
+            (Pincel::Sombrero, SOMBRERO_CAPUCHA_AZUL) => Some(CAPUCHA_AZUL),
+            (Pincel::Sombrero, SOMBRERO_PENACHO_BLANCO) => Some(PENACHO_BLANCO),
+            (Pincel::Sombrero, SOMBRERO_PUNTIAGUDO) => Some(PUNTIAGUDO),
+            (Pincel::Pelo, PELO_TRENZAS | PELO_COLETA_RUBIA | PELO_ONDAS_DORADAS) => Some(TRENZAS),
+            (Pincel::Pelo, PELO_BARBA_GRIS) => Some(BARBA_GRIS),
+            (Pincel::Pelo, PELO_CRESTA_COBRIZA) => Some(CRESTA_COBRIZA),
+            (Pincel::Pelo, PELO_BARBA_COBRIZA) => Some(BARBA_COBRIZA),
             (Pincel::Pelo, PELO_MUJER_CORTO) => Some(PELO_CORTO),
-            (Pincel::Pelo, PELO_MUJER | PELO_RECOGIDO) => Some(PELO_LARGO),
+            (Pincel::Pelo, PELO_MUJER | PELO_RECOGIDO | PELO_MECHONES) => Some(PELO_LARGO),
             _ => None,
         }
     }
@@ -724,6 +841,44 @@ impl PiezaRetrato {
     pub fn color_base(&self) -> Rgb {
         self.color_personalizado
             .unwrap_or(match (self.pincel, self.color) {
+                (Pincel::Busto, _) if self.variante == BUSTO_BANDA_ROJA => Rgb(91, 95, 151),
+                (Pincel::Busto, _) if self.variante == BUSTO_CAPA_AZUL => Rgb(53, 68, 119),
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CAPUCHA_AZUL => Rgb(53, 68, 119),
+                (Pincel::Busto, _) if self.variante == BUSTO_MANTO_MARFIL => Rgb(237, 224, 192),
+                (Pincel::Busto, _) if self.variante == BUSTO_CUELLO_ALTO => Rgb(54, 108, 132),
+                (Pincel::Busto, _) if self.variante == BUSTO_ARMADURA_LAMINAR => Rgb(116, 112, 112),
+                (Pincel::Busto, _) if self.variante == BUSTO_CORAZA_ESCAMAS => Rgb(133, 151, 155),
+                (Pincel::Busto, _) if self.variante == BUSTO_MANTO_ROJO => Rgb(151, 43, 34),
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_TURBANTE => {
+                    Rgb(221, 209, 176)
+                }
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_CONICO => Rgb(91, 98, 109),
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_PENACHO_BLANCO => {
+                    Rgb(111, 129, 137)
+                }
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_LAMINAR => {
+                    Rgb(116, 112, 112)
+                }
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_CRESTA => {
+                    Rgb(146, 172, 181)
+                }
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_PUNTIAGUDO => Rgb(244, 199, 57),
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_ALADO => Rgb(66, 67, 66),
+                (Pincel::Pelo, _) if self.variante == PELO_BARBA_GRIS => Rgb(138, 133, 121),
+                (Pincel::Pelo, _) if self.variante == PELO_CRESTA_COBRIZA => Rgb(205, 150, 102),
+                (Pincel::Pelo, _) if self.variante == PELO_BARBA_COBRIZA => Rgb(184, 110, 71),
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CAPUCHA_MARFIL => {
+                    Rgb(237, 224, 192)
+                }
+                (Pincel::Pelo, _) if self.variante == PELO_ONDAS_DORADAS => Rgb(213, 151, 66),
+                (Pincel::Pelo, _) if self.variante == PELO_COLETA_RUBIA => Rgb(250, 235, 183),
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_ARO_ABIERTO => Rgb(239, 188, 61),
+                (Pincel::Busto, _) if self.variante == BUSTO_ROSA => Rgb(213, 46, 99),
+                (Pincel::Pelo, _) if self.variante == PELO_TRENZAS => Rgb(20, 15, 28),
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_AROS => Rgb(238, 180, 43),
+                (Pincel::Busto, _) if self.variante == BUSTO_AZUL => Rgb(20, 47, 93),
+                (Pincel::Sombrero, _) if self.variante == SOMBRERO_AZUL => Rgb(20, 47, 93),
+                (Pincel::Pelo, _) if self.variante == PELO_MECHONES => Rgb(24, 23, 32),
                 (Pincel::Busto, false) if self.variante == BUSTO_PIEL => Rgb(97, 57, 41),
                 (Pincel::Busto, true) if self.variante == BUSTO_PIEL => Rgb(67, 59, 73),
                 (Pincel::Pelo, false) if self.variante == PELO_RECOGIDO => Rgb(104, 61, 43),
@@ -754,6 +909,8 @@ impl PiezaRetrato {
         self.color_cuello.unwrap_or(
             if self.pincel == Pincel::Busto && self.variante == BUSTO_ZAHRIM {
                 Rgb(200, 153, 59)
+            } else if self.pincel == Pincel::Busto && self.variante == BUSTO_ROSA {
+                Rgb(183, 101, 55)
             } else if self.color {
                 Rgb(146, 91, 66)
             } else {
@@ -1067,6 +1224,227 @@ impl PiezaRetrato {
         acento: Rgb,
         glifo: char,
     ) -> Estilo {
+        if self.pincel == Pincel::Sombrero && self.variante == SOMBRERO_PENACHO_BLANCO {
+            let color = |rol| match rol {
+                b'4' => base.luz(54),
+                b'5' => base.sombra(52),
+                b'6' => Rgb(241, 241, 232),
+                b'7' => Rgb(174, 183, 180),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
+        if self.pincel == Pincel::Sombrero && self.variante == SOMBRERO_CASCO_CONICO {
+            let color = |rol| match rol {
+                b'4' => base.luz(34),
+                b'5' => base.sombra(39),
+                b'6' => Rgb(226, 226, 221),
+                b'7' => Rgb(149, 162, 172),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
+        if matches!(
+            (self.pincel, self.variante),
+            (Pincel::Busto, BUSTO_MANTO_ROJO) | (Pincel::Sombrero, SOMBRERO_CASCO_TURBANTE)
+        ) {
+            let color = |rol| match rol {
+                b'1' => Rgb(38, 43, 50),
+                b'4' => base.luz(24),
+                b'5' => base.sombra(35),
+                b'6' => Rgb(80, 91, 103),
+                b'7' => Rgb(158, 119, 62),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
+        if matches!(
+            (self.pincel, self.variante),
+            (Pincel::Busto, BUSTO_CORAZA_ESCAMAS) | (Pincel::Sombrero, SOMBRERO_CASCO_CRESTA)
+        ) {
+            let color = |rol| match rol {
+                b'1' => base.sombra(69),
+                b'4' => base.luz(52),
+                b'5' => base.sombra(44),
+                b'6' if self.pincel == Pincel::Sombrero => Rgb(155, 83, 54),
+                b'6' => Rgb(142, 52, 48),
+                b'7' if self.pincel == Pincel::Sombrero => Rgb(198, 130, 86),
+                b'7' => Rgb(133, 102, 58),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
+        if matches!(
+            (self.pincel, self.variante),
+            (Pincel::Busto, BUSTO_ARMADURA_LAMINAR) | (Pincel::Sombrero, SOMBRERO_CASCO_LAMINAR)
+        ) {
+            let color = |rol| match rol {
+                b'1' => base.sombra(71),
+                b'4' => base.luz(31),
+                b'5' => base.sombra(38),
+                b'6' => Rgb(111, 45, 37),
+                b'7' => Rgb(173, 125, 64),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
+        if self.pincel == Pincel::Pelo
+            && matches!(self.variante, PELO_CRESTA_COBRIZA | PELO_BARBA_COBRIZA)
+        {
+            let color = |rol| match rol {
+                b'1' => base.sombra(61),
+                b'4' => base.mezclar(Rgb(250, 225, 188), 45),
+                b'5' => base.sombra(29),
+                b'6' => Rgb(112, 71, 39),
+                b'7' => Rgb(191, 151, 81),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
+        if matches!(
+            (self.pincel, self.variante),
+            (Pincel::Sombrero, SOMBRERO_CASCO_ALADO) | (Pincel::Pelo, PELO_BARBA_GRIS)
+        ) {
+            let color = |rol| match rol {
+                b'1' => base.sombra(70),
+                b'4' => base.luz(22),
+                b'5' => base.sombra(37),
+                b'7' => Rgb(156, 120, 63),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
+        if matches!(
+            (self.pincel, self.variante),
+            (Pincel::Busto, BUSTO_CUELLO_ALTO) | (Pincel::Sombrero, SOMBRERO_PUNTIAGUDO)
+        ) {
+            let color = |rol| match rol {
+                b'1' => base.sombra(68),
+                b'4' => base.luz(28),
+                b'5' => base.sombra(31),
+                b'7' => base.mezclar(Rgb(179, 88, 24), 60),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
+        if matches!(
+            (self.pincel, self.variante),
+            (Pincel::Busto, BUSTO_MANTO_MARFIL)
+                | (Pincel::Sombrero, SOMBRERO_CAPUCHA_MARFIL)
+                | (Pincel::Pelo, PELO_ONDAS_DORADAS)
+        ) {
+            let color = |rol| match rol {
+                b'4' => base.luz(37),
+                b'5' => base.mezclar(Rgb(114, 76, 49), 46),
+                b'6' if self.pincel == Pincel::Busto => Rgb(114, 36, 32),
+                b'6' => base.sombra(18),
+                b'7' if self.pincel == Pincel::Busto => Rgb(190, 53, 36),
+                b'7' => Rgb(128, 80, 42),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
+        if matches!(
+            (self.pincel, self.variante),
+            (Pincel::Busto, BUSTO_CAPA_AZUL) | (Pincel::Sombrero, SOMBRERO_CAPUCHA_AZUL)
+        ) {
+            let color = |rol| match rol {
+                b'1' => base.sombra(73),
+                b'4' => base.luz(19),
+                b'5' => base.sombra(35),
+                b'6' => Rgb(219, 203, 157),
+                b'7' => Rgb(151, 124, 73),
+                _ => base,
+            };
+            return Estilo::nuevo(color(frente), (fondo != b' ').then(|| color(fondo)));
+        }
+        if matches!(
+            (self.pincel, self.variante),
+            (Pincel::Busto, BUSTO_BANDA_ROJA)
+                | (Pincel::Pelo, PELO_COLETA_RUBIA)
+                | (Pincel::Sombrero, SOMBRERO_ARO_ABIERTO)
+        ) {
+            let color = |rol| match rol {
+                b'1' => base.sombra(66),
+                b'5' => Rgb(68, 39, 30),
+                b'7' if self.pincel == Pincel::Busto => Rgb(239, 188, 61),
+                b'8' => base.sombra(31),
+                b'e' => piel,
+                b'f' => Rgb(197, 58, 44),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
+        if matches!(
+            (self.pincel, self.variante),
+            (Pincel::Busto, BUSTO_ROSA)
+                | (Pincel::Pelo, PELO_TRENZAS)
+                | (Pincel::Sombrero, SOMBRERO_AROS)
+        ) {
+            let color = |rol| match rol {
+                b'9' => base.mezclar(Rgb(82, 80, 151), 62),
+                b'7' if self.pincel != Pincel::Sombrero => Rgb(238, 180, 43),
+                b'd' => Rgb(82, 124, 43),
+                b'5' => base.mezclar(Rgb(109, 12, 20), 73),
+                b'e' => piel,
+                b'4' => piel.sombra(27),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
+        if matches!(
+            (self.pincel, self.variante),
+            (Pincel::Busto, BUSTO_AZUL)
+                | (Pincel::Pelo, PELO_MECHONES)
+                | (Pincel::Sombrero, SOMBRERO_AZUL)
+        ) {
+            let color = |rol| match rol {
+                b'1' if self.pincel != Pincel::Pelo => Rgb(22, 21, 29),
+                b'5' => Rgb(137, 34, 42),
+                b'7' => Rgb(202, 151, 54),
+                b'8' => Rgb(157, 157, 185),
+                b'9' if self.pincel == Pincel::Busto => Rgb(90, 106, 138),
+                b'9' => base.sombra(37),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
         if matches!(
             (self.pincel, self.variante),
             (Pincel::Busto, BUSTO_PIEL)

@@ -2998,6 +2998,63 @@ mod pruebas {
         assert_eq!((casco.ancho, casco.alto), (12, 7));
         assert_eq!(casco.y + casco.alto as i16, l.y + l.alto as i16);
         editor.tecla(KeyCode::Char('t'));
+        editor.tecla(KeyCode::Char('t'));
+        editor.tecla(KeyCode::Char('t'));
+        editor.tecla(KeyCode::Char('t'));
+        let capucha = editor.escena.objetos[0].limites();
+        assert_eq!((capucha.ancho, capucha.alto), (12, 7));
+        assert_eq!(capucha.y + capucha.alto as i16, l.y + l.alto as i16);
+        editor.tecla(KeyCode::Char('t'));
+        let capucha_marfil = editor.escena.objetos[0].limites();
+        assert_eq!((capucha_marfil.ancho, capucha_marfil.alto), (12, 8));
+        assert_eq!(
+            capucha_marfil.y + capucha_marfil.alto as i16,
+            l.y + l.alto as i16
+        );
+        editor.tecla(KeyCode::Char('t'));
+        let puntiagudo = editor.escena.objetos[0].limites();
+        assert_eq!((puntiagudo.ancho, puntiagudo.alto), (13, 5));
+        assert_eq!(puntiagudo.y + puntiagudo.alto as i16, l.y + l.alto as i16);
+        editor.tecla(KeyCode::Char('t'));
+        let casco_alado = editor.escena.objetos[0].limites();
+        assert_eq!((casco_alado.ancho, casco_alado.alto), (12, 7));
+        assert_eq!(casco_alado.y + casco_alado.alto as i16, l.y + l.alto as i16);
+        editor.tecla(KeyCode::Char('t'));
+        let casco_laminar = editor.escena.objetos[0].limites();
+        assert_eq!((casco_laminar.ancho, casco_laminar.alto), (12, 8));
+        assert_eq!(
+            casco_laminar.y + casco_laminar.alto as i16,
+            l.y + l.alto as i16
+        );
+        editor.tecla(KeyCode::Char('t'));
+        let casco_cresta = editor.escena.objetos[0].limites();
+        assert_eq!((casco_cresta.ancho, casco_cresta.alto), (12, 7));
+        assert_eq!(
+            casco_cresta.y + casco_cresta.alto as i16,
+            l.y + l.alto as i16
+        );
+        editor.tecla(KeyCode::Char('t'));
+        let casco_turbante = editor.escena.objetos[0].limites();
+        assert_eq!((casco_turbante.ancho, casco_turbante.alto), (12, 8));
+        assert_eq!(
+            casco_turbante.y + casco_turbante.alto as i16,
+            l.y + l.alto as i16
+        );
+        editor.tecla(KeyCode::Char('t'));
+        let casco_conico = editor.escena.objetos[0].limites();
+        assert_eq!((casco_conico.ancho, casco_conico.alto), (12, 8));
+        assert_eq!(
+            casco_conico.y + casco_conico.alto as i16,
+            l.y + l.alto as i16
+        );
+        editor.tecla(KeyCode::Char('t'));
+        let penacho_blanco = editor.escena.objetos[0].limites();
+        assert_eq!((penacho_blanco.ancho, penacho_blanco.alto), (13, 8));
+        assert_eq!(
+            penacho_blanco.y + penacho_blanco.alto as i16,
+            l.y + l.alto as i16
+        );
+        editor.tecla(KeyCode::Char('t'));
         let turbante = editor.escena.objetos[0].limites();
         assert_eq!((turbante.y, turbante.alto), (l.y, l.alto));
         editor.escena.objetos[0] = editor.escena.pincel_retrato(Pincel::Pelo);
@@ -3008,6 +3065,15 @@ mod pruebas {
         assert_eq!(dibujo.celda(9, 4).glifo, ' ');
         assert_eq!(dibujo.celda(9, 5).glifo, '▄');
         assert_eq!(dibujo.celda(10, 12).glifo, '▒');
+        editor.variar_control(Control::Forma, -4);
+        let barba = editor.escena.objetos[0].limites();
+        assert_eq!((barba.ancho, barba.alto), (10, 9));
+        editor.tecla(KeyCode::Char('t'));
+        let cresta = editor.escena.objetos[0].limites();
+        assert_eq!((cresta.ancho, cresta.alto), (9, 7));
+        editor.tecla(KeyCode::Char('t'));
+        let barba_cobriza = editor.escena.objetos[0].limites();
+        assert_eq!((barba_cobriza.ancho, barba_cobriza.alto), (13, 9));
     }
     #[test]
     fn la_quijada_de_mujer_termina_en_medio_bloque() {
