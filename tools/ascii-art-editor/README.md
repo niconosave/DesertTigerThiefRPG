@@ -13,16 +13,18 @@ Con **← / →** elegís el tipo de lienzo y con **Tab** recorrés el ancho, el
 y la ruta de guardado. **Enter** crea el lienzo y **Esc** vuelve al editor.
 El tamaño sugerido para retratos es de 24 × 14 celdas, como el retrato de Ashur.
 
+Al abrir el editor, los pinceles están a la izquierda y las capas encima del color, a la derecha.
+
 Para componer un busto de perfil, elegí **1**, **2** y **3** en ese orden y apretá **Espacio** después de cada elección.
 
 | Control | Acción |
 |---|---|
 | **1 / 2 / 3** | Elige una ranura de pincel. Al abrir el editor contienen busto, cabeza y pelo. |
-| **P** | Abre el panel. Hacé clic en un pincel para asignarlo a la ranura activa. Usá la rueda o la barra lateral para recorrer la lista. |
+| **R** | Abre o cierra el panel. Hacé clic en un pincel para asignarlo a la ranura activa. Usá la rueda o la barra lateral para recorrer la lista. |
 | **Espacio** | Coloca el pincel de la ranura activa. |
-| **N** | Coloca una casa en el cursor. |
-| **Tab / Mayús+Tab / clic** | Selecciona una pieza. **Esc** deselecciona. |
-| **Flechas / arrastre** | Mueve la pieza seleccionada. Sin selección, las flechas mueven el cursor. |
+| **F** | Coloca una casa en el cursor. |
+| **Tab / Mayús+Tab / clic** | Selecciona una pieza. |
+| **WASD / flechas / arrastre** | Mueve la pieza seleccionada. Sin selección, las flechas mueven el cursor. |
 | **Arrastrar una esquina**, **− / +**, **[ / ]** | Cambia el ancho y el alto. En piezas chicas como los ojos, arrastrá una esquina con el botón derecho para cambiar el tamaño. El botón izquierdo las mueve. |
 | **Arrastrar Forma** | Recorre las variantes de la pieza seleccionada. En la casa cambia el techo. **T** también avanza una variante. |
 | **Nariz** | Hacé clic o arrastrá la etiqueta para recorrer los perfiles de partida y **Sin dibujo**. |
@@ -31,16 +33,16 @@ Para componer un busto de perfil, elegí **1**, **2** y **3** en ese orden y apr
 | **Bigote / Barba** | La etiqueta **Bigote** lo pone o lo quita. Arrastrá su **+** hacia la izquierda para alargar la punta y hacia arriba o abajo para curvarla. La etiqueta **Barba** alterna entre dos estilos y la opción sin barba. Su **+** cambia el ancho y el alto. |
 | **Arrastrar Ojos** | Cambia el carácter de la pupila. Arrastrá el **+** de **Ojos** para mover el ojo dentro de la cara. El ojo conserva sus dos caracteres al redimensionar la cabeza. |
 | **Clic en Malla** | Pone o quita la cofia de la cabeza humana seleccionada. Podés poner el pelo en una capa superior para cubrirla. |
-| **M** | Alterna entre los dos colores predefinidos de la pieza y reemplaza su color personalizado. En la casa cambia el material del techo. |
-| **C** | Abre el selector con una paleta de 128 muestras, deslizadores RGB y un campo para códigos como `#7B426F`. Podés usar el mouse o **Tab** y las flechas. Con **Espacio** o un clic podés alternar entre ropa y cuello en el busto, y entre piel y pupila en la cabeza. **Enter** aplica y deja el panel abierto. **Esc** lo cierra cuando tiene el foco. Aplicá el color antes de seleccionar otra pieza. |
+| **B** | Alterna entre los dos colores predefinidos de la pieza y reemplaza su color personalizado. En la casa cambia el material del techo. |
+| **C** | Abre o cierra el selector con una paleta de 128 muestras, deslizadores RGB y un campo para códigos como `#7B426F`. Podés usar el mouse o **Tab**, **WASD** o las flechas. Con **Espacio** o un clic podés alternar entre ropa y cuello en el busto, y entre piel y pupila en la cabeza. Los cambios se aplican al instante. **Enter** devuelve el foco al lienzo y **Esc** cierra el panel cuando tiene el foco. |
 | **V** | Alterna el tamaño de las ventanas de la casa. |
-| **L** | Abre o cierra el panel de capas. Las piezas del frente aparecen arriba. Hacé clic en una capa o usá la rueda para cambiar la selección. |
+| **X** | Abre o cierra el panel de capas. Las piezas del frente aparecen arriba. Hacé clic en una capa o usá la rueda para cambiar la selección. |
 | **RePág / AvPág** | Adelanta o atrasa una capa. |
 | **Ctrl+Z / Ctrl+Shift+Z** | Deshace o rehace cambios en el proyecto abierto. Cada arrastre cuenta como un solo cambio. |
-| **Supr** | Elimina la pieza seleccionada. |
+| **Q / Supr** | Elimina la pieza seleccionada. |
 | **G** | Guarda el proyecto editable con sus medidas, piezas, variantes y orden. |
 | **E** | Exporta el dibujo actual como fragmento RON, junto al proyecto. |
-| **Q** | Sale. Si hay cambios sin guardar, pide confirmación. |
+| **Esc** | Sale. Si hay cambios sin guardar, pide confirmación. |
 
 Las etiquetas azules aparecen al seleccionar una pieza. Arrastralas hacia arriba
 o abajo para probar variantes. Al soltar, la etiqueta vuelve a su lugar y la

@@ -48,7 +48,7 @@ impl Default for Pinceles {
                 Retrato(Pincel::Pelo),
             ],
             activa: 0,
-            abierto: false,
+            abierto: true,
             inicio: 0,
             panel: Rect::ZERO,
             arrastrando_barra: false,

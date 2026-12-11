@@ -202,6 +202,11 @@ impl DialogoColor {
     }
 
     pub fn editar(&mut self, tecla: KeyCode) {
+        let tecla = if self.foco == Control::Hex {
+            tecla
+        } else {
+            crate::tecla_direccion(tecla)
+        };
         match tecla {
             KeyCode::Char(' ') if self.secundario.is_some() => {
                 self.elegir_objetivo(1 - self.objetivo);
@@ -264,18 +269,22 @@ impl DialogoColor {
         self.campo().elegir(Rgb(r, g, b));
     }
 
-    pub fn colores(&self) -> Result<[Option<Rgb>; 2], &'static str> {
+    pub fn tomar_cambios(&mut self) -> [Option<Rgb>; 2] {
         let mut colores = [None; 2];
         for (i, campo) in self
             .campos
-            .iter()
+            .iter_mut()
             .take(1 + usize::from(self.secundario.is_some()))
             .enumerate()
         {
-            let color = Rgb::leer(&campo.hex).ok_or("Ingresá seis dígitos hexadecimales.")?;
-            colores[i] = (color != campo.original).then_some(color);
+            if let Some(color) = Rgb::leer(&campo.hex)
+                && color != campo.original
+            {
+                colores[i] = Some(color);
+                campo.original = color;
+            }
         }
-        Ok(colores)
+        colores
     }
 
     fn fila_inicial(&self, visibles: u16) -> u16 {
@@ -314,10 +323,8 @@ impl DialogoColor {
                 } else if d.hex.contains(pos) {
                     self.enfocar(Control::Hex);
                 } else if d.pie.contains(pos) {
-                    match pos.x - d.pie.x {
-                        0..=8 => return Some(KeyCode::Enter),
-                        10..=14 => return Some(KeyCode::Esc),
-                        _ => {}
+                    if pos.x - d.pie.x <= 7 {
+                        return Some(KeyCode::Esc);
                     }
                 }
             }
@@ -422,7 +429,7 @@ impl DialogoColor {
         if d.pie.height != 0 {
             f.render_widget(
                 Paragraph::new(Line::from(vec![
-                    Span::raw("[Aplicar] [Esc] "),
+                    Span::raw("[Cerrar] "),
                     Span::styled(
                         if estado.is_empty() {
                             "Tab controles"

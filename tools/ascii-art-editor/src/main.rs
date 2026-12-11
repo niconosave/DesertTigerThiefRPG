@@ -148,9 +148,9 @@ impl Editor {
             confirmar_salida: false,
             estado: "F2 crea un lienzo con las medidas que elijas.".into(),
             nuevo: None,
-            capas: false,
+            capas: true,
             dialogo_color: None,
-            colores: false,
+            colores: true,
             foco_color: false,
             seleccion_color: None,
             area_color: Rect::ZERO,
@@ -368,31 +368,34 @@ impl Editor {
                 self.dialogo_color = None;
                 self.estado.clear();
             }
-            KeyCode::Enter => match dialogo.colores() {
-                Ok([base, secundario]) => {
-                    self.estado.clear();
-                    self.editar(|objeto| {
-                        if let Objeto::Retrato(pieza) = objeto {
-                            if base.is_some() {
-                                pieza.color_personalizado = base;
-                            }
-                            if secundario.is_some() {
-                                match pieza.pincel {
-                                    Pincel::Cabeza => pieza.color_pupila = secundario,
-                                    Pincel::Busto => pieza.color_cuello = secundario,
-                                    _ => {}
-                                }
-                            }
-                        }
-                    });
-                }
-                Err(e) => self.estado = e.into(),
-            },
+            KeyCode::Enter => self.foco_color = false,
             otra => {
                 dialogo.editar(otra);
                 self.estado.clear();
+                self.aplicar_color();
             }
         }
+    }
+
+    fn aplicar_color(&mut self) {
+        let Some(dialogo) = &mut self.dialogo_color else {
+            return;
+        };
+        let [base, secundario] = dialogo.tomar_cambios();
+        self.editar(|objeto| {
+            if let Objeto::Retrato(pieza) = objeto {
+                if let Some(color) = base {
+                    pieza.color_personalizado = Some(color);
+                }
+                if let Some(color) = secundario {
+                    match pieza.pincel {
+                        Pincel::Cabeza => pieza.color_pupila = Some(color),
+                        Pincel::Busto => pieza.color_cuello = Some(color),
+                        _ => {}
+                    }
+                }
+            }
+        });
     }
 
     fn tecla_terminal(&mut self, tecla: KeyEvent) -> bool {
@@ -401,7 +404,7 @@ impl Editor {
                 KeyCode::Char('z' | 'Z') => {
                     self.recorrer_historial(tecla.modifiers.contains(KeyModifiers::SHIFT))
                 }
-                KeyCode::Char('c' | 'C') => return self.tecla(KeyCode::Char('q')),
+                KeyCode::Char('c' | 'C') => return self.tecla(KeyCode::Esc),
                 _ => return self.tecla(tecla.code),
             }
             return false;
@@ -418,8 +421,13 @@ impl Editor {
         let antes = self.capturar();
         let salir = if self.foco_color
             && self.dialogo_color.is_some()
-            && !matches!(tecla, KeyCode::Char('p' | 'P' | 'l' | 'L') | KeyCode::F(2))
-        {
+            && !matches!(
+                tecla,
+                KeyCode::Char('r' | 'R' | 'x' | 'X' | 'q' | 'Q')
+                    | KeyCode::Delete
+                    | KeyCode::Esc
+                    | KeyCode::F(2)
+            ) {
             self.tecla_color(tecla);
             false
         } else {
@@ -430,17 +438,18 @@ impl Editor {
     }
 
     fn procesar_tecla(&mut self, tecla: KeyCode) -> bool {
-        let tecla = match tecla {
+        let tecla = match tecla_direccion(tecla) {
             KeyCode::Char(c) => KeyCode::Char(c.to_ascii_lowercase()),
             otra => otra,
         };
-        if tecla == KeyCode::Char('q') {
+        if tecla == KeyCode::Esc {
             if !self.modificado() || self.confirmar_salida {
                 return true;
             }
             self.confirmar_salida = true;
             self.estado =
-                "Cambios sin guardar. G guarda la escena. Q otra vez descarta los cambios.".into();
+                "Cambios sin guardar. G guarda la escena. Esc otra vez descarta los cambios."
+                    .into();
             return false;
         }
         if self.confirmar_salida {
@@ -452,7 +461,7 @@ impl Editor {
                 self.nuevo = Some(NuevoLienzo::abrir(&self.ruta));
                 self.estado.clear();
             }
-            KeyCode::Char('l') => self.capas = !self.capas,
+            KeyCode::Char('x') => self.capas = !self.capas,
             KeyCode::Char('c') => {
                 self.colores = !self.colores;
                 self.foco_color = self.colores;
@@ -462,17 +471,17 @@ impl Editor {
             }
             KeyCode::PageUp => self.mover_capa(true),
             KeyCode::PageDown => self.mover_capa(false),
-            KeyCode::Char('n')
+            KeyCode::Char('f')
                 if self.escena.ancho >= escena::MIN_ANCHO
                     && self.escena.alto >= escena::MIN_ALTO =>
             {
                 self.agregar(Objeto::Casa(Casa::nueva(self.cursor.0, self.cursor.1)));
             }
-            KeyCode::Char('n') => {
+            KeyCode::Char('f') => {
                 self.estado = "La casa necesita un lienzo de al menos 7 × 7.".into()
             }
             KeyCode::Char(c @ '1'..='3') => self.pinceles.elegir_ranura((c as u8 - b'1') as usize),
-            KeyCode::Char('p') => {
+            KeyCode::Char('r') => {
                 self.pinceles.abierto = !self.pinceles.abierto;
             }
             KeyCode::Char(' ') => match self.pinceles.actual() {
@@ -500,16 +509,7 @@ impl Editor {
                     },
                 ));
             }
-            KeyCode::Esc => {
-                if self.pinceles.abierto {
-                    self.pinceles.abierto = false;
-                } else if self.capas {
-                    self.capas = false;
-                } else {
-                    self.seleccion = None;
-                }
-            }
-            KeyCode::Delete => {
+            KeyCode::Delete | KeyCode::Char('q') => {
                 if let Some(i) = self.seleccion {
                     self.escena.objetos.remove(i);
                     self.seleccion = i
@@ -531,7 +531,7 @@ impl Editor {
             KeyCode::Char('[') => self.editar_limites(|c| c.alto -= 1),
             KeyCode::Char(']') => self.editar_limites(|c| c.alto += 1),
             KeyCode::Char('t') => self.variar_control(Control::Forma, 1),
-            KeyCode::Char('m') => self.editar(|o| match o {
+            KeyCode::Char('b') => self.editar(|o| match o {
                 Objeto::Casa(c) => {
                     c.material = match c.material {
                         Material::Tejas => Material::Paja,
@@ -599,7 +599,12 @@ impl Editor {
             self.cerrar_arrastre();
             let antes = self.capturar();
             self.procesar_mouse(evento);
-            if self.arrastre.is_some() {
+            if self.arrastre.is_some()
+                || self
+                    .dialogo_color
+                    .as_ref()
+                    .is_some_and(DialogoColor::arrastrando)
+            {
                 self.antes_del_arrastre = Some(antes);
             } else {
                 self.registrar_cambio(antes);
@@ -644,6 +649,8 @@ impl Editor {
                     }
                     if let Some(tecla) = dialogo.mouse(evento, self.area_color) {
                         self.tecla_color(tecla);
+                    } else {
+                        self.aplicar_color();
                     }
                 }
                 return;
@@ -882,40 +889,41 @@ impl Editor {
             Paragraph::new(titulo).style(Style::default().fg(Color::Cyan)),
             Rect::new(0, 0, area.width, 1),
         );
-        let hay_panel = self.colores || self.capas || self.pinceles.abierto;
-        let ancho_panel = if hay_panel && area.width >= 48 {
-            (area.width / 2).clamp(24, 42)
+        let alto = area.height - 5;
+        let ancho_pinceles = if self.pinceles.abierto && area.width >= 38 {
+            14
         } else {
             0
         };
-        let espacio = Rect::new(0, 1, area.width - ancho_panel, area.height - 5);
-        let panel = Rect::new(espacio.right(), espacio.y, ancho_panel, espacio.height);
-        let alto_pinceles = if self.pinceles.abierto && panel.height >= 3 {
-            panel.height.min(5)
+        let ancho_panel = if (self.colores || self.capas) && area.width - ancho_pinceles >= 48 {
+            (area.width / 3).clamp(24, 42)
         } else {
             0
         };
-        let alto_color = if self.colores && panel.height.saturating_sub(alto_pinceles) >= 9 {
-            (panel.height - alto_pinceles - if self.capas { 3 } else { 0 })
-                .max(9)
-                .min(panel.height - alto_pinceles)
-                .min(16)
-        } else {
-            0
-        };
+        let espacio = Rect::new(
+            ancho_pinceles,
+            1,
+            area.width - ancho_pinceles - ancho_panel,
+            alto,
+        );
+        let panel = Rect::new(espacio.right(), espacio.y, ancho_panel, alto);
         if ancho_panel > 0 {
-            if alto_color > 0 {
-                self.area_color =
-                    Rect::new(panel.x, panel.y + alto_pinceles, panel.width, alto_color);
+            let reserva_capas = if self.capas && alto >= 12 { 3 } else { 0 };
+            let alto_color = if self.colores && alto >= 9 {
+                (alto - reserva_capas).min(16)
+            } else {
+                0
+            };
+            let alto_capas = if self.capas && alto - alto_color >= 3 {
+                alto - alto_color
+            } else {
+                0
+            };
+            if alto_capas > 0 {
+                self.area_capas = Rect::new(panel.x, panel.y, panel.width, alto_capas);
             }
-            let ocupado = alto_pinceles + alto_color;
-            if self.capas && panel.height - ocupado >= 3 {
-                self.area_capas = Rect::new(
-                    panel.x,
-                    panel.y + ocupado,
-                    panel.width,
-                    panel.height - ocupado,
-                );
+            if alto_color > 0 {
+                self.area_color = Rect::new(panel.x, panel.y + alto_capas, panel.width, alto_color);
             }
         }
         let marco = Rect::new(
@@ -1048,12 +1056,12 @@ impl Editor {
             "Arrastrá una esquina para ajustar"
         };
         let controles = format!(
-            "{} · 1–3 ranura · P pinceles · Espacio colocar · C color",
+            "{} · 1–3 ranura · R pinceles · Espacio colocar · C color",
             self.pinceles.estado()
         );
         f.render_widget(
             Paragraph::new(format!(
-                "{controles}\nF2 lienzo nuevo · L capas · Clic/Tab seleccionar · {redimensionar}\nCtrl+Z deshacer · Ctrl+Shift+Z rehacer · Supr borrar · G guardar · E exportar · Q salir"
+                "{controles}\nF2 lienzo nuevo · X capas · Clic/Tab seleccionar · WASD mover · {redimensionar}\nCtrl+Z deshacer · Ctrl+Shift+Z rehacer · Q borrar · G guardar · E exportar · Esc salir"
             ))
                 .wrap(Wrap { trim: true }),
             Rect::new(0, area.height - 4, area.width, 3),
@@ -1068,7 +1076,7 @@ impl Editor {
         );
         if self.pinceles.abierto {
             self.pinceles
-                .dibujar(f, Rect::new(panel.x, panel.y, panel.width, alto_pinceles));
+                .dibujar(f, Rect::new(0, espacio.y, ancho_pinceles, alto));
         }
         if !self.area_capas.is_empty() {
             self.dibujar_capas(f, self.area_capas);
@@ -1084,11 +1092,9 @@ impl Editor {
                 );
             }
         }
-        if hay_panel
-            && (ancho_panel == 0
-                || self.colores && self.area_color.is_empty()
-                || self.capas && self.area_capas.is_empty()
-                || self.pinceles.abierto && alto_pinceles == 0)
+        if self.colores && self.area_color.is_empty()
+            || self.capas && self.area_capas.is_empty()
+            || self.pinceles.abierto && ancho_pinceles == 0
         {
             f.render_widget(
                 Paragraph::new("Ampliá la terminal para ver los paneles abiertos."),
@@ -1141,6 +1147,16 @@ impl Editor {
         }
         f.render_widget(Clear, area);
         f.render_widget(Paragraph::new(lineas).block(bloque), area);
+    }
+}
+
+fn tecla_direccion(tecla: KeyCode) -> KeyCode {
+    match tecla {
+        KeyCode::Char('a' | 'A') => KeyCode::Left,
+        KeyCode::Char('s' | 'S') => KeyCode::Down,
+        KeyCode::Char('d' | 'D') => KeyCode::Right,
+        KeyCode::Char('w' | 'W') => KeyCode::Up,
+        otra => otra,
     }
 }
 
@@ -1218,7 +1234,9 @@ fn ejecutar() -> io::Result<()> {
                                 | KeyCode::Right
                                 | KeyCode::Up
                                 | KeyCode::Down
-                                | KeyCode::Char('+' | '=' | '-' | '[' | ']')
+                                | KeyCode::Char(
+                                    '+' | '=' | '-' | '[' | ']' | 'w' | 'a' | 's' | 'd'
+                                )
                         )
                     {
                         continue;
@@ -1282,15 +1300,16 @@ mod pruebas {
         let mut editor =
             Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
         editor.tecla(KeyCode::Char(' '));
-        editor.tecla(KeyCode::Char('l'));
-        editor.tecla(KeyCode::Char('c'));
-        editor.tecla(KeyCode::Char('p'));
         let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
         terminal.draw(|f| editor.dibujar(f)).unwrap();
         assert!(!editor.area_color.is_empty());
         assert!(!editor.area_capas.is_empty());
         assert!(editor.pinceles.abierto);
         assert!(editor.area.right() <= editor.area_color.x);
+        assert_eq!(editor.area_capas.bottom(), editor.area_color.y);
+        let pinceles = terminal.backend().buffer()[(1, 2)].symbol();
+        assert_eq!(pinceles, "B");
+        assert!(editor.area.x > 14);
 
         let click = |column, row| MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left),
@@ -1298,6 +1317,20 @@ mod pruebas {
             row,
             modifiers: KeyModifiers::NONE,
         };
+        editor.mouse(click(editor.area_color.x + 1, editor.area_color.y + 1));
+        assert!(editor.foco_color);
+        let original = editor.escena.clone();
+        for tecla in "#12345".chars() {
+            editor.tecla(KeyCode::Char(tecla));
+        }
+        assert_eq!(editor.escena, original);
+        editor.tecla(KeyCode::Char('6'));
+        let Objeto::Retrato(pieza) = &editor.escena.objetos[0] else {
+            unreachable!()
+        };
+        assert_eq!(pieza.color_base(), color::Rgb(0x12, 0x34, 0x56));
+        editor.recorrer_historial(false);
+        assert_eq!(editor.escena, original);
         editor.mouse(click(editor.area.x, editor.area.y));
         assert!(!editor.foco_color);
         editor.tecla(KeyCode::Char('2'));
@@ -1321,15 +1354,15 @@ mod pruebas {
         editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
         terminal.draw(|f| editor.dibujar(f)).unwrap();
         let buffer = terminal.backend().buffer();
-        assert_eq!(buffer[(25, 15)].symbol(), "│");
-        assert_eq!(buffer[(25, 16)].symbol(), "┘");
-        assert_eq!(buffer[(26, 16)].symbol(), " ");
+        assert_eq!(buffer[(editor.area.x - 1 + 25, 15)].symbol(), "│");
+        assert_eq!(buffer[(editor.area.x - 1 + 25, 16)].symbol(), "┘");
+        assert_eq!(buffer[(editor.area.x - 1 + 26, 16)].symbol(), " ");
 
         editor.escena = Escena::nueva(28, 16, Destino::Retrato).unwrap();
         terminal.draw(|f| editor.dibujar(f)).unwrap();
         let buffer = terminal.backend().buffer();
-        assert_eq!(buffer[(25, 16)].symbol(), " ");
-        assert_eq!(buffer[(29, 18)].symbol(), "┘");
+        assert_eq!(buffer[(editor.area.x - 1 + 25, 16)].symbol(), " ");
+        assert_eq!(buffer[(editor.area.x - 1 + 29, 18)].symbol(), "┘");
     }
     #[test]
     fn las_etiquetas_cambian_su_propiedad_y_vuelven_al_ancla() {
@@ -1548,6 +1581,10 @@ mod pruebas {
         editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
         editor.tecla(KeyCode::Char('3'));
         editor.tecla(KeyCode::Char(' '));
+        let corto = editor.escena.objetos[0].limites();
+        assert_eq!((corto.x, corto.y, corto.ancho, corto.alto), (8, 4, 9, 6));
+        assert_eq!(editor.escena.rasterizar().celda(9, 4).glifo, '▄');
+
         editor.tecla(KeyCode::Char('t'));
 
         let l = editor.escena.objetos[0].limites();
@@ -1561,8 +1598,18 @@ mod pruebas {
         let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
         terminal.draw(|f| editor.dibujar(f)).unwrap();
         let buffer = terminal.backend().buffer();
-        assert_eq!(buffer[(l.x + 1, l.y + 2)].symbol(), "◆");
-        assert_eq!(buffer[(l.x + l.ancho, l.y + l.alto + 1)].symbol(), "◆");
+        assert_eq!(
+            buffer[(editor.area.x + l.x, editor.area.y + l.y)].symbol(),
+            "◆"
+        );
+        assert_eq!(
+            buffer[(
+                editor.area.x + l.x + l.ancho - 1,
+                editor.area.y + l.y + l.alto - 1
+            )]
+                .symbol(),
+            "◆"
+        );
 
         editor.tecla(KeyCode::Char('t'));
         let corona = editor.escena.objetos[0].limites();
@@ -1717,12 +1764,12 @@ mod pruebas {
         let mut editor =
             Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
         let control = |tecla| KeyEvent::new(KeyCode::Char(tecla), KeyModifiers::CONTROL);
-        editor.tecla(KeyCode::Char('n'));
+        editor.tecla(KeyCode::Char('f'));
         editor.guardado = Some(editor.escena.clone());
         assert!(!editor.modificado());
 
-        editor.tecla(KeyCode::Right);
-        editor.tecla(KeyCode::Delete);
+        editor.tecla(KeyCode::Char('d'));
+        editor.tecla(KeyCode::Char('q'));
         assert!(editor.escena.objetos.is_empty());
 
         editor.tecla_terminal(control('z'));
@@ -1751,7 +1798,7 @@ mod pruebas {
 
         let mut editor =
             Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
-        editor.tecla(KeyCode::Char('n'));
+        editor.tecla(KeyCode::Char('f'));
         let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
         terminal.draw(|f| editor.dibujar(f)).unwrap();
         let x = editor.area.x + 7;

@@ -7,7 +7,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
 
-const VERSION: u16 = 9;
+const VERSION: u16 = 10;
 pub const MIN_ANCHO: u16 = 7;
 pub const MIN_ALTO: u16 = 7;
 pub const MAX_LADO: u16 = 200;

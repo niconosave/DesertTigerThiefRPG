@@ -18,6 +18,7 @@ const FORMA_TIGRE: u8 = 1;
 const ROSTRO_MUJER: u8 = 2;
 const BUSTO_MUJER: u8 = 1;
 const BUSTO_MALLA: u8 = 2;
+const PELO_CORTO_SUELTO: u8 = 0;
 const PELO_TURBANTE: u8 = 1;
 const PELO_CORONA: u8 = 2;
 const PELO_MUJER: u8 = 3;
@@ -36,6 +37,14 @@ struct RecorteTocado {
     ancho: u16,
     alto: u16,
 }
+
+const CORTO_SUELTO: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 3,
+    margen_y: 3,
+    ancho: 9,
+    alto: 6,
+};
 
 const TURBANTE: RecorteTocado = RecorteTocado {
     alto_referencia: ALTO_PELO,
@@ -271,7 +280,7 @@ impl PiezaRetrato {
         let escalar = |valor: u16, medida: u16, guia: u16| (valor * medida + guia / 2) / guia;
         let ancho_guia = ancho_lienzo.min(24);
         let alto_guia = alto_lienzo.min(14);
-        Self {
+        let mut pieza = Self {
             pincel,
             x: (ancho_lienzo - ancho_guia) / 2 + escalar(x, ancho_guia, 24),
             y: (alto_lienzo - alto_guia) / 2 + escalar(y, alto_guia, 14),
@@ -291,7 +300,11 @@ impl PiezaRetrato {
             color: false,
             color_personalizado: None,
             color_cuello: None,
+        };
+        if let Some(recorte) = pieza.recorte_tocado() {
+            pieza.recortar_caja_tocado(recorte);
         }
+        pieza
     }
 
     fn forma(&self) -> &Forma {
@@ -309,6 +322,7 @@ impl PiezaRetrato {
 
     fn recorte_tocado(&self) -> Option<RecorteTocado> {
         match (self.pincel, self.variante) {
+            (Pincel::Pelo, PELO_CORTO_SUELTO) => Some(CORTO_SUELTO),
             (Pincel::Pelo, PELO_TURBANTE) => Some(TURBANTE),
             (Pincel::Pelo, PELO_CORONA) => Some(CORONA),
             (Pincel::Pelo, PELO_MUJER_CORTO) => Some(PELO_CORTO),
@@ -369,6 +383,9 @@ impl PiezaRetrato {
 
     pub fn actualizar_recorte_tocado(&mut self, version: u16) {
         match (self.pincel, self.variante) {
+            (Pincel::Pelo, PELO_CORTO_SUELTO) if version < 10 => {
+                self.recortar_caja_tocado(CORTO_SUELTO)
+            }
             (Pincel::Pelo, PELO_TURBANTE) if version < 5 => self.recortar_caja_tocado(TURBANTE),
             (Pincel::Pelo, PELO_CORONA) if version < 6 => self.recortar_caja_tocado(CORONA),
             (Pincel::Pelo, PELO_MUJER) if version < 9 => self.recortar_caja_tocado(PELO_LARGO),

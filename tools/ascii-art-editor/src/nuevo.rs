@@ -38,6 +38,11 @@ impl NuevoLienzo {
 
     pub fn editar(&mut self, tecla: KeyCode) {
         self.confirmar = false;
+        let tecla = if self.foco == 3 {
+            tecla
+        } else {
+            crate::tecla_direccion(tecla)
+        };
         match tecla {
             KeyCode::Tab | KeyCode::Down => self.foco = (self.foco + 1) % 4,
             KeyCode::BackTab | KeyCode::Up => self.foco = (self.foco + 3) % 4,
