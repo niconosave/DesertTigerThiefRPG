@@ -27,7 +27,7 @@ pub const BUSTOS: &[Forma] = &[
         nombre: "Busto de mujer",
         glifos: &[
             "                  ",
-            "                  ",
+            "          █▄▄     ",
             "          ▓░░     ",
             "    ▄██████▓███▄  ",
             "    ██▀███▀▀███▓  ",
@@ -35,7 +35,7 @@ pub const BUSTOS: &[Forma] = &[
         ],
         tonos: &[
             b"                                    ",
-            b"                                    ",
+            b"                    e8j8j8          ",
             b"                    e5e5e5          ",
             b"        384835554848e5e548485528    ",
             b"        484821354848515148484821    ",

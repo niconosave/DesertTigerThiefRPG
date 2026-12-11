@@ -765,7 +765,7 @@ impl PiezaRetrato {
                     );
                     continue;
                 }
-                let estilo = match (self.pincel, glifo) {
+                let mut estilo = match (self.pincel, glifo) {
                     (Pincel::Cabeza, _) if !self.es_tigre() && self.cofia && fila == 3 => {
                         Estilo::nuevo(base, (columna == 8).then(|| base.sombra(28)))
                     }
@@ -804,7 +804,16 @@ impl PiezaRetrato {
                     '%' => '█',
                     otro => otro,
                 };
-                lienzo.poner(self.x + x, self.y + y as i16, Celda { glifo, estilo });
+                let x = self.x + x;
+                let y = self.y + y as i16;
+                let mandibula =
+                    self.pincel == Pincel::Cabeza && self.variante == ROSTRO_MUJER && fila == 6;
+                let sombra_del_cuello =
+                    self.pincel == Pincel::Busto && self.variante == BUSTO_MUJER && fila == 1;
+                if (mandibula || sombra_del_cuello) && matches!(glifo, '▀' | '▄') {
+                    estilo.fondo = lienzo.fondo_medio_bloque(x, y, glifo);
+                }
+                lienzo.poner(x, y, Celda { glifo, estilo });
             }
         }
         if self.pincel == Pincel::Cabeza {
@@ -969,7 +978,10 @@ impl PiezaRetrato {
             };
             return Estilo::nuevo(base.luz(luz), fondo);
         }
-        if self.pincel == Pincel::Busto && self.variante == BUSTO_MUJER && frente != b'e' {
+        if self.pincel == Pincel::Busto
+            && self.variante == BUSTO_MUJER
+            && !matches!(frente, b'e' | b'j')
+        {
             let tonalidad = |rol| match rol {
                 b'1' => base.sombra(70),
                 b'2' => base.sombra(35),
@@ -995,6 +1007,7 @@ impl PiezaRetrato {
             (_, b'8') => Rgb(167, 163, 161),
             (Pincel::Busto, b'7') => acento,
             (Pincel::Busto, b'e') => piel,
+            (Pincel::Busto, b'j') => piel.sombra(38),
             (Pincel::Busto, b'g') => Rgb(185, 186, 182),
             (Pincel::Busto, b'd') => base.mezclar(Rgb(147, 88, 56), 75),
             (Pincel::Cabeza, b'6') => base.sombra(29),

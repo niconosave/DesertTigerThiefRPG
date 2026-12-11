@@ -761,6 +761,20 @@ impl Lienzo {
             *destino = celda;
         }
     }
+    pub fn fondo_medio_bloque(&self, x: u16, y: i16, glifo: char) -> Option<Rgb> {
+        let y = u16::try_from(y).ok()?;
+        if x >= self.ancho {
+            return None;
+        }
+        let celda = self
+            .celdas
+            .get(usize::from(y) * usize::from(self.ancho) + usize::from(x))?;
+        match (glifo, celda.glifo) {
+            (_, '█') | ('▀', '▄') | ('▄', '▀') => Some(celda.estilo.frente),
+            _ => celda.estilo.fondo,
+        }
+    }
+
     pub fn color_debajo(&self, x: u16, y: i16) -> Option<Rgb> {
         let y = u16::try_from(y).ok()?;
         if x >= self.ancho {
@@ -812,6 +826,42 @@ fn guardar_texto(ruta: &Path, texto: &str) -> io::Result<()> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn la_mandibula_de_mujer_deja_ver_la_piel_y_la_sombra_del_cuello() {
+        let mut escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        let Objeto::Retrato(mut busto) = escena.pincel_retrato(Pincel::Busto) else {
+            unreachable!()
+        };
+        let Objeto::Retrato(mut cabeza) = escena.pincel_retrato(Pincel::Cabeza) else {
+            unreachable!()
+        };
+        busto.variar_forma(1);
+        cabeza.variar_forma(2);
+        let cuello = busto.color_del_cuello();
+        let cara = cabeza.color_base();
+        escena.objetos.push(Objeto::Retrato(busto));
+        let solo_busto = escena.rasterizar();
+        for x in 13..=14 {
+            let celda = solo_busto.celda(x, 9);
+            assert_eq!(celda.glifo, '▄');
+            assert_eq!(celda.estilo, Estilo::nuevo(cuello.sombra(38), None));
+        }
+
+        escena.objetos.push(Objeto::Retrato(cabeza));
+        let retrato = escena.rasterizar();
+        for (x, fondo) in [
+            (11, None),
+            (12, Some(cuello)),
+            (13, Some(cuello.sombra(38))),
+            (14, Some(cuello.sombra(38))),
+            (15, None),
+        ] {
+            let celda = retrato.celda(x, 9);
+            assert_eq!(celda.glifo, '▀');
+            assert_eq!(celda.estilo, Estilo::nuevo(cara, fondo));
+        }
+    }
 
     #[test]
     fn la_sombra_gradua_las_tramas_y_preserva_los_glifos_comunes() {
