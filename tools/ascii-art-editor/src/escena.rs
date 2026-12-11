@@ -835,6 +835,23 @@ mod pruebas {
     use super::*;
 
     #[test]
+    fn el_bigote_alterna_entre_las_dos_mitades_de_la_celda() {
+        use crate::retrato::Rasgo;
+
+        let mut escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        escena.objetos.push(escena.pincel_retrato(Pincel::Cabeza));
+        let sin_bigote = escena.rasterizar().celda(15, 8);
+        for esperado in ['▄', '▀', sin_bigote.glifo] {
+            let Objeto::Retrato(cabeza) = &mut escena.objetos[0] else {
+                unreachable!();
+            };
+            cabeza.variar_vello(Rasgo::Bigote, 1);
+            assert_eq!(escena.rasterizar().celda(15, 8).glifo, esperado);
+            escena.validar().unwrap();
+        }
+    }
+
+    #[test]
     fn zahrim_tiene_cabeza_y_busto_editables_por_separado() {
         let mut escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
         let Objeto::Retrato(mut cabeza) = escena.pincel_retrato(Pincel::Cabeza) else {

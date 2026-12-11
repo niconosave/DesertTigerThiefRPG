@@ -20,6 +20,7 @@ const ROSTRO_MUJER: u8 = 2;
 const ROSTRO_ZAHRIM: u8 = 3;
 const BUSTO_MUJER: u8 = 1;
 const BUSTO_MALLA: u8 = 2;
+const BIGOTE_SUPERIOR: u8 = 3;
 const BUSTO_ZAHRIM: u8 = 3;
 const BUSTO_PIEL: u8 = 4;
 const ANCHO_BUSTO_ZAHRIM: u16 = 20;
@@ -194,8 +195,10 @@ impl Vello {
         *self == Self::default()
     }
 
-    fn valido(self) -> bool {
-        self.forma <= 2 && (-4..=4).contains(&self.ajuste.0) && (-4..=4).contains(&self.ajuste.1)
+    fn valido(self, max_forma: u8) -> bool {
+        self.forma <= max_forma
+            && (-4..=4).contains(&self.ajuste.0)
+            && (-4..=4).contains(&self.ajuste.1)
     }
 }
 
@@ -229,6 +232,10 @@ pub struct PiezaRetrato {
     desplazamiento_ojo: (i16, i16),
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color_pupila: Option<Rgb>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_bigote: Option<Rgb>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_barba: Option<Rgb>,
     pub color: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color_personalizado: Option<Rgb>,
@@ -271,6 +278,8 @@ impl PiezaRetrato {
             pupila: Pupila::default(),
             desplazamiento_ojo: (0, 0),
             color_pupila: None,
+            color_bigote: None,
+            color_barba: None,
             color: false,
             color_personalizado: None,
             color_cuello: None,
@@ -604,10 +613,18 @@ impl PiezaRetrato {
     }
 
     pub fn variar_vello(&mut self, rasgo: Rasgo, pasos: i32) {
-        let variantes = if rasgo == Rasgo::Bigote { 2 } else { 3 };
+        let formas = if rasgo == Rasgo::Bigote {
+            [0, 1, BIGOTE_SUPERIOR]
+        } else {
+            [0, 1, 2]
+        };
         let vello = self.vello_mut(rasgo);
-        vello.forma = (i32::from(vello.forma.min(variantes - 1)) + pasos)
-            .rem_euclid(i32::from(variantes)) as u8;
+        // Los bigotes antiguos con forma 2 se dibujaban como la forma inferior.
+        let indice = formas
+            .iter()
+            .position(|&forma| forma == vello.forma)
+            .unwrap_or(1);
+        vello.forma = formas[(indice as i32 + pasos).rem_euclid(formas.len() as i32) as usize];
     }
 
     fn vello_mut(&mut self, rasgo: Rasgo) -> &mut Vello {
@@ -627,8 +644,8 @@ impl PiezaRetrato {
             && [self.posicion_nariz, self.posicion_bigote]
                 .into_iter()
                 .all(|(x, y)| (-8..=8).contains(&x) && (-8..=8).contains(&y))
-            && self.bigote.valido()
-            && self.barba.valido()
+            && self.bigote.valido(BIGOTE_SUPERIOR)
+            && self.barba.valido(2)
     }
 
     pub fn medidas_forma(&self) -> (u16, u16) {
@@ -893,12 +910,35 @@ impl PiezaRetrato {
         (punta, extension)
     }
 
+    pub fn color_de_bigote(&self) -> Rgb {
+        self.color_bigote.unwrap_or(Rgb(63, 42, 32))
+    }
+
+    pub fn color_de_barba(&self) -> Rgb {
+        self.color_barba.unwrap_or(Rgb(63, 42, 32))
+    }
+
     fn dibujar_bigote(&self, lienzo: &mut Lienzo) {
         if self.bigote.forma == 0 {
             return;
         }
         let (ancho_cabeza, alto_cabeza, frente, boca) = self.ancla_rostro();
-        let (punta, extension) = Self::patron_bigote(self.bigote.ajuste);
+        let (mut punta, extension) = Self::patron_bigote(self.bigote.ajuste);
+        let superior = self.bigote.forma == BIGOTE_SUPERIOR;
+        let cuerpo = if superior {
+            let (largo, curva) = self.bigote.ajuste;
+            punta = match curva {
+                -4..=-2 => '▛',
+                -1 => '▘',
+                1 => '▌',
+                2..=4 => '▙',
+                _ if largo == -1 => '▝',
+                _ => '▀',
+            };
+            '▀'
+        } else {
+            '▄'
+        };
         let ancho = i32::from(extension) + 1;
         let (dx, dy) = self.desplazamiento_rasgo(Rasgo::Bigote);
         let fin_x = i32::from(self.x + (frente * self.ancho / ancho_cabeza).max(1)) + i32::from(dx);
@@ -911,14 +951,21 @@ impl PiezaRetrato {
             let glifo = if i == 0 && extension != 0 {
                 punta
             } else {
-                '▄'
+                cuerpo
             };
             lienzo.poner(
                 x,
                 y,
                 Celda {
                     glifo,
-                    estilo: Estilo::nuevo(Rgb(63, 42, 32), lienzo.color_debajo(x, y)),
+                    estilo: Estilo::nuevo(
+                        self.color_de_bigote(),
+                        if glifo == '▀' {
+                            lienzo.fondo_medio_bloque(x, y, glifo)
+                        } else {
+                            lienzo.color_debajo(x, y)
+                        },
+                    ),
                 },
             );
         }
@@ -950,7 +997,7 @@ impl PiezaRetrato {
         let limite_x = self.x + (frente * self.ancho / ancho_cabeza).max(1);
         let inicio_y = self.y + (fila * self.alto / alto_cabeza) as i16;
         let inicio_x = limite_x.saturating_sub(ancho);
-        let color = Rgb(63, 42, 32);
+        let color = self.color_de_barba();
         for dy in 0..alto {
             let margen = if vello.forma == 2 {
                 dy * ancho.saturating_sub(1) / alto

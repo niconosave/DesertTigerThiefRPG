@@ -34,7 +34,7 @@ impl Control {
         match self {
             Self::Forma => "Forma. Arrastrá la etiqueta para recorrer las variantes de la pieza.",
             Self::Nariz => "Nariz. Elegí el perfil o quitá la nariz.",
-            Self::Bigote => "Bigote. Poné o quitá el bigote.",
+            Self::Bigote => "Bigote. Alterná entre sin bigote, mitad inferior y mitad superior.",
             Self::Barba => "Barba. Elegí la forma de la barba o quitala.",
             Self::Ojos => "Ojos. Cambiá el glifo de la pupila.",
             Self::Malla => "Malla. Poné o quitá la cofia.",

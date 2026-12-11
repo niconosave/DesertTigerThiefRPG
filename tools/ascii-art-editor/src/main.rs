@@ -214,6 +214,7 @@ struct Editor {
     colores: bool,
     foco_color: bool,
     seleccion_color: Option<usize>,
+    pelo_color: Option<usize>,
     area_color: Rect,
     area_capas: Rect,
     etiquetas: [Option<Etiqueta>; MAX_ETIQUETAS],
@@ -270,6 +271,7 @@ impl Editor {
             colores: true,
             foco_color: false,
             seleccion_color: None,
+            pelo_color: None,
             area_color: Rect::ZERO,
             area_capas: Rect::ZERO,
             etiquetas: [None; MAX_ETIQUETAS],
@@ -529,16 +531,67 @@ impl Editor {
         }
     }
 
+    fn pelo_de_cabeza(&self) -> Option<usize> {
+        let Objeto::Retrato(cabeza) = self.escena.objetos.get(self.seleccion?)? else {
+            return None;
+        };
+        if cabeza.pincel != Pincel::Cabeza {
+            return None;
+        }
+        let cara = self.escena.objetos[self.seleccion?].limites();
+        self.escena
+            .objetos
+            .iter()
+            .enumerate()
+            .filter_map(|(i, objeto)| {
+                if !matches!(objeto, Objeto::Retrato(pieza) if pieza.pincel == Pincel::Pelo) {
+                    return None;
+                }
+                let pelo = objeto.limites();
+                let ancho = (cara.x + cara.ancho)
+                    .min(pelo.x + pelo.ancho)
+                    .saturating_sub(cara.x.max(pelo.x));
+                let alto =
+                    (cara.y + cara.alto as i16).min(pelo.y + pelo.alto as i16) - cara.y.max(pelo.y);
+                (ancho > 0 && alto > 0)
+                    .then_some((u32::from(ancho) * u32::from(alto.max(0) as u16), i))
+            })
+            .max()
+            .map(|(_, i)| i)
+    }
+
     fn actualizar_editor_color(&mut self) {
         self.seleccion_color = self.seleccion;
+        self.pelo_color = self.pelo_de_cabeza();
         self.dialogo_color = None;
         if let Some(Objeto::Retrato(pieza)) = self.seleccion.map(|i| &self.escena.objetos[i]) {
+            if pieza.pincel == Pincel::Cabeza {
+                let principal = if pieza.es_tigre() {
+                    if self.pelo_color.is_some() {
+                        "Pelaje"
+                    } else {
+                        "Pelo"
+                    }
+                } else {
+                    "Piel"
+                };
+                let mut canales = vec![
+                    (principal, pieza.color_base()),
+                    ("Ojos", pieza.color_de_pupila()),
+                    ("Bigote", pieza.color_de_bigote()),
+                    ("Barba", pieza.color_de_barba()),
+                ];
+                if let Some(i) = self.pelo_color
+                    && let Objeto::Retrato(pelo) = &self.escena.objetos[i]
+                {
+                    canales.push(("Pelo", pelo.color_base()));
+                }
+                self.dialogo_color = Some(DialogoColor::con_canales(canales));
+                return;
+            }
             let (principal, secundario) = match pieza.pincel {
                 Pincel::Busto => ("Ropa", Some(("Cuello", pieza.color_del_cuello()))),
-                Pincel::Cabeza if pieza.es_tigre() => {
-                    ("Pelo", Some(("Ojos", pieza.color_de_pupila())))
-                }
-                Pincel::Cabeza => ("Piel", Some(("Ojos", pieza.color_de_pupila()))),
+                Pincel::Cabeza => unreachable!(),
                 Pincel::Pelo => ("Pelo", None),
                 Pincel::Sombrero => ("Sombrero", None),
                 Pincel::Ojos => ("Pupila", None),
@@ -624,11 +677,17 @@ impl Editor {
         let Some(dialogo) = &mut self.dialogo_color else {
             return;
         };
-        let [base, secundario] = dialogo.tomar_cambios();
+        let [base, secundario, bigote, barba, pelo] = dialogo.tomar_cambios();
         self.editar(|objeto| {
             if let Objeto::Retrato(pieza) = objeto {
                 if let Some(color) = base {
                     pieza.color_personalizado = Some(color);
+                }
+                if bigote.is_some() {
+                    pieza.color_bigote = bigote;
+                }
+                if barba.is_some() {
+                    pieza.color_barba = barba;
                 }
                 if let Some(color) = secundario {
                     match pieza.pincel {
@@ -639,6 +698,12 @@ impl Editor {
                 }
             }
         });
+        if let Some(color) = pelo
+            && let Some(i) = self.pelo_color
+            && let Objeto::Retrato(pieza) = &mut self.escena.objetos[i]
+        {
+            pieza.color_personalizado = Some(color);
+        }
     }
 
     fn tecla_terminal(&mut self, tecla: KeyEvent) -> bool {
@@ -1375,7 +1440,9 @@ impl Editor {
     fn dibujar(&mut self, f: &mut Frame<'_>) {
         let area = f.area();
         self.pantalla = area;
-        if self.colores && self.seleccion_color != self.seleccion {
+        if self.colores
+            && (self.seleccion_color != self.seleccion || self.pelo_color != self.pelo_de_cabeza())
+        {
             self.actualizar_editor_color();
         }
         self.area_color = Rect::ZERO;
@@ -1896,6 +1963,39 @@ fn main() -> std::process::ExitCode {
 mod pruebas {
     use super::*;
     use ratatui::backend::TestBackend;
+
+    #[test]
+    fn el_panel_de_la_cabeza_colorea_el_vello_y_el_pelo_superpuesto() {
+        let mut editor = Editor::vacio().unwrap();
+        editor.agregar(editor.escena.pincel_retrato(Pincel::Cabeza));
+        editor.agregar(editor.escena.pincel_retrato(Pincel::Pelo));
+        editor.seleccion = Some(0);
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        assert_eq!(editor.pelo_color, Some(1));
+        let panel = editor.area_color;
+        for (canal, hex) in [(2, "#123456"), (3, "#234567"), (4, "#345678")] {
+            editor.mouse(event::MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: panel.x + 1 + canal * 3,
+                row: panel.y + 1,
+                modifiers: KeyModifiers::NONE,
+            });
+            for c in hex.chars() {
+                editor.tecla(KeyCode::Char(c));
+            }
+        }
+        let Objeto::Retrato(cabeza) = &editor.escena.objetos[0] else {
+            unreachable!()
+        };
+        let Objeto::Retrato(pelo) = &editor.escena.objetos[1] else {
+            unreachable!()
+        };
+        assert_eq!(cabeza.color_bigote, Rgb::leer("#123456"));
+        assert_eq!(cabeza.color_barba, Rgb::leer("#234567"));
+        assert_eq!(pelo.color_personalizado, Rgb::leer("#345678"));
+        assert_eq!(editor.seleccion, Some(0));
+    }
 
     #[test]
     fn la_ayuda_describe_el_gotero_sin_activarlo() {

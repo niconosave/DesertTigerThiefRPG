@@ -123,7 +123,7 @@ impl Distribucion {
             ancho.saturating_sub(2),
             alto.saturating_sub(2),
         );
-        let filas = (alto - 8).max(1);
+        let filas = alto.saturating_sub(8).max(1);
         let ancho_muestra = (interior.width / COLUMNAS).max(1);
         let objetivo = Rect::new(interior.x, interior.y, interior.width, 1);
         let paleta = Rect::new(
@@ -178,9 +178,8 @@ fn cuentagotas_en(area: Rect, pos: Position) -> Option<Cuentagotas> {
 }
 
 pub struct DialogoColor {
-    campos: [CampoColor; 2],
-    secundario: Option<&'static str>,
-    principal: &'static str,
+    campos: Vec<CampoColor>,
+    nombres: Vec<&'static str>,
     objetivo: usize,
     foco: Control,
     muestra: (u16, u16),
@@ -196,13 +195,18 @@ impl DialogoColor {
         base: Rgb,
         secundario: Option<(&'static str, Rgb)>,
     ) -> Self {
+        Self::con_canales(std::iter::once((principal, base)).chain(secundario))
+    }
+
+    pub fn con_canales(canales: impl IntoIterator<Item = (&'static str, Rgb)>) -> Self {
+        let (nombres, campos): (Vec<_>, Vec<_>) = canales
+            .into_iter()
+            .map(|(nombre, color)| (nombre, CampoColor::nuevo(color)))
+            .unzip();
+        let base = campos[0].color;
         Self {
-            campos: [
-                CampoColor::nuevo(base),
-                CampoColor::nuevo(secundario.map_or(base, |(_, color)| color)),
-            ],
-            secundario: secundario.map(|(nombre, _)| nombre),
-            principal,
+            campos,
+            nombres,
             objetivo: 0,
             foco: Control::Paleta,
             muestra: muestra_cercana(base),
@@ -258,7 +262,7 @@ impl DialogoColor {
             Cuentagotas::Fondo => aplicar(self, self.objetivo, estilo.fondo),
             Cuentagotas::Ambos => {
                 aplicar(self, 0, Some(estilo.frente));
-                if self.secundario.is_some() {
+                if self.campos.len() > 1 {
                     aplicar(self, 1, estilo.fondo);
                 }
                 true
@@ -298,8 +302,8 @@ impl DialogoColor {
             crate::tecla_direccion(tecla)
         };
         match tecla {
-            KeyCode::Char(' ') if self.secundario.is_some() => {
-                self.elegir_objetivo(1 - self.objetivo);
+            KeyCode::Char(' ') if self.campos.len() > 1 => {
+                self.elegir_objetivo((self.objetivo + 1) % self.campos.len());
             }
             KeyCode::Tab | KeyCode::BackTab => {
                 let i = Control::ORDEN
@@ -361,22 +365,29 @@ impl DialogoColor {
         self.campo().elegir(Rgb(r, g, b));
     }
 
-    pub fn tomar_cambios(&mut self) -> [Option<Rgb>; 2] {
-        let mut colores = [None; 2];
-        for (i, campo) in self
-            .campos
-            .iter_mut()
-            .take(1 + usize::from(self.secundario.is_some()))
-            .enumerate()
-        {
+    pub fn tomar_cambios(&mut self) -> [Option<Rgb>; 5] {
+        let mut colores = [None; 5];
+        for (campo, cambio) in self.campos.iter_mut().zip(&mut colores) {
             if let Some(color) = Rgb::leer(&campo.hex)
                 && color != campo.original
             {
-                colores[i] = Some(color);
+                *cambio = Some(color);
                 campo.original = color;
             }
         }
         colores
+    }
+
+    fn canales_compactos(&self) -> bool {
+        self.campos.len() > 2
+    }
+
+    fn rect_canal(i: usize, objetivo: Rect) -> Rect {
+        Rect::new(objetivo.x + i as u16 * 3, objetivo.y, 3, 1)
+    }
+
+    fn canal_en(&self, objetivo: Rect, pos: Position) -> Option<usize> {
+        (0..self.campos.len()).find(|&i| Self::rect_canal(i, objetivo).contains(pos))
     }
 
     fn fila_inicial(&self, visibles: u16) -> u16 {
@@ -407,7 +418,21 @@ impl DialogoColor {
         } else if d.sliders.contains(pos) {
             "Deslizadores RGB. Arrastrá para ajustar rojo, verde o azul."
         } else if d.objetivo.contains(pos) {
-            "Canal de color. Elegí qué parte vas a colorear."
+            if self.canales_compactos() {
+                self.canal_en(d.objetivo, pos).map_or(
+                    "El texto indica qué canal de color está activo.",
+                    |i| match self.nombres[i] {
+                        "Piel" => "Piel. Cambia el color de la cara.",
+                        "Pelaje" => "Pelaje. Cambia el color del pelaje de la cara.",
+                        "Ojos" => "Ojos. Cambia el color de la pupila.",
+                        "Bigote" => "Bigote. Cambia el color del bigote.",
+                        "Barba" => "Barba. Cambia el color de la barba.",
+                        _ => "Pelo. Cambia el color del pelo.",
+                    },
+                )
+            } else {
+                "Canal de color. Elegí qué parte vas a colorear."
+            }
         } else if self.retoque
             && pos.y == d.area.y
             && (8..=18).contains(&pos.x.saturating_sub(d.area.x))
@@ -443,7 +468,11 @@ impl DialogoColor {
                     self.elegir_objetivo(1);
                     self.campos[1].elegido = true;
                     self.campos[1].transparente = true;
-                } else if d.objetivo.contains(pos) && self.secundario.is_some() {
+                } else if d.objetivo.contains(pos) && self.canales_compactos() {
+                    if let Some(i) = self.canal_en(d.objetivo, pos) {
+                        self.elegir_objetivo(i);
+                    }
+                } else if d.objetivo.contains(pos) && self.campos.len() > 1 {
                     let x = pos.x - d.objetivo.x;
                     if self.retoque && (17..=19).contains(&x) {
                         for campo in &mut self.campos {
@@ -539,23 +568,44 @@ impl DialogoColor {
             Rect::new(d.area.x + 1, d.area.bottom() - 1, d.area.width - 2, 1),
         );
         let campo = &self.campos[self.objetivo];
-        let objetivo = if let Some(secundario) = self.secundario {
-            Line::from(vec![
-                Span::styled(
-                    format!("[{:4}] ", self.principal),
-                    estilo_foco(self.objetivo == 0),
+        if self.canales_compactos() {
+            let iconos = ["[◐]", "[◉]", "[⌢]", "[▼]", "[≋]"];
+            for (i, icono) in iconos.into_iter().take(self.nombres.len()).enumerate() {
+                f.render_widget(
+                    Paragraph::new(icono).style(estilo_foco(self.objetivo == i)),
+                    Self::rect_canal(i, d.objetivo),
+                );
+            }
+            let ancho_botones = self.nombres.len() as u16 * 3;
+            f.render_widget(
+                Paragraph::new(format!(" {}", self.nombres[self.objetivo]))
+                    .style(Style::default().fg(Color::LightBlue)),
+                Rect::new(
+                    d.objetivo.x + ancho_botones,
+                    d.objetivo.y,
+                    d.objetivo.width - ancho_botones,
+                    1,
                 ),
-                Span::styled(format!(" [{secundario}]"), estilo_foco(self.objetivo == 1)),
-                Span::raw(if self.retoque {
-                    " [−]"
-                } else {
-                    "  Espacio cambia"
-                }),
-            ])
+            );
         } else {
-            Line::raw(format!("{} · flechas o clic", self.principal))
-        };
-        f.render_widget(Paragraph::new(objetivo), d.objetivo);
+            let objetivo = if let Some(secundario) = self.nombres.get(1) {
+                Line::from(vec![
+                    Span::styled(
+                        format!("[{:4}] ", self.nombres[0]),
+                        estilo_foco(self.objetivo == 0),
+                    ),
+                    Span::styled(format!(" [{secundario}]"), estilo_foco(self.objetivo == 1)),
+                    Span::raw(if self.retoque {
+                        " [−]"
+                    } else {
+                        "  Espacio cambia"
+                    }),
+                ])
+            } else {
+                Line::raw(format!("{} · flechas o clic", self.nombres[0]))
+            };
+            f.render_widget(Paragraph::new(objetivo), d.objetivo);
+        }
 
         let primera = self.fila_inicial(d.paleta.height);
         for fila in 0..d.paleta.height {

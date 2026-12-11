@@ -30,7 +30,7 @@ Para componer un busto de perfil, colocá **Busto** con **3** y **Cabeza** con *
 | **Nariz** | Hacé clic o arrastrá la etiqueta para recorrer los perfiles de partida y **Sin dibujo**. |
 | **Arrastrar +** | El tirador amarillo junto a **Nariz** selecciona un glifo según la coordenada. En la nariz corta, bajar un paso cambia `▀` a `🭏`. Desde ahí, un paso a la derecha elige `█`. |
 | **Arrastrar ↔** | Mueve la nariz o el bigote en ambos ejes. |
-| **Bigote / Barba** | La etiqueta **Bigote** lo pone o lo quita. Arrastrá su **+** hacia la izquierda para alargar la punta y hacia arriba o abajo para curvarla. La etiqueta **Barba** alterna entre dos estilos y la opción sin barba. Su **+** cambia el ancho y el alto. |
+| **Bigote / Barba** | La etiqueta **Bigote** alterna entre sin bigote, mitad inferior y mitad superior. Arrastrá su **+** hacia la izquierda para alargar la punta y hacia arriba o abajo para curvarla. La etiqueta **Barba** alterna entre dos estilos y la opción sin barba. Su **+** cambia el ancho y el alto. |
 | **Arrastrar Ojos** | Cambia el carácter de la pupila. Arrastrá el **+** de **Ojos** para mover el ojo dentro de la cara. El ojo conserva sus dos caracteres al redimensionar la cabeza. |
 | **Clic en Malla** | Pone o quita la cofia de la cabeza humana seleccionada. Podés poner el pelo en una capa superior para cubrirla. |
 | **B** | Alterna entre los dos colores predefinidos de la pieza y reemplaza su color personalizado. En la casa cambia el material del techo. |
@@ -179,3 +179,12 @@ Al iniciar sin indicar un archivo, el editor abre un lienzo vacío. Para abrir
 un proyecto existente, pasá su ruta como argumento. En el campo **Nombre**
 podés mover el cursor con las flechas o hacer clic donde querés editar. Si
 omitís la extensión, se completa según el destino del archivo.
+
+
+Al seleccionar una cabeza, el panel de color ofrece los canales de ojos,
+bigote y barba, además de piel o pelaje. Si hay un peinado superpuesto a
+la cabeza, también muestra **Pelo** para editar el color de esa pieza.
+
+
+Los canales de color de la cabeza aparecen como iconos. El nombre de la
+parte activa se muestra al lado de los botones.
