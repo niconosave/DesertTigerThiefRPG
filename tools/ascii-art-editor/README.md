@@ -42,13 +42,13 @@ Para componer un busto de perfil, colocá **Busto** con **3** y **Cabeza** con *
 | **Q / Supr** | Elimina la pieza seleccionada. |
 | **G** | Guarda el proyecto editable con sus medidas, piezas, variantes y orden. |
 | **E** | Exporta el dibujo actual como fragmento RON, junto al proyecto. |
-| **Esc** | Sale. Si hay cambios sin guardar, pide confirmación. |
+| **Esc** | Sale. Pide confirmación si hay cambios sin guardar o un historial de edición. |
 
 La lista muestra el **Puntero** en cian, los pinceles que modifican piezas en amarillo y los que las crean en verde.
 
 Asigná **Puntero** a una ranura para seleccionar piezas con un clic o deseleccionar
-con un clic en un espacio vacío. La pieza seleccionada muestra los tiradores de tamaño
-y sus controles de edición. Podés reservar otra ranura para **PincelColor**
+con un clic en un espacio vacío. Podés arrastrar la pieza seleccionada para moverla
+y usar sus tiradores de tamaño y controles de edición. Podés reservar otra ranura para **PincelColor**
 y alternar entre los dos con las teclas numéricas.
 
 Elegí **PincelColor** en la lista de pinceles para pintar sobre una pieza. Seleccionala con
@@ -60,10 +60,19 @@ Los retoques se guardan con la pieza, acompañan su tamaño y aparecen en la
 exportación. Cada trazo se puede deshacer de una vez.
 
 **PincelGlifo** cambia los glifos de una pieza. Elegí un símbolo en **Unicode**
-o **ASCII** y pintá con clic izquierdo. La rueda recorre el catálogo. En **Color**
+o **ASCII** y pintá con clic izquierdo. La rueda recorre el catálogo. **␠** inserta
+un espacio, que podés combinar con un fondo de color. Los dingbats están al final
+de Unicode en rojo y su apariencia depende de la fuente de la terminal. En **Color**
 podés preparar también un color de glifo con clic izquierdo y de fondo con clic
 derecho. El botón **[−]** limpia los colores del pincel para seguir pintando
-solo caracteres. Un clic derecho sobre el lienzo restaura el carácter de base.
+solo caracteres. Para pintar un espacio transparente, seleccioná **␠** y luego
+**Sin fondo** en la pestaña **Color**. Un clic derecho sobre el lienzo restaura
+el carácter de base.
+
+**PincelArrastre** copia el color de glifo y fondo visibles en el primer clic
+sobre el lienzo. Mantené apretado el botón izquierdo y arrastrá para pintar
+esos colores sobre la pieza seleccionada. El origen puede estar en otra pieza
+o en una capa superior. El botón derecho borra retoques de color.
 
 El proyecto guarda los glifos retocados en `caracteres` y los colores en
 `retoques`. Ambas capas usan las coordenadas originales de la pieza y se

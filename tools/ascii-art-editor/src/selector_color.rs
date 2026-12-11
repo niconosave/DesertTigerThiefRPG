@@ -58,6 +58,7 @@ struct CampoColor {
     color: Rgb,
     hex: String,
     elegido: bool,
+    transparente: bool,
 }
 
 impl CampoColor {
@@ -67,12 +68,14 @@ impl CampoColor {
             color,
             hex: color.hex(),
             elegido: false,
+            transparente: false,
         }
     }
 
     fn elegir(&mut self, color: Rgb) {
         self.color = color;
         self.elegido = true;
+        self.transparente = false;
         self.hex = color.hex();
     }
 }
@@ -192,7 +195,9 @@ impl DialogoColor {
     pub fn tinta(&self) -> Tinta {
         Tinta {
             frente: self.campos[0].elegido.then_some(self.campos[0].color),
-            fondo: self.campos[1].elegido.then_some(self.campos[1].color),
+            fondo: (self.campos[1].elegido && !self.campos[1].transparente)
+                .then_some(self.campos[1].color),
+            sin_fondo: self.campos[1].elegido && self.campos[1].transparente,
         }
     }
 
@@ -269,6 +274,7 @@ impl DialogoColor {
                     if let Some(color) = Rgb::leer(&campo.hex) {
                         campo.color = color;
                         campo.elegido = true;
+                        campo.transparente = false;
                     }
                 }
             }
@@ -324,7 +330,15 @@ impl DialogoColor {
                 if self.retoque || boton == MouseButton::Left =>
             {
                 self.arrastre = None;
-                if d.objetivo.contains(pos) && self.secundario.is_some() {
+                if self.retoque
+                    && pos.y == d.area.y
+                    && (8..=18).contains(&(pos.x.saturating_sub(d.area.x)))
+                    && d.area.contains(pos)
+                {
+                    self.elegir_objetivo(1);
+                    self.campos[1].elegido = true;
+                    self.campos[1].transparente = true;
+                } else if d.objetivo.contains(pos) && self.secundario.is_some() {
                     let x = pos.x - d.objetivo.x;
                     if self.retoque && (17..=19).contains(&x) {
                         for campo in &mut self.campos {
@@ -388,16 +402,21 @@ impl DialogoColor {
     pub fn dibujar(&self, f: &mut Frame<'_>, panel: Rect, estado: &str) {
         let d = Distribucion::nueva(panel);
         f.render_widget(Clear, d.area);
-        f.render_widget(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(if self.retoque {
-                    " PincelColor "
-                } else {
-                    " Color "
-                }),
-            d.area,
-        );
+        let titulo = if self.retoque {
+            let estilo = if self.tinta().sin_fondo {
+                Style::default().fg(Color::Black).bg(Color::LightBlue)
+            } else {
+                Style::default().fg(Color::LightBlue)
+            };
+            Line::from(vec![
+                Span::raw(" Color "),
+                Span::styled("[Sin fondo]", estilo),
+                Span::raw(" "),
+            ])
+        } else {
+            Line::raw(" Color ")
+        };
+        f.render_widget(Block::default().borders(Borders::ALL).title(titulo), d.area);
         let campo = &self.campos[self.objetivo];
         let objetivo = if let Some(secundario) = self.secundario {
             Line::from(vec![

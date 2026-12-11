@@ -8,6 +8,8 @@ use ratatui::{
     widgets::Paragraph,
 };
 
+const DINGBATS: std::ops::RangeInclusive<u32> = 0x2700..=0x27bf;
+
 const PESTANAS: [(Pestana, &str); 3] = [
     (Pestana::Unicode, " Unicode "),
     (Pestana::Ascii, " ASCII "),
@@ -32,7 +34,7 @@ pub struct SelectorCaracter {
 
 impl Default for SelectorCaracter {
     fn default() -> Self {
-        let unicode = [
+        let bloques = [
             0x2580..=0x259f,   // Bloques y tramas
             0x2500..=0x257f,   // Líneas y marcos
             0x1fb00..=0x1fb92, // Símbolos de terminales antiguos
@@ -44,13 +46,16 @@ impl Default for SelectorCaracter {
         ]
         .into_iter()
         .flatten()
-        .filter_map(char::from_u32)
-        .filter(|&c| caracter_editable(c))
-        .collect();
+        .filter_map(char::from_u32);
+        let unicode = std::iter::once(' ')
+            .chain(bloques)
+            .chain(DINGBATS.filter_map(char::from_u32))
+            .filter(|&c| caracter_editable(c))
+            .collect();
         Self {
             pestana: Pestana::Unicode,
             unicode,
-            ascii: ('!'..='~').collect(),
+            ascii: (' '..='~').collect(),
             inicio: 0,
             elegido: None,
         }
@@ -179,18 +184,41 @@ impl SelectorCaracter {
             let x = area.x + (i % columnas) as u16 * 2;
             let y = area.y + 1 + (i / columnas) as u16;
             let celda = &mut f.buffer_mut()[(x, y)];
-            celda.set_char(c);
+            let es_dingbat = DINGBATS.contains(&u32::from(c));
+            let color = if es_dingbat {
+                Color::LightRed
+            } else {
+                Color::LightYellow
+            };
+            celda.set_char(if c == ' ' { '␠' } else { c });
             if self.elegido == Some(c) {
-                celda.set_fg(Color::Black).set_bg(Color::LightYellow);
+                celda.set_fg(Color::Black).set_bg(color);
+            } else if es_dingbat {
+                celda.set_fg(color);
+            } else if c == ' ' {
+                celda.set_fg(Color::DarkGray);
             }
         }
         let pie = area.bottom() - 1;
         let estado = self.elegido.map_or_else(
             || "Elegí un carácter".to_owned(),
-            |c| format!("{c}  U+{:04X}", u32::from(c)),
+            |c| match c {
+                ' ' => "Espacio  U+0020".to_owned(),
+                c if DINGBATS.contains(&u32::from(c)) => format!("{c}  Ver ancho y fuente"),
+                c => format!("{c}  U+{:04X}", u32::from(c)),
+            },
         );
         f.render_widget(
-            Paragraph::new(estado),
+            Paragraph::new(estado).style(
+                if self
+                    .elegido
+                    .is_some_and(|c| DINGBATS.contains(&u32::from(c)))
+                {
+                    Style::default().fg(Color::LightRed)
+                } else {
+                    Style::default()
+                },
+            ),
             Rect::new(area.x, pie, area.width.saturating_sub(4), 1),
         );
         if maximo > 0 {
@@ -206,6 +234,28 @@ impl SelectorCaracter {
             } else {
                 Color::DarkGray
             });
+        }
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn el_espacio_va_primero_y_los_dingbats_al_final() {
+        let selector = SelectorCaracter::default();
+        assert_eq!(selector.unicode.first(), Some(&' '));
+        assert_eq!(selector.ascii.first(), Some(&' '));
+        let comienzo = selector
+            .unicode
+            .iter()
+            .position(|&c| DINGBATS.contains(&u32::from(c)))
+            .unwrap();
+        let dingbats = &selector.unicode[comienzo..];
+        assert!(dingbats.iter().all(|&c| DINGBATS.contains(&u32::from(c))));
+        for simbolo in ['✪', '✧', '✦'] {
+            assert!(dingbats.contains(&simbolo));
         }
     }
 }

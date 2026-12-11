@@ -33,13 +33,16 @@ pub enum Ventanas {
 pub struct Tinta {
     pub frente: Option<Rgb>,
     pub fondo: Option<Rgb>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sin_fondo: bool,
 }
 
 pub type Retoques = BTreeMap<(i16, i16), Tinta>;
 pub type Caracteres = BTreeMap<(i16, i16), char>;
 
 pub fn caracter_editable(glifo: char) -> bool {
-    !glifo.is_whitespace() && unicode_width::UnicodeWidthChar::width(glifo) == Some(1)
+    glifo == ' '
+        || !glifo.is_whitespace() && unicode_width::UnicodeWidthChar::width(glifo) == Some(1)
 }
 
 pub fn celda_original(posicion: i16, medida: u16, original: u16) -> i16 {
@@ -202,9 +205,9 @@ impl Objeto {
             self.dibujar_base(lienzo);
             return;
         }
-        lienzo.trazo = Some(BTreeSet::new());
+        lienzo.trazo = Some(BTreeMap::new());
         self.dibujar_base(lienzo);
-        for (x, y) in lienzo.trazo.take().unwrap_or_default() {
+        for ((x, y), debajo) in lienzo.trazo.take().unwrap_or_default() {
             let original = self.celda_original(x, y);
             let celda =
                 &mut lienzo.celdas[usize::from(y) * usize::from(lienzo.ancho) + usize::from(x)];
@@ -215,9 +218,14 @@ impl Objeto {
                 if let Some(frente) = tinta.frente {
                     celda.estilo.frente = frente;
                 }
-                if let Some(fondo) = tinta.fondo {
+                if tinta.sin_fondo {
+                    celda.estilo.fondo = None;
+                } else if let Some(fondo) = tinta.fondo {
                     celda.estilo.fondo = Some(fondo);
                 }
+            }
+            if celda.glifo == ' ' && celda.estilo.fondo.is_none() {
+                *celda = debajo;
             }
         }
     }
@@ -231,9 +239,9 @@ impl Objeto {
 
     pub fn celdas_dibujadas(&self, ancho: u16, alto: u16) -> BTreeSet<(u16, u16)> {
         let mut lienzo = Lienzo::nuevo(ancho, alto);
-        lienzo.trazo = Some(BTreeSet::new());
+        lienzo.trazo = Some(BTreeMap::new());
         self.dibujar_base(&mut lienzo);
-        lienzo.trazo.unwrap_or_default()
+        lienzo.trazo.unwrap_or_default().into_keys().collect()
     }
 
     fn celda_original(&self, x: u16, y: u16) -> (i16, i16) {
@@ -255,7 +263,10 @@ impl Objeto {
         let celda = self.celda_original(x, y);
         let anterior = self.retoques_mut().entry(celda).or_default();
         anterior.frente = tinta.frente.or(anterior.frente);
-        anterior.fondo = tinta.fondo.or(anterior.fondo);
+        if tinta.sin_fondo || tinta.fondo.is_some() {
+            anterior.sin_fondo = tinta.sin_fondo;
+            anterior.fondo = tinta.fondo;
+        }
     }
 
     pub fn borrar_retoque(&mut self, x: u16, y: u16) {
@@ -545,8 +556,14 @@ impl Escena {
                 estilos.push('\n');
             }
             for c in fila {
-                arte.push(c.glifo);
-                let clave = match claves.entry(c.estilo) {
+                // El juego trata el espacio como transparente. Un bloque del color
+                // del fondo conserva la celda sólida que se ve en el editor.
+                let (glifo, estilo) = match (c.glifo, c.estilo.fondo) {
+                    (' ', Some(fondo)) => ('█', Estilo::nuevo(fondo, Some(fondo))),
+                    _ => (c.glifo, c.estilo),
+                };
+                arte.push(glifo);
+                let clave = match claves.entry(estilo) {
                     std::collections::btree_map::Entry::Occupied(entrada) => *entrada.get(),
                     std::collections::btree_map::Entry::Vacant(entrada) => {
                         let clave = codigos
@@ -555,8 +572,8 @@ impl Escena {
                         paleta.insert(
                             clave,
                             EstiloExportado {
-                                frente: c.estilo.frente.hex(),
-                                fondo: c.estilo.fondo.map(Rgb::hex),
+                                frente: estilo.frente.hex(),
+                                fondo: estilo.fondo.map(Rgb::hex),
                             },
                         );
                         *entrada.insert(clave)
@@ -589,7 +606,7 @@ pub struct Celda {
 pub struct Lienzo {
     ancho: u16,
     celdas: Vec<Celda>,
-    trazo: Option<BTreeSet<(u16, u16)>>,
+    trazo: Option<BTreeMap<(u16, u16), Celda>>,
 }
 impl Lienzo {
     fn nuevo(ancho: u16, alto: u16) -> Self {
@@ -615,10 +632,10 @@ impl Lienzo {
         if x < self.ancho
             && let Some(destino) = self.celdas.get_mut(usize::from(y) * ancho + usize::from(x))
         {
-            *destino = celda;
             if let Some(trazo) = &mut self.trazo {
-                trazo.insert((x, y));
+                trazo.entry((x, y)).or_insert(*destino);
             }
+            *destino = celda;
         }
     }
     pub fn color_debajo(&self, x: u16, y: u16) -> Option<Rgb> {
@@ -725,11 +742,44 @@ mod pruebas {
 
         let mut escena = Escena::default();
         escena.objetos.push(Objeto::Casa(Casa::nueva(7, 3)));
+        let (x, y) = (15, 3);
+        escena.objetos[0].retocar_caracter(x, y, Some(' '));
+        let color = Rgb(12, 34, 56);
+        escena.objetos[0].pintar(
+            x,
+            y,
+            Tinta {
+                frente: None,
+                fondo: Some(color),
+                ..Tinta::default()
+            },
+        );
+        let raster = escena.rasterizar();
+        assert_eq!(raster.celda(x, y).glifo, ' ');
+        assert_eq!(raster.celda(x, y).estilo.fondo, Some(color));
         let salida = format!("({})", escena.fragmento_arte().unwrap());
         let dto: Fragmento = ron::from_str(&salida).unwrap();
         let arte = dto.arte.unwrap();
         let estilos = arte.base.estilos.unwrap();
         assert_eq!(arte.base.arte.lines().count(), usize::from(escena.alto));
+        assert_eq!(
+            arte.base
+                .arte
+                .lines()
+                .nth(usize::from(y))
+                .unwrap()
+                .chars()
+                .nth(usize::from(x)),
+            Some('█')
+        );
+        let clave = estilos
+            .lines()
+            .nth(usize::from(y))
+            .unwrap()
+            .chars()
+            .nth(usize::from(x))
+            .unwrap();
+        assert_eq!(arte.paleta[&clave].frente, color.hex());
         assert_eq!(estilos.lines().count(), usize::from(escena.alto));
         for (fila, claves) in arte.base.arte.lines().zip(estilos.lines()) {
             assert_eq!(fila.chars().count(), usize::from(escena.ancho));
