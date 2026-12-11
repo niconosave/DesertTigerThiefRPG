@@ -1,0 +1,463 @@
+use crate::color::Rgb;
+use crossterm::event::{KeyCode, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::{
+    Frame,
+    layout::{Position, Rect},
+    style::{Color, Style},
+    text::{Line, Span},
+    widgets::{Block, Borders, Clear, Paragraph},
+};
+
+const COLUMNAS: u16 = 16;
+const FILAS: u16 = 8;
+
+const TONOS: [Rgb; 16] = [
+    Rgb(255, 51, 51),
+    Rgb(255, 119, 51),
+    Rgb(255, 187, 51),
+    Rgb(255, 255, 51),
+    Rgb(153, 221, 51),
+    Rgb(51, 204, 77),
+    Rgb(34, 204, 153),
+    Rgb(51, 195, 255),
+    Rgb(51, 119, 255),
+    Rgb(119, 68, 238),
+    Rgb(204, 68, 238),
+    Rgb(238, 68, 136),
+    Rgb(172, 119, 78),
+    Rgb(158, 143, 112),
+    Rgb(118, 139, 154),
+    Rgb(153, 153, 153),
+];
+
+fn muestra(x: u16, y: u16) -> Rgb {
+    let base = TONOS[usize::from(x)];
+    if x == COLUMNAS - 1 {
+        let gris = (y * 255 / (FILAS - 1)) as u8;
+        Rgb(gris, gris, gris)
+    } else if y < 4 {
+        base.sombra((4 - y) * 19)
+    } else {
+        base.luz((y - 4) * 22)
+    }
+}
+
+fn muestra_cercana(Rgb(r, g, b): Rgb) -> (u16, u16) {
+    let distancia = |a, b| (i32::from(a) - i32::from(b)).pow(2);
+    (0..FILAS)
+        .flat_map(|y| (0..COLUMNAS).map(move |x| (x, y)))
+        .min_by_key(|&(x, y)| {
+            let Rgb(rojo, verde, azul) = muestra(x, y);
+            distancia(r, rojo) + distancia(g, verde) + distancia(b, azul)
+        })
+        .unwrap_or((0, 0))
+}
+
+struct CampoColor {
+    original: Rgb,
+    color: Rgb,
+    hex: String,
+}
+
+impl CampoColor {
+    fn nuevo(color: Rgb) -> Self {
+        Self {
+            original: color,
+            color,
+            hex: color.hex(),
+        }
+    }
+
+    fn elegir(&mut self, color: Rgb) {
+        self.color = color;
+        self.hex = color.hex();
+    }
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Control {
+    Paleta,
+    Canal(usize),
+    Hex,
+}
+
+impl Control {
+    const ORDEN: [Self; 5] = [
+        Self::Paleta,
+        Self::Canal(0),
+        Self::Canal(1),
+        Self::Canal(2),
+        Self::Hex,
+    ];
+}
+
+struct Distribucion {
+    area: Rect,
+    objetivo: Rect,
+    paleta: Rect,
+    ancho_muestra: u16,
+    sliders: Rect,
+    hex: Rect,
+    pie: Rect,
+}
+
+impl Distribucion {
+    fn nueva(pantalla: Rect) -> Self {
+        let ancho = pantalla.width.min(58);
+        let alto = pantalla.height.min(FILAS + 8);
+        let area = Rect::new(
+            pantalla.x + (pantalla.width - ancho) / 2,
+            pantalla.y + (pantalla.height - alto) / 2,
+            ancho,
+            alto,
+        );
+        let interior = Rect::new(
+            area.x + 1,
+            area.y + 1,
+            ancho.saturating_sub(2),
+            alto.saturating_sub(2),
+        );
+        let filas = (alto - 8).max(1);
+        let ancho_muestra = (interior.width / COLUMNAS).max(1);
+        let objetivo = Rect::new(interior.x, interior.y, interior.width, 1);
+        let paleta = Rect::new(
+            interior.x,
+            objetivo.bottom(),
+            ancho_muestra * COLUMNAS,
+            filas,
+        );
+        let sliders = Rect::new(interior.x + 7, paleta.bottom(), interior.width - 7, 3);
+        let hex = Rect::new(interior.x, sliders.bottom(), interior.width, 1);
+        let pie = Rect::new(
+            interior.x,
+            hex.bottom(),
+            interior.width,
+            u16::from(alto >= 9),
+        );
+        Self {
+            area,
+            objetivo,
+            paleta,
+            ancho_muestra,
+            sliders,
+            hex,
+            pie,
+        }
+    }
+}
+
+pub struct DialogoColor {
+    campos: [CampoColor; 2],
+    secundario: Option<&'static str>,
+    principal: &'static str,
+    objetivo: usize,
+    foco: Control,
+    muestra: (u16, u16),
+    reemplazar_hex: bool,
+    arrastre: Option<usize>,
+}
+
+impl DialogoColor {
+    pub fn nuevo(
+        principal: &'static str,
+        base: Rgb,
+        secundario: Option<(&'static str, Rgb)>,
+    ) -> Self {
+        Self {
+            campos: [
+                CampoColor::nuevo(base),
+                CampoColor::nuevo(secundario.map_or(base, |(_, color)| color)),
+            ],
+            secundario: secundario.map(|(nombre, _)| nombre),
+            principal,
+            objetivo: 0,
+            foco: Control::Paleta,
+            muestra: muestra_cercana(base),
+            reemplazar_hex: true,
+            arrastre: None,
+        }
+    }
+
+    fn campo(&mut self) -> &mut CampoColor {
+        &mut self.campos[self.objetivo]
+    }
+
+    fn elegir_objetivo(&mut self, objetivo: usize) {
+        self.objetivo = objetivo;
+        self.muestra = muestra_cercana(self.campo().color);
+        self.reemplazar_hex = true;
+    }
+
+    fn enfocar(&mut self, control: Control) {
+        self.foco = control;
+        if control == Control::Paleta {
+            self.muestra = muestra_cercana(self.campo().color);
+        }
+        self.reemplazar_hex = true;
+    }
+
+    fn elegir_muestra(&mut self, x: u16, y: u16) {
+        self.muestra = (x, y);
+        self.campo().elegir(muestra(x, y));
+    }
+
+    pub fn editar(&mut self, tecla: KeyCode) {
+        match tecla {
+            KeyCode::Char(' ') if self.secundario.is_some() => {
+                self.elegir_objetivo(1 - self.objetivo);
+            }
+            KeyCode::Tab | KeyCode::BackTab => {
+                let i = Control::ORDEN
+                    .iter()
+                    .position(|&c| c == self.foco)
+                    .unwrap_or(0);
+                let salto = if tecla == KeyCode::Tab {
+                    1
+                } else {
+                    Control::ORDEN.len() - 1
+                };
+                self.enfocar(Control::ORDEN[(i + salto) % Control::ORDEN.len()]);
+            }
+            KeyCode::Left | KeyCode::Right | KeyCode::Up | KeyCode::Down => {
+                let dx = i16::from(tecla == KeyCode::Right) - i16::from(tecla == KeyCode::Left);
+                let dy = i16::from(tecla == KeyCode::Down) - i16::from(tecla == KeyCode::Up);
+                match self.foco {
+                    Control::Paleta => self.elegir_muestra(
+                        self.muestra.0.saturating_add_signed(dx).min(COLUMNAS - 1),
+                        self.muestra.1.saturating_add_signed(dy).min(FILAS - 1),
+                    ),
+                    Control::Canal(canal) => {
+                        let paso = if dx != 0 { dx } else { -dy * 16 };
+                        self.cambiar_canal(canal, |v| (i16::from(v) + paso).clamp(0, 255) as u8);
+                    }
+                    Control::Hex => {}
+                }
+            }
+            KeyCode::Char(c) if c.is_ascii_hexdigit() || c == '#' => {
+                if self.foco != Control::Hex {
+                    self.enfocar(Control::Hex);
+                }
+                if std::mem::take(&mut self.reemplazar_hex) {
+                    self.campo().hex.clear();
+                }
+                let campo = self.campo();
+                if campo.hex.len() < 7 {
+                    campo.hex.push(c);
+                    if let Some(color) = Rgb::leer(&campo.hex) {
+                        campo.color = color;
+                    }
+                }
+            }
+            KeyCode::Backspace if self.foco == Control::Hex => {
+                self.reemplazar_hex = false;
+                self.campo().hex.pop();
+            }
+            _ => {}
+        }
+    }
+
+    fn cambiar_canal(&mut self, canal: usize, valor: impl FnOnce(u8) -> u8) {
+        let Rgb(r, g, b) = self.campo().color;
+        let mut canales = [r, g, b];
+        canales[canal] = valor(canales[canal]);
+        let [r, g, b] = canales;
+        self.campo().elegir(Rgb(r, g, b));
+    }
+
+    pub fn colores(&self) -> Result<[Option<Rgb>; 2], &'static str> {
+        let mut colores = [None; 2];
+        for (i, campo) in self
+            .campos
+            .iter()
+            .take(1 + usize::from(self.secundario.is_some()))
+            .enumerate()
+        {
+            let color = Rgb::leer(&campo.hex).ok_or("Ingresá seis dígitos hexadecimales.")?;
+            colores[i] = (color != campo.original).then_some(color);
+        }
+        Ok(colores)
+    }
+
+    fn fila_inicial(&self, visibles: u16) -> u16 {
+        self.muestra
+            .1
+            .saturating_sub(visibles / 2)
+            .min(FILAS - visibles)
+    }
+
+    pub fn mouse(&mut self, evento: MouseEvent, pantalla: Rect) -> Option<KeyCode> {
+        if pantalla.width < 24 || pantalla.height < 8 {
+            return None;
+        }
+        let d = Distribucion::nueva(pantalla);
+        let pos = Position::new(evento.column, evento.row);
+        match evento.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                self.arrastre = None;
+                if d.objetivo.contains(pos) && self.secundario.is_some() {
+                    let x = pos.x - d.objetivo.x;
+                    if x < 7 {
+                        self.elegir_objetivo(0);
+                    } else if x < 16 {
+                        self.elegir_objetivo(1);
+                    }
+                } else if d.paleta.contains(pos) {
+                    let x = (pos.x - d.paleta.x) / d.ancho_muestra;
+                    let y = self.fila_inicial(d.paleta.height) + pos.y - d.paleta.y;
+                    self.enfocar(Control::Paleta);
+                    self.elegir_muestra(x, y);
+                } else if d.sliders.contains(pos) {
+                    let canal = usize::from(pos.y - d.sliders.y);
+                    self.enfocar(Control::Canal(canal));
+                    self.arrastre = Some(canal);
+                    self.mover_slider(canal, pos.x, d.sliders);
+                } else if d.hex.contains(pos) {
+                    self.enfocar(Control::Hex);
+                } else if d.pie.contains(pos) {
+                    match pos.x - d.pie.x {
+                        0..=8 => return Some(KeyCode::Enter),
+                        10..=14 => return Some(KeyCode::Esc),
+                        _ => {}
+                    }
+                }
+            }
+            MouseEventKind::Drag(MouseButton::Left) => {
+                if let Some(canal) = self.arrastre {
+                    self.mover_slider(canal, pos.x, d.sliders);
+                }
+            }
+            MouseEventKind::Up(MouseButton::Left) => self.arrastre = None,
+            _ => {}
+        }
+        None
+    }
+
+    fn mover_slider(&mut self, canal: usize, x: u16, slider: Rect) {
+        let paso = slider.width - 1;
+        let x = x.saturating_sub(slider.x).min(paso);
+        self.cambiar_canal(canal, |_| ((x * 255 + paso / 2) / paso) as u8);
+    }
+
+    pub fn arrastrando(&self) -> bool {
+        self.arrastre.is_some()
+    }
+
+    pub fn dibujar(&self, f: &mut Frame<'_>, panel: Rect, estado: &str) {
+        let d = Distribucion::nueva(panel);
+        f.render_widget(Clear, d.area);
+        f.render_widget(
+            Block::default().borders(Borders::ALL).title(" Color "),
+            d.area,
+        );
+        let campo = &self.campos[self.objetivo];
+        let objetivo = if let Some(secundario) = self.secundario {
+            Line::from(vec![
+                Span::styled(
+                    format!("[{:4}] ", self.principal),
+                    estilo_foco(self.objetivo == 0),
+                ),
+                Span::styled(format!(" [{secundario}]"), estilo_foco(self.objetivo == 1)),
+                Span::raw("  Espacio cambia"),
+            ])
+        } else {
+            Line::raw(format!("{} · flechas o clic", self.principal))
+        };
+        f.render_widget(Paragraph::new(objetivo), d.objetivo);
+
+        let primera = self.fila_inicial(d.paleta.height);
+        for fila in 0..d.paleta.height {
+            let y = primera + fila;
+            for x in 0..COLUMNAS {
+                let color = muestra(x, y);
+                for i in 0..d.ancho_muestra {
+                    let celda = &mut f.buffer_mut()
+                        [(d.paleta.x + x * d.ancho_muestra + i, d.paleta.y + fila)];
+                    celda.set_char(' ').set_bg(terminal(color));
+                    if i == d.ancho_muestra / 2
+                        && ((x, y) == self.muestra && self.foco == Control::Paleta
+                            || color == campo.color)
+                    {
+                        celda.set_char('●').set_fg(contraste(color));
+                    }
+                }
+            }
+        }
+
+        let Rgb(r, g, b) = campo.color;
+        let canales = [r, g, b];
+        for (i, nombre) in ['R', 'G', 'B'].into_iter().enumerate() {
+            let y = d.sliders.y + i as u16;
+            let etiqueta = Rect::new(d.objetivo.x, y, 7, 1);
+            f.render_widget(
+                Paragraph::new(format!("{nombre} {:3}", canales[i]))
+                    .style(estilo_foco(self.foco == Control::Canal(i))),
+                etiqueta,
+            );
+            let paso = d.sliders.width - 1;
+            let marcador = (u16::from(canales[i]) * paso + 127) / 255;
+            for x in 0..d.sliders.width {
+                let mut valores = canales;
+                valores[i] = ((x * 255 + paso / 2) / paso) as u8;
+                let [r, g, b] = valores;
+                let color = Rgb(r, g, b);
+                let celda = &mut f.buffer_mut()[(d.sliders.x + x, y)];
+                celda
+                    .set_char(if x == marcador { '│' } else { ' ' })
+                    .set_bg(terminal(color))
+                    .set_fg(contraste(color));
+            }
+        }
+
+        f.render_widget(
+            Paragraph::new(Line::from(vec![
+                Span::raw("Hex "),
+                Span::styled(
+                    format!("{:8}", campo.hex),
+                    estilo_foco(self.foco == Control::Hex),
+                ),
+                Span::styled("    ", Style::default().bg(terminal(campo.color))),
+            ])),
+            d.hex,
+        );
+        if d.pie.height != 0 {
+            f.render_widget(
+                Paragraph::new(Line::from(vec![
+                    Span::raw("[Aplicar] [Esc] "),
+                    Span::styled(
+                        if estado.is_empty() {
+                            "Tab controles"
+                        } else {
+                            estado
+                        },
+                        Style::default().fg(if estado.is_empty() {
+                            Color::Reset
+                        } else {
+                            Color::Yellow
+                        }),
+                    ),
+                ])),
+                d.pie,
+            );
+        }
+    }
+}
+
+fn estilo_foco(activo: bool) -> Style {
+    if activo {
+        Style::default().fg(Color::Cyan)
+    } else {
+        Style::default()
+    }
+}
+
+fn terminal(Rgb(r, g, b): Rgb) -> Color {
+    Color::Rgb(r, g, b)
+}
+
+fn contraste(Rgb(r, g, b): Rgb) -> Color {
+    if u16::from(r) * 3 + u16::from(g) * 6 + u16::from(b) > 1400 {
+        Color::Rgb(0, 0, 0)
+    } else {
+        Color::Rgb(255, 255, 255)
+    }
+}

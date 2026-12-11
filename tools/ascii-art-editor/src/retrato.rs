@@ -1,0 +1,1048 @@
+use serde::{Deserialize, Deserializer, Serialize};
+
+use crate::color::{Estilo, Rgb};
+use crate::escena::{Celda, Lienzo, MAX_LADO};
+
+#[path = "patrones_retrato.rs"]
+mod patrones;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Pincel {
+    Busto,
+    Cabeza,
+    Ojos,
+    Pelo,
+}
+
+const FORMA_TIGRE: u8 = 1;
+const ROSTRO_MUJER: u8 = 2;
+const BUSTO_MUJER: u8 = 1;
+const BUSTO_MALLA: u8 = 2;
+const PELO_TURBANTE: u8 = 1;
+const PELO_CORONA: u8 = 2;
+const PELO_MUJER: u8 = 3;
+const PELO_MUJER_CORTO: u8 = 4;
+const ANCHO_TIGRE: u16 = 13;
+const ANCHO_CABEZA: u16 = 12;
+const ANCHO_PELO: u16 = 13;
+const ALTO_PELO: u16 = 9;
+const ALTO_PELO_LARGO: u16 = 12;
+const ALTO_TIGRE: u16 = 6;
+#[derive(Clone, Copy)]
+struct RecorteTocado {
+    alto_referencia: u16,
+    margen_x: u16,
+    margen_y: u16,
+    ancho: u16,
+    alto: u16,
+}
+
+const TURBANTE: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 1,
+    margen_y: 3,
+    ancho: 12,
+    alto: 4,
+};
+const CORONA: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 3,
+    margen_y: 1,
+    ancho: 7,
+    alto: 1,
+};
+
+const PELO_CORTO: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 1,
+    margen_y: 4,
+    ancho: 11,
+    alto: 5,
+};
+
+const PELO_LARGO: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO_LARGO,
+    margen_x: 0,
+    margen_y: 4,
+    ancho: ANCHO_PELO,
+    alto: 8,
+};
+
+const MALLA_GRIS: Rgb = Rgb(124, 126, 129);
+const MALLA_OSCURA: Rgb = Rgb(66, 68, 72);
+const TIGRE_TONOS: [&[u8]; 6] = [
+    b"   1711      ",
+    b" 1171700777  ",
+    b"1171781885771",
+    b"1717188818008",
+    b"11d771118888 ",
+    b"dd11177888   ",
+];
+
+pub(super) struct Forma {
+    nombre: &'static str,
+    glifos: &'static [&'static str],
+    tonos: &'static [&'static [u8]],
+}
+
+const TIGRE: Forma = Forma {
+    nombre: "Tigre",
+    glifos: &[
+        "   ██▄█      ",
+        " ▐███████▄▄  ",
+        "▐████████████",
+        "▐████████████",
+        "▐█████████▀▀ ",
+        "▐█████████   ",
+    ],
+    tonos: &[],
+};
+
+impl Pincel {
+    pub fn nombre(self) -> &'static str {
+        match self {
+            Self::Busto => "Busto",
+            Self::Cabeza => "Cabeza",
+            Self::Ojos => "Ojos",
+            Self::Pelo => "Pelo",
+        }
+    }
+
+    fn formas(self) -> &'static [Forma] {
+        match self {
+            Self::Busto => patrones::BUSTOS,
+            Self::Cabeza => patrones::CARAS,
+            Self::Ojos => &[
+                Forma {
+                    nombre: "Pupila o",
+                    glifos: &["%o"],
+                    tonos: &[],
+                },
+                Forma {
+                    nombre: "Pupila O",
+                    glifos: &["%O"],
+                    tonos: &[],
+                },
+                Forma {
+                    nombre: "Pupila )",
+                    glifos: &["%)"],
+                    tonos: &[],
+                },
+            ],
+            Self::Pelo => patrones::PELOS,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Nariz {
+    Recta,
+    Aguilena,
+    Chata,
+    SinDibujo,
+    #[default]
+    PorDefecto,
+}
+
+impl Nariz {
+    const VARIANTES: [Self; 4] = [Self::Recta, Self::Aguilena, Self::Chata, Self::SinDibujo];
+
+    fn coordenada_inicial(self) -> (i8, i8) {
+        match self {
+            Self::Aguilena => (0, 1),
+            Self::Chata => (-1, 0),
+            _ => (0, 0),
+        }
+    }
+}
+
+const NARIZ_X: std::ops::RangeInclusive<i8> = -1..=2;
+const NARIZ_Y: std::ops::RangeInclusive<i8> = -1..=1;
+
+fn acotar_nariz(x: i32, y: i32) -> (i8, i8) {
+    (
+        x.clamp(i32::from(*NARIZ_X.start()), i32::from(*NARIZ_X.end())) as i8,
+        y.clamp(i32::from(*NARIZ_Y.start()), i32::from(*NARIZ_Y.end())) as i8,
+    )
+}
+
+fn patron_nariz((x, y): (i8, i8)) -> &'static str {
+    // Filas de arriba hacia abajo; columnas de izquierda a derecha.
+    const PATRONES: [[&str; 4]; 3] = [
+        ["🬎", "🬂", "🬌", "🮅"],
+        ["🭜", "▀", "🭍", "🭍🬿"],
+        ["𜴳", "🭏", "█", "𜴴"],
+    ];
+    PATRONES[(y - NARIZ_Y.start()) as usize][(x - NARIZ_X.start()) as usize]
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Pupila {
+    #[default]
+    Chica,
+    Grande,
+    Curva,
+}
+
+impl Pupila {
+    const VARIANTES: [Self; 3] = [Self::Chica, Self::Grande, Self::Curva];
+    const COLOR: Rgb = Rgb(90, 217, 223);
+
+    pub fn glifo(self) -> char {
+        match self {
+            Self::Chica => 'o',
+            Self::Grande => 'O',
+            Self::Curva => ')',
+        }
+    }
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub enum Rasgo {
+    Nariz,
+    Ojo,
+    Bigote,
+    Barba,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Vello {
+    forma: u8,
+    ajuste: (i8, i8),
+}
+
+impl Vello {
+    fn sin_cambios(&self) -> bool {
+        *self == Self::default()
+    }
+
+    fn valido(self) -> bool {
+        self.forma <= 2 && (-4..=4).contains(&self.ajuste.0) && (-4..=4).contains(&self.ajuste.1)
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PiezaRetrato {
+    pub pincel: Pincel,
+    pub x: u16,
+    pub y: u16,
+    pub ancho: u16,
+    pub alto: u16,
+    #[serde(deserialize_with = "leer_variante")]
+    variante: u8,
+    #[serde(default, skip_serializing_if = "sin_cofia")]
+    pub cofia: bool,
+    #[serde(default, skip_serializing_if = "nariz_por_defecto")]
+    pub nariz: Nariz,
+    #[serde(default, skip_serializing_if = "sin_ajuste")]
+    pub ajuste_nariz: (i8, i8),
+    #[serde(default, skip_serializing_if = "sin_ajuste")]
+    posicion_nariz: (i8, i8),
+    #[serde(default, skip_serializing_if = "sin_ajuste")]
+    posicion_bigote: (i8, i8),
+    #[serde(default, skip_serializing_if = "Vello::sin_cambios")]
+    bigote: Vello,
+    #[serde(default, skip_serializing_if = "Vello::sin_cambios")]
+    barba: Vello,
+    #[serde(default, skip_serializing_if = "es_pupila_chica")]
+    pub pupila: Pupila,
+    #[serde(default, skip_serializing_if = "sin_desplazamiento_ojo")]
+    desplazamiento_ojo: (i16, i16),
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_pupila: Option<Rgb>,
+    pub color: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_personalizado: Option<Rgb>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_cuello: Option<Rgb>,
+}
+
+impl PiezaRetrato {
+    pub fn nueva(pincel: Pincel, ancho_lienzo: u16, alto_lienzo: u16) -> Self {
+        // Los pinceles comparten una guía de composición de 24 × 14.
+        let (x, y, ancho, alto) = match pincel {
+            Pincel::Busto => (2, 8, 18, 6),
+            Pincel::Cabeza => (6, 3, ANCHO_CABEZA, 7),
+            Pincel::Ojos => (12, 6, 2, 1),
+            Pincel::Pelo => (5, 1, ANCHO_PELO, ALTO_PELO),
+        };
+        let escalar = |valor: u16, medida: u16, guia: u16| (valor * medida + guia / 2) / guia;
+        let ancho_guia = ancho_lienzo.min(24);
+        let alto_guia = alto_lienzo.min(14);
+        Self {
+            pincel,
+            x: (ancho_lienzo - ancho_guia) / 2 + escalar(x, ancho_guia, 24),
+            y: (alto_lienzo - alto_guia) / 2 + escalar(y, alto_guia, 14),
+            ancho: escalar(ancho, ancho_guia, 24).max(1),
+            alto: escalar(alto, alto_guia, 14).max(1),
+            variante: 0,
+            cofia: false,
+            nariz: Nariz::default(),
+            ajuste_nariz: (0, 0),
+            posicion_nariz: (0, 0),
+            posicion_bigote: (0, 0),
+            bigote: Vello::default(),
+            barba: Vello::default(),
+            pupila: Pupila::default(),
+            desplazamiento_ojo: (0, 0),
+            color_pupila: None,
+            color: false,
+            color_personalizado: None,
+            color_cuello: None,
+        }
+    }
+
+    fn forma(&self) -> &Forma {
+        let formas = self.pincel.formas();
+        &formas[usize::from(self.variante).min(formas.len() - 1)]
+    }
+
+    pub fn nombre_forma(&self) -> &'static str {
+        self.forma().nombre
+    }
+
+    pub fn es_tigre(&self) -> bool {
+        self.pincel == Pincel::Cabeza && self.variante == FORMA_TIGRE
+    }
+
+    fn recorte_tocado(&self) -> Option<RecorteTocado> {
+        match (self.pincel, self.variante) {
+            (Pincel::Pelo, PELO_TURBANTE) => Some(TURBANTE),
+            (Pincel::Pelo, PELO_CORONA) => Some(CORONA),
+            (Pincel::Pelo, PELO_MUJER_CORTO) => Some(PELO_CORTO),
+            (Pincel::Pelo, PELO_MUJER) => Some(PELO_LARGO),
+            _ => None,
+        }
+    }
+
+    fn es_pelo_de_mujer(&self) -> bool {
+        self.pincel == Pincel::Pelo && matches!(self.variante, PELO_MUJER | PELO_MUJER_CORTO)
+    }
+
+    pub fn glifo_pupila(&self) -> char {
+        if self.es_tigre() {
+            ')'
+        } else {
+            self.pupila.glifo()
+        }
+    }
+
+    pub fn variar_forma(&mut self, pasos: i32) {
+        let era_tigre = self.es_tigre();
+        let recorte_anterior = self.recorte_tocado();
+        let variante_anterior = self.variante;
+        self.variante =
+            (i32::from(self.variante) + pasos).rem_euclid(self.pincel.formas().len() as i32) as u8;
+        match (era_tigre, self.es_tigre()) {
+            (false, true) => self.ajustar_al_tigre(),
+            (true, false) => {
+                self.cambiar_medida_nativa((ANCHO_TIGRE, ALTO_TIGRE), (ANCHO_CABEZA, 7))
+            }
+            _ => {}
+        }
+        if variante_anterior != self.variante
+            && let Some(recorte) = recorte_anterior
+        {
+            self.ampliar_caja_tocado(recorte);
+        }
+        if self.pincel == Pincel::Pelo && variante_anterior != self.variante {
+            let recorte_nuevo = self.recorte_tocado();
+            let alto_referencia =
+                |recorte: Option<RecorteTocado>| recorte.map_or(ALTO_PELO, |r| r.alto_referencia);
+            self.cambiar_medida_nativa(
+                (ANCHO_PELO, alto_referencia(recorte_anterior)),
+                (ANCHO_PELO, alto_referencia(recorte_nuevo)),
+            );
+            if let Some(recorte) = recorte_nuevo {
+                self.recortar_caja_tocado(recorte);
+            }
+        }
+    }
+
+    pub fn migrar_busto_a_remera(&mut self) {
+        if self.pincel == Pincel::Busto {
+            self.variante = self.variante.saturating_sub(1);
+        }
+    }
+
+    pub fn actualizar_recorte_tocado(&mut self, version: u16) {
+        match (self.pincel, self.variante) {
+            (Pincel::Pelo, PELO_TURBANTE) if version < 5 => self.recortar_caja_tocado(TURBANTE),
+            (Pincel::Pelo, PELO_CORONA) if version < 6 => self.recortar_caja_tocado(CORONA),
+            (Pincel::Pelo, PELO_MUJER) if version < 9 => self.recortar_caja_tocado(PELO_LARGO),
+            _ => {}
+        }
+    }
+
+    fn recortar_caja_tocado(&mut self, tocado: RecorteTocado) {
+        let recortar = |medida: u16, nativo: u16, margen: u16, visible: u16| {
+            let muestra =
+                |p: u16| (2 * u32::from(p) + 1) * u32::from(nativo) / (2 * u32::from(medida));
+            let comienzo = (0..medida)
+                .find(|&p| muestra(p) >= u32::from(margen))
+                .unwrap_or(medida - 1);
+            let fin = (comienzo..medida)
+                .find(|&p| muestra(p) >= u32::from(margen + visible))
+                .unwrap_or(medida);
+            (comienzo, (fin - comienzo).max(1))
+        };
+        let (dx, ancho) = recortar(self.ancho, ANCHO_PELO, tocado.margen_x, tocado.ancho);
+        let (dy, alto) = recortar(
+            self.alto,
+            tocado.alto_referencia,
+            tocado.margen_y,
+            tocado.alto,
+        );
+        (self.x, self.y, self.ancho, self.alto) = (self.x + dx, self.y + dy, ancho, alto);
+    }
+
+    fn ampliar_caja_tocado(&mut self, tocado: RecorteTocado) {
+        let ampliar = |medida: u16, nativo: u16, visible: u16| {
+            (u32::from(medida) * u32::from(nativo))
+                .div_ceil(u32::from(visible))
+                .min(u32::from(MAX_LADO)) as u16
+        };
+        let desplazar = |coord: u16, medida: u16, margen: u16, nativo: u16| {
+            coord.saturating_sub((medida * margen + nativo / 2) / nativo)
+        };
+        self.ancho = ampliar(self.ancho, ANCHO_PELO, tocado.ancho);
+        self.alto = ampliar(self.alto, tocado.alto_referencia, tocado.alto);
+        self.x = desplazar(self.x, self.ancho, tocado.margen_x, ANCHO_PELO);
+        self.y = desplazar(self.y, self.alto, tocado.margen_y, tocado.alto_referencia);
+    }
+
+    pub fn ajustar_al_tigre(&mut self) {
+        self.cambiar_medida_nativa((ANCHO_CABEZA, 7), (ANCHO_TIGRE, ALTO_TIGRE));
+    }
+
+    pub fn actualizar_medidas_retrato(&mut self) {
+        match self.pincel {
+            Pincel::Cabeza if !self.es_tigre() => {
+                self.cambiar_medida_nativa((10, 7), (ANCHO_CABEZA, 7))
+            }
+            Pincel::Pelo => self.cambiar_medida_nativa((11, 7), (ANCHO_PELO, ALTO_PELO)),
+            _ => {}
+        }
+    }
+
+    fn cambiar_medida_nativa(&mut self, antes: (u16, u16), despues: (u16, u16)) {
+        if self.ancho == antes.0 {
+            self.ancho = despues.0;
+        }
+        if self.alto == antes.1 {
+            self.alto = despues.1;
+        }
+    }
+
+    fn tipo_nariz(&self) -> Nariz {
+        match self.nariz {
+            Nariz::PorDefecto if self.pincel == Pincel::Cabeza && !self.es_tigre() => Nariz::Recta,
+            Nariz::PorDefecto => Nariz::SinDibujo,
+            tipo => tipo,
+        }
+    }
+
+    pub fn coordenada_nariz(&self) -> Option<(i8, i8)> {
+        (self.tipo_nariz() != Nariz::SinDibujo).then_some(self.ajuste_nariz)
+    }
+
+    pub fn variar_nariz(&mut self, pasos: i32) {
+        let i = self.tipo_nariz() as i32;
+        self.nariz =
+            Nariz::VARIANTES[(i + pasos).rem_euclid(Nariz::VARIANTES.len() as i32) as usize];
+        self.ajuste_nariz = self.nariz.coordenada_inicial();
+    }
+
+    pub fn migrar_nariz_a_patrones(&mut self) {
+        if self.pincel != Pincel::Cabeza {
+            return;
+        }
+        if self.variante == ROSTRO_MUJER && self.nariz == Nariz::SinDibujo {
+            // Antes la punta venía dibujada en esta cabeza aun con el control apagado.
+            self.nariz = Nariz::PorDefecto;
+        }
+        self.ajuste_nariz = if self.ajuste_nariz == (0, 0) {
+            self.nariz.coordenada_inicial()
+        } else {
+            let (x, y) = self.ajuste_nariz;
+            acotar_nariz(i32::from(x), i32::from(y))
+        };
+    }
+
+    pub fn variar_pupila(&mut self, pasos: i32) {
+        self.pupila = Pupila::VARIANTES[(self.pupila as i32 + pasos).rem_euclid(3) as usize];
+    }
+
+    pub fn color_de_pupila(&self) -> Rgb {
+        self.color_pupila.unwrap_or(if self.es_tigre() {
+            Rgb(246, 214, 104)
+        } else {
+            Pupila::COLOR
+        })
+    }
+
+    pub fn incorporar_ojos(&mut self, ojos: &Self) {
+        self.pupila = Pupila::VARIANTES[usize::from(ojos.variante)];
+        self.color_pupila = Some(ojos.color_base());
+    }
+
+    pub fn desplazamiento_rasgo(&self, rasgo: Rasgo) -> (i16, i16) {
+        let (x, y) = match rasgo {
+            Rasgo::Nariz => self.posicion_nariz,
+            Rasgo::Bigote => self.posicion_bigote,
+            Rasgo::Ojo | Rasgo::Barba => unreachable!(),
+        };
+        (i16::from(x), i16::from(y))
+    }
+
+    pub fn mover_rasgo(&mut self, rasgo: Rasgo, x: i32, y: i32) {
+        let posicion = (x.clamp(-8, 8) as i8, y.clamp(-8, 8) as i8);
+        match rasgo {
+            Rasgo::Nariz => self.posicion_nariz = posicion,
+            Rasgo::Bigote => self.posicion_bigote = posicion,
+            Rasgo::Ojo | Rasgo::Barba => unreachable!(),
+        }
+    }
+
+    pub fn ajuste_de(&self, rasgo: Rasgo) -> (i16, i16) {
+        let (x, y) = match rasgo {
+            Rasgo::Nariz => self.ajuste_nariz,
+            Rasgo::Bigote => self.bigote.ajuste,
+            Rasgo::Barba => self.barba.ajuste,
+            Rasgo::Ojo => {
+                let (x, y) = self.desplazamiento_ojo;
+                return self.acotar_desplazamiento_ojo(i32::from(x), i32::from(y));
+            }
+        };
+        (i16::from(x), i16::from(y))
+    }
+
+    pub fn ajustar_rasgo(&mut self, rasgo: Rasgo, inicial: (i16, i16), dx: i32, dy: i32) {
+        let x = i32::from(inicial.0) + dx;
+        let y = i32::from(inicial.1) + dy;
+        match rasgo {
+            Rasgo::Nariz => {
+                if (dx != 0 || dy != 0) && self.tipo_nariz() == Nariz::SinDibujo {
+                    self.nariz = Nariz::Recta;
+                }
+                self.ajuste_nariz = acotar_nariz(x, y);
+            }
+            Rasgo::Ojo => self.desplazamiento_ojo = self.acotar_desplazamiento_ojo(x, y),
+            Rasgo::Bigote | Rasgo::Barba => {
+                let vello = self.vello_mut(rasgo);
+                vello.ajuste = (x.clamp(-4, 4) as i8, y.clamp(-4, 4) as i8);
+                vello.forma = vello.forma.max(1);
+            }
+        }
+    }
+
+    fn ancla_ojo(&self) -> (u16, u16) {
+        let (ancho, alto, fila) = if self.es_tigre() {
+            (ANCHO_TIGRE, ALTO_TIGRE, 2)
+        } else {
+            (ANCHO_CABEZA, 7, 4)
+        };
+        (
+            (7 * self.ancho / ancho).min(self.ancho.saturating_sub(2)),
+            fila * self.alto / alto,
+        )
+    }
+
+    fn acotar_desplazamiento_ojo(&self, x: i32, y: i32) -> (i16, i16) {
+        let (base_x, base_y) = self.ancla_ojo();
+        let max_x = self.ancho.saturating_sub(2) - base_x;
+        let max_y = self.alto.saturating_sub(1) - base_y;
+        (
+            x.clamp(-i32::from(base_x), i32::from(max_x)) as i16,
+            y.clamp(-i32::from(base_y), i32::from(max_y)) as i16,
+        )
+    }
+
+    pub fn posicion_ojo(&self, ancho_lienzo: u16) -> Option<(u16, u16)> {
+        if self.pincel != Pincel::Cabeza {
+            return None;
+        }
+        let (base_x, base_y) = self.ancla_ojo();
+        let (dx, dy) = self.ajuste_de(Rasgo::Ojo);
+        let x = (self.x + base_x.saturating_add_signed(dx)).min(ancho_lienzo.saturating_sub(2));
+        let y = self.y + base_y.saturating_add_signed(dy);
+        Some((x, y))
+    }
+
+    pub fn variar_vello(&mut self, rasgo: Rasgo, pasos: i32) {
+        let variantes = if rasgo == Rasgo::Bigote { 2 } else { 3 };
+        let vello = self.vello_mut(rasgo);
+        vello.forma = (i32::from(vello.forma.min(variantes - 1)) + pasos)
+            .rem_euclid(i32::from(variantes)) as u8;
+    }
+
+    fn vello_mut(&mut self, rasgo: Rasgo) -> &mut Vello {
+        match rasgo {
+            Rasgo::Bigote => &mut self.bigote,
+            Rasgo::Barba => &mut self.barba,
+            Rasgo::Nariz | Rasgo::Ojo => unreachable!(),
+        }
+    }
+
+    pub fn forma_valida(&self) -> bool {
+        usize::from(self.variante) < self.pincel.formas().len()
+            && NARIZ_X.contains(&self.ajuste_nariz.0)
+            && NARIZ_Y.contains(&self.ajuste_nariz.1)
+            && self.desplazamiento_ojo.0.unsigned_abs() < MAX_LADO
+            && self.desplazamiento_ojo.1.unsigned_abs() < MAX_LADO
+            && [self.posicion_nariz, self.posicion_bigote]
+                .into_iter()
+                .all(|(x, y)| (-8..=8).contains(&x) && (-8..=8).contains(&y))
+            && self.bigote.valido()
+            && self.barba.valido()
+    }
+
+    fn coordenadas_forma(&self, x: u16, y: u16) -> (usize, usize) {
+        let ancho = match self.pincel {
+            Pincel::Busto => 18,
+            Pincel::Cabeza if self.es_tigre() => usize::from(ANCHO_TIGRE),
+            Pincel::Cabeza => usize::from(ANCHO_CABEZA),
+            Pincel::Ojos => 2,
+            Pincel::Pelo => usize::from(
+                self.recorte_tocado()
+                    .map_or(ANCHO_PELO, |recorte| recorte.ancho),
+            ),
+        };
+        let x = (2 * usize::from(x) + 1) * ancho / (2 * usize::from(self.ancho));
+        let y = (2 * usize::from(y) + 1) * self.forma().glifos.len() / (2 * usize::from(self.alto));
+        (x, y)
+    }
+
+    pub fn glifo(&self, x: u16, y: u16) -> Option<char> {
+        let (x, y) = self.coordenadas_forma(x, y);
+        self.glifo_de_forma(x, y)
+    }
+
+    fn glifo_de_forma(&self, x: usize, y: usize) -> Option<char> {
+        let forma = self.forma();
+        if y >= forma.glifos.len() {
+            return None;
+        }
+        let glifo = forma.glifos[y].chars().nth(x)?;
+        if self.pincel == Pincel::Cabeza && !self.es_tigre() {
+            if self.cofia {
+                if Self::cubre_cofia(x, y) {
+                    return Some(if y == 1 && matches!(x, 3 | 9) {
+                        '▄'
+                    } else {
+                        '█'
+                    });
+                }
+                if y == 3 {
+                    return (6..10)
+                        .contains(&x)
+                        .then_some(if x == 8 { '▄' } else { '█' });
+                }
+                if self.variante == ROSTRO_MUJER && y == 6 {
+                    return match x {
+                        6 => Some('█'),
+                        7..=9 => Some('▀'),
+                        _ => None,
+                    };
+                }
+                // La cofia reemplaza el contorno del cráneo hasta la frente.
+                if y <= 2 || x < 3 {
+                    return None;
+                }
+            }
+        }
+        (glifo != ' ').then_some(glifo)
+    }
+
+    fn cubre_cofia(x: usize, y: usize) -> bool {
+        let tramo = match y {
+            1 | 2 => 3..10,
+            3..=6 => 3..6,
+            _ => 0..0,
+        };
+        tramo.contains(&x)
+    }
+
+    pub fn color_base(&self) -> Rgb {
+        self.color_personalizado
+            .unwrap_or(match (self.pincel, self.color) {
+                (Pincel::Busto, false) if self.variante == BUSTO_MUJER => Rgb(48, 110, 115),
+                (Pincel::Busto, false) => Rgb(50, 82, 132),
+                (Pincel::Busto, true) => Rgb(103, 64, 76),
+                (Pincel::Cabeza, false) if self.es_tigre() => Rgb(200, 153, 59),
+                (Pincel::Cabeza, true) if self.es_tigre() => Rgb(179, 162, 132),
+                (Pincel::Cabeza, false) => Rgb(187, 128, 97),
+                (Pincel::Cabeza, true) => Rgb(146, 91, 66),
+                (Pincel::Ojos, false) => Rgb(90, 217, 223),
+                (Pincel::Ojos, true) => Rgb(224, 190, 107),
+                (Pincel::Pelo, false) if self.es_pelo_de_mujer() => Rgb(37, 31, 37),
+                (Pincel::Pelo, false) if self.variante == PELO_TURBANTE => Rgb(233, 229, 218),
+                (Pincel::Pelo, false) => Rgb(217, 173, 77),
+                (Pincel::Pelo, true) => Rgb(163, 141, 120),
+            })
+    }
+
+    pub fn color_del_cuello(&self) -> Rgb {
+        self.color_cuello.unwrap_or(if self.color {
+            Rgb(146, 91, 66)
+        } else {
+            Rgb(187, 128, 97)
+        })
+    }
+
+    pub fn dibujar(&self, lienzo: &mut Lienzo) {
+        let base = self.color_base();
+        let piel = self.color_del_cuello();
+        let acento_ropa = base.complemento().luz(15);
+        for y in 0..self.alto {
+            for x in 0..self.ancho {
+                let (columna, fila) = self.coordenadas_forma(x, y);
+                let Some(glifo) = self.glifo_de_forma(columna, fila) else {
+                    continue;
+                };
+                let tonos = self.forma().tonos.get(fila).copied().unwrap_or_default();
+                let frente = tonos.get(columna * 2).copied().unwrap_or(b' ');
+                let fondo = tonos.get(columna * 2 + 1).copied().unwrap_or(b' ');
+                let cofia = self.pincel == Pincel::Cabeza
+                    && !self.es_tigre()
+                    && self.cofia
+                    && Self::cubre_cofia(columna, fila);
+                let cuello_de_malla = self.pincel == Pincel::Busto
+                    && self.variante == BUSTO_MALLA
+                    && matches!((frente, fondo), (b'9', b'7') | (b'1', b'8'));
+                if cofia || cuello_de_malla {
+                    let (glifo, fondo) = if cofia && glifo == '▄' {
+                        ('▄', None)
+                    } else {
+                        (
+                            if (self.x + x) % 2 == 0 { '▀' } else { '▄' },
+                            Some(MALLA_OSCURA),
+                        )
+                    };
+                    lienzo.poner(
+                        self.x + x,
+                        self.y + y,
+                        Celda {
+                            glifo,
+                            estilo: Estilo::nuevo(MALLA_GRIS, fondo),
+                        },
+                    );
+                    continue;
+                }
+                let estilo = match (self.pincel, glifo) {
+                    (Pincel::Cabeza, _) if !self.es_tigre() && self.cofia && fila == 3 => {
+                        Estilo::nuevo(base, (columna == 8).then(|| base.sombra(28)))
+                    }
+                    (Pincel::Ojos, '%') => Estilo::nuevo(Rgb::NEGRO, Some(Rgb::NEGRO)),
+                    (Pincel::Ojos, _) => Estilo::nuevo(base, Some(Rgb::NEGRO)),
+                    (Pincel::Cabeza, _) if self.es_tigre() => {
+                        let tono = match TIGRE_TONOS[fila][columna] {
+                            b'1' => Rgb(19, 18, 19),
+                            b'5' => base.mezclar(Rgb(159, 45, 44), 90),
+                            b'7' => base,
+                            b'8' => Rgb(170, 171, 166),
+                            b'0' => Rgb(235, 233, 220),
+                            b'd' => base.mezclar(Rgb(218, 83, 71), 87),
+                            _ => base,
+                        };
+                        Estilo::nuevo(tono, None)
+                    }
+                    _ => {
+                        if self.pincel == Pincel::Cabeza && frente == b' ' {
+                            let piel = if columna <= 3 {
+                                base.sombra(28)
+                            } else if fila <= 2 && columna >= 6 {
+                                base.luz(12)
+                            } else {
+                                base
+                            };
+                            Estilo::nuevo(piel, None)
+                        } else {
+                            self.estilo_referencia(frente, fondo, base, piel, acento_ropa, glifo)
+                        }
+                    }
+                };
+                // El juego omite los espacios con fondo RGB. Un bloque negro
+                // sobre fondo negro conserva la celda visualmente vacía.
+                let glifo = match glifo {
+                    '%' => '█',
+                    otro => otro,
+                };
+                lienzo.poner(self.x + x, self.y + y, Celda { glifo, estilo });
+            }
+        }
+        if self.pincel == Pincel::Cabeza {
+            self.dibujar_barba(lienzo);
+            self.dibujar_bigote(lienzo);
+            self.dibujar_nariz(lienzo, base);
+            self.dibujar_ojo(lienzo);
+        }
+    }
+
+    fn dibujar_ojo(&self, lienzo: &mut Lienzo) {
+        let Some((x, y)) = self.posicion_ojo(lienzo.ancho()) else {
+            return;
+        };
+        let negro = Some(Rgb::NEGRO);
+        // El bloque negro representa la celda vacía del ojo en el exportador.
+        if lienzo.ancho() >= 2 {
+            lienzo.poner(
+                x,
+                y,
+                Celda {
+                    glifo: '█',
+                    estilo: Estilo::nuevo(Rgb::NEGRO, negro),
+                },
+            );
+        }
+        lienzo.poner(
+            x + u16::from(lienzo.ancho() >= 2),
+            y,
+            Celda {
+                glifo: self.glifo_pupila(),
+                estilo: Estilo::nuevo(self.color_de_pupila(), negro),
+            },
+        );
+    }
+
+    fn patron_bigote((x, y): (i8, i8)) -> (char, u16) {
+        let punta = match (x, y) {
+            (_, -4..=-3) => '🬲',
+            (_, -2) => '🬱',
+            (_, -1) => '▄',
+            (_, 2..=4) => '🭥',
+            (_, 1) => '▖',
+            (-1, _) => '🭇',
+            _ => '🭈',
+        };
+        // Los primeros dos pasos afinan o rellenan la misma celda de la punta.
+        let extension = match x {
+            -4 => 3,
+            -3 => 2,
+            -2 | -1 => 1,
+            _ => 0,
+        };
+        (punta, extension)
+    }
+
+    fn dibujar_bigote(&self, lienzo: &mut Lienzo) {
+        if self.bigote.forma == 0 {
+            return;
+        }
+        let (ancho_cabeza, alto_cabeza, frente, boca) = self.ancla_rostro();
+        let (punta, extension) = Self::patron_bigote(self.bigote.ajuste);
+        let ancho = i32::from(extension) + 1;
+        let (dx, dy) = self.desplazamiento_rasgo(Rasgo::Bigote);
+        let fin_x = i32::from(self.x + (frente * self.ancho / ancho_cabeza).max(1)) + i32::from(dx);
+        let y = i32::from(self.y + boca * self.alto / alto_cabeza) + i32::from(dy);
+        let Ok(y) = u16::try_from(y) else { return };
+        for i in 0..ancho {
+            let Ok(x) = u16::try_from(fin_x - ancho + i) else {
+                continue;
+            };
+            let glifo = if i == 0 && extension != 0 {
+                punta
+            } else {
+                '▄'
+            };
+            lienzo.poner(
+                x,
+                y,
+                Celda {
+                    glifo,
+                    estilo: Estilo::nuevo(Rgb(63, 42, 32), lienzo.color_debajo(x, y)),
+                },
+            );
+        }
+    }
+
+    fn ancla_rostro(&self) -> (u16, u16, u16, u16) {
+        if self.es_tigre() {
+            (ANCHO_TIGRE, ALTO_TIGRE, 12, 3)
+        } else {
+            (ANCHO_CABEZA, 7, 10, 5)
+        }
+    }
+
+    fn dibujar_barba(&self, lienzo: &mut Lienzo) {
+        let vello = self.barba;
+        if vello.forma == 0 {
+            return;
+        }
+        let (ancho_cabeza, alto_cabeza, frente, boca) = self.ancla_rostro();
+        let (ancho, alto) = if vello.forma == 1 { (4, 2) } else { (3, 3) };
+        let fila = boca + 1;
+        let medida = |base: u8, lado: u16, nativo: u16, ajuste: i8| {
+            (u16::from(base) * lado / nativo)
+                .saturating_add_signed(i16::from(ajuste))
+                .max(1)
+        };
+        let ancho = medida(ancho, self.ancho, ancho_cabeza, vello.ajuste.0);
+        let alto = medida(alto, self.alto, alto_cabeza, vello.ajuste.1);
+        let limite_x = self.x + (frente * self.ancho / ancho_cabeza).max(1);
+        let inicio_y = self.y + fila * self.alto / alto_cabeza;
+        let inicio_x = limite_x.saturating_sub(ancho);
+        let color = Rgb(63, 42, 32);
+        for dy in 0..alto {
+            let margen = if vello.forma == 2 {
+                dy * ancho.saturating_sub(1) / alto
+            } else {
+                0
+            };
+            for x in inicio_x + margen..limite_x {
+                let glifo = if vello.forma == 1 { '▓' } else { '█' };
+                let luz = if (x + dy) % 2 == 0 { 12 } else { 0 };
+                let y = inicio_y + dy;
+                let fondo = if glifo == '█' {
+                    None
+                } else {
+                    lienzo.color_debajo(x, y)
+                };
+                lienzo.poner(
+                    x,
+                    y,
+                    Celda {
+                        glifo,
+                        estilo: Estilo::nuevo(color.luz(luz), fondo),
+                    },
+                );
+            }
+        }
+    }
+
+    fn estilo_referencia(
+        &self,
+        frente: u8,
+        fondo: u8,
+        base: Rgb,
+        piel: Rgb,
+        acento: Rgb,
+        glifo: char,
+    ) -> Estilo {
+        if self.es_pelo_de_mujer() && frente == b'1' {
+            let luz = match glifo {
+                '░' => 10,
+                '▒' => 16,
+                '▓' => 20,
+                _ => 14,
+            };
+            let fondo = match fondo {
+                b'1' => Some(base.sombra(11)),
+                b'5' => Some(base),
+                _ => None,
+            };
+            return Estilo::nuevo(base.luz(luz), fondo);
+        }
+        if self.pincel == Pincel::Busto && self.variante == BUSTO_MUJER && frente != b'e' {
+            let tonalidad = |rol| match rol {
+                b'1' => base.sombra(70),
+                b'2' => base.sombra(35),
+                b'3' => base.luz(15),
+                b'5' => base.sombra(46),
+                _ => base,
+            };
+            return Estilo::nuevo(tonalidad(frente), (fondo != b'8').then(|| tonalidad(fondo)));
+        }
+        if self.pincel == Pincel::Pelo && self.variante == PELO_TURBANTE {
+            let tono = match frente {
+                b'1' => Rgb(25, 24, 27),
+                b'6' => base.mezclar(Rgb(124, 78, 111), 77),
+                b'9' => base.sombra(57),
+                b'8' => base.sombra(30),
+                _ => base,
+            };
+            return Estilo::nuevo(tono, None);
+        }
+        let tono = match (self.pincel, frente) {
+            (_, b'0' | b'1') => Rgb(25, 24, 27),
+            (_, b'9') => Rgb(93, 90, 94),
+            (_, b'8') => Rgb(167, 163, 161),
+            (Pincel::Busto, b'7') => acento,
+            (Pincel::Busto, b'e') => piel,
+            (Pincel::Busto, b'g') => Rgb(185, 186, 182),
+            (Pincel::Busto, b'd') => base.mezclar(Rgb(147, 88, 56), 75),
+            (Pincel::Cabeza, b'6') => base.sombra(29),
+            (Pincel::Pelo, b'7') => base.sombra(30),
+            (Pincel::Pelo, b'g') if self.variante == PELO_CORONA => base.luz(75),
+            (Pincel::Pelo, b'g') => base,
+            _ => base,
+        };
+        let fondo = match (self.pincel, fondo) {
+            (Pincel::Busto, b'7') => Some(Rgb(138, 122, 86)),
+            (Pincel::Busto, b'9') => Some(Rgb(72, 75, 79)),
+            (Pincel::Busto, b'h') => Some(base),
+            (Pincel::Busto, b'5') => Some(piel.sombra(38)),
+            (Pincel::Busto, b'6') => Some(piel.mezclar(Rgb(91, 48, 68), 48)),
+            (Pincel::Cabeza, b'5') => Some(base.sombra(40)),
+            (Pincel::Cabeza, b'6') => Some(base.mezclar(Rgb(90, 45, 67), 51)),
+            (Pincel::Pelo, b'6') => Some(base.sombra(37)),
+            _ => None,
+        };
+        Estilo::nuevo(tono, fondo)
+    }
+
+    fn dibujar_nariz(&self, lienzo: &mut Lienzo, piel: Rgb) {
+        let Some(coordenada) = self.coordenada_nariz() else {
+            return;
+        };
+        let (ancho, alto, columna, fila) = self.ancla_rostro();
+        let fila = fila - u16::from(coordenada.1 < 0);
+        let (dx, dy) = self.desplazamiento_rasgo(Rasgo::Nariz);
+        let inicio_x = i32::from(self.x + columna * self.ancho / ancho) + i32::from(dx);
+        let y = i32::from(self.y + fila * self.alto / alto) + i32::from(dy);
+        let Ok(y) = u16::try_from(y) else { return };
+        let frente = if self.es_tigre() {
+            Rgb(54, 35, 32)
+        } else {
+            piel
+        };
+        for (i, glifo) in patron_nariz(coordenada).chars().enumerate() {
+            let Ok(x) = u16::try_from(inicio_x + i as i32) else {
+                continue;
+            };
+            lienzo.poner(
+                x,
+                y,
+                Celda {
+                    glifo,
+                    estilo: Estilo::nuevo(frente, lienzo.color_debajo(x, y)),
+                },
+            );
+        }
+    }
+}
+
+fn nariz_por_defecto(nariz: &Nariz) -> bool {
+    *nariz == Nariz::PorDefecto
+}
+
+fn sin_cofia(cofia: &bool) -> bool {
+    !*cofia
+}
+
+fn leer_variante<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum VarianteGuardada {
+        Indice(u8),
+        Anterior(bool),
+    }
+    Ok(match VarianteGuardada::deserialize(deserializer)? {
+        VarianteGuardada::Indice(indice) => indice,
+        VarianteGuardada::Anterior(alternativa) => u8::from(alternativa),
+    })
+}
+
+fn sin_ajuste(ajuste: &(i8, i8)) -> bool {
+    *ajuste == (0, 0)
+}
+
+fn sin_desplazamiento_ojo(desplazamiento: &(i16, i16)) -> bool {
+    *desplazamiento == (0, 0)
+}
+
+fn es_pupila_chica(pupila: &Pupila) -> bool {
+    *pupila == Pupila::Chica
+}

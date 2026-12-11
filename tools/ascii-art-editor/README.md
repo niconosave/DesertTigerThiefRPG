@@ -1,0 +1,79 @@
+# Editor ASCII
+
+Desde la raíz del repositorio:
+
+```sh
+cargo run -p ascii-art-editor -- mi-escena.ascii.ron
+```
+
+Si el archivo existe, el editor lo abre. Si todavía no existe, empieza con
+un lienzo de retrato vacío de 24 × 14 celdas. **F2** abre el diálogo para crear
+un proyecto nuevo.
+Con **← / →** elegís el tipo de lienzo y con **Tab** recorrés el ancho, el alto
+y la ruta de guardado. **Enter** crea el lienzo y **Esc** vuelve al editor.
+El tamaño sugerido para retratos es de 24 × 14 celdas, como el retrato de Ashur.
+
+Para componer un busto de perfil, elegí **1**, **2** y **3** en ese orden y apretá **Espacio** después de cada elección.
+
+| Control | Acción |
+|---|---|
+| **1 / 2 / 3** | Elige una ranura de pincel. Al abrir el editor contienen busto, cabeza y pelo. |
+| **P** | Abre el panel. Hacé clic en un pincel para asignarlo a la ranura activa. Usá la rueda o la barra lateral para recorrer la lista. |
+| **Espacio** | Coloca el pincel de la ranura activa. |
+| **N** | Coloca una casa en el cursor. |
+| **Tab / Mayús+Tab / clic** | Selecciona una pieza. **Esc** deselecciona. |
+| **Flechas / arrastre** | Mueve la pieza seleccionada. Sin selección, las flechas mueven el cursor. |
+| **Arrastrar una esquina**, **− / +**, **[ / ]** | Cambia el ancho y el alto. En piezas chicas como los ojos, arrastrá una esquina con el botón derecho para cambiar el tamaño. El botón izquierdo las mueve. |
+| **Arrastrar Forma** | Recorre las variantes de la pieza seleccionada. En la casa cambia el techo. **T** también avanza una variante. |
+| **Nariz** | Hacé clic o arrastrá la etiqueta para recorrer los perfiles de partida y **Sin dibujo**. |
+| **Arrastrar +** | El tirador amarillo junto a **Nariz** selecciona un glifo según la coordenada. En la nariz corta, bajar un paso cambia `▀` a `🭏`. Desde ahí, un paso a la derecha elige `█`. |
+| **Arrastrar ↔** | Mueve la nariz o el bigote en ambos ejes. |
+| **Bigote / Barba** | La etiqueta **Bigote** lo pone o lo quita. Arrastrá su **+** hacia la izquierda para alargar la punta y hacia arriba o abajo para curvarla. La etiqueta **Barba** alterna entre dos estilos y la opción sin barba. Su **+** cambia el ancho y el alto. |
+| **Arrastrar Ojos** | Cambia el carácter de la pupila. Arrastrá el **+** de **Ojos** para mover el ojo dentro de la cara. El ojo conserva sus dos caracteres al redimensionar la cabeza. |
+| **Clic en Malla** | Pone o quita la cofia de la cabeza humana seleccionada. Podés poner el pelo en una capa superior para cubrirla. |
+| **M** | Alterna entre los dos colores predefinidos de la pieza y reemplaza su color personalizado. En la casa cambia el material del techo. |
+| **C** | Abre el selector con una paleta de 128 muestras, deslizadores RGB y un campo para códigos como `#7B426F`. Podés usar el mouse o **Tab** y las flechas. Con **Espacio** o un clic podés alternar entre ropa y cuello en el busto, y entre piel y pupila en la cabeza. **Enter** aplica y deja el panel abierto. **Esc** lo cierra cuando tiene el foco. Aplicá el color antes de seleccionar otra pieza. |
+| **V** | Alterna el tamaño de las ventanas de la casa. |
+| **L** | Abre o cierra el panel de capas. Las piezas del frente aparecen arriba. Hacé clic en una capa o usá la rueda para cambiar la selección. |
+| **RePág / AvPág** | Adelanta o atrasa una capa. |
+| **Ctrl+Z / Ctrl+Shift+Z** | Deshace o rehace cambios en el proyecto abierto. Cada arrastre cuenta como un solo cambio. |
+| **Supr** | Elimina la pieza seleccionada. |
+| **G** | Guarda el proyecto editable con sus medidas, piezas, variantes y orden. |
+| **E** | Exporta el dibujo actual como fragmento RON, junto al proyecto. |
+| **Q** | Sale. Si hay cambios sin guardar, pide confirmación. |
+
+Las etiquetas azules aparecen al seleccionar una pieza. Arrastralas hacia arriba
+o abajo para probar variantes. Al soltar, la etiqueta vuelve a su lugar y la
+variante elegida queda aplicada.
+
+La ropa obtiene un acento complementario de su color base. La piel y el pelo
+calculan luces y sombras a partir del tono elegido. La cabeza humana incluye
+una pupila `o`, `O` o `)`. La variante **Tigre** usa `)` y fuerza
+**Sin dibujo** para conservar el hocico de Bandido.
+
+En un lienzo de 24 × 14, las piezas se colocan alineadas al agregarlas en el
+orden **1**, **2**, **3**, con **Espacio** después de cada tecla. Con **Forma** elegí las variantes de cada referencia.
+
+| Referencia | Torso | Cabeza | Pelo o tocado |
+|---|---|---|---|
+| Hombre (man.dur) | Remera | Rostro humano | Corto suelto |
+| Príncipe (principe.dur) | Cuello de cota de malla | Rostro humano | Turbante |
+| Mujer (woman.dur) | Busto de mujer | Rostro de mujer | Largo de mujer |
+
+Para continuar la cofia por el cuello, seleccioná **Cuello de cota de malla**
+en el torso. La cabeza y el pelo se pueden combinar con cualquier torso.
+
+Al abrir un proyecto de la versión anterior, los ojos colocados sobre una
+cabeza se incorporan a ella y conservan la forma de la pupila y el color.
+
+Los lienzos de tipo **Retrato** exportan el campo `retrato: Some(...),` para
+reemplazar el campo `retrato` del archivo RON de un actor. Los de tipo **Lugar**
+exportan el campo `arte: Some(...),` para el RON de un lugar. El fragmento del
+retrato contiene la imagen base. Las piezas individuales quedan en el proyecto
+editable.
+
+También se puede exportar un proyecto guardado sin abrir el editor:
+
+```sh
+cargo run -p ascii-art-editor -- --exportar mi-escena.ascii.ron salida.ron
+```

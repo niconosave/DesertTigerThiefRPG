@@ -1,0 +1,618 @@
+use crate::color::{Estilo, Rgb};
+use crate::retrato::{PiezaRetrato, Pincel};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::path::Path;
+
+const VERSION: u16 = 9;
+pub const MIN_ANCHO: u16 = 7;
+pub const MIN_ALTO: u16 = 7;
+pub const MAX_LADO: u16 = 200;
+pub const MAX_OBJETOS: usize = 128;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Techo {
+    Plano,
+    DosAguas,
+}
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Material {
+    Tejas,
+    Paja,
+}
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Ventanas {
+    Chicas,
+    Grandes,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Casa {
+    pub x: u16,
+    pub y: u16,
+    pub ancho: u16,
+    pub alto: u16,
+    pub techo: Techo,
+    pub material: Material,
+    pub ventanas: Ventanas,
+}
+impl Casa {
+    pub fn nueva(x: u16, y: u16) -> Self {
+        Self {
+            x,
+            y,
+            ancho: 17,
+            alto: 11,
+            techo: Techo::DosAguas,
+            material: Material::Tejas,
+            ventanas: Ventanas::Chicas,
+        }
+    }
+
+    fn dibujar(&self, lienzo: &mut Lienzo) {
+        let techo = match self.techo {
+            Techo::Plano => 2,
+            Techo::DosAguas => (self.alto / 3).clamp(2, 5),
+        };
+        let (estilo_techo, textura) = match self.material {
+            Material::Tejas => (
+                Estilo::nuevo(Rgb(217, 152, 114), Some(Rgb(104, 59, 53))),
+                '=',
+            ),
+            Material::Paja => (
+                Estilo::nuevo(Rgb(222, 193, 119), Some(Rgb(101, 81, 43))),
+                '~',
+            ),
+        };
+        let pared = Estilo::nuevo(Rgb(197, 171, 139), Some(Rgb(112, 88, 72)));
+        let sombra = Estilo::nuevo(Rgb(157, 132, 110), Some(Rgb(73, 59, 53)));
+        let vidrio = Estilo::nuevo(Rgb(161, 216, 221), Some(Rgb(43, 81, 91)));
+        let madera = Estilo::nuevo(Rgb(191, 146, 112), Some(Rgb(87, 61, 50)));
+        let mut pintar = |x, y, glifo, estilo| {
+            lienzo.poner(self.x + x, self.y + y, Celda { glifo, estilo });
+        };
+        for y in 0..techo {
+            let margen = if self.techo == Techo::DosAguas {
+                (techo - 1 - y) * ((self.ancho - 1) / 2) / (techo - 1)
+            } else {
+                0
+            };
+            for x in margen..self.ancho - margen {
+                let glifo = if y + 1 == techo || self.techo == Techo::Plano && y == 0 {
+                    '-'
+                } else if x == margen && x == self.ancho - margen - 1 {
+                    '^'
+                } else if x == margen {
+                    '/'
+                } else if x == self.ancho - margen - 1 {
+                    '\\'
+                } else {
+                    textura
+                };
+                pintar(x, y, glifo, estilo_techo);
+            }
+        }
+        let piso = self.alto - 1;
+        let centro = self.ancho / 2;
+        let alto_puerta = ((self.alto - techo) / 2).clamp(2, 4);
+        let puerta = centro.saturating_sub(1)..=(centro + 1).min(self.ancho - 2);
+        let alto_ventana = if self.ventanas == Ventanas::Grandes {
+            2
+        } else {
+            1
+        };
+        let distancia = (self.ancho / 4).max(2);
+        let ventana_izq = centro.saturating_sub(distancia);
+        let ventana_der = (centro + distancia).min(self.ancho - 2);
+        for y in techo..=piso {
+            for x in 1..self.ancho - 1 {
+                let es_ventana = y >= techo + 1
+                    && y <= techo + alto_ventana
+                    && (x == ventana_izq
+                        || x == ventana_der
+                        || self.ventanas == Ventanas::Grandes
+                            && (x + 1 == ventana_izq || x == ventana_der + 1));
+                let (glifo, estilo) = if puerta.contains(&x) && y >= piso - alto_puerta {
+                    (
+                        if y == piso - alto_puerta {
+                            '-'
+                        } else if x == centro {
+                            ':'
+                        } else {
+                            '|'
+                        },
+                        madera,
+                    )
+                } else if es_ventana {
+                    ('+', vidrio)
+                } else if y == piso {
+                    ('_', sombra)
+                } else if x == self.ancho - 2 {
+                    ('|', sombra)
+                } else if x == 1 {
+                    ('|', pared)
+                } else {
+                    (if (x + y) % 3 == 0 { '.' } else { '-' }, pared)
+                };
+                pintar(x, y, glifo, estilo);
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Objeto {
+    Casa(Casa),
+    Retrato(PiezaRetrato),
+}
+
+#[derive(Clone, Copy)]
+pub struct Limites {
+    pub x: u16,
+    pub y: u16,
+    pub ancho: u16,
+    pub alto: u16,
+}
+
+impl Limites {
+    pub fn tiene_tiradores(self) -> bool {
+        self.ancho > 2 && self.alto > 2
+    }
+
+    pub fn esquina(self, x: u16, y: u16) -> bool {
+        (x == self.x || x == self.x + self.ancho - 1)
+            && (y == self.y || y == self.y + self.alto - 1)
+    }
+}
+
+impl Objeto {
+    pub fn minimo(&self) -> (u16, u16) {
+        match self {
+            Self::Casa(_) => (MIN_ANCHO, MIN_ALTO),
+            Self::Retrato(_) => (1, 1),
+        }
+    }
+
+    pub fn nombre(&self) -> &'static str {
+        match self {
+            Self::Casa(_) => "Casa",
+            Self::Retrato(pieza) => pieza.pincel.nombre(),
+        }
+    }
+
+    pub fn limites(&self) -> Limites {
+        let (x, y, ancho, alto) = match self {
+            Self::Casa(c) => (c.x, c.y, c.ancho, c.alto),
+            Self::Retrato(c) => (c.x, c.y, c.ancho, c.alto),
+        };
+        Limites { x, y, ancho, alto }
+    }
+
+    pub fn editar_limites(&mut self, ancho: u16, alto: u16, cambiar: impl FnOnce(&mut Limites)) {
+        let (min_ancho, min_alto) = self.minimo();
+        let mut l = self.limites();
+        cambiar(&mut l);
+        l.ancho = l.ancho.clamp(min_ancho, ancho);
+        l.alto = l.alto.clamp(min_alto, alto);
+        l.x = l.x.min(ancho - l.ancho);
+        l.y = l.y.min(alto - l.alto);
+        match self {
+            Self::Casa(c) => (c.x, c.y, c.ancho, c.alto) = (l.x, l.y, l.ancho, l.alto),
+            Self::Retrato(c) => (c.x, c.y, c.ancho, c.alto) = (l.x, l.y, l.ancho, l.alto),
+        }
+    }
+
+    pub fn contiene(&self, x: u16, y: u16) -> bool {
+        let l = self.limites();
+        x >= l.x
+            && x < l.x + l.ancho
+            && y >= l.y
+            && y < l.y + l.alto
+            && match self {
+                Self::Casa(_) => true,
+                Self::Retrato(pieza) => pieza.glifo(x - l.x, y - l.y).is_some(),
+            }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Destino {
+    #[default]
+    Lugar,
+    Retrato,
+}
+impl Destino {
+    pub fn nombre(self) -> &'static str {
+        match self {
+            Self::Lugar => "Lugar",
+            Self::Retrato => "Retrato",
+        }
+    }
+    pub fn alternar(self) -> Self {
+        match self {
+            Self::Lugar => Self::Retrato,
+            Self::Retrato => Self::Lugar,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Escena {
+    version: u16,
+    pub ancho: u16,
+    pub alto: u16,
+    pub objetos: Vec<Objeto>,
+    #[serde(default)]
+    pub destino: Destino,
+}
+impl Default for Escena {
+    fn default() -> Self {
+        Self {
+            version: VERSION,
+            ancho: 72,
+            alto: 24,
+            objetos: Vec::new(),
+            destino: Destino::Lugar,
+        }
+    }
+}
+impl Escena {
+    pub fn nueva(ancho: u16, alto: u16, destino: Destino) -> io::Result<Self> {
+        let escena = Self {
+            ancho,
+            alto,
+            destino,
+            ..Self::default()
+        };
+        escena.validar()?;
+        Ok(escena)
+    }
+
+    pub fn pincel_retrato(&self, pincel: Pincel) -> Objeto {
+        Objeto::Retrato(PiezaRetrato::nueva(pincel, self.ancho, self.alto))
+    }
+
+    pub fn leer(ruta: &Path) -> io::Result<Self> {
+        let texto = fs::read_to_string(ruta)?;
+        let mut escena: Self = ron::from_str(&texto).map_err(invalido)?;
+        let version = escena.version;
+        if (1..VERSION).contains(&version) {
+            for objeto in &mut escena.objetos {
+                if let Objeto::Retrato(pieza) = objeto {
+                    if version < 7 {
+                        pieza.migrar_busto_a_remera();
+                    }
+                    if version < 8 {
+                        pieza.migrar_nariz_a_patrones();
+                    }
+                }
+            }
+            escena.version = VERSION;
+        }
+        escena.validar()?;
+        if version == 1 {
+            escena.integrar_ojos_anteriores();
+        }
+        if (1..VERSION).contains(&version) {
+            for objeto in &mut escena.objetos {
+                if let Objeto::Retrato(pieza) = objeto {
+                    if version <= 2 && pieza.es_tigre() {
+                        if pieza.ancho == 10 {
+                            pieza.ancho = 12;
+                        }
+                        pieza.ajustar_al_tigre();
+                    }
+                    if version < 4 {
+                        pieza.actualizar_medidas_retrato();
+                    }
+                    pieza.actualizar_recorte_tocado(version);
+                    objeto.editar_limites(escena.ancho, escena.alto, |_| {});
+                }
+            }
+        }
+        Ok(escena)
+    }
+
+    fn integrar_ojos_anteriores(&mut self) {
+        let mut i = 0;
+        while i < self.objetos.len() {
+            if let Objeto::Retrato(ojos) = &self.objetos[i]
+                && ojos.pincel == Pincel::Ojos
+            {
+                let (x, y) = (ojos.x + ojos.ancho / 2, ojos.y + ojos.alto / 2);
+                let cabeza = self.objetos.iter().rposition(|objeto| {
+                    matches!(objeto, Objeto::Retrato(pieza) if pieza.pincel == Pincel::Cabeza
+                        && x >= pieza.x && x < pieza.x + pieza.ancho
+                        && y >= pieza.y && y < pieza.y + pieza.alto)
+                });
+                if let Some(cabeza) = cabeza {
+                    let ojos = ojos.clone();
+                    if let Objeto::Retrato(pieza) = &mut self.objetos[cabeza] {
+                        pieza.incorporar_ojos(&ojos);
+                    }
+                    self.objetos.remove(i);
+                    continue;
+                }
+            }
+            i += 1;
+        }
+    }
+
+    pub fn guardar(&self, ruta: &Path) -> io::Result<()> {
+        self.validar()?;
+        guardar_texto(ruta, &ron_pretty(self)?)
+    }
+
+    pub fn exportar(&self, ruta: &Path) -> io::Result<()> {
+        self.validar()?;
+        if self.objetos.is_empty() {
+            return Err(invalido("Agregá un objeto antes de exportar."));
+        }
+        guardar_texto(ruta, &self.fragmento_arte()?)
+    }
+
+    fn validar(&self) -> io::Result<()> {
+        if self.version != VERSION {
+            return Err(invalido(format!(
+                "Versión de escena no admitida: {}",
+                self.version
+            )));
+        }
+        if !(1..=MAX_LADO).contains(&self.ancho)
+            || !(1..=MAX_LADO).contains(&self.alto)
+            || self.objetos.len() > MAX_OBJETOS
+            || self.objetos.iter().any(|objeto| {
+                let c = objeto.limites();
+                let (min_ancho, min_alto) = objeto.minimo();
+                matches!(objeto, Objeto::Retrato(pieza) if !pieza.forma_valida())
+                    || c.ancho < min_ancho
+                    || c.alto < min_alto
+                    || u32::from(c.x) + u32::from(c.ancho) > u32::from(self.ancho)
+                    || u32::from(c.y) + u32::from(c.alto) > u32::from(self.alto)
+            })
+        {
+            return Err(invalido(
+                "La escena contiene dimensiones, posiciones o variantes fuera de los límites.",
+            ));
+        }
+        Ok(())
+    }
+
+    pub fn rasterizar(&self) -> Lienzo {
+        let mut lienzo = Lienzo {
+            ancho: self.ancho,
+            celdas: vec![
+                Celda {
+                    glifo: ' ',
+                    estilo: Estilo::nuevo(Rgb(182, 184, 184), None)
+                };
+                usize::from(self.ancho) * usize::from(self.alto)
+            ],
+        };
+        for objeto in &self.objetos {
+            match objeto {
+                Objeto::Casa(casa) => casa.dibujar(&mut lienzo),
+                Objeto::Retrato(pieza) => pieza.dibujar(&mut lienzo),
+            }
+        }
+        lienzo
+    }
+
+    fn fragmento_arte(&self) -> io::Result<String> {
+        #[derive(Serialize)]
+        struct Arte {
+            paleta: BTreeMap<char, EstiloExportado>,
+            base: Grafico,
+        }
+        #[derive(Serialize)]
+        struct EstiloExportado {
+            frente: String,
+            fondo: Option<String>,
+        }
+        #[derive(Serialize)]
+        struct Grafico {
+            arte: String,
+            estilos: Option<String>,
+        }
+        let lienzo = self.rasterizar();
+        let mut arte = String::new();
+        let mut estilos = String::new();
+        let mut claves = BTreeMap::new();
+        let mut paleta = BTreeMap::new();
+        let mut codigos = ('!'..='~')
+            .filter(|c| !matches!(c, '\'' | '"' | '\\'))
+            .chain('\u{2801}'..='\u{28ff}')
+            .chain('\u{2500}'..='\u{257f}')
+            .chain('А'..='я');
+        for (i, fila) in lienzo.celdas.chunks(usize::from(self.ancho)).enumerate() {
+            if i != 0 {
+                arte.push('\n');
+                estilos.push('\n');
+            }
+            for c in fila {
+                arte.push(c.glifo);
+                let clave = match claves.entry(c.estilo) {
+                    std::collections::btree_map::Entry::Occupied(entrada) => *entrada.get(),
+                    std::collections::btree_map::Entry::Vacant(entrada) => {
+                        let clave = codigos
+                            .next()
+                            .ok_or_else(|| invalido("Demasiados estilos para exportar."))?;
+                        paleta.insert(
+                            clave,
+                            EstiloExportado {
+                                frente: c.estilo.frente.hex(),
+                                fondo: c.estilo.fondo.map(Rgb::hex),
+                            },
+                        );
+                        *entrada.insert(clave)
+                    }
+                };
+                estilos.push(clave);
+            }
+        }
+        let dto = Arte {
+            paleta,
+            base: Grafico {
+                arte,
+                estilos: Some(estilos),
+            },
+        };
+        let campo = match self.destino {
+            Destino::Lugar => "arte",
+            Destino::Retrato => "retrato",
+        };
+        Ok(format!("{campo}: Some({}),\n", ron_pretty(&dto)?))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Celda {
+    pub glifo: char,
+    pub estilo: Estilo,
+}
+
+pub struct Lienzo {
+    ancho: u16,
+    celdas: Vec<Celda>,
+}
+impl Lienzo {
+    pub fn ancho(&self) -> u16 {
+        self.ancho
+    }
+
+    pub fn poner(&mut self, x: u16, y: u16, celda: Celda) {
+        let ancho = usize::from(self.ancho);
+        if x < self.ancho
+            && let Some(destino) = self.celdas.get_mut(usize::from(y) * ancho + usize::from(x))
+        {
+            *destino = celda;
+        }
+    }
+    pub fn color_debajo(&self, x: u16, y: u16) -> Option<Rgb> {
+        if x >= self.ancho {
+            return None;
+        }
+        let celda = self
+            .celdas
+            .get(usize::from(y) * usize::from(self.ancho) + usize::from(x))?;
+        match celda.glifo {
+            ' ' => celda.estilo.fondo,
+            '█' => Some(celda.estilo.frente),
+            _ => celda.estilo.fondo.or(Some(celda.estilo.frente)),
+        }
+    }
+
+    pub fn celda(&self, x: u16, y: u16) -> Celda {
+        self.celdas[usize::from(y) * usize::from(self.ancho) + usize::from(x)]
+    }
+}
+
+fn invalido(error: impl std::fmt::Display) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, error.to_string())
+}
+
+fn ron_pretty(value: &impl Serialize) -> io::Result<String> {
+    ron::ser::to_string_pretty(value, ron::ser::PrettyConfig::default()).map_err(invalido)
+}
+
+fn guardar_texto(ruta: &Path, texto: &str) -> io::Result<()> {
+    let mut temporal = ruta.as_os_str().to_owned();
+    let mut sufijo = String::new();
+    write!(sufijo, ".{}.tmp", std::process::id()).map_err(invalido)?;
+    temporal.push(sufijo);
+    let mut archivo = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporal)?;
+    let resultado = archivo
+        .write_all(texto.as_bytes())
+        .and_then(|()| archivo.sync_all());
+    drop(archivo);
+    let resultado = resultado.and_then(|()| fs::rename(&temporal, ruta));
+    if resultado.is_err() {
+        let _ = fs::remove_file(&temporal);
+    }
+    resultado
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn la_escena_reabierta_conserva_objetos_y_regenera_el_arte_al_editarlos() {
+        let mut original = Escena::default();
+        let mut casa = Casa::nueva(3, 2);
+        casa.material = Material::Paja;
+        original.objetos.push(Objeto::Casa(casa));
+        let guardado = ron_pretty(&original).unwrap();
+        let mut reabierta: Escena = ron::from_str(&guardado).unwrap();
+        reabierta.validar().unwrap();
+        assert_eq!(original, reabierta);
+        assert_eq!(
+            original.fragmento_arte().unwrap(),
+            reabierta.fragmento_arte().unwrap()
+        );
+
+        let Objeto::Casa(casa) = &mut reabierta.objetos[0] else {
+            unreachable!()
+        };
+        casa.x += 4;
+        casa.techo = Techo::Plano;
+        casa.ancho += 2;
+        assert_eq!(reabierta.rasterizar().celda(7, 2).glifo, '-');
+        assert_eq!(reabierta.rasterizar().celda(3, 2).glifo, ' ');
+        assert_ne!(
+            original.fragmento_arte().unwrap(),
+            reabierta.fragmento_arte().unwrap()
+        );
+    }
+
+    #[test]
+    fn la_exportacion_mantiene_rectangulo_y_declara_todos_los_estilos() {
+        #[derive(Deserialize)]
+        struct Fragmento {
+            arte: Option<Arte>,
+        }
+        #[derive(Deserialize)]
+        struct Arte {
+            paleta: BTreeMap<char, EstiloExportado>,
+            base: Grafico,
+        }
+        #[derive(Deserialize)]
+        struct EstiloExportado {
+            frente: String,
+            fondo: Option<String>,
+        }
+        #[derive(Deserialize)]
+        struct Grafico {
+            arte: String,
+            estilos: Option<String>,
+        }
+
+        let mut escena = Escena::default();
+        escena.objetos.push(Objeto::Casa(Casa::nueva(7, 3)));
+        let salida = format!("({})", escena.fragmento_arte().unwrap());
+        let dto: Fragmento = ron::from_str(&salida).unwrap();
+        let arte = dto.arte.unwrap();
+        let estilos = arte.base.estilos.unwrap();
+        assert_eq!(arte.base.arte.lines().count(), usize::from(escena.alto));
+        assert_eq!(estilos.lines().count(), usize::from(escena.alto));
+        for (fila, claves) in arte.base.arte.lines().zip(estilos.lines()) {
+            assert_eq!(fila.chars().count(), usize::from(escena.ancho));
+            assert_eq!(claves.chars().count(), usize::from(escena.ancho));
+            for (glifo, clave) in fila.chars().zip(claves.chars()) {
+                let estilo = &arte.paleta[&clave];
+                assert!(estilo.frente.starts_with('#'));
+                if glifo == ' ' {
+                    assert!(estilo.fondo.is_none());
+                }
+            }
+        }
+    }
+}

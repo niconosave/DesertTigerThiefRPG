@@ -1,0 +1,1781 @@
+mod color;
+mod escena;
+mod etiquetas;
+mod nuevo;
+mod pinceles;
+mod retrato;
+mod selector_color;
+
+use color::Rgb;
+use crossterm::{
+    event::{
+        self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,
+        KeyModifiers, MouseButton, MouseEventKind,
+    },
+    execute,
+    terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
+};
+use escena::{Casa, Destino, Escena, Limites, MAX_OBJETOS, Material, Objeto, Ventanas};
+use etiquetas::{Control, Etiqueta, MAX_ETIQUETAS};
+use nuevo::NuevoLienzo;
+use pinceles::{PincelEditor, Pinceles};
+use ratatui::{
+    Frame, Terminal,
+    backend::CrosstermBackend,
+    layout::Rect,
+    style::{Color, Modifier, Style},
+    widgets::{Block, Borders, Clear, Paragraph, Wrap},
+};
+use retrato::{Pincel, Rasgo};
+use selector_color::DialogoColor;
+use std::{
+    collections::VecDeque,
+    io,
+    path::{Path, PathBuf},
+};
+
+struct Pantalla {
+    teclado_mejorado: bool,
+}
+impl Pantalla {
+    fn abrir() -> io::Result<Self> {
+        terminal::enable_raw_mode()?;
+        let mut pantalla = Self {
+            teclado_mejorado: false,
+        };
+        execute!(io::stdout(), EnterAlternateScreen, EnableMouseCapture)?;
+        if terminal::supports_keyboard_enhancement().unwrap_or(false) {
+            execute!(
+                io::stdout(),
+                event::PushKeyboardEnhancementFlags(
+                    event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+                )
+            )?;
+            pantalla.teclado_mejorado = true;
+        }
+        Ok(pantalla)
+    }
+}
+impl Drop for Pantalla {
+    fn drop(&mut self) {
+        if self.teclado_mejorado {
+            let _ = execute!(io::stdout(), event::PopKeyboardEnhancementFlags);
+        }
+        let _ = execute!(io::stdout(), DisableMouseCapture, LeaveAlternateScreen);
+        let _ = terminal::disable_raw_mode();
+    }
+}
+
+enum Arrastre {
+    Mover(u16, u16),
+    Variante {
+        control: Control,
+        inicio: u16,
+        ultima_fila: u16,
+        movido: bool,
+    },
+    EstirarRasgo {
+        rasgo: Rasgo,
+        mover: bool,
+        inicial: (i16, i16),
+        origen: (u16, u16),
+    },
+    Redimensionar {
+        inicial: Limites,
+        izquierda: bool,
+        arriba: bool,
+    },
+}
+
+const LIMITE_HISTORIAL: usize = 100;
+
+struct EstadoEdicion {
+    escena: Escena,
+    seleccion: Option<usize>,
+    cursor: (u16, u16),
+}
+
+struct Editor {
+    pinceles: Pinceles,
+    escena: Escena,
+    ruta: PathBuf,
+    seleccion: Option<usize>,
+    cursor: (u16, u16),
+    origen: (u16, u16),
+    area: Rect,
+    arrastre: Option<Arrastre>,
+    guardado: Option<Escena>,
+    deshacer: VecDeque<EstadoEdicion>,
+    rehacer: Vec<EstadoEdicion>,
+    antes_del_arrastre: Option<EstadoEdicion>,
+    confirmar_salida: bool,
+    estado: String,
+    nuevo: Option<NuevoLienzo>,
+    capas: bool,
+    dialogo_color: Option<DialogoColor>,
+    colores: bool,
+    foco_color: bool,
+    seleccion_color: Option<usize>,
+    area_color: Rect,
+    area_capas: Rect,
+    etiquetas: [Option<Etiqueta>; MAX_ETIQUETAS],
+}
+
+impl Editor {
+    fn abrir(ruta: PathBuf) -> io::Result<Self> {
+        let escena = match Escena::leer(&ruta) {
+            Ok(e) => e,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                Escena::nueva(24, 14, Destino::Retrato)?
+            }
+            Err(e) => return Err(e),
+        };
+        let seleccion = (!escena.objetos.is_empty()).then_some(0);
+        let cursor = (2.min(escena.ancho - 1), 2.min(escena.alto - 1));
+        Ok(Self {
+            pinceles: Pinceles::default(),
+            guardado: Some(escena.clone()),
+            escena,
+            ruta,
+            seleccion,
+            cursor,
+            origen: (0, 0),
+            area: Rect::ZERO,
+            arrastre: None,
+            deshacer: VecDeque::new(),
+            rehacer: Vec::new(),
+            antes_del_arrastre: None,
+            confirmar_salida: false,
+            estado: "F2 crea un lienzo con las medidas que elijas.".into(),
+            nuevo: None,
+            capas: false,
+            dialogo_color: None,
+            colores: false,
+            foco_color: false,
+            seleccion_color: None,
+            area_color: Rect::ZERO,
+            area_capas: Rect::ZERO,
+            etiquetas: [None; MAX_ETIQUETAS],
+        })
+    }
+
+    fn modificado(&self) -> bool {
+        self.guardado.as_ref() != Some(&self.escena)
+    }
+
+    fn capturar(&self) -> EstadoEdicion {
+        EstadoEdicion {
+            escena: self.escena.clone(),
+            seleccion: self.seleccion,
+            cursor: self.cursor,
+        }
+    }
+
+    fn guardar_paso(&mut self, antes: EstadoEdicion) {
+        if self.deshacer.len() == LIMITE_HISTORIAL {
+            self.deshacer.pop_front();
+        }
+        self.deshacer.push_back(antes);
+    }
+
+    fn registrar_cambio(&mut self, antes: EstadoEdicion) {
+        if antes.escena != self.escena {
+            self.guardar_paso(antes);
+            self.rehacer.clear();
+        }
+    }
+
+    fn cerrar_arrastre(&mut self) {
+        self.arrastre = None;
+        if let Some(antes) = self.antes_del_arrastre.take() {
+            self.registrar_cambio(antes);
+        }
+    }
+
+    fn recorrer_historial(&mut self, rehacer: bool) {
+        if self.nuevo.is_some() {
+            return;
+        }
+        self.cerrar_arrastre();
+        self.confirmar_salida = false;
+        let destino = if rehacer {
+            self.rehacer.pop()
+        } else {
+            self.deshacer.pop_back()
+        };
+        let Some(destino) = destino else {
+            self.estado = if rehacer {
+                "Nada para rehacer."
+            } else {
+                "Nada para deshacer."
+            }
+            .into();
+            return;
+        };
+        let actual = self.capturar();
+        if rehacer {
+            self.guardar_paso(actual);
+        } else {
+            self.rehacer.push(actual);
+        }
+        self.escena = destino.escena;
+        self.seleccion = destino.seleccion;
+        self.cursor = destino.cursor;
+        if self.colores {
+            self.actualizar_editor_color();
+        }
+        self.estado = if rehacer {
+            "Cambio rehecho."
+        } else {
+            "Cambio deshecho."
+        }
+        .into();
+    }
+
+    fn agregar(&mut self, mut objeto: Objeto) {
+        if self.escena.objetos.len() == MAX_OBJETOS {
+            self.estado = "La escena llegó al máximo de objetos.".into();
+            return;
+        }
+        objeto.editar_limites(self.escena.ancho, self.escena.alto, |_| {});
+        self.estado = format!("{} agregado al frente.", objeto.nombre());
+        self.seleccion = Some(self.escena.objetos.len());
+        self.escena.objetos.push(objeto);
+    }
+
+    fn editar(&mut self, cambiar: impl FnOnce(&mut Objeto)) {
+        if let Some(i) = self.seleccion {
+            let objeto = &mut self.escena.objetos[i];
+            let anterior = objeto.clone();
+            cambiar(objeto);
+            if *objeto != anterior {
+                let l = objeto.limites();
+                self.cursor = (l.x, l.y);
+                self.estado.clear();
+            }
+        }
+    }
+
+    fn variar_control(&mut self, control: Control, pasos: i32) {
+        let (ancho, alto) = (self.escena.ancho, self.escena.alto);
+        self.editar(|objeto| {
+            control.variar(objeto, pasos);
+            objeto.editar_limites(ancho, alto, |_| {});
+        });
+    }
+
+    fn editar_limites(&mut self, cambiar: impl FnOnce(&mut Limites)) {
+        let (ancho, alto) = (self.escena.ancho, self.escena.alto);
+        self.editar(|objeto| objeto.editar_limites(ancho, alto, cambiar));
+    }
+
+    fn mover_capa(&mut self, adelante: bool) {
+        if let Some(i) = self.seleccion {
+            let otra = if adelante {
+                (i + 1 < self.escena.objetos.len()).then_some(i + 1)
+            } else {
+                i.checked_sub(1)
+            };
+            if let Some(otra) = otra {
+                self.escena.objetos.swap(i, otra);
+                self.seleccion = Some(otra);
+            }
+        }
+    }
+
+    fn tecla_nuevo(&mut self, tecla: KeyCode) {
+        let modificado = self.modificado();
+        let Some(nuevo) = &mut self.nuevo else { return };
+        match tecla {
+            KeyCode::Esc => {
+                self.nuevo = None;
+                self.estado.clear();
+            }
+            KeyCode::Enter => match nuevo.crear(modificado) {
+                Ok(Some((escena, ruta))) => {
+                    self.escena = escena;
+                    self.ruta = ruta;
+                    self.guardado = None;
+                    self.deshacer.clear();
+                    self.rehacer.clear();
+                    self.seleccion = None;
+                    self.cursor = (0, 0);
+                    self.origen = (0, 0);
+                    self.arrastre = None;
+                    self.nuevo = None;
+                    self.dialogo_color = None;
+                    self.estado = "Lienzo nuevo. G guarda el proyecto.".into();
+                }
+                Ok(None) => {
+                    self.estado = "Enter confirma que se descarten los cambios anteriores.".into()
+                }
+                Err(e) => self.estado = e,
+            },
+            otra => {
+                nuevo.editar(otra);
+                self.estado.clear();
+            }
+        }
+    }
+
+    fn guardar(&mut self) {
+        match self.escena.guardar(&self.ruta) {
+            Ok(()) => {
+                self.guardado = Some(self.escena.clone());
+                self.estado = format!("Guardado en {}", self.ruta.display());
+            }
+            Err(e) => self.estado = format!("Error al guardar: {e}"),
+        }
+    }
+
+    fn exportar(&mut self) {
+        let ruta = ruta_exportacion(&self.ruta, self.escena.destino);
+        self.estado = match exportar(&self.escena, &self.ruta, &ruta) {
+            Ok(()) => format!("Exportado a {}", ruta.display()),
+            Err(e) => format!("Error al exportar: {e}"),
+        };
+    }
+
+    fn actualizar_editor_color(&mut self) {
+        self.seleccion_color = self.seleccion;
+        self.dialogo_color = None;
+        if let Some(Objeto::Retrato(pieza)) = self.seleccion.map(|i| &self.escena.objetos[i]) {
+            let (principal, secundario) = match pieza.pincel {
+                Pincel::Busto => ("Ropa", Some(("Cuello", pieza.color_del_cuello()))),
+                Pincel::Cabeza if pieza.es_tigre() => {
+                    ("Pelo", Some(("Ojos", pieza.color_de_pupila())))
+                }
+                Pincel::Cabeza => ("Piel", Some(("Ojos", pieza.color_de_pupila()))),
+                Pincel::Pelo => ("Pelo", None),
+                Pincel::Ojos => ("Pupila", None),
+            };
+            self.dialogo_color = Some(DialogoColor::nuevo(
+                principal,
+                pieza.color_base(),
+                secundario,
+            ));
+        }
+    }
+
+    fn tecla_color(&mut self, tecla: KeyCode) {
+        let Some(dialogo) = &mut self.dialogo_color else {
+            return;
+        };
+        match tecla {
+            KeyCode::Esc => {
+                self.colores = false;
+                self.foco_color = false;
+                self.dialogo_color = None;
+                self.estado.clear();
+            }
+            KeyCode::Enter => match dialogo.colores() {
+                Ok([base, secundario]) => {
+                    self.estado.clear();
+                    self.editar(|objeto| {
+                        if let Objeto::Retrato(pieza) = objeto {
+                            if base.is_some() {
+                                pieza.color_personalizado = base;
+                            }
+                            if secundario.is_some() {
+                                match pieza.pincel {
+                                    Pincel::Cabeza => pieza.color_pupila = secundario,
+                                    Pincel::Busto => pieza.color_cuello = secundario,
+                                    _ => {}
+                                }
+                            }
+                        }
+                    });
+                }
+                Err(e) => self.estado = e.into(),
+            },
+            otra => {
+                dialogo.editar(otra);
+                self.estado.clear();
+            }
+        }
+    }
+
+    fn tecla_terminal(&mut self, tecla: KeyEvent) -> bool {
+        if tecla.modifiers.contains(KeyModifiers::CONTROL) {
+            match tecla.code {
+                KeyCode::Char('z' | 'Z') => {
+                    self.recorrer_historial(tecla.modifiers.contains(KeyModifiers::SHIFT))
+                }
+                KeyCode::Char('c' | 'C') => return self.tecla(KeyCode::Char('q')),
+                _ => return self.tecla(tecla.code),
+            }
+            return false;
+        }
+        self.tecla(tecla.code)
+    }
+
+    fn tecla(&mut self, tecla: KeyCode) -> bool {
+        self.cerrar_arrastre();
+        if self.nuevo.is_some() {
+            self.tecla_nuevo(tecla);
+            return false;
+        }
+        let antes = self.capturar();
+        let salir = if self.foco_color
+            && self.dialogo_color.is_some()
+            && !matches!(tecla, KeyCode::Char('p' | 'P' | 'l' | 'L') | KeyCode::F(2))
+        {
+            self.tecla_color(tecla);
+            false
+        } else {
+            self.procesar_tecla(tecla)
+        };
+        self.registrar_cambio(antes);
+        salir
+    }
+
+    fn procesar_tecla(&mut self, tecla: KeyCode) -> bool {
+        let tecla = match tecla {
+            KeyCode::Char(c) => KeyCode::Char(c.to_ascii_lowercase()),
+            otra => otra,
+        };
+        if tecla == KeyCode::Char('q') {
+            if !self.modificado() || self.confirmar_salida {
+                return true;
+            }
+            self.confirmar_salida = true;
+            self.estado =
+                "Cambios sin guardar. G guarda la escena. Q otra vez descarta los cambios.".into();
+            return false;
+        }
+        if self.confirmar_salida {
+            self.confirmar_salida = false;
+            self.estado.clear();
+        }
+        match tecla {
+            KeyCode::F(2) => {
+                self.nuevo = Some(NuevoLienzo::abrir(&self.ruta));
+                self.estado.clear();
+            }
+            KeyCode::Char('l') => self.capas = !self.capas,
+            KeyCode::Char('c') => {
+                self.colores = !self.colores;
+                self.foco_color = self.colores;
+                if self.colores {
+                    self.actualizar_editor_color();
+                }
+            }
+            KeyCode::PageUp => self.mover_capa(true),
+            KeyCode::PageDown => self.mover_capa(false),
+            KeyCode::Char('n')
+                if self.escena.ancho >= escena::MIN_ANCHO
+                    && self.escena.alto >= escena::MIN_ALTO =>
+            {
+                self.agregar(Objeto::Casa(Casa::nueva(self.cursor.0, self.cursor.1)));
+            }
+            KeyCode::Char('n') => {
+                self.estado = "La casa necesita un lienzo de al menos 7 × 7.".into()
+            }
+            KeyCode::Char(c @ '1'..='3') => self.pinceles.elegir_ranura((c as u8 - b'1') as usize),
+            KeyCode::Char('p') => {
+                self.pinceles.abierto = !self.pinceles.abierto;
+            }
+            KeyCode::Char(' ') => match self.pinceles.actual() {
+                PincelEditor::Retrato(pincel) => self.agregar(self.escena.pincel_retrato(pincel)),
+                PincelEditor::Casa => {
+                    if self.escena.ancho >= escena::MIN_ANCHO
+                        && self.escena.alto >= escena::MIN_ALTO
+                    {
+                        self.agregar(Objeto::Casa(Casa::nueva(self.cursor.0, self.cursor.1)));
+                    } else {
+                        self.estado = "La casa necesita un lienzo de al menos 7 × 7.".into();
+                    }
+                }
+            },
+            KeyCode::Tab | KeyCode::BackTab if !self.escena.objetos.is_empty() => {
+                let n = self.escena.objetos.len();
+                self.seleccion = Some(self.seleccion.map_or(
+                    if tecla == KeyCode::Tab { 0 } else { n - 1 },
+                    |i| {
+                        if tecla == KeyCode::Tab {
+                            (i + 1) % n
+                        } else {
+                            (i + n - 1) % n
+                        }
+                    },
+                ));
+            }
+            KeyCode::Esc => {
+                if self.pinceles.abierto {
+                    self.pinceles.abierto = false;
+                } else if self.capas {
+                    self.capas = false;
+                } else {
+                    self.seleccion = None;
+                }
+            }
+            KeyCode::Delete => {
+                if let Some(i) = self.seleccion {
+                    self.escena.objetos.remove(i);
+                    self.seleccion = i
+                        .checked_sub(1)
+                        .filter(|&i| i < self.escena.objetos.len())
+                        .or_else(|| (!self.escena.objetos.is_empty()).then_some(0));
+                    if self.colores {
+                        self.actualizar_editor_color();
+                    }
+                    self.estado = "Objeto eliminado.".into();
+                }
+            }
+            KeyCode::Left => self.mover(-1, 0),
+            KeyCode::Right => self.mover(1, 0),
+            KeyCode::Up => self.mover(0, -1),
+            KeyCode::Down => self.mover(0, 1),
+            KeyCode::Char('-') => self.editar_limites(|c| c.ancho -= 1),
+            KeyCode::Char('+' | '=') => self.editar_limites(|c| c.ancho += 1),
+            KeyCode::Char('[') => self.editar_limites(|c| c.alto -= 1),
+            KeyCode::Char(']') => self.editar_limites(|c| c.alto += 1),
+            KeyCode::Char('t') => self.variar_control(Control::Forma, 1),
+            KeyCode::Char('m') => self.editar(|o| match o {
+                Objeto::Casa(c) => {
+                    c.material = match c.material {
+                        Material::Tejas => Material::Paja,
+                        Material::Paja => Material::Tejas,
+                    };
+                }
+                Objeto::Retrato(pieza) => {
+                    pieza.color = !pieza.color;
+                    pieza.color_personalizado = None;
+                    pieza.color_cuello = None;
+                }
+            }),
+            KeyCode::Char('v') => self.editar(|o| {
+                if let Objeto::Casa(c) = o {
+                    c.ventanas = match c.ventanas {
+                        Ventanas::Chicas => Ventanas::Grandes,
+                        Ventanas::Grandes => Ventanas::Chicas,
+                    };
+                }
+            }),
+            KeyCode::Char('g') => self.guardar(),
+            KeyCode::Char('e') => self.exportar(),
+            _ => {}
+        }
+        false
+    }
+
+    fn seleccionar_capa(&mut self, arriba: bool) {
+        if let Some(ultima) = self.escena.objetos.len().checked_sub(1) {
+            self.seleccion = Some(self.seleccion.map_or(ultima, |i| {
+                if arriba {
+                    (i + 1).min(ultima)
+                } else {
+                    i.saturating_sub(1)
+                }
+            }));
+        }
+    }
+
+    fn mover(&mut self, dx: i16, dy: i16) {
+        if self.seleccion.is_some() {
+            self.editar_limites(|c| {
+                c.x = c.x.saturating_add_signed(dx);
+                c.y = c.y.saturating_add_signed(dy);
+            });
+        } else {
+            self.cursor.0 = self
+                .cursor
+                .0
+                .saturating_add_signed(dx)
+                .min(self.escena.ancho - 1);
+            self.cursor.1 = self
+                .cursor
+                .1
+                .saturating_add_signed(dy)
+                .min(self.escena.alto - 1);
+        }
+    }
+
+    fn mouse(&mut self, evento: crossterm::event::MouseEvent) {
+        if matches!(
+            evento.kind,
+            MouseEventKind::Down(MouseButton::Left | MouseButton::Right)
+        ) {
+            self.cerrar_arrastre();
+            let antes = self.capturar();
+            self.procesar_mouse(evento);
+            if self.arrastre.is_some() {
+                self.antes_del_arrastre = Some(antes);
+            } else {
+                self.registrar_cambio(antes);
+            }
+        } else {
+            self.procesar_mouse(evento);
+            if matches!(
+                evento.kind,
+                MouseEventKind::Up(MouseButton::Left | MouseButton::Right)
+            ) {
+                self.cerrar_arrastre();
+            }
+        }
+    }
+
+    fn procesar_mouse(&mut self, evento: crossterm::event::MouseEvent) {
+        if evento.kind == MouseEventKind::Up(MouseButton::Left)
+            && let Some(Arrastre::Variante {
+                control: control @ (Control::Nariz | Control::Bigote | Control::Barba),
+                inicio,
+                movido: false,
+                ..
+            }) = self.arrastre
+            && evento.row == inicio
+        {
+            self.variar_control(control, 1);
+        }
+        if self.nuevo.is_some() || self.area.is_empty() {
+            return;
+        }
+        let pos = ratatui::layout::Position::new(evento.column, evento.row);
+        if self.arrastre.is_none() {
+            if self.area_color.contains(pos)
+                || self
+                    .dialogo_color
+                    .as_ref()
+                    .is_some_and(DialogoColor::arrastrando)
+            {
+                if let Some(dialogo) = &mut self.dialogo_color {
+                    if matches!(evento.kind, MouseEventKind::Down(MouseButton::Left)) {
+                        self.foco_color = true;
+                    }
+                    if let Some(tecla) = dialogo.mouse(evento, self.area_color) {
+                        self.tecla_color(tecla);
+                    }
+                }
+                return;
+            }
+            if matches!(evento.kind, MouseEventKind::Down(_)) {
+                self.foco_color = false;
+            }
+            if self.pinceles.mouse(evento) {
+                return;
+            }
+            if self.area_capas.contains(pos) {
+                let (inicio, visibles) = self.filas_capas(self.area_capas);
+                match evento.kind {
+                    MouseEventKind::ScrollUp => self.seleccionar_capa(true),
+                    MouseEventKind::ScrollDown => self.seleccionar_capa(false),
+                    MouseEventKind::Down(MouseButton::Left) if evento.row > self.area_capas.y => {
+                        let fila = usize::from(evento.row - self.area_capas.y - 1);
+                        if fila < visibles
+                            && let Some(i) =
+                                self.escena.objetos.len().checked_sub(inicio + fila + 1)
+                        {
+                            self.seleccion = Some(i);
+                        }
+                    }
+                    _ => {}
+                }
+                return;
+            }
+        }
+        if evento.kind == MouseEventKind::Down(MouseButton::Left)
+            && let Some(etiqueta) = self.etiquetas.iter().flatten().find(|e| {
+                e.ancla
+                    .contains(ratatui::layout::Position::new(evento.column, evento.row))
+            })
+        {
+            if etiqueta.control == Control::Malla {
+                self.variar_control(Control::Malla, 1);
+                return;
+            }
+            self.arrastre =
+                if let Control::Estirar(rasgo) | Control::Mover(rasgo) = etiqueta.control {
+                    let mover = matches!(etiqueta.control, Control::Mover(_));
+                    self.seleccion.and_then(|i| {
+                        let Objeto::Retrato(pieza) = &self.escena.objetos[i] else {
+                            return None;
+                        };
+                        Some(Arrastre::EstirarRasgo {
+                            rasgo,
+                            mover,
+                            inicial: if mover {
+                                pieza.desplazamiento_rasgo(rasgo)
+                            } else {
+                                pieza.ajuste_de(rasgo)
+                            },
+                            origen: (evento.column, evento.row),
+                        })
+                    })
+                } else {
+                    Some(Arrastre::Variante {
+                        control: etiqueta.control,
+                        inicio: evento.row,
+                        ultima_fila: evento.row,
+                        movido: false,
+                    })
+                };
+            return;
+        }
+        if let Some(Arrastre::EstirarRasgo {
+            rasgo,
+            mover,
+            inicial,
+            origen,
+        }) = self.arrastre
+        {
+            if evento.kind == MouseEventKind::Drag(MouseButton::Left) {
+                let dx = i32::from(evento.column) - i32::from(origen.0);
+                let dy = i32::from(evento.row) - i32::from(origen.1);
+                self.editar(|objeto| {
+                    if let Objeto::Retrato(pieza) = objeto {
+                        if mover {
+                            pieza.mover_rasgo(
+                                rasgo,
+                                i32::from(inicial.0) + dx,
+                                i32::from(inicial.1) + dy,
+                            );
+                        } else {
+                            pieza.ajustar_rasgo(rasgo, inicial, dx, dy);
+                        }
+                    }
+                });
+            }
+            return;
+        }
+        if let Some(Arrastre::Variante {
+            control,
+            inicio,
+            ultima_fila,
+            ..
+        }) = self.arrastre
+        {
+            if evento.kind == MouseEventKind::Drag(MouseButton::Left) {
+                let pasos = i32::from(evento.row) - i32::from(ultima_fila);
+                if pasos != 0 {
+                    self.variar_control(control, pasos);
+                    self.arrastre = Some(Arrastre::Variante {
+                        control,
+                        inicio,
+                        ultima_fila: evento.row,
+                        movido: true,
+                    });
+                }
+            }
+            return;
+        }
+        let dentro = self
+            .area
+            .contains(ratatui::layout::Position::new(evento.column, evento.row));
+        let x =
+            evento.column.clamp(self.area.x, self.area.right() - 1) - self.area.x + self.origen.0;
+        let y = evento.row.clamp(self.area.y, self.area.bottom() - 1) - self.area.y + self.origen.1;
+        match evento.kind {
+            MouseEventKind::Down(boton @ (MouseButton::Left | MouseButton::Right)) if dentro => {
+                self.cursor = (x, y);
+                let seleccion = self.seleccion.map(|i| &self.escena.objetos[i]);
+                let forzar = boton == MouseButton::Right
+                    || evento.modifiers.contains(event::KeyModifiers::SHIFT);
+                if let Some(l) = seleccion.map(Objeto::limites)
+                    && l.esquina(x, y)
+                    && (l.tiene_tiradores() || forzar)
+                {
+                    self.arrastre = Some(Arrastre::Redimensionar {
+                        inicial: l,
+                        izquierda: x != l.x + l.ancho - 1,
+                        arriba: y != l.y + l.alto - 1,
+                    });
+                    return;
+                }
+                if boton == MouseButton::Right {
+                    return;
+                }
+                if !seleccion.is_some_and(|o| !o.limites().tiene_tiradores() && o.contiene(x, y)) {
+                    self.seleccion = self.escena.objetos.iter().rposition(|o| o.contiene(x, y));
+                }
+                self.arrastre = self.seleccion.map(|i| {
+                    let c = self.escena.objetos[i].limites();
+                    Arrastre::Mover(x - c.x, y - c.y)
+                });
+            }
+            MouseEventKind::Drag(MouseButton::Left | MouseButton::Right) => match self.arrastre {
+                Some(Arrastre::Mover(dx, dy)) => {
+                    self.editar_limites(|c| {
+                        c.x = x.saturating_sub(dx);
+                        c.y = y.saturating_sub(dy);
+                    });
+                }
+                Some(Arrastre::Redimensionar {
+                    inicial,
+                    izquierda,
+                    arriba,
+                }) => {
+                    let Some(i) = self.seleccion else { return };
+                    let (min_ancho, min_alto) = self.escena.objetos[i].minimo();
+                    self.editar_limites(|c| {
+                        (c.x, c.ancho) =
+                            redimensionar_eje(inicial.x, inicial.ancho, x, izquierda, min_ancho);
+                        (c.y, c.alto) =
+                            redimensionar_eje(inicial.y, inicial.alto, y, arriba, min_alto);
+                    });
+                }
+                Some(Arrastre::Variante { .. } | Arrastre::EstirarRasgo { .. }) | None => {}
+            },
+            _ => {}
+        }
+    }
+
+    fn dibujar(&mut self, f: &mut Frame<'_>) {
+        let area = f.area();
+        if self.colores && self.seleccion_color != self.seleccion {
+            self.actualizar_editor_color();
+        }
+        self.area_color = Rect::ZERO;
+        self.area_capas = Rect::ZERO;
+        self.etiquetas = [None; MAX_ETIQUETAS];
+        if area.width < 24 || area.height < 8 {
+            self.area = Rect::ZERO;
+            f.render_widget(Paragraph::new("Ampliá la terminal (mínimo 24 × 8)."), area);
+            return;
+        }
+        let objeto = self.seleccion.map(|i| &self.escena.objetos[i]);
+        let ojo_seleccionado = match objeto {
+            Some(Objeto::Retrato(pieza)) => pieza.posicion_ojo(self.escena.ancho),
+            _ => None,
+        };
+        let seleccionado = objeto.map(Objeto::limites);
+        let detalle = objeto.map_or_else(
+            || "Sin selección".into(),
+            |objeto| {
+                let c = objeto.limites();
+                let variante = match objeto {
+                    Objeto::Casa(c) => format!(
+                        "{:?} / {:?} / ventanas {:?}",
+                        c.techo, c.material, c.ventanas
+                    ),
+                    Objeto::Retrato(p) => {
+                        if p.pincel == Pincel::Cabeza {
+                            format!(
+                                "{}{} · Nariz {} · Pupila {} · {}",
+                                p.nombre_forma(),
+                                if p.cofia && !p.es_tigre() {
+                                    " con cofia"
+                                } else {
+                                    ""
+                                },
+                                p.coordenada_nariz().map_or_else(
+                                    || "sin dibujo".into(),
+                                    |(x, y)| format!("({x},{y})")
+                                ),
+                                p.glifo_pupila(),
+                                p.color_base().hex()
+                            )
+                        } else {
+                            format!("{} · {}", p.nombre_forma(), p.color_base().hex())
+                        }
+                    }
+                };
+                format!("{} · {}×{} · {variante}", objeto.nombre(), c.ancho, c.alto)
+            },
+        );
+        let titulo = format!(
+            "{} · {}×{} · {detalle}",
+            self.escena.destino.nombre(),
+            self.escena.ancho,
+            self.escena.alto
+        );
+        f.render_widget(
+            Paragraph::new(titulo).style(Style::default().fg(Color::Cyan)),
+            Rect::new(0, 0, area.width, 1),
+        );
+        let hay_panel = self.colores || self.capas || self.pinceles.abierto;
+        let ancho_panel = if hay_panel && area.width >= 48 {
+            (area.width / 2).clamp(24, 42)
+        } else {
+            0
+        };
+        let espacio = Rect::new(0, 1, area.width - ancho_panel, area.height - 5);
+        let panel = Rect::new(espacio.right(), espacio.y, ancho_panel, espacio.height);
+        let alto_pinceles = if self.pinceles.abierto && panel.height >= 3 {
+            panel.height.min(5)
+        } else {
+            0
+        };
+        let alto_color = if self.colores && panel.height.saturating_sub(alto_pinceles) >= 9 {
+            (panel.height - alto_pinceles - if self.capas { 3 } else { 0 })
+                .max(9)
+                .min(panel.height - alto_pinceles)
+                .min(16)
+        } else {
+            0
+        };
+        if ancho_panel > 0 {
+            if alto_color > 0 {
+                self.area_color =
+                    Rect::new(panel.x, panel.y + alto_pinceles, panel.width, alto_color);
+            }
+            let ocupado = alto_pinceles + alto_color;
+            if self.capas && panel.height - ocupado >= 3 {
+                self.area_capas = Rect::new(
+                    panel.x,
+                    panel.y + ocupado,
+                    panel.width,
+                    panel.height - ocupado,
+                );
+            }
+        }
+        let marco = Rect::new(
+            espacio.x,
+            espacio.y,
+            espacio.width.min(self.escena.ancho + 2),
+            espacio.height.min(self.escena.alto + 2),
+        );
+        self.area = Rect::new(marco.x + 1, marco.y + 1, marco.width - 2, marco.height - 2);
+        if self.arrastre.is_none() {
+            let foco = seleccionado.map_or(self.cursor, |c| (c.x, c.y));
+            self.origen = (
+                encuadrar(self.origen.0, foco.0, self.area.width, self.escena.ancho),
+                encuadrar(self.origen.1, foco.1, self.area.height, self.escena.alto),
+            );
+        }
+        let mut bordes = Borders::NONE;
+        if self.origen.0 == 0 {
+            bordes |= Borders::LEFT;
+        }
+        if self.origen.1 == 0 {
+            bordes |= Borders::TOP;
+        }
+        if self.origen.0 + self.area.width == self.escena.ancho {
+            bordes |= Borders::RIGHT;
+        }
+        if self.origen.1 + self.area.height == self.escena.alto {
+            bordes |= Borders::BOTTOM;
+        }
+        let mut bloque = Block::default().borders(bordes);
+        if marco.width >= 10 && bordes.contains(Borders::TOP) {
+            bloque = bloque.title(" Lienzo ");
+        }
+        f.render_widget(bloque, marco);
+        let lienzo = self.escena.rasterizar();
+        for dy in 0..self.area.height {
+            for dx in 0..self.area.width {
+                let (x, y) = (self.origen.0 + dx, self.origen.1 + dy);
+                let celda = lienzo.celda(x, y);
+                let destino = &mut f.buffer_mut()[(self.area.x + dx, self.area.y + dy)];
+                let estilo = celda.estilo;
+                destino.set_char(celda.glifo).set_fg(rgb(estilo.frente));
+                destino.set_bg(estilo.fondo.map_or(Color::Reset, rgb));
+                if let Some(c) = seleccionado.filter(|c| c.esquina(x, y)) {
+                    let es_ojo = ojo_seleccionado.is_some_and(|(ox, oy)| {
+                        oy == y && (ox..ox + 2).contains(&x) && estilo.fondo == Some(Rgb::NEGRO)
+                    });
+                    if c.tiene_tiradores() && !es_ojo {
+                        destino.set_char('◆').set_fg(Color::Cyan);
+                    } else {
+                        destino.set_style(Style::default().add_modifier(Modifier::UNDERLINED));
+                    }
+                } else if seleccionado.is_none() && (x, y) == self.cursor {
+                    destino.set_style(Style::default().add_modifier(Modifier::REVERSED));
+                    if celda.glifo == ' ' {
+                        destino.set_char('.');
+                    }
+                }
+            }
+        }
+        if let Some(objeto) = objeto
+            && self.nuevo.is_none()
+        {
+            self.etiquetas = etiquetas::distribuir(objeto, espacio, self.area, self.origen);
+            for etiqueta in self.etiquetas.iter().flatten() {
+                let mut area = etiqueta.ancla;
+                if let Some(Arrastre::Variante {
+                    control,
+                    inicio,
+                    ultima_fila,
+                    ..
+                }) = self.arrastre
+                    && etiqueta.control == control
+                {
+                    let y = i32::from(area.y) + i32::from(ultima_fila) - i32::from(inicio);
+                    area.y = y.clamp(i32::from(espacio.y), i32::from(espacio.bottom() - 1)) as u16;
+                }
+                if let Some(Arrastre::EstirarRasgo {
+                    rasgo,
+                    mover,
+                    inicial,
+                    ..
+                }) = self.arrastre
+                    && etiqueta.control
+                        == if mover {
+                            Control::Mover(rasgo)
+                        } else {
+                            Control::Estirar(rasgo)
+                        }
+                    && let Objeto::Retrato(pieza) = objeto
+                {
+                    let (x, y) = if mover {
+                        pieza.desplazamiento_rasgo(rasgo)
+                    } else {
+                        pieza.ajuste_de(rasgo)
+                    };
+                    area.x = area
+                        .x
+                        .saturating_add_signed(x - inicial.0)
+                        .clamp(espacio.x, espacio.right() - area.width);
+                    area.y = area
+                        .y
+                        .saturating_add_signed(y - inicial.1)
+                        .clamp(espacio.y, espacio.bottom() - 1);
+                }
+                f.render_widget(
+                    Paragraph::new(etiqueta.control.nombre()).style(
+                        if matches!(etiqueta.control, Control::Estirar(_)) {
+                            Style::default().fg(Color::Blue).bg(Color::Yellow)
+                        } else if matches!(etiqueta.control, Control::Mover(_)) {
+                            Style::default().fg(Color::Black).bg(Color::LightGreen)
+                        } else if etiqueta.control == Control::Malla
+                            && matches!(objeto, Objeto::Retrato(pieza) if pieza.cofia)
+                        {
+                            Style::default()
+                                .fg(Color::Black)
+                                .bg(Color::Cyan)
+                                .add_modifier(Modifier::BOLD)
+                        } else {
+                            Style::default().fg(Color::Black).bg(Color::LightBlue)
+                        },
+                    ),
+                    area,
+                );
+            }
+        }
+        let redimensionar = if seleccionado.is_some_and(|l| !l.tiene_tiradores()) {
+            "Botón derecho en una esquina para ajustar"
+        } else {
+            "Arrastrá una esquina para ajustar"
+        };
+        let controles = format!(
+            "{} · 1–3 ranura · P pinceles · Espacio colocar · C color",
+            self.pinceles.estado()
+        );
+        f.render_widget(
+            Paragraph::new(format!(
+                "{controles}\nF2 lienzo nuevo · L capas · Clic/Tab seleccionar · {redimensionar}\nCtrl+Z deshacer · Ctrl+Shift+Z rehacer · Supr borrar · G guardar · E exportar · Q salir"
+            ))
+                .wrap(Wrap { trim: true }),
+            Rect::new(0, area.height - 4, area.width, 3),
+        );
+        f.render_widget(
+            Paragraph::new(format!(
+                "{}{}",
+                if self.modificado() { "* " } else { "" },
+                self.estado
+            )),
+            Rect::new(0, area.height - 1, area.width, 1),
+        );
+        if self.pinceles.abierto {
+            self.pinceles
+                .dibujar(f, Rect::new(panel.x, panel.y, panel.width, alto_pinceles));
+        }
+        if !self.area_capas.is_empty() {
+            self.dibujar_capas(f, self.area_capas);
+        }
+        if !self.area_color.is_empty() {
+            if let Some(dialogo) = &self.dialogo_color {
+                dialogo.dibujar(f, self.area_color, &self.estado);
+            } else {
+                f.render_widget(
+                    Paragraph::new("Seleccioná un retrato.")
+                        .block(Block::default().borders(Borders::ALL).title(" Color ")),
+                    self.area_color,
+                );
+            }
+        }
+        if hay_panel
+            && (ancho_panel == 0
+                || self.colores && self.area_color.is_empty()
+                || self.capas && self.area_capas.is_empty()
+                || self.pinceles.abierto && alto_pinceles == 0)
+        {
+            f.render_widget(
+                Paragraph::new("Ampliá la terminal para ver los paneles abiertos."),
+                Rect::new(0, area.height - 1, area.width, 1),
+            );
+        }
+        if let Some(nuevo) = &self.nuevo {
+            nuevo.dibujar(f, &self.estado);
+        }
+    }
+
+    fn filas_capas(&self, area: Rect) -> (usize, usize) {
+        let visibles = usize::from(area.height.saturating_sub(2));
+        let fila = self
+            .seleccion
+            .map_or(0, |i| self.escena.objetos.len() - i - 1);
+        ((fila + 1).saturating_sub(visibles), visibles)
+    }
+
+    fn dibujar_capas(&self, f: &mut Frame<'_>, area: Rect) {
+        let bloque = Block::default()
+            .borders(Borders::ALL)
+            .title(" Capas · frente arriba ");
+        let (inicio, visibles) = self.filas_capas(area);
+        let total = self.escena.objetos.len();
+        let mut lineas = Vec::new();
+        for (i, objeto) in self
+            .escena
+            .objetos
+            .iter()
+            .enumerate()
+            .rev()
+            .skip(inicio)
+            .take(visibles)
+        {
+            let activo = self.seleccion == Some(i);
+            let prefijo = if activo { "›" } else { " " };
+            let estilo = if activo {
+                Style::default().fg(Color::Cyan)
+            } else {
+                Style::default()
+            };
+            lineas.push(ratatui::text::Line::styled(
+                format!("{prefijo} {} {}", i + 1, objeto.nombre()),
+                estilo,
+            ));
+        }
+        if total == 0 {
+            lineas.push("Lienzo vacío".into());
+        }
+        f.render_widget(Clear, area);
+        f.render_widget(Paragraph::new(lineas).block(bloque), area);
+    }
+}
+
+fn encuadrar(origen: u16, foco: u16, visible: u16, lado: u16) -> u16 {
+    origen
+        .max(foco.saturating_sub(visible.saturating_sub(1)))
+        .min(foco)
+        .min(lado - visible)
+}
+
+fn redimensionar_eje(
+    inicio: u16,
+    medida: u16,
+    puntero: u16,
+    desde_inicio: bool,
+    minimo: u16,
+) -> (u16, u16) {
+    if desde_inicio {
+        let fin = inicio + medida;
+        let inicio = puntero.min(fin - minimo);
+        (inicio, fin - inicio)
+    } else {
+        (inicio, (puntero + 1).saturating_sub(inicio).max(minimo))
+    }
+}
+
+fn rgb(Rgb(r, g, b): Rgb) -> Color {
+    Color::Rgb(r, g, b)
+}
+
+fn ruta_exportacion(ruta: &Path, destino: Destino) -> PathBuf {
+    ruta.with_extension(match destino {
+        Destino::Lugar => "arte.ron",
+        Destino::Retrato => "retrato.ron",
+    })
+}
+
+fn ejecutar() -> io::Result<()> {
+    let mut args = std::env::args_os().skip(1);
+    let primera = args.next();
+    if primera.as_deref() == Some(std::ffi::OsStr::new("--help")) {
+        println!("ascii-art-editor [PROYECTO]\nascii-art-editor --exportar PROYECTO [SALIDA]");
+        return Ok(());
+    }
+    if primera.as_deref() == Some(std::ffi::OsStr::new("--exportar")) {
+        let entrada = args
+            .next()
+            .map(PathBuf::from)
+            .ok_or_else(|| argumento("Falta PROYECTO."))?;
+        let escena = Escena::leer(&entrada)?;
+        let salida = args
+            .next()
+            .map_or_else(|| ruta_exportacion(&entrada, escena.destino), PathBuf::from);
+        if args.next().is_some() {
+            return Err(argumento("Demasiados argumentos."));
+        }
+        return exportar(&escena, &entrada, &salida);
+    }
+    if args.next().is_some() {
+        return Err(argumento("Usá --help para ver los argumentos."));
+    }
+    let ruta = primera.map_or_else(|| PathBuf::from("escena.ascii.ron"), PathBuf::from);
+    let mut editor = Editor::abrir(ruta)?;
+    let _pantalla = Pantalla::abrir()?;
+    let mut consola = Terminal::new(CrosstermBackend::new(io::stdout()))?;
+    loop {
+        consola.draw(|f| editor.dibujar(f))?;
+        loop {
+            match event::read()? {
+                Event::Key(k) if matches!(k.kind, KeyEventKind::Press | KeyEventKind::Repeat) => {
+                    if k.kind == KeyEventKind::Repeat
+                        && !matches!(
+                            k.code,
+                            KeyCode::Left
+                                | KeyCode::Right
+                                | KeyCode::Up
+                                | KeyCode::Down
+                                | KeyCode::Char('+' | '=' | '-' | '[' | ']')
+                        )
+                    {
+                        continue;
+                    }
+                    if editor.tecla_terminal(k) {
+                        consola.show_cursor()?;
+                        return Ok(());
+                    }
+                    break;
+                }
+                Event::Mouse(m) if !matches!(m.kind, MouseEventKind::Moved) => {
+                    editor.mouse(m);
+                    break;
+                }
+                Event::Resize(..) => {
+                    editor.cerrar_arrastre();
+                    break;
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+fn exportar(escena: &Escena, proyecto: &Path, salida: &Path) -> io::Result<()> {
+    if salida == proyecto
+        || std::fs::canonicalize(proyecto)
+            .ok()
+            .is_some_and(|p| std::fs::canonicalize(salida).ok().as_ref() == Some(&p))
+    {
+        return Err(argumento(
+            "La exportación y el proyecto deben ser archivos distintos.",
+        ));
+    }
+    escena.exportar(salida)
+}
+
+fn argumento(mensaje: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, mensaje)
+}
+
+fn main() -> std::process::ExitCode {
+    match ejecutar() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Editor ASCII: {e}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use ratatui::backend::TestBackend;
+
+    #[test]
+    fn los_paneles_coexisten_y_el_lienzo_recibe_clics() {
+        use crossterm::event::MouseEvent;
+
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.tecla(KeyCode::Char(' '));
+        editor.tecla(KeyCode::Char('l'));
+        editor.tecla(KeyCode::Char('c'));
+        editor.tecla(KeyCode::Char('p'));
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        assert!(!editor.area_color.is_empty());
+        assert!(!editor.area_capas.is_empty());
+        assert!(editor.pinceles.abierto);
+        assert!(editor.area.right() <= editor.area_color.x);
+
+        let click = |column, row| MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        editor.mouse(click(editor.area.x, editor.area.y));
+        assert!(!editor.foco_color);
+        editor.tecla(KeyCode::Char('2'));
+        editor.tecla(KeyCode::Char(' '));
+        assert_eq!(editor.escena.objetos.len(), 2);
+
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        editor.mouse(click(editor.area_capas.x + 1, editor.area_capas.y + 2));
+        assert_eq!(editor.seleccion, Some(0));
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        assert_eq!(editor.seleccion_color, Some(0));
+        assert!(editor.colores && editor.capas && editor.pinceles.abierto);
+    }
+
+    #[test]
+    fn el_borde_termina_donde_termina_el_lienzo() {
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+
+        editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let buffer = terminal.backend().buffer();
+        assert_eq!(buffer[(25, 15)].symbol(), "│");
+        assert_eq!(buffer[(25, 16)].symbol(), "┘");
+        assert_eq!(buffer[(26, 16)].symbol(), " ");
+
+        editor.escena = Escena::nueva(28, 16, Destino::Retrato).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let buffer = terminal.backend().buffer();
+        assert_eq!(buffer[(25, 16)].symbol(), " ");
+        assert_eq!(buffer[(29, 18)].symbol(), "┘");
+    }
+    #[test]
+    fn las_etiquetas_cambian_su_propiedad_y_vuelven_al_ancla() {
+        use crossterm::event::{KeyModifiers, MouseEvent};
+        use retrato::Nariz;
+
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        editor.tecla(KeyCode::Char('2'));
+        editor.tecla(KeyCode::Char(' '));
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let forma = editor.etiquetas[0].unwrap();
+        let nariz = editor.etiquetas[1].unwrap();
+
+        for (etiqueta, delta) in [(nariz, 2u16), (forma, 2u16)] {
+            let evento = |kind, row| MouseEvent {
+                kind,
+                column: etiqueta.ancla.x + 1,
+                row,
+                modifiers: KeyModifiers::NONE,
+            };
+            let fila = etiqueta.ancla.y;
+            let columna = etiqueta.ancla.x + 1;
+            let nombre = etiqueta
+                .control
+                .nombre()
+                .trim_start()
+                .chars()
+                .next()
+                .unwrap()
+                .to_string();
+            editor.mouse(evento(MouseEventKind::Down(MouseButton::Left), fila));
+            editor.mouse(evento(
+                MouseEventKind::Drag(MouseButton::Left),
+                fila + delta,
+            ));
+            terminal.draw(|f| editor.dibujar(f)).unwrap();
+            assert_eq!(
+                terminal.backend().buffer()[(columna, fila + delta)].symbol(),
+                nombre
+            );
+
+            editor.mouse(evento(MouseEventKind::Up(MouseButton::Left), fila + delta));
+            terminal.draw(|f| editor.dibujar(f)).unwrap();
+            assert_eq!(
+                terminal.backend().buffer()[(columna, fila)].symbol(),
+                nombre
+            );
+        }
+
+        let Objeto::Retrato(cabeza) = &editor.escena.objetos[0] else {
+            unreachable!()
+        };
+        assert_eq!(cabeza.nariz, Nariz::Chata);
+        assert_eq!(cabeza.nombre_forma(), "Rostro de mujer");
+        assert_eq!((cabeza.x, cabeza.y), (6, 3));
+    }
+    #[test]
+    fn la_cofia_cubre_la_cabeza_y_el_pelo_puede_cubrir_la_cofia() {
+        use crossterm::event::{KeyModifiers, MouseEvent};
+
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        editor.tecla(KeyCode::Char('2'));
+        editor.tecla(KeyCode::Char(' '));
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+
+        let cabeza = editor.escena.rasterizar();
+        let piel = cabeza.celda(11, 5);
+        assert_eq!(piel.glifo, '█');
+        assert!((6..18).all(|x| cabeza.celda(x, 4).glifo == ' '));
+        assert_eq!(cabeza.celda(9, 5).glifo, '▄');
+        assert!((9..16).all(|x| cabeza.celda(x, 6).estilo.frente == piel.estilo.frente));
+        assert!(cabeza.celda(14, 6).estilo.fondo.is_some());
+        assert_eq!(cabeza.celda(16, 6).glifo, ' ');
+        let malla = editor.etiquetas[4].unwrap();
+        editor.mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: malla.ancla.x + 1,
+            row: malla.ancla.y,
+            modifiers: KeyModifiers::NONE,
+        });
+        let dibujo = editor.escena.rasterizar();
+        assert_eq!(dibujo.celda(9, 4).glifo, '▄');
+        assert_eq!(dibujo.celda(15, 4).glifo, '▄');
+        for x in 9..16 {
+            let glifo = if x % 2 == 0 { '▀' } else { '▄' };
+            assert_eq!(dibujo.celda(x, 5).glifo, glifo);
+        }
+        assert!((5..10).all(|y| dibujo.celda(9, y).glifo == '▄'));
+        for y in 4..=6 {
+            assert_eq!(dibujo.celda(8, y).glifo, ' ');
+            assert_eq!(dibujo.celda(16, y).glifo, ' ');
+        }
+        for x in 12..16 {
+            let frente = dibujo.celda(x, 6);
+            assert_ne!(frente.glifo, ' ');
+            assert_eq!(frente.estilo.frente, piel.estilo.frente);
+        }
+        assert!(dibujo.celda(14, 6).estilo.fondo.is_some());
+        let gris = dibujo.celda(11, 5).estilo.frente;
+        let gris_oscuro = dibujo.celda(11, 5).estilo.fondo.unwrap();
+        assert_ne!(gris, gris_oscuro);
+        assert_eq!(dibujo.celda(12, 5).estilo.frente, gris);
+        assert_eq!(dibujo.celda(12, 5).estilo.fondo, Some(gris_oscuro));
+        assert_ne!(piel.estilo.frente, gris);
+        assert_eq!(dibujo.celda(14, 7).glifo, 'o');
+
+        editor.tecla(KeyCode::Char('3'));
+        editor.tecla(KeyCode::Char(' '));
+        let pelo = editor.escena.rasterizar().celda(11, 5);
+        assert_ne!(pelo.estilo.frente, gris);
+        assert_ne!(pelo.estilo.frente, gris_oscuro);
+    }
+    #[test]
+    fn bigote_y_barba_se_dibujan_y_redimensionan_por_separado() {
+        use crossterm::event::{KeyModifiers, MouseEvent};
+
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        editor.tecla(KeyCode::Char('2'));
+        editor.tecla(KeyCode::Char(' '));
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let original = editor.escena.rasterizar();
+        for (indice, dx, dy) in [(5, -2, 1), (7, 1, 2)] {
+            let etiqueta = editor.etiquetas[indice].unwrap();
+            let tirador = editor.etiquetas[indice + 1].unwrap();
+            assert_eq!(etiqueta.ancla.right(), tirador.ancla.x);
+            let evento = |kind, column, row| MouseEvent {
+                kind,
+                column,
+                row,
+                modifiers: KeyModifiers::NONE,
+            };
+            editor.mouse(evento(
+                MouseEventKind::Down(MouseButton::Left),
+                etiqueta.ancla.x,
+                etiqueta.ancla.y,
+            ));
+            editor.mouse(evento(
+                MouseEventKind::Up(MouseButton::Left),
+                etiqueta.ancla.x,
+                etiqueta.ancla.y,
+            ));
+            editor.mouse(evento(
+                MouseEventKind::Down(MouseButton::Left),
+                tirador.ancla.x,
+                tirador.ancla.y,
+            ));
+            editor.mouse(evento(
+                MouseEventKind::Drag(MouseButton::Left),
+                tirador.ancla.x.saturating_add_signed(dx),
+                tirador.ancla.y.saturating_add_signed(dy),
+            ));
+            editor.mouse(evento(
+                MouseEventKind::Up(MouseButton::Left),
+                tirador.ancla.x.saturating_add_signed(dx),
+                tirador.ancla.y.saturating_add_signed(dy),
+            ));
+        }
+        let dibujo = editor.escena.rasterizar();
+        assert_ne!(dibujo.celda(14, 8).glifo, original.celda(14, 8).glifo);
+        assert_ne!(dibujo.celda(11, 12).glifo, original.celda(11, 12).glifo);
+        assert_eq!(
+            dibujo.celda(14, 8).estilo.fondo,
+            Some(original.celda(14, 8).estilo.frente)
+        );
+        assert_eq!(
+            dibujo.celda(12, 9).estilo.fondo,
+            Some(original.celda(12, 9).estilo.frente)
+        );
+        assert_eq!(dibujo.celda(11, 12).estilo.fondo, None);
+        assert_eq!(dibujo.celda(14, 7).glifo, 'o');
+        let Objeto::Retrato(cabeza) = &editor.escena.objetos[0] else {
+            unreachable!()
+        };
+        assert_eq!(cabeza.ajuste_de(Rasgo::Bigote), (-2, 1));
+        assert_eq!(cabeza.ajuste_de(Rasgo::Barba), (1, 2));
+        assert_eq!(cabeza.ajuste_de(Rasgo::Nariz), (0, 0));
+        assert_eq!(dibujo.celda(14, 8).glifo, '▖');
+
+        for indice in [10, 11] {
+            let ancla = editor.etiquetas[indice].unwrap().ancla;
+            for (kind, dx, dy) in [
+                (MouseEventKind::Down(MouseButton::Left), 0, 0),
+                (MouseEventKind::Drag(MouseButton::Left), 1, 2),
+                (MouseEventKind::Up(MouseButton::Left), 1, 2),
+            ] {
+                editor.mouse(MouseEvent {
+                    kind,
+                    column: ancla.x + dx,
+                    row: ancla.y + dy,
+                    modifiers: KeyModifiers::NONE,
+                });
+            }
+        }
+        let Objeto::Retrato(cabeza) = &editor.escena.objetos[0] else {
+            unreachable!()
+        };
+        assert_eq!(cabeza.desplazamiento_rasgo(Rasgo::Nariz), (1, 2));
+        assert_eq!(cabeza.desplazamiento_rasgo(Rasgo::Bigote), (1, 2));
+        assert_eq!(cabeza.ajuste_de(Rasgo::Nariz), (0, 0));
+        assert_eq!(cabeza.ajuste_de(Rasgo::Bigote), (-2, 1));
+        assert_eq!(editor.escena.rasterizar().celda(15, 10).glifo, '▖');
+    }
+    #[test]
+    fn las_cajas_de_tocados_abarcan_el_dibujo() {
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        editor.tecla(KeyCode::Char('3'));
+        editor.tecla(KeyCode::Char(' '));
+        editor.tecla(KeyCode::Char('t'));
+
+        let l = editor.escena.objetos[0].limites();
+        assert_eq!((l.x, l.y, l.ancho, l.alto), (6, 4, 12, 4));
+        let dibujo = editor.escena.rasterizar();
+        assert_eq!(dibujo.celda(8, l.y).glifo, '█');
+        assert_eq!(dibujo.celda(8, l.y + l.alto - 1).glifo, '█');
+        assert_eq!(dibujo.celda(8, l.y - 1).glifo, ' ');
+        assert_eq!(dibujo.celda(8, l.y + l.alto).glifo, ' ');
+
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let buffer = terminal.backend().buffer();
+        assert_eq!(buffer[(l.x + 1, l.y + 2)].symbol(), "◆");
+        assert_eq!(buffer[(l.x + l.ancho, l.y + l.alto + 1)].symbol(), "◆");
+
+        editor.tecla(KeyCode::Char('t'));
+        let corona = editor.escena.objetos[0].limites();
+        assert_eq!(
+            (corona.x, corona.y, corona.ancho, corona.alto),
+            (8, 2, 7, 1)
+        );
+        let dibujo = editor.escena.rasterizar();
+        assert_eq!(
+            (8..15)
+                .map(|x| dibujo.celda(x, 2).glifo)
+                .collect::<String>(),
+            "█▄█▄█▄█"
+        );
+        assert!((0..24).all(|x| dibujo.celda(x, 3).glifo == ' '));
+        editor.tecla(KeyCode::Char('t'));
+        let pelo = editor.escena.objetos[0].limites();
+        assert_eq!((pelo.x, pelo.y, pelo.ancho, pelo.alto), (5, 5, 13, 8));
+        let dibujo = editor.escena.rasterizar();
+        assert_eq!(dibujo.celda(9, 4).glifo, ' ');
+        assert_eq!(dibujo.celda(9, 5).glifo, '▄');
+        assert_eq!(dibujo.celda(10, 12).glifo, '▒');
+    }
+    #[test]
+    fn la_quijada_de_mujer_termina_en_medio_bloque() {
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        editor.tecla(KeyCode::Char('2'));
+        editor.tecla(KeyCode::Char(' '));
+        editor.variar_control(Control::Forma, 2);
+        let dibujo = editor.escena.rasterizar();
+        assert_eq!(dibujo.celda(16, 8).glifo, '▀');
+        assert_eq!(
+            (11..16)
+                .map(|x| dibujo.celda(x, 9).glifo)
+                .collect::<String>(),
+            "▀▀▀▀▀"
+        );
+        assert_eq!(dibujo.celda(16, 9).glifo, ' ');
+    }
+    #[test]
+    fn el_tirador_de_nariz_selecciona_glifos_y_no_estira_el_retrato() {
+        use crossterm::event::{KeyModifiers, MouseEvent};
+
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        editor.tecla(KeyCode::Char('2'));
+        editor.tecla(KeyCode::Char(' '));
+        editor.variar_control(Control::Forma, 2);
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let tirador = editor.etiquetas[2].unwrap();
+        let (x, y) = (tirador.ancla.x + 1, tirador.ancla.y);
+        let mouse = |kind, column, row| MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+
+        editor.mouse(mouse(MouseEventKind::Down(MouseButton::Left), x, y));
+        for (dx, dy, glifo) in [(0, 1, '🭏'), (1, 1, '█'), (2, 0, '🭍'), (0, 0, '▀')] {
+            editor.mouse(mouse(
+                MouseEventKind::Drag(MouseButton::Left),
+                x + dx,
+                y + dy,
+            ));
+            let dibujo = editor.escena.rasterizar();
+            assert_eq!(dibujo.celda(16, 8).glifo, glifo);
+            assert_eq!(dibujo.celda(17, 8).glifo, if dx == 2 { '🬿' } else { ' ' });
+            assert_eq!(dibujo.celda(14, 7).glifo, 'o');
+        }
+        editor.mouse(mouse(MouseEventKind::Up(MouseButton::Left), x, y));
+        editor.variar_control(Control::Nariz, -1);
+        assert_eq!(editor.escena.rasterizar().celda(16, 8).glifo, ' ');
+    }
+    #[test]
+    fn el_ojo_se_mueve_por_separado_y_conserva_sus_dos_celdas_al_redimensionar() {
+        use crossterm::event::{KeyModifiers, MouseEvent};
+
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.escena = Escena::nueva(40, 24, Destino::Retrato).unwrap();
+        editor.tecla(KeyCode::Char('2'));
+        editor.tecla(KeyCode::Char(' '));
+        editor.editar_limites(|l| {
+            l.x = 6;
+            l.y = 3;
+        });
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let ojos = editor.etiquetas[3].unwrap();
+        let tirador = editor.etiquetas[9].unwrap();
+        assert_eq!(ojos.ancla.right(), tirador.ancla.x);
+        let (x, y) = (tirador.ancla.x + 1, tirador.ancla.y);
+        let mouse = |kind, column, row| MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        editor.mouse(mouse(MouseEventKind::Down(MouseButton::Left), x, y));
+        editor.mouse(mouse(MouseEventKind::Drag(MouseButton::Left), x - 2, y + 1));
+        editor.mouse(mouse(MouseEventKind::Up(MouseButton::Left), x - 2, y + 1));
+
+        let dibujo = editor.escena.rasterizar();
+        assert_eq!(dibujo.celda(11, 8).estilo.fondo, Some(Rgb::NEGRO));
+        assert_eq!(dibujo.celda(12, 8).glifo, 'o');
+        assert_eq!(dibujo.celda(13, 7).glifo, '█');
+        assert_eq!(dibujo.celda(13, 7).estilo.fondo, None);
+        assert_eq!(dibujo.celda(14, 7).glifo, '█');
+
+        editor.editar_limites(|l| {
+            l.ancho = 24;
+            l.alto = 14;
+        });
+        let dibujo = editor.escena.rasterizar();
+        assert_eq!(dibujo.celda(18, 12).estilo.fondo, Some(Rgb::NEGRO));
+        assert_eq!(dibujo.celda(19, 12).glifo, 'o');
+        assert_ne!(dibujo.celda(20, 12).estilo.fondo, Some(Rgb::NEGRO));
+        assert_ne!(dibujo.celda(19, 13).glifo, 'o');
+
+        editor.editar_limites(|l| {
+            l.x = 39;
+            l.ancho = 1;
+        });
+        let dibujo = editor.escena.rasterizar();
+        assert_eq!(dibujo.celda(38, 12).estilo.fondo, Some(Rgb::NEGRO));
+        assert_eq!(dibujo.celda(39, 12).glifo, 'o');
+    }
+    #[test]
+    fn la_nariz_masculina_se_puede_quitar_del_retrato() {
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        editor.tecla(KeyCode::Char('2'));
+        editor.tecla(KeyCode::Char(' '));
+        assert_eq!(editor.escena.rasterizar().celda(16, 8).glifo, '▀');
+
+        editor.variar_control(Control::Nariz, -1);
+        let dibujo = editor.escena.rasterizar();
+        assert_eq!(dibujo.celda(16, 8).glifo, ' ');
+        assert_eq!(dibujo.celda(15, 8).glifo, '█');
+
+        editor.variar_control(Control::Nariz, 2);
+        assert_eq!(editor.escena.rasterizar().celda(16, 8).glifo, '🭏');
+    }
+    #[test]
+    fn los_atajos_restauran_el_estado_guardado_y_descartan_la_rama_al_editar() {
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        let control = |tecla| KeyEvent::new(KeyCode::Char(tecla), KeyModifiers::CONTROL);
+        editor.tecla(KeyCode::Char('n'));
+        editor.guardado = Some(editor.escena.clone());
+        assert!(!editor.modificado());
+
+        editor.tecla(KeyCode::Right);
+        editor.tecla(KeyCode::Delete);
+        assert!(editor.escena.objetos.is_empty());
+
+        editor.tecla_terminal(control('z'));
+        assert_eq!(editor.escena.objetos[0].limites().x, 3);
+        editor.tecla_terminal(control('z'));
+        assert!(!editor.modificado());
+        editor.tecla(KeyCode::Tab);
+        editor.tecla_terminal(KeyEvent::new(
+            KeyCode::Char('z'),
+            KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+        ));
+        assert_eq!(editor.escena.objetos[0].limites().x, 3);
+
+        editor.tecla(KeyCode::Down);
+        editor.tecla_terminal(KeyEvent::new(
+            KeyCode::Char('z'),
+            KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+        ));
+        assert_eq!(editor.escena.objetos[0].limites().y, 3);
+        assert_eq!(editor.estado, "Nada para rehacer.");
+    }
+
+    #[test]
+    fn varios_movimientos_del_mouse_se_deshacen_en_un_paso() {
+        use crossterm::event::MouseEvent;
+
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.tecla(KeyCode::Char('n'));
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let x = editor.area.x + 7;
+        let y = editor.area.y + 7;
+        let mouse = |kind, column, row| MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        editor.mouse(mouse(MouseEventKind::Down(MouseButton::Left), x, y));
+        editor.mouse(mouse(MouseEventKind::Drag(MouseButton::Left), x + 1, y));
+        editor.mouse(mouse(MouseEventKind::Drag(MouseButton::Left), x + 3, y + 1));
+        editor.mouse(mouse(MouseEventKind::Up(MouseButton::Left), x + 3, y + 1));
+        assert_eq!(editor.escena.objetos[0].limites().x, 5);
+
+        editor.tecla_terminal(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL));
+        let l = editor.escena.objetos[0].limites();
+        assert_eq!((l.x, l.y), (2, 2));
+        editor.tecla_terminal(KeyEvent::new(
+            KeyCode::Char('z'),
+            KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+        ));
+        let l = editor.escena.objetos[0].limites();
+        assert_eq!((l.x, l.y), (5, 3));
+    }
+}
