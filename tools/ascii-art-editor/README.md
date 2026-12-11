@@ -74,6 +74,20 @@ sobre el lienzo. Mantené apretado el botón izquierdo y arrastrá para pintar
 esos colores sobre la pieza seleccionada. El origen puede estar en otra pieza
 o en una capa superior. El botón derecho borra retoques de color.
 
+**PincelSombra** aplica una intensidad de 0 a 100 a la pieza seleccionada.
+Ajustala con la barra o con la rueda sobre el panel. En modo **Fijo**, el botón
+izquierdo fija el nivel y el derecho borra la sombra. En **Incremental**,
+el izquierdo suma y el derecho resta. Si dos partes del mismo trazo se
+superponen, la celda recibe el aporte más fuerte de ese trazo.
+
+Elegí **Punto** o **Círculo** en el panel. **Radio** determina el tamaño del
+círculo en celdas del lienzo y **Borde** controla cuánta intensidad conservan
+las celdas alejadas del centro. La vista previa muestra la huella con tramas.
+La capa `sombras` se aplica
+después de los retoques y acompaña el redimensionado de la pieza. Las
+superficies sólidas usan tramas y los demás glifos se oscurecen conservando
+su forma hasta llegar al bloque negro en 100.
+
 El proyecto guarda los glifos retocados en `caracteres` y los colores en
 `retoques`. Ambas capas usan las coordenadas originales de la pieza y se
 aplican al exportarla.

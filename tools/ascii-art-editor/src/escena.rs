@@ -39,6 +39,7 @@ pub struct Tinta {
 
 pub type Retoques = BTreeMap<(i16, i16), Tinta>;
 pub type Caracteres = BTreeMap<(i16, i16), char>;
+pub type Sombras = BTreeMap<(i16, i16), u8>;
 
 pub fn caracter_editable(glifo: char) -> bool {
     glifo == ' '
@@ -63,6 +64,8 @@ pub struct Casa {
     retoques: Retoques,
     #[serde(default, skip_serializing_if = "Caracteres::is_empty")]
     caracteres: Caracteres,
+    #[serde(default, skip_serializing_if = "Sombras::is_empty")]
+    sombras: Sombras,
 }
 impl Casa {
     pub fn nueva(x: u16, y: u16) -> Self {
@@ -76,6 +79,7 @@ impl Casa {
             ventanas: Ventanas::Chicas,
             retoques: Retoques::new(),
             caracteres: Caracteres::new(),
+            sombras: Sombras::new(),
         }
     }
 
@@ -99,7 +103,7 @@ impl Casa {
         let vidrio = Estilo::nuevo(Rgb(161, 216, 221), Some(Rgb(43, 81, 91)));
         let madera = Estilo::nuevo(Rgb(191, 146, 112), Some(Rgb(87, 61, 50)));
         let mut pintar = |x, y, glifo, estilo| {
-            lienzo.poner(self.x + x, self.y + y, Celda { glifo, estilo });
+            lienzo.poner(self.x + x, (self.y + y) as i16, Celda { glifo, estilo });
         };
         for y in 0..techo {
             let margen = if self.techo == Techo::DosAguas {
@@ -179,7 +183,7 @@ pub enum Objeto {
 #[derive(Clone, Copy)]
 pub struct Limites {
     pub x: u16,
-    pub y: u16,
+    pub y: i16,
     pub ancho: u16,
     pub alto: u16,
 }
@@ -190,18 +194,19 @@ impl Limites {
     }
 
     pub fn esquina(self, x: u16, y: u16) -> bool {
+        let y = y as i16;
         (x == self.x || x == self.x + self.ancho - 1)
-            && (y == self.y || y == self.y + self.alto - 1)
+            && (y == self.y || y == self.y + self.alto as i16 - 1)
     }
 }
 
 impl Objeto {
     fn dibujar(&self, lienzo: &mut Lienzo) {
-        let (retoques, caracteres) = match self {
-            Self::Casa(casa) => (&casa.retoques, &casa.caracteres),
-            Self::Retrato(pieza) => (&pieza.retoques, &pieza.caracteres),
+        let (retoques, caracteres, sombras) = match self {
+            Self::Casa(casa) => (&casa.retoques, &casa.caracteres, &casa.sombras),
+            Self::Retrato(pieza) => (&pieza.retoques, &pieza.caracteres, &pieza.sombras),
         };
-        if retoques.is_empty() && caracteres.is_empty() {
+        if retoques.is_empty() && caracteres.is_empty() && sombras.is_empty() {
             self.dibujar_base(lienzo);
             return;
         }
@@ -224,6 +229,9 @@ impl Objeto {
                     celda.estilo.fondo = Some(fondo);
                 }
             }
+            if let Some(&intensidad) = sombras.get(&original) {
+                *celda = celda.en_sombra(intensidad);
+            }
             if celda.glifo == ' ' && celda.estilo.fondo.is_none() {
                 *celda = debajo;
             }
@@ -237,6 +245,31 @@ impl Objeto {
         }
     }
 
+    pub fn limites_visibles(&self, ancho: u16, alto: u16) -> Limites {
+        let mut lienzo = Lienzo::nuevo(ancho, alto);
+        self.dibujar(&mut lienzo);
+        let (mut izquierda, mut arriba, mut derecha, mut abajo) = (ancho, alto, 0, 0);
+        for (i, celda) in lienzo.celdas.iter().enumerate() {
+            if celda.glifo != ' ' || celda.estilo.fondo.is_some() {
+                let x = (i % usize::from(ancho)) as u16;
+                let y = (i / usize::from(ancho)) as u16;
+                izquierda = izquierda.min(x);
+                arriba = arriba.min(y);
+                derecha = derecha.max(x);
+                abajo = abajo.max(y);
+            }
+        }
+        if izquierda > derecha {
+            return self.limites();
+        }
+        Limites {
+            x: izquierda,
+            y: arriba as i16,
+            ancho: derecha - izquierda + 1,
+            alto: abajo - arriba + 1,
+        }
+    }
+
     pub fn celdas_dibujadas(&self, ancho: u16, alto: u16) -> BTreeSet<(u16, u16)> {
         let mut lienzo = Lienzo::nuevo(ancho, alto);
         lienzo.trazo = Some(BTreeMap::new());
@@ -244,7 +277,7 @@ impl Objeto {
         lienzo.trazo.unwrap_or_default().into_keys().collect()
     }
 
-    fn celda_original(&self, x: u16, y: u16) -> (i16, i16) {
+    pub fn celda_original(&self, x: u16, y: u16) -> (i16, i16) {
         let l = self.limites();
         let (ancho, alto) = match self {
             Self::Casa(_) => (17, 11),
@@ -252,7 +285,7 @@ impl Objeto {
         };
         (
             celda_original(x as i16 - l.x as i16, l.ancho, ancho),
-            celda_original(y as i16 - l.y as i16, l.alto, alto),
+            celda_original(y as i16 - l.y, l.alto, alto),
         )
     }
 
@@ -287,6 +320,35 @@ impl Objeto {
         }
     }
 
+    pub fn sombrear(&mut self, celda: (i16, i16), intensidad: u8) {
+        let sombras = self.sombras_mut();
+        if intensidad == 0 {
+            sombras.remove(&celda);
+        } else {
+            sombras.insert(celda, intensidad.min(100));
+        }
+    }
+
+    pub fn ajustar_sombra(&mut self, celda: (i16, i16), diferencia: i16) {
+        let actual = self.sombras_mut().get(&celda).copied().unwrap_or(0);
+        self.sombrear(celda, (i16::from(actual) + diferencia).clamp(0, 100) as u8);
+    }
+
+    fn sombras_mut(&mut self) -> &mut Sombras {
+        match self {
+            Self::Casa(casa) => &mut casa.sombras,
+            Self::Retrato(pieza) => &mut pieza.sombras,
+        }
+    }
+
+    fn sombras_validas(&self) -> bool {
+        let sombras = match self {
+            Self::Casa(casa) => &casa.sombras,
+            Self::Retrato(pieza) => &pieza.sombras,
+        };
+        sombras.values().all(|&intensidad| intensidad <= 100)
+    }
+
     fn caracteres_validos(&self) -> bool {
         let caracteres = match self {
             Self::Casa(casa) => &casa.caracteres,
@@ -318,7 +380,7 @@ impl Objeto {
 
     pub fn limites(&self) -> Limites {
         let (x, y, ancho, alto) = match self {
-            Self::Casa(c) => (c.x, c.y, c.ancho, c.alto),
+            Self::Casa(c) => (c.x, c.y as i16, c.ancho, c.alto),
             Self::Retrato(c) => (c.x, c.y, c.ancho, c.alto),
         };
         Limites { x, y, ancho, alto }
@@ -331,22 +393,34 @@ impl Objeto {
         l.ancho = l.ancho.clamp(min_ancho, ancho);
         l.alto = l.alto.clamp(min_alto, alto);
         l.x = l.x.min(ancho - l.ancho);
-        l.y = l.y.min(alto - l.alto);
+        l.y = l.y.min((alto - l.alto) as i16);
         match self {
-            Self::Casa(c) => (c.x, c.y, c.ancho, c.alto) = (l.x, l.y, l.ancho, l.alto),
-            Self::Retrato(c) => (c.x, c.y, c.ancho, c.alto) = (l.x, l.y, l.ancho, l.alto),
+            Self::Casa(c) => {
+                (c.x, c.y, c.ancho, c.alto) = (l.x, l.y.max(0) as u16, l.ancho, l.alto)
+            }
+            Self::Retrato(c) => {
+                (c.x, c.y, c.ancho, c.alto) = (l.x, l.y.max(0), l.ancho, l.alto);
+                if l.y < 0 {
+                    // Solo el margen vacío de la plantilla puede salir por arriba.
+                    let margen = self.limites_visibles(ancho, alto).y.min(l.alto as i16 - 1);
+                    if let Self::Retrato(c) = self {
+                        c.y = l.y.max(-margen);
+                    }
+                }
+            }
         }
     }
 
     pub fn contiene(&self, x: u16, y: u16) -> bool {
         let l = self.limites();
+        let y = y as i16;
         x >= l.x
             && x < l.x + l.ancho
             && y >= l.y
-            && y < l.y + l.alto
+            && y < l.y + l.alto as i16
             && match self {
                 Self::Casa(_) => true,
-                Self::Retrato(pieza) => pieza.glifo(x - l.x, y - l.y).is_some(),
+                Self::Retrato(pieza) => pieza.glifo(x - l.x, (y - l.y) as u16).is_some(),
             }
     }
 }
@@ -456,11 +530,11 @@ impl Escena {
             if let Objeto::Retrato(ojos) = &self.objetos[i]
                 && ojos.pincel == Pincel::Ojos
             {
-                let (x, y) = (ojos.x + ojos.ancho / 2, ojos.y + ojos.alto / 2);
+                let (x, y) = (ojos.x + ojos.ancho / 2, ojos.y + ojos.alto as i16 / 2);
                 let cabeza = self.objetos.iter().rposition(|objeto| {
                     matches!(objeto, Objeto::Retrato(pieza) if pieza.pincel == Pincel::Cabeza
                         && x >= pieza.x && x < pieza.x + pieza.ancho
-                        && y >= pieza.y && y < pieza.y + pieza.alto)
+                        && y >= pieza.y && y < pieza.y + pieza.alto as i16)
                 });
                 if let Some(cabeza) = cabeza {
                     let ojos = ojos.clone();
@@ -503,10 +577,12 @@ impl Escena {
                 let (min_ancho, min_alto) = objeto.minimo();
                 matches!(objeto, Objeto::Retrato(pieza) if !pieza.forma_valida())
                     || !objeto.caracteres_validos()
+                    || !objeto.sombras_validas()
                     || c.ancho < min_ancho
                     || c.alto < min_alto
                     || u32::from(c.x) + u32::from(c.ancho) > u32::from(self.ancho)
-                    || u32::from(c.y) + u32::from(c.alto) > u32::from(self.alto)
+                    || c.y <= -(c.alto as i16)
+                    || i32::from(c.y) + i32::from(c.alto) > i32::from(self.alto)
             })
         {
             return Err(invalido(
@@ -603,6 +679,52 @@ pub struct Celda {
     pub estilo: Estilo,
 }
 
+impl Celda {
+    fn en_sombra(self, intensidad: u8) -> Self {
+        let nivel = u16::from(intensidad.min(100));
+        if nivel == 0 {
+            return self;
+        }
+        if nivel == 100 {
+            return Self {
+                glifo: '█',
+                estilo: Estilo::nuevo(Rgb::NEGRO, Some(Rgb::NEGRO)),
+            };
+        }
+        let solido = match self.glifo {
+            '█' => Some(self.estilo.frente),
+            ' ' => self.estilo.fondo,
+            _ => None,
+        };
+        if let Some(base) = solido {
+            let (glifo, cobertura) = match nivel {
+                1..=33 => ('░', 25),
+                34..=66 => ('▒', 50),
+                _ => ('▓', 75),
+            };
+            // Los dos tonos rodean el oscurecimiento pedido. Al ponderarlos
+            // por la cobertura de la trama, el promedio queda cerca del nivel.
+            let contraste = 36
+                .min(nivel * 100 / cobertura)
+                .min((100 - nivel) * 100 / (100 - cobertura));
+            let frente = nivel + contraste * (100 - cobertura) / 100;
+            let fondo = nivel - contraste * cobertura / 100;
+            Self {
+                glifo,
+                estilo: Estilo::nuevo(base.sombra(frente), Some(base.sombra(fondo))),
+            }
+        } else {
+            Self {
+                glifo: self.glifo,
+                estilo: Estilo::nuevo(
+                    self.estilo.frente.sombra(nivel),
+                    self.estilo.fondo.map(|c| c.sombra(nivel)),
+                ),
+            }
+        }
+    }
+}
+
 pub struct Lienzo {
     ancho: u16,
     celdas: Vec<Celda>,
@@ -627,7 +749,8 @@ impl Lienzo {
         self.ancho
     }
 
-    pub fn poner(&mut self, x: u16, y: u16, celda: Celda) {
+    pub fn poner(&mut self, x: u16, y: i16, celda: Celda) {
+        let Ok(y) = u16::try_from(y) else { return };
         let ancho = usize::from(self.ancho);
         if x < self.ancho
             && let Some(destino) = self.celdas.get_mut(usize::from(y) * ancho + usize::from(x))
@@ -638,7 +761,8 @@ impl Lienzo {
             *destino = celda;
         }
     }
-    pub fn color_debajo(&self, x: u16, y: u16) -> Option<Rgb> {
+    pub fn color_debajo(&self, x: u16, y: i16) -> Option<Rgb> {
+        let y = u16::try_from(y).ok()?;
         if x >= self.ancho {
             return None;
         }
@@ -688,6 +812,33 @@ fn guardar_texto(ruta: &Path, texto: &str) -> io::Result<()> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn la_sombra_gradua_las_tramas_y_preserva_los_glifos_comunes() {
+        let claro = Rgb(200, 180, 140);
+        let solido = Celda {
+            glifo: '█',
+            estilo: Estilo::nuevo(claro, None),
+        };
+        assert_eq!(solido.en_sombra(0).estilo, solido.estilo);
+        for (nivel, glifo) in [(20, '░'), (50, '▒'), (80, '▓')] {
+            let sombra = solido.en_sombra(nivel);
+            assert_eq!(sombra.glifo, glifo);
+            let fondo = sombra.estilo.fondo.unwrap();
+            assert!(sombra.estilo.frente.0 < fondo.0 && fondo.0 < claro.0);
+        }
+        let letra = Celda {
+            glifo: 'A',
+            estilo: Estilo::nuevo(claro, Some(Rgb(100, 80, 60))),
+        };
+        let sombra = letra.en_sombra(50);
+        assert_eq!(sombra.glifo, 'A');
+        assert_eq!(
+            sombra.estilo,
+            Estilo::nuevo(Rgb(100, 90, 70), Some(Rgb(50, 40, 30)))
+        );
+        assert_eq!(letra.en_sombra(100).glifo, '█');
+    }
 
     #[test]
     fn la_escena_reabierta_conserva_objetos_y_regenera_el_arte_al_editarlos() {

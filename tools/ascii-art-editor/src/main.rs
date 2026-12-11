@@ -6,6 +6,7 @@ mod pinceles;
 mod retrato;
 mod selector_caracter;
 mod selector_color;
+mod selector_sombra;
 
 use color::Rgb;
 use crossterm::{
@@ -30,8 +31,9 @@ use ratatui::{
 use retrato::{Pincel, Rasgo};
 use selector_caracter::SelectorCaracter;
 use selector_color::DialogoColor;
+use selector_sombra::SelectorSombra;
 use std::{
-    collections::{BTreeSet, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     io,
     path::{Path, PathBuf},
 };
@@ -68,11 +70,88 @@ impl Drop for Pantalla {
     }
 }
 
+enum RetoqueTrazo {
+    Color(Tinta),
+    Glifo(char, Tinta),
+    Sombra(TrazoSombra),
+    BorrarColor,
+    BorrarGlifo,
+}
+
+impl RetoqueTrazo {
+    fn aplicar(&mut self, objeto: &mut Objeto, celdas: &BTreeSet<(u16, u16)>, x: u16, y: u16) {
+        if let Self::Sombra(trazo) = self {
+            trazo.aplicar(objeto, celdas, x, y);
+            return;
+        }
+        if !celdas.contains(&(x, y)) {
+            return;
+        }
+        match *self {
+            Self::Color(tinta) => objeto.pintar(x, y, tinta),
+            Self::Glifo(glifo, tinta) => {
+                objeto.retocar_caracter(x, y, Some(glifo));
+                objeto.pintar(x, y, tinta);
+            }
+            Self::BorrarColor => objeto.borrar_retoque(x, y),
+            Self::BorrarGlifo => objeto.retocar_caracter(x, y, None),
+            Self::Sombra(_) => unreachable!(),
+        }
+    }
+}
+
+struct TrazoSombra {
+    opciones: SelectorSombra,
+    borrar: bool,
+    huella: Vec<(i16, i16, u8)>,
+    aplicadas: BTreeMap<(i16, i16), u8>,
+}
+
+impl TrazoSombra {
+    fn nuevo(opciones: SelectorSombra, borrar: bool) -> Self {
+        Self {
+            opciones,
+            borrar,
+            huella: opciones.huella(borrar),
+            aplicadas: BTreeMap::new(),
+        }
+    }
+
+    fn aplicar(&mut self, objeto: &mut Objeto, celdas: &BTreeSet<(u16, u16)>, x: u16, y: u16) {
+        for &(dx, dy, nivel) in &self.huella {
+            let (Some(x), Some(y)) = (x.checked_add_signed(dx), y.checked_add_signed(dy)) else {
+                continue;
+            };
+            if !celdas.contains(&(x, y)) {
+                continue;
+            }
+            let original = objeto.celda_original(x, y);
+            let intensidad = if self.borrar && !self.opciones.incremental {
+                0
+            } else {
+                nivel
+            };
+            let anterior = self.aplicadas.get(&original).copied();
+            if anterior.is_some_and(|anterior| anterior >= intensidad) {
+                continue;
+            }
+            self.aplicadas.insert(original, intensidad);
+            if self.opciones.incremental {
+                // El centro reemplaza el aporte del borde dentro del mismo trazo.
+                let diferencia = i16::from(intensidad - anterior.unwrap_or(0));
+                objeto.ajustar_sombra(original, if self.borrar { -diferencia } else { diferencia });
+            } else {
+                objeto.sombrear(original, intensidad);
+            }
+        }
+    }
+}
+
 enum Arrastre {
-    Mover(u16, u16),
+    Mover(u16, i16),
     Pintar {
         boton: MouseButton,
-        tinta: Tinta,
+        retoque: RetoqueTrazo,
         celdas: BTreeSet<(u16, u16)>,
         anterior: (u16, u16),
     },
@@ -90,6 +169,7 @@ enum Arrastre {
     },
     Redimensionar {
         inicial: Limites,
+        desfase: (i16, i16),
         izquierda: bool,
         arriba: bool,
     },
@@ -124,6 +204,7 @@ struct Editor {
     paleta_retoque: DialogoColor,
     selector_caracter: SelectorCaracter,
     color_caracter: DialogoColor,
+    selector_sombra: SelectorSombra,
     colores: bool,
     foco_color: bool,
     seleccion_color: Option<usize>,
@@ -164,6 +245,7 @@ impl Editor {
             paleta_retoque: DialogoColor::para_retoques(),
             selector_caracter: SelectorCaracter::default(),
             color_caracter: DialogoColor::para_retoques(),
+            selector_sombra: SelectorSombra::default(),
             colores: true,
             foco_color: false,
             seleccion_color: None,
@@ -264,7 +346,7 @@ impl Editor {
             cambiar(objeto);
             if *objeto != anterior {
                 let l = objeto.limites();
-                self.cursor = (l.x, l.y);
+                self.cursor = (l.x, l.y.max(0) as u16);
                 self.estado.clear();
             }
         }
@@ -374,7 +456,10 @@ impl Editor {
     fn retocando(&self) -> bool {
         matches!(
             self.pinceles.actual(),
-            PincelEditor::PincelColor | PincelEditor::PincelGlifo | PincelEditor::PincelArrastre
+            PincelEditor::PincelColor
+                | PincelEditor::PincelGlifo
+                | PincelEditor::PincelArrastre
+                | PincelEditor::PincelSombra
         )
     }
 
@@ -389,7 +474,7 @@ impl Editor {
                 .selector_caracter
                 .usa_color()
                 .then_some(&self.color_caracter),
-            PincelEditor::PincelArrastre => None,
+            PincelEditor::PincelArrastre | PincelEditor::PincelSombra => None,
             _ => self.dialogo_color.as_ref(),
         }
     }
@@ -401,7 +486,7 @@ impl Editor {
                 .selector_caracter
                 .usa_color()
                 .then_some(&mut self.color_caracter),
-            PincelEditor::PincelArrastre => None,
+            PincelEditor::PincelArrastre | PincelEditor::PincelSombra => None,
             _ => self.dialogo_color.as_mut(),
         }
     }
@@ -565,7 +650,9 @@ impl Editor {
                 PincelEditor::PincelArrastre => {
                     self.estado = "Hacé clic sobre un color y arrastrá para copiarlo.".into();
                 }
-                PincelEditor::PincelColor | PincelEditor::PincelGlifo => {
+                PincelEditor::PincelColor
+                | PincelEditor::PincelGlifo
+                | PincelEditor::PincelSombra => {
                     self.estado = "Seleccioná una pieza y pintá con clic izquierdo.".into()
                 }
                 PincelEditor::Casa => {
@@ -657,7 +744,7 @@ impl Editor {
         if self.seleccion.is_some() {
             self.editar_limites(|c| {
                 c.x = c.x.saturating_add_signed(dx);
-                c.y = c.y.saturating_add_signed(dy);
+                c.y = c.y.saturating_add(dy);
             });
         } else {
             self.cursor.0 = self
@@ -722,6 +809,11 @@ impl Editor {
             {
                 self.foco_color = false;
                 self.estado.clear();
+                return;
+            }
+            if self.pinceles.actual() == PincelEditor::PincelSombra && self.area_color.contains(pos)
+            {
+                self.selector_sombra.mouse(evento, self.area_color);
                 return;
             }
             if self.area_color.contains(pos)
@@ -869,16 +961,30 @@ impl Editor {
                 let seleccion = self.seleccion.map(|i| &self.escena.objetos[i]);
                 let forzar = boton == MouseButton::Right
                     || evento.modifiers.contains(event::KeyModifiers::SHIFT);
-                if let Some(l) = seleccion.map(Objeto::limites)
-                    && l.esquina(x, y)
-                    && (l.tiene_tiradores() || forzar)
-                {
-                    self.arrastre = Some(Arrastre::Redimensionar {
-                        inicial: l,
-                        izquierda: x != l.x + l.ancho - 1,
-                        arriba: y != l.y + l.alto - 1,
-                    });
-                    return;
+                if let Some(objeto) = seleccion {
+                    let visible = objeto.limites_visibles(self.escena.ancho, self.escena.alto);
+                    if visible.esquina(x, y) && (visible.tiene_tiradores() || forzar) {
+                        let inicial = objeto.limites();
+                        let izquierda = x != visible.x + visible.ancho - 1;
+                        let arriba = y as i16 != visible.y + visible.alto as i16 - 1;
+                        let borde_x = if izquierda {
+                            inicial.x
+                        } else {
+                            inicial.x + inicial.ancho - 1
+                        };
+                        let borde_y = if arriba {
+                            inicial.y
+                        } else {
+                            inicial.y + inicial.alto as i16 - 1
+                        };
+                        self.arrastre = Some(Arrastre::Redimensionar {
+                            inicial,
+                            desfase: (borde_x as i16 - x as i16, borde_y - y as i16),
+                            izquierda,
+                            arriba,
+                        });
+                        return;
+                    }
                 }
                 if boton == MouseButton::Right {
                     return;
@@ -888,28 +994,40 @@ impl Editor {
                 }
                 self.arrastre = self.seleccion.map(|i| {
                     let c = self.escena.objetos[i].limites();
-                    Arrastre::Mover(x - c.x, y - c.y)
+                    Arrastre::Mover(x - c.x, y as i16 - c.y)
                 });
             }
             MouseEventKind::Drag(MouseButton::Left | MouseButton::Right) => match self.arrastre {
                 Some(Arrastre::Mover(dx, dy)) => {
                     self.editar_limites(|c| {
                         c.x = x.saturating_sub(dx);
-                        c.y = y.saturating_sub(dy);
+                        c.y = y as i16 - dy;
                     });
                 }
                 Some(Arrastre::Redimensionar {
                     inicial,
+                    desfase,
                     izquierda,
                     arriba,
                 }) => {
                     let Some(i) = self.seleccion else { return };
                     let (min_ancho, min_alto) = self.escena.objetos[i].minimo();
                     self.editar_limites(|c| {
-                        (c.x, c.ancho) =
-                            redimensionar_eje(inicial.x, inicial.ancho, x, izquierda, min_ancho);
-                        (c.y, c.alto) =
-                            redimensionar_eje(inicial.y, inicial.alto, y, arriba, min_alto);
+                        let (x, ancho) = redimensionar_eje(
+                            inicial.x as i16,
+                            inicial.ancho,
+                            (x as i16 + desfase.0).max(0),
+                            izquierda,
+                            min_ancho,
+                        );
+                        (c.x, c.ancho) = (x as u16, ancho);
+                        (c.y, c.alto) = redimensionar_eje(
+                            inicial.y,
+                            inicial.alto,
+                            y as i16 + desfase.1,
+                            arriba,
+                            min_alto,
+                        );
                     });
                 }
                 Some(
@@ -923,57 +1041,72 @@ impl Editor {
         }
     }
 
+    fn retoque_trazo(&mut self, boton: MouseButton, x: u16, y: u16) -> Option<RetoqueTrazo> {
+        use PincelEditor::{PincelArrastre, PincelColor, PincelGlifo, PincelSombra};
+        let borrar = boton == MouseButton::Right;
+        match self.pinceles.actual() {
+            PincelSombra => Some(RetoqueTrazo::Sombra(TrazoSombra::nuevo(
+                self.selector_sombra,
+                borrar,
+            ))),
+            PincelGlifo if borrar => Some(RetoqueTrazo::BorrarGlifo),
+            PincelGlifo => match self.selector_caracter.elegido() {
+                Some(glifo) => Some(RetoqueTrazo::Glifo(glifo, self.color_caracter.tinta())),
+                None => {
+                    self.estado = "Elegí un carácter Unicode o ASCII.".into();
+                    None
+                }
+            },
+            PincelColor | PincelArrastre if borrar => Some(RetoqueTrazo::BorrarColor),
+            PincelColor => {
+                let tinta = self.paleta_retoque.tinta();
+                if tinta == Tinta::default() {
+                    self.estado = "Elegí un color de glifo o de fondo en la paleta.".into();
+                    return None;
+                }
+                Some(RetoqueTrazo::Color(tinta))
+            }
+            PincelArrastre => {
+                let estilo = self.escena.rasterizar().celda(x, y).estilo;
+                Some(RetoqueTrazo::Color(Tinta {
+                    frente: Some(estilo.frente),
+                    fondo: estilo.fondo,
+                    sin_fondo: estilo.fondo.is_none(),
+                }))
+            }
+            _ => None,
+        }
+    }
+
     fn pintar_con_mouse(&mut self, evento: event::MouseEvent, dentro: bool, (x, y): (u16, u16)) {
         if !dentro {
             return;
         }
-        let muestrear = self.pinceles.actual() == PincelEditor::PincelArrastre;
-        let retocando_caracter = self.retocando_caracter();
-        let caracter = self.selector_caracter.elegido();
         if let MouseEventKind::Down(boton @ (MouseButton::Left | MouseButton::Right)) = evento.kind
         {
-            if boton == MouseButton::Left {
-                if self.seleccion.is_none() || evento.modifiers.contains(KeyModifiers::SHIFT) {
-                    self.seleccion = self.escena.objetos.iter().rposition(|o| o.contiene(x, y));
-                    return;
-                }
-                if retocando_caracter && caracter.is_none() {
-                    self.estado = "Elegí un carácter Unicode o ASCII.".into();
-                    return;
-                }
-                if !muestrear
-                    && !retocando_caracter
-                    && self.paleta_retoque.tinta() == Tinta::default()
-                {
-                    self.estado = "Elegí un color de glifo o de fondo en la paleta.".into();
-                    return;
-                }
+            if boton == MouseButton::Left
+                && (self.seleccion.is_none() || evento.modifiers.contains(KeyModifiers::SHIFT))
+            {
+                self.seleccion = self.escena.objetos.iter().rposition(|o| o.contiene(x, y));
+                return;
             }
             let Some(i) = self.seleccion else { return };
-            let tinta = if muestrear && boton == MouseButton::Left {
-                let estilo = self.escena.rasterizar().celda(x, y).estilo;
-                Tinta {
-                    frente: Some(estilo.frente),
-                    fondo: estilo.fondo,
-                    sin_fondo: estilo.fondo.is_none(),
-                }
-            } else if retocando_caracter {
-                self.color_caracter.tinta()
-            } else {
-                self.paleta_retoque.tinta()
+            let Some(retoque) = self.retoque_trazo(boton, x, y) else {
+                return;
             };
             let objeto = &self.escena.objetos[i];
             self.arrastre = Some(Arrastre::Pintar {
                 boton,
-                tinta,
+                retoque,
                 celdas: objeto.celdas_dibujadas(self.escena.ancho, self.escena.alto),
                 anterior: (x, y),
             });
         }
 
+        let muestrear = self.pinceles.actual() == PincelEditor::PincelArrastre;
         let Some(Arrastre::Pintar {
             boton,
-            tinta,
+            retoque,
             celdas,
             anterior,
         }) = &mut self.arrastre
@@ -994,24 +1127,9 @@ impl Editor {
         let pasos = dx.abs().max(dy.abs()).max(1);
         let objeto = &mut self.escena.objetos[self.seleccion.unwrap()];
         for paso in i32::from(solo_arrastre)..=pasos {
-            let celda = (
-                (ax + dx * paso / pasos) as u16,
-                (ay + dy * paso / pasos) as u16,
-            );
-            if celdas.contains(&celda) {
-                if *boton == MouseButton::Right {
-                    if retocando_caracter {
-                        objeto.retocar_caracter(celda.0, celda.1, None);
-                    } else {
-                        objeto.borrar_retoque(celda.0, celda.1);
-                    }
-                } else {
-                    if retocando_caracter {
-                        objeto.retocar_caracter(celda.0, celda.1, caracter);
-                    }
-                    objeto.pintar(celda.0, celda.1, *tinta);
-                }
-            }
+            let x = (ax + dx * paso / pasos) as u16;
+            let y = (ay + dy * paso / pasos) as u16;
+            retoque.aplicar(objeto, celdas, x, y);
         }
         *anterior = (x, y);
     }
@@ -1034,7 +1152,7 @@ impl Editor {
             Some(Objeto::Retrato(pieza)) => pieza.posicion_ojo(self.escena.ancho),
             _ => None,
         };
-        let seleccionado = objeto.map(Objeto::limites);
+        let seleccionado = objeto.map(|o| o.limites_visibles(self.escena.ancho, self.escena.alto));
         let editar_con_mouse = !self.retocando();
         let detalle = objeto.map_or_else(
             || "Sin selección".into(),
@@ -1101,7 +1219,12 @@ impl Editor {
         if ancho_panel > 0 {
             let reserva_capas = if self.capas && alto >= 12 { 3 } else { 0 };
             let alto_color = if self.colores && alto >= 9 {
-                (alto - reserva_capas).min(16)
+                let maximo = if self.pinceles.actual() == PincelEditor::PincelSombra {
+                    20
+                } else {
+                    16
+                };
+                (alto - reserva_capas).min(maximo)
             } else {
                 0
             };
@@ -1125,7 +1248,7 @@ impl Editor {
         );
         self.area = Rect::new(marco.x + 1, marco.y + 1, marco.width - 2, marco.height - 2);
         if self.arrastre.is_none() {
-            let foco = seleccionado.map_or(self.cursor, |c| (c.x, c.y));
+            let foco = seleccionado.map_or(self.cursor, |c| (c.x, c.y.max(0) as u16));
             self.origen = (
                 encuadrar(self.origen.0, foco.0, self.area.width, self.escena.ancho),
                 encuadrar(self.origen.1, foco.1, self.area.height, self.escena.alto),
@@ -1160,7 +1283,9 @@ impl Editor {
                 destino.set_bg(estilo.fondo.map_or(Color::Reset, rgb));
                 if let Some(c) = seleccionado.filter(|c| c.esquina(x, y)) {
                     let es_ojo = ojo_seleccionado.is_some_and(|(ox, oy)| {
-                        oy == y && (ox..ox + 2).contains(&x) && estilo.fondo == Some(Rgb::NEGRO)
+                        oy == y as i16
+                            && (ox..ox + 2).contains(&x)
+                            && estilo.fondo == Some(Rgb::NEGRO)
                     });
                     if c.tiene_tiradores() && !es_ojo && editar_con_mouse {
                         destino.set_char('◆').set_fg(Color::Cyan);
@@ -1175,11 +1300,12 @@ impl Editor {
                 }
             }
         }
-        if let Some(objeto) = objeto
+        if let (Some(objeto), Some(visible)) = (objeto, seleccionado)
             && self.nuevo.is_none()
             && editar_con_mouse
         {
-            self.etiquetas = etiquetas::distribuir(objeto, espacio, self.area, self.origen);
+            self.etiquetas =
+                etiquetas::distribuir(objeto, visible, espacio, self.area, self.origen);
             for etiqueta in self.etiquetas.iter().flatten() {
                 let mut area = etiqueta.ancla;
                 if let Some(Arrastre::Variante {
@@ -1248,7 +1374,10 @@ impl Editor {
             "Arrastrá una esquina para ajustar"
         };
         let accion = match self.pinceles.actual() {
-            PincelEditor::PincelColor | PincelEditor::PincelGlifo => {
+            PincelEditor::PincelSombra if self.selector_sombra.incremental => {
+                "Izq suma · Der resta · Mayús+clic selecciona"
+            }
+            PincelEditor::PincelColor | PincelEditor::PincelGlifo | PincelEditor::PincelSombra => {
                 "Izq pinta · Der borra · Mayús+clic selecciona"
             }
             PincelEditor::PincelArrastre => "Izq toma color y pinta al arrastrar · Der borra",
@@ -1285,6 +1414,8 @@ impl Editor {
                     self.color_caracter
                         .dibujar(f, self.area_paleta(), &self.estado);
                 }
+            } else if self.pinceles.actual() == PincelEditor::PincelSombra {
+                self.selector_sombra.dibujar(f, self.area_color);
             } else if self.pinceles.actual() == PincelEditor::PincelArrastre {
                 f.render_widget(
                     Paragraph::new("Hacé clic en el lienzo para tomar los colores y arrastrá para aplicarlos a la pieza seleccionada.")
@@ -1378,18 +1509,18 @@ fn encuadrar(origen: u16, foco: u16, visible: u16, lado: u16) -> u16 {
 }
 
 fn redimensionar_eje(
-    inicio: u16,
+    inicio: i16,
     medida: u16,
-    puntero: u16,
+    puntero: i16,
     desde_inicio: bool,
     minimo: u16,
-) -> (u16, u16) {
+) -> (i16, u16) {
     if desde_inicio {
-        let fin = inicio + medida;
-        let inicio = puntero.min(fin - minimo);
-        (inicio, fin - inicio)
+        let fin = inicio + medida as i16;
+        let inicio = puntero.min(fin - minimo as i16);
+        (inicio, (fin - inicio) as u16)
     } else {
-        (inicio, (puntero + 1).saturating_sub(inicio).max(minimo))
+        (inicio, (puntero + 1 - inicio).max(minimo as i16) as u16)
     }
 }
 
@@ -1502,6 +1633,236 @@ fn main() -> std::process::ExitCode {
 mod pruebas {
     use super::*;
     use ratatui::backend::TestBackend;
+
+    #[test]
+    fn la_cabeza_y_el_torso_se_pueden_arrastrar_hasta_la_primera_fila() {
+        for ranura in ['3', '4'] {
+            let mut editor =
+                Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+            editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+            editor.tecla(KeyCode::Char(ranura));
+            editor.tecla(KeyCode::Char(' '));
+            editor.tecla(KeyCode::Char('1'));
+            let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+            terminal.draw(|f| editor.dibujar(f)).unwrap();
+
+            let visible = editor.escena.objetos[0].limites_visibles(24, 14);
+            let dibujo = editor.escena.rasterizar();
+            let x = (visible.x + 1..visible.x + visible.ancho - 1)
+                .find(|&x| dibujo.celda(x, visible.y as u16).glifo != ' ')
+                .unwrap();
+            let antes = dibujo.celda(x, visible.y as u16);
+            let col = editor.area.x + x;
+            let boton = MouseButton::Left;
+            for (kind, row) in [
+                (
+                    MouseEventKind::Down(boton),
+                    editor.area.y + visible.y as u16,
+                ),
+                (MouseEventKind::Drag(boton), editor.area.y),
+                (MouseEventKind::Up(boton), editor.area.y),
+            ] {
+                editor.mouse(event::MouseEvent {
+                    kind,
+                    column: col,
+                    row,
+                    modifiers: KeyModifiers::NONE,
+                });
+            }
+            let objeto = &editor.escena.objetos[0];
+            assert_eq!(objeto.limites_visibles(24, 14).y, 0);
+            assert!(objeto.limites().y < 0);
+            let texto = ron::to_string(&editor.escena).unwrap();
+            let guardada: Escena = ron::from_str(&texto).unwrap();
+            let despues = guardada.rasterizar().celda(x, 0);
+            assert_eq!((despues.glifo, despues.estilo), (antes.glifo, antes.estilo));
+        }
+    }
+
+    #[test]
+    fn la_caja_de_la_cabeza_empieza_donde_empieza_el_dibujo() {
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        editor.tecla(KeyCode::Char('4'));
+        editor.tecla(KeyCode::Char(' '));
+        let original = editor.escena.objetos[0].limites();
+        let visible = editor.escena.objetos[0].limites_visibles(24, 14);
+        assert_eq!(visible.y, original.y + 2);
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+
+        let (x, y) = (editor.area.x + visible.x, editor.area.y + visible.y as u16);
+        let buffer = terminal.backend().buffer();
+        assert_eq!(buffer[(x, y)].symbol(), "◆");
+        assert_eq!(buffer[(x, y - 1)].symbol(), " ");
+
+        let boton = MouseButton::Left;
+        for (kind, row) in [
+            (MouseEventKind::Down(boton), y),
+            (MouseEventKind::Drag(boton), y - 1),
+            (MouseEventKind::Up(boton), y - 1),
+        ] {
+            editor.mouse(event::MouseEvent {
+                kind,
+                column: x,
+                row,
+                modifiers: KeyModifiers::NONE,
+            });
+        }
+        let editado = editor.escena.objetos[0].limites();
+        assert_eq!(
+            (editado.y, editado.alto),
+            (original.y - 1, original.alto + 1)
+        );
+    }
+
+    #[test]
+    fn la_sombra_incremental_suma_una_vez_por_trazo_y_resta_con_el_derecho() {
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.escena = Escena::nueva(24, 14, Destino::Lugar).unwrap();
+        editor.tecla(KeyCode::Char('f'));
+        let color = Rgb(200, 180, 150);
+        for x in 8..=13 {
+            for y in 6..=8 {
+                let objeto = &mut editor.escena.objetos[0];
+                objeto.retocar_caracter(x, y, Some('A'));
+                objeto.pintar(
+                    x,
+                    y,
+                    Tinta {
+                        frente: Some(color),
+                        ..Tinta::default()
+                    },
+                );
+            }
+        }
+
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let mouse = |kind, column, row| event::MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        let (izq, der) = (MouseButton::Left, MouseButton::Right);
+        editor.mouse(mouse(MouseEventKind::Down(izq), 2, 6));
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let panel = editor.area_color;
+        editor.mouse(mouse(MouseEventKind::Down(izq), panel.x + 2, panel.y + 1));
+        editor.mouse(mouse(
+            MouseEventKind::Down(izq),
+            panel.right() - 2,
+            panel.y + 1,
+        ));
+        editor.selector_sombra.intensidad = 12;
+        assert!(editor.selector_sombra.incremental);
+
+        let (col, fila) = (editor.area.x + 9, editor.area.y + 7);
+        editor.mouse(mouse(MouseEventKind::Down(izq), col, fila));
+        editor.mouse(mouse(MouseEventKind::Drag(izq), col + 2, fila));
+        editor.mouse(mouse(MouseEventKind::Drag(izq), col, fila));
+        editor.mouse(mouse(MouseEventKind::Up(izq), col, fila));
+        let pintado = editor.escena.rasterizar();
+        for x in 9..=11 {
+            assert_eq!(pintado.celda(x, 7).estilo.frente, color.sombra(12));
+        }
+        assert!(pintado.celda(11, 6).estilo.frente.0 < color.0);
+        assert_eq!(pintado.celda(12, 6).estilo.frente, color);
+
+        editor.mouse(mouse(MouseEventKind::Down(izq), col, fila));
+        editor.mouse(mouse(MouseEventKind::Up(izq), col, fila));
+        assert_eq!(
+            editor.escena.rasterizar().celda(9, 7).estilo.frente,
+            color.sombra(24)
+        );
+        editor.mouse(mouse(MouseEventKind::Down(der), col, fila));
+        editor.mouse(mouse(MouseEventKind::Up(der), col, fila));
+        assert_eq!(
+            editor.escena.rasterizar().celda(9, 7).estilo.frente,
+            color.sombra(12)
+        );
+        editor.recorrer_historial(false);
+        assert_eq!(
+            editor.escena.rasterizar().celda(9, 7).estilo.frente,
+            color.sombra(24)
+        );
+    }
+
+    #[test]
+    fn pincel_sombra_pinta_y_borra_encima_de_los_retoques() {
+        let mut editor =
+            Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
+        editor.escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        editor.tecla(KeyCode::Char('4'));
+        editor.tecla(KeyCode::Char(' '));
+
+        let (x, y) = (11, 5);
+        let color = Rgb(206, 125, 89);
+        let objeto = &mut editor.escena.objetos[0];
+        objeto.retocar_caracter(x, y, Some(' '));
+        objeto.pintar(
+            x,
+            y,
+            Tinta {
+                fondo: Some(color),
+                ..Tinta::default()
+            },
+        );
+        let base = editor.escena.clone();
+
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let mouse = |kind, column, row| event::MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        let izq = MouseButton::Left;
+        editor.tecla(KeyCode::Char('1'));
+        editor.mouse(mouse(MouseEventKind::Down(izq), 2, 6));
+        assert!(editor.pinceles.actual() == PincelEditor::PincelSombra);
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+
+        let (col, fila) = (editor.area.x + x, editor.area.y + y);
+        editor.mouse(mouse(MouseEventKind::Down(izq), col, fila));
+        editor.mouse(mouse(MouseEventKind::Up(izq), col, fila));
+        let celda = editor.escena.rasterizar().celda(x, y);
+        assert_eq!(celda.glifo, '▒');
+        assert_eq!(celda.estilo.frente, color.sombra(68));
+        assert_eq!(celda.estilo.fondo, Some(color.sombra(32)));
+
+        let panel = editor.area_color;
+        editor.mouse(mouse(
+            MouseEventKind::Down(izq),
+            panel.right() - 2,
+            panel.y + 2,
+        ));
+        assert_eq!(editor.selector_sombra.intensidad, 100);
+        editor.mouse(mouse(MouseEventKind::Down(izq), col, fila));
+        editor.mouse(mouse(MouseEventKind::Up(izq), col, fila));
+        let celda = editor.escena.rasterizar().celda(x, y);
+        assert_eq!(celda.glifo, '█');
+        assert_eq!(celda.estilo.frente, Rgb::NEGRO);
+        assert_eq!(celda.estilo.fondo, Some(Rgb::NEGRO));
+
+        let ron = ron::to_string(&editor.escena).unwrap();
+        assert!(ron.contains("sombras:"));
+        assert_eq!(ron::from_str::<Escena>(&ron).unwrap(), editor.escena);
+
+        let der = MouseButton::Right;
+        editor.mouse(mouse(MouseEventKind::Down(der), col, fila));
+        editor.mouse(mouse(MouseEventKind::Up(der), col, fila));
+        assert_eq!(editor.escena, base);
+        editor.recorrer_historial(false);
+        assert_eq!(
+            editor.escena.rasterizar().celda(x, y).estilo.frente,
+            Rgb::NEGRO
+        );
+    }
 
     #[test]
     fn pincel_arrastre_copia_del_lienzo_y_pinta_solo_la_pieza_seleccionada() {
@@ -1702,8 +2063,10 @@ mod pruebas {
         terminal.draw(|f| editor.dibujar(f)).unwrap();
         assert!(editor.etiquetas[0].is_some());
         let limites = editor.escena.objetos[0].limites();
-        let x = editor.area.x + limites.x + limites.ancho - 1;
-        let y = editor.area.y + limites.y + limites.alto - 1;
+        let visible =
+            editor.escena.objetos[0].limites_visibles(editor.escena.ancho, editor.escena.alto);
+        let x = editor.area.x + visible.x + visible.ancho - 1;
+        let y = editor.area.y + visible.y as u16 + visible.alto - 1;
         editor.mouse(mouse(MouseEventKind::Down(MouseButton::Left), x, y));
         editor.mouse(mouse(MouseEventKind::Drag(MouseButton::Left), x + 1, y));
         editor.mouse(mouse(MouseEventKind::Up(MouseButton::Left), x + 1, y));
@@ -1887,8 +2250,9 @@ mod pruebas {
         assert_eq!(panel[(1, 3)].fg, Color::LightYellow);
         assert_eq!(panel[(1, 4)].fg, Color::LightYellow);
         assert_eq!(panel[(1, 5)].fg, Color::LightYellow);
-        assert_eq!(panel[(1, 6)].bg, Color::LightGreen);
-        assert_eq!(panel[(7, 6)].symbol(), "3");
+        assert_eq!(panel[(1, 6)].fg, Color::LightYellow);
+        assert_eq!(panel[(1, 7)].bg, Color::LightGreen);
+        assert_eq!(panel[(7, 7)].symbol(), "3");
         assert!(editor.area.x > 18);
 
         let click = |column, row| MouseEvent {
@@ -2168,22 +2532,22 @@ mod pruebas {
         let l = editor.escena.objetos[0].limites();
         assert_eq!((l.x, l.y, l.ancho, l.alto), (6, 4, 12, 4));
         let dibujo = editor.escena.rasterizar();
-        assert_eq!(dibujo.celda(8, l.y).glifo, '█');
-        assert_eq!(dibujo.celda(8, l.y + l.alto - 1).glifo, '█');
-        assert_eq!(dibujo.celda(8, l.y - 1).glifo, ' ');
-        assert_eq!(dibujo.celda(8, l.y + l.alto).glifo, ' ');
+        assert_eq!(dibujo.celda(8, l.y as u16).glifo, '█');
+        assert_eq!(dibujo.celda(8, l.y as u16 + l.alto - 1).glifo, '█');
+        assert_eq!(dibujo.celda(8, l.y as u16 - 1).glifo, ' ');
+        assert_eq!(dibujo.celda(8, l.y as u16 + l.alto).glifo, ' ');
 
         let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
         terminal.draw(|f| editor.dibujar(f)).unwrap();
         let buffer = terminal.backend().buffer();
         assert_eq!(
-            buffer[(editor.area.x + l.x, editor.area.y + l.y)].symbol(),
+            buffer[(editor.area.x + l.x, editor.area.y + l.y as u16)].symbol(),
             "◆"
         );
         assert_eq!(
             buffer[(
                 editor.area.x + l.x + l.ancho - 1,
-                editor.area.y + l.y + l.alto - 1
+                editor.area.y + l.y as u16 + l.alto - 1
             )]
                 .symbol(),
             "◆"

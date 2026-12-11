@@ -72,13 +72,13 @@ pub const MAX_ETIQUETAS: usize = 12;
 
 pub fn distribuir(
     objeto: &Objeto,
+    Limites { x, y, ancho, alto }: Limites,
     espacio: Rect,
     lienzo: Rect,
     origen: (u16, u16),
 ) -> [Option<Etiqueta>; MAX_ETIQUETAS] {
-    let Limites { x, y, ancho, alto } = objeto.limites();
     let region = Rect::new(origen.0, origen.1, lienzo.width, lienzo.height);
-    let visible = Rect::new(x, y, ancho, alto).intersection(region);
+    let visible = Rect::new(x, y.max(0) as u16, ancho, alto).intersection(region);
     if visible.is_empty() {
         return [None; MAX_ETIQUETAS];
     }

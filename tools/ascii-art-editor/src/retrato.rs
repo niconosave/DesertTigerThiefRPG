@@ -1,7 +1,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::color::{Estilo, Rgb};
-use crate::escena::{Caracteres, Celda, Lienzo, MAX_LADO, Retoques, celda_original};
+use crate::escena::{Caracteres, Celda, Lienzo, MAX_LADO, Retoques, Sombras, celda_original};
 
 #[path = "patrones_retrato.rs"]
 mod patrones;
@@ -236,7 +236,7 @@ impl Vello {
 pub struct PiezaRetrato {
     pub pincel: Pincel,
     pub x: u16,
-    pub y: u16,
+    pub y: i16,
     pub ancho: u16,
     pub alto: u16,
     #[serde(deserialize_with = "leer_variante")]
@@ -270,6 +270,8 @@ pub struct PiezaRetrato {
     pub(crate) retoques: Retoques,
     #[serde(default, skip_serializing_if = "Caracteres::is_empty")]
     pub(crate) caracteres: Caracteres,
+    #[serde(default, skip_serializing_if = "Sombras::is_empty")]
+    pub(crate) sombras: Sombras,
 }
 
 impl PiezaRetrato {
@@ -287,7 +289,7 @@ impl PiezaRetrato {
         let mut pieza = Self {
             pincel,
             x: (ancho_lienzo - ancho_guia) / 2 + escalar(x, ancho_guia, 24),
-            y: (alto_lienzo - alto_guia) / 2 + escalar(y, alto_guia, 14),
+            y: ((alto_lienzo - alto_guia) / 2 + escalar(y, alto_guia, 14)) as i16,
             ancho: escalar(ancho, ancho_guia, 24).max(1),
             alto: escalar(alto, alto_guia, 14).max(1),
             variante: 0,
@@ -306,6 +308,7 @@ impl PiezaRetrato {
             color_cuello: None,
             retoques: Retoques::new(),
             caracteres: Caracteres::new(),
+            sombras: Sombras::new(),
         };
         if let Some(recorte) = pieza.recorte_tocado() {
             pieza.recortar_caja_tocado(recorte);
@@ -418,7 +421,7 @@ impl PiezaRetrato {
             tocado.margen_y,
             tocado.alto,
         );
-        (self.x, self.y, self.ancho, self.alto) = (self.x + dx, self.y + dy, ancho, alto);
+        (self.x, self.y, self.ancho, self.alto) = (self.x + dx, self.y + dy as i16, ancho, alto);
     }
 
     fn ampliar_caja_tocado(&mut self, tocado: RecorteTocado) {
@@ -433,7 +436,10 @@ impl PiezaRetrato {
         self.ancho = ampliar(self.ancho, ANCHO_PELO, tocado.ancho);
         self.alto = ampliar(self.alto, tocado.alto_referencia, tocado.alto);
         self.x = desplazar(self.x, self.ancho, tocado.margen_x, ANCHO_PELO);
-        self.y = desplazar(self.y, self.alto, tocado.margen_y, tocado.alto_referencia);
+        self.y = (self.y
+            - ((self.alto * tocado.margen_y + tocado.alto_referencia / 2) / tocado.alto_referencia)
+                as i16)
+            .max(0);
     }
 
     pub fn ajustar_al_tigre(&mut self) {
@@ -583,14 +589,14 @@ impl PiezaRetrato {
         )
     }
 
-    pub fn posicion_ojo(&self, ancho_lienzo: u16) -> Option<(u16, u16)> {
+    pub fn posicion_ojo(&self, ancho_lienzo: u16) -> Option<(u16, i16)> {
         if self.pincel != Pincel::Cabeza {
             return None;
         }
         let (base_x, base_y) = self.ancla_ojo();
         let (dx, dy) = self.ajuste_de(Rasgo::Ojo);
         let x = (self.x + base_x.saturating_add_signed(dx)).min(ancho_lienzo.saturating_sub(2));
-        let y = self.y + base_y.saturating_add_signed(dy);
+        let y = self.y + base_y.saturating_add_signed(dy) as i16;
         Some((x, y))
     }
 
@@ -751,7 +757,7 @@ impl PiezaRetrato {
                     };
                     lienzo.poner(
                         self.x + x,
-                        self.y + y,
+                        self.y + y as i16,
                         Celda {
                             glifo,
                             estilo: Estilo::nuevo(MALLA_GRIS, fondo),
@@ -798,7 +804,7 @@ impl PiezaRetrato {
                     '%' => '█',
                     otro => otro,
                 };
-                lienzo.poner(self.x + x, self.y + y, Celda { glifo, estilo });
+                lienzo.poner(self.x + x, self.y + y as i16, Celda { glifo, estilo });
             }
         }
         if self.pincel == Pincel::Cabeza {
@@ -864,8 +870,8 @@ impl PiezaRetrato {
         let ancho = i32::from(extension) + 1;
         let (dx, dy) = self.desplazamiento_rasgo(Rasgo::Bigote);
         let fin_x = i32::from(self.x + (frente * self.ancho / ancho_cabeza).max(1)) + i32::from(dx);
-        let y = i32::from(self.y + boca * self.alto / alto_cabeza) + i32::from(dy);
-        let Ok(y) = u16::try_from(y) else { return };
+        let y = i32::from(self.y + (boca * self.alto / alto_cabeza) as i16) + i32::from(dy);
+        let Ok(y) = i16::try_from(y) else { return };
         for i in 0..ancho {
             let Ok(x) = u16::try_from(fin_x - ancho + i) else {
                 continue;
@@ -910,7 +916,7 @@ impl PiezaRetrato {
         let ancho = medida(ancho, self.ancho, ancho_cabeza, vello.ajuste.0);
         let alto = medida(alto, self.alto, alto_cabeza, vello.ajuste.1);
         let limite_x = self.x + (frente * self.ancho / ancho_cabeza).max(1);
-        let inicio_y = self.y + fila * self.alto / alto_cabeza;
+        let inicio_y = self.y + (fila * self.alto / alto_cabeza) as i16;
         let inicio_x = limite_x.saturating_sub(ancho);
         let color = Rgb(63, 42, 32);
         for dy in 0..alto {
@@ -922,7 +928,7 @@ impl PiezaRetrato {
             for x in inicio_x + margen..limite_x {
                 let glifo = if vello.forma == 1 { '▓' } else { '█' };
                 let luz = if (x + dy) % 2 == 0 { 12 } else { 0 };
-                let y = inicio_y + dy;
+                let y = inicio_y + dy as i16;
                 let fondo = if glifo == '█' {
                     None
                 } else {
@@ -1019,8 +1025,8 @@ impl PiezaRetrato {
         let fila = fila - u16::from(coordenada.1 < 0);
         let (dx, dy) = self.desplazamiento_rasgo(Rasgo::Nariz);
         let inicio_x = i32::from(self.x + columna * self.ancho / ancho) + i32::from(dx);
-        let y = i32::from(self.y + fila * self.alto / alto) + i32::from(dy);
-        let Ok(y) = u16::try_from(y) else { return };
+        let y = i32::from(self.y + (fila * self.alto / alto) as i16) + i32::from(dy);
+        let Ok(y) = i16::try_from(y) else { return };
         let frente = if self.es_tigre() {
             Rgb(54, 35, 32)
         } else {
