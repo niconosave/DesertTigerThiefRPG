@@ -12,17 +12,21 @@ pub enum Pincel {
     Cabeza,
     Ojos,
     Pelo,
+    Sombrero,
 }
 
 const FORMA_TIGRE: u8 = 1;
 const ROSTRO_MUJER: u8 = 2;
+const ROSTRO_ZAHRIM: u8 = 3;
 const BUSTO_MUJER: u8 = 1;
 const BUSTO_MALLA: u8 = 2;
+const BUSTO_ZAHRIM: u8 = 3;
+const ANCHO_BUSTO_ZAHRIM: u16 = 20;
 const PELO_CORTO_SUELTO: u8 = 0;
-const PELO_TURBANTE: u8 = 1;
-const PELO_CORONA: u8 = 2;
-const PELO_MUJER: u8 = 3;
-const PELO_MUJER_CORTO: u8 = 4;
+const SOMBRERO_TURBANTE: u8 = 0;
+const SOMBRERO_CORONA: u8 = 1;
+const PELO_MUJER: u8 = 1;
+const PELO_MUJER_CORTO: u8 = 2;
 const ANCHO_TIGRE: u16 = 13;
 const ANCHO_CABEZA: u16 = 12;
 const ANCHO_PELO: u16 = 13;
@@ -114,6 +118,7 @@ impl Pincel {
             Self::Cabeza => "Cabeza",
             Self::Ojos => "Ojos",
             Self::Pelo => "Pelo",
+            Self::Sombrero => "Sombrero",
         }
     }
 
@@ -139,6 +144,7 @@ impl Pincel {
                 },
             ],
             Self::Pelo => patrones::PELOS,
+            Self::Sombrero => patrones::SOMBREROS,
         }
     }
 }
@@ -281,7 +287,7 @@ impl PiezaRetrato {
             Pincel::Busto => (2, 8, 18, 6),
             Pincel::Cabeza => (6, 3, ANCHO_CABEZA, 7),
             Pincel::Ojos => (12, 6, 2, 1),
-            Pincel::Pelo => (5, 1, ANCHO_PELO, ALTO_PELO),
+            Pincel::Pelo | Pincel::Sombrero => (5, 1, ANCHO_PELO, ALTO_PELO),
         };
         let escalar = |valor: u16, medida: u16, guia: u16| (valor * medida + guia / 2) / guia;
         let ancho_guia = ancho_lienzo.min(24);
@@ -326,14 +332,14 @@ impl PiezaRetrato {
     }
 
     pub fn es_tigre(&self) -> bool {
-        self.pincel == Pincel::Cabeza && self.variante == FORMA_TIGRE
+        self.pincel == Pincel::Cabeza && matches!(self.variante, FORMA_TIGRE | ROSTRO_ZAHRIM)
     }
 
     fn recorte_tocado(&self) -> Option<RecorteTocado> {
         match (self.pincel, self.variante) {
             (Pincel::Pelo, PELO_CORTO_SUELTO) => Some(CORTO_SUELTO),
-            (Pincel::Pelo, PELO_TURBANTE) => Some(TURBANTE),
-            (Pincel::Pelo, PELO_CORONA) => Some(CORONA),
+            (Pincel::Sombrero, SOMBRERO_TURBANTE) => Some(TURBANTE),
+            (Pincel::Sombrero, SOMBRERO_CORONA) => Some(CORONA),
             (Pincel::Pelo, PELO_MUJER_CORTO) => Some(PELO_CORTO),
             (Pincel::Pelo, PELO_MUJER) => Some(PELO_LARGO),
             _ => None,
@@ -354,6 +360,7 @@ impl PiezaRetrato {
 
     pub fn variar_forma(&mut self, pasos: i32) {
         let era_tigre = self.es_tigre();
+        let base_del_sombrero = self.y + self.alto as i16;
         let recorte_anterior = self.recorte_tocado();
         let variante_anterior = self.variante;
         self.variante =
@@ -365,12 +372,24 @@ impl PiezaRetrato {
             }
             _ => {}
         }
+        if self.pincel == Pincel::Busto && variante_anterior != self.variante {
+            let ancho = |variante| {
+                if variante == BUSTO_ZAHRIM {
+                    ANCHO_BUSTO_ZAHRIM
+                } else {
+                    18
+                }
+            };
+            self.cambiar_medida_nativa((ancho(variante_anterior), 6), (ancho(self.variante), 6));
+        }
         if variante_anterior != self.variante
             && let Some(recorte) = recorte_anterior
         {
             self.ampliar_caja_tocado(recorte);
         }
-        if self.pincel == Pincel::Pelo && variante_anterior != self.variante {
+        if matches!(self.pincel, Pincel::Pelo | Pincel::Sombrero)
+            && variante_anterior != self.variante
+        {
             let recorte_nuevo = self.recorte_tocado();
             let alto_referencia =
                 |recorte: Option<RecorteTocado>| recorte.map_or(ALTO_PELO, |r| r.alto_referencia);
@@ -381,6 +400,10 @@ impl PiezaRetrato {
             if let Some(recorte) = recorte_nuevo {
                 self.recortar_caja_tocado(recorte);
             }
+            if self.pincel == Pincel::Sombrero {
+                // Cada tocado apoya sobre la misma fila aunque cambie su altura.
+                self.y = base_del_sombrero - self.alto as i16;
+            }
         }
     }
 
@@ -390,13 +413,28 @@ impl PiezaRetrato {
         }
     }
 
+    pub fn separar_sombreros_del_pelo(&mut self) {
+        if self.pincel == Pincel::Pelo {
+            match self.variante {
+                1 | 2 => {
+                    self.pincel = Pincel::Sombrero;
+                    self.variante -= 1;
+                }
+                3 | 4 => self.variante -= 2,
+                _ => {}
+            }
+        }
+    }
+
     pub fn actualizar_recorte_tocado(&mut self, version: u16) {
         match (self.pincel, self.variante) {
             (Pincel::Pelo, PELO_CORTO_SUELTO) if version < 10 => {
                 self.recortar_caja_tocado(CORTO_SUELTO)
             }
-            (Pincel::Pelo, PELO_TURBANTE) if version < 5 => self.recortar_caja_tocado(TURBANTE),
-            (Pincel::Pelo, PELO_CORONA) if version < 6 => self.recortar_caja_tocado(CORONA),
+            (Pincel::Sombrero, SOMBRERO_TURBANTE) if version < 5 => {
+                self.recortar_caja_tocado(TURBANTE)
+            }
+            (Pincel::Sombrero, SOMBRERO_CORONA) if version < 6 => self.recortar_caja_tocado(CORONA),
             (Pincel::Pelo, PELO_MUJER) if version < 9 => self.recortar_caja_tocado(PELO_LARGO),
             _ => {}
         }
@@ -451,7 +489,9 @@ impl PiezaRetrato {
             Pincel::Cabeza if !self.es_tigre() => {
                 self.cambiar_medida_nativa((10, 7), (ANCHO_CABEZA, 7))
             }
-            Pincel::Pelo => self.cambiar_medida_nativa((11, 7), (ANCHO_PELO, ALTO_PELO)),
+            Pincel::Pelo | Pincel::Sombrero => {
+                self.cambiar_medida_nativa((11, 7), (ANCHO_PELO, ALTO_PELO))
+            }
             _ => {}
         }
     }
@@ -630,11 +670,12 @@ impl PiezaRetrato {
 
     pub fn medidas_forma(&self) -> (u16, u16) {
         let ancho = match self.pincel {
+            Pincel::Busto if self.variante == BUSTO_ZAHRIM => ANCHO_BUSTO_ZAHRIM,
             Pincel::Busto => 18,
             Pincel::Cabeza if self.es_tigre() => ANCHO_TIGRE,
             Pincel::Cabeza => ANCHO_CABEZA,
             Pincel::Ojos => 2,
-            Pincel::Pelo => self
+            Pincel::Pelo | Pincel::Sombrero => self
                 .recorte_tocado()
                 .map_or(ANCHO_PELO, |recorte| recorte.ancho),
         };
@@ -702,6 +743,8 @@ impl PiezaRetrato {
     pub fn color_base(&self) -> Rgb {
         self.color_personalizado
             .unwrap_or(match (self.pincel, self.color) {
+                (Pincel::Busto, false) if self.variante == BUSTO_ZAHRIM => Rgb(157, 45, 44),
+                (Pincel::Busto, true) if self.variante == BUSTO_ZAHRIM => Rgb(108, 59, 96),
                 (Pincel::Busto, false) if self.variante == BUSTO_MUJER => Rgb(48, 110, 115),
                 (Pincel::Busto, false) => Rgb(50, 82, 132),
                 (Pincel::Busto, true) => Rgb(103, 64, 76),
@@ -712,18 +755,24 @@ impl PiezaRetrato {
                 (Pincel::Ojos, false) => Rgb(90, 217, 223),
                 (Pincel::Ojos, true) => Rgb(224, 190, 107),
                 (Pincel::Pelo, false) if self.es_pelo_de_mujer() => Rgb(37, 31, 37),
-                (Pincel::Pelo, false) if self.variante == PELO_TURBANTE => Rgb(233, 229, 218),
-                (Pincel::Pelo, false) => Rgb(217, 173, 77),
-                (Pincel::Pelo, true) => Rgb(163, 141, 120),
+                (Pincel::Sombrero, false) if self.variante == SOMBRERO_TURBANTE => {
+                    Rgb(233, 229, 218)
+                }
+                (Pincel::Pelo | Pincel::Sombrero, false) => Rgb(217, 173, 77),
+                (Pincel::Pelo | Pincel::Sombrero, true) => Rgb(163, 141, 120),
             })
     }
 
     pub fn color_del_cuello(&self) -> Rgb {
-        self.color_cuello.unwrap_or(if self.color {
-            Rgb(146, 91, 66)
-        } else {
-            Rgb(187, 128, 97)
-        })
+        self.color_cuello.unwrap_or(
+            if self.pincel == Pincel::Busto && self.variante == BUSTO_ZAHRIM {
+                Rgb(200, 153, 59)
+            } else if self.color {
+                Rgb(146, 91, 66)
+            } else {
+                Rgb(187, 128, 97)
+            },
+        )
     }
 
     pub fn dibujar(&self, lienzo: &mut Lienzo) {
@@ -771,6 +820,12 @@ impl PiezaRetrato {
                     }
                     (Pincel::Ojos, '%') => Estilo::nuevo(Rgb::NEGRO, Some(Rgb::NEGRO)),
                     (Pincel::Ojos, _) => Estilo::nuevo(base, Some(Rgb::NEGRO)),
+                    (Pincel::Cabeza, _) if self.variante == ROSTRO_ZAHRIM => {
+                        Self::estilo_zahrim(frente, fondo, base, base)
+                    }
+                    (Pincel::Busto, _) if self.variante == BUSTO_ZAHRIM => {
+                        Self::estilo_zahrim(frente, fondo, base, piel)
+                    }
                     (Pincel::Cabeza, _) if self.es_tigre() => {
                         let tono = match TIGRE_TONOS[fila][columna] {
                             b'1' => Rgb(19, 18, 19),
@@ -955,6 +1010,21 @@ impl PiezaRetrato {
         }
     }
 
+    fn estilo_zahrim(frente: u8, fondo: u8, ropa: Rgb, piel: Rgb) -> Estilo {
+        let color = |codigo| match codigo {
+            b'1' => Rgb(19, 18, 19),
+            b'2' => Rgb(43, 70, 111),
+            b'4' | b'5' => ropa.sombra(32),
+            b'6' => piel,
+            b'7' => piel.mezclar(Rgb(170, 171, 166), 60),
+            b'8' => Rgb(170, 171, 166),
+            b'f' => piel.luz(40),
+            b'g' => Rgb(235, 233, 220),
+            _ => ropa,
+        };
+        Estilo::nuevo(color(frente), (fondo != b'8').then(|| color(fondo)))
+    }
+
     fn estilo_referencia(
         &self,
         frente: u8,
@@ -991,7 +1061,7 @@ impl PiezaRetrato {
             };
             return Estilo::nuevo(tonalidad(frente), (fondo != b'8').then(|| tonalidad(fondo)));
         }
-        if self.pincel == Pincel::Pelo && self.variante == PELO_TURBANTE {
+        if self.pincel == Pincel::Sombrero && self.variante == SOMBRERO_TURBANTE {
             let tono = match frente {
                 b'1' => Rgb(25, 24, 27),
                 b'6' => base.mezclar(Rgb(124, 78, 111), 77),
@@ -1011,8 +1081,8 @@ impl PiezaRetrato {
             (Pincel::Busto, b'g') => Rgb(185, 186, 182),
             (Pincel::Busto, b'd') => base.mezclar(Rgb(147, 88, 56), 75),
             (Pincel::Cabeza, b'6') => base.sombra(29),
-            (Pincel::Pelo, b'7') => base.sombra(30),
-            (Pincel::Pelo, b'g') if self.variante == PELO_CORONA => base.luz(75),
+            (Pincel::Pelo | Pincel::Sombrero, b'7') => base.sombra(30),
+            (Pincel::Sombrero, b'g') if self.variante == SOMBRERO_CORONA => base.luz(75),
             (Pincel::Pelo, b'g') => base,
             _ => base,
         };

@@ -92,6 +92,10 @@ El proyecto guarda los glifos retocados en `caracteres` y los colores en
 `retoques`. Ambas capas usan las coordenadas originales de la pieza y se
 aplican al exportarla.
 
+El pincel **Sombrero** incluye el turbante y la corona de Zahrim. Usá **Forma**
+para alternarlos y colocá la pieza en una capa encima de la cabeza o el pelo.
+La cabeza y el busto de Zahrim están disponibles por separado en **Cabeza** y **Busto**.
+
 Las etiquetas azules aparecen al seleccionar una pieza. Arrastralas hacia arriba
 o abajo para probar variantes. Al soltar, la etiqueta vuelve a su lugar y la
 variante elegida queda aplicada.

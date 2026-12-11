@@ -7,7 +7,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
 
-const VERSION: u16 = 10;
+const VERSION: u16 = 11;
 pub const MIN_ANCHO: u16 = 7;
 pub const MIN_ALTO: u16 = 7;
 pub const MAX_LADO: u16 = 200;
@@ -485,7 +485,11 @@ impl Escena {
 
     pub fn leer(ruta: &Path) -> io::Result<Self> {
         let texto = fs::read_to_string(ruta)?;
-        let mut escena: Self = ron::from_str(&texto).map_err(invalido)?;
+        Self::desde_texto(&texto)
+    }
+
+    fn desde_texto(texto: &str) -> io::Result<Self> {
+        let mut escena: Self = ron::from_str(texto).map_err(invalido)?;
         let version = escena.version;
         if (1..VERSION).contains(&version) {
             for objeto in &mut escena.objetos {
@@ -495,6 +499,9 @@ impl Escena {
                     }
                     if version < 8 {
                         pieza.migrar_nariz_a_patrones();
+                    }
+                    if version < 11 {
+                        pieza.separar_sombreros_del_pelo();
                     }
                 }
             }
@@ -826,6 +833,64 @@ fn guardar_texto(ruta: &Path, texto: &str) -> io::Result<()> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn zahrim_tiene_cabeza_y_busto_editables_por_separado() {
+        let mut escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        let Objeto::Retrato(mut cabeza) = escena.pincel_retrato(Pincel::Cabeza) else {
+            unreachable!()
+        };
+        let Objeto::Retrato(mut busto) = escena.pincel_retrato(Pincel::Busto) else {
+            unreachable!()
+        };
+        cabeza.variar_forma(3);
+        busto.variar_forma(3);
+        assert_eq!(cabeza.nombre_forma(), "Cabeza de Zahrim");
+        assert_eq!(busto.nombre_forma(), "Busto de Zahrim");
+        assert!(cabeza.es_tigre());
+        assert_eq!(cabeza.medidas_forma(), (13, 6));
+        assert_eq!(busto.medidas_forma(), (20, 6));
+
+        let (ojo_x, ojo_y) = cabeza.posicion_ojo(24).unwrap();
+        escena.objetos.push(Objeto::Retrato(busto));
+        let cuello = escena.rasterizar().celda(13, 10);
+        assert_eq!(cuello.glifo, '█');
+        assert_eq!(cuello.estilo.frente, Rgb(200, 153, 59));
+        escena.objetos.push(Objeto::Retrato(cabeza));
+        let retrato = escena.rasterizar();
+        assert_eq!(retrato.celda(ojo_x + 1, ojo_y as u16).glifo, ')');
+        assert_eq!(retrato.celda(8, 3).glifo, '▐');
+        assert_eq!(retrato.celda(11, 3).glifo, '█');
+        assert_eq!(retrato.celda(21, 13).estilo.frente, Rgb(157, 45, 44));
+    }
+
+    #[test]
+    fn los_proyectos_anteriores_conservan_sus_pelos_y_sombreros() {
+        for (anterior, pincel, variante) in [
+            (0, Pincel::Pelo, 0),
+            (1, Pincel::Sombrero, 0),
+            (2, Pincel::Sombrero, 1),
+            (3, Pincel::Pelo, 1),
+            (4, Pincel::Pelo, 2),
+        ] {
+            let mut esperada = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+            let Objeto::Retrato(mut pieza) = esperada.pincel_retrato(pincel) else {
+                unreachable!()
+            };
+            pieza.variar_forma(variante);
+            pieza.color_personalizado = Some(Rgb(89, 135, 192));
+            esperada.objetos.push(Objeto::Retrato(pieza));
+            let texto = ron::to_string(&esperada)
+                .unwrap()
+                .replace("version:11", "version:10")
+                .replace("pincel:Sombrero", "pincel:Pelo")
+                .replace(
+                    &format!("variante:{variante}"),
+                    &format!("variante:{anterior}"),
+                );
+            assert_eq!(Escena::desde_texto(&texto).unwrap(), esperada);
+        }
+    }
 
     #[test]
     fn la_mandibula_de_mujer_deja_ver_la_piel_y_la_sombra_del_cuello() {

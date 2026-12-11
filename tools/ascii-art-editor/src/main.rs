@@ -443,6 +443,7 @@ impl Editor {
                 }
                 Pincel::Cabeza => ("Piel", Some(("Ojos", pieza.color_de_pupila()))),
                 Pincel::Pelo => ("Pelo", None),
+                Pincel::Sombrero => ("Sombrero", None),
                 Pincel::Ojos => ("Pupila", None),
             };
             self.dialogo_color = Some(DialogoColor::nuevo(
@@ -2527,7 +2528,7 @@ mod pruebas {
         assert_eq!((corto.x, corto.y, corto.ancho, corto.alto), (8, 4, 9, 6));
         assert_eq!(editor.escena.rasterizar().celda(9, 4).glifo, '▄');
 
-        editor.tecla(KeyCode::Char('t'));
+        editor.escena.objetos[0] = editor.escena.pincel_retrato(Pincel::Sombrero);
 
         let l = editor.escena.objetos[0].limites();
         assert_eq!((l.x, l.y, l.ancho, l.alto), (6, 4, 12, 4));
@@ -2557,16 +2558,20 @@ mod pruebas {
         let corona = editor.escena.objetos[0].limites();
         assert_eq!(
             (corona.x, corona.y, corona.ancho, corona.alto),
-            (8, 2, 7, 1)
+            (8, l.y + l.alto as i16 - 1, 7, 1)
         );
         let dibujo = editor.escena.rasterizar();
         assert_eq!(
             (8..15)
-                .map(|x| dibujo.celda(x, 2).glifo)
+                .map(|x| dibujo.celda(x, corona.y as u16).glifo)
                 .collect::<String>(),
             "█▄█▄█▄█"
         );
-        assert!((0..24).all(|x| dibujo.celda(x, 3).glifo == ' '));
+        assert!((0..24).all(|x| dibujo.celda(x, corona.y as u16 - 1).glifo == ' '));
+        editor.tecla(KeyCode::Char('t'));
+        let turbante = editor.escena.objetos[0].limites();
+        assert_eq!((turbante.y, turbante.alto), (l.y, l.alto));
+        editor.escena.objetos[0] = editor.escena.pincel_retrato(Pincel::Pelo);
         editor.tecla(KeyCode::Char('t'));
         let pelo = editor.escena.objetos[0].limites();
         assert_eq!((pelo.x, pelo.y, pelo.ancho, pelo.alto), (5, 5, 13, 8));

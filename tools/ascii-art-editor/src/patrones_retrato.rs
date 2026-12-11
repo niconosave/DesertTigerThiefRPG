@@ -61,6 +61,25 @@ pub const BUSTOS: &[Forma] = &[
             b"  28282828282828282828282828282828  ",
         ],
     },
+    Forma {
+        nombre: "Busto de Zahrim",
+        glifos: &[
+            "                    ",
+            "                    ",
+            "        ▄█████▄     ",
+            " ███▀▀▀▀▀▄▀▀▀▀▀████ ",
+            "█████████▄▀▀▀▀▀▄████",
+            "████████████████████",
+        ],
+        tonos: &[
+            b"                                        ",
+            b"                                        ",
+            b"                68687868686868          ",
+            b"  58d8d8f4f4f4f4f8f6f2f2f2f2f2f8d8d8d8  ",
+            b"58d8d8d8d8d8d8d82828f8f8f8f8f82827d8d8d8",
+            b"58d8d8d8d8d8d8d8d8272778f8g8282727d8d8d8",
+        ],
+    },
 ];
 
 pub const CARAS: &[Forma] = &[
@@ -107,6 +126,25 @@ pub const CARAS: &[Forma] = &[
             b"          e8e8e8e8e8    ",
         ],
     },
+    Forma {
+        nombre: "Cabeza de Zahrim",
+        glifos: &[
+            "  ▐█▄█       ",
+            " ▐██▀▄█▀▄▄▄  ",
+            " █▀▄█████▄█▀█",
+            "██▄▀█▄███▀███",
+            "█▌▀██▀▀▀▀▄██ ",
+            "██▄▀▀▀▀▀▀█▄█ ",
+        ],
+        tonos: &[
+            b"    18176718              ",
+            b"  1818787716g816161878    ",
+            b"  181617178888888816681616",
+            b"18161616161717881787g8g888",
+            b"181616167816161617178888  ",
+            b"181616761616161717881788  ",
+        ],
+    },
 ];
 
 pub const PELOS: &[Forma] = &[
@@ -128,26 +166,6 @@ pub const PELOS: &[Forma] = &[
             b"  f6              ",
             b"    f6            ",
         ],
-    },
-    Forma {
-        nombre: "Turbante",
-        glifos: &[
-            "  ██████████",
-            "▐███████████",
-            "▐███████████",
-            " █████      ",
-        ],
-        tonos: &[
-            b"    88g8g8g8g8g8g888g888",
-            b"88g8g8g8g8g8g8g88898g888",
-            b"9888g8g8g888889868688898",
-            b"  9888888818            ",
-        ],
-    },
-    Forma {
-        nombre: "Corona de Zahrim",
-        glifos: &["█▄█▄█▄█"],
-        tonos: &[b"78f8f8f8f8f8g8"],
     },
     Forma {
         nombre: "Largo de mujer",
@@ -188,5 +206,28 @@ pub const PELOS: &[Forma] = &[
             b"      111111          ",
             b"        11            ",
         ],
+    },
+];
+
+pub const SOMBREROS: &[Forma] = &[
+    Forma {
+        nombre: "Turbante",
+        glifos: &[
+            "  ██████████",
+            "▐███████████",
+            "▐███████████",
+            " █████      ",
+        ],
+        tonos: &[
+            b"    88g8g8g8g8g8g888g888",
+            b"88g8g8g8g8g8g8g88898g888",
+            b"9888g8g8g888889868688898",
+            b"  9888888818            ",
+        ],
+    },
+    Forma {
+        nombre: "Corona de Zahrim",
+        glifos: &["█▄█▄█▄█"],
+        tonos: &[b"78f8f8f8f8f8g8"],
     },
 ];

@@ -28,6 +28,7 @@ const CATALOGO: &[PincelEditor] = &[
     Retrato(Pincel::Busto),
     Retrato(Pincel::Cabeza),
     Retrato(Pincel::Pelo),
+    Retrato(Pincel::Sombrero),
     Casa,
 ];
 
