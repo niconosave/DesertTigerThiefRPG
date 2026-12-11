@@ -30,7 +30,7 @@ Para componer un busto de perfil, colocá **Busto** con **3** y **Cabeza** con *
 | **Nariz** | Hacé clic o arrastrá la etiqueta para recorrer los perfiles de partida y **Sin dibujo**. |
 | **Arrastrar +** | El tirador amarillo junto a **Nariz** selecciona un glifo según la coordenada. En la nariz corta, bajar un paso cambia `▀` a `🭏`. Desde ahí, un paso a la derecha elige `█`. |
 | **Arrastrar ↔** | Mueve la nariz o el bigote en ambos ejes. |
-| **Bigote / Barba** | La etiqueta **Bigote** alterna entre sin bigote, mitad inferior y mitad superior. Arrastrá su **+** hacia la izquierda para alargar la punta y hacia arriba o abajo para curvarla. La etiqueta **Barba** alterna entre dos estilos y la opción sin barba. Su **+** cambia el ancho y el alto. |
+| **Bigote / Barba** | La etiqueta **Bigote** alterna entre sin bigote, mitad inferior y mitad superior. Arrastrá su **+** hacia la izquierda para alargar la punta y hacia arriba o abajo para curvarla. La etiqueta **Barba** alterna entre tres estilos y la opción sin barba. En la barba frondosa, arrastrá **+** hacia la derecha para extenderla hacia delante y hacia abajo para alargarla. |
 | **Arrastrar Ojos** | Cambia el carácter de la pupila. Arrastrá el **+** de **Ojos** para mover el ojo dentro de la cara. El ojo conserva sus dos caracteres al redimensionar la cabeza. |
 | **Clic en Malla** | Pone o quita la cofia de la cabeza humana seleccionada. Podés poner el pelo en una capa superior para cubrirla. |
 | **B** | Alterna entre los dos colores predefinidos de la pieza y reemplaza su color personalizado. En la casa cambia el material del techo. |

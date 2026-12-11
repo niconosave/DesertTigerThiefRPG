@@ -21,6 +21,7 @@ const ROSTRO_ZAHRIM: u8 = 3;
 const BUSTO_MUJER: u8 = 1;
 const BUSTO_MALLA: u8 = 2;
 const BIGOTE_SUPERIOR: u8 = 3;
+const BARBA_FRONDOSA: u8 = 3;
 const BUSTO_ZAHRIM: u8 = 3;
 const BUSTO_PIEL: u8 = 4;
 const ANCHO_BUSTO_ZAHRIM: u16 = 20;
@@ -613,10 +614,10 @@ impl PiezaRetrato {
     }
 
     pub fn variar_vello(&mut self, rasgo: Rasgo, pasos: i32) {
-        let formas = if rasgo == Rasgo::Bigote {
-            [0, 1, BIGOTE_SUPERIOR]
+        let formas: &[u8] = if rasgo == Rasgo::Bigote {
+            &[0, 1, BIGOTE_SUPERIOR]
         } else {
-            [0, 1, 2]
+            &[0, 1, 2, BARBA_FRONDOSA]
         };
         let vello = self.vello_mut(rasgo);
         // Los bigotes antiguos con forma 2 se dibujaban como la forma inferior.
@@ -645,7 +646,7 @@ impl PiezaRetrato {
                 .into_iter()
                 .all(|(x, y)| (-8..=8).contains(&x) && (-8..=8).contains(&y))
             && self.bigote.valido(BIGOTE_SUPERIOR)
-            && self.barba.valido(2)
+            && self.barba.valido(BARBA_FRONDOSA)
     }
 
     pub fn medidas_forma(&self) -> (u16, u16) {
@@ -985,18 +986,29 @@ impl PiezaRetrato {
             return;
         }
         let (ancho_cabeza, alto_cabeza, frente, boca) = self.ancla_rostro();
-        let (ancho, alto) = if vello.forma == 1 { (4, 2) } else { (3, 3) };
+        let frondosa = vello.forma == BARBA_FRONDOSA;
+        let (ancho_base, alto) = match vello.forma {
+            1 => (4, 2),
+            BARBA_FRONDOSA => (5, 3),
+            _ => (3, 3),
+        };
         let fila = boca + 1;
         let medida = |base: u8, lado: u16, nativo: u16, ajuste: i8| {
             (u16::from(base) * lado / nativo)
                 .saturating_add_signed(i16::from(ajuste))
                 .max(1)
         };
-        let ancho = medida(ancho, self.ancho, ancho_cabeza, vello.ajuste.0);
+        let ancho = medida(ancho_base, self.ancho, ancho_cabeza, vello.ajuste.0);
         let alto = medida(alto, self.alto, alto_cabeza, vello.ajuste.1);
-        let limite_x = self.x + (frente * self.ancho / ancho_cabeza).max(1);
+        let frente = self.x + (frente * self.ancho / ancho_cabeza).max(1);
         let inicio_y = self.y + (fila * self.alto / alto_cabeza) as i16;
-        let inicio_x = limite_x.saturating_sub(ancho);
+        let (inicio_x, limite_x) = if frondosa {
+            let base = medida(ancho_base, self.ancho, ancho_cabeza, 0);
+            let inicio = (frente + 1).saturating_sub(base);
+            (inicio, inicio + ancho)
+        } else {
+            (frente.saturating_sub(ancho), frente)
+        };
         let color = self.color_de_barba();
         for dy in 0..alto {
             let margen = if vello.forma == 2 {
@@ -1005,7 +1017,13 @@ impl PiezaRetrato {
                 0
             };
             for x in inicio_x + margen..limite_x {
-                let glifo = if vello.forma == 1 { '▓' } else { '█' };
+                let glifo = match vello.forma {
+                    1 => '▓',
+                    BARBA_FRONDOSA if x + 1 == limite_x && dy == 0 => '▄',
+                    BARBA_FRONDOSA if x + 1 == limite_x && dy + 1 == alto => '▘',
+                    BARBA_FRONDOSA if dy + 1 == alto => '▓',
+                    _ => '█',
+                };
                 let luz = if (x + dy) % 2 == 0 { 12 } else { 0 };
                 let y = inicio_y + dy as i16;
                 let fondo = if glifo == '█' {

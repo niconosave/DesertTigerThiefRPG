@@ -835,6 +835,24 @@ mod pruebas {
     use super::*;
 
     #[test]
+    fn la_barba_frondosa_crece_hacia_la_derecha() {
+        use crate::retrato::Rasgo;
+        let mut escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        escena.objetos.push(escena.pincel_retrato(Pincel::Cabeza));
+        let Objeto::Retrato(cabeza) = &mut escena.objetos[0] else {
+            unreachable!()
+        };
+        cabeza.variar_vello(Rasgo::Barba, 3);
+        assert_eq!(escena.rasterizar().celda(18, 10).glifo, ' ');
+        let Objeto::Retrato(cabeza) = &mut escena.objetos[0] else {
+            unreachable!()
+        };
+        cabeza.ajustar_rasgo(Rasgo::Barba, (0, 0), 2, 0);
+        assert_eq!(escena.rasterizar().celda(18, 10).glifo, '█');
+        escena.validar().unwrap();
+    }
+
+    #[test]
     fn el_bigote_alterna_entre_las_dos_mitades_de_la_celda() {
         use crate::retrato::Rasgo;
 
