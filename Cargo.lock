@@ -62,9 +62,11 @@ name = "ascii-art-editor"
 version = "0.1.0"
 dependencies = [
  "crossterm",
+ "flate2",
  "ratatui",
  "ron",
  "serde",
+ "serde_json",
  "unicode-width",
 ]
 

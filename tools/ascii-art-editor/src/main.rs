@@ -1,3 +1,4 @@
+mod archivo;
 mod color;
 mod escena;
 mod etiquetas;
@@ -8,6 +9,7 @@ mod selector_caracter;
 mod selector_color;
 mod selector_sombra;
 
+use archivo::{DialogoArchivo, Operacion};
 use color::Rgb;
 use crossterm::{
     event::{
@@ -191,6 +193,7 @@ struct Editor {
     cursor: (u16, u16),
     origen: (u16, u16),
     area: Rect,
+    pantalla: Rect,
     arrastre: Option<Arrastre>,
     guardado: Option<Escena>,
     deshacer: VecDeque<EstadoEdicion>,
@@ -199,6 +202,8 @@ struct Editor {
     confirmar_salida: bool,
     estado: String,
     nuevo: Option<NuevoLienzo>,
+    archivo: Option<DialogoArchivo>,
+    ultima_carpeta: Option<PathBuf>,
     capas: bool,
     dialogo_color: Option<DialogoColor>,
     paleta_retoque: DialogoColor,
@@ -222,9 +227,20 @@ impl Editor {
             }
             Err(e) => return Err(e),
         };
+        Ok(Self::con_escena(ruta, escena))
+    }
+
+    fn vacio() -> io::Result<Self> {
+        Ok(Self::con_escena(
+            PathBuf::from("escena.ascii.ron"),
+            Escena::nueva(24, 14, Destino::Retrato)?,
+        ))
+    }
+
+    fn con_escena(ruta: PathBuf, escena: Escena) -> Self {
         let seleccion = (!escena.objetos.is_empty()).then_some(0);
         let cursor = (2.min(escena.ancho - 1), 2.min(escena.alto - 1));
-        Ok(Self {
+        Self {
             pinceles: Pinceles::default(),
             guardado: Some(escena.clone()),
             escena,
@@ -233,6 +249,7 @@ impl Editor {
             cursor,
             origen: (0, 0),
             area: Rect::ZERO,
+            pantalla: Rect::ZERO,
             arrastre: None,
             deshacer: VecDeque::new(),
             rehacer: Vec::new(),
@@ -240,6 +257,8 @@ impl Editor {
             confirmar_salida: false,
             estado: "F2 crea un lienzo con las medidas que elijas.".into(),
             nuevo: None,
+            archivo: None,
+            ultima_carpeta: archivo::ultima_carpeta(),
             capas: true,
             dialogo_color: None,
             paleta_retoque: DialogoColor::para_retoques(),
@@ -252,7 +271,7 @@ impl Editor {
             area_color: Rect::ZERO,
             area_capas: Rect::ZERO,
             etiquetas: [None; MAX_ETIQUETAS],
-        })
+        }
     }
 
     fn modificado(&self) -> bool {
@@ -400,7 +419,7 @@ impl Editor {
                     self.arrastre = None;
                     self.nuevo = None;
                     self.dialogo_color = None;
-                    self.estado = "Lienzo nuevo. G guarda el proyecto.".into();
+                    self.estado = "Lienzo nuevo. Ctrl+G guarda el proyecto.".into();
                 }
                 Ok(None) => {
                     self.estado = "Enter confirma que se descarten los cambios anteriores.".into()
@@ -414,22 +433,98 @@ impl Editor {
         }
     }
 
-    fn guardar(&mut self) {
-        match self.escena.guardar(&self.ruta) {
-            Ok(()) => {
-                self.guardado = Some(self.escena.clone());
-                self.estado = format!("Guardado en {}", self.ruta.display());
+    fn elegir_archivo(&mut self, operacion: Operacion) {
+        let sugerida = match operacion {
+            Operacion::Abrir | Operacion::Guardar => self.ruta.clone(),
+            Operacion::Exportar => ruta_exportacion(&self.ruta, self.escena.destino),
+        };
+        let extension = match operacion {
+            Operacion::Abrir | Operacion::Guardar => "ascii.ron",
+            Operacion::Exportar => extension_exportacion(self.escena.destino),
+        };
+        match DialogoArchivo::abrir(
+            operacion,
+            &sugerida,
+            self.ultima_carpeta.as_deref(),
+            extension,
+        ) {
+            Ok(dialogo) => {
+                self.archivo = Some(dialogo);
+                self.estado.clear();
             }
-            Err(e) => self.estado = format!("Error al guardar: {e}"),
+            Err(e) => self.estado = format!("No se pudo abrir la carpeta: {e}"),
         }
     }
 
-    fn exportar(&mut self) {
-        let ruta = ruta_exportacion(&self.ruta, self.escena.destino);
-        self.estado = match exportar(&self.escena, &self.ruta, &ruta) {
-            Ok(()) => format!("Exportado a {}", ruta.display()),
-            Err(e) => format!("Error al exportar: {e}"),
+    fn confirmar_archivo(&mut self, resultado: Result<Option<PathBuf>, String>) {
+        let ruta = match resultado {
+            Ok(Some(ruta)) => ruta,
+            Ok(None) => {
+                self.estado.clear();
+                return;
+            }
+            Err(e) => {
+                self.estado = e;
+                return;
+            }
         };
+        if self.archivo.as_ref().unwrap().operacion == Operacion::Abrir {
+            let escena = match Escena::leer(&ruta) {
+                Ok(escena) => escena,
+                Err(e) => {
+                    self.estado = format!("No se pudo abrir el proyecto: {e}");
+                    return;
+                }
+            };
+            if (self.modificado() || !self.deshacer.is_empty() || !self.rehacer.is_empty())
+                && !self.archivo.as_mut().unwrap().confirmar_descartar(&ruta)
+            {
+                self.estado =
+                    "Enter confirma que querés reemplazar el lienzo y su historial.".into();
+                return;
+            }
+            self.escena = escena;
+            self.ruta = ruta;
+            self.guardado = Some(self.escena.clone());
+            self.deshacer.clear();
+            self.rehacer.clear();
+            self.seleccion = (!self.escena.objetos.is_empty()).then_some(0);
+            self.cursor = (0, 0);
+            self.origen = (0, 0);
+            self.foco_color = false;
+            self.actualizar_editor_color();
+            self.archivo = None;
+            self.estado = format!("Abierto {}", self.ruta.display());
+            return;
+        }
+        let guardar = matches!(self.archivo.as_ref().unwrap().operacion, Operacion::Guardar);
+        let escritura = if guardar {
+            self.escena.guardar(&ruta)
+        } else {
+            exportar(&self.escena, &self.ruta, &ruta)
+        };
+        if let Err(e) = escritura {
+            self.estado = format!("No se pudo escribir el archivo: {e}");
+            return;
+        }
+        if guardar {
+            self.ruta = ruta.clone();
+            self.guardado = Some(self.escena.clone());
+        }
+        self.archivo = None;
+        let mensaje = if guardar {
+            "Guardado en"
+        } else {
+            "Exportado a"
+        };
+        self.estado = format!("{mensaje} {}", ruta.display());
+        if let Some(carpeta) = ruta.parent() {
+            self.ultima_carpeta = Some(carpeta.to_path_buf());
+            if let Err(e) = archivo::recordar_carpeta(carpeta) {
+                self.estado
+                    .push_str(&format!(" · No se pudo recordar la carpeta: {e}"));
+            }
+        }
     }
 
     fn actualizar_editor_color(&mut self) {
@@ -547,7 +642,19 @@ impl Editor {
     fn tecla_terminal(&mut self, tecla: KeyEvent) -> bool {
         if tecla.modifiers.contains(KeyModifiers::CONTROL) {
             match tecla.code {
-                KeyCode::Char('z' | 'Z') => {
+                KeyCode::Char(c @ ('a' | 'A' | 'g' | 'G' | 'e' | 'E')) => {
+                    if self.archivo.is_none() && self.nuevo.is_none() {
+                        let operacion = match c.to_ascii_lowercase() {
+                            'a' => Operacion::Abrir,
+                            'g' => Operacion::Guardar,
+                            _ => Operacion::Exportar,
+                        };
+                        self.cancelar_salida();
+                        self.cerrar_arrastre();
+                        self.elegir_archivo(operacion);
+                    }
+                }
+                KeyCode::Char('z' | 'Z') if self.archivo.is_none() => {
                     self.recorrer_historial(tecla.modifiers.contains(KeyModifiers::SHIFT))
                 }
                 KeyCode::Char('c' | 'C') => return self.tecla(KeyCode::Esc),
@@ -569,6 +676,16 @@ impl Editor {
             self.cancelar_salida();
         }
         self.cerrar_arrastre();
+        if let Some(dialogo) = &mut self.archivo {
+            if tecla == KeyCode::Esc {
+                self.archivo = None;
+                self.estado.clear();
+            } else {
+                let resultado = dialogo.tecla(tecla);
+                self.confirmar_archivo(resultado);
+            }
+            return false;
+        }
         if self.nuevo.is_some() {
             self.tecla_nuevo(tecla);
             return false;
@@ -610,7 +727,7 @@ impl Editor {
             }
             self.confirmar_salida = true;
             self.estado = if modificado {
-                "Cambios sin guardar. G guarda la escena. Esc otra vez confirma la salida."
+                "Cambios sin guardar. Ctrl+G guarda la escena. Esc otra vez confirma la salida."
             } else {
                 "Se perderá el historial de edición. Esc otra vez confirma la salida."
             }
@@ -722,8 +839,6 @@ impl Editor {
                     };
                 }
             }),
-            KeyCode::Char('g') => self.guardar(),
-            KeyCode::Char('e') => self.exportar(),
             _ => {}
         }
         false
@@ -788,6 +903,18 @@ impl Editor {
     }
 
     fn procesar_mouse(&mut self, evento: crossterm::event::MouseEvent) {
+        if let Some(dialogo) = &mut self.archivo {
+            if matches!(
+                evento.kind,
+                MouseEventKind::Down(MouseButton::Left)
+                    | MouseEventKind::ScrollUp
+                    | MouseEventKind::ScrollDown
+            ) {
+                let resultado = dialogo.mouse(evento, self.pantalla);
+                self.confirmar_archivo(resultado);
+            }
+            return;
+        }
         if evento.kind == MouseEventKind::Up(MouseButton::Left)
             && let Some(Arrastre::Variante {
                 control: control @ (Control::Nariz | Control::Bigote | Control::Barba),
@@ -1137,6 +1264,7 @@ impl Editor {
 
     fn dibujar(&mut self, f: &mut Frame<'_>) {
         let area = f.area();
+        self.pantalla = area;
         if self.colores && self.seleccion_color != self.seleccion {
             self.actualizar_editor_color();
         }
@@ -1388,18 +1516,24 @@ impl Editor {
         let controles = format!("R pinceles · {accion} · C color");
         f.render_widget(
             Paragraph::new(format!(
-                "{controles}\nF2 lienzo nuevo · X capas · Clic/Tab seleccionar · WASD mover · {redimensionar}\nCtrl+Z deshacer · Ctrl+Shift+Z rehacer · Q borrar · G guardar · E exportar · Esc salir"
+                "{controles}\nF2 lienzo nuevo · X capas · Clic/Tab seleccionar · WASD mover · {redimensionar}\nCtrl+Z deshacer · Ctrl+Shift+Z rehacer · Q borrar · Ctrl+A abrir · Ctrl+G guardar · E exportar · Esc salir"
             ))
                 .wrap(Wrap { trim: true }),
             Rect::new(0, area.height - 4, area.width, 3),
         );
+        let estado = format!(
+            "{}{}",
+            if self.modificado() { "* " } else { "" },
+            self.estado
+        );
+        let filas_estado = unicode_width::UnicodeWidthStr::width(estado.as_str())
+            .div_ceil(usize::from(area.width))
+            .clamp(1, 3) as u16;
+        let area_estado = Rect::new(0, area.height - filas_estado, area.width, filas_estado);
+        f.render_widget(Clear, area_estado);
         f.render_widget(
-            Paragraph::new(format!(
-                "{}{}",
-                if self.modificado() { "* " } else { "" },
-                self.estado
-            )),
-            Rect::new(0, area.height - 1, area.width, 1),
+            Paragraph::new(estado).wrap(Wrap { trim: false }),
+            area_estado,
         );
         if self.pinceles.abierto {
             self.pinceles
@@ -1445,6 +1579,9 @@ impl Editor {
         }
         if let Some(nuevo) = &self.nuevo {
             nuevo.dibujar(f, &self.estado);
+        }
+        if let Some(archivo) = &self.archivo {
+            archivo.dibujar(f, &self.estado);
         }
     }
 
@@ -1529,11 +1666,15 @@ fn rgb(Rgb(r, g, b): Rgb) -> Color {
     Color::Rgb(r, g, b)
 }
 
-fn ruta_exportacion(ruta: &Path, destino: Destino) -> PathBuf {
-    ruta.with_extension(match destino {
+fn extension_exportacion(destino: Destino) -> &'static str {
+    match destino {
         Destino::Lugar => "arte.ron",
         Destino::Retrato => "retrato.ron",
-    })
+    }
+}
+
+fn ruta_exportacion(ruta: &Path, destino: Destino) -> PathBuf {
+    ruta.with_extension(extension_exportacion(destino))
 }
 
 fn ejecutar() -> io::Result<()> {
@@ -1543,6 +1684,7 @@ fn ejecutar() -> io::Result<()> {
         println!("ascii-art-editor [PROYECTO]\nascii-art-editor --exportar PROYECTO [SALIDA]");
         return Ok(());
     }
+    retrato::cargar_catalogo()?;
     if primera.as_deref() == Some(std::ffi::OsStr::new("--exportar")) {
         let entrada = args
             .next()
@@ -1560,8 +1702,10 @@ fn ejecutar() -> io::Result<()> {
     if args.next().is_some() {
         return Err(argumento("Usá --help para ver los argumentos."));
     }
-    let ruta = primera.map_or_else(|| PathBuf::from("escena.ascii.ron"), PathBuf::from);
-    let mut editor = Editor::abrir(ruta)?;
+    let mut editor = match primera {
+        Some(ruta) => Editor::abrir(PathBuf::from(ruta))?,
+        None => Editor::vacio()?,
+    };
     let _pantalla = Pantalla::abrir()?;
     let mut consola = Terminal::new(CrosstermBackend::new(io::stdout()))?;
     loop {
@@ -1634,6 +1778,47 @@ fn main() -> std::process::ExitCode {
 mod pruebas {
     use super::*;
     use ratatui::backend::TestBackend;
+
+    #[test]
+    fn control_g_y_control_e_abren_el_dialogo_correspondiente() {
+        let mut editor = Editor::vacio().unwrap();
+        for (tecla, operacion) in [('g', Operacion::Guardar), ('e', Operacion::Exportar)] {
+            assert!(
+                !editor.tecla_terminal(KeyEvent::new(KeyCode::Char(tecla), KeyModifiers::CONTROL))
+            );
+            assert!(
+                editor
+                    .archivo
+                    .as_ref()
+                    .is_some_and(|dialogo| dialogo.operacion == operacion)
+            );
+            editor.tecla(KeyCode::Esc);
+        }
+    }
+
+    #[test]
+    fn abrir_proyecto_confirma_el_descarte_y_limpia_el_historial() {
+        let ruta = std::env::temp_dir().join(format!(
+            "ascii-editor-abrir-{}.ascii.ron",
+            std::process::id()
+        ));
+        let guardada = Escena::nueva(31, 16, Destino::Retrato).unwrap();
+        guardada.guardar(&ruta).unwrap();
+        let mut editor = Editor::vacio().unwrap();
+        editor.tecla(KeyCode::Char('3'));
+        editor.tecla(KeyCode::Char(' '));
+        editor.tecla_terminal(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::CONTROL));
+        assert!(editor.archivo.is_some());
+        editor.confirmar_archivo(Ok(Some(ruta.clone())));
+        assert_eq!(editor.escena.objetos.len(), 1);
+        assert!(editor.archivo.is_some());
+        editor.confirmar_archivo(Ok(Some(ruta.clone())));
+        assert_eq!(editor.escena, guardada);
+        assert!(!editor.modificado());
+        assert!(editor.deshacer.is_empty());
+        assert!(editor.archivo.is_none());
+        std::fs::remove_file(ruta).unwrap();
+    }
 
     #[test]
     fn la_cabeza_y_el_torso_se_pueden_arrastrar_hasta_la_primera_fila() {
@@ -2568,6 +2753,10 @@ mod pruebas {
             "█▄█▄█▄█"
         );
         assert!((0..24).all(|x| dibujo.celda(x, corona.y as u16 - 1).glifo == ' '));
+        editor.tecla(KeyCode::Char('t'));
+        let casco = editor.escena.objetos[0].limites();
+        assert_eq!((casco.ancho, casco.alto), (12, 7));
+        assert_eq!(casco.y + casco.alto as i16, l.y + l.alto as i16);
         editor.tecla(KeyCode::Char('t'));
         let turbante = editor.escena.objetos[0].limites();
         assert_eq!((turbante.y, turbante.alto), (l.y, l.alto));

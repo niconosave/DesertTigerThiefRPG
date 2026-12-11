@@ -21,12 +21,15 @@ const ROSTRO_ZAHRIM: u8 = 3;
 const BUSTO_MUJER: u8 = 1;
 const BUSTO_MALLA: u8 = 2;
 const BUSTO_ZAHRIM: u8 = 3;
+const BUSTO_PIEL: u8 = 4;
 const ANCHO_BUSTO_ZAHRIM: u16 = 20;
 const PELO_CORTO_SUELTO: u8 = 0;
 const SOMBRERO_TURBANTE: u8 = 0;
 const SOMBRERO_CORONA: u8 = 1;
+const SOMBRERO_PENACHO: u8 = 2;
 const PELO_MUJER: u8 = 1;
 const PELO_MUJER_CORTO: u8 = 2;
+const PELO_RECOGIDO: u8 = 3;
 const ANCHO_TIGRE: u16 = 13;
 const ANCHO_CABEZA: u16 = 12;
 const ANCHO_PELO: u16 = 13;
@@ -57,6 +60,13 @@ const TURBANTE: RecorteTocado = RecorteTocado {
     ancho: 12,
     alto: 4,
 };
+const PENACHO: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 1,
+    margen_y: 0,
+    ancho: 12,
+    alto: 7,
+};
 const CORONA: RecorteTocado = RecorteTocado {
     alto_referencia: ALTO_PELO,
     margen_x: 3,
@@ -83,33 +93,8 @@ const PELO_LARGO: RecorteTocado = RecorteTocado {
 
 const MALLA_GRIS: Rgb = Rgb(124, 126, 129);
 const MALLA_OSCURA: Rgb = Rgb(66, 68, 72);
-const TIGRE_TONOS: [&[u8]; 6] = [
-    b"   1711      ",
-    b" 1171700777  ",
-    b"1171781885771",
-    b"1717188818008",
-    b"11d771118888 ",
-    b"dd11177888   ",
-];
-
-pub(super) struct Forma {
-    nombre: &'static str,
-    glifos: &'static [&'static str],
-    tonos: &'static [&'static [u8]],
-}
-
-const TIGRE: Forma = Forma {
-    nombre: "Tigre",
-    glifos: &[
-        "   ██▄█      ",
-        " ▐███████▄▄  ",
-        "▐████████████",
-        "▐████████████",
-        "▐█████████▀▀ ",
-        "▐█████████   ",
-    ],
-    tonos: &[],
-};
+use patrones::Forma;
+pub(crate) use patrones::cargar_catalogo;
 
 impl Pincel {
     pub fn nombre(self) -> &'static str {
@@ -123,29 +108,7 @@ impl Pincel {
     }
 
     fn formas(self) -> &'static [Forma] {
-        match self {
-            Self::Busto => patrones::BUSTOS,
-            Self::Cabeza => patrones::CARAS,
-            Self::Ojos => &[
-                Forma {
-                    nombre: "Pupila o",
-                    glifos: &["%o"],
-                    tonos: &[],
-                },
-                Forma {
-                    nombre: "Pupila O",
-                    glifos: &["%O"],
-                    tonos: &[],
-                },
-                Forma {
-                    nombre: "Pupila )",
-                    glifos: &["%)"],
-                    tonos: &[],
-                },
-            ],
-            Self::Pelo => patrones::PELOS,
-            Self::Sombrero => patrones::SOMBREROS,
-        }
+        patrones::formas(self)
     }
 }
 
@@ -204,11 +167,10 @@ impl Pupila {
     const COLOR: Rgb = Rgb(90, 217, 223);
 
     pub fn glifo(self) -> char {
-        match self {
-            Self::Chica => 'o',
-            Self::Grande => 'O',
-            Self::Curva => ')',
-        }
+        Pincel::Ojos.formas()[self as usize].glifos[0]
+            .chars()
+            .nth(1)
+            .expect("la plantilla de ojos tiene dos celdas")
     }
 }
 
@@ -327,7 +289,7 @@ impl PiezaRetrato {
         &formas[usize::from(self.variante).min(formas.len() - 1)]
     }
 
-    pub fn nombre_forma(&self) -> &'static str {
+    pub fn nombre_forma(&self) -> &str {
         self.forma().nombre
     }
 
@@ -340,8 +302,9 @@ impl PiezaRetrato {
             (Pincel::Pelo, PELO_CORTO_SUELTO) => Some(CORTO_SUELTO),
             (Pincel::Sombrero, SOMBRERO_TURBANTE) => Some(TURBANTE),
             (Pincel::Sombrero, SOMBRERO_CORONA) => Some(CORONA),
+            (Pincel::Sombrero, SOMBRERO_PENACHO) => Some(PENACHO),
             (Pincel::Pelo, PELO_MUJER_CORTO) => Some(PELO_CORTO),
-            (Pincel::Pelo, PELO_MUJER) => Some(PELO_LARGO),
+            (Pincel::Pelo, PELO_MUJER | PELO_RECOGIDO) => Some(PELO_LARGO),
             _ => None,
         }
     }
@@ -352,7 +315,7 @@ impl PiezaRetrato {
 
     pub fn glifo_pupila(&self) -> char {
         if self.es_tigre() {
-            ')'
+            Pupila::Curva.glifo()
         } else {
             self.pupila.glifo()
         }
@@ -743,6 +706,12 @@ impl PiezaRetrato {
     pub fn color_base(&self) -> Rgb {
         self.color_personalizado
             .unwrap_or(match (self.pincel, self.color) {
+                (Pincel::Busto, false) if self.variante == BUSTO_PIEL => Rgb(97, 57, 41),
+                (Pincel::Busto, true) if self.variante == BUSTO_PIEL => Rgb(67, 59, 73),
+                (Pincel::Pelo, false) if self.variante == PELO_RECOGIDO => Rgb(104, 61, 43),
+                (Pincel::Pelo, true) if self.variante == PELO_RECOGIDO => Rgb(63, 49, 49),
+                (Pincel::Sombrero, false) if self.variante == SOMBRERO_PENACHO => Rgb(172, 37, 51),
+                (Pincel::Sombrero, true) if self.variante == SOMBRERO_PENACHO => Rgb(112, 55, 133),
                 (Pincel::Busto, false) if self.variante == BUSTO_ZAHRIM => Rgb(157, 45, 44),
                 (Pincel::Busto, true) if self.variante == BUSTO_ZAHRIM => Rgb(108, 59, 96),
                 (Pincel::Busto, false) if self.variante == BUSTO_MUJER => Rgb(48, 110, 115),
@@ -785,7 +754,12 @@ impl PiezaRetrato {
                 let Some(glifo) = self.glifo_de_forma(columna, fila) else {
                     continue;
                 };
-                let tonos = self.forma().tonos.get(fila).copied().unwrap_or_default();
+                let tonos = self
+                    .forma()
+                    .tonos
+                    .get(fila)
+                    .map(Vec::as_slice)
+                    .unwrap_or_default();
                 let frente = tonos.get(columna * 2).copied().unwrap_or(b' ');
                 let fondo = tonos.get(columna * 2 + 1).copied().unwrap_or(b' ');
                 let cofia = self.pincel == Pincel::Cabeza
@@ -818,7 +792,7 @@ impl PiezaRetrato {
                     (Pincel::Cabeza, _) if !self.es_tigre() && self.cofia && fila == 3 => {
                         Estilo::nuevo(base, (columna == 8).then(|| base.sombra(28)))
                     }
-                    (Pincel::Ojos, '%') => Estilo::nuevo(Rgb::NEGRO, Some(Rgb::NEGRO)),
+                    (Pincel::Ojos, '█') => Estilo::nuevo(Rgb::NEGRO, Some(Rgb::NEGRO)),
                     (Pincel::Ojos, _) => Estilo::nuevo(base, Some(Rgb::NEGRO)),
                     (Pincel::Cabeza, _) if self.variante == ROSTRO_ZAHRIM => {
                         Self::estilo_zahrim(frente, fondo, base, base)
@@ -827,7 +801,7 @@ impl PiezaRetrato {
                         Self::estilo_zahrim(frente, fondo, base, piel)
                     }
                     (Pincel::Cabeza, _) if self.es_tigre() => {
-                        let tono = match TIGRE_TONOS[fila][columna] {
+                        let tono = match frente {
                             b'1' => Rgb(19, 18, 19),
                             b'5' => base.mezclar(Rgb(159, 45, 44), 90),
                             b'7' => base,
@@ -852,12 +826,6 @@ impl PiezaRetrato {
                             self.estilo_referencia(frente, fondo, base, piel, acento_ropa, glifo)
                         }
                     }
-                };
-                // El juego omite los espacios con fondo RGB. Un bloque negro
-                // sobre fondo negro conserva la celda visualmente vacía.
-                let glifo = match glifo {
-                    '%' => '█',
-                    otro => otro,
                 };
                 let x = self.x + x;
                 let y = self.y + y as i16;
@@ -1034,6 +1002,29 @@ impl PiezaRetrato {
         acento: Rgb,
         glifo: char,
     ) -> Estilo {
+        if matches!(
+            (self.pincel, self.variante),
+            (Pincel::Busto, BUSTO_PIEL)
+                | (Pincel::Pelo, PELO_RECOGIDO)
+                | (Pincel::Sombrero, SOMBRERO_PENACHO)
+        ) {
+            let color = |rol| match rol {
+                b'1' => base.sombra(47),
+                b'5' if self.pincel == Pincel::Busto => Rgb(121, 35, 45),
+                b'5' if self.pincel == Pincel::Sombrero => base.sombra(33),
+                b'6' if self.pincel == Pincel::Busto => piel,
+                b'7' => Rgb(207, 156, 48),
+                b'8' => Rgb(128, 130, 133),
+                b'f' => base.luz(15),
+                b'g' if self.pincel == Pincel::Sombrero => Rgb(209, 211, 212),
+                b'g' => Rgb(220, 196, 157),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
         if self.es_pelo_de_mujer() && frente == b'1' {
             let luz = match glifo {
                 '░' => 10,

@@ -1,233 +1,302 @@
-use super::{Forma, TIGRE};
+use std::{
+    fs::File,
+    io::{self, BufRead, BufReader, Read},
+    path::{Path, PathBuf},
+    sync::OnceLock,
+};
 
-// Recortes tomados de los .dur de referencia (principe, bandit, man, zahrim, woman).
-// Cada par codifica el tono frontal y el fondo de una celda de Durdraw.
+use flate2::read::GzDecoder;
+use serde::Deserialize;
 
-pub const BUSTOS: &[Forma] = &[
-    Forma {
+use super::Pincel;
+
+// Los índices de Durdraw identifican los tonos editables del pincel.
+const FRENTES: &[u8] = b" 12d45e78693jfg0g1";
+const FONDOS: &[u8] = b" 124567 8";
+
+pub(super) struct Forma {
+    pub nombre: &'static str,
+    pub glifos: Vec<String>,
+    pub tonos: Vec<Vec<u8>>,
+}
+
+#[derive(Deserialize)]
+struct Archivo {
+    #[serde(rename = "DurMovie")]
+    pelicula: Pelicula,
+}
+
+#[derive(Deserialize)]
+struct Pelicula {
+    #[serde(rename = "formatVersion")]
+    version: u32,
+    #[serde(rename = "colorFormat")]
+    formato_color: String,
+    columns: usize,
+    lines: usize,
+    frames: Vec<Fotograma>,
+}
+
+#[derive(Deserialize)]
+struct Fotograma {
+    contents: Vec<String>,
+    #[serde(rename = "colorMap")]
+    colores: Vec<Vec<[usize; 2]>>,
+}
+
+#[derive(PartialEq, Eq)]
+struct Entrada {
+    pincel: Pincel,
+    archivo: &'static str,
+    nombre: &'static str,
+    ancho: usize,
+    alto: usize,
+}
+
+// El orden conserva los índices de variante de los proyectos guardados.
+const CATALOGO: &[Entrada] = &[
+    Entrada {
+        pincel: Pincel::Busto,
+        archivo: "bustos/remera.dur",
         nombre: "Remera",
-        glifos: &[
-            "                  ",
-            "                  ",
-            "        ██▒░░     ",
-            " ▄▄████████▓▓███  ",
-            " ████████████████ ",
-            " ████████████████ ",
-        ],
-        tonos: &[
-            b"                                    ",
-            b"                                    ",
-            b"                e8e8e5e5e5          ",
-            b"  28282828282878e8e8e6e5e5782828    ",
-            b"  28282828282878787878787878282828  ",
-            b"  28282816282828282828282828282828  ",
-        ],
+        ancho: 18,
+        alto: 6,
     },
-    Forma {
+    Entrada {
+        pincel: Pincel::Busto,
+        archivo: "bustos/mujer.dur",
         nombre: "Busto de mujer",
-        glifos: &[
-            "                  ",
-            "          █▄▄     ",
-            "          ▓░░     ",
-            "    ▄██████▓███▄  ",
-            "    ██▀███▀▀███▓  ",
-            "    ████████████  ",
-        ],
-        tonos: &[
-            b"                                    ",
-            b"                    e8j8j8          ",
-            b"                    e5e5e5          ",
-            b"        384835554848e5e548485528    ",
-            b"        484821354848515148484821    ",
-            b"        484821484848484848484848    ",
-        ],
+        ancho: 18,
+        alto: 6,
     },
-    Forma {
+    Entrada {
+        pincel: Pincel::Busto,
+        archivo: "bustos/malla.dur",
         nombre: "Cuello de cota de malla",
-        glifos: &[
-            "       ███        ",
-            "       ███        ",
-            "       ██████     ",
-            " ▄▄█████████████  ",
-            " ████████████████ ",
-            " ████████████████ ",
-        ],
-        tonos: &[
-            b"              971897                ",
-            b"              189718                ",
-            b"              971897189718          ",
-            b"  282828287897189718971897187828    ",
-            b"  28282828787878787878787878782828  ",
-            b"  28282828282828282828282828282828  ",
-        ],
+        ancho: 18,
+        alto: 6,
     },
-    Forma {
+    Entrada {
+        pincel: Pincel::Busto,
+        archivo: "bustos/zahrim.dur",
         nombre: "Busto de Zahrim",
-        glifos: &[
-            "                    ",
-            "                    ",
-            "        ▄█████▄     ",
-            " ███▀▀▀▀▀▄▀▀▀▀▀████ ",
-            "█████████▄▀▀▀▀▀▄████",
-            "████████████████████",
-        ],
-        tonos: &[
-            b"                                        ",
-            b"                                        ",
-            b"                68687868686868          ",
-            b"  58d8d8f4f4f4f4f8f6f2f2f2f2f2f8d8d8d8  ",
-            b"58d8d8d8d8d8d8d82828f8f8f8f8f82827d8d8d8",
-            b"58d8d8d8d8d8d8d8d8272778f8g8282727d8d8d8",
-        ],
+        ancho: 20,
+        alto: 6,
     },
-];
-
-pub const CARAS: &[Forma] = &[
-    Forma {
+    Entrada {
+        pincel: Pincel::Busto,
+        archivo: "bustos/capa-de-piel.dur",
+        nombre: "Capa de piel",
+        ancho: 18,
+        alto: 6,
+    },
+    Entrada {
+        pincel: Pincel::Cabeza,
+        archivo: "caras/humano.dur",
         nombre: "Rostro humano",
-        glifos: &[
-            "            ",
-            "            ",
-            "   ▄█████▄  ",
-            "   █████▄█  ",
-            "   ███████  ",
-            "   ▝██████  ",
-            "    ██████  ",
-        ],
-        tonos: &[
-            b"                        ",
-            b"                        ",
-            b"      e8e8e8e8e8e8e8    ",
-            b"      e8e8e8e8e8e5e8    ",
-            b"      e8e8e8e8e8e8e8    ",
-            b"      e8e8e8e8e8e8e8    ",
-            b"        e8e8e8e8e8e8    ",
-        ],
+        ancho: 12,
+        alto: 7,
     },
-    TIGRE,
-    Forma {
+    Entrada {
+        pincel: Pincel::Cabeza,
+        archivo: "caras/tigre.dur",
+        nombre: "Tigre",
+        ancho: 13,
+        alto: 6,
+    },
+    Entrada {
+        pincel: Pincel::Cabeza,
+        archivo: "caras/mujer.dur",
         nombre: "Rostro de mujer",
-        glifos: &[
-            "            ",
-            "            ",
-            "    █████▄  ",
-            "   ███████  ",
-            "   ███████  ",
-            "    ██████  ",
-            "     ▀▀▀▀▀  ",
-        ],
-        tonos: &[
-            b"                        ",
-            b"                        ",
-            b"        e8e8e8e8e8e8    ",
-            b"      e8e8e8e8e8e8e8    ",
-            b"      e8e8e8e8e8e8e8    ",
-            b"        e8e8e8e8e8e8    ",
-            b"          e8e8e8e8e8    ",
-        ],
+        ancho: 12,
+        alto: 7,
     },
-    Forma {
+    Entrada {
+        pincel: Pincel::Cabeza,
+        archivo: "caras/zahrim.dur",
         nombre: "Cabeza de Zahrim",
-        glifos: &[
-            "  ▐█▄█       ",
-            " ▐██▀▄█▀▄▄▄  ",
-            " █▀▄█████▄█▀█",
-            "██▄▀█▄███▀███",
-            "█▌▀██▀▀▀▀▄██ ",
-            "██▄▀▀▀▀▀▀█▄█ ",
-        ],
-        tonos: &[
-            b"    18176718              ",
-            b"  1818787716g816161878    ",
-            b"  181617178888888816681616",
-            b"18161616161717881787g8g888",
-            b"181616167816161617178888  ",
-            b"181616761616161717881788  ",
-        ],
+        ancho: 13,
+        alto: 6,
     },
-];
-
-pub const PELOS: &[Forma] = &[
-    Forma {
+    Entrada {
+        pincel: Pincel::Ojos,
+        archivo: "ojos/pupila-o.dur",
+        nombre: "Pupila o",
+        ancho: 2,
+        alto: 1,
+    },
+    Entrada {
+        pincel: Pincel::Ojos,
+        archivo: "ojos/pupila-o-mayuscula.dur",
+        nombre: "Pupila O",
+        ancho: 2,
+        alto: 1,
+    },
+    Entrada {
+        pincel: Pincel::Ojos,
+        archivo: "ojos/pupila-curva.dur",
+        nombre: "Pupila )",
+        ancho: 2,
+        alto: 1,
+    },
+    Entrada {
+        pincel: Pincel::Pelo,
+        archivo: "pelos/corto-suelto.dur",
         nombre: "Corto suelto",
-        glifos: &[
-            " ▄▄▄▄▄▄  ",
-            "██████▀▄▄",
-            "█▀▄▀    ▀",
-            "▐▀       ",
-            " ▀       ",
-            "  ▄      ",
-        ],
-        tonos: &[
-            b"  787878f8f8f8    ",
-            b"78f6f6f6f6f6f6f6f8",
-            b"78f6f6f6        f8",
-            b"78f6              ",
-            b"  f6              ",
-            b"    f6            ",
-        ],
+        ancho: 9,
+        alto: 6,
     },
-    Forma {
+    Entrada {
+        pincel: Pincel::Pelo,
+        archivo: "pelos/largo-mujer.dur",
         nombre: "Largo de mujer",
-        glifos: &[
-            "    ▄▓░░▒▓▓▄ ",
-            "   ▄▒░▒▒▓▀ ▓ ",
-            "   ▓▓▒▓▀   ▓ ",
-            "  ▄▓▒▓▓      ",
-            "  ▓▓▒▓▓      ",
-            "  ▓▒▓▒▓  ▓▓  ",
-            "     ▒▓  ▓▓  ",
-            "     ▒▓  ▓▓  ",
-        ],
-        tonos: &[
-            b"        1811111111111118  ",
-            b"      18111111111115  11  ",
-            b"      1111111115      11  ",
-            b"    1811111111            ",
-            b"    1111111111            ",
-            b"    1111111111    1111    ",
-            b"          1111    1111    ",
-            b"          1111    1111    ",
-        ],
+        ancho: 13,
+        alto: 8,
     },
-    Forma {
+    Entrada {
+        pincel: Pincel::Pelo,
+        archivo: "pelos/corto-mujer.dur",
         nombre: "Corto de mujer",
-        glifos: &[
-            " ▒░█▓░░▒▓▓▄",
-            "▓░▓▒░▒▒▓▀ ▓",
-            " ▓█▓▒▓▀    ",
-            "   ███     ",
-            "    █      ",
-        ],
-        tonos: &[
-            b"  11111111111111111118",
-            b"111111111111111115  11",
-            b"  111111111115        ",
-            b"      111111          ",
-            b"        11            ",
-        ],
+        ancho: 11,
+        alto: 5,
+    },
+    Entrada {
+        pincel: Pincel::Pelo,
+        archivo: "pelos/recogido-con-cinta.dur",
+        nombre: "Recogido con cinta",
+        ancho: 13,
+        alto: 8,
+    },
+    Entrada {
+        pincel: Pincel::Sombrero,
+        archivo: "sombreros/turbante.dur",
+        nombre: "Turbante",
+        ancho: 12,
+        alto: 4,
+    },
+    Entrada {
+        pincel: Pincel::Sombrero,
+        archivo: "sombreros/corona-zahrim.dur",
+        nombre: "Corona de Zahrim",
+        ancho: 7,
+        alto: 1,
+    },
+    Entrada {
+        pincel: Pincel::Sombrero,
+        archivo: "sombreros/casco-con-penacho.dur",
+        nombre: "Casco con penacho",
+        ancho: 12,
+        alto: 7,
     },
 ];
 
-pub const SOMBREROS: &[Forma] = &[
-    Forma {
-        nombre: "Turbante",
-        glifos: &[
-            "  ██████████",
-            "▐███████████",
-            "▐███████████",
-            " █████      ",
-        ],
-        tonos: &[
-            b"    88g8g8g8g8g8g888g888",
-            b"88g8g8g8g8g8g8g88898g888",
-            b"9888g8g8g888889868688898",
-            b"  9888888818            ",
-        ],
-    },
-    Forma {
-        nombre: "Corona de Zahrim",
-        glifos: &["█▄█▄█▄█"],
-        tonos: &[b"78f8f8f8f8f8g8"],
-    },
-];
+static FORMAS: OnceLock<Result<Vec<Forma>, String>> = OnceLock::new();
+
+fn catalogo() -> Result<&'static [Forma], &'static str> {
+    FORMAS
+        .get_or_init(|| {
+            let directorio = std::env::var_os("ASCII_EDITOR_FORMAS").map_or_else(
+                || Path::new(env!("CARGO_MANIFEST_DIR")).join("formas"),
+                PathBuf::from,
+            );
+            CATALOGO
+                .iter()
+                .map(|entrada| {
+                    let archivo = directorio.join(entrada.archivo);
+                    cargar(&archivo, entrada).map_err(|e| format!("{}: {e}", archivo.display()))
+                })
+                .collect()
+        })
+        .as_deref()
+        .map_err(String::as_str)
+}
+
+pub(crate) fn cargar_catalogo() -> io::Result<()> {
+    catalogo()
+        .map(|_| ())
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+}
+
+pub(super) fn formas(pincel: Pincel) -> &'static [Forma] {
+    let catalogo = catalogo().unwrap_or_else(|error| panic!("{error}"));
+    let inicio = CATALOGO
+        .iter()
+        .position(|entrada| entrada.pincel == pincel)
+        .unwrap();
+    let cantidad = CATALOGO[inicio..]
+        .iter()
+        .take_while(|entrada| entrada.pincel == pincel)
+        .count();
+    &catalogo[inicio..inicio + cantidad]
+}
+
+fn cargar(ruta: &Path, entrada: &Entrada) -> io::Result<Forma> {
+    let invalido = |mensaje| io::Error::new(io::ErrorKind::InvalidData, mensaje);
+    let mut datos = Vec::new();
+    let mut archivo = BufReader::new(File::open(ruta)?);
+    let comprimido = archivo.fill_buf()?.starts_with(&[0x1f, 0x8b]);
+    let maximo = 256 * 1024;
+    if comprimido {
+        GzDecoder::new(archivo)
+            .take(maximo + 1)
+            .read_to_end(&mut datos)?;
+    } else {
+        archivo.take(maximo + 1).read_to_end(&mut datos)?;
+    }
+    if datos.len() > 256 * 1024 {
+        return Err(invalido("el archivo descomprimido supera 256 KiB"));
+    }
+    let Archivo { pelicula } = serde_json::from_slice(&datos)?;
+    if pelicula.version < 8 {
+        return Err(invalido(
+            "guardá la forma en el formato JSON de Durdraw 8 o posterior",
+        ));
+    }
+    if pelicula.formato_color != "16" {
+        return Err(invalido("guardá la forma en modo de 16 colores"));
+    }
+    if (pelicula.columns, pelicula.lines) != (entrada.ancho, entrada.alto) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "la plantilla debe medir {} × {} celdas",
+                entrada.ancho, entrada.alto
+            ),
+        ));
+    }
+    let fotograma = pelicula
+        .frames
+        .into_iter()
+        .next()
+        .ok_or_else(|| invalido("falta el primer fotograma"))?;
+    if fotograma.contents.len() != entrada.alto || fotograma.colores.len() != entrada.alto {
+        return Err(invalido("el primer fotograma tiene un alto incorrecto"));
+    }
+    let mut tonos = Vec::with_capacity(entrada.alto);
+    for (glifos, colores) in fotograma.contents.iter().zip(fotograma.colores) {
+        if glifos.chars().count() != entrada.ancho || colores.len() != entrada.ancho {
+            return Err(invalido(
+                "el primer fotograma tiene una fila con ancho incorrecto",
+            ));
+        }
+        let mut fila = Vec::with_capacity(entrada.ancho * 2);
+        for [frente, fondo] in colores {
+            fila.push(
+                *FRENTES
+                    .get(frente)
+                    .ok_or_else(|| invalido("color frontal fuera de la paleta"))?,
+            );
+            fila.push(
+                *FONDOS
+                    .get(fondo)
+                    .ok_or_else(|| invalido("color de fondo fuera de la paleta"))?,
+            );
+        }
+        tonos.push(fila);
+    }
+    Ok(Forma {
+        nombre: entrada.nombre,
+        glifos: fotograma.contents,
+        tonos,
+    })
+}

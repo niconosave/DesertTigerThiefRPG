@@ -40,8 +40,8 @@ Para componer un busto de perfil, colocá **Busto** con **3** y **Cabeza** con *
 | **RePág / AvPág** | Adelanta o atrasa una capa. |
 | **Ctrl+Z / Ctrl+Shift+Z** | Deshace o rehace cambios en el proyecto abierto. Cada arrastre cuenta como un solo cambio. |
 | **Q / Supr** | Elimina la pieza seleccionada. |
-| **G** | Guarda el proyecto editable con sus medidas, piezas, variantes y orden. |
-| **E** | Exporta el dibujo actual como fragmento RON, junto al proyecto. |
+| **Ctrl+G** | Abre el diálogo para guardar el proyecto editable. |
+| **Ctrl+E** | Abre el diálogo para exportar el dibujo actual como fragmento RON. |
 | **Esc** | Sale. Pide confirmación si hay cambios sin guardar o un historial de edición. |
 
 La lista muestra el **Puntero** en cian, los pinceles que modifican piezas en amarillo y los que las crean en verde.
@@ -92,7 +92,7 @@ El proyecto guarda los glifos retocados en `caracteres` y los colores en
 `retoques`. Ambas capas usan las coordenadas originales de la pieza y se
 aplican al exportarla.
 
-El pincel **Sombrero** incluye el turbante y la corona de Zahrim. Usá **Forma**
+El pincel **Sombrero** incluye el turbante, la corona de Zahrim y el casco con penacho. Usá **Forma**
 para alternarlos y colocá la pieza en una capa encima de la cabeza o el pelo.
 La cabeza y el busto de Zahrim están disponibles por separado en **Cabeza** y **Busto**.
 
@@ -131,3 +131,43 @@ También se puede exportar un proyecto guardado sin abrir el editor:
 ```sh
 cargo run -p ascii-art-editor -- --exportar mi-escena.ascii.ron salida.ron
 ```
+
+
+## Editar las formas en Durdraw
+
+Las plantillas de bustos, caras, ojos, pelos y sombreros están en `formas/`.
+Abrí el archivo `.dur` de la variante, editá su primer fotograma y volvé a
+guardarlo. El editor lee los archivos al arrancar. Mantené el tamaño del
+lienzo de la plantilla y el modo de 16 colores. Podés copiar los colores
+de las celdas existentes para que el editor conserve el papel de cada tono,
+por ejemplo piel, sombra o ropa. Durdraw muestra su paleta ANSI y el editor
+interpreta esos índices con la paleta propia de cada pincel.
+
+El orden de las variantes se define en `src/patrones_retrato.rs` y conserva
+las referencias de los proyectos guardados. Para cargar una copia de las
+plantillas, iniciá el editor con `ASCII_EDITOR_FORMAS` apuntando a esa carpeta.
+
+
+## Guardar y exportar
+
+**Ctrl+A** abre el buscador de proyectos. La lista muestra carpetas y archivos
+`.ron`. Elegí un proyecto con **Enter** o con un clic. También podés escribir
+su nombre. Si el lienzo actual tiene cambios o historial, el editor pide
+confirmación antes de reemplazarlo.
+
+**Ctrl+G** guarda el proyecto editable y **Ctrl+E** exporta el dibujo. En ambos
+diálogos podés escribir el nombre y navegar por la lista de carpetas.
+**Tab** alterna entre la lista y el nombre. En la lista, **↑ / ↓** eligen una
+carpeta, **Enter** entra y **←** sube un nivel. En el nombre, **Enter**
+confirma el destino. Con el mouse podés entrar a una carpeta o confirmar
+con el botón del diálogo. **Esc** cancela.
+
+Después de guardar o exportar, el editor muestra la ruta y recuerda la
+carpeta para la próxima operación, incluso al reiniciar. Si ya existe un
+archivo con el mismo nombre, pide confirmación antes de reemplazarlo.
+
+
+Al iniciar sin indicar un archivo, el editor abre un lienzo vacío. Para abrir
+un proyecto existente, pasá su ruta como argumento. En el campo **Nombre**
+podés mover el cursor con las flechas o hacer clic donde querés editar. Si
+omitís la extensión, se completa según el destino del archivo.
