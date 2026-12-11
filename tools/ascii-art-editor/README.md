@@ -69,6 +69,14 @@ solo caracteres. Para pintar un espacio transparente, seleccioná **␠** y lueg
 **Sin fondo** en la pestaña **Color**. Un clic derecho sobre el lienzo restaura
 el carácter de base.
 
+En la fila **Gotero** del panel de color, **[A]** copia el color del glifo y
+**[■]** el color del fondo al canal activo. **[▣]** copia cada color a su
+canal. Elegí uno y hacé clic sobre el lienzo para tomar la muestra. Para
+cancelar, usá **Esc** o clic derecho sobre el lienzo.
+
+Hacé clic en **[?]** o apretá **?** para activar la ayuda. El siguiente clic
+explica el control en el pie del editor.
+
 **PincelArrastre** copia el color de glifo y fondo visibles en el primer clic
 sobre el lienzo. Mantené apretado el botón izquierdo y arrastrá para pintar
 esos colores sobre la pieza seleccionada. El origen puede estar en otra pieza

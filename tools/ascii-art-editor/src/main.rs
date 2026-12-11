@@ -194,6 +194,7 @@ struct Editor {
     origen: (u16, u16),
     area: Rect,
     pantalla: Rect,
+    ayuda_activa: bool,
     arrastre: Option<Arrastre>,
     guardado: Option<Escena>,
     deshacer: VecDeque<EstadoEdicion>,
@@ -250,6 +251,7 @@ impl Editor {
             origen: (0, 0),
             area: Rect::ZERO,
             pantalla: Rect::ZERO,
+            ayuda_activa: false,
             arrastre: None,
             deshacer: VecDeque::new(),
             rehacer: Vec::new(),
@@ -676,6 +678,16 @@ impl Editor {
             self.cancelar_salida();
         }
         self.cerrar_arrastre();
+        if tecla == KeyCode::Esc
+            && self.archivo.is_none()
+            && self.nuevo.is_none()
+            && self
+                .panel_color_mut()
+                .is_some_and(DialogoColor::cancelar_muestra)
+        {
+            self.estado.clear();
+            return false;
+        }
         if let Some(dialogo) = &mut self.archivo {
             if tecla == KeyCode::Esc {
                 self.archivo = None;
@@ -688,6 +700,14 @@ impl Editor {
         }
         if self.nuevo.is_some() {
             self.tecla_nuevo(tecla);
+            return false;
+        }
+        if tecla == KeyCode::Char('?') {
+            self.alternar_ayuda();
+            return false;
+        }
+        if tecla == KeyCode::Esc && self.ayuda_activa {
+            self.alternar_ayuda();
             return false;
         }
         let antes = self.capturar();
@@ -902,6 +922,53 @@ impl Editor {
         }
     }
 
+    fn boton_ayuda(pantalla: Rect) -> Rect {
+        Rect::new(
+            pantalla.right().saturating_sub(3),
+            pantalla.y,
+            pantalla.width.min(3),
+            1,
+        )
+    }
+
+    fn alternar_ayuda(&mut self) {
+        self.ayuda_activa = !self.ayuda_activa;
+        self.estado = if self.ayuda_activa {
+            "Ayuda activa. Hacé clic en un control para ver qué hace.".into()
+        } else {
+            String::new()
+        };
+    }
+
+    fn ayuda_en(&self, pos: ratatui::layout::Position) -> &'static str {
+        if self.area_color.contains(pos) {
+            return self
+                .panel_color()
+                .map_or("Opciones del pincel activo.", |panel| {
+                    panel.ayuda_en(self.area_paleta(), pos)
+                });
+        }
+        if self.pinceles.contiene(pos) {
+            return "Pinceles. Elegí una ranura con 1–4 y hacé clic para asignarle un pincel.";
+        }
+        if self.area_capas.contains(pos) {
+            return "Capas. Seleccioná una pieza. RePág y AvPág cambian su orden.";
+        }
+        if let Some(etiqueta) = self
+            .etiquetas
+            .iter()
+            .flatten()
+            .find(|e| e.ancla.contains(pos))
+        {
+            return etiqueta.control.ayuda();
+        }
+        if self.area.contains(pos) {
+            "Lienzo. Seleccioná, mové o pintá según el pincel activo."
+        } else {
+            "Hacé clic en un botón, etiqueta o panel para ver qué hace."
+        }
+    }
+
     fn procesar_mouse(&mut self, evento: crossterm::event::MouseEvent) {
         if let Some(dialogo) = &mut self.archivo {
             if matches!(
@@ -930,6 +997,45 @@ impl Editor {
             return;
         }
         let pos = ratatui::layout::Position::new(evento.column, evento.row);
+        if evento.kind == MouseEventKind::Down(MouseButton::Left) {
+            if Self::boton_ayuda(self.pantalla).contains(pos) {
+                self.alternar_ayuda();
+                return;
+            }
+            if self.ayuda_activa {
+                self.estado = self.ayuda_en(pos).into();
+                self.ayuda_activa = false;
+                return;
+            }
+        }
+        if self.colores
+            && self
+                .panel_color()
+                .is_some_and(DialogoColor::esperando_muestra)
+            && self.area.contains(pos)
+            && let MouseEventKind::Down(boton @ (MouseButton::Left | MouseButton::Right)) =
+                evento.kind
+        {
+            if boton == MouseButton::Left {
+                let x = pos.x - self.area.x + self.origen.0;
+                let y = pos.y - self.area.y + self.origen.1;
+                let estilo = self.escena.rasterizar().celda(x, y).estilo;
+                if self
+                    .panel_color_mut()
+                    .is_some_and(|panel| panel.tomar_muestra(estilo))
+                {
+                    self.aplicar_color();
+                    self.estado.clear();
+                } else {
+                    self.estado =
+                        "La celda no tiene un color de fondo que copiar a ese canal.".into();
+                }
+            } else if let Some(panel) = self.panel_color_mut() {
+                panel.cancelar_muestra();
+                self.estado.clear();
+            }
+            return;
+        }
         if self.arrastre.is_none() {
             if self.retocando_caracter()
                 && !self.panel_color().is_some_and(DialogoColor::arrastrando)
@@ -958,7 +1064,11 @@ impl Editor {
                     if let Some(tecla) = dialogo.mouse(evento, area) {
                         self.tecla_color(tecla);
                     } else {
-                        self.aplicar_color();
+                        if dialogo.esperando_muestra() {
+                            self.estado = "Cuentagotas activo. Hacé clic en el lienzo.".into();
+                        } else {
+                            self.aplicar_color();
+                        }
                     }
                 }
                 return;
@@ -1325,7 +1435,7 @@ impl Editor {
         );
         f.render_widget(
             Paragraph::new(titulo).style(Style::default().fg(Color::Cyan)),
-            Rect::new(0, 0, area.width, 1),
+            Rect::new(0, 0, area.width - 3, 1),
         );
         let alto = area.height - 5;
         let ancho_pinceles = if self.pinceles.abierto && area.width >= 42 {
@@ -1577,6 +1687,14 @@ impl Editor {
                 Rect::new(0, area.height - 1, area.width, 1),
             );
         }
+        let boton = Self::boton_ayuda(area);
+        f.render_widget(Clear, boton);
+        let estilo = if self.ayuda_activa {
+            Style::default().fg(Color::Black).bg(Color::LightBlue)
+        } else {
+            Style::default().fg(Color::LightBlue)
+        };
+        f.render_widget(Paragraph::new("[?]").style(estilo), boton);
         if let Some(nuevo) = &self.nuevo {
             nuevo.dibujar(f, &self.estado);
         }
@@ -1778,6 +1896,28 @@ fn main() -> std::process::ExitCode {
 mod pruebas {
     use super::*;
     use ratatui::backend::TestBackend;
+
+    #[test]
+    fn la_ayuda_describe_el_gotero_sin_activarlo() {
+        let mut editor = Editor::vacio().unwrap();
+        editor.tecla(KeyCode::Char('2'));
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let clic = |column, row| event::MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        let boton = Editor::boton_ayuda(editor.pantalla);
+        editor.mouse(clic(boton.x + 1, boton.y));
+        assert!(editor.ayuda_activa);
+        let paleta = editor.area_paleta();
+        editor.mouse(clic(paleta.x + 8, paleta.bottom() - 1));
+        assert!(editor.estado.contains("Gotero de glifo"));
+        assert!(!editor.ayuda_activa);
+        assert!(!editor.paleta_retoque.esperando_muestra());
+    }
 
     #[test]
     fn control_g_y_control_e_abren_el_dialogo_correspondiente() {

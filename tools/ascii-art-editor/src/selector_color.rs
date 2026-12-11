@@ -152,6 +152,31 @@ impl Distribucion {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Cuentagotas {
+    Glifo,
+    Fondo,
+    Ambos,
+}
+
+const CUENTAGOTAS: [(Cuentagotas, &str); 3] = [
+    (Cuentagotas::Glifo, "[A]"),
+    (Cuentagotas::Fondo, "[■]"),
+    (Cuentagotas::Ambos, "[▣]"),
+];
+
+const ROTULO_GOTERO: &str = "Gotero ";
+
+fn cuentagotas_en(area: Rect, pos: Position) -> Option<Cuentagotas> {
+    let inicio = area.x + 1 + ROTULO_GOTERO.len() as u16;
+    if pos.y != area.bottom().saturating_sub(1) || pos.x < inicio || pos.x >= area.right() - 1 {
+        return None;
+    }
+    CUENTAGOTAS
+        .get(usize::from((pos.x - inicio) / 3))
+        .map(|&(modo, _)| modo)
+}
+
 pub struct DialogoColor {
     campos: [CampoColor; 2],
     secundario: Option<&'static str>,
@@ -161,6 +186,7 @@ pub struct DialogoColor {
     muestra: (u16, u16),
     reemplazar_hex: bool,
     retoque: bool,
+    cuentagotas: Option<Cuentagotas>,
     arrastre: Option<usize>,
 }
 
@@ -182,6 +208,7 @@ impl DialogoColor {
             muestra: muestra_cercana(base),
             reemplazar_hex: true,
             retoque: false,
+            cuentagotas: None,
             arrastre: None,
         }
     }
@@ -199,6 +226,46 @@ impl DialogoColor {
                 .then_some(self.campos[1].color),
             sin_fondo: self.campos[1].elegido && self.campos[1].transparente,
         }
+    }
+
+    pub fn esperando_muestra(&self) -> bool {
+        self.cuentagotas.is_some()
+    }
+
+    pub fn cancelar_muestra(&mut self) -> bool {
+        self.cuentagotas.take().is_some()
+    }
+
+    pub fn tomar_muestra(&mut self, estilo: crate::color::Estilo) -> bool {
+        let Some(modo) = self.cuentagotas.take() else {
+            return false;
+        };
+        let aplicar = |panel: &mut Self, canal: usize, color: Option<Rgb>| {
+            let campo = &mut panel.campos[canal];
+            if let Some(color) = color {
+                campo.elegir(color);
+                true
+            } else if panel.retoque && canal == 1 {
+                campo.elegido = true;
+                campo.transparente = true;
+                true
+            } else {
+                false
+            }
+        };
+        let aplicado = match modo {
+            Cuentagotas::Glifo => aplicar(self, self.objetivo, Some(estilo.frente)),
+            Cuentagotas::Fondo => aplicar(self, self.objetivo, estilo.fondo),
+            Cuentagotas::Ambos => {
+                aplicar(self, 0, Some(estilo.frente));
+                if self.secundario.is_some() {
+                    aplicar(self, 1, estilo.fondo);
+                }
+                true
+            }
+        };
+        self.enfocar(Control::Paleta);
+        aplicado
     }
 
     fn campo(&mut self) -> &mut CampoColor {
@@ -319,6 +386,40 @@ impl DialogoColor {
             .min(FILAS - visibles)
     }
 
+    pub fn ayuda_en(&self, panel: Rect, pos: Position) -> &'static str {
+        if panel.width < 24 || panel.height < 8 {
+            return "Ampliá la terminal para ver la paleta.";
+        }
+        let d = Distribucion::nueva(panel);
+        if let Some(modo) = cuentagotas_en(d.area, pos) {
+            return match modo {
+                Cuentagotas::Glifo => {
+                    "Gotero de glifo. Copia el color del carácter al canal activo."
+                }
+                Cuentagotas::Fondo => "Gotero de fondo. Copia el color de fondo al canal activo.",
+                Cuentagotas::Ambos => {
+                    "Gotero doble. Copia glifo y fondo a sus respectivos canales."
+                }
+            };
+        }
+        if d.hex.contains(pos) {
+            "Hexadecimal. Escribí seis dígitos para elegir un color."
+        } else if d.sliders.contains(pos) {
+            "Deslizadores RGB. Arrastrá para ajustar rojo, verde o azul."
+        } else if d.objetivo.contains(pos) {
+            "Canal de color. Elegí qué parte vas a colorear."
+        } else if self.retoque
+            && pos.y == d.area.y
+            && (8..=18).contains(&pos.x.saturating_sub(d.area.x))
+        {
+            "Sin fondo. Elegí transparencia para el fondo del retoque."
+        } else if self.retoque {
+            "Paleta. Clic izquierdo elige el color del glifo y clic derecho el del fondo."
+        } else {
+            "Paleta. Hacé clic en una muestra para cambiar el color del canal activo."
+        }
+    }
+
     pub fn mouse(&mut self, evento: MouseEvent, pantalla: Rect) -> Option<KeyCode> {
         if pantalla.width < 24 || pantalla.height < 8 {
             return None;
@@ -330,7 +431,11 @@ impl DialogoColor {
                 if self.retoque || boton == MouseButton::Left =>
             {
                 self.arrastre = None;
-                if self.retoque
+                if boton == MouseButton::Left
+                    && let Some(modo) = cuentagotas_en(d.area, pos)
+                {
+                    self.cuentagotas = (self.cuentagotas != Some(modo)).then_some(modo);
+                } else if self.retoque
                     && pos.y == d.area.y
                     && (8..=18).contains(&(pos.x.saturating_sub(d.area.x)))
                     && d.area.contains(pos)
@@ -417,6 +522,22 @@ impl DialogoColor {
             Line::raw(" Color ")
         };
         f.render_widget(Block::default().borders(Borders::ALL).title(titulo), d.area);
+        let botones = CUENTAGOTAS.map(|(modo, nombre)| {
+            let estilo = if self.cuentagotas == Some(modo) {
+                Style::default().fg(Color::Black).bg(Color::LightBlue)
+            } else {
+                Style::default().fg(Color::LightBlue)
+            };
+            Span::styled(nombre, estilo)
+        });
+        f.render_widget(
+            Paragraph::new(Line::from(
+                std::iter::once(Span::raw(ROTULO_GOTERO))
+                    .chain(botones)
+                    .collect::<Vec<_>>(),
+            )),
+            Rect::new(d.area.x + 1, d.area.bottom() - 1, d.area.width - 2, 1),
+        );
         let campo = &self.campos[self.objetivo];
         let objetivo = if let Some(secundario) = self.secundario {
             Line::from(vec![
@@ -535,5 +656,42 @@ fn contraste(Rgb(r, g, b): Rgb) -> Color {
         Color::Rgb(0, 0, 0)
     } else {
         Color::Rgb(255, 255, 255)
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use crate::color::Estilo;
+    use crossterm::event::KeyModifiers;
+
+    #[test]
+    fn los_cuentagotas_copian_el_canal_elegido_y_el_fondo_transparente() {
+        let area = Rect::new(0, 0, 26, 16);
+        let glifo = Rgb(25, 50, 75);
+        let fondo = Rgb(80, 100, 120);
+        let estilo = Estilo::nuevo(glifo, Some(fondo));
+        let mut panel = DialogoColor::para_retoques();
+        let clic = |column| MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column,
+            row: area.bottom() - 1,
+            modifiers: KeyModifiers::NONE,
+        };
+        panel.elegir_objetivo(1);
+        panel.mouse(clic(8), area);
+        assert!(panel.tomar_muestra(estilo));
+        assert_eq!(panel.tinta().fondo, Some(glifo));
+        assert_eq!(panel.tinta().frente, None);
+        panel.elegir_objetivo(0);
+        panel.mouse(clic(11), area);
+        assert!(panel.tomar_muestra(estilo));
+        assert_eq!(panel.tinta().frente, Some(fondo));
+        panel.mouse(clic(14), area);
+        assert!(panel.tomar_muestra(Estilo::nuevo(glifo, None)));
+        assert_eq!(panel.tinta().frente, Some(glifo));
+        assert_eq!(panel.tinta().fondo, None);
+        assert!(panel.tinta().sin_fondo);
+        assert!(!panel.esperando_muestra());
     }
 }

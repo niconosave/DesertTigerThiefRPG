@@ -30,6 +30,20 @@ impl Control {
         }
     }
 
+    pub fn ayuda(self) -> &'static str {
+        match self {
+            Self::Forma => "Forma. Arrastrá la etiqueta para recorrer las variantes de la pieza.",
+            Self::Nariz => "Nariz. Elegí el perfil o quitá la nariz.",
+            Self::Bigote => "Bigote. Poné o quitá el bigote.",
+            Self::Barba => "Barba. Elegí la forma de la barba o quitala.",
+            Self::Ojos => "Ojos. Cambiá el glifo de la pupila.",
+            Self::Malla => "Malla. Poné o quitá la cofia.",
+            Self::Estirar(Rasgo::Ojo) => "Mové el ojo dentro de la cara arrastrando este tirador.",
+            Self::Estirar(_) => "Arrastrá este tirador para cambiar la forma del rasgo.",
+            Self::Mover(_) => "Arrastrá este tirador para mover el rasgo.",
+        }
+    }
+
     pub fn variar(self, objeto: &mut Objeto, pasos: i32) {
         match (self, objeto) {
             (Self::Forma, Objeto::Casa(casa)) if pasos.rem_euclid(2) == 1 => {

@@ -92,6 +92,10 @@ impl Pinceles {
         self.ranuras[self.activa]
     }
 
+    pub fn contiene(&self, pos: Position) -> bool {
+        self.abierto && self.panel.contains(pos)
+    }
+
     pub fn mouse(&mut self, evento: MouseEvent) -> bool {
         if !self.abierto {
             self.arrastrando_barra = false;
