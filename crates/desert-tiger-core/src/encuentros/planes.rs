@@ -179,7 +179,7 @@ impl Encuentro {
                 .fichas
                 .iter()
                 .filter(|f| {
-                    f.puede_actuar()
+                    f.pelea()
                         && plan.participantes.contains(&f.id)
                         && !self.direcciones.contains_key(&f.id)
                 })

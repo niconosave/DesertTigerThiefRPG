@@ -110,7 +110,7 @@ Para el jugador:
 
 ## Pasos
 
-1. [ ] **Niveles en el plano.**
+1. [x] **Niveles en el plano.**
    - `nivel` y `con_subsuelo`, con `rellenar` relativo a `nivel`.
    - `excavar`, `levantar` y `espacio_entre`.
    - Pruebas unitarias:
@@ -119,20 +119,20 @@ Para el jugador:
      - una sala excavada bajo la calle se camina y se llega a ella por una
        escalera;
      - dos espacios apilados no se confunden en `espacio_en`.
-2. [ ] **Muros y puertas.**
+2. [x] **Muros y puertas.**
    - `muro_con_aberturas` y `puerta`.
    - `Punto::Tesoro` y `Punto::Cautiverio`; el análisis ya los usa cuando
      están (4.6, paso 4).
    - Pruebas: cada abertura es una conexión entre los dos espacios, y la
      puerta queda cerrada sobre su conexión.
-3. [ ] **Receta de calles.**
+3. [x] **Receta de calles.**
    - Manzanas, calles, callejones y plaza, con la ambientación de 4.1.
    - Pruebas para muchas semillas:
      - el plano es válido;
      - `Honor` se alcanza desde la entrada;
      - hay más de un camino entre la entrada y `Honor`;
      - la entrada cae en distintos bordes según la semilla.
-4. [ ] **Receta del palacio.**
+4. [x] **Receta del palacio.**
    - Muro exterior, patio, alas con galerías, sala de honor, las tres
      entradas, los tres niveles y la cámara del tesoro.
    - Pruebas para muchas semillas:
@@ -145,12 +145,12 @@ Para el jugador:
      - quitando cualquiera de las escaleras del primer piso, se sigue
        pudiendo bajar (no es un callejón sin salida);
      - la misma semilla da el mismo plano.
-5. [ ] **Conectar.**
+5. [x] **Conectar.**
    - `Receta::de` usa las recetas nuevas.
    - Revisar con Nuris y Zarabad que el análisis deje centinelas en las
      entradas y la sala de honor, sin guardias en lugares absurdos (sobre
      muros, en el canal sin salida).
-6. [ ] **Combate y diagnóstico.**
+6. [x] **Combate y diagnóstico.**
    - El barrido de infiltraciones con palacios nuevos: matar a Miraz y a
      Zahrim, robar la copa, rescatar a Rima.
    - Muchas semillas por caso. Todos terminan y se cuentan los desenlaces.
@@ -167,12 +167,12 @@ Para el jugador:
 
 ## Verificación
 
-- [ ] `cargo test` en el core y en la app: pasa todo, salvo las fallas que ya
+- [x] `cargo test` en el core y en la app: pasa todo, salvo las fallas que ya
       existían (`recorrer_todos_los_medios_sin_desfase` en el core y las de la
       terminal).
-- [ ] `cargo clippy` sin advertencias nuevas.
-- [ ] La prueba de huellas de las recetas viejas sigue pasando.
-- [ ] El barrido de infiltraciones termina en todos los casos, con los
+- [x] `cargo clippy` sin advertencias nuevas.
+- [x] La prueba de huellas de las recetas viejas sigue pasando.
+- [x] El barrido de infiltraciones termina en todos los casos, con los
       desenlaces registrados en este plan.
 - [ ] Prueba jugable del usuario:
   - atacar a Zahrim en Zarabad entrando por cada una de las tres entradas;
@@ -201,6 +201,64 @@ Para el jugador:
 - **Pruebas de la app que dependían del palacio viejo.** Las que usan Nuris
   o Zarabad con una geometría concreta se reescriben sobre lo que garantiza
   la receta nueva, no sobre coordenadas. Se listan en el resultado.
+
+## Avance (2026-12-09)
+
+Pasos 1 a 6 hechos; la documentación del paso 8 está escrita (contratos 12,
+14 y 15, y una nota en el diseño). Falta el paso 7 (revisar la terminal) y
+la prueba jugable.
+
+**Trabas encontradas en el palacio y cómo se corrigieron.** El primer
+barrido daba atascos en los 72 casos. Ninguna se arregló con una excepción:
+
+1. Las puertas eran de la sala de adentro, y verlas descubría la sala.
+   Ahora el muro es del espacio de afuera (contrato 15, 4.4).
+2. El pie de una escalera estaba en el espacio de abajo, sin descubrir, y la
+   ruta no lo conocía. Las conexiones conocidas publican su recorrido y su
+   apoyo (contrato 12).
+3. La frontera de exploración solo miraba la última casilla de cada
+   conexión. Ahora mira todo el recorrido.
+4. El cautivo se olvidaba al perderlo de vista. Ahora se conoce por el lugar
+   donde está.
+5. La tierra debajo de la losa era `Suelo` y dejaba ver a través. Ahora es
+   roca.
+6. Un espacio visto de lejos quedaba descubierto pero sin terreno recordado.
+   Ahora su terreno se recuerda al descubrirlo, y después solo mientras se
+   observa.
+7. Con la copa en la mano, la única salida de la cámara pasaba por la vista
+   de un guardia, y `Salir` en silencio esperaba para siempre. Ahora mide su
+   avance y, al vencer el plazo, el jugador decide: salir a la carrera o
+   esperar otra vuelta (contrato 14).
+
+8. **Prueba jugable del usuario (2026-12-09).** Robando la copa en Nuris, el
+   grupo se quedaba quieto en el patio y salía «Reintentar o retirarse»: la
+   cámara solo se abre desde la sala de honor, con los guardias adentro, y
+   explorando no se medía el avance. Ahora explorando se mide hacia la
+   frontera elegida, por el terreno conocido, y decide el jugador
+   (contrato 14, «Explorando también se mide»). El diagnóstico
+   `diagnostico_palacio_real` (app) juega Zarabad y Nuris con el contenido
+   real: los 24 casos terminan sin trabas.
+
+**Barrido del palacio** (`barrido_palacio`, 8 semillas × 3 respuestas por
+misión, en `--release`). Todos terminan, sin atascos:
+
+| Misión | Éxito | Captura | Retirada |
+|---|---|---|---|
+| Matar a Zahrim | 2 | 19 | 3 |
+| Robar la copa | 13 | 11 | 0 |
+| Rescatar a Rima | 24 | 0 | 0 |
+
+El rescate sale siempre: el calabozo no tiene guardia y la alcantarilla lleva
+directo a él. Matar es muy difícil. Las dos cosas son de balance y quedan
+para que las decida el usuario.
+
+**Barrido de infiltraciones** (`diagnostico_barrido_infiltraciones`):
+termina en todos los casos, sin bloqueos.
+
+**Pruebas de la app reescritas.**
+`consecuencias_locales_recuperar_copa_y_entregarla_al_lider` ponía a un
+integrante en una coordenada del Nuris viejo. Ahora el grupo explora el
+palacio solo, y la copa la sigue levantando otro integrante.
 
 ## Resultado de la implementación
 

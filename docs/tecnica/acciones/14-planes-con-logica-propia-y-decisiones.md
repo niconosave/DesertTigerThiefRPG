@@ -527,8 +527,15 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
     que vinieron a buscar (`Infiltrarse`), el mirador (`Emboscar`), el
     objetivo (escabulléndose) o el enemigo más cercano (arrimándose).
     Avanzan si el más cercano de ellos queda a menos pasos de la meta que
-    nunca antes en el plan. Mientras exploran no hay meta y no se mide: si
-    los ven explorando, la alarma trae su propia decisión.
+    nunca antes en el plan. Los pasos se cuentan por el terreno que el grupo
+    conoce, el mismo de sus rutas.
+  - **Explorando también se mide (2026-12-09, plan 063).** Mientras no
+    saben dónde está lo buscado, la meta es la frontera hacia donde va cada
+    explorador, que la conserva hasta descubrirla. Cambiar de frontera
+    (porque descubrieron la anterior) es avanzar, y se vuelve a medir desde
+    ahí. Antes no se medía: en el palacio, la cámara del tesoro solo se abría
+    desde la sala de honor, donde estaban los guardias, y el grupo se quedaba
+    quieto en el patio hasta caer en «no consigue avanzar».
   - **Esperar la oportunidad.** Mientras no avanzan siguen sus rutas
     sigilosas, que ya esperan a que pase una ronda. El plazo es una vuelta
     de la ronda más larga que ven: las rutinas se repiten, así que una
@@ -569,3 +576,18 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
     `Asaltar` con `Resistir` y `AbrirsePaso`; se cierran en el mejor lugar
     que tengan, como un paso angosto, y salen cuando nadie les cierra el
     camino) o «salir corriendo» (`SeguirSaliendo`).
+  - **Los sirvientes también gritan (plan 068).** Un presente (un sirviente
+    que no pelea) que ve al grupo se entera y grita como un guardia, y los
+    que lo oyen se enteran. Él no pelea: huye y sale del lugar
+    ([contrato 15, 4.14](./15-generacion-de-escenarios-por-tipo.md)).
+  - **Salir en silencio (2026-12-09, plan 063).** Con lo buscado en la mano
+    y sin alarma, `Salir` también mide su avance, con la entrada como meta, y
+    espera la oportunidad igual que al entrar. Si vence el plazo sin paso
+    oculto, pregunta (`SinPasoOculto`) una vez:
+    - «Salir a la carrera» (`SeguirSaliendo`): la consigna `ALaCarrera`
+      termina el silencio y van derecho a la salida;
+    - «Esperar otra vuelta» (`Esperar`): vuelve a medir desde cero y, si
+      tampoco hay paso, se pregunta de nuevo.
+    En el palacio, el grupo que robaba la copa quedaba encerrado en la
+    cámara: la única salida pasaba por la vista de un guardia, y la ruta
+    sigilosa esperaba para siempre.

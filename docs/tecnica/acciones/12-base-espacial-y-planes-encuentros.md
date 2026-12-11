@@ -567,6 +567,22 @@ por espacios, no visión geométrica individual. El terreno recordado puede segu
 representándose conforme a su última observación; no se actualiza con cambios
 secretos del volumen real. Los elementos recordados tampoco revelan cambios de
 estado fuera de observación. Esta memoria local se descarta con el encuentro.
+
+Precisiones del plan 063 (2026-12-09), encontradas con el palacio de tres
+niveles:
+
+- Un espacio descubierto de lejos (al asomarse, por la línea de vista) deja
+  su terreno en la memoria tal como está en ese momento. Después solo se
+  actualiza mientras es observable. Antes, un espacio visto de lejos quedaba
+  descubierto pero sin terreno, y el grupo no podía trazar rutas por él.
+- Las conexiones conocidas publican su recorrido completo y el apoyo de cada
+  casilla: el pie de una escalera puede estar en un espacio de abajo todavía
+  sin descubrir.
+- La frontera de exploración mira todo el recorrido de cada conexión
+  conocida y sus vecinos con suelo, no solo la última casilla.
+- Un cautivo se conoce cuando el terreno donde está fue descubierto: no se
+  mueve solo, así que no se olvida al perderlo de vista. Un objetivo que se
+  mueve sigue conociéndose solo mientras es observable.
 La presencia conocida del objetivo en algún punto del escenario no revela su
 posición exacta si el espacio permanece desconocido.
 La vista está libre de RNG, decisiones de IA y mutación del Mundo.

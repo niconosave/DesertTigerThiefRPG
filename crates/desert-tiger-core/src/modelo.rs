@@ -305,6 +305,8 @@ pub enum TipoRelacion {
     Sirviente,
     /// Lo protege: un guardia de su señor.
     GuardiaDe,
+    /// El objeto es de ese actor: su dueño (plan 068, la fortuna del jefe).
+    PerteneceA,
     EsclavoDe,
     Padre,
     Madre,
@@ -334,6 +336,7 @@ impl TipoRelacion {
                 (Actor(_) | Objeto(_), Lugar(_) | Colectivo(_))
             ),
             Self::LlevadoPor => matches!((origen, destino), (Actor(_) | Objeto(_), Actor(_))),
+            Self::PerteneceA => matches!((origen, destino), (Objeto(_), Actor(_))),
             Self::Desea | Self::Debe | Self::Necesita | Self::EsLlamadoA => {
                 matches!((origen, destino), (Actor(_), Concepto(_) | Objeto(_)))
             }
@@ -2369,6 +2372,18 @@ fn error_tipo(
 mod pruebas {
     use super::*;
     use crate::Mes;
+
+    #[test]
+    fn pertenece_a_va_de_un_objeto_a_un_actor() {
+        let objeto = ExtremoRelacion::Objeto(IdObjeto::desde_posicion(0).unwrap());
+        let actor = ExtremoRelacion::Actor(id_actor(0));
+        let lugar = ExtremoRelacion::Lugar(id_lugar(0));
+        let admite = |o, d| TipoRelacion::PerteneceA.admite_extremos(o, d);
+        assert!(admite(objeto, actor));
+        assert!(!admite(actor, objeto));
+        assert!(!admite(actor, actor));
+        assert!(!admite(objeto, lugar));
+    }
 
     fn id_actor(posicion: usize) -> IdActor {
         IdActor::desde_posicion(posicion).expect("ID de prueba válido")

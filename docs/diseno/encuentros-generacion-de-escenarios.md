@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Acordado con el usuario; palacio y campamento revisados (2026-12-09) |
-| Versión | 0.4 |
+| Versión | 0.5 |
 | Fecha | 2026-12-09 |
 | Alcance | Cómo se elige, construye y puebla el escenario de un encuentro a partir del mundo |
 | Técnica | [Contrato 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) y [hoja de ruta](../planes/generacion-de-escenarios.md) |
@@ -168,11 +168,12 @@ Después, un **análisis** del terreno completa lo que la receta no dejó:
 
 - los pasos angostos y sus rodeos;
 - la salida del grupo, en el borde por donde entra;
-- los **puestos de guardia y las rondas**, deducidos de la geometría:
-  - un puesto en cada acceso al espacio del blanco, mirando hacia afuera;
-  - si hay más de un acceso, una ronda entre ellos;
-  - si sobran guardias, los accesos del espacio anterior, y así hacia la
-    entrada;
+- los **puestos de guardia y las rondas**, deducidos de la geometría y
+  agrupados por **rol**: las entradas del lugar, junto al jefe, el tesoro y
+  el calabozo. Cómo se reparten los guardias entre los roles está en 3.5 bis.
+  Antes (hasta el plan 063) se llenaban los accesos del espacio del blanco y
+  recién después los de afuera: con pocos guardias, todos quedaban junto al
+  jefe y el resto del lugar, vacío;
 - dónde está el blanco: el jefe en el lugar de honor, el tesoro donde se
   guarda, el prisionero en el lugar más resguardado.
 
@@ -225,6 +226,84 @@ espera antes de decidir que no hay paso oculto (contrato 14, «Sin paso
 oculto»). Con disciplina, una vuelta de la ronda alcanza para saberlo; sin
 ella, puede convenir esperar más.
 
+**Salir también es esperar** (2026-12-09, plan 063). Con lo buscado en la
+mano y sin alarma, el grupo sale como entró: escondido, esperando el hueco.
+Si no lo hay, el jugador decide salir a la carrera o esperar otra vuelta.
+
+### 3.5 bis La guardia del jefe: fortuna, roles y genéricos (2026-12-09)
+
+Pedido del usuario tras la primera prueba del palacio: con tres guardias,
+todos quedaban en la sala de honor. Nadie cuidaba las entradas, no se veía a
+nadie patrullar, y matar al rey o robarle tenían la misma defensa por
+casualidad. Quien tiene un palacio y poca gente no llena un solo puesto: pone
+alguien en cada cosa que le importa.
+
+**Roles.** La guardia de un jefe tiene hasta cuatro roles, en este orden:
+
+1. **Entradas**: un centinela en cada entrada al asentamiento (en el
+   palacio, la puerta principal, el acceso de servicio y la alcantarilla; en
+   un campamento, sus pasos). Cuando todas tienen el suyo, los siguientes
+   hacen **rondas** por los lugares de paso entre las entradas y el interior
+   (el patio, las galerías): son los que se ven patrullar.
+2. **Guardaespaldas**: junto al jefe, en los accesos a su sala.
+3. **Tesoro**: en los accesos al lugar del tesoro, si el jefe tiene uno.
+4. **Calabozo**: en los accesos al lugar de los prisioneros, si el jefe
+   tiene prisioneros en el lugar. Hasta ahora nadie cuidaba el calabozo y
+   rescatar salía siempre bien.
+
+**Reparto.** Los guardias se reparten de a uno, como quien reparte cartas:
+cada guardia va al rol que tiene menos gente; si empatan, al primero en el
+orden. Con tres guardias en un palacio con tesoro y sin prisioneros: uno en
+la entrada principal, uno junto al jefe y uno en el tesoro. Con cuatro, el
+cuarto va a la segunda entrada. Con más, cada rol recibe más ayuda.
+
+El reparto no depende de la misión: el jefe no sabe si vienen a matarlo, a
+robarle o a liberar a un prisionero.
+
+**La guardia personal, siempre junto al jefe.** Un actor con nombre que es
+`GuardiaDe` el jefe (Idris y Qasim, de Miraz) es su guardaespaldas: está
+siempre a su lado, aunque otros roles queden sin nadie. Cuenta en el rol de
+guardaespaldas para el reparto, así que los demás van primero a los otros
+roles.
+
+**Los demás defensores se reparten.** Los genéricos y los que defienden sin
+ser su guardia personal (un `Sirviente` con `guerrero` o `navegante`) entran
+al reparto por roles. Un jefe sin guardia personal que quiere centinelas en
+sus entradas necesita gente así: es lo que hace la banda de Kazir.
+
+**Genéricos.** Además de su gente con nombre, un jefe con fortuna tiene
+**guardias y sirvientes genéricos**, sin nombre, que el escenario crea y que
+solo existen durante el encuentro. No se agregan al mundo: matarlos o
+noquearlos no deja rastro fuera del encuentro.
+
+- **Cuántos** depende de la fortuna del jefe:
+
+  | Fortuna | Guardias | Sirvientes |
+  |---|---|---|
+  | Sin tesoro | 0 | 0 |
+  | Modesta | 2 | 2 |
+  | Regular | 5 | 5 |
+  | Gran fortuna | 8 | 8 |
+
+  No es realista (un palacio de verdad tendría muchos más): es lo que hace
+  entretenido el juego.
+- **La fortuna sale de su tesoro.** Un tesoro es un objeto que
+  `PerteneceA` el jefe (relación nueva, de objeto a actor), como el «Tesoro
+  de Miraz». Su tamaño es una característica del objeto: `modesto`, `grande`
+  o `enorme`, que dan fortuna modesta, regular o gran fortuna. Un tesoro sin
+  tamaño cuenta como modesto. Si tiene varios, cuenta el más grande. Lo que
+  vale cada tamaño es una convención del juego, no una cuenta de monedas.
+- **Los guardias genéricos** pelean como cualquier defensor. En un palacio
+  son `disciplinados`; en un campamento, no. Si un genérico captura al
+  grupo, lo captura en nombre del jefe: para el mundo, el captor es el jefe.
+- **Los sirvientes genéricos** van a sus tareas por el lugar, repartidos en
+  distintos espacios: van y vienen entre su espacio y uno vecino. No pelean.
+  Si ven al grupo gritan y dan la alarma como un guardia, y después huyen o
+  se esconden. Son ojos de más, no espadas.
+
+Los sirvientes con nombre que no pelean (los presentes de 3.5) se comportan
+igual que los genéricos.
+
 **Custodio de un objeto.** Lo custodia quien lo lleva (`LlevadoPor`); si nadie
 lo lleva, quien gobierna el lugar. Si nadie lo gobierna, el objeto no tiene
 custodio y solo lo defienden los guardias que haya.
@@ -235,9 +314,10 @@ Cada participante va a un lugar según su papel:
 
 - **El jefe** (el blanco que se ataca, el custodio o el captor) va al lugar de
   honor.
-- **Los defensores** van a los puestos y rondas, primero los más cercanos al
-  blanco. Los que sobran se quedan cerca del jefe.
-- **Los presentes** van a su espacio, lejos de los accesos.
+- **Los defensores** van a los puestos y rondas de su rol, según el reparto
+  de 3.5 bis. Los guardaespaldas con nombre, junto al jefe.
+- **Los presentes**, con nombre o genéricos, van a sus tareas, cada uno en un
+  espacio distinto.
 - **El grupo** va a la salida.
 
 Si no entran todos, cada uno va a la casilla libre más cercana a su lugar.
@@ -386,6 +466,9 @@ Cambios de contenido:
 | Nueva característica `guerrero` | Que un sirviente defienda aunque no sea guardia. |
 | Guardia Idris y Guardia Qasim pasan de `Sirviente` a `GuardiaDe` Miraz | Hoy lo de «guardia» solo está en el nombre del archivo. |
 | Nazur, Hazek y Sufan pasan de `Sirviente` a `GuardiaDe` Kazir | Son la banda de Kazir: están siempre con él y pelean por él. |
+| Nueva relación `PerteneceA` (de objeto a actor) y características `modesto`, `grande` y `enorme` para objetos (2026-12-09) | La fortuna del jefe, de la que salen sus guardias y sirvientes genéricos (3.5 bis). |
+| Nuevos objetos «Tesoro de Miraz» y «Tesoro de Zahrim», `tesoro` y `grande`, que `PertenecenA` cada uno (2026-12-09) | Una fortuna regular: 5 guardias y 5 sirvientes genéricos en cada palacio. |
+| Hazek y Sufan pasan de `GuardiaDe` a `Sirviente` Kazir, con `guerrero`; Nazur sigue siendo `GuardiaDe` (2026-12-09) | Nazur cuida a Kazir; Hazek y Sufan entran al reparto y cuidan los pasos del barranco. |
 | Los eventos de Gorun se guardan fuera del juego base | Piden puntos de un escenario fijo. Se traducen cuando el generador esté armado. Gorun queda como un actor más, que se puede atacar como cualquiera. |
 
 Resultado esperado con el contenido actual:
@@ -406,8 +489,6 @@ Quedan previstos, pero no se hacen ahora:
 - **Eventos narrativos que piden elementos del escenario.** Se sumarían como
   requisitos antes de la receta, expresados como papeles («un acceso
   alternativo al espacio del blanco»), nunca como coordenadas.
-- **Personajes genéricos** sin nombre, como guardias de relleno. Se sumarían a
-  la deducción de participantes.
 - Pisos y techos en las casas de las calles, saltos, escalada y ventanas. El
   palacio tiene pisos, pero se entra solo por sus puertas y su alcantarilla.
 

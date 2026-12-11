@@ -153,7 +153,7 @@ impl Evaluador {
         let propios: Vec<&Ficha> = enc
             .fichas
             .iter()
-            .filter(|f| f.aliado == aliado && f.puede_actuar())
+            .filter(|f| f.aliado == aliado && f.pelea())
             .collect();
         let escena = propios
             .first()
@@ -194,7 +194,7 @@ impl Evaluador {
             .iter()
             .filter(|r| {
                 r.aliado != aliado
-                    && r.puede_actuar()
+                    && r.pelea()
                     && propios
                         .iter()
                         .any(|m| enc.participante_observable_por(m, r))
@@ -560,9 +560,23 @@ impl Evaluador {
     /// Rutas desde `origen` hasta `limite` pulsos: cada paso cuesta 1 y
     /// `riesgo` más si el rival puede estar en contacto con esa casilla cuando
     /// el actor llega. Salir de la casilla de partida cuesta una reacción por
-    /// cada rival pegado. No se cruzan casillas de enemigos.
-    fn rutas(&self, origen: usize, riesgo: u32, amenaza: &[u8], limite: u8) -> Vec<Nodo> {
-        let rivales: BTreeSet<usize> = self.fuentes.iter().map(|(_, s)| *s).collect();
+    /// cada rival pegado. No se cruzan casillas de enemigos ni las de
+    /// `rodear`: compañeros que ya no se van a correr.
+    fn rutas(
+        &self,
+        origen: usize,
+        riesgo: u32,
+        amenaza: &[u8],
+        limite: u8,
+        rodear: &BTreeSet<Posicion>,
+    ) -> Vec<Nodo> {
+        let rivales: BTreeSet<usize> = self
+            .fuentes
+            .iter()
+            .map(|(_, s)| *s)
+            .chain(rodear.iter().filter_map(|q| self.indice.get(q).copied()))
+            .filter(|c| *c != origen)
+            .collect();
         let aliados: BTreeSet<usize> = self
             .actuales
             .iter()
@@ -705,9 +719,10 @@ impl Evaluador {
         destinos: &[Posicion],
         riesgo: u32,
         amenaza: &[u8],
+        rodear: &BTreeSet<Posicion>,
     ) -> Option<Movimiento> {
         let origen = self.origen(ficha)?;
-        let nodos = self.rutas(origen, riesgo, amenaza, SIN_LLEGADA - 1);
+        let nodos = self.rutas(origen, riesgo, amenaza, SIN_LLEGADA - 1, rodear);
         let (_, d) = destinos
             .iter()
             .filter_map(|q| self.indice.get(q).copied())
@@ -728,7 +743,13 @@ impl Evaluador {
     /// el costo de la ruta.
     fn refugio(&self, ficha: IdFicha, amenaza: &[u8]) -> Option<Movimiento> {
         let origen = self.origen(ficha)?;
-        let nodos = self.rutas(origen, RIESGO_REPLIEGUE, amenaza, ALCANCE_DISPOSICION);
+        let nodos = self.rutas(
+            origen,
+            RIESGO_REPLIEGUE,
+            amenaza,
+            ALCANCE_DISPOSICION,
+            &BTreeSet::new(),
+        );
         let (_, d) = nodos
             .iter()
             .enumerate()
@@ -832,7 +853,7 @@ impl Encuentro {
         !self
             .fichas
             .iter()
-            .any(|r| r.aliado != aliado && r.puede_actuar() && self.contacto(q, r.posicion))
+            .any(|r| r.aliado != aliado && r.pelea() && self.contacto(q, r.posicion))
     }
     /// Ruta que le queda a `ficha` en el movimiento planificado del pulso.
     /// Vacía si la ficha salió de su ruta (por ejemplo, porque cedió).
@@ -864,7 +885,7 @@ impl Encuentro {
             let capaces: Vec<(IdFicha, Posicion, Papel, bool)> = self
                 .fichas
                 .iter()
-                .filter(|f| f.aliado == aliado && f.puede_actuar())
+                .filter(|f| f.aliado == aliado && f.pelea())
                 .filter_map(|f| {
                     let d = self.direcciones.get(&f.id)?;
                     let plan = self.planes.iter().find(|p| p.id == d.plan)?;
@@ -923,6 +944,15 @@ impl Encuentro {
             }
             let amenaza = evaluador.amenaza();
             let mut tomadas = BTreeSet::new();
+            // Quien ya está en su lugar de la línea no se corre: los demás
+            // lo rodean, no le pasan por encima.
+            let en_su_lugar: BTreeSet<Posicion> = capaces
+                .iter()
+                .filter(|(_, p, papel, combate)| {
+                    *combate && matches!(papel, Papel::Linea(q) | Papel::Cubridor(q) if q == p)
+                })
+                .map(|(_, p, _, _)| *p)
+                .collect();
             for &(id, _, papel, combate) in &capaces {
                 if !combate {
                     continue;
@@ -964,7 +994,12 @@ impl Encuentro {
                 let Some((destinos, riesgo)) = destino else {
                     continue;
                 };
-                if let Some(m) = evaluador.movimiento(id, &destinos, riesgo, &amenaza) {
+                let rodear = if matches!(papel, Papel::Linea(_) | Papel::Cubridor(_)) {
+                    &en_su_lugar
+                } else {
+                    &BTreeSet::new()
+                };
+                if let Some(m) = evaluador.movimiento(id, &destinos, riesgo, &amenaza, rodear) {
                     if matches!(
                         papel,
                         Papel::Carga { .. } | Papel::Asalto { .. } | Papel::Pelea
@@ -1019,12 +1054,15 @@ impl Encuentro {
         let lider = self.resguardado(aliado);
         let evaluador = Evaluador::nuevo(self, aliado);
         let frente = evaluador.encarar(frente);
-        let Some(formacion) = evaluador.formar(&actores, lider, frente, paso) else {
+        let formacion = evaluador.formar(&actores, lider, frente, paso);
+        // Sin formación desde donde están (uno quedó en un hueco que los
+        // demás tienen que cruzar), la línea está rota: queda sin frente.
+        if let Some(b) = self.comportamientos.get_mut(&id) {
+            b.frente = formacion.as_ref().map(|_| frente);
+        }
+        let Some(formacion) = formacion else {
             return;
         };
-        if let Some(b) = self.comportamientos.get_mut(&id) {
-            b.frente = Some(frente);
-        }
         for (f, q) in formacion.casillas {
             if let Some(b) = self.comportamientos.get_mut(&id) {
                 b.papeles.insert(f, Papel::Linea(q));
@@ -1094,7 +1132,7 @@ mod pruebas {
         let ev = Evaluador::nuevo(e, true);
         let amenaza = ev.amenaza();
         let origen = ev.origen(IdFicha(0)).unwrap();
-        let nodos = ev.rutas(origen, 0, &amenaza, 3);
+        let nodos = ev.rutas(origen, 0, &amenaza, 3, &BTreeSet::new());
         let atras = Posicion {
             x: posicion(e, 0).x - 1,
             ..posicion(e, 0)

@@ -1,5 +1,5 @@
 (
-    objetos: ["copa_dos_mareas"],
+    objetos: ["copa_dos_mareas", "tesoro_miraz", "tesoro_zahrim"],
     colectivos: ["compania_dahran"],
     mapa: "mapa_inicial",
     lugares: [

@@ -3,9 +3,9 @@
     nombre: "Hazek",
     biografia: "Matón de la banda de Kazir. Prefiere intimidar a los viajeros antes de arriesgarse en una pelea.",
     ubicacion_inicial: EnLugar("lomas_de_anir"),
-    caracteristicas: ["hombreTigre", "fuerte"],
+    caracteristicas: ["hombreTigre", "fuerte", "guerrero"],
     relaciones: [
-        (tipo: GuardiaDe, destino: Actor("jefe_bandido_kazir")),
+        (tipo: Sirviente, destino: Actor("jefe_bandido_kazir")),
     ],
     retrato: None,
     politica: Ninguna,

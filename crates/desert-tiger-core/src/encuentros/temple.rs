@@ -45,7 +45,7 @@ impl Encuentro {
     fn capaces(&self, aliado: bool) -> impl Iterator<Item = &Ficha> {
         self.fichas
             .iter()
-            .filter(move |f| f.aliado == aliado && f.puede_actuar())
+            .filter(move |f| f.aliado == aliado && f.pelea())
     }
     /// Umbral de temple de una ficha; el chequeo se supera con `d20 ≤ umbral`.
     pub(super) fn umbral_temple(&self, f: &Ficha) -> i16 {
@@ -110,7 +110,7 @@ impl Encuentro {
                     .prioridad
                     .iter()
                     .map(|&i| &self.fichas[i])
-                    .filter(|o| o.aliado == f.aliado && o.puede_actuar())
+                    .filter(|o| o.aliado == f.aliado && o.pelea())
                     .map(|o| o.id)
                     .collect();
                 todos.dedup();
@@ -150,7 +150,7 @@ impl Encuentro {
                     }
                 }
                 Suceso::Herida { blanco, .. } => {
-                    if let Some(f) = self.ficha(*blanco).filter(|f| f.puede_actuar()) {
+                    if let Some(f) = self.ficha(*blanco).filter(|f| f.pelea()) {
                         heridas.push(HechoGrave {
                             aliado: f.aliado,
                             primeros: vec![f.id],
@@ -206,7 +206,7 @@ impl Encuentro {
                 let Some(f) = self.indice(id).map(|i| self.fichas[i].clone()) else {
                     continue;
                 };
-                if !f.puede_actuar() || self.chequear(&f, &hecho.descripcion, azar)? {
+                if !f.pelea() || self.chequear(&f, &hecho.descripcion, azar)? {
                     continue;
                 }
                 dudan.insert(id);
@@ -217,7 +217,7 @@ impl Encuentro {
                     .map(|&i| &self.fichas[i])
                     .filter(|o| {
                         o.aliado == f.aliado
-                            && o.puede_actuar()
+                            && o.pelea()
                             && !chequeados.contains(&o.id)
                             && self.participante_observable_por(o, &f)
                     })

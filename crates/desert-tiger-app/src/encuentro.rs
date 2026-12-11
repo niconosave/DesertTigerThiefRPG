@@ -50,6 +50,8 @@ pub struct FichaEncuentro {
     /// Un guardia sin disciplina que mira a otro lado o se apartó de su
     /// puesto.
     pub distraido: bool,
+    /// Estaba ahí y no pelea: un sirviente.
+    pub presente: bool,
     /// Con qué voz se queja, gruñe o hace fuerza.
     pub voz: VozFicha,
 }

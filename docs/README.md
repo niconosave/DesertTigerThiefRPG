@@ -61,15 +61,21 @@ borrador separado, sin fijarlas todavía como contenido canónico.
 
 Desde el mapa o la selección de destino, `D` abre el menú de desarrollo.
 Usá `↑/↓` para elegir una opción y `Enter` o `Espacio` para alternarla.
-`C` alterna directamente las conexiones, `I` el inspector de coordenadas y
-`M` la vista del mapa completo.
-`Esc` o `D` cierran el menú. Las tres opciones comienzan apagadas.
+`C` alterna directamente las conexiones, `I` el inspector de coordenadas,
+`M` la vista del mapa completo y `G` el grupo invulnerable.
+`Esc` o `D` cierran el menú. Las cuatro opciones comienzan apagadas.
 
 - **Mostrar mapa completo:** muestra el terreno actual y sus rótulos sin niebla.
   No cambia la exploración, los conocimientos ni los destinos disponibles; al
   desactivarlo vuelve la visibilidad real y la memoria anterior. No cambia el zoom.
 - **Mostrar conexiones de lugares:** une los centros con puntos que recorren el
   arcoíris cada 250 ms, marca los centros con `O` y excluye las relaciones Abarca.
+- **Grupo invulnerable en los encuentros:** los golpes no hieren a los
+  integrantes del grupo. Un acierto contra ellos solo los hace ceder, también
+  cuando están acorralados; a los rivales se los sigue hiriendo. Sirve para
+  probar escenarios difíciles sin perder cada pelea. Vale para el encuentro en
+  curso y los siguientes, y no se guarda con la partida. El menú se abre desde
+  el mapa, así que conviene activarla antes de atacar.
 - **Inspeccionar coordenadas:** al pasar el mouse sobre el mapa, resalta el tile
   y muestra `Mapa: X=…, Y=…` en la barra contextual. Son las coordenadas de los
   RON: comienzan en cero, X aumenta hacia la derecha e Y hacia abajo.

@@ -30,7 +30,12 @@ struct Pedido<'a> {
     mision: Mision,
     /// Quien manda a los defensores, si está.
     jefe: Option<IdActor>,
-    defensores: &'a [IdActor],
+    /// Los que pelean además del objetivo: actores y guardias genéricos.
+    defensores: Vec<Identidad>,
+    /// La guardia personal del jefe, entre los defensores.
+    escoltas: BTreeSet<IdActor>,
+    /// Los que estaban y no pelean: los sirvientes.
+    presentes: Vec<Identidad>,
     tipo: TipoEscenario,
     ambiente: BTreeSet<Ambiente>,
     receta: Receta,
@@ -56,22 +61,38 @@ impl Encuentro {
             });
         }
         let tipo = tipo::deducir_tipo(mundo, situacion);
-        // Hasta la etapa 6 solo entran los que pelean. Al matar, el jefe es
-        // el propio objetivo, que va aparte.
+        // Al matar, el jefe es el propio objetivo, que va aparte.
         let participantes = participantes::deducir_participantes(mundo, situacion, azar)?;
-        let jefe = participantes.iter().find(|p| p.jefe).map(|p| p.actor);
-        let defensores: Vec<IdActor> = participantes
+        let jefe = participantes
+            .iter()
+            .find(|p| p.jefe)
+            .and_then(|p| p.identidad.actor());
+        let defensores: Vec<Identidad> = participantes
             .iter()
             .filter(|p| p.papel == participantes::Papel::Defensor)
-            .filter(|p| !matches!(situacion.mision, Mision::Matar(a) if a == p.actor))
-            .map(|p| p.actor)
+            .filter(|p| {
+                !matches!(situacion.mision, Mision::Matar(a) if Identidad::Actor(a) == p.identidad)
+            })
+            .map(|p| p.identidad)
+            .collect();
+        let escoltas = participantes
+            .iter()
+            .filter(|p| p.escolta)
+            .filter_map(|p| p.identidad.actor())
+            .collect();
+        let presentes = participantes
+            .iter()
+            .filter(|p| p.papel == participantes::Papel::Presente)
+            .map(|p| p.identidad)
             .collect();
         let pedido = Pedido {
             mundo,
             grupo: &situacion.grupo,
             mision: situacion.mision,
             jefe,
-            defensores: &defensores,
+            defensores,
+            escoltas,
+            presentes,
             tipo,
             ambiente: tipo::ambientacion(mundo, situacion.lugar),
             receta: Receta::de(tipo),
@@ -98,7 +119,10 @@ impl Encuentro {
             grupo,
             mision,
             jefe,
-            defensores,
+            defensores: defensores.iter().copied().map(Identidad::Actor).collect(),
+            // Las pruebas fijas no tienen guardia personal ni presentes.
+            escoltas: BTreeSet::new(),
+            presentes: vec![],
             tipo: recetas::legado::tipo_representado(receta),
             ambiente: BTreeSet::new(),
             receta: Receta::Legado(receta),
@@ -219,7 +243,7 @@ impl Encuentro {
         let Pedido {
             mundo,
             grupo,
-            defensores,
+            ref defensores,
             ..
         } = *pedido;
         let (objetivo, botin) = match pedido.mision {
@@ -227,13 +251,26 @@ impl Encuentro {
             Mision::Robar(o) => (None, Some(o)),
         };
         if grupo.is_empty()
-            || grupo.len() + defensores.len() + usize::from(objetivo.is_some()) > 32
+            || grupo.len()
+                + defensores.len()
+                + pedido.presentes.len()
+                + usize::from(objetivo.is_some())
+                > 32
             || objetivo.is_some_and(|o| grupo.contains(&o))
         {
             return Err("participantes inválidos".into());
         }
         let plano = pedido.receta.construir(&pedido.ambiente, azar_lugar)?;
-        let fichas = colocacion::fichas(mundo, grupo, objetivo, defensores, plano.entrada)?;
+        let disciplina = pedido.tipo.asentamiento == Asentamiento::Palacio;
+        let fichas = colocacion::fichas(
+            mundo,
+            grupo,
+            objetivo,
+            defensores,
+            &pedido.presentes,
+            disciplina,
+            plano.entrada,
+        )?;
         let azar = match azar_ataque {
             Some(azar) => azar,
             None => azar_lugar,
@@ -243,8 +280,18 @@ impl Encuentro {
             let j = sortear(azar, i + 1)?;
             prioridad.swap(i, j);
         }
-        let honor = plano.puntos.get(&Punto::Honor).copied();
-        let (espacio_entrada, espacio_blanco) = (plano.espacio_entrada, plano.espacio_blanco);
+        // Lo que se vino a buscar, si la receta le dejó su lugar.
+        let resguardo = match pedido.mision {
+            Mision::Matar(_) => None,
+            Mision::Robar(_) => plano.puntos.get(&Punto::Tesoro).copied(),
+            Mision::Rescatar(_) => plano.puntos.get(&Punto::Cautiverio).copied(),
+        };
+        let espacio_entrada = plano.espacio_entrada;
+        let (espacio_blanco, puntos, asentamiento) = (
+            plano.espacio_blanco,
+            plano.puntos.clone(),
+            plano.asentamiento.clone(),
+        );
         let objetivo = objetivo.map(|_| fichas[grupo.len()].id);
         let mut encuentro = Self::armar(
             mundo.ubicacion_grupo(),
@@ -254,7 +301,15 @@ impl Encuentro {
             objetivo,
             pedido.tipo,
         );
-        let analisis = encuentro.analizar(espacio_entrada, espacio_blanco, honor)?;
+        let marcas = analisis::Marcas {
+            espacio_entrada,
+            espacio_blanco,
+            puntos: &puntos,
+            asentamiento: &asentamiento,
+            resguardo,
+        };
+        let custodia = participantes::custodia(mundo, mundo.ubicacion_grupo(), pedido.jefe);
+        let analisis = encuentro.analizar(&marcas, custodia)?;
         encuentro.contexto.pasos = analisis.pasos;
         if let Some(objeto) = botin {
             colocacion::colocar_botin(&mut encuentro, mundo, objeto, analisis.lugar_resguardado)?;
@@ -263,7 +318,18 @@ impl Encuentro {
         encuentro.colocar_por_papel(espacio_entrada, analisis.lugar_jefe)?;
         encuentro.recordar_terreno();
         encuentro.registrar_direccion(false);
-        encuentro.apostar(&analisis.puestos);
+        let escoltas: BTreeSet<IdFicha> = encuentro
+            .fichas
+            .iter()
+            .filter(|f| !f.aliado && f.actor().is_some_and(|a| pedido.escoltas.contains(&a)))
+            .map(|f| f.id)
+            .collect();
+        encuentro.apostar(
+            &analisis.puesto_jefe,
+            &analisis.roles,
+            &escoltas,
+            &analisis.presentes,
+        );
         encuentro.asomarse();
         encuentro.recordar_terreno();
         encuentro.validar_armado()?;
@@ -310,7 +376,7 @@ impl Encuentro {
             self.lider_defensores = pedido.jefe.and_then(|c| {
                 self.fichas
                     .iter()
-                    .find(|f| !f.aliado && f.actor == c)
+                    .find(|f| !f.aliado && f.actor() == Some(c))
                     .map(|f| f.id)
             });
         }
@@ -397,6 +463,7 @@ impl Encuentro {
             prioridad,
             sin_progreso: 0,
             bloqueado: false,
+            invulnerables: false,
             temple: BTreeMap::from([
                 (true, EstadoTemple::default()),
                 (false, EstadoTemple::default()),

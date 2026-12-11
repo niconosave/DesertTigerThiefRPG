@@ -297,6 +297,29 @@ dimensiones: las escaleras son conexiones, y la vista no cruza de un nivel a
 otro. Por eso un guardia en el primer piso no ve el patio. Ver entre niveles
 (una galería que mira hacia abajo) queda fuera del alcance de la etapa 5.
 
+**Estado tras el plan 063.** Precisiones de la implementación
+(`generacion/plano.rs`):
+
+- Lo que queda debajo de la losa es **roca** (`Solido(Piedra)`), no `Suelo`:
+  es opaca, y así nadie ve a través de la tierra hacia el calabozo o el canal.
+- `rellenar` con `Suelo` deja la roca debajo, la losa en `nivel` y aire hasta
+  `nivel + 2`; con `Muro` llena de z 0 a `nivel + 2`; cualquier otra celda deja
+  aire.
+- `muro_con_aberturas(linea, hasta, aberturas, separa)` recibe también la
+  altura del muro. Cada abertura deja la losa, dos celdas de aire y el dintel
+  encima. `puerta` solo acepta una conexión de una casilla.
+- `escalera` vacía el hueco de cada escalón (de su z a z + 2) antes de poner
+  el apoyo, para poder bajar a través de una losa.
+- **Orientación.** Las recetas se dibujan en una orientación canónica, con la
+  entrada al oeste, y al final `orientar(azar)` elige una de las ocho
+  (`girar` un cuarto de vuelta y `reflejar`). Mueve celdas, elementos,
+  espacios, conexiones, puntos y entrada juntos. Así la entrada cae en
+  cualquier borde sin que cada receta lo resuelva.
+- **El muro es del espacio de afuera.** Cada muro, con sus aberturas y
+  puertas, pertenece al espacio más cercano a la entrada. Ver una puerta no
+  descubre la sala de atrás: se la descubre al cruzarla o al verla por el
+  hueco abierto. Es una convención de las recetas y del análisis.
+
 ### 4.5 Recetas
 
 ```rust
@@ -318,8 +341,6 @@ pub(crate) fn construir(
 
 | Tipo | Receta |
 |---|---|
-| Calles + Ninguno | Ciudad (actual) |
-| Calles + Palacio | Palacio (actual) |
 | Bosque + Ninguno | Bosque (actual) |
 | Ladera + Ninguno | Montaña (actual) |
 | Costa, Pantano o Ribera + Ninguno | Playa (actual) |
@@ -364,6 +385,34 @@ pub(crate) fn construir(
     entrada; el palacio, tres entradas distintas desde la calle (principal,
     servicio y alcantarilla);
   - las mismas `(tipo, ambiente, semilla)` dan el mismo plano.
+
+  **Estado tras el plan 063.** `Receta` suma `Calles` y `Palacio`
+  (`recetas/calles.rs` y `recetas/palacio.rs`); cualquier asentamiento sobre
+  calles que no sea palacio usa las calles. Las recetas `Ciudad` y `Palacio`
+  de `legado.rs` quedan para las pruebas hasta el plan 066.
+
+  - **Calles.** Mapa de 36 a 44 × 22 a 28. Manzanas macizas de 4 a 7
+    casillas separadas por calles de 1 a 3; la plaza es una manzana de la
+    mitad del fondo, con `Honor` en el centro. Con `puerto` o `muelle`, una
+    franja de agua y un malecón en un borde; con `mercado`, puestos en la
+    plaza. La entrada queda en la calle más cercana al medio del borde de
+    entrada, y la orientación la lleva a cualquier borde.
+  - **Palacio.** Sobre las calles, con `nivel` 3 y `altura` 10. Muro
+    exterior; vestíbulo detrás de la puerta principal; patio abierto que el
+    vestíbulo cruza por tres huecos; columnas; dos alas con galerías y de una
+    a tres salas, la última de una de ellas es la cámara del tesoro (con
+    puerta); sala de honor al fondo del patio. Puerta principal y acceso de
+    servicio con `PuertaManual`. La reja de la alcantarilla (con puerta) da a
+    un canal en z 1, y el canal al calabozo, que sube a la planta baja.
+    Primer piso sobre un ala, con una escalera desde la primera sala del ala
+    y otra hasta la sala de honor. `Tesoro` va en la cámara o en el primer
+    piso, según la semilla; `Cautiverio`, en el calabozo.
+  - Las pruebas recorren 48 semillas por cada combinación de ambientes:
+    validez, puntos alcanzables, la entrada en distintos bordes, más de un
+    camino a `Honor`; en el palacio, además, que se llegue a `Honor`
+    quitando cualquiera de las tres entradas, que haya un camino que no pisa
+    el patio, casillas caminables en los tres niveles y que se pueda bajar
+    del primer piso quitando cualquiera de sus escaleras.
 
 ### 4.6 Análisis
 
@@ -428,6 +477,10 @@ la vigilancia que hoy está escrita a mano.
   recetas actuales. Es lo que el combate ya usaba para cerrar un paso.
 - El lugar resguardado tampoco coincide con ningún puesto.
 - `Analisis` no guarda `lugar_jefe`: es el primer puesto.
+- **Desde el plan 063** el lugar resguardado sale del `Punto` (`Tesoro` en un
+  robo, `Cautiverio` en un rescate) cuando la receta lo deja, se alcanza y
+  está libre; si no, se usa la regla de antes. `analizar` lo recibe como
+  `resguardo: Option<Posicion>`.
 - Quien no tiene puesto vigila donde lo dejó la colocación; si un puesto quedó
   sobre su casilla, desde la libre más cercana (transitorio hasta la
   colocación por papel de la etapa 4).
@@ -475,7 +528,8 @@ const REGLAS: &[ReglaPresencia] = &[es_responsable, es_guardia, es_sirviente];
 - En un rescate, el cautivo no es candidato: es una ficha del grupo, cautiva,
   como hoy.
 - En `Matar`, el blanco es el propio responsable.
-- **Hasta la etapa 6**, los `Presente` no se agregan al encuentro.
+- Desde el plan 068, los `Presente` entran al encuentro como fichas que no
+  pelean (4.14). Antes no se agregaban.
 - El total de fichas sigue limitado a 32. Si los candidatos superan el límite,
   se descartan primero los `Posible` y después los de mayor `IdActor`.
 
@@ -501,8 +555,8 @@ pub(crate) fn colocar(
 - **Los demás defensores**, en las casillas libres más cercanas al jefe.
   Después, `apostar(&analisis.puestos)` los lleva a sus puestos y arma sus
   rondas, como hoy.
-- **Los presentes** (desde la etapa 6), en casillas de su espacio lejos de los
-  accesos.
+- **Los presentes** (desde el plan 068), en casillas de su espacio lejos de
+  los accesos (4.14).
 - Si una casilla está ocupada o no es transitable, se usa la libre más
   cercana por recorrido. Si no queda ninguna, es un error del intento.
 
@@ -664,6 +718,162 @@ Agregado el 2026-12-09, a pedido del usuario después de probar la etapa 3
   que dependen de un guardia exacto le dan `disciplinado` en el mundo de
   prueba.
 
+### 4.14 La guardia del jefe: fortuna, roles y genéricos (plan 068)
+
+Diseño: [3.5 bis](../../diseno/encuentros-generacion-de-escenarios.md#35-bis-la-guardia-del-jefe-fortuna-roles-y-genéricos-2026-12-09).
+Reemplaza el orden de puestos de 4.6 (paso 3) y la asignación de `apostar`
+(«el k-ésimo defensor al k-ésimo puesto»).
+
+**Identidad de una ficha.** `Ficha::actor: IdActor` pasa a ser
+`Ficha::identidad: Identidad`:
+
+```rust
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum ClaseGenerico { Guardia, Sirviente }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Identidad {
+    Actor(IdActor),
+    /// Sin nombre; `numero` empieza en 1 dentro de cada clase.
+    Generico { clase: ClaseGenerico, numero: u8 },
+}
+
+impl Ficha {
+    pub fn actor(&self) -> Option<IdActor>;
+    /// Puede actuar y pelea: no es un presente.
+    pub fn pelea(&self) -> bool;
+}
+```
+
+- `Ficha::presente: bool`: no pelea (un sirviente, con nombre o genérico).
+- Todo lo que hoy busca **rivales** (blancos, contacto, peligro, temple,
+  medición, inactividad, quiebre, «rival disperso», captura) usa `pelea()` en
+  lugar de `puede_actuar()`. Nadie ataca a un presente ni lo cuenta como
+  enemigo. El movimiento, la vista y las colisiones siguen con
+  `puede_actuar()`: un presente ocupa su casilla.
+- **El mundo no ve a los genéricos.** `ResultadoEncuentro::fichas` sigue
+  contando todas las fichas (la contabilidad total no cambia), pero las
+  consecuencias solo se aplican a las que tienen actor.
+- **Captura en nombre del jefe.** `Desenlace::Captura { captor }`: si quien
+  captura es genérico, el captor es el actor del jefe
+  (`lider_defensores`); si tampoco lo hay, el primer defensor con actor; si
+  no hay ninguno, el desenlace es `Derrota`.
+- **App y terminal.** El nombre de un genérico es «Guardia N» o «Sirviente
+  N». La voz y la ficha del personaje solo existen para los que tienen
+  actor. `FichaEncuentro::presente` llega a la terminal. En el tablero, el
+  que pelea se ve con `E` y el presente con `s` (plan 068).
+
+**Fortuna** (`generacion/participantes.rs`):
+
+```rust
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Fortuna { Ninguna, Modesta, Regular, Grande }
+```
+
+- Los tesoros del jefe son los objetos con `tesoro` que `PerteneceA` el
+  responsable. El tamaño sale de sus características: `enorme` da `Grande`,
+  `grande` da `Regular`, y `modesto` o ninguna dan `Modesta`. Cuenta el más
+  grande. Sin tesoros, `Ninguna`.
+- `GENERICOS: [(Fortuna, guardias, sirvientes)]` = Modesta 2+2, Regular
+  5+5, Grande 8+8.
+- Un jefe muerto no le paga a nadie: sin genéricos.
+- Los genéricos se agregan después de los actores. El límite de 32 fichas
+  se respeta descartando primero sirvientes genéricos, después guardias
+  genéricos y por último, como hoy, los actores posibles.
+- Los guardias genéricos tienen `disciplinado` si el asentamiento es
+  `Palacio`. No tienen `fuerte` ni `agil`.
+- `Participante::actor` pasa a ser `Participante::identidad`, y
+  `Papel::Presente` entra al encuentro (fin del transitorio «hasta la etapa
+  6»).
+
+**Asentamiento en el plano.** `Plano::asentamiento: BTreeSet<IdEspacio>`:
+los espacios del asentamiento, que marca la receta. El palacio marca todos
+los suyos, subsuelo incluido; las recetas legadas del campamento y del
+palacio, todos menos el de la entrada. Una **entrada** es una conexión (sin `salida`) entre un
+espacio de afuera y uno del asentamiento. Sin asentamiento marcado no hay
+entradas.
+
+**Roles** (`generacion/analisis.rs`). `Analisis::puestos` pasa a ser
+`Analisis::roles: Vec<Rol>`, en el orden del diseño, solo los activos:
+
+```rust
+pub(super) enum ClaseRol { Entradas, Guardaespaldas, Tesoro, Calabozo }
+pub(super) struct Rol {
+    pub clase: ClaseRol,
+    /// En orden: el k-ésimo miembro del rol va al k-ésimo puesto.
+    pub puestos: Vec<Puesto>,
+}
+```
+
+- **Entradas.** Primero, un centinela por entrada, del lado del
+  asentamiento, a dos pasos y mirando hacia afuera (la regla actual de un
+  acceso angosto), de la entrada más cercana a `Honor` a la más lejana. Después, una ronda por
+  cada **espacio de paso** del asentamiento (tres o más accesos), del más
+  cercano a la entrada del grupo al más lejano, entre sus dos accesos más
+  alejados entre sí. Si sobran, otra vuelta de centinelas junto a los
+  primeros. Activo si hay entradas.
+- **Guardaespaldas.** Los puestos actuales de los accesos del espacio de
+  `Honor` (centinela si es angosto, ronda si es ancho), del más cercano a la
+  entrada al más lejano. Si sobran, casillas libres junto al jefe, mirando
+  como él. Siempre activo.
+- **Tesoro.** Los mismos puestos, para el espacio de `Tesoro`. Activo si el
+  plano tiene `Tesoro` y el jefe tiene fortuna o hay en el lugar un objeto
+  con `tesoro`.
+- **Calabozo.** Igual, para el espacio de `Cautiverio`. Activo si el plano
+  tiene `Cautiverio` y algún actor del lugar es `PrisioneroDe` o `EsclavoDe`
+  el jefe.
+- Ningún rol depende de la misión: el `Analisis` recibe lo que activa los
+  roles (`tesoro: bool`, `prisioneros: bool`), no la misión. El lugar
+  resguardado sigue saliendo del `Punto` según la misión (4.6, paso 4), y no
+  puede coincidir con ningún puesto.
+- El puesto del jefe sigue siendo `Honor`, aparte de los roles.
+
+**Reparto** (`vigilancia.rs`, `apostar`):
+
+1. El jefe, a su puesto.
+2. Los `GuardiaDe` el jefe (con actor), al rol `Guardaespaldas`, en orden de
+   `IdActor`.
+3. Los demás defensores (sirvientes que pelean, en orden de `IdActor`, y
+   después los guardias genéricos por número), de a uno: cada uno al rol
+   activo con menos miembros; si empatan, al primero en el orden.
+4. Dentro de cada rol, el k-ésimo miembro toma el k-ésimo puesto. Sin
+   puesto, a la casilla libre más cercana al jefe; un guardaespaldas mira
+   como el jefe, y los demás hacia la entrada.
+5. Una ronda rodea las casillas de los que vigilan quietos (centinelas, el
+   jefe, los que no tienen puesto). Si no hay otro camino, pasa igual.
+
+**Presentes** (sirvientes):
+
+- **Colocación.** Cada presente va a un espacio distinto del asentamiento
+  (sin asentamiento, de todo el plano), sin contar el de la entrada ni el de
+  `Honor`. Se reparten de los espacios más cercanos a la entrada del grupo a
+  los más lejanos, y si sobran presentes se vuelve a empezar. Empiezan en la
+  casilla libre del espacio más lejana de sus accesos.
+- **Tareas.** Su rutina es una ronda entre su casilla y la casilla más
+  cercana de un espacio vecino, el de menor `IdEspacio`. Es un `Vigia` como
+  el de un guardia: mira hacia donde camina, ve con el mismo cono y se
+  entera igual. Los sirvientes genéricos no son disciplinados, así que se
+  distraen (4.13).
+- **Alarma.** Un presente que descubre al grupo grita, igual que un guardia
+  (contrato 14, «la alarma se da gritando»). Un presente enterado no pelea:
+  su papel pasa a `Huida`, el mismo de quien huye en combate. Va hacia el
+  borde del tablero y al llegar sale del encuentro (`salio`). También huye
+  un presente que se queda sin `Vigia` (sin tarea). El diseño hablaba de
+  huir «a la entrada más cercana del asentamiento». Se simplificó al borde
+  porque `Huida` ya existe y hace eso.
+- **El grupo** no ataca presentes. Su ruta sigilosa evita sus conos igual
+  que los de los guardias.
+
+**Pruebas** (además de las del plan):
+
+- `Fortuna` por tamaño, con varios tesoros y sin ninguno.
+- El reparto con 3, 4 y 7 guardias en un plano de prueba con las cuatro
+  clases de rol; la guardia personal junto al jefe aunque falten centinelas;
+  el mismo reparto para matar, robar y rescatar en el mismo lugar.
+- Un genérico que captura: el captor es el jefe.
+- Un presente que ve al grupo da la alarma, nadie lo ataca y sale del
+  tablero.
+
 ## 5. Contenido
 
 ### 5.1 Vocabulario reconocido
@@ -679,7 +889,8 @@ reconoce. Todas viven en `generacion/vocabulario.rs`:
 | Características del actor | `disciplinado` | Si cumple siempre su rutina (4.13) |
 | Características del actor | `muerto`, `incapacitado`, `herido`, `fuerte`, `agil`, `orgulloso` | Si participa y sus estadísticas (ya en uso) |
 | Características del objeto | `tesoro` | Qué se puede robar |
-| Relaciones | `Gobierna`, `GuardiaDe`, `Sirviente`, `PrisioneroDe`, `EsclavoDe`, `LlevadoPor` | Asentamiento, participantes, misiones |
+| Características del objeto | `modesto`, `grande`, `enorme` | Tamaño de un tesoro: la fortuna del jefe (4.14) |
+| Relaciones | `Gobierna`, `GuardiaDe`, `Sirviente`, `PrisioneroDe`, `EsclavoDe`, `LlevadoPor`, `PerteneceA` | Asentamiento, participantes, misiones, fortuna |
 
 Una característica que el generador no reconoce no tiene efecto. Así, un
 contenido modificado puede agregar características sin romper nada.
@@ -705,6 +916,22 @@ Inválido (el destino no es un actor), rechazado al cargar:
 (tipo: GuardiaDe, destino: Lugar("nuris")),
 ```
 
+### 5.2 bis Relación `PerteneceA` (plan 068)
+
+- `TipoRelacion::PerteneceA`, de objeto a actor, no simétrica: el objeto es
+  del actor, esté donde esté.
+- En la app: variante del DTO, conversión, mensaje de extremos inválidos
+  («esta relación exige un Objeto y un Actor») y etiquetas de la ficha:
+  «Pertenece a:» en el objeto y «Posee:» en el actor.
+
+```ron
+// objects/tesoro_miraz.ron
+relaciones: [
+    (tipo: GuardadoEn, destino: Lugar("nuris")),
+    (tipo: PerteneceA, destino: Actor("miraz")),
+],
+```
+
 ### 5.3 Característica `guerrero`
 
 Entrada nueva en `caracteristicas.ron`:
@@ -728,6 +955,9 @@ Entrada nueva en `caracteristicas.ron`:
 | `caracteristicas.ron` | Se agregan `guerrero` y `disciplinado` |
 | `actors/guardia_idris.ron`, `actors/guardia_qasim.ron`, `actors/dahran.ron` | Se agrega `disciplinado` |
 | `encounters.ron` | Se elimina |
+| `caracteristicas.ron` (plan 068) | Se agregan `modesto`, `grande` y `enorme` |
+| `objects/tesoro_miraz.ron`, `objects/tesoro_zahrim.ron` (plan 068) | Nuevos: «Tesoro de Miraz» y «Tesoro de Zahrim», `tesoro` y `grande`, `GuardadoEn` su ciudad y `PerteneceA` su jefe |
+| `actors/bandido_hazek.ron`, `actors/bandido_sufan.ron` (plan 068) | `GuardiaDe` → `Sirviente` Kazir, y se agrega `guerrero` |
 | `events/encuentros/gorun_*.ron` | Se mueven a `content/demos/gorun/events/encuentros/`, con un README que explica por qué están aplazados. No se cargan en el juego base. |
 
 ### 5.5 Compatibilidad

@@ -2,14 +2,14 @@
 //! el tablero completo y las razones de cada decisión. Es omnisciente: sirve
 //! para analizar combates, no para el jugador.
 use crate::encuentro::{EncuadreEncuentro, IndicacionVisible};
-use desert_tiger_core::IdActor;
+use desert_tiger_core::encuentros::Identidad;
 use desert_tiger_core::encuentros::{
     Celda, ClaseDistraccion, Encuentro, FaseComportamiento, Ficha, IdFicha, MotivoComportamiento,
     Papel, Posicion, Suceso, Traza,
 };
 use std::fmt::Write;
 
-type Nombre<'a> = &'a dyn Fn(IdActor) -> String;
+type Nombre<'a> = &'a dyn Fn(Identidad) -> String;
 
 /// Letra de una ficha en el mapa: mayúscula para el grupo, minúscula para el rival.
 fn letra(f: &Ficha) -> char {
@@ -19,7 +19,7 @@ fn letra(f: &Ficha) -> char {
 
 fn etiqueta(m: &Encuentro, id: IdFicha, nombre: Nombre) -> String {
     m.ficha(id)
-        .map(|f| format!("{}:{}", letra(f), nombre(f.actor)))
+        .map(|f| format!("{}:{}", letra(f), nombre(f.identidad)))
         .unwrap_or_else(|| format!("#{}", id.0))
 }
 
@@ -56,7 +56,7 @@ pub(super) fn cabecera(m: &Encuentro, objetivo: &str, nombre: Nombre) -> String 
             "  {} #{} {} · {} · ataque {} defensa {}{}",
             letra(f),
             f.id.0,
-            nombre(f.actor),
+            nombre(f.identidad),
             if f.aliado { "grupo" } else { "rival" },
             f.ataque,
             f.defensa,

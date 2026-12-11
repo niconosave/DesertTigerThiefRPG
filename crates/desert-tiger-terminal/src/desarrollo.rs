@@ -35,17 +35,29 @@ const ARCOIRIS: [Color; 6] = [
     Color::LightMagenta,
 ];
 
+/// Lo que está activado en el menú de desarrollo.
+pub(crate) struct OpcionesMenu {
+    pub conexiones: bool,
+    pub coordenadas: bool,
+    pub mapa_completo: bool,
+    pub invulnerables: bool,
+}
+
 pub(crate) fn dibujar_menu(
     frame: &mut Frame<'_>,
     area: Rect,
-    conexiones: bool,
-    coordenadas: bool,
-    mapa_completo: bool,
+    opciones: OpcionesMenu,
     foco: usize,
     recursos: &RecursosVisuales,
 ) {
+    let OpcionesMenu {
+        conexiones,
+        coordenadas,
+        mapa_completo,
+        invulnerables,
+    } = opciones;
     let ancho = 68.min(area.width);
-    let alto = 10.min(area.height);
+    let alto = 11.min(area.height);
     let ventana = Rect::new(
         area.x + (area.width - ancho) / 2,
         area.y + (area.height - alto) / 2,
@@ -62,12 +74,14 @@ pub(crate) fn dibujar_menu(
     let marca = if conexiones { "x" } else { " " };
     let marca_coordenadas = if coordenadas { "x" } else { " " };
     let marca_mapa = if mapa_completo { "x" } else { " " };
+    let marca_invulnerables = if invulnerables { "x" } else { " " };
     let cursor = |opcion| if foco == opcion { ">" } else { " " };
     let texto = format!(
-        "{} [{marca}] Mostrar conexiones de lugares [C]\n{} [{marca_coordenadas}] Inspeccionar coordenadas [I]\n{} [{marca_mapa}] Mostrar mapa completo [M]\n\n↑/↓: elegir | Enter / Espacio: alternar\nEsc / D: volver al mapa",
+        "{} [{marca}] Mostrar conexiones de lugares [C]\n{} [{marca_coordenadas}] Inspeccionar coordenadas [I]\n{} [{marca_mapa}] Mostrar mapa completo [M]\n{} [{marca_invulnerables}] Grupo invulnerable en los encuentros [G]\n\n↑/↓: elegir | Enter / Espacio: alternar\nEsc / D: volver al mapa",
         cursor(0),
         cursor(1),
         cursor(2),
+        cursor(3),
     );
     frame.render_widget(
         Paragraph::new(texto).style(recursos.ui.texto_normal),

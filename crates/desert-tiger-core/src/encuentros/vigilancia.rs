@@ -174,6 +174,47 @@ pub(super) struct Puesto {
     pub mirada: (i8, i8),
 }
 
+/// Un defensor, su puesto y hacia dónde mira si no tiene.
+type Asignado<'a> = (IdFicha, Option<&'a Puesto>, Option<(i8, i8)>);
+
+/// Para qué está un guardia: los roles de la guardia del jefe, en el orden
+/// en que se reparten (contrato 15, 4.14).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub(super) enum ClaseRol {
+    Entradas,
+    Guardaespaldas,
+    Tesoro,
+    Calabozo,
+}
+
+/// Un rol activo y sus puestos: el k-ésimo miembro va al k-ésimo puesto.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct Rol {
+    pub clase: ClaseRol,
+    pub puestos: Vec<Puesto>,
+}
+
+/// El rol (índice en `clases`) de cada defensor, en orden: primero los
+/// `escoltas`, que van a `Guardaespaldas`; después los `otros`, de a uno al
+/// rol con menos miembros, y si empatan al primero (contrato 15, 4.14).
+pub(super) fn repartir(escoltas: usize, otros: usize, clases: &[ClaseRol]) -> Vec<Option<usize>> {
+    let guardaespaldas = clases.iter().position(|c| *c == ClaseRol::Guardaespaldas);
+    let mut miembros = vec![0usize; clases.len()];
+    let mut reparto = vec![];
+    for k in 0..escoltas + otros {
+        let rol = if k < escoltas {
+            guardaespaldas
+        } else {
+            (0..clases.len()).min_by_key(|&r| (miembros[r], r))
+        };
+        if let Some(r) = rol {
+            miembros[r] += 1;
+        }
+        reparto.push(rol);
+    }
+    reparto
+}
+
 fn direccion(a: Posicion, b: Posicion) -> (i8, i8) {
     (
         (i32::from(b.x) - i32::from(a.x)).signum() as i8,
@@ -258,7 +299,10 @@ impl Encuentro {
     /// no ser visto. Al lanzarse al ataque deja de esconderse aunque los
     /// guardias todavía no lo sepan.
     pub fn grupo_en_silencio(&self) -> bool {
-        self.guardia_tranquila() && self.plan_activo(true).is_some_and(|p| p.tipo.sigiloso())
+        self.guardia_tranquila()
+            && self
+                .plan_activo(true)
+                .is_some_and(|p| p.tipo.sigiloso() && !p.tiene(Consigna::ALaCarrera))
     }
     /// Si la ficha ya está peleando: el grupo, cuando dejó de esconderse; un
     /// defensor, cuando se enteró. Quien no pelea no golpea al paso: un
@@ -275,27 +319,64 @@ impl Encuentro {
         self.vigias.get(&ficha)
     }
 
-    /// Aposta a los defensores: el líder toma el primer puesto y el resto los
-    /// siguientes, en orden. Quien no tiene puesto vigila donde está, mirando
-    /// hacia la entrada; si un puesto quedó sobre su casilla, desde la libre
-    /// más cercana.
-    pub(super) fn apostar(&mut self, puestos: &[Puesto]) {
-        if puestos.is_empty() {
-            return;
-        }
+    /// Aposta a los defensores (contrato 15, 4.14): el líder, a su puesto;
+    /// su guardia personal (`escoltas`), a `Guardaespaldas`; y los demás, de
+    /// a uno, al rol con menos miembros (si empatan, al primero). Dentro de
+    /// cada rol, el k-ésimo miembro toma el k-ésimo puesto. Quien se queda
+    /// sin puesto vigila desde la casilla libre más cercana a donde está,
+    /// junto al jefe: un guardaespaldas mira como él; los demás, hacia la
+    /// entrada. Los presentes, en orden, van a sus `tareas`.
+    pub(super) fn apostar(
+        &mut self,
+        jefe: &Puesto,
+        roles: &[Rol],
+        escoltas: &BTreeSet<IdFicha>,
+        tareas: &[Puesto],
+    ) {
         let lider = self.lider(false);
-        let mut defensores: Vec<IdFicha> = self
+        let mut defensores: Vec<&Ficha> = self
             .fichas
             .iter()
-            .filter(|f| !f.aliado && f.puede_actuar())
-            .map(|f| f.id)
+            .filter(|f| !f.aliado && f.pelea() && Some(f.id) != lider)
             .collect();
-        defensores.sort_by_key(|id| (Some(*id) != lider, *id));
-        let asignados: Vec<(IdFicha, Option<&Puesto>)> = defensores
+        // La guardia personal primero; después los demás, actores antes que
+        // genéricos.
+        defensores.sort_by_key(|f| (!escoltas.contains(&f.id), f.identidad));
+        let clases: Vec<ClaseRol> = roles.iter().map(|r| r.clase).collect();
+        let n_escoltas = defensores
             .iter()
-            .enumerate()
-            .map(|(k, id)| (*id, puestos.get(k)))
+            .filter(|f| escoltas.contains(&f.id))
+            .count();
+        let reparto = repartir(n_escoltas, defensores.len() - n_escoltas, &clases);
+        let mut miembros = vec![0usize; roles.len()];
+        // (ficha, puesto, mirada si no tiene puesto)
+        let mut asignados: Vec<Asignado> = vec![];
+        if let Some(l) = lider.filter(|l| self.ficha(*l).is_some_and(Ficha::puede_actuar)) {
+            asignados.push((l, Some(jefe), None));
+        }
+        // Los presentes, en orden, a sus tareas.
+        let mut presentes: Vec<&Ficha> = self
+            .fichas
+            .iter()
+            .filter(|f| f.presente && f.puede_actuar())
             .collect();
+        presentes.sort_by_key(|f| f.identidad);
+        asignados.extend(
+            presentes
+                .iter()
+                .enumerate()
+                .map(|(k, f)| (f.id, tareas.get(k), None)),
+        );
+        for (f, rol) in defensores.iter().zip(reparto) {
+            let Some(rol) = rol else {
+                asignados.push((f.id, None, None));
+                continue;
+            };
+            let puesto = roles[rol].puestos.get(miembros[rol]);
+            miembros[rol] += 1;
+            let mirada = (roles[rol].clase == ClaseRol::Guardaespaldas).then_some(jefe.mirada);
+            asignados.push((f.id, puesto, mirada));
+        }
         // Primero van a sus puestos; después, quien no tiene puesto se corre
         // si alguien ya ocupa su casilla.
         let mut ocupadas: BTreeSet<Posicion> = self
@@ -304,13 +385,13 @@ impl Encuentro {
             .filter(|f| f.aliado && !f.salio)
             .map(|f| f.posicion)
             .collect();
-        for (id, puesto) in &asignados {
+        for (id, puesto, _) in &asignados {
             if let (Some(p), Some(i)) = (puesto, self.fichas.iter().position(|f| f.id == *id)) {
                 self.fichas[i].posicion = p.puntos[0];
                 ocupadas.insert(p.puntos[0]);
             }
         }
-        for (id, puesto) in &asignados {
+        for (id, puesto, _) in &asignados {
             if puesto.is_some() {
                 continue;
             }
@@ -321,17 +402,25 @@ impl Encuentro {
             self.fichas[i].posicion = libre;
             ocupadas.insert(libre);
         }
-        for (id, puesto) in asignados {
+        // Las rondas rodean a los que vigilan quietos: no pasan por sus
+        // casillas.
+        let quietos: BTreeSet<Posicion> = asignados
+            .iter()
+            .filter(|(_, puesto, _)| puesto.is_none_or(|p| p.puntos.len() == 1))
+            .filter_map(|(id, ..)| self.ficha(*id).map(|f| f.posicion))
+            .collect();
+        for (id, puesto, sin_puesto) in asignados {
             let Some(i) = self.fichas.iter().position(|f| f.id == id) else {
                 continue;
             };
             let desde = self.fichas[i].posicion;
             let rutina = match puesto {
-                Some(p) if p.puntos.len() > 1 => self.rutina_de_ronda(&p.puntos),
+                Some(p) if p.puntos.len() > 1 => self.rutina_de_ronda(&p.puntos, &quietos),
                 _ => vec![PasoVigia {
                     en: desde,
                     mirada: puesto
                         .map(|p| p.mirada)
+                        .or(sin_puesto)
                         .unwrap_or_else(|| direccion(desde, self.entrada)),
                 }],
             };
@@ -364,15 +453,20 @@ impl Encuentro {
     }
 
     /// Ciclo de una ronda: de punto a punto y de vuelta, con una pausa en
-    /// cada extremo mirando hacia donde venía.
-    fn rutina_de_ronda(&self, puntos: &[Posicion]) -> Vec<PasoVigia> {
+    /// cada extremo mirando hacia donde venía. Rodea las casillas `quietos`
+    /// si puede.
+    fn rutina_de_ronda(&self, puntos: &[Posicion], quietos: &BTreeSet<Posicion>) -> Vec<PasoVigia> {
         let mut paradas: Vec<Posicion> = puntos.to_vec();
         paradas.extend(puntos.iter().rev().skip(1));
         let mut rutina: Vec<PasoVigia> = vec![];
         let mut actual = paradas[0];
         let mut mirada = (0, 0);
         for &destino in paradas.iter().skip(1) {
-            for q in self.camino_de_guardia(actual, destino) {
+            let mut camino = self.camino_evitando(actual, destino, quietos);
+            if camino.last() != Some(&destino) {
+                camino = self.camino_de_guardia(actual, destino);
+            }
+            for q in camino {
                 mirada = direccion(actual, q);
                 rutina.push(PasoVigia { en: q, mirada });
                 actual = q;
@@ -413,6 +507,16 @@ impl Encuentro {
     /// Camino por casillas transitables, sin contar a nadie: los guardias
     /// conocen su casa. No incluye la casilla de partida.
     fn camino_de_guardia(&self, desde: Posicion, hasta: Posicion) -> Vec<Posicion> {
+        self.camino_evitando(desde, hasta, &BTreeSet::new())
+    }
+
+    /// Como `camino_de_guardia`, sin pisar las casillas `evitar`.
+    fn camino_evitando(
+        &self,
+        desde: Posicion,
+        hasta: Posicion,
+        evitar: &BTreeSet<Posicion>,
+    ) -> Vec<Posicion> {
         let mut previo: BTreeMap<Posicion, Posicion> = BTreeMap::from([(desde, desde)]);
         let mut cola = VecDeque::from([desde]);
         while let Some(a) = cola.pop_front() {
@@ -420,6 +524,9 @@ impl Encuentro {
                 break;
             }
             for b in self.vecinos_caminables(a) {
+                if evitar.contains(&b) {
+                    continue;
+                }
                 if let std::collections::btree_map::Entry::Vacant(e) = previo.entry(b) {
                     e.insert(a);
                     cola.push_back(b);
@@ -1208,6 +1315,27 @@ pub(super) mod pruebas {
     }
 
     #[test]
+    fn el_reparto_va_de_a_uno_al_rol_con_menos_gente() {
+        use ClaseRol::{Calabozo as C, Entradas as E, Guardaespaldas as G, Tesoro as T};
+        let roles = |escoltas, otros, clases: &[ClaseRol]| -> Vec<ClaseRol> {
+            repartir(escoltas, otros, clases)
+                .into_iter()
+                .map(|r| clases[r.unwrap()])
+                .collect()
+        };
+        // Con tres, uno por rol; el cuarto, otra vez a las entradas.
+        assert_eq!(roles(0, 3, &[E, G, T]), [E, G, T]);
+        assert_eq!(roles(0, 4, &[E, G, T]), [E, G, T, E]);
+        assert_eq!(roles(0, 7, &[E, G, T, C]), [E, G, T, C, E, G, T]);
+        // La guardia personal, siempre con el jefe, aunque las entradas
+        // queden vacías; cuenta para su rol.
+        assert_eq!(roles(2, 0, &[E, G, T]), [G, G]);
+        assert_eq!(roles(1, 3, &[E, G, T]), [G, E, T, E]);
+        // Sin asentamiento no hay entradas: todos con el jefe.
+        assert_eq!(roles(0, 2, &[G]), [G, G]);
+    }
+
+    #[test]
     fn el_cono_mira_hacia_adelante_y_los_muros_tapan() {
         let e = robo_palacio(3, 3, 0);
         // El custodio, en el lugar de honor, mira hacia el arco.
@@ -1229,35 +1357,58 @@ pub(super) mod pruebas {
 
     #[test]
     fn la_ronda_va_y_vuelve() {
-        // Con cinco guardias, el cuarto hace la ronda del salón, detrás de
-        // los centinelas del arco y de la puerta lateral.
-        let mut e = robo_palacio(3, 5, 0);
-        let ronda = guardia(&e, 3);
+        // Con seis guardias, el sexto (el tercero de las entradas) hace la
+        // ronda de la sala intermedia, entre el pasillo de servicio y la
+        // puerta lateral.
+        let mut e = robo_palacio(3, 6, 0);
+        let ronda = guardia(&e, 5);
         assert!(e.vigia(ronda).unwrap().de_ronda());
         // Sin nadie del grupo en juego: solo cuenta la ronda (si no, ahora
         // pueden sorprenderlo por la espalda y cortarla).
         for p in e.planes.iter_mut().filter(|p| p.tipo.del_grupo()) {
             p.participantes.clear();
         }
-        let mut ys = vec![];
-        for _ in 0..30 {
+        // La ronda va de su casilla a la punta más lejana y vuelve.
+        let inicio = e.ficha(ronda).unwrap().posicion;
+        let punta = e
+            .vigia(ronda)
+            .unwrap()
+            .rutina()
+            .iter()
+            .map(|paso| paso.en)
+            .max_by_key(|q| distancia(inicio, *q))
+            .unwrap();
+        assert!(distancia(inicio, punta) > 6, "{inicio:?} {punta:?}");
+        let mut recorrido = vec![];
+        for _ in 0..60 {
+            // Sin nadie del grupo, en las pausas de la ronda nadie se mueve:
+            // el jugador sigue esperando.
+            if e.oportunidad.is_some() {
+                e.elegir(Opcion::Reintentar).unwrap();
+            }
             e.avanzar(&mut Semilla(1)).unwrap();
             assert!(!e.alarma);
-            ys.push(e.ficha(ronda).unwrap().posicion.y);
+            recorrido.push(e.ficha(ronda).unwrap().posicion);
         }
-        let fondo = ys
+        let llegada = recorrido
             .iter()
-            .position(|y| *y == 2)
-            .expect("llega a la puerta lateral");
-        assert!(ys[fondo..].iter().any(|y| *y > 6), "{ys:?}");
+            .position(|q| *q == punta)
+            .unwrap_or_else(|| panic!("llega a la punta: {recorrido:?}"));
+        assert!(
+            recorrido[llegada..]
+                .iter()
+                .any(|q| distancia(*q, inicio) < distancia(punta, inicio) / 2),
+            "{recorrido:?}"
+        );
     }
 
     #[test]
     fn el_ruido_hace_mirar_sin_dar_la_alarma() {
         let mut e = robo_palacio(1, 5, 0);
-        // El grupo abre la puerta principal: el centinela de adentro lo oye,
-        // se vuelve y va a mirar.
-        let puerta = guardia(&e, 4);
+        // El grupo abre la puerta principal: el centinela de adentro (el
+        // primero que se reparte, a las entradas) lo oye, se vuelve y va a
+        // mirar.
+        let puerta = guardia(&e, 1);
         assert_eq!(e.ficha(puerta).unwrap().posicion, p(14, 8));
         e.fichas[0].posicion = p(10, 7);
         e.sucesos.push(Suceso::PuertaCambiada {
@@ -1283,7 +1434,7 @@ pub(super) mod pruebas {
         for p in e.planes.iter_mut().filter(|p| p.tipo.del_grupo()) {
             p.participantes.clear();
         }
-        let g = guardia(&e, 4);
+        let g = guardia(&e, 1);
         assert_eq!(e.ficha(g).unwrap().posicion, p(14, 8));
         e.fichas
             .iter_mut()
@@ -1512,9 +1663,10 @@ pub(super) mod pruebas {
 
     #[test]
     fn descubiertos_eligen_defenderse_ir_por_el_botin_o_retirarse() {
-        // Con cinco guardias los ven antes de quedarse sin paso oculto.
-        let mut e = robo_palacio(3, 5, 3);
-        let mut azar = Semilla(3);
+        // Con tres guardias, el centinela de la puerta principal los ve al
+        // entrar.
+        let mut e = robo_palacio(3, 3, 0);
+        let mut azar = Semilla(0);
         for _ in 0..300 {
             if e.oportunidad
                 .as_ref()
@@ -1550,6 +1702,22 @@ pub(super) mod pruebas {
         );
     }
 
+    #[test]
+    fn hacerse_fuertes_es_esperar_en_alerta_sin_explorar() {
+        let mut e = robo_palacio(3, 3, 0);
+        let o = hasta(&mut e, Situacion::Descubiertos, 0);
+        assert!(o.opciones.contains(&Opcion::Defenderse));
+        e.elegir(Opcion::Defenderse).unwrap();
+        // Prepararse para pelear: en alerta aunque no vean a nadie, y
+        // esperan en su lugar en vez de explorar.
+        assert!(e.en_alerta(true));
+        let plan = e.plan_activo(true).unwrap().clone();
+        assert_eq!(e.tipo_generico(&plan), TipoComportamiento::Combatir);
+        for f in e.fichas.iter().filter(|f| f.aliado && f.pelea()) {
+            assert_eq!(e.papel_generico(&plan, f), Papel::Combatiente);
+        }
+    }
+
     /// Juega con un solo azar hasta que el plan ofrece `situacion`,
     /// respondiendo lo demás por defecto.
     fn hasta(e: &mut Encuentro, situacion: Situacion, semilla: u64) -> Oportunidad {
@@ -1560,6 +1728,7 @@ pub(super) mod pruebas {
                     return o;
                 }
                 e.elegir(o.por_defecto()).unwrap();
+
                 continue;
             }
             e.avanzar(&mut azar).unwrap();
@@ -1571,8 +1740,8 @@ pub(super) mod pruebas {
     fn sin_paso_oculto_esperan_una_vuelta_y_el_jugador_decide() {
         // Con tres guardias en el palacio no hay cómo llegar al botín sin
         // ser visto: esperan una vuelta de la ronda, sin alarma, y deciden.
-        let mut e = robo_palacio(3, 3, 0);
-        let o = hasta(&mut e, Situacion::SinPasoOculto, 0);
+        let mut e = robo_palacio(3, 3, 1);
+        let o = hasta(&mut e, Situacion::SinPasoOculto, 1);
         assert!(!e.alarma);
         assert_eq!(
             o.opciones,
@@ -1612,8 +1781,8 @@ pub(super) mod pruebas {
 
     #[test]
     fn con_indisciplinados_esperan_mas_a_que_se_distraigan() {
-        let mut e = robo_palacio(3, 3, 0);
-        hasta(&mut e, Situacion::SinPasoOculto, 0);
+        let mut e = robo_palacio(3, 3, 1);
+        hasta(&mut e, Situacion::SinPasoOculto, 1);
         let vuelta = e
             .vigias
             .iter()

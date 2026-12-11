@@ -41,7 +41,7 @@ impl MapaPeligro {
         let miembros: Vec<&Ficha> = enc
             .fichas
             .iter()
-            .filter(|f| f.aliado == bando_aliado && f.puede_actuar())
+            .filter(|f| f.aliado == bando_aliado && f.pelea())
             .collect();
         // El conocimiento es del bando: el grupo comparte su memoria y los
         // defensores conocen su campamento entero.
@@ -59,7 +59,7 @@ impl MapaPeligro {
             .iter()
             .filter(|r| {
                 r.aliado != bando_aliado
-                    && r.puede_actuar()
+                    && r.pelea()
                     && miembros
                         .iter()
                         .any(|m| enc.participante_observable_por(m, r))

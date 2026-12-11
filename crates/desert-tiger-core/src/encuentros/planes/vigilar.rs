@@ -1,7 +1,7 @@
 //! Vigilar: cada guardia sostiene su puesto o su ronda e investiga los ruidos
 //! que oye (`vigilancia`). Quien descubre al grupo, o se entera por el grito
 //! de un compañero, reacciona por su cuenta: si nadie lo oiría gritar, va a
-//! avisar; si no, pelea. La banda defiende en conjunto recién cuando todos
+//! avisar al más cercano al que sabe llegar; si no, pelea. La banda defiende en conjunto recién cuando todos
 //! saben del grupo: hasta entonces, la sorpresa juega para los intrusos.
 use super::super::combate::Decision;
 use super::super::*;
@@ -28,15 +28,25 @@ impl Encuentro {
                 Papel::Espera
             };
         }
-        let Some(f) = self.ficha(id) else {
+        let Some(i) = self.indice_de(id) else {
             return Papel::Espera;
         };
+        let f = &self.fichas[i];
         // Si quedan compañeros sin avisar y ninguno lo oiría, va hacia el
-        // más cercano hasta que lo oiga.
+        // más cercano al que sabe llegar hasta que lo oiga. Si no sabe
+        // llegar a ninguno, pelea.
         if !sin_enterarse.is_empty() && self.al_alcance_del_grito(f.posicion).is_empty() {
+            let rutas = self.mapa_rutas(i);
             let cercano = sin_enterarse
                 .iter()
-                .filter_map(|c| Some((distancia(f.posicion, self.ficha(*c)?.posicion), *c)))
+                .filter_map(|c| {
+                    let destino = self.ficha(*c)?.posicion;
+                    rutas
+                        .iter()
+                        .filter(|(p, _)| self.contacto(**p, destino))
+                        .map(|(_, (coste, _))| (*coste, *c))
+                        .min()
+                })
                 .min()
                 .map(|(_, c)| c);
             if let Some(c) = cercano {

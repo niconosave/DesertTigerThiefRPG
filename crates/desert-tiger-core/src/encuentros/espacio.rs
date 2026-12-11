@@ -220,11 +220,9 @@ impl Encuentro {
 
     pub fn contacto_hostil(&self) -> bool {
         self.fichas.iter().any(|a| {
-            a.puede_actuar()
+            a.pelea()
                 && self.fichas.iter().any(|b| {
-                    b.puede_actuar()
-                        && a.aliado != b.aliado
-                        && self.contacto(a.posicion, b.posicion)
+                    b.pelea() && a.aliado != b.aliado && self.contacto(a.posicion, b.posicion)
                 })
         })
     }
@@ -422,11 +420,19 @@ impl Encuentro {
             let i = usize::from((p.z * self.alto + p.y) * self.ancho + p.x);
             escena.celdas[i] = conocido.voxel(p).unwrap_or(Celda::Vacio);
         }
-        // Solo se autoriza el primer paso por un umbral conocido: no el cuarto entero.
+        // Solo se autoriza el primer paso por un umbral conocido: no el cuarto
+        // entero. El umbral mismo se conoce con su apoyo: en una escalera
+        // entre espacios apilados, el escalón de arriba se apoya en el
+        // espacio de abajo.
         for c in conocido.conexiones().iter().filter(|c| !c.salida) {
             for umbral in &c.recorrido {
-                for p in self.vecinos(*umbral) {
-                    if self.terreno_descubierto(p) {
+                for p in std::iter::once(*umbral).chain(self.vecinos(*umbral)) {
+                    if self.terreno_descubierto(p)
+                        && self.terreno_descubierto(Posicion {
+                            z: p.z.saturating_sub(1),
+                            ..p
+                        })
+                    {
                         continue;
                     }
                     for z in p.z.saturating_sub(1)..=p.z.saturating_add(1) {

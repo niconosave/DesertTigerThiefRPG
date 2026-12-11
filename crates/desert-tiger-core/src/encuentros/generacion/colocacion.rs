@@ -7,57 +7,98 @@ use super::super::*;
 use super::vocabulario::DISCIPLINADO;
 use std::collections::VecDeque;
 
-/// Las fichas del grupo, del objetivo y de los defensores, en ese orden y
-/// todas en `en`, hasta que `colocar_por_papel` las reparte.
+/// Las fichas del grupo, del objetivo, de los defensores y de los presentes,
+/// en ese orden y todas en `en`, hasta que `colocar_por_papel` las reparte.
+/// Un guardia genérico es `disciplinado` si `disciplina` (en un palacio).
 pub(super) fn fichas(
     mundo: &Mundo,
     grupo: &[IdActor],
     objetivo: Option<IdActor>,
-    defensores: &[IdActor],
+    defensores: &[Identidad],
+    presentes: &[Identidad],
+    disciplina: bool,
     en: Posicion,
 ) -> Result<Vec<Ficha>, ErrorEncuentro> {
+    let primer_presente = grupo.len() + usize::from(objetivo.is_some()) + defensores.len();
     let mut fichas = Vec::new();
     let mut vistos = BTreeSet::new();
-    for (i, actor) in grupo
+    for (i, identidad) in grupo
         .iter()
         .chain(objetivo.iter())
-        .chain(defensores)
         .copied()
+        .map(Identidad::Actor)
+        .chain(defensores.iter().copied())
+        .chain(presentes.iter().copied())
         .enumerate()
     {
-        if !vistos.insert(actor) {
+        if !vistos.insert(identidad) {
             return Err("Actor repetido en el encuentro".into());
         }
-        let a = mundo.actor(actor).ok_or("Actor inexistente")?;
-        if mundo.ubicacion_actor(actor) != Some(mundo.ubicacion_grupo()) {
-            return Err("participante fuera del Lugar".into());
-        }
-        let tiene = |c: &str| a.caracteristicas().any(|v| v.como_str() == c);
-        if tiene("muerto") {
-            return Err("participante muerto".into());
-        }
-        fichas.push(Ficha {
-            id: IdFicha(u16::try_from(i).map_err(|_| "demasiadas fichas")?),
-            cautivo: false,
-            actor,
-            posicion: en,
-            aliado: i < grupo.len(),
-            golpes: if tiene("incapacitado") {
-                2
-            } else if tiene("herido") {
-                1
-            } else {
-                0
+        let id = IdFicha(u16::try_from(i).map_err(|_| "demasiadas fichas")?);
+        let aliado = i < grupo.len();
+        let presente = i >= primer_presente;
+        fichas.push(match identidad {
+            Identidad::Actor(actor) => Ficha {
+                presente,
+                ..ficha_de_actor(mundo, actor, id, aliado, en)?
             },
-            ataque: if tiene("fuerte") { 2 } else { 0 },
-            defensa: if tiene("agil") { 2 } else { 0 },
-            orgulloso: tiene("orgulloso"),
-            disciplinado: tiene(DISCIPLINADO),
-            salio: false,
-            transportado_por: None,
+            Identidad::Generico { clase, .. } => Ficha {
+                id,
+                cautivo: false,
+                identidad,
+                posicion: en,
+                aliado,
+                golpes: 0,
+                ataque: 0,
+                defensa: 0,
+                orgulloso: false,
+                disciplinado: disciplina && clase == ClaseGenerico::Guardia,
+                salio: false,
+                transportado_por: None,
+                presente,
+            },
         });
     }
     Ok(fichas)
+}
+
+/// La ficha de un actor del lugar, con sus heridas y sus características.
+fn ficha_de_actor(
+    mundo: &Mundo,
+    actor: IdActor,
+    id: IdFicha,
+    aliado: bool,
+    en: Posicion,
+) -> Result<Ficha, ErrorEncuentro> {
+    let a = mundo.actor(actor).ok_or("Actor inexistente")?;
+    if mundo.ubicacion_actor(actor) != Some(mundo.ubicacion_grupo()) {
+        return Err("participante fuera del Lugar".into());
+    }
+    let tiene = |c: &str| a.caracteristicas().any(|v| v.como_str() == c);
+    if tiene("muerto") {
+        return Err("participante muerto".into());
+    }
+    Ok(Ficha {
+        id,
+        cautivo: false,
+        identidad: Identidad::Actor(actor),
+        posicion: en,
+        aliado,
+        golpes: if tiene("incapacitado") {
+            2
+        } else if tiene("herido") {
+            1
+        } else {
+            0
+        },
+        ataque: if tiene("fuerte") { 2 } else { 0 },
+        defensa: if tiene("agil") { 2 } else { 0 },
+        orgulloso: tiene("orgulloso"),
+        disciplinado: tiene(DISCIPLINADO),
+        salio: false,
+        transportado_por: None,
+        presente: false,
+    })
 }
 
 impl Encuentro {

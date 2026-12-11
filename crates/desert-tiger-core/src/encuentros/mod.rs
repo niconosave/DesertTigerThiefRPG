@@ -220,6 +220,10 @@ pub struct Avance {
     pub mejor: Option<u16>,
     /// Pulsos seguidos sin avanzar.
     pub quietos: u16,
+    /// Mientras exploran, la frontera hacia donde van. Cambia cuando
+    /// descubren la anterior: eso también es avanzar, y la meta se vuelve a
+    /// medir desde ahí.
+    pub frontera: Vec<Posicion>,
 }
 /// Por qué existe un plan.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -287,6 +291,8 @@ pub enum Consigna {
     /// Descubiertos en un robo o un rescate: ir derecho por lo que vinieron
     /// a buscar, peleando solo con quien se interponga.
     AlObjetivo,
+    /// Saliendo sin paso oculto: salir a la carrera, sin esconderse.
+    ALaCarrera,
 }
 /// Situación en la que un plan le ofrece al jugador decidir.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
@@ -379,11 +385,39 @@ pub enum Celda {
     Solido(MaterialLocal),
     Vacio,
 }
+/// Los personajes sin nombre que solo existen en el encuentro (contrato 15,
+/// 4.14).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum ClaseGenerico {
+    Guardia,
+    Sirviente,
+}
+
+/// Quién es una ficha: un actor del mundo o un genérico.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Identidad {
+    Actor(IdActor),
+    /// Sin nombre; `numero` empieza en 1 dentro de cada clase.
+    Generico {
+        clase: ClaseGenerico,
+        numero: u8,
+    },
+}
+
+impl Identidad {
+    pub fn actor(self) -> Option<IdActor> {
+        match self {
+            Self::Actor(a) => Some(a),
+            Self::Generico { .. } => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Ficha {
     pub id: IdFicha,
     pub cautivo: bool,
-    pub actor: IdActor,
+    pub identidad: Identidad,
     pub posicion: Posicion,
     pub aliado: bool,
     pub golpes: u8,
@@ -396,8 +430,19 @@ pub struct Ficha {
     pub disciplinado: bool,
     pub salio: bool,
     pub transportado_por: Option<IdFicha>,
+    /// Estaba ahí y no pelea: un sirviente. Ve, grita y huye.
+    pub presente: bool,
 }
 impl Ficha {
+    /// El actor del mundo, si no es un genérico.
+    pub fn actor(&self) -> Option<IdActor> {
+        self.identidad.actor()
+    }
+    /// Puede actuar y pelea: no es un presente. Todo lo que busca rivales
+    /// o compañeros de pelea usa esto (contrato 15, 4.14).
+    pub fn pelea(&self) -> bool {
+        self.puede_actuar() && !self.presente
+    }
     pub fn puede_actuar(&self) -> bool {
         !self.cautivo && self.golpes < 2 && !self.salio && self.transportado_por.is_none()
     }
@@ -641,6 +686,9 @@ pub struct Encuentro {
     prioridad: Vec<usize>,
     sin_progreso: u8,
     pub bloqueado: bool,
+    /// Opción de desarrollo: los golpes no hieren al grupo (un acierto solo
+    /// lo hace ceder). Para probar escenarios sin perder cada pelea.
+    pub invulnerables: bool,
     /// Temple por bando (aliado = true).
     temple: BTreeMap<bool, EstadoTemple>,
     /// Marca de cierre: todos los defensores huyeron.
@@ -841,14 +889,7 @@ impl Encuentro {
             .copied()
             .filter(|&id| self.espacio_observable(id))
             .collect();
-        let muestras: Vec<_> = self
-            .voxeles()
-            .filter(|(p, _)| {
-                self.espacio_en(*p)
-                    .is_some_and(|id| observables.contains(&id))
-            })
-            .collect();
-        self.memoria_terreno.extend(muestras);
+        self.recordar_espacios(&observables);
         for e in &self.elementos {
             if self
                 .espacio_en(e.posicion)
@@ -857,6 +898,21 @@ impl Encuentro {
                 self.memoria_elementos.insert(e.id, e.clone());
             }
         }
+    }
+
+    /// Guarda en la memoria del grupo el terreno de esos espacios, como
+    /// está ahora.
+    pub(super) fn recordar_espacios(&mut self, espacios: &BTreeSet<IdEspacio>) {
+        let muestras: Vec<_> = self
+            .voxeles()
+            .filter(|(p, _)| self.espacio_en(*p).is_some_and(|id| espacios.contains(&id)))
+            .collect();
+        self.memoria_terreno.extend(muestras);
+    }
+
+    /// Si los golpes no pueden herir a esta ficha (opción de desarrollo).
+    fn invulnerable(&self, f: &Ficha) -> bool {
+        self.invulnerables && f.aliado
     }
 
     pub fn terreno_recordado(&self, p: Posicion) -> Option<Celda> {
@@ -876,13 +932,11 @@ impl Encuentro {
         if let Some(b) = &self.botin {
             ExtremoRelacion::Objeto(b.objeto)
         } else {
-            ExtremoRelacion::Actor(
-                self.fichas[self.indice_objetivo().expect("objetivo actor")].actor,
-            )
+            ExtremoRelacion::Actor(self.objetivo_actor().expect("objetivo actor"))
         }
     }
     pub fn objetivo_actor(&self) -> Option<IdActor> {
-        self.indice_objetivo().map(|i| self.fichas[i].actor)
+        self.indice_objetivo().and_then(|i| self.fichas[i].actor())
     }
     /// Vinieron a matar a alguien de la banda (no a robar ni a rescatar).
     pub fn mision_de_matar(&self) -> bool {
@@ -984,7 +1038,7 @@ impl Encuentro {
                     let indice = candidato
                         .fichas
                         .iter()
-                        .position(|f| f.actor == actor)
+                        .position(|f| f.actor() == Some(actor))
                         .ok_or("actor fuera del encuentro")?;
                     if !candidato.fichas[indice].puede_actuar()
                         || candidato
@@ -1003,12 +1057,16 @@ impl Encuentro {
                 }
             }
         }
-        // La pertenencia y estados mundiales no pueden desincronizar las fichas.
+        // La pertenencia y estados mundiales no pueden desincronizar las
+        // fichas. Los genéricos no están en el mundo.
         for f in &candidato.fichas {
+            let Some(actor) = f.actor() else {
+                continue;
+            };
             let a = mundo
-                .actor(f.actor)
+                .actor(actor)
                 .ok_or(ErrorEncuentro::ReferenciaInvalida {
-                    referencia: ExtremoRelacion::Actor(f.actor),
+                    referencia: ExtremoRelacion::Actor(actor),
                     detalle: "actor ausente",
                 })?;
             let tiene = |tag: &str| a.caracteristicas().any(|c| c.como_str() == tag);
@@ -1021,7 +1079,7 @@ impl Encuentro {
             } else {
                 0
             };
-            if mundo.ubicacion_actor(f.actor) != Some(mundo.ubicacion_grupo())
+            if mundo.ubicacion_actor(actor) != Some(mundo.ubicacion_grupo())
                 || golpes != f.golpes
                 || f.ataque != if tiene("fuerte") { 2 } else { 0 }
                 || f.defensa != if tiene("agil") { 2 } else { 0 }
@@ -1107,7 +1165,7 @@ impl Encuentro {
         let apoyan = fichas.iter().filter(|k| {
             k.id != fichas[j].id
                 && k.aliado == fichas[j].aliado
-                && k.puede_actuar()
+                && k.pelea()
                 && !fichas.iter().any(|c| c.transportado_por == Some(k.id))
                 && self.contacto(k.posicion, fichas[i].posicion)
         });
@@ -1151,7 +1209,8 @@ impl Encuentro {
                 reaccion,
             });
             let margen = dado + antes[i].ataque - penalidad - (10 + defensa);
-            let herida = dado == 20 || margen >= 5 || antes[j].golpes == 2;
+            let herida = (dado == 20 || margen >= 5 || antes[j].golpes == 2)
+                && !self.invulnerable(&antes[j]);
             let resultado = match (acierto, reaccion, herida) {
                 (false, ..) => "falla",
                 (true, true, true) => "detiene e hiere",
@@ -1223,7 +1282,7 @@ impl Encuentro {
                     });
                 }
                 // Acorralado: sin casilla para ceder, el golpe hiere.
-                None if !herido => {
+                None if !herido && !self.invulnerable(&antes[j]) => {
                     self.fichas[j].golpes = self.fichas[j].golpes.saturating_add(1).min(3);
                     self.sucesos.push(Suceso::Herida {
                         atacante: antes[i].id,
@@ -1295,7 +1354,7 @@ impl Encuentro {
                 if oponente
                     && !antes.iter().any(|otro| {
                         otro.aliado != f.aliado
-                            && otro.puede_actuar()
+                            && otro.pelea()
                             && self.participante_observable_por(f, otro)
                     })
                 {
@@ -1324,7 +1383,7 @@ impl Encuentro {
         self.registrar_propuestas(&intentos)?;
         // Quien carga a alguien no puede golpear, ni por intención ni al reaccionar.
         let puede_golpear = |i: usize| {
-            antes[i].puede_actuar()
+            antes[i].pelea()
                 && !antes
                     .iter()
                     .any(|c| c.transportado_por == Some(antes[i].id))

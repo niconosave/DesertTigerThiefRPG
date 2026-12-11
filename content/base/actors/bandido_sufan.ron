@@ -3,9 +3,9 @@
     nombre: "Sufan",
     biografia: "Vigía de Kazir, atento a los mercaderes que atraviesan las lomas.",
     ubicacion_inicial: EnLugar("lomas_de_anir"),
-    caracteristicas: ["hombreTigre"],
+    caracteristicas: ["hombreTigre", "guerrero"],
     relaciones: [
-        (tipo: GuardiaDe, destino: Actor("jefe_bandido_kazir")),
+        (tipo: Sirviente, destino: Actor("jefe_bandido_kazir")),
     ],
     retrato: None,
     politica: Ninguna,

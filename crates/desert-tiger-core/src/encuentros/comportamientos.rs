@@ -138,13 +138,21 @@ impl Encuentro {
                     .indice_objetivo()
                     .is_some_and(|j| !self.fichas[j].cautivo))
     }
+    /// Si el grupo sabe dónde está lo que vino a buscar. Lo que no se mueve
+    /// (el botín, un cautivo) se sabe desde que se descubrió su lugar; a
+    /// quien se mueve, solo mientras se lo ve.
     pub(super) fn objetivo_conocido(&self) -> bool {
         self.botin
             .as_ref()
             .is_some_and(|b| self.terreno_descubierto(b.posicion))
-            || self
-                .indice_objetivo()
-                .is_some_and(|j| self.ficha_observable(&self.fichas[j]))
+            || self.indice_objetivo().is_some_and(|j| {
+                let f = &self.fichas[j];
+                if f.cautivo {
+                    self.terreno_descubierto(f.posicion)
+                } else {
+                    self.ficha_observable(f)
+                }
+            })
     }
     /// Comportamiento genérico que corresponde al plan en este momento.
     pub(super) fn tipo_generico(&self, plan: &PlanLocal) -> TipoComportamiento {
@@ -152,7 +160,9 @@ impl Encuentro {
             TipoComportamiento::Evacuar
         } else if plan.tipo == TipoPlan::Vigilar {
             TipoComportamiento::Vigilar
-        } else if !plan.tipo.del_grupo() {
+        } else if !plan.tipo.del_grupo() || plan.tiene(Consigna::Resistir) {
+            // Quien se hace fuerte espera en su lugar a que lo ataquen: no
+            // explora ni va por el objetivo.
             TipoComportamiento::Combatir
         } else if !self.objetivo_conocido() {
             TipoComportamiento::Explorar
@@ -167,6 +177,14 @@ impl Encuentro {
     }
     /// Papel genérico de una ficha en el plan, sin la asignación de portadores.
     pub(super) fn papel_generico(&self, plan: &PlanLocal, f: &Ficha) -> Papel {
+        // Un presente hace sus tareas hasta que se entera; entonces huye.
+        if f.presente {
+            return if self.enterado(f.id) || self.vigia(f.id).is_none() {
+                Papel::Huida
+            } else {
+                Papel::Vigia
+            };
+        }
         if plan.tipo.evacua() {
             Papel::Evacuado
         } else if plan.tipo == TipoPlan::Vigilar
@@ -174,7 +192,7 @@ impl Encuentro {
             && !self.enterado(f.id)
         {
             Papel::Vigia
-        } else if !f.aliado {
+        } else if !f.aliado || plan.tiene(Consigna::Resistir) {
             Papel::Combatiente
         } else if !self.objetivo_conocido() {
             Papel::Explorador
@@ -299,7 +317,7 @@ impl Encuentro {
                 .unwrap_or(Intento::Esperar),
             Papel::Acecho { blanco, casilla } => {
                 let a_mano = self.fichas.iter().position(|b| {
-                    b.id == blanco && b.puede_actuar() && self.contacto(f.posicion, b.posicion)
+                    b.id == blanco && b.pelea() && self.contacto(f.posicion, b.posicion)
                 });
                 match a_mano {
                     Some(j) => Intento::Atacar(j),
@@ -338,11 +356,11 @@ impl Encuentro {
     /// alguien no puede atacar, y quien todavía no pelea no busca pelea.
     pub(super) fn atacar_en_contacto(&self, i: usize) -> Option<Intento> {
         let f = &self.fichas[i];
-        if self.cargando(f.id) || !self.peleando(f) {
+        if self.cargando(f.id) || !f.pelea() || !self.peleando(f) {
             return None;
         }
         self.fichas.iter().enumerate().find_map(|(j, e)| {
-            (e.aliado != f.aliado && e.puede_actuar() && self.contacto(f.posicion, e.posicion))
+            (e.aliado != f.aliado && e.pelea() && self.contacto(f.posicion, e.posicion))
                 .then_some(Intento::Atacar(j))
         })
     }
@@ -431,36 +449,46 @@ impl Encuentro {
         {
             return Some(p);
         }
-        let frontera = self
-            .contexto
+        self.frontera()
+            .into_iter()
+            .filter(|&(_, p)| {
+                p != f.posicion
+                    && !self
+                        .fichas
+                        .iter()
+                        .any(|otra| otra.puede_actuar() && otra.posicion == p)
+            })
+            .filter_map(|(id, p)| Some((rutas.get(&p)?.0, id, p)))
+            .min_by_key(|&(coste, id, p)| (coste, id, p))
+            .map(|(_, _, p)| p)
+    }
+    /// Las casillas por donde se entra a lo que falta explorar: por cada
+    /// conexión entre un espacio descubierto y otro que no, las del espacio
+    /// nuevo con suelo en su recorrido o vecinas a él. En una escalera, el
+    /// espacio nuevo puede estar en cualquier punta.
+    pub(super) fn frontera(&self) -> Vec<(IdConexion, Posicion)> {
+        self.contexto
             .conexiones
             .iter()
             .filter(|c| !c.salida)
-            .filter_map(|c| {
+            .flat_map(|c| {
                 let destino = match (
                     self.espacios_descubiertos.contains(&c.desde),
                     self.espacios_descubiertos.contains(&c.hasta),
                 ) {
-                    (true, false) => c.hasta,
-                    (false, true) => c.desde,
-                    _ => return None,
+                    (true, false) => Some(c.hasta),
+                    (false, true) => Some(c.desde),
+                    _ => None,
                 };
-                let umbral = *c.recorrido.last()?;
-                self.vecinos(umbral)
-                    .into_iter()
-                    .filter(|&p| self.espacio_en(p) == Some(destino))
-                    .filter(|&p| {
-                        p != f.posicion
-                            && !self
-                                .fichas
-                                .iter()
-                                .any(|otra| otra.puede_actuar() && otra.posicion == p)
+                c.recorrido
+                    .iter()
+                    .flat_map(|&umbral| std::iter::once(umbral).chain(self.vecinos(umbral)))
+                    .filter(move |&p| {
+                        destino.is_some_and(|d| self.espacio_en(p) == Some(d)) && self.suelo(p)
                     })
-                    .filter_map(|p| Some((rutas.get(&p)?.0, c.id, p)))
-                    .min_by_key(|&(coste, id, p)| (coste, id, p))
+                    .map(move |p| (c.id, p))
             })
-            .min_by_key(|&(coste, id, p)| (coste, id, p));
-        frontera.map(|(_, _, p)| p)
+            .collect()
     }
     fn comportamiento_recuperar(
         &self,
@@ -493,17 +521,17 @@ impl Encuentro {
         siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
     ) -> Intento {
         let f = &self.fichas[i];
-        let objetivo = self.indice_objetivo().map(|j| self.fichas[j].actor);
+        let objetivo = self.objetivo_actor();
         let enemigos = self.fichas.iter().enumerate().filter(|(_, e)| {
             e.aliado != f.aliado
                 && self.participante_observable_por(f, e)
                 && !e.salio
                 && e.transportado_por.is_none()
-                && (e.puede_actuar()
+                && (e.pelea()
                     || (!self.rescate
                         && self.botin.is_none()
                         && f.aliado
-                        && Some(e.actor) == objetivo
+                        && e.actor().is_some_and(|a| Some(a) == objetivo)
                         && !e.muerto()))
         });
         let blanco = enemigos
@@ -533,9 +561,7 @@ impl Encuentro {
                     .fichas
                     .iter()
                     .filter(|e| {
-                        e.aliado != f.aliado
-                            && e.puede_actuar()
-                            && self.participante_observable_por(f, e)
+                        e.aliado != f.aliado && e.pelea() && self.participante_observable_por(f, e)
                     })
                     .min_by_key(|e| (distancia(f.posicion, e.posicion), e.id))
                     .map(|e| e.posicion),

@@ -1,21 +1,48 @@
-//! Análisis del escenario (contrato 15, sección 4.6): desde dónde se vigila,
-//! dónde espera el jefe y dónde se guarda lo que se viene a buscar. Corre
-//! sobre el encuentro recién armado para usar sus reglas de movimiento, pero
-//! solo lee la geometría: no mira a los participantes.
-use super::super::vigilancia::Puesto;
+//! Análisis del escenario (contrato 15, 4.6 y 4.14): los puestos de cada rol
+//! de la guardia, dónde espera el jefe y dónde se guarda lo que se viene a
+//! buscar. Corre sobre el encuentro recién armado para usar sus reglas de
+//! movimiento, pero solo lee la geometría: no mira a los participantes, y
+//! ningún puesto depende de la misión.
+use super::super::vigilancia::{ClaseRol, Puesto, Rol};
 use super::super::*;
+use super::plano::Punto;
 use std::collections::VecDeque;
 
 /// Un acceso es angosto si tiene hasta estas casillas de ancho.
 const ANCHO_ANGOSTO: usize = 2;
 /// Pasos hacia adentro del espacio a los que se para un centinela.
 const PASOS_CENTINELA: i32 = 2;
+/// Puestos de presentes como mucho: tantos como fichas puede haber.
+const MAXIMO_PRESENTES: usize = 32;
+
+/// Lo que activa los roles que no siempre están (contrato 15, 4.14).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) struct Custodia {
+    /// El jefe tiene fortuna o hay en el lugar un objeto con `tesoro`.
+    pub tesoro: bool,
+    /// Algún actor del lugar es `PrisioneroDe` o `EsclavoDe` el jefe.
+    pub prisioneros: bool,
+}
+
+/// Lo que la receta marcó en el plano y el análisis necesita.
+pub(super) struct Marcas<'a> {
+    pub espacio_entrada: IdEspacio,
+    pub espacio_blanco: IdEspacio,
+    pub puntos: &'a BTreeMap<Punto, Posicion>,
+    pub asentamiento: &'a BTreeSet<IdEspacio>,
+    /// Dónde va lo que se viene a buscar, si la receta le dejó lugar.
+    pub resguardo: Option<Posicion>,
+}
 
 pub(super) struct Analisis {
     /// Los accesos angostos, con sus rodeos.
     pub pasos: Vec<PasoTactico>,
-    /// Puestos en orden de prioridad; el primero es el del jefe.
-    pub puestos: Vec<Puesto>,
+    /// El puesto del jefe, en el lugar de honor.
+    pub puesto_jefe: Puesto,
+    /// Los roles activos, en el orden del reparto.
+    pub roles: Vec<Rol>,
+    /// Dónde trabaja cada presente, en el orden en que se reparten.
+    pub presentes: Vec<Puesto>,
     /// Donde espera el jefe: el lugar de honor.
     pub lugar_jefe: Posicion,
     /// Dónde va el tesoro o el cautivo.
@@ -44,6 +71,10 @@ impl Acceso {
     /// La casilla del medio.
     fn centro(&self) -> Posicion {
         self.casillas[(self.casillas.len() - 1) / 2]
+    }
+    /// Hacia afuera del espacio, por el acceso.
+    fn afuera_mirada(&self) -> (i8, i8) {
+        (-self.adentro.0 as i8, -self.adentro.1 as i8)
     }
 }
 
@@ -88,8 +119,13 @@ impl Encuentro {
 
     /// Lo que se camina desde la entrada hasta cada casilla alcanzable.
     fn distancias_desde_la_entrada(&self) -> BTreeMap<Posicion, u32> {
-        let mut d = BTreeMap::from([(self.entrada, 0)]);
-        let mut cola = VecDeque::from([self.entrada]);
+        self.distancias_desde(self.entrada)
+    }
+
+    /// Lo que se camina desde `origen` hasta cada casilla alcanzable.
+    fn distancias_desde(&self, origen: Posicion) -> BTreeMap<Posicion, u32> {
+        let mut d = BTreeMap::from([(origen, 0)]);
+        let mut cola = VecDeque::from([origen]);
         while let Some(a) = cola.pop_front() {
             let siguiente = d[&a] + 1;
             for b in self.vecinos(a) {
@@ -217,10 +253,10 @@ impl Encuentro {
 
     pub(super) fn analizar(
         &self,
-        espacio_entrada: IdEspacio,
-        espacio_blanco: IdEspacio,
-        honor: Option<Posicion>,
+        marcas: &Marcas,
+        custodia: Custodia,
     ) -> Result<Analisis, ErrorEncuentro> {
+        let espacio_blanco = marcas.espacio_blanco;
         let caminado = self.distancias_desde_la_entrada();
         let cercania = self.distancias_al_blanco(espacio_blanco);
         let por_espacio = self.por_espacio(&caminado);
@@ -230,40 +266,109 @@ impl Encuentro {
         // de la entrada a la más cercana.
         let mut del_blanco = casillas(espacio_blanco).to_vec();
         del_blanco.sort_by_key(|p| (std::cmp::Reverse(lejos(p)), *p));
-        let lugar_jefe = match honor {
-            Some(h) if self.espacio_en(h) == Some(espacio_blanco) && self.pisable(h) => h,
+        let lugar_jefe = match marcas.puntos.get(&Punto::Honor) {
+            Some(&h) if self.espacio_en(h) == Some(espacio_blanco) && self.pisable(h) => h,
             _ => *del_blanco
                 .first()
                 .ok_or("el blanco no tiene dónde pararse")?,
         };
+        let pasos = self.pasos_tacticos(marcas.espacio_entrada, &cercania, &caminado, &casillas);
 
+        // El jefe mira hacia el acceso del blanco por donde se llega antes.
+        let accesos_blanco = self.accesos(
+            espacio_blanco,
+            &cercania,
+            &caminado,
+            casillas(espacio_blanco),
+        );
+        let hacia = accesos_blanco.first().map_or(self.entrada, Acceso::centro);
+        let puesto_jefe = Puesto {
+            puntos: vec![lugar_jefe],
+            mirada: mirada(lugar_jefe, hacia),
+        };
+
+        let mut ocupadas = BTreeSet::from([lugar_jefe]);
+        let mut roles = vec![];
+        if !marcas.asentamiento.is_empty() {
+            let puestos =
+                self.puestos_de_entradas(marcas, lugar_jefe, &caminado, &casillas, &mut ocupadas);
+            if !puestos.is_empty() {
+                roles.push(Rol {
+                    clase: ClaseRol::Entradas,
+                    puestos,
+                });
+            }
+        }
+        // Los guardaespaldas que sobran se paran junto al jefe al apostarse.
+        roles.push(Rol {
+            clase: ClaseRol::Guardaespaldas,
+            puestos: self.puestos_de_accesos(espacio_blanco, &caminado, &casillas, &mut ocupadas),
+        });
+        for (clase, punto, activo) in [
+            (ClaseRol::Tesoro, Punto::Tesoro, custodia.tesoro),
+            (ClaseRol::Calabozo, Punto::Cautiverio, custodia.prisioneros),
+        ] {
+            let Some(espacio) = marcas.puntos.get(&punto).and_then(|p| self.espacio_en(*p)) else {
+                continue;
+            };
+            if activo {
+                roles.push(Rol {
+                    clase,
+                    puestos: self.puestos_de_accesos(espacio, &caminado, &casillas, &mut ocupadas),
+                });
+            }
+        }
+
+        // Lo valioso va donde la receta lo guarda (`Tesoro`, `Cautiverio`);
+        // si no lo marcó, lo más lejos posible de la entrada en el espacio
+        // del blanco, donde no haya nadie apostado.
+        let libre = |p: &Posicion| {
+            !ocupadas.contains(p)
+                && !roles
+                    .iter()
+                    .flat_map(|r| &r.puestos)
+                    .any(|q| q.puntos.contains(p))
+        };
+        let lugar_resguardado = marcas
+            .resguardo
+            .filter(|p| lejos(p).is_some() && libre(p))
+            .or_else(|| del_blanco.iter().copied().find(libre))
+            .ok_or("el blanco no tiene dónde guardar")?;
+        ocupadas.extend(
+            roles
+                .iter()
+                .flat_map(|r| r.puestos.iter().map(|p| p.puntos[0])),
+        );
+        ocupadas.insert(lugar_resguardado);
+        let presentes = self.puestos_de_presentes(marcas, &caminado, &casillas, &ocupadas);
+        Ok(Analisis {
+            pasos,
+            puesto_jefe,
+            roles,
+            presentes,
+            lugar_jefe,
+            lugar_resguardado,
+        })
+    }
+
+    /// Los accesos angostos de cada espacio, con sus rodeos.
+    fn pasos_tacticos<'c>(
+        &self,
+        espacio_entrada: IdEspacio,
+        cercania: &BTreeMap<IdEspacio, u32>,
+        caminado: &BTreeMap<Posicion, u32>,
+        casillas: &impl Fn(IdEspacio) -> &'c [Posicion],
+    ) -> Vec<PasoTactico> {
         let mut espacios: Vec<IdEspacio> = cercania
             .keys()
             .copied()
             .filter(|e| *e != espacio_entrada)
             .collect();
         espacios.sort_by_key(|e| (cercania[e], *e));
-
-        let mut puestos = vec![];
-        let mut ocupadas = BTreeSet::from([lugar_jefe]);
         let mut pasos = vec![];
         for espacio in espacios {
-            let accesos = self.accesos(espacio, &cercania, &caminado, casillas(espacio));
-            if espacio == espacio_blanco {
-                // El jefe mira hacia el acceso por donde se llega antes.
-                let hacia = accesos.first().map_or(self.entrada, Acceso::centro);
-                puestos.push(Puesto {
-                    puntos: vec![lugar_jefe],
-                    mirada: mirada(lugar_jefe, hacia),
-                });
-            }
-            // Detrás de cada centinela: de ahí a ahí va la ronda entre pasos.
-            let mut detras = vec![];
-            for acceso in &accesos {
-                let afuera = (-acceso.adentro.0, -acceso.adentro.1);
-                let afuera = (afuera.0 as i8, afuera.1 as i8);
+            for acceso in self.accesos(espacio, cercania, caminado, casillas(espacio)) {
                 if acceso.angosto() {
-                    let p = self.hacia_adentro(acceso.centro(), acceso.adentro, PASOS_CENTINELA);
                     pasos.push(PasoTactico {
                         id: IdPaso(pasos.len() as u16),
                         casillas: acceso.afuera.clone(),
@@ -271,58 +376,237 @@ impl Encuentro {
                         une: (espacio, acceso.hacia),
                         rodeos: vec![],
                     });
-                    if ocupadas.insert(p) {
-                        detras.push(self.hacia_adentro(
-                            acceso.centro(),
-                            acceso.adentro,
-                            PASOS_CENTINELA + 1,
-                        ));
-                        puestos.push(Puesto {
-                            puntos: vec![p],
-                            mirada: afuera,
-                        });
-                    }
-                } else {
-                    // Una ronda entre las dos puntas, una casilla hacia adentro.
-                    let (a, b) = puntas(&acceso.casillas);
-                    let a = self.hacia_adentro(a, acceso.adentro, 1);
-                    let b = self.hacia_adentro(b, acceso.adentro, 1);
-                    if a != b && ocupadas.insert(a) {
-                        puestos.push(Puesto {
-                            puntos: vec![a, b],
-                            mirada: afuera,
-                        });
-                    }
                 }
             }
-            // Con dos o más pasos angostos, alguien va y viene entre los dos
-            // primeros centinelas, por detrás de ellos.
-            if let [a, b, ..] = detras[..]
-                && a != b
-                && !ocupadas.contains(&a)
-                && ocupadas.insert(a)
-            {
+        }
+        notas::derivar_rodeos(&mut pasos);
+        pasos
+    }
+
+    /// Los accesos de `espacio` hacia cualquier vecino, del más cercano a la
+    /// entrada al más lejano.
+    fn accesos_de<'c>(
+        &self,
+        espacio: IdEspacio,
+        caminado: &BTreeMap<Posicion, u32>,
+        casillas: &impl Fn(IdEspacio) -> &'c [Posicion],
+    ) -> Vec<Acceso> {
+        let cercania = self.distancias_al_blanco(espacio);
+        self.accesos(espacio, &cercania, caminado, casillas(espacio))
+    }
+
+    /// Un puesto por acceso de `espacio`: un centinela si es angosto, una
+    /// ronda entre las puntas si es ancho. Las casillas tomadas por otro
+    /// puesto se saltean.
+    fn puestos_de_accesos<'c>(
+        &self,
+        espacio: IdEspacio,
+        caminado: &BTreeMap<Posicion, u32>,
+        casillas: &impl Fn(IdEspacio) -> &'c [Posicion],
+        ocupadas: &mut BTreeSet<Posicion>,
+    ) -> Vec<Puesto> {
+        let mut puestos = vec![];
+        for acceso in self.accesos_de(espacio, caminado, casillas) {
+            let afuera = acceso.afuera_mirada();
+            if acceso.angosto() {
+                let p = self.hacia_adentro(acceso.centro(), acceso.adentro, PASOS_CENTINELA);
+                if ocupadas.insert(p) {
+                    puestos.push(Puesto {
+                        puntos: vec![p],
+                        mirada: afuera,
+                    });
+                }
+            } else {
+                let (a, b) = puntas(&acceso.casillas);
+                let a = self.hacia_adentro(a, acceso.adentro, 1);
+                let b = self.hacia_adentro(b, acceso.adentro, 1);
+                if a != b && ocupadas.insert(a) {
+                    puestos.push(Puesto {
+                        puntos: vec![a, b],
+                        mirada: afuera,
+                    });
+                }
+            }
+        }
+        puestos
+    }
+
+    /// Dónde trabajan los presentes (contrato 15, 4.14): cada uno en un
+    /// espacio distinto del asentamiento (sin asentamiento, del plano), sin
+    /// contar el de la entrada ni el del jefe, de los más cercanos a la
+    /// entrada del grupo a los más lejanos; si sobran, se vuelve a empezar.
+    /// Empiezan en la casilla libre más lejana de los accesos y van y vienen
+    /// hasta la casilla más cercana del vecino de menor id.
+    fn puestos_de_presentes<'c>(
+        &self,
+        marcas: &Marcas,
+        caminado: &BTreeMap<Posicion, u32>,
+        casillas: &impl Fn(IdEspacio) -> &'c [Posicion],
+        ocupadas: &BTreeSet<Posicion>,
+    ) -> Vec<Puesto> {
+        let todos: Vec<IdEspacio> = if marcas.asentamiento.is_empty() {
+            (0..self.contexto.espacios.len() as u16)
+                .map(IdEspacio)
+                .collect()
+        } else {
+            marcas.asentamiento.iter().copied().collect()
+        };
+        let mut espacios: Vec<IdEspacio> = todos
+            .into_iter()
+            .filter(|e| *e != marcas.espacio_entrada && *e != marcas.espacio_blanco)
+            .filter(|e| !casillas(*e).is_empty())
+            .collect();
+        if espacios.is_empty() {
+            espacios.push(marcas.espacio_blanco);
+        }
+        let cerca = |e: &IdEspacio| {
+            casillas(*e)
+                .iter()
+                .filter_map(|p| caminado.get(p))
+                .min()
+                .copied()
+                .unwrap_or(u32::MAX)
+        };
+        espacios.sort_by_key(|e| (cerca(e), *e));
+        // Por espacio: sus casillas libres, de la más lejana de los accesos
+        // a la más cercana, y la casilla del vecino adonde va.
+        let tareas: Vec<(Vec<Posicion>, Option<Posicion>)> = espacios
+            .iter()
+            .map(|&e| {
+                let accesos = self.accesos_de(e, caminado, casillas);
+                let centros: Vec<Posicion> = accesos.iter().map(Acceso::centro).collect();
+                let lejos_de_accesos =
+                    |p: &Posicion| centros.iter().map(|c| distancia(*p, *c)).min().unwrap_or(0);
+                let mut libres: Vec<Posicion> = casillas(e)
+                    .iter()
+                    .copied()
+                    .filter(|p| self.pisable(*p) && !ocupadas.contains(p))
+                    .collect();
+                libres.sort_by_key(|p| (std::cmp::Reverse(lejos_de_accesos(p)), *p));
+                let vecino = accesos.iter().map(|a| a.hacia).min();
+                let destino = vecino.zip(libres.first()).and_then(|(v, desde)| {
+                    casillas(v)
+                        .iter()
+                        .copied()
+                        .filter(|p| self.pisable(*p) && !ocupadas.contains(p))
+                        .min_by_key(|p| (distancia(*desde, *p), *p))
+                });
+                (libres, destino)
+            })
+            .collect();
+        let mut puestos = vec![];
+        for vuelta in 0..MAXIMO_PRESENTES {
+            let mut alguno = false;
+            for (libres, destino) in &tareas {
+                let Some(&inicio) = libres.get(vuelta) else {
+                    continue;
+                };
+                alguno = true;
+                let puntos: Vec<Posicion> = std::iter::once(inicio).chain(*destino).collect();
+                puestos.push(Puesto {
+                    mirada: mirada(inicio, puntos[puntos.len() - 1]),
+                    puntos,
+                });
+                if puestos.len() == MAXIMO_PRESENTES {
+                    return puestos;
+                }
+            }
+            if !alguno {
+                break;
+            }
+        }
+        puestos
+    }
+
+    /// Los puestos del rol `Entradas`: un centinela por entrada del
+    /// asentamiento, de la más cercana al jefe a la más lejana; una ronda por
+    /// espacio de paso; y otra vuelta de centinelas junto a los primeros.
+    fn puestos_de_entradas<'c>(
+        &self,
+        marcas: &Marcas,
+        lugar_jefe: Posicion,
+        caminado: &BTreeMap<Posicion, u32>,
+        casillas: &impl Fn(IdEspacio) -> &'c [Posicion],
+        ocupadas: &mut BTreeSet<Posicion>,
+    ) -> Vec<Puesto> {
+        let asentamiento = marcas.asentamiento;
+        let desde_jefe = self.distancias_desde(lugar_jefe);
+        let cerca_de = |d: &BTreeMap<Posicion, u32>, cs: &[Posicion]| {
+            cs.iter()
+                .filter_map(|p| d.get(p))
+                .min()
+                .copied()
+                .unwrap_or(u32::MAX)
+        };
+        // (distancia al jefe, casilla, mirada)
+        let mut entradas = vec![];
+        // (distancia a la entrada del grupo, espacio, puntas)
+        let mut de_paso = vec![];
+        for &espacio in asentamiento {
+            let accesos = self.accesos_de(espacio, caminado, casillas);
+            for acceso in accesos.iter().filter(|a| !asentamiento.contains(&a.hacia)) {
+                let p = self.hacia_adentro(acceso.centro(), acceso.adentro, PASOS_CENTINELA);
+                entradas.push((
+                    cerca_de(&desde_jefe, &acceso.casillas),
+                    p,
+                    acceso.afuera_mirada(),
+                ));
+            }
+            if espacio != marcas.espacio_blanco && accesos.len() >= 3 {
+                let centros: Vec<Posicion> = accesos
+                    .iter()
+                    .map(|a| self.hacia_adentro(a.centro(), a.adentro, 1))
+                    .collect();
+                de_paso.push((
+                    cerca_de(caminado, casillas(espacio)),
+                    espacio,
+                    puntas(&centros),
+                ));
+            }
+        }
+        entradas.sort();
+        de_paso.sort();
+        let mut puestos = vec![];
+        let mut centinelas = vec![];
+        for (_, p, mirada) in entradas {
+            if ocupadas.insert(p) {
+                centinelas.push((p, mirada));
+                puestos.push(Puesto {
+                    puntos: vec![p],
+                    mirada,
+                });
+            }
+        }
+        for (_, _, (a, b)) in de_paso {
+            if a != b && ocupadas.insert(a) {
                 puestos.push(Puesto {
                     puntos: vec![a, b],
                     mirada: mirada(a, b),
                 });
             }
         }
-        notas::derivar_rodeos(&mut pasos);
-
-        // Lo valioso, lo más lejos posible de la entrada, donde no haya
-        // nadie apostado.
-        let lugar_resguardado = del_blanco
-            .iter()
-            .copied()
-            .find(|p| !ocupadas.contains(p) && !puestos.iter().any(|q| q.puntos.contains(p)))
-            .ok_or("el blanco no tiene dónde guardar")?;
-        Ok(Analisis {
-            pasos,
-            puestos,
-            lugar_jefe,
-            lugar_resguardado,
-        })
+        for (p, m) in centinelas {
+            let costado = [
+                (i32::from(m.1), -i32::from(m.0)),
+                (-i32::from(m.1), i32::from(m.0)),
+            ];
+            let junto = costado
+                .into_iter()
+                .filter_map(|d| mover(p, d, 1))
+                .find(|q| {
+                    self.espacio_en(*q) == self.espacio_en(p)
+                        && self.pisable(*q)
+                        && !ocupadas.contains(q)
+                });
+            if let Some(q) = junto {
+                ocupadas.insert(q);
+                puestos.push(Puesto {
+                    puntos: vec![q],
+                    mirada: m,
+                });
+            }
+        }
+        puestos
     }
 }
 

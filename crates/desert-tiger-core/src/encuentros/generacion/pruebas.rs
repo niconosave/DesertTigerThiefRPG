@@ -47,6 +47,9 @@ struct Ficticio {
     /// Si el objeto es un tesoro.
     tesoro: bool,
     relaciones: Vec<(TipoRelacion, ExtremoRelacion, ExtremoRelacion)>,
+    /// Objetos que pertenecen a un actor, con sus características. Están en
+    /// el otro lugar: no son misiones.
+    bienes: Vec<(usize, &'static [&'static str])>,
 }
 impl Ficticio {
     fn nuevo(lugar: &[&'static str], n: usize) -> Self {
@@ -58,7 +61,12 @@ impl Ficticio {
             rasgos_actor: vec![],
             tesoro: true,
             relaciones: vec![],
+            bienes: vec![],
         }
+    }
+    fn bien(mut self, dueno: usize, claves: &'static [&'static str]) -> Self {
+        self.bienes.push((dueno, claves));
+        self
     }
     fn rasgo(mut self, i: usize, clave: &'static str) -> Self {
         self.rasgos_actor.push((i, clave));
@@ -95,6 +103,21 @@ impl Ficticio {
             origen: ExtremoRelacion::Objeto(objeto()),
             destino: ExtremoRelacion::Lugar(lugar(0)),
         }));
+        let bien = |k: usize| IdObjeto::desde_posicion(1 + k).unwrap();
+        for (k, (dueno, _)) in self.bienes.iter().enumerate() {
+            relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo: TipoRelacion::GuardadoEn,
+                origen: ExtremoRelacion::Objeto(bien(k)),
+                destino: ExtremoRelacion::Lugar(lugar(1)),
+            });
+            relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo: TipoRelacion::PerteneceA,
+                origen: ExtremoRelacion::Objeto(bien(k)),
+                destino: a(*dueno),
+            });
+        }
         let datos = DatosInicialesMundo {
             colectivos: vec![],
             mapa: IdMapa::desde_posicion(0).unwrap(),
@@ -135,14 +158,24 @@ impl Ficticio {
         Mundo::nuevo_con_elementos(
             datos,
             0,
-            vec![ObjetoInicial {
+            std::iter::once(ObjetoInicial {
                 id: objeto(),
                 caracteristicas: if self.tesoro {
                     rasgos(&["tesoro"])
                 } else {
                     vec![]
                 },
-            }],
+            })
+            .chain(
+                self.bienes
+                    .iter()
+                    .enumerate()
+                    .map(|(k, (_, claves))| ObjetoInicial {
+                        id: bien(k),
+                        caracteristicas: rasgos(claves),
+                    }),
+            )
+            .collect(),
         )
         .unwrap()
     }
@@ -347,10 +380,12 @@ fn reglas_de_presencia() {
         .rasgo(5, "navegante")
         .mundo();
     let s = situacion(Mision::Matar(actor(2)));
+    // 3 es la guardia personal del jefe, salvo cuando él mismo es el jefe.
     let p = |actor_: usize, papel, jefe| Participante {
-        actor: actor(actor_),
+        identidad: Identidad::Actor(actor(actor_)),
         papel,
         jefe,
+        escolta: actor_ == 3 && !jefe,
     };
     // Con el sorteo a favor, están los tres sirvientes.
     assert_eq!(
@@ -396,9 +431,280 @@ fn a_lo_sumo_32_fichas_descartando_primero_a_los_posibles() {
     let ps = deducir_participantes(&m, &situacion(Mision::Matar(actor(2))), &mut Fija(0)).unwrap();
     assert_eq!(ps.len(), 30);
     // Quedan el jefe, los 28 guardias y el sirviente de menor id.
-    assert_eq!(ps.last().map(|p| p.actor), Some(actor(31)));
+    assert_eq!(
+        ps.last().map(|p| p.identidad),
+        Some(Identidad::Actor(actor(31)))
+    );
     let e = Encuentro::generar(&m, &situacion(Mision::Matar(actor(2))), 0, &mut Fija(0)).unwrap();
     assert_eq!(e.fichas.len(), 32);
+}
+
+#[test]
+fn la_fortuna_sale_del_tesoro_mas_grande_del_jefe() {
+    use participantes::{Fortuna, fortuna};
+    let de = |bienes: &[&'static [&'static str]]| {
+        let f = bienes
+            .iter()
+            .fold(Ficticio::nuevo(&[], 2), |f, claves| f.bien(2, claves));
+        fortuna(&f.mundo(), actor(2))
+    };
+    assert_eq!(de(&[]), Fortuna::Ninguna);
+    // Un objeto que no es tesoro no cuenta.
+    assert_eq!(de(&[&["grande"]]), Fortuna::Ninguna);
+    assert_eq!(de(&[&["tesoro"]]), Fortuna::Modesta);
+    assert_eq!(de(&[&["tesoro", "modesto"]]), Fortuna::Modesta);
+    assert_eq!(de(&[&["tesoro", "grande"]]), Fortuna::Regular);
+    assert_eq!(de(&[&["tesoro", "enorme"]]), Fortuna::Grande);
+    assert_eq!(
+        de(&[
+            &["tesoro", "modesto"],
+            &["tesoro", "enorme"],
+            &["tesoro", "grande"]
+        ]),
+        Fortuna::Grande
+    );
+    // El tesoro de otro no es del jefe.
+    let otro = Ficticio::nuevo(&[], 2)
+        .bien(3, &["tesoro", "enorme"])
+        .mundo();
+    assert_eq!(fortuna(&otro, actor(2)), Fortuna::Ninguna);
+}
+
+#[test]
+fn la_fortuna_paga_guardias_y_sirvientes_genericos() {
+    use participantes::{Papel, deducir_participantes};
+    let genericos = |claves: &'static [&'static str], azar: usize| {
+        let m = Ficticio::nuevo(&[], 2)
+            .con(TipoRelacion::GuardiaDe, a(3), a(2))
+            .bien(2, claves)
+            .mundo();
+        let ps = deducir_participantes(&m, &situacion(Mision::Matar(actor(2))), &mut Fija(azar))
+            .unwrap();
+        let cuenta = |clase, papel| {
+            ps.iter()
+                .filter(|p| {
+                    matches!(p.identidad, Identidad::Generico { clase: c, .. } if c == clase)
+                        && p.papel == papel
+                })
+                .count()
+        };
+        (
+            cuenta(ClaseGenerico::Guardia, Papel::Defensor),
+            cuenta(ClaseGenerico::Sirviente, Papel::Presente),
+            ps,
+        )
+    };
+    assert_eq!(genericos(&["grande"], 0).0, 0);
+    let (g, s, ps) = genericos(&["tesoro"], 0);
+    assert_eq!((g, s), (2, 2));
+    // Van después de los actores, numerados desde 1.
+    assert_eq!(ps[0].identidad, Identidad::Actor(actor(2)));
+    assert_eq!(ps[1].identidad, Identidad::Actor(actor(3)));
+    assert_eq!(
+        ps[2].identidad,
+        Identidad::Generico {
+            clase: ClaseGenerico::Guardia,
+            numero: 1
+        }
+    );
+    assert_eq!(genericos(&["tesoro", "grande"], 0).0, 5);
+    let (g, s, _) = genericos(&["tesoro", "enorme"], 0);
+    assert_eq!((g, s), (8, 8));
+    // Un jefe muerto no le paga a nadie.
+    let mut f = Ficticio::nuevo(&[], 2).bien(2, &["tesoro", "enorme"]);
+    f.muertos = vec![2];
+    let robo = deducir_participantes(
+        &f.mundo(),
+        &situacion(Mision::Robar(objeto())),
+        &mut Fija(0),
+    );
+    assert!(robo.unwrap().is_empty());
+    // No dependen del sorteo de los sirvientes con nombre.
+    assert_eq!(genericos(&["tesoro", "enorme"], 1).0, 8);
+    // La misma semilla da los mismos participantes.
+    let m = Ficticio::nuevo(&[], 4)
+        .con(TipoRelacion::Sirviente, a(3), a(2))
+        .con(TipoRelacion::Sirviente, a(4), a(2))
+        .bien(2, &["tesoro", "grande"])
+        .mundo();
+    let s = situacion(Mision::Matar(actor(2)));
+    for semilla in 0..8 {
+        assert_eq!(
+            deducir_participantes(&m, &s, &mut Lcg(semilla)).unwrap(),
+            deducir_participantes(&m, &s, &mut Lcg(semilla)).unwrap()
+        );
+    }
+}
+
+#[test]
+fn el_limite_de_32_descarta_primero_a_los_genericos() {
+    use participantes::deducir_participantes;
+    // El jefe (2), 22 guardias (3 a 24) y una gran fortuna: 8 guardias y 8
+    // sirvientes genéricos. Con el grupo de dos caben 30: se van los 8
+    // sirvientes y 1 guardia genérico.
+    let mut f = Ficticio::nuevo(&[], 23).bien(2, &["tesoro", "enorme"]);
+    for g in 3..=24 {
+        f = f.con(TipoRelacion::GuardiaDe, a(g), a(2));
+    }
+    let ps = deducir_participantes(
+        &f.mundo(),
+        &situacion(Mision::Matar(actor(2))),
+        &mut Fija(0),
+    )
+    .unwrap();
+    assert_eq!(ps.len(), 30);
+    assert!(ps.iter().all(|p| !matches!(
+        p.identidad,
+        Identidad::Generico {
+            clase: ClaseGenerico::Sirviente,
+            ..
+        }
+    )));
+    assert_eq!(
+        ps.last().map(|p| p.identidad),
+        Some(Identidad::Generico {
+            clase: ClaseGenerico::Guardia,
+            numero: 7
+        })
+    );
+}
+
+#[test]
+fn los_guardias_genericos_pelean_y_los_sirvientes_no() {
+    for (rasgos_lugar, disciplinados) in [(&["civilizado"][..], true), (&[][..], false)] {
+        let m = Ficticio::nuevo(rasgos_lugar, 1)
+            .con(
+                TipoRelacion::Gobierna,
+                a(2),
+                ExtremoRelacion::Lugar(lugar(0)),
+            )
+            .bien(2, &["tesoro"])
+            .mundo();
+        let e =
+            Encuentro::generar(&m, &situacion(Mision::Matar(actor(2))), 0, &mut Fija(0)).unwrap();
+        let (sirvientes, guardias): (Vec<_>, Vec<_>) = e
+            .fichas
+            .iter()
+            .filter(|f| f.actor().is_none())
+            .partition(|f| f.presente);
+        // Dos guardias que pelean y dos sirvientes que no.
+        assert_eq!(
+            (guardias.len(), sirvientes.len()),
+            (2, 2),
+            "{rasgos_lugar:?}"
+        );
+        assert!(guardias.iter().all(|f| !f.aliado && f.pelea()));
+        assert!(
+            sirvientes
+                .iter()
+                .all(|f| !f.aliado && f.puede_actuar() && !f.pelea())
+        );
+        assert!(
+            guardias.iter().all(|f| f.disciplinado == disciplinados),
+            "{rasgos_lugar:?} {:?}",
+            e.tipo
+        );
+    }
+}
+
+/// El palacio de 2, que gobierna una ciudad, con un tesoro guardado.
+fn palacio() -> Ficticio {
+    Ficticio::nuevo(&["civilizado"], 3).con(
+        TipoRelacion::Gobierna,
+        a(2),
+        ExtremoRelacion::Lugar(lugar(0)),
+    )
+}
+
+/// El espacio donde empieza cada defensor, por nombre.
+fn espacios_de_los_defensores(e: &Encuentro) -> Vec<(Identidad, String)> {
+    e.fichas
+        .iter()
+        .filter(|f| !f.aliado && !f.cautivo)
+        .map(|f| {
+            let espacio = e.espacio_en(f.posicion).unwrap();
+            (
+                f.identidad,
+                e.contexto.espacios[usize::from(espacio.0)].nombre.clone(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn la_guardia_personal_esta_junto_al_jefe_aunque_falten_centinelas() {
+    let m = palacio().con(TipoRelacion::GuardiaDe, a(3), a(2)).mundo();
+    for semilla in 0..4 {
+        let e = Encuentro::generar(
+            &m,
+            &situacion(Mision::Matar(actor(2))),
+            semilla,
+            &mut Fija(0),
+        )
+        .unwrap();
+        let espacios = espacios_de_los_defensores(&e);
+        assert!(
+            espacios.iter().all(|(_, n)| n == "sala de honor"),
+            "{espacios:?}"
+        );
+    }
+}
+
+#[test]
+fn el_calabozo_se_vigila_solo_si_hay_prisioneros() {
+    // Cinco guardias genéricos: con prisioneros, el cuarto va al calabozo;
+    // sin ellos, nadie.
+    for prisionero in [false, true] {
+        let mut f = palacio().bien(2, &["tesoro", "grande"]);
+        if prisionero {
+            f = f.con(TipoRelacion::PrisioneroDe, a(4), a(2));
+        }
+        let m = f.mundo();
+        for semilla in 0..4 {
+            let e = Encuentro::generar(
+                &m,
+                &situacion(Mision::Matar(actor(2))),
+                semilla,
+                &mut Fija(0),
+            )
+            .unwrap();
+            let en_el_calabozo = espacios_de_los_defensores(&e)
+                .iter()
+                .filter(|(i, n)| matches!(i, Identidad::Generico { .. }) && n == "calabozo")
+                .count();
+            assert_eq!(en_el_calabozo, usize::from(prisionero), "semilla {semilla}");
+        }
+    }
+}
+
+#[test]
+fn el_reparto_no_depende_de_la_mision() {
+    // Un prisionero (4) y el tesoro del lugar: se puede matar, robar y
+    // rescatar en el mismo palacio.
+    let m = palacio()
+        .con(TipoRelacion::PrisioneroDe, a(4), a(2))
+        .bien(2, &["tesoro", "grande"])
+        .mundo();
+    for semilla in 0..3 {
+        let puestos = |mision| {
+            let e = Encuentro::generar(&m, &situacion(mision), semilla, &mut Fija(0)).unwrap();
+            let mut ps: Vec<(Identidad, Posicion)> = e
+                .fichas
+                .iter()
+                .filter(|f| !f.aliado && !f.cautivo)
+                .filter_map(|f| Some((f.identidad, e.vigia(f.id)?.rutina()[0].en)))
+                .collect();
+            ps.sort();
+            ps
+        };
+        let matar = puestos(Mision::Matar(actor(2)));
+        assert_eq!(matar, puestos(Mision::Robar(objeto())), "semilla {semilla}");
+        assert_eq!(
+            matar,
+            puestos(Mision::Rescatar(actor(4))),
+            "semilla {semilla}"
+        );
+    }
 }
 
 #[test]
@@ -497,7 +803,7 @@ fn apostados(e: &Encuentro) -> Vec<Apostado> {
 }
 
 #[test]
-fn el_campamento_tiene_centinelas_en_los_pasos_y_una_ronda() {
+fn el_campamento_tiene_centinelas_en_los_pasos_y_un_guardaespaldas() {
     let m = Ficticio::nuevo(&[], 6).mundo();
     let defensores: Vec<_> = (3..6).map(actor).collect();
     for semilla in 0..8 {
@@ -520,19 +826,30 @@ fn el_campamento_tiene_centinelas_en_los_pasos_y_una_ronda() {
         );
         assert_eq!(pasos[0].rodeos, vec![pasos[1].id]);
         let (norte, sur) = (pasos[0].casillas[0].y, pasos[1].casillas[0].y);
-        // El jefe junto al fuego, mirando hacia el oeste; un centinela a dos
-        // pasos de cada hueco, mirándolo; y una ronda por detrás de los dos.
+        // El jefe junto al fuego, mirando hacia el oeste. Los tres guardias
+        // se reparten de a uno: un centinela a dos pasos del primer hueco,
+        // mirándolo; un guardaespaldas junto al jefe, mirando como él
+        // (los huecos son también los accesos del campamento, y ya tienen
+        // centinela); y otro centinela en el segundo hueco.
         let a = apostados(&e);
         assert_eq!(a.len(), 4, "semilla {semilla}");
         assert_eq!((a[0].0, a[0].1, a[0].2.0), ((27, 8), false, -1));
         assert_eq!(a[1], ((23, norte), false, (-1, 0)));
-        assert_eq!(a[2], ((23, sur), false, (-1, 0)));
-        assert_eq!((a[3].0, a[3].1), ((24, norte), true));
+        let junto = a[2].0;
+        assert_eq!(
+            (
+                27u16.abs_diff(junto.0).max(8u16.abs_diff(junto.1)),
+                a[2].1,
+                a[2].2
+            ),
+            (1, false, a[0].2)
+        );
+        assert_eq!(a[3], ((23, sur), false, (-1, 0)));
     }
 }
 
 #[test]
-fn el_palacio_vigila_cada_puerta_de_cada_sala() {
+fn el_palacio_reparte_la_guardia_por_roles() {
     let m = Ficticio::nuevo(&[], 8).mundo();
     let defensores: Vec<_> = (3..9).map(actor).collect();
     let e = Encuentro::fijo_matar(
@@ -548,17 +865,17 @@ fn el_palacio_vigila_cada_puerta_de_cada_sala() {
     assert_eq!(
         puestos,
         vec![
-            // Salón del objetivo: el jefe, el arco, la puerta lateral y una
-            // ronda entre los dos.
+            // El jefe, en el salón del objetivo.
             ((27, 8), false),
-            ((24, 8), false),
-            ((24, 2), false),
-            ((25, 8), true),
-            // Sala intermedia: la puerta principal, el pasillo de servicio y
-            // una ronda.
+            // De a uno, entradas y guardaespaldas: la puerta principal, el
+            // arco, el pasillo de servicio, la puerta lateral, la ronda de la
+            // sala intermedia (espacio de paso) y uno junto al jefe.
             ((14, 8), false),
+            ((24, 8), false),
             ((14, 14), false),
-            ((15, 8), true),
+            ((24, 2), false),
+            ((13, 14), true),
+            ((26, 9), false),
         ]
     );
     // Los pasos son las cuatro aberturas, con su rodeo en la misma pared.
@@ -646,15 +963,19 @@ fn un_puesto_por_acceso_del_blanco() {
                             });
                         let guardias = e.fichas.iter().filter(|f| !f.aliado).count();
                         assert_eq!(guardias, n + 1, "el jefe y sus guardias");
-                        // En las recetas de hoy, el blanco está en el último
-                        // espacio.
-                        let blanco = IdEspacio(e.contexto.espacios.len() as u16 - 1);
-                        let accesos = e.accesos_del_blanco(blanco);
-                        let en_el_blanco = apostados(&e)
+                        // El blanco es el espacio del jefe, el actor 2.
+                        let jefe = e
+                            .fichas
                             .iter()
-                            .filter(|((x, y), ..)| {
-                                e.espacio_en(Posicion { x: *x, y: *y, z: 1 }) == Some(blanco)
-                            })
+                            .find(|f| f.actor() == Some(actor(2)))
+                            .unwrap();
+                        let blanco = e.espacio_en(jefe.posicion).unwrap();
+                        let accesos = e.accesos_del_blanco(blanco);
+                        let en_el_blanco = e
+                            .fichas
+                            .iter()
+                            .filter_map(|f| e.vigia(f.id))
+                            .filter(|v| e.espacio_en(v.rutina()[0].en) == Some(blanco))
                             .count();
                         // Uno es el jefe; el resto cubre los accesos.
                         assert!(
@@ -668,4 +989,399 @@ fn un_puesto_por_acceso_del_blanco() {
             }
         }
     }
+}
+
+/// Dibujo en texto de un nivel: `#` muro, `.` donde se puede parar una ficha,
+/// `~` vacío hasta el fondo, `+` puerta, letras para los puntos y `E` la
+/// entrada. Para mirar las recetas a ojo.
+fn dibujo(p: &plano::Plano, z: u16) -> String {
+    let e = Encuentro::desde_plano_de_prueba(p.clone());
+    let mut s = String::new();
+    for y in 0..p.alto {
+        for x in 0..p.ancho {
+            let q = Posicion { x, y, z };
+            let punto = p.puntos.iter().find(|(_, v)| **v == q).map(|(k, _)| *k);
+            let c = if q == p.entrada {
+                'E'
+            } else if let Some(k) = punto {
+                match k {
+                    plano::Punto::Honor => 'H',
+                    plano::Punto::Tesoro => 'T',
+                    plano::Punto::Cautiverio => 'C',
+                }
+            } else if e.puerta_cerrada_en(q).is_some() {
+                '+'
+            } else if e.suelo(q) {
+                '.'
+            } else if (0..p.altura).all(|z| p.celdas_en(x, y, z) == Some(Celda::Aire)) {
+                '~'
+            } else if p.celdas_en(x, y, z) == Some(Celda::Muro) {
+                '#'
+            } else {
+                ' '
+            };
+            s.push(c);
+        }
+        s.push('\n');
+    }
+    s
+}
+
+#[test]
+#[ignore = "diagnóstico: cargo test -p desert-tiger-core dibujar_recetas -- --ignored --nocapture"]
+fn dibujar_recetas() {
+    let ambiente = BTreeSet::from([Ambiente::Puerto, Ambiente::Mercado]);
+    for semilla in 0..2 {
+        let p = recetas::Receta::Palacio
+            .construir(&ambiente, &mut Lcg(semilla))
+            .unwrap();
+        for z in [1, 4, 7] {
+            println!("palacio {semilla} z={z}\n{}", dibujo(&p, z));
+        }
+        let p = recetas::Receta::Calles
+            .construir(&ambiente, &mut Lcg(semilla))
+            .unwrap();
+        println!("calles {semilla}\n{}", dibujo(&p, 1));
+    }
+}
+
+/// Casillas a las que se llega caminando desde `desde`, sin pisar `vedadas`.
+fn alcanzables(e: &Encuentro, desde: Posicion, vedadas: &BTreeSet<Posicion>) -> BTreeSet<Posicion> {
+    let mut vistos = BTreeSet::from([desde]);
+    let mut cola = vec![desde];
+    while let Some(q) = cola.pop() {
+        for v in e.vecinos(q) {
+            if !vedadas.contains(&v) && vistos.insert(v) {
+                cola.push(v);
+            }
+        }
+    }
+    vistos
+}
+
+fn ambientes() -> [BTreeSet<Ambiente>; 4] {
+    [
+        BTreeSet::new(),
+        BTreeSet::from([Ambiente::Puerto]),
+        BTreeSet::from([Ambiente::Mercado]),
+        BTreeSet::from([Ambiente::Puerto, Ambiente::Mercado]),
+    ]
+}
+
+/// El borde donde queda la entrada: 0 oeste, 1 este, 2 norte, 3 sur.
+fn borde(p: &plano::Plano) -> u8 {
+    match p.entrada {
+        q if q.x == 0 => 0,
+        q if q.x == p.ancho - 1 => 1,
+        q if q.y == 0 => 2,
+        _ => 3,
+    }
+}
+
+#[test]
+fn las_calles_se_generan_con_cualquier_semilla() {
+    for ambiente in ambientes() {
+        let mut bordes = BTreeSet::new();
+        for semilla in 0..48 {
+            let p = recetas::Receta::Calles
+                .construir(&ambiente, &mut Lcg(semilla))
+                .unwrap_or_else(|e| panic!("{ambiente:?} {semilla}: {e:?}"));
+            let otra = recetas::Receta::Calles
+                .construir(&ambiente, &mut Lcg(semilla))
+                .unwrap();
+            assert_eq!(p.celdas, otra.celdas, "la misma semilla, el mismo plano");
+            bordes.insert(borde(&p));
+            let honor = p.puntos[&plano::Punto::Honor];
+            let (entrada, adentro, afuera) = (p.entrada, p.espacio_blanco, p.espacio_entrada);
+            let accesos = p
+                .contexto
+                .conexiones
+                .iter()
+                .filter(|c| (c.desde, c.hasta) == (afuera, adentro))
+                .count();
+            let e = Encuentro::desde_plano_de_prueba(p);
+            assert_eq!(e.validar_geometria(), Ok(()), "{ambiente:?} {semilla}");
+            assert!(
+                alcanzables(&e, entrada, &BTreeSet::new()).contains(&honor),
+                "{ambiente:?} {semilla}: la plaza no se alcanza"
+            );
+            assert!(
+                accesos >= 2,
+                "{ambiente:?} {semilla}: {accesos} calles a la plaza"
+            );
+        }
+        assert!(
+            bordes.len() >= 3,
+            "{ambiente:?}: la entrada siempre en {bordes:?}"
+        );
+    }
+}
+
+#[test]
+fn el_palacio_tiene_tres_entradas_y_tres_niveles() {
+    for ambiente in ambientes() {
+        let mut bordes = BTreeSet::new();
+        for semilla in 0..48 {
+            let p = recetas::Receta::Palacio
+                .construir(&ambiente, &mut Lcg(semilla))
+                .unwrap_or_else(|e| panic!("{ambiente:?} {semilla}: {e:?}"));
+            let otra = recetas::Receta::Palacio
+                .construir(&ambiente, &mut Lcg(semilla))
+                .unwrap();
+            assert_eq!(p.celdas, otra.celdas, "la misma semilla, el mismo plano");
+            bordes.insert(borde(&p));
+            let caso = format!("{ambiente:?} {semilla}");
+            let punto = |k| p.puntos[&k];
+            let (honor, tesoro, cautiverio) = (
+                punto(plano::Punto::Honor),
+                punto(plano::Punto::Tesoro),
+                punto(plano::Punto::Cautiverio),
+            );
+            let nombre = |id: IdEspacio| p.contexto.espacios[usize::from(id.0)].nombre.clone();
+            let calle = |id: IdEspacio| nombre(id).starts_with("calle");
+            // Las entradas: lo que une una calle con otro lugar.
+            let entradas: Vec<Vec<Posicion>> = p
+                .contexto
+                .conexiones
+                .iter()
+                .filter(|c| !c.salida && calle(c.desde) != calle(c.hasta))
+                .map(|c| c.recorrido.clone())
+                .collect();
+            assert_eq!(
+                entradas.len(),
+                3,
+                "{caso}: principal, servicio y alcantarilla"
+            );
+            let escaleras_arriba: Vec<Vec<Posicion>> = p
+                .contexto
+                .conexiones
+                .iter()
+                .filter(|c| nombre(c.desde) == "primer piso" || nombre(c.hasta) == "primer piso")
+                .map(|c| c.recorrido.clone())
+                .collect();
+            let patio = p
+                .contexto
+                .espacios
+                .iter()
+                .find(|e| e.nombre == "patio")
+                .cloned()
+                .unwrap();
+            let entrada = p.entrada;
+            let e = Encuentro::desde_plano_de_prueba(p);
+            assert_eq!(e.validar_geometria(), Ok(()), "{caso}");
+            let nada = BTreeSet::new();
+            let todo = alcanzables(&e, entrada, &nada);
+            for q in [honor, tesoro, cautiverio] {
+                assert!(todo.contains(&q), "{caso}: no se llega a {q:?}");
+            }
+            // Tres niveles, y el calabozo abajo.
+            for z in [1, 4, 7] {
+                assert!(todo.iter().any(|q| q.z == z), "{caso}: nada en z {z}");
+            }
+            assert_eq!(cautiverio.z, 1, "{caso}");
+            // Son tres entradas distintas: sin cualquiera de ellas se sigue
+            // llegando, y sin las tres no.
+            for (i, cerrada) in entradas.iter().enumerate() {
+                let vedadas = cerrada.iter().copied().collect();
+                assert!(
+                    alcanzables(&e, entrada, &vedadas).contains(&honor),
+                    "{caso}: sin la entrada {i} no se llega"
+                );
+            }
+            let todas = entradas.iter().flatten().copied().collect();
+            assert!(!alcanzables(&e, entrada, &todas).contains(&honor), "{caso}");
+            // Se llega a la sala de honor sin pisar el patio.
+            let patio: BTreeSet<Posicion> = todo
+                .iter()
+                .copied()
+                .filter(|q| e.espacio_en(*q).is_some_and(|id| id == patio.id))
+                .collect();
+            assert!(
+                alcanzables(&e, entrada, &patio).contains(&honor),
+                "{caso}: solo se llega cruzando el patio"
+            );
+            // El primer piso tiene dos escaleras: sin cualquiera de ellas se
+            // sigue bajando.
+            assert_eq!(escaleras_arriba.len(), 2, "{caso}");
+            let arriba = *todo.iter().find(|q| q.z == 7).unwrap();
+            for escalera in &escaleras_arriba {
+                // Se veda el escalón del medio, que no es de ningún piso.
+                let vedadas = BTreeSet::from([escalera[1], escalera[2]]);
+                assert!(
+                    alcanzables(&e, arriba, &vedadas).contains(&honor),
+                    "{caso}: sin una escalera, el primer piso es una trampa"
+                );
+            }
+        }
+        assert!(
+            bordes.len() >= 3,
+            "{ambiente:?}: la entrada siempre en {bordes:?}"
+        );
+    }
+}
+
+/// Cómo terminan los ataques al palacio nuevo, por misión y respuesta, y por
+/// dónde pasó el grupo.
+#[test]
+#[ignore = "diagnóstico: cargo test --release -p desert-tiger-core barrido_palacio -- --ignored --nocapture"]
+fn barrido_palacio() {
+    let mut f = Ficticio::nuevo(&["civilizado", "puerto", "mercado"], 8)
+        .con(
+            TipoRelacion::Gobierna,
+            a(2),
+            ExtremoRelacion::Lugar(lugar(0)),
+        )
+        .con(TipoRelacion::PrisioneroDe, a(7), a(2))
+        .con(
+            TipoRelacion::LlevadoPor,
+            ExtremoRelacion::Objeto(objeto()),
+            a(2),
+        );
+    for g in 3..6 {
+        f = f.con(TipoRelacion::GuardiaDe, a(g), a(2));
+    }
+    // Un tesoro grande, como el de Miraz: 5 guardias y 5 sirvientes.
+    let m = f.bien(2, &["tesoro", "grande"]).mundo();
+    let mut resumen: BTreeMap<String, u32> = BTreeMap::new();
+    for mision in [
+        Mision::Matar(actor(2)),
+        Mision::Rescatar(actor(7)),
+        Mision::Robar(objeto()),
+    ] {
+        for opcion in [Opcion::Cargar, Opcion::PorElObjetivo, Opcion::Defenderse] {
+            for s in 0..8u64 {
+                let mut e = Encuentro::generar(&m, &situacion(mision), s, &mut Lcg(s)).unwrap();
+                let mut azar = Lcg(s ^ 0x9e37);
+                let mut niveles = BTreeSet::new();
+                while e.pulso < 600 && e.desenlace.is_none() && !e.bloqueado {
+                    if !e.decision_evacuacion.is_empty() {
+                        e.responder_evacuacion(true).unwrap();
+                        continue;
+                    }
+                    if let Some(o) = e.oportunidad.clone() {
+                        if o.situacion == Situacion::SinAvance {
+                            break;
+                        }
+                        let elegida = if o.opciones.contains(&opcion) {
+                            opcion
+                        } else {
+                            o.por_defecto()
+                        };
+                        e.elegir(elegida).unwrap();
+                        continue;
+                    }
+                    e.avanzar(&mut azar).unwrap();
+                    for g in e.fichas.iter().filter(|g| g.aliado && !g.cautivo) {
+                        niveles.insert(g.posicion.z);
+                    }
+                }
+                let fin = match (&e.desenlace, e.bloqueado || e.oportunidad.is_some()) {
+                    (Some(d), _) => format!("{d:?}"),
+                    (None, true) => "BLOQUEO".to_owned(),
+                    (None, false) => "NO TERMINA".to_owned(),
+                };
+                let tipo = match mision {
+                    Mision::Matar(_) => "matar",
+                    Mision::Rescatar(_) => "rescatar",
+                    Mision::Robar(_) => "robar",
+                };
+                let grupo: Vec<_> = e
+                    .fichas
+                    .iter()
+                    .filter(|g| g.aliado)
+                    .map(|g| {
+                        (
+                            g.posicion.x,
+                            g.posicion.y,
+                            g.posicion.z,
+                            e.espacio_en(g.posicion),
+                        )
+                    })
+                    .collect();
+                println!(
+                    "{tipo} {opcion:?} s={s}: {fin} pulso={} niveles={niveles:?} plan={:?} {grupo:?}",
+                    e.pulso,
+                    e.plan_activo(true).map(|p| (p.tipo, p.bloqueo)),
+                );
+                *resumen.entry(format!("{tipo} {fin}")).or_default() += 1;
+            }
+        }
+    }
+    println!("{resumen:#?}");
+}
+
+#[test]
+fn un_sirviente_que_ve_al_grupo_da_la_alarma_no_pelea_y_huye() {
+    use super::super::combate::pruebas::{Semilla, jugar};
+    let m = palacio().bien(2, &["tesoro"]).mundo();
+    let mut e =
+        Encuentro::generar(&m, &situacion(Mision::Matar(actor(2))), 0, &mut Fija(0)).unwrap();
+    let sirviente = e.fichas.iter().find(|f| f.presente).unwrap().id;
+    assert!(
+        e.vigia(sirviente).is_some(),
+        "el sirviente vigila mientras trabaja"
+    );
+    let desde = e.ficha(sirviente).unwrap().posicion;
+    // Uno del grupo, a la vista del sirviente, que se da vuelta hacia él.
+    let ocupadas: BTreeSet<Posicion> = e.fichas.iter().map(|f| f.posicion).collect();
+    let casillas: Vec<Posicion> = e
+        .contexto
+        .espacios
+        .iter()
+        .flat_map(|es| {
+            (es.min.x..=es.max.x).flat_map(move |x| {
+                (es.min.y..=es.max.y)
+                    .flat_map(move |y| (es.min.z..=es.max.z).map(move |z| Posicion { x, y, z }))
+            })
+        })
+        .filter(|q| !ocupadas.contains(q) && e.transitable(*q))
+        .collect();
+    let (mirada, visible) = [
+        (1, 0),
+        (-1, 0),
+        (0, 1),
+        (0, -1),
+        (1, 1),
+        (1, -1),
+        (-1, 1),
+        (-1, -1),
+    ]
+    .into_iter()
+    .flat_map(|m| casillas.iter().map(move |q| (m, *q)))
+    .filter(|(m, q)| e.ve(desde, *m, *q))
+    .min_by_key(|(_, q)| distancia(desde, *q))
+    .expect("el sirviente ve alguna casilla libre");
+    e.vigias.get_mut(&sirviente).unwrap().mirada = mirada;
+    let intruso = e.fichas.iter().position(|f| f.aliado).unwrap();
+    e.fichas[intruso].posicion = visible;
+    e.vigilar(&mut Semilla(0)).unwrap();
+    assert!(e.alarma && e.enterado(sirviente));
+    // Nadie lo ataca ni ataca a nadie, y se va del tablero.
+    jugar(&mut e, 0, 200);
+    let golpes_al_sirviente = e.sucesos.iter().any(|s| {
+        matches!(*s, Suceso::Golpe { atacante, blanco, .. }
+            if atacante == sirviente || blanco == sirviente)
+    });
+    assert!(!golpes_al_sirviente);
+    let s = e.ficha(sirviente).unwrap();
+    assert!(s.salio && s.golpes == 0, "{:?}", s.posicion);
+}
+
+#[test]
+fn un_generico_que_captura_captura_en_nombre_del_jefe() {
+    let m = palacio().bien(2, &["tesoro"]).mundo();
+    let e = Encuentro::generar(&m, &situacion(Mision::Matar(actor(2))), 0, &mut Fija(0)).unwrap();
+    let guardia = e
+        .fichas
+        .iter()
+        .find(|f| !f.presente && f.actor().is_none())
+        .unwrap();
+    assert_eq!(e.captor_en_el_mundo(guardia), Some(actor(2)));
+    // Un actor captura en su propio nombre.
+    let jefe = e
+        .fichas
+        .iter()
+        .find(|f| f.actor() == Some(actor(2)))
+        .unwrap();
+    assert_eq!(e.captor_en_el_mundo(jefe), Some(actor(2)));
 }

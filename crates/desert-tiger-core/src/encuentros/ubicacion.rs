@@ -66,7 +66,7 @@ impl Encuentro {
         let Some(vistas) = &self.vistas else {
             return false;
         };
-        f.puede_actuar()
+        f.pelea()
             && vistas.get(&f.id).is_some_and(|v| !v.is_empty())
             && self.ubicados.get(&f.id).is_none_or(BTreeSet::is_empty)
     }

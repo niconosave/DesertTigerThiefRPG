@@ -521,6 +521,7 @@ impl Programa {
                             ("EsclavoDe", TipoRelacion::EsclavoDe),
                             ("Sirviente", TipoRelacion::Sirviente),
                             ("GuardiaDe", TipoRelacion::GuardiaDe),
+                            ("PerteneceA", TipoRelacion::PerteneceA),
                             ("MatadoPor", TipoRelacion::MatadoPor),
                             ("Conoce", TipoRelacion::Conoce),
                             ("Conectado", TipoRelacion::Conectado),
@@ -654,7 +655,8 @@ impl Programa {
                         true,
                         move |lua, v| {
                             let id = actor(c, &v[0])?;
-                            let Some(f) = tablero.fichas.iter().find(|f| f.actor == id) else {
+                            let Some(f) = tablero.fichas.iter().find(|f| f.actor() == Some(id))
+                            else {
                                 return Ok(Value::Nil);
                             };
                             posicion_visible(lua, f.posicion)

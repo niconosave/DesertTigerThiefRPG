@@ -49,6 +49,9 @@ impl Encuentro {
                 }
             }
         }
+        // Lo que se descubre de lejos, se ve: su terreno queda en la memoria
+        // como está ahora, aunque no se lo siga observando.
+        self.recordar_espacios(&nuevos);
         for e in nuevos {
             if self.espacios_descubiertos.insert(e) {
                 self.contexto.revision_conocimiento += 1;

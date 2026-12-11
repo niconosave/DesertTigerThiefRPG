@@ -198,7 +198,7 @@ impl Encuentro {
         let n = self
             .fichas
             .iter()
-            .filter(|f| f.aliado == aliado && f.puede_actuar())
+            .filter(|f| f.aliado == aliado && f.pelea())
             .count();
         u8::try_from(n).unwrap_or(u8::MAX)
     }
@@ -207,13 +207,13 @@ impl Encuentro {
         let miembros: Vec<_> = self
             .fichas
             .iter()
-            .filter(|f| f.aliado == aliado && f.puede_actuar())
+            .filter(|f| f.aliado == aliado && f.pelea())
             .collect();
         self.fichas
             .iter()
             .filter(|r| {
                 r.aliado != aliado
-                    && r.puede_actuar()
+                    && r.pelea()
                     && miembros
                         .iter()
                         .any(|m| self.participante_observable_por(m, r))
@@ -234,15 +234,13 @@ impl Encuentro {
             })
             .max_by_key(|b| b.id)
     }
-    fn indice_de(&self, id: IdFicha) -> Option<usize> {
+    pub(super) fn indice_de(&self, id: IdFicha) -> Option<usize> {
         self.fichas.iter().position(|f| f.id == id)
     }
     fn rivales_en_contacto(&self, f: &Ficha) -> usize {
         self.fichas
             .iter()
-            .filter(|r| {
-                r.aliado != f.aliado && r.puede_actuar() && self.contacto(f.posicion, r.posicion)
-            })
+            .filter(|r| r.aliado != f.aliado && r.pelea() && self.contacto(f.posicion, r.posicion))
             .count()
     }
     fn propios_en_contacto(&self, f: &Ficha) -> usize {
@@ -251,7 +249,7 @@ impl Encuentro {
             .filter(|o| {
                 o.id != f.id
                     && o.aliado == f.aliado
-                    && o.puede_actuar()
+                    && o.pelea()
                     && self.contacto(f.posicion, o.posicion)
             })
             .count()
@@ -909,10 +907,10 @@ impl Encuentro {
     /// no.
     pub(super) fn trabado(&self, id: IdFicha) -> bool {
         self.ficha(id).is_some_and(|f| {
-            f.puede_actuar()
+            f.pelea()
                 && self.fichas.iter().any(|r| {
                     r.aliado != f.aliado
-                        && r.puede_actuar()
+                        && r.pelea()
                         && self.peleando(r)
                         && self.contacto(f.posicion, r.posicion)
                 })
@@ -921,10 +919,10 @@ impl Encuentro {
     /// Si la ficha tiene a un paso del contacto a un rival que ya pelea.
     fn a_un_paso(&self, id: IdFicha) -> bool {
         self.ficha(id).is_some_and(|f| {
-            f.puede_actuar()
+            f.pelea()
                 && self.fichas.iter().any(|r| {
                     r.aliado != f.aliado
-                        && r.puede_actuar()
+                        && r.pelea()
                         && self.peleando(r)
                         && distancia(f.posicion, r.posicion) <= 2
                 })
@@ -939,7 +937,7 @@ impl Encuentro {
             .iter()
             .enumerate()
             .filter(|(_, r)| {
-                r.aliado != f.aliado && r.puede_actuar() && self.contacto(f.posicion, r.posicion)
+                r.aliado != f.aliado && r.pelea() && self.contacto(f.posicion, r.posicion)
             })
             .min_by_key(|(j, r)| {
                 (
@@ -981,9 +979,7 @@ impl Encuentro {
                 let encima = self
                     .fichas
                     .iter()
-                    .filter(|o| {
-                        o.aliado != f.aliado && o.puede_actuar() && self.contacto(q, o.posicion)
-                    })
+                    .filter(|o| o.aliado != f.aliado && o.pelea() && self.contacto(q, o.posicion))
                     .count();
                 let exposicion = u8::try_from(encima.saturating_sub(1)).unwrap_or(u8::MAX);
                 let costo = t
@@ -1420,7 +1416,7 @@ impl Encuentro {
                 let Some(Papel::Carga { casilla, .. }) = imaginados.get(&f) else {
                     return None;
                 };
-                let m = evaluador.movimiento(f, &[*casilla], 0, &amenaza)?;
+                let m = evaluador.movimiento(f, &[*casilla], 0, &amenaza, &BTreeSet::new())?;
                 (!m.ruta.is_empty()).then_some((f, m.ruta))
             })
             .collect()
@@ -1473,7 +1469,13 @@ impl Encuentro {
             .then(|| evaluador.adelantar(frente))
             .flatten()
             .map(|adelante| evaluador.formar(&actores, lider, adelante, None));
-        let en_columna = matches!(adelante, Some(None));
+        // La línea de ahora o la de adelante; si ninguna se puede formar desde
+        // donde están, también sigue en columna.
+        let formacion = match adelante {
+            Some(adelante) => adelante,
+            None => evaluador.formar(&actores, lider, frente, None),
+        };
+        let en_columna = formacion.is_none();
         let (papeles, frente) = if acometer || en_columna {
             actores = self.acometen(aliado, &actores);
             let blanco = Self::blanco_de_carga(&evaluador, &actores);
@@ -1483,9 +1485,6 @@ impl Encuentro {
             };
             (papeles, frente)
         } else {
-            let formacion = adelante
-                .flatten()
-                .or_else(|| evaluador.formar(&actores, lider, frente, None));
             let Some(formacion) = formacion else {
                 return;
             };
@@ -1542,7 +1541,7 @@ impl Encuentro {
                 // Contra el blanco si está al lado; si no, contra quien esté.
                 if let Some(j) = self
                     .indice_de(blanco)
-                    .filter(|&j| self.fichas[j].puede_actuar() && !self.cargando(f.id))
+                    .filter(|&j| self.fichas[j].pelea() && !self.cargando(f.id))
                     .filter(|&j| self.contacto(f.posicion, self.fichas[j].posicion))
                 {
                     return Intento::Atacar(j);
@@ -1584,10 +1583,7 @@ impl Encuentro {
                 avanzar()
             }
             Papel::Asalto { jefe, .. } => {
-                let Some(j) = self
-                    .indice_de(jefe)
-                    .filter(|&j| self.fichas[j].puede_actuar())
-                else {
+                let Some(j) = self.indice_de(jefe).filter(|&j| self.fichas[j].pelea()) else {
                     return self.comportamiento_combatir(i, siguiente);
                 };
                 if self.contacto(f.posicion, self.fichas[j].posicion) && en_contacto.is_some() {
@@ -1657,7 +1653,7 @@ impl Encuentro {
             .participantes
             .iter()
             .filter_map(|id| self.ficha(*id))
-            .filter(|f| f.puede_actuar())
+            .filter(|f| f.pelea())
             .collect();
         let contacto = capaces.iter().any(|f| self.rivales_en_contacto(f) > 0);
         let mut papeles = b.papeles.clone();
@@ -1801,12 +1797,12 @@ impl Encuentro {
             .participantes
             .iter()
             .filter_map(|id| self.ficha(*id))
-            .filter(|f| f.puede_actuar())
+            .filter(|f| f.pelea())
             .collect();
         let rivales: Vec<&Ficha> = self
             .fichas
             .iter()
-            .filter(|r| r.aliado != aliado && r.puede_actuar())
+            .filter(|r| r.aliado != aliado && r.pelea())
             .collect();
         let cayo = |id: IdFicha| {
             self.indice_de(id)
@@ -1814,12 +1810,14 @@ impl Encuentro {
         };
         match b.tipo {
             TipoComportamiento::Juntos => {
-                // La línea se rompe si un rival ocupa uno de sus lugares o si
-                // cae uno de los que la forman.
-                let rota = papeles.iter().any(|(id, p)| match p {
-                    Papel::Linea(q) => cayo(*id) || rivales.iter().any(|r| r.posicion == *q),
-                    _ => false,
-                });
+                // La línea se rompe si un rival ocupa uno de sus lugares, si
+                // cae uno de los que la forman o si ya no se puede formar
+                // desde donde están (quedó sin frente).
+                let rota = b.frente.is_none()
+                    || papeles.iter().any(|(id, p)| match p {
+                        Papel::Linea(q) => cayo(*id) || rivales.iter().any(|r| r.posicion == *q),
+                        _ => false,
+                    });
                 if rota {
                     return Some(DesenlaceComportamiento::LineaRota);
                 }
@@ -1869,7 +1867,7 @@ impl Encuentro {
                             && self.ficha(*blanco).is_some_and(|x| x.golpes >= 2))
                 });
                 let rodeado = blancos.iter().filter_map(|id| self.ficha(*id)).any(|r| {
-                    r.puede_actuar()
+                    r.pelea()
                         && capaces
                             .iter()
                             .filter(|f| self.contacto(f.posicion, r.posicion))
@@ -1945,7 +1943,7 @@ impl Encuentro {
     fn grupo_en_contacto(&self) -> bool {
         self.fichas
             .iter()
-            .any(|f| f.aliado && f.puede_actuar() && self.rivales_en_contacto(f) > 0)
+            .any(|f| f.aliado && f.pelea() && self.rivales_en_contacto(f) > 0)
     }
     /// Inactividad: los dos bandos saben uno del otro (en alerta), sin
     /// contacto, y nadie acortó la distancia al rival ni tomó la ofensiva en
@@ -1974,7 +1972,7 @@ impl Encuentro {
     /// Si la ficha huye: su bando se quebró y sigue en el tablero.
     pub fn huyendo(&self, ficha: IdFicha) -> bool {
         self.ficha(ficha)
-            .is_some_and(|f| !f.salio && f.puede_actuar() && self.temple(f.aliado).quebrado)
+            .is_some_and(|f| !f.salio && f.pelea() && self.temple(f.aliado).quebrado)
     }
     /// Capa de desarrollo: casillas observables con la llegada rival mínima y
     /// la marca de brecha, calculadas para el bando del grupo.
@@ -1992,7 +1990,7 @@ impl Encuentro {
         if self.rival_disperso || self.retirandose() {
             return;
         }
-        let quedan = self.fichas.iter().any(|f| !f.aliado && f.puede_actuar());
+        let quedan = self.fichas.iter().any(|f| !f.aliado && f.pelea());
         let objetivo_vivo = self
             .indice_objetivo()
             .map(|i| &self.fichas[i])
@@ -3412,6 +3410,29 @@ pub(super) mod pruebas {
         assert_eq!(e.fichas[indice(&e, 3)].golpes, 1);
     }
 
+    #[test]
+    fn golpe_con_el_grupo_invulnerable_no_hiere_al_grupo() {
+        let mut e = duelo();
+        e.invulnerables = true;
+        // Un 20 natural de B3 contra G0 haría una herida: solo lo hace ceder.
+        let antes = e.fichas.clone();
+        let golpes = BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]);
+        e.resolver_golpes(&antes, golpes, &mut Secuencia::nueva(&[19], 0))
+            .unwrap();
+        assert_eq!(e.fichas[indice(&e, 0)].golpes, 0);
+        assert!(!hay(&e, |s| matches!(s, Suceso::Herida { .. })));
+        // Acorralado tampoco: sin lugar para ceder, el golpe no hiere.
+        ubicar(&mut e, &[(0, 0, 0), (3, 1, 1), (1, 1, 0), (2, 0, 1)]);
+        let antes = e.fichas.clone();
+        let golpes = BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]);
+        e.resolver_golpes(&antes, golpes, &mut Secuencia::nueva(&[8], 0))
+            .unwrap();
+        assert_eq!(e.fichas[indice(&e, 0)].golpes, 0);
+        // Los rivales sí siguen recibiendo heridas.
+        golpear(&mut e, false, 14);
+        assert_eq!(e.fichas[indice(&e, 3)].golpes, 1);
+    }
+
     // Temple.
 
     /// Campamento con tres defensores además del jefe; B3 acaba de caer.
@@ -3546,7 +3567,7 @@ pub(super) mod pruebas {
         }
     }
     #[test]
-    fn escabullirse_sigue_emboscando_y_al_ser_vistos_van_por_el_jefe() {
+    fn escabullirse_sigue_emboscando_y_sin_paso_oculto_van_por_el_jefe() {
         let mut e = hasta_el_mirador(0);
         e.elegir(Opcion::Escabullirse).unwrap();
         // No es un cambio de plan: siguen emboscando, ahora hacia el jefe.
@@ -3559,11 +3580,16 @@ pub(super) mod pruebas {
             e.direccion(f.id).map(|d| d.papel),
             Some(Papel::Acecho { blanco, .. }) if blanco == jefe
         )));
+        // El guardaespaldas junto al jefe vigila el acercamiento: sin paso
+        // oculto, el jugador decide ir por el jefe igual.
         for _ in 0..40 {
             if e.alarma {
                 break;
             }
-            assert!(e.oportunidad.is_none(), "{:?}", e.oportunidad);
+            if let Some(o) = e.oportunidad.clone() {
+                assert_eq!(o.situacion, Situacion::SinPasoOculto);
+                e.elegir(Opcion::PorElObjetivo).unwrap();
+            }
             e.avanzar(&mut azar).unwrap();
         }
         assert!(e.alarma);

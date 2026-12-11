@@ -1,13 +1,17 @@
-//! Lo que comparten los planes sigilosos que van hacia algo (`Infiltrarse` y
-//! `Emboscar`): medir si avanzan, esperar la oportunidad y, si no hay paso
-//! oculto, ofrecer la decisión; y la línea que se arrima para cargar.
+//! Lo que comparten los planes sigilosos que van hacia algo (`Infiltrarse`,
+//! `Emboscar` y `Salir` en silencio): medir si avanzan, esperar la
+//! oportunidad y, si no hay paso oculto, ofrecer la decisión; y la línea que
+//! se arrima para cargar.
 //!
 //! **Avance.** Cada pulso se mide si el grupo se acercó a la meta del plan:
 //! lo que vinieron a buscar (`Infiltrarse`), el mirador (`Emboscar`), el
-//! objetivo (escabulléndose) o el enemigo más cercano (arrimándose). Avanza
-//! si el más cercano de ellos queda a menos pasos de la meta que nunca antes
-//! en el plan. Hasta conocer lo buscado exploran y no se mide: no hay meta
-//! (si los ven explorando, la alarma trae su propia decisión).
+//! objetivo (escabulléndose), el enemigo más cercano (arrimándose) o la
+//! salida (`Salir`). Hasta conocer lo buscado exploran, y la meta es la
+//! frontera hacia donde va cada explorador (la conserva hasta descubrirla).
+//! Avanza si el más cercano de ellos queda a menos pasos de la meta que nunca
+//! antes en el plan, o si explorando cambiaron de frontera porque
+//! descubrieron la anterior (la meta se vuelve a medir desde ahí). Así, si para seguir explorando hay que pasar por la
+//! vista de un guardia, también se espera la oportunidad y decide el jugador.
 //!
 //! **Esperar la oportunidad.** Mientras no avanzan siguen sus rutas
 //! sigilosas, que ya esperan a que pase una ronda. El plazo es una vuelta de
@@ -32,24 +36,26 @@ impl Encuentro {
     /// Mide el avance de los planes sigilosos activos del grupo, al final
     /// del pulso.
     pub(crate) fn medir_avance(&mut self) {
-        let medidas: Vec<(IdPlan, Option<u16>)> = self
+        let medidas: Vec<(IdPlan, Option<u16>, Vec<Posicion>)> = self
             .planes
             .iter()
-            .filter(|p| {
-                p.estado == EstadoPlan::Activo
-                    && matches!(p.tipo, TipoPlan::Infiltrarse | TipoPlan::Emboscar)
+            .filter(|p| p.estado == EstadoPlan::Activo && self.mide_avance(p))
+            .map(|p| {
+                let (metas, explorando) = self.metas_sigilosas(p);
+                let frontera = if explorando { metas.clone() } else { vec![] };
+                (p.id, self.pasos_a(metas, p), frontera)
             })
-            .map(|p| (p.id, self.pasos_a_la_meta(p)))
             .collect();
-        for (id, pasos) in medidas {
+        for (id, pasos, frontera) in medidas {
             let Some(p) = self.planes.iter_mut().find(|p| p.id == id) else {
                 continue;
             };
             let a = &mut p.avance;
             match pasos {
-                Some(d) if a.mejor.is_none_or(|m| d < m) => {
+                Some(d) if a.frontera != frontera || a.mejor.is_none_or(|m| d < m) => {
                     a.mejor = Some(d);
                     a.quietos = 0;
+                    a.frontera = frontera;
                 }
                 Some(_) => a.quietos = a.quietos.saturating_add(1),
                 None => *a = Avance::default(),
@@ -57,8 +63,23 @@ impl Encuentro {
         }
     }
 
-    /// Dónde quiere llegar el plan sin ser visto, si ya lo sabe.
-    fn meta_sigilosa(&self, plan: &PlanLocal) -> Option<Posicion> {
+    /// Los planes que van sin ser vistos hacia una meta: infiltrarse,
+    /// emboscar y salir en silencio.
+    fn mide_avance(&self, plan: &PlanLocal) -> bool {
+        match plan.tipo {
+            TipoPlan::Infiltrarse | TipoPlan::Emboscar => true,
+            TipoPlan::Salir => self.grupo_en_silencio(),
+            _ => false,
+        }
+    }
+
+    /// Dónde quiere llegar el plan sin ser visto: una casilla, o mientras
+    /// explora, la frontera hacia donde va cada explorador (y entonces dice
+    /// que explora). Vacío si no hay a dónde ir.
+    fn metas_sigilosas(&self, plan: &PlanLocal) -> (Vec<Posicion>, bool) {
+        if plan.tipo == TipoPlan::Salir {
+            return (vec![self.entrada], false);
+        }
         let miembros = self.capaces_del_plan(plan);
         let buscado = || {
             if !self.objetivo_conocido() {
@@ -69,25 +90,48 @@ impl Encuentro {
                 None => self.indice_objetivo().map(|j| self.fichas[j].posicion),
             }
         };
+        let explorando = || -> (Vec<Posicion>, bool) {
+            let destinos = miembros
+                .iter()
+                .filter_map(|id| {
+                    let d = self.direccion(*id)?;
+                    let b = self.comportamiento(d.id)?;
+                    (b.tipo == TipoComportamiento::Explorar)
+                        .then(|| b.destinos.get(id).copied())
+                        .flatten()
+                })
+                .collect();
+            (destinos, true)
+        };
         if plan.tiene(Consigna::Arrimarse) {
-            self.por_cercania(&miembros).first().copied()
+            let enemigo = self.por_cercania(&miembros).first().copied();
+            (enemigo.into_iter().collect(), false)
         } else if plan.tipo == TipoPlan::Emboscar && !plan.tiene(Consigna::Escabullirse) {
-            plan.puesto.or_else(buscado)
+            match plan.puesto.or_else(buscado) {
+                Some(m) => (vec![m], false),
+                None => explorando(),
+            }
         } else {
-            buscado()
+            match buscado() {
+                Some(m) => (vec![m], false),
+                None => explorando(),
+            }
         }
     }
 
-    /// Los pasos a la meta del más cercano de los miembros capaces.
-    fn pasos_a_la_meta(&self, plan: &PlanLocal) -> Option<u16> {
-        let meta = self.meta_sigilosa(plan)?;
-        let miembros: BTreeSet<Posicion> = self
-            .capaces_del_plan(plan)
+    /// Los pasos a la meta más cercana del más cercano de los miembros
+    /// capaces, por el terreno que el grupo conoce: el que usa para elegir
+    /// sus rutas. Por el terreno real, un camino desconocido más corto haría
+    /// parecer que no avanzan mientras van por el que conocen.
+    fn pasos_a(&self, metas: Vec<Posicion>, plan: &PlanLocal) -> Option<u16> {
+        let capaces = self.capaces_del_plan(plan);
+        let escena = self.escena_conocida_por(*capaces.first()?)?;
+        let miembros: BTreeSet<Posicion> = capaces
             .iter()
             .filter_map(|id| self.ficha(*id).map(|f| f.posicion))
             .collect();
-        let mut vistos = BTreeSet::from([meta]);
-        let mut frontera = vec![meta];
+        let mut vistos: BTreeSet<Posicion> = metas.iter().copied().collect();
+        let mut frontera = metas;
         let mut pasos = 0u16;
         while !frontera.is_empty() {
             if frontera.iter().any(|p| miembros.contains(p)) {
@@ -96,7 +140,7 @@ impl Encuentro {
             pasos = pasos.saturating_add(1);
             frontera = frontera
                 .into_iter()
-                .flat_map(|a| self.vecinos(a))
+                .flat_map(|a| escena.vecinos(a))
                 .filter(|b| vistos.insert(*b))
                 .collect();
         }
@@ -144,7 +188,7 @@ impl Encuentro {
     /// jugador decide.
     pub(crate) fn esperando_oportunidad(&self) -> bool {
         self.plan_activo(true).is_some_and(|p| {
-            matches!(p.tipo, TipoPlan::Infiltrarse | TipoPlan::Emboscar)
+            self.mide_avance(p)
                 && p.avance.mejor.is_some()
                 && (!self.sin_paso_oculto(p) || !p.respondidas.contains(&Situacion::SinPasoOculto))
         })

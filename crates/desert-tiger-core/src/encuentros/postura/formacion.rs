@@ -4,7 +4,8 @@
 //!    ancla hacia el centro de los rivales a la vista.
 //! 2. **La formación.** Una línea perpendicular a ese rumbo, centrada en el
 //!    ancla, con lugar para tantos como rivales haya más uno. Quien no entra
-//!    forma otra fila detrás. Las paredes cortan la línea.
+//!    forma otra fila detrás. Las paredes cortan la línea. Si alguno no puede
+//!    llegar a su casilla sin pasar por encima de otro, no hay formación.
 //! 3. **Dónde.** En el lugar del grupo o contra un paso angosto. El paso
 //!    sirve si se llega antes que el rival; se elige el lugar donde pelean
 //!    más de los nuestros por cada rival que puede pelear.
@@ -302,6 +303,12 @@ impl Evaluador {
             })
             .collect();
         let (casillas, llegada) = self.asignar(actores, lider, &casillas, &exposicion);
+        // Si alguno no puede llegar a su casilla sin pasar por encima de otro
+        // (una línea cortada por un hueco de una casilla, con uno parado en
+        // el hueco), no es una formación.
+        if llegada == SIN_LLEGADA {
+            return None;
+        }
         Some(Formacion {
             frente,
             paso,

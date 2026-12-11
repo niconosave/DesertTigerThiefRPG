@@ -948,7 +948,8 @@ especial.
     `HORIZONTE_CHOQUE = 3` pulsos: quien queda primero en el camino de una
     carga está más expuesto.
 - **Desenlace de Juntos sin pasos.**
-  - Línea rota: un rival ocupa uno de sus lugares, o cae uno de los suyos.
+  - Línea rota: un rival ocupa uno de sus lugares, o cae uno de los suyos,
+    o ya no se puede formar desde donde están (plan 068).
   - Rodeados: alguien de la línea recibe por dos lados opuestos.
   - Se borró el papel `Apoyo`, que ya no se producía.
 
@@ -1215,6 +1216,18 @@ sigue pasos explícitos (`postura/formacion.rs`).
    - Tiene lugar para `rivales + 1`.
    - Las paredes la cortan.
    - Quien no entra forma una fila detrás.
+   - Si alguno no puede llegar a su casilla sin pasar por encima de otro, no
+     hay formación (plan 068). Pasa con una línea en diagonal que atraviesa
+     un hueco de una casilla: el que se para en el hueco tapa a los demás.
+   - Quien ya está en su casilla de la línea no se corre: los demás lo
+     rodean, no le pasan por encima (plan 068). Es la misma regla con que se
+     calcula la llegada. Antes la ruta lo atravesaba como a cualquier
+     compañero, y el de atrás se quedaba esperando a que se moviera.
+   - Cada pulso la línea se vuelve a formar desde donde están todos. Si ya
+     no se puede (uno quedó en un hueco que otro tiene que cruzar), en
+     `Juntos` la línea está rota (`LineaRota`) y en `Cargar` sigue en
+     columna, como cuando la línea no entra adelante (plan 068). Antes se
+     conservaban los lugares viejos y el grupo quedaba quieto.
 3. **Dónde.** `formacion` compara dos tipos de candidatos:
    - En el lugar del grupo: la casilla libre más cercana a su centro. Si no
      llegan a tiempo, retrocede hasta `RETROCESO_MAXIMO = 2` casillas.
@@ -1517,3 +1530,14 @@ empate](../../diseno/combate-comportamientos-peligro-y-temple.md#inactividad-en-
 - Prueba nueva: `inactividad_sin_verse_tambien_se_ofrece`. Las cuatro pruebas
   `empate_*` se renombraron a `inactividad_*`.
 - El barrido de infiltraciones termina en todos los casos.
+- **Hacerse fuertes (plan 068, 2026-12-10).** Se ofrece siempre que los
+  descubren, aunque haya sido un sirviente: tarde o temprano avisa a un
+  guardia (decisión del usuario). Elegirlo:
+  - pone al grupo en alerta aunque todavía no tenga a nadie cerca;
+  - mientras dure `Resistir`, el grupo espera en su lugar (`Combatir`,
+    `Combatiente`): no explora ni va por el objetivo.
+
+  Antes, si nadie venía, el grupo seguía explorando (y en un pasillo los
+  exploradores rotaban sin avanzar), o quedaba sin alerta y el bloqueo se
+  daba como «no encuentra una ruta». Ahora llega la pregunta de la
+  inactividad. Prueba: `hacerse_fuertes_es_esperar_en_alerta_sin_explorar`.

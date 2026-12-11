@@ -365,6 +365,8 @@ pub struct Partida {
     inicio: InstanteAccion,
     resto: FraccionDia,
     ordinal: u64,
+    /// Opción de desarrollo: el grupo no puede ser herido en los encuentros.
+    invulnerables: bool,
 }
 fn error_crear(detalle: String) -> ErrorCrearPartida {
     ErrorCrearPartida {
@@ -435,6 +437,7 @@ impl Partida {
             inicio,
             resto: FraccionDia::CERO,
             ordinal: 0,
+            invulnerables: false,
         };
         if let Err(e) = partida.abrir_fechas(inicio, true, eventos_partida::Continuacion::Inicial) {
             partida.fatal(CodigoFatalSesion::EventoNarrativo, e);
@@ -449,6 +452,17 @@ impl Partida {
     }
     pub fn mundo_visible(&self) -> VistaMundo {
         self.mundo_visible.clone()
+    }
+    /// Opción de desarrollo: si el grupo puede ser herido en los encuentros.
+    /// Vale para el encuentro en curso y los siguientes.
+    pub fn invulnerables(&self) -> bool {
+        self.invulnerables
+    }
+    pub fn alternar_invulnerables(&mut self) {
+        self.invulnerables = !self.invulnerables;
+        if let Some(a) = &mut self.ataque {
+            a.motor.invulnerables = self.invulnerables;
+        }
     }
     /// Proyección de depuración: revela el terreno actual sin alterar la exploración.
     pub fn mapa_completo_para_desarrollo(&self) -> VistaMapa {

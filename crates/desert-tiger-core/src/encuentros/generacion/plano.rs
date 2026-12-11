@@ -27,10 +27,17 @@ impl Zona {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub(crate) enum Punto {
     Honor,
+    /// Donde se guarda un tesoro.
+    Tesoro,
+    /// Donde se tiene a los prisioneros.
+    Cautiverio,
 }
 
-/// Alto de la columna que escribe `rellenar`: suelo en z 0 y muro de z 0 a 2.
+/// Alto de la columna que escribe `rellenar` sobre el nivel del suelo: la
+/// losa y dos celdas de aire para pararse, o tres de muro.
 const ALTO_COLUMNA: u16 = 3;
+/// Lo que hay debajo de la losa cuando hay subsuelo.
+const ROCA: Celda = Celda::Solido(MaterialLocal::Piedra);
 
 #[derive(Clone, Debug)]
 pub(crate) struct Plano {
@@ -38,6 +45,9 @@ pub(crate) struct Plano {
     pub alto: u16,
     pub altura: u16,
     pub celdas: Vec<Celda>,
+    /// z de la losa de la planta baja; 0 si no hay nada debajo. Lo de abajo
+    /// es tierra maciza hasta que se excava.
+    pub nivel: u16,
     pub elementos: Vec<ElementoLocal>,
     /// Espacios y conexiones; los pasos los completa el análisis.
     pub contexto: ContextoLocal,
@@ -48,6 +58,10 @@ pub(crate) struct Plano {
     pub espacio_entrada: IdEspacio,
     /// Espacio donde están el jefe y el blanco.
     pub espacio_blanco: IdEspacio,
+    /// Los espacios del asentamiento (el palacio, el campamento): donde
+    /// están las entradas que se vigilan. Vacío si no hay asentamiento
+    /// (contrato 15, 4.14).
+    pub asentamiento: BTreeSet<IdEspacio>,
     /// Transitorio: los nombres que hoy se exponen a Lua. Se van con las
     /// recetas actuales.
     pub referencias: Vec<(String, Posicion)>,
@@ -67,12 +81,14 @@ impl Plano {
             alto,
             altura,
             celdas: vec![Celda::Aire; usize::from(ancho) * usize::from(alto) * usize::from(altura)],
+            nivel: 0,
             elementos: vec![],
             contexto: ContextoLocal::default(),
             puntos: BTreeMap::new(),
             entrada: Posicion { x: 0, y: 0, z: 1 },
             espacio_entrada: IdEspacio(0),
             espacio_blanco: IdEspacio(0),
+            asentamiento: BTreeSet::new(),
             referencias: vec![],
         })
     }
@@ -88,6 +104,10 @@ impl Plano {
     pub(crate) fn celda(&self, p: Posicion) -> Option<Celda> {
         self.indice(p).map(|i| self.celdas[i])
     }
+    #[cfg(test)]
+    pub(crate) fn celdas_en(&self, x: u16, y: u16, z: u16) -> Option<Celda> {
+        self.celda(Posicion { x, y, z })
+    }
 
     /// Escribe una sola celda; fuera del plano no hace nada.
     pub(crate) fn poner(&mut self, p: Posicion, celda: Celda) {
@@ -96,21 +116,69 @@ impl Plano {
         }
     }
 
-    /// Escribe la columna de cada casilla de la zona: `Suelo` en z 0;
-    /// `Muro` (o un sólido) de z 0 a 2; `Vacio` o `Aire` la deja vacía.
-    pub(crate) fn rellenar(&mut self, zona: Zona, celda: Celda) {
+    /// Sube el nivel del suelo a `nivel` y llena de roca todo lo que queda
+    /// debajo de la losa, para excavarlo después. La roca tapa la vista.
+    pub(crate) fn con_subsuelo(&mut self, nivel: u16) -> Result<(), ErrorEncuentro> {
+        if nivel + ALTO_COLUMNA > self.altura {
+            return Err("subsuelo más alto que el plano".into());
+        }
+        self.nivel = nivel;
+        let zona = Zona::nueva(0, 0, self.ancho - 1, self.alto - 1);
+        self.subsuelo_macizo(zona);
+        self.columnas(zona, nivel, nivel, Celda::Suelo);
+        Ok(())
+    }
+
+    /// Roca debajo de la losa del nivel.
+    fn subsuelo_macizo(&mut self, zona: Zona) {
+        if self.nivel > 0 {
+            self.columnas(zona, 0, self.nivel - 1, ROCA);
+        }
+    }
+
+    /// Escribe `celda` de `z0` a `z1` (incluidos) en cada casilla de la zona.
+    fn columnas(&mut self, zona: Zona, z0: u16, z1: u16, celda: Celda) {
         for y in zona.y0..=zona.y1.min(self.alto.saturating_sub(1)) {
             for x in zona.x0..=zona.x1.min(self.ancho.saturating_sub(1)) {
-                for z in 0..ALTO_COLUMNA {
-                    let valor = match celda {
-                        Celda::Suelo if z == 0 => Celda::Suelo,
-                        Celda::Muro | Celda::Solido(_) => Celda::Muro,
-                        _ => Celda::Aire,
-                    };
-                    self.poner(Posicion { x, y, z }, valor);
+                for z in z0..=z1 {
+                    self.poner(Posicion { x, y, z }, celda);
                 }
             }
         }
+    }
+
+    /// Escribe la columna de cada casilla de la zona, desde z 0 hasta dos
+    /// por encima del nivel: `Suelo` es roca debajo, la losa en el nivel y
+    /// aire encima; `Muro` (o un sólido) llena toda la columna; `Vacio` o
+    /// `Aire` la deja vacía. Con `nivel` 0 es la losa en z 0 y el muro de z 0
+    /// a 2.
+    pub(crate) fn rellenar(&mut self, zona: Zona, celda: Celda) {
+        let tope = self.nivel + ALTO_COLUMNA - 1;
+        match celda {
+            Celda::Suelo => {
+                self.subsuelo_macizo(zona);
+                self.columnas(zona, self.nivel, self.nivel, Celda::Suelo);
+                self.columnas(zona, self.nivel + 1, tope, Celda::Aire);
+            }
+            Celda::Muro | Celda::Solido(_) => self.columnas(zona, 0, tope, Celda::Muro),
+            _ => self.columnas(zona, 0, tope, Celda::Aire),
+        }
+    }
+
+    /// Vacía la tierra entre `piso` y el nivel del suelo: deja la losa en
+    /// `piso`, aire encima y la losa del nivel como techo. Para caminar
+    /// adentro, `piso + 3` no puede pasar del nivel.
+    pub(crate) fn excavar(&mut self, zona: Zona, piso: u16) {
+        self.columnas(zona, piso, piso, Celda::Suelo);
+        if piso + 1 < self.nivel {
+            self.columnas(zona, piso + 1, self.nivel - 1, Celda::Aire);
+        }
+    }
+
+    /// Muro desde la losa del nivel hasta `hasta`, para las paredes de más de
+    /// un piso. Lo que haya debajo del nivel no se toca.
+    pub(crate) fn levantar(&mut self, zona: Zona, hasta: u16) {
+        self.columnas(zona, self.nivel, hasta, Celda::Muro);
     }
 
     /// Registra un espacio que ocupa la zona en toda la altura.
@@ -130,6 +198,23 @@ impl Plano {
                 z: self.altura - 1,
             },
         });
+        id
+    }
+
+    /// Registra un espacio que ocupa la zona solo entre `z0` y `z1`
+    /// (incluidos), para espacios apilados: un ala y su primer piso, o el
+    /// calabozo debajo.
+    pub(crate) fn espacio_entre(
+        &mut self,
+        nombre: &str,
+        zona: Zona,
+        z0: u16,
+        z1: u16,
+    ) -> IdEspacio {
+        let id = self.espacio(nombre, zona);
+        let e = &mut self.contexto.espacios[usize::from(id.0)];
+        e.min.z = z0;
+        e.max.z = z1;
         id
     }
 
@@ -168,7 +253,9 @@ impl Plano {
     }
 
     /// Escalones: cada posición del recorrido es donde se para una ficha, y
-    /// su apoyo es el suelo justo debajo. Registra la conexión entre los dos
+    /// su apoyo es el suelo justo debajo. Deja libre el hueco: la casilla de
+    /// cada escalón y las dos de encima, así se puede bajar a un subsuelo o
+    /// subir atravesando una losa. Registra la conexión entre los dos
     /// espacios que separa.
     pub(crate) fn escalera(
         &mut self,
@@ -176,11 +263,71 @@ impl Plano {
         separa: (IdEspacio, IdEspacio),
     ) -> IdConexion {
         for p in &recorrido {
+            for z in p.z..=p.z + 2 {
+                self.poner(Posicion { z, ..*p }, Celda::Aire);
+            }
             if let Some(z) = p.z.checked_sub(1) {
                 self.poner(Posicion { z, ..*p }, Celda::Suelo);
             }
         }
         self.conexion(separa.0, separa.1, recorrido)
+    }
+
+    /// Muro de una casilla de grueso sobre `linea`, desde la losa del nivel
+    /// hasta `hasta`, con huecos. Cada hueco (`aberturas`, dentro de la
+    /// línea) deja la losa, dos celdas de aire para pasar y el muro encima,
+    /// y es una conexión entre los dos espacios de `separa`.
+    pub(crate) fn muro_con_aberturas(
+        &mut self,
+        linea: Zona,
+        hasta: u16,
+        aberturas: &[Zona],
+        separa: (IdEspacio, IdEspacio),
+    ) -> Vec<IdConexion> {
+        self.levantar(linea, hasta);
+        let piso = self.nivel;
+        aberturas
+            .iter()
+            .map(|&hueco| {
+                self.columnas(hueco, piso, piso, Celda::Suelo);
+                self.columnas(hueco, piso + 1, piso + 2, Celda::Aire);
+                let recorrido = (hueco.y0..=hueco.y1)
+                    .flat_map(|y| {
+                        (hueco.x0..=hueco.x1).map(move |x| Posicion { x, y, z: piso + 1 })
+                    })
+                    .collect();
+                self.conexion(separa.0, separa.1, recorrido)
+            })
+            .collect()
+    }
+
+    /// Una `PuertaManual` cerrada en el hueco de una conexión de una sola
+    /// casilla, que pasa a controlarla.
+    pub(crate) fn puerta(
+        &mut self,
+        conexion: IdConexion,
+    ) -> Result<IdElementoLocal, ErrorEncuentro> {
+        let c = self
+            .contexto
+            .conexiones
+            .get_mut(usize::from(conexion.0))
+            .ok_or("puerta sobre una conexión que no existe")?;
+        let [posicion] = c.recorrido[..] else {
+            return Err("una puerta cierra un hueco de una casilla".into());
+        };
+        let id = IdElementoLocal(self.elementos.len() as u16);
+        c.control = Some(id);
+        self.elementos.push(ElementoLocal {
+            id,
+            clase: ClaseElemento::PuertaManual {
+                conexion,
+                estado: EstadoPuerta::Cerrada,
+            },
+            posicion,
+            alto: 2,
+            definido: true,
+        });
+        Ok(id)
     }
 
     /// Pone `celda` en `porcentaje` de cada cien casillas de la zona,
@@ -208,6 +355,86 @@ impl Plano {
 
     pub(crate) fn punto(&mut self, punto: Punto, posicion: Posicion) {
         self.puntos.insert(punto, posicion);
+    }
+
+    /// Mueve cada casilla con `f`, que recibe `(x, y)` y devuelve su lugar
+    /// nuevo en un plano de `ancho × alto`: celdas, elementos, espacios,
+    /// conexiones, puntos y entrada.
+    fn transformar(&mut self, ancho: u16, alto: u16, f: impl Fn(u16, u16) -> (u16, u16)) {
+        let mover = |p: Posicion| {
+            let (x, y) = f(p.x, p.y);
+            Posicion { x, y, z: p.z }
+        };
+        let mut celdas = vec![Celda::Aire; self.celdas.len()];
+        for z in 0..self.altura {
+            for y in 0..self.alto {
+                for x in 0..self.ancho {
+                    let origen = Posicion { x, y, z };
+                    let destino = mover(origen);
+                    let i = (usize::from(z) * usize::from(alto) + usize::from(destino.y))
+                        * usize::from(ancho)
+                        + usize::from(destino.x);
+                    celdas[i] = self.celdas[self.indice(origen).expect("dentro del plano")];
+                }
+            }
+        }
+        self.celdas = celdas;
+        for e in &mut self.elementos {
+            e.posicion = mover(e.posicion);
+        }
+        for e in &mut self.contexto.espacios {
+            let (a, b) = (mover(e.min), mover(e.max));
+            e.min = Posicion {
+                x: a.x.min(b.x),
+                y: a.y.min(b.y),
+                z: e.min.z,
+            };
+            e.max = Posicion {
+                x: a.x.max(b.x),
+                y: a.y.max(b.y),
+                z: e.max.z,
+            };
+        }
+        for c in &mut self.contexto.conexiones {
+            for q in &mut c.recorrido {
+                *q = mover(*q);
+            }
+        }
+        for q in self.puntos.values_mut() {
+            *q = mover(*q);
+        }
+        for (_, q) in &mut self.referencias {
+            *q = mover(*q);
+        }
+        self.entrada = mover(self.entrada);
+        self.ancho = ancho;
+        self.alto = alto;
+    }
+
+    /// Gira el plano un cuarto de vuelta: lo que estaba al oeste queda al
+    /// norte.
+    pub(crate) fn girar(&mut self) {
+        let alto = self.alto;
+        self.transformar(self.alto, self.ancho, |x, y| (alto - 1 - y, x));
+    }
+
+    /// Refleja el plano de norte a sur.
+    pub(crate) fn reflejar(&mut self) {
+        let alto = self.alto;
+        self.transformar(self.ancho, self.alto, |x, y| (x, alto - 1 - y));
+    }
+
+    /// Una de las ocho orientaciones, al azar. Las recetas se dibujan con la
+    /// entrada al oeste; así la entrada puede quedar en cualquier borde.
+    pub(crate) fn orientar(&mut self, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
+        let orientacion = sortear(azar, 8)?;
+        for _ in 0..orientacion % 4 {
+            self.girar();
+        }
+        if orientacion >= 4 {
+            self.reflejar();
+        }
+        Ok(())
     }
 }
 
@@ -309,5 +536,140 @@ mod pruebas {
         assert_eq!(p.contexto.conexiones[0].id, escalera);
         let encuentro = Encuentro::desde_plano_de_prueba(p);
         assert_eq!(encuentro.validar_geometria(), Ok(()));
+    }
+
+    #[test]
+    fn con_subsuelo_la_columna_sube_con_el_nivel() {
+        let mut p = Plano::nuevo(3, 1, 8).unwrap();
+        p.con_subsuelo(3).unwrap();
+        p.rellenar(Zona::casilla(0, 0), Celda::Suelo);
+        p.rellenar(Zona::casilla(1, 0), Celda::Muro);
+        p.rellenar(Zona::casilla(2, 0), Celda::Vacio);
+        let en = |p: &Plano, x, z| p.celda(Posicion { x, y: 0, z }).unwrap();
+        assert!((0..3).all(|z| en(&p, 0, z) == ROCA));
+        assert_eq!(en(&p, 0, 3), Celda::Suelo);
+        assert!((4..8).all(|z| en(&p, 0, z) == Celda::Aire));
+        assert!((0..=5).all(|z| en(&p, 1, z) == Celda::Muro));
+        assert_eq!(en(&p, 1, 6), Celda::Aire);
+        assert!((0..8).all(|z| en(&p, 2, z) == Celda::Aire));
+        assert!(Plano::nuevo(3, 1, 5).unwrap().con_subsuelo(3).is_err());
+    }
+
+    #[test]
+    fn una_sala_excavada_se_alcanza_bajando_una_escalera() {
+        let mut p = Plano::nuevo(10, 5, 8).unwrap();
+        p.con_subsuelo(3).unwrap();
+        p.rellenar(Zona::nueva(0, 0, 9, 4), Celda::Suelo);
+        let calle = p.espacio_entre("calle", Zona::nueva(0, 0, 9, 4), 4, 7);
+        let sotano = p.espacio_entre("sótano", Zona::nueva(5, 1, 9, 3), 0, 3);
+        p.excavar(Zona::nueva(5, 1, 9, 3), 0);
+        p.levantar(Zona::nueva(0, 0, 9, 0), 5);
+        p.escalera(
+            vec![
+                Posicion { x: 2, y: 2, z: 4 },
+                Posicion { x: 3, y: 2, z: 3 },
+                Posicion { x: 4, y: 2, z: 2 },
+                Posicion { x: 5, y: 2, z: 1 },
+            ],
+            (calle, sotano),
+        );
+        p.entrada = Posicion { x: 0, y: 4, z: 4 };
+        assert_eq!(
+            p.celda(Posicion { x: 7, y: 2, z: 3 }),
+            Some(Celda::Suelo),
+            "techo"
+        );
+        assert_eq!(p.celda(Posicion { x: 4, y: 0, z: 5 }), Some(Celda::Muro));
+        let e = Encuentro::desde_plano_de_prueba(p);
+        assert_eq!(e.validar_geometria(), Ok(()));
+        // Los dos espacios apilados no se confunden.
+        assert_eq!(e.espacio_en(Posicion { x: 7, y: 2, z: 1 }), Some(sotano));
+        assert_eq!(e.espacio_en(Posicion { x: 7, y: 2, z: 4 }), Some(calle));
+        // Desde la calle se llega caminando al fondo del sótano.
+        let inicio = Posicion { x: 0, y: 4, z: 4 };
+        let fondo = Posicion { x: 9, y: 3, z: 1 };
+        let mut vistos = BTreeSet::from([inicio]);
+        let mut cola = vec![inicio];
+        while let Some(q) = cola.pop() {
+            for v in e.vecinos(q) {
+                if vistos.insert(v) {
+                    cola.push(v);
+                }
+            }
+        }
+        assert!(vistos.contains(&fondo));
+        // Y en el sótano no se camina sobre la calle: el techo está entero
+        // salvo el hueco de la escalera.
+        assert!(!vistos.contains(&Posicion { x: 7, y: 2, z: 2 }));
+    }
+
+    #[test]
+    fn un_muro_con_aberturas_conecta_y_su_puerta_lo_cierra() {
+        let mut p = Plano::nuevo(9, 5, 6).unwrap();
+        p.rellenar(Zona::nueva(0, 0, 8, 4), Celda::Suelo);
+        let a = p.espacio("a", Zona::nueva(0, 0, 3, 4));
+        let b = p.espacio("b", Zona::nueva(4, 0, 8, 4));
+        let huecos = p.muro_con_aberturas(
+            Zona::nueva(4, 0, 4, 4),
+            4,
+            &[Zona::casilla(4, 1), Zona::nueva(4, 3, 4, 4)],
+            (a, b),
+        );
+        assert_eq!(huecos.len(), 2);
+        let en = |p: &Plano, y, z| p.celda(Posicion { x: 4, y, z }).unwrap();
+        assert!((0..=4).all(|z| en(&p, 0, z) == Celda::Muro));
+        assert_eq!(en(&p, 1, 0), Celda::Suelo);
+        assert_eq!((en(&p, 1, 1), en(&p, 1, 2)), (Celda::Aire, Celda::Aire));
+        assert_eq!(en(&p, 1, 3), Celda::Muro, "dintel");
+        let ancho = &p.contexto.conexiones[usize::from(huecos[1].0)];
+        assert_eq!((ancho.desde, ancho.hasta, ancho.recorrido.len()), (a, b, 2));
+        // La puerta solo cierra un hueco de una casilla.
+        assert!(p.puerta(huecos[1]).is_err());
+        let puerta = p.puerta(huecos[0]).unwrap();
+        assert_eq!(
+            p.contexto.conexiones[usize::from(huecos[0].0)].control,
+            Some(puerta)
+        );
+        p.entrada = Posicion { x: 0, y: 2, z: 1 };
+        let e = Encuentro::desde_plano_de_prueba(p);
+        assert_eq!(e.validar_geometria(), Ok(()));
+        assert_eq!(
+            e.puerta_cerrada_en(Posicion { x: 4, y: 1, z: 1 }),
+            Some(puerta)
+        );
+    }
+
+    #[test]
+    fn girar_y_reflejar_mueven_todo_junto() {
+        let mut p = Plano::nuevo(6, 4, 4).unwrap();
+        p.rellenar(Zona::nueva(0, 0, 5, 3), Celda::Suelo);
+        p.rellenar(Zona::casilla(1, 0), Celda::Muro);
+        let a = p.espacio("a", Zona::nueva(0, 0, 2, 3));
+        let b = p.espacio("b", Zona::nueva(3, 0, 5, 3));
+        p.conexion(a, b, vec![Posicion { x: 3, y: 2, z: 1 }]);
+        p.punto(Punto::Honor, Posicion { x: 5, y: 3, z: 1 });
+        p.entrada = Posicion { x: 0, y: 2, z: 1 };
+        let original = p.clone();
+        p.girar();
+        assert_eq!((p.ancho, p.alto), (4, 6));
+        // El oeste queda al norte: la entrada en el borde de arriba.
+        assert_eq!(p.entrada, Posicion { x: 1, y: 0, z: 1 });
+        assert_eq!(p.celda(Posicion { x: 3, y: 1, z: 0 }), Some(Celda::Muro));
+        assert_eq!(p.contexto.espacios[1].min, Posicion { x: 0, y: 3, z: 0 });
+        assert_eq!(
+            p.contexto.conexiones[0].recorrido,
+            vec![Posicion { x: 1, y: 3, z: 1 }]
+        );
+        for _ in 0..3 {
+            p.girar();
+        }
+        p.reflejar();
+        p.reflejar();
+        assert_eq!(p.celdas, original.celdas);
+        assert_eq!(p.contexto, original.contexto);
+        assert_eq!(
+            (p.entrada, p.puntos.clone()),
+            (original.entrada, original.puntos)
+        );
     }
 }

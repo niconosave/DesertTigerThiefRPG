@@ -10,6 +10,10 @@ Las etapas 1 a 4 de la [hoja de ruta](../generacion-de-escenarios.md) están
 completadas. La etapa 5 (recetas nuevas) se hace en cuatro planes; el primero
 es [PLAN-2026-063](./2026-12-09-63-calles-y-palacio.md): calles y palacio
 con patio, tres entradas y tres niveles, para Nuris y Zarabad.
+La primera prueba del palacio pidió el
+[PLAN-2026-068](./2026-12-09-68-guardia-segun-la-fortuna.md), que va antes
+del 064: la guardia se reparte por roles y un jefe con tesoro suma guardias y
+sirvientes genéricos.
 
 ## Combate con comportamientos, mapa de peligro y temple
 

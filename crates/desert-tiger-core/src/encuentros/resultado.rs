@@ -117,7 +117,7 @@ impl Encuentro {
             .fichas
             .iter()
             .enumerate()
-            .filter(|(_, f)| !f.aliado && f.puede_actuar())
+            .filter(|(_, f)| !f.aliado && f.pelea())
             .map(|(i, f)| (f.id, self.mapa_rutas(i)))
             .collect();
         let mut capturas = BTreeMap::new();
@@ -232,16 +232,37 @@ impl Encuentro {
         self.desenlace = Some(match causa {
             CausaFin::SalidaResuelta => Desenlace::Exito,
             CausaFin::RetiradaResuelta => Desenlace::Retirada,
-            CausaFin::Captura => Desenlace::Captura {
-                captor: self
+            CausaFin::Captura => {
+                let captor = self
                     .ficha(*self.capturas.values().next().ok_or("captura vacía")?)
-                    .ok_or("captor ausente")?
-                    .actor,
-            },
+                    .ok_or("captor ausente")?;
+                match self.captor_en_el_mundo(captor) {
+                    Some(captor) => Desenlace::Captura { captor },
+                    None => Desenlace::Derrota,
+                }
+            }
             CausaFin::Derrota => Desenlace::Derrota,
         });
         self.resultado = Some(resultado);
         Ok(())
+    }
+    /// Quién captura, para el mundo: el propio captor si es un actor; si es
+    /// un genérico, captura en nombre del jefe, o del primer defensor con
+    /// nombre (contrato 15, 4.14).
+    pub fn captor_en_el_mundo(&self, captor: &Ficha) -> Option<IdActor> {
+        captor
+            .actor()
+            .or_else(|| {
+                self.lider_defensores
+                    .and_then(|l| self.ficha(l))
+                    .and_then(Ficha::actor)
+            })
+            .or_else(|| {
+                self.fichas
+                    .iter()
+                    .filter(|f| !f.aliado)
+                    .find_map(Ficha::actor)
+            })
     }
     pub fn validar_conclusion(&self, r: &ResultadoEncuentro) -> Result<(), ErrorEncuentro> {
         if r.fichas.len() != self.fichas.len()
@@ -279,9 +300,7 @@ impl Encuentro {
                     !f.muerto()
                         && !f.salio
                         && self.capturas.get(&f.id) == Some(&por)
-                        && self
-                            .ficha(por)
-                            .is_some_and(|p| !p.aliado && p.puede_actuar())
+                        && self.ficha(por).is_some_and(|p| !p.aliado && p.pelea())
                 }
                 ResultadoFicha::Permanece(lugar) => {
                     lugar == self.lugar

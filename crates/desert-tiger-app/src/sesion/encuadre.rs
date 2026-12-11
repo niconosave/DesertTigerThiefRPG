@@ -5,7 +5,7 @@ use crate::encuentro::{
     EncuadreEncuentro, FraseVisible, GravedadHerida, ImportanciaEncuadre, IndicacionVisible,
     ManchaVisible, PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
 };
-use desert_tiger_core::IdActor;
+use desert_tiger_core::encuentros::Identidad;
 use desert_tiger_core::encuentros::{
     ComportamientoActivo, DesenlaceComportamiento, Encuentro, EtapaCarga, FaseComportamiento,
     Ficha, IdFicha, MotivoComportamiento, Papel, Posicion, Suceso, TipoComportamiento,
@@ -24,7 +24,7 @@ use desert_tiger_core::encuentros::{
 pub(super) fn efectos(
     m: &Encuentro,
     antes: &[Ficha],
-    nombre: &dyn Fn(IdActor) -> String,
+    nombre: &dyn Fn(Identidad) -> String,
 ) -> Vec<EfectoVisible> {
     let r = Redactor { m, nombre };
     let previa = |id: IdFicha| antes.iter().find(|f| f.id == id);
@@ -320,7 +320,7 @@ pub(super) fn manchas(efectos: &[EfectoVisible]) -> Vec<ManchaVisible> {
 pub(super) fn encuadrar(
     m: &Encuentro,
     rivales_vistos: bool,
-    nombre: &dyn Fn(IdActor) -> String,
+    nombre: &dyn Fn(Identidad) -> String,
 ) -> Option<EncuadreEncuentro> {
     let r = Redactor { m, nombre };
     let mut candidatos: Vec<EncuadreEncuentro> = vec![];
@@ -585,13 +585,13 @@ pub(super) fn peligro(m: &Encuentro) -> Vec<CasillaPeligroVisible> {
 
 struct Redactor<'a> {
     m: &'a Encuentro,
-    nombre: &'a dyn Fn(IdActor) -> String,
+    nombre: &'a dyn Fn(Identidad) -> String,
 }
 impl Redactor<'_> {
     fn nombre_de(&self, id: IdFicha) -> String {
         self.m
             .ficha(id)
-            .map(|f| (self.nombre)(f.actor))
+            .map(|f| (self.nombre)(f.identidad))
             .unwrap_or_else(|| "Alguien".into())
     }
     fn observable(&self, id: IdFicha) -> bool {
@@ -616,7 +616,7 @@ impl Redactor<'_> {
             .and_then(|id| self.m.ficha(id))
             .filter(|f| capaz_visible(f))
             .or_else(|| self.m.fichas.iter().find(|f| capaz_visible(f)))
-            .map(|f| (self.nombre)(f.actor))
+            .map(|f| (self.nombre)(f.identidad))
             .unwrap_or_else(|| {
                 if aliado {
                     "El grupo".into()

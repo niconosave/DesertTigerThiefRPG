@@ -23,10 +23,11 @@ cada plan se escribe con detalle cuando la etapa anterior está jugada.
 | [PLAN-2026-061](./completados/2026-12-09-61-vigilancia-sacada-del-terreno.md) (completado) | 3. Vigilancia sacada del terreno | Todo encuentro con guardias empieza sin alarma y con guardias en puestos; en Zarabad ya no te ven venir. | 060 |
 | [PLAN-2026-062](./completados/2026-12-09-62-participantes-deducidos.md) (completado) | 4. Participantes deducidos | Se puede atacar, rescatar o robar a cualquiera; quién defiende sale de las relaciones. Desaparece `encounters.ron`. | 061 |
 | [PLAN-2026-063](./pendientes/2026-12-09-63-calles-y-palacio.md) | 5a. Calles y palacio | Nuris y Zarabad estrenan calles con manzanas y un palacio con patio, tres entradas (principal, servicio y alcantarilla), primer piso y subsuelo. | 062 |
+| [PLAN-2026-068](./pendientes/2026-12-09-68-guardia-segun-la-fortuna.md) | 5a bis. La guardia según la fortuna | Los defensores se reparten por roles (entradas, junto al jefe, tesoro, calabozo). Un jefe con tesoro suma guardias y sirvientes genéricos. Los sirvientes ven y dan la alarma. Absorbe la etapa 6 (presentes). | 063 |
 | PLAN-2026-064 (a crear) | 5b. Ladera y campamento | Kazir y Tamin están en un campamento en el centro de una ladera, al que se llega desde cualquier borde. La terminal muestra mapas grandes. | 063 |
 | PLAN-2026-065 (a crear) | 5c. Bosque, costa, ribera y pantano | Cada uno con su receta y su campamento. | 064 |
 | PLAN-2026-066 (a crear) | 5d. Retiro de los escenarios viejos | Nada en el juego: las recetas viejas pasan a `docs/referencia/` y las pruebas usan planos propios. | 065 |
-| PLAN-2026-067 (a crear) | 6. Presentes | Sirvientes que estaban ahí y no pelean. | 066 y el diseño del comportamiento de los presentes |
+| ~~PLAN-2026-067~~ | 6. Presentes | Absorbido por el PLAN-2026-068: los sirvientes, con nombre o genéricos, van a sus tareas, ven, dan la alarma y huyen. | — |
 
 ### 1. Receta separada
 

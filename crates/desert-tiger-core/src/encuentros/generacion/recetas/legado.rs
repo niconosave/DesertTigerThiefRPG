@@ -89,6 +89,13 @@ pub(crate) fn construir_legado(
     // El lugar de honor está en el último espacio: el salón del palacio o el
     // lado de adentro en las demás.
     p.espacio_blanco = IdEspacio(p.contexto.espacios.len() as u16 - 1);
+    // El campamento y el palacio legados son asentamientos: todo menos el
+    // espacio de la entrada.
+    if matches!(receta, RecetaLegado::Campamento | RecetaLegado::Palacio) {
+        p.asentamiento = (1..p.contexto.espacios.len() as u16)
+            .map(IdEspacio)
+            .collect();
+    }
     Ok(p)
 }
 

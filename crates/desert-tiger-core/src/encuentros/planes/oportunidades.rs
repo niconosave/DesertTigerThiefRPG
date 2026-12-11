@@ -125,9 +125,12 @@ impl Encuentro {
                 self.responder_evacuacion(opcion == Opcion::Abandonar)?;
             }
             (_, Opcion::Retirarse) => self.reconsiderar(true),
+            // Hacerse fuertes es prepararse para pelear: el grupo queda en
+            // alerta aunque todavía no tenga a nadie cerca.
             (Situacion::Descubiertos, Opcion::Defenderse) => {
                 let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
                 self.agregar_consignas(id, &[Consigna::Resistir]);
+                self.alerta.insert(true);
             }
             // Ir por el objetivo (descubiertos, o a la carrera sin paso
             // oculto): si vinieron a matar a alguien, es el jefe de la
@@ -173,6 +176,17 @@ impl Encuentro {
             }
             (Situacion::Inactividad, Opcion::Cargar) => {
                 self.agregar_consignas(o.plan, &[Consigna::Cargar]);
+            }
+            // Saliendo sin paso oculto: a la carrera, o esperar otra vuelta
+            // (la pregunta vuelve si tampoco llega la oportunidad).
+            (Situacion::SinPasoOculto, Opcion::SeguirSaliendo) => {
+                self.agregar_consignas(o.plan, &[Consigna::ALaCarrera]);
+            }
+            (Situacion::SinPasoOculto, Opcion::Esperar) => {
+                if let Some(p) = self.planes.iter_mut().find(|p| p.id == o.plan) {
+                    p.avance = Avance::default();
+                    p.respondidas.remove(&Situacion::SinPasoOculto);
+                }
             }
             _ => {}
         }

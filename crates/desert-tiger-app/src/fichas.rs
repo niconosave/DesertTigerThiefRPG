@@ -291,6 +291,10 @@ pub(crate) fn proyectar(
                 (SentidoRelacionFicha::Saliente, "Guardia de:")
             }
             TipoRelacion::GuardiaDe => (SentidoRelacionFicha::Entrante, "Custodiado por:"),
+            TipoRelacion::PerteneceA if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Pertenece a:")
+            }
+            TipoRelacion::PerteneceA => (SentidoRelacionFicha::Entrante, "Posee:"),
             TipoRelacion::Conectado => (SentidoRelacionFicha::Simetrica, "Conectado con"),
             TipoRelacion::Abarca if relacion.origen() == elemento => {
                 (SentidoRelacionFicha::Saliente, "Abarca:")
@@ -789,6 +793,35 @@ mod pruebas {
             );
         }
         assert_eq!(mundo, antes);
-        assert_eq!(mundo.relaciones().len(), 282);
+        assert_eq!(mundo.relaciones().len(), 286);
+    }
+
+    #[test]
+    fn el_tesoro_pertenece_a_su_jefe_en_ambas_fichas() {
+        let c = crate::cargar_contenido(
+            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
+        )
+        .unwrap();
+        let (mundo, _) = c.instanciar_estado().unwrap();
+        let miraz = c.claves().actor_por_clave("miraz").unwrap();
+        let tesoro = c.claves().objeto_por_clave("tesoro_miraz").unwrap();
+        let relacion = |de, etiqueta: &str, otro, sentido| {
+            proyectar(&mundo, &c, de).unwrap().entradas.iter().any(|e| matches!(e,
+                EntradaFicha::Relacion(r) if r.etiqueta == etiqueta
+                && r.referencia.elemento == otro
+                && matches!(r.vinculo, VinculoFicha::Registrado { tipo: TipoRelacion::PerteneceA, sentido: s, .. } if s == sentido)))
+        };
+        assert!(relacion(
+            ExtremoRelacion::Objeto(tesoro),
+            "Pertenece a: Miraz",
+            ExtremoRelacion::Actor(miraz),
+            SentidoRelacionFicha::Saliente,
+        ));
+        assert!(relacion(
+            ExtremoRelacion::Actor(miraz),
+            "Posee: Tesoro de Miraz",
+            ExtremoRelacion::Objeto(tesoro),
+            SentidoRelacionFicha::Entrante,
+        ));
     }
 }

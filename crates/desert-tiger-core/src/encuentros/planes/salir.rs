@@ -56,8 +56,20 @@ impl Encuentro {
     /// Liberado el cautivo con la alarma dada: hacerse fuertes con él o
     /// salir corriendo (una vez por plan). Rodeados: el rival está encima de
     /// lo que sacan y más cerca de la salida que ellos; abrirse paso
-    /// peleando o seguir saliendo.
+    /// peleando o seguir saliendo. Saliendo en silencio sin paso oculto
+    /// (esperaron su oportunidad y no llegó): salir a la carrera o esperar
+    /// otra vuelta.
     pub(super) fn oportunidad_salir(&self, plan: &PlanLocal) -> Option<(Situacion, Vec<Opcion>)> {
+        if self.grupo_en_silencio()
+            && plan.avance.mejor.is_some()
+            && self.sin_paso_oculto(plan)
+            && !plan.respondidas.contains(&Situacion::SinPasoOculto)
+        {
+            return Some((
+                Situacion::SinPasoOculto,
+                vec![Opcion::SeguirSaliendo, Opcion::Esperar],
+            ));
+        }
         if self.rescate && self.alarma && !plan.respondidas.contains(&Situacion::Liberado) {
             return Some((
                 Situacion::Liberado,

@@ -689,12 +689,14 @@ impl Interfaz {
                         self.mostrar_conexiones = !self.mostrar_conexiones;
                     } else if self.foco_desarrollo == 1 {
                         self.inspector.alternar();
-                    } else {
+                    } else if self.foco_desarrollo == 2 {
                         self.mostrar_mapa_completo = !self.mostrar_mapa_completo;
+                    } else {
+                        self.partida.alternar_invulnerables();
                     }
                 }
                 KeyCode::Up => self.foco_desarrollo = self.foco_desarrollo.saturating_sub(1),
-                KeyCode::Down => self.foco_desarrollo = (self.foco_desarrollo + 1).min(2),
+                KeyCode::Down => self.foco_desarrollo = (self.foco_desarrollo + 1).min(3),
                 KeyCode::Esc => self.menu_desarrollo = false,
                 _ => match normalizar_letra(evento.code) {
                     Some('c') => {
@@ -708,6 +710,10 @@ impl Interfaz {
                     Some('m') => {
                         self.foco_desarrollo = 2;
                         self.mostrar_mapa_completo = !self.mostrar_mapa_completo;
+                    }
+                    Some('g') => {
+                        self.foco_desarrollo = 3;
+                        self.partida.alternar_invulnerables();
                     }
                     Some('d') => self.menu_desarrollo = false,
                     _ => {}
@@ -1486,9 +1492,12 @@ impl Interfaz {
             crate::desarrollo::dibujar_menu(
                 frame,
                 region_mundo,
-                self.mostrar_conexiones,
-                self.inspector.activo,
-                self.mostrar_mapa_completo,
+                crate::desarrollo::OpcionesMenu {
+                    conexiones: self.mostrar_conexiones,
+                    coordenadas: self.inspector.activo,
+                    mapa_completo: self.mostrar_mapa_completo,
+                    invulnerables: self.partida.invulnerables(),
+                },
                 self.foco_desarrollo,
                 recursos,
             );
@@ -2857,6 +2866,7 @@ mod pruebas_pasos {
             transportado: false,
             postura: PosturaFicha::Firme,
             distraido: false,
+            presente: false,
             voz: Default::default(),
         }
     }
@@ -3382,13 +3392,16 @@ mod pruebas {
                 desert_tiger_app::Asentamiento::Palacio
             )
         );
+        // El corte sigue a la ficha en foco: un nivel sobre su torso.
+        let piso = crate::encuentro::foco(&inicial).unwrap().z;
+        let tope = inicial.altura - 1;
         i.manejar_tecla(tecla(KeyCode::Char(']')));
         assert!(i.corte_manual.get());
-        assert_eq!(i.altura_corte.get(), 3);
+        assert_eq!(i.altura_corte.get(), (piso + 2).min(tope));
         assert_eq!(i.vista, VistaSesion::Encuentro(inicial.clone()));
         i.manejar_tecla(tecla(KeyCode::Char('c')));
         assert!(!i.corte_manual.get());
-        assert_eq!(i.altura_corte.get(), 2);
+        assert_eq!(i.altura_corte.get(), (piso + 1).min(tope));
         let mut superior = inicial.clone();
         superior.fichas[0].z = 4;
         i.preparar_vista_encuentro(&superior);
@@ -3418,7 +3431,7 @@ mod pruebas {
         t.draw(|f| i.dibujar(f, &r)).unwrap();
         i.manejar_tecla(tecla(KeyCode::Char('s')));
         let mut vio_puerta_abierta = false;
-        for _ in 0..1000 {
+        for _ in 0..3000 {
             if let VistaSesion::Encuentro(v) = &i.vista {
                 vio_puerta_abierta |= v
                     .celdas
@@ -3427,9 +3440,11 @@ mod pruebas {
             if matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
             }
-            // Omitir no decide por el jugador: cada decisión pausa.
+            // Omitir no decide por el jugador: cada decisión pausa y corta la
+            // omisión. Respondida, se vuelve a omitir.
             if matches!(&i.vista,VistaSesion::Encuentro(v) if v.decision.is_some()) {
                 i.manejar_tecla(tecla(KeyCode::Enter));
+                i.manejar_tecla(tecla(KeyCode::Char('s')));
             }
             i.avanzar_animacion(Duration::from_millis(1));
         }

@@ -1134,6 +1134,7 @@ enum TipoRelacionDto {
     ComerciaCon,
     Sirviente,
     GuardiaDe,
+    PerteneceA,
     EsclavoDe,
     Padre,
     Madre,
@@ -2522,6 +2523,7 @@ fn validar_relaciones(
             TipoRelacionDto::EsclavoDe => TipoRelacion::EsclavoDe,
             TipoRelacionDto::Sirviente => TipoRelacion::Sirviente,
             TipoRelacionDto::GuardiaDe => TipoRelacion::GuardiaDe,
+            TipoRelacionDto::PerteneceA => TipoRelacion::PerteneceA,
             TipoRelacionDto::Padre => TipoRelacion::Padre,
             TipoRelacionDto::Madre => TipoRelacion::Madre,
             TipoRelacionDto::MatadoPor => TipoRelacion::MatadoPor,
@@ -2706,6 +2708,7 @@ fn validar_relaciones(
                 | TipoRelacion::EsclavoDe
                 | TipoRelacion::Sirviente
                 | TipoRelacion::GuardiaDe => "esta relación exige dos Actores",
+                TipoRelacion::PerteneceA => "esta relación exige un Objeto y un Actor",
                 TipoRelacion::Conectado => "Conectado exige dos Lugares",
                 TipoRelacion::OrigenDe => "OrigenDe exige dos Lugares",
                 TipoRelacion::AfluenteDe => "AfluenteDe exige dos Lugares",
@@ -4287,7 +4290,7 @@ mod pruebas {
             mundo.grupo().integrantes(),
             contenido.interno.plantilla_mundo.companeros.as_slice()
         );
-        assert_eq!(mundo.relaciones().len(), 282);
+        assert_eq!(mundo.relaciones().len(), 286);
         assert_eq!(
             mundo.lugares_conectados(IdLugar::desde_posicion(2).expect("ID válido")),
             Some(

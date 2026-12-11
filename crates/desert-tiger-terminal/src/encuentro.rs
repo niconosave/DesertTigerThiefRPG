@@ -1,9 +1,9 @@
 //! Reproducción local de estados ya resueltos; no contiene reglas de combate.
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
-    Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, FraseVisible, GravedadHerida,
-    IndicacionVisible, ObjetivoAtaque, PosturaFicha, Terreno, TerrenoEncuentro, TipoEncuadre,
-    TipoEscenario, VistaEncuentro,
+    Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, FichaEncuentro, FraseVisible,
+    GravedadHerida, IndicacionVisible, ObjetivoAtaque, PosturaFicha, Terreno, TerrenoEncuentro,
+    TipoEncuadre, TipoEscenario, VistaEncuentro,
 };
 use ratatui::{
     Frame,
@@ -191,6 +191,18 @@ pub(crate) enum Momento {
 
 /// Intervalo de referencia del encuentro: a esa velocidad rigen las pausas base.
 pub(crate) const INTERVALO_BASE: Duration = Duration::from_millis(350);
+
+/// La letra de una ficha en pie: cada uno del grupo con la suya; de los
+/// otros, `E` quien pelea y `s` quien solo estaba ahí (un sirviente).
+fn letra_de(f: &FichaEncuentro) -> char {
+    if f.aliado {
+        (b'A' + (f.id % 26) as u8) as char
+    } else if f.presente {
+        's'
+    } else {
+        'E'
+    }
+}
 
 /// Pausa del encuadre a velocidad normal, escalada como el intervalo. Solo se
 /// detiene el tablero para pensar (alguien decide) o para respirar tras un
@@ -610,8 +622,13 @@ pub(crate) fn dibujar_con(
                         (color, fondo)
                     };
                     for dx in 0..2 {
+                        // Lo que queda a la vista es lo último que se dibuja:
+                        // lo conocido de adelante tapa lo desconocido de atrás
+                        // (la roca debajo de un palacio, por ejemplo).
                         if t == TerrenoEncuentro::Desconocido {
                             desconocidos.insert((sx + dx, sy));
+                        } else {
+                            desconocidos.remove(&(sx + dx, sy));
                         }
                         propietarios
                             .insert((sx + dx, sy), (t == TerrenoEncuentro::Desconocido, None));
@@ -655,10 +672,8 @@ pub(crate) fn dibujar_con(
                     '^'
                 } else if f.rescatado {
                     '@'
-                } else if f.aliado {
-                    (b'A' + (f.id % 26) as u8) as char
                 } else {
-                    'E'
+                    letra_de(f)
                 };
                 let color = if f.postura == PosturaFicha::Huye && f.golpes < 2 {
                     Color::Gray
@@ -740,10 +755,8 @@ pub(crate) fn dibujar_con(
                 '%'
             } else if f.golpes == 2 {
                 'x'
-            } else if f.aliado {
-                (b'A' + (f.id % 26) as u8) as char
             } else {
-                'E'
+                letra_de(f)
             };
             frame.buffer_mut()[punto]
                 .set_char(letra)
@@ -1314,8 +1327,22 @@ pub(crate) fn objetivos(
 #[cfg(test)]
 mod pruebas {
     use super::*;
-    use desert_tiger_app::FichaEncuentro;
     use ratatui::{Terminal, backend::TestBackend};
+    #[test]
+    fn el_sirviente_se_ve_con_s_y_quien_pelea_con_e() {
+        let grupo = fixture().fichas[0].clone();
+        assert_eq!(letra_de(&grupo), 'A');
+        let guardia = FichaEncuentro {
+            aliado: false,
+            ..grupo.clone()
+        };
+        assert_eq!(letra_de(&guardia), 'E');
+        let sirviente = FichaEncuentro {
+            presente: true,
+            ..guardia
+        };
+        assert_eq!(letra_de(&sirviente), 's');
+    }
     fn fixture() -> VistaEncuentro {
         VistaEncuentro {
             escaleras: vec![],
@@ -1351,6 +1378,7 @@ mod pruebas {
                 transportado: false,
                 postura: PosturaFicha::Firme,
                 distraido: false,
+                presente: false,
                 voz: Default::default(),
             }],
             texto: "El grupo entra en combate.".into(),
@@ -1437,6 +1465,28 @@ mod pruebas {
         assert!(
             pantalla.contains('→') || pantalla.contains('>'),
             "{pantalla}"
+        );
+    }
+    /// El cono de un guardia se pinta sobre el piso aunque detrás haya roca
+    /// sin descubrir que cae en el mismo punto de la pantalla, como debajo
+    /// de un palacio con subsuelo.
+    #[test]
+    fn el_cono_se_ve_sobre_piso_con_roca_desconocida_debajo() {
+        let mut v = fixture();
+        let capa = 9 * 9;
+        v.celdas[..capa].fill(TerrenoEncuentro::Desconocido);
+        v.celdas[capa..2 * capa].fill(TerrenoEncuentro::Suelo);
+        v.celdas[2 * capa..].fill(TerrenoEncuentro::Aire);
+        v.fichas[0].z = 2;
+        v.vigiladas = vec![(4, 6, 2)];
+        let tinte = Color::Rgb(60, 50, 0);
+        let pantalla = pantalla_con(&v, Momento::Resto);
+        assert!(
+            pantalla
+                .iter()
+                .flatten()
+                .any(|(_, _, fondo)| *fondo == tinte),
+            "el cono no se pintó"
         );
     }
     /// Pantalla con la vista de prueba en un momento de la animación.
