@@ -8,7 +8,7 @@
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
 
 La generación pasa de recetas fijas por objetivo a escenarios por tipo,
-deducidos del mundo. Se hace en seis etapas, más una séptima pedida después (el agua); la quinta, en cuatro planes. **Cada una deja el juego jugable**
+deducidos del mundo. Se hace en seis etapas, más las etapas 7 a 11 que se pidieron después (agua, ciudad, gran puerto, fuerte y muebles); la quinta, en cuatro planes. **Cada una deja el juego jugable**
 y se puede probar antes de seguir.
 
 Siguiendo la [metodología](../metodologia-desarrollo.md#4-ciclo-incremental),
@@ -28,6 +28,10 @@ cada plan se escribe con detalle cuando la etapa anterior está jugada.
 | [PLAN-2026-065](./pendientes/2026-12-12-65-bosque-costa-ribera-pantano.md) | 5c. Bosque, costa, ribera y pantano | Cada uno con su receta y su campamento. | 064 |
 | PLAN-2026-066 (a crear) | 5d. Retiro de los escenarios viejos | Nada en el juego: las recetas viejas pasan a `docs/referencia/` y las pruebas usan planos propios. | 065 |
 | [PLAN-2026-069](./pendientes/2026-12-12-69-agua-con-profundidad.md) | 7. Agua con profundidad | El agua baja se camina y la honda no. La terminal dibuja el agua con los patrones del mapa, con olas en el mar y corriente en el río. | 066 |
+| PLAN-2026-070 (a crear) | 8. Ciudad | Las calles pasan a ser una ciudad con barrio viejo (callejuelas que forman un laberinto) o barrio ordenado. Las casas tienen interior, y el puerto pasa a ser un muelle de madera. | 069 |
+| PLAN-2026-071 (a crear) | 9. Gran puerto | Un asentamiento nuevo, como el palacio: un puerto de piedra con grúas que ocupa la mayor parte del tablero. | 070 |
+| PLAN-2026-072 (a crear) | 10. Fuerte | Un asentamiento nuevo, preparado para resistir un ejército: muralla con torres, una puerta defendida y una ciudadela. | 070 |
+| PLAN-2026-073 (a crear) | 11. Muebles | Las casas, el palacio y los demás interiores tienen muebles. | 070 a 072 |
 | ~~PLAN-2026-067~~ | 6. Presentes | Absorbido por el PLAN-2026-068: los sirvientes, con nombre o genéricos, van a sus tareas, ven, dan la alarma y huyen. | — |
 
 ### 1. Receta separada
@@ -115,6 +119,69 @@ diseño, con el palacio y el campamento que revisó el usuario.
 - Requiere antes un diseño: qué hace en el encuentro alguien que no pelea, cómo
   lo trata la IA y cómo lo ve el jugador. Es el primer paso hacia los terceros
   y las facciones.
+
+### 7. Agua con profundidad
+
+Detallada en el [PLAN-2026-069](./pendientes/2026-12-12-69-agua-con-profundidad.md).
+
+### 8. Ciudad
+
+Pedida por el usuario el 2026-12-12. Rehace la receta de calles.
+
+- **Escala:** ciudades chicas o medianas, como las primeras polis griegas o
+  Roma en sus comienzos, del orden de treinta manzanas y no todas iguales.
+  Pueden ser lujosas, pero no se planificaron desde el principio, así que
+  muchas calles no están alineadas. Las metrópolis con bulevares y edificios
+  de departamentos quedan para un plan futuro.
+- **Barrios:** la semilla elige qué parte de la ciudad toca, y las
+  características del lugar inclinan esa elección. Se decide cómo al
+  escribir el plan.
+  - **Barrio viejo:** se arman primero las casas, y las calles son el espacio
+    que queda entre ellas. Quedan callejuelas intrincadas, como un
+    laberinto.
+  - **Barrio ordenado:** calles anchas por donde pasan los carros.
+- **Casas con interior:** la mayoría de las puertas están cerradas, pero
+  dentro de una casa también puede pasar algo.
+- **Muelle** (`muelle` o `puerto`): empezó como un pueblo de pescadores que
+  tuvo éxito, así que son plataformas largas de madera, puestas donde se
+  pudo. Puede tener una grúa chica.
+- **Muralla** (`fortificado`): una ciudad fortificada tiene muralla, pero
+  por ahora no aparece en el tablero, porque el grupo no actúa sobre ella.
+  Entra el día que el grupo, enemigo de la ciudad, tenga que escalarla.
+
+### 9. Gran puerto
+
+- Es un asentamiento propio, como el palacio, y ocupa la mayor parte del
+  tablero.
+- Es un puerto bien hecho, de ladrillo o adoquín: malecón amplio, dársenas,
+  grúas grandes y lugares de carga y descarga.
+- Lo usa un lugar con la característica nueva `granPuerto`, cuando el
+  contexto dice que el encuentro pasa adentro. Por ejemplo, cuando se ataca
+  a un capitán de barco. La regla exacta se decide en el plan.
+
+### 10. Fuerte
+
+- Es un asentamiento nuevo, que se marca con una característica propia y no
+  con `fortificado`, que solo dice que el lugar tiene muralla. Como `fuerte`
+  ya es una característica de actor, se propone `fortaleza`.
+- Tiene la forma de un lugar preparado para resistir un ejército:
+  - muralla gruesa con camino de ronda y torres salientes;
+  - una sola puerta entre torres, con su pasillo;
+  - patio, cuarteles y depósitos;
+  - una ciudadela en lo alto, con terrazas al estilo zigurat.
+- El estilo es sumerio o asirio, aunque comparte rasgos con el castillo
+  medieval.
+- Un fuerte que además es `fortificado` es más grande y más complejo, con
+  murallas más anchas.
+- Los asedios y la IA de la defensa quedan fuera: el plan arma el tablero.
+
+### 11. Muebles
+
+- Los interiores dejan de estar vacíos: las casas, el palacio y también el
+  gran puerto y el fuerte.
+- Los muebles se dibujan con caracteres y símbolos Unicode: jarrones con
+  plantas, cortinas, estanterías, cocinas, fogatas, camas y ventanas.
+- El plan decide cuáles tapan el paso o la vista y cuáles solo se ven.
 
 ## Cierre
 

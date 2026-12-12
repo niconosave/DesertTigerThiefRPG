@@ -12,7 +12,8 @@ completadas. De la etapa 5 (recetas nuevas) ya están calles y palacio
 campamento (PLAN-2026-064). Sigue el PLAN-2026-065: bosque, costa, ribera y
 pantano. Después, el PLAN-2026-066 (retiro de los escenarios viejos) y el
 [PLAN-2026-069](./2026-12-12-69-agua-con-profundidad.md) (agua con
-profundidad).
+profundidad). Siguen la ciudad, el gran puerto, el fuerte y los
+muebles (PLAN-2026-070 a 073, a crear).
 
 ## Combate con comportamientos, mapa de peligro y temple
 
