@@ -1,0 +1,319 @@
+//! Campamento sobre la ladera (diseño, 4.2): un recinto nivelado en el
+//! centro de un mapa grande, rodeado por un barranco que se cruza por dos o
+//! tres pasos. Adentro, la fogata con el lugar del jefe, la tienda del jefe
+//! con el tesoro, el corral de los prisioneros y tiendas que tapan la vista.
+//!
+//! Se dibuja con la entrada al oeste y el corral hacia el oeste o el este,
+//! según la semilla:
+//!
+//! ```text
+//!   ladera ~~~~~~~~~~~~~~~~~~~~~~~~~~ ladera
+//!          ~  ##  ##  ##       ##  ~
+//!          =  ######               ~
+//!   E      ~  #C   .  #   ##.##    =
+//!          ~  ######  H   #T #     ~
+//!          ~  ##  ##       ##  ##  ~
+//!          ~~~~~~~~~~~~==~~~~~~~~~~~
+//! ```
+//!
+//! (`~` barranco, `=` paso, `#` fogata en el centro, tiendas y muros.) Al
+//! final se orienta al azar.
+use super::super::super::*;
+use super::super::plano::{Plano, Punto, Zona};
+use super::super::tipo::Ambiente;
+use super::calles::{entre, salida};
+use super::ladera::{self, ALTURA, DESNIVEL, alrededor};
+
+const ANCHO: (u16, u16) = (46, 52);
+const ALTO: (u16, u16) = (30, 32);
+const ANCHO_RECINTO: (u16, u16) = (19, 21);
+const ALTO_RECINTO: (u16, u16) = (15, 16);
+/// Casillas libres junto al barranco, para rodear todo lo de adentro hasta
+/// cualquier paso.
+const BORDE: u16 = 2;
+/// Ancho del barranco: lo que mide cada puente.
+const BARRANCO: u16 = 2;
+/// Pasos hacia afuera del recinto hasta donde sigue la ladera: el barranco
+/// y las dos casillas de la rampa que puede seguir al puente.
+const ALREDEDOR: u16 = BARRANCO + 2;
+/// Casillas libres entre la fogata y la tienda del jefe o el corral.
+const CLARO: u16 = 3;
+
+/// Un lado del recinto.
+#[derive(Clone, Copy, Debug)]
+enum Lado {
+    Oeste,
+    Este,
+    Norte,
+    Sur,
+}
+
+/// El recinto, sus medidas y el lado del corral.
+struct Recinto {
+    zona: Zona,
+    /// Donde va la fogata, cerca del centro.
+    cx: u16,
+    cy: u16,
+    /// Si el corral va al este: todo lo de adentro se refleja.
+    reflejado: bool,
+}
+
+impl Recinto {
+    /// Casilla del borde del recinto en `lado`, en la posición `u` a lo largo
+    /// del borde, corrida `d` casillas hacia afuera.
+    fn afuera(&self, lado: Lado, u: u16, d: u16) -> (u16, u16) {
+        let z = self.zona;
+        match lado {
+            Lado::Oeste => (z.x0 - d, u),
+            Lado::Este => (z.x1 + d, u),
+            Lado::Norte => (u, z.y0 - d),
+            Lado::Sur => (u, z.y1 + d),
+        }
+    }
+    /// Las posiciones a lo largo de un lado.
+    fn largo(&self, lado: Lado) -> (u16, u16) {
+        let z = self.zona;
+        match lado {
+            Lado::Oeste | Lado::Este => (z.y0, z.y1),
+            Lado::Norte | Lado::Sur => (z.x0, z.x1),
+        }
+    }
+    /// `x` con el corral del lado que le tocó.
+    fn x(&self, x: u16) -> u16 {
+        if self.reflejado {
+            self.zona.x0 + self.zona.x1 - x
+        } else {
+            x
+        }
+    }
+    fn zona(&self, x0: u16, y0: u16, x1: u16, y1: u16) -> Zona {
+        let (a, b) = (self.x(x0), self.x(x1));
+        Zona::nueva(a.min(b), y0, a.max(b), y1)
+    }
+}
+
+pub(crate) fn construir(
+    ambiente: &BTreeSet<Ambiente>,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Plano, ErrorEncuentro> {
+    let ancho = entre(azar, ANCHO)?;
+    let alto = entre(azar, ALTO)?;
+    let (rw, rh) = (entre(azar, ANCHO_RECINTO)?, entre(azar, ALTO_RECINTO)?);
+    let (x0, y0) = ((ancho - rw) / 2, (alto - rh) / 2);
+    let zona = Zona::nueva(x0, y0, x0 + rw - 1, y0 + rh - 1);
+    let recinto = Recinto {
+        zona,
+        // Pasando el borde, el corral y su claro.
+        cx: zona.x0 + BORDE + 5 + CLARO,
+        cy: (zona.y0 + zona.y1) / 2,
+        reflejado: sortear(azar, 2)? == 1,
+    };
+    let barranco = Zona::nueva(
+        zona.x0 - BARRANCO,
+        zona.y0 - BARRANCO,
+        zona.x1 + BARRANCO,
+        zona.y1 + BARRANCO,
+    );
+    let ocupado = Zona::nueva(
+        zona.x0 - ALREDEDOR,
+        zona.y0 - ALREDEDOR,
+        zona.x1 + ALREDEDOR,
+        zona.y1 + ALREDEDOR,
+    );
+
+    // La ladera, con el recinto nivelado a la altura de su centro y el
+    // barranco alrededor.
+    let mut trazado = ladera::trazar(ancho, alto, ambiente, Some(ocupado), azar)?;
+    let piso = trazado
+        .piso(recinto.cx, recinto.cy)
+        .ok_or("recinto sobre un hueco")?;
+    trazado.poner_piso(barranco, None);
+    trazado.poner_piso(zona, Some(piso));
+    let pasos = elegir_pasos(&recinto, &trazado, piso, azar)?;
+
+    let mut p = Plano::nuevo(ancho, alto, ALTURA)?;
+    let (cx, cy) = (recinto.cx, recinto.cy);
+    // La fogata tiene tres casillas libres a cada lado: es donde se pelea
+    // por el jefe.
+    let tienda_jefe = recinto.zona(cx + 1 + CLARO, cy - 1, cx + 2 + CLARO, cy);
+    let corral = recinto.zona(zona.x0 + BORDE + 1, cy - 1, zona.x0 + BORDE + 3, cy + 1);
+    let tienda = p.espacio("tienda del jefe", tienda_jefe);
+    let id_corral = p.espacio("corral", corral);
+    let id_recinto = p.espacio("campamento", zona);
+    let id_ladera = p.espacio("ladera", Zona::nueva(0, 0, ancho - 1, alto - 1));
+    trazado.dibujar(&mut p, |_, _| id_ladera);
+    let entrada = trazado.pie(0, alto / 2).ok_or("entrada sobre un hueco")?;
+    trazado.rocas(
+        &mut p,
+        ambiente,
+        &[ocupado, alrededor(entrada.x, entrada.y, 2)],
+        azar,
+    )?;
+
+    // Adentro, sobre el suelo del recinto.
+    p.nivelar(piso)?;
+    let en = |(x, y): (u16, u16)| Posicion { x, y, z: piso + 1 };
+    let fogata = (recinto.x(cx), cy);
+    p.rellenar(Zona::casilla(fogata.0, fogata.1), Celda::Muro);
+    cercar(
+        &mut p,
+        tienda_jefe,
+        (recinto.x(cx + CLARO), cy),
+        (id_recinto, tienda),
+    );
+    cercar(
+        &mut p,
+        corral,
+        (recinto.x(zona.x0 + BORDE + 4), cy),
+        (id_recinto, id_corral),
+    );
+    tiendas(&mut p, &recinto, azar)?;
+
+    for (lado, u) in pasos {
+        puente(
+            &mut p,
+            &recinto,
+            &trazado,
+            piso,
+            lado,
+            u,
+            (id_ladera, id_recinto),
+        );
+    }
+
+    salida(&mut p, id_ladera, entrada);
+    let honor = en((fogata.0, cy + 1));
+    p.entrada = entrada;
+    p.punto(Punto::Honor, honor);
+    p.punto(Punto::Tesoro, en((recinto.x(cx + 2 + CLARO), cy - 1)));
+    p.punto(Punto::Cautiverio, en((recinto.x(zona.x0 + BORDE + 1), cy)));
+    p.referencias = vec![("entrada".into(), entrada), ("objetivo".into(), honor)];
+    p.espacio_entrada = id_ladera;
+    p.espacio_blanco = id_recinto;
+    p.asentamiento = BTreeSet::from([tienda, id_corral, id_recinto]);
+    p.orientar(azar)?;
+    Ok(p)
+}
+
+/// Muros alrededor de `interior`, con una abertura en `abertura`, que es una
+/// conexión entre los espacios de `separa`.
+fn cercar(p: &mut Plano, interior: Zona, abertura: (u16, u16), separa: (IdEspacio, IdEspacio)) {
+    let (x0, y0, x1, y1) = (
+        interior.x0 - 1,
+        interior.y0 - 1,
+        interior.x1 + 1,
+        interior.y1 + 1,
+    );
+    let hasta = p.nivel + 2;
+    for linea in [
+        Zona::nueva(x0, y0, x1, y0),
+        Zona::nueva(x0, y1, x1, y1),
+        Zona::nueva(x0, y0, x0, y1),
+        Zona::nueva(x1, y0, x1, y1),
+    ] {
+        let hueco = Zona::casilla(abertura.0, abertura.1);
+        let aberturas: &[Zona] = if linea.contiene(abertura.0, abertura.1) {
+            &[hueco]
+        } else {
+            &[]
+        };
+        p.muro_con_aberturas(linea, hasta, aberturas, separa);
+    }
+}
+
+/// De dos a cuatro tiendas macizas de 2 × 2, en las franjas de arriba y de
+/// abajo del recinto. Dejan libre el borde y una fila hasta el corral y la
+/// tienda del jefe.
+fn tiendas(p: &mut Plano, r: &Recinto, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
+    let z = r.zona;
+    let mut lugares: Vec<(u16, u16)> = [z.y0 + BORDE, z.y1 - BORDE - 1]
+        .into_iter()
+        .flat_map(|y| (z.x0 + BORDE..z.x1 - BORDE).step_by(3).map(move |x| (x, y)))
+        .collect();
+    let cuantas = 2 + sortear(azar, 3)?;
+    for _ in 0..cuantas.min(lugares.len()) {
+        let (x, y) = lugares.remove(sortear(azar, lugares.len())?);
+        p.rellenar(Zona::nueva(x, y, x + 1, y + 1), Celda::Muro);
+    }
+    Ok(())
+}
+
+/// Dos o tres pasos en lados distintos, cada uno donde la ladera de enfrente
+/// está a la altura del recinto o a un desnivel, y pareja por dos casillas
+/// para la rampa.
+fn elegir_pasos(
+    r: &Recinto,
+    trazado: &ladera::Trazado,
+    piso: u16,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Vec<(Lado, u16)>, ErrorEncuentro> {
+    let mut lados = vec![Lado::Oeste, Lado::Este, Lado::Norte, Lado::Sur];
+    let cuantos = 2 + sortear(azar, 2)?;
+    let mut pasos = vec![];
+    while pasos.len() < cuantos && !lados.is_empty() {
+        let lado = lados.remove(sortear(azar, lados.len())?);
+        let (desde, hasta) = r.largo(lado);
+        let lugares: Vec<u16> = (desde + 2..=hasta - 1 - trazado.carril)
+            .filter(|&u| {
+                (u..u + trazado.carril).all(|u| {
+                    let piso_en = |d| {
+                        let (x, y) = r.afuera(lado, u, d);
+                        trazado.piso(x, y)
+                    };
+                    let (cerca, lejos) = (piso_en(BARRANCO + 1), piso_en(BARRANCO + 2));
+                    cerca == lejos && cerca.is_some_and(|q| q.abs_diff(piso) <= DESNIVEL)
+                })
+            })
+            .collect();
+        if !lugares.is_empty() {
+            pasos.push((lado, lugares[sortear(azar, lugares.len())?]));
+        }
+    }
+    if pasos.len() < 2 {
+        return Err("campamento con menos de dos pasos".into());
+    }
+    Ok(pasos)
+}
+
+/// Un puente sobre el barranco, de `carril` casillas de ancho; si la ladera
+/// de enfrente está a otra altura, cada carril sigue en una rampa.
+fn puente(
+    p: &mut Plano,
+    r: &Recinto,
+    trazado: &ladera::Trazado,
+    piso: u16,
+    lado: Lado,
+    u: u16,
+    separa: (IdEspacio, IdEspacio),
+) {
+    let en = |(x, y): (u16, u16), z: u16| Posicion { x, y, z };
+    let mut recorrido = vec![];
+    for (k, u) in (u..u + trazado.carril).enumerate() {
+        let mut carril: Vec<Posicion> = (1..=BARRANCO)
+            .rev()
+            .map(|d| en(r.afuera(lado, u, d), piso + 1))
+            .collect();
+        for q in &carril {
+            p.poner(Posicion { z: piso, ..*q }, Celda::Suelo);
+        }
+        let enfrente = r.afuera(lado, u, BARRANCO + 1);
+        let otro = trazado.piso(enfrente.0, enfrente.1).unwrap_or(piso);
+        if otro != piso {
+            // Un escalón a mitad del desnivel y la ladera.
+            let medio = (piso + otro) / 2 + 1;
+            p.escalera(
+                vec![
+                    carril[0],
+                    en(enfrente, medio),
+                    en(r.afuera(lado, u, BARRANCO + 2), otro + 1),
+                ],
+                (separa.0, separa.0),
+            );
+        }
+        if k % 2 == 1 {
+            carril.reverse();
+        }
+        recorrido.extend(carril);
+    }
+    p.conexion(separa.0, separa.1, recorrido);
+}

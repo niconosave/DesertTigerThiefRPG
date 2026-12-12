@@ -404,6 +404,28 @@ pub(crate) fn linea_comportamientos(v: &VistaEncuentro) -> String {
         .join(" · ")
 }
 
+/// Pisos de cada altura, oscuro y claro para el cuadriculado: cada altura
+/// tiene su color, y cuanto más alta, más clara. Así se distinguen las
+/// terrazas de una ladera aunque se vean de arriba.
+type Rgb = (u8, u8, u8);
+const PISOS: [(Rgb, Rgb); 8] = [
+    ((18, 26, 36), (25, 35, 46)),
+    ((24, 34, 25), (33, 44, 31)),
+    ((40, 34, 20), (50, 43, 27)),
+    ((38, 24, 36), (48, 32, 46)),
+    ((20, 40, 40), (28, 51, 51)),
+    ((44, 28, 22), (55, 37, 30)),
+    ((36, 40, 20), (46, 51, 27)),
+    ((32, 26, 48), (42, 35, 60)),
+];
+
+/// El fondo del piso en la altura `z`.
+fn color_piso(z: u16, claro: bool) -> Color {
+    let (oscuro, luz) = PISOS[usize::from(z) % PISOS.len()];
+    let (r, g, b) = if claro { luz } else { oscuro };
+    Color::Rgb(r, g, b)
+}
+
 pub(crate) fn dibujar(
     frame: &mut Frame<'_>,
     v: &VistaEncuentro,
@@ -555,12 +577,7 @@ pub(crate) fn dibujar_con(
                     fondo = if suelo_en_sombra(v, x, y, z) {
                         Color::Reset
                     } else {
-                        match (z % 2, (x + y) % 2) {
-                            (0, 0) => Color::Rgb(18, 26, 36),
-                            (0, _) => Color::Rgb(25, 35, 46),
-                            (_, 0) => Color::Rgb(24, 34, 25),
-                            (_, _) => Color::Rgb(33, 44, 31),
-                        }
+                        color_piso(z, (x + y) % 2 == 1)
                     };
                 }
                 let superior = solido(t) && z < corte && matches!(glifo, "." | "+");

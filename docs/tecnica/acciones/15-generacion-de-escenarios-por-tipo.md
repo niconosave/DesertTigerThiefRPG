@@ -320,6 +320,25 @@ otro. Por eso un guardia en el primer piso no ve el patio. Ver entre niveles
   descubre la sala de atrás: se la descubre al cruzarla o al verla por el
   hueco abierto. Es una convención de las recetas y del análisis.
 
+**Alturas al aire libre (plan 064).** La ladera tiene terrazas a distintas
+alturas sin nada encima ni debajo:
+
+| Método | Qué hace |
+|---|---|
+| `rellenar_sobre(zona, celda, piso)` | Como `rellenar`, pero con la losa en `piso` en vez de en `nivel`: `Suelo` deja roca debajo, la losa en `piso` y dos celdas de aire; `Muro` llena de z 0 a `piso + 2`. `rellenar(zona, celda)` es `rellenar_sobre(zona, celda, nivel)`. |
+
+- Las alturas se separan por **desniveles de dos z**: de una terraza a la
+  vecina no se pasa caminando. Se cruza por **rampas**, que son `escalera`
+  de tres casillas (abajo, el escalón y arriba).
+- `nivelar(nivel)` fija el nivel del suelo sin escribir celdas
+  (`con_subsuelo` la usa y además llena de roca). Un asentamiento sobre una
+  ladera lo usa con la altura de su recinto, para que `rellenar`, `levantar`
+  y `muro_con_aberturas` dibujen sobre su suelo. La ladera de alrededor se
+  dibuja antes con `rellenar_sobre`.
+- `sembrar(zona, porcentaje, respetar, azar)` elige las casillas que
+  `dispersar` rellena; la ladera la usa para poner cada roca sobre su
+  altura.
+
 ### 4.5 Recetas
 
 ```rust
@@ -342,7 +361,6 @@ pub(crate) fn construir(
 | Tipo | Receta |
 |---|---|
 | Bosque + Ninguno | Bosque (actual) |
-| Ladera + Ninguno | Montaña (actual) |
 | Costa, Pantano o Ribera + Ninguno | Playa (actual) |
 | Descampado + Ninguno | Descampado (nueva) |
 | Cualquier terreno + Campamento | Campamento (actual) |
@@ -413,6 +431,52 @@ pub(crate) fn construir(
     quitando cualquiera de las tres entradas, que haya un camino que no pisa
     el patio, casillas caminables en los tres niveles y que se pueda bajar
     del primer piso quitando cualquiera de sus escaleras.
+
+  **Plan 064.** `Receta` suma `Ladera` y `Campamento` (`recetas/ladera.rs`
+  y `recetas/campamento.rs`). «Ladera + Campamento» usa el campamento nuevo;
+  los campamentos de los demás terrenos siguen con la receta legada hasta el
+  plan 065.
+
+  - **Ladera.** Mapa de 36 a 44 × 22 a 28 y `altura` 8. Dos o tres alturas
+    (losas en z 0, 2 y 4) en franjas de borde irregular. La semilla decide
+    si suben hacia el fondo, bajan o corren de costado respecto de la
+    entrada. Cada borde entre alturas tiene de dos a tres rampas, de dos
+    casillas de ancho, o de una con `riscoEstrecho`. Rocas sueltas, el doble
+    con `rocoso`. La entrada está en el medio del borde oeste, y `Honor` al
+    fondo, del lado opuesto, sobre la altura que caiga ahí. Dos espacios,
+    como en las calles: la mitad de la entrada y la del fondo. Las alturas
+    no son espacios, porque sus bordes no son rectos. Cada tramo de la
+    línea entre las dos mitades es una conexión, y cada rampa también.
+  - **Campamento.** Una ladera de 46 a 52 × 30 a 32 con un recinto de 19 a
+    21 × 15 a 16 en el centro, nivelado a la altura que cae en su centro
+    (`nivelar`). Con
+    tres alturas, el centro cae en la del medio, así que afuera nada queda
+    a más de dos z del recinto.
+    - Un **barranco** sin fondo de dos casillas rodea el recinto.
+    - De dos a tres **pasos**, en lados distintos: un puente de dos
+      casillas sobre el barranco, de dos de ancho, o de una con
+      `riscoEstrecho`. Si la ladera del otro lado está a otra altura, el
+      puente sigue en una rampa.
+    - Adentro, dejando libres las dos casillas junto al barranco para
+      rodear todo hasta cualquier paso:
+      - la **fogata**, una casilla maciza cerca del centro, con `Honor` al
+        lado y tres casillas libres hasta el corral y la tienda del jefe;
+      - la **tienda del jefe**, hueca, con una abertura hacia la fogata y
+        `Tesoro` adentro, en una mitad;
+      - el **corral**, con una abertura hacia el centro y `Cautiverio`
+        adentro, en la otra punta;
+      - **tiendas macizas** de 2 × 2 que tapan la vista.
+    - Espacios: la tienda del jefe, el corral y el recinto son el
+      asentamiento; el resto del mapa, barranco y puentes incluidos, es la
+      ladera.
+  - Pruebas de la ladera: validez, `Honor` alcanzable, caminables en cada
+    altura, `Honor` alcanzable quitando cualquier rampa, rampas de una
+    casilla con `riscoEstrecho`, entrada en distintos bordes, mismo plano
+    con la misma semilla.
+  - Pruebas del campamento: validez, los tres `Punto` alcanzables, `Honor`
+    alcanzable quitando cualquier paso, todo camino a `Honor` cruza un paso,
+    el corral más lejos de la fogata que la tienda del jefe, mismo plano con
+    la misma semilla.
 
 ### 4.6 Análisis
 
@@ -666,6 +730,11 @@ La etiqueta del escenario sale de `tipo`: el asentamiento si hay
 («palacio», «campamento en la ladera»), o el terreno si no («calles»,
 «bosque»). Ningún otro cálculo de la terminal usa el tipo.
 
+**Plan 064.** El piso de cada altura tiene su color, más claro cuanto más
+alto, y conserva el cuadriculado. Antes alternaba dos colores según la
+altura fuera par o impar, y las tres alturas de la ladera (z 0, 2 y 4) se
+veían iguales.
+
 ### 4.13 Disciplina
 
 Agregado el 2026-12-09, a pedido del usuario después de probar la etapa 3
@@ -873,6 +942,26 @@ pub(super) struct Rol {
 - Un genérico que captura: el captor es el jefe.
 - Un presente que ve al grupo da la alarma, nadie lo ataca y sale del
   tablero.
+
+**Estado tras el plan 068.** Precisiones de la implementación:
+
+- `Ficha::pelea()` (`puede_actuar() && !presente`) se usa donde se trata de
+  pelear: rivales, combate, temple, peligro y postura. Para moverse, ver,
+  ocupar casillas y abrir puertas sigue `puede_actuar()`.
+- Los puestos de los presentes salen del análisis (`Analisis::presentes`) y
+  `apostar` les arma la ronda.
+- Un guardia enterado va a avisar al compañero más cercano al que sabe
+  llegar por su mapa de rutas. Si no sabe llegar a ninguno, pelea. Antes
+  esperaba para siempre a un compañero inalcanzable y la banda nunca pasaba
+  a `Defender`.
+- Cambios de combate que pidió el palacio lleno, en el contrato 13:
+  formación (a quien ya está en su lugar se lo rodea; una línea que no se
+  puede rehacer está rota o sigue en columna) y «hacerse fuertes» (alerta y
+  espera en el lugar).
+- Medido con `barrido_palacio` (jefe con tesoro `grande`: 5 guardias y 5
+  sirvientes): rescatar 18 éxitos de 24; matar y robar sin éxitos (capturas
+  y alguna retirada). Ningún bloqueo en ese barrido ni en el de
+  infiltraciones.
 
 ## 5. Contenido
 

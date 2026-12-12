@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-063 |
-| Estado | Pendiente |
+| Estado | Completado |
 | Creado | 2026-12-09 |
-| Actualizado | 2026-12-09 |
+| Actualizado | 2026-12-12 |
 
 ## Resultado buscado
 
@@ -157,9 +157,9 @@ Para el jugador:
    - Si un desenlace es absurdo, por ejemplo nadie usa nunca la
      alcantarilla o el grupo se traba en una escalera, se rediseña la forma
      o la regla, consultando si es ambiguo. No se agregan excepciones.
-7. [ ] **Terminal.** Revisar el corte en seguimiento en los tres niveles y
+7. [x] **Terminal.** Revisar el corte en seguimiento en los tres niveles y
    que el mapa entre en la vista. Corregir lo que falte.
-8. [ ] **Documentación.**
+8. [x] **Documentación.**
    - Contrato 15: «Estado tras el plan 063» en 4.4 y 4.5, con las
      precisiones de la implementación.
    - Hoja de ruta: estado de la etapa.
@@ -174,13 +174,13 @@ Para el jugador:
 - [x] La prueba de huellas de las recetas viejas sigue pasando.
 - [x] El barrido de infiltraciones termina en todos los casos, con los
       desenlaces registrados en este plan.
-- [ ] Prueba jugable del usuario:
+- [x] Prueba jugable del usuario (2026-12-10: «los lugares están bien»):
   - atacar a Zahrim en Zarabad entrando por cada una de las tres entradas;
   - rescatar a Rima desde el calabozo;
   - robar la copa en Nuris;
   - mirar cómo se ven el patio, el primer piso y el subsuelo en la
     terminal.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
 
 ## Riesgos y decisiones operativas
@@ -262,10 +262,20 @@ palacio solo, y la copa la sigue levantando otro integrante.
 
 ## Resultado de la implementación
 
-> Completar antes de mover a `completados/`.
+- Fecha de finalización: 2026-12-12.
+- Resultado: recetas `Calles` y `Palacio`, con los niveles del plano y las
+  herramientas de muros, puertas y espacios apilados. Nuris y Zarabad las
+  usan.
+- Verificaciones ejecutadas: las de los pasos 1 a 6 (arriba) y la prueba
+  jugable del usuario.
+- Desviaciones respecto del plan: la guardia del palacio lleno pidió el
+  PLAN-2026-068, que se hizo antes de cerrar este.
+- Trabajo posterior: [PLAN-2026-064](./2026-12-12-64-ladera-y-campamento.md).
 
-- Fecha de finalización: <AAAA-MM-DD>
-- Resultado: <qué quedó implementado>
-- Verificaciones ejecutadas: <resultado y comandos relevantes>
-- Desviaciones respecto del plan: <ninguna o explicación>
-- Trabajo posterior: <enlaces a nuevos planes, si corresponde>
+Notas de avance:
+
+- **Cierre (2026-12-12).** El usuario jugó el palacio y lo dio por bueno; no
+  hizo falta cambiar la terminal (el mapa entra y el corte sigue al
+  grupo). La prueba pidió el PLAN-2026-068, que cerró al mismo tiempo. La
+  lentitud que notó era del modo debug (una ronda tarda ~20 veces más que
+  en release) y queda anotada para cuando se revise el combate.

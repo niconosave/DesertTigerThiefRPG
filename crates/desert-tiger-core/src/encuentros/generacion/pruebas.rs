@@ -1220,6 +1220,212 @@ fn el_palacio_tiene_tres_entradas_y_tres_niveles() {
     }
 }
 
+/// El relieve visto desde arriba: la altura donde se para una ficha (0, 1
+/// o 2), `/` en el escalón de una rampa, `#` roca o muro, `~` hueco.
+fn relieve(p: &plano::Plano) -> String {
+    let e = Encuentro::desde_plano_de_prueba(p.clone());
+    let mut s = String::new();
+    for y in 0..p.alto {
+        for x in 0..p.ancho {
+            let pie = (1..p.altura - 1)
+                .rev()
+                .map(|z| Posicion { x, y, z })
+                .find(|q| e.suelo(*q));
+            let punto = pie.and_then(|q| p.puntos.iter().find(|(_, v)| **v == q).map(|(k, _)| *k));
+            let roca = pie.is_some_and(|q| p.celdas_en(x, y, q.z - 1) == Some(Celda::Muro));
+            let c = match (pie, punto) {
+                _ if roca => '#',
+                (Some(q), _) if q == p.entrada => 'E',
+                (_, Some(plano::Punto::Honor)) => 'H',
+                (_, Some(plano::Punto::Tesoro)) => 'T',
+                (_, Some(plano::Punto::Cautiverio)) => 'C',
+                (Some(q), _) if (q.z + p.nivel).is_multiple_of(2) => '/',
+                (Some(q), _) => char::from(b'0' + ((q.z - 1) / 2) as u8),
+                (None, _) if (0..p.altura).all(|z| p.celdas_en(x, y, z) == Some(Celda::Aire)) => {
+                    '~'
+                }
+                (None, _) => '#',
+            };
+            s.push(c);
+        }
+        s.push('\n');
+    }
+    s
+}
+
+fn ambientes_ladera() -> [BTreeSet<Ambiente>; 4] {
+    [
+        BTreeSet::new(),
+        BTreeSet::from([Ambiente::Rocoso]),
+        BTreeSet::from([Ambiente::RiscoEstrecho]),
+        BTreeSet::from([Ambiente::Rocoso, Ambiente::RiscoEstrecho]),
+    ]
+}
+
+/// Los carriles de las rampas, agrupados por rampa: los recorridos que
+/// cambian de altura, juntos si sus escalones se tocan.
+fn rampas(p: &plano::Plano) -> Vec<Vec<Vec<Posicion>>> {
+    let mut grupos: Vec<Vec<Vec<Posicion>>> = vec![];
+    for c in &p.contexto.conexiones {
+        if c.recorrido.windows(2).all(|w| w[0].z == w[1].z) {
+            continue;
+        }
+        let medio = c.recorrido[1];
+        let junto = grupos.iter_mut().find(|g| {
+            g.iter()
+                .any(|r| r[1].x.abs_diff(medio.x) <= 1 && r[1].y.abs_diff(medio.y) <= 1)
+        });
+        match junto {
+            Some(g) => g.push(c.recorrido.clone()),
+            None => grupos.push(vec![c.recorrido.clone()]),
+        }
+    }
+    grupos
+}
+
+#[test]
+#[ignore = "diagnóstico: cargo test -p desert-tiger-core dibujar_laderas -- --ignored --nocapture"]
+fn dibujar_laderas() {
+    for semilla in 0..4 {
+        for receta in [recetas::Receta::Ladera, recetas::Receta::Campamento] {
+            let p = receta
+                .construir(&BTreeSet::new(), &mut Lcg(semilla))
+                .unwrap();
+            println!("{receta:?} {semilla}\n{}", relieve(&p));
+        }
+    }
+}
+
+#[test]
+fn la_ladera_tiene_alturas_y_rampas_con_cualquier_semilla() {
+    for ambiente in ambientes_ladera() {
+        let mut bordes = BTreeSet::new();
+        for semilla in 0..48 {
+            let caso = format!("{ambiente:?} {semilla}");
+            let p = recetas::Receta::Ladera
+                .construir(&ambiente, &mut Lcg(semilla))
+                .unwrap_or_else(|e| panic!("{caso}: {e:?}"));
+            let otra = recetas::Receta::Ladera
+                .construir(&ambiente, &mut Lcg(semilla))
+                .unwrap();
+            assert_eq!(p.celdas, otra.celdas, "la misma semilla, el mismo plano");
+            bordes.insert(borde(&p));
+            let honor = p.puntos[&plano::Punto::Honor];
+            let entrada = p.entrada;
+            let rampas = rampas(&p);
+            let e = Encuentro::desde_plano_de_prueba(p);
+            assert_eq!(e.validar_geometria(), Ok(()), "{caso}");
+            let todo = alcanzables(&e, entrada, &BTreeSet::new());
+            assert!(todo.contains(&honor), "{caso}: no se llega al blanco");
+            // Se llega caminando a dos o tres alturas.
+            let alturas: BTreeSet<u16> = todo.iter().map(|q| q.z).filter(|z| z % 2 == 1).collect();
+            assert!(
+                (2..=3).contains(&alturas.len()),
+                "{caso}: alturas {alturas:?}"
+            );
+            // Sin cualquiera de las rampas se sigue llegando.
+            assert!(
+                rampas.len() >= 2 * (alturas.len() - 1),
+                "{caso}: {} rampas",
+                rampas.len()
+            );
+            for rampa in &rampas {
+                let ancho = if ambiente.contains(&Ambiente::RiscoEstrecho) {
+                    1
+                } else {
+                    2
+                };
+                assert_eq!(
+                    rampa.len(),
+                    ancho,
+                    "{caso}: rampa de {} carriles",
+                    rampa.len()
+                );
+                let vedadas = rampa.iter().map(|r| r[1]).collect();
+                assert!(
+                    alcanzables(&e, entrada, &vedadas).contains(&honor),
+                    "{caso}: sin la rampa en {:?} no se llega",
+                    rampa[0][1]
+                );
+            }
+        }
+        assert!(
+            bordes.len() >= 3,
+            "{ambiente:?}: la entrada siempre en {bordes:?}"
+        );
+    }
+}
+
+#[test]
+fn el_campamento_tiene_barranco_pasos_fogata_tienda_y_corral() {
+    for ambiente in ambientes_ladera() {
+        let mut bordes = BTreeSet::new();
+        for semilla in 0..48 {
+            let caso = format!("{ambiente:?} {semilla}");
+            let p = recetas::Receta::Campamento
+                .construir(&ambiente, &mut Lcg(semilla))
+                .unwrap_or_else(|e| panic!("{caso}: {e:?}"));
+            let otra = recetas::Receta::Campamento
+                .construir(&ambiente, &mut Lcg(semilla))
+                .unwrap();
+            assert_eq!(p.celdas, otra.celdas, "la misma semilla, el mismo plano");
+            bordes.insert(borde(&p));
+            let punto = |k| p.puntos[&k];
+            let (honor, tesoro, cautiverio) = (
+                punto(plano::Punto::Honor),
+                punto(plano::Punto::Tesoro),
+                punto(plano::Punto::Cautiverio),
+            );
+            let pasos: Vec<Vec<Posicion>> = p
+                .contexto
+                .conexiones
+                .iter()
+                .filter(|c| (c.desde, c.hasta) == (p.espacio_entrada, p.espacio_blanco))
+                .map(|c| c.recorrido.clone())
+                .collect();
+            assert!(
+                (2..=3).contains(&pasos.len()),
+                "{caso}: {} pasos",
+                pasos.len()
+            );
+            let carril = if ambiente.contains(&Ambiente::RiscoEstrecho) {
+                1
+            } else {
+                2
+            };
+            for paso in &pasos {
+                assert_eq!(paso.len(), 2 * carril, "{caso}: puente de {paso:?}");
+            }
+            let entrada = p.entrada;
+            let e = Encuentro::desde_plano_de_prueba(p);
+            assert_eq!(e.validar_geometria(), Ok(()), "{caso}");
+            let nada = BTreeSet::new();
+            let todo = alcanzables(&e, entrada, &nada);
+            for q in [honor, tesoro, cautiverio] {
+                assert!(todo.contains(&q), "{caso}: no se llega a {q:?}");
+            }
+            // Son pasos distintos: sin cualquiera se sigue llegando, y sin
+            // ninguno no.
+            for (i, cerrado) in pasos.iter().enumerate() {
+                let vedadas = cerrado.iter().copied().collect();
+                assert!(
+                    alcanzables(&e, entrada, &vedadas).contains(&honor),
+                    "{caso}: sin el paso {i} no se llega"
+                );
+            }
+            let todos = pasos.iter().flatten().copied().collect();
+            assert!(!alcanzables(&e, entrada, &todos).contains(&honor), "{caso}");
+            // El corral, apartado de la fogata; la tienda del jefe, cerca.
+            let lejos = |q: Posicion| q.x.abs_diff(honor.x).max(q.y.abs_diff(honor.y));
+            assert!(lejos(cautiverio) > lejos(tesoro), "{caso}");
+        }
+        assert!(
+            bordes.len() >= 3,
+            "{ambiente:?}: la entrada siempre en {bordes:?}"
+        );
+    }
+}
+
 /// Cómo terminan los ataques al palacio nuevo, por misión y respuesta, y por
 /// dónde pasó el grupo.
 #[test]
@@ -1241,7 +1447,30 @@ fn barrido_palacio() {
         f = f.con(TipoRelacion::GuardiaDe, a(g), a(2));
     }
     // Un tesoro grande, como el de Miraz: 5 guardias y 5 sirvientes.
-    let m = f.bien(2, &["tesoro", "grande"]).mundo();
+    barrido(&f.bien(2, &["tesoro", "grande"]).mundo());
+}
+
+/// Cómo terminan los ataques al campamento nuevo, sobre una ladera como las
+/// Lomas de Anir.
+#[test]
+#[ignore = "diagnóstico: cargo test --release -p desert-tiger-core barrido_campamento -- --ignored --nocapture"]
+fn barrido_campamento() {
+    let mut f = Ficticio::nuevo(&["arido", "rocoso", "elevado"], 8)
+        .con(TipoRelacion::PrisioneroDe, a(7), a(2))
+        .con(
+            TipoRelacion::LlevadoPor,
+            ExtremoRelacion::Objeto(objeto()),
+            a(2),
+        );
+    for g in 3..6 {
+        f = f.con(TipoRelacion::GuardiaDe, a(g), a(2));
+    }
+    barrido(&f.bien(2, &["tesoro"]).mundo());
+}
+
+/// Juega matar, rescatar y robar con cada respuesta y ocho semillas, y
+/// resume cómo termina cada uno.
+fn barrido(m: &Mundo) {
     let mut resumen: BTreeMap<String, u32> = BTreeMap::new();
     for mision in [
         Mision::Matar(actor(2)),
@@ -1250,7 +1479,7 @@ fn barrido_palacio() {
     ] {
         for opcion in [Opcion::Cargar, Opcion::PorElObjetivo, Opcion::Defenderse] {
             for s in 0..8u64 {
-                let mut e = Encuentro::generar(&m, &situacion(mision), s, &mut Lcg(s)).unwrap();
+                let mut e = Encuentro::generar(m, &situacion(mision), s, &mut Lcg(s)).unwrap();
                 let mut azar = Lcg(s ^ 0x9e37);
                 let mut niveles = BTreeSet::new();
                 while e.pulso < 600 && e.desenlace.is_none() && !e.bloqueado {

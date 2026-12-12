@@ -2880,12 +2880,20 @@ mod pruebas {
         );
     }
 
-    /// Diagnóstico de la prueba jugable del plan 063: qué se ve al llegar
-    /// al palacio y si el grupo se traba, con el contenido real.
+    /// Diagnóstico de las pruebas jugables de los planes 063 y 064: qué se
+    /// ve al llegar al palacio o al campamento y si el grupo se traba, con el
+    /// contenido real. `DT_CASO=matar_kazir0` elige un solo caso.
     #[test]
     #[ignore = "diagnóstico: cargo test --release -p desert-tiger-app diagnostico_palacio_real -- --ignored --nocapture"]
     fn diagnostico_palacio_real() {
-        for caso in ["matar_zahrim", "rescatar_rima", "robar_copa", "matar_miraz"] {
+        for caso in [
+            "matar_zahrim",
+            "rescatar_rima",
+            "robar_copa",
+            "matar_miraz",
+            "matar_kazir",
+            "rescatar_tamin",
+        ] {
             for semilla in 0..6 {
                 if std::env::var("DT_CASO").is_ok_and(|c| c != format!("{caso}{semilla}")) {
                     continue;
@@ -2894,6 +2902,8 @@ mod pruebas {
                 let claves = p.contenido.claves();
                 let lugar = if caso.contains("zahrim") || caso.contains("rima") {
                     "zarabad"
+                } else if caso.contains("kazir") || caso.contains("tamin") {
+                    "lomas_de_anir"
                 } else {
                     "nuris"
                 };
@@ -2918,6 +2928,12 @@ mod pruebas {
                     },
                     "rescatar_rima" => IntencionFrontend::ComenzarRescate {
                         objetivo: claves.actor_por_clave("rima").unwrap(),
+                    },
+                    "matar_kazir" => IntencionFrontend::ComenzarAtaque {
+                        objetivo: claves.actor_por_clave("jefe_bandido_kazir").unwrap(),
+                    },
+                    "rescatar_tamin" => IntencionFrontend::ComenzarRescate {
+                        objetivo: claves.actor_por_clave("tamin").unwrap(),
                     },
                     _ => IntencionFrontend::ComenzarRecuperacion {
                         objetivo: claves.objeto_por_clave("copa_dos_mareas").unwrap(),

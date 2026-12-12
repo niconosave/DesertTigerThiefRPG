@@ -119,20 +119,34 @@ impl Plano {
     /// Sube el nivel del suelo a `nivel` y llena de roca todo lo que queda
     /// debajo de la losa, para excavarlo después. La roca tapa la vista.
     pub(crate) fn con_subsuelo(&mut self, nivel: u16) -> Result<(), ErrorEncuentro> {
-        if nivel + ALTO_COLUMNA > self.altura {
-            return Err("subsuelo más alto que el plano".into());
-        }
-        self.nivel = nivel;
+        self.nivelar(nivel)?;
         let zona = Zona::nueva(0, 0, self.ancho - 1, self.alto - 1);
         self.subsuelo_macizo(zona);
         self.columnas(zona, nivel, nivel, Celda::Suelo);
         Ok(())
     }
 
+    /// Pone el nivel del suelo en `nivel` sin escribir celdas: lo que se
+    /// dibuja después con `rellenar`, `levantar` o `muro_con_aberturas` va
+    /// sobre esa losa. Un asentamiento sobre una ladera lo usa con la altura
+    /// de su recinto.
+    pub(crate) fn nivelar(&mut self, nivel: u16) -> Result<(), ErrorEncuentro> {
+        if nivel + ALTO_COLUMNA > self.altura {
+            return Err("nivel más alto que el plano".into());
+        }
+        self.nivel = nivel;
+        Ok(())
+    }
+
     /// Roca debajo de la losa del nivel.
     fn subsuelo_macizo(&mut self, zona: Zona) {
-        if self.nivel > 0 {
-            self.columnas(zona, 0, self.nivel - 1, ROCA);
+        self.roca_bajo(zona, self.nivel);
+    }
+
+    /// Roca debajo de la losa en `piso`.
+    fn roca_bajo(&mut self, zona: Zona, piso: u16) {
+        if piso > 0 {
+            self.columnas(zona, 0, piso - 1, ROCA);
         }
     }
 
@@ -153,12 +167,18 @@ impl Plano {
     /// `Aire` la deja vacía. Con `nivel` 0 es la losa en z 0 y el muro de z 0
     /// a 2.
     pub(crate) fn rellenar(&mut self, zona: Zona, celda: Celda) {
-        let tope = self.nivel + ALTO_COLUMNA - 1;
+        self.rellenar_sobre(zona, celda, self.nivel);
+    }
+
+    /// Como `rellenar`, con la losa en `piso` en vez de en el nivel: las
+    /// terrazas de una ladera.
+    pub(crate) fn rellenar_sobre(&mut self, zona: Zona, celda: Celda, piso: u16) {
+        let tope = piso + ALTO_COLUMNA - 1;
         match celda {
             Celda::Suelo => {
-                self.subsuelo_macizo(zona);
-                self.columnas(zona, self.nivel, self.nivel, Celda::Suelo);
-                self.columnas(zona, self.nivel + 1, tope, Celda::Aire);
+                self.roca_bajo(zona, piso);
+                self.columnas(zona, piso, piso, Celda::Suelo);
+                self.columnas(zona, piso + 1, tope, Celda::Aire);
             }
             Celda::Muro | Celda::Solido(_) => self.columnas(zona, 0, tope, Celda::Muro),
             _ => self.columnas(zona, 0, tope, Celda::Aire),
@@ -340,15 +360,8 @@ impl Plano {
         respetar: &[Zona],
         azar: &mut dyn FuenteAzar,
     ) -> Result<(), ErrorEncuentro> {
-        for y in zona.y0..=zona.y1 {
-            for x in zona.x0..=zona.x1 {
-                if respetar.iter().any(|r| r.contiene(x, y)) {
-                    continue;
-                }
-                if sortear(azar, 100)? < porcentaje {
-                    self.rellenar(Zona::casilla(x, y), celda);
-                }
-            }
+        for (x, y) in sembrar(zona, porcentaje, respetar, azar)? {
+            self.rellenar(Zona::casilla(x, y), celda);
         }
         Ok(())
     }
@@ -436,6 +449,28 @@ impl Plano {
         }
         Ok(())
     }
+}
+
+/// Elige `porcentaje` de cada cien casillas de la zona, recorridas por
+/// filas, salteando las de `respetar`.
+pub(crate) fn sembrar(
+    zona: Zona,
+    porcentaje: usize,
+    respetar: &[Zona],
+    azar: &mut dyn FuenteAzar,
+) -> Result<Vec<(u16, u16)>, ErrorEncuentro> {
+    let mut v = vec![];
+    for y in zona.y0..=zona.y1 {
+        for x in zona.x0..=zona.x1 {
+            if respetar.iter().any(|r| r.contiene(x, y)) {
+                continue;
+            }
+            if sortear(azar, 100)? < porcentaje {
+                v.push((x, y));
+            }
+        }
+    }
+    Ok(v)
 }
 
 #[cfg(test)]
@@ -553,6 +588,49 @@ mod pruebas {
         assert_eq!(en(&p, 1, 6), Celda::Aire);
         assert!((0..8).all(|z| en(&p, 2, z) == Celda::Aire));
         assert!(Plano::nuevo(3, 1, 5).unwrap().con_subsuelo(3).is_err());
+    }
+
+    #[test]
+    fn a_una_terraza_se_sube_solo_por_su_rampa() {
+        let mut p = Plano::nuevo(8, 3, 8).unwrap();
+        p.rellenar(Zona::nueva(0, 0, 3, 2), Celda::Suelo);
+        p.rellenar_sobre(Zona::nueva(4, 0, 7, 2), Celda::Suelo, 2);
+        p.rellenar_sobre(Zona::casilla(6, 0), Celda::Muro, 2);
+        let ladera = p.espacio("ladera", Zona::nueva(0, 0, 7, 2));
+        let en = |x, y, z| Posicion { x, y, z };
+        assert_eq!(p.celda(en(5, 1, 1)), Some(ROCA));
+        assert_eq!(p.celda(en(5, 1, 2)), Some(Celda::Suelo));
+        assert_eq!(
+            p.celda(en(6, 0, 4)),
+            Some(Celda::Muro),
+            "roca sobre la terraza"
+        );
+        let mut sin_rampa = p.clone();
+        sin_rampa.entrada = en(0, 1, 1);
+        let alcanzadas = |p: Plano| {
+            let e = Encuentro::desde_plano_de_prueba(p);
+            assert_eq!(e.validar_geometria(), Ok(()));
+            let mut vistos = BTreeSet::from([e.entrada]);
+            let mut cola = vec![e.entrada];
+            while let Some(q) = cola.pop() {
+                for v in e.vecinos(q) {
+                    if vistos.insert(v) {
+                        cola.push(v);
+                    }
+                }
+            }
+            vistos
+        };
+        let arriba = en(7, 1, 3);
+        assert!(!alcanzadas(sin_rampa).contains(&arriba));
+        p.escalera(
+            vec![en(2, 1, 1), en(3, 1, 2), en(4, 1, 3)],
+            (ladera, ladera),
+        );
+        p.entrada = en(0, 1, 1);
+        let vistos = alcanzadas(p);
+        assert!(vistos.contains(&arriba));
+        assert!(!vistos.contains(&en(6, 0, 3)), "la roca no se pisa");
     }
 
     #[test]

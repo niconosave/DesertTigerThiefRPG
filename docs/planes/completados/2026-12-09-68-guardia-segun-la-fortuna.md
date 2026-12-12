@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-068 |
-| Estado | Pendiente |
+| Estado | Completado |
 | Creado | 2026-12-09 |
-| Actualizado | 2026-12-09 |
+| Actualizado | 2026-12-12 |
 
 ## Resultado buscado
 
@@ -110,29 +110,29 @@ Para el jugador:
 5. [x] **Sirvientes.** Tareas, alarma y huida. Prueba: un sirviente que ve
    al grupo da la alarma y no ataca.
 6. [x] **Captura en nombre del jefe** y consecuencias en el mundo.
-7. [ ] **Diagnóstico.**
+7. [x] **Diagnóstico.**
    - `diagnostico_palacio_real` (app) mide, al llegar y durante el
      encuentro, cuántos guardias se ven y cuándo.
    - El barrido de infiltraciones y `barrido_palacio`. El barrido del palacio
      no puede seguir con 24 rescates de 24.
    - Si un desenlace es absurdo, se rediseña consultando, sin excepciones.
 8. [x] **Terminal.** Nombres de los genéricos y su aspecto en el tablero.
-9. [ ] **Documentación.** Estado tras el plan en el contrato 15; hoja de ruta
+9. [x] **Documentación.** Estado tras el plan en el contrato 15; hoja de ruta
    y README de pendientes.
 
 ## Verificación
 
-- [ ] `cargo test` en el core y la app: pasa todo, salvo las fallas que ya
+- [x] `cargo test` en el core y la app: pasa todo, salvo las fallas que ya
       existían.
-- [ ] `cargo clippy` sin advertencias nuevas.
+- [x] `cargo clippy` sin advertencias nuevas.
 - [x] ~~Con el contenido real, ver un guardia o un sirviente antes de 20
       pulsos.~~ Se quitó el 2026-12-10: el usuario no lo considera
       necesario.
-- [ ] El campamento de Kazir conserva centinelas en los pasos cuando Hazek y
+- [x] El campamento de Kazir conserva centinelas en los pasos cuando Hazek y
       Sufan están.
-- [ ] Ningún diagnóstico termina en «no consigue avanzar».
-- [ ] Prueba jugable del usuario, junto con la del PLAN-2026-063.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] Ningún diagnóstico termina en «no consigue avanzar».
+- [x] Prueba jugable del usuario, junto con la del PLAN-2026-063.
+- [x] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
 
 ## Riesgos y decisiones operativas
@@ -193,13 +193,18 @@ Para el jugador:
 
 ## Resultado de la implementación
 
-> Completar antes de mover a `completados/`.
+- Fecha de finalización: 2026-12-12.
+- Resultado: la guardia se reparte por roles y crece con la fortuna del
+  jefe; los sirvientes van a sus tareas, ven, dan la alarma y huyen;
+  «hacerse fuertes» deja al grupo quieto y en alerta.
+- Verificaciones ejecutadas: las del cierre (abajo).
+- Desviaciones respecto del plan: el presente huye por el borde y no por
+  la entrada más cercana del asentamiento (paso 5). Se quitó la
+  verificación de ver a la guardia antes de 20 pulsos (decisión del
+  usuario).
+- Trabajo posterior: [PLAN-2026-064](./2026-12-12-64-ladera-y-campamento.md).
 
-- Fecha de finalización: <AAAA-MM-DD>
-- Resultado: <qué quedó implementado>
-- Verificaciones ejecutadas: <resultado y comandos relevantes>
-- Desviaciones respecto del plan: <ninguna o explicación>
-- Trabajo posterior: <enlaces a nuevos planes, si corresponde>
+Notas de avance:
 
 - **Paso 5 (2026-12-10).** Los presentes entran al encuentro.
   - `Ficha::presente` marca a quien no pelea. `Ficha::pelea()`
@@ -264,3 +269,17 @@ Para el jugador:
       general, un defecto del movimiento que ya existía.
     - Se ve al primer rival recién en el paso 30–66. El usuario decidió que
       no hace falta verlo antes: se quitó de la verificación.
+- **Cierre (2026-12-12).** Verificación:
+  - pruebas del core y de la app en verde, salvo
+    `recorrer_todos_los_medios_sin_desfase`; en la terminal, las mismas 39
+    fallas que antes del plan;
+  - clippy sin advertencias nuevas;
+  - los centinelas del campamento se comprueban con la receta legada
+    (`el_campamento_tiene_centinelas_en_los_pasos_y_un_guardaespaldas`).
+    El campamento de Kazir se rehace en el PLAN-2026-064, que lo vuelve a
+    verificar con el contenido real;
+  - prueba jugable del usuario junto con la del 063. De ella salieron:
+    «hacerse fuertes» se ofrece siempre que los descubren y deja al grupo
+    quieto y en alerta; no hace falta ver a alguien antes de 20 pulsos.
+  - Queda para más adelante: la rotación de exploradores en pasillos, la
+    lentitud del combate y las pausas de los efectos de sigilo.

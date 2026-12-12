@@ -15,6 +15,9 @@ implementación cambia una decisión o un contrato.
 | 2026-12-09 | [PLAN-2026-060](./2026-12-09-60-tipo-y-semilla-del-lugar.md) | El escenario se deduce del lugar y la misión, con una semilla por lugar; Zarabad es un palacio y los descampados tienen receta. |
 | 2026-12-09 | [PLAN-2026-061](./2026-12-09-61-vigilancia-sacada-del-terreno.md) | Puestos, rondas, pasos y lugar resguardado salen del análisis del terreno; los ataques empiezan sin alarma; decisión «sin paso oculto». |
 | 2026-12-09 | [PLAN-2026-062](./2026-12-09-62-participantes-deducidos.md) | Defensores y misiones salen del mundo; se borra `encounters.ron`; los guardias sin disciplina se distraen. |
+| 2026-12-12 | [PLAN-2026-063](./2026-12-09-63-calles-y-palacio.md) | Nuris y Zarabad con calles y un palacio de patio, tres entradas y tres niveles. |
+| 2026-12-12 | [PLAN-2026-068](./2026-12-09-68-guardia-segun-la-fortuna.md) | La guardia se reparte por roles; el tesoro del jefe paga guardias y sirvientes genéricos; los sirvientes ven, dan la alarma y huyen. |
+| 2026-12-12 | [PLAN-2026-064](./2026-12-12-64-ladera-y-campamento.md) | Ladera de dos o tres alturas con rampas, y el campamento de Kazir en su centro, con barranco y pasos; en la terminal, un color de piso por altura. |
 
 ## Eventos narrativos
 

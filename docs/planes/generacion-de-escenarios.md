@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Etapas 1 a 4 terminadas; la etapa 5 empieza con el PLAN-2026-063 |
+| Estado | Etapas 1 a 4 terminadas; de la etapa 5, terminados los PLAN-2026-063, 064 y 068; sigue el PLAN-2026-065 |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../diseno/encuentros-generacion-de-escenarios.md) |
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
@@ -22,9 +22,9 @@ cada plan se escribe con detalle cuando la etapa anterior está jugada.
 | [PLAN-2026-060](./completados/2026-12-09-60-tipo-y-semilla-del-lugar.md) (completado) | 2. Tipo y semilla del lugar | Zarabad pasa a ser un palacio, como Nuris. El mismo lugar se ve igual durante la partida. Los descampados estrenan su receta. Gorun pelea sin sus eventos. | 059 |
 | [PLAN-2026-061](./completados/2026-12-09-61-vigilancia-sacada-del-terreno.md) (completado) | 3. Vigilancia sacada del terreno | Todo encuentro con guardias empieza sin alarma y con guardias en puestos; en Zarabad ya no te ven venir. | 060 |
 | [PLAN-2026-062](./completados/2026-12-09-62-participantes-deducidos.md) (completado) | 4. Participantes deducidos | Se puede atacar, rescatar o robar a cualquiera; quién defiende sale de las relaciones. Desaparece `encounters.ron`. | 061 |
-| [PLAN-2026-063](./pendientes/2026-12-09-63-calles-y-palacio.md) | 5a. Calles y palacio | Nuris y Zarabad estrenan calles con manzanas y un palacio con patio, tres entradas (principal, servicio y alcantarilla), primer piso y subsuelo. | 062 |
-| [PLAN-2026-068](./pendientes/2026-12-09-68-guardia-segun-la-fortuna.md) | 5a bis. La guardia según la fortuna | Los defensores se reparten por roles (entradas, junto al jefe, tesoro, calabozo). Un jefe con tesoro suma guardias y sirvientes genéricos. Los sirvientes ven y dan la alarma. Absorbe la etapa 6 (presentes). | 063 |
-| PLAN-2026-064 (a crear) | 5b. Ladera y campamento | Kazir y Tamin están en un campamento en el centro de una ladera, al que se llega desde cualquier borde. La terminal muestra mapas grandes. | 063 |
+| [PLAN-2026-063](./completados/2026-12-09-63-calles-y-palacio.md) (completado) | 5a. Calles y palacio | Nuris y Zarabad estrenan calles con manzanas y un palacio con patio, tres entradas (principal, servicio y alcantarilla), primer piso y subsuelo. | 062 |
+| [PLAN-2026-068](./completados/2026-12-09-68-guardia-segun-la-fortuna.md) (completado) | 5a bis. La guardia según la fortuna | Los defensores se reparten por roles (entradas, junto al jefe, tesoro, calabozo). Un jefe con tesoro suma guardias y sirvientes genéricos. Los sirvientes ven y dan la alarma. Absorbe la etapa 6 (presentes). | 063 |
+| [PLAN-2026-064](./completados/2026-12-12-64-ladera-y-campamento.md) (completado) | 5b. Ladera y campamento | Kazir y Tamin están en un campamento en el centro de una ladera, al que se llega desde cualquier borde. La terminal muestra mapas grandes. | 063 |
 | PLAN-2026-065 (a crear) | 5c. Bosque, costa, ribera y pantano | Cada uno con su receta y su campamento. | 064 |
 | PLAN-2026-066 (a crear) | 5d. Retiro de los escenarios viejos | Nada en el juego: las recetas viejas pasan a `docs/referencia/` y las pruebas usan planos propios. | 065 |
 | ~~PLAN-2026-067~~ | 6. Presentes | Absorbido por el PLAN-2026-068: los sirvientes, con nombre o genéricos, van a sus tareas, ven, dan la alarma y huyen. | — |
