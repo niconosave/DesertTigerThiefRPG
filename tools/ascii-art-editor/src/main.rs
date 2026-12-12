@@ -7,6 +7,7 @@ mod escena;
 mod etiquetas;
 mod nuevo;
 mod pinceles;
+mod receta;
 mod retrato;
 mod selector_caracter;
 mod selector_color;
@@ -2077,11 +2078,41 @@ fn ejecutar() -> io::Result<()> {
             "ascii-art-editor [PROYECTO | FORMA.ansi]\n\
              ascii-art-editor --exportar PROYECTO [SALIDA]\n\
              ascii-art-editor --exportar-actor PROYECTO ACTOR.ron\n\
+             ascii-art-editor --listar-formas\n\
+             ascii-art-editor --componer RECETA.json PROYECTO.ascii.ron\n\
              ascii-art-editor --nueva-forma ANCHO ALTO [FORMA.ansi]"
         );
         return Ok(());
     }
     retrato::cargar_catalogo()?;
+    if primera.as_deref() == Some(std::ffi::OsStr::new("--listar-formas")) {
+        if args.next().is_some() {
+            return Err(argumento("--listar-formas no recibe argumentos."));
+        }
+        for pincel in [
+            Pincel::Busto,
+            Pincel::Cabeza,
+            Pincel::Pelo,
+            Pincel::Sombrero,
+        ] {
+            pincel.listar_formas();
+        }
+        return Ok(());
+    }
+    if primera.as_deref() == Some(std::ffi::OsStr::new("--componer")) {
+        let entrada = args
+            .next()
+            .map(PathBuf::from)
+            .ok_or_else(|| argumento("Falta RECETA.json."))?;
+        let salida = args
+            .next()
+            .map(PathBuf::from)
+            .ok_or_else(|| argumento("Falta PROYECTO.ascii.ron."))?;
+        if args.next().is_some() {
+            return Err(argumento("Demasiados argumentos."));
+        }
+        return receta::componer(&entrada, &salida);
+    }
     let exportar_actor = primera.as_deref() == Some(std::ffi::OsStr::new("--exportar-actor"));
     if exportar_actor || primera.as_deref() == Some(std::ffi::OsStr::new("--exportar")) {
         let entrada = args

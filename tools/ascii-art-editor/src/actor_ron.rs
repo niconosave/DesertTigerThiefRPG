@@ -68,12 +68,6 @@ struct Grafico {
 }
 
 #[derive(Serialize)]
-struct RetratoNuevo {
-    paleta: BTreeMap<char, ColorRon>,
-    base: Grafico,
-}
-
-#[derive(Serialize)]
 struct ActorNuevo {
     clave: String,
     nombre: String,
@@ -81,7 +75,7 @@ struct ActorNuevo {
     ubicacion_inicial: UbicacionInicial,
     caracteristicas: Vec<String>,
     relaciones: Vec<()>,
-    retrato: Option<RetratoNuevo>,
+    retrato: Option<Box<RawValue>>,
     politica: Politica,
 }
 
@@ -215,9 +209,9 @@ fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
         let (base, nuevos) = construir_grafico(escena, &paleta, dimensiones)?;
         cambios.push((
             rango(documento, retrato.base.arte),
-            serializar_ron(&base.arte)?,
+            bloque_grafico(&base.arte),
         ));
-        let estilos = serializar_ron(&base.estilos)?;
+        let estilos = bloque_estilos(&base);
         if let Some(original) = retrato.base.estilos {
             cambios.push((rango(documento, original), estilos));
         } else {
@@ -243,7 +237,7 @@ fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
         }
     } else {
         let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0))?;
-        let nuevo = serializar_ron(&Some(RetratoNuevo { paleta, base }))?;
+        let nuevo = format!("Some({})", retrato_nuevo(&base, &paleta)?);
         cambios.push((rango(documento, actor.retrato), nuevo));
     }
     let mut salida = documento.to_owned();
@@ -271,7 +265,10 @@ fn crear_actor(ruta: &Path, escena: &Escena) -> io::Result<String> {
         ubicacion_inicial: UbicacionInicial::FueraDelEscenario,
         caracteristicas: Vec::new(),
         relaciones: Vec::new(),
-        retrato: Some(RetratoNuevo { base, paleta }),
+        retrato: Some(
+            RawValue::from_boxed_ron(retrato_nuevo(&base, &paleta)?.into_boxed_str())
+                .map_err(invalido)?,
+        ),
         politica: Politica::Ninguna,
     };
     let mut texto = serializar_ron(&actor)?;
@@ -364,6 +361,36 @@ fn leer_actor(texto: &str) -> io::Result<Actor<'_>> {
 
 fn leer_raw<'a, T: Deserialize<'a>>(valor: &'a RawValue) -> io::Result<T> {
     valor.into_rust().map_err(invalido)
+}
+
+fn bloque_grafico(texto: &str) -> String {
+    let mut marcas = "#".to_owned();
+    while texto.contains(&format!("\"{marcas}")) {
+        marcas.push('#');
+    }
+    format!("r{marcas}\"\n{texto}\n\"{marcas}")
+}
+
+fn bloque_estilos(base: &Grafico) -> String {
+    base.estilos.as_deref().map_or_else(
+        || "None".into(),
+        |texto| format!("Some({})", bloque_grafico(texto)),
+    )
+}
+
+fn retrato_nuevo(base: &Grafico, paleta: &BTreeMap<char, ColorRon>) -> io::Result<String> {
+    let mut texto = String::from("(\n        paleta: {\n");
+    for (clave, estilo) in paleta {
+        let clave = ron::to_string(clave).map_err(invalido)?;
+        let estilo = ron::to_string(estilo).map_err(invalido)?;
+        texto.push_str(&format!("            {clave}: {estilo},\n"));
+    }
+    texto.push_str(&format!(
+        "        }},\n        base: (\n            arte: {},\n            estilos: {},\n        ),\n    )",
+        bloque_grafico(&base.arte),
+        bloque_estilos(base),
+    ));
+    Ok(texto)
 }
 
 fn serializar_ron(valor: &impl Serialize) -> io::Result<String> {
@@ -602,6 +629,13 @@ mod pruebas {
             assert!(resultado.contains("caracteristicas: []"));
             assert!(resultado.contains("relaciones: []"));
             assert!(resultado.contains("ubicacion_inicial: FueraDelEscenario"));
+            assert!(resultado.contains("arte: r#\"\n   \n  @\n\"#"));
+            assert!(resultado.contains("estilos: Some(r#\"\n"));
+            assert!(
+                resultado
+                    .lines()
+                    .any(|linea| linea.contains("frente: ") && linea.contains("fondo: "))
+            );
             let retrato = leer_en_el_juego(&carpeta.join("retrato.ron"), &resultado);
             assert_eq!(retrato.base().celdas()[5].glifo, '@');
             assert!(retrato.rostro().is_none());

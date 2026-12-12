@@ -219,6 +219,20 @@ impl Pincel {
         }
     }
 
+    pub fn listar_formas(self) {
+        for forma in self.formas() {
+            let ancho = forma.glifos[0].chars().count();
+            println!(
+                "{}\t{}\t{}×{}\t{}",
+                self.nombre(),
+                forma.archivo,
+                ancho,
+                forma.glifos.len(),
+                forma.nombre
+            );
+        }
+    }
+
     fn formas(self) -> &'static [Forma] {
         patrones::formas(self)
     }
@@ -526,6 +540,22 @@ impl PiezaRetrato {
         } else {
             self.pupila.glifo()
         }
+    }
+
+    pub fn elegir_forma_archivo(&mut self, archivo: &str) -> std::io::Result<()> {
+        let indice = self
+            .pincel
+            .formas()
+            .iter()
+            .position(|forma| forma.archivo == archivo)
+            .ok_or_else(|| {
+                crate::argumento(&format!(
+                    "Forma desconocida para {}: {archivo}.",
+                    self.pincel.nombre()
+                ))
+            })?;
+        self.variar_forma(indice as i32 - self.indice_forma().unwrap_or_default() as i32);
+        Ok(())
     }
 
     pub fn variar_forma(&mut self, pasos: i32) {

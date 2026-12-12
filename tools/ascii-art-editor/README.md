@@ -185,6 +185,8 @@ y, para las plantillas originales, el `.dur` de respaldo. Para usar otra
 carpeta de plantillas, iniciá el editor con `ASCII_EDITOR_FORMAS` apuntando ahí.
 
 
+Para componer retratos por comandos, consultá la [guía de recetas](docs/recetas-retrato.md).
+
 ## Guardar y exportar
 
 ### Retratos de actores RON
