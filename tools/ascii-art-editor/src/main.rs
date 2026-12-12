@@ -513,12 +513,16 @@ impl Editor {
             Operacion::Exportar if origen_actor.is_some() => "ron",
             Operacion::Exportar => extension_exportacion(self.escena.destino),
         };
+        let carpeta_sugerida = sugerida
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty() && p.is_dir());
         match DialogoArchivo::abrir(
             operacion,
             &sugerida,
             if operacion == Operacion::Guardar && (ansi::es_ansi(&self.ruta) || guarda_actor)
                 || matches!(operacion, Operacion::Exportar | Operacion::ExportarActor)
                     && origen_actor.is_some()
+                || operacion == Operacion::Guardar && carpeta_sugerida.is_some()
             {
                 sugerida.parent()
             } else {
@@ -531,6 +535,14 @@ impl Editor {
                 self.estado.clear();
             }
             Err(e) => self.estado = format!("No se pudo abrir la carpeta: {e}"),
+        }
+    }
+
+    fn recordar_ultima_carpeta(&mut self, carpeta: &Path) {
+        self.ultima_carpeta = Some(carpeta.to_path_buf());
+        if let Err(e) = archivo::recordar_carpeta(carpeta) {
+            self.estado
+                .push_str(&format!(" · No se pudo recordar la carpeta: {e}"));
         }
     }
 
@@ -561,6 +573,7 @@ impl Editor {
                     "Enter confirma que querés reemplazar el lienzo y su historial.".into();
                 return;
             }
+            let carpeta_abierta = ruta.parent().map(Path::to_path_buf);
             self.escena = escena;
             self.ruta = ruta;
             self.guardado = Some(self.escena.clone());
@@ -573,6 +586,9 @@ impl Editor {
             self.actualizar_editor_color();
             self.archivo = None;
             self.estado = format!("Abierto {}", self.ruta.display());
+            if let Some(carpeta) = carpeta_abierta {
+                self.recordar_ultima_carpeta(&carpeta);
+            }
             return;
         }
         let operacion = self.archivo.as_ref().unwrap().operacion;
@@ -612,11 +628,7 @@ impl Editor {
         };
         self.estado = format!("{mensaje} {}", ruta.display());
         if let Some(carpeta) = ruta.parent() {
-            self.ultima_carpeta = Some(carpeta.to_path_buf());
-            if let Err(e) = archivo::recordar_carpeta(carpeta) {
-                self.estado
-                    .push_str(&format!(" · No se pudo recordar la carpeta: {e}"));
-            }
+            self.recordar_ultima_carpeta(carpeta);
         }
     }
 
@@ -2569,6 +2581,7 @@ mod pruebas {
         ));
         let guardada = Escena::nueva(31, 16, Destino::Retrato).unwrap();
         guardada.guardar(&ruta).unwrap();
+        let previa = archivo::ultima_carpeta();
         let mut editor = Editor::vacio().unwrap();
         editor.tecla(KeyCode::Char('3'));
         editor.tecla(KeyCode::Char(' '));
@@ -2582,7 +2595,31 @@ mod pruebas {
         assert!(!editor.modificado());
         assert!(editor.deshacer.is_empty());
         assert!(editor.archivo.is_none());
+        assert_eq!(
+            editor.ultima_carpeta,
+            ruta.parent().map(Path::to_path_buf)
+        );
+        if let Some(previa) = previa {
+            archivo::recordar_carpeta(&previa).unwrap();
+        }
         std::fs::remove_file(ruta).unwrap();
+    }
+
+    #[test]
+    fn guardar_un_lienzo_nuevo_abre_en_su_carpeta_y_no_en_la_recordada() {
+        let carpeta =
+            std::env::temp_dir().join(format!("editor-guardar-nuevo-{}", std::process::id()));
+        std::fs::create_dir_all(&carpeta).unwrap();
+        let mut editor = Editor::vacio().unwrap();
+        editor.ruta = carpeta.join("nuevo.ascii.ron");
+        editor.ultima_carpeta = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
+        editor.elegir_archivo(Operacion::Guardar);
+        let dialogo = editor.archivo.as_ref().unwrap();
+        assert_eq!(
+            dialogo.carpeta_actual(),
+            carpeta.canonicalize().unwrap().as_path()
+        );
+        std::fs::remove_dir_all(carpeta).unwrap();
     }
 
     #[test]

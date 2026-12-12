@@ -85,6 +85,11 @@ impl DialogoArchivo {
         Ok(dialogo)
     }
 
+    #[cfg(test)]
+    pub(crate) fn carpeta_actual(&self) -> &Path {
+        &self.carpeta
+    }
+
     fn entrar(&mut self, carpeta: PathBuf) -> io::Result<()> {
         let mut carpetas: Vec<_> = fs::read_dir(&carpeta)?
             .filter_map(Result::ok)
