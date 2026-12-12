@@ -2328,7 +2328,7 @@ mod pruebas {
         }
     }
     /// El contenido base más los eventos aplazados de Gorun, con el contacto
-    /// adaptado a dos rocas de la costa (la receta de hoy para su lugar).
+    /// adaptado a dos casillas fijas de la costa.
     fn contenido_con_gorun() -> crate::ContenidoValidado {
         let tmp = std::env::temp_dir().join(format!("dt-gorun-{}", std::process::id()));
         copiar_con_gorun(&tmp);
@@ -2357,11 +2357,46 @@ mod pruebas {
         assert_ne!(fuente, adaptada);
         std::fs::write(&contacto, adaptada).unwrap();
     }
+    /// Casillas de la costa de Gorun, buscadas en el mapa que se genera: una
+    /// roca, agua, arena libre y el lugar donde empieza el ogro.
+    type Casilla = (u16, u16);
+    fn costa_de_gorun() -> (Casilla, Casilla, Casilla, u16) {
+        use desert_tiger_core::encuentros::Posicion;
+        let (mut p, _) = partida();
+        let ogro = preparar_ogro(&mut p);
+        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: ogro })
+            .unwrap();
+        let m = &p.ataque.as_ref().unwrap().motor;
+        let en = |x, y, z| m.terreno(Posicion { x, y, z });
+        let casillas: Vec<(u16, u16)> = (0..m.alto)
+            .flat_map(|y| (0..m.ancho).map(move |x| (x, y)))
+            .collect();
+        let buscar =
+            |f: &dyn Fn(u16, u16) -> bool| *casillas.iter().find(|&&(x, y)| f(x, y)).unwrap();
+        let roca = buscar(&|x, y| en(x, y, 1) == Some(Celda::Muro));
+        let agua = buscar(&|x, y| (0..m.altura).all(|z| en(x, y, z) == Some(Celda::Aire)));
+        let libre = buscar(&|x, y| {
+            en(x, y, 0) == Some(Celda::Suelo)
+                && en(x, y, 1) == Some(Celda::Aire)
+                && en(x, y, 2) == Some(Celda::Aire)
+                && !m
+                    .fichas
+                    .iter()
+                    .any(|f| (f.posicion.x, f.posicion.y) == (x, y))
+        });
+        let inicio = m
+            .fichas
+            .iter()
+            .find(|f| f.actor() == Some(ogro))
+            .unwrap()
+            .posicion
+            .x;
+        (roca, agua, libre, inicio)
+    }
     #[test]
     fn eventos_locales_3d_efectos_mixtos_atomicos_y_reubicacion() {
-        // Sobre la costa de Gorun: (10, 3) es una roca, (7, 14) agua y (24, 8)
-        // arena libre.
-        for (valido, x, y) in [(false, 7, 14), (true, 24, 8)] {
+        let (roca, agua, libre, inicio) = costa_de_gorun();
+        for (valido, (x, y)) in [(false, agua), (true, libre)] {
             let (mut p, _) = partida();
             let ogro = preparar_ogro(&mut p);
             let tmp = std::env::temp_dir()
@@ -2373,9 +2408,11 @@ mod pruebas {
                 filtros:(objetivo:Some(Actor("ogro_gorun"))),condicion:"return true",inicio:"cambiar",
                 pasos:[Efectos(clave:"cambiar",salidas:["fin"],resolver:r#"return {{
                     operaciones={{op.anadir_caracteristica('samir','herido')}},
-                    encuentro={{op_encuentro.despejar(10,3,1,2),op_encuentro.reubicar('ogro_gorun',{x},{y},1)}},
+                    encuentro={{op_encuentro.despejar({rx},{ry},1,2),op_encuentro.reubicar('ogro_gorun',{x},{y},1)}},
                     siguiente='fin'}}"#),Fin(clave:"fin",control:Continuar)]
-            )"##
+            )"##,
+                rx = roca.0,
+                ry = roca.1,
             );
             std::fs::write(tmp.join("events/prueba_mixta.ron"), fuente).unwrap();
             p.contenido = crate::cargar_contenido(&tmp).unwrap();
@@ -2392,7 +2429,11 @@ mod pruebas {
             assert_eq!(herido, valido);
             let local = &p.eventos.encuentro.as_ref().unwrap().0;
             assert_eq!(
-                local.terreno(desert_tiger_core::encuentros::Posicion { z: 1, x: 10, y: 3 }),
+                local.terreno(desert_tiger_core::encuentros::Posicion {
+                    z: 1,
+                    x: roca.0,
+                    y: roca.1
+                }),
                 Some(if valido { Celda::Aire } else { Celda::Muro })
             );
             let ficha = local
@@ -2400,7 +2441,7 @@ mod pruebas {
                 .iter()
                 .find(|f| f.actor() == Some(ogro))
                 .unwrap();
-            assert_eq!(ficha.posicion.x, if valido { 24 } else { 27 });
+            assert_eq!(ficha.posicion.x, if valido { libre.0 } else { inicio });
             if valido {
                 assert!(matches!(p.vista(), VistaSesion::PresentandoEvento(_)));
             } else {
@@ -2426,8 +2467,11 @@ mod pruebas {
                         .expect("tablero conservado durante el relato");
                     escenas.insert(v.evento.clone());
                     if v.evento == "gorun_contacto" && v.paso == "brecha" {
-                        assert_eq!(local.celdas[31 * 17 + 3 * 31 + 10], TerrenoEncuentro::Aire);
-                        assert_eq!(local.celdas[31 * 17 + 8 * 31 + 20], TerrenoEncuentro::Aire);
+                        let en_z1 = |x: u16, y: u16| {
+                            local.celdas[usize::from((local.alto + y) * local.ancho + x)]
+                        };
+                        assert_eq!(en_z1(10, 3), TerrenoEncuentro::Aire);
+                        assert_eq!(en_z1(20, 8), TerrenoEncuentro::Aire);
                         vio_brecha = true;
                     }
                     let motor = p.ataque.as_ref().unwrap().motor.clone();

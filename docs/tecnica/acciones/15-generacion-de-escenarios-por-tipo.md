@@ -148,6 +148,8 @@ pub enum Ambiente {
     AguasSomeras,
     Caudaloso,
     Fertil,
+    /// Un río: lo usa el bosque, porque la ribera ya lo es.
+    Fluvial,
 }
 
 pub(crate) fn deducir_tipo(mundo: &Mundo, situacion: &Situacion) -> TipoEscenario;
@@ -360,10 +362,7 @@ pub(crate) fn construir(
 
 | Tipo | Receta |
 |---|---|
-| Bosque + Ninguno | Bosque (actual) |
-| Costa, Pantano o Ribera + Ninguno | Playa (actual) |
 | Descampado + Ninguno | Descampado (nueva) |
-| Cualquier terreno + Campamento | Campamento (actual) |
 
   El recinto y DosAlturas no corresponden a ningún tipo: desde la etapa 2 solo
   los usan las pruebas.
@@ -477,6 +476,51 @@ pub(crate) fn construir(
     alcanzable quitando cualquier paso, todo camino a `Honor` cruza un paso,
     el corral más lejos de la fogata que la tienda del jefe, mismo plano con
     la misma semilla.
+
+  **Plan 065.** Cada terreno tiene su receta, y el campamento se dibuja
+  sobre cualquiera de ellos salvo las calles. Todas las recetas de terreno
+  arman primero un **fondo** (`recetas/fondo.rs`): la altura del piso de
+  cada casilla o un hueco (agua o barranco), los obstáculos (rocas, troncos)
+  y las rampas. Después lo dibujan. El campamento pide el fondo de su
+  terreno con la zona del centro libre, lo modifica y lo dibuja.
+
+  - **Bosque** (36 a 44 × 22 a 28). Troncos de una casilla, de 12 cada cien
+    casillas, 20 con `sombreado`. Tiene de dos a cuatro claros sin troncos y
+    una o dos sendas libres que cruzan desde el borde de la entrada hasta el
+    del fondo. Con `fluvial`, antes de los troncos se traza el río de la
+    ribera, con su vado si hay `aguasSomeras`.
+  - **Costa** (36 a 44 × 22 a 28). Agua a lo largo de un borde lateral, con
+    una orilla irregular de 3 a 6 casillas de fondo y una o dos entradas de
+    agua. Rocas sueltas, de ninguna a 4 cada cien casillas, el doble con
+    `rocoso`. Sin árboles. Con `muelle` o `puerto`, un
+    muelle de una casilla que entra en el agua.
+  - **Ribera** (36 a 44 × 22 a 28). Un río de 3 a 4 casillas, de 5 a 7 con
+    `caudaloso`.
+    - Sin vado, corre a lo largo de un borde lateral.
+    - Con `vado` o `aguasSomeras`, cruza el mapa entre la entrada y el
+      fondo, y el vado, de tierra y 2 o 3 casillas de ancho, es el único
+      paso.
+    - Troncos en las orillas (a 3 casillas del agua o menos), salvo frente
+      al vado: 12 cada cien casillas, como el bosque; 20 con `fertil`, y 2
+      en tierra árida (`Arido`).
+  - **Pantano** (36 a 44 × 22 a 28). Agua, con islotes de tierra firme
+    unidos por franjas de una casilla. El islote de la entrada está en su
+    borde, y el del blanco al fondo. Los islotes se unen en cadena hasta
+    alcanzarse todos, y con `aguasSomeras` se suman franjas de más.
+  - En el bosque, la costa, la ribera y el pantano hay dos espacios, como en
+    la ladera, y `Honor` va al fondo, sobre tierra.
+  - **Campamento** sobre cualquier terreno que no sea calles. La barrera
+    ocupa el mismo anillo de dos casillas alrededor del recinto y depende
+    del terreno:
+    - en la ladera, un barranco;
+    - en la costa, la ribera y el pantano, agua;
+    - los pasos de esas dos barreras son puentes;
+    - en el bosque, maleza, y en el descampado, una empalizada: un cerco
+      macizo cuyos pasos son aberturas.
+
+    En la costa y la ribera, el agua del terreno no entra en la zona del
+    campamento: el río corre a lo largo de un borde. En el pantano, la zona
+    del campamento es un islote más.
 
 ### 4.6 Análisis
 
@@ -973,7 +1017,7 @@ reconoce. Todas viven en `generacion/vocabulario.rs`:
 | Dónde | Claves | Para qué |
 |---|---|---|
 | Características del lugar | `civilizado`, `poblado`, `boscoso`, `montanoso`, `empinado`, `elevado`, `costero`, `maritimo`, `pantanoso`, `fluvial`, `vado` | Terreno |
-| Características del lugar | `arido`, `rocoso`, `sombreado`, `riscoEstrecho`, `puerto`, `muelle`, `mercado`, `vado`, `aguasSomeras`, `caudaloso`, `fertil` | Ambientación |
+| Características del lugar | `arido`, `arenoso`, `desierto`, `rocoso`, `sombreado`, `riscoEstrecho`, `puerto`, `muelle`, `mercado`, `vado`, `aguasSomeras`, `caudaloso`, `fertil`, `fluvial` | Ambientación. `arenoso` y `desierto` cuentan como `Arido`. |
 | Características del actor | `guerrero`, `navegante` | Defensor o presente |
 | Características del actor | `disciplinado` | Si cumple siempre su rutina (4.13) |
 | Características del actor | `muerto`, `incapacitado`, `herido`, `fuerte`, `agil`, `orgulloso` | Si participa y sus estadísticas (ya en uso) |

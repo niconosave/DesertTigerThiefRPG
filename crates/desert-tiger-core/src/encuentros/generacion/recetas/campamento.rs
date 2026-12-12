@@ -1,6 +1,6 @@
-//! Campamento sobre la ladera (diseño, 4.2): un recinto nivelado en el
-//! centro de un mapa grande, rodeado por un barranco que se cruza por dos o
-//! tres pasos. Adentro, la fogata con el lugar del jefe, la tienda del jefe
+//! Campamento (diseño, 4.2): un recinto nivelado en el centro de un mapa
+//! grande de cualquier terreno salvo las calles, rodeado por una barrera
+//! (barranco, agua, maleza o empalizada) que se cruza por dos o tres pasos. Adentro, la fogata con el lugar del jefe, la tienda del jefe
 //! con el tesoro, el corral de los prisioneros y tiendas que tapan la vista.
 //!
 //! Se dibuja con la entrada al oeste y el corral hacia el oeste o el este,
@@ -20,9 +20,11 @@
 //! final se orienta al azar.
 use super::super::super::*;
 use super::super::plano::{Plano, Punto, Zona};
-use super::super::tipo::Ambiente;
+use super::super::tipo::{Ambiente, Terreno};
 use super::calles::{entre, salida};
-use super::ladera::{self, ALTURA, DESNIVEL, alrededor};
+use super::fondo::{ALTURA, Fondo, alrededor};
+use super::ladera::DESNIVEL;
+use super::{bosque, costa, descampado, ladera, pantano, ribera};
 
 const ANCHO: (u16, u16) = (46, 52);
 const ALTO: (u16, u16) = (30, 32);
@@ -31,9 +33,9 @@ const ALTO_RECINTO: (u16, u16) = (15, 16);
 /// Casillas libres junto al barranco, para rodear todo lo de adentro hasta
 /// cualquier paso.
 const BORDE: u16 = 2;
-/// Ancho del barranco: lo que mide cada puente.
+/// Ancho de la barrera: lo que mide cada puente o abertura.
 const BARRANCO: u16 = 2;
-/// Pasos hacia afuera del recinto hasta donde sigue la ladera: el barranco
+/// Pasos hacia afuera del recinto hasta donde sigue el terreno: la barrera
 /// y las dos casillas de la rampa que puede seguir al puente.
 const ALREDEDOR: u16 = BARRANCO + 2;
 /// Casillas libres entre la fogata y la tienda del jefe o el corral.
@@ -92,7 +94,18 @@ impl Recinto {
     }
 }
 
+/// Lo que rodea el recinto (diseño, 4.2).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Barrera {
+    /// Barranco o agua: se cruza por puentes.
+    Hueco,
+    /// Maleza o empalizada: se cruza por aberturas.
+    Cerco,
+}
+
+/// El campamento sobre `terreno`, que no puede ser calles.
 pub(crate) fn construir(
+    terreno: Terreno,
     ambiente: &BTreeSet<Ambiente>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Plano, ErrorEncuentro> {
@@ -121,15 +134,48 @@ pub(crate) fn construir(
         zona.y1 + ALREDEDOR,
     );
 
-    // La ladera, con el recinto nivelado a la altura de su centro y el
-    // barranco alrededor.
-    let mut trazado = ladera::trazar(ancho, alto, ambiente, Some(ocupado), azar)?;
+    // El terreno, con el recinto nivelado a la altura de su centro y la
+    // barrera alrededor.
+    let trazar = match terreno {
+        Terreno::Ladera => ladera::trazar,
+        Terreno::Bosque => bosque::trazar,
+        Terreno::Costa => costa::trazar,
+        Terreno::Ribera => ribera::trazar,
+        Terreno::Pantano => pantano::trazar,
+        Terreno::Descampado => descampado::trazar,
+        Terreno::Calles => return Err("campamento en las calles".into()),
+    };
+    let barrera = match terreno {
+        Terreno::Bosque | Terreno::Descampado => Barrera::Cerco,
+        _ => Barrera::Hueco,
+    };
+    let mut trazado = trazar(ancho, alto, ambiente, Some(ocupado), azar)?;
     let piso = trazado
         .piso(recinto.cx, recinto.cy)
         .ok_or("recinto sobre un hueco")?;
-    trazado.poner_piso(barranco, None);
+    trazado.despejar(ocupado);
+    match barrera {
+        Barrera::Hueco => trazado.poner_piso(barranco, None),
+        Barrera::Cerco => {
+            trazado.poner_piso(barranco, Some(piso));
+            for y in barranco.y0..=barranco.y1 {
+                for x in barranco.x0..=barranco.x1 {
+                    trazado.obstaculos.insert((x, y));
+                }
+            }
+        }
+    }
     trazado.poner_piso(zona, Some(piso));
     let pasos = elegir_pasos(&recinto, &trazado, piso, azar)?;
+    // Las aberturas del cerco.
+    for &(lado, u) in &pasos {
+        for u in u..u + trazado.carril {
+            for d in 1..=BARRANCO {
+                trazado.obstaculos.remove(&recinto.afuera(lado, u, d));
+            }
+        }
+    }
+    trazado.despejar(alrededor(0, alto / 2, 2));
 
     let mut p = Plano::nuevo(ancho, alto, ALTURA)?;
     let (cx, cy) = (recinto.cx, recinto.cy);
@@ -140,15 +186,9 @@ pub(crate) fn construir(
     let tienda = p.espacio("tienda del jefe", tienda_jefe);
     let id_corral = p.espacio("corral", corral);
     let id_recinto = p.espacio("campamento", zona);
-    let id_ladera = p.espacio("ladera", Zona::nueva(0, 0, ancho - 1, alto - 1));
+    let id_ladera = p.espacio(nombre(terreno), Zona::nueva(0, 0, ancho - 1, alto - 1));
     trazado.dibujar(&mut p, |_, _| id_ladera);
     let entrada = trazado.pie(0, alto / 2).ok_or("entrada sobre un hueco")?;
-    trazado.rocas(
-        &mut p,
-        ambiente,
-        &[ocupado, alrededor(entrada.x, entrada.y, 2)],
-        azar,
-    )?;
 
     // Adentro, sobre el suelo del recinto.
     p.nivelar(piso)?;
@@ -175,6 +215,7 @@ pub(crate) fn construir(
             &recinto,
             &trazado,
             piso,
+            barrera,
             lado,
             u,
             (id_ladera, id_recinto),
@@ -243,7 +284,7 @@ fn tiendas(p: &mut Plano, r: &Recinto, azar: &mut dyn FuenteAzar) -> Result<(), 
 /// para la rampa.
 fn elegir_pasos(
     r: &Recinto,
-    trazado: &ladera::Trazado,
+    trazado: &Fondo,
     piso: u16,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Vec<(Lado, u16)>, ErrorEncuentro> {
@@ -275,13 +316,16 @@ fn elegir_pasos(
     Ok(pasos)
 }
 
-/// Un puente sobre el barranco, de `carril` casillas de ancho; si la ladera
-/// de enfrente está a otra altura, cada carril sigue en una rampa.
+/// Un paso de `carril` casillas de ancho: un puente sobre el hueco o una
+/// abertura en el cerco. Si el terreno de enfrente está a otra altura, cada
+/// carril sigue en una rampa.
+#[allow(clippy::too_many_arguments)]
 fn puente(
     p: &mut Plano,
     r: &Recinto,
-    trazado: &ladera::Trazado,
+    trazado: &Fondo,
     piso: u16,
+    barrera: Barrera,
     lado: Lado,
     u: u16,
     separa: (IdEspacio, IdEspacio),
@@ -293,8 +337,10 @@ fn puente(
             .rev()
             .map(|d| en(r.afuera(lado, u, d), piso + 1))
             .collect();
-        for q in &carril {
-            p.poner(Posicion { z: piso, ..*q }, Celda::Suelo);
+        if barrera == Barrera::Hueco {
+            for q in &carril {
+                p.poner(Posicion { z: piso, ..*q }, Celda::Suelo);
+            }
         }
         let enfrente = r.afuera(lado, u, BARRANCO + 1);
         let otro = trazado.piso(enfrente.0, enfrente.1).unwrap_or(piso);
@@ -316,4 +362,16 @@ fn puente(
         recorrido.extend(carril);
     }
     p.conexion(separa.0, separa.1, recorrido);
+}
+
+/// El nombre del terreno de afuera.
+fn nombre(terreno: Terreno) -> &'static str {
+    match terreno {
+        Terreno::Ladera => "ladera",
+        Terreno::Bosque => "bosque",
+        Terreno::Costa => "costa",
+        Terreno::Ribera => "ribera",
+        Terreno::Pantano => "pantano",
+        Terreno::Descampado | Terreno::Calles => "descampado",
+    }
 }

@@ -64,6 +64,8 @@ pub enum Ambiente {
     AguasSomeras,
     Caudaloso,
     Fertil,
+    /// Un río: lo usa el bosque, porque la ribera ya lo es.
+    Fluvial,
 }
 
 fn tiene(mundo: &Mundo, lugar: IdLugar, claves: &[&str]) -> bool {

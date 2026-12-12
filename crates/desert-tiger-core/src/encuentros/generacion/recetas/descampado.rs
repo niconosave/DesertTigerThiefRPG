@@ -4,6 +4,7 @@
 use super::super::super::*;
 use super::super::plano::{Plano, Punto, Zona};
 use super::super::tipo::Ambiente;
+use super::fondo::{self, Fondo};
 
 const ANCHO: u16 = 31;
 const ALTO: u16 = 17;
@@ -54,4 +55,19 @@ pub(crate) fn construir(
     p.espacio_entrada = lejos;
     p.espacio_blanco = cerca;
     Ok(p)
+}
+
+/// Un descampado de `ancho × alto` con rocas sueltas, para un campamento:
+/// nada toca `evitar`.
+pub(crate) fn trazar(
+    ancho: u16,
+    alto: u16,
+    ambiente: &BTreeSet<Ambiente>,
+    evitar: Option<Zona>,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Fondo, ErrorEncuentro> {
+    let mut f = Fondo::llano(ancho, alto, ambiente);
+    let respetar: Vec<Zona> = evitar.into_iter().collect();
+    f.sembrar(fondo::rocas(ambiente), &respetar, azar)?;
+    Ok(f)
 }

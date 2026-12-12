@@ -1287,10 +1287,17 @@ fn rampas(p: &plano::Plano) -> Vec<Vec<Vec<Posicion>>> {
 #[ignore = "diagnóstico: cargo test -p desert-tiger-core dibujar_laderas -- --ignored --nocapture"]
 fn dibujar_laderas() {
     for semilla in 0..4 {
-        for receta in [recetas::Receta::Ladera, recetas::Receta::Campamento] {
-            let p = receta
-                .construir(&BTreeSet::new(), &mut Lcg(semilla))
-                .unwrap();
+        for receta in [
+            recetas::Receta::Ladera,
+            recetas::Receta::Bosque,
+            recetas::Receta::Costa,
+            recetas::Receta::Ribera,
+            recetas::Receta::Pantano,
+            recetas::Receta::Campamento(Terreno::Pantano),
+            recetas::Receta::Campamento(Terreno::Bosque),
+        ] {
+            let ambiente = BTreeSet::from([Ambiente::Fluvial, Ambiente::AguasSomeras]);
+            let p = receta.construir(&ambiente, &mut Lcg(semilla)).unwrap();
             println!("{receta:?} {semilla}\n{}", relieve(&p));
         }
     }
@@ -1362,10 +1369,10 @@ fn el_campamento_tiene_barranco_pasos_fogata_tienda_y_corral() {
         let mut bordes = BTreeSet::new();
         for semilla in 0..48 {
             let caso = format!("{ambiente:?} {semilla}");
-            let p = recetas::Receta::Campamento
+            let p = recetas::Receta::Campamento(Terreno::Ladera)
                 .construir(&ambiente, &mut Lcg(semilla))
                 .unwrap_or_else(|e| panic!("{caso}: {e:?}"));
-            let otra = recetas::Receta::Campamento
+            let otra = recetas::Receta::Campamento(Terreno::Ladera)
                 .construir(&ambiente, &mut Lcg(semilla))
                 .unwrap();
             assert_eq!(p.celdas, otra.celdas, "la misma semilla, el mismo plano");
@@ -1423,6 +1430,51 @@ fn el_campamento_tiene_barranco_pasos_fogata_tienda_y_corral() {
             bordes.len() >= 3,
             "{ambiente:?}: la entrada siempre en {bordes:?}"
         );
+    }
+}
+
+#[test]
+fn los_terrenos_y_sus_campamentos_se_generan_con_cualquier_semilla() {
+    use recetas::Receta as R;
+    let ambientes = [
+        BTreeSet::new(),
+        BTreeSet::from([Ambiente::Sombreado, Ambiente::Rocoso, Ambiente::Puerto]),
+        BTreeSet::from([Ambiente::AguasSomeras, Ambiente::Fertil]),
+        BTreeSet::from([
+            Ambiente::AguasSomeras,
+            Ambiente::Caudaloso,
+            Ambiente::Fertil,
+            Ambiente::Fluvial,
+        ]),
+        BTreeSet::from([Ambiente::Fluvial, Ambiente::Arido]),
+    ];
+    let mut recetas = vec![R::Bosque, R::Costa, R::Ribera, R::Pantano];
+    recetas.extend(
+        [
+            Terreno::Bosque,
+            Terreno::Costa,
+            Terreno::Ribera,
+            Terreno::Pantano,
+            Terreno::Descampado,
+        ]
+        .map(R::Campamento),
+    );
+    for receta in recetas {
+        for ambiente in &ambientes {
+            for semilla in 0..24 {
+                let caso = format!("{receta:?} {ambiente:?} {semilla}");
+                let p = receta
+                    .construir(ambiente, &mut Lcg(semilla))
+                    .unwrap_or_else(|e| panic!("{caso}: {e:?}"));
+                let (entrada, puntos) = (p.entrada, p.puntos.clone());
+                let e = Encuentro::desde_plano_de_prueba(p);
+                assert_eq!(e.validar_geometria(), Ok(()), "{caso}");
+                let todo = alcanzables(&e, entrada, &BTreeSet::new());
+                for (k, q) in puntos {
+                    assert!(todo.contains(&q), "{caso}: no se llega a {k:?}");
+                }
+            }
+        }
     }
 }
 

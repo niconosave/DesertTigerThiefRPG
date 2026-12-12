@@ -1,0 +1,96 @@
+//! Costa: agua a lo largo de un borde, arena y rocas, con entradas de agua y,
+//! si hay muelle, un muelle que entra en el agua (diseño, 4.1). Se dibuja con
+//! la entrada al oeste y el agua al norte, y al final se orienta al azar.
+use super::super::super::*;
+use super::super::plano::{Plano, Zona};
+use super::super::tipo::Ambiente;
+use super::calles::entre;
+use super::fondo::{self, ALTO, ANCHO, Fondo};
+
+/// Fondo del agua desde el borde norte.
+const ORILLA: (u16, u16) = (3, 6);
+/// Entradas de agua: cuántas, de qué ancho y cuánto más hondas.
+const ENTRADAS: (u16, u16) = (1, 2);
+const ANCHO_ENTRADA: (u16, u16) = (3, 5);
+const HONDO_ENTRADA: (u16, u16) = (3, 5);
+
+/// Agua al norte de `ancho × alto`: cuántas filas tapa en cada columna. La
+/// orilla se tuerce de a una casilla. Nunca entra en `evitar` ni pasa de la
+/// mitad del mapa, donde están la entrada y el blanco.
+pub(super) fn orilla(
+    ancho: u16,
+    alto: u16,
+    fondo_agua: (u16, u16),
+    evitar: Option<Zona>,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Vec<u16>, ErrorEncuentro> {
+    let mut agua = vec![];
+    let mut d = entre(azar, fondo_agua)?;
+    for _ in 0..ancho {
+        agua.push(d);
+        d = (i32::from(d) + sortear(azar, 3)? as i32 - 1)
+            .clamp(i32::from(fondo_agua.0), i32::from(fondo_agua.1)) as u16;
+    }
+    recortar(&mut agua, alto, evitar);
+    Ok(agua)
+}
+
+/// El agua no pasa de la mitad del mapa ni entra en `evitar`.
+pub(super) fn recortar(agua: &mut [u16], alto: u16, evitar: Option<Zona>) {
+    for (x, d) in agua.iter_mut().enumerate() {
+        let x = x as u16;
+        let mut tope = alto / 2 - 3;
+        if let Some(z) = evitar.filter(|z| z.x0 <= x && x <= z.x1) {
+            tope = tope.min(z.y0);
+        }
+        *d = (*d).min(tope);
+    }
+}
+
+pub(crate) fn trazar(
+    ancho: u16,
+    alto: u16,
+    ambiente: &BTreeSet<Ambiente>,
+    evitar: Option<Zona>,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Fondo, ErrorEncuentro> {
+    let mut fondo = Fondo::llano(ancho, alto, ambiente);
+    let mut agua = orilla(ancho, alto, ORILLA, evitar, azar)?;
+    // Las entradas de agua, lejos de los bordes de la entrada y el fondo.
+    for _ in 0..entre(azar, ENTRADAS)? {
+        let w = entre(azar, ANCHO_ENTRADA)?;
+        let x0 = entre(azar, (6, ancho - 8 - w))?;
+        let hondo = entre(azar, HONDO_ENTRADA)?;
+        for d in &mut agua[usize::from(x0)..usize::from(x0 + w)] {
+            *d += hondo;
+        }
+    }
+    recortar(&mut agua, alto, evitar);
+    for (x, &d) in agua.iter().enumerate() {
+        if d > 0 {
+            fondo.poner_piso(Zona::nueva(x as u16, 0, x as u16, d - 1), None);
+        }
+    }
+    if ambiente.contains(&Ambiente::Puerto) {
+        // Un muelle de una casilla, desde la orilla hasta el borde.
+        let x = entre(azar, (3, ancho - 4))?;
+        if evitar.is_none_or(|z| !(z.x0..=z.x1).contains(&x)) {
+            fondo.poner_piso(Zona::nueva(x, 0, x, alto / 2), Some(0));
+        }
+    }
+    let respetar: Vec<Zona> = evitar.into_iter().collect();
+    // De ninguna roca al máximo del terreno: hay costas limpias.
+    let rocas = sortear(azar, fondo::rocas(ambiente) + 1)?;
+    fondo.sembrar(rocas, &respetar, azar)?;
+    Ok(fondo)
+}
+
+pub(crate) fn construir(
+    ambiente: &BTreeSet<Ambiente>,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Plano, ErrorEncuentro> {
+    let ancho = entre(azar, ANCHO)?;
+    let alto = entre(azar, ALTO)?;
+    let fondo = trazar(ancho, alto, ambiente, None, azar)?;
+    fondo::sin_asentamiento(fondo, "costa", azar)
+}

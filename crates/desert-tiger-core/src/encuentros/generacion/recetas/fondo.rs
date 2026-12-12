@@ -1,0 +1,238 @@
+//! El fondo de un terreno al aire libre (contrato 15, 4.5, «Plan 065»): la
+//! altura del piso de cada casilla o un hueco (agua, barranco), los
+//! obstáculos que se levantan sobre el piso (rocas, troncos) y las rampas
+//! entre alturas.
+//!
+//! Cada terreno arma su fondo con `trazar` y después lo dibuja. Sin
+//! asentamiento, `sin_asentamiento` lo termina; el campamento lo modifica
+//! antes de dibujarlo.
+use super::super::super::*;
+use super::super::plano::{Plano, Punto, Zona, sembrar};
+use super::super::tipo::Ambiente;
+use super::calles::salida;
+
+/// Medidas de los terrenos sin asentamiento.
+pub(crate) const ANCHO: (u16, u16) = (36, 44);
+pub(crate) const ALTO: (u16, u16) = (22, 28);
+/// Alcanza para tres alturas de la ladera y un muro encima.
+pub(crate) const ALTURA: u16 = 8;
+/// Rocas cada cien casillas; el doble si el lugar es rocoso.
+const ROCAS: usize = 4;
+
+/// Una rampa: sus carriles, cada uno de la casilla de abajo a la de arriba.
+#[derive(Clone, Debug)]
+pub(crate) struct Rampa {
+    pub carriles: Vec<[(u16, u16); 3]>,
+}
+
+/// Un terreno antes de dibujarse.
+pub(crate) struct Fondo {
+    pub ancho: u16,
+    pub alto: u16,
+    /// La losa de cada casilla, por filas; `None` es un hueco: agua o
+    /// barranco.
+    pisos: Vec<Option<u16>>,
+    /// Rocas, troncos o cercos: macizos sobre su piso.
+    pub obstaculos: BTreeSet<(u16, u16)>,
+    pub rampas: Vec<Rampa>,
+    /// Ancho de las rampas y los pasos: uno con `riscoEstrecho`.
+    pub carril: u16,
+}
+
+impl Fondo {
+    /// Todo tierra a la altura 0, sin obstáculos.
+    pub(crate) fn llano(ancho: u16, alto: u16, ambiente: &BTreeSet<Ambiente>) -> Self {
+        Self {
+            ancho,
+            alto,
+            pisos: vec![Some(0); usize::from(ancho) * usize::from(alto)],
+            obstaculos: BTreeSet::new(),
+            rampas: vec![],
+            carril: if ambiente.contains(&Ambiente::RiscoEstrecho) {
+                1
+            } else {
+                2
+            },
+        }
+    }
+    fn indice(&self, x: u16, y: u16) -> usize {
+        usize::from(y) * usize::from(self.ancho) + usize::from(x)
+    }
+    pub(crate) fn piso(&self, x: u16, y: u16) -> Option<u16> {
+        self.pisos[self.indice(x, y)]
+    }
+    /// Cambia el piso de la zona y le quita los obstáculos.
+    pub(crate) fn poner_piso(&mut self, zona: Zona, piso: Option<u16>) {
+        for y in zona.y0..=zona.y1.min(self.alto - 1) {
+            for x in zona.x0..=zona.x1.min(self.ancho - 1) {
+                let i = self.indice(x, y);
+                self.pisos[i] = piso;
+            }
+        }
+        self.despejar(zona);
+    }
+    pub(crate) fn despejar(&mut self, zona: Zona) {
+        self.obstaculos.retain(|&(x, y)| !zona.contiene(x, y));
+    }
+    /// Si se puede pisar: tiene piso y nada encima.
+    pub(crate) fn tierra(&self, x: u16, y: u16) -> bool {
+        self.piso(x, y).is_some() && !self.obstaculos.contains(&(x, y))
+    }
+    /// Donde se para una ficha en esa casilla.
+    pub(crate) fn pie(&self, x: u16, y: u16) -> Option<Posicion> {
+        self.piso(x, y).map(|piso| Posicion { x, y, z: piso + 1 })
+    }
+    /// Las casillas de las rampas y las de alrededor.
+    pub(crate) fn junto_a_rampas(&self) -> Vec<Zona> {
+        self.rampas
+            .iter()
+            .flat_map(|r| r.carriles.iter().flatten())
+            .map(|&(x, y)| alrededor(x, y, 1))
+            .collect()
+    }
+    pub(crate) fn en_rampa(&self, x: u16, y: u16) -> bool {
+        self.rampas
+            .iter()
+            .flat_map(|r| r.carriles.iter().flatten())
+            .any(|&c| c == (x, y))
+    }
+
+    /// Obstáculos en `porcentaje` de cada cien casillas de tierra, salteando
+    /// `respetar`, el borde y las rampas.
+    pub(crate) fn sembrar(
+        &mut self,
+        porcentaje: usize,
+        respetar: &[Zona],
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<(), ErrorEncuentro> {
+        let mut respetar = respetar.to_vec();
+        respetar.extend(self.junto_a_rampas());
+        let zona = Zona::nueva(1, 1, self.ancho - 2, self.alto - 2);
+        for (x, y) in sembrar(zona, porcentaje, &respetar, azar)? {
+            if self.piso(x, y).is_some() {
+                self.obstaculos.insert((x, y));
+            }
+        }
+        Ok(())
+    }
+
+    /// Escribe pisos, obstáculos y rampas. Cada rampa es una conexión entre
+    /// los espacios de sus dos puntas.
+    pub(crate) fn dibujar(&self, p: &mut Plano, espacio: impl Fn(u16, u16) -> IdEspacio) {
+        for y in 0..self.alto {
+            for x in 0..self.ancho {
+                let casilla = Zona::casilla(x, y);
+                match self.piso(x, y) {
+                    Some(piso) if self.obstaculos.contains(&(x, y)) => {
+                        p.rellenar_sobre(casilla, Celda::Muro, piso)
+                    }
+                    Some(piso) => p.rellenar_sobre(casilla, Celda::Suelo, piso),
+                    None => p.rellenar_sobre(casilla, Celda::Vacio, 0),
+                }
+            }
+        }
+        for carril in self.rampas.iter().flat_map(|r| &r.carriles) {
+            let [abajo, _, arriba] = *carril;
+            let base = self.piso(abajo.0, abajo.1).unwrap_or(0);
+            let recorrido = carril
+                .iter()
+                .zip(1..)
+                .map(|(&(x, y), k)| Posicion { x, y, z: base + k })
+                .collect();
+            p.escalera(
+                recorrido,
+                (espacio(abajo.0, abajo.1), espacio(arriba.0, arriba.1)),
+            );
+        }
+    }
+}
+
+/// Las rocas sueltas de un terreno: el doble si es rocoso.
+pub(crate) fn rocas(ambiente: &BTreeSet<Ambiente>) -> usize {
+    if ambiente.contains(&Ambiente::Rocoso) {
+        2 * ROCAS
+    } else {
+        ROCAS
+    }
+}
+
+/// La zona de `radio` casillas alrededor de una, recortada en cero.
+pub(crate) fn alrededor(x: u16, y: u16, radio: u16) -> Zona {
+    Zona::nueva(
+        x.saturating_sub(radio),
+        y.saturating_sub(radio),
+        x + radio,
+        y + radio,
+    )
+}
+
+/// Un terreno sin asentamiento, dibujado con la entrada en el medio del borde
+/// oeste: `Honor` al fondo, sobre tierra y lejos de las rampas, y dos
+/// espacios, la mitad de la entrada y la del fondo. Al final se orienta al
+/// azar.
+pub(crate) fn sin_asentamiento(
+    mut fondo: Fondo,
+    nombre: &str,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Plano, ErrorEncuentro> {
+    let (ancho, alto) = (fondo.ancho, fondo.alto);
+    let junto_a_rampas = fondo.junto_a_rampas();
+    let candidatas: Vec<(u16, u16)> = (ancho - 6..=ancho - 3)
+        .flat_map(|x| (alto / 2 - 3..=alto / 2 + 3).map(move |y| (x, y)))
+        .filter(|&(x, y)| {
+            fondo.piso(x, y).is_some() && !junto_a_rampas.iter().any(|z| z.contiene(x, y))
+        })
+        .collect();
+    if candidatas.is_empty() {
+        return Err("terreno sin lugar para el blanco".into());
+    }
+    let (hx, hy) = candidatas[sortear(azar, candidatas.len())?];
+    fondo.despejar(alrededor(hx, hy, 1));
+    fondo.despejar(alrededor(0, alto / 2, 2));
+    let honor = fondo.pie(hx, hy).ok_or("blanco sobre un hueco")?;
+    let entrada = fondo.pie(0, alto / 2).ok_or("entrada sobre un hueco")?;
+
+    let mut p = Plano::nuevo(ancho, alto, ALTURA)?;
+    let (x1, y1) = (ancho - 1, alto - 1);
+    let medio = ancho / 2;
+    let cerca = p.espacio(
+        &format!("{nombre} de la entrada"),
+        Zona::nueva(0, 0, medio - 1, y1),
+    );
+    let lejos = p.espacio(
+        &format!("{nombre} del fondo"),
+        Zona::nueva(medio, 0, x1, y1),
+    );
+    fondo.dibujar(&mut p, |x, _| if x < medio { cerca } else { lejos });
+
+    // Cada tramo seguido de la línea entre las dos mitades es una conexión.
+    let mut tramo: Vec<Posicion> = vec![];
+    let mut tramos = vec![];
+    for y in 0..alto {
+        let pie = fondo
+            .pie(medio, y)
+            .filter(|_| fondo.tierra(medio, y) && !fondo.en_rampa(medio, y));
+        match pie {
+            Some(q) if tramo.last().is_none_or(|u| u.z == q.z) => tramo.push(q),
+            _ => {
+                if !tramo.is_empty() {
+                    tramos.push(std::mem::take(&mut tramo));
+                }
+                tramo.extend(pie);
+            }
+        }
+    }
+    tramos.extend((!tramo.is_empty()).then_some(tramo));
+    for recorrido in tramos {
+        p.conexion(cerca, lejos, recorrido);
+    }
+
+    salida(&mut p, cerca, entrada);
+    p.entrada = entrada;
+    p.punto(Punto::Honor, honor);
+    p.referencias = vec![("entrada".into(), entrada), ("objetivo".into(), honor)];
+    p.espacio_entrada = cerca;
+    p.espacio_blanco = lejos;
+    p.orientar(azar)?;
+    Ok(p)
+}

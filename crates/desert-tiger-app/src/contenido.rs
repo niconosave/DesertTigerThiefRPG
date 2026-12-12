@@ -110,7 +110,6 @@ pub struct EstiloCeldaRetrato {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ColorRetrato {
     Reset,
-    Rgb(u8, u8, u8),
     Negro,
     Rojo,
     Verde,

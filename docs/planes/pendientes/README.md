@@ -10,7 +10,9 @@ Las etapas 1 a 4 de la [hoja de ruta](../generacion-de-escenarios.md) están
 completadas. De la etapa 5 (recetas nuevas) ya están calles y palacio
 (PLAN-2026-063), la guardia según la fortuna (PLAN-2026-068) y ladera y
 campamento (PLAN-2026-064). Sigue el PLAN-2026-065: bosque, costa, ribera y
-pantano.
+pantano. Después, el PLAN-2026-066 (retiro de los escenarios viejos) y el
+[PLAN-2026-069](./2026-12-12-69-agua-con-profundidad.md) (agua con
+profundidad).
 
 ## Combate con comportamientos, mapa de peligro y temple
 

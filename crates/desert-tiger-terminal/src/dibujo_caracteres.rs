@@ -69,7 +69,6 @@ fn estilo_retrato(estilo: EstiloCeldaRetrato) -> Style {
 pub(crate) fn color_retrato(color: ColorRetrato) -> Color {
     match color {
         ColorRetrato::Reset => Color::Reset,
-        ColorRetrato::Rgb(r, g, b) => Color::Rgb(r, g, b),
         ColorRetrato::Negro => Color::Black,
         ColorRetrato::Rojo => Color::Red,
         ColorRetrato::Verde => Color::Green,

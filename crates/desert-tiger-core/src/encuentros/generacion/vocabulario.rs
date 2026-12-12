@@ -17,7 +17,7 @@ pub(super) const TERRENOS: &[(&[&str], Terreno)] = &[
 
 /// Características del lugar que deciden el aspecto.
 pub(super) const AMBIENTES: &[(&[&str], Ambiente)] = &[
-    (&["arido"], Ambiente::Arido),
+    (&["arido", "arenoso", "desierto"], Ambiente::Arido),
     (&["rocoso"], Ambiente::Rocoso),
     (&["sombreado"], Ambiente::Sombreado),
     (&["riscoEstrecho"], Ambiente::RiscoEstrecho),
@@ -26,6 +26,7 @@ pub(super) const AMBIENTES: &[(&[&str], Ambiente)] = &[
     (&["vado", "aguasSomeras"], Ambiente::AguasSomeras),
     (&["caudaloso"], Ambiente::Caudaloso),
     (&["fertil"], Ambiente::Fertil),
+    (&["fluvial"], Ambiente::Fluvial),
 ];
 
 /// Características del actor por las que un sirviente defiende a su señor

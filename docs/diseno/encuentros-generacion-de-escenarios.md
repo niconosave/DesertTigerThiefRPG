@@ -359,16 +359,17 @@ La entrada del grupo puede quedar en cualquier borde.
 | Terreno | Forma | Varía con la semilla | Ambientación |
 |---|---|---|---|
 | **Calles** | Manzanas (bloques de casas) separadas por calles y callejones, con una plaza. | Cantidad y tamaño de las manzanas, ancho de las calles, dónde queda la plaza. | `puerto` o `muelle`: un borde de agua con muelle. `mercado`: puestos en la plaza. |
-| **Bosque** | Troncos dispersos con claros. | Densidad, posición de los claros, sendas entre los árboles. | `sombreado`: más denso. |
+| **Bosque** | Troncos dispersos con claros. | Densidad, posición de los claros, sendas entre los árboles. | `sombreado`: más denso. `fluvial`: un río lo atraviesa, como el de la ribera. |
 | **Ladera** | Dos o tres alturas separadas por desniveles, con rampas o escalones naturales, y rocas. | Cantidad de niveles, dónde están las rampas, rocas. | `riscoEstrecho`: pasos de una casilla. `rocoso`: más rocas. |
-| **Costa** | Agua en un borde, arena, rocas. | Forma de la orilla, rocas, entrantes de agua. | `muelle`: un muelle que entra al agua. |
-| **Ribera** | Un río con sus orillas. Sin vado, corre a lo largo de un borde y la otra orilla queda fuera del mapa. Con vado, cruza el mapa de borde a borde: el vado es el único paso, y el grupo entra por la orilla opuesta al blanco. | Recorrido y recodos del río, dónde queda el vado. | `vado` o `aguasSomeras`: hay vado. `caudaloso`: más ancho. `fertil`: arboledas en las orillas. |
+| **Costa** | Agua en un borde, arena, rocas. | Forma de la orilla, rocas (a veces ninguna), entrantes de agua. | `muelle`: un muelle que entra al agua. `rocoso`: más rocas. |
+| **Ribera** | Un río con sus orillas. Sin vado, corre a lo largo de un borde y la otra orilla queda fuera del mapa. Con vado, cruza el mapa de borde a borde: el vado es el único paso, y el grupo entra por la orilla opuesta al blanco. | Recorrido y recodos del río, dónde queda el vado. | `vado` o `aguasSomeras`: hay vado. `caudaloso`: más ancho. Las orillas tienen árboles, tan juntos como en un bosque. `fertil`: más árboles. `arido`, `arenoso` o `desierto`: casi ninguno. |
 | **Pantano** | Islotes de tierra firme entre aguas estancadas, unidos por franjas angostas. | Cantidad y tamaño de los islotes, cuáles se unen y por dónde. | `aguasSomeras`: más franjas entre los islotes. |
 | **Descampado** | Abierto, con pocos obstáculos. | Obstáculos sueltos. | `arido`: arena. `rocoso`: rocas. |
 
 Hasta que haya reglas para nadar, el agua no se puede cruzar. El vado y las
 franjas del pantano son tierra que se pisa: por ahora el juego no tiene agua
-baja.
+baja. El agua con profundidad está planeada en el
+[PLAN-2026-069](../planes/pendientes/2026-12-12-69-agua-con-profundidad.md).
 
 ### 4.2 Asentamientos
 
