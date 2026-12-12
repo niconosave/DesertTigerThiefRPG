@@ -47,13 +47,128 @@ impl Rgb {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct Estilo {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal_frente: Option<ColorTerminal>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal_fondo: Option<ColorTerminal>,
     pub frente: Rgb,
     pub fondo: Option<Rgb>,
 }
 impl Estilo {
     pub const fn nuevo(frente: Rgb, fondo: Option<Rgb>) -> Self {
-        Self { frente, fondo }
+        Self {
+            frente,
+            fondo,
+            terminal_frente: None,
+            terminal_fondo: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub enum ColorTerminal {
+    Negro,
+    Rojo,
+    Verde,
+    Amarillo,
+    Azul,
+    Magenta,
+    Cian,
+    Gris,
+    GrisOscuro,
+    RojoClaro,
+    VerdeClaro,
+    AmarilloClaro,
+    AzulClaro,
+    MagentaClaro,
+    CianClaro,
+    Blanco,
+}
+impl ColorTerminal {
+    pub const TODOS: [Self; 16] = [
+        Self::Negro,
+        Self::Rojo,
+        Self::Verde,
+        Self::Amarillo,
+        Self::Azul,
+        Self::Magenta,
+        Self::Cian,
+        Self::Gris,
+        Self::GrisOscuro,
+        Self::RojoClaro,
+        Self::VerdeClaro,
+        Self::AmarilloClaro,
+        Self::AzulClaro,
+        Self::MagentaClaro,
+        Self::CianClaro,
+        Self::Blanco,
+    ];
+    pub fn nombre(self) -> &'static str {
+        [
+            "negro",
+            "rojo",
+            "verde",
+            "amarillo",
+            "azul",
+            "magenta",
+            "cian",
+            "gris",
+            "grisOscuro",
+            "rojoClaro",
+            "verdeClaro",
+            "amarilloClaro",
+            "azulClaro",
+            "magentaClaro",
+            "cianClaro",
+            "blanco",
+        ][self as usize]
+    }
+    pub fn rgb(self) -> Rgb {
+        crate::ansi::color_indexado(self as u8)
+    }
+    pub fn color(self) -> ratatui::style::Color {
+        use ratatui::style::Color::*;
+        [
+            Black,
+            Red,
+            Green,
+            Yellow,
+            Blue,
+            Magenta,
+            Cyan,
+            Gray,
+            DarkGray,
+            LightRed,
+            LightGreen,
+            LightYellow,
+            LightBlue,
+            LightMagenta,
+            LightCyan,
+            White,
+        ][self as usize]
+    }
+}
+impl Estilo {
+    pub fn frente_terminal(self) -> ratatui::style::Color {
+        self.terminal_frente
+            .map_or_else(|| crate::rgb(self.frente), ColorTerminal::color)
+    }
+    pub fn fondo_terminal(self) -> ratatui::style::Color {
+        self.terminal_fondo.map_or_else(
+            || self.fondo.map_or(ratatui::style::Color::Reset, crate::rgb),
+            ColorTerminal::color,
+        )
+    }
+    pub fn frente_ron(self) -> String {
+        self.terminal_frente
+            .map_or_else(|| self.frente.hex(), |c| c.nombre().into())
+    }
+    pub fn fondo_ron(self) -> Option<String> {
+        self.fondo.map(|rgb| {
+            self.terminal_fondo
+                .map_or_else(|| rgb.hex(), |c| c.nombre().into())
+        })
     }
 }

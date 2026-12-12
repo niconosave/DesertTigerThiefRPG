@@ -13,5 +13,7 @@ serde.workspace = true
 serde_json.workspace = true
 unicode-width.workspace = true
 
+desert-tiger-app = { path = "../../crates/desert-tiger-app" }
+
 [lints]
 workspace = true

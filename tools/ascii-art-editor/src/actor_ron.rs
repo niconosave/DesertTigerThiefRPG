@@ -1,0 +1,637 @@
+use std::{
+    collections::BTreeMap,
+    fs, io,
+    ops::Range,
+    path::{Path, PathBuf},
+};
+
+use ron::value::RawValue;
+use serde::{Deserialize, Deserializer, Serialize};
+use unicode_width::UnicodeWidthChar;
+
+use crate::{
+    ansi::Arte,
+    color::{Estilo, Rgb},
+    escena::{Destino, Escena, MAX_LADO, guardar_texto},
+    retrato::PiezaRetrato,
+};
+
+const ESTILO_NEUTRO: Estilo = Estilo::nuevo(Rgb(182, 184, 184), None);
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct OrigenActor {
+    pub ruta: PathBuf,
+    documento: String,
+}
+
+#[derive(Deserialize)]
+struct Actor<'a> {
+    clave: String,
+    nombre: String,
+    #[serde(borrow)]
+    retrato: &'a RawValue,
+}
+
+#[derive(Deserialize)]
+struct Retrato<'a> {
+    #[serde(borrow)]
+    paleta: &'a RawValue,
+    #[serde(borrow)]
+    base: Base<'a>,
+}
+
+#[derive(Deserialize)]
+struct Base<'a> {
+    #[serde(borrow)]
+    arte: &'a RawValue,
+    #[serde(borrow, default, deserialize_with = "campo_presente")]
+    estilos: Option<&'a RawValue>,
+}
+
+fn campo_presente<'de, D>(d: D) -> Result<Option<&'de RawValue>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    <&RawValue>::deserialize(d).map(Some)
+}
+
+#[derive(Deserialize, Serialize)]
+struct ColorRon {
+    frente: String,
+    fondo: Option<String>,
+}
+
+#[derive(Serialize)]
+struct Grafico {
+    arte: String,
+    estilos: Option<String>,
+}
+
+#[derive(Serialize)]
+struct RetratoNuevo {
+    paleta: BTreeMap<char, ColorRon>,
+    base: Grafico,
+}
+
+#[derive(Serialize)]
+struct ActorNuevo {
+    clave: String,
+    nombre: String,
+    biografia: String,
+    ubicacion_inicial: UbicacionInicial,
+    caracteristicas: Vec<String>,
+    relaciones: Vec<()>,
+    retrato: Option<RetratoNuevo>,
+    politica: Politica,
+}
+
+#[derive(Serialize)]
+enum UbicacionInicial {
+    FueraDelEscenario,
+}
+
+#[derive(Serialize)]
+enum Politica {
+    Ninguna,
+}
+
+pub fn es_ron(ruta: &Path) -> bool {
+    ruta.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("ron"))
+}
+
+pub fn parece_actor(texto: &str) -> bool {
+    ron::from_str::<Actor<'_>>(texto).is_ok()
+}
+
+pub fn abrir(ruta: &Path, documento: String) -> io::Result<Escena> {
+    validar_documento(&documento, ruta)?;
+    let actor = leer_actor(&documento)?;
+    let retrato: Option<Retrato<'_>> = leer_raw(actor.retrato)?;
+    let mut escena = if let Some(retrato) = retrato {
+        let paleta = leer_paleta(retrato.paleta)?;
+        let glifos = leer_arte(retrato.base.arte)?;
+        let estilos: Option<String> = retrato.base.estilos.map(leer_raw).transpose()?.flatten();
+        let estilos = estilos.as_deref().map(filas);
+        if estilos.as_ref().is_some_and(|estilos| {
+            estilos.len() != glifos.len()
+                || estilos.iter().zip(&glifos).any(|(s, g)| s.len() != g.len())
+        }) {
+            return Err(invalido(
+                "La matriz de estilos del actor no coincide con el retrato.",
+            ));
+        }
+        let mut celdas = Vec::with_capacity(glifos.len());
+        for (y, fila) in glifos.into_iter().enumerate() {
+            let mut celdas_fila = Vec::with_capacity(fila.len());
+            for (x, glifo) in fila.into_iter().enumerate() {
+                let estilo = if let Some(estilos) = &estilos {
+                    let codigo = estilos[y][x];
+                    *paleta.get(&codigo).ok_or_else(|| {
+                        invalido(format!("Estilo de retrato sin declarar: {codigo:?}."))
+                    })?
+                } else {
+                    ESTILO_NEUTRO
+                };
+                celdas_fila.push((glifo, estilo));
+            }
+            celdas.push(celdas_fila);
+        }
+        let arte = Arte { filas: celdas };
+        let (ancho, alto) = arte.medidas();
+        let mut escena = Escena::nueva(ancho, alto, Destino::Retrato)?;
+        escena.objetos.push(crate::escena::Objeto::Retrato(
+            PiezaRetrato::desde_retrato_actor(arte),
+        ));
+        escena
+    } else {
+        Escena::nueva(24, 14, Destino::Retrato)?
+    };
+    escena.origen_actor = Some(OrigenActor {
+        ruta: ruta.to_owned(),
+        documento,
+    });
+    Ok(escena)
+}
+
+pub fn exportar(escena: &Escena, ruta: &Path) -> io::Result<OrigenActor> {
+    if !es_ron(ruta) || escena.destino != Destino::Retrato {
+        return Err(invalido(
+            "Para exportar un actor, usá un lienzo de retrato y un archivo .ron.",
+        ));
+    }
+    if !escena.tiene_dibujo() {
+        return Err(invalido(
+            "Dibujá o agregá una pieza antes de exportar el retrato.",
+        ));
+    }
+    let destino = match fs::read_to_string(ruta) {
+        Ok(texto) => Some(texto),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e),
+    };
+    let contenido = if let Some(documento) = destino.as_deref().or_else(|| {
+        escena
+            .origen_actor
+            .as_ref()
+            .map(|origen| origen.documento.as_str())
+    }) {
+        validar_documento(documento, ruta)?;
+        actualizar(documento, escena)?
+    } else {
+        crear_actor(ruta, escena)?
+    };
+    validar_documento(&contenido, ruta)?;
+    guardar_texto(ruta, &contenido)?;
+    Ok(OrigenActor {
+        ruta: ruta.to_owned(),
+        documento: contenido,
+    })
+}
+
+pub fn es_destino_actor(ruta: &Path) -> bool {
+    if !es_ron(ruta)
+        || ruta
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().ends_with(".ascii.ron"))
+    {
+        return false;
+    }
+    ruta.parent()
+        .and_then(Path::file_name)
+        .is_some_and(|carpeta| carpeta == "actors")
+        || fs::read_to_string(ruta).is_ok_and(|texto| parece_actor(&texto))
+}
+
+fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
+    let actor = leer_actor(documento)?;
+    let retrato: Option<Retrato<'_>> = leer_raw(actor.retrato)?;
+    let mut cambios = Vec::new();
+    if let Some(retrato) = retrato {
+        let paleta = leer_paleta(retrato.paleta)?;
+        let anterior = leer_arte(retrato.base.arte)?;
+        // Mantener el tamaño anterior como mínimo conserva los anclajes de las capas.
+        let dimensiones = (anterior[0].len() as u16, anterior.len() as u16);
+        let (base, nuevos) = construir_grafico(escena, &paleta, dimensiones)?;
+        cambios.push((
+            rango(documento, retrato.base.arte),
+            serializar_ron(&base.arte)?,
+        ));
+        let estilos = serializar_ron(&base.estilos)?;
+        if let Some(original) = retrato.base.estilos {
+            cambios.push((rango(documento, original), estilos));
+        } else {
+            let justo_despues = rango(documento, retrato.base.arte).end;
+            cambios.push((
+                justo_despues..justo_despues,
+                format!(",\n            estilos: {estilos}"),
+            ));
+        }
+        if !nuevos.is_empty() {
+            let mapa = rango(documento, retrato.paleta);
+            if documento.as_bytes()[mapa.start] != b'{' {
+                return Err(invalido("La paleta del actor debe ser un mapa RON."));
+            }
+            let mut entradas = String::new();
+            for (clave, estilo) in nuevos {
+                let clave = ron::to_string(&clave).map_err(invalido)?;
+                let estilo = ron::to_string(&estilo).map_err(invalido)?;
+                entradas.push_str(&format!("\n            {clave}: {estilo},"));
+            }
+            let inicio = mapa.start + 1;
+            cambios.push((inicio..inicio, entradas));
+        }
+    } else {
+        let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0))?;
+        let nuevo = serializar_ron(&Some(RetratoNuevo { paleta, base }))?;
+        cambios.push((rango(documento, actor.retrato), nuevo));
+    }
+    let mut salida = documento.to_owned();
+    cambios.sort_by_key(|(rango, _)| (rango.start, rango.end));
+    for (rango, valor) in cambios.into_iter().rev() {
+        salida.replace_range(rango, &valor);
+    }
+    leer_actor(&salida)?;
+    Ok(salida)
+}
+
+fn crear_actor(ruta: &Path, escena: &Escena) -> io::Result<String> {
+    let nombre = ruta
+        .file_stem()
+        .and_then(|nombre| nombre.to_str())
+        .filter(|nombre| clave_valida(nombre))
+        .ok_or_else(|| {
+            invalido("Usá un nombre como guardia_del_puerto.ron para un actor nuevo.")
+        })?;
+    let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0))?;
+    let actor = ActorNuevo {
+        clave: nombre.to_owned(),
+        nombre: nombre.replace('_', " "),
+        biografia: String::new(),
+        ubicacion_inicial: UbicacionInicial::FueraDelEscenario,
+        caracteristicas: Vec::new(),
+        relaciones: Vec::new(),
+        retrato: Some(RetratoNuevo { base, paleta }),
+        politica: Politica::Ninguna,
+    };
+    let mut texto = serializar_ron(&actor)?;
+    texto.push('\n');
+    Ok(texto)
+}
+
+fn clave_valida(clave: &str) -> bool {
+    clave.len() <= 64
+        && clave.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+        && clave.split('_').all(|parte| {
+            !parte.is_empty()
+                && parte
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        })
+}
+
+fn construir_grafico(
+    escena: &Escena,
+    paleta: &BTreeMap<char, Estilo>,
+    minimo: (u16, u16),
+) -> io::Result<(Grafico, BTreeMap<char, ColorRon>)> {
+    let lienzo = escena.rasterizar();
+    let mut claves = BTreeMap::new();
+    for (&clave, &estilo) in paleta {
+        claves.entry(estilo).or_insert(clave);
+    }
+    let mut disponibles = crate::escena::codigos_paleta()
+        .chain(''..='')
+        .chain('󰀀'..='󿿽')
+        .filter(|clave| !paleta.contains_key(clave) && clave.width() == Some(1));
+    let mut nuevos = BTreeMap::new();
+    let mut arte = String::new();
+    let mut estilos = String::new();
+    for y in 0..escena.alto.max(minimo.1) {
+        if y != 0 {
+            arte.push('\n');
+            estilos.push('\n');
+        }
+        for x in 0..escena.ancho.max(minimo.0) {
+            let (glifo, estilo) = if x < escena.ancho && y < escena.alto {
+                let celda = lienzo.celda(x, y).para_arte();
+                (celda.glifo, celda.estilo)
+            } else {
+                (' ', ESTILO_NEUTRO)
+            };
+            if glifo.is_control() || glifo.width() != Some(1) {
+                return Err(invalido(format!(
+                    "Glifo no admitido en ({x}, {y}): {glifo:?}."
+                )));
+            }
+            arte.push(glifo);
+            let clave = match claves.entry(estilo) {
+                std::collections::btree_map::Entry::Occupied(entrada) => *entrada.get(),
+                std::collections::btree_map::Entry::Vacant(entrada) => {
+                    let clave = disponibles
+                        .next()
+                        .ok_or_else(|| invalido("Demasiados estilos en la paleta del retrato."))?;
+                    nuevos.insert(
+                        clave,
+                        ColorRon {
+                            frente: estilo.frente_ron(),
+                            fondo: estilo.fondo_ron(),
+                        },
+                    );
+                    *entrada.insert(clave)
+                }
+            };
+            estilos.push(clave);
+        }
+    }
+    Ok((
+        Grafico {
+            arte,
+            estilos: Some(estilos),
+        },
+        nuevos,
+    ))
+}
+
+fn leer_actor(texto: &str) -> io::Result<Actor<'_>> {
+    let actor: Actor<'_> = ron::from_str(texto)
+        .map_err(|e| invalido(format!("El destino no es un actor RON: {e}")))?;
+    if actor.clave.is_empty() || actor.nombre.is_empty() {
+        return Err(invalido("El actor debe tener clave y nombre."));
+    }
+    Ok(actor)
+}
+
+fn leer_raw<'a, T: Deserialize<'a>>(valor: &'a RawValue) -> io::Result<T> {
+    valor.into_rust().map_err(invalido)
+}
+
+fn serializar_ron(valor: &impl Serialize) -> io::Result<String> {
+    ron::ser::to_string_pretty(
+        valor,
+        ron::ser::PrettyConfig::default().escape_strings(false),
+    )
+    .map_err(invalido)
+}
+
+fn rango(documento: &str, valor: &RawValue) -> Range<usize> {
+    let valor = valor.trim().get_ron();
+    let comienzo = valor.as_ptr() as usize - documento.as_ptr() as usize;
+    comienzo..comienzo + valor.len()
+}
+
+fn filas(texto: &str) -> Vec<Vec<char>> {
+    let normalizado = texto
+        .strip_prefix("\r\n")
+        .or_else(|| texto.strip_prefix('\n'))
+        .unwrap_or(texto);
+    normalizado
+        .lines()
+        .map(|fila| fila.chars().collect())
+        .collect()
+}
+
+fn leer_arte(valor: &RawValue) -> io::Result<Vec<Vec<char>>> {
+    let texto: String = leer_raw(valor)?;
+    let arte = filas(&texto);
+    let ancho = arte.first().map_or(0, Vec::len);
+    if ancho == 0
+        || ancho > usize::from(MAX_LADO)
+        || arte.len() > usize::from(MAX_LADO)
+        || arte.iter().any(|fila| {
+            fila.len() != ancho || fila.iter().any(|c| c.is_control() || c.width() != Some(1))
+        })
+    {
+        return Err(invalido(
+            "El retrato debe tener una cuadrícula válida de hasta 200 × 200.",
+        ));
+    }
+    Ok(arte)
+}
+
+fn leer_paleta(valor: &RawValue) -> io::Result<BTreeMap<char, Estilo>> {
+    leer_raw::<BTreeMap<char, ColorRon>>(valor)?
+        .into_iter()
+        .map(|(clave, estilo)| {
+            let frente = leer_color(&estilo.frente)?;
+            let fondo = estilo.fondo.as_deref().map(leer_color).transpose()?;
+            let terminal = |nombre: &str| {
+                crate::color::ColorTerminal::TODOS
+                    .into_iter()
+                    .find(|c| c.nombre() == nombre)
+            };
+            Ok((
+                clave,
+                Estilo {
+                    terminal_frente: terminal(&estilo.frente),
+                    terminal_fondo: estilo.fondo.as_deref().and_then(terminal),
+                    ..Estilo::nuevo(frente, fondo)
+                },
+            ))
+        })
+        .collect()
+}
+
+fn leer_color(color: &str) -> io::Result<Rgb> {
+    if let Some(c) = crate::color::ColorTerminal::TODOS
+        .into_iter()
+        .find(|c| c.nombre() == color)
+    {
+        return Ok(c.rgb());
+    }
+    let rgb = match color {
+        "grisMuyOscuro" => Rgb(32, 32, 32),
+        _ => {
+            return (color.len() == 7 && color.starts_with('#'))
+                .then(|| Rgb::leer(color))
+                .flatten()
+                .ok_or_else(|| invalido(format!("Color de retrato desconocido: {color}.")));
+        }
+    };
+    Ok(rgb)
+}
+
+fn invalido(error: impl std::fmt::Display) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, error.to_string())
+}
+
+fn validar_documento(documento: &str, ruta: &Path) -> io::Result<()> {
+    desert_tiger_app::validar_documento_actor(documento, ruta).map_err(|e| {
+        invalido(format!(
+            "El archivo no tiene un formato de actor válido. {e}"
+        ))
+    })
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use crate::escena::Tinta;
+    use desert_tiger_app::{ColorRetrato, cargar_retrato};
+
+    const PRINCIPE: &str = include_str!("../../../content/base/actors/principe_perdido.ron");
+    const ZAHRIM: &str = include_str!("../../../content/base/actors/zahrim.ron");
+    const LUGAR: &str = include_str!("../../../content/base/places/tazar.ron");
+
+    #[test]
+    fn conserva_colores_de_terminal_y_rgb_como_estilos_distintos() {
+        use crate::color::ColorTerminal;
+        let mut escena = abrir(Path::new("principe_perdido.ron"), PRINCIPE.into()).unwrap();
+        escena.pintar_glifo_lienzo(
+            0,
+            0,
+            '@',
+            Tinta {
+                frente: Some(ColorTerminal::Rojo.rgb()),
+                fondo: Some(ColorTerminal::Rojo.rgb()),
+                terminal_frente: Some(ColorTerminal::Rojo),
+                ..Tinta::default()
+            },
+        );
+        let resultado = actualizar(PRINCIPE, &escena).unwrap();
+        let escena = abrir(Path::new("principe_perdido.ron"), resultado).unwrap();
+        let estilo = escena.rasterizar().celda(0, 0).estilo;
+        assert_eq!(estilo.frente_terminal(), ratatui::style::Color::Red);
+        assert_eq!(
+            estilo.fondo_terminal(),
+            ratatui::style::Color::Rgb(128, 0, 0)
+        );
+    }
+
+    fn probar_con_carpeta(prueba: &str, f: impl FnOnce(&Path)) {
+        let carpeta =
+            std::env::temp_dir().join(format!("editor-actor-{prueba}-{}", std::process::id()));
+        fs::create_dir_all(&carpeta).unwrap();
+        f(&carpeta);
+        fs::remove_dir_all(carpeta).unwrap();
+    }
+
+    fn leer_en_el_juego(archivo: &Path, texto: &str) -> desert_tiger_app::RetratoActor {
+        let actor = leer_actor(texto).unwrap();
+        let retrato: Option<&RawValue> = leer_raw(actor.retrato).unwrap();
+        fs::write(archivo, retrato.unwrap().get_ron()).unwrap();
+        cargar_retrato(archivo).unwrap()
+    }
+
+    #[test]
+    fn conserva_el_actor_destino_y_las_capas_del_juego_al_reemplazar_la_base() {
+        probar_con_carpeta("existente", |carpeta| {
+            let archivo = carpeta.join("principe_perdido.ron");
+            let origen = carpeta.join("zahrim.ron");
+            let prueba = carpeta.join("retrato.ron");
+            let anterior = leer_en_el_juego(&prueba, PRINCIPE);
+            let documento = PRINCIPE.replace(
+                "nombre: \"Ashur\",",
+                "nombre: \"Ashur\", // Cambio posterior externo",
+            );
+            fs::write(&archivo, &documento).unwrap();
+            let mut escena = abrir(&origen, ZAHRIM.into()).unwrap();
+            escena.pintar_glifo_lienzo(
+                0,
+                0,
+                '◆',
+                Tinta {
+                    frente: Some(Rgb(43, 91, 123)),
+                    fondo: Some(Rgb(7, 15, 31)),
+                    sin_fondo: false,
+                    ..Tinta::default()
+                },
+            );
+            exportar(&escena, &archivo).unwrap();
+
+            let resultado = fs::read_to_string(&archivo).unwrap();
+            assert!(resultado.starts_with(documento.split_once("retrato:").unwrap().0));
+            assert_eq!(
+                resultado.split_once("rostro:").unwrap().1,
+                documento.split_once("rostro:").unwrap().1
+            );
+            let despues = leer_en_el_juego(&prueba, &resultado);
+            assert_eq!(anterior.rostro(), despues.rostro());
+            assert_eq!(anterior.parpadeo(), despues.parpadeo());
+            assert_eq!(anterior.base().ancho(), despues.base().ancho());
+            let primera = despues.base().celdas()[0];
+            assert_eq!(primera.glifo, '◆');
+            let estilo = primera.estilo.unwrap();
+            assert_eq!(estilo.frente, ColorRetrato::Rgb(43, 91, 123));
+            assert_eq!(estilo.fondo, Some(ColorRetrato::Rgb(7, 15, 31)));
+            let abierta = abrir(&archivo, resultado).unwrap();
+            assert_eq!(
+                abierta.rasterizar().celda(0, 0).estilo.frente,
+                Rgb(43, 91, 123)
+            );
+        });
+    }
+
+    #[test]
+    fn copia_el_actor_de_origen_al_exportar_un_proyecto_reabierto() {
+        probar_con_carpeta("copia", |carpeta| {
+            let origen = carpeta.join("principe_perdido.ron");
+            let proyecto = carpeta.join("prueba.ascii.ron");
+            let copia = carpeta.join("copia.ron");
+            let mut escena = abrir(&origen, PRINCIPE.into()).unwrap();
+            escena.pintar_glifo_lienzo(0, 0, 'Z', Tinta::default());
+            escena.guardar(&proyecto).unwrap();
+            exportar(&Escena::leer(&proyecto).unwrap(), &copia).unwrap();
+            let resultado = fs::read_to_string(&copia).unwrap();
+            assert_eq!(leer_actor(&resultado).unwrap().clave, "principe_perdido");
+            assert_eq!(
+                resultado.split_once("rostro:").unwrap().1,
+                PRINCIPE.split_once("rostro:").unwrap().1
+            );
+            assert_eq!(
+                abrir(&copia, resultado)
+                    .unwrap()
+                    .rasterizar()
+                    .celda(0, 0)
+                    .glifo,
+                'Z'
+            );
+            assert!(!origen.exists());
+        });
+    }
+
+    #[test]
+    fn genera_un_actor_nuevo_y_rechaza_un_destino_que_no_es_actor() {
+        probar_con_carpeta("nuevo", |carpeta| {
+            let archivo = carpeta.join("guardia_del_puerto.ron");
+            let mut escena = Escena::nueva(3, 2, Destino::Retrato).unwrap();
+            escena.pintar_glifo_lienzo(2, 1, '@', Tinta::default());
+            exportar(&escena, &archivo).unwrap();
+            let resultado = fs::read_to_string(&archivo).unwrap();
+            assert_eq!(leer_actor(&resultado).unwrap().clave, "guardia_del_puerto");
+            assert!(resultado.contains("caracteristicas: []"));
+            assert!(resultado.contains("relaciones: []"));
+            assert!(resultado.contains("ubicacion_inicial: FueraDelEscenario"));
+            let retrato = leer_en_el_juego(&carpeta.join("retrato.ron"), &resultado);
+            assert_eq!(retrato.base().celdas()[5].glifo, '@');
+            assert!(retrato.rostro().is_none());
+            assert!(retrato.parpadeo().is_none());
+
+            fs::write(&archivo, "(mapa: \"mapa_inicial\")").unwrap();
+            assert!(exportar(&escena, &archivo).is_err());
+            assert_eq!(
+                fs::read_to_string(&archivo).unwrap(),
+                "(mapa: \"mapa_inicial\")"
+            );
+        });
+    }
+
+    #[test]
+    fn rechaza_lugares_y_actores_invalidos_preservando_el_destino() {
+        probar_con_carpeta("validacion", |carpeta| {
+            let ruta = carpeta.join("destino.ron");
+            let escena = abrir(&ruta, ZAHRIM.into()).unwrap();
+            let sin_campos = r#"(clave: "incompleto", nombre: "Incompleto", retrato: None)"#;
+            let invalido = PRINCIPE.replace("intervalo_ms: 5000", "intervalo_ms: 1");
+            // Asegura que el caso usa un actor cuya animación fue invalidada.
+            assert_ne!(invalido, PRINCIPE);
+            for documento in [LUGAR, sin_campos, &invalido] {
+                fs::write(&ruta, documento).unwrap();
+                let error = crate::Editor::leer_escena(&ruta).unwrap_err();
+                assert!(error.to_string().contains("formato de actor válido"));
+                assert!(exportar(&escena, &ruta).is_err());
+                assert_eq!(fs::read_to_string(&ruta).unwrap(), documento);
+            }
+        });
+    }
+}

@@ -13,6 +13,7 @@ pub enum PincelEditor {
     Casa,
     PincelColor,
     PincelGlifo,
+    Glifos,
     PincelArrastre,
     PincelSombra,
     Puntero,
@@ -30,6 +31,7 @@ const CATALOGO: &[PincelEditor] = &[
     Retrato(Pincel::Pelo),
     Retrato(Pincel::Sombrero),
     Casa,
+    PincelEditor::Glifos,
 ];
 
 impl PincelEditor {
@@ -39,18 +41,25 @@ impl PincelEditor {
             Casa => "Casa",
             Self::PincelColor => "PincelColor",
             Self::PincelGlifo => "PincelGlifo",
+            Self::Glifos => "Glifos",
             Self::PincelArrastre => "PincelArrastre",
             Self::PincelSombra => "PincelSombra",
             Self::Puntero => "Puntero",
         }
     }
 
+    pub fn pinta_glifos(self) -> bool {
+        matches!(self, Self::PincelGlifo | Self::Glifos)
+    }
+
     fn color_de_tipo(self) -> Color {
         match self {
             Self::Puntero => Color::LightCyan,
-            Self::PincelColor | Self::PincelGlifo | Self::PincelArrastre | Self::PincelSombra => {
-                Color::LightYellow
-            }
+            Self::PincelColor
+            | Self::PincelGlifo
+            | Self::Glifos
+            | Self::PincelArrastre
+            | Self::PincelSombra => Color::LightYellow,
             Retrato(_) | Casa => Color::LightGreen,
         }
     }

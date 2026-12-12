@@ -1,5 +1,5 @@
 use std::{
-    fs::File,
+    fs::{self, File},
     io::{self, BufRead, BufReader, Read},
     path::{Path, PathBuf},
     sync::OnceLock,
@@ -9,15 +9,35 @@ use flate2::read::GzDecoder;
 use serde::Deserialize;
 
 use super::Pincel;
+use crate::ansi::{self, Arte};
 
 // Los índices de Durdraw identifican los tonos editables del pincel.
 const FRENTES: &[u8] = b" 12d45e78693jfg0g1";
 const FONDOS: &[u8] = b" 124567 8";
 
 pub(super) struct Forma {
-    pub nombre: &'static str,
+    pub nombre: String,
+    pub archivo: String,
     pub glifos: Vec<String>,
     pub tonos: Vec<Vec<u8>>,
+    pub arte: Option<Arte>,
+}
+
+impl Forma {
+    fn desde_ansi(ruta: &Path, nombre: String, archivo: String) -> io::Result<Self> {
+        let arte = Arte::leer(ruta)?;
+        Ok(Self {
+            nombre,
+            archivo,
+            glifos: arte
+                .filas
+                .iter()
+                .map(|fila| fila.iter().map(|(c, _)| c).collect())
+                .collect(),
+            tonos: Vec::new(),
+            arte: Some(arte),
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -154,6 +174,13 @@ const CATALOGO: &[Entrada] = &[
         alto: 6,
     },
     Entrada {
+        pincel: Pincel::Busto,
+        archivo: "bustos/ogro-con-hombrera.dur",
+        nombre: "Ogro con hombrera",
+        ancho: 18,
+        alto: 6,
+    },
+    Entrada {
         pincel: Pincel::Cabeza,
         archivo: "caras/humano.dur",
         nombre: "Rostro humano",
@@ -180,6 +207,20 @@ const CATALOGO: &[Entrada] = &[
         nombre: "Cabeza de Zahrim",
         ancho: 13,
         alto: 6,
+    },
+    Entrada {
+        pincel: Pincel::Cabeza,
+        archivo: "caras/ogro-gris.dur",
+        nombre: "Ogro gris",
+        ancho: 12,
+        alto: 7,
+    },
+    Entrada {
+        pincel: Pincel::Cabeza,
+        archivo: "caras/ogro-rojizo.dur",
+        nombre: "Ogro rojizo",
+        ancho: 12,
+        alto: 7,
     },
     Entrada {
         pincel: Pincel::Ojos,
@@ -276,6 +317,13 @@ const CATALOGO: &[Entrada] = &[
         pincel: Pincel::Pelo,
         archivo: "pelos/barba-cobriza-trenzada.dur",
         nombre: "Barba cobriza trenzada",
+        ancho: 13,
+        alto: 9,
+    },
+    Entrada {
+        pincel: Pincel::Pelo,
+        archivo: "pelos/melena-de-ogro.dur",
+        nombre: "Melena de ogro",
         ancho: 13,
         alto: 9,
     },
@@ -386,21 +434,26 @@ const CATALOGO: &[Entrada] = &[
     },
 ];
 
-static FORMAS: OnceLock<Result<Vec<Forma>, String>> = OnceLock::new();
+const GRUPOS: [(Pincel, &str); 5] = [
+    (Pincel::Busto, "bustos"),
+    (Pincel::Cabeza, "caras"),
+    (Pincel::Ojos, "ojos"),
+    (Pincel::Pelo, "pelos"),
+    (Pincel::Sombrero, "sombreros"),
+];
 
-fn catalogo() -> Result<&'static [Forma], &'static str> {
+static FORMAS: OnceLock<Result<Vec<Vec<Forma>>, String>> = OnceLock::new();
+
+fn catalogo() -> Result<&'static [Vec<Forma>], &'static str> {
     FORMAS
         .get_or_init(|| {
             let directorio = std::env::var_os("ASCII_EDITOR_FORMAS").map_or_else(
                 || Path::new(env!("CARGO_MANIFEST_DIR")).join("formas"),
                 PathBuf::from,
             );
-            CATALOGO
+            GRUPOS
                 .iter()
-                .map(|entrada| {
-                    let archivo = directorio.join(entrada.archivo);
-                    cargar(&archivo, entrada).map_err(|e| format!("{}: {e}", archivo.display()))
-                })
+                .map(|&(pincel, grupo)| cargar_grupo(&directorio, pincel, grupo))
                 .collect()
         })
         .as_deref()
@@ -415,15 +468,72 @@ pub(crate) fn cargar_catalogo() -> io::Result<()> {
 
 pub(super) fn formas(pincel: Pincel) -> &'static [Forma] {
     let catalogo = catalogo().unwrap_or_else(|error| panic!("{error}"));
-    let inicio = CATALOGO
+    let indice = GRUPOS.iter().position(|&(tipo, _)| tipo == pincel).unwrap();
+    &catalogo[indice]
+}
+
+pub(super) fn cantidad_builtin(pincel: Pincel) -> usize {
+    CATALOGO
         .iter()
-        .position(|entrada| entrada.pincel == pincel)
-        .unwrap();
-    let cantidad = CATALOGO[inicio..]
-        .iter()
-        .take_while(|entrada| entrada.pincel == pincel)
-        .count();
-    &catalogo[inicio..inicio + cantidad]
+        .filter(|entrada| entrada.pincel == pincel)
+        .count()
+}
+
+fn cargar_grupo(directorio: &Path, pincel: Pincel, grupo: &str) -> Result<Vec<Forma>, String> {
+    let mut formas = Vec::new();
+    for entrada in CATALOGO.iter().filter(|entrada| entrada.pincel == pincel) {
+        let legado = directorio.join(entrada.archivo);
+        let ansi = [legado.with_extension("ansi"), legado.with_extension("ans")]
+            .into_iter()
+            .find(|ruta| ruta.is_file());
+        let forma = if let Some(ansi) = ansi {
+            Forma::desde_ansi(&ansi, entrada.nombre.into(), clave(&ansi))
+                .map_err(|e| format!("{}: {e}", ansi.display()))?
+        } else {
+            cargar(&legado, entrada).map_err(|e| format!("{}: {e}", legado.display()))?
+        };
+        formas.push(forma);
+    }
+
+    let carpeta = directorio.join(grupo);
+    let archivos = fs::read_dir(&carpeta).map_err(|e| format!("{}: {e}", carpeta.display()))?;
+    let mut nuevos = Vec::new();
+    for entrada in archivos {
+        let ruta = entrada
+            .map_err(|e| format!("{}: {e}", carpeta.display()))?
+            .path();
+        if ruta.is_file() && ansi::es_ansi(&ruta) {
+            nuevos.push(ruta);
+        }
+    }
+    nuevos.sort_by_cached_key(|ruta| {
+        (
+            clave(ruta),
+            !ruta
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("ansi")),
+            ruta.clone(),
+        )
+    });
+    for ruta in nuevos {
+        let archivo = clave(&ruta);
+        if formas.iter().any(|forma| forma.archivo == archivo) {
+            continue;
+        }
+        let nombre = archivo.replace(['-', '_'], " ");
+        formas.push(
+            Forma::desde_ansi(&ruta, nombre, archivo)
+                .map_err(|e| format!("{}: {e}", ruta.display()))?,
+        );
+    }
+    Ok(formas)
+}
+
+fn clave(ruta: &Path) -> String {
+    ruta.file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn cargar(ruta: &Path, entrada: &Entrada) -> io::Result<Forma> {
@@ -491,8 +601,43 @@ fn cargar(ruta: &Path, entrada: &Entrada) -> io::Result<Forma> {
         tonos.push(fila);
     }
     Ok(Forma {
-        nombre: entrada.nombre,
+        nombre: entrada.nombre.into(),
+        archivo: clave(ruta),
         glifos: fotograma.contents,
         tonos,
+        arte: None,
     })
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use crate::color::{Estilo, Rgb};
+
+    #[test]
+    fn agrega_archivos_por_nombre_y_prefiere_ansi_a_ans() {
+        let raiz = std::env::temp_dir().join(format!("editor-catalogo-{}", std::process::id()));
+        let ojos = raiz.join("ojos");
+        fs::create_dir_all(&ojos).unwrap();
+        for nombre in ["pupila-o", "pupila-o-mayuscula", "pupila-curva"] {
+            fs::write(ojos.join(format!("{nombre}.ansi")), "o\n").unwrap();
+        }
+        fs::write(ojos.join("zeta.ansi"), "z\n").unwrap();
+        fs::write(ojos.join("a-primera.ans"), "X\n").unwrap();
+        fs::write(
+            ojos.join("a-primera.ansi"),
+            "\x1b[38;2;19;20;21;48;2;22;23;24m▄\x1b[0m\n",
+        )
+        .unwrap();
+        let formas = cargar_grupo(&raiz, Pincel::Ojos, "ojos").unwrap();
+        fs::remove_dir_all(raiz).unwrap();
+        assert_eq!(formas[0].nombre, "Pupila o");
+        assert_eq!(formas[3].archivo, "a-primera");
+        assert_eq!(formas[3].nombre, "a primera");
+        assert_eq!(formas[4].archivo, "zeta");
+        assert_eq!(
+            formas[3].arte.as_ref().unwrap().filas[0][0],
+            ('▄', Estilo::nuevo(Rgb(19, 20, 21), Some(Rgb(22, 23, 24))))
+        );
+    }
 }

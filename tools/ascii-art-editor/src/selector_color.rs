@@ -8,6 +8,8 @@ use ratatui::{
     widgets::{Block, Borders, Clear, Paragraph},
 };
 
+use crate::color::ColorTerminal;
+
 const COLUMNAS: u16 = 16;
 const FILAS: u16 = 8;
 
@@ -55,25 +57,30 @@ fn muestra_cercana(Rgb(r, g, b): Rgb) -> (u16, u16) {
 
 struct CampoColor {
     original: Rgb,
+    terminal_original: Option<ColorTerminal>,
     color: Rgb,
     hex: String,
     elegido: bool,
     transparente: bool,
+    terminal: Option<ColorTerminal>,
 }
 
 impl CampoColor {
     fn nuevo(color: Rgb) -> Self {
         Self {
             original: color,
+            terminal_original: None,
             color,
             hex: color.hex(),
             elegido: false,
             transparente: false,
+            terminal: None,
         }
     }
 
     fn elegir(&mut self, color: Rgb) {
         self.color = color;
+        self.terminal = None;
         self.elegido = true;
         self.transparente = false;
         self.hex = color.hex();
@@ -110,7 +117,7 @@ struct Distribucion {
 impl Distribucion {
     fn nueva(pantalla: Rect) -> Self {
         let ancho = pantalla.width.min(58);
-        let alto = pantalla.height.min(FILAS + 8);
+        let alto = pantalla.height.min(FILAS + 9);
         let area = Rect::new(
             pantalla.x + (pantalla.width - ancho) / 2,
             pantalla.y + (pantalla.height - alto) / 2,
@@ -186,6 +193,7 @@ pub struct DialogoColor {
     reemplazar_hex: bool,
     retoque: bool,
     cuentagotas: Option<Cuentagotas>,
+    ultimo_cuentagotas: Cuentagotas,
     arrastre: Option<usize>,
 }
 
@@ -213,6 +221,7 @@ impl DialogoColor {
             reemplazar_hex: true,
             retoque: false,
             cuentagotas: None,
+            ultimo_cuentagotas: Cuentagotas::Glifo,
             arrastre: None,
         }
     }
@@ -229,6 +238,10 @@ impl DialogoColor {
             fondo: (self.campos[1].elegido && !self.campos[1].transparente)
                 .then_some(self.campos[1].color),
             sin_fondo: self.campos[1].elegido && self.campos[1].transparente,
+            terminal_frente: self.campos[0].terminal.filter(|_| self.campos[0].elegido),
+            terminal_fondo: self.campos[1]
+                .terminal
+                .filter(|_| self.campos[1].elegido && !self.campos[1].transparente),
         }
     }
 
@@ -240,14 +253,32 @@ impl DialogoColor {
         self.cuentagotas.take().is_some()
     }
 
+    fn alternar_cuentagotas(&mut self, modo: Cuentagotas) {
+        self.ultimo_cuentagotas = modo;
+        self.cuentagotas = (self.cuentagotas != Some(modo)).then_some(modo);
+    }
+
+    pub fn alternar_gotero(&mut self) -> bool {
+        self.alternar_cuentagotas(self.ultimo_cuentagotas);
+        self.esperando_muestra()
+    }
+
+    pub fn elegir_sin_fondo(&mut self) {
+        self.cancelar_muestra();
+        self.elegir_objetivo(1);
+        self.campos[1].elegido = true;
+        self.campos[1].transparente = true;
+    }
+
     pub fn tomar_muestra(&mut self, estilo: crate::color::Estilo) -> bool {
         let Some(modo) = self.cuentagotas.take() else {
             return false;
         };
-        let aplicar = |panel: &mut Self, canal: usize, color: Option<Rgb>| {
+        let aplicar = |panel: &mut Self, canal: usize, color: Option<Rgb>, referencia| {
             let campo = &mut panel.campos[canal];
             if let Some(color) = color {
                 campo.elegir(color);
+                campo.terminal = referencia;
                 true
             } else if panel.retoque && canal == 1 {
                 campo.elegido = true;
@@ -258,12 +289,17 @@ impl DialogoColor {
             }
         };
         let aplicado = match modo {
-            Cuentagotas::Glifo => aplicar(self, self.objetivo, Some(estilo.frente)),
-            Cuentagotas::Fondo => aplicar(self, self.objetivo, estilo.fondo),
+            Cuentagotas::Glifo => aplicar(
+                self,
+                self.objetivo,
+                Some(estilo.frente),
+                estilo.terminal_frente,
+            ),
+            Cuentagotas::Fondo => aplicar(self, self.objetivo, estilo.fondo, estilo.terminal_fondo),
             Cuentagotas::Ambos => {
-                aplicar(self, 0, Some(estilo.frente));
+                aplicar(self, 0, Some(estilo.frente), estilo.terminal_frente);
                 if self.campos.len() > 1 {
-                    aplicar(self, 1, estilo.fondo);
+                    aplicar(self, 1, estilo.fondo, estilo.terminal_fondo);
                 }
                 true
             }
@@ -278,21 +314,42 @@ impl DialogoColor {
 
     fn elegir_objetivo(&mut self, objetivo: usize) {
         self.objetivo = objetivo;
-        self.muestra = muestra_cercana(self.campo().color);
+        let campo = &self.campos[self.objetivo];
+        self.muestra = campo.terminal.filter(|_| !campo.transparente).map_or_else(
+            || muestra_cercana(campo.color),
+            |color| (color as u16, FILAS),
+        );
         self.reemplazar_hex = true;
     }
 
     fn enfocar(&mut self, control: Control) {
         self.foco = control;
         if control == Control::Paleta {
-            self.muestra = muestra_cercana(self.campo().color);
+            let campo = &self.campos[self.objetivo];
+            self.muestra = campo.terminal.filter(|_| !campo.transparente).map_or_else(
+                || muestra_cercana(campo.color),
+                |color| (color as u16, FILAS),
+            );
         }
         self.reemplazar_hex = true;
     }
 
     fn elegir_muestra(&mut self, x: u16, y: u16) {
         self.muestra = (x, y);
-        self.campo().elegir(muestra(x, y));
+        let referencia = (y == FILAS).then(|| ColorTerminal::TODOS[usize::from(x)]);
+        let campo = self.campo();
+        campo.elegir(referencia.map_or_else(|| muestra(x, y), ColorTerminal::rgb));
+        campo.terminal = referencia;
+    }
+
+    pub fn mover_muestra(&mut self, dx: i16, dy: i16) {
+        if self.foco != Control::Paleta {
+            self.enfocar(Control::Paleta);
+        }
+        self.elegir_muestra(
+            self.muestra.0.saturating_add_signed(dx).min(COLUMNAS - 1),
+            self.muestra.1.saturating_add_signed(dy).min(FILAS),
+        );
     }
 
     pub fn editar(&mut self, tecla: KeyCode) {
@@ -302,6 +359,9 @@ impl DialogoColor {
             crate::tecla_direccion(tecla)
         };
         match tecla {
+            KeyCode::End if self.foco == Control::Paleta => {
+                self.elegir_muestra(self.muestra.0, FILAS);
+            }
             KeyCode::Char(' ') if self.campos.len() > 1 => {
                 self.elegir_objetivo((self.objetivo + 1) % self.campos.len());
             }
@@ -321,15 +381,12 @@ impl DialogoColor {
                 let dx = i16::from(tecla == KeyCode::Right) - i16::from(tecla == KeyCode::Left);
                 let dy = i16::from(tecla == KeyCode::Down) - i16::from(tecla == KeyCode::Up);
                 match self.foco {
-                    Control::Paleta => self.elegir_muestra(
-                        self.muestra.0.saturating_add_signed(dx).min(COLUMNAS - 1),
-                        self.muestra.1.saturating_add_signed(dy).min(FILAS - 1),
-                    ),
-                    Control::Canal(canal) => {
+                    Control::Paleta => self.mover_muestra(dx, dy),
+                    Control::Canal(canal) if self.campos[self.objetivo].terminal.is_none() => {
                         let paso = if dx != 0 { dx } else { -dy * 16 };
                         self.cambiar_canal(canal, |v| (i16::from(v) + paso).clamp(0, 255) as u8);
                     }
-                    Control::Hex => {}
+                    _ => {}
                 }
             }
             KeyCode::Char(c) if c.is_ascii_hexdigit() || c == '#' => {
@@ -346,6 +403,7 @@ impl DialogoColor {
                         campo.color = color;
                         campo.elegido = true;
                         campo.transparente = false;
+                        campo.terminal = None;
                     }
                 }
             }
@@ -365,13 +423,22 @@ impl DialogoColor {
         self.campo().elegir(Rgb(r, g, b));
     }
 
-    pub fn tomar_cambios(&mut self) -> [Option<Rgb>; 5] {
+    pub fn restaurar_referencias(&mut self, referencias: [Option<ColorTerminal>; 5]) {
+        for (campo, referencia) in self.campos.iter_mut().zip(referencias) {
+            campo.terminal = referencia;
+            campo.terminal_original = referencia;
+        }
+        self.enfocar(Control::Paleta);
+    }
+
+    pub fn tomar_cambios(&mut self) -> [Option<(Rgb, Option<ColorTerminal>)>; 5] {
         let mut colores = [None; 5];
         for (campo, cambio) in self.campos.iter_mut().zip(&mut colores) {
             if let Some(color) = Rgb::leer(&campo.hex)
-                && color != campo.original
+                && (color != campo.original || campo.terminal != campo.terminal_original)
             {
-                *cambio = Some(color);
+                *cambio = Some((color, campo.terminal));
+                campo.terminal_original = campo.terminal;
                 campo.original = color;
             }
         }
@@ -390,11 +457,18 @@ impl DialogoColor {
         (0..self.campos.len()).find(|&i| Self::rect_canal(i, objetivo).contains(pos))
     }
 
-    fn fila_inicial(&self, visibles: u16) -> u16 {
-        self.muestra
-            .1
-            .saturating_sub(visibles / 2)
-            .min(FILAS - visibles)
+    fn fila_muestra(&self, fila: u16, visibles: u16) -> u16 {
+        let filas_rgb = visibles.saturating_sub(1);
+        if fila == filas_rgb {
+            FILAS
+        } else {
+            self.muestra
+                .1
+                .min(FILAS - 1)
+                .saturating_sub(filas_rgb / 2)
+                .min(FILAS - filas_rgb)
+                + fila
+        }
     }
 
     pub fn ayuda_en(&self, panel: Rect, pos: Position) -> &'static str {
@@ -452,6 +526,14 @@ impl DialogoColor {
         let d = Distribucion::nueva(pantalla);
         let pos = Position::new(evento.column, evento.row);
         match evento.kind {
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown if d.paleta.contains(pos) => {
+                let paso = if evento.kind == MouseEventKind::ScrollUp {
+                    -1
+                } else {
+                    1
+                };
+                self.mover_muestra(0, paso);
+            }
             MouseEventKind::Down(boton @ (MouseButton::Left | MouseButton::Right))
                 if self.retoque || boton == MouseButton::Left =>
             {
@@ -459,15 +541,13 @@ impl DialogoColor {
                 if boton == MouseButton::Left
                     && let Some(modo) = cuentagotas_en(d.area, pos)
                 {
-                    self.cuentagotas = (self.cuentagotas != Some(modo)).then_some(modo);
+                    self.alternar_cuentagotas(modo);
                 } else if self.retoque
                     && pos.y == d.area.y
                     && (8..=18).contains(&(pos.x.saturating_sub(d.area.x)))
                     && d.area.contains(pos)
                 {
-                    self.elegir_objetivo(1);
-                    self.campos[1].elegido = true;
-                    self.campos[1].transparente = true;
+                    self.elegir_sin_fondo();
                 } else if d.objetivo.contains(pos) && self.canales_compactos() {
                     if let Some(i) = self.canal_en(d.objetivo, pos) {
                         self.elegir_objetivo(i);
@@ -486,13 +566,13 @@ impl DialogoColor {
                 } else if d.paleta.contains(pos) {
                     // Calculá la muestra antes de cambiar el canal, que también cambia el scroll.
                     let x = (pos.x - d.paleta.x) / d.ancho_muestra;
-                    let y = self.fila_inicial(d.paleta.height) + pos.y - d.paleta.y;
+                    let y = self.fila_muestra(pos.y - d.paleta.y, d.paleta.height);
                     if self.retoque {
                         self.elegir_objetivo(usize::from(boton == MouseButton::Right));
                     }
                     self.enfocar(Control::Paleta);
                     self.elegir_muestra(x, y);
-                } else if d.sliders.contains(pos) {
+                } else if d.sliders.contains(pos) && self.campos[self.objetivo].terminal.is_none() {
                     if self.retoque {
                         self.elegir_objetivo(usize::from(boton == MouseButton::Right));
                     }
@@ -607,18 +687,20 @@ impl DialogoColor {
             f.render_widget(Paragraph::new(objetivo), d.objetivo);
         }
 
-        let primera = self.fila_inicial(d.paleta.height);
         for fila in 0..d.paleta.height {
-            let y = primera + fila;
+            let y = self.fila_muestra(fila, d.paleta.height);
             for x in 0..COLUMNAS {
-                let color = muestra(x, y);
+                let referencia = (y == FILAS).then(|| ColorTerminal::TODOS[usize::from(x)]);
+                let color = referencia.map_or_else(|| muestra(x, y), ColorTerminal::rgb);
                 for i in 0..d.ancho_muestra {
                     let celda = &mut f.buffer_mut()
                         [(d.paleta.x + x * d.ancho_muestra + i, d.paleta.y + fila)];
-                    celda.set_char(' ').set_bg(terminal(color));
+                    celda
+                        .set_char(' ')
+                        .set_bg(referencia.map_or_else(|| terminal(color), ColorTerminal::color));
                     if i == d.ancho_muestra / 2
                         && ((x, y) == self.muestra && self.foco == Control::Paleta
-                            || color == campo.color)
+                            || color == campo.color && referencia == campo.terminal)
                     {
                         celda.set_char('●').set_fg(contraste(color));
                     }
@@ -628,7 +710,17 @@ impl DialogoColor {
 
         let Rgb(r, g, b) = campo.color;
         let canales = [r, g, b];
-        for (i, nombre) in ['R', 'G', 'B'].into_iter().enumerate() {
+        if campo.terminal.is_some() {
+            f.render_widget(
+                Paragraph::new("Color de la terminal"),
+                Rect::new(d.objetivo.x, d.sliders.y, d.objetivo.width, 1),
+            );
+        }
+        for (i, nombre) in ['R', 'G', 'B']
+            .into_iter()
+            .enumerate()
+            .filter(|_| campo.terminal.is_none())
+        {
             let y = d.sliders.y + i as u16;
             let etiqueta = Rect::new(d.objetivo.x, y, 7, 1);
             f.render_widget(
@@ -653,12 +745,27 @@ impl DialogoColor {
 
         f.render_widget(
             Paragraph::new(Line::from(vec![
-                Span::raw("Hex "),
+                Span::raw(if campo.terminal.is_some() {
+                    "ANSI "
+                } else {
+                    "Hex "
+                }),
                 Span::styled(
-                    format!("{:8}", campo.hex),
+                    format!(
+                        "{:12}",
+                        campo
+                            .terminal
+                            .map(ColorTerminal::nombre)
+                            .unwrap_or(&campo.hex)
+                    ),
                     estilo_foco(self.foco == Control::Hex),
                 ),
-                Span::styled("    ", Style::default().bg(terminal(campo.color))),
+                Span::styled(
+                    "    ",
+                    Style::default().bg(campo
+                        .terminal
+                        .map_or_else(|| terminal(campo.color), ColorTerminal::color)),
+                ),
             ])),
             d.hex,
         );
@@ -668,11 +775,7 @@ impl DialogoColor {
                     Span::raw("[Cerrar] "),
                     Span::styled(
                         if estado.is_empty() {
-                            if self.retoque {
-                                "Izq glifo · Der fondo"
-                            } else {
-                                "Tab controles"
-                            }
+                            "Última fila: ANSI"
                         } else {
                             estado
                         },

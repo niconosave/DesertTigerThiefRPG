@@ -60,9 +60,7 @@ impl Control {
                 pieza.variar_pupila(pasos);
             }
 
-            (Self::Malla, Objeto::Retrato(pieza))
-                if pieza.pincel == Pincel::Cabeza && !pieza.es_tigre() =>
-            {
+            (Self::Malla, Objeto::Retrato(pieza)) if pieza.admite_cofia() => {
                 pieza.cofia = !pieza.cofia;
             }
             (Self::Bigote, Objeto::Retrato(pieza)) if pieza.pincel == Pincel::Cabeza => {
@@ -91,6 +89,9 @@ pub fn distribuir(
     lienzo: Rect,
     origen: (u16, u16),
 ) -> [Option<Etiqueta>; MAX_ETIQUETAS] {
+    if matches!(objeto, Objeto::Retrato(pieza) if pieza.es_arte_importado()) {
+        return [None; MAX_ETIQUETAS];
+    }
     let region = Rect::new(origen.0, origen.1, lienzo.width, lienzo.height);
     let visible = Rect::new(x, y.max(0) as u16, ancho, alto).intersection(region);
     if visible.is_empty() {
@@ -131,7 +132,7 @@ pub fn distribuir(
     let mut etiquetas = [None; MAX_ETIQUETAS];
     etiquetas[0] = Some(forma);
     if let Objeto::Retrato(pieza) = objeto
-        && pieza.pincel == Pincel::Cabeza
+        && pieza.tiene_rasgos_editables()
     {
         let medio = y + visible.height / 2;
         let (lado, fila) = if cabe_derecha {
@@ -175,7 +176,7 @@ pub fn distribuir(
         });
         let (ojos, ajustar_ojo) =
             grupo_ojos.map_or((None, None), |(ojo, tirador)| (Some(ojo), Some(tirador)));
-        let malla = if pieza.es_tigre() {
+        let malla = if !pieza.admite_cofia() {
             None
         } else {
             let alternativas = [

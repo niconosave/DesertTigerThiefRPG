@@ -83,6 +83,7 @@ pub(crate) fn color_retrato(color: ColorRetrato) -> Color {
         ColorRetrato::MagentaClaro => Color::LightMagenta,
         ColorRetrato::CianClaro => Color::LightCyan,
         ColorRetrato::Blanco => Color::White,
+        ColorRetrato::Rgb(r, g, b) => Color::Rgb(r, g, b),
     }
 }
 

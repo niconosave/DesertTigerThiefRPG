@@ -1,4 +1,7 @@
+mod actor_ron;
+mod ansi;
 mod archivo;
+mod ayuda;
 mod color;
 mod escena;
 mod etiquetas;
@@ -55,6 +58,8 @@ impl Pantalla {
                 io::stdout(),
                 event::PushKeyboardEnhancementFlags(
                     event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+                        | event::KeyboardEnhancementFlags::REPORT_EVENT_TYPES
+                        | event::KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
                 )
             )?;
             pantalla.teclado_mejorado = true;
@@ -154,7 +159,7 @@ enum Arrastre {
     Pintar {
         boton: MouseButton,
         retoque: RetoqueTrazo,
-        celdas: BTreeSet<(u16, u16)>,
+        destino: DestinoPintura,
         anterior: (u16, u16),
     },
     Variante {
@@ -177,6 +182,14 @@ enum Arrastre {
     },
 }
 
+enum DestinoPintura {
+    Objeto {
+        indice: usize,
+        celdas: BTreeSet<(u16, u16)>,
+    },
+    Lienzo,
+}
+
 const LIMITE_HISTORIAL: usize = 100;
 
 struct EstadoEdicion {
@@ -195,6 +208,8 @@ struct Editor {
     area: Rect,
     pantalla: Rect,
     ayuda_activa: bool,
+    guia: Option<u16>,
+    mantener_guia: bool,
     arrastre: Option<Arrastre>,
     guardado: Option<Escena>,
     deshacer: VecDeque<EstadoEdicion>,
@@ -222,14 +237,43 @@ struct Editor {
 
 impl Editor {
     fn abrir(ruta: PathBuf) -> io::Result<Self> {
-        let escena = match Escena::leer(&ruta) {
+        let escena = match Self::leer_escena(&ruta) {
             Ok(e) => e,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            Err(e) if e.kind() == io::ErrorKind::NotFound && !ansi::es_ansi(&ruta) => {
                 Escena::nueva(24, 14, Destino::Retrato)?
             }
             Err(e) => return Err(e),
         };
         Ok(Self::con_escena(ruta, escena))
+    }
+
+    fn leer_escena(ruta: &Path) -> io::Result<Escena> {
+        if ansi::es_ansi(ruta) {
+            return Self::escena_ansi(ansi::Arte::leer(ruta)?);
+        }
+        if actor_ron::es_ron(ruta) {
+            let texto = std::fs::read_to_string(ruta)?;
+            if ruta
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().ends_with(".ascii.ron"))
+            {
+                return Escena::desde_texto(&texto);
+            }
+            return Escena::desde_texto(&texto).or_else(|_| actor_ron::abrir(ruta, texto));
+        }
+        Escena::leer(ruta)
+    }
+
+    fn escena_ansi(arte: ansi::Arte) -> io::Result<Escena> {
+        let (ancho, alto) = arte.medidas();
+        let mut escena = Escena::nueva(ancho, alto, Destino::Retrato)?;
+        escena
+            .objetos
+            .push(Objeto::Retrato(retrato::PiezaRetrato::desde_ansi(
+                arte,
+                Pincel::Pelo,
+            )));
+        Ok(escena)
     }
 
     fn vacio() -> io::Result<Self> {
@@ -253,12 +297,14 @@ impl Editor {
             area: Rect::ZERO,
             pantalla: Rect::ZERO,
             ayuda_activa: false,
+            guia: None,
+            mantener_guia: false,
             arrastre: None,
             deshacer: VecDeque::new(),
             rehacer: Vec::new(),
             antes_del_arrastre: None,
             confirmar_salida: false,
-            estado: "F2 crea un lienzo con las medidas que elijas.".into(),
+            estado: String::new(),
             nuevo: None,
             archivo: None,
             ultima_carpeta: archivo::ultima_carpeta(),
@@ -438,18 +484,45 @@ impl Editor {
     }
 
     fn elegir_archivo(&mut self, operacion: Operacion) {
+        let origen_actor = self.escena.origen_actor.as_ref();
+        let guarda_actor = origen_actor.is_some_and(|origen| origen.ruta == self.ruta);
         let sugerida = match operacion {
             Operacion::Abrir | Operacion::Guardar => self.ruta.clone(),
+            Operacion::Exportar if ansi::es_ansi(&self.ruta) => self.ruta.clone(),
+            Operacion::Exportar | Operacion::ExportarActor if origen_actor.is_some() => {
+                origen_actor.unwrap().ruta.clone()
+            }
+            Operacion::ExportarActor => {
+                let mut ruta = self.ruta.with_extension("ron");
+                if let Some(nombre) = self.ruta.file_name().and_then(|nombre| nombre.to_str())
+                    && let Some(clave) = nombre.strip_suffix(".ascii.ron")
+                {
+                    ruta.set_file_name(format!("{clave}.ron"));
+                }
+                ruta
+            }
             Operacion::Exportar => ruta_exportacion(&self.ruta, self.escena.destino),
         };
         let extension = match operacion {
+            Operacion::Guardar if guarda_actor => "ron",
+            Operacion::Guardar if ansi::es_ansi(&self.ruta) => "ansi",
             Operacion::Abrir | Operacion::Guardar => "ascii.ron",
+            Operacion::Exportar if ansi::es_ansi(&self.ruta) => "ansi",
+            Operacion::ExportarActor => "ron",
+            Operacion::Exportar if origen_actor.is_some() => "ron",
             Operacion::Exportar => extension_exportacion(self.escena.destino),
         };
         match DialogoArchivo::abrir(
             operacion,
             &sugerida,
-            self.ultima_carpeta.as_deref(),
+            if operacion == Operacion::Guardar && (ansi::es_ansi(&self.ruta) || guarda_actor)
+                || matches!(operacion, Operacion::Exportar | Operacion::ExportarActor)
+                    && origen_actor.is_some()
+            {
+                sugerida.parent()
+            } else {
+                self.ultima_carpeta.as_deref()
+            },
             extension,
         ) {
             Ok(dialogo) => {
@@ -473,10 +546,10 @@ impl Editor {
             }
         };
         if self.archivo.as_ref().unwrap().operacion == Operacion::Abrir {
-            let escena = match Escena::leer(&ruta) {
+            let escena = match Self::leer_escena(&ruta) {
                 Ok(escena) => escena,
                 Err(e) => {
-                    self.estado = format!("No se pudo abrir el proyecto: {e}");
+                    self.estado = format!("No se pudo abrir el archivo: {e}");
                     return;
                 }
             };
@@ -501,9 +574,24 @@ impl Editor {
             self.estado = format!("Abierto {}", self.ruta.display());
             return;
         }
-        let guardar = matches!(self.archivo.as_ref().unwrap().operacion, Operacion::Guardar);
-        let escritura = if guardar {
-            self.escena.guardar(&ruta)
+        let operacion = self.archivo.as_ref().unwrap().operacion;
+        let guardar = operacion == Operacion::Guardar;
+        let es_proyecto = ruta
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().ends_with(".ascii.ron"));
+        let actor = operacion == Operacion::ExportarActor
+            || actor_ron::es_destino_actor(&ruta)
+            || !es_proyecto && actor_ron::es_ron(&ruta) && self.escena.origen_actor.is_some();
+        let escritura = if actor {
+            actor_ron::exportar(&self.escena, &ruta).map(|origen| {
+                if guardar {
+                    self.escena.origen_actor = Some(origen);
+                }
+            })
+        } else if guardar && ansi::es_ansi(&ruta) {
+            ansi::escribir(&ruta, &self.escena.rasterizar(), self.escena.alto)
+        } else if guardar {
+            guardar_proyecto(&self.escena, &ruta)
         } else {
             exportar(&self.escena, &self.ruta, &ruta)
         };
@@ -565,7 +653,7 @@ impl Editor {
         self.pelo_color = self.pelo_de_cabeza();
         self.dialogo_color = None;
         if let Some(Objeto::Retrato(pieza)) = self.seleccion.map(|i| &self.escena.objetos[i]) {
-            if pieza.pincel == Pincel::Cabeza {
+            if pieza.tiene_rasgos_editables() {
                 let principal = if pieza.es_tigre() {
                     if self.pelo_color.is_some() {
                         "Pelaje"
@@ -586,21 +674,27 @@ impl Editor {
                 {
                     canales.push(("Pelo", pelo.color_base()));
                 }
-                self.dialogo_color = Some(DialogoColor::con_canales(canales));
+                let [a, b, c, d] = pieza.colores_terminal;
+                let mut panel = DialogoColor::con_canales(canales);
+                let pelo = self.pelo_color.and_then(|i| match &self.escena.objetos[i] {
+                    Objeto::Retrato(pieza) => pieza.colores_terminal[0],
+                    _ => None,
+                });
+                panel.restaurar_referencias([a, b, c, d, pelo]);
+                self.dialogo_color = Some(panel);
                 return;
             }
             let (principal, secundario) = match pieza.pincel {
                 Pincel::Busto => ("Ropa", Some(("Cuello", pieza.color_del_cuello()))),
-                Pincel::Cabeza => unreachable!(),
+                Pincel::Cabeza => ("Tinte", None),
                 Pincel::Pelo => ("Pelo", None),
                 Pincel::Sombrero => ("Sombrero", None),
                 Pincel::Ojos => ("Pupila", None),
             };
-            self.dialogo_color = Some(DialogoColor::nuevo(
-                principal,
-                pieza.color_base(),
-                secundario,
-            ));
+            let mut panel = DialogoColor::nuevo(principal, pieza.color_base(), secundario);
+            let [a, b, c, d] = pieza.colores_terminal;
+            panel.restaurar_referencias([a, b, c, d, None]);
+            self.dialogo_color = Some(panel);
         }
     }
 
@@ -609,19 +703,20 @@ impl Editor {
             self.pinceles.actual(),
             PincelEditor::PincelColor
                 | PincelEditor::PincelGlifo
+                | PincelEditor::Glifos
                 | PincelEditor::PincelArrastre
                 | PincelEditor::PincelSombra
         )
     }
 
     fn retocando_caracter(&self) -> bool {
-        self.pinceles.actual() == PincelEditor::PincelGlifo
+        self.pinceles.actual().pinta_glifos()
     }
 
     fn panel_color(&self) -> Option<&DialogoColor> {
         match self.pinceles.actual() {
             PincelEditor::PincelColor => Some(&self.paleta_retoque),
-            PincelEditor::PincelGlifo => self
+            PincelEditor::PincelGlifo | PincelEditor::Glifos => self
                 .selector_caracter
                 .usa_color()
                 .then_some(&self.color_caracter),
@@ -633,7 +728,7 @@ impl Editor {
     fn panel_color_mut(&mut self) -> Option<&mut DialogoColor> {
         match self.pinceles.actual() {
             PincelEditor::PincelColor => Some(&mut self.paleta_retoque),
-            PincelEditor::PincelGlifo => self
+            PincelEditor::PincelGlifo | PincelEditor::Glifos => self
                 .selector_caracter
                 .usa_color()
                 .then_some(&mut self.color_caracter),
@@ -680,16 +775,20 @@ impl Editor {
         let [base, secundario, bigote, barba, pelo] = dialogo.tomar_cambios();
         self.editar(|objeto| {
             if let Objeto::Retrato(pieza) = objeto {
-                if let Some(color) = base {
+                if let Some((color, referencia)) = base {
+                    pieza.colores_terminal[0] = referencia;
                     pieza.color_personalizado = Some(color);
                 }
-                if bigote.is_some() {
-                    pieza.color_bigote = bigote;
+                if let Some((color, referencia)) = bigote {
+                    pieza.color_bigote = Some(color);
+                    pieza.colores_terminal[2] = referencia;
                 }
-                if barba.is_some() {
-                    pieza.color_barba = barba;
+                if let Some((color, referencia)) = barba {
+                    pieza.color_barba = Some(color);
+                    pieza.colores_terminal[3] = referencia;
                 }
-                if let Some(color) = secundario {
+                if let Some((color, referencia)) = secundario {
+                    pieza.colores_terminal[1] = referencia;
                     match pieza.pincel {
                         Pincel::Cabeza => pieza.color_pupila = Some(color),
                         Pincel::Busto => pieza.color_cuello = Some(color),
@@ -698,12 +797,45 @@ impl Editor {
                 }
             }
         });
-        if let Some(color) = pelo
+        if let Some((color, referencia)) = pelo
             && let Some(i) = self.pelo_color
             && let Objeto::Retrato(pieza) = &mut self.escena.objetos[i]
         {
             pieza.color_personalizado = Some(color);
+            pieza.colores_terminal[0] = referencia;
         }
+    }
+
+    fn tecla_guia(&mut self, tecla: KeyEvent) -> bool {
+        let es_n = matches!(tecla.code, KeyCode::Char('n' | 'N'))
+            && !tecla
+                .modifiers
+                .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        if es_n && self.archivo.is_none() && self.nuevo.is_none() {
+            match tecla.kind {
+                KeyEventKind::Press if self.mantener_guia || self.guia.is_none() => {
+                    self.guia = Some(0)
+                }
+                KeyEventKind::Press => self.guia = None,
+                KeyEventKind::Release if self.mantener_guia => self.guia = None,
+                _ => {}
+            }
+            return true;
+        }
+        if let Some(inicio) = &mut self.guia {
+            if tecla.kind != KeyEventKind::Release {
+                match tecla_direccion(tecla.code) {
+                    KeyCode::Up => *inicio = ayuda::desplazar(*inicio, -1),
+                    KeyCode::Down => *inicio = ayuda::desplazar(*inicio, 1),
+                    KeyCode::PageUp => *inicio = ayuda::desplazar(*inicio, -5),
+                    KeyCode::PageDown => *inicio = ayuda::desplazar(*inicio, 5),
+                    KeyCode::Esc => self.guia = None,
+                    _ => {}
+                }
+            }
+            return true;
+        }
+        false
     }
 
     fn tecla_terminal(&mut self, tecla: KeyEvent) -> bool {
@@ -714,6 +846,9 @@ impl Editor {
                         let operacion = match c.to_ascii_lowercase() {
                             'a' => Operacion::Abrir,
                             'g' => Operacion::Guardar,
+                            'e' if tecla.modifiers.contains(KeyModifiers::SHIFT) => {
+                                Operacion::ExportarActor
+                            }
                             _ => Operacion::Exportar,
                         };
                         self.cancelar_salida();
@@ -735,6 +870,63 @@ impl Editor {
     fn cancelar_salida(&mut self) {
         if std::mem::take(&mut self.confirmar_salida) {
             self.estado.clear();
+        }
+    }
+
+    fn atajo_pincel(&mut self, tecla: KeyCode) -> bool {
+        let pincel = self.pinceles.actual();
+        let pinta_color = pincel == PincelEditor::PincelColor || pincel.pinta_glifos();
+        let editando_hex =
+            self.foco_color && self.panel_color().is_some_and(DialogoColor::editando_hex);
+        match tecla {
+            KeyCode::Char('e' | 'E')
+                if !editando_hex && (pinta_color || self.panel_color().is_some()) =>
+            {
+                self.colores = true;
+                if pincel.pinta_glifos() {
+                    self.selector_caracter.abrir_color();
+                }
+                let activo = self
+                    .panel_color_mut()
+                    .is_some_and(DialogoColor::alternar_gotero);
+                self.estado = if activo {
+                    "Cuentagotas activo. Hacé clic en el lienzo.".into()
+                } else {
+                    String::new()
+                };
+                true
+            }
+            KeyCode::Char('r' | 'R') if pinta_color => {
+                let panel = if pincel.pinta_glifos() {
+                    &mut self.color_caracter
+                } else {
+                    &mut self.paleta_retoque
+                };
+                panel.elegir_sin_fondo();
+                self.estado = "Sin fondo seleccionado para el pincel.".into();
+                true
+            }
+            _ if pinta_color
+                && self.colores
+                && (!self.foco_color || self.panel_color().is_none()) =>
+            {
+                let (dx, dy) = match tecla_direccion(tecla) {
+                    KeyCode::Left => (-1, 0),
+                    KeyCode::Right => (1, 0),
+                    KeyCode::Up => (0, -1),
+                    KeyCode::Down => (0, 1),
+                    _ => return false,
+                };
+                if pincel.pinta_glifos() && !self.selector_caracter.usa_color() {
+                    self.selector_caracter
+                        .mover_seleccion(self.area_color, dx, dy);
+                } else if let Some(panel) = self.panel_color_mut() {
+                    panel.mover_muestra(dx, dy);
+                }
+                self.estado.clear();
+                true
+            }
+            _ => false,
         }
     }
 
@@ -781,15 +973,18 @@ impl Editor {
         {
             self.foco_color = false;
         }
-        let salir = if self.foco_color
+        let salir = if self.atajo_pincel(tecla) {
+            false
+        } else if self.foco_color
             && self.panel_color().is_some()
             && !matches!(
                 tecla,
                 KeyCode::Char('r' | 'R' | 'x' | 'X' | 'q' | 'Q')
                     | KeyCode::Delete
                     | KeyCode::Esc
-                    | KeyCode::F(2)
-            ) {
+                    | KeyCode::F(2 | 3)
+            )
+        {
             self.tecla_color(tecla);
             false
         } else {
@@ -844,12 +1039,15 @@ impl Editor {
                 self.estado = "La casa necesita un lienzo de al menos 7 × 7.".into()
             }
             KeyCode::Char(c @ '1'..='4') => self.pinceles.elegir_ranura((c as u8 - b'1') as usize),
-            KeyCode::Char('r') => {
+            KeyCode::F(3) => {
                 self.pinceles.abierto = !self.pinceles.abierto;
             }
             KeyCode::Char(' ') => match self.pinceles.actual() {
                 PincelEditor::Retrato(pincel) => self.agregar(self.escena.pincel_retrato(pincel)),
                 PincelEditor::Puntero => {}
+                PincelEditor::Glifos => {
+                    self.estado = "Elegí un glifo y pintá en el lienzo.".into();
+                }
                 PincelEditor::PincelArrastre => {
                     self.estado = "Hacé clic sobre un color y arrastrá para copiarlo.".into();
                 }
@@ -914,6 +1112,10 @@ impl Editor {
                     pieza.color = !pieza.color;
                     pieza.color_personalizado = None;
                     pieza.color_cuello = None;
+                    pieza.colores_terminal[0] = None;
+                    if pieza.pincel == Pincel::Busto {
+                        pieza.colores_terminal[1] = None;
+                    }
                 }
             }),
             KeyCode::Char('v') => self.editar(|o| {
@@ -1345,15 +1547,15 @@ impl Editor {
     }
 
     fn retoque_trazo(&mut self, boton: MouseButton, x: u16, y: u16) -> Option<RetoqueTrazo> {
-        use PincelEditor::{PincelArrastre, PincelColor, PincelGlifo, PincelSombra};
+        use PincelEditor::{Glifos, PincelArrastre, PincelColor, PincelGlifo, PincelSombra};
         let borrar = boton == MouseButton::Right;
         match self.pinceles.actual() {
             PincelSombra => Some(RetoqueTrazo::Sombra(TrazoSombra::nuevo(
                 self.selector_sombra,
                 borrar,
             ))),
-            PincelGlifo if borrar => Some(RetoqueTrazo::BorrarGlifo),
-            PincelGlifo => match self.selector_caracter.elegido() {
+            PincelGlifo | Glifos if borrar => Some(RetoqueTrazo::BorrarGlifo),
+            PincelGlifo | Glifos => match self.selector_caracter.elegido() {
                 Some(glifo) => Some(RetoqueTrazo::Glifo(glifo, self.color_caracter.tinta())),
                 None => {
                     self.estado = "Elegí un carácter Unicode o ASCII.".into();
@@ -1373,6 +1575,8 @@ impl Editor {
                 let estilo = self.escena.rasterizar().celda(x, y).estilo;
                 Some(RetoqueTrazo::Color(Tinta {
                     frente: Some(estilo.frente),
+                    terminal_frente: estilo.terminal_frente,
+                    terminal_fondo: estilo.terminal_fondo,
                     fondo: estilo.fondo,
                     sin_fondo: estilo.fondo.is_none(),
                 }))
@@ -1387,21 +1591,29 @@ impl Editor {
         }
         if let MouseEventKind::Down(boton @ (MouseButton::Left | MouseButton::Right)) = evento.kind
         {
-            if boton == MouseButton::Left
-                && (self.seleccion.is_none() || evento.modifiers.contains(KeyModifiers::SHIFT))
-            {
-                self.seleccion = self.escena.objetos.iter().rposition(|o| o.contiene(x, y));
-                return;
-            }
-            let Some(i) = self.seleccion else { return };
+            let destino = if self.pinceles.actual() == PincelEditor::Glifos {
+                DestinoPintura::Lienzo
+            } else {
+                if boton == MouseButton::Left
+                    && (self.seleccion.is_none() || evento.modifiers.contains(KeyModifiers::SHIFT))
+                {
+                    self.seleccion = self.escena.objetos.iter().rposition(|o| o.contiene(x, y));
+                    return;
+                }
+                let Some(indice) = self.seleccion else { return };
+                DestinoPintura::Objeto {
+                    indice,
+                    celdas: self.escena.objetos[indice]
+                        .celdas_dibujadas(self.escena.ancho, self.escena.alto),
+                }
+            };
             let Some(retoque) = self.retoque_trazo(boton, x, y) else {
                 return;
             };
-            let objeto = &self.escena.objetos[i];
             self.arrastre = Some(Arrastre::Pintar {
                 boton,
                 retoque,
-                celdas: objeto.celdas_dibujadas(self.escena.ancho, self.escena.alto),
+                destino,
                 anterior: (x, y),
             });
         }
@@ -1410,7 +1622,7 @@ impl Editor {
         let Some(Arrastre::Pintar {
             boton,
             retoque,
-            celdas,
+            destino,
             anterior,
         }) = &mut self.arrastre
         else {
@@ -1428,11 +1640,21 @@ impl Editor {
         let (ax, ay) = (i32::from(anterior.0), i32::from(anterior.1));
         let (dx, dy) = (i32::from(x) - ax, i32::from(y) - ay);
         let pasos = dx.abs().max(dy.abs()).max(1);
-        let objeto = &mut self.escena.objetos[self.seleccion.unwrap()];
         for paso in i32::from(solo_arrastre)..=pasos {
             let x = (ax + dx * paso / pasos) as u16;
             let y = (ay + dy * paso / pasos) as u16;
-            retoque.aplicar(objeto, celdas, x, y);
+            match destino {
+                DestinoPintura::Objeto { indice, celdas } => {
+                    retoque.aplicar(&mut self.escena.objetos[*indice], celdas, x, y);
+                }
+                DestinoPintura::Lienzo => match *retoque {
+                    RetoqueTrazo::Glifo(glifo, tinta) => {
+                        self.escena.pintar_glifo_lienzo(x, y, glifo, tinta);
+                    }
+                    RetoqueTrazo::BorrarGlifo => self.escena.borrar_glifo_lienzo(x, y),
+                    _ => unreachable!("Glifos solo pinta o borra glifos"),
+                },
+            }
         }
         *anterior = (x, y);
     }
@@ -1474,7 +1696,7 @@ impl Editor {
                             format!(
                                 "{}{} · Nariz {} · Pupila {} · {}",
                                 p.nombre_forma(),
-                                if p.cofia && !p.es_tigre() {
+                                if p.cofia && p.admite_cofia() {
                                     " con cofia"
                                 } else {
                                     ""
@@ -1504,7 +1726,7 @@ impl Editor {
             Paragraph::new(titulo).style(Style::default().fg(Color::Cyan)),
             Rect::new(0, 0, area.width - 3, 1),
         );
-        let alto = area.height - 5;
+        let alto = area.height - 4;
         let ancho_pinceles = if self.pinceles.abierto && area.width >= 42 {
             18
         } else {
@@ -1528,7 +1750,7 @@ impl Editor {
                 let maximo = if self.pinceles.actual() == PincelEditor::PincelSombra {
                     20
                 } else {
-                    16
+                    17
                 };
                 (alto - reserva_capas).min(maximo)
             } else {
@@ -1585,8 +1807,10 @@ impl Editor {
                 let celda = lienzo.celda(x, y);
                 let destino = &mut f.buffer_mut()[(self.area.x + dx, self.area.y + dy)];
                 let estilo = celda.estilo;
-                destino.set_char(celda.glifo).set_fg(rgb(estilo.frente));
-                destino.set_bg(estilo.fondo.map_or(Color::Reset, rgb));
+                destino
+                    .set_char(celda.glifo)
+                    .set_fg(estilo.frente_terminal());
+                destino.set_bg(estilo.fondo_terminal());
                 if let Some(c) = seleccionado.filter(|c| c.esquina(x, y)) {
                     let es_ojo = ojo_seleccionado.is_some_and(|(ox, oy)| {
                         oy == y as i16
@@ -1674,34 +1898,14 @@ impl Editor {
                 );
             }
         }
-        let redimensionar = if seleccionado.is_some_and(|l| !l.tiene_tiradores()) {
-            "Botón derecho en una esquina para ajustar"
-        } else {
-            "Arrastrá una esquina para ajustar"
-        };
-        let accion = match self.pinceles.actual() {
-            PincelEditor::PincelSombra if self.selector_sombra.incremental => {
-                "Izq suma · Der resta · Mayús+clic selecciona"
-            }
-            PincelEditor::PincelColor | PincelEditor::PincelGlifo | PincelEditor::PincelSombra => {
-                "Izq pinta · Der borra · Mayús+clic selecciona"
-            }
-            PincelEditor::PincelArrastre => "Izq toma color y pinta al arrastrar · Der borra",
-            PincelEditor::Puntero => "Clic selecciona · Arrastrar mueve",
-            _ => "Espacio colocar",
-        };
-        let controles = format!("R pinceles · {accion} · C color");
-        f.render_widget(
-            Paragraph::new(format!(
-                "{controles}\nF2 lienzo nuevo · X capas · Clic/Tab seleccionar · WASD mover · {redimensionar}\nCtrl+Z deshacer · Ctrl+Shift+Z rehacer · Q borrar · Ctrl+A abrir · Ctrl+G guardar · E exportar · Esc salir"
-            ))
-                .wrap(Wrap { trim: true }),
-            Rect::new(0, area.height - 4, area.width, 3),
-        );
         let estado = format!(
             "{}{}",
             if self.modificado() { "* " } else { "" },
-            self.estado
+            if self.estado.is_empty() {
+                "N ayuda"
+            } else {
+                &self.estado
+            }
         );
         let filas_estado = unicode_width::UnicodeWidthStr::width(estado.as_str())
             .div_ceil(usize::from(area.width))
@@ -1765,8 +1969,11 @@ impl Editor {
         if let Some(nuevo) = &self.nuevo {
             nuevo.dibujar(f, &self.estado);
         }
-        if let Some(archivo) = &self.archivo {
+        if let Some(archivo) = &mut self.archivo {
             archivo.dibujar(f, &self.estado);
+        }
+        if let Some(inicio) = self.guia {
+            ayuda::dibujar(f, inicio, self.mantener_guia);
         }
     }
 
@@ -1866,37 +2073,71 @@ fn ejecutar() -> io::Result<()> {
     let mut args = std::env::args_os().skip(1);
     let primera = args.next();
     if primera.as_deref() == Some(std::ffi::OsStr::new("--help")) {
-        println!("ascii-art-editor [PROYECTO]\nascii-art-editor --exportar PROYECTO [SALIDA]");
+        println!(
+            "ascii-art-editor [PROYECTO | FORMA.ansi]\n\
+             ascii-art-editor --exportar PROYECTO [SALIDA]\n\
+             ascii-art-editor --exportar-actor PROYECTO ACTOR.ron\n\
+             ascii-art-editor --nueva-forma ANCHO ALTO [FORMA.ansi]"
+        );
         return Ok(());
     }
     retrato::cargar_catalogo()?;
-    if primera.as_deref() == Some(std::ffi::OsStr::new("--exportar")) {
+    let exportar_actor = primera.as_deref() == Some(std::ffi::OsStr::new("--exportar-actor"));
+    if exportar_actor || primera.as_deref() == Some(std::ffi::OsStr::new("--exportar")) {
         let entrada = args
             .next()
             .map(PathBuf::from)
             .ok_or_else(|| argumento("Falta PROYECTO."))?;
-        let escena = Escena::leer(&entrada)?;
-        let salida = args
-            .next()
-            .map_or_else(|| ruta_exportacion(&entrada, escena.destino), PathBuf::from);
+        let escena = Editor::leer_escena(&entrada)?;
+        let salida = match args.next() {
+            Some(salida) => PathBuf::from(salida),
+            None if exportar_actor => return Err(argumento("Falta ACTOR.ron.")),
+            None => ruta_exportacion(&entrada, escena.destino),
+        };
         if args.next().is_some() {
             return Err(argumento("Demasiados argumentos."));
         }
+        if exportar_actor {
+            return actor_ron::exportar(&escena, &salida).map(|_| ());
+        }
         return exportar(&escena, &entrada, &salida);
     }
+    let mut editor = if primera.as_deref() == Some(std::ffi::OsStr::new("--nueva-forma")) {
+        let dimension = |valor: Option<std::ffi::OsString>| {
+            valor
+                .and_then(|s| s.to_str()?.parse::<u16>().ok())
+                .filter(|n| (1..=escena::MAX_LADO).contains(n))
+                .ok_or_else(|| argumento("Indicá el ancho y el alto de la forma entre 1 y 200."))
+        };
+        let ancho = dimension(args.next())?;
+        let alto = dimension(args.next())?;
+        let ruta = args
+            .next()
+            .map_or_else(|| PathBuf::from("forma.ansi"), PathBuf::from);
+        if !ansi::es_ansi(&ruta) {
+            return Err(argumento(
+                "Usá la extensión .ansi o .ans para la forma nueva.",
+            ));
+        }
+        Editor::con_escena(ruta, Editor::escena_ansi(ansi::Arte::vacio(ancho, alto))?)
+    } else {
+        match primera {
+            Some(ruta) => Editor::abrir(PathBuf::from(ruta))?,
+            None => Editor::vacio()?,
+        }
+    };
     if args.next().is_some() {
         return Err(argumento("Usá --help para ver los argumentos."));
     }
-    let mut editor = match primera {
-        Some(ruta) => Editor::abrir(PathBuf::from(ruta))?,
-        None => Editor::vacio()?,
-    };
-    let _pantalla = Pantalla::abrir()?;
+    let pantalla = Pantalla::abrir()?;
+    editor.mantener_guia = pantalla.teclado_mejorado;
     let mut consola = Terminal::new(CrosstermBackend::new(io::stdout()))?;
     loop {
         consola.draw(|f| editor.dibujar(f))?;
         loop {
             match event::read()? {
+                Event::Key(k) if editor.tecla_guia(k) => break,
+                Event::Mouse(_) if editor.guia.is_some() => break,
                 Event::Key(k) if matches!(k.kind, KeyEventKind::Press | KeyEventKind::Repeat) => {
                     if k.kind == KeyEventKind::Repeat
                         && !matches!(
@@ -1906,7 +2147,18 @@ fn ejecutar() -> io::Result<()> {
                                 | KeyCode::Up
                                 | KeyCode::Down
                                 | KeyCode::Char(
-                                    '+' | '=' | '-' | '[' | ']' | 'w' | 'a' | 's' | 'd'
+                                    '+' | '='
+                                        | '-'
+                                        | '['
+                                        | ']'
+                                        | 'w'
+                                        | 'a'
+                                        | 's'
+                                        | 'd'
+                                        | 'W'
+                                        | 'A'
+                                        | 'S'
+                                        | 'D'
                                 )
                         )
                     {
@@ -1933,6 +2185,9 @@ fn ejecutar() -> io::Result<()> {
 }
 
 fn exportar(escena: &Escena, proyecto: &Path, salida: &Path) -> io::Result<()> {
+    if actor_ron::es_destino_actor(salida) {
+        return actor_ron::exportar(escena, salida).map(|_| ());
+    }
     if salida == proyecto
         || std::fs::canonicalize(proyecto)
             .ok()
@@ -1942,7 +2197,37 @@ fn exportar(escena: &Escena, proyecto: &Path, salida: &Path) -> io::Result<()> {
             "La exportación y el proyecto deben ser archivos distintos.",
         ));
     }
-    escena.exportar(salida)
+    if ansi::es_ansi(salida) {
+        ansi::escribir(salida, &escena.rasterizar(), escena.alto)
+    } else {
+        match std::fs::read_to_string(salida) {
+            Ok(texto) => {
+                let texto = texto.trim_start();
+                if !texto.starts_with("arte:") && !texto.starts_with("retrato:") {
+                    return Err(argumento(
+                        "El destino contiene otro documento RON. Elegí otro archivo.",
+                    ));
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        escena.exportar(salida)
+    }
+}
+
+fn guardar_proyecto(escena: &Escena, ruta: &Path) -> io::Result<()> {
+    match Escena::leer(ruta) {
+        Ok(_) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+            return Err(argumento(
+                "El archivo existente no es un proyecto del editor.",
+            ));
+        }
+        Err(error) => return Err(error),
+    }
+    escena.guardar(ruta)
 }
 
 fn argumento(mensaje: &str) -> io::Error {
@@ -1963,6 +2248,139 @@ fn main() -> std::process::ExitCode {
 mod pruebas {
     use super::*;
     use ratatui::backend::TestBackend;
+
+    #[test]
+    fn el_panel_del_busto_aplica_un_color_de_terminal() {
+        let mut editor = Editor::vacio().unwrap();
+        editor.agregar(editor.escena.pincel_retrato(Pincel::Busto));
+        editor.actualizar_editor_color();
+        let mut terminal = Terminal::new(TestBackend::new(100, 16)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let area = editor.area_color;
+        let buffer = terminal.backend().buffer();
+        assert!((area.y..area.bottom()).any(|y| {
+            color::ColorTerminal::TODOS
+                .into_iter()
+                .all(|color| (area.x..area.right()).any(|x| buffer[(x, y)].bg == color.color()))
+        }));
+        editor.foco_color = true;
+        editor.tecla(KeyCode::End);
+        let Objeto::Retrato(pieza) = &editor.escena.objetos[0] else {
+            unreachable!();
+        };
+        let color = pieza.colores_terminal[0].unwrap();
+        let dibujo = editor.escena.rasterizar();
+        assert!((0..editor.escena.alto).any(|y| {
+            (0..editor.escena.ancho)
+                .any(|x| dibujo.celda(x, y).estilo.terminal_frente == Some(color))
+        }));
+    }
+
+    #[test]
+    fn la_guia_se_cierra_al_soltar_n_o_al_volver_a_pulsar() {
+        let mut editor = Editor::vacio().unwrap();
+        let tecla = KeyCode::Char('n');
+        let pulsar = KeyEvent::new(tecla, KeyModifiers::NONE);
+        editor.mantener_guia = true;
+        assert!(editor.tecla_guia(pulsar));
+        assert_eq!(editor.guia, Some(0));
+        editor.tecla_guia(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        assert_eq!(editor.guia, Some(1));
+        editor.tecla_guia(KeyEvent::new_with_kind(
+            tecla,
+            KeyModifiers::NONE,
+            KeyEventKind::Release,
+        ));
+        assert_eq!(editor.guia, None);
+        editor.mantener_guia = false;
+        editor.tecla_guia(pulsar);
+        assert_eq!(editor.guia, Some(0));
+        editor.tecla_guia(pulsar);
+        assert_eq!(editor.guia, None);
+    }
+
+    #[test]
+    fn glifos_dibuja_en_el_lienzo_vacio_y_borra_solo_la_capa_superior() {
+        let mut editor = Editor::vacio().unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(112, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let mouse = |kind, column, row| event::MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        let fila_glifos = (0..terminal.backend().buffer().area.height)
+            .find(|&y| {
+                let fila: String = (1..10)
+                    .map(|x| terminal.backend().buffer()[(x, y)].symbol())
+                    .collect();
+                fila.starts_with("Glifos")
+            })
+            .unwrap();
+        editor.mouse(mouse(
+            MouseEventKind::Down(MouseButton::Left),
+            2,
+            fila_glifos,
+        ));
+        assert!(editor.pinceles.actual() == PincelEditor::Glifos);
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        editor.tecla(KeyCode::Right);
+        editor.tecla(KeyCode::Right);
+        assert_eq!(editor.selector_caracter.elegido(), Some('▀'));
+
+        let (x, y) = (editor.area.x, editor.area.y);
+        editor.mouse(mouse(MouseEventKind::Down(MouseButton::Left), x, y));
+        editor.mouse(mouse(MouseEventKind::Drag(MouseButton::Left), x + 3, y));
+        editor.mouse(mouse(MouseEventKind::Up(MouseButton::Left), x + 3, y));
+        assert!(editor.escena.objetos.is_empty());
+        assert!((0..4).all(|i| editor.escena.rasterizar().celda(i, 0).glifo == '▀'));
+        editor.recorrer_historial(false);
+        assert!((0..4).all(|i| editor.escena.rasterizar().celda(i, 0).glifo == ' '));
+        editor.recorrer_historial(true);
+
+        let prefijo = std::env::temp_dir().join(format!("editor-glifos-{}", std::process::id()));
+        let proyecto = prefijo.with_extension("ascii.ron");
+        let exportado = prefijo.with_extension("ron");
+        let ansi = prefijo.with_extension("ansi");
+        editor.escena.guardar(&proyecto).unwrap();
+        assert_eq!(Escena::leer(&proyecto).unwrap(), editor.escena);
+        editor.escena.exportar(&exportado).unwrap();
+        assert!(
+            std::fs::read_to_string(&exportado)
+                .unwrap()
+                .contains("▀▀▀▀")
+        );
+        exportar(&editor.escena, &proyecto, &ansi).unwrap();
+        assert_eq!(
+            Editor::leer_escena(&ansi)
+                .unwrap()
+                .rasterizar()
+                .celda(3, 0)
+                .glifo,
+            '▀'
+        );
+        for ruta in [proyecto, exportado, ansi] {
+            std::fs::remove_file(ruta).unwrap();
+        }
+
+        let mut base = ansi::Arte::vacio(1, 1);
+        base.filas[0][0].0 = 'B';
+        editor
+            .escena
+            .objetos
+            .push(Objeto::Retrato(retrato::PiezaRetrato::desde_ansi(
+                base,
+                Pincel::Pelo,
+            )));
+        assert_eq!(editor.escena.rasterizar().celda(0, 0).glifo, '▀');
+        editor.mouse(mouse(MouseEventKind::Down(MouseButton::Right), x + 3, y));
+        editor.mouse(mouse(MouseEventKind::Drag(MouseButton::Right), x, y));
+        editor.mouse(mouse(MouseEventKind::Up(MouseButton::Right), x, y));
+        let dibujo = editor.escena.rasterizar();
+        assert_eq!(dibujo.celda(0, 0).glifo, 'B');
+        assert!((1..4).all(|i| dibujo.celda(i, 0).glifo == ' '));
+    }
 
     #[test]
     fn el_panel_de_la_cabeza_colorea_el_vello_y_el_pelo_superpuesto() {
@@ -2034,6 +2452,82 @@ mod pruebas {
             );
             editor.tecla(KeyCode::Esc);
         }
+    }
+
+    #[test]
+    fn el_dialogo_del_actor_propone_el_original_y_confirma_antes_de_escribir() {
+        let carpeta =
+            std::env::temp_dir().join(format!("editor-dialogo-actor-{}", std::process::id()));
+        std::fs::create_dir_all(&carpeta).unwrap();
+        let ruta = carpeta.join("principe_perdido.ron");
+        let original = include_str!("../../../content/base/actors/principe_perdido.ron");
+        std::fs::write(&ruta, original).unwrap();
+        let mut editor = Editor::abrir(ruta.clone()).unwrap();
+        assert_eq!(editor.escena.objetos[0].nombre(), "Retrato de actor");
+        editor
+            .escena
+            .pintar_glifo_lienzo(0, 0, '@', Tinta::default());
+
+        editor.tecla_terminal(KeyEvent::new(KeyCode::Char('e'), KeyModifiers::CONTROL));
+        editor.tecla(KeyCode::Enter);
+        assert_eq!(std::fs::read_to_string(&ruta).unwrap(), original);
+        assert!(editor.estado.contains("confirma"));
+        editor.tecla(KeyCode::Esc);
+        std::fs::remove_dir_all(carpeta).unwrap();
+    }
+
+    #[test]
+    fn los_pinceles_navegan_el_panel_y_distinguen_el_gotero_de_exportar() {
+        use crossterm::event::{KeyModifiers, MouseEvent};
+
+        let mut editor = Editor::vacio().unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(112, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let clic = |column, row| MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        editor.mouse(clic(2, 4));
+        assert!(editor.retocando_caracter());
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let cursor = editor.cursor;
+        editor.tecla(KeyCode::Right);
+        assert_eq!(editor.selector_caracter.elegido(), Some(' '));
+        editor.tecla(KeyCode::Char('d'));
+        assert_eq!(editor.selector_caracter.elegido(), Some('▀'));
+        editor.tecla(KeyCode::Char('s'));
+        assert_ne!(editor.selector_caracter.elegido(), Some('▀'));
+        editor.tecla(KeyCode::Up);
+        assert_eq!(editor.selector_caracter.elegido(), Some('▀'));
+        assert_eq!(editor.cursor, cursor);
+
+        editor.tecla(KeyCode::Char('r'));
+        assert!(editor.color_caracter.tinta().sin_fondo);
+        assert!(!editor.selector_caracter.usa_color());
+        editor.tecla(KeyCode::Char('e'));
+        assert!(editor.selector_caracter.usa_color());
+        assert!(editor.color_caracter.esperando_muestra());
+        editor.tecla(KeyCode::Esc);
+        assert!(!editor.color_caracter.esperando_muestra());
+
+        editor.tecla(KeyCode::Char('2'));
+        editor.tecla(KeyCode::Right);
+        assert!(editor.paleta_retoque.tinta().frente.is_some());
+        assert_eq!(editor.cursor, cursor);
+        editor.tecla(KeyCode::Char('r'));
+        assert!(editor.paleta_retoque.tinta().sin_fondo);
+        editor.tecla(KeyCode::F(3));
+        assert!(!editor.pinceles.abierto);
+        editor.tecla_terminal(KeyEvent::new(KeyCode::Char('e'), KeyModifiers::CONTROL));
+        assert!(
+            editor
+                .archivo
+                .as_ref()
+                .is_some_and(|d| d.operacion == Operacion::Exportar)
+        );
+        assert!(!editor.paleta_retoque.esperando_muestra());
     }
 
     #[test]
@@ -3065,7 +3559,7 @@ mod pruebas {
         assert_eq!(dibujo.celda(9, 4).glifo, ' ');
         assert_eq!(dibujo.celda(9, 5).glifo, '▄');
         assert_eq!(dibujo.celda(10, 12).glifo, '▒');
-        editor.variar_control(Control::Forma, -4);
+        editor.variar_control(Control::Forma, -5);
         let barba = editor.escena.objetos[0].limites();
         assert_eq!((barba.ancho, barba.alto), (10, 9));
         editor.tecla(KeyCode::Char('t'));
@@ -3074,6 +3568,30 @@ mod pruebas {
         editor.tecla(KeyCode::Char('t'));
         let barba_cobriza = editor.escena.objetos[0].limites();
         assert_eq!((barba_cobriza.ancho, barba_cobriza.alto), (13, 9));
+        editor.tecla(KeyCode::Char('t'));
+        let melena = editor.escena.objetos[0].limites();
+        assert_eq!((melena.ancho, melena.alto), (13, 9));
+    }
+    #[test]
+    fn los_ogros_conservan_los_colmillos_con_el_ojo_editable() {
+        let mut escena = Escena::nueva(24, 14, Destino::Retrato).unwrap();
+        for (forma, nombre, colmillo_x) in [(4, "Ogro gris", 10), (5, "Ogro rojizo", 9)] {
+            let Objeto::Retrato(mut cabeza) = escena.pincel_retrato(Pincel::Cabeza) else {
+                unreachable!()
+            };
+            cabeza.variar_forma(forma);
+            assert_eq!(cabeza.nombre_forma(), nombre);
+            assert_eq!(cabeza.coordenada_nariz(), None);
+            let (ojo_x, ojo_y) = cabeza.posicion_ojo(24).unwrap();
+            let colmillo = (cabeza.x + colmillo_x, (cabeza.y + 4) as u16);
+            escena.objetos = vec![Objeto::Retrato(cabeza)];
+            let dibujo = escena.rasterizar();
+            assert_eq!(dibujo.celda(ojo_x + 1, ojo_y as u16).glifo, 'o');
+            assert_eq!(
+                dibujo.celda(colmillo.0, colmillo.1).estilo.frente,
+                color::Rgb(230, 217, 175)
+            );
+        }
     }
     #[test]
     fn la_quijada_de_mujer_termina_en_medio_bloque() {
@@ -3268,4 +3786,34 @@ mod pruebas {
         let l = editor.escena.objetos[0].limites();
         assert_eq!((l.x, l.y), (5, 3));
     }
+}
+#[test]
+fn una_forma_ansi_vacia_admite_glifos_y_colores_en_cualquier_celda() {
+    let mut escena = Editor::escena_ansi(ansi::Arte::vacio(4, 3)).unwrap();
+    let objeto = &mut escena.objetos[0];
+    let celdas = objeto.celdas_dibujadas(4, 3);
+    let frente = Rgb(41, 129, 194);
+    let fondo = Rgb(9, 50, 61);
+    RetoqueTrazo::Glifo(
+        '▄',
+        Tinta {
+            frente: Some(frente),
+            fondo: Some(fondo),
+            sin_fondo: false,
+            ..Tinta::default()
+        },
+    )
+    .aplicar(objeto, &celdas, 3, 2);
+    let lienzo = escena.rasterizar();
+    let ruta = std::env::temp_dir().join(format!("editor-forma-{}.ansi", std::process::id()));
+    ansi::escribir(&ruta, &lienzo, escena.alto).unwrap();
+    let abierta = Editor::leer_escena(&ruta).unwrap();
+    std::fs::remove_file(ruta).unwrap();
+    let dibujo = abierta.rasterizar();
+    let celda = dibujo.celda(3, 2);
+    assert_eq!((abierta.ancho, abierta.alto), (4, 3));
+    assert_eq!(celda.glifo, '▄');
+    assert_eq!(celda.estilo.frente, frente);
+    assert_eq!(celda.estilo.fondo, Some(fondo));
+    assert_eq!(dibujo.celda(2, 2).estilo.fondo, None);
 }

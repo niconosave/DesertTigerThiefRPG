@@ -25,6 +25,7 @@ pub use contenido::{
     ErrorClaveTipoTile, ErrorContenido, EstiloCeldaRetrato, GraficoRetrato,
     OrigenDiagnosticoContenido, ParpadeoRetrato, PosicionDiagnosticoContenido, PosicionRetrato,
     RetratoActor, RostroRetrato, TipoElementoContenido, cargar_contenido, cargar_retrato,
+    validar_documento_actor,
 };
 pub use desert_tiger_core::acciones::{
     ClaveEscena, RechazoAccion, RegistroProyecto, RolPresentacion,

@@ -125,6 +125,7 @@ pub enum ColorRetrato {
     MagentaClaro,
     CianClaro,
     Blanco,
+    Rgb(u8, u8, u8),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1264,6 +1265,31 @@ pub fn cargar_retrato(ruta: &Path) -> Result<RetratoActor, ErrorContenido> {
     })?;
     let dto = deserializar_ron(&texto, ruta, TipoElementoContenido::Actor, Some(clave))?;
     validar_retrato(dto, ruta, clave)
+}
+
+/// Valida un documento de actor sin resolver sus referencias contra un mundo.
+pub fn validar_documento_actor(texto: &str, ruta: &Path) -> Result<(), ErrorContenido> {
+    let tipo = TipoElementoContenido::Actor;
+    let dto: ActorDto = deserializar_ron(texto, ruta, tipo, None)?;
+    let error = |detalle| {
+        error_archivo(
+            ruta,
+            tipo,
+            Some(&dto.clave),
+            ClaseDiagnosticoContenido::ValorInvalido,
+            None,
+            detalle,
+        )
+    };
+    validar_clave_externa(&dto.clave).map_err(&error)?;
+    validar_texto_presentacion(&dto.nombre, false, true)
+        .map_err(|detalle| error(format!("nombre: {detalle}")))?;
+    validar_texto_presentacion(&dto.biografia, true, false)
+        .map_err(|detalle| error(format!("biografia: {detalle}")))?;
+    if let Some(retrato) = dto.retrato {
+        validar_retrato(retrato, ruta, &dto.clave)?;
+    }
+    Ok(())
 }
 
 pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido> {
@@ -2583,7 +2609,11 @@ fn validar_paleta_grafico(
 ) -> Result<BTreeMap<char, EstiloCeldaRetrato>, ErrorContenido> {
     let mut paleta = BTreeMap::new();
     for (codigo, estilo) in dto.0 {
-        if !codigo.is_ascii_graphic() || matches!(codigo, '\'' | '"' | '\\') {
+        if codigo.is_whitespace()
+            || codigo.is_control()
+            || codigo.width() != Some(1)
+            || matches!(codigo, '\'' | '"' | '\\')
+        {
             return Err(error(format!(
                 "clave de paleta de retrato no admitida: {}",
                 codigo.escape_default()
@@ -2821,7 +2851,14 @@ fn color_retrato(texto: &str) -> Option<ColorRetrato> {
         "magentaClaro" => Some(ColorRetrato::MagentaClaro),
         "cianClaro" => Some(ColorRetrato::CianClaro),
         "blanco" => Some(ColorRetrato::Blanco),
-        _ => None,
+        _ => {
+            let hex = texto.strip_prefix('#')?;
+            if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return None;
+            }
+            let rgb = u32::from_str_radix(hex, 16).ok()?;
+            Some(ColorRetrato::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8))
+        }
     }
 }
 

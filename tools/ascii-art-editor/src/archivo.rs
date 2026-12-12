@@ -18,14 +18,16 @@ pub enum Operacion {
     Abrir,
     Guardar,
     Exportar,
+    ExportarActor,
 }
 
 impl Operacion {
     fn titulo(&self) -> &'static str {
         match self {
-            Self::Abrir => "Abrir proyecto",
-            Self::Guardar => "Guardar proyecto",
+            Self::Abrir => "Abrir archivo",
+            Self::Guardar => "Guardar archivo",
             Self::Exportar => "Exportar dibujo",
+            Self::ExportarActor => "Exportar retrato a actor RON",
         }
     }
 }
@@ -41,6 +43,7 @@ pub struct DialogoArchivo {
     editando: bool,
     reemplazar: bool,
     confirmar: Option<PathBuf>,
+    vista_previa: Option<(PathBuf, Option<crate::escena::Lienzo>)>,
 }
 
 impl DialogoArchivo {
@@ -76,6 +79,7 @@ impl DialogoArchivo {
             editando: operacion != Operacion::Abrir,
             reemplazar: true,
             confirmar: None,
+            vista_previa: None,
         };
         dialogo.entrar(carpeta)?;
         Ok(dialogo)
@@ -91,14 +95,15 @@ impl DialogoArchivo {
         if let Some(padre) = carpeta.parent() {
             carpetas.insert(0, padre.to_path_buf());
         }
-        if self.operacion == Operacion::Abrir {
+        {
             let mut archivos: Vec<_> = fs::read_dir(&carpeta)?
                 .filter_map(Result::ok)
                 .map(|e| e.path())
                 .filter(|p| {
                     p.is_file()
-                        && p.extension()
-                            .is_some_and(|ext| ext.eq_ignore_ascii_case("ron"))
+                        && (crate::actor_ron::es_ron(p)
+                            || self.operacion != Operacion::ExportarActor
+                                && crate::ansi::es_ansi(p))
                 })
                 .collect();
             archivos.sort();
@@ -219,7 +224,7 @@ impl DialogoArchivo {
             self.cursor = self.nombre.len();
             self.editando = true;
             self.reemplazar = false;
-            Ok(Some(ruta))
+            Ok((self.operacion == Operacion::Abrir).then_some(ruta))
         }
     }
 
@@ -234,7 +239,7 @@ impl DialogoArchivo {
 
     fn area(pantalla: Rect) -> Rect {
         let ancho = pantalla.width.min(76);
-        let alto = pantalla.height.min(20);
+        let alto = pantalla.height.min(26);
         Rect::new(
             pantalla.x + (pantalla.width - ancho) / 2,
             pantalla.y + (pantalla.height - alto) / 2,
@@ -304,13 +309,79 @@ impl DialogoArchivo {
             }
             MouseEventKind::Down(MouseButton::Left) if (2..area.height - 4).contains(&fila) => {
                 let i = self.inicio(usize::from(area.height - 6)) + usize::from(fila - 2);
-                self.elegir_entrada(i)
+                if Self::panel_previo(area).contains(Position::new(evento.column, evento.row)) {
+                    return Ok(None);
+                }
+                if let Some(ruta) = self.entradas.get(i)
+                    && ruta.is_file()
+                {
+                    self.seleccion = i;
+                    self.editando = false;
+                    self.confirmar = None;
+                    Ok(None)
+                } else {
+                    self.elegir_entrada(i)
+                }
             }
             _ => Ok(None),
         }
     }
 
-    pub fn dibujar(&self, f: &mut Frame<'_>, estado: &str) {
+    fn panel_previo(area: Rect) -> Rect {
+        if area.width < 52 || area.height < 10 {
+            return Rect::ZERO;
+        }
+        let ancho = area.width / 2;
+        Rect::new(area.right() - ancho - 1, area.y + 2, ancho, area.height - 6)
+    }
+
+    fn dibujar_previo(&mut self, f: &mut Frame<'_>, panel: Rect) {
+        if panel.is_empty() {
+            return;
+        }
+        let ruta = if self.editando {
+            let nombre: String = self.nombre.iter().collect();
+            let mut ruta = self.carpeta.join(nombre.trim());
+            if ruta.extension().is_none() {
+                ruta.set_extension(self.extension);
+            }
+            Some(ruta)
+        } else {
+            self.entradas.get(self.seleccion).cloned()
+        };
+        let ruta = ruta
+            .filter(|p| (crate::ansi::es_ansi(p) || crate::actor_ron::es_ron(p)) && p.is_file());
+        if self.vista_previa.as_ref().map(|(p, _)| p) != ruta.as_ref() {
+            self.vista_previa = ruta.map(|p| {
+                let lienzo = crate::Editor::leer_escena(&p).ok().map(|e| e.rasterizar());
+                (p, lienzo)
+            });
+        }
+        let marco = Block::default()
+            .borders(Borders::ALL)
+            .title(" Vista previa ");
+        let interior = marco.inner(panel);
+        f.render_widget(marco, panel);
+        if let Some((_, Some(lienzo))) = &self.vista_previa {
+            let ancho = lienzo.ancho().min(interior.width);
+            let alto = lienzo.alto().min(interior.height);
+            let x0 = interior.x + (interior.width - ancho) / 2;
+            let y0 = interior.y + (interior.height - alto) / 2;
+            for y in 0..alto {
+                for x in 0..ancho {
+                    let celda = lienzo.celda(x, y);
+                    f.buffer_mut()[(x0 + x, y0 + y)]
+                        .set_char(celda.glifo)
+                        .set_fg(celda.estilo.frente_terminal())
+                        .set_bg(celda.estilo.fondo_terminal());
+                }
+            }
+        } else {
+            f.render_widget(Paragraph::new("Sin vista previa"), interior);
+        }
+    }
+
+    pub fn dibujar(&mut self, f: &mut Frame<'_>, estado: &str) {
         let area = Self::area(f.area());
         f.render_widget(Clear, area);
         f.render_widget(
@@ -325,6 +396,7 @@ impl DialogoArchivo {
         let fila = |y| Rect::new(area.x + 1, area.y + y, area.width - 2, 1);
         let activo = Style::default().fg(Color::Black).bg(Color::LightBlue);
         f.render_widget(Paragraph::new(self.carpeta.display().to_string()), fila(1));
+        let panel = Self::panel_previo(area);
         let visibles = usize::from(area.height - 6);
         for (i, p) in self
             .entradas
@@ -346,9 +418,16 @@ impl DialogoArchivo {
             f.render_widget(
                 Paragraph::new(format!("{nombre}{}", if p.is_dir() { "/" } else { "" }))
                     .style(estilo),
-                fila(2 + (i - self.inicio(visibles)) as u16),
+                {
+                    let mut linea = fila(2 + (i - self.inicio(visibles)) as u16);
+                    if !panel.is_empty() {
+                        linea.width = panel.x - linea.x;
+                    }
+                    linea
+                },
             );
         }
+        self.dibujar_previo(f, panel);
         let campo = Self::campo_nombre(area);
         let (inicio, columnas) = self.vista_nombre(campo);
         let nombre: String = self.nombre[inicio..].iter().collect();
@@ -403,6 +482,29 @@ pub fn recordar_carpeta(carpeta: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn muestra_colores_del_archivo_al_abrir_y_guardar() {
+        let carpeta = std::env::temp_dir().join(format!("editor-previo-{}", std::process::id()));
+        fs::create_dir_all(&carpeta).unwrap();
+        let archivo = carpeta.join("muestra.ansi");
+        fs::write(&archivo, "\x1b[38;2;10;20;30;48;2;40;50;60m█\n").unwrap();
+        for operacion in [Operacion::Abrir, Operacion::Guardar] {
+            let mut dialogo = DialogoArchivo::abrir(operacion, &archivo, None, "ansi").unwrap();
+            if operacion == Operacion::Abrir {
+                dialogo.tecla(KeyCode::Down).unwrap();
+            }
+            let mut terminal =
+                ratatui::Terminal::new(ratatui::backend::TestBackend::new(90, 28)).unwrap();
+            terminal.draw(|f| dialogo.dibujar(f, "")).unwrap();
+            assert!(terminal.backend().buffer().content.iter().any(|celda| {
+                celda.symbol() == "█"
+                    && celda.fg == Color::Rgb(10, 20, 30)
+                    && celda.bg == Color::Rgb(40, 50, 60)
+            }));
+        }
+        fs::remove_dir_all(carpeta).unwrap();
+    }
 
     #[test]
     fn edita_con_cursor_y_completa_la_extension() {

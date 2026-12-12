@@ -67,6 +67,37 @@ impl SelectorCaracter {
         self.pestana == Pestana::Color
     }
 
+    pub fn abrir_color(&mut self) {
+        self.pestana = Pestana::Color;
+    }
+
+    pub fn mover_seleccion(&mut self, area: Rect, dx: i16, dy: i16) {
+        let (columnas, filas) = Self::dimensiones(area);
+        let caracteres = self.caracteres();
+        if caracteres.is_empty() || filas == 0 {
+            return;
+        }
+        let indice = self
+            .elegido
+            .and_then(|c| caracteres.iter().position(|&otro| otro == c));
+        let fila = indice.map_or(self.inicio, |i| i / columnas);
+        let columna = indice.map_or(0, |i| i % columnas);
+        let ultima = (caracteres.len() - 1) / columnas;
+        let fila = if indice.is_some() {
+            fila.saturating_add_signed(dy as isize).min(ultima)
+        } else {
+            fila.min(ultima)
+        };
+        let columna = if indice.is_some() {
+            columna.saturating_add_signed(dx as isize).min(columnas - 1)
+        } else {
+            columna
+        };
+        let nuevo = (fila * columnas + columna).min(caracteres.len() - 1);
+        self.elegido = Some(caracteres[nuevo]);
+        self.inicio = self.inicio.min(fila).max(fila.saturating_sub(filas - 1));
+    }
+
     pub fn elegido(&self) -> Option<char> {
         self.elegido
     }

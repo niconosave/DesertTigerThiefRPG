@@ -62,6 +62,7 @@ name = "ascii-art-editor"
 version = "0.1.0"
 dependencies = [
  "crossterm",
+ "desert-tiger-app",
  "flate2",
  "ratatui",
  "ron",

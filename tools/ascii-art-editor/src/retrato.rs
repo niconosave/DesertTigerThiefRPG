@@ -1,5 +1,6 @@
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::ansi::Arte;
 use crate::color::{Estilo, Rgb};
 use crate::escena::{Caracteres, Celda, Lienzo, MAX_LADO, Retoques, Sombras, celda_original};
 
@@ -18,6 +19,8 @@ pub enum Pincel {
 const FORMA_TIGRE: u8 = 1;
 const ROSTRO_MUJER: u8 = 2;
 const ROSTRO_ZAHRIM: u8 = 3;
+const ROSTRO_OGRO_GRIS: u8 = 4;
+const ROSTRO_OGRO_ROJIZO: u8 = 5;
 const BUSTO_MUJER: u8 = 1;
 const BUSTO_MALLA: u8 = 2;
 const BIGOTE_SUPERIOR: u8 = 3;
@@ -33,6 +36,7 @@ const BUSTO_CUELLO_ALTO: u8 = 10;
 const BUSTO_ARMADURA_LAMINAR: u8 = 11;
 const BUSTO_CORAZA_ESCAMAS: u8 = 12;
 const BUSTO_MANTO_ROJO: u8 = 13;
+const BUSTO_OGRO: u8 = 14;
 const ANCHO_BUSTO_ZAHRIM: u16 = 20;
 const PELO_CORTO_SUELTO: u8 = 0;
 const SOMBRERO_TURBANTE: u8 = 0;
@@ -60,6 +64,7 @@ const PELO_ONDAS_DORADAS: u8 = 7;
 const PELO_BARBA_GRIS: u8 = 8;
 const PELO_CRESTA_COBRIZA: u8 = 9;
 const PELO_BARBA_COBRIZA: u8 = 10;
+const PELO_MELENA_OGRO: u8 = 11;
 const ANCHO_TIGRE: u16 = 13;
 const ANCHO_CABEZA: u16 = 12;
 const ANCHO_PELO: u16 = 13;
@@ -166,6 +171,13 @@ const BARBA_COBRIZA: RecorteTocado = RecorteTocado {
     margen_y: 3,
     ancho: 13,
     alto: 9,
+};
+const MELENA_OGRO: RecorteTocado = RecorteTocado {
+    alto_referencia: ALTO_PELO,
+    margen_x: 0,
+    margen_y: 0,
+    ancho: ANCHO_PELO,
+    alto: ALTO_PELO,
 };
 const CORONA: RecorteTocado = RecorteTocado {
     alto_referencia: ALTO_PELO,
@@ -311,6 +323,12 @@ pub struct PiezaRetrato {
     pub alto: u16,
     #[serde(deserialize_with = "leer_variante")]
     variante: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    forma_archivo: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    arte_importado: Option<Arte>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    retrato_actor: bool,
     #[serde(default, skip_serializing_if = "sin_cofia")]
     pub cofia: bool,
     #[serde(default, skip_serializing_if = "nariz_por_defecto")]
@@ -338,6 +356,8 @@ pub struct PiezaRetrato {
     pub color: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color_personalizado: Option<Rgb>,
+    #[serde(default)]
+    pub colores_terminal: [Option<crate::color::ColorTerminal>; 4],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color_cuello: Option<Rgb>,
     #[serde(default, skip_serializing_if = "Retoques::is_empty")]
@@ -367,6 +387,9 @@ impl PiezaRetrato {
             ancho: escalar(ancho, ancho_guia, 24).max(1),
             alto: escalar(alto, alto_guia, 14).max(1),
             variante: 0,
+            forma_archivo: None,
+            arte_importado: None,
+            retrato_actor: false,
             cofia: false,
             nariz: Nariz::default(),
             ajuste_nariz: (0, 0),
@@ -381,6 +404,7 @@ impl PiezaRetrato {
             color_barba: None,
             color: false,
             color_personalizado: None,
+            colores_terminal: [None; 4],
             color_cuello: None,
             retoques: Retoques::new(),
             caracteres: Caracteres::new(),
@@ -394,15 +418,70 @@ impl PiezaRetrato {
 
     fn forma(&self) -> &Forma {
         let formas = self.pincel.formas();
-        &formas[usize::from(self.variante).min(formas.len() - 1)]
+        self.indice_forma().map_or(&formas[0], |i| &formas[i])
+    }
+
+    fn indice_forma(&self) -> Option<usize> {
+        let formas = self.pincel.formas();
+        if let Some(archivo) = &self.forma_archivo {
+            formas.iter().position(|forma| &forma.archivo == archivo)
+        } else {
+            let indice = usize::from(self.variante);
+            (indice < patrones::cantidad_builtin(self.pincel)).then_some(indice)
+        }
+    }
+
+    pub fn desde_ansi(arte: Arte, pincel: Pincel) -> Self {
+        let (ancho, alto) = arte.medidas();
+        let mut pieza = Self::nueva(pincel, ancho, alto);
+        (pieza.x, pieza.y, pieza.ancho, pieza.alto) = (0, 0, ancho, alto);
+        pieza.variante = u8::MAX;
+        pieza.arte_importado = Some(arte);
+        pieza
+    }
+
+    pub fn desde_retrato_actor(arte: Arte) -> Self {
+        let mut pieza = Self::desde_ansi(arte, Pincel::Cabeza);
+        pieza.retrato_actor = true;
+        pieza
     }
 
     pub fn nombre_forma(&self) -> &str {
-        self.forma().nombre
+        if self.retrato_actor {
+            "Retrato de actor"
+        } else if self.es_arte_importado() {
+            "Arte ANSI"
+        } else {
+            &self.forma().nombre
+        }
+    }
+
+    pub fn es_arte_importado(&self) -> bool {
+        self.arte_importado.is_some()
+    }
+
+    pub fn es_retrato_actor(&self) -> bool {
+        self.retrato_actor
+    }
+
+    pub fn tiene_rasgos_editables(&self) -> bool {
+        self.pincel == Pincel::Cabeza && self.variante != u8::MAX
     }
 
     pub fn es_tigre(&self) -> bool {
         self.pincel == Pincel::Cabeza && matches!(self.variante, FORMA_TIGRE | ROSTRO_ZAHRIM)
+    }
+
+    fn es_ogro(&self) -> bool {
+        self.pincel == Pincel::Cabeza
+            && matches!(self.variante, ROSTRO_OGRO_GRIS | ROSTRO_OGRO_ROJIZO)
+    }
+
+    pub fn admite_cofia(&self) -> bool {
+        self.pincel == Pincel::Cabeza
+            && self.variante != u8::MAX
+            && !self.es_tigre()
+            && !self.es_ogro()
     }
 
     fn recorte_tocado(&self) -> Option<RecorteTocado> {
@@ -430,6 +509,7 @@ impl PiezaRetrato {
             (Pincel::Pelo, PELO_BARBA_GRIS) => Some(BARBA_GRIS),
             (Pincel::Pelo, PELO_CRESTA_COBRIZA) => Some(CRESTA_COBRIZA),
             (Pincel::Pelo, PELO_BARBA_COBRIZA) => Some(BARBA_COBRIZA),
+            (Pincel::Pelo, PELO_MELENA_OGRO) => Some(MELENA_OGRO),
             (Pincel::Pelo, PELO_MUJER_CORTO) => Some(PELO_CORTO),
             (Pincel::Pelo, PELO_MUJER | PELO_RECOGIDO | PELO_MECHONES) => Some(PELO_LARGO),
             _ => None,
@@ -449,12 +529,41 @@ impl PiezaRetrato {
     }
 
     pub fn variar_forma(&mut self, pasos: i32) {
+        if self.arte_importado.is_some() {
+            return;
+        }
         let era_tigre = self.es_tigre();
         let base_del_sombrero = self.y + self.alto as i16;
         let recorte_anterior = self.recorte_tocado();
         let variante_anterior = self.variante;
-        self.variante =
-            (i32::from(self.variante) + pasos).rem_euclid(self.pincel.formas().len() as i32) as u8;
+        let formas = self.pincel.formas();
+        let anterior = self.indice_forma().unwrap_or_default();
+        let nueva = (anterior as i32 + pasos).rem_euclid(formas.len() as i32) as usize;
+        if nueva == anterior {
+            return;
+        }
+        if nueva < patrones::cantidad_builtin(self.pincel) {
+            self.variante = nueva as u8;
+            self.forma_archivo = None;
+        } else {
+            self.variante = u8::MAX;
+            self.forma_archivo = Some(formas[nueva].archivo.clone());
+        }
+        if self.forma_archivo.is_some() || variante_anterior == u8::MAX {
+            let anterior = &formas[anterior];
+            let (ancho, alto) = self.medidas_forma();
+            self.cambiar_medida_nativa(
+                (
+                    anterior.glifos[0].chars().count() as u16,
+                    anterior.glifos.len() as u16,
+                ),
+                (ancho, alto),
+            );
+            if self.pincel == Pincel::Sombrero {
+                self.y = base_del_sombrero - self.alto as i16;
+            }
+            return;
+        }
         match (era_tigre, self.es_tigre()) {
             (false, true) => self.ajustar_al_tigre(),
             (true, false) => {
@@ -597,7 +706,7 @@ impl PiezaRetrato {
 
     fn tipo_nariz(&self) -> Nariz {
         match self.nariz {
-            Nariz::PorDefecto if self.pincel == Pincel::Cabeza && !self.es_tigre() => Nariz::Recta,
+            Nariz::PorDefecto if self.admite_cofia() => Nariz::Recta,
             Nariz::PorDefecto => Nariz::SinDibujo,
             tipo => tipo,
         }
@@ -700,6 +809,8 @@ impl PiezaRetrato {
     fn ancla_ojo(&self) -> (u16, u16) {
         let (ancho, alto, fila) = if self.es_tigre() {
             (ANCHO_TIGRE, ALTO_TIGRE, 2)
+        } else if self.es_ogro() {
+            (ANCHO_CABEZA, 7, 3)
         } else {
             (ANCHO_CABEZA, 7, 4)
         };
@@ -720,7 +831,7 @@ impl PiezaRetrato {
     }
 
     pub fn posicion_ojo(&self, ancho_lienzo: u16) -> Option<(u16, i16)> {
-        if self.pincel != Pincel::Cabeza {
+        if !self.tiene_rasgos_editables() {
             return None;
         }
         let (base_x, base_y) = self.ancla_ojo();
@@ -754,7 +865,9 @@ impl PiezaRetrato {
     }
 
     pub fn forma_valida(&self) -> bool {
-        usize::from(self.variante) < self.pincel.formas().len()
+        self.arte_importado
+            .as_ref()
+            .map_or_else(|| self.indice_forma().is_some(), Arte::valido)
             && NARIZ_X.contains(&self.ajuste_nariz.0)
             && NARIZ_Y.contains(&self.ajuste_nariz.1)
             && self.desplazamiento_ojo.0.unsigned_abs() < MAX_LADO
@@ -767,6 +880,12 @@ impl PiezaRetrato {
     }
 
     pub fn medidas_forma(&self) -> (u16, u16) {
+        if let Some(arte) = &self.arte_importado {
+            return arte.medidas();
+        }
+        if let Some(arte) = &self.forma().arte {
+            return arte.medidas();
+        }
         let ancho = match self.pincel {
             Pincel::Busto if self.variante == BUSTO_ZAHRIM => ANCHO_BUSTO_ZAHRIM,
             Pincel::Busto => 18,
@@ -794,12 +913,15 @@ impl PiezaRetrato {
     }
 
     fn glifo_de_forma(&self, x: usize, y: usize) -> Option<char> {
+        if let Some(arte) = &self.arte_importado {
+            return arte.filas.get(y)?.get(x).map(|&(glifo, _)| glifo);
+        }
         let forma = self.forma();
         if y >= forma.glifos.len() {
             return None;
         }
         let glifo = forma.glifos[y].chars().nth(x)?;
-        if self.pincel == Pincel::Cabeza && !self.es_tigre() {
+        if self.admite_cofia() {
             if self.cofia {
                 if Self::cubre_cofia(x, y) {
                     return Some(if y == 1 && matches!(x, 3 | 9) {
@@ -826,7 +948,12 @@ impl PiezaRetrato {
                 }
             }
         }
-        (glifo != ' ').then_some(glifo)
+        (glifo != ' '
+            || forma
+                .arte
+                .as_ref()
+                .is_some_and(|arte| arte.filas[y][x].1.fondo.is_some()))
+        .then_some(glifo)
     }
 
     fn cubre_cofia(x: usize, y: usize) -> bool {
@@ -840,89 +967,142 @@ impl PiezaRetrato {
 
     pub fn color_base(&self) -> Rgb {
         self.color_personalizado
-            .unwrap_or(match (self.pincel, self.color) {
-                (Pincel::Busto, _) if self.variante == BUSTO_BANDA_ROJA => Rgb(91, 95, 151),
-                (Pincel::Busto, _) if self.variante == BUSTO_CAPA_AZUL => Rgb(53, 68, 119),
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CAPUCHA_AZUL => Rgb(53, 68, 119),
-                (Pincel::Busto, _) if self.variante == BUSTO_MANTO_MARFIL => Rgb(237, 224, 192),
-                (Pincel::Busto, _) if self.variante == BUSTO_CUELLO_ALTO => Rgb(54, 108, 132),
-                (Pincel::Busto, _) if self.variante == BUSTO_ARMADURA_LAMINAR => Rgb(116, 112, 112),
-                (Pincel::Busto, _) if self.variante == BUSTO_CORAZA_ESCAMAS => Rgb(133, 151, 155),
-                (Pincel::Busto, _) if self.variante == BUSTO_MANTO_ROJO => Rgb(151, 43, 34),
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_TURBANTE => {
-                    Rgb(221, 209, 176)
-                }
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_CONICO => Rgb(91, 98, 109),
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_PENACHO_BLANCO => {
-                    Rgb(111, 129, 137)
-                }
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_LAMINAR => {
-                    Rgb(116, 112, 112)
-                }
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_CRESTA => {
-                    Rgb(146, 172, 181)
-                }
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_PUNTIAGUDO => Rgb(244, 199, 57),
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_ALADO => Rgb(66, 67, 66),
-                (Pincel::Pelo, _) if self.variante == PELO_BARBA_GRIS => Rgb(138, 133, 121),
-                (Pincel::Pelo, _) if self.variante == PELO_CRESTA_COBRIZA => Rgb(205, 150, 102),
-                (Pincel::Pelo, _) if self.variante == PELO_BARBA_COBRIZA => Rgb(184, 110, 71),
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_CAPUCHA_MARFIL => {
-                    Rgb(237, 224, 192)
-                }
-                (Pincel::Pelo, _) if self.variante == PELO_ONDAS_DORADAS => Rgb(213, 151, 66),
-                (Pincel::Pelo, _) if self.variante == PELO_COLETA_RUBIA => Rgb(250, 235, 183),
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_ARO_ABIERTO => Rgb(239, 188, 61),
-                (Pincel::Busto, _) if self.variante == BUSTO_ROSA => Rgb(213, 46, 99),
-                (Pincel::Pelo, _) if self.variante == PELO_TRENZAS => Rgb(20, 15, 28),
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_AROS => Rgb(238, 180, 43),
-                (Pincel::Busto, _) if self.variante == BUSTO_AZUL => Rgb(20, 47, 93),
-                (Pincel::Sombrero, _) if self.variante == SOMBRERO_AZUL => Rgb(20, 47, 93),
-                (Pincel::Pelo, _) if self.variante == PELO_MECHONES => Rgb(24, 23, 32),
-                (Pincel::Busto, false) if self.variante == BUSTO_PIEL => Rgb(97, 57, 41),
-                (Pincel::Busto, true) if self.variante == BUSTO_PIEL => Rgb(67, 59, 73),
-                (Pincel::Pelo, false) if self.variante == PELO_RECOGIDO => Rgb(104, 61, 43),
-                (Pincel::Pelo, true) if self.variante == PELO_RECOGIDO => Rgb(63, 49, 49),
-                (Pincel::Sombrero, false) if self.variante == SOMBRERO_PENACHO => Rgb(172, 37, 51),
-                (Pincel::Sombrero, true) if self.variante == SOMBRERO_PENACHO => Rgb(112, 55, 133),
-                (Pincel::Busto, false) if self.variante == BUSTO_ZAHRIM => Rgb(157, 45, 44),
-                (Pincel::Busto, true) if self.variante == BUSTO_ZAHRIM => Rgb(108, 59, 96),
-                (Pincel::Busto, false) if self.variante == BUSTO_MUJER => Rgb(48, 110, 115),
-                (Pincel::Busto, false) => Rgb(50, 82, 132),
-                (Pincel::Busto, true) => Rgb(103, 64, 76),
-                (Pincel::Cabeza, false) if self.es_tigre() => Rgb(200, 153, 59),
-                (Pincel::Cabeza, true) if self.es_tigre() => Rgb(179, 162, 132),
-                (Pincel::Cabeza, false) => Rgb(187, 128, 97),
-                (Pincel::Cabeza, true) => Rgb(146, 91, 66),
-                (Pincel::Ojos, false) => Rgb(90, 217, 223),
-                (Pincel::Ojos, true) => Rgb(224, 190, 107),
-                (Pincel::Pelo, false) if self.es_pelo_de_mujer() => Rgb(37, 31, 37),
-                (Pincel::Sombrero, false) if self.variante == SOMBRERO_TURBANTE => {
-                    Rgb(233, 229, 218)
-                }
-                (Pincel::Pelo | Pincel::Sombrero, false) => Rgb(217, 173, 77),
-                (Pincel::Pelo | Pincel::Sombrero, true) => Rgb(163, 141, 120),
-            })
+            .unwrap_or_else(|| self.color_base_original())
+    }
+
+    fn color_base_original(&self) -> Rgb {
+        if self.variante == u8::MAX
+            && let Some(color) = self
+                .arte_importado
+                .as_ref()
+                .or(self.forma().arte.as_ref())
+                .and_then(|arte| {
+                    arte.filas.iter().flatten().find_map(|&(c, estilo)| {
+                        (c != ' ' && estilo.frente != Rgb::NEGRO).then_some(estilo.frente)
+                    })
+                })
+        {
+            return color;
+        }
+        match (self.pincel, self.color) {
+            (Pincel::Busto, _) if self.variante == BUSTO_BANDA_ROJA => Rgb(91, 95, 151),
+            (Pincel::Busto, _) if self.variante == BUSTO_CAPA_AZUL => Rgb(53, 68, 119),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_CAPUCHA_AZUL => Rgb(53, 68, 119),
+            (Pincel::Busto, _) if self.variante == BUSTO_MANTO_MARFIL => Rgb(237, 224, 192),
+            (Pincel::Busto, _) if self.variante == BUSTO_CUELLO_ALTO => Rgb(54, 108, 132),
+            (Pincel::Busto, _) if self.variante == BUSTO_ARMADURA_LAMINAR => Rgb(116, 112, 112),
+            (Pincel::Busto, _) if self.variante == BUSTO_CORAZA_ESCAMAS => Rgb(133, 151, 155),
+            (Pincel::Busto, _) if self.variante == BUSTO_MANTO_ROJO => Rgb(151, 43, 34),
+            (Pincel::Busto, _) if self.variante == BUSTO_OGRO => Rgb(84, 66, 49),
+            (Pincel::Cabeza, _) if self.variante == ROSTRO_OGRO_GRIS => Rgb(136, 143, 118),
+            (Pincel::Cabeza, _) if self.variante == ROSTRO_OGRO_ROJIZO => Rgb(176, 112, 75),
+            (Pincel::Pelo, _) if self.variante == PELO_MELENA_OGRO => Rgb(71, 61, 60),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_TURBANTE => Rgb(221, 209, 176),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_CONICO => Rgb(91, 98, 109),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_PENACHO_BLANCO => Rgb(111, 129, 137),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_LAMINAR => Rgb(116, 112, 112),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_CRESTA => Rgb(146, 172, 181),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_PUNTIAGUDO => Rgb(244, 199, 57),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_CASCO_ALADO => Rgb(66, 67, 66),
+            (Pincel::Pelo, _) if self.variante == PELO_BARBA_GRIS => Rgb(138, 133, 121),
+            (Pincel::Pelo, _) if self.variante == PELO_CRESTA_COBRIZA => Rgb(205, 150, 102),
+            (Pincel::Pelo, _) if self.variante == PELO_BARBA_COBRIZA => Rgb(184, 110, 71),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_CAPUCHA_MARFIL => Rgb(237, 224, 192),
+            (Pincel::Pelo, _) if self.variante == PELO_ONDAS_DORADAS => Rgb(213, 151, 66),
+            (Pincel::Pelo, _) if self.variante == PELO_COLETA_RUBIA => Rgb(250, 235, 183),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_ARO_ABIERTO => Rgb(239, 188, 61),
+            (Pincel::Busto, _) if self.variante == BUSTO_ROSA => Rgb(213, 46, 99),
+            (Pincel::Pelo, _) if self.variante == PELO_TRENZAS => Rgb(20, 15, 28),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_AROS => Rgb(238, 180, 43),
+            (Pincel::Busto, _) if self.variante == BUSTO_AZUL => Rgb(20, 47, 93),
+            (Pincel::Sombrero, _) if self.variante == SOMBRERO_AZUL => Rgb(20, 47, 93),
+            (Pincel::Pelo, _) if self.variante == PELO_MECHONES => Rgb(24, 23, 32),
+            (Pincel::Busto, false) if self.variante == BUSTO_PIEL => Rgb(97, 57, 41),
+            (Pincel::Busto, true) if self.variante == BUSTO_PIEL => Rgb(67, 59, 73),
+            (Pincel::Pelo, false) if self.variante == PELO_RECOGIDO => Rgb(104, 61, 43),
+            (Pincel::Pelo, true) if self.variante == PELO_RECOGIDO => Rgb(63, 49, 49),
+            (Pincel::Sombrero, false) if self.variante == SOMBRERO_PENACHO => Rgb(172, 37, 51),
+            (Pincel::Sombrero, true) if self.variante == SOMBRERO_PENACHO => Rgb(112, 55, 133),
+            (Pincel::Busto, false) if self.variante == BUSTO_ZAHRIM => Rgb(157, 45, 44),
+            (Pincel::Busto, true) if self.variante == BUSTO_ZAHRIM => Rgb(108, 59, 96),
+            (Pincel::Busto, false) if self.variante == BUSTO_MUJER => Rgb(48, 110, 115),
+            (Pincel::Busto, false) => Rgb(50, 82, 132),
+            (Pincel::Busto, true) => Rgb(103, 64, 76),
+            (Pincel::Cabeza, false) if self.es_tigre() => Rgb(200, 153, 59),
+            (Pincel::Cabeza, true) if self.es_tigre() => Rgb(179, 162, 132),
+            (Pincel::Cabeza, false) => Rgb(187, 128, 97),
+            (Pincel::Cabeza, true) => Rgb(146, 91, 66),
+            (Pincel::Ojos, false) => Rgb(90, 217, 223),
+            (Pincel::Ojos, true) => Rgb(224, 190, 107),
+            (Pincel::Pelo, false) if self.es_pelo_de_mujer() => Rgb(37, 31, 37),
+            (Pincel::Sombrero, false) if self.variante == SOMBRERO_TURBANTE => Rgb(233, 229, 218),
+            (Pincel::Pelo | Pincel::Sombrero, false) => Rgb(217, 173, 77),
+            (Pincel::Pelo | Pincel::Sombrero, true) => Rgb(163, 141, 120),
+        }
     }
 
     pub fn color_del_cuello(&self) -> Rgb {
-        self.color_cuello.unwrap_or(
-            if self.pincel == Pincel::Busto && self.variante == BUSTO_ZAHRIM {
-                Rgb(200, 153, 59)
-            } else if self.pincel == Pincel::Busto && self.variante == BUSTO_ROSA {
-                Rgb(183, 101, 55)
-            } else if self.color {
-                Rgb(146, 91, 66)
+        self.color_cuello
+            .unwrap_or_else(|| self.color_cuello_original())
+    }
+
+    fn color_cuello_original(&self) -> Rgb {
+        if self.pincel == Pincel::Busto && self.variante == BUSTO_ZAHRIM {
+            Rgb(200, 153, 59)
+        } else if self.pincel == Pincel::Busto && self.variante == BUSTO_ROSA {
+            Rgb(183, 101, 55)
+        } else if self.pincel == Pincel::Busto && self.variante == BUSTO_OGRO {
+            Rgb(136, 143, 118)
+        } else if self.color {
+            Rgb(146, 91, 66)
+        } else {
+            Rgb(187, 128, 97)
+        }
+    }
+
+    fn teñir_ansi(&self, estilo: Estilo) -> Estilo {
+        if self.color_personalizado.is_none() && self.color_cuello.is_none() {
+            return estilo;
+        }
+        let ajuste = |color: Rgb, original: Rgb, nuevo: Rgb| {
+            let canal = |c: u8, a: u8, b: u8| {
+                (i16::from(c) + i16::from(b) - i16::from(a)).clamp(0, 255) as u8
+            };
+            Rgb(
+                canal(color.0, original.0, nuevo.0),
+                canal(color.1, original.1, nuevo.1),
+                canal(color.2, original.2, nuevo.2),
+            )
+        };
+        let color = |color| {
+            if color == Rgb::NEGRO {
+                color
+            } else if self.pincel == Pincel::Busto && color == self.color_cuello_original() {
+                self.color_del_cuello()
+            } else if let Some(nuevo) = self.color_personalizado {
+                ajuste(color, self.color_base_original(), nuevo)
             } else {
-                Rgb(187, 128, 97)
-            },
-        )
+                color
+            }
+        };
+        Estilo::nuevo(color(estilo.frente), estilo.fondo.map(color))
     }
 
     pub fn dibujar(&self, lienzo: &mut Lienzo) {
+        self.dibujar_forma(lienzo);
+        if self.tiene_rasgos_editables() {
+            self.dibujar_barba(lienzo);
+            self.dibujar_bigote(lienzo);
+            self.dibujar_nariz(lienzo, self.color_base());
+            self.dibujar_ojo(lienzo);
+        }
+    }
+
+    fn dibujar_forma(&self, lienzo: &mut Lienzo) {
         let base = self.color_base();
         let piel = self.color_del_cuello();
         let acento_ropa = base.complemento().luz(15);
+        let arte = self.arte_importado.as_ref().or(self.forma().arte.as_ref());
         for y in 0..self.alto {
             for x in 0..self.ancho {
                 let (columna, fila) = self.coordenadas_forma(x, y);
@@ -937,10 +1117,7 @@ impl PiezaRetrato {
                     .unwrap_or_default();
                 let frente = tonos.get(columna * 2).copied().unwrap_or(b' ');
                 let fondo = tonos.get(columna * 2 + 1).copied().unwrap_or(b' ');
-                let cofia = self.pincel == Pincel::Cabeza
-                    && !self.es_tigre()
-                    && self.cofia
-                    && Self::cubre_cofia(columna, fila);
+                let cofia = self.admite_cofia() && self.cofia && Self::cubre_cofia(columna, fila);
                 let cuello_de_malla = self.pincel == Pincel::Busto
                     && self.variante == BUSTO_MALLA
                     && matches!((frente, fondo), (b'9', b'7') | (b'1', b'8'));
@@ -964,8 +1141,12 @@ impl PiezaRetrato {
                     continue;
                 }
                 let mut estilo = match (self.pincel, glifo) {
-                    (Pincel::Cabeza, _) if !self.es_tigre() && self.cofia && fila == 3 => {
+                    (Pincel::Cabeza, _) if self.admite_cofia() && self.cofia && fila == 3 => {
                         Estilo::nuevo(base, (columna == 8).then(|| base.sombra(28)))
+                    }
+                    _ if let Some(arte) = arte => {
+                        let (_, estilo) = arte.filas[fila][columna];
+                        self.teñir_ansi(estilo)
                     }
                     (Pincel::Ojos, '█') => Estilo::nuevo(Rgb::NEGRO, Some(Rgb::NEGRO)),
                     (Pincel::Ojos, _) => Estilo::nuevo(base, Some(Rgb::NEGRO)),
@@ -1011,14 +1192,26 @@ impl PiezaRetrato {
                 if (mandibula || sombra_del_cuello) && matches!(glifo, '▀' | '▄') {
                     estilo.fondo = lienzo.fondo_medio_bloque(x, y, glifo);
                 }
-                lienzo.poner(x, y, Celda { glifo, estilo });
+                let referencia = |color| {
+                    if self.pincel == Pincel::Busto
+                        && color == self.color_del_cuello()
+                        && self.colores_terminal[1].is_some()
+                    {
+                        self.colores_terminal[1]
+                    } else if color == base {
+                        self.colores_terminal[0]
+                    } else {
+                        None
+                    }
+                };
+                estilo.terminal_frente = referencia(estilo.frente).or(estilo.terminal_frente);
+                estilo.terminal_fondo = estilo.fondo.and_then(referencia).or(estilo.terminal_fondo);
+                if self.arte_importado.is_some() && glifo == ' ' && estilo.fondo.is_none() {
+                    lienzo.marcar_celda_editable(x, y, estilo);
+                } else {
+                    lienzo.poner(x, y, Celda { glifo, estilo });
+                }
             }
-        }
-        if self.pincel == Pincel::Cabeza {
-            self.dibujar_barba(lienzo);
-            self.dibujar_bigote(lienzo);
-            self.dibujar_nariz(lienzo, base);
-            self.dibujar_ojo(lienzo);
         }
     }
 
@@ -1043,7 +1236,10 @@ impl PiezaRetrato {
             y,
             Celda {
                 glifo: self.glifo_pupila(),
-                estilo: Estilo::nuevo(self.color_de_pupila(), negro),
+                estilo: Estilo {
+                    terminal_frente: self.colores_terminal[1],
+                    ..Estilo::nuevo(self.color_de_pupila(), negro)
+                },
             },
         );
     }
@@ -1116,14 +1312,17 @@ impl PiezaRetrato {
                 y,
                 Celda {
                     glifo,
-                    estilo: Estilo::nuevo(
-                        self.color_de_bigote(),
-                        if glifo == '▀' {
-                            lienzo.fondo_medio_bloque(x, y, glifo)
-                        } else {
-                            lienzo.color_debajo(x, y)
-                        },
-                    ),
+                    estilo: Estilo {
+                        terminal_frente: self.colores_terminal[2],
+                        ..Estilo::nuevo(
+                            self.color_de_bigote(),
+                            if glifo == '▀' {
+                                lienzo.fondo_medio_bloque(x, y, glifo)
+                            } else {
+                                lienzo.color_debajo(x, y)
+                            },
+                        )
+                    },
                 },
             );
         }
@@ -1132,6 +1331,8 @@ impl PiezaRetrato {
     fn ancla_rostro(&self) -> (u16, u16, u16, u16) {
         if self.es_tigre() {
             (ANCHO_TIGRE, ALTO_TIGRE, 12, 3)
+        } else if self.es_ogro() {
+            (ANCHO_CABEZA, 7, 11, 3)
         } else {
             (ANCHO_CABEZA, 7, 10, 5)
         }
@@ -1193,7 +1394,12 @@ impl PiezaRetrato {
                     y,
                     Celda {
                         glifo,
-                        estilo: Estilo::nuevo(color.luz(luz), fondo),
+                        estilo: Estilo {
+                            terminal_frente: (luz == 0)
+                                .then_some(self.colores_terminal[3])
+                                .flatten(),
+                            ..Estilo::nuevo(color.luz(luz), fondo)
+                        },
                     },
                 );
             }
@@ -1224,6 +1430,27 @@ impl PiezaRetrato {
         acento: Rgb,
         glifo: char,
     ) -> Estilo {
+        if self.es_ogro()
+            || matches!(
+                (self.pincel, self.variante),
+                (Pincel::Busto, BUSTO_OGRO) | (Pincel::Pelo, PELO_MELENA_OGRO)
+            )
+        {
+            let color = |rol| match rol {
+                b'1' => base.sombra(77),
+                b'4' => base.luz(27),
+                b'5' => base.sombra(34),
+                b'6' if self.pincel == Pincel::Busto => Rgb(113, 107, 91),
+                b'6' => Rgb(230, 217, 175),
+                b'7' if self.pincel == Pincel::Busto => piel,
+                b'7' => Rgb(176, 152, 112),
+                _ => base,
+            };
+            return Estilo::nuevo(
+                color(frente),
+                (!matches!(fondo, b' ' | b'8')).then(|| color(fondo)),
+            );
+        }
         if self.pincel == Pincel::Sombrero && self.variante == SOMBRERO_PENACHO_BLANCO {
             let color = |rol| match rol {
                 b'4' => base.luz(54),
@@ -1558,7 +1785,12 @@ impl PiezaRetrato {
                 y,
                 Celda {
                     glifo,
-                    estilo: Estilo::nuevo(frente, lienzo.color_debajo(x, y)),
+                    estilo: Estilo {
+                        terminal_frente: (!self.es_tigre())
+                            .then_some(self.colores_terminal[0])
+                            .flatten(),
+                        ..Estilo::nuevo(frente, lienzo.color_debajo(x, y))
+                    },
                 },
             );
         }

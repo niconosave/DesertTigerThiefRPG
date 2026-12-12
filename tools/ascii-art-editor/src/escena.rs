@@ -31,10 +31,36 @@ pub enum Ventanas {
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Tinta {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal_frente: Option<crate::color::ColorTerminal>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal_fondo: Option<crate::color::ColorTerminal>,
     pub frente: Option<Rgb>,
     pub fondo: Option<Rgb>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sin_fondo: bool,
+}
+
+impl Tinta {
+    fn aplicar(self, estilo: &mut Estilo) {
+        if let Some(frente) = self.frente {
+            estilo.frente = frente;
+            estilo.terminal_frente = self.terminal_frente;
+        }
+        if self.sin_fondo {
+            estilo.fondo = None;
+            estilo.terminal_fondo = None;
+        } else if let Some(fondo) = self.fondo {
+            estilo.fondo = Some(fondo);
+            estilo.terminal_fondo = self.terminal_fondo;
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+struct GlifoLienzo {
+    glifo: char,
+    tinta: Tinta,
 }
 
 pub type Retoques = BTreeMap<(i16, i16), Tinta>;
@@ -220,14 +246,7 @@ impl Objeto {
                 celda.glifo = glifo;
             }
             if let Some(tinta) = retoques.get(&original) {
-                if let Some(frente) = tinta.frente {
-                    celda.estilo.frente = frente;
-                }
-                if tinta.sin_fondo {
-                    celda.estilo.fondo = None;
-                } else if let Some(fondo) = tinta.fondo {
-                    celda.estilo.fondo = Some(fondo);
-                }
+                tinta.aplicar(&mut celda.estilo);
             }
             if let Some(&intensidad) = sombras.get(&original) {
                 *celda = celda.en_sombra(intensidad);
@@ -295,10 +314,14 @@ impl Objeto {
         }
         let celda = self.celda_original(x, y);
         let anterior = self.retoques_mut().entry(celda).or_default();
-        anterior.frente = tinta.frente.or(anterior.frente);
+        if tinta.frente.is_some() {
+            anterior.frente = tinta.frente;
+            anterior.terminal_frente = tinta.terminal_frente;
+        }
         if tinta.sin_fondo || tinta.fondo.is_some() {
             anterior.sin_fondo = tinta.sin_fondo;
             anterior.fondo = tinta.fondo;
+            anterior.terminal_fondo = tinta.terminal_fondo;
         }
     }
 
@@ -374,6 +397,7 @@ impl Objeto {
     pub fn nombre(&self) -> &'static str {
         match self {
             Self::Casa(_) => "Casa",
+            Self::Retrato(pieza) if pieza.es_retrato_actor() => "Retrato de actor",
             Self::Retrato(pieza) => pieza.pincel.nombre(),
         }
     }
@@ -453,6 +477,10 @@ pub struct Escena {
     pub ancho: u16,
     pub alto: u16,
     pub objetos: Vec<Objeto>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    glifos_lienzo: BTreeMap<(u16, u16), GlifoLienzo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origen_actor: Option<crate::actor_ron::OrigenActor>,
     #[serde(default)]
     pub destino: Destino,
 }
@@ -463,6 +491,8 @@ impl Default for Escena {
             ancho: 72,
             alto: 24,
             objetos: Vec::new(),
+            glifos_lienzo: BTreeMap::new(),
+            origen_actor: None,
             destino: Destino::Lugar,
         }
     }
@@ -488,7 +518,7 @@ impl Escena {
         Self::desde_texto(&texto)
     }
 
-    fn desde_texto(texto: &str) -> io::Result<Self> {
+    pub(crate) fn desde_texto(texto: &str) -> io::Result<Self> {
         let mut escena: Self = ron::from_str(texto).map_err(invalido)?;
         let version = escena.version;
         if (1..VERSION).contains(&version) {
@@ -563,10 +593,14 @@ impl Escena {
 
     pub fn exportar(&self, ruta: &Path) -> io::Result<()> {
         self.validar()?;
-        if self.objetos.is_empty() {
-            return Err(invalido("Agregá un objeto antes de exportar."));
+        if !self.tiene_dibujo() {
+            return Err(invalido("Dibujá o agregá un objeto antes de exportar."));
         }
         guardar_texto(ruta, &self.fragmento_arte()?)
+    }
+
+    pub fn tiene_dibujo(&self) -> bool {
+        !self.objetos.is_empty() || !self.glifos_lienzo.is_empty()
     }
 
     fn validar(&self) -> io::Result<()> {
@@ -579,6 +613,9 @@ impl Escena {
         if !(1..=MAX_LADO).contains(&self.ancho)
             || !(1..=MAX_LADO).contains(&self.alto)
             || self.objetos.len() > MAX_OBJETOS
+            || self.glifos_lienzo.iter().any(|(&(x, y), celda)| {
+                x >= self.ancho || y >= self.alto || !caracter_editable(celda.glifo)
+            })
             || self.objetos.iter().any(|objeto| {
                 let c = objeto.limites();
                 let (min_ancho, min_alto) = objeto.minimo();
@@ -604,7 +641,24 @@ impl Escena {
         for objeto in &self.objetos {
             objeto.dibujar(&mut lienzo);
         }
+        for (&(x, y), glifo) in &self.glifos_lienzo {
+            let mut celda = lienzo.celda(x, y);
+            celda.glifo = glifo.glifo;
+            glifo.tinta.aplicar(&mut celda.estilo);
+            lienzo.poner(x, y as i16, celda);
+        }
         lienzo
+    }
+
+    pub fn pintar_glifo_lienzo(&mut self, x: u16, y: u16, glifo: char, tinta: Tinta) {
+        if x < self.ancho && y < self.alto {
+            self.glifos_lienzo
+                .insert((x, y), GlifoLienzo { glifo, tinta });
+        }
+    }
+
+    pub fn borrar_glifo_lienzo(&mut self, x: u16, y: u16) {
+        self.glifos_lienzo.remove(&(x, y));
     }
 
     fn fragmento_arte(&self) -> io::Result<String> {
@@ -628,25 +682,16 @@ impl Escena {
         let mut estilos = String::new();
         let mut claves = BTreeMap::new();
         let mut paleta = BTreeMap::new();
-        let mut codigos = ('!'..='~')
-            .filter(|c| !matches!(c, '\'' | '"' | '\\'))
-            .chain('\u{2801}'..='\u{28ff}')
-            .chain('\u{2500}'..='\u{257f}')
-            .chain('А'..='я');
+        let mut codigos = codigos_paleta();
         for (i, fila) in lienzo.celdas.chunks(usize::from(self.ancho)).enumerate() {
             if i != 0 {
                 arte.push('\n');
                 estilos.push('\n');
             }
             for c in fila {
-                // El juego trata el espacio como transparente. Un bloque del color
-                // del fondo conserva la celda sólida que se ve en el editor.
-                let (glifo, estilo) = match (c.glifo, c.estilo.fondo) {
-                    (' ', Some(fondo)) => ('█', Estilo::nuevo(fondo, Some(fondo))),
-                    _ => (c.glifo, c.estilo),
-                };
-                arte.push(glifo);
-                let clave = match claves.entry(estilo) {
+                let celda = c.para_arte();
+                arte.push(celda.glifo);
+                let clave = match claves.entry(celda.estilo) {
                     std::collections::btree_map::Entry::Occupied(entrada) => *entrada.get(),
                     std::collections::btree_map::Entry::Vacant(entrada) => {
                         let clave = codigos
@@ -655,8 +700,8 @@ impl Escena {
                         paleta.insert(
                             clave,
                             EstiloExportado {
-                                frente: estilo.frente.hex(),
-                                fondo: estilo.fondo.map(Rgb::hex),
+                                frente: celda.estilo.frente_ron(),
+                                fondo: celda.estilo.fondo_ron(),
                             },
                         );
                         *entrada.insert(clave)
@@ -680,6 +725,14 @@ impl Escena {
     }
 }
 
+pub fn codigos_paleta() -> impl Iterator<Item = char> {
+    ('!'..='~')
+        .filter(|c| !matches!(c, '\'' | '"' | '\\'))
+        .chain('\u{2801}'..='\u{28ff}')
+        .chain('\u{2500}'..='\u{257f}')
+        .chain('А'..='я')
+}
+
 #[derive(Clone, Copy)]
 pub struct Celda {
     pub glifo: char,
@@ -687,6 +740,22 @@ pub struct Celda {
 }
 
 impl Celda {
+    pub fn para_arte(self) -> Self {
+        // El juego trata los espacios como transparentes.
+        if let (' ', Some(fondo)) = (self.glifo, self.estilo.fondo) {
+            Self {
+                glifo: '█',
+                estilo: Estilo {
+                    frente: fondo,
+                    terminal_frente: self.estilo.terminal_fondo,
+                    ..self.estilo
+                },
+            }
+        } else {
+            self
+        }
+    }
+
     fn en_sombra(self, intensidad: u8) -> Self {
         let nivel = u16::from(intensidad.min(100));
         if nivel == 0 {
@@ -756,6 +825,10 @@ impl Lienzo {
         self.ancho
     }
 
+    pub fn alto(&self) -> u16 {
+        (self.celdas.len() / usize::from(self.ancho)) as u16
+    }
+
     pub fn poner(&mut self, x: u16, y: i16, celda: Celda) {
         let Ok(y) = u16::try_from(y) else { return };
         let ancho = usize::from(self.ancho);
@@ -766,6 +839,12 @@ impl Lienzo {
                 trazo.entry((x, y)).or_insert(*destino);
             }
             *destino = celda;
+        }
+    }
+
+    pub fn marcar_celda_editable(&mut self, x: u16, y: i16, estilo: Estilo) {
+        if self.trazo.is_some() {
+            self.poner(x, y, Celda { glifo: ' ', estilo });
         }
     }
     pub fn fondo_medio_bloque(&self, x: u16, y: i16, glifo: char) -> Option<Rgb> {
@@ -810,7 +889,7 @@ fn ron_pretty(value: &impl Serialize) -> io::Result<String> {
     ron::ser::to_string_pretty(value, ron::ser::PrettyConfig::default()).map_err(invalido)
 }
 
-fn guardar_texto(ruta: &Path, texto: &str) -> io::Result<()> {
+pub(crate) fn guardar_texto(ruta: &Path, texto: &str) -> io::Result<()> {
     let mut temporal = ruta.as_os_str().to_owned();
     let mut sufijo = String::new();
     write!(sufijo, ".{}.tmp", std::process::id()).map_err(invalido)?;
