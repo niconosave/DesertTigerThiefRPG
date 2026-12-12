@@ -18,6 +18,8 @@ implementación cambia una decisión o un contrato.
 | 2026-12-12 | [PLAN-2026-063](./2026-12-09-63-calles-y-palacio.md) | Nuris y Zarabad con calles y un palacio de patio, tres entradas y tres niveles. |
 | 2026-12-12 | [PLAN-2026-068](./2026-12-09-68-guardia-segun-la-fortuna.md) | La guardia se reparte por roles; el tesoro del jefe paga guardias y sirvientes genéricos; los sirvientes ven, dan la alarma y huyen. |
 | 2026-12-12 | [PLAN-2026-064](./2026-12-12-64-ladera-y-campamento.md) | Ladera de dos o tres alturas con rampas, y el campamento de Kazir en su centro, con barranco y pasos; en la terminal, un color de piso por altura. |
+| 2026-12-12 | [PLAN-2026-065](./2026-12-12-65-bosque-costa-ribera-pantano.md) | Bosque, costa, ribera y pantano sobre un fondo común, y el campamento sobre cualquier terreno con hueco y puentes o cerco y aberturas. |
+| 2026-12-12 | [PLAN-2026-066](./2026-12-12-66-retiro-de-los-escenarios-viejos.md) | Las recetas viejas salen del código y quedan como referencia; las pruebas usan cuatro mapas fijos dibujados en texto. |
 
 ## Eventos narrativos
 

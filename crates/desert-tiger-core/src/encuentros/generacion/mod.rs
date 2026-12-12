@@ -16,7 +16,8 @@ use crate::azar::{AzarDerivado, mezclar};
 pub use mision::{Mision, SituacionMision, misiones_posibles, responsable};
 use plano::{Plano, Punto};
 use recetas::Receta;
-pub use recetas::RecetaLegado;
+#[cfg(test)]
+pub(crate) use recetas::{MapaPrueba, Receta as RecetaDePrueba};
 pub use tipo::{Ambiente, Asentamiento, Terreno, TipoEscenario, ambientacion, deducir_tipo};
 pub use vocabulario::claves_de_caracteristicas;
 
@@ -112,7 +113,7 @@ impl Encuentro {
         jefe: Option<IdActor>,
         defensores: &[IdActor],
         azar: &mut dyn FuenteAzar,
-        receta: RecetaLegado,
+        receta: Receta,
     ) -> Result<Self, ErrorEncuentro> {
         let pedido = Pedido {
             mundo,
@@ -123,9 +124,9 @@ impl Encuentro {
             // Las pruebas fijas no tienen guardia personal ni presentes.
             escoltas: BTreeSet::new(),
             presentes: vec![],
-            tipo: recetas::legado::tipo_representado(receta),
+            tipo: receta.tipo(),
             ambiente: BTreeSet::new(),
-            receta: Receta::Legado(receta),
+            receta,
         };
         Self::construir(&pedido, azar, None)
     }
@@ -146,7 +147,7 @@ impl Encuentro {
             objetivo,
             defensores,
             azar,
-            RecetaLegado::Recinto,
+            MapaPrueba::Recinto,
         )?;
         e.abrir_combate();
         Ok(e)
@@ -158,7 +159,7 @@ impl Encuentro {
         objetivo: IdActor,
         defensores: &[IdActor],
         azar: &mut dyn FuenteAzar,
-        receta: RecetaLegado,
+        receta: impl Into<Receta>,
     ) -> Result<Self, ErrorEncuentro> {
         let mision = Mision::Matar(objetivo);
         Self::fijo(
@@ -168,7 +169,7 @@ impl Encuentro {
             Some(objetivo),
             defensores,
             azar,
-            receta,
+            receta.into(),
         )
     }
     /// Rescate de `cautivo`; si entre los guardias está su `captor`, él los
@@ -181,10 +182,10 @@ impl Encuentro {
         captor: Option<IdActor>,
         guardias: &[IdActor],
         azar: &mut dyn FuenteAzar,
-        receta: RecetaLegado,
+        receta: impl Into<Receta>,
     ) -> Result<Self, ErrorEncuentro> {
         let mision = Mision::Rescatar(cautivo);
-        Self::fijo(mundo, grupo, mision, captor, guardias, azar, receta)
+        Self::fijo(mundo, grupo, mision, captor, guardias, azar, receta.into())
     }
     /// Robo de `objeto`; si entre los guardias está su `custodio`, él los
     /// manda.
@@ -196,7 +197,7 @@ impl Encuentro {
         custodio: Option<IdActor>,
         guardias: &[IdActor],
         azar: &mut dyn FuenteAzar,
-        receta: RecetaLegado,
+        receta: impl Into<Receta>,
     ) -> Result<Self, ErrorEncuentro> {
         if mundo.objeto(objeto).is_none()
             || mundo.ubicacion_objeto(objeto) != Some(mundo.ubicacion_grupo())
@@ -207,7 +208,15 @@ impl Encuentro {
             });
         }
         let mision = Mision::Robar(objeto);
-        Self::fijo(mundo, grupo, mision, custodio, guardias, azar, receta)
+        Self::fijo(
+            mundo,
+            grupo,
+            mision,
+            custodio,
+            guardias,
+            azar,
+            receta.into(),
+        )
     }
 
     /// Intenta la receta hasta que un plano sirva, y después ajusta el
@@ -492,7 +501,7 @@ impl Encuentro {
             vec![],
             vec![],
             None,
-            recetas::legado::tipo_representado(RecetaLegado::Recinto),
+            MapaPrueba::Recinto.tipo(),
         )
     }
 }

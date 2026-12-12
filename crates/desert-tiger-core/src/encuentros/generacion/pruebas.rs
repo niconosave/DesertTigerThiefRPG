@@ -813,7 +813,7 @@ fn el_campamento_tiene_centinelas_en_los_pasos_y_un_guardaespaldas() {
             actor(2),
             &defensores,
             &mut Lcg(semilla),
-            RecetaLegado::Campamento,
+            RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
         )
         .unwrap();
         // Los pasos son los dos huecos del barranco, rodeo uno del otro.
@@ -858,7 +858,7 @@ fn el_palacio_reparte_la_guardia_por_roles() {
         actor(2),
         &defensores,
         &mut Lcg(0),
-        RecetaLegado::Palacio,
+        RecetaDePrueba::Prueba(MapaPrueba::Palacio),
     )
     .unwrap();
     let puestos: Vec<_> = apostados(&e).into_iter().map(|(p, r, _)| (p, r)).collect();
@@ -901,7 +901,7 @@ fn al_llegar_el_grupo_conoce_solo_lo_que_ve() {
         actor(2),
         &[actor(3)],
         &mut Lcg(0),
-        RecetaLegado::Recinto,
+        RecetaDePrueba::Prueba(MapaPrueba::Recinto),
     )
     .unwrap();
     assert_eq!(e.espacios_descubiertos, BTreeSet::from([IdEspacio(0)]));

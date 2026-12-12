@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-065 |
-| Estado | Pendiente |
+| Estado | Completado |
 | Creado | 2026-12-12 |
 | Actualizado | 2026-12-12 |
 
@@ -19,7 +19,7 @@ del juego usa las recetas viejas.
 
 - [Diseño, 4.1 y 4.2](../../diseno/encuentros-generacion-de-escenarios.md#41-terrenos).
 - [Contrato 15, 4.5, «Plan 065»](../../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md#45-recetas).
-- Plan anterior: [PLAN-2026-064](../completados/2026-12-12-64-ladera-y-campamento.md).
+- Plan anterior: [PLAN-2026-064](./2026-12-12-64-ladera-y-campamento.md).
 
 ## Alcance
 
@@ -55,10 +55,10 @@ del juego usa las recetas viejas.
 
 ## Verificación
 
-- [ ] `cargo test` en el core y la app sin fallas nuevas.
-- [ ] `cargo clippy` sin advertencias nuevas.
-- [ ] Prueba jugable del usuario.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] `cargo test` en el core y la app sin fallas nuevas.
+- [x] `cargo clippy` sin advertencias nuevas.
+- [x] Prueba jugable del usuario.
+- [x] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
 
 ## Avance
@@ -84,7 +84,7 @@ del juego usa las recetas viejas.
   - `arenoso` y `desierto` cuentan como árido.
   - Un bosque `fluvial` tiene el río de la ribera, como la Senda de Tamrut.
 - El agua con profundidad, pedida en la misma prueba, va en el
-  [PLAN-2026-069](./2026-12-12-69-agua-con-profundidad.md).
+  [PLAN-2026-069](../pendientes/2026-12-12-69-agua-con-profundidad.md).
 
 ## Riesgos y decisiones operativas
 
@@ -97,4 +97,17 @@ el plan solo registra el enlace y el efecto sobre el trabajo.
 
 ## Resultado de la implementación
 
-> Completar antes de mover a `completados/`.
+Completado el 2026-12-12.
+
+- Cada terreno tiene su receta sobre un fondo común: bosque con claros,
+  sendas y río si es `fluvial`; costa con orilla irregular, entradas de agua,
+  muelle y a veces sin rocas; ribera con el río por un borde o cruzando con
+  vado y árboles en las orillas; pantano de islotes unidos por franjas.
+- El campamento se arma sobre cualquier terreno salvo calles, rodeado de un
+  hueco con puentes o de un cerco con aberturas.
+- El usuario lo probó cambiando las características de la Costa Ámbar, y le
+  gustó que cada terreno se sienta distinto. Sus pedidos de esa prueba
+  (árboles y rocas) se hicieron en el plan; el agua con profundidad quedó
+  para el PLAN-2026-069.
+- Fallas que no son del plan: `recorrer_todos_los_medios_sin_desfase` en el
+  core, y en la app la del retrato del cazador que trajo `develop`.

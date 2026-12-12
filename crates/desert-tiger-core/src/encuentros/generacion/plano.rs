@@ -62,8 +62,7 @@ pub(crate) struct Plano {
     /// están las entradas que se vigilan. Vacío si no hay asentamiento
     /// (contrato 15, 4.14).
     pub asentamiento: BTreeSet<IdEspacio>,
-    /// Transitorio: los nombres que hoy se exponen a Lua. Se van con las
-    /// recetas actuales.
+    /// Los lugares con nombre que se exponen a Lua (`entrada`, `objetivo`).
     pub referencias: Vec<(String, Posicion)>,
 }
 

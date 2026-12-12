@@ -392,7 +392,7 @@ mod pruebas {
             actor(grupo),
             &defensores_ids,
             &mut Dado,
-            RecetaLegado::Playa,
+            RecetaDePrueba::Costa,
         )
         .unwrap();
         let (ancho, alto) = (e.ancho, e.alto);

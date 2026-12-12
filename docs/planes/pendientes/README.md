@@ -6,11 +6,9 @@ referencias precisas a la documentación técnica que define el trabajo.
 
 ## Generación de escenarios por tipo
 
-Las etapas 1 a 4 de la [hoja de ruta](../generacion-de-escenarios.md) están
-completadas. De la etapa 5 (recetas nuevas) ya están calles y palacio
-(PLAN-2026-063), la guardia según la fortuna (PLAN-2026-068) y ladera y
-campamento (PLAN-2026-064). Sigue el PLAN-2026-065: bosque, costa, ribera y
-pantano. Después, el PLAN-2026-066 (retiro de los escenarios viejos) y el
+Las etapas 1 a 5 de la [hoja de ruta](../generacion-de-escenarios.md) están
+completadas: todos los terrenos y asentamientos tienen su receta, y las
+recetas viejas salieron del código (PLAN-2026-066). Sigue el
 [PLAN-2026-069](./2026-12-12-69-agua-con-profundidad.md) (agua con
 profundidad). Siguen la ciudad, el gran puerto, el fuerte y los
 muebles (PLAN-2026-070 a 073, a crear).

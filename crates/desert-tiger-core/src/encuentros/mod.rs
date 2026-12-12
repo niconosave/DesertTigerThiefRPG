@@ -8,9 +8,11 @@ mod espacio;
 pub use error::ErrorEncuentro;
 mod generacion;
 pub use generacion::{
-    Ambiente, Asentamiento, Mision, RecetaLegado, SituacionMision, Terreno, TipoEscenario,
-    ambientacion, claves_de_caracteristicas, deducir_tipo, misiones_posibles, responsable,
+    Ambiente, Asentamiento, Mision, SituacionMision, Terreno, TipoEscenario, ambientacion,
+    claves_de_caracteristicas, deducir_tipo, misiones_posibles, responsable,
 };
+#[cfg(test)]
+pub(crate) use generacion::{MapaPrueba, RecetaDePrueba};
 mod notas;
 mod peligro;
 mod planes;
@@ -1813,7 +1815,7 @@ mod pruebas {
             actor(2),
             &[],
             &mut Dado(19),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
@@ -1982,7 +1984,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         assert_eq!(
@@ -2047,7 +2049,7 @@ mod pruebas {
             actor(2),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         e.avanzar(&mut Dado(0)).unwrap();
@@ -2078,7 +2080,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 9, y: 2, z: 1 };
@@ -2148,7 +2150,7 @@ mod pruebas {
             actor(2),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         e.fichas[1].golpes = 2;
@@ -2206,7 +2208,7 @@ mod pruebas {
             actor(2),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         e.fichas[0].golpes = 2;
@@ -2270,7 +2272,7 @@ mod pruebas {
             None,
             &[actor(3)],
             &mut Dado(19),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         e.fichas.iter_mut().find(|f| !f.aliado).unwrap().ataque = -1000;
@@ -2336,7 +2338,7 @@ mod pruebas {
                 None,
                 &[],
                 &mut Dado(19),
-                RecetaLegado::Campamento,
+                RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
             )
             .unwrap();
             assert_eq!(e.fichas.len(), 2);
@@ -2439,7 +2441,7 @@ mod pruebas {
                 None,
                 &[],
                 &mut Dado(19),
-                RecetaLegado::Campamento,
+                RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
             )
             .unwrap();
             let objetivo = e.indice_objetivo().unwrap();
@@ -2473,7 +2475,7 @@ mod pruebas {
             None,
             &[],
             &mut Dado(19),
-            RecetaLegado::Campamento,
+            RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
         )
         .unwrap();
         e.reconsiderar(true);
@@ -2492,11 +2494,11 @@ mod pruebas {
         let m = mundo(7, 3);
         let mut formas = Vec::new();
         for escenario in [
-            RecetaLegado::Palacio,
-            RecetaLegado::Ciudad,
-            RecetaLegado::Bosque,
-            RecetaLegado::Montana,
-            RecetaLegado::Playa,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
+            RecetaDePrueba::Calles,
+            RecetaDePrueba::Bosque,
+            RecetaDePrueba::Ladera,
+            RecetaDePrueba::Costa,
         ] {
             let mut e = Encuentro::fijo_matar(
                 &m,
@@ -2551,46 +2553,6 @@ mod pruebas {
         }
     }
     #[test]
-    fn en_el_bosque_sin_paso_oculto_la_emboscada_ofrece_ir_a_la_carrera() {
-        // Tres guardias cortan el bosque de punta a punta: el grupo ve al
-        // objetivo pero no tiene cómo llegarle sin ser visto. Antes iba y
-        // venía al ritmo de la ronda sin terminar nunca.
-        let m = mundo(7, 3);
-        let mut e = Encuentro::fijo_matar(
-            &m,
-            &[actor(0), actor(1), actor(2)],
-            actor(3),
-            &[actor(4), actor(5), actor(6)],
-            &mut Dado(19),
-            RecetaLegado::Bosque,
-        )
-        .unwrap();
-        for _ in 0..60 {
-            if e.oportunidad.is_some() {
-                break;
-            }
-            e.avanzar(&mut Dado(19)).unwrap();
-        }
-        let o = e.oportunidad.clone().expect("decide");
-        assert_eq!(o.situacion, Situacion::SinPasoOculto);
-        assert!(!e.alarma);
-        let elegido = |opcion| {
-            let mut c = e.clone();
-            c.elegir(opcion).unwrap();
-            let p = c.plan_activo(true).unwrap();
-            (p.tipo, p.consignas.clone())
-        };
-        // A la carrera, en una misión de matar: derecho al jefe.
-        assert_eq!(
-            elegido(Opcion::PorElObjetivo),
-            (TipoPlan::Asaltar, vec![Consigna::PorElJefe])
-        );
-        assert_eq!(
-            elegido(Opcion::Cargar),
-            (TipoPlan::Emboscar, vec![Consigna::Arrimarse])
-        );
-    }
-    #[test]
     fn ciclo3_campamento_conectado_reproducible_con_dos_pasos() {
         let m = mundo(7, 3);
         for dado in [0, 19] {
@@ -2600,7 +2562,7 @@ mod pruebas {
                 actor(3),
                 &[actor(4), actor(5), actor(6)],
                 &mut Dado(dado),
-                RecetaLegado::Campamento,
+                RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
             )
             .unwrap();
             let otra = Encuentro::fijo_matar(
@@ -2609,7 +2571,7 @@ mod pruebas {
                 actor(3),
                 &[actor(4), actor(5), actor(6)],
                 &mut Dado(dado),
-                RecetaLegado::Campamento,
+                RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
             )
             .unwrap();
             assert_eq!(e, otra);
@@ -2686,7 +2648,7 @@ mod pruebas {
             actor(2),
             &[actor(3), actor(4)],
             &mut Dado(0),
-            RecetaLegado::Campamento,
+            RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
         )
         .unwrap();
         base.validar_geometria().unwrap();
@@ -3006,7 +2968,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         let mut falsa = e
@@ -3097,7 +3059,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::DosAlturas,
+            RecetaDePrueba::Prueba(MapaPrueba::DosAlturas),
         )
         .unwrap();
         assert_eq!((e.ancho, e.alto, e.altura), (31, 17, 8));
@@ -3142,7 +3104,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::DosAlturas,
+            RecetaDePrueba::Prueba(MapaPrueba::DosAlturas),
         )
         .unwrap();
         let anterior = e.clone();
@@ -3162,7 +3124,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(19),
-            RecetaLegado::DosAlturas,
+            RecetaDePrueba::Prueba(MapaPrueba::DosAlturas),
         )
         .unwrap();
         // El captor espera arriba, en la plataforma.
@@ -3188,7 +3150,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
@@ -3220,7 +3182,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         // Sin el pasillo de servicio, a la sala intermedia solo se ve por la
@@ -3264,7 +3226,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         assert_eq!(e.espacio_en(e.entrada), Some(IdEspacio(0)));
@@ -3305,7 +3267,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
@@ -3435,7 +3397,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         // Lo que se prueba es la puerta: el grupo va directo al objetivo, sin
@@ -3475,7 +3437,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
@@ -3531,7 +3493,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
@@ -3558,7 +3520,7 @@ mod pruebas {
             actor(1),
             &[],
             &mut Dado(0),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap();
         assert_eq!(
@@ -3583,13 +3545,7 @@ mod pruebas {
 
     #[test]
     fn generacion_local_exteriores_sin_muro_perimetral() {
-        for escenario in [
-            RecetaLegado::Campamento,
-            RecetaLegado::Ciudad,
-            RecetaLegado::Bosque,
-            RecetaLegado::Montana,
-            RecetaLegado::Playa,
-        ] {
+        for escenario in [RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO)] {
             let e = Encuentro::fijo_matar(
                 &mundo(2, 1),
                 &[actor(0)],
@@ -3615,7 +3571,7 @@ mod pruebas {
                     .iter()
                     .all(|p| p.x < e.ancho && p.y < e.alto)
             );
-            if escenario == RecetaLegado::Campamento {
+            if escenario == RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO) {
                 assert!(!e.suelo(Posicion { x: 20, y: 0, z: 1 }));
                 assert!(!e.suelo(Posicion {
                     x: 20,
@@ -3628,14 +3584,10 @@ mod pruebas {
     #[test]
     fn generacion_local_todos_los_perfiles_respetan_limites() {
         for escenario in [
-            RecetaLegado::Recinto,
-            RecetaLegado::Campamento,
-            RecetaLegado::Palacio,
-            RecetaLegado::Ciudad,
-            RecetaLegado::Bosque,
-            RecetaLegado::Montana,
-            RecetaLegado::Playa,
-            RecetaLegado::DosAlturas,
+            RecetaDePrueba::Prueba(MapaPrueba::Recinto),
+            RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
+            RecetaDePrueba::Prueba(MapaPrueba::DosAlturas),
         ] {
             let e = Encuentro::fijo_matar(
                 &mundo(2, 1),
@@ -3650,148 +3602,5 @@ mod pruebas {
             assert_eq!(e.celdas.len(), usize::from(e.ancho * e.alto * e.altura));
             assert!(e.fichas.iter().all(|f| e.suelo(f.posicion)));
         }
-    }
-
-    /// Fija el terreno de las recetas actuales (PLAN-2026-059): una huella
-    /// por escenario y constructor, sobre 16 semillas y tres tamaños de
-    /// defensa. Los valores son los de la etapa 1, salvo donde se indica.
-    #[test]
-    fn huellas_de_las_recetas_actuales() {
-        use crate::{ObjetoInicial, RelacionInicial, TipoRelacion};
-        struct Lcg(u64);
-        impl FuenteAzar for Lcg {
-            fn elegir_indice(
-                &mut self,
-                n: NonZeroUsize,
-            ) -> Result<usize, crate::azar::ErrorFuenteAzar> {
-                self.0 = self
-                    .0
-                    .wrapping_mul(6364136223846793005)
-                    .wrapping_add(1442695040888963407);
-                Ok(((self.0 >> 33) % n.get() as u64) as usize)
-            }
-        }
-        fn fnv(h: &mut u64, texto: &str) {
-            for b in texto.bytes() {
-                *h ^= u64::from(b);
-                *h = h.wrapping_mul(0x100000001b3);
-            }
-        }
-        let objeto = IdObjeto::desde_posicion(0).unwrap();
-        let mut d = datos(8, 3);
-        d.relaciones.push(RelacionInicial {
-            mercancia: None,
-            tipo: TipoRelacion::GuardadoEn,
-            origen: ExtremoRelacion::Objeto(objeto),
-            destino: ExtremoRelacion::Lugar(IdLugar::desde_posicion(0).unwrap()),
-        });
-        let m = Mundo::nuevo_con_elementos(
-            d,
-            0,
-            vec![ObjetoInicial {
-                id: objeto,
-                caracteristicas: vec![],
-            }],
-        )
-        .unwrap();
-        let grupo = [actor(0), actor(1), actor(2)];
-        let escenarios = [
-            RecetaLegado::Recinto,
-            RecetaLegado::Campamento,
-            RecetaLegado::Palacio,
-            RecetaLegado::Ciudad,
-            RecetaLegado::Bosque,
-            RecetaLegado::Montana,
-            RecetaLegado::Playa,
-            RecetaLegado::DosAlturas,
-        ];
-        let mut obtenidas = vec![];
-        for escenario in escenarios {
-            for constructor in 0..3 {
-                let mut h = 0xcbf29ce484222325u64;
-                for semilla in 0..16u64 {
-                    for n in [0usize, 1, 3] {
-                        let defensores: Vec<_> = (4..4 + n).map(actor).collect();
-                        let mut azar = Lcg(semilla);
-                        let resultado = match constructor {
-                            0 => Encuentro::fijo_matar(
-                                &m,
-                                &grupo,
-                                actor(3),
-                                &defensores,
-                                &mut azar,
-                                escenario,
-                            ),
-                            1 => Encuentro::fijo_rescate(
-                                &m,
-                                &grupo,
-                                actor(3),
-                                defensores.first().copied(),
-                                &defensores,
-                                &mut azar,
-                                escenario,
-                            ),
-                            _ => Encuentro::fijo_robo(
-                                &m,
-                                &grupo,
-                                objeto,
-                                defensores.first().copied(),
-                                &defensores,
-                                &mut azar,
-                                escenario,
-                            ),
-                        };
-                        // Solo el terreno: desde la etapa 3, los puestos, los
-                        // pasos y lo que se conoce salen del análisis.
-                        let texto = match &resultado {
-                            Ok(e) => format!(
-                                "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
-                                e.celdas,
-                                e.elementos,
-                                e.contexto.espacios,
-                                e.contexto.conexiones,
-                                e.entrada,
-                                e.referencias
-                            ),
-                            Err(err) => format!("{err:?}"),
-                        };
-                        fnv(&mut h, &texto);
-                        fnv(&mut h, &format!("{}", azar.0));
-                    }
-                }
-                obtenidas.push(h);
-            }
-        }
-        // Por escenario, en el orden de `escenarios`: matar, rescatar, robar.
-        let esperadas: [u64; 24] = [
-            0xc30478b84e2dae3c,
-            0xc30478b84e2dae3c,
-            0x161a2c8e1ad77518,
-            0xbcc3890f8d62d35b,
-            0xbcc3890f8d62d35b,
-            0x33ce9f598244962d,
-            0x1492eb9cc4195c21,
-            0x1492eb9cc4195c21,
-            0x28c028f4d224fb1,
-            0x49cda2d2a4bba619,
-            0x49cda2d2a4bba619,
-            0x980465f5b6c7a6a1,
-            0x50983ede046c89f1,
-            0x50983ede046c89f1,
-            0x3d1642fa8edcfd69,
-            0x1dbd6d52978a6279,
-            0x1dbd6d52978a6279,
-            0x9b96e7b999233ab1,
-            0x272570e65dc6ecc9,
-            0x272570e65dc6ecc9,
-            0x89f6441ff41c20eb,
-            // DosAlturas con tres defensores: en la etapa 1 fallaba (la
-            // colocación vieja los ponía en un muro); desde la etapa 3 se
-            // valida después de apostar y sale.
-            0x27ef06ab8276ad99,
-            0x27ef06ab8276ad99,
-            0x45a700ce131ab8a1,
-        ];
-        assert_eq!(obtenidas, esperadas);
     }
 }

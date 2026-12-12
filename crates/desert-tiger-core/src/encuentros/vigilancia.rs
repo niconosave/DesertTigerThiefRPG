@@ -1303,7 +1303,7 @@ pub(super) mod pruebas {
             Some(actor(grupo + 1)),
             &d,
             &mut Semilla(semilla),
-            RecetaLegado::Palacio,
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
         )
         .unwrap()
     }
@@ -1844,7 +1844,10 @@ pub(super) mod pruebas {
 
     #[test]
     fn los_ataques_tambien_entran_en_silencio_y_terminan() {
-        for escenario in [RecetaLegado::Palacio, RecetaLegado::Campamento] {
+        for escenario in [
+            RecetaDePrueba::Prueba(MapaPrueba::Palacio),
+            RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
+        ] {
             for s in 0..3 {
                 let m = super::super::combate::pruebas::mundo(3, 3, &[]);
                 let g: Vec<_> = (0..3).map(actor).collect();

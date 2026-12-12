@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Etapas 1 a 4 terminadas; de la etapa 5, terminados los PLAN-2026-063, 064 y 068; sigue el PLAN-2026-065 |
+| Estado | Etapas 1 a 5 terminadas (la 5, con los PLAN-2026-063 a 066 y 068); sigue el PLAN-2026-069 |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../diseno/encuentros-generacion-de-escenarios.md) |
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
@@ -25,8 +25,8 @@ cada plan se escribe con detalle cuando la etapa anterior está jugada.
 | [PLAN-2026-063](./completados/2026-12-09-63-calles-y-palacio.md) (completado) | 5a. Calles y palacio | Nuris y Zarabad estrenan calles con manzanas y un palacio con patio, tres entradas (principal, servicio y alcantarilla), primer piso y subsuelo. | 062 |
 | [PLAN-2026-068](./completados/2026-12-09-68-guardia-segun-la-fortuna.md) (completado) | 5a bis. La guardia según la fortuna | Los defensores se reparten por roles (entradas, junto al jefe, tesoro, calabozo). Un jefe con tesoro suma guardias y sirvientes genéricos. Los sirvientes ven y dan la alarma. Absorbe la etapa 6 (presentes). | 063 |
 | [PLAN-2026-064](./completados/2026-12-12-64-ladera-y-campamento.md) (completado) | 5b. Ladera y campamento | Kazir y Tamin están en un campamento en el centro de una ladera, al que se llega desde cualquier borde. La terminal muestra mapas grandes. | 063 |
-| [PLAN-2026-065](./pendientes/2026-12-12-65-bosque-costa-ribera-pantano.md) | 5c. Bosque, costa, ribera y pantano | Cada uno con su receta y su campamento. | 064 |
-| PLAN-2026-066 (a crear) | 5d. Retiro de los escenarios viejos | Nada en el juego: las recetas viejas pasan a `docs/referencia/` y las pruebas usan planos propios. | 065 |
+| [PLAN-2026-065](./completados/2026-12-12-65-bosque-costa-ribera-pantano.md) (completado) | 5c. Bosque, costa, ribera y pantano | Cada uno con su receta y su campamento. | 064 |
+| [PLAN-2026-066](./completados/2026-12-12-66-retiro-de-los-escenarios-viejos.md) (completado) | 5d. Retiro de los escenarios viejos | Nada en el juego: las recetas viejas pasan a `docs/referencia/` y las pruebas usan cuatro mapas fijos dibujados en texto. | 065 |
 | [PLAN-2026-069](./pendientes/2026-12-12-69-agua-con-profundidad.md) | 7. Agua con profundidad | El agua baja se camina y la honda no. La terminal dibuja el agua con los patrones del mapa, con olas en el mar y corriente en el río. | 066 |
 | PLAN-2026-070 (a crear) | 8. Ciudad | Las calles pasan a ser una ciudad con barrio viejo (callejuelas que forman un laberinto) o barrio ordenado. Las casas tienen interior, y el puerto pasa a ser un muelle de madera. | 069 |
 | PLAN-2026-071 (a crear) | 9. Gran puerto | Un asentamiento nuevo, como el palacio: un puerto de piedra con grúas que ocupa la mayor parte del tablero. | 070 |

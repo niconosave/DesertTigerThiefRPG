@@ -65,7 +65,7 @@ concretos (invariante I1).
 | `generacion/vocabulario.rs` | Las claves de características que el generador reconoce (sección 5). Es el único lugar del código con esas cadenas. |
 | `generacion/tipo.rs` | `TipoEscenario`, `Terreno`, `Asentamiento`, `Ambiente`, y las tablas de deducción. |
 | `generacion/plano.rs` | `Plano`, `Zona`, `Punto` y las herramientas de dibujo. |
-| `generacion/recetas/` | Una receta por terreno y por asentamiento. Hasta la etapa 5 conviven con `legado.rs`, que tiene las ocho recetas actuales. |
+| `generacion/recetas/` | Una receta por terreno y por asentamiento. `prueba.rs`, que solo se compila en las pruebas, tiene los mapas fijos de 8.3. |
 | `generacion/analisis.rs` | `Analisis`: pasos, accesos, puestos, lugar del jefe y del blanco. |
 | `generacion/participantes.rs` | `Papel`, `Participante` y las reglas de presencia. |
 | `generacion/colocacion.rs` | Posiciones iniciales de cada ficha. |
@@ -389,7 +389,8 @@ pub(crate) fn construir(
 
   Mientras tanto, `Receta` suma una variante por receta nueva, y la tabla de
   arriba pierde la fila que cada plan reemplaza. En el plan 066 las recetas
-  actuales salen del código, también de las pruebas (sección 8.3). Antes de
+  actuales salen del código, y las pruebas pasan a mapas fijos de prueba
+  (sección 8.3). Antes de
   borrarlas se guardan como referencia en
   `docs/referencia/escenarios-viejos/`: `legado.rs` tal como quedó y un
   dibujo en texto de cada mapa. Fuera de los crates no se compilan, así que
@@ -406,7 +407,8 @@ pub(crate) fn construir(
   **Estado tras el plan 063.** `Receta` suma `Calles` y `Palacio`
   (`recetas/calles.rs` y `recetas/palacio.rs`); cualquier asentamiento sobre
   calles que no sea palacio usa las calles. Las recetas `Ciudad` y `Palacio`
-  de `legado.rs` quedan para las pruebas hasta el plan 066.
+  de `legado.rs` quedan para las pruebas hasta el plan 066, que las
+  reemplaza por los mapas de prueba (8.3).
 
   - **Calles.** Mapa de 36 a 44 × 22 a 28. Manzanas macizas de 4 a 7
     casillas separadas por calles de 1 a 3; la plaza es una manzana de la
@@ -1177,11 +1179,23 @@ terreno. Reciben los mismos argumentos que los constructores viejos más
 la `RecetaLegado`, así que las pruebas del combate cambiaron solo la llamada.
 En la etapa 5 se reducen a uno que recibe un `Plano`.
 
-En el plan 066 las recetas actuales salen del código, y `encuentro_fijo` pasa a
-recibir un `Plano`. Cada prueba usa un plano chico dibujado en la propia
-prueba con las herramientas de 4.4 (una escalera, una puerta, un paso
-angosto), o un tipo con semilla fija cuando lo que se prueba es el escenario
-entero.
+**Estado tras el plan 066.** Las recetas viejas salieron del código y su
+copia está en `docs/referencia/escenarios-viejos/`. Las pruebas no dibujan un
+plano propio cada una (decisión del usuario, 2026-12-12):
+
+- Usan cuatro **mapas fijos de prueba** (`MapaPrueba` en `recetas/prueba.rs`,
+  solo para las pruebas): `Recinto`, `Campamento { pasos }`, `Palacio` y
+  `DosAlturas`. La planta está dibujada en texto, con las mismas coordenadas
+  que tenían las recetas viejas; las del recinto y el campamento, que antes
+  salían al azar, quedan fijas.
+- `Receta::Prueba(MapaPrueba)` existe solo en las pruebas. Los ayudantes
+  `fijo_*` reciben cualquier `Receta`, así que una prueba también puede usar
+  una receta real con su azar.
+- Las pruebas que recorrían todas las recetas viejas usan las nuevas o los
+  mapas de prueba.
+- Se borraron las pruebas atadas a un mapa viejo que no valía la pena
+  adaptar: la huella de las recetas de la etapa 1 y la emboscada en el
+  bosque viejo.
 
 ### 8.4 App y contenido
 

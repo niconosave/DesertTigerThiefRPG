@@ -2087,7 +2087,7 @@ pub(super) mod pruebas {
             Some(actor(grupo + 1)),
             &d,
             &mut Semilla(semilla),
-            RecetaLegado::Campamento,
+            RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
         )
         .unwrap()
     }
@@ -2103,12 +2103,21 @@ pub(super) mod pruebas {
             actor(grupo),
             &d,
             &mut Semilla(semilla),
-            RecetaLegado::Campamento,
+            RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
         )
         .unwrap()
     }
     /// Campamento con la alarma ya dada: el combate, sin infiltración.
     pub(crate) fn campamento(grupo: usize, defensores: usize, semilla: u64) -> Encuentro {
+        campamento_con_pasos(grupo, defensores, semilla, [3, 12])
+    }
+    /// El campamento con la primera fila de cada paso del barranco.
+    pub(crate) fn campamento_con_pasos(
+        grupo: usize,
+        defensores: usize,
+        semilla: u64,
+        pasos: [u16; 2],
+    ) -> Encuentro {
         let m = mundo(grupo, defensores, &[(0, "fuerte"), (grupo, "fuerte")]);
         let g: Vec<_> = (0..grupo).map(actor).collect();
         let d: Vec<_> = (grupo + 1..grupo + 1 + defensores).map(actor).collect();
@@ -2118,7 +2127,7 @@ pub(super) mod pruebas {
             actor(grupo),
             &d,
             &mut Semilla(semilla),
-            RecetaLegado::Campamento,
+            RecetaDePrueba::Prueba(MapaPrueba::Campamento { pasos }),
         )
         .unwrap();
         e.alarma_general();
@@ -2949,7 +2958,7 @@ pub(super) mod pruebas {
     fn juntos_cierra_el_paso_con_el_jefe_en_el_lugar_mas_seguro() {
         // La banda carga desde la otra orilla y el grupo llega antes al vado:
         // forma en su boca, de este lado.
-        let mut e = campamento(3, 3, 0);
+        let mut e = campamento_con_pasos(3, 3, 0, [4, 11]);
         e.espacios_descubiertos.insert(IdEspacio(1));
         let vado = e.contexto.pasos[0].casillas.clone();
         let norte = vado[0].y;
