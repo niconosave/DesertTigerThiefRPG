@@ -23,7 +23,7 @@ Para componer un busto de perfil, colocá **Busto** con **3** y **Cabeza** con *
 | **1 / 2 / 3 / 4** | Elige una ranura de pincel. Al abrir el editor contienen Puntero, PincelColor, Busto y Cabeza. El número aparece al lado del nombre de cada pincel asignado. |
 | **F3** | Abre o cierra el panel de pinceles. Hacé clic en un pincel para asignarlo a la ranura activa. Usá la rueda o la barra lateral para recorrer la lista. |
 | **Espacio** | Coloca el pincel de la ranura activa. |
-| **F** | Coloca una casa en el cursor. |
+| **F** | Activa el gotero de glifo en los modos con color (no funciona con **PincelSombra** ni **PincelArrastre**). |
 | **Tab / Mayús+Tab / clic** | Selecciona una pieza. |
 | **WASD / flechas** | Con PincelGlifo o PincelColor y su panel abierto, recorren la cuadrícula de glifos o la paleta de color. Con los demás pinceles, mueven la pieza o el cursor. |
 | **E** | Activa o cancela el último modo de gotero usado. |
@@ -86,8 +86,9 @@ proyecto y aparece al exportar o guardar un ANSI.
 En la fila **Gotero** del panel de color, **[A]** copia el color del glifo y
 **[■]** el color del fondo al canal activo. **[▣]** copia cada color a su
 canal. Elegí uno y hacé clic sobre el lienzo para tomar la muestra. **E**
-activa el último modo usado y arranca con **[A]**. Para cancelar, usá **E**,
-**Esc** o clic derecho sobre el lienzo.
+activa el último modo usado y arranca con **[A]**; **F** activa directamente
+**[A]** en los modos con color (con **PincelSombra** o **PincelArrastre** no
+hace nada). Para cancelar, usá **E**, **Esc** o clic derecho sobre el lienzo.
 
 Hacé clic en **[?]** o apretá **?** para activar la ayuda. El siguiente clic
 explica el control en el pie del editor.

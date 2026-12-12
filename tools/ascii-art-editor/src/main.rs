@@ -489,8 +489,8 @@ impl Editor {
         let guarda_actor = origen_actor.is_some_and(|origen| origen.ruta == self.ruta);
         let sugerida = match operacion {
             Operacion::Abrir | Operacion::Guardar => self.ruta.clone(),
-            Operacion::Exportar if ansi::es_ansi(&self.ruta) => self.ruta.clone(),
-            Operacion::Exportar | Operacion::ExportarActor if origen_actor.is_some() => {
+            Operacion::Exportar => self.ruta.with_extension("ansi"),
+            Operacion::ExportarActor if origen_actor.is_some() => {
                 origen_actor.unwrap().ruta.clone()
             }
             Operacion::ExportarActor => {
@@ -508,10 +508,8 @@ impl Editor {
             Operacion::Guardar if guarda_actor => "ron",
             Operacion::Guardar if ansi::es_ansi(&self.ruta) => "ansi",
             Operacion::Abrir | Operacion::Guardar => "ascii.ron",
-            Operacion::Exportar if ansi::es_ansi(&self.ruta) => "ansi",
+            Operacion::Exportar => "ansi",
             Operacion::ExportarActor => "ron",
-            Operacion::Exportar if origen_actor.is_some() => "ron",
-            Operacion::Exportar => extension_exportacion(self.escena.destino),
         };
         let carpeta_sugerida = sugerida
             .parent()
@@ -597,8 +595,15 @@ impl Editor {
             .file_name()
             .is_some_and(|n| n.to_string_lossy().ends_with(".ascii.ron"));
         let actor = operacion == Operacion::ExportarActor
-            || actor_ron::es_destino_actor(&ruta)
-            || !es_proyecto && actor_ron::es_ron(&ruta) && self.escena.origen_actor.is_some();
+            || guardar
+                && (actor_ron::es_destino_actor(&ruta)
+                    || !es_proyecto
+                        && actor_ron::es_ron(&ruta)
+                        && self.escena.origen_actor.is_some());
+        let mut ruta = ruta;
+        if guardar && !actor && !ansi::es_ansi(&ruta) {
+            ruta = ruta_con_ascii(&ruta);
+        }
         let escritura = if actor {
             actor_ron::exportar(&self.escena, &ruta).map(|origen| {
                 if guardar {
@@ -609,6 +614,8 @@ impl Editor {
             ansi::escribir(&ruta, &self.escena.rasterizar(), self.escena.alto)
         } else if guardar {
             guardar_proyecto(&self.escena, &ruta)
+        } else if operacion == Operacion::Exportar {
+            ansi::escribir(&ruta, &self.escena.rasterizar(), self.escena.alto)
         } else {
             exportar(&self.escena, &self.ruta, &ruta)
         };
@@ -748,6 +755,13 @@ impl Editor {
             PincelEditor::PincelArrastre | PincelEditor::PincelSombra => None,
             _ => self.dialogo_color.as_mut(),
         }
+    }
+
+    fn gotero_compatible(&self) -> bool {
+        let pincel = self.pinceles.actual();
+        pincel == PincelEditor::PincelColor
+            || pincel.pinta_glifos()
+            || self.panel_color().is_some()
     }
 
     fn area_paleta(&self) -> Rect {
@@ -892,6 +906,21 @@ impl Editor {
         let editando_hex =
             self.foco_color && self.panel_color().is_some_and(DialogoColor::editando_hex);
         match tecla {
+            KeyCode::Char('f' | 'F') if !editando_hex && self.gotero_compatible() => {
+                self.colores = true;
+                if pincel.pinta_glifos() {
+                    self.selector_caracter.abrir_color();
+                }
+                let activo = self
+                    .panel_color_mut()
+                    .is_some_and(DialogoColor::alternar_gotero_glifo);
+                self.estado = if activo {
+                    "Cuentagotas activo. Hacé clic en el lienzo.".into()
+                } else {
+                    String::new()
+                };
+                true
+            }
             KeyCode::Char('e' | 'E')
                 if !editando_hex && (pinta_color || self.panel_color().is_some()) =>
             {
@@ -1042,15 +1071,6 @@ impl Editor {
             }
             KeyCode::PageUp => self.mover_capa(true),
             KeyCode::PageDown => self.mover_capa(false),
-            KeyCode::Char('f')
-                if self.escena.ancho >= escena::MIN_ANCHO
-                    && self.escena.alto >= escena::MIN_ALTO =>
-            {
-                self.agregar(Objeto::Casa(Casa::nueva(self.cursor.0, self.cursor.1)));
-            }
-            KeyCode::Char('f') => {
-                self.estado = "La casa necesita un lienzo de al menos 7 × 7.".into()
-            }
             KeyCode::Char(c @ '1'..='4') => self.pinceles.elegir_ranura((c as u8 - b'1') as usize),
             KeyCode::F(3) => {
                 self.pinceles.abierto = !self.pinceles.abierto;
@@ -2082,6 +2102,21 @@ fn ruta_exportacion(ruta: &Path, destino: Destino) -> PathBuf {
     ruta.with_extension(extension_exportacion(destino))
 }
 
+fn ruta_con_ascii(ruta: &Path) -> PathBuf {
+    let Some(nombre) = ruta.file_name().and_then(|n| n.to_str()) else {
+        return ruta.to_path_buf();
+    };
+    let minusculas = nombre.to_ascii_lowercase();
+    if minusculas.ends_with(".ascii.ron") {
+        return ruta.to_path_buf();
+    }
+    if minusculas.ends_with(".ron") {
+        let nuevo = format!("{}.ascii.ron", &nombre[..nombre.len() - 4]);
+        return ruta.with_file_name(nuevo);
+    }
+    ruta.to_path_buf()
+}
+
 fn ejecutar() -> io::Result<()> {
     let mut args = std::env::args_os().skip(1);
     let primera = args.next();
@@ -2498,7 +2533,7 @@ mod pruebas {
     }
 
     #[test]
-    fn el_dialogo_del_actor_propone_el_original_y_confirma_antes_de_escribir() {
+    fn ctrl_e_exporta_ansi_y_ctrl_shift_e_propone_el_actor_original() {
         let carpeta =
             std::env::temp_dir().join(format!("editor-dialogo-actor-{}", std::process::id()));
         std::fs::create_dir_all(&carpeta).unwrap();
@@ -2514,9 +2549,54 @@ mod pruebas {
         editor.tecla_terminal(KeyEvent::new(KeyCode::Char('e'), KeyModifiers::CONTROL));
         editor.tecla(KeyCode::Enter);
         assert_eq!(std::fs::read_to_string(&ruta).unwrap(), original);
+        assert!(ruta.with_extension("ansi").exists());
+        assert!(editor.estado.contains("Exportado a"));
+
+        editor.tecla_terminal(KeyEvent::new(
+            KeyCode::Char('E'),
+            KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+        ));
+        editor.tecla(KeyCode::Enter);
+        assert_eq!(std::fs::read_to_string(&ruta).unwrap(), original);
         assert!(editor.estado.contains("confirma"));
         editor.tecla(KeyCode::Esc);
         std::fs::remove_dir_all(carpeta).unwrap();
+    }
+
+    #[test]
+    fn la_f_activa_el_gotero_de_glifo_solo_en_modos_con_color() {
+        use crossterm::event::{KeyModifiers, MouseEvent};
+
+        let mut editor = Editor::vacio().unwrap();
+        editor.tecla(KeyCode::Char('2'));
+        assert!(editor.pinceles.actual() == PincelEditor::PincelColor);
+        editor.tecla(KeyCode::Char('f'));
+        assert!(editor.paleta_retoque.esperando_muestra());
+        editor.tecla(KeyCode::Char('f'));
+        assert!(!editor.paleta_retoque.esperando_muestra());
+
+        let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        let clic = |kind, column, row| MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        editor.tecla(KeyCode::Char('1'));
+        editor.mouse(clic(MouseEventKind::Down(MouseButton::Left), 2, 6));
+        assert!(editor.pinceles.actual() == PincelEditor::PincelSombra);
+        editor.tecla(KeyCode::Char('f'));
+        assert!(editor.panel_color().is_none());
+        assert!(!editor.paleta_retoque.esperando_muestra());
+
+        editor.tecla(KeyCode::Char('4'));
+        editor.tecla(KeyCode::Char(' '));
+        terminal.draw(|f| editor.dibujar(f)).unwrap();
+        editor.tecla(KeyCode::Char('f'));
+        assert!(editor
+            .panel_color()
+            .is_some_and(DialogoColor::esperando_muestra));
     }
 
     #[test]
@@ -2623,6 +2703,22 @@ mod pruebas {
     }
 
     #[test]
+    fn guardar_proyecto_ron_pelado_agrega_ascii_al_nombre() {
+        assert_eq!(
+            ruta_con_ascii(Path::new("foo.ron")),
+            PathBuf::from("foo.ascii.ron")
+        );
+        assert_eq!(
+            ruta_con_ascii(Path::new("dir/foo.RON")),
+            PathBuf::from("dir/foo.ascii.ron")
+        );
+        assert_eq!(
+            ruta_con_ascii(Path::new("foo.ascii.ron")),
+            PathBuf::from("foo.ascii.ron")
+        );
+    }
+
+    #[test]
     fn la_cabeza_y_el_torso_se_pueden_arrastrar_hasta_la_primera_fila() {
         for ranura in ['3', '4'] {
             let mut editor =
@@ -2710,7 +2806,9 @@ mod pruebas {
         let mut editor =
             Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
         editor.escena = Escena::nueva(24, 14, Destino::Lugar).unwrap();
-        editor.tecla(KeyCode::Char('f'));
+        let antes = editor.capturar();
+        editor.agregar(Objeto::Casa(Casa::nueva(2, 2)));
+        editor.registrar_cambio(antes);
         let color = Rgb(200, 180, 150);
         for x in 8..=13 {
             for y in 6..=8 {
@@ -3792,7 +3890,9 @@ mod pruebas {
         let mut editor =
             Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
         let control = |tecla| KeyEvent::new(KeyCode::Char(tecla), KeyModifiers::CONTROL);
-        editor.tecla(KeyCode::Char('f'));
+        let antes = editor.capturar();
+        editor.agregar(Objeto::Casa(Casa::nueva(2, 2)));
+        editor.registrar_cambio(antes);
         editor.guardado = Some(editor.escena.clone());
         assert!(!editor.modificado());
 
@@ -3827,7 +3927,9 @@ mod pruebas {
         let mut editor =
             Editor::abrir(PathBuf::from("proyecto-de-prueba-inexistente.ron")).unwrap();
         editor.tecla(KeyCode::Char('3'));
-        editor.tecla(KeyCode::Char('f'));
+        let antes = editor.capturar();
+        editor.agregar(Objeto::Casa(Casa::nueva(2, 2)));
+        editor.registrar_cambio(antes);
         let mut terminal = Terminal::new(TestBackend::new(80, 32)).unwrap();
         terminal.draw(|f| editor.dibujar(f)).unwrap();
         let x = editor.area.x + 7;

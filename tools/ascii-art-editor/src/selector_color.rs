@@ -263,6 +263,11 @@ impl DialogoColor {
         self.esperando_muestra()
     }
 
+    pub fn alternar_gotero_glifo(&mut self) -> bool {
+        self.alternar_cuentagotas(Cuentagotas::Glifo);
+        self.esperando_muestra()
+    }
+
     pub fn elegir_sin_fondo(&mut self) {
         self.cancelar_muestra();
         self.elegir_objetivo(1);

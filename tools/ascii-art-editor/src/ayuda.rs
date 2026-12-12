@@ -14,7 +14,7 @@ const GUIA: &[(&str, &str)] = &[
     ),
     (
         "",
-        "1–4 ranuras · Espacio coloca · F coloca una casa · Q/Supr borra",
+        "1–4 ranuras · Espacio coloca · Q/Supr borra",
     ),
     (
         "",
@@ -31,7 +31,11 @@ const GUIA: &[(&str, &str)] = &[
     ("", "Ctrl+Z deshace · Ctrl+Mayús+Z rehace"),
     (
         "",
-        "Ctrl+A abre · Ctrl+G guarda · Ctrl+E exporta · Ctrl+Mayús+E exporta a un actor",
+        "Ctrl+A abre · Ctrl+G guarda · Ctrl+E exporta a ANSI · Ctrl+Mayús+E escribe el retrato en un actor .ron",
+    ),
+    (
+        "",
+        "F activa el gotero de glifo en los modos con color; con PincelSombra o PincelArrastre no hace nada.",
     ),
     (
         "Objetos y capas",
@@ -71,7 +75,7 @@ const GUIA: &[(&str, &str)] = &[
     ),
     (
         "Retratos del juego",
-        "Ctrl+A abre actores .ron, proyectos y ANSI. Al guardar sobre un actor, se actualiza el retrato base y se conservan la ficha, las expresiones y el parpadeo.",
+        "Ctrl+A abre actores .ron, proyectos y ANSI. Ctrl+Mayús+E escribe el retrato en un actor .ron: actualiza uno existente o crea su ficha si el archivo no existe. Al actualizar, se conservan la ficha, las expresiones y el parpadeo.",
     ),
     (
         "",

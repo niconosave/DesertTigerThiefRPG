@@ -191,10 +191,7 @@ pub fn es_destino_actor(ruta: &Path) -> bool {
     {
         return false;
     }
-    ruta.parent()
-        .and_then(Path::file_name)
-        .is_some_and(|carpeta| carpeta == "actors")
-        || fs::read_to_string(ruta).is_ok_and(|texto| parece_actor(&texto))
+    fs::read_to_string(ruta).is_ok_and(|texto| parece_actor(&texto))
 }
 
 fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
@@ -634,7 +631,7 @@ mod pruebas {
             assert!(
                 resultado
                     .lines()
-                    .any(|linea| linea.contains("frente: ") && linea.contains("fondo: "))
+                    .any(|linea| linea.contains("frente:") && linea.contains("fondo:"))
             );
             let retrato = leer_en_el_juego(&carpeta.join("retrato.ron"), &resultado);
             assert_eq!(retrato.base().celdas()[5].glifo, '@');
