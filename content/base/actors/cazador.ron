@@ -10,7 +10,62 @@
         (tipo: Conoce, destino: Lugar("bosque_oscuro")),
         (tipo: Conoce, destino: Lugar("vado_de_tamrut")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente: "#b6b8b8", fondo: None),
+            '#': (frente: "#54392c", fondo: None),
+            '$': (frente: "#231c17", fondo: None),
+            '%': (frente: "#bb9831", fondo: None),
+            '&': (frente: "#6a564b", fondo: None),
+            '(': (frente: "#000000", fondo: Some("#000000")),
+            ')': (frente: "#5ad9df", fondo: Some("#000000")),
+            '*': (frente: "#bc8a67", fondo: None),
+            '+': (frente: "#2e1f18", fondo: Some("#4c3328")),
+            ',': (frente: "#442e24", fondo: None),
+            '-': (frente: "#65503a", fondo: None),
+            '.': (frente: "#e0dbae", fondo: None),
+            '/': (frente: "#7d3a3e", fondo: None),
+            '0': (frente: "#373526", fondo: None),
+            '1': (frente: "#e0dbae", fondo: Some("#373526")),
+            '2': (frente: "#d3b341", fondo: None),
+            '3': (frente: "#1d1c14", fondo: Some("#302f21")),
+            '4': (frente: "#1e1d14", fondo: Some("#323022")),
+        },
+        base: (
+            arte: r#"
+                        
+         ▄█▄            
+        ████            
+        ▀▄█▀▄█▄         
+         ▄██████▄       
+        ▄█████▀▀        
+       ▄████▀█o█        
+       ░████████▀       
+       ▀███▀████        
+           ██▄          
+     ▄█▄  ████ ▄█▄      
+    ▄███▄██████▄███▄    
+   ▄██▀██▀█▄█▄███▀██▄   
+   ░░░░█▀██▀█▀█▀█░░░░   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!###!!!!!!!!!!!!
+!!!!!!!!#$$#!!!!!!!!!!!!
+!!!!!!!!#%%%###!!!!!!!!!
+!!!!!!!!!#$$#$##&!!!!!!!
+!!!!!!!!#$##$$##!!!!!!!!
+!!!!!!!#$#$$$()*!!!!!!!!
+!!!!!!!+$$#$*****!!!!!!!
+!!!!!!!,$#$#****!!!!!!!!
+!!!!!!!!!!!---!!!!!!!!!!
+!!!!!...!!/--/!...!!!!!!
+!!!!.....0////0.....!!!!
+!!!..01..102220..10..!!!
+!!!333301002220104444!!!
+"#),
+        ),
+    )),
     politica: Lua(r#"
 if actor.lugar == "valle_fertil"
     and mundo.fecha.anio == 2025

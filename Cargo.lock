@@ -58,6 +58,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ascii-art-editor"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "desert-tiger-app",
+ "flate2",
+ "ratatui",
+ "ron",
+ "serde",
+ "serde_json",
+ "unicode-width",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

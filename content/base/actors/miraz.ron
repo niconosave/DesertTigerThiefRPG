@@ -10,6 +10,73 @@
         (tipo: Necesita, destino: Concepto("mantener_trafico_nuris")),
         (tipo: Conoce, destino: Lugar("nuris")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '@': (frente:"rojoClaro",fondo:Some("#dec189")),
+            '?': (frente:"#2b466f",fondo:Some("#2b466f")),
+            ';': (frente:"#c8993b",fondo:Some("#c8993b")),
+            '<': (frente:"#aaaba6",fondo:Some("#aaaba6")),
+            '=': (frente:"rojoClaro",fondo:Some("#2b466f")),
+            '>': (frente:"rojo",fondo:Some("#2b466f")),
+            ':': (frente:"#c8993b",fondo:Some("#64625d")),
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#a3a098",fondo:None),
+            '$': (frente:"#e9e5da",fondo:None),
+            '%': (frente:"#64625d",fondo:None),
+            '&': (frente:"#957087",fondo:None),
+            '(': (frente:"#19181b",fondo:None),
+            ')': (frente:"#ebe9dc",fondo:None),
+            '*': (frente:"#c8993b",fondo:None),
+            '+': (frente:"#131213",fondo:None),
+            ',': (frente:"#aaaba6",fondo:None),
+            '-': (frente:"#000000",fondo:Some("#000000")),
+            '.': (frente:"#f6d668",fondo:Some("#000000")),
+            '/': (frente:"#a3372d",fondo:None),
+            '0': (frente:"#d75c45",fondo:None),
+            '1': (frente:"#6a1e1d",fondo:None),
+            '2': (frente:"#9d2d2c",fondo:None),
+            '3': (frente:"#dec189",fondo:Some("#6a1e1d")),
+            '4': (frente:"#dec189",fondo:None),
+            '5': (frente:"#dec189",fondo:Some("#c8993b")),
+            '6': (frente:"#dec189",fondo:Some("#2b466f")),
+            '7': (frente:"#2b466f",fondo:None),
+            '8': (frente:"#2b466f",fondo:Some("#b6a37b")),
+            '9': (frente:"#b6a37b",fondo:None),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+                        
+                        
+        ██████████      
+      ▐███████████      
+      ▐█████████▄█      
+       ████████)████    
+       ▐████████████    
+       ▐█████████▀▀     
+       ▐█████████       
+   ███▀▀▀▀▀▄▀▀▀▀▀████   
+  █████████▄▀▀🭄▀▀▄████  
+  ████████████🭜███████  
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!#$$$$$$#$#!!!!!!
+!!!!!!#$$$$$$$#%$#!!!!!!
+!!!!!!%#$$$##%)*:%!!!!!!
+!!!!!!!%###(,+-./**+!!!!
+!!!!!!!+*+*+,,,+,)),!!!!
+!!!!!!!++0**+++,,,,!!!!!
+!!!!!!!00+++**,,,!!!!!!!
+!!!122333345;;<<<4222!!!
+!!122222227744@4478222!!
+!!12222222288?>?788222!!
+"#),
+        ),
+    )),
     politica: Ninguna,
 )

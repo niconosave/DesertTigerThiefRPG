@@ -3,6 +3,7 @@ members = [
     "crates/desert-tiger-core",
     "crates/desert-tiger-app",
     "crates/desert-tiger-terminal",
+    "tools/ascii-art-editor",
 ]
 resolver = "3"
 
