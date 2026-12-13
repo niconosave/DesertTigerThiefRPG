@@ -83,6 +83,9 @@ pub(crate) struct RecursosVisuales {
     pub(crate) fogata: Vec<String>,
     pub(crate) estilo_fogata: Style,
     pub(crate) efecto_fogata: Option<ConfiguracionFogata>,
+    /// Olas y corriente del agua del combate; sin el archivo, el agua usa
+    /// solo el patrón del mapa.
+    pub(crate) agua: Option<crate::agua::PatronesAgua>,
 }
 
 impl RecursosVisuales {
@@ -164,6 +167,19 @@ impl RecursosVisuales {
                 recursos.efecto_fogata,
             ) = aplicar().map_err(|e| ErrorRecursos(format!("{}: {e}", ruta.display())))?;
         }
+        let ruta = carpeta.join("agua.ron");
+        if let Some(agua) = leer_agua(&ruta)? {
+            recursos.agua = Some(agua);
+        }
+        // Si los caracteres de las olas no caben en el modo, el agua usa solo
+        // el patrón del mapa.
+        if recursos
+            .agua
+            .as_ref()
+            .is_some_and(|a| modo.validar_glifos(a.glifos()).is_err())
+        {
+            recursos.agua = None;
+        }
         Ok(recursos)
     }
 
@@ -199,6 +215,7 @@ impl RecursosVisuales {
             fogata,
             estilo_fogata,
             efecto_fogata,
+            agua: leer_agua(&raiz.join("agua.ron"))?,
         })
     }
 
@@ -459,6 +476,15 @@ fn leer_ron<T: for<'de> Deserialize<'de>>(ruta: &Path) -> Result<T, ErrorRecurso
     let texto = fs::read_to_string(ruta)
         .map_err(|error| ErrorRecursos(format!("{}: {error}", ruta.display())))?;
     ron::from_str(&texto).map_err(|error| ErrorRecursos(format!("{}: {error}", ruta.display())))
+}
+
+fn leer_agua(ruta: &Path) -> Result<Option<crate::agua::PatronesAgua>, ErrorRecursos> {
+    let agua = leer_ron_opcional::<crate::agua::PatronesAgua>(ruta)?;
+    if let Some(a) = &agua {
+        a.validar()
+            .map_err(|e| ErrorRecursos(format!("{}: {e}", ruta.display())))?;
+    }
+    Ok(agua)
 }
 
 fn leer_ron_opcional<T: for<'de> Deserialize<'de>>(

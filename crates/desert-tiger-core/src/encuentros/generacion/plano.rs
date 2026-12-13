@@ -149,6 +149,25 @@ impl Plano {
         }
     }
 
+    /// Agua de `profundidad` casillas sobre la losa en `fondo`, con roca
+    /// debajo y aire encima hasta el tope de la tierra (contrato 15, 4.4).
+    pub(crate) fn inundar(&mut self, zona: Zona, fondo: u16, profundidad: u16, agua: Agua) {
+        let tope = (fondo + ALTO_COLUMNA - 1).max(fondo + profundidad + 2);
+        self.roca_bajo(zona, fondo);
+        self.columnas(zona, fondo, fondo, Celda::Suelo);
+        self.columnas(zona, fondo + 1, fondo + profundidad, Celda::Agua(agua));
+        self.columnas(zona, fondo + profundidad + 1, tope, Celda::Aire);
+    }
+
+    /// Cambia el rumbo de todos los ríos.
+    fn cambiar_rumbos(&mut self, cambio: fn(Rumbo) -> Rumbo) {
+        for c in &mut self.celdas {
+            if let Celda::Agua(Agua::Rio(r)) = c {
+                *r = cambio(*r);
+            }
+        }
+    }
+
     /// Escribe `celda` de `z0` a `z1` (incluidos) en cada casilla de la zona.
     fn columnas(&mut self, zona: Zona, z0: u16, z1: u16, celda: Celda) {
         for y in zona.y0..=zona.y1.min(self.alto.saturating_sub(1)) {
@@ -428,12 +447,14 @@ impl Plano {
     pub(crate) fn girar(&mut self) {
         let alto = self.alto;
         self.transformar(self.alto, self.ancho, |x, y| (alto - 1 - y, x));
+        self.cambiar_rumbos(Rumbo::girado);
     }
 
     /// Refleja el plano de norte a sur.
     pub(crate) fn reflejar(&mut self) {
         let alto = self.alto;
         self.transformar(self.ancho, self.alto, |x, y| (x, alto - 1 - y));
+        self.cambiar_rumbos(Rumbo::reflejado);
     }
 
     /// Una de las ocho orientaciones, al azar. Las recetas se dibujan con la

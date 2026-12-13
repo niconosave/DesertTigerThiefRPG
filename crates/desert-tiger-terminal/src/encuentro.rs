@@ -1,7 +1,7 @@
 //! Reproducción local de estados ya resueltos; no contiene reglas de combate.
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
-    Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, FichaEncuentro, FraseVisible,
+    Agua, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, FichaEncuentro, FraseVisible,
     GravedadHerida, IndicacionVisible, ObjetivoAtaque, PosturaFicha, Terreno, TerrenoEncuentro,
     TipoEncuadre, TipoEscenario, VistaEncuentro,
 };
@@ -46,7 +46,7 @@ fn suelo_en_sombra(v: &VistaEncuentro, x: u16, y: u16, z: u16) -> bool {
     if celda(x, y, z) != Some(TerrenoEncuentro::Suelo)
         || !matches!(
             celda(x, y, z + 1),
-            Some(TerrenoEncuentro::Aire | TerrenoEncuentro::Vacio)
+            Some(TerrenoEncuentro::Aire | TerrenoEncuentro::Vacio | TerrenoEncuentro::Agua(_))
         )
     {
         return false;
@@ -94,7 +94,7 @@ fn apariencia_solido(
     if z >= corte
         || !matches!(
             celda(x, y, z + 1),
-            Some(TerrenoEncuentro::Aire | TerrenoEncuentro::Vacio)
+            Some(TerrenoEncuentro::Aire | TerrenoEncuentro::Vacio | TerrenoEncuentro::Agua(_))
         )
     {
         return (" ", bloque);
@@ -173,6 +173,8 @@ pub(crate) struct PresentacionEncuentro {
     pub peligro: bool,
     /// En qué momento del pulso está la presentación.
     pub momento: Momento,
+    /// Paso de la animación (250 ms): mueve el agua.
+    pub paso: usize,
 }
 
 /// Momentos de un pulso, uno después del otro: primero el anuncio del
@@ -419,6 +421,14 @@ const PISOS: [(Rgb, Rgb); 8] = [
     ((32, 26, 48), (42, 35, 60)),
 ];
 
+/// El fondo de un piso en sombra.
+fn oscurecer(c: Color) -> Color {
+    match c {
+        Color::Rgb(r, g, b) => Color::Rgb(r / 2, g / 2, b / 2),
+        otro => otro,
+    }
+}
+
 /// El fondo del piso en la altura `z`.
 fn color_piso(z: u16, claro: bool) -> Color {
     let (oscuro, luz) = PISOS[usize::from(z) % PISOS.len()];
@@ -554,6 +564,7 @@ pub(crate) fn dibujar_con(
     let mut desconocidos = std::collections::BTreeSet::new();
     let izquierda = (a.width - ancho * 2) / 2;
     let mut propietarios = std::collections::BTreeMap::new();
+    let orilla = crate::agua::distancias_a_orilla(v);
     // Composición de fondo a frente; Z solo desempata dentro de una fila física.
     for y in 0..v.alto {
         for z in 0..=corte.min(v.altura.saturating_sub(1)) {
@@ -562,8 +573,57 @@ pub(crate) fn dibujar_con(
                 let sx = izquierda + (x - ox) * 2;
                 let t = v.celdas[usize::from((z * v.alto + y) * v.ancho + x)];
                 let color = if z % 2 == 0 { Color::Cyan } else { Color::Blue };
+                // Bajo agua honda (tres o más) el fondo no se ve.
+                if solido(t) && crate::agua::agua_encima(v, x, y, z, corte) >= 3 {
+                    continue;
+                }
+                if let TerrenoEncuentro::Agua(_) = t {
+                    // El fondo ya se dibujó como cualquier piso. El agua pone
+                    // sus caracteres en la fila de su superficie, la misma
+                    // para cualquier profundidad. La honda no deja ver su
+                    // propio fondo: negro donde iría. Lo de detrás se ve.
+                    let Some(s) =
+                        crate::agua::superficie(v, r, &orilla, (x, y, z), corte, presentacion.paso)
+                    else {
+                        continue;
+                    };
+                    let honda = s.profundidad >= 3;
+                    let superficie = fila - i32::from(s.profundidad - 1);
+                    let filas = if honda { vec![fila, superficie] } else { vec![superficie] };
+                    let frente = if apagada(x, y) {
+                        Color::Rgb(60, 60, 60)
+                    } else if s.real <= 1 {
+                        Color::Cyan
+                    } else if s.agua == Agua::Estancada {
+                        Color::Rgb(110, 140, 90)
+                    } else {
+                        s.color.unwrap_or(Color::Blue)
+                    };
+                    for fila in filas {
+                        if fila < 2 || fila >= i32::from(2 + alto) {
+                            continue;
+                        }
+                        for dx in 0..2 {
+                            let celda = (sx + dx, fila as u16);
+                            desconocidos.remove(&celda);
+                            propietarios.insert(celda, (false, None));
+                            if let Some(c) = frame.buffer_mut().cell_mut(celda) {
+                                if fila == superficie {
+                                    c.set_symbol(&s.glifos[usize::from(dx)]).set_fg(frente);
+                                } else {
+                                    c.set_symbol(" ").set_bg(Color::Reset);
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
                 let (glifo, mut fondo) = match t {
-                    TerrenoEncuentro::Aire | TerrenoEncuentro::Vacio => continue,
+                    TerrenoEncuentro::Aire
+                    | TerrenoEncuentro::Vacio
+                    | TerrenoEncuentro::Agua(_) => {
+                        continue;
+                    }
                     TerrenoEncuentro::Desconocido => (" ", Color::Reset),
                     TerrenoEncuentro::Suelo
                     | TerrenoEncuentro::Muro
@@ -573,21 +633,33 @@ pub(crate) fn dibujar_con(
                     TerrenoEncuentro::Indefinido => (";", Color::Reset),
                 };
                 let piso = t == TerrenoEncuentro::Suelo && glifo == ".";
+                // La sombra oscurece el piso y lo trama. Lo que cae encima
+                // (sangre, agua, fichas) reemplaza la trama y deja solo el
+                // fondo oscurecido.
+                let sombra = piso && suelo_en_sombra(v, x, y, z);
+                let mut color = color;
                 if piso {
-                    fondo = if suelo_en_sombra(v, x, y, z) {
-                        Color::Reset
-                    } else {
-                        color_piso(z, (x + y) % 2 == 1)
-                    };
+                    fondo = color_piso(z, (x + y) % 2 == 1);
+                    if sombra {
+                        fondo = oscurecer(fondo);
+                        color = Color::Rgb(0, 0, 0);
+                    }
                 }
+                let trama = if r.ascii { ":" } else { "░" };
                 let superior = solido(t) && z < corte && matches!(glifo, "." | "+");
                 // En el corte se ve una sección plana; las caras inferiores dan volumen.
                 let seccion = solido(t) && z == corte.min(v.altura.saturating_sub(1));
+                // El borde de lo conocido se ve en corte, como el borde del mapa.
                 let frente_vacio = y + 1 == v.alto
                     || matches!(
                         v.celdas
                             .get(usize::from((z * v.alto + y + 1) * v.ancho + x)),
-                        Some(TerrenoEncuentro::Aire | TerrenoEncuentro::Vacio)
+                        Some(
+                            TerrenoEncuentro::Aire
+                                | TerrenoEncuentro::Vacio
+                                | TerrenoEncuentro::Agua(_)
+                                | TerrenoEncuentro::Desconocido
+                        )
                     );
                 let mut muestras = vec![];
                 if seccion {
@@ -609,7 +681,9 @@ pub(crate) fn dibujar_con(
                     }
                     muestras.push((
                         fila - 1,
-                        if piso {
+                        if sombra {
+                            [trama, trama]
+                        } else if piso {
                             [" ", " "]
                         } else if glifo == "+" {
                             ["+", "+"]
@@ -641,7 +715,14 @@ pub(crate) fn dibujar_con(
                     for dx in 0..2 {
                         // Lo que queda a la vista es lo último que se dibuja:
                         // lo conocido de adelante tapa lo desconocido de atrás
-                        // (la roca debajo de un palacio, por ejemplo).
+                        // (la roca debajo de un palacio, por ejemplo). Lo
+                        // desconocido no borra terreno ya visto detrás: no se
+                        // sabe qué hay ahí. Sí oculta fichas, que delatarían.
+                        if t == TerrenoEncuentro::Desconocido
+                            && propietarios.get(&(sx + dx, sy)) == Some(&(false, None))
+                        {
+                            continue;
+                        }
                         if t == TerrenoEncuentro::Desconocido {
                             desconocidos.insert((sx + dx, sy));
                         } else {
@@ -1465,6 +1546,7 @@ mod pruebas {
                         episodio: true,
                         peligro: false,
                         momento: Momento::Resto,
+                        paso: 0,
                     },
                 )
             })
@@ -1808,6 +1890,7 @@ mod pruebas {
                         episodio: true,
                         peligro: false,
                         momento: Momento::Resto,
+                        paso: 0,
                     },
                 )
             })
@@ -1891,7 +1974,7 @@ mod pruebas {
         assert!(torso >= 2 && torso + 1 < 2 + i32::from(alto));
     }
     #[test]
-    fn sombra_fondo_negro_y_longitud_independiente_del_corte() {
+    fn sombra_tramada_y_longitud_independiente_del_corte() {
         use ratatui::{Terminal, backend::TestBackend};
         let recursos = RecursosVisuales::cargar(
             &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/terminal"),
@@ -1923,7 +2006,7 @@ mod pruebas {
                 })
                 .unwrap();
             // Piso en (2,5): extremo lejano de la sombra de altura tres.
-            assert_eq!(terminal.backend().buffer()[(35, 8)].bg, Color::Reset);
+            assert_eq!(terminal.backend().buffer()[(35, 8)].symbol(), "░");
             assert_eq!(
                 terminal.backend().buffer()[(33, 9)].bg,
                 Color::Rgb(25, 35, 46)
@@ -2171,7 +2254,7 @@ mod pruebas {
         assert_eq!(terminal.backend().buffer().content[piernas].symbol(), "^");
         assert_eq!(
             terminal.backend().buffer().content[piernas].bg,
-            Color::Reset
+            Color::Rgb(9, 13, 18)
         );
         v = sin_columna;
 

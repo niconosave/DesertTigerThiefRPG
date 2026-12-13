@@ -22,7 +22,7 @@ use super::super::super::*;
 use super::super::plano::{Plano, Punto, Zona};
 use super::super::tipo::{Ambiente, Terreno};
 use super::calles::{entre, salida};
-use super::fondo::{ALTURA, Fondo, alrededor};
+use super::fondo::{ALTURA, Casilla, Fondo, alrededor};
 use super::ladera::DESNIVEL;
 use super::{bosque, costa, descampado, ladera, pantano, ribera};
 
@@ -97,8 +97,10 @@ impl Recinto {
 /// Lo que rodea el recinto (diseño, 4.2).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Barrera {
-    /// Barranco o agua: se cruza por puentes.
-    Hueco,
+    /// Un barranco: se cruza por puentes.
+    Barranco,
+    /// Un foso de agua honda, lleno por un arroyo: se cruza por puentes.
+    Foso,
     /// Maleza o empalizada: se cruza por aberturas.
     Cerco,
 }
@@ -145,9 +147,12 @@ pub(crate) fn construir(
         Terreno::Descampado => descampado::trazar,
         Terreno::Calles => return Err("campamento en las calles".into()),
     };
+    // Sin un río cerca no hay de dónde sacar agua para un foso.
+    let rio = terreno == Terreno::Ribera || ambiente.contains(&Ambiente::Fluvial);
     let barrera = match terreno {
-        Terreno::Bosque | Terreno::Descampado => Barrera::Cerco,
-        _ => Barrera::Hueco,
+        Terreno::Ladera | Terreno::Calles => Barrera::Barranco,
+        _ if rio => Barrera::Foso,
+        _ => Barrera::Cerco,
     };
     let mut trazado = trazar(ancho, alto, ambiente, Some(ocupado), azar)?;
     let piso = trazado
@@ -155,9 +160,19 @@ pub(crate) fn construir(
         .ok_or("recinto sobre un hueco")?;
     trazado.despejar(ocupado);
     match barrera {
-        Barrera::Hueco => trazado.poner_piso(barranco, None),
+        Barrera::Barranco => trazado.poner(barranco, Casilla::Hueco),
+        Barrera::Foso => {
+            trazado.poner(
+                barranco,
+                Casilla::Agua {
+                    profundidad: 2,
+                    agua: Agua::Estancada,
+                },
+            );
+            arroyo(&mut trazado, barranco, azar)?;
+        }
         Barrera::Cerco => {
-            trazado.poner_piso(barranco, Some(piso));
+            trazado.poner(barranco, Casilla::Tierra(piso));
             for y in barranco.y0..=barranco.y1 {
                 for x in barranco.x0..=barranco.x1 {
                     trazado.obstaculos.insert((x, y));
@@ -165,7 +180,7 @@ pub(crate) fn construir(
             }
         }
     }
-    trazado.poner_piso(zona, Some(piso));
+    trazado.poner(zona, Casilla::Tierra(piso));
     let pasos = elegir_pasos(&recinto, &trazado, piso, azar)?;
     // Las aberturas del cerco.
     for &(lado, u) in &pasos {
@@ -191,8 +206,9 @@ pub(crate) fn construir(
     let entrada = trazado.pie(0, alto / 2).ok_or("entrada sobre un hueco")?;
 
     // Adentro, sobre el suelo del recinto.
-    p.nivelar(piso)?;
-    let en = |(x, y): (u16, u16)| Posicion { x, y, z: piso + 1 };
+    let losa = trazado.losa(piso);
+    p.nivelar(losa)?;
+    let en = |(x, y): (u16, u16)| Posicion { x, y, z: losa + 1 };
     let fogata = (recinto.x(cx), cy);
     p.rellenar(Zona::casilla(fogata.0, fogata.1), Celda::Muro);
     cercar(
@@ -279,6 +295,33 @@ fn tiendas(p: &mut Plano, r: &Recinto, azar: &mut dyn FuenteAzar) -> Result<(), 
     Ok(())
 }
 
+/// El arroyo que llena el foso: agua baja de una casilla que zigzaguea desde
+/// el borde norte o el sur hasta el foso, y corre hacia él.
+fn arroyo(trazado: &mut Fondo, foso: Zona, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
+    let del_norte = sortear(azar, 2)? == 0;
+    let (filas, rumbo): (Vec<u16>, _) = if del_norte {
+        ((0..foso.y0).rev().collect(), Rumbo::Sur)
+    } else {
+        ((foso.y1 + 1..trazado.alto).collect(), Rumbo::Norte)
+    };
+    let (izquierda, derecha) = (foso.x0 + 2, foso.x1 - 2);
+    let mut x = entre(azar, (izquierda, derecha))?;
+    let agua = Casilla::Agua {
+        profundidad: 1,
+        agua: Agua::Rio(rumbo),
+    };
+    for y in filas {
+        trazado.poner(Zona::casilla(x, y), agua);
+        // Al torcerse, la casilla del costado también lleva agua: el arroyo
+        // no se corta en diagonal.
+        let nuevo = (i32::from(x) + sortear(azar, 3)? as i32 - 1)
+            .clamp(i32::from(izquierda), i32::from(derecha)) as u16;
+        trazado.poner(Zona::casilla(nuevo, y), agua);
+        x = nuevo;
+    }
+    Ok(())
+}
+
 /// Dos o tres pasos en lados distintos, cada uno donde la ladera de enfrente
 /// está a la altura del recinto o a un desnivel, y pareja por dos casillas
 /// para la rampa.
@@ -331,22 +374,25 @@ fn puente(
     separa: (IdEspacio, IdEspacio),
 ) {
     let en = |(x, y): (u16, u16), z: u16| Posicion { x, y, z };
+    let losa = trazado.losa(piso);
     let mut recorrido = vec![];
     for (k, u) in (u..u + trazado.carril).enumerate() {
         let mut carril: Vec<Posicion> = (1..=BARRANCO)
             .rev()
-            .map(|d| en(r.afuera(lado, u, d), piso + 1))
+            .map(|d| en(r.afuera(lado, u, d), losa + 1))
             .collect();
-        if barrera == Barrera::Hueco {
+        if barrera != Barrera::Cerco {
+            // El tablero, seco por encima.
             for q in &carril {
-                p.poner(Posicion { z: piso, ..*q }, Celda::Suelo);
+                p.poner(Posicion { z: losa, ..*q }, Celda::Suelo);
+                p.poner(*q, Celda::Aire);
             }
         }
         let enfrente = r.afuera(lado, u, BARRANCO + 1);
-        let otro = trazado.piso(enfrente.0, enfrente.1).unwrap_or(piso);
-        if otro != piso {
+        let otro = trazado.losa(trazado.piso(enfrente.0, enfrente.1).unwrap_or(piso));
+        if otro != losa {
             // Un escalón a mitad del desnivel y la ladera.
-            let medio = (piso + otro) / 2 + 1;
+            let medio = (losa + otro) / 2 + 1;
             p.escalera(
                 vec![
                     carril[0],

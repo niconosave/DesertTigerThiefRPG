@@ -1,5 +1,6 @@
-//! El fondo de un terreno al aire libre (contrato 15, 4.5, «Plan 065»): la
-//! altura del piso de cada casilla o un hueco (agua, barranco), los
+//! El fondo de un terreno al aire libre (contrato 15, 4.5, «Plan 065» y
+//! «Plan 069»): cada casilla es tierra con su altura, agua con su
+//! profundidad o un hueco (el barranco); además, los
 //! obstáculos que se levantan sobre el piso (rocas, troncos) y las rampas
 //! entre alturas.
 //!
@@ -25,15 +26,28 @@ pub(crate) struct Rampa {
     pub carriles: Vec<[(u16, u16); 3]>,
 }
 
+/// Lo que hay en una casilla del fondo.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Casilla {
+    /// La altura de la losa.
+    Tierra(u16),
+    /// Con profundidad 1 se camina; con más, no.
+    Agua { profundidad: u16, agua: Agua },
+    /// Un barranco.
+    Hueco,
+}
+
 /// Un terreno antes de dibujarse.
 pub(crate) struct Fondo {
     pub ancho: u16,
     pub alto: u16,
-    /// La losa de cada casilla, por filas; `None` es un hueco: agua o
-    /// barranco.
-    pisos: Vec<Option<u16>>,
+    /// Por filas.
+    casillas: Vec<Casilla>,
     /// Rocas, troncos o cercos: macizos sobre su piso.
     pub obstaculos: BTreeSet<(u16, u16)>,
+    /// Si los obstáculos tienen una sola casilla de alto, como las rocas de
+    /// la costa; si no, tapan a una persona.
+    pub obstaculos_bajos: bool,
     pub rampas: Vec<Rampa>,
     /// Ancho de las rampas y los pasos: uno con `riscoEstrecho`.
     pub carril: u16,
@@ -45,8 +59,9 @@ impl Fondo {
         Self {
             ancho,
             alto,
-            pisos: vec![Some(0); usize::from(ancho) * usize::from(alto)],
+            casillas: vec![Casilla::Tierra(0); usize::from(ancho) * usize::from(alto)],
             obstaculos: BTreeSet::new(),
+            obstaculos_bajos: false,
             rampas: vec![],
             carril: if ambiente.contains(&Ambiente::RiscoEstrecho) {
                 1
@@ -58,29 +73,58 @@ impl Fondo {
     fn indice(&self, x: u16, y: u16) -> usize {
         usize::from(y) * usize::from(self.ancho) + usize::from(x)
     }
-    pub(crate) fn piso(&self, x: u16, y: u16) -> Option<u16> {
-        self.pisos[self.indice(x, y)]
+    pub(crate) fn casilla(&self, x: u16, y: u16) -> Casilla {
+        self.casillas[self.indice(x, y)]
     }
-    /// Cambia el piso de la zona y le quita los obstáculos.
-    pub(crate) fn poner_piso(&mut self, zona: Zona, piso: Option<u16>) {
+    /// La altura de la tierra; `None` si es agua o hueco.
+    pub(crate) fn piso(&self, x: u16, y: u16) -> Option<u16> {
+        match self.casilla(x, y) {
+            Casilla::Tierra(piso) => Some(piso),
+            _ => None,
+        }
+    }
+    /// Cambia lo que hay en la zona y le quita los obstáculos.
+    pub(crate) fn poner(&mut self, zona: Zona, casilla: Casilla) {
         for y in zona.y0..=zona.y1.min(self.alto - 1) {
             for x in zona.x0..=zona.x1.min(self.ancho - 1) {
                 let i = self.indice(x, y);
-                self.pisos[i] = piso;
+                self.casillas[i] = casilla;
             }
         }
         self.despejar(zona);
     }
+    /// Cuánto sube la tierra al dibujarse para que el agua honda tenga su
+    /// fondo más abajo: la profundidad mayor menos uno.
+    fn alza(&self) -> u16 {
+        self.casillas
+            .iter()
+            .filter_map(|c| match c {
+                Casilla::Agua { profundidad, .. } => Some(profundidad - 1),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0)
+    }
+    /// La losa de la tierra en `piso`, ya dibujada.
+    pub(crate) fn losa(&self, piso: u16) -> u16 {
+        piso + self.alza()
+    }
     pub(crate) fn despejar(&mut self, zona: Zona) {
         self.obstaculos.retain(|&(x, y)| !zona.contiene(x, y));
     }
-    /// Si se puede pisar: tiene piso y nada encima.
-    pub(crate) fn tierra(&self, x: u16, y: u16) -> bool {
-        self.piso(x, y).is_some() && !self.obstaculos.contains(&(x, y))
+    /// Si se puede pisar: tierra o agua baja, sin nada encima.
+    pub(crate) fn pisable(&self, x: u16, y: u16) -> bool {
+        self.pie(x, y).is_some() && !self.obstaculos.contains(&(x, y))
     }
-    /// Donde se para una ficha en esa casilla.
+    /// Donde se para una ficha en esa casilla, ya dibujada: sobre la tierra o
+    /// con el agua baja a la cintura.
     pub(crate) fn pie(&self, x: u16, y: u16) -> Option<Posicion> {
-        self.piso(x, y).map(|piso| Posicion { x, y, z: piso + 1 })
+        let z = match self.casilla(x, y) {
+            Casilla::Tierra(piso) => self.losa(piso) + 1,
+            Casilla::Agua { profundidad: 1, .. } => self.alza() + 1,
+            _ => return None,
+        };
+        Some(Posicion { x, y, z })
     }
     /// Las casillas de las rampas y las de alrededor.
     pub(crate) fn junto_a_rampas(&self) -> Vec<Zona> {
@@ -119,21 +163,31 @@ impl Fondo {
     /// Escribe pisos, obstáculos y rampas. Cada rampa es una conexión entre
     /// los espacios de sus dos puntas.
     pub(crate) fn dibujar(&self, p: &mut Plano, espacio: impl Fn(u16, u16) -> IdEspacio) {
+        let alza = self.alza();
         for y in 0..self.alto {
             for x in 0..self.ancho {
-                let casilla = Zona::casilla(x, y);
-                match self.piso(x, y) {
-                    Some(piso) if self.obstaculos.contains(&(x, y)) => {
-                        p.rellenar_sobre(casilla, Celda::Muro, piso)
+                let zona = Zona::casilla(x, y);
+                match self.casilla(x, y) {
+                    Casilla::Tierra(piso) if self.obstaculos.contains(&(x, y)) => {
+                        if self.obstaculos_bajos {
+                            p.rellenar_sobre(zona, Celda::Suelo, piso + alza);
+                            p.poner(Posicion { x, y, z: piso + alza + 1 }, Celda::Muro);
+                        } else {
+                            p.rellenar_sobre(zona, Celda::Muro, piso + alza)
+                        }
                     }
-                    Some(piso) => p.rellenar_sobre(casilla, Celda::Suelo, piso),
-                    None => p.rellenar_sobre(casilla, Celda::Vacio, 0),
+                    Casilla::Tierra(piso) => p.rellenar_sobre(zona, Celda::Suelo, piso + alza),
+                    // La superficie queda a la altura de los pies en la tierra.
+                    Casilla::Agua { profundidad, agua } => {
+                        p.inundar(zona, alza + 1 - profundidad, profundidad, agua)
+                    }
+                    Casilla::Hueco => p.rellenar_sobre(zona, Celda::Vacio, 0),
                 }
             }
         }
         for carril in self.rampas.iter().flat_map(|r| &r.carriles) {
             let [abajo, _, arriba] = *carril;
-            let base = self.piso(abajo.0, abajo.1).unwrap_or(0);
+            let base = self.losa(self.piso(abajo.0, abajo.1).unwrap_or(0));
             let recorrido = carril
                 .iter()
                 .zip(1..)
@@ -211,7 +265,7 @@ pub(crate) fn sin_asentamiento(
     for y in 0..alto {
         let pie = fondo
             .pie(medio, y)
-            .filter(|_| fondo.tierra(medio, y) && !fondo.en_rampa(medio, y));
+            .filter(|_| fondo.pisable(medio, y) && !fondo.en_rampa(medio, y));
         match pie {
             Some(q) if tramo.last().is_none_or(|u| u.z == q.z) => tramo.push(q),
             _ => {

@@ -7,16 +7,19 @@ use super::super::plano::{Plano, Zona};
 use super::super::tipo::Ambiente;
 use super::calles::entre;
 use super::costa::orilla;
-use super::fondo::{self, ALTO, ANCHO, Fondo};
+use super::fondo::{self, ALTO, ANCHO, Casilla, Fondo};
 
 const RIO: (u16, u16) = (3, 4);
 const RIO_CAUDALOSO: (u16, u16) = (5, 7);
 const VADO: (u16, u16) = (2, 3);
-/// Troncos cada cien casillas de orilla: como el bosque, más si es fértil y
-/// casi ninguno en tierra árida.
-const ARBOLEDA: usize = 12;
-const ARBOLEDA_FERTIL: usize = 20;
-const ARBOLEDA_ARIDA: usize = 2;
+/// Troncos cada cien casillas de orilla; más si es fértil y casi ninguno en
+/// tierra árida.
+const ARBOLEDA: usize = 8;
+const ARBOLEDA_FERTIL: usize = 14;
+const ARBOLEDA_ARIDA: usize = 1;
+/// Troncos sueltos cada cien casillas en el resto del mapa.
+const SUELTOS: usize = 2;
+const SUELTOS_FERTIL: usize = 3;
 /// Casillas desde el agua que cuentan como orilla.
 const ORILLA: u16 = 3;
 
@@ -31,12 +34,12 @@ pub(crate) fn trazar(
 ) -> Result<Fondo, ErrorEncuentro> {
     let mut fondo = Fondo::llano(ancho, alto, ambiente);
     let vado = rio(&mut fondo, ambiente, evitar, azar)?;
-    let densidad = if ambiente.contains(&Ambiente::Arido) {
-        ARBOLEDA_ARIDA
+    let (densidad, sueltos) = if ambiente.contains(&Ambiente::Arido) {
+        (ARBOLEDA_ARIDA, 0)
     } else if ambiente.contains(&Ambiente::Fertil) {
-        ARBOLEDA_FERTIL
+        (ARBOLEDA_FERTIL, SUELTOS_FERTIL)
     } else {
-        ARBOLEDA
+        (ARBOLEDA, SUELTOS)
     };
     // Arboledas en las orillas: se respeta todo lo demás.
     let mut lejos: Vec<Zona> = vec![];
@@ -52,15 +55,18 @@ pub(crate) fn trazar(
             }
         }
     }
-    lejos.extend(frente_al_vado(&vado));
-    lejos.extend(evitar);
+    let respetar: Vec<Zona> = frente_al_vado(&vado).into_iter().chain(evitar).collect();
+    lejos.extend(respetar.iter().copied());
     fondo.sembrar(densidad, &lejos, azar)?;
+    // Alguno suelto más lejos, sin llegar a ser un bosque.
+    fondo.sembrar(sueltos, &respetar, azar)?;
     Ok(fondo)
 }
 
 /// Traza el río sobre `fondo` y devuelve las casillas del vado. Con
 /// `AguasSomeras` y sin campamento cruza de norte a sur por el medio, y el
-/// vado es el único paso; si no, corre a lo largo del borde norte.
+/// vado, de agua baja, es el único paso; si no, corre a lo largo del borde
+/// norte. Corre hacia un lado, al azar.
 pub(super) fn rio(
     fondo: &mut Fondo,
     ambiente: &BTreeSet<Ambiente>,
@@ -77,7 +83,18 @@ pub(super) fn rio(
         },
     )?;
     let mut vado = BTreeSet::new();
-    if ambiente.contains(&Ambiente::AguasSomeras) && evitar.is_none() {
+    let cruza = ambiente.contains(&Ambiente::AguasSomeras) && evitar.is_none();
+    let rumbos = if cruza {
+        [Rumbo::Norte, Rumbo::Sur]
+    } else {
+        [Rumbo::Este, Rumbo::Oeste]
+    };
+    let agua = Agua::Rio(rumbos[sortear(azar, 2)?]);
+    let hondo = Casilla::Agua {
+        profundidad: 2,
+        agua,
+    };
+    if cruza {
         // Se tuerce de a una casilla.
         let medio = i32::from(ancho / 2);
         let mut c = medio;
@@ -87,11 +104,13 @@ pub(super) fn rio(
             let x0 = (c - i32::from(w) / 2) as u16;
             let es_vado = (y_vado..y_vado + filas).contains(&y);
             for x in x0..x0 + w {
-                if es_vado {
+                let profundidad = if es_vado {
                     vado.insert((x, y));
+                    1
                 } else {
-                    fondo.poner_piso(Zona::casilla(x, y), None);
-                }
+                    2
+                };
+                fondo.poner(Zona::casilla(x, y), Casilla::Agua { profundidad, agua });
             }
             c = (c + sortear(azar, 3)? as i32 - 1).clamp(medio - 3, medio + 3);
         }
@@ -99,7 +118,7 @@ pub(super) fn rio(
         let agua = orilla(ancho, alto, (w, w + 1), evitar, azar)?;
         for (x, &d) in agua.iter().enumerate() {
             if d > 0 {
-                fondo.poner_piso(Zona::nueva(x as u16, 0, x as u16, d - 1), None);
+                fondo.poner(Zona::nueva(x as u16, 0, x as u16, d - 1), hondo);
             }
         }
     }

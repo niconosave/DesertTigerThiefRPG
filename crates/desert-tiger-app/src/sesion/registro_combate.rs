@@ -131,6 +131,7 @@ fn mapa(m: &Encuentro) -> String {
                     .and_then(|zz| m.terreno(Posicion { z: zz, ..p }));
                 match (encima, debajo) {
                     (Some(Celda::Muro | Celda::Solido(_)), _) => '#',
+                    (Some(Celda::Agua(_)), _) => '≈',
                     // Sin suelo debajo: vacío.
                     (_, Some(Celda::Vacio | Celda::Aire)) | (Some(Celda::Vacio), _) => '~',
                     _ if pasos.contains(&p) => '=',

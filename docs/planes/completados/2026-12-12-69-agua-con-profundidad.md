@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-069 |
-| Estado | Pendiente: se empieza después del PLAN-2026-066 |
+| Estado | Completado |
 | Creado | 2026-12-12 |
-| Actualizado | 2026-12-12 |
+| Actualizado | 2026-12-13 |
 
 ## Resultado buscado
 
@@ -58,7 +58,8 @@ Es un pedido del usuario (2026-12-12), y va al final de la
 ### No incluido
 
 - Nadar.
-- Agua en las calles del puerto, salvo que salga gratis con la misma regla.
+- El puerto de las calles: queda como hueco hasta que la ciudad
+  (PLAN-2026-070) lo rehaga.
 
 ## Precondiciones
 
@@ -66,22 +67,37 @@ Es un pedido del usuario (2026-12-12), y va al final de la
 
 ## Pasos
 
-1. [ ] Diseño: profundidad del agua, qué se pisa y qué no (4.1).
-2. [ ] Contrato 15: casilla de agua en el plano, recetas que la usan y
+1. [x] Diseño: profundidad del agua, qué se pisa y qué no (4.1).
+2. [x] Contrato 15: casilla de agua en el plano, recetas que la usan y
    dibujo en la terminal (4.4, 4.5, 4.12).
-3. [ ] Plano, movimiento y análisis con agua baja y honda.
-4. [ ] Recetas: vado, franjas del pantano y barreras de agua.
-5. [ ] Terminal: patrones del mapa y segundo patrón de olas y corriente.
-6. [ ] Prueba jugable del usuario, cambiando las características de la
+3. [x] Plano, movimiento y análisis con agua baja y honda.
+4. [x] Recetas: vado, franjas del pantano y barreras de agua.
+5. [x] Terminal: patrones del mapa y segundo patrón de olas y corriente.
+6. [x] Prueba jugable del usuario, cambiando las características de la
    Costa Ámbar.
 
 ## Verificación
 
-- [ ] `cargo test` en el core y la app sin fallas nuevas.
-- [ ] `cargo clippy` sin advertencias nuevas.
-- [ ] Prueba jugable del usuario.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] `cargo test` en el core y la app sin fallas nuevas.
+- [x] `cargo clippy` sin advertencias nuevas.
+- [x] Prueba jugable del usuario.
+- [x] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
+
+## Avance
+
+- 2026-12-12: pasos 1 a 5 hechos.
+  - `Celda::Agua(Agua)`, con `Agua::{Mar, Rio(Rumbo), Estancada}`. Una
+    ficha se para con agua hasta la cintura, no hasta la cabeza.
+  - El fondo de las recetas es tierra, agua o hueco. Con agua honda, la
+    tierra se dibuja una casilla más arriba.
+  - Agua baja: vado, franja junto a la orilla de la costa y franjas de más
+    del pantano. Barreras de agua honda en los campamentos de costa,
+    ribera y pantano, con puentes secos.
+  - Terminal: `agua.rs` y `assets/terminal/agua.ron` (más su versión
+    ASCII). El agua estancada se ve verdosa.
+  - Pruebas ajustadas a la arena más alta de Gorun: las de los eventos de
+    la app y la altura del corte en la terminal.
 
 ## Riesgos y decisiones operativas
 
@@ -96,3 +112,28 @@ el plan solo registra el enlace y el efecto sobre el trabajo.
 ## Resultado de la implementación
 
 > Completar antes de mover a `completados/`.
+
+## Resultado de la implementación
+
+Completado el 2026-12-13.
+
+- La prueba jugable cambió varias cosas:
+  - La costa es más grande y baja en pendiente, con playa de agua baja, una
+    franja de profundidad 2 y después el agua honda. Las rocas tienen un
+    solo nivel.
+  - La ribera tiene menos árboles junto al río y algunos sueltos.
+  - El campamento tiene foso solo si hay río, alimentado por un arroyo en
+    zigzag. Su rediseño (foso solo con jefe estratega, recinto elevado en
+    campo abierto) queda para un plan aparte.
+  - El agua se anima con su propio reloj, que no avanza en la pausa del
+    jugador.
+- Dibujo en la terminal (contrato 15, 4.12):
+  - El fondo del agua es un piso como cualquier otro, y el agua pone sus
+    caracteres en la fila de su superficie.
+  - El agua respeta el corte de altura. La honda solo oculta su propio
+    fondo; no tapa lo que tiene detrás.
+  - El borde de lo conocido se ve en corte, como el borde del mapa. Lo
+    desconocido no tapa terreno ya visto.
+  - La sombra es el fondo oscurecido con una trama `░`. Lo que cae encima
+    reemplaza la trama.
+- Fallas que no son del plan: las mismas que el 065.

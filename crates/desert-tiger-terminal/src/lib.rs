@@ -1,6 +1,7 @@
 mod encuentro;
 #[cfg(test)]
 use desert_tiger_app::VistaSesion;
+mod agua;
 mod animacion;
 mod arte_lugares;
 mod audio;

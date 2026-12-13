@@ -5,14 +5,21 @@ use super::super::super::*;
 use super::super::plano::{Plano, Zona};
 use super::super::tipo::Ambiente;
 use super::calles::entre;
-use super::fondo::{self, ALTO, ANCHO, Fondo};
+use super::fondo::{self, ANCHO, Casilla, Fondo};
 
+/// Más alta que los demás terrenos: se ve mucha agua.
+const ALTO: (u16, u16) = (30, 34);
 /// Fondo del agua desde el borde norte.
-const ORILLA: (u16, u16) = (3, 6);
+const ORILLA: (u16, u16) = (8, 12);
+/// Casillas de agua baja desde la orilla, y después de profundidad 2; más
+/// allá, profundidad 3.
+const PLAYA: (u16, u16) = (2, 4);
+const MEDIA_AGUA: u16 = 3;
 /// Entradas de agua: cuántas, de qué ancho y cuánto más hondas.
 const ENTRADAS: (u16, u16) = (1, 2);
 const ANCHO_ENTRADA: (u16, u16) = (3, 5);
 const HONDO_ENTRADA: (u16, u16) = (3, 5);
+
 
 /// Agua al norte de `ancho × alto`: cuántas filas tapa en cada columna. La
 /// orilla se tuerce de a una casilla. Nunca entra en `evitar` ni pasa de la
@@ -55,6 +62,7 @@ pub(crate) fn trazar(
     azar: &mut dyn FuenteAzar,
 ) -> Result<Fondo, ErrorEncuentro> {
     let mut fondo = Fondo::llano(ancho, alto, ambiente);
+    fondo.obstaculos_bajos = true;
     let mut agua = orilla(ancho, alto, ORILLA, evitar, azar)?;
     // Las entradas de agua, lejos de los bordes de la entrada y el fondo.
     for _ in 0..entre(azar, ENTRADAS)? {
@@ -66,16 +74,31 @@ pub(crate) fn trazar(
         }
     }
     recortar(&mut agua, alto, evitar);
+    // El fondo baja de a poco desde la orilla: la playa, media agua y
+    // después lo hondo.
+    let playa = entre(azar, PLAYA)?;
     for (x, &d) in agua.iter().enumerate() {
-        if d > 0 {
-            fondo.poner_piso(Zona::nueva(x as u16, 0, x as u16, d - 1), None);
+        for y in 0..d {
+            let desde_la_orilla = d - 1 - y;
+            let profundidad = if desde_la_orilla < playa {
+                1
+            } else if desde_la_orilla < playa + MEDIA_AGUA {
+                2
+            } else {
+                3
+            };
+            let mar = Casilla::Agua {
+                profundidad,
+                agua: Agua::Mar,
+            };
+            fondo.poner(Zona::casilla(x as u16, y), mar);
         }
     }
     if ambiente.contains(&Ambiente::Puerto) {
         // Un muelle de una casilla, desde la orilla hasta el borde.
         let x = entre(azar, (3, ancho - 4))?;
         if evitar.is_none_or(|z| !(z.x0..=z.x1).contains(&x)) {
-            fondo.poner_piso(Zona::nueva(x, 0, x, alto / 2), Some(0));
+            fondo.poner(Zona::nueva(x, 0, x, alto / 2), Casilla::Tierra(0));
         }
     }
     let respetar: Vec<Zona> = evitar.into_iter().collect();

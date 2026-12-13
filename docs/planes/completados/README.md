@@ -20,6 +20,7 @@ implementación cambia una decisión o un contrato.
 | 2026-12-12 | [PLAN-2026-064](./2026-12-12-64-ladera-y-campamento.md) | Ladera de dos o tres alturas con rampas, y el campamento de Kazir en su centro, con barranco y pasos; en la terminal, un color de piso por altura. |
 | 2026-12-12 | [PLAN-2026-065](./2026-12-12-65-bosque-costa-ribera-pantano.md) | Bosque, costa, ribera y pantano sobre un fondo común, y el campamento sobre cualquier terreno con hueco y puentes o cerco y aberturas. |
 | 2026-12-12 | [PLAN-2026-066](./2026-12-12-66-retiro-de-los-escenarios-viejos.md) | Las recetas viejas salen del código y quedan como referencia; las pruebas usan cuatro mapas fijos dibujados en texto. |
+| 2026-12-13 | [PLAN-2026-069](./2026-12-12-69-agua-con-profundidad.md) | El agua baja se camina y la honda no; costa en pendiente, vado, pantano y foso con arroyo; la terminal dibuja el agua sobre su fondo con olas y corriente, y la sombra con trama. |
 
 ## Eventos narrativos
 

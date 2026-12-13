@@ -67,6 +67,8 @@ pub(crate) struct Interfaz {
     foco_evento: usize,
     pagina_antes_detalle: usize,
     reloj: RelojVisual,
+    /// Mueve el agua del combate; se detiene con la pausa del jugador.
+    reloj_agua: RelojVisual,
     trafico_maritimo: crate::trafico_decorativo::TraficoDecorativo,
     trafico_terrestre: crate::trafico_decorativo::TraficoDecorativo,
     campamento: Option<crate::campamento::EstadoCampamento>,
@@ -138,6 +140,7 @@ impl Interfaz {
             foco_evento: 0,
             pagina_antes_detalle: 0,
             reloj: RelojVisual::default(),
+            reloj_agua: RelojVisual::default(),
             trafico_maritimo,
             trafico_terrestre,
             campamento: None,
@@ -392,6 +395,9 @@ impl Interfaz {
         }
     }
     pub(crate) fn avanzar_animacion(&mut self, transcurrido: Duration) {
+        if !(matches!(self.vista, VistaSesion::Encuentro(_)) && self.pausa_encuentro) {
+            self.reloj_agua.avanzar(transcurrido);
+        }
         if let VistaSesion::Encuentro(v) = self.vista.clone()
             && self.tamano_terminal.get().0 >= 20
             && self.tamano_terminal.get().1 >= 8
@@ -1284,6 +1290,7 @@ impl Interfaz {
                     episodio: true,
                     peligro: self.capa_peligro,
                     momento,
+                    paso: self.reloj_agua.paso_250_ms(),
                 },
             );
             if self.confirmar_salida {
@@ -3307,17 +3314,21 @@ mod pruebas {
             .encuentro_suspendido()
             .expect("preparación narrativa");
         let evento = i.vista.clone();
+        // La altura depende del terreno (la arena sube con el agua honda):
+        // lo que se prueba es que el corte no avanza el evento.
+        let antes = i.altura_corte.get();
         i.manejar_tecla(tecla(KeyCode::Char(']')));
-        assert_eq!(i.altura_corte.get(), 3);
+        let corte = i.altura_corte.get();
+        assert!(corte >= antes);
         assert_eq!(i.vista, evento);
         assert_eq!(i.partida.encuentro_suspendido(), Some(suspendido.clone()));
         let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
         let mut terminal =
             ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
         terminal.draw(|f| i.dibujar(f, &recursos)).unwrap();
-        assert_eq!(i.altura_corte.get(), 3);
+        assert_eq!(i.altura_corte.get(), corte);
         i.manejar_tecla(tecla(KeyCode::Char('c')));
-        assert_eq!(i.altura_corte.get(), 2);
+        assert_eq!(i.altura_corte.get(), corte - 1);
         assert!(!i.corte_manual.get());
         assert_eq!(i.partida.encuentro_suspendido(), Some(suspendido));
     }

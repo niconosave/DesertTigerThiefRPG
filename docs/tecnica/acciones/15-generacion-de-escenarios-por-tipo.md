@@ -341,6 +341,29 @@ alturas sin nada encima ni debajo:
   `dispersar` rellena; la ladera la usa para poner cada roca sobre su
   altura.
 
+**Plan 069: agua.** El agua es una celda propia, con su clase:
+
+```rust
+pub enum Celda { Aire, Suelo, Muro, Solido(MaterialLocal), Vacio, Agua(Agua) }
+
+pub enum Agua { Mar, Rio(Rumbo), Estancada }
+/// Hacia dónde corre un río.
+pub enum Rumbo { Norte, Sur, Este, Oeste }
+```
+
+- Una columna de agua es el fondo (`Suelo`) y encima las celdas `Agua`, tantas
+  como su profundidad.
+- **Dónde se para una ficha.** Sobre una celda sólida, con la casilla de la
+  ficha en `Aire` o `Agua` y la de encima en `Aire`. Así se camina con
+  profundidad 1 y no con 2, porque el agua tapa la cabeza.
+- El agua no tapa la vista ni la luz.
+- `Plano::inundar(zona, fondo, profundidad, agua)` deja la losa en `fondo` y
+  `profundidad` celdas de agua encima. Con agua honda, el fondo queda por
+  debajo de la tierra, así que en esos mapas la tierra se dibuja una casilla
+  más arriba (`Fondo::losa`). La superficie del agua queda a la altura de los
+  pies en la tierra.
+- `girar` y `reflejar` giran también el `Rumbo` de los ríos.
+
 ### 4.5 Recetas
 
 ```rust
@@ -491,10 +514,10 @@ pub(crate) fn construir(
     una o dos sendas libres que cruzan desde el borde de la entrada hasta el
     del fondo. Con `fluvial`, antes de los troncos se traza el río de la
     ribera, con su vado si hay `aguasSomeras`.
-  - **Costa** (36 a 44 × 22 a 28). Agua a lo largo de un borde lateral, con
-    una orilla irregular de 3 a 6 casillas de fondo y una o dos entradas de
-    agua. Rocas sueltas, de ninguna a 4 cada cien casillas, el doble con
-    `rocoso`. Sin árboles. Con `muelle` o `puerto`, un
+  - **Costa** (36 a 44 × 30 a 34). Agua a lo largo de un borde lateral, con
+    una orilla irregular de 8 a 12 casillas de fondo y una o dos entradas de
+    agua. Rocas sueltas y bajas (de una casilla de alto), de ninguna a 4
+    cada cien casillas, el doble con `rocoso`. Sin árboles. Con `muelle` o `puerto`, un
     muelle de una casilla que entra en el agua.
   - **Ribera** (36 a 44 × 22 a 28). Un río de 3 a 4 casillas, de 5 a 7 con
     `caudaloso`.
@@ -503,8 +526,9 @@ pub(crate) fn construir(
       fondo, y el vado, de tierra y 2 o 3 casillas de ancho, es el único
       paso.
     - Troncos en las orillas (a 3 casillas del agua o menos), salvo frente
-      al vado: 12 cada cien casillas, como el bosque; 20 con `fertil`, y 2
-      en tierra árida (`Arido`).
+      al vado: 8 cada cien casillas, 14 con `fertil` y 1 en tierra árida
+      (`Arido`). En el resto del mapa, troncos sueltos: 2 cada cien, 3 con
+      `fertil` y ninguno en tierra árida.
   - **Pantano** (36 a 44 × 22 a 28). Agua, con islotes de tierra firme
     unidos por franjas de una casilla. El islote de la entrada está en su
     borde, y el del blanco al fondo. Los islotes se unen en cadena hasta
@@ -515,14 +539,32 @@ pub(crate) fn construir(
     ocupa el mismo anillo de dos casillas alrededor del recinto y depende
     del terreno:
     - en la ladera, un barranco;
-    - en la costa, la ribera y el pantano, agua;
-    - los pasos de esas dos barreras son puentes;
-    - en el bosque, maleza, y en el descampado, una empalizada: un cerco
-      macizo cuyos pasos son aberturas.
+    - si hay río (`Fluvial`, o el terreno es la ribera), fuera de la
+      ladera, un foso de agua honda y estancada, con un arroyo de agua baja
+      que zigzaguea desde el borde norte o sur del mapa hasta el foso y
+      corre hacia él;
+    - los pasos del barranco y el foso son puentes secos;
+    - sin río, en el bosque, maleza, y en los demás, una empalizada: un
+      cerco macizo cuyos pasos son aberturas.
 
     En la costa y la ribera, el agua del terreno no entra en la zona del
     campamento: el río corre a lo largo de un borde. En el pantano, la zona
     del campamento es un islote más.
+
+  **Plan 069.** El fondo de cada casilla es tierra con su altura, agua con
+  su profundidad y su clase, o un hueco (el barranco):
+
+  - Todas las recetas que tienen agua la ponen con `inundar`; ninguna usa ya
+    el hueco para el agua.
+  - El vado de la ribera, las franjas de más del pantano y el arroyo del
+    foso son agua de profundidad 1.
+  - La costa baja de a poco: de 2 a 4 casillas de profundidad 1 desde la
+    orilla, 3 de profundidad 2 y después profundidad 3.
+  - El río, las aguas del pantano y el foso tienen profundidad 2.
+  - El puerto de las calles sigue siendo un hueco: lo rehace la ciudad
+    (PLAN-2026-070).
+  - El río corre hacia un lado: a lo largo de su recorrido, al azar entre
+    los dos sentidos.
 
 ### 4.6 Análisis
 
@@ -780,6 +822,41 @@ La etiqueta del escenario sale de `tipo`: el asentamiento si hay
 alto, y conserva el cuadriculado. Antes alternaba dos colores según la
 altura fuera par o impar, y las tres alturas de la ladera (z 0, 2 y 4) se
 veían iguales.
+
+**Plan 069: agua.** La app pasa el agua a la vista como
+`TerrenoEncuentro::Agua(Agua)`. La terminal dibuja la superficie, que es la
+celda de agua con aire encima:
+
+- **Profundidad 1:** el agua está a la altura de los pies, porque solo se
+  cambia de altura por escaleras y rampas. Se ve como arena mojada: el piso
+  con su color y encima el carácter de agua en tono cian.
+- **Profundidad 2:** el fondo está un nivel por debajo del piso y se ve, con
+  su color de altura, bajo el carácter de agua.
+- **Profundidad 3 o más:** el fondo no se ve: negro donde iría. El agua no
+  tapa lo que tiene detrás; solo oculta su propio fondo.
+- El carácter de agua va siempre en la fila de la superficie, para cualquier
+  profundidad. El fondo, más abajo, aparece corrido hacia abajo por la vista
+  oblicua.
+- En el borde del mapa, el corte muestra los escalones del fondo. El borde
+  de lo conocido se dibuja igual: lo desconocido de delante deja ver las
+  caras, y nunca tapa terreno ya visto (sí tapa fichas).
+- El agua se cuenta solo hasta el corte de altura: el agua que queda por
+  encima no se dibuja.
+- **Sombra:** el piso en sombra tiene su color de fondo oscurecido a la mitad
+  y una trama negra (`░`, en ASCII `:`), para no confundirla con un error de
+  dibujo. Lo que cae encima (sangre, agua, fichas) reemplaza la trama y deja
+  solo el fondo oscurecido.
+- **Primer patrón:** el mismo del mapa del mundo, con su animación: `agua`
+  para el mar y el agua estancada, y `aguaRio` para el río. Cada casilla toma
+  los dos caracteres de su posición en el patrón.
+- **Segundo patrón:** está aparte, en `assets/terminal/agua.ron`, y reemplaza
+  al primero en las casillas que elige un algoritmo según la posición y el
+  tiempo.
+  - En el mar, **olas**: crestas en líneas paralelas a la orilla que avanzan
+    hacia ella y se deshacen.
+  - En el río, **corriente**: trazos de dithering alargados en el sentido del
+    `Rumbo`, que avanzan aguas abajo.
+  - El agua estancada no tiene segundo patrón.
 
 ### 4.13 Disciplina
 

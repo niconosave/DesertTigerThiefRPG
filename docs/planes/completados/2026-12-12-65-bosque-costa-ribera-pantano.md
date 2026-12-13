@@ -84,7 +84,7 @@ del juego usa las recetas viejas.
   - `arenoso` y `desierto` cuentan como árido.
   - Un bosque `fluvial` tiene el río de la ribera, como la Senda de Tamrut.
 - El agua con profundidad, pedida en la misma prueba, va en el
-  [PLAN-2026-069](../pendientes/2026-12-12-69-agua-con-profundidad.md).
+  [PLAN-2026-069](./2026-12-12-69-agua-con-profundidad.md).
 
 ## Riesgos y decisiones operativas
 

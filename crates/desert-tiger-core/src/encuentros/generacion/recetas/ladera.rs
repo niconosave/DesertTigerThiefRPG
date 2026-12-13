@@ -5,7 +5,7 @@ use super::super::super::*;
 use super::super::plano::{Plano, Zona};
 use super::super::tipo::Ambiente;
 use super::calles::entre;
-use super::fondo::{self, ALTO, ANCHO, Fondo, Rampa};
+use super::fondo::{self, ALTO, ANCHO, Casilla, Fondo, Rampa};
 
 /// Desnivel entre dos alturas vecinas: la losa sube dos z.
 pub(super) const DESNIVEL: u16 = 2;
@@ -137,7 +137,10 @@ pub(crate) fn trazar(
     for t in 0..largo {
         for s in 0..ancho_s {
             let (x, y) = casilla(t, s);
-            fondo.poner_piso(Zona::casilla(x, y), Some(DESNIVEL * franja(&bordes, t, s)));
+            fondo.poner(
+                Zona::casilla(x, y),
+                Casilla::Tierra(DESNIVEL * franja(&bordes, t, s)),
+            );
         }
     }
     fondo.rampas = rampas;

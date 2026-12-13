@@ -361,15 +361,25 @@ La entrada del grupo puede quedar en cualquier borde.
 | **Calles** | Manzanas (bloques de casas) separadas por calles y callejones, con una plaza. | Cantidad y tamaño de las manzanas, ancho de las calles, dónde queda la plaza. | `puerto` o `muelle`: un borde de agua con muelle. `mercado`: puestos en la plaza. |
 | **Bosque** | Troncos dispersos con claros. | Densidad, posición de los claros, sendas entre los árboles. | `sombreado`: más denso. `fluvial`: un río lo atraviesa, como el de la ribera. |
 | **Ladera** | Dos o tres alturas separadas por desniveles, con rampas o escalones naturales, y rocas. | Cantidad de niveles, dónde están las rampas, rocas. | `riscoEstrecho`: pasos de una casilla. `rocoso`: más rocas. |
-| **Costa** | Agua en un borde, arena, rocas. | Forma de la orilla, rocas (a veces ninguna), entrantes de agua. | `muelle`: un muelle que entra al agua. `rocoso`: más rocas. |
-| **Ribera** | Un río con sus orillas. Sin vado, corre a lo largo de un borde y la otra orilla queda fuera del mapa. Con vado, cruza el mapa de borde a borde: el vado es el único paso, y el grupo entra por la orilla opuesta al blanco. | Recorrido y recodos del río, dónde queda el vado. | `vado` o `aguasSomeras`: hay vado. `caudaloso`: más ancho. Las orillas tienen árboles, tan juntos como en un bosque. `fertil`: más árboles. `arido`, `arenoso` o `desierto`: casi ninguno. |
+| **Costa** | Mucha agua en un borde, que se hace honda de a poco; arena y rocas bajas. | Forma de la orilla, rocas (a veces ninguna), entrantes de agua. | `muelle`: un muelle que entra al agua. `rocoso`: más rocas. |
+| **Ribera** | Un río con sus orillas. Sin vado, corre a lo largo de un borde y la otra orilla queda fuera del mapa. Con vado, cruza el mapa de borde a borde: el vado es el único paso, y el grupo entra por la orilla opuesta al blanco. | Recorrido y recodos del río, dónde queda el vado. | `vado` o `aguasSomeras`: hay vado. `caudaloso`: más ancho. Árboles en las orillas y alguno suelto más lejos, sin llegar a ser un bosque. `fertil`: más árboles. `arido`, `arenoso` o `desierto`: casi ninguno. |
 | **Pantano** | Islotes de tierra firme entre aguas estancadas, unidos por franjas angostas. | Cantidad y tamaño de los islotes, cuáles se unen y por dónde. | `aguasSomeras`: más franjas entre los islotes. |
 | **Descampado** | Abierto, con pocos obstáculos. | Obstáculos sueltos. | `arido`: arena. `rocoso`: rocas. |
 
-Hasta que haya reglas para nadar, el agua no se puede cruzar. El vado y las
-franjas del pantano son tierra que se pisa: por ahora el juego no tiene agua
-baja. El agua con profundidad está planeada en el
-[PLAN-2026-069](../planes/pendientes/2026-12-12-69-agua-con-profundidad.md).
+**Agua.** El agua tiene fondo y una profundidad: cuántas casillas de agua hay
+sobre el fondo.
+
+- Con **profundidad 1**, el agua llega a la cintura y se camina por ella, sin
+  otro efecto por ahora.
+- Con **profundidad 2 o más**, tapa la cabeza y no se pasa. Hasta que haya
+  reglas para nadar es una barrera, como un barranco, pero no tapa la vista.
+- Son agua baja el vado de la ribera, las franjas de más del pantano
+  (`aguasSomeras`), la playa de la costa, que baja de a poco, y el arroyo que
+  llena el foso de un campamento.
+- Son hondos el río, el mar adentro, las aguas del pantano y el foso de
+  un campamento. El puerto de las calles llega con la ciudad (PLAN-2026-070).
+- El agua es **de mar**, **de río**, que corre hacia un lado, o **estancada**,
+  la del pantano. Eso cambia cómo se ve, no cómo se juega.
 
 ### 4.2 Asentamientos
 
@@ -421,8 +431,10 @@ usuario el 2026-12-09.
   48 × 30), y el terreno lo rodea por todos lados. La entrada del grupo puede
   quedar en cualquier borde: se llega desde varios lados.
 - Una **barrera** que rodea el campamento y se cruza por **dos o tres
-  pasos**: un barranco en la ladera, maleza en el bosque, empalizada en el
-  resto de los terrenos secos, el agua en la costa, la ribera y el pantano.
+  pasos**: un barranco en la ladera, maleza en el bosque y empalizada en el
+  resto. Si el lugar tiene un río (`fluvial`, o es una ribera), fuera de la
+  ladera la barrera es un **foso** que cavaron y que llena un arroyo
+  zigzagueante, de agua baja, que viene desde un borde del mapa.
 - Adentro, **tiendas** y una **fogata**, que es el lugar de honor.
 - Un **corral** apartado de la fogata, donde se tiene a los prisioneros.
 

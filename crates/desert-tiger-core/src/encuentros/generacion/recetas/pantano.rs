@@ -5,7 +5,7 @@ use super::super::super::*;
 use super::super::plano::{Plano, Zona};
 use super::super::tipo::Ambiente;
 use super::calles::entre;
-use super::fondo::{self, ALTO, ANCHO, Fondo};
+use super::fondo::{self, ALTO, ANCHO, Casilla, Fondo};
 
 /// Islotes sueltos, además del de la entrada y el del fondo.
 const ISLOTES: (u16, u16) = (4, 6);
@@ -13,6 +13,14 @@ const RADIO_X: (u16, u16) = (3, 5);
 const RADIO_Y: (u16, u16) = (2, 4);
 /// Franjas de más con `aguasSomeras`.
 const FRANJAS_DE_MAS: u16 = 3;
+const HONDA: Casilla = Casilla::Agua {
+    profundidad: 2,
+    agua: Agua::Estancada,
+};
+const BAJA: Casilla = Casilla::Agua {
+    profundidad: 1,
+    agua: Agua::Estancada,
+};
 
 /// Un islote: su centro y sus radios.
 #[derive(Clone, Copy)]
@@ -33,7 +41,7 @@ pub(crate) fn trazar(
     azar: &mut dyn FuenteAzar,
 ) -> Result<Fondo, ErrorEncuentro> {
     let mut fondo = Fondo::llano(ancho, alto, ambiente);
-    fondo.poner_piso(Zona::nueva(0, 0, ancho - 1, alto - 1), None);
+    fondo.poner(Zona::nueva(0, 0, ancho - 1, alto - 1), HONDA);
     let (medio, x1, y1) = (alto / 2, ancho - 1, alto - 1);
     // El de la entrada, contra el borde oeste, y el del fondo.
     let mut islotes = vec![
@@ -57,7 +65,7 @@ pub(crate) fn trazar(
             rx: 0,
             ry: 0,
         });
-        fondo.poner_piso(z, Some(0));
+        fondo.poner(z, Casilla::Tierra(0));
     }
     for _ in 0..entre(azar, ISLOTES)? {
         islotes.push(Islote {
@@ -77,7 +85,7 @@ pub(crate) fn trazar(
                 let (dx, dy) = (u32::from(x.abs_diff(i.x)), u32::from(y.abs_diff(i.y)));
                 let (rx, ry) = (u32::from(i.rx), u32::from(i.ry));
                 if dx * dx * ry * ry + dy * dy * rx * rx <= rx * rx * ry * ry {
-                    fondo.poner_piso(Zona::casilla(x, y), Some(0));
+                    fondo.poner(Zona::casilla(x, y), Casilla::Tierra(0));
                 }
             }
         }
@@ -96,24 +104,28 @@ pub(crate) fn trazar(
             })
             .min_by_key(|&(a, b)| distancia(&islotes[a], &islotes[b]))
             .ok_or("pantano sin islotes")?;
-        franjas.push((a, b));
+        franjas.push((a, b, Casilla::Tierra(0)));
         unidos.push(b);
     }
+    // Las de más son agua baja.
     if ambiente.contains(&Ambiente::AguasSomeras) {
         for _ in 0..FRANJAS_DE_MAS {
             let a = sortear(azar, islotes.len())?;
             let b = sortear(azar, islotes.len())?;
-            franjas.push((a, b));
+            franjas.push((a, b, BAJA));
         }
     }
     // Cada franja, de una casilla: primero a lo ancho y después a lo alto.
-    for (a, b) in franjas {
+    // Solo cambia el agua honda: no inunda los islotes.
+    for (a, b, casilla) in franjas {
         let (a, b) = (islotes[a], islotes[b]);
-        for x in a.x.min(b.x)..=a.x.max(b.x) {
-            fondo.poner_piso(Zona::casilla(x, a.y), Some(0));
-        }
-        for y in a.y.min(b.y)..=a.y.max(b.y) {
-            fondo.poner_piso(Zona::casilla(b.x, y), Some(0));
+        let casillas = (a.x.min(b.x)..=a.x.max(b.x))
+            .map(|x| (x, a.y))
+            .chain((a.y.min(b.y)..=a.y.max(b.y)).map(|y| (b.x, y)));
+        for (x, y) in casillas {
+            if fondo.casilla(x, y) == HONDA {
+                fondo.poner(Zona::casilla(x, y), casilla);
+            }
         }
     }
     Ok(fondo)

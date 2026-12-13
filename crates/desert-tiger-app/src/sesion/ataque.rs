@@ -469,6 +469,7 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
             Some(Celda::Suelo) => TerrenoEncuentro::Suelo,
             Some(Celda::Muro | Celda::Solido(_)) => TerrenoEncuentro::Muro,
             Some(Celda::Vacio) => TerrenoEncuentro::Vacio,
+            Some(Celda::Agua(agua)) => TerrenoEncuentro::Agua(agua),
         })
         .collect();
     for e in m.elementos_recordados() {
@@ -2358,9 +2359,17 @@ mod pruebas {
         std::fs::write(&contacto, adaptada).unwrap();
     }
     /// Casillas de la costa de Gorun, buscadas en el mapa que se genera: una
-    /// roca, agua, arena libre y el lugar donde empieza el ogro.
+    /// roca, agua honda, arena libre, la altura de los pies en la arena y el
+    /// lugar donde empieza el ogro.
     type Casilla = (u16, u16);
-    fn costa_de_gorun() -> (Casilla, Casilla, Casilla, u16) {
+    struct CostaDeGorun {
+        roca: Casilla,
+        agua: Casilla,
+        libre: Casilla,
+        pie: u16,
+        inicio: u16,
+    }
+    fn costa_de_gorun() -> CostaDeGorun {
         use desert_tiger_core::encuentros::Posicion;
         let (mut p, _) = partida();
         let ogro = preparar_ogro(&mut p);
@@ -2373,29 +2382,47 @@ mod pruebas {
             .collect();
         let buscar =
             |f: &dyn Fn(u16, u16) -> bool| *casillas.iter().find(|&&(x, y)| f(x, y)).unwrap();
-        let roca = buscar(&|x, y| en(x, y, 1) == Some(Celda::Muro));
-        let agua = buscar(&|x, y| (0..m.altura).all(|z| en(x, y, z) == Some(Celda::Aire)));
+        let ogro_en = m
+            .fichas
+            .iter()
+            .find(|f| f.actor() == Some(ogro))
+            .unwrap()
+            .posicion;
+        // Los pies del ogro están sobre la arena.
+        let pie = ogro_en.z;
+        let roca = buscar(&|x, y| en(x, y, pie) == Some(Celda::Muro));
+        let agua = buscar(&|x, y| {
+            (0..m.altura)
+                .filter(|&z| matches!(en(x, y, z), Some(Celda::Agua(_))))
+                .count()
+                >= 2
+        });
         let libre = buscar(&|x, y| {
-            en(x, y, 0) == Some(Celda::Suelo)
-                && en(x, y, 1) == Some(Celda::Aire)
-                && en(x, y, 2) == Some(Celda::Aire)
+            en(x, y, pie - 1) == Some(Celda::Suelo)
+                && en(x, y, pie) == Some(Celda::Aire)
+                && en(x, y, pie + 1) == Some(Celda::Aire)
                 && !m
                     .fichas
                     .iter()
                     .any(|f| (f.posicion.x, f.posicion.y) == (x, y))
         });
-        let inicio = m
-            .fichas
-            .iter()
-            .find(|f| f.actor() == Some(ogro))
-            .unwrap()
-            .posicion
-            .x;
-        (roca, agua, libre, inicio)
+        CostaDeGorun {
+            roca,
+            agua,
+            libre,
+            pie,
+            inicio: ogro_en.x,
+        }
     }
     #[test]
     fn eventos_locales_3d_efectos_mixtos_atomicos_y_reubicacion() {
-        let (roca, agua, libre, inicio) = costa_de_gorun();
+        let CostaDeGorun {
+            roca,
+            agua,
+            libre,
+            pie,
+            inicio,
+        } = costa_de_gorun();
         for (valido, (x, y)) in [(false, agua), (true, libre)] {
             let (mut p, _) = partida();
             let ogro = preparar_ogro(&mut p);
@@ -2408,7 +2435,7 @@ mod pruebas {
                 filtros:(objetivo:Some(Actor("ogro_gorun"))),condicion:"return true",inicio:"cambiar",
                 pasos:[Efectos(clave:"cambiar",salidas:["fin"],resolver:r#"return {{
                     operaciones={{op.anadir_caracteristica('samir','herido')}},
-                    encuentro={{op_encuentro.despejar({rx},{ry},1,2),op_encuentro.reubicar('ogro_gorun',{x},{y},1)}},
+                    encuentro={{op_encuentro.despejar({rx},{ry},{pie},2),op_encuentro.reubicar('ogro_gorun',{x},{y},{pie})}},
                     siguiente='fin'}}"#),Fin(clave:"fin",control:Continuar)]
             )"##,
                 rx = roca.0,
@@ -2430,7 +2457,7 @@ mod pruebas {
             let local = &p.eventos.encuentro.as_ref().unwrap().0;
             assert_eq!(
                 local.terreno(desert_tiger_core::encuentros::Posicion {
-                    z: 1,
+                    z: pie,
                     x: roca.0,
                     y: roca.1
                 }),

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Etapas 1 a 5 terminadas (la 5, con los PLAN-2026-063 a 066 y 068); sigue el PLAN-2026-069 |
+| Estado | Etapas 1 a 7 terminadas (la 5, con los PLAN-2026-063 a 066 y 068; la 7, con el 069); sigue el campamento elevado |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../diseno/encuentros-generacion-de-escenarios.md) |
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
@@ -27,7 +27,7 @@ cada plan se escribe con detalle cuando la etapa anterior está jugada.
 | [PLAN-2026-064](./completados/2026-12-12-64-ladera-y-campamento.md) (completado) | 5b. Ladera y campamento | Kazir y Tamin están en un campamento en el centro de una ladera, al que se llega desde cualquier borde. La terminal muestra mapas grandes. | 063 |
 | [PLAN-2026-065](./completados/2026-12-12-65-bosque-costa-ribera-pantano.md) (completado) | 5c. Bosque, costa, ribera y pantano | Cada uno con su receta y su campamento. | 064 |
 | [PLAN-2026-066](./completados/2026-12-12-66-retiro-de-los-escenarios-viejos.md) (completado) | 5d. Retiro de los escenarios viejos | Nada en el juego: las recetas viejas pasan a `docs/referencia/` y las pruebas usan cuatro mapas fijos dibujados en texto. | 065 |
-| [PLAN-2026-069](./pendientes/2026-12-12-69-agua-con-profundidad.md) | 7. Agua con profundidad | El agua baja se camina y la honda no. La terminal dibuja el agua con los patrones del mapa, con olas en el mar y corriente en el río. | 066 |
+| [PLAN-2026-069](./completados/2026-12-12-69-agua-con-profundidad.md) (completado) | 7. Agua con profundidad | El agua baja se camina y la honda no. La terminal dibuja el agua con los patrones del mapa, con olas en el mar y corriente en el río. | 066 |
 | PLAN-2026-070 (a crear) | 8. Ciudad | Las calles pasan a ser una ciudad con barrio viejo (callejuelas que forman un laberinto) o barrio ordenado. Las casas tienen interior, y el puerto pasa a ser un muelle de madera. | 069 |
 | PLAN-2026-071 (a crear) | 9. Gran puerto | Un asentamiento nuevo, como el palacio: un puerto de piedra con grúas que ocupa la mayor parte del tablero. | 070 |
 | PLAN-2026-072 (a crear) | 10. Fuerte | Un asentamiento nuevo, preparado para resistir un ejército: muralla con torres, una puerta defendida y una ciudadela. | 070 |
@@ -122,7 +122,7 @@ diseño, con el palacio y el campamento que revisó el usuario.
 
 ### 7. Agua con profundidad
 
-Detallada en el [PLAN-2026-069](./pendientes/2026-12-12-69-agua-con-profundidad.md).
+Detallada en el [PLAN-2026-069](./completados/2026-12-12-69-agua-con-profundidad.md).
 
 ### 8. Ciudad
 

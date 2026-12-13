@@ -159,7 +159,8 @@ impl Encuentro {
                 self.terreno(Posicion { z: p.z - 1, ..p }),
                 Some(Celda::Suelo | Celda::Muro | Celda::Solido(_))
             )
-            && self.terreno(p) == Some(Celda::Aire)
+            // Con agua hasta la cintura se camina; si tapa la cabeza, no.
+            && matches!(self.terreno(p), Some(Celda::Aire | Celda::Agua(_)))
             && self.terreno(Posicion { z: p.z + 1, ..p }) == Some(Celda::Aire)
     }
 

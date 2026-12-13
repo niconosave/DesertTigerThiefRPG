@@ -386,6 +386,43 @@ pub enum Celda {
     Muro,
     Solido(MaterialLocal),
     Vacio,
+    /// Agua sobre un fondo sólido; no tapa la vista (contrato 15, 4.4).
+    Agua(Agua),
+}
+/// La clase de agua: cambia cómo se ve, no cómo se juega.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Agua {
+    Mar,
+    Rio(Rumbo),
+    Estancada,
+}
+/// Hacia dónde corre un río.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Rumbo {
+    Norte,
+    Sur,
+    Este,
+    Oeste,
+}
+impl Rumbo {
+    /// Después de girar el plano un cuarto de vuelta (el oeste queda al
+    /// norte).
+    pub(crate) fn girado(self) -> Self {
+        match self {
+            Self::Norte => Self::Este,
+            Self::Este => Self::Sur,
+            Self::Sur => Self::Oeste,
+            Self::Oeste => Self::Norte,
+        }
+    }
+    /// Después de reflejar el plano de norte a sur.
+    pub(crate) fn reflejado(self) -> Self {
+        match self {
+            Self::Norte => Self::Sur,
+            Self::Sur => Self::Norte,
+            otro => otro,
+        }
+    }
 }
 /// Los personajes sin nombre que solo existen en el encuentro (contrato 15,
 /// 4.14).

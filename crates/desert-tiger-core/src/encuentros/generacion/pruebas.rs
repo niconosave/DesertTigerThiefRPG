@@ -1233,8 +1233,11 @@ fn relieve(p: &plano::Plano) -> String {
                 .find(|q| e.suelo(*q));
             let punto = pie.and_then(|q| p.puntos.iter().find(|(_, v)| **v == q).map(|(k, _)| *k));
             let roca = pie.is_some_and(|q| p.celdas_en(x, y, q.z - 1) == Some(Celda::Muro));
+            let agua = |z| matches!(p.celdas_en(x, y, z), Some(Celda::Agua(_)));
             let c = match (pie, punto) {
                 _ if roca => '#',
+                (Some(q), None) if agua(q.z) => ',',
+                (None, _) if (0..p.altura).any(agua) => '≈',
                 (Some(q), _) if q == p.entrada => 'E',
                 (_, Some(plano::Punto::Honor)) => 'H',
                 (_, Some(plano::Punto::Tesoro)) => 'T',

@@ -1,5 +1,5 @@
 use crate::IdActor;
-pub use desert_tiger_core::encuentros::{Asentamiento, Terreno, TipoEscenario};
+pub use desert_tiger_core::encuentros::{Agua, Asentamiento, Rumbo, Terreno, TipoEscenario};
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ObjetivoObjeto {
     pub objeto: crate::IdObjeto,
@@ -27,6 +27,8 @@ pub enum TerrenoEncuentro {
     Suelo,
     Muro,
     Vacio,
+    /// Agua sobre un fondo; la profundidad sale de cuántas hay apiladas.
+    Agua(Agua),
     PuertaAbierta,
     PuertaCerrada,
     Obstaculo,
