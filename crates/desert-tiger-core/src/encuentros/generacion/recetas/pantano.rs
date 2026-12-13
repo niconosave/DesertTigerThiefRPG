@@ -14,10 +14,12 @@ const RADIO_Y: (u16, u16) = (2, 4);
 /// Franjas de más con `aguasSomeras`.
 const FRANJAS_DE_MAS: u16 = 3;
 const HONDA: Casilla = Casilla::Agua {
+    hundida: false,
     profundidad: 2,
     agua: Agua::Estancada,
 };
 const BAJA: Casilla = Casilla::Agua {
+    hundida: false,
     profundidad: 1,
     agua: Agua::Estancada,
 };

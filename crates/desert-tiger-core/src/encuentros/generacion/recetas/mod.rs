@@ -33,18 +33,19 @@ pub(crate) enum Receta {
     Costa,
     Ribera,
     Pantano,
-    /// Un campamento sobre ese terreno.
-    Campamento(Terreno),
+    /// Un campamento sobre ese terreno, defendido según su jefe.
+    Campamento(Terreno, campamento::Defensa),
 }
 
 impl Receta {
     /// Tabla de 4.5 del contrato 15: cada terreno tiene su receta, y el
-    /// campamento va sobre cualquiera salvo las calles.
-    pub(crate) fn de(tipo: TipoEscenario) -> Self {
+    /// campamento va sobre cualquiera salvo las calles, con la defensa que
+    /// elige su jefe.
+    pub(crate) fn de(tipo: TipoEscenario, defensa: campamento::Defensa) -> Self {
         match (tipo.terreno, tipo.asentamiento) {
             (Terreno::Calles, Asentamiento::Palacio) => Self::Palacio,
             (Terreno::Calles, _) => Self::Calles,
-            (terreno, Asentamiento::Campamento) => Self::Campamento(terreno),
+            (terreno, Asentamiento::Campamento) => Self::Campamento(terreno, defensa),
             (Terreno::Ladera, _) => Self::Ladera,
             (Terreno::Bosque, _) => Self::Bosque,
             (Terreno::Costa, _) => Self::Costa,
@@ -70,7 +71,9 @@ impl Receta {
             Self::Costa => costa::construir(ambiente, azar),
             Self::Ribera => ribera::construir(ambiente, azar),
             Self::Pantano => pantano::construir(ambiente, azar),
-            Self::Campamento(terreno) => campamento::construir(terreno, ambiente, azar),
+            Self::Campamento(terreno, defensa) => {
+                campamento::construir(terreno, defensa, ambiente, azar)
+            }
         }
     }
 
@@ -88,7 +91,7 @@ impl Receta {
             Self::Costa => (Terreno::Costa, Asentamiento::Ninguno),
             Self::Ribera => (Terreno::Ribera, Asentamiento::Ninguno),
             Self::Pantano => (Terreno::Pantano, Asentamiento::Ninguno),
-            Self::Campamento(terreno) => (terreno, Asentamiento::Campamento),
+            Self::Campamento(terreno, _) => (terreno, Asentamiento::Campamento),
         };
         TipoEscenario {
             terreno,

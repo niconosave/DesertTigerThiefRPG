@@ -10,7 +10,7 @@
         pasos_por_casilla: 3,
         cresta: "◠◠",
         // La cresta que rompe en la casilla junto a la orilla.
-        rompiente: "∴∵",
+        rompiente: "∿⢵",
     ),
     // Río: trazos de dithering que bajan con la corriente.
     corriente: (
@@ -21,6 +21,6 @@
         // Uno de cada tantos carriles lleva trazos.
         carriles: 2,
         // De la cabeza a la cola.
-        trazo: ["▒▒", "▒░", "░░", "░ "],
+        trazo: ["⁙ ", "⠜⢣", "⢓⡱", "⢎ "],
     ),
 )

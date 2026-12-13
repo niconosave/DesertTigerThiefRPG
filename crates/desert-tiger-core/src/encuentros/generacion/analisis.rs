@@ -320,8 +320,9 @@ impl Encuentro {
         }
 
         // Lo valioso va donde la receta lo guarda (`Tesoro`, `Cautiverio`);
-        // si no lo marcó, lo más lejos posible de la entrada en el espacio
-        // del blanco, donde no haya nadie apostado.
+        // si no lo marcó, cerca del jefe, donde lo tenga a la vista sin
+        // tenerlo encima: lejos del borde y de las caídas, atado a una roca o
+        // un tronco si hay uno a mano.
         let libre = |p: &Posicion| {
             !ocupadas.contains(p)
                 && !roles
@@ -332,6 +333,7 @@ impl Encuentro {
         let lugar_resguardado = marcas
             .resguardo
             .filter(|p| lejos(p).is_some() && libre(p))
+            .or_else(|| self.junto_al_jefe(lugar_jefe, &del_blanco, &libre, &lejos))
             .or_else(|| del_blanco.iter().copied().find(libre))
             .ok_or("el blanco no tiene dónde guardar")?;
         ocupadas.extend(
@@ -349,6 +351,46 @@ impl Encuentro {
             lugar_jefe,
             lugar_resguardado,
         })
+    }
+
+    /// Dónde se deja lo valioso sin un lugar marcado: de 2 a 4 casillas del
+    /// jefe, a su altura, sin borde ni caída alrededor. Primero junto a algo
+    /// macizo donde atarlo; después a 3 casillas; después lo más lejos de la
+    /// entrada.
+    fn junto_al_jefe(
+        &self,
+        jefe: Posicion,
+        del_blanco: &[Posicion],
+        libre: &impl Fn(&Posicion) -> bool,
+        lejos: &impl Fn(&Posicion) -> Option<u32>,
+    ) -> Option<Posicion> {
+        let vecinos = |p: Posicion| {
+            [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                .into_iter()
+                .map(move |d| mover(p, d, 1))
+        };
+        let maciza = |q: Posicion| {
+            matches!(self.terreno(q), Some(Celda::Muro | Celda::Solido(_)))
+        };
+        del_blanco
+            .iter()
+            .copied()
+            .filter(|p| libre(p) && p.z.abs_diff(jefe.z) <= 1)
+            .filter_map(|p| {
+                let d = p.x.abs_diff(jefe.x).max(p.y.abs_diff(jefe.y));
+                if !(2..=4).contains(&d) {
+                    return None;
+                }
+                // Ni en el borde del mapa ni junto a una caída o al agua.
+                let firme = vecinos(p).all(|q| q.is_some_and(|q| self.pisable(q) || maciza(q)));
+                if !firme {
+                    return None;
+                }
+                let atado = vecinos(p).flatten().any(maciza);
+                Some(((!atado, d.abs_diff(3), std::cmp::Reverse(lejos(&p))), p))
+            })
+            .min_by_key(|&(clave, p)| (clave, p))
+            .map(|(_, p)| p)
     }
 
     /// Los accesos angostos de cada espacio, con sus rodeos.

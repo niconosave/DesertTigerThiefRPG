@@ -88,6 +88,7 @@ pub(crate) fn trazar(
                 3
             };
             let mar = Casilla::Agua {
+                hundida: false,
                 profundidad,
                 agua: Agua::Mar,
             };

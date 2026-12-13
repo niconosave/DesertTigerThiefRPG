@@ -380,6 +380,12 @@ sobre el fondo.
   un campamento. El puerto de las calles llega con la ciudad (PLAN-2026-070).
 - El agua es **de mar**, **de río**, que corre hacia un lado, o **estancada**,
   la del pantano. Eso cambia cómo se ve, no cómo se juega.
+- El río, su vado, el arroyo y el foso están **hundidos**: su superficie
+  queda un nivel por debajo de la tierra de la orilla (revisado por el
+  usuario el 2026-12-13). Como solo se cambia de nivel por escaleras, cada
+  vado tiene una **bajada** de un escalón desde cada orilla: un barranco
+  chico, que se ve como un triángulo. El arroyo tiene un vado a mitad de
+  camino. El mar y el pantano quedan al ras de la tierra.
 
 ### 4.2 Asentamientos
 
@@ -430,11 +436,18 @@ usuario el 2026-12-09.
 - Está **en el centro** de un mapa más grande que el resto (cerca de
   48 × 30), y el terreno lo rodea por todos lados. La entrada del grupo puede
   quedar en cualquier borde: se llega desde varios lados.
-- Una **barrera** que rodea el campamento y se cruza por **dos o tres
-  pasos**: un barranco en la ladera, maleza en el bosque y empalizada en el
-  resto. Si el lugar tiene un río (`fluvial`, o es una ribera), fuera de la
-  ladera la barrera es un **foso** que cavaron y que llena un arroyo
-  zigzagueante, de agua baja, que viene desde un borde del mapa.
+- La **defensa la elige el jefe** del campamento (revisado por el usuario
+  el 2026-12-13). Se cruza por **dos o tres pasos**:
+  - Si el jefe tiene la característica `estratega`, hizo **cavar**
+    alrededor: un **foso** si el lugar tiene un río (`fluvial`, o es una
+    ribera), lleno por un arroyo zigzagueante de agua baja que sale del
+    río; el foso es hondo y no se cruza a pie, el arroyo sí; si no, o en la ladera, un **barranco** hondo. Se
+    cruzan por puentes.
+  - Si no, acamparon en un **lugar elevado**: el recinto está sobre una
+    loma un nivel más alta que el terreno de alrededor, y se sube por
+    barrancas. No hay cerco: cuando haya plantas, la loma tendrá matorrales
+    alrededor, como una muralla baja.
+  - Más adelante, trepar, saltar o nadar podrían abrir otros caminos.
 - Adentro, **tiendas** y una **fogata**, que es el lugar de honor.
 - Un **corral** apartado de la fogata, donde se tiene a los prisioneros.
 

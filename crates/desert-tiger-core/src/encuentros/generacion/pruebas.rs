@@ -1,6 +1,7 @@
 //! Pruebas de la deducción del tipo, del responsable y de `generar`
 //! (contrato 15, 8.1 y 8.2).
 use super::*;
+use super::recetas::campamento::Defensa;
 use crate::{
     ActorInicial, Caracteristica, DatosInicialesMundo, Fecha, IdLugar, IdMapa, LugarInicial, Mes,
     ObjetoInicial, RelacionInicial, TipoRelacion, UbicacionActor,
@@ -1296,8 +1297,9 @@ fn dibujar_laderas() {
             recetas::Receta::Costa,
             recetas::Receta::Ribera,
             recetas::Receta::Pantano,
-            recetas::Receta::Campamento(Terreno::Pantano),
-            recetas::Receta::Campamento(Terreno::Bosque),
+            recetas::Receta::Campamento(Terreno::Pantano, Defensa::Elevada),
+            recetas::Receta::Campamento(Terreno::Descampado, Defensa::Elevada),
+            recetas::Receta::Campamento(Terreno::Bosque, Defensa::Cavada),
         ] {
             let ambiente = BTreeSet::from([Ambiente::Fluvial, Ambiente::AguasSomeras]);
             let p = receta.construir(&ambiente, &mut Lcg(semilla)).unwrap();
@@ -1372,10 +1374,10 @@ fn el_campamento_tiene_barranco_pasos_fogata_tienda_y_corral() {
         let mut bordes = BTreeSet::new();
         for semilla in 0..48 {
             let caso = format!("{ambiente:?} {semilla}");
-            let p = recetas::Receta::Campamento(Terreno::Ladera)
+            let p = recetas::Receta::Campamento(Terreno::Ladera, Defensa::Cavada)
                 .construir(&ambiente, &mut Lcg(semilla))
                 .unwrap_or_else(|e| panic!("{caso}: {e:?}"));
-            let otra = recetas::Receta::Campamento(Terreno::Ladera)
+            let otra = recetas::Receta::Campamento(Terreno::Ladera, Defensa::Cavada)
                 .construir(&ambiente, &mut Lcg(semilla))
                 .unwrap();
             assert_eq!(p.celdas, otra.celdas, "la misma semilla, el mismo plano");
@@ -1460,7 +1462,8 @@ fn los_terrenos_y_sus_campamentos_se_generan_con_cualquier_semilla() {
             Terreno::Pantano,
             Terreno::Descampado,
         ]
-        .map(R::Campamento),
+        .into_iter()
+        .flat_map(|t| [R::Campamento(t, Defensa::Cavada), R::Campamento(t, Defensa::Elevada)]),
     );
     for receta in recetas {
         for ambiente in &ambientes {
@@ -1668,4 +1671,15 @@ fn un_generico_que_captura_captura_en_nombre_del_jefe() {
         .find(|f| f.actor() == Some(actor(2)))
         .unwrap();
     assert_eq!(e.captor_en_el_mundo(jefe), Some(actor(2)));
+}
+
+#[test]
+fn el_campamento_sin_estratega_esta_sobre_una_loma() {
+    for semilla in 0..12 {
+        let p = recetas::Receta::Campamento(Terreno::Descampado, Defensa::Elevada)
+            .construir(&BTreeSet::new(), &mut Lcg(semilla))
+            .unwrap();
+        assert!(!p.celdas.contains(&Celda::Vacio), "{semilla}: sin barranco");
+        assert_eq!(p.puntos[&plano::Punto::Honor].z, p.entrada.z + 1, "{semilla}");
+    }
 }

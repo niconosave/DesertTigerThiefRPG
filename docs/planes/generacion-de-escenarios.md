@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Etapas 1 a 7 terminadas (la 5, con los PLAN-2026-063 a 066 y 068; la 7, con el 069); sigue el campamento elevado |
+| Estado | Etapas 1 a 7 terminadas (la 5, con los PLAN-2026-063 a 066 y 068; la 7, con el 069); la 7b, con el 074; sigue el PLAN-2026-070 |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../diseno/encuentros-generacion-de-escenarios.md) |
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
@@ -28,10 +28,11 @@ cada plan se escribe con detalle cuando la etapa anterior está jugada.
 | [PLAN-2026-065](./completados/2026-12-12-65-bosque-costa-ribera-pantano.md) (completado) | 5c. Bosque, costa, ribera y pantano | Cada uno con su receta y su campamento. | 064 |
 | [PLAN-2026-066](./completados/2026-12-12-66-retiro-de-los-escenarios-viejos.md) (completado) | 5d. Retiro de los escenarios viejos | Nada en el juego: las recetas viejas pasan a `docs/referencia/` y las pruebas usan cuatro mapas fijos dibujados en texto. | 065 |
 | [PLAN-2026-069](./completados/2026-12-12-69-agua-con-profundidad.md) (completado) | 7. Agua con profundidad | El agua baja se camina y la honda no. La terminal dibuja el agua con los patrones del mapa, con olas en el mar y corriente en el río. | 066 |
+| [PLAN-2026-074](./completados/2026-12-13-74-campamento-segun-su-jefe.md) (completado) | 7b. Campamento según su jefe | Foso o barranco solo si el jefe es `estratega`; si no, el campamento está sobre una loma a la que se sube por barrancas. Sin cerco. | 069 |
 | PLAN-2026-070 (a crear) | 8. Ciudad | Las calles pasan a ser una ciudad con barrio viejo (callejuelas que forman un laberinto) o barrio ordenado. Las casas tienen interior, y el puerto pasa a ser un muelle de madera. | 069 |
 | PLAN-2026-071 (a crear) | 9. Gran puerto | Un asentamiento nuevo, como el palacio: un puerto de piedra con grúas que ocupa la mayor parte del tablero. | 070 |
 | PLAN-2026-072 (a crear) | 10. Fuerte | Un asentamiento nuevo, preparado para resistir un ejército: muralla con torres, una puerta defendida y una ciudadela. | 070 |
-| PLAN-2026-073 (a crear) | 11. Muebles | Las casas, el palacio y los demás interiores tienen muebles. | 070 a 072 |
+| PLAN-2026-073 (a crear) | 11. Muebles y plantas | Las casas, el palacio y los demás interiores tienen muebles; afuera, plantas y matorrales (los del campamento elevado). Elementos dibujados con un carácter. | 070 a 072 |
 | ~~PLAN-2026-067~~ | 6. Presentes | Absorbido por el PLAN-2026-068: los sirvientes, con nombre o genéricos, van a sus tareas, ven, dan la alarma y huyen. | — |
 
 ### 1. Receta separada
@@ -175,13 +176,17 @@ Pedida por el usuario el 2026-12-12. Rehace la receta de calles.
   murallas más anchas.
 - Los asedios y la IA de la defensa quedan fuera: el plan arma el tablero.
 
-### 11. Muebles
+### 11. Muebles y plantas
 
 - Los interiores dejan de estar vacíos: las casas, el palacio y también el
   gran puerto y el fuerte.
 - Los muebles se dibujan con caracteres y símbolos Unicode: jarrones con
   plantas, cortinas, estanterías, cocinas, fogatas, camas y ventanas.
-- El plan decide cuáles tapan el paso o la vista y cuáles solo se ven.
+- Afuera, plantas y matorrales con su carácter, en vez de bloques macizos.
+  El campamento elevado suma matorrales alrededor de la loma, como una
+  muralla baja.
+- Son elementos del tablero (`ElementoLocal`), como las puertas: el plan
+  decide cuáles tapan el paso o la vista y cuáles solo se ven.
 
 ## Cierre
 

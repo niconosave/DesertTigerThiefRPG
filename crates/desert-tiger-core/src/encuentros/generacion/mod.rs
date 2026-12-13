@@ -42,6 +42,19 @@ struct Pedido<'a> {
     receta: Receta,
 }
 
+/// La defensa del campamento la elige quien lo manda: si es estratega, hizo
+/// cavar alrededor; si no, acamparon en un lugar elevado (diseño, 4.2).
+fn defensa(mundo: &Mundo, situacion: &SituacionMision) -> recetas::campamento::Defensa {
+    let estratega = mision::responsable(mundo, situacion)
+        .and_then(|a| mundo.actor(a))
+        .is_some_and(|a| a.caracteristicas().any(|c| c.como_str() == "estratega"));
+    if estratega {
+        recetas::campamento::Defensa::Cavada
+    } else {
+        recetas::campamento::Defensa::Elevada
+    }
+}
+
 impl Encuentro {
     /// Genera el encuentro de una misión en el lugar del grupo. El terreno
     /// sale de la semilla del lugar; quién está y el resto del azar, de
@@ -96,7 +109,7 @@ impl Encuentro {
             presentes,
             tipo,
             ambiente: tipo::ambientacion(mundo, situacion.lugar),
-            receta: Receta::de(tipo),
+            receta: Receta::de(tipo, defensa(mundo, situacion)),
         };
         let mut azar_lugar = AzarDerivado::nuevo(mezclar(semilla_lugar, tipo.codigo()));
         Self::construir(&pedido, &mut azar_lugar, Some(azar))

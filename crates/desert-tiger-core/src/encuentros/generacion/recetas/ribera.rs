@@ -93,6 +93,7 @@ pub(super) fn rio(
     let hondo = Casilla::Agua {
         profundidad: 2,
         agua,
+        hundida: true,
     };
     if cruza {
         // Se tuerce de a una casilla.
@@ -110,7 +111,19 @@ pub(super) fn rio(
                 } else {
                     2
                 };
-                fondo.poner(Zona::casilla(x, y), Casilla::Agua { profundidad, agua });
+                fondo.poner(
+                    Zona::casilla(x, y),
+                    Casilla::Agua {
+                        profundidad,
+                        agua,
+                        hundida: true,
+                    },
+                );
+            }
+            // Se baja al vado desde las dos orillas.
+            if es_vado {
+                fondo.bajadas.push(((x0 - 1, y), (x0, y)));
+                fondo.bajadas.push(((x0 + w, y), (x0 + w - 1, y)));
             }
             c = (c + sortear(azar, 3)? as i32 - 1).clamp(medio - 3, medio + 3);
         }

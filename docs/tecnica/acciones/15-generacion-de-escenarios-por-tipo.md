@@ -537,15 +537,19 @@ pub(crate) fn construir(
     la ladera, y `Honor` va al fondo, sobre tierra.
   - **Campamento** sobre cualquier terreno que no sea calles. La barrera
     ocupa el mismo anillo de dos casillas alrededor del recinto y depende
-    del terreno:
-    - en la ladera, un barranco;
-    - si hay río (`Fluvial`, o el terreno es la ribera), fuera de la
-      ladera, un foso de agua honda y estancada, con un arroyo de agua baja
-      que zigzaguea desde el borde norte o sur del mapa hasta el foso y
-      corre hacia él;
-    - los pasos del barranco y el foso son puentes secos;
-    - sin río, en el bosque, maleza, y en los demás, una empalizada: un
-      cerco macizo cuyos pasos son aberturas.
+    de la defensa, `Receta::Campamento(Terreno, Defensa)`. La defensa sale
+    del responsable de la misión (el dueño del campamento): `Cavada` si
+    tiene la característica `estratega`, `Elevada` si no.
+    - `Cavada`: si hay río (`Fluvial`, o el terreno es la ribera), fuera de
+      la ladera, un foso de agua honda y estancada, con un arroyo de agua
+      baja (profundidad 1) que sale del agua más cercana del terreno, el
+      río, y zigzaguea hasta el foso, corriendo hacia él. El foso tiene
+      profundidad 2: no se cruza a pie; si no, un barranco. Los pasos son puentes secos.
+    - `Elevada`: el anillo es tierra a la altura del centro y el recinto,
+      una loma un nivel más alta. Cada carril de un paso es una escalera de
+      dos escalones (la barranca) del anillo al borde del recinto; el anillo
+      es del espacio de afuera.
+    - No hay cerco: la maleza vuelve con las plantas (plan 073).
 
     En la costa y la ribera, el agua del terreno no entra en la zona del
     campamento: el río corre a lo largo de un borde. En el pantano, la zona
@@ -565,6 +569,14 @@ pub(crate) fn construir(
     (PLAN-2026-070).
   - El río corre hacia un lado: a lo largo de su recorrido, al azar entre
     los dos sentidos.
+  - `Casilla::Agua { profundidad, agua, hundida }`. Con `hundida`, la
+    superficie queda un nivel por debajo de la tierra: el río, el vado, el
+    arroyo y el foso. El mar y el pantano no.
+  - `Fondo::bajadas`: pares (orilla, agua baja hundida). Cada uno se dibuja
+    como una conexión de dos escalones, sin tocar celdas; se saltea si la
+    orilla tiene un obstáculo. El vado de la ribera tiene una en cada
+    orilla de cada fila; el arroyo, un vado a mitad de su cauce con una
+    bajada desde cada orilla.
 
 ### 4.6 Análisis
 
@@ -633,6 +645,14 @@ la vigilancia que hoy está escrita a mano.
   robo, `Cautiverio` en un rescate) cuando la receta lo deja, se alcanza y
   está libre; si no, se usa la regla de antes. `analizar` lo recibe como
   `resguardo: Option<Posicion>`.
+- **Desde el plan 074**, sin `Punto`, lo valioso queda cerca del jefe y no en
+  la casilla más lejana (revisado por el usuario el 2026-12-13: lo quieren
+  vigilado, no pegado ni en una esquina). Se elige, entre las casillas libres
+  del espacio del blanco, a la altura del jefe (un nivel de diferencia como
+  mucho) y a 2 a 4 casillas de él, sin borde del mapa ni caída o agua al
+  lado: primero junto a algo macizo (una roca o un tronco donde atarlo),
+  después lo más cerca de 3 casillas, después lo más lejos de la entrada. Si
+  ninguna cumple, se usa la casilla libre más lejana, como antes.
 - Quien no tiene puesto vigila donde lo dejó la colocación; si un puesto quedó
   sobre su casilla, desde la libre más cercana (transitorio hasta la
   colocación por papel de la etapa 4).
@@ -827,8 +847,9 @@ veían iguales.
 `TerrenoEncuentro::Agua(Agua)`. La terminal dibuja la superficie, que es la
 celda de agua con aire encima:
 
-- **Profundidad 1:** el agua está a la altura de los pies, porque solo se
-  cambia de altura por escaleras y rampas. Se ve como arena mojada: el piso
+- **Profundidad 1:** sin hundir, el agua está a la altura de los pies (la
+  playa y el pantano); hundida, un nivel más abajo, y se baja por las
+  bajadas. Se ve como arena mojada: el piso
   con su color y encima el carácter de agua en tono cian.
 - **Profundidad 2:** el fondo está un nivel por debajo del piso y se ve, con
   su color de altura, bajo el carácter de agua.

@@ -31,8 +31,14 @@ pub(crate) struct Rampa {
 pub(crate) enum Casilla {
     /// La altura de la losa.
     Tierra(u16),
-    /// Con profundidad 1 se camina; con más, no.
-    Agua { profundidad: u16, agua: Agua },
+    /// Con profundidad 1 se camina; con más, no. Si está hundida, la
+    /// superficie queda un nivel por debajo de la tierra (ríos, arroyos y
+    /// fosos); si no, al ras (el mar y el pantano).
+    Agua {
+        profundidad: u16,
+        agua: Agua,
+        hundida: bool,
+    },
     /// Un barranco.
     Hueco,
 }
@@ -49,6 +55,9 @@ pub(crate) struct Fondo {
     /// la costa; si no, tapan a una persona.
     pub obstaculos_bajos: bool,
     pub rampas: Vec<Rampa>,
+    /// Bajadas de un escalón al agua hundida: la casilla de la orilla y la
+    /// del agua baja.
+    pub bajadas: Vec<((u16, u16), (u16, u16))>,
     /// Ancho de las rampas y los pasos: uno con `riscoEstrecho`.
     pub carril: u16,
 }
@@ -63,6 +72,7 @@ impl Fondo {
             obstaculos: BTreeSet::new(),
             obstaculos_bajos: false,
             rampas: vec![],
+            bajadas: vec![],
             carril: if ambiente.contains(&Ambiente::RiscoEstrecho) {
                 1
             } else {
@@ -94,12 +104,16 @@ impl Fondo {
         self.despejar(zona);
     }
     /// Cuánto sube la tierra al dibujarse para que el agua honda tenga su
-    /// fondo más abajo: la profundidad mayor menos uno.
+    /// fondo más abajo: el fondo más hondo, bajo la tierra, menos uno.
     fn alza(&self) -> u16 {
         self.casillas
             .iter()
             .filter_map(|c| match c {
-                Casilla::Agua { profundidad, .. } => Some(profundidad - 1),
+                Casilla::Agua {
+                    profundidad,
+                    hundida,
+                    ..
+                } => Some(profundidad + u16::from(*hundida) - 1),
                 _ => None,
             })
             .max()
@@ -121,7 +135,11 @@ impl Fondo {
     pub(crate) fn pie(&self, x: u16, y: u16) -> Option<Posicion> {
         let z = match self.casilla(x, y) {
             Casilla::Tierra(piso) => self.losa(piso) + 1,
-            Casilla::Agua { profundidad: 1, .. } => self.alza() + 1,
+            Casilla::Agua {
+                profundidad: 1,
+                hundida,
+                ..
+            } => self.alza() + 1 - u16::from(hundida),
             _ => return None,
         };
         Some(Posicion { x, y, z })
@@ -178,9 +196,16 @@ impl Fondo {
                     }
                     Casilla::Tierra(piso) => p.rellenar_sobre(zona, Celda::Suelo, piso + alza),
                     // La superficie queda a la altura de los pies en la tierra.
-                    Casilla::Agua { profundidad, agua } => {
-                        p.inundar(zona, alza + 1 - profundidad, profundidad, agua)
-                    }
+                    Casilla::Agua {
+                        profundidad,
+                        agua,
+                        hundida,
+                    } => p.inundar(
+                        zona,
+                        alza + 1 - profundidad - u16::from(hundida),
+                        profundidad,
+                        agua,
+                    ),
                     Casilla::Hueco => p.rellenar_sobre(zona, Celda::Vacio, 0),
                 }
             }
@@ -197,6 +222,19 @@ impl Fondo {
                 recorrido,
                 (espacio(abajo.0, abajo.1), espacio(arriba.0, arriba.1)),
             );
+        }
+        // Las bajadas no tocan celdas: la orilla y el agua baja ya se pisan.
+        for &(orilla, agua) in &self.bajadas {
+            if !self.pisable(orilla.0, orilla.1) {
+                continue;
+            }
+            if let (Some(arriba), Some(abajo)) = (self.pie(orilla.0, orilla.1), self.pie(agua.0, agua.1)) {
+                p.conexion(
+                    espacio(orilla.0, orilla.1),
+                    espacio(agua.0, agua.1),
+                    vec![arriba, abajo],
+                );
+            }
         }
     }
 }
