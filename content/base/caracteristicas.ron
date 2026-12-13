@@ -303,6 +303,26 @@
             descripcion: "Un lugar habitado por una comunidad.",
         ),
         (
+            clave: "pueblo",
+            nombre: "Pueblo",
+            descripcion: "Unas pocas casas alrededor de un pozo o un camino.",
+        ),
+        (
+            clave: "villa",
+            nombre: "Villa",
+            descripcion: "Un caserío con algo de comercio, más grande que un pueblo.",
+        ),
+        (
+            clave: "ciudadela",
+            nombre: "Ciudadela",
+            descripcion: "Una ciudad chica: calles angostas y poca gente, aunque pueda tener dinero.",
+        ),
+        (
+            clave: "ciudad",
+            nombre: "Ciudad",
+            descripcion: "Una ciudad grande y muy poblada, que se extendió con barrios nuevos y ordenados.",
+        ),
+        (
             clave: "posada",
             nombre: "Posada",
             descripcion: "Hay un establecimiento para alojar viajeros.",

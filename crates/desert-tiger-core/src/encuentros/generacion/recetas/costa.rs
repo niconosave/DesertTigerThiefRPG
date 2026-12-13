@@ -20,7 +20,6 @@ const ENTRADAS: (u16, u16) = (1, 2);
 const ANCHO_ENTRADA: (u16, u16) = (3, 5);
 const HONDO_ENTRADA: (u16, u16) = (3, 5);
 
-
 /// Agua al norte de `ancho × alto`: cuántas filas tapa en cada columna. La
 /// orilla se tuerce de a una casilla. Nunca entra en `evitar` ni pasa de la
 /// mitad del mapa, donde están la entrada y el blanco.

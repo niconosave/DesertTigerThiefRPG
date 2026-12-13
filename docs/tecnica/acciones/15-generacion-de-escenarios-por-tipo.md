@@ -150,6 +150,10 @@ pub enum Ambiente {
     Fertil,
     /// Un río: lo usa el bosque, porque la ribera ya lo es.
     Fluvial,
+    /// Plan 070: el lugar da al mar.
+    Costero,
+    /// Plan 070: una ciudad grande; tiene barrio ordenado y puerto.
+    Ciudad,
 }
 
 pub(crate) fn deducir_tipo(mundo: &Mundo, situacion: &Situacion) -> TipoEscenario;
@@ -554,6 +558,85 @@ pub(crate) fn construir(
     En la costa y la ribera, el agua del terreno no entra en la zona del
     campamento: el río corre a lo largo de un borde. En el pantano, la zona
     del campamento es un islote más.
+
+  **Plan 070.** Las calles pasan a ser la ciudad. Los barrios viven en
+  `recetas/barrio.rs`; `calles.rs` arma la ciudad y el amarre, que también
+  usa el palacio.
+
+  - **Tamaño:** las características `pueblo`, `villa`, `ciudadela` y
+    `ciudad`. Solo `ciudad` se lee: da `Ambiente::Ciudad`. Las demás son
+    para el que juega.
+  - **Ambientes nuevos:** `Costero` (`costero`, `maritimo`) y `Ciudad`. No
+    cambian el terreno: `civilizado` o `poblado` sigue ganando.
+  - **Barrio:** `enum Barrio { Viejo, Ordenado }`. Lo decide una tabla de
+    reglas en `generacion/mod.rs`, como las del tipo: `Ordenado` si hay
+    `Ciudad` y el responsable tiene fortuna `Regular` o `Grande`; si no,
+    `Viejo`. Va en `Receta::Calles(Barrio, Frente)` y
+    `Receta::Palacio(Barrio)`. Las semillas no cambian con el barrio.
+  - **Frente:** `enum Frente { Plaza, Agua }`, de `frente` en
+    `generacion/mod.rs`: `Agua` si el blanco de `Matar` o `Rescatar` tiene
+    `navegante` o `pescador`. Con `Agua` y amarre, la plaza toca la orilla,
+    el punto de honor queda en la orilla frente a ella y el amarre centra
+    ahí su pieza principal. Sin amarre, `Agua` no cambia nada.
+  - **Amarre:** `enum Amarre { Ninguno, Muelle, Puerto }`. Sale del ambiente
+    dentro de la receta (`Amarre::de`). Con `Costero` o `Fluvial` hay
+    amarre: `Puerto` con `Ciudad`, `Muelle` sin ella. El agua es de mar con
+    `Costero` y de río si no.
+  - **Barrio viejo:** las casas son rectángulos de 4 a 7 × 4 a 6. Se colocan
+    de a una, al azar, con 300 intentos. Entre casa y casa quedan 1 casilla,
+    o 2 con probabilidad 1 de 3. Antes se reservan la plaza (de 5 a 7 × 4 a
+    6, en la mitad del este), la entrada y un cruce que pasa el umbral de la
+    plaza lejos de ella, para que la plaza tenga dos accesos. Al final, la
+    calle es lo que se alcanza desde la entrada, y lo que no se alcanza se
+    vuelve muro.
+  - **Barrio ordenado:** franjas de manzanas de 6 a 10, separadas por calles
+    de 2 o 3 casillas (sin callejones de 1). Cada franja corre sus cortes 0
+    a 2 casillas, así que las calles no quedan alineadas. Cada manzana se
+    parte en hasta 2 × 2 casas, que comparten paredes.
+  - **Casa:** muro perimetral de una casilla, sin techo. Si el interior mide
+    5 o más de largo, un tabique lo parte en dos piezas, con un hueco de
+    paso. La puerta va en una pared que no es esquina y da a la calle. Es
+    una conexión entre la calle y la casa; con probabilidad 3 de 4 lleva
+    `PuertaManual`. Una casa con interior de menos de 2 × 2, o sin calle
+    al lado, queda maciza. Cada casa es un espacio propio fuera del
+    `asentamiento`.
+  - **Análisis:** las casas son callejones sin salida: no están en ningún
+    camino de la entrada al blanco, así que sus puertas no son pasos
+    tácticos ni puestos de entrada.
+  - **Accesos a la plaza:** al menos 2, o uno solo de 3 o más de ancho.
+  - **Agua del amarre:** en el borde norte, agua hundida de profundidad 2.
+    En las calles son de 4 a 6 filas; en el palacio, 3.
+    - `Muelle`: 2 filas de orilla. Hay de 2 a 4 plataformas de 1 o 2 de
+      ancho y de 2 a 5 de largo, con más de 3 columnas entre una y otra. El
+      tablero es suelo al nivel de la orilla.
+    - `Puerto`: 3 filas de malecón de tierra a lo largo de todo el borde.
+      De 2 a 3 espigones de tierra de 3 de ancho entran en el agua hasta
+      dejar una fila libre, con al menos 4 casillas de agua entre uno y
+      otro. Cada uno tiene una grúa (muro) en una esquina de la punta y, si
+      cabe, un barco: un casco de muro de 2 de ancho y hasta 4 de largo,
+      pegado a un costado, a la altura de la orilla y una más, sobre el
+      agua. Una calle de 3 de ancho sale del malecón hacia la ciudad.
+    - La primera plataforma o espigón va en la columna `principal`: la de
+      la calle del puerto, o la del blanco con `Frente::Agua`; en el
+      palacio, una al azar del lado del barrio. Las demás, al azar.
+    - Las columnas cerca del umbral de la plaza quedan sin plataformas ni
+      espigones.
+  - **Palacio:** el barrio va en la mitad de la entrada, con la plaza
+    pegada al frente y el amarre que le toque.
+  - **Contenido:** cada lugar `poblado` lleva su tamaño, y `costero` o
+    `fluvial` si da al mar o a un río.
+
+  **Escenario forzado (menú de desarrollo).** `generacion/forzado.rs`
+  tiene una lista fija de `EscenarioForzado { nombre, receta, agua }`
+  (`escenarios_de_desarrollo()`): cada receta y, en las calles y el
+  palacio, cada barrio, frente y amarre. `Encuentro::generar_forzado`
+  recibe uno opcional: su receta reemplaza a la deducida y su agua cambia
+  `Costero`, `Fluvial` y `Ciudad` del ambiente. La semilla del lugar se
+  mezcla con un sorteo del azar del ataque, así cada ataque dibuja otro
+  terreno. Los participantes salen de la misión, como siempre.
+  `Encuentro::generar` es `generar_forzado` sin escenario. La partida
+  guarda el elegido (`escenario_forzado`, `cambiar_escenario_forzado`) y
+  la terminal lo ofrece en el menú de desarrollo (`E`, `←`/`→`).
 
   **Plan 069.** El fondo de cada casilla es tierra con su altura, agua con
   su profundidad y su clase, o un hueco (el barranco):

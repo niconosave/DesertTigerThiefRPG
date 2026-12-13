@@ -784,10 +784,14 @@ impl Partida {
             .clave_lugar(situacion.lugar)
             .ok_or(ErrorIntencion::FaseIncompatible)?;
         let semilla_lugar = mezclar(self.semilla, huella(clave));
-        let mut motor = Encuentro::generar(
+        let forzado = self
+            .escenario_forzado
+            .map(|i| &desert_tiger_core::encuentros::escenarios_de_desarrollo()[i]);
+        let mut motor = Encuentro::generar_forzado(
             &self.mundo,
             &situacion,
             semilla_lugar,
+            forzado,
             &mut AzarChaCha(azar.clone()),
         )
         .map_err(|_| ErrorIntencion::AccionRechazada(RechazoAccion::DestinoInvalido))?;
@@ -1936,6 +1940,31 @@ mod pruebas {
         cierre(&mut p);
         assert!(cautivo(&p.mundo, objetivo));
         assert!(!p.mundo.grupo().contiene(objetivo));
+    }
+    #[test]
+    fn todos_los_escenarios_de_desarrollo_se_generan() {
+        let (p, _) = partida();
+        let claves = p.contenido.claves();
+        let situacion = SituacionMision {
+            lugar: claves.lugar_por_clave("nuris").unwrap(),
+            grupo: vec![p.mundo.actor_jugador()],
+            mision: Mision::Matar(claves.actor_por_clave("guardia_qasim").unwrap()),
+        };
+        for (i, forzado) in desert_tiger_core::encuentros::escenarios_de_desarrollo()
+            .iter()
+            .enumerate()
+        {
+            for semilla in 0..4 {
+                Encuentro::generar_forzado(
+                    &p.mundo,
+                    &situacion,
+                    7,
+                    Some(forzado),
+                    &mut AzarChaCha(ChaCha12Rng::seed_from_u64(semilla + 10 * i as u64)),
+                )
+                .unwrap_or_else(|e| panic!("{}: {e:?}", forzado.nombre));
+            }
+        }
     }
     #[test]
     fn tipo_de_escenario_del_contenido_base() {

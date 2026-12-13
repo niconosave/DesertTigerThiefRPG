@@ -66,6 +66,10 @@ pub enum Ambiente {
     Fertil,
     /// Un río: lo usa el bosque, porque la ribera ya lo es.
     Fluvial,
+    /// Da al mar: el amarre de un asentamiento es de mar.
+    Costero,
+    /// Una ciudad grande: tiene barrio ordenado y puerto.
+    Ciudad,
 }
 
 fn tiene(mundo: &Mundo, lugar: IdLugar, claves: &[&str]) -> bool {

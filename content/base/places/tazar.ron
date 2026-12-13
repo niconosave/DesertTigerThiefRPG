@@ -3,7 +3,7 @@
     nombre: "Tazar",
     nombre_abreviado: "Tazar",
     simbolo:"⏏",
-    caracteristicas: ["civilizado", "poblado", "posada", "aguaDulce"],
+    caracteristicas: ["civilizado", "poblado", "ciudadela", "fluvial", "posada", "aguaDulce"],
     relaciones: [
         (tipo: Vende, destino: Lugar("esh_kadur"), mercancia: "grano"),
         (tipo: Conectado, destino: Lugar("camino_de_tazar")),

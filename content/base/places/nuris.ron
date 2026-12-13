@@ -5,7 +5,7 @@
     nombre_abreviado: "Nuris",
     simbolo: "☗",
     descripcion: "Ves un embarcadero estrecho al pie de casas apretadas, coronadas por pequeñas cúpulas. Un arco adornado con espejos proclama una magnificencia que el humilde muelle apenas puede sostener.",
-    caracteristicas: ["civilizado", "poblado", "mercado", "posada", "puerto", "muelle"],
+    caracteristicas: ["civilizado", "poblado", "ciudadela", "costero", "mercado", "posada", "puerto", "muelle"],
     relaciones: [
         (tipo: Conectado, destino: Lugar("mar_de_poniente")),
         (tipo: Vende, destino: Lugar("shahraz"), mercancia: "pescado seco"),

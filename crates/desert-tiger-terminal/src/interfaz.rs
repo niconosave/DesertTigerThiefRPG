@@ -697,12 +697,19 @@ impl Interfaz {
                         self.inspector.alternar();
                     } else if self.foco_desarrollo == 2 {
                         self.mostrar_mapa_completo = !self.mostrar_mapa_completo;
-                    } else {
+                    } else if self.foco_desarrollo == 3 {
                         self.partida.alternar_invulnerables();
+                    } else {
+                        self.partida.cambiar_escenario_forzado(false);
                     }
                 }
+                KeyCode::Left | KeyCode::Right => {
+                    self.foco_desarrollo = 4;
+                    self.partida
+                        .cambiar_escenario_forzado(evento.code == KeyCode::Left);
+                }
                 KeyCode::Up => self.foco_desarrollo = self.foco_desarrollo.saturating_sub(1),
-                KeyCode::Down => self.foco_desarrollo = (self.foco_desarrollo + 1).min(3),
+                KeyCode::Down => self.foco_desarrollo = (self.foco_desarrollo + 1).min(4),
                 KeyCode::Esc => self.menu_desarrollo = false,
                 _ => match normalizar_letra(evento.code) {
                     Some('c') => {
@@ -720,6 +727,10 @@ impl Interfaz {
                     Some('g') => {
                         self.foco_desarrollo = 3;
                         self.partida.alternar_invulnerables();
+                    }
+                    Some('e') => {
+                        self.foco_desarrollo = 4;
+                        self.partida.cambiar_escenario_forzado(false);
                     }
                     Some('d') => self.menu_desarrollo = false,
                     _ => {}
@@ -1504,6 +1515,7 @@ impl Interfaz {
                     coordenadas: self.inspector.activo,
                     mapa_completo: self.mostrar_mapa_completo,
                     invulnerables: self.partida.invulnerables(),
+                    escenario: self.partida.escenario_forzado(),
                 },
                 self.foco_desarrollo,
                 recursos,
@@ -2007,7 +2019,7 @@ impl Interfaz {
             };
         }
         if self.menu_desarrollo && !self.confirmar_salida {
-            return " [↑/↓] Opción  [Enter/Espacio] Alternar  [C/I/M] Atajos  [Esc/D] Cerrar"
+            return " [↑/↓] Opción  [Enter/Espacio] Alternar  [←/→] Escenario  [C/I/M/G/E] Atajos  [Esc/D] Cerrar"
                 .into();
         }
         if self.campamento.is_some() && !self.confirmar_salida {

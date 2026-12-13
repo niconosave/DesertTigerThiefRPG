@@ -415,7 +415,7 @@ udnŰĲŸŹşŀşġĊâkkŁõewěáźņņûŻūüDĬüxdàyOcwcfąÆüacÇtĠiu�
 "#),
         ),
     )),
-    caracteristicas: ["civilizado", "poblado", "mercado", "posada", "puerto", "muelle"],
+    caracteristicas: ["civilizado", "poblado", "ciudadela", "costero", "mercado", "posada", "puerto", "muelle"],
     relaciones: [
         (tipo: Conectado, destino: Lugar("mar_del_viento")),
         (tipo: Vende, destino: Lugar("vardanes"), mercancia: "sal"),

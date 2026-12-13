@@ -5,7 +5,7 @@
     nombre_abreviado: "Sulún",
     simbolo: "☗",
     descripcion: "Ves una ciudad de patios elevados y tejados de caña junto a las aguas bajas. Por las pasarelas pasan cargadores, mientras los barqueros vocean desde los pequeños muelles.",
-    caracteristicas: ["civilizado", "poblado", "mercado", "posada", "puerto", "muelle"],
+    caracteristicas: ["civilizado", "poblado", "ciudadela", "costero", "mercado", "posada", "puerto", "muelle"],
     relaciones: [
         (tipo: Vende, destino: Lugar("nahal"), mercancia: "barcas"),
         (tipo: Vende, destino: Lugar("teshara"), mercancia: "barcas"),

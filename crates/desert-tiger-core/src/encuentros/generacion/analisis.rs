@@ -369,9 +369,7 @@ impl Encuentro {
                 .into_iter()
                 .map(move |d| mover(p, d, 1))
         };
-        let maciza = |q: Posicion| {
-            matches!(self.terreno(q), Some(Celda::Muro | Celda::Solido(_)))
-        };
+        let maciza = |q: Posicion| matches!(self.terreno(q), Some(Celda::Muro | Celda::Solido(_)));
         del_blanco
             .iter()
             .copied()

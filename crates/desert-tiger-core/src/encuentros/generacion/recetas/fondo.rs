@@ -189,7 +189,14 @@ impl Fondo {
                     Casilla::Tierra(piso) if self.obstaculos.contains(&(x, y)) => {
                         if self.obstaculos_bajos {
                             p.rellenar_sobre(zona, Celda::Suelo, piso + alza);
-                            p.poner(Posicion { x, y, z: piso + alza + 1 }, Celda::Muro);
+                            p.poner(
+                                Posicion {
+                                    x,
+                                    y,
+                                    z: piso + alza + 1,
+                                },
+                                Celda::Muro,
+                            );
                         } else {
                             p.rellenar_sobre(zona, Celda::Muro, piso + alza)
                         }
@@ -228,7 +235,9 @@ impl Fondo {
             if !self.pisable(orilla.0, orilla.1) {
                 continue;
             }
-            if let (Some(arriba), Some(abajo)) = (self.pie(orilla.0, orilla.1), self.pie(agua.0, agua.1)) {
+            if let (Some(arriba), Some(abajo)) =
+                (self.pie(orilla.0, orilla.1), self.pie(agua.0, agua.1))
+            {
                 p.conexion(
                     espacio(orilla.0, orilla.1),
                     espacio(agua.0, agua.1),

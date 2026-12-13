@@ -358,13 +358,133 @@ La entrada del grupo puede quedar en cualquier borde.
 
 | Terreno | Forma | Varía con la semilla | Ambientación |
 |---|---|---|---|
-| **Calles** | Manzanas (bloques de casas) separadas por calles y callejones, con una plaza. | Cantidad y tamaño de las manzanas, ancho de las calles, dónde queda la plaza. | `puerto` o `muelle`: un borde de agua con muelle. `mercado`: puestos en la plaza. |
+| **Calles** | Un pedazo de una ciudad chica que creció sin plan: un barrio viejo o uno ordenado, con casas que tienen interior y una plaza. | El barrio, las casas, el ancho de las calles, dónde queda la plaza. | `puerto` o `muelle`: un borde de agua con plataformas de madera. `mercado`: puestos en la plaza. Las características inclinan el barrio (ver «Ciudad»). |
 | **Bosque** | Troncos dispersos con claros. | Densidad, posición de los claros, sendas entre los árboles. | `sombreado`: más denso. `fluvial`: un río lo atraviesa, como el de la ribera. |
 | **Ladera** | Dos o tres alturas separadas por desniveles, con rampas o escalones naturales, y rocas. | Cantidad de niveles, dónde están las rampas, rocas. | `riscoEstrecho`: pasos de una casilla. `rocoso`: más rocas. |
 | **Costa** | Mucha agua en un borde, que se hace honda de a poco; arena y rocas bajas. | Forma de la orilla, rocas (a veces ninguna), entrantes de agua. | `muelle`: un muelle que entra al agua. `rocoso`: más rocas. |
 | **Ribera** | Un río con sus orillas. Sin vado, corre a lo largo de un borde y la otra orilla queda fuera del mapa. Con vado, cruza el mapa de borde a borde: el vado es el único paso, y el grupo entra por la orilla opuesta al blanco. | Recorrido y recodos del río, dónde queda el vado. | `vado` o `aguasSomeras`: hay vado. `caudaloso`: más ancho. Árboles en las orillas y alguno suelto más lejos, sin llegar a ser un bosque. `fertil`: más árboles. `arido`, `arenoso` o `desierto`: casi ninguno. |
 | **Pantano** | Islotes de tierra firme entre aguas estancadas, unidos por franjas angostas. | Cantidad y tamaño de los islotes, cuáles se unen y por dónde. | `aguasSomeras`: más franjas entre los islotes. |
 | **Descampado** | Abierto, con pocos obstáculos. | Obstáculos sueltos. | `arido`: arena. `rocoso`: rocas. |
+
+**Ciudad.** Las calles son un pedazo de un asentamiento que creció sin plan.
+Revisado por el usuario el 2026-12-13.
+
+- **El tamaño** es una característica del lugar, un sustantivo que se ve:
+  `pueblo`, `villa`, `ciudadela` (una ciudad chica) o `ciudad` (una grande,
+  pero no una metrópolis). Sin ninguna, se toma como ciudadela.
+- **El barrio viejo** está en todos: es donde empezó el asentamiento, con
+  casas que cada uno levantó donde quiso. Las calles son lo que quedó entre
+  ellas: callejuelas angostas y chuecas que forman un laberinto, con alguna
+  plazoleta.
+- **El barrio ordenado** solo existe en una `ciudad`: cuando hubo dinero, la
+  ciudad se extendió hacia otro lado, con casas mejores y calles anchas por
+  donde pasan los carros, entre manzanas que no son todas iguales.
+- **Cuál barrio toca lo decide el contexto**, no el lugar: quien tiene
+  dinero vive en el barrio ordenado, y actuar ahí es más peligroso. Marineros,
+  piratas, ladrones y gente pobre andan por el barrio viejo. En una ciudad,
+  el encuentro pasa en el barrio ordenado si el responsable tiene fortuna
+  regular o grande; si no, en el viejo. Más adelante, misiones especiales
+  con un plan complejo podrán pedir uno u otro.
+- Todo lo que queda entre las casas se conecta con la entrada: no hay
+  patios encerrados sin salida.
+- **Las casas tienen interior:** una o dos piezas, con una puerta a la calle.
+  La mayoría de las puertas están cerradas. Adentro se puede pelear o
+  esconderse; por ahora están vacías (los muebles llegan con el plan 073).
+  No tienen techo ni piso alto todavía.
+- **La plaza** está en la mitad del fondo. En el barrio viejo es más chica y
+  menos regular.
+- **El agua:** todo asentamiento junto al mar (`costero`) o a un río
+  (`fluvial`) tiene dónde amarrar un barco, en un borde que da al agua
+  hundida.
+  - Un pueblo, una villa o una ciudadela tienen un **muelle**: planchas de
+    madera puestas así nomás, de distintos largos, donde se pudo.
+  - Una ciudad tiene un **puerto**: un malecón con espigones que entran
+    en el agua, cada uno con un barco amarrado al costado y una grúa en la
+    punta, y una calle ancha por donde pasa la carga, que llega a un
+    espigón.
+  - **La gente del mar espera junto al agua:** si el blanco es `navegante`
+    o `pescador` y hay amarre, la plaza se abre sobre la orilla y el blanco
+    está en ella, frente a un espigón o una plancha.
+  - El gran puerto es otro asentamiento (PLAN-2026-071).
+- **La muralla** (`fortificado`) no aparece en el tablero por ahora.
+
+**Ciudad con relieve (pendiente, PLAN-2026-075).** Pedida por el usuario el
+2026-12-13, después de probar la ciudad. Se hace al final del proceso, cuando
+ya estén los muebles (PLAN-2026-073). Lo de arriba sigue valiendo hasta
+entonces.
+
+- **Por qué:** las casas son tan chicas que casi no se puede pelear adentro,
+  y la ciudad es plana: no hay escaleras, pisos altos ni terrazas. Se busca
+  más formas de moverse por un mismo tablero sin agrandarlo de más: simular
+  un tablero grande cuesta, así que se agranda solo lo necesario.
+
+- **Barrio viejo:**
+  - **Calles primero.** Se trazan antes las calles y los callejones, y las
+    casas llenan los espacios que quedan entre ellos. Las calles son
+    chuecas: cambian de rumbo, y algunas veces, pocas, corren en diagonal.
+  - **Menos casas, más grandes y pegadas.** Hay menos casas para que cada
+    una sea más grande, y muchas comparten paredes, así que se pierde poco
+    lugar. Cada casa tiene un par de habitaciones, y algunas, más de una
+    entrada.
+  - **Pisos y terrazas.** Algunas casas tienen varios pisos. Los techos son
+    terrazas, y muchas casas tienen una escalera para subir a la suya. Como
+    las casas están pegadas, desde una terraza se puede caminar a lo largo
+    de varias casas. Más adelante, cuando haya trepar y saltar, alguien
+    hábil podrá recorrer casi todo el tablero por los techos.
+  - **Relieve.** El asentamiento empezó cerca de lugares de difícil acceso,
+    por seguridad. El barrio viejo puede estar en varios niveles, hasta 3
+    por lo común: partes barranca arriba o sobre un risco. A esas partes se
+    sube por escaleras y accesos chuecos, con varios giros, porque la gente
+    los armó adaptándose a un terreno que no era parejo.
+  - **Agua.** La orilla no es una línea recta: dobla en una esquina del
+    tablero, en L, o hace zigzag con varios giros. Hay casas construidas
+    justo sobre la orilla, y algunas tienen parte sostenida por pilotes
+    sobre el agua. El muelle toma casi toda la costa y rodea esas casas, con
+    salidas sobre pilotes: columnas clavadas hasta el fondo que sostienen
+    una plataforma sobre el agua.
+
+- **Barrio nuevo:**
+  - **Calles ordenadas, pero no en cuadrícula.** La cuadrícula perfecta es
+    una rareza histórica: la usaban los romanos en sus campamentos y la
+    copiaron algunos arquitectos españoles en las colonias. Las calles del
+    barrio nuevo son más rectas, anchas y pavimentadas que las del viejo,
+    pero no del todo parejas.
+  - **Casas grandes y sueltas.** Tienen varias habitaciones, quizás un
+    primer piso y un jardín, y no comparten paredes. Pueden tener varias
+    entradas: una grande, con dos puertas una al lado de la otra, y una
+    chica en otro lado, por donde entran y salen los sirvientes.
+  - **Más difícil de asaltar.** Está armado para que los soldados no se
+    pierdan: sin callejones ni casas amontonadas, los guardias ven y
+    alcanzan al ladrón. Robar o asaltar ahí es más difícil, y es más fácil
+    que te atrapen.
+  - **Relieve.** Puede tener algunos cambios de nivel, con partes más altas
+    y más bajas unidas por escaleras, pero menos que el barrio viejo: la
+    gente se mudó ahí buscando lugares más amplios y lindos.
+  - **Agua.** No tiene el puerto de los mercaderes: la gente con dinero no
+    quiere vivir donde los marineros cargan y descargan. Tiene un
+    amarradero para los barcos de los ricos: una calle de piedras apiladas
+    que entra en el mar, con barcos amarrados uno al lado del otro a lo
+    largo. Suele tener un varadero para reparar barcos: una barranca que
+    baja al agua, por donde suben el barco con sogas, con escaleras a los
+    costados. Si en cambio tiene un muelle, es chico, recto y ordenado.
+
+- **Barcos:** por ahora son cascos sobre el agua a los que no se puede
+  subir. Más adelante serán barcos dibujados.
+
+- **Lo que tiene el asentamiento y lo que entra en el tablero** (decidido
+  el 2026-12-13). Las reglas del lugar siguen igual: una `ciudad` tiene un
+  puerto y lo demás tiene un muelle, y que haya un puerto no impide que otra
+  gente arme muelles en otra parte. Lo que se vuelve más complejo es decidir
+  qué parte del asentamiento entra en el tablero del combate. Si el combate
+  tiene que pasar en el puerto, la semilla lo lleva al barrio viejo, donde
+  está el puerto. El barrio nuevo nunca tiene el puerto de los mercaderes.
+
+- **El gran puerto** (PLAN-2026-071) tiene su propio escenario, como el
+  palacio. Pegados a él hay edificios de aduana, depósitos para grandes
+  cargas de mercadería y una calle muy ancha por donde entran y salen los
+  carros cargados. Todo eso está bien construido: prolijo, recto y con mucha
+  técnica. Alrededor, en cambio, hay barrio viejo, porque la gente con
+  dinero no quiere vivir al lado del gran puerto.
 
 **Agua.** El agua tiene fondo y una profundidad: cuántas casillas de agua hay
 sobre el fondo.

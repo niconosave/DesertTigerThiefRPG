@@ -5,7 +5,7 @@
     nombre_abreviado: "Shahraz",
     simbolo: "☗",
     descripcion: "Ves portales pintados, patios de arena y un muelle lleno de tinajas. Las velas recogidas sobresalen por encima de las azoteas como un segundo barrio de tela.",
-    caracteristicas: ["civilizado", "poblado", "mercado", "posada", "puerto", "muelle"],
+    caracteristicas: ["civilizado", "poblado", "ciudadela", "costero", "mercado", "posada", "puerto", "muelle"],
     relaciones: [
         (tipo: Vende, destino: Lugar("nuris"), mercancia: "cerámica"),
         (tipo: Conectado, destino: Lugar("mar_del_viento")),

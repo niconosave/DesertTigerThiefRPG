@@ -367,6 +367,9 @@ pub struct Partida {
     ordinal: u64,
     /// Opción de desarrollo: el grupo no puede ser herido en los encuentros.
     invulnerables: bool,
+    /// Opción de desarrollo: el escenario de los próximos ataques, por su
+    /// lugar en `escenarios_de_desarrollo`; sin él, el que sale del mundo.
+    escenario_forzado: Option<usize>,
 }
 fn error_crear(detalle: String) -> ErrorCrearPartida {
     ErrorCrearPartida {
@@ -438,6 +441,7 @@ impl Partida {
             resto: FraccionDia::CERO,
             ordinal: 0,
             invulnerables: false,
+            escenario_forzado: None,
         };
         if let Err(e) = partida.abrir_fechas(inicio, true, eventos_partida::Continuacion::Inicial) {
             partida.fatal(CodigoFatalSesion::EventoNarrativo, e);
@@ -463,6 +467,25 @@ impl Partida {
         if let Some(a) = &mut self.ataque {
             a.motor.invulnerables = self.invulnerables;
         }
+    }
+    /// Opción de desarrollo: el nombre del escenario forzado, o `None` si
+    /// los ataques usan el que sale del mundo.
+    pub fn escenario_forzado(&self) -> Option<&'static str> {
+        self.escenario_forzado
+            .map(|i| desert_tiger_core::encuentros::escenarios_de_desarrollo()[i].nombre)
+    }
+    /// Pasa al escenario forzado siguiente (o al anterior, con `atras`); después
+    /// del último vuelve al escenario del mundo.
+    pub fn cambiar_escenario_forzado(&mut self, atras: bool) {
+        let n = desert_tiger_core::encuentros::escenarios_de_desarrollo().len();
+        // 0 es el escenario del mundo; i + 1, el forzado i.
+        let actual = self.escenario_forzado.map_or(0, |i| i + 1);
+        let siguiente = if atras {
+            (actual + n) % (n + 1)
+        } else {
+            (actual + 1) % (n + 1)
+        };
+        self.escenario_forzado = siguiente.checked_sub(1);
     }
     /// Proyección de depuración: revela el terreno actual sin alterar la exploración.
     pub fn mapa_completo_para_desarrollo(&self) -> VistaMapa {

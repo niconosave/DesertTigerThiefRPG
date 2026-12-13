@@ -299,7 +299,11 @@ fn tiendas(p: &mut Plano, r: &Recinto, azar: &mut dyn FuenteAzar) -> Result<(), 
 /// El arroyo que llena el foso: agua baja de una casilla que sale del agua
 /// más cercana (el río) y zigzaguea hasta el foso, corriendo hacia él. Sin
 /// agua en el terreno, sale del borde norte o sur.
-fn arroyo(trazado: &mut Fondo, foso: Zona, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
+fn arroyo(
+    trazado: &mut Fondo,
+    foso: Zona,
+    azar: &mut dyn FuenteAzar,
+) -> Result<(), ErrorEncuentro> {
     let (cx, cy) = ((foso.x0 + foso.x1) / 2, (foso.y0 + foso.y1) / 2);
     let distancia = |(x, y): (u16, u16)| x.abs_diff(cx) + y.abs_diff(cy);
     let mut fuentes = vec![];
@@ -314,7 +318,11 @@ fn arroyo(trazado: &mut Fondo, foso: Zona, azar: &mut dyn FuenteAzar) -> Result<
         Some(q) => q,
         None => {
             let x = entre(azar, (foso.x0 + 2, foso.x1 - 2))?;
-            if sortear(azar, 2)? == 0 { (x, 0) } else { (x, trazado.alto - 1) }
+            if sortear(azar, 2)? == 0 {
+                (x, 0)
+            } else {
+                (x, trazado.alto - 1)
+            }
         }
     };
     // Desde la fuente hacia el foso, un paso por vez en x o en y; cada
@@ -326,7 +334,13 @@ fn arroyo(trazado: &mut Fondo, foso: Zona, azar: &mut dyn FuenteAzar) -> Result<
         let hacia_y = y.clamp(foso.y0, foso.y1) != y;
         let en_x = hacia_x && (!hacia_y || sortear(azar, 2)? == 0);
         let rumbo = if en_x {
-            if x < foso.x0 { x += 1; Rumbo::Este } else { x -= 1; Rumbo::Oeste }
+            if x < foso.x0 {
+                x += 1;
+                Rumbo::Este
+            } else {
+                x -= 1;
+                Rumbo::Oeste
+            }
         } else if y < foso.y0 {
             y += 1;
             Rumbo::Sur

@@ -2,6 +2,7 @@
 //! lo arma y lo valida sin saber qué receta lo hizo (contrato 15).
 mod analisis;
 mod colocacion;
+mod forzado;
 pub mod mision;
 mod participantes;
 mod plano;
@@ -13,9 +14,14 @@ mod vocabulario;
 
 use super::*;
 use crate::azar::{AzarDerivado, mezclar};
+pub use forzado::{EscenarioForzado, escenarios_de_desarrollo};
 pub use mision::{Mision, SituacionMision, misiones_posibles, responsable};
 use plano::{Plano, Punto};
 use recetas::Receta;
+#[cfg(test)]
+pub(crate) use recetas::barrio::Barrio;
+#[cfg(test)]
+pub(crate) use recetas::calles::Frente;
 #[cfg(test)]
 pub(crate) use recetas::{MapaPrueba, Receta as RecetaDePrueba};
 pub use tipo::{Ambiente, Asentamiento, Terreno, TipoEscenario, ambientacion, deducir_tipo};
@@ -55,6 +61,43 @@ fn defensa(mundo: &Mundo, situacion: &SituacionMision) -> recetas::campamento::D
     }
 }
 
+/// Qué barrio de la ciudad toca: el ordenado solo existe en una ciudad, y
+/// ahí pasa el encuentro si el responsable tiene dinero (diseño, 4.1,
+/// «Ciudad»). Las reglas van en orden: gana la primera que se cumple.
+fn barrio(mundo: &Mundo, situacion: &SituacionMision) -> recetas::barrio::Barrio {
+    use participantes::Fortuna;
+    use recetas::barrio::Barrio;
+    let ciudad = tipo::ambientacion(mundo, situacion.lugar).contains(&Ambiente::Ciudad);
+    let fortuna = mision::responsable(mundo, situacion)
+        .map_or(Fortuna::Ninguna, |r| participantes::fortuna(mundo, r));
+    let reglas: &[(bool, Barrio)] = &[(ciudad && fortuna >= Fortuna::Regular, Barrio::Ordenado)];
+    reglas
+        .iter()
+        .find(|(cumple, _)| *cumple)
+        .map_or(Barrio::Viejo, |(_, b)| *b)
+}
+
+/// Oficios del mar: quien los tiene espera junto a los barcos.
+const GENTE_DEL_MAR: &[&str] = &["navegante", "pescador"];
+
+/// Dónde espera el blanco en las calles: la gente del mar, en el amarre;
+/// los demás, en la plaza (diseño, 4.1, «Ciudad»).
+fn frente(mundo: &Mundo, situacion: &SituacionMision) -> recetas::calles::Frente {
+    let blanco = match situacion.mision {
+        Mision::Matar(a) | Mision::Rescatar(a) => mundo.actor(a),
+        _ => None,
+    };
+    let del_mar = blanco.is_some_and(|a| {
+        a.caracteristicas()
+            .any(|c| GENTE_DEL_MAR.contains(&c.como_str()))
+    });
+    if del_mar {
+        recetas::calles::Frente::Agua
+    } else {
+        recetas::calles::Frente::Plaza
+    }
+}
+
 impl Encuentro {
     /// Genera el encuentro de una misión en el lugar del grupo. El terreno
     /// sale de la semilla del lugar; quién está y el resto del azar, de
@@ -63,6 +106,19 @@ impl Encuentro {
         mundo: &Mundo,
         situacion: &SituacionMision,
         semilla_lugar: u64,
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<Self, ErrorEncuentro> {
+        Self::generar_forzado(mundo, situacion, semilla_lugar, None, azar)
+    }
+
+    /// Como `generar`, pero con el escenario elegido en el menú de
+    /// desarrollo, si hay: su receta y su agua reemplazan a las deducidas, y
+    /// el terreno cambia en cada ataque.
+    pub fn generar_forzado(
+        mundo: &Mundo,
+        situacion: &SituacionMision,
+        semilla_lugar: u64,
+        forzado: Option<&EscenarioForzado>,
         azar: &mut dyn FuenteAzar,
     ) -> Result<Self, ErrorEncuentro> {
         validar_mision(mundo, situacion)?;
@@ -74,7 +130,25 @@ impl Encuentro {
                 detalle: "cautivo sin captor",
             });
         }
-        let tipo = tipo::deducir_tipo(mundo, situacion);
+        let receta = forzado.map_or_else(
+            || {
+                Receta::de(
+                    tipo::deducir_tipo(mundo, situacion),
+                    defensa(mundo, situacion),
+                    barrio(mundo, situacion),
+                    frente(mundo, situacion),
+                )
+            },
+            |f| f.receta,
+        );
+        let tipo =
+            forzado.map_or_else(|| tipo::deducir_tipo(mundo, situacion), |f| f.receta.tipo());
+        let ambiente = tipo::ambientacion(mundo, situacion.lugar);
+        let ambiente = forzado.map_or(ambiente.clone(), |f| f.ambiente(ambiente));
+        let semilla_lugar = match forzado {
+            Some(_) => mezclar(semilla_lugar, sortear(azar, usize::MAX)? as u64),
+            None => semilla_lugar,
+        };
         // Al matar, el jefe es el propio objetivo, que va aparte.
         let participantes = participantes::deducir_participantes(mundo, situacion, azar)?;
         let jefe = participantes
@@ -108,8 +182,8 @@ impl Encuentro {
             escoltas,
             presentes,
             tipo,
-            ambiente: tipo::ambientacion(mundo, situacion.lugar),
-            receta: Receta::de(tipo, defensa(mundo, situacion)),
+            ambiente,
+            receta,
         };
         let mut azar_lugar = AzarDerivado::nuevo(mezclar(semilla_lugar, tipo.codigo()));
         Self::construir(&pedido, &mut azar_lugar, Some(azar))

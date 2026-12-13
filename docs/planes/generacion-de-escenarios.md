@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Etapas 1 a 7 terminadas (la 5, con los PLAN-2026-063 a 066 y 068; la 7, con el 069); la 7b, con el 074; sigue el PLAN-2026-070 |
+| Estado | Etapas 1 a 8 terminadas (la 5, con los PLAN-2026-063 a 066 y 068; la 7, con el 069 y el 074; la 8, con el 070); sigue el PLAN-2026-071 |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../diseno/encuentros-generacion-de-escenarios.md) |
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
@@ -29,10 +29,11 @@ cada plan se escribe con detalle cuando la etapa anterior está jugada.
 | [PLAN-2026-066](./completados/2026-12-12-66-retiro-de-los-escenarios-viejos.md) (completado) | 5d. Retiro de los escenarios viejos | Nada en el juego: las recetas viejas pasan a `docs/referencia/` y las pruebas usan cuatro mapas fijos dibujados en texto. | 065 |
 | [PLAN-2026-069](./completados/2026-12-12-69-agua-con-profundidad.md) (completado) | 7. Agua con profundidad | El agua baja se camina y la honda no. La terminal dibuja el agua con los patrones del mapa, con olas en el mar y corriente en el río. | 066 |
 | [PLAN-2026-074](./completados/2026-12-13-74-campamento-segun-su-jefe.md) (completado) | 7b. Campamento según su jefe | Foso o barranco solo si el jefe es `estratega`; si no, el campamento está sobre una loma a la que se sube por barrancas. Sin cerco. | 069 |
-| PLAN-2026-070 (a crear) | 8. Ciudad | Las calles pasan a ser una ciudad con barrio viejo (callejuelas que forman un laberinto) o barrio ordenado. Las casas tienen interior, y el puerto pasa a ser un muelle de madera. | 069 |
+| [PLAN-2026-070](./completados/2026-12-13-70-ciudad.md) (completado) | 8. Ciudad | Las calles pasan a ser una ciudad con barrio viejo (callejuelas que forman un laberinto) o barrio ordenado. Las casas tienen interior. Junto al agua hay un muelle de madera o, en una ciudad, un puerto con espigones y barcos; la gente del mar espera junto al agua. El menú de desarrollo elige el escenario de los ataques. | 069 |
 | PLAN-2026-071 (a crear) | 9. Gran puerto | Un asentamiento nuevo, como el palacio: un puerto de piedra con grúas que ocupa la mayor parte del tablero. | 070 |
 | PLAN-2026-072 (a crear) | 10. Fuerte | Un asentamiento nuevo, preparado para resistir un ejército: muralla con torres, una puerta defendida y una ciudadela. | 070 |
 | PLAN-2026-073 (a crear) | 11. Muebles y plantas | Las casas, el palacio y los demás interiores tienen muebles; afuera, plantas y matorrales (los del campamento elevado). Elementos dibujados con un carácter. | 070 a 072 |
+| PLAN-2026-075 (a crear) | 12. Ciudad con relieve | El barrio viejo tiene calles chuecas trazadas primero, casas más grandes que comparten paredes, pisos, terrazas por las que se camina y hasta 3 niveles unidos por escaleras; su muelle rodea casas sobre pilotes en una orilla quebrada. El barrio nuevo tiene casas sueltas con jardín y dos entradas, y un amarradero de piedra con varadero. | 073 |
 | ~~PLAN-2026-067~~ | 6. Presentes | Absorbido por el PLAN-2026-068: los sirvientes, con nombre o genéricos, van a sus tareas, ven, dan la alarma y huyen. | — |
 
 ### 1. Receta separada
@@ -134,18 +135,19 @@ Pedida por el usuario el 2026-12-12. Rehace la receta de calles.
   Pueden ser lujosas, pero no se planificaron desde el principio, así que
   muchas calles no están alineadas. Las metrópolis con bulevares y edificios
   de departamentos quedan para un plan futuro.
-- **Barrios:** la semilla elige qué parte de la ciudad toca, y las
-  características del lugar inclinan esa elección. Se decide cómo al
-  escribir el plan.
+- **Barrios** (decidido el 2026-12-13): el tamaño del lugar es una
+  característica (`pueblo`, `villa`, `ciudadela`, `ciudad`). Todos tienen
+  barrio viejo; solo una ciudad tiene además barrio ordenado, y cuál toca lo
+  decide el contexto (un responsable con dinero, el ordenado).
   - **Barrio viejo:** se arman primero las casas, y las calles son el espacio
     que queda entre ellas. Quedan callejuelas intrincadas, como un
     laberinto.
   - **Barrio ordenado:** calles anchas por donde pasan los carros.
 - **Casas con interior:** la mayoría de las puertas están cerradas, pero
   dentro de una casa también puede pasar algo.
-- **Muelle** (`muelle` o `puerto`): empezó como un pueblo de pescadores que
-  tuvo éxito, así que son plataformas largas de madera, puestas donde se
-  pudo. Puede tener una grúa chica.
+- **Agua:** junto al mar o a un río, un pueblo, una villa o una ciudadela
+  tienen un muelle de madera puesto donde se pudo; una ciudad, un puerto de
+  piedra con una entrada ancha para la carga.
 - **Muralla** (`fortificado`): una ciudad fortificada tiene muralla, pero
   por ahora no aparece en el tablero, porque el grupo no actúa sobre ella.
   Entra el día que el grupo, enemigo de la ciudad, tenga que escalarla.
@@ -156,6 +158,10 @@ Pedida por el usuario el 2026-12-12. Rehace la receta de calles.
   tablero.
 - Es un puerto bien hecho, de ladrillo o adoquín: malecón amplio, dársenas,
   grúas grandes y lugares de carga y descarga.
+- Pegados a él hay edificios de aduana, depósitos de mercadería y una calle
+  muy ancha para los carros cargados, todo prolijo y recto. Alrededor hay
+  barrio viejo: la gente con dinero no quiere el gran puerto al lado
+  (decidido el 2026-12-13).
 - Lo usa un lugar con la característica nueva `granPuerto`, cuando el
   contexto dice que el encuentro pasa adentro. Por ejemplo, cuando se ataca
   a un capitán de barco. La regla exacta se decide en el plan.
@@ -187,6 +193,32 @@ Pedida por el usuario el 2026-12-12. Rehace la receta de calles.
   muralla baja.
 - Son elementos del tablero (`ElementoLocal`), como las puertas: el plan
   decide cuáles tapan el paso o la vista y cuáles solo se ven.
+
+### 12. Ciudad con relieve
+
+Pedida por el usuario el 2026-12-13, después de probar la ciudad; va al final
+del proceso, con los muebles ya hechos. El detalle está en el diseño, en
+«Ciudad con relieve».
+
+- **Barrio viejo:** primero las calles y los callejones, chuecos y a veces en
+  diagonal; después, las casas en lo que queda. Hay menos casas, más grandes
+  y con paredes compartidas, con un par de habitaciones y a veces más de una
+  entrada. Algunas tienen pisos, y muchas tienen una escalera a la terraza;
+  las terrazas vecinas se caminan de corrido. El barrio puede estar en hasta
+  3 niveles, unidos por escaleras chuecas. Su muelle ocupa casi toda una
+  orilla quebrada (en L o en zigzag) y rodea casas sobre pilotes.
+- **Barrio nuevo:** calles más anchas y pavimentadas, sin llegar a ser una
+  cuadrícula. Las casas son grandes, con jardín, sin paredes compartidas, con
+  una entrada de dos puertas y otra de servicio. Hay pocos cambios de nivel.
+  En vez de puerto, tiene un amarradero de piedra con barcos en fila y un
+  varadero, o un muelle chico y recto.
+- **Tablero:** se agranda solo lo necesario para que quepan casas donde se
+  pueda pelear adentro.
+- **Fuera del plan:** trepar y saltar, y los barcos dibujados.
+- **Qué entra en el tablero** (decidido el 2026-12-13): las reglas del
+  lugar siguen (puerto en una ciudad, muelle en lo demás). Lo nuevo es
+  decidir qué parte del asentamiento entra en el tablero: si el combate pasa
+  en el puerto, pasa en el barrio viejo, donde está el puerto.
 
 ## Cierre
 

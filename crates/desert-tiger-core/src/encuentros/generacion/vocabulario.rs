@@ -27,6 +27,8 @@ pub(super) const AMBIENTES: &[(&[&str], Ambiente)] = &[
     (&["caudaloso"], Ambiente::Caudaloso),
     (&["fertil"], Ambiente::Fertil),
     (&["fluvial"], Ambiente::Fluvial),
+    (&["costero", "maritimo"], Ambiente::Costero),
+    (&["ciudad"], Ambiente::Ciudad),
 ];
 
 /// Características del actor por las que un sirviente defiende a su señor

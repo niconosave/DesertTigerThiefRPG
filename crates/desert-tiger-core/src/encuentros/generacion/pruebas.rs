@@ -1,7 +1,8 @@
 //! Pruebas de la deducción del tipo, del responsable y de `generar`
 //! (contrato 15, 8.1 y 8.2).
-use super::*;
+use super::recetas::barrio::Barrio;
 use super::recetas::campamento::Defensa;
+use super::*;
 use crate::{
     ActorInicial, Caracteristica, DatosInicialesMundo, Fecha, IdLugar, IdMapa, LugarInicial, Mes,
     ObjetoInicial, RelacionInicial, TipoRelacion, UbicacionActor,
@@ -992,57 +993,72 @@ fn un_puesto_por_acceso_del_blanco() {
     }
 }
 
-/// Dibujo en texto de un nivel: `#` muro, `.` donde se puede parar una ficha,
-/// `~` vacío hasta el fondo, `+` puerta, letras para los puntos y `E` la
-/// entrada. Para mirar las recetas a ojo.
-fn dibujo(p: &plano::Plano, z: u16) -> String {
-    let e = Encuentro::desde_plano_de_prueba(p.clone());
-    let mut s = String::new();
-    for y in 0..p.alto {
-        for x in 0..p.ancho {
-            let q = Posicion { x, y, z };
-            let punto = p.puntos.iter().find(|(_, v)| **v == q).map(|(k, _)| *k);
-            let c = if q == p.entrada {
-                'E'
-            } else if let Some(k) = punto {
-                match k {
-                    plano::Punto::Honor => 'H',
-                    plano::Punto::Tesoro => 'T',
-                    plano::Punto::Cautiverio => 'C',
-                }
-            } else if e.puerta_cerrada_en(q).is_some() {
-                '+'
-            } else if e.suelo(q) {
-                '.'
-            } else if (0..p.altura).all(|z| p.celdas_en(x, y, z) == Some(Celda::Aire)) {
-                '~'
-            } else if p.celdas_en(x, y, z) == Some(Celda::Muro) {
-                '#'
-            } else {
-                ' '
-            };
-            s.push(c);
-        }
-        s.push('\n');
-    }
-    s
-}
-
 #[test]
 #[ignore = "diagnóstico: cargo test -p desert-tiger-core dibujar_recetas -- --ignored --nocapture"]
 fn dibujar_recetas() {
-    let ambiente = BTreeSet::from([Ambiente::Puerto, Ambiente::Mercado]);
-    for semilla in 0..2 {
-        let p = recetas::Receta::Palacio
-            .construir(&ambiente, &mut Lcg(semilla))
-            .unwrap();
-        for z in [1, 4, 7] {
-            println!("palacio {semilla} z={z}\n{}", dibujo(&p, z));
+    let vista = |p: &plano::Plano| -> String {
+        let mut t = String::new();
+        for y in 0..p.alto {
+            for x in 0..p.ancho {
+                let arriba = (0..p.altura)
+                    .rev()
+                    .find_map(|z| match p.celdas_en(x, y, z) {
+                        Some(Celda::Aire) | None => None,
+                        Some(c) => Some((z, c)),
+                    });
+                let q = |z| Posicion { x, y, z };
+                t.push(match arriba {
+                    _ if p
+                        .puntos
+                        .get(&plano::Punto::Honor)
+                        .is_some_and(|h| h.x == x && h.y == y) =>
+                    {
+                        'H'
+                    }
+                    _ if p.entrada.x == x && p.entrada.y == y => 'E',
+                    Some((_, Celda::Agua(_))) => '~',
+                    Some((_, Celda::Muro)) => '#',
+                    Some((z, _))
+                        if p.contexto
+                            .conexiones
+                            .iter()
+                            .any(|c| c.recorrido.contains(&q(z + 1))) =>
+                    {
+                        '+'
+                    }
+                    Some(_) => '.',
+                    None => ' ',
+                });
+            }
+            t.push('\n');
         }
-        let p = recetas::Receta::Calles
-            .construir(&ambiente, &mut Lcg(semilla))
-            .unwrap();
-        println!("calles {semilla}\n{}", dibujo(&p, 1));
+        t
+    };
+    let casos = [
+        (
+            "viejo puerto, blanco al agua",
+            recetas::Receta::Calles(Barrio::Viejo, Frente::Agua),
+            BTreeSet::from([Ambiente::Costero, Ambiente::Ciudad]),
+        ),
+        (
+            "ordenado puerto",
+            recetas::Receta::Calles(Barrio::Ordenado, Frente::Plaza),
+            BTreeSet::from([Ambiente::Costero, Ambiente::Ciudad]),
+        ),
+        (
+            "viejo muelle, blanco al agua",
+            recetas::Receta::Calles(Barrio::Viejo, Frente::Agua),
+            BTreeSet::from([Ambiente::Costero]),
+        ),
+        (
+            "palacio puerto",
+            recetas::Receta::Palacio(Barrio::Viejo),
+            BTreeSet::from([Ambiente::Costero, Ambiente::Ciudad]),
+        ),
+    ];
+    for (nombre, receta, ambiente) in casos {
+        let p = receta.construir(&ambiente, &mut Lcg(3)).unwrap();
+        println!("{nombre}\n{}", vista(&p));
     }
 }
 
@@ -1063,9 +1079,9 @@ fn alcanzables(e: &Encuentro, desde: Posicion, vedadas: &BTreeSet<Posicion>) -> 
 fn ambientes() -> [BTreeSet<Ambiente>; 4] {
     [
         BTreeSet::new(),
-        BTreeSet::from([Ambiente::Puerto]),
-        BTreeSet::from([Ambiente::Mercado]),
-        BTreeSet::from([Ambiente::Puerto, Ambiente::Mercado]),
+        BTreeSet::from([Ambiente::Costero]),
+        BTreeSet::from([Ambiente::Fluvial, Ambiente::Mercado]),
+        BTreeSet::from([Ambiente::Costero, Ambiente::Ciudad, Ambiente::Mercado]),
     ]
 }
 
@@ -1084,22 +1100,31 @@ fn las_calles_se_generan_con_cualquier_semilla() {
     for ambiente in ambientes() {
         let mut bordes = BTreeSet::new();
         for semilla in 0..48 {
-            let p = recetas::Receta::Calles
+            let barrio = [Barrio::Viejo, Barrio::Ordenado][semilla as usize % 2];
+            let frente = [Frente::Plaza, Frente::Plaza, Frente::Agua][semilla as usize % 3];
+            let p = recetas::Receta::Calles(barrio, frente)
                 .construir(&ambiente, &mut Lcg(semilla))
                 .unwrap_or_else(|e| panic!("{ambiente:?} {semilla}: {e:?}"));
-            let otra = recetas::Receta::Calles
+            let otra = recetas::Receta::Calles(barrio, frente)
                 .construir(&ambiente, &mut Lcg(semilla))
                 .unwrap();
             assert_eq!(p.celdas, otra.celdas, "la misma semilla, el mismo plano");
             bordes.insert(borde(&p));
             let honor = p.puntos[&plano::Punto::Honor];
             let (entrada, adentro, afuera) = (p.entrada, p.espacio_blanco, p.espacio_entrada);
-            let accesos = p
+            // Más de un camino a la plaza: dos accesos o uno ancho.
+            let anchos: Vec<usize> = p
                 .contexto
                 .conexiones
                 .iter()
                 .filter(|c| (c.desde, c.hasta) == (afuera, adentro))
-                .count();
+                .map(|c| c.recorrido.len())
+                .collect();
+            let accesos = if anchos.iter().any(|&a| a >= 3) {
+                2
+            } else {
+                anchos.len()
+            };
             let e = Encuentro::desde_plano_de_prueba(p);
             assert_eq!(e.validar_geometria(), Ok(()), "{ambiente:?} {semilla}");
             assert!(
@@ -1123,10 +1148,11 @@ fn el_palacio_tiene_tres_entradas_y_tres_niveles() {
     for ambiente in ambientes() {
         let mut bordes = BTreeSet::new();
         for semilla in 0..48 {
-            let p = recetas::Receta::Palacio
+            let barrio = [Barrio::Viejo, Barrio::Ordenado][semilla as usize % 2];
+            let p = recetas::Receta::Palacio(barrio)
                 .construir(&ambiente, &mut Lcg(semilla))
                 .unwrap_or_else(|e| panic!("{ambiente:?} {semilla}: {e:?}"));
-            let otra = recetas::Receta::Palacio
+            let otra = recetas::Receta::Palacio(barrio)
                 .construir(&ambiente, &mut Lcg(semilla))
                 .unwrap();
             assert_eq!(p.celdas, otra.celdas, "la misma semilla, el mismo plano");
@@ -1146,6 +1172,7 @@ fn el_palacio_tiene_tres_entradas_y_tres_niveles() {
                 .conexiones
                 .iter()
                 .filter(|c| !c.salida && calle(c.desde) != calle(c.hasta))
+                .filter(|c| nombre(c.hasta) != "casa")
                 .map(|c| c.recorrido.clone())
                 .collect();
             assert_eq!(
@@ -1463,7 +1490,12 @@ fn los_terrenos_y_sus_campamentos_se_generan_con_cualquier_semilla() {
             Terreno::Descampado,
         ]
         .into_iter()
-        .flat_map(|t| [R::Campamento(t, Defensa::Cavada), R::Campamento(t, Defensa::Elevada)]),
+        .flat_map(|t| {
+            [
+                R::Campamento(t, Defensa::Cavada),
+                R::Campamento(t, Defensa::Elevada),
+            ]
+        }),
     );
     for receta in recetas {
         for ambiente in &ambientes {
@@ -1680,6 +1712,10 @@ fn el_campamento_sin_estratega_esta_sobre_una_loma() {
             .construir(&BTreeSet::new(), &mut Lcg(semilla))
             .unwrap();
         assert!(!p.celdas.contains(&Celda::Vacio), "{semilla}: sin barranco");
-        assert_eq!(p.puntos[&plano::Punto::Honor].z, p.entrada.z + 1, "{semilla}");
+        assert_eq!(
+            p.puntos[&plano::Punto::Honor].z,
+            p.entrada.z + 1,
+            "{semilla}"
+        );
     }
 }

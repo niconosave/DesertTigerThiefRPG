@@ -6,12 +6,10 @@ referencias precisas a la documentación técnica que define el trabajo.
 
 ## Generación de escenarios por tipo
 
-Las etapas 1 a 5 de la [hoja de ruta](../generacion-de-escenarios.md) están
-completadas: todos los terrenos y asentamientos tienen su receta, y las
-recetas viejas salieron del código (PLAN-2026-066). Sigue el
-[PLAN-2026-069](./2026-12-12-69-agua-con-profundidad.md) (agua con
-profundidad). Siguen la ciudad, el gran puerto, el fuerte y los
-muebles (PLAN-2026-070 a 073, a crear).
+Las etapas 1 a 8 de la [hoja de ruta](../generacion-de-escenarios.md) están
+completadas, la última con la ciudad (PLAN-2026-070). Siguen el gran puerto,
+el fuerte, los muebles y la ciudad con relieve (PLAN-2026-071 a 073 y 075, a
+crear).
 
 ## Combate con comportamientos, mapa de peligro y temple
 

@@ -8,8 +8,9 @@ mod espacio;
 pub use error::ErrorEncuentro;
 mod generacion;
 pub use generacion::{
-    Ambiente, Asentamiento, Mision, SituacionMision, Terreno, TipoEscenario, ambientacion,
-    claves_de_caracteristicas, deducir_tipo, misiones_posibles, responsable,
+    Ambiente, Asentamiento, EscenarioForzado, Mision, SituacionMision, Terreno, TipoEscenario,
+    ambientacion, claves_de_caracteristicas, deducir_tipo, escenarios_de_desarrollo,
+    misiones_posibles, responsable,
 };
 #[cfg(test)]
 pub(crate) use generacion::{MapaPrueba, RecetaDePrueba};
@@ -2532,7 +2533,7 @@ mod pruebas {
         let mut formas = Vec::new();
         for escenario in [
             RecetaDePrueba::Prueba(MapaPrueba::Palacio),
-            RecetaDePrueba::Calles,
+            RecetaDePrueba::Calles(generacion::Barrio::Viejo, generacion::Frente::Plaza),
             RecetaDePrueba::Bosque,
             RecetaDePrueba::Ladera,
             RecetaDePrueba::Costa,

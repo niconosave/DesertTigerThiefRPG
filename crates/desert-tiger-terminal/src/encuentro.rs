@@ -589,7 +589,11 @@ pub(crate) fn dibujar_con(
                     };
                     let honda = s.profundidad >= 3;
                     let superficie = fila - i32::from(s.profundidad - 1);
-                    let filas = if honda { vec![fila, superficie] } else { vec![superficie] };
+                    let filas = if honda {
+                        vec![fila, superficie]
+                    } else {
+                        vec![superficie]
+                    };
                     let frente = if apagada(x, y) {
                         Color::Rgb(60, 60, 60)
                     } else if s.real <= 1 {

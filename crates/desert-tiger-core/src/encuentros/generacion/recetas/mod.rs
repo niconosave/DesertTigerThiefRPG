@@ -1,5 +1,6 @@
 //! Una receta por terreno y por asentamiento. Las pruebas suman sus mapas
 //! fijos (`prueba`).
+pub(crate) mod barrio;
 pub(crate) mod bosque;
 pub(crate) mod calles;
 pub(crate) mod campamento;
@@ -26,8 +27,11 @@ pub(crate) enum Receta {
     #[cfg(test)]
     Prueba(MapaPrueba),
     Descampado,
-    Calles,
-    Palacio,
+    /// Las calles del barrio que toca, con el blanco en la plaza o en el
+    /// amarre.
+    Calles(barrio::Barrio, calles::Frente),
+    /// El palacio, con el barrio que toca enfrente.
+    Palacio(barrio::Barrio),
     Ladera,
     Bosque,
     Costa,
@@ -41,10 +45,15 @@ impl Receta {
     /// Tabla de 4.5 del contrato 15: cada terreno tiene su receta, y el
     /// campamento va sobre cualquiera salvo las calles, con la defensa que
     /// elige su jefe.
-    pub(crate) fn de(tipo: TipoEscenario, defensa: campamento::Defensa) -> Self {
+    pub(crate) fn de(
+        tipo: TipoEscenario,
+        defensa: campamento::Defensa,
+        barrio: barrio::Barrio,
+        frente: calles::Frente,
+    ) -> Self {
         match (tipo.terreno, tipo.asentamiento) {
-            (Terreno::Calles, Asentamiento::Palacio) => Self::Palacio,
-            (Terreno::Calles, _) => Self::Calles,
+            (Terreno::Calles, Asentamiento::Palacio) => Self::Palacio(barrio),
+            (Terreno::Calles, _) => Self::Calles(barrio, frente),
             (terreno, Asentamiento::Campamento) => Self::Campamento(terreno, defensa),
             (Terreno::Ladera, _) => Self::Ladera,
             (Terreno::Bosque, _) => Self::Bosque,
@@ -64,8 +73,8 @@ impl Receta {
             #[cfg(test)]
             Self::Prueba(mapa) => mapa.construir(),
             Self::Descampado => descampado::construir(ambiente, azar),
-            Self::Calles => calles::construir(ambiente, azar),
-            Self::Palacio => palacio::construir(ambiente, azar),
+            Self::Calles(barrio, frente) => calles::construir(barrio, frente, ambiente, azar),
+            Self::Palacio(barrio) => palacio::construir(barrio, ambiente, azar),
             Self::Ladera => ladera::construir(ambiente, azar),
             Self::Bosque => bosque::construir(ambiente, azar),
             Self::Costa => costa::construir(ambiente, azar),
@@ -77,15 +86,15 @@ impl Receta {
         }
     }
 
-    /// El tipo que dibuja la receta, para las pruebas que la eligen
-    /// directamente.
-    #[cfg(test)]
+    /// El tipo que dibuja la receta, para las pruebas y el escenario forzado
+    /// del menú de desarrollo, que la eligen directamente.
     pub(crate) fn tipo(self) -> TipoEscenario {
         let (terreno, asentamiento) = match self {
+            #[cfg(test)]
             Self::Prueba(mapa) => return mapa.tipo(),
             Self::Descampado => (Terreno::Descampado, Asentamiento::Ninguno),
-            Self::Calles => (Terreno::Calles, Asentamiento::Ninguno),
-            Self::Palacio => (Terreno::Calles, Asentamiento::Palacio),
+            Self::Calles(..) => (Terreno::Calles, Asentamiento::Ninguno),
+            Self::Palacio(_) => (Terreno::Calles, Asentamiento::Palacio),
             Self::Ladera => (Terreno::Ladera, Asentamiento::Ninguno),
             Self::Bosque => (Terreno::Bosque, Asentamiento::Ninguno),
             Self::Costa => (Terreno::Costa, Asentamiento::Ninguno),

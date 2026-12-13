@@ -22,6 +22,7 @@ implementación cambia una decisión o un contrato.
 | 2026-12-12 | [PLAN-2026-066](./2026-12-12-66-retiro-de-los-escenarios-viejos.md) | Las recetas viejas salen del código y quedan como referencia; las pruebas usan cuatro mapas fijos dibujados en texto. |
 | 2026-12-13 | [PLAN-2026-069](./2026-12-12-69-agua-con-profundidad.md) | El agua baja se camina y la honda no; costa en pendiente, vado, pantano y foso con arroyo; la terminal dibuja el agua sobre su fondo con olas y corriente, y la sombra con trama. |
 | 2026-12-13 | [PLAN-2026-074](./2026-12-13-74-campamento-segun-su-jefe.md) | Foso o barranco solo con jefe estratega, si no una loma; agua de río hundida con bajadas; el cautivo sin lugar marcado queda cerca del jefe. |
+| 2026-12-13 | [PLAN-2026-070](./2026-12-13-70-ciudad.md) | Ciudad con barrio viejo o ordenado según el responsable, casas con interior y puertas; muelle o puerto con espigones y barcos según el tamaño; la gente del mar espera junto al agua; el menú de desarrollo elige el escenario de los ataques. |
 
 ## Eventos narrativos
 
