@@ -502,7 +502,6 @@ impl Editor {
                 }
                 ruta
             }
-            Operacion::Exportar => ruta_exportacion(&self.ruta, self.escena.destino),
         };
         let extension = match operacion {
             Operacion::Guardar if guarda_actor => "ron",
