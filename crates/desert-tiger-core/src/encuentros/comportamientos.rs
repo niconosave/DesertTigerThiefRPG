@@ -537,8 +537,11 @@ impl Encuentro {
         let blanco = enemigos
             .min_by_key(|(j, e)| (distancia(f.posicion, e.posicion), *j))
             .map(|(j, _)| j);
+        // Sin nadie a la vista, el grupo busca lo que todavía no conoce.
         let Some(j) = blanco else {
-            return Intento::Esperar;
+            return self
+                .comportamiento_explorar(i, siguiente)
+                .unwrap_or(Intento::Esperar);
         };
         if self.contacto(f.posicion, self.fichas[j].posicion) {
             return Intento::Atacar(j);

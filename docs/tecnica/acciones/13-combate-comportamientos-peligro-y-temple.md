@@ -716,6 +716,16 @@ que suban o bajen por las escaleras. Pasa también en cualquier escenario con
 pisos (el palacio, los entrepisos de los depósitos). No forma parte del
 PLAN-2026-071.
 
+**Resuelta el 2026-12-13**, con el fuerte (PLAN-2026-072). Eran dos cosas:
+
+- La escena conocida (`escena_conocida_por`) revela, junto a cada umbral
+  de conexión, desde el apoyo hasta dos casillas arriba. Antes llegaba a
+  una, y en una escalera entre espacios apilados la casilla de altura libre
+  del escalón ya era del piso de arriba, sin descubrir: la IA creía que no
+  se podía subir.
+- Un aliado que pelea y no ve a ningún enemigo explora
+  (`comportamiento_combatir`) en vez de esperar.
+
 ## 11. Verificación
 
 | Contrato | Prueba |

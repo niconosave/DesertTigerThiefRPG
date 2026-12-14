@@ -481,7 +481,7 @@ fn puente(
 }
 
 /// El nombre del terreno de afuera.
-fn nombre(terreno: Terreno) -> &'static str {
+pub(super) fn nombre(terreno: Terreno) -> &'static str {
     match terreno {
         Terreno::Ladera => "ladera",
         Terreno::Bosque => "bosque",

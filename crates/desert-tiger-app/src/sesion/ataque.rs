@@ -21,6 +21,10 @@ fn presentacion(tipo: TipoEscenario) -> (&'static str, &'static str) {
             "Te preparás para entrar en el gran puerto: un recinto amurallado, con la aduana junto al portón, depósitos de mercadería y barcos amarrados a los muelles.",
             "El grupo avanza entre depósitos, pilas de carga y muelles para alcanzar a su objetivo.",
         ),
+        (Asentamiento::Fuerte, _) => (
+            "Te preparás para entrar en un fuerte: murallas gruesas con torres, una puerta entre dos de ellas y, adentro, la ciudadela en terrazas donde está quien manda.",
+            "El grupo avanza por el patio del fuerte, bajo la mirada de las torres, para alcanzar a su objetivo.",
+        ),
         (Asentamiento::Campamento, terreno) => (
             match terreno {
                 Terreno::Bosque => {
@@ -1944,6 +1948,42 @@ mod pruebas {
         cierre(&mut p);
         assert!(cautivo(&p.mundo, objetivo));
         assert!(!p.mundo.grupo().contiene(objetivo));
+    }
+    #[test]
+    fn atacar_a_un_guardaespaldas_lleva_a_la_casa_de_su_jefe() {
+        let (mut p, _) = partida();
+        let lomas = p
+            .contenido
+            .claves()
+            .lugar_por_clave("lomas_de_anir")
+            .unwrap();
+        p.mundo
+            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
+                actor: p.mundo.actor_jugador(),
+                destino: lomas,
+            }))
+            .unwrap();
+        let claves = p.contenido.claves();
+        let kazir = claves.actor_por_clave("jefe_bandido_kazir").unwrap();
+        let situacion = SituacionMision {
+            lugar: lomas,
+            grupo: vec![p.mundo.actor_jugador()],
+            mision: Mision::Matar(claves.actor_por_clave("bandido_hazek").unwrap()),
+        };
+        assert_eq!(responsable(&p.mundo, &situacion), Some(kazir));
+        let e = Encuentro::generar(
+            &p.mundo,
+            &situacion,
+            7,
+            &mut AzarChaCha(ChaCha12Rng::seed_from_u64(1)),
+        )
+        .unwrap();
+        assert_eq!(e.tipo.asentamiento, Asentamiento::Campamento);
+        assert!(
+            e.fichas
+                .iter()
+                .any(|f| !f.aliado && f.actor() == Some(kazir))
+        );
     }
     #[test]
     fn todos_los_escenarios_de_desarrollo_se_generan() {

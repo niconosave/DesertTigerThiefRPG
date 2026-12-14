@@ -145,6 +145,13 @@ const ESCENARIOS: &[EscenarioForzado] = &[
         Receta::Campamento(Terreno::Bosque, Defensa::Elevada),
         None,
     ),
+    e(
+        "Fuerte en descampado",
+        Receta::Fuerte(Terreno::Descampado),
+        None,
+    ),
+    e("Fuerte en ladera", Receta::Fuerte(Terreno::Ladera), None),
+    e("Fuerte en ribera", Receta::Fuerte(Terreno::Ribera), None),
     e("Ladera", Receta::Ladera, None),
     e("Bosque", Receta::Bosque, None),
     e("Costa", Receta::Costa, None),

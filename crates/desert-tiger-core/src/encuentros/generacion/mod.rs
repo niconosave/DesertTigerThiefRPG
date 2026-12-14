@@ -484,7 +484,9 @@ impl Encuentro {
                 self.fichas[i].posicion = resguardado;
             }
         }
-        if !matches!(pedido.mision, Mision::Matar(_)) {
+        // Al matar al jefe, el objetivo manda; al matar a uno de los suyos,
+        // manda el jefe, como al robar o rescatar.
+        if !matches!(pedido.mision, Mision::Matar(a) if Some(a) == pedido.jefe) {
             self.lider_defensores = pedido.jefe.and_then(|c| {
                 self.fichas
                     .iter()

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Etapas 1 a 9 terminadas (la 5, con los PLAN-2026-063 a 066 y 068; la 7, con el 069 y el 074; la 8, con el 070; la 9, con el 071); sigue el PLAN-2026-072 |
+| Estado | Etapas 1 a 10 terminadas (la 5, con los PLAN-2026-063 a 066 y 068; la 7, con el 069 y el 074; la 8, con el 070; la 9, con el 071; la 10, con el 072); sigue el PLAN-2026-073 |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../diseno/encuentros-generacion-de-escenarios.md) |
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
@@ -31,7 +31,7 @@ cada plan se escribe con detalle cuando la etapa anterior está jugada.
 | [PLAN-2026-074](./completados/2026-12-13-74-campamento-segun-su-jefe.md) (completado) | 7b. Campamento según su jefe | Foso o barranco solo si el jefe es `estratega`; si no, el campamento está sobre una loma a la que se sube por barrancas. Sin cerco. | 069 |
 | [PLAN-2026-070](./completados/2026-12-13-70-ciudad.md) (completado) | 8. Ciudad | Las calles pasan a ser una ciudad con barrio viejo (callejuelas que forman un laberinto) o barrio ordenado. Las casas tienen interior. Junto al agua hay un muelle de madera o, en una ciudad, un puerto con espigones y barcos; la gente del mar espera junto al agua. El menú de desarrollo elige el escenario de los ataques. | 069 |
 | [PLAN-2026-071](./completados/2026-12-13-71-gran-puerto.md) (completado) | 9. Gran puerto | Un asentamiento nuevo, como el palacio, en Naram, Til Azur, Talassia y Dar Nazir: un recinto con muro, portón y aduana, depósitos, malecón y dársenas con barcos grandes. Se pelea adentro si el blanco trabaja en el puerto. | 070 |
-| [PLAN-2026-072](./pendientes/2026-12-13-72-fuerte.md) | 10. Fuerte | Un asentamiento nuevo, preparado para resistir un ejército, sobre el terreno del lugar: muralla con camino de ronda y torres, una puerta defendida, una poterna y una ciudadela en terrazas. | 070 |
+| [PLAN-2026-072](./completados/2026-12-13-72-fuerte.md) | 10. Fuerte | Un asentamiento nuevo, preparado para resistir un ejército, sobre el terreno del lugar: muralla con camino de ronda y torres, una puerta defendida, una poterna y una ciudadela defendible. | 070 |
 | PLAN-2026-073 (a crear) | 11. Muebles y plantas | Las casas, el palacio y los demás interiores tienen muebles; afuera, plantas y matorrales (los del campamento elevado). Elementos dibujados con un carácter. | 070 a 072 |
 | PLAN-2026-075 (a crear) | 12. Ciudad con relieve | El barrio viejo tiene calles chuecas trazadas primero, casas más grandes que comparten paredes, pisos, terrazas por las que se camina y hasta 3 niveles unidos por escaleras; su muelle rodea casas sobre pilotes en una orilla quebrada. El barrio nuevo tiene casas sueltas con jardín y dos entradas, y un amarradero de piedra con varadero. | 073 |
 | ~~PLAN-2026-067~~ | 6. Presentes | Absorbido por el PLAN-2026-068: los sirvientes, con nombre o genéricos, van a sus tareas, ven, dan la alarma y huyen. | — |

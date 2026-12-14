@@ -22,6 +22,7 @@ pub enum Asentamiento {
     Palacio,
     Campamento,
     GranPuerto,
+    Fuerte,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -48,6 +49,7 @@ impl TipoEscenario {
             Asentamiento::Palacio => 1,
             Asentamiento::Campamento => 2,
             Asentamiento::GranPuerto => 3,
+            Asentamiento::Fuerte => 4,
         };
         terreno * 16 + asentamiento
     }
@@ -72,6 +74,8 @@ pub enum Ambiente {
     Costero,
     /// Una ciudad grande: tiene barrio ordenado y puerto.
     Ciudad,
+    /// Bien defendido: el fuerte es más grande.
+    Fortificado,
 }
 
 fn tiene(mundo: &Mundo, lugar: IdLugar, claves: &[&str]) -> bool {
@@ -94,6 +98,8 @@ struct Hechos {
     gobierna: bool,
     /// Algún actor del lugar es de la gente del responsable.
     gente_propia: bool,
+    /// El lugar tiene una fortaleza.
+    fortaleza: bool,
     /// El lugar tiene un gran puerto.
     gran_puerto: bool,
     /// El responsable trabaja en el puerto: gente del mar o del puerto.
@@ -105,6 +111,10 @@ type ReglaAsentamiento = (fn(&Hechos) -> bool, Asentamiento);
 
 /// Reglas de asentamiento, en orden: gana la primera que se cumple.
 const ASENTAMIENTOS: &[ReglaAsentamiento] = &[
+    (
+        |h| h.fortaleza && (h.gobierna || h.gente_propia),
+        Asentamiento::Fuerte,
+    ),
     (
         |h| h.gobierna && h.terreno == Terreno::Calles,
         Asentamiento::Palacio,
@@ -133,6 +143,7 @@ pub fn deducir_tipo(mundo: &Mundo, situacion: &SituacionMision) -> TipoEscenario
     };
     let hechos = Hechos {
         terreno,
+        fortaleza: tiene(mundo, lugar, &[vocabulario::FORTALEZA]),
         gran_puerto: tiene(mundo, lugar, &[vocabulario::GRAN_PUERTO]),
         del_puerto: oficio(vocabulario::GENTE_DEL_MAR) || oficio(vocabulario::OFICIOS_DEL_PUERTO),
         gobierna: responsable.is_some_and(|r| {

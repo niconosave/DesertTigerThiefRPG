@@ -99,7 +99,6 @@ impl Plano {
         })
     }
 
-    #[cfg(test)]
     pub(crate) fn celda(&self, p: Posicion) -> Option<Celda> {
         self.indice(p).map(|i| self.celdas[i])
     }

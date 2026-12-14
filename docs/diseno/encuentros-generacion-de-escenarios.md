@@ -128,6 +128,16 @@ de Tamrut y el Valle Fértil, y es pantano la Marisma Verde.
 En un robo, el custodio del objeto se deduce como dice la sección 3.5. En un
 rescate, el custodio es el captor.
 
+**El señor de la casa** (pedido del usuario, 2026-12-13). Las reglas no miran
+solo al blanco, sino a la casa a la que pertenece. Si el blanco, el captor o
+el custodio es guardia o sirviente de alguien que está en el lugar, se sube
+por esas relaciones hasta quien no sirve a nadie ahí, y las reglas miran a
+ese señor. Así, atacar al guardaespaldas de un jefe de bandidos lleva al
+campamento del jefe, con el jefe y toda su gente; atacar a un sirviente de
+quien gobierna la ciudad lleva al palacio. Nadie aparece solo, y no se puede
+ir eliminando a los guardaespaldas de a uno antes de atacar al jefe. Vale
+igual para el palacio, el campamento, el gran puerto y el fuerte.
+
 Con el contenido actual:
 
 | Misión | Hechos | Tipo |
@@ -650,15 +660,50 @@ Revisado por el usuario el 2026-12-13.
 - **Adentro:**
   - un **patio** abierto detrás de la puerta, que se ve desde el camino de
     ronda;
-  - los **cuarteles**, donde duermen los soldados, contra la muralla;
-  - los **depósitos** de víveres y armas;
-  - la **ciudadela**, en lo alto: un edificio en terrazas escalonadas, al
-    estilo de un zigurat, de dos o tres niveles, cada uno más chico que el
-    de abajo, unidos por escaleras. Arriba de todo está la sala de quien
-    manda.
-- **Dónde está cada uno:** el blanco, en la sala de la ciudadela; el tesoro,
-  en una cámara de la ciudadela; los prisioneros, en un calabozo en la base
-  de una torre.
+  - contra la muralla, lo de todos los días: las **barracas** donde
+    duermen los soldados, la **cocina**, la **armería** y el **establo**;
+  - la **ciudadela**: el reducto interior, adonde se repliegan los
+    defensores si cae la muralla. Revisada dos veces con el usuario el
+    2026-12-13: primero era un zigurat, que es un templo; después, un
+    bloque con cuartos que no se defendía bien. Tiene dos cuerpos:
+    adelante, la **antetorre**, de un piso sobre un zócalo macizo, con la
+    azotea de tiro encima; atrás, la **torre del homenaje**, de tres pisos
+    y más alta. Sigue cinco reglas:
+    1. **Lo que se ataca está bajo tiro.** Dos torres salientes en las
+       esquinas del frente cubren la escalera de entrada y las caras de la
+       ciudadela: desde ahí se le tira a quien quiera dañar o trepar sus
+       muros. La cara de atrás, a tres casillas de la muralla, la cubre el
+       camino de ronda. La azotea de tiro queda más alta que la muralla:
+       si la muralla cae, desde ahí se tira al camino de ronda y al patio.
+    2. **El que entra pasa por donde lo esperan.** Hay un solo acceso, y es
+       elevado: una escalera pegada al frente, entre las dos torres, sube
+       a la puerta del primer piso. Detrás, un zaguán angosto que dobla
+       dos veces corre junto a una **galería de tiro**, separado de ella
+       por aspilleras: un antepecho que deja tirar pero no pasar. A la
+       galería se entra desde adentro, no desde el zaguán.
+    3. **Cada posición que se pierde queda bajo la siguiente.** El zaguán
+       termina en una puerta a la **sala de armas**. De ahí, una escalera
+       angosta, que uno solo puede sostener, sube al último piso: la
+       **sala alta**, los **aposentos del general** y, detrás de ellos, la
+       **cámara del tesoro**. Desde la sala alta se sale a la azotea de
+       tiro y a las torres.
+    4. **El último refugio no es una trampa.** Tiene sus provisiones, su
+       agua y una salida. Desde los aposentos, una escalera escondida en el
+       muro baja, sin pasar por la sala de armas, al **almacén con la
+       cisterna** de la planta baja y a una **poterna trasera**, frente a
+       la poterna de la muralla. No se los puede encerrar arriba para que
+       se mueran de hambre ni ahogarlos con humo, porque pueden irse. Como
+       toda poterna, es un punto débil: chica, escondida y cerrada.
+    5. **Nada valioso al alcance de la entrada.** Desde el zaguán y la sala
+       de armas no se baja a ningún lado: las provisiones, el agua y el
+       tesoro quedan detrás de la última línea. Ningún cuarto al que solo
+       se llega desde arriba sirve de refugio.
+    - Cada cuarto tiene su uso; no hay cuartos vacíos. Que los defensores
+      se replieguen solos de una posición a otra es cosa de los asedios,
+      que todavía no existen: el lugar está armado para eso, nada más.
+- **Dónde está cada uno:** el blanco, en los aposentos del general; el
+  tesoro, en la cámara detrás de los aposentos; los prisioneros, en un
+  calabozo en la base de una torre de la muralla.
 - **Estilo:** sumerio o asirio, de ladrillo y adobe, aunque comparte rasgos
   con el castillo medieval.
 - **Más grande si además es `fortificado`:** murallas más anchas y un
@@ -666,8 +711,8 @@ Revisado por el usuario el 2026-12-13.
 - **Tamaño:** grande, como el campamento o más (cerca de 56 × 44). La
   terminal lo recorre con su cámara.
 - La semilla varía de qué lado quedan la puerta y la poterna, cuántas
-  torres hay en cada lado, cuántos niveles tiene la ciudadela y dónde van
-  los cuarteles y los depósitos.
+  torres hay en cada lado, las medidas de la ciudadela y dónde van las
+  barracas y los demás edificios.
 - **Fuera del plan:** los asedios, la IA de la defensa y escalar.
 
 **Campamento.** Va en cualquier terreno que no sea calles. Revisado por el

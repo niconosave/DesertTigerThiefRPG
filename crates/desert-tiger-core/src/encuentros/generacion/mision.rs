@@ -91,8 +91,39 @@ pub fn misiones_posibles(mundo: &Mundo, grupo: &[IdActor]) -> Vec<Mision> {
     misiones
 }
 
-/// Quien defiende la misión y manda a los suyos.
+/// El señor de la casa de `actor` en el lugar: si es guardia o sirviente de
+/// alguien que está ahí, se sube por esas relaciones hasta quien no sirve a
+/// nadie del lugar (diseño, 3.2, «El señor de la casa»).
+fn senor(mundo: &Mundo, lugar: IdLugar, actor: IdActor) -> IdActor {
+    let mut actual = actor;
+    let mut vistos = BTreeSet::from([actor]);
+    while let Some(arriba) = [TipoRelacion::GuardiaDe, TipoRelacion::Sirviente]
+        .into_iter()
+        .flat_map(|tipo| relaciones(mundo, ExtremoRelacion::Actor(actual), tipo))
+        .filter(|r| r.origen() == ExtremoRelacion::Actor(actual))
+        .filter_map(|r| match r.destino() {
+            ExtremoRelacion::Actor(a) => Some(a),
+            _ => None,
+        })
+        .filter(|a| mundo.ubicacion_actor(*a) == Some(lugar))
+        .min()
+    {
+        if !vistos.insert(arriba) {
+            break;
+        }
+        actual = arriba;
+    }
+    actual
+}
+
+/// Quien defiende la misión y manda a los suyos: el señor de la casa del
+/// blanco, del captor o del custodio.
 pub fn responsable(mundo: &Mundo, situacion: &SituacionMision) -> Option<IdActor> {
+    directo(mundo, situacion).map(|a| senor(mundo, situacion.lugar, a))
+}
+
+/// El blanco, el captor o el custodio, antes de subir a su señor.
+fn directo(mundo: &Mundo, situacion: &SituacionMision) -> Option<IdActor> {
     match situacion.mision {
         Mision::Matar(a) => Some(a),
         Mision::Rescatar(a) => [TipoRelacion::PrisioneroDe, TipoRelacion::EsclavoDe]

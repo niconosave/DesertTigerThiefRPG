@@ -125,6 +125,13 @@ El **responsable** de la misión es quien la defiende y manda:
 | `Rescatar(a)` | El destino de la primera relación `PrisioneroDe` o `EsclavoDe` de `a`, por orden de id de relación |
 | `Robar(o)` | Quien lleva `o` (`LlevadoPor`); si nadie, quien `Gobierna` el lugar (el de menor id si hay más de uno); si nadie, ninguno |
 
+Después, el responsable sube a su **señor de la casa** (2026-12-13): mientras
+sea origen de una relación `GuardiaDe` o `Sirviente` hacia un actor que está
+en el lugar, pasa a ser ese actor (el de menor id si hay más de uno; se corta
+si vuelve a uno ya visto). Al matar a alguien que no es el señor, manda el
+señor (`lider_defensores`), como al robar o rescatar, y el objetivo es un
+defensor más.
+
 ### 4.2 Tipo y ambientación
 
 ```rust
@@ -133,7 +140,8 @@ pub enum Terreno { Calles, Bosque, Ladera, Costa, Pantano, Ribera, Descampado }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 /// `GranPuerto`: plan 071, código 3 en `TipoEscenario::codigo`.
-pub enum Asentamiento { Ninguno, Palacio, Campamento, GranPuerto }
+/// `Fuerte`: plan 072, código 4.
+pub enum Asentamiento { Ninguno, Palacio, Campamento, GranPuerto, Fuerte }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TipoEscenario {
@@ -155,6 +163,8 @@ pub enum Ambiente {
     Costero,
     /// Plan 070: una ciudad grande; tiene barrio ordenado y puerto.
     Ciudad,
+    /// Plan 072: `fortificado`; el fuerte es más grande.
+    Fortificado,
 }
 
 pub(crate) fn deducir_tipo(mundo: &Mundo, situacion: &Situacion) -> TipoEscenario;
@@ -559,6 +569,77 @@ pub(crate) fn construir(
     En la costa y la ribera, el agua del terreno no entra en la zona del
     campamento: el río corre a lo largo de un borde. En el pantano, la zona
     del campamento es un islote más.
+
+  **Plan 072.** El fuerte, `recetas/fuerte.rs`.
+
+  - **Regla:** la primera de todas. `Asentamiento::Fuerte` si el lugar
+    tiene `fortaleza` (`vocabulario::FORTALEZA`) y el responsable lo
+    gobierna o tiene gente propia ahí. Reemplaza al palacio y al campamento.
+    Va en `Receta::Fuerte(Terreno)`, sobre cualquier terreno; en las calles
+    usa el descampado.
+  - **Medidas:** mapa de 56 a 58 × 42 a 46; recinto de 40 a 42 × 28 a 30,
+    centrado. Con `fortificado` (`Ambiente::Fortificado`) suman 6 × 4 los
+    dos. Altura `MAX_ALTURA`.
+  - **Terreno:** el `trazar` del terreno evitando el recinto más un glacis
+    de 4, que queda nivelado a la altura del centro y sin obstáculos.
+  - **Muralla:** 2 casillas de grueso, maciza hasta la losa + 2, con el
+    camino de ronda encima (losa + 3) y almenas cada dos casillas en el
+    borde de afuera. Se sube por dos escaleras desde el patio, junto a la
+    muralla norte y la sur.
+  - **Torres:** de 4 × 4, sobresalen 2 de la muralla, con parapeto de 2 de
+    alto donde sobresalen: en las esquinas, dos al norte, dos al sur, una
+    al este y dos a los lados de la puerta.
+  - **Puerta:** en el medio del oeste, un pasillo de una fila que cruza la
+    muralla y las torres, techado; una `PuertaManual` afuera y otra adentro.
+  - **Poterna:** una casilla de hueco en la muralla este, lejos de su torre,
+    con una `PuertaManual` afuera.
+  - **Calabozo:** en la base de una torre del norte, con una
+    `PuertaManual` al patio; ahí el punto de cautiverio.
+  - **Edificios del patio:** de un piso, de a dos contra la muralla norte y
+    contra la sur, cada uno con una puerta abierta al patio: barracas y
+    cocina de un lado, armería y establo del otro (al azar cuál).
+  - **Ciudadela:** un bloque de 14 a 16 × 12 a 14 contra el fondo del
+    patio, medido desde su esquina noroeste (`kx0`, `ky0`) hasta (`kx1`,
+    `ky1`), con la cara oeste hacia el patio. Pisos: planta baja (losa),
+    primer piso (losa + 3, a la altura del camino de ronda) y último piso
+    (losa + 6). Se levanta macizo hasta losa + 9 y los cuartos se cavan.
+    - **Antetorre**, columnas `kx0` a `kx0 + 4` (la última es el muro
+      común): maciza hasta el primer piso; encima, en losa + 6, la azotea
+      de tiro, con almenas en el borde oeste, norte y sur.
+      - Primer piso: el zaguán, de una casilla, entra por una
+        `PuertaManual` en (`kx0`, `ky0 + 2`), dobla al sur por `kx0 + 1` y
+        al este por la fila `ky1 - 2`, hasta una `PuertaManual` en
+        (`kx0 + 4`, `ky1 - 2`). La galería de tiro, en `kx0 + 3`, de
+        `ky0 + 3` a `ky1 - 4`, corre junto al zaguán, separada por un
+        antepecho en `kx0 + 2` (muro al pie, aire a la altura de la
+        cabeza). Se entra a ella desde la sala de armas, por (`kx0 + 4`,
+        `ky0 + 3`).
+    - **Torres de flanqueo:** dos de 4 × 4 en las esquinas oeste, que
+      sobresalen 2 hacia afuera, macizas hasta losa + 6, con almenas en el
+      borde de afuera. Se pisan desde la azotea de tiro.
+    - **Escalera de entrada:** 4 escalones en `kx0 - 1`, de `ky0 + 5` a
+      `ky0 + 2`, sobre un macizo; es su propio espacio.
+    - **Torre del homenaje**, columnas `kx0 + 4` a `kx1`:
+      - Planta baja: el almacén con la cisterna. Una poterna trasera
+        (`PuertaManual`) en la cara este, en la fila de la poterna de la
+        muralla (acotada al bloque).
+      - Primer piso: la sala de armas (filas `ky0 + 3` al fondo). La
+        escalera principal sube por `kx1 - 1`, de `ky1 - 2` a `ky1 - 5`.
+      - Escalera escondida, en la fila `ky0 + 1`, cerrada a la sala de
+        armas por un muro en `ky0 + 2`: un tramo de la planta baja al
+        primer piso (`kx0 + 5` a `kx0 + 8`) y otro al último (`kx0 + 9` a
+        `kx0 + 12`), que llega a los aposentos.
+      - Último piso: la sala alta (filas `ky0 + 6` al fondo), con un paso a
+        la azotea de tiro por la pared oeste. Los aposentos del general
+        (filas `ky0 + 1` a `ky0 + 4`, desde `kx0 + 9`), tras una
+        `PuertaManual` en la fila `ky0 + 5`. La cámara del tesoro
+        (`kx0 + 5` a `kx0 + 7`), tras una `PuertaManual` desde los
+        aposentos.
+      - Techo: almenas sobre el borde si entran en la altura; sin acceso.
+  - **Puntos:** el honor en el centro de los aposentos; el tesoro en la
+    cámara.
+  - **Espacios:** el blanco son los aposentos; el asentamiento, todo salvo
+    el terreno de afuera.
 
   **Plan 071.** El gran puerto, `recetas/gran_puerto.rs`.
 
@@ -1262,7 +1343,7 @@ reconoce. Todas viven en `generacion/vocabulario.rs`:
 | Dónde | Claves | Para qué |
 |---|---|---|
 | Características del lugar | `civilizado`, `poblado`, `boscoso`, `montanoso`, `empinado`, `elevado`, `costero`, `maritimo`, `pantanoso`, `fluvial`, `vado` | Terreno |
-| Características del lugar | `arido`, `arenoso`, `desierto`, `rocoso`, `sombreado`, `riscoEstrecho`, `puerto`, `muelle`, `mercado`, `vado`, `aguasSomeras`, `caudaloso`, `fertil`, `fluvial` | Ambientación. `arenoso` y `desierto` cuentan como `Arido`. |
+| Características del lugar | `arido`, `arenoso`, `desierto`, `rocoso`, `sombreado`, `riscoEstrecho`, `puerto`, `muelle`, `mercado`, `vado`, `aguasSomeras`, `caudaloso`, `fertil`, `fluvial`, `fortificado` | Ambientación. `arenoso` y `desierto` cuentan como `Arido`. |
 | Características del actor | `guerrero`, `navegante` | Defensor o presente |
 | Características del actor | `disciplinado` | Si cumple siempre su rutina (4.13) |
 | Características del actor | `muerto`, `incapacitado`, `herido`, `fuerte`, `agil`, `orgulloso` | Si participa y sus estadísticas (ya en uso) |

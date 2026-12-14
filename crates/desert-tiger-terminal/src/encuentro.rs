@@ -2483,5 +2483,6 @@ fn etiqueta_escenario(tipo: TipoEscenario) -> String {
         Asentamiento::Palacio => "palacio".into(),
         Asentamiento::GranPuerto => "gran puerto".into(),
         Asentamiento::Campamento => format!("campamento en {terreno}"),
+        Asentamiento::Fuerte => format!("fuerte en {terreno}"),
     }
 }

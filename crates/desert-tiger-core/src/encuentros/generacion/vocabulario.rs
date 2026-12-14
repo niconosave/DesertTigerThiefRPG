@@ -29,6 +29,7 @@ pub(super) const AMBIENTES: &[(&[&str], Ambiente)] = &[
     (&["fluvial"], Ambiente::Fluvial),
     (&["costero", "maritimo"], Ambiente::Costero),
     (&["ciudad"], Ambiente::Ciudad),
+    (&["fortificado"], Ambiente::Fortificado),
 ];
 
 /// Características del actor por las que un sirviente defiende a su señor
@@ -47,6 +48,9 @@ pub(super) const ESTIBADOR: &str = "estibador";
 
 /// Característica del lugar que tiene un gran puerto.
 pub(super) const GRAN_PUERTO: &str = "granPuerto";
+
+/// Característica de un lugar con una fortaleza: quien manda ahí pelea en el fuerte.
+pub(super) const FORTALEZA: &str = "fortaleza";
 
 /// Característica de un objeto que se puede robar.
 pub(super) const TESORO: &str = "tesoro";
@@ -74,6 +78,6 @@ pub fn claves_de_caracteristicas() -> impl Iterator<Item = &'static str> {
         .chain(GENTE_DEL_MAR)
         .chain(OFICIOS_DEL_PUERTO)
         .chain(TAMANOS_DE_TESORO.iter().map(|(clave, _)| clave))
-        .chain([&DISCIPLINADO, &TESORO, &GRAN_PUERTO])
+        .chain([&DISCIPLINADO, &TESORO, &GRAN_PUERTO, &FORTALEZA])
         .copied()
 }

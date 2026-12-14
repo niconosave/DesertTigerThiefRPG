@@ -428,15 +428,17 @@ impl Encuentro {
         for c in conocido.conexiones().iter().filter(|c| !c.salida) {
             for umbral in &c.recorrido {
                 for p in std::iter::once(*umbral).chain(self.vecinos(*umbral)) {
-                    if self.terreno_descubierto(p)
-                        && self.terreno_descubierto(Posicion {
-                            z: p.z.saturating_sub(1),
-                            ..p
-                        })
+                    // Con el apoyo y las dos de encima: subir un escalón pide
+                    // ver que arriba del de abajo queda lugar, aunque eso ya
+                    // sea el piso de arriba.
+                    let columna = p.z.saturating_sub(1)..=p.z.saturating_add(2);
+                    if columna
+                        .clone()
+                        .all(|z| self.terreno_descubierto(Posicion { z, ..p }))
                     {
                         continue;
                     }
-                    for z in p.z.saturating_sub(1)..=p.z.saturating_add(1) {
+                    for z in columna {
                         let q = Posicion { z, ..p };
                         if let Some(v) = self.terreno(q) {
                             let i = usize::from((q.z * self.alto + q.y) * self.ancho + q.x);

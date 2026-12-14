@@ -1056,11 +1056,18 @@ fn dibujar_recetas() {
             BTreeSet::from([Ambiente::Costero, Ambiente::Ciudad]),
         ),
     ];
-    let casos = casos.into_iter().chain([(
-        "gran puerto",
-        recetas::Receta::GranPuerto(super::recetas::gran_puerto::Puesto::Barco),
-        BTreeSet::new(),
-    )]);
+    let casos = casos.into_iter().chain([
+        (
+            "gran puerto",
+            recetas::Receta::GranPuerto(super::recetas::gran_puerto::Puesto::Barco),
+            BTreeSet::new(),
+        ),
+        (
+            "fuerte en descampado",
+            recetas::Receta::Fuerte(Terreno::Descampado),
+            BTreeSet::new(),
+        ),
+    ]);
     for (nombre, receta, ambiente) in casos {
         let p = receta.construir(&ambiente, &mut Lcg(3)).unwrap();
         println!("{nombre}\n{}", vista(&p));
@@ -1756,6 +1763,58 @@ fn el_gran_puerto_se_genera_y_tiene_mas_de_una_entrada() {
             assert!(
                 alcanzables(&e, entrada, &zaguan).contains(&honor),
                 "{puesto:?} {semilla}: solo se entra por el portón"
+            );
+        }
+    }
+}
+
+#[test]
+fn el_fuerte_se_genera_y_tiene_poterna() {
+    let ambientes = [BTreeSet::new(), BTreeSet::from([Ambiente::Fortificado])];
+    for semilla in 0..12 {
+        for terreno in [
+            Terreno::Descampado,
+            Terreno::Ladera,
+            Terreno::Bosque,
+            Terreno::Costa,
+            Terreno::Ribera,
+            Terreno::Pantano,
+        ] {
+            let ambiente = &ambientes[semilla as usize % 2];
+            let p = recetas::Receta::Fuerte(terreno)
+                .construir(ambiente, &mut Lcg(semilla))
+                .unwrap_or_else(|e| panic!("{terreno:?} {semilla}: {e:?}"));
+            let honor = p.puntos[&plano::Punto::Honor];
+            let tesoro = p.puntos[&plano::Punto::Tesoro];
+            let cautiverio = p.puntos[&plano::Punto::Cautiverio];
+            let entrada = p.entrada;
+            let e = Encuentro::desde_plano_de_prueba(p);
+            assert_eq!(e.validar_geometria(), Ok(()), "{terreno:?} {semilla}");
+            let todo = alcanzables(&e, entrada, &BTreeSet::new());
+            for (que, punto) in [
+                ("blanco", honor),
+                ("tesoro", tesoro),
+                ("calabozo", cautiverio),
+            ] {
+                assert!(
+                    todo.contains(&punto),
+                    "{terreno:?} {semilla}: no se llega al {que}"
+                );
+            }
+            // Sin el pasillo de la puerta, se entra por la poterna.
+            let pasillo: BTreeSet<Posicion> = (0..e.altura)
+                .flat_map(|z| {
+                    (0..e.alto).flat_map(move |y| (0..e.ancho).map(move |x| Posicion { x, y, z }))
+                })
+                .filter(|q| {
+                    e.espacio_en(*q).is_some_and(|i| {
+                        e.contexto.espacios[usize::from(i.0)].nombre == "pasillo de la puerta"
+                    })
+                })
+                .collect();
+            assert!(
+                alcanzables(&e, entrada, &pasillo).contains(&honor),
+                "{terreno:?} {semilla}: solo se entra por la puerta"
             );
         }
     }

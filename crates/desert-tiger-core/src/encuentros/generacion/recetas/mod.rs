@@ -7,6 +7,7 @@ pub(crate) mod campamento;
 pub(crate) mod costa;
 pub(crate) mod descampado;
 pub(crate) mod fondo;
+pub(crate) mod fuerte;
 pub(crate) mod gran_puerto;
 pub(crate) mod ladera;
 pub(crate) mod palacio;
@@ -42,6 +43,8 @@ pub(crate) enum Receta {
     Pantano,
     /// Un campamento sobre ese terreno, defendido según su jefe.
     Campamento(Terreno, campamento::Defensa),
+    /// Un fuerte sobre ese terreno.
+    Fuerte(Terreno),
 }
 
 impl Receta {
@@ -56,6 +59,7 @@ impl Receta {
         puesto: gran_puerto::Puesto,
     ) -> Self {
         match (tipo.terreno, tipo.asentamiento) {
+            (terreno, Asentamiento::Fuerte) => Self::Fuerte(terreno),
             (Terreno::Calles, Asentamiento::Palacio) => Self::Palacio(barrio),
             (Terreno::Calles, Asentamiento::GranPuerto) => Self::GranPuerto(puesto),
             (Terreno::Calles, _) => Self::Calles(barrio, frente),
@@ -89,6 +93,7 @@ impl Receta {
             Self::Campamento(terreno, defensa) => {
                 campamento::construir(terreno, defensa, ambiente, azar)
             }
+            Self::Fuerte(terreno) => fuerte::construir(terreno, ambiente, azar),
         }
     }
 
@@ -108,6 +113,7 @@ impl Receta {
             Self::Ribera => (Terreno::Ribera, Asentamiento::Ninguno),
             Self::Pantano => (Terreno::Pantano, Asentamiento::Ninguno),
             Self::Campamento(terreno, _) => (terreno, Asentamiento::Campamento),
+            Self::Fuerte(terreno) => (terreno, Asentamiento::Fuerte),
         };
         TipoEscenario {
             terreno,
