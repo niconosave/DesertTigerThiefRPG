@@ -12,6 +12,66 @@
         (tipo: Conoce, destino: Lugar("nuris")),
         (tipo: Conoce, destino: Lugar("zarabad")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#e1b78c",fondo:None),
+            '$': (frente:"#e1b78c",fondo:Some("#cd9666")),
+            '%': (frente:"#cd9666",fondo:None),
+            '&': (frente:"#cd9666",fondo:Some("#e1b78c")),
+            '(': (frente:"#916a48",fondo:None),
+            ')': (frente:"#131213",fondo:None),
+            '*': (frente:"#c8993b",fondo:None),
+            '+': (frente:"#e1b78c",fondo:Some("#916a48")),
+            ',': (frente:"#916a48",fondo:Some("#cd9666")),
+            '-': (frente:"#000000",fondo:Some("#000000")),
+            '.': (frente:"#f6d668",fondo:Some("#000000")),
+            '/': (frente:"#a3372d",fondo:None),
+            '0': (frente:"#cd9666",fondo:Some("#916a48")),
+            '1': (frente:"#aaaba6",fondo:None),
+            '2': (frente:"#ebe9dc",fondo:None),
+            '3': (frente:"#d75c45",fondo:None),
+            '4': (frente:"#5a6b7a",fondo:None),
+            '5': (frente:"#be9446",fondo:None),
+            '6': (frente:"#b98a4a",fondo:None),
+            '7': (frente:"#b98a4a",fondo:Some("#b47249")),
+            '8': (frente:"#b98a4a",fondo:Some("#9b6832")),
+            '9': (frente:"#413111",fondo:Some("#b47249")),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+             ▄██▀█      
+           ▄█▀▀▀█       
+          ▄███▀█        
+          ██▀██         
+        ▐██▀▀█▀█▄▄      
+       ▐█▀█▀▀██)████    
+       ▐██▀▀████████    
+       ▐█████████▀▀     
+       ▐█████████       
+    ▄▄████████▓▓███     
+    ████████████████    
+    ████████████████    
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!###$%!!!!!!
+!!!!!!!!!!!##$&$%!!!!!!!
+!!!!!!!!!!##%%&(!!!!!!!!
+!!!!!!!!!!#%$%(!!!!!!!!!
+!!!!!!!!)#%&$%(***!!!!!!
+!!!!!!!))+%&,)-./**)!!!!
+!!!!!!!)*)0(111)1221!!!!
+!!!!!!!))3**)))1111!!!!!
+!!!!!!!33)))**111!!!!!!!
+!!!!444444566788544!!!!!
+!!!!4444445555555444!!!!
+!!!!4449444444444444!!!!
+"#),
+        ),
+    )),
     politica: Ninguna,
 )

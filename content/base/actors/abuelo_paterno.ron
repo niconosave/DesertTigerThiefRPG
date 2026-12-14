@@ -6,6 +6,71 @@
     caracteristicas: [],
     relaciones: [
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#4d5668",fondo:None),
+            '$': (frente:"#8f8a80",fondo:None),
+            '%': (frente:"#8f8a80",fondo:Some("#3e4963")),
+            '&': (frente:"#c39a7d",fondo:None),
+            '(': (frente:"#c39a7d",fondo:Some("#786656")),
+            ')': (frente:"#000000",fondo:Some("#000000")),
+            '*': (frente:"#5ad9df",fondo:Some("#000000")),
+            '+': (frente:"#a8a49d",fondo:None),
+            ',': (frente:"#c39a7d",fondo:Some("#a8a49d")),
+            '-': (frente:"#8f8a80",fondo:Some("#5b5853")),
+            '.': (frente:"#8f8a80",fondo:Some("#a8a49d")),
+            '/': (frente:"#a8a49d",fondo:Some("#8f8a80")),
+            '0': (frente:"#d5cfc5",fondo:None),
+            '1': (frente:"#cfc4ae",fondo:None),
+            '2': (frente:"#d5cfc5",fondo:Some("#cfc4ae")),
+            '3': (frente:"#5b5853",fondo:None),
+            '4': (frente:"#5b5853",fondo:Some("#8f8a80")),
+            '5': (frente:"#cfc4ae",fondo:Some("#967f6c")),
+            '6': (frente:"#cfc4ae",fondo:Some("#a01912")),
+            '7': (frente:"#967f6c",fondo:Some("#a01912")),
+            '8': (frente:"#967f6c",fondo:None),
+            '9': (frente:"#967f6c",fondo:Some("#cfc4ae")),
+            ':': (frente:"#a01912",fondo:None),
+            ';': (frente:"#a01912",fondo:Some("#54080e")),
+            '<': (frente:"#a8a49d",fondo:Some("#5b5853")),
+            '=': (frente:"#54080e",fondo:Some("#967f6c")),
+            '>': (frente:"#a01912",fondo:Some("#967f6c")),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+                        
+         ▄▄▄▄▄▄         
+        ██████▀▄▄       
+        █▀▄▀██▄█▀       
+        ▐▀████o██▄      
+         ▀██████▀█▄     
+          ▄█████▀▀▀     
+       ▄▄▀█▀▀▀▀▀▀▀▀▄    
+     ▄███▀▀▀▀▀▀▀▀▀█▀▄   
+   ▄█▀███▀██▀▀▀█████▄   
+   ▀███▀▀██▀██▀▀██▀▀█   
+   ▀███▀▀▀██▀██▀▀▀██▀   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!###$$$!!!!!!!!!
+!!!!!!!!#%%%%%%%$!!!!!!!
+!!!!!!!!#%%%&&(&$!!!!!!!
+!!!!!!!!#%&&&)*&+$!!!!!!
+!!!!!!!!!%&&&&&&,$$!!!!!
+!!!!!!!!!!%&&&&&-./!!!!!
+!!!!!!!01213-/.4./-1!!!!
+!!!!!10115673-/.-/328!!!
+!!!01211891:;3<$+$318!!!
+!!!2118591:=::3-+$521!!!
+!!!5118599::>813<$115!!!
+"#),
+        ),
+    )),
     politica: Ninguna,
 )

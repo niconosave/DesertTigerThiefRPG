@@ -8,6 +8,60 @@
         (tipo: Padre, destino: Actor("abuelo_paterno")),
         (tipo: Madre, destino: Actor("abuela_paterna")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#181720",fondo:None),
+            '$': (frente:"#9d9db9",fondo:None),
+            '%': (frente:"#a87a5c",fondo:None),
+            '&': (frente:"#a87a5c",fondo:Some("#5d4635")),
+            '(': (frente:"#000000",fondo:Some("#000000")),
+            ')': (frente:"#5ad9df",fondo:Some("#000000")),
+            '*': (frente:"#6e95a6",fondo:None),
+            '+': (frente:"#6e95a6",fondo:Some("#366c84")),
+            ',': (frente:"#254a5b",fondo:Some("#11222a")),
+            '-': (frente:"#366c84",fondo:None),
+            '.': (frente:"#254a5b",fondo:None),
+            '/': (frente:"#366c84",fondo:Some("#6e95a6")),
+            '0': (frente:"#254a5b",fondo:Some("#366c84")),
+            '1': (frente:"#6e95a6",fondo:Some("#254a5b")),
+            '2': (frente:"#366c84",fondo:Some("#254a5b")),
+            '3': (frente:"#11222a",fondo:Some("#254a5b")),
+        },
+        base: (
+            arte: r#"
+                        
+             ▄█▄        
+            ▄███▄       
+           ▄█▀▀██▄      
+         ▄▄████▀██      
+         ▄████▄█▀▐      
+         ██▀██o█        
+         ██▄████▀       
+      ▄▀▀▀█▀█████▄▄     
+      ▀▀██▀█▀▀██▀▀▀     
+        ▀▀█▀▀▀▀▀        
+       ▄▀█▀▀██▀▀▄▄      
+     ▄▀██▀█████▀█▀▀     
+   ▄▀███▀█▀▀▀▀█▀█▀▀▀▄   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!###!!!!!!!!
+!!!!!!!!!!!!####$!!!!!!!
+!!!!!!!!!!!######$!!!!!!
+!!!!!!!!!%###%%###!!!!!!
+!!!!!!!!!###%%&%#$!!!!!!
+!!!!!!!!!###%()%!!!!!!!!
+!!!!!!!!!###%%%%%!!!!!!!
+!!!!!!*+,###%%%%-*.!!!!!
+!!!!!!*/--0.0/--1-.!!!!!
+!!!!!!!!*/-/+22.!!!!!!!!
+!!!!!!!*+-+2.-00..!!!!!!
+!!!!!*+--1.--.*0-20!!!!!
+!!!*+--.2-03,2-+-/00.!!!
+"#),
+        ),
+    )),
     politica: Ninguna,
 )

@@ -10,6 +10,62 @@
         (tipo: Desea, destino: Concepto("abrir_casa_comidas_shahraz")),
         (tipo: Conoce, destino: Lugar("zarabad")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#4a3428",fondo:None),
+            '$': (frente:"#191713",fondo:None),
+            '%': (frente:"#b1932d",fondo:None),
+            '&': (frente:"#131213",fondo:None),
+            '(': (frente:"#c8993b",fondo:None),
+            ')': (frente:"#605147",fondo:None),
+            '*': (frente:"#ebe9dc",fondo:None),
+            '+': (frente:"#aaaba6",fondo:None),
+            ',': (frente:"#000000",fondo:Some("#000000")),
+            '-': (frente:"#f6d668",fondo:Some("#000000")),
+            '.': (frente:"#a3372d",fondo:None),
+            '/': (frente:"#d75c45",fondo:None),
+            '0': (frente:"#7a6a58",fondo:None),
+            '1': (frente:"#de9324",fondo:None),
+            '2': (frente:"#b98a4a",fondo:None),
+            '3': (frente:"#b98a4a",fondo:Some("#d47127")),
+            '4': (frente:"#b98a4a",fondo:Some("#bb6710")),
+            '5': (frente:"#613000",fondo:Some("#d47127")),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+         ▄█▄            
+        ████            
+        ▀▄█▀▄█▄         
+         ▄██▄███▄       
+        ▐███████▄▄      
+       ▐███████)████    
+       ▐████████████    
+       ▐█████████▀▀     
+       ▐█████████       
+    ▄▄████████▓▓███     
+    ████████████████    
+    ████████████████    
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!###!!!!!!!!!!!!
+!!!!!!!!#$$#!!!!!!!!!!!!
+!!!!!!!!#%%%###!!!!!!!!!
+!!!!!!!!!#&(&&##)!!!!!!!
+!!!!!!!!&&(&(**(((!!!!!!
+!!!!!!!&&(&(+&,-.((&!!!!
+!!!!!!!&(&(&+++&+**+!!!!
+!!!!!!!&&/((&&&++++!!!!!
+!!!!!!!//&&&((+++!!!!!!!
+!!!!000000122344100!!!!!
+!!!!0000001111111000!!!!
+!!!!0005000000000000!!!!
+"#),
+        ),
+    )),
     politica: Ninguna,
 )

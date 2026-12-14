@@ -6,6 +6,61 @@
     caracteristicas: [],
     relaciones: [
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#8f8a80",fondo:None),
+            '$': (frente:"#5e6d6b",fondo:None),
+            '%': (frente:"#f6e985",fondo:None),
+            '&': (frente:"#a5a79f",fondo:None),
+            '(': (frente:"#000000",fondo:Some("#000000")),
+            ')': (frente:"#5ad9df",fondo:Some("#000000")),
+            '*': (frente:"#c39a7d",fondo:None),
+            '+': (frente:"#bb8061",fondo:None),
+            ',': (frente:"#fb8c59",fondo:None),
+            '-': (frente:"#bb8061",fondo:Some("#fb8c59")),
+            '.': (frente:"#d7c0a5",fondo:None),
+            '/': (frente:"#b8ab90",fondo:None),
+            '0': (frente:"#d7c0a5",fondo:Some("#a1785b")),
+            '1': (frente:"#a1785b",fondo:Some("#a1785b")),
+            '2': (frente:"#a78467",fondo:None),
+            '3': (frente:"#a78467",fondo:Some("#965e3f")),
+            '4': (frente:"#a1785b",fondo:Some("#965e3f")),
+        },
+        base: (
+            arte: r#"
+                        
+         ▄█▄            
+        ████            
+        ▀▄█▀▄█▄         
+         ▄██████▄       
+        ▄█████▀▀        
+       ▄████▀█o█        
+       █████████▀       
+       ▀███▀▀▀▀▀        
+             █▄▄        
+             ▓░░        
+       ▄██████▓███▄     
+       ██▀███▀▀███▓     
+       ████████████     
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!###!!!!!!!!!!!!
+!!!!!!!!#$$#!!!!!!!!!!!!
+!!!!!!!!#%%%###!!!!!!!!!
+!!!!!!!!!#$$#$##&!!!!!!!
+!!!!!!!!#$##$$##!!!!!!!!
+!!!!!!!#$#$$$()*!!!!!!!!
+!!!!!!!#$$#$*****!!!!!!!
+!!!!!!!#$#$#****!!!!!!!!
+!!!!!!!!!!!!!+,,!!!!!!!!
+!!!!!!!!!!!!!---!!!!!!!!
+!!!!!!!./01//--//12!!!!!
+!!!!!!!//30//44///3!!!!!
+!!!!!!!//3/////////!!!!!
+"#),
+        ),
+    )),
     politica: Ninguna,
 )
