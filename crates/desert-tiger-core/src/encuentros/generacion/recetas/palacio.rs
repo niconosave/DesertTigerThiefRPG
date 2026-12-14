@@ -19,6 +19,7 @@
 //! El subsuelo queda debajo de la primera sala del ala norte; reflejar el
 //! plano lo pasa al sur. Al final se orienta al azar.
 use super::super::super::*;
+use super::super::Uso;
 use super::super::plano::{Plano, Punto, Zona};
 use super::super::tipo::Ambiente;
 use super::barrio::{Barrio, levantar, puertas};
@@ -252,6 +253,10 @@ pub(crate) fn construir(
         } else {
             p.espacio_entre(&nombre("segunda sala"), zona, NIVEL, tope)
         };
+        p.uso(primera, Uso::Salon);
+        if camara != Some(lado) {
+            p.uso(segunda, Uso::Salon);
+        }
         Ala { primera, segunda }
     };
     let norte = ala(&mut p, Lado::Norte);
@@ -437,6 +442,13 @@ pub(crate) fn construir(
         .filter(|e| ![calle, calle_norte, calle_sur, alcantarilla].contains(e))
         .filter(|e| !casas.iter().any(|c| c.espacio == *e))
         .collect();
+    for calle in [calle, calle_norte, calle_sur] {
+        p.uso(calle, Uso::Calle);
+    }
+    for sala in [vestibulo, honor, alto_ala] {
+        p.uso(sala, Uso::Salon);
+    }
+    p.uso(patio, Uso::Patio);
     p.orientar(azar)?;
     Ok(p)
 }

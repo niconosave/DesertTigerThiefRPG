@@ -3,6 +3,7 @@
 //! las calles son lo que queda; el ordenado traza calles anchas y parte las
 //! manzanas en casas. Las casas tienen interior y una puerta a la calle.
 use super::super::super::*;
+use super::super::Uso;
 use super::super::plano::{Plano, Zona};
 use super::calles::entre;
 use std::collections::VecDeque;
@@ -276,6 +277,7 @@ fn vaciar(
         }
     }
     let espacio = p.espacio("casa", interior);
+    p.uso(espacio, Uso::Casa);
     Ok(Some(Casa { espacio, puerta }))
 }
 
@@ -293,6 +295,27 @@ pub(crate) fn puertas(
         let c = p.conexion(espacio_de(x, y), casa.espacio, vec![Posicion { x, y, z }]);
         if sortear(azar, 4)? != 0 {
             p.puerta(c)?;
+        }
+        // Una ventana en la misma pared, a dos casillas de la puerta.
+        for (dx, dy) in [(2i32, 0i32), (-2, 0), (0, 2), (0, -2)] {
+            let (Ok(wx), Ok(wy)) = (
+                u16::try_from(i32::from(x) + dx),
+                u16::try_from(i32::from(y) + dy),
+            ) else {
+                continue;
+            };
+            let en = |x: u16, y: u16| Posicion { x, y, z };
+            let lados = if dx != 0 {
+                [en(wx, wy.wrapping_sub(1)), en(wx, wy + 1)]
+            } else {
+                [en(wx.wrapping_sub(1), wy), en(wx + 1, wy)]
+            };
+            if p.celda(en(wx, wy)) == Some(Celda::Muro)
+                && lados.iter().all(|&q| p.celda(q) == Some(Celda::Aire))
+            {
+                p.ventana(en(wx, wy));
+                break;
+            }
         }
     }
     Ok(())

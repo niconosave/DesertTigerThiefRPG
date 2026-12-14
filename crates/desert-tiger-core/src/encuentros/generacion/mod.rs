@@ -1,5 +1,6 @@
 //! Generación de encuentros: la receta deja un plano, y el resto lo puebla,
 //! lo arma y lo valida sin saber qué receta lo hizo (contrato 15).
+mod amueblar;
 mod analisis;
 mod colocacion;
 mod forzado;
@@ -14,6 +15,7 @@ mod vocabulario;
 
 use super::*;
 use crate::azar::{AzarDerivado, mezclar};
+pub(crate) use amueblar::Uso;
 pub use forzado::{EscenarioForzado, escenarios_de_desarrollo};
 pub use mision::{Mision, SituacionMision, misiones_posibles, responsable};
 use plano::{Plano, Punto};
@@ -372,7 +374,15 @@ impl Encuentro {
         {
             return Err("participantes inválidos".into());
         }
-        let plano = pedido.receta.construir(&pedido.ambiente, azar_lugar)?;
+        let mut plano = pedido.receta.construir(&pedido.ambiente, azar_lugar)?;
+        // Los adornos tienen su propio azar: no mueven lo que ya se dibujó.
+        let mut azar_adornos = AzarDerivado::nuevo(sortear(azar_lugar, usize::MAX)? as u64);
+        amueblar::amueblar(
+            &mut plano,
+            pedido.tipo.terreno,
+            &pedido.ambiente,
+            &mut azar_adornos,
+        )?;
         let disciplina = pedido.tipo.asentamiento == Asentamiento::Palacio;
         let fichas = colocacion::fichas(
             mundo,
@@ -526,6 +536,19 @@ impl Encuentro {
                 fichas.iter().filter(|f| !f.aliado).map(|f| f.id).collect(),
             ),
         ];
+        // Lo que tapa el paso es un obstáculo más (contrato 15, 4.15).
+        let mut elementos = plano.elementos;
+        for &(posicion, adorno) in &plano.adornos {
+            if adorno.tapa_paso() {
+                elementos.push(ElementoLocal {
+                    id: IdElementoLocal(elementos.len() as u16),
+                    clase: ClaseElemento::Obstaculo,
+                    posicion,
+                    alto: if adorno.porte() == Porte::Alto { 2 } else { 1 },
+                    definido: true,
+                });
+            }
+        }
         Self {
             lugar,
             botin: None,
@@ -536,7 +559,8 @@ impl Encuentro {
             alto: plano.alto,
             altura: plano.altura,
             celdas: plano.celdas,
-            elementos: plano.elementos,
+            elementos,
+            adornos: plano.adornos.into_iter().collect(),
             contexto: plano.contexto,
             planes,
             interacciones_puerta: BTreeMap::new(),

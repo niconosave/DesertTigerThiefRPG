@@ -20,6 +20,7 @@
 //! (`▣` torres, `═ ║` muralla, `/` la escalera de la ciudadela, `G` los
 //! aposentos del general, en el último piso.) Al final se orienta al azar.
 use super::super::super::*;
+use super::super::Uso;
 use super::super::plano::{Plano, Punto, Zona};
 use super::super::tipo::{Ambiente, Terreno};
 use super::calles::{entre, salida};
@@ -412,7 +413,7 @@ pub(crate) fn construir(
     cavar(&mut p, k(kx0 + 2, ky0 + 3, kx0 + 3, ky1 - 4), 1);
     cavar(&mut p, Zona::casilla(kx0 + 4, ky0 + 3), 1);
     for y in ky0 + 3..=ky1 - 4 {
-        p.poner(en(kx0 + 2, y, p1), Celda::Muro);
+        p.ventana(en(kx0 + 2, y, p1));
     }
     let portal = p.conexion(acceso, zaguan, vec![en(kx0, ky0 + 2, p1)]);
     p.puerta(portal)?;
@@ -513,6 +514,18 @@ pub(crate) fn construir(
         .map(IdEspacio)
         .filter(|e| *e != afuera)
         .collect();
+    p.uso(patio, Uso::Patio);
+    for (&(_, espacio), uso) in
+        edificios
+            .iter()
+            .zip([Uso::Barracas, Uso::Cocina, Uso::Armeria, Uso::Establo])
+    {
+        p.uso(espacio, uso);
+    }
+    p.uso(armas, Uso::SalaDeArmas);
+    p.uso(sala_alta, Uso::SalaAlta);
+    p.uso(aposentos, Uso::Aposentos);
+    p.uso(almacen, Uso::Almacen);
     p.orientar(azar)?;
     Ok(p)
 }

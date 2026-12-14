@@ -1333,6 +1333,78 @@ pub(super) struct Rol {
   y alguna retirada). Ningún bloqueo en ese barrido ni en el de
   infiltraciones.
 
+### 4.15 Adornos (plan 073)
+
+```rust
+/// Qué tapa un adorno.
+pub enum Porte {
+    Suelo,  // se pisa, no tapa nada
+    Mueble, // tapa el paso, no la vista
+    Alto,   // tapa el paso y la vista
+    Arriba, // sobre las cabezas, no tapa nada
+}
+
+/// La lista cerrada de adornos. `clave()` da su clave en el catálogo y
+/// `porte()` su porte; las dos están escritas a mano.
+pub enum Adorno { Cama, Catre, Estera, Mesa, Silla, Banco, Cofre, Vasija, Tonel, Saco, Brasero, Horno, Fogata, /* ... */ }
+
+/// Para qué es un espacio: decide qué adornos lleva.
+pub(crate) enum Uso { Casa, Calle, Plaza, Muelle, Malecon, Astillero, Salon, Oficina, Archivo, Deposito, Barracas, Cocina, Armeria, Establo, Almacen, Aposentos, SalaDeArmas, Campamento, Terreno }
+```
+
+- **Plano:**
+  - `adornos: Vec<(Posicion, Adorno)>` y `usos: Vec<(IdEspacio, Uso)>`.
+  - Herramientas: `adorno(posicion, adorno)` para los que pone la receta
+    misma (el mástil y la vela de cada barco, la fogata del campamento, la
+    ropa tendida, los carteles) y `uso(espacio, uso)`.
+  - Los adornos de arriba van dos casillas sobre el pie, en el aire.
+- **Ventana:** `ventana(posicion)` deja en la pared la casilla de la cabeza
+  en aire, con muro al pie y encima, como el antepecho de la galería de
+  tiro. Se anota en `ventanas` para el dibujo.
+- **Amueblar:** después de la receta (ya orientada), un paso común recorre
+  los usos y reparte los adornos de cada uno.
+  - Tablas por uso: qué adornos van, cuántos según el tamaño del espacio,
+    y cuáles van contra una pared (camas, estantes, armeros).
+  - Las plantas van en los espacios `Terreno` y en las calles, según la
+    ambientación: árido, fértil, bosque, pantano, ribera, costa o rocoso.
+  - El azar es una fuente propia sacada de `semilla_lugar`, así que la
+    receta saca lo mismo que antes (I2 se mantiene).
+  - Un adorno `Mueble` o `Alto` no va en un umbral, ni junto a uno, ni
+    donde corte el camino entre dos casillas pisables del espacio. Si no
+    hay lugar, no se pone.
+- **Encuentro:**
+  - `adornos: BTreeMap<Posicion, Adorno>`.
+  - `Mueble` y `Alto` no se pisan.
+  - `Alto` también tapa la vista.
+  - `Suelo` y `Arriba` no cambian nada.
+- **Vista (app):**
+  - Los adornos de los espacios conocidos, con su clave del catálogo.
+  - Cada puerta, con su orientación (según la pared), su estado y su
+    clase: puerta, hoja de portón o reja.
+  - Las ventanas.
+- **Catálogo:** `content/base/adornos.ron`, con `clave`, `nombre`,
+  `caracter`, `color` y `fondo` opcional.
+  - En lugar de carácter y color, una entrada puede llevar `dibujo`: un
+    archivo `.ascii.ron` del editor en `content/base/adornos/`, con sus
+    propios colores. El ancho es impar y el dibujo se apoya en el carácter
+    del medio de la fila de abajo, sobre la primera columna de la casilla.
+    Cada fila hacia arriba es un nivel más; las que pasan el corte no se
+    dibujan. Las casillas vacías del dibujo son transparentes. Es solo
+    visual: lo que bloquea lo decide el porte.
+  - Hay una entrada por adorno, más las de la puerta: cerrada y abierta,
+    cada una horizontal y vertical, y lo mismo para el portón y la reja.
+  - También hay entradas para la ventana y el segundo carácter de la
+    fogata.
+  - La app lo carga; la terminal lo usa para dibujar.
+- **Terminal:**
+  - En cada casilla se dibuja primero la ficha, después el adorno de
+    arriba y después el del suelo, mueble o alto.
+  - La fogata alterna sus dos caracteres.
+  - Lo de arriba se dibuja aunque esté sobre el corte.
+- **Invariante I9:** toda clave de `Adorno` y de las puertas existe en
+  `adornos.ron`, y su carácter ocupa un ancho o su dibujo existe, se lee y
+  tiene ancho impar.
+
 ## 5. Contenido
 
 ### 5.1 Vocabulario reconocido
@@ -1439,6 +1511,7 @@ Entrada nueva en `caracteristicas.ron`:
 | I6 | Toda clave del vocabulario existe en el catálogo de características del contenido base. |
 | I7 | Si hay defensores además del jefe y el espacio del blanco tiene accesos, hay al menos un puesto por acceso hasta agotar los defensores. |
 | I8 | El core sigue sin dependencias externas; no hay `unwrap` ni `expect` fuera de las pruebas. |
+| I9 | Toda clave de adorno y de puerta existe en `adornos.ron`, con un carácter de un ancho o un dibujo de ancho impar (4.15). |
 
 ## 7. Errores y validaciones
 

@@ -1,5 +1,7 @@
 //! Composición de partidas y fachada independiente del frontend.
 
+mod adornos;
+pub use adornos::{CLAVES_PUERTAS, CatalogoAdornos, DibujoAdorno, GlifoAdorno};
 mod contenido;
 mod encuentro;
 pub use encuentro::{

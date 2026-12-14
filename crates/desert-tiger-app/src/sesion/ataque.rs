@@ -632,6 +632,12 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
                 recogido: b.portador.is_some(),
                 fuera: b.fuera,
             }),
+        adornos: m
+            .adornos
+            .iter()
+            .filter(|(p, _)| m.terreno_recordado(**p).is_some())
+            .map(|(p, a)| ((p.x, p.y, p.z), a.clave()))
+            .collect(),
         rescate: m.rescate,
         tipo: m.tipo,
         id: a.id,

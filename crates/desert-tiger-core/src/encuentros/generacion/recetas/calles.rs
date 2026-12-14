@@ -2,6 +2,7 @@
 //! (diseño, 4.1). Se dibuja con la entrada al oeste y la plaza hacia el este,
 //! y al final se orienta al azar.
 use super::super::super::*;
+use super::super::Uso;
 use super::super::plano::{Plano, Punto, Zona};
 use super::super::tipo::Ambiente;
 use super::barrio::{Barrio, levantar, puertas};
@@ -159,6 +160,13 @@ pub(super) fn amarre(
                         }
                     }
                 }
+                // El mástil, con la vela recogida encima.
+                let m = Posicion {
+                    x: b0,
+                    y: 1 + largo / 2,
+                    z: nivel + 2,
+                };
+                p.adorno(m, Adorno::Mastil);
             }
         }
     }
@@ -317,6 +325,8 @@ pub(crate) fn construir(
     p.referencias = vec![("entrada".into(), entrada), ("objetivo".into(), honor)];
     p.espacio_entrada = afuera;
     p.espacio_blanco = adentro;
+    p.uso(afuera, Uso::Calle);
+    p.uso(adentro, Uso::Plaza);
     p.orientar(azar)?;
     Ok(p)
 }

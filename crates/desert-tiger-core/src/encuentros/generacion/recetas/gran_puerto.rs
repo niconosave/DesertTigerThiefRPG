@@ -17,6 +17,7 @@
 //!
 //! Al final se orienta al azar.
 use super::super::super::*;
+use super::super::Uso;
 use super::super::plano::{Plano, Punto, Zona};
 use super::barrio::{Barrio, levantar, puertas};
 use super::calles::{self, entre};
@@ -155,6 +156,9 @@ pub(crate) fn construir(
                     }
                 }
             }
+            // El mástil, con la vela recogida encima.
+            let m = en(xd + 1 + largo / 2, y + 3, BAJA + 2);
+            p.adorno(m, Adorno::Mastil);
         }
         muelles.push((y, largo));
     }
@@ -240,6 +244,7 @@ pub(crate) fn construir(
             NIVEL,
             tope,
         );
+        p.uso(abajo, Uso::Deposito);
         depositos.push((d, abajo, arriba));
     }
     let varadero = p.espacio_entre("varadero", Zona::nueva(x1h, r0, x1h + 2, r1), 0, todo);
@@ -449,6 +454,12 @@ pub(crate) fn construir(
         .filter(|e| *e != calles)
         .filter(|e| !casas.iter().any(|c| c.espacio == *e))
         .collect();
+    p.uso(calles, Uso::Calle);
+    p.uso(oficinas, Uso::Oficina);
+    p.uso(despacho, Uso::Oficina);
+    p.uso(archivo, Uso::Archivo);
+    p.uso(malecon, Uso::Muelle);
+    p.uso(astillero, Uso::Astillero);
     p.orientar(azar)?;
     Ok(p)
 }

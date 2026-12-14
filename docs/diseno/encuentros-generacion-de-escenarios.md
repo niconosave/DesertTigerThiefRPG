@@ -750,6 +750,82 @@ siempre su sala de honor, su lugar para el tesoro y su lugar para prisioneros,
 y un campamento siempre tiene su corral. La misión solo decide quién va a cada
 lugar. Así, el mismo lugar se ve igual aunque cambie quién está adentro.
 
+### 4.4 Adornos (PLAN-2026-073)
+
+Pedido por el usuario el 2026-12-14. Los lugares no son cuartos vacíos:
+tienen cosas que los decoran y que dicen qué es cada lugar. Con camas se ve
+que es un dormitorio; con horno y vasijas, una cocina; con ropa tendida, un
+barrio viejo; con sacos y toneles, un puerto. Casi todos los adornos son solo
+dibujo; lo que cambian en el juego depende de su porte.
+
+- **Porte:**
+  - **del suelo:** se pisan y no tapan nada. Por ejemplo piedras, platos,
+    alfombras, esteras, pasto, hojas o redes tendidas;
+  - **mueble:** tapan el paso pero no la vista, así que sirven para
+    cubrirse. Por ejemplo camas, mesas, sillas, bancos, cofres, vasijas
+    grandes, toneles, sacos, braseros, hornos, abrevaderos, arbustos o
+    faroles de pie;
+  - **alto:** tapan el paso y la vista. Por ejemplo estanterías, armeros,
+    palmeras, pilas altas de materiales o el mástil de un barco;
+  - **de arriba:** están sobre las cabezas y no tapan nada. Por ejemplo la
+    ropa tendida, la vela recogida, los toldos o los carteles colgados. Una
+    ficha que pasa debajo se dibuja encima.
+- **Ventana:** un hueco en la pared a la altura de la cabeza. Deja ver y
+  tirar de un lado al otro, pero no pasar, como las aspilleras. Pasar
+  trepando queda para cuando exista escalar. Hay ventanas en las casas que
+  dan a la calle, en el palacio y en la aduana.
+- **Puerta:** se dibuja según su forma y su material:
+  - cerrada, una tabla del color de la madera, horizontal o vertical según
+    la pared;
+  - abierta, la hoja contra el marco;
+  - los portones de dos hojas y las rejas o poternas se distinguen.
+- **Fogata:** es un mueble; su llama titila.
+- **Qué va dónde:**
+  - **casas:** cama o esteras, mesa con platos, banco o sillas, vasijas,
+    un estante y un brasero; ventanas a la calle;
+  - **calles:** carteles en las tiendas, faroles, vasijas junto a las
+    puertas. En el barrio viejo, ropa tendida de casa a casa. En la plaza,
+    toldos sobre los puestos del mercado;
+  - **puertos, muelles y el gran puerto:** sacos con cosecha, toneles,
+    ánforas, cajones, redes, rollos de cuerda y, cerca del astillero,
+    maderos y piedras talladas. Cada barco tiene un mástil con la vela
+    recogida;
+  - **palacio:** alfombras, divanes, mesas bajas, braseros y macetas;
+  - **aduana:** mesas con balanzas, estantes en el archivo y cofres con lo
+    decomisado;
+  - **campamento:** la fogata, sacos, leña, esteras y armas apoyadas;
+  - **fuerte:**
+    - barracas: catres;
+    - cocina: horno, mesa y vasijas;
+    - armería y sala de armas: armeros;
+    - establo: heno y abrevadero;
+    - almacén: sacos, toneles y vasijas;
+    - aposentos: cama, cofre, alfombra y mesa;
+    - sala alta: una mesa larga.
+- **Plantas según el bioma del lugar:**
+  - árido: matas secas, cardos y acacias; palmeras junto al agua;
+  - fértil: pasto, flores, arbustos y frutales;
+  - bosque: helechos, arbustos y troncos caídos;
+  - pantano: juncos y cañas;
+  - ribera: juncos, papiros y cañas;
+  - costa: matas de playa y caracolas;
+  - rocoso: piedras sueltas.
+  - Los árboles y las rocas grandes que ya hay siguen como están.
+- **Sin tapar el paso:**
+  - un adorno que tapa el paso no va en un umbral ni junto a uno;
+  - no deja sin camino ninguna parte de un cuarto;
+  - si no hay lugar, no se pone.
+- **El mismo lugar, los mismos adornos:** salen de la semilla del lugar.
+  Ponerlos no cambia el resto del dibujo.
+- **El catálogo:** el carácter y el color de cada adorno, de las puertas y
+  de las ventanas están en un archivo del contenido, que el usuario cambia
+  sin tocar código. Son caracteres de un ancho, sin emojis. Lo que hace
+  cada adorno, su porte, está en el código.
+- **Fuera del plan:**
+  - usar los muebles: revisarlos, esconderse adentro, romperlos o
+    tomarlos;
+  - la luz, la noche y que los faroles o las fogatas alumbren.
+
 ## 5. Qué cambia para el jugador y el contenido
 
 - **Se puede atacar, rescatar o robar a cualquiera:**

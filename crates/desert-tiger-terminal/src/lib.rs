@@ -79,6 +79,9 @@ where
             .unwrap_or("sin diagnóstico");
         ErrorTerminal(format!("contenido: {detalle}"))
     })?;
+    let catalogo = desert_tiger_app::CatalogoAdornos::cargar(&opciones.contenido)
+        .map_err(|error| ErrorTerminal(format!("adornos: {error}")))?;
+    let _ = encuentro::CATALOGO.set(catalogo);
     let retratos = graficos::cargar_retratos(raiz_visual, opciones.graficos, &contenido)
         .map_err(|error| ErrorTerminal(format!("retratos alternativos: {error}")))?;
     let partida = Partida::nueva(&contenido, ConfiguracionPartida { semilla: None })

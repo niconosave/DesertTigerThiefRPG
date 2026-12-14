@@ -22,6 +22,7 @@
 //! (`~` barranco, `=` paso, `#` fogata en el centro, tiendas y muros.) Al
 //! final se orienta al azar.
 use super::super::super::*;
+use super::super::Uso;
 use super::super::plano::{Plano, Punto, Zona};
 use super::super::tipo::{Ambiente, Terreno};
 use super::calles::{entre, salida};
@@ -211,7 +212,7 @@ pub(crate) fn construir(
     p.nivelar(losa)?;
     let en = |(x, y): (u16, u16)| Posicion { x, y, z: losa + 1 };
     let fogata = (recinto.x(cx), cy);
-    p.rellenar(Zona::casilla(fogata.0, fogata.1), Celda::Muro);
+    p.adorno(en(fogata), Adorno::Fogata);
     cercar(
         &mut p,
         tienda_jefe,
@@ -249,6 +250,8 @@ pub(crate) fn construir(
     p.espacio_entrada = id_ladera;
     p.espacio_blanco = id_recinto;
     p.asentamiento = BTreeSet::from([tienda, id_corral, id_recinto]);
+    p.uso(id_recinto, Uso::Campamento);
+    p.uso(tienda, Uso::Aposentos);
     p.orientar(azar)?;
     Ok(p)
 }

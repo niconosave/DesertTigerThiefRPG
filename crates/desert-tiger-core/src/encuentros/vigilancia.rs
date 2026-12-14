@@ -556,6 +556,10 @@ impl Encuentro {
     fn opaca(&self, p: Posicion) -> bool {
         matches!(self.terreno(p), Some(Celda::Muro | Celda::Solido(_)) | None)
             || self.puerta_cerrada_en(p).is_some()
+            || self
+                .adornos
+                .get(&p)
+                .is_some_and(|a| a.porte() == Porte::Alto)
     }
 
     /// Ninguna casilla entre `a` y `b` (sin contarlas) tapa la vista.

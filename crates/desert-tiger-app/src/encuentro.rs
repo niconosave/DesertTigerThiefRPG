@@ -295,6 +295,8 @@ pub struct DecisionVisible {
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VistaEncuentro {
+    /// Los adornos conocidos, con su clave del catálogo.
+    pub adornos: std::collections::BTreeMap<(u16, u16, u16), &'static str>,
     pub escaleras: Vec<(u16, u16, u16)>,
     pub recuperacion: bool,
     pub objeto: Option<ObjetoEncuentro>,

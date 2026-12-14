@@ -1,4 +1,6 @@
 //! Encuentro local efímero. Cada pulso elige intenciones desde una sola instantánea.
+mod adornos;
+pub use adornos::{Adorno, Porte};
 mod combate;
 mod comportamientos;
 mod conocimiento;
@@ -679,6 +681,8 @@ pub struct Encuentro {
     pub altura: u16,
     celdas: Vec<Celda>,
     pub elementos: Vec<ElementoLocal>,
+    /// Los adornos, donde están (contrato 15, 4.15).
+    pub adornos: BTreeMap<Posicion, Adorno>,
     pub contexto: ContextoLocal,
     pub planes: Vec<PlanLocal>,
     interacciones_puerta: BTreeMap<IdFicha, (IdPlan, IdElementoLocal, EstadoPuerta)>,

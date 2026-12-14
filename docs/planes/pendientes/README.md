@@ -6,9 +6,9 @@ referencias precisas a la documentación técnica que define el trabajo.
 
 ## Generación de escenarios por tipo
 
-Las etapas 1 a 10 de la [hoja de ruta](../generacion-de-escenarios.md) están
-completadas, la última con el fuerte (PLAN-2026-072). Siguen los muebles y la
-ciudad con relieve (PLAN-2026-073 y 075, a crear).
+Las etapas 1 a 11 de la [hoja de ruta](../generacion-de-escenarios.md) están
+completadas, la última con los adornos (PLAN-2026-073). Sigue la ciudad con
+relieve (PLAN-2026-075, a crear).
 
 ## Combate con comportamientos, mapa de peligro y temple
 

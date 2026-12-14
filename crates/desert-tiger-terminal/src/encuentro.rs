@@ -68,6 +68,89 @@ fn suelo_en_sombra(v: &VistaEncuentro, x: u16, y: u16, z: u16) -> bool {
     false
 }
 
+/// El catálogo de adornos, cargado al empezar (contrato 15, 4.15).
+pub(crate) static CATALOGO: std::sync::OnceLock<desert_tiger_app::CatalogoAdornos> =
+    std::sync::OnceLock::new();
+
+fn color_adorno(nombre: &str) -> Color {
+    if let Some(hex) = nombre.strip_prefix('#')
+        && let Ok(n) = u32::from_str_radix(hex, 16)
+    {
+        return Color::Rgb((n >> 16) as u8, (n >> 8) as u8, n as u8);
+    }
+    match nombre {
+        "blanco" => Color::Rgb(225, 225, 215),
+        "gris" => Color::Rgb(150, 150, 150),
+        "grisOscuro" => Color::Rgb(90, 90, 90),
+        "rojo" => Color::Rgb(190, 60, 50),
+        "rojoOscuro" => Color::Rgb(120, 35, 35),
+        "rosa" => Color::Rgb(220, 130, 170),
+        "naranja" => Color::Rgb(230, 130, 40),
+        "amarillo" => Color::Rgb(230, 200, 70),
+        "dorado" => Color::Rgb(200, 160, 50),
+        "verde" => Color::Rgb(90, 170, 70),
+        "verdeOscuro" => Color::Rgb(50, 110, 50),
+        "oliva" => Color::Rgb(140, 140, 70),
+        "azul" => Color::Rgb(70, 110, 200),
+        "cian" => Color::Rgb(110, 190, 200),
+        "marron" => Color::Rgb(150, 100, 55),
+        "marronOscuro" => Color::Rgb(100, 65, 35),
+        "beige" => Color::Rgb(210, 190, 150),
+        "terracota" => Color::Rgb(190, 100, 60),
+        _ => Color::White,
+    }
+}
+
+/// El dibujo de un adorno o una puerta del catálogo; sin catálogo, la
+/// inicial de la clave.
+fn dibujo_adorno(clave: &str) -> desert_tiger_app::DibujoAdorno {
+    CATALOGO
+        .get()
+        .and_then(|c| c.dibujo(clave))
+        .cloned()
+        .unwrap_or_else(|| desert_tiger_app::DibujoAdorno {
+            filas: vec![vec![Some(desert_tiger_app::GlifoAdorno {
+                caracter: clave.chars().take(1).collect(),
+                color: "blanco".into(),
+                fondo: None,
+            })]],
+            ancla: 0,
+        })
+}
+
+/// La clave del catálogo para una puerta: según la pared en que está, su
+/// estado y si es la hoja de un portón (otra puerta al lado).
+fn clave_puerta(v: &VistaEncuentro, x: u16, y: u16, z: u16, abierta: bool) -> String {
+    let celda = |x: i32, y: i32| {
+        if x < 0 || y < 0 || x >= i32::from(v.ancho) || y >= i32::from(v.alto) {
+            return None;
+        }
+        v.celdas
+            .get(usize::from((z * v.alto + y as u16) * v.ancho + x as u16))
+            .copied()
+    };
+    let (xi, yi) = (i32::from(x), i32::from(y));
+    let puerta = |c: Option<TerrenoEncuentro>| {
+        matches!(
+            c,
+            Some(TerrenoEncuentro::PuertaAbierta | TerrenoEncuentro::PuertaCerrada)
+        )
+    };
+    let muro_o_puerta =
+        |c: Option<TerrenoEncuentro>| puerta(c) || c == Some(TerrenoEncuentro::Muro);
+    let horizontal = muro_o_puerta(celda(xi - 1, yi)) && muro_o_puerta(celda(xi + 1, yi));
+    let porton = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+        .iter()
+        .any(|(dx, dy)| puerta(celda(xi + dx, yi + dy)));
+    let base = match (porton, abierta) {
+        (false, false) => "puertaCerrada",
+        (false, true) => "puertaAbierta",
+        (true, false) => "portonCerrado",
+        (true, true) => "portonAbierto",
+    };
+    format!("{base}{}", if horizontal { "H" } else { "V" })
+}
+
 fn apariencia_solido(
     v: &VistaEncuentro,
     x: u16,
@@ -573,6 +656,67 @@ pub(crate) fn dibujar_con(
                 let sx = izquierda + (x - ox) * 2;
                 let t = v.celdas[usize::from((z * v.alto + y) * v.ancho + x)];
                 let color = if z % 2 == 0 { Color::Cyan } else { Color::Blue };
+                // Adornos y puertas: su carácter del catálogo sobre el piso,
+                // en el orden de atrás hacia adelante, así lo de adelante los
+                // tapa (contrato 15, 4.15).
+                let adorno = match t {
+                    TerrenoEncuentro::PuertaAbierta | TerrenoEncuentro::PuertaCerrada => Some(
+                        clave_puerta(v, x, y, z, t == TerrenoEncuentro::PuertaAbierta),
+                    ),
+                    _ => v.adornos.get(&(x, y, z)).map(|c| {
+                        if *c == "fogata" && presentacion.paso % 2 == 1 {
+                            "fogataTitila".to_owned()
+                        } else {
+                            (*c).to_owned()
+                        }
+                    }),
+                };
+                // El bloqueo de un adorno alto (un obstáculo encima) no se
+                // dibuja: lo muestra el dibujo del adorno.
+                if t == TerrenoEncuentro::Obstaculo
+                    && z > 0
+                    && v.adornos.contains_key(&(x, y, z - 1))
+                {
+                    continue;
+                }
+                if let Some(clave) = adorno {
+                    // La fila de abajo cae en la fila de la casilla; cada una
+                    // hacia arriba es un nivel más y no pasa el corte.
+                    let dibujo = dibujo_adorno(&clave);
+                    let gris = apagada(x, y);
+                    for (k, filas_glifos) in dibujo.filas.iter().enumerate() {
+                        let f = fila - k as i32;
+                        // En el techo del mapa no hay corte: el dibujo sigue.
+                        if z as usize + k > usize::from(corte) && corte < v.altura.saturating_sub(1)
+                        {
+                            break;
+                        }
+                        if f < 2 || f >= i32::from(2 + alto) {
+                            continue;
+                        }
+                        for (dx, glifo) in filas_glifos.iter().enumerate() {
+                            let Some(g) = glifo else { continue };
+                            let cx = i32::from(sx) + dx as i32 - dibujo.ancla as i32;
+                            if cx < 0 {
+                                continue;
+                            }
+                            let celda = (cx as u16, f as u16);
+                            desconocidos.remove(&celda);
+                            propietarios.insert(celda, (false, None));
+                            if let Some(c) = frame.buffer_mut().cell_mut(celda) {
+                                c.set_symbol(&g.caracter).set_fg(if gris {
+                                    Color::Rgb(70, 70, 70)
+                                } else {
+                                    color_adorno(&g.color)
+                                });
+                                if let Some(fondo) = g.fondo.as_deref().filter(|_| !gris) {
+                                    c.set_bg(color_adorno(fondo));
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
                 // Bajo agua honda (tres o más) el fondo no se ve.
                 if solido(t) && crate::agua::agua_encima(v, x, y, z, corte) >= 3 {
                     continue;
@@ -1447,6 +1591,7 @@ mod pruebas {
     }
     fn fixture() -> VistaEncuentro {
         VistaEncuentro {
+            adornos: Default::default(),
             escaleras: vec![],
             recuperacion: false,
             objeto: None,

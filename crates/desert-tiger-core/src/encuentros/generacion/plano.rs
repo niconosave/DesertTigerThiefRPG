@@ -64,6 +64,10 @@ pub(crate) struct Plano {
     pub asentamiento: BTreeSet<IdEspacio>,
     /// Los lugares con nombre que se exponen a Lua (`entrada`, `objetivo`).
     pub referencias: Vec<(String, Posicion)>,
+    /// Los adornos (contrato 15, 4.15).
+    pub adornos: Vec<(Posicion, Adorno)>,
+    /// Para qué es cada espacio: decide sus adornos.
+    pub usos: Vec<(IdEspacio, super::Uso)>,
 }
 
 impl Plano {
@@ -89,6 +93,8 @@ impl Plano {
             espacio_blanco: IdEspacio(0),
             asentamiento: BTreeSet::new(),
             referencias: vec![],
+            adornos: vec![],
+            usos: vec![],
         })
     }
 
@@ -253,6 +259,32 @@ impl Plano {
         e.min.z = z0;
         e.max.z = z1;
         id
+    }
+
+    /// Un adorno que pone la receta misma (el mástil de un barco, la
+    /// fogata): donde se para una ficha, o en el aire si es de arriba.
+    pub(crate) fn adorno(&mut self, posicion: Posicion, adorno: Adorno) {
+        self.adornos.retain(|(q, _)| *q != posicion);
+        self.adornos.push((posicion, adorno));
+    }
+
+    /// Para qué es un espacio.
+    pub(crate) fn uso(&mut self, espacio: IdEspacio, uso: super::Uso) {
+        self.usos.push((espacio, uso));
+    }
+
+    /// Una ventana en la casilla de una pared a la altura del pie: aire
+    /// para ver y tirar, con muro encima, y el adorno que no deja pasar.
+    pub(crate) fn ventana(&mut self, posicion: Posicion) {
+        self.poner(posicion, Celda::Aire);
+        self.poner(
+            Posicion {
+                z: posicion.z + 1,
+                ..posicion
+            },
+            Celda::Muro,
+        );
+        self.adorno(posicion, Adorno::Ventana);
     }
 
     /// Registra una conexión con el número siguiente.
@@ -434,6 +466,9 @@ impl Plano {
             *q = mover(*q);
         }
         for (_, q) in &mut self.referencias {
+            *q = mover(*q);
+        }
+        for (q, _) in &mut self.adornos {
             *q = mover(*q);
         }
         self.entrada = mover(self.entrada);
