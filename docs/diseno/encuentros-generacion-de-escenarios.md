@@ -119,7 +119,9 @@ de Tamrut y el Valle Fértil, y es pantano la Marisma Verde.
 
 | Si | Asentamiento |
 |---|---|
+| El lugar es `fortaleza`, y el blanco o su custodio `Gobierna` el lugar o tiene gente propia en él (PLAN-2026-072) | Fuerte |
 | El blanco o su custodio `Gobierna` el lugar, y el terreno es Calles | Palacio |
+| El lugar es `granPuerto`, el terreno es Calles, y el blanco o su custodio trabaja en el puerto: `navegante`, `pescador`, `aduanero` o `estibador` (PLAN-2026-071) | Gran puerto |
 | El blanco o su custodio tiene gente propia en el lugar (guardias o sirvientes), y el terreno no es Calles | Campamento |
 | Ninguna de las anteriores | Ninguno: se pelea en el terreno |
 
@@ -549,6 +551,124 @@ ocupa el lado opuesto. Revisado por el usuario el 2026-12-09.
 
 Un palacio **no es un pasillo**: las salas no van en fila de la entrada al
 fondo, y cada entrada abre caminos distintos hasta la sala de honor.
+
+**Gran puerto (PLAN-2026-071).** Va dentro de las calles, como el palacio:
+el grupo llega por el barrio viejo y el puerto ocupa el resto del tablero,
+contra el agua. Revisado por el usuario el 2026-12-13.
+
+- **Dónde hay.** Solo en las grandes ciudades de comercio, que llevan la
+  característica `granPuerto`: Naram, Til Azur, Talassia y Dar Nazir. Las
+  demás ciudades con agua tienen el puerto de las calles.
+- **Cuándo pasa adentro.** Cuando el blanco o su custodio trabaja en el
+  puerto: gente del mar (`navegante`, `pescador`) o del puerto mismo
+  (`aduanero`, `estibador`, características nuevas). Si el blanco gobierna
+  el lugar, gana el palacio.
+- **Afuera, barrio viejo.** La gente con dinero no quiere vivir al lado del
+  gran puerto, así que lo que rodea el recinto es barrio viejo: una franja
+  de callejuelas del lado de la entrada del grupo.
+- **La calle de los carros.** Una calle muy ancha y recta, por donde entran
+  y salen los carros cargados, cruza el barrio viejo y llega al portón.
+- **El recinto, cerrado.** Un muro rodea el puerto por el lado de la
+  ciudad. Todo lo de adentro está bien construido: prolijo, recto y con
+  mucha técnica, de ladrillo o adoquín. Como el palacio, tiene **varias
+  formas de entrar**, cada una por otro lado:
+  - el **portón**, grande y de dos hojas, al final de la calle de los
+    carros, controlado por la aduana;
+  - la **puerta de atrás de un depósito**, chica, que da a un callejón del
+    barrio viejo;
+  - la **alcantarilla**: una escalera en el callejón baja a un canal que
+    pasa por debajo del muro y de un depósito y sube al malecón.
+  El muro va de borde a borde: no hay forma de rodearlo por la orilla
+  (revisado por el usuario el 2026-12-13). Más adelante, nadar podrá ser
+  otra entrada.
+- **La aduana**, pegada al portón: oficinas, un archivo, una
+  cámara para lo decomisado y un calabozo para quien no paga o contrabandea.
+  Tiene un primer piso con una terraza que mira al malecón y el **despacho
+  del jefe**, cerrado, con una puerta a la terraza. Se sube a la terraza
+  desde las oficinas y al despacho desde el archivo de abajo (revisado por
+  el usuario el 2026-12-13: el aduanero espera arriba, para que haya que
+  subir).
+- **Los depósitos**: dos o tres naves grandes para las cargas de
+  mercadería, con portones anchos hacia el malecón y una puerta chica atrás.
+  Adentro, pilas de fardos, cajas y ánforas en hileras que tapan la vista, y
+  un entrepiso de madera al que se sube por escalera.
+- **El malecón**: amplio, adoquinado y recto, a lo largo de las dársenas,
+  un nivel por encima del agua, como un muelle de verdad: los barcos flotan
+  al costado, a su altura.
+  Es el lugar **expuesto**, como el patio del palacio: desde él se ve casi
+  todo. Lo cortan pilas de carga sueltas, que tapan a medias, y grúas
+  grandes.
+- **Las dársenas**: el agua entra en el recinto en una o dos dársenas
+  rectas, bordeadas por muelles de piedra. El agua es honda, para barcos
+  grandes, que están amarrados a lo largo de los muelles. Por ahora son
+  cascos a los que no se sube. El agua ocupa todo el lado del mar: estar
+  rodeado de agua es parte de sentirse en el puerto.
+- **El astillero**: un galpón grande en un extremo del malecón, con un
+  barco adentro sobre calzas, un portón al malecón y, del lado del agua, el
+  **varadero**: una rampa algo más ancha que un barco, que baja desde el
+  piso del galpón hasta por debajo de la superficie. Por ahí suben los
+  barcos con sogas para repararlos y los devuelven al agua.
+- **Dónde está el blanco** (lugar de honor), según su oficio:
+  - gente del mar: en el muelle, junto a su barco;
+  - estibador: en la zona de carga del malecón;
+  - aduanero: en el despacho del jefe de aduana, en el primer piso.
+- **El tesoro**: en la cámara de lo decomisado o en un depósito cerrado.
+  **Los prisioneros**: en el calabozo de la aduana.
+- **Tamaño**: grande, como el campamento (cerca de 52 × 40), con un malecón
+  ancho entre los edificios y el agua. La terminal lo recorre con su
+  cámara.
+- La semilla varía de qué lado del portón queda la aduana, cuántos
+  depósitos hay y dónde, cuántas dársenas y de qué forma, dónde están las
+  grúas y las pilas de carga, y qué depósito tiene la puerta de atrás.
+
+**Fuerte (PLAN-2026-072).** Un lugar preparado para resistir a un ejército.
+Revisado por el usuario el 2026-12-13.
+
+- **Dónde hay.** En los lugares con la característica `fortaleza`, que no es
+  lo mismo que `fortificado` (un lugar con muralla). Todavía no hay ninguno
+  en el mapa: el usuario los va a agregar en lugares de importancia
+  geopolítica. Hasta entonces se prueba con el menú de desarrollo.
+- **Cuándo pasa adentro.** Si el blanco o su custodio gobierna el lugar o
+  tiene gente propia en él. En un lugar con `fortaleza`, el fuerte reemplaza
+  al palacio y al campamento.
+- **Sobre su terreno.** Como el campamento, el fuerte está en el centro de
+  un mapa grande y alrededor queda el terreno del lugar, sin calles: por
+  ejemplo, una ladera rocosa. El grupo llega desde un borde. Frente a la
+  muralla, el terreno está despejado: no hay dónde esconderse al acercarse.
+- **La muralla** es gruesa, de dos casillas, y alta. Arriba corre el
+  **camino de ronda**, por donde caminan los guardias y desde donde se ve
+  lejos. Se sube por escaleras desde el patio.
+- **Las torres** sobresalen de la muralla, en las esquinas y a lo largo de
+  los lados. Son más altas que la muralla y se entra a ellas desde el
+  camino de ronda.
+- **Las entradas:**
+  - la **puerta principal**, una sola, entre dos torres, con un pasillo que
+    atraviesa la muralla y dos puertas, una afuera y otra adentro;
+  - una **poterna**: una puerta chica y escondida en otro lado de la
+    muralla, cerrada, que atraviesa el muro por un pasillo angosto.
+  - Más adelante, escalar la muralla será otra forma de entrar.
+- **Adentro:**
+  - un **patio** abierto detrás de la puerta, que se ve desde el camino de
+    ronda;
+  - los **cuarteles**, donde duermen los soldados, contra la muralla;
+  - los **depósitos** de víveres y armas;
+  - la **ciudadela**, en lo alto: un edificio en terrazas escalonadas, al
+    estilo de un zigurat, de dos o tres niveles, cada uno más chico que el
+    de abajo, unidos por escaleras. Arriba de todo está la sala de quien
+    manda.
+- **Dónde está cada uno:** el blanco, en la sala de la ciudadela; el tesoro,
+  en una cámara de la ciudadela; los prisioneros, en un calabozo en la base
+  de una torre.
+- **Estilo:** sumerio o asirio, de ladrillo y adobe, aunque comparte rasgos
+  con el castillo medieval.
+- **Más grande si además es `fortificado`:** murallas más anchas y un
+  recinto más grande y complejo.
+- **Tamaño:** grande, como el campamento o más (cerca de 56 × 44). La
+  terminal lo recorre con su cámara.
+- La semilla varía de qué lado quedan la puerta y la poterna, cuántas
+  torres hay en cada lado, cuántos niveles tiene la ciudadela y dónde van
+  los cuarteles y los depósitos.
+- **Fuera del plan:** los asedios, la IA de la defensa y escalar.
 
 **Campamento.** Va en cualquier terreno que no sea calles. Revisado por el
 usuario el 2026-12-09.

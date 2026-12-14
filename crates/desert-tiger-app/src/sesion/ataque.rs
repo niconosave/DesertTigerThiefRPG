@@ -17,6 +17,10 @@ fn presentacion(tipo: TipoEscenario) -> (&'static str, &'static str) {
             "Te preparás para entrar en un palacio de amplios salones, columnas y accesos vigilados.",
             "El grupo avanza entre columnas y salones para alcanzar a su objetivo.",
         ),
+        (Asentamiento::GranPuerto, _) => (
+            "Te preparás para entrar en el gran puerto: un recinto amurallado, con la aduana junto al portón, depósitos de mercadería y barcos amarrados a los muelles.",
+            "El grupo avanza entre depósitos, pilas de carga y muelles para alcanzar a su objetivo.",
+        ),
         (Asentamiento::Campamento, terreno) => (
             match terreno {
                 Terreno::Bosque => {

@@ -1056,6 +1056,11 @@ fn dibujar_recetas() {
             BTreeSet::from([Ambiente::Costero, Ambiente::Ciudad]),
         ),
     ];
+    let casos = casos.into_iter().chain([(
+        "gran puerto",
+        recetas::Receta::GranPuerto(super::recetas::gran_puerto::Puesto::Barco),
+        BTreeSet::new(),
+    )]);
     for (nombre, receta, ambiente) in casos {
         let p = receta.construir(&ambiente, &mut Lcg(3)).unwrap();
         println!("{nombre}\n{}", vista(&p));
@@ -1718,4 +1723,59 @@ fn el_campamento_sin_estratega_esta_sobre_una_loma() {
             "{semilla}"
         );
     }
+}
+
+#[test]
+fn el_gran_puerto_se_genera_y_tiene_mas_de_una_entrada() {
+    use super::recetas::gran_puerto::Puesto;
+    for semilla in 0..24 {
+        for puesto in [Puesto::Barco, Puesto::Carga, Puesto::Aduana] {
+            let p = recetas::Receta::GranPuerto(puesto)
+                .construir(&BTreeSet::new(), &mut Lcg(semilla))
+                .unwrap_or_else(|e| panic!("{puesto:?} {semilla}: {e:?}"));
+            let honor = p.puntos[&plano::Punto::Honor];
+            let entrada = p.entrada;
+            let e = Encuentro::desde_plano_de_prueba(p);
+            assert_eq!(e.validar_geometria(), Ok(()), "{puesto:?} {semilla}");
+            assert!(
+                alcanzables(&e, entrada, &BTreeSet::new()).contains(&honor),
+                "{puesto:?} {semilla}: no se llega al blanco"
+            );
+            // Sin el zaguán del portón, se llega igual: por la alcantarilla
+            // o por el depósito.
+            let zaguan: BTreeSet<Posicion> = (0..e.altura)
+                .flat_map(|z| {
+                    (0..e.alto).flat_map(move |y| (0..e.ancho).map(move |x| Posicion { x, y, z }))
+                })
+                .filter(|q| {
+                    e.espacio_en(*q).is_some_and(|i| {
+                        e.contexto.espacios[usize::from(i.0)].nombre == "zaguán de la aduana"
+                    })
+                })
+                .collect();
+            assert!(
+                alcanzables(&e, entrada, &zaguan).contains(&honor),
+                "{puesto:?} {semilla}: solo se entra por el portón"
+            );
+        }
+    }
+}
+
+#[test]
+fn se_pelea_en_el_gran_puerto_si_el_blanco_trabaja_en_el_puerto() {
+    let tipo = |lugar: &[&'static str], oficio: Option<&'static str>| {
+        let mut f = Ficticio::nuevo(lugar, 3);
+        if let Some(o) = oficio {
+            f = f.rasgo(2, o);
+        }
+        deducir_tipo(&f.mundo(), &situacion(Mision::Matar(actor(2)))).asentamiento
+    };
+    let puerto = &["civilizado", "granPuerto"][..];
+    assert_eq!(tipo(puerto, Some("navegante")), Asentamiento::GranPuerto);
+    assert_eq!(tipo(puerto, Some("aduanero")), Asentamiento::GranPuerto);
+    assert_eq!(tipo(puerto, None), Asentamiento::Ninguno);
+    assert_eq!(
+        tipo(&["civilizado"], Some("estibador")),
+        Asentamiento::Ninguno
+    );
 }

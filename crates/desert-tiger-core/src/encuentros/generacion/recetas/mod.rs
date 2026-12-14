@@ -7,6 +7,7 @@ pub(crate) mod campamento;
 pub(crate) mod costa;
 pub(crate) mod descampado;
 pub(crate) mod fondo;
+pub(crate) mod gran_puerto;
 pub(crate) mod ladera;
 pub(crate) mod palacio;
 pub(crate) mod pantano;
@@ -32,6 +33,8 @@ pub(crate) enum Receta {
     Calles(barrio::Barrio, calles::Frente),
     /// El palacio, con el barrio que toca enfrente.
     Palacio(barrio::Barrio),
+    /// El gran puerto, con el blanco donde lo pone su oficio.
+    GranPuerto(gran_puerto::Puesto),
     Ladera,
     Bosque,
     Costa,
@@ -50,9 +53,11 @@ impl Receta {
         defensa: campamento::Defensa,
         barrio: barrio::Barrio,
         frente: calles::Frente,
+        puesto: gran_puerto::Puesto,
     ) -> Self {
         match (tipo.terreno, tipo.asentamiento) {
             (Terreno::Calles, Asentamiento::Palacio) => Self::Palacio(barrio),
+            (Terreno::Calles, Asentamiento::GranPuerto) => Self::GranPuerto(puesto),
             (Terreno::Calles, _) => Self::Calles(barrio, frente),
             (terreno, Asentamiento::Campamento) => Self::Campamento(terreno, defensa),
             (Terreno::Ladera, _) => Self::Ladera,
@@ -75,6 +80,7 @@ impl Receta {
             Self::Descampado => descampado::construir(ambiente, azar),
             Self::Calles(barrio, frente) => calles::construir(barrio, frente, ambiente, azar),
             Self::Palacio(barrio) => palacio::construir(barrio, ambiente, azar),
+            Self::GranPuerto(puesto) => gran_puerto::construir(puesto, azar),
             Self::Ladera => ladera::construir(ambiente, azar),
             Self::Bosque => bosque::construir(ambiente, azar),
             Self::Costa => costa::construir(ambiente, azar),
@@ -95,6 +101,7 @@ impl Receta {
             Self::Descampado => (Terreno::Descampado, Asentamiento::Ninguno),
             Self::Calles(..) => (Terreno::Calles, Asentamiento::Ninguno),
             Self::Palacio(_) => (Terreno::Calles, Asentamiento::Palacio),
+            Self::GranPuerto(_) => (Terreno::Calles, Asentamiento::GranPuerto),
             Self::Ladera => (Terreno::Ladera, Asentamiento::Ninguno),
             Self::Bosque => (Terreno::Bosque, Asentamiento::Ninguno),
             Self::Costa => (Terreno::Costa, Asentamiento::Ninguno),

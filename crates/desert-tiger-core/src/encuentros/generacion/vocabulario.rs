@@ -35,6 +35,19 @@ pub(super) const AMBIENTES: &[(&[&str], Ambiente)] = &[
 /// en vez de quedar como presente.
 pub(super) const SABE_PELEAR: &[&str] = &["guerrero", "navegante"];
 
+/// Oficios del mar: quien los tiene espera junto a los barcos.
+pub(super) const GENTE_DEL_MAR: &[&str] = &["navegante", "pescador"];
+
+/// Oficios del puerto mismo, que con los del mar llevan el combate adentro
+/// del gran puerto (diseño, 3.2).
+pub(super) const OFICIOS_DEL_PUERTO: &[&str] = &["aduanero", "estibador"];
+/// Dentro del gran puerto, el estibador espera en la zona de carga; el
+/// aduanero, como quien no tiene oficio del mar, en la aduana.
+pub(super) const ESTIBADOR: &str = "estibador";
+
+/// Característica del lugar que tiene un gran puerto.
+pub(super) const GRAN_PUERTO: &str = "granPuerto";
+
 /// Característica de un objeto que se puede robar.
 pub(super) const TESORO: &str = "tesoro";
 
@@ -58,7 +71,9 @@ pub fn claves_de_caracteristicas() -> impl Iterator<Item = &'static str> {
         .flat_map(|(claves, _)| claves.iter())
         .chain(AMBIENTES.iter().flat_map(|(claves, _)| claves.iter()))
         .chain(SABE_PELEAR)
+        .chain(GENTE_DEL_MAR)
+        .chain(OFICIOS_DEL_PUERTO)
         .chain(TAMANOS_DE_TESORO.iter().map(|(clave, _)| clave))
-        .chain([&DISCIPLINADO, &TESORO])
+        .chain([&DISCIPLINADO, &TESORO, &GRAN_PUERTO])
         .copied()
 }

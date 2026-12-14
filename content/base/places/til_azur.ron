@@ -5,7 +5,7 @@
     nombre_abreviado: "Til Azur",
     simbolo: "☗",
     descripcion: "Ves una ciudad extensa de terrazas blancas y patios porticados que descienden hacia los muelles. El olor del grano almacenado se mezcla con el de las cuerdas mojadas y las redes tendidas.",
-    caracteristicas: ["civilizado", "poblado", "ciudad", "costero", "mercado", "posada", "puerto", "muelle", "fertil", "aguaDulce"],
+    caracteristicas: ["civilizado", "poblado", "ciudad", "granPuerto", "costero", "mercado", "posada", "puerto", "muelle", "fertil", "aguaDulce"],
     relaciones: [
         (tipo: Vende, destino: Lugar("ishkarun"), mercancia: "tejidos"),
         (tipo: Compra, destino: Lugar("ishkarun"), mercancia: "seda"),

@@ -21,6 +21,7 @@ pub enum Asentamiento {
     Ninguno,
     Palacio,
     Campamento,
+    GranPuerto,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -46,6 +47,7 @@ impl TipoEscenario {
             Asentamiento::Ninguno => 0,
             Asentamiento::Palacio => 1,
             Asentamiento::Campamento => 2,
+            Asentamiento::GranPuerto => 3,
         };
         terreno * 16 + asentamiento
     }
@@ -92,6 +94,10 @@ struct Hechos {
     gobierna: bool,
     /// Algún actor del lugar es de la gente del responsable.
     gente_propia: bool,
+    /// El lugar tiene un gran puerto.
+    gran_puerto: bool,
+    /// El responsable trabaja en el puerto: gente del mar o del puerto.
+    del_puerto: bool,
 }
 
 /// Una regla: si los hechos la cumplen, el lugar tiene ese asentamiento.
@@ -102,6 +108,10 @@ const ASENTAMIENTOS: &[ReglaAsentamiento] = &[
     (
         |h| h.gobierna && h.terreno == Terreno::Calles,
         Asentamiento::Palacio,
+    ),
+    (
+        |h| h.gran_puerto && h.del_puerto && h.terreno == Terreno::Calles,
+        Asentamiento::GranPuerto,
     ),
     (
         |h| h.gente_propia && h.terreno != Terreno::Calles,
@@ -116,8 +126,15 @@ pub fn deducir_tipo(mundo: &Mundo, situacion: &SituacionMision) -> TipoEscenario
     let lugar = situacion.lugar;
     let terreno = deducir_terreno(mundo, lugar);
     let responsable = mision::responsable(mundo, situacion);
+    let oficio = |claves: &[&str]| {
+        responsable
+            .and_then(|r| mundo.actor(r))
+            .is_some_and(|a| a.caracteristicas().any(|c| claves.contains(&c.como_str())))
+    };
     let hechos = Hechos {
         terreno,
+        gran_puerto: tiene(mundo, lugar, &[vocabulario::GRAN_PUERTO]),
+        del_puerto: oficio(vocabulario::GENTE_DEL_MAR) || oficio(vocabulario::OFICIOS_DEL_PUERTO),
         gobierna: responsable.is_some_and(|r| {
             mision::relaciones(mundo, ExtremoRelacion::Actor(r), TipoRelacion::Gobierna).any(
                 |rel| {

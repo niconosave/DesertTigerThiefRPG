@@ -5,7 +5,7 @@
     nombre_abreviado: "Naram",
     simbolo: "☗",
     descripcion: "Ves amplias murallas de ladrillo cocido y torres cuadradas sobre una llanura cultivada. En las puertas se cruzan las recuas de mercaderes con campesinos que llevan cestos y sacos al mercado.",
-    caracteristicas: ["civilizado", "poblado", "ciudad", "costero", "mercado", "posada", "fertil", "aguaDulce"],
+    caracteristicas: ["civilizado", "poblado", "ciudad", "granPuerto", "costero", "mercado", "posada", "fertil", "aguaDulce"],
     relaciones: [
         (tipo: Vende, destino: Lugar("til_azur"), mercancia: "tejidos"),
         (tipo: Vende, destino: Lugar("ur_eshan"), mercancia: "cerámica"),

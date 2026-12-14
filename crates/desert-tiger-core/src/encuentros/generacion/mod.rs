@@ -77,9 +77,6 @@ fn barrio(mundo: &Mundo, situacion: &SituacionMision) -> recetas::barrio::Barrio
         .map_or(Barrio::Viejo, |(_, b)| *b)
 }
 
-/// Oficios del mar: quien los tiene espera junto a los barcos.
-const GENTE_DEL_MAR: &[&str] = &["navegante", "pescador"];
-
 /// Dónde espera el blanco en las calles: la gente del mar, en el amarre;
 /// los demás, en la plaza (diseño, 4.1, «Ciudad»).
 fn frente(mundo: &Mundo, situacion: &SituacionMision) -> recetas::calles::Frente {
@@ -89,12 +86,30 @@ fn frente(mundo: &Mundo, situacion: &SituacionMision) -> recetas::calles::Frente
     };
     let del_mar = blanco.is_some_and(|a| {
         a.caracteristicas()
-            .any(|c| GENTE_DEL_MAR.contains(&c.como_str()))
+            .any(|c| vocabulario::GENTE_DEL_MAR.contains(&c.como_str()))
     });
     if del_mar {
         recetas::calles::Frente::Agua
     } else {
         recetas::calles::Frente::Plaza
+    }
+}
+
+/// Dónde espera el responsable en el gran puerto, según su oficio (diseño,
+/// 4.2, «Gran puerto»).
+fn puesto(mundo: &Mundo, situacion: &SituacionMision) -> recetas::gran_puerto::Puesto {
+    use recetas::gran_puerto::Puesto;
+    let tiene = |clave: &str| {
+        mision::responsable(mundo, situacion)
+            .and_then(|r| mundo.actor(r))
+            .is_some_and(|a| a.caracteristicas().any(|c| c.como_str() == clave))
+    };
+    if vocabulario::GENTE_DEL_MAR.iter().any(|c| tiene(c)) {
+        Puesto::Barco
+    } else if tiene(vocabulario::ESTIBADOR) {
+        Puesto::Carga
+    } else {
+        Puesto::Aduana
     }
 }
 
@@ -137,6 +152,7 @@ impl Encuentro {
                     defensa(mundo, situacion),
                     barrio(mundo, situacion),
                     frente(mundo, situacion),
+                    puesto(mundo, situacion),
                 )
             },
             |f| f.receta,

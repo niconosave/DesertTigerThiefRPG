@@ -2481,6 +2481,7 @@ fn etiqueta_escenario(tipo: TipoEscenario) -> String {
     match tipo.asentamiento {
         Asentamiento::Ninguno => terreno.into(),
         Asentamiento::Palacio => "palacio".into(),
+        Asentamiento::GranPuerto => "gran puerto".into(),
         Asentamiento::Campamento => format!("campamento en {terreno}"),
     }
 }

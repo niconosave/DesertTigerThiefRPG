@@ -132,7 +132,8 @@ El **responsable** de la misión es quien la defiende y manda:
 pub enum Terreno { Calles, Bosque, Ladera, Costa, Pantano, Ribera, Descampado }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
-pub enum Asentamiento { Ninguno, Palacio, Campamento }
+/// `GranPuerto`: plan 071, código 3 en `TipoEscenario::codigo`.
+pub enum Asentamiento { Ninguno, Palacio, Campamento, GranPuerto }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TipoEscenario {
@@ -558,6 +559,67 @@ pub(crate) fn construir(
     En la costa y la ribera, el agua del terreno no entra en la zona del
     campamento: el río corre a lo largo de un borde. En el pantano, la zona
     del campamento es un islote más.
+
+  **Plan 071.** El gran puerto, `recetas/gran_puerto.rs`.
+
+  - **Regla:** después del palacio y antes del campamento.
+    `Asentamiento::GranPuerto` si el lugar tiene `granPuerto`, el terreno es
+    Calles y el responsable tiene un oficio de `GENTE_DEL_MAR` (`navegante`,
+    `pescador`) o de `OFICIOS_DEL_PUERTO` (`aduanero`, `estibador`). Las
+    claves viven en `vocabulario.rs`.
+  - **Puesto:** `enum Puesto { Barco, Carga, Aduana }`, de `puesto` en
+    `generacion/mod.rs` según el oficio del responsable: gente del mar,
+    `Barco`; `estibador`, `Carga`; los demás, `Aduana`. Va en
+    `Receta::GranPuerto(Puesto)`.
+  - **Medidas**, de oeste a este: franja de barrio de 12 a 15, edificios de
+    11 a 13, malecón de 7 a 9 y muelles de 15 a 18; alto de 38 a 42. Nivel
+    3, altura 10.
+  - **Agua:** de mar, de profundidad 3, con la superficie un nivel por
+    debajo del malecón; ocupa todo lo que está al este del malecón, salvo
+    los muelles y el astillero.
+  - **Barrio:** `levantar` con `Barrio::Viejo` en la franja, reservando la
+    calle de los carros (4 filas, hasta el portón), un callejón de 2 a lo
+    largo del muro y la entrada.
+  - **Recinto:** el muro (alto hasta `TECHO`) de borde a borde a lo largo
+    de la franja, con el portón: dos conexiones de una casilla, cada una con `PuertaManual`,
+    hacia el zaguán de la aduana.
+  - **Aduana:** 12 filas centradas en el portón. El zaguán (2 filas) la
+    cruza del portón al malecón. Al norte, oficinas y archivo; el archivo
+    tiene una puerta al malecón. Encima (`plataforma` en `ALTO`), la terraza
+    y el despacho del jefe, cerrado por un muro solo en el piso de arriba,
+    con una puerta a la terraza. Se sube de las oficinas a la terraza y del
+    archivo al despacho. Al sur, calabozo y cámara de lo
+    decomisado, cada uno con una puerta cerrada al zaguán.
+  - **Depósitos:** uno al norte y otro al sur de la aduana, de muros altos,
+    con un portón de 2 casillas abierto al malecón. Adentro, columnas de
+    pilas (muro hasta `DINTEL`) cada 2 casillas, cortadas en la fila del
+    medio. Uno, al azar, tiene la puerta de atrás (con `PuertaManual`) al
+    callejón; uno, al azar, tiene entrepiso en `ALTO`, con dos escaleras en
+    esquinas opuestas.
+  - **Muelles:** de 2 a 3, de piedra (tierra), de 3 de ancho, que entran en
+    el agua hasta 2 casillas del borde. Cada uno tiene un barco al costado:
+    un casco de muro de 2 × 6 a 8, de la altura de una ficha y una más,
+    sobre el agua, desde la superficie. Hay una grúa de 2 × 2 en el borde
+    del malecón junto a cada muelle.
+  - **Alcantarilla:** una escalera en el callejón baja a un canal en z 1
+    que cruza bajo el muro y el depósito sur, y otra escalera sube al
+    malecón.
+  - **Astillero:** las últimas 9 filas, desde el malecón hasta 5 casillas
+    dentro del agua (tierra rellenada). Muros altos, un portón de 3 al
+    malecón y un barco de 2 de ancho sobre calzas. Del lado del agua, el
+    varadero: 4 carriles de escalera que bajan del piso del galpón hasta un
+    nivel por debajo de la superficie (espacio `varadero`).
+  - **Pilas sueltas:** de 5 a 8 en el malecón, de una casilla de alto, lejos
+    de la salida del zaguán.
+  - **Puntos:** honor según el puesto (en el primer muelle, junto al barco;
+    en el malecón, frente al zaguán; o en el despacho del jefe, arriba). El tesoro va en
+    la cámara y el cautiverio, en el calabozo.
+  - **Espacios:** `calles` (con el muro) y `malecón` (todo lo que no es un
+    edificio) son los de afuera. El asentamiento es todo menos las calles y
+    las casas del barrio.
+  - **Menú de desarrollo:** tres escenarios forzados, uno por puesto.
+  - **Contenido:** `granPuerto` en Naram, Til Azur, Talassia y Dar Nazir;
+    `aduanero`, `estibador` y `granPuerto` en `caracteristicas.ron`.
 
   **Plan 070.** Las calles pasan a ser la ciudad. Los barrios viven en
   `recetas/barrio.rs`; `calles.rs` arma la ciudad y el amarre, que también

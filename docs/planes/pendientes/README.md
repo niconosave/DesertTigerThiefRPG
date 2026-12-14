@@ -6,10 +6,9 @@ referencias precisas a la documentación técnica que define el trabajo.
 
 ## Generación de escenarios por tipo
 
-Las etapas 1 a 8 de la [hoja de ruta](../generacion-de-escenarios.md) están
-completadas, la última con la ciudad (PLAN-2026-070). Siguen el gran puerto,
-el fuerte, los muebles y la ciudad con relieve (PLAN-2026-071 a 073 y 075, a
-crear).
+Las etapas 1 a 9 de la [hoja de ruta](../generacion-de-escenarios.md) están
+completadas, la última con el gran puerto (PLAN-2026-071). Sigue el [PLAN-2026-072](./2026-12-13-72-fuerte.md) (fuerte); después,
+los muebles y la ciudad con relieve (PLAN-2026-073 y 075, a crear).
 
 ## Combate con comportamientos, mapa de peligro y temple
 

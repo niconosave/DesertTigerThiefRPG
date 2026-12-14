@@ -5,6 +5,7 @@ use super::recetas::Receta;
 use super::recetas::barrio::Barrio;
 use super::recetas::calles::Frente;
 use super::recetas::campamento::Defensa;
+use super::recetas::gran_puerto::Puesto;
 use super::tipo::{Ambiente, Terreno};
 use std::collections::BTreeSet;
 
@@ -108,6 +109,21 @@ const ESCENARIOS: &[EscenarioForzado] = &[
         "Palacio, barrio ordenado, puerto",
         Receta::Palacio(Ordenado),
         Some(Puerto),
+    ),
+    e(
+        "Gran puerto, blanco en su barco",
+        Receta::GranPuerto(Puesto::Barco),
+        None,
+    ),
+    e(
+        "Gran puerto, blanco en la carga",
+        Receta::GranPuerto(Puesto::Carga),
+        None,
+    ),
+    e(
+        "Gran puerto, blanco en la aduana",
+        Receta::GranPuerto(Puesto::Aduana),
+        None,
     ),
     e(
         "Campamento cavado en ladera",

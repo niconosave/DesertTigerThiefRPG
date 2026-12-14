@@ -705,6 +705,17 @@ reglas del encuentro. Queda como deuda acordada con el usuario el
 `Atacar`, documentada en `particulares/`, y los resultados de la sección 7
 pasarán a ser resultados de esa prueba. No forma parte del PLAN-2026-058.
 
+### Deuda técnica registrada: buscar al enemigo en otro piso
+
+Registrada con el usuario el 2026-12-13, al probar el gran puerto
+(PLAN-2026-071). Cuando el blanco está en un primer piso (el despacho del
+jefe de aduana), la IA del grupo no lo sabe buscar: no encuentra el camino
+por las escaleras hasta el piso de arriba. Hay que revisar cómo la búsqueda
+y la persecución eligen destino cuando el enemigo está en otra altura, para
+que suban o bajen por las escaleras. Pasa también en cualquier escenario con
+pisos (el palacio, los entrepisos de los depósitos). No forma parte del
+PLAN-2026-071.
+
 ## 11. Verificación
 
 | Contrato | Prueba |
