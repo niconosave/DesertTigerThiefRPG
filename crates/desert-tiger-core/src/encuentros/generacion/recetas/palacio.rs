@@ -210,6 +210,7 @@ pub(crate) fn construir(
             false,
             None,
             &|_, _| false,
+            None,
             false,
             Some(avenida),
             azar,
@@ -221,6 +222,7 @@ pub(crate) fn construir(
             false,
             ambiente.contains(&Ambiente::Fertil),
             Some((frente, m.medio)),
+            None,
             azar,
         )?),
     };

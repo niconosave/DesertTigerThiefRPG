@@ -1114,7 +1114,11 @@ fn borde(p: &plano::Plano) -> u8 {
 
 #[test]
 fn las_calles_se_generan_con_cualquier_semilla() {
-    for ambiente in ambientes() {
+    let con_rio = [
+        BTreeSet::from([Ambiente::Costero, Ambiente::Fluvial, Ambiente::Puerto]),
+        BTreeSet::from([Ambiente::Fluvial, Ambiente::Muelle]),
+    ];
+    for ambiente in ambientes().into_iter().chain(con_rio) {
         let mut bordes = BTreeSet::new();
         for semilla in 0..48 {
             let barrio = [Barrio::Viejo, Barrio::Ordenado][semilla as usize % 2];
@@ -1127,6 +1131,32 @@ fn las_calles_se_generan_con_cualquier_semilla() {
                 .unwrap();
             assert_eq!(p.celdas, otra.celdas, "la misma semilla, el mismo plano");
             bordes.insert(borde(&p));
+            // El río cruza de borde a borde, o llega al mar (plan 076).
+            if ambiente.contains(&Ambiente::Fluvial) {
+                let hay = |x: u16, y: u16, agua: fn(Agua) -> bool| {
+                    (0..p.altura).any(|z| {
+                        matches!(p.celda(Posicion { x, y, z }), Some(Celda::Agua(a)) if agua(a))
+                    })
+                };
+                let rio = |x, y| hay(x, y, |a| matches!(a, Agua::Rio(_)));
+                let (w, h) = (p.ancho, p.alto);
+                let norte = (0..w).any(|x| rio(x, 0));
+                let sur = (0..w).any(|x| rio(x, h - 1));
+                let oeste = (0..h).any(|y| rio(0, y));
+                let este = (0..h).any(|y| rio(w - 1, y));
+                let al_mar = (1..w - 1).any(|x| {
+                    (1..h - 1).any(|y| {
+                        rio(x, y)
+                            // Con las diagonales: los pilotes de la pasarela
+                            // tapan casillas sueltas de la boca.
+                            && (x - 1..=x + 1)
+                                .any(|a| (y - 1..=y + 1).any(|b| hay(a, b, |a| a == Agua::Mar)))
+                    })
+                });
+                let cruza = (norte && sur) || (oeste && este);
+                let llega = (norte || sur || oeste || este) && al_mar;
+                assert!(cruza || llega, "{ambiente:?} {semilla}: el río no cruza");
+            }
             let honor = p.puntos[&plano::Punto::Honor];
             let (entrada, adentro, afuera) = (p.entrada, p.espacio_blanco, p.espacio_entrada);
             // Más de un camino a la plaza: dos accesos o uno ancho.

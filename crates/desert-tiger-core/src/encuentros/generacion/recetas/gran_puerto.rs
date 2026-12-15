@@ -138,6 +138,7 @@ pub(crate) fn construir(
         false,
         None,
         &|_, _| false,
+        None,
         false,
         Some(Zona::nueva(0, medio - 2, xm - 3, medio + 1)),
         azar,

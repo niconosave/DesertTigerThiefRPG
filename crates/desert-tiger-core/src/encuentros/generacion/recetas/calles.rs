@@ -6,7 +6,7 @@ use super::super::Uso;
 use super::super::plano::{Plano, Punto, Zona};
 use super::super::tipo::Ambiente;
 use super::barrio::Barrio;
-use super::{casa, nuevo, orilla, viejo};
+use super::{casa, nuevo, orilla, rio, viejo};
 
 /// La tierra de las calles (plan 075); el agua y su orilla van aparte.
 const ANCHO: (u16, u16) = (44, 52);
@@ -15,6 +15,14 @@ const ALTO: (u16, u16) = (28, 34);
 /// jardín, así que necesita más lugar.
 const ANCHO_NUEVO: (u16, u16) = (56, 62);
 const ALTO_NUEVO: (u16, u16) = (46, 52);
+
+/// Uno de los posibles, al azar.
+fn elegir(azar: &mut dyn FuenteAzar, posibles: &[u16]) -> Result<u16, ErrorEncuentro> {
+    if posibles.is_empty() {
+        return Err("no hay lugar para el amarre lejos del río".into());
+    }
+    Ok(posibles[sortear(azar, posibles.len())?])
+}
 
 /// Un número entre los extremos, incluidos.
 pub(super) fn entre(azar: &mut dyn FuenteAzar, (a, b): (u16, u16)) -> Result<u16, ErrorEncuentro> {
@@ -251,21 +259,32 @@ pub(crate) fn construir(
     let ancho = entre(azar, medida_ancho)?;
     let alto = entre(azar, medida_alto)?;
     let amarre_ = Amarre::de(ambiente);
-    let agua = if amarre_ == Amarre::Ninguno {
-        0
-    } else {
-        entre(azar, FILAS_AGUA)?
-    };
+    // El mar va al norte; el río cruza el barrio (plan 076).
+    let costero = ambiente.contains(&Ambiente::Costero);
+    let agua = if costero { entre(azar, FILAS_AGUA)? } else { 0 };
     // La orilla del barrio viejo es quebrada y la del nuevo, pareja: el
     // tablero suma lo que entra en la tierra y, en L, el agua del costado.
-    let forma = match (amarre_, barrio) {
-        (Amarre::Ninguno, _) => None,
-        (_, Barrio::Viejo) => Some(orilla::Forma::sortear(azar)?),
-        (_, Barrio::Ordenado) => Some(orilla::Forma::Pareja),
+    let forma = match barrio {
+        _ if !costero => None,
+        Barrio::Viejo => Some(orilla::Forma::sortear(azar)?),
+        Barrio::Ordenado => Some(orilla::Forma::Pareja),
     };
-    let mas_columnas = forma.map_or(0, |f| f.columnas(amarre_));
+    // El tablero también suma el río y sus orillas.
+    let rio_ancho = if ambiente.contains(&Ambiente::Fluvial) {
+        Some(rio::ancho(ambiente, amarre_, azar)?)
+    } else {
+        None
+    };
+    let mas_rio = rio_ancho.map_or(0, |w| match barrio {
+        Barrio::Viejo => w + 2,
+        Barrio::Ordenado => w + 1,
+    });
+    let mas_columnas = forma.map_or(0, |f| f.columnas(amarre_)) + mas_rio;
     let ancho = ancho.min(MAX_ANCHO - mas_columnas) + mas_columnas;
-    let y0 = agua + amarre_.orilla() + forma.map_or(0, |f| f.amplitud());
+    let y0 = match forma {
+        Some(f) => agua + amarre_.orilla() + f.amplitud(),
+        None => 0,
+    };
     // Con agua, la tierra se achica para no pasar del alto máximo.
     let alto = alto.min(MAX_PROFUNDIDAD - y0);
     let mut p = Plano::nuevo(ancho, alto + y0, MAX_ALTURA)?;
@@ -286,10 +305,13 @@ pub(crate) fn construir(
                 frente,
                 amarre_,
                 ambiente,
+                rio_ancho,
                 azar,
             )
         }
-        Barrio::Ordenado => construir_nuevo(p, y0, costa, frente, ambiente, azar),
+        Barrio::Ordenado => {
+            construir_nuevo(p, y0, costa, frente, amarre_, ambiente, rio_ancho, azar)
+        }
     }
 }
 
@@ -343,18 +365,25 @@ fn terminar(
 
 /// Las calles del barrio nuevo (plan 075): manzanas con casas sueltas y
 /// jardín, a veces una meseta, y la orilla pareja. `y0` es la primera fila
-/// de la tierra.
+/// de la tierra. Con río, derecho entre paseos (plan 076).
+#[allow(clippy::too_many_arguments)]
 fn construir_nuevo(
     mut p: Plano,
     y0: u16,
     costa: Option<orilla::Orilla>,
     frente: Frente,
+    amarre_: Amarre,
     ambiente: &BTreeSet<Ambiente>,
+    rio_ancho: Option<u16>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Plano, ErrorEncuentro> {
     let (x1, y1) = (p.ancho - 1, p.alto - 1);
-    let al_agua = frente == Frente::Agua && costa.is_some();
+    let al_agua = frente == Frente::Agua && (costa.is_some() || rio_ancho.is_some());
     let fertil = ambiente.contains(&Ambiente::Fertil);
+    let rio_ = match rio_ancho {
+        Some(w) => Some((w, rio::agua(costa.is_some(), azar)?)),
+        None => None,
+    };
     let barrio_ = nuevo::levantar(
         &mut p,
         Zona::nueva(0, y0, x1, y1),
@@ -362,12 +391,25 @@ fn construir_nuevo(
         costa.is_some(),
         fertil,
         None,
+        rio_,
         azar,
     )?;
     let medio = barrio_.entrada.1;
     let plaza = barrio_.plaza;
-    // Junto a la fuente; con el blanco en el agua, en la orilla.
-    let honor = if al_agua {
+    let (rio_cols, puentes) = match &barrio_.rio {
+        Some(r) => (Some(r.columnas), r.puentes.clone()),
+        None => (None, vec![]),
+    };
+    let al_rio = al_agua && costa.is_none() && rio_cols.is_some();
+    // Junto a la fuente; con el blanco en el agua, en la orilla; sin mar, en
+    // el paseo junto al río, frente a la plaza.
+    let honor = if let (Some((_, rb)), true) = (rio_cols, al_rio) {
+        Posicion {
+            x: rb + 1,
+            y: (plaza.y0 + plaza.y1) / 2,
+            z: barrio_.z_plaza,
+        }
+    } else if al_agua {
         Posicion {
             x: (plaza.x0 + plaza.x1) / 2,
             y: y0 - 1,
@@ -383,17 +425,56 @@ fn construir_nuevo(
     if ambiente.contains(&Ambiente::Mercado) {
         mercado(&mut p, plaza, honor, Some(barrio_.alrededor_de_la_fuente));
     }
-    let umbral = plaza.x0 - 1;
+    // Junto al río, la plaza empieza en su orilla.
+    let umbral = match rio_cols {
+        Some((_, rb)) if al_rio => rb + 1,
+        _ => plaza.x0 - 1,
+    };
+    let mut libres = vec![umbral];
+    if let Some((ra, rb)) = rio_cols {
+        libres.extend(ra.saturating_sub(1)..=rb + 1);
+    }
     let varadero = match &costa {
         Some(c) => {
-            let principal = if al_agua {
-                honor.x
-            } else {
-                entre(azar, (CALLE_DEL_PUERTO, p.ancho / 2 - 2))?
+            // El río llega al mar cruzando la orilla.
+            if let (Some((ra, rb)), Some((_, agua))) = (rio_cols, rio_) {
+                let nivel = p.nivel;
+                for y in 0..y0 {
+                    for x in ra..=rb {
+                        if !c.agua(x, y) {
+                            p.inundar(Zona::casilla(x, y), nivel - 2, 2, agua);
+                        }
+                    }
+                }
+            }
+            let principal = match rio_cols {
+                _ if al_agua => honor.x,
+                Some((ra, rb)) => {
+                    let posibles: Vec<u16> = (CALLE_DEL_PUERTO..=p.ancho / 2 - 2)
+                        .filter(|&x| x + 6 < ra || x > rb + 6)
+                        .collect();
+                    elegir(azar, &posibles)?
+                }
+                None => entre(azar, (CALLE_DEL_PUERTO, p.ancho / 2 - 2))?,
             };
-            orilla::levantar_pareja(&mut p, c, ambiente, principal, &[umbral], azar)?
+            orilla::levantar_pareja(&mut p, c, ambiente, principal, &libres, azar)?
         }
-        None => vec![],
+        None => {
+            // Sin mar, los barcos amarran en el río: junto al blanco o en un
+            // tramo lejos de los puentes.
+            if let (Some(cols), true) = (rio_cols, amarre_.amarra()) {
+                let fila = if al_rio {
+                    honor.y
+                } else {
+                    let posibles: Vec<u16> = (y0 + 4..y1.saturating_sub(3))
+                        .filter(|&y| puentes.iter().all(|&(a, b)| y + 5 < a || y > b + 5))
+                        .collect();
+                    elegir(azar, &posibles)?
+                };
+                rio::amarrar_nuevo(&mut p, cols, (fila - 3, fila + 3), azar)?;
+            }
+            vec![]
+        }
     };
     let afuera = p.espacio("calles", Zona::nueva(0, 0, umbral - 1, y1));
     let adentro = p.espacio("plaza", Zona::nueva(umbral, 0, x1, y1));
@@ -414,6 +495,7 @@ fn construir_viejo(
     frente: Frente,
     amarre_: Amarre,
     ambiente: &BTreeSet<Ambiente>,
+    rio_ancho: Option<u16>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Plano, ErrorEncuentro> {
     let (x1, y1) = (p.ancho - 1, p.alto - 1);
@@ -428,25 +510,70 @@ fn construir_viejo(
         (y0 + y1) / 2
     };
     let al_agua = frente == Frente::Agua && amarre_.amarra();
-    let libre_amarre = entre(azar, (CALLE_DEL_PUERTO, p.ancho / 2 - 2))?;
     let bahia = forma == Some(orilla::Forma::Bahia);
+    let tierra_x1 = x1 - forma.map_or(0, |f| f.columnas(amarre_));
+    let tierra = Zona::nueva(0, if bahia { 0 } else { y0 }, tierra_x1, y1);
+    // El río (plan 076), entre la entrada y la plaza: zigzaguea de sur a
+    // norte; con la orilla en bahía, corre derecho hasta ella.
+    let rio = match rio_ancho {
+        Some(w) => {
+            let tw = tierra_x1 + 1;
+            let borde = match &costa {
+                Some(c) if bahia => {
+                    let e = c.este.iter().flatten().max().copied().unwrap_or(tw / 2);
+                    (e + 1, e + 3)
+                }
+                _ => (tw / 4, (tw / 2).saturating_sub(w + 4)),
+            };
+            let agua = rio::agua(costa.is_some(), azar)?;
+            let r = rio::zigzag(p.alto, w, borde, tierra.y0, agua, azar)?;
+            rio::inundar(&mut p, &r, &|x, y| {
+                costa.as_ref().is_some_and(|c| c.agua(x, y))
+            });
+            Some(r)
+        }
+        None => None,
+    };
+    let lejos_del_rio = |x: u16| rio.as_ref().is_none_or(|r| r.lejos(x, 3));
+    let libre_amarre = match &rio {
+        Some(_) => {
+            let posibles: Vec<u16> = (CALLE_DEL_PUERTO..=p.ancho / 2 - 2)
+                .filter(|&x| lejos_del_rio(x))
+                .collect();
+            elegir(azar, &posibles)?
+        }
+        None => entre(azar, (CALLE_DEL_PUERTO, p.ancho / 2 - 2))?,
+    };
     // En la bahía, la calle al agua sale de su orilla sur; si no, del borde
     // norte de la tierra.
     let inicio = match &costa {
         Some(c) if bahia => {
             let (a, b) = c.columnas(p.ancho);
-            let x = entre(azar, (a + 1, b.saturating_sub(4).max(a + 1)))?;
+            let (a, b) = (a + 1, b.saturating_sub(4).max(a + 1));
+            let x = match &rio {
+                Some(_) => {
+                    let posibles: Vec<u16> = (a..=b).filter(|&x| lejos_del_rio(x)).collect();
+                    elegir(azar, &posibles)?
+                }
+                None => entre(azar, (a, b))?,
+            };
             (x, c.fin[usize::from(x)])
         }
         _ => (libre_amarre, y0),
     };
-    let norte = match amarre_ {
-        Amarre::Ninguno => None,
-        Amarre::Muelle | Amarre::Orilla => Some((inicio, 2)),
-        Amarre::Puerto => Some((inicio, CALLE_DEL_PUERTO)),
+    // La calle al mar; sin mar, la que baja al amarre en el río la traza el
+    // barrio.
+    let norte = match (amarre_, &costa) {
+        (_, None) | (Amarre::Ninguno, _) => None,
+        (Amarre::Muelle | Amarre::Orilla, _) => Some((inicio, 2)),
+        (Amarre::Puerto, _) => Some((inicio, CALLE_DEL_PUERTO)),
     };
-    let tierra_x1 = x1 - forma.map_or(0, |f| f.columnas(amarre_));
-    let tierra = Zona::nueva(0, if bahia { 0 } else { y0 }, tierra_x1, y1);
+    let calle_al_rio = match amarre_ {
+        _ if costa.is_some() => None,
+        Amarre::Muelle => Some(2),
+        Amarre::Puerto => Some(CALLE_DEL_PUERTO),
+        _ => None,
+    };
     let solo_sur = matches!(forma, Some(orilla::Forma::L { .. } | orilla::Forma::Bahia));
     let mojada = |x: u16, y: u16| bahia && costa.as_ref().is_some_and(|c| c.agua(x, y));
     let barrio_ = viejo::levantar(
@@ -457,6 +584,7 @@ fn construir_viejo(
         al_agua,
         norte,
         &mojada,
+        rio.as_ref().map(|r| (r, calle_al_rio)),
         solo_sur,
         None,
         azar,
@@ -478,11 +606,16 @@ fn construir_viejo(
     if ambiente.contains(&Ambiente::Mercado) {
         mercado(&mut p, plaza, honor, None);
     }
-    let umbral = plaza.x0 - 1;
+    // Con la plaza sobre el río, el río es del lado de la plaza: se entra
+    // por los puentes.
+    let umbral = match &rio {
+        Some(r) if al_agua && costa.is_none() => r.columnas().0,
+        _ => plaza.x0 - 1,
+    };
     let principal = match &costa {
         Some(c) if bahia => {
             let (a, b) = c.columnas(p.ancho);
-            if al_agua && (a..b.saturating_sub(3)).contains(&honor.x) {
+            if al_agua && (a..b.saturating_sub(3)).contains(&honor.x) && lejos_del_rio(honor.x) {
                 honor.x
             } else {
                 inicio.0
@@ -491,19 +624,21 @@ fn construir_viejo(
         _ if al_agua => honor.x,
         _ => libre_amarre,
     };
+    let mut libres = vec![umbral];
+    if let Some(r) = &rio {
+        let (a, b) = r.columnas();
+        libres.extend(a.saturating_sub(1)..=b + 1);
+    }
     let pilotes = match &costa {
         Some(c) => orilla::levantar(
-            &mut p,
-            c,
-            tierra,
-            amarre_,
-            ambiente,
-            principal,
-            &[umbral],
-            azar,
+            &mut p, c, tierra, amarre_, ambiente, principal, &libres, azar,
         )?,
         None => vec![],
     };
+    // Sin mar, el amarre en el río.
+    if let Some(r) = &rio {
+        rio::amarrar_viejo(&mut p, r, &barrio_.amarre_en_rio, amarre_);
+    }
     let afuera = p.espacio("calles", Zona::nueva(0, 0, umbral - 1, y1));
     let adentro = p.espacio("plaza", Zona::nueva(umbral, 0, x1, y1));
     viejo::conectar(&mut p, barrio_, azar)?;

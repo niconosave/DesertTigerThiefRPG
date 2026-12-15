@@ -10,6 +10,7 @@ use super::super::Uso;
 use super::super::plano::{Plano, Zona};
 use super::calles::entre;
 use super::casa::{self, Hoja, PISO, Pendiente, Puerta};
+use super::orilla::tabla;
 
 /// Manzanas, medias manzanas y calles.
 const MANZANA_ANCHO: (u16, u16) = (22, 28);
@@ -188,6 +189,15 @@ pub(crate) struct Nuevo {
     /// Cada jardín abierto y cada placita, con su zona; los tapiados se
     /// cruzan por sus puertas, que van en `pendientes`.
     jardines: Vec<(IdEspacio, Zona)>,
+    /// El río, si lo hay (plan 076).
+    pub rio: Option<RioNuevo>,
+}
+
+/// El río del barrio nuevo: sus columnas y las filas de sus puentes, una
+/// por cada calle de este a oeste.
+pub(crate) struct RioNuevo {
+    pub columnas: (u16, u16),
+    pub puentes: Vec<(u16, u16)>,
 }
 
 /// Una tapia por poner cuando ya están todas las casas: el lote, su casa,
@@ -236,6 +246,11 @@ fn paso(z: Zona, (x, y): (u16, u16), d: (i32, i32)) -> Option<(u16, u16)> {
 /// paso 9b): una manzana partida por esa calle, con las hileras de norte a
 /// sur, una que da a la calle del borde oeste y otra a la avenida, sin
 /// plaza, placitas, casonas ni barranca.
+///
+/// Con `rio` (su ancho y su agua), el río toma la calle de norte a sur del
+/// medio y cada calle de este a oeste lo cruza por un puente; no hay
+/// barranca (plan 076). La tierra ya trae el ancho del río y uno más.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn levantar(
     p: &mut Plano,
     tierra: Zona,
@@ -243,10 +258,12 @@ pub(crate) fn levantar(
     con_agua: bool,
     fertil: bool,
     palacio: Option<(u16, u16)>,
+    rio: Option<(u16, Agua)>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Nuevo, ErrorEncuentro> {
     // (franja, número de fila, zona) de cada manzana.
-    let (filas, manzanas): (Vec<Fila>, Vec<Manzana>) = if let Some((ultima, cruce)) = palacio {
+    type Trazo = (Vec<Fila>, Vec<Manzana>, Option<(u16, u16)>);
+    let (filas, manzanas, rio_cols): Trazo = if let Some((ultima, cruce)) = palacio {
         let x0 = tierra.x0 + CALLE_DEL_BORDE;
         (
             vec![],
@@ -262,6 +279,7 @@ pub(crate) fn levantar(
                     Zona::nueva(x0, cruce + 2, ultima, tierra.y1),
                 ),
             ],
+            None,
         )
     } else {
         // De norte a sur: con agua, una calle junto a la orilla; si no, media
@@ -303,17 +321,38 @@ pub(crate) fn levantar(
             y += m;
         }
         // De oeste a este: la calle del borde y manzanas separadas por calles.
+        // Con río, se cuentan sin él: toma el lugar de la calle del medio,
+        // ensanchada para que, con el corrimiento de las franjas, le queden
+        // paseos de 1 a 3 a cada lado.
         let ancho = tierra.x1 - tierra.x0 + 1;
+        let base = ancho - rio.map_or(0, |(w, _)| w + 1);
         let mut columnas_m = vec![(CALLE_DEL_BORDE, CALLE_DEL_BORDE), MANZANA_ANCHO];
-        while columnas_m.iter().map(|m| m.0).sum::<u16>() + CALLE.0 + MANZANA_ANCHO.0 <= ancho {
+        while columnas_m.iter().map(|m| m.0).sum::<u16>() + CALLE.0 + MANZANA_ANCHO.0 <= base {
             columnas_m.push(CALLE);
             columnas_m.push(MANZANA_ANCHO);
         }
+        let calles = (columnas_m.len() - 2) / 2;
+        let hueco = match rio {
+            Some(_) if calles == 0 => {
+                return Err("el barrio nuevo no tiene por dónde pasar el río".into());
+            }
+            Some((w, _)) => Some((2 * calles.div_ceil(2), w)),
+            None => None,
+        };
+        if let Some((g, w)) = hueco {
+            columnas_m[g] = (w + 4, w + 4);
+        }
         let mut columnas = vec![];
+        let mut rio_cols = None;
         let mut x = tierra.x0;
         for (k, m) in repartir(azar, ancho, &columnas_m)?.into_iter().enumerate() {
             if k % 2 == 1 {
                 columnas.push((x, (x + m - 1).min(tierra.x1)));
+            }
+            if let Some((g, w)) = hueco
+                && k == g
+            {
+                rio_cols = Some((x + 3, x + w + 2));
             }
             x += m;
         }
@@ -332,7 +371,7 @@ pub(crate) fn levantar(
                 }
             }
         }
-        (filas, manzanas)
+        (filas, manzanas, rio_cols)
     };
     let en_alguna = |x: u16, y: u16| manzanas.iter().any(|(_, _, z)| z.contiene(x, y));
     let enteras: Vec<usize> = (0..manzanas.len())
@@ -341,12 +380,17 @@ pub(crate) fn levantar(
     let primera_entera = enteras.first().map(|&k| manzanas[k].1);
     // La plaza grande: una manzana entera de la mitad este; al agua, de la
     // primera franja de manzanas enteras.
+    // Sin mar, al agua es junto al río: la manzana pegada a su paseo este.
     let mitad = (tierra.x0 + tierra.x1) / 2;
-    let posibles = |k: &usize| !plaza_al_agua || Some(manzanas[*k].1) == primera_entera;
+    let al_rio = plaza_al_agua && !con_agua && rio_cols.is_some();
+    let posibles = |k: &usize| match rio_cols {
+        Some((_, rb)) if al_rio => (rb + 1..=rb + 4).contains(&manzanas[*k].2.x0),
+        _ => !plaza_al_agua || Some(manzanas[*k].1) == primera_entera,
+    };
     let candidatas: Vec<usize> = enteras
         .iter()
         .copied()
-        .filter(|k| posibles(k) && manzanas[*k].2.x0 > mitad)
+        .filter(|k| posibles(k) && (al_rio || manzanas[*k].2.x0 > mitad))
         .collect();
     let k_plaza = if palacio.is_some() {
         None
@@ -372,8 +416,9 @@ pub(crate) fn levantar(
         let ancho_mz = mz.x1 - mz.x0 + 1;
         let pw = entre(azar, PLAZA)?.min(ancho_mz);
         plaza = Some(if ancho_mz >= pw + RESTO_DE_LA_PLAZA {
-            // Lo que queda es una hilera de tiendas que dan a la plaza.
-            if sortear(azar, 2)? == 0 {
+            // Lo que queda es una hilera de tiendas que dan a la plaza; junto
+            // al río, la plaza va de su lado.
+            if !al_rio && sortear(azar, 2)? == 0 {
                 hileras.push(Hilera {
                     zona: Zona::nueva(mz.x0, mz.y0, mz.x1 - pw, mz.y1),
                     frente: (1, 0),
@@ -457,7 +502,7 @@ pub(crate) fn levantar(
     let mut ym = None;
     let mut bajas: Vec<Zona> = vec![];
     let mut tramos: Vec<u16> = vec![];
-    if sortear(azar, DOS_NIVELES)? == 0 && !linea_del_fondo.is_empty() {
+    if rio_cols.is_none() && sortear(azar, DOS_NIVELES)? == 0 && !linea_del_fondo.is_empty() {
         let (banda, y) = linea_del_fondo[sortear(azar, linea_del_fondo.len())?];
         let calle = |x: u16| (y - 1..=y + 2).all(|yy| tierra.contiene(x, yy) && !en_alguna(x, yy));
         let mut x = tierra.x0;
@@ -500,6 +545,23 @@ pub(crate) fn levantar(
             p.rellenar_sobre(Zona::casilla(x, y), Celda::Suelo, losa(x, y));
         }
     }
+    // El río, hundido, con un puente recto en cada calle de este a oeste.
+    let puentes: Vec<(u16, u16)> = filas
+        .iter()
+        .filter(|f| f.0 == Franja::Calle)
+        .map(|f| (f.1, f.2))
+        .collect();
+    if let (Some((ra, rb)), Some((_, agua))) = (rio_cols, rio) {
+        for y in tierra.y0..=tierra.y1 {
+            for x in ra..=rb {
+                p.inundar(Zona::casilla(x, y), nivel_base - 2, 2, agua);
+                if puentes.iter().any(|&(a, b)| (a..=b).contains(&y)) {
+                    tabla(p, x, y);
+                }
+            }
+        }
+    }
+    let en_rio = |x: u16| rio_cols.is_some_and(|(a, b)| (a..=b).contains(&x));
     // La entrada, en la calle del borde oeste, en el medio de lo de abajo.
     let entrada = match palacio {
         Some((_, cruce)) => (tierra.x0, cruce),
@@ -1066,6 +1128,7 @@ pub(crate) fn levantar(
     let libre_para = |x: u16, y: u16| {
         tierra.contiene(x, y)
             && !en_manzana(x, y)
+            && !en_rio(x)
             && !en_plaza(x, y)
             && (x, y) != entrada
             && !puertas_puestas
@@ -1081,7 +1144,7 @@ pub(crate) fn levantar(
     let ancho_calle = |x: u16, y: u16, d: (u16, u16)| {
         let mut n = 0;
         let (mut cx, mut cy) = (x, y);
-        while tierra.contiene(cx, cy) && !en_manzana(cx, cy) && n <= CALLE.1 {
+        while tierra.contiene(cx, cy) && !en_manzana(cx, cy) && !en_rio(cx) && n <= CALLE.1 {
             n += 1;
             cx += d.0;
             cy += d.1;
@@ -1119,7 +1182,7 @@ pub(crate) fn levantar(
     // toca un lote, del lado del lote. Va al final, donde quede libre.
     for y in tierra.y0..=tierra.y1 {
         for x in tierra.x0..=tierra.x1 {
-            if dueno[indice(x, y)] > 0 || escalones.contains(&(x, y)) {
+            if dueno[indice(x, y)] > 0 || escalones.contains(&(x, y)) || en_rio(x) {
                 continue;
             }
             let lote_hacia = |d: (i32, i32)| {
@@ -1150,6 +1213,7 @@ pub(crate) fn levantar(
         entrada,
         pendientes,
         jardines,
+        rio: rio_cols.map(|columnas| RioNuevo { columnas, puentes }),
     })
 }
 

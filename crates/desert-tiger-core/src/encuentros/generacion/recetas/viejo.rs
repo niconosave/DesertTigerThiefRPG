@@ -8,6 +8,8 @@ use super::super::Uso;
 use super::super::plano::{Plano, Zona};
 use super::calles::entre;
 use super::casa::{self, Hoja, LADOS, PISO, Pendiente};
+use super::orilla::tabla;
+use super::rio::Rio;
 use std::collections::VecDeque;
 
 /// Un solo nivel con probabilidad 1 de `CHATO`.
@@ -39,6 +41,11 @@ const ESCALERA_AFUERA: usize = 2;
 const TERRAZA_ABIERTA: usize = 3;
 /// Veces que se trazan las calles antes de darse por vencido.
 const INTENTOS: usize = 20;
+/// Puentes sobre el río y su ancho (plan 076).
+const PUENTES: (u16, u16) = (2, 3);
+const ANCHO_PUENTE: (u16, u16) = (1, 2);
+/// Filas de la pasarela del amarre en el río a cada lado de su calle.
+const AMARRE: u16 = 4;
 
 /// El barrio levantado: la plaza y lo que falta conectar.
 pub(crate) struct Viejo {
@@ -47,6 +54,8 @@ pub(crate) struct Viejo {
     pub z_plaza: u16,
     /// En la bahía, con la plaza al agua: la casilla de la plaza que la toca.
     pub junto_al_agua: Option<(u16, u16)>,
+    /// Con amarre en el río, las filas de su pasarela (plan 076).
+    pub amarre_en_rio: Vec<u16>,
     pendientes: Vec<Pendiente>,
 }
 
@@ -64,6 +73,11 @@ struct Mapa {
     escaleras: Vec<[(u16, u16); 4]>,
     /// El agua dentro de la tierra: la bahía.
     agua: Vec<bool>,
+    /// El río (plan 076): no es tierra, salvo sus puentes.
+    rio: Vec<bool>,
+    /// Del lado de la entrada, sin cruzar el agua.
+    oeste: Vec<bool>,
+    puente: Vec<bool>,
 }
 
 impl Mapa {
@@ -73,6 +87,17 @@ impl Mapa {
     fn en_tierra(&self, x: i32, y: i32) -> Option<(u16, u16)> {
         let (x, y) = (u16::try_from(x).ok()?, u16::try_from(y).ok()?);
         (self.tierra.contiene(x, y) && self.nivel[self.i((x, y))] != 0).then_some((x, y))
+    }
+    fn es_rio(&self, x: i32, y: i32) -> bool {
+        let (Ok(x), Ok(y)) = (u16::try_from(x), u16::try_from(y)) else {
+            return false;
+        };
+        x < self.ancho && self.tierra.contiene(x, y) && self.rio[self.i((x, y))]
+    }
+    /// De qué lado del río: `None` en el agua y en los puentes.
+    fn lado(&self, c: (u16, u16)) -> Option<bool> {
+        let i = self.i(c);
+        (!self.rio[i] && !self.agua[i]).then_some(self.oeste[i])
     }
     fn nivel(&self, c: (u16, u16)) -> u8 {
         self.nivel[self.i(c)]
@@ -124,13 +149,15 @@ impl Mapa {
     /// Una calle de `desde` hacia `hacia`, en tramos rectos de 3 a 6 y a
     /// veces en diagonal. Donde cruza un risco sigue derecho dos casillas
     /// más y deja una escalera de cuatro escalones. Con `hasta_calle`, para
-    /// al tocar otra calle.
+    /// al tocar otra calle. Con `dobla`, contra el río dobla y lo bordea
+    /// (plan 076); si no, se corta en la orilla.
     fn caminar(
         &mut self,
         desde: (u16, u16),
         hacia: (u16, u16),
         ancho: u16,
         hasta_calle: bool,
+        dobla: bool,
         azar: &mut dyn FuenteAzar,
     ) -> Result<Vec<(u16, u16)>, ErrorEncuentro> {
         let mut camino = vec![desde];
@@ -141,6 +168,7 @@ impl Mapa {
         let (mut x, mut y) = (i32::from(desde.0), i32::from(desde.1));
         let (mut dir, mut resto, mut diagonal, mut alterna, mut forzado) =
             ((0, 0), 0u16, false, false, 0u16);
+        let mut doblo = false;
         for _ in 0..PASOS {
             if (x, y) == (hx, hy) {
                 break;
@@ -169,8 +197,30 @@ impl Mapa {
             };
             let actual = (x as u16, y as u16);
             let Some(q) = self.en_tierra(x + paso.0, y + paso.1) else {
+                if dobla && forzado == 0 && !doblo && self.es_rio(x + paso.0, y + paso.1) {
+                    doblo = true;
+                    diagonal = false;
+                    let hacia_o_azar =
+                        |d: i32, azar: &mut dyn FuenteAzar| -> Result<i32, ErrorEncuentro> {
+                            Ok(if d != 0 {
+                                d.signum()
+                            } else if sortear(azar, 2)? == 0 {
+                                1
+                            } else {
+                                -1
+                            })
+                        };
+                    dir = if paso.0 != 0 {
+                        (0, hacia_o_azar(hy - y, azar)?)
+                    } else {
+                        (hacia_o_azar(hx - x, azar)?, 0)
+                    };
+                    resto = entre(azar, TRAMO)?;
+                    continue;
+                }
                 break;
             };
+            doblo = false;
             if self.es_escalon(q) {
                 break;
             }
@@ -287,7 +337,7 @@ fn relieve(m: &mut Mapa, solo_sur: bool, azar: &mut dyn FuenteAzar) -> Result<()
     for y in t.y0..=t.y1 {
         for x in t.x0..=t.x1 {
             let i = m.i((x, y));
-            m.nivel[i] = u8::from(!m.agua[i]);
+            m.nivel[i] = u8::from(!m.agua[i] && !m.rio[i]);
         }
     }
     if sortear(azar, CHATO)? == 0 {
@@ -323,7 +373,7 @@ fn relieve(m: &mut Mapa, solo_sur: bool, azar: &mut dyn FuenteAzar) -> Result<()
                 (t.x1 - j, t.y0 + k)
             };
             let i = m.i(c);
-            if !m.agua[i] {
+            if !m.agua[i] && !m.rio[i] {
                 m.nivel[i] = if j < d3[usize::from(k)] { 3 } else { 2 };
             }
         }
@@ -432,9 +482,73 @@ fn macizo(p: &mut Plano, m: &Mapa, c: (u16, u16)) {
 
 /// Las cuatro casillas de una escalera de la calle.
 type Escalon4 = [(u16, u16); 4];
-/// Lo que deja `trazar`: el mapa, la plaza y, con `norte`, dónde la calle
-/// llega al agua.
-type Trazado = (Mapa, Zona, Option<(u16, u16)>);
+/// Lo que deja `trazar`.
+struct Trazado {
+    mapa: Mapa,
+    plaza: Zona,
+    /// La casilla de la plaza que toca el agua, en la bahía o en el río.
+    junto: Option<(u16, u16)>,
+    /// Con amarre en el río, las filas de su pasarela.
+    amarre: Vec<u16>,
+}
+
+/// Un puente del río: sus filas y sus cabeceras, al oeste y al este.
+struct Puente {
+    filas: (u16, u16),
+    oeste: (u16, u16),
+    este: (u16, u16),
+}
+
+/// Lo que se alcanza desde la entrada sin cruzar el agua.
+fn lado_oeste(m: &Mapa, entrada: (u16, u16)) -> Vec<bool> {
+    let mut oeste = vec![false; m.nivel.len()];
+    let seca = |c: (u16, u16)| {
+        let i = m.i(c);
+        !m.rio[i] && !m.agua[i]
+    };
+    if !m.tierra.contiene(entrada.0, entrada.1) || !seca(entrada) {
+        return oeste;
+    }
+    oeste[m.i(entrada)] = true;
+    let mut cola = VecDeque::from([entrada]);
+    while let Some(c) = cola.pop_front() {
+        for (dx, dy) in LADOS {
+            let (Ok(x), Ok(y)) = (
+                u16::try_from(i32::from(c.0) + dx),
+                u16::try_from(i32::from(c.1) + dy),
+            ) else {
+                continue;
+            };
+            if m.tierra.contiene(x, y) && seca((x, y)) && !oeste[m.i((x, y))] {
+                let i = m.i((x, y));
+                oeste[i] = true;
+                cola.push_back((x, y));
+            }
+        }
+    }
+    oeste
+}
+
+/// Un puente de `h` filas desde `y`: el río igual en todas, y sus cabeceras
+/// en tierra, una de cada lado y al mismo nivel.
+fn puede_ser_puente(m: &Mapa, r: &Rio, y: u16, h: u16) -> bool {
+    let (a, b) = r.filas[usize::from(y)];
+    if a == 0 {
+        return false;
+    }
+    let Some(o) = m.en_tierra(i32::from(a) - 1, i32::from(y)) else {
+        return false;
+    };
+    let nivel = m.nivel(o);
+    (y..y + h).all(|yy| {
+        let oe = m.en_tierra(i32::from(a) - 1, i32::from(yy));
+        let es = m.en_tierra(i32::from(b) + 1, i32::from(yy));
+        r.filas[usize::from(yy)] == (a, b)
+            && (a..=b).all(|x| m.rio[m.i((x, yy))])
+            && oe.is_some_and(|c| m.lado(c) == Some(true) && m.nivel(c) == nivel)
+            && es.is_some_and(|c| m.lado(c) == Some(false) && m.nivel(c) == nivel)
+    })
+}
 
 /// El relieve, la plaza y las calles. `None` si las calles no llegan a la
 /// plaza o, con `norte`, al agua.
@@ -447,11 +561,18 @@ fn trazar(
     plaza_al_agua: bool,
     norte: Option<((u16, u16), u16)>,
     agua: &dyn Fn(u16, u16) -> bool,
+    rio: Option<(&Rio, Option<u16>)>,
     solo_sur: bool,
     plaza_fija: Option<Zona>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Option<Trazado>, ErrorEncuentro> {
     let n = usize::from(ancho) * usize::from(alto);
+    let celda = |i: usize| {
+        (
+            (i % usize::from(ancho)) as u16,
+            (i / usize::from(ancho)) as u16,
+        )
+    };
     let mut m = Mapa {
         ancho,
         tierra,
@@ -462,45 +583,82 @@ fn trazar(
         escaleras: vec![],
         agua: (0..n)
             .map(|i| {
-                agua(
-                    (i % usize::from(ancho)) as u16,
-                    (i / usize::from(ancho)) as u16,
-                )
+                let (x, y) = celda(i);
+                agua(x, y)
             })
             .collect(),
+        rio: (0..n)
+            .map(|i| {
+                let (x, y) = celda(i);
+                !agua(x, y) && tierra.contiene(x, y) && rio.is_some_and(|(r, _)| r.contiene(x, y))
+            })
+            .collect(),
+        oeste: vec![],
+        puente: vec![false; n],
     };
+    m.oeste = lado_oeste(&m, entrada);
     // Con la plaza dada (frente al palacio), un solo nivel.
     if plaza_fija.is_some() {
         let t = m.tierra;
         for y in t.y0..=t.y1 {
             for x in t.x0..=t.x1 {
                 let i = m.i((x, y));
-                m.nivel[i] = u8::from(!m.agua[i]);
+                m.nivel[i] = u8::from(!m.agua[i] && !m.rio[i]);
             }
         }
     } else {
         relieve(&mut m, solo_sur, azar)?;
     }
 
-    // La plaza, pareja, en la mitad del fondo.
+    // La plaza, pareja, en la mitad del fondo; con el amarre en el río y
+    // el blanco al agua, sobre su orilla este (plan 076).
     let (pw, ph) = plaza_medidas;
     let mut plaza = None;
     let mut junto = None;
     let bahia = m.agua.iter().any(|&a| a);
+    let al_rio = rio.filter(|(_, amarre)| plaza_al_agua && amarre.is_some());
     if plaza_fija.is_some() {
         plaza = plaza_fija;
     }
     for _ in 0..if plaza_fija.is_some() { 0 } else { 40 } {
-        let px = entre(azar, ((tierra.x0 + tierra.x1) / 2 + 2, tierra.x1 - pw))?;
-        let py = if plaza_al_agua && !bahia {
-            tierra.y0
-        } else {
-            entre(azar, (tierra.y0 + 1, tierra.y1 - ph))?
+        let (px, py) = match al_rio {
+            Some((r, _)) => {
+                let py = entre(azar, (tierra.y0 + 1, tierra.y1 - ph))?;
+                let px = (py..py + ph)
+                    .map(|y| r.filas[usize::from(y)].1)
+                    .max()
+                    .unwrap_or(0)
+                    + 1;
+                if px + pw > tierra.x1 + 1 {
+                    continue;
+                }
+                (px, py)
+            }
+            None => {
+                let px = entre(azar, ((tierra.x0 + tierra.x1) / 2 + 2, tierra.x1 - pw))?;
+                let py = if plaza_al_agua && !bahia {
+                    tierra.y0
+                } else {
+                    entre(azar, (tierra.y0 + 1, tierra.y1 - ph))?
+                };
+                (px, py)
+            }
         };
         let z = Zona::nueva(px, py, px + pw - 1, py + ph - 1);
+        // Entre el río y la plaza, lo que queda de la orilla es calle.
+        let hueco: Vec<(u16, u16)> = match al_rio {
+            Some((r, _)) => (py..py + ph)
+                .flat_map(|y| (r.filas[usize::from(y)].1 + 1..px).map(move |x| (x, y)))
+                .collect(),
+            None => vec![],
+        };
         let nivel = m.nivel((px, py));
-        let pareja =
-            nivel != 0 && (z.x0..=z.x1).all(|x| (z.y0..=z.y1).all(|y| m.nivel((x, y)) == nivel));
+        let del_lado = |c: (u16, u16)| rio.is_none() || m.lado(c) == Some(false);
+        let pareja = nivel != 0
+            && (z.x0..=z.x1)
+                .flat_map(|x| (z.y0..=z.y1).map(move |y| (x, y)))
+                .chain(hueco.iter().copied())
+                .all(|c| m.nivel(c) == nivel && del_lado(c));
         // En la bahía, la plaza al agua tiene una casilla que la toca.
         let orilla = (z.x0..=z.x1)
             .flat_map(|x| (z.y0..=z.y1).map(move |y| (x, y)))
@@ -513,10 +671,25 @@ fn trazar(
                         && m.agua.get(m.i((qx as u16, qy as u16))) == Some(&true)
                 })
             });
-        let al_agua = !plaza_al_agua || (if bahia { orilla.is_some() } else { nivel == 1 });
+        let al_agua = !plaza_al_agua
+            || (if bahia && al_rio.is_none() {
+                orilla.is_some()
+            } else {
+                nivel == 1
+            });
         if pareja && al_agua {
             plaza = Some(z);
-            junto = orilla.filter(|_| plaza_al_agua && bahia);
+            junto = match al_rio {
+                Some((r, _)) => (py..py + ph)
+                    .filter(|&y| r.filas[usize::from(y)].1 + 1 == px)
+                    .min_by_key(|&y| y.abs_diff(py + ph / 2))
+                    .map(|y| (px, y)),
+                None => orilla.filter(|_| plaza_al_agua && bahia),
+            };
+            for c in hueco {
+                let i = m.i(c);
+                m.calle[i] = true;
+            }
             break;
         }
     }
@@ -530,9 +703,96 @@ fn trazar(
         }
     }
 
-    // Las calles: la troncal de la entrada a la plaza, un segundo acceso a
-    // la plaza, la que baja al agua, las que van a los bordes y los
-    // callejones.
+    // Los puentes, primero: las calles van hasta ellos (plan 076). Con la
+    // plaza sobre el río, no caen junto a ella, que es del amarre.
+    let mut puentes: Vec<Puente> = vec![];
+    if let Some((r, _)) = rio {
+        let veda = al_rio.map(|_| (plaza.y0.saturating_sub(1), plaza.y1 + 1));
+        for _ in 0..entre(azar, PUENTES)? {
+            let h = entre(azar, ANCHO_PUENTE)?;
+            let posibles: Vec<u16> = (tierra.y0 + 2..tierra.y1.saturating_sub(h))
+                .filter(|&y| {
+                    let (y0, y1) = (y, y + h - 1);
+                    puede_ser_puente(&m, r, y, h)
+                        && puentes
+                            .iter()
+                            .all(|q| y1 + 3 < q.filas.0 || y0 > q.filas.1 + 3)
+                        && veda.is_none_or(|(a, b)| y1 < a || y0 > b)
+                })
+                .collect();
+            if posibles.is_empty() {
+                continue;
+            }
+            let y = posibles[sortear(azar, posibles.len())?];
+            let (a, b) = r.filas[usize::from(y)];
+            let nivel = m.nivel((a - 1, y));
+            for yy in y..y + h {
+                for x in a - 1..=b + 1 {
+                    let i = m.i((x, yy));
+                    m.calle[i] = true;
+                    if (a..=b).contains(&x) {
+                        m.nivel[i] = nivel;
+                        m.puente[i] = true;
+                    }
+                }
+            }
+            puentes.push(Puente {
+                filas: (y, y + h - 1),
+                oeste: (a - 1, y),
+                este: (b + 1, y),
+            });
+        }
+        if puentes.is_empty() {
+            return Ok(None);
+        }
+    }
+    let cerca_de_puente = |y: u16, d: u16| {
+        puentes
+            .iter()
+            .any(|q| y + d >= q.filas.0 && y <= q.filas.1 + d)
+    };
+
+    // Con amarre en el río: la calle que baja a él, o la plaza que lo toca,
+    // y las filas de su pasarela.
+    let mut norte = norte;
+    let mut amarre = vec![];
+    if let Some((r, Some(ancho_calle))) = rio {
+        let fila = match junto.filter(|_| al_rio.is_some()) {
+            Some(j) => j.1,
+            None => {
+                let posibles: Vec<u16> = (tierra.y0 + 5..tierra.y1.saturating_sub(4))
+                    .filter(|&y| {
+                        let c = (r.filas[usize::from(y)].1 + 1, y);
+                        tierra.contiene(c.0, c.1)
+                            && m.nivel(c) == 1
+                            && m.lado(c) == Some(false)
+                            && !cerca_de_puente(y, 3)
+                    })
+                    .collect();
+                if posibles.is_empty() {
+                    return Ok(None);
+                }
+                let y = posibles[sortear(azar, posibles.len())?];
+                norte = Some(((r.filas[usize::from(y)].1 + 1, y), ancho_calle));
+                y
+            }
+        };
+        let libre = |y: u16| y > tierra.y0 && y < tierra.y1 && !cerca_de_puente(y, 1);
+        if libre(fila) {
+            let (mut y0, mut y1) = (fila, fila);
+            while y0 + AMARRE > fila && libre(y0 - 1) {
+                y0 -= 1;
+            }
+            while y1 < fila + AMARRE && libre(y1 + 1) {
+                y1 += 1;
+            }
+            amarre = (y0..=y1).collect();
+        }
+    }
+
+    // Las calles: la troncal de la entrada a la plaza (con río, por un
+    // puente), las de los otros puentes, un segundo acceso a la plaza, la
+    // que baja al agua, las que van a los bordes y los callejones.
     for y in entrada.1.saturating_sub(1)..=entrada.1 + 1 {
         for x in 0..2 {
             if tierra.contiene(x, y) {
@@ -542,26 +802,56 @@ fn trazar(
         }
     }
     let medio_plaza = (plaza.y0 + plaza.y1) / 2;
-    let troncal = m.caminar(entrada, (plaza.x0, medio_plaza), 2, false, azar)?;
+    let a_la_plaza = (plaza.x0, medio_plaza);
+    let (troncal_oeste, troncal_este) = if puentes.is_empty() {
+        let t = m.caminar(entrada, a_la_plaza, 2, false, true, azar)?;
+        (t.clone(), t)
+    } else {
+        let k = sortear(azar, puentes.len())?;
+        let oeste = m.caminar(entrada, puentes[k].oeste, 2, false, true, azar)?;
+        let este = m.caminar(puentes[k].este, a_la_plaza, 2, false, true, azar)?;
+        // De cada cabecera de los otros puentes, una calle hasta la calle
+        // más cercana de su lado.
+        for (j, q) in puentes.iter().enumerate() {
+            if j == k {
+                continue;
+            }
+            for (cabecera, al_oeste) in [(q.oeste, true), (q.este, false)] {
+                let cerca = (0..m.calle.len())
+                    .filter(|&i| m.calle[i])
+                    .map(celda)
+                    .filter(|&c| {
+                        m.lado(c) == Some(al_oeste)
+                            && c.0.abs_diff(cabecera.0) + c.1.abs_diff(cabecera.1) >= 3
+                    })
+                    .min_by_key(|&c| c.0.abs_diff(cabecera.0) + c.1.abs_diff(cabecera.1));
+                if let Some(hacia) = cerca {
+                    let ancho = entre(azar, (1, 2))?;
+                    m.caminar(cabecera, hacia, ancho, true, true, azar)?;
+                }
+            }
+        }
+        (oeste, este)
+    };
     let otra_punta = if plaza.y0 - tierra.y0 > tierra.y1 - plaza.y1 {
         ((plaza.x0 + plaza.x1) / 2, plaza.y0 - 1)
     } else {
         ((plaza.x0 + plaza.x1) / 2, (plaza.y1 + 1).min(tierra.y1))
     };
-    let desde = troncal[sortear(azar, troncal.len().div_ceil(2))?];
-    m.caminar(desde, otra_punta, 2, false, azar)?;
+    let desde = troncal_este[sortear(azar, troncal_este.len().div_ceil(2))?];
+    m.caminar(desde, otra_punta, 2, false, true, azar)?;
     if let Some((inicio, ancho)) = norte {
-        let hacia = troncal[sortear(azar, troncal.len())?];
-        m.caminar(inicio, hacia, ancho, true, azar)?;
+        let lado = if m.lado(inicio) == Some(false) {
+            &troncal_este
+        } else {
+            &troncal_oeste
+        };
+        let hacia = lado[sortear(azar, lado.len())?];
+        m.caminar(inicio, hacia, ancho, true, true, azar)?;
     }
     let calles: Vec<(u16, u16)> = (0..m.calle.len())
         .filter(|&i| m.calle[i])
-        .map(|i| {
-            (
-                (i % usize::from(m.ancho)) as u16,
-                (i / usize::from(m.ancho)) as u16,
-            )
-        })
+        .map(celda)
         .collect();
     for _ in 0..entre(azar, CALLES)? {
         let desde = calles[sortear(azar, calles.len())?];
@@ -570,7 +860,7 @@ fn trazar(
             1 => (tierra.x1, entre(azar, (tierra.y0, tierra.y1))?),
             _ => (entre(azar, (tierra.x0, tierra.x1))?, tierra.y0),
         };
-        m.caminar(desde, hacia, 2, true, azar)?;
+        m.caminar(desde, hacia, 2, true, false, azar)?;
     }
     for _ in 0..entre(azar, CALLEJONES)? {
         let desde = calles[sortear(azar, calles.len())?];
@@ -578,10 +868,11 @@ fn trazar(
             entre(azar, (tierra.x0, tierra.x1))?,
             entre(azar, (tierra.y0, tierra.y1))?,
         );
-        m.caminar(desde, hacia, 1, true, azar)?;
+        m.caminar(desde, hacia, 1, true, false, azar)?;
     }
 
-    // Lo que no se alcanza desde la entrada vuelve a ser tierra para casas.
+    // Lo que no se alcanza desde la entrada vuelve a ser tierra para casas;
+    // un puente que no se alcanza vuelve a ser río.
     let alcanzables = m.alcanzables(entrada);
     if !alcanzables.contains(&(plaza.x0, plaza.y0)) {
         return Ok(None);
@@ -590,13 +881,14 @@ fn trazar(
         return Ok(None);
     }
     for i in 0..m.calle.len() {
-        let c = (
-            (i % usize::from(m.ancho)) as u16,
-            (i / usize::from(m.ancho)) as u16,
-        );
+        let c = celda(i);
         if m.calle[i] && !alcanzables.contains(&c) {
             m.calle[i] = false;
             m.escalon[i] = false;
+            if m.puente[i] {
+                m.puente[i] = false;
+                m.nivel[i] = 0;
+            }
         }
     }
     let escaleras: Vec<_> = m
@@ -607,14 +899,21 @@ fn trazar(
         .collect();
     m.escaleras = escaleras;
 
-    Ok(Some((m, plaza, junto)))
+    Ok(Some(Trazado {
+        mapa: m,
+        plaza,
+        junto,
+        amarre,
+    }))
 }
 
 /// Levanta el barrio viejo en `tierra` (ya es suelo del nivel del plano).
 /// La entrada está en `entrada`, en el borde oeste. Con `norte`, una calle
 /// de ese ancho sale de esa casilla de la orilla. `agua` marca la bahía,
 /// que no es tierra. Con `plaza_al_agua`, la
-/// plaza toca el borde norte. Con `solo_sur`, las mesetas van al sur: el
+/// plaza toca el borde norte. Con `rio`, el río cruza la tierra y se pasa
+/// por puentes; si sus barcos amarran en él, con el ancho de la calle que
+/// baja al amarre (plan 076). Con `solo_sur`, las mesetas van al sur: el
 /// este es agua.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn levantar(
@@ -625,6 +924,7 @@ pub(crate) fn levantar(
     plaza_al_agua: bool,
     norte: Option<((u16, u16), u16)>,
     agua: &dyn Fn(u16, u16) -> bool,
+    rio: Option<(&Rio, Option<u16>)>,
     solo_sur: bool,
     plaza_fija: Option<Zona>,
     azar: &mut dyn FuenteAzar,
@@ -640,6 +940,7 @@ pub(crate) fn levantar(
             plaza_al_agua,
             norte,
             agua,
+            rio,
             solo_sur,
             plaza_fija,
             azar,
@@ -648,16 +949,31 @@ pub(crate) fn levantar(
             break;
         }
     }
-    let (mut m, plaza, junto_al_agua) =
-        trazado.ok_or("el barrio viejo no llega a la plaza o al agua")?;
+    let Trazado {
+        mapa: mut m,
+        plaza,
+        junto: junto_al_agua,
+        amarre: amarre_en_rio,
+    } = trazado.ok_or("el barrio viejo no llega a la plaza o al agua")?;
 
     // El terreno de cada nivel.
     for y in tierra.y0..=tierra.y1 {
         for x in tierra.x0..=tierra.x1 {
-            if m.nivel((x, y)) == 0 {
+            let nivel = m.nivel((x, y));
+            if nivel == 0 {
                 continue;
             }
-            let l = m.losa(m.nivel((x, y)));
+            let l = m.losa(nivel);
+            if m.puente[m.i((x, y))] {
+                // El tablero sobre el agua; bajo el de abajo, pilotes; el de
+                // una meseta cruza alto el barranco.
+                if nivel == 1 {
+                    tabla(p, x, y);
+                } else {
+                    p.poner(m.en((x, y), l), Celda::Suelo);
+                }
+                continue;
+            }
             p.rellenar_sobre(Zona::casilla(x, y), Celda::Suelo, l);
         }
     }
@@ -762,6 +1078,12 @@ pub(crate) fn levantar(
     // escalera.
     let mut ocupadas: BTreeSet<(u16, u16)> = casas.iter().flat_map(|c| c.delante.clone()).collect();
     ocupadas.extend(m.escaleras.iter().flatten().copied());
+    ocupadas.extend((0..m.puente.len()).filter(|&i| m.puente[i]).map(|i| {
+        (
+            (i % usize::from(m.ancho)) as u16,
+            (i / usize::from(m.ancho)) as u16,
+        )
+    }));
     for c in &casas {
         terraza(p, &m, c, &mut ocupadas, &mut pendientes, azar)?;
     }
@@ -783,6 +1105,7 @@ pub(crate) fn levantar(
         plaza,
         z_plaza: m.pie((plaza.x0, plaza.y0)),
         junto_al_agua,
+        amarre_en_rio,
         pendientes,
     })
 }

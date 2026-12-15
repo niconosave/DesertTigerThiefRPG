@@ -18,6 +18,7 @@ pub(crate) mod pantano;
 #[cfg(test)]
 pub(crate) mod prueba;
 pub(crate) mod ribera;
+pub(crate) mod rio;
 pub(crate) mod viejo;
 
 use super::super::*;

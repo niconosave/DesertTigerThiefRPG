@@ -16,8 +16,9 @@ razón](../completados/2026-12-14-77-gente-en-la-calle-y-vigilar-con-razon.md)
 día](../completados/2026-12-15-80-hora-del-dia.md) (PLAN-2026-080) también. Siguen, en el orden que
 eligió el usuario: los [criminales por
 lugar](../completados/2026-12-15-79-criminales-por-lugar.md) (PLAN-2026-079),
-ya terminado, y el río en la ciudad
-(PLAN-2026-076), que todavía no tiene su plan escrito.
+ya terminado, y el [río en la
+ciudad](../completados/2026-12-15-76-rio-en-la-ciudad.md) (PLAN-2026-076),
+también terminado.
 
 ## Combate con comportamientos, mapa de peligro y temple
 

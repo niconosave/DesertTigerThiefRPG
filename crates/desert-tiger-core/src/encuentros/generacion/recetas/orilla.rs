@@ -485,7 +485,7 @@ pub(crate) fn levantar_pareja(
 
 /// Una tabla de madera al nivel de la orilla, sobre el agua, con un pilote
 /// debajo cada dos casillas.
-fn tabla(p: &mut Plano, x: u16, y: u16) {
+pub(crate) fn tabla(p: &mut Plano, x: u16, y: u16) {
     let nivel = p.nivel;
     p.poner(Posicion { x, y, z: nivel }, Celda::Suelo);
     if (x + y).is_multiple_of(2) {

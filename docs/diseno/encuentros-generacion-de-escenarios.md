@@ -935,7 +935,7 @@ valiendo hasta que se implemente. Las medidas están en el contrato 15, 4.5.
   tiene que pasar en el puerto, la semilla lo lleva al barrio viejo, donde
   está el puerto. El barrio nuevo nunca tiene el puerto de los mercaderes.
 
-**Río en la ciudad (pendiente, PLAN-2026-076).** Pedido por el usuario el
+**Río en la ciudad (PLAN-2026-076, implementado).** Pedido por el usuario el
 2026-12-14, mientras se hacía la ciudad con relieve.
 
 - **El río cruza el barrio.** En un lugar `fluvial`, el río no corre por un
@@ -955,6 +955,35 @@ valiendo hasta que se implemente. Las medidas están en el contrato 15, 4.5.
 - **Relieve.** El río corre por lo más bajo: no atraviesa una meseta, o la
   corta en un barranco.
 - Sobre esto va después el **gran puerto de río** (Esh Kadur, Ur Eshan).
+
+**Propuesta del plan 076, aprobada por el usuario (2026-12-15).** El detalle
+está en el [plan](../planes/completados/2026-12-15-76-rio-en-la-ciudad.md).
+
+- **Solo en las calles,** barrio viejo y nuevo. El palacio, el gran puerto y
+  el fuerte no cambian.
+- **El río cruza de sur a norte, entre la entrada y la plaza:** para llegar
+  al blanco hay que pasar por un puente. Es hondo; mide de 3 a 4 casillas, y
+  de 5 a 7 si es `caudaloso` o si tiene amarre sin mar.
+- **Sin mar,** entra por un borde y sale por el otro, y ya no hay agua en el
+  borde norte. **Con mar,** el mar sigue al norte con su orilla, y el río
+  desemboca en él (en la bahía, si la orilla es una bahía).
+- **Barrio viejo:**
+  - el río zigzaguea;
+  - 2 o 3 puentes angostos, que se ponen primero, y las calles van hasta
+    ellos;
+  - las casas llegan hasta el agua;
+  - si el río cruza una meseta, la corta en un barranco, y el puente que
+    lo cruza es alto.
+- **Barrio nuevo:**
+  - el río toma el lugar de una calle de norte a sur y corre derecho, entre
+    paseos de piedra;
+  - cada calle de este a oeste lo cruza por un puente ancho y recto;
+  - con río, no hay barranca.
+- **Amarre sin mar:** pasarela de tablas o malecón de piedra a lo largo de
+  la orilla, con barcos de costado. Con mar, el amarre sigue en la costa y
+  la boca del río se cruza por un puente.
+- **La gente del mar** espera junto al río si no hay mar. Los puentes se
+  ven como las tablas del muelle hasta que haya materiales de piso.
 
 - **El gran puerto** (PLAN-2026-071) tiene su propio escenario, como el
   palacio. Pegados a él hay edificios de aduana, depósitos para grandes

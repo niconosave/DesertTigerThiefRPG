@@ -1984,6 +1984,49 @@ pub(crate) enum Uso { Casa, Calle, Plaza, Muelle, Malecon, Astillero, Salon, Ofi
 - Las casas sin jardín del barrio nuevo tienen un espacio `patio trasero`
   (antes `patio`, que confundía al patio del palacio).
 
+### 4.15 quater Río en la ciudad (plan 076)
+
+Diseño: «Río en la ciudad», con la propuesta aprobada por el usuario el
+2026-12-15. Módulo `recetas/rio.rs`.
+
+- **Dónde.** Solo en las calles de un lugar `fluvial`. El mar (`costero`)
+  va al norte con su orilla; sin mar no hay agua en el norte (`y0 = 0`).
+  El palacio, el gran puerto y el fuerte siguen con su agua en el borde.
+- **Ancho.** 3 a 4; 5 a 7 si es `caudaloso` o si tiene amarre y no hay mar.
+  El tablero suma `w + 2` columnas en el barrio viejo y `w + 1` en el nuevo.
+- **Agua.** `Agua::Rio(Norte)` con mar; si no, `Norte` o `Sur` al azar.
+  Hundida como el mar (`inundar(nivel - 2, 2)`), salvo donde ya hay mar.
+- **Barrio viejo.** `rio::zigzag`: tramos de 3 a 6 filas, se corre 1 o 2
+  columnas, ancho `w` o `w + 1`; borde oeste entre `ancho/4` y
+  `ancho/2 - w - 4`; en la bahía, justo al este de su borde oeste, y corre
+  derecho hasta ella. `viejo::levantar` recibe `rio: Option<(&Rio,
+  Option<u16>)>` (el ancho de la calle al amarre, si los barcos amarran en
+  el río):
+  - el río no es tierra (nivel 0): corta las mesetas en un barranco;
+  - de 2 a 3 puentes de 1 o 2 filas, donde el río es igual en sus filas y
+    las dos cabeceras están al mismo nivel; el tablero es `tabla` (con
+    pilotes) en el nivel 1, o una losa alta sobre el barranco;
+  - la troncal va de la entrada a un puente y de él a la plaza; de las
+    cabeceras de los otros puentes sale una calle a la calle más cercana;
+    estas calles doblan contra el río; las demás se cortan en la orilla;
+  - un puente que no se alcanza vuelve a ser río;
+  - con amarre en el río y el blanco al agua, la plaza toca la orilla este
+    y el umbral de la plaza pasa al oeste del río; si no, una calle baja a
+    la orilla. `rio::amarrar_viejo`: pasarela de tablas y, con puerto, un
+    malecón de piedra de 2 con grúa en la mitad del norte; barcos de
+    costado de 2 × 4.
+- **Barrio nuevo.** El río toma la calle de norte a sur del medio,
+  ensanchada a `w + 4` (paseos de 1 a 3 con el corrimiento); un puente en
+  cada franja de calle; sin barranca; sin árboles, faroles ni cordón en el
+  río. Con el blanco al agua y sin mar, la plaza va en la manzana pegada al
+  paseo este, el lugar de honor en el paseo y el umbral en la orilla.
+  `rio::amarrar_nuevo`: muelle chico (1 de 3) o barcos de costado.
+- **Con mar.** El río cruza la orilla hasta el mar; la pasarela de la
+  costa cruza la boca; los espigones, salidas, casas sobre pilotes,
+  amarradero y varadero quedan lejos de sus columnas.
+- **Menú de desarrollo.** El agua forzada pone y saca `costero`, `fluvial`,
+  `puerto` y `muelle`; siete escenarios nuevos con río.
+
 ### 4.16 Gente en la calle y vigilar con razón (plan 077)
 
 Diseño: 3.5 ter y 3.5 quater, con sus propuestas, aprobadas por el
