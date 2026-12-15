@@ -1466,6 +1466,61 @@ impl Encuentro {
             .collect()
     }
 
+    /// Los actos del grupo en este pulso, con dónde se ven y su autor: un
+    /// golpe entre bandos, una herida, un robo, una liberación (contrato 15,
+    /// 4.16 y 4.18).
+    pub(super) fn actos(&self) -> Vec<(Posicion, IdFicha)> {
+        let aliado = |e: &Encuentro, id: IdFicha| e.ficha(id).is_some_and(|f| f.aliado);
+        let pos = |e: &Encuentro, id: IdFicha| e.ficha(id).map(|f| f.posicion);
+        self.sucesos
+            .iter()
+            .flat_map(|s| -> Vec<(Option<Posicion>, IdFicha)> {
+                match *s {
+                    Suceso::Golpe {
+                        atacante, blanco, ..
+                    } if aliado(self, atacante) != aliado(self, blanco) => {
+                        let autor = if aliado(self, atacante) {
+                            atacante
+                        } else {
+                            blanco
+                        };
+                        vec![(pos(self, atacante), autor), (pos(self, blanco), autor)]
+                    }
+                    Suceso::Herida { atacante, blanco } => vec![(pos(self, blanco), atacante)],
+                    Suceso::ObjetoRecogido { por } if aliado(self, por) => {
+                        vec![(pos(self, por), por)]
+                    }
+                    Suceso::Liberado { ficha, por } => vec![(pos(self, ficha), por)],
+                    _ => vec![],
+                }
+            })
+            .filter_map(|(p, autor)| p.map(|p| (p, autor)))
+            .collect()
+    }
+
+    /// Quien busca al grupo por lo que hizo acá (contrato 15, 4.18): quien
+    /// gobierna el lugar, si hubo un acto, queda un testigo vivo que no es
+    /// del grupo y el gobernante no murió en el encuentro.
+    pub fn quien_los_busca(&self) -> Option<IdActor> {
+        let g = self.gobernante?;
+        let testigo = self
+            .enterados
+            .iter()
+            .filter_map(|id| self.ficha(*id))
+            .any(|f| !f.aliado && !f.muerto());
+        let murio = self
+            .fichas
+            .iter()
+            .any(|f| f.actor() == Some(g) && f.muerto());
+        (self.hubo_acto && testigo && !murio).then_some(g)
+    }
+
+    /// Para las pruebas: quién gobierna el lugar.
+    #[cfg(test)]
+    pub(crate) fn fijar_gobernante(&mut self, g: Option<IdActor>) {
+        self.gobernante = g;
+    }
+
     /// Al final del pulso: los guardias que no saben del grupo avanzan en su
     /// rutina, oyen los ruidos del grupo y miran; ver a un intruso o recibir
     /// un golpe los entera. Los que ya sabían gritan, y quien los oye se
@@ -1536,34 +1591,8 @@ impl Encuentro {
                 gritan.push(guardia);
             }
         }
-        // Ver un acto entera a cualquiera (contrato 15, 4.16): un golpe entre
-        // bandos, una herida, un robo, una liberación.
-        let pos = |e: &Encuentro, id: IdFicha| e.ficha(id).map(|f| f.posicion);
-        let actos: Vec<(Posicion, IdFicha)> = self
-            .sucesos
-            .iter()
-            .flat_map(|s| -> Vec<(Option<Posicion>, IdFicha)> {
-                match *s {
-                    Suceso::Golpe {
-                        atacante, blanco, ..
-                    } if aliado(self, atacante) != aliado(self, blanco) => {
-                        let autor = if aliado(self, atacante) {
-                            atacante
-                        } else {
-                            blanco
-                        };
-                        vec![(pos(self, atacante), autor), (pos(self, blanco), autor)]
-                    }
-                    Suceso::Herida { atacante, blanco } => vec![(pos(self, blanco), atacante)],
-                    Suceso::ObjetoRecogido { por } if aliado(self, por) => {
-                        vec![(pos(self, por), por)]
-                    }
-                    Suceso::Liberado { ficha, por } => vec![(pos(self, ficha), por)],
-                    _ => vec![],
-                }
-            })
-            .filter_map(|(p, autor)| p.map(|p| (p, autor)))
-            .collect();
+        // Ver un acto entera a cualquiera (contrato 15, 4.16).
+        let actos = self.actos();
         for id in &ids {
             let Some(g) = self
                 .ficha(*id)
@@ -1823,6 +1852,31 @@ pub(super) mod pruebas {
                 .any(|q| distancia(*q, inicio) < distancia(punta, inicio) / 2),
             "{recorrido:?}"
         );
+    }
+
+    #[test]
+    fn un_golpe_con_testigo_vivo_hace_buscar_al_grupo() {
+        let mut e = robo_palacio(1, 2, 0);
+        let g = actor(50);
+        e.fijar_gobernante(Some(g));
+        assert_eq!(e.quien_los_busca(), None);
+        let blanco = guardia(&e, 1);
+        e.sucesos.push(Suceso::Golpe {
+            atacante: e.fichas[0].id,
+            blanco,
+            acierto: true,
+            reaccion: false,
+        });
+        e.hubo_acto |= !e.actos().is_empty();
+        e.vigilar(&mut Semilla(0)).unwrap();
+        assert_eq!(e.quien_los_busca(), Some(g));
+        // Si mueren todos los que se enteraron, nadie lo sabe.
+        let enterados: Vec<_> = e.enterados.iter().copied().collect();
+        for id in enterados {
+            let i = e.indice_de(id).unwrap();
+            e.fichas[i].golpes = 3;
+        }
+        assert_eq!(e.quien_los_busca(), None);
     }
 
     #[test]

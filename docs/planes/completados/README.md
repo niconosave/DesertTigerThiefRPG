@@ -27,6 +27,7 @@ implementación cambia una decisión o un contrato.
 | 2026-12-14 | [PLAN-2026-072](./2026-12-13-72-fuerte.md) | Fuerte en los lugares con `fortaleza`: muralla con camino de ronda y torres, puerta con pasillo, poterna, barracas, cocina, armería y establo, y una ciudadela defendible con antetorre, galería de tiro, torres de flanqueo y torre del homenaje con escalera escondida. La IA del grupo ya busca subiendo escaleras. |
 | 2026-12-14 | [PLAN-2026-073](./2026-12-14-73-adornos.md) | Adornos: muebles, plantas, ventanas, fogatas y puertas según su pared, con catálogo en `adornos.ron` y dibujos de varias filas del editor (mástil con vela, puertas). |
 | 2026-12-15 | [PLAN-2026-077](./2026-12-14-77-gente-en-la-calle-y-vigilar-con-razon.md) | Gente en la calle y vigilar con razón: gente con oficio, guardia de la ciudad de a dos, trabajadores del gran puerto, soldados fuera de guardia en el fuerte, y alarma solo con razón (desconfianza o lugar privado). |
+| 2026-12-15 | [PLAN-2026-079](./2026-12-15-79-criminales-por-lugar.md) | Criminales por lugar: un crimen visto vuelve al grupo enemigo de quien gobierna el lugar. |
 | 2026-12-15 | [PLAN-2026-080](./2026-12-15-80-hora-del-dia.md) | La hora del día: quiénes están y quiénes duermen por franja, dormir en camas, turnos de guardia, la franja en el combate y cuartos de dormir en el palacio. |
 
 ## Eventos narrativos

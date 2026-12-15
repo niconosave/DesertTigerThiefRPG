@@ -85,6 +85,8 @@ pub(super) struct AtaqueActivo {
     rescate_confirmado: bool,
     botin_confirmado: bool,
     consecuencias_cierre_confirmadas: bool,
+    /// Quien pasó a buscar al grupo por un crimen visto (contrato 15, 4.18).
+    buscados_por: Option<IdActor>,
     pub(super) motor: Encuentro,
     azar: ChaCha12Rng,
     pendiente: Option<VistaEncuentro>,
@@ -470,6 +472,13 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
     } else {
         texto
     };
+    let texto = match a.buscados_por.filter(|_| finalizado) {
+        Some(g) => format!(
+            "{texto} Hubo testigos: desde ahora, {} los tiene por enemigos.",
+            nombre_de(c, Identidad::Actor(g))
+        ),
+        None => texto,
+    };
     let decision = if a.pendiente.is_none() {
         decision_visible(m, &nombre)
     } else {
@@ -848,6 +857,7 @@ impl Partida {
             rescate_confirmado: false,
             botin_confirmado: false,
             consecuencias_cierre_confirmadas: false,
+            buscados_por: None,
             id: self.ordinal,
             motor,
             azar,
@@ -1166,6 +1176,40 @@ impl Partida {
                         actor,
                         lugar: nuevo.motor.lugar,
                     });
+                }
+            }
+            // Un crimen visto: el grupo pasa a ser enemigo de quien gobierna
+            // (contrato 15, 4.18). El rescatado no entró con el grupo.
+            if let Some(g) = nuevo.motor.quien_los_busca() {
+                let rescatado = nuevo
+                    .motor
+                    .rescate
+                    .then(|| nuevo.motor.objetivo_actor())
+                    .flatten();
+                let enemigos = |a: IdActor| {
+                    self.mundo
+                        .relaciones_de(ExtremoRelacion::Actor(a))
+                        .unwrap_or_default()
+                        .iter()
+                        .filter_map(|id| self.mundo.relacion(*id))
+                        .any(|r| {
+                            r.tipo() == TipoRelacion::EnemigoDe
+                                && (r.origen() == ExtremoRelacion::Actor(g)
+                                    || r.destino() == ExtremoRelacion::Actor(g))
+                        })
+                };
+                for f in nuevo
+                    .motor
+                    .fichas
+                    .iter()
+                    .filter(|f| f.aliado && !f.muerto())
+                {
+                    let Some(actor) = f.actor() else { continue };
+                    if Some(actor) == rescatado || actor == g || enemigos(actor) {
+                        continue;
+                    }
+                    operaciones.push(OperacionMundo::RegistrarEnemistad { actor, enemigo: g });
+                    nuevo.buscados_por = Some(g);
                 }
             }
             nuevo.consecuencias_cierre_confirmadas = true;

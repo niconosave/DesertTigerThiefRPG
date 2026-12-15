@@ -850,6 +850,9 @@ pub struct Encuentro {
     vigilancia_alguna_vez: BTreeSet<Posicion>,
     /// Puertas cerradas que, al abrirlas, oiría alguno de esos guardias.
     puertas_oidas: BTreeSet<IdElementoLocal>,
+    /// Hubo un acto del grupo: un golpe o una herida entre bandos, un robo
+    /// o una liberación (contrato 15, 4.18).
+    hubo_acto: bool,
     /// Rivales que cada ficha veía al cierre del último pulso; `None` antes
     /// del primero. Ver `ubicacion`.
     vistas: Option<BTreeMap<IdFicha, BTreeSet<IdFicha>>>,
@@ -1733,6 +1736,7 @@ impl Encuentro {
             }
         }
         self.asomarse();
+        self.hubo_acto |= !self.actos().is_empty();
         self.vigilar(azar)?;
         self.actualizar_ubicacion();
         self.recordar_terreno();

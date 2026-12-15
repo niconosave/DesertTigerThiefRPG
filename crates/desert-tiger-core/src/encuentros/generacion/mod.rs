@@ -687,6 +687,7 @@ impl Encuentro {
             vigilancia_siempre: BTreeSet::new(),
             vigilancia_alguna_vez: BTreeSet::new(),
             puertas_oidas: BTreeSet::new(),
+            hubo_acto: false,
         }
     }
 

@@ -466,7 +466,8 @@ no le hace pensar que lo vienen a atacar.
      `EnemigoDe` quien `Gobierna` el lugar, o un lugar que lo abarca, como
      un reino. Lo reconoce la gente del gobernante, y también la guardia de
      la ciudad si existe.
-  4. **Es un criminal buscado en el lugar.** Cuando exista (PLAN-2026-079).
+  4. **Es un criminal buscado en el lugar.** No es una razón aparte: ser buscado es ser enemigo de quien gobierna, la razón 3
+     (3.5 sexies, PLAN-2026-079).
 - **Los actos siempre alarman.** Sin razón previa, lo que alarma es lo que
   el grupo hace: un golpe, alguien que cae, un robo, abrir el encierro de
   un prisionero. Se entera quien lo ve o quien oye el grito de alguien que
@@ -485,7 +486,7 @@ no le hace pensar que lo vienen a atacar.
 - **Más adelante:**
   - **Criminales por lugar** (PLAN-2026-079). En la antigüedad ser criminal
     no es algo universal: quien comete un crimen en una ciudad, y lo ven,
-    pasa a ser buscado ahí, no en todas partes. De ahí sale la razón 4.
+    pasa a ser buscado ahí, no en todas partes. Ver 3.5 sexies.
   - **Disfraces y apariencias.** Un actor disfrazado, o que aparenta ser
     otro, no da las razones 2 a 4, y hasta podría entrar donde no debería:
     por ejemplo, pasar por trabajador del gran puerto. Hasta entonces, el
@@ -583,6 +584,38 @@ y, al implementarse, en el contrato 15, 4.17.
 - **Los actores con nombre** siguen como hoy, siempre despiertos.
 - **Primero que funcione.** No se deja afuera nada por la lentitud: eso se
   revisa después (usuario, 2026-12-15).
+
+### 3.5 sexies Criminales por lugar (PLAN-2026-079)
+
+Pedido por el usuario el 2026-12-14. En una época antigua, ser criminal no
+es universal: quien comete un crimen en un lugar, y lo ven, pasa a ser
+buscado en ese lugar, no en todas partes.
+
+Es una versión simple, para tirar (usuario, 2026-12-15). Más adelante habrá
+moralidades distintas según las culturas, y reinos y otras organizaciones
+políticas más complejas, y esto se rehará. Hoy lo único que hay para
+trabajar es la enemistad con quien gobierna un lugar.
+
+**Propuesta del plan 079, aprobada por el usuario (2026-12-15).** El
+detalle está en el [plan](../planes/completados/2026-12-15-79-criminales-por-lugar.md).
+
+- **Ser buscado es ser enemigo de quien gobierna.** No hay una razón 4
+  aparte: el crimen lleva a la razón 3.
+- **Crimen:** cualquiera de los actos que ya alarman (un golpe, una herida,
+  un robo, una liberación), contra quien sea.
+- **Testigo:** alguien que no es del grupo, se enteró del grupo durante el
+  encuentro y terminó vivo. Si nadie se enteró, o murieron todos los que se
+  enteraron, el crimen no se sabe.
+- **Quién busca:** quien gobierna el lugar, o el lugar más cercano que lo
+  abarca. Si nadie gobierna, o si quien gobierna muere en ese mismo
+  encuentro, nadie busca al grupo.
+- **Al cerrar el encuentro:** si hubo un crimen y queda un testigo, cada
+  integrante del grupo que sigue vivo pasa a ser `EnemigoDe` quien gobierna.
+  El texto de cierre lo dice, y se ve en la ficha.
+- **Después:** en ese lugar, la guardia de la ciudad da la alarma apenas ve
+  al grupo, y el grupo se esconde de ella. La gente de la calle sigue sin
+  reconocer a nadie.
+- **No se olvida:** no se paga ni se perdona, por ahora.
 
 ### 3.6 Colocación
 

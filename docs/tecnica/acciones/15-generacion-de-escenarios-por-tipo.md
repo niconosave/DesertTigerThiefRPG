@@ -2244,7 +2244,8 @@ público; sin espacio, también es privada.
 - **Razón 3.** Si hay `enemigo` de alguno de `gobernantes(mundo, lugar)`,
   la tiene la guardia de la ciudad. Si además el jefe está entre los
   gobernantes, la tienen también los que lo sirven.
-- **Razón 4.** Llega con el PLAN-2026-079.
+- **Razón 4.** No existe aparte: ser buscado es ser enemigo de quien
+  gobierna, la razón 3 (4.18, plan 079).
 - **`Encuentro::desconfian: BTreeSet<IdFicha>`.** Son los que tienen la
   razón 2 o la 3. Se arma una sola vez y no cambia, porque enterarse ya es
   saber.
@@ -2446,6 +2447,31 @@ el `Servicio` o en el `Campamento` (ya no en las casas del barrio).
   a pedir el anochecer.
 - En la app, `objetos_batalla_por_la_copa_cierra_con_resultado_real` ya no
   espera casillas vigiladas por la gente de la calle ni por quien duerme.
+
+### 4.18 Criminales por lugar (plan 079)
+
+Versión simple, para rehacer cuando haya moralidades por cultura y reinos.
+
+- **El acto.** `Encuentro::actos()` devuelve los actos del pulso (golpe o
+  herida entre bandos, objeto recogido por el grupo, liberación), con dónde
+  se ven y su autor. La usan `vigilar` y la marca `Encuentro::hubo_acto`,
+  que se pone en `avanzar`, antes de `vigilar`, aunque no haya vigías.
+- **`Encuentro::quien_los_busca() -> Option<IdActor>`.** Es el
+  `gobernante` del encuentro (el primero de `gobernantes(mundo, lugar)`), si
+  `hubo_acto`, si alguno de `enterados` no es del grupo y no murió, y si el
+  gobernante no murió en el encuentro.
+- **`OperacionMundo::RegistrarEnemistad { actor, enemigo }`.** Crea
+  `EnemigoDe` de `actor` a `enemigo` si no hay una entre los dos, en
+  cualquier sentido, y avisa con `CambioConfirmado::EnemistadRegistrada`.
+  Rechaza actores desconocidos y a quien sea enemigo de sí mismo.
+- **Al cerrar** (app, `sesion/ataque.rs`, con los cautiverios): si hay
+  quien los busca, una `RegistrarEnemistad` por cada ficha del grupo con
+  actor que sigue viva, salvo el rescatado y quien ya era su enemigo. El
+  ataque guarda `buscados_por`, y el texto final agrega «Hubo testigos:
+  desde ahora, X los tiene por enemigos.»
+- **Después** actúa la razón 3 (4.16.2), sin cambios.
+- **Pruebas:** `un_golpe_con_testigo_vivo_hace_buscar_al_grupo`
+  (vigilancia) y `registrar_enemistad_la_crea_una_sola_vez` (modelo).
 
 ## 5. Contenido
 
