@@ -192,6 +192,7 @@ pub(super) fn objetivos_rescate(m: &Mundo, c: &ContenidoValidado) -> Vec<Objetiv
                 lugar: m.ubicacion_grupo(),
                 grupo: grupo.clone(),
                 mision,
+                hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
             };
             responsable(m, &situacion).filter(|captor| !grupo.contains(captor))?;
             Some(ObjetivoAtaque {
@@ -545,6 +546,12 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
                     ..
                 }
             ),
+            dormido: f.dormido,
+            // Quien vigila sin cono muestra hacia dónde mira (4.17).
+            mira: m
+                .vigia(f.id)
+                .filter(|_| !f.aliado && !f.cono_visible() && !f.dormido && !m.enterado(f.id))
+                .map(|v| v.mirada),
             voz: voz(mundo, f.identidad),
         })
         .collect();
@@ -653,6 +660,7 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
             .collect(),
         rescate: m.rescate,
         tipo: m.tipo,
+        franja: desert_tiger_core::encuentros::Franja::de_hora(m.hora).nombre(),
         id: a.id,
         paso: a.secuencia,
         ancho: m.ancho,
@@ -671,7 +679,7 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
         comportamientos: super::encuadre::comportamientos_visibles(m),
         peligro: super::encuadre::peligro(m),
         vigiladas: m
-            .casillas_vigiladas(|g| m.ficha_observable(g))
+            .casillas_vigiladas(|g| g.cono_visible() && m.ficha_observable(g))
             .into_iter()
             .map(|p| (p.x, p.y, p.z))
             .collect(),
@@ -803,6 +811,7 @@ impl Partida {
             lugar: self.mundo.ubicacion_grupo(),
             grupo: grupo.clone(),
             mision,
+            hora: self.hora_del_ataque(),
         };
         // El mismo lugar se ve igual durante toda la partida.
         let clave = self
@@ -1486,8 +1495,16 @@ mod pruebas {
             }
             if let VistaSesion::Encuentro(v) = p.vista() {
                 let m = &p.ataque.as_ref().unwrap().motor;
+                // Solo se dibuja el cono de los guardias despiertos; la gente
+                // de la calle, además, solo vigila lo privado (contrato 15,
+                // 4.16.2 y 4.17).
                 let tranquilo_a_la_vista = m.fichas.iter().any(|f| {
-                    !f.aliado && f.puede_actuar() && !m.enterado(f.id) && m.ficha_observable(f)
+                    !f.aliado
+                        && !de_la_calle(f)
+                        && f.cono_visible()
+                        && f.puede_actuar()
+                        && !m.enterado(f.id)
+                        && m.ficha_observable(f)
                 });
                 assert!(
                     !tranquilo_a_la_vista || !v.vigiladas.is_empty(),
@@ -2003,6 +2020,7 @@ mod pruebas {
             lugar: lomas,
             grupo: vec![p.mundo.actor_jugador()],
             mision: Mision::Matar(claves.actor_por_clave("bandido_hazek").unwrap()),
+            hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
         };
         assert_eq!(responsable(&p.mundo, &situacion), Some(kazir));
         let e = Encuentro::generar(
@@ -2027,6 +2045,7 @@ mod pruebas {
             lugar: claves.lugar_por_clave("nuris").unwrap(),
             grupo: vec![p.mundo.actor_jugador()],
             mision: Mision::Matar(claves.actor_por_clave("guardia_qasim").unwrap()),
+            hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
         };
         for (i, forzado) in desert_tiger_core::encuentros::escenarios_de_desarrollo()
             .iter()
@@ -2058,6 +2077,7 @@ mod pruebas {
                     lugar: lugar(l),
                     grupo: vec![],
                     mision,
+                    hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
                 },
             );
             (t.terreno, t.asentamiento)
@@ -2111,6 +2131,7 @@ mod pruebas {
                 lugar: destino,
                 grupo: vec![p.mundo.actor_jugador()],
                 mision: Mision::Rescatar(tamin),
+                hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
             };
             let clave = p.contenido.claves().clave_lugar(destino).unwrap();
             let e = Encuentro::generar(
@@ -2847,6 +2868,7 @@ mod pruebas {
                 lugar: destino,
                 grupo: vec![p.mundo.actor_jugador()],
                 mision: Mision::Matar(objetivo),
+                hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
             };
             let e = Encuentro::generar(
                 &p.mundo,

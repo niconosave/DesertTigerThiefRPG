@@ -4,6 +4,7 @@ mod amueblar;
 pub(crate) mod analisis;
 mod colocacion;
 mod forzado;
+pub(crate) mod horario;
 pub mod mision;
 mod participantes;
 mod plano;
@@ -17,7 +18,9 @@ use super::*;
 use crate::azar::{AzarDerivado, mezclar};
 pub(crate) use amueblar::Uso;
 pub use forzado::{EscenarioForzado, escenarios_de_desarrollo};
-pub use mision::{Mision, SituacionMision, misiones_posibles, responsable};
+pub use mision::{
+    Franja, HORA_DE_LLEGADA, Mision, SituacionMision, misiones_posibles, responsable,
+};
 use plano::{Plano, Punto};
 use recetas::Receta;
 #[cfg(test)]
@@ -48,6 +51,8 @@ struct Pedido<'a> {
     tipo: TipoEscenario,
     ambiente: BTreeSet<Ambiente>,
     receta: Receta,
+    /// La hora del encuentro (contrato 15, 4.17).
+    hora: u8,
 }
 
 /// La defensa del campamento la elige quien lo manda: si es estratega, hizo
@@ -216,6 +221,7 @@ impl Encuentro {
             tipo,
             ambiente,
             receta,
+            hora: situacion.hora,
         };
         let mut azar_lugar = AzarDerivado::nuevo(mezclar(semilla_lugar, tipo.codigo()));
         Self::construir(&pedido, &mut azar_lugar, Some(azar))
@@ -246,6 +252,7 @@ impl Encuentro {
             tipo: receta.tipo(),
             ambiente: BTreeSet::new(),
             receta,
+            hora: mision::HORA_DE_LLEGADA,
         };
         Self::construir(&pedido, azar, None)
     }
@@ -439,6 +446,29 @@ impl Encuentro {
             .map(|(e, _)| *e)
             .collect();
         let puestos_de_mercado = plano.puestos_de_mercado.clone();
+        // Las camas, con el uso de su espacio y si son del asentamiento
+        // (contrato 15, 4.17).
+        let camas: Vec<analisis::Cama> = plano
+            .adornos
+            .iter()
+            .filter_map(|&(p, adorno)| {
+                let espacio = plano.espacio_en(p);
+                let uso = espacio.and_then(|e| {
+                    plano
+                        .usos
+                        .iter()
+                        .find(|(u, _)| *u == e)
+                        .map(|(_, uso)| *uso)
+                });
+                let es_cama = matches!(adorno, Adorno::Cama | Adorno::Catre | Adorno::Estera)
+                    || (adorno == Adorno::Saco && uso == Some(Uso::Campamento));
+                es_cama.then(|| analisis::Cama {
+                    en: p,
+                    uso,
+                    del_asentamiento: espacio.is_some_and(|e| asentamiento.contains(&e)),
+                })
+            })
+            .collect();
         let de_la_tropa: BTreeSet<IdEspacio> = plano
             .usos
             .iter()
@@ -463,6 +493,7 @@ impl Encuentro {
             publicos: &publicos,
             puestos_de_mercado: &puestos_de_mercado,
             de_la_tropa: &de_la_tropa,
+            camas: &camas,
         };
         let custodia = participantes::custodia(mundo, mundo.ubicacion_grupo(), pedido.jefe);
         let analisis = encuentro.analizar(&marcas, custodia)?;
@@ -473,6 +504,7 @@ impl Encuentro {
         encuentro.ajustar_a_la_mision(pedido, analisis.lugar_resguardado);
         let gobernantes = mision::gobernantes(mundo, mundo.ubicacion_grupo());
         encuentro.gobernante = gobernantes.first().copied();
+        encuentro.hora = pedido.hora;
         encuentro.desconfian = desconfian(&encuentro, pedido, &gobernantes);
         encuentro.publicos = publicos;
         encuentro.colocar_por_papel(espacio_entrada, analisis.lugar_jefe)?;
@@ -571,8 +603,9 @@ impl Encuentro {
         ];
         // Lo que tapa el paso es un obstáculo más (contrato 15, 4.15).
         let mut elementos = plano.elementos;
+        // Las camas no: se acuesta alguien en ellas (4.17).
         for &(posicion, adorno) in &plano.adornos {
-            if adorno.tapa_paso() {
+            if adorno.tapa_paso() && !matches!(adorno, Adorno::Cama | Adorno::Catre) {
                 elementos.push(ElementoLocal {
                     id: IdElementoLocal(elementos.len() as u16),
                     clase: ClaseElemento::Obstaculo,
@@ -610,6 +643,7 @@ impl Encuentro {
             // Al atacar a alguien, él manda a los suyos.
             lider_defensores: objetivo,
             gobernante: None,
+            hora: mision::HORA_DE_LLEGADA,
             publicos: BTreeSet::new(),
             desconfian: BTreeSet::new(),
             fichas,

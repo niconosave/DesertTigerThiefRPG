@@ -24,6 +24,15 @@ pub(super) struct Custodia {
     pub prisioneros: bool,
 }
 
+/// Una cama del plano: dónde, el uso de su espacio y si es del asentamiento
+/// (contrato 15, 4.17).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Cama {
+    pub en: Posicion,
+    pub uso: Option<super::Uso>,
+    pub del_asentamiento: bool,
+}
+
 /// Lo que la receta marcó en el plano y el análisis necesita.
 pub(super) struct Marcas<'a> {
     pub espacio_entrada: IdEspacio,
@@ -40,6 +49,8 @@ pub(super) struct Marcas<'a> {
     /// Donde para la tropa fuera de guardia: barracas, patio y cocina
     /// (contrato 15, 4.16.3).
     pub de_la_tropa: &'a BTreeSet<IdEspacio>,
+    /// Las camas, para los que duermen (contrato 15, 4.17).
+    pub camas: &'a [Cama],
 }
 
 /// Separación entre los inicios de la gente: más no hace falta, y
@@ -65,6 +76,8 @@ pub(crate) struct Analisis {
     pub presentes: Vec<Puesto>,
     /// Dónde trabajan los soldados fuera de guardia (contrato 15, 4.16.3).
     pub tropa: Vec<Puesto>,
+    /// Las camas, para los que duermen (contrato 15, 4.17).
+    pub camas: Vec<Cama>,
     /// Dónde anda la gente de la calle.
     pub gente: LugaresDeGente,
     /// Una ronda por pareja de la guardia de la ciudad, como mucho dos.
@@ -445,6 +458,7 @@ impl Encuentro {
             roles,
             presentes,
             tropa,
+            camas: marcas.camas.to_vec(),
             gente,
             rondas_de_ciudad,
             lugar_jefe,

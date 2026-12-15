@@ -2353,6 +2353,100 @@ sigue mirando desde donde va a estar el primero.
   cada `sitio` con `quieto` y sin `quieto`, salvo `GranPuerto`, que solo
   necesita una sin `quieto`. Cada entrada tiene nombre y al menos un sitio.
 
+### 4.17 La hora del día (plan 080)
+
+Diseño: 3.5 quinquies, con la propuesta aprobada por el usuario
+(2026-12-15). Plan: [PLAN-2026-080](../../planes/completados/2026-12-15-80-hora-del-dia.md).
+
+**La hora.**
+
+- `SituacionMision::hora` (0 a 23; 0 es la medianoche). Por ahora la
+  sesión pasa siempre `HORA_DE_LLEGADA = 15`, de tarde. El menú de
+  desarrollo («Hora de los ataques [H]») fuerza una franja
+  (`Partida::cambiar_franja_forzada`), con la hora de `Franja::hora`.
+- `Franja`: `Noche` (21 a 5), `Madrugada` (5 a 7), `Manana` (7 a 12),
+  `Tarde` (12 a 18) y `Anochecer` (18 a 21). `Franja::de_hora`.
+- `Encuentro::hora` la guarda.
+
+**La tabla** (`generacion/horario.rs`). Por clase de genéricos
+(`Quienes`: la gente por sitio, sirvientes, soldados y guardias) y por
+franja, qué parte está y qué parte de los que están duerme, en por ciento.
+Se redondea desde la mitad hacia arriba, sin azar.
+
+| Quiénes | Noche | Madrugada | Mañana | Tarde | Anochecer |
+|---|---|---|---|---|---|
+| Gente, barrio viejo | todos, duermen 90 % | todos, duermen 20 % | 40 % | 40 % | todos |
+| Gente, barrio nuevo | todos, duermen 90 % | todos, duermen 20 % | 20 % | 30 % | todos |
+| Gente, mercado | nadie | nadie | todos | 60 % | nadie |
+| Gente, junto al agua | nadie | todos | 60 % | 30 % | 60 % |
+| Trabajadores del gran puerto | nadie | 30 % | todos | todos | 30 % |
+| Sirvientes | duermen 70 % | duermen 20 % | — | — | — |
+| Soldados del fuerte | duermen 80 % | duermen 20 % | — | — | — |
+| Guardias | duermen 40 % | duermen 20 % | — | — | — |
+
+**Quiénes están** (`participantes::de_la_ciudad`). La gente y los
+trabajadores se sortean como siempre, para no mover el azar, y se suman los
+primeros que están. La guardia de la ciudad, de noche y de madrugada, sale
+con el mínimo de parejas de su barrio (`horario::guardia_minima`). Los
+actores con nombre, los sirvientes, los soldados y los guardias están
+siempre.
+
+**Quiénes duermen** (`Encuentro::acostar`, al final de `apostar`).
+
+- De cada clase duermen los últimos por identidad.
+- Un guardia duerme solo si su rol queda con alguien despierto.
+- No duermen el líder de los defensores ni la guardia de la ciudad.
+- **La cama:** la libre más cercana de los usos que le tocan
+  (`horario::donde_duerme`): la gente, en una `Casa`; los sirvientes, en
+  el `Servicio` o en el `Campamento`; los soldados y los guardias, en las
+  `Barracas` o en el `Campamento`. Si no hay, cualquier cama del
+  asentamiento (la gente, no). **Sin cama, no está:** `salio` y sin vigía.
+- **Son camas** `Cama`, `Catre` y `Estera`, y el `Saco` de un espacio de
+  `Campamento` (`analisis::Cama`, en `Marcas::camas`). La cama y el catre
+  ya no son obstáculos: se ponen con las mismas reglas, pero se pueden
+  pisar, y en ellas se acuesta alguien.
+- `Ficha::dormido`. Su rutina es quedarse en la cama.
+
+**Dormir.**
+
+- No ve: no da la alarma al ver al grupo ni al ver un acto, y no cuenta en
+  lo que prevé el grupo. No se distrae ni se mueve.
+- Se despierta (`despertar`) al enterarse (un grito al alcance, la alarma,
+  la pisada oída) y al oír un ruido a `RUIDO_DESPIERTA = 3` pasos o menos.
+- La app lo marca (`FichaEncuentro::dormido`) y la terminal lo dibuja en
+  gris con una zeta al lado que alterna entre `Z` y `z` cada segundo.
+
+**Dónde se duerme en el palacio** (aprobado por el usuario, 2026-12-15).
+El palacio no tenía camas. Sin cambiar el plano, tres salas cambian de
+uso: el primer piso pasa a ser los «aposentos del señor» (`Aposentos`); la
+segunda sala del ala sin cámara del tesoro, el «cuarto del servicio» (uso
+nuevo `Servicio`: una estera cada 6 casillas y un cofre); y la primera
+sala de la otra ala, el «cuerpo de guardia» (`Barracas`). Sin cámara del
+tesoro, el cuarto del servicio va en el ala sur. Los sirvientes duermen en
+el `Servicio` o en el `Campamento` (ya no en las casas del barrio).
+
+**Lo que se ve** (pedido del usuario al probar, 2026-12-15).
+
+- El encabezado del combate dice la franja: «de noche», «al anochecer»
+  (`VistaEncuentro::franja`).
+- **El cono amarillo** solo se dibuja para los guardias del jefe
+  despiertos (`Ficha::cono_visible`: pelea, no es de la guardia de la
+  ciudad y no duerme). La gente, los trabajadores, los sirvientes, los
+  soldados fuera de guardia y la guardia de la ciudad ven igual, pero se
+  muestran con una flecha amarilla hacia donde miran
+  (`FichaEncuentro::mira`). Los dormidos, sin nada. La IA no cambia.
+
+**Pruebas:**
+
+- `en_las_calles_la_gente_va_y_viene_y_de_noche_duerme_en_casa`: de tarde
+  hay menos gente que al anochecer, y de noche duermen en una cama.
+- `de_noche_el_sirviente_duerme_no_ve_y_lo_despierta_un_grito`: además,
+  queda un guardia despierto.
+- Dos pruebas que contaban la gente entera (y el sirviente que huye) pasan
+  a pedir el anochecer.
+- En la app, `objetos_batalla_por_la_copa_cierra_con_resultado_real` ya no
+  espera casillas vigiladas por la gente de la calle ni por quien duerme.
+
 ## 5. Contenido
 
 ### 5.1 Vocabulario reconocido

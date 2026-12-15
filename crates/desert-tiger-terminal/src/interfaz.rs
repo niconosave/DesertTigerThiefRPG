@@ -699,17 +699,23 @@ impl Interfaz {
                         self.mostrar_mapa_completo = !self.mostrar_mapa_completo;
                     } else if self.foco_desarrollo == 3 {
                         self.partida.alternar_invulnerables();
-                    } else {
+                    } else if self.foco_desarrollo == 4 {
                         self.partida.cambiar_escenario_forzado(false);
+                    } else {
+                        self.partida.cambiar_franja_forzada(false);
                     }
                 }
                 KeyCode::Left | KeyCode::Right => {
-                    self.foco_desarrollo = 4;
-                    self.partida
-                        .cambiar_escenario_forzado(evento.code == KeyCode::Left);
+                    let atras = evento.code == KeyCode::Left;
+                    if self.foco_desarrollo == 5 {
+                        self.partida.cambiar_franja_forzada(atras);
+                    } else {
+                        self.foco_desarrollo = 4;
+                        self.partida.cambiar_escenario_forzado(atras);
+                    }
                 }
                 KeyCode::Up => self.foco_desarrollo = self.foco_desarrollo.saturating_sub(1),
-                KeyCode::Down => self.foco_desarrollo = (self.foco_desarrollo + 1).min(4),
+                KeyCode::Down => self.foco_desarrollo = (self.foco_desarrollo + 1).min(5),
                 KeyCode::Esc => self.menu_desarrollo = false,
                 _ => match normalizar_letra(evento.code) {
                     Some('c') => {
@@ -731,6 +737,10 @@ impl Interfaz {
                     Some('e') => {
                         self.foco_desarrollo = 4;
                         self.partida.cambiar_escenario_forzado(false);
+                    }
+                    Some('h') => {
+                        self.foco_desarrollo = 5;
+                        self.partida.cambiar_franja_forzada(false);
                     }
                     Some('d') => self.menu_desarrollo = false,
                     _ => {}
@@ -1516,6 +1526,7 @@ impl Interfaz {
                     mapa_completo: self.mostrar_mapa_completo,
                     invulnerables: self.partida.invulnerables(),
                     escenario: self.partida.escenario_forzado(),
+                    franja: self.partida.franja_forzada(),
                 },
                 self.foco_desarrollo,
                 recursos,
@@ -2887,6 +2898,8 @@ mod pruebas_pasos {
             distraido: false,
             presente: false,
             gente: false,
+            dormido: false,
+            mira: None,
             voz: Default::default(),
         }
     }

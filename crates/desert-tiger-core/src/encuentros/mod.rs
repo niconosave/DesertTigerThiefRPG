@@ -10,9 +10,9 @@ mod espacio;
 pub use error::ErrorEncuentro;
 mod generacion;
 pub use generacion::{
-    Ambiente, Asentamiento, EscenarioForzado, Mision, SituacionMision, Terreno, TipoEscenario,
-    ambientacion, claves_de_caracteristicas, deducir_tipo, escenarios_de_desarrollo,
-    misiones_posibles, responsable,
+    Ambiente, Asentamiento, EscenarioForzado, Franja, HORA_DE_LLEGADA, Mision, SituacionMision,
+    Terreno, TipoEscenario, ambientacion, claves_de_caracteristicas, deducir_tipo,
+    escenarios_de_desarrollo, misiones_posibles, responsable,
 };
 #[cfg(test)]
 pub(crate) use generacion::{MapaPrueba, RecetaDePrueba};
@@ -495,6 +495,9 @@ pub struct Ficha {
     pub transportado_por: Option<IdFicha>,
     /// Estaba ahí y no pelea: un sirviente. Ve, grita y huye.
     pub presente: bool,
+    /// Duerme en una cama: no ve hasta que lo despiertan (contrato 15,
+    /// 4.17).
+    pub dormido: bool,
 }
 impl Ficha {
     /// El actor del mundo, si no es un genérico.
@@ -519,6 +522,12 @@ impl Ficha {
                     ..
                 }
             )
+    }
+    /// Si se dibuja su cono de visión: los guardias del jefe despiertos. La
+    /// gente, los sirvientes, los soldados fuera de guardia y la guardia de
+    /// la ciudad ven igual, pero se muestran con una flecha (4.17).
+    pub fn cono_visible(&self) -> bool {
+        self.pelea() && !self.de_la_ciudad() && !self.dormido
     }
     /// Soldado fuera de guardia (contrato 15, 4.16.3).
     pub fn soldado(&self) -> bool {
@@ -777,6 +786,8 @@ pub struct Encuentro {
     /// Quien gobierna el lugar: en su nombre captura la guardia de la
     /// ciudad (contrato 15, 4.16).
     gobernante: Option<IdActor>,
+    /// La hora del encuentro, de 0 a 23 (contrato 15, 4.17).
+    pub hora: u8,
     /// Los espacios públicos: calles, plazas y amarre fuera del
     /// asentamiento. Lo demás es privado (contrato 15, 4.16.2).
     publicos: BTreeSet<IdEspacio>,

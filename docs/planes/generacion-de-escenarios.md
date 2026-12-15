@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Etapas 1 a 11 terminadas (la 5, con los PLAN-2026-063 a 066 y 068; la 7, con el 069 y el 074; la 8, con el 070; la 9, con el 071; la 10, con el 072; la 11, con el 073). El PLAN-2026-075 está implementado hasta su paso 9b; sus pruebas básicas y su prueba jugable quedan para después. La etapa 14 está terminada, con el PLAN-2026-077. Sigue el PLAN-2026-080 |
+| Estado | Etapas 1 a 11 terminadas (la 5, con los PLAN-2026-063 a 066 y 068; la 7, con el 069 y el 074; la 8, con el 070; la 9, con el 071; la 10, con el 072; la 11, con el 073). El PLAN-2026-075 está implementado hasta su paso 9b; sus pruebas básicas y su prueba jugable quedan para después. Las etapas 14 y 17 están terminadas, con los PLAN-2026-077 y 080. Sigue el PLAN-2026-079 |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../diseno/encuentros-generacion-de-escenarios.md) |
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
@@ -37,7 +37,7 @@ cada plan se escribe con detalle cuando la etapa anterior está jugada.
 | PLAN-2026-076 (a crear) | 13. Río en la ciudad | Un río puede cruzar el barrio, con puentes; en un lugar `costero` y `fluvial` desemboca en el mar. En el barrio viejo, río y puentes zigzagueantes y hechos así nomás; en el barrio nuevo, prolijos. Después, el gran puerto de río (Esh Kadur, Ur Eshan). | 075 |
 | [PLAN-2026-077](./completados/2026-12-14-77-gente-en-la-calle-y-vigilar-con-razon.md) | 14. Gente en la calle y vigilar con razón | Las calles tienen gente que anda por ahí, con su oficio, y la guardia de la ciudad patrulla de a dos. El gran puerto tiene trabajadores, y el fuerte, soldados fuera de guardia. Nadie da la alarma por ver al grupo sin una razón: en la calle, el grupo entra como cualquiera que pasa y el ataque empieza con su primer golpe. Alarman los actos y ser enemigo conocido. Quien ve violencia grita y huye, y la guardia acude. En el palacio, el fuerte y el campamento, todo sigue igual. Absorbe la etapa 15. | 075 |
 | ~~PLAN-2026-078~~ | 15. Gente en la calle | Absorbido por el PLAN-2026-077: no se puede probar vigilar con razón sin gente en la calle ni guardia de la ciudad (usuario, 2026-12-14). | — |
-| PLAN-2026-080 (a crear) | 17. Hora del día | El encuentro pasa a una hora. Cada receta dice cuánta gente está y cuánta duerme en cada franja del día; los que duermen están en sus camas, y los guardias se turnan. | 077 |
+| [PLAN-2026-080](./completados/2026-12-15-80-hora-del-dia.md) | 17. Hora del día | El encuentro pasa a una hora. Cada receta dice cuánta gente está y cuánta duerme en cada franja del día; los que duermen están en sus camas, y los guardias se turnan. | 077 |
 | PLAN-2026-079 (a crear) | 16. Criminales por lugar | Quien comete un crimen en un lugar y lo ven pasa a ser buscado ahí: la gente de ese lugar tiene razón para vigilarlo. | 077 |
 | ~~PLAN-2026-067~~ | 6. Presentes | Absorbido por el PLAN-2026-068: los sirvientes, con nombre o genéricos, van a sus tareas, ven, dan la alarma y huyen. | — |
 

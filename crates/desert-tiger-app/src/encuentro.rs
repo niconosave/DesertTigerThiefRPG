@@ -56,6 +56,11 @@ pub struct FichaEncuentro {
     pub presente: bool,
     /// Gente de la calle (contrato 15, 4.16): se ve con `g`.
     pub gente: bool,
+    /// Duerme en una cama (contrato 15, 4.17).
+    pub dormido: bool,
+    /// Hacia dónde mira quien vigila sin que se dibuje su cono: se ve con
+    /// una flecha (contrato 15, 4.17).
+    pub mira: Option<(i8, i8)>,
     /// Con qué voz se queja, gruñe o hace fuerza.
     pub voz: VozFicha,
 }
@@ -304,6 +309,8 @@ pub struct VistaEncuentro {
     pub objeto: Option<ObjetoEncuentro>,
     pub rescate: bool,
     pub tipo: TipoEscenario,
+    /// La franja del día del ataque: «noche», «mañana»… (contrato 15, 4.17).
+    pub franja: &'static str,
     pub id: u64,
     pub paso: u64,
     pub ancho: u16,

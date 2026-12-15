@@ -11,10 +11,14 @@
 //! Mientras dura la infiltración el grupo elige rutas que evitan lo que los
 //! guardias que conoce van a ver: prevé sus rutinas unos pulsos y prefiere
 //! esperar o dar un rodeo antes que cruzar una mirada.
+use super::generacion::analisis::Cama;
+use super::generacion::{Franja, horario};
 use super::*;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 
+/// Hasta dónde despierta un ruido a quien duerme, en pasos (4.17).
+const RUIDO_DESPIERTA: u32 = 3;
 /// Hasta dónde ve un guardia, en casillas.
 pub const ALCANCE_VISTA: u16 = 7;
 /// Alcance de los ruidos, en pasos de recorrido (una puerta cerrada en el
@@ -461,7 +465,11 @@ impl Encuentro {
         for id in sin_lugar.iter().chain(acompanan.iter().map(|(s, _)| s)) {
             asignados.push((*id, None, None));
         }
+        let mut rol_de: BTreeMap<IdFicha, usize> = BTreeMap::new();
         for (f, rol) in defensores.iter().zip(reparto) {
+            if let Some(r) = rol {
+                rol_de.insert(f.id, r);
+            }
             let Some(rol) = rol else {
                 asignados.push((f.id, None, None));
                 continue;
@@ -537,6 +545,7 @@ impl Encuentro {
                 },
             );
         }
+        self.acostar(&analisis.camas, &rol_de);
         // Con guardias apostados, el grupo entra en silencio y los guardias
         // vigilan. A matar a alguien se entra emboscando; a llevarse algo,
         // infiltrándose.
@@ -561,6 +570,123 @@ impl Encuentro {
                 TipoPlan::Defender => TipoPlan::Vigilar,
                 otro => otro,
             };
+        }
+    }
+
+    /// Según la hora, parte de los genéricos duerme (contrato 15, 4.17):
+    /// cada uno en la cama libre más cercana de los usos que le tocan y, si
+    /// no hay, de cualquier cama del asentamiento (la gente, solo en las
+    /// casas). Sin cama, no está. De los guardias queda despierto al menos
+    /// uno por rol.
+    fn acostar(&mut self, camas: &[Cama], rol_de: &BTreeMap<IdFicha, usize>) {
+        let franja = Franja::de_hora(self.hora);
+        let lider = self.lider(false);
+        let mut grupos: BTreeMap<u8, (horario::Quienes, Vec<IdFicha>)> = BTreeMap::new();
+        let mut candidatos: Vec<&Ficha> = self
+            .fichas
+            .iter()
+            .filter(|f| !f.aliado && f.puede_actuar() && Some(f.id) != lider)
+            .filter(|f| self.vigias.contains_key(&f.id))
+            .collect();
+        candidatos.sort_by_key(|f| f.identidad);
+        for f in candidatos {
+            let Some(q) = horario::Quienes::de(f.identidad) else {
+                continue;
+            };
+            let clave = match q {
+                horario::Quienes::Gente(s) => s as u8,
+                horario::Quienes::Sirvientes => 10,
+                horario::Quienes::Soldados => 11,
+                horario::Quienes::Guardias => 12,
+            };
+            grupos.entry(clave).or_insert((q, vec![])).1.push(f.id);
+        }
+        let mut por_rol: BTreeMap<usize, usize> = BTreeMap::new();
+        for r in rol_de.values() {
+            *por_rol.entry(*r).or_insert(0) += 1;
+        }
+        let mut dormidos: Vec<(IdFicha, horario::Quienes)> = vec![];
+        for (q, ids) in grupos.into_values() {
+            let mut quedan = horario::cuantos_duermen(q, franja, ids.len());
+            // Duermen los últimos; un guardia, solo si su rol queda cubierto.
+            for id in ids.into_iter().rev() {
+                if quedan == 0 {
+                    break;
+                }
+                if q == horario::Quienes::Guardias
+                    && let Some(r) = rol_de.get(&id)
+                {
+                    let n = por_rol.entry(*r).or_insert(0);
+                    if *n <= 1 {
+                        continue;
+                    }
+                    *n -= 1;
+                }
+                dormidos.push((id, q));
+                quedan -= 1;
+            }
+        }
+        let mut tomadas: BTreeSet<Posicion> = self
+            .fichas
+            .iter()
+            .filter(|f| !f.salio)
+            .map(|f| f.posicion)
+            .collect();
+        for (id, q) in dormidos {
+            let Some(i) = self.indice_de(id) else {
+                continue;
+            };
+            let desde = self.fichas[i].posicion;
+            let libre = |c: &&Cama| !tomadas.contains(&c.en);
+            let usos = horario::donde_duerme(q);
+            let cama = usos
+                .iter()
+                .find_map(|uso| {
+                    camas
+                        .iter()
+                        .filter(libre)
+                        .filter(|c| c.uso == Some(*uso))
+                        .min_by_key(|c| (distancia(c.en, desde), c.en))
+                })
+                .or_else(|| {
+                    (!matches!(q, horario::Quienes::Gente(_)))
+                        .then(|| {
+                            camas
+                                .iter()
+                                .filter(libre)
+                                .filter(|c| c.del_asentamiento)
+                                .min_by_key(|c| (distancia(c.en, desde), c.en))
+                        })
+                        .flatten()
+                })
+                .map(|c| c.en);
+            match cama {
+                Some(en) => {
+                    tomadas.remove(&desde);
+                    tomadas.insert(en);
+                    self.fichas[i].posicion = en;
+                    self.fichas[i].dormido = true;
+                    let v = self.vigias.get_mut(&id).expect("vigía");
+                    v.rutina = vec![PasoVigia {
+                        en,
+                        mirada: v.mirada,
+                    }];
+                    v.indice = 0;
+                    v.acompana = None;
+                }
+                None => {
+                    tomadas.remove(&desde);
+                    self.fichas[i].salio = true;
+                    self.vigias.remove(&id);
+                }
+            }
+        }
+    }
+
+    /// Lo despierta: un grito, un ruido cerca o que lo toquen (4.17).
+    pub(super) fn despertar(&mut self, id: IdFicha) {
+        if let Some(i) = self.indice_de(id) {
+            self.fichas[i].dormido = false;
         }
     }
 
@@ -752,7 +878,9 @@ impl Encuentro {
             .vigias
             .iter()
             .filter_map(|(id, v)| Some((self.ficha(*id)?, v)))
-            .filter(|(f, _)| f.puede_actuar() && !self.enterado(f.id) && self.ficha_observable(f))
+            .filter(|(f, _)| {
+                f.puede_actuar() && !f.dormido && !self.enterado(f.id) && self.ficha_observable(f)
+            })
             .map(|(f, v)| (f.posicion, v.previsible(), self.desconfian.contains(&f.id)))
             .collect();
         self.puertas_oidas = self
@@ -976,6 +1104,9 @@ impl Encuentro {
             return None;
         }
         let v = self.vigias.get(&f.id)?;
+        if f.dormido {
+            return Some(Intento::Esperar);
+        }
         if let Some(primero) = v.acompana.and_then(|p| self.ficha(p))
             && v.desvio.is_empty()
         {
@@ -1072,6 +1203,7 @@ impl Encuentro {
     /// El guardia oye algo en `ruido`: se vuelve, va a mirar, mira alrededor
     /// y vuelve a su rutina.
     fn oir(&mut self, id: IdFicha, ruido: Posicion) {
+        self.despertar(id);
         let Some(f) = self.ficha(id).cloned() else {
             return;
         };
@@ -1264,6 +1396,7 @@ impl Encuentro {
     /// hasta entonces son presentes, y nadie los cuenta como rivales
     /// (contrato 15, 4.16).
     fn a_la_pelea(&mut self, id: IdFicha) {
+        self.despertar(id);
         if let Some(i) = self.indice_de(id)
             && (self.fichas[i].de_la_ciudad() || self.fichas[i].soldado())
         {
@@ -1351,7 +1484,11 @@ impl Encuentro {
             .filter(|id| !self.enterado(*id))
             .collect();
         for id in &ids {
-            let Some(f) = self.ficha(*id).filter(|f| f.puede_actuar()).cloned() else {
+            let Some(f) = self
+                .ficha(*id)
+                .filter(|f| f.puede_actuar() && !f.dormido)
+                .cloned()
+            else {
                 continue;
             };
             let v = self.vigias.get_mut(id).expect("vigía");
@@ -1430,7 +1567,7 @@ impl Encuentro {
         for id in &ids {
             let Some(g) = self
                 .ficha(*id)
-                .filter(|f| f.puede_actuar() && !self.enterado(f.id))
+                .filter(|f| f.puede_actuar() && !f.dormido && !self.enterado(f.id))
             else {
                 continue;
             };
@@ -1465,7 +1602,9 @@ impl Encuentro {
                     && self.ficha(*id).is_some_and(|f| {
                         f.puede_actuar()
                             && f.lugar_de_gente().is_none()
-                            && oido.contains_key(&f.posicion)
+                            && oido
+                                .get(&f.posicion)
+                                .is_some_and(|c| !f.dormido || *c <= RUIDO_DESPIERTA)
                     })
                 {
                     self.oir(*id, origen);
@@ -1479,7 +1618,7 @@ impl Encuentro {
         for id in &ids {
             let Some(g) = self
                 .ficha(*id)
-                .filter(|f| f.puede_actuar() && !self.enterado(f.id))
+                .filter(|f| f.puede_actuar() && !f.dormido && !self.enterado(f.id))
             else {
                 continue;
             };

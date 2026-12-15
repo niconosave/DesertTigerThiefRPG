@@ -274,6 +274,25 @@ pub(crate) enum Momento {
     Resto,
 }
 
+/// La flecha de una mirada.
+fn flecha((dx, dy): (i8, i8), ascii: bool) -> &'static str {
+    match (dx.signum(), dy.signum(), ascii) {
+        (1, 0, false) => "→",
+        (-1, 0, false) => "←",
+        (0, -1, false) => "↑",
+        (0, 1, false) => "↓",
+        (1, -1, false) => "↗",
+        (-1, -1, false) => "↖",
+        (1, 1, false) => "↘",
+        (-1, 1, false) => "↙",
+        (1, _, true) => ">",
+        (-1, _, true) => "<",
+        (0, -1, true) => "^",
+        (0, 1, true) => "v",
+        _ => "·",
+    }
+}
+
 /// Intervalo de referencia del encuentro: a esa velocidad rigen las pausas base.
 pub(crate) const INTERVALO_BASE: Duration = Duration::from_millis(350);
 
@@ -609,7 +628,7 @@ pub(crate) fn dibujar_con(
     }
     frame.render_widget(
         Paragraph::new(format!(
-            "{} · {} · ronda {} · {} · z≤{} {}",
+            "{} · {} · {} · ronda {} · {} · z≤{} {}",
             if v.recuperacion {
                 "RECUPERAR"
             } else if v.rescate {
@@ -618,6 +637,11 @@ pub(crate) fn dibujar_con(
                 "ATAQUE"
             },
             etiqueta_escenario(v.tipo),
+            if v.franja == "anochecer" {
+                format!("al {}", v.franja)
+            } else {
+                format!("de {}", v.franja)
+            },
             v.ronda,
             if pausa { "pausa" } else { "en curso" },
             corte.min(v.altura.saturating_sub(1)),
@@ -924,7 +948,7 @@ pub(crate) fn dibujar_con(
                 } else {
                     letra_de(f)
                 };
-                let color = if f.postura == PosturaFicha::Huye && f.golpes < 2 {
+                let color = if (f.postura == PosturaFicha::Huye || f.dormido) && f.golpes < 2 {
                     Color::Gray
                 } else if f.golpes > 0 {
                     Color::LightRed
@@ -962,6 +986,24 @@ pub(crate) fn dibujar_con(
                         .set_symbol("?")
                         .set_fg(Color::LightYellow)
                         .set_style(Style::default().add_modifier(Modifier::BOLD));
+                    propietarios.insert((sx, fila as u16), (false, Some(f.id)));
+                } else if torso && f.dormido && f.golpes < 2 {
+                    // Duerme en su cama (contrato 15, 4.17).
+                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    frame.buffer_mut()[(sx, fila as u16)]
+                        .set_symbol(if (presentacion.paso / 4) % 2 == 0 {
+                            "Z"
+                        } else {
+                            "z"
+                        })
+                        .set_fg(Color::Gray);
+                    propietarios.insert((sx, fila as u16), (false, Some(f.id)));
+                } else if torso && let Some(m) = f.mira.filter(|_| f.golpes < 2) {
+                    // Hacia dónde mira quien vigila sin cono (4.17).
+                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    frame.buffer_mut()[(sx, fila as u16)]
+                        .set_symbol(flecha(m, r.ascii))
+                        .set_fg(Color::Yellow);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && f.distraido && f.golpes < 2 {
                     // Un guardia distraído: mira a otro lado o se apartó.
@@ -1589,12 +1631,15 @@ mod pruebas {
         let sirviente = FichaEncuentro {
             presente: true,
             gente: false,
+            dormido: false,
+            mira: None,
             ..guardia
         };
         assert_eq!(letra_de(&sirviente), 's');
     }
     fn fixture() -> VistaEncuentro {
         VistaEncuentro {
+            franja: "tarde",
             adornos: Default::default(),
             escaleras: vec![],
             recuperacion: false,
@@ -1631,6 +1676,8 @@ mod pruebas {
                 distraido: false,
                 presente: false,
                 gente: false,
+                dormido: false,
+                mira: None,
                 voz: Default::default(),
             }],
             texto: "El grupo entra en combate.".into(),

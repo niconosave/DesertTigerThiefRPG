@@ -188,6 +188,7 @@ fn situacion(mision: Mision) -> SituacionMision {
         lugar: lugar(0),
         grupo: vec![actor(0), actor(1)],
         mision,
+        hora: crate::encuentros::HORA_DE_LLEGADA,
     }
 }
 fn a(i: usize) -> ExtremoRelacion {
@@ -1210,7 +1211,10 @@ fn el_palacio_tiene_tres_entradas_y_tres_niveles() {
                 .contexto
                 .conexiones
                 .iter()
-                .filter(|c| nombre(c.desde) == "primer piso" || nombre(c.hasta) == "primer piso")
+                .filter(|c| {
+                    nombre(c.desde) == "aposentos del señor"
+                        || nombre(c.hasta) == "aposentos del señor"
+                })
                 .map(|c| c.recorrido.clone())
                 .collect();
             let patio = p
@@ -1659,8 +1663,12 @@ fn barrido(m: &Mundo) {
 fn un_sirviente_que_ve_al_grupo_da_la_alarma_no_pelea_y_huye() {
     use super::super::combate::pruebas::{Semilla, jugar};
     let m = palacio().bien(2, &["tesoro"]).mundo();
-    let mut e =
-        Encuentro::generar(&m, &situacion(Mision::Matar(actor(2))), 0, &mut Fija(0)).unwrap();
+    // Al anochecer, con toda la gente en la calle (contrato 15, 4.17).
+    let s = SituacionMision {
+        hora: 19,
+        ..situacion(Mision::Matar(actor(2)))
+    };
+    let mut e = Encuentro::generar(&m, &s, 0, &mut Fija(0)).unwrap();
     let sirviente = e.fichas.iter().find(|f| f.presente).unwrap().id;
     assert!(
         e.vigia(sirviente).is_some(),
@@ -1880,7 +1888,11 @@ fn cuenta_de_la_calle(e: &Encuentro) -> (usize, usize) {
 
 #[test]
 fn la_gente_sale_en_las_calles_y_la_guardia_solo_con_gobernante() {
-    let s = situacion(Mision::Matar(actor(2)));
+    // Al anochecer está toda la gente (contrato 15, 4.17).
+    let s = SituacionMision {
+        hora: 19,
+        ..situacion(Mision::Matar(actor(2)))
+    };
     let mut con_guardia = false;
     for semilla in 0..6 {
         let e = Encuentro::generar(&calles_gobernadas(true), &s, 0, &mut Lcg(semilla)).unwrap();
@@ -2078,4 +2090,92 @@ fn trabajan_en_el_puerto_y_en_el_fuerte_y_ven_al_grupo() {
     assert!(e.por_avisar().contains(&soldados[0]));
     assert!(visto_en_lo_privado(&mut e, soldados[0]));
     assert!(e.ficha(soldados[0]).unwrap().pelea(), "enterado, pelea");
+}
+
+#[test]
+fn en_las_calles_la_gente_va_y_viene_y_de_noche_duerme_en_casa() {
+    let m = calles_gobernadas(false);
+    let a_la = |hora: u8| {
+        let s = SituacionMision {
+            hora,
+            ..situacion(Mision::Matar(actor(2)))
+        };
+        Encuentro::generar(&m, &s, 0, &mut Lcg(1)).unwrap()
+    };
+    let gente = |e: &Encuentro| {
+        e.fichas
+            .iter()
+            .filter(|f| f.lugar_de_gente().is_some() && !f.salio)
+            .count()
+    };
+    assert!(
+        gente(&a_la(HORA_DE_LLEGADA)) < gente(&a_la(19)),
+        "de tarde, trabajan"
+    );
+    let e = a_la(1);
+    let dormidos: Vec<&Ficha> = e.fichas.iter().filter(|f| f.dormido).collect();
+    assert!(!dormidos.is_empty(), "de noche duermen");
+    for f in dormidos {
+        assert!(
+            matches!(
+                e.adornos.get(&f.posicion),
+                Some(Adorno::Cama | Adorno::Estera)
+            ),
+            "en una cama"
+        );
+    }
+}
+
+#[test]
+fn de_noche_el_sirviente_duerme_no_ve_y_lo_despierta_un_grito() {
+    let m = palacio().bien(2, &["tesoro"]).mundo();
+    let s = SituacionMision {
+        hora: 1,
+        ..situacion(Mision::Matar(actor(2)))
+    };
+    let mut e = Encuentro::generar(&m, &s, 0, &mut Fija(0)).unwrap();
+    // Siempre queda algún guardia despierto.
+    let despierto = e
+        .fichas
+        .iter()
+        .find(|f| {
+            matches!(
+                f.identidad,
+                Identidad::Generico {
+                    clase: ClaseGenerico::Guardia,
+                    ..
+                }
+            ) && !f.dormido
+        })
+        .expect("un guardia despierto")
+        .id;
+    let s = e
+        .fichas
+        .iter()
+        .find(|f| f.dormido && f.presente && f.lugar_de_gente().is_none())
+        .expect("un sirviente dormido")
+        .clone();
+    // Duerme en el cuarto del servicio.
+    let cuarto = e.espacio_en(s.posicion).unwrap();
+    assert_eq!(
+        e.contexto.espacios[usize::from(cuarto.0)].nombre,
+        "cuarto del servicio"
+    );
+    // El grupo, pegado a él: no lo ve.
+    let i = e.fichas.iter().position(|f| f.aliado).unwrap();
+    let al_lado = e
+        .vecinos_caminables(s.posicion)
+        .into_iter()
+        .find(|q| e.fichas.iter().all(|f| f.posicion != *q))
+        .unwrap();
+    e.fichas[i].posicion = al_lado;
+    e.vigilar(&mut Fija(0)).unwrap();
+    assert!(e.ficha(s.id).unwrap().dormido && !e.enterado(s.id));
+    // Un guardia que ya sabe grita a su lado: se despierta.
+    e.fichas[i].posicion = e.entrada;
+    let j = e.fichas.iter().position(|f| f.id == despierto).unwrap();
+    e.fichas[j].posicion = al_lado;
+    e.enterados.insert(despierto);
+    e.vigilar(&mut Fija(0)).unwrap();
+    assert!(!e.ficha(s.id).unwrap().dormido && e.enterado(s.id));
 }

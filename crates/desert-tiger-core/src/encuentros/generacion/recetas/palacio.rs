@@ -179,6 +179,10 @@ pub(crate) fn construir(
     // Sin el tesoro arriba, la segunda sala del ala sin primer piso es la
     // cámara del tesoro: solo se entra desde la sala de honor.
     let camara = (!tesoro_arriba).then_some(lado_alto.otro());
+    // Donde se duerme (contrato 15, 4.17): el cuarto del servicio es la
+    // segunda sala del ala sin cámara del tesoro; el cuerpo de guardia, la
+    // primera de la otra.
+    let lado_cuarto = camara.map_or(Lado::Sur, Lado::otro);
 
     let mut p = Plano::nuevo(ancho, alto, ALTURA)?;
     p.con_subsuelo(NIVEL)?;
@@ -279,8 +283,13 @@ pub(crate) fn construir(
             Lado::Norte => format!("{n} del ala norte"),
             Lado::Sur => format!("{n} del ala sur"),
         };
+        let guardia = lado != lado_cuarto;
         let primera = p.espacio_entre(
-            &nombre("primera sala"),
+            &if guardia {
+                "cuerpo de guardia".to_owned()
+            } else {
+                nombre("primera sala")
+            },
             Zona::nueva(x0 + 1, f0, division, f1),
             NIVEL,
             tope,
@@ -288,12 +297,21 @@ pub(crate) fn construir(
         let zona = Zona::nueva(division + 1, f0, xb + 1, f1);
         let segunda = if camara == Some(lado) {
             p.espacio_entre("cámara del tesoro", zona, NIVEL, tope)
+        } else if lado == lado_cuarto {
+            p.espacio_entre("cuarto del servicio", zona, NIVEL, tope)
         } else {
             p.espacio_entre(&nombre("segunda sala"), zona, NIVEL, tope)
         };
-        p.uso(primera, Uso::Salon);
+        p.uso(primera, if guardia { Uso::Barracas } else { Uso::Salon });
         if camara != Some(lado) {
-            p.uso(segunda, Uso::Salon);
+            p.uso(
+                segunda,
+                if lado == lado_cuarto {
+                    Uso::Servicio
+                } else {
+                    Uso::Salon
+                },
+            );
         }
         Ala { primera, segunda }
     };
@@ -302,7 +320,7 @@ pub(crate) fn construir(
     let de = |lado: Lado| if lado == Lado::Norte { &norte } else { &sur };
     let (fa0, fa1) = m.interior_ala(lado_alto);
     let alto_ala = p.espacio_entre(
-        "primer piso",
+        "aposentos del señor",
         Zona::nueva(x0 + 1, fa0, xb + 1, fa1),
         ALTO,
         todo,
@@ -486,9 +504,10 @@ pub(crate) fn construir(
     for calle in [calle, calle_norte, calle_sur] {
         p.uso(calle, Uso::Calle);
     }
-    for sala in [vestibulo, honor, alto_ala] {
+    for sala in [vestibulo, honor] {
         p.uso(sala, Uso::Salon);
     }
+    p.uso(alto_ala, Uso::Aposentos);
     p.uso(patio, Uso::Patio);
     p.orientar(azar)?;
     Ok(p)

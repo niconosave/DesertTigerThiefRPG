@@ -60,6 +60,7 @@ pub(super) fn fichas(
                 // enteran (4.16).
                 presente: presente
                     || matches!(clase, ClaseGenerico::GuardiaCiudad | ClaseGenerico::Soldado),
+                dormido: false,
             },
         });
     }
@@ -102,6 +103,7 @@ fn ficha_de_actor(
         salio: false,
         transportado_por: None,
         presente: false,
+        dormido: false,
     })
 }
 

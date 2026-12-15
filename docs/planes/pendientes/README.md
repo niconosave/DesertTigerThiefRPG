@@ -12,9 +12,10 @@ relieve](./2026-12-14-75-ciudad-con-relieve.md) (PLAN-2026-075) está
 implementada hasta su paso 9b; sus pruebas básicas y su prueba jugable quedan
 para después. La [gente en la calle y vigilar con
 razón](../completados/2026-12-14-77-gente-en-la-calle-y-vigilar-con-razon.md)
-(PLAN-2026-077, que absorbió al 078) está terminada. Siguen, en el orden que
-eligió el usuario: la hora del día (PLAN-2026-080), los criminales por lugar
-(PLAN-2026-079) y el río en la ciudad (PLAN-2026-076). Esos tres todavía no tienen su plan escrito.
+(PLAN-2026-077, que absorbió al 078) está terminada. La [hora del
+día](../completados/2026-12-15-80-hora-del-dia.md) (PLAN-2026-080) también. Siguen, en el orden que
+eligió el usuario: los criminales por lugar (PLAN-2026-079) y el río en la
+ciudad (PLAN-2026-076). Esos tres todavía no tienen su plan escrito.
 
 ## Combate con comportamientos, mapa de peligro y temple
 

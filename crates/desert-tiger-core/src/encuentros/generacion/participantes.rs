@@ -4,7 +4,8 @@
 //! ordenada de reglas de presencia; la primera que decide, gana.
 use super::super::*;
 use super::analisis::Custodia;
-use super::mision::{self, Mision, SituacionMision, relaciones};
+use super::horario;
+use super::mision::{self, Franja, Mision, SituacionMision, relaciones};
 use super::recetas::{Receta, barrio::Barrio};
 use super::tipo::Ambiente;
 use super::vocabulario::{SABE_PELEAR, TAMANOS_DE_TESORO, TESORO};
@@ -204,8 +205,16 @@ fn de_la_ciudad(
         Receta::Fuerte(_) => Some((SOLDADOS, ClaseGenerico::Soldado, Papel::Defensor)),
         _ => None,
     };
+    // Según la hora, no todos están (contrato 15, 4.17): se sortea igual,
+    // para no mover el azar, y se suman los que están.
+    let franja = Franja::de_hora(situacion.hora);
     if let Some((cuantos, clase, papel)) = propios {
-        for _ in 0..entre(azar, cuantos)? {
+        let n = entre(azar, cuantos)?;
+        let estan = match horario::Quienes::de(Identidad::Generico { clase, numero: 0 }) {
+            Some(q) => horario::cuantos_estan(q, franja, n),
+            None => n,
+        };
+        for _ in 0..estan {
             sumar(clase, papel, &mut todos);
         }
     }
@@ -226,13 +235,23 @@ fn de_la_ciudad(
         grupos.push((Sitio::Agua, entre(azar, GENTE_AGUA)?, (1, 2)));
     }
     if !mision::gobernantes(mundo, situacion.lugar).is_empty() {
-        for _ in 0..2 * entre(azar, parejas)? {
+        let sorteadas = entre(azar, parejas)?;
+        let n = if horario::guardia_minima(franja) {
+            parejas.0
+        } else {
+            sorteadas
+        };
+        for _ in 0..2 * n {
             sumar(ClaseGenerico::GuardiaCiudad, Papel::Defensor, &mut todos);
         }
     }
     for (sitio, cuantos, (veces, de)) in grupos {
-        for _ in 0..cuantos {
+        let estan = horario::cuantos_estan(horario::Quienes::Gente(sitio), franja, cuantos);
+        for k in 0..cuantos {
             let quieto = sortear(azar, de)? < veces;
+            if k >= estan {
+                continue;
+            }
             sumar(
                 ClaseGenerico::Gente { sitio, quieto },
                 Papel::Presente,

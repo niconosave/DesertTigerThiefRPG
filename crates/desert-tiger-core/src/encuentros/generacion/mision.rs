@@ -10,12 +10,71 @@ pub enum Mision {
     Robar(IdObjeto),
 }
 
+/// La hora a la que llega el grupo, por ahora siempre la misma: las 15, de
+/// tarde (contrato 15, 4.17). La hora 0 es la medianoche.
+pub const HORA_DE_LLEGADA: u8 = 15;
+
+/// Las franjas del día (contrato 15, 4.17).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Franja {
+    /// De 21 a 5.
+    Noche,
+    /// De 5 a 7: la gente se levanta antes de ir a trabajar.
+    Madrugada,
+    /// De 7 a 12.
+    Manana,
+    /// De 12 a 18.
+    Tarde,
+    /// De 18 a 21.
+    Anochecer,
+}
+
+impl Franja {
+    pub const TODAS: [Franja; 5] = [
+        Franja::Noche,
+        Franja::Madrugada,
+        Franja::Manana,
+        Franja::Tarde,
+        Franja::Anochecer,
+    ];
+    pub fn de_hora(hora: u8) -> Self {
+        match hora % 24 {
+            5..=6 => Self::Madrugada,
+            7..=11 => Self::Manana,
+            12..=17 => Self::Tarde,
+            18..=20 => Self::Anochecer,
+            _ => Self::Noche,
+        }
+    }
+    /// Una hora de la franja, para elegirla en el menú de desarrollo.
+    pub fn hora(self) -> u8 {
+        match self {
+            Self::Noche => 1,
+            Self::Madrugada => 6,
+            Self::Manana => 9,
+            Self::Tarde => HORA_DE_LLEGADA,
+            Self::Anochecer => 19,
+        }
+    }
+    pub fn nombre(self) -> &'static str {
+        match self {
+            Self::Noche => "noche",
+            Self::Madrugada => "madrugada",
+            Self::Manana => "mañana",
+            Self::Tarde => "tarde",
+            Self::Anochecer => "anochecer",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SituacionMision {
     pub lugar: IdLugar,
     /// El jugador y los integrantes vivos del grupo, en ese orden.
     pub grupo: Vec<IdActor>,
     pub mision: Mision,
+    /// La hora del encuentro, de 0 a 23 (contrato 15, 4.17).
+    pub hora: u8,
 }
 
 /// Relaciones de un tipo que tocan a `extremo`, por orden de id.

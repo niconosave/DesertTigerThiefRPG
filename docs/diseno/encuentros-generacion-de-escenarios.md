@@ -526,7 +526,7 @@ el detalle técnico está en el contrato 15, 4.16.
     ni 3, y el blanco y lo que viene a buscar están en un lugar público.
   - Si no, se infiltra o embosca, como hasta ahora.
 
-### 3.5 quinquies La hora del día (pendiente, PLAN-2026-080)
+### 3.5 quinquies La hora del día (PLAN-2026-080)
 
 Pedida por el usuario el 2026-12-14. Quien ataca a alguien en un lugar con
 mucha gente tiene el buen sentido de elegir la hora: de noche, cuando la
@@ -543,9 +543,11 @@ llena siempre de gente, y el encuentro tiene una **hora del día**.
     resto no está: se fue a trabajar, a comprar o a su casa, y no se pone;
   - **cuántos duermen:** de los que están, la parte que duerme.
 - **Ejemplos:**
-  - **calles:** de día, mucha gente en el barrio viejo; en el barrio nuevo,
-    a media mañana muchos están afuera trabajando y hay poca. De noche casi
-    nadie en la calle, y los vecinos duermen en sus casas;
+  - **calles:** de día hay poca gente, porque muchos están trabajando (en
+    el barrio nuevo, menos todavía). De noche están todos, pero durmiendo
+    en sus casas. Hay mucha gente despierta en la calle en dos franjas
+    cortas: al amanecer, antes de ir a trabajar, y al anochecer (usuario,
+    2026-12-15);
   - **palacio:** la gente trabaja ahí mismo, así que está más o menos igual
     todo el día; de noche, la mayoría de los sirvientes duerme;
   - **gran puerto:** mucha gente de día y casi nadie de noche;
@@ -562,6 +564,25 @@ llena siempre de gente, y el encuentro tiene una **hora del día**.
 - **Más adelante:** la luz (de noche se ve menos lejos, y los faroles y las
   fogatas alumbran), y que el jugador elija la hora o espere a la hora
   indicada.
+
+**Propuesta del plan 080, aprobada por el usuario (2026-12-15).** El
+detalle está en el [plan](../planes/completados/2026-12-15-80-hora-del-dia.md)
+y, al implementarse, en el contrato 15, 4.17.
+
+- **Por ahora el grupo llega siempre de tarde, a las 15.** La hora 0 es la
+  medianoche. En el menú de desarrollo se puede elegir la franja.
+- **Las franjas:** noche (21 a 5), madrugada (5 a 7), mañana (7 a 12),
+  tarde (12 a 18) y anochecer (18 a 21).
+- **Una tabla por receta**, con qué parte de cada clase está y qué parte
+  duerme en cada franja. Se redondea sin azar.
+- **Dormir:** en una cama libre de su lugar (los vecinos, en las casas de
+  su barrio); sin cama, no se pone. No ve. Se despierta con un grito, con
+  ruido cerca o si alguien pasa pegado.
+- **Los guardias se turnan:** queda despierto al menos uno por rol. La
+  guardia de la ciudad, de noche, sale con el mínimo de parejas.
+- **Los actores con nombre** siguen como hoy, siempre despiertos.
+- **Primero que funcione.** No se deja afuera nada por la lentitud: eso se
+  revisa después (usuario, 2026-12-15).
 
 ### 3.6 Colocación
 

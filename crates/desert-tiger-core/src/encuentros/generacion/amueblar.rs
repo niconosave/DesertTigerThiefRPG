@@ -18,6 +18,8 @@ pub(crate) enum Uso {
     Archivo,
     Deposito,
     Barracas,
+    /// Donde duerme el servicio de un palacio (contrato 15, 4.17).
+    Servicio,
     Cocina,
     Armeria,
     Establo,
@@ -92,6 +94,7 @@ fn piezas(uso: Uso) -> &'static [Pieza] {
         Uso::Archivo => &[(Estanteria, 6, true), (Cofre, 30, true)],
         Uso::Deposito => &[(Saco, 15, false), (Tonel, 20, false), (Cajon, 20, false)],
         Uso::Barracas => &[(Catre, 4, true), (Cofre, 20, true)],
+        Uso::Servicio => &[(Estera, 6, false), (Cofre, 30, true)],
         Uso::Cocina => &[
             (Horno, 40, true),
             (Mesa, 30, false),
