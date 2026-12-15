@@ -52,10 +52,12 @@ pub(super) fn fichas(
                 ataque: 0,
                 defensa: 0,
                 orgulloso: false,
-                disciplinado: disciplina && clase == ClaseGenerico::Guardia,
+                disciplinado: (disciplina && clase == ClaseGenerico::Guardia)
+                    || clase == ClaseGenerico::GuardiaCiudad,
                 salio: false,
                 transportado_por: None,
-                presente,
+                // La guardia de la ciudad, hasta que se entera (4.16).
+                presente: presente || clase == ClaseGenerico::GuardiaCiudad,
             },
         });
     }

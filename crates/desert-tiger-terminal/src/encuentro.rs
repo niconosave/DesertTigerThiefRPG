@@ -278,10 +278,13 @@ pub(crate) enum Momento {
 pub(crate) const INTERVALO_BASE: Duration = Duration::from_millis(350);
 
 /// La letra de una ficha en pie: cada uno del grupo con la suya; de los
-/// otros, `E` quien pelea y `s` quien solo estaba ahí (un sirviente).
+/// otros, `E` quien pelea, `g` la gente de la calle y `s` quien solo estaba
+/// ahí (un sirviente).
 fn letra_de(f: &FichaEncuentro) -> char {
     if f.aliado {
         (b'A' + (f.id % 26) as u8) as char
+    } else if f.gente {
+        'g'
     } else if f.presente {
         's'
     } else {
@@ -1585,6 +1588,7 @@ mod pruebas {
         assert_eq!(letra_de(&guardia), 'E');
         let sirviente = FichaEncuentro {
             presente: true,
+            gente: false,
             ..guardia
         };
         assert_eq!(letra_de(&sirviente), 's');
@@ -1626,6 +1630,7 @@ mod pruebas {
                 postura: PosturaFicha::Firme,
                 distraido: false,
                 presente: false,
+                gente: false,
                 voz: Default::default(),
             }],
             texto: "El grupo entra en combate.".into(),

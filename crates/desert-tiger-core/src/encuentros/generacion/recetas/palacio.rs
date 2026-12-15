@@ -22,13 +22,15 @@ use super::super::super::*;
 use super::super::Uso;
 use super::super::plano::{Plano, Punto, Zona};
 use super::super::tipo::Ambiente;
-use super::barrio::{Barrio, levantar, puertas};
+use super::barrio::Barrio;
 use super::calles::{self, Amarre, entre};
+use super::{nuevo, viejo};
 
 /// Filas de agua del amarre, al norte.
-const AGUA: u16 = 3;
+const AGUA: (u16, u16) = (11, 13);
 
-const ALTURA: u16 = 10;
+/// Lo mismo que las calles: las casas del barrio tienen pisos y terraza.
+const ALTURA: u16 = crate::encuentros::MAX_ALTURA;
 /// Losa de la planta baja y de la calle: el subsuelo camina en z 1.
 const NIVEL: u16 = 3;
 /// Donde se para una ficha en la planta baja.
@@ -42,7 +44,10 @@ const DINTEL: u16 = NIVEL + 2;
 /// Filas de calle alrededor del palacio y columnas de la avenida.
 const CALLE: u16 = 3;
 const VESTIBULO: u16 = 3;
-const ANCHO_MANZANAS: (u16, u16) = (12, 16);
+/// La franja del barrio, al oeste de la avenida (plan 075, paso 9b): el
+/// viejo, de callejuelas; el nuevo, la calle del borde y una manzana.
+const ANCHO_VIEJO: (u16, u16) = (20, 26);
+const ANCHO_NUEVO: (u16, u16) = (25, 31);
 const FONDO_ALA: (u16, u16) = (4, 5);
 const ANCHO_PATIO: (u16, u16) = (8, 12);
 const ALTO_PATIO: (u16, u16) = (5, 7);
@@ -115,19 +120,35 @@ fn en(x: u16, y: u16, z: u16) -> Posicion {
     Posicion { x, y, z }
 }
 
+/// El barrio que se levantó al oeste, para conectarlo al final.
+enum Levantado {
+    Viejo(viejo::Viejo),
+    Nuevo(nuevo::Nuevo),
+}
+
 pub(crate) fn construir(
     barrio: Barrio,
     ambiente: &BTreeSet<Ambiente>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Plano, ErrorEncuentro> {
     // Medidas.
-    let ancho_manzanas = entre(azar, ANCHO_MANZANAS)?;
+    let ancho_manzanas = entre(
+        azar,
+        match barrio {
+            Barrio::Viejo => ANCHO_VIEJO,
+            Barrio::Ordenado => ANCHO_NUEVO,
+        },
+    )?;
     let fondo_ala = entre(azar, FONDO_ALA)?;
     let ancho_patio = entre(azar, ANCHO_PATIO)?;
     let alto_patio = entre(azar, ALTO_PATIO)?;
     let fondo_honor = entre(azar, FONDO_HONOR)?;
     let amarre = Amarre::de(ambiente);
-    let agua = if amarre == Amarre::Ninguno { 0 } else { AGUA };
+    let agua = if amarre == Amarre::Ninguno {
+        0
+    } else {
+        entre(azar, AGUA)?
+    };
     let x0 = ancho_manzanas + CALLE;
     let xa = x0 + VESTIBULO + 2;
     let xb = xa + ancho_patio - 1;
@@ -167,24 +188,41 @@ pub(crate) fn construir(
     // cada lado; con puerto, el agua al norte.
     let (pc0, pc1) = m.filas_centro();
     let frente = x0 - CALLE - 1;
-    let plaza = Zona::nueva(frente.saturating_sub(4), pc0, x0 - 1, pc1);
-    let entrada_zona = Zona::nueva(0, m.medio - 1, 1, m.medio + 1);
-    // El barrio da a la avenida por todo su borde este.
-    let semillas: Vec<(u16, u16)> = (y0..=y1)
-        .map(|y| (frente, y))
-        .chain([(0, m.medio)])
-        .collect();
-    let casas = levantar(
-        &mut p,
-        Zona::nueva(0, y0, frente, y1),
-        barrio,
-        &[plaza, entrada_zona],
-        &semillas,
-        azar,
-    )?
-    .casas;
+    // El barrio llega hasta el palacio: la avenida es su plaza (viejo) o la
+    // calle de enfrente de su hilera del este (nuevo). Con agua, queda una
+    // calle junto a la orilla.
+    let plaza = Zona::nueva(frente + 1, pc0, x0 - 1, pc1);
+    let tierra = Zona::nueva(0, if agua > 0 { y0 } else { 0 }, x0 - 1, alto - 1);
+    // La avenida va de punta a punta: lleva a las calles del norte y del
+    // sur del palacio.
+    let avenida = Zona::nueva(frente + 1, tierra.y0, x0 - 1, tierra.y1);
+    let primer_espacio = p.contexto.espacios.len();
+    let barrio_ = match barrio {
+        Barrio::Viejo => Levantado::Viejo(viejo::levantar(
+            &mut p,
+            tierra,
+            (0, m.medio),
+            (1, 1),
+            false,
+            None,
+            &|_, _| false,
+            false,
+            Some(avenida),
+            azar,
+        )?),
+        Barrio::Ordenado => Levantado::Nuevo(nuevo::levantar(
+            &mut p,
+            tierra,
+            false,
+            false,
+            ambiente.contains(&Ambiente::Fertil),
+            Some((frente, m.medio)),
+            azar,
+        )?),
+    };
+    let del_barrio = primer_espacio..p.contexto.espacios.len();
     if ambiente.contains(&Ambiente::Mercado) {
-        calles::mercado(&mut p, plaza, en(x0 - 1, m.medio, BAJA));
+        calles::mercado(&mut p, plaza, en(x0 - 1, m.medio, BAJA), None);
     }
     if agua > 0 {
         // El amarre principal, frente al barrio y lejos del palacio.
@@ -427,7 +465,10 @@ pub(crate) fn construir(
 
     // La entrada, en el borde oeste, a la altura de la puerta principal.
     let entrada = en(0, m.medio, BAJA);
-    puertas(&mut p, &casas, |_, _| calle, azar)?;
+    match barrio_ {
+        Levantado::Viejo(b) => viejo::conectar(&mut p, b, azar)?,
+        Levantado::Nuevo(b) => nuevo::conectar(&mut p, b, azar)?,
+    }
     calles::salida(&mut p, calle, entrada);
     p.entrada = entrada;
     p.referencias = vec![
@@ -440,7 +481,7 @@ pub(crate) fn construir(
     p.asentamiento = (0..p.contexto.espacios.len() as u16)
         .map(IdEspacio)
         .filter(|e| ![calle, calle_norte, calle_sur, alcantarilla].contains(e))
-        .filter(|e| !casas.iter().any(|c| c.espacio == *e))
+        .filter(|e| !del_barrio.contains(&usize::from(e.0)))
         .collect();
     for calle in [calle, calle_norte, calle_sur] {
         p.uso(calle, Uso::Calle);

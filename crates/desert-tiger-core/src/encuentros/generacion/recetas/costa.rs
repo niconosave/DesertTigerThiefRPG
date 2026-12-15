@@ -94,7 +94,7 @@ pub(crate) fn trazar(
             fondo.poner(Zona::casilla(x as u16, y), mar);
         }
     }
-    if ambiente.contains(&Ambiente::Puerto) {
+    if ambiente.contains(&Ambiente::Puerto) || ambiente.contains(&Ambiente::Muelle) {
         // Un muelle de una casilla, desde la orilla hasta el borde.
         let x = entre(azar, (3, ancho - 4))?;
         if evitar.is_none_or(|z| !(z.x0..=z.x1).contains(&x)) {

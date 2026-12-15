@@ -58,7 +58,13 @@ impl Encuentro {
                     a.frontera = frontera;
                 }
                 Some(_) => a.quietos = a.quietos.saturating_add(1),
-                None => *a = Avance::default(),
+                // Sin camino oculto hasta la meta también se espera a que
+                // se abra uno: el plazo sigue corriendo.
+                None => {
+                    a.mejor = None;
+                    a.frontera = vec![];
+                    a.quietos = a.quietos.saturating_add(1);
+                }
             }
         }
     }
@@ -189,7 +195,6 @@ impl Encuentro {
     pub(crate) fn esperando_oportunidad(&self) -> bool {
         self.plan_activo(true).is_some_and(|p| {
             self.mide_avance(p)
-                && p.avance.mejor.is_some()
                 && (!self.sin_paso_oculto(p) || !p.respondidas.contains(&Situacion::SinPasoOculto))
         })
     }

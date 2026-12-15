@@ -63,6 +63,8 @@ pub enum Ambiente {
     Sombreado,
     RiscoEstrecho,
     Puerto,
+    /// Tiene un muelle de planchas (sin `Puerto`, el amarre es este).
+    Muelle,
     Mercado,
     /// Agua que se puede vadear: el vado de la ribera, más franjas en el pantano.
     AguasSomeras,

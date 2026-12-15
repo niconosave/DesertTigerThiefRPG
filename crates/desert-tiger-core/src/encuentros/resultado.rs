@@ -252,6 +252,7 @@ impl Encuentro {
     pub fn captor_en_el_mundo(&self, captor: &Ficha) -> Option<IdActor> {
         captor
             .actor()
+            .or(self.gobernante.filter(|_| captor.de_la_ciudad()))
             .or_else(|| {
                 self.lider_defensores
                     .and_then(|l| self.ficha(l))

@@ -187,10 +187,7 @@ impl Encuentro {
         }
         if plan.tipo.evacua() {
             Papel::Evacuado
-        } else if plan.tipo == TipoPlan::Vigilar
-            && self.vigia(f.id).is_some()
-            && !self.enterado(f.id)
-        {
+        } else if !f.aliado && self.vigia(f.id).is_some() && !self.enterado(f.id) {
             Papel::Vigia
         } else if !f.aliado || plan.tiene(Consigna::Resistir) {
             Papel::Combatiente

@@ -3,7 +3,7 @@
 //! buscar. Corre sobre el encuentro recién armado para usar sus reglas de
 //! movimiento, pero solo lee la geometría: no mira a los participantes, y
 //! ningún puesto depende de la misión.
-use super::super::vigilancia::{ClaseRol, Puesto, Rol};
+use super::super::vigilancia::{ClaseRol, LugaresDeGente, Puesto, Rol};
 use super::super::*;
 use super::plano::Punto;
 use std::collections::VecDeque;
@@ -32,7 +32,24 @@ pub(super) struct Marcas<'a> {
     pub asentamiento: &'a BTreeSet<IdEspacio>,
     /// Dónde va lo que se viene a buscar, si la receta le dejó lugar.
     pub resguardo: Option<Posicion>,
+    /// Los espacios públicos: calles, plazas y amarre fuera del
+    /// asentamiento (contrato 15, 4.16).
+    pub publicos: &'a BTreeSet<IdEspacio>,
+    /// Los puestos del mercado, si hay.
+    pub puestos_de_mercado: &'a [Posicion],
 }
+
+/// Separación entre los inicios de la gente: más no hace falta, y
+/// buscar más lejos los manda a los bordes.
+const SEPARACION_GENTE: u16 = 8;
+/// Casillas del borde del tablero que las rondas de la ciudad no pisan.
+const BORDE_RONDA: u16 = 4;
+/// Ningún inicio de la gente queda más cerca de la entrada (caminando).
+const LEJOS_DE_LA_ENTRADA: u32 = 10;
+/// Inicios de cada lugar: tantos como su máximo de gente.
+const INICIOS: (usize, usize, usize) = (6, 3, 2);
+/// Lo que camina cada uno, ida, en la calle, el mercado y junto al agua.
+const PASEO: (u32, u32, u32) = (12, 5, 8);
 
 pub(super) struct Analisis {
     /// Los accesos angostos, con sus rodeos.
@@ -43,6 +60,10 @@ pub(super) struct Analisis {
     pub roles: Vec<Rol>,
     /// Dónde trabaja cada presente, en el orden en que se reparten.
     pub presentes: Vec<Puesto>,
+    /// Dónde anda la gente de la calle.
+    pub gente: LugaresDeGente,
+    /// Una ronda por pareja de la guardia de la ciudad, como mucho dos.
+    pub rondas_de_ciudad: Vec<Puesto>,
     /// Donde espera el jefe: el lugar de honor.
     pub lugar_jefe: Posicion,
     /// Dónde va el tesoro o el cautivo.
@@ -100,6 +121,17 @@ impl Encuentro {
     /// puerta no impide vigilar el paso que cierra.
     fn pisable(&self, p: Posicion) -> bool {
         self.suelo(p) && self.obstaculo_en_perfil(p).is_none()
+    }
+
+    /// Casilla donde alguien puede empezar parado: pisable y sin una puerta
+    /// cerrada encima. Las rondas pasan por las puertas; nadie arranca en
+    /// una.
+    fn parable(&self, p: Posicion) -> bool {
+        self.pisable(p)
+            && self.puerta_cerrada_en(p).is_none()
+            && self
+                .puerta_cerrada_en(Posicion { z: p.z + 1, ..p })
+                .is_none()
     }
 
     /// Las casillas a las que se llega caminando desde la entrada, por
@@ -239,6 +271,9 @@ impl Encuentro {
 
     /// La casilla más adentro, hasta `pasos`, a la que se llega derecho desde
     /// el acceso sin salir del espacio.
+    /// Nadie se para sobre una puerta cerrada: si el acceso es una puerta y
+    /// detrás empieza otro espacio (la habitación de una casa), el puesto
+    /// pasa a la primera casilla de adentro.
     fn hacia_adentro(&self, desde: Posicion, d: (i32, i32), pasos: i32) -> Posicion {
         let espacio = self.espacio_en(desde);
         let mut mejor = desde;
@@ -246,6 +281,23 @@ impl Encuentro {
             match mover(desde, d, k) {
                 Some(p) if self.espacio_en(p) == espacio && self.pisable(p) => mejor = p,
                 _ => break,
+            }
+        }
+        if !self.parable(mejor) {
+            for k in 1..=pasos.max(1) {
+                match mover(desde, d, k) {
+                    Some(p) if self.parable(p) => return p,
+                    Some(p) if self.pisable(p) => {}
+                    _ => break,
+                }
+            }
+            // Si adentro no hay dónde pararse, al lado de la puerta o
+            // afuera, frente a ella.
+            let (a, b) = (d.1, -d.0);
+            for e in [(a, b), (-a, -b), (-d.0, -d.1)] {
+                if let Some(p) = mover(desde, e, 1).filter(|p| self.parable(*p)) {
+                    return p;
+                }
             }
         }
         mejor
@@ -343,11 +395,39 @@ impl Encuentro {
         );
         ocupadas.insert(lugar_resguardado);
         let presentes = self.puestos_de_presentes(marcas, &caminado, &casillas, &ocupadas);
+        let publicas: Vec<Posicion> = marcas
+            .publicos
+            .iter()
+            .flat_map(|e| casillas(*e).iter().copied())
+            .filter(|p| self.parable(*p) && !ocupadas.contains(p))
+            .collect();
+        let gente = self.lugares_de_gente(marcas, &caminado, &publicas);
+        // Las rondas no van pegadas al borde del tablero.
+        let adentro: Vec<Posicion> = publicas
+            .iter()
+            .copied()
+            .filter(|p| {
+                p.x >= BORDE_RONDA
+                    && p.y >= BORDE_RONDA
+                    && p.x + BORDE_RONDA < self.ancho
+                    && p.y + BORDE_RONDA < self.alto
+            })
+            .collect();
+        let rondas_de_ciudad = self.rondas_de_ciudad(
+            &caminado,
+            if adentro.is_empty() {
+                &publicas
+            } else {
+                &adentro
+            },
+        );
         Ok(Analisis {
             pasos,
             puesto_jefe,
             roles,
             presentes,
+            gente,
+            rondas_de_ciudad,
             lugar_jefe,
             lugar_resguardado,
         })
@@ -520,7 +600,7 @@ impl Encuentro {
                 let mut libres: Vec<Posicion> = casillas(e)
                     .iter()
                     .copied()
-                    .filter(|p| self.pisable(*p) && !ocupadas.contains(p))
+                    .filter(|p| self.parable(*p) && !ocupadas.contains(p))
                     .collect();
                 libres.sort_by_key(|p| (std::cmp::Reverse(lejos_de_accesos(p)), *p));
                 let vecino = accesos.iter().map(|a| a.hacia).min();
@@ -528,7 +608,7 @@ impl Encuentro {
                     casillas(v)
                         .iter()
                         .copied()
-                        .filter(|p| self.pisable(*p) && !ocupadas.contains(p))
+                        .filter(|p| self.parable(*p) && !ocupadas.contains(p))
                         .min_by_key(|p| (distancia(*desde, *p), *p))
                 });
                 (libres, destino)
@@ -556,6 +636,152 @@ impl Encuentro {
             }
         }
         puestos
+    }
+
+    /// Dónde anda la gente (contrato 15, 4.16): los inicios, de a uno, en
+    /// la candidata más lejana de la entrada y de los ya elegidos, y el
+    /// destino a `PASEO` pasos caminando.
+    fn lugares_de_gente(
+        &self,
+        marcas: &Marcas,
+        caminado: &BTreeMap<Posicion, u32>,
+        publicas: &[Posicion],
+    ) -> LugaresDeGente {
+        let lejos = |p: &Posicion| caminado.get(p).is_some_and(|d| *d >= LEJOS_DE_LA_ENTRADA);
+        let junto_a_un_puesto = |p: &Posicion| {
+            marcas
+                .puestos_de_mercado
+                .iter()
+                .any(|q| q.z == p.z && distancia(*p, *q) == 1)
+        };
+        let agua_cerca = |p: &Posicion| {
+            (-2i32..=2).any(|dx| {
+                (-2i32..=2).any(|dy| {
+                    (0..=2).any(|dz| {
+                        let (x, y) = (i32::from(p.x) + dx, i32::from(p.y) + dy);
+                        x >= 0
+                            && y >= 0
+                            && p.z >= dz
+                            && matches!(
+                                self.terreno(Posicion {
+                                    x: x as u16,
+                                    y: y as u16,
+                                    z: p.z - dz,
+                                }),
+                                Some(Celda::Agua(_))
+                            )
+                    })
+                })
+            })
+        };
+        let mercado: Vec<Posicion> = publicas
+            .iter()
+            .copied()
+            .filter(|p| lejos(p) && junto_a_un_puesto(p))
+            .collect();
+        let agua: Vec<Posicion> = publicas
+            .iter()
+            .copied()
+            .filter(|p| lejos(p) && agua_cerca(p))
+            .collect();
+        let calle: Vec<Posicion> = publicas
+            .iter()
+            .copied()
+            .filter(|p| lejos(p) && !junto_a_un_puesto(p))
+            .collect();
+        // Repartidos por el barrio, lo más cerca del centro que se pueda.
+        let centro = Posicion {
+            x: self.ancho / 2,
+            y: self.alto / 2,
+            z: 0,
+        };
+        let mut elegidos: Vec<Posicion> = vec![];
+        let mut puestos = |candidatas: &[Posicion], cuantos: usize, paseo: u32| {
+            let mut r = vec![];
+            for _ in 0..cuantos {
+                let Some(inicio) = candidatas
+                    .iter()
+                    .copied()
+                    .filter(|p| !elegidos.contains(p))
+                    .max_by_key(|p| {
+                        let cerca = elegidos
+                            .iter()
+                            .map(|q| distancia(*p, *q))
+                            .min()
+                            .unwrap_or(u16::MAX)
+                            .min(SEPARACION_GENTE);
+                        (cerca, std::cmp::Reverse((distancia(*p, centro), *p)))
+                    })
+                else {
+                    break;
+                };
+                elegidos.push(inicio);
+                let desde = self.distancias_desde(inicio);
+                let destino = candidatas
+                    .iter()
+                    .copied()
+                    .filter(|p| *p != inicio)
+                    .filter_map(|p| desde.get(&p).map(|d| (d.abs_diff(paseo), p)))
+                    .min()
+                    .map_or(inicio, |(_, p)| p);
+                r.push(Puesto {
+                    mirada: mirada(inicio, destino),
+                    puntos: vec![inicio, destino],
+                });
+            }
+            r
+        };
+        LugaresDeGente {
+            mercado: puestos(&mercado, INICIOS.1, PASEO.1),
+            agua: puestos(&agua, INICIOS.2, PASEO.2),
+            calle: puestos(&calle, INICIOS.0, PASEO.0),
+        }
+    }
+
+    /// Las rondas de la guardia de la ciudad (contrato 15, 4.16): la
+    /// primera, de la casilla pública más lejana de la entrada a la más
+    /// lejana de esa; la segunda, de la más lejana de las dos puntas de la
+    /// primera a la más lejana de esa.
+    fn rondas_de_ciudad(
+        &self,
+        caminado: &BTreeMap<Posicion, u32>,
+        publicas: &[Posicion],
+    ) -> Vec<Puesto> {
+        let mas_lejana = |desde: &[&BTreeMap<Posicion, u32>]| {
+            publicas
+                .iter()
+                .copied()
+                .filter_map(|p| {
+                    desde
+                        .iter()
+                        .map(|d| d.get(&p).copied())
+                        .min()
+                        .flatten()
+                        .map(|d| (d, std::cmp::Reverse(p)))
+                })
+                .max()
+                .map(|(_, std::cmp::Reverse(p))| p)
+        };
+        let ronda = |a: Posicion, b: Posicion| Puesto {
+            mirada: mirada(a, b),
+            puntos: vec![a, b],
+        };
+        let Some(a) = mas_lejana(&[caminado]) else {
+            return vec![];
+        };
+        let desde_a = self.distancias_desde(a);
+        let Some(b) = mas_lejana(&[&desde_a]) else {
+            return vec![];
+        };
+        let desde_b = self.distancias_desde(b);
+        let mut rondas = vec![ronda(a, b)];
+        if let Some(c) = mas_lejana(&[&desde_a, &desde_b]) {
+            let desde_c = self.distancias_desde(c);
+            if let Some(d) = mas_lejana(&[&desde_c]) {
+                rondas.push(ronda(c, d));
+            }
+        }
+        rondas
     }
 
     /// Los puestos del rol `Entradas`: un centinela por entrada del

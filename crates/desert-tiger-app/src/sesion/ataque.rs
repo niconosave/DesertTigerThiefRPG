@@ -116,6 +116,10 @@ pub(super) fn nombre_de(c: &ContenidoValidado, identidad: Identidad) -> String {
             match clase {
                 ClaseGenerico::Guardia => "Guardia",
                 ClaseGenerico::Sirviente => "Sirviente",
+                ClaseGenerico::GuardiaCiudad => "Guardia de la ciudad",
+                ClaseGenerico::Gente { sitio, quieto } => {
+                    c.gente().nombre(sitio, quieto, numero).unwrap_or("Vecino")
+                }
             }
         ),
     }
@@ -531,7 +535,15 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
             transportado: f.transportado_por.is_some(),
             postura: super::encuadre::postura(m, f),
             distraido: !m.enterado(f.id) && m.vigia(f.id).is_some_and(|v| v.distraido()),
-            presente: f.presente,
+            // La guardia de la ciudad desprevenida se ve como quien pelea.
+            presente: f.presente && !f.de_la_ciudad(),
+            gente: matches!(
+                f.identidad,
+                Identidad::Generico {
+                    clase: ClaseGenerico::Gente { .. },
+                    ..
+                }
+            ),
             voz: voz(mundo, f.identidad),
         })
         .collect();
@@ -1212,6 +1224,16 @@ mod pruebas {
     use super::*;
     use desert_tiger_core::{LoteOperaciones, UbicacionActor};
 
+    /// Gente de la calle o guardia de la ciudad (contrato 15, 4.16).
+    fn de_la_calle(f: &desert_tiger_core::encuentros::Ficha) -> bool {
+        matches!(
+            f.identidad,
+            Identidad::Generico {
+                clase: ClaseGenerico::Gente { .. } | ClaseGenerico::GuardiaCiudad,
+                ..
+            }
+        )
+    }
     fn partida() -> (Partida, IdActor) {
         partida_con_semilla(42)
     }
@@ -1443,7 +1465,7 @@ mod pruebas {
                 .motor
                 .fichas
                 .iter()
-                .filter(|f| !f.aliado)
+                .filter(|f| !f.aliado && !de_la_calle(f))
                 .map(|f| f.presente)
                 .fold((0, 0), |(g, s), presente| if presente {
                     (g, s + 1)
@@ -1570,7 +1592,8 @@ mod pruebas {
         };
         let ubicacion_objeto = p.mundo.destino_ubicacion(ExtremoRelacion::Objeto(objeto));
         let antes = p.resto;
-        for _ in 0..8 {
+        // Con gente en la calle, la presentación tiene más que mostrar.
+        for _ in 0..16 {
             if matches!(p.vista(), VistaSesion::Encuentro(v) if v.decision.is_some()) {
                 break;
             }
@@ -1653,7 +1676,14 @@ mod pruebas {
         p.procesar(IntencionFrontend::ComenzarRecuperacion { objetivo: objeto })
             .unwrap();
         assert_eq!(
-            p.ataque.as_ref().unwrap().motor.fichas.len(),
+            p.ataque
+                .as_ref()
+                .unwrap()
+                .motor
+                .fichas
+                .iter()
+                .filter(|f| !de_la_calle(f))
+                .count(),
             1 + antes.len()
         );
         // Sin guardias, el grupo explora el palacio y otro integrante recoge
@@ -1666,13 +1696,10 @@ mod pruebas {
         }
         let e = &p.ataque.as_ref().unwrap().motor;
         assert_eq!(e.desenlace, Some(Desenlace::Exito));
+        // Quién la recoge depende de quién llega primero (con gente en la
+        // calle cambian los caminos); lo que importa es que termine en el
+        // líder.
         let portador = p.mundo.actor_jugador();
-        assert_ne!(
-            e.ficha(e.botin.as_ref().unwrap().portador.unwrap())
-                .unwrap()
-                .actor(),
-            Some(portador)
-        );
         assert_eq!(
             p.mundo.destino_ubicacion(ExtremoRelacion::Objeto(objeto)),
             Some(ExtremoRelacion::Actor(portador))
@@ -2848,7 +2875,8 @@ mod pruebas {
         let VistaSesion::Encuentro(v) = v else {
             panic!("{v:?}")
         };
-        assert!(v.fichas.iter().all(|f| f.aliado));
+        // Al entrar se ve al grupo y, si anda cerca, a la gente de la calle.
+        assert!(v.fichas.iter().all(|f| f.aliado || f.gente));
         assert!(v.celdas.contains(&TerrenoEncuentro::Desconocido));
         let viejo = IntencionFrontend::AvanzarEncuentro {
             id: v.id,

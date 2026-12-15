@@ -19,8 +19,8 @@
 use super::super::super::*;
 use super::super::Uso;
 use super::super::plano::{Plano, Punto, Zona};
-use super::barrio::{Barrio, levantar, puertas};
 use super::calles::{self, entre};
+use super::viejo;
 
 /// Dónde espera el blanco, según su oficio (diseño, 4.2).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -34,7 +34,8 @@ pub(crate) enum Puesto {
     Aduana,
 }
 
-const ALTURA: u16 = 10;
+/// Lo mismo que las calles: las casas del barrio tienen pisos y terraza.
+const ALTURA: u16 = crate::encuentros::MAX_ALTURA;
 /// Losa de la planta baja: deja lugar abajo para las dársenas hondas y la
 /// alcantarilla.
 const NIVEL: u16 = 3;
@@ -48,7 +49,8 @@ const TECHO: u16 = ALTO + 2;
 const DINTEL: u16 = NIVEL + 2;
 /// Medidas: la franja de barrio, los edificios contra el muro, el malecón y
 /// la zona de muelles.
-const FRANJA: (u16, u16) = (12, 15);
+/// Ancho del barrio viejo, callejón incluido (plan 075, paso 9b).
+const FRANJA: (u16, u16) = (18, 22);
 const EDIFICIOS: (u16, u16) = (11, 13);
 const MALECON: (u16, u16) = (7, 9);
 const MUELLES: (u16, u16) = (15, 18);
@@ -125,20 +127,22 @@ pub(crate) fn construir(
     );
     p.rellenar(Zona::nueva(xd, yh, x1h, alto - 1), Celda::Suelo);
 
-    // El barrio viejo, con la calle de los carros hasta el portón y un
-    // callejón a lo largo del muro.
-    let carros = Zona::nueva(0, medio - 2, xm - 1, medio + 1);
-    let callejon = Zona::nueva(xm - 2, 0, xm - 1, alto - 1);
-    let entrada_zona = Zona::nueva(0, medio - 3, 1, medio + 2);
-    let casas = levantar(
+    // La calle de los carros hace de plaza: las callejuelas llegan a ella.
+    // El callejón queda fuera de la tierra del barrio.
+    let primer_espacio = p.contexto.espacios.len();
+    let barrio_ = viejo::levantar(
         &mut p,
-        Zona::nueva(0, 0, xm - 1, alto - 1),
-        Barrio::Viejo,
-        &[carros, callejon, entrada_zona],
-        &[(0, medio)],
+        Zona::nueva(0, 0, xm - 3, alto - 1),
+        (0, medio),
+        (1, 1),
+        false,
+        None,
+        &|_, _| false,
+        false,
+        Some(Zona::nueva(0, medio - 2, xm - 3, medio + 1)),
         azar,
-    )?
-    .casas;
+    )?;
+    let del_barrio = primer_espacio..p.contexto.espacios.len();
 
     // Muelles de piedra que entran en el agua, con un barco amarrado al
     // costado sur de cada uno, al norte del astillero.
@@ -442,7 +446,7 @@ pub(crate) fn construir(
 
     // La entrada, en el borde oeste, sobre la calle de los carros.
     let entrada = en(0, medio, BAJA);
-    puertas(&mut p, &casas, |_, _| calles, azar)?;
+    viejo::conectar(&mut p, barrio_, azar)?;
     calles::salida(&mut p, calles, entrada);
     p.entrada = entrada;
     p.referencias = vec![("entrada".into(), entrada), ("objetivo".into(), honor)];
@@ -452,7 +456,7 @@ pub(crate) fn construir(
     p.asentamiento = (0..p.contexto.espacios.len() as u16)
         .map(IdEspacio)
         .filter(|e| *e != calles)
-        .filter(|e| !casas.iter().any(|c| c.espacio == *e))
+        .filter(|e| !del_barrio.contains(&usize::from(e.0)))
         .collect();
     p.uso(calles, Uso::Calle);
     p.uso(oficinas, Uso::Oficina);

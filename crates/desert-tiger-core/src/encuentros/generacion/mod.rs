@@ -63,25 +63,8 @@ fn defensa(mundo: &Mundo, situacion: &SituacionMision) -> recetas::campamento::D
     }
 }
 
-/// Qué barrio de la ciudad toca: el ordenado solo existe en una ciudad, y
-/// ahí pasa el encuentro si el responsable tiene dinero (diseño, 4.1,
-/// «Ciudad»). Las reglas van en orden: gana la primera que se cumple.
-fn barrio(mundo: &Mundo, situacion: &SituacionMision) -> recetas::barrio::Barrio {
-    use participantes::Fortuna;
-    use recetas::barrio::Barrio;
-    let ciudad = tipo::ambientacion(mundo, situacion.lugar).contains(&Ambiente::Ciudad);
-    let fortuna = mision::responsable(mundo, situacion)
-        .map_or(Fortuna::Ninguna, |r| participantes::fortuna(mundo, r));
-    let reglas: &[(bool, Barrio)] = &[(ciudad && fortuna >= Fortuna::Regular, Barrio::Ordenado)];
-    reglas
-        .iter()
-        .find(|(cumple, _)| *cumple)
-        .map_or(Barrio::Viejo, |(_, b)| *b)
-}
-
-/// Dónde espera el blanco en las calles: la gente del mar, en el amarre;
-/// los demás, en la plaza (diseño, 4.1, «Ciudad»).
-fn frente(mundo: &Mundo, situacion: &SituacionMision) -> recetas::calles::Frente {
+/// El blanco de la misión es gente del mar y el lugar tiene dónde amarrar.
+fn del_mar_con_amarre(mundo: &Mundo, situacion: &SituacionMision) -> bool {
     let blanco = match situacion.mision {
         Mision::Matar(a) | Mision::Rescatar(a) => mundo.actor(a),
         _ => None,
@@ -90,7 +73,33 @@ fn frente(mundo: &Mundo, situacion: &SituacionMision) -> recetas::calles::Frente
         a.caracteristicas()
             .any(|c| vocabulario::GENTE_DEL_MAR.contains(&c.como_str()))
     });
-    if del_mar {
+    del_mar && recetas::calles::Amarre::de(&tipo::ambientacion(mundo, situacion.lugar)).amarra()
+}
+
+/// Qué barrio de la ciudad toca: primero lo que el lugar tiene, después a
+/// quién se ataca (diseño, 4.1, «Primero el lugar»). El nuevo solo existe en
+/// una `ciudad`; la gente del mar vive junto al amarre, en el viejo, aunque
+/// tenga dinero. Las reglas van en orden: gana la primera que se cumple.
+fn barrio(mundo: &Mundo, situacion: &SituacionMision) -> recetas::barrio::Barrio {
+    use participantes::Fortuna;
+    use recetas::barrio::Barrio;
+    let ciudad = tipo::ambientacion(mundo, situacion.lugar).contains(&Ambiente::Ciudad);
+    let fortuna = mision::responsable(mundo, situacion)
+        .map_or(Fortuna::Ninguna, |r| participantes::fortuna(mundo, r));
+    let reglas: &[(bool, Barrio)] = &[
+        (del_mar_con_amarre(mundo, situacion), Barrio::Viejo),
+        (ciudad && fortuna >= Fortuna::Regular, Barrio::Ordenado),
+    ];
+    reglas
+        .iter()
+        .find(|(cumple, _)| *cumple)
+        .map_or(Barrio::Viejo, |(_, b)| *b)
+}
+
+/// Dónde espera el blanco en las calles: la gente del mar, junto al amarre
+/// si el lugar lo tiene; los demás, en la plaza (diseño, 4.1, «Ciudad»).
+fn frente(mundo: &Mundo, situacion: &SituacionMision) -> recetas::calles::Frente {
+    if del_mar_con_amarre(mundo, situacion) {
         recetas::calles::Frente::Agua
     } else {
         recetas::calles::Frente::Plaza
@@ -168,7 +177,12 @@ impl Encuentro {
             None => semilla_lugar,
         };
         // Al matar, el jefe es el propio objetivo, que va aparte.
-        let participantes = participantes::deducir_participantes(mundo, situacion, azar)?;
+        let participantes = participantes::deducir_participantes_en(
+            mundo,
+            situacion,
+            Some((receta, &ambiente)),
+            azar,
+        )?;
         let jefe = participantes
             .iter()
             .find(|p| p.jefe)
@@ -414,6 +428,17 @@ impl Encuentro {
             plano.puntos.clone(),
             plano.asentamiento.clone(),
         );
+        // Públicos: calles, plazas y amarre fuera del asentamiento (contrato
+        // 15, 4.16).
+        let publicos: BTreeSet<IdEspacio> = plano
+            .usos
+            .iter()
+            .filter(|(e, uso)| {
+                matches!(uso, Uso::Calle | Uso::Plaza | Uso::Muelle) && !asentamiento.contains(e)
+            })
+            .map(|(e, _)| *e)
+            .collect();
+        let puestos_de_mercado = plano.puestos_de_mercado.clone();
         let objetivo = objetivo.map(|_| fichas[grupo.len()].id);
         let mut encuentro = Self::armar(
             mundo.ubicacion_grupo(),
@@ -429,6 +454,8 @@ impl Encuentro {
             puntos: &puntos,
             asentamiento: &asentamiento,
             resguardo,
+            publicos: &publicos,
+            puestos_de_mercado: &puestos_de_mercado,
         };
         let custodia = participantes::custodia(mundo, mundo.ubicacion_grupo(), pedido.jefe);
         let analisis = encuentro.analizar(&marcas, custodia)?;
@@ -437,6 +464,9 @@ impl Encuentro {
             colocacion::colocar_botin(&mut encuentro, mundo, objeto, analisis.lugar_resguardado)?;
         }
         encuentro.ajustar_a_la_mision(pedido, analisis.lugar_resguardado);
+        encuentro.gobernante = mision::gobernantes(mundo, mundo.ubicacion_grupo())
+            .first()
+            .copied();
         encuentro.colocar_por_papel(espacio_entrada, analisis.lugar_jefe)?;
         encuentro.recordar_terreno();
         encuentro.registrar_direccion(false);
@@ -451,6 +481,8 @@ impl Encuentro {
             &analisis.roles,
             &escoltas,
             &analisis.presentes,
+            &analisis.gente,
+            &analisis.rondas_de_ciudad,
         );
         encuentro.asomarse();
         encuentro.recordar_terreno();
@@ -576,6 +608,7 @@ impl Encuentro {
             objetivo,
             // Al atacar a alguien, él manda a los suyos.
             lider_defensores: objetivo,
+            gobernante: None,
             fichas,
             entrada: plano.entrada,
             pulso: 0,

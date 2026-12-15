@@ -320,6 +320,249 @@ igual que los genéricos.
 lo lleva, quien gobierna el lugar. Si nadie lo gobierna, el objeto no tiene
 custodio y solo lo defienden los guardias que haya.
 
+### 3.5 ter La gente de la calle (pendiente, PLAN-2026-077)
+
+Pedida por el usuario el 2026-12-14, mientras se revisaba el barrio nuevo.
+En las calles hoy solo están los que tienen que ver con la pelea (3.5), y
+una ciudad sin nadie se siente vacía. Se suma **gente que anda por ahí**:
+genéricos sin nombre, como los guardias y sirvientes de 3.5 bis, que solo
+existen durante el encuentro y no dejan rastro en el mundo.
+
+Esta sección y 3.5 quater se hacen juntas en el PLAN-2026-077. Antes la
+gente iba a ir en el 078. El usuario las juntó el 2026-12-14 porque no se
+puede probar la vigilancia con razón sin gente en la calle ni guardia de
+la ciudad. Primero va la gente con la guardia, y después la regla de las
+razones para todos.
+
+- **Quiénes son.** Cada uno tiene un oficio, según el barrio y el lugar.
+  En el tablero se ve una letra; el oficio se lee en su nombre («Aguatero
+  2») y en el comentario de la pelea («la aguatera sale corriendo»). La
+  lista de oficios es contenido, como el catálogo de adornos, para cambiarla
+  sin tocar código:
+  - barrio viejo: vecinos, aguateros, vendedores ambulantes, mendigos y
+    artesanos;
+  - barrio nuevo: sirvientes que hacen mandados, vecinos que pasean,
+    jardineros, comerciantes y sus clientes;
+  - junto al agua: pescadores en el muelle, cargadores en el puerto y
+    marineros;
+  - con `mercado`: vendedores en sus puestos y compradores.
+- **Cuántos.** Pocos, porque cada ficha hace más lento el combate: de 4 a 6
+  en el barrio viejo y de 3 a 5 en el nuevo, más 2 o 3 con `mercado` y 1 o
+  2 junto al agua, a pleno día. La hora del día los cambia (3.5 quinquies). Si no entran todas las fichas (son 32 como mucho), son
+  los primeros que se descartan.
+- **Dónde.** En las calles de los dos barrios (la calle, la plaza, la
+  placita y el agua, nunca adentro de una casa o de un jardín), y además
+  (pedido del usuario el 2026-12-14):
+  - **en el gran puerto, trabajadores:** estibadores, cargadores, marineros
+    y escribientes de la aduana, que van y vienen entre los barcos, los
+    depósitos y la aduana. Como el recinto es un lugar donde el grupo no
+    debería estar, ellos sí dan la alarma al verlo;
+  - **en el fuerte, soldados:** además de los guardias en sus puestos, la
+    tropa que no está de guardia, en las barracas, el patio y la cocina.
+    Pelean si hay alarma.
+  La franja de calle del palacio puede sumarse después.
+- **Qué hacen.** La mayoría camina de un lugar a otro de la calle, ida y
+  vuelta, como la tarea de un sirviente pero más larga. Algunos se quedan
+  en un lugar, mirando alrededor: el vendedor en su puesto, el mendigo en
+  una esquina, el pescador en el muelle. Empiezan repartidos, lejos de la
+  entrada del grupo.
+- **Ver no alarma en la calle.** En un palacio, un sirviente que ve a un
+  desconocido da la alarma. En la calle, ver pasar a alguien no le llama la
+  atención a nadie. La gente de la calle sigue la regla de 3.5 quater: sin
+  una razón, no da la alarma por ver al grupo, y el grupo no necesita
+  esconderse de ella.
+- **La violencia sí.** Quien ve un golpe o a alguien caer, o oye un grito de
+  alarma, se asusta: grita y se aleja de la pelea hasta salir del tablero,
+  como un sirviente que huye. Su grito es un grito más, y los guardias que
+  lo oyen se enteran (confirmado por el usuario el 2026-12-14). Así,
+  pelear a la vista de la gente es más peligroso, sobre todo en el barrio
+  nuevo: el barrio nuevo sale cuando el jefe tiene fortuna regular o
+  grande, con 5 a 8 guardias, y el viejo cuando tiene poca, con 0 a 2.
+- **La guardia de la ciudad** (confirmada por el usuario el 2026-12-14). Guardias genéricos
+  de quien gobierna el lugar, que patrullan las calles de a dos: de 0 a 2
+  en el barrio viejo y de 2 a 4 en el nuevo. No molestan a nadie que no les
+  dé una razón (3.5 quater). Si ven violencia o oyen un grito, van a la
+  pelea y pelean contra el grupo; si lo capturan, lo capturan en nombre de
+  quien gobierna.
+- **Nadie los ataca**, como a los presentes, pero ocupan su casilla: una
+  calle con gente puede trabar el paso, también cuando todos huyen.
+- **Más adelante, una IA de la gente.** En una época sin policía, la gente
+  no siempre huye de un crimen. Según el lugar y quiénes sean, algunos se
+  quedan mirando, otros se juntan para hacer justicia por mano propia y
+  otros van a buscar a la guardia de la ciudad. Un testigo puede reconocer
+  después al grupo. Cuando exista la hora del día, de noche habrá menos
+  gente. Todo eso queda para después: por ahora alcanza con el
+  comportamiento simple de arriba.
+
+**Propuesta del plan 077, aprobada por el usuario (2026-12-14).** Precisa lo de arriba;
+el detalle técnico está en el contrato 15, 4.16.
+
+- **También frente al palacio y al gran puerto.** Desde el paso 9b del
+  plan 075, las calles de enfrente son un barrio, así que tienen gente
+  como cualquier barrio.
+- **Quiénes se quedan quietos:** en la calle, 1 de cada 4; en el mercado y
+  junto al agua, la mitad. Los demás caminan.
+- **Dónde empiezan.** Cada uno empieza lo más lejos que se pueda de la
+  entrada del grupo y de los que ya se pusieron, a no menos de 10 pasos de
+  la entrada. Quien camina va y viene hasta una casilla a unos 12 pasos.
+  En el mercado, los quietos se paran junto a un puesto. Los del agua
+  están a 2 casillas o menos de ella.
+- **La guardia de la ciudad:**
+  - Cuántas parejas: en el barrio viejo, una la mitad de las veces y si no,
+    ninguna; en el nuevo, una, y la mitad de las veces dos.
+  - Solo existe si alguien vivo gobierna el lugar o un lugar que lo abarca.
+    Sirve al más cercano de ellos.
+  - Son disciplinados.
+  - Las rondas: la primera pareja recorre la más larga del barrio, entre
+    las dos casillas de calle más alejadas entre sí; la segunda, otra que
+    empieza lejos de la primera. El segundo de cada pareja acompaña al
+    primero, a su lado o detrás.
+  - Se llaman «Guardia de la ciudad N».
+- **Descarte:** primero la gente, después la guardia de la ciudad, después
+  los sirvientes del jefe y después sus guardias.
+- **A quién se avisa.** Quien se entera va a avisar solo a los que pelean
+  por el jefe, y la banda pasa a defender cuando todos ellos lo saben. La
+  gente, los sirvientes y la guardia de la ciudad no cuentan; hoy un
+  guardia puede ir a avisarle a un sirviente. Quien no se enteró sigue con
+  lo suyo aunque su bando ya pelee.
+- **La gente de la calle no va a ver los ruidos,** como una puerta o
+  alguien liberado. Los guardias y los sirvientes siguen yendo, como hasta
+  ahora.
+- **El grupo no busca pelea con la guardia de la ciudad** mientras ella no
+  se enteró.
+- **En el tablero,** la gente se ve con `g`; la guardia de la ciudad, con
+  `E`, como todo el que pelea.
+- **En el gran puerto,** de 3 a 5 trabajadores van y vienen, como los
+  sirvientes, entre los espacios del recinto: el malecón, los depósitos, la
+  aduana y el astillero.
+- **En el fuerte,** de 3 a 5 soldados fuera de guardia van y vienen entre
+  las barracas, el patio y la cocina. No son disciplinados. Ven al grupo y
+  dan la alarma como cualquiera en el fuerte, y pelean cuando se enteran.
+  Se llaman «Soldado N».
+- **Los oficios son contenido.** Cada oficio dice su nombre, en qué sitios
+  anda (barrio viejo, barrio nuevo, mercado, agua o gran puerto) y si se
+  queda quieto. El femenino es otra entrada («Aguatero», «Aguatera»). Así
+  se agregan o se quitan oficios sin tocar código.
+
+### 3.5 quater Vigilar con razón (pendiente, PLAN-2026-077)
+
+Pedido por el usuario el 2026-12-14. Hoy todo encuentro empieza con los
+defensores en sus puestos, mirando, y quien ve al grupo da la alarma. Eso
+tiene sentido donde el grupo no debería estar, pero no en la calle: quien no
+tiene motivo para esperar un ataque no está en guardia, y ver a un extraño
+no le hace pensar que lo vienen a atacar.
+
+- **La regla.** Ver al grupo da la alarma solo a quien tiene una razón para
+  desconfiar de él. Sin razón, lo deja pasar. Vale para todos: guardias,
+  sirvientes y la gente de la calle.
+- **Las razones.** Alcanza con una:
+  1. **El grupo está donde no debería.** Un palacio, un fuerte o un
+     campamento, y en la ciudad una casa o un jardín ajenos. Ahí quien lo
+     ve da la alarma, como hasta ahora.
+  2. **Lo conocen como enemigo.** Alguien del grupo es `EnemigoDe` el jefe
+     (el blanco, el custodio o el captor), o el jefe lo es de él: el jefe y
+     su gente lo esperan y lo reconocen.
+  3. **Es enemigo de quien gobierna el lugar.** Alguien del grupo es
+     `EnemigoDe` quien `Gobierna` el lugar, o un lugar que lo abarca, como
+     un reino. Lo reconoce la gente del gobernante, y también la guardia de
+     la ciudad si existe.
+  4. **Es un criminal buscado en el lugar.** Cuando exista (PLAN-2026-079).
+- **Los actos siempre alarman.** Sin razón previa, lo que alarma es lo que
+  el grupo hace: un golpe, alguien que cae, un robo, abrir el encierro de
+  un prisionero. Se entera quien lo ve o quien oye el grito de alguien que
+  lo vio. Desde ahí, los que se enteraron tienen razón para desconfiar del
+  grupo.
+- **Qué cambia en la calle.** Sin razón, nadie está en guardia: el grupo
+  entra como cualquiera que pasa, sin esconderse, y puede acercarse al
+  blanco. El ataque empieza con su primer golpe, por sorpresa: los que lo
+  ven gritan y la gente del blanco se defiende. La pelea en la calle pasa a
+  ser rápida y a la vista, y la gente que grita y huye la hace peligrosa.
+- **Qué no cambia.** Un ataque en un palacio, un fuerte o un campamento
+  sigue como hasta ahora, porque el grupo no debería estar ahí (razón 1).
+  Adentro de una casa de la ciudad, igual.
+- **El grupo sabe** si alguien tiene razón para vigilarlo: conoce sus
+  enemistades y sabe dónde está. Si nadie la tiene, no se esconde.
+- **Más adelante:**
+  - **Criminales por lugar** (PLAN-2026-079). En la antigüedad ser criminal
+    no es algo universal: quien comete un crimen en una ciudad, y lo ven,
+    pasa a ser buscado ahí, no en todas partes. De ahí sale la razón 4.
+  - **Disfraces y apariencias.** Un actor disfrazado, o que aparenta ser
+    otro, no da las razones 2 a 4, y hasta podría entrar donde no debería:
+    por ejemplo, pasar por trabajador del gran puerto. Hasta entonces, el
+    recinto del gran puerto es como el palacio (decidido por el usuario el
+    2026-12-14).
+  - **Sospechar por lo que se ve.** Un guardia que ve a alguien con un arma
+    en la mano acercarse a su señor se pone en guardia aunque no lo
+    conozca.
+
+**Propuesta del plan 077, aprobada por el usuario (2026-12-14).** Precisa lo de arriba;
+el detalle técnico está en el contrato 15, 4.16.
+
+- **Lugar público y lugar privado.**
+  - Son públicos las calles, las plazas, las placitas y el amarre de un
+    barrio, si no son parte de un asentamiento.
+  - Todo lo demás es privado: el palacio, el fuerte, el campamento, el
+    recinto del gran puerto, las casas, los jardines y los patios.
+  - También es privado todo el terreno fuera de una ciudad. Por eso, ahí no
+    cambia nada.
+- **Frente al palacio y al gran puerto, la calle es calle.** Los centinelas
+  de la puerta no dan la alarma por ver pasar al grupo, pero sí al verlo
+  entrar. Si tienen razón 2 o 3, la dan también al verlo pasar.
+- **Quién tiene la razón 2 y quién la 3.**
+  - La razón 2 la tiene la gente del jefe: sus guardias, sus sirvientes y
+    sus genéricos.
+  - La razón 3 la tiene la guardia de la ciudad.
+  - Si el jefe es quien gobierna, su gente tiene las dos.
+  - La gente de la calle no tiene ninguna de las dos: solo da la alarma al
+    ver al grupo en un lugar privado.
+- **Qué es un acto:** un golpe entre el grupo y los otros, una herida,
+  recoger lo que se vino a buscar o liberar a un cautivo. Se entera quien ve
+  la casilla donde pasó.
+- **La pisada también necesita razón.** Oír pasar a alguien pegado no
+  alarma en la calle a quien no tiene razón.
+- **Qué hace el grupo con lo que sabe.**
+  - Se esconde solo de quien daría la alarma al verlo, y donde la daría.
+  - Entra abiertamente cuando se cumplen las dos cosas: nadie tiene razón 2
+    ni 3, y el blanco y lo que viene a buscar están en un lugar público.
+  - Si no, se infiltra o embosca, como hasta ahora.
+
+### 3.5 quinquies La hora del día (pendiente, PLAN-2026-080)
+
+Pedida por el usuario el 2026-12-14. Quien ataca a alguien en un lugar con
+mucha gente tiene el buen sentido de elegir la hora: de noche, cuando la
+gente duerme, o cuando está lejos, trabajando. Por eso el tablero no se
+llena siempre de gente, y el encuentro tiene una **hora del día**.
+
+- **La hora** es parte de la situación del encuentro, como el lugar.
+  Primero se toma la hora en que llega el grupo; más adelante el jugador
+  podrá elegir cuándo atacar.
+- **Lo que dice la receta.** Cada receta trae, para los genéricos de su
+  escenario, qué pasa a lo largo del día, por franjas (madrugada, mañana,
+  tarde, anochecer, noche). Son dos valores por franja:
+  - **cuántos están:** la parte de los extras que está en el lugar. El
+    resto no está: se fue a trabajar, a comprar o a su casa, y no se pone;
+  - **cuántos duermen:** de los que están, la parte que duerme.
+- **Ejemplos:**
+  - **calles:** de día, mucha gente en el barrio viejo; en el barrio nuevo,
+    a media mañana muchos están afuera trabajando y hay poca. De noche casi
+    nadie en la calle, y los vecinos duermen en sus casas;
+  - **palacio:** la gente trabaja ahí mismo, así que está más o menos igual
+    todo el día; de noche, la mayoría de los sirvientes duerme;
+  - **gran puerto:** mucha gente de día y casi nadie de noche;
+  - **fuerte y campamento:** casi todos siempre; de noche duerme la tropa.
+- **Dormir no es desaparecer.** Quien duerme está en una cama (o una
+  estera, o un catre) de su lugar: un sirviente en su cuarto, un soldado en
+  la barraca, un vecino en su casa. No ve. Se despierta con un grito, con
+  ruido cerca o si lo tocan, y después actúa como despierto.
+- **Los guardias van aparte: se turnan.** Siempre hay guardias de guardia,
+  también de noche, en sus puestos y sus rondas. De noche son menos y el
+  resto duerme en su lugar: algunos guardias también pueden estar dormidos
+  en una cama. Lo mismo la guardia de la ciudad, que patrulla las calles
+  también de noche.
+- **Más adelante:** la luz (de noche se ve menos lejos, y los faroles y las
+  fogatas alumbran), y que el jugador elija la hora o espere a la hora
+  indicada.
+
 ### 3.6 Colocación
 
 Cada participante va a un lugar según su papel:
@@ -420,10 +663,53 @@ Revisado por el usuario el 2026-12-13.
   - El gran puerto es otro asentamiento (PLAN-2026-071).
 - **La muralla** (`fortificado`) no aparece en el tablero por ahora.
 
-**Ciudad con relieve (pendiente, PLAN-2026-075).** Pedida por el usuario el
-2026-12-13, después de probar la ciudad. Se hace al final del proceso, cuando
-ya estén los muebles (PLAN-2026-073). Lo de arriba sigue valiendo hasta
-entonces.
+**Primero el lugar, después a quién se ataca (decidido por el usuario el
+2026-12-14, PLAN-2026-075, paso 9).** Pedido por el usuario el 2026-12-14: el escenario tiene que
+corresponder a lo que hay en el lugar. Si una ciudadela no tiene puerto, no
+aparece un puerto aunque el blanco sea marinero; si un pueblo tiene un vecino
+rico, no por eso aparece un barrio nuevo. Se decide en dos pasos:
+
+1. **Qué hay en el lugar.** Sale solo de las características del lugar, sin
+   mirar a quién se ataca:
+   - **Barrios:** todo asentamiento tiene barrio viejo. Solo una `ciudad`
+     tiene, además, barrio nuevo. Un `pueblo`, una `villa` o una
+     `ciudadela`, no.
+   - **Amarre:** solo si el lugar lo dice. Con `puerto`, un puerto con
+     malecón y espigones; con `muelle` (y sin `puerto`), un muelle de
+     planchas. Un lugar `costero` o `fluvial` sin ninguno de los dos tiene
+     la orilla, pero nadie amarra ahí: no hay espigones ni planchas.
+     Hasta el 2026-12-14 el amarre salía de `costero` o `fluvial` y del
+     tamaño, y se dibujaba aunque el lugar no lo tuviera. La orilla sin
+     amarre la aprobó el usuario.
+   - **Gran puerto:** solo con `granPuerto`. **Fuerte:** solo con
+     `fortaleza`. **Palacio:** solo donde alguien `Gobierna` el lugar.
+     **Mercado:** solo con `mercado`.
+   - **Los lugares muy chicos no tienen gobernante** (decidido por el
+     usuario el 2026-12-14). En el campo, quien gobierna una villa agrícola
+     suele tener una casona enorme; en un lugar muy pobre, vive como los
+     demás. Algo intermedio, como una casa grande, pide más desarrollo: por
+     ahora el contenido no le pone gobernante a un `pueblo`, y el palacio
+     sale donde haya alguien que gobierne. Más adelante habrá algo mejor.
+2. **Dónde pasa, según a quién se ataca.** De lo que hay, se elige con
+   reglas en orden; gana la primera que se cumple:
+   1. Quien manda en una `fortaleza`, o tiene ahí a su gente: el fuerte.
+   2. Quien gobierna el lugar: el palacio.
+   3. La gente del mar o del puerto (`navegante`, `pescador`, `aduanero`,
+      `estibador`), donde hay gran puerto: adentro del gran puerto.
+   4. La gente del mar, donde hay amarre: el barrio viejo, con la plaza
+      abierta sobre el agua, aunque tenga dinero. Los marineros viven
+      donde trabajan.
+   5. Quien tiene fortuna regular o grande, donde hay barrio nuevo: el
+      barrio nuevo.
+   6. Los demás: el barrio viejo, con la plaza en el medio.
+   - Lo que el lugar no tiene no se elige: si la regla pide algo que no
+     hay, se pasa a la siguiente.
+   - Más adelante, misiones especiales podrán pedir un lugar en
+     particular (un barrio, el puerto), siempre que el lugar lo tenga.
+
+**Ciudad con relieve (en preparación, PLAN-2026-075).** Pedida por el
+usuario el 2026-12-13, después de probar la ciudad. Lo de arriba sigue
+valiendo hasta que se implemente. Las medidas están en el contrato 15, 4.5.
 
 - **Por qué:** las casas son tan chicas que casi no se puede pelear adentro,
   y la ciudad es plana: no hay escaleras, pisos altos ni terrazas. Se busca
@@ -447,9 +733,23 @@ entonces.
     por seguridad. El barrio viejo puede estar en varios niveles, hasta 3
     por lo común: partes barranca arriba o sobre un risco. A esas partes se
     sube por escaleras y accesos chuecos, con varios giros, porque la gente
-    los armó adaptándose a un terreno que no era parejo.
-  - **Agua.** La orilla no es una línea recta: dobla en una esquina del
-    tablero, en L, o hace zigzag con varios giros. Hay casas construidas
+    los armó adaptándose a un terreno que no era parejo. Un nivel de
+    terreno mide lo mismo que un piso: algunas casas pegadas a un risco
+    tienen la terraza a la altura de la calle de arriba.
+  - **Techos que piden destreza** (decidido por el usuario el 2026-12-14).
+    Las casas pegadas forman hileras cortas: dentro de una hilera, las
+    terrazas a la misma altura se caminan de corrido, porque las casas
+    comparten paredes. Entre una hilera y otra hay un pasaje angosto o una
+    diferencia de altura. Hoy eso corta el camino; cuando haya trepar y
+    saltar, recorrer el barrio por los techos va a ser cosa de un grupo con
+    buena acrobacia, no de cualquiera.
+  - **Agua.** La orilla no es una línea recta: el barrio viejo se levantó
+    en rocas y riscos que daban defensa, y su costa es igual de despareja.
+    Dobla en una esquina del tablero, en L, o hace zigzag con varios giros;
+    el tablero se agranda lo necesario para que entre esa forma. También
+    puede ser al revés (decidido por el usuario el 2026-12-14): una bahía
+    en una esquina, con el barrio en L alrededor del agua, de modo que de
+    una orilla se ve la otra. Hay casas construidas
     justo sobre la orilla, y algunas tienen parte sostenida por pilotes
     sobre el agua. El muelle toma casi toda la costa y rodea esas casas, con
     salidas sobre pilotes: columnas clavadas hasta el fondo que sostienen
@@ -461,24 +761,114 @@ entonces.
     copiaron algunos arquitectos españoles en las colonias. Las calles del
     barrio nuevo son más rectas, anchas y pavimentadas que las del viejo,
     pero no del todo parejas.
-  - **Casas grandes y sueltas.** Tienen varias habitaciones, quizás un
-    primer piso y un jardín, y no comparten paredes. Pueden tener varias
-    entradas: una grande, con dos puertas una al lado de la otra, y una
-    chica en otro lado, por donde entran y salen los sirvientes.
+  - **Calles empedradas** (pedido del usuario el 2026-12-14, después de
+    probar la segunda versión). Las calles y las plazas son de piedra, y se
+    nota que es un barrio rico: el barrio viejo sigue con calles de tierra.
+    En el tablero, un **cordón** marca el límite de la calle: una línea en
+    todo su borde, donde toca una casa, un jardín o una tapia (decidido
+    por el usuario el 2026-12-14). Así se ve por dónde va la calle aunque
+    las casas no la encierren del todo. El cuadriculado del piso, que dice
+    la altura, no se toca, y no hace falta un material de piso nuevo
+    (quedan para más adelante). Es solo dibujo: el cordón se pisa y no
+    tapa nada.
+  - **Manzanas a la manera de Atenas** (pedido del usuario el 2026-12-14,
+    después de probar la segunda versión, con un mapa de Atenas como
+    referencia). Como en el barrio viejo, primero se trazan las calles y
+    después se llena todo lo que queda.
+    - Las casas van una al lado de la otra, pero sin compartir paredes:
+      entre una casa y la de al lado queda un pasillo angosto que lleva al
+      fondo.
+    - Cada manzana tiene dos hileras de lotes, espalda con espalda, y cada
+      hilera da a su calle.
+    - La casa va adelante, sobre la calle. Más o menos la mitad de los
+      lotes tiene jardín en el fondo; en los demás la casa ocupa casi todo
+      el lote (ver Jardines).
+    - Desde la calle se ve una fila de fachadas casi seguida. Los jardines
+      se descubren al meterse por un pasillo o al cruzar una casa.
+    - En los bordes del tablero, las manzanas quedan cortadas: se ve una
+      sola hilera, con los jardines contra el borde.
+    - **Por qué:** en la segunda versión cada casa tenía jardín de todos
+      los lados. Entre una casa y otra quedaban varias casillas abiertas y
+      todo el piso era igual, así que no se veía por dónde iban las calles,
+      y el barrio parecía un descampado con casas. La primera versión era
+      peor: una sola casa en el medio de cada manzana.
+  - **Casas sueltas, de todos los tamaños.** En el barrio nuevo viven
+    ricos y no tan ricos: hay casas chicas, medianas y casonas. Las casas
+    tienen varias habitaciones y a veces un primer piso. Tienen dos
+    entradas: una grande, con dos puertas una al lado de la otra, que da a
+    la calle, y una chica que da al jardín, por donde entran y salen los
+    sirvientes. Las casas no cambian desde la segunda versión (el usuario
+    quedó conforme con ellas): cambia dónde van y dónde queda su jardín.
+  - **Casonas** (decidido por el usuario el 2026-12-14: tienen que
+    seguir). Todo barrio nuevo tiene al menos una. La casona cruza la
+    manzana: su lote va de una calle a la de enfrente, con la casa sobre una
+    y, detrás, el jardín más grande del barrio, que llega hasta la otra.
+    Tiene dos pisos, y muchas veces tapia o pileta.
+  - **Jardines.** Quedan en el fondo del lote y miden más o menos lo mismo
+    que la casa, con plantas y árboles.
+    - Solo más o menos la mitad de las casas tiene jardín (decidido por el
+      usuario el 2026-12-14, después de probar la tercera vuelta). En las
+      demás, la casa se alarga hacia el fondo con una construcción baja
+      (un cuarto de servicio, un depósito o un taller) y le queda, a lo
+      sumo, un patio chico. Las casonas tienen siempre jardín.
+    - **Por qué:** con un jardín en cada lote había tanto verde que no se
+      veía dónde terminaba un terreno y empezaba la calle. Aunque viva gente
+      con recursos, sigue siendo una ciudad, muchas veces amurallada, donde
+      el lugar se agota rápido; aun así, la gente se las arreglaba para
+      tener un jardín.
+    - Entre un jardín y el vecino hay un cerco bajo, que corta el paso pero
+      no la vista. A cada jardín se entra por su pasillo o por su casa.
+    - Algunos, más seguido los de las casonas, tienen tapia: un muro alto
+      que tampoco deja ver, y el pasillo cerrado con una puerta (decidido
+      por el usuario el 2026-12-14).
+  - **Pileta.** Algunas casas grandes tienen una pileta en el jardín. A
+    veces es honda y corta el paso; a veces es baja y se cruza con el agua
+    a la cintura (decidido por el usuario el 2026-12-14).
+  - **Plazas grandes y chicas** (decidido por el usuario el 2026-12-14).
+    - La plaza grande ocupa parte de una manzana, de calle a calle. Tiene
+      una fuente en el medio y bancos alrededor, y lo demás de su manzana
+      son casas con tienda que dan a ella. Con `mercado`, también tiene
+      puestos.
+    - Las plazas chicas, o placitas, son huecos que quedan entre las
+      casas: en el medio de una hilera, entre dos lotes, o en una esquina.
+      Tienen una fuente chica o un árbol, y bancos. No son raras: hay de 1
+      a 3 en cada barrio.
+  - **Lo que pagó la ciudad:** el empedrado, las fuentes y los bancos de
+    las plazas, y en las calles anchas, árboles en hilera y faroles en las
+    esquinas.
+  - **Comercio.** La gente con dinero no va a comprar al barrio viejo.
+    Algunas casas que dan a la plaza, o a las calles que llegan a ella, son
+    tiendas: abajo la tienda, abierta a la calle, con su toldo y su cartel,
+    y arriba la vivienda. Con `mercado`, la plaza también tiene puestos.
+  - **Tamaño** (2026-12-14). El barrio nuevo ocupa más tierra que el viejo:
+    muchos lotes tienen jardín, así que la misma cantidad de casas
+    necesita más lugar. Hasta la segunda versión los dos tenían
+    la misma tierra. El viejo se veía más grande porque está lleno de casas
+    y porque su agua en L le suma columnas al tablero. Un tablero más
+    grande cuesta más de simular: si se nota, se achica.
   - **Más difícil de asaltar.** Está armado para que los soldados no se
-    pierdan: sin callejones ni casas amontonadas, los guardias ven y
-    alcanzan al ladrón. Robar o asaltar ahí es más difícil, y es más fácil
-    que te atrapen.
+    pierdan: las calles son anchas y rectas, sin callejones, y desde ellas
+    los guardias ven lejos y alcanzan al ladrón. Robar o asaltar ahí es más
+    difícil, y es más fácil que te atrapen. Lo que queda escondido son los
+    jardines, detrás de las casas, y más todavía los tapiados: son el lugar
+    donde esconderse dentro de un barrio que vigila bien.
+  - **Más adelante:** casas con patio interior (la casa alrededor de un
+    patio abierto, muy del desierto), una galería techada con columnas y
+    tiendas en un lado de la plaza, y materiales de piso (el empedrado, la
+    madera del muelle, la piedra del malecón), cada uno con su dibujo.
   - **Relieve.** Puede tener algunos cambios de nivel, con partes más altas
     y más bajas unidas por escaleras, pero menos que el barrio viejo: la
-    gente se mudó ahí buscando lugares más amplios y lindos.
+    gente se mudó ahí buscando lugares más amplios y lindos. La barranca
+    pasa por el fondo de una manzana, entre sus dos hileras: los jardines
+    de una quedan abajo y los de la otra, arriba.
   - **Agua.** No tiene el puerto de los mercaderes: la gente con dinero no
     quiere vivir donde los marineros cargan y descargan. Tiene un
     amarradero para los barcos de los ricos: una calle de piedras apiladas
     que entra en el mar, con barcos amarrados uno al lado del otro a lo
     largo. Suele tener un varadero para reparar barcos: una barranca que
     baja al agua, por donde suben el barco con sogas, con escaleras a los
-    costados. Si en cambio tiene un muelle, es chico, recto y ordenado.
+    costados. Si en cambio tiene un muelle, es chico, recto y ordenado. La
+    costa es más pareja que la del barrio viejo: recta o con un giro suave.
 
 - **Barcos:** por ahora son cascos sobre el agua a los que no se puede
   subir. Más adelante serán barcos dibujados.
@@ -490,6 +880,27 @@ entonces.
   qué parte del asentamiento entra en el tablero del combate. Si el combate
   tiene que pasar en el puerto, la semilla lo lleva al barrio viejo, donde
   está el puerto. El barrio nuevo nunca tiene el puerto de los mercaderes.
+
+**Río en la ciudad (pendiente, PLAN-2026-076).** Pedido por el usuario el
+2026-12-14, mientras se hacía la ciudad con relieve.
+
+- **El río cruza el barrio.** En un lugar `fluvial`, el río no corre por un
+  borde: atraviesa el asentamiento de un borde a otro, y el barrio se
+  levanta a los dos lados.
+- **Desembocadura.** Un lugar puede ser `costero` y `fluvial` a la vez: el
+  río cruza la ciudad y desemboca en el mar, que conserva su orilla (la
+  quebrada del barrio viejo, la pareja del nuevo).
+- **Puentes.** Las calles cruzan el río por puentes, y las dos orillas
+  siempre quedan unidas.
+- **Barrio viejo:** el río zigzaguea, con orillas desparejas, y los
+  puentes son angostos, de tablas o de piedra, hechos así nomás donde la
+  gente los necesitó, sin alinearse con las calles. Las orillas tienen
+  muelles chicos y casas sobre pilotes, como la costa.
+- **Barrio nuevo:** el río corre más derecho, entre orillas prolijas de
+  piedra, y los puentes son anchos y rectos, alineados con las calles.
+- **Relieve.** El río corre por lo más bajo: no atraviesa una meseta, o la
+  corta en un barranco.
+- Sobre esto va después el **gran puerto de río** (Esh Kadur, Ur Eshan).
 
 - **El gran puerto** (PLAN-2026-071) tiene su propio escenario, como el
   palacio. Pegados a él hay edificios de aduana, depósitos para grandes
@@ -510,6 +921,13 @@ sobre el fondo.
   llena el foso de un campamento.
 - Son hondos el río, el mar adentro, las aguas del pantano y el foso de
   un campamento. El puerto de las calles llega con la ciudad (PLAN-2026-070).
+- **El agua agregada agranda el tablero** (decidido por el usuario el
+  2026-12-14). Cuando el lugar (`costero`, `fluvial`) le suma agua a un
+  escenario que no la tiene por su terreno, el tablero crece lo que ocupa el
+  agua: la tierra donde se juega mide lo mismo que sin agua. El agua de un
+  borde, además, es más ancha que antes (de 8 a 10 casillas más), para que
+  se vea como mar o río y no como una zanja. Los terrenos de agua (costa,
+  ribera, pantano) ya se miden con su agua y no cambian.
 - El agua es **de mar**, **de río**, que corre hacia un lado, o **estancada**,
   la del pantano. Eso cambia cómo se ve, no cómo se juega.
 - El río, su vado, el arroyo y el foso están **hundidos**: su superficie
@@ -561,6 +979,45 @@ ocupa el lado opuesto. Revisado por el usuario el 2026-12-09.
 
 Un palacio **no es un pasillo**: las salas no van en fila de la entrada al
 fondo, y cada entrada abre caminos distintos hasta la sala de honor.
+
+**Las calles alrededor del palacio y del gran puerto (aprobado por el
+usuario el 2026-12-14, PLAN-2026-075, paso 9b).** Los dos todavía arman su barrio con las casitas
+de antes de la ciudad con relieve, en una franja angosta. Las casas nuevas
+son más grandes y el barrio nuevo pide manzanas anchas, así que la franja
+tiene que crecer y cada barrio adaptarse a ella.
+
+- **Palacio:**
+  - **Qué barrio.** Sale de las reglas de «Primero el lugar»: en una
+    `ciudad`, quien gobierna tiene dinero y el palacio queda en el barrio
+    nuevo; en una ciudadela o una villa, en el viejo. Hoy Zarabad y Nuris
+    son ciudadelas: su palacio da a un barrio viejo.
+  - **Más ancho.** La franja al oeste del palacio pasa de 12–16 a 20–26
+    columnas con barrio viejo, y a una manzana entera (22–28) más la calle
+    del borde con barrio nuevo. El tablero queda de 50 a 62 de ancho, por
+    debajo del máximo de 64. El alto no cambia: lo marca el palacio.
+  - **Barrio viejo.** La explanada frente al palacio hace de plaza: las
+    callejuelas se trazan desde la entrada del grupo, al oeste, hasta la
+    avenida. Las casas son las del barrio viejo de las calles, con
+    habitaciones, pisos y terrazas, pero sin barranca: el suelo es uno solo,
+    el del palacio.
+  - **Barrio nuevo.** Como el alto no da para franjas de manzanas, la
+    manzana gira: las hileras corren de norte a sur. Una da a la avenida,
+    con las casas mirando al palacio; la otra, a la calle del borde oeste;
+    los fondos, espalda con espalda en el medio. La calle por donde llega
+    el grupo la corta en dos manzanas. La avenida y la explanada son la
+    plaza, así que no hay placitas. El resto (casas, jardines a la mitad,
+    tapias, cercos, cordón) es igual que en las calles. Cada manzana es
+    corta (de norte a sur entra solo la mitad del palacio), así que no
+    entra una casona: quedan unas pocas casas de cada lado.
+  - **Agua.** Como ahora, al norte, con el amarre que tenga el lugar o la
+    orilla sola.
+- **Gran puerto:**
+  - **Siempre barrio viejo**, como ya estaba decidido.
+  - **Más ancho.** La franja pasa de 12–15 a 18–22 columnas, para que
+    entren las casas con habitaciones. El tablero llega a 62 como mucho.
+  - **La calle de los carros hace de plaza:** las callejuelas se trazan
+    desde la entrada del grupo hasta ella. El callejón a lo largo del muro
+    del recinto sigue.
 
 **Gran puerto (PLAN-2026-071).** Va dentro de las calles, como el palacio:
 el grupo llega por el barrio viejo y el puerto ocupa el resto del tablero,
@@ -839,6 +1296,8 @@ dibujo; lo que cambian en el juego depende de su porte.
 - **Todo encuentro con defensores empieza con ellos en sus puestos y sin
   alarma.** Si hay puestos, el grupo se infiltra; si no, entra abiertamente
   (decisión 3 del [doc 14](../tecnica/acciones/14-planes-con-logica-propia-y-decisiones.md#8-decisiones-tomadas-2026-12-08)).
+  Con el PLAN-2026-077, solo vigila quien tiene una razón (3.5 quater): en
+  la calle, sin razón, el grupo entra como cualquiera que pasa.
 - **Los textos de presentación** se arman por terreno y asentamiento («Te
   preparás para entrar en un palacio…»), con la ambientación del lugar.
 - **Los ocho escenarios actuales dejan de usarse** cuando estén las recetas
@@ -885,6 +1344,8 @@ Tomadas para poder avanzar; el usuario puede cambiarlas:
 
 - Un sirviente está presente **la mitad de las veces**.
 - Las formas de los terrenos (sección 4.1).
+- Los valores por hora de cada receta (3.5 quinquies) se ajustan
+  probando.
 
 ## 8. Riesgos
 
@@ -897,3 +1358,10 @@ Tomadas para poder avanzar; el usuario puede cambiarlas:
   reglas o el contenido.
 - **El escenario de un lugar puede cambiar al actualizar el juego**, si cambia
   una receta. Dentro de una misma versión es siempre el mismo.
+- **Más fichas, combate más lento.** La gente de la calle suma fichas, y el
+  pulso del combate ya es lento (pendiente de revisar). Por eso son pocos y
+  son los primeros que se descartan.
+- **Un barrio nuevo más grande, combate más lento.** El barrio nuevo pasa a
+  tener casi el doble de tierra (PLAN-2026-075, tercera vuelta): cuesta más
+  simular cada pulso, y el grupo camina más de la entrada a la plaza. Si se
+  nota, se achican las manzanas o el alto de la tierra.

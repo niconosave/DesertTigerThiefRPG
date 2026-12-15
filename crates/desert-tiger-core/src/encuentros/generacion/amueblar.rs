@@ -27,6 +27,10 @@ pub(crate) enum Uso {
     SalaAlta,
     Campamento,
     Patio,
+    /// El jardín de una casa del barrio nuevo.
+    Jardin,
+    /// La planta baja de una casa con tienda.
+    Tienda,
     /// Afuera: plantas según el bioma.
     Terreno,
 }
@@ -107,6 +111,22 @@ fn piezas(uso: Uso) -> &'static [Pieza] {
         Uso::SalaAlta => &[(Mesa, 100, false), (Banco, 20, true)],
         Uso::Campamento => &[(Saco, 30, false), (Lena, 40, false), (Estera, 30, false)],
         Uso::Patio => &[(Lena, 60, true), (Tonel, 60, true), (Piedras, 40, false)],
+        Uso::Tienda => &[
+            (Mesa, 40, false),
+            (Vasija, 15, true),
+            (Saco, 20, false),
+            (Anfora, 25, false),
+            (Cajon, 25, false),
+            (Balanza, 60, false),
+            (Estanteria, 30, true),
+        ],
+        Uso::Jardin => &[
+            (Flores, 12, false),
+            (Pasto, 15, false),
+            (Maceta, 40, true),
+            (Frutal, 50, false),
+            (Palmera, 80, false),
+        ],
         Uso::Terreno => &[],
     }
 }
@@ -262,6 +282,12 @@ pub(crate) fn amueblar(
                 p.adornos.push((q, adorno));
                 tapan += usize::from(tapa);
             }
+        }
+    }
+    // Lo que va al final, donde no quedó otro adorno.
+    for (q, adorno) in std::mem::take(&mut p.al_final) {
+        if !p.adornos.iter().any(|(a, _)| *a == q) {
+            p.adornos.push((q, adorno));
         }
     }
     Ok(())

@@ -80,6 +80,9 @@ pub struct Vigia {
     /// La distracción que guía el desvío, si no es un ruido.
     distraccion: Option<Distraccion>,
     pub mirada: (i8, i8),
+    /// El compañero de pareja al que acompaña, en la guardia de la ciudad
+    /// (contrato 15, 4.16): va a su lado y mira hacia donde mira él.
+    acompana: Option<IdFicha>,
 }
 
 /// Cómo se distrae un guardia sin disciplina.
@@ -172,6 +175,16 @@ pub(super) struct Puesto {
     pub puntos: Vec<Posicion>,
     /// Hacia dónde mira en un puesto fijo.
     pub mirada: (i8, i8),
+}
+
+/// Dónde está la gente de cada lugar, en el orden del reparto: el primer
+/// punto es donde empieza y el segundo, adónde va y viene (contrato 15,
+/// 4.16).
+#[derive(Clone, Debug, Default)]
+pub(crate) struct LugaresDeGente {
+    pub calle: Vec<Puesto>,
+    pub mercado: Vec<Puesto>,
+    pub agua: Vec<Puesto>,
 }
 
 /// Un defensor, su puesto y hacia dónde mira si no tiene.
@@ -332,12 +345,14 @@ impl Encuentro {
         roles: &[Rol],
         escoltas: &BTreeSet<IdFicha>,
         tareas: &[Puesto],
+        gente: &LugaresDeGente,
+        rondas_de_ciudad: &[Puesto],
     ) {
         let lider = self.lider(false);
         let mut defensores: Vec<&Ficha> = self
             .fichas
             .iter()
-            .filter(|f| !f.aliado && f.pelea() && Some(f.id) != lider)
+            .filter(|f| !f.aliado && f.pelea() && Some(f.id) != lider && !f.de_la_ciudad())
             .collect();
         // La guardia personal primero; después los demás, actores antes que
         // genéricos.
@@ -354,11 +369,14 @@ impl Encuentro {
         if let Some(l) = lider.filter(|l| self.ficha(*l).is_some_and(Ficha::puede_actuar)) {
             asignados.push((l, Some(jefe), None));
         }
-        // Los presentes, en orden, a sus tareas.
+        // Los presentes, en orden, a sus tareas; la gente de la calle, a
+        // sus lugares (contrato 15, 4.16).
         let mut presentes: Vec<&Ficha> = self
             .fichas
             .iter()
-            .filter(|f| f.presente && f.puede_actuar())
+            .filter(|f| {
+                f.presente && f.puede_actuar() && f.lugar_de_gente().is_none() && !f.de_la_ciudad()
+            })
             .collect();
         presentes.sort_by_key(|f| f.identidad);
         asignados.extend(
@@ -367,6 +385,63 @@ impl Encuentro {
                 .enumerate()
                 .map(|(k, f)| (f.id, tareas.get(k), None)),
         );
+        // La gente: la k-ésima de un lugar toma el k-ésimo puesto; si no
+        // alcanzan, los que sobran toman de la calle. Quien está quieto se
+        // queda en el primer punto, mirando hacia el segundo.
+        let mut propios: Vec<(IdFicha, Puesto)> = vec![];
+        let mut usados = [0usize; 3];
+        let mut de_gente: Vec<(&Ficha, usize, bool)> = self
+            .fichas
+            .iter()
+            .filter(|f| f.puede_actuar())
+            .filter_map(|f| f.lugar_de_gente().map(|(lugar, quieto)| (f, lugar, quieto)))
+            .collect();
+        de_gente.sort_by_key(|(f, ..)| f.identidad);
+        let listas = [&gente.calle, &gente.mercado, &gente.agua];
+        let mut sin_lugar = vec![];
+        for (f, lugar, quieto) in de_gente {
+            let puesto = [lugar, 0].into_iter().find_map(|l| {
+                let p = listas[l].get(usados[l])?;
+                usados[l] += 1;
+                Some(p)
+            });
+            match puesto {
+                Some(p) if quieto => propios.push((
+                    f.id,
+                    Puesto {
+                        puntos: vec![p.puntos[0]],
+                        mirada: p.mirada,
+                    },
+                )),
+                Some(p) => propios.push((f.id, p.clone())),
+                None => sin_lugar.push(f.id),
+            }
+        }
+        // La guardia de la ciudad: la pareja k, a la ronda k. El segundo
+        // acompaña al primero.
+        let mut ciudad: Vec<&Ficha> = self
+            .fichas
+            .iter()
+            .filter(|f| f.de_la_ciudad() && f.puede_actuar())
+            .collect();
+        ciudad.sort_by_key(|f| f.identidad);
+        let mut acompanan: Vec<(IdFicha, IdFicha)> = vec![];
+        for (k, pareja) in ciudad.chunks(2).enumerate() {
+            let primero = pareja[0].id;
+            match rondas_de_ciudad.get(k) {
+                Some(r) => propios.push((primero, r.clone())),
+                None => sin_lugar.push(primero),
+            }
+            if let Some(segundo) = pareja.get(1) {
+                acompanan.push((segundo.id, primero));
+            }
+        }
+        for (id, puesto) in &propios {
+            asignados.push((*id, Some(puesto), None));
+        }
+        for id in sin_lugar.iter().chain(acompanan.iter().map(|(s, _)| s)) {
+            asignados.push((*id, None, None));
+        }
         for (f, rol) in defensores.iter().zip(reparto) {
             let Some(rol) = rol else {
                 asignados.push((f.id, None, None));
@@ -390,6 +465,12 @@ impl Encuentro {
                 self.fichas[i].posicion = p.puntos[0];
                 ocupadas.insert(p.puntos[0]);
             }
+        }
+        for (segundo, primero) in &acompanan {
+            let (Some(s), Some(p)) = (self.indice_de(*segundo), self.ficha(*primero)) else {
+                continue;
+            };
+            self.fichas[s].posicion = p.posicion;
         }
         for (id, puesto, _) in &asignados {
             if puesto.is_some() {
@@ -433,6 +514,7 @@ impl Encuentro {
                     desvio: VecDeque::new(),
                     distraccion: None,
                     mirada,
+                    acompana: acompanan.iter().find(|(s, _)| *s == id).map(|(_, p)| *p),
                 },
             );
         }
@@ -442,8 +524,15 @@ impl Encuentro {
         if self.vigias.is_empty() {
             return;
         }
+        // El grupo se esconde solo si alguno da la alarma al verlo (contrato
+        // 15, 4.16).
+        let esconderse = self
+            .vigias
+            .keys()
+            .any(|id| self.ficha(*id).is_some_and(|f| self.alarma_al_ver(f)));
         for plan in &mut self.planes {
             plan.tipo = match plan.tipo {
+                TipoPlan::Asaltar if !esconderse => TipoPlan::Asaltar,
                 TipoPlan::Asaltar if plan.proposito == PropositoPlan::Atacar => TipoPlan::Emboscar,
                 TipoPlan::Asaltar => TipoPlan::Infiltrarse,
                 TipoPlan::Defender => TipoPlan::Vigilar,
@@ -638,7 +727,12 @@ impl Encuentro {
             .vigias
             .iter()
             .filter_map(|(id, v)| Some((self.ficha(*id)?, v)))
-            .filter(|(f, _)| f.puede_actuar() && !self.enterado(f.id) && self.ficha_observable(f))
+            .filter(|(f, _)| {
+                f.puede_actuar()
+                    && !self.enterado(f.id)
+                    && self.ficha_observable(f)
+                    && self.alarma_al_ver(f)
+            })
             .map(|(f, v)| (f.posicion, v.previsible()))
             .collect();
         self.puertas_oidas = self
@@ -836,14 +930,42 @@ impl Encuentro {
         rutas
     }
 
+    /// Si quien vigila da la alarma al ver al grupo: en este paso, todos
+    /// menos la gente y la guardia de la ciudad (contrato 15, 4.16).
+    pub(super) fn alarma_al_ver(&self, f: &Ficha) -> bool {
+        !matches!(
+            f.identidad,
+            Identidad::Generico {
+                clase: ClaseGenerico::Gente { .. } | ClaseGenerico::GuardiaCiudad,
+                ..
+            }
+        )
+    }
+
     /// Lo que hace un guardia mientras no sabe del grupo: seguir su rutina
-    /// o su desvío.
+    /// o su desvío. El segundo de una pareja va junto al primero.
     pub(super) fn intento_vigia(&self, i: usize) -> Option<Intento> {
         let f = &self.fichas[i];
         if self.enterado(f.id) {
             return None;
         }
         let v = self.vigias.get(&f.id)?;
+        if let Some(primero) = v.acompana.and_then(|p| self.ficha(p))
+            && v.desvio.is_empty()
+        {
+            if !primero.puede_actuar() || self.contacto(f.posicion, primero.posicion) {
+                return Some(Intento::Esperar);
+            }
+            let ahora = distancia(f.posicion, primero.posicion);
+            return Some(
+                self.vecinos_caminables(f.posicion)
+                    .into_iter()
+                    .map(|q| (distancia(q, primero.posicion), q))
+                    .filter(|(d, _)| *d < ahora)
+                    .min()
+                    .map_or(Intento::Esperar, |(_, q)| Intento::Mover(q)),
+            );
+        }
         let paso = v.objetivo();
         Some(
             if paso.en != f.posicion && self.vecinos_caminables(f.posicion).contains(&paso.en) {
@@ -1065,9 +1187,20 @@ impl Encuentro {
         if !self.enterados.insert(guardia) {
             return;
         }
+        self.a_la_pelea(guardia);
         self.alarma = true;
         self.contexto.revision_conocimiento += 1;
         self.sucesos.push(Suceso::Alarma { guardia, intruso });
+    }
+
+    /// La guardia de la ciudad no pelea hasta que se entera: hasta entonces
+    /// es presente, y nadie la cuenta como rival (contrato 15, 4.16).
+    fn a_la_pelea(&mut self, id: IdFicha) {
+        if let Some(i) = self.indice_de(id)
+            && self.fichas[i].de_la_ciudad()
+        {
+            self.fichas[i].presente = false;
+        }
     }
 
     /// Para las pruebas: todos los defensores ya saben del grupo.
@@ -1102,6 +1235,16 @@ impl Encuentro {
         self.fichas
             .iter()
             .filter(|f| !f.aliado && f.puede_actuar() && !self.enterado(f.id))
+            .map(|f| f.id)
+            .collect()
+    }
+
+    /// Los que pelean por el jefe y no se enteraron: a quienes se va a
+    /// avisar y quienes faltan para defender juntos (contrato 15, 4.16).
+    pub(super) fn por_avisar(&self) -> Vec<IdFicha> {
+        self.fichas
+            .iter()
+            .filter(|f| !f.aliado && f.pelea() && !self.enterado(f.id))
             .map(|f| f.id)
             .collect()
     }
@@ -1147,6 +1290,19 @@ impl Encuentro {
                 self.distraerse(&f, azar)?;
             }
         }
+        // El segundo de una pareja mira hacia donde mira el primero.
+        let parejas: Vec<(IdFicha, IdFicha)> = self
+            .vigias
+            .iter()
+            .filter_map(|(id, v)| v.acompana.map(|p| (*id, p)))
+            .collect();
+        for (segundo, primero) in parejas {
+            if let Some(m) = self.vigias.get(&primero).map(|v| v.mirada)
+                && let Some(v) = self.vigias.get_mut(&segundo)
+            {
+                v.mirada = m;
+            }
+        }
         let aliado = |e: &Encuentro, id: IdFicha| e.ficha(id).is_some_and(|f| f.aliado);
         let golpes: Vec<(IdFicha, IdFicha)> = self
             .sucesos
@@ -1170,6 +1326,50 @@ impl Encuentro {
                 gritan.push(guardia);
             }
         }
+        // Ver un acto entera a cualquiera (contrato 15, 4.16): un golpe entre
+        // bandos, una herida, un robo, una liberación.
+        let pos = |e: &Encuentro, id: IdFicha| e.ficha(id).map(|f| f.posicion);
+        let actos: Vec<(Posicion, IdFicha)> = self
+            .sucesos
+            .iter()
+            .flat_map(|s| -> Vec<(Option<Posicion>, IdFicha)> {
+                match *s {
+                    Suceso::Golpe {
+                        atacante, blanco, ..
+                    } if aliado(self, atacante) != aliado(self, blanco) => {
+                        let autor = if aliado(self, atacante) {
+                            atacante
+                        } else {
+                            blanco
+                        };
+                        vec![(pos(self, atacante), autor), (pos(self, blanco), autor)]
+                    }
+                    Suceso::Herida { atacante, blanco } => vec![(pos(self, blanco), atacante)],
+                    Suceso::ObjetoRecogido { por } if aliado(self, por) => {
+                        vec![(pos(self, por), por)]
+                    }
+                    Suceso::Liberado { ficha, por } => vec![(pos(self, ficha), por)],
+                    _ => vec![],
+                }
+            })
+            .filter_map(|(p, autor)| p.map(|p| (p, autor)))
+            .collect();
+        for id in &ids {
+            let Some(g) = self
+                .ficha(*id)
+                .filter(|f| f.puede_actuar() && !self.enterado(f.id))
+            else {
+                continue;
+            };
+            let mirada = self.vigias[id].mirada;
+            if let Some(&(_, autor)) = actos
+                .iter()
+                .find(|(p, _)| *p == g.posicion || self.ve(g.posicion, mirada, *p))
+            {
+                self.dar_alarma(*id, autor);
+                gritan.push(*id);
+            }
+        }
         let ruidos: Vec<(Posicion, u32)> = self
             .sucesos
             .iter()
@@ -1189,9 +1389,11 @@ impl Encuentro {
             let oido = self.propagar_ruido(origen, alcance);
             for id in &ids {
                 if !self.enterado(*id)
-                    && self
-                        .ficha(*id)
-                        .is_some_and(|f| f.puede_actuar() && oido.contains_key(&f.posicion))
+                    && self.ficha(*id).is_some_and(|f| {
+                        f.puede_actuar()
+                            && f.lugar_de_gente().is_none()
+                            && oido.contains_key(&f.posicion)
+                    })
                 {
                     self.oir(*id, origen);
                     self.sucesos.push(Suceso::Oye {
@@ -1204,7 +1406,7 @@ impl Encuentro {
         for id in &ids {
             let Some(g) = self
                 .ficha(*id)
-                .filter(|f| f.puede_actuar() && !self.enterado(f.id))
+                .filter(|f| f.puede_actuar() && !self.enterado(f.id) && self.alarma_al_ver(f))
             else {
                 continue;
             };
@@ -1233,7 +1435,7 @@ impl Encuentro {
         for id in &ids {
             let Some(g) = self
                 .ficha(*id)
-                .filter(|f| f.puede_actuar() && !self.enterado(f.id))
+                .filter(|f| f.puede_actuar() && !self.enterado(f.id) && self.alarma_al_ver(f))
                 .cloned()
             else {
                 continue;
@@ -1263,6 +1465,9 @@ impl Encuentro {
                 continue;
             }
             self.enterados.extend(oyentes.iter().copied());
+            for id in &oyentes {
+                self.a_la_pelea(*id);
+            }
             self.contexto.revision_conocimiento += 1;
             self.sucesos.push(Suceso::Grito { guardia, oyentes });
         }

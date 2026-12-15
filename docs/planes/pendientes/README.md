@@ -7,8 +7,15 @@ referencias precisas a la documentación técnica que define el trabajo.
 ## Generación de escenarios por tipo
 
 Las etapas 1 a 11 de la [hoja de ruta](../generacion-de-escenarios.md) están
-completadas, la última con los adornos (PLAN-2026-073). Sigue la ciudad con
-relieve (PLAN-2026-075, a crear).
+completadas, la última con los adornos (PLAN-2026-073). La [ciudad con
+relieve](./2026-12-14-75-ciudad-con-relieve.md) (PLAN-2026-075) está
+implementada hasta su paso 9b; sus pruebas básicas y su prueba jugable quedan
+para después. Sigue [gente en la calle y vigilar con
+razón](./2026-12-14-77-gente-en-la-calle-y-vigilar-con-razon.md)
+(PLAN-2026-077, que absorbió al 078), con la propuesta aprobada y el
+paso 1 en curso. Después, en el orden que eligió el usuario: la hora del día
+(PLAN-2026-080), los criminales por lugar (PLAN-2026-079) y el río en la
+ciudad (PLAN-2026-076). Esos tres todavía no tienen su plan escrito.
 
 ## Combate con comportamientos, mapa de peligro y temple
 

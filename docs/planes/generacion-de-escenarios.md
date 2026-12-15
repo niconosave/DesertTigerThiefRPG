@@ -2,13 +2,13 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Etapas 1 a 10 terminadas (la 5, con los PLAN-2026-063 a 066 y 068; la 7, con el 069 y el 074; la 8, con el 070; la 9, con el 071; la 10, con el 072); sigue el PLAN-2026-073 |
+| Estado | Etapas 1 a 11 terminadas (la 5, con los PLAN-2026-063 a 066 y 068; la 7, con el 069 y el 074; la 8, con el 070; la 9, con el 071; la 10, con el 072; la 11, con el 073). El PLAN-2026-075 está implementado hasta su paso 9b; sus pruebas básicas y su prueba jugable quedan para después. Sigue el PLAN-2026-077 |
 | Fecha | 2026-12-09 |
 | Diseño | [Encuentros: generación de escenarios por tipo](../diseno/encuentros-generacion-de-escenarios.md) |
 | Contrato | [Contrato técnico 15](../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) |
 
 La generación pasa de recetas fijas por objetivo a escenarios por tipo,
-deducidos del mundo. Se hace en seis etapas, más las etapas 7 a 11 que se pidieron después (agua, ciudad, gran puerto, fuerte y muebles); la quinta, en cuatro planes. **Cada una deja el juego jugable**
+deducidos del mundo. Se hace en seis etapas, más las etapas 7 a 17 que se pidieron después (agua, ciudad, gran puerto, fuerte, muebles, relieve, río, vigilancia, gente, crímenes y hora del día); la quinta, en cuatro planes. **Cada una deja el juego jugable**
 y se puede probar antes de seguir.
 
 Siguiendo la [metodología](../metodologia-desarrollo.md#4-ciclo-incremental),
@@ -31,9 +31,14 @@ cada plan se escribe con detalle cuando la etapa anterior está jugada.
 | [PLAN-2026-074](./completados/2026-12-13-74-campamento-segun-su-jefe.md) (completado) | 7b. Campamento según su jefe | Foso o barranco solo si el jefe es `estratega`; si no, el campamento está sobre una loma a la que se sube por barrancas. Sin cerco. | 069 |
 | [PLAN-2026-070](./completados/2026-12-13-70-ciudad.md) (completado) | 8. Ciudad | Las calles pasan a ser una ciudad con barrio viejo (callejuelas que forman un laberinto) o barrio ordenado. Las casas tienen interior. Junto al agua hay un muelle de madera o, en una ciudad, un puerto con espigones y barcos; la gente del mar espera junto al agua. El menú de desarrollo elige el escenario de los ataques. | 069 |
 | [PLAN-2026-071](./completados/2026-12-13-71-gran-puerto.md) (completado) | 9. Gran puerto | Un asentamiento nuevo, como el palacio, en Naram, Til Azur, Talassia y Dar Nazir: un recinto con muro, portón y aduana, depósitos, malecón y dársenas con barcos grandes. Se pelea adentro si el blanco trabaja en el puerto. | 070 |
-| [PLAN-2026-072](./completados/2026-12-13-72-fuerte.md) | 10. Fuerte | Un asentamiento nuevo, preparado para resistir un ejército, sobre el terreno del lugar: muralla con camino de ronda y torres, una puerta defendida, una poterna y una ciudadela defendible. | 070 |
-| [PLAN-2026-073](./completados/2026-12-14-73-adornos.md) | 11. Muebles y plantas | Las casas, el palacio y los demás interiores tienen muebles; afuera, plantas y matorrales (los del campamento elevado). Elementos dibujados con un carácter. | 070 a 072 |
-| PLAN-2026-075 (a crear) | 12. Ciudad con relieve | El barrio viejo tiene calles chuecas trazadas primero, casas más grandes que comparten paredes, pisos, terrazas por las que se camina y hasta 3 niveles unidos por escaleras; su muelle rodea casas sobre pilotes en una orilla quebrada. El barrio nuevo tiene casas sueltas con jardín y dos entradas, y un amarradero de piedra con varadero. | 073 |
+| [PLAN-2026-072](./completados/2026-12-13-72-fuerte.md) (completado) | 10. Fuerte | Un asentamiento nuevo, preparado para resistir un ejército, sobre el terreno del lugar: muralla con camino de ronda y torres, una puerta defendida, una poterna y una ciudadela defendible. | 070 |
+| [PLAN-2026-073](./completados/2026-12-14-73-adornos.md) (completado) | 11. Muebles y plantas | Las casas, el palacio y los demás interiores tienen muebles; afuera, plantas y matorrales (los del campamento elevado). Elementos dibujados con un carácter. | 070 a 072 |
+| [PLAN-2026-075](./pendientes/2026-12-14-75-ciudad-con-relieve.md) | 12. Ciudad con relieve | El barrio viejo tiene calles chuecas trazadas primero, casas más grandes que comparten paredes, pisos, terrazas por las que se camina y hasta 3 niveles unidos por escaleras; su muelle rodea casas sobre pilotes en una orilla quebrada. El barrio nuevo tiene manzanas llenas de lotes, con casas sueltas de todos los tamaños, jardines (algunos con tapia y pileta) y dos entradas; una plaza con fuente, casas con tienda y un amarradero de piedra con varadero. | 073 |
+| PLAN-2026-076 (a crear) | 13. Río en la ciudad | Un río puede cruzar el barrio, con puentes; en un lugar `costero` y `fluvial` desemboca en el mar. En el barrio viejo, río y puentes zigzagueantes y hechos así nomás; en el barrio nuevo, prolijos. Después, el gran puerto de río (Esh Kadur, Ur Eshan). | 075 |
+| [PLAN-2026-077](./pendientes/2026-12-14-77-gente-en-la-calle-y-vigilar-con-razon.md) | 14. Gente en la calle y vigilar con razón | Las calles tienen gente que anda por ahí, con su oficio, y la guardia de la ciudad patrulla de a dos. El gran puerto tiene trabajadores, y el fuerte, soldados fuera de guardia. Nadie da la alarma por ver al grupo sin una razón: en la calle, el grupo entra como cualquiera que pasa y el ataque empieza con su primer golpe. Alarman los actos y ser enemigo conocido. Quien ve violencia grita y huye, y la guardia acude. En el palacio, el fuerte y el campamento, todo sigue igual. Absorbe la etapa 15. | 075 |
+| ~~PLAN-2026-078~~ | 15. Gente en la calle | Absorbido por el PLAN-2026-077: no se puede probar vigilar con razón sin gente en la calle ni guardia de la ciudad (usuario, 2026-12-14). | — |
+| PLAN-2026-080 (a crear) | 17. Hora del día | El encuentro pasa a una hora. Cada receta dice cuánta gente está y cuánta duerme en cada franja del día; los que duermen están en sus camas, y los guardias se turnan. | 077 |
+| PLAN-2026-079 (a crear) | 16. Criminales por lugar | Quien comete un crimen en un lugar y lo ven pasa a ser buscado ahí: la gente de ese lugar tiene razón para vigilarlo. | 077 |
 | ~~PLAN-2026-067~~ | 6. Presentes | Absorbido por el PLAN-2026-068: los sirvientes, con nombre o genéricos, van a sus tareas, ven, dan la alarma y huyen. | — |
 
 ### 1. Receta separada
@@ -208,7 +213,7 @@ Pedida por el usuario el 2026-12-12. Rehace la receta de calles.
 
 Pedida por el usuario el 2026-12-13, después de probar la ciudad; va al final
 del proceso, con los muebles ya hechos. El detalle está en el diseño, en
-«Ciudad con relieve».
+«Ciudad con relieve», y las medidas en el contrato 15, 4.5 («Plan 075»).
 
 - **Barrio viejo:** primero las calles y los callejones, chuecos y a veces en
   diagonal; después, las casas en lo que queda. Hay menos casas, más grandes
@@ -217,18 +222,108 @@ del proceso, con los muebles ya hechos. El detalle está en el diseño, en
   las terrazas vecinas se caminan de corrido. El barrio puede estar en hasta
   3 niveles, unidos por escaleras chuecas. Su muelle ocupa casi toda una
   orilla quebrada (en L o en zigzag) y rodea casas sobre pilotes.
-- **Barrio nuevo:** calles más anchas y pavimentadas, sin llegar a ser una
-  cuadrícula. Las casas son grandes, con jardín, sin paredes compartidas, con
-  una entrada de dos puertas y otra de servicio. Hay pocos cambios de nivel.
-  En vez de puerto, tiene un amarradero de piedra con barcos en fila y un
-  varadero, o un muelle chico y recto.
+- **Barrio nuevo:** calles más anchas y empedradas, sin llegar a ser una
+  cuadrícula. Como en el viejo, primero las calles y después todo se llena,
+  a la manera de Atenas: cada manzana tiene dos hileras de lotes, espalda
+  con espalda, y cada lote es mitad casa y mitad jardín, con la casa sobre
+  la calle y el jardín en el fondo. Las casas son chicas, medianas o
+  casonas, una al lado de la otra pero sin paredes compartidas, con un
+  pasillo entre ellas, una entrada de dos puertas y otra de servicio;
+  algunos jardines tienen tapia o pileta, y las casonas cruzan la manzana.
+  La plaza grande tiene una fuente y bancos, y casas con tienda alrededor;
+  entre las casas quedan de 1 a 3 placitas, y las calles anchas tienen
+  árboles y faroles. Hay pocos cambios de nivel. En vez de puerto, tiene un
+  amarradero de piedra con barcos en fila y un varadero, o un muelle chico
+  y recto. (Segunda vuelta pedida por el usuario el 2026-12-14, después de
+  probar la primera; tercera vuelta, el mismo día, después de probar la
+  segunda.)
 - **Tablero:** se agranda solo lo necesario para que quepan casas donde se
-  pueda pelear adentro.
+  pueda pelear adentro. El barrio nuevo necesita más: la mitad de cada lote
+  es jardín.
 - **Fuera del plan:** trepar y saltar, y los barcos dibujados.
 - **Qué entra en el tablero** (decidido el 2026-12-13): las reglas del
   lugar siguen (puerto en una ciudad, muelle en lo demás). Lo nuevo es
   decidir qué parte del asentamiento entra en el tablero: si el combate pasa
   en el puerto, pasa en el barrio viejo, donde está el puerto.
+
+### 13. Río en la ciudad
+
+Pedida por el usuario el 2026-12-14, mientras se hacía la ciudad con relieve.
+El detalle está en el diseño, en «Río en la ciudad».
+
+- Un lugar `fluvial` tiene un río que cruza el barrio en vez de correr por un
+  borde. Si además es `costero`, el río desemboca en el mar, que sigue con
+  su orilla (quebrada en el barrio viejo).
+- Las calles cruzan el río por puentes; las dos orillas tienen que quedar
+  unidas.
+- El río y los puentes son distintos según el barrio: en el viejo,
+  zigzagueantes y hechos así nomás; en el nuevo, prolijos.
+- Sobre este plan va después el gran puerto de río (Esh Kadur, Ur Eshan),
+  pendiente desde el PLAN-2026-071.
+
+### 14. Gente en la calle y vigilar con razón
+
+Pedidas por el usuario el 2026-12-14. Al principio eran dos etapas, la 14
+y la 15. El usuario las juntó ese mismo día, porque no se puede probar la
+vigilancia con razón sin gente en la calle ni guardia de la ciudad. El
+detalle está en el diseño, en 3.5 ter y 3.5 quater, y en el contrato 15,
+4.16.
+
+- **Primero, la gente y la guardia de la ciudad.**
+  - Gente genérica, sin nombre, con un oficio según el barrio y el lugar.
+    Camina por la calle y la plaza o se queda en un lugar.
+  - Son pocos, por el costo del combate, y son los primeros que se
+    descartan si no entran todas las fichas.
+  - La guardia de la ciudad patrulla de a dos: pocos en el barrio viejo y
+    más en el nuevo. Solo existe si alguien gobierna el lugar.
+  - La gente no da la alarma por ver al grupo. Si ve violencia, grita y
+    huye, y su grito alerta a los guardias. La guardia de la ciudad acude
+    a la pelea.
+- **Después, la regla de las razones para todos.**
+  - Ver al grupo da la alarma solo a quien tiene una razón: que el grupo
+    esté donde no debería (un palacio, un fuerte, un campamento, una casa
+    ajena), o que alguien del grupo sea enemigo del jefe o de quien
+    gobierna el lugar.
+  - Los actos siempre alarman: un golpe, una herida, un robo, abrir el
+    encierro de un prisionero.
+  - En la calle, sin razón, el grupo entra sin esconderse y el ataque
+    empieza por sorpresa con su primer golpe.
+  - El palacio, el fuerte y el campamento siguen como están.
+- **Por último, el gran puerto y el fuerte:** trabajadores en el gran
+  puerto y soldados fuera de guardia en el fuerte.
+- **Hasta la etapa 17, todo pasa a pleno día.**
+- **Queda para más adelante:** una IA de la gente más rica (mirar, hacer
+  justicia por mano propia, buscar a la guardia, reconocer al grupo
+  después) y los criminales buscados (etapa 16).
+
+### 15. Gente en la calle
+
+Absorbida por la etapa 14 (PLAN-2026-077), por pedido del usuario el
+2026-12-14.
+
+### 16. Criminales por lugar
+
+Pedida por el usuario el 2026-12-14. Se detalla cuando la etapa 14 esté
+jugada.
+
+- En una época antigua, ser criminal no es universal: quien comete un
+  crimen en un lugar, y lo ven, pasa a ser buscado en ese lugar.
+- Ser buscado es una razón para vigilar (etapa 14): la gente del lugar y su
+  guardia desconfían del grupo apenas lo ven.
+- Más adelante, disfraces y apariencias para pasar desapercibido.
+
+### 17. Hora del día
+
+Pedida por el usuario el 2026-12-14. El detalle está en el diseño, en
+3.5 quinquies.
+
+- El encuentro tiene una hora. Cada receta dice, por franja del día,
+  cuántos genéricos están y cuántos duermen.
+- Los que duermen están en una cama de su lugar, no ven y se despiertan
+  con gritos o ruido. Los que no están, no se ponen.
+- Los guardias se turnan: siempre hay alguno despierto, también la guardia
+  de la ciudad.
+- Después: la luz y elegir la hora del ataque.
 
 ## Cierre
 

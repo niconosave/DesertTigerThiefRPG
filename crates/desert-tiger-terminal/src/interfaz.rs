@@ -2886,6 +2886,7 @@ mod pruebas_pasos {
             postura: PosturaFicha::Firme,
             distraido: false,
             presente: false,
+            gente: false,
             voz: Default::default(),
         }
     }

@@ -43,6 +43,38 @@ pub(super) fn gobernante(mundo: &Mundo, lugar: IdLugar) -> Option<IdActor> {
         .min()
 }
 
+/// Quienes gobiernan el lugar o un lugar que lo abarca, del más cercano al
+/// más lejano, sin los muertos (contrato 15, 4.16).
+pub(super) fn gobernantes(mundo: &Mundo, lugar: IdLugar) -> Vec<IdActor> {
+    let vivo = |a: &IdActor| {
+        mundo
+            .actor(*a)
+            .is_some_and(|a| !a.caracteristicas().any(|c| c.como_str() == "muerto"))
+    };
+    let mut vistos = BTreeSet::from([lugar]);
+    let mut nivel = vec![lugar];
+    let mut todos = vec![];
+    while !nivel.is_empty() {
+        let mut arriba = vec![];
+        for l in nivel {
+            todos.extend(gobernante(mundo, l).filter(vivo));
+            arriba.extend(
+                relaciones(mundo, ExtremoRelacion::Lugar(l), TipoRelacion::Abarca)
+                    .filter(|r| r.destino() == ExtremoRelacion::Lugar(l))
+                    .filter_map(|r| match r.origen() {
+                        ExtremoRelacion::Lugar(p) => Some(p),
+                        _ => None,
+                    })
+                    .filter(|p| vistos.insert(*p)),
+            );
+        }
+        arriba.sort();
+        nivel = arriba;
+    }
+    todos.dedup();
+    todos
+}
+
 /// Misiones que el mundo admite en el lugar del grupo, ordenadas (contrato
 /// 15, 4.1). Las condiciones del jugador (estar cautivo, en un colectivo,
 /// incapacitado) las mira la app.

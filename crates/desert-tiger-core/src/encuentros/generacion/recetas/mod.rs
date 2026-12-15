@@ -4,17 +4,21 @@ pub(crate) mod barrio;
 pub(crate) mod bosque;
 pub(crate) mod calles;
 pub(crate) mod campamento;
+pub(crate) mod casa;
 pub(crate) mod costa;
 pub(crate) mod descampado;
 pub(crate) mod fondo;
 pub(crate) mod fuerte;
 pub(crate) mod gran_puerto;
 pub(crate) mod ladera;
+pub(crate) mod nuevo;
+pub(crate) mod orilla;
 pub(crate) mod palacio;
 pub(crate) mod pantano;
 #[cfg(test)]
 pub(crate) mod prueba;
 pub(crate) mod ribera;
+pub(crate) mod viejo;
 
 use super::super::*;
 use super::plano::Plano;
@@ -70,6 +74,27 @@ impl Receta {
             (Terreno::Ribera, _) => Self::Ribera,
             (Terreno::Pantano, _) => Self::Pantano,
             (Terreno::Descampado, _) => Self::Descampado,
+        }
+    }
+
+    /// El barrio de la receta, si tiene: las calles y el palacio, el suyo;
+    /// el gran puerto, uno viejo (contrato 15, 4.16).
+    pub(crate) fn barrio(&self) -> Option<barrio::Barrio> {
+        match self {
+            Self::Calles(b, _) | Self::Palacio(b) => Some(*b),
+            Self::GranPuerto(_) => Some(barrio::Barrio::Viejo),
+            _ => None,
+        }
+    }
+
+    /// Si en sus calles hay mercado y agua: solo las calles y el palacio.
+    pub(crate) fn mercado_y_agua(&self, ambiente: &BTreeSet<Ambiente>) -> (bool, bool) {
+        match self {
+            Self::Calles(..) | Self::Palacio(_) => (
+                ambiente.contains(&Ambiente::Mercado),
+                calles::Amarre::de(ambiente) != calles::Amarre::Ninguno,
+            ),
+            _ => (false, false),
         }
     }
 

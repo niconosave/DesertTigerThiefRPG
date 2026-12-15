@@ -377,11 +377,16 @@ struct ContenidoValidadoInterno {
     claves: CatalogoClaves,
     politicas: Vec<PoliticaLuaValidada>,
     eventos: crate::eventos::contenido::Catalogo,
+    gente: crate::gente::CatalogoGente,
 }
 
 impl ContenidoValidado {
     pub(crate) fn eventos(&self) -> &crate::eventos::contenido::Catalogo {
         &self.interno.eventos
+    }
+    /// Los oficios de la gente de la calle (contrato 15, 4.16).
+    pub(crate) fn gente(&self) -> &crate::gente::CatalogoGente {
+        &self.interno.gente
     }
     /// Identifica los Actores por sus claves estables de contenido.
     pub fn claves_actores(&self) -> impl Iterator<Item = (IdActor, &str)> {
@@ -1754,8 +1759,15 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
             "cita anterior a la fecha inicial".into(),
         ));
     }
+    // Los oficios de la gente; sin el archivo, la gente se llama «Vecino».
+    let gente = match fs::read_to_string(raiz_canonica.join("gente.ron")) {
+        Ok(texto) => crate::gente::CatalogoGente::de_texto(&texto)
+            .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?,
+        Err(_) => crate::gente::CatalogoGente::default(),
+    };
     let contenido = ContenidoValidado {
         interno: Arc::new(ContenidoValidadoInterno {
+            gente,
             plantilla_mundo: datos,
             objetos,
             presentacion: CatalogoPresentacion {

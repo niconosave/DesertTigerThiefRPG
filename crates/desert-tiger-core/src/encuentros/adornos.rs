@@ -53,6 +53,9 @@ adornos! {
     Red => "red", Suelo;
     Cuerda => "cuerda", Suelo;
     Caracola => "caracola", Suelo;
+    // El límite de las calles empedradas (plan 075).
+    CordonHorizontal => "cordon_horizontal", Suelo;
+    CordonVertical => "cordon_vertical", Suelo;
     // Muebles.
     Cama => "cama", Mueble;
     Catre => "catre", Mueble;
@@ -72,6 +75,7 @@ adornos! {
     Lena => "lena", Mueble;
     Heno => "heno", Mueble;
     Abrevadero => "abrevadero", Mueble;
+    Fuente => "fuente", Mueble;
     Balanza => "balanza", Mueble;
     Maceta => "maceta", Mueble;
     Farol => "farol", Mueble;

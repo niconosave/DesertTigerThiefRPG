@@ -9,7 +9,7 @@ use super::Cambio;
 
 impl Encuentro {
     pub(super) fn decidir_vigilar(&self, disponibles: &[IdFicha]) -> Decision {
-        let sin_enterarse = self.sin_enterarse();
+        let sin_enterarse = self.por_avisar();
         Decision {
             tipo: TipoComportamiento::Vigilar,
             papeles: disponibles
@@ -32,6 +32,10 @@ impl Encuentro {
             return Papel::Espera;
         };
         let f = &self.fichas[i];
+        // La guardia de la ciudad no va a avisar: va a la pelea.
+        if f.de_la_ciudad() {
+            return Papel::Combatiente;
+        }
         // Si quedan compañeros sin avisar y ninguno lo oiría, va hacia el
         // más cercano al que sabe llegar hasta que lo oiga. Si no sabe
         // llegar a ninguno, pelea.
@@ -57,7 +61,7 @@ impl Encuentro {
     }
     /// Con todos enterados, la banda deja la vigilancia y defiende junta.
     pub(super) fn cambio_vigilar(&self) -> Option<Cambio> {
-        (self.alarma && self.sin_enterarse().is_empty()).then_some(Cambio {
+        (self.alarma && self.por_avisar().is_empty()).then_some(Cambio {
             hacia: TipoPlan::Defender,
             motivo: MotivoCambioPlan::TodosAvisados,
             consignas: vec![],

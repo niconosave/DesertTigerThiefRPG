@@ -182,6 +182,12 @@ impl Encuentro {
                     f.pelea()
                         && plan.participantes.contains(&f.id)
                         && !self.direcciones.contains_key(&f.id)
+                        // Quien no se enteró sigue su rutina, aunque su
+                        // bando ya pelee (contrato 15, 4.16).
+                        && (plan.tipo == TipoPlan::Vigilar
+                            || f.aliado
+                            || self.enterado(f.id)
+                            || !self.vigias.contains_key(&f.id))
                 })
                 .map(|f| f.id)
                 .collect();

@@ -125,8 +125,14 @@ pub(crate) fn construir(
     ambiente: &BTreeSet<Ambiente>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Plano, ErrorEncuentro> {
-    let ancho = entre(azar, ANCHO)?;
-    let alto = entre(azar, ALTO)?;
+    // Un río que el terreno no trae agranda el tablero.
+    let (dx, dy) = if terreno == Terreno::Bosque {
+        ribera::crecimiento(ambiente, true)
+    } else {
+        (0, 0)
+    };
+    let ancho = entre(azar, ANCHO)? + dx;
+    let alto = entre(azar, ALTO)? + dy;
     let (rw, rh) = (entre(azar, ANCHO_RECINTO)?, entre(azar, ALTO_RECINTO)?);
     let (x0, y0) = ((ancho - rw) / 2, (alto - rh) / 2);
     let zona = Zona::nueva(x0, y0, x0 + rw - 1, y0 + rh - 1);

@@ -433,6 +433,24 @@ impl Rumbo {
 pub enum ClaseGenerico {
     Guardia,
     Sirviente,
+    /// Sirve a quien gobierna el lugar (contrato 15, 4.16).
+    GuardiaCiudad,
+    /// Anda por ahí: dónde anda y si se queda en un lugar (4.16).
+    Gente {
+        sitio: Sitio,
+        quieto: bool,
+    },
+}
+
+/// Dónde anda la gente: elige su lista de oficios en el contenido
+/// (contrato 15, 4.16).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Sitio {
+    BarrioViejo,
+    BarrioNuevo,
+    Mercado,
+    Agua,
+    GranPuerto,
 }
 
 /// Quién es una ficha: un actor del mundo o un genérico.
@@ -484,6 +502,48 @@ impl Ficha {
     /// o compañeros de pelea usa esto (contrato 15, 4.14).
     pub fn pelea(&self) -> bool {
         self.puede_actuar() && !self.presente
+    }
+    /// Gente de la calle o guardia de la ciudad: no son del jefe (contrato
+    /// 15, 4.16).
+    #[cfg(test)]
+    pub(crate) fn de_la_calle(&self) -> bool {
+        self.de_la_ciudad()
+            || matches!(
+                self.identidad,
+                Identidad::Generico {
+                    clase: ClaseGenerico::Gente { .. },
+                    ..
+                }
+            )
+    }
+    /// De la guardia de la ciudad (contrato 15, 4.16).
+    pub fn de_la_ciudad(&self) -> bool {
+        matches!(
+            self.identidad,
+            Identidad::Generico {
+                clase: ClaseGenerico::GuardiaCiudad,
+                ..
+            }
+        )
+    }
+    /// Gente de la calle: su lugar (0 calle, 1 mercado, 2 agua) y si se
+    /// queda quieta. Los trabajadores del gran puerto no: van a tareas,
+    /// como los sirvientes (contrato 15, 4.16).
+    pub(crate) fn lugar_de_gente(&self) -> Option<(usize, bool)> {
+        let Identidad::Generico {
+            clase: ClaseGenerico::Gente { sitio, quieto },
+            ..
+        } = self.identidad
+        else {
+            return None;
+        };
+        let lugar = match sitio {
+            Sitio::BarrioViejo | Sitio::BarrioNuevo => 0,
+            Sitio::Mercado => 1,
+            Sitio::Agua => 2,
+            Sitio::GranPuerto => return None,
+        };
+        Some((lugar, quieto))
     }
     pub fn puede_actuar(&self) -> bool {
         !self.cautivo && self.golpes < 2 && !self.salio && self.transportado_por.is_none()
@@ -700,6 +760,9 @@ pub struct Encuentro {
     /// Quien manda a los defensores, si alguien lo hace: no siempre es el
     /// objetivo (en un rescate, el objetivo es el cautivo y manda su captor).
     lider_defensores: Option<IdFicha>,
+    /// Quien gobierna el lugar: en su nombre captura la guardia de la
+    /// ciudad (contrato 15, 4.16).
+    gobernante: Option<IdActor>,
     pub entrada: Posicion,
     pub pulso: u64,
     pub descubierta: bool,
@@ -1380,11 +1443,15 @@ impl Encuentro {
                 *intento = Intento::Abrir(puerta);
             }
         }
+        // Esperar escondido la oportunidad no bloquea: el plan sigiloso
+        // sigue activo, mide su avance y, al vencer el plazo, ofrece qué
+        // hacer (sin paso oculto).
+        let esperando = self.esperando_oportunidad();
         let motivos: Vec<_> = antes
             .iter()
             .zip(&intentos)
             .map(|(f, intento)| {
-                if !matches!(intento, Intento::Esperar) {
+                if !matches!(intento, Intento::Esperar) || (f.aliado && esperando) {
                     return None;
                 }
                 if !f.puede_actuar() {
@@ -1652,8 +1719,25 @@ impl Encuentro {
         self.actualizar_bloqueos_direccion();
         // Esperar escondido la oportunidad no es estar trabado: el plan
         // sigiloso mide su propio avance y decide al vencer el plazo.
-        let progreso = self.sucesos.iter().any(Suceso::es_progreso)
-            || antes.iter().zip(&self.fichas).any(|(a, b)| a != b)
+        // Las rutinas (la ronda de un guardia, la gente que pasea) no son
+        // progreso: solo lo que cambia el grupo o quien ya pelea.
+        let en_la_pelea = |id: IdFicha| {
+            self.ficha(id)
+                .is_some_and(|f| f.aliado || (f.pelea() && self.enterado(id)))
+        };
+        let de_rutina = |s: &Suceso| match *s {
+            Suceso::Distraccion { .. } => true,
+            Suceso::Paso { ficha, .. } | Suceso::Cede { ficha, .. } => !en_la_pelea(ficha),
+            _ => false,
+        };
+        let progreso = self
+            .sucesos
+            .iter()
+            .any(|s| s.es_progreso() && !de_rutina(s))
+            || antes
+                .iter()
+                .zip(&self.fichas)
+                .any(|(a, b)| a != b && (b.aliado || (b.pelea() && self.enterado(b.id))))
             || self.esperando_oportunidad();
         if progreso {
             self.sin_progreso = 0;

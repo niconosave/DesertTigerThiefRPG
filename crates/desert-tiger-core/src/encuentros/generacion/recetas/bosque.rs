@@ -76,8 +76,9 @@ pub(crate) fn construir(
     ambiente: &BTreeSet<Ambiente>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Plano, ErrorEncuentro> {
-    let ancho = entre(azar, ANCHO)?;
-    let alto = entre(azar, ALTO)?;
+    let (dx, dy) = ribera::crecimiento(ambiente, false);
+    let ancho = entre(azar, ANCHO)? + dx;
+    let alto = entre(azar, ALTO)? + dy;
     let fondo = trazar(ancho, alto, ambiente, None, azar)?;
     fondo::sin_asentamiento(fondo, "bosque", azar)
 }

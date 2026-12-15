@@ -570,6 +570,521 @@ pub(crate) fn construir(
     campamento: el río corre a lo largo de un borde. En el pantano, la zona
     del campamento es un islote más.
 
+  **Plan 075 (en preparación).** La ciudad con relieve, en
+  `recetas/barrio.rs` y `recetas/calles.rs`. Reemplaza lo del plan 070 que
+  contradiga; lo demás sigue (tamaño, `Amarre`, `Frente`, la gente del mar).
+
+  - **Barrio** (regla nueva, antes de la de la fortuna): con `Frente::Agua`
+    y `Amarre::Puerto`, `Barrio::Viejo`, porque el puerto de los mercaderes
+    está en el barrio viejo. El resto de la tabla no cambia.
+  - **Medidas:** la tierra de las calles pasa a 44 a 52 × 28 a 34; el agua
+    y su orilla se suman aparte. La del barrio nuevo, desde su tercera
+    vuelta, es más grande: 56 a 62 × 46 a 52 (ver «Barrio nuevo»). Altura
+    `MAX_ALTURA`. Un nivel de terreno o
+    un piso de casa son 3 celdas de alto, lo que sube una `escalera` de 4
+    escalones.
+  - **Agua agregada** (decidido por el usuario el 2026-12-14; vale para
+    todas las recetas, no solo la ciudad): cuando `Costero` o `Fluvial`
+    suman agua a un escenario cuyo terreno no la trae, el tablero crece lo
+    que ocupa el agua, en la dirección en que está.
+    - Calles: el agua del borde pasa de 4 a 6 filas a 12 a 16, contadas
+      desde la línea de orilla más adentrada en el agua. Si la orilla es
+      quebrada, el tablero suma además lo que la orilla entra en la tierra.
+    - Palacio: el agua pasa de 3 filas a 11 a 13. La orilla del palacio
+      sigue recta.
+    - Bosque con río (`ribera::rio`, también bajo un campamento): el
+      tablero suma el ancho del río más 2, en el sentido que el río cruza.
+      El río no se ensancha.
+    - La costa, la ribera, el pantano y el gran puerto no cambian: su
+      terreno ya se mide con el agua.
+  - **Escaleras con giros:** el recorrido de `escalera` puede doblar; cada
+    escalón es vecino del anterior. No hace falta una herramienta nueva.
+  - **Barrio viejo** (`Barrio::Viejo`), en este orden:
+    1. **Relieve:** de 1 a 3 niveles de terreno. El nivel 1 es el de la
+       entrada y, si hay amarre, el de la orilla. Los niveles 2 y 3 son
+       mesetas pegadas a un borde que no es el de la entrada ni el del
+       agua, de borde quebrado: un risco que cambia de rumbo cada 3 a 6
+       casillas. El 3, si está, queda dentro del 2. Con probabilidad 1 de 4
+       hay un solo nivel.
+    2. **Calles primero:** caminos al azar con giros cada 3 a 6 casillas;
+       de vez en cuando, pocas veces, un tramo en diagonal (una escalera de
+       casillas). Una calle troncal de 2 de ancho va de la entrada a la
+       plaza; de 2 a 4 calles de 2 salen de la troncal hacia los bordes, y
+       de 3 a 6 callejones de 1 unen calles entre sí o terminan en un
+       rincón. Donde un camino cruza el borde de una meseta, hay una
+       escalera con al menos un giro; cada meseta tiene al menos 2 accesos.
+       La plaza va en la mitad del fondo, en cualquier nivel.
+    3. **Casas en lo que queda:** cada pedazo de terreno entre calles se
+       parte en casas que comparten paredes, de 6 a 10 × 5 a 8 por fuera;
+       los pedazos de menos de 4 × 4 por dentro quedan macizos. Cada casa
+       tiene de 2 a 3 piezas, separadas por tabiques con un hueco de paso.
+       Una puerta a la calle; si toca otra calle, con probabilidad 1 de 3,
+       una segunda puerta a esa. Las casas de un pedazo forman **hileras**
+       de 2 a 4 casas que comparten paredes; entre una hilera y la
+       siguiente del mismo pedazo queda un pasaje de 1 casilla, que es
+       calle (si no se alcanza desde la entrada, se rellena como cualquier
+       hueco encerrado).
+    4. **Pisos y terrazas:** toda casa tiene techo, y el techo es una
+       terraza que se pisa. Con probabilidad 1 de 3 una casa tiene un piso
+       más (nunca en el nivel 3). Una escalera interior sube de la planta
+       baja al piso y a la terraza; con probabilidad 1 de 2, una escalera
+       exterior sube de la calle a la terraza, pegada a la fachada. Dentro
+       de una hilera, las terrazas a la misma altura son un mismo suelo,
+       porque las casas comparten paredes; las de distinta altura no se
+       unen. Ninguna terraza recorrida a pie une más de 4 casas: entre
+       hileras hay un pasaje o un piso de diferencia, que queda para
+       trepar y saltar (fuera del plan). Una casa de un piso pegada a una
+       meseta tiene la terraza a la altura de la calle de arriba: con
+       probabilidad 1 de 3 se pasa de una a la otra; si no, un pretil (muro
+       de una casilla sobre el borde del techo) lo corta.
+    5. **Agua:** la orilla es quebrada. Al azar, en L (el agua ocupa el
+       borde norte y uno de los costados, de 8 a 10 casillas de ancho, y el
+       tablero suma ese ancho) o en zigzag (el borde norte con 3 a 5 giros
+       de 2 a 4 casillas). La orilla norte en L también tiene 1 o 2 giros.
+       Tercera forma, por igual: **bahía**. El agua ocupa la esquina
+       noreste, desde una columna cerca de los 2/5 del ancho (con 1 o 2
+       giros) hasta el borde, y desde el norte hasta la fila donde termina
+       el agua en las otras formas, más 4 a 8 (con 2 a 4 giros). El barrio
+       ocupa todo lo demás, en L alrededor del agua, y no crece de costado.
+       No lleva casas sobre pilotes; la pasarela, las salidas del muelle y
+       los espigones van desde la orilla sur de la bahía hacia el norte. La
+       calle que baja al agua sale de esa orilla; con el blanco en el agua,
+       la plaza toca la bahía y el blanco espera en la plaza, junto al agua. De 1 a 3
+       casas quedan sobre la orilla, con una parte sobre el agua: su piso
+       es una `plataforma` sostenida por pilotes (columnas de muro desde el
+       fondo) cada 2 casillas. El agua sigue hundida, de profundidad 2.
+       - `Muelle`: una pasarela de madera de 1 a 2 de ancho, a la altura de
+         la orilla y sobre el agua, a lo largo de casi toda la orilla y
+         rodeando las casas sobre pilotes; de 2 a 4 salidas sobre pilotes
+         entran en el agua, de 2 a 5 de largo.
+       - `Puerto`: el malecón de piedra sigue la orilla quebrada; los
+         espigones, con su barco y su grúa como en el plan 070, llegan cada
+         columna hasta su orilla, y la calle del puerto llega a uno. Las
+         casas sobre pilotes y la pasarela van lejos de los espigones (4
+         casillas).
+       - Las casas sobre pilotes van en un tramo recto: 3 filas sobre el
+         agua y 2 en tierra, con la puerta en un costado, sobre la primera
+         fila de tierra; detrás les queda al menos una fila de orilla
+         libre. La pasarela cubre el agua que toca tierra o una casa, salvo
+         2 a 5 casillas en cada punta. Cada tabla tiene un pilote debajo
+         cada dos casillas.
+       - Código: `recetas/orilla.rs` (`Forma`, `trazar`, `levantar`). El
+         tablero suma `AMPLITUD` (4) filas y, en L, el ancho del agua del
+         costado más la orilla, achicando la tierra si pasa de
+         `MAX_ANCHO`. Con L, las mesetas van al sur.
+  - **Barrio nuevo** (`Barrio::Ordenado`). Va por la tercera vuelta:
+    - La primera versión se hizo en los pasos 7 y 8: una casa suelta en el
+      medio de cada manzana.
+    - La segunda, en los pasos 7b y 7c, la pidió el usuario el 2026-12-14
+      después de probar la primera: manzanas partidas en lotes, con la casa
+      al frente y el jardín alrededor.
+    - La tercera (pasos 7d y 7e) la pidió el usuario el
+      2026-12-14 después de probar la segunda. Mejoró, pero el barrio
+      seguía vacío y el tablero, chico. Además no se veía por dónde iban
+      las calles: el piso era todo igual y cada casa tenía jardín de todos
+      los lados. Se rehace a la manera de Atenas, con calles empedradas.
+      Las casas mismas no cambian.
+
+    Lo que sigue es la tercera vuelta. Lo que no nombra sigue como en la
+    segunda, que está después.
+    - **Tierra:** 56 a 62 × 46 a 52, propia del barrio nuevo; el viejo
+      sigue con 44 a 52 × 28 a 34. Con agua, el alto de la tierra se achica
+      para que el tablero no pase de `MAX_PROFUNDIDAD` (64), como el ancho
+      del barrio viejo en L.
+    - **Calles:** franjas en los dos sentidos, como en la segunda vuelta,
+      con calles de 3 a 4 y sin callejones. El corrimiento entre franjas
+      sigue.
+      - De oeste a este: la calle del borde, de 3, por donde se entra, y
+        manzanas de 22 a 28 de ancho separadas por calles. Entran 2.
+      - De norte a sur: media manzana (una hilera, de 10 a 14), calle,
+        manzanas enteras (de 20 a 28, dos hileras) separadas por calles,
+        calle y media manzana.
+      - Las medias manzanas quedan cortadas por el borde, con los jardines
+        contra él. Con agua al norte, la orilla hace de calle y la primera
+        franja es de manzanas enteras.
+      - Siempre entra al menos una franja de manzanas enteras, y el norte
+        a sur siempre termina con calle y media manzana.
+      - Lo que sobra se reparte entre manzanas y calles sin pasar de sus
+        medidas, como en la segunda vuelta.
+    - **Hileras:** una manzana entera se parte en dos por una línea recta
+      de oeste a este, la **línea del fondo**. Cada hilera mide de 10 a 14
+      de fondo, al azar dentro de lo que mide la manzana. La hilera norte
+      da a la calle del norte, y la sur, a la del sur. La media manzana es
+      una sola hilera, que da a su calle.
+    - **Lotes:** cada hilera se parte a lo largo, de una punta a la otra,
+      en lotes de una casa.
+      - La clase sale por igual entre las que entran: chica, o mediana si
+        la hilera mide 12 o más de fondo. La casona va aparte (abajo).
+      - El lote mide de ancho lo que su casa más 1. Esa casilla es el
+        **pasillo**, que va del mismo lado en toda la hilera (este u oeste,
+        al azar). Así, entre dos casas de una hilera queda siempre al menos
+        1 casilla. En una punta, el pasillo puede dar a la calle del
+        costado.
+      - Lo que sobra en la hilera se reparte entre los pasillos, de a una
+        casilla y al azar: algunos quedan de 2 o 3.
+    - **Casas:** las tres clases de la segunda vuelta, con sus medidas y
+      sus pisos (su tabla, más abajo).
+      - La casa va contra el frente y ocupa el ancho del lote menos el
+        pasillo, con un retiro de 0 a 1 (0 en la tienda y en la casa con
+        tapia).
+      - Su fondo es el más grande de su medida que deje al menos 4 de
+        jardín detrás; lo demás del lote es jardín.
+      - Piezas, escaleras, ventanas y puertas, como en la segunda vuelta:
+        el portón de 2 casillas da a la calle, y la puerta de servicio, al
+        jardín del fondo.
+    - **Casona:** cada manzana entera que no es la de la plaza tiene una
+      con probabilidad 1 de 3; si no salió ninguna, la lleva la más grande.
+      Como siempre hay una franja de manzanas enteras, de al menos 2
+      manzanas, siempre hay lugar.
+      - Su lote, de 15 a 20 de ancho, cruza la manzana de calle a calle, en
+        un lugar al azar a lo largo de ella. Las dos hileras se parten a
+        cada lado del lote.
+      - La casa (11 a 14 × 8 a 10, siempre 2 pisos) va contra la calle del
+        norte o la del sur, al azar, con un retiro de 1 a 2. Lo demás es su
+        jardín, al costado y detrás, hasta la calle de enfrente.
+    - **Jardín:** su propio espacio, como en la segunda vuelta (`jardín`,
+      uso `Jardin`, de la losa a la altura de la planta baja). Abarca el
+      retiro, el pasillo y el fondo del lote. Hacia una calle o la plaza,
+      cada tramo que se cruza a pie es una conexión.
+    - **Cerco:** el borde de un jardín que no es pared de su casa ni da a
+      una calle o a la plaza lleva un cerco.
+      - El cerco es un muro de 1 celda sobre la losa, como la columna de la
+        fuente: tapa el paso y no la vista.
+      - Va en la línea del fondo, entre jardines vecinos y hacia una
+        placita. Así ningún jardín se une a otro: se entra por la calle o
+        por la casa.
+      - El borde del tablero no lleva cerco, ni la barranca.
+    - **Tapia:** con las probabilidades de la segunda vuelta (1 de 5 la
+      chica, 1 de 3 la mediana y 1 de 2 la casona), si cabe.
+      - En la chica y la mediana, todo el borde del jardín que no es pared
+        de la casa es tapia (de la losa + 1 a la losa + 2), también hacia
+        una calle del costado. El pasillo se cierra a la altura de la
+        fachada, con una puerta de 1 casilla en la tapia (`PuertaManual`
+        siempre).
+      - La casona la tiene en todo el borde del lote, también sobre las dos
+        calles. El portón de 2 casillas va en la tapia, frente a la puerta
+        de la casa, que pasa a ser de 1 casilla, como en la segunda vuelta.
+        Con probabilidad 1 de 2, hay además una puerta de servicio de 1
+        casilla (`PuertaManual` siempre) sobre la calle de atrás.
+    - **Pileta:** como en la segunda vuelta (1 de 2 en la casona, 1 de 6 en
+      la mediana), en el jardín del fondo. Queda a 1 casilla como mínimo de
+      la casa, del cerco y de la tapia.
+    - **Plaza grande:** en una manzana entera de la mitad este; con el
+      blanco en el agua, de la primera franja. La ocupa de calle a calle, y
+      de 10 a 14 de ancho contra su extremo este u oeste, al azar.
+      - Lo que queda es una hilera a lo largo de la plaza. Sus lotes dan a
+        ella y son casas con tienda; su fondo es lo que queda de ancho.
+      - Si lo que queda mide menos de 9, la plaza ocupa la manzana entera.
+      - La fuente, los bancos, el lugar de honor y el mercado van como en
+        la segunda vuelta.
+    - **Casas con tienda:** las que dan a la plaza y, con probabilidad 1 de
+      3, las chicas o medianas de una hilera que da a una calle que toca la
+      manzana de la plaza. Van sin retiro, siempre con 2 pisos y nunca con
+      tapia, y su jardín queda en el fondo. Lo demás, como en la segunda
+      vuelta.
+    - **Placitas:** de 1 a 3 por barrio, cada una en una hilera distinta,
+      fuera de la manzana de la plaza y lejos de una casona.
+      - La hilera deja un hueco de 5 a 8 de ancho, de todo su fondo, entre
+        dos lotes o en una punta, que es esquina.
+      - Es su propio espacio (`placita`, uso `Plaza`), empedrado.
+      - En el medio, una `Fuente` o un árbol, por igual, y de 2 a 4 bancos a
+        2 casillas del medio, como en la segunda vuelta.
+    - **Árboles y faroles:** como en la segunda vuelta.
+    - **Cordón** (decidido por el usuario el 2026-12-14): las calles, la
+      plaza y las placitas son empedradas, y una línea marca todo su
+      límite. El cuadriculado del piso no cambia, y no hay material de piso
+      nuevo: el cordón es un adorno de suelo.
+      - Va en cada casilla de calle, de la plaza o de una placita que toca,
+        por un costado, un lote: una casa, un jardín, un pasillo, un cerco
+        o una tapia.
+      - Es `CordonHorizontal` si el lote está al norte o al sur, y
+        `CordonVertical` si está al este o al oeste. En un rincón que toca
+        lotes de los dos lados, va el horizontal.
+      - No va sobre un escalón. Donde la calle termina en el borde del
+        tablero, el agua o una barranca sin lote, no hay cordón: ese
+        límite ya se ve.
+      - La receta lo anota con `adorno_si_libre`, que lo pone después de
+        amueblar si su casilla sigue libre (ver 4.15). Así lo que va contra
+        la pared en la calle (un árbol, un farol, una vasija, el toldo)
+        corta la línea en esa casilla.
+      - El barrio viejo no lleva cordón: sus calles son de tierra.
+    - **Relieve:** con probabilidad 1 de 2, dos niveles, como en la segunda
+      vuelta, pero la barranca es la línea del fondo de una franja de
+      manzanas enteras (al azar, si hay varias).
+      - Lo que está al sur de esa línea, hasta el borde sur, es la meseta:
+        la hilera sur de esas manzanas queda arriba, y la norte, abajo.
+      - El lote de una casona en esa franja queda entero abajo. La barranca
+        lo rodea por los costados y por detrás, y la calle de atrás queda un
+        nivel más arriba que su jardín, sin puerta.
+      - Las escalinatas van, como en la segunda vuelta, en las calles de
+        norte a sur, donde cruzan la línea del fondo.
+      - Ya no hace falta la calle de 3 del borde sur: la calle de oeste a
+        este que sigue a la franja de la barranca une las calles de la
+        meseta.
+    - **Límites:** con 12 a 18 casas, el plano se acerca al límite de
+      conexiones (256), y quizás al de elementos (512), porque los muebles
+      van según el área.
+      - La receta cuenta lo que suma cada lote antes de ponerlo; si no
+        entra, ese lote se suma como jardín al de al lado.
+      - Al programar se mide con muchas semillas y se ajustan las medidas.
+    - **Palacio y gran puerto:** el paso 9 revisa cómo entra la tercera
+      vuelta en su franja de barrio.
+    - **Qué cambia de la segunda vuelta:**
+      - la tierra pasa de 44 a 52 × 28 a 34 a 56 a 62 × 46 a 52;
+      - las manzanas pasan de 14 a 20 × 11 a 15, partidas en 1 a 4 lotes
+        con cortes, a 22 a 28 × 20 a 28, en dos hileras de lotes espalda
+        con espalda, y en los bordes norte y sur quedan medias manzanas;
+      - la casa va sobre la calle, con un pasillo al costado y el jardín en
+        el fondo; antes el jardín la rodeaba;
+      - la casona cruza la manzana de calle a calle; antes ocupaba la
+        manzana entera;
+      - entre jardines hay un cerco, y la tapia de la chica y la mediana
+        cierra el jardín, no todo el lote;
+      - de 0 o 1 placita se pasa a 1 a 3, en huecos entre las casas,
+        empedradas y con uso `Plaza`;
+      - la barranca pasa por el fondo de una manzana, y no hace falta la
+        calle del borde sur;
+      - se suma el cordón.
+    - **Cómo quedó la tercera vuelta** (pasos 7d y 7e; lo que se resolvió
+      al programar):
+      - Con agua, la orilla no hace de calle: la primera franja es una
+        calle de 3 a 4 junto a ella, porque la orilla pareja puede tener
+        agua en algún giro.
+      - La línea del fondo es una sola para toda una franja de manzanas
+        enteras, para que la barranca sea recta.
+      - Si la plaza cae en la franja de la barranca, su manzana queda
+        entera abajo, como la casona.
+      - La casona de abajo de la barranca da siempre al norte: al sur
+        tendría la barranca enfrente.
+      - La casona va pegada a un extremo de la manzana o deja al menos 8 de
+        cada lado. Si al costado no entra un lote, ocupa todo el ancho.
+      - Un lote cuyo pasillo da a una calle del costado no lleva tapia: el
+        pasillo no se podría cerrar con una puerta.
+      - El cerco va solo detrás de las casas (en la casona, en todo lo que
+        no es retiro). Los retiros y los pasillos de dos vecinos se tocan
+        sin cerco.
+      - Una hilera demasiado corta para un lote queda como calle.
+      - Hay dos niveles solo si alguna calle de norte a sur cruza la línea
+        del fondo con 3 de ancho, donde va la escalinata.
+      - Medido con 240 semillas: de 13 a 16 casas sin agua y de 7 a 10 con
+        agua; hasta 45 espacios, 129 conexiones, 337 elementos y 306
+        cordones.
+      - Los caracteres del cordón en el catálogo son provisorios (`──` y
+        `│`, gris oscuro): los dibuja el usuario.
+    - **Casas sin jardín** (paso 7f, decidido por el usuario el
+      2026-12-14 después de probar la tercera vuelta):
+      - Cada lote de casa chica, mediana o tienda tiene jardín con 1/2
+        (`CON_JARDIN`). La casona, siempre.
+      - Sin jardín, la casa sigue hacia el fondo hasta dejar un patio de 1
+        a 2 (`PATIO`), si la hilera lo permite; si no, queda como las
+        demás. La casa es la misma: más larga, con más habitaciones según
+        sus tabiques, y la puerta de atrás da al patio.
+      - El patio es un espacio `patio` con uso `Patio` (leña, toneles,
+        piedras), sin pileta ni tapia.
+      - El patio no lleva cerco: entre dos patios no hay; entre un patio y
+        un jardín, el cerco va del lado del jardín. Así la puerta de atrás
+        nunca queda contra un cerco.
+    - **Segunda vuelta** (pasos 7b y 7c, hecha). Lo que la tercera no
+      cambia sigue valiendo.
+      - **Calles:** franjas de manzanas de 14 a 20 × 11 a 15, con calles de
+        3 a 4 de ancho y un corrimiento de 0 a 2 entre franjas. Las franjas
+        ponen todas las manzanas que entran y reparten lo que sobra, de a una
+        casilla y al azar, entre manzanas y calles sin pasar de sus medidas;
+        lo que ni así entra queda como una calle en el borde. Al oeste, la
+        calle del borde, de 3, por donde se entra. Sin callejones, y ninguna
+        calle cambia de rumbo: el corrimiento entre franjas ya rompe la
+        cuadrícula. Entran 2 franjas de 2 o 3 manzanas.
+      - **Relieve:** con probabilidad 1 de 2, dos niveles. La meseta empieza
+        en una franja de manzanas que no es la primera y llega al borde sur,
+        con 1 o 2 escalinatas. Cada escalinata son 3 carriles de `escalera`
+        rectos en una calle que cruza el borde de la meseta, de la última
+        fila de la calle de abajo a la tercera fila de la meseta. La entrada
+        queda en la calle del borde oeste, en el medio de lo que no es meseta.
+      - **Lotes:** cada manzana, salvo la de la plaza, se parte con cortes
+        rectos en lotes de al menos 8 × 7:
+        - con probabilidad 1 de 4 queda entera, y es el lote de una casona;
+        - si no, un primer corte la parte en dos: lado a lado (lotes que van
+          de una calle a la de enfrente) si mide 16 de ancho o más, o espalda
+          con espalda si mide 14 de alto o más; si caben los dos, al azar; si
+          no cabe ninguno, queda entera;
+        - cada mitad se vuelve a partir en el otro sentido con probabilidad
+          1 de 2, si cabe;
+        - el corte va en un lugar al azar que deja el mínimo de cada lado.
+          Quedan de 1 a 4 lotes, y cada uno toca al menos una calle.
+      - **Casas:** una por lote, según su tamaño:
+
+        | Clase | Lote | Casa (por fuera) | Pisos |
+        |---|---|---|---|
+        | Casona | la manzana entera | 11 a 14 × 8 a 10 | siempre 2 |
+        | Mediana | entra una casa de 9 × 7 con sus márgenes | 9 a 11 × 7 a 8 | 2 con probabilidad 1 de 2 |
+        | Chica | el resto | 7 a 8 × 5 a 6 | 2 con probabilidad 1 de 4 |
+
+        - **Frente:** un lado del lote con calle al mismo nivel, al azar si
+          hay varios. La casa va contra el frente, con un retiro de 1 a 2
+          casillas de jardín (2 a 3 en la casona). Hacia un lote vecino
+          quedan al menos 1 casilla de jardín; hacia otra calle, de 0 a 1. El
+          resto del lote es jardín, al costado y al fondo.
+        - Piezas, escaleras y ventanas, con `casa::levantar` (de 3 a 5
+          piezas).
+        - **Puertas:** el portón de 2 casillas (dos `PuertaManual` siempre)
+          da al frente; la de servicio, a otra pared, al jardín.
+      - **Jardín:** su propio espacio, el lote, de la losa a la altura de la
+        planta baja, con uso `Jardin`, porque los usos se dan por espacio y
+        la calle no lleva plantas. Cada tramo del borde que se cruza a pie
+        hacia el mismo espacio es una conexión con él, sin puerta. La terraza
+        de la casa queda en el espacio de la calle o de la plaza.
+      - **Tapia:** con probabilidad 1 de 5 en la casa chica, 1 de 3 en la
+        mediana y 1 de 2 en la casona, si cabe: un muro de 2 de alto (de la
+        losa + 1 a la losa + 2) en todo el borde del lote, que suma 1 casilla
+        a cada margen de la casa. Si con eso la casa no llega a su medida
+        mínima, el lote queda sin tapia.
+        - El portón de 2 casillas va en la tapia, frente a la puerta
+          principal de la casa, que pasa a ser de 1 casilla (como cualquier
+          puerta: 3 de cada 4 con hoja).
+        - Con probabilidad 1 de 2, la tapia tiene además una puerta de
+          servicio de 1 casilla (`PuertaManual` siempre) sobre otra calle.
+        - El borde de un jardín tapiado se cruza solo por sus puertas.
+      - **Pileta:** con probabilidad 1 de 2 en la casona y 1 de 6 en la
+        mediana, un rectángulo de 2 a 4 × 2 a 3 en el jardín. Queda a 1
+        casilla como mínimo de la casa y del borde del lote o de la tapia, y
+        el jardín sigue unido a su alrededor. Si no hay lugar, no se pone.
+        Honda o baja, por igual:
+        - **honda:** agua en la losa y en la celda de abajo, como el agua
+          hundida del amarre. Corta el paso;
+        - **baja:** agua en una celda sobre la losa. Se camina con el agua a
+          la cintura, como el agua baja (plan 069).
+      - **Plaza:** la manzana de la plaza se elige como antes (de la mitad
+        este; con el blanco en el agua, de la primera franja). La plaza la
+        ocupa de borde a borde en un sentido y de 9 a 12 casillas en el otro,
+        contra un extremo; con el blanco en el agua, del lado del agua. Si lo
+        que queda mide 8 o más, son 1 o 2 lotes de casas con tienda con el
+        frente sobre la plaza; si no, la plaza ocupa toda la manzana.
+        - **Fuente:** en el medio de la plaza, un pilón de 3 × 3. Sus 8
+          casillas de afuera son agua honda, hundida como la del amarre; en
+          la del medio, una columna de muro de una celda sobre la losa con el
+          adorno `Fuente` encima. Tapa el paso, no la vista.
+        - **Bancos:** cuatro `Banco`, uno frente a cada lado del pilón, a 1
+          casilla de él.
+        - **Lugar de honor:** junto a la fuente, entre el pilón y el banco
+          más cercano a la entrada. Con el blanco en el agua sigue en la
+          orilla, como antes.
+        - Con `mercado`, los puestos dejan 2 casillas libres alrededor del
+          pilón y de los bancos.
+      - **Casas con tienda:** las de la manzana de la plaza y, con
+        probabilidad 1 de 3, las de los lotes chicos o medianos cuyo frente
+        da a una calle que toca la manzana de la plaza.
+        - Sin retiro: la casa va al borde del lote, sobre la plaza o la
+          calle. Siempre 2 pisos y nunca tapia.
+        - La planta baja es la tienda, con uso `Tienda`, nuevo: una mesa de
+          mostrador, vasijas, sacos, ánforas, cajones, una balanza y
+          estantes. El piso es `Aposentos`.
+        - La puerta de la tienda es de 2 casillas, sin hojas: está abierta de
+          día. Afuera, un `Toldo` sobre la casilla de la calle frente a la
+          puerta y un `Cartel` en la pared, junto a ella. La puerta de
+          servicio da al jardín, como en las otras casas.
+      - **Placita:** con probabilidad 1 de 2, un lote chico o mediano que no
+        es de la manzana de la plaza queda sin casa. Es una placita abierta,
+        con su propio espacio (`placita`, uso `Jardin`, sin tapia). En el
+        medio tiene una fuente chica (el adorno `Fuente` en una casilla) o un
+        árbol, y alrededor de 2 a 4 bancos, a 1 casilla.
+      - **Árboles y faroles:**
+        - En las calles de 4 de ancho, de un solo lado, va un árbol cada 4
+          casillas, pegado al borde de los lotes. No va a menos de 1 casilla
+          de una puerta o un portón, ni en un cruce, ni en una escalinata. El
+          árbol es una `Palmera`, o un `Frutal` si el lugar es `fertil`.
+        - Cada cruce de calles tiene un `Farol` pegado a una esquina de lote.
+      - **Adorno nuevo:** `Fuente`, de porte mueble. Su carácter y su color
+        van en el catálogo del contenido, que dibuja el usuario.
+      - **Límites:** con hasta 4 lotes por manzana, el plano se acerca al
+        límite de conexiones (256). La receta cuenta lo que suma cada lote
+        antes de partir otra vez; si no entra, la manzana queda con menos
+        lotes.
+      - **Agua** (sin cambios desde la primera versión): la orilla es recta
+        o, con probabilidad 1 de 2, tiene un solo giro de 1 a 2 casillas.
+        Nunca puerto.
+        - Con probabilidad 2 de 3, un amarradero: una calle de piedra
+          (tierra al nivel de la orilla) de 3 de ancho que entra en el agua
+          hasta dejar 2 filas libres. Tiene de 2 a 4 barcos amarrados de
+          cada lado, uno al lado del otro: cascos de 2 × 4, de popa contra la
+          piedra, con una fila de agua entre uno y otro y un mástil.
+        - Con el amarradero va un varadero, como el del gran puerto, en otro
+          tramo recto de la orilla, lejos del amarradero y de sus barcos. Es
+          una barranca de 3 de ancho (espacio `varadero`) que baja de la
+          orilla a la superficie del agua y a un nivel por debajo. Sus 3
+          carriles son de `escalera` y se caminan, así que no hay escaleras
+          aparte a los costados.
+        - Si no hay amarradero, hay un muelle chico: una sola plancha recta
+          de 2 de ancho y de 4 a 6 de largo, sobre pilotes como la pasarela
+          del barrio viejo.
+      - **Más adelante** (fuera del plan): casas con patio interior y una
+        galería techada con tiendas en la plaza. La gente de la calle y
+        vigilar con razón van juntas en el PLAN-2026-077 (diseño, 3.5 ter
+        y 3.5 quater; aquí, 4.16).
+      - **Cómo quedó la segunda vuelta** (pasos 7b y 7c; lo que se resolvió
+        al programar):
+        - Con dos niveles, las franjas dejan una calle de 3 al borde sur. Sin
+          ella, las calles de la meseta solo se unían por las escalinatas o
+          cruzando jardines, y con casas al frente y tapias quedaban
+          cortadas.
+        - La clase se elige con los márgenes mínimos (retiro mínimo, nada
+          hacia otra calle, 1 hacia un vecino); después el retiro crece con
+          lo que sobra, hasta su medida, y lo demás queda al costado o al
+          fondo. Con el retiro de 2 de entrada, los lotes de 8 × 7 quedaban
+          sin casa. Una calle a otro nivel (la barranca de la meseta) cuenta
+          como vecino.
+        - La puerta de servicio va a un lado con al menos 1 casilla de
+          jardín; si no hay ninguno, la casa tiene solo el portón.
+        - La plaza se corta por columnas, contra el extremo este u oeste de
+          su manzana, al azar. Lo que queda es un lote de tienda o, si mide
+          14 de alto o más, dos con probabilidad 1 de 2.
+        - Los bancos de la plaza quedan a 3 casillas del centro, uno de cada
+          lado; el lugar de honor, a 2 al oeste. Con `mercado`, los puestos
+          no van a menos de 5 casillas del centro de la fuente.
+        - La tienda tiene su puerta de 2 casillas sin hoja (`casa::Hoja::Sin`;
+          las hojas de una puerta son `Siempre`, `AVeces` o `Sin`). El
+          `Toldo` va en la casilla de calle frente a la primera, y el
+          `Cartel`, frente a la pared de al lado, a la altura de la cabeza.
+        - En el medio de la placita, una `Fuente` o un árbol por igual, y los
+          bancos a 2 casillas del medio.
+        - Los árboles van en el lado este y el sur de cada manzana, cuando
+          esa calle mide 4, desde la segunda casilla y cada 4. El farol va en
+          la esquina sureste de afuera de cada manzana. Ninguno va a 1
+          casilla o menos de una puerta, de un escalón de una escalinata, de
+          la entrada, ni en la plaza.
+        - El carácter de `Fuente` en el catálogo (`¤`, azul) es provisorio:
+          lo dibuja el usuario.
+      - **Qué cambia de la primera versión:**
+        - antes una casa por manzana, en un lugar al azar; ahora de 1 a 4
+          lotes por manzana, con la casa al frente;
+        - antes la plaza ocupaba una manzana entera; ahora es una parte, con
+          fuente y bancos, y casas con tienda;
+        - las manzanas pasan de 12 a 16 × 10 a 13 a 14 a 20 × 11 a 15, para
+          que quepan dos lotes;
+        - se suman la tapia, la pileta, la placita, los árboles, los faroles
+          y las casas con tienda.
+  - **Espacios:** cada casa es un espacio, de la losa a la losa de
+    arriba, y cada piso de una casa, otro. Las terrazas son del espacio de
+    la calle o de la plaza, según el lado del umbral; el umbral tiene una
+    conexión por cada tramo que se cruza a pie, a cualquier altura. Usos:
+    `Casa` en las plantas bajas, `Aposentos` en los pisos, `Calle` en
+    terrazas y calles, `Jardin` (nuevo) en los jardines (y en la placita
+    de la segunda vuelta; desde la tercera, la placita es `Plaza`), y
+    `Tienda` (nuevo) en la planta baja de las casas con tienda.
+  - **Código:** el barrio viejo vive en `recetas/viejo.rs`: `levantar`
+    traza (relieve, plaza, calles; hasta 20 veces si no llega a la plaza o
+    al agua) y levanta las casas; `conectar` pone puertas y escaleras
+    cuando ya están los espacios de la calle y la plaza. El nuevo, en
+    `recetas/nuevo.rs`, con el mismo `levantar` y `conectar`. Las casas de
+    los dos salen de `recetas/casa.rs`. La orilla pareja es
+    `orilla::Forma::Pareja`, y `orilla::levantar_pareja` pone el amarradero,
+    el varadero o el muelle chico.
+  - **Análisis:** las casas con dos puertas y las terrazas pueden quedar en
+    un camino de la entrada al blanco; sus puertas y escaleras pueden ser
+    pasos tácticos.
+  - **Palacio y gran puerto:** su franja de barrio usa el mismo
+    `levantar`, con un solo nivel y sin pisos; el gran puerto sigue con su
+    orilla recta.
+
   **Plan 072.** El fuerte, `recetas/fuerte.rs`.
 
   - **Regla:** la primera de todas. `Asentamiento::Fuerte` si el lugar
@@ -1405,6 +1920,396 @@ pub(crate) enum Uso { Casa, Calle, Plaza, Muelle, Malecon, Astillero, Salon, Ofi
   `adornos.ron`, y su carácter ocupa un ancho o su dibujo existe, se lee y
   tiene ancho impar.
 
+**Plan 075: cordón.** El límite de las calles del barrio nuevo (4.5,
+«Barrio nuevo», tercera vuelta).
+
+- **Adornos nuevos:** `CordonHorizontal` y `CordonVertical` (claves
+  `cordon_horizontal` y `cordon_vertical`), de porte `Suelo`. Sus
+  caracteres en el catálogo son provisorios, una línea horizontal y una
+  vertical: los dibuja el usuario.
+- **Orientación:** `girar` cambia uno por otro, como gira el `Rumbo` de un
+  río; `reflejar` no los cambia.
+- **`adorno_si_libre(posicion, adorno)`:** anota un adorno que se pone
+  después de amueblar, solo si su casilla sigue libre. Las anotaciones se
+  giran con el plano.
+- No cuentan para el límite de elementos, porque no tapan nada. La app y la
+  terminal no cambian: se ven como cualquier adorno.
+
+### 4.15 bis Plan 075: primero el lugar (paso 9)
+
+- `Ambiente::Puerto` sale de `puerto`, y el nuevo `Ambiente::Muelle`, de
+  `muelle`.
+- `Amarre::de`: sin `costero` ni `fluvial`, `Ninguno`; con agua, `Puerto`
+  si hay `Ambiente::Puerto`, `Muelle` si hay `Ambiente::Muelle`, y si no, el
+  nuevo `Orilla`: el agua y la franja de orilla (2 filas, como el muelle),
+  sin plataformas ni espigones. `Amarre::amarra()` es `Puerto` o `Muelle`.
+- `del_mar_con_amarre`: el blanco es `navegante` o `pescador` y el amarre
+  del lugar amarra. Decide `Frente::Agua` (si no, `Plaza`) y es la primera
+  regla de `barrio`: barrio viejo, antes de la de fortuna.
+- El costa pone su muelle de una casilla con `Puerto` o `Muelle`.
+- Al apostar (analisis): nadie empieza parado sobre una puerta cerrada
+  (`parable`). El puesto de un acceso que es una puerta pasa a la primera
+  casilla de adentro; si no hay, al costado o afuera, frente a ella. Las
+  tareas de los presentes empiezan y terminan en casillas `parable`. Lo
+  pidió la prueba de escenarios simples con el barrio viejo de casas con
+  habitaciones.
+
+### 4.15 ter Plan 075: palacio y gran puerto con los barrios nuevos (paso 9b)
+
+- `barrio.rs` queda solo con el enum `Barrio`; el barrio de antes (casas
+  sueltas y manzanas partidas) se borró. Las calles, el palacio y el gran
+  puerto usan `viejo::levantar` y `nuevo::levantar`.
+- `viejo::levantar` recibe `plaza_fija: Option<Zona>`: con ella, el suelo
+  es de un solo nivel (sin mesetas) y la plaza es esa zona; las callejuelas
+  se trazan hasta ella.
+- `nuevo::levantar` recibe `palacio: Option<(u16, u16)>` (la última columna
+  de las manzanas y la fila de la calle del grupo). Con él:
+  - dos manzanas enteras, de la calle del borde (3) a esa columna, una al
+    norte y otra al sur de una calle de 3 centrada en esa fila;
+  - una misma línea del fondo, de norte a sur, para las dos (cada hilera
+    de 10 a 14 de fondo): la hilera del oeste da a la calle del borde y la
+    del este, a la avenida;
+  - sin plaza (lo que se devuelve de ella es la entrada), sin placitas,
+    casonas, tiendas ni barranca.
+- **Palacio:** la franja mide 20 a 26 (viejo) o 25 a 31 (nuevo). La tierra
+  del barrio va de la columna 0 a la pared del palacio, de la primera fila
+  (con agua, desde la calle de la orilla) al borde sur: la avenida queda
+  adentro. En el viejo, la avenida entera es la plaza fija; en el nuevo es
+  la calle frente a la hilera del este. El mercado va en la avenida,
+  frente a la puerta. `ALTURA` pasa a `MAX_ALTURA` (16), como las calles.
+  Los espacios del barrio quedan fuera del asentamiento.
+- **Gran puerto:** la franja mide 18 a 22. La tierra del barrio deja
+  afuera las dos columnas del callejón; la plaza fija es la calle de los
+  carros. `ALTURA` pasa a 16.
+- Las casas sin jardín del barrio nuevo tienen un espacio `patio trasero`
+  (antes `patio`, que confundía al patio del palacio).
+
+### 4.16 Gente en la calle y vigilar con razón (plan 077)
+
+Diseño: 3.5 ter y 3.5 quater, con sus propuestas, aprobadas por el
+usuario el 2026-12-14. Son tres pasos, y cada uno deja el juego jugable.
+
+#### 4.16.1 Paso 1: la gente y la guardia de la ciudad
+
+**Identidad.** Hay clases de genéricos nuevas; la de los soldados llega en
+el paso 3:
+
+```rust
+pub enum ClaseGenerico {
+    Guardia,
+    Sirviente,
+    /// Sirve a quien gobierna el lugar.
+    GuardiaCiudad,
+    /// Anda por ahí: dónde anda y si se queda en un lugar.
+    Gente { sitio: Sitio, quieto: bool },
+    /// Tropa del fuerte fuera de guardia (paso 3).
+    Soldado,
+}
+
+/// Dónde anda la gente. Elige su lista de oficios en el contenido.
+pub enum Sitio { BarrioViejo, BarrioNuevo, Mercado, Agua, GranPuerto }
+```
+
+- `numero` sigue empezando en 1 dentro de cada clase. En la gente, cada
+  combinación de `sitio` y `quieto` es una clase.
+- La gente es `Papel::Presente`: no pelea, nadie la ataca y ocupa su
+  casilla. La guardia de la ciudad y los soldados son `Papel::Defensor`.
+
+**Cuántos** (`generacion/participantes.rs`). `deducir_participantes`
+recibe también la receta y la ambientación. Después de los genéricos del
+jefe, suma la gente y la guardia de la ciudad.
+
+- **Barrio.** Se pone gente solo si la receta tiene barrio.
+  `Receta::barrio()` da `b` para `Calles(b, _)` y `Palacio(b)`, `Viejo`
+  para `GranPuerto(_)` y nada para las demás.
+
+  | Constante | Cuántos | Cuándo | Sitio |
+  |---|---|---|---|
+  | `GENTE_VIEJO` | 4 a 6 | barrio viejo | `BarrioViejo` |
+  | `GENTE_NUEVO` | 3 a 5 | barrio nuevo | `BarrioNuevo` |
+  | `GENTE_MERCADO` | 2 a 3 | calles o palacio con `Ambiente::Mercado` | `Mercado` |
+  | `GENTE_AGUA` | 1 a 2 | calles o palacio con `Amarre::de` distinto de `Ninguno` | `Agua` |
+
+- **Quietos.** `quieto` se sortea para cada uno: 1 de cada 4 en el barrio,
+  y 1 de cada 2 en el mercado y junto al agua.
+- **Guardia de la ciudad.** Se pone si hay barrio y `gobernante` da a
+  alguien. Las parejas son `PAREJAS_VIEJO = (0, 1)` y
+  `PAREJAS_NUEVO = (1, 2)`, y cada pareja son dos `GuardiaCiudad`.
+- **`gobernante(mundo, lugar) -> Option<IdActor>`.** Da quien `Gobierna` el
+  lugar. Si no hay nadie, sube por los lugares que lo `Abarca`n hasta
+  encontrar uno. Los muertos no cuentan. El encuentro lo guarda en
+  `Encuentro::gobernante`.
+- **`gobernantes(mundo, lugar) -> Vec<IdActor>`.** Da todos los de esa
+  subida, del más cercano al más lejano. Lo usa la razón 3 (paso 2).
+- **Descarte.** `orden_de_descarte` saca primero a los de mayor valor:
+  `Gente` 4, `GuardiaCiudad` 3, `Sirviente` 2, `Guardia` y `Soldado` 1,
+  actores 0. Dentro de cada valor, como hoy.
+- **Disciplina.** La guardia de la ciudad es siempre `disciplinado`; la
+  gente, nunca.
+
+**Lugares públicos.** Un espacio es **público** si su uso es `Calle`,
+`Plaza` o `Muelle` y no es parte del asentamiento. El `varadero` del barrio
+nuevo, que hoy no tiene uso, pasa a `Muelle`. `intentar` arma el conjunto
+desde `Plano::usos` y `Plano::asentamiento`, y se lo pasa al análisis en
+`Marcas::publicos`. Las calles y el mercado de enfrente del palacio y del
+gran puerto son públicos; el recinto y el palacio, no. La receta marca la
+zona del mercado (`Plano::mercado: Option<Zona>`), donde
+`calles::mercado` pone los puestos.
+
+**Dónde** (`generacion/analisis.rs`). Como los demás puestos, salen de la
+geometría y no dependen de la misión.
+
+```rust
+/// Dónde está la gente de cada lugar, en el orden del reparto: el primer
+/// punto es donde empieza y el segundo, adónde va y viene.
+pub(super) struct LugaresDeGente {
+    pub calle: Vec<Puesto>,
+    pub mercado: Vec<Puesto>,
+    pub agua: Vec<Puesto>,
+}
+// En `Analisis`:
+pub gente: LugaresDeGente,
+/// Una ronda por pareja de la guardia de la ciudad, como mucho dos.
+pub rondas_de_ciudad: Vec<Puesto>,
+```
+
+- **Candidatas.** Son las casillas `parable` de un espacio público,
+  alcanzables desde la entrada y libres de los demás puestos y del
+  resguardo.
+- **Inicios.** Se eligen de a uno, con el punto más lejano: cada inicio es
+  la candidata cuya menor distancia (en línea) a la entrada y a los inicios
+  ya elegidos es la mayor. Si empatan, gana la de menor posición. Ningún
+  inicio está a menos de `LEJOS_DE_LA_ENTRADA = 10` pasos caminando de la
+  entrada. Cada lugar da tantos inicios como su máximo (6, 3 y 2).
+  - **Calle:** las candidatas fuera de la zona del mercado.
+  - **Mercado:** las candidatas de la zona del mercado pegadas a un puesto.
+  - **Agua:** las candidatas a 2 casillas o menos de una casilla de agua.
+- **Destino.** Es la candidata del mismo lugar cuya distancia caminando
+  desde el inicio queda más cerca de `PASEO`. Si empatan, gana la de menor
+  posición. `PASEO` vale 12 en la calle, 5 en el mercado y 8 junto al agua.
+- **Rondas de la ciudad.** La primera va entre la casilla pública más
+  lejana de la entrada y la más lejana de esa (caminando). La segunda va
+  entre la casilla pública más lejana de las dos puntas de la primera y la
+  más lejana de esa.
+
+**Apostar** (`vigilancia.rs`).
+
+- **La gente.** Cada persona toma el puesto que le toca en su lugar
+  (`BarrioViejo` y `BarrioNuevo` toman de la calle), en orden de
+  identidad: la k-ésima de un lugar toma el k-ésimo puesto. Quien camina
+  hace la ronda entre los dos puntos. Quien está quieto se queda en el
+  primero, mirando hacia el segundo. Si su lugar no tiene puestos para
+  todos, los que sobran toman de la calle. Si tampoco alcanzan, huyen,
+  como un presente sin tarea (4.14).
+- **La guardia de la ciudad.** La pareja k toma la ronda k. Si no hay
+  ronda, se queda quieta junto a la entrada, mirando hacia adentro.
+- **La pareja.** El primero hace la ronda. El segundo tiene un `Vigia` con
+  `acompana: Some(primero)` y rutina vacía: cada pulso va a la casilla
+  libre junto al primero más cercana a la suya, y mira hacia donde mira el
+  primero. Si el primero necesita su casilla, se la cede, como hoy entre
+  compañeros (`Suceso::Cede`). En lo que prevé el grupo, mira desde donde
+  va a estar el primero.
+
+**Reacciones** (`vigilancia.rs` y planes de la banda).
+
+- **Ver un acto.** En `vigilar`, después de los golpes, se juntan los
+  actos del pulso con su casilla:
+  - un `Golpe` entre bandos, en la casilla del atacante y en la del blanco;
+  - una `Herida`, en la del herido;
+  - un `ObjetoRecogido` por alguien del grupo, en la suya;
+  - un `Liberado`, en la del liberado.
+
+  Cada vigía que no se enteró, que puede actuar y que ve alguna de esas
+  casillas (`ve`) se entera (`dar_alarma`) y grita. Esto vale para todos
+  los vigías.
+- **Sin alarma al ver.** Este paso no cambia la regla de los demás, que
+  sigue igual. Pero la gente y la guardia de la ciudad no se enteran por
+  ver al grupo ni por oír su pisada. El paso 2 cambia esto por la regla de
+  las razones.
+- **Los ruidos.** La gente de la calle no va a ver los ruidos: `oir` solo
+  mueve a los demás vigías.
+- **Lo que prevé el grupo.** Lo que prevé el grupo
+  (`vigilancia_prevista`, `vigilancia_siempre` y
+  `vigilancia_alguna_vez`) no cuenta los conos de la gente ni de la
+  guardia de la ciudad.
+- **Plan inicial.** `apostar` cambia `Asaltar` por `Emboscar` o
+  `Infiltrarse` solo si algún vigía da la alarma al ver; en este paso, uno
+  que no es gente ni guardia de la ciudad. La banda pasa a `Vigilar` si
+  hay vigías, como hoy.
+- **Enterados.**
+  - La gente pasa a `Papel::Huida`, como un presente. Su grito cuenta como
+    cualquier grito: entera a quien lo oye, también a los guardias.
+  - La guardia de la ciudad es siempre `Combatiente`: no va a avisar.
+- **A quién se avisa.** Hay que separar dos funciones:
+  - `sin_enterarse()` sigue siendo de todos, y es lo que usa el grito
+    (`al_alcance_del_grito`).
+  - La nueva `por_avisar()` cuenta solo a los que pelean por el jefe: no
+    aliados, `pelea()` y no `GuardiaCiudad`. La usan `Papel::Avisar` y
+    `cambio_vigilar`.
+- **Quien no se enteró sigue su rutina.** En cualquier plan de la banda,
+  `Vigilar` o `Defender`, un vigía que no se enteró es `Papel::Vigia` y no
+  está disponible para el repertorio de combate.
+- **La guardia de la ciudad desprevenida.** Hasta que se entera, la
+  guardia de la ciudad no cuenta en la pelea: no es rival del grupo ni
+  suma al temple de su bando. Se agrega `Encuentro::en_la_pelea(f)`:
+  `pelea()` y, si es `GuardiaCiudad`, `enterado`. Reemplaza a `pelea()`
+  donde se buscan rivales y en el temple.
+- **Captura.** Si quien captura es `GuardiaCiudad`, el captor para el
+  mundo es `Encuentro::gobernante` (`captor_en_el_mundo`).
+
+**App y terminal.**
+
+- **Nombres** (`nombre_de`). `GuardiaCiudad` se llama «Guardia de la
+  ciudad N» y `Soldado`, «Soldado N». La gente toma el nombre de
+  `content/base/gente.ron`: de las entradas de su `sitio` con su mismo
+  `quieto`, la que está en el lugar `(numero - 1) % cantidad`. El número que
+  se muestra lo cuenta la app por nombre, en orden de ficha («Aguatera 1»,
+  «Aguatera 2»). Sin entradas, se llama «Vecino N». El comentario usa el
+  nombre y no necesita textos nuevos.
+- **Contenido nuevo**, `content/base/gente.ron`:
+
+  ```ron
+  [
+      (nombre: "Vecino", sitios: [BarrioViejo, BarrioNuevo], quieto: false),
+      (nombre: "Aguatera", sitios: [BarrioViejo], quieto: false),
+      (nombre: "Mendigo", sitios: [BarrioViejo], quieto: true),
+      (nombre: "Vendedora", sitios: [Mercado], quieto: true),
+      (nombre: "Pescador", sitios: [Agua], quieto: true),
+      (nombre: "Estibador", sitios: [GranPuerto], quieto: false),
+      // ...
+  ]
+  ```
+
+  La lista inicial sale de los oficios del diseño, con masculino y
+  femenino. La app la carga y la valida (I10).
+- **Terminal.** `FichaEncuentro` tiene un campo nuevo, `gente: bool`, y
+  `letra_de` le da la letra `g`.
+
+**Pruebas** (solo las críticas):
+
+- **Participantes.** Con gobernante y barrio nuevo, la guardia de la
+  ciudad sale en parejas; sin gobernante, no sale; al pasar de 32 fichas,
+  se descarta primero la gente.
+- **Vigilancia,** en un mapa de prueba:
+  - una persona que ve pasar al grupo no da la alarma;
+  - si ve un golpe, se entera, grita, huye y sale del tablero;
+  - su grito entera a la guardia de la ciudad, que pasa a pelear.
+- Las pruebas de generación que ya existen comprueban que todos se
+  alcanzan caminando (I4).
+
+**Estado tras el paso 1 (2026-12-14).** Precisiones de la implementación:
+
+- **La guardia de la ciudad desprevenida es `presente`.** Así no pelea,
+  nadie la ataca y no cuenta en el temple. Al enterarse deja de serlo
+  (`a_la_pelea`). Esto reemplaza a `en_la_pelea`, que habría que haber
+  llevado a cada lugar donde se buscan rivales. En la terminal se ve con
+  `E` igual.
+- **Dónde empiezan (cambio tras la prueba del usuario).** Con «lo más
+  lejos posible de la entrada y de los demás», todos terminaban en los
+  bordes del tablero, fuera de la vista del grupo. Ahora la distancia a los
+  ya elegidos vale hasta `SEPARACION_GENTE = 8`, y entre las que la
+  cumplen gana la más cercana al centro del tablero; la entrada solo pone
+  el mínimo de 10 pasos. Las rondas de la ciudad no usan las casillas a
+  menos de `BORDE_RONDA = 4` del borde.
+- **El número del nombre** es el de su clase (`sitio` y `quieto`), no uno
+  contado por nombre: `nombre_de` no ve el encuentro.
+- **`gente.ron` es optativo.** Sin el archivo, la gente se llama «Vecino N»
+  (los contenidos de las pruebas no lo tienen). Si está, se valida (I10).
+- **`deducir_participantes_en`** recibe la receta y la ambientación;
+  `deducir_participantes` queda para las pruebas.
+- **Las rutinas no son progreso.** Para saber si el encuentro está trabado
+  (`sin_progreso`, `estancado`), no cuentan las distracciones ni los pasos
+  de quien todavía no pelea. Con gente paseando, el encuentro nunca se
+  daba por trabado y no se ofrecía evacuar.
+- **Pruebas:**
+  - `la_gente_sale_en_las_calles_y_la_guardia_solo_con_gobernante`;
+  - `la_gente_no_alarma_al_ver_y_si_al_ver_un_golpe_y_la_guardia_acude`.
+  - Se adaptaron las pruebas que contaban todas las fichas: ahora no
+    cuentan a la gente ni a la guardia de la ciudad.
+
+#### 4.16.2 Paso 2: vigilar con razón
+
+**Lugares.** El encuentro guarda los espacios públicos
+(`Encuentro::publicos`). Una casilla es **privada** si su espacio no es
+público; sin espacio, también es privada.
+
+**Razones de identidad.** Se calculan al generar
+(`generacion/participantes.rs`).
+
+- **`enemigo(mundo, grupo, actor)`.** Alguien del grupo es `EnemigoDe` el
+  actor. La relación es simétrica.
+- **Razón 2.** Si hay `enemigo` del jefe o del blanco, la tienen los que
+  sirven al jefe: todos los que no son del grupo, salvo `GuardiaCiudad` y
+  `Gente`.
+- **Razón 3.** Si hay `enemigo` de alguno de `gobernantes(mundo, lugar)`,
+  la tiene la guardia de la ciudad. Si además el jefe está entre los
+  gobernantes, la tienen también los que lo sirven.
+- **Razón 4.** Llega con el PLAN-2026-079.
+- **`Encuentro::desconfian: BTreeSet<IdFicha>`.** Son los que tienen la
+  razón 2 o la 3. Se arma una sola vez y no cambia, porque enterarse ya es
+  saber.
+
+**Ver da la alarma solo con razón** (`vigilar`).
+
+- Un vigía que ve a alguien del grupo se entera si está en `desconfian` o
+  si la casilla del intruso es privada. Lo mismo vale para la pisada.
+- Los actos y los gritos siguen como en el paso 1.
+- La excepción del paso 1 para la gente y la guardia de la ciudad se borra:
+  siguen la misma regla. Así, la gente da la alarma si ve al grupo en un
+  jardín, y la guardia de la ciudad la da si tiene la razón 3.
+
+**Lo que prevé el grupo.** El cono de un vigía de `desconfian` cuenta
+entero. El de los demás cuenta solo en sus casillas privadas. La pareja
+sigue mirando desde donde va a estar el primero.
+
+**Plan inicial** (`apostar`).
+
+- El grupo se esconde (`Emboscar` o `Infiltrarse`) en dos casos: si algún
+  vigía está en `desconfian`, o si es privado el espacio del blanco o el
+  del resguardo.
+- Si no, sigue con `Asaltar`: entra abiertamente, y el ataque empieza con
+  su primer golpe.
+- En el palacio, el fuerte y el campamento, el espacio del blanco es
+  privado, así que no cambia nada. En las calles, el blanco está en la
+  plaza o en el amarre, que son públicos.
+
+**Pruebas** (solo las críticas):
+
+- **En las calles, sin razón:** el plan del grupo es `Asaltar` y un guardia
+  del blanco que ve al grupo no da la alarma.
+- **En las calles, con un `EnemigoDe` el jefe en el grupo:** el plan es de
+  sigilo y el mismo guardia da la alarma.
+- Las pruebas del palacio y del campamento siguen pasando sin cambios.
+
+#### 4.16.3 Paso 3: el gran puerto y el fuerte
+
+- **Trabajadores.** En el `GranPuerto` se suman `TRABAJADORES = (3, 5)`
+  personas de clase `Gente { sitio: GranPuerto, quieto: false }`, con
+  `Papel::Presente`.
+  - Toman tareas como los sirvientes (4.14), de `Analisis::presentes`,
+    después de ellos.
+  - Como el recinto es privado, dan la alarma al ver al grupo (razón 1).
+    No tienen una excepción propia.
+- **Soldados.** En el `Fuerte` se suman `SOLDADOS = (3, 5)` de clase
+  `Soldado`, con `Papel::Defensor`, que sirven al jefe.
+  - No son disciplinados y no entran al reparto de roles.
+  - Toman tareas como los presentes, en los espacios con uso `Barracas`,
+    `Patio` o `Cocina`. Las da `Analisis::tropa`, con el mismo método que
+    `puestos_de_presentes` pero limitado a esos espacios.
+  - Pelean cuando se enteran, y cuentan en `por_avisar`.
+- **Pruebas.** Un trabajador que ve al grupo da la alarma. Un soldado que
+  se entera pelea.
+
+#### 4.16.4 Lo que se mantiene
+
+- **I2 se mantiene:** la gente y la guardia salen del azar del ataque, y sus
+  puestos salen de la geometría. El plano no cambia.
+- **I5 se mantiene:** los participantes ven el tipo de receta (su barrio),
+  pero no el plano.
+- **Invariante nueva, I10:** `gente.ron` tiene al menos una entrada para
+  cada `sitio` con `quieto` y sin `quieto`, salvo `GranPuerto`, que solo
+  necesita una sin `quieto`. Cada entrada tiene nombre y al menos un sitio.
+
 ## 5. Contenido
 
 ### 5.1 Vocabulario reconocido
@@ -1490,6 +2395,7 @@ Entrada nueva en `caracteristicas.ron`:
 | `objects/tesoro_miraz.ron`, `objects/tesoro_zahrim.ron` (plan 068) | Nuevos: «Tesoro de Miraz» y «Tesoro de Zahrim», `tesoro` y `grande`, `GuardadoEn` su ciudad y `PerteneceA` su jefe |
 | `actors/bandido_hazek.ron`, `actors/bandido_sufan.ron` (plan 068) | `GuardiaDe` → `Sirviente` Kazir, y se agrega `guerrero` |
 | `events/encuentros/gorun_*.ron` | Se mueven a `content/demos/gorun/events/encuentros/`, con un README que explica por qué están aplazados. No se cargan en el juego base. |
+| `gente.ron` (plan 077) | Nuevo: los oficios de la gente, con nombre, sitios y si se queda quieto (4.16) |
 
 ### 5.5 Compatibilidad
 
@@ -1512,6 +2418,7 @@ Entrada nueva en `caracteristicas.ron`:
 | I7 | Si hay defensores además del jefe y el espacio del blanco tiene accesos, hay al menos un puesto por acceso hasta agotar los defensores. |
 | I8 | El core sigue sin dependencias externas; no hay `unwrap` ni `expect` fuera de las pruebas. |
 | I9 | Toda clave de adorno y de puerta existe en `adornos.ron`, con un carácter de un ancho o un dibujo de ancho impar (4.15). |
+| I10 | `gente.ron` tiene al menos un oficio para cada sitio, quieto y caminando, salvo el gran puerto, que solo necesita uno caminando (4.16, plan 077). |
 
 ## 7. Errores y validaciones
 
@@ -1658,6 +2565,11 @@ dar por terminada cada etapa que cambie el terreno o la vigilancia.
   DosAlturas, las puertas del palacio) se reescriben sobre planos dibujados en
   la prueba. Podrían pasar sin probar lo mismo que antes: el plan de la etapa
   lista cada una con lo que probaba.
+- **Un barrio nuevo más grande** (plan 075, tercera vuelta). La tierra pasa
+  a casi el doble. Cada pulso cuesta más de simular, el grupo camina más de
+  la entrada a la plaza, y con más casas el plano se acerca a los límites
+  de conexiones y de elementos. Se mide al programar; si se nota, se
+  achican las manzanas o el alto de la tierra.
 
 ## 10. Puntos de extensión
 

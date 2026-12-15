@@ -586,10 +586,19 @@ impl Encuentro {
                 .or_else(|| self.atacar_en_contacto(i))
                 .unwrap_or(Intento::Esperar);
         }
-        // Hacia dónde va el protegido, por las rutas ya calculadas del pulso.
+        // Hacia dónde va el protegido: por las rutas ya calculadas del pulso
+        // o, si no decidió con el plan (el evacuado), por las que calcula él
+        // mismo. Sin eso, la escolta lo creía quieto y se le paraba delante.
         let destino = self
             .rutas_decision
             .get(&protegido.id)
+            .cloned()
+            .or_else(|| {
+                self.fichas
+                    .iter()
+                    .position(|o| o.id == protegido.id)
+                    .map(|j| self.mapa_rutas(j))
+            })
             .and_then(|rutas| rutas.get(&self.entrada).map(|(_, primero)| *primero))
             .unwrap_or(protegido.posicion);
         let mapa = mapas.de(f.aliado);

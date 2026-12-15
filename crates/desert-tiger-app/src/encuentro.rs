@@ -54,6 +54,8 @@ pub struct FichaEncuentro {
     pub distraido: bool,
     /// Estaba ahí y no pelea: un sirviente.
     pub presente: bool,
+    /// Gente de la calle (contrato 15, 4.16): se ve con `g`.
+    pub gente: bool,
     /// Con qué voz se queja, gruñe o hace fuerza.
     pub voz: VozFicha,
 }

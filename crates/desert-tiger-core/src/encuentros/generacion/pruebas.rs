@@ -587,7 +587,7 @@ fn los_guardias_genericos_pelean_y_los_sirvientes_no() {
         let (sirvientes, guardias): (Vec<_>, Vec<_>) = e
             .fichas
             .iter()
-            .filter(|f| f.actor().is_none())
+            .filter(|f| f.actor().is_none() && !f.de_la_calle())
             .partition(|f| f.presente);
         // Dos guardias que pelean y dos sirvientes que no.
         assert_eq!(
@@ -622,7 +622,7 @@ fn palacio() -> Ficticio {
 fn espacios_de_los_defensores(e: &Encuentro) -> Vec<(Identidad, String)> {
     e.fichas
         .iter()
-        .filter(|f| !f.aliado && !f.cautivo)
+        .filter(|f| !f.aliado && !f.cautivo && !f.de_la_calle())
         .map(|f| {
             let espacio = e.espacio_en(f.posicion).unwrap();
             (
@@ -963,7 +963,11 @@ fn un_puesto_por_acceso_del_blanco() {
                             .unwrap_or_else(|e| {
                                 panic!("{rasgos:?} {gobierna} {semilla} {n} {mision:?}: {e:?}")
                             });
-                        let guardias = e.fichas.iter().filter(|f| !f.aliado).count();
+                        let guardias = e
+                            .fichas
+                            .iter()
+                            .filter(|f| !f.aliado && !f.de_la_calle())
+                            .count();
                         assert_eq!(guardias, n + 1, "el jefe y sus guardias");
                         // El blanco es el espacio del jefe, el actor 2.
                         let jefe = e
@@ -1139,9 +1143,15 @@ fn las_calles_se_generan_con_cualquier_semilla() {
             };
             let e = Encuentro::desde_plano_de_prueba(p);
             assert_eq!(e.validar_geometria(), Ok(()), "{ambiente:?} {semilla}");
+            let alcanzadas = alcanzables(&e, entrada, &BTreeSet::new());
             assert!(
-                alcanzables(&e, entrada, &BTreeSet::new()).contains(&honor),
+                alcanzadas.contains(&honor),
                 "{ambiente:?} {semilla}: la plaza no se alcanza"
+            );
+            // En el barrio viejo se sube: a una terraza o a una meseta.
+            assert!(
+                barrio == Barrio::Ordenado || alcanzadas.iter().any(|q| q.z >= entrada.z + 3),
+                "{ambiente:?} {semilla}: nada en alto se alcanza"
             );
             assert!(
                 accesos >= 2,
@@ -1184,7 +1194,11 @@ fn el_palacio_tiene_tres_entradas_y_tres_niveles() {
                 .conexiones
                 .iter()
                 .filter(|c| !c.salida && calle(c.desde) != calle(c.hasta))
-                .filter(|c| nombre(c.hasta) != "casa")
+                .filter(|c| {
+                    [c.desde, c.hasta]
+                        .iter()
+                        .any(|e| p.asentamiento.contains(e) || nombre(*e) == "alcantarilla")
+                })
                 .map(|c| c.recorrido.clone())
                 .collect();
             assert_eq!(
@@ -1837,4 +1851,108 @@ fn se_pelea_en_el_gran_puerto_si_el_blanco_trabaja_en_el_puerto() {
         tipo(&["civilizado"], Some("estibador")),
         Asentamiento::Ninguno
     );
+}
+
+/// Las calles de un lugar que gobierna el actor 3: el blanco es el 2.
+fn calles_gobernadas(gobernante: bool) -> Mundo {
+    let f = Ficticio::nuevo(&["civilizado"], 4);
+    if gobernante {
+        f.con(
+            TipoRelacion::Gobierna,
+            a(3),
+            ExtremoRelacion::Lugar(lugar(0)),
+        )
+        .mundo()
+    } else {
+        f.mundo()
+    }
+}
+
+fn cuenta_de_la_calle(e: &Encuentro) -> (usize, usize) {
+    let gente = e
+        .fichas
+        .iter()
+        .filter(|f| f.lugar_de_gente().is_some())
+        .count();
+    let guardia = e.fichas.iter().filter(|f| f.de_la_ciudad()).count();
+    (gente, guardia)
+}
+
+#[test]
+fn la_gente_sale_en_las_calles_y_la_guardia_solo_con_gobernante() {
+    let s = situacion(Mision::Matar(actor(2)));
+    let mut con_guardia = false;
+    for semilla in 0..6 {
+        let e = Encuentro::generar(&calles_gobernadas(true), &s, 0, &mut Lcg(semilla)).unwrap();
+        let (gente, guardia) = cuenta_de_la_calle(&e);
+        assert!((4..=6).contains(&gente), "barrio viejo: {gente}");
+        assert!(guardia == 0 || guardia == 2, "de a dos: {guardia}");
+        con_guardia |= guardia == 2;
+        let e = Encuentro::generar(&calles_gobernadas(false), &s, 0, &mut Lcg(semilla)).unwrap();
+        assert_eq!(cuenta_de_la_calle(&e).1, 0, "sin gobernante no hay guardia");
+    }
+    assert!(con_guardia);
+}
+
+#[test]
+fn la_gente_no_alarma_al_ver_y_si_al_ver_un_golpe_y_la_guardia_acude() {
+    let s = situacion(Mision::Matar(actor(2)));
+    let m = calles_gobernadas(true);
+    let mut e = (0..20)
+        .map(|semilla| Encuentro::generar(&m, &s, 0, &mut Lcg(semilla)).unwrap())
+        .find(|e| cuenta_de_la_calle(e).1 > 0)
+        .expect("alguna semilla con guardia de la ciudad");
+    let g = e
+        .fichas
+        .iter()
+        .find(|f| f.lugar_de_gente().is_some())
+        .unwrap()
+        .clone();
+    let c = e.fichas.iter().find(|f| f.de_la_ciudad()).unwrap().id;
+    // Solo vigilan la persona y el guardia de la ciudad, pegado a ella.
+    e.vigias.retain(|id, _| *id == g.id || *id == c);
+    let i_g = e.fichas.iter().position(|f| f.id == g.id).unwrap();
+    e.fichas[i_g].disciplinado = true;
+    let mirada = e.vigias[&g.id].mirada;
+    let vecinas = e.vecinos_caminables(g.posicion);
+    let delante = *vecinas
+        .iter()
+        .find(|q| e.ve(g.posicion, mirada, **q))
+        .expect("una casilla a la vista");
+    let al_lado = *vecinas.iter().find(|q| **q != delante).unwrap();
+    let i_c = e.fichas.iter().position(|f| f.id == c).unwrap();
+    e.fichas[i_c].posicion = al_lado;
+    let intruso = e.fichas.iter().position(|f| f.aliado).unwrap();
+    e.fichas[intruso].posicion = delante;
+    let intruso = e.fichas[intruso].id;
+    let mut azar = Fija(0);
+    e.sucesos.clear();
+    e.vigilar(&mut azar).unwrap();
+    assert!(!e.enterado(g.id), "ver pasar al grupo no alarma");
+    // De nuevo delante, por si la persona avanzó en su rutina.
+    let g = e.fichas[i_g].clone();
+    let mirada = e.vigias[&g.id].mirada;
+    let delante = e
+        .vecinos_caminables(g.posicion)
+        .into_iter()
+        .find(|q| e.ve(g.posicion, mirada, *q) && e.fichas.iter().all(|f| f.posicion != *q))
+        .expect("una casilla a la vista");
+    let i_intruso = e.fichas.iter().position(|f| f.id == intruso).unwrap();
+    e.fichas[i_intruso].posicion = delante;
+    e.sucesos.clear();
+    e.sucesos.push(Suceso::Golpe {
+        atacante: intruso,
+        blanco: e.objetivo.unwrap(),
+        acierto: true,
+        reaccion: false,
+    });
+    e.vigilar(&mut azar).unwrap();
+    assert!(e.enterado(g.id), "ver un golpe alarma");
+    let plan = e.plan_vigente(&g).unwrap().clone();
+    assert_eq!(
+        e.papel_generico(&plan, e.ficha(g.id).unwrap()),
+        Papel::Huida
+    );
+    assert!(e.enterado(c), "la guardia de la ciudad se entera");
+    assert!(!e.ficha(c).unwrap().presente, "y pasa a pelear");
 }
