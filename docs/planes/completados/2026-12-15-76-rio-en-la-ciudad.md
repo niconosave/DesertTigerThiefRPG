@@ -24,7 +24,7 @@ las calles.
 - Hoja de ruta: [etapa 13](../generacion-de-escenarios.md#13-río-en-la-ciudad).
 - Contrato 15, 4.5 (las calles, la orilla y el agua agregada del plan 075),
   que este plan amplía.
-- Depende del [PLAN-2026-075](../pendientes/2026-12-14-75-ciudad-con-relieve.md): usa
+- Depende del [PLAN-2026-075](./2026-12-14-75-ciudad-con-relieve.md): usa
   sus barrios viejo y nuevo. Los pasos 10 y 11 del 075 (pruebas básicas y
   prueba jugable) siguen pendientes y no bloquean este plan.
 

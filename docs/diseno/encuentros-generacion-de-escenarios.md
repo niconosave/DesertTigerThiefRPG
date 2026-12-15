@@ -761,9 +761,9 @@ rico, no por eso aparece un barrio nuevo. Se decide en dos pasos:
    - Más adelante, misiones especiales podrán pedir un lugar en
      particular (un barrio, el puerto), siempre que el lugar lo tenga.
 
-**Ciudad con relieve (en preparación, PLAN-2026-075).** Pedida por el
-usuario el 2026-12-13, después de probar la ciudad. Lo de arriba sigue
-valiendo hasta que se implemente. Las medidas están en el contrato 15, 4.5.
+**Ciudad con relieve (PLAN-2026-075, implementado).** Pedida por el
+usuario el 2026-12-13, después de probar la ciudad. Donde contradice lo de
+arriba, manda esto. Las medidas están en el contrato 15, 4.5.
 
 - **Por qué:** las casas son tan chicas que casi no se puede pelear adentro,
   y la ciudad es plana: no hay escaleras, pisos altos ni terrazas. Se busca
@@ -1064,8 +1064,9 @@ Un palacio **no es un pasillo**: las salas no van en fila de la entrada al
 fondo, y cada entrada abre caminos distintos hasta la sala de honor.
 
 **Las calles alrededor del palacio y del gran puerto (aprobado por el
-usuario el 2026-12-14, PLAN-2026-075, paso 9b).** Los dos todavía arman su barrio con las casitas
-de antes de la ciudad con relieve, en una franja angosta. Las casas nuevas
+usuario el 2026-12-14, PLAN-2026-075, paso 9b, implementado).** Antes, los
+dos armaban su barrio con las casitas de la ciudad plana, en una franja
+angosta. Las casas nuevas
 son más grandes y el barrio nuevo pide manzanas anchas, así que la franja
 tiene que crecer y cada barrio adaptarse a ella.
 

@@ -570,7 +570,7 @@ pub(crate) fn construir(
     campamento: el río corre a lo largo de un borde. En el pantano, la zona
     del campamento es un islote más.
 
-  **Plan 075 (en preparación).** La ciudad con relieve, en
+  **Plan 075.** La ciudad con relieve, en
   `recetas/barrio.rs` y `recetas/calles.rs`. Reemplaza lo del plan 070 que
   contradiga; lo demás sigue (tamaño, `Amarre`, `Frente`, la gente del mar).
 

@@ -8,9 +8,8 @@ referencias precisas a la documentación técnica que define el trabajo.
 
 Las etapas 1 a 11 de la [hoja de ruta](../generacion-de-escenarios.md) están
 completadas, la última con los adornos (PLAN-2026-073). La [ciudad con
-relieve](./2026-12-14-75-ciudad-con-relieve.md) (PLAN-2026-075) está
-implementada hasta su paso 9b; sus pruebas básicas y su prueba jugable quedan
-para después. La [gente en la calle y vigilar con
+relieve](../completados/2026-12-14-75-ciudad-con-relieve.md) (PLAN-2026-075)
+también está terminada. La [gente en la calle y vigilar con
 razón](../completados/2026-12-14-77-gente-en-la-calle-y-vigilar-con-razon.md)
 (PLAN-2026-077, que absorbió al 078) está terminada. La [hora del
 día](../completados/2026-12-15-80-hora-del-dia.md) (PLAN-2026-080) también. Siguen, en el orden que

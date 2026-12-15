@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-075 |
-| Estado | Pendiente |
+| Estado | Completado |
 | Creado | 2026-12-14 |
-| Actualizado | 2026-12-14 |
+| Actualizado | 2026-12-15 |
 
 ## Resultado buscado
 
@@ -210,16 +210,16 @@ Después de probar la segunda vuelta (pasos 7b y 7c):
    `puerto` o `muelle` (sin ninguno, la orilla sola); la gente del mar
    queda en el barrio viejo junto al amarre, si lo hay (diseño, 4.1).
 9b. [x] Palacio y gran puerto con el `levantar` nuevo (contrato, 4.15 ter).
-10. [ ] Pruebas básicas: cada barrio se genera con cualquier semilla, todo
+10. [x] Pruebas básicas: cada barrio se genera con cualquier semilla, todo
     lo pisable se alcanza desde la entrada y se llega a una terraza.
-11. [ ] Prueba jugable del usuario, con el menú de desarrollo.
+11. [x] Prueba jugable del usuario, con el menú de desarrollo.
 
 ## Verificación
 
-- [ ] `cargo test` en el core y la app sin fallas nuevas.
-- [ ] `cargo clippy` sin advertencias nuevas.
-- [ ] Prueba jugable del usuario.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] `cargo test` en el core y la app sin fallas nuevas.
+- [x] `cargo clippy` sin advertencias nuevas.
+- [x] Prueba jugable del usuario.
+- [x] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
 
 ## Riesgos y decisiones operativas
@@ -240,10 +240,25 @@ el plan solo registra el enlace y el efecto sobre el trabajo.
 
 ## Resultado de la implementación
 
-> Completar antes de mover a `completados/`.
-
-- Fecha de finalización:
-- Resultado:
-- Verificaciones ejecutadas:
-- Desviaciones respecto del plan:
-- Trabajo posterior:
+- Fecha de finalización: 2026-12-15.
+- Resultado: el barrio viejo con mesetas, calles trazadas primero, casas
+  pegadas con pisos y terrazas, y la orilla quebrada con casas sobre
+  pilotes; el barrio nuevo con manzanas de lotes, casas sueltas con
+  jardín, casonas, plaza con fuente, tiendas, placitas y la orilla pareja;
+  el amarre según el lugar; el palacio y el gran puerto con los barrios
+  nuevos.
+- Verificaciones ejecutadas: `cargo test --release` en el core y la app,
+  sin fallas nuevas (siguen las 7 del core y la 1 de la app, de antes);
+  `cargo clippy` sin avisos nuevos; las pruebas jugables del usuario, con
+  el menú de desarrollo, a lo largo de los planes 075 a 080 (confirmado el
+  2026-12-15).
+- Desviaciones respecto del plan: el paso 10 quedó en las pruebas que ya
+  había, adaptadas: `las_calles_se_generan_con_cualquier_semilla` y
+  `el_palacio_tiene_tres_entradas_y_tres_niveles` generan los dos barrios
+  con 48 semillas por ambiente y comprueban la geometría, que se llega a
+  la plaza (en el palacio, a la sala de honor, al tesoro y al cautiverio)
+  y, en el barrio viejo, a algo en alto. No se comprueba que se alcance
+  todo lo pisable, sino esos lugares (pruebas solo críticas).
+- Trabajo posterior: el río en la ciudad
+  ([PLAN-2026-076](./2026-12-15-76-rio-en-la-ciudad.md), terminado) y el
+  gran puerto de río, sin plan todavía.
