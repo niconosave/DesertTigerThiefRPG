@@ -1,7 +1,7 @@
 //! Generación de encuentros: la receta deja un plano, y el resto lo puebla,
 //! lo arma y lo valida sin saber qué receta lo hizo (contrato 15).
 mod amueblar;
-mod analisis;
+pub(crate) mod analisis;
 mod colocacion;
 mod forzado;
 pub mod mision;
@@ -439,6 +439,12 @@ impl Encuentro {
             .map(|(e, _)| *e)
             .collect();
         let puestos_de_mercado = plano.puestos_de_mercado.clone();
+        let de_la_tropa: BTreeSet<IdEspacio> = plano
+            .usos
+            .iter()
+            .filter(|(_, uso)| matches!(uso, Uso::Barracas | Uso::Patio | Uso::Cocina))
+            .map(|(e, _)| *e)
+            .collect();
         let objetivo = objetivo.map(|_| fichas[grupo.len()].id);
         let mut encuentro = Self::armar(
             mundo.ubicacion_grupo(),
@@ -456,17 +462,19 @@ impl Encuentro {
             resguardo,
             publicos: &publicos,
             puestos_de_mercado: &puestos_de_mercado,
+            de_la_tropa: &de_la_tropa,
         };
         let custodia = participantes::custodia(mundo, mundo.ubicacion_grupo(), pedido.jefe);
         let analisis = encuentro.analizar(&marcas, custodia)?;
-        encuentro.contexto.pasos = analisis.pasos;
+        encuentro.contexto.pasos = analisis.pasos.clone();
         if let Some(objeto) = botin {
             colocacion::colocar_botin(&mut encuentro, mundo, objeto, analisis.lugar_resguardado)?;
         }
         encuentro.ajustar_a_la_mision(pedido, analisis.lugar_resguardado);
-        encuentro.gobernante = mision::gobernantes(mundo, mundo.ubicacion_grupo())
-            .first()
-            .copied();
+        let gobernantes = mision::gobernantes(mundo, mundo.ubicacion_grupo());
+        encuentro.gobernante = gobernantes.first().copied();
+        encuentro.desconfian = desconfian(&encuentro, pedido, &gobernantes);
+        encuentro.publicos = publicos;
         encuentro.colocar_por_papel(espacio_entrada, analisis.lugar_jefe)?;
         encuentro.recordar_terreno();
         encuentro.registrar_direccion(false);
@@ -476,14 +484,7 @@ impl Encuentro {
             .filter(|f| !f.aliado && f.actor().is_some_and(|a| pedido.escoltas.contains(&a)))
             .map(|f| f.id)
             .collect();
-        encuentro.apostar(
-            &analisis.puesto_jefe,
-            &analisis.roles,
-            &escoltas,
-            &analisis.presentes,
-            &analisis.gente,
-            &analisis.rondas_de_ciudad,
-        );
+        encuentro.apostar(&analisis, &escoltas);
         encuentro.asomarse();
         encuentro.recordar_terreno();
         encuentro.validar_armado()?;
@@ -609,6 +610,8 @@ impl Encuentro {
             // Al atacar a alguien, él manda a los suyos.
             lider_defensores: objetivo,
             gobernante: None,
+            publicos: BTreeSet::new(),
+            desconfian: BTreeSet::new(),
             fichas,
             entrada: plano.entrada,
             pulso: 0,
@@ -666,6 +669,50 @@ impl Encuentro {
             MapaPrueba::Recinto.tipo(),
         )
     }
+}
+
+/// Quiénes tienen razón para desconfiar del grupo por quién es (contrato
+/// 15, 4.16.2): los del lugar, si alguien del grupo es enemigo del jefe o
+/// del blanco; la guardia de la ciudad (y la gente del jefe, si gobierna),
+/// si es enemigo de quien gobierna.
+fn desconfian(e: &Encuentro, pedido: &Pedido, gobernantes: &[IdActor]) -> BTreeSet<IdFicha> {
+    let enemigo = |extremo: ExtremoRelacion| {
+        mision::relaciones(pedido.mundo, extremo, crate::TipoRelacion::EnemigoDe).any(|r| {
+            pedido.grupo.iter().any(|a| {
+                let a = ExtremoRelacion::Actor(*a);
+                r.origen() == a || r.destino() == a
+            })
+        })
+    };
+    let del_lugar = pedido
+        .jefe
+        .is_some_and(|j| enemigo(ExtremoRelacion::Actor(j)))
+        || enemigo(blanco(pedido.mision));
+    let de_quien_gobierna = gobernantes
+        .iter()
+        .any(|g| enemigo(ExtremoRelacion::Actor(*g)));
+    let jefe_gobierna = pedido.jefe.is_some_and(|j| gobernantes.contains(&j));
+    e.fichas
+        .iter()
+        .filter(|f| {
+            !f.aliado
+                && !matches!(
+                    f.identidad,
+                    Identidad::Generico {
+                        clase: ClaseGenerico::Gente { .. },
+                        ..
+                    }
+                )
+        })
+        .filter(|f| {
+            if f.de_la_ciudad() {
+                de_quien_gobierna
+            } else {
+                del_lugar || (jefe_gobierna && de_quien_gobierna)
+            }
+        })
+        .map(|f| f.id)
+        .collect()
 }
 
 /// El blanco de la misión como extremo del mundo.

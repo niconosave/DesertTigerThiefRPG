@@ -2281,6 +2281,30 @@ sigue mirando desde donde va a estar el primero.
   sigilo y el mismo guardia da la alarma.
 - Las pruebas del palacio y del campamento siguen pasando sin cambios.
 
+**Estado tras el paso 2 (2026-12-14).** Precisiones de la implementación:
+
+- `desconfian` se calcula en `generacion/mod.rs` (`desconfian`), al final
+  de `intentar`, con `mision::relaciones` y `mision::gobernantes`. La
+  gente (también la del gran puerto) nunca está.
+- `Encuentro::privada(p)` y `Encuentro::alarma_en(vigía, p)` reemplazan a
+  `alarma_al_ver`. Un encuentro armado sin `intentar` no tiene públicos:
+  todo es privado, como antes del plan.
+- Lo buscado, para el plan inicial, son las casillas del líder de los
+  defensores, del objetivo y del botín: si alguna es privada, el grupo se
+  esconde.
+- En las calles el blanco no tiene guardias: la prueba usa al propio
+  blanco como el vigía que ve o no da la alarma
+  (`en_la_calle_solo_desconfia_quien_tiene_razon`).
+- **Corregido: el encuentro se trababa entre civiles.** En un palacio sin
+  guardias, los vigías del plan `Vigilar` eran solo civiles. Como ninguno
+  pelea, el plan quedaba bloqueado y todos se quedaban quietos. Un vecino
+  parado en un pasaje dejaba al grupo trabado frente a él, fuera cual fuera
+  la decisión del jugador. Ahora, en `Vigilar`, el que vigila sin enterarse
+  cuenta como disponible aunque no pelee (`planes.rs`).
+- **Abrir paso** (`vigilancia.rs`, `abrir_paso`). Quien sigue su rutina y
+  tiene a alguien del grupo en su próximo paso se hace a un lado y después
+  vuelve. Así, en un pasaje angosto nadie queda trabado frente a frente.
+
 #### 4.16.3 Paso 3: el gran puerto y el fuerte
 
 - **Trabajadores.** En el `GranPuerto` se suman `TRABAJADORES = (3, 5)`
@@ -2299,6 +2323,25 @@ sigue mirando desde donde va a estar el primero.
   - Pelean cuando se enteran, y cuentan en `por_avisar`.
 - **Pruebas.** Un trabajador que ve al grupo da la alarma. Un soldado que
   se entera pelea.
+
+**Estado tras el paso 3 (2026-12-15).** Precisiones de la implementación:
+
+- Los trabajadores y los soldados los suma `de_la_ciudad`
+  (`participantes.rs`), antes de la gente de la calle. Solo sortea en el
+  gran puerto y en el fuerte: las demás recetas no cambian su azar.
+- **Los soldados siguen el modelo de la guardia de la ciudad.** Empiezan
+  presentes, sin pelear, y `a_la_pelea` los pasa a pelear cuando se
+  enteran. Como presentes no son rivales y no entran al reparto de roles.
+  `por_avisar` los cuenta igual.
+- `Ficha::soldado()`. La app los llama «Soldado N».
+- `Marcas::de_la_tropa`: los espacios con uso `Barracas`, `Patio` o
+  `Cocina`. `Analisis::tropa` usa `puestos_de_presentes` con
+  `solo = Some(de_la_tropa)`. Si el fuerte no tiene esos espacios, el
+  soldado espera junto al jefe, como quien no tiene puesto.
+- Orden de descarte: gente 5, guardia de la ciudad 4, soldado 3,
+  sirviente 2, guardia 1.
+- Las tareas de la tropa no pisan las casillas de las de los presentes.
+- `apostar` recibe el `Analisis` entero, en vez de cada lista por separado.
 
 #### 4.16.4 Lo que se mantiene
 
@@ -2570,6 +2613,21 @@ dar por terminada cada etapa que cambie el terreno o la vigilancia.
   la entrada a la plaza, y con más casas el plano se acerca a los límites
   de conexiones y de elementos. Se mide al programar; si se nota, se
   achican las manzanas o el alto de la tierra.
+
+### Deuda técnica registrada: esconderse sin que nadie que pelee pueda verlos
+
+Registrada con el usuario el 2026-12-15, al hacer el paso 2 del
+PLAN-2026-077. El grupo entra a escondidas si lo buscado está en lo privado,
+aunque los únicos que pueden verlo sean civiles: la gente de la calle o los
+sirvientes. Ellos no pelean, pero sí pueden avisar a los guardias, así que
+no alcanza con ignorarlos. Pasa en un palacio sin guardias: el grupo espera
+mucho rato escondido de unos vecinos.
+
+El problema es más amplio que esta regla. En la vida real, quien espera
+escondido un buen rato sin que pase nada termina decidiendo dejar de
+esperar. Hace falta repensar juntas tres cosas: cuándo esconderse, qué
+amenaza representa un civil que avisa y cuánto se espera antes de cambiar
+de idea. Por ahora queda así.
 
 ## 10. Puntos de extensión
 

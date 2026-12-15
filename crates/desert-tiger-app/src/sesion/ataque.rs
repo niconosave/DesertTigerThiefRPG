@@ -117,6 +117,7 @@ pub(super) fn nombre_de(c: &ContenidoValidado, identidad: Identidad) -> String {
                 ClaseGenerico::Guardia => "Guardia",
                 ClaseGenerico::Sirviente => "Sirviente",
                 ClaseGenerico::GuardiaCiudad => "Guardia de la ciudad",
+                ClaseGenerico::Soldado => "Soldado",
                 ClaseGenerico::Gente { sitio, quieto } => {
                     c.gente().nombre(sitio, quieto, numero).unwrap_or("Vecino")
                 }

@@ -37,6 +37,9 @@ pub(super) struct Marcas<'a> {
     pub publicos: &'a BTreeSet<IdEspacio>,
     /// Los puestos del mercado, si hay.
     pub puestos_de_mercado: &'a [Posicion],
+    /// Donde para la tropa fuera de guardia: barracas, patio y cocina
+    /// (contrato 15, 4.16.3).
+    pub de_la_tropa: &'a BTreeSet<IdEspacio>,
 }
 
 /// Separación entre los inicios de la gente: más no hace falta, y
@@ -51,7 +54,7 @@ const INICIOS: (usize, usize, usize) = (6, 3, 2);
 /// Lo que camina cada uno, ida, en la calle, el mercado y junto al agua.
 const PASEO: (u32, u32, u32) = (12, 5, 8);
 
-pub(super) struct Analisis {
+pub(crate) struct Analisis {
     /// Los accesos angostos, con sus rodeos.
     pub pasos: Vec<PasoTactico>,
     /// El puesto del jefe, en el lugar de honor.
@@ -60,6 +63,8 @@ pub(super) struct Analisis {
     pub roles: Vec<Rol>,
     /// Dónde trabaja cada presente, en el orden en que se reparten.
     pub presentes: Vec<Puesto>,
+    /// Dónde trabajan los soldados fuera de guardia (contrato 15, 4.16.3).
+    pub tropa: Vec<Puesto>,
     /// Dónde anda la gente de la calle.
     pub gente: LugaresDeGente,
     /// Una ronda por pareja de la guardia de la ciudad, como mucho dos.
@@ -394,7 +399,20 @@ impl Encuentro {
                 .flat_map(|r| r.puestos.iter().map(|p| p.puntos[0])),
         );
         ocupadas.insert(lugar_resguardado);
-        let presentes = self.puestos_de_presentes(marcas, &caminado, &casillas, &ocupadas);
+        let presentes = self.puestos_de_presentes(marcas, None, &caminado, &casillas, &ocupadas);
+        // La tropa no pisa las tareas de los presentes.
+        ocupadas.extend(presentes.iter().flat_map(|p| p.puntos.iter().copied()));
+        let tropa = if marcas.de_la_tropa.is_empty() {
+            vec![]
+        } else {
+            self.puestos_de_presentes(
+                marcas,
+                Some(marcas.de_la_tropa),
+                &caminado,
+                &casillas,
+                &ocupadas,
+            )
+        };
         let publicas: Vec<Posicion> = marcas
             .publicos
             .iter()
@@ -426,6 +444,7 @@ impl Encuentro {
             puesto_jefe,
             roles,
             presentes,
+            tropa,
             gente,
             rondas_de_ciudad,
             lugar_jefe,
@@ -556,15 +575,19 @@ impl Encuentro {
     /// contar el de la entrada ni el del jefe, de los más cercanos a la
     /// entrada del grupo a los más lejanos; si sobran, se vuelve a empezar.
     /// Empiezan en la casilla libre más lejana de los accesos y van y vienen
-    /// hasta la casilla más cercana del vecino de menor id.
+    /// hasta la casilla más cercana del vecino de menor id. Con `solo`,
+    /// únicamente en esos espacios (la tropa, 4.16.3).
     fn puestos_de_presentes<'c>(
         &self,
         marcas: &Marcas,
+        solo: Option<&BTreeSet<IdEspacio>>,
         caminado: &BTreeMap<Posicion, u32>,
         casillas: &impl Fn(IdEspacio) -> &'c [Posicion],
         ocupadas: &BTreeSet<Posicion>,
     ) -> Vec<Puesto> {
-        let todos: Vec<IdEspacio> = if marcas.asentamiento.is_empty() {
+        let todos: Vec<IdEspacio> = if let Some(solo) = solo {
+            solo.iter().copied().collect()
+        } else if marcas.asentamiento.is_empty() {
             (0..self.contexto.espacios.len() as u16)
                 .map(IdEspacio)
                 .collect()

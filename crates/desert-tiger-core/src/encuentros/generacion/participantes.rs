@@ -165,8 +165,14 @@ fn entre(azar: &mut dyn FuenteAzar, (a, b): (usize, usize)) -> Result<usize, Err
     Ok(a + sortear(azar, b - a + 1)?)
 }
 
+/// Trabajadores del gran puerto y soldados fuera de guardia en el fuerte
+/// (contrato 15, 4.16.3).
+const TRABAJADORES: (usize, usize) = (3, 5);
+const SOLDADOS: (usize, usize) = (3, 5);
+
 /// La gente de la calle y la guardia de la ciudad, si la receta tiene
-/// barrio (contrato 15, 4.16). La guardia, solo si alguien gobierna.
+/// barrio (contrato 15, 4.16). La guardia, solo si alguien gobierna. En el
+/// gran puerto, sus trabajadores; en el fuerte, sus soldados.
 fn de_la_ciudad(
     mundo: &Mundo,
     situacion: &SituacionMision,
@@ -174,8 +180,37 @@ fn de_la_ciudad(
     ambiente: &BTreeSet<Ambiente>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Vec<Participante>, ErrorEncuentro> {
+    let mut todos = vec![];
+    let mut numeros: BTreeMap<ClaseGenerico, u8> = BTreeMap::new();
+    let mut sumar = |clase: ClaseGenerico, papel: Papel, todos: &mut Vec<Participante>| {
+        let n = numeros.entry(clase).or_insert(0);
+        *n += 1;
+        todos.push(Participante {
+            identidad: Identidad::Generico { clase, numero: *n },
+            papel,
+            jefe: false,
+            escolta: false,
+        });
+    };
+    let propios = match receta {
+        Receta::GranPuerto(_) => Some((
+            TRABAJADORES,
+            ClaseGenerico::Gente {
+                sitio: Sitio::GranPuerto,
+                quieto: false,
+            },
+            Papel::Presente,
+        )),
+        Receta::Fuerte(_) => Some((SOLDADOS, ClaseGenerico::Soldado, Papel::Defensor)),
+        _ => None,
+    };
+    if let Some((cuantos, clase, papel)) = propios {
+        for _ in 0..entre(azar, cuantos)? {
+            sumar(clase, papel, &mut todos);
+        }
+    }
     let Some(barrio) = receta.barrio() else {
-        return Ok(vec![]);
+        return Ok(todos);
     };
     let (mercado, agua) = receta.mercado_y_agua(ambiente);
     let (sitio_barrio, gente, parejas) = match barrio {
@@ -190,18 +225,6 @@ fn de_la_ciudad(
     if agua {
         grupos.push((Sitio::Agua, entre(azar, GENTE_AGUA)?, (1, 2)));
     }
-    let mut todos = vec![];
-    let mut numeros: BTreeMap<ClaseGenerico, u8> = BTreeMap::new();
-    let mut sumar = |clase: ClaseGenerico, papel: Papel, todos: &mut Vec<Participante>| {
-        let n = numeros.entry(clase).or_insert(0);
-        *n += 1;
-        todos.push(Participante {
-            identidad: Identidad::Generico { clase, numero: *n },
-            papel,
-            jefe: false,
-            escolta: false,
-        });
-    };
     if !mision::gobernantes(mundo, situacion.lugar).is_empty() {
         for _ in 0..2 * entre(azar, parejas)? {
             sumar(ClaseGenerico::GuardiaCiudad, Papel::Defensor, &mut todos);
@@ -350,9 +373,13 @@ fn orden_de_descarte(identidad: Identidad) -> u8 {
         Identidad::Generico {
             clase: ClaseGenerico::Gente { .. },
             ..
-        } => 4,
+        } => 5,
         Identidad::Generico {
             clase: ClaseGenerico::GuardiaCiudad,
+            ..
+        } => 4,
+        Identidad::Generico {
+            clase: ClaseGenerico::Soldado,
             ..
         } => 3,
         Identidad::Generico {

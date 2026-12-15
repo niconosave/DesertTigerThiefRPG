@@ -56,8 +56,10 @@ pub(super) fn fichas(
                     || clase == ClaseGenerico::GuardiaCiudad,
                 salio: false,
                 transportado_por: None,
-                // La guardia de la ciudad, hasta que se entera (4.16).
-                presente: presente || clase == ClaseGenerico::GuardiaCiudad,
+                // La guardia de la ciudad y los soldados, hasta que se
+                // enteran (4.16).
+                presente: presente
+                    || matches!(clase, ClaseGenerico::GuardiaCiudad | ClaseGenerico::Soldado),
             },
         });
     }

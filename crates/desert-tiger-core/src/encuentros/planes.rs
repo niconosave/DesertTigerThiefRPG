@@ -179,7 +179,12 @@ impl Encuentro {
                 .fichas
                 .iter()
                 .filter(|f| {
-                    f.pelea()
+                    // Quien no pelea, igual vigila mientras no se entera: la
+                    // gente de la calle sigue su rutina (contrato 15, 4.16).
+                    let vigila = plan.tipo == TipoPlan::Vigilar
+                        && self.vigias.contains_key(&f.id)
+                        && !self.enterado(f.id);
+                    (f.pelea() || vigila)
                         && plan.participantes.contains(&f.id)
                         && !self.direcciones.contains_key(&f.id)
                         // Quien no se enteró sigue su rutina, aunque su

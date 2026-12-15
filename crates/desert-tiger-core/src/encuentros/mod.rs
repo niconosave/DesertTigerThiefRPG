@@ -435,6 +435,9 @@ pub enum ClaseGenerico {
     Sirviente,
     /// Sirve a quien gobierna el lugar (contrato 15, 4.16).
     GuardiaCiudad,
+    /// Soldado fuera de guardia en el fuerte: sirve al jefe y no vigila
+    /// hasta que se entera (contrato 15, 4.16.3).
+    Soldado,
     /// Anda por ahí: dónde anda y si se queda en un lugar (4.16).
     Gente {
         sitio: Sitio,
@@ -508,6 +511,7 @@ impl Ficha {
     #[cfg(test)]
     pub(crate) fn de_la_calle(&self) -> bool {
         self.de_la_ciudad()
+            || self.soldado()
             || matches!(
                 self.identidad,
                 Identidad::Generico {
@@ -515,6 +519,16 @@ impl Ficha {
                     ..
                 }
             )
+    }
+    /// Soldado fuera de guardia (contrato 15, 4.16.3).
+    pub fn soldado(&self) -> bool {
+        matches!(
+            self.identidad,
+            Identidad::Generico {
+                clase: ClaseGenerico::Soldado,
+                ..
+            }
+        )
     }
     /// De la guardia de la ciudad (contrato 15, 4.16).
     pub fn de_la_ciudad(&self) -> bool {
@@ -763,6 +777,12 @@ pub struct Encuentro {
     /// Quien gobierna el lugar: en su nombre captura la guardia de la
     /// ciudad (contrato 15, 4.16).
     gobernante: Option<IdActor>,
+    /// Los espacios públicos: calles, plazas y amarre fuera del
+    /// asentamiento. Lo demás es privado (contrato 15, 4.16.2).
+    publicos: BTreeSet<IdEspacio>,
+    /// Los vigías con razón para desconfiar del grupo por quién es: dan la
+    /// alarma al verlo en cualquier casilla (contrato 15, 4.16.2).
+    desconfian: BTreeSet<IdFicha>,
     pub entrada: Posicion,
     pub pulso: u64,
     pub descubierta: bool,

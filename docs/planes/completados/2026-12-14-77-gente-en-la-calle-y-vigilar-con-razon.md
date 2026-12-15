@@ -111,30 +111,34 @@ fuera de guardia que pelean cuando se enteran.
    - 3f. [x] Prueba jugable del usuario (2026-12-14): funcionó, en la Costa
      Ámbar (gente) y en Nuris (guardia de la ciudad). Antes, la gente
      empezaba en los bordes del tablero y no se veía: se corrigió.
-4. [ ] **Paso 2, vigilar con razón** (contrato, 4.16.2):
-   - 4a. [ ] Las razones de identidad (2 y 3) y los lugares privados (razón
+4. [x] **Paso 2, vigilar con razón** (contrato, 4.16.2):
+   - 4a. [x] Las razones de identidad (2 y 3) y los lugares privados (razón
      1).
-   - 4b. [ ] Al ver al grupo, o al oír su pisada, da la alarma solo quien
+   - 4b. [x] Al ver al grupo, o al oír su pisada, da la alarma solo quien
      tiene razón. El grupo prevé solo esa vigilancia.
-   - 4c. [ ] El plan inicial: sin razón, el grupo entra abiertamente.
-   - 4d. [ ] Pruebas críticas y prueba jugable del usuario.
-5. [ ] **Paso 3, el gran puerto y el fuerte** (contrato, 4.16.3):
-   trabajadores y soldados fuera de guardia. Pruebas críticas y prueba
-   jugable del usuario.
-6. [ ] Cierre:
+   - 4c. [x] El plan inicial: sin razón, el grupo entra abiertamente.
+   - 4d. [x] Pruebas críticas (contrato, 4.16, «Estado tras el paso 2») y
+     prueba jugable del usuario (2026-12-15): funcionó, robó la copa.
+5. [x] **Paso 3, el gran puerto y el fuerte** (contrato, 4.16.3):
+   trabajadores y soldados fuera de guardia.
+   - 5a. [x] Trabajadores y soldados, con sus tareas (contrato, 4.16,
+     «Estado tras el paso 3»).
+   - 5b. [x] Prueba crítica: `trabajan_en_el_puerto_y_en_el_fuerte_y_ven_al_grupo`.
+   - 5c. [x] Prueba jugable del usuario (2026-12-15): funcionó.
+6. [x] Cierre:
    - el contrato pasa a describir lo implementado;
    - se actualiza la hoja de ruta;
    - el plan pasa a `completados/`.
 
 ## Verificación
 
-- [ ] `cargo test` en el core y la app sin fallas nuevas. Hoy fallan, desde
+- [x] `cargo test` en el core y la app sin fallas nuevas. Hoy fallan, desde
       antes de este plan, 7 pruebas en el core, 1 en la app y 39 en la
       terminal.
-- [ ] `cargo clippy` sin advertencias nuevas.
-- [ ] Los dos binarios rearmados.
-- [ ] La prueba jugable de cada paso, hecha por el usuario.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] `cargo clippy` sin advertencias nuevas.
+- [x] Los dos binarios rearmados.
+- [x] La prueba jugable de cada paso, hecha por el usuario.
+- [x] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
 
 ## Riesgos y decisiones operativas
@@ -158,12 +162,24 @@ Esta sección no puede crear reglas de juego ni decisiones técnicas. Si durante
 la ejecución aparece una, se actualiza y aprueba primero su documento canónico;
 el plan solo registra el enlace y el efecto sobre el trabajo.
 
+- **Deuda técnica (2026-12-15).** El grupo se esconde de los civiles
+  aunque no haya nadie que pelee. Queda registrada en el contrato 15,
+  sección 9.
+
 ## Resultado de la implementación
 
-> Completar antes de mover a `completados/`.
-
-- Fecha de finalización: <AAAA-MM-DD>
-- Resultado: <qué quedó implementado>
-- Verificaciones ejecutadas: <resultado y comandos relevantes>
-- Desviaciones respecto del plan: <ninguna o explicación>
-- Trabajo posterior: <enlaces a nuevos planes, si corresponde>
+- Fecha de finalización: 2026-12-15
+- Resultado: gente en la calle con su oficio, la guardia de la ciudad de a
+  dos cuando alguien gobierna, trabajadores en el gran puerto y soldados
+  fuera de guardia en el fuerte. Vigilar con razón: en lo público solo
+  alarma quien desconfía del grupo; en lo privado, todos. Los actos (un
+  golpe, una herida) alarman a quien los ve.
+- Verificaciones ejecutadas: `cargo test --release` en el core (254 pasan,
+  las 7 de antes fallan) y en la app (solo falla la de acampar, de antes);
+  `cargo clippy` sin avisos nuevos en el core; binarios rearmados; prueba
+  jugable de los tres pasos, hecha por el usuario.
+- Desviaciones respecto del plan: las registradas en el contrato 15, 4.16,
+  «Estado tras el paso 1, 2 y 3». Se corrigió además que el plan `Vigilar`
+  dejara quietos a los civiles cuando ninguno pelea.
+- Trabajo posterior: la deuda técnica de esconderse de los civiles
+  (contrato 15, sección 9). Siguen los PLAN-2026-080, 079 y 076.

@@ -1956,3 +1956,126 @@ fn la_gente_no_alarma_al_ver_y_si_al_ver_un_golpe_y_la_guardia_acude() {
     assert!(e.enterado(c), "la guardia de la ciudad se entera");
     assert!(!e.ficha(c).unwrap().presente, "y pasa a pelear");
 }
+
+#[test]
+fn en_la_calle_solo_desconfia_quien_tiene_razon() {
+    let s = situacion(Mision::Matar(actor(2)));
+    for enemigo in [false, true] {
+        let mut f = Ficticio::nuevo(&["civilizado"], 4);
+        if enemigo {
+            f = f.con(TipoRelacion::EnemigoDe, a(0), a(2));
+        }
+        let mut e = Encuentro::generar(&f.mundo(), &s, 0, &mut Lcg(1)).unwrap();
+        let esperado = if enemigo {
+            TipoPlan::Emboscar
+        } else {
+            TipoPlan::Asaltar
+        };
+        assert!(e.planes.iter().any(|p| p.tipo == esperado), "{enemigo}");
+        // El blanco ve al grupo en la calle: alarma solo si desconfía.
+        let b = e.ficha(e.objetivo.unwrap()).unwrap().clone();
+        e.vigias.retain(|id, _| *id == b.id);
+        let i_b = e.fichas.iter().position(|f| f.id == b.id).unwrap();
+        e.fichas[i_b].disciplinado = true;
+        let i = e.fichas.iter().position(|f| f.aliado).unwrap();
+        // Unos pulsos, por si la rutina le cambia la mirada.
+        for _ in 0..4 {
+            let b = e.fichas[i_b].clone();
+            let mirada = e.vigias[&b.id].mirada;
+            let delante = e
+                .vecinos_caminables(b.posicion)
+                .into_iter()
+                .find(|q| e.ve(b.posicion, mirada, *q) && !e.privada(*q))
+                .expect("una casilla pública a la vista");
+            e.fichas[i].posicion = delante;
+            e.sucesos.clear();
+            e.vigilar(&mut Fija(0)).unwrap();
+        }
+        assert_eq!(e.enterado(b.id), enemigo);
+    }
+}
+
+/// Pone al grupo a la vista de `id` en una casilla privada y vigila unos
+/// pulsos: si da la alarma, se entera.
+fn visto_en_lo_privado(e: &mut Encuentro, id: IdFicha) -> bool {
+    e.vigias.retain(|v, _| *v == id);
+    let i_v = e.fichas.iter().position(|f| f.id == id).unwrap();
+    e.fichas[i_v].disciplinado = true;
+    let i = e.fichas.iter().position(|f| f.aliado).unwrap();
+    for _ in 0..4 {
+        let v = e.fichas[i_v].clone();
+        let mirada = e.vigias[&id].mirada;
+        let Some(delante) = e.vecinos_caminables(v.posicion).into_iter().find(|q| {
+            e.ve(v.posicion, mirada, *q)
+                && e.privada(*q)
+                && e.fichas.iter().all(|f| f.posicion != *q)
+        }) else {
+            continue;
+        };
+        e.fichas[i].posicion = delante;
+        e.sucesos.clear();
+        e.vigilar(&mut Fija(0)).unwrap();
+    }
+    e.enterado(id)
+}
+
+#[test]
+fn trabajan_en_el_puerto_y_en_el_fuerte_y_ven_al_grupo() {
+    let s = situacion(Mision::Matar(actor(2)));
+    // El gran puerto: sus trabajadores tienen tareas y dan la alarma.
+    let m = Ficticio::nuevo(&["civilizado", "granPuerto"], 3)
+        .rasgo(2, "estibador")
+        .mundo();
+    let mut e = Encuentro::generar(&m, &s, 0, &mut Lcg(1)).unwrap();
+    let trabajadores: Vec<IdFicha> = e
+        .fichas
+        .iter()
+        .filter(|f| {
+            matches!(
+                f.identidad,
+                Identidad::Generico {
+                    clase: ClaseGenerico::Gente {
+                        sitio: Sitio::GranPuerto,
+                        ..
+                    },
+                    ..
+                }
+            )
+        })
+        .map(|f| f.id)
+        .collect();
+    assert!(
+        (3..=5).contains(&trabajadores.len()),
+        "{}",
+        trabajadores.len()
+    );
+    assert!(trabajadores.iter().all(|id| e.vigias.contains_key(id)));
+    assert!(
+        visto_en_lo_privado(&mut e, trabajadores[0]),
+        "el trabajador avisa"
+    );
+    // El fuerte: los soldados fuera de guardia no pelean hasta enterarse.
+    let m = Ficticio::nuevo(&["fortaleza"], 3)
+        .con(
+            TipoRelacion::Gobierna,
+            a(2),
+            ExtremoRelacion::Lugar(lugar(0)),
+        )
+        .mundo();
+    let mut e = Encuentro::generar(&m, &s, 0, &mut Lcg(1)).unwrap();
+    let soldados: Vec<IdFicha> = e
+        .fichas
+        .iter()
+        .filter(|f| f.soldado())
+        .map(|f| f.id)
+        .collect();
+    assert!((3..=5).contains(&soldados.len()), "{}", soldados.len());
+    assert!(
+        soldados
+            .iter()
+            .all(|id| e.vigias.contains_key(id) && !e.ficha(*id).unwrap().pelea())
+    );
+    assert!(e.por_avisar().contains(&soldados[0]));
+    assert!(visto_en_lo_privado(&mut e, soldados[0]));
+    assert!(e.ficha(soldados[0]).unwrap().pelea(), "enterado, pelea");
+}
