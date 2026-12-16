@@ -1,0 +1,220 @@
+//! El pulso: las fases en orden fijo (contrato 16, 4.5).
+use super::*;
+
+/// Quienes quedaron detenidos o cedieron por los golpes, y las casillas
+/// reservadas.
+pub(super) type ResultadoGolpes = (BTreeSet<usize>, BTreeSet<usize>, BTreeSet<Posicion>);
+
+impl Encuentro {
+    pub(super) fn resolver(&mut self, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("resolver");
+        // 1. Apertura.
+        self.abrir_pulso()?;
+        // 2. Planes.
+        self.coordinar_planes()?;
+        // 3. Decisión.
+        let antes = self.fichas.clone();
+        let mapas = combate::Mapas::nuevo(self);
+        let mut intentos = (0..antes.len())
+            .map(|i| self.elegir_con(i, &mapas))
+            .collect::<Vec<_>>();
+        drop(mapas);
+        // 4. Validación; la dirección registra lo propuesto.
+        self.validar_intentos(&antes, &mut intentos);
+        self.registrar_intentos(&antes, &intentos)?;
+        // 5. Golpes.
+        let golpes = self.fase_golpes(&antes, &intentos, azar)?;
+        // 6. Interacciones.
+        self.fase_interacciones(&antes, &intentos);
+        // 7. Movimiento.
+        self.fase_movimiento(&antes, &intentos, &golpes);
+        // 8. Cierre físico.
+        self.cerrar_puertas_del_pulso(&antes, &intentos);
+        self.arrastrar_cargados()?;
+        // 9. Percepción.
+        self.percibir(azar)?;
+        // 10. Conclusión.
+        self.concluir_pulso(&antes, azar)
+    }
+
+    fn abrir_pulso(&mut self) -> Result<(), ErrorEncuentro> {
+        self.pulso = self.pulso.checked_add(1).ok_or("contador agotado")?;
+        self.sucesos.clear();
+        self.sucesos.append(&mut self.sucesos_pendientes);
+        self.traza.clear();
+        self.puertas_inicio = self
+            .elementos
+            .iter()
+            .filter_map(|e| match e.clase {
+                ClaseElemento::PuertaManual { estado, .. } => Some((e.id, estado)),
+                _ => None,
+            })
+            .collect();
+        Ok(())
+    }
+
+    /// Bloqueos, acción y traza de cada propuesta.
+    fn registrar_intentos(
+        &mut self,
+        antes: &[Ficha],
+        intentos: &[Intento],
+    ) -> Result<(), ErrorEncuentro> {
+        // Esperar escondido la oportunidad no bloquea: el plan sigiloso
+        // sigue activo, mide su avance y, al vencer el plazo, ofrece qué
+        // hacer (sin paso oculto).
+        let esperando = self.esperando_oportunidad();
+        let motivos: Vec<_> = antes
+            .iter()
+            .zip(intentos)
+            .map(|(f, intento)| {
+                if !matches!(intento, Intento::Esperar) || (f.aliado && esperando) {
+                    return None;
+                }
+                if !f.puede_actuar() {
+                    return Some(MotivoBloqueo::ParticipanteNoDisponible);
+                }
+                let oponente = !f.aliado
+                    && self
+                        .direcciones
+                        .get(&f.id)
+                        .is_some_and(|d| d.papel == Papel::Combatiente);
+                if oponente
+                    && !antes.iter().any(|otro| {
+                        otro.aliado != f.aliado
+                            && otro.pelea()
+                            && self.participante_observable_por(f, otro)
+                    })
+                {
+                    Some(MotivoBloqueo::ParticipanteNoDisponible)
+                } else {
+                    Some(MotivoBloqueo::SinRuta)
+                }
+            })
+            .collect();
+        for ((ficha, intento), motivo) in antes.iter().zip(intentos).zip(motivos) {
+            if let Some(d) = self.direcciones.get_mut(&ficha.id) {
+                d.bloqueo = motivo;
+                d.accion = Some(ClaseAccion::de(intento));
+            }
+        }
+        for (ficha, intento) in antes.iter().zip(intentos) {
+            if let Some(d) = self.direcciones.get(&ficha.id) {
+                let traza = Traza::Propuesta {
+                    ficha: ficha.id,
+                    papel: d.papel,
+                    intento: self.describir_intento(intento),
+                };
+                self.traza.push(traza);
+            }
+        }
+        self.registrar_propuestas(intentos)?;
+        Ok(())
+    }
+
+    fn percibir(&mut self, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
+        self.asomarse();
+        self.hubo_acto |= !self.actos().is_empty();
+        self.vigilar(azar)?;
+        self.actualizar_ubicacion();
+        self.recordar_terreno();
+        Ok(())
+    }
+
+    fn concluir_pulso(
+        &mut self,
+        antes: &[Ficha],
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<(), ErrorEncuentro> {
+        self.evaluar_conclusion()?;
+        if self.desenlace.is_none() {
+            self.registrar_combate(antes);
+            self.procesar_temple(antes, azar)?;
+            self.comprobar_dispersion();
+            self.actualizar_medicion();
+        }
+        // Con los hechos del pulso, cada plan decide si cambia; los cambios
+        // que puede decidir el jugador quedan ofrecidos.
+        self.medir_avance();
+        self.revisar_planes(true)?;
+        self.actualizar_bloqueos_direccion();
+        // Esperar escondido la oportunidad no es estar trabado: el plan
+        // sigiloso mide su propio avance y decide al vencer el plazo.
+        // Las rutinas (la ronda de un guardia, la gente que pasea) no son
+        // progreso: solo lo que cambia el grupo o quien ya pelea.
+        let en_la_pelea = |id: IdFicha| {
+            self.ficha(id)
+                .is_some_and(|f| f.aliado || (f.pelea() && self.enterado(id)))
+        };
+        let de_rutina = |s: &Suceso| match *s {
+            Suceso::Distraccion { .. } => true,
+            Suceso::Paso { ficha, .. } | Suceso::Cede { ficha, .. } => !en_la_pelea(ficha),
+            _ => false,
+        };
+        let progreso = self
+            .sucesos
+            .iter()
+            .any(|s| s.es_progreso() && !de_rutina(s))
+            || antes
+                .iter()
+                .zip(&self.fichas)
+                .any(|(a, b)| a != b && (b.aliado || (b.pelea() && self.enterado(b.id))))
+            || self.esperando_oportunidad();
+        if progreso {
+            self.sin_progreso = 0;
+        } else {
+            self.sin_progreso = self.sin_progreso.saturating_add(1);
+        }
+        // En combate, el grupo no sigue la ruta de su plan sino a sus
+        // comportamientos: si la pelea se estanca, el plan lo ofrece como
+        // inactividad.
+        let en_combate = self.en_alerta(true) && !self.retirandose();
+        let estancado = !en_combate
+            && self.desenlace.is_none()
+            && !progreso
+            && self.grupo_sin_direccion_practicable();
+        self.bloqueado = self.sin_progreso >= 8 || estancado;
+        if self.bloqueado
+            && self.desenlace.is_none()
+            && (self.retirandose() || self.extraccion_fuera() || self.objetivo_muerto())
+        {
+            self.decision_evacuacion = self.pendientes_evacuacion();
+        }
+        if self.bloqueado {
+            for plan in self
+                .planes
+                .iter_mut()
+                .filter(|p| p.estado == EstadoPlan::Activo)
+            {
+                plan.estado = EstadoPlan::Bloqueado;
+                plan.bloqueo = Some(MotivoBloqueo::SinProgreso);
+            }
+        }
+        if let Some(resultado) = self.desenlace {
+            for plan in &mut self.planes {
+                if plan.estado == EstadoPlan::Cancelado {
+                    continue;
+                }
+                let oposicion = !plan.tipo.del_grupo();
+                let cumplido = if oposicion {
+                    matches!(resultado, Desenlace::Captura { .. } | Desenlace::Derrota)
+                } else {
+                    match plan.proposito {
+                        PropositoPlan::Retirarse => {
+                            matches!(resultado, Desenlace::Retirada | Desenlace::Exito)
+                        }
+                        _ => resultado == Desenlace::Exito,
+                    }
+                };
+                plan.estado = if cumplido {
+                    EstadoPlan::Cumplido
+                } else {
+                    EstadoPlan::Cancelado
+                };
+                plan.bloqueo = None;
+            }
+        }
+        self.ofrecer_oportunidad();
+        self.registrar_direccion(true);
+        Ok(())
+    }
+}

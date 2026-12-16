@@ -1,0 +1,187 @@
+//! Movimiento: huir, salir y pasos, resueltos todos juntos; y lo que se
+//! mueve con su portador (contrato 16, 4.5).
+use super::super::*;
+
+impl Encuentro {
+    pub(in super::super) fn fase_movimiento(
+        &mut self,
+        antes: &[Ficha],
+        intentos: &[Intento],
+        golpes: &ResultadoGolpes,
+    ) {
+        let (detenidos, cedidos, reservados) = golpes;
+        let mut aspirantes = vec![];
+        for &i in &self.prioridad {
+            if matches!(intentos[i], Intento::Huir)
+                && self.fichas[i].puede_actuar()
+                && !detenidos.contains(&i)
+                && !cedidos.contains(&i)
+            {
+                self.fichas[i].salio = true;
+                self.sucesos.push(Suceso::Huyo { ficha: antes[i].id });
+                continue;
+            }
+            if self.fichas[i].puede_actuar() && !detenidos.contains(&i) && !cedidos.contains(&i) {
+                if let Intento::Mover(p) = intentos[i] {
+                    aspirantes.push((i, p));
+                }
+                if matches!(intentos[i], Intento::Salir) {
+                    let id = self.fichas[i].id;
+                    for f in &mut self.fichas {
+                        if f.transportado_por == Some(id) {
+                            f.salio = true;
+                            self.evacuados.insert(f.id, id);
+                            f.transportado_por = None;
+                        }
+                    }
+                    let quedan = self.fichas.iter().any(|f| {
+                        f.aliado
+                            && !f.cautivo
+                            && f.golpes == 2
+                            && !f.salio
+                            && f.transportado_por.is_none()
+                            && !self.abandonados_confirmados.contains(&f.id)
+                    });
+                    if !quedan {
+                        self.fichas[i].salio = true;
+                    }
+                }
+            }
+        }
+        let destinos = repartir_destinos(&aspirantes, reservados, &self.fichas);
+        let permitidos = movimientos_permitidos(&destinos, &self.fichas);
+        for i in permitidos {
+            let p = destinos[&i];
+            let desde = self.fichas[i].posicion;
+            self.fichas[i].posicion = p;
+            if antes[i].aliado
+                && let (Some(origen), Some(destino)) = (self.espacio_en(desde), self.espacio_en(p))
+                && origen != destino
+                && self.conexiones_desde(origen).any(|c| {
+                    !c.salida
+                        && (c.desde == destino || c.hasta == destino)
+                        && self.conexion_abierta(c)
+                })
+                && self.espacios_descubiertos.insert(destino)
+            {
+                self.contexto.revision_conocimiento += 1;
+                self.descubierta = true;
+            }
+            self.sucesos.push(Suceso::Paso {
+                ficha: antes[i].id,
+                desde,
+                hasta: p,
+            });
+        }
+    }
+
+    /// Los cargados siguen a quien los carga, y el botín a su portador.
+    pub(in super::super) fn arrastrar_cargados(&mut self) -> Result<(), ErrorEncuentro> {
+        for i in 0..self.fichas.len() {
+            if let Some(id) = self.fichas[i].transportado_por {
+                let j = self
+                    .fichas
+                    .iter()
+                    .position(|f| f.id == id)
+                    .ok_or("transportista inexistente")?;
+                if self.fichas[j].puede_actuar() || self.fichas[j].salio {
+                    self.fichas[i].posicion = self.fichas[j].posicion;
+                    self.fichas[i].salio = self.fichas[j].salio;
+                } else {
+                    self.fichas[i].transportado_por = None;
+                }
+            }
+        }
+        if let Some(b) = &mut self.botin
+            && let Some(i) = b.portador
+        {
+            let i = self
+                .fichas
+                .iter()
+                .position(|f| f.id == i)
+                .ok_or("portador inexistente")?;
+            b.posicion = self.fichas[i].posicion;
+            if self.fichas[i].salio {
+                b.fuera = true;
+            } else if !self.fichas[i].puede_actuar() {
+                b.portador = None;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Quiénes pueden ir a su destino: está libre, o quien lo ocupa también se
+/// mueve. Compañeros que se cruzan o rotan (un ciclo que vuelve al primero,
+/// todos del mismo bando) se mueven juntos; entre rivales, no.
+pub(in super::super) fn movimientos_permitidos(
+    destinos: &BTreeMap<usize, Posicion>,
+    fichas: &[Ficha],
+) -> Vec<usize> {
+    fn disponible(
+        i: usize,
+        origen: usize,
+        d: &BTreeMap<usize, Posicion>,
+        f: &[Ficha],
+        visitados: &mut BTreeSet<usize>,
+    ) -> bool {
+        if !visitados.insert(i) {
+            return i == origen && visitados.iter().all(|&k| f[k].aliado == f[origen].aliado);
+        }
+        let Some(p) = d.get(&i) else {
+            return false;
+        };
+        if let Some(j) = f
+            .iter()
+            .enumerate()
+            .find_map(|(j, f)| (j != i && f.puede_actuar() && f.posicion == *p).then_some(j))
+        {
+            disponible(j, origen, d, f, visitados)
+        } else {
+            true
+        }
+    }
+    destinos
+        .keys()
+        .copied()
+        .filter(|&i| disponible(i, i, destinos, fichas, &mut BTreeSet::new()))
+        .collect()
+}
+
+/// Cada casilla para uno solo: el primero en prioridad que la quiere. Si ese
+/// no puede moverse (la casilla a la que va no se libera), la toma el
+/// siguiente que la quiere y sí puede: un cruce posible no se pierde porque
+/// otro de más prioridad quería la misma casilla.
+pub(in super::super) fn repartir_destinos(
+    aspirantes: &[(usize, Posicion)],
+    reservados: &BTreeSet<Posicion>,
+    fichas: &[Ficha],
+) -> BTreeMap<usize, Posicion> {
+    let mut descartados = BTreeSet::new();
+    loop {
+        let mut tomadas = reservados.clone();
+        let mut destinos = BTreeMap::new();
+        for &(i, p) in aspirantes {
+            if !descartados.contains(&i) && tomadas.insert(p) {
+                destinos.insert(i, p);
+            }
+        }
+        let permitidos: BTreeSet<usize> = movimientos_permitidos(&destinos, fichas)
+            .into_iter()
+            .collect();
+        let trabados: Vec<usize> = destinos
+            .iter()
+            .filter(|&(i, p)| {
+                !permitidos.contains(i)
+                    && aspirantes
+                        .iter()
+                        .any(|(j, q)| q == p && j != i && !descartados.contains(j))
+            })
+            .map(|(i, _)| *i)
+            .collect();
+        if trabados.is_empty() {
+            return destinos;
+        }
+        descartados.extend(trabados);
+    }
+}
