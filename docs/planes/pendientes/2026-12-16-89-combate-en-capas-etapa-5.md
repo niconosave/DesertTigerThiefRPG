@@ -568,3 +568,22 @@ Commit por cada paso.
   cambios nunca se alcanza antes de que cambie otra vez.
 - Pendiente: amenazas no vistas (alarma sin saber quién la oyó, refuerzos
   nunca vistos) y su cobertura.
+
+### Mejora: lo último pesa más
+
+Si en los últimos 2 pulsos el rival se desplazó 2 casillas o más hacia el
+grupo (o en contra), eso decide la lectura antes que la ventana larga.
+
+| Verdad | Antes | Ahora |
+|---|---|---|
+| Ronda | 93 % | 93 % |
+| Pelea | 100 % | 100 % |
+| Se atrinchera | 71 % | 71 % |
+| Huye | 46 % | 66 % |
+| Viene | 28 % | 38 % |
+| **Total** | 80 %, demora 2 | **81 %, demora mediana 1** |
+
+Costo: 0,5 a 0,6 ms por pulso (`registrar_observaciones`), el 3 % del pulso.
+
+Acuerdo con el usuario: se usa así en los planes; si en la práctica el grupo
+se equivoca seguido, se le pasa el estado interno del rival.

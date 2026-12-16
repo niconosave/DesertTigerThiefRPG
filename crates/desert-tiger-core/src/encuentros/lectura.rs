@@ -55,6 +55,7 @@ impl Encuentro {
     /// Al cierre del pulso: anota lo que el grupo ve de cada rival y vuelve a
     /// leerlos.
     pub(super) fn registrar_observaciones(&mut self) {
+        let _perfil = crate::perfil::medir("registrar_observaciones");
         let miembros: Vec<&Ficha> = self
             .fichas
             .iter()
@@ -203,6 +204,22 @@ impl Encuentro {
             .copied()
             .filter(|(t, _)| ultimo - t <= VENTANA)
             .collect();
+        // Lo último pesa más: un guardia que recién arranca hacia el grupo, o
+        // que se da vuelta y se va, se lee por sus últimos pasos.
+        let corto = recientes.iter().find(|(t, _)| ultimo - t <= 2).copied();
+        if let Some((t, p)) = corto
+            && t < ultimo
+            && distancia(p, donde) >= 2
+            && let (Some(&d0), Some(&d1)) = (al_grupo.get(&p), al_grupo.get(&donde))
+        {
+            let eficiencia = (d0 as f32 - d1 as f32) / (ultimo - t) as f32;
+            if eficiencia >= 0.5 {
+                return (Lectura::Viene, (eficiencia.min(1.0) * 100.0) as u8);
+            }
+            if eficiencia <= -0.5 {
+                return (Lectura::Huye, (eficiencia.abs().min(1.0) * 100.0) as u8);
+            }
+        }
         let (desde_t, desde) = recientes[0];
         let pulsos = (ultimo - desde_t) as f32;
         if pulsos < 2.0 {
