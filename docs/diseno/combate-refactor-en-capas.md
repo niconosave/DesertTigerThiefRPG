@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Propuesta; pendiente de revisión externa y del visto bueno del usuario |
-| Versión | 0.1 |
+| Versión | 0.2 |
 | Fecha | 2026-12-16 |
 | Alcance | Cómo está armado por dentro el motor de encuentros (mundo, conocimiento, cálculo compartido y reglas del pulso) y cómo lo usa la inteligencia artificial. No cambia cómo se juega |
 | Técnica | [Contrato 16](../tecnica/acciones/16-combate-refactor-en-capas.md) |
@@ -87,7 +87,7 @@ convierte en abrirla. Las búsquedas no coinciden con eso:
   (no coincide).
 
 Pasa porque cada búsqueda define sus propios costos. El diseño lo resuelve
-poniendo el costo de cada paso en un solo lugar (sección 5.1), en una etapa
+poniendo el costo de cada paso en un solo lugar (sección 5.5), en una etapa
 propia, porque cambia resultados (sección 11).
 
 ## 2. Qué se busca
@@ -102,7 +102,8 @@ del cono de visión, esperar el momento justo. A eso se suma:
 2. **Que el costo no crezca con lo que viene:** más fichas, más facciones,
    visión por personaje, ciudades más grandes y mecánicas nuevas.
 3. **Que la IA consulte en vez de analizar:** información táctica ya calculada
-   en el mapa, incluidas las sinergias entre lugares.
+   en el mapa, como un paso defendible con sus rutas de huida o los momentos
+   en que una puerta queda sin vigilar.
 4. **Un código ordenado en capas,** donde cada regla tiene un solo lugar y cada
    capa usa solo las de abajo.
 5. **Las mismas decisiones mientras se cambia la estructura:** en las etapas 1
@@ -138,7 +139,7 @@ del cono de visión, esperar el momento justo. A eso se suma:
 |---|---|---|---|
 | 1 | Mundo | Lo que hay: terreno, puertas, obstáculos, espacios, conexiones y fichas. Con un índice por casilla, preguntar qué hay en una casilla cuesta lo mismo con 10 elementos que con 500 | Solo las reglas |
 | 2 | Reglas | Lo que pasa cuando alguien actúa: una pieza por acción (moverse, abrir, golpear, recoger, liberar, soltar; más adelante, saltar, trepar, nadar y disparar) | El pulso, en fases fijas |
-| 3 | Contexto | Lo que el lugar significa tácticamente, ya calculado: cómo se pasa de una casilla a otra y a qué costo, qué lugares hay y cómo se unen, qué puntos tienen un papel (paso angosto, techo que domina, salida) y cómo se combinan entre sí | La generación y cualquier cambio de estructura |
+| 3 | Contexto | Lo que se puede saber del lugar y de la situación antes de necesitarlo: cómo se pasa de una casilla a otra, qué lugares hay y cómo se unen, los pasos angostos con sus rutas de huida, el calendario de las rondas. Son objetos que se citan entre sí | La generación, el comienzo del combate y cualquier cambio de estructura |
 | 4 | Mentes | Lo que cada uno sabe: lo que percibe y recuerda cada bando (más adelante, cada personaje), consultado a través de una perspectiva | La percepción, al final del pulso |
 | 5 | Pizarra | Lo que se calcula para decidir: peligro, rutas, vigilancia prevista y grafo de movimiento del bando. Una vez por bando y pulso; la comparten la IA y la app | Se rehace sola cuando cambia lo que usa |
 | 6 | Dirección | Quién decide qué: planes, comportamientos y papeles. Más adelante, el director dramático | La IA y el jugador |
@@ -163,107 +164,154 @@ pulso.
 |---|---|---|
 | 1. Casillas rápidas | Índice por casilla, conocimiento sin copias y cálculo compartido | Es necesario, pero no da estructura para lo que viene. Es la base de este diseño (etapas 1 a 3) |
 | 2. Puntos con nombre (como los waypoints de Counter-Strike) | La IA razona sobre una red de puntos etiquetados en vez de casillas | Es rápido y expresivo, pero pierde la precisión casilla por casilla que necesita el sigilo (pasar por el borde del cono). Acá los puntos son un nivel del contexto, encima de las casillas, no un reemplazo |
-| 3. Capas (elegido) | 1 y 2 ordenados en capas, más lugares, relaciones entre puntos, mentes por bando y reglas por acción | — |
+| 3. Capas (elegido) | 1 y 2 ordenados en capas, más la red de lugares, objetos de contexto que se citan entre sí, mentes por bando y reglas por acción | — |
 | 4. Entidades y componentes (ECS) | Rehacer el motor con otra arquitectura | Reescribe todo y no resuelve ni el espacio ni el conocimiento |
 
 ## 5. El contexto
 
-Es la capa que hoy casi no existe y la que más va a crecer después. Tiene
-cuatro niveles; cada uno se apoya en el de abajo.
+### 5.1 Qué es
 
-### 5.1 Casillas: pasos con tipo, costo y requisito
+El contexto es todo lo que se puede saber del lugar y de la situación antes de
+necesitarlo. Se calcula una vez, y después la IA (o las reglas, la app o el
+director) lo lee en vez de calcularlo en el momento.
 
-Para cada casilla donde se puede estar, la lista de pasos posibles hacia sus
-vecinas. Cada paso tiene:
+Dos ideas lo ordenan:
 
-- **tipo:** caminar recto, en diagonal, subir o bajar un escalón, cruzar una
-  puerta; más adelante, trepar, saltar, nadar o dejarse caer;
-- **costo:** en pulsos y en riesgo (un salto puede fallar);
-- **requisito:** lo que pide (la puerta, estar abierta o abrirla; trepar, una
-  habilidad o una cuerda; nadar, saber nadar).
+- **Hechos, no órdenes.** El contexto dice «este paso tiene una casilla de
+  ancho; desde su lado de adentro se huye por esta ruta; estas casillas lo ven;
+  nadie lo vigila en los pulsos 5 a 9 de cada vuelta». Nunca dice «defendé acá,
+  en línea». Las decisiones siguen saliendo de evaluar (el mapa de peligro, los
+  comportamientos), como pide el combate emergente: el contexto les ahorra
+  buscar y les da datos que hoy no tienen.
+- **Objetos que se citan entre sí.** Cada cosa del contexto tiene un nombre
+  propio (un identificador) y puede citar a otras. Un paso angosto conoce sus
+  dos lados; cada lado conoce sus rutas de huida; cada ruta conoce su salida y
+  los pasos que cruza. Seguir una cita es inmediato: no hay que buscar nada en
+  el mapa. Es el ejemplo del usuario: la zona defendible ya trae su camino de
+  huida.
 
-Hoy esas reglas están repartidas en varias funciones, y cada búsqueda les suma
-sus propios costos; así apareció el error de la puerta (1.4). Con pasos
-tipados, la regla «este paso existe y cuesta tanto» está en un solo lugar. Cada
-búsqueda decide cuánto le importa cada tipo según quién se mueve, pero no
-inventa pasos ni costos.
+### 5.2 Formas que puede tomar
 
-Lo que no cambia (muros, escaleras) se calcula al generar. Lo que cambia (si
-una puerta está cerrada) queda guardado como condición del paso y se mira en
-el momento.
+No todo tiene forma de objeto. Según la pregunta que responde, cada dato tiene
+una forma distinta:
 
-### 5.2 Lugares: espacios y conexiones
+| Forma | Qué guarda | Pregunta que responde al instante |
+|---|---|---|
+| Objetos que se citan | Pasos, lados, rutas, salidas, lugares | «¿Por dónde me voy si sostengo este paso?» |
+| Campos | Un número por casilla, hacia un destino | «¿Hacia dónde queda la salida más cercana, y a cuántos pasos?» |
+| Tablas por dirección | Ocho números por casilla, uno por dirección | «¿De qué lado me cubre esta pared?» |
+| Calendarios | Lo que se repite en el tiempo, paso a paso | «¿Cuándo queda sin vigilar esta puerta?» |
+| Red de lugares | Los espacios y lo que cuesta cruzarlos | «¿Por qué cuartos paso para llegar?», sin mirar casilla por casilla |
 
-Los espacios (cuartos, calles, patios, techos) y sus conexiones (puertas,
-escaleras, huecos) ya existen, pero hoy se consultan recorriendo listas. Con el
-índice, «¿en qué lugar estoy?» es inmediato, y los lugares forman un grafo
-chico sobre el que se razona de lejos: «para ir del patio al depósito hay que
-pasar por la cocina o por el techo».
+### 5.3 Cuándo se calcula
 
-Eso es lo que permite ciudades grandes: la ruta se piensa primero por lugares,
-y la búsqueda casilla por casilla se hace solo en el corredor que indica esa
-ruta.
+| Momento | Qué se calcula | Ejemplo |
+|---|---|---|
+| Al generar el escenario | Lo que depende solo de la forma del lugar | Pasos, lugares, salidas, rutas de huida |
+| Al empezar el combate | Lo que depende de quién está, pero se repite mientras cada uno siga su rutina | El calendario de las rondas de los guardias |
+| Cuando cambia algo | Solo lo afectado | Una puerta que se cierra cambia las rutas que la cruzan; un muro que cae, la forma del lugar |
+| Cuando un bando aprende algo | La parte del contexto que ese bando puede usar | El grupo descubre un cuarto y suma sus salidas y sus pasos |
 
-### 5.3 Puntos: lugares con un papel
+### 5.4 Quién sabe qué
 
-Son casillas, o grupos de casillas, con un papel táctico, calculados al generar
-el escenario:
+El contexto se calcula sobre el lugar real, pero cada bando usa solo lo que
+conoce:
 
-- **paso angosto** (ya existe: `PasoTactico`, con su ancho, los espacios que
-  une y sus rodeos; la formación ya lo usa);
-- **puesto de guardia, lugar del jefe y lugar resguardado** (ya existen en el
-  análisis del generador);
-- **mirador o techo que domina:** una casilla alta que ve una zona (hoy se
-  calcula al vuelo, en el plan de emboscada);
-- **cobertura:** una casilla donde un muro o un objeto corta la vista desde una
-  dirección;
-- **espera:** un lugar donde esperar a que pase la vigilancia sin quedar a la
-  vista;
-- **salida y punto de retirada;**
-- **escondite:** fuera de los conos de siempre.
+- **Los defensores conocen su casa entera:** saben por dónde huir y dónde se
+  frena al que entra.
+- **El grupo usa lo que descubrió.** Un objeto que solo pasa por espacios
+  conocidos (un paso, una ruta) se le habilita cuando los conoce todos. Lo que
+  resume el lugar entero (un campo de distancias, qué puertas son críticas) se
+  le calcula aparte, sobre lo que conoce, cada vez que aprende algo.
 
-### 5.4 Relaciones: las sinergias
+Así se respeta que saber no es copiar, y explorar gana valor de juego:
+explorar revela el contexto.
 
-Lo que hace valioso al contexto es cómo se combinan los puntos. Cada relación
-une dos puntos y dice qué permiten juntos:
+### 5.5 Lo que puede contener
 
-| Relación | Ejemplo |
-|---|---|
-| **domina** | Desde el techo T se ve el paso angosto P y se le puede disparar |
-| **retiene** | En el paso P, de una casilla de ancho, una persona frena a varias |
-| **rodeo** | El paso P2 lleva al mismo lugar que P1 (ya existe como `rodeos`) |
-| **flanquea** | Mientras unos fijan al enemigo en P1, otros llegan por el rodeo P2 |
-| **cubre** | Desde el punto A se protege la salida S |
-| **embosca** | El punto de espera E está fuera de la vista y junto a un paso por donde el enemigo tiene que pasar |
-| **retirada** | Una cadena de puntos para retroceder ganando tiempo |
+Se buscó en el código qué calcula hoy la IA en el momento, una y otra vez, y
+qué preguntas responde mal porque le falta un dato. De ahí salen cuatro
+familias. Cada objeto dice qué cálculo de hoy reemplaza o qué permite.
 
-El ejemplo del usuario combina dos: un arquero en el techo T, que **domina** el
-paso P, mientras otro **retiene** a los enemigos en P. El que retiene tapona el
-paso, y el arquero tira sobre los que se amontonan.
+**Moverse**
 
-La escena de película («huyan, yo los detengo») también es una combinación: un
-paso que **retiene**, cerca de una salida que alguien **cubre**. El director
-dramático va a poder buscarla en el contexto, en vez de descubrirla analizando
-el mapa.
+| Objeto | Qué es | Qué reemplaza o permite |
+|---|---|---|
+| Pasos tipados | Cómo se pasa de cada casilla a sus vecinas, con tipo (recto, diagonal, escalón, puerta; más adelante, trepar, saltar, nadar), costo y requisito | Las reglas de paso repartidas en varias funciones, y el error de la puerta (1.4) |
+| Red de lugares | Los espacios, sus conexiones y lo que cuesta cruzar cada uno de una conexión a otra | Rutas largas sin recorrer todo el mapa, y búsquedas finas solo en el corredor |
+| Umbrales | Para cada conexión, las casillas por donde se entra a un espacio desde el otro | Hoy la exploración los recalcula en cada decisión; también sirven para armar el conocimiento del grupo |
+| Campos de distancia | Para cada destino fijo (las salidas, la entrada, el lugar de lo que se busca), la distancia desde cada casilla | El siguiente paso hacia la salida más cercana, con 8 consultas. Hoy, para huir, se recorre y se copia un mapa de rutas entero; y para medir si el sigilo avanza se hace una búsqueda nueva en cada pulso |
 
-La IA no descubre estas combinaciones en cada pulso: las consulta. Un
-comportamiento «retener el paso» busca pasos que retienen y que cubren una
-salida; uno «tirar desde arriba» busca puntos que dominan el lugar donde está
-el enemigo. El análisis se hace una vez, al generar, y está acotado: hay un
-máximo de puntos y de relaciones por espacio, para que en una ciudad grande no
-se dispare el costo.
+**El lugar como fortaleza**
 
-Qué clases de puntos y de relaciones hacen falta se va a descubrir jugando. La
-estructura permite sumar una clase nueva sin tocar el resto. La etapa 5 trae
-las primeras, que reemplazan lo que hoy se calcula al vuelo (el mirador, los
-pasos); las demás se agregan cuando el juego las pida.
+| Objeto | Qué es | Qué reemplaza o permite |
+|---|---|---|
+| Pasos angostos con sus lados | El paso que ya existe, más cuál es su lado de adentro (hacia lo que se defiende) y cuál el de afuera, y las casillas pegadas a cada lado | El generador ya calcula el lado de adentro para poner centinelas, pero no lo guarda |
+| Rutas de huida | Desde cada lugar, y desde cada lado de cada paso, las rutas hasta las salidas, con los pasos que cruzan | El ejemplo del usuario: quien sostiene un paso sabe por dónde irse |
+| Pasos críticos | Las conexiones que, si se cortan, dejan aislada una parte del lugar | «Si cerramos esta puerta, no llegan al tesoro»; «si nos cortan este puente, quedamos encerrados» |
+| Callejones sin salida | Lugares con una sola salida | Huir hacia uno es una trampa; acorralar ahí al rival, una oportunidad |
+| Cadena de repliegue | Desde cada paso, el siguiente paso defendible hacia adentro | Retiradas ordenadas, y su contrario: perseguir para que el rival no se reagrupe (uno de los giros de Platea) |
 
-### 5.5 Cuándo se actualiza
+Hoy la formación prueba uno por uno todos los pasos angostos del escenario
+para ver si le conviene formar contra alguno. Con la red de lugares, prueba
+solo los que tiene cerca.
 
-El contexto se calcula al generar el escenario. Si la estructura cambia a mitad
-del encuentro (hoy, con los comandos que cambian el terreno), se recalcula. Las
-puertas no son estructura: un paso por una puerta guarda la puerta como
-condición, y su estado se mira en el momento.
+**Ver y ser visto**
+
+| Objeto | Qué es | Qué reemplaza o permite |
+|---|---|---|
+| Cobertura por dirección | Para cada casilla donde se puede estar y cada una de las 8 direcciones: hasta dónde se ve y si hay una pared o un obstáculo de ese lado | Esconderse del cono según hacia dónde mira el guardia, esperar detrás de una esquina y, más adelante, cubrirse de disparos. Es chico: 8 números por casilla |
+| Miradores | Casillas con mucha vista y lugar para varios alrededor | Hoy el plan de emboscada revisa una por una todas las casillas a las que llega. Con candidatos ya marcados, elige entre pocos, según el objetivo y los guardias |
+| Altura | Cuánto más alta está una casilla que lo que ve | Para el combate a distancia, más adelante |
+
+**El tiempo de los guardias**
+
+Es lo que el usuario más valora de la IA: pasar justo por el borde del cono de
+un guardia que se mueve.
+
+| Objeto | Qué es | Qué reemplaza o permite |
+|---|---|---|
+| Calendario de vigilancia | La ronda de cada guardia ya es un ciclo fijo de pasos. Al empezar el combate se calcula su cono en cada paso del ciclo y, para cada casilla, quién la mira y en qué momentos | Hoy, en cada pulso, se simula a los guardias hacia adelante y se recalculan sus conos |
+| Ventanas de paso | Para cada paso o conexión, los momentos del ciclo en que se lo puede cruzar sin ser visto, contando lo que se tarda en cruzarlo y las puertas que algún guardia oiría | Saber de entrada si hay paso oculto, y cuándo |
+| Escondites | Casillas que ninguna ronda mira nunca | Hoy se recalculan en cada pulso |
+
+Las ventanas apuntan a la falla que vio el usuario: «a veces esperan mucho rato
+y fallan». Hoy, cuando el grupo no avanza, espera una vuelta entera de la ronda
+más larga (o al menos 30 pulsos, si hay un guardia sin disciplina) antes de
+concluir que no hay paso oculto. Además, su búsqueda mira solo 16 pulsos hacia
+adelante; más allá, solo evita lo que se vigila siempre, y eso puede hacerle
+contar con una ventana demasiado corta para cruzar. Es una hipótesis: se
+comprueba midiendo, antes de cambiar nada.
+
+**Relaciones y relato**
+
+Las citas entre objetos permiten combinaciones como la del arquero en el techo
+que cubre a quien sostiene un paso, o la escena de «huyan, yo los detengo» (un
+paso que una persona puede sostener, con una ruta de huida para los demás). No
+se desarrollan ahora: la estructura las admite y se suman cuando el juego las
+pida. Lo mismo vale para lo que pueda necesitar el director dramático.
+
+### 5.6 Lo que no conviene precalcular
+
+- **Todo lo que se ve desde cada casilla.** Ver ya es barato (2 ms por pulso en
+  el palacio), y guardarlo ocuparía mucha memoria sin acelerar nada que
+  importe.
+- **La distancia entre todas las casillas.** Serían 45.000 por 45.000 números.
+  Alcanza con la jerarquía: lugares para lo lejano, casillas para lo cercano.
+- **El peligro y las rutas de cada ficha.** Dependen de dónde está cada uno en
+  ese pulso: van en la pizarra (sección 7), no en el contexto.
+
+### 5.7 Cómo se elige qué entra
+
+Un objeto entra al contexto si cumple al menos una de estas condiciones:
+
+1. reemplaza un cálculo que la medición muestra caro o repetido;
+2. responde una pregunta que la IA hoy responde mal o tarde, como las ventanas;
+3. lo necesita una mecánica nueva, como la cobertura para disparar.
+
+Además, entra con su costo medido (tiempo al generar y memoria), con un máximo
+por lugar para que una ciudad grande no lo dispare, y con al menos un
+consumidor. Lo que nadie consulta no se calcula.
 
 ## 6. Las mentes: saber sin copiar
 
@@ -353,7 +401,9 @@ mueve (trepar, saltar) o su relación si usa una línea de tiro (disparar).
 **Se conserva:** el juego entero (reglas, tiradas, comportamientos, planes,
 temple, vigilancia, generador y contenido); los planes y los comportamientos
 como conceptos; el análisis del generador (pasos tácticos, puestos, roles), que
-pasa a ser parte del contexto; el determinismo y las semillas.
+pasa a ser parte del contexto junto con lo que hoy calcula y no guarda (el
+lado de adentro de cada acceso, las distancias); el determinismo y las
+semillas.
 
 **Cambia:** cómo se consulta el mundo (índice por casilla), cómo se consulta el
 conocimiento (perspectiva en vez de copia), dónde vive el cálculo compartido
@@ -378,7 +428,7 @@ rama vieja queda intacta para comparar.
 | 2. Mentes | Perspectivas en vez de copias; memoria densa | Idénticos | 45 ms o menos |
 | 3. Pizarra | Cada cálculo, una vez por bando y pulso; la app dibuja de la pizarra | Idénticos | 25 ms o menos; dibujo del peligro, 5 ms o menos |
 | 4. Reglas | El pulso en fases y piezas por acción | Idénticos | Sin pérdida |
-| 5. Contexto táctico | Corrección de la puerta, lugares para rutas largas, búsquedas acotadas, puntos y relaciones | Cambian a propósito | 10 ms o menos |
+| 5. Contexto táctico | Primero, la corrección de la puerta. Después, el contexto por familias: moverse, el tiempo de los guardias y el lugar como fortaleza, en el orden que indique la medición | Cambian a propósito | 10 ms o menos |
 | 6. Limpieza | Retirar lo que quedó sin uso, ordenar módulos y actualizar contratos | Idénticos a la 5 | — |
 
 ## 12. Verificación

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Propuesta; pendiente de revisión externa y del visto bueno del usuario |
-| Versión | 0.1 |
+| Versión | 0.2 |
 | Fecha | 2026-12-16 |
 | Diseño | [Combate en capas](../../diseno/combate-refactor-en-capas.md) |
 | Modifica | [Contrato 12](./12-base-espacial-y-planes-encuentros.md) (consultas espaciales y conocimiento), [Contrato 13](./13-combate-comportamientos-peligro-y-temple.md) (mapa de peligro y evaluador) y [Contrato 15](./15-generacion-de-escenarios-por-tipo.md), 4.6 (el análisis pasa a alimentar el contexto) |
@@ -28,8 +28,10 @@ PLAN-2026-084, que se escribe después de aprobar este contrato.
   `ContextoNavegacion` (capa 4);
 - la pizarra del pulso, compartida con la app (capa 5);
 - el pulso por fases y las piezas por acción (capa 2);
-- los lugares, puntos y relaciones tácticas, y la corrección de la puerta
-  (capa 3, etapa 5);
+- el contexto táctico como objetos que se citan entre sí (red de lugares,
+  umbrales, campos de distancia, pasos angostos con sus lados y rutas de
+  huida, calendario de vigilancia) y la corrección de la puerta (capa 3,
+  etapa 5);
 - las herramientas de verificación: perfil, huellas, equivalencia y
   escenarios de capacidad.
 
@@ -191,8 +193,10 @@ encuentros/
   contexto/
     mod.rs           ContextoTactico
     pasos.rs         GrafoPasos, Paso, ClasePaso
-    lugares.rs       grafo de espacios (etapa 5)
-    puntos.rs        PuntoTactico, RelacionTactica (etapa 5; absorbe notas.rs)
+    lugares.rs       Lugares, Umbrales (etapa 5)
+    distancias.rs    CampoDistancias, Salida (etapa 5)
+    fortaleza.rs     PasoAngosto, LadoDePaso, RutaDeHuida (etapa 5; absorbe notas.rs)
+    rondas.rs        CalendarioVigilancia (etapa 5)
   mentes/
     mod.rs           Bando, ClaseMente, Mentes
     memoria.rs       MemoriaDensa
@@ -666,6 +670,9 @@ Las fichas conocidas (`Perspectiva::conocidas`) no se guardan: cuestan una
 consulta de observabilidad por ficha y se calculan al pedir la perspectiva.
 
 La pizarra nace en la etapa 2 con la entrada `vistas` y suma el resto en la 3.
+En la etapa 5 se suman las entradas del contexto que dependen del bando: los
+campos de distancia y los pasos críticos del grupo y las ventanas de paso
+(4.6.2).
 
 #### 4.4.2 API y préstamos
 
@@ -797,50 +804,86 @@ Reglas de la división:
   la suba en una fase que no escribe lo que lee una entrada se valida con
   `verificar_pizarra` (4.8).
 
-### 4.6 Capa 3 completa (etapa 5): lugares, puntos y relaciones
+### 4.6 Capa 3 completa (etapa 5): el contexto como objetos que se citan
 
-#### 4.6.1 Contexto táctico
+#### 4.6.1 Modelo
+
+El contexto guarda **hechos, no órdenes** (diseño, 5.1). Cada clase de objeto
+tiene su tipo de id (un índice en su vector), y los objetos se citan por id.
+Seguir una cita es O(1), y nada se busca recorriendo el mapa.
 
 ```rust
-pub(crate) struct ContextoTactico {
-    /// `Revisiones::estructura` con la que se calculó.
-    revision: u64,
-    pub lugares: Lugares,
-    pub puntos: Vec<PuntoTactico>,
-    pub relaciones: Vec<RelacionTactica>,
-    /// Puntos por espacio, para buscar sin recorrer todos.
-    por_espacio: Vec<Vec<IdPunto>>,
-}
+/// Conjunto de espacios (hoy hay como mucho 128; con `Bits` no hay techo).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct ConjuntoEspacios(Bits);
 
-impl ContextoTactico {
-    /// En la generación, después del análisis, y tras cada cambio de
-    /// estructura. O(casillas · k).
-    pub fn calcular(mundo: MundoReal, grafo: &GrafoPasos, analisis: &Analisis) -> Self;
-    pub fn puntos_en(&self, espacio: IdEspacio) -> impl Iterator<Item = &PuntoTactico>;
-    pub fn relaciones_desde(
-        &self,
-        punto: IdPunto,
-        clase: ClaseRelacion,
-    ) -> impl Iterator<Item = &RelacionTactica>;
+/// Todo lo que se sabe del lugar antes de necesitarlo.
+pub(crate) struct ContextoTactico {
+    /// `Revisiones::estructura` con la que se calculó la parte geométrica.
+    revision_estructura: u64,
+    /// Revisión de las rutinas de los guardias con la que se calculó el calendario.
+    revision_rondas: u64,
+    // Al generar (geometría).
+    pub lugares: Lugares,
+    /// Uno por conexión, en el orden de `contexto.conexiones`.
+    pub umbrales: Vec<Umbrales>,
+    pub salidas: Vec<Salida>,
+    /// Uno por destino fijo (`Destino`), sobre el lugar real.
+    pub campos: Vec<CampoDistancias>,
+    pub pasos: Vec<PasoAngosto>,
+    pub rutas: Vec<RutaDeHuida>,
+    // Al empezar el combate (rutinas).
+    pub calendario: CalendarioVigilancia,
 }
 ```
 
-#### 4.6.2 Lugares
+Cada objeto que un bando puede conocer o no declara los espacios que hace
+falta haber descubierto para usarlo (`requiere: ConjuntoEspacios`).
+
+#### 4.6.2 Cuándo se calcula y quién lo usa
+
+| Parte | Se calcula | Se invalida con |
+|---|---|---|
+| Geometría: `lugares`, `umbrales`, `salidas`, `campos`, `pasos`, `rutas` | En `armar`, después del análisis | `Revisiones::estructura` |
+| `calendario` | Al empezar el combate, con las rutinas de `apostar` (`vigilancia.rs:346`) | Un cambio de rutina, y las puertas (los conos dependen de la línea de vista) |
+| Condiciones vivas (puertas en un paso o en una ruta) | Nunca: se miran en cada consulta | — |
+
+Reglas de conocimiento (diseño, 5.4):
+
+- `ClaseMente::Lugar*` y `Real` usan todo el contexto: los defensores conocen
+  su casa.
+- `ClaseMente::Grupo` usa un objeto solo si `requiere` está incluido en sus
+  espacios descubiertos (`Perspectiva::conoce_espacios(&ConjuntoEspacios)`).
+- Lo que resume el lugar entero (un campo de distancias, los pasos críticos)
+  no se puede filtrar así. Para el grupo se calcula sobre su perspectiva y vive
+  en la pizarra, con `conocimiento` en la clave.
+- Las ventanas de paso dependen de qué guardias conoce el grupo (hoy,
+  `prever_vigilancia` usa solo los que `ficha_observable`). Por eso se derivan
+  del calendario en la pizarra, con ese conjunto en `Clave::extra`.
+
+#### 4.6.3 Primeros objetos
+
+Cada objeto indica qué cálculo de hoy reemplaza. Las firmas son de referencia.
+
+**Moverse**
 
 ```rust
-/// El grafo de espacios: para rutas largas y para acotar las búsquedas por
-/// casillas.
+/// La red de espacios: rutas largas y búsquedas acotadas.
 pub(crate) struct Lugares {
-    /// Por espacio, sus conexiones, en el orden de `contexto.conexiones`.
+    /// Por espacio: sus conexiones, en el orden de `contexto.conexiones`.
     conexiones: Vec<Vec<u16>>,
-    /// Costo de cruzar cada espacio de una conexión a otra, medido sobre el
-    /// grafo de pasos.
+    /// Por espacio: lo que cuesta cruzarlo de una conexión a otra, medido con
+    /// el grafo de pasos.
     cruces: Vec<Vec<(u16, u16, u32)>>,
+    /// Espacios con una sola conexión: callejones sin salida.
+    callejones: ConjuntoEspacios,
+    /// Conexiones que, si se cortan, aíslan una parte (puentes del grafo,
+    /// algoritmo de Tarjan).
+    criticas: Bits,
 }
 
 impl Lugares {
-    /// Ruta de espacios, con las conexiones que usa. Determinista: desempata
-    /// por id de conexión.
+    /// Ruta de espacios. Determinista: desempata por id de conexión.
     pub fn ruta(
         &self,
         desde: IdEspacio,
@@ -851,73 +894,152 @@ impl Lugares {
     /// se hace solo ahí.
     pub fn corredor(&self, ruta: &[u16], margen: u16) -> Bits;
 }
+
+/// Por dónde se entra a cada espacio de una conexión. Reemplaza el cálculo de
+/// `frontera` (`comportamientos.rs:466`), que hoy se repite en cada decisión de
+/// exploración, y da los umbrales del conocimiento del grupo (2.2).
+pub(crate) struct Umbrales {
+    pub conexion: IdConexion,
+    /// Casillas con suelo del espacio `desde` en el recorrido o vecinas a él.
+    /// Las que dependen de una puerta en una esquina guardan esa condición,
+    /// como `ClasePaso::Diagonal`.
+    pub del_desde: Vec<Posicion>,
+    pub del_hasta: Vec<Posicion>,
+}
+
+pub(crate) enum Destino {
+    Salidas,
+    Entrada,
+    Resguardo,
+}
+
+/// Distancia en pasos desde cada casilla hasta un destino fijo, sobre el
+/// lugar real (es de los defensores; la del grupo va en la pizarra).
+pub(crate) struct CampoDistancias {
+    pub hacia: Destino,
+    /// `u16::MAX` si no llega.
+    distancias: Vec<u16>,
+}
+
+impl CampoDistancias {
+    pub fn distancia(&self, c: Casilla) -> Option<u16>;
+    /// La vecina que más acerca, desempatando por `Posicion`.
+    pub fn siguiente(&self, grafo: &GrafoPasos, t: &impl Terreno, p: Posicion) -> Option<Posicion>;
+}
 ```
 
-Las búsquedas acotadas (rutas al corredor, peligro al radio de llegada de los
-rivales en `n` pulsos) cambian resultados: son de la etapa 5 y se aceptan con
-los escenarios de capacidad, no con huellas.
+Reemplazos de los campos:
 
-#### 4.6.3 Puntos y relaciones
+- la huida de los defensores (`combate.rs:1603-1625`), que hoy clona un mapa
+  de rutas y lo recorre entero buscando el borde;
+- la medida de avance del sigilo (`pasos_a`, `planes/sigilo.rs:132`), que hoy
+  hace una búsqueda nueva en cada pulso. En este caso va en la pizarra, porque
+  usa lo que el grupo conoce;
+- las distancias del análisis (`distancias_desde_la_entrada`,
+  `generacion/analisis.rs:171`).
+
+**El lugar como fortaleza**
 
 ```rust
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct IdPunto(pub u16);
-
-pub(crate) struct PuntoTactico {
-    pub id: IdPunto,
-    pub clase: ClasePunto,
-    /// En el orden de `Posicion`.
+/// Hoy `PasoTactico` (`notas.rs:8`), más lo que el análisis ya calcula y no
+/// guarda (`Acceso::adentro`, `generacion/analisis.rs:93`).
+pub(crate) struct PasoAngosto {
+    pub id: IdPaso,
     pub casillas: Vec<Posicion>,
-    pub espacio: Option<IdEspacio>,
+    pub ancho: u8,
+    pub une: (IdEspacio, IdEspacio),
+    pub rodeos: Vec<IdPaso>,
+    /// `[adentro, afuera]`, respecto del lugar de lo que se busca.
+    pub lados: [LadoDePaso; 2],
+    /// Cortarlo aísla una parte del lugar.
+    pub critico: bool,
+    pub requiere: ConjuntoEspacios,
 }
 
-pub(crate) enum ClasePunto {
-    /// Hoy, `PasoTactico` (`notas.rs:8`).
-    PasoAngosto { ancho: u8, une: (IdEspacio, IdEspacio) },
-    /// Hoy, en `Analisis` (`generacion/analisis.rs:68`).
-    Puesto(ClaseRol),
-    LugarJefe,
-    Resguardo,
-    /// Hoy se calcula al vuelo en `mirador` (`planes/emboscar.rs:190`).
-    Mirador { altura: u16 },
-    Cobertura { contra: Rumbo },
-    Espera,
-    Salida,
-    Escondite,
+pub(crate) struct LadoDePaso {
+    pub espacio: IdEspacio,
+    /// Casillas pegadas al paso, de este lado.
+    pub frente: Vec<Posicion>,
+    /// Rutas de huida desde este lado, de la más corta a la más larga.
+    pub huidas: Vec<IdRuta>,
+    /// El siguiente paso angosto de este lado, hacia adentro: el repliegue.
+    pub repliegue: Option<IdPaso>,
 }
 
-pub(crate) struct RelacionTactica {
-    pub desde: IdPunto,
-    pub hacia: IdPunto,
-    pub clase: ClaseRelacion,
-    /// Condiciones que dependen del estado (por ejemplo, puertas en la línea
-    /// de vista): se miran en vivo, nunca se dan por cumplidas al calcular.
-    pub condiciones: Vec<IdElementoLocal>,
+pub(crate) struct RutaDeHuida {
+    pub id: IdRuta,
+    pub desde: IdEspacio,
+    pub hasta: IdSalida,
+    /// En orden.
+    pub conexiones: Vec<IdConexion>,
+    /// Los pasos angostos que cruza.
+    pub pasos: Vec<IdPaso>,
+    pub largo: u32,
+    pub requiere: ConjuntoEspacios,
 }
 
-pub(crate) enum ClaseRelacion {
-    Rodeo,
-    Domina,
-    Retiene,
-    Flanquea,
-    Cubre,
-    Embosca,
-    Retirada,
+pub(crate) struct Salida {
+    pub id: IdSalida,
+    /// Casillas del borde o de la conexión de salida.
+    pub casillas: Vec<Posicion>,
+    pub espacio: IdEspacio,
 }
 ```
 
-- **Cotas:** como mucho `MAX_PUNTOS_POR_CLASE` puntos por espacio y clase, y
-  `MAX_RELACIONES` por punto. Los valores se fijan en el plan, midiendo en los
-  escenarios pesados.
-- **Orden determinista:** por clase y por la primera casilla, en el orden de
-  `Posicion`.
-- **Conocimiento:** el grupo solo usa los puntos que conoce:
-  `Perspectiva::conoce_punto(id)` exige que sus casillas estén en espacios
-  descubiertos.
-- **Primeras clases:** los pasos angostos, los puestos, el lugar del jefe y el
-  resguardo, que ya existen, y el mirador, que hoy se calcula al vuelo. Las
-  demás clases y relaciones se suman cuando las pida el juego, sin tocar el
-  resto.
+La formación (`postura/formacion.rs:375`) hoy prueba todos los
+`contexto.pasos` del escenario (`combate.rs:1083-1087`). Con `Lugares`, prueba
+solo los pasos de los espacios cercanos. Eso cambia resultados: va en la etapa
+5.
+
+**El tiempo de los guardias**
+
+```rust
+/// Los conos de las rutinas, calculados una vez. La rutina ya es un ciclo fijo
+/// (`Vigia::rutina`, `vigilancia.rs:76`).
+pub(crate) struct CalendarioVigilancia {
+    /// Por guardia: el cono en cada paso de su rutina, filtrado como en
+    /// `prever_vigilancia` (privado o desconfía).
+    conos: BTreeMap<IdFicha, Vec<Vec<Casilla>>>,
+    /// Por casilla: (guardia, paso) que la miran.
+    por_casilla: Csr<(u8, u16)>,
+}
+
+/// Cuándo se puede cruzar un paso sin ser visto (vive en la pizarra: depende
+/// de qué guardias conoce el grupo).
+pub(crate) struct VentanaDePaso {
+    pub conexion: IdConexion,
+    /// Mínimo común múltiplo de las rondas que lo miran, hasta `MAX_CICLO`.
+    pub ciclo: u16,
+    /// Momentos del ciclo en que se puede empezar a cruzarlo sin ser visto ni
+    /// oído, contando lo que se tarda en cruzarlo.
+    pub libres: Bits,
+    pub vigilantes: Vec<IdFicha>,
+    /// Si el ciclo se cortó en `MAX_CICLO`.
+    pub aproximada: bool,
+}
+```
+
+- `prever_vigilancia` (`vigilancia.rs:867`) deja de simular a los guardias
+  que siguen su rutina: lee el calendario desde su paso actual. A los que
+  están desviados los sigue simulando como hoy, hasta que vuelven a su
+  rutina. Con los mismos conos, el resultado es idéntico.
+- Los escondites (casillas que ninguna rutina mira nunca) y
+  `vigilancia_alguna_vez` salen del calendario, sin simular.
+- Las ventanas responden de entrada lo que hoy averigua `plazo_de_espera`
+  (`planes/sigilo.rs:171`) esperando una vuelta entera (o al menos
+  `ESPERA_INDISCIPLINA` pulsos): si hay paso oculto, y cuándo. Su uso en
+  las decisiones cambia resultados y es de la etapa 5. Antes se mide la
+  hipótesis del diseño (5.5) con el diagnóstico de esperas (4.8).
+
+**Más adelante, con sus mecánicas**
+
+- **Cobertura por dirección:** `[u8; 8]` por casilla donde se puede estar
+  (hasta dónde se ve y si hay pared en cada dirección). Va con el disparo a
+  distancia o cuando el sigilo la necesite.
+- **Miradores:** candidatos con vista y lugar para varios. Reemplaza el
+  recorrido de todas las casillas de `mirador` (`planes/emboscar.rs:190`).
+- **Altura**, relaciones entre objetos (domina, cubre) y lo que pida el
+  director: como citas nuevas, siguiendo 4.6.7.
 
 #### 4.6.4 Corrección de la puerta
 
@@ -932,6 +1054,35 @@ impl ClasePaso {
     pub fn pulsos(&self, puerta_cerrada: bool) -> u32;
 }
 ```
+
+#### 4.6.5 Cotas y costo
+
+- Rutas de huida: como mucho `MAX_HUIDAS` por espacio y por lado de paso, las
+  más cortas que no comparten la primera conexión.
+- Campos: uno por `Destino` fijo. Los campos por espacio o hacia destinos que
+  se mueven se piden a la pizarra cuando hacen falta.
+- Ventanas: ciclo de `MAX_CICLO` momentos como mucho.
+- Al generar, todo el contexto del escenario más grande se calcula en 100 ms o
+  menos y ocupa 4 MB o menos. Las constantes se fijan en el plan, midiendo.
+
+#### 4.6.6 Lo que no se precalcula
+
+- La vista completa de cada casilla: ver ya cuesta unos 2 ms por pulso en el
+  palacio (2.1), y guardarla ocuparía mucha memoria.
+- Las distancias entre todas las casillas: alcanza con `Lugares` y las
+  búsquedas acotadas.
+- El peligro y las rutas de cada ficha: dependen del pulso; son de la pizarra.
+
+#### 4.6.7 Cómo se suma una clase nueva
+
+1. Un tipo de id y un vector en `ContextoTactico`, con orden determinista.
+2. El momento en que se calcula y la revisión que lo invalida (4.6.2).
+3. `requiere`, o, si resume el lugar entero, su versión del grupo en la
+   pizarra.
+4. Las condiciones vivas (puertas), que se miran en cada consulta y nunca se
+   dan por cumplidas al calcular.
+5. Su cota (4.6.5) y su costo medido al generar.
+6. Al menos un consumidor. Lo que nadie consulta no se calcula.
 
 ### 4.7 App y terminal
 
@@ -961,6 +1112,11 @@ Son de la etapa 0, salvo que se indique otra cosa.
   generación, la mediana, el percentil 90 y el máximo del pulso y, con
   `perfil`, el desglose por fase. Usa la gente real de la misión
   (`partida_con_semilla`, `ataque.rs:1297`).
+- **Diagnóstico de esperas.** En los escenarios de sigilo, por cada espera del
+  grupo: cuántos pulsos duró y cómo terminó (con paso o sin paso oculto). En
+  la etapa 5, con el calendario, suma si en el ciclo de las rondas había una
+  ventana suficiente para cruzar. Sirve para confirmar o descartar la hipótesis
+  del diseño (5.5) antes de cambiar las decisiones.
 - **`huella_pulso(&Encuentro) -> u64`.** FNV-1a de 64 bits (base
   `0xcbf29ce484222325`, primo `0x100000001b3`) sobre, en este orden:
   - `pulso`, en little-endian;
@@ -1020,8 +1176,8 @@ escenarios](../../diseno/encuentros-generacion-de-escenarios.md)).
 9. **Derivados fuera de la identidad.** `Derivados` no participa del
    `PartialEq` ni del `Debug` del encuentro.
 10. **La app no calcula.** Lo que dibuja sale de la pizarra.
-11. **Contexto acotado.** Se respetan las cotas de 4.6.3, y el análisis es
-    O(casillas · k).
+11. **Contexto acotado.** Se respetan las cotas y el costo de 4.6.5, y toda
+    clase de objeto cumple 4.6.7.
 12. **Sin préstamos anidados.** La pizarra nunca calcula con su `RefCell`
     prestada.
 
@@ -1091,6 +1247,7 @@ Los escenarios y las métricas se fijan en el plan, antes de empezar la etapa
 - retirada cumplida;
 - pulsos hasta el objetivo;
 - pulsos sin progreso;
+- pulsos esperando una oportunidad, y esperas que terminan sin paso oculto;
 - veces que el grupo queda a la vista.
 
 La línea de comparación es la etapa 4. Las tolerancias son las de la sección
@@ -1125,7 +1282,7 @@ ser cierto para cerrar cada etapa:
 | 2 | Etapa 1 | `Perspectiva` y `MemoriaDensa`; `escena_conocida_por` y `ContextoNavegacion` retirados; equivalencia de la perspectiva; huellas idénticas; presupuesto 2 |
 | 3 | Etapa 2 | Pizarra completa; `Mapas` y las construcciones repetidas retirados; la app lee de la pizarra; huellas idénticas con y sin `verificar_pizarra`; presupuesto 3; prueba jugable |
 | 4 | Etapa 3 | Pulso por fases y piezas por acción; huellas idénticas; presupuesto 4 |
-| 5 | Etapa 4 y tolerancias confirmadas | Primero la puerta; después lugares y búsquedas acotadas; después puntos y relaciones. Escenarios de capacidad dentro de tolerancia; presupuesto 5; prueba jugable |
+| 5 | Etapa 4 y tolerancias confirmadas | Primero la puerta; después, el contexto por familias (moverse, el tiempo de los guardias y el lugar como fortaleza), en el orden que indique la medición. Escenarios de capacidad dentro de tolerancia; presupuesto 5; prueba jugable |
 | 6 | Etapa 5 | Limpieza; contratos 12, 13 y 15 actualizados; referencia de huellas y pruebas temporales borradas |
 
 ## 10. Riesgos
@@ -1139,6 +1296,7 @@ ser cierto para cerrar cada etapa:
 | Un préstamo anidado de la `RefCell` causa un pánico | Invariante 12 |
 | Memoria: índice de unos 0,5 MB por encuentro y grafos de alrededor de 1 MB por mente | Aceptable con los límites actuales; se mide en la etapa 3 |
 | `RefCell` hace que `Encuentro` no sea `Sync` | No hay hilos (2.6). Si hicieran falta, `OnceLock` o `Mutex` |
+| El contexto crece con objetos que nadie usa | Toda clase nueva cumple 4.6.7: consumidor, cota y costo medido |
 | Se sigue cambiando el combate en la rama vieja y se generan conflictos | Mientras dure la migración, lo nuevo del combate se implementa sobre esta rama |
 
 ## 11. Puntos de extensión
@@ -1149,11 +1307,13 @@ ser cierto para cerrar cada etapa:
   en `reglas/`.
 - **Disparo.** `reglas/disparar.rs`; en la pizarra, una `AmenazaDistancia` por
   bando (desde qué casillas puede tirar un rival y en cuántos pulsos llega a
-  ellas); relaciones `Domina` y `Cubre`.
+  ellas); en el contexto, la cobertura por dirección y la altura (4.6.3).
 - **Facciones.** `Bando` gana variantes o ids, y `ClaseMente`, una clase por
   facción. La pizarra ya está ordenada por bando.
 - **Visión por personaje.** Una `MemoriaDensa` por ficha sobre la de su bando
   y `ClaseMente::Personal(IdFicha)`.
+- **Clases nuevas de contexto.** Relaciones entre objetos (domina, cubre),
+  puntos de reagrupamiento y lo que pida el juego, siguiendo 4.6.7.
 - **Director dramático.** Lee el `ContextoTactico` y la pizarra, y actúa a
   través de planes y comportamientos, nunca escribiendo el mundo directamente.
 - **Ciudades grandes.** Los índices ya usan `u16` y `u32`; subir los límites de
