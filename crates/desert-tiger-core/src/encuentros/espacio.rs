@@ -1,5 +1,6 @@
 //! Geometría, ocupación y navegación del escenario local.
 use super::*;
+use mundo::terreno::{self, Terreno};
 #[cfg(test)]
 thread_local! {pub(super) static BUSQUEDAS_PRUEBA: std::cell::Cell<usize> = const {std::cell::Cell::new(0)};}
 
@@ -154,18 +155,61 @@ impl Encuentro {
     }
 
     pub(super) fn suelo(&self, p: Posicion) -> bool {
-        p.z > 0
-            && matches!(
-                self.terreno(Posicion { z: p.z - 1, ..p }),
-                Some(Celda::Suelo | Celda::Muro | Celda::Solido(_))
-            )
-            // Con agua hasta la cintura se camina; si tapa la cabeza, no.
-            && matches!(self.terreno(p), Some(Celda::Aire | Celda::Agua(_)))
-            && self.terreno(Posicion { z: p.z + 1, ..p }) == Some(Celda::Aire)
+        terreno::suelo(self, p)
     }
 
     pub(super) fn puerta_cerrada_en(&self, p: Posicion) -> Option<IdElementoLocal> {
         crate::perfil::contar("puerta_cerrada_en");
+        let indice = self.indice_mundo();
+        let Some(c) = indice.dims.casilla(p) else {
+            return self.puerta_cerrada_en_por_lista(p);
+        };
+        indice.puertas(c).iter().find_map(|&i| {
+            let e = &self.elementos[usize::from(i)];
+            matches!(
+                e.clase,
+                ClaseElemento::PuertaManual {
+                    estado: EstadoPuerta::Cerrada,
+                    ..
+                }
+            )
+            .then_some(e.id)
+        })
+    }
+
+    /// Equivalencia del índice (contrato 16, 4.8; temporal, etapa 1): en
+    /// todas las casillas, el índice responde lo mismo que las listas.
+    pub fn verificar_indice(&self) -> Result<(), String> {
+        let indice = self.indice_mundo();
+        for (p, _) in self.voxeles() {
+            let c = indice.dims.casilla(p).ok_or("casilla fuera del índice")?;
+            if self.espacio_en(p) != self.espacio_en_por_lista(p) {
+                return Err(format!("espacio_en en {p:?}"));
+            }
+            if self.obstaculo_en(p) != self.obstaculo_en_por_lista(p) {
+                return Err(format!("obstaculo_en en {p:?}"));
+            }
+            if self.puerta_cerrada_en(p) != self.puerta_cerrada_en_por_lista(p) {
+                return Err(format!("puerta_cerrada_en en {p:?}"));
+            }
+            let por_lista: Vec<(u16, u16)> = self
+                .contexto
+                .conexiones
+                .iter()
+                .enumerate()
+                .filter_map(|(i, con)| {
+                    let k = con.recorrido.iter().position(|q| *q == p)?;
+                    Some((i as u16, k as u16))
+                })
+                .collect();
+            if indice.conexiones(c) != por_lista.as_slice() {
+                return Err(format!("conexiones en {p:?}"));
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn puerta_cerrada_en_por_lista(&self, p: Posicion) -> Option<IdElementoLocal> {
         self.elementos.iter().find_map(|e| match e.clase {
             ClaseElemento::PuertaManual {
                 estado: EstadoPuerta::Cerrada,
@@ -183,6 +227,16 @@ impl Encuentro {
 
     pub(super) fn obstaculo_en(&self, p: Posicion) -> Option<IdElementoLocal> {
         crate::perfil::contar("obstaculo_en");
+        let indice = self.indice_mundo();
+        match indice.dims.casilla(p) {
+            Some(c) => indice
+                .obstaculo(c)
+                .map(|i| self.elementos[usize::from(i)].id),
+            None => self.obstaculo_en_por_lista(p),
+        }
+    }
+
+    pub(super) fn obstaculo_en_por_lista(&self, p: Posicion) -> Option<IdElementoLocal> {
         self.elementos
             .iter()
             .find(|e| {
@@ -196,29 +250,11 @@ impl Encuentro {
     }
 
     pub(super) fn obstaculo_en_perfil(&self, p: Posicion) -> Option<IdElementoLocal> {
-        self.obstaculo_en(p).or_else(|| {
-            self.obstaculo_en(Posicion {
-                z: p.z.saturating_add(1),
-                ..p
-            })
-        })
+        terreno::obstaculo_en_perfil(self, p)
     }
 
     pub(super) fn contacto(&self, a: Posicion, b: Posicion) -> bool {
-        if a.z != b.z || distancia(a, b) != 1 {
-            return false;
-        }
-        if a.x != b.x && a.y != b.y {
-            [Posicion { y: b.y, ..a }, Posicion { x: b.x, ..a }]
-                .into_iter()
-                .all(|p| {
-                    self.suelo(p)
-                        && self.obstaculo_en_perfil(p).is_none()
-                        && self.puerta_cerrada_en(p).is_none()
-                })
-        } else {
-            true
-        }
+        terreno::contacto(self, a, b)
     }
 
     pub fn contacto_hostil(&self) -> bool {
@@ -231,87 +267,25 @@ impl Encuentro {
     }
 
     pub(super) fn transicion_vertical(&self, a: Posicion, b: Posicion) -> bool {
-        let inferior = if a.z < b.z { a } else { b };
-        a.z.abs_diff(b.z) == 1
-            && u32::from(a.x.abs_diff(b.x)) + u32::from(a.y.abs_diff(b.y)) == 1
-            && self.suelo(a)
-            && self.suelo(b)
-            && self.terreno(Posicion {
-                z: inferior.z + 2,
-                ..inferior
-            }) == Some(Celda::Aire)
+        terreno::transicion_vertical(self, a, b)
     }
 
-    pub(super) fn vecinos(&self, p: Posicion) -> Vec<Posicion> {
-        crate::perfil::contar("vecinos");
-        let mut r = vec![];
-        for dy in -1i32..=1 {
-            for dx in -1i32..=1 {
-                if dx == 0 && dy == 0 {
-                    continue;
-                }
-                let x = i32::from(p.x) + dx;
-                let y = i32::from(p.y) + dy;
-                if x < 0 || y < 0 || x >= i32::from(self.ancho) || y >= i32::from(self.alto) {
-                    continue;
-                }
-                let q = Posicion {
-                    z: p.z,
-                    x: x as u16,
-                    y: y as u16,
-                };
-                if self.suelo(q) && self.obstaculo_en_perfil(q).is_none() && self.contacto(p, q) {
-                    r.push(q);
-                }
-            }
-        }
-        for conexion in &self.contexto.conexiones {
-            if let Some(k) = conexion.recorrido.iter().position(|q| *q == p) {
-                for q in [
-                    k.checked_sub(1),
-                    (k + 1 < conexion.recorrido.len()).then_some(k + 1),
-                ]
-                .into_iter()
-                .flatten()
-                .map(|j| conexion.recorrido[j])
-                {
-                    if self.transicion_vertical(p, q)
-                        && self.obstaculo_en_perfil(q).is_none()
-                        && !r.contains(&q)
-                    {
-                        r.push(q);
-                    }
-                }
-            }
-        }
-        r
+    pub(super) fn vecinos(&self, p: Posicion) -> terreno::Vecinos {
+        terreno::vecinos(self, p)
     }
 
-    /// Vecinas en contacto: desde ellas se golpea o se recoge. Un paso de
-    /// escalera comunica niveles, pero no pone en contacto.
-    pub(super) fn contactos(&self, p: Posicion) -> Vec<Posicion> {
-        self.vecinos(p)
-            .into_iter()
-            .filter(|q| self.contacto(p, *q))
-            .collect()
+    /// Vecinas en contacto: desde ellas se golpea o se recoge.
+    pub(super) fn contactos(&self, p: Posicion) -> terreno::Vecinos {
+        terreno::contactos(self, p)
     }
 
     pub fn vecinos_caminables(&self, p: Posicion) -> Vec<Posicion> {
-        self.vecinos(p)
-            .into_iter()
-            .filter(|q| self.puerta_cerrada_en(*q).is_none())
-            .collect()
+        terreno::vecinos_caminables(self, p).to_vec()
     }
 
     /// Casilla donde un actor puede pararse, sin contar a otros actores.
     pub(super) fn transitable(&self, p: Posicion) -> bool {
-        self.terreno(p).is_some()
-            && self.suelo(p)
-            && self.obstaculo_en_perfil(p).is_none()
-            && self.puerta_cerrada_en(p).is_none()
-            && self
-                .puerta_cerrada_en(Posicion { z: p.z + 1, ..p })
-                .is_none()
+        terreno::transitable(self, p)
     }
 
     pub fn puede_ocupar(
@@ -458,6 +432,7 @@ impl Encuentro {
             .iter()
             .filter_map(|e| conocido.elemento(e.id).cloned())
             .collect();
+        escena.estructura_cambiada();
         // Conservar índices privados pero eliminar influencia de presencias desconocidas.
         for f in &mut escena.fichas {
             if !conocido.participantes().contains(&f.id) {
@@ -508,5 +483,32 @@ impl Encuentro {
             }
         }
         rutas
+    }
+}
+
+/// El mundo real: el encuentro con su índice y el estado vivo de las puertas
+/// (contrato 16, 4.1.5).
+impl Terreno for Encuentro {
+    fn dimensiones(&self) -> mundo::Dimensiones {
+        self.indice_mundo().dims
+    }
+    fn celda(&self, p: Posicion) -> Option<Celda> {
+        self.terreno(p)
+    }
+    fn obstaculo_en(&self, p: Posicion) -> Option<IdElementoLocal> {
+        Encuentro::obstaculo_en(self, p)
+    }
+    fn puerta_cerrada_en(&self, p: Posicion) -> Option<IdElementoLocal> {
+        Encuentro::puerta_cerrada_en(self, p)
+    }
+    fn conexiones_en(&self, p: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)> {
+        let indice = self.indice_mundo();
+        let en_casilla: &[(u16, u16)] = match indice.dims.casilla(p) {
+            Some(c) => indice.conexiones(c),
+            None => &[],
+        };
+        en_casilla
+            .iter()
+            .map(|&(i, k)| (&self.contexto.conexiones[usize::from(i)], usize::from(k)))
     }
 }

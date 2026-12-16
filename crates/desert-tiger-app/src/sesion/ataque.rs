@@ -2170,6 +2170,24 @@ mod pruebas {
             })
             .collect()
     }
+    /// Equivalencia del índice del mundo (contrato 16, 4.8; temporal,
+    /// etapa 1): en todos los escenarios de desarrollo, al generar y tras
+    /// unos pulsos (con puertas que cambian).
+    #[test]
+    #[ignore]
+    fn equivalencia_del_indice() {
+        let (p, _) = partida();
+        for forzado in desert_tiger_core::encuentros::escenarios_de_desarrollo() {
+            let mut pulsos = 0;
+            correr_escenario(&p, forzado, 3, 20, |m| {
+                pulsos += 1;
+                if pulsos % 5 == 1 {
+                    m.verificar_indice()
+                        .unwrap_or_else(|e| panic!("{}: {e}", forzado.nombre));
+                }
+            });
+        }
+    }
     const ESCENARIOS_PESADOS: [&str; 5] = [
         "Calles, barrio ordenado, sin agua",
         "Calles, barrio viejo, río y mar, puerto",

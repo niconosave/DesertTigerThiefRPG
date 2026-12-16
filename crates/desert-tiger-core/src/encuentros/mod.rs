@@ -9,6 +9,7 @@ mod error;
 mod espacio;
 pub use error::ErrorEncuentro;
 mod generacion;
+mod mundo;
 pub use generacion::{
     Ambiente, Asentamiento, EscenarioForzado, Franja, HORA_DE_LLEGADA, Mision, SituacionMision,
     Terreno, TipoEscenario, ambientacion, claves_de_caracteristicas, deducir_tipo,
@@ -752,6 +753,26 @@ pub struct Botin {
     pub portador: Option<IdFicha>,
     pub fuera: bool,
 }
+
+/// Datos derivados del encuentro (contrato 16, 4.1.6). No son parte de su
+/// identidad: dos encuentros con el mismo estado son iguales aunque uno tenga
+/// el índice armado y el otro no. Clonar copia punteros.
+#[derive(Clone, Default)]
+pub(crate) struct Derivados {
+    indice: std::cell::OnceCell<std::sync::Arc<mundo::IndiceMundo>>,
+}
+impl PartialEq for Derivados {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+impl Eq for Derivados {}
+impl std::fmt::Debug for Derivados {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Derivados { .. }")
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Encuentro {
     pub lugar: crate::IdLugar,
@@ -778,6 +799,8 @@ pub struct Encuentro {
     memoria_planes: BTreeMap<IdPlan, MemoriaPlan>,
     historial_direccion: Vec<SucesoDireccion>,
     rutas_decision: BTreeMap<IdFicha, BTreeMap<Posicion, (u32, Posicion)>>,
+    /// Datos derivados (contrato 16, 4.1.6): no son parte de la identidad.
+    derivados: Derivados,
     pub fichas: Vec<Ficha>,
     pub objetivo: Option<IdFicha>,
     /// Quien manda a los defensores, si alguien lo hace: no siempre es el
@@ -989,6 +1012,31 @@ impl Encuentro {
 
     pub fn espacio_en(&self, p: Posicion) -> Option<IdEspacio> {
         crate::perfil::contar("espacio_en");
+        let indice = self.indice_mundo();
+        match indice.dims.casilla(p) {
+            Some(c) => indice
+                .espacio(c)
+                .map(|i| self.contexto.espacios[usize::from(i)].id),
+            None => self.espacio_en_por_lista(p),
+        }
+    }
+
+    /// El índice del mundo; se arma en la primera consulta después de un
+    /// cambio de estructura.
+    #[inline]
+    pub(crate) fn indice_mundo(&self) -> &mundo::IndiceMundo {
+        self.derivados
+            .indice
+            .get_or_init(|| std::sync::Arc::new(mundo::IndiceMundo::construir(self)))
+    }
+
+    /// Cambió la estructura (elementos, espacios o conexiones): los datos
+    /// derivados se vuelven a armar cuando se necesiten.
+    pub(crate) fn estructura_cambiada(&mut self) {
+        self.derivados = Derivados::default();
+    }
+
+    pub(super) fn espacio_en_por_lista(&self, p: Posicion) -> Option<IdEspacio> {
         self.contexto
             .espacios
             .iter()
@@ -2415,6 +2463,7 @@ mod pruebas {
             ..enemigo
         };
         e.contexto.conexiones.clear();
+        e.estructura_cambiada();
         // Aislar físicamente al primer herido; quitar pistas no levanta paredes.
         let aislado = e.fichas[0].posicion;
         for y in aislado.y - 1..=aislado.y + 1 {
@@ -3331,6 +3380,7 @@ mod pruebas {
             .contexto
             .conexiones
             .retain(|c| c.recorrido.len() == 1);
+        aislado.estructura_cambiada();
         aislado.avanzar(&mut Dado(19)).unwrap();
         assert_eq!(aislado.desenlace, Some(Desenlace::Derrota));
         assert!(aislado.capturas.is_empty());
@@ -3448,6 +3498,7 @@ mod pruebas {
             alto: 1,
             definido: true,
         });
+        e.estructura_cambiada();
         assert_eq!(
             e.puede_ocupar(p, None),
             Err(ImpedimentoOcupacion::Obstaculo(id))

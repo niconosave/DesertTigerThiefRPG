@@ -231,7 +231,7 @@ impl MapaPeligro {
     /// Consulta del contrato que ningún comportamiento usa todavía.
     #[allow(dead_code)]
     pub(super) fn llegada_apoyo(&self, p: Posicion, excluir: Option<IdFicha>) -> Option<u8> {
-        let mut candidatas = self.escena.contactos(p);
+        let mut candidatas = self.escena.contactos(p).to_vec();
         candidatas.push(p);
         candidatas
             .iter()
@@ -300,10 +300,10 @@ impl MapaPeligro {
             .min()
             .map(|(_, q)| q)
     }
-    pub(super) fn vecinos(&self, p: Posicion) -> Vec<Posicion> {
+    pub(super) fn vecinos(&self, p: Posicion) -> mundo::terreno::Vecinos {
         self.escena.vecinos(p)
     }
-    pub(super) fn contactos(&self, p: Posicion) -> Vec<Posicion> {
+    pub(super) fn contactos(&self, p: Posicion) -> mundo::terreno::Vecinos {
         self.escena.contactos(p)
     }
     /// Casillas observables con su llegada rival mínima y la marca de brecha.
@@ -410,6 +410,7 @@ mod pruebas {
         e.contexto.espacios[0].max.x = ancho - 1;
         e.contexto.conexiones.retain(|c| c.salida);
         e.contexto.pasos.clear();
+        e.estructura_cambiada();
         e.espacios_descubiertos = BTreeSet::from([IdEspacio(0)]);
         e.abrir_combate();
         // Fichas fuera del tablero hasta ubicarlas.
@@ -565,6 +566,7 @@ mod pruebas {
                 z: e.altura - 1,
             },
         });
+        e.estructura_cambiada();
         let m = MapaPeligro::calcular(&e, true, &BTreeMap::new());
         assert!(m.fuentes.is_empty());
         assert_eq!(m.llegada_rival(p(3, 8)), None);
@@ -577,6 +579,7 @@ mod pruebas {
             control: None,
             salida: false,
         });
+        e.estructura_cambiada();
         e.recordar_terreno();
         let visible = MapaPeligro::calcular(&e, true, &BTreeMap::new());
         assert_eq!(visible.fuentes.len(), 2);

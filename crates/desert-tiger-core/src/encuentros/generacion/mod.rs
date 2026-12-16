@@ -633,6 +633,7 @@ impl Encuentro {
             puertas_inicio: BTreeMap::new(),
             direcciones: BTreeMap::new(),
             rutas_decision: BTreeMap::new(),
+            derivados: Derivados::default(),
             proximo_comportamiento: 0,
             limite_direccion: 128,
             transiciones_direccion: 0,

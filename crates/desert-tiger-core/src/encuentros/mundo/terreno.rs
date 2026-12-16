@@ -1,0 +1,188 @@
+//! El trait `Terreno` y las reglas de movimiento (contrato 16, 4.1.4). Las
+//! reglas son funciones genéricas: el mundo real y, desde la etapa 2, las
+//! perspectivas solo responden las preguntas del trait.
+use super::super::{Celda, ConexionLocal, IdElementoLocal, Posicion, distancia};
+use super::Dimensiones;
+
+/// Lo que las reglas de movimiento necesitan saber del mundo. Ninguna
+/// implementación redefine las reglas.
+pub(crate) trait Terreno {
+    fn dimensiones(&self) -> Dimensiones;
+    /// `None` fuera de límites.
+    fn celda(&self, p: Posicion) -> Option<Celda>;
+    fn obstaculo_en(&self, p: Posicion) -> Option<IdElementoLocal>;
+    fn puerta_cerrada_en(&self, p: Posicion) -> Option<IdElementoLocal>;
+    /// Conexiones cuyo recorrido pasa por `p`, en el orden de
+    /// `contexto.conexiones`, con la primera posición de `p` en el recorrido.
+    fn conexiones_en(&self, p: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)>;
+}
+
+/// Hasta 16 vecinas (8 en el plano y 8 verticales) sin reservar memoria. Se
+/// lee como `&[Posicion]`.
+#[derive(Clone, Copy)]
+pub(crate) struct Vecinos {
+    largo: u8,
+    datos: [Posicion; 16],
+}
+
+impl Vecinos {
+    const VACIO: Posicion = Posicion { x: 0, y: 0, z: 0 };
+
+    pub(crate) fn nuevo() -> Self {
+        Self {
+            largo: 0,
+            datos: [Self::VACIO; 16],
+        }
+    }
+
+    fn agregar(&mut self, p: Posicion) {
+        self.datos[usize::from(self.largo)] = p;
+        self.largo += 1;
+    }
+
+    fn retener(mut self, mut f: impl FnMut(Posicion) -> bool) -> Self {
+        let mut r = Self::nuevo();
+        for p in &self.datos[..usize::from(self.largo)] {
+            if f(*p) {
+                r.agregar(*p);
+            }
+        }
+        self.largo = 0;
+        r
+    }
+}
+
+impl std::ops::Deref for Vecinos {
+    type Target = [Posicion];
+    fn deref(&self) -> &[Posicion] {
+        &self.datos[..usize::from(self.largo)]
+    }
+}
+
+impl IntoIterator for Vecinos {
+    type Item = Posicion;
+    type IntoIter = std::iter::Take<std::array::IntoIter<Posicion, 16>>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.datos.into_iter().take(usize::from(self.largo))
+    }
+}
+
+impl std::fmt::Debug for Vecinos {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.iter()).finish()
+    }
+}
+
+pub(crate) fn suelo(t: &impl Terreno, p: Posicion) -> bool {
+    p.z > 0
+        && matches!(
+            t.celda(Posicion { z: p.z - 1, ..p }),
+            Some(Celda::Suelo | Celda::Muro | Celda::Solido(_))
+        )
+        // Con agua hasta la cintura se camina; si tapa la cabeza, no.
+        && matches!(t.celda(p), Some(Celda::Aire | Celda::Agua(_)))
+        && t.celda(Posicion { z: p.z + 1, ..p }) == Some(Celda::Aire)
+}
+
+pub(crate) fn obstaculo_en_perfil(t: &impl Terreno, p: Posicion) -> Option<IdElementoLocal> {
+    t.obstaculo_en(p).or_else(|| {
+        t.obstaculo_en(Posicion {
+            z: p.z.saturating_add(1),
+            ..p
+        })
+    })
+}
+
+pub(crate) fn contacto(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    if a.z != b.z || distancia(a, b) != 1 {
+        return false;
+    }
+    if a.x != b.x && a.y != b.y {
+        [Posicion { y: b.y, ..a }, Posicion { x: b.x, ..a }]
+            .into_iter()
+            .all(|p| {
+                suelo(t, p)
+                    && obstaculo_en_perfil(t, p).is_none()
+                    && t.puerta_cerrada_en(p).is_none()
+            })
+    } else {
+        true
+    }
+}
+
+pub(crate) fn transicion_vertical(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    let inferior = if a.z < b.z { a } else { b };
+    a.z.abs_diff(b.z) == 1
+        && u32::from(a.x.abs_diff(b.x)) + u32::from(a.y.abs_diff(b.y)) == 1
+        && suelo(t, a)
+        && suelo(t, b)
+        && t.celda(Posicion {
+            z: inferior.z + 2,
+            ..inferior
+        }) == Some(Celda::Aire)
+}
+
+/// Orden de salida (contrato 16, 2.5): dy de −1 a 1, dx de −1 a 1, y después
+/// los pasos verticales en el orden de las conexiones, sin repetir.
+pub(crate) fn vecinos(t: &impl Terreno, p: Posicion) -> Vecinos {
+    crate::perfil::contar("vecinos");
+    let d = t.dimensiones();
+    let mut r = Vecinos::nuevo();
+    for dy in -1i32..=1 {
+        for dx in -1i32..=1 {
+            if dx == 0 && dy == 0 {
+                continue;
+            }
+            let x = i32::from(p.x) + dx;
+            let y = i32::from(p.y) + dy;
+            if x < 0 || y < 0 || x >= i32::from(d.ancho) || y >= i32::from(d.alto) {
+                continue;
+            }
+            let q = Posicion {
+                z: p.z,
+                x: x as u16,
+                y: y as u16,
+            };
+            if suelo(t, q) && obstaculo_en_perfil(t, q).is_none() && contacto(t, p, q) {
+                r.agregar(q);
+            }
+        }
+    }
+    for (conexion, k) in t.conexiones_en(p) {
+        for q in [
+            k.checked_sub(1),
+            (k + 1 < conexion.recorrido.len()).then_some(k + 1),
+        ]
+        .into_iter()
+        .flatten()
+        .map(|j| conexion.recorrido[j])
+        {
+            if transicion_vertical(t, p, q)
+                && obstaculo_en_perfil(t, q).is_none()
+                && !r.contains(&q)
+            {
+                r.agregar(q);
+            }
+        }
+    }
+    r
+}
+
+/// Vecinas en contacto: desde ellas se golpea o se recoge. Un paso de
+/// escalera comunica niveles, pero no pone en contacto.
+pub(crate) fn contactos(t: &impl Terreno, p: Posicion) -> Vecinos {
+    vecinos(t, p).retener(|q| contacto(t, p, q))
+}
+
+pub(crate) fn vecinos_caminables(t: &impl Terreno, p: Posicion) -> Vecinos {
+    vecinos(t, p).retener(|q| t.puerta_cerrada_en(q).is_none())
+}
+
+/// Casilla donde un actor puede pararse, sin contar a otros actores.
+pub(crate) fn transitable(t: &impl Terreno, p: Posicion) -> bool {
+    t.celda(p).is_some()
+        && suelo(t, p)
+        && obstaculo_en_perfil(t, p).is_none()
+        && t.puerta_cerrada_en(p).is_none()
+        && t.puerta_cerrada_en(Posicion { z: p.z + 1, ..p }).is_none()
+}
