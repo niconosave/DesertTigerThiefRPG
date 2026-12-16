@@ -869,20 +869,28 @@ impl Encuentro {
         self.vigilancia_prevista.clear();
         self.vigilancia_siempre.clear();
         self.vigilancia_alguna_vez.clear();
+        self.vigilancia_por_vigia.clear();
         self.puertas_oidas.clear();
         if !self.guardia_tranquila() {
             return;
         }
         // Quien no desconfía del grupo solo da la alarma en lo privado: de
         // su cono cuenta eso (contrato 15, 4.16.2).
-        let mut guardias: Vec<(Posicion, Vigia, bool)> = self
+        let mut guardias: Vec<(IdFicha, Posicion, Vigia, bool)> = self
             .vigias
             .iter()
             .filter_map(|(id, v)| Some((self.ficha(*id)?, v)))
             .filter(|(f, _)| {
                 f.puede_actuar() && !f.dormido && !self.enterado(f.id) && self.ficha_observable(f)
             })
-            .map(|(f, v)| (f.posicion, v.previsible(), self.desconfian.contains(&f.id)))
+            .map(|(f, v)| {
+                (
+                    f.id,
+                    f.posicion,
+                    v.previsible(),
+                    self.desconfian.contains(&f.id),
+                )
+            })
             .collect();
         self.puertas_oidas = self
             .elementos
@@ -898,7 +906,7 @@ impl Encuentro {
             })
             .filter(|e| {
                 let oido = self.propagar_ruido(e.posicion, RUIDO_PUERTA);
-                guardias.iter().any(|(p, _, _)| oido.contains_key(p))
+                guardias.iter().any(|(_, p, _, _)| oido.contains_key(p))
             })
             .map(|e| e.id)
             .collect();
@@ -910,15 +918,16 @@ impl Encuentro {
         let horizonte = usize::from(HORIZONTE_SIGILO);
         let vuelta = guardias
             .iter()
-            .map(|(_, v, _)| usize::from(v.vuelta()))
+            .map(|(_, _, v, _)| usize::from(v.vuelta()))
             .max()
             .unwrap_or(0)
             .max(horizonte);
         let mut previstas: Vec<BTreeSet<Posicion>> = vec![];
+        let mut por_vigia: Vec<BTreeSet<Posicion>> = vec![BTreeSet::new(); guardias.len()];
         let mut en_rutina = None;
         for t in 0.. {
             if t > 0 {
-                for (p, v, _) in &mut guardias {
+                for (_, p, v, _) in &mut guardias {
                     let paso = v.objetivo();
                     if distancia(*p, paso.en) <= 1 {
                         *p = paso.en;
@@ -926,18 +935,16 @@ impl Encuentro {
                     }
                 }
             }
-            previstas.push(
-                guardias
-                    .iter()
-                    .flat_map(|(p, v, d)| {
-                        let mut cono = self.cono(*p, v.mirada);
-                        cono.retain(|q| *d || self.privada(*q));
-                        cono
-                    })
-                    .collect(),
-            );
+            let mut vigiladas = BTreeSet::new();
+            for (i, (_, p, v, d)) in guardias.iter().enumerate() {
+                let mut cono = self.cono(*p, v.mirada);
+                cono.retain(|q| *d || self.privada(*q));
+                vigiladas.extend(cono.iter().copied());
+                por_vigia[i].extend(cono);
+            }
+            previstas.push(vigiladas);
             if en_rutina.is_none()
-                && (guardias.iter().all(|(_, v, _)| v.en_rutina()) || t >= MAXIMO_DESVIO)
+                && (guardias.iter().all(|(_, _, v, _)| v.en_rutina()) || t >= MAXIMO_DESVIO)
             {
                 en_rutina = Some(t);
             }
@@ -953,6 +960,7 @@ impl Encuentro {
                 .all(|v| v.contains(q))
         });
         self.vigilancia_alguna_vez = previstas.iter().flatten().copied().collect();
+        self.vigilancia_por_vigia = guardias.iter().map(|(id, ..)| *id).zip(por_vigia).collect();
         previstas.truncate(horizonte + 1);
         self.vigilancia_prevista = previstas;
         self.vigilancia_siempre = siempre;
@@ -2250,7 +2258,7 @@ pub(super) mod pruebas {
         );
         let plan = e.plan_activo(true).unwrap();
         assert_eq!(plan.tipo, TipoPlan::Infiltrarse);
-        assert!(plan.avance.quietos >= e.plazo_de_espera());
+        assert!(plan.avance.quietos >= e.plazo_de_espera(plan));
         let elegido = |opcion| {
             let mut c = e.clone();
             c.elegir(opcion).unwrap();
@@ -2284,18 +2292,23 @@ pub(super) mod pruebas {
     fn con_indisciplinados_esperan_mas_a_que_se_distraigan() {
         let mut e = robo_palacio(3, 3, 1);
         hasta(&mut e, Situacion::SinPasoOculto, 1);
-        let vuelta = e
-            .vigias
+        // Cuentan solo los vigías que vigilan el camino a la meta.
+        let plan = e.plan_activo(true).unwrap().clone();
+        assert!(!plan.avance.bloquean.is_empty());
+        let vuelta = plan
+            .avance
+            .bloquean
             .iter()
-            .filter(|(id, v)| v.de_ronda() && e.ficha(**id).is_some_and(|f| e.ficha_observable(f)))
-            .map(|(_, v)| v.vuelta())
+            .filter_map(|id| e.vigias.get(id))
+            .filter(|v| v.de_ronda())
+            .map(|v| v.vuelta())
             .max()
             .unwrap_or(0);
-        assert_eq!(e.plazo_de_espera(), vuelta.max(4));
+        assert_eq!(e.plazo_de_espera(&plan), vuelta.max(4));
         for f in e.fichas.iter_mut().filter(|f| !f.aliado) {
             f.disciplinado = false;
         }
-        assert_eq!(e.plazo_de_espera(), (2 * vuelta).max(30));
+        assert_eq!(e.plazo_de_espera(&plan), (2 * vuelta).max(30));
     }
 
     #[test]

@@ -36,21 +36,28 @@ impl Encuentro {
     /// Mide el avance de los planes sigilosos activos del grupo, al final
     /// del pulso.
     pub(crate) fn medir_avance(&mut self) {
-        let medidas: Vec<(IdPlan, Option<u16>, Vec<Posicion>)> = self
+        let medidas: Vec<(IdPlan, Option<u16>, Vec<Posicion>, Vec<IdFicha>)> = self
             .planes
             .iter()
             .filter(|p| p.estado == EstadoPlan::Activo && self.mide_avance(p))
             .map(|p| {
                 let (metas, explorando) = self.metas_sigilosas(p);
                 let frontera = if explorando { metas.clone() } else { vec![] };
-                (p.id, self.pasos_a(metas, p), frontera)
+                let camino = self.camino_a(metas, p);
+                let bloquean = camino
+                    .as_deref()
+                    .map(|c| self.vigias_del_camino(c))
+                    .unwrap_or_default();
+                let pasos = camino.map(|c| (c.len() - 1) as u16);
+                (p.id, pasos, frontera, bloquean)
             })
             .collect();
-        for (id, pasos, frontera) in medidas {
+        for (id, pasos, frontera, bloquean) in medidas {
             let Some(p) = self.planes.iter_mut().find(|p| p.id == id) else {
                 continue;
             };
             let a = &mut p.avance;
+            a.bloquean = bloquean;
             match pasos {
                 Some(d) if a.frontera != frontera || a.mejor.is_none_or(|m| d < m) => {
                     a.mejor = Some(d);
@@ -125,32 +132,52 @@ impl Encuentro {
         }
     }
 
-    /// Los pasos a la meta más cercana del más cercano de los miembros
-    /// capaces, por el terreno que el grupo conoce: el que usa para elegir
-    /// sus rutas. Por el terreno real, un camino desconocido más corto haría
-    /// parecer que no avanzan mientras van por el que conocen.
-    fn pasos_a(&self, metas: Vec<Posicion>, plan: &PlanLocal) -> Option<u16> {
+    /// El camino más corto desde el más cercano de los miembros capaces
+    /// hasta la meta más cercana, por el terreno que el grupo conoce: el que
+    /// usa para elegir sus rutas. Por el terreno real, un camino desconocido
+    /// más corto haría parecer que no avanzan mientras van por el que
+    /// conocen. Empieza en el miembro y termina en la meta.
+    fn camino_a(&self, metas: Vec<Posicion>, plan: &PlanLocal) -> Option<Vec<Posicion>> {
         let capaces = self.capaces_del_plan(plan);
         let escena = self.perspectiva_de(*capaces.first()?)?;
         let miembros: BTreeSet<Posicion> = capaces
             .iter()
             .filter_map(|id| self.ficha(*id).map(|f| f.posicion))
             .collect();
-        let mut vistos: BTreeSet<Posicion> = metas.iter().copied().collect();
+        // Hacia atrás desde las metas: cada casilla guarda la siguiente
+        // hacia la meta.
+        let mut hacia_meta: BTreeMap<Posicion, Option<Posicion>> =
+            metas.iter().map(|m| (*m, None)).collect();
         let mut frontera = metas;
-        let mut pasos = 0u16;
         while !frontera.is_empty() {
-            if frontera.iter().any(|p| miembros.contains(p)) {
-                return Some(pasos);
+            if let Some(&inicio) = frontera.iter().find(|p| miembros.contains(p)) {
+                let mut camino = vec![inicio];
+                while let Some(Some(siguiente)) = hacia_meta.get(camino.last()?) {
+                    camino.push(*siguiente);
+                }
+                return Some(camino);
             }
-            pasos = pasos.saturating_add(1);
-            frontera = frontera
-                .into_iter()
-                .flat_map(|a| escena.vecinos(a))
-                .filter(|b| vistos.insert(*b))
-                .collect();
+            let mut nueva = vec![];
+            for a in frontera {
+                for b in escena.vecinos(a) {
+                    if let std::collections::btree_map::Entry::Vacant(v) = hacia_meta.entry(b) {
+                        v.insert(Some(a));
+                        nueva.push(b);
+                    }
+                }
+            }
+            frontera = nueva;
         }
         None
+    }
+
+    /// Los vigías que alguna vez vigilan alguna casilla del camino.
+    fn vigias_del_camino(&self, camino: &[Posicion]) -> Vec<IdFicha> {
+        self.vigilancia_por_vigia
+            .iter()
+            .filter(|(_, vigiladas)| camino.iter().any(|q| vigiladas.contains(q)))
+            .map(|(id, _)| *id)
+            .collect()
     }
 
     /// Los participantes del plan que pueden actuar y siguen adentro.
@@ -165,23 +192,26 @@ impl Encuentro {
             .collect()
     }
 
-    /// Una vuelta de la ronda más larga que el grupo ve, o `ESPERA_MINIMA`.
-    /// Si entre los que ve hay alguno sin disciplina, vale la pena esperar
-    /// más a que se distraiga: dos vueltas, y al menos `ESPERA_INDISCIPLINA`.
-    pub(crate) fn plazo_de_espera(&self) -> u16 {
-        let vistos: Vec<(&Ficha, &Vigia)> = self
-            .vigias
+    /// Una vuelta de la ronda más larga entre los vigías que vigilan el
+    /// camino del plan (`Avance::bloquean`), o `ESPERA_MINIMA`. Si entre
+    /// ellos hay alguno sin disciplina, vale la pena esperar más a que se
+    /// distraiga: dos vueltas, y al menos `ESPERA_INDISCIPLINA`. Si nadie
+    /// vigila el camino, esperar no abre el paso: `ESPERA_MINIMA`.
+    pub(crate) fn plazo_de_espera(&self, plan: &PlanLocal) -> u16 {
+        let bloquean: Vec<(&Ficha, &Vigia)> = plan
+            .avance
+            .bloquean
             .iter()
-            .filter_map(|(id, v)| Some((self.ficha(*id)?, v)))
+            .filter_map(|id| Some((self.ficha(*id)?, self.vigias.get(id)?)))
             .filter(|(f, _)| f.puede_actuar() && self.ficha_observable(f))
             .collect();
-        let vuelta = vistos
+        let vuelta = bloquean
             .iter()
             .filter(|(_, v)| v.de_ronda())
             .map(|(_, v)| v.vuelta())
             .max()
             .unwrap_or(0);
-        if vistos.iter().any(|(f, _)| !f.disciplinado) {
+        if bloquean.iter().any(|(f, _)| !f.disciplinado) {
             vuelta.saturating_mul(2).max(ESPERA_INDISCIPLINA)
         } else {
             vuelta.max(ESPERA_MINIMA)
@@ -189,9 +219,11 @@ impl Encuentro {
     }
 
     /// Diagnóstico (contrato 16, 4.8): el plazo que se da el grupo si está
-    /// esperando su oportunidad.
+    /// esperando su oportunidad, quieto, sin avanzar hacia la meta.
     pub fn espera_del_grupo(&self) -> Option<u16> {
-        self.esperando_oportunidad().then(|| self.plazo_de_espera())
+        let plan = self.plan_activo(true)?;
+        (self.esperando_oportunidad() && plan.avance.quietos > 0)
+            .then(|| self.plazo_de_espera(plan))
     }
 
     /// El grupo espera escondido su oportunidad: su plan sigiloso tiene meta
@@ -207,7 +239,7 @@ impl Encuentro {
 
     /// Pasó el plazo sin que el grupo avanzara: no hay paso oculto.
     pub(super) fn sin_paso_oculto(&self, plan: &PlanLocal) -> bool {
-        plan.avance.quietos >= self.plazo_de_espera()
+        plan.avance.quietos >= self.plazo_de_espera(plan)
     }
 
     /// Sin paso oculto, el jugador decide: formar línea y cargar, ir a la

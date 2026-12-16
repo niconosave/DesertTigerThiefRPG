@@ -2231,7 +2231,7 @@ mod pruebas {
         };
         let situacion = SituacionMision {
             lugar: claves.lugar_por_clave(lugar).unwrap(),
-            grupo: vec![p.mundo.actor_jugador()],
+            grupo: grupo_de_ataque(&p.mundo),
             mision,
             hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
         };
@@ -2247,6 +2247,8 @@ mod pruebas {
             &mut AzarChaCha(ChaCha12Rng::seed_from_u64(semilla)),
         )
         .unwrap_or_else(|e| panic!("{nombre}: {e:?}"));
+        // Se mira la IA, no el balance: tantos oponentes como atacantes.
+        motor.igualar_bandos();
         let mut azar = AzarChaCha(ChaCha12Rng::seed_from_u64(semilla ^ 0x617461717565));
         let (mut objetivo, mut alarma_antes) = (None, false);
         let (mut sin_progreso, mut esperando, mut sin_paso, mut a_la_vista) = (0, 0, 0, 0);
@@ -2337,8 +2339,8 @@ mod pruebas {
         let pedidos: Option<Vec<String>> = std::env::var("CASOS")
             .ok()
             .map(|v| v.split(';').map(str::to_string).collect());
-        let ruta = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/datos/capacidad-etapa-4.txt");
+        let ruta =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/datos/capacidad.txt");
         let mut lineas = Vec::new();
         let mut tiempos = Vec::new();
         for caso in CASOS_CAPACIDAD {

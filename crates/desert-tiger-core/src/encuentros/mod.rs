@@ -235,6 +235,9 @@ pub struct Avance {
     /// descubren la anterior: eso también es avanzar, y la meta se vuelve a
     /// medir desde ahí.
     pub frontera: Vec<Posicion>,
+    /// Vigías que alguna vez vigilan el camino más corto a la meta: de
+    /// ellos sale el plazo de espera.
+    pub bloquean: Vec<IdFicha>,
 }
 /// Por qué existe un plan.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -882,6 +885,8 @@ pub struct Encuentro {
     vigilancia_siempre: BTreeSet<Posicion>,
     /// Lo que esos guardias vigilarán alguna vez: lo de afuera está a salvo.
     vigilancia_alguna_vez: BTreeSet<Posicion>,
+    /// Lo mismo, por vigía.
+    vigilancia_por_vigia: Vec<(IdFicha, BTreeSet<Posicion>)>,
     /// Puertas cerradas que, al abrirlas, oiría alguno de esos guardias.
     puertas_oidas: BTreeSet<IdElementoLocal>,
     /// Hubo un acto del grupo: un golpe o una herida entre bandos, un robo

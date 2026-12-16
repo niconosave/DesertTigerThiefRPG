@@ -163,13 +163,13 @@ llegue con visto bueno (proponer antes de implementar):
 
 ### 5.1 El banco (sin cambios de IA)
 
-1. [ ] Consultas de diagnóstico de solo lectura: objetivo alcanzado y en qué
+1. [x] Consultas de diagnóstico de solo lectura: objetivo alcanzado y en qué
        pulso, alerta del lugar y grupo a la vista.
-2. [ ] Prueba `capacidad_combate`: casos, métricas, informe y comparación.
-3. [ ] Comprobar que los 8 casos se arman; ajustar y anotar los que no.
-4. [ ] Grabar la referencia de la etapa 4 y correrla dos veces: tiene que
+2. [x] Prueba `capacidad_combate`: casos, métricas, informe y comparación.
+3. [x] Comprobar que los 8 casos se arman; ajustar y anotar los que no.
+4. [x] Grabar la referencia de la etapa 4 y correrla dos veces: tiene que
        coincidir consigo misma (determinismo).
-5. [ ] Anotar en este plan la línea base: la distribución de desenlaces y las
+5. [x] Anotar en este plan la línea base: la distribución de desenlaces y las
        medianas de cada métrica por caso.
 
 ### 5.2 La puerta (contrato 4.6.4)
@@ -185,13 +185,13 @@ llegue con visto bueno (proponer antes de implementar):
 
 ### 5.3 Las esperas largas
 
-8. [ ] Con el diagnóstico de esperas y el banco, encontrar por qué una espera
+8. [x] Con el diagnóstico de esperas y el banco, encontrar por qué una espera
        dura más que su plazo: en el Descampado, plazo de 4 pulsos y espera de
        20. La hipótesis del diseño (el plazo de `plazo_de_espera`) no lo
        explica, según la medición de la etapa 0.
-9. [ ] Proponer la corrección en este plan, con la causa medida, y esperar el
+9. [x] Proponer la corrección en este plan, con la causa medida, y esperar el
        visto bueno antes de implementarla.
-10. [ ] Implementar y correr el banco.
+10. [x] Implementar y correr el banco.
 
 ### 5.4 Orden de las familias
 
@@ -299,3 +299,81 @@ Lectura: la IA casi nunca alcanza el objetivo fuera del rescate; el gran puerto 
 - Tolerancia ajustada con el visto bueno del usuario: falla si las peores
   superan a las mejores en más de 2, y la mediana de pulsos al objetivo solo
   se compara con al menos 5 semillas que lleguen en ambas pasadas.
+
+## Propuesta de la 5.3 (esperas largas), pendiente de visto bueno
+
+### Lo medido
+
+Trazas temporales en `medir_avance` (Descampado, gran puerto y rescate en el
+palacio, 3 semillas; 1050 mediciones):
+
+- El contador de quietos se reinicia casi siempre por **avance real**: 783
+  mejoras de la distancia y 88 cambios de frontera al explorar. Los
+  reinicios tras quedarse sin camino fueron solo 4. El contador no se
+  reinicia en falso.
+- **La «espera de 20 con plazo de 4» del Descampado no es una espera.**
+  `espera_del_grupo()` devuelve `Some` mientras el plan sigiloso mide su
+  avance, aunque el grupo esté avanzando paso a paso. En el Descampado, con
+  plazo 4, el grupo exploraba y se acercaba en cada pulso. Lo mismo infla la
+  métrica «pulsos esperando» del banco (172 en el rescate, 200 en el gran
+  puerto).
+- **Las esperas reales son largas por el plazo, no por el contador.** El
+  plazo es una vuelta de la ronda más larga entre los vigías que el grupo
+  ve, o dos vueltas si alguno es indisciplinado. Valores medidos: de 56 a
+  324 pulsos en el palacio y el gran puerto. Un caso típico: emboscada
+  escondida a distancia 11, quieta 71 pulsos con plazo 72, hasta que se abre
+  el paso. Si no se abre, recién después del plazo el jugador decide qué
+  hacer.
+- El plazo no mira **qué** bloquea el camino: cuenta la ronda más larga del
+  lugar, aunque esa ronda nunca pase por la ruta.
+
+### Corrección propuesta (aprobada e implementada)
+
+1. **Medir lo que es esperar.** Una consulta de diagnóstico,
+   `quietos_del_grupo()`, con los pulsos seguidos sin avance. El banco y
+   `medicion_pulsos` cuentan como espera solo los pulsos con quietos > 0, e
+   informan la espera más larga contra su plazo. Sin cambios de IA; se
+   regraba la referencia de esta métrica.
+2. **El plazo sale de lo que bloquea.** En vez de la ronda más larga que el
+   grupo ve, cuentan solo los vigías cuya vigilancia prevista corta el
+   camino del grupo hacia su meta (los que hacen que la ruta sigilosa quede
+   vista u oída). Se espera hasta que el que bloquea complete su vuelta: el
+   doble si es indisciplinado, como hoy. Si ninguno bloquea y aun así no
+   hay paso, se usa `ESPERA_MINIMA`.
+3. Lo que queda para la familia «el tiempo de los guardias» (5.5): calcular
+   la ventana exacta en la que se abre el paso (`VentanaDePaso`), en lugar de
+   esperar una vuelta entera. La 5.3 deja el plazo atado a quien bloquea;
+   la 5.5 lo afina con el calendario.
+
+Efecto esperado: esperas más cortas donde la ronda larga no tiene que ver
+con el camino, y la decisión del jugador antes. El resultado no queda
+asegurado: el grupo puede salir antes y ser visto, así el combate sigue
+pudiéndose dar vuelta.
+
+## Resultado de la 5.3 y corrección del banco
+
+- Implementados los puntos 1 y 2: `espera_del_grupo()` solo con quietos > 0;
+  `Avance::bloquean` (vigías que alguna vez vigilan el camino más corto,
+  `vigilancia_por_vigia`) y `plazo_de_espera(plan)` sale de ellos.
+- **El banco estaba mal armado**: probaba al jugador solo contra 8 rivales.
+  Ahora usa el grupo del juego (`grupo_de_ataque`, 3 miembros) y, por
+  pedido del usuario, **bandos iguales** (`igualar_bandos`, temporal): se mira
+  la IA, no el balance. La referencia pasa a `tests/datos/capacidad.txt`
+  (5.2 + 5.3, 3 contra 3), verificada dos veces. La línea base de la etapa 4
+  de arriba queda solo como historia.
+- `escenarios_simples_conectados_distintos_y_jugables` falla desde la 5.3
+  (Ladera): persecución sin fin entre Asaltar y un guardia que huye. Queda
+  para el rediseño del combate abierto.
+
+### Línea base 3 contra 3
+
+| Caso | Desenlaces | Objetivo (sin alarma) |
+|---|---|---|
+| Calles ordenadas | éxito 10, bloqueado 4, retirada 2, captura 2, sin desenlace 2 | 13 (0) |
+| Calles viejas | sin desenlace 10, éxito 5, captura 3, bloqueado 2 | 10 (0) |
+| Palacio, robar | sin desenlace 10, retirada 4, bloqueado 3, éxito 2, captura 1 | 6 (0) |
+| Palacio, rescatar | éxito 11, sin desenlace 7, bloqueado 2 | 17 (11) |
+| Gran puerto | sin desenlace 14, éxito 4, retirada 2 | 7 (0) |
+| Campamento en ladera | captura 9, éxito 6, retirada 5 | 9 (0) |
+| Fuerte | bloqueado 9, sin desenlace 6, captura 3, retirada 2 | 4 (0) |
+| Descampado | retirada 10, éxito 8, captura 2 | 12 (0) |
