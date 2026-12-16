@@ -15,7 +15,7 @@ const MEMORIA_VISTAS: usize = 8;
 /// Pulsos sin verlo para que la lectura pase a desconocida.
 const OLVIDO: u64 = 4;
 /// Ventana, en pulsos, para juzgar hacia dónde va.
-const VENTANA: u64 = 6;
+pub(super) const VENTANA: u64 = 6;
 /// Eficiencia mínima (avance por el camino / pulsos) para afirmar que viene
 /// o que huye.
 const EFICIENCIA: f32 = 0.34;
@@ -23,6 +23,23 @@ const EFICIENCIA: f32 = 0.34;
 const ATRINCHERADO: u64 = 6;
 /// Pulsos quieto para leer que no se mueve.
 const QUIETO: u64 = 3;
+
+/// La lectura de los rivales: parte de la mente del grupo (capa 4). Se
+/// actualiza al cierre del pulso con lo que el grupo percibe; los planes la
+/// consultan como un hecho, y cada uno decide qué hacer con ella.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(super) struct LecturaRivales {
+    /// Lo que el grupo recuerda de cada rival.
+    pub(super) observados: BTreeMap<IdFicha, Observado>,
+    /// Lo que el grupo cree que hace cada rival, con su seguridad.
+    lecturas: BTreeMap<IdFicha, (Lectura, u8)>,
+    /// El grupo oyó una alarma en este combate.
+    alarma_oida: bool,
+    /// Último pulso en que el grupo vio caer a un rival.
+    caida_rival_vista: Option<u64>,
+    /// Último pulso en que el grupo oyó una alarma.
+    pub(super) alarma_pulso: Option<u64>,
+}
 
 /// Lo que el grupo recuerda de un rival.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -120,6 +137,7 @@ impl Encuentro {
             // Una alarma la oye quien estaba cerca de donde sonó, según lo
             // último que el grupo sabe de él.
             let ultima = self
+                .lectura
                 .observados
                 .get(&r.id)
                 .and_then(|o| o.vistas.last().map(|v| v.1));
@@ -146,22 +164,24 @@ impl Encuentro {
                 && !r.puede_actuar()
                 && self.ficha_observable(r)
                 && self
+                    .lectura
                     .observados
                     .get(&r.id)
                     .and_then(|o| o.vistas.last())
                     .is_some_and(|v| {
                         v.0 + 1 >= pulso
                             && self
+                                .lectura
                                 .lecturas
                                 .get(&r.id)
                                 .is_some_and(|l| l.0 != Lectura::Desconocido)
                     })
         });
         if cayo {
-            self.caida_rival_vista = Some(pulso);
+            self.lectura.caida_rival_vista = Some(pulso);
         }
         for (id, vista, sabe) in nuevas {
-            let o = self.observados.entry(id).or_default();
+            let o = self.lectura.observados.entry(id).or_default();
             if let Some(p) = vista {
                 o.vistas.push((pulso, p));
                 if o.vistas.len() > MEMORIA_VISTAS {
@@ -171,15 +191,16 @@ impl Encuentro {
             o.sabe |= sabe;
         }
         if !alarmas.is_empty() {
-            self.alarma_pulso = Some(pulso);
+            self.lectura.alarma_pulso = Some(pulso);
         }
         // La alarma pasa de grito en grito: quien estaba al alcance del grito
         // de otro que sabía, también sabe (según lo último que se vio de
         // cada uno).
-        if !alarmas.is_empty() || self.alarma_oida {
-            self.alarma_oida = true;
+        if !alarmas.is_empty() || self.lectura.alarma_oida {
+            self.lectura.alarma_oida = true;
             loop {
                 let saben: Vec<Posicion> = self
+                    .lectura
                     .observados
                     .values()
                     .filter(|o| o.sabe)
@@ -187,7 +208,7 @@ impl Encuentro {
                     .chain(alarmas.iter().copied())
                     .collect();
                 let mut cambio = false;
-                for o in self.observados.values_mut().filter(|o| !o.sabe) {
+                for o in self.lectura.observados.values_mut().filter(|o| !o.sabe) {
                     if o.vistas.last().is_some_and(|v| {
                         saben
                             .iter()
@@ -202,7 +223,7 @@ impl Encuentro {
                 }
             }
         }
-        self.lecturas = self.leer_rivales();
+        self.lectura.lecturas = self.leer_rivales();
     }
 
     /// Lee a cada rival recordado.
@@ -222,7 +243,8 @@ impl Encuentro {
             .map(|f| f.posicion)
             .collect();
         let al_grupo = distancias_por_camino(&escena, &origenes);
-        self.observados
+        self.lectura
+            .observados
             .iter()
             .map(|(id, o)| (*id, self.leer(*id, o, &al_grupo)))
             .collect()
@@ -273,7 +295,7 @@ impl Encuentro {
         // Alejarse solo se lee como huida si el grupo acaba de abatir a uno
         // de los suyos (ahí es cuando el miedo los quiebra); si no, es un
         // rodeo o va a avisar a alguien.
-        let caida_reciente = self.caida_rival_vista.is_some();
+        let caida_reciente = self.lectura.caida_rival_vista.is_some();
         let corto = recientes.iter().find(|(t, _)| ultimo - t <= 2).copied();
         let se_mueve = corto.is_some_and(|(t, p)| t < ultimo && distancia(p, donde) >= 2);
         let alejandose =
@@ -328,52 +350,15 @@ impl Encuentro {
         (Lectura::Viene, 50)
     }
 
-    /// Cuánta información tiene el grupo para leer al rival (0 poca, 1
-    /// media, 2 mucha): poca si está lejos o la alarma acaba de sonar;
-    /// mucha si está cerca, alarmado y sin obstáculos en el medio.
-    pub fn informacion_sobre(&self, rival: IdFicha, al_grupo: Option<u32>) -> u8 {
-        let Some(r) = self.ficha(rival) else { return 0 };
-        let cerca = self
-            .fichas
-            .iter()
-            .filter(|f| f.aliado && f.puede_actuar())
-            .map(|f| distancia(f.posicion, r.posicion))
-            .min()
-            .unwrap_or(u16::MAX);
-        let alarma_reciente = self
-            .alarma_pulso
-            .is_some_and(|t| self.pulso.saturating_sub(t) <= 2);
-        if cerca > 12 || alarma_reciente {
-            return 0;
-        }
-        let sabe = self.observados.get(&rival).is_some_and(|o| o.sabe);
-        let despejado = al_grupo.is_some_and(|d| d <= u32::from(cerca) + 2);
-        if cerca <= 8 && sabe && despejado {
-            2
-        } else {
-            1
-        }
-    }
-
-    /// Cuántas veces vio el grupo al rival en la ventana de lectura.
-    pub fn vistas_recientes(&self, rival: IdFicha) -> usize {
-        self.observados.get(&rival).map_or(0, |o| {
-            o.vistas
-                .iter()
-                .filter(|(t, _)| self.pulso.saturating_sub(*t) <= VENTANA)
-                .count()
-        })
-    }
-
     /// Lo que el grupo cree de un rival.
     pub fn lectura_de(&self, rival: IdFicha) -> Option<(Lectura, u8)> {
-        self.lecturas.get(&rival).copied()
+        self.lectura.lecturas.get(&rival).copied()
     }
 
     /// La lectura que más se repite entre los rivales vistos hace poco.
     pub fn lectura_del_bando(&self) -> Option<Lectura> {
         let mut cuenta: BTreeMap<Lectura, usize> = BTreeMap::new();
-        for (l, _) in self.lecturas.values() {
+        for (l, _) in self.lectura.lecturas.values() {
             if *l != Lectura::Desconocido {
                 *cuenta.entry(*l).or_default() += 1;
             }

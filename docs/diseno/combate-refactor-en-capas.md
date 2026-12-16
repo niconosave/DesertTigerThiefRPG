@@ -344,6 +344,19 @@ reinos o hermandades no cambia la estructura: cada facción presente es una
 mente más. El costo crece con la cantidad de facciones en el escenario, no con
 la cantidad de fichas por casillas.
 
+**La lectura del rival** (agregada en la etapa 5, PLAN-2026-089). Además del
+terreno, la mente del grupo guarda lo que sabe de cada rival y cómo lo lee:
+dónde lo vio en los últimos pulsos, si cree que sabe del grupo y qué cree
+que hace (*ronda*, *viene*, *quieto*, *se atrinchera*, *pelea*, *se aleja*,
+*huye*, *dudosa* o *desconocido*). Algunas lecturas son ambiguas a propósito:
+*quieto* es «aguanta o está por venir», y el grupo elige qué suponer. Se lee
+con lo que el grupo observa y el contexto (la alarma, si abatieron a alguno
+de ellos, el camino real), no con el plan del rival; la única excepción,
+aprobada por el usuario, es la actitud: al ver a un guardia, se nota si está
+alarmado. Puede equivocarse, y eso es buscado. Es un hecho para los planes,
+no una orden: cada plan decide qué hacer con ella. Si en la práctica el
+grupo se equivoca demasiado, se le pasa el estado interno del rival.
+
 **Visión por personaje.** El negro y gris de lo que vio cada uno. La mente de
 un personaje suma a la de su bando lo que vio él (o le resta lo que no le
 contaron). Como ver es barato y la perspectiva no copia, el costo es

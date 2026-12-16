@@ -22,6 +22,44 @@ pub struct DiagRival {
 }
 
 impl Encuentro {
+    /// Cuánta información tiene el grupo para leer al rival (0 poca, 1
+    /// media, 2 mucha): poca si está lejos o la alarma acaba de sonar;
+    /// mucha si está cerca, alarmado y sin obstáculos en el medio.
+    pub fn informacion_sobre(&self, rival: IdFicha, al_grupo: Option<u32>) -> u8 {
+        let Some(r) = self.ficha(rival) else { return 0 };
+        let cerca = self
+            .fichas
+            .iter()
+            .filter(|f| f.aliado && f.puede_actuar())
+            .map(|f| distancia(f.posicion, r.posicion))
+            .min()
+            .unwrap_or(u16::MAX);
+        let alarma_reciente = self
+            .lectura
+            .alarma_pulso
+            .is_some_and(|t| self.pulso.saturating_sub(t) <= 2);
+        if cerca > 12 || alarma_reciente {
+            return 0;
+        }
+        let sabe = self.lectura.observados.get(&rival).is_some_and(|o| o.sabe);
+        let despejado = al_grupo.is_some_and(|d| d <= u32::from(cerca) + 2);
+        if cerca <= 8 && sabe && despejado {
+            2
+        } else {
+            1
+        }
+    }
+
+    /// Cuántas veces vio el grupo al rival en la ventana de lectura.
+    pub fn vistas_recientes(&self, rival: IdFicha) -> usize {
+        self.lectura.observados.get(&rival).map_or(0, |o| {
+            o.vistas
+                .iter()
+                .filter(|(t, _)| self.pulso.saturating_sub(*t) <= super::lectura::VENTANA)
+                .count()
+        })
+    }
+
     /// Cada rival que pelea o puede sumarse, con lo que el grupo cree y lo
     /// que de verdad pasa.
     pub fn diag_rivales(&self) -> Vec<DiagRival> {

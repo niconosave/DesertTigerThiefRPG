@@ -7,6 +7,7 @@ mod conocimiento;
 mod diagnostico;
 pub use diagnostico::DiagRival;
 mod lectura;
+use lectura::LecturaRivales;
 pub use lectura::{Lectura, Observado};
 mod elementos;
 mod error;
@@ -900,16 +901,9 @@ pub struct Encuentro {
     vistas: Option<BTreeMap<IdFicha, BTreeSet<IdFicha>>>,
     /// Rivales que cada ficha ya ubicó.
     ubicados: BTreeMap<IdFicha, BTreeSet<IdFicha>>,
-    /// Lo que el grupo recuerda de cada rival (ver `lectura.rs`).
-    observados: BTreeMap<IdFicha, Observado>,
-    /// Lo que el grupo cree que hace cada rival, con su seguridad.
-    lecturas: BTreeMap<IdFicha, (Lectura, u8)>,
-    /// El grupo oyó una alarma en este combate.
-    alarma_oida: bool,
-    /// Último pulso en que el grupo vio caer a un rival.
-    caida_rival_vista: Option<u64>,
-    /// Último pulso en que el grupo oyó una alarma.
-    alarma_pulso: Option<u64>,
+    /// Mente del grupo (capa 4): lo que sabe de cada rival y cómo lo lee
+    /// (ver `lectura.rs`).
+    lectura: LecturaRivales,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Intento {

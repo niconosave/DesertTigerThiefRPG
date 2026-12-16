@@ -626,6 +626,43 @@ mínima que necesitan, según lo que hoy le preguntan a la copia:
 | Rutas físicas (`espacio.rs:465`) | `vecinos`, `contacto`, `puerta_cerrada_en`, fichas |
 | Rutas sigilosas (`vigilancia.rs:970`) | Lo anterior, más `espacio_en`, `privada`, `publicos`, `desconfian`, `puertas_oidas`, la vigilancia prevista y las dimensiones, que se leen del encuentro |
 
+#### 4.3.3 Lectura del rival (etapa 5)
+
+`encuentros/lectura.rs`. Estado en `Encuentro::lectura: LecturaRivales`
+(mente del grupo), actualizado al cierre del pulso por
+`registrar_observaciones`, después de `actualizar_ubicacion`.
+
+```rust
+pub struct Observado { pub vistas: Vec<(u64, Posicion)>, pub sabe: bool }
+
+pub enum Lectura {
+    Ronda, Viene, SeAtrinchera, Pelea, Huye,
+    Quieto,   // ambigua: SeAtrinchera o Viene
+    SeAleja,  // ambigua: Viene (rodeo) o Huye
+    Dudosa, Desconocido,
+}
+impl Lectura {
+    pub fn posibles(self) -> &'static [Lectura];
+    pub fn asumida(self) -> Lectura;
+}
+
+impl Encuentro {
+    pub fn lectura_de(&self, rival: IdFicha) -> Option<(Lectura, u8)>; // y seguridad
+    pub fn lectura_del_bando(&self) -> Option<Lectura>;
+}
+```
+
+- Memoria: 8 vistas por rival. *Sabe* si lo tuvo cerca y de frente, estuvo
+  en contacto, oyó una alarma (de grito en grito entre los rivales
+  recordados) o, al verlo, está alarmado.
+- Reglas, en orden: contacto → *pelea*; no sabe → *ronda*; se desplazó 2
+  casillas o más en 2 pulsos → *viene*, o si se aleja, *huye* (si el grupo ya
+  abatió a alguno de ellos) o *se aleja*; quieto 3 pulsos → *quieto*, y 6 o
+  más → *se atrinchera*; si no, la ventana de 6 pulsos por el camino real.
+  Sin verlo 4 pulsos → *desconocido*.
+- Costo: 0,6 ms por pulso en los escenarios pesados.
+- Medición: prueba ignorada `acierto_lectura` (temporal, etapa 6).
+
 ### 4.4 Capa 5: la pizarra
 
 #### 4.4.1 Claves y entradas
