@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-087 |
-| Estado | Completado; falta la prueba jugable del usuario |
+| Estado | Completado |
 | Creado | 2026-12-16 |
 | Actualizado | 2026-12-16 |
 
@@ -61,7 +61,7 @@ cuando se mueven las fichas. La pizarra guarda eso.
 7. [x] `medicion_pulsos` también mide `peligro_visible`, fuera del tiempo del
        pulso.
 8. [x] Huellas idénticas, con y sin `verificar_pizarra`.
-9. [ ] Prueba jugable del usuario.
+9. [x] Prueba jugable del usuario (2026-12-16): Calles ordenadas y viejas, campamento, fuerte, costa, ribera y pantano, con el combate a 3 y a 10 veces la velocidad; todo fluido.
 
 ## Resultado de la implementación
 
