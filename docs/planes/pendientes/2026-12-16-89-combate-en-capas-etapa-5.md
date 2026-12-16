@@ -421,6 +421,19 @@ bloqueo global por falta de progreso.
 Reemplaza a la 5.4 y la 5.5 hasta resolverse; las familias de contexto
 quedan para después.
 
+0. **Lectura del rival** (idea del usuario). El grupo interpreta qué está
+   haciendo el bando rival a partir de lo que observa, no de su plan
+   interno: *viene* (acortan distancia), *se atrinchera* (quietos en sus
+   puestos, aunque saben del grupo), *huye* (se alejan o salen), *ronda*
+   (siguen su rutina, no saben) o *desconocido* (no se los ve). Se recalcula
+   cada pulso con las posiciones vistas en los últimos pulsos, puede
+   equivocarse (un guardia que se aleja para dar la vuelta parece huir), y
+   es un hecho del contexto, no una orden. Los puntos siguientes la usan en
+   vez de los estados internos del rival (alerta, quebrado): Resistir se
+   cumple si el rival *se atrinchera*; ante *huye*, se remata o se toma el
+   objetivo en lugar de perseguir; la inactividad le dice al jugador qué
+   cree el grupo que hace el rival. Se muestra en el comentario del
+   combate.
 1. **Todo plan del grupo mide su avance hacia su propósito**, como ya hace
    el sigilo: Asaltar hacia el objetivo (distancia y golpes al objetivo),
    Salir y Retirada hacia la salida, Resistir según si alguien se acerca.
