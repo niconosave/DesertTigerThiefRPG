@@ -2368,6 +2368,7 @@ mod pruebas {
         };
         let mut tabla: BTreeMap<(Lectura, Option<Lectura>), u32> = BTreeMap::new();
         let mut demoras: Vec<u32> = vec![];
+        let mut por_info: BTreeMap<(Lectura, u8), (u32, u32)> = BTreeMap::new();
         for caso in CASOS_CAPACIDAD {
             if filtro
                 .as_deref()
@@ -2388,6 +2389,19 @@ mod pruebas {
                             continue;
                         }
                         *tabla.entry((l, verdad(&pulsos, t, k))).or_default() += 1;
+                        if let Some(v) = verdad(&pulsos, t, k) {
+                            let n = pulsos[t][k].al_grupo.unwrap_or(99);
+                            let nivel = if n > 12 {
+                                0
+                            } else if n > 5 {
+                                1
+                            } else {
+                                2
+                            };
+                            let e = por_info.entry((v, nivel)).or_insert((0u32, 0u32));
+                            e.1 += 1;
+                            e.0 += u32::from(l == v);
+                        }
                     }
                 }
                 // Demora: cuando la verdad cambia, pulsos hasta que la lectura
@@ -2425,6 +2439,13 @@ mod pruebas {
                 bien += b;
                 total += t;
             }
+        }
+        for ((v, nivel), (b, t)) in &por_info {
+            let nombre = ["lejos", "media", "cerca"][usize::from(*nivel)];
+            println!(
+                "info {nombre:5} verdad {v:?}: {b}/{t} ({:.0} %)",
+                100.0 * f64::from(*b) / f64::from((*t).max(1))
+            );
         }
         demoras.sort();
         println!(

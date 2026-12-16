@@ -13,6 +13,8 @@ pub struct DiagRival {
     pub fuera: bool,
     /// Huye de verdad: su bando se quebró.
     pub huye: bool,
+    /// Veces que el grupo lo vio en los últimos 6 pulsos.
+    pub vistas_recientes: usize,
     /// Pulsos por el camino real hasta el miembro capaz más cercano.
     pub al_grupo: Option<u32>,
 }
@@ -41,6 +43,7 @@ impl Encuentro {
                     && origenes.iter().any(|m| self.contacto(*m, r.posicion)),
                 fuera: r.salio || !r.puede_actuar() || self.huyendo(r.id),
                 huye: self.huyendo(r.id),
+                vistas_recientes: self.vistas_recientes(r.id),
                 al_grupo: al_grupo.get(&r.posicion).copied(),
             })
             .collect()

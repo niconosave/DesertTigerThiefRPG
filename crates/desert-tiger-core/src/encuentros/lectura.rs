@@ -274,6 +274,16 @@ impl Encuentro {
         (Lectura::Viene, 50)
     }
 
+    /// Cuántas veces vio el grupo al rival en la ventana de lectura.
+    pub fn vistas_recientes(&self, rival: IdFicha) -> usize {
+        self.observados.get(&rival).map_or(0, |o| {
+            o.vistas
+                .iter()
+                .filter(|(t, _)| self.pulso.saturating_sub(*t) <= VENTANA)
+                .count()
+        })
+    }
+
     /// Lo que el grupo cree de un rival.
     pub fn lectura_de(&self, rival: IdFicha) -> Option<(Lectura, u8)> {
         self.lecturas.get(&rival).copied()

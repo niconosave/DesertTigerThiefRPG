@@ -624,3 +624,11 @@ jugador «sin avance» (reintentar o retirarse); el banco lo cuenta como
 Ojo: igualar los bandos (3 contra 3) puede haber sacado a guardias que
 habrían oído y pasado el grito; en el juego real este caso es más raro,
 pero la falla de lógica es la misma.
+
+### ¿Falla *viene* por falta de información?
+
+Medido por cantidad de vistas (5 o más en 6 pulsos: 310 de 335 casos, 49 %)
+y por distancia (cerca, a 5 o menos: 50 %; media: 42 %; lejos: 58 %): no.
+Lo que falla es casi siempre el mismo caso, a cualquier distancia: un
+guardia quieto (133 de los 176 errores se leyeron *se atrinchera*) que
+después arranca. Es el caso ambiguo de verdad: aguanta o se manda.
