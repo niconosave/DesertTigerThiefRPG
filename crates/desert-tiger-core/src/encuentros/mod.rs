@@ -908,6 +908,8 @@ pub struct Encuentro {
     alarma_oida: bool,
     /// Último pulso en que el grupo vio caer a un rival.
     caida_rival_vista: Option<u64>,
+    /// Último pulso en que el grupo oyó una alarma.
+    alarma_pulso: Option<u64>,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Intento {

@@ -19,7 +19,9 @@ const VENTANA: u64 = 6;
 /// Eficiencia mínima (avance por el camino / pulsos) para afirmar que viene
 /// o que huye.
 const EFICIENCIA: f32 = 0.34;
-/// Pulsos quieto para leer que se atrinchera.
+/// Pulsos quieto para dejar de dudar y leer que se atrinchera.
+const ATRINCHERADO: u64 = 6;
+/// Pulsos quieto para leer que no se mueve.
 const QUIETO: u64 = 3;
 
 /// Lo que el grupo recuerda de un rival.
@@ -45,10 +47,40 @@ pub enum Lectura {
     Pelea,
     /// Sabe y se aleja del grupo.
     Huye,
+    /// Sabe y está quieto hace poco: aguanta o está por venir. Ambigua.
+    Quieto,
+    /// Sabe y se aleja sin que el grupo haya abatido a nadie: un rodeo, va
+    /// a avisar o huye. Ambigua.
+    SeAleja,
     /// Sabe, se mueve, y ningún destino explica bien lo que hace.
     Dudosa,
     /// Hace rato que no se lo ve.
     Desconocido,
+}
+
+impl Lectura {
+    /// Lo que puede estar pasando según esta lectura: una sola cosa si es
+    /// clara, dos si es ambigua; nada si no se sabe.
+    pub fn posibles(self) -> &'static [Lectura] {
+        match self {
+            Lectura::Quieto => &[Lectura::SeAtrinchera, Lectura::Viene],
+            Lectura::SeAleja => &[Lectura::Viene, Lectura::Huye],
+            Lectura::Dudosa | Lectura::Desconocido => &[],
+            Lectura::Ronda => &[Lectura::Ronda],
+            Lectura::Viene => &[Lectura::Viene],
+            Lectura::SeAtrinchera => &[Lectura::SeAtrinchera],
+            Lectura::Pelea => &[Lectura::Pelea],
+            Lectura::Huye => &[Lectura::Huye],
+        }
+    }
+    /// Lo que el grupo supone si tiene que elegir una.
+    pub fn asumida(self) -> Lectura {
+        match self {
+            Lectura::Quieto => Lectura::SeAtrinchera,
+            Lectura::SeAleja => Lectura::Viene,
+            l => l,
+        }
+    }
 }
 
 impl Encuentro {
@@ -96,7 +128,14 @@ impl Encuentro {
                     .iter()
                     .any(|a| distancia(*a, p) <= vigilancia::ALCANCE_GRITO as u16)
             });
-            nuevas.push((r.id, visto.then_some(r.posicion), pudo_ver || oyo));
+            // Al verlo, se nota si está alarmado: la cara, los movimientos
+            // bruscos. Eso no se adivina por los pasos.
+            let alarmado = visto && r.puede_actuar() && self.enterado(r.id);
+            nuevas.push((
+                r.id,
+                visto.then_some(r.posicion),
+                pudo_ver || oyo || alarmado,
+            ));
         }
         let pulso = self.pulso;
         // Un rival que el grupo vio de pie y ahora ve caído.
@@ -130,6 +169,9 @@ impl Encuentro {
                 }
             }
             o.sabe |= sabe;
+        }
+        if !alarmas.is_empty() {
+            self.alarma_pulso = Some(pulso);
         }
         // La alarma pasa de grito en grito: quien estaba al alcance del grito
         // de otro que sabía, también sabe (según lo último que se vio de
@@ -248,7 +290,7 @@ impl Encuentro {
             } else if caida_reciente {
                 (Lectura::Huye, 80)
             } else {
-                (Lectura::Dudosa, 0)
+                (Lectura::SeAleja, 0)
             };
         }
         // Quieto: en los últimos pulsos no se apartó más de una casilla.
@@ -257,7 +299,19 @@ impl Encuentro {
             .filter(|(t, _)| ultimo - t <= QUIETO)
             .all(|(_, p)| distancia(*p, donde) <= 1);
         if quieto {
-            return (Lectura::SeAtrinchera, 100);
+            // Mucho tiempo quieto es atrincherarse; poco, no se sabe.
+            let quieto_desde = o
+                .vistas
+                .iter()
+                .rev()
+                .take_while(|(_, p)| distancia(*p, donde) <= 1)
+                .last()
+                .map_or(ultimo, |v| v.0);
+            return if ultimo - quieto_desde >= ATRINCHERADO {
+                (Lectura::SeAtrinchera, 100)
+            } else {
+                (Lectura::Quieto, 50)
+            };
         }
         // Se mueve despacio: lo decide la ventana larga, por el camino.
         let (desde_t, desde) = recientes[0];
@@ -268,10 +322,37 @@ impl Encuentro {
             return if caida_reciente {
                 (Lectura::Huye, 50)
             } else {
-                (Lectura::Dudosa, 0)
+                (Lectura::SeAleja, 0)
             };
         }
         (Lectura::Viene, 50)
+    }
+
+    /// Cuánta información tiene el grupo para leer al rival (0 poca, 1
+    /// media, 2 mucha): poca si está lejos o la alarma acaba de sonar;
+    /// mucha si está cerca, alarmado y sin obstáculos en el medio.
+    pub fn informacion_sobre(&self, rival: IdFicha, al_grupo: Option<u32>) -> u8 {
+        let Some(r) = self.ficha(rival) else { return 0 };
+        let cerca = self
+            .fichas
+            .iter()
+            .filter(|f| f.aliado && f.puede_actuar())
+            .map(|f| distancia(f.posicion, r.posicion))
+            .min()
+            .unwrap_or(u16::MAX);
+        let alarma_reciente = self
+            .alarma_pulso
+            .is_some_and(|t| self.pulso.saturating_sub(t) <= 2);
+        if cerca > 12 || alarma_reciente {
+            return 0;
+        }
+        let sabe = self.observados.get(&rival).is_some_and(|o| o.sabe);
+        let despejado = al_grupo.is_some_and(|d| d <= u32::from(cerca) + 2);
+        if cerca <= 8 && sabe && despejado {
+            2
+        } else {
+            1
+        }
     }
 
     /// Cuántas veces vio el grupo al rival en la ventana de lectura.

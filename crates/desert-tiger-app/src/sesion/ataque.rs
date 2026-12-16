@@ -2369,6 +2369,7 @@ mod pruebas {
         let mut tabla: BTreeMap<(Lectura, Option<Lectura>), u32> = BTreeMap::new();
         let mut demoras: Vec<u32> = vec![];
         let mut por_info: BTreeMap<(Lectura, u8), (u32, u32)> = BTreeMap::new();
+        let mut conjunto: BTreeMap<(Lectura, u8), (u32, u32)> = BTreeMap::new();
         for caso in CASOS_CAPACIDAD {
             if filtro
                 .as_deref()
@@ -2390,17 +2391,13 @@ mod pruebas {
                         }
                         *tabla.entry((l, verdad(&pulsos, t, k))).or_default() += 1;
                         if let Some(v) = verdad(&pulsos, t, k) {
-                            let n = pulsos[t][k].al_grupo.unwrap_or(99);
-                            let nivel = if n > 12 {
-                                0
-                            } else if n > 5 {
-                                1
-                            } else {
-                                2
-                            };
+                            let nivel = pulsos[t][k].informacion;
                             let e = por_info.entry((v, nivel)).or_insert((0u32, 0u32));
                             e.1 += 1;
-                            e.0 += u32::from(l == v);
+                            e.0 += u32::from(l.asumida() == v);
+                            let c = conjunto.entry((v, nivel)).or_insert((0u32, 0u32));
+                            c.1 += 1;
+                            c.0 += u32::from(l.posibles().contains(&v));
                         }
                     }
                 }
@@ -2441,10 +2438,12 @@ mod pruebas {
             }
         }
         for ((v, nivel), (b, t)) in &por_info {
-            let nombre = ["lejos", "media", "cerca"][usize::from(*nivel)];
+            let nombre = ["poca", "media", "mucha"][usize::from(*nivel)];
+            let (cb, _) = conjunto[&(*v, *nivel)];
             println!(
-                "info {nombre:5} verdad {v:?}: {b}/{t} ({:.0} %)",
-                100.0 * f64::from(*b) / f64::from((*t).max(1))
+                "info {nombre:5} verdad {v:?}: asumida {b}/{t} ({:.0} %), entre las posibles {cb}/{t} ({:.0} %)",
+                100.0 * f64::from(*b) / f64::from((*t).max(1)),
+                100.0 * f64::from(cb) / f64::from((*t).max(1))
             );
         }
         demoras.sort();

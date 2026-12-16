@@ -632,3 +632,29 @@ y por distancia (cerca, a 5 o menos: 50 %; media: 42 %; lejos: 58 %): no.
 Lo que falla es casi siempre el mismo caso, a cualquier distancia: un
 guardia quieto (133 de los 176 errores se leyeron *se atrinchera*) que
 después arranca. Es el caso ambiguo de verdad: aguanta o se manda.
+
+### Actitud visible, lecturas ambiguas e información por contexto
+
+- **Actitud visible**: al ver a un guardia, el grupo nota si está alarmado
+  (no lo adivina por los pasos).
+- **Ambiguas**: *quieto* (sabe, quieto hace menos de 6 pulsos: aguanta o
+  está por venir; se asume que aguanta) y *se aleja* (sabe, se aleja sin
+  que el grupo haya abatido a nadie: rodeo, va a avisar o huye; se asume
+  que viene). `Lectura::posibles` y `Lectura::asumida`.
+- **Información por contexto** (idea del usuario): poca si el rival está a
+  más de 12 o la alarma sonó hace 2 pulsos o menos; mucha si está a 8 o
+  menos, el grupo sabe que está alarmado y el camino es directo (no más de
+  2 pasos sobre la distancia en línea recta); media, el resto.
+
+| Verdad | Información | Asumida | Entre las posibles |
+|---|---|---|---|
+| Viene | poca | 39 % | 57 % |
+| Viene | media | 60 % | 79 % |
+| Viene | mucha | 55 % | 75 % |
+| Se atrinchera | poca / media / mucha | 75 / 96 / 85 % | igual |
+| Huye | poca / media / mucha | 97 / 93 / 68 % | igual |
+| Ronda | poca / media | 98 / 99 % | igual |
+| Pelea | todas | 100 % | igual |
+
+(«Ronda con mucha información» no existe por definición: mucha pide que el
+grupo crea que el rival está alarmado.)
