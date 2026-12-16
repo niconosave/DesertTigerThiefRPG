@@ -116,6 +116,7 @@ impl Encuentro {
         self.hubo_acto |= !self.actos().is_empty();
         self.vigilar(azar)?;
         self.actualizar_ubicacion();
+        self.registrar_observaciones();
         self.recordar_terreno();
         Ok(())
     }

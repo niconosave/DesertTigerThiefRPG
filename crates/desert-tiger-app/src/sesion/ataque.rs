@@ -2220,6 +2220,7 @@ mod pruebas {
         semilla: u64,
         tope: u64,
         tiempos: &mut Vec<f64>,
+        mut registro: Option<&mut Vec<Vec<desert_tiger_core::encuentros::DiagRival>>>,
     ) -> String {
         use desert_tiger_core::encuentros::{Desenlace, Situacion};
         let claves = p.contenido.claves();
@@ -2273,6 +2274,9 @@ mod pruebas {
                 break;
             }
             tiempos.push(inicio.elapsed().as_secs_f64() * 1000.0);
+            if let Some(r) = registro.as_deref_mut() {
+                r.push(motor.diag_rivales());
+            }
             if objetivo.is_none() && motor.objetivo_alcanzado() {
                 objetivo = Some(motor.pulso);
                 alarma_antes = motor.en_alerta(false);
@@ -2315,6 +2319,126 @@ mod pruebas {
     /// Banco de capacidad (PLAN-2026-089, contrato 16, 8.5). La primera vez
     /// (o con `GRABAR=1`) graba la referencia; si no, compara con ella.
     /// `CASOS="a;b"`, `SEMILLAS` (20) y `PULSOS` (200).
+    /// Acierto de la lectura del rival (PLAN-2026-089, punto 0): cada
+    /// lectura se compara con lo que el rival hizo de verdad en los pulsos
+    /// siguientes. Temporal: se borra en la etapa 6.
+    #[test]
+    #[ignore]
+    fn acierto_lectura() {
+        use desert_tiger_core::encuentros::{DiagRival, Lectura};
+        use std::collections::BTreeMap;
+        let (p, _) = partida();
+        let (mut p_rescate, _) = partida();
+        preparar_rescate(&mut p_rescate, false);
+        let var = |n: &str, d: u64| std::env::var(n).map_or(d, |v| v.parse().unwrap());
+        let (semillas, tope) = (var("SEMILLAS", 5), var("PULSOS", 200));
+        let filtro = std::env::var("CASOS").ok();
+        // La verdad sale de lo que el rival hace en los pulsos siguientes.
+        let verdad = |pulsos: &[Vec<DiagRival>], t: usize, k: usize| -> Option<Lectura> {
+            let r = &pulsos[t][k];
+            if r.contacto {
+                return Some(Lectura::Pelea);
+            }
+            if !r.enterado {
+                return Some(Lectura::Ronda);
+            }
+            let futuro: Vec<&DiagRival> = pulsos[t + 1..].iter().take(6).map(|p| &p[k]).collect();
+            if futuro.len() < 4 {
+                return None;
+            }
+            // Solo cuenta lo que hace el rival: si el grupo se le acerca a
+            // un guardia quieto, el guardia se atrinchera, no viene.
+            if futuro.iter().take(4).all(|f| {
+                let (a, b) = (f.posicion, r.posicion);
+                a.x.abs_diff(b.x).max(a.y.abs_diff(b.y)) <= 1 && a.z == b.z
+            }) {
+                return Some(Lectura::SeAtrinchera);
+            }
+            if futuro.iter().any(|f| f.contacto) {
+                return Some(Lectura::Viene);
+            }
+            let fin = futuro.last()?;
+            if fin.fuera && !r.fuera {
+                return Some(Lectura::Huye);
+            }
+            let (d0, d1) = (r.al_grupo? as i64, fin.al_grupo? as i64);
+            if d1 <= d0 - 3 {
+                Some(Lectura::Viene)
+            } else if d1 >= d0 + 3 {
+                Some(Lectura::Huye)
+            } else {
+                None
+            }
+        };
+        let mut tabla: BTreeMap<(Lectura, Option<Lectura>), u32> = BTreeMap::new();
+        let mut demoras: Vec<u32> = vec![];
+        for caso in CASOS_CAPACIDAD {
+            if filtro
+                .as_deref()
+                .is_some_and(|f| !f.split(';').any(|c| c == caso.0))
+            {
+                continue;
+            }
+            let pp = if caso.1 == "rescatar" { &p_rescate } else { &p };
+            for semilla in 1..=semillas {
+                let mut pulsos = vec![];
+                partida_de_capacidad(pp, caso, semilla, tope, &mut vec![], Some(&mut pulsos));
+                for t in 0..pulsos.len() {
+                    for k in 0..pulsos[t].len() {
+                        let Some(l) = pulsos[t][k].lectura else {
+                            continue;
+                        };
+                        if l == Lectura::Desconocido {
+                            continue;
+                        }
+                        *tabla.entry((l, verdad(&pulsos, t, k))).or_default() += 1;
+                    }
+                }
+                // Demora: cuando la verdad cambia, pulsos hasta que la lectura
+                // la alcanza.
+                for k in 0..pulsos.first().map_or(0, Vec::len) {
+                    let mut previa = None;
+                    for t in 0..pulsos.len() {
+                        let v = verdad(&pulsos, t, k);
+                        if v.is_some() && v != previa && previa.is_some() {
+                            let n = (t..pulsos.len())
+                                .find(|&u| pulsos[u][k].lectura == v)
+                                .map_or(99, |u| (u - t) as u32);
+                            demoras.push(n);
+                        }
+                        if v.is_some() {
+                            previa = v;
+                        }
+                    }
+                }
+            }
+        }
+        let mut por_verdad: BTreeMap<Option<Lectura>, (u32, u32)> = BTreeMap::new();
+        for ((l, v), n) in &tabla {
+            let e = por_verdad.entry(*v).or_default();
+            e.1 += n;
+            if Some(*l) == *v {
+                e.0 += n;
+            }
+            println!("lectura {l:?} / verdad {v:?}: {n}");
+        }
+        let (mut bien, mut total) = (0, 0);
+        for (v, (b, t)) in &por_verdad {
+            println!("verdad {v:?}: {b}/{t} acertadas");
+            if v.is_some() {
+                bien += b;
+                total += t;
+            }
+        }
+        demoras.sort();
+        println!(
+            "acierto {:.0} % ({bien}/{total}); demora mediana {:?}, p80 {:?}",
+            100.0 * f64::from(bien) / f64::from(total.max(1)),
+            demoras.get(demoras.len() / 2),
+            demoras.get(demoras.len() * 4 / 5)
+        );
+    }
+
     #[test]
     #[ignore]
     fn capacidad_combate() {
@@ -2352,7 +2476,14 @@ mod pruebas {
             }
             for semilla in 1..=semillas {
                 let p = if caso.1 == "rescatar" { &p_rescate } else { &p };
-                lineas.push(partida_de_capacidad(p, caso, semilla, tope, &mut tiempos));
+                lineas.push(partida_de_capacidad(
+                    p,
+                    caso,
+                    semilla,
+                    tope,
+                    &mut tiempos,
+                    None,
+                ));
             }
         }
         tiempos.sort_by(f64::total_cmp);

@@ -540,3 +540,31 @@ marcas eran falsas.
 5. La lectura del bando aparece en el comentario del combate.
 
 Commit por cada paso.
+
+## Punto 0, pasos 1 a 3: hecho
+
+- `encuentros/lectura.rs`: `Observado` (8 vistas por rival y si sabe del
+  grupo), `Lectura`, `registrar_observaciones` al cierre del pulso (después
+  de `actualizar_ubicacion`), `lectura_de` y `lectura_del_bando`. La alarma
+  oída pasa de grito en grito entre los rivales recordados. Sin cambios de
+  IA: huellas idénticas (y se regrabaron, estaban viejas desde la 5.2).
+- Medición (`acierto_lectura`, 8 casos, 5 semillas, 3 contra 3). La verdad
+  sale de lo que el rival hace en los 6 pulsos siguientes, mirando solo su
+  propio movimiento.
+
+| Verdad | Acierto |
+|---|---|
+| Ronda | 1810/1939 (93 %) |
+| Pelea | 343/343 (100 %) |
+| Se atrinchera | 812/1147 (71 %) |
+| Huye | 69/149 (46 %) |
+| Viene | 95/336 (28 %) |
+| **Total** | **80 %**, demora mediana 2 pulsos |
+
+- Lo flojo: *viene* se lee como *se atrinchera* (122) o *dudosa* (96).
+  Parte es inevitable: la verdad mira hacia adelante y la lectura hacia
+  atrás, así que un guardia quieto que está por arrancar se lee quieto hasta
+  que da dos pasos. La demora lo refleja (mediana 2), pero el 20 % de los
+  cambios nunca se alcanza antes de que cambie otra vez.
+- Pendiente: amenazas no vistas (alarma sin saber quién la oyó, refuerzos
+  nunca vistos) y su cobertura.

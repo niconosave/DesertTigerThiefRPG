@@ -2,7 +2,47 @@
 //! Son de solo lectura y temporales: se borran en la etapa 6.
 use super::*;
 
+/// Un rival en un pulso, para medir el acierto de la lectura.
+#[derive(Clone, Debug)]
+pub struct DiagRival {
+    pub id: IdFicha,
+    pub lectura: Option<Lectura>,
+    pub posicion: Posicion,
+    pub enterado: bool,
+    pub contacto: bool,
+    pub fuera: bool,
+    /// Pulsos por el camino real hasta el miembro capaz más cercano.
+    pub al_grupo: Option<u32>,
+}
+
 impl Encuentro {
+    /// Cada rival que pelea o puede sumarse, con lo que el grupo cree y lo
+    /// que de verdad pasa.
+    pub fn diag_rivales(&self) -> Vec<DiagRival> {
+        let origenes: Vec<Posicion> = self
+            .fichas
+            .iter()
+            .filter(|f| f.aliado && f.puede_actuar())
+            .map(|f| f.posicion)
+            .collect();
+        let escena = self.perspectiva_real();
+        let al_grupo = super::lectura::distancias_por_camino(&escena, &origenes);
+        self.fichas
+            .iter()
+            .filter(|r| !r.aliado && !r.presente)
+            .map(|r| DiagRival {
+                id: r.id,
+                lectura: self.lectura_de(r.id).map(|l| l.0),
+                posicion: r.posicion,
+                enterado: self.enterado(r.id),
+                contacto: r.puede_actuar()
+                    && origenes.iter().any(|m| self.contacto(*m, r.posicion)),
+                fuera: r.salio || !r.puede_actuar() || self.huyendo(r.id),
+                al_grupo: al_grupo.get(&r.posicion).copied(),
+            })
+            .collect()
+    }
+
     /// Para el banco: deja tantos oponentes como miembros capaces tiene el
     /// grupo. Se quedan el objetivo, si pelea, y los más cercanos a él; los
     /// demás que pelean o pueden sumarse (la guardia de la ciudad y los
