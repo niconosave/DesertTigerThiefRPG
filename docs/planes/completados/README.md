@@ -156,3 +156,20 @@ de 154 pruebas con audio, 139 sin audio y nueve recorridos PTY.
 [PLAN-2026-043](./2026-10-26-43-integrar-musicos-campamento.md) está completado:
 reproducción ocasional, sirviente músico y notas coordinadas con el audio,
 probados y aceptados por el usuario.
+
+## Combate en capas
+
+Refactor del combate según el [diseño](../../diseno/combate-refactor-en-capas.md)
+y el [contrato 16](../../tecnica/acciones/16-combate-refactor-en-capas.md), con
+huellas idénticas en todas las etapas:
+
+- [PLAN-2026-084](./2026-12-16-84-combate-en-capas-etapa-0.md): medición,
+  huellas de referencia y línea base.
+- [PLAN-2026-085](./2026-12-16-85-combate-en-capas-etapa-1.md): índice del
+  mundo y reglas de movimiento genéricas.
+- [PLAN-2026-086](./2026-12-16-86-combate-en-capas-etapa-2.md): perspectivas en
+  lugar de copias del encuentro.
+- [PLAN-2026-087](./2026-12-16-87-combate-en-capas-etapa-3.md): pizarra con el
+  grafo de pasos y tablas densas.
+- [PLAN-2026-088](./2026-12-16-88-combate-en-capas-etapa-4.md): el pulso en
+  fases y una pieza de reglas por acción.

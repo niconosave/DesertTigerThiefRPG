@@ -185,3 +185,10 @@ a PLAN-2026-025 a PLAN-2026-031.
 [PLAN-2026-051](./2026-11-20-51-objetos-y-tesoro.md) implementa objetos con
 ubicación compartida y recuperación de la Copa de las Dos Mareas. Pendiente
 revisión de jugabilidad.
+
+## Combate en capas
+
+[PLAN-2026-089](./2026-12-16-89-combate-en-capas-etapa-5.md) es la etapa 5 del
+refactor del combate: banco de capacidad, corrección de la puerta, esperas
+largas y contexto táctico. Pendiente del visto bueno del usuario. Las etapas 0
+a 4 están en [completados](../completados/README.md#combate-en-capas).
