@@ -3,6 +3,7 @@
 //!
 //! Es una instantánea pura: se calcula durante la decisión de un pulso y no se
 //! guarda en el `Encuentro`.
+use super::mundo::perspectiva::Perspectiva;
 use super::*;
 use std::collections::VecDeque;
 
@@ -21,8 +22,8 @@ pub(super) struct CasillaPeligro {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct MapaPeligro {
-    escena: Encuentro,
+pub(super) struct MapaPeligro<'a> {
+    escena: Perspectiva<'a>,
     casillas: BTreeMap<Posicion, CasillaPeligro>,
     /// Llegada de cada fuente rival para pararse en cada casilla.
     alcance_rival: BTreeMap<IdFicha, Tiempos>,
@@ -32,9 +33,9 @@ pub(super) struct MapaPeligro {
     propios: Vec<IdFicha>,
 }
 
-impl MapaPeligro {
+impl<'a> MapaPeligro<'a> {
     pub(super) fn calcular(
-        enc: &Encuentro,
+        enc: &'a Encuentro,
         bando_aliado: bool,
         hipotesis: &BTreeMap<IdFicha, Posicion>,
     ) -> Self {
@@ -46,15 +47,11 @@ impl MapaPeligro {
             .collect();
         // El conocimiento es del bando: el grupo comparte su memoria y los
         // defensores conocen su campamento entero.
-        let mut escena = miembros
+        let escena = miembros
             .first()
-            .and_then(|f| enc.escena_conocida_por(f.id))
-            .unwrap_or_else(|| enc.clone());
-        for f in &mut escena.fichas {
-            if let Some(p) = hipotesis.get(&f.id) {
-                f.posicion = *p;
-            }
-        }
+            .and_then(|f| enc.perspectiva_de(f.id))
+            .unwrap_or_else(|| enc.perspectiva_real())
+            .con_posiciones(hipotesis);
         let fuentes: Vec<IdFicha> = enc
             .fichas
             .iter()

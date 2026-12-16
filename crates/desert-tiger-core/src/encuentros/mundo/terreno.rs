@@ -1,7 +1,10 @@
 //! El trait `Terreno` y las reglas de movimiento (contrato 16, 4.1.4). Las
 //! reglas son funciones genéricas: el mundo real y, desde la etapa 2, las
 //! perspectivas solo responden las preguntas del trait.
-use super::super::{Celda, ConexionLocal, IdElementoLocal, Posicion, distancia};
+use super::super::{
+    Celda, ConexionLocal, Ficha, IdElementoLocal, IdFicha, ImpedimentoOcupacion, Posicion,
+    distancia,
+};
 use super::Dimensiones;
 
 /// Lo que las reglas de movimiento necesitan saber del mundo. Ninguna
@@ -185,4 +188,38 @@ pub(crate) fn transitable(t: &impl Terreno, p: Posicion) -> bool {
         && obstaculo_en_perfil(t, p).is_none()
         && t.puerta_cerrada_en(p).is_none()
         && t.puerta_cerrada_en(Posicion { z: p.z + 1, ..p }).is_none()
+}
+
+/// Si un actor puede pararse en `p`, con las fichas que ve quien pregunta.
+pub(crate) fn puede_ocupar(
+    t: &impl Terreno,
+    fichas: &[Ficha],
+    p: Posicion,
+    excluir: Option<IdFicha>,
+) -> Result<(), ImpedimentoOcupacion> {
+    if t.celda(p).is_none() {
+        return Err(ImpedimentoOcupacion::FueraDeLimites);
+    }
+    if !suelo(t, p) {
+        return Err(ImpedimentoOcupacion::SinApoyoOAltura);
+    }
+    if let Some(id) = obstaculo_en_perfil(t, p) {
+        return Err(ImpedimentoOcupacion::Obstaculo(id));
+    }
+    if let Some(id) = t
+        .puerta_cerrada_en(p)
+        .or_else(|| t.puerta_cerrada_en(Posicion { z: p.z + 1, ..p }))
+    {
+        return Err(ImpedimentoOcupacion::PuertaCerrada(id));
+    }
+    if let Some(f) = fichas.iter().find(|f| {
+        Some(f.id) != excluir
+            && f.puede_actuar()
+            && f.posicion.x == p.x
+            && f.posicion.y == p.y
+            && f.posicion.z.abs_diff(p.z) < 2
+    }) {
+        return Err(ImpedimentoOcupacion::Ficha(f.id));
+    }
+    Ok(())
 }

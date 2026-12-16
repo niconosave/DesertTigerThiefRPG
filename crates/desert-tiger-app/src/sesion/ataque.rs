@@ -2177,11 +2177,19 @@ mod pruebas {
     #[ignore]
     fn equivalencia_del_indice() {
         let (p, _) = partida();
-        for forzado in desert_tiger_core::encuentros::escenarios_de_desarrollo() {
+        // `ESCENARIOS`, `SEMILLA` (3), `PULSOS` (20) y `CADA` (5) para buscar
+        // una diferencia puntual.
+        let var = |n: &str, d: u64| std::env::var(n).map_or(d, |v| v.parse().unwrap());
+        let (semilla, hasta, cada) = (var("SEMILLA", 3), var("PULSOS", 20), var("CADA", 5));
+        let todos: Vec<&str> = desert_tiger_core::encuentros::escenarios_de_desarrollo()
+            .iter()
+            .map(|e| e.nombre)
+            .collect();
+        for forzado in escenarios_elegidos(&todos) {
             let mut pulsos = 0;
-            correr_escenario(&p, forzado, 3, 20, |m| {
+            correr_escenario(&p, forzado, semilla, hasta, |m| {
                 pulsos += 1;
-                if pulsos % 5 == 1 {
+                if pulsos % cada == 1 % cada {
                     m.verificar_indice()
                         .unwrap_or_else(|e| panic!("{}: {e}", forzado.nombre));
                 }

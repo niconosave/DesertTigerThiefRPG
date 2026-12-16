@@ -968,9 +968,18 @@ impl Encuentro {
     /// recorrido en el tiempo que evita quedar a la vista de los guardias que
     /// ve. Esperar en el lugar es un paso más; el primer paso puede ser
     /// quedarse. Más allá del horizonte solo cuenta lo que se vigila siempre.
+    #[cfg(test)]
     pub(super) fn mapa_rutas_sigilosas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
+        self.rutas_sigilosas(&self.perspectiva_real(), desde)
+    }
+
+    pub(super) fn rutas_sigilosas(
+        &self,
+        vista: &super::mundo::perspectiva::Perspectiva,
+        desde: usize,
+    ) -> BTreeMap<Posicion, (u32, Posicion)> {
         let _perfil = crate::perfil::medir("mapa_rutas_sigilosas");
-        let ficha = &self.fichas[desde];
+        let ficha = &vista.fichas()[desde];
         let origen = ficha.posicion;
         let celdas = usize::from(self.ancho) * usize::from(self.alto) * usize::from(self.altura);
         let indice = |p: Posicion| {
@@ -990,17 +999,17 @@ impl Encuentro {
         }
         // Como en las rutas físicas: no se pasa por un rival ni por un
         // compañero trabado en combate.
-        let bloqueadas: BTreeSet<Posicion> = self
-            .fichas
+        let bloqueadas: BTreeSet<Posicion> = vista
+            .fichas()
             .iter()
             .filter(|f| {
                 f.id != ficha.id
                     && f.puede_actuar()
                     && (f.aliado != ficha.aliado
-                        || self.fichas.iter().any(|enemigo| {
+                        || vista.fichas().iter().any(|enemigo| {
                             enemigo.puede_actuar()
                                 && enemigo.aliado != f.aliado
-                                && self.contacto(f.posicion, enemigo.posicion)
+                                && vista.contacto(f.posicion, enemigo.posicion)
                         }))
             })
             .map(|f| f.posicion)
@@ -1026,13 +1035,14 @@ impl Encuentro {
             let desde_a = pasos[indice(a)].get_or_insert_with(|| {
                 std::iter::once((a, 1, false))
                     .chain(
-                        self.vecinos(a)
+                        vista
+                            .vecinos(a)
                             .into_iter()
                             .filter(|b| !bloqueadas.contains(b))
                             .map(|b| {
                                 // Abrir una puerta que un guardia oiría es
                                 // como quedar a su vista: viene a mirar.
-                                match self.puerta_cerrada_en(b) {
+                                match super::mundo::terreno::Terreno::puerta_cerrada_en(vista, b) {
                                     Some(p) if self.puertas_oidas.contains(&p) => {
                                         (b, 2 + COSTO_PUERTA_SIGILO + COSTO_VISTO, true)
                                     }
@@ -1065,7 +1075,7 @@ impl Encuentro {
             }
         }
         let mut rutas: BTreeMap<Posicion, (u32, Posicion)> = BTreeMap::new();
-        for (p, _) in self.voxeles() {
+        for p in vista.voxeles() {
             let mejor = (0..capas)
                 .map(|t| {
                     (

@@ -31,7 +31,6 @@ mod ubicacion;
 mod vigilancia;
 pub use combate::{DesenlaceComportamiento, EtapaCarga, MotivoComportamiento};
 pub use comportamientos::{ClaseAccion, Papel, TipoComportamiento};
-pub use conocimiento::ContextoNavegacion;
 pub use elementos::{AparienciaLocal, EnvolventeLocal};
 pub use notas::{IdPaso, PasoTactico};
 pub use planes::{DireccionFicha, MotivoBloqueo};
@@ -821,7 +820,9 @@ pub struct Encuentro {
     pub pulso: u64,
     pub descubierta: bool,
     espacios_descubiertos: BTreeSet<IdEspacio>,
-    memoria_terreno: BTreeMap<Posicion, Celda>,
+    /// Terreno que recuerda el grupo, por casilla (orden de `celdas`);
+    /// `None` = nunca visto. Vacío hasta el primer recuerdo.
+    memoria_terreno: Vec<Option<Celda>>,
     memoria_elementos: BTreeMap<IdElementoLocal, ElementoLocal>,
     pub sucesos: Vec<Suceso>,
     /// Traza de desarrollo del último pulso.
@@ -1032,6 +1033,9 @@ impl Encuentro {
 
     /// Cambió la estructura (elementos, espacios o conexiones): los datos
     /// derivados se vuelven a armar cuando se necesiten.
+    /// Hoy solo la usan las pruebas que arman escenarios a mano: el motor no
+    /// cambia elementos, espacios ni conexiones a mitad del encuentro.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn estructura_cambiada(&mut self) {
         self.derivados = Derivados::default();
     }
@@ -1125,11 +1129,40 @@ impl Encuentro {
     /// está ahora.
     pub(super) fn recordar_espacios(&mut self, espacios: &BTreeSet<IdEspacio>) {
         let _perfil = crate::perfil::medir("recordar_espacios");
-        let muestras: Vec<_> = self
-            .voxeles()
-            .filter(|(p, _)| self.espacio_en(*p).is_some_and(|id| espacios.contains(&id)))
-            .collect();
-        self.memoria_terreno.extend(muestras);
+        if espacios.is_empty() {
+            return;
+        }
+        if self.memoria_terreno.len() != self.celdas.len() {
+            self.memoria_terreno.resize(self.celdas.len(), None);
+        }
+        // Se recorre la caja de cada espacio y se escribe donde el primer
+        // espacio que contiene la casilla es uno de los pedidos: lo mismo que
+        // filtrar todas las casillas por `espacio_en`.
+        let indice = std::sync::Arc::clone(
+            self.derivados
+                .indice
+                .get_or_init(|| std::sync::Arc::new(mundo::IndiceMundo::construir(self))),
+        );
+        let dims = indice.dims;
+        for e in &self.contexto.espacios {
+            if !espacios.contains(&e.id) {
+                continue;
+            }
+            for z in e.min.z..=e.max.z.min(dims.altura.saturating_sub(1)) {
+                for y in e.min.y..=e.max.y.min(dims.alto.saturating_sub(1)) {
+                    for x in e.min.x..=e.max.x.min(dims.ancho.saturating_sub(1)) {
+                        let Some(c) = dims.casilla(Posicion { x, y, z }) else {
+                            continue;
+                        };
+                        if indice.espacio(c).is_some_and(|i| {
+                            espacios.contains(&self.contexto.espacios[usize::from(i)].id)
+                        }) {
+                            self.memoria_terreno[c.indice()] = Some(self.celdas[c.indice()]);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Si los golpes no pueden herir a esta ficha (opción de desarrollo).
@@ -1138,7 +1171,8 @@ impl Encuentro {
     }
 
     pub fn terreno_recordado(&self, p: Posicion) -> Option<Celda> {
-        self.memoria_terreno.get(&p).copied()
+        let c = self.indice_mundo().dims.casilla(p)?;
+        self.memoria_terreno.get(c.indice()).copied().flatten()
     }
 
     pub fn indice_objetivo(&self) -> Option<usize> {
@@ -2014,6 +2048,7 @@ mod pruebas {
                 .unwrap();
         let conexiones = e.contexto.conexiones.clone();
         e.contexto.conexiones.clear();
+        e.estructura_cambiada();
         e.avanzar(&mut Dado(0)).unwrap();
         assert!(e.bloqueado);
         let b = e
@@ -2026,6 +2061,7 @@ mod pruebas {
             Some(MotivoBloqueo::SinRuta)
         );
         e.contexto.conexiones = conexiones;
+        e.estructura_cambiada();
         e.reconsiderar(false);
         e.avanzar(&mut Dado(0)).unwrap();
         assert!(
@@ -3253,10 +3289,10 @@ mod pruebas {
     fn contexto_local_navegacion_no_publica_el_blanco_oculto() {
         let e = Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
             .unwrap();
-        let contexto = e.contexto_navegacion(e.fichas[0].id).unwrap();
-        assert_eq!(contexto.voxel(e.fichas[1].posicion), None);
-        assert!(!contexto.participantes().contains(&e.fichas[1].id));
-        assert!(contexto.voxel(e.fichas[0].posicion).is_some());
+        let vista = e.perspectiva_de(e.fichas[0].id).unwrap();
+        assert_eq!(e.terreno_recordado(e.fichas[1].posicion), None);
+        assert!(vista.ficha(e.fichas[1].id).is_some_and(|f| f.salio));
+        assert!(e.terreno_recordado(e.fichas[0].posicion).is_some());
     }
 
     #[test]

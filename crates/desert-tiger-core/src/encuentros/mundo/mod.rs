@@ -1,6 +1,7 @@
 //! Capa 1: el mundo (contrato 16, 4.1). Casillas densas y el índice de lo
 //! que hay en cada una.
 mod indice;
+pub(crate) mod perspectiva;
 pub(crate) mod terreno;
 
 pub(crate) use indice::IndiceMundo;

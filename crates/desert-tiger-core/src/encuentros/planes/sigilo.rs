@@ -131,7 +131,7 @@ impl Encuentro {
     /// parecer que no avanzan mientras van por el que conocen.
     fn pasos_a(&self, metas: Vec<Posicion>, plan: &PlanLocal) -> Option<u16> {
         let capaces = self.capaces_del_plan(plan);
-        let escena = self.escena_conocida_por(*capaces.first()?)?;
+        let escena = self.perspectiva_de(*capaces.first()?)?;
         let miembros: BTreeSet<Posicion> = capaces
             .iter()
             .filter_map(|id| self.ficha(*id).map(|f| f.posicion))

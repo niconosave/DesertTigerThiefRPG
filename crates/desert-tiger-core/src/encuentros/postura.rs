@@ -158,11 +158,10 @@ impl Evaluador {
             .collect();
         let escena = propios
             .first()
-            .and_then(|f| enc.escena_conocida_por(f.id))
-            .unwrap_or_else(|| enc.clone());
+            .and_then(|f| enc.perspectiva_de(f.id))
+            .unwrap_or_else(|| enc.perspectiva_real());
         let posiciones: Vec<Posicion> = escena
             .voxeles()
-            .map(|(p, _)| p)
             .filter(|p| escena.transitable(*p))
             .collect();
         let indice: BTreeMap<Posicion, usize> = posiciones

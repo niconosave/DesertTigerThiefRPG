@@ -1,5 +1,6 @@
 //! Geometría, ocupación y navegación del escenario local.
 use super::*;
+use mundo::perspectiva::Perspectiva;
 use mundo::terreno::{self, Terreno};
 #[cfg(test)]
 thread_local! {pub(super) static BUSQUEDAS_PRUEBA: std::cell::Cell<usize> = const {std::cell::Cell::new(0)};}
@@ -274,11 +275,6 @@ impl Encuentro {
         terreno::vecinos(self, p)
     }
 
-    /// Vecinas en contacto: desde ellas se golpea o se recoge.
-    pub(super) fn contactos(&self, p: Posicion) -> terreno::Vecinos {
-        terreno::contactos(self, p)
-    }
-
     pub fn vecinos_caminables(&self, p: Posicion) -> Vec<Posicion> {
         terreno::vecinos_caminables(self, p).to_vec()
     }
@@ -293,31 +289,7 @@ impl Encuentro {
         p: Posicion,
         excluir: Option<IdFicha>,
     ) -> Result<(), ImpedimentoOcupacion> {
-        if self.terreno(p).is_none() {
-            return Err(ImpedimentoOcupacion::FueraDeLimites);
-        }
-        if !self.suelo(p) {
-            return Err(ImpedimentoOcupacion::SinApoyoOAltura);
-        }
-        if let Some(id) = self.obstaculo_en_perfil(p) {
-            return Err(ImpedimentoOcupacion::Obstaculo(id));
-        }
-        if let Some(id) = self
-            .puerta_cerrada_en(p)
-            .or_else(|| self.puerta_cerrada_en(Posicion { z: p.z + 1, ..p }))
-        {
-            return Err(ImpedimentoOcupacion::PuertaCerrada(id));
-        }
-        if let Some(f) = self.fichas.iter().find(|f| {
-            Some(f.id) != excluir
-                && f.puede_actuar()
-                && f.posicion.x == p.x
-                && f.posicion.y == p.y
-                && f.posicion.z.abs_diff(p.z) < 2
-        }) {
-            return Err(ImpedimentoOcupacion::Ficha(f.id));
-        }
-        Ok(())
+        terreno::puede_ocupar(self, &self.fichas, p, excluir)
     }
 
     pub fn cambiar_puerta(
@@ -378,75 +350,32 @@ impl Encuentro {
         let _perfil = crate::perfil::medir("mapa_rutas");
         #[cfg(test)]
         BUSQUEDAS_PRUEBA.with(|n| n.set(n.get() + 1));
-        match self.escena_conocida_por(self.fichas[desde].id) {
+        match self.perspectiva_de(self.fichas[desde].id) {
             // Mientras el grupo va en silencio (infiltrándose, emboscando o
             // saliendo sin que nadie sepa de él), sus rutas evitan lo que
             // vigilarán los guardias.
-            Some(escena) if self.grupo_en_silencio() && self.fichas[desde].aliado => {
-                escena.mapa_rutas_sigilosas(desde)
+            Some(vista) if self.grupo_en_silencio() && self.fichas[desde].aliado => {
+                self.rutas_sigilosas(&vista, desde)
             }
-            Some(escena) => escena.mapa_rutas_fisicas(desde),
+            Some(vista) => self.rutas_fisicas(&vista, desde),
             None => BTreeMap::new(),
         }
     }
 
-    /// Copia del escenario limitada a lo que conoce el participante: terreno,
-    /// elementos y presencias. Las fichas desconocidas quedan fuera del tablero.
-    pub(super) fn escena_conocida_por(&self, participante: IdFicha) -> Option<Encuentro> {
-        let _perfil = crate::perfil::medir("escena_conocida_por");
-        let conocido = self.contexto_navegacion(participante).ok()?;
-        let mut escena = self.clone();
-        for (p, _) in self.voxeles() {
-            let i = usize::from((p.z * self.alto + p.y) * self.ancho + p.x);
-            escena.celdas[i] = conocido.voxel(p).unwrap_or(Celda::Vacio);
-        }
-        // Solo se autoriza el primer paso por un umbral conocido: no el cuarto
-        // entero. El umbral mismo se conoce con su apoyo: en una escalera
-        // entre espacios apilados, el escalón de arriba se apoya en el
-        // espacio de abajo.
-        for c in conocido.conexiones().iter().filter(|c| !c.salida) {
-            for umbral in &c.recorrido {
-                for p in std::iter::once(*umbral).chain(self.vecinos(*umbral)) {
-                    // Con el apoyo y las dos de encima: subir un escalón pide
-                    // ver que arriba del de abajo queda lugar, aunque eso ya
-                    // sea el piso de arriba.
-                    let columna = p.z.saturating_sub(1)..=p.z.saturating_add(2);
-                    if columna
-                        .clone()
-                        .all(|z| self.terreno_descubierto(Posicion { z, ..p }))
-                    {
-                        continue;
-                    }
-                    for z in columna {
-                        let q = Posicion { z, ..p };
-                        if let Some(v) = self.terreno(q) {
-                            let i = usize::from((q.z * self.alto + q.y) * self.ancho + q.x);
-                            escena.celdas[i] = v;
-                        }
-                    }
-                }
-            }
-        }
-        escena.elementos = self
-            .elementos
-            .iter()
-            .filter_map(|e| conocido.elemento(e.id).cloned())
-            .collect();
-        escena.estructura_cambiada();
-        // Conservar índices privados pero eliminar influencia de presencias desconocidas.
-        for f in &mut escena.fichas {
-            if !conocido.participantes().contains(&f.id) {
-                f.salio = true;
-            }
-        }
-        Some(escena)
+    /// Rutas físicas sobre el mundo real, con todas las fichas.
+    pub(super) fn mapa_rutas_fisicas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
+        self.rutas_fisicas(&self.perspectiva_real(), desde)
     }
 
-    pub(super) fn mapa_rutas_fisicas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
+    pub(super) fn rutas_fisicas(
+        &self,
+        vista: &Perspectiva,
+        desde: usize,
+    ) -> BTreeMap<Posicion, (u32, Posicion)> {
         let _perfil = crate::perfil::medir("mapa_rutas_fisicas");
         use std::cmp::Reverse;
         use std::collections::BinaryHeap;
-        let ficha = &self.fichas[desde];
+        let ficha = &vista.fichas()[desde];
         let origen = ficha.posicion;
         let mut rutas = BTreeMap::from([(origen, (0, origen))]);
         let mut cola = BinaryHeap::from([Reverse((0, origen))]);
@@ -454,22 +383,22 @@ impl Encuentro {
             if rutas[&a].0 != coste {
                 continue;
             }
-            for b in self.vecinos(a) {
-                if self.fichas.iter().any(|f| {
+            for b in vista.vecinos(a) {
+                if vista.fichas().iter().any(|f| {
                     f.id != ficha.id
                         && f.puede_actuar()
                         && f.posicion == b
                         && (f.aliado != ficha.aliado
-                            || self.fichas.iter().any(|enemigo| {
+                            || vista.fichas().iter().any(|enemigo| {
                                 enemigo.puede_actuar()
                                     && enemigo.aliado != f.aliado
-                                    && self.contacto(f.posicion, enemigo.posicion)
+                                    && vista.contacto(f.posicion, enemigo.posicion)
                             }))
                 }) {
                     continue;
                 }
                 let nuevo = coste
-                    + if self.puerta_cerrada_en(b).is_some() {
+                    + if Terreno::puerta_cerrada_en(vista, b).is_some() {
                         2
                     } else {
                         1

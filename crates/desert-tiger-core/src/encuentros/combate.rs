@@ -142,8 +142,8 @@ pub(super) type Rutas = BTreeMap<IdFicha, BTreeMap<Posicion, (u32, Posicion)>>;
 /// Mapas de peligro calculados a demanda, uno por bando, durante un pulso.
 pub(super) struct Mapas<'a> {
     enc: &'a Encuentro,
-    aliado: OnceCell<MapaPeligro>,
-    rival: OnceCell<MapaPeligro>,
+    aliado: OnceCell<MapaPeligro<'a>>,
+    rival: OnceCell<MapaPeligro<'a>>,
 }
 impl<'a> Mapas<'a> {
     pub(super) fn nuevo(enc: &'a Encuentro) -> Self {
@@ -153,7 +153,7 @@ impl<'a> Mapas<'a> {
             rival: OnceCell::new(),
         }
     }
-    pub(super) fn de(&self, aliado: bool) -> &MapaPeligro {
+    pub(super) fn de(&self, aliado: bool) -> &MapaPeligro<'a> {
         let celda = if aliado { &self.aliado } else { &self.rival };
         celda.get_or_init(|| MapaPeligro::calcular(self.enc, aliado, &BTreeMap::new()))
     }
@@ -2356,11 +2356,10 @@ pub(super) mod pruebas {
         }
         e.espacios_descubiertos.insert(IdEspacio(1));
         e.recordar_terreno();
+        // Los vecinos dependen del terreno, no de las fichas: se calculan
+        // antes de moverlas.
         let mapa = MapaPeligro::calcular(&e, true, &BTreeMap::new());
         let vecinos = mapa.vecinos(c);
-        for (k, q) in vecinos.iter().take(3).enumerate() {
-            e.fichas[k].posicion = *q;
-        }
         let lejos: Vec<Posicion> = mapa
             .vecinos(c)
             .into_iter()
@@ -2368,6 +2367,10 @@ pub(super) mod pruebas {
             .flat_map(|q| mapa.vecinos(q))
             .filter(|q| distancia(*q, c) == 3 && distancia(*q, e.entrada) > distancia(c, e.entrada))
             .collect();
+        drop(mapa);
+        for (k, q) in vecinos.iter().take(3).enumerate() {
+            e.fichas[k].posicion = *q;
+        }
         let guardias: Vec<usize> = (0..e.fichas.len())
             .filter(|&i| !e.fichas[i].aliado)
             .collect();
