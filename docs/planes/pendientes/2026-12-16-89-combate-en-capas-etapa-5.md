@@ -377,3 +377,72 @@ pudiéndose dar vuelta.
 | Campamento en ladera | captura 9, éxito 6, retirada 5 | 9 (0) |
 | Fuerte | bloqueado 9, sin desenlace 6, captura 3, retirada 2 | 4 (0) |
 | Descampado | retirada 10, éxito 8, captura 2 | 12 (0) |
+
+## Investigación: ¿problemas generales de diseño en la IA? (3 contra 3)
+
+Trazas pulso a pulso de las 160 partidas del banco. 62 terminan bloqueadas o
+sin desenlace a los 200 pulsos; casi todas caen en cinco patrones que se
+repiten en varios escenarios, no en uno solo:
+
+1. **Resistir sin nadie que venga** (fuerte 10/20, palacio robo 5/20). El
+   grupo, en Asaltar[Resistir], queda pegado al objetivo (distancia 1) y no
+   lo golpea; los defensores siguen en Vigilar aunque haya alarma. Resistir
+   termina solo si el rival se quiebra o al responder la inactividad, y la
+   inactividad pide que los dos bandos estén en alerta: no se ofrece y la
+   partida se bloquea.
+2. **Asaltar sin combate que se queda a mitad de camino** (calles 6/40):
+   desde el pulso 1, sin alarma, se frena a 20–34 casillas del objetivo y la
+   partida se bloquea hacia el pulso 30.
+3. **Cargar que no se ejecuta** (gran puerto 3/20): Asaltar[Cargar] a
+   distancia 6 del objetivo durante 150 pulsos, con los rivales en Vigilar.
+   El repertorio de combate solo decide con el grupo en alerta y viendo
+   rivales; la consigna queda colgada.
+4. **Persecución sin fin** (calles viejas, gran puerto, palacio: 6 partidas,
+   y la Ladera): el rival se quiebra y huye, el objetivo herido (1 o 2
+   golpes) queda a 1–2 casillas y el grupo lo sigue sin rematarlo.
+5. **Inactividad → Esperar repetida** (hasta 19 veces por partida): la
+   respuesta no cambia nada y la pregunta vuelve.
+
+Además, varias salidas no llegan a la salida en 200 pulsos (rescate con el
+cautivo liberado al lado, Salir con los rivales huyendo); falta ver si es
+lentitud o traba.
+
+### Lectura
+
+La causa común es de diseño: **las consignas (Resistir, Cargar, PorElJefe)
+y el repertorio de combate dependen de estados del rival (alerta, en vista,
+quebrado) que el rival puede no tomar nunca**, y fuera del sigilo ningún plan
+mide si lo que hace lo acerca a su propósito. Cuando la condición esperada
+no llega, el grupo no ataca ni desiste: espera, y el único corte es el
+bloqueo global por falta de progreso.
+
+## Propuesta: rediseño del combate abierto (pendiente de visto bueno)
+
+Reemplaza a la 5.4 y la 5.5 hasta resolverse; las familias de contexto
+quedan para después.
+
+1. **Todo plan del grupo mide su avance hacia su propósito**, como ya hace
+   el sigilo: Asaltar hacia el objetivo (distancia y golpes al objetivo),
+   Salir y Retirada hacia la salida, Resistir según si alguien se acerca.
+   El avance es el criterio del plan, no un estado del rival.
+2. **Las consignas terminan por sí mismas.** Resistir se cumple cuando en su
+   plazo nadie se acerca y el plan vuelve a ir por el objetivo; Cargar y Por
+   el jefe se ejecutan contra los rivales conocidos aunque no estén en
+   alerta. El repertorio de combate decide con rivales conocidos, no solo
+   con el grupo en alerta.
+3. **El objetivo primero.** En Asaltar, el blanco por defecto es el
+   objetivo: se pelea con quien estorba o está en contacto, y a un objetivo
+   caído se lo remata antes de perseguir a nadie. Así se corta la
+   persecución sin fin.
+4. **Plan estancado → decide el plan o el jugador, con opciones que cambian
+   algo.** Si el avance se frena más allá del plazo, el plan elige otra
+   forma de seguir o le ofrece al jugador opciones que cambian el rumbo.
+   «Esperar» da un plazo nuevo (no la misma pregunta al pulso siguiente).
+   El bloqueo global queda como red de seguridad, no como desenlace.
+5. **Defensores ante la alarma** (a confirmar): hoy siguen en Vigilar aunque
+   suene la alarma. Propuesta: con la alarma, Defender, que puede ser
+   sostener su puesto; lo que importa es que respondan a quien tienen al
+   lado.
+
+Se mide con el banco 3 contra 3: menos partidas bloqueadas y sin desenlace,
+sin depender de quién gana. Cada punto se implementa y mide por separado.
