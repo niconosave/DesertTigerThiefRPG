@@ -477,19 +477,49 @@ suficiente, se vuelve a discutir.
 - El lugar: puestos fijos (dónde lo vieron quieto antes), la salida, el
   objetivo.
 
-### Cómo interpreta (por rival, luego por bando)
+### Cómo interpreta: hipótesis de destino, no tendencias
 
-| Lectura | Se deduce si… |
-|---|---|
-| Ronda | no hay señales de que sepa (no vio ni oyó al grupo) y se mueve como antes, o vuelve por donde pasó |
-| Viene | sabe y acortó la distancia al grupo en 2 de los últimos 3 pulsos |
-| Se atrinchera | sabe, sin contacto, y se movió como mucho una casilla en 4 pulsos |
-| Pelea | está en contacto con alguien del grupo |
-| Huye | sabe y se aleja del grupo acercándose a la salida, o salió |
-| Desconocido | hace más de 4 pulsos que no se lo ve (se guarda la última lectura y su edad) |
+Observación del usuario: una tendencia de distancia se equivoca con los
+rodeos (para flanquear, un guardia se aleja un rato) y con los que vienen de
+lejos. Por eso el intérprete no mira si la distancia baja, sino **hacia
+dónde es coherente que vaya** cada rival:
 
-El bando se resume en la lectura de la mayoría de los rivales vistos; los
-planes miran también al rival que importa (el objetivo, quien estorba).
+- Destinos posibles: el grupo (o el miembro más cercano), la salida, su
+  puesto o el tramo de su ronda que ya se le vio, el objetivo (para
+  custodiarlo), o quedarse.
+- Para cada destino, cada paso observado puntúa si lo acerca **por el
+  camino** (distancia de recorrido con el grafo de pasos, no en línea
+  recta) con holgura: un paso que lo deja hasta 2 pasos peor que el camino
+  más corto sigue siendo coherente. Un rodeo para flanquear entra; ir en
+  dirección contraria no.
+- La lectura es el destino que mejor explica los últimos pasos, con su
+  **seguridad** (qué tan por encima de la segunda queda). Viene = el
+  grupo; huye = la salida; se atrinchera = quedarse o su puesto sabiendo
+  del grupo; ronda = su ronda sin saber; pelea = en contacto.
+- Cuando ninguna explica bien, la lectura es *dudosa*: los planes la tratan
+  como «puede venir».
+
+### Lo que no se ve: amenazas posibles
+
+- **Alarma sin saber quién la oyó.** El grupo sabe que sonó y desde dónde.
+  Todo rival que el grupo vio antes y que pudo oírla (por distancia de
+  recorrido desde la alarma) pasa a *posible que venga*. Su llegada se
+  estima desde su última posición conocida, y la estimación se hace más
+  pesimista con el tiempo sin verlo (pudo moverse hacia el grupo).
+- **Rivales nunca vistos.** Tras una alarma, las zonas sin explorar y las
+  entradas del lugar cuentan como origen posible de refuerzos, con su
+  llegada estimada. No se sabe cuántos son: solo por dónde y desde cuándo
+  podrían aparecer.
+- Esas llegadas posibles alimentan los planes igual que las de rivales
+  vistos, pero marcadas como supuestas: sirven para decidir salir a tiempo
+  o no quedarse en un lugar expuesto, sin ver lo que el juego oculta.
+
+### Medición
+
+El banco compara, además de la lectura de cada rival visto, las amenazas
+posibles con la realidad: cuántos rivales no vistos venían de verdad y
+cuántos de ellos estaban marcados como posibles (cobertura), y cuántas
+marcas eran falsas.
 
 ### Pasos
 
@@ -502,8 +532,8 @@ planes miran también al rival que importa (el objetivo, quien estorba).
    Defender en contacto → pelea; Defender acercándose → viene; Defender
    quieto → se atrinchera; Huir → huye). Se informa la tabla de aciertos y
    cuántos pulsos tarda la lectura en cambiar cuando cambia el estado real.
-   Meta: **80 % de acierto o más en rivales vistos y menos de 3 pulsos de
-   demora**. Se ajustan los umbrales con el banco hasta llegar, o se le
+   Meta: **80 % de acierto o más en rivales vistos, menos de 3 pulsos de
+   demora, y 80 % o más de cobertura de los que venían sin ser vistos**. Se ajustan los umbrales con el banco hasta llegar, o se le
    lleva al usuario lo que no se puede deducir.
 4. Recién con eso, los puntos 1 a 5 de la propuesta usan la lectura en vez
    de los estados internos del rival.
