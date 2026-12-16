@@ -2,15 +2,17 @@
 //! las copias de `escena_conocida_por`: no copia el terreno ni los elementos.
 use super::super::{
     Celda, ClaseElemento, ConexionLocal, ElementoLocal, Encuentro, EstadoPuerta, Ficha,
-    IdElementoLocal, IdFicha, ImpedimentoOcupacion, Posicion,
+    IdElementoLocal, IdFicha, Posicion,
 };
 use super::Dimensiones;
+use super::grafo::GrafoPasos;
 use super::indice::TablaElementos;
 use super::terreno::{self, Terreno, Vecinos};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// Lo que el grupo sabe del terreno además de su memoria (contrato 16, 2.2).
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) struct VistaTerreno {
     /// Casillas donde el grupo ve el terreno real aunque no lo recuerde: las
     /// columnas de umbral. Un bit por casilla.
@@ -38,6 +40,8 @@ pub(crate) struct Perspectiva<'a> {
     dims: Dimensiones,
     /// `None`: el terreno y los elementos reales (el lugar y `Real`).
     vista: Option<Arc<VistaTerreno>>,
+    /// Los pasos de cada casilla con suelo, guardados en la pizarra.
+    grafo: Arc<GrafoPasos>,
     fichas: Vec<Ficha>,
 }
 
@@ -78,26 +82,25 @@ impl<'a> Perspectiva<'a> {
     }
 
     pub(crate) fn vecinos(&self, p: Posicion) -> Vecinos {
-        terreno::vecinos(self, p)
+        self.grafo
+            .vecinos(p)
+            .unwrap_or_else(|| terreno::vecinos(self, p))
     }
     pub(crate) fn contactos(&self, p: Posicion) -> Vecinos {
-        terreno::contactos(self, p)
+        self.grafo
+            .contactos(p)
+            .unwrap_or_else(|| terreno::contactos(self, p))
     }
     pub(crate) fn vecinos_caminables(&self, p: Posicion) -> Vecinos {
-        terreno::vecinos_caminables(self, p)
+        self.grafo
+            .caminables(p)
+            .unwrap_or_else(|| terreno::vecinos_caminables(self, p))
     }
     pub(crate) fn contacto(&self, a: Posicion, b: Posicion) -> bool {
         terreno::contacto(self, a, b)
     }
     pub(crate) fn transitable(&self, p: Posicion) -> bool {
-        terreno::transitable(self, p)
-    }
-    pub(crate) fn puede_ocupar(
-        &self,
-        p: Posicion,
-        excluir: Option<IdFicha>,
-    ) -> Result<(), ImpedimentoOcupacion> {
-        terreno::puede_ocupar(self, &self.fichas, p, excluir)
+        self.grafo.transitable(p)
     }
 
     fn recordado_en(
@@ -188,6 +191,7 @@ impl Encuentro {
             enc: self,
             dims: self.indice_mundo().dims,
             vista: None,
+            grafo: self.grafo_real(),
             fichas: self.fichas.clone(),
         }
     }
@@ -211,13 +215,90 @@ impl Encuentro {
             }
         }
         let dims = self.indice_mundo().dims;
-        let vista = propio.then(|| Arc::new(self.vista_del_grupo(dims)));
+        let (vista, grafo) = if propio {
+            let (vista, grafo) = self.mente_del_grupo();
+            (Some(vista), grafo)
+        } else {
+            (None, self.grafo_real())
+        };
         Some(Perspectiva {
             enc: self,
             dims,
             vista,
+            grafo,
             fichas,
         })
+    }
+
+    /// La vista y el grafo del grupo, de la pizarra o recién calculados.
+    fn mente_del_grupo(&self) -> (Arc<VistaTerreno>, Arc<GrafoPasos>) {
+        let clave = (
+            self.contexto.revision_geometria,
+            self.espacios_descubiertos.len(),
+            self.version_memoria,
+        );
+        let guardada = self.derivados.pizarra.borrow().grupo.clone();
+        if let Some((k, vista, grafo)) = guardada
+            && k == clave
+        {
+            #[cfg(feature = "verificar_pizarra")]
+            if self.verificar_una_vez_por_pulso(1) {
+                let (v2, g2) = self.calcular_mente_del_grupo();
+                assert!(*vista == *v2, "pizarra: vista del grupo vieja");
+                assert!(*grafo == *g2, "pizarra: grafo del grupo viejo");
+            }
+            return (vista, grafo);
+        }
+        // Nunca se calcula con el préstamo tomado (contrato 16, 4.4.2).
+        let (vista, grafo) = self.calcular_mente_del_grupo();
+        self.derivados.pizarra.borrow_mut().grupo =
+            Some((clave, Arc::clone(&vista), Arc::clone(&grafo)));
+        (vista, grafo)
+    }
+
+    fn calcular_mente_del_grupo(&self) -> (Arc<VistaTerreno>, Arc<GrafoPasos>) {
+        let dims = self.indice_mundo().dims;
+        let vista = Arc::new(self.vista_del_grupo(dims));
+        let provisoria = Perspectiva {
+            enc: self,
+            dims,
+            vista: Some(Arc::clone(&vista)),
+            grafo: Arc::new(GrafoPasos::vacio(dims)),
+            fichas: Vec::new(),
+        };
+        let grafo = Arc::new(GrafoPasos::construir(&provisoria));
+        (vista, grafo)
+    }
+
+    /// Con `verificar_pizarra`: si la entrada todavía no se comprobó en este
+    /// pulso. Comprobar en cada acierto sería recalcular miles de veces.
+    #[cfg(feature = "verificar_pizarra")]
+    fn verificar_una_vez_por_pulso(&self, entrada: usize) -> bool {
+        let mut p = self.derivados.pizarra.borrow_mut();
+        let toca = p.verificada[entrada] != Some(self.pulso);
+        p.verificada[entrada] = Some(self.pulso);
+        toca
+    }
+
+    /// El grafo del mundo real: lo usan el lugar, `Real` y el encuentro.
+    pub(crate) fn grafo_real(&self) -> Arc<GrafoPasos> {
+        let clave = self.contexto.revision_geometria;
+        let guardado = self.derivados.pizarra.borrow().real.clone();
+        if let Some((k, grafo)) = guardado
+            && k == clave
+        {
+            #[cfg(feature = "verificar_pizarra")]
+            if self.verificar_una_vez_por_pulso(0) {
+                assert!(
+                    *grafo == GrafoPasos::construir(self),
+                    "pizarra: grafo real viejo"
+                );
+            }
+            return grafo;
+        }
+        let grafo = Arc::new(GrafoPasos::construir(self));
+        self.derivados.pizarra.borrow_mut().real = Some((clave, Arc::clone(&grafo)));
+        grafo
     }
 
     fn vista_del_grupo(&self, dims: Dimensiones) -> VistaTerreno {
@@ -259,4 +340,18 @@ impl Encuentro {
             tabla,
         }
     }
+}
+
+/// Lo que se calcula una vez y se reusa mientras valga su clave (contrato 16,
+/// 4.4). Cada entrada guarda la clave con la que se calculó.
+#[derive(Clone, Default)]
+pub(crate) struct Pizarra {
+    /// Clave: revisión de las puertas.
+    real: Option<(u64, Arc<GrafoPasos>)>,
+    /// Clave: revisión de las puertas, espacios descubiertos y versión de la
+    /// memoria.
+    grupo: Option<((u64, usize, u64), Arc<VistaTerreno>, Arc<GrafoPasos>)>,
+    /// Último pulso en que se comprobó cada entrada (real, grupo).
+    #[cfg(feature = "verificar_pizarra")]
+    verificada: [Option<u64>; 2],
 }

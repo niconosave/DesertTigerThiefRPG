@@ -38,7 +38,7 @@ impl Vecinos {
         }
     }
 
-    fn agregar(&mut self, p: Posicion) {
+    pub(crate) fn agregar(&mut self, p: Posicion) {
         self.datos[usize::from(self.largo)] = p;
         self.largo += 1;
     }

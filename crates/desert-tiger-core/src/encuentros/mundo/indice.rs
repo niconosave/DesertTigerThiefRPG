@@ -86,7 +86,7 @@ impl IndiceMundo {
 
 /// Obstáculos y puertas por casilla, para una lista de elementos: la real o la
 /// que recuerda el grupo.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct TablaElementos {
     /// Primer elemento `Obstaculo`, en el orden de la lista, que ocupa la
     /// casilla (su posición en esa lista), o `SIN`.

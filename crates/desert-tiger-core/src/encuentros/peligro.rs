@@ -7,8 +7,62 @@ use super::mundo::perspectiva::Perspectiva;
 use super::*;
 use std::collections::VecDeque;
 
-/// Llegadas en pulsos, saturadas.
-type Tiempos = BTreeMap<Posicion, u8>;
+/// Llegadas en pulsos, saturadas, de una fuente: tabla densa por casilla y
+/// la lista de las alcanzadas. Se consulta como el `BTreeMap` que reemplaza.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Tiempos {
+    dims: Option<mundo::Dimensiones>,
+    /// `SIN_TIEMPO` donde no se alcanza.
+    tabla: Vec<u16>,
+    alcanzadas: Vec<(Posicion, u8)>,
+}
+
+const SIN_TIEMPO: u16 = u16::MAX;
+
+impl Tiempos {
+    fn nuevo(dims: mundo::Dimensiones) -> Self {
+        Self {
+            dims: Some(dims),
+            tabla: vec![SIN_TIEMPO; dims.total()],
+            alcanzadas: Vec::new(),
+        }
+    }
+    fn lugar(&self, p: &Posicion) -> Option<usize> {
+        Some(self.dims?.casilla(*p)?.indice())
+    }
+    fn insert_inicio(&mut self, p: Posicion) {
+        self.insertar(p, 0);
+    }
+    fn insertar(&mut self, p: Posicion, t: u8) {
+        if let Some(i) = self.lugar(&p) {
+            self.tabla[i] = u16::from(t);
+            self.alcanzadas.push((p, t));
+        }
+    }
+    #[cfg(test)]
+    pub(super) fn get(&self, p: &Posicion) -> Option<&u8> {
+        let i = self.lugar(p)?;
+        (self.tabla[i] != SIN_TIEMPO).then(|| {
+            &self
+                .alcanzadas
+                .iter()
+                .find(|(q, _)| q == p)
+                .expect("alcanzada sin entrada")
+                .1
+        })
+    }
+    pub(super) fn tiempo(&self, p: &Posicion) -> Option<u8> {
+        let i = self.lugar(p)?;
+        (self.tabla[i] != SIN_TIEMPO).then_some(self.tabla[i] as u8)
+    }
+    pub(super) fn contains_key(&self, p: &Posicion) -> bool {
+        self.lugar(p).is_some_and(|i| self.tabla[i] != SIN_TIEMPO)
+    }
+    /// En el orden en que se alcanzaron.
+    fn iter(&self) -> impl Iterator<Item = (Posicion, u8)> + '_ {
+        self.alcanzadas.iter().copied()
+    }
+}
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) struct CasillaPeligro {
@@ -24,7 +78,7 @@ pub(super) struct CasillaPeligro {
 #[derive(Clone, Debug)]
 pub(super) struct MapaPeligro<'a> {
     escena: Perspectiva<'a>,
-    casillas: BTreeMap<Posicion, CasillaPeligro>,
+    casillas: Casillas,
     /// Llegada de cada fuente rival para pararse en cada casilla.
     alcance_rival: BTreeMap<IdFicha, Tiempos>,
     /// Casillas controladas por fichas rivales capaces y observadas.
@@ -65,15 +119,17 @@ impl<'a> MapaPeligro<'a> {
             .map(|r| r.id)
             .collect();
         let propios: Vec<IdFicha> = miembros.iter().map(|f| f.id).collect();
+        let escena_dims = mundo::terreno::Terreno::dimensiones(&escena);
         let mut mapa = Self {
             escena,
-            casillas: BTreeMap::new(),
+            casillas: Casillas::nuevo(escena_dims),
             alcance_rival: BTreeMap::new(),
             control_rival: BTreeSet::new(),
             fuentes,
             propios,
         };
         mapa.construir();
+        mapa.casillas.ordenar();
         mapa
     }
 
@@ -81,7 +137,7 @@ impl<'a> MapaPeligro<'a> {
         self.escena.ficha(id).map(|f| f.posicion)
     }
     fn casilla(&mut self, p: Posicion) -> &mut CasillaPeligro {
-        self.casillas.entry(p).or_default()
+        self.casillas.entrada(p)
     }
 
     fn construir(&mut self) {
@@ -112,7 +168,7 @@ impl<'a> MapaPeligro<'a> {
             .filter_map(|q| {
                 primera
                     .values()
-                    .filter_map(|t| t.get(q).copied())
+                    .filter_map(|t| t.tiempo(q))
                     .min()
                     .map(|t| (t, *q))
             })
@@ -148,15 +204,18 @@ impl<'a> MapaPeligro<'a> {
             } else {
                 let segunda = self.inundar(s, &freno_final, false);
                 let antes = &primera[&s];
-                for q in segunda.keys() {
-                    if !antes.contains_key(q) {
-                        self.casilla(*q).desborde = true;
-                    }
+                let nuevas: Vec<Posicion> = segunda
+                    .iter()
+                    .map(|(q, _)| q)
+                    .filter(|q| !antes.contains_key(q))
+                    .collect();
+                for q in nuevas {
+                    self.casilla(q).desborde = true;
                 }
                 segunda
             };
             // 3. Llegada para atacar cada casilla.
-            for (&q, &t) in &tiempos {
+            for (q, t) in tiempos.iter() {
                 for p in self.escena.contactos(q) {
                     let entrada = self.casilla(p).rivales.entry(s).or_insert(u8::MAX);
                     *entrada = (*entrada).min(t);
@@ -168,7 +227,7 @@ impl<'a> MapaPeligro<'a> {
         let freno_rival = self.control_rival.clone();
         for &id in &self.propios.clone() {
             let tiempos = self.inundar(id, &freno_rival, true);
-            for (q, t) in tiempos {
+            for (q, t) in tiempos.iter() {
                 self.casilla(q).propios.insert(id, t);
             }
         }
@@ -177,14 +236,22 @@ impl<'a> MapaPeligro<'a> {
     /// Recorrido en anchura con costo 1 desde la ficha `origen`.
     fn inundar(&self, origen: IdFicha, freno: &BTreeSet<Posicion>, propio: bool) -> Tiempos {
         let Some(ficha) = self.escena.ficha(origen) else {
-            return Tiempos::new();
+            return Tiempos::default();
         };
         let lado = ficha.aliado;
         let inicio = ficha.posicion;
-        let mut tiempos = Tiempos::from([(inicio, 0)]);
-        let mut cola = VecDeque::from([inicio]);
-        while let Some(a) = cola.pop_front() {
-            let t = tiempos[&a];
+        let mut tiempos = Tiempos::nuevo(mundo::terreno::Terreno::dimensiones(&self.escena));
+        tiempos.insert_inicio(inicio);
+        // Lo que `puede_ocupar` mira de las fichas: las capaces, salvo el
+        // origen, en orden.
+        let otras: Vec<&Ficha> = self
+            .escena
+            .fichas()
+            .iter()
+            .filter(|f| f.id != origen && f.puede_actuar())
+            .collect();
+        let mut cola = VecDeque::from([(inicio, 0u8)]);
+        while let Some((a, t)) = cola.pop_front() {
             // El origen controlado también queda trabado; el propio puede salir.
             if freno.contains(&a) && (a != inicio || !propio) {
                 continue;
@@ -193,15 +260,21 @@ impl<'a> MapaPeligro<'a> {
                 if tiempos.contains_key(&b) {
                     continue;
                 }
-                match self.escena.puede_ocupar(b, Some(origen)) {
-                    Ok(()) => {}
-                    // Los compañeros de la fuente se mueven: no la detienen.
-                    Err(ImpedimentoOcupacion::Ficha(otra))
-                        if self.escena.ficha(otra).is_some_and(|f| f.aliado == lado) => {}
-                    Err(_) => continue,
+                // `puede_ocupar`: el terreno (transitable) y la primera ficha
+                // que ocupa la columna. Los compañeros de la fuente se mueven:
+                // no la detienen.
+                if !self.escena.transitable(b) {
+                    continue;
                 }
-                tiempos.insert(b, t.saturating_add(1));
-                cola.push_back(b);
+                let ocupante = otras.iter().find(|f| {
+                    f.posicion.x == b.x && f.posicion.y == b.y && f.posicion.z.abs_diff(b.z) < 2
+                });
+                if ocupante.is_some_and(|f| f.aliado != lado) {
+                    continue;
+                }
+                let tb = t.saturating_add(1);
+                tiempos.insertar(b, tb);
+                cola.push_back((b, tb));
             }
         }
         tiempos
@@ -269,7 +342,7 @@ impl<'a> MapaPeligro<'a> {
         self.casillas
             .iter()
             .filter(|(_, c)| c.brecha)
-            .map(|(p, _)| *p)
+            .map(|(p, _)| p)
             .collect()
     }
     #[cfg(test)]
@@ -307,7 +380,55 @@ impl<'a> MapaPeligro<'a> {
     pub(super) fn resumen(&self) -> impl Iterator<Item = (Posicion, Option<u8>, bool)> + '_ {
         self.casillas
             .iter()
-            .map(|(p, c)| (*p, c.rivales.values().copied().min(), c.brecha))
+            .map(|(p, c)| (p, c.rivales.values().copied().min(), c.brecha))
+    }
+}
+
+/// Las casillas del mapa con algo anotado, en una tabla densa. Se recorren
+/// en el orden de `Posicion`, como el `BTreeMap` que reemplaza.
+#[derive(Clone, Debug)]
+struct Casillas {
+    dims: mundo::Dimensiones,
+    /// Lugar de cada casilla en `datos`, o `u32::MAX`.
+    lugar: Vec<u32>,
+    datos: Vec<(Posicion, CasillaPeligro)>,
+}
+
+impl Casillas {
+    fn nuevo(dims: mundo::Dimensiones) -> Self {
+        Self {
+            dims,
+            lugar: vec![u32::MAX; dims.total()],
+            datos: Vec::new(),
+        }
+    }
+    fn entrada(&mut self, p: Posicion) -> &mut CasillaPeligro {
+        let c = self
+            .dims
+            .casilla(p)
+            .expect("casilla de peligro fuera del tablero")
+            .indice();
+        if self.lugar[c] == u32::MAX {
+            self.lugar[c] = self.datos.len() as u32;
+            self.datos.push((p, CasillaPeligro::default()));
+        }
+        &mut self.datos[self.lugar[c] as usize].1
+    }
+    /// Deja `datos` en el orden de `Posicion`.
+    fn ordenar(&mut self) {
+        self.datos.sort_by_key(|(p, _)| *p);
+        for (i, (p, _)) in self.datos.iter().enumerate() {
+            let c = self.dims.casilla(*p).expect("dentro").indice();
+            self.lugar[c] = i as u32;
+        }
+    }
+    fn get(&self, p: &Posicion) -> Option<&CasillaPeligro> {
+        let c = self.dims.casilla(*p)?.indice();
+        let i = *self.lugar.get(c)?;
+        (i != u32::MAX).then(|| &self.datos[i as usize].1)
+    }
+    fn iter(&self) -> impl Iterator<Item = (Posicion, &CasillaPeligro)> + '_ {
+        self.datos.iter().map(|(p, c)| (*p, c))
     }
 }
 

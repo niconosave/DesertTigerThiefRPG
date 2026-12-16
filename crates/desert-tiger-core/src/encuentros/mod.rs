@@ -759,6 +759,7 @@ pub struct Botin {
 #[derive(Clone, Default)]
 pub(crate) struct Derivados {
     indice: std::cell::OnceCell<std::sync::Arc<mundo::IndiceMundo>>,
+    pizarra: std::cell::RefCell<mundo::perspectiva::Pizarra>,
 }
 impl PartialEq for Derivados {
     fn eq(&self, _: &Self) -> bool {
@@ -823,6 +824,9 @@ pub struct Encuentro {
     /// Terreno que recuerda el grupo, por casilla (orden de `celdas`);
     /// `None` = nunca visto. Vacío hasta el primer recuerdo.
     memoria_terreno: Vec<Option<Celda>>,
+    /// Sube cada vez que cambia la memoria del grupo (terreno o elementos):
+    /// es parte de la clave de su vista en la pizarra.
+    version_memoria: u64,
     memoria_elementos: BTreeMap<IdElementoLocal, ElementoLocal>,
     pub sucesos: Vec<Suceso>,
     /// Traza de desarrollo del último pulso.
@@ -1033,9 +1037,8 @@ impl Encuentro {
 
     /// Cambió la estructura (elementos, espacios o conexiones): los datos
     /// derivados se vuelven a armar cuando se necesiten.
-    /// Hoy solo la usan las pruebas que arman escenarios a mano: el motor no
-    /// cambia elementos, espacios ni conexiones a mitad del encuentro.
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// También cambia la estructura cuando un comando toca `celdas`. Las
+    /// pruebas que arman escenarios a mano la llaman después de hacerlo.
     pub(crate) fn estructura_cambiada(&mut self) {
         self.derivados = Derivados::default();
     }
@@ -1120,7 +1123,10 @@ impl Encuentro {
                 .espacio_en(e.posicion)
                 .is_some_and(|id| observables.contains(&id))
             {
-                self.memoria_elementos.insert(e.id, e.clone());
+                if self.memoria_elementos.get(&e.id) != Some(e) {
+                    self.memoria_elementos.insert(e.id, e.clone());
+                    self.version_memoria += 1;
+                }
             }
         }
     }
@@ -1157,7 +1163,11 @@ impl Encuentro {
                         if indice.espacio(c).is_some_and(|i| {
                             espacios.contains(&self.contexto.espacios[usize::from(i)].id)
                         }) {
-                            self.memoria_terreno[c.indice()] = Some(self.celdas[c.indice()]);
+                            let nueva = Some(self.celdas[c.indice()]);
+                            if self.memoria_terreno[c.indice()] != nueva {
+                                self.memoria_terreno[c.indice()] = nueva;
+                                self.version_memoria += 1;
+                            }
                         }
                     }
                 }
@@ -1264,6 +1274,7 @@ impl Encuentro {
                         ((posicion.z * candidato.alto + posicion.y) * candidato.ancho) + posicion.x,
                     );
                     candidato.celdas[indice] = terreno;
+                    candidato.estructura_cambiada();
                 }
                 ComandoEncuentro::Despejar { alto, .. } => {
                     if alto == 0
@@ -1285,6 +1296,7 @@ impl Encuentro {
                             ((z * candidato.alto + posicion.y) * candidato.ancho) + posicion.x,
                         );
                         candidato.celdas[indice] = Celda::Aire;
+                        candidato.estructura_cambiada();
                     }
                 }
                 ComandoEncuentro::Reubicar { actor, .. } => {

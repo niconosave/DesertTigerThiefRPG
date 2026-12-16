@@ -22,3 +22,4 @@ path = "src/lib.rs"
 
 [features]
 perfil = ["desert-tiger-core/perfil"]
+verificar_pizarra = ["desert-tiger-core/verificar_pizarra"]

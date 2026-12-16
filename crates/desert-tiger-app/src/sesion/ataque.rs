@@ -2226,6 +2226,8 @@ mod pruebas {
                     (Some(plazo), None) => en_curso = Some((m.pulso, plazo, 1)),
                     (None, e) => esperas.extend(e.take()),
                 }
+                // Lo que la app pide para dibujar; fuera del tiempo del pulso.
+                std::hint::black_box(m.peligro_visible());
                 ultimo = std::time::Instant::now();
             });
             esperas.extend(en_curso);

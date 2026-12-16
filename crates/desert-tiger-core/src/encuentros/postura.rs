@@ -132,11 +132,43 @@ const TOLERANCIA_FRENTE: u8 = 1;
 
 const SIN_LLEGADA: u8 = u8::MAX;
 
+/// Posición de cada casilla en `Evaluador::posiciones`, en una tabla densa
+/// por casilla: se consulta como el `BTreeMap` que reemplaza.
+pub(super) struct IndicePosiciones {
+    dims: super::mundo::Dimensiones,
+    tabla: Vec<usize>,
+}
+
+impl IndicePosiciones {
+    fn nuevo(dims: super::mundo::Dimensiones, posiciones: &[Posicion]) -> Self {
+        let mut tabla = vec![usize::MAX; dims.total()];
+        for (i, p) in posiciones.iter().enumerate() {
+            if let Some(c) = dims.casilla(*p) {
+                tabla[c.indice()] = i;
+            }
+        }
+        Self { dims, tabla }
+    }
+
+    #[inline]
+    pub(super) fn get(&self, p: &Posicion) -> Option<&usize> {
+        let i = self.tabla.get(self.dims.casilla(*p)?.indice())?;
+        (*i != usize::MAX).then_some(i)
+    }
+}
+
+impl std::ops::Index<&Posicion> for IndicePosiciones {
+    type Output = usize;
+    fn index(&self, p: &Posicion) -> &usize {
+        self.get(p).expect("casilla fuera del evaluador")
+    }
+}
+
 /// Grafo de casillas transitables del bando y sus actores, para evaluar
 /// muchas disposiciones sin clonar el encuentro.
 pub(super) struct Evaluador {
     posiciones: Vec<Posicion>,
-    indice: BTreeMap<Posicion, usize>,
+    indice: IndicePosiciones,
     /// Casillas a las que se puede dar un paso.
     pasos: Vec<Vec<usize>>,
     /// Casillas en contacto cuerpo a cuerpo.
@@ -164,11 +196,7 @@ impl Evaluador {
             .voxeles()
             .filter(|p| escena.transitable(*p))
             .collect();
-        let indice: BTreeMap<Posicion, usize> = posiciones
-            .iter()
-            .enumerate()
-            .map(|(i, p)| (*p, i))
-            .collect();
+        let indice = IndicePosiciones::nuevo(enc.indice_mundo().dims, &posiciones);
         let pasos = posiciones
             .iter()
             .map(|p| {

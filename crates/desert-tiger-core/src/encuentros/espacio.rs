@@ -272,16 +272,21 @@ impl Encuentro {
     }
 
     pub(super) fn vecinos(&self, p: Posicion) -> terreno::Vecinos {
-        terreno::vecinos(self, p)
+        self.grafo_real()
+            .vecinos(p)
+            .unwrap_or_else(|| terreno::vecinos(self, p))
     }
 
     pub fn vecinos_caminables(&self, p: Posicion) -> Vec<Posicion> {
-        terreno::vecinos_caminables(self, p).to_vec()
+        self.grafo_real()
+            .caminables(p)
+            .unwrap_or_else(|| terreno::vecinos_caminables(self, p))
+            .to_vec()
     }
 
     /// Casilla donde un actor puede pararse, sin contar a otros actores.
     pub(super) fn transitable(&self, p: Posicion) -> bool {
-        terreno::transitable(self, p)
+        self.grafo_real().transitable(p)
     }
 
     pub fn puede_ocupar(

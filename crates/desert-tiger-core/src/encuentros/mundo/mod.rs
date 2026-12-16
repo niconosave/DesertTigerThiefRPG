@@ -1,5 +1,6 @@
 //! Capa 1: el mundo (contrato 16, 4.1). Casillas densas y el índice de lo
 //! que hay en cada una.
+pub(crate) mod grafo;
 mod indice;
 pub(crate) mod perspectiva;
 pub(crate) mod terreno;
@@ -59,7 +60,7 @@ impl Dimensiones {
 
 /// Listas por casilla en formato comprimido: las de `c` están en
 /// `datos[inicio[c]..inicio[c + 1]]`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Csr<T> {
     inicio: Vec<u32>,
     datos: Vec<T>,

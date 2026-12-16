@@ -655,6 +655,7 @@ impl Encuentro {
             // al asomarse.
             espacios_descubiertos: BTreeSet::from([plano.espacio_entrada]),
             memoria_terreno: Vec::new(),
+            version_memoria: 0,
             memoria_elementos: BTreeMap::new(),
             sucesos: vec![],
             traza: vec![],
