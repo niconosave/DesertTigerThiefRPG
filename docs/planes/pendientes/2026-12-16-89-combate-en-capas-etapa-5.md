@@ -658,3 +658,20 @@ después arranca. Es el caso ambiguo de verdad: aguanta o se manda.
 
 («Ronda con mucha información» no existe por definición: mucha pide que el
 grupo crea que el rival está alarmado.)
+
+## Arreglos en los planes
+
+### Resistir termina por plazo (Asaltar)
+
+`Encuentro::medir_resistir` (en `planes/asaltar.rs`, se llama al cierre del
+pulso): con la consigna Resistir, Asaltar cuenta los pulsos en que el grupo
+no lee a nadie *viene* ni *pelea* (`Avance::sin_venir`); a los 6 deja de
+resistir y vuelve a ir por lo suyo. Banco: sin cambios en 6 de 8 casos; el
+fuerte pasa de bloqueado 9 a 12, y «a la vista» empeora en algunas semillas
+(el grupo ya no se queda escondido esperando). Referencia regrabada.
+
+**El fuerte se bloquea por otra causa (reglas, no IA):** el objetivo se
+para en un escalón de una escalera. Dos escalones seguidos comunican niveles
+pero no ponen en contacto, y desde abajo no se lo ve: el grupo llega al
+escalón de al lado, no puede golpearlo ni pasar, y la partida se bloquea.
+Pendiente de decisión del usuario.

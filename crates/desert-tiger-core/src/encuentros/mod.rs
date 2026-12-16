@@ -242,6 +242,9 @@ pub struct Avance {
     /// Vigías que alguna vez vigilan el camino más corto a la meta: de
     /// ellos sale el plazo de espera.
     pub bloquean: Vec<IdFicha>,
+    /// Pulsos seguidos en que el grupo no lee a ningún rival viniendo ni
+    /// peleando (lo usa Asaltar para dejar de resistir).
+    pub sin_venir: u16,
 }
 /// Por qué existe un plan.
 #[derive(Clone, Debug, Eq, PartialEq)]
