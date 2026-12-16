@@ -957,7 +957,38 @@ fn distancia(a: Posicion, b: Posicion) -> u16 {
 /// Fichas detenidas, fichas que cedieron y casillas reservadas por los ceses.
 type GolpesResueltos = (BTreeSet<usize>, BTreeSet<usize>, BTreeSet<Posicion>);
 impl Encuentro {
+    /// Huella del estado tras un pulso (FNV-1a de 64 bits): sirve para
+    /// comprobar que un refactor no cambia el comportamiento (contrato 16).
+    pub fn huella_pulso(&self) -> u64 {
+        struct Fnv(u64);
+        impl std::fmt::Write for Fnv {
+            fn write_str(&mut self, s: &str) -> std::fmt::Result {
+                for b in s.bytes() {
+                    self.0 = (self.0 ^ u64::from(b)).wrapping_mul(0x100000001b3);
+                }
+                Ok(())
+            }
+        }
+        use std::fmt::Write as _;
+        let mut h = Fnv(0xcbf29ce484222325);
+        for b in self.pulso.to_le_bytes() {
+            h.0 = (h.0 ^ u64::from(b)).wrapping_mul(0x100000001b3);
+        }
+        let _ = write!(h, "{:?}", self.fichas);
+        let _ = write!(
+            h,
+            "{:?}{:?}{:?}",
+            self.sucesos, self.desenlace, self.oportunidad
+        );
+        for f in &self.fichas {
+            let _ = write!(h, "{:?}", self.direcciones.get(&f.id));
+        }
+        let _ = write!(h, "{:?}", self.comportamientos);
+        h.0
+    }
+
     pub fn espacio_en(&self, p: Posicion) -> Option<IdEspacio> {
+        crate::perfil::contar("espacio_en");
         self.contexto
             .espacios
             .iter()
@@ -1024,6 +1055,7 @@ impl Encuentro {
     }
 
     fn recordar_terreno(&mut self) {
+        let _perfil = crate::perfil::medir("recordar_terreno");
         let observables: BTreeSet<_> = self
             .espacios_descubiertos
             .iter()
@@ -1044,6 +1076,7 @@ impl Encuentro {
     /// Guarda en la memoria del grupo el terreno de esos espacios, como
     /// está ahora.
     pub(super) fn recordar_espacios(&mut self, espacios: &BTreeSet<IdEspacio>) {
+        let _perfil = crate::perfil::medir("recordar_espacios");
         let muestras: Vec<_> = self
             .voxeles()
             .filter(|(p, _)| self.espacio_en(*p).is_some_and(|id| espacios.contains(&id)))
@@ -1266,6 +1299,7 @@ impl Encuentro {
     }
 
     pub fn avanzar(&mut self, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("avanzar");
         if self.desenlace.is_some()
             || !self.decision_evacuacion.is_empty()
             || self.oportunidad.is_some()
@@ -1436,6 +1470,7 @@ impl Encuentro {
         Ok((detenidos, cedidos, reservados))
     }
     fn resolver(&mut self, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("resolver");
         self.pulso = self.pulso.checked_add(1).ok_or("contador agotado")?;
         self.sucesos.clear();
         self.sucesos.append(&mut self.sucesos_pendientes);

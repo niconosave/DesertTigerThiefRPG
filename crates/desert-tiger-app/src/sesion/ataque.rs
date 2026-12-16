@@ -2107,6 +2107,172 @@ mod pruebas {
             }
         }
     }
+    /// Corre un escenario de desarrollo desde el motor, sin la sesión:
+    /// responde las decisiones con la opción por defecto (o abandonando a los
+    /// caídos) y llama `al_pulso` tras cada pulso. Devuelve el tiempo de
+    /// generación (contrato 16, 4.8).
+    fn correr_escenario(
+        p: &Partida,
+        forzado: &desert_tiger_core::encuentros::EscenarioForzado,
+        semilla: u64,
+        pulsos: u64,
+        mut al_pulso: impl FnMut(&Encuentro),
+    ) -> std::time::Duration {
+        let claves = p.contenido.claves();
+        let situacion = SituacionMision {
+            lugar: claves.lugar_por_clave("nuris").unwrap(),
+            grupo: vec![p.mundo.actor_jugador()],
+            mision: Mision::Matar(claves.actor_por_clave("guardia_qasim").unwrap()),
+            hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
+        };
+        let inicio = std::time::Instant::now();
+        let mut motor = Encuentro::generar_forzado(
+            &p.mundo,
+            &situacion,
+            semilla,
+            Some(forzado),
+            &mut AzarChaCha(ChaCha12Rng::seed_from_u64(semilla)),
+        )
+        .unwrap_or_else(|e| panic!("{}: {e:?}", forzado.nombre));
+        let generacion = inicio.elapsed();
+        let mut azar = AzarChaCha(ChaCha12Rng::seed_from_u64(semilla ^ 0x617461717565));
+        while motor.pulso < pulsos && motor.desenlace.is_none() {
+            if let Some(o) = &motor.oportunidad {
+                let opcion = o.por_defecto();
+                motor.elegir(opcion).unwrap();
+            } else if !motor.decision_evacuacion.is_empty() {
+                motor.responder_evacuacion(true).unwrap();
+            } else if motor.avanzar(&mut azar).is_err() || motor.bloqueado {
+                break;
+            } else {
+                al_pulso(&motor);
+            }
+        }
+        generacion
+    }
+    fn escenarios_elegidos(
+        defecto: &[&str],
+    ) -> Vec<&'static desert_tiger_core::encuentros::EscenarioForzado> {
+        let todos = desert_tiger_core::encuentros::escenarios_de_desarrollo();
+        let pedidos = std::env::var("ESCENARIOS").ok();
+        let nombres: Vec<String> = match &pedidos {
+            Some(v) if v == "todos" => todos.iter().map(|e| e.nombre.to_string()).collect(),
+            Some(v) => v.split(';').map(str::to_string).collect(),
+            None => defecto.iter().map(|s| s.to_string()).collect(),
+        };
+        nombres
+            .iter()
+            .map(|n| {
+                todos
+                    .iter()
+                    .find(|e| e.nombre == n.as_str())
+                    .unwrap_or_else(|| panic!("no hay escenario «{n}»"))
+            })
+            .collect()
+    }
+    const ESCENARIOS_PESADOS: [&str; 5] = [
+        "Calles, barrio ordenado, sin agua",
+        "Calles, barrio viejo, río y mar, puerto",
+        "Palacio, barrio ordenado, puerto",
+        "Gran puerto, blanco en la aduana",
+        "Descampado",
+    ];
+    /// Mide pulsos y generación por escenario (contrato 16, 4.8). Con
+    /// `--features perfil` agrega el informe por etiqueta.
+    /// `ESCENARIOS="a;b"|todos`, `PULSOS` (40), `SEMILLA` (7).
+    #[test]
+    #[ignore]
+    fn medicion_pulsos() {
+        let (p, _) = partida();
+        let pulsos = std::env::var("PULSOS").map_or(40, |v| v.parse().unwrap());
+        let semilla = std::env::var("SEMILLA").map_or(7, |v| v.parse().unwrap());
+        for forzado in escenarios_elegidos(&ESCENARIOS_PESADOS) {
+            desert_tiger_core::perfil::reiniciar();
+            let mut tiempos = Vec::new();
+            let mut ultimo = std::time::Instant::now();
+            // Esperas del grupo: (pulso de inicio, plazo, pulsos que duró).
+            let mut esperas: Vec<(u64, u16, u64)> = Vec::new();
+            let mut en_curso: Option<(u64, u16, u64)> = None;
+            let generacion = correr_escenario(&p, forzado, semilla, pulsos, |m| {
+                tiempos.push(ultimo.elapsed().as_secs_f64() * 1000.0);
+                match (m.espera_del_grupo(), &mut en_curso) {
+                    (Some(_), Some(e)) => e.2 += 1,
+                    (Some(plazo), None) => en_curso = Some((m.pulso, plazo, 1)),
+                    (None, e) => esperas.extend(e.take()),
+                }
+                ultimo = std::time::Instant::now();
+            });
+            esperas.extend(en_curso);
+            // El primer intervalo incluye la generación: se mide aparte.
+            if let Some(t) = tiempos.first_mut() {
+                *t -= generacion.as_secs_f64() * 1000.0;
+            }
+            let n = tiempos.len().max(1) as f64;
+            let media = tiempos.iter().sum::<f64>() / n;
+            let maximo = tiempos.iter().copied().fold(0.0, f64::max);
+            println!(
+                "{}: generación {:.0} ms, {} pulsos, media {:.1} ms, máximo {:.1} ms",
+                forzado.nombre,
+                generacion.as_secs_f64() * 1000.0,
+                tiempos.len(),
+                media,
+                maximo
+            );
+            for (inicio, plazo, duro) in &esperas {
+                println!("    espera desde el pulso {inicio}: plazo {plazo}, duró {duro}");
+            }
+            for l in desert_tiger_core::perfil::informe() {
+                println!(
+                    "    {:<24} {:>10} veces {:>10.1} ms {:>8.2} por pulso",
+                    l.etiqueta,
+                    l.veces,
+                    l.nanos as f64 / 1e6,
+                    l.veces as f64 / n
+                );
+            }
+        }
+    }
+    /// Huellas de referencia del comportamiento (contrato 16, 4.8): la
+    /// primera vez graba `tests/datos/huellas-combate.txt`; después compara.
+    /// `GRABAR=1` vuelve a grabar.
+    #[test]
+    #[ignore]
+    fn huellas_combate() {
+        let (p, _) = partida();
+        let ruta = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/datos/huellas-combate.txt");
+        let mut lineas = Vec::new();
+        for forzado in escenarios_elegidos(&ESCENARIOS_PESADOS) {
+            for semilla in [1, 2, 3] {
+                let mut huellas = Vec::new();
+                correr_escenario(&p, forzado, semilla, 60, |m| {
+                    huellas.push(format!("{:016x}", m.huella_pulso()))
+                });
+                lineas.push(format!(
+                    "{}|{semilla}|{}",
+                    forzado.nombre,
+                    huellas.join(" ")
+                ));
+            }
+        }
+        let texto = lineas.join("\n") + "\n";
+        if std::env::var("GRABAR").is_ok() || !ruta.exists() {
+            std::fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+            std::fs::write(&ruta, texto).unwrap();
+            return;
+        }
+        let referencia = std::fs::read_to_string(&ruta).unwrap();
+        for (r, l) in referencia.lines().zip(texto.lines()) {
+            if r != l {
+                let (nombre, resto) = r.split_once('|').unwrap();
+                let a: Vec<&str> = resto.split(' ').collect();
+                let b: Vec<&str> = l.split_once('|').unwrap().1.split(' ').collect();
+                let pulso = a.iter().zip(&b).position(|(x, y)| x != y);
+                panic!("{nombre}: la huella difiere desde el pulso {pulso:?}");
+            }
+        }
+        assert_eq!(referencia.lines().count(), texto.lines().count());
+    }
     #[test]
     fn tipo_de_escenario_del_contenido_base() {
         use desert_tiger_core::encuentros::{Ambiente, ambientacion, deducir_tipo};

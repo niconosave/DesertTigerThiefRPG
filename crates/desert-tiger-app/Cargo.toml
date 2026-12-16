@@ -19,3 +19,6 @@ unicode-width.workspace = true
 [lib]
 path = "src/lib.rs"
 
+
+[features]
+perfil = ["desert-tiger-core/perfil"]

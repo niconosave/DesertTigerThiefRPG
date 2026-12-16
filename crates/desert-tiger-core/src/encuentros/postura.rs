@@ -150,6 +150,7 @@ pub(super) struct Evaluador {
 
 impl Evaluador {
     pub(super) fn nuevo(enc: &Encuentro, aliado: bool) -> Self {
+        let _perfil = crate::perfil::medir("Evaluador::nuevo");
         let propios: Vec<&Ficha> = enc
             .fichas
             .iter()

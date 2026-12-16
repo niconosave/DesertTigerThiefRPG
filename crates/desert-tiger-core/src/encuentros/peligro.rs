@@ -38,6 +38,7 @@ impl MapaPeligro {
         bando_aliado: bool,
         hipotesis: &BTreeMap<IdFicha, Posicion>,
     ) -> Self {
+        let _perfil = crate::perfil::medir("peligro::calcular");
         let miembros: Vec<&Ficha> = enc
             .fichas
             .iter()

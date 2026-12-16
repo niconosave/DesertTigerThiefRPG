@@ -188,6 +188,12 @@ impl Encuentro {
         }
     }
 
+    /// Diagnóstico (contrato 16, 4.8): el plazo que se da el grupo si está
+    /// esperando su oportunidad.
+    pub fn espera_del_grupo(&self) -> Option<u16> {
+        self.esperando_oportunidad().then(|| self.plazo_de_espera())
+    }
+
     /// El grupo espera escondido su oportunidad: su plan sigiloso tiene meta
     /// y, o no venció el plazo, o venció y todavía no se decidió qué hacer.
     /// No es un atasco: el plan mide su avance y, si no hay paso oculto, el

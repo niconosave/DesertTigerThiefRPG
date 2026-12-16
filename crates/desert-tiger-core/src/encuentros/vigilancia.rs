@@ -865,6 +865,7 @@ impl Encuentro {
     /// `t`; y las puertas que no se pueden abrir sin que alguno lo oiga. Se
     /// calcula una vez por pulso, al empezar a decidir.
     pub(super) fn prever_vigilancia(&mut self) {
+        let _perfil = crate::perfil::medir("prever_vigilancia");
         self.vigilancia_prevista.clear();
         self.vigilancia_siempre.clear();
         self.vigilancia_alguna_vez.clear();
@@ -968,6 +969,7 @@ impl Encuentro {
     /// ve. Esperar en el lugar es un paso más; el primer paso puede ser
     /// quedarse. Más allá del horizonte solo cuenta lo que se vigila siempre.
     pub(super) fn mapa_rutas_sigilosas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
+        let _perfil = crate::perfil::medir("mapa_rutas_sigilosas");
         let ficha = &self.fichas[desde];
         let origen = ficha.posicion;
         let celdas = usize::from(self.ancho) * usize::from(self.alto) * usize::from(self.altura);

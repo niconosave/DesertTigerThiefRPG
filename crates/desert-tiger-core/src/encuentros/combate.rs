@@ -1986,6 +1986,7 @@ impl Encuentro {
     /// Capa de desarrollo: casillas observables con la llegada rival mínima y
     /// la marca de brecha, calculadas para el bando del grupo.
     pub fn peligro_visible(&self) -> Vec<(Posicion, Option<u8>, bool)> {
+        let _perfil = crate::perfil::medir("peligro_visible");
         MapaPeligro::calcular(self, true, &BTreeMap::new())
             .resumen()
             .filter(|(p, _, _)| self.punto_observable(*p))

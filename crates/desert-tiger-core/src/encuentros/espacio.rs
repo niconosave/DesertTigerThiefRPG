@@ -165,6 +165,7 @@ impl Encuentro {
     }
 
     pub(super) fn puerta_cerrada_en(&self, p: Posicion) -> Option<IdElementoLocal> {
+        crate::perfil::contar("puerta_cerrada_en");
         self.elementos.iter().find_map(|e| match e.clase {
             ClaseElemento::PuertaManual {
                 estado: EstadoPuerta::Cerrada,
@@ -181,6 +182,7 @@ impl Encuentro {
     }
 
     pub(super) fn obstaculo_en(&self, p: Posicion) -> Option<IdElementoLocal> {
+        crate::perfil::contar("obstaculo_en");
         self.elementos
             .iter()
             .find(|e| {
@@ -241,6 +243,7 @@ impl Encuentro {
     }
 
     pub(super) fn vecinos(&self, p: Posicion) -> Vec<Posicion> {
+        crate::perfil::contar("vecinos");
         let mut r = vec![];
         for dy in -1i32..=1 {
             for dx in -1i32..=1 {
@@ -398,6 +401,7 @@ impl Encuentro {
     }
 
     pub(super) fn mapa_rutas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
+        let _perfil = crate::perfil::medir("mapa_rutas");
         #[cfg(test)]
         BUSQUEDAS_PRUEBA.with(|n| n.set(n.get() + 1));
         match self.escena_conocida_por(self.fichas[desde].id) {
@@ -415,6 +419,7 @@ impl Encuentro {
     /// Copia del escenario limitada a lo que conoce el participante: terreno,
     /// elementos y presencias. Las fichas desconocidas quedan fuera del tablero.
     pub(super) fn escena_conocida_por(&self, participante: IdFicha) -> Option<Encuentro> {
+        let _perfil = crate::perfil::medir("escena_conocida_por");
         let conocido = self.contexto_navegacion(participante).ok()?;
         let mut escena = self.clone();
         for (p, _) in self.voxeles() {
@@ -463,6 +468,7 @@ impl Encuentro {
     }
 
     pub(super) fn mapa_rutas_fisicas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
+        let _perfil = crate::perfil::medir("mapa_rutas_fisicas");
         use std::cmp::Reverse;
         use std::collections::BinaryHeap;
         let ficha = &self.fichas[desde];
