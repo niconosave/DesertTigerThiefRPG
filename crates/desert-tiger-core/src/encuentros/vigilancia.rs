@@ -1014,12 +1014,14 @@ impl Encuentro {
             })
             .map(|f| f.posicion)
             .collect();
-        // Pasos desde cada casilla, con su costo, calculados una sola vez.
-        let mut pasos: Vec<Option<Vec<(Posicion, u32, bool)>>> = vec![None; celdas];
+        // Pasos desde cada casilla, con sus pulsos y su costo, calculados una
+        // sola vez.
+        let mut pasos: Vec<Option<Vec<(Posicion, u8, u32, bool)>>> = vec![None; celdas];
         let ultima = HORIZONTE_SIGILO;
         let mut costo = vec![u32::MAX; celdas * capas];
         let mut primero: Vec<Option<Posicion>> = vec![None; celdas * capas];
         let estado = |p: Posicion, t: u8| usize::from(t) * celdas + indice(p);
+        let capa = |t: u8, pulsos: u8| (t + pulsos).min(ultima);
         // Quedarse donde está: el pulso siguiente es la capa 1.
         let quedarse_visto = vigilada[celdas + indice(origen)];
         costo[estado(origen, 0)] = 0;
@@ -1031,30 +1033,40 @@ impl Encuentro {
                 continue;
             }
             let previo = primero[k];
-            let t2 = (t + 1).min(ultima);
             let desde_a = pasos[indice(a)].get_or_insert_with(|| {
-                std::iter::once((a, 1, false))
+                std::iter::once((a, 1, 1, false))
                     .chain(
                         vista
-                            .vecinos(a)
-                            .into_iter()
-                            .filter(|b| !bloqueadas.contains(b))
-                            .map(|b| {
+                            .pasos(a)
+                            .iter()
+                            .filter(|(b, _)| !bloqueadas.contains(b))
+                            .map(|&(b, pulsos)| {
                                 // Abrir una puerta que un guardia oiría es
                                 // como quedar a su vista: viene a mirar.
-                                match super::mundo::terreno::Terreno::puerta_cerrada_en(vista, b) {
-                                    Some(p) if self.puertas_oidas.contains(&p) => {
-                                        (b, 2 + COSTO_PUERTA_SIGILO + COSTO_VISTO, true)
+                                match super::mundo::terreno::clase_paso(vista, b) {
+                                    super::mundo::terreno::ClasePaso::Puerta(p)
+                                        if self.puertas_oidas.contains(&p) =>
+                                    {
+                                        let c = u32::from(pulsos) + COSTO_PUERTA_SIGILO;
+                                        (b, pulsos, c + COSTO_VISTO, true)
                                     }
-                                    Some(_) => (b, 2 + COSTO_PUERTA_SIGILO, false),
-                                    None => (b, 1, false),
+                                    super::mundo::terreno::ClasePaso::Puerta(_) => {
+                                        (b, pulsos, u32::from(pulsos) + COSTO_PUERTA_SIGILO, false)
+                                    }
+                                    super::mundo::terreno::ClasePaso::Libre => {
+                                        (b, pulsos, 1, false)
+                                    }
                                 }
                             }),
                     )
                     .collect()
             });
-            for &(b, paso, oida) in desde_a.iter() {
-                let visto = vigilada[usize::from(t2) * celdas + indice(b)];
+            for &(b, pulsos, paso, oida) in desde_a.iter() {
+                let t2 = capa(t, pulsos);
+                // Abriendo, se queda en `a` el primer pulso: también cuenta si
+                // lo ven ahí.
+                let visto = vigilada[usize::from(t2) * celdas + indice(b)]
+                    || (pulsos > 1 && vigilada[usize::from(capa(t, 1)) * celdas + indice(a)]);
                 // Sin paso oculto no se expone: espera escondido donde está
                 // (y vencido el plazo, el jugador decide).
                 if a == origen && t == 0 && b != a && (visto || oida) && !quedarse_visto {

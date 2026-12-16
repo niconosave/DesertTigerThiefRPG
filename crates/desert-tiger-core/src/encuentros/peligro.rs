@@ -30,9 +30,6 @@ impl Tiempos {
     fn lugar(&self, p: &Posicion) -> Option<usize> {
         Some(self.dims?.casilla(*p)?.indice())
     }
-    fn insert_inicio(&mut self, p: Posicion) {
-        self.insertar(p, 0);
-    }
     fn insertar(&mut self, p: Posicion, t: u8) {
         if let Some(i) = self.lugar(&p) {
             self.tabla[i] = u16::from(t);
@@ -233,7 +230,8 @@ impl<'a> MapaPeligro<'a> {
         }
     }
 
-    /// Recorrido en anchura con costo 1 desde la ficha `origen`.
+    /// Llegadas desde la ficha `origen`, contando cada paso con sus pulsos
+    /// (`ClasePaso::pulsos`): una puerta cerrada se abre y se pasa en dos.
     fn inundar(&self, origen: IdFicha, freno: &BTreeSet<Posicion>, propio: bool) -> Tiempos {
         let Some(ficha) = self.escena.ficha(origen) else {
             return Tiempos::default();
@@ -241,7 +239,6 @@ impl<'a> MapaPeligro<'a> {
         let lado = ficha.aliado;
         let inicio = ficha.posicion;
         let mut tiempos = Tiempos::nuevo(mundo::terreno::Terreno::dimensiones(&self.escena));
-        tiempos.insert_inicio(inicio);
         // Lo que `puede_ocupar` mira de las fichas: las capaces, salvo el
         // origen, en orden.
         let otras: Vec<&Ficha> = self
@@ -250,31 +247,45 @@ impl<'a> MapaPeligro<'a> {
             .iter()
             .filter(|f| f.id != origen && f.puede_actuar())
             .collect();
-        let mut cola = VecDeque::from([(inicio, 0u8)]);
-        while let Some((a, t)) = cola.pop_front() {
-            // El origen controlado también queda trabado; el propio puede salir.
-            if freno.contains(&a) && (a != inicio || !propio) {
-                continue;
+        // Los pasos cuestan 1 o 2: una cola por pulso de llegada alcanza.
+        let mut colas: [VecDeque<Posicion>; 3] = Default::default();
+        colas[0].push_back(inicio);
+        let mut t = 0u8;
+        while colas.iter().any(|c| !c.is_empty()) {
+            let actual = usize::from(t % 3);
+            while let Some(a) = colas[actual].pop_front() {
+                if tiempos.contains_key(&a) {
+                    continue;
+                }
+                tiempos.insertar(a, t);
+                // El origen controlado también queda trabado; el propio puede salir.
+                if freno.contains(&a) && (a != inicio || !propio) {
+                    continue;
+                }
+                for &(b, pulsos) in self.escena.pasos(a).iter() {
+                    if tiempos.contains_key(&b) {
+                        continue;
+                    }
+                    // `puede_ocupar`: el terreno (transitable, abriendo) y la
+                    // primera ficha que ocupa la columna. Los compañeros de la
+                    // fuente se mueven: no la detienen.
+                    if !self.escena.transitable_abriendo(b) {
+                        continue;
+                    }
+                    let ocupante = otras.iter().find(|f| {
+                        f.posicion.x == b.x && f.posicion.y == b.y && f.posicion.z.abs_diff(b.z) < 2
+                    });
+                    if ocupante.is_some_and(|f| f.aliado != lado) {
+                        continue;
+                    }
+                    if t.checked_add(pulsos).is_some() {
+                        colas[usize::from((t + pulsos) % 3)].push_back(b);
+                    }
+                }
             }
-            for b in self.escena.vecinos_caminables(a) {
-                if tiempos.contains_key(&b) {
-                    continue;
-                }
-                // `puede_ocupar`: el terreno (transitable) y la primera ficha
-                // que ocupa la columna. Los compañeros de la fuente se mueven:
-                // no la detienen.
-                if !self.escena.transitable(b) {
-                    continue;
-                }
-                let ocupante = otras.iter().find(|f| {
-                    f.posicion.x == b.x && f.posicion.y == b.y && f.posicion.z.abs_diff(b.z) < 2
-                });
-                if ocupante.is_some_and(|f| f.aliado != lado) {
-                    continue;
-                }
-                let tb = t.saturating_add(1);
-                tiempos.insertar(b, tb);
-                cola.push_back((b, tb));
+            match t.checked_add(1) {
+                Some(n) => t = n,
+                None => break,
             }
         }
         tiempos

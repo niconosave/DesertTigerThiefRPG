@@ -174,14 +174,14 @@ llegue con visto bueno (proponer antes de implementar):
 
 ### 5.2 La puerta (contrato 4.6.4)
 
-6. [ ] El costo de cada paso en un solo lugar: `ClasePaso::pulsos`. Una puerta
+6. [x] El costo de cada paso en un solo lugar: `ClasePaso::pulsos`. Una puerta
        cerrada cuesta dos pulsos en todas las búsquedas:
        - rutas físicas (ya cobran 2);
        - rutas sigilosas: dos capas de tiempo, no una, más el costo de ser
          oído;
        - peligro y postura (`vecinos_caminables` y `transitable`), que hoy
          tratan la puerta cerrada como pared.
-7. [ ] Banco dentro de tolerancia; anotar qué cambió.
+7. [x] Banco dentro de tolerancia; anotar qué cambió.
 
 ### 5.3 Las esperas largas
 
@@ -283,3 +283,19 @@ Referencia: `crates/desert-tiger-app/tests/datos/capacidad-etapa-4.txt` (20 semi
 Tiempo por pulso: mediana 6,1 ms, máximo 129,1 ms (picos de generación o de planificación; se miran en 5.6).
 
 Lectura: la IA casi nunca alcanza el objetivo fuera del rescate; el gran puerto espera los 200 pulsos; hay partidas `bloqueado` (la sesión pide una decisión que el banco no responde, a revisar en 5.2 o 5.3).
+
+## Resultado de la 5.2 (la puerta)
+
+- `ClasePaso { Libre, Puerta }` y `pulsos()` en `mundo/terreno.rs`; `terreno::pasos`
+  y `transitable_abriendo`, con su caché en `GrafoPasos` (bit `abriendo`).
+- Rutas sigilosas: la puerta avanza dos capas y cuenta si lo ven abriendo.
+- Peligro (`inundar`, colas por pulso) y postura (`Evaluador`, pasos con
+  pulsos; casillas `transitable_abriendo`) cruzan la puerta en 2 pulsos en
+  vez de tratarla como pared.
+- Tiempo (40 pulsos, semilla 7): barrio viejo 17,1 / 36 ms; palacio 16,3 / 27 ms.
+- Banco: desenlaces casi iguales (±1 semilla en tres casos). «A la vista»
+  empeora en algunas semillas y mejora en casi tantas (calles ordenadas 3/3,
+  palacio robo 5/3): divergencia, no retroceso.
+- Tolerancia ajustada con el visto bueno del usuario: falla si las peores
+  superan a las mejores en más de 2, y la mediana de pulsos al objetivo solo
+  se compara con al menos 5 semillas que lleguen en ambas pasadas.

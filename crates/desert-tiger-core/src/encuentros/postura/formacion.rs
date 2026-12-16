@@ -402,7 +402,7 @@ impl Evaluador {
         let derecho = self.desplazar(frente.ancla, frente.rumbo, 1);
         let siguiente = self.pasos[a]
             .iter()
-            .copied()
+            .map(|&(c, _)| c)
             .filter(|c| !ocupadas.contains(c) && tiempo(*c) < tiempo(a))
             .min_by_key(|c| (tiempo(*c), Some(*c) != derecho, *c))?;
         Some(Frente {

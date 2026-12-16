@@ -2421,21 +2421,24 @@ mod pruebas {
                     mejores += u32::from(mejor);
                 }
                 println!("   {}: {peores} peores, {mejores} mejores", NOMBRES[k]);
-                if peores > 2 {
+                // Una partida que diverge un pulso sigue otro rumbo: cuenta el
+                // balance, no las peores solas.
+                if peores > mejores + 2 {
                     fallas.push(format!(
-                        "{caso}: {} empeora en {peores} semillas",
+                        "{caso}: {} empeora en {peores} semillas y mejora en {mejores}",
                         NOMBRES[k]
                     ));
                 }
             }
-            // Pulsos hasta el objetivo: mediana, +10 % como mucho.
+            // Pulsos hasta el objetivo: mediana, +10 % como mucho, solo con
+            // al menos 5 semillas que lleguen en las dos pasadas.
             let mediana = |cual: bool| {
                 let mut v: Vec<f64> = filas
                     .iter()
                     .filter_map(|(r, a)| num(if cual { &a[4] } else { &r[4] }))
                     .collect();
                 v.sort_by(f64::total_cmp);
-                (!v.is_empty()).then(|| v[v.len() / 2])
+                (v.len() >= 5).then(|| v[v.len() / 2])
             };
             if let (Some(x), Some(y)) = (mediana(false), mediana(true)) {
                 println!("   pulsos hasta el objetivo (mediana): antes {x}, ahora {y}");

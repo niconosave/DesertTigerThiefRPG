@@ -177,6 +177,72 @@ pub(crate) fn contactos(t: &impl Terreno, p: Posicion) -> Vecinos {
     vecinos(t, p).retener(|q| contacto(t, p, q))
 }
 
+/// Cómo se da un paso hacia una vecina (contrato 16, 4.6.4): libre, o
+/// abriendo una puerta cerrada y pasando. Toda búsqueda cobra el paso con
+/// `pulsos`: ninguna trata la puerta como pared ni como un paso común.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ClasePaso {
+    Libre,
+    Puerta(IdElementoLocal),
+}
+
+impl ClasePaso {
+    /// Pulsos que cuesta el paso: abrir la puerta es un pulso y pasar, otro.
+    pub(crate) fn pulsos(self) -> u8 {
+        match self {
+            ClasePaso::Libre => 1,
+            ClasePaso::Puerta(_) => 2,
+        }
+    }
+}
+
+pub(crate) fn clase_paso(t: &impl Terreno, q: Posicion) -> ClasePaso {
+    t.puerta_cerrada_en(q)
+        .map_or(ClasePaso::Libre, ClasePaso::Puerta)
+}
+
+/// Las vecinas con los pulsos que cuesta llegar a cada una.
+pub(crate) fn pasos(t: &impl Terreno, p: Posicion) -> Pasos {
+    let mut r = Pasos::nuevo();
+    for q in vecinos(t, p) {
+        r.agregar(q, clase_paso(t, q).pulsos());
+    }
+    r
+}
+
+/// Como `transitable`, contando abiertas las puertas cerradas: donde se puede
+/// parar un actor después de abrir.
+pub(crate) fn transitable_abriendo(t: &impl Terreno, p: Posicion) -> bool {
+    t.celda(p).is_some() && suelo(t, p) && obstaculo_en_perfil(t, p).is_none()
+}
+
+/// Hasta 16 vecinas con los pulsos del paso, sin reservar memoria.
+#[derive(Clone, Copy)]
+pub(crate) struct Pasos {
+    largo: u8,
+    datos: [(Posicion, u8); 16],
+}
+
+impl Pasos {
+    pub(crate) fn nuevo() -> Self {
+        Self {
+            largo: 0,
+            datos: [(Vecinos::VACIO, 0); 16],
+        }
+    }
+    pub(crate) fn agregar(&mut self, p: Posicion, pulsos: u8) {
+        self.datos[usize::from(self.largo)] = (p, pulsos);
+        self.largo += 1;
+    }
+}
+
+impl std::ops::Deref for Pasos {
+    type Target = [(Posicion, u8)];
+    fn deref(&self) -> &[(Posicion, u8)] {
+        &self.datos[..usize::from(self.largo)]
+    }
+}
+
 pub(crate) fn vecinos_caminables(t: &impl Terreno, p: Posicion) -> Vecinos {
     vecinos(t, p).retener(|q| t.puerta_cerrada_en(q).is_none())
 }

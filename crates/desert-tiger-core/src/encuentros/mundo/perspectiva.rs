@@ -91,16 +91,17 @@ impl<'a> Perspectiva<'a> {
             .contactos(p)
             .unwrap_or_else(|| terreno::contactos(self, p))
     }
-    pub(crate) fn vecinos_caminables(&self, p: Posicion) -> Vecinos {
-        self.grafo
-            .caminables(p)
-            .unwrap_or_else(|| terreno::vecinos_caminables(self, p))
-    }
     pub(crate) fn contacto(&self, a: Posicion, b: Posicion) -> bool {
         terreno::contacto(self, a, b)
     }
-    pub(crate) fn transitable(&self, p: Posicion) -> bool {
-        self.grafo.transitable(p)
+    /// Vecinas con los pulsos del paso (`ClasePaso::pulsos`).
+    pub(crate) fn pasos(&self, p: Posicion) -> terreno::Pasos {
+        self.grafo
+            .pasos(p)
+            .unwrap_or_else(|| terreno::pasos(self, p))
+    }
+    pub(crate) fn transitable_abriendo(&self, p: Posicion) -> bool {
+        self.grafo.transitable_abriendo(p)
     }
 
     fn recordado_en(

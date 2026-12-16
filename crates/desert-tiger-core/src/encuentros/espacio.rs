@@ -402,12 +402,7 @@ impl Encuentro {
                 }) {
                     continue;
                 }
-                let nuevo = coste
-                    + if Terreno::puerta_cerrada_en(vista, b).is_some() {
-                        2
-                    } else {
-                        1
-                    };
+                let nuevo = coste + u32::from(terreno::clase_paso(vista, b).pulsos());
                 if rutas.get(&b).is_some_and(|&(previo, _)| previo <= nuevo) {
                     continue;
                 }

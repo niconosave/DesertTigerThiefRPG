@@ -14,7 +14,7 @@
 //! repliegue y la flecha que ve el jugador salen de esa misma ruta.
 use super::*;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, VecDeque};
+use std::collections::BinaryHeap;
 
 mod formacion;
 pub(super) use formacion::Formacion;
@@ -169,8 +169,9 @@ impl std::ops::Index<&Posicion> for IndicePosiciones {
 pub(super) struct Evaluador {
     posiciones: Vec<Posicion>,
     indice: IndicePosiciones,
-    /// Casillas a las que se puede dar un paso.
-    pasos: Vec<Vec<usize>>,
+    /// Casillas a las que se puede dar un paso, con sus pulsos
+    /// (`ClasePaso::pulsos`).
+    pasos: Vec<Vec<(usize, u8)>>,
     /// Casillas en contacto cuerpo a cuerpo.
     contactos: Vec<Vec<usize>>,
     /// Posiciones de los enemigos capaces y observados.
@@ -194,16 +195,16 @@ impl Evaluador {
             .unwrap_or_else(|| enc.perspectiva_real());
         let posiciones: Vec<Posicion> = escena
             .voxeles()
-            .filter(|p| escena.transitable(*p))
+            .filter(|p| escena.transitable_abriendo(*p))
             .collect();
         let indice = IndicePosiciones::nuevo(enc.indice_mundo().dims, &posiciones);
         let pasos = posiciones
             .iter()
             .map(|p| {
                 escena
-                    .vecinos_caminables(*p)
-                    .into_iter()
-                    .filter_map(|q| indice.get(&q).copied())
+                    .pasos(*p)
+                    .iter()
+                    .filter_map(|(q, n)| indice.get(q).map(|&i| (i, *n)))
                     .collect()
             })
             .collect();
@@ -265,7 +266,8 @@ impl Evaluador {
         !self.fuentes.is_empty()
     }
 
-    /// Recorrido en anchura sobre el grafo de pasos, hasta `limite` pulsos.
+    /// Llegadas sobre el grafo de pasos, cada uno con sus pulsos, hasta
+    /// `limite` pulsos.
     /// `bloqueadas` no se pueden pisar; desde `freno` no se sigue avanzando.
     fn inundar(
         &self,
@@ -276,18 +278,18 @@ impl Evaluador {
     ) -> Vec<u8> {
         let mut tiempos = vec![SIN_LLEGADA; self.posiciones.len()];
         tiempos[origen] = 0;
-        let mut cola = VecDeque::from([origen]);
-        while let Some(a) = cola.pop_front() {
-            let t = tiempos[a];
-            if t >= limite || freno.contains(&a) {
+        let mut cola = BinaryHeap::from([Reverse((0u8, origen))]);
+        while let Some(Reverse((t, a))) = cola.pop() {
+            if t != tiempos[a] || t >= limite || freno.contains(&a) {
                 continue;
             }
-            for &b in &self.pasos[a] {
-                if tiempos[b] != SIN_LLEGADA || bloqueadas.contains(&b) {
+            for &(b, n) in &self.pasos[a] {
+                let tb = t.saturating_add(n);
+                if tb > limite || tiempos[b] <= tb || bloqueadas.contains(&b) {
                     continue;
                 }
-                tiempos[b] = t + 1;
-                cola.push_back(b);
+                tiempos[b] = tb;
+                cola.push(Reverse((tb, b)));
             }
         }
         tiempos
@@ -453,23 +455,26 @@ impl Evaluador {
     /// Distancia en pasos desde cada casilla hasta el contacto con algún enemigo.
     fn distancia_al_contacto(&self, ocupadas: &BTreeSet<usize>) -> Vec<u8> {
         let mut tiempos = vec![SIN_LLEGADA; self.posiciones.len()];
-        let mut cola = VecDeque::new();
+        let mut cola = BinaryHeap::new();
         for (_, s) in &self.fuentes {
             for &c in &self.contactos[*s] {
                 if tiempos[c] == SIN_LLEGADA {
                     tiempos[c] = 0;
-                    cola.push_back(c);
+                    cola.push(Reverse((0u8, c)));
                 }
             }
         }
-        while let Some(a) = cola.pop_front() {
-            let t = tiempos[a];
-            for &b in &self.pasos[a] {
-                if tiempos[b] != SIN_LLEGADA || ocupadas.contains(&b) {
+        while let Some(Reverse((t, a))) = cola.pop() {
+            if t != tiempos[a] {
+                continue;
+            }
+            for &(b, n) in &self.pasos[a] {
+                let tb = t.saturating_add(n);
+                if tiempos[b] <= tb || ocupadas.contains(&b) {
                     continue;
                 }
-                tiempos[b] = t.saturating_add(1);
-                cola.push_back(b);
+                tiempos[b] = tb;
+                cola.push(Reverse((tb, b)));
             }
         }
         tiempos
@@ -507,9 +512,9 @@ impl Evaluador {
             .filter_map(|id| indice_de(*id, &disposicion))
             .filter(|&o| {
                 distancia[o] != SIN_LLEGADA
-                    && self.pasos[o]
-                        .iter()
-                        .any(|&c| distancia[c] < distancia[o] && !ocupadas_al_inicio.contains(&c))
+                    && self.pasos[o].iter().any(|&(c, _)| {
+                        distancia[c] < distancia[o] && !ocupadas_al_inicio.contains(&c)
+                    })
             })
             .map(|o| distancia[o])
             .max();
@@ -532,7 +537,7 @@ impl Evaluador {
                 .chain(
                     self.pasos[origen]
                         .iter()
-                        .copied()
+                        .map(|&(c, _)| c)
                         .filter(|c| !ocupadas.contains(c)),
                 )
                 .collect();
@@ -630,8 +635,8 @@ impl Evaluador {
             if costo > nodos[a].costo || nodos[a].tiempo >= limite {
                 continue;
             }
-            let tiempo = nodos[a].tiempo + 1;
-            for &b in &self.pasos[a] {
+            for &(b, n) in &self.pasos[a] {
+                let tiempo = nodos[a].tiempo.saturating_add(n);
                 if rivales.contains(&b) {
                     continue;
                 }
@@ -641,7 +646,7 @@ impl Evaluador {
                     0
                 };
                 let costo_b = costo
-                    + 1
+                    + u32::from(n)
                     + salida
                     + if amenaza[b] <= tiempo { riesgo } else { 0 }
                     + if aliados.contains(&b) {
