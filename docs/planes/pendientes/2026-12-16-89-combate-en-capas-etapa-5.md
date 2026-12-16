@@ -264,3 +264,22 @@ Cada una con el ciclo de «Cómo se agrega cada familia».
 ## Resultado de la implementación
 
 > Completar antes de mover a `completados/`.
+
+## Línea base de la etapa 4 (5.1 cerrada)
+
+Referencia: `crates/desert-tiger-app/tests/datos/capacidad-etapa-4.txt` (20 semillas, 200 pulsos; dos pasadas idénticas). El rescate se arma con `preparar_rescate` (guardias vivos). Sin cambios de contenido `.ron`.
+
+| Caso | Desenlaces | Objetivo (sin alarma) | Mediana pulsos al objetivo | Mediana esperando | Mediana a la vista |
+|---|---|---|---|---|---|
+| Calles ordenadas | captura 14, bloqueado 4, retirada 1, derrota 1 | 4 (0) | 75,5 | 0 | 12 |
+| Calles viejas | captura 7, sin desenlace 7, bloqueado 5, retirada 1 | 1 (0) | 99 | 0 | 11 |
+| Palacio, robar | captura 14, sin desenlace 3, bloqueado 2, derrota 1 | 0 | — | 78,5 | 15,5 |
+| Palacio, rescatar | éxito 10, sin desenlace 8, captura 1, bloqueado 1 | 17 (11) | 126 | 172 | 8,5 |
+| Gran puerto | sin desenlace 18, captura 2 | 0 | — | 200 | 20 |
+| Campamento en ladera | captura 11, retirada 6, sin desenlace 2, derrota 1 | 0 | — | 28 | 7 |
+| Fuerte | captura 14, retirada 4, derrota 2 | 0 | — | 6 | 38 |
+| Descampado | captura 13, retirada 6, derrota 1 | 3 (0) | 58 | 38,5 | 6,5 |
+
+Tiempo por pulso: mediana 6,1 ms, máximo 129,1 ms (picos de generación o de planificación; se miran en 5.6).
+
+Lectura: la IA casi nunca alcanza el objetivo fuera del rescate; el gran puerto espera los 200 pulsos; hay partidas `bloqueado` (la sesión pide una decisión que el banco no responde, a revisar en 5.2 o 5.3).

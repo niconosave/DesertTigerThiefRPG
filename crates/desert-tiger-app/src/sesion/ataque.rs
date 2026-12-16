@@ -2196,6 +2196,261 @@ mod pruebas {
             });
         }
     }
+    /// Banco de capacidad (PLAN-2026-089): los casos de la etapa 5.
+    const CASOS_CAPACIDAD: [(&str, &str, &str); 8] = [
+        ("Calles, barrio ordenado, sin agua", "matar", "nuris"),
+        ("Calles, barrio viejo, río y mar, puerto", "matar", "nuris"),
+        ("Palacio, barrio ordenado, puerto", "robar", "nuris"),
+        (
+            "Palacio, barrio viejo, sin agua",
+            "rescatar",
+            "lomas_de_anir",
+        ),
+        ("Gran puerto, blanco en la aduana", "matar", "nuris"),
+        ("Campamento elevado en ladera", "matar", "nuris"),
+        ("Fuerte en descampado", "matar", "nuris"),
+        ("Descampado", "matar", "nuris"),
+    ];
+
+    /// Una partida del banco: corre hasta el desenlace o `tope` pulsos y
+    /// devuelve su línea de métricas.
+    fn partida_de_capacidad(
+        p: &Partida,
+        (nombre, mision, lugar): (&str, &str, &str),
+        semilla: u64,
+        tope: u64,
+        tiempos: &mut Vec<f64>,
+    ) -> String {
+        use desert_tiger_core::encuentros::{Desenlace, Situacion};
+        let claves = p.contenido.claves();
+        let mision = match mision {
+            "matar" => Mision::Matar(claves.actor_por_clave("guardia_qasim").unwrap()),
+            "robar" => Mision::Robar(claves.objeto_por_clave("copa_dos_mareas").unwrap()),
+            "rescatar" => Mision::Rescatar(claves.actor_por_clave("tamin").unwrap()),
+            otra => panic!("misión desconocida: {otra}"),
+        };
+        let situacion = SituacionMision {
+            lugar: claves.lugar_por_clave(lugar).unwrap(),
+            grupo: vec![p.mundo.actor_jugador()],
+            mision,
+            hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
+        };
+        let forzado = desert_tiger_core::encuentros::escenarios_de_desarrollo()
+            .iter()
+            .find(|e| e.nombre == nombre)
+            .unwrap_or_else(|| panic!("no hay escenario «{nombre}»"));
+        let mut motor = Encuentro::generar_forzado(
+            &p.mundo,
+            &situacion,
+            semilla,
+            Some(forzado),
+            &mut AzarChaCha(ChaCha12Rng::seed_from_u64(semilla)),
+        )
+        .unwrap_or_else(|e| panic!("{nombre}: {e:?}"));
+        let mut azar = AzarChaCha(ChaCha12Rng::seed_from_u64(semilla ^ 0x617461717565));
+        let (mut objetivo, mut alarma_antes) = (None, false);
+        let (mut sin_progreso, mut esperando, mut sin_paso, mut a_la_vista) = (0, 0, 0, 0);
+        let mut se_retiro = false;
+        let mut bloqueado = false;
+        while motor.pulso < tope && motor.desenlace.is_none() {
+            if let Some(o) = &motor.oportunidad {
+                if o.situacion == Situacion::SinPasoOculto {
+                    sin_paso += 1;
+                }
+                let opcion = o.por_defecto();
+                motor.elegir(opcion).unwrap();
+                continue;
+            }
+            if !motor.decision_evacuacion.is_empty() {
+                motor.responder_evacuacion(true).unwrap();
+                continue;
+            }
+            let inicio = std::time::Instant::now();
+            if motor.avanzar(&mut azar).is_err() || motor.bloqueado {
+                bloqueado = true;
+                break;
+            }
+            tiempos.push(inicio.elapsed().as_secs_f64() * 1000.0);
+            if objetivo.is_none() && motor.objetivo_alcanzado() {
+                objetivo = Some(motor.pulso);
+                alarma_antes = motor.en_alerta(false);
+            }
+            sin_progreso += u32::from(motor.pulsos_sin_progreso() > 0);
+            esperando += u32::from(motor.espera_del_grupo().is_some());
+            a_la_vista += u32::from(motor.grupo_a_la_vista());
+            se_retiro |= motor.retirandose();
+        }
+        let desenlace = match motor.desenlace {
+            Some(Desenlace::Exito) => "exito",
+            Some(Desenlace::Retirada) => "retirada",
+            Some(Desenlace::Captura { .. }) => "captura",
+            Some(Desenlace::Derrota) => "derrota",
+            None if bloqueado => "bloqueado",
+            None => "sin_desenlace",
+        };
+        let sin_alarma = u8::from(objetivo.is_some() && !alarma_antes);
+        let extraccion = if forzado.nombre.starts_with("Palacio") {
+            u8::from(motor.extraccion_fuera()).to_string()
+        } else {
+            "-".into()
+        };
+        let retirada = if se_retiro {
+            u8::from(matches!(
+                motor.desenlace,
+                Some(Desenlace::Retirada | Desenlace::Exito)
+            ))
+            .to_string()
+        } else {
+            "-".into()
+        };
+        let objetivo = objetivo.map_or("-".into(), |p| p.to_string());
+        format!(
+            "{nombre}|{semilla}|{desenlace}|{sin_alarma}|{extraccion}|{retirada}|{objetivo}|{sin_progreso}|{esperando}|{sin_paso}|{a_la_vista}|{}",
+            motor.pulso
+        )
+    }
+
+    /// Banco de capacidad (PLAN-2026-089, contrato 16, 8.5). La primera vez
+    /// (o con `GRABAR=1`) graba la referencia; si no, compara con ella.
+    /// `CASOS="a;b"`, `SEMILLAS` (20) y `PULSOS` (200).
+    #[test]
+    #[ignore]
+    fn capacidad_combate() {
+        const NOMBRES: [&str; 10] = [
+            "desenlace",
+            "objetivo sin alarma",
+            "extracción",
+            "retirada cumplida",
+            "pulsos hasta el objetivo",
+            "pulsos sin progreso",
+            "pulsos esperando",
+            "esperas sin paso oculto",
+            "pulsos a la vista",
+            "pulsos",
+        ];
+        let (p, _) = partida();
+        // El rescate necesita al grupo en las Lomas de Anir, con Tamín cautivo.
+        let (mut p_rescate, _) = partida();
+        preparar_rescate(&mut p_rescate, false);
+        let var = |n: &str, d: u64| std::env::var(n).map_or(d, |v| v.parse().unwrap());
+        let (semillas, tope) = (var("SEMILLAS", 20), var("PULSOS", 200));
+        let pedidos: Option<Vec<String>> = std::env::var("CASOS")
+            .ok()
+            .map(|v| v.split(';').map(str::to_string).collect());
+        let ruta = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/datos/capacidad-etapa-4.txt");
+        let mut lineas = Vec::new();
+        let mut tiempos = Vec::new();
+        for caso in CASOS_CAPACIDAD {
+            if pedidos
+                .as_ref()
+                .is_some_and(|v| !v.iter().any(|n| n == caso.0))
+            {
+                continue;
+            }
+            for semilla in 1..=semillas {
+                let p = if caso.1 == "rescatar" { &p_rescate } else { &p };
+                lineas.push(partida_de_capacidad(p, caso, semilla, tope, &mut tiempos));
+            }
+        }
+        tiempos.sort_by(f64::total_cmp);
+        if let (Some(max), false) = (tiempos.last(), tiempos.is_empty()) {
+            println!(
+                "tiempo por pulso: mediana {:.1} ms, máximo {:.1} ms",
+                tiempos[tiempos.len() / 2],
+                max
+            );
+        }
+        let texto = lineas.join("\n") + "\n";
+        if std::env::var("GRABAR").is_ok() || !ruta.exists() {
+            std::fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+            std::fs::write(&ruta, &texto).unwrap();
+            println!("referencia grabada: {} partidas", lineas.len());
+            return;
+        }
+        // Comparación por caso y métrica (tolerancias del contrato 16, 12).
+        let referencia: std::collections::BTreeMap<(String, String), Vec<String>> =
+            std::fs::read_to_string(&ruta)
+                .unwrap()
+                .lines()
+                .map(|l| {
+                    let c: Vec<String> = l.split('|').map(str::to_string).collect();
+                    ((c[0].clone(), c[1].clone()), c[2..].to_vec())
+                })
+                .collect();
+        let mut fallas = Vec::new();
+        let mut por_caso: std::collections::BTreeMap<String, Vec<(Vec<String>, Vec<String>)>> =
+            Default::default();
+        for l in &lineas {
+            let c: Vec<String> = l.split('|').map(str::to_string).collect();
+            let r = referencia
+                .get(&(c[0].clone(), c[1].clone()))
+                .unwrap_or_else(|| panic!("sin referencia para {} {}", c[0], c[1]));
+            por_caso
+                .entry(c[0].clone())
+                .or_default()
+                .push((r.clone(), c[2..].to_vec()));
+        }
+        let num = |v: &str| v.parse::<f64>().ok();
+        for (caso, filas) in &por_caso {
+            println!("== {caso}");
+            let reparto = |k: usize, cual: bool| {
+                let mut m: std::collections::BTreeMap<&str, u32> = Default::default();
+                for (r, a) in filas {
+                    *m.entry(if cual { a[k].as_str() } else { r[k].as_str() })
+                        .or_default() += 1;
+                }
+                m
+            };
+            let (antes, ahora) = (reparto(0, false), reparto(0, true));
+            println!("   desenlace: antes {antes:?}, ahora {ahora:?}");
+            if ahora.len() == 1 && antes.len() > 1 && filas.len() > 1 {
+                println!("   ATENCIÓN: ahora todas las semillas terminan igual");
+            }
+            // Métricas que «más es mejor» (1, 2, 3) y «menos es mejor» (5 a 8).
+            for k in [1, 2, 3, 5, 6, 7, 8] {
+                let mas_es_mejor = k <= 3;
+                let (mut peores, mut mejores) = (0, 0);
+                for (r, a) in filas {
+                    let (Some(x), Some(y)) = (num(&r[k]), num(&a[k])) else {
+                        continue;
+                    };
+                    let peor = if mas_es_mejor { y < x } else { y > x };
+                    let mejor = if mas_es_mejor { y > x } else { y < x };
+                    peores += u32::from(peor);
+                    mejores += u32::from(mejor);
+                }
+                println!("   {}: {peores} peores, {mejores} mejores", NOMBRES[k]);
+                if peores > 2 {
+                    fallas.push(format!(
+                        "{caso}: {} empeora en {peores} semillas",
+                        NOMBRES[k]
+                    ));
+                }
+            }
+            // Pulsos hasta el objetivo: mediana, +10 % como mucho.
+            let mediana = |cual: bool| {
+                let mut v: Vec<f64> = filas
+                    .iter()
+                    .filter_map(|(r, a)| num(if cual { &a[4] } else { &r[4] }))
+                    .collect();
+                v.sort_by(f64::total_cmp);
+                (!v.is_empty()).then(|| v[v.len() / 2])
+            };
+            if let (Some(x), Some(y)) = (mediana(false), mediana(true)) {
+                println!("   pulsos hasta el objetivo (mediana): antes {x}, ahora {y}");
+                if y > x * 1.1 {
+                    fallas.push(format!("{caso}: pulsos hasta el objetivo {x} → {y}"));
+                }
+            }
+        }
+        assert!(
+            fallas.is_empty(),
+            "fuera de tolerancia:\n{}",
+            fallas.join("\n")
+        );
+    }
+
     const ESCENARIOS_PESADOS: [&str; 5] = [
         "Calles, barrio ordenado, sin agua",
         "Calles, barrio viejo, río y mar, puerto",

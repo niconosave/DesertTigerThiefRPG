@@ -4,6 +4,7 @@ pub use adornos::{Adorno, Porte};
 mod combate;
 mod comportamientos;
 mod conocimiento;
+mod diagnostico;
 mod elementos;
 mod error;
 mod espacio;
