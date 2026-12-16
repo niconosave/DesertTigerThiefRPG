@@ -688,6 +688,7 @@ impl Encuentro {
             observados: BTreeMap::new(),
             lecturas: BTreeMap::new(),
             alarma_oida: false,
+            caida_rival_vista: None,
             vigilancia_prevista: vec![],
             vigilancia_siempre: BTreeSet::new(),
             vigilancia_alguna_vez: BTreeSet::new(),

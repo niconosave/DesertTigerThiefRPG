@@ -99,6 +99,28 @@ impl Encuentro {
             nuevas.push((r.id, visto.then_some(r.posicion), pudo_ver || oyo));
         }
         let pulso = self.pulso;
+        // Un rival que el grupo vio de pie y ahora ve caído.
+        let cayo = self.fichas.iter().any(|r| {
+            !r.aliado
+                && !r.presente
+                && !r.salio
+                && !r.puede_actuar()
+                && self.ficha_observable(r)
+                && self
+                    .observados
+                    .get(&r.id)
+                    .and_then(|o| o.vistas.last())
+                    .is_some_and(|v| {
+                        v.0 + 1 >= pulso
+                            && self
+                                .lecturas
+                                .get(&r.id)
+                                .is_some_and(|l| l.0 != Lectura::Desconocido)
+                    })
+        });
+        if cayo {
+            self.caida_rival_vista = Some(pulso);
+        }
         for (id, vista, sabe) in nuevas {
             let o = self.observados.entry(id).or_default();
             if let Some(p) = vista {
@@ -204,26 +226,30 @@ impl Encuentro {
             .copied()
             .filter(|(t, _)| ultimo - t <= VENTANA)
             .collect();
-        // Lo último pesa más: un guardia que recién arranca hacia el grupo, o
-        // que se da vuelta y se va, se lee por sus últimos pasos.
+        // Con la alarma dada, un rival que sabe y se pone en movimiento lo
+        // más probable es que venga: no hace falta adivinarlo paso a paso.
+        // Alejarse solo se lee como huida si el grupo acaba de abatir a uno
+        // de los suyos (ahí es cuando el miedo los quiebra); si no, es un
+        // rodeo o va a avisar a alguien.
+        let caida_reciente = self.caida_rival_vista.is_some();
         let corto = recientes.iter().find(|(t, _)| ultimo - t <= 2).copied();
-        if let Some((t, p)) = corto
-            && t < ultimo
-            && distancia(p, donde) >= 2
-            && let (Some(&d0), Some(&d1)) = (al_grupo.get(&p), al_grupo.get(&donde))
-        {
-            let eficiencia = (d0 as f32 - d1 as f32) / (ultimo - t) as f32;
-            if eficiencia >= 0.5 {
-                return (Lectura::Viene, (eficiencia.min(1.0) * 100.0) as u8);
-            }
-            if eficiencia <= -0.5 {
-                return (Lectura::Huye, (eficiencia.abs().min(1.0) * 100.0) as u8);
-            }
-        }
-        let (desde_t, desde) = recientes[0];
-        let pulsos = (ultimo - desde_t) as f32;
-        if pulsos < 2.0 {
-            return (Lectura::Dudosa, 0);
+        let se_mueve = corto.is_some_and(|(t, p)| t < ultimo && distancia(p, donde) >= 2);
+        let alejandose =
+            |desde: Posicion, pulsos: u64| match (al_grupo.get(&desde), al_grupo.get(&donde)) {
+                (Some(&d0), Some(&d1)) => {
+                    (d1 as f32 - d0 as f32) / pulsos.max(1) as f32 >= EFICIENCIA
+                }
+                _ => false,
+            };
+        if se_mueve {
+            let (t, p) = corto.expect("se mueve");
+            return if !alejandose(p, ultimo - t) {
+                (Lectura::Viene, 80)
+            } else if caida_reciente {
+                (Lectura::Huye, 80)
+            } else {
+                (Lectura::Dudosa, 0)
+            };
         }
         // Quieto: en los últimos pulsos no se apartó más de una casilla.
         let quieto = recientes
@@ -233,19 +259,19 @@ impl Encuentro {
         if quieto {
             return (Lectura::SeAtrinchera, 100);
         }
-        let (Some(&d0), Some(&d1)) = (al_grupo.get(&desde), al_grupo.get(&donde)) else {
+        // Se mueve despacio: lo decide la ventana larga, por el camino.
+        let (desde_t, desde) = recientes[0];
+        if ultimo - desde_t < 2 {
             return (Lectura::Dudosa, 0);
-        };
-        let eficiencia = (d0 as f32 - d1 as f32) / pulsos;
-        let seguridad = ((eficiencia.abs() - EFICIENCIA).max(0.0) / (1.0 - EFICIENCIA) * 100.0)
-            .min(100.0) as u8;
-        if eficiencia >= EFICIENCIA {
-            (Lectura::Viene, seguridad)
-        } else if eficiencia <= -EFICIENCIA {
-            (Lectura::Huye, seguridad)
-        } else {
-            (Lectura::Dudosa, 0)
         }
+        if alejandose(desde, ultimo - desde_t) {
+            return if caida_reciente {
+                (Lectura::Huye, 50)
+            } else {
+                (Lectura::Dudosa, 0)
+            };
+        }
+        (Lectura::Viene, 50)
     }
 
     /// Lo que el grupo cree de un rival.

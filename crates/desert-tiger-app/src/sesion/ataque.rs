@@ -2357,18 +2357,14 @@ mod pruebas {
             if futuro.iter().any(|f| f.contacto) {
                 return Some(Lectura::Viene);
             }
-            let fin = futuro.last()?;
-            if fin.fuera && !r.fuera {
+            // Huir es que su bando se quebró; alejarse sin eso (ir a avisar,
+            // dar un rodeo) no es huir.
+            if r.huye || futuro.iter().take(2).any(|f| f.huye) {
                 return Some(Lectura::Huye);
             }
+            let fin = futuro.last()?;
             let (d0, d1) = (r.al_grupo? as i64, fin.al_grupo? as i64);
-            if d1 <= d0 - 3 {
-                Some(Lectura::Viene)
-            } else if d1 >= d0 + 3 {
-                Some(Lectura::Huye)
-            } else {
-                None
-            }
+            (d1 <= d0 - 3).then_some(Lectura::Viene)
         };
         let mut tabla: BTreeMap<(Lectura, Option<Lectura>), u32> = BTreeMap::new();
         let mut demoras: Vec<u32> = vec![];

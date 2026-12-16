@@ -587,3 +587,40 @@ Costo: 0,5 a 0,6 ms por pulso (`registrar_observaciones`), el 3 % del pulso.
 
 Acuerdo con el usuario: se usa así en los planes; si en la práctica el grupo
 se equivoca seguido, se le pasa el estado interno del rival.
+
+### Lectura con contexto (idea del usuario)
+
+- Con la alarma dada, un rival que sabe y se pone en movimiento (2 casillas
+  o más en 2 pulsos) **viene**, salvo que se aleje claramente.
+- Alejarse es **huir** solo si el grupo ya abatió a alguno de ellos en el
+  combate (ahí se hacen las pruebas de miedo); si no, es un rodeo o va a
+  avisar: *dudosa*.
+- La verdad de *huye* pasó a ser la huida real (el bando quebrado), no
+  «alejarse 3 casillas».
+- Probado y descartado: «alarma reciente + quieto = viene» sube *viene* a
+  56 % pero baja *se atrinchera* de 73 a 66 %; pierde más de lo que gana.
+
+| Verdad | Acierto |
+|---|---|
+| Ronda | 93 % |
+| Pelea | 100 % |
+| Se atrinchera | 73 % |
+| Huye | **76 %** |
+| Viene | **47 %** (lo que falla es casi todo el guardia quieto que está por arrancar) |
+| **Total** | **83 %**, demora mediana 0, p80 10 |
+
+### Por qué el grupo esperaba para siempre (fuerte)
+
+Sonó la alarma, pero la dio alguien cuyo grito no alcanzó a ningún guardia:
+los 3 que quedaban siguieron en Vigilar sin enterarse, con el objetivo al
+lado del grupo. El grupo oyó la alarma, se hizo fuerte (Resistir) y esperó
+un ataque que no llega. Resistir solo termina si el rival se quiebra o al
+responder la inactividad, y la inactividad pide que los dos bandos estén en
+alerta: con los guardias sin saber, nunca se ofrece. No es algo que se haya
+roto: el chequeo de inactividad es así desde el 2026-12-09. El otro
+chequeo, el bloqueo por 8 pulsos sin progreso, sí existe y le ofrece al
+jugador «sin avance» (reintentar o retirarse); el banco lo cuenta como
+«bloqueado». Reintentar no cambia nada, así que la pregunta vuelve.
+Ojo: igualar los bandos (3 contra 3) puede haber sacado a guardias que
+habrían oído y pasado el grito; en el juego real este caso es más raro,
+pero la falla de lógica es la misma.

@@ -906,6 +906,8 @@ pub struct Encuentro {
     lecturas: BTreeMap<IdFicha, (Lectura, u8)>,
     /// El grupo oyó una alarma en este combate.
     alarma_oida: bool,
+    /// Último pulso en que el grupo vio caer a un rival.
+    caida_rival_vista: Option<u64>,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Intento {
