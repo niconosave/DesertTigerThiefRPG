@@ -480,14 +480,20 @@ rama vieja queda intacta para comparar.
   5. reglas por acción, no solo fases;
   6. medir con la gente real de la misión (el 083 medía con 8 fichas).
 
-## 15. Decisiones a confirmar
+## 15. Decisiones confirmadas (2026-12-16)
 
-1. **Facciones.** ¿La migración completa de «grupo o lugar» a bandos entra en
-   este refactor? Propuesta: las mentes y la pizarra se ordenan por bando desde
-   la etapa 2; cambiar el dato de cada ficha queda como etapa opcional, después
-   de la 6.
-2. **Tolerancias de la etapa 5.** Propuesta: con 20 semillas por escenario de
-   capacidad, ninguna métrica empeora en más de 2 semillas respecto de la etapa
-   4, y el tiempo hasta el objetivo no crece más del 10 %.
-3. **La puerta.** Propuesta: se corrige al principio de la etapa 5, sola y
-   medida, antes del resto del contexto táctico.
+1. **Bandos.** Desde la etapa 2, las mentes y la pizarra admiten cualquier
+   cantidad de bandos; por defecto hay dos (grupo y lugar). Todos los miembros
+   de un bando comparten un solo conocimiento (por ejemplo, el terreno que
+   conocen). Un actor puede pasar de un bando a otro, y se pueden crear bandos
+   a mitad del combate: así entra, más adelante, quien se rebela contra los
+   suyos por un acto que no tolera. Las reglas de política y moral no se
+   diseñan ahora.
+2. **Tolerancias de la etapa 5.** 20 semillas por escenario de capacidad;
+   ninguna métrica empeora en más de 2 respecto de la etapa 4, y el tiempo
+   hasta el objetivo no crece más del 10 %. La cantidad de semillas se puede
+   cambiar si trae problemas.
+3. **La puerta** (1.4): abrir y pasar sigue tomando dos pulsos, porque una
+   puerta abierta se cruza más rápido, como en la realidad. Lo que se corrige
+   es que la IA lo cuente así en todos sus cálculos. Va al principio de la
+   etapa 5, sola y medida.

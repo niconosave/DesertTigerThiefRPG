@@ -491,11 +491,14 @@ En la etapa 5, cada `ClasePaso` gana su costo en un solo lugar (4.6.4).
 ### 4.3 Capa 4: mentes y perspectivas
 
 ```rust
-/// De quién es un conocimiento. Hoy, el grupo o el lugar (`Ficha::aliado`).
+/// Un bando: quienes comparten un conocimiento. Puede haber muchos; por
+/// defecto, dos. Se pueden crear a mitad del encuentro (sección 12).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub(crate) enum Bando {
-    Grupo,
-    Lugar,
+pub(crate) struct Bando(pub u16);
+
+impl Bando {
+    pub const GRUPO: Bando = Bando(0);
+    pub const LUGAR: Bando = Bando(1);
 }
 
 /// Las clases de conocimiento distintas que existen hoy (2.2).
@@ -1321,13 +1324,15 @@ ser cierto para cerrar cada etapa:
 
 ## 12. Preguntas bloqueantes
 
-1. **Bandos.** ¿La migración completa de `Ficha::aliado` a `Bando` entra en
-   este refactor? Propuesta: no. Las mentes y la pizarra usan `Bando` desde la
-   etapa 2, y el reemplazo en `Ficha` queda como etapa opcional después de la
-   6.
-2. **Tolerancias de la etapa 5.** Propuesta: con 20 semillas por escenario de
-   capacidad, ninguna métrica empeora en más de 2 semillas respecto de la etapa
-   4, y los pulsos hasta el objetivo no crecen más del 10 %.
+1. **Bandos** (confirmado 2026-12-16). `Bando` deja de ser un enum de dos
+   valores: es un id (`Bando(u16)`), con `Bando::GRUPO` y `Bando::LUGAR` por
+   defecto. Mentes y pizarra se indexan por `Bando`; un bando comparte una sola
+   `MemoriaDensa`. Se puede crear un bando y mover una ficha a otro a mitad del
+   encuentro (sube `Revisiones::conocimiento`). `Ficha::aliado` se conserva
+   en las etapas 1 a 4 para las huellas; su reemplazo por `Bando` queda para
+   después de la 6.
+2. **Tolerancias** (confirmado): 20 semillas, como mucho 2 peores por métrica,
+   tiempo hasta el objetivo +10 % como mucho; ajustable.
 3. **Revisión externa.** El usuario pidió que alguien más revise este contrato
    antes de implementarlo. Sin esa revisión y sin su visto bueno, no se escribe
    el plan ni se toca código.
