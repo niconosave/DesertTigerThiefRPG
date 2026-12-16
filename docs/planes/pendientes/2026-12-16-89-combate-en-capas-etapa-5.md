@@ -459,3 +459,54 @@ quedan para después.
 
 Se mide con el banco 3 contra 3: menos partidas bloqueadas y sin desenlace,
 sin depender de quién gana. Cada punto se implementa y mide por separado.
+
+## Plan del punto 0: leer las intenciones del rival desde el contexto
+
+El usuario prefería que el grupo viera el estado interno del rival; la
+alternativa es interpretarlo desde lo observable y **medir qué tan bien
+acierta contra el estado real**, que el motor sí conoce. Si no acierta lo
+suficiente, se vuelve a discutir.
+
+### Qué observa el grupo (solo esto, nada oculto)
+
+- Posiciones de cada rival en los pulsos en que se lo vio (memoria corta,
+  8 pulsos) y hacia dónde mira.
+- Si ese rival tuvo al grupo a la vista o lo pudo oír: en ese caso, el
+  grupo supone que el rival sabe.
+- Lo que se oye: la alarma, los golpes, puertas.
+- El lugar: puestos fijos (dónde lo vieron quieto antes), la salida, el
+  objetivo.
+
+### Cómo interpreta (por rival, luego por bando)
+
+| Lectura | Se deduce si… |
+|---|---|
+| Ronda | no hay señales de que sepa (no vio ni oyó al grupo) y se mueve como antes, o vuelve por donde pasó |
+| Viene | sabe y acortó la distancia al grupo en 2 de los últimos 3 pulsos |
+| Se atrinchera | sabe, sin contacto, y se movió como mucho una casilla en 4 pulsos |
+| Pelea | está en contacto con alguien del grupo |
+| Huye | sabe y se aleja del grupo acercándose a la salida, o salió |
+| Desconocido | hace más de 4 pulsos que no se lo ve (se guarda la última lectura y su edad) |
+
+El bando se resume en la lectura de la mayoría de los rivales vistos; los
+planes miran también al rival que importa (el objetivo, quien estorba).
+
+### Pasos
+
+1. **Observaciones**: la memoria corta de rivales vistos, junto a la
+   memoria del terreno del grupo.
+2. **Intérprete**: la tabla de arriba, una función pura sobre las
+   observaciones; sin cambios de IA todavía.
+3. **Medición de acierto** (diagnóstico temporal): en el banco, cada pulso
+   se compara la lectura con el estado real del rival (Vigilar → ronda;
+   Defender en contacto → pelea; Defender acercándose → viene; Defender
+   quieto → se atrinchera; Huir → huye). Se informa la tabla de aciertos y
+   cuántos pulsos tarda la lectura en cambiar cuando cambia el estado real.
+   Meta: **80 % de acierto o más en rivales vistos y menos de 3 pulsos de
+   demora**. Se ajustan los umbrales con el banco hasta llegar, o se le
+   lleva al usuario lo que no se puede deducir.
+4. Recién con eso, los puntos 1 a 5 de la propuesta usan la lectura en vez
+   de los estados internos del rival.
+5. La lectura del bando aparece en el comentario del combate.
+
+Commit por cada paso.
