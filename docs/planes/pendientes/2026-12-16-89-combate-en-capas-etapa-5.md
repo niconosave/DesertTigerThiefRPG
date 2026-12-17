@@ -1050,3 +1050,22 @@ usa, para saber cuán seguido pasa.
 
 Pendiente: los máximos de las calles ordenadas (40 a 47 ms) vienen de otra
 parte; se miran en la 5.6.
+
+## El lugar como fortaleza: propuesta de postergarla (pendiente de visto bueno)
+
+Medido antes de proponer (`medicion_pulsos` con marcas temporales):
+la formación, que hoy prueba todos los pasos del escenario, cuesta menos
+de 0,1 ms por pulso en el fuerte y en las calles ordenadas. Esta familia
+no resuelve ningún problema de tiempo, y su consumidor real (dónde
+defender, repliegue, rutas de huida) es la dirección de la etapa 6.
+
+Propuesta: no hacerla ahora. Pasa a la etapa 6 junto con su consumidor,
+cuando se sepa qué preguntas le hace la dirección, así no se arman
+estructuras a ciegas. La 5.5 sigue con lo que sí pesa:
+
+1. **El mapa de peligro** (fuerte: unos 5,5 de los 16 ms del pulso). Se
+   recalcula entero para los dos bandos en cada pulso: una inundación por
+   cada rival y otra por cada ficha propia, más una segunda pasada si hay
+   brechas. Se diagnostica la estructura antes de proponer.
+2. **Los picos de las calles ordenadas** (máximos de 40 a 47 ms con una
+   media de 7): falta saber qué pulso y qué parte los produce.
