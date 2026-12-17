@@ -37,6 +37,7 @@ impl Encuentro {
     /// jugador puede decidir y todavía no respondió queda como oportunidad
     /// en vez de aplicarse.
     pub(crate) fn revisar_planes(&mut self, ofrecer: bool) -> Result<(), ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("revisar_planes");
         if self.desenlace.is_some() {
             return Ok(());
         }

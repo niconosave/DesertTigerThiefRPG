@@ -77,7 +77,7 @@ impl Evaluador {
             return None;
         }
         let (sx, sy) = self.fuentes.iter().fold((0.0, 0.0), |(sx, sy), (_, s)| {
-            let p = self.posiciones[*s];
+            let p = self.base.posiciones[*s];
             (sx + f32::from(p.x), sy + f32::from(p.y))
         });
         rumbo(sx / n - f32::from(desde.x), sy / n - f32::from(desde.y))
@@ -87,7 +87,7 @@ impl Evaluador {
     fn desplazar(&self, p: Posicion, (dx, dy): (i32, i32), k: i32) -> Option<usize> {
         let x = u16::try_from(i32::from(p.x) + dx * k).ok()?;
         let y = u16::try_from(i32::from(p.y) + dy * k).ok()?;
-        self.indice.get(&Posicion { x, y, z: p.z }).copied()
+        self.base.indice.get(&Posicion { x, y, z: p.z }).copied()
     }
 
     /// Casillas donde no se puede formar: rivales y caídos de los nuestros.
@@ -129,7 +129,7 @@ impl Evaluador {
                     if linea.len() >= quiere || !abierto[i] {
                         continue;
                     }
-                    match self.desplazar(self.posiciones[base], lado, signo * k) {
+                    match self.desplazar(self.base.posiciones[base], lado, signo * k) {
                         Some(c) if !ocupadas.contains(&c) => linea.push(c),
                         _ => abierto[i] = false,
                     }
@@ -148,13 +148,13 @@ impl Evaluador {
         let disposicion: Vec<(IdFicha, Posicion)> = actores
             .iter()
             .zip(casillas)
-            .map(|(id, c)| (*id, self.posiciones[*c]))
+            .map(|(id, c)| (*id, self.base.posiciones[*c]))
             .collect();
         let llegadas = self.llegadas_rivales(&disposicion, HORIZONTE_EXPOSICION);
         let propias: BTreeSet<usize> = casillas.iter().copied().collect();
         let candidatos: BTreeSet<usize> = casillas
             .iter()
-            .flat_map(|c| self.contactos[*c].iter().copied())
+            .flat_map(|c| self.base.contactos[*c].iter().copied())
             .filter(|c| !propias.contains(c))
             .collect();
         let tiempo = |c: usize| llegadas.iter().map(|t| t[c]).min().unwrap_or(SIN_LLEGADA);
@@ -190,7 +190,7 @@ impl Evaluador {
             .into_iter()
             .enumerate()
             .filter(|(_, t)| *t != SIN_LLEGADA)
-            .map(|(c, t)| (self.posiciones[c], t))
+            .map(|(c, t)| (self.base.posiciones[c], t))
             .collect()
     }
 
@@ -209,7 +209,7 @@ impl Evaluador {
             .collect();
         let tiempo = |id: IdFicha, k: usize| {
             llegadas[&id]
-                .get(&self.posiciones[casillas[k].0])
+                .get(&self.base.posiciones[casillas[k].0])
                 .copied()
                 .unwrap_or(SIN_LLEGADA)
         };
@@ -266,7 +266,7 @@ impl Evaluador {
             .unwrap_or(0);
         let casillas = reparto
             .into_iter()
-            .map(|(id, k)| (id, self.posiciones[casillas[k].0]))
+            .map(|(id, k)| (id, self.base.posiciones[casillas[k].0]))
             .collect();
         (casillas, llegada)
     }
@@ -298,7 +298,7 @@ impl Evaluador {
             .map(|c| {
                 lugares
                     .iter()
-                    .filter(|l| self.contactos[*c].contains(l))
+                    .filter(|l| self.base.contactos[*c].contains(l))
                     .count()
             })
             .collect();
@@ -333,7 +333,8 @@ impl Evaluador {
         let (cx, cy) = (cx / n, cy / n);
         let z = ps.first()?.z;
         let ocupadas = self.ocupadas();
-        self.posiciones
+        self.base
+            .posiciones
             .iter()
             .enumerate()
             .filter(|(c, p)| p.z == z && !ocupadas.contains(c))
@@ -357,7 +358,7 @@ impl Evaluador {
         let rumbo = self.rumbo_rival(centro)?;
         (0..=RETROCESO_MAXIMO)
             .filter_map(|atras| {
-                let ancla = self.posiciones[self.desplazar(centro, rumbo, -atras)?];
+                let ancla = self.base.posiciones[self.desplazar(centro, rumbo, -atras)?];
                 self.formar(actores, lider, Frente { ancla, rumbo }, None)
             })
             .reduce(|mejor, f| {
@@ -382,7 +383,7 @@ impl Evaluador {
         let contra_pasos = pasos.iter().filter_map(|paso| {
             let medio = paso.casillas[paso.casillas.len() / 2];
             let rumbo = self.rumbo_rival(medio)?;
-            let ancla = self.posiciones[self.desplazar(medio, rumbo, -1)?];
+            let ancla = self.base.posiciones[self.desplazar(medio, rumbo, -1)?];
             self.formar(actores, lider, Frente { ancla, rumbo }, Some(paso.id))
                 .filter(|f| f.margen >= 0 && f.llegada <= ALCANCE_DISPOSICION)
         });
@@ -397,23 +398,23 @@ impl Evaluador {
     pub(in crate::encuentros) fn adelantar(&self, frente: Frente) -> Option<Frente> {
         let llegadas = self.llegadas_rivales(&[], SIN_LLEGADA - 1);
         let tiempo = |c: usize| llegadas.iter().map(|t| t[c]).min().unwrap_or(SIN_LLEGADA);
-        let a = *self.indice.get(&frente.ancla)?;
+        let a = *self.base.indice.get(&frente.ancla)?;
         let ocupadas = self.ocupadas();
         let derecho = self.desplazar(frente.ancla, frente.rumbo, 1);
-        let siguiente = self.pasos[a]
+        let siguiente = self.base.pasos[a]
             .iter()
             .map(|&(c, _)| c)
             .filter(|c| !ocupadas.contains(c) && tiempo(*c) < tiempo(a))
             .min_by_key(|c| (tiempo(*c), Some(*c) != derecho, *c))?;
         Some(Frente {
-            ancla: self.posiciones[siguiente],
+            ancla: self.base.posiciones[siguiente],
             ..frente
         })
     }
 
     /// Pasos desde `p` hasta el rival más cercano, por donde se camina.
     pub(in crate::encuentros) fn camino_al_rival(&self, p: Posicion) -> Option<u8> {
-        let c = *self.indice.get(&p)?;
+        let c = *self.base.indice.get(&p)?;
         self.llegadas_rivales(&[], SIN_LLEGADA - 1)
             .iter()
             .map(|t| t[c])

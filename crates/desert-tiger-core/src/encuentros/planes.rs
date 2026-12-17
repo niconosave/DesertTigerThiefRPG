@@ -148,6 +148,7 @@ impl Encuentro {
         Ok(id)
     }
     pub(super) fn coordinar_planes(&mut self) -> Result<(), ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("fase coordinar_planes");
         self.actualizar_alerta();
         self.revisar_planes(false)?;
         self.prever_vigilancia();
@@ -247,6 +248,7 @@ impl Encuentro {
         disponibles: &[IdFicha],
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Result<Decision, ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("decidir_plan");
         Ok(match plan.tipo {
             TipoPlan::Infiltrarse => self.decidir_infiltrarse(plan, disponibles, reservados),
             TipoPlan::Emboscar => self.decidir_emboscar(plan, disponibles, reservados),
@@ -287,6 +289,7 @@ impl Encuentro {
         disponibles: &[IdFicha],
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Decision {
+        let _perfil = crate::perfil::medir("decidir_generico");
         let tipo = self.tipo_generico(plan);
         let salida = plan.tipo.evacua();
         let mut papeles = BTreeMap::new();

@@ -283,6 +283,7 @@ impl Encuentro {
         plan: &PlanLocal,
         disponibles: &[IdFicha],
     ) -> Result<Option<Decision>, ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("decidir_combate");
         let aliado = Self::bando_del_plan(plan);
         // Sin alerta no hay combate que decidir: el bando sigue su plan. El
         // grupo pelea contra los rivales que conoce (los vio hace poco), no
@@ -637,6 +638,7 @@ impl Encuentro {
         v: &ComportamientoActivo,
         disponibles: &[IdFicha],
     ) -> BTreeMap<IdFicha, Papel> {
+        let _perfil = crate::perfil::medir("conservar_papeles");
         disponibles
             .iter()
             .map(|id| {
@@ -686,6 +688,7 @@ impl Encuentro {
         disponibles: &[IdFicha],
         mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
+        let _perfil = crate::perfil::medir("imaginar_al_caido");
         let aliado = Self::bando_del_plan(plan);
         if self.capaces_de(aliado) < 2 || disponibles.len() < 2 {
             return Err("menos de dos capaces".into());
@@ -793,6 +796,7 @@ impl Encuentro {
         disponibles: &[IdFicha],
         mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
+        let _perfil = crate::perfil::medir("imaginar_por_el_jefe");
         let aliado = Self::bando_del_plan(plan);
         let jefe = self.lider(!aliado).ok_or("sin jefe rival")?;
         if aliado && self.consigna(Consigna::Cargar) {
@@ -1008,6 +1012,7 @@ impl Encuentro {
         disponibles: &[IdFicha],
         mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
+        let _perfil = crate::perfil::medir("imaginar_juntos");
         let aliado = Self::bando_del_plan(plan);
         let propios = self.capaces_de(aliado);
         let rivales = u8::try_from(self.rivales_observados(aliado).len()).unwrap_or(u8::MAX);
@@ -1145,6 +1150,7 @@ impl Encuentro {
         disponibles: &[IdFicha],
         mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
+        let _perfil = crate::perfil::medir("imaginar_cargar");
         let aliado = Self::bando_del_plan(plan);
         if aliado && self.consigna(Consigna::Resistir) && !self.consigna(Consigna::Cargar) {
             return Err("resisten en su lugar".into());

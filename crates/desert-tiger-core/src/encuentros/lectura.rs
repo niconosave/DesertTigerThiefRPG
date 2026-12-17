@@ -234,6 +234,7 @@ impl Encuentro {
     /// Lee a cada rival recordado, y mide qué tan cerca está el grupo del
     /// más cercano que conoce.
     fn leer_rivales(&self) -> (BTreeMap<IdFicha, (Lectura, u8)>, Option<u32>) {
+        let _perfil = crate::perfil::medir("leer_rivales");
         let Some(escena) = self
             .fichas
             .iter()

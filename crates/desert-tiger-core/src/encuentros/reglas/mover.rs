@@ -9,6 +9,7 @@ impl Encuentro {
         intentos: &[Intento],
         golpes: &ResultadoGolpes,
     ) {
+        let _perfil = crate::perfil::medir("fase fase_movimiento");
         let (detenidos, cedidos, reservados) = golpes;
         let mut aspirantes = vec![];
         for &i in &self.prioridad {
@@ -77,6 +78,7 @@ impl Encuentro {
 
     /// Los cargados siguen a quien los carga, y el botín a su portador.
     pub(in super::super) fn arrastrar_cargados(&mut self) -> Result<(), ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("fase arrastrar_cargados");
         for i in 0..self.fichas.len() {
             if let Some(id) = self.fichas[i].transportado_por {
                 let j = self

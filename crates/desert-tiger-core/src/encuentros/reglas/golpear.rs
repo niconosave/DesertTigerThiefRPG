@@ -8,6 +8,7 @@ impl Encuentro {
         intentos: &[Intento],
         azar: &mut dyn FuenteAzar,
     ) -> Result<ResultadoGolpes, ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("fase fase_golpes");
         // Quien carga a alguien no puede golpear, ni por intención ni al reaccionar.
         let puede_golpear = |i: usize| {
             antes[i].pelea()

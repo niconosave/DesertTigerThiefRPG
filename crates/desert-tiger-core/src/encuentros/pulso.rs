@@ -38,6 +38,7 @@ impl Encuentro {
     }
 
     fn abrir_pulso(&mut self) -> Result<(), ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("fase abrir_pulso");
         self.pulso = self.pulso.checked_add(1).ok_or("contador agotado")?;
         self.sucesos.clear();
         self.sucesos.append(&mut self.sucesos_pendientes);
@@ -59,6 +60,7 @@ impl Encuentro {
         antes: &[Ficha],
         intentos: &[Intento],
     ) -> Result<(), ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("fase registrar_intentos");
         // Esperar escondido la oportunidad no bloquea: el plan sigiloso
         // sigue activo, mide su avance y, al vencer el plazo, ofrece qué
         // hacer (sin paso oculto).
@@ -112,6 +114,7 @@ impl Encuentro {
     }
 
     fn percibir(&mut self, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("fase percibir");
         self.asomarse();
         self.hubo_acto |= !self.actos().is_empty();
         self.vigilar(azar)?;
@@ -126,6 +129,7 @@ impl Encuentro {
         antes: &[Ficha],
         azar: &mut dyn FuenteAzar,
     ) -> Result<(), ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("fase concluir_pulso");
         self.evaluar_conclusion()?;
         if self.desenlace.is_none() {
             self.registrar_combate(antes);

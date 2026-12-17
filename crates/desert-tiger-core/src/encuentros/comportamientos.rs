@@ -224,6 +224,7 @@ impl Encuentro {
         self.elegir_con(i, &Mapas::nuevo(self))
     }
     pub(super) fn elegir_con(&self, i: usize, mapas: &Mapas) -> Intento {
+        let _perfil = crate::perfil::medir("fase elegir_con");
         let f = &self.fichas[i];
         if !f.puede_actuar() {
             return Intento::Esperar;

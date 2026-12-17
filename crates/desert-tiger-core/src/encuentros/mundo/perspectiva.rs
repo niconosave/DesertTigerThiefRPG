@@ -370,6 +370,11 @@ pub(crate) struct Pizarra {
     pub(crate) conos: Option<(u64, BTreeMap<(Posicion, (i8, i8)), Arc<[Posicion]>>)>,
     /// Campos de salida por grafo, bando y versión de sus notas.
     pub(crate) campos_salida: Vec<super::super::amenaza::CampoGuardado>,
+    /// Esqueletos del evaluador de postura, por grafo.
+    pub(crate) esqueletos: Vec<(
+        Arc<GrafoPasos>,
+        Arc<super::super::postura::EsqueletoEvaluador>,
+    )>,
     /// Último pulso en que se comprobó cada entrada (real, grupo).
     #[cfg(feature = "verificar_pizarra")]
     verificada: [Option<u64>; 2],

@@ -1316,3 +1316,33 @@ un civil en el camino, por ejemplo en un pasillo, lo puede apartar de un
 empujón o intercambiar lugares con él. Hace falta definir el costo (un pulso,
 ruido), quién puede (¿también entre aliados?), qué pasa con el civil y cómo
 se muestra y suena. Por ahora el civil bloquea el paso.
+
+## 5.6: lo que quedaba en los picos, y el paso 4 de la amenaza (2026-12-17)
+
+Se agregaron marcas de perfil permanentes por fase del pulso (`fase ...`) y
+en las decisiones de combate (`decidir_plan`, `imaginar_*`,
+`planificar_movimientos`). Sin la feature `perfil` no cuestan nada.
+
+Con ellas, el pico de 31 ms de las calles ordenadas era sobre todo
+`planificar_movimientos` (11 ms) y el evaluador de postura: el segundo
+sistema de amenaza, con el mismo error de diseño (búsquedas hasta 254
+pulsos y su propio grafo reconstruido en cada llamada). Se hizo el paso 4
+aprobado («solo si sigue pesando»), por ahora sin cambiar la conducta:
+
+- **Esqueleto del evaluador:** casillas, pasos y contactos se guardan en la
+  pizarra por grafo y se comparten entre evaluadores.
+- **Rutas hacia destinos acotadas:** la búsqueda de `movimiento` para cuando
+  todos los destinos quedan fijos.
+- **Llegadas de cada ficha recordadas** dentro de cada evaluador.
+
+Huellas idénticas. Medido (media / máximo):
+
+| Escenario | Antes | Después |
+|---|---|---|
+| Calles, barrio ordenado, puerto, blanco al agua | 9,1 / 32 ms | 6,6 / 22 ms |
+| Calles, barrio ordenado, puerto | 5,4 / 29 ms | 5,3 / 24 ms |
+| Fuerte en descampado | 10,3 / 26 ms | 8,7 / 22 ms |
+
+Todos los escenarios quedan con máximo por debajo de 25 ms. Lo que sigue
+cambiando conducta (la amenaza del evaluador acotada como las vías) no hace
+falta por ahora.

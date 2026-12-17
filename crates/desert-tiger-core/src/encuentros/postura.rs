@@ -151,13 +151,9 @@ impl std::ops::Index<&Posicion> for IndicePosiciones {
 /// Grafo de casillas transitables del bando y sus actores, para evaluar
 /// muchas disposiciones sin clonar el encuentro.
 pub(super) struct Evaluador {
-    posiciones: Vec<Posicion>,
-    indice: IndicePosiciones,
-    /// Casillas a las que se puede dar un paso, con sus pulsos
-    /// (`ClasePaso::pulsos`).
-    pasos: Vec<Vec<(usize, u8)>>,
-    /// Casillas en contacto cuerpo a cuerpo.
-    contactos: Vec<Vec<usize>>,
+    /// Lo que depende solo del lugar conocido: se guarda en la pizarra por
+    /// grafo y se comparte entre evaluadores.
+    base: std::sync::Arc<EsqueletoEvaluador>,
     /// Posiciones de los enemigos capaces y observados.
     fuentes: Vec<(IdFicha, usize)>,
     /// Actores propios: identidad, peso y si pueden moverse.
@@ -166,20 +162,38 @@ pub(super) struct Evaluador {
     /// se las puede pisar ni sirven para atacar desde ahí; se las rodea.
     estorbos: BTreeSet<usize>,
     actuales: BTreeMap<IdFicha, Posicion>,
+    /// Llegadas de cada ficha, calculadas una vez por evaluador.
+    llegadas: std::cell::RefCell<BTreeMap<IdFicha, std::rc::Rc<BTreeMap<Posicion, u8>>>>,
 }
 
-impl Evaluador {
-    pub(super) fn nuevo(enc: &Encuentro, aliado: bool) -> Self {
-        let _perfil = crate::perfil::medir("Evaluador::nuevo");
-        let propios: Vec<&Ficha> = enc
-            .fichas
+/// Las casillas transitables del lugar conocido, con sus pasos y contactos.
+pub(crate) struct EsqueletoEvaluador {
+    posiciones: Vec<Posicion>,
+    indice: IndicePosiciones,
+    /// Casillas a las que se puede dar un paso, con sus pulsos
+    /// (`ClasePaso::pulsos`).
+    pasos: Vec<Vec<(usize, u8)>>,
+    /// Casillas en contacto cuerpo a cuerpo.
+    contactos: Vec<Vec<usize>>,
+}
+
+impl EsqueletoEvaluador {
+    fn de(
+        enc: &Encuentro,
+        escena: &super::mundo::perspectiva::Perspectiva,
+    ) -> std::sync::Arc<Self> {
+        let grafo = std::sync::Arc::clone(escena.grafo());
+        if let Some((_, e)) = enc
+            .derivados
+            .pizarra
+            .borrow()
+            .esqueletos
             .iter()
-            .filter(|f| f.aliado == aliado && f.pelea())
-            .collect();
-        let escena = propios
-            .first()
-            .and_then(|f| enc.perspectiva_de(f.id))
-            .unwrap_or_else(|| enc.perspectiva_real());
+            .find(|(g, _)| std::sync::Arc::ptr_eq(g, &grafo))
+        {
+            return std::sync::Arc::clone(e);
+        }
+        let _perfil = crate::perfil::medir("EsqueletoEvaluador");
         let posiciones: Vec<Posicion> = escena
             .voxeles()
             .filter(|p| escena.transitable_abriendo(*p))
@@ -205,6 +219,36 @@ impl Evaluador {
                     .collect()
             })
             .collect();
+        let e = std::sync::Arc::new(Self {
+            posiciones,
+            indice,
+            pasos,
+            contactos,
+        });
+        let mut pizarra = enc.derivados.pizarra.borrow_mut();
+        // Uno por bando alcanza; se descartan los de grafos viejos.
+        if pizarra.esqueletos.len() >= 4 {
+            pizarra.esqueletos.remove(0);
+        }
+        pizarra.esqueletos.push((grafo, std::sync::Arc::clone(&e)));
+        e
+    }
+}
+
+impl Evaluador {
+    pub(super) fn nuevo(enc: &Encuentro, aliado: bool) -> Self {
+        let _perfil = crate::perfil::medir("Evaluador::nuevo");
+        let propios: Vec<&Ficha> = enc
+            .fichas
+            .iter()
+            .filter(|f| f.aliado == aliado && f.pelea())
+            .collect();
+        let escena = propios
+            .first()
+            .and_then(|f| enc.perspectiva_de(f.id))
+            .unwrap_or_else(|| enc.perspectiva_real());
+        let base = EsqueletoEvaluador::de(enc, &escena);
+        let indice = &base.indice;
         // Los rivales a la vista, donde están. El grupo, además, los que
         // vio hace poco (su lectura no es desconocida), donde los vio por
         // última vez: si uno sale un momento de la vista, no se lo olvida.
@@ -259,13 +303,11 @@ impl Evaluador {
             .collect();
         Self {
             estorbos,
-            posiciones,
-            indice,
-            pasos,
-            contactos,
+            base,
             fuentes,
             miembros,
             actuales,
+            llegadas: Default::default(),
         }
     }
 
@@ -283,14 +325,14 @@ impl Evaluador {
         freno: &BTreeSet<usize>,
         limite: u8,
     ) -> Vec<u8> {
-        let mut tiempos = vec![SIN_LLEGADA; self.posiciones.len()];
+        let mut tiempos = vec![SIN_LLEGADA; self.base.posiciones.len()];
         tiempos[origen] = 0;
         let mut cola = BinaryHeap::from([Reverse((0u8, origen))]);
         while let Some(Reverse((t, a))) = cola.pop() {
             if t != tiempos[a] || t >= limite || freno.contains(&a) {
                 continue;
             }
-            for &(b, n) in &self.pasos[a] {
+            for &(b, n) in &self.base.pasos[a] {
                 let tb = t.saturating_add(n);
                 if tb > limite || tiempos[b] <= tb || bloqueadas.contains(&b) {
                     continue;
@@ -307,12 +349,12 @@ impl Evaluador {
         let capaces: Vec<usize> = disposicion
             .iter()
             .filter(|(id, _)| self.movil(*id))
-            .filter_map(|(_, p)| self.indice.get(p).copied())
+            .filter_map(|(_, p)| self.base.indice.get(p).copied())
             .collect();
         let bloqueadas: BTreeSet<usize> = capaces.iter().copied().collect();
         let freno: BTreeSet<usize> = capaces
             .iter()
-            .flat_map(|i| self.contactos[*i].iter().copied())
+            .flat_map(|i| self.base.contactos[*i].iter().copied())
             .collect();
         self.fuentes
             .iter()
@@ -347,7 +389,7 @@ impl Evaluador {
         let llegadas = self.llegadas_rivales(disposicion, HORIZONTE_EXPOSICION);
         let nuestros: Vec<(IdFicha, usize, bool)> = disposicion
             .iter()
-            .filter_map(|(id, p)| Some((*id, *self.indice.get(p)?, self.movil(*id))))
+            .filter_map(|(id, p)| Some((*id, *self.base.indice.get(p)?, self.movil(*id))))
             .collect();
         let ocupadas: BTreeSet<usize> = nuestros
             .iter()
@@ -357,7 +399,7 @@ impl Evaluador {
         // Lugares de ataque: casillas libres que tocan a alguno de los nuestros.
         let mut lugares: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
         for (k, (_, i, _)) in nuestros.iter().enumerate() {
-            for &c in &self.contactos[*i] {
+            for &c in &self.base.contactos[*i] {
                 if !ocupadas.contains(&c) {
                     lugares.entry(c).or_default().push(k);
                 }
@@ -402,14 +444,14 @@ impl Evaluador {
             if !movil {
                 continue;
             }
-            devuelto += self.contactos[*i]
+            devuelto += self.base.contactos[*i]
                 .iter()
                 .filter_map(|c| {
                     let t = *atacados.get(c)?;
                     // Otros atacantes que tocan a la vez al blanco y a quien golpea.
-                    let cobertura = self.contactos[*c]
+                    let cobertura = self.base.contactos[*c]
                         .iter()
-                        .filter(|q| atacados.contains_key(q) && self.contactos[*i].contains(q))
+                        .filter(|q| atacados.contains_key(q) && self.base.contactos[*i].contains(q))
                         .count();
                     Some(
                         valor_choque(t - choque)
@@ -442,12 +484,12 @@ impl Evaluador {
             if !self.movil(*id) {
                 continue;
             }
-            let Some(&i) = self.indice.get(p) else {
+            let Some(&i) = self.base.indice.get(p) else {
                 continue;
             };
             for (k, t) in llegadas.iter().enumerate() {
                 let llegada = std::iter::once(i)
-                    .chain(self.contactos[i].iter().copied())
+                    .chain(self.base.contactos[i].iter().copied())
                     .map(|c| t[c])
                     .min()
                     .unwrap_or(SIN_LLEGADA);
@@ -461,10 +503,10 @@ impl Evaluador {
 
     /// Distancia en pasos desde cada casilla hasta el contacto con algún enemigo.
     fn distancia_al_contacto(&self, ocupadas: &BTreeSet<usize>) -> Vec<u8> {
-        let mut tiempos = vec![SIN_LLEGADA; self.posiciones.len()];
+        let mut tiempos = vec![SIN_LLEGADA; self.base.posiciones.len()];
         let mut cola = BinaryHeap::new();
         for (_, s) in &self.fuentes {
-            for &c in &self.contactos[*s] {
+            for &c in &self.base.contactos[*s] {
                 if tiempos[c] == SIN_LLEGADA {
                     tiempos[c] = 0;
                     cola.push(Reverse((0u8, c)));
@@ -475,7 +517,7 @@ impl Evaluador {
             if t != tiempos[a] {
                 continue;
             }
-            for &(b, n) in &self.pasos[a] {
+            for &(b, n) in &self.base.pasos[a] {
                 let tb = t.saturating_add(n);
                 if tiempos[b] <= tb || ocupadas.contains(&b) {
                     continue;
@@ -505,13 +547,13 @@ impl Evaluador {
         let indice_de = |id: IdFicha, d: &[(IdFicha, Posicion)]| {
             d.iter()
                 .find(|(m, _)| *m == id)
-                .and_then(|(_, p)| self.indice.get(p).copied())
+                .and_then(|(_, p)| self.base.indice.get(p).copied())
         };
         // Ritmo del frente: la distancia del más rezagado que puede avanzar.
         let ocupadas_al_inicio: BTreeSet<usize> = disposicion
             .iter()
             .filter(|(m, _)| self.movil(*m))
-            .filter_map(|(_, p)| self.indice.get(p).copied())
+            .filter_map(|(_, p)| self.base.indice.get(p).copied())
             .chain(rivales.iter().copied())
             .collect();
         let retaguardia = actores
@@ -519,7 +561,7 @@ impl Evaluador {
             .filter_map(|id| indice_de(*id, &disposicion))
             .filter(|&o| {
                 distancia[o] != SIN_LLEGADA
-                    && self.pasos[o].iter().any(|&(c, _)| {
+                    && self.base.pasos[o].iter().any(|&(c, _)| {
                         distancia[c] < distancia[o] && !ocupadas_al_inicio.contains(&c)
                     })
             })
@@ -530,19 +572,19 @@ impl Evaluador {
             let Some(k) = disposicion.iter().position(|(m, _)| *m == id) else {
                 continue;
             };
-            let Some(&origen) = self.indice.get(&disposicion[k].1) else {
+            let Some(&origen) = self.base.indice.get(&disposicion[k].1) else {
                 continue;
             };
             let ocupadas: BTreeSet<usize> = disposicion
                 .iter()
                 .filter(|(m, _)| *m != id && self.movil(*m))
-                .filter_map(|(_, p)| self.indice.get(p).copied())
+                .filter_map(|(_, p)| self.base.indice.get(p).copied())
                 .chain(rivales.iter().copied())
                 .collect();
             let d = distancia[origen];
             let libres: Vec<usize> = std::iter::once(origen)
                 .chain(
-                    self.pasos[origen]
+                    self.base.pasos[origen]
                         .iter()
                         .map(|&(c, _)| c)
                         .filter(|c| !ocupadas.contains(c)),
@@ -566,7 +608,7 @@ impl Evaluador {
             };
             let mut mejor: Option<(i64, usize)> = None;
             for c in candidatas {
-                disposicion[k].1 = self.posiciones[c];
+                disposicion[k].1 = self.base.posiciones[c];
                 let mut costo = self.intercambio(&disposicion);
                 if !atacante {
                     costo += i64::from(AVANCE_DEFENSOR * u32::from(distancia[c].min(40)));
@@ -576,8 +618,8 @@ impl Evaluador {
                 }
             }
             let destino = mejor.map(|(_, c)| c).unwrap_or(origen);
-            disposicion[k].1 = self.posiciones[destino];
-            elegidos.insert(id, self.posiciones[destino]);
+            disposicion[k].1 = self.base.posiciones[destino];
+            elegidos.insert(id, self.base.posiciones[destino]);
         }
         elegidos
     }
@@ -586,10 +628,10 @@ impl Evaluador {
     /// disposición actual del bando.
     pub(super) fn amenaza(&self) -> Vec<u8> {
         let llegadas = self.llegadas_rivales(&self.actual(), SIN_LLEGADA - 1);
-        (0..self.posiciones.len())
+        (0..self.base.posiciones.len())
             .map(|c| {
                 std::iter::once(c)
-                    .chain(self.contactos[c].iter().copied())
+                    .chain(self.base.contactos[c].iter().copied())
                     .flat_map(|q| llegadas.iter().map(move |t| t[q]))
                     .min()
                     .unwrap_or(SIN_LLEGADA)
@@ -609,29 +651,37 @@ impl Evaluador {
         amenaza: &[u8],
         limite: u8,
         rodear: &BTreeSet<Posicion>,
+        destinos: Option<&[usize]>,
     ) -> Vec<Nodo> {
+        // Con destinos, la búsqueda para cuando todos quedan fijos: lo que
+        // sigue no cambia ni su costo ni su camino.
+        let mut faltan: BTreeSet<usize> = destinos.into_iter().flatten().copied().collect();
         let rivales: BTreeSet<usize> = self
             .fuentes
             .iter()
             .map(|(_, s)| *s)
-            .chain(rodear.iter().filter_map(|q| self.indice.get(q).copied()))
+            .chain(
+                rodear
+                    .iter()
+                    .filter_map(|q| self.base.indice.get(q).copied()),
+            )
             .filter(|c| *c != origen)
             .collect();
         let aliados: BTreeSet<usize> = self
             .actuales
             .iter()
             .filter(|(id, _)| self.movil(**id))
-            .filter_map(|(_, p)| self.indice.get(p).copied())
+            .filter_map(|(_, p)| self.base.indice.get(p).copied())
             .filter(|c| *c != origen)
             .collect();
         let reacciones = u32::try_from(
-            self.contactos[origen]
+            self.base.contactos[origen]
                 .iter()
                 .filter(|c| rivales.contains(c))
                 .count(),
         )
         .unwrap_or(u32::MAX);
-        let mut nodos = vec![SIN_NODO; self.posiciones.len()];
+        let mut nodos = vec![SIN_NODO; self.base.posiciones.len()];
         nodos[origen] = Nodo {
             costo: 0,
             tiempo: 0,
@@ -639,10 +689,16 @@ impl Evaluador {
         };
         let mut cola = BinaryHeap::from([Reverse((0u32, origen))]);
         while let Some(Reverse((costo, a))) = cola.pop() {
-            if costo > nodos[a].costo || nodos[a].tiempo >= limite {
+            if costo > nodos[a].costo {
                 continue;
             }
-            for &(b, n) in &self.pasos[a] {
+            if destinos.is_some() && faltan.remove(&a) && faltan.is_empty() {
+                break;
+            }
+            if nodos[a].tiempo >= limite {
+                continue;
+            }
+            for &(b, n) in &self.base.pasos[a] {
                 let tiempo = nodos[a].tiempo.saturating_add(n);
                 if rivales.contains(&b) || self.estorbos.contains(&b) {
                     continue;
@@ -682,7 +738,7 @@ impl Evaluador {
         let mut camino = vec![];
         let mut c = destino;
         while nodos[c].previo != c {
-            camino.push(self.posiciones[c]);
+            camino.push(self.base.posiciones[c]);
             c = nodos[c].previo;
         }
         camino.reverse();
@@ -692,7 +748,7 @@ impl Evaluador {
     fn origen(&self, id: IdFicha) -> Option<usize> {
         self.actuales
             .get(&id)
-            .and_then(|p| self.indice.get(p).copied())
+            .and_then(|p| self.base.indice.get(p).copied())
     }
 
     /// Casillas libres en contacto con algún enemigo, con el enemigo. Una
@@ -701,9 +757,9 @@ impl Evaluador {
         let rivales: BTreeSet<usize> = self.fuentes.iter().map(|(_, s)| *s).collect();
         let mut v = vec![];
         for (id, s) in &self.fuentes {
-            for &c in &self.contactos[*s] {
+            for &c in &self.base.contactos[*s] {
                 if !rivales.contains(&c) && !self.estorbos.contains(&c) {
-                    v.push((self.posiciones[c], *id));
+                    v.push((self.base.posiciones[c], *id));
                 }
             }
         }
@@ -762,16 +818,27 @@ impl Evaluador {
         rodear: &BTreeSet<Posicion>,
     ) -> Option<Movimiento> {
         let origen = self.origen(ficha)?;
-        let nodos = self.rutas(origen, riesgo, amenaza, SIN_LLEGADA - 1, rodear);
-        let (_, d) = destinos
+        let metas: Vec<usize> = destinos
             .iter()
-            .filter_map(|q| self.indice.get(q).copied())
+            .filter_map(|q| self.base.indice.get(q).copied())
+            .collect();
+        let nodos = self.rutas(
+            origen,
+            riesgo,
+            amenaza,
+            SIN_LLEGADA - 1,
+            rodear,
+            Some(&metas),
+        );
+        let (_, d) = metas
+            .iter()
+            .copied()
             .filter(|d| nodos[*d].costo != u32::MAX)
             .map(|d| (nodos[d].costo, d))
             .min()?;
         Some(Movimiento {
-            desde: self.posiciones[origen],
-            destino: self.posiciones[d],
+            desde: self.base.posiciones[origen],
+            destino: self.base.posiciones[d],
             ruta: self.camino(&nodos, d),
             espera: false,
         })
@@ -789,6 +856,7 @@ impl Evaluador {
             amenaza,
             ALCANCE_DISPOSICION,
             &BTreeSet::new(),
+            None,
         );
         let (_, d) = nodos
             .iter()
@@ -800,8 +868,8 @@ impl Evaluador {
             })
             .min()?;
         Some(Movimiento {
-            desde: self.posiciones[origen],
-            destino: self.posiciones[d],
+            desde: self.base.posiciones[origen],
+            destino: self.base.posiciones[d],
             ruta: self.camino(&nodos, d),
             espera: false,
         })
@@ -809,19 +877,31 @@ impl Evaluador {
 
     /// Casillas en contacto con `p`.
     fn contactos_de(&self, p: Posicion) -> Vec<Posicion> {
-        self.indice
+        self.base
+            .indice
             .get(&p)
             .map(|i| {
-                self.contactos[*i]
+                self.base.contactos[*i]
                     .iter()
-                    .map(|c| self.posiciones[*c])
+                    .map(|c| self.base.posiciones[*c])
                     .collect()
             })
             .unwrap_or_default()
     }
 
     /// Pasos que tarda `ficha` en llegar a cada casilla, sin cruzar enemigos.
-    pub(super) fn llegadas_de(&self, ficha: IdFicha) -> BTreeMap<Posicion, u8> {
+    pub(super) fn llegadas_de(&self, ficha: IdFicha) -> std::rc::Rc<BTreeMap<Posicion, u8>> {
+        if let Some(l) = self.llegadas.borrow().get(&ficha) {
+            return std::rc::Rc::clone(l);
+        }
+        let l = std::rc::Rc::new(self.calcular_llegadas(ficha));
+        self.llegadas
+            .borrow_mut()
+            .insert(ficha, std::rc::Rc::clone(&l));
+        l
+    }
+
+    fn calcular_llegadas(&self, ficha: IdFicha) -> BTreeMap<Posicion, u8> {
         let rivales: BTreeSet<usize> = self.fuentes.iter().map(|(_, s)| *s).collect();
         let Some(origen) = self.origen(ficha) else {
             return BTreeMap::new();
@@ -830,7 +910,7 @@ impl Evaluador {
             .into_iter()
             .enumerate()
             .filter(|(_, t)| *t != SIN_LLEGADA)
-            .map(|(c, t)| (self.posiciones[c], t))
+            .map(|(c, t)| (self.base.posiciones[c], t))
             .collect()
     }
 }
@@ -842,6 +922,7 @@ impl Encuentro {
     /// Un bando entra en alerta cuando un enemigo conocido puede atacar a uno
     /// de los suyos dentro del horizonte de alerta. La alerta no se pierde.
     pub(super) fn actualizar_alerta(&mut self) {
+        let _perfil = crate::perfil::medir("actualizar_alerta");
         for aliado in [true, false] {
             // En silencio nadie busca pelea: los guardias, hasta la alarma; el
             // grupo, mientras su plan busca no ser visto.
@@ -895,6 +976,7 @@ impl Encuentro {
     ///   cobertura, casilla de ataque, caído a recoger) recibe la ruta de
     ///   menor riesgo hasta él. Las casillas de ataque no se repiten.
     pub(super) fn planificar_movimientos(&mut self) {
+        let _perfil = crate::perfil::medir("planificar_movimientos");
         self.movimientos.clear();
         for aliado in [true, false] {
             self.reacomodar_juntos(aliado);
@@ -1149,12 +1231,12 @@ mod pruebas {
         let ev = Evaluador::nuevo(e, true);
         let amenaza = ev.amenaza();
         let origen = ev.origen(IdFicha(0)).unwrap();
-        let nodos = ev.rutas(origen, 0, &amenaza, 3, &BTreeSet::new());
+        let nodos = ev.rutas(origen, 0, &amenaza, 3, &BTreeSet::new(), None);
         let atras = Posicion {
             x: posicion(e, 0).x - 1,
             ..posicion(e, 0)
         };
-        nodos[ev.indice[&atras]].costo
+        nodos[ev.base.indice[&atras]].costo
     }
     #[test]
     fn salir_del_contacto_cuesta_una_reaccion_por_rival() {
@@ -1174,8 +1256,8 @@ mod pruebas {
         let ev = Evaluador::nuevo(&e, true);
         let amenaza = ev.amenaza();
         let m = ev.refugio(IdFicha(0), &amenaza).unwrap();
-        let antes = amenaza[ev.indice[&m.desde]];
-        let despues = amenaza[ev.indice[&m.destino]];
+        let antes = amenaza[ev.base.indice[&m.desde]];
+        let despues = amenaza[ev.base.indice[&m.destino]];
         assert!(
             despues > antes,
             "el refugio deja más margen: {antes} -> {despues} en {:?}",
