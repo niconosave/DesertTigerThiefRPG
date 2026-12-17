@@ -276,6 +276,18 @@ impl Encuentro {
         p.x == 0 || p.y == 0 || p.x + 1 == self.ancho || p.y + 1 == self.alto
     }
 
+    /// Las casillas del borde, en todos los niveles.
+    fn perimetro(&self) -> impl Iterator<Item = Posicion> + '_ {
+        let dims = self.indice_mundo().dims;
+        (0..dims.altura).flat_map(move |z| {
+            (0..dims.alto).flat_map(move |y| {
+                (0..dims.ancho)
+                    .filter(move |&x| y == 0 || y + 1 == dims.alto || x == 0 || x + 1 == dims.ancho)
+                    .map(move |x| Posicion { x, y, z })
+            })
+        })
+    }
+
     /// Repertorio de combate, para los planes que combaten (asaltar y
     /// defender). `None` deja la decisión al plan: todavía no hay combate.
     pub(super) fn decidir_combate(
@@ -1604,19 +1616,36 @@ impl Encuentro {
                     return Intento::Huir;
                 }
                 let mapa = mapas.de(f.aliado);
-                let rutas = self.mapa_rutas(i);
-                let destino = rutas
-                    .iter()
-                    .filter(|(p, _)| self.borde(**p) && !ocupada(**p))
-                    .map(|(p, (coste, _))| {
-                        (
-                            std::cmp::Reverse(mapa.llegada_rival(*p).unwrap_or(u8::MAX)),
-                            *coste,
-                            *p,
-                        )
+                let llegada = |p| mapa.llegada_rival(p).unwrap_or(u8::MAX);
+                // El borde donde el rival llega más tarde y, entre esos, el
+                // más cercano. La búsqueda para al dar con uno que tenga la
+                // mejor llegada posible entre los bordes transitables.
+                let candidata = |p: Posicion| self.borde(p) && !ocupada(p);
+                let grafo = self.perspectiva_de(f.id).map(|v| v.grafo().clone());
+                let tope = self
+                    .perimetro()
+                    .filter(|&p| {
+                        grafo
+                            .as_ref()
+                            .is_some_and(|g| g.transitable(p) || g.transitable_abriendo(p))
+                            && candidata(p)
                     })
-                    .min()
-                    .map(|(_, _, p)| p);
+                    .map(llegada)
+                    .max();
+                let mut mejor: Option<(std::cmp::Reverse<u8>, u32, Posicion)> = None;
+                if tope.is_some() {
+                    self.recorrer_rutas(i, |p, coste, _| {
+                        if !candidata(p) {
+                            return false;
+                        }
+                        let clave = (std::cmp::Reverse(llegada(p)), coste, p);
+                        if mejor.is_none_or(|m| clave < m) {
+                            mejor = Some(clave);
+                        }
+                        Some(llegada(p)) == tope
+                    });
+                }
+                let destino = mejor.map(|(_, _, p)| p);
                 destino
                     .and_then(|p| siguiente(p, false))
                     .map(Intento::Mover)

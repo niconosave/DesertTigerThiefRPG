@@ -859,3 +859,32 @@ contexto, rutas por ficha en la pizarra, búsquedas acotadas.
   del refactor, no una mejora.
 - Medición con `medicion_pulsos` antes y después de cada paso; objetivo de
   la 5.6: ≤ 10 ms de media y ≤ 25 ms de máximo.
+
+## Moverse: hecho (2026-12-17)
+
+Pasos 1, 2, 2b y 3: un recorrido físico con tablas por casilla; las rutas
+de cada ficha en la pizarra, prestadas y pedidas solo por quien las usa; y
+consultas acotadas (`ruta_hacia`, `recorrer_rutas`) para el movimiento hacia
+una meta y la huida al borde. `CampoDistancias` y `Lugares` no hicieron
+falta (detalle en el contrato 16, 4.6.6). De paso, la inundación del mapa de
+peligro agrupa las fichas por columna en vez de recorrerlas en cada paso.
+
+Verificación: huellas idénticas a las del commit anterior a Moverse
+(`f1e7e67`). La referencia de huellas estaba vieja desde el rediseño del
+combate abierto y se regrabó con ese commit. Pruebas del core: las mismas 7
+fallas de siempre.
+
+Media por pulso (`medicion_pulsos`):
+
+| Escenario | Antes | Después |
+|---|---|---|
+| Fuerte en descampado | 59 ms | 16 ms (máximo 29) |
+| Fuerte en ladera | 63 ms | 18 ms |
+| Calles, barrio ordenado, puerto | 24 ms | 17 ms |
+
+Qué pesa ahora en el fuerte: el mapa de peligro (unos 5,5 ms por pulso,
+con inundaciones completas por cada fuente y cada ficha propia, para los
+dos bandos) y el evaluador (2 ms). En las calles ordenadas y el palacio
+pesa la vigilancia, que es la familia siguiente. El mapa de peligro no
+estaba en el orden de la 5.4: queda propuesto como familia nueva, después
+del lugar como fortaleza.

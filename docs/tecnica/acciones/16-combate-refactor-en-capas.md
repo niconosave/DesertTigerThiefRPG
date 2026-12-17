@@ -1152,6 +1152,23 @@ impl ClasePaso {
   búsquedas acotadas.
 - El peligro y las rutas de cada ficha: dependen del pulso; son de la pizarra.
 
+Cómo quedó Moverse (5.5, 2026-12-17):
+
+- Un solo recorrido físico (`recorrer_fisicas`) sobre el grafo de pasos,
+  con tablas por casilla y las casillas bloqueadas armadas una vez. Saca las
+  casillas en orden de (costo, posición) y cada una queda fija al salir de
+  la cola.
+- `mapa_rutas(i)`: el mapa entero de una ficha, guardado en la pizarra con
+  su clave (grafo, fichas y pulso si va en silencio) y prestado como `Arc`.
+  Ya no se calcula por adelantado para cada ficha disponible.
+- `recorrer_rutas(i, visitar)` y `ruta_hacia(i, meta)`: consultas que cortan
+  al encontrar lo que buscan. Si el mapa está en la pizarra lo recorren en el
+  mismo orden. Las usan el movimiento hacia una meta y la huida al borde:
+  esta última corta al dar con un borde que tiene la mejor llegada rival
+  posible entre los bordes transitables.
+- `CampoDistancias` y `Lugares` no hicieron falta: con las búsquedas
+  acotadas, las rutas pasaron a costar unos 2 ms por pulso en el fuerte.
+
 #### 4.6.7 Cómo se suma una clase nueva
 
 1. Un tipo de id y un vector en `ContextoTactico`, con orden determinista.

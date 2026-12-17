@@ -242,25 +242,19 @@ impl Encuentro {
         if papel == Papel::Vigia {
             return self.intento_vigia(i).unwrap_or(Intento::Esperar);
         }
-        let rutas = std::cell::OnceCell::new();
         let siguiente = |meta, adyacente| {
-            rutas
-                .get_or_init(|| self.mapa_rutas(i))
-                .iter()
-                .filter(|&(p, _)| {
-                    *p != f.posicion
-                        && !self
-                            .fichas
-                            .iter()
-                            .any(|otra| otra.puede_actuar() && otra.posicion == *p)
-                        && if adyacente {
-                            self.contacto(*p, meta)
-                        } else {
-                            *p == meta
-                        }
-                })
-                .min_by_key(|&(p, (coste, _))| (*coste, *p))
-                .map(|(_, &(_, primero))| primero)
+            self.ruta_hacia(i, |p| {
+                !self
+                    .fichas
+                    .iter()
+                    .any(|otra| otra.puede_actuar() && otra.posicion == p)
+                    && if adyacente {
+                        self.contacto(p, meta)
+                    } else {
+                        p == meta
+                    }
+            })
+            .map(|(_, _, primero)| primero)
         };
         // Cargar a alguien solo tiene sentido en un papel que lo lleva.
         if self.cargando(f.id) && !matches!(papel, Papel::Portador(_) | Papel::Evacuado) {

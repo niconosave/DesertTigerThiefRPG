@@ -402,12 +402,10 @@ impl Encuentro {
         // Mientras el grupo va en silencio (infiltrándose, emboscando o
         // saliendo sin que nadie sepa de él), sus rutas evitan lo que
         // vigilarán los guardias: dependen de la previsión del pulso.
-        let sigilo = (self.grupo_en_silencio() && self.fichas[desde].aliado).then_some(self.pulso);
+        let sigilo = self.sigilo_de(desde);
         let clave = ClaveRutas::de(&vista, desde, sigilo);
-        if let Some((k, r)) = self.derivados.pizarra.borrow().rutas.get(&id)
-            && k.coincide(&clave)
-        {
-            return std::sync::Arc::clone(r);
+        if let Some(r) = self.rutas_guardadas(id, &clave) {
+            return r;
         }
         #[cfg(test)]
         BUSQUEDAS_PRUEBA.with(|n| n.set(n.get() + 1));
@@ -424,6 +422,73 @@ impl Encuentro {
         r
     }
 
+    fn sigilo_de(&self, desde: usize) -> Option<u64> {
+        (self.grupo_en_silencio() && self.fichas[desde].aliado).then_some(self.pulso)
+    }
+
+    fn rutas_guardadas(
+        &self,
+        id: IdFicha,
+        clave: &ClaveRutas,
+    ) -> Option<std::sync::Arc<MapaRutas>> {
+        let pizarra = self.derivados.pizarra.borrow();
+        let (k, r) = pizarra.rutas.get(&id)?;
+        k.coincide(clave).then(|| std::sync::Arc::clone(r))
+    }
+
+    /// La casilla más barata que cumple `meta` (sin contar la propia), con
+    /// su costo y el primer paso hacia ella; desempata por posición.
+    pub(super) fn ruta_hacia(
+        &self,
+        desde: usize,
+        meta: impl Fn(Posicion) -> bool,
+    ) -> Option<(u32, Posicion, Posicion)> {
+        let origen = self.fichas[desde].posicion;
+        let mut hallada = None;
+        self.recorrer_rutas(desde, |p, coste, primero| {
+            if p != origen && meta(p) {
+                hallada = Some((coste, p, primero));
+                return true;
+            }
+            false
+        });
+        hallada
+    }
+
+    /// Recorre las rutas de la ficha `desde` en orden de (costo, posición):
+    /// `visitar` recibe cada casilla con su costo y primer paso, y corta la
+    /// búsqueda devolviendo verdadero. Si las rutas están en la pizarra (o
+    /// son sigilosas) se recorren de ahí; si no, la búsqueda física avanza
+    /// solo hasta donde haga falta, sin armar el mapa entero.
+    pub(super) fn recorrer_rutas(
+        &self,
+        desde: usize,
+        mut visitar: impl FnMut(Posicion, u32, Posicion) -> bool,
+    ) {
+        let id = self.fichas[desde].id;
+        let Some(vista) = self.perspectiva_de(id) else {
+            return;
+        };
+        let sigilo = self.sigilo_de(desde);
+        let guardadas = if sigilo.is_some() {
+            Some(self.mapa_rutas(desde))
+        } else {
+            self.rutas_guardadas(id, &ClaveRutas::de(&vista, desde, sigilo))
+        };
+        if let Some(rutas) = guardadas {
+            let mut orden: Vec<_> = rutas.iter().map(|(p, &(c, q))| (c, *p, q)).collect();
+            orden.sort_unstable();
+            for (c, p, q) in orden {
+                if visitar(p, c, q) {
+                    return;
+                }
+            }
+            return;
+        }
+        let _perfil = crate::perfil::medir("recorrer_rutas");
+        self.recorrer_fisicas(&vista, desde, visitar);
+    }
+
     /// Rutas físicas sobre el mundo real, con todas las fichas.
     pub(super) fn mapa_rutas_fisicas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
         self.rutas_fisicas(&self.perspectiva_real(), desde)
@@ -438,6 +503,23 @@ impl Encuentro {
         desde: usize,
     ) -> BTreeMap<Posicion, (u32, Posicion)> {
         let _perfil = crate::perfil::medir("mapa_rutas_fisicas");
+        let mut mapa = BTreeMap::new();
+        self.recorrer_fisicas(vista, desde, |p, coste, primero| {
+            mapa.insert(p, (coste, primero));
+            false
+        });
+        mapa
+    }
+
+    /// Recorre las casillas alcanzables en orden de (costo, posición) y
+    /// llama a `visitar` con cada una al fijarla; si devuelve verdadero, la
+    /// búsqueda para. Una casilla fijada no vuelve a cambiar.
+    fn recorrer_fisicas(
+        &self,
+        vista: &Perspectiva,
+        desde: usize,
+        mut visitar: impl FnMut(Posicion, u32, Posicion) -> bool,
+    ) {
         use std::cmp::Reverse;
         use std::collections::BinaryHeap;
         let ficha = &vista.fichas()[desde];
@@ -461,12 +543,11 @@ impl Encuentro {
             .map(|f| f.posicion)
             .collect();
         let Some(c0) = dims.casilla(origen) else {
-            return BTreeMap::new();
+            return;
         };
         let total = dims.total();
         let mut costo = vec![u32::MAX; total];
         let mut primero: Vec<Option<Posicion>> = vec![None; total];
-        let mut alcanzadas = vec![c0.indice()];
         costo[c0.indice()] = 0;
         primero[c0.indice()] = Some(origen);
         let mut cola = BinaryHeap::from([Reverse((0u32, origen))]);
@@ -474,6 +555,11 @@ impl Encuentro {
             let ia = dims.casilla(a).map_or(usize::MAX, |c| c.indice());
             if costo[ia] != coste {
                 continue;
+            }
+            if let Some(p) = primero[ia]
+                && visitar(a, coste, p)
+            {
+                return;
             }
             for &(b, n) in vista.pasos(a).iter() {
                 if bloqueadas.contains(&b) {
@@ -486,23 +572,11 @@ impl Encuentro {
                 if costo[ib] <= nuevo {
                     continue;
                 }
-                if costo[ib] == u32::MAX {
-                    alcanzadas.push(ib);
-                }
                 costo[ib] = nuevo;
                 primero[ib] = if a == origen { Some(b) } else { primero[ia] };
                 cola.push(Reverse((nuevo, b)));
             }
         }
-        alcanzadas
-            .into_iter()
-            .filter_map(|i| {
-                Some((
-                    dims.posicion(mundo::Casilla(i as u32)),
-                    (costo[i], primero[i]?),
-                ))
-            })
-            .collect()
     }
 }
 

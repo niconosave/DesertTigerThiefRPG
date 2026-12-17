@@ -238,15 +238,25 @@ impl<'a> MapaPeligro<'a> {
         };
         let lado = ficha.aliado;
         let inicio = ficha.posicion;
-        let mut tiempos = Tiempos::nuevo(mundo::terreno::Terreno::dimensiones(&self.escena));
+        let dims = mundo::terreno::Terreno::dimensiones(&self.escena);
+        let mut tiempos = Tiempos::nuevo(dims);
         // Lo que `puede_ocupar` mira de las fichas: las capaces, salvo el
-        // origen, en orden.
-        let otras: Vec<&Ficha> = self
+        // origen, en orden; agrupadas por columna para no recorrerlas todas
+        // en cada paso.
+        let ancho = usize::from(dims.ancho);
+        let mut columnas: Vec<Vec<&Ficha>> = vec![Vec::new(); ancho * usize::from(dims.alto)];
+        for f in self
             .escena
             .fichas()
             .iter()
             .filter(|f| f.id != origen && f.puede_actuar())
-            .collect();
+        {
+            if let Some(c) =
+                columnas.get_mut(usize::from(f.posicion.y) * ancho + usize::from(f.posicion.x))
+            {
+                c.push(f);
+            }
+        }
         // Los pasos cuestan 1 o 2: una cola por pulso de llegada alcanza.
         let mut colas: [VecDeque<Posicion>; 3] = Default::default();
         colas[0].push_back(inicio);
@@ -272,9 +282,9 @@ impl<'a> MapaPeligro<'a> {
                     if !self.escena.transitable_abriendo(b) {
                         continue;
                     }
-                    let ocupante = otras.iter().find(|f| {
-                        f.posicion.x == b.x && f.posicion.y == b.y && f.posicion.z.abs_diff(b.z) < 2
-                    });
+                    let ocupante = columnas
+                        .get(usize::from(b.y) * ancho + usize::from(b.x))
+                        .and_then(|c| c.iter().find(|f| f.posicion.z.abs_diff(b.z) < 2));
                     if ocupante.is_some_and(|f| f.aliado != lado) {
                         continue;
                     }
