@@ -1394,7 +1394,8 @@ ser cierto para cerrar cada etapa:
 | 3 | Etapa 2 | Pizarra completa; `Mapas` y las construcciones repetidas retirados; la app lee de la pizarra; huellas idénticas con y sin `verificar_pizarra`; presupuesto 3; prueba jugable |
 | 4 | Etapa 3 | Pulso por fases y piezas por acción; huellas idénticas; presupuesto 4 |
 | 5 | Etapa 4 y tolerancias confirmadas | Primero la puerta; después, el contexto por familias (moverse, el tiempo de los guardias y el lugar como fortaleza), en el orden que indique la medición. Escenarios de capacidad dentro de tolerancia; presupuesto 5; prueba jugable |
-| 6 | Etapa 5 | Limpieza; contratos 12, 13 y 15 actualizados; referencia de huellas y pruebas temporales borradas |
+| 6 | Etapa 5 | Dirección nueva (PLAN-2026-090): pruebas de capacidad, detectores de trabas, banco dentro de tolerancia, presupuesto 5 y prueba jugable |
+| 7 | Etapa 6 | Limpieza; contratos 12, 13 y 15 actualizados; referencia de huellas y pruebas temporales borradas |
 
 ## 10. Riesgos
 

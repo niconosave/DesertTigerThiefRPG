@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-090 |
-| Estado | Pendiente (propuesta 2, revisada tras la revisión externa; sin visto bueno) |
+| Estado | En curso (aprobado el 2026-12-17) |
 | Creado | 2026-12-17 |
 | Actualizado | 2026-12-17 |
 
@@ -511,7 +511,7 @@ facciones, aunque esta etapa no las implementa.
 
 ### 6.0 Documentos
 
-1. [ ] Con el visto bueno, antes de cualquier código: la tabla de etapas del
+1. [x] Con el visto bueno, antes de cualquier código: la tabla de etapas del
        diseño (sección 11) y del contrato 16 (sección 9) pasan a decir que la
        etapa 6 es la dirección y la 7 la limpieza.
 

@@ -442,7 +442,8 @@ rama vieja queda intacta para comparar.
 | 3. Pizarra | Cada cálculo, una vez por bando y pulso; la app dibuja de la pizarra | Idénticos | 25 ms o menos; dibujo del peligro, 5 ms o menos |
 | 4. Reglas | El pulso en fases y piezas por acción | Idénticos | Sin pérdida |
 | 5. Contexto táctico | Primero, la corrección de la puerta. Después, el contexto por familias: moverse, el tiempo de los guardias y el lugar como fortaleza, en el orden que indique la medición | Cambian a propósito | 10 ms o menos |
-| 6. Limpieza | Retirar lo que quedó sin uso, ordenar módulos y actualizar contratos | Idénticos a la 5 | — |
+| 6. Dirección | La dirección nueva: plan → maniobra → encargos → reparto del bando → ejecución (PLAN-2026-090) | Se conservan las capacidades; cambian a propósito | 10 ms o menos |
+| 7. Limpieza | Retirar lo que quedó sin uso, ordenar módulos y actualizar contratos | Idénticos a la 6 | — |
 
 ## 12. Verificación
 
