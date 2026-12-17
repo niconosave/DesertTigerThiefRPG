@@ -536,7 +536,7 @@ facciones, aunque esta etapa no las implementa.
          con un ejemplo de cada traba (semilla y pulso);
        - el conteo de momentos;
        - `medicion_pulsos` por escenario.
-6. [ ] Puerta: umbrales, margen y tolerancias a partir de la distribución
+6. [x] Puerta: umbrales, margen y tolerancias a partir de la distribución
        (ver Precondiciones).
 
 ### 6.2 La estructura nueva, sin cambiar decisiones
@@ -608,6 +608,13 @@ un commit.
         capa 6 en el contrato 16 y un aviso en el contrato 13.
 
 ## Verificación
+
+**Cuándo se juzga** (indicación del usuario, 2026-12-17): el sistema solo
+tiene sentido terminado. En 6.3 y en las partes de 6.4, las mediciones
+informan y no obligan a corregir: una falla que resuelve una parte que todavía
+falta se anota y se sigue, sin parches. Se corrige en el momento solo lo que
+de verdad no puede esperar. Las tolerancias se juzgan al cerrar 6.4; las
+huellas idénticas de 6.2, en cada sub-paso.
 
 Las tolerancias siguen el espíritu de la etapa 5 (plan 089, «Cómo se
 compara»), sin juzgar el balance.
@@ -800,7 +807,7 @@ Descampado: generación 6 ms, 27 pulsos, media 2.3 ms, máximo 6.4 ms
 Los tres fuertes ya pasan los 25 ms de máximo en algún pulso (28,4, 20,3 y
 26,0 ms), con medias de 8,7 a 9,0 ms.
 
-### Propuesta para la puerta (pendiente de visto bueno)
+### Valores de la puerta (aprobados el 2026-12-17)
 
 - **Umbral de traba:** racha de 3 pulsos o más. Meta al cerrar 6.4: cero
   rachas de 3 o más de idas y vueltas y de tapado por un compañero.
