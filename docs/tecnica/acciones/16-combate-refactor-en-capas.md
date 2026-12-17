@@ -687,6 +687,21 @@ Reemplaza la condición del contrato 13, §24. Se quitan `postura::Medicion`,
 - Prueba quitada: `inactividad_sin_verse_tambien_se_ofrece` (ese caso lo
   cubre el plazo de Resistir).
 
+#### 4.3.5 La carga sigue a los rivales conocidos (etapa 5)
+
+- `decidir_combate` entra al combate del grupo si ve a algún rival o lo
+  conoce por la lectura (`rivales_conocidos`: lectura distinta de
+  `Desconocido`). Antes, si el rival salía un momento de la vista, la carga
+  se interrumpía y empezaba otra desde cero.
+- `Evaluador::nuevo` (grupo): las fuentes incluyen a los rivales conocidos
+  que no están a la vista, en la última posición donde se los vio.
+- `Evaluador::estorbos`: casillas con gente en pie que no pelea
+  (`presente`). Las rutas no las pisan y no sirven de casilla de ataque.
+  Antes el planificador les asignaba esa casilla a todos y nadie podía
+  entrar: la carga se agotaba quieta.
+- Reacción (`fase_golpes`): solo contra quien pelea, como los ataques
+  intencionales.
+
 ### 4.4 Capa 5: la pizarra
 
 #### 4.4.1 Claves y entradas

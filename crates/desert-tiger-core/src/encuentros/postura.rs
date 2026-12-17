@@ -162,6 +162,9 @@ pub(super) struct Evaluador {
     fuentes: Vec<(IdFicha, usize)>,
     /// Actores propios: identidad, peso y si pueden moverse.
     miembros: Vec<(IdFicha, u32, bool)>,
+    /// Casillas con gente en pie que no pelea (la calle, sirvientes): no
+    /// se las puede pisar ni sirven para atacar desde ahí; se las rodea.
+    estorbos: BTreeSet<usize>,
     actuales: BTreeMap<IdFicha, Posicion>,
 }
 
@@ -202,17 +205,30 @@ impl Evaluador {
                     .collect()
             })
             .collect();
+        // Los rivales a la vista, donde están. El grupo, además, los que
+        // vio hace poco (su lectura no es desconocida), donde los vio por
+        // última vez: si uno sale un momento de la vista, no se lo olvida.
         let fuentes = enc
             .fichas
             .iter()
-            .filter(|r| {
-                r.aliado != aliado
-                    && r.pelea()
-                    && propios
-                        .iter()
-                        .any(|m| enc.participante_observable_por(m, r))
+            .filter(|r| r.aliado != aliado && r.pelea())
+            .filter_map(|r| {
+                let posicion = if propios
+                    .iter()
+                    .any(|m| enc.participante_observable_por(m, r))
+                {
+                    r.posicion
+                } else if aliado
+                    && enc
+                        .lectura_de(r.id)
+                        .is_some_and(|(l, _)| l != super::Lectura::Desconocido)
+                {
+                    enc.lectura.observados.get(&r.id)?.vistas.last()?.1
+                } else {
+                    return None;
+                };
+                indice.get(&posicion).map(|i| (r.id, *i))
             })
-            .filter_map(|r| indice.get(&r.posicion).map(|i| (r.id, *i)))
             .collect();
         let lider = enc.lider(aliado);
         let miembros = enc
@@ -235,7 +251,14 @@ impl Evaluador {
             .filter(|f| f.aliado == aliado)
             .map(|f| (f.id, f.posicion))
             .collect();
+        let estorbos = enc
+            .fichas
+            .iter()
+            .filter(|f| f.puede_actuar() && f.presente)
+            .filter_map(|f| indice.get(&f.posicion).copied())
+            .collect();
         Self {
+            estorbos,
             posiciones,
             indice,
             pasos,
@@ -621,7 +644,7 @@ impl Evaluador {
             }
             for &(b, n) in &self.pasos[a] {
                 let tiempo = nodos[a].tiempo.saturating_add(n);
-                if rivales.contains(&b) {
+                if rivales.contains(&b) || self.estorbos.contains(&b) {
                     continue;
                 }
                 let salida = if a == origen {
@@ -679,7 +702,7 @@ impl Evaluador {
         let mut v = vec![];
         for (id, s) in &self.fuentes {
             for &c in &self.contactos[*s] {
-                if !rivales.contains(&c) {
+                if !rivales.contains(&c) && !self.estorbos.contains(&c) {
                     v.push((self.posiciones[c], *id));
                 }
             }

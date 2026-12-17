@@ -220,6 +220,21 @@ impl Encuentro {
             })
             .collect()
     }
+    /// Si el bando conoce a algún rival capaz: lo ve, o (el grupo) lo vio
+    /// hace poco según su lectura.
+    fn rivales_conocidos(&self, aliado: bool) -> bool {
+        if !self.rivales_observados(aliado).is_empty() {
+            return true;
+        }
+        aliado
+            && self.fichas.iter().any(|r| {
+                !r.aliado
+                    && r.pelea()
+                    && self
+                        .lectura_de(r.id)
+                        .is_some_and(|(l, _)| l != Lectura::Desconocido)
+            })
+    }
     /// Comportamiento de combate vigente del plan rival.
     fn combate_rival(&self, aliado: bool) -> Option<&ComportamientoActivo> {
         self.comportamientos
@@ -272,8 +287,11 @@ impl Encuentro {
         rutas: &Rutas,
     ) -> Result<Option<Decision>, ErrorEncuentro> {
         let aliado = Self::bando_del_plan(plan);
-        // Sin alerta no hay combate que decidir: el bando sigue su plan.
-        if self.rivales_observados(aliado).is_empty() || !self.en_alerta(aliado) {
+        // Sin alerta no hay combate que decidir: el bando sigue su plan. El
+        // grupo pelea contra los rivales que conoce (los vio hace poco), no
+        // solo contra los que ve en este instante: si uno sale un momento de
+        // la vista, la carga no se deshace.
+        if !self.rivales_conocidos(aliado) || !self.en_alerta(aliado) {
             return Ok(None);
         }
         let vigente = self

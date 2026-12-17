@@ -24,13 +24,16 @@ impl Encuentro {
             }
         }
         // Una reacción por defensor y pulso. Toda salida amenazada cuenta, incluso dentro del alcance.
-        // Solo reacciona quien ya está peleando, y contra quien ubicó.
+        // Solo reacciona quien ya está peleando, contra quien ubicó y que
+        // pelea: a la gente que no pelea (sirvientes, la calle) no se la
+        // golpea al pasar, igual que no se la ataca a propósito.
         for &i in &self.prioridad {
             if !puede_golpear(i) || !self.peleando(&antes[i]) {
                 continue;
             }
             if let Some(j) = self.prioridad.iter().copied().find(|&j| {
                 antes[i].aliado != antes[j].aliado
+                    && antes[j].pelea()
                     && matches!(
                         intentos[j],
                         Intento::Mover(_) | Intento::Salir | Intento::Huir

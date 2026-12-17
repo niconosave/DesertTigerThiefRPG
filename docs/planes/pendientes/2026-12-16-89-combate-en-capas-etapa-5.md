@@ -710,3 +710,36 @@ Lo que se probó en el camino:
   desenlace no son empates quietos: el grupo se mueve sin cerrar. En una
   traza (calles ordenadas, semilla 6) la carga arranca, se acercan de 13 a 6
   pasos y la línea se disuelve: queda para el arreglo de Cargar.
+
+### La carga que no llega (contrato 16, §4.3.5)
+
+Pregunta del usuario: ¿la carga fallaba por el combustible o porque cambian
+de opinión a mitad de camino? Se midió el ciclo de cada carga en el banco
+(con qué motivo empieza, si choca y cómo termina).
+
+| | Cargas del grupo | Chocan | Se reinician | Agotadas sin chocar |
+|---|---|---|---|---|
+| Antes | 205 | 47 % | 83 | 11 |
+| Rivales conocidos | 133 | 61 % | 17 | 23 |
+| Con los estorbos | 125 | 70 % | 15 | 14 |
+
+El rival choca en el 82 % de sus cargas.
+
+- **Cambio de opinión, no combustible.** Si el rival salía un momento de la
+  vista, el grupo dejaba el combate y la línea quedaba sin ruta: la carga
+  se interrumpía y empezaba otra, con otra línea. Ahora el grupo sigue a
+  los rivales que conoce, hacia donde los vio por última vez.
+- **Falla de lógica: gente que no pelea en el camino.** En el gran puerto
+  una persona de la calle estaba parada en el único escalón de ataque de
+  una escalera angosta. El planificador no la veía: asignaba esa casilla a
+  los tres y nadie podía entrar. La carga se agotaba quieta, ocho veces
+  seguidas. Ahora es un estorbo: se rodea y no sirve para atacar.
+- **Reacción contra un sirviente.** El golpe de reacción alcanzaba a quien
+  no pelea (un sirviente que huía); ahora no.
+- Las 14 agotadas que quedan duran de 10 a 29 pulsos; la revisada perseguía
+  a un guardia de ronda que se alejaba caminando. Entendible: el
+  combustible pone un límite al intento.
+- Desenlaces: cambian por balance (el grupo llega a pelear y a veces
+  pierde). «A la vista» y «sin progreso» quedan fuera de tolerancia en el
+  fuerte, el gran puerto y el palacio del barrio ordenado. Referencia
+  regrabada.
