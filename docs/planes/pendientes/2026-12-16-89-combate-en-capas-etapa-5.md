@@ -1069,3 +1069,60 @@ estructuras a ciegas. La 5.5 sigue con lo que sí pesa:
    brechas. Se diagnostica la estructura antes de proponer.
 2. **Los picos de las calles ordenadas** (máximos de 40 a 47 ms con una
    media de 7): falta saber qué pulso y qué parte los produce.
+
+## Diagnóstico del mapa de peligro y de los picos (2026-12-17)
+
+Postergar «el lugar como fortaleza»: aprobado. Para ver los picos se agregó
+`PICOS=<ms>` a `medicion_pulsos`: muestra, por cada pulso más lento que eso,
+qué etiquetas se llevaron el tiempo.
+
+**Los picos son el mapa de peligro.** En las calles ordenadas, los pulsos de
+40 a 48 ms son los del combate abierto. `peligro::calcular` se llama de 3 a 5
+veces por pulso, a unos 6 ms cada una, y se lleva más de la mitad del pulso.
+En el fuerte pasa lo mismo, más parejo: unas 2,3 llamadas por pulso.
+
+**No es cálculo repetido.** Entre una llamada y la siguiente del mismo bando,
+la entrada es igual solo entre el 12 y el 15 % de las veces: las fichas se
+mueven entre la decisión y la ejecución. Guardar el mapa en la pizarra
+rendiría poco.
+
+**El costo está adentro de cada mapa** (calles ordenadas, 191 ms en total):
+
+| Parte | ms | Qué es |
+|---|---|---|
+| Inundaciones rivales | 74 | una por rival, y otra si hay brechas |
+| Inundaciones propias | 39 | una por ficha propia |
+| Llegada para atacar | 34 | por cada casilla alcanzada, sus contactos en un `BTreeMap` por casilla |
+| Ordenar y anotar lo propio | 18 | |
+
+El error de diseño es que **cada inundación recorre el tablero entero**:
+unos 0,26 ms cada una en un mapa grande. Las decisiones, en cambio, miran lo
+cercano: quién llega primero a la pelea, un borde para huir, una casilla
+para formar. En un mapa chico no se nota; en las calles, la mayoría de lo
+recorrido queda lejos de cualquier decisión.
+
+**Además, fuera del pulso:** la app calcula `peligro_visible` en cada vista
+(6 a 8 ms en las calles) para la capa T, que ya no se muestra (se decidió
+dejarla como vestigio).
+
+## Propuesta: el mapa de peligro (pendiente de visto bueno)
+
+1. **Sacar el cálculo de la vista.** La app deja de pedir `peligro_visible`
+   en cada vista; la capa T queda vacía hasta que se retire en la etapa 6.
+   No cambia la conducta.
+2. **Tablas densas en lugar de `BTreeMap` por casilla.** Lo que cada rival
+   tarda en llegar a atacar cada casilla y lo que tarda cada ficha propia se
+   guardan en tablas por índice de casilla, como `Tiempos`. No cambia la
+   conducta (las huellas tienen que dar idéntico).
+3. **Inundaciones con horizonte.** Cada inundación para al llegar a
+   `HORIZONTE_PELIGRO` pulsos (propuesta inicial: 30, ajustable midiendo).
+   Más allá, la casilla cuenta como «no llega», que es lo que ya pasa con lo
+   inalcanzable. Esto sí puede cambiar decisiones lejanas (por ejemplo, entre
+   dos bordes para huir, los dos lejos de todo rival quedan empatados y se
+   elige el más cercano). Se mide cuánto cambian las huellas antes de
+   regrabarlas, y se revisan los consumidores que miran lejos (la huida al
+   borde).
+
+Orden: 1 y 2 primero, verificando huellas idénticas; después 3, con su
+medición. Objetivo: que el pulso del combate abierto en las calles quede por
+debajo de 25 ms.

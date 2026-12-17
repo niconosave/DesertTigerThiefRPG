@@ -2631,8 +2631,41 @@ mod pruebas {
             // Esperas del grupo: (pulso de inicio, plazo, pulsos que duró).
             let mut esperas: Vec<(u64, u16, u64)> = Vec::new();
             let mut en_curso: Option<(u64, u16, u64)> = None;
+            // `PICOS=<ms>`: el detalle por etiqueta de cada pulso más lento.
+            let picos: Option<f64> = std::env::var("PICOS").ok().map(|v| v.parse().unwrap());
+            let mut antes = desert_tiger_core::perfil::informe();
             let generacion = correr_escenario(&p, forzado, semilla, pulsos, |m| {
                 tiempos.push(ultimo.elapsed().as_secs_f64() * 1000.0);
+                let ahora = desert_tiger_core::perfil::informe();
+                if let Some(umbral) = picos
+                    && tiempos.len() > 1
+                    && *tiempos.last().unwrap() > umbral
+                {
+                    let mut partes: Vec<(u128, &str, u64)> = ahora
+                        .iter()
+                        .map(|l| {
+                            let previo = antes.iter().find(|a| a.etiqueta == l.etiqueta);
+                            (
+                                l.nanos - previo.map_or(0, |a| a.nanos),
+                                l.etiqueta,
+                                l.veces - previo.map_or(0, |a| a.veces),
+                            )
+                        })
+                        .filter(|(n, _, _)| *n > 500_000)
+                        .collect();
+                    partes.sort_by(|a, b| b.cmp(a));
+                    let detalle: Vec<String> = partes
+                        .iter()
+                        .map(|(n, e, v)| format!("{e} {:.1}ms×{v}", *n as f64 / 1e6))
+                        .collect();
+                    println!(
+                        "    pico en el pulso {}: {:.1} ms: {}",
+                        m.pulso,
+                        tiempos.last().unwrap(),
+                        detalle.join(", ")
+                    );
+                }
+                antes = ahora;
                 match (m.espera_del_grupo(), &mut en_curso) {
                     (Some(_), Some(e)) => e.2 += 1,
                     (Some(plazo), None) => en_curso = Some((m.pulso, plazo, 1)),
