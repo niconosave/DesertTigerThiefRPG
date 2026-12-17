@@ -888,3 +888,51 @@ dos bandos) y el evaluador (2 ms). En las calles ordenadas y el palacio
 pesa la vigilancia, que es la familia siguiente. El mapa de peligro no
 estaba en el orden de la 5.4: queda propuesto como familia nueva, después
 del lugar como fortaleza.
+
+## Propuesta de «el tiempo de los guardias» (pendiente de visto bueno)
+
+### Diagnóstico
+
+En las calles ordenadas y en el palacio, `prever_vigilancia` se lleva unos
+14 de los 20 ms del pulso. Medido en el palacio del barrio ordenado con
+puerto, en cada pulso:
+
+- **134 pasos de simulación y 854 conos con línea de vista** (unos 15 µs
+  cada uno). Se sigue a cada guardia hasta que vuelve a su rutina y después
+  una vuelta entera de la ronda más larga.
+- Las puertas que se oyen: 0,3 ms. Una propagación de ruido por cada puerta
+  cerrada.
+
+El error de diseño es que **todo se recalcula desde cero en cada pulso**.
+Pero de un pulso al siguiente las rondas son las mismas, solo corridas un
+paso, y el cono de un guardia depende únicamente de su casilla, de hacia
+dónde mira y de la geometría. Además, de las 134 capas solo se guardan 17
+(el horizonte de sigilo). Las demás se usan para dos resúmenes que no
+dependen del pulso: «alguna vez vigilada» (la unión de toda la ronda) y,
+por guardia, lo que vigila.
+
+### Propuesta
+
+1. **Conos recordados.** El cono de cada (casilla, mirada) se guarda en la
+   pizarra con la revisión de geometría (las puertas cambian lo que se ve).
+   Un guardia de ronda repite siempre las mismas casillas, así que después
+   de la primera vuelta ningún cono se vuelve a calcular.
+2. **El calendario de cada guardia.** Lo que vigila en una vuelta entera de
+   su rutina es fijo: la unión de los conos de su ronda. Se guarda por
+   guardia, con la rutina y la geometría como clave. En cada pulso solo se
+   simulan el desvío (si lo hay) y el horizonte de 16 pulsos. Las dos cosas
+   se resuelven con los conos recordados. «Alguna vez» y «por guardia» son la
+   unión de lo simulado con el calendario de quien ya está en su rutina.
+3. **Las puertas que se oyen.** El alcance del ruido de cada puerta se
+   guarda con la revisión de geometría. En cada pulso solo se mira si un
+   guardia está adentro.
+4. **Sin `VentanaDePaso` por ahora.** `plazo_de_espera` no aparece en el
+   perfil. El contrato la preveía, pero no hace falta mientras no pese.
+
+### Cómo se verifica
+
+Sin cambio de conducta: las huellas tienen que dar idéntico a las de `d95e0f4`.
+Hay un caso a cuidar: el guardia que va atrasado respecto de su ronda (se
+mueve solo si está a un paso). Para él, el calendario solo vale cuando está
+parado en la casilla de su paso; si no, se lo simula como hoy. Objetivo:
+que `prever_vigilancia` baje de unos 14 ms a menos de 2 ms por pulso.
