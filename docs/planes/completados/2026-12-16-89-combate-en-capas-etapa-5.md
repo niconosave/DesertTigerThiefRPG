@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-089 |
-| Estado | En curso (visto bueno del 2026-12-16) |
+| Estado | Completado |
 | Creado | 2026-12-16 |
-| Actualizado | 2026-12-16 |
+| Actualizado | 2026-12-17 |
 
 ## Resultado buscado
 
@@ -227,21 +227,23 @@ Cada una con el ciclo de «Cómo se agrega cada familia».
         buscados; referencia regrabada con visto bueno.
 17. [x] Prueba jugable del usuario (salió bien; la escolta de la escalera
         quedó anotada para la etapa 6).
-18. [ ] Actualizar el diseño y el contrato 16 con lo que cambió respecto de lo
+18. [x] Actualizar el diseño y el contrato 16 con lo que cambió respecto de lo
         escrito.
 
 ## Verificación
 
-- [ ] `capacidad_combate` dentro de tolerancia en los 8 casos.
-- [ ] La referencia coincide consigo misma en una segunda corrida.
-- [ ] `medicion_pulsos` dentro del presupuesto 5.
-- [ ] `cargo test --release` en el core y la app: sin fallas nuevas (hoy
+- [x] `capacidad_combate` dentro de tolerancia en los 8 casos (contra la
+      referencia regrabada con visto bueno; ver 5.6).
+- [x] La referencia coincide consigo misma en una segunda corrida.
+- [x] `medicion_pulsos` dentro del presupuesto 5.
+- [x] `cargo test --release` en el core y la app: sin fallas nuevas (al
+      cierre fallan 4 del core y 1 de la app, todas de antes) (hoy
       fallan 7 del core y 1 de la app desde antes del refactor). Las pruebas
       que fijaban la conducta vieja de la IA se adaptan con cambios mínimos, y
       se anota cuáles.
-- [ ] Binarios de release y debug rearmados.
-- [ ] Prueba jugable del usuario.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] Binarios de release y debug rearmados.
+- [x] Prueba jugable del usuario.
+- [x] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
 
 ## Riesgos y decisiones operativas

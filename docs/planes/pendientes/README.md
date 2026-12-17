@@ -188,7 +188,6 @@ revisión de jugabilidad.
 
 ## Combate en capas
 
-[PLAN-2026-089](./2026-12-16-89-combate-en-capas-etapa-5.md) es la etapa 5 del
-refactor del combate: banco de capacidad, corrección de la puerta, esperas
-largas y contexto táctico. Pendiente del visto bueno del usuario. Las etapas 0
-a 4 están en [completados](../completados/README.md#combate-en-capas).
+Las etapas 0 a 5 del refactor del combate están en
+[completados](../completados/README.md#combate-en-capas). La etapa 6 (la
+dirección de la IA) todavía no tiene plan.

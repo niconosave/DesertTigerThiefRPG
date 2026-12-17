@@ -173,3 +173,6 @@ huellas idénticas en todas las etapas:
   grafo de pasos y tablas densas.
 - [PLAN-2026-088](./2026-12-16-88-combate-en-capas-etapa-4.md): el pulso en
   fases y una pieza de reglas por acción.
+- [PLAN-2026-089](./2026-12-16-89-combate-en-capas-etapa-5.md): banco de
+  capacidad, la puerta, las esperas, Moverse, la memoria de vigilancia y la
+  amenaza entre grupos; pendientes para la etapa 6.
