@@ -1295,3 +1295,24 @@ Hipótesis (sin verificar):
   cambia, y se cruzan cada pulso.
 - El registro no anota el nivel (z) de las fichas; conviene agregarlo para
   ver estos casos.
+
+## Para la etapa 6 y después: que los actores no se bloqueen (pedido del usuario, 2026-12-17)
+
+**Etapa 6 (dirección): planes contradictorios entre actores.** El caso de
+la escolta de Rima es uno de varios posibles: dos actores quieren el mismo
+lugar (estar primero en la formación, la casilla pegada al protegido) y se
+cambian de lugar cada pulso, o uno le tapa el paso al otro. Hoy cada actor
+elige su casilla por su cuenta. La dirección tiene que repartir los
+lugares: reservar destinos y pasos por pulso (incluida la columna, por los
+niveles), mantener la elección mientras siga valiendo en vez de volver a
+elegir cada pulso, y no poner a nadie en el paso de quien se mueve. Como
+prueba: detectar idas y vueltas en el registro (una ficha que vuelve a la
+casilla de dos pulsos antes varias veces seguidas) en los escenarios del
+banco.
+
+**Después del refactor (mecánica nueva): empujar o intercambiarse con un
+civil.** Quien corre durante el combate (huye, carga, escolta) y encuentra
+un civil en el camino, por ejemplo en un pasillo, lo puede apartar de un
+empujón o intercambiar lugares con él. Hace falta definir el costo (un pulso,
+ruido), quién puede (¿también entre aliados?), qué pasa con el civil y cómo
+se muestra y suena. Por ahora el civil bloquea el paso.
