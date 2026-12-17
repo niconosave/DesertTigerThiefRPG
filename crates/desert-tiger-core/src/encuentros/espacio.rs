@@ -372,6 +372,9 @@ impl Encuentro {
         self.rutas_fisicas(&self.perspectiva_real(), desde)
     }
 
+    /// Rutas físicas desde la ficha `desde`: costo (pulsos) y primer paso a
+    /// cada casilla alcanzable. Búsqueda sobre el grafo de pasos con tablas
+    /// por casilla; quién bloquea se decide una vez, antes de buscar.
     pub(super) fn rutas_fisicas(
         &self,
         vista: &Perspectiva,
@@ -382,36 +385,67 @@ impl Encuentro {
         use std::collections::BinaryHeap;
         let ficha = &vista.fichas()[desde];
         let origen = ficha.posicion;
-        let mut rutas = BTreeMap::from([(origen, (0, origen))]);
-        let mut cola = BinaryHeap::from([Reverse((0, origen))]);
+        let dims = Terreno::dimensiones(vista);
+        // No se pasa por donde hay un rival en pie, ni por donde hay un
+        // aliado trabado con un enemigo.
+        let fichas = vista.fichas();
+        let bloqueadas: BTreeSet<Posicion> = fichas
+            .iter()
+            .filter(|f| {
+                f.id != ficha.id
+                    && f.puede_actuar()
+                    && (f.aliado != ficha.aliado
+                        || fichas.iter().any(|enemigo| {
+                            enemigo.puede_actuar()
+                                && enemigo.aliado != f.aliado
+                                && vista.contacto(f.posicion, enemigo.posicion)
+                        }))
+            })
+            .map(|f| f.posicion)
+            .collect();
+        let Some(c0) = dims.casilla(origen) else {
+            return BTreeMap::new();
+        };
+        let total = dims.total();
+        let mut costo = vec![u32::MAX; total];
+        let mut primero: Vec<Option<Posicion>> = vec![None; total];
+        let mut alcanzadas = vec![c0.indice()];
+        costo[c0.indice()] = 0;
+        primero[c0.indice()] = Some(origen);
+        let mut cola = BinaryHeap::from([Reverse((0u32, origen))]);
         while let Some(Reverse((coste, a))) = cola.pop() {
-            if rutas[&a].0 != coste {
+            let ia = dims.casilla(a).map_or(usize::MAX, |c| c.indice());
+            if costo[ia] != coste {
                 continue;
             }
-            for b in vista.vecinos(a) {
-                if vista.fichas().iter().any(|f| {
-                    f.id != ficha.id
-                        && f.puede_actuar()
-                        && f.posicion == b
-                        && (f.aliado != ficha.aliado
-                            || vista.fichas().iter().any(|enemigo| {
-                                enemigo.puede_actuar()
-                                    && enemigo.aliado != f.aliado
-                                    && vista.contacto(f.posicion, enemigo.posicion)
-                            }))
-                }) {
+            for &(b, n) in vista.pasos(a).iter() {
+                if bloqueadas.contains(&b) {
                     continue;
                 }
-                let nuevo = coste + u32::from(terreno::clase_paso(vista, b).pulsos());
-                if rutas.get(&b).is_some_and(|&(previo, _)| previo <= nuevo) {
+                let Some(ib) = dims.casilla(b).map(|c| c.indice()) else {
+                    continue;
+                };
+                let nuevo = coste + u32::from(n);
+                if costo[ib] <= nuevo {
                     continue;
                 }
-                let primero = if a == origen { b } else { rutas[&a].1 };
-                rutas.insert(b, (nuevo, primero));
+                if costo[ib] == u32::MAX {
+                    alcanzadas.push(ib);
+                }
+                costo[ib] = nuevo;
+                primero[ib] = if a == origen { Some(b) } else { primero[ia] };
                 cola.push(Reverse((nuevo, b)));
             }
         }
-        rutas
+        alcanzadas
+            .into_iter()
+            .filter_map(|i| {
+                Some((
+                    dims.posicion(mundo::Casilla(i as u32)),
+                    (costo[i], primero[i]?),
+                ))
+            })
+            .collect()
     }
 }
 
