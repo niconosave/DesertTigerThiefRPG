@@ -2,12 +2,11 @@
 mod adornos;
 mod amenaza;
 pub use adornos::{Adorno, Porte};
-mod combate;
-mod comportamientos;
 mod conocimiento;
+mod direccion;
+use direccion::{combate, comportamientos, lectura, planes, postura, seguimiento, temple};
 mod diagnostico;
 pub use diagnostico::DiagRival;
-mod lectura;
 mod memoria_vigilancia;
 use lectura::LecturaRivales;
 pub use lectura::{Lectura, Observado};
@@ -31,13 +30,9 @@ pub use generacion::{
 pub(crate) use generacion::{MapaPrueba, RecetaDePrueba};
 mod notas;
 mod peligro;
-mod planes;
-mod postura;
 mod puertas;
 pub use puertas::{RechazoPuerta, ResultadoPuerta};
 mod resultado;
-mod seguimiento;
-mod temple;
 mod traza;
 mod ubicacion;
 mod vigilancia;

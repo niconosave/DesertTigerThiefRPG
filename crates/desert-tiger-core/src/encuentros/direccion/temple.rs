@@ -13,7 +13,7 @@ pub struct EstadoTemple {
     pub quebrado: bool,
 }
 
-pub(super) const UMBRAL_BASE: i16 = 17;
+pub(in crate::encuentros) const UMBRAL_BASE: i16 = 17;
 
 /// Hecho que obliga a chequear, con quiénes chequean primero.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -48,7 +48,7 @@ impl Encuentro {
             .filter(move |f| f.aliado == aliado && f.pelea())
     }
     /// Umbral de temple de una ficha; el chequeo se supera con `d20 ≤ umbral`.
-    pub(super) fn umbral_temple(&self, f: &Ficha) -> i16 {
+    pub(in crate::encuentros) fn umbral_temple(&self, f: &Ficha) -> i16 {
         let mut umbral = UMBRAL_BASE;
         if f.golpes >= 1 {
             umbral -= 2;
@@ -183,7 +183,7 @@ impl Encuentro {
     }
     /// Recorre los hechos graves del pulso: cada uno es una cadena de
     /// chequeos que puede quebrar al bando.
-    pub(super) fn procesar_temple(
+    pub(in crate::encuentros) fn procesar_temple(
         &mut self,
         antes: &[Ficha],
         azar: &mut dyn FuenteAzar,
@@ -246,7 +246,7 @@ impl Encuentro {
     }
 }
 
-pub(super) fn desenlace_malo(d: DesenlaceComportamiento) -> bool {
+pub(in crate::encuentros) fn desenlace_malo(d: DesenlaceComportamiento) -> bool {
     matches!(
         d,
         DesenlaceComportamiento::LineaRota

@@ -21,7 +21,7 @@ mod sigilo;
 mod vigilar;
 
 /// Paso a otro plan que decide la lógica del plan vigente.
-pub(super) struct Cambio {
+pub(in crate::encuentros) struct Cambio {
     pub hacia: TipoPlan,
     pub motivo: MotivoCambioPlan,
     /// Si el cambio se le ofrece antes al jugador: la situación y las
@@ -33,7 +33,7 @@ pub(super) struct Cambio {
 }
 
 impl PlanLocal {
-    pub(super) fn inicial(
+    pub(in crate::encuentros) fn inicial(
         id: IdPlan,
         tipo: TipoPlan,
         proposito: PropositoPlan,
@@ -81,7 +81,7 @@ impl Encuentro {
         self.direcciones.get(&ficha)
     }
 
-    pub(super) fn consumir_transicion(&mut self) -> Result<(), ErrorEncuentro> {
+    pub(in crate::encuentros) fn consumir_transicion(&mut self) -> Result<(), ErrorEncuentro> {
         if self.transiciones_direccion >= self.limite_direccion {
             return Err(ErrorEncuentro::PresupuestoDireccionAgotado);
         }
@@ -98,7 +98,10 @@ impl Encuentro {
         Ok(id)
     }
     /// Instancia vigente del plan, de cualquier tipo.
-    pub(super) fn instancia_vigente(&self, plan: IdPlan) -> Option<&ComportamientoActivo> {
+    pub(in crate::encuentros) fn instancia_vigente(
+        &self,
+        plan: IdPlan,
+    ) -> Option<&ComportamientoActivo> {
         self.comportamientos
             .values()
             .filter(|b| {
@@ -113,7 +116,7 @@ impl Encuentro {
             .max_by_key(|b| b.id)
     }
     /// Conserva la instancia vigente del mismo tipo o crea una nueva.
-    pub(super) fn instancia_para(
+    pub(in crate::encuentros) fn instancia_para(
         &mut self,
         plan: IdPlan,
         tipo: TipoComportamiento,
@@ -147,7 +150,7 @@ impl Encuentro {
         });
         Ok(id)
     }
-    pub(super) fn coordinar_planes(&mut self) -> Result<(), ErrorEncuentro> {
+    pub(in crate::encuentros) fn coordinar_planes(&mut self) -> Result<(), ErrorEncuentro> {
         let _perfil = crate::perfil::medir("fase coordinar_planes");
         self.actualizar_alerta();
         self.revisar_planes(false)?;
@@ -261,7 +264,7 @@ impl Encuentro {
         })
     }
     /// Paso a otro plan que decide la lógica del plan, si corresponde.
-    pub(super) fn cambio_de_plan(&self, plan: &PlanLocal) -> Option<Cambio> {
+    pub(in crate::encuentros) fn cambio_de_plan(&self, plan: &PlanLocal) -> Option<Cambio> {
         match plan.tipo {
             TipoPlan::Infiltrarse => self.cambio_infiltrarse(plan),
             TipoPlan::Emboscar => self.cambio_emboscar(plan),
@@ -274,7 +277,10 @@ impl Encuentro {
         }
     }
     /// Decisión que el plan le ofrece al jugador sin cambiar de plan.
-    pub(super) fn oportunidad_de_plan(&self, plan: &PlanLocal) -> Option<(Situacion, Vec<Opcion>)> {
+    pub(in crate::encuentros) fn oportunidad_de_plan(
+        &self,
+        plan: &PlanLocal,
+    ) -> Option<(Situacion, Vec<Opcion>)> {
         match plan.tipo {
             TipoPlan::Asaltar => self.oportunidad_asaltar(),
             TipoPlan::Salir => self.oportunidad_salir(plan),
@@ -283,7 +289,7 @@ impl Encuentro {
     }
     /// Comportamiento genérico del plan, con la asignación de portadores:
     /// explorar, actuar sobre el objetivo, combatir o evacuar.
-    pub(super) fn decidir_generico(
+    pub(in crate::encuentros) fn decidir_generico(
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
@@ -344,7 +350,7 @@ impl Encuentro {
             inicio: None,
         }
     }
-    pub(super) fn actualizar_bloqueos_direccion(&mut self) {
+    pub(in crate::encuentros) fn actualizar_bloqueos_direccion(&mut self) {
         for plan in self
             .planes
             .iter_mut()
@@ -361,7 +367,7 @@ impl Encuentro {
             }
         }
     }
-    pub(super) fn grupo_sin_direccion_practicable(&self) -> bool {
+    pub(in crate::encuentros) fn grupo_sin_direccion_practicable(&self) -> bool {
         let ds: Vec<_> = self
             .fichas
             .iter()

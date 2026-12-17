@@ -544,7 +544,7 @@ facciones, aunque esta etapa no las implementa.
 Cada sub-paso termina con huellas idénticas a la referencia del cierre de la
 etapa 5, con `medicion_pulsos` y con un commit.
 
-7. [ ] 6.2a: los archivos se mueven a `direccion/` sin cambiar firmas ni
+7. [x] 6.2a: los archivos se mueven a `direccion/` sin cambiar firmas ni
        lógica.
 8. [ ] 6.2b: el estado se agrupa en `Direccion`, campo de `Encuentro`, según
        la tabla de «Dónde vive el estado».

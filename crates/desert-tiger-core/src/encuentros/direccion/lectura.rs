@@ -15,7 +15,7 @@ const MEMORIA_VISTAS: usize = 8;
 /// Pulsos sin verlo para que la lectura pase a desconocida.
 const OLVIDO: u64 = 4;
 /// Ventana, en pulsos, para juzgar hacia dónde va.
-pub(super) const VENTANA: u64 = 6;
+pub(in crate::encuentros) const VENTANA: u64 = 6;
 /// Eficiencia mínima (avance por el camino / pulsos) para afirmar que viene
 /// o que huye.
 const EFICIENCIA: f32 = 0.34;
@@ -28,9 +28,9 @@ const QUIETO: u64 = 3;
 /// actualiza al cierre del pulso con lo que el grupo percibe; los planes la
 /// consultan como un hecho, y cada uno decide qué hacer con ella.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub(super) struct LecturaRivales {
+pub(in crate::encuentros) struct LecturaRivales {
     /// Lo que el grupo recuerda de cada rival.
-    pub(super) observados: BTreeMap<IdFicha, Observado>,
+    pub(in crate::encuentros) observados: BTreeMap<IdFicha, Observado>,
     /// Lo que el grupo cree que hace cada rival, con su seguridad.
     lecturas: BTreeMap<IdFicha, (Lectura, u8)>,
     /// El grupo oyó una alarma en este combate.
@@ -38,10 +38,10 @@ pub(super) struct LecturaRivales {
     /// Último pulso en que el grupo vio caer a un rival.
     caida_rival_vista: Option<u64>,
     /// Último pulso en que el grupo oyó una alarma.
-    pub(super) alarma_pulso: Option<u64>,
+    pub(in crate::encuentros) alarma_pulso: Option<u64>,
     /// Pasos por camino del grupo al rival más cercano que tiene a la
     /// vista o vio hace poco (el que no lee como desconocido).
-    pub(super) cercania: Option<u32>,
+    pub(in crate::encuentros) cercania: Option<u32>,
 }
 
 /// Lo que el grupo recuerda de un rival.
@@ -106,7 +106,7 @@ impl Lectura {
 impl Encuentro {
     /// Al cierre del pulso: anota lo que el grupo ve de cada rival y vuelve a
     /// leerlos.
-    pub(super) fn registrar_observaciones(&mut self) {
+    pub(in crate::encuentros) fn registrar_observaciones(&mut self) {
         let _perfil = crate::perfil::medir("registrar_observaciones");
         let miembros: Vec<&Ficha> = self
             .fichas
@@ -387,7 +387,7 @@ impl Encuentro {
 
 /// Pulsos por el camino desde las casillas más cercanas de `origenes` a cada
 /// casilla, sobre el terreno que conoce el grupo (una puerta cuesta 2).
-pub(super) fn distancias_por_camino(
+pub(in crate::encuentros) fn distancias_por_camino(
     escena: &mundo::perspectiva::Perspectiva<'_>,
     origenes: &[Posicion],
 ) -> BTreeMap<Posicion, u32> {

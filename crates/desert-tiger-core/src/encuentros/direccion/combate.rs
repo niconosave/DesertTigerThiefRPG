@@ -120,7 +120,7 @@ fn lados_opuestos(f: Posicion, a: Posicion, b: Posicion) -> bool {
 /// Pulsos sin que nadie tome la iniciativa para declarar inactividad.
 const PULSOS_INACTIVIDAD: u8 = 4;
 /// Pulsos máximos de aproximación de una carga o un asalto.
-pub(super) const ALCANCE_CARGA: u8 = 8;
+pub(in crate::encuentros) const ALCANCE_CARGA: u8 = 8;
 /// Una carga acomete cuando alguien llega a una casilla de ataque en estos
 /// pulsos: el último tramo se corre.
 const ACOMETIDA: u8 = 2;
@@ -138,20 +138,20 @@ const PELIGRO_CAIDO: u8 = 4;
 const COMBUSTIBLE_ESCOLTA: u8 = u8::MAX;
 
 /// Mapas de peligro calculados a demanda, uno por bando, durante un pulso.
-pub(super) struct Mapas<'a> {
+pub(in crate::encuentros) struct Mapas<'a> {
     enc: &'a Encuentro,
     aliado: OnceCell<MapaPeligro<'a>>,
     rival: OnceCell<MapaPeligro<'a>>,
 }
 impl<'a> Mapas<'a> {
-    pub(super) fn nuevo(enc: &'a Encuentro) -> Self {
+    pub(in crate::encuentros) fn nuevo(enc: &'a Encuentro) -> Self {
         Self {
             enc,
             aliado: OnceCell::new(),
             rival: OnceCell::new(),
         }
     }
-    pub(super) fn de(&self, aliado: bool) -> &MapaPeligro<'a> {
+    pub(in crate::encuentros) fn de(&self, aliado: bool) -> &MapaPeligro<'a> {
         let celda = if aliado { &self.aliado } else { &self.rival };
         celda.get_or_init(|| MapaPeligro::calcular(self.enc, aliado, &BTreeMap::new()))
     }
@@ -171,7 +171,7 @@ struct Propuesta {
 
 /// Datos para iniciar una instancia nueva de combate.
 #[derive(Clone, Debug)]
-pub(super) struct InicioCombate {
+pub(in crate::encuentros) struct InicioCombate {
     pub motivo: MotivoComportamiento,
     pub combustible: u8,
     pub respuesta: bool,
@@ -182,7 +182,7 @@ pub(super) struct InicioCombate {
 #[derive(Clone, Debug)]
 /// Comportamiento que un plan usa en el pulso, con los papeles y, si empieza
 /// un combate, cómo empieza.
-pub(super) struct Decision {
+pub(in crate::encuentros) struct Decision {
     pub tipo: TipoComportamiento,
     pub papeles: BTreeMap<IdFicha, Papel>,
     pub inicio: Option<InicioCombate>,
@@ -201,7 +201,7 @@ impl Encuentro {
         u8::try_from(n).unwrap_or(u8::MAX)
     }
     /// Rivales capaces que algún miembro capaz del bando observa.
-    pub(super) fn rivales_observados(&self, aliado: bool) -> Vec<&Ficha> {
+    pub(in crate::encuentros) fn rivales_observados(&self, aliado: bool) -> Vec<&Ficha> {
         let miembros: Vec<_> = self
             .fichas
             .iter()
@@ -247,7 +247,7 @@ impl Encuentro {
             })
             .max_by_key(|b| b.id)
     }
-    pub(super) fn indice_de(&self, id: IdFicha) -> Option<usize> {
+    pub(in crate::encuentros) fn indice_de(&self, id: IdFicha) -> Option<usize> {
         self.fichas.iter().position(|f| f.id == id)
     }
     fn rivales_en_contacto(&self, f: &Ficha) -> usize {
@@ -267,7 +267,7 @@ impl Encuentro {
             })
             .count()
     }
-    pub(super) fn impulso(&self, atacante: IdFicha) -> bool {
+    pub(in crate::encuentros) fn impulso(&self, atacante: IdFicha) -> bool {
         self.direcciones
             .get(&atacante)
             .is_some_and(|d| matches!(d.papel, Papel::Carga { impulso: true, .. }))
@@ -278,7 +278,7 @@ impl Encuentro {
 
     /// Repertorio de combate, para los planes que combaten (asaltar y
     /// defender). `None` deja la decisión al plan: todavía no hay combate.
-    pub(super) fn decidir_combate(
+    pub(in crate::encuentros) fn decidir_combate(
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
@@ -436,7 +436,7 @@ impl Encuentro {
     }
     /// A quien el bando pone en el lugar más seguro de la línea: lo que el
     /// grupo vino a buscar, si ya es suyo; si no, su líder.
-    pub(super) fn resguardado(&self, aliado: bool) -> Option<IdFicha> {
+    pub(in crate::encuentros) fn resguardado(&self, aliado: bool) -> Option<IdFicha> {
         aliado
             .then(|| self.protegido().map(|(f, _)| f))
             .flatten()
@@ -459,7 +459,7 @@ impl Encuentro {
     }
     /// Lo que el grupo vino a buscar ya es suyo: el cautivo libre o quien
     /// lleva el botín. Es a quien hay que sacar.
-    pub(super) fn protegido(&self) -> Option<(IdFicha, MotivoComportamiento)> {
+    pub(in crate::encuentros) fn protegido(&self) -> Option<(IdFicha, MotivoComportamiento)> {
         let rescatado = self
             .objetivo
             .filter(|_| self.rescate)
@@ -480,7 +480,7 @@ impl Encuentro {
     /// alerta, el grupo lo escolta: el rescatado o el portador del botín (o
     /// quien carga al rescatado, si no puede caminar) va a la salida y los
     /// demás lo rodean. Sin rivales, la salida es la genérica.
-    pub(super) fn decidir_escolta(
+    pub(in crate::encuentros) fn decidir_escolta(
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
@@ -573,7 +573,7 @@ impl Encuentro {
     /// 4. A su lado, va a una casilla junto a donde el protegido estará el
     ///    próximo pulso, del lado de donde vienen los rivales, sin pisar la
     ///    salida.
-    pub(super) fn escoltar(
+    pub(in crate::encuentros) fn escoltar(
         &self,
         i: usize,
         devolver: bool,
@@ -650,7 +650,7 @@ impl Encuentro {
             .collect()
     }
     /// Completa una instancia de combate recién creada y anuncia su inicio.
-    pub(super) fn iniciar_combate(
+    pub(in crate::encuentros) fn iniciar_combate(
         &mut self,
         id: IdComportamiento,
         plan: &PlanLocal,
@@ -920,7 +920,7 @@ impl Encuentro {
     /// Si la ficha está trabada: capaz y con un rival encima que ya pelea.
     /// Soltarse de él le costaría su reacción; de un guardia desprevenido,
     /// no.
-    pub(super) fn trabado(&self, id: IdFicha) -> bool {
+    pub(in crate::encuentros) fn trabado(&self, id: IdFicha) -> bool {
         self.ficha(id).is_some_and(|f| {
             f.pelea()
                 && self.fichas.iter().any(|r| {
@@ -968,7 +968,7 @@ impl Encuentro {
     /// antes, descontando cada ventaja sobre el rival de al lado (herido, o
     /// trabado con uno de los nuestros: sumarse lo deja en inferioridad y
     /// cubre al compañero) y sumando cada rival de más que la tiene encima.
-    pub(super) fn casilla_de_pelea(
+    pub(in crate::encuentros) fn casilla_de_pelea(
         &self,
         evaluador: &Evaluador,
         id: IdFicha,
@@ -1443,7 +1443,7 @@ impl Encuentro {
     ///    línea no entra adelante, se corta y sigue en columna.
     /// 3. **Acometida.** Cuando alguien llega a una casilla de ataque en
     ///    `ACOMETIDA` pulsos, cada uno elige la suya y entra con impulso.
-    pub(super) fn conducir_carga(&mut self, aliado: bool) {
+    pub(in crate::encuentros) fn conducir_carga(&mut self, aliado: bool) {
         let Some(b) = self
             .combate_vigente(aliado)
             .filter(|b| b.tipo == TipoComportamiento::Cargar)
@@ -1528,7 +1528,7 @@ impl Encuentro {
 
     // Ejecución por papel.
 
-    pub(super) fn proponer_combate(
+    pub(in crate::encuentros) fn proponer_combate(
         &self,
         i: usize,
         papel: Papel,
@@ -1645,7 +1645,7 @@ impl Encuentro {
 
     // Registro: fases, combustible y desenlaces al final del pulso.
 
-    pub(super) fn registrar_combate(&mut self, antes: &[Ficha]) {
+    pub(in crate::encuentros) fn registrar_combate(&mut self, antes: &[Ficha]) {
         self.anotar_amenaza(antes);
         for (a, f) in antes.iter().zip(&self.fichas) {
             if a.golpes < 2 && f.golpes >= 2 && !f.cautivo {
@@ -1961,7 +1961,7 @@ impl Encuentro {
 
     /// Comportamiento de combate vigente del bando (`true`: el grupo).
     /// Si algún miembro capaz del grupo está en contacto con un rival capaz.
-    pub(super) fn grupo_en_contacto(&self) -> bool {
+    pub(in crate::encuentros) fn grupo_en_contacto(&self) -> bool {
         self.fichas
             .iter()
             .any(|f| f.aliado && f.pelea() && self.rivales_en_contacto(f) > 0)
@@ -1970,7 +1970,7 @@ impl Encuentro {
     /// (ver `medir_asaltar`): el grupo conoce a algún rival, no se le acercó
     /// y no lee a nadie viniendo. No importa si el rival está en alerta: lo
     /// que cuenta es lo que ve el grupo. Le toca decidir al jugador.
-    pub(super) fn inactividad(&self) -> bool {
+    pub(in crate::encuentros) fn inactividad(&self) -> bool {
         self.desenlace.is_none()
             && self.plan_activo(true).is_some_and(|p| {
                 p.tipo == TipoPlan::Asaltar && p.avance.quietos >= u16::from(PULSOS_INACTIVIDAD)
@@ -1994,7 +1994,7 @@ impl Encuentro {
     /// Si no queda ningún defensor capaz en el tablero y el objetivo huyó o se lo
     /// llevaron, el
     /// grupo se retira y el resultado marca la dispersión del rival.
-    pub(super) fn comprobar_dispersion(&mut self) {
+    pub(in crate::encuentros) fn comprobar_dispersion(&mut self) {
         if self.rival_disperso || self.retirandose() {
             return;
         }
@@ -2012,7 +2012,7 @@ impl Encuentro {
 }
 
 #[cfg(test)]
-pub(super) mod pruebas {
+pub(in crate::encuentros) mod pruebas {
     use super::*;
     use crate::{
         ActorInicial, Caracteristica, DatosInicialesMundo, Fecha, IdLugar, IdMapa, LugarInicial,

@@ -17,13 +17,13 @@ use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 mod formacion;
-pub(super) use formacion::Formacion;
+pub(in crate::encuentros) use formacion::Formacion;
 
 /// Horizonte, en pulsos, de las llegadas rivales que se calculan para el
 /// intercambio.
-pub(super) const HORIZONTE_EXPOSICION: u8 = 24;
+pub(in crate::encuentros) const HORIZONTE_EXPOSICION: u8 = 24;
 /// Un bando entra en alerta si un enemigo puede atacarlo dentro de este plazo.
-pub(super) const HORIZONTE_ALERTA: u8 = 12;
+pub(in crate::encuentros) const HORIZONTE_ALERTA: u8 = 12;
 /// Ventana del choque: los golpes que llegan dentro de estos pulsos desde el
 /// primer choque del bando cuentan como un mismo choque.
 const VENTANA_SIMULTANEA: u8 = 4;
@@ -73,7 +73,7 @@ const LLEGADA_PAREJA: usize = 1;
 
 /// Ruta planificada para el pulso: hacia dónde va un actor y por dónde.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct Movimiento {
+pub(in crate::encuentros) struct Movimiento {
     /// Casilla de partida al planificar.
     pub desde: Posicion,
     pub destino: Posicion,
@@ -108,7 +108,7 @@ const SIN_NODO: Nodo = Nodo {
 };
 /// Distancia máxima, en pulsos, de las casillas que se consideran para una
 /// disposición.
-pub(super) const ALCANCE_DISPOSICION: u8 = 7;
+pub(in crate::encuentros) const ALCANCE_DISPOSICION: u8 = 7;
 /// Peso del acercamiento frente al intercambio del defensor en guardia.
 const AVANCE_DEFENSOR: u32 = 2;
 /// Cuánto puede adelantarse un atacante al más rezagado del frente.
@@ -118,7 +118,7 @@ const SIN_LLEGADA: u8 = u8::MAX;
 
 /// Posición de cada casilla en `Evaluador::posiciones`, en una tabla densa
 /// por casilla: se consulta como el `BTreeMap` que reemplaza.
-pub(super) struct IndicePosiciones {
+pub(in crate::encuentros) struct IndicePosiciones {
     dims: super::mundo::Dimensiones,
     tabla: Vec<usize>,
 }
@@ -135,7 +135,7 @@ impl IndicePosiciones {
     }
 
     #[inline]
-    pub(super) fn get(&self, p: &Posicion) -> Option<&usize> {
+    pub(in crate::encuentros) fn get(&self, p: &Posicion) -> Option<&usize> {
         let i = self.tabla.get(self.dims.casilla(*p)?.indice())?;
         (*i != usize::MAX).then_some(i)
     }
@@ -150,7 +150,7 @@ impl std::ops::Index<&Posicion> for IndicePosiciones {
 
 /// Grafo de casillas transitables del bando y sus actores, para evaluar
 /// muchas disposiciones sin clonar el encuentro.
-pub(super) struct Evaluador {
+pub(in crate::encuentros) struct Evaluador {
     /// Lo que depende solo del lugar conocido: se guarda en la pizarra por
     /// grafo y se comparte entre evaluadores.
     base: std::sync::Arc<EsqueletoEvaluador>,
@@ -236,7 +236,7 @@ impl EsqueletoEvaluador {
 }
 
 impl Evaluador {
-    pub(super) fn nuevo(enc: &Encuentro, aliado: bool) -> Self {
+    pub(in crate::encuentros) fn nuevo(enc: &Encuentro, aliado: bool) -> Self {
         let _perfil = crate::perfil::medir("Evaluador::nuevo");
         let propios: Vec<&Ficha> = enc
             .fichas
@@ -311,7 +311,7 @@ impl Evaluador {
         }
     }
 
-    pub(super) fn hay_rivales(&self) -> bool {
+    pub(in crate::encuentros) fn hay_rivales(&self) -> bool {
         !self.fuentes.is_empty()
     }
 
@@ -385,7 +385,7 @@ impl Evaluador {
     ///
     /// Uno adelantado que hace de pantalla recibe a varios y devuelve uno; en
     /// línea, cada atacante queda tocando a más de los nuestros.
-    pub(super) fn intercambio(&self, disposicion: &[(IdFicha, Posicion)]) -> i64 {
+    pub(in crate::encuentros) fn intercambio(&self, disposicion: &[(IdFicha, Posicion)]) -> i64 {
         let llegadas = self.llegadas_rivales(disposicion, HORIZONTE_EXPOSICION);
         let nuestros: Vec<(IdFicha, usize, bool)> = disposicion
             .iter()
@@ -476,7 +476,7 @@ impl Evaluador {
     }
 
     /// Menor llegada de un enemigo a atacar a algún actor propio, y quién.
-    pub(super) fn amenaza_mas_cercana(&self) -> Option<(u8, IdFicha, IdFicha)> {
+    pub(in crate::encuentros) fn amenaza_mas_cercana(&self) -> Option<(u8, IdFicha, IdFicha)> {
         let disposicion = self.actual();
         let llegadas = self.llegadas_rivales(&[], HORIZONTE_ALERTA);
         let mut mejor = None;
@@ -536,7 +536,7 @@ impl Evaluador {
     /// entre las casillas que progresan; nadie se adelanta más de
     /// `TOLERANCIA_FRENTE` al más rezagado que puede avanzar, así que el frente
     /// sale de avanzar parejo. El defensor combina no exponerse con acercarse.
-    pub(super) fn pasos_en_guardia(
+    pub(in crate::encuentros) fn pasos_en_guardia(
         &self,
         actores: &[IdFicha],
         atacante: bool,
@@ -626,7 +626,7 @@ impl Evaluador {
 
     /// Cuándo puede un rival estar en contacto con cada casilla, frente a la
     /// disposición actual del bando.
-    pub(super) fn amenaza(&self) -> Vec<u8> {
+    pub(in crate::encuentros) fn amenaza(&self) -> Vec<u8> {
         let llegadas = self.llegadas_rivales(&self.actual(), SIN_LLEGADA - 1);
         (0..self.base.posiciones.len())
             .map(|c| {
@@ -753,7 +753,7 @@ impl Evaluador {
 
     /// Casillas libres en contacto con algún enemigo, con el enemigo. Una
     /// casilla ocupada por un aliado no está libre.
-    pub(super) fn casillas_de_ataque(&self) -> Vec<(Posicion, IdFicha)> {
+    pub(in crate::encuentros) fn casillas_de_ataque(&self) -> Vec<(Posicion, IdFicha)> {
         let rivales: BTreeSet<usize> = self.fuentes.iter().map(|(_, s)| *s).collect();
         let mut v = vec![];
         for (id, s) in &self.fuentes {
@@ -809,7 +809,7 @@ impl Evaluador {
 
     /// Movimiento de `ficha` hacia el más barato de los `destinos`, por la
     /// ruta de menor riesgo.
-    pub(super) fn movimiento(
+    pub(in crate::encuentros) fn movimiento(
         &self,
         ficha: IdFicha,
         destinos: &[Posicion],
@@ -890,7 +890,10 @@ impl Evaluador {
     }
 
     /// Pasos que tarda `ficha` en llegar a cada casilla, sin cruzar enemigos.
-    pub(super) fn llegadas_de(&self, ficha: IdFicha) -> std::rc::Rc<BTreeMap<Posicion, u8>> {
+    pub(in crate::encuentros) fn llegadas_de(
+        &self,
+        ficha: IdFicha,
+    ) -> std::rc::Rc<BTreeMap<Posicion, u8>> {
         if let Some(l) = self.llegadas.borrow().get(&ficha) {
             return std::rc::Rc::clone(l);
         }
@@ -921,7 +924,7 @@ impl Encuentro {
     }
     /// Un bando entra en alerta cuando un enemigo conocido puede atacar a uno
     /// de los suyos dentro del horizonte de alerta. La alerta no se pierde.
-    pub(super) fn actualizar_alerta(&mut self) {
+    pub(in crate::encuentros) fn actualizar_alerta(&mut self) {
         let _perfil = crate::perfil::medir("actualizar_alerta");
         for aliado in [true, false] {
             // En silencio nadie busca pelea: los guardias, hasta la alarma; el
@@ -947,7 +950,7 @@ impl Encuentro {
     }
     /// Si ningún rival capaz está en contacto con `q`: desde ahí se puede
     /// actuar y volver a moverse sin provocar reacciones.
-    pub(super) fn sin_rivales_encima(&self, q: Posicion, aliado: bool) -> bool {
+    pub(in crate::encuentros) fn sin_rivales_encima(&self, q: Posicion, aliado: bool) -> bool {
         !self
             .fichas
             .iter()
@@ -975,7 +978,7 @@ impl Encuentro {
     /// - Quien tiene un destino en un comportamiento de combate (línea,
     ///   cobertura, casilla de ataque, caído a recoger) recibe la ruta de
     ///   menor riesgo hasta él. Las casillas de ataque no se repiten.
-    pub(super) fn planificar_movimientos(&mut self) {
+    pub(in crate::encuentros) fn planificar_movimientos(&mut self) {
         let _perfil = crate::perfil::medir("planificar_movimientos");
         self.movimientos.clear();
         for aliado in [true, false] {

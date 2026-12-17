@@ -62,7 +62,7 @@ pub struct Frente {
 }
 
 impl ComportamientoActivo {
-    pub(super) fn nuevo(
+    pub(in crate::encuentros) fn nuevo(
         id: IdComportamiento,
         plan: IdPlan,
         tipo: TipoComportamiento,
@@ -143,7 +143,7 @@ impl Encuentro {
         &self.historial_direccion
     }
 
-    pub(super) fn cambiar_comportamiento(
+    pub(in crate::encuentros) fn cambiar_comportamiento(
         &mut self,
         id: IdComportamiento,
         nuevo: EstadoComportamiento,
@@ -170,7 +170,7 @@ impl Encuentro {
             },
         });
     }
-    pub(super) fn registrar_direccion(&mut self, pulso_resuelto: bool) {
+    pub(in crate::encuentros) fn registrar_direccion(&mut self, pulso_resuelto: bool) {
         for p in &self.planes {
             let fase = if matches!(p.estado, EstadoPlan::Cumplido | EstadoPlan::Cancelado) {
                 FasePlan::Terminado

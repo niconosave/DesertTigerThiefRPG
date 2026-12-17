@@ -112,7 +112,7 @@ pub enum ClaseAccion {
     Esperar,
 }
 impl ClaseAccion {
-    pub(super) fn de(intento: &Intento) -> Self {
+    pub(in crate::encuentros) fn de(intento: &Intento) -> Self {
         match intento {
             Intento::Mover(_) => Self::Moverse,
             Intento::Atacar(_) => Self::Atacar,
@@ -127,7 +127,7 @@ impl ClaseAccion {
 
 impl Encuentro {
     /// La misión del grupo ya está resuelta o perdida y corresponde salir.
-    pub(super) fn condicion_salida(&self) -> bool {
+    pub(in crate::encuentros) fn condicion_salida(&self) -> bool {
         self.objetivo_muerto()
             || self
                 .botin
@@ -141,7 +141,7 @@ impl Encuentro {
     /// Si el grupo sabe dónde está lo que vino a buscar. Lo que no se mueve
     /// (el botín, un cautivo) se sabe desde que se descubrió su lugar; a
     /// quien se mueve, solo mientras se lo ve.
-    pub(super) fn objetivo_conocido(&self) -> bool {
+    pub(in crate::encuentros) fn objetivo_conocido(&self) -> bool {
         self.botin
             .as_ref()
             .is_some_and(|b| self.terreno_descubierto(b.posicion))
@@ -155,7 +155,7 @@ impl Encuentro {
             })
     }
     /// Comportamiento genérico que corresponde al plan en este momento.
-    pub(super) fn tipo_generico(&self, plan: &PlanLocal) -> TipoComportamiento {
+    pub(in crate::encuentros) fn tipo_generico(&self, plan: &PlanLocal) -> TipoComportamiento {
         if plan.tipo.evacua() {
             TipoComportamiento::Evacuar
         } else if plan.tipo == TipoPlan::Vigilar {
@@ -176,7 +176,7 @@ impl Encuentro {
         }
     }
     /// Papel genérico de una ficha en el plan, sin la asignación de portadores.
-    pub(super) fn papel_generico(&self, plan: &PlanLocal, f: &Ficha) -> Papel {
+    pub(in crate::encuentros) fn papel_generico(&self, plan: &PlanLocal, f: &Ficha) -> Papel {
         // Un presente hace sus tareas hasta que se entera; entonces huye.
         if f.presente {
             return if self.enterado(f.id) || self.vigia(f.id).is_none() {
@@ -203,14 +203,14 @@ impl Encuentro {
         }
     }
     /// Plan activo de mayor prioridad que incluye a la ficha.
-    pub(super) fn plan_vigente(&self, f: &Ficha) -> Option<&PlanLocal> {
+    pub(in crate::encuentros) fn plan_vigente(&self, f: &Ficha) -> Option<&PlanLocal> {
         self.planes
             .iter()
             .filter(|p| p.estado == EstadoPlan::Activo && p.participantes.contains(&f.id))
             .min_by_key(|p| (std::cmp::Reverse(p.prioridad), p.id))
     }
     /// Papel asignado este pulso, o derivado del plan vigente si no hubo decisión.
-    pub(super) fn papel_de(&self, i: usize) -> Option<(IdPlan, Papel)> {
+    pub(in crate::encuentros) fn papel_de(&self, i: usize) -> Option<(IdPlan, Papel)> {
         let f = &self.fichas[i];
         let plan = self.plan_vigente(f)?;
         Some(match self.direccion(f.id) {
@@ -220,10 +220,10 @@ impl Encuentro {
     }
 
     #[cfg(test)]
-    pub(super) fn intento_de(&self, i: usize) -> Intento {
+    pub(in crate::encuentros) fn intento_de(&self, i: usize) -> Intento {
         self.elegir_con(i, &Mapas::nuevo(self))
     }
-    pub(super) fn elegir_con(&self, i: usize, mapas: &Mapas) -> Intento {
+    pub(in crate::encuentros) fn elegir_con(&self, i: usize, mapas: &Mapas) -> Intento {
         let _perfil = crate::perfil::medir("fase elegir_con");
         let f = &self.fichas[i];
         if !f.puede_actuar() {
@@ -336,12 +336,12 @@ impl Encuentro {
         }
     }
     /// Si la ficha lleva a alguien a cuestas.
-    pub(super) fn cargando(&self, id: IdFicha) -> bool {
+    pub(in crate::encuentros) fn cargando(&self, id: IdFicha) -> bool {
         self.fichas.iter().any(|c| c.transportado_por == Some(id))
     }
     /// Ataca al primer rival capaz en contacto, si existe. Quien carga a
     /// alguien no puede atacar, y quien todavía no pelea no busca pelea.
-    pub(super) fn atacar_en_contacto(&self, i: usize) -> Option<Intento> {
+    pub(in crate::encuentros) fn atacar_en_contacto(&self, i: usize) -> Option<Intento> {
         let f = &self.fichas[i];
         if self.cargando(f.id) || !f.pelea() || !self.peleando(f) {
             return None;
@@ -351,7 +351,7 @@ impl Encuentro {
                 .then_some(Intento::Atacar(j))
         })
     }
-    pub(super) fn comportamiento_evacuar(
+    pub(in crate::encuentros) fn comportamiento_evacuar(
         &self,
         i: usize,
         siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
@@ -403,7 +403,7 @@ impl Encuentro {
             .and_then(|p| siguiente(p, false))
             .map(Intento::Mover)
     }
-    pub(super) fn frontera_exploracion(&self, i: usize) -> Option<Posicion> {
+    pub(in crate::encuentros) fn frontera_exploracion(&self, i: usize) -> Option<Posicion> {
         let f = &self.fichas[i];
         let rutas = self.mapa_rutas(i);
         // Mantener el destino del comportamiento hasta alcanzarlo o perder su ruta.
@@ -447,7 +447,7 @@ impl Encuentro {
     /// conexión entre un espacio descubierto y otro que no, las del espacio
     /// nuevo con suelo en su recorrido o vecinas a él. En una escalera, el
     /// espacio nuevo puede estar en cualquier punta.
-    pub(super) fn frontera(&self) -> Vec<(IdConexion, Posicion)> {
+    pub(in crate::encuentros) fn frontera(&self) -> Vec<(IdConexion, Posicion)> {
         self.contexto
             .conexiones
             .iter()
@@ -496,7 +496,7 @@ impl Encuentro {
             .map(Intento::Mover)
             .unwrap_or(Intento::Esperar)
     }
-    pub(super) fn comportamiento_combatir(
+    pub(in crate::encuentros) fn comportamiento_combatir(
         &self,
         i: usize,
         siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
@@ -567,7 +567,7 @@ impl Encuentro {
         }
     }
     /// Registra en cada comportamiento lo que propusieron sus participantes.
-    pub(super) fn registrar_propuestas(
+    pub(in crate::encuentros) fn registrar_propuestas(
         &mut self,
         intentos: &[Intento],
     ) -> Result<(), ErrorEncuentro> {
