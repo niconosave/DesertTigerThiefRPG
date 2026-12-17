@@ -771,3 +771,30 @@ Pendientes para la etapa 6 (o cuando aparezcan jugando):
 5. **Banco fuera de tolerancia contra la etapa 4:** la referencia se
    regrabó con cada arreglo; el punto 16 de la 5.6 se compara contra la
    referencia actual.
+
+## Propuesta de la 5.4: orden de las familias (pendiente de visto bueno)
+
+Criterio: primero lo que destraba el cierre de la etapa (el presupuesto de
+la 5.6) y después lo que más usa la IA. Como la dirección se rehace en la
+etapa 6, cada familia llega con un consumidor mínimo: el que hoy hace ese
+cálculo por su cuenta, para reemplazarlo, no conductas nuevas.
+
+1. **El tiempo de los guardias** (`CalendarioVigilancia`, `VentanaDePaso`).
+   Es la que más pesa en el presupuesto: hoy el pulso tiene mediana de
+   ~9 ms pero máximos de 120 a 155 ms en el banco, y `prever_vigilancia` es
+   lo más caro del pulso (17 ms en el barrio viejo, medido en la etapa 4).
+   Precalcular cuándo pasa cada ronda saca ese costo del pulso. Consumidor:
+   `prever_vigilancia` y el plazo de espera del sigilo (`plazo_de_espera`).
+2. **Moverse** (`Lugares`, `CampoDistancias`, `Salida`, `RutaDeHuida`).
+   Las búsquedas largas que hoy se hacen en cada pulso (distancias por
+   camino de la lectura, rutas a la salida). Consumidor: la lectura del
+   rival (`distancias_por_camino`) y el camino de Salir. También es la base
+   para el pendiente de las salidas del fuerte.
+3. **El lugar como fortaleza** (`Umbrales`, `PasoAngosto`, `LadoDePaso`).
+   Dónde se defiende un lugar. Hoy lo usan poco Resistir y Juntos; su
+   consumidor real llega con la etapa 6, así que va última y puede quedar
+   mínima.
+
+Antes de la primera familia se mide el pulso con `medicion_pulsos` para
+confirmar que el máximo viene de la vigilancia y no de otra cosa (una
+corrida, sin banco completo).
