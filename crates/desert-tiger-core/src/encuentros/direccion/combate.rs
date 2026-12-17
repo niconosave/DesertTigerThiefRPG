@@ -186,6 +186,23 @@ pub(in crate::encuentros) struct Decision {
     pub tipo: TipoComportamiento,
     pub papeles: BTreeMap<IdFicha, Papel>,
     pub inicio: Option<InicioCombate>,
+    /// Lo que la decisión deja escrito: se aplica en orden después de
+    /// decidir (`aplicar_efectos`). Decidir no modifica el encuentro.
+    pub efectos: Vec<Efecto>,
+}
+
+/// Un cambio que deja una decisión, aplicado por `coordinar_planes`.
+#[derive(Clone, Debug)]
+pub(in crate::encuentros) enum Efecto {
+    Traza(Traza),
+    /// La consigna del plan activo del grupo se cumplió.
+    CumplirConsigna(Consigna),
+    /// El comportamiento ya respondió al del rival.
+    Respondida(IdComportamiento, Option<IdComportamiento>),
+    /// El comportamiento vigente se abandona por otro.
+    Interrumpir(IdComportamiento),
+    /// El lugar al que el plan lleva al grupo (el mirador).
+    Puesto(IdPlan, Option<Posicion>),
 }
 
 impl Encuentro {
@@ -281,20 +298,38 @@ impl Encuentro {
 
     /// Repertorio de combate, para los planes que combaten (asaltar y
     /// defender). `None` deja la decisión al plan: todavía no hay combate.
+    /// Si el bando tiene un combate que decidir: conoce rivales y está en
+    /// alerta. El grupo pelea contra los rivales que conoce (los vio hace
+    /// poco), no solo contra los que ve en este instante: si uno sale un
+    /// momento de la vista, la carga no se deshace.
+    pub(in crate::encuentros) fn hay_combate(&self, aliado: bool) -> bool {
+        self.rivales_conocidos(aliado) && self.en_alerta(aliado)
+    }
+    /// Lo que el pulso consume antes de decidir el combate: la caída
+    /// reciente (que se devuelve) y Resistir, que dura hasta que el rival se
+    /// quiebra (la inactividad también lo termina, al responderla el
+    /// jugador). `None` si no hay combate que decidir.
+    pub(in crate::encuentros) fn preparar_combate(&mut self, plan: &PlanLocal) -> Option<bool> {
+        let aliado = Self::bando_del_plan(plan);
+        if !self.hay_combate(aliado) {
+            return None;
+        }
+        let caida = self.direccion.caida_reciente.remove(&aliado);
+        if aliado && self.temple(false).quebrado {
+            self.cumplir_consigna(Consigna::Resistir);
+        }
+        Some(caida)
+    }
+    /// Repertorio de combate, una vez preparado (`preparar_combate`).
     pub(in crate::encuentros) fn decidir_combate(
-        &mut self,
+        &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-    ) -> Result<Option<Decision>, ErrorEncuentro> {
+        caida: bool,
+    ) -> Result<Decision, ErrorEncuentro> {
         let _perfil = crate::perfil::medir("decidir_combate");
         let aliado = Self::bando_del_plan(plan);
-        // Sin alerta no hay combate que decidir: el bando sigue su plan. El
-        // grupo pelea contra los rivales que conoce (los vio hace poco), no
-        // solo contra los que ve en este instante: si uno sale un momento de
-        // la vista, la carga no se deshace.
-        if !self.rivales_conocidos(aliado) || !self.en_alerta(aliado) {
-            return Ok(None);
-        }
+        let mut efectos = vec![];
         let vigente = self
             .instancia_vigente(plan.id)
             .filter(|b| b.tipo.es_combate())
@@ -304,16 +339,10 @@ impl Encuentro {
             (Some(v), Some((r, inicio))) => v.respondida != Some(r) && inicio >= v.inicio,
             _ => false,
         };
-        let caida = self.direccion.caida_reciente.remove(&aliado);
         // Las órdenes de atacar (cargar, ir por el jefe) se cumplen al
         // lanzarse; mientras tanto, el grupo vuelve a decidir cada pulso. Si
         // ya pelean cuerpo a cuerpo y la orden no puede cumplirse, se da por
         // cumplida después de decidir.
-        // Resistir dura hasta que el rival se quiebra; la inactividad también lo
-        // termina, al responderlo el jugador.
-        if aliado && self.temple(false).quebrado {
-            self.cumplir_consigna(Consigna::Resistir);
-        }
         let orden =
             aliado && (self.consigna(Consigna::Cargar) || self.consigna(Consigna::PorElJefe));
         // Trabados en la pelea, cada pulso se mira si apareció algo mejor:
@@ -324,11 +353,12 @@ impl Encuentro {
         let momento = vigente.is_none() || respuesta_pendiente || caida || orden || peleando;
         if !momento {
             let v = vigente.ok_or("vigente ausente")?;
-            return Ok(Some(Decision {
+            return Ok(Decision {
                 tipo: v.tipo,
                 papeles: self.conservar_papeles(&v, disponibles),
                 inicio: None,
-            }));
+                efectos,
+            });
         }
         let mapa = MapaPeligro::calcular(self, aliado, &BTreeMap::new());
         type Imaginar =
@@ -360,8 +390,8 @@ impl Encuentro {
             )
         });
         if orden && !ordenado && self.grupo_en_contacto() {
-            self.cumplir_consigna(Consigna::Cargar);
-            self.cumplir_consigna(Consigna::PorElJefe);
+            efectos.push(Efecto::CumplirConsigna(Consigna::Cargar));
+            efectos.push(Efecto::CumplirConsigna(Consigna::PorElJefe));
         }
         let momento_texto = if orden {
             "orden de cargar"
@@ -393,39 +423,41 @@ impl Encuentro {
                 }
                 None => !respuesta_pendiente,
             };
-            if respuesta_pendiente && let Some(b) = self.direccion.comportamientos.get_mut(&v.id) {
-                b.respondida = respondida;
+            if respuesta_pendiente {
+                efectos.push(Efecto::Respondida(v.id, respondida));
             }
             if !cambia {
-                self.traza.push(traza(v.tipo, false));
-                return Ok(Some(Decision {
+                efectos.push(Efecto::Traza(traza(v.tipo, false)));
+                return Ok(Decision {
                     tipo: v.tipo,
                     papeles: self.conservar_papeles(v, disponibles),
                     inicio: None,
-                }));
+                    efectos,
+                });
             }
             // El vigente se abandona por otro comportamiento.
-            self.cambiar_comportamiento(v.id, EstadoComportamiento::Interrumpido, None);
+            efectos.push(Efecto::Interrumpir(v.id));
         }
         let Some(propuesta) = elegido else {
-            self.traza.push(traza(TipoComportamiento::Combatir, false));
-            return Ok(Some(Decision {
+            efectos.push(Efecto::Traza(traza(TipoComportamiento::Combatir, false)));
+            return Ok(Decision {
                 tipo: TipoComportamiento::Combatir,
                 papeles: disponibles
                     .iter()
                     .map(|&id| (id, Papel::Combatiente))
                     .collect(),
                 inicio: None,
-            }));
+                efectos,
+            });
         };
         if orden && propuesta.tipo == TipoComportamiento::Cargar {
-            self.cumplir_consigna(Consigna::Cargar);
+            efectos.push(Efecto::CumplirConsigna(Consigna::Cargar));
         }
         if orden && propuesta.tipo == TipoComportamiento::PorElJefe {
-            self.cumplir_consigna(Consigna::PorElJefe);
+            efectos.push(Efecto::CumplirConsigna(Consigna::PorElJefe));
         }
-        self.traza.push(traza(propuesta.tipo, true));
-        Ok(Some(Decision {
+        efectos.push(Efecto::Traza(traza(propuesta.tipo, true)));
+        Ok(Decision {
             tipo: propuesta.tipo,
             papeles: propuesta.papeles,
             inicio: Some(InicioCombate {
@@ -435,7 +467,8 @@ impl Encuentro {
                 respondida,
                 frente: propuesta.frente,
             }),
-        }))
+            efectos,
+        })
     }
     /// A quien el bando pone en el lugar más seguro de la línea: lo que el
     /// grupo vino a buscar, si ya es suyo; si no, su líder.
@@ -484,7 +517,7 @@ impl Encuentro {
     /// quien carga al rescatado, si no puede caminar) va a la salida y los
     /// demás lo rodean. Sin rivales, la salida es la genérica.
     pub(in crate::encuentros) fn decidir_escolta(
-        &mut self,
+        &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
     ) -> Option<Decision> {
@@ -546,16 +579,17 @@ impl Encuentro {
                 tipo: TipoComportamiento::Escoltar,
                 papeles,
                 inicio: None,
+                efectos: vec![],
             });
         }
-        self.traza.push(Traza::Decision {
+        let traza = Traza::Decision {
             aliado,
             momento: "con lo que vinieron a buscar".into(),
             vigente: None,
             evaluados: vec![],
             elegido: TipoComportamiento::Escoltar,
             nuevo: true,
-        });
+        };
         Some(Decision {
             tipo: TipoComportamiento::Escoltar,
             papeles,
@@ -566,6 +600,7 @@ impl Encuentro {
                 respondida: None,
                 frente: None,
             }),
+            efectos: vec![Efecto::Traza(traza)],
         })
     }
     /// Escolta: devuelve el golpe recibido y sigue; nunca se queda peleando.

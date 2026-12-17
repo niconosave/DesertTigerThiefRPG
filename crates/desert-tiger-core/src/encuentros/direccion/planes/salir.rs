@@ -7,7 +7,7 @@ use super::Cambio;
 
 impl Encuentro {
     pub(super) fn decidir_salir(
-        &mut self,
+        &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
         reservados: &mut BTreeSet<IdFicha>,

@@ -17,6 +17,7 @@ impl Encuentro {
                 .map(|&id| (id, self.papel_de_guardia(id, &sin_enterarse)))
                 .collect(),
             inicio: None,
+            efectos: vec![],
         }
     }
     /// Lo que hace cada guardia según lo que sabe.

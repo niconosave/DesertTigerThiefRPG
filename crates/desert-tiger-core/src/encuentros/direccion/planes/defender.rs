@@ -6,13 +6,14 @@ use super::Cambio;
 
 impl Encuentro {
     pub(super) fn decidir_defender(
-        &mut self,
+        &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
         reservados: &mut BTreeSet<IdFicha>,
+        caida: Option<bool>,
     ) -> Result<Decision, ErrorEncuentro> {
-        Ok(match self.decidir_combate(plan, disponibles)? {
-            Some(d) => d,
+        Ok(match caida {
+            Some(caida) => self.decidir_combate(plan, disponibles, caida)?,
             None => self.decidir_generico(plan, disponibles, reservados),
         })
     }

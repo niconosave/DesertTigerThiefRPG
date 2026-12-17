@@ -5,7 +5,7 @@ use super::super::*;
 
 impl Encuentro {
     pub(super) fn decidir_retirada(
-        &mut self,
+        &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
         reservados: &mut BTreeSet<IdFicha>,

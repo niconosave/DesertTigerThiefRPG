@@ -18,6 +18,7 @@ impl Encuentro {
                 tipo: TipoComportamiento::Acechar,
                 papeles: self.arrimarse(disponibles),
                 inicio: None,
+                efectos: vec![],
             };
         }
         self.decidir_generico(plan, disponibles, reservados)

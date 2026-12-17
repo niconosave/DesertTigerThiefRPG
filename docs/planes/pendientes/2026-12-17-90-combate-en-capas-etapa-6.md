@@ -555,8 +555,15 @@ etapa 5, con `medicion_pulsos` y con un commit.
        `decision_evacuacion()`; las pruebas de la app arman planes con
        `planes_mut()`. Huellas idénticas; rendimiento igual o mejor que la
        línea base.
-9. [ ] 6.2c: la vista de solo lectura. Las decisiones dejan de modificar el
+9. [x] 6.2c: la vista de solo lectura. Las decisiones dejan de modificar el
        estado y devuelven lo que antes escribían (traza, mirador, consignas).
+       Hecho: las `decidir_*` toman `&self` (la vista de solo lectura es por
+       ahora el préstamo inmutable; `VistaBando` como tipo se arma en 6.3) y
+       la `Decision` lleva `efectos` (traza, consigna cumplida, respuesta,
+       interrupción, puesto), que `coordinar_planes` aplica en orden. Lo que
+       el pulso consume antes de decidir (caída reciente, Resistir cumplido)
+       queda en `preparar_combate`. Huellas idénticas; rendimiento dentro del
+       ruido de la línea base (medias ±0,4 ms, máximos sin subas).
 
 ### 6.3 Maniobras y planes
 

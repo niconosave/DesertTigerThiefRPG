@@ -11,18 +11,19 @@ const PLAZO_RESISTIR: u16 = 6;
 
 impl Encuentro {
     pub(super) fn decidir_asaltar(
-        &mut self,
+        &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
         reservados: &mut BTreeSet<IdFicha>,
+        caida: Option<bool>,
     ) -> Result<Decision, ErrorEncuentro> {
         // Por el objetivo, no se detienen a combatir: van a buscarlo y solo
         // pelean con quien les quede pegado.
         if plan.tiene(Consigna::AlObjetivo) {
             return Ok(self.decidir_generico(plan, disponibles, reservados));
         }
-        Ok(match self.decidir_combate(plan, disponibles)? {
-            Some(d) => d,
+        Ok(match caida {
+            Some(caida) => self.decidir_combate(plan, disponibles, caida)?,
             None => self.decidir_generico(plan, disponibles, reservados),
         })
     }

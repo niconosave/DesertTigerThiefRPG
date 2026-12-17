@@ -18,7 +18,7 @@
 //! hasta el objetivo cruce lo menos posible lo que vigilan (a su espalda o a
 //! un costado) y que esté más cerca del objetivo. Si el lugar no ofrece nada
 //! mejor, se conforman con menos.
-use super::super::combate::Decision;
+use super::super::combate::{Decision, Efecto};
 use super::super::vigilancia::{ALCANCE_VISTA, COSTO_VISTO, linea};
 use super::super::*;
 use super::Cambio;
@@ -26,7 +26,7 @@ use super::sigilo::RADIO_PUESTO;
 
 impl Encuentro {
     pub(super) fn decidir_emboscar(
-        &mut self,
+        &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
         reservados: &mut BTreeSet<IdFicha>,
@@ -37,38 +37,39 @@ impl Encuentro {
         {
             return self.decidir_generico(plan, disponibles, reservados);
         }
+        let mut efectos = vec![];
         let papeles = if plan.tiene(Consigna::Escabullirse) {
             self.acecho(disponibles)
         } else if plan.tiene(Consigna::Arrimarse) {
             self.arrimarse(disponibles)
         } else {
-            self.ir_al_mirador(plan, disponibles)
+            let (puesto, papeles) = self.ir_al_mirador(plan, disponibles);
+            efectos.push(Efecto::Puesto(plan.id, puesto));
+            papeles
         };
         Decision {
             tipo: TipoComportamiento::Acechar,
             papeles,
             inicio: None,
+            efectos,
         }
     }
 
     /// Cada uno a su lugar junto al mirador. El mirador se conserva mientras
     /// siga a salvo y con lugar para todos.
     fn ir_al_mirador(
-        &mut self,
+        &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-    ) -> BTreeMap<IdFicha, Papel> {
+    ) -> (Option<Posicion>, BTreeMap<IdFicha, Papel>) {
         let vigente = plan
             .puesto
             .filter(|p| self.lugares_en_el_mirador(*p, disponibles).is_some());
         let puesto = vigente.or_else(|| self.mirador(disponibles));
-        if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == plan.id) {
-            p.puesto = puesto;
-        }
         let lugares = puesto
             .and_then(|p| self.lugares_en_el_mirador(p, disponibles))
             .unwrap_or_default();
-        disponibles
+        let papeles = disponibles
             .iter()
             .map(|id| {
                 let papel = lugares
@@ -76,7 +77,8 @@ impl Encuentro {
                     .map_or(Papel::Espera, |q| Papel::Apostado(*q));
                 (*id, papel)
             })
-            .collect()
+            .collect();
+        (puesto, papeles)
     }
 
     /// Escabulléndose: cada uno a una casilla junto al objetivo, por donde

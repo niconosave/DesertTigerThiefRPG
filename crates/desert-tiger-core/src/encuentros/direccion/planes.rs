@@ -5,7 +5,7 @@
 //! comportamiento usa (`decidir_*`), con qué criterio pasa a otro plan
 //! (`cambio_*`) y qué decisión le ofrece al jugador (`oportunidad_*`). Este
 //! módulo solo despacha según el tipo.
-use super::combate::Decision;
+use super::combate::{Decision, Efecto};
 use super::*;
 
 mod asaltar;
@@ -222,7 +222,9 @@ impl Encuentro {
                 tipo,
                 papeles,
                 inicio,
+                efectos,
             } = self.decidir_plan(&plan, &disponibles, &mut reservados)?;
+            self.aplicar_efectos(efectos);
             let comportamiento = self.instancia_para(plan.id, tipo, &disponibles)?;
             if let Some(inicio) = inicio {
                 self.iniciar_combate(comportamiento, &plan, inicio);
@@ -249,23 +251,61 @@ impl Encuentro {
         Ok(())
     }
     /// Comportamiento que el plan usa este pulso, según su tipo.
+    /// Prepara lo que el pulso consume (`preparar_combate`) y decide sin
+    /// modificar el encuentro: lo que la decisión cambia vuelve en sus efectos.
     fn decidir_plan(
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Result<Decision, ErrorEncuentro> {
+        let caida = match plan.tipo {
+            TipoPlan::Asaltar | TipoPlan::Defender => self.preparar_combate(plan),
+            _ => None,
+        };
+        self.decidir_plan_con(plan, disponibles, reservados, caida)
+    }
+    /// Comportamiento que el plan usa este pulso, según su tipo.
+    fn decidir_plan_con(
+        &self,
+        plan: &PlanLocal,
+        disponibles: &[IdFicha],
+        reservados: &mut BTreeSet<IdFicha>,
+        caida: Option<bool>,
+    ) -> Result<Decision, ErrorEncuentro> {
         let _perfil = crate::perfil::medir("decidir_plan");
         Ok(match plan.tipo {
             TipoPlan::Infiltrarse => self.decidir_infiltrarse(plan, disponibles, reservados),
             TipoPlan::Emboscar => self.decidir_emboscar(plan, disponibles, reservados),
-            TipoPlan::Asaltar => self.decidir_asaltar(plan, disponibles, reservados)?,
+            TipoPlan::Asaltar => self.decidir_asaltar(plan, disponibles, reservados, caida)?,
             TipoPlan::Salir => self.decidir_salir(plan, disponibles, reservados),
             TipoPlan::Retirada => self.decidir_retirada(plan, disponibles, reservados),
             TipoPlan::Vigilar => self.decidir_vigilar(disponibles),
-            TipoPlan::Defender => self.decidir_defender(plan, disponibles, reservados)?,
+            TipoPlan::Defender => self.decidir_defender(plan, disponibles, reservados, caida)?,
             TipoPlan::Huir => self.decidir_huir(plan, disponibles),
         })
+    }
+    /// Aplica, en orden, lo que dejó una decisión.
+    fn aplicar_efectos(&mut self, efectos: Vec<Efecto>) {
+        for efecto in efectos {
+            match efecto {
+                Efecto::Traza(t) => self.traza.push(t),
+                Efecto::CumplirConsigna(c) => self.cumplir_consigna(c),
+                Efecto::Respondida(id, r) => {
+                    if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
+                        b.respondida = r;
+                    }
+                }
+                Efecto::Interrumpir(id) => {
+                    self.cambiar_comportamiento(id, EstadoComportamiento::Interrumpido, None)
+                }
+                Efecto::Puesto(id, puesto) => {
+                    if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == id) {
+                        p.puesto = puesto;
+                    }
+                }
+            }
+        }
     }
     /// Paso a otro plan que decide la lógica del plan, si corresponde.
     pub(in crate::encuentros) fn cambio_de_plan(&self, plan: &PlanLocal) -> Option<Cambio> {
@@ -352,6 +392,7 @@ impl Encuentro {
             tipo,
             papeles,
             inicio: None,
+            efectos: vec![],
         }
     }
     pub(in crate::encuentros) fn actualizar_bloqueos_direccion(&mut self) {
