@@ -686,7 +686,8 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
         encuadre: a.encuadre.clone(),
         foco_episodio: super::encuadre::foco_episodio(m),
         comportamientos: super::encuadre::comportamientos_visibles(m),
-        peligro: super::encuadre::peligro(m),
+        // La capa T ya no se muestra (vestigio): no se calcula.
+        peligro: Vec::new(),
         vigiladas: m
             .casillas_vigiladas(|g| g.cono_visible() && m.ficha_observable(g))
             .into_iter()
@@ -2671,8 +2672,6 @@ mod pruebas {
                     (Some(plazo), None) => en_curso = Some((m.pulso, plazo, 1)),
                     (None, e) => esperas.extend(e.take()),
                 }
-                // Lo que la app pide para dibujar; fuera del tiempo del pulso.
-                std::hint::black_box(m.peligro_visible());
                 ultimo = std::time::Instant::now();
             });
             esperas.extend(en_curso);

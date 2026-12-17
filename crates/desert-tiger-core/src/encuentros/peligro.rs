@@ -397,12 +397,6 @@ impl<'a> MapaPeligro<'a> {
     pub(super) fn contactos(&self, p: Posicion) -> mundo::terreno::Vecinos {
         self.escena.contactos(p)
     }
-    /// Casillas observables con su llegada rival mínima y la marca de brecha.
-    pub(super) fn resumen(&self) -> impl Iterator<Item = (Posicion, Option<u8>, bool)> + '_ {
-        self.casillas
-            .iter()
-            .map(|(p, c)| (p, c.rivales.values().copied().min(), c.brecha))
-    }
 }
 
 /// Las casillas del mapa con algo anotado, en una tabla densa. Se recorren
@@ -448,6 +442,7 @@ impl Casillas {
         let i = *self.lugar.get(c)?;
         (i != u32::MAX).then(|| &self.datos[i as usize].1)
     }
+    #[cfg(test)]
     fn iter(&self) -> impl Iterator<Item = (Posicion, &CasillaPeligro)> + '_ {
         self.datos.iter().map(|(p, c)| (*p, c))
     }

@@ -1,9 +1,9 @@
 //! Encuadres del combate táctico: de los sucesos del pulso se elige un solo
 //! momento, el más importante, y se redacta con los nombres de los Actores.
 use crate::encuentro::{
-    CasillaPeligroVisible, ClaseEfecto, ClaseIndicacion, ComportamientoVisible, EfectoVisible,
-    EncuadreEncuentro, FraseVisible, GravedadHerida, ImportanciaEncuadre, IndicacionVisible,
-    ManchaVisible, PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
+    ClaseEfecto, ClaseIndicacion, ComportamientoVisible, EfectoVisible, EncuadreEncuentro,
+    FraseVisible, GravedadHerida, ImportanciaEncuadre, IndicacionVisible, ManchaVisible,
+    PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
 };
 use desert_tiger_core::encuentros::Identidad;
 use desert_tiger_core::encuentros::{
@@ -568,19 +568,6 @@ pub(super) fn postura(m: &Encuentro, f: &Ficha) -> PosturaFicha {
     } else {
         PosturaFicha::Firme
     }
-}
-
-pub(super) fn peligro(m: &Encuentro) -> Vec<CasillaPeligroVisible> {
-    m.peligro_visible()
-        .into_iter()
-        .map(|(p, llegada, brecha)| CasillaPeligroVisible {
-            x: p.x,
-            y: p.y,
-            z: p.z,
-            llegada,
-            brecha,
-        })
-        .collect()
 }
 
 struct Redactor<'a> {

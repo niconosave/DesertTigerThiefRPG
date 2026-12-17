@@ -1134,7 +1134,7 @@ Orden: 1 y 2 primero, verificando huellas idénticas; después 3, con su
 medición. Objetivo: que el pulso del combate abierto en las calles quede por
 debajo de 25 ms.
 
-## Propuesta: la amenaza entre grupos (pendiente de visto bueno)
+## Propuesta: la amenaza entre grupos (aprobada)
 
 ### Cómo está hoy
 
@@ -1205,6 +1205,23 @@ o pegado a uno de ellos. Recorrer el tablero entero solo lo pide la huida.
   sin más búsquedas.
 - **Los espacios y conexiones** (`contexto.espacios`, `conexiones`, con la
   marca de salida): de ahí salen las salidas para el campo de salida.
+
+### Notas que el grupo anota (aprobado, 2026-12-17)
+
+Idea del usuario: que los grupos anoten lo que descubren para no volver a
+calcularlo. Sirve para lo que se aprende observando (no se puede
+recalcular), no para lo que cambia cada pulso ni para lo que depende solo
+del mapa (eso ya se guarda por revisión de geometría). Se agregan dos, por
+bando:
+
+- **Por dónde vino el rival:** las puntas del frente que se vieron. Si el
+  rival sale de la vista, el grupo sigue sabiendo de qué lado esperarlo
+  (alimenta el lado de la amenaza).
+- **Salida peligrosa:** el borde donde hirieron a alguien del bando. El
+  campo de salida la evita mientras haya otra.
+
+«Buen lugar para resistir» queda para la etapa 6, con el lugar como
+fortaleza.
 
 ### Qué se elimina
 

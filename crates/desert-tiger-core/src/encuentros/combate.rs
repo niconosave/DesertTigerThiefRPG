@@ -2003,16 +2003,6 @@ impl Encuentro {
         self.ficha(ficha)
             .is_some_and(|f| !f.salio && f.pelea() && self.temple(f.aliado).quebrado)
     }
-    /// Capa de desarrollo: casillas observables con la llegada rival mínima y
-    /// la marca de brecha, calculadas para el bando del grupo.
-    pub fn peligro_visible(&self) -> Vec<(Posicion, Option<u8>, bool)> {
-        let _perfil = crate::perfil::medir("peligro_visible");
-        MapaPeligro::calcular(self, true, &BTreeMap::new())
-            .resumen()
-            .filter(|(p, _, _)| self.punto_observable(*p))
-            .collect()
-    }
-
     /// Si no queda ningún defensor capaz en el tablero y el objetivo huyó o se lo
     /// llevaron, el
     /// grupo se retira y el resultado marca la dispersión del rival.
