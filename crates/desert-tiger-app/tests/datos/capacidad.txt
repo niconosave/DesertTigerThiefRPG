@@ -1,160 +1,160 @@
-Calles, barrio ordenado, sin agua|1|retirada|0|-|1|-|1|0|0|50|149
-Calles, barrio ordenado, sin agua|2|captura|0|-|0|-|0|0|0|25|95
+Calles, barrio ordenado, sin agua|1|retirada|0|-|1|-|1|0|0|48|166
+Calles, barrio ordenado, sin agua|2|exito|0|-|-|87|0|0|0|33|161
 Calles, barrio ordenado, sin agua|3|bloqueado|0|-|-|-|7|0|0|0|31
 Calles, barrio ordenado, sin agua|4|bloqueado|0|-|-|-|7|0|0|3|29
 Calles, barrio ordenado, sin agua|5|captura|0|-|0|-|0|0|0|37|101
-Calles, barrio ordenado, sin agua|6|sin_desenlace|0|-|-|124|0|0|0|52|200
-Calles, barrio ordenado, sin agua|7|retirada|0|-|1|-|0|0|0|77|160
+Calles, barrio ordenado, sin agua|6|sin_desenlace|0|-|-|122|0|0|0|40|200
+Calles, barrio ordenado, sin agua|7|captura|0|-|0|-|0|0|0|39|119
 Calles, barrio ordenado, sin agua|8|exito|0|-|-|99|0|0|0|28|169
 Calles, barrio ordenado, sin agua|9|bloqueado|0|-|-|-|7|0|0|3|34
-Calles, barrio ordenado, sin agua|10|sin_desenlace|0|-|-|79|0|0|0|60|200
-Calles, barrio ordenado, sin agua|11|retirada|0|-|1|-|0|0|0|16|108
-Calles, barrio ordenado, sin agua|12|exito|0|-|-|47|0|0|0|20|121
+Calles, barrio ordenado, sin agua|10|exito|0|-|-|79|0|0|0|36|130
+Calles, barrio ordenado, sin agua|11|retirada|0|-|1|-|1|0|0|25|127
+Calles, barrio ordenado, sin agua|12|exito|0|-|-|47|0|0|0|13|104
 Calles, barrio ordenado, sin agua|13|exito|0|-|-|112|0|0|0|17|165
 Calles, barrio ordenado, sin agua|14|bloqueado|0|-|-|-|8|0|0|8|31
-Calles, barrio ordenado, sin agua|15|exito|0|-|-|89|0|0|0|20|126
-Calles, barrio ordenado, sin agua|16|exito|0|-|-|63|0|0|0|18|108
-Calles, barrio ordenado, sin agua|17|exito|0|-|-|81|0|0|0|19|120
-Calles, barrio ordenado, sin agua|18|captura|0|-|0|-|0|0|0|26|104
-Calles, barrio ordenado, sin agua|19|exito|0|-|-|81|0|0|0|25|143
-Calles, barrio ordenado, sin agua|20|sin_desenlace|0|-|-|-|66|0|0|36|200
-Calles, barrio viejo, río y mar, puerto|1|exito|0|-|-|145|0|0|0|37|188
-Calles, barrio viejo, río y mar, puerto|2|captura|0|-|0|-|0|0|0|31|103
+Calles, barrio ordenado, sin agua|15|retirada|0|-|1|-|0|0|0|30|144
+Calles, barrio ordenado, sin agua|16|exito|0|-|-|70|0|0|0|48|161
+Calles, barrio ordenado, sin agua|17|exito|0|-|-|81|0|0|0|28|120
+Calles, barrio ordenado, sin agua|18|captura|0|-|0|-|0|0|0|34|109
+Calles, barrio ordenado, sin agua|19|exito|0|-|-|81|0|0|0|21|143
+Calles, barrio ordenado, sin agua|20|sin_desenlace|0|-|-|-|66|0|0|37|200
+Calles, barrio viejo, río y mar, puerto|1|sin_desenlace|0|-|0|-|0|0|0|31|200
+Calles, barrio viejo, río y mar, puerto|2|captura|0|-|0|-|0|0|0|26|98
 Calles, barrio viejo, río y mar, puerto|3|exito|0|-|-|98|1|0|0|57|168
-Calles, barrio viejo, río y mar, puerto|4|sin_desenlace|0|-|-|137|0|0|0|21|200
-Calles, barrio viejo, río y mar, puerto|5|exito|0|-|-|124|0|0|0|39|196
+Calles, barrio viejo, río y mar, puerto|4|captura|0|-|0|141|0|0|0|15|153
+Calles, barrio viejo, río y mar, puerto|5|exito|0|-|-|124|0|0|0|34|189
 Calles, barrio viejo, río y mar, puerto|6|sin_desenlace|0|-|-|-|1|0|0|10|200
-Calles, barrio viejo, río y mar, puerto|7|retirada|0|-|1|133|1|0|0|84|197
-Calles, barrio viejo, río y mar, puerto|8|exito|0|-|-|86|0|0|0|24|138
-Calles, barrio viejo, río y mar, puerto|9|sin_desenlace|0|-|-|-|0|0|0|37|200
+Calles, barrio viejo, río y mar, puerto|7|retirada|0|-|1|133|0|0|0|84|197
+Calles, barrio viejo, río y mar, puerto|8|captura|0|-|0|86|0|0|0|25|94
+Calles, barrio viejo, río y mar, puerto|9|sin_desenlace|0|-|-|-|0|0|0|39|200
 Calles, barrio viejo, río y mar, puerto|10|sin_desenlace|0|-|-|-|0|0|0|4|200
-Calles, barrio viejo, río y mar, puerto|11|sin_desenlace|0|-|-|-|74|0|0|112|200
-Calles, barrio viejo, río y mar, puerto|12|sin_desenlace|0|-|-|184|0|0|0|34|200
-Calles, barrio viejo, río y mar, puerto|13|captura|0|-|0|127|0|0|0|31|143
-Calles, barrio viejo, río y mar, puerto|14|sin_desenlace|0|-|0|-|0|0|0|29|200
+Calles, barrio viejo, río y mar, puerto|11|bloqueado|0|-|-|103|27|0|0|37|181
+Calles, barrio viejo, río y mar, puerto|12|sin_desenlace|0|-|-|181|0|0|0|31|200
+Calles, barrio viejo, río y mar, puerto|13|exito|0|-|-|127|0|0|0|35|192
+Calles, barrio viejo, río y mar, puerto|14|sin_desenlace|0|-|0|-|1|0|0|17|200
 Calles, barrio viejo, río y mar, puerto|15|sin_desenlace|0|-|-|-|0|0|0|16|200
-Calles, barrio viejo, río y mar, puerto|16|sin_desenlace|0|-|-|-|0|0|0|31|200
+Calles, barrio viejo, río y mar, puerto|16|sin_desenlace|0|-|-|189|0|0|0|30|200
 Calles, barrio viejo, río y mar, puerto|17|bloqueado|0|-|-|-|0|0|0|4|33
-Calles, barrio viejo, río y mar, puerto|18|exito|0|-|-|60|0|0|0|40|106
-Calles, barrio viejo, río y mar, puerto|19|retirada|0|-|1|-|0|0|0|12|198
-Calles, barrio viejo, río y mar, puerto|20|sin_desenlace|0|-|-|-|0|0|0|47|200
-Palacio, barrio ordenado, puerto|1|captura|0|0|0|-|8|2|0|32|140
-Palacio, barrio ordenado, puerto|2|sin_desenlace|0|0|0|-|0|3|0|99|200
-Palacio, barrio ordenado, puerto|3|exito|0|1|-|120|1|9|1|48|199
-Palacio, barrio ordenado, puerto|4|sin_desenlace|0|0|-|149|0|3|0|42|200
-Palacio, barrio ordenado, puerto|5|sin_desenlace|0|0|-|158|2|2|0|35|200
-Palacio, barrio ordenado, puerto|6|exito|0|1|-|108|1|0|0|31|165
-Palacio, barrio ordenado, puerto|7|exito|0|1|-|123|0|8|0|45|192
-Palacio, barrio ordenado, puerto|8|captura|0|0|0|-|0|5|0|68|157
-Palacio, barrio ordenado, puerto|9|sin_desenlace|0|0|-|-|1|9|1|80|200
-Palacio, barrio ordenado, puerto|10|sin_desenlace|0|0|-|158|8|5|0|56|200
-Palacio, barrio ordenado, puerto|11|captura|0|0|-|-|1|1|0|42|115
-Palacio, barrio ordenado, puerto|12|retirada|0|0|1|-|2|7|1|94|176
-Palacio, barrio ordenado, puerto|13|sin_desenlace|0|0|-|-|0|2|0|27|200
-Palacio, barrio ordenado, puerto|14|sin_desenlace|0|0|-|-|4|6|0|40|200
-Palacio, barrio ordenado, puerto|15|sin_desenlace|0|0|-|-|1|21|1|68|200
-Palacio, barrio ordenado, puerto|16|sin_desenlace|0|0|-|-|0|2|0|31|200
-Palacio, barrio ordenado, puerto|17|captura|0|0|0|-|4|3|0|26|123
-Palacio, barrio ordenado, puerto|18|sin_desenlace|0|0|0|-|0|3|0|91|200
-Palacio, barrio ordenado, puerto|19|captura|0|0|0|-|0|2|0|38|110
-Palacio, barrio ordenado, puerto|20|exito|0|1|-|114|0|3|0|49|173
-Palacio, barrio viejo, sin agua|1|sin_desenlace|0|0|-|181|5|7|0|13|200
+Calles, barrio viejo, río y mar, puerto|18|exito|0|-|-|58|0|0|0|22|184
+Calles, barrio viejo, río y mar, puerto|19|exito|0|-|-|126|0|0|0|18|196
+Calles, barrio viejo, río y mar, puerto|20|sin_desenlace|0|-|-|163|0|0|0|39|200
+Palacio, barrio ordenado, puerto|1|sin_desenlace|0|0|0|-|4|21|1|61|200
+Palacio, barrio ordenado, puerto|2|retirada|0|0|1|-|1|24|0|90|179
+Palacio, barrio ordenado, puerto|3|sin_desenlace|0|0|0|-|0|3|0|72|200
+Palacio, barrio ordenado, puerto|4|sin_desenlace|0|0|-|162|2|6|0|49|200
+Palacio, barrio ordenado, puerto|5|sin_desenlace|0|0|-|-|1|36|1|58|200
+Palacio, barrio ordenado, puerto|6|captura|0|0|0|-|0|13|0|81|182
+Palacio, barrio ordenado, puerto|7|captura|0|0|0|-|1|15|0|48|141
+Palacio, barrio ordenado, puerto|8|retirada|0|0|1|-|0|3|0|42|185
+Palacio, barrio ordenado, puerto|9|retirada|0|0|1|-|1|3|0|95|166
+Palacio, barrio ordenado, puerto|10|sin_desenlace|0|0|-|200|2|16|0|22|200
+Palacio, barrio ordenado, puerto|11|sin_desenlace|0|0|-|152|4|10|0|51|200
+Palacio, barrio ordenado, puerto|12|retirada|0|0|1|-|1|13|0|97|182
+Palacio, barrio ordenado, puerto|13|sin_desenlace|0|0|-|196|1|26|0|58|200
+Palacio, barrio ordenado, puerto|14|retirada|0|0|1|-|0|3|0|4|147
+Palacio, barrio ordenado, puerto|15|sin_desenlace|0|0|-|-|24|5|0|34|200
+Palacio, barrio ordenado, puerto|16|sin_desenlace|0|0|-|174|0|2|0|34|200
+Palacio, barrio ordenado, puerto|17|sin_desenlace|0|0|0|-|0|6|0|71|200
+Palacio, barrio ordenado, puerto|18|captura|0|0|-|-|2|16|1|100|197
+Palacio, barrio ordenado, puerto|19|sin_desenlace|0|0|-|154|0|21|1|49|200
+Palacio, barrio ordenado, puerto|20|sin_desenlace|0|0|-|-|1|27|1|96|200
+Palacio, barrio viejo, sin agua|1|sin_desenlace|0|0|-|185|5|9|0|10|200
 Palacio, barrio viejo, sin agua|2|exito|0|1|-|120|0|3|0|2|185
-Palacio, barrio viejo, sin agua|3|sin_desenlace|0|0|-|-|0|43|1|33|200
-Palacio, barrio viejo, sin agua|4|sin_desenlace|0|0|-|194|1|9|1|31|200
-Palacio, barrio viejo, sin agua|5|exito|1|1|-|111|0|6|1|9|172
-Palacio, barrio viejo, sin agua|6|exito|1|1|-|122|0|7|1|8|188
+Palacio, barrio viejo, sin agua|3|exito|0|1|1|132|0|14|1|17|183
+Palacio, barrio viejo, sin agua|4|sin_desenlace|0|0|-|-|1|21|1|24|200
+Palacio, barrio viejo, sin agua|5|exito|1|1|-|111|0|8|0|9|172
+Palacio, barrio viejo, sin agua|6|exito|1|1|-|122|0|14|1|8|188
 Palacio, barrio viejo, sin agua|7|sin_desenlace|0|0|-|184|0|4|0|10|200
-Palacio, barrio viejo, sin agua|8|exito|1|1|-|99|0|8|1|0|154
-Palacio, barrio viejo, sin agua|9|exito|1|1|-|89|0|7|1|17|152
-Palacio, barrio viejo, sin agua|10|exito|1|1|-|87|0|5|1|1|151
-Palacio, barrio viejo, sin agua|11|exito|1|1|-|116|0|8|1|40|181
-Palacio, barrio viejo, sin agua|12|exito|1|1|-|140|0|9|1|8|195
-Palacio, barrio viejo, sin agua|13|sin_desenlace|0|0|0|198|2|8|1|16|200
-Palacio, barrio viejo, sin agua|14|exito|1|1|-|91|0|5|1|26|157
-Palacio, barrio viejo, sin agua|15|sin_desenlace|1|0|-|146|0|8|1|18|200
-Palacio, barrio viejo, sin agua|16|sin_desenlace|0|0|-|-|1|8|1|16|200
-Palacio, barrio viejo, sin agua|17|sin_desenlace|0|0|0|-|0|1|0|79|200
+Palacio, barrio viejo, sin agua|8|sin_desenlace|1|1|-|99|0|12|1|25|200
+Palacio, barrio viejo, sin agua|9|exito|1|1|-|89|0|15|0|13|151
+Palacio, barrio viejo, sin agua|10|exito|1|1|-|87|0|7|0|1|151
+Palacio, barrio viejo, sin agua|11|exito|1|1|-|116|0|12|1|40|181
+Palacio, barrio viejo, sin agua|12|exito|1|1|-|140|0|13|1|9|200
+Palacio, barrio viejo, sin agua|13|retirada|0|0|1|-|7|16|1|38|171
+Palacio, barrio viejo, sin agua|14|exito|1|1|-|91|0|9|1|26|157
+Palacio, barrio viejo, sin agua|15|sin_desenlace|1|0|-|146|0|12|1|22|200
+Palacio, barrio viejo, sin agua|16|sin_desenlace|0|0|-|-|4|16|1|15|200
+Palacio, barrio viejo, sin agua|17|exito|1|1|-|121|0|12|1|6|185
 Palacio, barrio viejo, sin agua|18|exito|0|1|-|99|0|1|0|3|165
-Palacio, barrio viejo, sin agua|19|sin_desenlace|0|0|-|159|0|2|0|1|200
-Palacio, barrio viejo, sin agua|20|exito|1|1|-|103|1|11|2|9|155
-Gran puerto, blanco en la aduana|1|exito|0|-|-|155|0|11|1|66|183
-Gran puerto, blanco en la aduana|2|sin_desenlace|0|-|-|-|0|10|1|14|200
-Gran puerto, blanco en la aduana|3|exito|0|-|-|84|8|0|0|42|180
-Gran puerto, blanco en la aduana|4|sin_desenlace|0|-|-|-|0|10|1|13|200
-Gran puerto, blanco en la aduana|5|retirada|0|-|1|-|0|7|1|48|160
-Gran puerto, blanco en la aduana|6|sin_desenlace|0|-|-|-|0|79|1|86|200
+Palacio, barrio viejo, sin agua|19|sin_desenlace|0|0|-|176|0|16|0|11|200
+Palacio, barrio viejo, sin agua|20|exito|1|1|-|120|1|23|2|0|171
+Gran puerto, blanco en la aduana|1|sin_desenlace|0|-|-|126|0|34|1|66|200
+Gran puerto, blanco en la aduana|2|sin_desenlace|0|-|-|-|0|16|0|17|200
+Gran puerto, blanco en la aduana|3|exito|0|-|-|66|0|14|1|25|99
+Gran puerto, blanco en la aduana|4|sin_desenlace|0|-|-|-|0|27|1|22|200
+Gran puerto, blanco en la aduana|5|sin_desenlace|0|-|0|163|0|2|0|53|200
+Gran puerto, blanco en la aduana|6|sin_desenlace|0|-|0|193|0|87|1|84|200
 Gran puerto, blanco en la aduana|7|sin_desenlace|0|-|-|-|0|8|0|0|200
 Gran puerto, blanco en la aduana|8|sin_desenlace|0|-|-|-|0|138|0|121|200
-Gran puerto, blanco en la aduana|9|captura|0|-|0|-|0|5|0|31|145
-Gran puerto, blanco en la aduana|10|sin_desenlace|0|-|0|-|1|0|0|57|200
-Gran puerto, blanco en la aduana|11|sin_desenlace|0|-|0|-|2|9|1|96|200
-Gran puerto, blanco en la aduana|12|sin_desenlace|0|-|0|-|0|49|1|74|200
-Gran puerto, blanco en la aduana|13|retirada|0|-|1|70|1|5|0|50|107
-Gran puerto, blanco en la aduana|14|retirada|0|-|1|-|1|9|1|48|192
-Gran puerto, blanco en la aduana|15|sin_desenlace|0|-|-|-|0|32|0|55|200
-Gran puerto, blanco en la aduana|16|exito|0|-|-|91|2|7|1|28|189
-Gran puerto, blanco en la aduana|17|sin_desenlace|0|-|-|-|0|13|1|11|200
-Gran puerto, blanco en la aduana|18|exito|0|-|-|97|0|7|1|36|140
-Gran puerto, blanco en la aduana|19|retirada|0|-|1|-|4|14|1|65|161
-Gran puerto, blanco en la aduana|20|sin_desenlace|0|-|0|-|0|11|1|50|200
-Campamento elevado en ladera|1|retirada|0|-|1|41|10|0|0|35|69
-Campamento elevado en ladera|2|exito|0|-|-|55|8|0|0|50|103
-Campamento elevado en ladera|3|captura|0|-|0|-|0|3|0|12|51
-Campamento elevado en ladera|4|captura|0|-|0|-|0|23|1|20|79
-Campamento elevado en ladera|5|captura|0|-|0|-|0|14|0|27|84
-Campamento elevado en ladera|6|captura|0|-|0|57|8|0|0|24|66
-Campamento elevado en ladera|7|captura|0|-|0|-|0|16|0|21|75
-Campamento elevado en ladera|8|captura|0|-|0|-|0|13|0|10|76
+Gran puerto, blanco en la aduana|9|bloqueado|0|-|-|113|7|2|0|27|127
+Gran puerto, blanco en la aduana|10|sin_desenlace|0|-|-|141|0|4|0|25|200
+Gran puerto, blanco en la aduana|11|exito|0|-|-|130|0|24|1|71|182
+Gran puerto, blanco en la aduana|12|sin_desenlace|0|-|-|-|0|53|1|65|200
+Gran puerto, blanco en la aduana|13|sin_desenlace|0|-|-|-|122|5|0|134|200
+Gran puerto, blanco en la aduana|14|sin_desenlace|0|-|-|-|44|17|1|28|200
+Gran puerto, blanco en la aduana|15|exito|0|-|-|160|0|9|0|41|196
+Gran puerto, blanco en la aduana|16|retirada|0|-|1|-|0|15|1|61|145
+Gran puerto, blanco en la aduana|17|sin_desenlace|0|-|-|-|0|31|1|3|200
+Gran puerto, blanco en la aduana|18|sin_desenlace|0|-|-|-|0|92|0|90|200
+Gran puerto, blanco en la aduana|19|sin_desenlace|0|-|-|-|0|32|0|25|200
+Gran puerto, blanco en la aduana|20|captura|0|-|0|-|0|30|1|36|177
+Campamento elevado en ladera|1|retirada|0|-|1|41|9|0|0|38|69
+Campamento elevado en ladera|2|exito|0|-|-|56|8|0|0|49|109
+Campamento elevado en ladera|3|captura|0|-|0|-|0|116|0|16|179
+Campamento elevado en ladera|4|exito|0|-|1|71|0|18|0|45|126
+Campamento elevado en ladera|5|exito|0|-|-|45|0|1|0|17|109
+Campamento elevado en ladera|6|exito|0|-|-|80|8|0|0|40|195
+Campamento elevado en ladera|7|exito|0|-|-|64|0|17|0|35|95
+Campamento elevado en ladera|8|captura|0|-|0|-|0|95|0|15|162
 Campamento elevado en ladera|9|retirada|0|-|1|-|6|0|0|27|74
-Campamento elevado en ladera|10|captura|0|-|-|53|0|12|0|17|57
-Campamento elevado en ladera|11|exito|0|-|-|33|0|5|0|17|67
-Campamento elevado en ladera|12|retirada|0|-|1|-|0|9|0|35|78
-Campamento elevado en ladera|13|retirada|0|-|1|-|0|14|0|10|164
-Campamento elevado en ladera|14|retirada|0|-|1|80|6|29|1|34|112
-Campamento elevado en ladera|15|retirada|0|-|1|-|6|10|0|25|87
-Campamento elevado en ladera|16|captura|0|-|0|41|9|0|0|36|79
-Campamento elevado en ladera|17|captura|0|-|0|-|0|15|0|24|66
-Campamento elevado en ladera|18|retirada|0|-|1|56|5|0|0|30|95
-Campamento elevado en ladera|19|captura|0|-|0|-|0|26|1|30|94
-Campamento elevado en ladera|20|exito|0|-|-|42|9|0|0|24|85
-Fuerte en descampado|1|sin_desenlace|0|-|-|152|0|1|0|7|200
-Fuerte en descampado|2|sin_desenlace|0|-|-|116|0|1|0|35|200
-Fuerte en descampado|3|exito|0|-|-|102|0|1|0|47|187
-Fuerte en descampado|4|exito|0|-|-|125|0|1|0|10|197
-Fuerte en descampado|5|sin_desenlace|0|-|-|148|0|1|0|23|200
-Fuerte en descampado|6|sin_desenlace|0|-|-|119|0|1|0|18|200
-Fuerte en descampado|7|exito|0|-|-|112|0|1|0|37|178
-Fuerte en descampado|8|sin_desenlace|0|-|-|153|0|1|0|72|200
-Fuerte en descampado|9|sin_desenlace|0|-|0|130|3|1|0|19|200
-Fuerte en descampado|10|sin_desenlace|0|-|-|128|0|1|0|23|200
-Fuerte en descampado|11|retirada|0|-|1|-|0|1|0|13|184
-Fuerte en descampado|12|exito|0|-|-|85|0|1|0|12|156
-Fuerte en descampado|13|exito|0|-|-|123|0|1|0|18|195
-Fuerte en descampado|14|retirada|0|-|1|-|0|1|0|35|171
-Fuerte en descampado|15|sin_desenlace|0|-|-|144|1|1|0|81|200
-Fuerte en descampado|16|captura|0|-|0|138|3|1|0|13|151
-Fuerte en descampado|17|sin_desenlace|0|-|0|-|4|1|0|59|200
-Fuerte en descampado|18|sin_desenlace|0|-|0|-|0|1|0|81|200
-Fuerte en descampado|19|sin_desenlace|0|-|0|126|8|1|0|14|200
-Fuerte en descampado|20|retirada|0|-|1|97|6|1|0|55|192
-Descampado|1|exito|0|-|-|56|0|17|1|23|89
-Descampado|2|exito|0|-|-|43|0|14|0|24|71
-Descampado|3|retirada|0|-|1|-|1|13|0|21|63
-Descampado|4|exito|0|-|-|35|1|7|1|29|79
-Descampado|5|exito|0|-|-|49|0|10|1|21|79
-Descampado|6|captura|0|-|0|-|0|9|1|13|44
-Descampado|7|retirada|0|-|1|33|1|8|0|23|63
-Descampado|8|retirada|0|-|1|-|0|9|0|15|69
-Descampado|9|retirada|0|-|1|-|0|3|0|3|114
-Descampado|10|exito|0|-|-|28|0|6|0|8|57
-Descampado|11|exito|0|-|-|45|0|8|1|8|61
-Descampado|12|retirada|0|-|1|-|0|18|0|2|79
-Descampado|13|retirada|0|-|1|-|1|10|0|36|76
-Descampado|14|captura|0|-|0|29|0|3|0|5|52
-Descampado|15|retirada|0|-|1|87|0|57|0|16|111
-Descampado|16|retirada|0|-|1|49|0|20|0|11|74
+Campamento elevado en ladera|10|exito|0|-|-|61|0|24|0|41|100
+Campamento elevado en ladera|11|retirada|0|-|1|-|1|1|0|9|70
+Campamento elevado en ladera|12|exito|0|-|-|92|4|31|1|35|128
+Campamento elevado en ladera|13|exito|0|-|-|59|4|0|0|26|94
+Campamento elevado en ladera|14|retirada|0|-|1|-|2|39|1|25|131
+Campamento elevado en ladera|15|captura|0|-|0|48|0|1|0|21|53
+Campamento elevado en ladera|16|captura|0|-|0|41|8|0|0|40|79
+Campamento elevado en ladera|17|exito|0|-|-|110|0|75|0|11|170
+Campamento elevado en ladera|18|retirada|0|-|1|-|6|0|0|49|99
+Campamento elevado en ladera|19|captura|0|-|-|-|0|40|1|14|91
+Campamento elevado en ladera|20|exito|0|-|-|50|9|0|0|34|79
+Fuerte en descampado|1|sin_desenlace|0|-|-|141|0|1|0|30|200
+Fuerte en descampado|2|captura|0|-|0|-|0|1|0|25|133
+Fuerte en descampado|3|captura|0|-|-|-|0|1|0|17|120
+Fuerte en descampado|4|exito|0|-|-|105|0|1|0|15|177
+Fuerte en descampado|5|sin_desenlace|0|-|0|-|0|1|0|30|200
+Fuerte en descampado|6|sin_desenlace|0|-|-|114|0|1|0|49|200
+Fuerte en descampado|7|captura|0|-|-|105|1|1|0|33|118
+Fuerte en descampado|8|sin_desenlace|0|-|-|164|0|1|0|78|200
+Fuerte en descampado|9|retirada|0|-|1|-|4|1|0|67|196
+Fuerte en descampado|10|exito|0|-|-|117|0|1|0|20|193
+Fuerte en descampado|11|sin_desenlace|0|-|0|-|1|1|0|19|200
+Fuerte en descampado|12|sin_desenlace|0|-|-|133|0|1|0|51|200
+Fuerte en descampado|13|sin_desenlace|0|-|-|111|0|1|0|18|200
+Fuerte en descampado|14|exito|0|-|-|109|1|1|0|54|179
+Fuerte en descampado|15|sin_desenlace|0|-|-|174|0|1|0|70|200
+Fuerte en descampado|16|retirada|0|-|1|-|1|1|0|14|199
+Fuerte en descampado|17|exito|0|-|-|98|0|1|0|11|169
+Fuerte en descampado|18|sin_desenlace|0|-|-|123|10|1|0|58|200
+Fuerte en descampado|19|exito|0|-|-|111|1|1|0|24|180
+Fuerte en descampado|20|exito|0|-|-|105|0|1|0|39|175
+Descampado|1|exito|0|-|-|35|7|3|0|17|66
+Descampado|2|retirada|0|-|1|-|5|1|0|45|76
+Descampado|3|exito|0|-|-|34|5|3|0|12|55
+Descampado|4|captura|0|-|0|-|0|1|0|21|33
+Descampado|5|exito|0|-|-|28|0|1|0|9|100
+Descampado|6|captura|0|-|0|-|0|11|0|23|66
+Descampado|7|retirada|0|-|1|-|0|5|0|24|56
+Descampado|8|exito|0|-|-|37|7|0|0|12|70
+Descampado|9|exito|0|-|1|45|1|8|0|37|75
+Descampado|10|retirada|0|-|1|-|11|1|0|33|66
+Descampado|11|retirada|0|-|1|-|0|8|0|5|72
+Descampado|12|exito|0|-|-|48|8|7|0|10|75
+Descampado|13|exito|0|-|-|47|0|12|0|25|76
+Descampado|14|exito|0|-|-|39|0|12|0|6|74
+Descampado|15|sin_desenlace|0|-|-|-|0|186|1|0|200
+Descampado|16|exito|0|-|-|24|0|0|0|19|56
 Descampado|17|exito|0|-|-|36|0|2|0|17|63
-Descampado|18|exito|0|-|-|32|0|15|0|25|64
-Descampado|19|retirada|0|-|1|-|0|6|0|37|68
-Descampado|20|captura|0|-|0|-|1|7|1|18|46
+Descampado|18|retirada|0|-|1|-|0|10|1|19|71
+Descampado|19|exito|0|-|-|74|0|39|0|15|109
+Descampado|20|captura|0|-|0|-|0|13|0|15|45

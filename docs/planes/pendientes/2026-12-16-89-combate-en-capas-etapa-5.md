@@ -1350,8 +1350,9 @@ falta por ahora.
 ## 5.6: banco de capacidad contra la referencia (2026-12-17)
 
 La referencia del banco es de antes de la memoria de vigilancia y de la
-amenaza entre grupos; queda fuera de tolerancia en 6 escenarios. No se
-regrabó: espera la decisión del usuario.
+amenaza entre grupos; quedó fuera de tolerancia en 6 escenarios. Se regrabó con visto bueno
+del usuario: los éxitos en escenarios llenos de guardias no importan (3
+personas contra un palacio); importan las trabas de la IA y el rendimiento.
 
 - **Lo esperado por diseño:** más pulsos esperando en los escenarios con
   guardias (Palacio viejo 16 peores, Palacio ordenado 14, Gran puerto
