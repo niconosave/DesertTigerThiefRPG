@@ -39,6 +39,9 @@ pub(super) struct LecturaRivales {
     caida_rival_vista: Option<u64>,
     /// Último pulso en que el grupo oyó una alarma.
     pub(super) alarma_pulso: Option<u64>,
+    /// Pasos por camino del grupo al rival más cercano que tiene a la
+    /// vista o vio hace poco (el que no lee como desconocido).
+    pub(super) cercania: Option<u32>,
 }
 
 /// Lo que el grupo recuerda de un rival.
@@ -223,18 +226,21 @@ impl Encuentro {
                 }
             }
         }
-        self.lectura.lecturas = self.leer_rivales();
+        let (lecturas, cercania) = self.leer_rivales();
+        self.lectura.lecturas = lecturas;
+        self.lectura.cercania = cercania;
     }
 
-    /// Lee a cada rival recordado.
-    fn leer_rivales(&self) -> BTreeMap<IdFicha, (Lectura, u8)> {
+    /// Lee a cada rival recordado, y mide qué tan cerca está el grupo del
+    /// más cercano que conoce.
+    fn leer_rivales(&self) -> (BTreeMap<IdFicha, (Lectura, u8)>, Option<u32>) {
         let Some(escena) = self
             .fichas
             .iter()
             .find(|f| f.aliado && f.puede_actuar())
             .and_then(|f| self.perspectiva_de(f.id))
         else {
-            return BTreeMap::new();
+            return (BTreeMap::new(), None);
         };
         let origenes: Vec<Posicion> = self
             .fichas
@@ -243,11 +249,19 @@ impl Encuentro {
             .map(|f| f.posicion)
             .collect();
         let al_grupo = distancias_por_camino(&escena, &origenes);
-        self.lectura
+        let lecturas: BTreeMap<IdFicha, (Lectura, u8)> = self
+            .lectura
             .observados
             .iter()
             .map(|(id, o)| (*id, self.leer(*id, o, &al_grupo)))
-            .collect()
+            .collect();
+        let cercania = lecturas
+            .iter()
+            .filter(|(_, (l, _))| *l != Lectura::Desconocido)
+            .filter_map(|(id, _)| self.lectura.observados[id].vistas.last())
+            .filter_map(|(_, p)| al_grupo.get(p).copied())
+            .min();
+        (lecturas, cercania)
     }
 
     /// La lectura de un rival y su seguridad (0 a 100).

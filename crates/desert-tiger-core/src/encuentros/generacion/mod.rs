@@ -661,7 +661,6 @@ impl Encuentro {
             traza: vec![],
             alerta: BTreeSet::new(),
             movimientos: BTreeMap::new(),
-            medicion: Default::default(),
             desenlace: None,
             capturas: BTreeMap::new(),
             resultado: None,

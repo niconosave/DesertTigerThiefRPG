@@ -131,12 +131,11 @@ impl Encuentro {
             self.registrar_combate(antes);
             self.procesar_temple(antes, azar)?;
             self.comprobar_dispersion();
-            self.actualizar_medicion();
         }
         // Con los hechos del pulso, cada plan decide si cambia; los cambios
         // que puede decidir el jugador quedan ofrecidos.
         self.medir_avance();
-        self.medir_resistir();
+        self.medir_asaltar(antes);
         self.revisar_planes(true)?;
         self.actualizar_bloqueos_direccion();
         // Esperar escondido la oportunidad no es estar trabado: el plan

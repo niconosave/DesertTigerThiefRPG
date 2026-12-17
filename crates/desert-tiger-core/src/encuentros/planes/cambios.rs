@@ -235,7 +235,15 @@ impl Encuentro {
         self.bloqueado = false;
         self.sin_progreso = 0;
         // Cada decisión del jugador abre una medición nueva.
-        self.medicion = Default::default();
+        // (Asaltar mide su quietud desde cero; ver `medir_asaltar`).
+        for p in self
+            .planes
+            .iter_mut()
+            .filter(|p| p.tipo == TipoPlan::Asaltar)
+        {
+            p.avance.mejor = None;
+            p.avance.quietos = 0;
+        }
         self.registrar_direccion(false);
     }
 }

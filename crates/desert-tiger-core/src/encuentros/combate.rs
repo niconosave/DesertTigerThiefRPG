@@ -1949,25 +1949,21 @@ impl Encuentro {
 
     /// Comportamiento de combate vigente del bando (`true`: el grupo).
     /// Si algún miembro capaz del grupo está en contacto con un rival capaz.
-    fn grupo_en_contacto(&self) -> bool {
+    pub(super) fn grupo_en_contacto(&self) -> bool {
         self.fichas
             .iter()
             .any(|f| f.aliado && f.pelea() && self.rivales_en_contacto(f) > 0)
     }
-    /// Inactividad: los dos bandos saben uno del otro (en alerta), sin
-    /// contacto, y nadie acortó la distancia al rival ni tomó la ofensiva en
-    /// `PULSOS_INACTIVIDAD` pulsos. No hace falta que se vean: si el grupo
-    /// se hace fuerte y los defensores esperan detrás de un muro, nadie da el
-    /// primer paso igual, y le toca decidir al jugador.
+    /// Inactividad: Asaltar lleva `PULSOS_INACTIVIDAD` pulsos sin avanzar
+    /// (ver `medir_asaltar`): el grupo conoce a algún rival, no se le acercó
+    /// y no lee a nadie viniendo. No importa si el rival está en alerta: lo
+    /// que cuenta es lo que ve el grupo. Le toca decidir al jugador.
     pub(super) fn inactividad(&self) -> bool {
         self.desenlace.is_none()
-            && self
-                .plan_activo(true)
-                .is_some_and(|p| p.tipo == TipoPlan::Asaltar)
-            && self.medicion.pulsos >= PULSOS_INACTIVIDAD
+            && self.plan_activo(true).is_some_and(|p| {
+                p.tipo == TipoPlan::Asaltar && p.avance.quietos >= u16::from(PULSOS_INACTIVIDAD)
+            })
             && !self.grupo_en_contacto()
-            && self.en_alerta(true)
-            && self.en_alerta(false)
             && !self.temple(true).quebrado
             && !self.temple(false).quebrado
     }
@@ -3097,7 +3093,9 @@ pub(super) mod pruebas {
 
     fn medir(e: &mut Encuentro, pulsos: u8) {
         for _ in 0..pulsos {
-            e.actualizar_medicion();
+            let antes = e.fichas.clone();
+            e.registrar_observaciones();
+            e.medir_asaltar(&antes);
         }
     }
     #[test]
@@ -3131,7 +3129,8 @@ pub(super) mod pruebas {
         let norte = e.contexto.pasos[0].casillas[0].y;
         ubicar(&mut e, &[(4, 13, norte - 1)]);
         medir(&mut e, 1);
-        assert_eq!(e.medicion, postura::Medicion::default(), "hubo contacto");
+        let quietos = |e: &Encuentro| e.plan_activo(true).unwrap().avance.quietos;
+        assert_eq!(quietos(&e), 0, "hubo contacto");
         // Se separan y nadie vuelve a acercarse.
         ubicar(&mut e, &[(4, 24, 8)]);
         medir(&mut e, PULSOS_INACTIVIDAD + 1);
@@ -3151,33 +3150,6 @@ pub(super) mod pruebas {
         assert_eq!(b.tipo, TipoComportamiento::Cargar);
         assert_eq!(b.motivo, Some(MotivoComportamiento::Orden));
         assert!(!e.consigna(Consigna::Cargar), "la orden se cumplió");
-    }
-    #[test]
-    fn inactividad_sin_verse_tambien_se_ofrece() {
-        // El grupo se hizo fuerte lejos, fuera de la vista de los defensores,
-        // y nadie sale a buscar al otro: no es un empate a la vista, pero
-        // tampoco nadie toma la iniciativa.
-        // Sin haber entrado al campamento, el grupo no ve lo que pasa
-        // adentro.
-        let mut e = campamento(3, 1, 0);
-        ubicar(&mut e, &[(0, 3, 8), (1, 3, 9), (2, 3, 7)]);
-        e.alerta.extend([true, false]);
-        let plan = e.plan_activo(true).unwrap().id;
-        e.planes
-            .iter_mut()
-            .find(|p| p.id == plan)
-            .unwrap()
-            .consignas
-            .push(Consigna::Resistir);
-        assert!(!e.grupo_observa_rivales());
-        medir(&mut e, PULSOS_INACTIVIDAD + 1);
-        assert_eq!(ofrecida(&mut e), Some(Situacion::Inactividad));
-        // Mandar avanzar deja de resistir y lanza la orden, que sigue en pie
-        // mientras se acercan.
-        e.elegir(Opcion::Cargar).unwrap();
-        assert!(!e.consigna(Consigna::Resistir));
-        assert!(e.consigna(Consigna::Cargar));
-        assert!(!e.inactividad());
     }
     #[test]
     fn inactividad_la_orden_no_carga_desde_demasiado_lejos() {

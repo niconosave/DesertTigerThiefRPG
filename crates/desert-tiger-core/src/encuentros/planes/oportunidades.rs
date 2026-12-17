@@ -174,8 +174,16 @@ impl Encuentro {
                 let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
                 self.agregar_consignas(id, &[Consigna::AbrirsePaso, Consigna::Cargar]);
             }
+            // Mandar cargar es salir a pelear: el grupo queda en alerta
+            // aunque el rival no lo esté.
             (Situacion::Inactividad, Opcion::Cargar) => {
                 self.agregar_consignas(o.plan, &[Consigna::Cargar]);
+                self.alerta.insert(true);
+            }
+            (Situacion::Inactividad, Opcion::Esperar) => {
+                if let Some(p) = self.planes.iter_mut().find(|p| p.id == o.plan) {
+                    p.avance.esperas = p.avance.esperas.saturating_add(1);
+                }
             }
             // Saliendo sin paso oculto: a la carrera, o esperar otra vuelta
             // (la pregunta vuelve si tampoco llega la oportunidad).

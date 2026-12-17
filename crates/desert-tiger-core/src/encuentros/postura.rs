@@ -71,22 +71,6 @@ const RODEO_MAXIMO: u8 = 3;
 /// En una carga, cuántos pulsos antes que el más lento puede llegar alguien.
 const LLEGADA_PAREJA: usize = 1;
 
-/// Seguimiento de la distancia entre bandos: la menor separación (pasos hasta
-/// el choque) desde el último acercamiento y los pulsos sin acortarla.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Medicion {
-    pub menor: u8,
-    pub pulsos: u8,
-}
-impl Default for Medicion {
-    fn default() -> Self {
-        Self {
-            menor: SIN_LLEGADA,
-            pulsos: 0,
-        }
-    }
-}
-
 /// Ruta planificada para el pulso: hacia dónde va un actor y por dónde.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Movimiento {
@@ -855,29 +839,6 @@ impl Encuentro {
                     rival,
                 });
             }
-        }
-    }
-    /// Mide cuánto le falta a la banda para chocar con el grupo y cuenta los
-    /// pulsos en que nadie quiso acortar esa distancia: la base de la inactividad.
-    /// El contacto cierra la medición; cuando los bandos se separan, se mide
-    /// de nuevo desde ahí. Un bando a la ofensiva quiere combatir aunque
-    /// aguarde a los suyos: cuenta como acercarse.
-    pub(super) fn actualizar_medicion(&mut self) {
-        let separacion = Evaluador::nuevo(self, true)
-            .amenaza_mas_cercana()
-            .map_or(SIN_LLEGADA, |(t, _, _)| t);
-        let ofensiva = [true, false].into_iter().any(|aliado| {
-            self.combate_vigente(aliado)
-                .is_some_and(|b| b.tipo.es_ofensivo())
-        });
-        let m = &mut self.medicion;
-        if separacion == 0 {
-            *m = Medicion::default();
-        } else if ofensiva || separacion < m.menor {
-            m.menor = separacion;
-            m.pulsos = 0;
-        } else {
-            m.pulsos = m.pulsos.saturating_add(1);
         }
     }
     /// Si ningún rival capaz está en contacto con `q`: desde ahí se puede

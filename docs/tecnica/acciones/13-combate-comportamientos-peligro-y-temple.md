@@ -1531,6 +1531,9 @@ Segunda etapa de la presentación dramática. Todo se sintetiza en el momento
 
 ## 24. Inactividad en lugar de empate (2026-12-09)
 
+> Reemplazado por el contrato 16, §4.3.4 (etapa 5): la inactividad la mide
+> el plan Asaltar con lo que ve el grupo.
+
 Diseño: [inactividad en lugar de
 empate](../../diseno/combate-comportamientos-peligro-y-temple.md#inactividad-en-lugar-de-empate-2026-12-09).
 

@@ -245,6 +245,9 @@ pub struct Avance {
     /// Pulsos seguidos en que el grupo no lee a ningún rival viniendo ni
     /// peleando (lo usa Asaltar para dejar de resistir).
     pub sin_venir: u16,
+    /// Veces que el jugador eligió esperar ante la inactividad sin que
+    /// después cambiara nada (Asaltar): con una, ya no se ofrece esperar.
+    pub esperas: u16,
 }
 /// Por qué existe un plan.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -852,8 +855,6 @@ pub struct Encuentro {
     /// Paso elegido para cada actor que avanza o espera en guardia.
     /// Movimientos tácticos planificados para el pulso.
     movimientos: BTreeMap<IdFicha, postura::Movimiento>,
-    /// Distancia entre bandos y pulsos sin acortarla (inactividad).
-    medicion: postura::Medicion,
     pub desenlace: Option<Desenlace>,
     pub capturas: BTreeMap<IdFicha, IdFicha>,
     pub resultado: Option<ResultadoEncuentro>,

@@ -663,6 +663,30 @@ impl Encuentro {
 - Costo: 0,6 ms por pulso en los escenarios pesados.
 - Medición: prueba ignorada `acierto_lectura` (temporal, etapa 6).
 
+#### 4.3.4 Inactividad medida por Asaltar (etapa 5)
+
+Reemplaza la condición del contrato 13, §24. Se quitan `postura::Medicion`,
+`Encuentro::medicion` y `actualizar_medicion`.
+
+- `LecturaRivales::cercania`: pasos por camino del grupo al rival más
+  cercano que no lee como `Desconocido`. Sale del mismo cálculo de
+  distancias de la lectura, sin costo aparte.
+- `Encuentro::medir_asaltar(antes)` (antes `medir_resistir`), al cierre del
+  pulso: con Asaltar activo, `avance.quietos` vuelve a 0 si hay contacto, si
+  el grupo lee a alguien `Viene`, si `cercania` baja de `avance.mejor` o si
+  algún miembro capaz del grupo se movió; si no, suma 1. Sin rivales
+  conocidos queda en 0. También lleva el plazo de Resistir (`sin_venir`).
+- `inactividad()`: Asaltar activo con `quietos ≥ PULSOS_INACTIVIDAD` (4), sin
+  contacto y sin quiebre. Ya no exige que los bandos estén en alerta.
+- `Avance::esperas`: cuenta las veces que se eligió `Esperar` ante la
+  inactividad; vuelve a 0 cuando el plan avanza de verdad (contacto, alguien
+  viene o se acercan). Con una espera, la oferta queda en `Cargar`
+  (por defecto) o `Retirarse`.
+- Elegir `Cargar` ante la inactividad pone al grupo en alerta.
+- `reabrir` vuelve a 0 `mejor` y `quietos` de los planes Asaltar.
+- Prueba quitada: `inactividad_sin_verse_tambien_se_ofrece` (ese caso lo
+  cubre el plazo de Resistir).
+
 ### 4.4 Capa 5: la pizarra
 
 #### 4.4.1 Claves y entradas

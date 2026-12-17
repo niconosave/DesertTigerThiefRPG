@@ -64,14 +64,28 @@ impl Encuentro {
     /// o ya no queda quién venga): dejan de resistir y el plan vuelve a ir
     /// por lo suyo. Lo decide el plan con lo que el grupo ve, no con el
     /// estado interno del rival.
-    pub(crate) fn medir_resistir(&mut self) {
-        let Some(id) = self
+    ///
+    /// Además, Asaltar mide su quietud (`mejor`, `quietos`): está quieto
+    /// si nadie hace nada: el grupo no se mueve ni se acerca al rival más
+    /// cercano que conoce, nadie viene y no hay contacto. Sin rivales
+    /// conocidos no hay contra quién estar quieto.
+    pub(crate) fn medir_asaltar(&mut self, antes: &[Ficha]) {
+        let se_movio =
+            self.fichas.iter().zip(antes).any(|(a, b)| {
+                a.id == b.id && a.aliado && a.puede_actuar() && a.posicion != b.posicion
+            });
+        let Some((id, resistir)) = self
             .plan_activo(true)
-            .filter(|p| p.tipo == TipoPlan::Asaltar && p.tiene(Consigna::Resistir))
-            .map(|p| p.id)
+            .filter(|p| p.tipo == TipoPlan::Asaltar)
+            .map(|p| (p.id, p.tiene(Consigna::Resistir)))
         else {
             return;
         };
+        let cercania = self
+            .lectura
+            .cercania
+            .map(|c| c.min(u32::from(u16::MAX)) as u16);
+        let contacto = self.grupo_en_contacto();
         let viene = self.fichas.iter().any(|r| {
             !r.aliado
                 && self
@@ -81,6 +95,30 @@ impl Encuentro {
         let Some(p) = self.planes.iter_mut().find(|p| p.id == id) else {
             return;
         };
+        let a = &mut p.avance;
+        match cercania {
+            None => {
+                a.mejor = None;
+                a.quietos = 0;
+            }
+            Some(c) => {
+                let avanza = contacto || viene || a.mejor.is_some_and(|m| c < m);
+                if avanza || a.mejor.is_none() {
+                    a.mejor = Some(c);
+                    a.quietos = 0;
+                } else if se_movio {
+                    a.quietos = 0;
+                } else {
+                    a.quietos = a.quietos.saturating_add(1);
+                }
+                if avanza {
+                    a.esperas = 0;
+                }
+            }
+        }
+        if !resistir {
+            return;
+        }
         p.avance.sin_venir = if viene {
             0
         } else {
@@ -91,13 +129,18 @@ impl Encuentro {
             p.consignas.retain(|c| *c != Consigna::Resistir);
         }
     }
-    /// Nadie acorta la distancia: cargar, retirarse o esperar.
+    /// Nadie acorta la distancia: cargar, retirarse o esperar. Si ya
+    /// esperaron y nada cambió, esperar otra vez no cambia nada: solo
+    /// quedan cargar (por defecto) o retirarse.
     pub(super) fn oportunidad_asaltar(&self) -> Option<(Situacion, Vec<Opcion>)> {
         self.inactividad().then(|| {
-            (
-                Situacion::Inactividad,
-                vec![Opcion::Cargar, Opcion::Retirarse, Opcion::Esperar],
-            )
+            let esperaron = self.plan_activo(true).is_some_and(|p| p.avance.esperas > 0);
+            let opciones = if esperaron {
+                vec![Opcion::Cargar, Opcion::Retirarse]
+            } else {
+                vec![Opcion::Cargar, Opcion::Retirarse, Opcion::Esperar]
+            };
+            (Situacion::Inactividad, opciones)
         })
     }
 }

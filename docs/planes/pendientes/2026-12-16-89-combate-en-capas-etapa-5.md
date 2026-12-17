@@ -689,3 +689,24 @@ en el gran puerto, que es lo esperable: ahora se ve al de la escalera. La
 prueba de la Ladera vuelve a pasar. La del sirviente que da la alarma se
 adaptó: si el grupo cae antes de que el sirviente salga, basta con que se
 haya alejado. Referencia regrabada.
+
+### Inactividad medida por Asaltar (contrato 16, §4.3.4)
+
+La inactividad ya no exige que los dos bandos estén en alerta: la mide el
+plan Asaltar con lo que ve el grupo. Está quieto si nadie hace nada: el grupo
+no se mueve ni se acerca al rival conocido más cercano, nadie viene y no hay
+contacto. Si el jugador ya eligió esperar y nada cambió, la próxima vez solo
+se ofrece cargar (por defecto) o retirarse, y cargar pone al grupo en alerta.
+
+Lo que se probó en el camino:
+
+- Medir solo la distancia al rival conocido daba inactividades falsas: el
+  más cercano esperaba a otro que venía caminando (92 ofertas, casi todas
+  «Esperar»). Contar el movimiento del grupo como actividad lo corrige (14
+  ofertas en cuatro casos).
+- Banco: desenlaces iguales a la referencia en 7 de 8 casos; en el palacio
+  del barrio ordenado un bloqueo pasa a captura y «a la vista» empeora en 3
+  semillas (una más que la tolerancia). Referencia regrabada. Las partidas sin
+  desenlace no son empates quietos: el grupo se mueve sin cerrar. En una
+  traza (calles ordenadas, semilla 6) la carga arranca, se acercan de 13 a 6
+  pasos y la línea se disuelve: queda para el arreglo de Cargar.
