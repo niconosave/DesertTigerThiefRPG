@@ -329,16 +329,20 @@ pub(super) fn pulso(
             })
             .unwrap_or_default();
         let movido = if a.posicion != f.posicion {
-            format!(" (desde {},{})", a.posicion.x, a.posicion.y)
+            format!(
+                " (desde {},{},{})",
+                a.posicion.x, a.posicion.y, a.posicion.z
+            )
         } else {
             String::new()
         };
         let _ = writeln!(
             s,
-            "  {} ({},{}){movido} {estado}{}{propuesta}",
+            "  {} ({},{},{}){movido} {estado}{}{propuesta}",
             e(f.id),
             f.posicion.x,
             f.posicion.y,
+            f.posicion.z,
             if extra.is_empty() {
                 String::new()
             } else {

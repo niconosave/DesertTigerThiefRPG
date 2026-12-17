@@ -666,6 +666,7 @@ impl Encuentro {
             decision_evacuacion: Vec::new(),
             oportunidad: None,
             sucesos_pendientes: Vec::new(),
+            tapados: Vec::new(),
             abandonados_confirmados: BTreeSet::new(),
             evacuados: BTreeMap::new(),
             prioridad,

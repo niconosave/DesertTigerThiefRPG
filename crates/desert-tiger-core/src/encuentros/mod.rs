@@ -918,6 +918,10 @@ pub struct Encuentro {
     /// Mente del grupo (capa 4): lo que sabe de cada rival y cómo lo lee
     /// (ver `lectura.rs`).
     lectura: LecturaRivales,
+    /// Diagnóstico temporal (PLAN-2026-090, 6.1): quienes quisieron moverse
+    /// este pulso y quedaron tapados por una casilla ocupada, y si fue por un
+    /// compañero. No entra en la huella.
+    tapados: Vec<(IdFicha, bool)>,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Intento {

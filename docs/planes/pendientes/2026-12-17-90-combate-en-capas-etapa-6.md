@@ -517,8 +517,8 @@ facciones, aunque esta etapa no las implementa.
 
 ### 6.1 Diagnóstico (sin cambios de IA)
 
-2. [ ] El registro de combate anota el nivel (z) de cada ficha.
-3. [ ] Detectores en el banco, por partida. Solo cuentan los actores de un
+2. [x] El registro de combate anota el nivel (z) de cada ficha.
+3. [x] Detectores en el banco, por partida. Solo cuentan los actores de un
        plan del grupo o en combate; la rutina de los guardias no cuenta.
        - **Idas y vueltas:** la ficha vuelve a la casilla de dos pulsos
          antes (z incluida) varias veces seguidas.
@@ -529,9 +529,9 @@ facciones, aunque esta etapa no las implementa.
        - **Plan estancado:** sin avance más allá de su plazo, y no decide ni
          ofrece nada.
        - **Partidas bloqueadas** (ya se cuentan).
-4. [ ] Conteo de momentos por tipo: inicios por maniobra y motivo,
+4. [x] Conteo de momentos por tipo: inicios por maniobra y motivo,
        acometidas, desenlaces y decisiones ofrecidas.
-5. [ ] Línea base, anotada en este plan:
+5. [x] Línea base, anotada en este plan:
        - la distribución de cada detector (cuántas rachas de 1, 2, 3… pulsos),
          con un ejemplo de cada traba (semilla y pulso);
        - el conteo de momentos;
@@ -667,6 +667,152 @@ compara»), sin juzgar el balance.
 Esta sección no puede crear reglas de juego ni decisiones técnicas. Si durante
 la ejecución aparece una, se actualiza y aprueba primero su documento canónico;
 el plan solo registra el enlace y el efecto sobre el trabajo.
+
+## Línea base de la etapa 6 (6.1, 2026-12-17)
+
+Sin cambios de IA: el banco da igual que la referencia (0 semillas peores y 0
+mejores en todas las métricas) y las huellas siguen idénticas.
+
+Herramientas agregadas:
+
+- el registro de combate anota la z de cada ficha (`(x,y,z)`);
+- el núcleo anota en cada pulso quién quiso moverse y quedó tapado por una
+  casilla ocupada, y si fue por un compañero (`diag_tapados`, en el módulo
+  temporal `diagnostico.rs`; no entra en la huella);
+- el banco (`capacidad_combate`) informa, por caso, las rachas de cada
+  detector y el conteo de momentos.
+
+### Trabas (20 semillas por caso, 200 pulsos)
+
+Formato `largo:cuántas`. «peor» da la racha más larga con su semilla, el
+pulso en que empezó y la ficha.
+
+```
+== trabas Calles, barrio ordenado, sin agua
+   idas y vueltas: [1:114 2:11 3:2 4:3 5:1] · peor 5 (semilla 5, pulso 90, ficha 2)
+   tapado por un compañero: [1:198 2:25 3:1 7:5 8:1 10:2] · peor 10 (semilla 14, pulso 21, ficha 1)
+   tapado por un rival: [1:32 93:1] · peor 93 (semilla 20, pulso 93, ficha 1)
+   sin progreso: [1:4 2:11 3:1 4:10 7:4] · peor 7 (semilla 3, pulso 24, ficha 0)
+== trabas Calles, barrio viejo, río y mar, puerto
+   idas y vueltas: [1:240 2:25 3:7 5:2] · peor 5 (semilla 4, pulso 134, ficha 3)
+   tapado por un compañero: [1:222 2:21 3:6 4:1] · peor 4 (semilla 13, pulso 1, ficha 2)
+   tapado por un rival: [1:27 3:1] · peor 3 (semilla 8, pulso 82, ficha 0)
+   sin progreso: [1:3 3:4 4:2 7:1] · peor 7 (semilla 11, pulso 174, ficha 0)
+== trabas Campamento elevado en ladera
+   idas y vueltas: [1:155 2:34 3:8 4:3 5:1 6:5 7:2 8:1 9:1 13:1] · peor 13 (semilla 17, pulso 62, ficha 2)
+   tapado por un compañero: [1:135 2:25 3:7 4:2 5:3 6:3 7:1 9:3 10:1] · peor 10 (semilla 19, pulso 46, ficha 2)
+   tapado por un rival: [1:42 2:1] · peor 2 (semilla 16, pulso 69, ficha 0)
+   sin progreso: [1:6 2:1 4:3 5:1 7:1 8:3 9:1] · peor 9 (semilla 20, pulso 18, ficha 0)
+== trabas Descampado
+   idas y vueltas: [1:87 2:11 3:2 17:1 20:1] · peor 20 (semilla 19, pulso 29, ficha 1)
+   tapado por un compañero: [1:98 2:10 5:2 6:2 12:1 17:1 34:1 43:1] · peor 43 (semilla 15, pulso 23, ficha 2)
+   tapado por un rival: [1:11] · peor 1 (semilla 2, pulso 40, ficha 0)
+   sin progreso: [1:4 4:1 5:1 7:2 8:1 9:1] · peor 9 (semilla 10, pulso 15, ficha 0)
+== trabas Fuerte en descampado
+   idas y vueltas: [1:203 2:14 3:3] · peor 3 (semilla 2, pulso 131, ficha 9)
+   tapado por un compañero: [1:204 2:18 3:1] · peor 3 (semilla 7, pulso 3, ficha 2)
+   tapado por un rival: [1:41 2:1] · peor 2 (semilla 15, pulso 9, ficha 1)
+   sin progreso: [1:6 3:1 10:1] · peor 10 (semilla 18, pulso 143, ficha 0)
+== trabas Gran puerto, blanco en la aduana
+   idas y vueltas: [1:289 2:20 3:4 5:1 31:1] · peor 31 (semilla 16, pulso 75, ficha 1)
+   tapado por un compañero: [1:162 2:28 3:4 4:1 6:1 8:1 15:1 42:1 44:2 63:1 83:1 115:1] · peor 115 (semilla 13, pulso 86, ficha 2)
+   tapado por un rival: [1:50 2:3 44:1 115:1] · peor 115 (semilla 13, pulso 86, ficha 1)
+   sin progreso: [1:2 6:2 7:1 37:1 115:1] · peor 115 (semilla 13, pulso 86, ficha 0)
+== trabas Palacio, barrio ordenado, puerto
+   idas y vueltas: [1:267 2:22 3:5 4:2 5:3 7:1 10:1 24:1 31:1 33:1 35:1] · peor 35 (semilla 6, pulso 51, ficha 1)
+   tapado por un compañero: [1:187 2:18 3:5 9:2] · peor 9 (semilla 13, pulso 53, ficha 0)
+   tapado por un rival: [1:59] · peor 1 (semilla 1, pulso 113, ficha 2)
+   sin progreso: [1:14 2:2 3:1 6:1 9:2] · peor 9 (semilla 15, pulso 170, ficha 0)
+== trabas Palacio, barrio viejo, sin agua
+   idas y vueltas: [1:276 2:8 3:3 9:1 10:4 21:1 22:1 26:2] · peor 26 (semilla 8, pulso 128, ficha 0)
+   tapado por un compañero: [1:142 2:9 3:6] · peor 3 (semilla 1, pulso 198, ficha 0)
+   tapado por un rival: [1:16] · peor 1 (semilla 3, pulso 86, ficha 0)
+   sin progreso: [1:8 2:1 3:1 5:1] · peor 5 (semilla 1, pulso 176, ficha 0)
+```
+
+Lectura:
+
+- Las rachas de 1 y 2 pulsos son roce normal (alguien espera un pulso a que
+  se corra otro). Las trabas son las de 3 o más.
+- **Tapado por un compañero** de 3 o más: hay en todos los casos; las peores
+  son de 43 pulsos (descampado) y 115 (gran puerto, semilla 13, la partida
+  entera trabada).
+- **Idas y vueltas** de 3 o más: en todos los casos; las peores, de 20 a 35
+  pulsos (descampado, gran puerto, los dos palacios, campamento).
+- **Tapado por un rival**: casi siempre de un pulso; las rachas largas (93 y
+  115) coinciden con partidas trabadas.
+
+### Momentos (todos los casos juntos)
+
+Inicios: Juntos por cerrarse 209 (banda 183), Pelear 247, PorElJefe por jefe
+expuesto 161, Perseguir 149, Cargar por apertura 93, AlCaido 97, PorElJefe por
+desesperación 40, Cargar por contracarga 44, Juntos en un paso 43, Cargar por
+orden 24, PorElJefe por orden 10, Cargar por superioridad 12, Escoltar 5.
+Acometidas: 98.
+
+Desenlaces: la línea aguanta 169, el jefe aguanta 89, la persecución se agota
+77, el caído a salvo 53, la carga se agota 50, la línea se rompe 48, cae el
+jefe 39, expuestos 30, al caído se agota 29, queda solo 26, la carga rompe 20,
+la persecución rompe 11, llegan tarde 6, cae otro 6, queda solo (persecución)
+4, se estrellan 6, rodeados 3.
+
+Decisiones ofrecidas: inactividad 70, descubiertos 61, sin paso oculto 33, en
+posición 22, liberado 5.
+
+### Rendimiento (`medicion_pulsos`, `ESCENARIOS=todos PULSOS=120`, con perfil)
+
+```
+Calles, barrio viejo, sin agua: generación 32 ms, 120 pulsos, media 2.2 ms, máximo 7.3 ms
+Calles, barrio viejo, muelle: generación 48 ms, 120 pulsos, media 3.6 ms, máximo 12.4 ms
+Calles, barrio viejo, muelle, blanco al agua: generación 67 ms, 92 pulsos, media 3.1 ms, máximo 13.1 ms
+Calles, barrio viejo, puerto: generación 53 ms, 85 pulsos, media 3.7 ms, máximo 12.4 ms
+Calles, barrio viejo, río: generación 27 ms, 70 pulsos, media 1.4 ms, máximo 5.2 ms
+Calles, barrio viejo, río con muelle: generación 39 ms, 77 pulsos, media 1.5 ms, máximo 5.8 ms
+Calles, barrio viejo, río con puerto, blanco al agua: generación 74 ms, 99 pulsos, media 2.4 ms, máximo 9.7 ms
+Calles, barrio viejo, río y mar, puerto: generación 46 ms, 120 pulsos, media 2.3 ms, máximo 10.0 ms
+Calles, barrio ordenado, sin agua: generación 87 ms, 99 pulsos, media 4.8 ms, máximo 21.0 ms
+Calles, barrio ordenado, puerto: generación 100 ms, 75 pulsos, media 5.6 ms, máximo 19.0 ms
+Calles, barrio ordenado, puerto, blanco al agua: generación 98 ms, 120 pulsos, media 6.7 ms, máximo 22.1 ms
+Calles, barrio ordenado, río: generación 93 ms, 91 pulsos, media 5.5 ms, máximo 24.3 ms
+Calles, barrio ordenado, río con muelle, blanco al agua: generación 102 ms, 71 pulsos, media 4.6 ms, máximo 19.4 ms
+Calles, barrio ordenado, río y mar, puerto: generación 89 ms, 37 pulsos, media 4.5 ms, máximo 16.7 ms
+Palacio, barrio viejo, sin agua: generación 35 ms, 120 pulsos, media 3.2 ms, máximo 9.0 ms
+Palacio, barrio viejo, muelle: generación 34 ms, 120 pulsos, media 4.0 ms, máximo 11.0 ms
+Palacio, barrio ordenado, puerto: generación 35 ms, 104 pulsos, media 6.9 ms, máximo 15.5 ms
+Gran puerto, blanco en su barco: generación 74 ms, 120 pulsos, media 3.5 ms, máximo 9.6 ms
+Gran puerto, blanco en la carga: generación 74 ms, 120 pulsos, media 3.6 ms, máximo 9.3 ms
+Gran puerto, blanco en la aduana: generación 76 ms, 120 pulsos, media 3.5 ms, máximo 9.6 ms
+Campamento cavado en ladera: generación 19 ms, 57 pulsos, media 4.3 ms, máximo 10.2 ms
+Campamento elevado en ladera: generación 23 ms, 20 pulsos, media 4.2 ms, máximo 7.8 ms
+Campamento cavado en descampado: generación 24 ms, 76 pulsos, media 6.2 ms, máximo 10.3 ms
+Campamento elevado en bosque: generación 68 ms, 34 pulsos, media 4.5 ms, máximo 7.6 ms
+Fuerte en descampado: generación 51 ms, 86 pulsos, media 9.0 ms, máximo 28.4 ms
+Fuerte en ladera: generación 55 ms, 89 pulsos, media 8.7 ms, máximo 20.3 ms
+Fuerte en ribera: generación 144 ms, 99 pulsos, media 8.8 ms, máximo 26.0 ms
+Ladera: generación 11 ms, 31 pulsos, media 3.1 ms, máximo 7.2 ms
+Bosque: generación 22 ms, 51 pulsos, media 4.3 ms, máximo 9.9 ms
+Costa: generación 15 ms, 43 pulsos, media 4.0 ms, máximo 8.0 ms
+Ribera: generación 23 ms, 29 pulsos, media 3.2 ms, máximo 6.6 ms
+Pantano: generación 3 ms, 120 pulsos, media 0.9 ms, máximo 1.5 ms
+Descampado: generación 6 ms, 27 pulsos, media 2.3 ms, máximo 6.4 ms
+```
+
+Los tres fuertes ya pasan los 25 ms de máximo en algún pulso (28,4, 20,3 y
+26,0 ms), con medias de 8,7 a 9,0 ms.
+
+### Propuesta para la puerta (pendiente de visto bueno)
+
+- **Umbral de traba:** racha de 3 pulsos o más. Meta al cerrar 6.4: cero
+  rachas de 3 o más de idas y vueltas y de tapado por un compañero.
+- **Tapado por un rival y sin progreso:** no más rachas de 3 o más que en
+  esta línea base, por caso (con la tolerancia del banco: 2 semillas).
+- **Margen del compromiso:** se conserva la casilla salvo que otra llegue 2
+  pulsos antes. No sale de estos datos (la dirección de hoy no sostiene
+  nada); se revisa con los detectores en 6.4.
+- **Tolerancias del banco:** las de Verificación, sin cambios.
+- **Rendimiento:** la media de cada escenario, como mucho un 10 % sobre esta
+  línea base. El máximo, 25 ms o la línea base más un 10 %, lo que sea mayor
+  (por los fuertes).
 
 ## Revisión externa (2026-12-17)
 

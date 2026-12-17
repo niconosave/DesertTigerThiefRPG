@@ -2220,6 +2220,148 @@ mod pruebas {
 
     /// Una partida del banco: corre hasta el desenlace o `tope` pulsos y
     /// devuelve su línea de métricas.
+    /// Nombre de la variante de un valor, sin sus datos.
+    fn variante(v: &impl std::fmt::Debug) -> String {
+        let t = format!("{v:?}");
+        t.split(['{', '(', ' ']).next().unwrap_or("").to_string()
+    }
+
+    /// Detectores de trabas y conteo de momentos del banco (PLAN-2026-090,
+    /// 6.1). Cuentan rachas: pulsos seguidos en que una ficha va y vuelve, o
+    /// quiere moverse y la tapa una casilla ocupada. Solo cuentan el grupo y
+    /// quien pelea enterado; la rutina de los guardias, no.
+    #[derive(Default)]
+    struct Trabas {
+        // Por ficha: posiciones de los dos pulsos anteriores y rachas en curso.
+        previas: std::collections::BTreeMap<
+            u16,
+            (
+                Option<desert_tiger_core::encuentros::Posicion>,
+                Option<desert_tiger_core::encuentros::Posicion>,
+            ),
+        >,
+        en_curso: std::collections::BTreeMap<(u8, u16), (u32, u64)>,
+        estancado: (u32, u64),
+        // Por detector: largo de racha → cuántas.
+        rachas: std::collections::BTreeMap<(u8, u32), u32>,
+        // Por detector: la racha más larga, con semilla, pulso y ficha.
+        peor: std::collections::BTreeMap<u8, (u32, u64, u64, u16)>,
+        momentos: std::collections::BTreeMap<String, u32>,
+    }
+    const DETECTORES: [&str; 4] = [
+        "idas y vueltas",
+        "tapado por un compañero",
+        "tapado por un rival",
+        "sin progreso",
+    ];
+    impl Trabas {
+        fn momento(&mut self, m: String) {
+            *self.momentos.entry(m).or_default() += 1;
+        }
+        fn terminar(&mut self, d: u8, ficha: u16, semilla: u64, pulso: u64) {
+            let (n, desde) = if d == 3 {
+                std::mem::take(&mut self.estancado)
+            } else {
+                self.en_curso.remove(&(d, ficha)).unwrap_or_default()
+            };
+            if n == 0 {
+                return;
+            }
+            *self.rachas.entry((d, n)).or_default() += 1;
+            let _ = pulso;
+            let peor = self.peor.entry(d).or_default();
+            if n > peor.0 {
+                *peor = (n, semilla, desde, ficha);
+            }
+        }
+        fn seguir(&mut self, d: u8, ficha: u16, sigue: bool, semilla: u64, pulso: u64) {
+            if sigue {
+                let e = if d == 3 {
+                    &mut self.estancado
+                } else {
+                    self.en_curso.entry((d, ficha)).or_default()
+                };
+                if e.0 == 0 {
+                    e.1 = pulso;
+                }
+                e.0 += 1;
+            } else {
+                self.terminar(d, ficha, semilla, pulso);
+            }
+        }
+        fn observar(&mut self, m: &Encuentro, _caso: &str, semilla: u64) {
+            use desert_tiger_core::encuentros::Suceso;
+            let pulso = m.pulso;
+            let tapados = m.diag_tapados();
+            for f in &m.fichas {
+                let cuenta = f.puede_actuar() && (f.aliado || (f.pelea() && m.enterado(f.id)));
+                let id = f.id.0;
+                let (p2, p1) = self.previas.get(&id).copied().unwrap_or_default();
+                let vuelve = cuenta && p2 == Some(f.posicion) && p1 != Some(f.posicion);
+                self.seguir(0, id, vuelve, semilla, pulso);
+                let tapado = tapados.iter().find(|(t, _)| *t == f.id).map(|(_, c)| *c);
+                self.seguir(1, id, cuenta && tapado == Some(true), semilla, pulso);
+                self.seguir(2, id, cuenta && tapado == Some(false), semilla, pulso);
+                self.previas.insert(id, (p1, Some(f.posicion)));
+            }
+            self.seguir(3, 0, m.pulsos_sin_progreso() > 0, semilla, pulso);
+            for s in &m.sucesos {
+                let nombre = match s {
+                    Suceso::ComportamientoIniciado {
+                        tipo,
+                        motivo,
+                        aliado,
+                        ..
+                    } => format!(
+                        "inicia {} {tipo:?} por {}",
+                        if *aliado { "grupo" } else { "banda" },
+                        variante(motivo)
+                    ),
+                    Suceso::Acometida { aliado, .. } => {
+                        format!("acomete {}", if *aliado { "grupo" } else { "banda" })
+                    }
+                    Suceso::DesenlaceComportamiento {
+                        tipo, desenlace, ..
+                    } => {
+                        format!("desenlace {tipo:?}: {}", variante(desenlace))
+                    }
+                    _ => continue,
+                };
+                self.momento(nombre);
+            }
+        }
+        /// Fin de una partida: se cierran las rachas abiertas.
+        fn cerrar(&mut self, _caso: &str, semilla: u64, pulso: u64) {
+            let abiertas: Vec<(u8, u16)> = self.en_curso.keys().copied().collect();
+            for (d, f) in abiertas {
+                self.terminar(d, f, semilla, pulso);
+            }
+            self.terminar(3, 0, semilla, pulso);
+            self.previas.clear();
+        }
+        fn informar(&self, caso: &str) {
+            println!("== trabas {caso}");
+            for (d, nombre) in DETECTORES.iter().enumerate() {
+                let d = d as u8;
+                let dist: Vec<String> = self
+                    .rachas
+                    .iter()
+                    .filter(|((k, _), _)| *k == d)
+                    .map(|((_, n), c)| format!("{n}:{c}"))
+                    .collect();
+                let peor = self
+                    .peor
+                    .get(&d)
+                    .map(|(n, s, p, f)| format!(" · peor {n} (semilla {s}, pulso {p}, ficha {f})"))
+                    .unwrap_or_default();
+                println!("   {nombre}: [{}]{peor}", dist.join(" "));
+            }
+            for (m, n) in &self.momentos {
+                println!("   momento {m}: {n}");
+            }
+        }
+    }
+
     fn partida_de_capacidad(
         p: &Partida,
         (nombre, mision, lugar): (&str, &str, &str),
@@ -2227,6 +2369,7 @@ mod pruebas {
         tope: u64,
         tiempos: &mut Vec<f64>,
         mut registro: Option<&mut Vec<Vec<desert_tiger_core::encuentros::DiagRival>>>,
+        trabas: &mut Trabas,
     ) -> String {
         use desert_tiger_core::encuentros::{Desenlace, Situacion};
         let claves = p.contenido.claves();
@@ -2266,6 +2409,7 @@ mod pruebas {
                 if o.situacion == Situacion::SinPasoOculto {
                     sin_paso += 1;
                 }
+                trabas.momento(format!("decisión {}", variante(&o.situacion)));
                 let opcion = o.por_defecto();
                 motor.elegir(opcion).unwrap();
                 continue;
@@ -2280,6 +2424,7 @@ mod pruebas {
                 break;
             }
             tiempos.push(inicio.elapsed().as_secs_f64() * 1000.0);
+            trabas.observar(&motor, nombre, semilla);
             if let Some(r) = registro.as_deref_mut() {
                 r.push(motor.diag_rivales());
             }
@@ -2292,6 +2437,7 @@ mod pruebas {
             a_la_vista += u32::from(motor.grupo_a_la_vista());
             se_retiro |= motor.retirandose();
         }
+        trabas.cerrar(nombre, semilla, motor.pulso);
         let desenlace = match motor.desenlace {
             Some(Desenlace::Exito) => "exito",
             Some(Desenlace::Retirada) => "retirada",
@@ -2386,7 +2532,15 @@ mod pruebas {
             let pp = if caso.1 == "rescatar" { &p_rescate } else { &p };
             for semilla in 1..=semillas {
                 let mut pulsos = vec![];
-                partida_de_capacidad(pp, caso, semilla, tope, &mut vec![], Some(&mut pulsos));
+                partida_de_capacidad(
+                    pp,
+                    caso,
+                    semilla,
+                    tope,
+                    &mut vec![],
+                    Some(&mut pulsos),
+                    &mut Trabas::default(),
+                );
                 for t in 0..pulsos.len() {
                     for k in 0..pulsos[t].len() {
                         let Some(l) = pulsos[t][k].lectura else {
@@ -2489,6 +2643,7 @@ mod pruebas {
             std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/datos/capacidad.txt");
         let mut lineas = Vec::new();
         let mut tiempos = Vec::new();
+        let mut trabas: std::collections::BTreeMap<&str, Trabas> = Default::default();
         for caso in CASOS_CAPACIDAD {
             if pedidos
                 .as_ref()
@@ -2505,8 +2660,12 @@ mod pruebas {
                     tope,
                     &mut tiempos,
                     None,
+                    trabas.entry(caso.0).or_default(),
                 ));
             }
+        }
+        for (caso, t) in &trabas {
+            t.informar(caso);
         }
         tiempos.sort_by(f64::total_cmp);
         if let (Some(max), false) = (tiempos.last(), tiempos.is_empty()) {

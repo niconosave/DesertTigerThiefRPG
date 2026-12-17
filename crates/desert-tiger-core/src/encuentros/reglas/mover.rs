@@ -51,6 +51,7 @@ impl Encuentro {
         }
         let destinos = repartir_destinos(&aspirantes, reservados, &self.fichas);
         let permitidos = movimientos_permitidos(&destinos, &self.fichas);
+        self.anotar_tapados(&aspirantes, &destinos, &permitidos);
         for i in permitidos {
             let p = destinos[&i];
             let desde = self.fichas[i].posicion;

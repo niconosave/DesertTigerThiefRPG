@@ -22,6 +22,45 @@ pub struct DiagRival {
 }
 
 impl Encuentro {
+    /// Quienes quisieron moverse en el último pulso y no pudieron porque su
+    /// casilla estaba ocupada o la tomó otro, con `true` si el que la ocupaba
+    /// o la tomó es de su bando. Los frenados por un golpe no aspiran a
+    /// moverse, así que no cuentan.
+    pub fn diag_tapados(&self) -> &[(IdFicha, bool)] {
+        &self.tapados
+    }
+
+    pub(super) fn anotar_tapados(
+        &mut self,
+        aspirantes: &[(usize, Posicion)],
+        destinos: &BTreeMap<usize, Posicion>,
+        permitidos: &[usize],
+    ) {
+        let mut tapados = vec![];
+        for &(i, p) in aspirantes {
+            if permitidos.contains(&i) {
+                continue;
+            }
+            let f = &self.fichas[i];
+            // Quién la tiene: el que está parado ahí, o el que se la ganó.
+            let ocupante = self
+                .fichas
+                .iter()
+                .enumerate()
+                .find(|(j, o)| *j != i && o.puede_actuar() && o.posicion == p)
+                .map(|(j, _)| j)
+                .or_else(|| {
+                    destinos
+                        .iter()
+                        .find(|(j, q)| **j != i && **q == p)
+                        .map(|(j, _)| *j)
+                });
+            let Some(j) = ocupante else { continue };
+            tapados.push((f.id, self.fichas[j].aliado == f.aliado));
+        }
+        self.tapados = tapados;
+    }
+
     /// Cuánta información tiene el grupo para leer al rival (0 poca, 1
     /// media, 2 mucha): poca si está lejos o la alarma acaba de sonar;
     /// mucha si está cerca, alarmado y sin obstáculos en el medio.
