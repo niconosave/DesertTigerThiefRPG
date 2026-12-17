@@ -1134,7 +1134,6 @@ Orden: 1 y 2 primero, verificando huellas idénticas; después 3, con su
 medición. Objetivo: que el pulso del combate abierto en las calles quede por
 debajo de 25 ms.
 
-
 ## Propuesta: la amenaza entre grupos (pendiente de visto bueno)
 
 ### Cómo está hoy
