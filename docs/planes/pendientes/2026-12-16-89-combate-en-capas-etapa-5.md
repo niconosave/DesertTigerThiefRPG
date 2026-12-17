@@ -1346,3 +1346,23 @@ Huellas idénticas. Medido (media / máximo):
 Todos los escenarios quedan con máximo por debajo de 25 ms. Lo que sigue
 cambiando conducta (la amenaza del evaluador acotada como las vías) no hace
 falta por ahora.
+
+## 5.6: banco de capacidad contra la referencia (2026-12-17)
+
+La referencia del banco es de antes de la memoria de vigilancia y de la
+amenaza entre grupos; queda fuera de tolerancia en 6 escenarios. No se
+regrabó: espera la decisión del usuario.
+
+- **Lo esperado por diseño:** más pulsos esperando en los escenarios con
+  guardias (Palacio viejo 16 peores, Palacio ordenado 14, Gran puerto
+  aduana 14) y más tiempo hasta el objetivo (Palacio ordenado 123 → 174,
+  aduana 91 → 141). El grupo observa antes de colarse.
+- **Mejoras:** Campamento elevado en ladera pasa de 3 a 10 éxitos;
+  Descampado de 8 a 11.
+- **A mirar:** más pulsos a la vista en Palacio ordenado (15 peores),
+  Campamento elevado (11) y Fuerte en descampado (11); y en Palacio ordenado
+  ningún éxito (antes 4) y 4 extracciones peores. Posibles causas: las
+  casillas sin patrón cuestan `COSTO_VISTO` y no prohíben, así que a veces se
+  arriesgan; o el respaldo, que en ese palacio entra en casi la mitad de los
+  pulsos. Juzgar las decisiones (no el resultado) mirando registros de esas
+  semillas.
