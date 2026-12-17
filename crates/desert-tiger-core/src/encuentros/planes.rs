@@ -154,7 +154,6 @@ impl Encuentro {
         self.revisar_planes(false)?;
         self.prever_vigilancia();
         self.direcciones.clear();
-        self.rutas_decision.clear();
         let mut orden: Vec<_> = self
             .planes
             .iter()
@@ -238,9 +237,6 @@ impl Encuentro {
             for id in disponibles {
                 self.consumir_transicion()?;
                 let papel = papeles.get(&id).copied().unwrap_or(Papel::Espera);
-                if let Some(r) = rutas.remove(&id) {
-                    self.rutas_decision.insert(id, r);
-                }
                 if let Some(b) = self.comportamientos.get_mut(&comportamiento) {
                     b.papeles.insert(id, papel);
                 }

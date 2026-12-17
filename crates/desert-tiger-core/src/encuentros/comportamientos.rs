@@ -245,12 +245,7 @@ impl Encuentro {
         let rutas = std::cell::OnceCell::new();
         let siguiente = |meta, adyacente| {
             rutas
-                .get_or_init(|| {
-                    self.rutas_decision
-                        .get(&f.id)
-                        .cloned()
-                        .unwrap_or_else(|| self.mapa_rutas(i))
-                })
+                .get_or_init(|| self.mapa_rutas(i))
                 .iter()
                 .filter(|&(p, _)| {
                     *p != f.posicion
@@ -415,13 +410,7 @@ impl Encuentro {
     }
     pub(super) fn frontera_exploracion(&self, i: usize) -> Option<Posicion> {
         let f = &self.fichas[i];
-        let rutas_propias;
-        let rutas = if let Some(r) = self.rutas_decision.get(&f.id) {
-            r
-        } else {
-            rutas_propias = self.mapa_rutas(i);
-            &rutas_propias
-        };
+        let rutas = self.mapa_rutas(i);
         // Mantener el destino del comportamiento hasta alcanzarlo o perder su ruta.
         // Suspender el plan no obliga a elegir otra frontera al reanudarlo.
         if let Some(d) = self.direccion(f.id)

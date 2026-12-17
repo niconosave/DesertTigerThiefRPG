@@ -817,7 +817,6 @@ pub struct Encuentro {
     comportamientos: BTreeMap<IdComportamiento, ComportamientoActivo>,
     memoria_planes: BTreeMap<IdPlan, MemoriaPlan>,
     historial_direccion: Vec<SucesoDireccion>,
-    rutas_decision: BTreeMap<IdFicha, BTreeMap<Posicion, (u32, Posicion)>>,
     /// Datos derivados (contrato 16, 4.1.6): no son parte de la identidad.
     derivados: Derivados,
     pub fichas: Vec<Ficha>,

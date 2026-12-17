@@ -5,6 +5,46 @@ use mundo::terreno::{self, Terreno};
 #[cfg(test)]
 thread_local! {pub(super) static BUSQUEDAS_PRUEBA: std::cell::Cell<usize> = const {std::cell::Cell::new(0)};}
 
+/// Costo (pulsos) y primer paso hasta cada casilla alcanzable.
+pub(crate) type MapaRutas = BTreeMap<Posicion, (u32, Posicion)>;
+
+/// Lo que usa una búsqueda de rutas físicas: si no cambió, sirve la de antes.
+/// El grafo cambia con las puertas y con la memoria del grupo; las fichas,
+/// con cada paso.
+#[derive(Clone)]
+pub(crate) struct ClaveRutas {
+    grafo: std::sync::Arc<mundo::grafo::GrafoPasos>,
+    desde: (Posicion, bool),
+    /// Fichas en pie: identidad, posición y bando.
+    fichas: Vec<(IdFicha, Posicion, bool)>,
+    /// Las sigilosas dependen de la previsión de los guardias, que se hace
+    /// una vez por pulso: valen solo en el pulso en que se buscaron.
+    sigilo: Option<u64>,
+}
+
+impl ClaveRutas {
+    fn de(vista: &Perspectiva, desde: usize, sigilo: Option<u64>) -> Self {
+        let f = &vista.fichas()[desde];
+        Self {
+            grafo: std::sync::Arc::clone(vista.grafo()),
+            desde: (f.posicion, f.aliado),
+            fichas: vista
+                .fichas()
+                .iter()
+                .filter(|f| f.puede_actuar())
+                .map(|f| (f.id, f.posicion, f.aliado))
+                .collect(),
+            sigilo,
+        }
+    }
+    fn coincide(&self, otra: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.grafo, &otra.grafo)
+            && self.desde == otra.desde
+            && self.fichas == otra.fichas
+            && self.sigilo == otra.sigilo
+    }
+}
+
 impl Encuentro {
     pub fn terreno(&self, p: Posicion) -> Option<Celda> {
         if p.x >= self.ancho || p.y >= self.alto || p.z >= self.altura {
@@ -351,20 +391,37 @@ impl Encuentro {
         Ok(())
     }
 
-    pub(super) fn mapa_rutas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
+    /// Rutas de la ficha `desde` según lo que conoce. Las físicas salen de
+    /// la pizarra si nada de lo que usan cambió; se prestan, no se copian.
+    pub(super) fn mapa_rutas(&self, desde: usize) -> std::sync::Arc<MapaRutas> {
         let _perfil = crate::perfil::medir("mapa_rutas");
+        let id = self.fichas[desde].id;
+        let Some(vista) = self.perspectiva_de(id) else {
+            return Default::default();
+        };
+        // Mientras el grupo va en silencio (infiltrándose, emboscando o
+        // saliendo sin que nadie sepa de él), sus rutas evitan lo que
+        // vigilarán los guardias: dependen de la previsión del pulso.
+        let sigilo = (self.grupo_en_silencio() && self.fichas[desde].aliado).then_some(self.pulso);
+        let clave = ClaveRutas::de(&vista, desde, sigilo);
+        if let Some((k, r)) = self.derivados.pizarra.borrow().rutas.get(&id)
+            && k.coincide(&clave)
+        {
+            return std::sync::Arc::clone(r);
+        }
         #[cfg(test)]
         BUSQUEDAS_PRUEBA.with(|n| n.set(n.get() + 1));
-        match self.perspectiva_de(self.fichas[desde].id) {
-            // Mientras el grupo va en silencio (infiltrándose, emboscando o
-            // saliendo sin que nadie sepa de él), sus rutas evitan lo que
-            // vigilarán los guardias.
-            Some(vista) if self.grupo_en_silencio() && self.fichas[desde].aliado => {
-                self.rutas_sigilosas(&vista, desde)
-            }
-            Some(vista) => self.rutas_fisicas(&vista, desde),
-            None => BTreeMap::new(),
-        }
+        let r = std::sync::Arc::new(if sigilo.is_some() {
+            self.rutas_sigilosas(&vista, desde)
+        } else {
+            self.rutas_fisicas(&vista, desde)
+        });
+        self.derivados
+            .pizarra
+            .borrow_mut()
+            .rutas
+            .insert(id, (clave, std::sync::Arc::clone(&r)));
+        r
     }
 
     /// Rutas físicas sobre el mundo real, con todas las fichas.

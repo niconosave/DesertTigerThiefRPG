@@ -58,6 +58,11 @@ impl<'a> Perspectiva<'a> {
         &self.fichas
     }
 
+    /// El grafo de pasos con que se busca en esta perspectiva.
+    pub(crate) fn grafo(&self) -> &Arc<GrafoPasos> {
+        &self.grafo
+    }
+
     pub(crate) fn ficha(&self, id: IdFicha) -> Option<&Ficha> {
         self.fichas.iter().find(|f| f.id == id)
     }
@@ -352,6 +357,15 @@ pub(crate) struct Pizarra {
     /// Clave: revisión de las puertas, espacios descubiertos y versión de la
     /// memoria.
     grupo: Option<((u64, usize, u64), Arc<VistaTerreno>, Arc<GrafoPasos>)>,
+    /// Rutas físicas de cada ficha, con la clave con que se buscaron
+    /// (`espacio::ClaveRutas`): se prestan sin copiar mientras valgan.
+    pub(crate) rutas: BTreeMap<
+        IdFicha,
+        (
+            super::super::espacio::ClaveRutas,
+            Arc<super::super::espacio::MapaRutas>,
+        ),
+    >,
     /// Último pulso en que se comprobó cada entrada (real, grupo).
     #[cfg(feature = "verificar_pizarra")]
     verificada: [Option<u64>; 2],

@@ -137,7 +137,7 @@ const PELIGRO_CAIDO: u8 = 4;
 /// La escolta dura lo que tarde en salir: el combustible no la termina.
 const COMBUSTIBLE_ESCOLTA: u8 = u8::MAX;
 
-pub(super) type Rutas = BTreeMap<IdFicha, BTreeMap<Posicion, (u32, Posicion)>>;
+pub(super) type Rutas = BTreeMap<IdFicha, std::sync::Arc<espacio::MapaRutas>>;
 
 /// Mapas de peligro calculados a demanda, uno por bando, durante un pulso.
 pub(super) struct Mapas<'a> {
@@ -608,15 +608,10 @@ impl Encuentro {
         // o, si no decidió con el plan (el evacuado), por las que calcula él
         // mismo. Sin eso, la escolta lo creía quieto y se le paraba delante.
         let destino = self
-            .rutas_decision
-            .get(&protegido.id)
-            .cloned()
-            .or_else(|| {
-                self.fichas
-                    .iter()
-                    .position(|o| o.id == protegido.id)
-                    .map(|j| self.mapa_rutas(j))
-            })
+            .fichas
+            .iter()
+            .position(|o| o.id == protegido.id)
+            .map(|j| self.mapa_rutas(j))
             .and_then(|rutas| rutas.get(&self.entrada).map(|(_, primero)| *primero))
             .unwrap_or(protegido.posicion);
         let mapa = mapas.de(f.aliado);
@@ -1623,11 +1618,7 @@ impl Encuentro {
                     return Intento::Huir;
                 }
                 let mapa = mapas.de(f.aliado);
-                let rutas = self
-                    .rutas_decision
-                    .get(&f.id)
-                    .cloned()
-                    .unwrap_or_else(|| self.mapa_rutas(i));
+                let rutas = self.mapa_rutas(i);
                 let destino = rutas
                     .iter()
                     .filter(|(p, _)| self.borde(**p) && !ocupada(**p))
