@@ -743,3 +743,31 @@ El rival choca en el 82 % de sus cargas.
   pierde). «A la vista» y «sin progreso» quedan fuera de tolerancia en el
   fuerte, el gran puerto y el palacio del barrio ordenado. Referencia
   regrabada.
+
+## Rediseño del combate abierto: cierre y pendientes (2026-12-17)
+
+Decisión del usuario: el rediseño termina acá y se retoma el plan (5.4).
+La IA de dirección se rehace en la etapa 6 (planes, comportamientos y
+papeles), así que lo que queda se revisa ahí, no ahora.
+
+Decisiones:
+
+- Que alguien huya tan rápido o más que quien lo persigue y se escape es
+  válido: no es un error de IA.
+- Que el grupo tarde en encontrar al objetivo (explora lejos de donde está)
+  se resolverá más adelante con pistas sobre dónde puede estar.
+
+Pendientes para la etapa 6 (o cuando aparezcan jugando):
+
+1. **Salidas que no llegan (fuerte):** después de matar al objetivo, el
+   grupo sigue peleando mientras sale y no llega a la salida en 200 pulsos
+   (8 de 20 semillas). Ver si es lógico o si pelea cuando debería irse.
+2. **Defensores ante la alarma:** guardias que la oyen y no hacen nada útil.
+   Sin medir.
+3. **Otros planes estancados:** revisar si Salir o Retirada se atascan como
+   lo hacía Asaltar (ya resuelto con la inactividad nueva).
+4. **Amenazas no vistas en la lectura:** una alarma sin saber quién la oyó y
+   refuerzos nunca vistos. Planeado, no implementado.
+5. **Banco fuera de tolerancia contra la etapa 4:** la referencia se
+   regrabó con cada arreglo; el punto 16 de la 5.6 se compara contra la
+   referencia actual.
