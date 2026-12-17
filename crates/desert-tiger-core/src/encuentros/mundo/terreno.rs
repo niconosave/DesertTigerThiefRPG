@@ -96,8 +96,14 @@ pub(crate) fn obstaculo_en_perfil(t: &impl Terreno, p: Posicion) -> Option<IdEle
     })
 }
 
+/// Dos casillas en contacto: vecinas en el mismo nivel (en diagonal, sin
+/// cortar esquinas) o unidas por un paso de escalera: en una escalera se
+/// pelea de un escalón al otro.
 pub(crate) fn contacto(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
-    if a.z != b.z || distancia(a, b) != 1 {
+    if a.z != b.z {
+        return transicion_vertical(t, a, b);
+    }
+    if distancia(a, b) != 1 {
         return false;
     }
     if a.x != b.x && a.y != b.y {
@@ -171,8 +177,8 @@ pub(crate) fn vecinos(t: &impl Terreno, p: Posicion) -> Vecinos {
     r
 }
 
-/// Vecinas en contacto: desde ellas se golpea o se recoge. Un paso de
-/// escalera comunica niveles, pero no pone en contacto.
+/// Vecinas en contacto: desde ellas se golpea o se recoge, también de un
+/// escalón al otro.
 pub(crate) fn contactos(t: &impl Terreno, p: Posicion) -> Vecinos {
     vecinos(t, p).retener(|q| contacto(t, p, q))
 }

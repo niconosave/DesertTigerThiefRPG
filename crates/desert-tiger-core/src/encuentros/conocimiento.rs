@@ -59,6 +59,10 @@ impl Encuentro {
         if !self.enterado(observador.id) {
             return false;
         }
+        // Lo que está pegado se ve, aunque sea otro espacio.
+        if self.contacto(observador.posicion, blanco.posicion) {
+            return true;
+        }
         let Some(destino) = self.espacio_en(blanco.posicion) else {
             return false;
         };

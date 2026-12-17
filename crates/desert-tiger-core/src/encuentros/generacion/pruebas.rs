@@ -1747,7 +1747,9 @@ fn un_sirviente_que_ve_al_grupo_da_la_alarma_no_pelea_y_huye() {
     });
     assert!(!golpes_al_sirviente);
     let s = e.ficha(sirviente).unwrap();
-    assert!(s.salio && s.golpes == 0, "{:?}", s.posicion);
+    // Si el combate termina antes (el grupo cae), basta con que se aleje.
+    let alejado = distancia(s.posicion, visible) > distancia(desde, visible);
+    assert!((s.salio || alejado) && s.golpes == 0, "{:?}", s.posicion);
 }
 
 #[test]

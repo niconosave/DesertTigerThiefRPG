@@ -674,4 +674,18 @@ fuerte pasa de bloqueado 9 a 12, y «a la vista» empeora en algunas semillas
 para en un escalón de una escalera. Dos escalones seguidos comunican niveles
 pero no ponen en contacto, y desde abajo no se lo ve: el grupo llega al
 escalón de al lado, no puede golpearlo ni pasar, y la partida se bloquea.
-Pendiente de decisión del usuario.
+Resuelto abajo.
+
+### Pelear y ver en la escalera (reglas)
+
+Decisión del usuario: dos escalones unidos por un paso de escalera
+(`transicion_vertical`) ponen en contacto (`terreno::contacto`), así que se
+golpea y se recoge de un escalón al otro. Y lo que está en contacto con
+alguien se ve aunque sea otro espacio (`ficha_observable` para el grupo,
+`participante_observable_por` para el rival). Banco: el fuerte pasa de
+bloqueado 12 a 0 (captura 6, éxito 3, retirada 1, sin desenlace 10) y
+«sin progreso» mejora en 13 semillas; «a la vista» empeora en el fuerte y
+en el gran puerto, que es lo esperable: ahora se ve al de la escalera. La
+prueba de la Ladera vuelve a pasar. La del sirviente que da la alarma se
+adaptó: si el grupo cae antes de que el sirviente salga, basta con que se
+haya alejado. Referencia regrabada.

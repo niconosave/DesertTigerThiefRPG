@@ -1035,6 +1035,15 @@ impl Encuentro {
         if f.aliado && !f.cautivo {
             return true;
         }
+        // Lo que está pegado a alguien del grupo se ve, aunque sea otro
+        // espacio: el guardia en el escalón de arriba.
+        if self
+            .fichas
+            .iter()
+            .any(|m| m.aliado && m.puede_actuar() && self.contacto(m.posicion, f.posicion))
+        {
+            return true;
+        }
         let Some(destino) = self.espacio_en(f.posicion) else {
             return false;
         };

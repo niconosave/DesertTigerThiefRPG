@@ -1754,6 +1754,11 @@ mod pruebas {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
             }
+            // La gente de la calle puede ver la salida: se sale a la carrera.
+            if matches!(p.vista(), VistaSesion::Encuentro(v) if v.decision.is_some()) {
+                elegir(&mut p, None);
+                continue;
+            }
             avanzar(&mut p);
         }
         let e = &p.ataque.as_ref().unwrap().motor;
