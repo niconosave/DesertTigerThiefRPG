@@ -4,7 +4,7 @@
 //! el objetivo.
 use super::super::combate::Decision;
 use super::super::*;
-use super::{Cambio, Rutas};
+use super::Cambio;
 
 /// Pulsos sin que nadie venga para dejar de resistir.
 const PLAZO_RESISTIR: u16 = 6;
@@ -14,17 +14,16 @@ impl Encuentro {
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        rutas: &Rutas,
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Result<Decision, ErrorEncuentro> {
         // Por el objetivo, no se detienen a combatir: van a buscarlo y solo
         // pelean con quien les quede pegado.
         if plan.tiene(Consigna::AlObjetivo) {
-            return Ok(self.decidir_generico(plan, disponibles, rutas, reservados));
+            return Ok(self.decidir_generico(plan, disponibles, reservados));
         }
-        Ok(match self.decidir_combate(plan, disponibles, rutas)? {
+        Ok(match self.decidir_combate(plan, disponibles)? {
             Some(d) => d,
-            None => self.decidir_generico(plan, disponibles, rutas, reservados),
+            None => self.decidir_generico(plan, disponibles, reservados),
         })
     }
     /// Quebrado el grupo o dispersado el rival, se retiran. Con lo buscado

@@ -4,14 +4,13 @@
 //! arrimarse como en `Emboscar`.
 use super::super::combate::Decision;
 use super::super::*;
-use super::{Cambio, Rutas};
+use super::Cambio;
 
 impl Encuentro {
     pub(super) fn decidir_infiltrarse(
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        rutas: &Rutas,
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Decision {
         if plan.tiene(Consigna::Arrimarse) {
@@ -21,7 +20,7 @@ impl Encuentro {
                 inicio: None,
             };
         }
-        self.decidir_generico(plan, disponibles, rutas, reservados)
+        self.decidir_generico(plan, disponibles, reservados)
     }
     /// Con lo buscado en mano, a la salida (en silencio, si nadie los vio).
     /// Descubiertos, o sin paso oculto, el jugador decide cómo responder.

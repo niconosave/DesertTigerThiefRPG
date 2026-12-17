@@ -2,19 +2,18 @@
 //! combate; si no elige nada, cada uno va por el intruso más cercano.
 use super::super::combate::Decision;
 use super::super::*;
-use super::{Cambio, Rutas};
+use super::Cambio;
 
 impl Encuentro {
     pub(super) fn decidir_defender(
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        rutas: &Rutas,
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Result<Decision, ErrorEncuentro> {
-        Ok(match self.decidir_combate(plan, disponibles, rutas)? {
+        Ok(match self.decidir_combate(plan, disponibles)? {
             Some(d) => d,
-            None => self.decidir_generico(plan, disponibles, rutas, reservados),
+            None => self.decidir_generico(plan, disponibles, reservados),
         })
     }
     pub(super) fn cambio_defender(&self) -> Option<Cambio> {

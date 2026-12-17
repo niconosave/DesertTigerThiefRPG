@@ -3,19 +3,18 @@
 use super::super::combate::ALCANCE_CARGA;
 use super::super::combate::Decision;
 use super::super::*;
-use super::{Cambio, Rutas};
+use super::Cambio;
 
 impl Encuentro {
     pub(super) fn decidir_salir(
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        rutas: &Rutas,
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Decision {
         match self.decidir_escolta(plan, disponibles) {
             Some(d) => d,
-            None => self.decidir_generico(plan, disponibles, rutas, reservados),
+            None => self.decidir_generico(plan, disponibles, reservados),
         }
     }
     /// Quebrados o con el rival disperso, se retiran. Si lo que sacaban

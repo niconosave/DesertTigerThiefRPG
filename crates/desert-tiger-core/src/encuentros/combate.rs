@@ -137,8 +137,6 @@ const PELIGRO_CAIDO: u8 = 4;
 /// La escolta dura lo que tarde en salir: el combustible no la termina.
 const COMBUSTIBLE_ESCOLTA: u8 = u8::MAX;
 
-pub(super) type Rutas = BTreeMap<IdFicha, std::sync::Arc<espacio::MapaRutas>>;
-
 /// Mapas de peligro calculados a demanda, uno por bando, durante un pulso.
 pub(super) struct Mapas<'a> {
     enc: &'a Encuentro,
@@ -284,7 +282,6 @@ impl Encuentro {
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        rutas: &Rutas,
     ) -> Result<Option<Decision>, ErrorEncuentro> {
         let aliado = Self::bando_del_plan(plan);
         // Sin alerta no hay combate que decidir: el bando sigue su plan. El
@@ -330,13 +327,8 @@ impl Encuentro {
             }));
         }
         let mapa = MapaPeligro::calcular(self, aliado, &BTreeMap::new());
-        type Imaginar = fn(
-            &Encuentro,
-            &PlanLocal,
-            &[IdFicha],
-            &Rutas,
-            &MapaPeligro,
-        ) -> Result<Propuesta, String>;
+        type Imaginar =
+            fn(&Encuentro, &PlanLocal, &[IdFicha], &MapaPeligro) -> Result<Propuesta, String>;
         let repertorio: [(TipoComportamiento, Imaginar); 6] = [
             (TipoComportamiento::AlCaido, Self::imaginar_al_caido),
             (TipoComportamiento::PorElJefe, Self::imaginar_por_el_jefe),
@@ -348,7 +340,7 @@ impl Encuentro {
         let mut evaluados: Vec<Evaluacion> = vec![];
         let mut elegido = None;
         for (tipo, imaginar) in repertorio {
-            match imaginar(self, plan, disponibles, rutas, &mapa) {
+            match imaginar(self, plan, disponibles, &mapa) {
                 Ok(p) => {
                     evaluados.push((tipo, Ok(p.motivo)));
                     elegido = Some(p);
@@ -692,7 +684,6 @@ impl Encuentro {
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        _rutas: &Rutas,
         mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
         let aliado = Self::bando_del_plan(plan);
@@ -800,7 +791,6 @@ impl Encuentro {
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        _rutas: &Rutas,
         mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
         let aliado = Self::bando_del_plan(plan);
@@ -892,7 +882,6 @@ impl Encuentro {
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        _rutas: &Rutas,
         _mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
         let aliado = Self::bando_del_plan(plan);
@@ -1017,7 +1006,6 @@ impl Encuentro {
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        _rutas: &Rutas,
         mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
         let aliado = Self::bando_del_plan(plan);
@@ -1155,7 +1143,6 @@ impl Encuentro {
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        _rutas: &Rutas,
         mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
         let aliado = Self::bando_del_plan(plan);
@@ -1232,7 +1219,6 @@ impl Encuentro {
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        _rutas: &Rutas,
         mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
         let aliado = Self::bando_del_plan(plan);

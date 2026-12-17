@@ -20,8 +20,6 @@ mod salir;
 mod sigilo;
 mod vigilar;
 
-use super::combate::Rutas;
-
 /// Paso a otro plan que decide la lógica del plan vigente.
 pub(super) struct Cambio {
     pub hacia: TipoPlan,
@@ -212,24 +210,11 @@ impl Encuentro {
             if disponibles.is_empty() {
                 continue;
             }
-            let mut rutas = BTreeMap::new();
-            for &id in &disponibles {
-                // Un guardia que vigila sigue su rutina: no necesita rutas.
-                if plan.tipo == TipoPlan::Vigilar {
-                    continue;
-                }
-                let indice = self
-                    .fichas
-                    .iter()
-                    .position(|a| a.id == id)
-                    .ok_or("ficha inexistente")?;
-                rutas.insert(id, self.mapa_rutas(indice));
-            }
             let Decision {
                 tipo,
                 papeles,
                 inicio,
-            } = self.decidir_plan(&plan, &disponibles, &rutas, &mut reservados)?;
+            } = self.decidir_plan(&plan, &disponibles, &mut reservados)?;
             let comportamiento = self.instancia_para(plan.id, tipo, &disponibles)?;
             if let Some(inicio) = inicio {
                 self.iniciar_combate(comportamiento, &plan, inicio);
@@ -260,17 +245,16 @@ impl Encuentro {
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        rutas: &Rutas,
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Result<Decision, ErrorEncuentro> {
         Ok(match plan.tipo {
-            TipoPlan::Infiltrarse => self.decidir_infiltrarse(plan, disponibles, rutas, reservados),
-            TipoPlan::Emboscar => self.decidir_emboscar(plan, disponibles, rutas, reservados),
-            TipoPlan::Asaltar => self.decidir_asaltar(plan, disponibles, rutas, reservados)?,
-            TipoPlan::Salir => self.decidir_salir(plan, disponibles, rutas, reservados),
-            TipoPlan::Retirada => self.decidir_retirada(plan, disponibles, rutas, reservados),
+            TipoPlan::Infiltrarse => self.decidir_infiltrarse(plan, disponibles, reservados),
+            TipoPlan::Emboscar => self.decidir_emboscar(plan, disponibles, reservados),
+            TipoPlan::Asaltar => self.decidir_asaltar(plan, disponibles, reservados)?,
+            TipoPlan::Salir => self.decidir_salir(plan, disponibles, reservados),
+            TipoPlan::Retirada => self.decidir_retirada(plan, disponibles, reservados),
             TipoPlan::Vigilar => self.decidir_vigilar(disponibles),
-            TipoPlan::Defender => self.decidir_defender(plan, disponibles, rutas, reservados)?,
+            TipoPlan::Defender => self.decidir_defender(plan, disponibles, reservados)?,
             TipoPlan::Huir => self.decidir_huir(plan, disponibles),
         })
     }
@@ -301,7 +285,6 @@ impl Encuentro {
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        rutas: &Rutas,
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Decision {
         let tipo = self.tipo_generico(plan);
@@ -313,7 +296,13 @@ impl Encuentro {
                 && f.aliado
                 && !self.fichas.iter().any(|h| h.transportado_por == Some(id))
             {
-                let rutas = &rutas[&id];
+                // Las rutas se piden cuando hacen falta: salen de la pizarra.
+                let rutas = self.mapa_rutas(
+                    self.fichas
+                        .iter()
+                        .position(|a| a.id == id)
+                        .expect("ficha disponible"),
+                );
                 self.fichas
                     .iter()
                     .filter(|h| {

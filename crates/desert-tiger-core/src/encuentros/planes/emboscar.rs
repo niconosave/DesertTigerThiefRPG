@@ -21,29 +21,28 @@
 use super::super::combate::Decision;
 use super::super::vigilancia::{ALCANCE_VISTA, COSTO_VISTO, linea};
 use super::super::*;
+use super::Cambio;
 use super::sigilo::RADIO_PUESTO;
-use super::{Cambio, Rutas};
 
 impl Encuentro {
     pub(super) fn decidir_emboscar(
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        rutas: &Rutas,
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Decision {
         // Hasta ver al objetivo no hay mirador que buscar: exploran. Una vez
         // elegido el mirador, saben dónde está aunque lo pierdan de vista.
         if plan.puesto.is_none() && !plan.tiene(Consigna::Escabullirse) && !self.objetivo_conocido()
         {
-            return self.decidir_generico(plan, disponibles, rutas, reservados);
+            return self.decidir_generico(plan, disponibles, reservados);
         }
         let papeles = if plan.tiene(Consigna::Escabullirse) {
             self.acecho(disponibles)
         } else if plan.tiene(Consigna::Arrimarse) {
             self.arrimarse(disponibles)
         } else {
-            self.ir_al_mirador(plan, disponibles, rutas)
+            self.ir_al_mirador(plan, disponibles)
         };
         Decision {
             tipo: TipoComportamiento::Acechar,
@@ -58,12 +57,11 @@ impl Encuentro {
         &mut self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        rutas: &Rutas,
     ) -> BTreeMap<IdFicha, Papel> {
         let vigente = plan
             .puesto
             .filter(|p| self.lugares_en_el_mirador(*p, disponibles).is_some());
-        let puesto = vigente.or_else(|| self.mirador(disponibles, rutas));
+        let puesto = vigente.or_else(|| self.mirador(disponibles));
         if let Some(p) = self.planes.iter_mut().find(|p| p.id == plan.id) {
             p.puesto = puesto;
         }
@@ -187,7 +185,7 @@ impl Encuentro {
 
     /// El mejor mirador al alcance del grupo, si hay alguno. Ver la
     /// cabecera del módulo.
-    fn mirador(&self, miembros: &[IdFicha], rutas: &Rutas) -> Option<Posicion> {
+    fn mirador(&self, miembros: &[IdFicha]) -> Option<Posicion> {
         let objetivo = self.ficha(self.objetivo?)?;
         let lider = self
             .lider(true)
@@ -204,8 +202,7 @@ impl Encuentro {
             .first()
             .cloned()
             .unwrap_or_default();
-        rutas
-            .get(&lider)?
+        self.mapa_rutas(self.fichas.iter().position(|f| f.id == lider)?)
             .iter()
             .filter(|(_, (coste, _))| *coste < COSTO_VISTO)
             .filter_map(|(q, (coste, _))| {
