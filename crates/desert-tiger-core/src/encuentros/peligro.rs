@@ -56,32 +56,41 @@ impl Tiempos {
         self.lugar(p).is_some_and(|i| self.tabla[i] != SIN_TIEMPO)
     }
     /// En el orden en que se alcanzaron.
+    #[cfg(test)]
     fn iter(&self) -> impl Iterator<Item = (Posicion, u8)> + '_ {
         self.alcanzadas.iter().copied()
     }
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub(super) struct CasillaPeligro {
-    /// Llegada para atacar esta casilla, por fuente rival.
-    pub rivales: BTreeMap<IdFicha, u8>,
-    /// Llegada para pararse en esta casilla, por ficha propia.
-    pub propios: BTreeMap<IdFicha, u8>,
-    pub controlada_por: BTreeSet<IdFicha>,
-    pub brecha: bool,
-    pub desborde: bool,
+/// Pulsos que se sigue mirando después de tocar al otro grupo: lo que pasa
+/// alrededor del contacto (levantar a un caído, escoltar, abrirse paso).
+const MARGEN_AMENAZA: u8 = 5;
+/// Más allá de esto, la amenaza no cuenta: está lejos.
+const HORIZONTE_AMENAZA: u8 = super::postura::HORIZONTE_EXPOSICION;
+
+/// Una punta del frente: la casilla pegada a uno de los nuestros por donde
+/// entraría un rival, y cuándo.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct Punta {
+    pub rival: IdFicha,
+    pub casilla: Posicion,
+    pub llegada: u8,
 }
 
+/// La amenaza entre grupos, leída por un bando (PLAN-2026-089): las vías por
+/// las que cada rival llega a atacarnos y lo que tardan los nuestros en
+/// llegar a ellos. Cada búsqueda para poco después de tocar al otro grupo:
+/// mira entre los grupos y alrededor del contacto, no el tablero entero.
 #[derive(Clone, Debug)]
 pub(super) struct MapaPeligro<'a> {
     escena: Perspectiva<'a>,
-    casillas: Casillas,
-    /// Llegada de cada fuente rival para pararse en cada casilla.
-    alcance_rival: BTreeMap<IdFicha, Tiempos>,
-    /// Casillas controladas por fichas rivales capaces y observadas.
-    control_rival: BTreeSet<Posicion>,
+    /// Llegada de cada rival para pararse en cada casilla de su vía.
+    alcance_rival: Vec<(IdFicha, Tiempos)>,
+    /// Llegada de cada ficha propia para pararse en cada casilla.
+    alcance_propio: Vec<(IdFicha, Tiempos)>,
+    /// Las puntas de las vías de ataque.
+    frente: Vec<Punta>,
     fuentes: Vec<IdFicha>,
-    propios: Vec<IdFicha>,
 }
 
 impl<'a> MapaPeligro<'a> {
@@ -116,130 +125,64 @@ impl<'a> MapaPeligro<'a> {
             .map(|r| r.id)
             .collect();
         let propios: Vec<IdFicha> = miembros.iter().map(|f| f.id).collect();
-        let escena_dims = mundo::terreno::Terreno::dimensiones(&escena);
         let mut mapa = Self {
             escena,
-            casillas: Casillas::nuevo(escena_dims),
-            alcance_rival: BTreeMap::new(),
-            control_rival: BTreeSet::new(),
+            alcance_rival: Vec::new(),
+            alcance_propio: Vec::new(),
+            frente: Vec::new(),
             fuentes,
-            propios,
         };
-        mapa.construir();
-        mapa.casillas.ordenar();
+        // El control de cada bando: las casillas pegadas a sus fichas. Frena
+        // al otro y es la meta de sus vías.
+        let control = |ids: &[IdFicha], m: &Self| -> BTreeSet<Posicion> {
+            ids.iter()
+                .filter_map(|id| m.posicion(*id))
+                .flat_map(|p| m.escena.contactos(p))
+                .collect()
+        };
+        let propio = control(&propios, &mapa);
+        let rival = control(&mapa.fuentes, &mapa);
+        for &s in &mapa.fuentes.clone() {
+            let (tiempos, puntas) = mapa.inundar(s, &propio, false);
+            mapa.frente
+                .extend(puntas.into_iter().map(|(casilla, llegada)| Punta {
+                    rival: s,
+                    casilla,
+                    llegada,
+                }));
+            mapa.alcance_rival.push((s, tiempos));
+        }
+        for &id in &propios {
+            let (tiempos, _) = mapa.inundar(id, &rival, true);
+            mapa.alcance_propio.push((id, tiempos));
+        }
         mapa
     }
 
     fn posicion(&self, id: IdFicha) -> Option<Posicion> {
         self.escena.ficha(id).map(|f| f.posicion)
     }
-    fn casilla(&mut self, p: Posicion) -> &mut CasillaPeligro {
-        self.casillas.entrada(p)
-    }
-
-    fn construir(&mut self) {
-        // 1. Control propio.
-        let mut control: BTreeMap<Posicion, BTreeSet<IdFicha>> = BTreeMap::new();
-        for &id in &self.propios {
-            let Some(p) = self.posicion(id) else { continue };
-            for q in self.escena.contactos(p) {
-                control.entry(q).or_default().insert(id);
-            }
-        }
-        for (q, fichas) in &control {
-            self.casilla(*q).controlada_por = fichas.clone();
-        }
-        for &id in &self.fuentes {
-            let Some(p) = self.posicion(id) else { continue };
-            self.control_rival.extend(self.escena.contactos(p));
-        }
-        // 2. Inundación rival con freno en todo el control.
-        let freno: BTreeSet<Posicion> = control.keys().copied().collect();
-        let mut primera: BTreeMap<IdFicha, Tiempos> = BTreeMap::new();
-        for &s in &self.fuentes {
-            primera.insert(s, self.inundar(s, &freno, false));
-        }
-        // 4. Capacidad: frente emparejado con defensores distintos.
-        let mut frente: Vec<(u8, Posicion)> = control
-            .keys()
-            .filter_map(|q| {
-                primera
-                    .values()
-                    .filter_map(|t| t.tiempo(q))
-                    .min()
-                    .map(|t| (t, *q))
-            })
-            .collect();
-        frente.sort();
-        let mut pareja_de_ficha: BTreeMap<IdFicha, Posicion> = BTreeMap::new();
-        for &(_, q) in &frente {
-            let mut visitadas = BTreeSet::new();
-            aumentar(q, &control, &mut pareja_de_ficha, &mut visitadas);
-        }
-        let emparejadas: BTreeSet<Posicion> = pareja_de_ficha.values().copied().collect();
-        let brechas: BTreeSet<Posicion> = frente
-            .iter()
-            .map(|(_, q)| *q)
-            .filter(|q| !emparejadas.contains(q))
-            .collect();
-        for q in &brechas {
-            self.casilla(*q).brecha = true;
-        }
-        // 5. Desborde: las brechas dejan de frenar, y un defensor ya ocupado con
-        // su casilla del frente no frena en ninguna otra.
-        let ocupados: BTreeSet<IdFicha> = pareja_de_ficha.keys().copied().collect();
-        let freno_final: BTreeSet<Posicion> = control
-            .iter()
-            .filter(|(q, fichas)| {
-                emparejadas.contains(q) || fichas.iter().any(|f| !ocupados.contains(f))
-            })
-            .map(|(q, _)| *q)
-            .collect();
-        for &s in &self.fuentes.clone() {
-            let tiempos = if brechas.is_empty() {
-                primera.remove(&s).unwrap_or_default()
-            } else {
-                let segunda = self.inundar(s, &freno_final, false);
-                let antes = &primera[&s];
-                let nuevas: Vec<Posicion> = segunda
-                    .iter()
-                    .map(|(q, _)| q)
-                    .filter(|q| !antes.contains_key(q))
-                    .collect();
-                for q in nuevas {
-                    self.casilla(q).desborde = true;
-                }
-                segunda
-            };
-            // 3. Llegada para atacar cada casilla.
-            for (q, t) in tiempos.iter() {
-                for p in self.escena.contactos(q) {
-                    let entrada = self.casilla(p).rivales.entry(s).or_insert(u8::MAX);
-                    *entrada = (*entrada).min(t);
-                }
-            }
-            self.alcance_rival.insert(s, tiempos);
-        }
-        // 6. Inundación propia, frenada por el control rival.
-        let freno_rival = self.control_rival.clone();
-        for &id in &self.propios.clone() {
-            let tiempos = self.inundar(id, &freno_rival, true);
-            for (q, t) in tiempos.iter() {
-                self.casilla(q).propios.insert(id, t);
-            }
-        }
-    }
 
     /// Llegadas desde la ficha `origen`, contando cada paso con sus pulsos
     /// (`ClasePaso::pulsos`): una puerta cerrada se abre y se pasa en dos.
-    fn inundar(&self, origen: IdFicha, freno: &BTreeSet<Posicion>, propio: bool) -> Tiempos {
+    /// `meta` es el control del otro bando: frena y es adonde va la vía. La
+    /// búsqueda sigue `MARGEN_AMENAZA` pulsos después de tocar la meta, o
+    /// hasta `HORIZONTE_AMENAZA` si no la toca. Devuelve también las puntas:
+    /// las casillas de la meta tocadas primero.
+    fn inundar(
+        &self,
+        origen: IdFicha,
+        meta: &BTreeSet<Posicion>,
+        propio: bool,
+    ) -> (Tiempos, Vec<(Posicion, u8)>) {
         let Some(ficha) = self.escena.ficha(origen) else {
-            return Tiempos::default();
+            return Default::default();
         };
         let lado = ficha.aliado;
         let inicio = ficha.posicion;
         let dims = mundo::terreno::Terreno::dimensiones(&self.escena);
         let mut tiempos = Tiempos::nuevo(dims);
+        let mut puntas = Vec::new();
         // Lo que `puede_ocupar` mira de las fichas: las capaces, salvo el
         // origen, en orden; agrupadas por columna para no recorrerlas todas
         // en cada paso.
@@ -257,11 +200,12 @@ impl<'a> MapaPeligro<'a> {
                 c.push(f);
             }
         }
+        let mut limite = HORIZONTE_AMENAZA;
         // Los pasos cuestan 1 o 2: una cola por pulso de llegada alcanza.
         let mut colas: [VecDeque<Posicion>; 3] = Default::default();
         colas[0].push_back(inicio);
         let mut t = 0u8;
-        while colas.iter().any(|c| !c.is_empty()) {
+        while t <= limite && colas.iter().any(|c| !c.is_empty()) {
             let actual = usize::from(t % 3);
             while let Some(a) = colas[actual].pop_front() {
                 if tiempos.contains_key(&a) {
@@ -269,7 +213,11 @@ impl<'a> MapaPeligro<'a> {
                 }
                 tiempos.insertar(a, t);
                 // El origen controlado también queda trabado; el propio puede salir.
-                if freno.contains(&a) && (a != inicio || !propio) {
+                if meta.contains(&a) && (a != inicio || !propio) {
+                    if puntas.is_empty() || puntas.iter().all(|(_, u)| *u == t) {
+                        puntas.push((a, t));
+                        limite = limite.min(t.saturating_add(MARGEN_AMENAZA));
+                    }
                     continue;
                 }
                 for &(b, pulsos) in self.escena.pasos(a).iter() {
@@ -298,83 +246,46 @@ impl<'a> MapaPeligro<'a> {
                 None => break,
             }
         }
-        tiempos
+        (tiempos, puntas)
     }
 
     // Consultas.
 
+    /// Lo que tarda el rival `s` en poder atacar `p`: en pararse en una
+    /// casilla en contacto con ella.
+    fn ataque(&self, tiempos: &Tiempos, p: Posicion) -> Option<u8> {
+        self.escena
+            .contactos(p)
+            .into_iter()
+            .filter_map(|q| tiempos.tiempo(&q))
+            .min()
+    }
     pub(super) fn llegada_rival(&self, p: Posicion) -> Option<u8> {
-        self.casillas
-            .get(&p)
-            .and_then(|c| c.rivales.values().copied().min())
+        self.alcance_rival
+            .iter()
+            .filter_map(|(_, t)| self.ataque(t, p))
+            .min()
     }
     /// Llegada rival sin contar a `excluir`.
     pub(super) fn llegada_rival_sin(&self, p: Posicion, excluir: IdFicha) -> Option<u8> {
-        self.casillas.get(&p).and_then(|c| {
-            c.rivales
-                .iter()
-                .filter(|(id, _)| **id != excluir)
-                .map(|(_, t)| *t)
-                .min()
-        })
-    }
-    /// Menor llegada propia a `p` o a una casilla en contacto, sin contar a `excluir`.
-    /// Consulta del contrato que ningún comportamiento usa todavía.
-    #[allow(dead_code)]
-    pub(super) fn llegada_apoyo(&self, p: Posicion, excluir: Option<IdFicha>) -> Option<u8> {
-        let mut candidatas = self.escena.contactos(p).to_vec();
-        candidatas.push(p);
-        candidatas
+        self.alcance_rival
             .iter()
-            .filter_map(|q| self.casillas.get(q))
-            .flat_map(|c| c.propios.iter())
-            .filter(|(id, _)| Some(**id) != excluir)
-            .map(|(_, t)| *t)
+            .filter(|(id, _)| *id != excluir)
+            .filter_map(|(_, t)| self.ataque(t, p))
             .min()
     }
     /// Llegada de una ficha propia para pararse en `p`.
     pub(super) fn llegada_propia(&self, ficha: IdFicha, p: Posicion) -> Option<u8> {
-        self.casillas
-            .get(&p)
-            .and_then(|c| c.propios.get(&ficha).copied())
-    }
-    /// Vecinas de `p` en contacto que alguna fuente rival alcanza en el horizonte,
-    /// limitadas a la cantidad de fuentes distintas que las alcanzan.
-    #[cfg(test)]
-    pub(super) fn atacantes_simultaneos(&self, p: Posicion, horizonte: u8) -> u8 {
-        let mut casillas = 0u8;
-        let mut fuentes = BTreeSet::new();
-        for q in self.escena.contactos(p) {
-            let llegan: Vec<_> = self
-                .alcance_rival
-                .iter()
-                .filter(|(_, t)| t.get(&q).is_some_and(|t| *t <= horizonte))
-                .map(|(id, _)| *id)
-                .collect();
-            if !llegan.is_empty() {
-                casillas += 1;
-                fuentes.extend(llegan);
-            }
-        }
-        casillas.min(u8::try_from(fuentes.len()).unwrap_or(u8::MAX))
-    }
-    #[cfg(test)]
-    pub(super) fn brechas(&self) -> Vec<Posicion> {
-        self.casillas
+        self.alcance_propio
             .iter()
-            .filter(|(_, c)| c.brecha)
-            .map(|(p, _)| p)
-            .collect()
+            .find(|(id, _)| *id == ficha)
+            .and_then(|(_, t)| t.tiempo(&p))
     }
-    #[cfg(test)]
-    pub(super) fn alcanza_por_desborde(&self, p: Posicion) -> bool {
-        self.casillas.get(&p).is_some_and(|c| c.desborde)
-    }
-    #[cfg(test)]
-    pub(super) fn controlada(&self, p: Posicion) -> bool {
-        self.casillas
-            .get(&p)
-            .is_some_and(|c| !c.controlada_por.is_empty())
+    /// Las puntas de las vías de ataque: por dónde entraría cada rival.
+    /// Su consumidor (formar el frente) llega con la dirección, etapa 6.
+    #[allow(dead_code)]
+    pub(super) fn frente(&self) -> &[Punta] {
+        &self.frente
     }
     /// Casilla en contacto con `blanco` a la que `ficha` llega antes que
     /// cualquier apoyo de `blanco`.
@@ -397,81 +308,6 @@ impl<'a> MapaPeligro<'a> {
     pub(super) fn contactos(&self, p: Posicion) -> mundo::terreno::Vecinos {
         self.escena.contactos(p)
     }
-}
-
-/// Las casillas del mapa con algo anotado, en una tabla densa. Se recorren
-/// en el orden de `Posicion`, como el `BTreeMap` que reemplaza.
-#[derive(Clone, Debug)]
-struct Casillas {
-    dims: mundo::Dimensiones,
-    /// Lugar de cada casilla en `datos`, o `u32::MAX`.
-    lugar: Vec<u32>,
-    datos: Vec<(Posicion, CasillaPeligro)>,
-}
-
-impl Casillas {
-    fn nuevo(dims: mundo::Dimensiones) -> Self {
-        Self {
-            dims,
-            lugar: vec![u32::MAX; dims.total()],
-            datos: Vec::new(),
-        }
-    }
-    fn entrada(&mut self, p: Posicion) -> &mut CasillaPeligro {
-        let c = self
-            .dims
-            .casilla(p)
-            .expect("casilla de peligro fuera del tablero")
-            .indice();
-        if self.lugar[c] == u32::MAX {
-            self.lugar[c] = self.datos.len() as u32;
-            self.datos.push((p, CasillaPeligro::default()));
-        }
-        &mut self.datos[self.lugar[c] as usize].1
-    }
-    /// Deja `datos` en el orden de `Posicion`.
-    fn ordenar(&mut self) {
-        self.datos.sort_by_key(|(p, _)| *p);
-        for (i, (p, _)) in self.datos.iter().enumerate() {
-            let c = self.dims.casilla(*p).expect("dentro").indice();
-            self.lugar[c] = i as u32;
-        }
-    }
-    fn get(&self, p: &Posicion) -> Option<&CasillaPeligro> {
-        let c = self.dims.casilla(*p)?.indice();
-        let i = *self.lugar.get(c)?;
-        (i != u32::MAX).then(|| &self.datos[i as usize].1)
-    }
-    #[cfg(test)]
-    fn iter(&self) -> impl Iterator<Item = (Posicion, &CasillaPeligro)> + '_ {
-        self.datos.iter().map(|(p, c)| (*p, c))
-    }
-}
-
-/// Camino de aumento de Kuhn: intenta dar a la casilla `q` una ficha propia.
-fn aumentar(
-    q: Posicion,
-    control: &BTreeMap<Posicion, BTreeSet<IdFicha>>,
-    pareja_de_ficha: &mut BTreeMap<IdFicha, Posicion>,
-    visitadas: &mut BTreeSet<IdFicha>,
-) -> bool {
-    let Some(candidatas) = control.get(&q) else {
-        return false;
-    };
-    for &f in candidatas {
-        if !visitadas.insert(f) {
-            continue;
-        }
-        let libre = match pareja_de_ficha.get(&f).copied() {
-            None => true,
-            Some(otra) => aumentar(otra, control, pareja_de_ficha, visitadas),
-        };
-        if libre {
-            pareja_de_ficha.insert(f, q);
-            return true;
-        }
-    }
-    false
 }
 
 #[cfg(test)]
@@ -580,7 +416,7 @@ mod pruebas {
         e.fichas[i].posicion = p(x, y);
     }
     /// Los defensores leen el tablero (bando `false`); el grupo es la fuente.
-    fn mapa_defensores(e: &Encuentro) -> MapaPeligro {
+    fn mapa_defensores(e: &Encuentro) -> MapaPeligro<'_> {
         MapaPeligro::calcular(e, false, &BTreeMap::new())
     }
 
@@ -593,68 +429,53 @@ mod pruebas {
         ubicar(&mut e, 1, 28, 2); // objetivo, lejos
         ubicar(&mut e, 2, 11, 8); // defensor detrás del hueco
         let m = mapa_defensores(&e);
-        assert!(m.brechas().is_empty());
         for y in 0..e.alto {
             for x in 12..e.ancho {
-                assert!(!m.alcanza_por_desborde(p(x, y)));
-                let alcanzada = m.alcance_rival.values().any(|t| t.contains_key(&p(x, y)));
+                let alcanzada = m
+                    .alcance_rival
+                    .iter()
+                    .any(|(_, t)| t.contains_key(&p(x, y)));
                 assert!(!alcanzada, "({x},{y}) no debería alcanzarse");
             }
         }
-        // El hueco se alcanza y desde él se ataca al defensor.
+        // El hueco se alcanza y desde él se ataca al defensor: es la punta.
         assert_eq!(m.llegada_rival(p(11, 8)), Some(8));
+        assert!(
+            m.frente()
+                .iter()
+                .any(|q| q.casilla == p(10, 8) && q.llegada == 8)
+        );
     }
 
     #[test]
-    fn peligro_capacidad_pasillo_de_ancho_tres() {
+    fn el_campo_de_salida_baja_hacia_el_borde_mas_cercano() {
         let mut e = campo(1, 2);
-        pared_con_hueco(&mut e, 7..=9);
+        ubicar(&mut e, 0, 5, 8);
+        let c = e.campo_salida(e.fichas[0].id).unwrap();
+        assert_eq!(c.distancia(p(0, 8)), 0);
+        assert!(c.distancia(p(1, 8)) < c.distancia(p(2, 8)));
+        // Una herida cerca del borde oeste lo vuelve peligroso: se sale por otro.
+        let mut antes = e.fichas.clone();
+        ubicar(&mut e, 0, 1, 8);
+        antes[0].posicion = p(1, 8);
+        e.fichas[0].golpes += 1;
+        e.anotar_amenaza(&antes);
+        let c = e.campo_salida(e.fichas[0].id).unwrap();
+        assert!(c.distancia(p(0, 8)) > 0);
+    }
+
+    #[test]
+    fn la_via_para_poco_despues_del_contacto() {
+        let mut e = campo(1, 2);
         ubicar(&mut e, 0, 2, 8);
         ubicar(&mut e, 1, 28, 2);
-        ubicar(&mut e, 2, 11, 8);
+        ubicar(&mut e, 2, 10, 8);
         let m = mapa_defensores(&e);
-        assert_eq!(m.brechas().len(), 2);
-        assert!(m.alcanza_por_desborde(p(15, 8)));
-        assert!(m.llegada_rival(p(15, 8)).is_some());
-    }
-
-    #[test]
-    fn peligro_campo_abierto_un_defensor() {
-        // 8 atacantes alrededor, a distancia.
-        let mut e = campo(8, 2);
-        let lugares = [
-            (5, 3),
-            (15, 1),
-            (25, 3),
-            (27, 8),
-            (25, 13),
-            (15, 15),
-            (5, 13),
-            (3, 8),
-        ];
-        for (i, (x, y)) in lugares.into_iter().enumerate() {
-            ubicar(&mut e, i, x, y);
-        }
-        ubicar(&mut e, 8, 29, 1); // objetivo
-        ubicar(&mut e, 9, 15, 8); // defensor solo
-        let m = mapa_defensores(&e);
-        assert_eq!(m.atacantes_simultaneos(p(15, 8), 20), 8);
-        // Un solo defensor cierra una de las ocho casillas: el resto son brechas.
-        let anillo = m
-            .brechas()
-            .into_iter()
-            .filter(|q| distancia(*q, p(15, 8)) == 1)
-            .count();
-        assert_eq!(anillo, 7);
-        // Con un solo atacante, el límite por fuentes distintas manda.
-        let mut solo = campo(1, 2);
-        ubicar(&mut solo, 0, 3, 8);
-        ubicar(&mut solo, 1, 29, 1);
-        ubicar(&mut solo, 2, 15, 8);
-        assert_eq!(
-            mapa_defensores(&solo).atacantes_simultaneos(p(15, 8), 20),
-            1
-        );
+        // Toca el control del defensor a los 7 pulsos; mira 5 más y para.
+        assert_eq!(m.frente().iter().map(|q| q.llegada).min(), Some(7));
+        let (_, t) = &m.alcance_rival[0];
+        assert!(t.iter().all(|(_, u)| u <= 7 + MARGEN_AMENAZA));
+        assert!(!t.contains_key(&p(28, 15)));
     }
 
     #[test]
@@ -669,7 +490,11 @@ mod pruebas {
         let atacante = e.fichas[0].id;
         for (q, (coste, _)) in rutas.iter().filter(|(q, _)| q.x < 17) {
             assert_eq!(
-                m.alcance_rival[&atacante].get(q).map(|t| u32::from(*t)),
+                m.alcance_rival
+                    .iter()
+                    .find(|(id, _)| *id == atacante)
+                    .and_then(|(_, t)| t.get(q))
+                    .map(|t| u32::from(*t)),
                 Some(*coste),
                 "{q:?}"
             );
@@ -678,8 +503,9 @@ mod pruebas {
         let hipotesis = BTreeMap::from([(defensor, p(10, 8))]);
         let imaginado = MapaPeligro::calcular(&e, false, &hipotesis);
         assert_eq!(e, antes);
-        assert!(imaginado.controlada(p(9, 8)));
-        assert!(!m.controlada(p(9, 8)));
+        // Imaginando al defensor en (10, 8), la vía lo toca antes.
+        let primera = |m: &MapaPeligro| m.frente().iter().map(|q| q.llegada).min();
+        assert!(primera(&imaginado) < primera(&m));
     }
 
     #[test]

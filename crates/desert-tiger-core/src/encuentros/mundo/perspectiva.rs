@@ -368,6 +368,8 @@ pub(crate) struct Pizarra {
     >,
     /// Conos de vista por (casilla, mirada), con la revisión de geometría.
     pub(crate) conos: Option<(u64, BTreeMap<(Posicion, (i8, i8)), Arc<[Posicion]>>)>,
+    /// Campos de salida por grafo, bando y versión de sus notas.
+    pub(crate) campos_salida: Vec<super::super::amenaza::CampoGuardado>,
     /// Último pulso en que se comprobó cada entrada (real, grupo).
     #[cfg(feature = "verificar_pizarra")]
     verificada: [Option<u64>; 2],

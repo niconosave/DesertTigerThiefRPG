@@ -276,18 +276,6 @@ impl Encuentro {
         p.x == 0 || p.y == 0 || p.x + 1 == self.ancho || p.y + 1 == self.alto
     }
 
-    /// Las casillas del borde, en todos los niveles.
-    fn perimetro(&self) -> impl Iterator<Item = Posicion> + '_ {
-        let dims = self.indice_mundo().dims;
-        (0..dims.altura).flat_map(move |z| {
-            (0..dims.alto).flat_map(move |y| {
-                (0..dims.ancho)
-                    .filter(move |&x| y == 0 || y + 1 == dims.alto || x == 0 || x + 1 == dims.ancho)
-                    .map(move |x| Posicion { x, y, z })
-            })
-        })
-    }
-
     /// Repertorio de combate, para los planes que combaten (asaltar y
     /// defender). `None` deja la decisión al plan: todavía no hay combate.
     pub(super) fn decidir_combate(
@@ -1615,42 +1603,35 @@ impl Encuentro {
                 if self.borde(f.posicion) {
                     return Intento::Huir;
                 }
+                // Cuesta abajo por el campo de salida: entre los pasos que
+                // acercan al borde, el que más se aleja del rival (o, si no
+                // se lo ve, de por donde vino).
                 let mapa = mapas.de(f.aliado);
-                let llegada = |p| mapa.llegada_rival(p).unwrap_or(u8::MAX);
-                // El borde donde el rival llega más tarde y, entre esos, el
-                // más cercano. La búsqueda para al dar con uno que tenga la
-                // mejor llegada posible entre los bordes transitables.
-                let candidata = |p: Posicion| self.borde(p) && !ocupada(p);
-                let grafo = self.perspectiva_de(f.id).map(|v| v.grafo().clone());
-                let tope = self
-                    .perimetro()
-                    .filter(|&p| {
-                        grafo
-                            .as_ref()
-                            .is_some_and(|g| g.transitable(p) || g.transitable_abriendo(p))
-                            && candidata(p)
-                    })
-                    .map(llegada)
-                    .max();
-                let mut mejor: Option<(std::cmp::Reverse<u8>, u32, Posicion)> = None;
-                if tope.is_some() {
-                    self.recorrer_rutas(i, |p, coste, _| {
-                        if !candidata(p) {
-                            return false;
-                        }
-                        let clave = (std::cmp::Reverse(llegada(p)), coste, p);
-                        if mejor.is_none_or(|m| clave < m) {
-                            mejor = Some(clave);
-                        }
-                        Some(llegada(p)) == tope
-                    });
-                }
-                let destino = mejor.map(|(_, _, p)| p);
-                destino
-                    .and_then(|p| siguiente(p, false))
-                    .map(Intento::Mover)
-                    .or(en_contacto)
-                    .unwrap_or(Intento::Esperar)
+                let paso = self.campo_salida(f.id).and_then(|campo| {
+                    let aqui = campo.distancia(f.posicion);
+                    let vista = self.perspectiva_de(f.id)?;
+                    vista
+                        .pasos(f.posicion)
+                        .iter()
+                        .map(|&(b, _)| b)
+                        .filter(|&b| campo.distancia(b) < aqui && !ocupada(b))
+                        .min_by_key(|&b| {
+                            (
+                                std::cmp::Reverse(mapa.llegada_rival(b).unwrap_or(u8::MAX)),
+                                std::cmp::Reverse(self.lejos_de_las_entradas(f.aliado, b)),
+                                campo.distancia(b),
+                                b,
+                            )
+                        })
+                });
+                // Sin paso que baje (tapado), el borde libre más cercano.
+                paso.or_else(|| {
+                    self.ruta_hacia(i, |p| self.borde(p) && !ocupada(p))
+                        .map(|(_, _, primero)| primero)
+                })
+                .map(Intento::Mover)
+                .or(en_contacto)
+                .unwrap_or(Intento::Esperar)
             }
             _ => self.comportamiento_combatir(i, siguiente),
         }
@@ -1659,6 +1640,7 @@ impl Encuentro {
     // Registro: fases, combustible y desenlaces al final del pulso.
 
     pub(super) fn registrar_combate(&mut self, antes: &[Ficha]) {
+        self.anotar_amenaza(antes);
         for (a, f) in antes.iter().zip(&self.fichas) {
             if a.golpes < 2 && f.golpes >= 2 && !f.cautivo {
                 self.caida_reciente.insert(f.aliado);
@@ -3068,10 +3050,16 @@ pub(super) mod pruebas {
         coordinar(&mut e);
         let rashak = &e.movimientos[&IdFicha(2)];
         assert!(rashak.ruta.len() <= 8, "Rashak da un rodeo: {rashak:?}");
-        // En pulsos reales, el grupo llega al contacto en pocos pulsos.
+        // En pulsos reales, el grupo llega al contacto en pocos pulsos, o la
+        // banda, que está a tres pasos del borde, alcanza a escaparse.
         jugar(&mut e, semilla, 12);
         assert!(
-            e.desenlace.is_some() || e.grupo_en_contacto(),
+            e.desenlace.is_some()
+                || e.grupo_en_contacto()
+                || e.fichas
+                    .iter()
+                    .filter(|f| !f.aliado && f.golpes < 2)
+                    .all(|f| f.salio),
             "{:?}",
             e.fichas
                 .iter()

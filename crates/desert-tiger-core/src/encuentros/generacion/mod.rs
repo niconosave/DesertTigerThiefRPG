@@ -691,6 +691,7 @@ impl Encuentro {
             puertas_oidas: BTreeSet::new(),
             memoria_vigilancia: Default::default(),
             respaldo_vigilancia: None,
+            notas_amenaza: Default::default(),
             hubo_acto: false,
         }
     }

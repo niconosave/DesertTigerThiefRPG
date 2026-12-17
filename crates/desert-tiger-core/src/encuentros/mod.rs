@@ -1,5 +1,6 @@
 //! Encuentro local efímero. Cada pulso elige intenciones desde una sola instantánea.
 mod adornos;
+mod amenaza;
 pub use adornos::{Adorno, Porte};
 mod combate;
 mod comportamientos;
@@ -903,6 +904,9 @@ pub struct Encuentro {
     /// El plan sigiloso que, sin encontrar paso con la memoria, recurre a
     /// simular a los guardias (el respaldo).
     respaldo_vigilancia: Option<IdPlan>,
+    /// Lo que cada bando anotó de la amenaza (`[defensores, grupo]`): por
+    /// dónde vino el rival y las salidas peligrosas.
+    notas_amenaza: [amenaza::NotasAmenaza; 2],
     /// Hubo un acto del grupo: un golpe o una herida entre bandos, un robo
     /// o una liberación (contrato 15, 4.18).
     hubo_acto: bool,

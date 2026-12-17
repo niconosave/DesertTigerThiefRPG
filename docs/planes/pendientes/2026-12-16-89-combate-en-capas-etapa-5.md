@@ -1238,3 +1238,34 @@ pruebas se adaptan o se borran si no son críticas.
   el campo de salida baja hacia la salida más cercana.
 - Objetivo: combate abierto en las calles por debajo de 25 ms en el peor
   pulso.
+
+### Cómo quedó (pasos 1 a 3, 2026-12-17)
+
+- Paso 1: la capa T dejó de calcularse en la vista.
+- Paso 2 (`peligro.rs`): cada inundación para `MARGEN_AMENAZA` (5) pulsos
+  después de tocar el control del otro bando, o en el horizonte de
+  exposición (24). Se quitaron la capacidad, las brechas, el desborde y la
+  segunda pasada; la llegada para atacar se calcula al consultarla; queda el
+  frente (puntas), sin consumidor hasta la etapa 6.
+- Paso 3 (`amenaza.rs`): el campo de salida por grafo, bando y versión de
+  notas, guardado en la pizarra; la huida lo sigue cuesta abajo eligiendo el
+  paso más lejos del rival (o de sus entradas anotadas); si no baja ninguno,
+  va al borde libre más cercano. Las notas: entradas del rival (al trabarse)
+  y salidas peligrosas (heridas cerca del borde).
+- Pruebas: se borraron las de capacidad, brechas y desborde; se agregaron
+  la vía que para tras el contacto y el campo de salida (con la salida
+  peligrosa). En «la carga no va y viene», la banda quebrada ahora se escapa
+  por el borde cercano: la prueba acepta esa salida. La de la sangre pasó a
+  la semilla 1. Huellas regrabadas.
+- El paso 4 (el evaluador con las vías) no hace falta por ahora.
+
+| Escenario | Antes | Después |
+|---|---|---|
+| Calles, barrio ordenado, puerto | 7,4 ms (máximo 48) | 5,4 ms (máximo 29) |
+| Calles, barrio ordenado, sin agua | 9,1 ms (máximo 48) | 6,0 ms (máximo 28) |
+| Fuerte en descampado | 16 ms (máximo 29) | 10,3 ms (máximo 26) |
+
+`peligro::calcular` pasó de unos 20 ms a 1,4 ms en los pulsos de combate de
+las calles. Pendiente para la 5.6: en el pico que queda (31 ms en las calles
+ordenadas con el blanco al agua) solo 8 ms tienen etiqueta; falta medir el
+resto.

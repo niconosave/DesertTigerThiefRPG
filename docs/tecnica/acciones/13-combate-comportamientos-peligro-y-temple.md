@@ -296,6 +296,15 @@ confían solo en una nota y verifican ocupación y peligro al usarla.
 
 ## 5. Mapa de peligro
 
+> **Reemplazado en la etapa 5 del refactor (PLAN-2026-089, «la amenaza entre
+> grupos»).** Las búsquedas ya no recorren el tablero entero: cada una para
+> `MARGEN_AMENAZA` pulsos después de tocar el control del otro bando, o en
+> el horizonte de exposición. Se quitaron la capacidad, las brechas y el
+> desborde (solo los usaban las pruebas y la capa T); queda el frente (las
+> puntas de las vías). La llegada para atacar se calcula al consultarla. La
+> huida sigue el campo de salida (`amenaza.rs`). Lo que sigue describe el
+> diseño original y queda como referencia.
+
 ### Entrada
 
 ```rust
