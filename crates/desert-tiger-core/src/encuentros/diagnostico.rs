@@ -74,13 +74,19 @@ impl Encuentro {
             .min()
             .unwrap_or(u16::MAX);
         let alarma_reciente = self
+            .direccion
             .lectura
             .alarma_pulso
             .is_some_and(|t| self.pulso.saturating_sub(t) <= 2);
         if cerca > 12 || alarma_reciente {
             return 0;
         }
-        let sabe = self.lectura.observados.get(&rival).is_some_and(|o| o.sabe);
+        let sabe = self
+            .direccion
+            .lectura
+            .observados
+            .get(&rival)
+            .is_some_and(|o| o.sabe);
         let despejado = al_grupo.is_some_and(|d| d <= u32::from(cerca) + 2);
         if cerca <= 8 && sabe && despejado {
             2
@@ -91,12 +97,16 @@ impl Encuentro {
 
     /// Cuántas veces vio el grupo al rival en la ventana de lectura.
     pub fn vistas_recientes(&self, rival: IdFicha) -> usize {
-        self.lectura.observados.get(&rival).map_or(0, |o| {
-            o.vistas
-                .iter()
-                .filter(|(t, _)| self.pulso.saturating_sub(*t) <= super::lectura::VENTANA)
-                .count()
-        })
+        self.direccion
+            .lectura
+            .observados
+            .get(&rival)
+            .map_or(0, |o| {
+                o.vistas
+                    .iter()
+                    .filter(|(t, _)| self.pulso.saturating_sub(*t) <= super::lectura::VENTANA)
+                    .count()
+            })
     }
 
     /// Cada rival que pelea o puede sumarse, con lo que el grupo cree y lo

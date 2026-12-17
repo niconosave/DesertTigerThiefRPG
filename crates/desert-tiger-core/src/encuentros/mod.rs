@@ -804,16 +804,8 @@ pub struct Encuentro {
     /// Los adornos, donde están (contrato 15, 4.15).
     pub adornos: BTreeMap<Posicion, Adorno>,
     pub contexto: ContextoLocal,
-    pub planes: Vec<PlanLocal>,
     interacciones_puerta: BTreeMap<IdFicha, (IdPlan, IdElementoLocal, EstadoPuerta)>,
     puertas_inicio: BTreeMap<IdElementoLocal, EstadoPuerta>,
-    direcciones: BTreeMap<IdFicha, DireccionFicha>,
-    proximo_comportamiento: u16,
-    limite_direccion: u16,
-    transiciones_direccion: u16,
-    comportamientos: BTreeMap<IdComportamiento, ComportamientoActivo>,
-    memoria_planes: BTreeMap<IdPlan, MemoriaPlan>,
-    historial_direccion: Vec<SucesoDireccion>,
     /// Datos derivados (contrato 16, 4.1.6): no son parte de la identidad.
     derivados: Derivados,
     pub fichas: Vec<Ficha>,
@@ -846,17 +838,9 @@ pub struct Encuentro {
     pub sucesos: Vec<Suceso>,
     /// Traza de desarrollo del último pulso.
     pub traza: Vec<Traza>,
-    /// Bandos en alerta.
-    alerta: BTreeSet<bool>,
-    /// Paso elegido para cada actor que avanza o espera en guardia.
-    /// Movimientos tácticos planificados para el pulso.
-    movimientos: BTreeMap<IdFicha, postura::Movimiento>,
     pub desenlace: Option<Desenlace>,
     pub capturas: BTreeMap<IdFicha, IdFicha>,
     pub resultado: Option<ResultadoEncuentro>,
-    pub decision_evacuacion: Vec<IdFicha>,
-    /// Decisión que espera al jugador: el encuentro no avanza hasta que elija.
-    pub oportunidad: Option<Oportunidad>,
     /// Sucesos de las decisiones del jugador entre pulsos: se registran al
     /// empezar el pulso siguiente.
     sucesos_pendientes: Vec<Suceso>,
@@ -868,12 +852,8 @@ pub struct Encuentro {
     /// Opción de desarrollo: los golpes no hieren al grupo (un acierto solo
     /// lo hace ceder). Para probar escenarios sin perder cada pelea.
     pub invulnerables: bool,
-    /// Temple por bando (aliado = true).
-    temple: BTreeMap<bool, EstadoTemple>,
     /// Marca de cierre: todos los defensores huyeron.
     pub rival_disperso: bool,
-    /// Bandos que perdieron un compañero en el pulso anterior.
-    caida_reciente: BTreeSet<bool>,
     /// Rutina y estado de cada guardia mientras el grupo se infiltra.
     vigias: BTreeMap<IdFicha, vigilancia::Vigia>,
     /// Algún guardia descubrió al grupo. No quiere decir que todos lo sepan:
@@ -893,15 +873,6 @@ pub struct Encuentro {
     vigilancia_por_vigia: Vec<(IdFicha, BTreeSet<Posicion>)>,
     /// Puertas cerradas que, al abrirlas, oiría alguno de esos guardias.
     puertas_oidas: BTreeSet<IdElementoLocal>,
-    /// Lo que el grupo vio vigilar, casilla por casilla: de ahí deduce la
-    /// previsión.
-    memoria_vigilancia: memoria_vigilancia::MemoriaVigilancia,
-    /// El plan sigiloso que, sin encontrar paso con la memoria, recurre a
-    /// simular a los guardias (el respaldo).
-    respaldo_vigilancia: Option<IdPlan>,
-    /// Lo que cada bando anotó de la amenaza (`[defensores, grupo]`): por
-    /// dónde vino el rival y las salidas peligrosas.
-    notas_amenaza: [amenaza::NotasAmenaza; 2],
     /// Hubo un acto del grupo: un golpe o una herida entre bandos, un robo
     /// o una liberación (contrato 15, 4.18).
     hubo_acto: bool,
@@ -910,13 +881,12 @@ pub struct Encuentro {
     vistas: Option<BTreeMap<IdFicha, BTreeSet<IdFicha>>>,
     /// Rivales que cada ficha ya ubicó.
     ubicados: BTreeMap<IdFicha, BTreeSet<IdFicha>>,
-    /// Mente del grupo (capa 4): lo que sabe de cada rival y cómo lo lee
-    /// (ver `lectura.rs`).
-    lectura: LecturaRivales,
     /// Diagnóstico temporal (PLAN-2026-090, 6.1): quienes quisieron moverse
     /// este pulso y quedaron tapados por una casilla ocupada, y si fue por un
     /// compañero. No entra en la huella.
     tapados: Vec<(IdFicha, bool)>,
+    /// Estado de la dirección (PLAN-2026-090, 6.2b).
+    direccion: direccion::Direccion,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Intento {
@@ -966,12 +936,12 @@ impl Encuentro {
         let _ = write!(
             h,
             "{:?}{:?}{:?}",
-            self.sucesos, self.desenlace, self.oportunidad
+            self.sucesos, self.desenlace, self.direccion.oportunidad
         );
         for f in &self.fichas {
-            let _ = write!(h, "{:?}", self.direcciones.get(&f.id));
+            let _ = write!(h, "{:?}", self.direccion.direcciones.get(&f.id));
         }
-        let _ = write!(h, "{:?}", self.comportamientos);
+        let _ = write!(h, "{:?}", self.direccion.comportamientos);
         h.0
     }
 
@@ -1364,22 +1334,23 @@ impl Encuentro {
     pub fn avanzar(&mut self, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
         let _perfil = crate::perfil::medir("avanzar");
         if self.desenlace.is_some()
-            || !self.decision_evacuacion.is_empty()
-            || self.oportunidad.is_some()
+            || !self.direccion.decision_evacuacion.is_empty()
+            || self.direccion.oportunidad.is_some()
         {
             return Err(ErrorEncuentro::EstadoIncompatible {
                 operacion: "avanzar un encuentro terminado o pendiente de decisión",
             });
         }
         let mut candidato = self.clone();
-        candidato.transiciones_direccion = 0;
+        candidato.direccion.transiciones_direccion = 0;
         match candidato.resolver(azar) {
             Err(ErrorEncuentro::PresupuestoDireccionAgotado) => {
                 // Toda decisión parcial se descarta antes de acciones, azar y tiempo.
                 self.sucesos.clear();
                 self.bloqueado = true;
-                self.transiciones_direccion = self.limite_direccion;
+                self.direccion.transiciones_direccion = self.direccion.limite_direccion;
                 for p in self
+                    .direccion
                     .planes
                     .iter_mut()
                     .filter(|p| p.estado == EstadoPlan::Activo)
@@ -1475,16 +1446,17 @@ mod pruebas {
         e.fichas[0].posicion = Posicion { x: 5, y: 8, z: 1 };
         e.fichas[1].posicion = Posicion { x: 6, y: 8, z: 1 };
         e.recordar_terreno();
-        e.limite_direccion = 1;
+        e.direccion.limite_direccion = 1;
         let fichas = e.fichas.clone();
         let mut azar = Cuenta(0);
         e.avanzar(&mut azar).unwrap();
         assert_eq!(azar.0, 0);
         assert_eq!(e.pulso, 0);
         assert_eq!(e.fichas, fichas);
-        assert!(e.bloqueado && e.comportamientos.is_empty());
+        assert!(e.bloqueado && e.direccion.comportamientos.is_empty());
         assert!(
-            e.planes
+            e.direccion
+                .planes
                 .iter()
                 .all(|p| p.bloqueo == Some(MotivoBloqueo::PresupuestoAgotado))
         );
@@ -1495,11 +1467,11 @@ mod pruebas {
                 ..
             }
         )));
-        e.limite_direccion = 128;
+        e.direccion.limite_direccion = 128;
         e.reconsiderar(false);
         e.avanzar(&mut Dado(10)).unwrap();
         assert_eq!(e.pulso, 1);
-        assert!(e.transiciones_direccion <= 128);
+        assert!(e.direccion.transiciones_direccion <= 128);
     }
     #[test]
     fn base_pendiente_bloqueos_distinguen_ruta_y_disponibilidad() {
@@ -1517,7 +1489,12 @@ mod pruebas {
         assert_eq!(b.estado, EstadoComportamiento::Bloqueado);
         assert_eq!(b.bloqueo, Some(MotivoBloqueo::SinRuta));
         assert_eq!(
-            e.planes.iter().find(|p| p.id == IdPlan(0)).unwrap().bloqueo,
+            e.direccion
+                .planes
+                .iter()
+                .find(|p| p.id == IdPlan(0))
+                .unwrap()
+                .bloqueo,
             Some(MotivoBloqueo::SinRuta)
         );
         e.contexto.conexiones = conexiones;
@@ -1532,10 +1509,16 @@ mod pruebas {
         e.fichas[0].golpes = 2;
         e.coordinar_planes().unwrap();
         assert_eq!(
-            e.planes.iter().find(|p| p.id == IdPlan(0)).unwrap().bloqueo,
+            e.direccion
+                .planes
+                .iter()
+                .find(|p| p.id == IdPlan(0))
+                .unwrap()
+                .bloqueo,
             Some(MotivoBloqueo::ParticipanteNoDisponible)
         );
-        e.planes
+        e.direccion
+            .planes
             .iter_mut()
             .find(|p| p.id == IdPlan(0))
             .unwrap()
@@ -1543,7 +1526,12 @@ mod pruebas {
             .clear();
         e.coordinar_planes().unwrap();
         assert_eq!(
-            e.planes.iter().find(|p| p.id == IdPlan(0)).unwrap().bloqueo,
+            e.direccion
+                .planes
+                .iter()
+                .find(|p| p.id == IdPlan(0))
+                .unwrap()
+                .bloqueo,
             Some(MotivoBloqueo::SinParticipantes)
         );
     }
@@ -1620,7 +1608,7 @@ mod pruebas {
         }
         let id = e.fichas[1].id;
         e.fichas[1].posicion = Posicion { x: 11, y: 8, z: 1 };
-        for p in &mut e.planes {
+        for p in &mut e.direccion.planes {
             p.participantes.retain(|&f| f != id);
         }
         e.solicitar_puerta(e.fichas[0].id, IdElementoLocal(0), EstadoPuerta::Cerrada)
@@ -1677,7 +1665,8 @@ mod pruebas {
         e.fichas[0].golpes = 2;
         e.avanzar(&mut Dado(0)).unwrap();
         assert_eq!(
-            e.planes
+            e.direccion
+                .planes
                 .iter()
                 .find(|p| p.tipo == TipoPlan::Defender)
                 .unwrap()
@@ -1685,7 +1674,8 @@ mod pruebas {
             EstadoPlan::Cumplido
         );
         assert_eq!(
-            e.planes
+            e.direccion
+                .planes
                 .iter()
                 .find(|p| p.tipo == TipoPlan::Asaltar)
                 .unwrap()
@@ -1714,7 +1704,7 @@ mod pruebas {
         let anterior = e.clone();
         assert!(e.avanzar(&mut SinAzar).is_err());
         assert_eq!(e, anterior);
-        assert!(e.comportamientos.is_empty());
+        assert!(e.direccion.comportamientos.is_empty());
     }
     #[test]
     fn planes_locales_memoria_suspension_reanudacion_y_sucesos_unicos() {
@@ -1751,6 +1741,7 @@ mod pruebas {
         assert_eq!(e.comportamiento(id).unwrap().pulsos, 1);
         assert_eq!(e.memoria_plan(IdPlan(0)).unwrap().fase, fase);
         let retirada = e
+            .direccion
             .planes
             .iter()
             .find(|p| p.proposito == PropositoPlan::Retirarse)
@@ -1758,7 +1749,12 @@ mod pruebas {
             .id;
         e.reconsiderar(false);
         assert_eq!(
-            e.planes.iter().find(|p| p.id == retirada).unwrap().estado,
+            e.direccion
+                .planes
+                .iter()
+                .find(|p| p.id == retirada)
+                .unwrap()
+                .estado,
             EstadoPlan::Cancelado
         );
         e.avanzar(&mut Dado(0)).unwrap();
@@ -1774,7 +1770,8 @@ mod pruebas {
         assert_eq!(e.memoria_plan(IdPlan(0)).unwrap().resultados, resultados);
         e.reconsiderar(true);
         assert!(
-            e.planes
+            e.direccion
+                .planes
                 .iter()
                 .any(|p| p.proposito == PropositoPlan::Retirarse
                     && p.id != retirada
@@ -1875,7 +1872,7 @@ mod pruebas {
             e.solicitar_puerta(ficha, elemento, EstadoPuerta::Abierta),
             Err(ErrorEncuentro::ReferenciaLocal { ficha, elemento })
         );
-        e.decision_evacuacion.push(e.fichas[0].id);
+        e.direccion.decision_evacuacion.push(e.fichas[0].id);
         assert!(matches!(
             e.avanzar(&mut Dado(0)),
             Err(ErrorEncuentro::EstadoIncompatible { .. })
@@ -1896,17 +1893,17 @@ mod pruebas {
         e.fichas[1].golpes = 2;
         e.fichas[2].golpes = 3;
         e.reconsiderar(true);
-        e.planes.clear(); // Un plan sin progreso debe devolver el control, no girar eternamente.
+        e.direccion.planes.clear(); // Un plan sin progreso debe devolver el control, no girar eternamente.
         for _ in 0..8 {
             e.avanzar(&mut Dado(0)).unwrap();
         }
-        assert_eq!(e.decision_evacuacion, vec![e.fichas[1].id]);
+        assert_eq!(e.direccion.decision_evacuacion, vec![e.fichas[1].id]);
         let pulso = e.pulso;
         assert!(e.avanzar(&mut Dado(0)).is_err());
         e.responder_evacuacion(false).unwrap();
         assert_eq!(e.pulso, pulso);
         assert!(e.abandonados_confirmados.is_empty());
-        e.planes.clear();
+        e.direccion.planes.clear();
         for _ in 0..8 {
             e.avanzar(&mut Dado(0)).unwrap();
         }
@@ -1917,7 +1914,7 @@ mod pruebas {
                 break;
             }
             // Sin planes nadie avanza: el jugador reintenta hasta el cierre.
-            if let Some(o) = &e.oportunidad {
+            if let Some(o) = &e.direccion.oportunidad {
                 e.elegir(o.por_defecto()).unwrap();
                 continue;
             }
@@ -1972,7 +1969,7 @@ mod pruebas {
                 }
             }
         }
-        e.planes.clear();
+        e.direccion.planes.clear();
         e.avanzar(&mut Dado(0)).unwrap();
         let r = e.resultado.as_ref().unwrap();
         assert_eq!(r.causa, CausaFin::Captura);
@@ -2024,7 +2021,7 @@ mod pruebas {
             }
             // El guardia mira el camino: van a la carrera por el botín (con
             // un dado fijo, pelear con él no termina nunca).
-            if let Some(o) = &e.oportunidad {
+            if let Some(o) = &e.direccion.oportunidad {
                 let opcion = if o.opciones.contains(&Opcion::PorElObjetivo) {
                     Opcion::PorElObjetivo
                 } else {
@@ -2282,7 +2279,7 @@ mod pruebas {
                 if e.desenlace.is_some() {
                     break;
                 }
-                if let Some(o) = &e.oportunidad {
+                if let Some(o) = &e.direccion.oportunidad {
                     assert_ne!(o.situacion, Situacion::SinAvance, "atasco: {escenario:?}");
                     e.elegir(o.por_defecto()).unwrap();
                     continue;
@@ -2471,7 +2468,7 @@ mod pruebas {
         // avance; para entonces ya rodearon.
         e.espacios_descubiertos.insert(IdEspacio(1));
         for _ in 0..12 {
-            if e.oportunidad.is_some() {
+            if e.direccion.oportunidad.is_some() {
                 break;
             }
             e.avanzar(&mut Dado(0)).unwrap();
@@ -2549,25 +2546,26 @@ mod pruebas {
                 }
             }
             e.recordar_terreno();
-            e.decision_evacuacion = vec![e.fichas[1].id];
+            e.direccion.decision_evacuacion = vec![e.fichas[1].id];
             e.bloqueado = true;
             e.ofrecer_oportunidad();
             e
         };
         let encerrado = preparar(true);
         assert_eq!(
-            encerrado.oportunidad.as_ref().unwrap().opciones,
+            encerrado.direccion.oportunidad.as_ref().unwrap().opciones,
             vec![Opcion::Abandonar]
         );
         let mut libre = preparar(false);
         assert_eq!(
-            libre.oportunidad.as_ref().unwrap().opciones,
+            libre.direccion.oportunidad.as_ref().unwrap().opciones,
             vec![Opcion::Auxiliar, Opcion::Abandonar]
         );
         libre.elegir(Opcion::Auxiliar).unwrap();
         assert!(!libre.bloqueado);
         assert!(
             libre
+                .direccion
                 .planes
                 .iter()
                 .all(|p| p.estado != EstadoPlan::Bloqueado)
@@ -2653,7 +2651,10 @@ mod pruebas {
         // hasta ver venir al grupo): de a una casilla, sin pisarse.
         let mut movieron = [false, false];
         for _ in 0..30 {
-            if e.desenlace.is_some() || e.oportunidad.is_some() || movieron == [true, true] {
+            if e.desenlace.is_some()
+                || e.direccion.oportunidad.is_some()
+                || movieron == [true, true]
+            {
                 break;
             }
             let antes = e.fichas.clone();
@@ -3065,6 +3066,7 @@ mod pruebas {
         e.coordinar_planes().unwrap();
         let herido = e.fichas[3].id;
         let auxiliares: Vec<_> = e
+            .direccion
             .direcciones
             .iter()
             .filter(|(_, d)| d.papel == Papel::Portador(herido))
@@ -3080,7 +3082,8 @@ mod pruebas {
         e.coordinar_planes().unwrap();
         assert!(e.direccion(anterior).is_none());
         assert_eq!(
-            e.direcciones
+            e.direccion
+                .direcciones
                 .values()
                 .filter(|d| d.papel == Papel::Portador(herido))
                 .count(),
@@ -3093,20 +3096,25 @@ mod pruebas {
         let mut e =
             Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
                 .unwrap();
-        e.planes[0].estado = EstadoPlan::Cancelado;
+        e.direccion.planes[0].estado = EstadoPlan::Cancelado;
         e.reconsiderar(true);
         e.reconsiderar(false);
         assert_eq!(
-            e.planes.iter().find(|p| p.id == IdPlan(0)).unwrap().estado,
+            e.direccion
+                .planes
+                .iter()
+                .find(|p| p.id == IdPlan(0))
+                .unwrap()
+                .estado,
             EstadoPlan::Cancelado
         );
         e.coordinar_planes().unwrap();
         assert!(e.direccion(e.fichas[0].id).is_none());
-        e.planes[0].estado = EstadoPlan::Activo;
+        e.direccion.planes[0].estado = EstadoPlan::Activo;
         e.fichas[0].golpes = 2;
         e.coordinar_planes().unwrap();
         assert_eq!(
-            e.planes[0].bloqueo,
+            e.direccion.planes[0].bloqueo,
             Some(MotivoBloqueo::ParticipanteNoDisponible)
         );
     }
@@ -3120,16 +3128,17 @@ mod pruebas {
         e.fichas[0].posicion = e.entrada;
         e.reconsiderar(true);
         let retirada = e
+            .direccion
             .planes
             .iter()
             .position(|p| p.tipo == TipoPlan::Retirada)
             .unwrap();
-        assert_eq!(e.planes[retirada].prioridad, 20);
+        assert_eq!(e.direccion.planes[retirada].prioridad, 20);
         assert_eq!(e.prioridad, orden);
-        assert_eq!(e.planes[0].estado, EstadoPlan::Suspendido);
-        e.planes[0].estado = EstadoPlan::Activo;
+        assert_eq!(e.direccion.planes[0].estado, EstadoPlan::Suspendido);
+        e.direccion.planes[0].estado = EstadoPlan::Activo;
         assert_eq!(e.intento_de(0), Intento::Salir);
-        e.planes[0].prioridad = 21;
+        e.direccion.planes[0].prioridad = 21;
         assert!(matches!(e.intento_de(0), Intento::Mover(_)));
     }
     #[test]
@@ -3145,7 +3154,7 @@ mod pruebas {
         .unwrap();
         // Lo que se prueba es la puerta: el grupo va directo al objetivo, sin
         // buscar un puesto de emboscada.
-        e.planes[0].tipo = TipoPlan::Asaltar;
+        e.direccion.planes[0].tipo = TipoPlan::Asaltar;
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
         e.fichas[1].posicion = Posicion { x: 12, y: 8, z: 1 };
         e.espacios_descubiertos.insert(IdEspacio(1));
@@ -3205,7 +3214,7 @@ mod pruebas {
             1
         );
         // Junto al blanco, el guardia los descubre: dejan decidir al plan.
-        if let Some(o) = &e.oportunidad {
+        if let Some(o) = &e.direccion.oportunidad {
             e.elegir(o.por_defecto()).unwrap();
         }
         e.solicitar_puerta(e.fichas[0].id, IdElementoLocal(0), EstadoPuerta::Cerrada)

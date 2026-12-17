@@ -204,7 +204,8 @@ impl Encuentro {
     }
     /// Plan activo de mayor prioridad que incluye a la ficha.
     pub(in crate::encuentros) fn plan_vigente(&self, f: &Ficha) -> Option<&PlanLocal> {
-        self.planes
+        self.direccion
+            .planes
             .iter()
             .filter(|p| p.estado == EstadoPlan::Activo && p.participantes.contains(&f.id))
             .min_by_key(|p| (std::cmp::Reverse(p.prioridad), p.id))
@@ -277,13 +278,14 @@ impl Encuentro {
             return self.proponer_combate(i, papel, &siguiente, mapas);
         }
         // Perfil táctico: avanzar o esperar en guardia.
-        if let Some(m) = self.movimientos.get(&f.id) {
+        if let Some(m) = self.direccion.movimientos.get(&f.id) {
             return self
                 .atacar_en_contacto(i)
                 .or_else(|| m.siguiente().map(Intento::Mover))
                 .unwrap_or(Intento::Esperar);
         }
         let proposito = self
+            .direccion
             .planes
             .iter()
             .find(|p| p.id == plan)
@@ -575,7 +577,7 @@ impl Encuentro {
             BTreeMap::new();
         for (i, intento) in intentos.iter().enumerate() {
             let ficha = self.fichas[i].id;
-            let Some(d) = self.direcciones.get(&ficha).cloned() else {
+            let Some(d) = self.direccion.direcciones.get(&ficha).cloned() else {
                 continue;
             };
             self.consumir_transicion()?;
@@ -590,6 +592,7 @@ impl Encuentro {
             };
             let clase = ClaseAccion::de(intento);
             let b = self
+                .direccion
                 .comportamientos
                 .get_mut(&d.id)
                 .ok_or("comportamiento de la dirección inexistente")?;

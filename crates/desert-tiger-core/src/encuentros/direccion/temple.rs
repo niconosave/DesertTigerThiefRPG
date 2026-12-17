@@ -27,7 +27,11 @@ struct HechoGrave {
 
 impl Encuentro {
     pub fn temple(&self, aliado: bool) -> EstadoTemple {
-        self.temple.get(&aliado).copied().unwrap_or_default()
+        self.direccion
+            .temple
+            .get(&aliado)
+            .copied()
+            .unwrap_or_default()
     }
     /// Líder de un bando: el actor jugador para el grupo; para los
     /// defensores, quien los manda, si lo hay. Sin líder, nada lo protege ni
@@ -189,7 +193,7 @@ impl Encuentro {
         azar: &mut dyn FuenteAzar,
     ) -> Result<(), ErrorEncuentro> {
         for hecho in self.hechos_graves(antes) {
-            let estado = self.temple.entry(hecho.aliado).or_default();
+            let estado = self.direccion.temple.entry(hecho.aliado).or_default();
             if estado.quebrado {
                 continue;
             }
@@ -236,7 +240,7 @@ impl Encuentro {
         Ok(())
     }
     fn quebrar(&mut self, aliado: bool) {
-        let estado = self.temple.entry(aliado).or_default();
+        let estado = self.direccion.temple.entry(aliado).or_default();
         if estado.quebrado {
             return;
         }

@@ -235,12 +235,14 @@ impl Encuentro {
     }
     /// Comportamiento de combate vigente del plan rival.
     fn combate_rival(&self, aliado: bool) -> Option<&ComportamientoActivo> {
-        self.comportamientos
+        self.direccion
+            .comportamientos
             .values()
             .filter(|b| {
                 !b.terminado()
                     && b.tipo.es_combate()
                     && self
+                        .direccion
                         .planes
                         .iter()
                         .any(|p| p.id == b.plan && Self::bando_del_plan(p) != aliado)
@@ -268,7 +270,8 @@ impl Encuentro {
             .count()
     }
     pub(in crate::encuentros) fn impulso(&self, atacante: IdFicha) -> bool {
-        self.direcciones
+        self.direccion
+            .direcciones
             .get(&atacante)
             .is_some_and(|d| matches!(d.papel, Papel::Carga { impulso: true, .. }))
     }
@@ -301,7 +304,7 @@ impl Encuentro {
             (Some(v), Some((r, inicio))) => v.respondida != Some(r) && inicio >= v.inicio,
             _ => false,
         };
-        let caida = self.caida_reciente.remove(&aliado);
+        let caida = self.direccion.caida_reciente.remove(&aliado);
         // Las órdenes de atacar (cargar, ir por el jefe) se cumplen al
         // lanzarse; mientras tanto, el grupo vuelve a decidir cada pulso. Si
         // ya pelean cuerpo a cuerpo y la orden no puede cumplirse, se da por
@@ -390,7 +393,7 @@ impl Encuentro {
                 }
                 None => !respuesta_pendiente,
             };
-            if respuesta_pendiente && let Some(b) = self.comportamientos.get_mut(&v.id) {
+            if respuesta_pendiente && let Some(b) = self.direccion.comportamientos.get_mut(&v.id) {
                 b.respondida = respondida;
             }
             if !cambia {
@@ -658,7 +661,7 @@ impl Encuentro {
     ) {
         let aliado = Self::bando_del_plan(plan);
         let pulso = self.pulso;
-        let Some(b) = self.comportamientos.get_mut(&id) else {
+        let Some(b) = self.direccion.comportamientos.get_mut(&id) else {
             return;
         };
         if b.motivo.is_some() {
@@ -1515,12 +1518,17 @@ impl Encuentro {
                 participantes: actores,
             });
         }
-        if let Some(b) = self.comportamientos.get_mut(&id) {
+        if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
             b.frente = Some(frente);
             b.papeles.extend(papeles.iter().map(|(f, p)| (*f, *p)));
         }
         for (f, p) in papeles {
-            if let Some(d) = self.direcciones.get_mut(&f).filter(|d| d.id == id) {
+            if let Some(d) = self
+                .direccion
+                .direcciones
+                .get_mut(&f)
+                .filter(|d| d.id == id)
+            {
                 d.papel = p;
             }
         }
@@ -1544,6 +1552,7 @@ impl Encuentro {
         };
         // Siguiente casilla del movimiento planificado para el pulso.
         let paso = self
+            .direccion
             .movimientos
             .get(&f.id)
             .and_then(postura::Movimiento::siguiente)
@@ -1563,7 +1572,7 @@ impl Encuentro {
                 if let Some(atacar) = en_contacto {
                     return atacar;
                 }
-                if !self.movimientos.contains_key(&f.id) {
+                if !self.direccion.movimientos.contains_key(&f.id) {
                     return self.comportamiento_combatir(i, siguiente);
                 }
                 avanzar()
@@ -1591,7 +1600,7 @@ impl Encuentro {
                 if let Some(golpe) = self.golpe_de_pelea(i) {
                     return golpe;
                 }
-                if !self.movimientos.contains_key(&f.id) {
+                if !self.direccion.movimientos.contains_key(&f.id) {
                     return self.comportamiento_combatir(i, siguiente);
                 }
                 avanzar()
@@ -1649,10 +1658,11 @@ impl Encuentro {
         self.anotar_amenaza(antes);
         for (a, f) in antes.iter().zip(&self.fichas) {
             if a.golpes < 2 && f.golpes >= 2 && !f.cautivo {
-                self.caida_reciente.insert(f.aliado);
+                self.direccion.caida_reciente.insert(f.aliado);
             }
         }
         let ids: Vec<IdComportamiento> = self
+            .direccion
             .comportamientos
             .values()
             .filter(|b| b.tipo.es_combate() && !b.terminado() && b.motivo.is_some())
@@ -1663,10 +1673,16 @@ impl Encuentro {
         }
     }
     fn registrar_instancia_combate(&mut self, id: IdComportamiento, antes: &[Ficha]) {
-        let Some(b) = self.comportamientos.get(&id).cloned() else {
+        let Some(b) = self.direccion.comportamientos.get(&id).cloned() else {
             return;
         };
-        let Some(plan) = self.planes.iter().find(|p| p.id == b.plan).cloned() else {
+        let Some(plan) = self
+            .direccion
+            .planes
+            .iter()
+            .find(|p| p.id == b.plan)
+            .cloned()
+        else {
             return;
         };
         let aliado = Self::bando_del_plan(&plan);
@@ -1782,7 +1798,7 @@ impl Encuentro {
                     _ => DesenlaceComportamiento::Agotado,
                 })
             });
-        if let Some(b) = self.comportamientos.get_mut(&id) {
+        if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
             b.papeles = papeles;
             b.fase = fase;
             b.combustible = Some(combustible);
@@ -2158,12 +2174,12 @@ pub(in crate::encuentros) mod pruebas {
             if e.desenlace.is_some() {
                 break;
             }
-            if !e.decision_evacuacion.is_empty() {
+            if !e.direccion.decision_evacuacion.is_empty() {
                 e.responder_evacuacion(true).unwrap();
                 continue;
             }
             // Ante cualquier otra decisión, el jugador deja decidir al plan.
-            if let Some(o) = &e.oportunidad {
+            if let Some(o) = &e.direccion.oportunidad {
                 e.elegir(o.por_defecto()).unwrap();
                 continue;
             }
@@ -2285,7 +2301,7 @@ pub(in crate::encuentros) mod pruebas {
                         e.direccion(f.id)
                     );
                 }
-                println!("  planes {:#?}", e.planes);
+                println!("  planes {:#?}", e.direccion.planes);
                 println!("  objetivo {:?} retirando {}", e.objetivo, e.retirandose());
             }
         }
@@ -2346,7 +2362,7 @@ pub(in crate::encuentros) mod pruebas {
         e.fichas[j].posicion = c;
         e.fichas[j].cautivo = false;
         let liberado = e.fichas[j].id;
-        for plan in &mut e.planes {
+        for plan in &mut e.direccion.planes {
             if plan.proposito == PropositoPlan::Rescatar && !plan.participantes.contains(&liberado)
             {
                 plan.participantes.push(liberado);
@@ -2375,8 +2391,8 @@ pub(in crate::encuentros) mod pruebas {
         for (k, i) in guardias.into_iter().enumerate() {
             e.fichas[i].posicion = lejos[k * 2 % lejos.len()];
         }
-        e.alerta.insert(true);
-        e.alerta.insert(false);
+        e.direccion.alerta.insert(true);
+        e.direccion.alerta.insert(false);
         e
     }
 
@@ -2437,7 +2453,7 @@ pub(in crate::encuentros) mod pruebas {
         assert_eq!(plan_del_grupo(&e), TipoPlan::Asaltar);
         assert_ne!(tipo_de(&e, true), Some(TipoComportamiento::Escoltar));
         // Quebrado el rival, el camino está abierto: lo sacan.
-        e.temple.entry(false).or_default().quebrado = true;
+        e.direccion.temple.entry(false).or_default().quebrado = true;
         e.pulso += 1;
         coordinar(&mut e);
         assert_eq!(plan_del_grupo(&e), TipoPlan::Salir);
@@ -2452,7 +2468,7 @@ pub(in crate::encuentros) mod pruebas {
         salen_corriendo(&mut e);
         assert_eq!(ofrecida(&mut e), Some(Situacion::Rodeados));
         e.elegir(Opcion::SeguirSaliendo).unwrap();
-        assert!(e.oportunidad.is_none());
+        assert!(e.direccion.oportunidad.is_none());
         coordinar(&mut e);
         assert_eq!(plan_del_grupo(&e), TipoPlan::Salir);
         assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Escoltar));
@@ -2479,12 +2495,12 @@ pub(in crate::encuentros) mod pruebas {
                 if e.desenlace.is_some() {
                     break;
                 }
-                if !e.decision_evacuacion.is_empty() {
+                if !e.direccion.decision_evacuacion.is_empty() {
                     e.responder_evacuacion(true).unwrap();
                     continue;
                 }
                 // Liberado con la alarma dada: salen corriendo.
-                if let Some(o) = &e.oportunidad {
+                if let Some(o) = &e.direccion.oportunidad {
                     e.elegir(o.por_defecto()).unwrap();
                     continue;
                 }
@@ -2577,7 +2593,7 @@ pub(in crate::encuentros) mod pruebas {
         ubicar(e, &[(0, 13, norte), (1, 13, norte + 1), (2, 14, norte)]);
     }
     fn coordinar(e: &mut Encuentro) {
-        e.transiciones_direccion = 0;
+        e.direccion.transiciones_direccion = 0;
         e.sucesos.clear();
         e.coordinar_planes().unwrap();
     }
@@ -2589,10 +2605,13 @@ pub(in crate::encuentros) mod pruebas {
         e.elegir(Opcion::SeguirSaliendo).unwrap();
     }
     fn ofrecida(e: &mut Encuentro) -> Option<Situacion> {
-        e.oportunidad = None;
+        e.direccion.oportunidad = None;
         e.revisar_planes(true).unwrap();
         e.ofrecer_oportunidad();
-        e.oportunidad.as_ref().map(|o| o.situacion.clone())
+        e.direccion
+            .oportunidad
+            .as_ref()
+            .map(|o| o.situacion.clone())
     }
     fn plan_del_grupo(e: &Encuentro) -> TipoPlan {
         e.plan_activo(true).unwrap().tipo
@@ -2668,7 +2687,7 @@ pub(in crate::encuentros) mod pruebas {
         ubicar(&mut e, &[(4, 10, 8), (3, 10, 8), (0, 11, 8)]);
         // Con un rival al lado, quien carga no tiene ataque posible.
         assert!(e.atacar_en_contacto(portador).is_none());
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         coordinar(&mut e);
         assert!(!matches!(
             e.papel_de(portador),
@@ -2697,7 +2716,7 @@ pub(in crate::encuentros) mod pruebas {
                 (5, 28, 8),
             ],
         );
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         coordinar(&mut e);
         let b = combate_de(&e, false).unwrap();
         assert_eq!(b.tipo, TipoComportamiento::Cargar);
@@ -2763,8 +2782,8 @@ pub(in crate::encuentros) mod pruebas {
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 14, 1), (1, 14, 0), (2, 14, 2)]);
         ubicar(&mut e, &[(3, 22, 3), (4, 23, 4), (5, 22, 5), (6, 23, 6)]);
-        e.alerta.extend([true, false]);
-        e.temple.entry(false).or_default().quebrado = true;
+        e.direccion.alerta.extend([true, false]);
+        e.direccion.temple.entry(false).or_default().quebrado = true;
         coordinar(&mut e);
         let b = combate_de(&e, true).unwrap();
         assert_eq!(b.tipo, TipoComportamiento::Perseguir);
@@ -2772,7 +2791,7 @@ pub(in crate::encuentros) mod pruebas {
         // Sin reunión: cada uno sale directo, con impulso, y nadie espera.
         assert!(acometen(&e, true), "{:?}", b.papeles);
         for id in [0, 1, 2] {
-            assert!(!e.movimientos[&IdFicha(id)].espera);
+            assert!(!e.direccion.movimientos[&IdFicha(id)].espera);
         }
     }
 
@@ -2782,7 +2801,7 @@ pub(in crate::encuentros) mod pruebas {
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 14, 1), (1, 14, 0), (2, 14, 2)]);
         ubicar(&mut e, &[(3, 20, 4), (4, 21, 4), (5, 21, 5), (6, 21, 3)]);
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         e.reconsiderar(true);
         coordinar(&mut e);
         assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Perseguir));
@@ -2797,7 +2816,7 @@ pub(in crate::encuentros) mod pruebas {
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 12, 1), (1, 12, 0), (2, 12, 2)]);
         ubicar(&mut e, &[(3, 20, 4), (4, 21, 4), (5, 21, 5), (6, 21, 3)]);
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         coordinar(&mut e);
         assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Cargar));
         assert!(
@@ -2821,7 +2840,7 @@ pub(in crate::encuentros) mod pruebas {
         let grupo = [(0, 15, 1), (1, 16, 0), (2, 18, 1)];
         ubicar(&mut e, &grupo);
         ubicar(&mut e, &[(3, 19, 3), (4, 20, 4), (5, 18, 4), (6, 18, 3)]);
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         coordinar(&mut e);
         e.pulso += 1;
         coordinar(&mut e);
@@ -2832,7 +2851,7 @@ pub(in crate::encuentros) mod pruebas {
         ));
         let destinos: Vec<Posicion> = grupo
             .iter()
-            .map(|(id, _, _)| e.movimientos[&IdFicha(*id)].destino)
+            .map(|(id, _, _)| e.direccion.movimientos[&IdFicha(*id)].destino)
             .collect();
         for ((id, x, _), d) in grupo.iter().zip(&destinos) {
             assert!(x - d.x.min(*x) <= 2, "{id} retrocede de x={x} a {d:?}");
@@ -2891,9 +2910,9 @@ pub(in crate::encuentros) mod pruebas {
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 15, 1), (1, 16, 0), (2, 18, 1)]);
         ubicar(&mut e, &[(3, 19, 3), (4, 20, 4), (5, 18, 4), (6, 18, 3)]);
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         coordinar(&mut e);
-        for b in e.comportamientos.values_mut() {
+        for b in e.direccion.comportamientos.values_mut() {
             b.fase = FaseComportamiento::Choque;
         }
         e.pulso += 1;
@@ -2921,7 +2940,7 @@ pub(in crate::encuentros) mod pruebas {
         let linea = linea(&e);
         assert_eq!(medio_de_la_linea(&linea), IdFicha(0), "{linea:?}");
         for (f, q) in &linea {
-            assert_eq!(e.movimientos[f].destino, *q);
+            assert_eq!(e.direccion.movimientos[f].destino, *q);
         }
     }
 
@@ -2948,7 +2967,7 @@ pub(in crate::encuentros) mod pruebas {
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 14, 1), (1, 14, 0), (2, 14, 2)]);
         ubicar(&mut e, &[(4, 17, 1), (3, 23, 3), (5, 24, 4), (6, 23, 5)]);
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         for _ in 0..2 {
             coordinar(&mut e);
             e.pulso += 1;
@@ -2986,7 +3005,7 @@ pub(in crate::encuentros) mod pruebas {
                 (6, 25, norte + 1),
             ],
         );
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         for _ in 0..2 {
             coordinar(&mut e);
             e.pulso += 1;
@@ -3051,10 +3070,10 @@ pub(in crate::encuentros) mod pruebas {
                 (6, 21, 4),
             ],
         );
-        e.alerta.extend([true, false]);
-        e.temple.entry(false).or_default().quebrado = true;
+        e.direccion.alerta.extend([true, false]);
+        e.direccion.temple.entry(false).or_default().quebrado = true;
         coordinar(&mut e);
-        let rashak = &e.movimientos[&IdFicha(2)];
+        let rashak = &e.direccion.movimientos[&IdFicha(2)];
         assert!(rashak.ruta.len() <= 8, "Rashak da un rodeo: {rashak:?}");
         // En pulsos reales, el grupo llega al contacto en pocos pulsos, o la
         // banda, que está a tres pasos del borde, alcanza a escaparse.
@@ -3110,7 +3129,7 @@ pub(in crate::encuentros) mod pruebas {
     fn inactividad_cuando_nadie_acorta_la_distancia() {
         let mut e = campamento(3, 1, 0);
         acercar_grupo(&mut e);
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         // La primera medición fija la distancia; después nadie la acorta.
         medir(&mut e, PULSOS_INACTIVIDAD);
         assert!(!e.inactividad());
@@ -3131,7 +3150,7 @@ pub(in crate::encuentros) mod pruebas {
     fn inactividad_despues_de_un_choque_se_mide_de_nuevo() {
         let mut e = campamento(3, 1, 0);
         acercar_grupo(&mut e);
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         medir(&mut e, 1);
         // Choque: un defensor pegado a Ashur.
         let norte = e.contexto.pasos[0].casillas[0].y;
@@ -3148,7 +3167,7 @@ pub(in crate::encuentros) mod pruebas {
     fn inactividad_la_orden_de_cargar_lanza_al_grupo() {
         let mut e = campamento(3, 1, 0);
         acercar_grupo(&mut e);
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         medir(&mut e, PULSOS_INACTIVIDAD + 1);
         assert_eq!(ofrecida(&mut e), Some(Situacion::Inactividad));
         e.elegir(Opcion::Cargar).unwrap();
@@ -3164,9 +3183,10 @@ pub(in crate::encuentros) mod pruebas {
         let mut e = campamento(3, 1, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 3, 8), (1, 3, 9), (2, 3, 7)]);
-        e.alerta.extend([true, false]);
+        e.direccion.alerta.extend([true, false]);
         let plan = e.plan_activo(true).unwrap().id;
-        e.planes
+        e.direccion
+            .planes
             .iter_mut()
             .find(|p| p.id == plan)
             .unwrap()
@@ -3204,10 +3224,10 @@ pub(in crate::encuentros) mod pruebas {
         let mut e = campamento(3, 1, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 12, 1), (1, 10, 1), (2, 8, 1)]);
-        e.alerta.insert(true);
+        e.direccion.alerta.insert(true);
         coordinar(&mut e);
         assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Combatir));
-        let paso = |id| e.movimientos[&IdFicha(id)].destino;
+        let paso = |id| e.direccion.movimientos[&IdFicha(id)].destino;
         let (delante, detras) = (paso(0), paso(2));
         assert!(
             delante.x <= 12,
@@ -3220,7 +3240,7 @@ pub(in crate::encuentros) mod pruebas {
         let mut e = campamento(3, 1, 0);
         coordinar(&mut e);
         for f in e.fichas.iter().filter(|f| !f.aliado) {
-            let m = &e.movimientos[&f.id];
+            let m = &e.direccion.movimientos[&f.id];
             assert!(m.ruta.is_empty() && m.destino == f.posicion);
         }
     }
@@ -3229,7 +3249,7 @@ pub(in crate::encuentros) mod pruebas {
         let mut e = campamento(3, 1, 0);
         e.fichas[1].golpes = 2;
         ubicar(&mut e, &[(0, 5, 8), (1, 6, 8), (2, 5, 9), (4, 14, 8)]);
-        e.alerta.insert(true);
+        e.direccion.alerta.insert(true);
         coordinar(&mut e);
         assert_ne!(tipo_de(&e, true), Some(TipoComportamiento::AlCaido));
     }
@@ -3277,7 +3297,11 @@ pub(in crate::encuentros) mod pruebas {
         coordinar(&mut e);
         let id = combate_de(&e, false).unwrap().id;
         assert_eq!(e.comportamiento(id).unwrap().combustible, Some(12));
-        e.comportamientos.get_mut(&id).unwrap().combustible = Some(1);
+        e.direccion
+            .comportamientos
+            .get_mut(&id)
+            .unwrap()
+            .combustible = Some(1);
         let antes = e.fichas.clone();
         e.registrar_combate(&antes);
         let b = e.comportamiento(id).unwrap();
@@ -3289,7 +3313,7 @@ pub(in crate::encuentros) mod pruebas {
         // Los defensores forman Juntos antes de ver venir a nadie cerca.
         let mut e = campamento(3, 1, 0);
         // Los defensores ya están alerta; el grupo todavía no ve peligro.
-        e.alerta.insert(false);
+        e.direccion.alerta.insert(false);
         coordinar(&mut e);
         let juntos = combate_de(&e, false).unwrap().id;
         // El grupo, ya dentro de alcance, carga.
@@ -3393,7 +3417,7 @@ pub(in crate::encuentros) mod pruebas {
     #[test]
     fn golpe_perfil_el_primer_golpe_con_impulso_hiere_y_hace_ceder() {
         let mut e = duelo();
-        e.direcciones.insert(
+        e.direccion.direcciones.insert(
             IdFicha(0),
             DireccionFicha {
                 id: IdComportamiento(0),
@@ -3502,7 +3526,7 @@ pub(in crate::encuentros) mod pruebas {
     fn quiebre_los_defensores_huyen_y_el_rival_queda_disperso() {
         let mut e = campamento(2, 2, 0);
         ubicar(&mut e, &[(2, 28, 8), (3, 28, 4), (4, 28, 12)]);
-        e.temple.insert(
+        e.direccion.temple.insert(
             false,
             EstadoTemple {
                 hechos_graves: 3,
@@ -3518,7 +3542,7 @@ pub(in crate::encuentros) mod pruebas {
     #[test]
     fn quiebre_los_atacantes_inician_la_retirada() {
         let mut e = campamento(3, 2, 0);
-        e.temple.insert(
+        e.direccion.temple.insert(
             true,
             EstadoTemple {
                 hechos_graves: 3,
@@ -3539,7 +3563,7 @@ pub(in crate::encuentros) mod pruebas {
         assert_eq!(e.plan_activo(false).unwrap().tipo, TipoPlan::Vigilar);
         let mut azar = Semilla(semilla ^ 0x9e37);
         for _ in 0..100 {
-            if let Some(o) = &e.oportunidad {
+            if let Some(o) = &e.direccion.oportunidad {
                 assert_eq!(o.situacion, Situacion::EnPosicion, "pulso {}", e.pulso);
                 return e;
             }
@@ -3552,7 +3576,7 @@ pub(in crate::encuentros) mod pruebas {
         for semilla in 0..3 {
             let e = hasta_el_mirador(semilla);
             assert!(!e.alarma && e.guardia_tranquila());
-            let o = e.oportunidad.as_ref().unwrap();
+            let o = e.direccion.oportunidad.as_ref().unwrap();
             assert_eq!(o.opciones, vec![Opcion::Escabullirse, Opcion::Cargar]);
             // Ven al objetivo, nadie vigila el mirador y los guardias fijos
             // no lo tienen a su alcance (la ronda va y viene).
@@ -3588,7 +3612,7 @@ pub(in crate::encuentros) mod pruebas {
             if e.alarma {
                 break;
             }
-            if let Some(o) = e.oportunidad.clone() {
+            if let Some(o) = e.direccion.oportunidad.clone() {
                 assert_eq!(o.situacion, Situacion::SinPasoOculto);
                 e.elegir(Opcion::PorElObjetivo).unwrap();
             }
@@ -3597,7 +3621,7 @@ pub(in crate::encuentros) mod pruebas {
         assert!(e.alarma);
         // La alarma no vuelve a preguntar: se lanzan sobre el jefe.
         e.revisar_planes(true).unwrap();
-        assert!(e.oportunidad.is_none());
+        assert!(e.direccion.oportunidad.is_none());
         assert_eq!(plan_del_grupo(&e), TipoPlan::Asaltar);
     }
     #[test]
@@ -3629,7 +3653,7 @@ pub(in crate::encuentros) mod pruebas {
                 let fin = e.pulso + 300;
                 let mut alarma = None;
                 while e.pulso < fin && e.desenlace.is_none() {
-                    if let Some(o) = e.oportunidad.clone() {
+                    if let Some(o) = e.direccion.oportunidad.clone() {
                         let op = if o.situacion == Situacion::EnPosicion {
                             opcion
                         } else if o.situacion.repetible() && o.opciones.contains(&Opcion::Abandonar)

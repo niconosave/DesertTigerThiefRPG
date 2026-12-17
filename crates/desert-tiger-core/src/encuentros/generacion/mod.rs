@@ -544,12 +544,16 @@ impl Encuentro {
     fn ajustar_a_la_mision(&mut self, pedido: &Pedido, resguardado: Posicion) {
         if let Mision::Rescatar(_) = pedido.mision {
             self.rescate = true;
-            self.planes[0].proposito = PropositoPlan::Rescatar;
-            if let Some(m) = self.memoria_planes.get_mut(&self.planes[0].id) {
+            self.direccion.planes[0].proposito = PropositoPlan::Rescatar;
+            if let Some(m) = self
+                .direccion
+                .memoria_planes
+                .get_mut(&self.direccion.planes[0].id)
+            {
                 m.proposito_inicial = PropositoPlan::Rescatar;
             }
             if let Some(cautivo) = self.objetivo {
-                for plan in self.planes.iter_mut().skip(1) {
+                for plan in self.direccion.planes.iter_mut().skip(1) {
                     plan.participantes.retain(|id| *id != cautivo);
                 }
             }
@@ -628,17 +632,9 @@ impl Encuentro {
             elementos,
             adornos: plano.adornos.into_iter().collect(),
             contexto: plano.contexto,
-            planes,
             interacciones_puerta: BTreeMap::new(),
             puertas_inicio: BTreeMap::new(),
-            direcciones: BTreeMap::new(),
             derivados: Derivados::default(),
-            proximo_comportamiento: 0,
-            limite_direccion: 128,
-            transiciones_direccion: 0,
-            comportamientos: BTreeMap::new(),
-            memoria_planes: BTreeMap::new(),
-            historial_direccion: vec![],
             objetivo,
             // Al atacar a alguien, él manda a los suyos.
             lider_defensores: objetivo,
@@ -658,13 +654,9 @@ impl Encuentro {
             memoria_elementos: BTreeMap::new(),
             sucesos: vec![],
             traza: vec![],
-            alerta: BTreeSet::new(),
-            movimientos: BTreeMap::new(),
             desenlace: None,
             capturas: BTreeMap::new(),
             resultado: None,
-            decision_evacuacion: Vec::new(),
-            oportunidad: None,
             sucesos_pendientes: Vec::new(),
             tapados: Vec::new(),
             abandonados_confirmados: BTreeSet::new(),
@@ -673,27 +665,41 @@ impl Encuentro {
             sin_progreso: 0,
             bloqueado: false,
             invulnerables: false,
-            temple: BTreeMap::from([
-                (true, EstadoTemple::default()),
-                (false, EstadoTemple::default()),
-            ]),
             rival_disperso: false,
-            caida_reciente: BTreeSet::new(),
             vigias: BTreeMap::new(),
             alarma: false,
             enterados: BTreeSet::new(),
             vistas: None,
             ubicados: BTreeMap::new(),
-            lectura: Default::default(),
             vigilancia_prevista: vec![],
             vigilancia_siempre: BTreeSet::new(),
             vigilancia_alguna_vez: BTreeSet::new(),
             vigilancia_por_vigia: Vec::new(),
             puertas_oidas: BTreeSet::new(),
-            memoria_vigilancia: Default::default(),
-            respaldo_vigilancia: None,
-            notas_amenaza: Default::default(),
             hubo_acto: false,
+            direccion: direccion::Direccion {
+                planes,
+                direcciones: BTreeMap::new(),
+                proximo_comportamiento: 0,
+                limite_direccion: 128,
+                transiciones_direccion: 0,
+                comportamientos: BTreeMap::new(),
+                memoria_planes: BTreeMap::new(),
+                historial_direccion: vec![],
+                alerta: BTreeSet::new(),
+                movimientos: BTreeMap::new(),
+                decision_evacuacion: Vec::new(),
+                oportunidad: None,
+                temple: BTreeMap::from([
+                    (true, EstadoTemple::default()),
+                    (false, EstadoTemple::default()),
+                ]),
+                caida_reciente: BTreeSet::new(),
+                lectura: Default::default(),
+                memoria_vigilancia: Default::default(),
+                respaldo_vigilancia: None,
+                notas_amenaza: Default::default(),
+            },
         }
     }
 

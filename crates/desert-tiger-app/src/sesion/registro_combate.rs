@@ -581,7 +581,7 @@ pub(super) fn pulso(
         })
     };
     let _ = writeln!(s, "Planes: Grupo {} · Banda {}", plan(true), plan(false));
-    if let Some(o) = &m.oportunidad {
+    if let Some(o) = m.oportunidad() {
         let _ = writeln!(
             s,
             "DECISIÓN pendiente: {:?} · opciones {:?}",

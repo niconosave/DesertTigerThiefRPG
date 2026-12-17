@@ -546,8 +546,15 @@ etapa 5, con `medicion_pulsos` y con un commit.
 
 7. [x] 6.2a: los archivos se mueven a `direccion/` sin cambiar firmas ni
        lógica.
-8. [ ] 6.2b: el estado se agrupa en `Direccion`, campo de `Encuentro`, según
+8. [x] 6.2b: el estado se agrupa en `Direccion`, campo de `Encuentro`, según
        la tabla de «Dónde vive el estado».
+       Hecho: los 18 campos de la tabla pasan a `Direccion`
+       (`direccion/mod.rs`). Por ahora la estructura es plana; las partes
+       por bando, plan, reparto, decisión y registro se arman en 6.3, cuando
+       cada una tenga su lógica. La app lee con `planes()`, `oportunidad()` y
+       `decision_evacuacion()`; las pruebas de la app arman planes con
+       `planes_mut()`. Huellas idénticas; rendimiento igual o mejor que la
+       línea base.
 9. [ ] 6.2c: la vista de solo lectura. Las decisiones dejan de modificar el
        estado y devuelven lo que antes escribían (traza, mirador, consignas).
 

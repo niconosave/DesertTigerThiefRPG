@@ -6,7 +6,8 @@ use super::super::*;
 impl Encuentro {
     /// Plan activo de un bando: el de mayor prioridad.
     pub fn plan_activo(&self, aliado: bool) -> Option<&PlanLocal> {
-        self.planes
+        self.direccion
+            .planes
             .iter()
             .filter(|p| {
                 p.tipo.del_grupo() == aliado
@@ -28,7 +29,7 @@ impl Encuentro {
         let Some(id) = self.plan_activo(true).map(|p| p.id) else {
             return;
         };
-        if let Some(p) = self.planes.iter_mut().find(|p| p.id == id) {
+        if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == id) {
             p.consignas.retain(|c| *c != consigna);
         }
     }
@@ -42,13 +43,14 @@ impl Encuentro {
             return Ok(());
         }
         let activos: Vec<IdPlan> = self
+            .direccion
             .planes
             .iter()
             .filter(|p| matches!(p.estado, EstadoPlan::Activo | EstadoPlan::Bloqueado))
             .map(|p| p.id)
             .collect();
         for id in activos {
-            let Some(plan) = self.planes.iter().find(|p| p.id == id).cloned() else {
+            let Some(plan) = self.direccion.planes.iter().find(|p| p.id == id).cloned() else {
                 continue;
             };
             let Some(cambio) = self.cambio_de_plan(&plan) else {
@@ -60,8 +62,8 @@ impl Encuentro {
             {
                 // Espera la respuesta del jugador; si ya hay otra decisión
                 // pendiente, se ofrece al terminar esa.
-                if self.oportunidad.is_none() {
-                    self.oportunidad = Some(Oportunidad {
+                if self.direccion.oportunidad.is_none() {
+                    self.direccion.oportunidad = Some(Oportunidad {
                         plan: id,
                         situacion,
                         opciones,
@@ -77,7 +79,7 @@ impl Encuentro {
                     motivo: cambio.motivo,
                 },
             )?;
-            if let Some(p) = self.planes.iter_mut().find(|p| p.id == nuevo) {
+            if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == nuevo) {
                 p.consignas.extend(cambio.consignas);
             }
         }
@@ -92,13 +94,14 @@ impl Encuentro {
         origen: OrigenPlan,
     ) -> Result<IdPlan, ErrorEncuentro> {
         let anterior = self
+            .direccion
             .planes
             .iter()
             .find(|p| p.id == desde)
             .cloned()
             .ok_or("plan inexistente")?;
         let aliado = anterior.tipo.del_grupo();
-        if let Some(p) = self.planes.iter_mut().find(|p| p.id == desde) {
+        if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == desde) {
             p.estado = EstadoPlan::Suspendido;
             p.bloqueo = None;
             p.consignas.clear();
@@ -116,13 +119,13 @@ impl Encuentro {
         } else {
             anterior.proposito
         };
-        let existente = self
-            .planes
-            .iter()
-            .position(|p| p.tipo == hacia && p.id != desde && p.estado == EstadoPlan::Suspendido);
+        let existente =
+            self.direccion.planes.iter().position(|p| {
+                p.tipo == hacia && p.id != desde && p.estado == EstadoPlan::Suspendido
+            });
         let id = match existente {
             Some(i) => {
-                let p = &mut self.planes[i];
+                let p = &mut self.direccion.planes[i];
                 p.estado = EstadoPlan::Activo;
                 p.participantes = participantes;
                 p.origen = origen.clone();
@@ -131,7 +134,8 @@ impl Encuentro {
             }
             None => {
                 let id = IdPlan(
-                    self.planes
+                    self.direccion
+                        .planes
                         .iter()
                         .map(|p| p.id.0)
                         .max()
@@ -144,7 +148,7 @@ impl Encuentro {
                 if hacia == TipoPlan::Retirada {
                     nuevo.prioridad = 20;
                 }
-                self.planes.push(nuevo);
+                self.direccion.planes.push(nuevo);
                 id
             }
         };
@@ -169,6 +173,7 @@ impl Encuentro {
     }
     fn crear_retirada(&mut self) {
         let Some(id) = self
+            .direccion
             .planes
             .iter()
             .map(|p| p.id.0)
@@ -190,7 +195,7 @@ impl Encuentro {
             participantes,
         );
         plan.prioridad = 20;
-        self.planes.push(plan);
+        self.direccion.planes.push(plan);
     }
     fn cambiar_plan_por_reconsiderar(&mut self, actual: (IdPlan, TipoPlan), retirada: bool) {
         let origen = OrigenPlan::Eleccion {
@@ -206,6 +211,7 @@ impl Encuentro {
         } else if !retirada && actual.1 == TipoPlan::Retirada {
             // Retoma el último plan que el grupo dejó por la retirada.
             let retomado = self
+                .direccion
                 .planes
                 .iter()
                 .filter(|p| {
@@ -218,7 +224,7 @@ impl Encuentro {
             if let Some((_, tipo)) = retomado {
                 let _ = self.cambiar_plan(actual.0, tipo, origen);
             }
-            if let Some(p) = self.planes.iter_mut().find(|p| p.id == actual.0) {
+            if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == actual.0) {
                 p.estado = EstadoPlan::Cancelado;
             }
         }
@@ -226,8 +232,8 @@ impl Encuentro {
     /// Después de una decisión del jugador, el encuentro sigue: los planes
     /// trabados vuelven a intentarlo y la medición de la inactividad empieza de nuevo.
     pub(crate) fn reabrir(&mut self) {
-        self.oportunidad = None;
-        for p in &mut self.planes {
+        self.direccion.oportunidad = None;
+        for p in &mut self.direccion.planes {
             if p.estado == EstadoPlan::Bloqueado {
                 p.estado = EstadoPlan::Activo;
                 p.bloqueo = None;
@@ -238,6 +244,7 @@ impl Encuentro {
         // Cada decisión del jugador abre una medición nueva.
         // (Asaltar mide su quietud desde cero; ver `medir_asaltar`).
         for p in self
+            .direccion
             .planes
             .iter_mut()
             .filter(|p| p.tipo == TipoPlan::Asaltar)

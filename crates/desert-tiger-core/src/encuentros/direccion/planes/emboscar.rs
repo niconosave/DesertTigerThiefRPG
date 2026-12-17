@@ -62,7 +62,7 @@ impl Encuentro {
             .puesto
             .filter(|p| self.lugares_en_el_mirador(*p, disponibles).is_some());
         let puesto = vigente.or_else(|| self.mirador(disponibles));
-        if let Some(p) = self.planes.iter_mut().find(|p| p.id == plan.id) {
+        if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == plan.id) {
             p.puesto = puesto;
         }
         let lugares = puesto

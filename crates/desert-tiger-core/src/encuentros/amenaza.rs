@@ -53,7 +53,7 @@ pub(crate) type CampoGuardado = (Arc<GrafoPasos>, bool, u64, Arc<CampoSalida>);
 
 impl Encuentro {
     fn notas_amenaza(&self, aliado: bool) -> &NotasAmenaza {
-        &self.notas_amenaza[usize::from(aliado)]
+        &self.direccion.notas_amenaza[usize::from(aliado)]
     }
 
     /// Anota, al cerrar el pulso, por dónde vino el rival (quien se trabó con
@@ -78,6 +78,7 @@ impl Encuentro {
             }
         }
         for (notas, (entradas, heridas)) in self
+            .direccion
             .notas_amenaza
             .iter_mut()
             .zip(entradas.into_iter().zip(heridas))

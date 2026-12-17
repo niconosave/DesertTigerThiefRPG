@@ -38,6 +38,7 @@ impl Encuentro {
         if !self.condicion_salida() {
             let anterior = match plan.origen {
                 OrigenPlan::Cambio { desde, .. } | OrigenPlan::Eleccion { desde, .. } => self
+                    .direccion
                     .planes
                     .iter()
                     .find(|p| p.id == desde)

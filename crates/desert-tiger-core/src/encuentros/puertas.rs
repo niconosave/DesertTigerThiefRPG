@@ -41,6 +41,7 @@ impl Encuentro {
             return Err("interacción fuera de alcance".into());
         }
         let plan = self
+            .direccion
             .planes
             .iter()
             .filter(|p| p.estado == EstadoPlan::Activo && p.participantes.contains(&ficha))

@@ -77,6 +77,7 @@ impl Encuentro {
                 }
                 let oponente = !f.aliado
                     && self
+                        .direccion
                         .direcciones
                         .get(&f.id)
                         .is_some_and(|d| d.papel == Papel::Combatiente);
@@ -94,13 +95,13 @@ impl Encuentro {
             })
             .collect();
         for ((ficha, intento), motivo) in antes.iter().zip(intentos).zip(motivos) {
-            if let Some(d) = self.direcciones.get_mut(&ficha.id) {
+            if let Some(d) = self.direccion.direcciones.get_mut(&ficha.id) {
                 d.bloqueo = motivo;
                 d.accion = Some(ClaseAccion::de(intento));
             }
         }
         for (ficha, intento) in antes.iter().zip(intentos) {
-            if let Some(d) = self.direcciones.get(&ficha.id) {
+            if let Some(d) = self.direccion.direcciones.get(&ficha.id) {
                 let traza = Traza::Propuesta {
                     ficha: ficha.id,
                     papel: d.papel,
@@ -182,10 +183,11 @@ impl Encuentro {
             && self.desenlace.is_none()
             && (self.retirandose() || self.extraccion_fuera() || self.objetivo_muerto())
         {
-            self.decision_evacuacion = self.pendientes_evacuacion();
+            self.direccion.decision_evacuacion = self.pendientes_evacuacion();
         }
         if self.bloqueado {
             for plan in self
+                .direccion
                 .planes
                 .iter_mut()
                 .filter(|p| p.estado == EstadoPlan::Activo)
@@ -195,7 +197,7 @@ impl Encuentro {
             }
         }
         if let Some(resultado) = self.desenlace {
-            for plan in &mut self.planes {
+            for plan in &mut self.direccion.planes {
                 if plan.estado == EstadoPlan::Cancelado {
                     continue;
                 }

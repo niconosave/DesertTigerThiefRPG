@@ -13,7 +13,7 @@ impl Encuentro {
     /// con la opción por defecto. Si esa elección falla, queda ofrecida.
     pub(crate) fn ofrecer_oportunidad(&mut self) {
         self.proponer_oportunidad();
-        if let Some(o) = &self.oportunidad
+        if let Some(o) = &self.direccion.oportunidad
             && !self.jugador_decide()
         {
             let _ = self.elegir(o.por_defecto());
@@ -28,10 +28,10 @@ impl Encuentro {
     }
     fn proponer_oportunidad(&mut self) {
         if self.desenlace.is_some() {
-            self.oportunidad = None;
+            self.direccion.oportunidad = None;
             return;
         }
-        if !self.decision_evacuacion.is_empty() {
+        if !self.direccion.decision_evacuacion.is_empty() {
             let plan = self.plan_activo(true).map(|p| p.id).unwrap_or(IdPlan(0));
             // Auxiliar solo si queda adentro alguien que pueda llegar hasta
             // un caído: los que salieron no vuelven a entrar.
@@ -41,23 +41,23 @@ impl Encuentro {
                 .into_iter()
                 .chain([Opcion::Abandonar])
                 .collect();
-            self.oportunidad = Some(Oportunidad {
+            self.direccion.oportunidad = Some(Oportunidad {
                 plan,
                 situacion: Situacion::EvacuacionIncompleta {
-                    caidos: self.decision_evacuacion.clone(),
+                    caidos: self.direccion.decision_evacuacion.clone(),
                 },
                 opciones,
             });
             return;
         }
-        if self.oportunidad.is_some() {
+        if self.direccion.oportunidad.is_some() {
             return;
         }
         if let Some(plan) = self.plan_activo(true).cloned()
             && let Some((situacion, opciones)) = self.oportunidad_de_plan(&plan)
             && (situacion.repetible() || !plan.respondidas.contains(&situacion))
         {
-            self.oportunidad = Some(Oportunidad {
+            self.direccion.oportunidad = Some(Oportunidad {
                 plan: plan.id,
                 situacion,
                 opciones,
@@ -70,7 +70,7 @@ impl Encuentro {
             if !self.retirandose() {
                 opciones.push(Opcion::Retirarse);
             }
-            self.oportunidad = Some(Oportunidad {
+            self.direccion.oportunidad = Some(Oportunidad {
                 plan,
                 situacion: Situacion::SinAvance,
                 opciones,
@@ -84,14 +84,14 @@ impl Encuentro {
         let incompatible = ErrorEncuentro::EstadoIncompatible {
             operacion: "elegir sin una oportunidad que lo ofrezca",
         };
-        let Some(o) = self.oportunidad.clone() else {
+        let Some(o) = self.direccion.oportunidad.clone() else {
             return Err(incompatible);
         };
         if !o.opciones.contains(&opcion) {
             return Err(incompatible);
         }
         let mut candidato = self.clone();
-        candidato.oportunidad = None;
+        candidato.direccion.oportunidad = None;
         let antes = candidato.sucesos.len();
         candidato.aplicar_eleccion(&o, opcion)?;
         let nuevos: Vec<Suceso> = candidato.sucesos.drain(antes..).collect();
@@ -105,7 +105,7 @@ impl Encuentro {
     }
     fn aplicar_eleccion(&mut self, o: &Oportunidad, opcion: Opcion) -> Result<(), ErrorEncuentro> {
         if !o.situacion.repetible()
-            && let Some(p) = self.planes.iter_mut().find(|p| p.id == o.plan)
+            && let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == o.plan)
         {
             p.respondidas.insert(o.situacion.clone());
         }
@@ -130,7 +130,7 @@ impl Encuentro {
             (Situacion::Descubiertos, Opcion::Defenderse) => {
                 let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
                 self.agregar_consignas(id, &[Consigna::Resistir]);
-                self.alerta.insert(true);
+                self.direccion.alerta.insert(true);
             }
             // Ir por el objetivo (descubiertos, o a la carrera sin paso
             // oculto): si vinieron a matar a alguien, es el jefe de la
@@ -152,7 +152,7 @@ impl Encuentro {
             // Sin paso oculto, formar línea y cargar es arrimarse igual que
             // desde el mirador: ya no se escabullen.
             (Situacion::SinPasoOculto, Opcion::Cargar) => {
-                if let Some(p) = self.planes.iter_mut().find(|p| p.id == o.plan) {
+                if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == o.plan) {
                     p.consignas.retain(|c| *c != Consigna::Escabullirse);
                 }
                 self.agregar_consignas(o.plan, &[Consigna::Arrimarse]);
@@ -178,10 +178,10 @@ impl Encuentro {
             // aunque el rival no lo esté.
             (Situacion::Inactividad, Opcion::Cargar) => {
                 self.agregar_consignas(o.plan, &[Consigna::Cargar]);
-                self.alerta.insert(true);
+                self.direccion.alerta.insert(true);
             }
             (Situacion::Inactividad, Opcion::Esperar) => {
-                if let Some(p) = self.planes.iter_mut().find(|p| p.id == o.plan) {
+                if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == o.plan) {
                     p.avance.esperas = p.avance.esperas.saturating_add(1);
                 }
             }
@@ -191,7 +191,7 @@ impl Encuentro {
                 self.agregar_consignas(o.plan, &[Consigna::ALaCarrera]);
             }
             (Situacion::SinPasoOculto, Opcion::Esperar) => {
-                if let Some(p) = self.planes.iter_mut().find(|p| p.id == o.plan) {
+                if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == o.plan) {
                     p.avance = Avance::default();
                     p.respondidas.remove(&Situacion::SinPasoOculto);
                 }
@@ -204,7 +204,7 @@ impl Encuentro {
     /// Una consigna nueva cambia la meta del plan: el avance se vuelve a
     /// medir desde cero.
     fn agregar_consignas(&mut self, plan: IdPlan, consignas: &[Consigna]) {
-        if let Some(p) = self.planes.iter_mut().find(|p| p.id == plan) {
+        if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == plan) {
             p.avance = Avance::default();
             for c in consignas {
                 if !p.tiene(*c) {

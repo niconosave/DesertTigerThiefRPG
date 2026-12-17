@@ -83,6 +83,7 @@ impl Encuentro {
     /// hasta alguno de los caídos que esperan ayuda.
     pub(super) fn auxilio_posible(&self) -> bool {
         let caidos: Vec<Posicion> = self
+            .direccion
             .decision_evacuacion
             .iter()
             .filter_map(|id| self.ficha(*id).map(|f| f.posicion))
@@ -99,16 +100,16 @@ impl Encuentro {
     }
     /// Respuesta explícita: no ejecuta un pulso, no tira dados ni mueve fichas.
     pub fn responder_evacuacion(&mut self, abandonar: bool) -> Result<(), ErrorEncuentro> {
-        if self.decision_evacuacion.is_empty() || self.resultado.is_some() {
+        if self.direccion.decision_evacuacion.is_empty() || self.resultado.is_some() {
             return Err(ErrorEncuentro::EstadoIncompatible {
                 operacion: "responder a la evacuación",
             });
         }
         if abandonar {
             self.abandonados_confirmados
-                .extend(self.decision_evacuacion.iter().copied());
+                .extend(self.direccion.decision_evacuacion.iter().copied());
         }
-        self.decision_evacuacion.clear();
+        self.direccion.decision_evacuacion.clear();
         self.reconsiderar(true);
         Ok(())
     }
@@ -155,7 +156,7 @@ impl Encuentro {
         if hay_fuera {
             let pendientes = self.pendientes_evacuacion();
             if !pendientes.is_empty() {
-                self.decision_evacuacion = pendientes;
+                self.direccion.decision_evacuacion = pendientes;
                 return Ok(());
             }
         }

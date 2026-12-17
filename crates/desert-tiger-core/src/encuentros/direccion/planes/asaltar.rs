@@ -81,6 +81,7 @@ impl Encuentro {
             return;
         };
         let cercania = self
+            .direccion
             .lectura
             .cercania
             .map(|c| c.min(u32::from(u16::MAX)) as u16);
@@ -91,7 +92,7 @@ impl Encuentro {
                     .lectura_de(r.id)
                     .is_some_and(|(l, _)| matches!(l, Lectura::Viene | Lectura::Pelea))
         });
-        let Some(p) = self.planes.iter_mut().find(|p| p.id == id) else {
+        let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == id) else {
             return;
         };
         let a = &mut p.avance;

@@ -562,7 +562,7 @@ impl Encuentro {
             .chain(self.botin.as_ref().map(|b| b.posicion));
         let esconderse = self.vigias.keys().any(|id| self.desconfian.contains(id))
             || lo_buscado.into_iter().any(|p| self.privada(p));
-        for plan in &mut self.planes {
+        for plan in &mut self.direccion.planes {
             plan.tipo = match plan.tipo {
                 TipoPlan::Asaltar if !esconderse => TipoPlan::Asaltar,
                 TipoPlan::Asaltar if plan.proposito == PropositoPlan::Atacar => TipoPlan::Emboscar,
@@ -903,7 +903,8 @@ impl Encuentro {
             .map(|(id, p, v, d)| (*id, self.cono_vigia(*p, v.mirada, *d)))
             .collect();
         let pulso = self.pulso;
-        self.memoria_vigilancia
+        self.direccion
+            .memoria_vigilancia
             .anotar(pulso, conos.iter().map(|(id, c)| (*id, &c[..])));
         // El respaldo: se activa al vencer el plazo de observar y vale
         // mientras siga el mismo plan.
@@ -911,12 +912,12 @@ impl Encuentro {
             .plan_activo(true)
             .filter(|p| self.mide_avance(p))
             .map(|p| (p.id, self.paso_confuso(p)));
-        self.respaldo_vigilancia = match plan {
-            Some((id, _)) if self.respaldo_vigilancia == Some(id) => Some(id),
+        self.direccion.respaldo_vigilancia = match plan {
+            Some((id, _)) if self.direccion.respaldo_vigilancia == Some(id) => Some(id),
             Some((id, true)) => Some(id),
             _ => None,
         };
-        if self.respaldo_vigilancia.is_some() {
+        if self.direccion.respaldo_vigilancia.is_some() {
             crate::perfil::contar("vigilancia_respaldo");
             self.simular_vigilancia(guardias);
             return;
@@ -984,7 +985,7 @@ impl Encuentro {
         let ahora: BTreeSet<Posicion> = conos.iter().flat_map(|(_, c)| c.iter().copied()).collect();
         let mut previstas = vec![ahora; horizonte + 1];
         let mut siempre = BTreeSet::new();
-        for (q, lectura) in self.memoria_vigilancia.lecturas(self.pulso) {
+        for (q, lectura) in self.direccion.memoria_vigilancia.lecturas(self.pulso) {
             if lectura == memoria_vigilancia::Lectura::SinPatron {
                 siempre.insert(q);
             }
@@ -996,8 +997,9 @@ impl Encuentro {
                 }
             }
         }
-        self.vigilancia_alguna_vez = self.memoria_vigilancia.alguna_vez().collect();
+        self.vigilancia_alguna_vez = self.direccion.memoria_vigilancia.alguna_vez().collect();
         self.vigilancia_por_vigia = self
+            .direccion
             .memoria_vigilancia
             .por_vigia()
             .map(|(id, c)| (id, c.clone()))
@@ -1556,7 +1558,7 @@ impl Encuentro {
     #[cfg(test)]
     pub(crate) fn abrir_combate(&mut self) {
         self.alarma_general();
-        for plan in &mut self.planes {
+        for plan in &mut self.direccion.planes {
             plan.tipo = match plan.tipo {
                 TipoPlan::Emboscar | TipoPlan::Infiltrarse => TipoPlan::Asaltar,
                 TipoPlan::Vigilar => TipoPlan::Defender,
@@ -1951,7 +1953,7 @@ pub(super) mod pruebas {
         assert!(e.vigia(ronda).unwrap().de_ronda());
         // Sin nadie del grupo en juego: solo cuenta la ronda (si no, ahora
         // pueden sorprenderlo por la espalda y cortarla).
-        for p in e.planes.iter_mut().filter(|p| p.tipo.del_grupo()) {
+        for p in e.direccion.planes.iter_mut().filter(|p| p.tipo.del_grupo()) {
             p.participantes.clear();
         }
         // La ronda va de su casilla a la punta más lejana y vuelve.
@@ -1969,7 +1971,7 @@ pub(super) mod pruebas {
         for _ in 0..60 {
             // Sin nadie del grupo, en las pausas de la ronda nadie se mueve:
             // el jugador sigue esperando.
-            if e.oportunidad.is_some() {
+            if e.direccion.oportunidad.is_some() {
                 e.elegir(Opcion::Reintentar).unwrap();
             }
             e.avanzar(&mut Semilla(1)).unwrap();
@@ -2042,7 +2044,7 @@ pub(super) mod pruebas {
     /// del grupo en juego.
     fn centinela_indisciplinado() -> (Encuentro, IdFicha) {
         let mut e = robo_palacio(1, 5, 0);
-        for p in e.planes.iter_mut().filter(|p| p.tipo.del_grupo()) {
+        for p in e.direccion.planes.iter_mut().filter(|p| p.tipo.del_grupo()) {
             p.participantes.clear();
         }
         let g = guardia(&e, 1);
@@ -2280,19 +2282,20 @@ pub(super) mod pruebas {
         let mut e = robo_palacio(3, 3, 0);
         let mut azar = Semilla(0);
         for _ in 0..300 {
-            if e.oportunidad
+            if e.direccion
+                .oportunidad
                 .as_ref()
                 .is_some_and(|o| o.situacion == Situacion::Descubiertos)
             {
                 break;
             }
-            if let Some(o) = e.oportunidad.clone() {
+            if let Some(o) = e.direccion.oportunidad.clone() {
                 e.elegir(o.por_defecto()).unwrap();
                 continue;
             }
             e.avanzar(&mut azar).unwrap();
         }
-        let o = e.oportunidad.clone().expect("los descubren");
+        let o = e.direccion.oportunidad.clone().expect("los descubren");
         assert_eq!(
             o.opciones,
             vec![Opcion::Defenderse, Opcion::PorElObjetivo, Opcion::Retirarse]
@@ -2335,7 +2338,7 @@ pub(super) mod pruebas {
     fn hasta(e: &mut Encuentro, situacion: Situacion, semilla: u64) -> Oportunidad {
         let mut azar = Semilla(semilla);
         for _ in 0..300 {
-            if let Some(o) = e.oportunidad.clone() {
+            if let Some(o) = e.direccion.oportunidad.clone() {
                 if o.situacion == situacion {
                     return o;
                 }
@@ -2386,7 +2389,12 @@ pub(super) mod pruebas {
             jugar(&mut c, 0, 600);
             assert!(c.desenlace.is_some() && !c.bloqueado, "{opcion:?}");
             if opcion == Opcion::Cargar {
-                assert!(c.planes.iter().any(|p| p.tipo == TipoPlan::Asaltar));
+                assert!(
+                    c.direccion
+                        .planes
+                        .iter()
+                        .any(|p| p.tipo == TipoPlan::Asaltar)
+                );
             }
         }
     }
@@ -2424,7 +2432,11 @@ pub(super) mod pruebas {
         e.cambiar_plan(plan, TipoPlan::Salir, OrigenPlan::Inicial)
             .unwrap();
         e.ofrecer_oportunidad();
-        let o = e.oportunidad.clone().expect("pregunta al liberarlo");
+        let o = e
+            .direccion
+            .oportunidad
+            .clone()
+            .expect("pregunta al liberarlo");
         assert_eq!(o.situacion, Situacion::Liberado);
         assert_eq!(o.opciones, vec![Opcion::Defenderse, Opcion::SeguirSaliendo]);
         // Salir corriendo es lo que haría el plan; se pregunta una sola vez.
@@ -2435,6 +2447,7 @@ pub(super) mod pruebas {
         corren.ofrecer_oportunidad();
         assert!(
             corren
+                .direccion
                 .oportunidad
                 .as_ref()
                 .is_none_or(|o| o.situacion != Situacion::Liberado)
@@ -2504,11 +2517,11 @@ pub(super) mod pruebas {
                         let mut azar = Semilla(s ^ 0x9e37);
                         let (mut distracciones, mut sin_paso) = (0, false);
                         while e.pulso < 600 && e.desenlace.is_none() && !e.bloqueado {
-                            if !e.decision_evacuacion.is_empty() {
+                            if !e.direccion.decision_evacuacion.is_empty() {
                                 e.responder_evacuacion(true).unwrap();
                                 continue;
                             }
-                            if let Some(o) = e.oportunidad.clone() {
+                            if let Some(o) = e.direccion.oportunidad.clone() {
                                 sin_paso |= o.situacion == Situacion::SinPasoOculto;
                                 let elegida = if o.opciones.contains(&opcion) {
                                     opcion

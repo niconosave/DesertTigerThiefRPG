@@ -11,7 +11,7 @@ impl Encuentro {
             let objetivo = self.indice_objetivo().unwrap();
             self.fichas[objetivo].cautivo = false;
             let liberado = self.fichas[objetivo].id;
-            for plan in &mut self.planes {
+            for plan in &mut self.direccion.planes {
                 if matches!(
                     plan.proposito,
                     PropositoPlan::Rescatar | PropositoPlan::Retirarse

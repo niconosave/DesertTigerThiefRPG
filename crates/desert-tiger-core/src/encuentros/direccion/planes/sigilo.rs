@@ -37,6 +37,7 @@ impl Encuentro {
     /// del pulso.
     pub(crate) fn medir_avance(&mut self) {
         let medidas: Vec<(IdPlan, Option<u16>, Vec<Posicion>, Vec<IdFicha>)> = self
+            .direccion
             .planes
             .iter()
             .filter(|p| p.estado == EstadoPlan::Activo && self.mide_avance(p))
@@ -53,7 +54,7 @@ impl Encuentro {
             })
             .collect();
         for (id, pasos, frontera, bloquean) in medidas {
-            let Some(p) = self.planes.iter_mut().find(|p| p.id == id) else {
+            let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == id) else {
                 continue;
             };
             let a = &mut p.avance;
@@ -241,7 +242,7 @@ impl Encuentro {
     /// Con la memoria se espera un plazo; si no alcanza, se recurre a
     /// simular a los guardias (el respaldo) y se espera otro.
     pub(super) fn sin_paso_oculto(&self, plan: &PlanLocal) -> bool {
-        self.respaldo_vigilancia == Some(plan.id)
+        self.direccion.respaldo_vigilancia == Some(plan.id)
             && plan.avance.quietos >= self.plazo_de_espera(plan).saturating_mul(2)
     }
 

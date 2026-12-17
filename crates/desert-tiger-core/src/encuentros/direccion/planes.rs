@@ -78,23 +78,24 @@ pub struct DireccionFicha {
 }
 impl Encuentro {
     pub fn direccion(&self, ficha: IdFicha) -> Option<&DireccionFicha> {
-        self.direcciones.get(&ficha)
+        self.direccion.direcciones.get(&ficha)
     }
 
     pub(in crate::encuentros) fn consumir_transicion(&mut self) -> Result<(), ErrorEncuentro> {
-        if self.transiciones_direccion >= self.limite_direccion {
+        if self.direccion.transiciones_direccion >= self.direccion.limite_direccion {
             return Err(ErrorEncuentro::PresupuestoDireccionAgotado);
         }
-        self.transiciones_direccion += 1;
+        self.direccion.transiciones_direccion += 1;
         Ok(())
     }
     fn nueva_identidad_comportamiento(&mut self) -> Result<IdComportamiento, ErrorEncuentro> {
-        let id = IdComportamiento(self.proximo_comportamiento);
-        self.proximo_comportamiento = self.proximo_comportamiento.checked_add(1).ok_or(
-            ErrorEncuentro::IdentidadesAgotadas {
-                dominio: "comportamiento",
-            },
-        )?;
+        let id = IdComportamiento(self.direccion.proximo_comportamiento);
+        self.direccion.proximo_comportamiento =
+            self.direccion.proximo_comportamiento.checked_add(1).ok_or(
+                ErrorEncuentro::IdentidadesAgotadas {
+                    dominio: "comportamiento",
+                },
+            )?;
         Ok(id)
     }
     /// Instancia vigente del plan, de cualquier tipo.
@@ -102,7 +103,8 @@ impl Encuentro {
         &self,
         plan: IdPlan,
     ) -> Option<&ComportamientoActivo> {
-        self.comportamientos
+        self.direccion
+            .comportamientos
             .values()
             .filter(|b| {
                 b.plan == plan
@@ -125,6 +127,7 @@ impl Encuentro {
         if let Some(b) = self.instancia_vigente(plan).filter(|b| b.tipo == tipo) {
             let id = b.id;
             let b = self
+                .direccion
                 .comportamientos
                 .get_mut(&id)
                 .ok_or("instancia ausente")?;
@@ -133,11 +136,11 @@ impl Encuentro {
             return Ok(id);
         }
         let id = self.nueva_identidad_comportamiento()?;
-        self.comportamientos.insert(
+        self.direccion.comportamientos.insert(
             id,
             ComportamientoActivo::nuevo(id, plan, tipo, participantes),
         );
-        self.historial_direccion.push(SucesoDireccion {
+        self.direccion.historial_direccion.push(SucesoDireccion {
             pulso: self.pulso,
             plan,
             participantes: participantes.to_vec(),
@@ -155,8 +158,9 @@ impl Encuentro {
         self.actualizar_alerta();
         self.revisar_planes(false)?;
         self.prever_vigilancia();
-        self.direcciones.clear();
+        self.direccion.direcciones.clear();
         let mut orden: Vec<_> = self
+            .direccion
             .planes
             .iter()
             .enumerate()
@@ -175,7 +179,7 @@ impl Encuentro {
         let mut reservados = BTreeSet::new();
         for (.., i) in orden {
             self.consumir_transicion()?;
-            let plan = self.planes[i].clone();
+            let plan = self.direccion.planes[i].clone();
             let mut disponibles: Vec<_> = self
                 .fichas
                 .iter()
@@ -187,7 +191,7 @@ impl Encuentro {
                         && !self.enterado(f.id);
                     (f.pelea() || vigila)
                         && plan.participantes.contains(&f.id)
-                        && !self.direcciones.contains_key(&f.id)
+                        && !self.direccion.direcciones.contains_key(&f.id)
                         // Quien no se enteró sigue su rutina, aunque su
                         // bando ya pelee (contrato 15, 4.16).
                         && (plan.tipo == TipoPlan::Vigilar
@@ -198,12 +202,12 @@ impl Encuentro {
                 .map(|f| f.id)
                 .collect();
             disponibles.sort();
-            self.planes[i].estado = if disponibles.is_empty() {
+            self.direccion.planes[i].estado = if disponibles.is_empty() {
                 EstadoPlan::Bloqueado
             } else {
                 EstadoPlan::Activo
             };
-            self.planes[i].bloqueo =
+            self.direccion.planes[i].bloqueo =
                 disponibles
                     .is_empty()
                     .then_some(if plan.participantes.is_empty() {
@@ -226,10 +230,10 @@ impl Encuentro {
             for id in disponibles {
                 self.consumir_transicion()?;
                 let papel = papeles.get(&id).copied().unwrap_or(Papel::Espera);
-                if let Some(b) = self.comportamientos.get_mut(&comportamiento) {
+                if let Some(b) = self.direccion.comportamientos.get_mut(&comportamiento) {
                     b.papeles.insert(id, papel);
                 }
-                self.direcciones.insert(
+                self.direccion.direcciones.insert(
                     id,
                     DireccionFicha {
                         id: comportamiento,
@@ -352,11 +356,13 @@ impl Encuentro {
     }
     pub(in crate::encuentros) fn actualizar_bloqueos_direccion(&mut self) {
         for plan in self
+            .direccion
             .planes
             .iter_mut()
             .filter(|p| p.estado == EstadoPlan::Activo)
         {
             let ds: Vec<_> = self
+                .direccion
                 .direcciones
                 .values()
                 .filter(|d| d.plan == plan.id)
@@ -372,7 +378,7 @@ impl Encuentro {
             .fichas
             .iter()
             .filter(|f| f.aliado && f.puede_actuar())
-            .map(|f| self.direcciones.get(&f.id))
+            .map(|f| self.direccion.direcciones.get(&f.id))
             .collect();
         !ds.is_empty() && ds.iter().all(|d| d.is_some_and(|d| d.bloqueo.is_some()))
     }

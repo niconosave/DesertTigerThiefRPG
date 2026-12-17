@@ -134,13 +134,13 @@ pub struct SucesoDireccion {
 }
 impl Encuentro {
     pub fn comportamiento(&self, id: IdComportamiento) -> Option<&ComportamientoActivo> {
-        self.comportamientos.get(&id)
+        self.direccion.comportamientos.get(&id)
     }
     pub fn memoria_plan(&self, id: IdPlan) -> Option<&MemoriaPlan> {
-        self.memoria_planes.get(&id)
+        self.direccion.memoria_planes.get(&id)
     }
     pub fn sucesos_direccion(&self) -> &[SucesoDireccion] {
-        &self.historial_direccion
+        &self.direccion.historial_direccion
     }
 
     pub(in crate::encuentros) fn cambiar_comportamiento(
@@ -149,7 +149,7 @@ impl Encuentro {
         nuevo: EstadoComportamiento,
         motivo: Option<MotivoBloqueo>,
     ) {
-        let Some(b) = self.comportamientos.get_mut(&id) else {
+        let Some(b) = self.direccion.comportamientos.get_mut(&id) else {
             return;
         };
         if b.estado == nuevo && b.bloqueo == motivo {
@@ -158,7 +158,7 @@ impl Encuentro {
         let anterior = b.estado;
         b.estado = nuevo;
         b.bloqueo = motivo;
-        self.historial_direccion.push(SucesoDireccion {
+        self.direccion.historial_direccion.push(SucesoDireccion {
             pulso: self.pulso,
             plan: b.plan,
             participantes: b.participantes.clone(),
@@ -171,11 +171,12 @@ impl Encuentro {
         });
     }
     pub(in crate::encuentros) fn registrar_direccion(&mut self, pulso_resuelto: bool) {
-        for p in &self.planes {
+        for p in &self.direccion.planes {
             let fase = if matches!(p.estado, EstadoPlan::Cumplido | EstadoPlan::Cancelado) {
                 FasePlan::Terminado
             } else if p.estado == EstadoPlan::Suspendido {
-                self.memoria_planes
+                self.direccion
+                    .memoria_planes
                     .get(&p.id)
                     .map(|m| m.fase)
                     .unwrap_or(FasePlan::Preparacion)
@@ -194,11 +195,13 @@ impl Encuentro {
             {
                 FasePlan::Salida
             } else if !pulso_resuelto {
-                self.memoria_planes
+                self.direccion
+                    .memoria_planes
                     .get(&p.id)
                     .map(|m| m.fase)
                     .unwrap_or(FasePlan::Preparacion)
             } else if self
+                .direccion
                 .direcciones
                 .values()
                 .any(|d| d.plan == p.id && d.accion == Some(ClaseAccion::ActuarSobreObjetivo))
@@ -206,6 +209,7 @@ impl Encuentro {
                 FasePlan::Objetivo
             } else if !p.tipo.del_grupo()
                 || self
+                    .direccion
                     .direcciones
                     .values()
                     .any(|d| d.plan == p.id && d.accion == Some(ClaseAccion::Atacar))
@@ -214,8 +218,9 @@ impl Encuentro {
             } else {
                 FasePlan::Aproximacion
             };
-            let existe = self.memoria_planes.contains_key(&p.id);
+            let existe = self.direccion.memoria_planes.contains_key(&p.id);
             let memoria = self
+                .direccion
                 .memoria_planes
                 .entry(p.id)
                 .or_insert_with(|| MemoriaPlan {
@@ -225,7 +230,7 @@ impl Encuentro {
                     resultados: vec![],
                 });
             if !existe || memoria.estado != p.estado {
-                self.historial_direccion.push(SucesoDireccion {
+                self.direccion.historial_direccion.push(SucesoDireccion {
                     pulso: self.pulso,
                     plan: p.id,
                     participantes: p.participantes.clone(),
@@ -237,7 +242,7 @@ impl Encuentro {
                 });
             }
             if memoria.fase != fase {
-                self.historial_direccion.push(SucesoDireccion {
+                self.direccion.historial_direccion.push(SucesoDireccion {
                     pulso: self.pulso,
                     plan: p.id,
                     participantes: p.participantes.clone(),
@@ -250,9 +255,9 @@ impl Encuentro {
             memoria.estado = p.estado;
             memoria.fase = fase;
         }
-        let ids: Vec<_> = self.comportamientos.keys().copied().collect();
+        let ids: Vec<_> = self.direccion.comportamientos.keys().copied().collect();
         for id in ids {
-            let b = &self.comportamientos[&id];
+            let b = &self.direccion.comportamientos[&id];
             if matches!(
                 b.estado,
                 EstadoComportamiento::Cumplido
@@ -261,15 +266,17 @@ impl Encuentro {
             ) {
                 continue;
             }
-            let plan = self.planes.iter().find(|p| p.id == b.plan);
+            let plan = self.direccion.planes.iter().find(|p| p.id == b.plan);
             let disponible = b
                 .participantes
                 .iter()
                 .any(|id| self.ficha(*id).is_some_and(Ficha::puede_actuar));
-            let efectivo = b
-                .participantes
-                .iter()
-                .any(|id| self.direcciones.get(id).is_some_and(|d| d.id == b.id));
+            let efectivo = b.participantes.iter().any(|id| {
+                self.direccion
+                    .direcciones
+                    .get(id)
+                    .is_some_and(|d| d.id == b.id)
+            });
             let logrado=b.participantes.iter().all(|id|self.ficha(*id).is_some_and(|f|f.salio))
                 || b.destinos.iter().any(|(id, p)| b.participantes.contains(id) && self.ficha(*id).is_some_and(|f| f.posicion == *p))
                 || b.resultados.iter().any(|s|matches!(s,Suceso::Liberado{..}|Suceso::ObjetoRecogido{..}|Suceso::Recogido{..}))
@@ -293,9 +300,12 @@ impl Encuentro {
                 }
                 _ if !disponible => EstadoComportamiento::Interrumpido,
                 _ if !efectivo
-                    && b.participantes
-                        .iter()
-                        .any(|id| self.direcciones.get(id).is_some_and(|d| d.plan != b.plan)) =>
+                    && b.participantes.iter().any(|id| {
+                        self.direccion
+                            .direcciones
+                            .get(id)
+                            .is_some_and(|d| d.plan != b.plan)
+                    }) =>
                 {
                     EstadoComportamiento::Suspendido
                 }
@@ -348,7 +358,7 @@ impl Encuentro {
                     })
                     .cloned()
                     .collect();
-                let Some(b) = self.comportamientos.get_mut(&id) else {
+                let Some(b) = self.direccion.comportamientos.get_mut(&id) else {
                     continue;
                 };
                 b.pulsos += 1;
@@ -363,13 +373,13 @@ impl Encuentro {
                     nuevo = EstadoComportamiento::Bloqueado;
                 }
                 b.resultados.extend(resultados.iter().cloned());
-                if let Some(m) = self.memoria_planes.get_mut(&plan) {
+                if let Some(m) = self.direccion.memoria_planes.get_mut(&plan) {
                     m.resultados.extend(resultados);
                 }
             }
             let motivo = match nuevo {
                 EstadoComportamiento::Interrumpido
-                    if !self.comportamientos[&id]
+                    if !self.direccion.comportamientos[&id]
                         .participantes
                         .iter()
                         .any(|id| self.ficha(*id).is_some_and(Ficha::puede_actuar)) =>
@@ -377,21 +387,22 @@ impl Encuentro {
                     Some(MotivoBloqueo::ParticipanteNoDisponible)
                 }
                 EstadoComportamiento::Bloqueado
-                    if self.planes.iter().any(|p| {
-                        p.id == self.comportamientos[&id].plan
+                    if self.direccion.planes.iter().any(|p| {
+                        p.id == self.direccion.comportamientos[&id].plan
                             && p.bloqueo == Some(MotivoBloqueo::PresupuestoAgotado)
                     }) =>
                 {
                     Some(MotivoBloqueo::PresupuestoAgotado)
                 }
-                EstadoComportamiento::Bloqueado => self.comportamientos[&id]
+                EstadoComportamiento::Bloqueado => self.direccion.comportamientos[&id]
                     .participantes
                     .iter()
-                    .find_map(|id| self.direcciones.get(id).and_then(|d| d.bloqueo))
+                    .find_map(|id| self.direccion.direcciones.get(id).and_then(|d| d.bloqueo))
                     .or_else(|| {
-                        self.planes
+                        self.direccion
+                            .planes
                             .iter()
-                            .find(|p| p.id == self.comportamientos[&id].plan)
+                            .find(|p| p.id == self.direccion.comportamientos[&id].plan)
                             .and_then(|p| p.bloqueo)
                     })
                     .or(Some(MotivoBloqueo::SinProgreso)),

@@ -267,7 +267,13 @@ impl Evaluador {
                         .lectura_de(r.id)
                         .is_some_and(|(l, _)| l != super::Lectura::Desconocido)
                 {
-                    enc.lectura.observados.get(&r.id)?.vistas.last()?.1
+                    enc.direccion
+                        .lectura
+                        .observados
+                        .get(&r.id)?
+                        .vistas
+                        .last()?
+                        .1
                 } else {
                     return None;
                 };
@@ -920,7 +926,7 @@ impl Evaluador {
 
 impl Encuentro {
     pub fn en_alerta(&self, aliado: bool) -> bool {
-        self.alerta.contains(&aliado)
+        self.direccion.alerta.contains(&aliado)
     }
     /// Un bando entra en alerta cuando un enemigo conocido puede atacar a uno
     /// de los suyos dentro del horizonte de alerta. La alerta no se pierde.
@@ -934,12 +940,12 @@ impl Encuentro {
             } else {
                 self.guardia_tranquila()
             };
-            if en_silencio || self.alerta.contains(&aliado) {
+            if en_silencio || self.direccion.alerta.contains(&aliado) {
                 continue;
             }
             let evaluador = Evaluador::nuevo(self, aliado);
             if let Some((_, ficha, rival)) = evaluador.amenaza_mas_cercana() {
-                self.alerta.insert(aliado);
+                self.direccion.alerta.insert(aliado);
                 self.sucesos.push(Suceso::Alerta {
                     aliado,
                     ficha,
@@ -959,7 +965,7 @@ impl Encuentro {
     /// Ruta que le queda a `ficha` en el movimiento planificado del pulso.
     /// Vacía si la ficha salió de su ruta (por ejemplo, porque cedió).
     pub fn ruta_planeada(&self, ficha: IdFicha) -> Vec<Posicion> {
-        let (Some(m), Some(f)) = (self.movimientos.get(&ficha), self.ficha(ficha)) else {
+        let (Some(m), Some(f)) = (self.direccion.movimientos.get(&ficha), self.ficha(ficha)) else {
             return vec![];
         };
         if f.posicion == m.desde {
@@ -980,7 +986,7 @@ impl Encuentro {
     ///   menor riesgo hasta él. Las casillas de ataque no se repiten.
     pub(in crate::encuentros) fn planificar_movimientos(&mut self) {
         let _perfil = crate::perfil::medir("planificar_movimientos");
-        self.movimientos.clear();
+        self.direccion.movimientos.clear();
         for aliado in [true, false] {
             self.reacomodar_juntos(aliado);
             self.conducir_carga(aliado);
@@ -989,8 +995,8 @@ impl Encuentro {
                 .iter()
                 .filter(|f| f.aliado == aliado && f.pelea())
                 .filter_map(|f| {
-                    let d = self.direcciones.get(&f.id)?;
-                    let plan = self.planes.iter().find(|p| p.id == d.plan)?;
+                    let d = self.direccion.direcciones.get(&f.id)?;
+                    let plan = self.direccion.planes.iter().find(|p| p.id == d.plan)?;
                     // Los planes que evacuan o vigilan no se mueven en guardia.
                     if plan.tipo.evacua() || plan.tipo == TipoPlan::Vigilar {
                         return None;
@@ -1008,11 +1014,11 @@ impl Encuentro {
                 })
                 .map(|(id, _, _, _)| *id)
                 .collect();
-            if !self.alerta.contains(&aliado) {
+            if !self.direccion.alerta.contains(&aliado) {
                 if !aliado {
                     for (id, posicion, _, _) in &capaces {
                         if guardia.contains(id) {
-                            self.movimientos.insert(
+                            self.direccion.movimientos.insert(
                                 *id,
                                 Movimiento {
                                     desde: *posicion,
@@ -1034,7 +1040,7 @@ impl Encuentro {
                 let Some(desde) = self.ficha(id).map(|f| f.posicion) else {
                     continue;
                 };
-                self.movimientos.insert(
+                self.direccion.movimientos.insert(
                     id,
                     Movimiento {
                         desde,
@@ -1087,7 +1093,7 @@ impl Encuentro {
                     }),
                     Papel::Portador(_) => {
                         if let Some(m) = evaluador.refugio(id, &amenaza) {
-                            self.movimientos.insert(id, m);
+                            self.direccion.movimientos.insert(id, m);
                         }
                         None
                     }
@@ -1108,7 +1114,7 @@ impl Encuentro {
                     ) {
                         tomadas.insert(m.destino);
                     }
-                    self.movimientos.insert(id, m);
+                    self.direccion.movimientos.insert(id, m);
                 }
             }
             // En la persecución nadie espera a nadie: solo la carga acompasa.
@@ -1159,17 +1165,22 @@ impl Encuentro {
         let formacion = evaluador.formar(&actores, lider, frente, paso);
         // Sin formación desde donde están (uno quedó en un hueco que los
         // demás tienen que cruzar), la línea está rota: queda sin frente.
-        if let Some(b) = self.comportamientos.get_mut(&id) {
+        if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
             b.frente = formacion.as_ref().map(|_| frente);
         }
         let Some(formacion) = formacion else {
             return;
         };
         for (f, q) in formacion.casillas {
-            if let Some(b) = self.comportamientos.get_mut(&id) {
+            if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
                 b.papeles.insert(f, Papel::Linea(q));
             }
-            if let Some(d) = self.direcciones.get_mut(&f).filter(|d| d.id == id) {
+            if let Some(d) = self
+                .direccion
+                .direcciones
+                .get_mut(&f)
+                .filter(|d| d.id == id)
+            {
                 d.papel = Papel::Linea(q);
             }
         }
@@ -1183,7 +1194,13 @@ impl Encuentro {
     fn acompasar_carga(&mut self, cargan: &[IdFicha]) {
         let en_marcha: Vec<(IdFicha, Posicion, &Movimiento)> = cargan
             .iter()
-            .filter_map(|id| Some((*id, self.ficha(*id)?.posicion, self.movimientos.get(id)?)))
+            .filter_map(|id| {
+                Some((
+                    *id,
+                    self.ficha(*id)?.posicion,
+                    self.direccion.movimientos.get(id)?,
+                ))
+            })
             .filter(|(_, _, m)| !m.ruta.is_empty())
             .collect();
         let posiciones: BTreeSet<Posicion> = en_marcha.iter().map(|(_, p, _)| *p).collect();
@@ -1214,7 +1231,7 @@ impl Encuentro {
             .map(|(id, _, _)| *id)
             .collect();
         for id in esperan {
-            if let Some(m) = self.movimientos.get_mut(&id) {
+            if let Some(m) = self.direccion.movimientos.get_mut(&id) {
                 m.espera = true;
             }
         }

@@ -234,7 +234,7 @@ fn decision_visible(
     nombre: &impl Fn(Identidad) -> String,
 ) -> Option<crate::encuentro::DecisionVisible> {
     use desert_tiger_core::encuentros::{MotivoBloqueo, Opcion, Situacion};
-    let o = m.oportunidad.as_ref()?;
+    let o = m.oportunidad()?;
     let de_ficha = |id| m.ficha(id).map(|f| nombre(f.identidad));
     let texto = match &o.situacion {
         Situacion::Descubiertos => {
@@ -289,7 +289,7 @@ fn decision_visible(
             let motivo = m
                 .plan_activo(true)
                 .and_then(|p| p.bloqueo)
-                .or_else(|| m.planes.iter().find_map(|p| p.bloqueo));
+                .or_else(|| m.planes().iter().find_map(|p| p.bloqueo));
             match motivo {
                 Some(MotivoBloqueo::SinRuta) => {
                     "El grupo no encuentra una ruta practicable hacia su siguiente objetivo."
@@ -1024,8 +1024,7 @@ impl Partida {
             }
             let elegida = nuevo
                 .motor
-                .oportunidad
-                .as_ref()
+                .oportunidad()
                 .and_then(|o| o.opciones.get(opcion).copied())
                 .ok_or(ErrorIntencion::FaseIncompatible)?;
             nuevo
@@ -1050,7 +1049,7 @@ impl Partida {
             }
             return Ok(self.vista());
         }
-        if nuevo.motor.desenlace.is_some() || nuevo.motor.oportunidad.is_some() {
+        if nuevo.motor.desenlace.is_some() || nuevo.motor.oportunidad().is_some() {
             return Err(ErrorIntencion::FaseIncompatible);
         }
         let posiciones = nuevo
@@ -1601,7 +1600,7 @@ mod pruebas {
             for f in m.fichas.iter_mut().filter(|f| f.aliado && !f.cautivo) {
                 f.golpes = 2;
             }
-            m.planes.clear();
+            m.planes_mut().clear();
         }
         avanzar(&mut p);
         let m = &p.ataque.as_ref().unwrap().motor;
@@ -1648,7 +1647,7 @@ mod pruebas {
             let actor = f.actor().unwrap();
             m.reconsiderar(true);
             // Se retiran, pero nadie queda para cargar al herido.
-            for plan in &mut m.planes {
+            for plan in m.planes_mut() {
                 plan.participantes.clear();
             }
             actor
@@ -1687,7 +1686,7 @@ mod pruebas {
             // Con el herido abandonado, el resto vuelve a la retirada.
             let m = &mut p.ataque.as_mut().unwrap().motor;
             let grupo: Vec<_> = m.fichas.iter().filter(|f| f.aliado).map(|f| f.id).collect();
-            for plan in &mut m.planes {
+            for plan in m.planes_mut() {
                 plan.participantes = grupo.clone();
             }
         }
@@ -2143,10 +2142,10 @@ mod pruebas {
         let generacion = inicio.elapsed();
         let mut azar = AzarChaCha(ChaCha12Rng::seed_from_u64(semilla ^ 0x617461717565));
         while motor.pulso < pulsos && motor.desenlace.is_none() {
-            if let Some(o) = &motor.oportunidad {
+            if let Some(o) = motor.oportunidad() {
                 let opcion = o.por_defecto();
                 motor.elegir(opcion).unwrap();
-            } else if !motor.decision_evacuacion.is_empty() {
+            } else if !motor.decision_evacuacion().is_empty() {
                 motor.responder_evacuacion(true).unwrap();
             } else if motor.avanzar(&mut azar).is_err() || motor.bloqueado {
                 break;
@@ -2405,7 +2404,7 @@ mod pruebas {
         let mut se_retiro = false;
         let mut bloqueado = false;
         while motor.pulso < tope && motor.desenlace.is_none() {
-            if let Some(o) = &motor.oportunidad {
+            if let Some(o) = motor.oportunidad() {
                 if o.situacion == Situacion::SinPasoOculto {
                     sin_paso += 1;
                 }
@@ -2414,7 +2413,7 @@ mod pruebas {
                 motor.elegir(opcion).unwrap();
                 continue;
             }
-            if !motor.decision_evacuacion.is_empty() {
+            if !motor.decision_evacuacion().is_empty() {
                 motor.responder_evacuacion(true).unwrap();
                 continue;
             }
@@ -4137,7 +4136,7 @@ mod pruebas {
                                         c.id.0, c.desde, c.hasta, c.recorrido
                                     );
                                 }
-                                for pl in &m.planes {
+                                for pl in m.planes() {
                                     println!("     {pl:?}");
                                 }
                                 for t in m.traza.iter().rev().take(40).rev() {
@@ -4189,7 +4188,7 @@ mod pruebas {
                             "     pulso {} {:?} avance {:?} desc {:?}",
                             m.pulso,
                             ts,
-                            m.planes.first().map(|p| &p.avance),
+                            m.planes().first().map(|p| &p.avance),
                             dest
                         );
                     }
