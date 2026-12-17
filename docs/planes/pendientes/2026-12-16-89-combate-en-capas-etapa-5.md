@@ -945,7 +945,7 @@ mueve solo si está a un paso). Para él, el calendario solo vale cuando está
 parado en la casilla de su paso; si no, se lo simula como hoy. Objetivo:
 que `prever_vigilancia` baje de unos 14 ms a menos de 2 ms por pulso.
 
-## Propuesta: memoria de vigilancia por casilla (pendiente de visto bueno)
+## Propuesta: memoria de vigilancia por casilla (aprobada e implementada)
 
 Idea del usuario: en vez de simular lo que harán los guardias, el grupo
 anota lo que los ve vigilar, y deduce de eso cuándo cada casilla queda sin
@@ -1017,3 +1017,36 @@ usa, para saber cuán seguido pasa.
 - Costo: `prever_vigilancia` deja de correr en cada pulso; la memoria debería
   costar menos de 1 ms por pulso. Se mide con `medicion_pulsos`, contando
   aparte las veces que se usa el respaldo.
+
+### Cómo quedó (2026-12-17)
+
+- `memoria_vigilancia.rs`: los tramos por casilla (6 como mucho, 160
+  pulsos de vida), la lectura (una serie, dos series alternadas o sin
+  patrón; atrasada o con un tramo que no encaja queda en duda) y tres pruebas
+  mínimas: ronda fija, desvío y dos rondas.
+- `prever_vigilancia` anota los conos de los guardias a la vista y llena los
+  mismos campos de antes (`vigilancia_prevista`, `siempre`, `alguna_vez`,
+  `por_vigia`), así que las rutas sigilosas, la emboscada y el plazo no
+  cambiaron. Una casilla sin patrón cuenta como vigilada en todo el
+  horizonte (`COSTO_VISTO`: riesgo, no prohibición).
+- Respaldo: al vencer el plazo de observar (`paso_confuso`), el plan pasa a
+  simular a los guardias (`simular_vigilancia`) hasta que cambie de plan; se
+  ofrece «sin paso oculto» recién al vencer un segundo plazo. Simplificación
+  respecto de la propuesta: se simula a todos los guardias a la vista, no
+  solo a los del paso. Se cuenta con `vigilancia_respaldo` en el perfil.
+- Optimización del sistema viejo: los conos se guardan en la pizarra por
+  (casilla, mirada) con la revisión de geometría. La simulación bajó de unos
+  14 ms a unos 2,4 ms por pulso.
+- Pruebas: la del hueco del distraído usa el respaldo. Las de «sin paso
+  oculto» pasan a 4 guardias: con 3, el grupo ahora encuentra paso (espera
+  más y observa desde más cerca). Pasan además 3 que fallaban de antes
+  (emboscada al mirador, formar línea y cargar, escabullirse). Huellas
+  regrabadas.
+
+| Escenario | `prever_vigilancia` antes | ahora | media del pulso |
+|---|---|---|---|
+| Palacio, barrio ordenado, puerto | 15 ms | 1,5 ms (con respaldo en 49 de 109 pulsos) | 8,2 ms |
+| Calles, barrio ordenado, puerto | 14 ms | 0,7 ms | 7,3 ms |
+
+Pendiente: los máximos de las calles ordenadas (40 a 47 ms) vienen de otra
+parte; se miran en la 5.6.

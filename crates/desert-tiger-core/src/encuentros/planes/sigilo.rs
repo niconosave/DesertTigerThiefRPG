@@ -78,7 +78,7 @@ impl Encuentro {
 
     /// Los planes que van sin ser vistos hacia una meta: infiltrarse,
     /// emboscar y salir en silencio.
-    fn mide_avance(&self, plan: &PlanLocal) -> bool {
+    pub(crate) fn mide_avance(&self, plan: &PlanLocal) -> bool {
         match plan.tipo {
             TipoPlan::Infiltrarse | TipoPlan::Emboscar => true,
             TipoPlan::Salir => self.grupo_en_silencio(),
@@ -238,7 +238,15 @@ impl Encuentro {
     }
 
     /// Pasó el plazo sin que el grupo avanzara: no hay paso oculto.
+    /// Con la memoria se espera un plazo; si no alcanza, se recurre a
+    /// simular a los guardias (el respaldo) y se espera otro.
     pub(super) fn sin_paso_oculto(&self, plan: &PlanLocal) -> bool {
+        self.respaldo_vigilancia == Some(plan.id)
+            && plan.avance.quietos >= self.plazo_de_espera(plan).saturating_mul(2)
+    }
+
+    /// Venció el plazo de observar: el paso es confuso.
+    pub(crate) fn paso_confuso(&self, plan: &PlanLocal) -> bool {
         plan.avance.quietos >= self.plazo_de_espera(plan)
     }
 

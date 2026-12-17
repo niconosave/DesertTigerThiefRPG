@@ -689,6 +689,8 @@ impl Encuentro {
             vigilancia_alguna_vez: BTreeSet::new(),
             vigilancia_por_vigia: Vec::new(),
             puertas_oidas: BTreeSet::new(),
+            memoria_vigilancia: Default::default(),
+            respaldo_vigilancia: None,
             hubo_acto: false,
         }
     }

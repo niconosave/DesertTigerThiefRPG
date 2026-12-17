@@ -366,6 +366,8 @@ pub(crate) struct Pizarra {
             Arc<super::super::espacio::MapaRutas>,
         ),
     >,
+    /// Conos de vista por (casilla, mirada), con la revisión de geometría.
+    pub(crate) conos: Option<(u64, BTreeMap<(Posicion, (i8, i8)), Arc<[Posicion]>>)>,
     /// Último pulso en que se comprobó cada entrada (real, grupo).
     #[cfg(feature = "verificar_pizarra")]
     verificada: [Option<u64>; 2],

@@ -860,10 +860,14 @@ impl Encuentro {
             .collect()
     }
 
-    /// Lo que harán los guardias que el grupo ve en los próximos pulsos si
-    /// nada los altera: en `[t]`, las casillas vigiladas al terminar el pulso
-    /// `t`; y las puertas que no se pueden abrir sin que alguno lo oiga. Se
-    /// calcula una vez por pulso, al empezar a decidir.
+    /// Lo que harán los guardias que el grupo ve en los próximos pulsos: en
+    /// `[t]`, las casillas vigiladas al terminar el pulso `t`; y las puertas
+    /// que no se pueden abrir sin que alguno lo oiga. Se calcula una vez por
+    /// pulso, al empezar a decidir.
+    ///
+    /// La previsión sale de lo que el grupo vio vigilar (la memoria por
+    /// casilla). Si un plan sigiloso no encuentra paso en su plazo, recurre a
+    /// simular a los guardias (el respaldo) hasta que el plan cambie.
     pub(super) fn prever_vigilancia(&mut self) {
         let _perfil = crate::perfil::medir("prever_vigilancia");
         self.vigilancia_prevista.clear();
@@ -874,24 +878,7 @@ impl Encuentro {
         if !self.guardia_tranquila() {
             return;
         }
-        // Quien no desconfía del grupo solo da la alarma en lo privado: de
-        // su cono cuenta eso (contrato 15, 4.16.2).
-        let mut guardias: Vec<(IdFicha, Posicion, Vigia, bool)> = self
-            .vigias
-            .iter()
-            .filter_map(|(id, v)| Some((self.ficha(*id)?, v)))
-            .filter(|(f, _)| {
-                f.puede_actuar() && !f.dormido && !self.enterado(f.id) && self.ficha_observable(f)
-            })
-            .map(|(f, v)| {
-                (
-                    f.id,
-                    f.posicion,
-                    v.previsible(),
-                    self.desconfian.contains(&f.id),
-                )
-            })
-            .collect();
+        let guardias = self.guardias_a_la_vista();
         self.puertas_oidas = self
             .elementos
             .iter()
@@ -910,6 +897,122 @@ impl Encuentro {
             })
             .map(|e| e.id)
             .collect();
+        // Anotar lo que se ve vigilar ahora.
+        let conos: Vec<(IdFicha, std::sync::Arc<[Posicion]>)> = guardias
+            .iter()
+            .map(|(id, p, v, d)| (*id, self.cono_vigia(*p, v.mirada, *d)))
+            .collect();
+        let pulso = self.pulso;
+        self.memoria_vigilancia
+            .anotar(pulso, conos.iter().map(|(id, c)| (*id, &c[..])));
+        // El respaldo: se activa al vencer el plazo de observar y vale
+        // mientras siga el mismo plan.
+        let plan = self
+            .plan_activo(true)
+            .filter(|p| self.mide_avance(p))
+            .map(|p| (p.id, self.paso_confuso(p)));
+        self.respaldo_vigilancia = match plan {
+            Some((id, _)) if self.respaldo_vigilancia == Some(id) => Some(id),
+            Some((id, true)) => Some(id),
+            _ => None,
+        };
+        if self.respaldo_vigilancia.is_some() {
+            crate::perfil::contar("vigilancia_respaldo");
+            self.simular_vigilancia(guardias);
+            return;
+        }
+        self.leer_memoria_vigilancia(&conos);
+    }
+
+    /// Los guardias que el grupo ve y siguen tranquilos, con lo que se puede
+    /// prever de ellos. Quien no desconfía del grupo solo da la alarma en lo
+    /// privado: de su cono cuenta eso (contrato 15, 4.16.2).
+    fn guardias_a_la_vista(&self) -> Vec<(IdFicha, Posicion, Vigia, bool)> {
+        self.vigias
+            .iter()
+            .filter_map(|(id, v)| Some((self.ficha(*id)?, v)))
+            .filter(|(f, _)| {
+                f.puede_actuar() && !f.dormido && !self.enterado(f.id) && self.ficha_observable(f)
+            })
+            .map(|(f, v)| {
+                (
+                    f.id,
+                    f.posicion,
+                    v.previsible(),
+                    self.desconfian.contains(&f.id),
+                )
+            })
+            .collect()
+    }
+
+    /// El cono que cuenta de un guardia: todo si desconfía, si no lo privado.
+    /// Se guarda en la pizarra con la revisión de geometría.
+    fn cono_vigia(
+        &self,
+        p: Posicion,
+        mirada: (i8, i8),
+        desconfia: bool,
+    ) -> std::sync::Arc<[Posicion]> {
+        let revision = self.contexto.revision_geometria;
+        let cono = {
+            let mut pizarra = self.derivados.pizarra.borrow_mut();
+            let conos = match &mut pizarra.conos {
+                Some((r, c)) if *r == revision => c,
+                otro => &mut otro.insert((revision, BTreeMap::new())).1,
+            };
+            conos.get(&(p, mirada)).cloned()
+        };
+        let cono = cono.unwrap_or_else(|| {
+            let c: std::sync::Arc<[Posicion]> = self.cono(p, mirada).into();
+            if let Some((_, conos)) = &mut self.derivados.pizarra.borrow_mut().conos {
+                conos.insert((p, mirada), std::sync::Arc::clone(&c));
+            }
+            c
+        });
+        if desconfia {
+            cono
+        } else {
+            cono.iter().copied().filter(|q| self.privada(*q)).collect()
+        }
+    }
+
+    /// La previsión según la memoria: lo de ahora es lo que se ve; lo que
+    /// sigue, lo que se deduce de cada casilla. Una casilla sin patrón cuenta
+    /// como vigilada siempre: pasar sin saber es un riesgo.
+    fn leer_memoria_vigilancia(&mut self, conos: &[(IdFicha, std::sync::Arc<[Posicion]>)]) {
+        let horizonte = usize::from(HORIZONTE_SIGILO);
+        let ahora: BTreeSet<Posicion> = conos.iter().flat_map(|(_, c)| c.iter().copied()).collect();
+        let mut previstas = vec![ahora; horizonte + 1];
+        let mut siempre = BTreeSet::new();
+        for (q, lectura) in self.memoria_vigilancia.lecturas(self.pulso) {
+            if lectura == memoria_vigilancia::Lectura::SinPatron {
+                siempre.insert(q);
+            }
+            for (t, prevista) in previstas.iter_mut().enumerate().skip(1) {
+                if lectura.vigilada(self.pulso + t as u64) {
+                    prevista.insert(q);
+                } else {
+                    prevista.remove(&q);
+                }
+            }
+        }
+        self.vigilancia_alguna_vez = self.memoria_vigilancia.alguna_vez().collect();
+        self.vigilancia_por_vigia = self
+            .memoria_vigilancia
+            .por_vigia()
+            .map(|(id, c)| (id, c.clone()))
+            .collect();
+        self.vigilancia_prevista = previstas;
+        self.vigilancia_siempre = siempre;
+    }
+
+    /// El respaldo (el sistema anterior): sigue a los guardias hasta que
+    /// todos vuelven a su rutina y un horizonte más, con su estado interno.
+    pub(super) fn simular_vigilancia(
+        &mut self,
+        mut guardias: Vec<(IdFicha, Posicion, Vigia, bool)>,
+    ) {
+        let _perfil = crate::perfil::medir("simular_vigilancia");
         // Se sigue a los guardias hasta que todos vuelven a su rutina y un
         // horizonte más: lo que vigilan durante todo ese horizonte es lo que
         // vigilan siempre (un distraído o uno que fue a ver un ruido vuelve a
@@ -937,10 +1040,9 @@ impl Encuentro {
             }
             let mut vigiladas = BTreeSet::new();
             for (i, (_, p, v, d)) in guardias.iter().enumerate() {
-                let mut cono = self.cono(*p, v.mirada);
-                cono.retain(|q| *d || self.privada(*q));
+                let cono = self.cono_vigia(*p, v.mirada, *d);
                 vigiladas.extend(cono.iter().copied());
-                por_vigia[i].extend(cono);
+                por_vigia[i].extend(cono.iter().copied());
             }
             previstas.push(vigiladas);
             if en_rutina.is_none()
@@ -2074,13 +2176,14 @@ pub(super) mod pruebas {
             .cono(f.posicion, e.vigia(g).unwrap().mirada)
             .into_iter()
             .collect();
+        // El hueco del distraído se ve simulando (el respaldo).
         let mut tranquilo = e.clone();
-        tranquilo.prever_vigilancia();
+        tranquilo.simular_vigilancia(tranquilo.guardias_a_la_vista());
         // Mira hacia el sur, no hacia el que tiene a la espalda.
         e.distraerse(&f, &mut Secuencia::nueva(&[0, 3, 0, 2], 0))
             .unwrap();
         assert_eq!(e.vigia(g).unwrap().mirada, (0, 1));
-        e.prever_vigilancia();
+        e.simular_vigilancia(e.guardias_a_la_vista());
         let previstas = e.vigilancia_prevista.clone();
         assert!(!previstas.is_empty(), "el grupo no ve al centinela");
         let hueco: Vec<Posicion> = cono_rutina
@@ -2247,9 +2350,9 @@ pub(super) mod pruebas {
 
     #[test]
     fn sin_paso_oculto_esperan_una_vuelta_y_el_jugador_decide() {
-        // Con tres guardias en el palacio no hay cómo llegar al botín sin
+        // Con cuatro guardias en el palacio no hay cómo llegar al botín sin
         // ser visto: esperan una vuelta de la ronda, sin alarma, y deciden.
-        let mut e = robo_palacio(3, 3, 1);
+        let mut e = robo_palacio(3, 4, 1);
         let o = hasta(&mut e, Situacion::SinPasoOculto, 1);
         assert!(!e.alarma);
         assert_eq!(
@@ -2290,7 +2393,7 @@ pub(super) mod pruebas {
 
     #[test]
     fn con_indisciplinados_esperan_mas_a_que_se_distraigan() {
-        let mut e = robo_palacio(3, 3, 1);
+        let mut e = robo_palacio(3, 4, 1);
         hasta(&mut e, Situacion::SinPasoOculto, 1);
         // Cuentan solo los vigías que vigilan el camino a la meta.
         let plan = e.plan_activo(true).unwrap().clone();

@@ -7,6 +7,7 @@ mod conocimiento;
 mod diagnostico;
 pub use diagnostico::DiagRival;
 mod lectura;
+mod memoria_vigilancia;
 use lectura::LecturaRivales;
 pub use lectura::{Lectura, Observado};
 mod elementos;
@@ -896,6 +897,12 @@ pub struct Encuentro {
     vigilancia_por_vigia: Vec<(IdFicha, BTreeSet<Posicion>)>,
     /// Puertas cerradas que, al abrirlas, oiría alguno de esos guardias.
     puertas_oidas: BTreeSet<IdElementoLocal>,
+    /// Lo que el grupo vio vigilar, casilla por casilla: de ahí deduce la
+    /// previsión.
+    memoria_vigilancia: memoria_vigilancia::MemoriaVigilancia,
+    /// El plan sigiloso que, sin encontrar paso con la memoria, recurre a
+    /// simular a los guardias (el respaldo).
+    respaldo_vigilancia: Option<IdPlan>,
     /// Hubo un acto del grupo: un golpe o una herida entre bandos, un robo
     /// o una liberación (contrato 15, 4.18).
     hubo_acto: bool,
