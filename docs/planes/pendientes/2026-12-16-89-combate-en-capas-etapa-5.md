@@ -889,7 +889,15 @@ pesa la vigilancia, que es la familia siguiente. El mapa de peligro no
 estaba en el orden de la 5.4: queda propuesto como familia nueva, después
 del lugar como fortaleza.
 
-## Propuesta de «el tiempo de los guardias» (pendiente de visto bueno)
+## Propuesta de «el tiempo de los guardias» (descartada, 2026-12-17)
+
+> Descartada por el usuario: el problema no es solo el costo. Con ver un
+> instante a un guardia, el grupo conoce su rutina entera (adónde irá,
+> cuándo y hacia dónde mirará): es conocimiento perfecto, y por eso se
+> escabulle con una precisión que no es natural. Se reemplaza por la
+> «memoria de vigilancia por casilla» (abajo). Se conserva el texto por si
+> después conviene volver a esta idea; además, la simulación de hoy queda
+> como respaldo para los lugares confusos.
 
 ### Diagnóstico
 
@@ -936,3 +944,76 @@ Hay un caso a cuidar: el guardia que va atrasado respecto de su ronda (se
 mueve solo si está a un paso). Para él, el calendario solo vale cuando está
 parado en la casilla de su paso; si no, se lo simula como hoy. Objetivo:
 que `prever_vigilancia` baje de unos 14 ms a menos de 2 ms por pulso.
+
+## Propuesta: memoria de vigilancia por casilla (pendiente de visto bueno)
+
+Idea del usuario: en vez de simular lo que harán los guardias, el grupo
+anota lo que los ve vigilar, y deduce de eso cuándo cada casilla queda sin
+vigilancia. Como una persona que se queda mirando antes de colarse.
+
+### Registro
+
+- Por bando que se infiltra, una tabla por casilla con los últimos tramos en
+  que la vio vigilada (`desde`, `hasta`), unos 6 como mucho. Los tramos
+  viejos pierden peso.
+- En cada pulso se anotan los conos de los guardias que el grupo tiene a la
+  vista (cono recordado por casilla y mirada, con la revisión de geometría).
+  También se anota «observada sin vigilancia» para las casillas que el grupo
+  ve: no ver a nadie mirándola también es información.
+- Nada se simula: el costo es anotar unos pocos conos por pulso.
+
+### Lectura del patrón
+
+Por casilla, la lectura da una de estas respuestas:
+
+- **Periódica:** los comienzos de los tramos se repiten con un período
+  estable (tolerancia de ±1 pulso) y por lo menos dos vueltas vistas. De ahí
+  sale cuándo vuelve a estar vigilada y cuánto dura el hueco.
+- **Libre:** observada un buen rato y nunca vigilada (reemplaza a «a salvo»).
+- **Sin patrón:** pocas observaciones, o tramos que no encajan. Es riesgosa.
+
+Con esto se arma «vigilada en t» para el horizonte de sigilo, que es lo que
+ya consumen las rutas sigilosas. Las casillas sin patrón se tratan como
+vigiladas, con un costo alto pero no infinito, para que pasar sin
+información sea un riesgo y no una prohibición.
+
+### Adaptarse a lo irregular
+
+- **Desvíos:** si una casilla periódica aparece vigilada fuera de lo
+  esperado (o libre cuando se esperaba vigilada), su patrón queda en duda:
+  baja a «sin patrón» hasta que vuelva a encajar una vuelta. El grupo nota
+  que algo cambió y no confía a ciegas.
+- **Varios guardias sobre la misma casilla:** si los tramos no tienen un
+  solo período, se prueba con los dos períodos más frecuentes (dos guardias
+  con rondas distintas). Si tampoco encaja, queda «sin patrón».
+- **Margen:** el hueco que se usa es el deducido, menos un pulso de cada
+  lado. Cuanto menos vueltas vistas, más margen.
+- **Atraso del guardia:** un guardia que se demora corre el patrón. La
+  tolerancia de ±1 lo absorbe; si se corre más, cae en «en duda».
+
+### Esperar y decidir (plan Infiltrarse)
+
+- Si el camino hasta el objetivo tiene casillas sin patrón, el grupo espera
+  observando desde donde está, a salvo, hasta que se aclare o hasta un plazo.
+- Al vencer el plazo, se arriesga por el camino con menos casillas sin
+  patrón. Es una decisión simple a propósito: la versión fina va a la
+  etapa 6 (dirección).
+
+### Respaldo: el sistema de hoy en los lugares confusos
+
+Si después de esperar el plazo el paso sigue confuso (muchas casillas en
+duda o sin patrón en el único camino), se usa la simulación de hoy
+(`prever_vigilancia`), solo para los guardias que el grupo ve cerca de ese
+paso y solo durante el cruce. Así se usa pocas veces, y lo caro queda
+acotado a donde hace falta. Se registra en el diagnóstico cada vez que se
+usa, para saber cuán seguido pasa.
+
+### Qué cambia y cómo se verifica
+
+- Cambia la conducta: entrar cuesta más, hay esperas para observar y hay
+  sorpresas. Las huellas se regraban y hace falta una prueba jugable.
+- Pruebas mínimas: un guardia de ronda fija da un patrón periódico tras dos
+  vueltas; un desvío lo pone en duda; dos rondas sobre la misma casilla.
+- Costo: `prever_vigilancia` deja de correr en cada pulso; la memoria debería
+  costar menos de 1 ms por pulso. Se mide con `medicion_pulsos`, contando
+  aparte las veces que se usa el respaldo.
