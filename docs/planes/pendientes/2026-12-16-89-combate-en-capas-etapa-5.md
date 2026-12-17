@@ -798,3 +798,64 @@ cálculo por su cuenta, para reemplazarlo, no conductas nuevas.
 Antes de la primera familia se mide el pulso con `medicion_pulsos` para
 confirmar que el máximo viene de la vigilancia y no de otra cosa (una
 corrida, sin banco completo).
+
+## Orden aprobado (5.4) y propuesta de «Moverse» (pendiente de visto bueno)
+
+La medición con `medicion_pulsos` (120 pulsos, todos los escenarios)
+contradijo el orden propuesto: el costo mayor no es la vigilancia sino el
+mapa de rutas. En los fuertes el pulso medio está en 54–63 ms y el 70–75 %
+es `mapa_rutas`. Orden aprobado por el usuario: **Moverse**, el tiempo de
+los guardias, el lugar como fortaleza. Pedido del usuario: no optimizar a
+ciegas, sino buscar el error de diseño que causa la lentitud.
+
+### Diagnóstico: por qué cuesta lo que cuesta
+
+1. **Una pregunta chica se responde con el mapa entero.** Cada ficha
+   disponible de cada plan pide en cada pulso un `mapa_rutas`: un Dijkstra
+   sobre todo el escenario, sin meta ni límite (5 a 9 por pulso). Lo que los
+   consumidores quieren casi siempre es una sola cosa: el primer paso o la
+   distancia hacia una meta (la entrada, el borde, una frontera, un caído).
+2. **Varios sistemas de rutas en paralelo, cada uno con su grafo.**
+   `rutas_fisicas` (vecinos y `clase_paso` en cada expansión),
+   `rutas_sigilosas`, `Evaluador::rutas` (que rearma su grafo 1,5 veces por
+   pulso), `distancias_por_camino` de la lectura y `inundar` del peligro. El
+   grafo de pasos de la 5.2 ya tiene los pasos con su costo, pero
+   `rutas_fisicas` no lo usa: por eso `puerta_cerrada_en` se llama entre 1 y
+   6 millones de veces por partida.
+3. **La ocupación se recalcula dentro del ciclo.** Para cada paso se recorren
+   todas las fichas, y para los aliados, otra vez todas (si están trabados):
+   cuadrático en fichas por cada arista, con la gente de la calle incluida.
+4. **Mapas en `BTreeMap` que se clonan enteros** (`rutas_decision.cloned()`).
+
+El error de diseño es el primero: no hay un lugar común donde se calculen
+las distancias una vez y se compartan. Cada consumidor se arma la suya
+desde cero. Optimizar `rutas_fisicas` sin cambiar eso dejaría el problema
+en pie: cada consumidor nuevo sumaría otra búsqueda completa.
+
+### Propuesta
+
+Lo que el contrato 16 ya prevé (4.6.3 y 4.6.6): campos fijos en el
+contexto, rutas por ficha en la pizarra, búsquedas acotadas.
+
+1. **Un solo servicio de búsqueda sobre el grafo de pasos.** Arreglos densos
+   por índice de casilla (no `BTreeMap`), pasos con su costo de la 5.2, y la
+   ocupación como un conjunto de casillas armado una vez por pulso y bando
+   (la regla de quién bloquea se evalúa una vez, no por arista). Lo usan
+   todos: rutas físicas, sigilosas, lectura y evaluador.
+2. **Las rutas de cada ficha en la pizarra:** se calculan una vez por pulso,
+   solo si alguien las pide, y se prestan por referencia (sin clonar). Las
+   consultas de una meta (primer paso, distancia) se cortan al llegar.
+3. **`CampoDistancias` en el contexto** para los destinos fijos (salidas,
+   entrada): reemplaza la huida de los defensores hacia el borde, el
+   camino de la escolta y el de Salir, que hoy recorren un mapa entero para
+   buscar una casilla.
+4. **`Lugares` (la red de espacios) queda para después:** se agrega solo si,
+   medido lo anterior, las búsquedas largas siguen pesando.
+
+### Cómo se verifica
+
+- Primero sin cambio de conducta: mismos costos y mismos desempates. Las
+  huellas y el banco tienen que dar idéntico; si algo cambia, es un error
+  del refactor, no una mejora.
+- Medición con `medicion_pulsos` antes y después de cada paso; objetivo de
+  la 5.6: ≤ 10 ms de media y ≤ 25 ms de máximo.
