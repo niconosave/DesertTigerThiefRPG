@@ -510,3 +510,31 @@ rama vieja queda intacta para comparar.
    puerta abierta se cruza más rápido, como en la realidad. Lo que se corrige
    es que la IA lo cuente así en todos sus cálculos. Va al principio de la
    etapa 5, sola y medida.
+
+## 16. Lo que cambió en la etapa 5 (2026-12-17)
+
+Al hacer la etapa 5 apareció un error de diseño repetido, más grave que la
+falta de contexto: **cálculos que recorren el tablero entero o simulan todo
+de nuevo en cada pulso, aunque la decisión mire algo cercano**. Se corrigió
+así, con el plan 089 como detalle:
+
+- **Moverse:** las rutas de cada ficha se guardan en la pizarra y se prestan;
+  las consultas de una meta (moverse hacia algo, huir) paran al encontrarla.
+  `Lugares` no hizo falta.
+- **El tiempo de los guardias:** en vez de simular las rondas (que además
+  le daba al grupo conocimiento perfecto de la rutina con solo ver a un
+  guardia), el grupo anota por casilla cuándo la vio vigilada y deduce el
+  patrón: periódico, libre o sin patrón (riesgoso). Observa antes de
+  colarse. La simulación queda de respaldo para los pasos confusos.
+- **La amenaza entre grupos:** el mapa de peligro inundaba el tablero desde
+  cada ficha. Ahora cada grupo atiende la amenaza que el otro proyecta sobre
+  él: las vías de ataque paran poco después del contacto y sus puntas forman
+  el frente. La huida sigue un campo de salida calculado una vez por lugar
+  conocido. Cada bando anota por dónde vino el rival y las salidas
+  peligrosas.
+- **El evaluador de postura** comparte su parte fija por grafo y acota sus
+  rutas a los destinos.
+- **El lugar como fortaleza** pasa a la etapa 6, con su consumidor.
+
+Resultado: todos los escenarios pesados quedan con 10 ms o menos de media y
+25 ms o menos de máximo por pulso.

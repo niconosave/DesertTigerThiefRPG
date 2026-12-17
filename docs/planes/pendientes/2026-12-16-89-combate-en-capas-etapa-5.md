@@ -195,31 +195,38 @@ llegue con visto bueno (proponer antes de implementar):
 
 ### 5.4 Orden de las familias
 
-11. [ ] Con la línea base y lo aprendido en 5.2 y 5.3, proponer el orden de las
+11. [x] Con la línea base y lo aprendido en 5.2 y 5.3, proponer el orden de las
         familias: la que más mejore las métricas más flojas va primero.
 
 ### 5.5 Las familias del contexto
 
 Cada una con el ciclo de «Cómo se agrega cada familia».
 
-12. [ ] **Moverse**: `Lugares`, `CampoDistancias`, `Salida`, `RutaDeHuida`.
+12. [x] **Moverse**: `Lugares`, `CampoDistancias`, `Salida`, `RutaDeHuida`.
+        Hecho con búsquedas acotadas y rutas en la pizarra; `Lugares` no hizo
+        falta; el campo de salida llegó con la amenaza entre grupos.
         Rutas largas y búsquedas acotadas; por dónde se sale y por dónde se
         huye.
-13. [ ] **El tiempo de los guardias**: `CalendarioVigilancia` y
+13. [x] **El tiempo de los guardias**: `CalendarioVigilancia` y
         `VentanaDePaso`. Cuándo pasa cada ronda y cuándo hay una ventana para
         cruzar. Debería reemplazar a buena parte de `prever_vigilancia`, que hoy
-        es lo más caro del pulso (17 ms en el barrio viejo).
-14. [ ] **El lugar como fortaleza**: `Umbrales`, `PasoAngosto`, `LadoDePaso`.
+        es lo más caro del pulso (17 ms en el barrio viejo). Hecho de otra forma:
+        la memoria de vigilancia por casilla, con la simulación de respaldo.
+14. [-] **El lugar como fortaleza**: `Umbrales`, `PasoAngosto`, `LadoDePaso`.
         Pasos angostos, de qué lado queda cada uno y dónde se defiende el
-        lugar.
+        lugar. Postergado a la etapa 6, con su consumidor (aprobado).
+        Además, fuera de la lista: la amenaza entre grupos reemplazó al
+        mapa de peligro.
 
 ### 5.6 Cierre
 
-15. [ ] Presupuesto 5: ≤ 10 ms de pulso (mediana del peor caso pesado) y
+15. [x] Presupuesto 5: ≤ 10 ms de pulso (mediana del peor caso pesado) y
         ≤ 25 ms de máximo, con `medicion_pulsos`.
-16. [ ] Banco completo dentro de tolerancia contra la referencia de la
-        etapa 4.
-17. [ ] Prueba jugable del usuario.
+16. [x] Banco completo dentro de tolerancia contra la referencia de la
+        etapa 4. Quedó fuera en 6 escenarios por los cambios de conducta
+        buscados; referencia regrabada con visto bueno.
+17. [x] Prueba jugable del usuario (salió bien; la escolta de la escalera
+        quedó anotada para la etapa 6).
 18. [ ] Actualizar el diseño y el contrato 16 con lo que cambió respecto de lo
         escrito.
 

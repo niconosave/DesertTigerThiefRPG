@@ -1169,6 +1169,21 @@ Cómo quedó Moverse (5.5, 2026-12-17):
 - `CampoDistancias` y `Lugares` no hicieron falta: con las búsquedas
   acotadas, las rutas pasaron a costar unos 2 ms por pulso en el fuerte.
 
+Las otras familias (detalle en el plan 089):
+
+- **El tiempo de los guardias** no usa `CalendarioVigilancia` ni
+  `VentanaDePaso`: lo reemplaza `memoria_vigilancia.rs` (tramos por casilla
+  y su lectura), con `simular_vigilancia` como respaldo. Los conos se
+  guardan en la pizarra por (casilla, mirada) y revisión de geometría.
+- **La amenaza entre grupos** reemplaza al mapa de peligro (contrato 13,
+  sección 5): vías acotadas al contacto, frente y campo de salida
+  (`amenaza.rs`, guardado en la pizarra por grafo, bando y versión de las
+  notas).
+- **El esqueleto del evaluador** (casillas, pasos y contactos) se guarda en
+  la pizarra por grafo.
+- **El lugar como fortaleza** (`PasoAngosto`, `LadoDePaso`, `RutaDeHuida`)
+  pasa a la etapa 6.
+
 #### 4.6.7 Cómo se suma una clase nueva
 
 1. Un tipo de id y un vector en `ContextoTactico`, con orden determinista.
