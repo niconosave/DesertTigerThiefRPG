@@ -191,6 +191,7 @@ revisión de jugabilidad.
 Las etapas 0 a 5 del refactor del combate están en
 [completados](../completados/README.md#combate-en-capas).
 [PLAN-2026-090](./2026-12-17-90-combate-en-capas-etapa-6.md) propone la etapa
-6: la dirección de la IA, para que los actores no se traben (reparto de
-lugares por bando y pendientes de los planes). Propone también pasar la
-limpieza a una etapa 7 aparte. Pendiente de visto bueno.
+6: una dirección de la IA nueva que reemplaza a la actual, con la
+coordinación del grupo a cargo del plan (plan → maniobra → encargos → reparto
+del bando). Propone también pasar la limpieza a una etapa 7 aparte. Pendiente
+de visto bueno.
