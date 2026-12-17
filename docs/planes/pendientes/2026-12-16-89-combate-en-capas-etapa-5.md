@@ -1269,3 +1269,29 @@ pruebas se adaptan o se borran si no son críticas.
 las calles. Pendiente para la 5.6: en el pico que queda (31 ms en las calles
 ordenadas con el blanco al agua) solo 8 ms tienen etiqueta; falta medir el
 resto.
+
+## Pendiente: la escolta le tapa el paso a Rima en la escalera (prueba jugable, 2026-12-17)
+
+Registro: `target/registros-combate/encuentro-1797542717-25.log` (rescate
+de Rima, calles con palacio). No se arregla ahora; queda para retomar.
+
+Qué se ve en el registro, de los pulsos 89 a 96 en adelante: el grupo pasa
+a Escoltar y Rima (evacuada, en (32,17)) quiere ir a (33,17) en todos los
+pulsos, pero no se mueve. Ashur y Tamin se intercambian en cada pulso entre
+(33,17) y (34,17): justo la casilla adonde va Rima y la de al lado. En la
+fila 17 hay vacío y escalera (31 a 33): se mueven entre niveles, por eso el
+jugador los ve subir y bajar y oye pasos, pero en el plano parecen quietos.
+
+Hipótesis (sin verificar):
+
+- La escolta (`combate.rs`, el arma de la escolta alrededor del protegido)
+  excluye la casilla exacta adonde va el protegido (`q != destino`), pero
+  esa comparación es con `Posicion` completa (con z). Un escolta en la misma
+  columna, un nivel arriba o abajo, también ocupa la casilla para el
+  movimiento (las fichas bloquean la columna con diferencia de nivel menor
+  a 2), así que le tapa el paso igual.
+- El intercambio: los dos escoltas eligen por llegada rival mínima entre
+  las casillas pegadas al destino; al moverse uno, la mejor para el otro
+  cambia, y se cruzan cada pulso.
+- El registro no anota el nivel (z) de las fichas; conviene agregarlo para
+  ver estos casos.
