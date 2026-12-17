@@ -1105,7 +1105,14 @@ recorrido queda lejos de cualquier decisión.
 (6 a 8 ms en las calles) para la capa T, que ya no se muestra (se decidió
 dejarla como vestigio).
 
-## Propuesta: el mapa de peligro (pendiente de visto bueno)
+## Propuesta: el mapa de peligro (descartada, 2026-12-17)
+
+> Descartada por el usuario: optimizaba un diseño que no era el pensado. La
+> idea original no era que el peligro recorriera todo el mapa, sino que cada
+> grupo atendiera la amenaza que el otro proyecta sobre él: los caminos por
+> los que lo pueden atacar (como las flechas de la carga), para poder formar
+> un frente. Se reemplaza por «la amenaza entre grupos» (abajo). Su paso 1
+> (sacar la capa T de la vista) se conserva ahí.
 
 1. **Sacar el cálculo de la vista.** La app deja de pedir `peligro_visible`
    en cada vista; la capa T queda vacía hasta que se retire en la etapa 6.
@@ -1126,3 +1133,92 @@ dejarla como vestigio).
 Orden: 1 y 2 primero, verificando huellas idénticas; después 3, con su
 medición. Objetivo: que el pulso del combate abierto en las calles quede por
 debajo de 25 ms.
+
+
+## Propuesta: la amenaza entre grupos (pendiente de visto bueno)
+
+### Cómo está hoy
+
+Conviven dos sistemas que miden la amenaza:
+
+- **El evaluador de postura** (`postura.rs`): las rutas por las que cada
+  rival llegaría a atacarnos, con horizonte de 24 pulsos
+  (`HORIZONTE_EXPOSICION`). De ahí salen el choque imaginado, el repliegue
+  y las flechas que ve el jugador. Es lo más cercano a la idea original.
+- **El mapa de peligro** (`peligro.rs`): inunda desde cada rival y desde
+  cada ficha propia por todo el tablero, sin horizonte, y anota en cada
+  casilla cuándo llega cada uno. Además arma el control, las brechas y el
+  desborde, que hoy solo usan las pruebas y la capa T.
+
+### Qué pregunta cada consumidor del mapa de peligro
+
+| Consumidor | Pregunta | Qué tan lejos mira |
+|---|---|---|
+| Escolta (`combate.rs`, alrededor del protegido) | entre las casillas pegadas al protegido, ¿en cuál llega más tarde el rival? | al lado del grupo |
+| Al caído (`imaginar_al_caido`) | ¿el rival llega al caído en 4 pulsos o menos? ¿quién de los nuestros llega antes a levantarlo? | 4 o 5 pulsos |
+| Desenlace de Al caído (registro) | ¿el portador quedó a más de 4 pulsos del rival? | 4 pulsos |
+| Aperturas (por el jefe, contracarga, blancos de la carga) | ¿a qué casilla pegada al rival llego antes que sus compañeros? | entre los dos grupos |
+| Huida al borde | ¿a qué borde llega más tarde el rival, y de esos el más cercano? | todo el tablero |
+| Capa T (la app, en cada vista) | dibujar el peligro | todo el tablero; ya no se muestra |
+
+Todas las preguntas, salvo la huida, miran cerca de los grupos: entre ellos
+o pegado a uno de ellos. Recorrer el tablero entero solo lo pide la huida.
+
+### Propuesta
+
+1. **Sacar la capa T de la vista.** La app deja de calcularla en cada vista.
+   No cambia la conducta.
+2. **Las vías de ataque.** Por cada rival, una búsqueda hacia nuestro grupo
+   que se detiene al llegar a las casillas de contacto con alguno de los
+   nuestros (o al horizonte de 24 pulsos, si no llega antes). Se frena en
+   nuestra zona de control, como hoy. Da tres cosas:
+   - **las vías**: el camino de cada rival hasta nosotros (las flechas);
+   - **el frente**: las puntas de las vías, las casillas por donde entraría
+     el ataque, con quién llega y cuándo; es lo que hace falta para formar
+     una defensa;
+   - **las llegadas en la zona de interés**: los tiempos de cada rival en
+     las casillas que recorrió, que es justo la zona entre los grupos y
+     alrededor del nuestro. Con eso se responden la escolta, al caído y las
+     aperturas, sin cambiar sus preguntas.
+
+   Lo propio es igual, a la inversa: de cada ficha nuestra hacia el rival,
+   hasta el contacto o el horizonte. Las aperturas comparan las dos cosas.
+3. **La huida con información del contexto: un campo de salida.** Se
+   calcula una vez por revisión de geometría: por cada casilla, la
+   distancia a la salida o el borde más cercano y hacia dónde queda (una
+   sola búsqueda desde todas las salidas). Quien huye no busca bordes por
+   el tablero: sigue el campo cuesta abajo, eligiendo entre los pasos que
+   bajan el que se aleja de las vías de ataque. Así la huida tiene una
+   dirección sin recorrer el mapa, y sirve también para Salir y la escolta.
+4. **Una sola fuente para el evaluador.** El evaluador de postura toma las
+   vías de ataque en lugar de calcular sus rutas aparte. Así el choque
+   imaginado, las flechas y las decisiones de combate miran la misma
+   amenaza. Se hace después de 2 y 3, solo si al medir sigue pesando.
+
+### Otra información del contexto que puede ahorrar cálculos
+
+- **Los pasos angostos** (`contexto.pasos`, que ya existen): si una vía de
+  ataque cruza un paso angosto, ese paso es un buen lugar para el frente.
+  Queda anotado para la etapa 6 (el lugar como fortaleza); por ahora solo
+  se marca en el frente que la vía cruza un paso.
+- **El lado de la amenaza:** la dirección promedio por la que llegan las
+  vías. Orienta el frente y la huida («alejarse es ir para el otro lado»)
+  sin más búsquedas.
+- **Los espacios y conexiones** (`contexto.espacios`, `conexiones`, con la
+  marca de salida): de ahí salen las salidas para el campo de salida.
+
+### Qué se elimina
+
+El control, las brechas, el desborde y la capacidad del mapa de peligro
+(hoy solo para pruebas y la capa T) y las inundaciones sin horizonte. Sus
+pruebas se adaptan o se borran si no son críticas.
+
+### Cómo se verifica
+
+- Cambia la conducta: la huida cambia de criterio y las preguntas cercanas
+  pueden cambiar en casos raros. Se mide cuánto cambian las huellas antes de
+  regrabarlas, y hace falta una prueba jugable.
+- Pruebas mínimas: las vías paran en el contacto; el frente tiene las puntas;
+  el campo de salida baja hacia la salida más cercana.
+- Objetivo: combate abierto en las calles por debajo de 25 ms en el peor
+  pulso.
