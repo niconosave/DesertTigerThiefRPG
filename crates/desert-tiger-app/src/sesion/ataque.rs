@@ -2901,7 +2901,7 @@ mod pruebas {
     #[test]
     fn la_sangre_vuela_en_el_impacto_y_queda_en_el_piso() {
         use crate::encuentro::ClaseEfecto;
-        let mut p = atacar_a_kazir(3);
+        let mut p = atacar_a_kazir(1);
         let (mut heridas, mut manchas) = (0, 0);
         for _ in 0..800 {
             let VistaSesion::Encuentro(v) = p.vista() else {
