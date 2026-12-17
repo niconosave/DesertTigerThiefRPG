@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-090 |
-| Estado | Pendiente (propuesta 2, sin visto bueno) |
+| Estado | Pendiente (propuesta 2, revisada tras la revisión externa; sin visto bueno) |
 | Creado | 2026-12-17 |
 | Actualizado | 2026-12-17 |
 
@@ -29,8 +29,11 @@ cambian de un pulso a otro sin motivo.
   los que mejor sirvan.
 - Las huellas idénticas de las etapas 1 a 4 fueron una herramienta para
   verificar sin jugar, no un pedido del usuario. En esta etapa se usan solo
-  donde sirven: en el paso que reordena el código sin cambiar decisiones
+  donde sirven: en los pasos que reordenan el código sin cambiar decisiones
   (6.2).
+- El balance no se juzga: que el grupo gane o pierda en los escenarios
+  llenos de guardias no importa. Importan las trabas de la IA y el
+  rendimiento (memoria del usuario, 2026-12-17).
 
 ## Referencias
 
@@ -38,11 +41,13 @@ cambian de un pulso a otro sin motivo.
   secciones 4 (la capa 6, dirección), 11 (etapas) y 16 (lo que cambió en la
   etapa 5).
 - Contrato: [16](../../tecnica/acciones/16-combate-refactor-en-capas.md),
-  secciones 4.6 (contexto), 6.1 (capas y módulos) y 9 (puntos de control).
+  secciones 3 (capas y módulos: 3.1 dependencias, 3.2 árbol de módulos), 4.4
+  (la pizarra), 4.6 (el contexto), 8 (pruebas y aceptación) y 9 (puntos de
+  control).
 - Plan anterior: [PLAN-2026-089](../completados/2026-12-16-89-combate-en-capas-etapa-5.md),
-  en especial «Rediseño del combate abierto: cierre y pendientes», «Pendiente:
-  la escolta le tapa el paso a Rima en la escalera» y «Para la etapa 6 y
-  después».
+  en especial «Cómo se compara» (las tolerancias del banco), «Rediseño del
+  combate abierto: cierre y pendientes», «Pendiente: la escolta le tapa el
+  paso a Rima en la escalera» y «Para la etapa 6 y después».
 
 ## Diagnóstico de la dirección actual
 
@@ -50,13 +55,21 @@ La dirección suma unas 7.300 líneas sin contar pruebas, en 19 archivos:
 
 | Archivos | Líneas |
 |---|---|
-| `combate.rs` | 2.000 |
+| `combate.rs` | 2.013 (3.665 con pruebas) |
 | `planes.rs` y `planes/` | 1.950 |
 | `postura.rs` y `postura/formacion.rs` | 1.660 |
-| `temple.rs`, `lectura.rs` y `seguimiento.rs` | 1.070 |
-| `comportamientos.rs` | 630 |
+| `temple.rs`, `lectura.rs` y `seguimiento.rs` | 1.075 |
+| `comportamientos.rs` | 634 |
 
 A eso se suma la decisión de los guardias, que está dentro de `vigilancia.rs`.
+Cada archivo se cuenta hasta su primer `#[cfg(test)]`:
+
+```
+cd crates/desert-tiger-core/src/encuentros
+for f in combate.rs comportamientos.rs planes.rs planes/*.rs postura.rs \
+  postura/formacion.rs temple.rs lectura.rs seguimiento.rs; do
+  awk '/^#\[cfg\(test\)\]/{exit} {n++} END{print FILENAME, n}' "$f"; done
+```
 
 Funciona, pero tiene seis problemas de diseño. Los arreglos de la etapa 5 (la
 carga que iba y venía, la frontera que se conserva, la línea que no se pisa)
@@ -65,13 +78,13 @@ fueron parches sobre ellos.
 **D1. Adónde va cada uno se decide en cuatro lugares, cada uno con
 información distinta.**
 
-1. **El plan** asigna papeles (`coordinar_planes` → `decidir_*`). Algunos
-   traen casilla (`Linea(q)`, `Carga { casilla }`) y otros no (`Explorador`,
-   `Combatiente`, `Escolta`).
-2. **`planificar_movimientos`** (`postura.rs`) reescribe papeles
+1. **El plan** asigna papeles (`coordinar_planes`, `planes.rs:150`, que llama
+   a `decidir_*`). Algunos traen casilla (`Linea(q)`, `Carga { casilla }`) y
+   otros no (`Explorador`, `Combatiente`, `Escolta`).
+2. **`planificar_movimientos`** (`postura.rs:978`) reescribe papeles
    (`reacomodar_juntos`, `conducir_carga`) y calcula rutas para algunos de
    ellos, con su propia lista de casillas tomadas.
-3. **Cada actor**, en `elegir_con` (`comportamientos.rs`), elige lo que su
+3. **Cada actor**, en `elegir_con` (`comportamientos.rs:226`), elige lo que su
    papel no fija y busca su propia ruta (`siguiente`), sin saber qué eligieron
    los demás:
    - el rival más cercano (`comportamiento_combatir`);
@@ -79,7 +92,8 @@ información distinta.**
    - su casilla junto al rescatado (`escoltar`).
 4. **Las reglas** (`reglas/mover.rs`) resuelven lo que choca: gana el de más
    prioridad y el otro no se mueve. Si dos compañeros quieren cada uno la
-   casilla del otro, se cruzan.
+   casilla del otro, se cruzan. La decisión nunca se entera de que tapó a
+   alguien.
 
 Caso real, la escolta de Rima:
 
@@ -101,12 +115,15 @@ Donde eso trajo problemas, se agregó memoria suelta:
 **D4. La elección del comportamiento es una lista en orden con excepciones
 cruzadas.**
 
-- `decidir_combate` prueba seis comportamientos en orden y toma el primero
-  que encuentra motivo.
+- `decidir_combate` (`combate.rs:281`) prueba seis comportamientos en orden y
+  toma el primero que encuentra motivo.
 - Cuándo se vuelve a decidir depende de cinco condiciones (`momento`,
   `respuesta_pendiente`, `urgencia`, la orden y la caída).
-- Cada comportamiento pregunta por su cuenta por las consignas del jugador
-  (`Resistir`, `Cargar`, `PorElJefe`).
+- El orden de la lista y la función `urgencia` no coinciden: la lista prueba
+  Pelear antes que Juntos y Cargar, pero `urgencia` le da a Pelear la menor
+  prioridad.
+- Cada comportamiento pregunta por su cuenta por las consignas del jugador:
+  `self.consigna(...)` aparece 12 veces dentro de `combate.rs`.
 
 Por eso, agregar un comportamiento obliga a revisar todos los demás.
 
@@ -118,6 +135,10 @@ Por eso, agregar un comportamiento obliga a revisar todos los demás.
 - Varias decisiones cambian el estado mientras deciden (`&mut self`): la
   traza, el mirador, las consignas. Por eso no se pueden probar ni comparar
   por separado.
+- Lo que ya terminó no se descarta. Los comportamientos terminados quedan en
+  `comportamientos` y el historial (`historial_direccion`) solo crece. Las dos
+  cosas se copian enteras en cada avance, junto con el resto del encuentro
+  (`avanzar`, `mod.rs:1375`).
 
 **D6. Hay archivos que mezclan capas.**
 
@@ -134,9 +155,9 @@ Por eso, agregar un comportamiento obliga a revisar todos los demás.
 |---|---|---|---|
 | Bando | Lo que el bando sabe y siente: alerta, temple, lectura del rival, notas de amenaza y memoria de vigilancia | Nada: es información | — |
 | Plan | La estrategia del bando para su propósito (Infiltrarse, Asaltar, Salir, Vigilar, Defender…) | Qué maniobra usa, cuándo pasa a otro plan y qué le ofrece al jugador. Las consignas del jugador le cambian el repertorio | No asigna casillas |
-| Maniobra | Una acción conjunta con motivo, fases, duración y desenlace: cargar, formar en un paso, escoltar, explorar… | El encargo de cada participante | No calcula rutas ni resuelve choques |
-| Encargo | Lo que le toca a cada actor: adónde tiene que llegar (casillas aceptables, con preferencia), qué hace al llegar o si se le presenta (golpear a su blanco, devolver un golpe, recoger, liberar, abrir, salir) y su prioridad | — | — |
-| Reparto del bando | Un paso por pulso, para todo el bando | La casilla de cada uno (sin repetir columna), si la conserva, y sus próximos pasos, reservados en el tiempo | No decide qué hacer |
+| Maniobra | Una acción conjunta: cargar, formar en un paso, escoltar, explorar… | El encargo de cada participante | No calcula rutas ni resuelve choques |
+| Encargo | Lo que le toca a cada actor: adónde tiene que llegar (casillas aceptables, con preferencia), qué hace al llegar o si se le presenta (golpear, devolver un golpe, recoger, liberar, abrir, salir) y su clase de prioridad | — | — |
+| Reparto del bando | Un paso por pulso, para todo el bando | La casilla de cada uno (sin repetir lugar), si la conserva, y sus próximos pasos reservados | No decide qué hacer |
 | Ejecución | El encargo y el paso reservado se vuelven el intento del pulso | Solo lo que no afecta a los demás: a cuál de los rivales a mano golpear | No busca rutas |
 | Reglas | Como hoy | Resuelven lo que igual choque: son la red de seguridad | — |
 
@@ -152,75 +173,237 @@ Por eso, agregar un comportamiento obliga a revisar todos los demás.
    mantiene mientras sirva. Se cambia si deja de servir o si aparece una
    claramente mejor, por encima de un margen; nunca por un empate que se dio
    vuelta.
-4. **Un archivo por maniobra y por plan**, siempre con las mismas partes:
-   cuándo conviene y por qué (el motivo), qué encarga, cómo pasa de fase y
-   cómo termina. Agregar una maniobra es escribir un archivo y sumar una línea
-   en el repertorio de los planes que la usan.
-5. **El estado de la dirección en una estructura propia**, fuera de
-   `Encuentro`.
-6. **Sin conocimiento indebido.** Cada bando decide con lo que sabe, salvo
+4. **Un archivo por maniobra y por plan**, siempre con la misma forma (ver
+   «La forma de las maniobras»).
+5. **El estado de la dirección se agrupa en una estructura propia**,
+   `Direccion`, que es un campo de `Encuentro` (ver «Dónde vive el estado»).
+6. **Lo terminado no se copia en cada pulso.** Las maniobras terminadas y el
+   historial salen del estado que se copia al avanzar: se acotan o se
+   comparten.
+7. **Sin conocimiento indebido.** Cada bando decide con lo que sabe, salvo
    donde ya se aprobó mirar el estado interno del rival.
-7. **Determinista.** Los empates se desempatan por identidad y las
+8. **Determinista.** Los empates se desempatan por identidad y las
    colecciones son ordenadas, como hoy.
-8. **Se conserva el vocabulario que leen la app y los registros:** tipos de
+9. **Se conserva el vocabulario que leen la app y los registros:** tipos de
    comportamiento y de papel, motivos, desenlaces, traza y sucesos. Así siguen
-   andando el comentario del combate y los registros.
+   andando los momentos que ve el jugador, los registros y las pruebas.
+
+### Dónde vive el estado
+
+`avanzar` (`mod.rs:1375`) hace una copia del encuentro, resuelve el pulso
+sobre ella y, si el presupuesto de dirección se agota, descarta la copia. Esa
+transacción no cambia: `Direccion` es **un campo de `Encuentro`**, así que se
+copia y se descarta con él, y `resolver` no cambia de forma.
+
+| Parte | Qué guarda | De dónde sale |
+|---|---|---|
+| `Direccion::bandos[b]` | Alerta, temple, lectura del rival, notas de amenaza, memoria de vigilancia y su respaldo, caída reciente | Los campos `alerta`, `temple`, `lectura`, `notas_amenaza`, `memoria_vigilancia`, `respaldo_vigilancia` y `caida_reciente` |
+| `Direccion::planes` | Los planes, con sus consignas, su avance, lo respondido y la maniobra vigente de cada uno (también la de un plan suspendido, para reanudarlo sin reiniciar) | `planes`, `comportamientos` (las vigentes) y `direcciones` |
+| `Direccion::reparto[b]` | La casilla asignada a cada actor y sus pasos reservados, para sostenerlos al pulso siguiente | Nuevo. Reemplaza a `movimientos` y a los `destinos` de cada comportamiento |
+| `Direccion::decision` | La oportunidad pendiente, la evacuación por decidir y el contador de transiciones | `oportunidad`, `decision_evacuacion` y `transiciones_direccion` |
+| `Direccion::registro` | El historial y las maniobras terminadas | `historial_direccion` y `comportamientos` (las terminadas). Se acota o se comparte (regla 6) |
+
+Lo que no es dirección no se mueve: las puertas en curso
+(`interacciones_puerta`), las fichas, el mundo y la pizarra.
+
+**Los productos de la etapa 5** siguen calculándose donde y cuando hoy. Lo
+único que cambia es dónde se guarda su estado:
+
+| Producto | Lo calcula | Fase del pulso | Se guarda en | Lo leen |
+|---|---|---|---|---|
+| Lectura del rival (`lectura.rs`) | `registrar_observaciones` | Percepción | El bando | Planes (Asaltar: avance, resistir), maniobras |
+| Notas de amenaza (`amenaza.rs`) | `anotar_amenaza` | Conclusión | El bando | El campo de salida |
+| Campo de salida (`amenaza.rs`) | `campo_salida` | A pedido | La pizarra (`campos_salida`, por versión de las notas) | Huida |
+| Mapa de peligro y sus puntas (`peligro.rs`, `frente()`) | `MapaPeligro::calcular` | A pedido | Un cálculo por bando y pulso | Formar, Cargar, AlCaido, Escoltar, Huida |
+| Memoria de vigilancia (`memoria_vigilancia.rs`) | `prever_vigilancia` | Planes | El bando (el grupo) | Las rutas sigilosas de la pizarra; Infiltrarse (sin paso oculto) |
+| Evaluador táctico (`postura.rs`) | `Evaluador::nuevo`, con su esqueleto en la pizarra | A pedido | La pizarra (el esqueleto, por grafo) | Las maniobras de combate y el reparto (llegadas) |
+
+### La forma de las maniobras
+
+Toda maniobra tiene dos partes obligatorias y dos opcionales:
+
+| Parte | Obligatoria | Qué es |
+|---|---|---|
+| `conviene` | Sí | Si conviene ahora: no, o sí con su urgencia, su valor y su motivo |
+| `encargar` | Sí | Los encargos de sus participantes, a partir de su propio estado (lo que eligió y sostiene) |
+| `seguir` y `desenlace` | No | Si sigue y cómo terminó. Sin ellas, la maniobra sigue hasta que el plan la cambie |
+| `fase` | No | Tensión y choque, para las de combate |
+
+Los tres casos que menos encajan:
+
+- **Rutina** (guardias que no saben del grupo).
+  - La rutina sigue en `vigilancia.rs` como hoy: la ronda, las pausas, las
+    distracciones y el ruido avanzan en la percepción. Es la vida propia de
+    cada guardia, no una decisión del bando.
+  - La maniobra solo convierte el próximo paso de cada uno en su encargo, con
+    la prioridad más baja.
+  - No tiene desenlace: termina cuando el plan Vigilar le saca a ese guardia
+    (porque se enteró).
+- **Explorar.**
+  - Encarga a cada uno las casillas de la frontera; la que ya tenía asignada
+    la sostiene el reparto, como sostiene cualquier otra. Eso reemplaza la
+    memoria suelta de `destinos`.
+  - Al suspenderse el plan, la maniobra queda guardada con él y se reanuda
+    con lo que había elegido (prueba
+    `planes_locales_comportamiento_estable_y_reanudacion_sin_reinicio`).
+  - No tiene desenlace: termina cuando el objetivo es conocido.
+- **Pelear.**
+  - Quien está trabado tiene como encargo quedarse donde está, golpeando. A
+    cuál de los rivales a mano golpea lo decide la ejecución, con el criterio
+    de hoy (`golpe_de_pelea`: el más herido; entre iguales, el que tiene más
+    de los nuestros encima y menos de los suyos al lado). Se decide al último
+    momento porque solo depende de las posiciones del pulso y no afecta
+    adónde va nadie.
+  - Quien está libre recibe las casillas de ataque, cada una con su costo
+    (`casilla_de_pelea`: la llegada, más los rivales de más que la tienen
+    encima, menos las ventajas). El reparto evita que dos elijan la misma.
+  - El desenlace es el de hoy: termina cuando nadie está trabado ni a un paso.
+
+**Escoltar**, el caso que motivó todo, queda así: el protegido recibe como
+encargo ir a la salida, con la prioridad más alta entre los que se mueven. Cada escolta recibe las
+casillas junto al próximo paso del protegido, del lado del rival, y
+«devolver el golpe si me golpearon» como reacción.
 
 ### Cómo se elige la maniobra
 
-Cada maniobra del repertorio del plan responde «¿convengo ahora?»: o no, o sí
-con su urgencia, su valor y su motivo. Con esas respuestas, el plan:
+Cada maniobra del repertorio del plan responde `conviene`. Con esas
+respuestas, el plan:
 
-- **sigue con la vigente** mientras ella diga que sigue: no terminó, le queda
-  combustible y su condición vale;
+- **sigue con la vigente** mientras ella diga que sigue;
 - **la cambia** si terminó o si aparece una más urgente (por ejemplo, un caído
   en peligro interrumpe una carga);
 - **elige**, entre las que convienen, la más urgente y, a igual urgencia, la
   de más valor.
 
+La urgencia copia el orden en que hoy se prueban:
+
+1. Escoltar y AlCaido;
+2. PorElJefe;
+3. Perseguir;
+4. Pelear;
+5. Juntos;
+6. Cargar.
+
+Así, la misma situación da la misma maniobra y el mismo momento que hoy. La
+contradicción que hoy tiene Pelear (D4) se resuelve a favor del orden de la
+lista, que es lo que de hecho decide.
+
 Responder a la maniobra del rival (contracargar, cerrarse ante una carga) es
 un motivo más, no un caso aparte.
 
-Las consignas del jugador filtran o fuerzan el repertorio dentro del plan,
-en vez de que cada maniobra pregunte por ellas. Por ejemplo, Resistir deja
-solo cerrarse y pelear, y Cargar fuerza la carga.
+### Las consignas
 
-### Cómo se reparten lugares y pasos
+Las consignas del jugador son de tres clases. En vez de que cada maniobra
+pregunte por ellas, actúan sobre el plan:
 
-El reparto del bando corre una vez por pulso y atiende los encargos en orden
-de prioridad:
+| Consigna | La da | Qué hace hoy | Deja de regir | En la dirección nueva |
+|---|---|---|---|---|
+| Resistir | Descubiertos → Defenderse; Liberado → Defenderse | Combatiente en guardia (no explora ni va al objetivo); Juntos aunque sean más y aunque nadie cargue; prohíbe Cargar y PorElJefe | Al quebrarse el rival (`combate.rs:312`); 6 pulsos sin que nadie venga (`asaltar.rs`); al responder la inactividad | **Repertorio**: AlCaido, Pelear y Formar (sin pedir inferioridad); el resto, en guardia en el lugar. Se cumple igual que hoy |
+| Cargar | Inactividad → Cargar; Rodeados → Abrirse paso; al terminar de arrimarse | Carga con motivo Orden si alguien llega al contacto en 8 pulsos; prohíbe PorElJefe y Juntos | Al lanzarse la carga o al quedar en contacto sin cargar | **Repertorio forzado**: Cargar (Orden), con la urgencia de una orden. Mismo fin |
+| PorElJefe | Por el objetivo, en una misión de matar; Escabullirse con la alarma | PorElJefe con motivo Orden; los trabados se sueltan; prohíbe Juntos | Al lanzarse o al quedar en contacto | **Repertorio forzado**: PorElJefe (Orden). Mismo fin |
+| AlObjetivo | Por el objetivo, en un robo o un rescate | Asaltar sin repertorio de combate: van por lo suyo y pelean solo con quien queda pegado | Muere con el plan | **Repertorio**: solo IrAlObjetivo (golpear en contacto es una reacción del encargo) |
+| Escabullirse | En posición → Escabullirse | Emboscar usa el acecho; con la alarma pasa a Asaltar con PorElJefe | Muere con el plan | **Repertorio**: solo Acecho. El cambio con la alarma sigue en el plan |
+| Arrimarse | En posición → Cargar; Sin paso oculto → Cargar | La línea se arrima sin ser vista y, al llegar, pasa a Asaltar con Cargar | Muere con el plan | **Repertorio**: solo Arrimarse. El cambio sigue en el plan |
+| AbrirsePaso | Liberado → Defenderse; Rodeados → Abrirse paso | Asaltar no pasa a Salir mientras alguien les cierre el camino | Muere con el plan | **Condición de cambio de plan**, como hoy; no toca el repertorio |
+| ALaCarrera | Sin paso oculto → Seguir saliendo | El plan deja de ser sigiloso | Muere con el plan | **Forma de moverse**: el reparto usa rutas físicas en vez de sigilosas |
 
-1. **La casilla.**
-   - Cada encargo trae sus casillas aceptables, con preferencia:
-     - la línea: su lugar;
-     - la carga: las casillas de ataque junto a su blanco;
-     - la escolta: las casillas junto al próximo paso del protegido, del lado
-       del rival;
-     - explorar: la frontera.
-   - A cada uno se le asigna la de menor costo (llegada más preferencia), sin
-     repetir columna. Para decidir si una columna está ocupada, el reparto usa
-     la misma función que las reglas, incluido el caso de la escalera.
-   - La casilla asignada el pulso anterior se conserva si sigue siendo
-     aceptable y si la mejor no la supera por más de un margen.
-2. **Los pasos.**
-   - Cada uno planifica sus próximos pulsos, en una ventana corta de unos 4,
-     en el espacio y el tiempo. Evita las casillas y los cruces que ya
-     reservaron los de más prioridad.
-   - Quien llegó reserva su casilla. Si su paso está tomado, espera o rodea.
-   - Es la búsqueda cooperativa con ventana (WHCA*, D. Silver, 2005), común
-     en los juegos de estrategia.
-   - Como guía, usa la distancia desde la meta, que se calcula una vez por
-     meta sobre el grafo del bando de la pizarra:
-     - varias fichas con la misma meta (la salida) comparten el cálculo;
-     - como las metas cambian menos que las posiciones, el cálculo se reusa
-       de un pulso a otro.
-3. **El efecto.** La escolta no se cruza, la línea no se pisa y nadie se para
-   en la ruta de otro. La carga llega pareja, porque acompasarla pasa a ser
-   reservar la espera.
+### Las decisiones del jugador
 
-Los guardias que siguen su rutina entran al reparto de su bando, con su
-próximo paso como meta. Hacerse a un lado ante el otro bando (`abrir_paso`)
-sigue como hoy.
+Son decisiones de juego visibles y no cambian. Las ofrecen los mismos planes,
+con las mismas opciones y los mismos efectos (`planes/oportunidades.rs`). Si
+el jugador no puede decidir (su personaje está caído), se toma la opción que
+deja seguir al plan (`Oportunidad::por_defecto`).
+
+| Situación | La ofrece | Opciones | Efecto |
+|---|---|---|---|
+| Descubiertos | Infiltrarse y Emboscar, con la alarma | Defenderse, Por el objetivo, Retirarse | Asaltar con Resistir; Asaltar con PorElJefe o AlObjetivo; Retirada |
+| En posición | Emboscar, en el mirador | Escabullirse, Cargar | Emboscar con Escabullirse; Emboscar con Arrimarse |
+| Sin paso oculto | Infiltrarse y Emboscar (y Salir en silencio, con sus propias opciones) | Cargar, Por el objetivo, Retirarse (al salir: Seguir saliendo, Esperar) | Arrimarse; Asaltar con PorElJefe o AlObjetivo; Retirada (A la carrera; esperar otra vuelta) |
+| Liberado | Salir, con la alarma | Defenderse, Seguir saliendo | Asaltar con Resistir y AbrirsePaso; seguir |
+| Rodeados | Salir | Abrirse paso, Seguir saliendo | Asaltar con AbrirsePaso y Cargar; seguir |
+| Inactividad | Asaltar | Cargar, Retirarse, Esperar (una sola vez) | Cargar; Retirada; nuevo plazo |
+| Sin avance | Cualquiera (bloqueo general) | Reintentar, Retirarse | Reabrir; Retirada |
+| Evacuación incompleta | Cualquiera, al salir | Auxiliar (si alguien llega), Abandonar | Volver por los caídos; irse |
+
+### El reparto
+
+**Prioridad.** El reparto atiende a los actores por clase, de mayor a menor
+prioridad:
+
+1. **Quietos a propósito.** Quien su encargo deja en el lugar: el trabado, la
+   línea ya formada o quien espera. No se planifican: su casilla queda
+   reservada para todos los pulsos de la ventana.
+2. **Lo que hay que sacar.** El protegido (el rescatado o quien lleva el
+   botín) y quien lleva a un caído.
+3. **Quien acomete:** la carga, el asalto al jefe, la persecución.
+4. **La línea que se forma y los que cubren.**
+5. **La escolta.**
+6. **Quien va a buscar algo:** explorar, ir al objetivo, ir al mirador,
+   avisar.
+7. **La rutina.**
+
+Dentro de una clase va primero quien tiene menos casillas aceptables, y
+después se desempata por identidad. Es una propuesta de partida: se ajusta
+jugando.
+
+**La casilla.**
+
+- Cada encargo trae sus casillas aceptables, con preferencia. Por ejemplo:
+  - la línea: su lugar;
+  - la carga: las casillas de ataque junto a su blanco;
+  - la escolta: las casillas junto al próximo paso del protegido, del lado del
+    rival;
+  - explorar: la frontera.
+- A cada uno se le asigna la de menor costo (la llegada, que ya da la
+  pizarra, más la preferencia), sin repetir lugar.
+- Para saber si un lugar está ocupado, el reparto usa la misma función que
+  las reglas. Hoy las reglas comparan la posición completa, nivel incluido.
+  Si el caso de la escalera muestra que una ficha también tapa la misma
+  columna en otro nivel, la función cambia para los dos. Se confirma en 6.1,
+  con la z en el registro.
+- La casilla del pulso anterior se conserva si sigue siendo aceptable y si la
+  mejor no la supera por más de un margen. El margen sale de los datos de 6.1.
+
+**Los pasos.**
+
+- Cada uno reserva sus próximos `V` pasos en el espacio y el tiempo. Evita
+  las casillas y los cruces que ya reservaron los de más prioridad.
+- **Se empieza con `V = 1`**, que es la alternativa sencilla de la propuesta
+  1: destinos distintos, no meterse en el próximo paso de alguien de más
+  prioridad y no cruzarse con un compañero.
+- `V` sube solo si después de 6.4b los detectores muestran trabas que un paso
+  no resuelve: colas en un pasillo o grupos que se cruzan de frente. Con `V`
+  mayor, es la búsqueda cooperativa con ventana (WHCA*, D. Silver, 2005).
+  Como guía usa la distancia desde la meta, calculada sobre el grafo del
+  bando de la pizarra.
+
+**Sin casilla o sin camino.** Nunca se resuelve en silencio:
+
+- si ninguna casilla aceptable está libre, el actor recibe la libre más
+  cercana desde la que se llega a una aceptable, y su encargo queda «en
+  espera»;
+- si no hay camino, se queda en el lugar y su encargo queda «sin ruta».
+
+En los dos casos la maniobra y el plan lo saben y lo usan: lo cuentan como
+falta de avance, y de ahí salen el cambio de maniobra o la decisión que se le
+ofrece al jugador. Es lo contrario de hoy, donde el que no puede moverse lo
+descubre recién en las reglas.
+
+**Costo.**
+
+- Los de la rutina (en el palacio, la mayoría de las fichas) solo reservan su
+  próximo paso: es un costo fijo por ficha.
+- Los que se planifican son los del grupo (unos 6) y los defensores en
+  combate.
+- La guía desde la meta es un cálculo acotado por meta distinta.
+  - En una carga o una persecución la meta se mueve en cada pulso, así que
+    ahí cuesta como hoy, donde cada actor que se mueve recalcula sus rutas
+    en cada pulso.
+  - Con metas quietas (la salida, la línea, la frontera) se reusa entre
+    pulsos y entre fichas.
+- Presupuesto del reparto: **2 ms de media o menos** en los escenarios
+  pesados, medido con su propia marca de perfil, `reparto`. El pulso entero,
+  como se dice en Verificación.
 
 ### Capacidades que se conservan
 
@@ -247,6 +430,21 @@ las pruebas no se tocan; solo se adapta cómo se arman o qué nombre leen.
 | Rondas, puestos, distracciones, ruidos, sueño; avisar a quien no oye; defender juntos cuando todos saben | Vigilar, Defender | Planes Vigilar y Defender; maniobras Rutina y Avisar. La rutina y la percepción siguen en `vigilancia.rs` | Las pruebas de `vigilancia.rs` y las de gente y guardias de `generacion/pruebas.rs` |
 | Temple, quiebre, dispersión, lectura del rival, ofertas al jugador y consignas | `temple.rs`, `lectura.rs`, `planes/` | Se conservan; pasan a la estructura del bando y de los planes | `temple_*` (4), `combate_ciclo_*` (2), las de las oportunidades |
 
+### Los momentos que ve el jugador
+
+Las pausas con texto salen de los sucesos de la dirección: el inicio de una
+maniobra con su motivo, la acometida, la alerta, el desenlace, la duda y el
+quiebre. Como el vocabulario se conserva (regla 9), ninguno desaparece y
+ninguno nuevo aparece solo: un momento nuevo necesita su texto en la app.
+
+Lo que sí puede cambiar es cuántas veces aparecen:
+
+- habrá menos inicios repetidos de la misma maniobra;
+- habrá menos desenlaces por trabarse entre compañeros («la carga pierde el
+  empuje», «queda solo», «llegan tarde»).
+
+Se cuentan en el banco (6.1) para verlo en números.
+
 ### Qué no cambia
 
 - Las capas 1 a 5: mundo, reglas, contexto, mentes y pizarra.
@@ -255,11 +453,7 @@ las pruebas no se tocan; solo se adapta cómo se arman o qué nombre leen.
 - La vigilancia de los guardias (rutina, conos, ruido y alarma) y las rutas
   sigilosas.
 - La app, salvo adaptar algunas lecturas.
-- El determinismo.
-
-El evaluador táctico (`postura.rs`: llegadas, casillas de ataque, formación,
-intercambio) se conserva como herramienta de las maniobras y se mueve con
-ellas.
+- El determinismo y la transacción de `avanzar`.
 
 ### Cómo queda el código
 
@@ -268,7 +462,8 @@ encuentros/direccion/
   mod.rs         Direccion (el estado), la fase «decidir» del pulso, aplicar
   vista.rs       VistaBando: lo que la dirección puede leer
   bando.rs       alerta, temple, lectura y notas del bando
-  planes/        un archivo por plan: repertorio, cambios de plan y ofertas
+  planes/        un archivo por plan: repertorio, consignas, cambios de plan
+                 y ofertas
   maniobras/     un archivo por maniobra: explorar, ir_al_objetivo, evacuar,
                  escoltar, mirador, acecho, arrimarse, rutina, avisar,
                  formar, cargar, perseguir, al_caido, por_el_jefe, pelear,
@@ -276,8 +471,8 @@ encuentros/direccion/
   evaluador/     el evaluador táctico y la formación (hoy en postura/)
   reparto.rs     casillas, compromiso y reservas
   ejecucion.rs   del encargo al intento
-  registro.rs    historial, traza y lo que lee la app (etapa de la carga,
-                 intención de ataque)
+  registro.rs    historial acotado, traza y lo que lee la app (etapa de la
+                 carga, intención de ataque)
 ```
 
 El estado se guarda por bando. Eso deja preparada la estructura para varias
@@ -287,7 +482,7 @@ facciones, aunque esta etapa no las implementa.
 
 ### Incluido
 
-- El diagnóstico medido de las trabas (6.1).
+- El diagnóstico medido de las trabas, los momentos y el rendimiento (6.1).
 - La dirección nueva completa, que reemplaza a la actual (6.2 a 6.4).
 - Los pendientes de los planes que el diagnóstico confirme y que la
   dirección nueva no resuelva por sí sola (6.5): salidas del fuerte,
@@ -307,116 +502,215 @@ facciones, aunque esta etapa no las implementa.
 ## Precondiciones
 
 - Etapa 5 cerrada (plan 089 completado, `0dbb1f5`).
-- Visto bueno de este documento. Con él, los pasos se implementan sin otra
-  consulta, salvo que aparezca una decisión de juego o algo que contradiga lo
-  escrito acá.
+- Visto bueno de este documento.
+- **Puerta antes de 6.3:** con los datos de 6.1 se anotan en este plan el
+  margen del compromiso, los umbrales de los detectores y las tolerancias.
+  Se le muestran al usuario, y se sigue con su visto bueno.
 
 ## Pasos
 
+### 6.0 Documentos
+
+1. [ ] Con el visto bueno, antes de cualquier código: la tabla de etapas del
+       diseño (sección 11) y del contrato 16 (sección 9) pasan a decir que la
+       etapa 6 es la dirección y la 7 la limpieza.
+
 ### 6.1 Diagnóstico (sin cambios de IA)
 
-1. [ ] El registro de combate anota el nivel (z) de cada ficha.
-2. [ ] Detectores en el banco, por partida:
-       - idas y vueltas: una ficha vuelve a la casilla de dos pulsos antes,
-         tres o más veces seguidas;
-       - movimiento frustrado: el intento es moverse y no se mueve, tres o
-         más pulsos seguidos;
-       - plan estancado: un plan sin avance más allá de su plazo, que no
-         decide ni ofrece nada;
-       - partidas bloqueadas (ya se cuentan).
-3. [ ] Línea base: cuántas trabas de cada tipo hay y en qué escenarios, con
-       un ejemplo de cada una (semilla y pulso), anotados en este plan.
+2. [ ] El registro de combate anota el nivel (z) de cada ficha.
+3. [ ] Detectores en el banco, por partida. Solo cuentan los actores de un
+       plan del grupo o en combate; la rutina de los guardias no cuenta.
+       - **Idas y vueltas:** la ficha vuelve a la casilla de dos pulsos
+         antes (z incluida) varias veces seguidas.
+       - **Tapado:** el intento es moverse y no se mueve porque la casilla
+         está ocupada. Se separa «por un compañero» de «por un rival». No
+         cuenta el que frenó un golpe o una reacción, ni el que esperaba a
+         propósito (su intento es esperar).
+       - **Plan estancado:** sin avance más allá de su plazo, y no decide ni
+         ofrece nada.
+       - **Partidas bloqueadas** (ya se cuentan).
+4. [ ] Conteo de momentos por tipo: inicios por maniobra y motivo,
+       acometidas, desenlaces y decisiones ofrecidas.
+5. [ ] Línea base, anotada en este plan:
+       - la distribución de cada detector (cuántas rachas de 1, 2, 3… pulsos),
+         con un ejemplo de cada traba (semilla y pulso);
+       - el conteo de momentos;
+       - `medicion_pulsos` por escenario.
+6. [ ] Puerta: umbrales, margen y tolerancias a partir de la distribución
+       (ver Precondiciones).
 
-### 6.2 La estructura nueva, sin cambiar decisiones (huellas idénticas)
+### 6.2 La estructura nueva, sin cambiar decisiones
 
-4. [ ] Módulo `direccion/`. El estado de la dirección pasa de `Encuentro` a
-       `Direccion`, y los archivos se mueven sin cambiar su lógica.
-5. [ ] La vista de solo lectura: las decisiones dejan de modificar el estado
-       y devuelven lo que antes escribían (traza, mirador, consignas).
-6. [ ] Huellas idénticas a la referencia del cierre de la etapa 5.
+Cada sub-paso termina con huellas idénticas a la referencia del cierre de la
+etapa 5, con `medicion_pulsos` y con un commit.
+
+7. [ ] 6.2a: los archivos se mueven a `direccion/` sin cambiar firmas ni
+       lógica.
+8. [ ] 6.2b: el estado se agrupa en `Direccion`, campo de `Encuentro`, según
+       la tabla de «Dónde vive el estado».
+9. [ ] 6.2c: la vista de solo lectura. Las decisiones dejan de modificar el
+       estado y devuelven lo que antes escribían (traza, mirador, consignas).
 
 ### 6.3 Maniobras y planes
 
-7. [ ] La forma común de las maniobras (conviene, encarga, fase, desenlace).
-       Cada comportamiento de hoy, de combate o genérico, pasa a su archivo.
-8. [ ] Elección uniforme de la maniobra en el plan. Las consignas pasan a ser
-       filtros del repertorio. Se retiran `decidir_combate` y la lista en
-       orden.
-9. [ ] Pruebas de capacidad y banco. La conducta puede cambiar poco; cada
-       diferencia se mira y se anota.
+10. [ ] La forma común de las maniobras. Cada comportamiento de hoy, de
+        combate o genérico, pasa a su archivo. Por ahora siguen produciendo
+        papeles para la ejecución de hoy.
+11. [ ] La elección uniforme en el plan, con la urgencia en el orden de hoy, y
+        las consignas según su tabla. Se retiran `decidir_combate` y la lista
+        en orden.
+12. [ ] Las maniobras terminadas y el historial salen del estado que se copia
+        (regla 6).
+13. [ ] Pruebas de capacidad, banco y conteo de momentos, contra las
+        tolerancias.
 
-### 6.4 Encargos, reparto y ejecución
+### 6.4 Encargos, reparto y ejecución, por partes
 
-10. [ ] Los papeles pasan a encargos. El papel queda como nombre, para la app
-        y los registros.
-11. [ ] El reparto del bando: casillas sin repetir columna, compromiso con
-        margen y reservas de pasos en el tiempo.
-12. [ ] La ejecución única. Se retiran `elegir_con`, `proponer_combate`,
-        `planificar_movimientos`, `reacomodar_juntos`, `conducir_carga`,
-        `acompasar_carga`, `escoltar` y las búsquedas de ruta por actor.
-13. [ ] Detectores en cero (o cada caso explicado), pruebas de capacidad y
-        presupuesto de rendimiento.
+Cada bando usa una maniobra por plan y por pulso. Por eso se puede pasar de
+una maniobra por vez: si la maniobra vigente del bando ya pasó, todo el bando
+usa encargos y reparto; si no, sigue por el camino viejo. Si en un pulso
+conviven las dos en un bando, los del camino viejo entran al reparto como
+quietos.
+
+14. [ ] 6.4a: los encargos, el reparto (`V = 1`) y la ejecución única, con
+        Escoltar y Evacuar (el caso de Rima). Detectores y pruebas.
+15. [ ] 6.4b: las de combate (Formar, Cargar, Perseguir, PorElJefe, AlCaido,
+        Pelear y Combatir). Se retiran `planificar_movimientos`,
+        `reacomodar_juntos`, `conducir_carga` y `acompasar_carga`. Con los
+        detectores se decide si `V` sube.
+16. [ ] 6.4c: las del grupo fuera de combate (Explorar, IrAlObjetivo, Mirador,
+        Acecho y Arrimarse).
+17. [ ] 6.4d: las de los defensores (Rutina, Avisar y Huida). Se retiran
+        `elegir_con`, `proponer_combate`, `escoltar` y las búsquedas de ruta
+        por actor.
+
+Cada parte cierra con detectores, pruebas de capacidad, banco, rendimiento y
+un commit.
 
 ### 6.5 Pendientes de los planes
 
-14. [ ] Por cada traba confirmada en 6.1 que siga después de 6.4: la causa,
+18. [ ] Por cada traba confirmada en 6.1 que siga después de 6.4: la causa,
         el arreglo en la estructura nueva y el banco.
 
 ### 6.6 El lugar como fortaleza (condicional)
 
-15. [ ] Solo si el banco o la prueba jugable lo piden: la maniobra Formar
-        elige dónde cerrarse usando el frente de la amenaza (las puntas de las
-        vías, ya calculadas) y los pasos angostos del contexto.
+19. [ ] Solo si el banco o la prueba jugable lo piden: la maniobra Formar
+        elige dónde cerrarse usando las puntas de la amenaza
+        (`MapaPeligro::frente()`, en la pizarra) y los pasos angostos del
+        contexto.
 
 ### 6.7 Cierre
 
-16. [ ] Se borra el código viejo que quedó sin uso.
-17. [ ] Banco con la referencia regrabada, presupuesto 5 y binarios de
-        release y debug.
-18. [ ] Prueba jugable del usuario.
-19. [ ] Documentos: una sección nueva del diseño sobre la dirección, la
-        capa 6 en el contrato 16, la tabla de etapas (la 6 pasa a ser la
-        dirección y la 7 la limpieza) y un aviso en el contrato 13.
-
-Se commitea al cerrar cada paso.
+20. [ ] Se borra el código viejo que quedó sin uso.
+21. [ ] Banco con la referencia regrabada y binarios de release y debug.
+22. [ ] Prueba jugable del usuario.
+23. [ ] Documentos: una sección nueva del diseño sobre la dirección, la
+        capa 6 en el contrato 16 y un aviso en el contrato 13.
 
 ## Verificación
 
-- [ ] 6.2: huellas idénticas.
-- [ ] Todas las pruebas de la tabla de capacidades pasan, con sus
-      expectativas sin cambiar. De las que hoy fallan, la de la escolta tiene
-      que pasar; las otras tres (`recorrer_todos_los_medios_sin_desfase`,
+Las tolerancias siguen el espíritu de la etapa 5 (plan 089, «Cómo se
+compara»), sin juzgar el balance.
+
+- [ ] **6.2:** huellas idénticas en cada sub-paso.
+- [ ] **Capacidades:** pasan todas las pruebas de la tabla, con sus
+      expectativas sin cambiar. De las cuatro que hoy fallan, la de la escolta
+      tiene que pasar. Las otras tres (`recorrer_todos_los_medios_sin_desfase`,
       `ciclo2_comandos_locales…` y `diagonales_sin_cortar_esquinas…`) se
-      revisan.
-- [ ] Detectores: idas y vueltas en cero; los movimientos frustrados de más
-      de 3 pulsos, explicados uno por uno; partidas bloqueadas, no más que en
-      la referencia.
-- [ ] `medicion_pulsos` dentro del presupuesto 5: 10 ms de media y 25 ms de
-      máximo, o menos.
-- [ ] Prueba jugable: el rescate de Rima (la escalera), una carga, resistir
+      revisan: si no tienen que ver con la dirección, quedan como están.
+- [ ] **Trabas**, al cerrar 6.4:
+      - idas y vueltas: cero;
+      - tapado por un compañero durante más pulsos que el umbral: cero;
+      - tapado por un rival y planes estancados: no más que en la línea base.
+- [ ] **Banco**, en cada paso desde 6.3, por caso, con 20 semillas:
+      - pulsos sin progreso y partidas bloqueadas: como mucho 2 semillas
+        peores que la referencia;
+      - pulsos hasta el objetivo: la mediana empeora como mucho un 10 %;
+      - desenlaces: se informan, no se juzgan. Se marca para revisar con el
+        usuario el caso que pase a tener siempre el mismo desenlace.
+- [ ] **Rendimiento**, en cada sub-paso:
+      - la media de cada escenario empeora como mucho un 10 % respecto de la
+        línea base de 6.1;
+      - nunca más de 10 ms de media ni de 25 ms de máximo;
+      - el reparto, 2 ms de media o menos.
+- [ ] **Momentos:** el conteo se informa en cada paso, sin tolerancia: sirve
+      para ver qué cambió.
+- [ ] **Prueba jugable:** el rescate de Rima (la escalera), una carga, resistir
       en un paso angosto, ir por el jefe y una infiltración.
 - [ ] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
 
 ## Riesgos y decisiones operativas
 
-- **El tamaño** (unas 7.300 líneas). Cada paso deja el juego andando, se
-  commitea por sub-paso y el código viejo se borra al final de cada paso.
+- **El tamaño** (unas 7.300 líneas). Se mitiga con:
+  - sub-pasos que dejan el juego andando, cada uno con su commit;
+  - el paso de una maniobra por vez en 6.4;
+  - el código viejo, que se borra al final de cada parte.
 - **Pruebas que miran detalles internos.** Hay unas 130 referencias a papeles
   y comportamientos en las pruebas de `combate.rs`. Se conserva el vocabulario
   para que el cambio en las pruebas sea mínimo.
+- **Sostener la elección puede volver lenta la reacción** (riesgo de la
+  propuesta 1).
+  - Una maniobra más urgente interrumpe siempre a la vigente.
+  - Una casilla que deja de ser aceptable se cambia en el mismo pulso.
+  - El margen solo frena los cambios por mejoras chicas.
+  - El banco lo mide con los pulsos hasta el objetivo y sin progreso.
 - **Conductas que cambian sin querer.** Se controlan con las pruebas de
-  capacidad, el banco en cada paso y la prueba jugable.
-- **Rendimiento.**
-  - Las reservas cubren pocas fichas durante pocos pulsos.
-  - Los mapas desde la meta se reusan entre fichas y entre pulsos.
-  - Se mide en cada paso.
-- **Decisiones de juego que aparezcan** (por ejemplo, quién tiene prioridad de
-  paso en una escalera): se le consultan al usuario.
+  capacidad, el banco en cada paso, el conteo de momentos y la prueba
+  jugable.
+- **Rendimiento.** Hay presupuesto por sub-paso (ver Verificación) y una marca
+  de perfil propia para el reparto.
+- **Decisiones de juego que aparezcan** (por ejemplo, cambiar la tabla de
+  prioridades del reparto o las decisiones del jugador): se le consultan al
+  usuario.
 
 Esta sección no puede crear reglas de juego ni decisiones técnicas. Si durante
 la ejecución aparece una, se actualiza y aprueba primero su documento canónico;
 el plan solo registra el enlace y el efecto sobre el trabajo.
+
+## Revisión externa (2026-12-17)
+
+El usuario hizo revisar la propuesta 2 por otra IA. De sus observaciones:
+
+**Se tomaron:**
+
+- Faltaba decir dónde vive el estado y cómo se copia en cada avance: ahora
+  está en «Dónde vive el estado».
+- Faltaban la tabla de prioridades del reparto, qué pasa sin casilla y el
+  costo.
+- La ventana de reservas no tiene que fijarse de antemano: se empieza con
+  `V = 1` (la alternativa sencilla) y sube solo con datos.
+- Rutina, Explorar y Pelear no encajaban en la forma común: ahora la forma
+  tiene partes opcionales y se muestra cómo queda cada uno.
+- Faltaban las tablas de consignas y de decisiones del jugador.
+- Los detectores necesitaban excluir los frenos por golpes y tener umbrales
+  salidos de los datos.
+- Faltaban tolerancias numéricas y presupuesto por sub-paso.
+- El paso 6.2 tenía que partirse en tres.
+- El reparto tenía que entrar de a una maniobra, empezando por la escolta (la
+  prudencia de la propuesta 1).
+- Faltaba aclarar dónde se calculan y guardan los productos de la etapa 5.
+- Lo terminado y el historial se copian en cada avance.
+- Había que corregir la referencia al contrato, que es la sección 3 y no la
+  6.1.
+- Había que dejar auditable el conteo de líneas.
+- La tabla de etapas se actualiza al empezar, no al cerrar.
+
+**Con matices:**
+
+- **El estado.** No hace falta reescribir `resolver`: `Direccion` es un campo
+  de `Encuentro` y se copia con él.
+- **Las puntas de la amenaza.** Las da `MapaPeligro::frente()`, de la pizarra,
+  no el evaluador que se mueve.
+- **Los falsos positivos.** El defensor que espera a propósito no cuenta como
+  tapado, porque su intento es esperar. Los falsos positivos reales son los
+  frenos por golpes y reacciones, que se excluyen.
+- **El costo del reparto.** No replanifican todas las fichas: los de la
+  rutina solo reservan su próximo paso.
+- **La aprobación.** En vez de aprobar solo 6.1 y 6.2, se aprueba el plan
+  entero con una puerta antes de 6.3. Lo que no depende de datos (tablas,
+  prioridades, forma de las maniobras) ya está escrito acá; lo que depende de
+  datos (margen, umbrales, tolerancias) se fija en esa puerta.
 
 ## Etapa 7: la limpieza (plan aparte, después)
 
@@ -446,7 +740,9 @@ las huellas.
 Se descartó porque proponía arreglar la estructura actual (generalizar
 `repartir_casillas` dentro de ella) en vez de reemplazarla. El usuario aclaró
 que lo que se conserva son los resultados, no los algoritmos, y que la
-coordinación del grupo tiene que salir del plan.
+coordinación del grupo tiene que salir del plan. Dos de sus ideas se
+recuperaron en la propuesta 2: el reparto sencillo, como punto de partida
+(`V = 1`), y el paso gradual, empezando por la escolta.
 
 ### Resultado buscado
 
