@@ -3,7 +3,6 @@
 //! El plan elige el comportamiento y asigna un papel a cada participante; este
 //! módulo traduce el papel en la acción del pulso. Las reglas físicas siguen en
 //! el resolutor.
-use super::combate::Mapas;
 use super::*;
 
 /// Comportamientos que un plan puede elegir.
@@ -220,115 +219,10 @@ impl Encuentro {
         })
     }
 
+    /// Lo que la ficha `i` haría en el pulso (para las pruebas).
     #[cfg(test)]
     pub(in crate::encuentros) fn intento_de(&self, i: usize) -> Intento {
-        self.elegir_con(i, &Mapas::nuevo(self))
-    }
-    pub(in crate::encuentros) fn elegir_con(&self, i: usize, mapas: &Mapas) -> Intento {
-        let _perfil = crate::perfil::medir("fase elegir_con");
-        let f = &self.fichas[i];
-        if !f.puede_actuar() {
-            return Intento::Esperar;
-        }
-        let Some((plan, papel)) = self.papel_de(i) else {
-            return Intento::Esperar;
-        };
-        if let Some((plan_puerta, puerta, estado)) = self.interacciones_puerta.get(&f.id)
-            && self.direccion(f.id).is_some_and(|d| d.plan == *plan_puerta)
-        {
-            return match estado {
-                EstadoPuerta::Abierta => Intento::Abrir(*puerta),
-                EstadoPuerta::Cerrada => Intento::Cerrar(*puerta),
-            };
-        }
-        if papel == Papel::Vigia {
-            return self.intento_vigia(i).unwrap_or(Intento::Esperar);
-        }
-        let siguiente = |meta, adyacente| {
-            self.ruta_hacia(i, |p| {
-                !self
-                    .fichas
-                    .iter()
-                    .any(|otra| otra.puede_actuar() && otra.posicion == p)
-                    && if adyacente {
-                        self.contacto(p, meta)
-                    } else {
-                        p == meta
-                    }
-            })
-            .map(|(_, _, primero)| primero)
-        };
-        // Cargar a alguien solo tiene sentido en un papel que lo lleva.
-        if self.cargando(f.id) && !matches!(papel, Papel::Portador(_) | Papel::Evacuado) {
-            return Intento::Soltar;
-        }
-        let tipo = self
-            .direccion(f.id)
-            .filter(|d| d.plan == plan)
-            .and_then(|d| self.comportamiento(d.id))
-            .map(|b| b.tipo);
-        if tipo == Some(TipoComportamiento::Escoltar) {
-            return match papel {
-                Papel::Escolta { devolver } => self.escoltar(i, devolver, &siguiente, mapas),
-                // El rescatado y quien lo carga van a la salida.
-                _ => self.comportamiento_evacuar(i, &siguiente),
-            };
-        }
-        if tipo.is_some_and(|t| t.es_combate() || t == TipoComportamiento::Huir) {
-            return self.proponer_combate(i, papel, &siguiente, mapas);
-        }
-        let proposito = self
-            .direccion
-            .planes
-            .iter()
-            .find(|p| p.id == plan)
-            .map(|p| p.proposito);
-        match papel {
-            Papel::Evacuado | Papel::Portador(_) if f.aliado => {
-                self.comportamiento_evacuar(i, &siguiente)
-            }
-            Papel::Espera => Intento::Esperar,
-            Papel::Avisar(c) => self
-                .ficha(c)
-                .and_then(|c| siguiente(c.posicion, true))
-                .map(Intento::Mover)
-                .unwrap_or(Intento::Esperar),
-            Papel::Apostado(q) if f.posicion == q => Intento::Esperar,
-            Papel::Apostado(q) => siguiente(q, false)
-                .map(Intento::Mover)
-                .unwrap_or(Intento::Esperar),
-            Papel::Acecho { blanco, casilla } => {
-                let a_mano = self.fichas.iter().position(|b| {
-                    b.id == blanco && b.pelea() && self.contacto(f.posicion, b.posicion)
-                });
-                match a_mano {
-                    Some(j) => Intento::Atacar(j),
-                    None => siguiente(casilla, false)
-                        .map(Intento::Mover)
-                        .unwrap_or(Intento::Esperar),
-                }
-            }
-            Papel::Recuperador => self.comportamiento_recuperar(i, &siguiente),
-            Papel::Explorador => {
-                if let Some(intento) = self.comportamiento_explorar(i, &siguiente) {
-                    intento
-                } else if matches!(
-                    proposito,
-                    Some(PropositoPlan::Rescatar | PropositoPlan::Recuperar)
-                ) && f.aliado
-                {
-                    self.comportamiento_recuperar(i, &siguiente)
-                } else {
-                    self.comportamiento_combatir(i, &siguiente)
-                }
-            }
-            Papel::Linea(_)
-            | Papel::Carga { .. }
-            | Papel::Cubridor(_)
-            | Papel::Asalto { .. }
-            | Papel::Huida => self.proponer_combate(i, papel, &siguiente, mapas),
-            _ => self.comportamiento_combatir(i, &siguiente),
-        }
+        self.clone().decidir_intentos()[i]
     }
     /// Si la ficha lleva a alguien a cuestas.
     pub(in crate::encuentros) fn cargando(&self, id: IdFicha) -> bool {
@@ -345,58 +239,6 @@ impl Encuentro {
             (e.aliado != f.aliado && e.pelea() && self.contacto(f.posicion, e.posicion))
                 .then_some(Intento::Atacar(j))
         })
-    }
-    pub(in crate::encuentros) fn comportamiento_evacuar(
-        &self,
-        i: usize,
-        siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
-    ) -> Intento {
-        let f = &self.fichas[i];
-
-        if !self.fichas.iter().any(|p| p.transportado_por == Some(f.id))
-            && let Some((j, herido)) = self
-                .fichas
-                .iter()
-                .enumerate()
-                .filter(|(_, p)| {
-                    p.aliado
-                        && !p.cautivo
-                        && p.golpes == 2
-                        && !p.salio
-                        && p.transportado_por.is_none()
-                        && self
-                            .direccion(f.id)
-                            .is_none_or(|d| matches!(d.papel, Papel::Portador(id) if id == p.id))
-                })
-                .min_by_key(|(_, p)| distancia(f.posicion, p.posicion))
-        {
-            if self.contacto(f.posicion, herido.posicion) {
-                return Intento::Recoger(j);
-            }
-            if let Some(p) = siguiente(herido.posicion, true) {
-                return Intento::Mover(p);
-            }
-        }
-        if f.posicion == self.entrada {
-            return Intento::Salir;
-        }
-        if let Some(p) = siguiente(self.entrada, false) {
-            return Intento::Mover(p);
-        }
-        self.atacar_en_contacto(i).unwrap_or(Intento::Esperar)
-    }
-    fn comportamiento_explorar(
-        &self,
-        i: usize,
-        siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
-    ) -> Option<Intento> {
-        let f = &self.fichas[i];
-        if self.objetivo_conocido() || !f.aliado {
-            return None;
-        }
-        self.frontera_exploracion(i)
-            .and_then(|p| siguiente(p, false))
-            .map(Intento::Mover)
     }
     pub(in crate::encuentros) fn frontera_exploracion(&self, i: usize) -> Option<Posicion> {
         let f = &self.fichas[i];
@@ -465,50 +307,6 @@ impl Encuentro {
                     .map(move |p| (c.id, p))
             })
             .collect()
-    }
-    fn comportamiento_recuperar(
-        &self,
-        i: usize,
-        siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
-    ) -> Intento {
-        let f = &self.fichas[i];
-        let posicion = match (&self.botin, self.indice_objetivo()) {
-            (Some(b), _) => b.posicion,
-            (None, Some(j)) => self.fichas[j].posicion,
-            (None, None) => return Intento::Esperar,
-        };
-        if self.contacto(f.posicion, posicion) {
-            return if self.botin.is_some() {
-                Intento::TomarObjeto
-            } else {
-                Intento::Liberar
-            };
-        }
-        if let Some(golpe) = self.atacar_en_contacto(i) {
-            return golpe;
-        }
-        siguiente(posicion, true)
-            .map(Intento::Mover)
-            .unwrap_or(Intento::Esperar)
-    }
-    pub(in crate::encuentros) fn comportamiento_combatir(
-        &self,
-        i: usize,
-        siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
-    ) -> Intento {
-        let f = &self.fichas[i];
-        // Sin nadie a la vista, el grupo busca lo que todavía no conoce.
-        let Some(j) = self.blanco_de_combate(i) else {
-            return self
-                .comportamiento_explorar(i, siguiente)
-                .unwrap_or(Intento::Esperar);
-        };
-        if self.contacto(f.posicion, self.fichas[j].posicion) {
-            return Intento::Atacar(j);
-        }
-        siguiente(self.fichas[j].posicion, true)
-            .map(Intento::Mover)
-            .unwrap_or(Intento::Esperar)
     }
     /// El rival más cercano a la vista con quien combatir (o el objetivo de
     /// una misión de matar, aunque no pelee).

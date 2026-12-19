@@ -6,24 +6,14 @@ use super::*;
 pub(super) type ResultadoGolpes = (BTreeSet<usize>, BTreeSet<usize>, BTreeSet<Posicion>);
 
 impl Encuentro {
-    /// La decisión del pulso: los que van por encargos los recibe del
-    /// reparto; el resto, por el camino viejo (PLAN-2026-090, 6.4), que
-    /// decide primero para que el reparto respete sus pasos. Guarda lo
-    /// asignado (la ruta de cada uno y cómo quedó su encargo).
+    /// La decisión del pulso: cada uno recibe su intento del reparto de su
+    /// bando (PLAN-2026-090, 6.4). Guarda lo asignado (la ruta de cada uno y
+    /// cómo quedó su encargo).
     pub(super) fn decidir_intentos(&mut self) -> Vec<Intento> {
         let mapas = combate::Mapas::nuevo(self);
-        let propios = self.en_reparto();
-        let viejos: Vec<Option<Intento>> = (0..self.fichas.len())
-            .map(|i| (!propios.contains(&i)).then(|| self.elegir_con(i, &mapas)))
-            .collect();
-        let mut reparto = self.repartir(&propios, &viejos, &mapas);
-        let intentos = viejos
-            .into_iter()
-            .enumerate()
-            .map(|(i, v)| {
-                v.or_else(|| reparto.intentos.remove(&i))
-                    .unwrap_or(Intento::Esperar)
-            })
+        let mut reparto = self.repartir(&mapas);
+        let intentos = (0..self.fichas.len())
+            .map(|i| reparto.intentos.remove(&i).unwrap_or(Intento::Esperar))
             .collect();
         drop(mapas);
         self.direccion.reparto = reparto.estados;

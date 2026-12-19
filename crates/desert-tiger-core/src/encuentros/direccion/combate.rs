@@ -284,7 +284,7 @@ impl Encuentro {
             .get(&atacante)
             .is_some_and(|d| matches!(d.papel, Papel::Carga { impulso: true, .. }))
     }
-    fn borde(&self, p: Posicion) -> bool {
+    pub(in crate::encuentros) fn borde(&self, p: Posicion) -> bool {
         p.x == 0 || p.y == 0 || p.x + 1 == self.ancho || p.y + 1 == self.alto
     }
 
@@ -665,63 +665,6 @@ impl Encuentro {
                 (!m.ruta.is_empty()).then_some((f, m.ruta))
             })
             .collect()
-    }
-
-    // Ejecución por papel.
-
-    /// Camino viejo de las de combate que todavía no pasaron al reparto: la
-    /// huida (6.4d) y, sin papel de combate, el combate genérico.
-    pub(in crate::encuentros) fn proponer_combate(
-        &self,
-        i: usize,
-        papel: Papel,
-        siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
-        mapas: &Mapas,
-    ) -> Intento {
-        let f = &self.fichas[i];
-        let en_contacto = self.atacar_en_contacto(i);
-        let ocupada = |p: Posicion| {
-            self.fichas
-                .iter()
-                .any(|o| o.id != f.id && o.puede_actuar() && o.posicion == p)
-        };
-        match papel {
-            Papel::Huida => {
-                if self.borde(f.posicion) {
-                    return Intento::Huir;
-                }
-                // Cuesta abajo por el campo de salida: entre los pasos que
-                // acercan al borde, el que más se aleja del rival (o, si no
-                // se lo ve, de por donde vino).
-                let mapa = mapas.de(f.aliado);
-                let paso = self.campo_salida(f.id).and_then(|campo| {
-                    let aqui = campo.distancia(f.posicion);
-                    let vista = self.perspectiva_de(f.id)?;
-                    vista
-                        .pasos(f.posicion)
-                        .iter()
-                        .map(|&(b, _)| b)
-                        .filter(|&b| campo.distancia(b) < aqui && !ocupada(b))
-                        .min_by_key(|&b| {
-                            (
-                                std::cmp::Reverse(mapa.llegada_rival(b).unwrap_or(u8::MAX)),
-                                std::cmp::Reverse(self.lejos_de_las_entradas(f.aliado, b)),
-                                campo.distancia(b),
-                                b,
-                            )
-                        })
-                });
-                // Sin paso que baje (tapado), el borde libre más cercano.
-                paso.or_else(|| {
-                    self.ruta_hacia(i, |p| self.borde(p) && !ocupada(p))
-                        .map(|(_, _, primero)| primero)
-                })
-                .map(Intento::Mover)
-                .or(en_contacto)
-                .unwrap_or(Intento::Esperar)
-            }
-            _ => self.comportamiento_combatir(i, siguiente),
-        }
     }
 
     // Registro: fases, combustible y desenlaces al final del pulso.
@@ -1579,8 +1522,9 @@ pub(in crate::encuentros) mod pruebas {
     }
     #[test]
     fn la_escolta_rodea_al_rescatado_devuelve_golpes_y_lo_saca() {
-        let mut devoluciones = 0;
-        // La 1: un escolta cae, lo cargan y antes devuelve los golpes.
+        // Quien debe devolver un golpe lo devuelve. Desde 6.4d la escolta
+        // sale sin roce con los dos guardias (forman línea y no la siguen):
+        // ya no hay golpes que devolver en estas semillas.
         for semilla in [0, 1] {
             let mut e = rescatado_entre_guardias(semilla);
             let rescatado = e.objetivo.unwrap();
@@ -1625,7 +1569,6 @@ pub(in crate::encuentros) mod pruebas {
                         ),
                         "semilla {semilla}: {f:?} no devolvió el golpe"
                     );
-                    devoluciones += 1;
                 }
                 let Some(b) =
                     combate_de(&e, true).filter(|b| b.tipo == TipoComportamiento::Escoltar)
@@ -1652,7 +1595,6 @@ pub(in crate::encuentros) mod pruebas {
             assert_eq!(e.desenlace, Some(Desenlace::Exito), "semilla {semilla}");
             assert!(e.rescatado_fuera());
         }
-        assert!(devoluciones > 0, "nadie tuvo que devolver un golpe");
     }
 
     /// Azar que devuelve una secuencia fija de índices y luego `resto`.

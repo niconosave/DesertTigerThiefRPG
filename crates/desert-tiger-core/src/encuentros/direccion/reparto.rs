@@ -1,16 +1,16 @@
 //! Encargos, reparto y ejecución única (PLAN-2026-090, 6.4).
 //!
-//! La maniobra le da a cada participante un encargo: una acción en el lugar
-//! o las casillas a las que le sirve ir, con su preferencia. El reparto del
-//! bando las atiende por clase de prioridad, sin repetir meta, y reserva el
-//! próximo paso de cada uno (`V = 1`): nadie se mete en el paso reservado de
-//! otro de más prioridad ni se cruza con él para quedarse en su lugar
-//! (cruzarse para pasar sí: las reglas intercambian a los compañeros). Quien no consigue casilla queda
-//! «en espera» y quien no tiene camino, «sin ruta»: el plan lo sabe.
+//! La maniobra le da a cada participante un encargo: una acción en el lugar,
+//! uno de unos pasos al lado, o las casillas a las que le sirve ir, con su
+//! preferencia. El reparto del bando las atiende por clase de prioridad, sin
+//! repetir meta, y reserva el próximo paso de cada uno (`V = 1`): nadie se
+//! mete en el paso reservado de otro de más prioridad ni se cruza con él
+//! para quedarse en su lugar (cruzarse para pasar sí: las reglas intercambian
+//! a los compañeros). Quien no consigue casilla queda «en espera» y quien no
+//! tiene camino, «sin ruta»: el plan lo sabe.
 //!
-//! Por partes: en 6.4a pasan Escoltar y Evacuar; en 6.4b, las de combate
-//! y los pasos en guardia; en 6.4c, las del grupo fuera de combate y
-//! Combatir. El camino viejo decide antes y el reparto respeta sus pasos.
+//! Todos los que pueden actuar deciden por aquí (desde 6.4d); la rutina de
+//! los guardias va con la prioridad más baja.
 use super::combate::Mapas;
 use super::peligro::MapaPeligro;
 use super::postura::{Evaluador, Movimiento};
@@ -24,10 +24,13 @@ const LLEGADA_PAREJA: usize = 1;
 /// Clase de prioridad del reparto: menor se atiende antes.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(in crate::encuentros) enum Clase {
-    /// Quien su encargo deja en el lugar, o sigue por el camino viejo.
+    /// Quien su encargo deja en el lugar.
     Quieto,
     /// Lo que hay que sacar: el protegido y quien lleva a un caído.
     Sacar,
+    /// Quien está en el próximo paso del protegido: se aparta antes de que
+    /// los demás elijan lugar.
+    AbrirPaso,
     /// Quien acomete: la carga, el asalto, la persecución, la pelea libre.
     Acometer,
     /// La línea que se forma, los que cubren y los pasos en guardia.
@@ -36,6 +39,8 @@ pub(in crate::encuentros) enum Clase {
     Escolta,
     /// Quien va a buscar algo, o solo se retira.
     Buscar,
+    /// La rutina de quien vigila sin saber del grupo: la prioridad más baja.
+    Rutina,
 }
 
 /// Lo que la maniobra le encarga a un participante.
@@ -51,13 +56,20 @@ pub(in crate::encuentros) enum Encargo {
         casillas: BTreeMap<Posicion, u32>,
         respaldo: Intento,
     },
+    /// Un paso, de estos en orden de preferencia, al lado de donde está (la
+    /// rutina, la huida). Si ninguno está libre, `respaldo`.
+    Pasos {
+        clase: Clase,
+        opciones: Vec<Posicion>,
+        respaldo: Intento,
+    },
     /// Ir por la ruta táctica (la de menor riesgo del evaluador) a uno de
-    /// los destinos. Sin ruta, `respaldo`.
+    /// los destinos. Sin ruta, `respaldo`; si es `None`, combatir.
     Tactico {
         clase: Clase,
         destinos: Destinos,
         riesgo: u32,
-        respaldo: Intento,
+        respaldo: Option<Intento>,
         /// Si tiene un rival a mano, lo golpea este pulso; su lugar y su
         /// ruta quedan anotados igual.
         a_mano: Option<Intento>,
@@ -91,7 +103,9 @@ impl Encargo {
     fn clase(&self) -> Clase {
         match self {
             Encargo::Accion(_) => Clase::Quieto,
-            Encargo::Ir { clase, .. } | Encargo::Tactico { clase, .. } => *clase,
+            Encargo::Ir { clase, .. }
+            | Encargo::Tactico { clase, .. }
+            | Encargo::Pasos { clase, .. } => *clase,
             Encargo::Paso(_) => Clase::Linea,
         }
     }
@@ -100,6 +114,7 @@ impl Encargo {
         match self {
             Encargo::Accion(_) | Encargo::Paso(_) => 0,
             Encargo::Ir { casillas, .. } => casillas.len(),
+            Encargo::Pasos { opciones, .. } => opciones.len(),
             Encargo::Tactico { destinos, .. } => match destinos {
                 Destinos::Fijas { casillas, .. } => casillas.len(),
                 _ => 1,
@@ -141,72 +156,6 @@ pub(in crate::encuentros) struct Reparto {
 const RESPALDO: u32 = 1 << 16;
 
 impl Encuentro {
-    /// Si la ficha `i` va por encargos: su maniobra ya pasó (6.4a, 6.4b y
-    /// 6.4c: todas las del grupo) y nada del camino viejo se le adelanta
-    /// (una puerta en curso, soltar a quien no debe cargar).
-    fn por_encargos(&self, i: usize) -> bool {
-        let f = &self.fichas[i];
-        if !f.puede_actuar() || self.interacciones_puerta.contains_key(&f.id) {
-            return false;
-        }
-        let Some((plan, papel)) = self.papel_de(i) else {
-            return false;
-        };
-        if self.cargando(f.id) && !matches!(papel, Papel::Portador(_) | Papel::Evacuado) {
-            return false;
-        }
-        let tipo = self
-            .direccion(f.id)
-            .filter(|d| d.plan == plan)
-            .and_then(|d| self.comportamiento(d.id))
-            .map(|b| b.tipo);
-        let Some(p) = self.direccion.planes.iter().find(|p| p.id == plan) else {
-            return false;
-        };
-        match tipo {
-            Some(TipoComportamiento::Escoltar) => f.aliado,
-            Some(TipoComportamiento::Evacuar) | None
-                if f.aliado
-                    && p.tipo.evacua()
-                    && matches!(papel, Papel::Evacuado | Papel::Portador(_)) =>
-            {
-                true
-            }
-            // Las de combate (la huida, en 6.4d).
-            Some(t) if t.es_combate() => papel != Papel::Huida,
-            _ if matches!(
-                papel,
-                Papel::Linea(_) | Papel::Carga { .. } | Papel::Cubridor(_) | Papel::Asalto { .. }
-            ) =>
-            {
-                true
-            }
-            // Las del grupo fuera de combate: explorar, ir al objetivo, el
-            // mirador, arrimarse y el acecho (6.4c).
-            _ if f.aliado
-                && !p.tipo.evacua()
-                && matches!(
-                    papel,
-                    Papel::Explorador
-                        | Papel::Recuperador
-                        | Papel::Apostado(_)
-                        | Papel::Acecho { .. }
-                        | Papel::Espera
-                ) =>
-            {
-                true
-            }
-            // Combatir, con los pasos en guardia del bando en alerta (o, sin
-            // alerta, los defensores que esperan).
-            _ => {
-                f.pelea()
-                    && !p.tipo.evacua()
-                    && p.tipo != TipoPlan::Vigilar
-                    && papel == Papel::Combatiente
-            }
-        }
-    }
-
     /// Los bandos cuyos combatientes sin maniobra de combate avanzan o
     /// esperan en guardia: en alerta, con rivales a la vista; los defensores
     /// sin alerta, siempre (esperan).
@@ -220,13 +169,6 @@ impl Encuentro {
                     !aliado
                 }
             })
-            .collect()
-    }
-
-    /// Quiénes van por encargos este pulso.
-    pub(in crate::encuentros) fn en_reparto(&self) -> BTreeSet<usize> {
-        (0..self.fichas.len())
-            .filter(|&i| self.por_encargos(i))
             .collect()
     }
 
@@ -245,8 +187,15 @@ impl Encuentro {
                 Some(Papel::Evacuado | Papel::Escolta { .. }) => self.cargando(self.fichas[i].id),
                 Some(Papel::Combatiente | Papel::Explorador) => en_guardia || combate(i),
                 Some(
-                    Papel::Recuperador | Papel::Apostado(_) | Papel::Acecho { .. } | Papel::Espera,
-                ) => combate(i),
+                    Papel::Recuperador
+                    | Papel::Apostado(_)
+                    | Papel::Acecho { .. }
+                    | Papel::Espera
+                    | Papel::Vigia
+                    | Papel::Avisar(_)
+                    | Papel::Huida,
+                )
+                | None => combate(i),
                 _ => true,
             });
         if !tactico {
@@ -299,26 +248,18 @@ impl Encuentro {
         })
     }
 
-    /// Reparte los encargos de `propios`, bando por bando. `viejos` son los
-    /// intentos ya decididos por el camino viejo: su paso queda reservado.
-    pub(in crate::encuentros) fn repartir(
-        &self,
-        propios: &BTreeSet<usize>,
-        viejos: &[Option<Intento>],
-        mapas: &Mapas,
-    ) -> Reparto {
+    /// Reparte los encargos de todos los que pueden actuar, bando por bando.
+    pub(in crate::encuentros) fn repartir(&self, mapas: &Mapas) -> Reparto {
         let _perfil = crate::perfil::medir("reparto");
         let mut reparto = Reparto::default();
         let en_guardia = self.bandos_en_guardia();
         for aliado in [true, false] {
-            let miembros: Vec<usize> = propios
-                .iter()
-                .copied()
-                .filter(|&i| self.fichas[i].aliado == aliado)
+            let miembros: Vec<usize> = (0..self.fichas.len())
+                .filter(|&i| self.fichas[i].aliado == aliado && self.fichas[i].puede_actuar())
                 .collect();
             if !miembros.is_empty() {
                 let tactica = self.tactica(aliado, &miembros, en_guardia.contains(&aliado));
-                self.repartir_bando(&miembros, tactica, viejos, mapas, &mut reparto);
+                self.repartir_bando(&miembros, tactica, mapas, &mut reparto);
             }
         }
         reparto
@@ -328,24 +269,12 @@ impl Encuentro {
         &self,
         miembros: &[usize],
         mut tactica: Option<Tactica>,
-        viejos: &[Option<Intento>],
         mapas: &Mapas,
         reparto: &mut Reparto,
     ) {
-        let aliado = self.fichas[miembros[0]].aliado;
-        // Lo que nadie del reparto puede tomar: el paso de los del bando que
-        // siguen por el camino viejo.
+        // Los pasos ya reservados (adónde) y de dónde sale cada uno.
         let mut reservadas: BTreeSet<Posicion> = BTreeSet::new();
         let mut pasos: BTreeMap<Posicion, Posicion> = BTreeMap::new();
-        for (i, f) in self.fichas.iter().enumerate() {
-            if f.aliado != aliado || !f.puede_actuar() || miembros.contains(&i) {
-                continue;
-            }
-            if let Some(Intento::Mover(q)) = viejos.get(i).copied().flatten() {
-                reservadas.insert(q);
-                pasos.insert(f.posicion, q);
-            }
-        }
         let mut metas: BTreeSet<Posicion> = BTreeSet::new();
         // El protegido va primero (clase Sacar) y la escolta usa su paso.
         let mut pendientes: Vec<usize> = miembros.to_vec();
@@ -359,6 +288,10 @@ impl Encuentro {
                 .collect();
             encargos.sort_by_key(|(i, e)| (e.clase(), e.opciones(), self.fichas[*i].id));
             let clase = encargos[0].1.clase();
+            // Los pasos reservados por las clases anteriores, y de dónde
+            // salen.
+            let previas = reservadas.clone();
+            let anteriores: BTreeSet<Posicion> = pasos.keys().copied().collect();
             let mut acometen: Vec<IdFicha> = vec![];
             for (i, encargo) in encargos.into_iter().filter(|(_, e)| e.clase() == clase) {
                 let f = &self.fichas[i];
@@ -366,7 +299,47 @@ impl Encuentro {
                     Encargo::Accion(intento) => (intento, EstadoEncargo::Asignado),
                     Encargo::Ir {
                         casillas, respaldo, ..
-                    } => self.ir(i, &casillas, respaldo, &reservadas, &metas, &pasos),
+                    } => self.ir(
+                        i,
+                        &casillas,
+                        respaldo,
+                        &reservadas,
+                        &metas,
+                        &pasos,
+                        &anteriores,
+                    ),
+                    Encargo::Pasos {
+                        clase: clase_pasos,
+                        opciones,
+                        respaldo,
+                    } => {
+                        // Un paso suelto no es una meta: solo no se mete en
+                        // uno reservado (cruzarse para pasar está bien). La
+                        // huida, además, no pisa a quien se queda. En la
+                        // rutina solo se respetan los pasos de las clases de
+                        // más prioridad: entre los que siguen su ronda, los
+                        // choques los resuelven las reglas.
+                        let rutina = clase_pasos == Clase::Rutina;
+                        let reservada = |q: Posicion| {
+                            if rutina {
+                                previas.contains(&q)
+                            } else {
+                                reservadas.contains(&q)
+                            }
+                        };
+                        let ocupada = |q: Posicion| {
+                            !rutina
+                                && !pasos.contains_key(&q)
+                                && self
+                                    .fichas
+                                    .iter()
+                                    .any(|o| o.id != f.id && o.puede_actuar() && o.posicion == q)
+                        };
+                        match opciones.iter().find(|&&q| !reservada(q) && !ocupada(q)) {
+                            Some(&q) => (Intento::Mover(q), EstadoEncargo::Asignado),
+                            None => (respaldo, EstadoEncargo::EnEspera),
+                        }
+                    }
                     Encargo::Paso(m) => {
                         let intento = self
                             .atacar_en_contacto(i)
@@ -385,8 +358,37 @@ impl Encuentro {
                         let Some(t) = tactica.as_mut() else {
                             continue;
                         };
-                        let (m, intento, estado) =
-                            self.ir_tactico(i, &destinos, riesgo, respaldo, t, &reservadas, &pasos);
+                        let (m, intento, estado) = self.ir_tactico(
+                            i,
+                            &destinos,
+                            riesgo,
+                            respaldo.unwrap_or(Intento::Esperar),
+                            t,
+                            &reservadas,
+                            &pasos,
+                            &anteriores,
+                        );
+                        // Sin ruta táctica, quien acomete combate como puede.
+                        let (intento, estado) = match (estado, respaldo) {
+                            (EstadoEncargo::SinRuta, None) => {
+                                match self.encargo_combatir(i, mapas) {
+                                    Encargo::Accion(x) => (x, EstadoEncargo::Asignado),
+                                    Encargo::Ir {
+                                        casillas, respaldo, ..
+                                    } => self.ir(
+                                        i,
+                                        &casillas,
+                                        respaldo,
+                                        &reservadas,
+                                        &metas,
+                                        &pasos,
+                                        &anteriores,
+                                    ),
+                                    _ => (intento, estado),
+                                }
+                            }
+                            _ => (intento, estado),
+                        };
                         if let Some(m) = m {
                             if matches!(destinos, Destinos::Ataque { .. } | Destinos::Pelea) {
                                 t.tomadas.insert(m.destino);
@@ -503,6 +505,7 @@ impl Encuentro {
         t: &Tactica,
         reservadas: &BTreeSet<Posicion>,
         pasos: &BTreeMap<Posicion, Posicion>,
+        anteriores: &BTreeSet<Posicion>,
     ) -> (Option<Movimiento>, Intento, EstadoEncargo) {
         let f = &self.fichas[i];
         let ev = &t.evaluador;
@@ -542,9 +545,11 @@ impl Encuentro {
             return (None, respaldo, EstadoEncargo::SinRuta);
         };
         // Cruzarse con un compañero está bien para pasar, no para quedarse
-        // en su lugar (dos que se cambian de lugar sin avanzar).
+        // en su lugar si es de su misma clase (dos que se cambian de lugar
+        // sin avanzar).
         let choca = |q: Posicion, destino: Posicion| {
-            reservadas.contains(&q) || (pasos.get(&q) == Some(&f.posicion) && destino == q)
+            reservadas.contains(&q)
+                || (pasos.get(&q) == Some(&f.posicion) && destino == q && !anteriores.contains(&q))
         };
         if let Some(&q) = m.ruta.first()
             && choca(q, m.destino)
@@ -556,10 +561,13 @@ impl Encuentro {
                 None => return (Some(m), Intento::Esperar, EstadoEncargo::EnEspera),
             }
         }
+        // Ocupada por quien se queda (quien ya reservó su paso, se va).
         let ocupada = |q: Posicion| {
-            self.fichas
-                .iter()
-                .any(|o| o.id != f.id && o.puede_actuar() && o.posicion == q)
+            !pasos.contains_key(&q)
+                && self
+                    .fichas
+                    .iter()
+                    .any(|o| o.id != f.id && o.puede_actuar() && o.posicion == q)
         };
         let intento = match m.siguiente() {
             Some(q) if !ocupada(q) => Intento::Mover(q),
@@ -587,12 +595,16 @@ impl Encuentro {
         reservadas: &BTreeSet<Posicion>,
         metas: &BTreeSet<Posicion>,
         pasos: &BTreeMap<Posicion, Posicion>,
+        anteriores: &BTreeSet<Posicion>,
     ) -> (Intento, EstadoEncargo) {
         let f = &self.fichas[i];
+        // Ocupada por quien se queda (quien ya reservó su paso, se va).
         let ocupada = |q: Posicion| {
-            self.fichas
-                .iter()
-                .any(|o| o.id != f.id && o.puede_actuar() && o.posicion == q)
+            !pasos.contains_key(&q)
+                && self
+                    .fichas
+                    .iter()
+                    .any(|o| o.id != f.id && o.puede_actuar() && o.posicion == q)
         };
         // Quedarse ya es aceptable.
         let aqui = casillas.get(&f.posicion).copied();
@@ -611,8 +623,10 @@ impl Encuentro {
             };
             alguna = true;
             // Cruzarse con un compañero de más prioridad está bien para
-            // pasar, no para quedarse en su lugar.
-            let cruce = pasos.get(&primero) == Some(&f.posicion) && p == primero;
+            // pasar, no para quedarse en su lugar si es de su misma clase.
+            let cruce = pasos.get(&primero) == Some(&f.posicion)
+                && p == primero
+                && !anteriores.contains(&primero);
             if metas.contains(&p) || ocupada(p) || reservadas.contains(&primero) || cruce {
                 return false;
             }
@@ -640,11 +654,28 @@ impl Encuentro {
         tactica: Option<&Tactica>,
     ) -> Encargo {
         let f = &self.fichas[i];
-        let papel = self.papel_de(i).map(|(_, p)| p);
+        let Some((plan, papel)) = self.papel_de(i) else {
+            return Encargo::Accion(Intento::Esperar);
+        };
+        // La puerta que está abriendo o cerrando, la termina.
+        if let Some((plan_puerta, puerta, estado)) = self.interacciones_puerta.get(&f.id)
+            && self.direccion(f.id).is_some_and(|d| d.plan == *plan_puerta)
+        {
+            return Encargo::Accion(match estado {
+                EstadoPuerta::Abierta => Intento::Abrir(*puerta),
+                EstadoPuerta::Cerrada => Intento::Cerrar(*puerta),
+            });
+        }
+        // Cargar a alguien solo tiene sentido en un papel que lo lleva.
+        if self.cargando(f.id) && !matches!(papel, Papel::Portador(_) | Papel::Evacuado) {
+            return Encargo::Accion(Intento::Soltar);
+        }
         let tipo = self
             .direccion(f.id)
+            .filter(|d| d.plan == plan)
             .and_then(|d| self.comportamiento(d.id))
             .map(|b| b.tipo);
+        let papel = Some(papel);
         // La reacción: quien combate (no el protegido) devuelve el golpe que
         // recibió sin devolver, antes de cumplir su encargo.
         if tipo.is_some_and(TipoComportamiento::es_combate)
@@ -663,6 +694,16 @@ impl Encuentro {
             (Some(TipoComportamiento::Escoltar), _) => self.encargo_evacuar(i, mapas),
             _ if evacua && f.aliado => self.encargo_evacuar(i, mapas),
             (_, Some(Papel::Espera)) => Encargo::Accion(Intento::Esperar),
+            (_, Some(Papel::Vigia)) => self.encargo_rutina(i),
+            (_, Some(Papel::Huida)) => self.encargo_huida(i, mapas),
+            (_, Some(Papel::Avisar(c))) => match self.ficha(c) {
+                Some(c) => Encargo::Ir {
+                    clase: Clase::Buscar,
+                    casillas: Self::junto_a(mapas.de(f.aliado), c.posicion, 0),
+                    respaldo: Intento::Esperar,
+                },
+                None => Encargo::Accion(Intento::Esperar),
+            },
             (_, Some(Papel::Apostado(q))) => self.encargo_ir_a(i, q, Clase::Linea),
             (_, Some(Papel::Acecho { blanco, casilla })) => {
                 let a_mano = self.fichas.iter().position(|b| {
@@ -690,7 +731,6 @@ impl Encuentro {
     ) -> Encargo {
         let f = &self.fichas[i];
         let en_contacto = self.atacar_en_contacto(i);
-        let combatir = || self.comportamiento_combatir(i, &self.siguiente_de(i));
         let combate = self
             .direccion(f.id)
             .and_then(|d| self.comportamiento(d.id))
@@ -742,7 +782,7 @@ impl Encuentro {
                         rodear: true,
                     },
                     RIESGO_REPLIEGUE,
-                    Intento::Esperar,
+                    Some(Intento::Esperar),
                 ),
                 en_contacto,
             ),
@@ -765,7 +805,7 @@ impl Encuentro {
                             jefe: None,
                         },
                         0,
-                        combatir(),
+                        None,
                     ),
                     en_contacto,
                 )
@@ -785,7 +825,7 @@ impl Encuentro {
                             jefe: Some(jefe),
                         },
                         0,
-                        Intento::Esperar,
+                        Some(Intento::Esperar),
                     ),
                     en_contacto,
                 )
@@ -794,7 +834,7 @@ impl Encuentro {
             Papel::Pelea => match self.golpe_de_pelea(i) {
                 Some(golpe) => Encargo::Accion(golpe),
                 None if self.trabado(f.id) => self.encargo_combatir(i, mapas),
-                None => tactico(Clase::Acometer, Destinos::Pelea, 0, combatir()),
+                None => tactico(Clase::Acometer, Destinos::Pelea, 0, None),
             },
             Papel::Portador(caido) => {
                 let Some(j) = self.indice_de(caido) else {
@@ -803,7 +843,7 @@ impl Encuentro {
                 let c = &self.fichas[j];
                 if c.transportado_por == Some(f.id) {
                     // Lo lleva hacia el refugio.
-                    return tactico(Clase::Sacar, Destinos::Refugio, 0, Intento::Esperar);
+                    return tactico(Clase::Sacar, Destinos::Refugio, 0, Some(Intento::Esperar));
                 }
                 if c.golpes != 2 || c.transportado_por.is_some() {
                     return Encargo::Accion(en_contacto.unwrap_or(Intento::Esperar));
@@ -830,7 +870,7 @@ impl Encuentro {
                             rodear: false,
                         },
                         RIESGO_RESCATE,
-                        Intento::Esperar,
+                        Some(Intento::Esperar),
                     ),
                     en_contacto,
                 )
@@ -851,6 +891,75 @@ impl Encuentro {
                 }
             }),
             _ => self.encargo_combatir(i, mapas),
+        }
+    }
+
+    /// La rutina de quien vigila sin saber del grupo: su próximo paso.
+    fn encargo_rutina(&self, i: usize) -> Encargo {
+        match self.intento_vigia(i) {
+            Some(Intento::Mover(q)) => Encargo::Pasos {
+                clase: Clase::Rutina,
+                opciones: vec![q],
+                respaldo: Intento::Esperar,
+            },
+            otro => Encargo::Accion(otro.unwrap_or(Intento::Esperar)),
+        }
+    }
+
+    /// Huir: en el borde, irse; si no, cuesta abajo por el campo de salida.
+    /// Entre los pasos que acercan al borde, primero el que más se aleja del
+    /// rival (o, si no se lo ve, de por donde vino). Sin paso que baje, el
+    /// borde libre más cercano.
+    fn encargo_huida(&self, i: usize, mapas: &Mapas) -> Encargo {
+        let f = &self.fichas[i];
+        if self.borde(f.posicion) {
+            return Encargo::Accion(Intento::Huir);
+        }
+        let en_contacto = self.atacar_en_contacto(i).unwrap_or(Intento::Esperar);
+        let mapa = mapas.de(f.aliado);
+        let mut opciones: Vec<Posicion> = vec![];
+        if let Some(campo) = self.campo_salida(f.id)
+            && let Some(vista) = self.perspectiva_de(f.id)
+        {
+            let aqui = campo.distancia(f.posicion);
+            let mut bajan: Vec<_> = vista
+                .pasos(f.posicion)
+                .iter()
+                .map(|&(b, _)| b)
+                .filter(|&b| campo.distancia(b) < aqui)
+                .map(|b| {
+                    (
+                        (
+                            std::cmp::Reverse(mapa.llegada_rival(b).unwrap_or(u8::MAX)),
+                            std::cmp::Reverse(self.lejos_de_las_entradas(f.aliado, b)),
+                            campo.distancia(b),
+                            b,
+                        ),
+                        b,
+                    )
+                })
+                .collect();
+            bajan.sort();
+            opciones = bajan.into_iter().map(|(_, b)| b).collect();
+        }
+        let libre = |p: Posicion| {
+            !self
+                .fichas
+                .iter()
+                .any(|o| o.id != f.id && o.puede_actuar() && o.posicion == p)
+        };
+        if !opciones.iter().any(|&b| libre(b)) {
+            // Tapado: hacia el borde libre más cercano.
+            return Encargo::Accion(
+                self.ruta_hacia(i, |p| self.borde(p) && libre(p))
+                    .map(|(_, _, primero)| Intento::Mover(primero))
+                    .unwrap_or(en_contacto),
+            );
+        }
+        Encargo::Pasos {
+            clase: Clase::Buscar,
+            opciones,
+            respaldo: en_contacto,
         }
     }
 
@@ -935,28 +1044,6 @@ impl Encuentro {
         }
     }
 
-    /// El primer paso hacia `meta` (o junto a ella) por las rutas propias,
-    /// sin pisar a nadie: lo que usa el combate genérico.
-    pub(in crate::encuentros) fn siguiente_de(
-        &self,
-        i: usize,
-    ) -> impl Fn(Posicion, bool) -> Option<Posicion> + '_ {
-        move |meta, adyacente| {
-            self.ruta_hacia(i, |p| {
-                !self
-                    .fichas
-                    .iter()
-                    .any(|otra| otra.puede_actuar() && otra.posicion == p)
-                    && if adyacente {
-                        self.contacto(p, meta)
-                    } else {
-                        p == meta
-                    }
-            })
-            .map(|(_, _, primero)| primero)
-        }
-    }
-
     /// Evacuar: recoger al caído que le toca, o ir a la salida y salir.
     fn encargo_evacuar(&self, i: usize, mapas: &Mapas) -> Encargo {
         let f = &self.fichas[i];
@@ -1026,15 +1113,7 @@ impl Encuentro {
         }
         let respaldo = self.atacar_en_contacto(i).unwrap_or(Intento::Esperar);
         let mapa = mapas.de(f.aliado);
-        if !self.contacto(f.posicion, protegido.posicion) {
-            return Encargo::Ir {
-                clase: Clase::Escolta,
-                casillas: Self::junto_a(mapa, protegido.posicion, 0),
-                respaldo,
-            };
-        }
-        // El protegido ya reservó su paso; si no va por encargos, se toma
-        // el de sus rutas.
+        // El protegido ya reservó su paso; si no, se toma el de sus rutas.
         let destino = hechos.get(&protegido.id).copied().unwrap_or_else(|| {
             self.fichas
                 .iter()
@@ -1043,6 +1122,16 @@ impl Encuentro {
                 .and_then(|rutas| rutas.get(&self.entrada).map(|(_, primero)| *primero))
                 .unwrap_or(protegido.posicion)
         });
+        // Lejos, junto a su próximo paso.
+        if !self.contacto(f.posicion, protegido.posicion) {
+            let mut casillas = Self::junto_a(mapa, destino, 0);
+            casillas.remove(&destino);
+            return Encargo::Ir {
+                clase: Clase::Escolta,
+                casillas,
+                respaldo,
+            };
+        }
         let mut casillas: BTreeMap<Posicion, u32> = std::iter::once(f.posicion)
             .chain(mapa.vecinos(f.posicion))
             .filter(|&q| q != self.entrada && q != destino && self.contacto(q, destino))
@@ -1053,7 +1142,11 @@ impl Encuentro {
         }
         casillas.remove(&destino);
         Encargo::Ir {
-            clase: Clase::Escolta,
+            clase: if f.posicion == destino {
+                Clase::AbrirPaso
+            } else {
+                Clase::Escolta
+            },
             casillas,
             respaldo,
         }

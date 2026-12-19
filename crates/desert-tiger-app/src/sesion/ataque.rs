@@ -1541,8 +1541,10 @@ mod pruebas {
                 let m = &p.ataque.as_ref().unwrap().motor;
                 // Solo se dibuja el cono de los guardias despiertos; la gente
                 // de la calle, además, solo vigila lo privado (contrato 15,
-                // 4.16.2 y 4.17).
-                let tranquilo_a_la_vista = m.fichas.iter().any(|f| {
+                // 4.16.2 y 4.17). Distraído contra una pared, no ve nada.
+                let dibujadas: std::collections::BTreeSet<(u16, u16, u16)> =
+                    v.vigiladas.iter().copied().collect();
+                let tranquilos = m.fichas.iter().filter(|f| {
                     !f.aliado
                         && !de_la_calle(f)
                         && f.cono_visible()
@@ -1550,11 +1552,15 @@ mod pruebas {
                         && !m.enterado(f.id)
                         && m.ficha_observable(f)
                 });
-                assert!(
-                    !tranquilo_a_la_vista || !v.vigiladas.is_empty(),
-                    "pulso {}",
-                    m.pulso
-                );
+                for f in tranquilos {
+                    assert!(
+                        m.casillas_vigiladas(|g| g.id == f.id)
+                            .iter()
+                            .all(|q| dibujadas.contains(&(q.x, q.y, q.z))),
+                        "pulso {}",
+                        m.pulso
+                    );
+                }
                 alarma |= v
                     .efectos
                     .iter()

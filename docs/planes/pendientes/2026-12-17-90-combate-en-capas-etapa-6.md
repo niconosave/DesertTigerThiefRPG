@@ -718,9 +718,52 @@ quietos.
         fuerte ya no hay tapados de más de un pulso; siguen los largos de la
         aduana (82), el descampado (32) y las calles (25), para 6.4d y el
         cierre. `V` sigue en 1.
-17. [ ] 6.4d: las de los defensores (Rutina, Avisar y Huida). Se retiran
+17. [x] 6.4d: las de los defensores (Rutina, Avisar y Huida). Se retiran
         `elegir_con`, `proponer_combate`, `escoltar` y las búsquedas de ruta
         por actor.
+        Hecho (2026-12-19):
+        - Todos los que pueden actuar deciden por el reparto; no queda camino
+          viejo. La puerta en curso y soltar a quien no corresponde son
+          acciones en el lugar.
+        - Encargo nuevo `Pasos`: un paso suelto entre unos al lado, en orden.
+          La rutina (clase `Rutina`, la más baja) es el próximo paso del
+          guardia; solo respeta los pasos de las clases de más prioridad: los
+          choques entre los que siguen su ronda los resuelven las reglas,
+          como antes (si no, guardias que se cruzan en un pasillo o giran en
+          ronda quedaban trabados y el grupo esperaba de más: ladera).
+        - Huida: los pasos que bajan por el campo de salida, en el orden de
+          antes; tapada, el borde libre más cercano. Avisar: ir junto al
+          compañero.
+        - Sin ruta táctica, quien acomete combate como encargo (antes, con
+          su propia búsqueda de ruta).
+        - Se retiran `elegir_con`, `proponer_combate`, `escoltar`,
+          `comportamiento_evacuar/explorar/recuperar/combatir` y
+          `siguiente_de`. `intento_de` (pruebas) usa `decidir_intentos`.
+        - Ajustes del reparto encontrados en el banco:
+          - una casilla cuyo ocupante ya reservó irse no cuenta como ocupada
+            (las reglas lo dejan seguir);
+          - «no cruzarse para quedarse en el lugar del otro» vale entre los
+            de la misma clase (el caso de Rima: dos escoltas); ocupar el
+            lugar que deja el protegido sí se puede;
+          - el escolta lejano va junto al próximo paso del protegido;
+          - clase `AbrirPaso`: el escolta parado en el próximo paso del
+            protegido se aparta antes de que los demás elijan. En una
+            escalera angosta, la fila se reordena en vez de trabarse
+            (palacio viejo, semilla 16: estaba bloqueado).
+        - Pruebas adaptadas: la del cono (un guardia distraído contra una
+          pared no ve nada: se exige que su cono esté dibujado) y la de la
+          escolta, que ya no tiene golpes que devolver (los dos guardias
+          forman línea y la escolta sale sin roce): queda el control de que
+          quien debe devolver, devuelve. La reacción queda sin una prueba que
+          la ejercite; pendiente para la sección de reacciones.
+        Resultados: core 3 fallidas de antes, app 1. Rendimiento: media igual
+        a 6.4b, todo dentro de la puerta. Banco: solo «pulsos hasta el
+        objetivo» del fuerte (114 → 126), el mismo caso de 6.4c. Una partida
+        «bloqueada» en la ladera (semilla 4): el último en pie carga a un
+        caído y queda acorralado sin ruta a la salida; es un desenlace que ya
+        existe en la referencia (calles). Trabas: sin cambios largos nuevos;
+        siguen la aduana (82), el descampado (32) y las calles (25), para
+        6.5. `V` sigue en 1.
 
 Cada parte cierra con detectores, pruebas de capacidad, banco, rendimiento y
 un commit.
