@@ -55,8 +55,8 @@ fn acierto_relativo(apoyo: u32) -> u32 {
     ACIERTO_BASE.saturating_sub(apoyo).max(1)
 }
 /// Costo extra de pasar por una casilla que el rival alcanza antes o a la vez.
-const RIESGO_REPLIEGUE: u32 = 6;
-const RIESGO_RESCATE: u32 = 3;
+pub(in crate::encuentros) const RIESGO_REPLIEGUE: u32 = 6;
+pub(in crate::encuentros) const RIESGO_RESCATE: u32 = 3;
 /// Costo de cada reacción que provoca salir de una casilla en contacto con
 /// un rival: quien se aleja de un enemigo pegado recibe su golpe.
 const RIESGO_REACCION: u32 = 10;
@@ -68,8 +68,6 @@ const COSTO_ALIADO: u32 = 2;
 /// Cuántos pulsos más que hasta la casilla de ataque más cercana vale la
 /// pena caminar por una libre; más que eso es un rodeo.
 const RODEO_MAXIMO: u8 = 3;
-/// En una carga, cuántos pulsos antes que el más lento puede llegar alguien.
-const LLEGADA_PAREJA: usize = 1;
 
 /// Ruta planificada para el pulso: hacia dónde va un actor y por dónde.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -781,7 +779,7 @@ impl Evaluador {
     /// cercana (libre o no) no sirve; mejor encolumnarse. Sin `tomadas`,
     /// cualquiera: quien no tiene lugar va hacia la más cercana y espera a
     /// que se libere.
-    fn casilla_de_ataque(
+    pub(in crate::encuentros) fn casilla_de_ataque(
         &self,
         ficha: IdFicha,
         preferida: Posicion,
@@ -854,7 +852,11 @@ impl Evaluador {
     /// del alcance rival (detrás de los suyos, el rival tarda más), pesado
     /// contra el trayecto. El riesgo de ser alcanzado en el camino ya está en
     /// el costo de la ruta.
-    fn refugio(&self, ficha: IdFicha, amenaza: &[u8]) -> Option<Movimiento> {
+    pub(in crate::encuentros) fn refugio(
+        &self,
+        ficha: IdFicha,
+        amenaza: &[u8],
+    ) -> Option<Movimiento> {
         let origen = self.origen(ficha)?;
         let nodos = self.rutas(
             origen,
@@ -882,7 +884,7 @@ impl Evaluador {
     }
 
     /// Casillas en contacto con `p`.
-    fn contactos_de(&self, p: Posicion) -> Vec<Posicion> {
+    pub(in crate::encuentros) fn contactos_de(&self, p: Posicion) -> Vec<Posicion> {
         self.base
             .indice
             .get(&p)
@@ -974,266 +976,6 @@ impl Encuentro {
         match m.ruta.iter().position(|p| *p == f.posicion) {
             Some(k) => m.ruta[k + 1..].to_vec(),
             None => vec![],
-        }
-    }
-
-    /// Movimientos tácticos del pulso, después de repartir papeles.
-    ///
-    /// - Quien tiene papel genérico de combate avanza o espera en guardia: el
-    ///   bando en alerta busca no exponerse; los defensores sin alerta esperan.
-    /// - Quien tiene un destino en un comportamiento de combate (línea,
-    ///   cobertura, casilla de ataque, caído a recoger) recibe la ruta de
-    ///   menor riesgo hasta él. Las casillas de ataque no se repiten.
-    pub(in crate::encuentros) fn planificar_movimientos(&mut self) {
-        let _perfil = crate::perfil::medir("planificar_movimientos");
-        self.direccion.movimientos.clear();
-        for aliado in [true, false] {
-            self.reacomodar_juntos(aliado);
-            self.conducir_carga(aliado);
-            let capaces: Vec<(IdFicha, Posicion, Papel, bool)> = self
-                .fichas
-                .iter()
-                .filter(|f| f.aliado == aliado && f.pelea())
-                .filter_map(|f| {
-                    let d = self.direccion.direcciones.get(&f.id)?;
-                    let plan = self.direccion.planes.iter().find(|p| p.id == d.plan)?;
-                    // Los planes que evacuan o vigilan no se mueven en guardia.
-                    if plan.tipo.evacua() || plan.tipo == TipoPlan::Vigilar {
-                        return None;
-                    }
-                    let combate = self
-                        .comportamiento(d.id)
-                        .is_some_and(|b| b.tipo.es_combate());
-                    Some((f.id, f.posicion, d.papel, combate))
-                })
-                .collect();
-            let guardia: Vec<IdFicha> = capaces
-                .iter()
-                .filter(|(_, _, papel, combate)| {
-                    !combate && matches!(papel, Papel::Combatiente | Papel::Explorador)
-                })
-                .map(|(id, _, _, _)| *id)
-                .collect();
-            if !self.direccion.alerta.contains(&aliado) {
-                if !aliado {
-                    for (id, posicion, _, _) in &capaces {
-                        if guardia.contains(id) {
-                            self.direccion.movimientos.insert(
-                                *id,
-                                Movimiento {
-                                    desde: *posicion,
-                                    destino: *posicion,
-                                    ruta: vec![],
-                                    espera: false,
-                                },
-                            );
-                        }
-                    }
-                }
-                continue;
-            }
-            let evaluador = Evaluador::nuevo(self, aliado);
-            if !evaluador.hay_rivales() {
-                continue;
-            }
-            for (id, paso) in evaluador.pasos_en_guardia(&guardia, aliado) {
-                let Some(desde) = self.ficha(id).map(|f| f.posicion) else {
-                    continue;
-                };
-                self.direccion.movimientos.insert(
-                    id,
-                    Movimiento {
-                        desde,
-                        destino: paso,
-                        ruta: if desde == paso { vec![] } else { vec![paso] },
-                        espera: false,
-                    },
-                );
-            }
-            let amenaza = evaluador.amenaza();
-            let mut tomadas = BTreeSet::new();
-            // Quien ya está en su lugar de la línea no se corre: los demás
-            // lo rodean, no le pasan por encima.
-            let en_su_lugar: BTreeSet<Posicion> = capaces
-                .iter()
-                .filter(|(_, p, papel, combate)| {
-                    *combate && matches!(papel, Papel::Linea(q) | Papel::Cubridor(q) if q == p)
-                })
-                .map(|(_, p, _, _)| *p)
-                .collect();
-            for &(id, _, papel, combate) in &capaces {
-                if !combate {
-                    continue;
-                }
-                let destino = match papel {
-                    Papel::Linea(q) | Papel::Cubridor(q) => Some((vec![q], RIESGO_REPLIEGUE)),
-                    Papel::Carga { casilla, .. } => evaluador
-                        .casilla_de_ataque(id, casilla, |_| true, Some(&tomadas))
-                        .or_else(|| evaluador.casilla_de_ataque(id, casilla, |_| true, None))
-                        .map(|q| (vec![q], 0)),
-                    Papel::Asalto { jefe, casilla } => evaluador
-                        .casilla_de_ataque(id, casilla, |r| r == jefe, Some(&tomadas))
-                        .or_else(|| {
-                            evaluador.casilla_de_ataque(id, casilla, |_| true, Some(&tomadas))
-                        })
-                        .or_else(|| evaluador.casilla_de_ataque(id, casilla, |r| r == jefe, None))
-                        .map(|q| (vec![q], 0)),
-                    // Trabado, se queda peleando; libre, va adonde más rinde.
-                    Papel::Pelea if self.trabado(id) => None,
-                    Papel::Pelea => self
-                        .casilla_de_pelea(&evaluador, id, &tomadas)
-                        .map(|q| (vec![q], 0)),
-                    Papel::Portador(caido) if !self.cargando(id) => self.ficha(caido).map(|c| {
-                        let libres = evaluador
-                            .contactos_de(c.posicion)
-                            .into_iter()
-                            .filter(|q| self.sin_rivales_encima(*q, aliado))
-                            .collect();
-                        (libres, RIESGO_RESCATE)
-                    }),
-                    Papel::Portador(_) => {
-                        if let Some(m) = evaluador.refugio(id, &amenaza) {
-                            self.direccion.movimientos.insert(id, m);
-                        }
-                        None
-                    }
-                    _ => None,
-                };
-                let Some((destinos, riesgo)) = destino else {
-                    continue;
-                };
-                let rodear = if matches!(papel, Papel::Linea(_) | Papel::Cubridor(_)) {
-                    &en_su_lugar
-                } else {
-                    &BTreeSet::new()
-                };
-                if let Some(m) = evaluador.movimiento(id, &destinos, riesgo, &amenaza, rodear) {
-                    if matches!(
-                        papel,
-                        Papel::Carga { .. } | Papel::Asalto { .. } | Papel::Pelea
-                    ) {
-                        tomadas.insert(m.destino);
-                    }
-                    self.direccion.movimientos.insert(id, m);
-                }
-            }
-            // En la persecución nadie espera a nadie: solo la carga acompasa.
-            let cargan: Vec<IdFicha> = capaces
-                .iter()
-                .filter(|(id, _, papel, _)| {
-                    matches!(papel, Papel::Carga { .. })
-                        && self
-                            .direccion(*id)
-                            .and_then(|d| self.comportamiento(d.id))
-                            .is_some_and(|b| b.tipo == TipoComportamiento::Cargar)
-                })
-                .map(|(id, _, _, _)| *id)
-                .collect();
-            self.acompasar_carga(&cargan);
-        }
-    }
-
-    /// Juntos se mantiene de cara a lo que hace el rival ahora: cada pulso,
-    /// con la misma ancla, se vuelve a mirar de dónde viene y se reparte la
-    /// línea. El ancla no se mueve, así que la línea gira pero no retrocede;
-    /// y solo gira si el rival viene de otro lado, no por un paso al costado.
-    fn reacomodar_juntos(&mut self, aliado: bool) {
-        let Some(b) = self
-            .combate_vigente(aliado)
-            .filter(|b| b.tipo == TipoComportamiento::Juntos)
-        else {
-            return;
-        };
-        let (id, Some(frente)) = (b.id, b.frente) else {
-            return;
-        };
-        let paso = match b.motivo {
-            Some(MotivoComportamiento::PasoCercano { paso, .. }) => Some(paso),
-            _ => None,
-        };
-        let actores: Vec<IdFicha> = b
-            .papeles
-            .iter()
-            .filter(|(f, p)| {
-                matches!(p, Papel::Linea(_)) && self.ficha(**f).is_some_and(|f| f.puede_actuar())
-            })
-            .map(|(f, _)| *f)
-            .collect();
-        let lider = self.resguardado(aliado);
-        let evaluador = Evaluador::nuevo(self, aliado);
-        let frente = evaluador.encarar(frente);
-        let formacion = evaluador.formar(&actores, lider, frente, paso);
-        // Sin formación desde donde están (uno quedó en un hueco que los
-        // demás tienen que cruzar), la línea está rota: queda sin frente.
-        if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
-            b.frente = formacion.as_ref().map(|_| frente);
-        }
-        let Some(formacion) = formacion else {
-            return;
-        };
-        for (f, q) in formacion.casillas {
-            if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
-                b.papeles.insert(f, Papel::Linea(q));
-            }
-            if let Some(d) = self
-                .direccion
-                .direcciones
-                .get_mut(&f)
-                .filter(|d| d.id == id)
-            {
-                d.papel = Papel::Linea(q);
-            }
-        }
-    }
-
-    /// La carga es una acción conjunta: quienes cargan quieren golpear a la
-    /// vez, así que nadie llega más de `LLEGADA_PAREJA` pulsos antes que el
-    /// más lento. Los que van adelantados aguardan en su ruta, salvo que estén
-    /// parados en la ruta de otro que carga: le abren el camino. Quien está
-    /// trabado por alguien que no carga no marca el ritmo.
-    fn acompasar_carga(&mut self, cargan: &[IdFicha]) {
-        let en_marcha: Vec<(IdFicha, Posicion, &Movimiento)> = cargan
-            .iter()
-            .filter_map(|id| {
-                Some((
-                    *id,
-                    self.ficha(*id)?.posicion,
-                    self.direccion.movimientos.get(id)?,
-                ))
-            })
-            .filter(|(_, _, m)| !m.ruta.is_empty())
-            .collect();
-        let posiciones: BTreeSet<Posicion> = en_marcha.iter().map(|(_, p, _)| *p).collect();
-        let trabado = |m: &Movimiento| {
-            let siguiente = m.ruta[0];
-            !posiciones.contains(&siguiente)
-                && self
-                    .fichas
-                    .iter()
-                    .any(|o| o.puede_actuar() && o.posicion == siguiente)
-        };
-        let Some(mas_lento) = en_marcha
-            .iter()
-            .filter(|(_, _, m)| !trabado(m))
-            .map(|(_, _, m)| m.ruta.len())
-            .max()
-        else {
-            return;
-        };
-        let abre_camino = |id: IdFicha, p: Posicion| {
-            en_marcha
-                .iter()
-                .any(|(otro, _, m)| *otro != id && m.ruta.contains(&p))
-        };
-        let esperan: Vec<IdFicha> = en_marcha
-            .iter()
-            .filter(|(id, p, m)| m.ruta.len() + LLEGADA_PAREJA < mas_lento && !abre_camino(*id, *p))
-            .map(|(id, _, _)| *id)
-            .collect();
-        for id in esperan {
-            if let Some(m) = self.direccion.movimientos.get_mut(&id) {
-                m.espera = true;
-            }
         }
     }
 }

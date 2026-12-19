@@ -277,13 +277,6 @@ impl Encuentro {
         if tipo.is_some_and(|t| t.es_combate() || t == TipoComportamiento::Huir) {
             return self.proponer_combate(i, papel, &siguiente, mapas);
         }
-        // Perfil táctico: avanzar o esperar en guardia.
-        if let Some(m) = self.direccion.movimientos.get(&f.id) {
-            return self
-                .atacar_en_contacto(i)
-                .or_else(|| m.siguiente().map(Intento::Mover))
-                .unwrap_or(Intento::Esperar);
-        }
         let proposito = self
             .direccion
             .planes

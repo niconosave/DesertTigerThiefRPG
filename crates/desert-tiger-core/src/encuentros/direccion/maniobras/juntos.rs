@@ -137,4 +137,56 @@ impl Encuentro {
                     self.valor_contracarga(aliado, disponibles, mapa) > formar
                 })
     }
+    /// Juntos se mantiene de cara a lo que hace el rival ahora: cada pulso,
+    /// con la misma ancla, se vuelve a mirar de dónde viene y se reparte la
+    /// línea. El ancla no se mueve, así que la línea gira pero no retrocede;
+    /// y solo gira si el rival viene de otro lado, no por un paso al costado.
+    pub(in crate::encuentros) fn seguir_juntos(&mut self, aliado: bool) {
+        let Some(b) = self
+            .combate_vigente(aliado)
+            .filter(|b| b.tipo == TipoComportamiento::Juntos)
+        else {
+            return;
+        };
+        let (id, Some(frente)) = (b.id, b.frente) else {
+            return;
+        };
+        let paso = match b.motivo {
+            Some(MotivoComportamiento::PasoCercano { paso, .. }) => Some(paso),
+            _ => None,
+        };
+        let actores: Vec<IdFicha> = b
+            .papeles
+            .iter()
+            .filter(|(f, p)| {
+                matches!(p, Papel::Linea(_)) && self.ficha(**f).is_some_and(|f| f.puede_actuar())
+            })
+            .map(|(f, _)| *f)
+            .collect();
+        let lider = self.resguardado(aliado);
+        let evaluador = Evaluador::nuevo(self, aliado);
+        let frente = evaluador.encarar(frente);
+        let formacion = evaluador.formar(&actores, lider, frente, paso);
+        // Sin formación desde donde están (uno quedó en un hueco que los
+        // demás tienen que cruzar), la línea está rota: queda sin frente.
+        if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
+            b.frente = formacion.as_ref().map(|_| frente);
+        }
+        let Some(formacion) = formacion else {
+            return;
+        };
+        for (f, q) in formacion.casillas {
+            if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
+                b.papeles.insert(f, Papel::Linea(q));
+            }
+            if let Some(d) = self
+                .direccion
+                .direcciones
+                .get_mut(&f)
+                .filter(|d| d.id == id)
+            {
+                d.papel = Papel::Linea(q);
+            }
+        }
+    }
 }

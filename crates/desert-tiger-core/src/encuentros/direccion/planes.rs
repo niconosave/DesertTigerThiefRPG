@@ -247,7 +247,12 @@ impl Encuentro {
                 );
             }
         }
-        self.planificar_movimientos();
+        // Las maniobras que se rearman cada pulso (la línea de Juntos, la
+        // carga): su `seguir`. Los movimientos salen del reparto.
+        for aliado in [true, false] {
+            self.seguir_juntos(aliado);
+            self.seguir_carga(aliado);
+        }
         Ok(())
     }
     /// Comportamiento que el plan usa este pulso, según su tipo.

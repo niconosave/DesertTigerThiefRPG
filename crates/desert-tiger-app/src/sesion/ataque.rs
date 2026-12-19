@@ -2324,6 +2324,16 @@ mod pruebas {
                     } => {
                         format!("desenlace {tipo:?}: {}", variante(desenlace))
                     }
+                    // Detector: golpes a quien no pelea (gente de la calle,
+                    // sirvientes). No debería haber ninguno.
+                    Suceso::Golpe {
+                        blanco, reaccion, ..
+                    } if m.ficha(*blanco).is_some_and(|f| f.presente) => {
+                        format!(
+                            "golpe a quien no pelea ({})",
+                            if *reaccion { "reacción" } else { "ataque" }
+                        )
+                    }
                     _ => continue,
                 };
                 self.momento(nombre);

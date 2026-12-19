@@ -667,103 +667,10 @@ impl Encuentro {
             .collect()
     }
 
-    /// Conduce una carga vigente, en pasos:
-    /// 1. **Reunión.** Cada uno va a su lugar en la línea; nadie avanza
-    ///    hasta que todos estén a un paso de su lugar.
-    /// 2. **Avance.** Formados, la línea entera avanza una casilla. Si la
-    ///    línea no entra adelante, se corta y sigue en columna.
-    /// 3. **Acometida.** Cuando alguien llega a una casilla de ataque en
-    ///    `ACOMETIDA` pulsos, cada uno elige la suya y entra con impulso.
-    pub(in crate::encuentros) fn conducir_carga(&mut self, aliado: bool) {
-        let Some(b) = self
-            .combate_vigente(aliado)
-            .filter(|b| b.tipo == TipoComportamiento::Cargar)
-        else {
-            return;
-        };
-        let (id, Some(frente)) = (b.id, b.frente) else {
-            return;
-        };
-        let lineas: BTreeMap<IdFicha, Posicion> = b
-            .papeles
-            .iter()
-            .filter(|(f, _)| self.ficha(**f).is_some_and(|f| f.puede_actuar()))
-            .filter_map(|(f, p)| match p {
-                Papel::Linea(q) => Some((*f, *q)),
-                _ => None,
-            })
-            .collect();
-        if lineas.is_empty() {
-            return;
-        }
-        let mut actores: Vec<IdFicha> = lineas.keys().copied().collect();
-        let evaluador = Evaluador::nuevo(self, aliado);
-        let acometer = evaluador
-            .llegada_al_contacto(&actores)
-            .is_some_and(|t| t <= ACOMETIDA);
-        let formados = lineas.iter().all(|(f, q)| {
-            self.ficha(*f)
-                .is_some_and(|f| distancia(f.posicion, *q) <= 1)
-        });
-        let lider = self.resguardado(aliado);
-        let frente = evaluador.encarar(frente);
-        // Formada, la línea avanza al frente siguiente. Si ahí no entra (un
-        // paso angosto, una escalera), se corta y sigue en columna: cada uno
-        // por su camino a su casilla de ataque.
-        let adelante = formados
-            .then(|| evaluador.adelantar(frente))
-            .flatten()
-            .map(|adelante| evaluador.formar(&actores, lider, adelante, None));
-        // La línea de ahora o la de adelante; si ninguna se puede formar desde
-        // donde están, también sigue en columna.
-        let formacion = match adelante {
-            Some(adelante) => adelante,
-            None => evaluador.formar(&actores, lider, frente, None),
-        };
-        let en_columna = formacion.is_none();
-        let (papeles, frente) = if acometer || en_columna {
-            actores = self.acometen(aliado, &actores);
-            let blanco = Self::blanco_de_carga(&evaluador, &actores);
-            let Ok((papeles, _)) = Self::acometida(&evaluador, &actores, &BTreeMap::new(), blanco)
-            else {
-                return;
-            };
-            (papeles, frente)
-        } else {
-            let Some(formacion) = formacion else {
-                return;
-            };
-            let papeles = formacion
-                .casillas
-                .iter()
-                .map(|(f, q)| (*f, Papel::Linea(*q)))
-                .collect();
-            (papeles, formacion.frente)
-        };
-        if acometer {
-            self.sucesos.push(Suceso::Acometida {
-                aliado,
-                participantes: actores,
-            });
-        }
-        if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
-            b.frente = Some(frente);
-            b.papeles.extend(papeles.iter().map(|(f, p)| (*f, *p)));
-        }
-        for (f, p) in papeles {
-            if let Some(d) = self
-                .direccion
-                .direcciones
-                .get_mut(&f)
-                .filter(|d| d.id == id)
-            {
-                d.papel = p;
-            }
-        }
-    }
-
     // Ejecución por papel.
 
+    /// Camino viejo de las de combate que todavía no pasaron al reparto: la
+    /// huida (6.4d) y, sin papel de combate, el combate genérico.
     pub(in crate::encuentros) fn proponer_combate(
         &self,
         i: usize,
@@ -778,70 +685,7 @@ impl Encuentro {
                 .iter()
                 .any(|o| o.id != f.id && o.puede_actuar() && o.posicion == p)
         };
-        // Siguiente casilla del movimiento planificado para el pulso.
-        let paso = self
-            .direccion
-            .movimientos
-            .get(&f.id)
-            .and_then(postura::Movimiento::siguiente)
-            .filter(|p| !ocupada(*p));
-        let avanzar = || paso.map(Intento::Mover).unwrap_or(Intento::Esperar);
         match papel {
-            Papel::Linea(_) | Papel::Cubridor(_) => en_contacto.unwrap_or_else(avanzar),
-            Papel::Carga { blanco, .. } => {
-                // Contra el blanco si está al lado; si no, contra quien esté.
-                if let Some(j) = self
-                    .indice_de(blanco)
-                    .filter(|&j| self.fichas[j].pelea() && !self.cargando(f.id))
-                    .filter(|&j| self.contacto(f.posicion, self.fichas[j].posicion))
-                {
-                    return Intento::Atacar(j);
-                }
-                if let Some(atacar) = en_contacto {
-                    return atacar;
-                }
-                if !self.direccion.movimientos.contains_key(&f.id) {
-                    return self.comportamiento_combatir(i, siguiente);
-                }
-                avanzar()
-            }
-            Papel::Portador(caido) => {
-                let Some(j) = self.indice_de(caido) else {
-                    return en_contacto.unwrap_or(Intento::Esperar);
-                };
-                let c = &self.fichas[j];
-                if c.transportado_por == Some(f.id) {
-                    // Lo lleva hacia el refugio planificado.
-                    return avanzar();
-                }
-                if c.golpes != 2 || c.transportado_por.is_some() {
-                    return en_contacto.unwrap_or(Intento::Esperar);
-                }
-                if self.contacto(f.posicion, c.posicion)
-                    && self.sin_rivales_encima(f.posicion, f.aliado)
-                {
-                    return Intento::Recoger(j);
-                }
-                en_contacto.unwrap_or_else(avanzar)
-            }
-            Papel::Pelea => {
-                if let Some(golpe) = self.golpe_de_pelea(i) {
-                    return golpe;
-                }
-                if !self.direccion.movimientos.contains_key(&f.id) {
-                    return self.comportamiento_combatir(i, siguiente);
-                }
-                avanzar()
-            }
-            Papel::Asalto { jefe, .. } => {
-                let Some(j) = self.indice_de(jefe).filter(|&j| self.fichas[j].pelea()) else {
-                    return self.comportamiento_combatir(i, siguiente);
-                };
-                if self.contacto(f.posicion, self.fichas[j].posicion) && en_contacto.is_some() {
-                    return Intento::Atacar(j);
-                }
-                en_contacto.unwrap_or_else(avanzar)
-            }
             Papel::Huida => {
                 if self.borde(f.posicion) {
                     return Intento::Huir;
@@ -934,11 +778,11 @@ impl Encuentro {
                 *impulso = false;
             }
         }
-        // La escolta devuelve el golpe que recibió sin devolver: es una
-        // reacción de quien escolta, cualquiera sea su papel el pulso que
-        // viene (al que le toca cargar a un caído, también).
+        // Quien combate devuelve el golpe que recibió sin devolver: es una
+        // reacción suya, cualquiera sea su papel el pulso que viene (al que
+        // le toca cargar a un caído, también).
         let mut por_devolver: Vec<(IdFicha, bool)> = vec![];
-        if b.tipo == TipoComportamiento::Escoltar {
+        if b.tipo.es_combate() {
             for id in papeles.keys() {
                 let golpeado = self
                     .sucesos
@@ -1847,6 +1691,8 @@ pub(in crate::encuentros) mod pruebas {
         e.direccion.transiciones_direccion = 0;
         e.sucesos.clear();
         e.coordinar_planes().unwrap();
+        // Lo asignado (rutas, esperas) sale del reparto del pulso.
+        e.decidir_intentos();
     }
     /// Lo que el plan del grupo le ofrecería al jugador al terminar el pulso.
     /// Liberado el cautivo con la alarma dada, el plan pregunta primero si

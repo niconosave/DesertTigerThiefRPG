@@ -650,10 +650,41 @@ quietos.
         tolerancia. Rendimiento dentro de la puerta salvo «calles, barrio
         viejo, río» (media 1,4 → 1,6 ms, ruido); en general +5 a +10 %
         sobre 6.3 por el reparto; se juzga al cerrar 6.4.
-15. [ ] 6.4b: las de combate (Formar, Cargar, Perseguir, PorElJefe, AlCaido,
+15. [x] 6.4b: las de combate (Formar, Cargar, Perseguir, PorElJefe, AlCaido,
         Pelear y Combatir). Se retiran `planificar_movimientos`,
         `reacomodar_juntos`, `conducir_carga` y `acompasar_carga`. Con los
         detectores se decide si `V` sube.
+        Hecho (2026-12-19):
+        - `reacomodar_juntos` y `conducir_carga` son el `seguir` de Juntos y
+          Cargar (`seguir_juntos`, `seguir_carga`), al final de la decisión
+          de los planes.
+        - El reparto atiende, por bando, los papeles de combate (línea,
+          cobertura, carga, asalto, pelea, portador) y los pasos en guardia.
+          La ruta es la táctica del evaluador, con el riesgo de hoy; con
+          `V = 1`, si el primer paso choca con uno reservado o es un cruce,
+          se busca un desvío solo para ese paso. Las casillas de ataque no se
+          repiten. Quien golpea a un rival a mano conserva su lugar y su
+          ruta anotados.
+        - La carga acompasada la coordina el reparto sobre sus rutas.
+        - `movimientos` lo llena el reparto (lo leen la app y las pruebas);
+          `decidir_intentos` es la decisión del pulso, y el ayudante
+          `coordinar` de las pruebas la usa.
+        - Devolver el golpe vale para cualquiera que combate (pedido del
+          usuario).
+        - Se retiran `planificar_movimientos`, el `acompasar_carga` viejo y
+          la rama táctica de `elegir_con`; `proponer_combate` queda para la
+          huida (6.4d).
+        - Detector nuevo en el banco: «golpe a quien no pelea» (presentes):
+          cero.
+        Resultados: core 3 fallidas de antes, app 1. Trabas cortas por un
+        compañero bajan (por ejemplo, ladera elevada 133 → 72 de un pulso);
+        las largas no cambian: no vienen del combate. `V` queda en 1 y se
+        revisa después de 6.4c. El banco marca «pulsos a la vista» en dos
+        casos por cantidad de semillas, pero el total es igual en las calles
+        (528 → 526) y en el palacio ordenado sube 5 % con otro reparto de
+        desenlaces (menos sin desenlace, más capturas): divergencia y
+        balance, no traba; se juzga al cerrar 6.4. Rendimiento: media un 9 %
+        por debajo de la línea base, todo dentro de la puerta.
 16. [ ] 6.4c: las del grupo fuera de combate (Explorar, IrAlObjetivo, Mirador,
         Acecho y Arrimarse).
 17. [ ] 6.4d: las de los defensores (Rutina, Avisar y Huida). Se retiran

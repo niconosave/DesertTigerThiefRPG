@@ -210,4 +210,98 @@ impl Encuentro {
         }
         reparto
     }
+    /// Conduce una carga vigente, en pasos:
+    /// 1. **Reunión.** Cada uno va a su lugar en la línea; nadie avanza
+    ///    hasta que todos estén a un paso de su lugar.
+    /// 2. **Avance.** Formados, la línea entera avanza una casilla. Si la
+    ///    línea no entra adelante, se corta y sigue en columna.
+    /// 3. **Acometida.** Cuando alguien llega a una casilla de ataque en
+    ///    `ACOMETIDA` pulsos, cada uno elige la suya y entra con impulso.
+    pub(in crate::encuentros) fn seguir_carga(&mut self, aliado: bool) {
+        let Some(b) = self
+            .combate_vigente(aliado)
+            .filter(|b| b.tipo == TipoComportamiento::Cargar)
+        else {
+            return;
+        };
+        let (id, Some(frente)) = (b.id, b.frente) else {
+            return;
+        };
+        let lineas: BTreeMap<IdFicha, Posicion> = b
+            .papeles
+            .iter()
+            .filter(|(f, _)| self.ficha(**f).is_some_and(|f| f.puede_actuar()))
+            .filter_map(|(f, p)| match p {
+                Papel::Linea(q) => Some((*f, *q)),
+                _ => None,
+            })
+            .collect();
+        if lineas.is_empty() {
+            return;
+        }
+        let mut actores: Vec<IdFicha> = lineas.keys().copied().collect();
+        let evaluador = Evaluador::nuevo(self, aliado);
+        let acometer = evaluador
+            .llegada_al_contacto(&actores)
+            .is_some_and(|t| t <= ACOMETIDA);
+        let formados = lineas.iter().all(|(f, q)| {
+            self.ficha(*f)
+                .is_some_and(|f| distancia(f.posicion, *q) <= 1)
+        });
+        let lider = self.resguardado(aliado);
+        let frente = evaluador.encarar(frente);
+        // Formada, la línea avanza al frente siguiente. Si ahí no entra (un
+        // paso angosto, una escalera), se corta y sigue en columna: cada uno
+        // por su camino a su casilla de ataque.
+        let adelante = formados
+            .then(|| evaluador.adelantar(frente))
+            .flatten()
+            .map(|adelante| evaluador.formar(&actores, lider, adelante, None));
+        // La línea de ahora o la de adelante; si ninguna se puede formar desde
+        // donde están, también sigue en columna.
+        let formacion = match adelante {
+            Some(adelante) => adelante,
+            None => evaluador.formar(&actores, lider, frente, None),
+        };
+        let en_columna = formacion.is_none();
+        let (papeles, frente) = if acometer || en_columna {
+            actores = self.acometen(aliado, &actores);
+            let blanco = Self::blanco_de_carga(&evaluador, &actores);
+            let Ok((papeles, _)) = Self::acometida(&evaluador, &actores, &BTreeMap::new(), blanco)
+            else {
+                return;
+            };
+            (papeles, frente)
+        } else {
+            let Some(formacion) = formacion else {
+                return;
+            };
+            let papeles = formacion
+                .casillas
+                .iter()
+                .map(|(f, q)| (*f, Papel::Linea(*q)))
+                .collect();
+            (papeles, formacion.frente)
+        };
+        if acometer {
+            self.sucesos.push(Suceso::Acometida {
+                aliado,
+                participantes: actores,
+            });
+        }
+        if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
+            b.frente = Some(frente);
+            b.papeles.extend(papeles.iter().map(|(f, p)| (*f, *p)));
+        }
+        for (f, p) in papeles {
+            if let Some(d) = self
+                .direccion
+                .direcciones
+                .get_mut(&f)
+                .filter(|d| d.id == id)
+            {
+                d.papel = p;
+            }
+        }
+    }
 }
