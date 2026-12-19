@@ -567,9 +567,17 @@ etapa 5, con `medicion_pulsos` y con un commit.
 
 ### 6.3 Maniobras y planes
 
-10. [ ] La forma común de las maniobras. Cada comportamiento de hoy, de
+10. [x] La forma común de las maniobras. Cada comportamiento de hoy, de
         combate o genérico, pasa a su archivo. Por ahora siguen produciendo
         papeles para la ejecución de hoy.
+        Hecho: `direccion/maniobras/` (módulo hijo de `combate`) con un
+        archivo por maniobra de combate: al_caido, por_el_jefe, perseguir,
+        pelear, juntos, cargar y escoltar. Los `imaginar_*` pasan a
+        `conviene_*`, y la tabla `REPERTORIO` (tipo y `conviene`) reemplaza
+        la lista armada dentro de `decidir_combate`. Las genéricas (explorar,
+        recuperar, acecho, mirador, arrimarse, rutina) hoy son ejecución por
+        ficha, no elección: pasan a su archivo en 6.4, al volverse encargos.
+        Huellas idénticas.
 11. [ ] La elección uniforme en el plan, con la urgencia en el orden de hoy, y
         las consignas según su tabla. Se retiran `decidir_combate` y la lista
         en orden.
