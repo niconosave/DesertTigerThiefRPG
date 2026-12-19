@@ -343,10 +343,14 @@ impl Encuentro {
         let tipo = self.tipo_generico(plan);
         let salida = plan.tipo.evacua();
         let mut papeles = BTreeMap::new();
+        // Lo que el grupo vino a buscar (el rescatado, quien lleva el botín)
+        // no vuelve a buscar a nadie: va a la salida.
+        let protegido = self.protegido().map(|(p, _)| p);
         for &id in disponibles {
             let Some(f) = self.ficha(id) else { continue };
             let portador = if salida
                 && f.aliado
+                && Some(id) != protegido
                 && !self.fichas.iter().any(|h| h.transportado_por == Some(id))
             {
                 // Las rutas se piden cuando hacen falta: salen de la pizarra.

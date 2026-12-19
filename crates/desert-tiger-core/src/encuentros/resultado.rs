@@ -79,6 +79,24 @@ impl Encuentro {
             .map(|f| f.id)
             .collect()
     }
+    /// El protegido está en la salida y no puede irse: quedan caídos que nadie
+    /// lleva ni va a buscar.
+    pub(super) fn salida_retenida(&self) -> bool {
+        let Some((protegido, _)) = self.protegido() else {
+            return false;
+        };
+        let en_salida = self
+            .ficha(protegido)
+            .is_some_and(|f| f.puede_actuar() && !f.salio && f.posicion == self.entrada);
+        let pendientes = self.pendientes_evacuacion();
+        en_salida
+            && !pendientes.is_empty()
+            && !self
+                .direccion
+                .direcciones
+                .values()
+                .any(|d| matches!(d.papel, Papel::Portador(c) if pendientes.contains(&c)))
+    }
     /// Si alguien del grupo que sigue adentro y puede actuar llega caminando
     /// hasta alguno de los caídos que esperan ayuda.
     pub(super) fn auxilio_posible(&self) -> bool {
@@ -88,10 +106,12 @@ impl Encuentro {
             .iter()
             .filter_map(|id| self.ficha(*id).map(|f| f.posicion))
             .collect();
+        // Lo que el grupo vino a buscar no vuelve a buscar a nadie.
+        let protegido = self.protegido().map(|(p, _)| p);
         self.fichas
             .iter()
             .enumerate()
-            .filter(|(_, f)| f.aliado && f.puede_actuar())
+            .filter(|(_, f)| f.aliado && f.puede_actuar() && Some(f.id) != protegido)
             .any(|(i, _)| {
                 self.mapa_rutas(i)
                     .keys()
@@ -108,6 +128,8 @@ impl Encuentro {
         if abandonar {
             self.abandonados_confirmados
                 .extend(self.direccion.decision_evacuacion.iter().copied());
+        } else {
+            self.direccion.soltar_custodio = true;
         }
         self.direccion.decision_evacuacion.clear();
         self.reconsiderar(true);

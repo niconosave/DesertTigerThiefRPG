@@ -934,7 +934,23 @@ impl Encuentro {
                 *impulso = false;
             }
         }
-        // La escolta devuelve el golpe que recibió sin devolver.
+        // La escolta devuelve el golpe que recibió sin devolver: es una
+        // reacción de quien escolta, cualquiera sea su papel el pulso que
+        // viene (al que le toca cargar a un caído, también).
+        let mut por_devolver: Vec<(IdFicha, bool)> = vec![];
+        if b.tipo == TipoComportamiento::Escoltar {
+            for id in papeles.keys() {
+                let golpeado = self
+                    .sucesos
+                    .iter()
+                    .any(|s| matches!(s, Suceso::Golpe { blanco, .. } if blanco == id));
+                let golpeo = self
+                    .sucesos
+                    .iter()
+                    .any(|s| matches!(s, Suceso::Golpe { atacante, .. } if atacante == id));
+                por_devolver.push((*id, golpeado && !golpeo));
+            }
+        }
         for (id, papel) in papeles.iter_mut() {
             if let Papel::Escolta { devolver } = papel {
                 // También la reacción de quien lo retuvo al despegarse.
@@ -1026,6 +1042,13 @@ impl Encuentro {
                     _ => DesenlaceComportamiento::Agotado,
                 })
             });
+        for (f, debe) in por_devolver {
+            if debe {
+                self.direccion.por_devolver.insert(f);
+            } else {
+                self.direccion.por_devolver.remove(&f);
+            }
+        }
         if let Some(b) = self.direccion.comportamientos.get_mut(&id) {
             b.papeles = papeles;
             b.fase = fase;

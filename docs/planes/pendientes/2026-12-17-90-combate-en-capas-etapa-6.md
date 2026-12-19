@@ -615,8 +615,38 @@ usa encargos y reparto; si no, sigue por el camino viejo. Si en un pulso
 conviven las dos en un bando, los del camino viejo entran al reparto como
 quietos.
 
-14. [ ] 6.4a: los encargos, el reparto (`V = 1`) y la ejecución única, con
+14. [x] 6.4a: los encargos, el reparto (`V = 1`) y la ejecución única, con
         Escoltar y Evacuar (el caso de Rima). Detectores y pruebas.
+        Hecho (2026-12-19), en `direccion/reparto.rs`:
+        - `Encargo`: una acción en el lugar o «ir a» casillas con preferencia
+          (se elige por preferencia y después por llegada). Clases: quieto,
+          sacar, escolta, buscar.
+        - `repartir`: atiende por clase; nadie toma un paso reservado por
+          otro de más prioridad ni se cruza con él. La escolta usa el paso
+          ya reservado del protegido. En espera y sin ruta quedan en
+          `Direccion::reparto` (todavía no los lee ninguna maniobra: 6.4b).
+        - En el pulso, el camino viejo decide primero y el reparto reserva
+          el paso real de esos compañeros (no su lugar «como quietos»).
+        - Ajustes al construirlo, medidos en el palacio: quien se queda no
+          tapa (las reglas permiten intercambiarse); la meta tomada es solo
+          el lugar de quien llegó y se queda, y la salida se comparte. El
+          movimiento táctico planificado se adelanta a la evacuación, como
+          en el camino viejo, hasta que 6.4b lo retire.
+        - Maniobra Escoltar: devolver el golpe es una reacción de quien
+          escolta, cualquiera sea su papel (`Direccion::por_devolver`); el
+          escolta más cercano al protegido no se suelta para cargar a otro;
+          con el protegido retenido en la salida por caídos que nadie lleva
+          se ofrece la evacuación incompleta; si el jugador elige auxiliar,
+          la escolta termina hasta que no queden caídos. Lo que el grupo vino
+          a buscar no se elige como portador ni cuenta para el auxilio.
+        - Pendiente señalado por el usuario: devolver el golpe tiene que
+          poder hacerlo cualquiera que combate, no solo la escolta (6.4b);
+          revisar golpes a civiles quietos al pasar (detector en 6.4b).
+        Pruebas: pasa `la_escolta_rodea_al_rescatado_devuelve_golpes_y_lo_saca`
+        (fallaba); core 3 fallidas de antes, app 1. Banco dentro de la
+        tolerancia. Rendimiento dentro de la puerta salvo «calles, barrio
+        viejo, río» (media 1,4 → 1,6 ms, ruido); en general +5 a +10 %
+        sobre 6.3 por el reparto; se juzga al cerrar 6.4.
 15. [ ] 6.4b: las de combate (Formar, Cargar, Perseguir, PorElJefe, AlCaido,
         Pelear y Combatir). Se retiran `planificar_movimientos`,
         `reacomodar_juntos`, `conducir_carga` y `acompasar_carga`. Con los

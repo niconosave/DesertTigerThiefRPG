@@ -16,7 +16,12 @@ impl Encuentro {
             return None;
         }
         let (rescatado, motivo) = self.protegido()?;
-        if self.rivales_observados(aliado).is_empty() || !self.en_alerta(aliado) {
+        // Sin rivales, la salida es la genérica; si el jugador eligió
+        // auxiliar a un caído aunque el protegido quede sin custodio, también.
+        if self.rivales_observados(aliado).is_empty()
+            || !self.en_alerta(aliado)
+            || self.direccion.soltar_custodio
+        {
             return None;
         }
         let vigente = self
@@ -24,15 +29,33 @@ impl Encuentro {
             .filter(|b| b.tipo == TipoComportamiento::Escoltar)
             .cloned();
         // Nadie sale dejando a un caído: cada uno que no puede caminar (el
-        // rescatado incluido) lo carga quien ya lo lleva o el más cercano.
+        // rescatado incluido, primero) lo carga quien ya lo lleva o el más
+        // cercano. Pero el protegido nunca queda solo: el escolta más cercano
+        // a él no se suelta para cargar a otro; si no queda quién, el caído
+        // se decide al salir (la evacuación incompleta).
         let mut portadores: BTreeMap<IdFicha, IdFicha> = BTreeMap::new();
-        let caidos: Vec<&Ficha> = self
+        let mut caidos: Vec<&Ficha> = self
             .fichas
             .iter()
             .filter(|c| c.aliado && !c.cautivo && c.golpes == 2 && !c.salio)
             .collect();
+        caidos.sort_by_key(|c| c.id != rescatado);
+        let mut custodio: Option<IdFicha> = None;
         for c in caidos {
-            let libre = |f: &IdFicha| *f != rescatado && !portadores.contains_key(f);
+            if c.id != rescatado && custodio.is_none() {
+                let junto_a = self.ficha(rescatado).map(|r| r.posicion);
+                custodio = junto_a.and_then(|q| {
+                    disponibles
+                        .iter()
+                        .filter(|&&f| f != rescatado && !portadores.contains_key(&f))
+                        .filter_map(|&f| Some((distancia(self.ficha(f)?.posicion, q), f)))
+                        .min()
+                        .map(|(_, f)| f)
+                });
+            }
+            let libre = |f: &IdFicha| {
+                *f != rescatado && !portadores.contains_key(f) && Some(*f) != custodio
+            };
             let portador = c
                 .transportado_por
                 .filter(|p| disponibles.contains(p) && libre(p))

@@ -7,6 +7,7 @@ pub(super) mod lectura;
 pub(super) mod planes;
 pub(super) mod postura;
 pub(super) mod registro;
+pub(super) mod reparto;
 pub(super) mod seguimiento;
 pub(super) mod temple;
 
@@ -25,6 +26,15 @@ pub(super) struct Direccion {
     /// maniobras terminadas son listas compartidas.
     pub(in crate::encuentros) historial_direccion: registro::Lista<SucesoDireccion>,
     pub(in crate::encuentros) terminadas: registro::Lista<ComportamientoActivo>,
+    /// Cómo quedó el encargo de cada uno en el último reparto (en espera,
+    /// sin ruta): el plan lo lee.
+    pub(in crate::encuentros) reparto: BTreeMap<IdFicha, reparto::EstadoEncargo>,
+    /// Quien escolta y recibió un golpe sin devolverlo: lo devuelve antes de
+    /// cumplir su encargo.
+    pub(in crate::encuentros) por_devolver: BTreeSet<IdFicha>,
+    /// El jugador pidió auxiliar a un caído aunque el protegido quede sin
+    /// custodio.
+    pub(in crate::encuentros) soltar_custodio: bool,
     /// Bandos en alerta.
     pub(in crate::encuentros) alerta: BTreeSet<bool>,
     /// Paso elegido para cada actor que avanza o espera en guardia.

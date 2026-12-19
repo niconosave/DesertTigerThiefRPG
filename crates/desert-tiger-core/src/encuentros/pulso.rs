@@ -15,10 +15,24 @@ impl Encuentro {
         // 3. Decisión.
         let antes = self.fichas.clone();
         let mapas = combate::Mapas::nuevo(self);
-        let mut intentos = (0..antes.len())
-            .map(|i| self.elegir_con(i, &mapas))
+        // Los que van por encargos los recibe del reparto; el resto, por el
+        // camino viejo (PLAN-2026-090, 6.4).
+        // Primero el camino viejo, para que el reparto respete sus pasos.
+        let propios = self.en_reparto();
+        let viejos: Vec<Option<Intento>> = (0..antes.len())
+            .map(|i| (!propios.contains(&i)).then(|| self.elegir_con(i, &mapas)))
+            .collect();
+        let mut reparto = self.repartir(&propios, &viejos, &mapas);
+        let mut intentos = viejos
+            .into_iter()
+            .enumerate()
+            .map(|(i, v)| {
+                v.or_else(|| reparto.intentos.remove(&i))
+                    .unwrap_or(Intento::Esperar)
+            })
             .collect::<Vec<_>>();
         drop(mapas);
+        self.direccion.reparto = reparto.estados;
         // 4. Validación; la dirección registra lo propuesto.
         self.validar_intentos(&antes, &mut intentos);
         self.registrar_intentos(&antes, &intentos)?;
@@ -179,9 +193,15 @@ impl Encuentro {
             && !progreso
             && self.grupo_sin_direccion_practicable();
         self.bloqueado = self.sin_progreso >= 8 || estancado;
-        if self.bloqueado
-            && self.desenlace.is_none()
-            && (self.retirandose() || self.extraccion_fuera() || self.objetivo_muerto())
+        let retenida = self.direccion.decision_evacuacion.is_empty() && self.salida_retenida();
+        // Recogidos los caídos, la escolta vuelve a regir.
+        if self.pendientes_evacuacion().is_empty() {
+            self.direccion.soltar_custodio = false;
+        }
+        if self.desenlace.is_none()
+            && (retenida
+                || (self.bloqueado
+                    && (self.retirandose() || self.extraccion_fuera() || self.objetivo_muerto())))
         {
             self.direccion.decision_evacuacion = self.pendientes_evacuacion();
         }
