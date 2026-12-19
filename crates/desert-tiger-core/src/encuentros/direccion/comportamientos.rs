@@ -497,6 +497,23 @@ impl Encuentro {
         siguiente: &impl Fn(Posicion, bool) -> Option<Posicion>,
     ) -> Intento {
         let f = &self.fichas[i];
+        // Sin nadie a la vista, el grupo busca lo que todavía no conoce.
+        let Some(j) = self.blanco_de_combate(i) else {
+            return self
+                .comportamiento_explorar(i, siguiente)
+                .unwrap_or(Intento::Esperar);
+        };
+        if self.contacto(f.posicion, self.fichas[j].posicion) {
+            return Intento::Atacar(j);
+        }
+        siguiente(self.fichas[j].posicion, true)
+            .map(Intento::Mover)
+            .unwrap_or(Intento::Esperar)
+    }
+    /// El rival más cercano a la vista con quien combatir (o el objetivo de
+    /// una misión de matar, aunque no pelee).
+    pub(in crate::encuentros) fn blanco_de_combate(&self, i: usize) -> Option<usize> {
+        let f = &self.fichas[i];
         let objetivo = self.objetivo_actor();
         let enemigos = self.fichas.iter().enumerate().filter(|(_, e)| {
             e.aliado != f.aliado
@@ -510,21 +527,9 @@ impl Encuentro {
                         && e.actor().is_some_and(|a| Some(a) == objetivo)
                         && !e.muerto()))
         });
-        let blanco = enemigos
+        enemigos
             .min_by_key(|(j, e)| (distancia(f.posicion, e.posicion), *j))
-            .map(|(j, _)| j);
-        // Sin nadie a la vista, el grupo busca lo que todavía no conoce.
-        let Some(j) = blanco else {
-            return self
-                .comportamiento_explorar(i, siguiente)
-                .unwrap_or(Intento::Esperar);
-        };
-        if self.contacto(f.posicion, self.fichas[j].posicion) {
-            return Intento::Atacar(j);
-        }
-        siguiente(self.fichas[j].posicion, true)
-            .map(Intento::Mover)
-            .unwrap_or(Intento::Esperar)
+            .map(|(j, _)| j)
     }
     /// Destino que la propuesta deja registrado en el comportamiento.
     fn destino_propuesto(&self, i: usize, papel: Papel, intento: &Intento) -> Option<Posicion> {

@@ -685,8 +685,39 @@ quietos.
         desenlaces (menos sin desenlace, más capturas): divergencia y
         balance, no traba; se juzga al cerrar 6.4. Rendimiento: media un 9 %
         por debajo de la línea base, todo dentro de la puerta.
-16. [ ] 6.4c: las del grupo fuera de combate (Explorar, IrAlObjetivo, Mirador,
+16. [x] 6.4c: las del grupo fuera de combate (Explorar, IrAlObjetivo, Mirador,
         Acecho y Arrimarse).
+        Hecho (2026-12-19), en `reparto.rs`:
+        - Explorar: la frontera elegida (la que sostiene, o la más cercana)
+          con preferencia, y el resto de la frontera como alternativa: si un
+          compañero tapa el camino, va a otra. Sin frontera, va por el
+          objetivo o combate, como antes.
+        - IrAlObjetivo: liberar o tomar al llegar, golpear a quien quede
+          pegado y, si no, ir junto al objetivo.
+        - Mirador y Arrimarse (`Apostado`) y Acecho: ir a su casilla y
+          esperar; en el acecho, golpear al blanco a mano.
+        - Combatir también pasa (el rival más cercano a la vista, o
+          explorar sin nadie): `blanco_de_combate` sale de
+          `comportamiento_combatir`.
+        - El evaluador táctico solo se arma si hace falta (combate, guardia o
+          quien lleva a un caído): fuera de combate el grupo va por sus rutas.
+        - La escolta reconoce como protegido a quien lleva el botín (antes
+          solo al rescatado): en un robo se iba sola a la salida y la tapaba
+          (`el_robo_y_el_rescate_terminan_sin_bloquearse`).
+        - Cruzarse: prohibido para quedarse en el lugar del otro (el caso de
+          Rima), permitido para pasar, que es lo que las reglas hacen con dos
+          compañeros. Sin eso, en una escalera angosta quien sube a buscar a
+          un caído y quien baja a salir se esperaban 72 pulsos (fuerte,
+          semilla 9).
+        Resultados: core 3 fallidas de antes, app 1. Rendimiento: media 3 %
+        por debajo de 6.4b (peor escenario +9 %, dentro de la puerta). Banco:
+        solo «pulsos hasta el objetivo» en el fuerte (mediana 114 → 128):
+        llegan más semillas que antes (éxitos 6 → 8) y, entre las que
+        llegaban, la diferencia es de unos pulsos y viene de la divergencia
+        (la exploración va al mismo ritmo hasta el combate). Trabas: en el
+        fuerte ya no hay tapados de más de un pulso; siguen los largos de la
+        aduana (82), el descampado (32) y las calles (25), para 6.4d y el
+        cierre. `V` sigue en 1.
 17. [ ] 6.4d: las de los defensores (Rutina, Avisar y Huida). Se retiran
         `elegir_con`, `proponer_combate`, `escoltar` y las búsquedas de ruta
         por actor.
