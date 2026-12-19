@@ -495,6 +495,9 @@ facciones, aunque esta etapa no las implementa.
   `acierto_lectura`, `igualar_bandos` y la referencia de huellas. Tampoco los
   contratos 12, 13 y 15. Todo eso va a la etapa 7 (ver abajo).
 - Empujar o intercambiarse con civiles: es una mecánica nueva.
+- Las reacciones como decisión, los ataques de oportunidad según la
+  dirección y empujar para zafarse: después del refactor (ver «Después del
+  refactor: reacciones, oportunidad y empujar»).
 - Las amenazas no vistas, las pistas para encontrar al objetivo, el director
   dramático y las varias facciones.
 - El balance: que el grupo gane más en los lugares grandes.
@@ -950,6 +953,65 @@ El contrato 16 llamaba «etapa 6» a la limpieza; pasa a ser la 7. Comprende:
 
 Va después de esta etapa porque la 6 todavía usa el banco, el diagnóstico y
 las huellas.
+
+## Después del refactor: reacciones, oportunidad y empujar (pedido del usuario, 2026-12-19)
+
+No entra en la etapa 6: cambia reglas y agrega una acción nueva, y conviene
+hacerlo con la dirección nueva ya completa, que es donde cada actor recibe su
+encargo y sus reacciones. Se propone en un documento propio antes de escribir
+código.
+
+**Lo que pidió el usuario.**
+
+1. **Reaccionar es una decisión, no una obligación.** Atacar también lo es.
+   Nadie debe terminar golpeando lo que no debe: un civil quieto al pasar, o
+   en el futuro un león dormido (es «enemigo», pero despertarlo es mala idea).
+2. **La oportunidad depende de la dirección.** Hay ataque de oportunidad
+   cuando alguien intenta pasar al lado de un enemigo. Si dos están
+   enfrentados y uno da un paso atrás, alejándose, eso no da la oportunidad.
+3. **Empujar para zafarse.** Sobre todo para el rescatado y su escolta: si al
+   huir se les pega un enemigo, seguir corriendo le daría varios ataques de
+   oportunidad. En vez de pelear, pueden intentar empujarlo para sacárselo de
+   encima y seguir escapando. Empujar puede salir bien o fallar.
+
+**Cómo es hoy** (`reglas/golpear.rs`).
+
+- La reacción es automática: quien está peleando golpea, una vez por pulso, a
+  un rival en contacto que ubicó y que pelea, si ese rival se mueve, sale o
+  huye. Cualquier movimiento cuenta, también alejarse.
+- Ya excluye a la gente que no pelea (`pelea()`: los «presentes»). El usuario
+  vio golpes a un civil quieto en la calle: hay que encontrar por qué (un
+  detector en el banco en 6.4b; puede ser alguien no marcado como presente o
+  un camino de ataque que no pasa por el filtro).
+- «Devolver el golpe» (6.4a) es otra cosa: una decisión de la maniobra, hoy
+  solo de la escolta. En 6.4b pasa a ser de cualquiera que combate.
+
+**Por qué no es un parche si se hace así.**
+
+- **Reaccionar como decisión.** Con la dirección nueva, cada actor tiene un
+  encargo. La reacción pasa a ser parte del encargo («reacciono contra quien
+  pase junto a mí», «no reacciono»), decidida por la maniobra con lo que el
+  actor sabe. Las reglas solo resuelven las reacciones declaradas. La misma
+  puerta sirve para no atacar lo que no conviene (el dormido, el civil): es
+  la maniobra la que decide, no un filtro suelto en las reglas.
+- **La dirección.** Es una regla de movimiento: hay oportunidad si el paso
+  del que se mueve lo deja todavía en contacto (pasa al lado) o lo cruza por
+  delante; no la hay si se aleja derecho. Va en las reglas, una sola vez, y
+  vale para todos. Cambia el balance: se mide con el banco.
+- **Empujar.** Es una acción nueva en las reglas (`Intento::Empujar`): una
+  tirada enfrentada; si sale bien, el empujado retrocede una casilla (y quizá
+  cede) y el que empuja sigue; si falla, queda trabado. Las maniobras la usan
+  como un encargo más (el protegido o la escolta que se zafa), con el reparto
+  decidiendo el paso. Necesita su texto en la app (un momento nuevo).
+
+**Orden propuesto.** Después de 6.7 (y antes o junto con la etapa 7):
+
+1. el detector de golpes a quien no peleaba y su causa;
+2. la reacción como parte del encargo;
+3. la oportunidad según la dirección;
+4. empujar, con sus pruebas y su texto.
+
+Cada paso con banco y prueba jugable: cambia cómo se siente el combate.
 
 ## Resultado de la implementación
 
