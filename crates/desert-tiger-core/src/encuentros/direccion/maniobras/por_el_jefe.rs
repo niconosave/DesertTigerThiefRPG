@@ -11,17 +11,11 @@ impl Encuentro {
         let _perfil = crate::perfil::medir("conviene_por_el_jefe");
         let aliado = Self::bando_del_plan(plan);
         let jefe = self.lider(!aliado).ok_or("sin jefe rival")?;
-        if aliado && self.consigna(Consigna::Cargar) {
-            return Err("hay orden de cargar".into());
-        }
-        if aliado && self.consigna(Consigna::Resistir) && !self.consigna(Consigna::PorElJefe) {
-            return Err("resisten en su lugar".into());
-        }
         let observado = self.rivales_observados(aliado).iter().any(|r| r.id == jefe);
         if !observado {
             return Err("el jefe rival no está a la vista".into());
         }
-        let ordenado = aliado && self.consigna(Consigna::PorElJefe);
+        let ordenado = aliado && plan.tiene(Consigna::PorElJefe);
         // Sin orden, nadie se suelta de un rival para ir por el jefe: los
         // trabados siguen peleando donde están.
         let trabado = |f: &IdFicha| {

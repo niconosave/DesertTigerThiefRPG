@@ -10,9 +10,6 @@ impl Encuentro {
     ) -> Result<Propuesta, String> {
         let _perfil = crate::perfil::medir("conviene_cargar");
         let aliado = Self::bando_del_plan(plan);
-        if aliado && self.consigna(Consigna::Resistir) && !self.consigna(Consigna::Cargar) {
-            return Err("resisten en su lugar".into());
-        }
         let rivales: Vec<IdFicha> = self
             .rivales_observados(aliado)
             .iter()
@@ -25,7 +22,7 @@ impl Encuentro {
         let evaluador = Evaluador::nuevo(self, aliado);
         // Una carga solo tiene sentido si alguien llega pronto al contacto;
         // ordenada desde más lejos, la orden espera mientras se acercan.
-        let orden = aliado && self.consigna(Consigna::Cargar);
+        let orden = aliado && plan.tiene(Consigna::Cargar);
         let contacto = evaluador
             .llegada_al_contacto(disponibles)
             .filter(|t| *t <= ALCANCE_CARGA)

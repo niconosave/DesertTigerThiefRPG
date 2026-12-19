@@ -12,12 +12,9 @@ impl Encuentro {
         let aliado = Self::bando_del_plan(plan);
         let propios = self.capaces_de(aliado);
         let rivales = u8::try_from(self.rivales_observados(aliado).len()).unwrap_or(u8::MAX);
-        if aliado && (self.consigna(Consigna::Cargar) || self.consigna(Consigna::PorElJefe)) {
-            return Err("hay orden de atacar".into());
-        }
         // Con la orden de resistir se cierran en el mejor lugar que tengan,
         // vengan o no a buscarlos y aunque sean más.
-        let resistir = aliado && self.consigna(Consigna::Resistir);
+        let resistir = aliado && plan.tiene(Consigna::Resistir);
         if disponibles.is_empty() || (propios > rivales && !resistir) {
             return Err(format!(
                 "no están en inferioridad ({propios} contra {rivales})"

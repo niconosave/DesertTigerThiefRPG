@@ -578,9 +578,20 @@ etapa 5, con `medicion_pulsos` y con un commit.
         recuperar, acecho, mirador, arrimarse, rutina) hoy son ejecución por
         ficha, no elección: pasan a su archivo en 6.4, al volverse encargos.
         Huellas idénticas.
-11. [ ] La elección uniforme en el plan, con la urgencia en el orden de hoy, y
+11. [x] La elección uniforme en el plan, con la urgencia en el orden de hoy, y
         las consignas según su tabla. Se retiran `decidir_combate` y la lista
         en orden.
+        Hecho: cada maniobra de `REPERTORIO` lleva su urgencia (D4 resuelta:
+        Pelear antes que Juntos y Cargar) y la función `urgencia` aparte se
+        retira. `repertorio(plan)` aplica las consignas: Cargar y PorElJefe
+        fuerzan su maniobra con urgencia de orden; Resistir deja AlCaido,
+        Pelear y Juntos. Las maniobras ya no preguntan por consignas para
+        excluirse (solo las leen del plan como parámetro: Resistir en Juntos,
+        la orden en Cargar y PorElJefe). `elegir_maniobra` es la elección
+        uniforme. `decidir_combate` queda solo como el momento de decidir
+        (vigente, respuesta, caída) hasta que 6.4 lo absorba en el plan.
+        Banco: diferencias dentro de la tolerancia de 2 semillas; huellas
+        idénticas (sus escenarios no pasan por los casos cambiados).
 12. [ ] Las maniobras terminadas y el historial salen del estado que se copia
         (regla 6).
 13. [ ] Pruebas de capacidad, banco y conteo de momentos, contra las

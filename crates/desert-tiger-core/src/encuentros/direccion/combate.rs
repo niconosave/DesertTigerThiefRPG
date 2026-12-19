@@ -96,17 +96,6 @@ pub enum DesenlaceComportamiento {
 
 /// Combustible de Juntos: una línea aguanta mientras el rival no la rompa.
 const COMBUSTIBLE_JUNTOS: u8 = 12;
-/// Orden de urgencia: menor es más urgente.
-fn urgencia(tipo: TipoComportamiento) -> u8 {
-    match tipo {
-        TipoComportamiento::Escoltar | TipoComportamiento::AlCaido => 0,
-        TipoComportamiento::PorElJefe => 1,
-        TipoComportamiento::Perseguir => 2,
-        TipoComportamiento::Juntos => 3,
-        TipoComportamiento::Cargar => 4,
-        _ => 5,
-    }
-}
 /// La pelea trabada dura lo que dure el contacto: no se agota.
 const COMBUSTIBLE_PELEA: u8 = u8::MAX;
 /// Al elegir dónde pelear, cada rival más encima de la casilla cuesta como
@@ -364,19 +353,11 @@ impl Encuentro {
             });
         }
         let mapa = MapaPeligro::calcular(self, aliado, &BTreeMap::new());
-        let mut evaluados: Vec<Evaluacion> = vec![];
-        let mut elegido = None;
-        for m in maniobras::REPERTORIO {
-            let tipo = m.tipo;
-            match (m.conviene)(self, plan, disponibles, &mapa) {
-                Ok(p) => {
-                    evaluados.push((tipo, Ok(p.motivo)));
-                    elegido = Some(p);
-                    break;
-                }
-                Err(razon) => evaluados.push((tipo, Err(razon))),
-            }
-        }
+        let (evaluados, elegida) = self.elegir_maniobra(plan, disponibles, &mapa);
+        let (urgencia_elegida, elegido) = match elegida {
+            Some((u, p)) => (u, Some(p)),
+            None => (u8::MAX, None),
+        };
         let ordenado = elegido.as_ref().is_some_and(|p| {
             matches!(
                 p.tipo,
@@ -412,7 +393,7 @@ impl Encuentro {
                 Some(e) => {
                     e.tipo != v.tipo
                         && (v.fase == FaseComportamiento::Tension
-                            || urgencia(e.tipo) < urgencia(v.tipo)
+                            || urgencia_elegida < maniobras::urgencia(v.tipo)
                             || !respuesta_pendiente)
                 }
                 None => !respuesta_pendiente,
