@@ -134,13 +134,36 @@ pub struct SucesoDireccion {
 }
 impl Encuentro {
     pub fn comportamiento(&self, id: IdComportamiento) -> Option<&ComportamientoActivo> {
-        self.direccion.comportamientos.get(&id)
+        self.direccion
+            .comportamientos
+            .get(&id)
+            .or_else(|| self.direccion.terminadas.recientes().find(|b| b.id == id))
     }
     pub fn memoria_plan(&self, id: IdPlan) -> Option<&MemoriaPlan> {
         self.direccion.memoria_planes.get(&id)
     }
-    pub fn sucesos_direccion(&self) -> &[SucesoDireccion] {
-        &self.direccion.historial_direccion
+    pub fn sucesos_direccion(&self) -> Vec<SucesoDireccion> {
+        self.direccion
+            .historial_direccion
+            .en_orden()
+            .into_iter()
+            .cloned()
+            .collect()
+    }
+    /// Las maniobras terminadas salen del estado que se copia (regla 6).
+    fn archivar_terminadas(&mut self) {
+        let ids: Vec<IdComportamiento> = self
+            .direccion
+            .comportamientos
+            .values()
+            .filter(|b| b.terminado())
+            .map(|b| b.id)
+            .collect();
+        for id in ids {
+            if let Some(b) = self.direccion.comportamientos.remove(&id) {
+                self.direccion.terminadas.agregar(b);
+            }
+        }
     }
 
     pub(in crate::encuentros) fn cambiar_comportamiento(
@@ -158,7 +181,7 @@ impl Encuentro {
         let anterior = b.estado;
         b.estado = nuevo;
         b.bloqueo = motivo;
-        self.direccion.historial_direccion.push(SucesoDireccion {
+        self.direccion.historial_direccion.agregar(SucesoDireccion {
             pulso: self.pulso,
             plan: b.plan,
             participantes: b.participantes.clone(),
@@ -230,7 +253,7 @@ impl Encuentro {
                     resultados: vec![],
                 });
             if !existe || memoria.estado != p.estado {
-                self.direccion.historial_direccion.push(SucesoDireccion {
+                self.direccion.historial_direccion.agregar(SucesoDireccion {
                     pulso: self.pulso,
                     plan: p.id,
                     participantes: p.participantes.clone(),
@@ -242,7 +265,7 @@ impl Encuentro {
                 });
             }
             if memoria.fase != fase {
-                self.direccion.historial_direccion.push(SucesoDireccion {
+                self.direccion.historial_direccion.agregar(SucesoDireccion {
                     pulso: self.pulso,
                     plan: p.id,
                     participantes: p.participantes.clone(),
@@ -410,5 +433,6 @@ impl Encuentro {
             };
             self.cambiar_comportamiento(id, nuevo, motivo);
         }
+        self.archivar_terminadas();
     }
 }

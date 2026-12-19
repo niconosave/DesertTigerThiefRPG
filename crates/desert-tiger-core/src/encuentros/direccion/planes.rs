@@ -140,7 +140,7 @@ impl Encuentro {
             id,
             ComportamientoActivo::nuevo(id, plan, tipo, participantes),
         );
-        self.direccion.historial_direccion.push(SucesoDireccion {
+        self.direccion.historial_direccion.agregar(SucesoDireccion {
             pulso: self.pulso,
             plan,
             participantes: participantes.to_vec(),

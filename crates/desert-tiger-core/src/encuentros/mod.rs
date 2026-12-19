@@ -941,7 +941,14 @@ impl Encuentro {
         for f in &self.fichas {
             let _ = write!(h, "{:?}", self.direccion.direcciones.get(&f.id));
         }
-        let _ = write!(h, "{:?}", self.direccion.comportamientos);
+        let todos: BTreeMap<_, _> = self
+            .direccion
+            .terminadas
+            .recientes()
+            .map(|b| (&b.id, b))
+            .chain(self.direccion.comportamientos.iter())
+            .collect();
+        let _ = write!(h, "{:?}", todos);
         h.0
     }
 

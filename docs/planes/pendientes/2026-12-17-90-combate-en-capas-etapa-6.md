@@ -592,10 +592,20 @@ etapa 5, con `medicion_pulsos` y con un commit.
         (vigente, respuesta, caída) hasta que 6.4 lo absorba en el plan.
         Banco: diferencias dentro de la tolerancia de 2 semillas; huellas
         idénticas (sus escenarios no pasan por los casos cambiados).
-12. [ ] Las maniobras terminadas y el historial salen del estado que se copia
+12. [x] Las maniobras terminadas y el historial salen del estado que se copia
         (regla 6).
-13. [ ] Pruebas de capacidad, banco y conteo de momentos, contra las
-        tolerancias.
+        Hecho: `direccion/registro.rs` con `Lista`, una lista compartida que
+        solo crece al final (copiarla cuesta una referencia). El historial y
+        las maniobras terminadas (`terminadas`, archivadas al cierre de
+        `registrar_direccion`) viven ahí; `comportamiento(id)` busca también
+        en las terminadas y `sucesos_direccion()` devuelve una copia en orden.
+        Huellas idénticas; rendimiento mejor que la línea base en todos los
+        escenarios (por ejemplo, barrio ordenado sin agua 4,8 → 4,5 ms;
+        fuerte en descampado 9,0 → 8,6 ms).
+13. [x] Pruebas de capacidad, banco y conteo de momentos, contra las
+        tolerancias. Banco tras el ítem 11 dentro de la tolerancia de 2
+        semillas; el 12 no cambia comportamiento (huellas idénticas). Las
+        trabas siguen en el nivel de la línea base: se juzgan al cerrar 6.4.
 
 ### 6.4 Encargos, reparto y ejecución, por partes
 

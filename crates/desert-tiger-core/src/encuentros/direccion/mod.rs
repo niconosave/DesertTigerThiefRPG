@@ -6,6 +6,7 @@ pub(super) mod comportamientos;
 pub(super) mod lectura;
 pub(super) mod planes;
 pub(super) mod postura;
+pub(super) mod registro;
 pub(super) mod seguimiento;
 pub(super) mod temple;
 
@@ -20,7 +21,10 @@ pub(super) struct Direccion {
     pub(in crate::encuentros) transiciones_direccion: u16,
     pub(in crate::encuentros) comportamientos: BTreeMap<IdComportamiento, ComportamientoActivo>,
     pub(in crate::encuentros) memoria_planes: BTreeMap<IdPlan, MemoriaPlan>,
-    pub(in crate::encuentros) historial_direccion: Vec<SucesoDireccion>,
+    /// Lo terminado no se copia en cada pulso (regla 6): el historial y las
+    /// maniobras terminadas son listas compartidas.
+    pub(in crate::encuentros) historial_direccion: registro::Lista<SucesoDireccion>,
+    pub(in crate::encuentros) terminadas: registro::Lista<ComportamientoActivo>,
     /// Bandos en alerta.
     pub(in crate::encuentros) alerta: BTreeSet<bool>,
     /// Paso elegido para cada actor que avanza o espera en guardia.
