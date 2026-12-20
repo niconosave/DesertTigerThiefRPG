@@ -41,7 +41,9 @@ impl Encuentro {
         let papeles = if plan.tiene(Consigna::Escabullirse) {
             self.acecho(disponibles)
         } else if plan.tiene(Consigna::Arrimarse) {
-            self.arrimarse(disponibles)
+            let (centro, papeles) = self.arrimarse(plan, disponibles);
+            efectos.push(Efecto::Puesto(plan.id, centro));
+            papeles
         } else {
             let (puesto, papeles) = self.ir_al_mirador(plan, disponibles);
             efectos.push(Efecto::Puesto(plan.id, puesto));

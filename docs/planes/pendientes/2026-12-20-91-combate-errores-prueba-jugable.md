@@ -206,6 +206,48 @@ La reproducción suma cuántas veces el grupo se cierra contra un paso y en el
 lugar. El detector 1-3 también cuenta a quien queda expuesto por ceder ante
 un golpe, no por decisión: se tiene en cuenta al leerlo.
 
+## Paso 4: la carga formada y el lugar que se sostiene (2026-12-20)
+
+Los registros mostraron que la carga en dos tiempos ya existía (el grupo se
+arrima y la maniobra `Cargar` se reúne en línea antes de acometer), pero se
+rompía en dos lugares, y que el puesto que cambia no era el mirador:
+
+- **La línea acomete formada** (`maniobras/cargar.rs`). Bastaba con que
+  *uno* llegara al contacto en dos pulsos para que todos acometieran, aunque
+  otro viniera de lejos: ese salía solo contra varios. Ahora acometen cuando
+  cada uno está a dos pasos o menos de su lugar en la línea; con el rival ya
+  en contacto, igual.
+- **El lugar para arrimarse se conserva** (`planes/sigilo.rs`). Tras elegir
+  «cargar», el lugar se recalculaba en cada pulso contra el enemigo más
+  cercano del momento: si ese guardia caminaba (en el caso de Kazir, Nazur
+  apartándose de su puesto), el grupo iba y venía detrás de él. Ahora el
+  lugar elegido queda en `PlanLocal::puesto` y se conserva mientras quede un
+  enemigo a un salto de la línea, también cuando no había lugar a salvo y se
+  usó el último recurso.
+- **Cada uno conserva su casilla** (`lugares_alrededor`, para el mirador,
+  el arrimarse y el acecho). Con las mismas casillas, el reparto por cercanía
+  las cambiaba entre compañeros a medida que se movían: dos se pasaban la
+  casilla de un lado al otro sin llegar nunca.
+
+La propuesta de medir el mirador contra la ronda conocida se probó y se
+descartó: en el caso reproducido Kazir es un guardia fijo y el mirador no era
+lo que cambiaba.
+
+**Resultados.** En la reproducción, el puesto que cambia (error 5) pasa de
+27 veces en 5 semillas a 0; las cargas que quedan solas en las emboscadas,
+de 9 a 6. Las que quedan son de un grupo que ya venía partido antes de la
+carga (uno del otro lado de una pared, o trabado en una puerta detrás de
+dos sirvientes): es el error 7, del paso 6. En el banco, las cargas que
+terminan en `QuedaSolo` pasan de 26 a 18 y las que rompen al rival, de 35 a
+44; las idas y vueltas del campamento bajan (peor racha de 9 a 3). Sin trabas
+nuevas; lo fuera de tolerancia es lo de los pasos 2 y 3, más pulsos a la
+vista en las calles ordenadas y la mediana hasta el objetivo del Gran puerto
+(143 a 176, sobre dos o tres partidas que llegan). Rendimiento: medias de 10
+ms o menos (el fuerte, 9,7). Pruebas: las fallas de antes. Dos pruebas de la
+sesión cambiaron de desenlace (ahora el grupo termina capturado) y su ayuda
+`cierre` no sabía cerrar un encuentro que todavía tenía algo por publicar:
+se adaptó.
+
 ## Pasos
 
 1. [x] Reproducir los siete errores con semillas (campamento y palacio) y
@@ -215,7 +257,8 @@ un golpe, no por decisión: se tiene en cuenta al leerlo.
 2. [x] A: la exposición en el contexto y su uso en el reparto; «esperar»
        sostiene la línea; la escolta rodea. (2026-12-20, ver «Paso 2».)
 3. [x] A: el lugar para resistir (la 6.6). (2026-12-20, ver «Paso 3».)
-4. [ ] B: cargar desde el acecho en dos tiempos; el puesto sobre la ronda.
+4. [x] B: cargar desde el acecho en dos tiempos; el puesto sobre la ronda.
+       (2026-12-20, ver «Paso 4».)
 5. [ ] C: puertas en la infiltración y el detector de intercambios.
 6. [ ] C: la búsqueda del objetivo repartida por el plan.
 7. [ ] Cierre: banco (con visto bueno para regrabar), rendimiento, prueba

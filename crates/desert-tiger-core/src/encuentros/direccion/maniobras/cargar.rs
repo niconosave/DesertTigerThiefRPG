@@ -215,8 +215,9 @@ impl Encuentro {
     ///    hasta que todos estén a un paso de su lugar.
     /// 2. **Avance.** Formados, la línea entera avanza una casilla. Si la
     ///    línea no entra adelante, se corta y sigue en columna.
-    /// 3. **Acometida.** Cuando alguien llega a una casilla de ataque en
-    ///    `ACOMETIDA` pulsos, cada uno elige la suya y entra con impulso.
+    /// 3. **Acometida.** Formada la línea, cuando alguien llega a una
+    ///    casilla de ataque en `ACOMETIDA` pulsos, cada uno elige la suya y
+    ///    entra con impulso.
     pub(in crate::encuentros) fn seguir_carga(&mut self, aliado: bool) {
         let Some(b) = self
             .combate_vigente(aliado)
@@ -241,13 +242,20 @@ impl Encuentro {
         }
         let mut actores: Vec<IdFicha> = lineas.keys().copied().collect();
         let evaluador = Evaluador::nuevo(self, aliado);
-        let acometer = evaluador
-            .llegada_al_contacto(&actores)
-            .is_some_and(|t| t <= ACOMETIDA);
         let formados = lineas.iter().all(|(f, q)| {
             self.ficha(*f)
                 .is_some_and(|f| distancia(f.posicion, *q) <= 1)
         });
+        // Solo la línea formada acomete: si uno todavía viene de lejos, los
+        // demás lo esperan en su lugar aunque el rival esté cerca. Basta con
+        // que cada uno esté a dos pasos de su lugar (llega en la acometida);
+        // con el rival ya encima no hay espera que valga.
+        let arrimados = lineas.iter().all(|(f, q)| {
+            self.ficha(*f)
+                .is_some_and(|f| distancia(f.posicion, *q) <= 2)
+        });
+        let contacto = evaluador.llegada_al_contacto(&actores);
+        let acometer = contacto.is_some_and(|t| t == 0 || (arrimados && t <= ACOMETIDA));
         let lider = self.resguardado(aliado);
         let frente = evaluador.encarar(frente);
         // Formada, la línea avanza al frente siguiente. Si ahí no entra (un

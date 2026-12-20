@@ -2,7 +2,7 @@
 //! del grupo evitan lo que vigilarán los guardias (`mapa_rutas`). Si no hay
 //! paso oculto (ver `sigilo`), el jugador decide; formar línea y cargar es
 //! arrimarse como en `Emboscar`.
-use super::super::combate::Decision;
+use super::super::combate::{Decision, Efecto};
 use super::super::*;
 use super::Cambio;
 
@@ -14,11 +14,12 @@ impl Encuentro {
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Decision {
         if plan.tiene(Consigna::Arrimarse) {
+            let (centro, papeles) = self.arrimarse(plan, disponibles);
             return Decision {
                 tipo: TipoComportamiento::Acechar,
-                papeles: self.arrimarse(disponibles),
+                papeles,
                 inicio: None,
-                efectos: vec![],
+                efectos: vec![Efecto::Puesto(plan.id, centro)],
             };
         }
         self.decidir_generico(plan, disponibles, reservados)

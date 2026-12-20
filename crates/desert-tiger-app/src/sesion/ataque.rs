@@ -1426,6 +1426,15 @@ mod pruebas {
                     p.procesar(IntencionFrontend::ContinuarCierre { token })
                         .unwrap();
                 }
+                // Antes de cerrar se publica lo que quedaba del encuentro
+                // (así pasa con una captura): se vuelve a cerrar.
+                VistaSesion::Encuentro(n) if n.finalizado => {
+                    p.procesar(IntencionFrontend::CerrarEncuentro {
+                        id: n.id,
+                        paso: n.paso,
+                    })
+                    .unwrap();
+                }
                 otra => panic!("cierre inesperado: {otra:?}"),
             }
         }
