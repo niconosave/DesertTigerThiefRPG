@@ -1195,6 +1195,33 @@ Las otras familias (detalle en el plan 089):
 5. Su cota (4.6.5) y su costo medido al generar.
 6. Al menos un consumidor. Lo que nadie consulta no se calcula.
 
+### 4.9 Capa 6: la dirección (etapa 6)
+
+Vive en `encuentros/direccion/`. Cada pulso, por bando:
+
+1. **Plan** (`planes/`): elige qué busca el bando y los cambios de plan
+   (`planes/cambios.rs`). Ofrece las decisiones del jugador.
+2. **Maniobra** (`maniobras/`): `Cargar`, `Juntos`, `Pelear`, `Perseguir`,
+   `AlCaido`, `PorElJefe`, `Escoltar`. Lee la pizarra y el contexto y le da
+   a cada participante un encargo.
+3. **Encargo** (`reparto.rs`): `Accion` (en el lugar), `Paso` o `Pasos`
+   (al lado), `Ir` (casillas a las que le sirve ir) o `Tactico` (ruta del
+   evaluador de postura), con su preferencia.
+4. **Reparto** (`repartir_bando`): atiende por clase de prioridad (`Quieto`,
+   `Sacar`, `AbrirPaso`, `Acometer`, `Linea`, `Escolta`, `Buscar`,
+   `Rutina`). Sin repetir meta, reserva el próximo paso de cada uno
+   (`Reservas`, `V = 1`). La carga se acompasa: quien llegaría antes espera,
+   y la clase se reparte de nuevo sin él. Una pasada final hace que los
+   encargos flexibles que dan contra alguien quieto vuelvan a decidir. Quien
+   no consigue casilla queda «en espera» y quien no tiene camino, «sin ruta»;
+   el plan lo sabe.
+5. **Ejecución**: el reparto devuelve una acción por ficha; las reglas
+   (capa 2) la resuelven. Los compañeros se intercambian si los dos se
+   mueven; quien se queda tapa. Un guardia que choca con un intruso que no
+   vio lo descubre (`Suceso::Choque`).
+
+Invariante: ninguna ficha que puede actuar decide fuera del reparto.
+
 ### 4.7 App y terminal
 
 - `peligro_visible()` (`combate.rs:1988`) lee `peligro(Bando::Grupo)` de la

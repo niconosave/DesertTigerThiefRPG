@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-090 |
-| Estado | En curso (aprobado el 2026-12-17) |
+| Estado | Completado (2026-12-20) |
 | Creado | 2026-12-17 |
-| Actualizado | 2026-12-17 |
+| Actualizado | 2026-12-20 |
 
 ## Resultado buscado
 
@@ -835,9 +835,9 @@ un commit.
 ### 6.7 Cierre
 
 20. [x] Se borra el código viejo que quedó sin uso. (2026-12-19: el camino viejo ya se había retirado en 6.4; el compilador no avisa nada y la búsqueda de funciones públicas sin uso solo encontró `lectura_del_bando`, que se borra. Reubicar los archivos según «Cómo queda el código» queda para la etapa 7.)
-21. [ ] Banco con la referencia regrabada y binarios de release y debug.
+21. [x] Banco con la referencia regrabada y binarios de release y debug. (2026-12-20, con el visto bueno del usuario.)
 22. [x] Prueba jugable del usuario. (2026-12-19: el rendimiento se nota muy mejorado; los errores tácticos quedan en «Errores de la prueba jugable».)
-23. [ ] Documentos: una sección nueva del diseño sobre la dirección, la
+23. [x] Documentos (2026-12-20: diseño sección 17, contrato 16 sección 4.9, aviso en el contrato 13): una sección nueva del diseño sobre la dirección, la
         capa 6 en el contrato 16 y un aviso en el contrato 13.
 
 ## Verificación
@@ -1225,13 +1225,24 @@ viera) y las líneas enfrentadas del campamento.
 
 ## Resultado de la implementación
 
-> Completar antes de mover a `completados/`.
-
-- Fecha de finalización:
-- Resultado:
-- Verificaciones ejecutadas:
-- Desviaciones respecto del plan:
-- Trabajo posterior: plan de la etapa 7 (limpieza).
+- Fecha de finalización: 2026-12-20.
+- Resultado: la dirección nueva (plan, maniobra, encargo, reparto del bando,
+  ejecución) reemplaza a la anterior; todos los que pueden actuar deciden por
+  el reparto. Desaparecen las trabas largas de la línea base (aduana 82,
+  calles 99, descampado 32); calles ordenado pasa de 4 bloqueadas y 8 éxitos
+  a 0 y 14. El usuario nota el juego mucho más fluido.
+- Verificaciones ejecutadas: core y app sin fallas nuevas (las 3 y la 1 de
+  antes); banco de capacidad regrabado (160 partidas); rendimiento igual a la
+  etapa 5, dentro del ruido; prueba jugable del usuario (2026-12-19).
+- Desviaciones respecto del plan: la 6.6 no se hizo; la prueba jugable la
+  pide y pasa a la etapa corta siguiente. Fuera de tolerancia quedaron el
+  fuerte (pulsos hasta el objetivo 114 → 126) y los «pulsos esperando» del
+  palacio ordenado; se aceptan por la prioridad de rendimiento y trabas.
+  Quedan dos trabas con causa anotada (aduana semilla 14, palacio ordenado
+  semilla 6). La reubicación de archivos pasa a la etapa 7.
+- Trabajo posterior: la etapa corta con los siete errores de la prueba
+  jugable (incluye la 6.6); la etapa 7 (limpieza); reacciones, oportunidad y
+  empujar.
 
 ## Anexo: propuesta 1, arreglar la dirección actual (descartada, 2026-12-17)
 

@@ -8,6 +8,14 @@
 | Mecánicas | [Combate: comportamientos, mapa de peligro y temple](../../diseno/combate-comportamientos-peligro-y-temple.md), versión 0.2 |
 | Ejecución | [PLAN-2026-058](../../planes/pendientes/2026-12-05-58-combate-comportamientos-peligro-y-temple.md) |
 
+
+> **Aviso (2026-12-19).** La etapa 6 del refactor en capas
+> ([contrato 16](./16-combate-refactor-en-capas.md), sección 4.9) cambió cómo
+> los comportamientos proponen acciones. Ahora dan encargos, y un reparto
+> por bando decide el movimiento de cada uno. Lo que este contrato dice sobre
+> cómo cada participante elige su casilla ya no está vigente. La
+> actualización completa se hace en la etapa 7.
+
 ## 1. Autoridad y alcance
 
 Este contrato traduce el diseño de mecánicas a código. Modifica el

@@ -539,3 +539,33 @@ así, con el plan 089 como detalle:
 
 Resultado: todos los escenarios pesados quedan con 10 ms o menos de media y
 25 ms o menos de máximo por pulso.
+
+## 17. La dirección (etapa 6, 2026-12-19)
+
+La etapa 6 rehízo cómo decide cada bando, con el plan 090 como detalle. La
+cadena quedó así:
+
+**Bando → Plan → Maniobra → Encargo → Reparto del bando → Ejecución → Reglas.**
+
+- **Plan.** Decide qué busca el bando (infiltrarse, asaltar, salir, vigilar,
+  defender, huir) y cuándo pasa a otro plan. Ofrece las decisiones del
+  jugador.
+- **Maniobra.** Lo que hace el bando en el combate (cargar, juntos, pelear,
+  perseguir, al caído, por el jefe, escoltar). Coordina: elige frente,
+  líneas y blancos.
+- **Encargo.** Lo que la maniobra le pide a cada uno: una acción en el lugar,
+  unos pasos, o las casillas a las que le sirve ir, con su preferencia.
+- **Reparto del bando.** Atiende los encargos por prioridad, sin repetir
+  meta, y reserva el próximo paso de cada uno. Así no se tapan ni se cruzan
+  entre compañeros. Todos los que pueden actuar pasan por acá, incluida la
+  rutina de los guardias.
+- **Ejecución y reglas.** Mueven, golpean y resuelven los choques, sin
+  decidir nada.
+
+Lo que se ganó: se acabaron las trabas largas entre compañeros y las
+búsquedas de ruta por actor, y el rendimiento quedó igual o mejor.
+
+Lo que falta: la prueba jugable del 2026-12-19 mostró siete errores tácticos
+(dónde pararse, quién se expone solo, cargar desde una fila, el puesto de
+acecho, la búsqueda del objetivo). Están anotados en el plan 090 y se
+atienden en una etapa corta después.
