@@ -834,7 +834,7 @@ un commit.
 
 ### 6.7 Cierre
 
-20. [ ] Se borra el código viejo que quedó sin uso.
+20. [x] Se borra el código viejo que quedó sin uso. (2026-12-19: el camino viejo ya se había retirado en 6.4; el compilador no avisa nada y la búsqueda de funciones públicas sin uso solo encontró `lectura_del_bando`, que se borra. Reubicar los archivos según «Cómo queda el código» queda para la etapa 7.)
 21. [ ] Banco con la referencia regrabada y binarios de release y debug.
 22. [ ] Prueba jugable del usuario.
 23. [ ] Documentos: una sección nueva del diseño sobre la dirección, la

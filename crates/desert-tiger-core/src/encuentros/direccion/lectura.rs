@@ -380,20 +380,6 @@ impl Encuentro {
     pub fn lectura_de(&self, rival: IdFicha) -> Option<(Lectura, u8)> {
         self.direccion.lectura.lecturas.get(&rival).copied()
     }
-
-    /// La lectura que más se repite entre los rivales vistos hace poco.
-    pub fn lectura_del_bando(&self) -> Option<Lectura> {
-        let mut cuenta: BTreeMap<Lectura, usize> = BTreeMap::new();
-        for (l, _) in self.direccion.lectura.lecturas.values() {
-            if *l != Lectura::Desconocido {
-                *cuenta.entry(*l).or_default() += 1;
-            }
-        }
-        cuenta
-            .into_iter()
-            .max_by_key(|(l, n)| (*n, std::cmp::Reverse(*l)))
-            .map(|(l, _)| l)
-    }
 }
 
 /// Pulsos por el camino desde las casillas más cercanas de `origenes` a cada
