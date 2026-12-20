@@ -195,6 +195,8 @@ const RESPALDO: u32 = 1 << 16;
 
 /// Hasta qué distancia un rival alcanza una casilla en el próximo pulso:
 /// da un paso y golpea.
+/// Hasta dónde del líder buscan los demás al explorar.
+const CERCA_DEL_LIDER: u16 = 8;
 const ALCANCE_RIVAL: u16 = 2;
 
 /// Cuánto se expone quien se para en una casilla (PLAN-2026-091): los
@@ -1225,19 +1227,50 @@ impl Encuentro {
     }
 
     /// Explorar: a la frontera que ya tenía elegida (o la más cercana) y,
-    /// si está tomada, a otra. `None` si no queda nada por explorar.
+    /// si está tomada, a otra. Fuera del sigilo, sin alejarse del líder:
+    /// los demás solo eligen fronteras a menos de `CERCA_DEL_LIDER` de él (y
+    /// si no hay ninguna, la del líder); cada uno por su lado, el grupo se
+    /// partía. `None` si no queda nada por explorar.
     fn encargo_explorar(&self, i: usize) -> Option<Encargo> {
         let f = &self.fichas[i];
         if self.objetivo_conocido() || !f.aliado {
             return None;
         }
-        let elegida = self.frontera_exploracion(i)?;
+        let lider = self
+            .fichas
+            .iter()
+            .enumerate()
+            .find(|(j, o)| {
+                o.aliado
+                    && o.puede_actuar()
+                    && matches!(self.papel_de(*j), Some((_, Papel::Explorador)))
+            })
+            .map_or(i, |(j, _)| j);
+        let centro = self.fichas[lider].posicion;
+        // En silencio (infiltrarse, emboscar), repartirse cubre más terreno
+        // antes de que los vean; yendo abiertamente, el que se aparta queda
+        // solo.
+        let juntos = self
+            .plan_vigente(f)
+            .is_some_and(|p| !matches!(p.tipo, TipoPlan::Infiltrarse | TipoPlan::Emboscar));
+        let cerca = |p: Posicion| {
+            !juntos
+                || lider == i
+                || (p.z.abs_diff(centro.z) <= 3
+                    && p.x.abs_diff(centro.x).max(p.y.abs_diff(centro.y)) <= CERCA_DEL_LIDER)
+        };
         let mut casillas: BTreeMap<Posicion, u32> = self
             .frontera()
             .into_iter()
-            .filter(|&(_, p)| p != f.posicion)
+            .filter(|&(_, p)| p != f.posicion && cerca(p))
             .map(|(_, p)| (p, 1))
             .collect();
+        // Si el líder no tiene adónde ir, cada uno sigue con la suya.
+        let propia = self.frontera_exploracion(i);
+        let elegida = propia
+            .filter(|p| cerca(*p))
+            .or_else(|| self.frontera_exploracion(lider))
+            .or(propia)?;
         casillas.insert(elegida, 0);
         Some(Encargo::Ir {
             clase: Clase::Buscar,

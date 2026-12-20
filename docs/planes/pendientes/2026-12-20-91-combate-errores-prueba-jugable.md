@@ -281,6 +281,38 @@ cambia entre dos casillas mientras los otros andan lejos: es el error 7,
 del paso 6 (la reproducción acepta ahora la misión de robar, para verlo).
 Rendimiento: medias de 9 ms o menos. Pruebas: las fallas de antes.
 
+## Paso 6: la búsqueda sin partirse (2026-12-20)
+
+Cada explorador elegía la frontera más cercana a él y, si estaba tomada,
+otra: el grupo se repartía. Los pisos sin ver ya cuentan (una escalera es una
+conexión más de la frontera), así que lo que faltaba era no separarse.
+
+**Lo que se probó y se descartó.** Explorar detrás de un guía (una sola
+frontera para todos, los demás a su alrededor) partía menos al grupo, pero:
+trababa (en una fila el que esperaba tapaba al guía; al subir una escalera
+los de abajo quedaban sin casilla) y, en silencio, buscar de a una frontera
+tardaba tanto que los descubrían: en el banco, el rescate del palacio bajaba
+de 13 éxitos a 4. Limitar a todos a 8 casillas del líder seguía bajándolo a 7.
+
+**Lo que quedó** (`encargo_explorar`). En silencio (infiltrarse, emboscar)
+repartirse cubre más terreno antes de que los vean, y se deja como estaba.
+Yendo abiertamente (asaltar, que es donde cae «por el objetivo» aunque nadie
+los haya visto), los demás solo eligen fronteras a menos de 8 casillas del
+líder (el primero que explora); si no hay ninguna, la del líder, y si el
+líder no tiene, la propia. Así es el error 7 de la prueba jugable.
+
+**El detector 7** ahora cuenta solo fuera del sigilo y no toma como separados
+a los que suben en fila una escalera (un piso de diferencia).
+
+**Resultados.** Con el mismo detector, el grupo partido fuera del sigilo pasa
+de 35 a 11 en la reproducción. En el banco, el rescate del palacio queda como
+antes (12 éxitos); lo fuera de tolerancia es lo de los pasos anteriores, más
+las calles del barrio viejo (asaltan abiertamente): éxitos de 7 a 4 y la
+mediana hasta el objetivo de 117 a 134, con dos partidas trabadas (la 17 ya
+lo estaba; la 11 se traba al salir, evacuando, sin explorar: otra traba que
+aparece por cómo cambia la partida). Rendimiento: medias de 8 ms o menos.
+Pruebas: las fallas de antes.
+
 ## Pasos
 
 1. [x] Reproducir los siete errores con semillas (campamento y palacio) y
@@ -294,7 +326,8 @@ Rendimiento: medias de 9 ms o menos. Pruebas: las fallas de antes.
        (2026-12-20, ver «Paso 4».)
 5. [x] C: puertas en la infiltración y el detector de intercambios.
        (2026-12-20, ver «Paso 5».)
-6. [ ] C: la búsqueda del objetivo repartida por el plan.
+6. [x] C: la búsqueda del objetivo repartida por el plan.
+       (2026-12-20, ver «Paso 6»: juntos fuera del sigilo.)
 7. [ ] Cierre: banco (con visto bueno para regrabar), rendimiento, prueba
        jugable y documentos.
 
