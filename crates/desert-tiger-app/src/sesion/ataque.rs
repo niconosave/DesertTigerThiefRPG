@@ -2630,6 +2630,276 @@ mod pruebas {
         );
     }
 
+    /// PLAN-2026-091, paso 1: reproduce los errores de la prueba jugable del
+    /// 2026-12-19. Juega las partidas respondiendo como el usuario y busca
+    /// semillas donde aparece cada error. `SEMILLAS=N`, `PULSOS=N`.
+    #[test]
+    #[ignore]
+    fn errores_prueba_jugable() {
+        use desert_tiger_core::encuentros::{
+            DesenlaceComportamiento, Opcion, Papel, Posicion, Situacion, Suceso, TipoComportamiento,
+        };
+        use std::collections::BTreeMap;
+        type Respuestas = &'static [(Situacion, Opcion)];
+        const CASOS: [(&str, &str, &str, &str, Respuestas); 7] = [
+            (
+                "palacio, emboscar a Kazir y cargar",
+                "Palacio, barrio viejo, sin agua",
+                "kazir",
+                "lomas_de_anir",
+                &[(Situacion::EnPosicion, Opcion::Cargar)],
+            ),
+            (
+                "calles, emboscar a Kazir y cargar",
+                "Calles, barrio viejo, sin agua",
+                "kazir",
+                "lomas_de_anir",
+                &[(Situacion::EnPosicion, Opcion::Cargar)],
+            ),
+            (
+                "campamento, defenderse y esperar",
+                "Campamento elevado en ladera",
+                "rescatar",
+                "lomas_de_anir",
+                &[
+                    (Situacion::Descubiertos, Opcion::Defenderse),
+                    (Situacion::Inactividad, Opcion::Esperar),
+                ],
+            ),
+            (
+                "campamento, liberado, resistir y retirarse",
+                "Campamento elevado en ladera",
+                "rescatar",
+                "lomas_de_anir",
+                &[
+                    (Situacion::SinPasoOculto, Opcion::PorElObjetivo),
+                    (Situacion::Liberado, Opcion::Defenderse),
+                    (Situacion::Inactividad, Opcion::Retirarse),
+                ],
+            ),
+            (
+                "palacio, rescate por el objetivo",
+                "Palacio, barrio viejo, sin agua",
+                "rescatar",
+                "lomas_de_anir",
+                &[
+                    (Situacion::SinPasoOculto, Opcion::PorElObjetivo),
+                    (Situacion::Inactividad, Opcion::Retirarse),
+                ],
+            ),
+            (
+                "palacio, emboscar y cargar",
+                "Palacio, barrio ordenado, puerto",
+                "matar",
+                "nuris",
+                &[(Situacion::EnPosicion, Opcion::Cargar)],
+            ),
+            (
+                "calles, emboscar y cargar",
+                "Calles, barrio viejo, sin agua",
+                "matar",
+                "nuris",
+                &[(Situacion::EnPosicion, Opcion::Cargar)],
+            ),
+        ];
+        const ERRORES: [&str; 5] = [
+            "1-3 expuesto solo",
+            "4 carga que queda sola",
+            "5 puesto de acecho que cambia",
+            "6 compañeros que se intercambian",
+            "7 grupo partido buscando",
+        ];
+        let (p, _) = partida();
+        let (mut p_rescate, _) = partida();
+        preparar_rescate(&mut p_rescate, false);
+        let var = |n: &str, d: u64| std::env::var(n).map_or(d, |v| v.parse().unwrap());
+        let (semillas, tope) = (var("SEMILLAS", 20), var("PULSOS", 300));
+        let claves = p.contenido.claves();
+        let cerca = |a: Posicion, b: Posicion| {
+            a.z == b.z && a.x.abs_diff(b.x) <= 1 && a.y.abs_diff(b.y) <= 1 && a != b
+        };
+        for (titulo, escenario, mision, lugar, respuestas) in CASOS {
+            // error → (semilla, pulso, ficha, valor) de cada aparición
+            let mut vistos: BTreeMap<usize, Vec<(u64, u64, u16, u32)>> = BTreeMap::new();
+            for semilla in 1..=semillas {
+                let p = if mision == "matar" { &p } else { &p_rescate };
+                let m = match mision {
+                    "kazir" => Mision::Matar(claves.actor_por_clave("jefe_bandido_kazir").unwrap()),
+                    "matar" => Mision::Matar(claves.actor_por_clave("guardia_qasim").unwrap()),
+                    _ => Mision::Rescatar(claves.actor_por_clave("tamin").unwrap()),
+                };
+                let situacion = SituacionMision {
+                    lugar: claves.lugar_por_clave(lugar).unwrap(),
+                    grupo: grupo_de_ataque(&p.mundo),
+                    mision: m,
+                    hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
+                };
+                let forzado = desert_tiger_core::encuentros::escenarios_de_desarrollo()
+                    .iter()
+                    .find(|e| e.nombre == escenario)
+                    .unwrap();
+                let mut motor = Encuentro::generar_forzado(
+                    &p.mundo,
+                    &situacion,
+                    semilla,
+                    Some(forzado),
+                    &mut AzarChaCha(ChaCha12Rng::seed_from_u64(semilla)),
+                )
+                .unwrap();
+                motor.igualar_bandos();
+                let mut azar = AzarChaCha(ChaCha12Rng::seed_from_u64(semilla ^ 0x617461717565));
+                let mut antes: BTreeMap<u16, Posicion> = BTreeMap::new();
+                let mut puestos: BTreeMap<u16, (Posicion, u32)> = BTreeMap::new();
+                let mut cruces: BTreeMap<(u16, u16), u32> = BTreeMap::new();
+                let mut partido = 0u32;
+                while motor.pulso < tope && motor.desenlace.is_none() {
+                    if let Some(o) = motor.oportunidad() {
+                        let opcion = respuestas
+                            .iter()
+                            .find(|(s, op)| *s == o.situacion && o.opciones.contains(op))
+                            .map_or(o.por_defecto(), |(_, op)| *op);
+                        motor.elegir(opcion).unwrap();
+                        continue;
+                    }
+                    if !motor.decision_evacuacion().is_empty() {
+                        motor.responder_evacuacion(true).unwrap();
+                        continue;
+                    }
+                    if motor.avanzar(&mut azar).is_err() || motor.bloqueado {
+                        break;
+                    }
+                    let pulso = motor.pulso;
+                    let capaces: Vec<_> =
+                        motor.fichas.iter().filter(|f| f.puede_actuar()).collect();
+                    let carga = motor
+                        .combate_vigente(true)
+                        .is_some_and(|c| c.tipo == TipoComportamiento::Cargar);
+                    // 1-3: un miembro del grupo se mueve a donde lo alcanzan al
+                    // menos dos rivales y más que compañeros tiene al lado.
+                    for f in capaces.iter().filter(|f| f.aliado) {
+                        let movio = antes.get(&f.id.0).is_some_and(|p| *p != f.posicion);
+                        let rivales = capaces
+                            .iter()
+                            .filter(|r| !r.aliado && r.pelea() && cerca(r.posicion, f.posicion))
+                            .count();
+                        let aliados = capaces
+                            .iter()
+                            .filter(|r| r.aliado && cerca(r.posicion, f.posicion))
+                            .count();
+                        if movio && !carga && rivales >= 2 && rivales > aliados + 1 {
+                            vistos.entry(0).or_default().push((
+                                semilla,
+                                pulso,
+                                f.id.0,
+                                rivales as u32,
+                            ));
+                        }
+                    }
+                    for s in &motor.sucesos {
+                        if let Suceso::DesenlaceComportamiento {
+                            tipo: TipoComportamiento::Cargar,
+                            desenlace: DesenlaceComportamiento::QuedaSolo(q),
+                            ..
+                        } = s
+                            && motor.ficha(*q).is_some_and(|f| f.aliado)
+                        {
+                            vistos.entry(1).or_default().push((semilla, pulso, q.0, 0));
+                        }
+                    }
+                    // 5: el puesto de acecho de alguien cambia pulso tras pulso.
+                    for f in capaces.iter().filter(|f| f.aliado) {
+                        let Some(Papel::Apostado(q)) = motor.direccion(f.id).map(|d| d.papel)
+                        else {
+                            puestos.remove(&f.id.0);
+                            continue;
+                        };
+                        let e = puestos.entry(f.id.0).or_insert((q, 0));
+                        if e.0 != q {
+                            e.1 += 1;
+                            if e.1 == 5 {
+                                vistos
+                                    .entry(2)
+                                    .or_default()
+                                    .push((semilla, pulso, f.id.0, 5));
+                            }
+                        } else {
+                            e.1 = 0;
+                        }
+                        e.0 = q;
+                    }
+                    // 6: dos compañeros se cambian de lugar pulso tras pulso.
+                    let grupo: Vec<_> = capaces.iter().filter(|f| f.aliado).collect();
+                    for a in &grupo {
+                        for b in grupo.iter().filter(|b| b.id.0 > a.id.0) {
+                            let cruzan = antes.get(&a.id.0) == Some(&b.posicion)
+                                && antes.get(&b.id.0) == Some(&a.posicion);
+                            let n = cruces.entry((a.id.0, b.id.0)).or_default();
+                            *n = if cruzan { *n + 1 } else { 0 };
+                            if *n == 4 {
+                                vistos.entry(3).or_default().push((
+                                    semilla,
+                                    pulso,
+                                    a.id.0,
+                                    u32::from(b.id.0),
+                                ));
+                            }
+                        }
+                    }
+                    // 7: exploradores a más de 8 casillas entre sí, 10 pulsos.
+                    let exploran: Vec<_> = grupo
+                        .iter()
+                        .filter(|f| {
+                            motor
+                                .direccion(f.id)
+                                .is_some_and(|d| d.papel == Papel::Explorador)
+                        })
+                        .collect();
+                    let lejos = exploran.iter().any(|a| {
+                        exploran.iter().any(|b| {
+                            a.posicion.z != b.posicion.z
+                                || a.posicion
+                                    .x
+                                    .abs_diff(b.posicion.x)
+                                    .max(a.posicion.y.abs_diff(b.posicion.y))
+                                    > 8
+                        })
+                    });
+                    partido = if lejos { partido + 1 } else { 0 };
+                    if partido == 10 {
+                        vistos.entry(4).or_default().push((semilla, pulso, 0, 10));
+                    }
+                    antes = motor.fichas.iter().map(|f| (f.id.0, f.posicion)).collect();
+                }
+            }
+            println!("== {titulo} ({escenario})");
+            for (i, nombre) in ERRORES.iter().enumerate() {
+                let v = vistos.get(&i).map(Vec::as_slice).unwrap_or_default();
+                let mut por_semilla: BTreeMap<u64, Vec<String>> = BTreeMap::new();
+                for (s, pu, fi, val) in v {
+                    por_semilla
+                        .entry(*s)
+                        .or_default()
+                        .push(format!("p{pu}·f{fi}·{val}"));
+                }
+                let lista: Vec<String> = por_semilla
+                    .iter()
+                    .map(|(s, l)| {
+                        format!(
+                            "s{s}[{}]",
+                            l.iter().take(3).cloned().collect::<Vec<_>>().join(" ")
+                        )
+                    })
+                    .collect();
+                println!(
+                    "   {nombre}: {} veces en {} semillas · {}",
+                    v.len(),
+                    por_semilla.len(),
+                    lista.join(" ")
+                );
+            }
+        }
+    }
+
     #[test]
     #[ignore]
     fn capacidad_combate() {

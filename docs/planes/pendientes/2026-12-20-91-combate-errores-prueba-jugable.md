@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-091 |
-| Estado | Propuesta (espera el visto bueno del usuario) |
+| Estado | En curso (aprobado el 2026-12-20) |
 | Creado | 2026-12-20 |
 | Actualizado | 2026-12-20 |
 
@@ -102,10 +102,35 @@ no se recalcula contra la posición del momento.
    vendrán después. Por ahora solo se busca que no se separen y que no se
    olviden de los pisos.
 
+## Reproducción (paso 1, 2026-12-20)
+
+`SEMILLAS=20 cargo test --release -p desert-tiger-app errores_prueba_jugable
+-- --ignored --nocapture`. Juega siete casos respondiendo las decisiones como
+el usuario (defenderse y esperar; liberado, resistir y retirarse; por el
+objetivo; emboscar y cargar contra un guardia o contra Kazir, que hace ronda).
+Bandos iguales, 300 pulsos.
+
+| Detector | Qué cuenta | Dónde aparece (20 semillas) |
+|---|---|---|
+| 1-3 expuesto solo | un miembro del grupo, fuera de una carga, se mueve a donde lo alcanzan al menos dos rivales y más que compañeros tiene al lado | todos los casos; 9 semillas en el campamento con «esperar» |
+| 4 carga que queda sola | la carga del grupo termina en `QuedaSolo` | calles contra Kazir (3 semillas), palacio contra el guardia (1) |
+| 5 puesto que cambia | el puesto de acecho de alguien cambia 5 pulsos seguidos | palacio contra Kazir (5 semillas) |
+| 6 intercambios | dos compañeros se cambian de lugar 4 pulsos seguidos | campamento semilla 10, palacio contra Kazir semilla 7 |
+| 7 grupo partido | exploradores a más de 8 casillas (u otro piso) durante 10 pulsos | rescate en el palacio (13 semillas), emboscadas (8 a 17) |
+
+Por los registros, el error 3 (huida) es un caso del detector 1-3, y el 1
+(el lugar para resistir) también, por el camino. El detector 7 todavía no
+distingue explorar repartidos a propósito de separarse; se revisa con las
+semillas en el paso 6. Repetir una partida jugada no se puede con solo la
+semilla del encuentro (depende del mundo y del azar de la partida), así que la
+reproducción usa estos casos.
+
 ## Pasos
 
-1. [ ] Reproducir los siete errores con semillas (campamento y palacio) y
-       sumarlas al banco si no están. Sin cambios de IA.
+1. [x] Reproducir los siete errores con semillas (campamento y palacio) y
+       sumarlas al banco si no están. Sin cambios de IA. (2026-12-20: prueba
+       `errores_prueba_jugable` en `ataque.rs`, ignorada, con las respuestas
+       del usuario y un detector por error; ver «Reproducción».)
 2. [ ] A: la exposición en el contexto y su uso en el reparto; «esperar»
        sostiene la línea; la escolta rodea.
 3. [ ] A: el lugar para resistir (la 6.6).
