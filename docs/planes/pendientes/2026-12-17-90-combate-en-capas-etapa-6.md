@@ -827,7 +827,7 @@ un commit.
 
 ### 6.6 El lugar como fortaleza (condicional)
 
-19. [ ] Solo si el banco o la prueba jugable lo piden: la maniobra Formar
+19. [ ] (2026-12-19: la prueba jugable lo pide; pasa a la lista «Errores de la prueba jugable», error 1.) Solo si el banco o la prueba jugable lo piden: la maniobra Formar
         elige dónde cerrarse usando las puntas de la amenaza
         (`MapaPeligro::frente()`, en la pizarra) y los pasos angostos del
         contexto.
@@ -836,7 +836,7 @@ un commit.
 
 20. [x] Se borra el código viejo que quedó sin uso. (2026-12-19: el camino viejo ya se había retirado en 6.4; el compilador no avisa nada y la búsqueda de funciones públicas sin uso solo encontró `lectura_del_bando`, que se borra. Reubicar los archivos según «Cómo queda el código» queda para la etapa 7.)
 21. [ ] Banco con la referencia regrabada y binarios de release y debug.
-22. [ ] Prueba jugable del usuario.
+22. [x] Prueba jugable del usuario. (2026-12-19: el rendimiento se nota muy mejorado; los errores tácticos quedan en «Errores de la prueba jugable».)
 23. [ ] Documentos: una sección nueva del diseño sobre la dirección, la
         capa 6 en el contrato 16 y un aviso en el contrato 13.
 
@@ -1176,6 +1176,52 @@ código.
 4. empujar, con sus pruebas y su texto.
 
 Cada paso con banco y prueba jugable: cambia cómo se siente el combate.
+
+## Errores de la prueba jugable (2026-12-19), para la etapa siguiente
+
+Salen de los registros de `target/registros-combate` (campamento y palacio,
+rescate de Tamin y ataque a Kazir). Se atienden en una etapa corta y acotada
+después de cerrar la 6.7; cada uno se reproduce con su semilla antes de tocar
+código.
+
+1. **Dónde pararse y por dónde llegar.** Al «defenderse» el grupo resiste en un
+   lugar al que llega pasando pegado al rival, y forma donde le toque. Es la
+   6.6: elegir el lugar con las puntas de la amenaza y los pasos angostos, y
+   que el camino hasta ahí no cruce el alcance del rival.
+2. **Uno solo se adelanta contra una línea.** (Campamento, «esperar».) Al
+   terminar «Juntos» por `LineaAguanta`, el grupo queda en `Combatir` sin
+   comportamiento y cada uno va como `Combatiente` por su cuenta: C avanza dos
+   veces hasta quedar al alcance de tres rivales y lo matan. «Esperar» tiene
+   que dejar la línea quieta, y nadie debería meterse solo donde lo alcanzan
+   varios.
+3. **La escolta se mete en el alcance del rival.** (Campamento, «retirarse»
+   con Tamin.) La salida queda del lado del rival (no hay otra), así que ir
+   hacia allá es correcto; el error es el camino: la escolta se pone entre
+   Tamin y la línea rival a una casilla de tres enemigos y cae. Al huir,
+   rodear por el lado más lejano y no pararse donde alcanzan varios. Mismo
+   criterio de exposición que el error 2.
+4. **Cargar desde una fila.** (Palacio, Kazir.) Con la orden de cargar, el
+   grupo se arrima en fila india por la pared y, al ser descubierto, carga
+   desde la fila: la carga termina en el acto con `QuedaSolo` y A pelea solo.
+   La carga tiene que formar la línea antes (fuera de la vista del rival si
+   se puede) y acometer desde ahí.
+5. **El puesto de acecho cambia cada pulso.** (Palacio, Kazir.) Kazir hace
+   ronda y los puestos `Apostado` se recalculan contra su posición del
+   momento: el grupo va y viene unos 60 pulsos entre (5,5) y (13,10). El
+   puesto debería salir de la ronda (dónde va a pasar) y sostenerse.
+6. **Explorar no abre puertas en silencio y dos se intercambian sin fin.**
+   (Palacio, primer rescate.) Durante la infiltración A espera frente a una
+   puerta cerrada sin abrirla mientras B y C se intercambian casillas durante
+   8 pulsos; recién con la orden «por el objetivo» A la abre. Es una traba que
+   el banco no detecta.
+7. **«Por el objetivo» sigue explorando y el grupo se parte.** (Palacio,
+   primer rescate.) Con el objetivo sin ubicar (Tamin en el sótano), el plan
+   sigue repartiendo `Explorador`: C se va solo a la puerta del palacio y se
+   queda 17 pulsos quieto mirando a un guardia, A y B dan vueltas en la casa
+   de al lado, y nadie busca la escalera al sótano. Termina por inactividad.
+
+Lo que anduvo bien: el segundo rescate en el palacio (sótano, sin que nadie los
+viera) y las líneas enfrentadas del campamento.
 
 ## Resultado de la implementación
 
