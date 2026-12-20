@@ -52,6 +52,24 @@ impl Encuentro {
         let destinos = repartir_destinos(&aspirantes, reservados, &self.fichas);
         let permitidos = movimientos_permitidos(&destinos, &self.fichas);
         self.anotar_tapados(&aspirantes, &destinos, &permitidos);
+        // Un guardia que no sabía del grupo y no pudo pisar la casilla de un
+        // intruso choca con él: lo que está pegado se ve.
+        for &(i, p) in &aspirantes {
+            let g = &self.fichas[i];
+            if g.aliado || permitidos.contains(&i) || self.enterado(g.id) {
+                continue;
+            }
+            if let Some(intruso) = self
+                .fichas
+                .iter()
+                .find(|o| o.aliado && o.posicion == p && !o.salio && o.transportado_por.is_none())
+            {
+                self.sucesos.push(Suceso::Choque {
+                    guardia: g.id,
+                    intruso: intruso.id,
+                });
+            }
+        }
         for i in permitidos {
             let p = destinos[&i];
             let desde = self.fichas[i].posicion;

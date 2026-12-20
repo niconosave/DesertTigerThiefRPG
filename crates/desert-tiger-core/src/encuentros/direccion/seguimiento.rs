@@ -368,6 +368,7 @@ impl Encuentro {
                         Suceso::Oye { guardia, .. }
                         | Suceso::Distraccion { guardia, .. }
                         | Suceso::Alarma { guardia, .. }
+                        | Suceso::Choque { guardia, .. }
                         | Suceso::Grito { guardia, .. } => participantes.contains(guardia),
                         Suceso::Pisada { ficha, .. } => participantes.contains(ficha),
                         Suceso::ComportamientoIniciado { .. }

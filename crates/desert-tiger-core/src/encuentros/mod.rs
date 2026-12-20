@@ -689,6 +689,12 @@ pub enum Suceso {
         guardia: IdFicha,
         ruido: Posicion,
     },
+    /// Un guardia que no sabía del grupo quiere pisar la casilla de un
+    /// intruso y choca con él: lo descubre.
+    Choque {
+        guardia: IdFicha,
+        intruso: IdFicha,
+    },
     /// Un guardia ve a un intruso (o lo golpean) y da la alarma.
     Alarma {
         guardia: IdFicha,

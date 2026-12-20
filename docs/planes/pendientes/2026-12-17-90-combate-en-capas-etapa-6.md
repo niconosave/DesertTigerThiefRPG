@@ -770,7 +770,7 @@ un commit.
 
 ### 6.5 Pendientes de los planes
 
-18. [ ] Por cada traba confirmada en 6.1 que siga después de 6.4: la causa,
+18. [x] Por cada traba confirmada en 6.1 que siga después de 6.4: la causa,
         el arreglo en la estructura nueva y el banco.
 
     18a. [x] Primera tanda (2026-12-19). Causas y arreglos:
@@ -816,6 +816,14 @@ un commit.
         ordenado (6 peores, 3 mejores). Rendimiento: medido alternando con
         6.4d, entre +0,7 % y +5 %; en partidas idénticas (mismas llamadas)
         también suben funciones no tocadas, así que es ruido de la máquina.
+    18b. [x] La aduana (2026-12-19), con la regla que eligió el usuario: un
+        guardia que no sabía del grupo y no puede pisar la casilla de un
+        intruso choca con él y lo descubre (suceso `Choque`; da la alarma y
+        grita como cuando lo golpean). Desaparece el 81 de la semilla 8. El
+        tapado de 43 (semilla 14) no es esto: es un presente enterado sin plan
+        en una escalera; queda para empujar (ver la sección de después del
+        refactor). Resultados: core 3 fallidas de antes, app 1; banco igual
+        que 18a salvo la aduana; rendimiento igual.
 
 ### 6.6 El lugar como fortaleza (condicional)
 
@@ -1152,6 +1160,13 @@ código.
   cede) y el que empuja sigue; si falla, queda trabado. Las maniobras la usan
   como un encargo más (el protegido o la escolta que se zafa), con el reparto
   decidiendo el paso. Necesita su texto en la app (un momento nuevo).
+- **Empujar también abre paso entre quien no pelea** (visto en 6.5b, aduana
+  semilla 14): un presente que ya se enteró queda sin plan (Defender
+  bloqueado; los presentes enterados no cuentan como disponibles) y se
+  queda clavado en una escalera, tapando al grupo 43 pulsos. Darles plan
+  para huir se probó y empeora mucho (los que huyen llenan los pasillos: la
+  aduana pasa de 3 éxitos a 0 y aparecen tapados de 128 pulsos). Empujar al
+  que estorba es el arreglo natural.
 
 **Orden propuesto.** Después de 6.7 (y antes o junto con la etapa 7):
 

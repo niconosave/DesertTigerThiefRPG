@@ -1721,6 +1721,11 @@ impl Encuentro {
                 _ => None,
             })
             .collect();
+        let choques = self.sucesos.iter().filter_map(|s| match *s {
+            Suceso::Choque { guardia, intruso } => Some((guardia, intruso)),
+            _ => None,
+        });
+        let golpes: Vec<(IdFicha, IdFicha)> = golpes.into_iter().chain(choques).collect();
         for (guardia, intruso) in golpes {
             if !self.enterado(guardia) {
                 self.dar_alarma(guardia, intruso);

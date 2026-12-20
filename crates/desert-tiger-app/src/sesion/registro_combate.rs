@@ -501,6 +501,11 @@ pub(super) fn pulso(
             Suceso::Orientarse { ficha } => {
                 Some(format!("{} busca dónde están los rivales", e(*ficha)))
             }
+            Suceso::Choque { guardia, intruso } => Some(format!(
+                "CHOQUE: {} tropieza con {}",
+                e(*guardia),
+                e(*intruso)
+            )),
             Suceso::Alarma { guardia, intruso } => Some(format!(
                 "ALARMA: {} descubre a {}",
                 e(*guardia),
