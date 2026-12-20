@@ -4,9 +4,9 @@
 //! uno de unos pasos al lado, o las casillas a las que le sirve ir, con su
 //! preferencia. El reparto del bando las atiende por clase de prioridad, sin
 //! repetir meta, y reserva el próximo paso de cada uno (`V = 1`): nadie se
-//! mete en el paso reservado de otro de más prioridad ni se cruza con él
-//! para quedarse en su lugar (cruzarse para pasar sí: las reglas intercambian
-//! a los compañeros). Quien no consigue casilla queda «en espera» y quien no
+//! mete en el paso reservado de otro de más prioridad ni se cruza con uno de
+//! su misma clase (cruzarse con uno de otra clase, para pasar, sí: las
+//! reglas intercambian a los compañeros). Quien no consigue casilla queda «en espera» y quien no
 //! tiene camino, «sin ruta»: el plan lo sabe.
 //!
 //! Todos los que pueden actuar deciden por aquí (desde 6.4d); la rutina de
@@ -174,14 +174,15 @@ impl Reservas {
         self.previas = self.reservadas.clone();
         self.anteriores = self.pasos.keys().copied().collect();
     }
-    /// Si quien está en `desde` no puede dar el primer paso a `q` camino de
-    /// `meta`: es un paso reservado, el lugar de quien se queda, o cruzarse
-    /// para quedarse en el lugar de uno de su misma clase (dos que se
-    /// cambian de lugar sin avanzar; cruzarse para pasar está bien).
-    fn tapa(&self, desde: Posicion, q: Posicion, meta: Posicion) -> bool {
+    /// Si quien está en `desde` no puede dar el primer paso a `q`: es un
+    /// paso reservado, el lugar de quien se queda, o cruzarse con uno de su
+    /// misma clase. Entre los de una misma clase cambiarse de lugar no
+    /// adelanta al grupo (quedan las mismas casillas ocupadas), y repetido es
+    /// ir y venir sin fin; cruzarse con uno de otra clase, para pasar, sí.
+    fn tapa(&self, desde: Posicion, q: Posicion) -> bool {
         self.reservadas.contains(&q)
             || self.quietos.contains(&q)
-            || (self.pasos.get(&q) == Some(&desde) && meta == q && !self.anteriores.contains(&q))
+            || (self.pasos.get(&q) == Some(&desde) && !self.anteriores.contains(&q))
     }
     /// Si quien está en `q` ya reservó irse.
     fn se_va(&self, q: Posicion) -> bool {
@@ -793,15 +794,13 @@ impl Encuentro {
             return (None, respaldo, EstadoEncargo::SinRuta);
         };
         // Un primer paso tapado, o que lo expone a varios rivales, se desvía.
-        let choca = |q: Posicion, destino: Posicion| {
-            r.tapa(f.posicion, q, destino) || (cuidar && self.paso_expuesto(i, q))
-        };
+        let choca = |q: Posicion| r.tapa(f.posicion, q) || (cuidar && self.paso_expuesto(i, q));
         if let Some(&q) = m.ruta.first()
-            && choca(q, m.destino)
+            && choca(q)
         {
             let mut desvio = rodear.clone();
             desvio.insert(q);
-            match ruta(&desvio).filter(|d| d.ruta.first().is_none_or(|&r| !choca(r, d.destino))) {
+            match ruta(&desvio).filter(|d| d.ruta.first().is_none_or(|&r| !choca(r))) {
                 Some(d) => m = d,
                 None => return (Some(m), Intento::Esperar, EstadoEncargo::EnEspera),
             }
@@ -874,7 +873,7 @@ impl Encuentro {
             alguna = true;
             if r.metas.contains(&p)
                 || ocupada(p)
-                || r.tapa(f.posicion, primero, p)
+                || r.tapa(f.posicion, primero)
                 || expuesta(p, primero)
             {
                 return false;

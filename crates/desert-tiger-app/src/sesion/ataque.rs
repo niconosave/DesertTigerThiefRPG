@@ -2754,10 +2754,15 @@ mod pruebas {
             // Dónde se cierra el grupo: contra un paso angosto o en el lugar.
             let mut formaciones = [0u32; 2];
             for semilla in 1..=semillas {
-                let p = if mision == "matar" { &p } else { &p_rescate };
+                let p = if matches!(mision, "matar" | "robar") {
+                    &p
+                } else {
+                    &p_rescate
+                };
                 let m = match mision {
                     "kazir" => Mision::Matar(claves.actor_por_clave("jefe_bandido_kazir").unwrap()),
                     "matar" => Mision::Matar(claves.actor_por_clave("guardia_qasim").unwrap()),
+                    "robar" => Mision::Robar(claves.objeto_por_clave("copa_dos_mareas").unwrap()),
                     _ => Mision::Rescatar(claves.actor_por_clave("tamin").unwrap()),
                 };
                 let situacion = SituacionMision {

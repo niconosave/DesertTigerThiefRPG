@@ -248,6 +248,39 @@ sesión cambiaron de desenlace (ahora el grupo termina capturado) y su ayuda
 `cierre` no sabía cerrar un encuentro que todavía tenía algo por publicar:
 se adaptó.
 
+## Paso 5: los que se intercambian (2026-12-20)
+
+En la semilla 10 del campamento, tres recuperadores esperan en fila: A, al
+frente, aguarda un hueco en la vigilancia y B y C se cambian de casilla en
+cada pulso. Ninguna ruta queda oculta y, por los tiempos de los guardias, ir
+y volver entre las dos casillas le sale a cada uno lo mismo que esperar: el
+que decide primero toma la del otro y el otro, la suya. El reparto ya
+prohibía cruzarse con uno de la misma clase, pero solo para quedarse en su
+lugar; ahora lo prohíbe siempre (`Reservas::tapa`): entre los de una misma
+clase cambiarse de lugar no adelanta al grupo (quedan las mismas casillas
+ocupadas). Cruzarse con uno de otra clase, para pasar, sigue permitido.
+
+Se probó antes preferir esperar en el lugar a igual costo en las rutas
+sigilosas: no lo resolvía (no era un empate) y se descartó.
+
+**Puertas.** En las cinco primeras semillas del rescate en el palacio los
+exploradores abren puertas durante la infiltración; la espera de A frente a
+la puerta de la prueba jugable no se reproduce. En aquel registro venía con
+B y C intercambiándose detrás, que es lo que se corrigió.
+
+**Detector.** El banco ya cuenta los intercambios: «idas y vueltas» anota a
+quien vuelve a la casilla de dos pulsos antes, y cada uno de la pareja lo
+hace. La peor racha del campamento del paso 3 (9) era esto. No hizo falta
+otro detector.
+
+**Resultados.** En la reproducción los intercambios pasan de 3 a 0. En el
+banco, sin trabas nuevas y lo fuera de tolerancia igual que en el paso 4.
+Las rachas largas de idas y vueltas que quedan (35 en el robo del palacio,
+semilla 6; 37 en el Gran puerto) son de un explorador solo cuyo destino
+cambia entre dos casillas mientras los otros andan lejos: es el error 7,
+del paso 6 (la reproducción acepta ahora la misión de robar, para verlo).
+Rendimiento: medias de 9 ms o menos. Pruebas: las fallas de antes.
+
 ## Pasos
 
 1. [x] Reproducir los siete errores con semillas (campamento y palacio) y
@@ -259,7 +292,8 @@ se adaptó.
 3. [x] A: el lugar para resistir (la 6.6). (2026-12-20, ver «Paso 3».)
 4. [x] B: cargar desde el acecho en dos tiempos; el puesto sobre la ronda.
        (2026-12-20, ver «Paso 4».)
-5. [ ] C: puertas en la infiltración y el detector de intercambios.
+5. [x] C: puertas en la infiltración y el detector de intercambios.
+       (2026-12-20, ver «Paso 5».)
 6. [ ] C: la búsqueda del objetivo repartida por el plan.
 7. [ ] Cierre: banco (con visto bueno para regrabar), rendimiento, prueba
        jugable y documentos.
