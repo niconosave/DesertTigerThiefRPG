@@ -2742,6 +2742,8 @@ mod pruebas {
             }
             // error → (semilla, pulso, ficha, valor) de cada aparición
             let mut vistos: BTreeMap<usize, Vec<(u64, u64, u16, u32)>> = BTreeMap::new();
+            // Dónde se cierra el grupo: contra un paso angosto o en el lugar.
+            let mut formaciones = [0u32; 2];
             for semilla in 1..=semillas {
                 let p = if mision == "matar" { &p } else { &p_rescate };
                 let m = match mision {
@@ -2832,6 +2834,19 @@ mod pruebas {
                         }
                     }
                     for s in &motor.sucesos {
+                        if let Suceso::ComportamientoIniciado {
+                            tipo: TipoComportamiento::Juntos,
+                            aliado: true,
+                            motivo,
+                            ..
+                        } = s
+                        {
+                            let paso = matches!(
+                                motivo,
+                                desert_tiger_core::encuentros::MotivoComportamiento::PasoCercano { .. }
+                            );
+                            formaciones[usize::from(!paso)] += 1;
+                        }
                         if let Suceso::DesenlaceComportamiento {
                             tipo: TipoComportamiento::Cargar,
                             desenlace: DesenlaceComportamiento::QuedaSolo(q),
@@ -2928,6 +2943,10 @@ mod pruebas {
                 }
             }
             println!("== {titulo} ({escenario})");
+            println!(
+                "   el grupo se cierra: contra un paso {}, en el lugar {}",
+                formaciones[0], formaciones[1]
+            );
             for (i, nombre) in ERRORES.iter().enumerate() {
                 let v = vistos.get(&i).map(Vec::as_slice).unwrap_or_default();
                 let mut por_semilla: BTreeMap<u64, Vec<String>> = BTreeMap::new();

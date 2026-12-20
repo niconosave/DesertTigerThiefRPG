@@ -173,6 +173,39 @@ La prueba de reproducción suma `BANCO=escenario;misión;lugar`,
 `REGISTRAR=semilla` y `CASO=...` para escribir registros, y el detector «sin
 progreso 30 pulsos».
 
+## Paso 3: el lugar para resistir (2026-12-20)
+
+La formación ya elegía entre formar en el lugar y formar contra un paso
+angosto al que se llega antes que el rival (`postura/formacion.rs`). Faltaban
+dos cosas:
+
+- **El camino.** Las llegadas de cada uno a su casilla solo evitaban pasar
+  por encima de un rival. Ahora las casillas pegadas a un rival frenan: se
+  puede llegar a ellas pero no seguir de largo (la de partida no frena). Una
+  formación a la que solo se llega pasando al lado del enemigo queda sin
+  llegada y no se elige.
+- **Que no los rodeen.** En una puerta pelean uno contra uno y en campo
+  abierto tres contra tres: la proporción empataba y ganaba la que se forma
+  antes, casi siempre en el lugar. Se suma `flanco`, los lugares de ataque
+  del más expuesto de la línea; a igual proporción gana la que menos se deja
+  rodear.
+
+No hizo falta usar las puntas de la amenaza: los pasos angostos y el flanco
+alcanzaron.
+
+**Resultados.** En el banco, las formaciones contra un paso pasan de 27 a 36
+(entre los dos bandos); en la reproducción del campamento, las del grupo, de
+2 a 4. Las líneas que aguantan, se rompen o quedan rodeadas quedan parejas
+(185/52/2 contra 183/54/2). Sin trabas nuevas; lo fuera de tolerancia es lo
+del paso 2. Rendimiento igual dentro del ruido (alternando con el commit
+anterior, el fuerte en descampado da 9,0 a 9,6 ms antes y 9,3 a 10,6 ahora,
+con la generación, que no se tocó, igual de corrida). Pruebas: las fallas de
+antes.
+
+La reproducción suma cuántas veces el grupo se cierra contra un paso y en el
+lugar. El detector 1-3 también cuenta a quien queda expuesto por ceder ante
+un golpe, no por decisión: se tiene en cuenta al leerlo.
+
 ## Pasos
 
 1. [x] Reproducir los siete errores con semillas (campamento y palacio) y
@@ -181,7 +214,7 @@ progreso 30 pulsos».
        del usuario y un detector por error; ver «Reproducción».)
 2. [x] A: la exposición en el contexto y su uso en el reparto; «esperar»
        sostiene la línea; la escolta rodea. (2026-12-20, ver «Paso 2».)
-3. [ ] A: el lugar para resistir (la 6.6).
+3. [x] A: el lugar para resistir (la 6.6). (2026-12-20, ver «Paso 3».)
 4. [ ] B: cargar desde el acecho en dos tiempos; el puesto sobre la ronda.
 5. [ ] C: puertas en la infiltración y el detector de intercambios.
 6. [ ] C: la búsqueda del objetivo repartida por el plan.

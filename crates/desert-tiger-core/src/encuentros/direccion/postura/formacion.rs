@@ -29,6 +29,9 @@ pub(in crate::encuentros) struct Formacion {
     pub propios_en_choque: u32,
     /// Los rivales que caben en esos lugares.
     pub rivales_en_choque: u32,
+    /// Lugares de ataque del más expuesto de la línea: cuántos pueden
+    /// rodearlo. Contra una pared o en una puerta, menos.
+    pub flanco: u32,
     /// Pulsos que sobran para formarse antes de que el rival llegue al
     /// contacto. Negativo si no se llega a tiempo.
     pub margen: i32,
@@ -175,18 +178,26 @@ impl Evaluador {
 
     /// Pulsos que tarda `ficha` en llegar a cada casilla sin atravesar a los
     /// demás `actores`: la casilla de uno se puede ocupar cuando se corra,
-    /// pero no se pasa por encima. Tampoco se cruzan enemigos.
+    /// pero no se pasa por encima. Tampoco se cruzan enemigos ni se pasa
+    /// pegado a ellos (PLAN-2026-091): a una casilla en contacto con un rival
+    /// se puede llegar, pero no seguir de largo. La de partida no frena.
     fn llegadas_entre(&self, ficha: IdFicha, actores: &[IdFicha]) -> BTreeMap<Posicion, u8> {
         let rivales: BTreeSet<usize> = self.fuentes.iter().map(|(_, s)| *s).collect();
         let Some(origen) = self.origen(ficha) else {
             return BTreeMap::new();
         };
-        let otros: BTreeSet<usize> = actores
+        let mut freno: BTreeSet<usize> = actores
             .iter()
             .filter(|id| **id != ficha)
             .filter_map(|id| self.origen(*id))
             .collect();
-        self.inundar(origen, &rivales, &otros, SIN_LLEGADA - 1)
+        freno.extend(
+            rivales
+                .iter()
+                .flat_map(|r| self.base.contactos[*r].iter().copied())
+                .filter(|c| *c != origen),
+        );
+        self.inundar(origen, &rivales, &freno, SIN_LLEGADA - 1)
             .into_iter()
             .enumerate()
             .filter(|(_, t)| *t != SIN_LLEGADA)
@@ -315,6 +326,7 @@ impl Evaluador {
             casillas,
             propios_en_choque: exposicion.iter().filter(|e| **e > 0).count() as u32,
             rivales_en_choque: lugares.len().min(self.fuentes.len()) as u32,
+            flanco: exposicion.iter().copied().max().unwrap_or(0) as u32,
             margen: i32::from(contacto) - i32::from(llegada),
             llegada,
         })
@@ -372,7 +384,8 @@ impl Evaluador {
 
     /// Paso 3: dónde formar para recibir al rival. En el lugar del grupo o
     /// contra un paso angosto al que se llega antes que el rival. Gana la de
-    /// mejor proporción; a igualdad, la que se forma antes.
+    /// mejor proporción; a igualdad, la que menos se deja rodear (el flanco
+    /// más expuesto) y después la que se forma antes.
     pub(in crate::encuentros) fn formacion(
         &self,
         actores: &[IdFicha],
@@ -389,7 +402,14 @@ impl Evaluador {
         });
         std::iter::once(en_el_lugar)
             .chain(contra_pasos)
-            .min_by_key(|f| (Reverse(f.proporcion()), f.llegada, f.paso.is_some()))
+            .min_by_key(|f| {
+                (
+                    Reverse(f.proporcion()),
+                    f.flanco,
+                    f.llegada,
+                    f.paso.is_some(),
+                )
+            })
     }
 
     /// Frente una casilla más adelante por el camino hacia el rival: el
