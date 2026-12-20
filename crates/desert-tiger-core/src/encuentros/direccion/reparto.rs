@@ -192,7 +192,110 @@ impl Reservas {
 /// Preferencia de las casillas de respaldo: después de todas las primeras.
 const RESPALDO: u32 = 1 << 16;
 
+/// Hasta qué distancia un rival alcanza una casilla en el próximo pulso:
+/// da un paso y golpea.
+const ALCANCE_RIVAL: u16 = 2;
+
+/// Cuánto se expone quien se para en una casilla (PLAN-2026-091): los
+/// rivales que la alcanzan y los compañeros que tendría al lado.
+#[derive(Clone, Copy)]
+struct Exposicion {
+    rivales: usize,
+    aliados: usize,
+    /// Distancia al rival más cercano.
+    cercano: u16,
+}
+impl Exposicion {
+    /// Lo alcanzan al menos dos y más que compañeros tiene al lado.
+    fn expuesta(self) -> bool {
+        self.rivales >= 2 && self.rivales > self.aliados + 1
+    }
+}
+
 impl Encuentro {
+    /// Cuánto se expone la ficha `i` parada en `q`. El bando sabe dónde están
+    /// los rivales que pelean (puede leer el estado interno); del lado de la
+    /// defensa, solo cuentan los que ya saben del grupo.
+    fn exposicion(&self, i: usize, q: Posicion) -> Exposicion {
+        let f = &self.fichas[i];
+        let cerca = |o: &Ficha, d: u16| {
+            o.posicion.z == q.z
+                && o.posicion.x.abs_diff(q.x) <= d
+                && o.posicion.y.abs_diff(q.y) <= d
+        };
+        let capaces = self
+            .fichas
+            .iter()
+            .filter(|o| o.id != f.id && o.puede_actuar() && o.pelea());
+        let mut e = Exposicion {
+            rivales: 0,
+            aliados: 0,
+            cercano: u16::MAX,
+        };
+        for o in capaces {
+            // Un guardia que no sabe del grupo no golpea el próximo pulso.
+            if o.aliado != f.aliado && o.posicion.z == q.z && (o.aliado || self.enterado(o.id)) {
+                let d = o.posicion.x.abs_diff(q.x).max(o.posicion.y.abs_diff(q.y));
+                e.cercano = e.cercano.min(d);
+                e.rivales += usize::from(d <= ALCANCE_RIVAL);
+            } else if o.aliado == f.aliado && cerca(o, 1) {
+                e.aliados += 1;
+            }
+        }
+        e
+    }
+
+    /// Si ir a `q` deja a la ficha `i` expuesta sin mejorar: a una casilla
+    /// expuesta solo se pasa si la alcanzan menos rivales que donde está, o
+    /// los mismos pero más lejos del más cercano.
+    fn paso_expuesto(&self, i: usize, q: Posicion) -> bool {
+        let e = self.exposicion(i, q);
+        if !e.expuesta() {
+            return false;
+        }
+        let aqui = self.exposicion(i, self.fichas[i].posicion);
+        !(e.rivales < aqui.rivales || (e.rivales == aqui.rivales && e.cercano > aqui.cercano))
+    }
+
+    /// Quien acepta exponerse: el que está en una maniobra que va a buscar
+    /// el combate (en todas sus etapas, también la reunión), el que pelea o
+    /// va por un caído, y el que acomete solo (asalto, acecho). Los demás no
+    /// se paran donde los alcanzan varios. Quien no pelea (la gente de la
+    /// calle) no cuenta: nadie va por él. Con la orden de cargar, todos.
+    fn acepta_exponerse(&self, i: usize) -> bool {
+        let f = &self.fichas[i];
+        if !f.pelea() {
+            return true;
+        }
+        // La orden de cargar del jugador: aunque no se pueda formar, van.
+        if self
+            .plan_vigente(f)
+            .is_some_and(|p| p.tiene(Consigna::Cargar))
+        {
+            return true;
+        }
+        let maniobra = self
+            .direccion(f.id)
+            .and_then(|d| self.comportamiento(d.id))
+            .is_some_and(|b| {
+                b.tipo.es_ofensivo()
+                    || matches!(
+                        b.tipo,
+                        TipoComportamiento::Pelear | TipoComportamiento::AlCaido
+                    )
+            });
+        maniobra
+            || matches!(
+                self.papel_de(i).map(|(_, p)| p),
+                Some(
+                    Papel::Carga { .. }
+                        | Papel::Asalto { .. }
+                        | Papel::Acecho { .. }
+                        | Papel::Pelea
+                )
+            )
+    }
+
     /// Los bandos cuyos combatientes sin maniobra de combate avanzan o
     /// esperan en guardia: en alerta, con rivales a la vista; los defensores
     /// sin alerta, siempre (esperan).
@@ -453,11 +556,12 @@ impl Encuentro {
     ) -> (Intento, EstadoEncargo) {
         let f = &self.fichas[i];
         let clase = encargo.clase();
+        let cuidar = !self.acepta_exponerse(i);
         match encargo {
             Encargo::Accion(intento) => (intento, EstadoEncargo::Asignado),
             Encargo::Ir {
                 casillas, respaldo, ..
-            } => self.ir(i, &casillas, respaldo, r),
+            } => self.ir(i, &casillas, respaldo, r, cuidar),
             Encargo::Pasos {
                 clase: clase_pasos,
                 opciones,
@@ -484,7 +588,11 @@ impl Encuentro {
                             .iter()
                             .any(|o| o.id != f.id && o.puede_actuar() && o.posicion == q)
                 };
-                match opciones.iter().find(|&&q| !reservada(q) && !ocupada(q)) {
+                let expuesto = |q: Posicion| !rutina && cuidar && self.paso_expuesto(i, q);
+                match opciones
+                    .iter()
+                    .find(|&&q| !reservada(q) && !ocupada(q) && !expuesto(q))
+                {
                     Some(&q) => (Intento::Mover(q), EstadoEncargo::Asignado),
                     None => (respaldo, EstadoEncargo::EnEspera),
                 }
@@ -492,7 +600,11 @@ impl Encuentro {
             Encargo::Paso(m) => {
                 let intento = self
                     .atacar_en_contacto(i)
-                    .or_else(|| m.siguiente().map(Intento::Mover))
+                    .or_else(|| {
+                        m.siguiente()
+                            .filter(|&q| !(cuidar && self.paso_expuesto(i, q)))
+                            .map(Intento::Mover)
+                    })
                     .unwrap_or(Intento::Esperar);
                 reparto.movimientos.insert(f.id, m);
                 (intento, EstadoEncargo::Asignado)
@@ -517,6 +629,7 @@ impl Encuentro {
                     respaldo.unwrap_or(Intento::Esperar),
                     t,
                     r,
+                    cuidar,
                 );
                 // Sin ruta táctica, quien acomete combate como puede.
                 let (intento, estado) = match (estado, respaldo) {
@@ -524,7 +637,7 @@ impl Encuentro {
                         Encargo::Accion(x) => (x, EstadoEncargo::Asignado),
                         Encargo::Ir {
                             casillas, respaldo, ..
-                        } => self.ir(i, &casillas, respaldo, r),
+                        } => self.ir(i, &casillas, respaldo, r, cuidar),
                         _ => (intento, estado),
                     },
                     _ => (intento, estado),
@@ -640,6 +753,7 @@ impl Encuentro {
         respaldo: Intento,
         t: &Tactica,
         r: &Reservas,
+        cuidar: bool,
     ) -> (Option<Movimiento>, Intento, EstadoEncargo) {
         let f = &self.fichas[i];
         let ev = &t.evaluador;
@@ -678,7 +792,10 @@ impl Encuentro {
         let Some(mut m) = ruta(&rodear) else {
             return (None, respaldo, EstadoEncargo::SinRuta);
         };
-        let choca = |q: Posicion, destino: Posicion| r.tapa(f.posicion, q, destino);
+        // Un primer paso tapado, o que lo expone a varios rivales, se desvía.
+        let choca = |q: Posicion, destino: Posicion| {
+            r.tapa(f.posicion, q, destino) || (cuidar && self.paso_expuesto(i, q))
+        };
         if let Some(&q) = m.ruta.first()
             && choca(q, m.destino)
         {
@@ -721,8 +838,16 @@ impl Encuentro {
         casillas: &BTreeMap<Posicion, u32>,
         respaldo: Intento,
         r: &Reservas,
+        cuidar: bool,
     ) -> (Intento, EstadoEncargo) {
         let f = &self.fichas[i];
+        // Ni el lugar final ni el primer paso lo dejan donde lo alcanzan
+        // varios rivales (salvo que ya esté ahí).
+        let expuesta = |p: Posicion, primero: Posicion| {
+            cuidar
+                && p != f.posicion
+                && (self.exposicion(i, p).expuesta() || self.paso_expuesto(i, primero))
+        };
         // Ocupada por quien se queda (quien ya reservó su paso, se va).
         let ocupada = |q: Posicion| {
             !r.se_va(q)
@@ -747,7 +872,11 @@ impl Encuentro {
                 return false;
             };
             alguna = true;
-            if r.metas.contains(&p) || ocupada(p) || r.tapa(f.posicion, primero, p) {
+            if r.metas.contains(&p)
+                || ocupada(p)
+                || r.tapa(f.posicion, primero, p)
+                || expuesta(p, primero)
+            {
                 return false;
             }
             let clave = (pref, coste, p);
@@ -1168,6 +1297,18 @@ impl Encuentro {
     fn encargo_evacuar(&self, i: usize, mapas: &Mapas) -> Encargo {
         let f = &self.fichas[i];
         let respaldo = self.atacar_en_contacto(i).unwrap_or(Intento::Esperar);
+        // Un caído al que no se llega sin pararse donde alcanzan varios
+        // rivales se deja: quien evacúa sale.
+        let a_salvo = |p: Posicion| {
+            if self.contacto(f.posicion, p) {
+                return true;
+            }
+            let junto: Vec<Posicion> = mapas.de(true).contactos(p).into_iter().collect();
+            self.ruta_hacia(i, |q| {
+                junto.contains(&q) && !self.exposicion(i, q).expuesta()
+            })
+            .is_some_and(|(_, _, primero)| !self.paso_expuesto(i, primero))
+        };
         if !self.cargando(f.id)
             && let Some((j, herido)) = self
                 .fichas
@@ -1182,6 +1323,7 @@ impl Encuentro {
                         && self
                             .direccion(f.id)
                             .is_none_or(|d| matches!(d.papel, Papel::Portador(id) if id == p.id))
+                        && a_salvo(p.posicion)
                 })
                 .min_by_key(|(_, p)| distancia(f.posicion, p.posicion))
         {

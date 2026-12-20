@@ -2702,12 +2702,13 @@ mod pruebas {
                 &[(Situacion::EnPosicion, Opcion::Cargar)],
             ),
         ];
-        const ERRORES: [&str; 5] = [
+        const ERRORES: [&str; 6] = [
             "1-3 expuesto solo",
             "4 carga que queda sola",
             "5 puesto de acecho que cambia",
             "6 compañeros que se intercambian",
             "7 grupo partido buscando",
+            "sin progreso 30 pulsos",
         ];
         let (p, _) = partida();
         let (mut p_rescate, _) = partida();
@@ -2718,7 +2719,27 @@ mod pruebas {
         let cerca = |a: Posicion, b: Posicion| {
             a.z == b.z && a.x.abs_diff(b.x) <= 1 && a.y.abs_diff(b.y) <= 1 && a != b
         };
-        for (titulo, escenario, mision, lugar, respuestas) in CASOS {
+        // `REGISTRAR=semilla` y `CASO=parte del título`: escribe el registro
+        // de esa partida en `DT_REGISTROS` (o en el temporal).
+        let registrar: Option<u64> = std::env::var("REGISTRAR").ok().map(|v| v.parse().unwrap());
+        let caso_pedido = std::env::var("CASO").ok();
+        // `BANCO=escenario;misión;lugar`: un caso del banco, con las opciones
+        // por defecto.
+        let banco: Vec<(&str, &str, &str, &str, Respuestas)> = std::env::var("BANCO")
+            .ok()
+            .map(|v| {
+                let v: &'static str = Box::leak(v.into_boxed_str());
+                let c: Vec<&'static str> = v.split(';').collect();
+                vec![("banco", c[0], c[1], c[2], &[][..])]
+            })
+            .unwrap_or_else(|| CASOS.to_vec());
+        for (titulo, escenario, mision, lugar, respuestas) in banco {
+            if caso_pedido
+                .as_ref()
+                .is_some_and(|c| !titulo.contains(c.as_str()))
+            {
+                continue;
+            }
             // error → (semilla, pulso, ficha, valor) de cada aparición
             let mut vistos: BTreeMap<usize, Vec<(u64, u64, u16, u32)>> = BTreeMap::new();
             for semilla in 1..=semillas {
@@ -2747,17 +2768,24 @@ mod pruebas {
                 )
                 .unwrap();
                 motor.igualar_bandos();
+                let nombre = |i| nombre_de(&p.contenido, i);
+                let mut texto = (registrar == Some(semilla))
+                    .then(|| super::super::registro_combate::cabecera(&motor, titulo, &nombre));
                 let mut azar = AzarChaCha(ChaCha12Rng::seed_from_u64(semilla ^ 0x617461717565));
                 let mut antes: BTreeMap<u16, Posicion> = BTreeMap::new();
                 let mut puestos: BTreeMap<u16, (Posicion, u32)> = BTreeMap::new();
                 let mut cruces: BTreeMap<(u16, u16), u32> = BTreeMap::new();
                 let mut partido = 0u32;
+                let mut quietos = 0u32;
                 while motor.pulso < tope && motor.desenlace.is_none() {
                     if let Some(o) = motor.oportunidad() {
                         let opcion = respuestas
                             .iter()
                             .find(|(s, op)| *s == o.situacion && o.opciones.contains(op))
                             .map_or(o.por_defecto(), |(_, op)| *op);
+                        if let Some(t) = texto.as_mut() {
+                            t.push_str(&format!("\nDECISIÓN {:?} → {opcion:?}\n", o.situacion));
+                        }
                         motor.elegir(opcion).unwrap();
                         continue;
                     }
@@ -2765,7 +2793,15 @@ mod pruebas {
                         motor.responder_evacuacion(true).unwrap();
                         continue;
                     }
-                    if motor.avanzar(&mut azar).is_err() || motor.bloqueado {
+                    let previas = motor.fichas.clone();
+                    let fallo = motor.avanzar(&mut azar).is_err();
+                    if let Some(t) = texto.as_mut() {
+                        t.push_str(&super::super::registro_combate::pulso(
+                            &motor, &previas, None, &nombre,
+                        ));
+                    }
+                    if fallo || motor.bloqueado {
+                        println!("   bloqueado: semilla {semilla}, pulso {}", motor.pulso);
                         break;
                     }
                     let pulso = motor.pulso;
@@ -2864,11 +2900,31 @@ mod pruebas {
                                     > 8
                         })
                     });
+                    quietos = if motor.pulsos_sin_progreso() > 0 {
+                        quietos + 1
+                    } else {
+                        0
+                    };
+                    if quietos == 30 {
+                        vistos.entry(5).or_default().push((semilla, pulso, 0, 30));
+                    }
                     partido = if lejos { partido + 1 } else { 0 };
                     if partido == 10 {
                         vistos.entry(4).or_default().push((semilla, pulso, 0, 10));
                     }
                     antes = motor.fichas.iter().map(|f| (f.id.0, f.posicion)).collect();
+                }
+                if let Some(t) = texto {
+                    let carpeta = std::env::var("DT_REGISTROS")
+                        .map(std::path::PathBuf::from)
+                        .unwrap_or_else(|_| std::env::temp_dir().join("dt-registros-combate"));
+                    std::fs::create_dir_all(&carpeta).unwrap();
+                    let archivo = carpeta.join(format!(
+                        "error-s{semilla}-{}.log",
+                        titulo.replace([' ', ','], "_")
+                    ));
+                    std::fs::write(&archivo, t).unwrap();
+                    println!("registro: {}", archivo.display());
                 }
             }
             println!("== {titulo} ({escenario})");

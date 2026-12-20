@@ -125,14 +125,62 @@ semillas en el paso 6. Repetir una partida jugada no se puede con solo la
 semilla del encuentro (depende del mundo y del azar de la partida), así que la
 reproducción usa estos casos.
 
+## Paso 2: la exposición en el reparto (2026-12-20)
+
+**Lo hecho.** La exposición no se precalcula: el reparto la mide en el momento
+(`reparto.rs`, `exposicion`), con los rivales que pelean a 2 casillas o menos
+(dan un paso y golpean) y los compañeros pegados. Una casilla está expuesta si
+la alcanzan al menos dos rivales y más que compañeros tiene al lado más uno.
+Quien no acepta exponerse:
+
+- no elige como lugar final una casilla expuesta (`ir`);
+- no da un primer paso expuesto: estando expuesto, solo pasa a una casilla
+  que alcancen menos rivales, o los mismos pero más lejos del más cercano;
+  la ruta táctica busca un desvío y, si no hay, espera;
+- al evacuar, no va por un caído al que no se llega sin exponerse: sale.
+
+Aceptan exponerse: las maniobras que van a buscar el combate (cargar,
+perseguir, por el jefe) en todas sus etapas, pelear y al caído, quien acomete
+solo (asalto, acecho), la orden de cargar del jugador (aunque no se pueda
+formar) y quien no pelea. Del lado de la defensa solo cuentan los rivales
+enterados: un guardia que no sabe del grupo no golpea.
+
+«Esperar» y la escolta no necesitaron nada propio: el combatiente suelto ya
+no avanza solo contra la línea, y la escolta no se para donde la alcanzan
+varios.
+
+**Desviaciones.** No es un dato del contexto: medirla en el momento es barato
+(pocas fichas) y no hizo falta.
+
+**Resultados.**
+
+- Reproducción: el error 1-3 baja de 9 semillas a 3 en el campamento con
+  «esperar», y de 6 a 1 en el de resistir y retirarse. Lo que queda en las
+  emboscadas coincide con la carga que queda sola (error 4, paso 4).
+- Banco: las peores trabas son las mismas de antes (35, 43, 37). Fuera de
+  tolerancia, el costo de la prudencia: más pulsos sin progreso (cortos) y a
+  la vista, y algo más lento al objetivo (campamento 59 → 68, descampado
+  40 → 46). En el camino aparecieron y se corrigieron: los civiles frenados
+  por la regla, tapando a la carga (102 pulsos); los guardias sin enterarse
+  contados como amenaza (bloqueos en el fuerte); la reunión de la carga
+  frenada; la orden de cargar sin lugar para formar (81 pulsos).
+- Rendimiento: igual (medias de 10 ms o menos; el fuerte, 8,8 ms).
+- Pruebas: core con 4 fallas, todas de antes (también
+  `diagonales_sin_cortar_esquinas_y_movimiento_de_ambos_bandos`, que ya
+  fallaba en `c464a28` y no es de la IA); app con la 1 de antes.
+
+La prueba de reproducción suma `BANCO=escenario;misión;lugar`,
+`REGISTRAR=semilla` y `CASO=...` para escribir registros, y el detector «sin
+progreso 30 pulsos».
+
 ## Pasos
 
 1. [x] Reproducir los siete errores con semillas (campamento y palacio) y
        sumarlas al banco si no están. Sin cambios de IA. (2026-12-20: prueba
        `errores_prueba_jugable` en `ataque.rs`, ignorada, con las respuestas
        del usuario y un detector por error; ver «Reproducción».)
-2. [ ] A: la exposición en el contexto y su uso en el reparto; «esperar»
-       sostiene la línea; la escolta rodea.
+2. [x] A: la exposición en el contexto y su uso en el reparto; «esperar»
+       sostiene la línea; la escolta rodea. (2026-12-20, ver «Paso 2».)
 3. [ ] A: el lugar para resistir (la 6.6).
 4. [ ] B: cargar desde el acecho en dos tiempos; el puesto sobre la ronda.
 5. [ ] C: puertas en la infiltración y el detector de intercambios.
