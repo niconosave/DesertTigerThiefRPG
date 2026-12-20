@@ -1064,10 +1064,24 @@ impl Encuentro {
             .filter(|&id| self.espacio_observable(id))
             .collect();
         self.recordar_espacios(&observables);
+        // Lo que está pegado a alguien del grupo también se ve, aunque sea
+        // de un espacio todavía sin descubrir (la puerta del umbral).
+        let presentes: Vec<Posicion> = self
+            .fichas
+            .iter()
+            .filter(|a| a.aliado && a.puede_actuar())
+            .map(|a| a.posicion)
+            .collect();
         for e in &self.elementos {
+            let pegado = || {
+                presentes
+                    .iter()
+                    .any(|&p| distancia(p, e.posicion) <= 1 && self.contacto(p, e.posicion))
+            };
             if self
                 .espacio_en(e.posicion)
                 .is_some_and(|id| observables.contains(&id))
+                || pegado()
             {
                 if self.memoria_elementos.get(&e.id) != Some(e) {
                     self.memoria_elementos.insert(e.id, e.clone());

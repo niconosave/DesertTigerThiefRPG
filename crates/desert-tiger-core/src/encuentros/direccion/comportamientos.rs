@@ -144,14 +144,20 @@ impl Encuentro {
         self.botin
             .as_ref()
             .is_some_and(|b| self.terreno_descubierto(b.posicion))
-            || self.indice_objetivo().is_some_and(|j| {
-                let f = &self.fichas[j];
-                if f.cautivo {
-                    self.terreno_descubierto(f.posicion)
-                } else {
-                    self.ficha_observable(f)
-                }
-            })
+            || self
+                .indice_objetivo()
+                .is_some_and(|j| self.objetivo_ubicado(&self.fichas[j]))
+    }
+    /// Si el grupo sabe dónde está el objetivo: el cautivo y el caído no se
+    /// mueven solos, así que se los sigue ubicando donde se los vio (si
+    /// nadie se los lleva); al que anda, solo mientras se lo ve.
+    pub(in crate::encuentros) fn objetivo_ubicado(&self, f: &Ficha) -> bool {
+        let quieto = f.cautivo || (f.golpes == 2 && f.transportado_por.is_none());
+        if quieto {
+            self.terreno_descubierto(f.posicion)
+        } else {
+            self.ficha_observable(f)
+        }
     }
     /// Comportamiento genérico que corresponde al plan en este momento.
     pub(in crate::encuentros) fn tipo_generico(&self, plan: &PlanLocal) -> TipoComportamiento {
@@ -314,16 +320,16 @@ impl Encuentro {
         let f = &self.fichas[i];
         let objetivo = self.objetivo_actor();
         let enemigos = self.fichas.iter().enumerate().filter(|(_, e)| {
+            let rematar = !self.rescate
+                && self.botin.is_none()
+                && f.aliado
+                && e.actor().is_some_and(|a| Some(a) == objetivo)
+                && !e.muerto();
             e.aliado != f.aliado
-                && self.participante_observable_por(f, e)
                 && !e.salio
                 && e.transportado_por.is_none()
-                && (e.pelea()
-                    || (!self.rescate
-                        && self.botin.is_none()
-                        && f.aliado
-                        && e.actor().is_some_and(|a| Some(a) == objetivo)
-                        && !e.muerto()))
+                && ((e.pelea() && self.participante_observable_por(f, e))
+                    || (rematar && self.objetivo_ubicado(e)))
         });
         enemigos
             .min_by_key(|(j, e)| (distancia(f.posicion, e.posicion), *j))

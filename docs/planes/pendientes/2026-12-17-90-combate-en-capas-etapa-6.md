@@ -773,6 +773,50 @@ un commit.
 18. [ ] Por cada traba confirmada en 6.1 que siga después de 6.4: la causa,
         el arreglo en la estructura nueva y el banco.
 
+    18a. [x] Primera tanda (2026-12-19). Causas y arreglos:
+        - Descampado (tapado 32, semilla 15; 18, semilla 19): un paso
+          reservado daba contra un compañero que, decidido después, se
+          quedaba. Arreglo: el reparto lleva las reservas de la clase
+          (`Reservas`: pasos, metas, quietos) y el lugar de quien se queda
+          tapa; al cerrar cada clase, quien reservó un paso contra uno que se
+          queda vuelve a decidir, hasta que no queda ninguno así.
+        - Calles ordenado (idas y vueltas 99, semilla 7, aparecida con lo
+          anterior): en una carga, el más lento esquivaba el paso de un
+          compañero que el acompasado dejaba después esperando; al pulso
+          siguiente volvía. Arreglo: si el acompasado deja a alguien
+          aguardando, la clase se reparte de nuevo con esos quietos fijos.
+        - Calles ordenado (tapado 25, semilla 4): el grupo no recordaba las
+          puertas del umbral de un espacio sin descubrir; su ruta cruzaba en
+          diagonal junto a una puerta cerrada que no veía y el explorador
+          intentaba abrir otra sin contacto, para siempre. Arreglo: el grupo
+          recuerda los elementos que tiene pegados («lo que está pegado se
+          ve»), aunque sean de un espacio sin descubrir.
+        - Calles viejo (idas y vueltas 28, semilla 4, aparecida con lo
+          anterior): el objetivo caído se conocía solo mientras se lo veía;
+          el papel alternaba combatiente y explorador. Arreglo: el caído,
+          como el cautivo, no se mueve solo: se lo sigue ubicando donde se
+          lo vio (`objetivo_ubicado`), también como blanco para rematar.
+        - Palacio viejo (idas y vueltas 23, semilla 8): desapareció con lo
+          anterior.
+        Quedan, con la causa anotada:
+        - Aduana (idas y vueltas 81, semilla 8): un explorador queda sin ser
+          visto en el camino de la ronda; el guardia que quiere pisar su
+          casilla queda tapado, la ronda se detiene, y los otros exploradores
+          esperan para siempre a que la ronda pase. Es una pregunta de reglas
+          (qué pasa cuando un guardia choca con quien no vio): se consulta.
+          El tapado de 43 (semilla 14) es del mismo tipo y ya estaba.
+        - Palacio ordenado (idas y vueltas 35, semilla 6, ya en la 6.1): la
+          previsión de la vigilancia aprendida cambia de un pulso al otro y
+          la ruta a escondidas va y vuelve; el respaldo (simular a los
+          guardias) no se activa porque el resto del grupo avanza. Es de la
+          previsión a escondidas, no del reparto.
+        Resultados: core 3 fallidas de antes, app 1. Banco: calles ordenado
+        pasa de 4 bloqueadas y 8 éxitos a 0 y 14; fuera de tolerancia el
+        fuerte (114 → 126, como en 6.4c) y «pulsos esperando» del palacio
+        ordenado (6 peores, 3 mejores). Rendimiento: medido alternando con
+        6.4d, entre +0,7 % y +5 %; en partidas idénticas (mismas llamadas)
+        también suben funciones no tocadas, así que es ruido de la máquina.
+
 ### 6.6 El lugar como fortaleza (condicional)
 
 19. [ ] Solo si el banco o la prueba jugable lo piden: la maniobra Formar
