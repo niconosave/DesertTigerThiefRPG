@@ -569,3 +569,23 @@ Lo que falta: la prueba jugable del 2026-12-19 mostró siete errores tácticos
 (dónde pararse, quién se expone solo, cargar desde una fila, el puesto de
 acecho, la búsqueda del objetivo). Están anotados en el plan 090 y se
 atienden en una etapa corta después.
+
+## 18. Los errores de la prueba jugable (plan 091, 2026-12-20)
+
+Los siete errores se atendieron por causa, cada uno con su semilla en la
+prueba `errores_prueba_jugable`:
+
+- **Dónde pararse.** Quien no acomete no se para donde lo alcanzan dos o
+  más rivales y menos compañeros (la exposición). El lugar para resistir no
+  se elige si para llegar hay que pasar pegado al rival, y entre lugares
+  parejos gana el que menos se deja rodear.
+- **La carga.** La línea acomete formada, salvo con el rival ya encima. El
+  lugar desde donde se arriman para cargar se conserva aunque el guardia de
+  al lado camine, y cada uno conserva su casilla.
+- **Los que se intercambian.** Dos de la misma clase no se cruzan.
+- **La búsqueda.** En silencio se reparten para cubrir más terreno; yendo
+  abiertamente no se alejan del líder.
+
+Lo que no se resolvió: las cargas que quedan solas cuando el grupo ya venía
+partido por el terreno (una pared, una puerta tapada por la gente de la
+calle), y algunas trabas al salir.

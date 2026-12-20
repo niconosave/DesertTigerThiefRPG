@@ -1319,6 +1319,23 @@ escenarios](../../diseno/encuentros-generacion-de-escenarios.md)).
 12. **Sin préstamos anidados.** La pizarra nunca calcula con su `RefCell`
     prestada.
 
+### 4.10 Ajustes del plan 091 (2026-12-20)
+
+Sobre la capa 6, sin cambiar sus límites:
+
+- `reparto.rs`: `Exposicion` (rivales a dos casillas, enterados, contra
+  compañeros pegados) y `acepta_exponerse`; quien no la acepta descarta metas
+  y pasos expuestos. `Reservas::tapa` prohíbe cruzarse con uno de la misma
+  clase. `encargo_explorar` limita, fuera de `Infiltrarse` y `Emboscar`, a
+  fronteras a menos de `CERCA_DEL_LIDER` (8) del primero que explora.
+- `postura/formacion.rs`: `llegadas_entre` frena en las casillas pegadas a
+  un rival; `Formacion::flanco` desempata a igual proporción.
+- `maniobras/cargar.rs`: `seguir_carga` acomete con todos a dos pasos o
+  menos de su lugar en la línea, o con el rival en contacto.
+- `planes/sigilo.rs`: el lugar para arrimarse queda en `PlanLocal::puesto`
+  mientras haya un enemigo a cuatro casillas; `lugares_alrededor` deja a cada
+  uno la casilla que ya tenía.
+
 ## 7. Errores y validaciones
 
 - **Fuera de límites.** `Dimensiones::casilla` devuelve `None` y ninguna

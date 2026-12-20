@@ -329,7 +329,8 @@ Pruebas: las fallas de antes.
 6. [x] C: la búsqueda del objetivo repartida por el plan.
        (2026-12-20, ver «Paso 6»: juntos fuera del sigilo.)
 7. [ ] Cierre: banco (con visto bueno para regrabar), rendimiento, prueba
-       jugable y documentos.
+       jugable y documentos. (2026-12-20: documentos y resultado hechos;
+       faltan la prueba jugable y regrabar.)
 
 Cada paso con su commit, banco y rendimiento.
 
@@ -354,10 +355,21 @@ Cada paso con su commit, banco y rendimiento.
 
 ## Resultado de la implementación
 
-> Completar antes de mover a `completados/`.
+> Completar antes de mover a `completados/`. Pendiente: la prueba jugable
+> del usuario y regrabar la referencia del banco (con su visto bueno).
 
-- Fecha de finalización:
-- Resultado:
-- Verificaciones ejecutadas:
-- Desviaciones respecto del plan:
-- Trabajo posterior: la etapa 7 (limpieza).
+- Fecha de finalización: pendiente de la prueba jugable.
+- Resultado (2026-12-20): pasos 1 a 6 hechos y commiteados. En la
+  reproducción, expuestos solos en el campamento con «esperar» de 9 a 3
+  semillas (paso 2); puesto que
+  cambia de 27 a 0; intercambios de 3 a 0; grupo partido fuera del sigilo de
+  35 a 11; cargas que quedan solas de 9 a 6 en las emboscadas.
+- Verificaciones ejecutadas: banco de capacidad y medición de pulsos en cada
+  paso (medias de 10 ms o menos); pruebas del core y de la app con las
+  fallas de antes (core 4, app 1).
+- Desviaciones respecto del plan: el puesto sobre la ronda no hizo falta (el
+  que cambiaba era el lugar para arrimarse); las puertas no se reprodujeron;
+  la búsqueda junta se limitó a fuera del sigilo (ver «Paso 6»).
+- Trabajo posterior: la etapa 7 (limpieza); las cargas que quedan solas con
+  el grupo ya partido por el terreno; la traba al salir de las calles
+  (semillas 11 y 17 del banco).
