@@ -670,11 +670,12 @@ pub enum Suceso {
         tipo: TipoComportamiento,
         desenlace: DesenlaceComportamiento,
     },
-    /// La línea de una carga deja de avanzar en bloque y acomete: cada
-    /// participante ya tiene su casilla de ataque y su camino.
+    /// Una carga se lanza: los que corren salen todos juntos. `valor`: lo
+    /// que rinde atacar desde sus puestos (`Evaluador::valor_desde`).
     Acometida {
         aliado: bool,
         participantes: Vec<IdFicha>,
+        valor: Option<i64>,
     },
     Cede {
         ficha: IdFicha,

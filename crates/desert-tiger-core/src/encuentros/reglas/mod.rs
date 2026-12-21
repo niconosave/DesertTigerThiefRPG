@@ -13,7 +13,7 @@ impl Encuentro {
     /// blanco se espera, y mover hacia una puerta cerrada es abrirla.
     pub(super) fn validar_intentos(&mut self, antes: &[Ficha], intentos: &mut [Intento]) {
         let _perfil = crate::perfil::medir("fase validar_intentos");
-        for (intento, f) in intentos.iter_mut().zip(antes) {
+        for (i, (intento, f)) in intentos.iter_mut().zip(antes).enumerate() {
             // Nadie golpea a quien no ubicó: ese pulso lo pasa ubicándolo.
             // Quien ve rivales y no ubicó a ninguno también busca, aunque
             // pueda moverse.
@@ -27,6 +27,11 @@ impl Encuentro {
             }
             // Una ruta sigilosa puede pedir quedarse: es esperar.
             if *intento == Intento::Mover(f.posicion) {
+                *intento = Intento::Esperar;
+            }
+            // En una carrera, quien quedó pegado a un rival se planta hasta
+            // el choque: no pasa de largo ni esquiva con un paso atrás.
+            if matches!(*intento, Intento::Mover(_)) && self.plantado(antes, i) {
                 *intento = Intento::Esperar;
             }
             if let Intento::Mover(p) = *intento

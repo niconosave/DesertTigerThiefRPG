@@ -402,9 +402,11 @@ pub(super) fn pulso(
             Suceso::Acometida {
                 aliado,
                 participantes,
+                valor,
             } => Some(format!(
-                "{} acomete: {}",
+                "{} se lanza a la carga (valor {}): {}",
                 bando(*aliado),
+                valor.map_or("—".into(), |v| v.to_string()),
                 participantes
                     .iter()
                     .map(|f| etiqueta(m, *f, nombre))

@@ -492,9 +492,9 @@ pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisib
                 (TipoComportamiento::Juntos, true) => "forman",
                 (TipoComportamiento::Juntos, false) => "sostienen",
                 (TipoComportamiento::Cargar, true) => match etapa {
-                    Some(EtapaCarga::Reunion) => "se reúnen",
-                    Some(EtapaCarga::Avance) => "avanzan en bloque",
-                    _ => "acometen",
+                    Some(EtapaCarga::Ubicarse) => "se ubican",
+                    Some(EtapaCarga::Correr) => "corren",
+                    _ => "chocan",
                 },
                 (TipoComportamiento::Cargar, false) => "chocan",
                 (TipoComportamiento::Perseguir, true) => "persiguen",
@@ -511,9 +511,9 @@ pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisib
                 // La escolta no se queda: sigue corriendo aunque la alcancen.
                 (TipoComportamiento::Escoltar, _, _) => PasoVisible::Carrera,
                 (_, false, _) => PasoVisible::Quieto,
-                (TipoComportamiento::Cargar, _, Some(EtapaCarga::Acometida))
+                (TipoComportamiento::Cargar, _, Some(EtapaCarga::Correr))
                 | (TipoComportamiento::Perseguir, _, _) => PasoVisible::Carrera,
-                (TipoComportamiento::Cargar, _, _) => PasoVisible::Marcha,
+                (TipoComportamiento::Cargar, _, Some(EtapaCarga::Ubicarse)) => PasoVisible::Marcha,
                 _ => PasoVisible::Quieto,
             };
             Some(ComportamientoVisible {
@@ -804,15 +804,16 @@ impl Redactor<'_> {
             Suceso::Acometida {
                 aliado,
                 participantes,
+                ..
             } => {
                 if !self.alguno_observable(participantes) {
                     return None;
                 }
                 let a = self.sujeto_de(*aliado, participantes);
                 let variantes = [
-                    format!("{a} y los suyos rompen la marcha y acometen."),
-                    format!("¡Ahora! La línea de {a} se lanza al choque."),
-                    format!("Ya están encima: {a} y los suyos acometen."),
+                    format!("¡Carga! {a} y los suyos se lanzan."),
+                    format!("¡Ahora! {a} y los suyos salen corriendo al choque."),
+                    format!("¡Carga! {a} y los suyos van todos a la vez."),
                 ];
                 let mut e = self.encuadre(
                     TipoEncuadre::Comportamiento,
@@ -822,7 +823,7 @@ impl Redactor<'_> {
                     &variantes,
                 );
                 e.rotulos
-                    .extend(self.rotulo(*aliado, participantes, "¡Acometen!"));
+                    .extend(self.rotulo(*aliado, participantes, "¡Carga!"));
                 if let Some(b) = self
                     .m
                     .combate_vigente(*aliado)
@@ -1047,6 +1048,9 @@ impl Redactor<'_> {
             }
             DesenlaceComportamiento::SeEstrellan => {
                 s(&["La carga se estrella.", "La carga choca y no pasa."])
+            }
+            DesenlaceComportamiento::EnElVacio => {
+                s(&["La carga da en el vacío.", "La carga no encuentra a nadie."])
             }
             DesenlaceComportamiento::QuedaSolo(f) => {
                 let x = self.nombre_de(f);

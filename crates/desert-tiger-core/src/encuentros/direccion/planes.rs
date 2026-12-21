@@ -161,6 +161,7 @@ impl Encuentro {
         self.actualizar_alerta();
         self.revisar_planes(false)?;
         self.prever_vigilancia();
+        self.avanzar_carrera();
         self.direccion.direcciones.clear();
         let mut orden: Vec<_> = self
             .direccion
@@ -251,10 +252,11 @@ impl Encuentro {
             }
         }
         // Las maniobras que se rearman cada pulso (la línea de Juntos, la
-        // carga): su `seguir`. Los movimientos salen del reparto.
+        // carga mientras se ubican): su `seguir`. Los movimientos salen del
+        // reparto.
         for aliado in [true, false] {
             self.seguir_juntos(aliado);
-            self.seguir_carga(aliado);
+            self.seguir_carga(aliado, false);
         }
         Ok(())
     }

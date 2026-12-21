@@ -32,7 +32,7 @@ pub(in crate::encuentros) const MEJORA_MINIMA: i64 = 50;
 /// Pasos que pueden dar los rivales cuando vienen.
 const PASOS_DE_RESPUESTA: u8 = 4;
 /// Lo que corre cada uno en una carga desde un lugar escondido, en pulsos.
-const CARRERA: u8 = 4;
+pub(in crate::encuentros) const CARRERA: u8 = 4;
 /// Vueltas de mejora, como mucho.
 const VUELTAS: u8 = 4;
 
@@ -112,6 +112,12 @@ impl Evaluador {
         previas: impl Fn(IdFicha) -> Option<Posicion>,
     ) -> BTreeMap<IdFicha, Puesto> {
         self.ubicar(actores, foco, previas).0
+    }
+
+    /// Lo que rinde que `actores` vayan a atacar desde donde están; `None`
+    /// si ninguno tiene que moverse para hacerlo.
+    pub(in crate::encuentros) fn valor_de_atacar(&self, actores: &[IdFicha]) -> Option<i64> {
+        self.ubicar(actores, None, |_| None).1
     }
 
     /// Lo que rinde atacar desde esas casillas en vez de donde están; `None`

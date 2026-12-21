@@ -111,8 +111,22 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       (1294 cargadores): 54 % llega con 3 pasos, 58 % con 4, 64 % con 5 y 71 %
       con 6. Casi todos están a 1 o 2 pasos; los de 8 o 9 son líneas formadas
       lejos, que ubicarse corrige. Cada paso de más gana poco: quedan 4.
-   2. [ ] Ubicarse, cuándo se lanzan, la carrera, la contracarga y el choque. Se
-      borra la línea previa de la carga.
+   2. [x] Ubicarse, cuándo se lanzan, la carrera, la contracarga y el choque. Se
+      borra la línea previa de la carga. (2026-12-21)
+      - La carrera es un estado del encuentro (`direccion/carrera.rs`); los
+        golpes y el movimiento la consultan.
+      - Se lanzan cuando ninguno de los que faltan se acercó en el último pulso
+        (también si todavía no hay nadie ubicado: nadie espera para siempre) o
+        cuando el rival ya corre hacia ellos.
+      - La carga ya no se agota: termina siempre en su choque. Quien no tiene
+        desde dónde atacar entra a la pelea como libre.
+      - En las 84 partidas: 98 cargas terminan en su choque (57 rompen, 21 se
+        estrellan, 20 dan en el vacío) y ninguna se agota (antes, 18). Las 103
+        cargas lanzadas anotan su valor.
+      - Banco: 50 éxitos, 26 capturas y 1 bloqueo. Pulsos sin progreso fuera de
+        tolerancia en 5 escenarios. El tramo parado más largo es la evacuación
+        de caídos (etapa 5), no la carga.
+      - Rendimiento: igual que la base.
    3. [ ] Cómo se ve.
    4. [ ] Prueba jugable.
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).

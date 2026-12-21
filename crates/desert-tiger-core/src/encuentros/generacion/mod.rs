@@ -701,6 +701,7 @@ impl Encuentro {
                 ]),
                 caida_reciente: BTreeSet::new(),
                 lectura: Default::default(),
+                carrera: None,
                 memoria_vigilancia: Default::default(),
                 respaldo_vigilancia: None,
                 notas_amenaza: Default::default(),

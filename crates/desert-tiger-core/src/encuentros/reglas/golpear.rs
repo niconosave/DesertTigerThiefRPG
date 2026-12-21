@@ -9,9 +9,12 @@ impl Encuentro {
         azar: &mut dyn FuenteAzar,
     ) -> Result<ResultadoGolpes, ErrorEncuentro> {
         let _perfil = crate::perfil::medir("fase fase_golpes");
-        // Quien carga a alguien no puede golpear, ni por intención ni al reaccionar.
+        // Quien carga a alguien no puede golpear, ni por intención ni al
+        // reaccionar. En una carrera, nadie golpea a quienes participan ni
+        // ellos golpean (diseño de la carga, 4.3).
         let puede_golpear = |i: usize| {
             antes[i].pelea()
+                && !self.en_carrera(antes[i].id)
                 && !antes
                     .iter()
                     .any(|c| c.transportado_por == Some(antes[i].id))
@@ -20,6 +23,7 @@ impl Encuentro {
         for (i, intento) in intentos.iter().enumerate() {
             if let Intento::Atacar(j) = intento
                 && puede_golpear(i)
+                && !self.en_carrera(antes[*j].id)
             {
                 golpes.insert((i, *j), false);
             }
@@ -35,6 +39,7 @@ impl Encuentro {
             if let Some(j) = self.prioridad.iter().copied().find(|&j| {
                 antes[i].aliado != antes[j].aliado
                     && antes[j].pelea()
+                    && !self.en_carrera(antes[j].id)
                     && matches!(
                         intentos[j],
                         Intento::Mover(_) | Intento::Salir | Intento::Huir

@@ -65,13 +65,13 @@ pub enum MotivoComportamiento {
     },
 }
 
-/// Etapas de una carga: se reúnen en línea, avanzan en bloque y acometen.
-/// La persecución acomete desde el principio.
+/// Etapas de una carga: se ubican, corren y chocan (después, pelean). La
+/// persecución corre desde el principio.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EtapaCarga {
-    Reunion,
-    Avance,
-    Acometida,
+    Ubicarse,
+    Correr,
+    Chocar,
 }
 
 /// Cómo terminó un comportamiento de combate.
@@ -82,6 +82,8 @@ pub enum DesenlaceComportamiento {
     Rodeados,
     Rompen,
     SeEstrellan,
+    /// La carga no llegó a tocar a ningún enemigo.
+    EnElVacio,
     QuedaSolo(IdFicha),
     Salvado,
     LleganTarde,
@@ -105,17 +107,14 @@ fn lados_opuestos(f: Posicion, a: Posicion, b: Posicion) -> bool {
 const PULSOS_INACTIVIDAD: u8 = 4;
 /// Pulsos máximos de aproximación de una carga o un asalto.
 pub(in crate::encuentros) const ALCANCE_CARGA: u8 = 8;
-/// Una carga acomete cuando alguien llega a una casilla de ataque en estos
-/// pulsos: el último tramo se corre.
-const ACOMETIDA: u8 = 2;
-/// Combustible del choque, además de la aproximación (2 por pulso en contacto).
-const CHOQUE_CARGA: u8 = 4;
 const CHOQUE_ASALTO: u8 = 6;
 /// Lo que vale el impulso en el primer choque, en centésimos: medio
 /// combatiente. Quien lo recibe quieto cede aunque lo hieran.
 const VENTAJA_IMPULSO: u32 = 50;
 /// La escolta dura lo que tarde en salir: el combustible no la termina.
 const COMBUSTIBLE_ESCOLTA: u8 = u8::MAX;
+/// La carga dura hasta su choque: el combustible no la termina.
+pub(in crate::encuentros) const COMBUSTIBLE_CARGA: u8 = u8::MAX;
 /// La persecución dura mientras gane terreno: el combustible no la termina.
 pub(in crate::encuentros) const COMBUSTIBLE_PERSECUCION: u8 = u8::MAX;
 
@@ -343,7 +342,17 @@ impl Encuentro {
         let peleando = vigente
             .as_ref()
             .is_some_and(|v| v.tipo == TipoComportamiento::Pelear);
-        let momento = vigente.is_none() || respuesta_pendiente || caida || orden || peleando;
+        // El rival se lanzó a la carrera: se decide en el mismo pulso cómo
+        // recibirlo (contracarga, línea o huida).
+        let lanzada = self.direccion.carrera.as_ref().is_some_and(|c| {
+            c.pulsos == 0
+                && !c.choque
+                && c.corren
+                    .iter()
+                    .any(|f| self.ficha(*f).is_some_and(|f| f.aliado != aliado))
+        });
+        let momento =
+            vigente.is_none() || respuesta_pendiente || caida || orden || peleando || lanzada;
         if !momento {
             let v = vigente.ok_or("vigente ausente")?;
             return Ok(Decision {
@@ -375,6 +384,8 @@ impl Encuentro {
             "sin combate vigente"
         } else if respuesta_pendiente {
             "responde a un comportamiento rival"
+        } else if lanzada {
+            "el rival se lanza"
         } else if peleando {
             "sigue la pelea"
         } else {
@@ -456,7 +467,7 @@ impl Encuentro {
     }
     /// Los de la línea que entran al contacto: todos menos lo que el grupo
     /// vino a buscar, que se queda en su lugar, detrás de los que acometen.
-    fn acometen(&self, aliado: bool, linea: &[IdFicha]) -> Vec<IdFicha> {
+    pub(in crate::encuentros) fn acometen(&self, aliado: bool, linea: &[IdFicha]) -> Vec<IdFicha> {
         let protegido = aliado.then(|| self.protegido()).flatten().map(|(f, _)| f);
         let acometen: Vec<IdFicha> = linea
             .iter()
@@ -559,19 +570,23 @@ impl Encuentro {
         ) {
             return None;
         }
-        if b.papeles.values().any(|p| matches!(p, Papel::Carga { .. })) {
-            return Some(EtapaCarga::Acometida);
+        if b.tipo == TipoComportamiento::Perseguir {
+            return Some(EtapaCarga::Correr);
         }
-        let formados = b.papeles.iter().all(|(f, p)| match p {
-            Papel::Linea(q) => self
-                .ficha(*f)
-                .is_none_or(|f| !f.puede_actuar() || distancia(f.posicion, *q) <= 1),
-            _ => true,
-        });
-        Some(if formados {
-            EtapaCarga::Avance
-        } else {
-            EtapaCarga::Reunion
+        if b.papeles
+            .values()
+            .any(|p| matches!(p, Papel::Ubicarse { .. }))
+        {
+            return Some(EtapaCarga::Ubicarse);
+        }
+        let carrera = self
+            .direccion
+            .carrera
+            .as_ref()
+            .filter(|c| b.participantes.iter().any(|f| c.corren.contains(f)));
+        Some(match carrera {
+            Some(c) if !c.choque => EtapaCarga::Correr,
+            _ => EtapaCarga::Chocar,
         })
     }
 
@@ -743,7 +758,6 @@ impl Encuentro {
         let consumo = if contacto { 2 } else { 1 };
         let piso = if fase == FaseComportamiento::Choque && b.fase != FaseComportamiento::Choque {
             match b.tipo {
-                TipoComportamiento::Cargar | TipoComportamiento::Perseguir => CHOQUE_CARGA,
                 TipoComportamiento::PorElJefe => CHOQUE_ASALTO,
                 _ => 0,
             }
@@ -853,7 +867,8 @@ impl Encuentro {
                 });
                 rodeados.then_some(DesenlaceComportamiento::Rodeados)
             }
-            TipoComportamiento::Cargar | TipoComportamiento::Perseguir => {
+            TipoComportamiento::Cargar => self.desenlace_del_choque(b),
+            TipoComportamiento::Perseguir => {
                 let blancos: BTreeSet<IdFicha> = papeles
                     .values()
                     .filter_map(|p| match p {
@@ -869,8 +884,7 @@ impl Encuentro {
                 }
                 // La persecución se agota cuando deja de ganar terreno.
                 let ids: Vec<IdFicha> = capaces.iter().map(|f| f.id).collect();
-                if b.tipo == TipoComportamiento::Perseguir
-                    && !capaces.iter().any(|f| self.rivales_en_contacto(f) > 0)
+                if !capaces.iter().any(|f| self.rivales_en_contacto(f) > 0)
                     && self.la_fuga_se_aleja(aliado, &ids)
                 {
                     return Some(DesenlaceComportamiento::Agotado);
@@ -941,6 +955,73 @@ impl Encuentro {
             }
             _ => None,
         }
+    }
+
+    /// Cómo salió una carga, en el pulso de su choque: rompe si un enemigo
+    /// cedió, cayó o quedó rodeado sin compañeros; se estrella si hubo choque
+    /// y nadie cedió; da en el vacío si nadie tocó a un enemigo. Antes del
+    /// choque, nada.
+    fn desenlace_del_choque(&self, b: &ComportamientoActivo) -> Option<DesenlaceComportamiento> {
+        if b.papeles
+            .values()
+            .any(|p| matches!(p, Papel::Ubicarse { .. }))
+        {
+            return None;
+        }
+        let corrieron: Vec<IdFicha> = b
+            .papeles
+            .iter()
+            .filter(|(_, p)| matches!(p, Papel::Carga { .. }))
+            .map(|(f, _)| *f)
+            .collect();
+        let corriendo = self
+            .direccion
+            .carrera
+            .as_ref()
+            .is_some_and(|c| !c.choque && corrieron.iter().any(|f| c.corren.contains(f)));
+        if corriendo {
+            return None;
+        }
+        // Los enemigos que tocaron: a quienes golpearon o los golpearon.
+        let tocados: BTreeSet<IdFicha> = self
+            .sucesos
+            .iter()
+            .filter_map(|s| match *s {
+                Suceso::Golpe {
+                    atacante, blanco, ..
+                } if corrieron.contains(&atacante) => Some(blanco),
+                Suceso::Golpe {
+                    atacante, blanco, ..
+                } if corrieron.contains(&blanco) => Some(atacante),
+                _ => None,
+            })
+            .collect();
+        if tocados.is_empty() {
+            return Some(DesenlaceComportamiento::EnElVacio);
+        }
+        let cedio = self.sucesos.iter().any(|s| {
+            matches!(s, Suceso::Cede { ficha, por, .. }
+                if tocados.contains(ficha) && corrieron.contains(por))
+        });
+        let cayo = tocados
+            .iter()
+            .filter_map(|id| self.ficha(*id))
+            .any(|r| r.golpes >= 2);
+        let rodeado = tocados.iter().filter_map(|id| self.ficha(*id)).any(|r| {
+            r.pelea()
+                && corrieron
+                    .iter()
+                    .filter_map(|f| self.ficha(*f))
+                    .filter(|f| f.pelea() && self.contacto(f.posicion, r.posicion))
+                    .count()
+                    >= 2
+                && self.propios_en_contacto(r) == 0
+        });
+        Some(if cedio || cayo || rodeado {
+            DesenlaceComportamiento::Rompen
+        } else {
+            DesenlaceComportamiento::SeEstrellan
+        })
     }
 
     // Consultas públicas para la presentación.
@@ -1404,18 +1485,15 @@ pub(in crate::encuentros) mod pruebas {
         e.elegir(Opcion::AbrirsePaso).unwrap();
         assert_eq!(plan_del_grupo(&e), TipoPlan::Asaltar);
         assert!(e.consigna(Consigna::AbrirsePaso));
-        // Pelean en vez de salir. Los guardias están cerca, así que acometen
-        // todos menos el rescatado, que se queda en su lugar de la línea.
+        // Pelean en vez de salir: cargan todos menos el rescatado, que se
+        // queda detrás.
         coordinar(&mut e);
         let b = combate_de(&e, true).unwrap();
         assert_eq!(b.tipo, TipoComportamiento::Cargar, "{:?}", e.traza);
         assert_eq!(b.motivo, Some(MotivoComportamiento::Orden));
         for (f, p) in &b.papeles {
-            if *f == rescatado {
-                assert!(matches!(p, Papel::Linea(_)), "{:?}", b.papeles);
-            } else {
-                assert!(matches!(p, Papel::Carga { .. }), "{:?}", b.papeles);
-            }
+            let ataca = matches!(p, Papel::Ubicarse { .. } | Papel::Carga { .. });
+            assert_eq!(ataca, *f != rescatado, "{:?}", b.papeles);
         }
         // La consigna sigue en pie después del choque: no vuelven a escoltar.
         e.pulso += 1;
@@ -1635,16 +1713,12 @@ pub(in crate::encuentros) mod pruebas {
             b.motivo,
             Some(MotivoComportamiento::Apertura { blanco: IdFicha(4) })
         );
-        // Cada participante tiene un lugar propio: en la línea si todavía se
-        // reúnen, o junto al rival si ya acometen.
-        let casillas: Vec<Posicion> = b
-            .papeles
-            .iter()
-            .filter_map(|(f, p)| match p {
-                Papel::Carga { .. } => Some(e.direccion.movimientos[f].destino),
-                Papel::Linea(casilla) => Some(*casilla),
-                _ => None,
-            })
+        // Cada participante tiene un lugar propio desde donde atacar.
+        let ids: Vec<IdFicha> = b.papeles.keys().copied().collect();
+        let casillas: Vec<Posicion> = e
+            .ubicacion(true, &Evaluador::nuevo(&e, true), &ids)
+            .values()
+            .map(|(puesto, _)| puesto.casilla)
             .collect();
         assert_eq!(casillas.len(), 3);
         assert_eq!(casillas.iter().collect::<BTreeSet<_>>().len(), 3);
@@ -1671,7 +1745,7 @@ pub(in crate::encuentros) mod pruebas {
     // Carga pareja.
 
     #[test]
-    fn la_carga_se_reune_y_llega_en_bloque() {
+    fn la_carga_se_ubica_corre_sin_golpes_y_siempre_termina() {
         // Un defensor ya cerca del grupo y el resto lejos: antes, el
         // adelantado llegaba primero y lo bajaban.
         let mut e = campamento(2, 3, 0);
@@ -1692,49 +1766,40 @@ pub(in crate::encuentros) mod pruebas {
         coordinar(&mut e);
         let b = combate_de(&e, false).unwrap();
         assert_eq!(b.tipo, TipoComportamiento::Cargar);
-        // Primero se reúnen: todos con un lugar en la línea.
+        // Primero se ubican, y ya se ve la intención de cada uno.
         assert!(
-            b.papeles.values().all(|p| matches!(p, Papel::Linea(_))),
+            b.papeles
+                .values()
+                .all(|p| matches!(p, Papel::Ubicarse { .. })),
             "{:?}",
             b.papeles
         );
-        // Pero ya se ve la intención: el camino de cada uno hasta el grupo.
         let intencion = e.intencion_de_ataque(b);
         assert_eq!(intencion.len(), b.papeles.len(), "{intencion:?}");
-        // Cuando el primero de la banda toca al grupo, los demás llegan con él.
-        let banda = [2, 3, 4, 5].map(IdFicha);
+        // Mientras corren nadie golpea a quienes participan, y la carrera
+        // termina a más tardar con el choque después del cuarto pulso.
         let mut azar = Semilla(7);
-        let mut acometida = false;
+        let mut lanzada = None;
         for _ in 0..40 {
             e.avanzar(&mut azar).unwrap();
-            acometida |= e
-                .sucesos
-                .iter()
-                .any(|s| matches!(s, Suceso::Acometida { aliado: false, .. }));
-            let cerca = |f: &Ficha| {
-                e.fichas
-                    .iter()
-                    .filter(|o| o.aliado && o.puede_actuar())
-                    .map(|o| distancia(o.posicion, f.posicion))
-                    .min()
-                    .unwrap_or(u16::MAX)
-            };
-            let distancias: Vec<u16> = banda
-                .iter()
-                .filter_map(|id| e.ficha(*id))
-                .filter(|f| f.puede_actuar())
-                .map(cerca)
-                .collect();
-            if distancias.contains(&1) {
+            if lanzada.is_none() && hay(&e, |s| matches!(s, Suceso::Acometida { .. })) {
+                lanzada = Some(e.pulso);
+            }
+            if let Some(c) = e.direccion.carrera.as_ref().filter(|c| !c.choque) {
                 assert!(
-                    distancias.iter().filter(|d| **d <= 3).count() >= 3,
-                    "llegan de a uno: {distancias:?}"
+                    !hay(&e, |s| matches!(s, Suceso::Golpe { atacante, blanco, .. }
+                        if c.participantes.contains(atacante) || c.participantes.contains(blanco))),
+                    "golpes en plena carrera"
                 );
-                assert!(acometida, "llegan sin anunciar la acometida");
+            }
+            if let Some(l) = lanzada
+                && e.pulso > l + u64::from(super::super::postura::CARRERA) + 1
+            {
+                assert!(e.direccion.carrera.is_none(), "la carrera no termina");
                 return;
             }
         }
-        panic!("la carga nunca llega");
+        panic!("la carga nunca se lanza");
     }
 
     // Persecución.
@@ -1778,23 +1843,6 @@ pub(in crate::encuentros) mod pruebas {
         coordinar(&mut e);
         assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Perseguir));
         assert!(acometen(&e, false));
-    }
-
-    #[test]
-    fn la_carga_no_termina_mientras_se_forma() {
-        let mut e = campamento(3, 3, 0);
-        e.espacios_descubiertos.insert(IdEspacio(1));
-        ubicar(&mut e, &[(0, 12, 1), (1, 12, 0), (2, 12, 2)]);
-        ubicar(&mut e, &[(3, 20, 4), (4, 21, 4), (5, 21, 5), (6, 21, 3)]);
-        e.direccion.alerta.extend([true, false]);
-        e.avanzar(&mut Semilla(0)).unwrap();
-        assert!(!hay(&e, |s| matches!(
-            s,
-            Suceso::DesenlaceComportamiento {
-                tipo: TipoComportamiento::Cargar,
-                ..
-            }
-        )));
     }
 
     // Dónde ataca cada uno.
@@ -1853,9 +1901,9 @@ pub(in crate::encuentros) mod pruebas {
     }
 
     #[test]
-    fn la_carga_ante_un_rival_firme_se_forma() {
+    fn la_carga_ante_un_rival_firme_se_ubica() {
         // El mismo cuadro sin retirada: la banda no persigue, carga, y
-        // antes de acometer se reúne en línea.
+        // antes de correr se ubica. Mientras se ubican, la carga no termina.
         let mut e = campamento(3, 3, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 12, 1), (1, 12, 0), (2, 12, 2)]);
@@ -1868,8 +1916,16 @@ pub(in crate::encuentros) mod pruebas {
                 .unwrap()
                 .papeles
                 .values()
-                .all(|p| matches!(p, Papel::Linea(_)))
+                .all(|p| matches!(p, Papel::Ubicarse { .. }))
         );
+        e.avanzar(&mut Semilla(0)).unwrap();
+        assert!(!hay(&e, |s| matches!(
+            s,
+            Suceso::DesenlaceComportamiento {
+                tipo: TipoComportamiento::Cargar,
+                ..
+            }
+        )));
     }
 
     #[test]

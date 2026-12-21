@@ -18,7 +18,7 @@ use std::collections::BinaryHeap;
 
 mod choque;
 mod formacion;
-pub(in crate::encuentros) use choque::{MEJORA_MINIMA, Puesto};
+pub(in crate::encuentros) use choque::{CARRERA, MEJORA_MINIMA, Puesto};
 pub(in crate::encuentros) use formacion::Formacion;
 
 /// Horizonte, en pulsos, de las llegadas rivales que se calculan para el

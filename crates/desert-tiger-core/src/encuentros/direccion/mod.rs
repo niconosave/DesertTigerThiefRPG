@@ -1,6 +1,7 @@
 //! Capa 6: la dirección (planes, comportamientos y papeles). PLAN-2026-090.
 use super::*;
 
+pub(super) mod carrera;
 pub(super) mod combate;
 pub(super) mod comportamientos;
 pub(super) mod lectura;
@@ -65,6 +66,8 @@ pub(super) struct Direccion {
     /// Mente del grupo (capa 4): lo que sabe de cada rival y cómo lo lee
     /// (ver `lectura.rs`).
     pub(in crate::encuentros) lectura: LecturaRivales,
+    /// La carrera de una carga en curso, si la hay.
+    pub(in crate::encuentros) carrera: Option<carrera::Carrera>,
 }
 
 impl Encuentro {

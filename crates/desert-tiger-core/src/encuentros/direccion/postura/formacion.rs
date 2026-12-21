@@ -412,36 +412,6 @@ impl Evaluador {
             })
     }
 
-    /// Frente una casilla más adelante por el camino hacia el rival: el
-    /// ancla da el paso que más acerca al rival, de preferencia derecho.
-    /// Por un vado o una puerta, la línea se corta y pasa en columna.
-    pub(in crate::encuentros) fn adelantar(&self, frente: Frente) -> Option<Frente> {
-        let llegadas = self.llegadas_rivales(&[], SIN_LLEGADA - 1);
-        let tiempo = |c: usize| llegadas.iter().map(|t| t[c]).min().unwrap_or(SIN_LLEGADA);
-        let a = *self.base.indice.get(&frente.ancla)?;
-        let ocupadas = self.ocupadas();
-        let derecho = self.desplazar(frente.ancla, frente.rumbo, 1);
-        let siguiente = self.base.pasos[a]
-            .iter()
-            .map(|&(c, _)| c)
-            .filter(|c| !ocupadas.contains(c) && tiempo(*c) < tiempo(a))
-            .min_by_key(|c| (tiempo(*c), Some(*c) != derecho, *c))?;
-        Some(Frente {
-            ancla: self.base.posiciones[siguiente],
-            ..frente
-        })
-    }
-
-    /// Pasos desde `p` hasta el rival más cercano, por donde se camina.
-    pub(in crate::encuentros) fn camino_al_rival(&self, p: Posicion) -> Option<u8> {
-        let c = *self.base.indice.get(&p)?;
-        self.llegadas_rivales(&[], SIN_LLEGADA - 1)
-            .iter()
-            .map(|t| t[c])
-            .min()
-            .filter(|t| *t != SIN_LLEGADA)
-    }
-
     /// Pulsos que tarda el primero de `actores` en llegar a alguna casilla
     /// de ataque.
     pub(in crate::encuentros) fn llegada_al_contacto(&self, actores: &[IdFicha]) -> Option<u8> {

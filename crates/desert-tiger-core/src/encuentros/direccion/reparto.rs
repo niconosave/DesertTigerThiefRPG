@@ -421,7 +421,15 @@ impl Encuentro {
         let atacan: Vec<(IdFicha, Papel)> = miembros
             .iter()
             .filter_map(|&i| Some((self.fichas[i].id, self.papel_de(i)?.1)))
-            .filter(|(_, p)| matches!(p, Papel::Carga { .. } | Papel::Asalto { .. } | Papel::Pelea))
+            .filter(|(_, p)| {
+                matches!(
+                    p,
+                    Papel::Carga { .. }
+                        | Papel::Asalto { .. }
+                        | Papel::Pelea
+                        | Papel::Ubicarse { .. }
+                )
+            })
             .collect();
         let foco = atacan.iter().find_map(|(_, p)| match p {
             Papel::Asalto { jefe } => Some(*jefe),
@@ -1029,6 +1037,13 @@ impl Encuentro {
                     en_contacto,
                 )
             }
+            // Preparando la carga: trabado, pelea; ubicado, espera a los
+            // demás; si no, va hacia su puesto hasta que la carrera alcance.
+            Papel::Ubicarse { listo, .. } => match self.golpe_de_pelea(i) {
+                Some(golpe) if self.trabado(f.id) => Encargo::Accion(golpe),
+                _ if listo => Encargo::Accion(Intento::Esperar),
+                _ => tactico(Clase::Acometer, Destinos::Ataque, 0, None),
+            },
             // Trabado, se queda peleando; libre, va a su puesto.
             Papel::Carga { .. } | Papel::Pelea => match self.golpe_de_pelea(i) {
                 Some(golpe) => Encargo::Accion(golpe),
