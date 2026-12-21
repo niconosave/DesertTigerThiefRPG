@@ -143,7 +143,10 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
         bloqueo. Los tramos parados largos son evacuaciones (etapa 5).
       - Pendiente para después: las llegadas se cruzan porque los puestos se
         reacomodan cada pulso de la carrera.
-      - A considerar: alargar la carrera (hoy 4 pasos).
+      - A considerar: alargar la carrera (hoy 4 pasos). Con 6 y 8 pasos se
+        lanzan casi desde el mismo lugar: la IA decide cargar con el rival a 3
+        casilleros. Propuesta en el diseño de la carga, 4.9 (decidir si cargar),
+        sin código hasta el visto bueno.
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
    1. [ ] Contar los ataques de oportunidad en toda la ruta.
    2. [ ] Va uno: el de menos riesgo, con un ataque como mucho. No se cambia en el

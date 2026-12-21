@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Diseño aceptado por el usuario (2026-12-21). Etapa 1 hecha (sección 7.2) |
+| Estado | Diseño aceptado por el usuario (2026-12-21). Etapa 1 hecha (sección 7.2). La 4.9 es una propuesta, sin código |
 | Plan | [PLAN-2026-093](../planes/pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md), etapas 1 a 4 |
 | Modifica | [Comportamientos, peligro y temple](./combate-comportamientos-peligro-y-temple.md): «Al caído», «Apoyo mutuo» y «Carga pareja» |
 
@@ -254,6 +254,93 @@ libre, con la misma forma de elegir casilla.
 **Los motivos para cargar** siguen siendo los de hoy: orden, apertura,
 superioridad o contracarga. El valor de cada carga se anota en el registro. Con
 esos datos se verá si conviene que también decida **si** cargar.
+La propuesta de la 4.9 lo cambia.
+
+### 4.9 Decidir si cargar (propuesta, sin código)
+
+Pedido después de la primera prueba jugable (2026-12-21): cargas que salgan
+desde más lejos, con una corrida que se vea.
+
+#### Lo que se midió
+
+Con la carrera de 4, 6 y 8 pasos, en las mismas 84 partidas:
+
+| Medida | 4 pasos | 6 pasos | 8 pasos |
+|---|---|---|---|
+| Distancia al rival más cercano al lanzarse (mediana) | 4 | 4 | 4 |
+| Cargadores que se lanzan a 5 o más | 27 % | 34 % | 37 % |
+| Pulsos del lanzamiento al final de la carga | 4,0 | 5,0 | 6,1 |
+| Distancia al rival cuando se decide cargar (mediana) | 3 | — | 3 |
+| Se lanzan en el pulso de decidir o el siguiente | 59 de 101 | — | 68 de 83 |
+
+Con más pasos, la IA ya sale apenas decide. **Lo que falta es decidir antes:**
+cuando decide cargar, el rival ya está a unos 3 casilleros.
+
+#### Por qué decide tarde
+
+1. **Quien espera en línea no vuelve a pensar.** Una línea («Juntos») dura
+   hasta que termina (unos 12 pulsos) o hasta que el rival hace algo nuevo.
+   Mientras tanto no se pregunta si convendría cargar.
+2. **El orden de la lista decide antes que la cuenta.** «Juntos» va antes que
+   «Cargar» en el repertorio: si un bando no es más numeroso, siempre forma la
+   línea primero.
+3. **Con bandos iguales casi no hay motivo.** Sin una orden, la carga necesita
+   una apertura (un enemigo suelto, que aparece cuando ya están cerca),
+   superioridad o una contracarga.
+4. **El valor anotado no compara con la alternativa.** Es lo que rinde atacar
+   desde donde están, contra no hacer nada: en una pelea pareja da cerca de 0,
+   menos el camino (150 por paso y por persona). Por eso sale casi siempre
+   negativo (−500 a −2000 en las partidas). Dice cuánto rinde atacar, no si
+   rinde más que esperar.
+
+#### La propuesta
+
+1. **Una pregunta con dos respuestas, en la misma cuenta.** En cada pulso en que
+   el rival está al alcance de una carga (alguno de los nuestros llega a un buen
+   lugar de ataque en lo que dura la carrera más dos pasos), el bando compara:
+   - **Cargar:** lo que rinde atacar desde los puestos que alcanza la carrera,
+     con la cuenta de la sección 3 (el peor caso de «se quedan» y «vienen»). Los
+     pasos de la carrera no cuestan: se corren a la vez y sin golpes. Los de
+     ubicarse, sí.
+   - **Esperar:** lo que rinde quedarse donde está, o en la línea que formaría,
+     y que el rival venga. La misma cuenta, sin camino.
+   Carga si cargar rinde más que esperar por más de `MEJORA_MINIMA`.
+2. **A igual valor, carga quien vino a atacar.** El que asalta tiene que ir; el
+   que defiende puede esperar. Así dos bandos parejos no se quedan mirando.
+3. **Se vuelve a pensar en cada pulso**, también esperando en línea o en
+   guardia, pero solo con el rival al alcance de una carga: lejos no se calcula
+   nada.
+4. **La lista deja de decidir entre «Juntos» y «Cargar».** Decide la
+   comparación. «Juntos» queda como la forma de esperar, y la contracarga sigue
+   como en la 4.4.
+5. **La orden del jugador sigue mandando**, como hoy. Los motivos (apertura,
+   superioridad, contracarga) quedan como la explicación que se muestra: cuál
+   pesó más en la cuenta.
+6. **El impulso sigue fuera del valor** (sección 8).
+7. **El registro anota las dos cuentas** cada vez que se decide: cargar contra
+   esperar.
+8. **La carrera pasa a 6 pasos.** Con 8 aparecieron más pulsos sin progreso;
+   con decisiones desde más lejos, 6 debería alcanzar. Se vuelve a medir.
+
+#### Cómo se comprueba
+
+| Medida | Hoy | Buscado |
+|---|---|---|
+| Distancia al rival al decidir cargar (mediana) | 3 | 5 o más |
+| Cargadores que se lanzan a 5 o más | 27 % | La mitad o más |
+| Cargas que dan en el vacío | 20 de 89 | Sin subir mucho |
+| Banco | Sin bloqueos nuevos | Igual |
+| Rendimiento | — | Dentro del 10 % (se piensa en más pulsos) |
+
+#### Riesgos
+
+- **Desde lejos el rival la ve venir:** puede contracargar o cerrarse. Es parte
+  del juego, pero puede subir «da en el vacío».
+- **El grupo carga más por su cuenta.** Hoy ya lo hace con una apertura o
+  superioridad; con la propuesta, también cuando rinde más que esperar. El
+  jugador lo sigue pudiendo frenar con otra orden.
+- **Más cálculo:** dos cuentas por bando en cada pulso con el rival cerca. Se
+  mide primero.
 
 ## 5. El lugar desde donde cargar en silencio
 
