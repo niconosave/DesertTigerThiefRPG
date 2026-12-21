@@ -4,6 +4,14 @@ Aquí viven los planes aprobados o en preparación cuya implementación todavía
 terminó. Deben crearse desde [`../PLANTILLA.md`](../PLANTILLA.md) y conservar
 referencias precisas a la documentación técnica que define el trabajo.
 
+## La carga, el grupo junto y la evacuación
+
+[PLAN-2026-093](./2026-12-21-93-combate-carga-formacion-y-evacuacion.md) propone
+que la carga sea un solo choque, que el grupo pelee cerca de los suyos y que la
+evacuación no se trabe. Sale de la prueba jugable del
+[PLAN-2026-092](./2026-12-20-92-combate-sin-parches.md), al que solo le falta el
+cierre. Sin código: espera el visto bueno.
+
 ## Generación de escenarios por tipo
 
 Las etapas 1 a 11 de la [hoja de ruta](../generacion-de-escenarios.md) están

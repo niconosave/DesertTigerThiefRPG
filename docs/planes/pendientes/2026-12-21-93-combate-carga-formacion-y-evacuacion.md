@@ -1,0 +1,110 @@
+# Plan: la carga como un solo choque, el grupo junto y la evacuación
+
+| Campo | Valor |
+|---|---|
+| ID | PLAN-2026-093 |
+| Estado | Propuesta, sin código. Espera el visto bueno del usuario |
+| Creado | 2026-12-21 |
+| Actualizado | 2026-12-21 |
+
+## Resultado buscado
+
+El grupo carga junto, choca a la vez y se entiende si salió bien. Pelea cerca de
+los suyos. Al salir, nadie queda trabado por quién lleva a quién.
+
+## Referencias
+
+- Diseño: [la carga y la formación](../../diseno/combate-carga-y-formacion.md) y
+  [la evacuación](../../diseno/encuentros-evacuacion.md).
+- Viene de la prueba jugable del 2026-12-21 sobre el
+  [PLAN-2026-092](./2026-12-20-92-combate-sin-parches.md). Partidas en
+  `target/registros-combate`: `1797861604-1`, `1797861699-6`, `1797861858-8`,
+  `1797861926-5`, `1797861977-7` y `1797861992-13`.
+
+## Alcance
+
+### Incluido
+
+- El bono por compañeros al lado, una sola forma de elegir casilla y el lugar
+  para cargar en silencio.
+- La carrera y el choque.
+- La evacuación.
+- «Por el objetivo».
+
+### No incluido
+
+- Rematar, llevarse o proteger a un caído (diseño de la carga, sección 6).
+- Que la carrera valga también para «Por el jefe».
+- Cambiar los motivos para cargar.
+- Lo anotado para después en el 092: mandar a uno a colarse, la retirada en
+  bloque y el rendimiento de fondo.
+
+## Criterio
+
+El del 092: sin parches, el código prolijo pesa más que los resultados y se
+juzgan las decisiones de la IA, no el balance.
+
+## Pasos
+
+Cada paso lleva su commit, su banco y su medición de rendimiento.
+
+0. [ ] **Cerrar el 092.** Banco, rendimiento y documentos. Sus resultados son la
+   base de este plan.
+1. [ ] **El grupo junto.**
+   1. [ ] El bono: al lado del atacado, hasta +2, también contra las heridas.
+   2. [ ] Una sola forma de elegir casilla, para la carga y la pelea. Se borran
+      las anteriores y la espera después de lanzarse.
+   3. [ ] El lugar para cargar en silencio, elegido para todo el grupo.
+   4. [ ] Nadie levanta a un caído en plena pelea.
+2. [ ] **La carrera.**
+   1. [ ] Medir cuántos llegan con 3, 4, 5 y 6 pasos, y confirmar el límite.
+   2. [ ] Cuándo se lanzan, la carrera, la respuesta del rival y el choque.
+   3. [ ] Cómo se ve.
+   4. [ ] Prueba jugable.
+3. [ ] **La evacuación.**
+   1. [ ] Reproducir la traba de la copa en una prueba.
+   2. [ ] Un solo reparto de manos, el tesoro que se suelta y la salida libre.
+   3. [ ] «De cerca» y la pregunta al jugador.
+4. [ ] **«Por el objetivo»:** correr si hay camino; si no, pelear como grupo.
+5. [ ] Cierre: actualizar los diseños que esto modifica y el contrato 16, y
+   prueba jugable.
+
+La etapa 2 necesita la 1, porque la carrera usa el reparto de casillas. La 3 no
+depende de las otras y podría adelantarse.
+
+## Verificación
+
+### Lo que tiene que mejorar
+
+En las mismas 84 partidas (7 casos, 12 semillas, 200 pulsos):
+
+| Medida | Hoy | Después |
+|---|---|---|
+| El primero cae antes de que llegue otro | 6 de 46 cargas | 0 entre los que corren, desde la etapa 2 |
+| Cargadores que nunca llegan | cerca de 10 % | Menos |
+| Con un compañero al lado en la pelea suelta | 65 % | Más |
+| Trabas (`error-s7-campamento__defenderse_y_esperar`) | 1 | 0 |
+| Partidas paradas en la salida | La de la copa | Ninguna |
+
+### Lo que no puede empeorar
+
+- **Banco:** sin bloqueos nuevos. Los éxitos pueden moverse, porque cambia una
+  regla de combate para los dos bandos. Si bajan mucho, se revisa por qué antes
+  de seguir.
+- **Rendimiento:** la media no sube más de un 10 % y el máximo no pasa de 25 ms
+  donde hoy no pasa.
+- **Pruebas:** ninguna falla nueva. Se agregan solo las críticas: el bono, que
+  nadie pegue en la carrera, que siempre termine y la copa.
+- Regrabar la referencia del banco necesita el visto bueno del usuario.
+
+## Riesgos y decisiones operativas
+
+- **El reparto de casillas puede ser caro.** Se mide en 1.2, antes de construir
+  la carrera encima.
+- **El bono cambia toda la pelea.** Va primero y solo, para saber qué efecto es
+  suyo.
+- **La etapa 2 toca las reglas del pulso.** Si crece, se separa la presentación.
+
+## Resultado de la implementación
+
+> Completar antes de mover a `completados/`.
