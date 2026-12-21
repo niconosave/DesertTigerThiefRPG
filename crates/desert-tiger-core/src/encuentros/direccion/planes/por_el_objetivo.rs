@@ -36,7 +36,7 @@ impl Encuentro {
         let mut sueltos: Vec<&Ficha> = rivales
             .iter()
             .copied()
-            .filter(|r| self.propios_en_contacto_de(r, true) == 0)
+            .filter(|r| Some(r.id) != self.objetivo && self.propios_en_contacto_de(r, true) == 0)
             .collect();
         sueltos.sort_by_key(|r| (cerca_del_que_va(r), r.id));
         let mut libres: Vec<IdFicha> = disponibles

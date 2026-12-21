@@ -1,4 +1,6 @@
-//! PorElJefe: la carga sobre el jefe rival.
+//! PorElJefe: la carga sobre el jefe rival que el bando decide solo (en
+//! pantalla, «¡A la cabeza!»). Ir a matar a alguien por orden es el plan
+//! «Por el objetivo».
 use super::*;
 
 impl Encuentro {
@@ -15,9 +17,8 @@ impl Encuentro {
         if !observado {
             return Err("el jefe rival no está a la vista".into());
         }
-        let ordenado = aliado && plan.tiene(Consigna::PorElJefe);
-        // Sin orden, nadie se suelta de un rival para ir por el jefe: los
-        // trabados siguen peleando donde están.
+        // Nadie se suelta de un rival para ir por el jefe: los trabados siguen
+        // peleando donde están.
         let trabado = |f: &IdFicha| {
             self.ficha(*f)
                 .is_some_and(|f| self.rivales_en_contacto(f) > 0)
@@ -25,14 +26,12 @@ impl Encuentro {
         let libres: Vec<IdFicha> = disponibles
             .iter()
             .copied()
-            .filter(|f| ordenado || !trabado(f))
+            .filter(|f| !trabado(f))
             .collect();
         if libres.is_empty() {
             return Err("todos están trabados en combate".into());
         }
-        let motivo = if ordenado {
-            MotivoComportamiento::Orden
-        } else if libres.iter().any(|&f| mapa.apertura(f, jefe).is_some()) {
+        let motivo = if libres.iter().any(|&f| mapa.apertura(f, jefe).is_some()) {
             MotivoComportamiento::JefeExpuesto { jefe }
         } else if self.capaces_de(aliado) < self.capaces_de(!aliado)
             && self.temple(aliado).hechos_graves >= 2

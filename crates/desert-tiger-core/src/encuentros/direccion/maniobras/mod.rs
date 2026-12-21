@@ -79,9 +79,6 @@ pub(in crate::encuentros) fn repertorio(plan: &PlanLocal) -> Vec<(u8, &'static M
     if aliado && plan.tiene(Consigna::Cargar) {
         return forzada(TipoComportamiento::Cargar);
     }
-    if aliado && plan.tiene(Consigna::PorElJefe) {
-        return forzada(TipoComportamiento::PorElJefe);
-    }
     let resistir = plan.tipo == TipoPlan::Resistir;
     REPERTORIO
         .iter()

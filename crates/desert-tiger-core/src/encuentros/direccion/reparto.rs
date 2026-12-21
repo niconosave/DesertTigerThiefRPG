@@ -1223,6 +1223,12 @@ impl Encuentro {
         if self.contacto(f.posicion, lugar) {
             return Encargo::Accion(if self.botin.is_some() {
                 Intento::TomarObjeto
+            } else if self.mision_de_matar() {
+                // A quien vinieron a matar, lo golpean primero.
+                match self.indice_objetivo() {
+                    Some(j) => Intento::Atacar(j),
+                    None => Intento::Esperar,
+                }
             } else {
                 Intento::Liberar
             });

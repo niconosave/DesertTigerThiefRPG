@@ -328,9 +328,6 @@ pub enum Consigna {
     /// Pelear antes de salir: la salida espera a que el rival deje de
     /// cerrarles el camino.
     AbrirsePaso,
-    /// Ir directo por el jefe rival, cada uno por su lado; se cumple al
-    /// lanzarse o al llegar al contacto.
-    PorElJefe,
     /// Emboscando: acercarse todos sin ser vistos hasta el objetivo y
     /// atacarlo al llegar.
     Escabullirse,

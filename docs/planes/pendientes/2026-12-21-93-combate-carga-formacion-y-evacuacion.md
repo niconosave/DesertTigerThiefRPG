@@ -164,8 +164,13 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       objetivo» se elige con los guardias sin enterarse, donde ya iban derecho.
       El elegido aparece en 6 de los 12 rescates y los resultados no cambian
       (7 terminados: 6 éxitos y 1 retirada). Banco igual.
-   4. [ ] Vale también para matar: la orden «Por el jefe» desaparece. La maniobra
-      que el grupo decide solo queda y se llama «¡A la cabeza!».
+   4. [x] Vale también para matar: la orden «Por el jefe» desaparece. La maniobra
+      que el grupo decide solo queda y se llama «¡A la cabeza!». (2026-12-21)
+      Se borró la consigna `PorElJefe`: la opción «Por el objetivo» y la
+      alarma escabulléndose pasan al plan «Por el objetivo»; al llegar, quien
+      fue golpea a quien vinieron a matar, y nadie se queda reteniéndolo. Las
+      84 partidas no lo usan (cargan desde el mirador): salen iguales. Banco:
+      44 éxitos, 31 capturas, 1 bloqueo (antes 46 / 28 / 1).
    5. [ ] Medir cuántos llegan y cuántos caen en el camino.
 5. [ ] **La evacuación.**
    1. [ ] Reproducir la traba de la copa en una prueba.

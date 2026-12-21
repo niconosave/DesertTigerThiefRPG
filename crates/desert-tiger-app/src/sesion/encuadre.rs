@@ -532,7 +532,7 @@ pub(super) fn nombre_comportamiento(tipo: TipoComportamiento) -> &'static str {
         TipoComportamiento::Cargar => "Cargar",
         TipoComportamiento::Perseguir => "Perseguir",
         TipoComportamiento::Escoltar => "Escoltar",
-        TipoComportamiento::PorElJefe => "Por el jefe",
+        TipoComportamiento::PorElJefe => "A la cabeza",
         TipoComportamiento::Pelear => "Pelear",
         TipoComportamiento::Huir => "Huir",
         _ => "Combatir",
@@ -545,7 +545,7 @@ fn rotulo_comportamiento(tipo: TipoComportamiento) -> &'static str {
         TipoComportamiento::Cargar => "¡Carga!",
         TipoComportamiento::Perseguir => "¡A por ellos!",
         TipoComportamiento::Escoltar => "¡Sáquenlo!",
-        TipoComportamiento::PorElJefe => "¡Por el jefe!",
+        TipoComportamiento::PorElJefe => "¡A la cabeza!",
         TipoComportamiento::Pelear => "¡Duro con ellos!",
         TipoComportamiento::Huir => "¡Huyen!",
         _ => "¡Combate!",
@@ -988,11 +988,6 @@ impl Redactor<'_> {
             (TipoComportamiento::Cargar, _) => vec![
                 format!("{a} y los suyos son más: cargan."),
                 format!("Con el número a favor, {a} manda cargar."),
-            ],
-            (TipoComportamiento::PorElJefe, MotivoComportamiento::Orden) => vec![
-                format!("¡Ahora! {a} y los suyos salen de las sombras."),
-                format!("{a} da la señal y el grupo se lanza sobre su presa."),
-                format!("Ya no hay que esconderse: {a} y los suyos se lanzan."),
             ],
             (TipoComportamiento::PorElJefe, MotivoComportamiento::Desesperacion { jefe }) => {
                 let j = self.nombre_de(jefe);

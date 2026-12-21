@@ -89,16 +89,15 @@ impl Encuentro {
         if self.temple(true).quebrado {
             return cambio(TipoPlan::Retirada, MotivoCambioPlan::Quiebre, None);
         }
-        // Escabulléndose ya decidieron: al sonar la alarma, cada uno se
-        // lanza sobre el objetivo.
+        // Escabulléndose ya decidieron: al sonar la alarma, van por el
+        // objetivo.
         if plan.tiene(Consigna::Escabullirse) {
             if self.alarma {
-                return Some(Cambio {
-                    hacia: TipoPlan::Asaltar,
-                    motivo: MotivoCambioPlan::Descubiertos,
-                    ofrecido: None,
-                    consignas: vec![Consigna::PorElJefe],
-                });
+                return cambio(
+                    TipoPlan::PorElObjetivo,
+                    MotivoCambioPlan::Descubiertos,
+                    None,
+                );
             }
             return self.sin_paso_oculto(plan).then(|| self.ofrecer_sin_paso());
         }

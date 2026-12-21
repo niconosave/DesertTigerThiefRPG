@@ -333,12 +333,10 @@ impl Encuentro {
             (Some(v), Some((r, inicio))) => v.respondida != Some(r) && inicio >= v.inicio,
             _ => false,
         };
-        // Las órdenes de atacar (cargar, ir por el jefe) se cumplen al
-        // lanzarse; mientras tanto, el grupo vuelve a decidir cada pulso. Si
-        // ya pelean cuerpo a cuerpo y la orden no puede cumplirse, se da por
-        // cumplida después de decidir.
-        let orden =
-            aliado && (self.consigna(Consigna::Cargar) || self.consigna(Consigna::PorElJefe));
+        // La orden de cargar se cumple al lanzarse; mientras tanto, el grupo
+        // vuelve a decidir cada pulso. Si ya pelean cuerpo a cuerpo y la
+        // orden no puede cumplirse, se da por cumplida después de decidir.
+        let orden = aliado && self.consigna(Consigna::Cargar);
         // Trabados en la pelea, cada pulso se mira si apareció algo mejor:
         // un caído que levantar, el jefe a mano, un rival que se va.
         let peleando = vigente
@@ -374,15 +372,11 @@ impl Encuentro {
             Some((u, p)) => (u, Some(p)),
             None => (u8::MAX, None),
         };
-        let ordenado = elegido.as_ref().is_some_and(|p| {
-            matches!(
-                p.tipo,
-                TipoComportamiento::Cargar | TipoComportamiento::PorElJefe
-            )
-        });
+        let ordenado = elegido
+            .as_ref()
+            .is_some_and(|p| p.tipo == TipoComportamiento::Cargar);
         if orden && !ordenado && self.grupo_en_contacto() {
             efectos.push(Efecto::CumplirConsigna(Consigna::Cargar));
-            efectos.push(Efecto::CumplirConsigna(Consigna::PorElJefe));
         }
         let momento_texto = if orden {
             "orden de cargar"
@@ -445,9 +439,6 @@ impl Encuentro {
         };
         if orden && propuesta.tipo == TipoComportamiento::Cargar {
             efectos.push(Efecto::CumplirConsigna(Consigna::Cargar));
-        }
-        if orden && propuesta.tipo == TipoComportamiento::PorElJefe {
-            efectos.push(Efecto::CumplirConsigna(Consigna::PorElJefe));
         }
         efectos.push(Efecto::Traza(traza(propuesta.tipo, true)));
         Ok(Decision {
@@ -2785,7 +2776,7 @@ pub(in crate::encuentros) mod pruebas {
         assert!(elegido.is_some(), "nadie fue por el objetivo");
     }
     #[test]
-    fn escabullirse_sigue_emboscando_y_sin_paso_oculto_van_por_el_jefe() {
+    fn escabullirse_sigue_emboscando_y_sin_paso_oculto_van_por_el_objetivo() {
         let mut e = hasta_el_mirador(0);
         e.elegir(Opcion::Escabullirse).unwrap();
         // No es un cambio de plan: siguen emboscando, ahora hacia el jefe.
@@ -2811,10 +2802,25 @@ pub(in crate::encuentros) mod pruebas {
             e.avanzar(&mut azar).unwrap();
         }
         assert!(e.alarma);
-        // La alarma no vuelve a preguntar: se lanzan sobre el jefe.
+        // La alarma no vuelve a preguntar: van por el objetivo.
         e.revisar_planes(true).unwrap();
         assert!(e.direccion.oportunidad.is_none());
-        assert_eq!(plan_del_grupo(&e), TipoPlan::Asaltar);
+        assert_eq!(plan_del_grupo(&e), TipoPlan::PorElObjetivo);
+        // Vinieron a matar: uno sale hacia el jefe.
+        assert!(e.mision_de_matar());
+        for _ in 0..10 {
+            if e.direccion.oportunidad.is_some() || e.desenlace.is_some() {
+                break;
+            }
+            e.avanzar(&mut azar).unwrap();
+            if e.fichas
+                .iter()
+                .any(|f| matches!(e.direccion(f.id).map(|d| d.papel), Some(Papel::AlObjetivo)))
+            {
+                return;
+            }
+        }
+        panic!("nadie fue por el jefe");
     }
     #[test]
     fn formar_linea_y_cargar_desde_el_mirador_por_orden() {

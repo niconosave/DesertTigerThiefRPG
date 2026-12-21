@@ -127,15 +127,9 @@ impl Encuentro {
                 self.direccion.alerta.insert(true);
             }
             // Ir por el objetivo (descubiertos, o a la carrera sin paso
-            // oculto): si vinieron a matar a alguien, es el jefe de la
-            // banda; si no, lo que vinieron a llevarse.
+            // oculto): lo que vinieron a llevarse, a liberar o a matar.
             (Situacion::Descubiertos | Situacion::SinPasoOculto, Opcion::PorElObjetivo) => {
-                if self.mision_de_matar() {
-                    let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
-                    self.agregar_consignas(id, &[Consigna::PorElJefe]);
-                } else {
-                    self.cambiar_plan(o.plan, TipoPlan::PorElObjetivo, eleccion)?;
-                }
+                self.cambiar_plan(o.plan, TipoPlan::PorElObjetivo, eleccion)?;
             }
             // Formar línea y cargar desde el mirador: primero se arriman sin
             // ser vistos; la carga sale de cerca (ver `Emboscar`).
