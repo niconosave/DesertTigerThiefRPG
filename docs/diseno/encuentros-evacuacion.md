@@ -48,11 +48,15 @@ respuesta.
 
 ### Qué es «de cerca»
 
-> Un enemigo que los busca llegaría a la salida antes de que alguien pueda ir
-> hasta el compañero y volver.
+> Hay un enemigo que los persigue a 10 casilleros o menos de la salida.
 
-No es una distancia fija. Si el compañero está a tres pasos, alcanza con poca
-ventaja; si está en el fondo del palacio, hace falta mucha más.
+- Se cuentan pasos caminando: un guardia detrás de una pared no está cerca.
+- «Los persigue» es que sabe de ellos y va a buscarlos. No cuenta el que sigue
+  en su puesto sin enterarse.
+
+Es una cuenta simple a propósito. Casi siempre los enemigos les pisan los
+talones o no hay nadie, así que no vale la pena calcular cuánto tardaría cada
+uno.
 
 ### Si decidís volver
 
@@ -62,8 +66,11 @@ se ofrece si alguien libre puede llegar.
 
 ### Si el que queda adentro es tu personaje
 
-Vale la misma regla: si los persiguen de cerca, se van sin él y queda capturado,
-como hoy. Si no, vuelven a buscarlo.
+**Toman la misma decisión que con cualquiera:** si los persiguen de cerca, lo
+abandonan. Si un enemigo lo alcanza, queda cautivo.
+
+**Para después:** que la partida se adapte a eso. Hoy el mundo ya registra quién
+te capturó, pero desde el mapa solo podés acampar.
 
 ## 4. El caso de la copa, con estas reglas
 

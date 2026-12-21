@@ -36,6 +36,7 @@ los suyos. Al salir, nadie queda trabado por quién lleva a quién.
 - Rematar, llevarse o proteger a un caído (diseño de la carga, sección 6).
 - Que la carrera valga también para «Por el jefe».
 - Cambiar los motivos para cargar.
+- Qué puede hacer desde el mapa el jugador capturado.
 - Lo anotado para después en el 092: mandar a uno a colarse, la retirada en
   bloque y el rendimiento de fondo.
 
@@ -51,21 +52,24 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
 0. [ ] **Cerrar el 092.** Banco, rendimiento y documentos. Sus resultados son la
    base de este plan.
 1. [ ] **El grupo junto.**
-   1. [ ] El bono: al lado del atacado, hasta +2, también contra las heridas.
+   1. [ ] El bono: al lado del atacado, hasta +2, contra cualquier ataque y
+      también contra las heridas.
    2. [ ] Una sola forma de elegir casilla, para la carga y la pelea. Se borran
       las anteriores y la espera después de lanzarse.
    3. [ ] El lugar para cargar en silencio, elegido para todo el grupo.
    4. [ ] Nadie levanta a un caído en plena pelea.
 2. [ ] **La carrera.**
    1. [ ] Medir cuántos llegan con 3, 4, 5 y 6 pasos, y confirmar el límite.
-   2. [ ] Cuándo se lanzan, la carrera, la respuesta del rival y el choque.
+   2. [ ] Acercarse, cuándo se lanzan, la carrera, la respuesta del rival y el
+      choque. Se borra la línea previa de la carga.
    3. [ ] Cómo se ve.
    4. [ ] Prueba jugable.
 3. [ ] **La evacuación.**
    1. [ ] Reproducir la traba de la copa en una prueba.
    2. [ ] Un solo reparto de manos, el tesoro que se suelta y la salida libre.
    3. [ ] «De cerca» y la pregunta al jugador.
-4. [ ] **«Por el objetivo»:** correr si hay camino; si no, pelear como grupo.
+4. [ ] **Las órdenes no se pisan:** una sola a la vez, y «Por el objetivo» corre
+   si hay camino o elige maniobra como cualquiera.
 5. [ ] Cierre: actualizar los diseños que esto modifica y el contrato 16, y
    prueba jugable.
 

@@ -39,8 +39,11 @@ tiene al lado, hasta +2.
 
 - «Al lado» incluye las diagonales. Una esquina de pared entre los dos lo corta.
 - Cuenta el compañero que está en pie, pelea y no carga a nadie.
+- Vale contra **cualquier ataque**: el golpe común, la reacción, el impulso de
+  una carga y el que toma desprevenido.
+- El compañero tiene que saber del atacante. Un guardia distraído no protege a
+  otro distraído.
 - Vale igual para los dos bandos.
-- No vale contra un golpe que toma desprevenido.
 
 **Corrige dos cosas de la regla actual:**
 
@@ -142,30 +145,39 @@ abre lugar al de atrás.
 
 ### 3.4 Dónde se usa
 
-- **Al cargar:** para todo el grupo a la vez.
-- **Al recibir una carga:** igual, desde el lado del que defiende.
+- **Al cargar o contracargar:** para todo el grupo a la vez.
+- **Al elegir el lugar desde donde cargar** (secciones 4.1 y 5).
 - **En la pelea suelta:** para quien está libre, con los demás donde están.
   Quien ya está trabado se queda y golpea, como hoy.
 - **En «Por el jefe» y en la persecución:** la misma cuenta. «Por el jefe» solo
   admite las casillas junto al jefe, y quien no entra lo cubre.
 
+La línea de «Resistir» no cambia (sección 7).
+
 ## 4. La carga
 
-Son cuatro momentos: **reunirse, avanzar, correr y chocar.**
+Son tres momentos: **acercarse, correr y chocar.** No hay línea previa.
 
-### 4.1 Reunirse y avanzar
+### 4.1 Acercarse
 
-Como hoy: forman una línea de cara al enemigo y avanzan juntos. **Acá, y solo
-acá, se esperan.** Si la línea no entra por un paso, siguen en columna.
+La línea existía para que nadie llegara solo y recibiera todos los golpes. Con
+la carrera eso ya no pasa: los golpes empiezan cuando terminó de correr el
+grupo. Lo que importa es **llegar a una buena posición**, no avanzar juntos.
+Además salía cara: 461 de los 705 pulsos en línea se iban en formarla.
+
+- Cada uno va por su camino hasta quedar **a distancia de carrera**: 4 pasos o
+  menos de un buen lugar para atacar.
+- Quien llega primero **espera ahí**, sin acercarse más. Es la única espera, y
+  hace falta: si siguiera, el enemigo podría lanzarle una carga a él solo.
 
 ### 4.2 Cuándo se lanzan
 
-**Cuando avanzar un paso más ya no mejora la carga.** En cada pulso se compara
-el valor de lanzarse ahora con el de lanzarse un paso más adelante:
+**Cuando esperar un pulso más ya no mejora la carga.** En cada pulso se compara
+el valor de lanzarse ahora con el de lanzarse en el siguiente:
 
-- si todavía faltan pasos para que lleguen más compañeros, avanzan;
-- si ya llegan todos, se lanzan;
-- en un pasillo donde solo entra uno, acercarse no suma a nadie: se lanzan
+- si todavía hay compañeros por entrar en distancia, esperan;
+- si ya están todos los que pueden, se lanzan;
+- en un pasillo donde solo entra uno, esperar no suma a nadie: se lanzan
   igual, y nadie queda esperando para siempre.
 
 También se lanzan si el enemigo carga primero o si alguien ya quedó pegado a un
@@ -194,7 +206,7 @@ congela el resto del mapa.
 Decide al lanzarse la carga, con la misma cuenta del valor:
 
 - **contracarga**, si le conviene ir al encuentro;
-- **se planta**, si le conviene cerrarse donde está o en un paso cercano;
+- **se cierra en línea** donde está o en un paso cercano, si le conviene más;
 - **huye**, si ya estaba quebrado.
 
 Un guardia que no se enteró sigue en lo suyo.
@@ -228,7 +240,7 @@ libre, con la misma forma de elegir casilla.
 | Llega un enemigo nuevo durante la carrera | Si toca a alguien, se planta y pega en el choque. |
 | Un enemigo se cruza en el camino | Frena a quien toca. Los demás recalculan sin él. |
 | El enemigo sale corriendo | La carga da en el vacío y se decide si perseguir. |
-| Uno de los nuestros ya estaba trabado | Sigue peleando. Los demás no forman línea: van a ayudarlo. |
+| Uno de los nuestros ya estaba trabado | Sigue peleando, y los demás van a ayudarlo. |
 | No hay lugar para todos | Entran los que caben y el resto cubre, pegado a ellos. |
 | Alguien protege al rescatado o lleva el tesoro | Se queda detrás, como hoy. |
 
@@ -243,10 +255,12 @@ esos datos se verá si conviene que también decida **si** cargar.
 Hoy cada uno toma la casilla más barata alrededor del enemigo, y así se separaron
 dos y uno. Pasa a elegirse **un lugar para todo el grupo**:
 
-- casillas vecinas entre sí, a las que todos llegan sin ser vistos;
+- es el mismo «acercarse» de 4.1, con una condición más: que todos lleguen sin
+  ser vistos;
 - entre los lugares posibles, el que da la mejor carga según la sección 3; si
   empatan, el más cercano;
-- a distancia de carrera: hasta 4 pasos en vez de 2, más lejos del guardia.
+- a distancia de carrera: hasta 4 pasos en vez de 2, más lejos del guardia. No
+  hace falta que las casillas sean vecinas.
 
 **Para saber qué vigila un guardia se usa su rutina real.** Hoy, una casilla que
 miró de paso queda marcada como vigilada siempre. Por eso falló el lugar elegido
@@ -277,14 +291,52 @@ Se guarda como tema propio, porque sus partes dependen unas de otras:
 Sin la respuesta del grupo, las dos últimas solo lo perjudican. Por eso no
 entran ahora.
 
-## 7. «Por el objetivo»
+## 7. Que las órdenes no se pisen
+
+«Por el objetivo», «Resistir» y «Cargar» **no son tres planes**. Son órdenes
+dentro del mismo plan, Asaltar, y comparten partes. Para que no se repitan ni se
+contradigan, cada pregunta la contesta una sola parte:
+
+| Pregunta | Quién la contesta |
+|---|---|
+| ¿Qué busca el grupo? | La orden. |
+| ¿Qué hace el grupo ahora? | Una sola maniobra a la vez, para todos. |
+| ¿Dónde se pone cada uno? | La maniobra, con **una** de las tres herramientas de abajo. |
+| ¿Qué pasa cuando pegan? | Las reglas: el bono y la carrera. Iguales para todos. |
+
+**Las tres herramientas:**
+
+| Herramienta | La usan | ¿Cuida estar juntos? |
+|---|---|---|
+| **La línea** | Resistir | Sí, es su razón de ser. |
+| **La cuenta del valor** (sección 3) | Cargar, contracargar, pelear | Como un criterio más. |
+| **El camino al objetivo** | «Por el objetivo», mientras corre | No. |
+
+Por eso **«mantener la formación» no es una regla general**, sino algo que hace
+la línea. Nadie se la pide a quien corre hacia el objetivo.
+
+### 7.1 «Por el objetivo»
 
 Hoy, con esa orden, el grupo no pelea como grupo: solo golpea a quien tiene al
 lado. Pasa a mirar en cada pulso:
 
-- **hay un camino al objetivo donde no los alcanzan dos o más enemigos:** corren
-  por ahí;
-- **no lo hay:** pelean como grupo, con todo lo anterior, y vuelven a mirar.
+- **Hay un camino al objetivo donde no los alcanzan dos o más enemigos:** corren
+  por ahí.
+- **No lo hay:** eligen maniobra igual que si no tuvieran la orden (cargar,
+  pelear). No hay una pelea especial para este caso.
+- **Para volver a correr**, además del camino, nadie tiene que estar pegado a un
+  enemigo. Sin eso darían vueltas entre pelear y correr, y cada vuelta les
+  costaría un golpe.
+
+### 7.2 Órdenes que hoy se pisan
+
+Con «Por el objetivo» activo, si nadie avanza el juego puede ofrecer «Cargar».
+Según el código, esa orden se agrega a la otra y no hace nada, porque «Por el
+objetivo» saltea todas las maniobras. No lo vi en una partida.
+
+**Regla:** de estas órdenes hay una sola a la vez; la nueva reemplaza a la
+anterior. «Abrirse paso» se puede sumar a las demás, porque contesta otra cosa:
+cuándo salir.
 
 ## 8. Los números elegidos
 
@@ -315,9 +367,9 @@ Todo en `crates/desert-tiger-core/src/encuentros/`, salvo la presentación.
 | Bono, en la IA | `direccion/postura.rs`, `intercambio` y `acierto_relativo` | La misma regla. |
 | Elegir casilla | `blanco_de_carga`, `acometida` y `repartir_casillas` (`maniobras/cargar.rs`); `casilla_de_pelea` (`combate.rs`); `casilla_de_ataque` (`postura.rs`) | Se reemplazan por una sola. |
 | Espera | `acompasar_carga` y su segunda pasada (`reparto.rs`), `LLEGADA_PAREJA` | Se borran. |
-| Lanzarse | `seguir_carga`, `ACOMETIDA`, `CHOQUE_CARGA` | Los reemplazan 4.2 y 4.5. |
+| Línea de la carga | `seguir_carga` y sus pasos (reunión, avance, columna), `adelantar`, `ACOMETIDA`, `CHOQUE_CARGA` | Se borran; los reemplazan 4.1, 4.2 y 4.5. La línea queda solo en `juntos.rs`. |
 | Carrera | No existe | Un estado del encuentro que consultan los golpes y el movimiento. |
 | Lugar para cargar | `planes/sigilo.rs`, `lugar_para_cargar` y `arrimados`; `memoria_vigilancia.rs`, `leer` | Lugar de grupo y rutina real. |
 | Caídos | `maniobras/al_caido.rs` | Sale del repertorio. |
-| Por el objetivo | `planes/asaltar.rs`, `Consigna::AlObjetivo` | Correr o pelear como grupo. |
+| Órdenes | `planes/asaltar.rs`, `Consigna::AlObjetivo`; `planes/oportunidades.rs`, `agregar_consignas` | Correr o elegir maniobra; una sola orden a la vez. |
 | Presentación | `encuadre.rs` (app) y `encuentro.rs` (terminal) | Ritmo de la carrera y golpes juntos. |
