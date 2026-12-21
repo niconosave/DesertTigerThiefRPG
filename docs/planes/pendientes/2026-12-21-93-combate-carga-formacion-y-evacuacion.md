@@ -106,7 +106,11 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       tolerancia en 4 escenarios, casi siempre por pulsos sin progreso.
       Rendimiento: sigue un 5 % sobre el cierre del 092.
 3. [ ] **La carrera.**
-   1. [ ] Medir cuántos llegan con 3, 4, 5 y 6 pasos, y confirmar el límite.
+   1. [x] Medir cuántos llegan con 3, 4, 5 y 6 pasos, y confirmar el límite.
+      (2026-12-21) Desde la línea ya formada, en 462 cargas de las 84 partidas
+      (1294 cargadores): 54 % llega con 3 pasos, 58 % con 4, 64 % con 5 y 71 %
+      con 6. Casi todos están a 1 o 2 pasos; los de 8 o 9 son líneas formadas
+      lejos, que ubicarse corrige. Cada paso de más gana poco: quedan 4.
    2. [ ] Ubicarse, cuándo se lanzan, la carrera, la contracarga y el choque. Se
       borra la línea previa de la carga.
    3. [ ] Cómo se ve.
