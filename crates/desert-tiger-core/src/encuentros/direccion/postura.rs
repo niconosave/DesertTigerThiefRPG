@@ -16,7 +16,9 @@ use super::*;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
+mod choque;
 mod formacion;
+pub(in crate::encuentros) use choque::Puesto;
 pub(in crate::encuentros) use formacion::Formacion;
 
 /// Horizonte, en pulsos, de las llegadas rivales que se calculan para el
@@ -77,18 +79,11 @@ pub(in crate::encuentros) struct Movimiento {
     pub destino: Posicion,
     /// Casillas a recorrer, sin la de partida. Vacía si se queda.
     pub ruta: Vec<Posicion>,
-    /// Este pulso aguarda en su lugar sin abandonar la ruta (en una carga,
-    /// para no llegar antes que los demás).
-    pub espera: bool,
 }
 impl Movimiento {
     /// Casilla a la que avanza este pulso, si avanza.
     pub fn siguiente(&self) -> Option<Posicion> {
-        if self.espera {
-            None
-        } else {
-            self.ruta.first().copied()
-        }
+        self.ruta.first().copied()
     }
 }
 
@@ -163,6 +158,8 @@ pub(in crate::encuentros) struct Evaluador {
     /// se las puede pisar ni sirven para atacar desde ahí; se las rodea.
     estorbos: BTreeSet<usize>,
     actuales: BTreeMap<IdFicha, Posicion>,
+    /// Los de los dos bandos que pelean, con lo que cuenta en un golpe.
+    pelean: BTreeMap<IdFicha, choque::Combatiente>,
     /// Llegadas de cada ficha, calculadas una vez por evaluador.
     llegadas: std::cell::RefCell<BTreeMap<IdFicha, std::rc::Rc<BTreeMap<Posicion, u8>>>>,
 }
@@ -314,6 +311,12 @@ impl Evaluador {
             fuentes,
             miembros,
             actuales,
+            pelean: enc
+                .fichas
+                .iter()
+                .filter(|f| f.pelea())
+                .map(|f| (f.id, choque::Combatiente::de(enc, f)))
+                .collect(),
             llegadas: Default::default(),
         }
     }
@@ -785,47 +788,6 @@ impl Evaluador {
         v
     }
 
-    /// Casilla de ataque para `ficha` junto a un enemigo admitido: la que
-    /// alcanza antes; la preferida solo desempata.
-    ///
-    /// Con `tomadas`, solo cuentan las libres: ni tomadas por otros ni
-    /// ocupadas por aliados. Y solo si no obligan a un rodeo: una casilla
-    /// libre que se alcanza más de `RODEO_MAXIMO` pulsos después que la más
-    /// cercana (libre o no) no sirve; mejor encolumnarse. Sin `tomadas`,
-    /// cualquiera: quien no tiene lugar va hacia la más cercana y espera a
-    /// que se libere.
-    pub(in crate::encuentros) fn casilla_de_ataque(
-        &self,
-        ficha: IdFicha,
-        preferida: Posicion,
-        admite: impl Fn(IdFicha) -> bool,
-        tomadas: Option<&BTreeSet<Posicion>>,
-    ) -> Option<Posicion> {
-        let propia = self.actuales.get(&ficha).copied();
-        let ocupadas: BTreeSet<Posicion> = self
-            .actuales
-            .iter()
-            .filter(|(id, _)| **id != ficha && self.movil(**id))
-            .map(|(_, p)| *p)
-            .collect();
-        let libre = |q: &Posicion| {
-            tomadas.is_none_or(|t| !t.contains(q) && (Some(*q) == propia || !ocupadas.contains(q)))
-        };
-        let llegadas = self.llegadas_de(ficha);
-        let candidatas: Vec<(u8, u16, Posicion, bool)> = self
-            .casillas_de_ataque()
-            .into_iter()
-            .filter(|(_, r)| admite(*r))
-            .filter_map(|(q, _)| Some((*llegadas.get(&q)?, distancia(q, preferida), q, libre(&q))))
-            .collect();
-        let cercana = candidatas.iter().map(|(t, ..)| *t).min()?;
-        candidatas
-            .into_iter()
-            .filter(|(t, _, _, libre)| *libre && *t <= cercana.saturating_add(RODEO_MAXIMO))
-            .min()
-            .map(|(_, _, q, _)| q)
-    }
-
     /// Movimiento de `ficha` hacia el más barato de los `destinos`, por la
     /// ruta de menor riesgo.
     pub(in crate::encuentros) fn movimiento(
@@ -861,7 +823,6 @@ impl Evaluador {
             desde: self.base.posiciones[origen],
             destino: self.base.posiciones[d],
             ruta: self.camino(&nodos, d),
-            espera: false,
         })
     }
 
@@ -898,7 +859,6 @@ impl Evaluador {
             desde: self.base.posiciones[origen],
             destino: self.base.posiciones[d],
             ruta: self.camino(&nodos, d),
-            espera: false,
         })
     }
 

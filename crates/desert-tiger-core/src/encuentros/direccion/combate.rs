@@ -4,7 +4,7 @@
 //! de peligro y elige el primero que encuentra su motivo. El comportamiento
 //! elegido asigna papeles, tiene combustible y termina en un desenlace.
 use super::peligro::MapaPeligro;
-use super::postura::{Evaluador, Formacion};
+use super::postura::{Evaluador, Formacion, Puesto};
 use super::reparto::PeligroInmediato;
 use super::temple::desenlace_malo;
 use super::*;
@@ -99,11 +99,6 @@ pub enum DesenlaceComportamiento {
 const COMBUSTIBLE_JUNTOS: u8 = 12;
 /// La pelea trabada dura lo que dure el contacto: no se agota.
 const COMBUSTIBLE_PELEA: u8 = u8::MAX;
-/// Al elegir dónde pelear, cada rival más encima de la casilla cuesta como
-/// estos pasos de más; cada ventaja sobre el rival (herido, o ya trabado con
-/// uno de los nuestros), como estos pasos de menos.
-const PASOS_POR_RIVAL: u8 = 2;
-const PASOS_POR_VENTAJA: u8 = 2;
 /// Dos atacantes de `f` están en lados opuestos si hay más de un ángulo
 /// recto entre ellos. Las dos diagonales del frente no son lados opuestos.
 fn lados_opuestos(f: Posicion, a: Posicion, b: Posicion) -> bool {
@@ -564,48 +559,6 @@ impl Encuentro {
                 })
         })
     }
-    /// Casilla de ataque que más rinde para quien está libre: la que alcanza
-    /// antes, descontando cada ventaja sobre el rival de al lado (herido, o
-    /// trabado con uno de los nuestros: sumarse lo deja en inferioridad y
-    /// cubre al compañero) y sumando cada rival de más que la tiene encima.
-    pub(in crate::encuentros) fn casilla_de_pelea(
-        &self,
-        evaluador: &Evaluador,
-        id: IdFicha,
-        tomadas: &BTreeSet<Posicion>,
-    ) -> Option<Posicion> {
-        let f = self.ficha(id)?;
-        let llegadas = evaluador.llegadas_de(id);
-        let ocupada = |q: Posicion| {
-            self.fichas
-                .iter()
-                .any(|o| o.id != id && o.puede_actuar() && o.posicion == q)
-        };
-        evaluador
-            .casillas_de_ataque()
-            .into_iter()
-            .filter(|(q, _)| !tomadas.contains(q) && !ocupada(*q))
-            .filter_map(|(q, r)| {
-                let t = *llegadas.get(&q)?;
-                let r = self.ficha(r)?;
-                let ventaja = u8::try_from(self.rivales_en_contacto(r))
-                    .unwrap_or(u8::MAX)
-                    .saturating_add(r.golpes);
-                let encima = self
-                    .fichas
-                    .iter()
-                    .filter(|o| o.aliado != f.aliado && o.pelea() && self.contacto(q, o.posicion))
-                    .count();
-                let exposicion = u8::try_from(encima.saturating_sub(1)).unwrap_or(u8::MAX);
-                let costo = t
-                    .saturating_add(exposicion.saturating_mul(PASOS_POR_RIVAL))
-                    .saturating_sub(ventaja.saturating_mul(PASOS_POR_VENTAJA));
-                Some((costo, t, q))
-            })
-            .min()
-            .map(|(_, _, q)| q)
-    }
-
     /// Etapa de una carga o persecución vigente, para la presentación.
     pub fn etapa_carga(&self, b: &ComportamientoActivo) -> Option<EtapaCarga> {
         if !matches!(
@@ -659,11 +612,7 @@ impl Encuentro {
         };
         let evaluador = Evaluador::nuevo(self, aliado);
         let acometen = self.acometen(aliado, &actores);
-        let blanco = Self::blanco_de_carga(&evaluador, &acometen);
-        let Ok((imaginados, _)) = Self::acometida(&evaluador, &acometen, &BTreeMap::new(), blanco)
-        else {
-            return BTreeMap::new();
-        };
+        let imaginados = self.puestos_de_ataque(&evaluador, &acometen, None);
         let amenaza = evaluador.amenaza();
         actores
             .iter()
@@ -672,11 +621,8 @@ impl Encuentro {
                 if matches!(b.papeles.get(&f), Some(Papel::Carga { .. })) && !planeada.is_empty() {
                     return Some((f, planeada));
                 }
-                let Some(Papel::Carga { casilla, .. }) = imaginados.get(&f) else {
-                    return None;
-                };
-                let m =
-                    evaluador.movimiento(f, &[*casilla], 0, &amenaza, &BTreeSet::new(), None)?;
+                let casilla = imaginados.get(&f)?.casilla;
+                let m = evaluador.movimiento(f, &[casilla], 0, &amenaza, &BTreeSet::new(), None)?;
                 (!m.ruta.is_empty()).then_some((f, m.ruta))
             })
             .collect()
@@ -946,11 +892,20 @@ impl Encuentro {
                 {
                     return Some(DesenlaceComportamiento::Agotado);
                 }
-                // La carga se resuelve cuando todos usaron su impulso.
+                // La carga se resuelve cuando todos usaron su impulso, sin
+                // contar a quienes cubren: su puesto no toca a nadie.
+                let cubre = |id: &IdFicha| {
+                    self.direccion.movimientos.get(id).is_some_and(|m| {
+                        !rivales.iter().any(|r| self.contacto(m.destino, r.posicion))
+                    })
+                };
                 let todos_usaron = papeles
                     .iter()
                     .filter(|(f, _)| capaces.iter().any(|c| c.id == **f))
-                    .all(|(_, p)| matches!(p, Papel::Carga { impulso: false, .. }));
+                    .all(|(f, p)| match p {
+                        Papel::Carga { impulso, .. } => !impulso || cubre(f),
+                        _ => false,
+                    });
                 if !todos_usaron || capaces.is_empty() {
                     return None;
                 }
@@ -1730,9 +1685,10 @@ pub(in crate::encuentros) mod pruebas {
         // reúnen, o junto al rival si ya acometen.
         let casillas: Vec<Posicion> = b
             .papeles
-            .values()
-            .filter_map(|p| match p {
-                Papel::Carga { casilla, .. } | Papel::Linea(casilla) => Some(*casilla),
+            .iter()
+            .filter_map(|(f, p)| match p {
+                Papel::Carga { .. } => Some(e.direccion.movimientos[f].destino),
+                Papel::Linea(casilla) => Some(*casilla),
                 _ => None,
             })
             .collect();
@@ -1817,7 +1773,7 @@ pub(in crate::encuentros) mod pruebas {
                 .collect();
             if distancias.contains(&1) {
                 assert!(
-                    distancias.iter().filter(|d| **d <= 2).count() >= 3,
+                    distancias.iter().filter(|d| **d <= 3).count() >= 3,
                     "llegan de a uno: {distancias:?}"
                 );
                 assert!(acometida, "llegan sin anunciar la acometida");
@@ -1853,7 +1809,7 @@ pub(in crate::encuentros) mod pruebas {
         // Sin reunión: cada uno sale directo, con impulso, y nadie espera.
         assert!(acometen(&e, true), "{:?}", b.papeles);
         for id in [0, 1, 2] {
-            assert!(!e.direccion.movimientos[&IdFicha(id)].espera);
+            assert!(!e.direccion.movimientos[&IdFicha(id)].ruta.is_empty());
         }
     }
 
@@ -1868,6 +1824,78 @@ pub(in crate::encuentros) mod pruebas {
         coordinar(&mut e);
         assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Perseguir));
         assert!(acometen(&e, false));
+    }
+
+    #[test]
+    fn la_carga_no_termina_mientras_se_forma() {
+        let mut e = campamento(3, 3, 0);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        ubicar(&mut e, &[(0, 12, 1), (1, 12, 0), (2, 12, 2)]);
+        ubicar(&mut e, &[(3, 20, 4), (4, 21, 4), (5, 21, 5), (6, 21, 3)]);
+        e.direccion.alerta.extend([true, false]);
+        e.avanzar(&mut Semilla(0)).unwrap();
+        assert!(!hay(&e, |s| matches!(
+            s,
+            Suceso::DesenlaceComportamiento {
+                tipo: TipoComportamiento::Cargar,
+                ..
+            }
+        )));
+    }
+
+    // Dónde ataca cada uno.
+
+    /// Los puestos de los tres del grupo (0, 1 y 2) contra la banda.
+    fn puestos(e: &Encuentro) -> BTreeMap<IdFicha, Puesto> {
+        let evaluador = Evaluador::nuevo(e, true);
+        evaluador.ubicar_ataque(&[0, 1, 2].map(IdFicha), None, |_| None)
+    }
+    #[test]
+    fn atacan_todos_juntos_al_que_esta_solo() {
+        // Uno solo a un costado y los otros tres juntos, igual de cerca.
+        let mut e = campamento(3, 3, 0);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        ubicar(&mut e, &[(0, 6, 8), (1, 6, 9), (2, 6, 7)]);
+        ubicar(&mut e, &[(3, 6, 12), (4, 6, 3), (5, 7, 3), (6, 5, 3)]);
+        let puestos = puestos(&e);
+        assert_eq!(puestos.len(), 3);
+        for p in puestos.values() {
+            assert_eq!(p.blanco, IdFicha(3), "{puestos:?}");
+        }
+        // Cada uno en su casilla, y todos con un compañero al lado.
+        for (f, p) in &puestos {
+            assert!(
+                puestos
+                    .iter()
+                    .any(|(o, q)| o != f && distancia(p.casilla, q.casilla) == 1),
+                "{f:?} queda suelto: {puestos:?}"
+            );
+        }
+        let casillas: BTreeSet<Posicion> = puestos.values().map(|p| p.casilla).collect();
+        assert_eq!(casillas.len(), 3);
+    }
+    #[test]
+    fn en_un_paso_angosto_ataca_el_de_adelante() {
+        // Ante la brecha del muro, el de atrás pega mejor y venía con el
+        // puesto de ataque: el de adelante le taparía el paso.
+        let m = mundo(2, 1, &[(0, "fuerte"), (2, "fuerte")]);
+        let mut e = Encuentro::fijo_matar(
+            &m,
+            &[actor(0), actor(1)],
+            actor(2),
+            &[actor(3)],
+            &mut Semilla(0),
+            RecetaDePrueba::Prueba(MapaPrueba::Recinto),
+        )
+        .unwrap();
+        e.alarma_general();
+        e.espacios_descubiertos = e.contexto.espacios.iter().map(|x| x.id).collect();
+        ubicar(&mut e, &[(0, 13, 8), (1, 14, 8), (2, 16, 8), (3, 28, 2)]);
+        let evaluador = Evaluador::nuevo(&e, true);
+        let previas = |f: IdFicha| Some(p(if f.0 == 0 { 15 } else { 14 }, 8));
+        let puestos = evaluador.ubicar_ataque(&[0, 1].map(IdFicha), Some(IdFicha(2)), previas);
+        assert_eq!(puestos[&IdFicha(1)].casilla, p(15, 8));
+        assert_eq!(puestos[&IdFicha(0)].casilla, p(14, 8));
     }
 
     #[test]
@@ -2530,7 +2558,6 @@ pub(in crate::encuentros) mod pruebas {
                 plan: IdPlan(0),
                 papel: Papel::Carga {
                     blanco: IdFicha(3),
-                    casilla: e.fichas[indice(&e, 0)].posicion,
                     impulso: true,
                 },
                 bloqueo: None,

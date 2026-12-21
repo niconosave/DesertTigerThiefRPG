@@ -8,18 +8,13 @@ impl Encuentro {
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        mapa: &MapaPeligro,
+        _mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
         let aliado = Self::bando_del_plan(plan);
         if !self.rival_en_fuga(aliado) {
             return Err("el rival no huye ni se retira".into());
         }
-        let rivales: Vec<IdFicha> = self
-            .rivales_observados(aliado)
-            .iter()
-            .map(|r| r.id)
-            .collect();
-        if rivales.is_empty() {
+        if self.rivales_observados(aliado).is_empty() {
             return Err("no se ve a nadie que perseguir".into());
         }
         // Conviene si se le puede ganar terreno: el que huye no se alejó en
@@ -29,8 +24,7 @@ impl Encuentro {
             return Err("el que huye se aleja".into());
         }
         let evaluador = Evaluador::nuevo(self, aliado);
-        let aperturas = Self::aperturas(disponibles, &rivales, mapa);
-        let (papeles, _) = Self::acometida(&evaluador, disponibles, &aperturas, None)?;
+        let papeles = self.papeles_de_ataque(&evaluador, disponibles)?;
         Ok(Propuesta {
             tipo: TipoComportamiento::Perseguir,
             motivo: MotivoComportamiento::EnFuga,

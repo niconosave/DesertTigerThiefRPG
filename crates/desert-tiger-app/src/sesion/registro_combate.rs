@@ -150,20 +150,12 @@ fn papel(m: &Encuentro, p: Papel, nombre: Nombre) -> String {
         Papel::Portador(c) => format!("Portador de {}", e(c)),
         Papel::Linea(q) => format!("Línea en ({},{})", q.x, q.y),
         Papel::Cubridor(q) => format!("Cubridor en ({},{})", q.x, q.y),
-        Papel::Carga {
-            blanco,
-            casilla,
-            impulso,
-        } => format!(
-            "Carga sobre {} desde ({},{}){}",
+        Papel::Carga { blanco, impulso } => format!(
+            "Carga sobre {}{}",
             e(blanco),
-            casilla.x,
-            casilla.y,
             if impulso { " (con impulso)" } else { "" }
         ),
-        Papel::Asalto { jefe, casilla } => {
-            format!("Asalto a {} desde ({},{})", e(jefe), casilla.x, casilla.y)
-        }
+        Papel::Asalto { jefe } => format!("Asalto a {}", e(jefe)),
         otro => format!("{otro:?}"),
     }
 }

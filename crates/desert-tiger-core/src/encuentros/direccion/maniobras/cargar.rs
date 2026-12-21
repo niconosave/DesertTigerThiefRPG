@@ -49,7 +49,7 @@ impl Encuentro {
             ));
         };
         // Primero se reúnen en línea de cara al rival; la línea avanza en
-        // bloque y acomete al llegar cerca (`conducir_carga`).
+        // bloque y acomete al llegar cerca (`seguir_carga`).
         let formacion = evaluador
             .formacion_en_el_lugar(disponibles, self.resguardado(aliado))
             .ok_or("no hay lugar para formar la línea")?;
@@ -93,122 +93,43 @@ impl Encuentro {
             })
             .collect()
     }
-    /// Contra quién va una carga: el rival al que la línea llega primero.
-    /// La carga entera va contra él; así, varios caen sobre uno antes de que
-    /// sus compañeros lleguen.
-    pub(in crate::encuentros) fn blanco_de_carga(
+    /// Papeles de quienes entran al contacto, con impulso: cada uno contra el
+    /// rival de su puesto. Los puestos se vuelven a elegir cada pulso, en el
+    /// reparto (`Encuentro::puestos_de_ataque`).
+    pub(in crate::encuentros) fn papeles_de_ataque(
+        &self,
         evaluador: &Evaluador,
         actores: &[IdFicha],
-    ) -> Option<IdFicha> {
-        let llegadas: Vec<_> = actores.iter().map(|f| evaluador.llegadas_de(*f)).collect();
-        evaluador
-            .casillas_de_ataque()
-            .into_iter()
-            .filter_map(|(q, r)| {
-                Some((
-                    llegadas.iter().filter_map(|l| l.get(&q)).min()?.to_owned(),
-                    r,
+    ) -> Result<BTreeMap<IdFicha, Papel>, String> {
+        let puestos = self.puestos_de_ataque(evaluador, actores, None);
+        actores
+            .iter()
+            .map(|f| {
+                let blanco = puestos
+                    .get(f)
+                    .ok_or("sin casilla de ataque para un participante")?
+                    .blanco;
+                Ok((
+                    *f,
+                    Papel::Carga {
+                        blanco,
+                        impulso: true,
+                    },
                 ))
             })
-            .min()
-            .map(|(_, r)| r)
+            .collect()
     }
-    /// Acometida: cada uno a una casilla de ataque propia, con impulso. Con
-    /// `blanco`, primero las casillas junto a él y quien no entra, contra
-    /// otro. Quien no tiene casilla propia va hacia la más cercana y espera
-    /// a que se libere un lugar. Devuelve también cuándo llega el último que
-    /// tiene lugar.
-    pub(in crate::encuentros) fn acometida(
-        evaluador: &Evaluador,
-        disponibles: &[IdFicha],
-        aperturas: &BTreeMap<IdFicha, IdFicha>,
-        blanco: Option<IdFicha>,
-    ) -> Result<(BTreeMap<IdFicha, Papel>, u8), String> {
-        let reparto = match blanco {
-            None => Self::repartir_casillas(evaluador, disponibles, aperturas, |_| true),
-            Some(b) => {
-                let mut reparto =
-                    Self::repartir_casillas(evaluador, disponibles, aperturas, |r| r == b);
-                let resto: Vec<IdFicha> = disponibles
-                    .iter()
-                    .copied()
-                    .filter(|f| !reparto.contains_key(f))
-                    .collect();
-                let tomadas: BTreeSet<Posicion> = reparto.values().map(|(q, _, _)| *q).collect();
-                for (f, v) in Self::repartir_casillas(evaluador, &resto, aperturas, |_| true) {
-                    if !tomadas.contains(&v.0) {
-                        reparto.insert(f, v);
-                    }
-                }
-                reparto
-            }
-        };
-        let llegada = reparto
-            .values()
-            .map(|(_, _, t)| *t)
-            .filter(|t| *t <= ALCANCE_CARGA)
-            .max()
-            .unwrap_or(0);
-        let mut papeles = BTreeMap::new();
-        for &f in disponibles {
-            let (casilla, blanco) = match reparto.get(&f) {
-                Some((q, r, _)) => (*q, *r),
-                None => {
-                    let llegadas = evaluador.llegadas_de(f);
-                    evaluador
-                        .casillas_de_ataque()
-                        .into_iter()
-                        .filter_map(|(q, r)| llegadas.get(&q).map(|t| (*t, q, r)))
-                        .min()
-                        .map(|(_, q, r)| (q, r))
-                        .ok_or("sin casilla de ataque para un participante")?
-                }
-            };
-            papeles.insert(
-                f,
-                Papel::Carga {
-                    blanco,
-                    casilla,
-                    impulso: true,
-                },
-            );
-        }
-        Ok((papeles, llegada))
-    }
-    /// Reparte casillas de ataque entre los actores, sin repetir, según quién
-    /// llega antes. Cada actor prefiere las casillas junto a su blanco
-    /// preferido. Devuelve casilla, enemigo y llegada de cada actor ubicado.
-    pub(in crate::encuentros) fn repartir_casillas(
+    /// Dónde ataca cada uno este pulso (ver `postura/choque.rs`), partiendo
+    /// de adonde iban.
+    pub(in crate::encuentros) fn puestos_de_ataque(
+        &self,
         evaluador: &Evaluador,
         actores: &[IdFicha],
-        preferidos: &BTreeMap<IdFicha, IdFicha>,
-        admite: impl Fn(IdFicha) -> bool,
-    ) -> BTreeMap<IdFicha, (Posicion, IdFicha, u8)> {
-        let casillas: Vec<(Posicion, IdFicha)> = evaluador
-            .casillas_de_ataque()
-            .into_iter()
-            .filter(|(_, r)| admite(*r))
-            .collect();
-        let mut pares = vec![];
-        for &f in actores {
-            let llegadas = evaluador.llegadas_de(f);
-            for &(q, r) in &casillas {
-                let Some(&t) = llegadas.get(&q) else { continue };
-                let desvio = u8::from(preferidos.get(&f).is_some_and(|p| *p != r));
-                pares.push((t.saturating_add(desvio), t, f, q, r));
-            }
-        }
-        pares.sort();
-        let mut reparto = BTreeMap::new();
-        let mut tomadas = BTreeSet::new();
-        for (_, t, f, q, r) in pares {
-            if reparto.contains_key(&f) || tomadas.contains(&q) {
-                continue;
-            }
-            tomadas.insert(q);
-            reparto.insert(f, (q, r, t));
-        }
-        reparto
+        foco: Option<IdFicha>,
+    ) -> BTreeMap<IdFicha, Puesto> {
+        evaluador.ubicar_ataque(actores, foco, |f| {
+            self.direccion.movimientos.get(&f).map(|m| m.destino)
+        })
     }
     /// Conduce una carga vigente, en pasos:
     /// 1. **Reunión.** Cada uno va a su lugar en la línea; nadie avanza
@@ -274,9 +195,7 @@ impl Encuentro {
         let en_columna = formacion.is_none();
         let (papeles, frente) = if acometer || en_columna {
             actores = self.acometen(aliado, &actores);
-            let blanco = Self::blanco_de_carga(&evaluador, &actores);
-            let Ok((papeles, _)) = Self::acometida(&evaluador, &actores, &BTreeMap::new(), blanco)
-            else {
+            let Ok(papeles) = self.papeles_de_ataque(&evaluador, &actores) else {
                 return;
             };
             (papeles, frente)

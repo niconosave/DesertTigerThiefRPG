@@ -13,13 +13,11 @@
 //! los guardias va con la prioridad más baja.
 use super::combate::Mapas;
 use super::peligro::MapaPeligro;
-use super::postura::{Evaluador, Exponerse, Movimiento};
+use super::postura::{Evaluador, Exponerse, Movimiento, Puesto};
 use super::*;
 
 /// Riesgos de las rutas tácticas: los de la etapa 5.
 use super::postura::{RIESGO_REPLIEGUE, RIESGO_RESCATE};
-/// En una carga, cuántos pulsos antes que el más lento puede llegar alguien.
-const LLEGADA_PAREJA: usize = 1;
 
 /// Clase de prioridad del reparto: menor se atiende antes.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -87,14 +85,8 @@ pub(in crate::encuentros) enum Destinos {
         casillas: Vec<Posicion>,
         rodear: bool,
     },
-    /// Una casilla de ataque libre, cerca de la preferida; `jefe`, si debe
-    /// ser junto a él (si no hay, cualquiera).
-    Ataque {
-        preferida: Posicion,
-        jefe: Option<IdFicha>,
-    },
-    /// La casilla de ataque que más rinde para pelear.
-    Pelea,
+    /// Su puesto de ataque (`Tactica::puestos`).
+    Ataque,
     /// El refugio de quien lleva a un caído.
     Refugio,
 }
@@ -135,13 +127,13 @@ impl Encargo {
 }
 
 /// Lo táctico de un bando para el pulso: el evaluador, la amenaza, los pasos
-/// en guardia y las casillas de ataque ya tomadas.
+/// en guardia y el puesto de cada uno de los que atacan.
 pub(in crate::encuentros) struct Tactica {
     evaluador: Evaluador,
     amenaza: Vec<u8>,
     guardia: BTreeMap<IdFicha, Posicion>,
     en_su_lugar: BTreeSet<Posicion>,
-    tomadas: BTreeSet<Posicion>,
+    puestos: BTreeMap<IdFicha, Puesto>,
 }
 
 /// Cómo quedó el encargo en el reparto.
@@ -433,12 +425,24 @@ impl Encuentro {
                 }
             })
             .collect();
+        // Todos los que atacan eligen su puesto a la vez.
+        let atacan: Vec<(IdFicha, Papel)> = miembros
+            .iter()
+            .filter_map(|&i| Some((self.fichas[i].id, self.papel_de(i)?.1)))
+            .filter(|(_, p)| matches!(p, Papel::Carga { .. } | Papel::Asalto { .. } | Papel::Pelea))
+            .collect();
+        let foco = atacan.iter().find_map(|(_, p)| match p {
+            Papel::Asalto { jefe } => Some(*jefe),
+            _ => None,
+        });
+        let ids: Vec<IdFicha> = atacan.iter().map(|(id, _)| *id).collect();
+        let puestos = self.puestos_de_ataque(&evaluador, &ids, foco);
         Some(Tactica {
             evaluador,
             amenaza,
             guardia,
             en_su_lugar,
-            tomadas: BTreeSet::new(),
+            puestos,
         })
     }
 
@@ -492,71 +496,10 @@ impl Encuentro {
                 }
                 pendientes.retain(|j| j != i);
             }
-            let antes = (
-                r.clone(),
-                hechos.clone(),
-                tactica.as_ref().map(|t| t.tomadas.clone()),
-            );
-            let mut acometen: Vec<IdFicha> = vec![];
             for (i, encargo) in &de_la_clase {
-                let (intento, estado) = self.decidir(
-                    *i,
-                    encargo.clone(),
-                    &r,
-                    &mut tactica,
-                    mapas,
-                    reparto,
-                    &mut acometen,
-                );
+                let (intento, estado) =
+                    self.decidir(*i, encargo.clone(), &r, &mut tactica, mapas, reparto);
                 self.asentar(*i, intento, estado, &mut r, &mut hechos, reparto);
-            }
-            // La carga es una acción conjunta: nadie llega antes que el más
-            // lento. Si alguien va adelantado, aguarda en su lugar y la clase
-            // se reparte de nuevo sabiéndolo, para que nadie esquive un paso
-            // que al final no se da.
-            let aguardan: Vec<IdFicha> = self
-                .acompasar_carga(&acometen, &reparto.movimientos)
-                .into_iter()
-                .filter(|id| {
-                    self.indice_de(*id).is_some_and(|i| {
-                        matches!(reparto.intentos.get(&i), Some(Intento::Mover(_)))
-                    })
-                })
-                .collect();
-            if !aguardan.is_empty() {
-                (r, hechos) = (antes.0, antes.1);
-                if let (Some(t), Some(tomadas)) = (tactica.as_mut(), antes.2) {
-                    t.tomadas = tomadas;
-                }
-                for &id in &aguardan {
-                    let Some(i) = self.indice_de(id) else {
-                        continue;
-                    };
-                    if let Some(m) = reparto.movimientos.get_mut(&id) {
-                        m.espera = true;
-                    }
-                    let estado = reparto
-                        .estados
-                        .get(&id)
-                        .copied()
-                        .unwrap_or(EstadoEncargo::Asignado);
-                    self.asentar(i, Intento::Esperar, estado, &mut r, &mut hechos, reparto);
-                }
-                for (i, encargo) in &de_la_clase {
-                    if aguardan.contains(&self.fichas[*i].id) {
-                        continue;
-                    }
-                    let (intento, estado) = self.decidir(
-                        *i,
-                        encargo.clone(),
-                        &r,
-                        &mut tactica,
-                        mapas,
-                        reparto,
-                        &mut vec![],
-                    );
-                    self.asentar(*i, intento, estado, &mut r, &mut hechos, reparto);
-                }
             }
             // Quien reservó un paso al lugar de alguien que después decidió
             // quedarse vuelve a decidir, sabiéndolo; hasta que ningún paso
@@ -582,7 +525,7 @@ impl Encuentro {
                     }
                     let encargo = self.encargo(i, &hechos, mapas, tactica.as_ref());
                     let (intento, estado) =
-                        self.decidir(i, encargo, &r, &mut tactica, mapas, reparto, &mut vec![]);
+                        self.decidir(i, encargo, &r, &mut tactica, mapas, reparto);
                     self.asentar(i, intento, estado, &mut r, &mut hechos, reparto);
                 }
             }
@@ -609,7 +552,6 @@ impl Encuentro {
         tactica: &mut Option<Tactica>,
         mapas: &Mapas,
         reparto: &mut Reparto,
-        acometen: &mut Vec<IdFicha>,
     ) -> (Intento, EstadoEncargo) {
         let f = &self.fichas[i];
         let clase = encargo.clase();
@@ -707,13 +649,7 @@ impl Encuentro {
                     _ => (intento, estado),
                 };
                 if let Some(m) = m {
-                    if matches!(destinos, Destinos::Ataque { .. } | Destinos::Pelea) {
-                        t.tomadas.insert(m.destino);
-                    }
                     reparto.movimientos.insert(f.id, m);
-                }
-                if clase == Clase::Acometer {
-                    acometen.push(f.id);
                 }
                 match a_mano {
                     Some(golpe) => (golpe, EstadoEncargo::Asignado),
@@ -757,57 +693,6 @@ impl Encuentro {
         reparto.estados.insert(f.id, estado);
     }
 
-    /// La carga es una acción conjunta: quienes cargan quieren golpear a la
-    /// vez, así que nadie llega más de `LLEGADA_PAREJA` pulsos antes que el
-    /// más lento. Los que van adelantados aguardan en su ruta, salvo que
-    /// estén parados en la ruta de otro que carga: le abren el camino. Quien
-    /// está trabado por alguien que no carga no marca el ritmo. Devuelve
-    /// quiénes aguardan.
-    fn acompasar_carga(
-        &self,
-        acometen: &[IdFicha],
-        movimientos: &BTreeMap<IdFicha, Movimiento>,
-    ) -> Vec<IdFicha> {
-        let en_marcha: Vec<(IdFicha, Posicion, &Movimiento)> = acometen
-            .iter()
-            .filter(|id| {
-                self.direccion(**id)
-                    .filter(|d| matches!(d.papel, Papel::Carga { .. }))
-                    .and_then(|d| self.comportamiento(d.id))
-                    .is_some_and(|b| b.tipo == TipoComportamiento::Cargar)
-            })
-            .filter_map(|id| Some((*id, self.ficha(*id)?.posicion, movimientos.get(id)?)))
-            .filter(|(_, _, m)| !m.ruta.is_empty())
-            .collect();
-        let posiciones: BTreeSet<Posicion> = en_marcha.iter().map(|(_, p, _)| *p).collect();
-        let trabado = |m: &Movimiento| {
-            let siguiente = m.ruta[0];
-            !posiciones.contains(&siguiente)
-                && self
-                    .fichas
-                    .iter()
-                    .any(|o| o.puede_actuar() && o.posicion == siguiente)
-        };
-        let Some(mas_lento) = en_marcha
-            .iter()
-            .filter(|(_, _, m)| !trabado(m))
-            .map(|(_, _, m)| m.ruta.len())
-            .max()
-        else {
-            return vec![];
-        };
-        let abre_camino = |id: IdFicha, p: Posicion| {
-            en_marcha
-                .iter()
-                .any(|(otro, _, m)| *otro != id && m.ruta.contains(&p))
-        };
-        en_marcha
-            .iter()
-            .filter(|(id, p, m)| m.ruta.len() + LLEGADA_PAREJA < mas_lento && !abre_camino(*id, *p))
-            .map(|(id, _, _)| *id)
-            .collect()
-    }
-
     /// La ruta táctica de un encargo, con lo que le cuesta exponerse si se
     /// cuida. Con `V = 1`, si el primer paso pisa uno reservado o se cruza
     /// con un compañero, se busca un desvío solo para ese paso; si no hay,
@@ -833,24 +718,8 @@ impl Encuentro {
                 Destinos::Fijas { casillas, .. } => {
                     ev.movimiento(f.id, casillas, riesgo, &t.amenaza, rodear, exponerse)
                 }
-                Destinos::Ataque { preferida, jefe } => {
-                    let casilla = match jefe {
-                        Some(jefe) => ev
-                            .casilla_de_ataque(f.id, *preferida, |r| r == *jefe, Some(&t.tomadas))
-                            .or_else(|| {
-                                ev.casilla_de_ataque(f.id, *preferida, |_| true, Some(&t.tomadas))
-                            })
-                            .or_else(|| {
-                                ev.casilla_de_ataque(f.id, *preferida, |r| r == *jefe, None)
-                            }),
-                        None => ev
-                            .casilla_de_ataque(f.id, *preferida, |_| true, Some(&t.tomadas))
-                            .or_else(|| ev.casilla_de_ataque(f.id, *preferida, |_| true, None)),
-                    }?;
-                    ev.movimiento(f.id, &[casilla], riesgo, &t.amenaza, rodear, exponerse)
-                }
-                Destinos::Pelea => {
-                    let casilla = self.casilla_de_pelea(ev, f.id, &t.tomadas)?;
+                Destinos::Ataque => {
+                    let casilla = t.puestos.get(&f.id)?.casilla;
                     ev.movimiento(f.id, &[casilla], riesgo, &t.amenaza, rodear, exponerse)
                 }
             }
@@ -1125,7 +994,6 @@ impl Encuentro {
                     } else {
                         vec![paso]
                     },
-                    espera: false,
                 });
             }
         }
@@ -1165,31 +1033,7 @@ impl Encuentro {
                 ),
                 en_contacto,
             ),
-            Papel::Carga {
-                blanco, casilla, ..
-            } => {
-                // Contra el blanco si está al lado; si no, contra quien esté.
-                if let Some(j) = self
-                    .indice_de(blanco)
-                    .filter(|&j| self.fichas[j].pelea() && !self.cargando(f.id))
-                    .filter(|&j| self.contacto(f.posicion, self.fichas[j].posicion))
-                {
-                    return Encargo::Accion(Intento::Atacar(j));
-                }
-                con_golpe(
-                    tactico(
-                        Clase::Acometer,
-                        Destinos::Ataque {
-                            preferida: casilla,
-                            jefe: None,
-                        },
-                        0,
-                        None,
-                    ),
-                    en_contacto,
-                )
-            }
-            Papel::Asalto { jefe, casilla } => {
+            Papel::Asalto { jefe } => {
                 let Some(j) = self.indice_de(jefe).filter(|&j| self.fichas[j].pelea()) else {
                     return self.encargo_combatir(i, mapas);
                 };
@@ -1197,23 +1041,15 @@ impl Encuentro {
                     return Encargo::Accion(Intento::Atacar(j));
                 }
                 con_golpe(
-                    tactico(
-                        Clase::Acometer,
-                        Destinos::Ataque {
-                            preferida: casilla,
-                            jefe: Some(jefe),
-                        },
-                        0,
-                        Some(Intento::Esperar),
-                    ),
+                    tactico(Clase::Acometer, Destinos::Ataque, 0, Some(Intento::Esperar)),
                     en_contacto,
                 )
             }
-            // Trabado, se queda peleando; libre, va adonde más rinde.
-            Papel::Pelea => match self.golpe_de_pelea(i) {
+            // Trabado, se queda peleando; libre, va a su puesto.
+            Papel::Carga { .. } | Papel::Pelea => match self.golpe_de_pelea(i) {
                 Some(golpe) => Encargo::Accion(golpe),
                 None if self.trabado(f.id) => self.encargo_combatir(i, mapas),
-                None => tactico(Clase::Acometer, Destinos::Pelea, 0, None),
+                None => tactico(Clase::Acometer, Destinos::Ataque, 0, None),
             },
             Papel::Portador(caido) => {
                 let Some(j) = self.indice_de(caido) else {

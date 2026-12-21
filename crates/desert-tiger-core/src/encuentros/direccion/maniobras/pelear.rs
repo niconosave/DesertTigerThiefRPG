@@ -1,12 +1,12 @@
-//! Pelear: los trabados golpean y los libres van a las casillas de ataque.
+//! Pelear: los trabados golpean y los libres van a su puesto de ataque.
 use super::*;
 
 impl Encuentro {
     /// Pelear: alguien ya está trabado con un rival. Formar una línea o
     /// reunirse para cargar obligaría a soltarse y comerse las reacciones,
     /// así que se sigue peleando: el trabado golpea al rival a mano que más
-    /// rinde (`golpe_de_pelea`) y el libre va a la casilla de ataque que más
-    /// rinde (`casilla_de_pelea`).
+    /// rinde (`golpe_de_pelea`) y el libre va al puesto que más le sirve al
+    /// grupo (`puestos_de_ataque`).
     pub(in crate::encuentros) fn conviene_pelear(
         &self,
         plan: &PlanLocal,

@@ -42,38 +42,24 @@ impl Encuentro {
             return Err("sin camino al jefe antes que su cobertura ni desesperación".into());
         };
         let evaluador = Evaluador::nuevo(self, aliado);
-        // Primero las casillas junto al jefe; quien no entra, cubre contra otro.
-        let mut reparto =
-            Self::repartir_casillas(&evaluador, &libres, &BTreeMap::new(), |r| r == jefe);
-        let resto: Vec<IdFicha> = libres
+        // Los que entran atacan al jefe; quien no entra, los cubre.
+        let puestos = self.puestos_de_ataque(&evaluador, &libres, Some(jefe));
+        let llegada = puestos
             .iter()
-            .copied()
-            .filter(|f| !reparto.contains_key(f))
-            .collect();
-        let tomadas: BTreeSet<Posicion> = reparto.values().map(|(q, _, _)| *q).collect();
-        for (f, v) in Self::repartir_casillas(&evaluador, &resto, &BTreeMap::new(), |_| true) {
-            if !tomadas.contains(&v.0) {
-                reparto.insert(f, v);
-            }
-        }
-        if reparto.is_empty() {
-            return Err("ninguna casilla de ataque alcanzable junto al jefe".into());
-        }
-        let llegada = reparto.values().map(|(_, _, t)| *t).max().unwrap_or(0);
+            .filter_map(|(f, p)| evaluador.llegadas_de(*f).get(&p.casilla).copied())
+            .max()
+            .ok_or("ninguna casilla de ataque alcanzable junto al jefe")?;
         let papeles = disponibles
             .iter()
             .map(|&f| {
-                if !libres.contains(&f) {
-                    return Some((f, Papel::Combatiente));
-                }
-                let casilla = reparto
-                    .get(&f)
-                    .map(|(q, _, _)| *q)
-                    .or_else(|| self.ficha(f).map(|x| x.posicion))?;
-                Some((f, Papel::Asalto { jefe, casilla }))
+                let papel = if libres.contains(&f) {
+                    Papel::Asalto { jefe }
+                } else {
+                    Papel::Combatiente
+                };
+                (f, papel)
             })
-            .collect::<Option<_>>()
-            .ok_or("participante ausente")?;
+            .collect();
         Ok(Propuesta {
             tipo: TipoComportamiento::PorElJefe,
             motivo,

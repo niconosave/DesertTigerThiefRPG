@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-093 |
-| Estado | Diseño aceptado (2026-12-21). Código autorizado; etapas 1 y 2.1 hechas |
+| Estado | Diseño aceptado (2026-12-21). Código autorizado; etapas 1, 2.1 y 2.2 hechas |
 | Creado | 2026-12-21 |
 | Actualizado | 2026-12-21 |
 
@@ -69,8 +69,20 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       dos compañeros. El rendimiento no cambia. El banco sale de tolerancia en 4
       escenarios, porque las peleas duran más: 50 éxitos y 18 capturas de 160
       (antes, 58 y 19). La referencia no se regrabó.
-   2. [ ] Una sola forma de elegir casilla, para la carga y la pelea. Se borran
-      las anteriores y la espera después de lanzarse.
+   2. [x] Una sola forma de elegir casilla, para la carga y la pelea. Se borran
+      las anteriores y la espera después de lanzarse. (2026-12-21)
+      - La cuenta está en `direccion/postura/choque.rs`. La usan la carga, la
+        persecución, la pelea suelta y «Por el jefe».
+      - En un paso angosto ataca el de adelante. Sin esa regla, el de atrás
+        esperaba lugar y el de adelante se quedaba cubriendo.
+      - Banco: 51 éxitos, 14 capturas y 2 bloqueos de 160 (en 2.1: 50, 18 y 2).
+        Sale de tolerancia en 3 escenarios, por pulsos sin progreso. La
+        referencia no se regrabó.
+      - Rendimiento: la media sube un 5 % sobre el cierre del 092. Los casos con
+        un pulso de más de 25 ms son 5 o 6 (antes, 4 o 5), dentro de lo que
+        varía entre corridas; se vuelve a mirar en la etapa 3.
+      - Pruebas: ninguna falla nueva. La de llegar en bloque admite 3 casillas de
+        diferencia en vez de 2 hasta que exista la carrera (3.2).
    3. [ ] El lugar para cargar en silencio, elegido para todo el grupo.
    4. [ ] Nadie levanta a un caído en plena pelea.
 3. [ ] **La carrera.**

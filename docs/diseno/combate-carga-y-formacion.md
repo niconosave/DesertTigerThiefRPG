@@ -143,6 +143,9 @@ Elegidas las casillas, se reparten de modo que el grupo camine lo menos posible.
 Así los caminos no se cruzan, y el de adelante toma la casilla más lejana y le
 abre lugar al de atrás.
 
+En un paso angosto esto vale aunque el de atrás pegue mejor: si no puede llegar a
+su puesto sin pasar por donde se queda un compañero, se cambian los puestos.
+
 ### 3.4 Dónde se usa
 
 - **Al cargar o contracargar:** para todo el grupo a la vez.

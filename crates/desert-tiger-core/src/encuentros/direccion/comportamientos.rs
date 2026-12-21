@@ -62,21 +62,19 @@ pub enum Papel {
     Evacuado,
     Espera,
     Linea(Posicion),
-    /// Acometida de una carga o una persecución: hacia una casilla de ataque
-    /// propia, contra el rival junto a ella.
+    /// Acometida de una carga o una persecución: hacia su puesto de ataque,
+    /// contra el rival junto a él.
     Carga {
         blanco: IdFicha,
-        casilla: Posicion,
         impulso: bool,
     },
     Cubridor(Posicion),
     Asalto {
         jefe: IdFicha,
-        casilla: Posicion,
     },
     Huida,
     /// Pelea trabada: golpea al rival a mano que más rinde; si no tiene
-    /// ninguno, va a la casilla de ataque que más rinde.
+    /// ninguno, va a su puesto de ataque.
     Pelea,
     /// Guardia que sigue su rutina de vigilancia.
     Vigia,
@@ -466,7 +464,9 @@ impl Encuentro {
                 Papel::Evacuado => Some(self.entrada),
                 Papel::Portador(id) => self.ficha(id).map(|h| h.posicion),
                 Papel::Linea(p) | Papel::Cubridor(p) => Some(p),
-                Papel::Carga { casilla, .. } | Papel::Asalto { casilla, .. } => Some(casilla),
+                Papel::Carga { .. } | Papel::Asalto { .. } => {
+                    self.direccion.movimientos.get(&f.id).map(|m| m.destino)
+                }
                 Papel::Huida => Some(*p),
                 _ if !f.aliado => self
                     .fichas
