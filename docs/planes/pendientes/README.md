@@ -10,7 +10,7 @@ referencias precisas a la documentación técnica que define el trabajo.
 que la carga sea un solo choque, que el grupo pelee cerca de los suyos y que la
 evacuación no se trabe. Sale de la prueba jugable del
 [PLAN-2026-092](../completados/2026-12-20-92-combate-sin-parches.md), ya cerrado. El
-diseño está aceptado; el código espera el visto bueno.
+diseño está aceptado y la etapa 1 (órdenes a planes), hecha.
 
 ## Generación de escenarios por tipo
 

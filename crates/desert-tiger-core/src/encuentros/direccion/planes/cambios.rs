@@ -1,6 +1,8 @@
 //! Cambios de plan: la lógica de cada plan decide cuándo pasar a otro; este
 //! módulo los aplica. El plan anterior queda suspendido (y sus consignas
-//! mueren con él); si ya hubo un plan del tipo nuevo, se lo reanuda.
+//! mueren con él); si ya hubo un plan del tipo nuevo, se lo reanuda. Entre
+//! dos planes abiertos la pelea es la misma: sigue con sus consignas, lo
+//! medido y la maniobra en curso.
 use super::super::*;
 
 impl Encuentro {
@@ -19,6 +21,11 @@ impl Encuentro {
     pub fn retirandose(&self) -> bool {
         self.plan_activo(true)
             .is_some_and(|p| p.tipo == TipoPlan::Retirada)
+    }
+    /// Si el grupo se hace fuerte en su lugar.
+    pub(crate) fn resistiendo(&self) -> bool {
+        self.plan_activo(true)
+            .is_some_and(|p| p.tipo == TipoPlan::Resistir)
     }
     /// Si el plan activo del grupo tiene la consigna.
     pub(crate) fn consigna(&self, consigna: Consigna) -> bool {
@@ -152,6 +159,9 @@ impl Encuentro {
                 id
             }
         };
+        if anterior.tipo.abierto() && hacia.abierto() {
+            self.seguir_la_pelea(&anterior, id);
+        }
         self.sucesos.push(Suceso::CambioPlan {
             aliado,
             desde: anterior.tipo,
@@ -159,6 +169,19 @@ impl Encuentro {
             origen,
         });
         Ok(id)
+    }
+    /// El plan abierto `nuevo` sigue la pelea del `anterior`: conserva sus
+    /// consignas, lo medido y sus comportamientos en curso.
+    fn seguir_la_pelea(&mut self, anterior: &PlanLocal, nuevo: IdPlan) {
+        if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == nuevo) {
+            p.consignas = anterior.consignas.clone();
+            p.avance = anterior.avance.clone();
+        }
+        for b in self.direccion.comportamientos.values_mut() {
+            if b.plan == anterior.id && !b.terminado() {
+                b.plan = nuevo;
+            }
+        }
     }
     /// El grupo se retira (`true`) o, si se retiraba, retoma el plan que
     /// dejó (`false`).
@@ -209,7 +232,9 @@ impl Encuentro {
         if retirada && actual.1 != TipoPlan::Retirada {
             let _ = self.cambiar_plan(actual.0, TipoPlan::Retirada, origen);
         } else if !retirada && actual.1 == TipoPlan::Retirada {
-            // Retoma el último plan que el grupo dejó por la retirada.
+            // Retoma el último plan que el grupo dejó por la retirada. Las
+            // órdenes no sobreviven a la retirada: si resistían o iban por el
+            // objetivo, vuelven a asaltar.
             let retomado = self
                 .direccion
                 .planes
@@ -222,6 +247,11 @@ impl Encuentro {
                 .map(|p| (p.id, p.tipo))
                 .max();
             if let Some((_, tipo)) = retomado {
+                let tipo = if tipo.abierto() {
+                    TipoPlan::Asaltar
+                } else {
+                    tipo
+                };
                 let _ = self.cambiar_plan(actual.0, tipo, origen);
             }
             if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == actual.0) {
@@ -242,12 +272,13 @@ impl Encuentro {
         self.bloqueado = false;
         self.sin_progreso = 0;
         // Cada decisión del jugador abre una medición nueva.
-        // (Asaltar mide su quietud desde cero; ver `medir_asaltar`).
+        // (los planes abiertos miden su quietud desde cero; ver
+        // `medir_quietud`).
         for p in self
             .direccion
             .planes
             .iter_mut()
-            .filter(|p| p.tipo == TipoPlan::Asaltar)
+            .filter(|p| p.tipo.abierto())
         {
             p.avance.mejor = None;
             p.avance.quietos = 0;

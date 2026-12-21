@@ -172,7 +172,7 @@ impl Encuentro {
             TipoComportamiento::Evacuar
         } else if plan.tipo == TipoPlan::Vigilar {
             TipoComportamiento::Vigilar
-        } else if !plan.tipo.del_grupo() || plan.tiene(Consigna::Resistir) {
+        } else if !plan.tipo.del_grupo() || plan.tipo == TipoPlan::Resistir {
             // Quien se hace fuerte espera en su lugar a que lo ataquen: no
             // explora ni va por el objetivo.
             TipoComportamiento::Combatir
@@ -201,7 +201,7 @@ impl Encuentro {
             Papel::Evacuado
         } else if !f.aliado && self.vigia(f.id).is_some() && !self.enterado(f.id) {
             Papel::Vigia
-        } else if !f.aliado || plan.tiene(Consigna::Resistir) {
+        } else if !f.aliado || plan.tipo == TipoPlan::Resistir {
             Papel::Combatiente
         } else if !self.objetivo_conocido() {
             Papel::Explorador

@@ -113,11 +113,6 @@ impl Encuentro {
             desde: o.plan,
             opcion,
         };
-        // Si nadie da el primer paso, ya no se están defendiendo de nadie:
-        // responda lo que responda, el plan vuelve a su criterio.
-        if o.situacion == Situacion::Inactividad {
-            self.cumplir_consigna(Consigna::Resistir);
-        }
         match (&o.situacion, opcion) {
             // Como toda decisión, reabre los planes: si no, quien va a
             // auxiliar sigue trabado y la pregunta vuelve.
@@ -128,21 +123,19 @@ impl Encuentro {
             // Hacerse fuertes es prepararse para pelear: el grupo queda en
             // alerta aunque todavía no tenga a nadie cerca.
             (Situacion::Descubiertos, Opcion::Defenderse) => {
-                let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
-                self.agregar_consignas(id, &[Consigna::Resistir]);
+                self.cambiar_plan(o.plan, TipoPlan::Resistir, eleccion)?;
                 self.direccion.alerta.insert(true);
             }
             // Ir por el objetivo (descubiertos, o a la carrera sin paso
             // oculto): si vinieron a matar a alguien, es el jefe de la
             // banda; si no, lo que vinieron a llevarse.
             (Situacion::Descubiertos | Situacion::SinPasoOculto, Opcion::PorElObjetivo) => {
-                let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
-                let consigna = if self.mision_de_matar() {
-                    Consigna::PorElJefe
+                if self.mision_de_matar() {
+                    let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
+                    self.agregar_consignas(id, &[Consigna::PorElJefe]);
                 } else {
-                    Consigna::AlObjetivo
-                };
-                self.agregar_consignas(id, &[consigna]);
+                    self.cambiar_plan(o.plan, TipoPlan::PorElObjetivo, eleccion)?;
+                }
             }
             // Formar línea y cargar desde el mirador: primero se arriman sin
             // ser vistos; la carga sale de cerca (ver `Emboscar`).
@@ -160,8 +153,8 @@ impl Encuentro {
             // Liberado el cautivo: hacerse fuertes con él en el mejor lugar
             // que tengan y salir cuando nadie les cierre el camino.
             (Situacion::Liberado, Opcion::Defenderse) => {
-                let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
-                self.agregar_consignas(id, &[Consigna::Resistir, Consigna::AbrirsePaso]);
+                let id = self.cambiar_plan(o.plan, TipoPlan::Resistir, eleccion)?;
+                self.agregar_consignas(id, &[Consigna::AbrirsePaso]);
             }
             // Escabullirse no cambia de plan: siguen emboscando.
             (Situacion::EnPosicion, Opcion::Escabullirse) => {
@@ -174,14 +167,22 @@ impl Encuentro {
                 let id = self.cambiar_plan(o.plan, TipoPlan::Asaltar, eleccion)?;
                 self.agregar_consignas(id, &[Consigna::AbrirsePaso, Consigna::Cargar]);
             }
-            // Mandar cargar es salir a pelear: el grupo queda en alerta
-            // aunque el rival no lo esté.
+            // Mandar cargar es salir a pelear, con el plan que tengan: pasan
+            // a asaltar y el grupo queda en alerta aunque el rival no lo esté.
             (Situacion::Inactividad, Opcion::Cargar) => {
-                self.agregar_consignas(o.plan, &[Consigna::Cargar]);
+                let id = self.pasar_a_asaltar(o.plan, eleccion)?;
+                self.agregar_consignas(id, &[Consigna::Cargar]);
                 self.direccion.alerta.insert(true);
             }
+            // Si nadie da el primer paso, ya no resisten a nadie: esperan
+            // con el criterio de Asaltar.
             (Situacion::Inactividad, Opcion::Esperar) => {
-                if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == o.plan) {
+                let id = if self.resistiendo() {
+                    self.pasar_a_asaltar(o.plan, eleccion)?
+                } else {
+                    o.plan
+                };
+                if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == id) {
                     p.avance.esperas = p.avance.esperas.saturating_add(1);
                 }
             }
@@ -200,6 +201,20 @@ impl Encuentro {
         }
         self.reabrir();
         Ok(())
+    }
+    /// El plan pasa a Asaltar, si no lo era ya.
+    fn pasar_a_asaltar(
+        &mut self,
+        plan: IdPlan,
+        origen: OrigenPlan,
+    ) -> Result<IdPlan, ErrorEncuentro> {
+        if self
+            .plan_activo(true)
+            .is_some_and(|p| p.tipo == TipoPlan::Asaltar)
+        {
+            return Ok(plan);
+        }
+        self.cambiar_plan(plan, TipoPlan::Asaltar, origen)
     }
     /// Una consigna nueva cambia la meta del plan: el avance se vuelve a
     /// medir desde cero.

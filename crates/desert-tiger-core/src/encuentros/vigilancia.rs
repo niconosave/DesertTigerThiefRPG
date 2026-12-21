@@ -2311,14 +2311,11 @@ pub(super) mod pruebas {
             let p = c.plan_activo(true).unwrap();
             (p.tipo, p.consignas.clone())
         };
-        assert_eq!(
-            consignas(Opcion::Defenderse),
-            (TipoPlan::Asaltar, vec![Consigna::Resistir])
-        );
+        assert_eq!(consignas(Opcion::Defenderse), (TipoPlan::Resistir, vec![]));
         // En un robo, ir por el objetivo es ir por el botín.
         assert_eq!(
             consignas(Opcion::PorElObjetivo),
-            (TipoPlan::Asaltar, vec![Consigna::AlObjetivo])
+            (TipoPlan::PorElObjetivo, vec![])
         );
     }
 
@@ -2384,7 +2381,7 @@ pub(super) mod pruebas {
         // A la carrera: derecho al botín.
         assert_eq!(
             elegido(Opcion::PorElObjetivo),
-            (TipoPlan::Asaltar, vec![Consigna::AlObjetivo])
+            (TipoPlan::PorElObjetivo, vec![])
         );
         assert_eq!(elegido(Opcion::Retirarse).0, TipoPlan::Retirada);
         // Cada camino termina, y la línea que se arrima termina cargando.
@@ -2461,8 +2458,8 @@ pub(super) mod pruebas {
         // les cierra el camino.
         e.elegir(Opcion::Defenderse).unwrap();
         let p = e.plan_activo(true).unwrap();
-        assert_eq!(p.tipo, TipoPlan::Asaltar);
-        assert_eq!(p.consignas, vec![Consigna::Resistir, Consigna::AbrirsePaso]);
+        assert_eq!(p.tipo, TipoPlan::Resistir);
+        assert_eq!(p.consignas, vec![Consigna::AbrirsePaso]);
         jugar(&mut e, 0, 600);
         assert!(e.desenlace.is_some() && !e.bloqueado);
     }

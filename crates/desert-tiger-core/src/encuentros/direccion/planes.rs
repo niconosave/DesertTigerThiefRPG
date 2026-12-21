@@ -8,6 +8,7 @@
 use super::combate::{Decision, Efecto};
 use super::*;
 
+mod abiertos;
 mod asaltar;
 mod cambios;
 mod defender;
@@ -15,6 +16,8 @@ mod emboscar;
 mod huir;
 mod infiltrarse;
 mod oportunidades;
+mod por_el_objetivo;
+mod resistir;
 mod retirada;
 mod salir;
 mod sigilo;
@@ -265,7 +268,7 @@ impl Encuentro {
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Result<Decision, ErrorEncuentro> {
         let caida = match plan.tipo {
-            TipoPlan::Asaltar | TipoPlan::Defender => self.preparar_combate(plan),
+            tipo if tipo.abierto() || tipo == TipoPlan::Defender => self.preparar_combate(plan),
             _ => None,
         };
         self.decidir_plan_con(plan, disponibles, reservados, caida)
@@ -282,7 +285,10 @@ impl Encuentro {
         Ok(match plan.tipo {
             TipoPlan::Infiltrarse => self.decidir_infiltrarse(plan, disponibles, reservados),
             TipoPlan::Emboscar => self.decidir_emboscar(plan, disponibles, reservados),
-            TipoPlan::Asaltar => self.decidir_asaltar(plan, disponibles, reservados, caida)?,
+            TipoPlan::Asaltar | TipoPlan::Resistir => {
+                self.decidir_asaltar(plan, disponibles, reservados, caida)?
+            }
+            TipoPlan::PorElObjetivo => self.decidir_por_el_objetivo(plan, disponibles, reservados),
             TipoPlan::Salir => self.decidir_salir(plan, disponibles, reservados),
             TipoPlan::Retirada => self.decidir_retirada(plan, disponibles, reservados),
             TipoPlan::Vigilar => self.decidir_vigilar(disponibles),
@@ -317,7 +323,8 @@ impl Encuentro {
         match plan.tipo {
             TipoPlan::Infiltrarse => self.cambio_infiltrarse(plan),
             TipoPlan::Emboscar => self.cambio_emboscar(plan),
-            TipoPlan::Asaltar => self.cambio_asaltar(plan),
+            TipoPlan::Asaltar | TipoPlan::PorElObjetivo => self.cambio_abierto(plan),
+            TipoPlan::Resistir => self.cambio_resistir(plan),
             TipoPlan::Salir => self.cambio_salir(plan),
             TipoPlan::Retirada => None,
             TipoPlan::Vigilar => self.cambio_vigilar(),
@@ -331,7 +338,7 @@ impl Encuentro {
         plan: &PlanLocal,
     ) -> Option<(Situacion, Vec<Opcion>)> {
         match plan.tipo {
-            TipoPlan::Asaltar => self.oportunidad_asaltar(),
+            tipo if tipo.abierto() => self.oportunidad_abierta(),
             TipoPlan::Salir => self.oportunidad_salir(plan),
             _ => None,
         }

@@ -67,11 +67,11 @@ pub(in crate::encuentros) fn urgencia(tipo: TipoComportamiento) -> u8 {
         .map_or(u8::MAX, |m| m.urgencia)
 }
 
-/// El repertorio que dejan las consignas del plan (solo las del grupo),
+/// El repertorio que dejan el plan y sus consignas (solo las del grupo),
 /// con la urgencia de cada maniobra, de la más urgente a la menos.
 ///
 /// - Cargar y PorElJefe fuerzan su maniobra, con la urgencia de una orden.
-/// - Resistir deja AlCaido, Pelear y Juntos; el resto queda en guardia.
+/// - El plan Resistir deja AlCaido, Pelear y Juntos; el resto queda en guardia.
 pub(in crate::encuentros) fn repertorio(plan: &PlanLocal) -> Vec<(u8, &'static Maniobra)> {
     let aliado = plan.tipo.del_grupo();
     let forzada = |tipo| {
@@ -87,7 +87,7 @@ pub(in crate::encuentros) fn repertorio(plan: &PlanLocal) -> Vec<(u8, &'static M
     if aliado && plan.tiene(Consigna::PorElJefe) {
         return forzada(TipoComportamiento::PorElJefe);
     }
-    let resistir = aliado && plan.tiene(Consigna::Resistir);
+    let resistir = plan.tipo == TipoPlan::Resistir;
     REPERTORIO
         .iter()
         .filter(|m| {

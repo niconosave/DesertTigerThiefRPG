@@ -318,19 +318,13 @@ impl Encuentro {
         self.rivales_conocidos(aliado) && self.en_alerta(aliado)
     }
     /// Lo que el pulso consume antes de decidir el combate: la caída
-    /// reciente (que se devuelve) y Resistir, que dura hasta que el rival se
-    /// quiebra (la inactividad también lo termina, al responderla el
-    /// jugador). `None` si no hay combate que decidir.
+    /// reciente, que se devuelve. `None` si no hay combate que decidir.
     pub(in crate::encuentros) fn preparar_combate(&mut self, plan: &PlanLocal) -> Option<bool> {
         let aliado = Self::bando_del_plan(plan);
         if !self.hay_combate(aliado) {
             return None;
         }
-        let caida = self.direccion.caida_reciente.remove(&aliado);
-        if aliado && self.temple(false).quebrado {
-            self.cumplir_consigna(Consigna::Resistir);
-        }
-        Some(caida)
+        Some(self.direccion.caida_reciente.remove(&aliado))
     }
     /// Repertorio de combate, una vez preparado (`preparar_combate`).
     pub(in crate::encuentros) fn decidir_combate(
@@ -1049,14 +1043,14 @@ impl Encuentro {
             .iter()
             .any(|f| f.aliado && f.pelea() && self.rivales_en_contacto(f) > 0)
     }
-    /// Inactividad: Asaltar lleva `PULSOS_INACTIVIDAD` pulsos sin avanzar
-    /// (ver `medir_asaltar`): el grupo conoce a algún rival, no se le acercó
+    /// Inactividad: un plan abierto lleva `PULSOS_INACTIVIDAD` pulsos sin
+    /// avanzar (ver `medir_quietud`): el grupo conoce a algún rival, no se le acercó
     /// y no lee a nadie viniendo. No importa si el rival está en alerta: lo
     /// que cuenta es lo que ve el grupo. Le toca decidir al jugador.
     pub(in crate::encuentros) fn inactividad(&self) -> bool {
         self.desenlace.is_none()
             && self.plan_activo(true).is_some_and(|p| {
-                p.tipo == TipoPlan::Asaltar && p.avance.quietos >= u16::from(PULSOS_INACTIVIDAD)
+                p.tipo.abierto() && p.avance.quietos >= u16::from(PULSOS_INACTIVIDAD)
             })
             && !self.grupo_en_contacto()
             && !self.temple(true).quebrado
@@ -2190,7 +2184,7 @@ pub(in crate::encuentros) mod pruebas {
         for _ in 0..pulsos {
             let antes = e.fichas.clone();
             e.registrar_observaciones();
-            e.medir_asaltar(&antes);
+            e.medir_quietud(&antes);
         }
     }
     #[test]
@@ -2245,6 +2239,22 @@ pub(in crate::encuentros) mod pruebas {
         assert_eq!(b.tipo, TipoComportamiento::Cargar);
         assert_eq!(b.motivo, Some(MotivoComportamiento::Orden));
         assert!(!e.consigna(Consigna::Cargar), "la orden se cumplió");
+    }
+    #[test]
+    fn inactividad_cargar_deja_de_resistir_o_de_ir_por_el_objetivo() {
+        for tipo in [TipoPlan::Resistir, TipoPlan::PorElObjetivo] {
+            let mut e = campamento(3, 1, 0);
+            acercar_grupo(&mut e);
+            e.direccion.alerta.extend([true, false]);
+            let plan = e.plan_activo(true).unwrap().id;
+            e.cambiar_plan(plan, tipo, OrigenPlan::Inicial).unwrap();
+            medir(&mut e, PULSOS_INACTIVIDAD + 1);
+            assert_eq!(ofrecida(&mut e), Some(Situacion::Inactividad));
+            e.elegir(Opcion::Cargar).unwrap();
+            assert_eq!(plan_del_grupo(&e), TipoPlan::Asaltar);
+            coordinar(&mut e);
+            assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Cargar));
+        }
     }
     #[test]
     fn inactividad_la_orden_no_carga_desde_demasiado_lejos() {

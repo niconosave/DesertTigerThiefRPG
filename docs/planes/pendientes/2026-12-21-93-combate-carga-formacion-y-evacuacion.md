@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-093 |
-| Estado | Diseño aceptado (2026-12-21). El código espera el visto bueno del usuario |
+| Estado | Diseño aceptado (2026-12-21). Código autorizado; etapa 1 hecha |
 | Creado | 2026-12-21 |
 | Actualizado | 2026-12-21 |
 
@@ -51,8 +51,17 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
 
 0. [x] **Cerrar el 092.** Banco, rendimiento y documentos. Sus resultados son la
    base de este plan. (2026-12-21)
-1. [ ] **Las órdenes pasan a ser planes** (diseño de la carga, sección 7). Sin
+1. [x] **Las órdenes pasan a ser planes** (diseño de la carga, sección 7). Sin
    cambiar cómo se juega: las mismas partidas tienen que dar lo mismo.
+   (2026-12-21)
+   - «Resistir» y «Por el objetivo» son planes. Lo que comparten con Asaltar está
+     en `planes/abiertos.rs`.
+   - «Cargar» y «Por el jefe» siguen como órdenes pendientes de Asaltar: la
+     maniobra puede tardar en lanzarse y alguien tiene que recordarla.
+   - Pasar de un plan abierto a otro no corta la pelea: sigue la misma maniobra.
+   - 84 partidas repetidas: 82 iguales línea por línea y 2 donde solo cambia, un
+     pulso antes, el nombre del plan. El banco da los mismos resultados.
+   - Lo único que cambia: con «Por el objetivo», elegir «Cargar» ahora carga.
 2. [ ] **El grupo junto.**
    1. [ ] El bono: al lado del atacado, hasta +2, contra cualquier ataque y
       también contra las heridas.

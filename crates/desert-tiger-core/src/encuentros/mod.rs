@@ -171,6 +171,12 @@ pub enum TipoPlan {
     Emboscar,
     /// Llegar al objetivo abiertamente, combatiendo a quien se interponga.
     Asaltar,
+    /// Hacerse fuertes en un lugar fácil de defender y pelear con los que
+    /// vengan.
+    Resistir,
+    /// Ir derecho por lo que vinieron a buscar (el botín o el cautivo),
+    /// peleando solo con quien se interponga.
+    PorElObjetivo,
     /// Sacar lo que vinieron a buscar por la salida.
     Salir,
     /// Irse sin cumplir el propósito, con los caídos.
@@ -188,11 +194,21 @@ impl TipoPlan {
     pub fn del_grupo(self) -> bool {
         matches!(
             self,
-            Self::Infiltrarse | Self::Emboscar | Self::Asaltar | Self::Salir | Self::Retirada
+            Self::Infiltrarse
+                | Self::Emboscar
+                | Self::Asaltar
+                | Self::Resistir
+                | Self::PorElObjetivo
+                | Self::Salir
+                | Self::Retirada
         )
     }
+    /// Si el plan del grupo va abiertamente, sin esconderse (ver
+    /// `planes/abiertos.rs`).
+    pub fn abierto(self) -> bool {
+        matches!(self, Self::Asaltar | Self::Resistir | Self::PorElObjetivo)
+    }
     /// Si el plan del grupo busca no ser visto mientras nadie dio la alarma.
-    /// Asaltar es el único que va abiertamente.
     pub fn sigiloso(self) -> bool {
         matches!(
             self,
@@ -240,10 +256,10 @@ pub struct Avance {
     /// ellos sale el plazo de espera.
     pub bloquean: Vec<IdFicha>,
     /// Pulsos seguidos en que el grupo no lee a ningún rival viniendo ni
-    /// peleando (lo usa Asaltar para dejar de resistir).
+    /// peleando (lo usa Resistir para dejar de esperarlos).
     pub sin_venir: u16,
     /// Veces que el jugador eligió esperar ante la inactividad sin que
-    /// después cambiara nada (Asaltar): con una, ya no se ofrece esperar.
+    /// después cambiara nada (planes abiertos): con una, ya no se ofrece esperar.
     pub esperas: u16,
 }
 /// Por qué existe un plan.
@@ -285,6 +301,10 @@ pub enum MotivoCambioPlan {
     Quiebre,
     /// Los defensores se dispersaron.
     RivalDisperso,
+    /// Resistiendo, el rival se quebró: ya no hay de quién defenderse.
+    RivalQuebrado,
+    /// Resistiendo, nadie vino a buscarlos.
+    NadieViene,
 }
 /// Lo que el jugador decidió dentro de un plan.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -305,13 +325,6 @@ pub enum Consigna {
     /// oculto): la línea se arrima sin ser vista al enemigo más cercano y,
     /// ya cerca, carga.
     Arrimarse,
-    /// Descubiertos: hacerse fuertes en un lugar fácil de defender y pelear
-    /// con los que vengan. Se cumple cuando el rival se quiebra o cuando
-    /// nadie da el primer paso.
-    Resistir,
-    /// Descubiertos en un robo o un rescate: ir derecho por lo que vinieron
-    /// a buscar, peleando solo con quien se interponga.
-    AlObjetivo,
     /// Saliendo sin paso oculto: salir a la carrera, sin esconderse.
     ALaCarrera,
 }
