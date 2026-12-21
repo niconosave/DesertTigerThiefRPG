@@ -1,0 +1,326 @@
+# Plan: combate, rehacer sin parches tres arreglos del plan 091
+
+| Campo | Valor |
+|---|---|
+| ID | PLAN-2026-092 |
+| Estado | Propuesta (pendiente de visto bueno) |
+| Creado | 2026-12-20 |
+| Actualizado | 2026-12-20 |
+
+## Resultado buscado
+
+Tres arreglos del plan 091 dejan de ser parches: la decisión sale bien desde
+el principio en vez de corregirse después. Se suma un cuarto caso que
+mostró la prueba jugable del 2026-12-20: la persecución que se reinicia.
+Rendimiento y éxitos se miden antes y después, con los mismos comandos.
+
+## Referencias
+
+- Plan anterior: [PLAN-2026-091](2026-12-20-91-combate-errores-prueba-jugable.md),
+  pasos 2, 4 y 6 (lo que se rehace).
+- Diseño: [combate en capas](../../diseno/combate-refactor-en-capas.md),
+  secciones 17 (la dirección) y 18 (el plan 091).
+- Contrato: [16](../../tecnica/acciones/16-combate-refactor-en-capas.md),
+  secciones 4.9 y 4.10.
+- Registros de la prueba jugable del 2026-12-20, en `target/registros-combate`:
+  - campamento: `1797815911-6`, `1797815964-8` (los 2 de un lado y 1 del
+    otro);
+  - campamento con «esperar»: `1797815758-6`, `1797816169-5`;
+  - palacio: `1797816583-13` (la persecución que se reinicia).
+
+## Criterio
+
+- **Sin parches.** Un parche es dejar que el algoritmo decida mal y agregar
+  después una condición que deshaga la decisión, o atar un síntoma con una
+  memoria o un número fijo. Un criterio nuevo dentro de la decisión sí vale.
+- **El código prolijo pesa más que los resultados.** Si un diseño nuevo da
+  resultados claramente peores, se rediseña (otro refactor), no se vuelve
+  al parche ni se le agrega otro.
+- **Medir antes y después** (ver «Medición»): los éxitos tienen que quedar
+  parecidos a los de hoy y el rendimiento, dentro del ruido.
+- Se juzgan las decisiones de la IA, con bandos iguales, no el balance.
+
+## Medición
+
+### Rendimiento
+
+- Comando (todos los escenarios, 120 pulsos):
+  `ESCENARIOS=todos PULSOS=120 cargo test --release -p desert-tiger-app
+  --features perfil medicion_pulsos -- --ignored --nocapture`.
+- Lo que se compara por escenario:
+  - la media y el máximo por pulso;
+  - las llamadas por pulso a `mapa_rutas` y a `Evaluador::nuevo`.
+- Tolerancia: la media no sube fuera del ruido (unos 10 %) y el máximo no
+  pasa de 25 ms.
+- Paso 0: la medición lista además cada pulso de más de 16 ms (escenario,
+  semilla, pulso y la fase que más tardó). Es un cambio solo en la prueba.
+- Hoy (2026-12-20): las medias van de 0,8 a 7,7 ms y los máximos llegan a
+  23 ms (fuerte en descampado).
+
+### Éxitos
+
+- Banco de capacidad: `cargo test --release -p desert-tiger-app
+  capacidad_combate -- --ignored --nocapture`, 20 semillas por escenario.
+  La referencia está en `crates/desert-tiger-app/tests/datos/capacidad.txt`.
+- Se comparan los desenlaces (éxito, captura, retirada, sin desenlace,
+  bloqueado), las trabas y la mediana de pulsos hasta el objetivo.
+- Dos puntos de comparación:
+  - **091**, la referencia que se regraba en el paso 0, que es la que manda;
+  - **6.7**, la referencia anterior (`git show
+    1e35b49:crates/desert-tiger-app/tests/datos/capacidad.txt`), solo para
+    ver si se recupera lo que perdió el 091.
+- Reproducción de los errores de la prueba jugable: `errores_prueba_jugable`
+  en `ataque.rs`. Sus detectores no pueden volver a subir.
+
+**Éxitos de hoy por escenario (de 20)**, según el banco del paso 6 del 091:
+
+| Escenario | 6.7 | 091 |
+|---|---|---|
+| Calles, barrio ordenado, sin agua | 14 | 9 |
+| Calles, barrio viejo, río y mar, puerto | 4 | 4 |
+| Campamento elevado en ladera | 11 | 7 |
+| Descampado | 10 | 11 |
+| Fuerte en descampado | 5 | 2 |
+| Gran puerto, blanco en la aduana | 3 | 0 |
+| Palacio, barrio ordenado, puerto | 1 | 1 |
+| Palacio, barrio viejo, sin agua | 12 | 12 |
+
+El 091 bajó los éxitos en cuatro escenarios. En el campamento, las capturas
+pasaron de 4 a 9. Es probable que sea en parte el grupo más cuidadoso del
+paso 2 (no se para donde lo alcanzan varios); el cambio A lo vuelve a medir.
+
+## Los cuatro cambios
+
+### A. El peligro dentro del camino (rehace el paso 2 del 091)
+
+**Hoy hay dos medidas del peligro, y una se usa como veto.**
+
+- El evaluador tiene la amenaza: para cada casilla, cuándo llega el primer
+  rival a su contacto (`Evaluador::amenaza`, `direccion/postura.rs:633`).
+  Sus rutas le suman a cada casilla el `riesgo` del encargo si el rival
+  llega a tiempo (`postura.rs:651`). Esto es un criterio dentro del camino.
+- El reparto tiene aparte la `Exposicion`: cuántos rivales alcanzan una
+  casilla contra cuántos compañeros tiene al lado (`reparto.rs:222`). Se
+  usa de dos formas:
+  - para elegir el lugar final (`reparto.rs:850`). Esto es un criterio de
+    elección y está bien;
+  - para vetar el primer paso de una ruta que se calculó sin conocerla:
+    `reparto.rs:594`, `608`, `799`, `850` (el primer paso) y `1342`. Esto es
+    el patrón «decide y se arrepiente».
+- Quién se cuida es un booleano aparte (`acepta_exponerse`, `reparto.rs:268`),
+  mientras el encargo táctico ya trae su propio `riesgo`.
+
+**Diseño.**
+
+1. **Una sola capa de peligro inmediato por bando y pulso.** Va en la
+   `Tactica` (`reparto.rs:126`), que ya se arma una vez por bando y pulso.
+   Para cada casilla guarda cuántos rivales llegan a golpearla a tiempo,
+   sacado de las mismas llegadas que usa hoy la amenaza. La `Exposicion`
+   pasa a leerse de esa capa en vez de calcularse aparte.
+2. **Cada encargo dice cuánto peligro acepta.** Es el `riesgo` que ya tiene
+   el encargo táctico, extendido a `Ir` y a `Paso`. Lo fija la maniobra o la
+   clase:
+   - quien acomete, pelea o va por un caído, cero;
+   - la línea, la escolta y quien busca, alto.
+
+   Reemplaza a `acepta_exponerse`.
+3. **El camino se busca con ese peso.** Con rivales enterados cerca, las
+   rutas de `Ir` y las de las maniobras que arman un `Paso` se buscan con el
+   costo de peligro: las rutas del evaluador con la capa nueva. El primer
+   paso ya sale bueno. Sin rivales cerca, todo sigue por el mapa físico
+   guardado, como hoy.
+4. **Lo que se borra:** `paso_expuesto` y los cinco vetos. Elegir el lugar
+   final que no quede expuesto se queda, porque es un criterio de elección.
+
+**Riesgos.**
+
+- Las rutas con costo no se guardan como el mapa físico. Si se buscan
+  demasiadas veces por pulso, sube el tiempo. Se mide `mapa_rutas` y el
+  tiempo del reparto en cada escenario.
+- Un costo alto en vez de una prohibición deja pasar por una casilla
+  expuesta cuando no hay otra salida. Es lo que hacía a mano la regla «salvo
+  que mejore» de `paso_expuesto`.
+
+### B. El lugar para arrimarse, atado al blanco (rehace el paso 4 del 091)
+
+**Hoy** (`planes/sigilo.rs:291–455`):
+
+- El plan elige el lugar a dos casillas del rival a la vista más cercano en
+  ese momento.
+- El plan mismo reparte las casillas entre los miembros (`lugares_alrededor`),
+  un trabajo que es del reparto.
+- Dos memorias atan los síntomas:
+  - el lugar se conserva en `PlanLocal::puesto` mientras quede un rival
+    cerca;
+  - cada uno conserva su casilla, leída de los papeles activos.
+
+**Por qué es parche.** El lugar depende de algo que se mueve: quién está más
+cerca en ese pulso. Las memorias frenan el cambio en vez de evitarlo. El
+reparto de casillas está duplicado.
+
+**Diseño.**
+
+1. **El plan elige el lugar contra su blanco, no contra el más cercano.**
+   El blanco es el objetivo de la misión, o el jefe cuando se viene a matar.
+   Si no está a la vista, es el guardia que lo cubre. El lugar es el
+   conjunto de casillas ocultas desde las que la carga llega al blanco a
+   tiempo, valoradas con la previsión de vigilancia que ya se calcula una vez
+   por pulso. Cambia solo si el blanco cambia o si el lugar deja de servir:
+   lo vieron o ya no se llega a tiempo.
+2. **El plan no reparte casillas.** La maniobra le da a cada miembro un
+   `Ir` con esas casillas (preferidas por cercanía al blanco), y el reparto
+   las distribuye con sus reglas de reservas.
+3. **El compromiso vive en el reparto, para todos los `Ir`.** Quien ya iba a
+   una casilla del conjunto y sigue siendo aceptable la conserva. Se usa la
+   ruta que el reparto ya guarda por ficha (`Reparto::movimientos`,
+   `reparto.rs:151`). Sirve también a la línea, la escolta y la búsqueda.
+4. **Lo que se borra:**
+   - `lugares_para_cargar` y su lugar vigente;
+   - la casilla previa de `lugares_alrededor`;
+   - el uso de `PlanLocal::puesto` para arrimarse.
+
+   `lugares_alrededor` queda solo para el mirador y el acecho, si todavía lo
+   necesitan, sin memoria propia.
+
+**Nota.** En el 091 se probó y se descartó medir el mirador contra la ronda
+conocida, porque en el caso reproducido Kazir es un guardia fijo. Esto es
+distinto: el lugar se ata al blanco del plan, no a la ronda de un guardia.
+
+**Riesgo.** Si el blanco está lejos de todo lugar oculto, puede no haber
+conjunto. Entonces se forma donde están, como hoy con el último recurso.
+
+### C. La búsqueda en equipos (rehace el paso 6 del 091)
+
+**Hoy** (`encargo_explorar`, `reparto.rs:1234`):
+
+- Cada explorador elige su frontera en el reparto y el grupo no tiene
+  noción de búsqueda en común.
+- El arreglo del 091 tiene tres piezas:
+  - un líder implícito (el primer explorador);
+  - una distancia fija (`CERCA_DEL_LIDER = 8`);
+  - una excepción por tipo de plan (en sigilo no aplica).
+
+**Por qué es parche.** Es una correa sobre una decisión individual. Además,
+la prueba jugable mostró el caso que la excepción deja pasar: en el
+campamento, en sigilo, el grupo se partió (2 de un lado y 1 del otro, a 15
+casillas) antes de la alarma y quedó así para el combate (registros
+`1797815911-6` y `1797815964-8`).
+
+**Diseño.** La búsqueda la coordina el plan, como pide la dirección (la
+coordinación sale del plan, no del reparto).
+
+1. **El plan arma equipos.** Nadie busca solo salvo que sea el único que
+   queda. En silencio, tantos equipos de dos o más como se pueda, porque
+   cubren más terreno antes de que los vean. Yendo abiertamente, uno solo.
+   Elegir cuántos equipos según el plan es una decisión legítima de plan, no
+   una excepción.
+2. **Cada equipo recibe una zona.** Las fronteras se agrupan por los
+   espacios del contexto (los cuartos y patios que ya marca el generador) o
+   por cercanía, y cada equipo toma la zona más cercana que nadie tiene.
+3. **Dentro de la zona reparte el reparto.** Cada miembro recibe un `Ir` con
+   las fronteras de su zona y las casillas junto a sus compañeros de equipo.
+   El compromiso de B evita que se las intercambien.
+4. **Las zonas se reparten de nuevo solo cuando cambian:** una zona quedó
+   vista, apareció otra o un equipo perdió a uno. No se recalculan en cada
+   pulso.
+5. **Lo que se borra:** `CERCA_DEL_LIDER` (y el comentario de
+   `ALCANCE_RIVAL` que quedó partido a su lado, `reparto.rs:196–200`), el
+   líder implícito y la excepción por tipo de plan.
+
+**Riesgo.** En el 091 se descartó explorar detrás de un guía: trababa y, en
+silencio, tardaba tanto que los descubrían (el rescate del palacio bajó de
+13 éxitos a 4). Los equipos se diferencian en dos cosas: cada equipo cubre
+varias fronteras de su zona y no una sola, y con cuatro hay dos equipos. Con
+tres (el rescate de Tamin) queda un solo equipo, y ese es el caso que más
+hay que mirar en el banco.
+
+### D. La persecución que se reinicia (nuevo)
+
+**Hoy** (`maniobras/perseguir.rs:7`, `direccion/combate.rs:827`):
+
+- Se persigue siempre que el rival huye, con un combustible fijo según la
+  llegada.
+- Al agotarse, la persecución se interrumpe, y en el pulso siguiente se
+  vuelve a proponer igual.
+- En el palacio (`1797816583-13`, pulsos 306 a 348) pasó cuatro veces
+  seguidas: un guardia solo cruzó el mapa y derribó a los que cargaban a los
+  caídos. No es absurdo, porque quien carga es más lento, pero «agotado» no
+  significa nada si se reinicia en el acto.
+
+**Diseño.**
+
+- Perseguir conviene si se puede alcanzar al que huye: su llegada estimada
+  entra en el alcance de la carga, o baja de un pulso a otro.
+- La persecución termina cuando deja de ganar terreno. El mismo criterio
+  impide que se vuelva a proponer mientras no cambie la situación.
+- Si quien huye es más lento (carga a un caído), seguir persiguiendo sale
+  solo, sin reinicios.
+
+## Anotado para después (no entra en este plan)
+
+- **«Esperar» y la retirada en bloque.**
+  - Hoy, ante la inactividad, cualquier respuesta le saca al grupo la orden
+    de resistir y el plan vuelve a su criterio (`planes/oportunidades.rs:116`,
+    una regla del 2026-12-09). Con superioridad, el plan carga a los pocos
+    pulsos.
+  - El usuario no quiere cambiarlo ahora.
+  - Idea suya: cuando los dos bandos esperan, ofrecer retirarse despacio, en
+    bloque, por un camino donde el grupo quede bien defendido.
+- **Rendimiento de fondo, en un plan aparte:**
+  - los mapas de rutas se rehacen todos los pulsos, porque su clave incluye
+    la posición de todas las fichas (`espacio.rs:15`);
+  - la percepción se lleva un 25–30 % del pulso en los escenarios grandes;
+  - el evaluador se arma de 2 a 4 veces por pulso.
+
+  La lista de pulsos lentos del paso 0 dirá qué va primero.
+- **No es un error:** al rescatar a Tamin aparecen solo los bandidos que
+  están en el campamento en ese momento (`mundo.ubicacion_actor`, ver
+  `generacion/mision.rs`), entre 2 y 4.
+
+## Pasos
+
+0. [ ] Cierre del 091 y punto de partida.
+   - Prueba jugable hecha (2026-12-20, sin errores graves).
+   - Regrabar la referencia del banco con el estado del 091 (visto bueno del
+     usuario al aprobar este plan) y mover el 091 a `completados/`.
+   - Sumar a la medición la lista de pulsos de más de 16 ms.
+   - Guardar la medición base de rendimiento y de éxitos.
+1. [ ] A: la capa de peligro inmediato, el riesgo por encargo y las rutas
+   con costo; borrar los vetos.
+2. [ ] B: el compromiso del reparto para los `Ir`; el lugar para arrimarse
+   atado al blanco y repartido por el reparto; borrar las memorias del
+   sigilo.
+3. [ ] C: los equipos y las zonas de búsqueda del plan; borrar la correa.
+4. [ ] D: perseguir mientras se gana terreno.
+5. [ ] Cierre: banco, rendimiento, documentos (diseño sección 19, contrato
+   4.11) y prueba jugable del usuario.
+
+Cada paso lleva su commit, su banco y su medición de rendimiento, comparados
+con la base del paso 0. B va antes que C porque C usa su compromiso.
+
+## Verificación
+
+- Por cada cambio, en el código: el criterio entra en la decisión y no queda
+  ningún veto ni memoria posterior. Lo que se borra está listado en cada
+  cambio, así que un revisor puede comprobarlo leyendo el diff.
+- Banco: sin trabas ni bloqueos nuevos y éxitos parecidos a los del 091 por
+  escenario. Se mira también si se recupera algo de lo de la 6.7.
+- Reproducción: los detectores del 091 no suben (expuestos solos, carga
+  sola, lugar que cambia, intercambios, grupo partido).
+- Rendimiento: como dice «Medición».
+- Prueba jugable: rescate de Tamin en el campamento y en el palacio, y
+  atacar a Kazir desde la emboscada.
+
+## Riesgos
+
+- **Los resultados pueden bajar.** Si un cambio da resultados claramente
+  peores, se rediseña ese cambio (se anota qué falló y por qué), no se
+  agrega un parche. Si no hay un diseño mejor a mano, se para y se consulta.
+- **A puede costar tiempo** si las rutas con costo se buscan muchas veces
+  por pulso. Se mide en el paso 1, antes de seguir.
+- **C es el más grande y el más incierto** (ver su riesgo). Si crece, se
+  parte en dos: primero los equipos, después las zonas.
+
+## Resultado de la implementación
+
+> Completar antes de mover a `completados/`.
