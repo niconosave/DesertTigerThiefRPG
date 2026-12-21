@@ -135,7 +135,7 @@ los cubre.
 negativo: esa carga no conviene.
 
 La maqueta muestra que el criterio es sensato. No prueba que ande en los mapas
-reales, con fichas distintas y obstáculos; eso se mide en la etapa 1.
+reales, con fichas distintas y obstáculos; eso se mide en la etapa 2.
 
 ### 3.3 Quién va a cada casilla
 
@@ -395,7 +395,7 @@ saber por qué alguien hizo algo.
 | Número | Por qué | Cómo se revisa |
 |---|---|---|
 | Bono hasta +2 | Uno por cada costado. Sin tope, ocho guardias juntos serían casi imposibles de golpear. | Acordado. |
-| Carrera de 4 pulsos | Hoy llegaría en ese plazo el 63 % de los que cargan, con todos yendo a un mismo enemigo. | Se mide de nuevo después de la etapa 1. |
+| Carrera de 4 pulsos | Hoy llegaría en ese plazo el 63 % de los que cargan, con todos yendo a un mismo enemigo. | Se mide de nuevo después de la etapa 2. |
 | Dos rondas en el valor | Con una sola, no pesa que un enemigo caiga y deje de pegar. | Banco de pruebas. |
 
 El impulso no entra en el valor: al contarlo en la maqueta, algunos se separaban
