@@ -11,21 +11,23 @@ impl Encuentro {
         let _perfil = crate::perfil::medir("fase fase_golpes");
         // Quien carga a alguien no puede golpear, ni por intención ni al
         // reaccionar. En una carrera, nadie golpea a quienes participan ni
-        // ellos golpean (diseño de la carga, 4.3).
-        let puede_golpear = |i: usize| {
+        // ellos golpean (diseño de la carga, 4.3); a quien no se enteró sí:
+        // ese guardia sigue en lo suyo y no participa.
+        let libre = |i: usize| {
             antes[i].pelea()
-                && !self.en_carrera(antes[i].id)
                 && !antes
                     .iter()
                     .any(|c| c.transportado_por == Some(antes[i].id))
         };
+        let puede_golpear = |i: usize| libre(i) && !self.en_carrera(antes[i].id);
         let mut golpes: BTreeMap<(usize, usize), bool> = BTreeMap::new();
         for (i, intento) in intentos.iter().enumerate() {
-            if let Intento::Atacar(j) = intento
-                && puede_golpear(i)
-                && !self.en_carrera(antes[*j].id)
+            if let Intento::Atacar(j) = *intento
+                && libre(i)
+                && !self.en_carrera(antes[j].id)
+                && (!self.en_carrera(antes[i].id) || !self.enterado(antes[j].id))
             {
-                golpes.insert((i, *j), false);
+                golpes.insert((i, j), false);
             }
         }
         // Una reacción por defensor y pulso. Toda salida amenazada cuenta, incluso dentro del alcance.

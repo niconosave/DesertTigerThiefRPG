@@ -804,17 +804,31 @@ impl Redactor<'_> {
             Suceso::Acometida {
                 aliado,
                 participantes,
+                contracarga,
                 ..
             } => {
                 if !self.alguno_observable(participantes) {
                     return None;
                 }
                 let a = self.sujeto_de(*aliado, participantes);
-                let variantes = [
-                    format!("¡Carga! {a} y los suyos se lanzan."),
-                    format!("¡Ahora! {a} y los suyos salen corriendo al choque."),
-                    format!("¡Carga! {a} y los suyos van todos a la vez."),
-                ];
+                let variantes = if *contracarga {
+                    [
+                        format!("¡Contracarga! {a} y los suyos salen a su encuentro."),
+                        format!("{a} y los suyos no esperan: corren al choque."),
+                        format!("¡Contracarga! {a} y los suyos van de frente."),
+                    ]
+                } else {
+                    [
+                        format!("¡Carga! {a} y los suyos se lanzan."),
+                        format!("¡Ahora! {a} y los suyos salen corriendo al choque."),
+                        format!("¡Carga! {a} y los suyos van todos a la vez."),
+                    ]
+                };
+                let rotulo = if *contracarga {
+                    "¡Contracarga!"
+                } else {
+                    "¡Carga!"
+                };
                 let mut e = self.encuadre(
                     TipoEncuadre::Comportamiento,
                     ImportanciaEncuadre::Alta,
@@ -823,7 +837,7 @@ impl Redactor<'_> {
                     &variantes,
                 );
                 e.rotulos
-                    .extend(self.rotulo(*aliado, participantes, "¡Carga!"));
+                    .extend(self.rotulo(*aliado, participantes, rotulo));
                 if let Some(b) = self
                     .m
                     .combate_vigente(*aliado)

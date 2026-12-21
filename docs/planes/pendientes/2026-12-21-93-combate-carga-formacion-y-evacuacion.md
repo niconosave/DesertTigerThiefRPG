@@ -132,7 +132,18 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       el choque hay un instante quieto y después todos los golpes en un solo
       foco, con sus frases juntas. Al lanzarse, «¡Carga!»; al final, la frase
       del resultado (también «La carga da en el vacío»).
-   4. [ ] Prueba jugable.
+   4. [ ] Prueba jugable. Primera prueba (2026-12-21): gustó el choque con
+      todos heridos a la vez. Arreglos que salieron de ella:
+      - Si los dos bandos se lanzan a la vez, el segundo sale como contracarga y
+        no vuelve a decidir (antes podía pasarse a «Juntos» ya corriendo).
+      - Quien corre puede golpear a un guardia que no se enteró: no participa de
+        la carrera. Si se entera, se suma y espera el choque.
+      - En las 84 partidas: 75 cargas y 16 contracargas; 45 rompen, 24 se
+        estrellan y 20 dan en el vacío. Banco: 46 éxitos, 28 capturas y 1
+        bloqueo. Los tramos parados largos son evacuaciones (etapa 5).
+      - Pendiente para después: las llegadas se cruzan porque los puestos se
+        reacomodan cada pulso de la carrera.
+      - A considerar: alargar la carrera (hoy 4 pasos).
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
    1. [ ] Contar los ataques de oportunidad en toda la ruta.
    2. [ ] Va uno: el de menos riesgo, con un ataque como mucho. No se cambia en el

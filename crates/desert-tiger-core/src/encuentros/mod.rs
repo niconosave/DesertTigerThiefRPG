@@ -676,6 +676,8 @@ pub enum Suceso {
         aliado: bool,
         participantes: Vec<IdFicha>,
         valor: Option<i64>,
+        /// Sale al encuentro de una carrera del rival que ya empezó.
+        contracarga: bool,
     },
     Cede {
         ficha: IdFicha,

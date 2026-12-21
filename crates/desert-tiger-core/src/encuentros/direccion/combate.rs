@@ -344,12 +344,16 @@ impl Encuentro {
             .is_some_and(|v| v.tipo == TipoComportamiento::Pelear);
         // El rival se lanzó a la carrera: se decide en el mismo pulso cómo
         // recibirlo (contracarga, línea o huida).
+        // Quien ya corre no vuelve a decidir: si los dos se lanzaron a la
+        // vez, el segundo salió como contracarga.
         let lanzada = self.direccion.carrera.as_ref().is_some_and(|c| {
-            c.pulsos == 0
-                && !c.choque
-                && c.corren
-                    .iter()
-                    .any(|f| self.ficha(*f).is_some_and(|f| f.aliado != aliado))
+            let corre = |propio: bool| {
+                c.corren.iter().any(|f| {
+                    self.ficha(*f)
+                        .is_some_and(|f| (f.aliado == aliado) == propio)
+                })
+            };
+            c.pulsos == 0 && !c.choque && corre(false) && !corre(true)
         });
         let momento =
             vigente.is_none() || respuesta_pendiente || caida || orden || peleando || lanzada;
@@ -983,9 +987,10 @@ impl Encuentro {
             return None;
         }
         // Los enemigos que tocaron: a quienes golpearon o los golpearon.
-        let tocados: BTreeSet<IdFicha> = self
-            .sucesos
+        let tocados: BTreeSet<IdFicha> = b
+            .resultados
             .iter()
+            .chain(&self.sucesos)
             .filter_map(|s| match *s {
                 Suceso::Golpe {
                     atacante, blanco, ..

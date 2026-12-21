@@ -403,9 +403,11 @@ pub(super) fn pulso(
                 aliado,
                 participantes,
                 valor,
+                contracarga,
             } => Some(format!(
-                "{} se lanza a la carga (valor {}): {}",
+                "{} se lanza a la {} (valor {}): {}",
                 bando(*aliado),
+                if *contracarga { "contracarga" } else { "carga" },
                 valor.map_or("—".into(), |v| v.to_string()),
                 participantes
                     .iter()

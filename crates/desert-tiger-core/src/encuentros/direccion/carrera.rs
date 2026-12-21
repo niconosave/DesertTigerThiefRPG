@@ -166,7 +166,7 @@ impl Encuentro {
             .any(|f| self.direccion.previas.get(f) != self.ficha(*f).map(|f| &f.posicion));
         // Nadie espera para siempre: si ya nadie se acerca, salen.
         if rival_corre || !se_acercan {
-            self.lanzar(id, aliado, &evaluador, &ubicacion);
+            self.lanzar(id, aliado, &evaluador, &ubicacion, rival_corre);
             return;
         }
         let papeles: BTreeMap<IdFicha, Papel> = ubicacion
@@ -211,6 +211,7 @@ impl Encuentro {
         aliado: bool,
         evaluador: &Evaluador,
         ubicacion: &BTreeMap<IdFicha, (Puesto, bool)>,
+        contracarga: bool,
     ) {
         let corren: BTreeSet<IdFicha> = ubicacion
             .keys()
@@ -272,6 +273,7 @@ impl Encuentro {
             aliado,
             participantes: corren.into_iter().collect(),
             valor,
+            contracarga,
         });
     }
 
