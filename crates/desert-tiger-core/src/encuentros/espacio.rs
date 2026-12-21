@@ -486,7 +486,46 @@ impl Encuentro {
             return;
         }
         let _perfil = crate::perfil::medir("recorrer_rutas");
-        self.recorrer_fisicas(&vista, desde, visitar);
+        self.recorrer_fisicas(&vista, desde, |_| Some(0), visitar);
+    }
+
+    /// Como `recorrer_rutas`, pero cada casilla cuesta además lo que diga
+    /// `extra` (`None`: no se pasa por ahí). Es una búsqueda propia, que no
+    /// se guarda; en silencio mandan las rutas sigilosas y `extra` no se
+    /// usa (el grupo no tiene a nadie enterado que lo golpee).
+    pub(super) fn recorrer_rutas_con(
+        &self,
+        desde: usize,
+        extra: impl Fn(Posicion) -> Option<u32>,
+        visitar: impl FnMut(Posicion, u32, Posicion) -> bool,
+    ) {
+        if self.sigilo_de(desde).is_some() {
+            return self.recorrer_rutas(desde, visitar);
+        }
+        let Some(vista) = self.perspectiva_de(self.fichas[desde].id) else {
+            return;
+        };
+        let _perfil = crate::perfil::medir("rutas_con_peligro");
+        self.recorrer_fisicas(&vista, desde, extra, visitar);
+    }
+
+    /// Como `ruta_hacia`, con el costo `extra` de `recorrer_rutas_con`.
+    pub(super) fn ruta_hacia_con(
+        &self,
+        desde: usize,
+        extra: impl Fn(Posicion) -> Option<u32>,
+        meta: impl Fn(Posicion) -> bool,
+    ) -> Option<(u32, Posicion, Posicion)> {
+        let origen = self.fichas[desde].posicion;
+        let mut hallada = None;
+        self.recorrer_rutas_con(desde, extra, |p, coste, primero| {
+            if p != origen && meta(p) {
+                hallada = Some((coste, p, primero));
+                return true;
+            }
+            false
+        });
+        hallada
     }
 
     /// Rutas físicas sobre el mundo real, con todas las fichas.
@@ -504,20 +543,27 @@ impl Encuentro {
     ) -> BTreeMap<Posicion, (u32, Posicion)> {
         let _perfil = crate::perfil::medir("mapa_rutas_fisicas");
         let mut mapa = BTreeMap::new();
-        self.recorrer_fisicas(vista, desde, |p, coste, primero| {
-            mapa.insert(p, (coste, primero));
-            false
-        });
+        self.recorrer_fisicas(
+            vista,
+            desde,
+            |_| Some(0),
+            |p, coste, primero| {
+                mapa.insert(p, (coste, primero));
+                false
+            },
+        );
         mapa
     }
 
     /// Recorre las casillas alcanzables en orden de (costo, posición) y
     /// llama a `visitar` con cada una al fijarla; si devuelve verdadero, la
-    /// búsqueda para. Una casilla fijada no vuelve a cambiar.
+    /// búsqueda para. Una casilla fijada no vuelve a cambiar. Entrar en una
+    /// casilla cuesta además lo que diga `extra` (`None`: no se entra).
     fn recorrer_fisicas(
         &self,
         vista: &Perspectiva,
         desde: usize,
+        extra: impl Fn(Posicion) -> Option<u32>,
         mut visitar: impl FnMut(Posicion, u32, Posicion) -> bool,
     ) {
         use std::cmp::Reverse;
@@ -568,7 +614,10 @@ impl Encuentro {
                 let Some(ib) = dims.casilla(b).map(|c| c.indice()) else {
                     continue;
                 };
-                let nuevo = coste + u32::from(n);
+                let Some(mas) = extra(b) else {
+                    continue;
+                };
+                let nuevo = coste + u32::from(n) + mas;
                 if costo[ib] <= nuevo {
                     continue;
                 }

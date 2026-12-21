@@ -114,6 +114,9 @@ const TOLERANCIA_FRENTE: u8 = 1;
 
 const SIN_LLEGADA: u8 = u8::MAX;
 
+/// Lo que le cuesta a quien se cuida pararse en cada casilla de un camino.
+pub(in crate::encuentros) type Exponerse<'a> = Option<&'a dyn Fn(Posicion) -> u32>;
+
 /// Posición de cada casilla en `Evaluador::posiciones`, en una tabla densa
 /// por casilla: se consulta como el `BTreeMap` que reemplaza.
 pub(in crate::encuentros) struct IndicePosiciones {
@@ -544,6 +547,7 @@ impl Evaluador {
         &self,
         actores: &[IdFicha],
         atacante: bool,
+        exceso: impl Fn(IdFicha, Posicion) -> u32,
     ) -> BTreeMap<IdFicha, Posicion> {
         let rivales: BTreeSet<usize> = self.fuentes.iter().map(|(_, s)| *s).collect();
         let distancia = self.distancia_al_contacto(&rivales);
@@ -610,15 +614,26 @@ impl Evaluador {
             } else {
                 libres
             };
-            let mut mejor: Option<(i64, usize)> = None;
+            // Primero, no quedar donde lo alcanzan más rivales de los que
+            // puede aguantar (`exceso`); si todo lo que avanza lo expone más
+            // que donde está, se queda.
+            let expone = |c: usize| exceso(id, self.base.posiciones[c]);
+            let aqui = expone(origen);
+            let candidatas = if candidatas.iter().all(|&c| expone(c) > aqui) {
+                vec![origen]
+            } else {
+                candidatas
+            };
+            let mut mejor: Option<((u32, i64), usize)> = None;
             for c in candidatas {
                 disposicion[k].1 = self.base.posiciones[c];
                 let mut costo = self.intercambio(&disposicion);
                 if !atacante {
                     costo += i64::from(AVANCE_DEFENSOR * u32::from(distancia[c].min(40)));
                 }
-                if mejor.is_none_or(|(m, _)| costo < m) {
-                    mejor = Some((costo, c));
+                let clave = (expone(c), costo);
+                if mejor.is_none_or(|(m, _)| clave < m) {
+                    mejor = Some((clave, c));
                 }
             }
             let destino = mejor.map(|(_, c)| c).unwrap_or(origen);
@@ -647,7 +662,10 @@ impl Evaluador {
     /// `riesgo` más si el rival puede estar en contacto con esa casilla cuando
     /// el actor llega. Salir de la casilla de partida cuesta una reacción por
     /// cada rival pegado. No se cruzan casillas de enemigos ni las de
-    /// `rodear`: compañeros que ya no se van a correr.
+    /// `rodear`: compañeros que ya no se van a correr. `exponerse` es lo que
+    /// le cuesta a quien se cuida pararse en cada casilla, por los rivales
+    /// de más que lo alcanzarían (ver `PeligroInmediato`).
+    #[allow(clippy::too_many_arguments)]
     fn rutas(
         &self,
         origen: usize,
@@ -656,6 +674,7 @@ impl Evaluador {
         limite: u8,
         rodear: &BTreeSet<Posicion>,
         destinos: Option<&[usize]>,
+        exponerse: Exponerse,
     ) -> Vec<Nodo> {
         // Con destinos, la búsqueda para cuando todos quedan fijos: lo que
         // sigue no cambia ni su costo ni su camino.
@@ -720,7 +739,8 @@ impl Evaluador {
                         COSTO_ALIADO
                     } else {
                         0
-                    };
+                    }
+                    + exponerse.map_or(0, |e| e(self.base.posiciones[b]));
                 if costo_b < nodos[b].costo {
                     nodos[b] = Nodo {
                         costo: costo_b,
@@ -820,6 +840,7 @@ impl Evaluador {
         riesgo: u32,
         amenaza: &[u8],
         rodear: &BTreeSet<Posicion>,
+        exponerse: Exponerse,
     ) -> Option<Movimiento> {
         let origen = self.origen(ficha)?;
         let metas: Vec<usize> = destinos
@@ -833,6 +854,7 @@ impl Evaluador {
             SIN_LLEGADA - 1,
             rodear,
             Some(&metas),
+            exponerse,
         );
         let (_, d) = metas
             .iter()
@@ -856,6 +878,7 @@ impl Evaluador {
         &self,
         ficha: IdFicha,
         amenaza: &[u8],
+        exponerse: Exponerse,
     ) -> Option<Movimiento> {
         let origen = self.origen(ficha)?;
         let nodos = self.rutas(
@@ -865,6 +888,7 @@ impl Evaluador {
             ALCANCE_DISPOSICION,
             &BTreeSet::new(),
             None,
+            exponerse,
         );
         let (_, d) = nodos
             .iter()
@@ -993,7 +1017,7 @@ mod pruebas {
         let ev = Evaluador::nuevo(e, true);
         let amenaza = ev.amenaza();
         let origen = ev.origen(IdFicha(0)).unwrap();
-        let nodos = ev.rutas(origen, 0, &amenaza, 3, &BTreeSet::new(), None);
+        let nodos = ev.rutas(origen, 0, &amenaza, 3, &BTreeSet::new(), None, None);
         let atras = Posicion {
             x: posicion(e, 0).x - 1,
             ..posicion(e, 0)
@@ -1017,7 +1041,7 @@ mod pruebas {
         ubicar(&mut e, &[(0, 9, 8), (4, 12, 8), (3, 14, 12)]);
         let ev = Evaluador::nuevo(&e, true);
         let amenaza = ev.amenaza();
-        let m = ev.refugio(IdFicha(0), &amenaza).unwrap();
+        let m = ev.refugio(IdFicha(0), &amenaza, None).unwrap();
         let antes = amenaza[ev.base.indice[&m.desde]];
         let despues = amenaza[ev.base.indice[&m.destino]];
         assert!(

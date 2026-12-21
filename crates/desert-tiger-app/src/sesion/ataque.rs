@@ -2828,18 +2828,28 @@ mod pruebas {
                         .combate_vigente(true)
                         .is_some_and(|c| c.tipo == TipoComportamiento::Cargar);
                     // 1-3: un miembro del grupo se mueve a donde lo alcanzan al
-                    // menos dos rivales y más que compañeros tiene al lado.
+                    // menos dos rivales y más que compañeros tiene al lado. No
+                    // cuenta quien sale de donde lo alcanzaban más (PLAN-2026-092).
                     for f in capaces.iter().filter(|f| f.aliado) {
-                        let movio = antes.get(&f.id.0).is_some_and(|p| *p != f.posicion);
-                        let rivales = capaces
-                            .iter()
-                            .filter(|r| !r.aliado && r.pelea() && cerca(r.posicion, f.posicion))
-                            .count();
+                        let desde = antes.get(&f.id.0).copied().filter(|p| *p != f.posicion);
+                        let rivales_en = |q: Posicion| {
+                            capaces
+                                .iter()
+                                .filter(|r| !r.aliado && r.pelea() && cerca(r.posicion, q))
+                                .count()
+                        };
+                        let rivales = rivales_en(f.posicion);
                         let aliados = capaces
                             .iter()
                             .filter(|r| r.aliado && cerca(r.posicion, f.posicion))
                             .count();
-                        if movio && !carga && rivales >= 2 && rivales > aliados + 1 {
+                        let mejora = desde.is_some_and(|p| rivales_en(p) > rivales);
+                        if desde.is_some()
+                            && !mejora
+                            && !carga
+                            && rivales >= 2
+                            && rivales > aliados + 1
+                        {
                             vistos.entry(0).or_default().push((
                                 semilla,
                                 pulso,

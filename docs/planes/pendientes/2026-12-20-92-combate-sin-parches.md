@@ -270,6 +270,83 @@ hay que mirar en el banco.
 - Si quien huye es más lento (carga a un caído), seguir persiguiendo sale
   solo, sin reinicios.
 
+## Paso 1: el peligro dentro del camino (2026-12-20)
+
+**Lo que quedó.**
+
+- **La capa** es `PeligroInmediato` (`direccion/reparto.rs`). Se arma una
+  vez por bando y pulso, a pedido, en `Mapas::inmediato`, junto al mapa de
+  peligro.
+  - Cuenta cuántos rivales pueden golpear cada casilla el próximo pulso
+    (`MapaPeligro::alcanzan_pronto`, `peligro.rs`). Es el primer pulso de
+    las llegadas de `inundar`, con sus mismas reglas: las paredes, las
+    puertas y quien ocupa la casilla cuentan, y el rival que ya está pegado a
+    uno de los nuestros queda trabado.
+  - Del lado del grupo cuentan solo los guardias enterados, como antes.
+  - `exceso` dice cuántos rivales de más alcanzan a una ficha en una casilla,
+    contra los compañeros que tendría al lado. Es la misma cuenta del 091,
+    ahora con caminos en vez de distancia en línea recta.
+- **El costo en los caminos.**
+  - Las rutas físicas (`recorrer_rutas_con`, `ruta_hacia_con`, `espacio.rs`)
+    y las tácticas del evaluador (el parámetro `Exponerse` de `rutas`,
+    `movimiento` y `refugio`, `postura.rs`) suman `PESO_EXPOSICION` (6, como
+    un repliegue bajo amenaza) por cada rival de más.
+  - En silencio mandan las rutas sigilosas, como antes.
+- **Las elecciones de un paso suelto** (los `Pasos` del reparto y los pasos
+  en guardia, `pasos_en_guardia`) ponen la exposición primero en su clave.
+  Quedarse también es una opción: si todo lo que avanza expone más que
+  donde está, no da el paso. Es un criterio de la elección, no un veto
+  posterior.
+- **Quien va por un caído** busca un camino que no pise ninguna casilla
+  donde lo alcanzan varios. Si no lo hay, lo deja.
+- **Lo que se borró:** `Exposicion`, `exposicion`, `paso_expuesto`,
+  `ALCANCE_RIVAL` y los vetos al primer paso (`ir`, `ir_tactico`, el
+  `Paso` en guardia y el veto doble de `encargo_evacuar`).
+
+**Diferencias con la propuesta.**
+
+- No hizo falta un campo de riesgo en cada encargo. Quién se cuida lo sigue
+  diciendo `acepta_exponerse` (el papel y la maniobra, como antes), que
+  ahora decide si hay costo y no si se veta.
+- La capa no sale del mapa de peligro entero. Armarlo en cada pulso solo
+  para esto subía la media un 9 %, así que se calcula su primer pulso con
+  las mismas reglas.
+
+**Detector.** El de «expuesto solo» de la reproducción ya no cuenta a quien
+sale de donde lo alcanzaban más rivales. Ese es el escape, no el error: un
+escolta que sigue al rescatado pasa de 3 rivales a 2.
+
+**Resultados.**
+
+- **Reproducción** (5 semillas, el mismo detector en los dos):
+  - expuestos solos, de 10 a 15;
+  - sin progreso 30 pulsos, de 1 a 2 (palacio, emboscar y cargar);
+  - los demás, iguales.
+
+  Las partidas se separan pronto, así que buena parte de la diferencia es
+  que se juegan distinto. Hay un caso nuevo que es el riesgo anunciado: en
+  las calles (semilla 2, pulso 69), el último en pie lleva a un caído hacia
+  la salida y pasa junto a dos de los tres que lo persiguen, porque todos
+  los caminos pasan por ahí. Antes el veto lo dejaba quieto hasta que lo
+  alcanzaban.
+- **Banco:** dentro de la tolerancia, sin bloqueos ni trabas nuevas.
+  - Los éxitos suben de 46 a 48 en total: calles ordenadas 9 a 10, calles
+    del barrio viejo 4 a 2, descampado 11 a 13, aduana 0 a 1, los demás
+    iguales.
+  - Las capturas del campamento bajan de 9 a 8.
+- **Rendimiento,** medido uno tras otro contra la base para descontar el
+  ruido (la base sola varió 7 % entre dos corridas):
+  - la suma de las medias sube un 3 %;
+  - la capa cuesta 0,3 ms en 120 pulsos;
+  - las rutas con peligro se buscan pocas veces (hasta 0,4 por pulso, en
+    las calles ordenadas).
+
+  Los pulsos de más de 16 ms van de 40 a 49 y son de las mismas tres
+  causas de la base. La partida cambia y con ella los picos. Las rutas con
+  peligro aparecen en 3 de esos pulsos, con menos de 1 ms cada vez.
+- **Pruebas:** las fallas de antes. Una de las cuatro del núcleo
+  (`escenarios_simples_conectados`) ahora pasa.
+
 ## Anotado para después (no entra en este plan)
 
 - **«Esperar» y la retirada en bloque.**
@@ -300,8 +377,8 @@ hay que mirar en el banco.
    - 091 movido a `completados/`.
    - Base de rendimiento en «Medición». Los pulsos lentos ya los lista
      `PICOS`.
-1. [ ] A: la capa de peligro inmediato, el riesgo por encargo y las rutas
-   con costo; borrar los vetos.
+1. [x] A: la capa de peligro inmediato y las rutas con costo; borrar los
+   vetos. (2026-12-20, ver «Paso 1».)
 2. [ ] B: el compromiso del reparto para los `Ir`; el lugar para arrimarse
    atado al blanco y repartido por el reparto; borrar las memorias del
    sigilo.

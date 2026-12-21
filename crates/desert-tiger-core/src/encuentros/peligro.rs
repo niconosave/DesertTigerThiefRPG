@@ -68,6 +68,10 @@ const MARGEN_AMENAZA: u8 = 5;
 /// Más allá de esto, la amenaza no cuenta: está lejos.
 const HORIZONTE_AMENAZA: u8 = super::postura::HORIZONTE_EXPOSICION;
 
+/// Pulsos en que un rival se para junto a una casilla para golpearla el
+/// próximo pulso: da un paso y golpea.
+const ALCANCE_INMEDIATO: u8 = 1;
+
 /// Una punta del frente: la casilla pegada a uno de los nuestros por donde
 /// entraría un rival, y cuándo.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -157,6 +161,77 @@ impl<'a> MapaPeligro<'a> {
             mapa.alcance_propio.push((id, tiempos));
         }
         mapa
+    }
+
+    /// Cuántos rivales del bando `bando_aliado` (de los que ve y `cuenta`)
+    /// pueden golpear cada casilla el próximo pulso: los que en
+    /// `ALCANCE_INMEDIATO` pulsos se paran en contacto con ella. Es el
+    /// primer pulso de `inundar`, con sus mismas reglas de paso, sin armar el
+    /// mapa entero: alcanza con eso y se pide en cada pulso.
+    pub(super) fn alcanzan_pronto(
+        enc: &Encuentro,
+        bando_aliado: bool,
+        cuenta: impl Fn(IdFicha) -> bool,
+    ) -> BTreeMap<Posicion, u8> {
+        let mut capa: BTreeMap<Posicion, u8> = BTreeMap::new();
+        let miembros: Vec<&Ficha> = enc
+            .fichas
+            .iter()
+            .filter(|f| f.aliado == bando_aliado && f.pelea())
+            .collect();
+        let Some(escena) = miembros.first().and_then(|f| enc.perspectiva_de(f.id)) else {
+            return capa;
+        };
+        let fuentes = enc.fichas.iter().filter(|r| {
+            r.aliado != bando_aliado
+                && r.pelea()
+                && cuenta(r.id)
+                && miembros
+                    .iter()
+                    .any(|m| enc.participante_observable_por(m, r))
+        });
+        for r in fuentes {
+            let Some(inicio) = escena.ficha(r.id).map(|f| f.posicion) else {
+                continue;
+            };
+            // `puede_ocupar` de `inundar`: el terreno y la primera ficha
+            // capaz (no la fuente) que ocupa la columna.
+            let libre = |b: Posicion| {
+                escena.transitable_abriendo(b)
+                    && escena
+                        .fichas()
+                        .iter()
+                        .filter(|f| f.id != r.id && f.puede_actuar())
+                        .find(|f| {
+                            f.posicion.x == b.x
+                                && f.posicion.y == b.y
+                                && f.posicion.z.abs_diff(b.z) < 2
+                        })
+                        .is_none_or(|f| f.aliado == r.aliado)
+            };
+            // Como en `inundar`, quien ya está en el control del bando (pegado
+            // a uno de los suyos) queda trabado: golpea desde donde está.
+            let trabado = miembros.iter().filter_map(|m| escena.ficha(m.id)).any(|m| {
+                escena
+                    .contactos(m.posicion)
+                    .into_iter()
+                    .any(|c| c == inicio)
+            });
+            let pasos = escena.pasos(inicio);
+            let paradas = std::iter::once(inicio).chain(
+                pasos
+                    .iter()
+                    .filter(|_| !trabado)
+                    .filter(|&&(b, pulsos)| pulsos <= ALCANCE_INMEDIATO && libre(b))
+                    .map(|&(b, _)| b),
+            );
+            let golpea: BTreeSet<Posicion> = paradas.flat_map(|a| escena.contactos(a)).collect();
+            for q in golpea {
+                let n = capa.entry(q).or_insert(0);
+                *n = n.saturating_add(1);
+            }
+        }
+        capa
     }
 
     fn posicion(&self, id: IdFicha) -> Option<Posicion> {

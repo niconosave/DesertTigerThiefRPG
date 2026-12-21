@@ -5,6 +5,7 @@
 //! elegido asigna papeles, tiene combustible y termina en un desenlace.
 use super::peligro::MapaPeligro;
 use super::postura::{Evaluador, Formacion};
+use super::reparto::PeligroInmediato;
 use super::temple::desenlace_malo;
 use super::*;
 use std::cell::OnceCell;
@@ -134,6 +135,8 @@ pub(in crate::encuentros) struct Mapas<'a> {
     enc: &'a Encuentro,
     aliado: OnceCell<MapaPeligro<'a>>,
     rival: OnceCell<MapaPeligro<'a>>,
+    /// El peligro inmediato de cada bando, sacado de su mapa.
+    inmediato: [OnceCell<PeligroInmediato>; 2],
 }
 impl<'a> Mapas<'a> {
     pub(in crate::encuentros) fn nuevo(enc: &'a Encuentro) -> Self {
@@ -141,11 +144,18 @@ impl<'a> Mapas<'a> {
             enc,
             aliado: OnceCell::new(),
             rival: OnceCell::new(),
+            inmediato: Default::default(),
         }
     }
     pub(in crate::encuentros) fn de(&self, aliado: bool) -> &MapaPeligro<'a> {
         let celda = if aliado { &self.aliado } else { &self.rival };
         celda.get_or_init(|| MapaPeligro::calcular(self.enc, aliado, &BTreeMap::new()))
+    }
+    /// El peligro inmediato del bando: se arma una vez por pulso, solo si
+    /// algún rival que cuenta está en pie.
+    pub(in crate::encuentros) fn inmediato(&self, aliado: bool) -> &PeligroInmediato {
+        self.inmediato[usize::from(aliado)]
+            .get_or_init(|| PeligroInmediato::calcular(self.enc, aliado))
     }
 }
 
@@ -661,7 +671,8 @@ impl Encuentro {
                 let Some(Papel::Carga { casilla, .. }) = imaginados.get(&f) else {
                     return None;
                 };
-                let m = evaluador.movimiento(f, &[*casilla], 0, &amenaza, &BTreeSet::new())?;
+                let m =
+                    evaluador.movimiento(f, &[*casilla], 0, &amenaza, &BTreeSet::new(), None)?;
                 (!m.ruta.is_empty()).then_some((f, m.ruta))
             })
             .collect()
