@@ -326,9 +326,12 @@ que reciben**. La distancia solo dice cuándo se lanzan, como en la 4.2.
    viene. Es la línea en un paso cercano que ya forma «Juntos».
 5. **Qué se elige:**
    - Si resistir en el paso rinde más que la carga, resisten.
-   - Si no, cargan cuando la línea final da más daño hecho que recibido.
-   - **Cerca de 0** (dentro de `MEJORA_MINIMA`), carga quien vino a atacar, porque
-     tiene que ir; quien defiende espera en línea donde está.
+   - Si no, cargan cuando la línea final más un **incentivo** da más de 0.
+   - **El incentivo** es un número chico y arbitrario a favor de cargar:
+     `ARROJO`, 100 milésimos de herida (un décimo de herida, menos que un paso
+     de camino). Esperar la ventaja es razonable (muchos jefes reales lo
+     hacían), pero sin un empujón dos bandos parejos no cargan nunca. Vale para
+     los dos bandos y reemplaza a la regla del empate de la primera redacción.
    - Si la carga da claramente menos, no cargan: esperan en línea. Si se
      estanca, al grupo el plan le ofrece la decisión al jugador, como hoy con la
      inactividad.
@@ -366,8 +369,8 @@ etapa.
 
 - **Desde lejos el rival la ve venir:** puede contracargar o cerrarse. Es parte
   del juego, pero puede subir «da en el vacío».
-- **Con bandos iguales en campo abierto, la cuenta da cerca de 0.** Decide la
-  regla del empate: carga el que ataca. Si eso se ve forzado, se revisa.
+- **Con bandos iguales en campo abierto, la cuenta da cerca de 0.** Decide el
+  incentivo. Si cargan demasiado o demasiado poco, se ajusta ese número.
 - **Saber qué necesita el rival** (para defender y para el paso angosto) es una
   lectura de su objetivo. Los defensores la tienen: saben qué cuidan. El grupo
   sabe lo que vino a buscar.
