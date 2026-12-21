@@ -58,12 +58,9 @@ fn acierto_relativo(companeros: usize) -> i64 {
 }
 /// Costo extra de pasar por una casilla que el rival alcanza antes o a la vez.
 pub(in crate::encuentros) const RIESGO_REPLIEGUE: u32 = 6;
-pub(in crate::encuentros) const RIESGO_RESCATE: u32 = 3;
 /// Costo de cada reacción que provoca salir de una casilla en contacto con
 /// un rival: quien se aleja de un enemigo pegado recibe su golpe.
 const RIESGO_REACCION: u32 = 10;
-/// Peso, por pulso, del margen que deja un refugio antes de que llegue el rival.
-const PESO_MARGEN: u32 = 2;
 /// Costo extra de pasar por la casilla de un aliado: se puede, porque se
 /// mueve, pero si hay un rodeo libre conviene tomarlo.
 const COSTO_ALIADO: u32 = 2;
@@ -826,56 +823,6 @@ impl Evaluador {
         })
     }
 
-    /// Refugio para quien lleva a un caído: la casilla alcanzable más lejos
-    /// del alcance rival (detrás de los suyos, el rival tarda más), pesado
-    /// contra el trayecto. El riesgo de ser alcanzado en el camino ya está en
-    /// el costo de la ruta.
-    pub(in crate::encuentros) fn refugio(
-        &self,
-        ficha: IdFicha,
-        amenaza: &[u8],
-        exponerse: Exponerse,
-    ) -> Option<Movimiento> {
-        let origen = self.origen(ficha)?;
-        let nodos = self.rutas(
-            origen,
-            RIESGO_REPLIEGUE,
-            amenaza,
-            ALCANCE_DISPOSICION,
-            &BTreeSet::new(),
-            None,
-            exponerse,
-        );
-        let (_, d) = nodos
-            .iter()
-            .enumerate()
-            .filter(|(_, n)| n.costo != u32::MAX)
-            .map(|(c, n)| {
-                let falta = u32::from(HORIZONTE_ALERTA - amenaza[c].min(HORIZONTE_ALERTA));
-                (n.costo + PESO_MARGEN * falta, c)
-            })
-            .min()?;
-        Some(Movimiento {
-            desde: self.base.posiciones[origen],
-            destino: self.base.posiciones[d],
-            ruta: self.camino(&nodos, d),
-        })
-    }
-
-    /// Casillas en contacto con `p`.
-    pub(in crate::encuentros) fn contactos_de(&self, p: Posicion) -> Vec<Posicion> {
-        self.base
-            .indice
-            .get(&p)
-            .map(|i| {
-                self.base.contactos[*i]
-                    .iter()
-                    .map(|c| self.base.posiciones[*c])
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
     /// Pasos que tarda `ficha` en llegar a cada casilla, sin cruzar enemigos.
     pub(in crate::encuentros) fn llegadas_de(
         &self,
@@ -935,14 +882,6 @@ impl Encuentro {
             }
         }
     }
-    /// Si ningún rival capaz está en contacto con `q`: desde ahí se puede
-    /// actuar y volver a moverse sin provocar reacciones.
-    pub(in crate::encuentros) fn sin_rivales_encima(&self, q: Posicion, aliado: bool) -> bool {
-        !self
-            .fichas
-            .iter()
-            .any(|r| r.aliado != aliado && r.pelea() && self.contacto(q, r.posicion))
-    }
     /// La casilla a la que eligió ir `ficha` en el último reparto (los
     /// encargos `Ir`), si eligió alguna.
     pub fn destino_elegido(&self, ficha: IdFicha) -> Option<Posicion> {
@@ -993,21 +932,5 @@ mod pruebas {
         // Sin nadie pegado, el mismo paso cuesta solo el paso.
         ubicar(&mut e, &[(4, 13, 8)]);
         assert_eq!(costo_de_retroceder(&e), 1);
-    }
-    #[test]
-    fn refugio_aleja_al_portador_del_rival() {
-        let mut e = campamento(3, 1, 0);
-        e.espacios_descubiertos.insert(IdEspacio(1));
-        ubicar(&mut e, &[(0, 9, 8), (4, 12, 8), (3, 14, 12)]);
-        let ev = Evaluador::nuevo(&e, true);
-        let amenaza = ev.amenaza();
-        let m = ev.refugio(IdFicha(0), &amenaza, None).unwrap();
-        let antes = amenaza[ev.base.indice[&m.desde]];
-        let despues = amenaza[ev.base.indice[&m.destino]];
-        assert!(
-            despues > antes,
-            "el refugio deja más margen: {antes} -> {despues} en {:?}",
-            m.destino
-        );
     }
 }

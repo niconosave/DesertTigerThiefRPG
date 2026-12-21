@@ -23,7 +23,6 @@ pub enum TipoComportamiento {
     Juntos,
     Cargar,
     Perseguir,
-    AlCaido,
     PorElJefe,
     /// Trabados cuerpo a cuerpo: cada uno pelea donde está y aprovecha lo
     /// que encuentra. Quien quedó libre va adonde más rinde.
@@ -40,7 +39,6 @@ impl TipoComportamiento {
             Self::Juntos
                 | Self::Cargar
                 | Self::Perseguir
-                | Self::AlCaido
                 | Self::PorElJefe
                 | Self::Pelear
                 | Self::Escoltar
@@ -68,7 +66,6 @@ pub enum Papel {
         blanco: IdFicha,
         impulso: bool,
     },
-    Cubridor(Posicion),
     Asalto {
         jefe: IdFicha,
     },
@@ -463,7 +460,7 @@ impl Encuentro {
             Intento::Mover(p) => match papel {
                 Papel::Evacuado => Some(self.entrada),
                 Papel::Portador(id) => self.ficha(id).map(|h| h.posicion),
-                Papel::Linea(p) | Papel::Cubridor(p) => Some(p),
+                Papel::Linea(p) => Some(p),
                 Papel::Carga { .. } | Papel::Asalto { .. } => {
                     self.direccion.movimientos.get(&f.id).map(|m| m.destino)
                 }

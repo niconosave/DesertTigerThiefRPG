@@ -149,7 +149,6 @@ fn papel(m: &Encuentro, p: Papel, nombre: Nombre) -> String {
     match p {
         Papel::Portador(c) => format!("Portador de {}", e(c)),
         Papel::Linea(q) => format!("Línea en ({},{})", q.x, q.y),
-        Papel::Cubridor(q) => format!("Cubridor en ({},{})", q.x, q.y),
         Papel::Carga { blanco, impulso } => format!(
             "Carga sobre {}{}",
             e(blanco),
@@ -172,7 +171,6 @@ fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
         MotivoComportamiento::Superioridad { propios, rivales } => {
             format!("superioridad {propios} contra {rivales}")
         }
-        MotivoComportamiento::CompaneroCaido { caido } => format!("caído {}", e(caido)),
         MotivoComportamiento::Cerrarse { propios, rivales } => {
             format!("se cierran, {propios} contra {rivales}")
         }

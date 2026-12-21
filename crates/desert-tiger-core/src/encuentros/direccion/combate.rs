@@ -29,9 +29,6 @@ pub enum MotivoComportamiento {
         propios: u8,
         rivales: u8,
     },
-    CompaneroCaido {
-        caido: IdFicha,
-    },
     /// En inferioridad, lejos de todo paso: se cierran entre ellos.
     Cerrarse {
         propios: u8,
@@ -88,7 +85,6 @@ pub enum DesenlaceComportamiento {
     QuedaSolo(IdFicha),
     Salvado,
     LleganTarde,
-    CaeOtro(IdFicha),
     JefeCae,
     JefeAguanta,
     Expuestos,
@@ -118,10 +114,6 @@ const CHOQUE_ASALTO: u8 = 6;
 /// Lo que vale el impulso en el primer choque, en centésimos: medio
 /// combatiente. Quien lo recibe quieto cede aunque lo hieran.
 const VENTAJA_IMPULSO: u32 = 50;
-const RESCATE_AL_CAIDO: u8 = 6;
-/// Un caído está en peligro si un rival puede alcanzarlo en este plazo; a
-/// salvo, cuando el rival ya no puede.
-const PELIGRO_CAIDO: u8 = 4;
 /// La escolta dura lo que tarde en salir: el combustible no la termina.
 const COMBUSTIBLE_ESCOLTA: u8 = u8::MAX;
 /// La persecución dura mientras gane terreno: el combustible no la termina.
@@ -726,15 +718,6 @@ impl Encuentro {
             | TipoComportamiento::Perseguir
             | TipoComportamiento::Pelear
             | TipoComportamiento::Escoltar => contacto,
-            TipoComportamiento::AlCaido => b.papeles.iter().any(|(f, p)| match p {
-                Papel::Portador(c) => self.ficha(*c).is_some_and(|c| {
-                    c.transportado_por == Some(*f)
-                        || self
-                            .ficha(*f)
-                            .is_some_and(|f| self.contacto(f.posicion, c.posicion))
-                }),
-                _ => false,
-            }),
             TipoComportamiento::PorElJefe => self.lider(!aliado).is_some_and(|jefe| {
                 self.ficha(jefe).is_some_and(|j| {
                     capaces
@@ -933,35 +916,6 @@ impl Encuentro {
                 } else {
                     Some(DesenlaceComportamiento::SeEstrellan)
                 }
-            }
-            TipoComportamiento::AlCaido => {
-                let (portador, caido) = papeles.iter().find_map(|(f, p)| match p {
-                    Papel::Portador(c) => Some((*f, *c)),
-                    _ => None,
-                })?;
-                let c = self.ficha(caido)?;
-                let p = self.ficha(portador)?;
-                if !p.puede_actuar() {
-                    return Some(DesenlaceComportamiento::CaeOtro(portador));
-                }
-                if c.transportado_por == Some(portador) {
-                    let mapa = MapaPeligro::calcular(self, aliado, &BTreeMap::new());
-                    return mapa
-                        .llegada_rival(p.posicion)
-                        .is_none_or(|t| t > PELIGRO_CAIDO)
-                        .then_some(DesenlaceComportamiento::Salvado);
-                }
-                let tomado = c
-                    .transportado_por
-                    .is_some_and(|t| self.ficha(t).is_some_and(|t| t.aliado != aliado));
-                let alcanzado = c.transportado_por.is_none()
-                    && rivales
-                        .iter()
-                        .any(|r| self.contacto(r.posicion, c.posicion))
-                    && !capaces
-                        .iter()
-                        .any(|f| self.contacto(f.posicion, c.posicion));
-                (c.muerto() || tomado || alcanzado).then_some(DesenlaceComportamiento::LleganTarde)
             }
             TipoComportamiento::Escoltar => {
                 let r = self.objetivo.and_then(|id| self.ficha(id))?;
@@ -2379,27 +2333,19 @@ pub(in crate::encuentros) mod pruebas {
         }
     }
     #[test]
-    fn combate_eleccion_al_caido_sin_peligro_no_se_rescata() {
-        let mut e = campamento(3, 1, 0);
-        e.fichas[1].golpes = 2;
-        ubicar(&mut e, &[(0, 5, 8), (1, 6, 8), (2, 5, 9), (4, 14, 8)]);
-        e.direccion.alerta.insert(true);
-        coordinar(&mut e);
-        assert_ne!(tipo_de(&e, true), Some(TipoComportamiento::AlCaido));
-    }
-    #[test]
-    fn combate_eleccion_al_caido_alcanzable() {
-        let mut e = campamento(3, 1, 0);
-        e.fichas[1].golpes = 2;
-        ubicar(&mut e, &[(0, 5, 8), (1, 6, 8), (2, 5, 9), (4, 9, 8)]);
-        coordinar(&mut e);
-        let b = combate_de(&e, true).unwrap();
-        assert_eq!(b.tipo, TipoComportamiento::AlCaido);
-        assert!(
-            b.papeles
-                .values()
-                .any(|p| *p == Papel::Portador(IdFicha(1)))
-        );
+    fn en_plena_pelea_nadie_levanta_a_un_caido() {
+        for (caido, aliado) in [(1, true), (3, false)] {
+            let mut e = campamento(3, 2, 0);
+            e.fichas[caido].golpes = 2;
+            ubicar(&mut e, &[(0, 5, 8), (1, 6, 8), (2, 5, 9)]);
+            ubicar(&mut e, &[(3, 8, 8), (4, 9, 8), (5, 9, 9)]);
+            e.direccion.alerta.extend([true, false]);
+            coordinar(&mut e);
+            for i in (0..e.fichas.len()).filter(|&i| e.fichas[i].aliado == aliado) {
+                assert!(!matches!(e.papel_de(i), Some((_, Papel::Portador(_)))));
+                assert!(!matches!(e.intento_de(i), Intento::Recoger(_)));
+            }
+        }
     }
     #[test]
     fn combate_eleccion_por_el_jefe_con_apertura_sobre_el_jefe() {

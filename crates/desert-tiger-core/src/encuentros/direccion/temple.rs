@@ -258,7 +258,6 @@ pub(in crate::encuentros) fn desenlace_malo(d: DesenlaceComportamiento) -> bool 
             | DesenlaceComportamiento::SeEstrellan
             | DesenlaceComportamiento::QuedaSolo(_)
             | DesenlaceComportamiento::LleganTarde
-            | DesenlaceComportamiento::CaeOtro(_)
             | DesenlaceComportamiento::Expuestos
     )
 }

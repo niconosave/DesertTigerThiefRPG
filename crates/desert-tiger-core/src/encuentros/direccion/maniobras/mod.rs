@@ -3,7 +3,6 @@
 //! los papeles de sus participantes, o por qué no.
 use super::*;
 
-mod al_caido;
 mod cargar;
 mod escoltar;
 mod juntos;
@@ -23,12 +22,7 @@ pub(in crate::encuentros) struct Maniobra {
 
 /// El repertorio de combate, en orden de urgencia: se elige la más urgente
 /// que conviene.
-pub(in crate::encuentros) const REPERTORIO: [Maniobra; 6] = [
-    Maniobra {
-        tipo: TipoComportamiento::AlCaido,
-        urgencia: 0,
-        conviene: Encuentro::conviene_al_caido,
-    },
+pub(in crate::encuentros) const REPERTORIO: [Maniobra; 5] = [
     Maniobra {
         tipo: TipoComportamiento::PorElJefe,
         urgencia: 1,
@@ -56,7 +50,8 @@ pub(in crate::encuentros) const REPERTORIO: [Maniobra; 6] = [
     },
 ];
 
-/// Urgencia de un comportamiento: la de su maniobra; Escoltar, como AlCaido.
+/// Urgencia de un comportamiento: la de su maniobra; Escoltar, antes
+/// que todas.
 pub(in crate::encuentros) fn urgencia(tipo: TipoComportamiento) -> u8 {
     if tipo == TipoComportamiento::Escoltar {
         return 0;
@@ -71,7 +66,7 @@ pub(in crate::encuentros) fn urgencia(tipo: TipoComportamiento) -> u8 {
 /// con la urgencia de cada maniobra, de la más urgente a la menos.
 ///
 /// - Cargar y PorElJefe fuerzan su maniobra, con la urgencia de una orden.
-/// - El plan Resistir deja AlCaido, Pelear y Juntos; el resto queda en guardia.
+/// - El plan Resistir deja Pelear y Juntos; el resto queda en guardia.
 pub(in crate::encuentros) fn repertorio(plan: &PlanLocal) -> Vec<(u8, &'static Maniobra)> {
     let aliado = plan.tipo.del_grupo();
     let forzada = |tipo| {
@@ -94,9 +89,7 @@ pub(in crate::encuentros) fn repertorio(plan: &PlanLocal) -> Vec<(u8, &'static M
             !resistir
                 || matches!(
                     m.tipo,
-                    TipoComportamiento::AlCaido
-                        | TipoComportamiento::Pelear
-                        | TipoComportamiento::Juntos
+                    TipoComportamiento::Pelear | TipoComportamiento::Juntos
                 )
         })
         .map(|m| (m.urgencia, m))

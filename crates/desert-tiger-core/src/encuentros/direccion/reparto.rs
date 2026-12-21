@@ -17,7 +17,7 @@ use super::postura::{Evaluador, Exponerse, Movimiento, Puesto};
 use super::*;
 
 /// Riesgos de las rutas tácticas: los de la etapa 5.
-use super::postura::{RIESGO_REPLIEGUE, RIESGO_RESCATE};
+use super::postura::RIESGO_REPLIEGUE;
 
 /// Clase de prioridad del reparto: menor se atiende antes.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -87,8 +87,6 @@ pub(in crate::encuentros) enum Destinos {
     },
     /// Su puesto de ataque (`Tactica::puestos`).
     Ataque,
-    /// El refugio de quien lleva a un caído.
-    Refugio,
 }
 
 impl Clase {
@@ -291,9 +289,9 @@ impl Encuentro {
     }
 
     /// Quien acepta exponerse: el que está en una maniobra que va a buscar
-    /// el combate (en todas sus etapas, también la reunión), el que pelea o
-    /// va por un caído, y el que acomete solo (asalto, acecho). Los demás no
-    /// se paran donde los alcanzan varios. Quien no pelea (la gente de la
+    /// el combate (en todas sus etapas, también la reunión), el que
+    /// pelea y el que acomete solo (asalto, acecho). Los demás no se paran
+    /// donde los alcanzan varios. Quien no pelea (la gente de la
     /// calle) no cuenta: nadie va por él. Con la orden de cargar, todos.
     fn acepta_exponerse(&self, i: usize) -> bool {
         let f = &self.fichas[i];
@@ -310,13 +308,7 @@ impl Encuentro {
         let maniobra = self
             .direccion(f.id)
             .and_then(|d| self.comportamiento(d.id))
-            .is_some_and(|b| {
-                b.tipo.es_ofensivo()
-                    || matches!(
-                        b.tipo,
-                        TipoComportamiento::Pelear | TipoComportamiento::AlCaido
-                    )
-            });
+            .is_some_and(|b| b.tipo.es_ofensivo() || b.tipo == TipoComportamiento::Pelear);
         maniobra
             || matches!(
                 self.papel_de(i).map(|(_, p)| p),
@@ -420,7 +412,7 @@ impl Encuentro {
             .filter_map(|&i| {
                 let f = &self.fichas[i];
                 match self.papel_de(i)?.1 {
-                    Papel::Linea(q) | Papel::Cubridor(q) if q == f.posicion => Some(q),
+                    Papel::Linea(q) if q == f.posicion => Some(q),
                     _ => None,
                 }
             })
@@ -714,7 +706,6 @@ impl Encuentro {
         let exponerse: Exponerse = costo.as_ref().map(|c| c as &dyn Fn(Posicion) -> u32);
         let ruta = |rodear: &BTreeSet<Posicion>| -> Option<Movimiento> {
             match destinos {
-                Destinos::Refugio => ev.refugio(f.id, &t.amenaza, exponerse),
                 Destinos::Fijas { casillas, .. } => {
                     ev.movimiento(f.id, casillas, riesgo, &t.amenaza, rodear, exponerse)
                 }
@@ -1021,7 +1012,7 @@ impl Encuentro {
             otro => otro,
         };
         match papel {
-            Papel::Linea(q) | Papel::Cubridor(q) => con_golpe(
+            Papel::Linea(q) => con_golpe(
                 tactico(
                     Clase::Linea,
                     Destinos::Fijas {
@@ -1051,45 +1042,6 @@ impl Encuentro {
                 None if self.trabado(f.id) => self.encargo_combatir(i, mapas),
                 None => tactico(Clase::Acometer, Destinos::Ataque, 0, None),
             },
-            Papel::Portador(caido) => {
-                let Some(j) = self.indice_de(caido) else {
-                    return Encargo::Accion(en_contacto.unwrap_or(Intento::Esperar));
-                };
-                let c = &self.fichas[j];
-                if c.transportado_por == Some(f.id) {
-                    // Lo lleva hacia el refugio.
-                    return tactico(Clase::Sacar, Destinos::Refugio, 0, Some(Intento::Esperar));
-                }
-                if c.golpes != 2 || c.transportado_por.is_some() {
-                    return Encargo::Accion(en_contacto.unwrap_or(Intento::Esperar));
-                }
-                if self.contacto(f.posicion, c.posicion)
-                    && self.sin_rivales_encima(f.posicion, f.aliado)
-                {
-                    return Encargo::Accion(Intento::Recoger(j));
-                }
-                let Some(t) = tactica else {
-                    return Encargo::Accion(en_contacto.unwrap_or(Intento::Esperar));
-                };
-                let libres: Vec<Posicion> = t
-                    .evaluador
-                    .contactos_de(c.posicion)
-                    .into_iter()
-                    .filter(|q| self.sin_rivales_encima(*q, f.aliado))
-                    .collect();
-                con_golpe(
-                    tactico(
-                        Clase::Sacar,
-                        Destinos::Fijas {
-                            casillas: libres,
-                            rodear: false,
-                        },
-                        RIESGO_RESCATE,
-                        Some(Intento::Esperar),
-                    ),
-                    en_contacto,
-                )
-            }
             // Sin rivales a la vista, quien explora sigue explorando; si no
             // queda nada por explorar, va por el objetivo o combate.
             Papel::Explorador => self.encargo_explorar(i, mapas).unwrap_or_else(|| {

@@ -499,8 +499,6 @@ pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisib
                 (TipoComportamiento::Cargar, false) => "chocan",
                 (TipoComportamiento::Perseguir, true) => "persiguen",
                 (TipoComportamiento::Perseguir, false) => "los alcanzan",
-                (TipoComportamiento::AlCaido, true) => "acuden",
-                (TipoComportamiento::AlCaido, false) => "lo cubren",
                 (TipoComportamiento::PorElJefe, true) => "se abren paso",
                 (TipoComportamiento::PorElJefe, false) => "asaltan",
                 (TipoComportamiento::Pelear, true) => "se acercan",
@@ -533,7 +531,6 @@ pub(super) fn nombre_comportamiento(tipo: TipoComportamiento) -> &'static str {
         TipoComportamiento::Juntos => "Juntos",
         TipoComportamiento::Cargar => "Cargar",
         TipoComportamiento::Perseguir => "Perseguir",
-        TipoComportamiento::AlCaido => "Al caído",
         TipoComportamiento::Escoltar => "Escoltar",
         TipoComportamiento::PorElJefe => "Por el jefe",
         TipoComportamiento::Pelear => "Pelear",
@@ -547,7 +544,6 @@ fn rotulo_comportamiento(tipo: TipoComportamiento) -> &'static str {
         TipoComportamiento::Juntos => "¡Juntos!",
         TipoComportamiento::Cargar => "¡Carga!",
         TipoComportamiento::Perseguir => "¡A por ellos!",
-        TipoComportamiento::AlCaido => "¡Al caído!",
         TipoComportamiento::Escoltar => "¡Sáquenlo!",
         TipoComportamiento::PorElJefe => "¡Por el jefe!",
         TipoComportamiento::Pelear => "¡Duro con ellos!",
@@ -729,7 +725,7 @@ impl Redactor<'_> {
             let clase = match papel {
                 Papel::Carga { .. } | Papel::Asalto { .. } => ClaseIndicacion::Ataque,
                 Papel::Portador(_) => ClaseIndicacion::Rescate,
-                Papel::Linea(_) | Papel::Cubridor(_) => ClaseIndicacion::Linea,
+                Papel::Linea(_) => ClaseIndicacion::Linea,
                 _ => continue,
             };
             let (clase, camino) = match intencion.get(id) {
@@ -743,7 +739,7 @@ impl Redactor<'_> {
             if ruta.len() > 1 {
                 v.push(IndicacionVisible::Flecha { clase, ruta });
             }
-            if let Papel::Linea(q) | Papel::Cubridor(q) = *papel {
+            if let Papel::Linea(q) = *papel {
                 v.push(IndicacionVisible::Casilla {
                     clase: ClaseIndicacion::Linea,
                     en: coordenadas(q),
@@ -773,7 +769,6 @@ impl Redactor<'_> {
                 }
                 let mut foco = self.foco(participantes);
                 if let MotivoComportamiento::Apertura { blanco: x }
-                | MotivoComportamiento::CompaneroCaido { caido: x }
                 | MotivoComportamiento::JefeExpuesto { jefe: x }
                 | MotivoComportamiento::Desesperacion { jefe: x } = motivo
                     && self.observable(*x)
@@ -979,14 +974,6 @@ impl Redactor<'_> {
                 format!("{a} y los suyos son más: cargan."),
                 format!("Con el número a favor, {a} manda cargar."),
             ],
-            (TipoComportamiento::AlCaido, MotivoComportamiento::CompaneroCaido { caido }) => {
-                let c = self.nombre_de(caido);
-                vec![
-                    format!("{a} corre hacia {c}, caído."),
-                    format!("¡{c} está en el suelo! {a} va por él."),
-                    format!("{a} no deja a {c} atrás."),
-                ]
-            }
             (TipoComportamiento::PorElJefe, MotivoComportamiento::Orden) => vec![
                 format!("¡Ahora! {a} y los suyos salen de las sombras."),
                 format!("{a} da la señal y el grupo se lanza sobre su presa."),
@@ -1070,13 +1057,6 @@ impl Redactor<'_> {
             }
             DesenlaceComportamiento::Salvado => s(&["Lo ponen a salvo.", "Lo sacan del alcance."]),
             DesenlaceComportamiento::LleganTarde => s(&["Llegan tarde.", "No llegan a tiempo."]),
-            DesenlaceComportamiento::CaeOtro(f) => {
-                let x = self.nombre_de(f);
-                vec![
-                    format!("{x} también cae."),
-                    format!("Al intentarlo, cae {x}."),
-                ]
-            }
             DesenlaceComportamiento::JefeCae => {
                 let j = jefe();
                 vec![format!("¡Cae {j}!"), format!("{j} se desploma.")]
