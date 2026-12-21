@@ -140,18 +140,18 @@ pub struct RetratoActor {
 impl RetratoActor {
     pub(crate) fn provisional() -> Self {
         let filas = [
-            "                ",
-            "                ",
-            "                ",
-            "      ▄█████▄   ",
-            "      ███████   ",
-            "      ████▏o█   ",
-            "      ████████  ",
-            "       ██████   ",
-            "       █████    ",
-            "▄▄████████████▄ ",
-            "████████████████",
-            "████████████████",
+   "                ",
+   "                ",
+   "                ",
+   "      ▄█████▄   ",
+   "      ███████   ",
+   "      ████▏o█   ",
+   "      ████████  ",
+   "       ██████   ",
+   "       █████    ",
+   "▄▄████████████▄ ",
+   "████████████████",
+   "████████████████",
         ];
         let estilo = Some(EstiloCeldaRetrato {
             frente: ColorRetrato::GrisOscuro,
@@ -3109,11 +3109,7 @@ fn color_retrato(texto: &str) -> Option<ColorRetrato> {
                 return None;
             }
             let rgb = u32::from_str_radix(hex, 16).ok()?;
-            Some(ColorRetrato::Rgb(
-                (rgb >> 16) as u8,
-                (rgb >> 8) as u8,
-                rgb as u8,
-            ))
+            Some(ColorRetrato::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8))
         }
     }
 }
