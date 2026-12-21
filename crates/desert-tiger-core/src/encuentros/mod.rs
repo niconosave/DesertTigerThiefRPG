@@ -236,12 +236,22 @@ pub struct PlanLocal {
     /// Lugar al que el plan lleva al grupo a esperar sin ser visto: el
     /// mirador de la emboscada o el lugar para cargar.
     pub puesto: Option<Posicion>,
+    /// «Por el objetivo»: quién va y quién quedó detenido en el camino (ver
+    /// `planes/por_el_objetivo.rs`).
+    pub ida: Ida,
     /// Lo que el jugador decidió dentro del plan; muere con él.
     pub consignas: Vec<Consigna>,
     /// Cuánto se acercó el grupo a la meta del plan, si es sigiloso.
     pub avance: Avance,
     /// Oportunidades que el jugador ya respondió en este plan.
     pub respondidas: BTreeSet<Situacion>,
+}
+/// «Por el objetivo»: el elegido no se cambia en el camino; el que detuvieron
+/// vuelve a poder ir cuando ya no tiene a nadie pegado.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Ida {
+    pub elegido: Option<IdFicha>,
+    pub detenido: Option<IdFicha>,
 }
 /// Cuánto avanzó un plan sigiloso hacia su meta y desde cuándo no avanza
 /// (ver `planes/sigilo.rs`).

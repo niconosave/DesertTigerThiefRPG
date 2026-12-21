@@ -151,10 +151,19 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
         un paso angosto; usa la cuenta de rutas de la etapa 4, así que iría
         después de ella.
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
-   1. [ ] Contar los ataques de oportunidad en toda la ruta.
-   2. [ ] Va uno: el de menos riesgo, con un ataque como mucho. No se cambia en el
-      camino.
-   3. [ ] Los demás se pegan a los enemigos sueltos.
+   1. [x] Contar los ataques de oportunidad en toda la ruta. (2026-12-21) Uno por
+      cada enemigo que pelea pegado a cada casilla que se deja, también la de
+      partida. Es una cuenta propia del plan (`camino_al_objetivo`); el
+      movimiento táctico común no la usa.
+   2. [x] Va uno: el de menos riesgo, con un ataque como mucho. No se cambia en el
+      camino. (2026-12-21) El plan guarda al elegido y al detenido (`Ida`).
+      Detenido: tiene a alguien pegado y no avanzó en el último pulso; no vuelve
+      a ir mientras tenga a alguien pegado. Solo va quien pelea (no el cautivo).
+   3. [x] Los demás se pegan a los enemigos sueltos. (2026-12-21) Papeles
+      «al objetivo» y «retener». En las 84 partidas casi no se usa: «Por el
+      objetivo» se elige con los guardias sin enterarse, donde ya iban derecho.
+      El elegido aparece en 6 de los 12 rescates y los resultados no cambian
+      (7 terminados: 6 éxitos y 1 retirada). Banco igual.
    4. [ ] Vale también para matar: la orden «Por el jefe» desaparece. La maniobra
       que el grupo decide solo queda y se llama «¡A la cabeza!».
    5. [ ] Medir cuántos llegan y cuántos caen en el camino.

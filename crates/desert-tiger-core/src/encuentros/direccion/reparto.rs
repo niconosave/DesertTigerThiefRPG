@@ -316,6 +316,8 @@ impl Encuentro {
                     Papel::Carga { .. }
                         | Papel::Asalto { .. }
                         | Papel::Acecho { .. }
+                        | Papel::Retener { .. }
+                        | Papel::AlObjetivo
                         | Papel::Pelea
                 )
             )
@@ -359,6 +361,8 @@ impl Encuentro {
                 Some(Papel::Combatiente | Papel::Explorador) => en_guardia || combate(i),
                 Some(
                     Papel::Recuperador
+                    | Papel::AlObjetivo
+                    | Papel::Retener { .. }
                     | Papel::Apostado { .. }
                     | Papel::Acecho { .. }
                     | Papel::Espera
@@ -955,6 +959,18 @@ impl Encuentro {
                 }
             }
             (_, Some(Papel::Recuperador)) => self.encargo_recuperar(i, mapas),
+            (_, Some(Papel::AlObjetivo)) => self.encargo_al_objetivo(i),
+            (_, Some(Papel::Retener { blanco })) => match self.golpe_de_pelea(i) {
+                Some(golpe) => Encargo::Accion(golpe),
+                None => match self.ficha(blanco).filter(|b| b.pelea()) {
+                    Some(b) => Encargo::Ir {
+                        clase: Clase::Acometer,
+                        casillas: Self::junto_a(mapas.de(f.aliado), b.posicion, 0),
+                        respaldo: Intento::Esperar,
+                    },
+                    None => self.encargo_combatir(i, mapas),
+                },
+            },
             (_, Some(papel)) => self.encargo_combate(i, papel, tactica, mapas),
             _ => Encargo::Accion(Intento::Esperar),
         }
@@ -1193,6 +1209,31 @@ impl Encuentro {
             clase: Clase::Buscar,
             casillas: Self::junto_a(mapas.de(f.aliado), posicion, 0),
             respaldo: Intento::Esperar,
+        }
+    }
+
+    /// «Por el objetivo», quien va: al llegar, lo toma o lo libera; si no,
+    /// da el primer paso del camino con menos ataques de oportunidad. No se
+    /// queda a pelear con quien tenga pegado.
+    fn encargo_al_objetivo(&self, i: usize) -> Encargo {
+        let f = &self.fichas[i];
+        let Some(lugar) = self.lugar_del_objetivo() else {
+            return Encargo::Accion(Intento::Esperar);
+        };
+        if self.contacto(f.posicion, lugar) {
+            return Encargo::Accion(if self.botin.is_some() {
+                Intento::TomarObjeto
+            } else {
+                Intento::Liberar
+            });
+        }
+        match self.camino_al_objetivo(i) {
+            Some((_, _, primero)) => Encargo::Pasos {
+                clase: Clase::Buscar,
+                opciones: vec![primero],
+                respaldo: Intento::Esperar,
+            },
+            None => Encargo::Accion(Intento::Esperar),
         }
     }
 

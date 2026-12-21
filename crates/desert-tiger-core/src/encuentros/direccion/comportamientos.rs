@@ -96,6 +96,14 @@ pub enum Papel {
     Acecho {
         blanco: IdFicha,
     },
+    /// «Por el objetivo»: el elegido va derecho a lo que vinieron a buscar
+    /// por el camino con menos ataques de oportunidad, sin quedarse a pelear.
+    AlObjetivo,
+    /// «Por el objetivo»: se pega a `blanco`, un enemigo suelto, para que no
+    /// persiga al que va.
+    Retener {
+        blanco: IdFicha,
+    },
     /// Junto al rescatado (o a quien lo carga), camino de la salida. Si en el
     /// pulso anterior lo golpearon sin que devolviera, `devolver`.
     Escolta {

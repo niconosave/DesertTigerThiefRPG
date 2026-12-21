@@ -201,6 +201,8 @@ pub(in crate::encuentros) enum Efecto {
     Interrumpir(IdComportamiento),
     /// El lugar al que el plan lleva al grupo (el mirador).
     Puesto(IdPlan, Option<Posicion>),
+    /// Quién va por el objetivo («Por el objetivo»).
+    Ida(IdPlan, Ida),
 }
 
 impl Encuentro {
@@ -2731,6 +2733,56 @@ pub(in crate::encuentros) mod pruebas {
                 assert!(distancia(mirador, g.posicion) > super::super::vigilancia::ALCANCE_VISTA);
             }
         }
+    }
+    #[test]
+    fn por_el_objetivo_va_uno_solo_y_los_demas_retienen() {
+        let mut e = rescate_campamento(3, 3, 0);
+        e.espacios_descubiertos = e.contexto.espacios.iter().map(|x| x.id).collect();
+        for p in e.direccion.planes.iter_mut().filter(|p| p.tipo.del_grupo()) {
+            p.tipo = TipoPlan::PorElObjetivo;
+        }
+        e.recordar_terreno();
+        let mut azar = Semilla(5);
+        let mut elegido = None;
+        for _ in 0..6 {
+            if e.direccion.oportunidad.is_some() {
+                break;
+            }
+            e.avanzar(&mut azar).unwrap();
+            let papeles: Vec<(IdFicha, Papel)> = e
+                .fichas
+                .iter()
+                .filter(|f| f.aliado && f.puede_actuar())
+                .filter_map(|f| Some((f.id, e.direccion(f.id)?.papel)))
+                .collect();
+            if plan_del_grupo(&e) != TipoPlan::PorElObjetivo || papeles.is_empty() {
+                break;
+            }
+            let van: Vec<IdFicha> = papeles
+                .iter()
+                .filter(|(_, p)| *p == Papel::AlObjetivo)
+                .map(|(f, _)| *f)
+                .collect();
+            assert!(van.len() <= 1, "{papeles:?}");
+            // Los demás no van: retienen o pelean.
+            assert!(
+                papeles.iter().all(|(_, p)| matches!(
+                    p,
+                    Papel::AlObjetivo | Papel::Retener { .. } | Papel::Pelea
+                )),
+                "{papeles:?}"
+            );
+            // El elegido no cambia en el camino si no lo detuvieron.
+            if let (Some(antes), Some(&ahora)) = (elegido, van.first())
+                && e.fichas
+                    .iter()
+                    .any(|f| f.id == antes && f.puede_actuar() && !e.trabado(antes))
+            {
+                assert_eq!(antes, ahora);
+            }
+            elegido = van.first().copied().or(elegido);
+        }
+        assert!(elegido.is_some(), "nadie fue por el objetivo");
     }
     #[test]
     fn escabullirse_sigue_emboscando_y_sin_paso_oculto_van_por_el_jefe() {
