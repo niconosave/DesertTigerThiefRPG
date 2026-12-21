@@ -17,7 +17,7 @@ los suyos. Al salir, nadie queda trabado por quién lleva a quién.
 - Diseño: [la carga y la formación](../../diseno/combate-carga-y-formacion.md) y
   [la evacuación](../../diseno/encuentros-evacuacion.md).
 - Viene de la prueba jugable del 2026-12-21 sobre el
-  [PLAN-2026-092](./2026-12-20-92-combate-sin-parches.md). Partidas en
+  [PLAN-2026-092](../completados/2026-12-20-92-combate-sin-parches.md). Partidas en
   `target/registros-combate`: `1797861604-1`, `1797861699-6`, `1797861858-8`,
   `1797861926-5`, `1797861977-7` y `1797861992-13`.
 
@@ -49,8 +49,8 @@ juzgan las decisiones de la IA, no el balance.
 
 Cada paso lleva su commit, su banco y su medición de rendimiento.
 
-0. [ ] **Cerrar el 092.** Banco, rendimiento y documentos. Sus resultados son la
-   base de este plan.
+0. [x] **Cerrar el 092.** Banco, rendimiento y documentos. Sus resultados son la
+   base de este plan. (2026-12-21)
 1. [ ] **El grupo junto.**
    1. [ ] El bono: al lado del atacado, hasta +2, contra cualquier ataque y
       también contra las heridas.
@@ -96,8 +96,9 @@ En las mismas 84 partidas (7 casos, 12 semillas, 200 pulsos):
   regla de combate para los dos bandos. Si bajan mucho, se revisa por qué antes
   de seguir.
 - **Rendimiento:** la media no sube más de un 10 % y el máximo no pasa de 25 ms
-  donde hoy no pasa.
-- **Pruebas:** ninguna falla nueva. Se agregan solo las críticas: el bono, que
+  donde hoy no pasa. Se compara con la versión del cierre del 092 (`cd65395`),
+  alternando corridas: entre dos iguales hay hasta un 7 % de diferencia.
+- **Pruebas:** ninguna falla nueva (hoy: núcleo 3, app 1, terminal 39). Se agregan solo las críticas: el bono, que
   nadie pegue en la carrera, que siempre termine y la copa.
 - Regrabar la referencia del banco necesita el visto bueno del usuario.
 

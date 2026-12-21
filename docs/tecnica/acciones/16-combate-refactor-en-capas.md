@@ -1336,6 +1336,27 @@ Sobre la capa 6, sin cambiar sus límites:
   mientras haya un enemigo a cuatro casillas; `lugares_alrededor` deja a cada
   uno la casilla que ya tenía.
 
+### 4.11 Ajustes del plan 092 (2026-12-21)
+
+Reemplazan parte de 4.10. No cambian los límites de la capa 6:
+
+- `reparto.rs`: `PeligroInmediato` reemplaza a `Exposicion`. Se arma una vez
+  por bando y pulso, a pedido, en `Mapas::inmediato`. Las rutas suman
+  `PESO_EXPOSICION` por cada rival de más; no quedan vetos al primer paso.
+  `acepta_exponerse` decide si hay ese costo.
+- `reparto.rs`: `Direccion::destinos` guarda la casilla elegida en el pulso
+  anterior. A igual preferencia, `ir` la sostiene mientras siga en el conjunto.
+  Una casilla donde alguien se queda no la elige nadie más
+  (`Clase::toma_lugar`).
+- `planes/sigilo.rs`: `Papel::Apostado` y `Papel::Acecho` llevan el centro o el
+  blanco, no la casilla. `lugar_para_cargar` no guarda memoria; se retiran las
+  de 4.10.
+- `Encuentro::busqueda` arma los equipos y sus zonas una vez por pulso. Se
+  retira `CERCA_DEL_LIDER`.
+- Un aliado con el encargo `EnEspera` no cuenta como «sin ruta».
+- `maniobras/perseguir.rs`: `la_fuga_se_aleja` decide si se propone y si
+  termina, con `Direccion::previas`. `COMBUSTIBLE_PERSECUCION` no la agota.
+
 ## 7. Errores y validaciones
 
 - **Fuera de límites.** `Dimensiones::casilla` devuelve `None` y ninguna

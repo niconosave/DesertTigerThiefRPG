@@ -176,3 +176,9 @@ huellas idénticas en todas las etapas:
 - [PLAN-2026-089](./2026-12-16-89-combate-en-capas-etapa-5.md): banco de
   capacidad, la puerta, las esperas, Moverse, la memoria de vigilancia y la
   amenaza entre grupos; pendientes para la etapa 6.
+- [PLAN-2026-090](./2026-12-17-90-combate-en-capas-etapa-6.md): la dirección de
+  la IA (plan, maniobra, encargos y reparto del bando).
+- [PLAN-2026-091](./2026-12-20-91-combate-errores-prueba-jugable.md): los siete
+  errores de la prueba jugable de la etapa 6.
+- [PLAN-2026-092](./2026-12-20-92-combate-sin-parches.md): tres de esos arreglos
+  rehechos sin parches, y la persecución que se reiniciaba.

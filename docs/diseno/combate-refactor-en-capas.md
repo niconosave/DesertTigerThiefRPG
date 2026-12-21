@@ -589,3 +589,25 @@ prueba `errores_prueba_jugable`:
 Lo que no se resolvió: las cargas que quedan solas cuando el grupo ya venía
 partido por el terreno (una pared, una puerta tapada por la gente de la
 calle), y algunas trabas al salir.
+
+## 19. Rehacer sin parches (plan 092, 2026-12-21)
+
+Tres arreglos del 091 corregían una mala decisión después de tomarla. Se
+rehicieron para que la decisión salga bien desde el principio:
+
+- **El peligro va dentro del camino.** Una casilla donde alcanzan varios
+  rivales cuesta más, y las rutas la evitan solas. Antes se elegía un camino y
+  después se vetaba el primer paso.
+- **El lugar para cargar se ata al blanco.** El plan dice alrededor de quién
+  arrimarse y el reparto da las casillas. Cada uno sostiene la que eligió, sin
+  memorias aparte.
+- **La búsqueda se hace en equipos.** En silencio, tantos equipos de dos o más
+  como se pueda; yendo abiertamente, uno solo. Reemplaza a la distancia fija al
+  líder.
+- **Perseguir dura mientras se gana terreno.** Antes se agotaba por un número
+  fijo y volvía a empezar.
+
+La prueba jugable del 2026-12-21 mostró lo que sigue sin resolverse: el lugar
+para cargar no mira si el grupo queda junto, los que cargan llegan de a uno y la
+salida se puede trabar. Se atiende en el
+[plan 093](../planes/pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md).

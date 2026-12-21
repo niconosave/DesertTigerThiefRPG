@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-092 |
-| Estado | En curso (aprobado el 2026-12-20) |
+| Estado | Completado (2026-12-21) |
 | Creado | 2026-12-20 |
-| Actualizado | 2026-12-20 |
+| Actualizado | 2026-12-21 |
 
 ## Resultado buscado
 
@@ -16,7 +16,7 @@ Rendimiento y éxitos se miden antes y después, con los mismos comandos.
 
 ## Referencias
 
-- Plan anterior: [PLAN-2026-091](../completados/2026-12-20-91-combate-errores-prueba-jugable.md),
+- Plan anterior: [PLAN-2026-091](./2026-12-20-91-combate-errores-prueba-jugable.md),
   pasos 2, 4 y 6 (lo que se rehace).
 - Diseño: [combate en capas](../../diseno/combate-refactor-en-capas.md),
   secciones 17 (la dirección) y 18 (el plan 091).
@@ -562,8 +562,8 @@ Basta con mirar si se gana terreno.
 3. [x] C: los equipos y las zonas de búsqueda del plan; borrar la correa.
    (2026-12-21, ver «Paso 3»; aceptado por el usuario, banco regrabado.)
 4. [x] D: perseguir mientras se gana terreno. (2026-12-21, ver «Paso 4».)
-5. [ ] Cierre: banco, rendimiento, documentos (diseño sección 19, contrato
-   4.11) y prueba jugable del usuario.
+5. [x] Cierre: banco, rendimiento, documentos (diseño sección 19, contrato
+   4.11) y prueba jugable del usuario. (2026-12-21, ver «Resultado».)
 
 Cada paso lleva su commit, su banco y su medición de rendimiento, comparados
 con la base del paso 0. B va antes que C porque C usa su compromiso.
@@ -593,4 +593,27 @@ con la base del paso 0. B va antes que C porque C usa su compromiso.
 
 ## Resultado de la implementación
 
-> Completar antes de mover a `completados/`.
+- **Fecha de finalización:** 2026-12-21.
+- **Resultado:** los cuatro cambios están hechos y se borraron los vetos y las
+  memorias que reemplazan.
+- **Banco** (20 semillas por escenario): 58 éxitos sobre 160 partidas, contra 46
+  en la base. Capturas, 19. Bloqueos, 2, los mismos de la referencia.
+- **Rendimiento,** con la base y la versión final alternadas, dos corridas de
+  cada una:
+  - la suma de las medias sube un 7 %, dentro de la tolerancia. Más de un tercio
+    es la costa, donde la partida dura el doble;
+  - por escenario, varios suben más de un 10 %. Los que más, después de la
+    costa: la ribera (de 3,0 a 4,0 ms) y las calles ordenadas sin agua (de 5,3 a
+    6,3). Cambia el largo de las partidas, así que no son la misma partida;
+  - **el máximo no cumple los 25 ms, y la base tampoco:** entre 28 y 32 ms la
+    base, entre 29 y 43 la final. Queda para el plan de rendimiento de fondo.
+- **Pruebas:** en el núcleo, 3 fallas y en la app, 1: las de antes. En la
+  terminal fallan 39 y son las mismas en la base. Los pasos anteriores no las
+  mencionaban. No se investigaron.
+- **Prueba jugable del usuario** (2026-12-21): mostró que el grupo se separa al
+  cargar, que llegan de a uno, que puede quedar trabado en la salida y que «Por
+  el objetivo» no pelea como grupo.
+- **Trabajo posterior:**
+  [PLAN-2026-093](../pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md)
+  para lo que mostró la prueba jugable. Siguen anotados aparte el rendimiento de
+  fondo, mandar a uno a colarse y la retirada en bloque.

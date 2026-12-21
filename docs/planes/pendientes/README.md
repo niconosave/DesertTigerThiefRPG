@@ -9,8 +9,8 @@ referencias precisas a la documentación técnica que define el trabajo.
 [PLAN-2026-093](./2026-12-21-93-combate-carga-formacion-y-evacuacion.md) propone
 que la carga sea un solo choque, que el grupo pelee cerca de los suyos y que la
 evacuación no se trabe. Sale de la prueba jugable del
-[PLAN-2026-092](./2026-12-20-92-combate-sin-parches.md), al que solo le falta el
-cierre. Sin código: espera el visto bueno.
+[PLAN-2026-092](../completados/2026-12-20-92-combate-sin-parches.md), ya cerrado. Sin
+código: espera el visto bueno.
 
 ## Generación de escenarios por tipo
 
@@ -196,10 +196,6 @@ revisión de jugabilidad.
 
 ## Combate en capas
 
-Las etapas 0 a 5 del refactor del combate están en
-[completados](../completados/README.md#combate-en-capas).
-[PLAN-2026-090](./2026-12-17-90-combate-en-capas-etapa-6.md) propone la etapa
-6: una dirección de la IA nueva que reemplaza a la actual, con la
-coordinación del grupo a cargo del plan (plan → maniobra → encargos → reparto
-del bando). Propone también pasar la limpieza a una etapa 7 aparte. Pendiente
-de visto bueno.
+El refactor del combate (etapas 0 a 6 y los planes 091 y 092) está en
+[completados](../completados/README.md#combate-en-capas). Sigue con el
+[PLAN-2026-093](./2026-12-21-93-combate-carga-formacion-y-evacuacion.md).

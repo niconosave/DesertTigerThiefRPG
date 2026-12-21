@@ -358,7 +358,7 @@ Cada paso con su commit, banco y rendimiento.
 Terminado el 2026-12-20. La prueba jugable del usuario (rescate de Tamin en
 el campamento y el palacio, atacar a Kazir) no mostró errores graves. La
 referencia del banco se regrabó con este estado (paso 0 del
-[PLAN-2026-092](../pendientes/2026-12-20-92-combate-sin-parches.md)). Frente a la de la
+[PLAN-2026-092](./2026-12-20-92-combate-sin-parches.md)). Frente a la de la
 6.7, bajaron los éxitos en las calles ordenadas (14 a 9), el campamento (11 a
 7), el fuerte (5 a 2) y la aduana del Gran puerto (3 a 0). El usuario lo
 acepta por ahora, porque la diferencia no es grande, y lo vuelve a mirar
