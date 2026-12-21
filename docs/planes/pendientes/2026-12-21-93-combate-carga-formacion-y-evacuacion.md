@@ -84,7 +84,9 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
    2. [ ] Va uno: el de menos riesgo, con un ataque como mucho. No se cambia en el
       camino.
    3. [ ] Los demás se pegan a los enemigos sueltos.
-   4. [ ] Medir cuántos llegan y cuántos caen en el camino.
+   4. [ ] Vale también para matar: la orden «Por el jefe» desaparece. La maniobra
+      que el grupo decide solo queda y se llama «¡A la cabeza!».
+   5. [ ] Medir cuántos llegan y cuántos caen en el camino.
 5. [ ] **La evacuación.**
    1. [ ] Reproducir la traba de la copa en una prueba.
    2. [ ] Un solo reparto de manos, el tesoro que se suelta y la salida libre.

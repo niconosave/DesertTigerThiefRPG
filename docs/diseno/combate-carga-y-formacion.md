@@ -406,7 +406,14 @@ detrás del que va recibe un ataque de oportunidad, y si acierta queda detenido.
 
 - **Los que retienen no esperan ni corren** como en una carga. Van y se pegan.
 - **El personaje del jugador** puede ser el elegido, como cualquiera.
-- **Si el objetivo es una persona a matar**, al llegar la golpean a ella primero.
+- **Sirve igual para matar, robar o rescatar.** Si el objetivo es una persona a
+  matar, al llegar la golpean a ella primero. Hoy, en esas misiones, la opción le
+  ordena a Asaltar ir «Por el jefe»; esa orden desaparece.
+- **«¡A la cabeza!» es otra cosa.** Es la maniobra que un grupo decide solo en
+  medio de un asalto: los que están libres van por el líder rival cuando queda
+  expuesto o cuando están desesperados. Es la actual «Por el jefe» con otro
+  nombre en pantalla, para no confundirla con el plan. También la usan los
+  guardias.
 - **Si todavía no saben dónde está**, el elegido busca por dónde seguir con el
   mismo criterio.
 - **Con el objetivo en mano**, el grupo entero pasa al plan Salir.
