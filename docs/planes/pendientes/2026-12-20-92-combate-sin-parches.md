@@ -482,6 +482,22 @@ escolta que sigue al rescatado pasa de 3 rivales a 2.
   - El usuario no quiere cambiarlo ahora.
   - Idea suya: cuando los dos bandos esperan, ofrecer retirarse despacio, en
     bloque, por un camino donde el grupo quede bien defendido.
+- **Mandar a uno a colarse** (propuesta del usuario, 2026-12-21; plan
+  propio después del 092, con documento antes del código).
+  - Cuándo: el grupo en sigilo llega a un lugar donde no lo ven, pero si
+    avanza corre riesgo de que lo descubran.
+  - El plan le ofrece al jugador tres opciones:
+    - ir todos juntos;
+    - mandar a uno a colarse mientras los demás esperan escondidos, listos
+      para ir corriendo a ayudarlo si lo descubren;
+    - retirarse.
+  - Por qué: tres que se infiltran juntos encuentran menos huecos, pero
+    separarse por decisión de la IA deja a cada uno indefenso. Que lo
+    decida el jugador evita ese riesgo.
+  - El paso 3 se aceptó así (un equipo junto; con cuatro en silencio, dos
+    de dos para buscar más rápido). La baja del palacio del barrio viejo
+    son partidas que llegan al tope de 200 pulsos esperando, no capturas.
+    Referencia del banco regrabada con el visto bueno del usuario.
 - **Rendimiento de fondo, en un plan aparte:**
   - los mapas de rutas se rehacen todos los pulsos, porque su clave incluye
     la posición de todas las fichas (`espacio.rs:15`);
@@ -508,8 +524,7 @@ escolta que sigue al rescatado pasa de 3 rivales a 2.
    atado al blanco y repartido por el reparto; borrar las memorias del
    sigilo. (2026-12-21, ver «Paso 2».)
 3. [x] C: los equipos y las zonas de búsqueda del plan; borrar la correa.
-   (2026-12-21, ver «Paso 3»; el palacio del barrio viejo queda para
-   decidir con el usuario.)
+   (2026-12-21, ver «Paso 3»; aceptado por el usuario, banco regrabado.)
 4. [ ] D: perseguir mientras se gana terreno.
 5. [ ] Cierre: banco, rendimiento, documentos (diseño sección 19, contrato
    4.11) y prueba jugable del usuario.
