@@ -293,6 +293,122 @@ impl Encuentro {
             .min_by_key(|&(coste, id, p)| (coste, id, p))
             .map(|(_, _, p)| p)
     }
+    /// La búsqueda que arma el plan: a cada explorador, las casillas de
+    /// frontera por donde su equipo entra a la zona que le toca. Una zona es
+    /// un espacio sin descubrir al que lleva la frontera; sus entradas, las
+    /// conexiones que llevan a él, cada una con sus casillas libres.
+    ///
+    /// - **Equipos.** Nadie busca solo salvo que sea el único. En silencio
+    ///   (infiltrarse, emboscar), tantos equipos de dos o más como se pueda:
+    ///   cubren más terreno antes de que los vean. Yendo abiertamente, uno.
+    ///   Cada equipo se forma con los más cercanos entre sí.
+    /// - **Zonas.** Cada equipo, en orden, sigue con la zona adonde ya iba
+    ///   alguno de los suyos (el destino del pulso anterior), si todavía
+    ///   llega a ella, o toma la más
+    ///   cercana que nadie tiene; si no queda ninguna libre, comparte la más
+    ///   cercana.
+    /// - **Entradas.** Preferidas por cercanía al equipo (la del más
+    ///   cercano de los suyos), que así entra junto.
+    pub(in crate::encuentros) fn busqueda(&self) -> BTreeMap<IdFicha, BTreeMap<Posicion, u32>> {
+        let _perfil = crate::perfil::medir("busqueda");
+        let mut zonas: BTreeMap<IdEspacio, BTreeMap<IdConexion, Vec<Posicion>>> = BTreeMap::new();
+        // Una casilla con alguien encima no se puede pisar: la zona cuenta
+        // con las demás.
+        let ocupada = |p: Posicion| {
+            self.fichas
+                .iter()
+                .any(|o| o.puede_actuar() && o.posicion == p)
+        };
+        for (c, p) in self.frontera() {
+            if !ocupada(p)
+                && let Some(e) = self.espacio_en(p)
+            {
+                zonas.entry(e).or_default().entry(c).or_default().push(p);
+            }
+        }
+        let mut por_plan: BTreeMap<IdPlan, Vec<usize>> = BTreeMap::new();
+        for (i, f) in self.fichas.iter().enumerate() {
+            if !f.aliado || !f.puede_actuar() {
+                continue;
+            }
+            // Busca quien explora, y quien combate sin nadie a la vista.
+            let busca = match self.papel_de(i) {
+                Some((plan, Papel::Explorador)) => Some(plan),
+                Some((plan, Papel::Combatiente)) if self.blanco_de_combate(i).is_none() => {
+                    Some(plan)
+                }
+                _ => None,
+            };
+            if let Some(plan) = busca {
+                por_plan.entry(plan).or_default().push(i);
+            }
+        }
+        let mut resultado = BTreeMap::new();
+        if zonas.is_empty() {
+            return resultado;
+        }
+        let mut tomadas: BTreeSet<IdEspacio> = BTreeSet::new();
+        for (plan, mut libres) in por_plan {
+            let silencio = self.direccion.planes.iter().any(|p| {
+                p.id == plan && matches!(p.tipo, TipoPlan::Infiltrarse | TipoPlan::Emboscar)
+            });
+            let mut equipos_por_armar = if silencio {
+                (libres.len() / 2).max(1)
+            } else {
+                1
+            };
+            while let Some(&primero) = libres.first() {
+                let tam = libres.len().div_ceil(equipos_por_armar);
+                equipos_por_armar = equipos_por_armar.saturating_sub(1).max(1);
+                let origen = self.fichas[primero].posicion;
+                libres.sort_by_key(|&j| (distancia(self.fichas[j].posicion, origen), j));
+                let equipo: Vec<usize> = libres.drain(..tam).collect();
+                // Lo que tarda el equipo en llegar: lo que tarda el más
+                // cercano de los suyos.
+                let rutas: Vec<_> = equipo.iter().map(|&j| self.mapa_rutas(j)).collect();
+                let llegada =
+                    |p: &Posicion| rutas.iter().filter_map(|r| r.get(p).map(|r| r.0)).min();
+                let cercania = |casillas: &[Posicion]| casillas.iter().filter_map(llegada).min();
+                let cercania_zona = |entradas: &BTreeMap<IdConexion, Vec<Posicion>>| {
+                    entradas.values().filter_map(|c| cercania(c)).min()
+                };
+                let previas: Vec<Posicion> = equipo
+                    .iter()
+                    .filter_map(|&j| self.direccion.destinos.get(&self.fichas[j].id).copied())
+                    .collect();
+                let previa = previas.iter().find_map(|d| {
+                    let e = self.espacio_en(*d)?;
+                    (!tomadas.contains(&e) && cercania_zona(zonas.get(&e)?).is_some()).then_some(e)
+                });
+                let mas_cercana = |libre: bool| {
+                    zonas
+                        .iter()
+                        .filter(|(e, _)| !libre || !tomadas.contains(*e))
+                        .filter_map(|(e, c)| Some((cercania_zona(c)?, *e)))
+                        .min()
+                        .map(|(_, e)| e)
+                };
+                let Some(zona) = previa
+                    .or_else(|| mas_cercana(true))
+                    .or_else(|| mas_cercana(false))
+                else {
+                    continue;
+                };
+                tomadas.insert(zona);
+                // Las entradas, preferidas por cercanía al equipo: todos
+                // van a la misma y, si está tomada, a la siguiente.
+                let casillas: BTreeMap<Posicion, u32> = zonas[&zona]
+                    .values()
+                    .flatten()
+                    .filter_map(|p| Some((*p, llegada(p)?)))
+                    .collect();
+                for j in equipo {
+                    resultado.insert(self.fichas[j].id, casillas.clone());
+                }
+            }
+        }
+        resultado
+    }
     /// Las casillas por donde se entra a lo que falta explorar: por cada
     /// conexión entre un espacio descubierto y otro que no, las del espacio
     /// nuevo con suelo en su recorrido o vecinas a él. En una escalera, el

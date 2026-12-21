@@ -84,6 +84,14 @@ impl Encuentro {
                 if !matches!(intento, Intento::Esperar) || (f.aliado && esperando) {
                     return None;
                 }
+                // Quien espera porque su destino está tapado por ahora tiene
+                // adónde ir: no está bloqueado (si se alarga, el pulso lo
+                // cuenta como sin progreso).
+                if self.direccion.reparto.get(&f.id)
+                    == Some(&direccion::reparto::EstadoEncargo::EnEspera)
+                {
+                    return None;
+                }
                 if !f.puede_actuar() {
                     return Some(MotivoBloqueo::ParticipanteNoDisponible);
                 }

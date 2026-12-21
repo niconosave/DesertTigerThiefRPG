@@ -403,6 +403,75 @@ escolta que sigue al rescatado pasa de 3 rivales a 2.
 - **Pruebas:** quedan solo las tres fallas de antes del 092 en el núcleo y
   la de la app.
 
+## Paso 3: la búsqueda en equipos (2026-12-21)
+
+**Qué se hizo.**
+
+- **La búsqueda la arma el plan** (`Encuentro::busqueda`, una vez por
+  pulso en `Mapas`). Buscan los exploradores y los combatientes sin nadie a
+  la vista.
+  - **Equipos.** En silencio, tantos equipos de dos o más como se pueda (con
+    tres, uno; con cuatro, dos); yendo abiertamente, uno. Cada equipo junta a
+    los más cercanos entre sí.
+  - **Zonas.** Una zona es un espacio sin descubrir al que lleva la
+    frontera, con sus casillas libres. Cada equipo sigue con la zona adonde
+    iba alguno de los suyos, si todavía llega, o toma la más cercana que
+    nadie tiene. No hay memoria propia: el destino del pulso anterior es el
+    compromiso del paso B.
+  - **Entradas.** El equipo recibe todas las entradas de la zona, preferidas
+    por lo que tarda en llegar el más cercano de los suyos: todos van a la
+    misma y, si está tomada, a la siguiente.
+- **El reparto solo reparte** (`encargo_explorar`): un `Ir` con esas
+  casillas.
+- **Quien espera no está bloqueado.** Un aliado que espera porque su
+  destino está tapado por ahora (encargo `EnEspera`) no cuenta como «sin
+  ruta». Antes, cualquier espera contaba, y un equipo que espera junto
+  bloqueaba el plan en un pulso. Si la espera se alarga, el pulso igual la
+  cuenta como sin progreso.
+- **Se borró:** `CERCA_DEL_LIDER`, el líder implícito y la excepción por
+  tipo de plan.
+- **Detector 7:** ahora cuenta, también en sigilo, a quien busca sin un
+  compañero a 8 casillas o menos.
+
+**Desvíos y tropiezos.**
+
+- Una primera versión mandaba al equipo por una sola entrada. El grupo ya no
+  se partía, pero cubría menos terreno: en las calles ordenadas tardaba 109
+  pulsos en llegar al objetivo, contra 66. Se cambió a todas las entradas,
+  preferidas por cercanía al equipo.
+- Medir la cercanía solo desde el primero del equipo fallaba cuando quedaba
+  encerrado entre sus compañeros: el equipo se quedaba sin zona y el plan se
+  bloqueaba (2 semillas del palacio ordenado).
+- Faltaba descartar las casillas con alguien encima, y conservar la zona
+  anterior solo si todavía se llega a ella: daba 4 bloqueos en las calles.
+- No se agregaron las casillas junto a los compañeros (punto 3 del
+  diseño): con un solo orden de entradas para todo el equipo no hizo falta.
+
+**Resultados**, contra el paso 2:
+
+- **Reproducción** (5 semillas): grupo partido buscando, de 10 a 2 (con el
+  detector nuevo, que también cuenta en sigilo); expuestos solos, de 12 a
+  11. Sin bloqueos. Los puestos que cambian (5) son un grupo que sigue a
+  Kazir mientras se aparta de su puesto: el lugar sigue al blanco.
+- **Banco:** los éxitos suben de 46 a 56 (calles ordenadas 10 a 16, aduana
+  1 a 3, palacio ordenado 1 a 3). Sin bloqueos nuevos. **Queda fuera de la
+  tolerancia:**
+  - El palacio del barrio viejo (rescate en silencio, tres) baja de 12 a
+    8 éxitos y tarda más (122 a 145 pulsos), con más esperas. Es el riesgo
+    anunciado: con tres hay un solo equipo, que encuentra menos huecos para
+    pasar oculto que tres por separado.
+  - En las calles ordenadas se tarda más en llegar (66 a 86 pulsos), pero
+    hay muchos más éxitos.
+  - En la aduana, más pulsos sin progreso.
+
+  La referencia no se regrabó: hace falta el visto bueno del usuario.
+- **Rendimiento:** +10 % en la suma de las medias, medido en los dos
+  órdenes. Casi todo es que las partidas se juegan distinto (en la costa
+  la partida dura el doble). El cómputo no aumenta: en el palacio ordenado
+  se arman los mismos 313 mapas de rutas, que ahora se piden primero dentro
+  de la búsqueda, y el reparto entero sube un 2 %.
+- **Pruebas:** las mismas fallas de antes del 092.
+
 ## Anotado para después (no entra en este plan)
 
 - **«Esperar» y la retirada en bloque.**
@@ -438,7 +507,9 @@ escolta que sigue al rescatado pasa de 3 rivales a 2.
 2. [x] B: el compromiso del reparto para los `Ir`; el lugar para arrimarse
    atado al blanco y repartido por el reparto; borrar las memorias del
    sigilo. (2026-12-21, ver «Paso 2».)
-3. [ ] C: los equipos y las zonas de búsqueda del plan; borrar la correa.
+3. [x] C: los equipos y las zonas de búsqueda del plan; borrar la correa.
+   (2026-12-21, ver «Paso 3»; el palacio del barrio viejo queda para
+   decidir con el usuario.)
 4. [ ] D: perseguir mientras se gana terreno.
 5. [ ] Cierre: banco, rendimiento, documentos (diseño sección 19, contrato
    4.11) y prueba jugable del usuario.

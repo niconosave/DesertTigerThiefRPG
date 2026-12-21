@@ -2646,8 +2646,7 @@ mod pruebas {
     #[ignore]
     fn errores_prueba_jugable() {
         use desert_tiger_core::encuentros::{
-            DesenlaceComportamiento, Opcion, Papel, Posicion, Situacion, Suceso,
-            TipoComportamiento, TipoPlan,
+            DesenlaceComportamiento, Opcion, Papel, Posicion, Situacion, Suceso, TipoComportamiento,
         };
         use std::collections::BTreeMap;
         type Respuestas = &'static [(Situacion, Opcion)];
@@ -2924,30 +2923,31 @@ mod pruebas {
                             }
                         }
                     }
-                    // 7: fuera del sigilo, exploradores a más de 8 casillas
-                    // entre sí, 10 pulsos (en silencio se reparten a propósito).
+                    // 7: con dos o más buscando, alguno sin compañero a 8
+                    // casillas o menos, 10 pulsos (nadie busca solo).
                     let exploran: Vec<_> = grupo
                         .iter()
                         .filter(|f| {
-                            motor.plan_activo(true).is_some_and(|p| {
-                                !matches!(p.tipo, TipoPlan::Infiltrarse | TipoPlan::Emboscar)
-                            }) && motor
+                            motor
                                 .direccion(f.id)
                                 .is_some_and(|d| d.papel == Papel::Explorador)
                         })
                         .collect();
-                    let lejos = exploran.iter().any(|a| {
-                        exploran.iter().any(|b| {
-                            // Una escalera cambia de piso de a un nivel: en
-                            // ella, en fila, no están separados.
-                            a.posicion.z.abs_diff(b.posicion.z) > 3
-                                || a.posicion
-                                    .x
-                                    .abs_diff(b.posicion.x)
-                                    .max(a.posicion.y.abs_diff(b.posicion.y))
-                                    > 8
-                        })
-                    });
+                    let lejos = exploran.len() > 1
+                        && exploran.iter().any(|a| {
+                            !exploran.iter().any(|b| {
+                                b.id != a.id
+                                    // Una escalera cambia de piso de a un
+                                    // nivel: en ella, en fila, no están
+                                    // separados.
+                                    && a.posicion.z.abs_diff(b.posicion.z) <= 3
+                                    && a.posicion
+                                        .x
+                                        .abs_diff(b.posicion.x)
+                                        .max(a.posicion.y.abs_diff(b.posicion.y))
+                                        <= 8
+                            })
+                        });
                     quietos = if motor.pulsos_sin_progreso() > 0 {
                         quietos + 1
                     } else {

@@ -214,9 +214,6 @@ impl Reservas {
 /// Preferencia de las casillas de respaldo: después de todas las primeras.
 const RESPALDO: u32 = 1 << 16;
 
-/// Hasta dónde del líder buscan los demás al explorar.
-const CERCA_DEL_LIDER: u16 = 8;
-
 /// Lo que cuesta en un camino, por cada rival de más, pararse donde lo
 /// alcanzan varios (como un repliegue bajo amenaza).
 const PESO_EXPOSICION: u32 = RIESGO_REPLIEGUE;
@@ -993,11 +990,16 @@ impl Encuentro {
                 (intento, EstadoEncargo::Asignado)
             }
             None => {
-                reparto.destinos.remove(&f.id);
+                // Quien espera porque por ahora no puede avanzar sigue
+                // comprometido con su destino; lo pierde si ya no hay ruta.
                 reparto.tomados.remove(&f.id);
                 let estado = if alguna {
+                    if let Some(d) = previa {
+                        reparto.destinos.insert(f.id, d);
+                    }
                     EstadoEncargo::EnEspera
                 } else {
+                    reparto.destinos.remove(&f.id);
                     EstadoEncargo::SinRuta
                 };
                 (respaldo, estado)
@@ -1254,7 +1256,7 @@ impl Encuentro {
             }
             // Sin rivales a la vista, quien explora sigue explorando; si no
             // queda nada por explorar, va por el objetivo o combate.
-            Papel::Explorador => self.encargo_explorar(i).unwrap_or_else(|| {
+            Papel::Explorador => self.encargo_explorar(i, mapas).unwrap_or_else(|| {
                 let rescate = self.plan_vigente(f).is_some_and(|p| {
                     matches!(
                         p.proposito,
@@ -1350,53 +1352,22 @@ impl Encuentro {
             .collect()
     }
 
-    /// Explorar: a la frontera que ya tenía elegida (o la más cercana) y,
-    /// si está tomada, a otra. Fuera del sigilo, sin alejarse del líder:
-    /// los demás solo eligen fronteras a menos de `CERCA_DEL_LIDER` de él (y
-    /// si no hay ninguna, la del líder); cada uno por su lado, el grupo se
-    /// partía. `None` si no queda nada por explorar.
-    fn encargo_explorar(&self, i: usize) -> Option<Encargo> {
+    /// Explorar: a las casillas de frontera de la zona de su equipo (ver
+    /// `Encuentro::busqueda`). Quien ya iba a una la sostiene (el
+    /// compromiso del reparto). `None` si no queda nada por explorar.
+    fn encargo_explorar(&self, i: usize, mapas: &Mapas) -> Option<Encargo> {
         let f = &self.fichas[i];
         if self.objetivo_conocido() || !f.aliado {
             return None;
         }
-        let lider = self
-            .fichas
+        let casillas: BTreeMap<Posicion, u32> = mapas
+            .busqueda()
+            .get(&f.id)?
             .iter()
-            .enumerate()
-            .find(|(j, o)| {
-                o.aliado
-                    && o.puede_actuar()
-                    && matches!(self.papel_de(*j), Some((_, Papel::Explorador)))
-            })
-            .map_or(i, |(j, _)| j);
-        let centro = self.fichas[lider].posicion;
-        // En silencio (infiltrarse, emboscar), repartirse cubre más terreno
-        // antes de que los vean; yendo abiertamente, el que se aparta queda
-        // solo.
-        let juntos = self
-            .plan_vigente(f)
-            .is_some_and(|p| !matches!(p.tipo, TipoPlan::Infiltrarse | TipoPlan::Emboscar));
-        let cerca = |p: Posicion| {
-            !juntos
-                || lider == i
-                || (p.z.abs_diff(centro.z) <= 3
-                    && p.x.abs_diff(centro.x).max(p.y.abs_diff(centro.y)) <= CERCA_DEL_LIDER)
-        };
-        let mut casillas: BTreeMap<Posicion, u32> = self
-            .frontera()
-            .into_iter()
-            .filter(|&(_, p)| p != f.posicion && cerca(p))
-            .map(|(_, p)| (p, 1))
+            .filter(|&(&p, _)| p != f.posicion)
+            .map(|(&p, &c)| (p, c))
             .collect();
-        // Si el líder no tiene adónde ir, cada uno sigue con la suya.
-        let propia = self.frontera_exploracion(i);
-        let elegida = propia
-            .filter(|p| cerca(*p))
-            .or_else(|| self.frontera_exploracion(lider))
-            .or(propia)?;
-        casillas.insert(elegida, 0);
-        Some(Encargo::Ir {
+        (!casillas.is_empty()).then_some(Encargo::Ir {
             clase: Clase::Buscar,
             casillas,
             respaldo: Intento::Esperar,
@@ -1435,7 +1406,7 @@ impl Encuentro {
         let f = &self.fichas[i];
         let Some(j) = self.blanco_de_combate(i) else {
             return self
-                .encargo_explorar(i)
+                .encargo_explorar(i, mapas)
                 .unwrap_or(Encargo::Accion(Intento::Esperar));
         };
         let blanco = self.fichas[j].posicion;

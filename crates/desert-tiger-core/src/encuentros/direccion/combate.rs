@@ -137,6 +137,8 @@ pub(in crate::encuentros) struct Mapas<'a> {
     rival: OnceCell<MapaPeligro<'a>>,
     /// El peligro inmediato de cada bando, sacado de su mapa.
     inmediato: [OnceCell<PeligroInmediato>; 2],
+    /// La búsqueda del plan (ver `Encuentro::busqueda`).
+    busqueda: OnceCell<BTreeMap<IdFicha, BTreeMap<Posicion, u32>>>,
 }
 impl<'a> Mapas<'a> {
     pub(in crate::encuentros) fn nuevo(enc: &'a Encuentro) -> Self {
@@ -145,6 +147,7 @@ impl<'a> Mapas<'a> {
             aliado: OnceCell::new(),
             rival: OnceCell::new(),
             inmediato: Default::default(),
+            busqueda: OnceCell::new(),
         }
     }
     pub(in crate::encuentros) fn de(&self, aliado: bool) -> &MapaPeligro<'a> {
@@ -156,6 +159,11 @@ impl<'a> Mapas<'a> {
     pub(in crate::encuentros) fn inmediato(&self, aliado: bool) -> &PeligroInmediato {
         self.inmediato[usize::from(aliado)]
             .get_or_init(|| PeligroInmediato::calcular(self.enc, aliado))
+    }
+    /// Las casillas de la zona que le toca buscar a cada explorador: se
+    /// arma una vez por pulso.
+    pub(in crate::encuentros) fn busqueda(&self) -> &BTreeMap<IdFicha, BTreeMap<Posicion, u32>> {
+        self.busqueda.get_or_init(|| self.enc.busqueda())
     }
 }
 
