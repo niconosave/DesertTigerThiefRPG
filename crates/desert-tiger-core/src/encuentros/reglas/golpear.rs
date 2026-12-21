@@ -64,28 +64,21 @@ impl Encuentro {
         for ((i, j), reaccion) in golpes {
             let dado = (sortear(azar, 20)? + 1) as i16;
             let penalidad = if antes[i].golpes > 0 { 2 } else { 0 };
-            // Perfil táctico: cada compañero del blanco que también toca al
-            // atacante le estorba la maniobra. Hace más difícil acertar, no herir.
             // Nadie se defiende de quien no ubicó: el golpe lo toma
-            // desprevenido, sin defensa ni compañeros que estorben. Un
-            // guardia que no se enteró no ubicó a nadie.
+            // desprevenido, sin defensa propia. Un guardia que no se enteró
+            // no ubicó a nadie. Los compañeros de al lado que sí ubicaron al
+            // atacante lo cubren igual, contra el acierto y contra la herida.
             let desprevenido = !self.ubicado(antes[j].id, antes[i].id);
             let defensa = if desprevenido { 0 } else { antes[j].defensa };
-            let apoyo = if !desprevenido {
-                self.apoyo_en_defensa(antes, j, i)
-            } else {
-                0
-            };
-            let acierto = antes[j].golpes == 2
-                || dado == 20
-                || (dado != 1 && dado + antes[i].ataque - penalidad >= 10 + defensa + apoyo);
+            let companeros = self.bono_por_companeros(antes, j, i);
+            let margen = dado + antes[i].ataque - penalidad - (10 + defensa + companeros);
+            let acierto = antes[j].golpes == 2 || dado == 20 || (dado != 1 && margen >= 0);
             self.sucesos.push(Suceso::Golpe {
                 atacante: antes[i].id,
                 blanco: antes[j].id,
                 acierto,
                 reaccion,
             });
-            let margen = dado + antes[i].ataque - penalidad - (10 + defensa);
             let herida = (dado == 20 || margen >= 5 || antes[j].golpes == 2)
                 && !self.invulnerable(&antes[j]);
             let resultado = match (acierto, reaccion, herida) {
@@ -101,7 +94,7 @@ impl Encuentro {
                 blanco: antes[j].id,
                 dado,
                 margen,
-                apoyo,
+                companeros,
                 reaccion,
                 desprevenido,
                 resultado,

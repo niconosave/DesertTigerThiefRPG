@@ -358,7 +358,7 @@ pub(super) fn pulso(
                 blanco,
                 dado,
                 margen,
-                apoyo,
+                companeros,
                 reaccion,
                 desprevenido,
                 resultado,
@@ -370,8 +370,8 @@ pub(super) fn pulso(
                     e(*blanco),
                     if *reaccion { " (reacción)" } else { "" },
                     if *desprevenido { " (desprevenido)" } else { "" },
-                    if *apoyo > 0 {
-                        format!(", apoyo del blanco +{apoyo}")
+                    if *companeros > 0 {
+                        format!(", con compañeros al lado +{companeros}")
                     } else {
                         String::new()
                     }

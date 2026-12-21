@@ -49,10 +49,10 @@ fn valor_choque(adelanto: u8) -> i64 {
 const PESO_REPLICA: i64 = 2;
 /// Aciertos sobre 20 de un ataque parejo (dado + 0 ≥ 10 + 0).
 const ACIERTO_BASE: u32 = 11;
-/// Chance relativa de acertar (en vigésimos) contra un blanco con `apoyo`
-/// compañeros que también tocan al atacante: cada uno suma 1 a su defensa.
-fn acierto_relativo(apoyo: u32) -> u32 {
-    ACIERTO_BASE.saturating_sub(apoyo).max(1)
+/// Chance relativa de acertar (en vigésimos) contra un blanco con
+/// `companeros` al lado: el bono de `Encuentro::bono_por_companeros`.
+fn acierto_relativo(companeros: usize) -> i64 {
+    i64::from(ACIERTO_BASE) - companeros.min(BONO_JUNTOS_MAXIMO) as i64
 }
 /// Costo extra de pasar por una casilla que el rival alcanza antes o a la vez.
 pub(in crate::encuentros) const RIESGO_REPLIEGUE: u32 = 6;
@@ -385,13 +385,13 @@ impl Evaluador {
     ///
     /// - Cada rival toma el lugar de ataque libre que alcanza primero, como
     ///   elige su casilla una carga real.
-    /// - Cada atacante golpea al más valioso de los que toca. Lo cubren los
-    ///   demás de los nuestros que también lo tocan (apoyo en defensa).
+    /// - Cada atacante golpea, de los que toca, a quien más daño espera
+    ///   hacerle: pesa cuánto vale y cuántos compañeros tiene al lado.
     /// - Cada uno de los nuestros que toca a algún atacante golpea una vez, al
     ///   menos cubierto por los suyos.
     ///
     /// Uno adelantado que hace de pantalla recibe a varios y devuelve uno; en
-    /// línea, cada atacante queda tocando a más de los nuestros.
+    /// línea, cada uno tiene compañeros al lado.
     pub(in crate::encuentros) fn intercambio(&self, disposicion: &[(IdFicha, Posicion)]) -> i64 {
         let llegadas = self.llegadas_rivales(disposicion, HORIZONTE_EXPOSICION);
         let nuestros: Vec<(IdFicha, usize, bool)> = disposicion
@@ -432,19 +432,21 @@ impl Evaluador {
         let Some(choque) = atacados.values().copied().min() else {
             return 0;
         };
-        let capaces = |c: usize| lugares[&c].iter().filter(|k| nuestros[**k].2).count();
+        // Lo que espera recibir cada uno de los nuestros de un golpe.
+        let expuesto: Vec<i64> = nuestros
+            .iter()
+            .map(|(id, i, _)| {
+                let al_lado = self.base.contactos[*i]
+                    .iter()
+                    .filter(|q| ocupadas.contains(q))
+                    .count();
+                i64::from(self.peso(*id)) * acierto_relativo(al_lado)
+            })
+            .collect();
         let mut recibido: i64 = 0;
         for (&c, &t) in &atacados {
-            let peso = lugares[&c]
-                .iter()
-                .map(|k| self.peso(nuestros[*k].0))
-                .max()
-                .unwrap_or(0);
-            // Si el blanco es uno de los capaces, los demás capaces lo cubren.
-            let apoyo = capaces(c).saturating_sub(1);
-            recibido += valor_choque(t - choque)
-                * i64::from(peso)
-                * i64::from(acierto_relativo(u32::try_from(apoyo).unwrap_or(u32::MAX)));
+            let golpe = lugares[&c].iter().map(|k| expuesto[*k]).max().unwrap_or(0);
+            recibido += valor_choque(t - choque) * golpe;
         }
         let mut devuelto: i64 = 0;
         for (_, i, movil) in &nuestros {
@@ -455,18 +457,11 @@ impl Evaluador {
                 .iter()
                 .filter_map(|c| {
                     let t = *atacados.get(c)?;
-                    // Otros atacantes que tocan a la vez al blanco y a quien golpea.
-                    let cobertura = self.base.contactos[*c]
+                    let al_lado = self.base.contactos[*c]
                         .iter()
-                        .filter(|q| atacados.contains_key(q) && self.base.contactos[*i].contains(q))
+                        .filter(|q| atacados.contains_key(q))
                         .count();
-                    Some(
-                        valor_choque(t - choque)
-                            * PESO_REPLICA
-                            * i64::from(acierto_relativo(
-                                u32::try_from(cobertura).unwrap_or(u32::MAX),
-                            )),
-                    )
+                    Some(valor_choque(t - choque) * PESO_REPLICA * acierto_relativo(al_lado))
                 })
                 .max()
                 .unwrap_or(0);

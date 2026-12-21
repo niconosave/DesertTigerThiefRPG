@@ -30,7 +30,7 @@ pub enum Traza {
         dado: i16,
         margen: i16,
         /// Compañeros del blanco que también tocan al atacante.
-        apoyo: i16,
+        companeros: i16,
         reaccion: bool,
         /// El blanco no se había enterado: no se defendió.
         desprevenido: bool,

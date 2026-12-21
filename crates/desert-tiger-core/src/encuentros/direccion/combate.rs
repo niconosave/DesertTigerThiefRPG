@@ -2155,27 +2155,55 @@ pub(in crate::encuentros) mod pruebas {
         );
     }
 
-    // Apoyo mutuo.
+    // Pelear juntos.
 
     #[test]
-    fn apoyo_cuenta_companeros_que_tocan_al_atacante() {
+    fn bono_cuenta_companeros_al_lado_del_atacado() {
         let mut e = campamento(3, 1, 0);
         let (blanco, atacante) = (indice(&e, 0), indice(&e, 4));
-        // En medio de la fila: los dos costados tocan al atacante.
-        ubicar(&mut e, &[(0, 9, 8), (4, 10, 8), (1, 10, 7), (2, 10, 9)]);
-        assert_eq!(e.apoyo_en_defensa(&e.fichas, blanco, atacante), 2);
-        // En la punta: un solo compañero lo toca.
-        ubicar(&mut e, &[(2, 7, 8)]);
-        assert_eq!(e.apoyo_en_defensa(&e.fichas, blanco, atacante), 1);
-        // Separados: ninguno.
-        ubicar(&mut e, &[(1, 6, 8)]);
-        assert_eq!(e.apoyo_en_defensa(&e.fichas, blanco, atacante), 0);
-        // Quien carga un cuerpo no cubre a nadie.
-        ubicar(&mut e, &[(1, 10, 7)]);
-        let cargado = indice(&e, 2);
-        e.fichas[cargado].transportado_por = Some(IdFicha(1));
+        let bono = |e: &Encuentro| e.bono_por_companeros(&e.fichas, blanco, atacante);
+        // Los dos detrás, sin tocar al atacante: cuentan igual, también en
+        // diagonal.
+        ubicar(&mut e, &[(0, 9, 8), (4, 10, 8), (1, 8, 7), (2, 8, 8)]);
+        assert_eq!(bono(&e), 2);
+        // Uno toca al atacante, pero no está al lado del atacado.
+        ubicar(&mut e, &[(1, 11, 8)]);
+        assert_eq!(bono(&e), 1);
+        // Quien no sabe del atacante no protege.
+        e.vistas = Some(BTreeMap::new());
+        assert_eq!(bono(&e), 0);
+        e.vistas = None;
+        // Quien carga un cuerpo, tampoco.
+        let cargado = indice(&e, 1);
+        e.fichas[cargado].transportado_por = Some(IdFicha(2));
         e.fichas[cargado].golpes = 2;
-        assert_eq!(e.apoyo_en_defensa(&e.fichas, blanco, atacante), 0);
+        assert_eq!(bono(&e), 0);
+    }
+
+    #[test]
+    fn bono_protege_de_la_herida_y_de_cualquier_ataque() {
+        for reaccion in [false, true] {
+            let herido = |companero_x: u16| {
+                let mut e = campamento(3, 1, 0);
+                ubicar(
+                    &mut e,
+                    &[(0, 9, 8), (4, 10, 8), (1, companero_x, 8), (2, 3, 3)],
+                );
+                let (i, j) = (indice(&e, 4), indice(&e, 0));
+                // El dado justo para herir a quien está solo.
+                let dado = 15 + e.fichas[j].defensa - e.fichas[i].ataque;
+                let antes = e.fichas.clone();
+                e.resolver_golpes(
+                    &antes,
+                    BTreeMap::from([((i, j), reaccion)]),
+                    &mut Secuencia::nueva(&[usize::try_from(dado - 1).unwrap()], 0),
+                )
+                .unwrap();
+                e.fichas[j].golpes > 0
+            };
+            assert!(herido(5), "solo");
+            assert!(!herido(8), "con un compañero al lado");
+        }
     }
 
     // Inactividad.

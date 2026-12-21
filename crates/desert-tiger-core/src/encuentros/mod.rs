@@ -158,6 +158,8 @@ pub enum EstadoPlan {
     Cumplido,
     Cancelado,
 }
+/// Cuánto suman como mucho a la defensa los compañeros de al lado.
+pub(in crate::encuentros) const BONO_JUNTOS_MAXIMO: usize = 2;
 /// La manera de actuar de un bando. Cada tipo tiene su lógica en
 /// `planes/`: qué comportamiento usa, cuándo pasa a otro plan y qué
 /// decisiones le ofrece al jugador.
@@ -1408,17 +1410,22 @@ impl Encuentro {
         *self = candidato;
         Ok(())
     }
-    /// Compañeros del blanco `j` que también están en contacto con el atacante
-    /// `i` y podrían intervenir: capaces y sin nadie a cuestas.
-    pub(super) fn apoyo_en_defensa(&self, fichas: &[Ficha], j: usize, i: usize) -> i16 {
-        let apoyan = fichas.iter().filter(|k| {
-            k.id != fichas[j].id
-                && k.aliado == fichas[j].aliado
-                && k.pelea()
-                && !fichas.iter().any(|c| c.transportado_por == Some(k.id))
-                && self.contacto(k.posicion, fichas[i].posicion)
-        });
-        i16::try_from(apoyan.count()).unwrap_or(i16::MAX)
+    /// El bono de `j` por pelear juntos, contra un golpe de `i`: uno por cada
+    /// compañero que tiene al lado, hasta `BONO_JUNTOS_MAXIMO`. Cuenta quien
+    /// está en pie, pelea, no carga a nadie y sabe del atacante.
+    pub(super) fn bono_por_companeros(&self, fichas: &[Ficha], j: usize, i: usize) -> i16 {
+        fichas
+            .iter()
+            .filter(|k| {
+                k.id != fichas[j].id
+                    && k.aliado == fichas[j].aliado
+                    && k.pelea()
+                    && !fichas.iter().any(|c| c.transportado_por == Some(k.id))
+                    && self.contacto(k.posicion, fichas[j].posicion)
+                    && self.ubicado(k.id, fichas[i].id)
+            })
+            .take(BONO_JUNTOS_MAXIMO)
+            .count() as i16
     }
 }
 

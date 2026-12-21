@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-093 |
-| Estado | Diseño aceptado (2026-12-21). Código autorizado; etapa 1 hecha |
+| Estado | Diseño aceptado (2026-12-21). Código autorizado; etapas 1 y 2.1 hechas |
 | Creado | 2026-12-21 |
 | Actualizado | 2026-12-21 |
 
@@ -63,8 +63,12 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
      pulso antes, el nombre del plan. El banco da los mismos resultados.
    - Lo único que cambia: con «Por el objetivo», elegir «Cargar» ahora carga.
 2. [ ] **El grupo junto.**
-   1. [ ] El bono: al lado del atacado, hasta +2, contra cualquier ataque y
-      también contra las heridas.
+   1. [x] El bono: al lado del atacado, hasta +2, contra cualquier ataque y
+      también contra las heridas. (2026-12-21) En 84 partidas, los golpes con
+      bono pasan del 21 % al 47 %. Hieren el 30 %, 26 % y 17 % con ninguno, uno y
+      dos compañeros. El rendimiento no cambia. El banco sale de tolerancia en 4
+      escenarios, porque las peleas duran más: 50 éxitos y 18 capturas de 160
+      (antes, 58 y 19). La referencia no se regrabó.
    2. [ ] Una sola forma de elegir casilla, para la carga y la pelea. Se borran
       las anteriores y la espera después de lanzarse.
    3. [ ] El lugar para cargar en silencio, elegido para todo el grupo.
