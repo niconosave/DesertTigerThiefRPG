@@ -41,7 +41,7 @@ impl Encuentro {
         let papeles = if plan.tiene(Consigna::Escabullirse) {
             self.acecho(disponibles)
         } else if plan.tiene(Consigna::Arrimarse) {
-            let (centro, papeles) = self.arrimarse(plan, disponibles);
+            let (centro, papeles) = self.arrimarse(disponibles);
             efectos.push(Efecto::Puesto(plan.id, centro));
             papeles
         } else {
@@ -57,8 +57,9 @@ impl Encuentro {
         }
     }
 
-    /// Cada uno a su lugar junto al mirador. El mirador se conserva mientras
-    /// siga a salvo y con lugar para todos.
+    /// Todos al mirador, a esperar en las casillas de alrededor que nadie
+    /// vigilará (cuál toma cada uno lo reparte el reparto). El mirador se
+    /// conserva mientras siga a salvo y con lugar para todos.
     fn ir_al_mirador(
         &self,
         plan: &PlanLocal,
@@ -66,43 +67,30 @@ impl Encuentro {
     ) -> (Option<Posicion>, BTreeMap<IdFicha, Papel>) {
         let vigente = plan
             .puesto
-            .filter(|p| self.lugares_en_el_mirador(*p, disponibles).is_some());
+            .filter(|p| self.hay_lugar_en_el_mirador(*p, disponibles));
         let puesto = vigente.or_else(|| self.mirador(disponibles));
-        let lugares = puesto
-            .and_then(|p| self.lugares_en_el_mirador(p, disponibles))
-            .unwrap_or_default();
         let papeles = disponibles
             .iter()
             .map(|id| {
-                let papel = lugares
-                    .get(id)
-                    .map_or(Papel::Espera, |q| Papel::Apostado(*q));
+                let papel = puesto.map_or(Papel::Espera, |centro| Papel::Apostado {
+                    centro,
+                    borde: false,
+                    a_salvo: true,
+                });
                 (*id, papel)
             })
             .collect();
         (puesto, papeles)
     }
 
-    /// Escabulléndose: cada uno a una casilla junto al objetivo, por donde
-    /// no lo vean, para atacarlo al llegar.
+    /// Escabulléndose: todos hacia el objetivo, por donde no los vean, para
+    /// atacarlo al llegar.
     fn acecho(&self, disponibles: &[IdFicha]) -> BTreeMap<IdFicha, Papel> {
-        let Some(objetivo) = self.objetivo.and_then(|id| self.ficha(id)) else {
-            return disponibles.iter().map(|id| (*id, Papel::Espera)).collect();
-        };
-        let blanco = objetivo.id;
-        let lugares = self
-            .lugares_alrededor(objetivo.posicion, disponibles, |_| true)
-            .unwrap_or_default();
-        disponibles
-            .iter()
-            .map(|id| {
-                let papel = lugares.get(id).map_or(Papel::Espera, |q| Papel::Acecho {
-                    blanco,
-                    casilla: *q,
-                });
-                (*id, papel)
-            })
-            .collect()
+        let papel = self
+            .objetivo
+            .and_then(|id| self.ficha(id))
+            .map_or(Papel::Espera, |o| Papel::Acecho { blanco: o.id });
+        disponibles.iter().map(|id| (*id, papel)).collect()
     }
 
     /// Con el objetivo muerto, a la salida; quebrados, se retiran.
@@ -175,7 +163,7 @@ impl Encuentro {
             .collect();
         let Some(puesto) = plan
             .puesto
-            .filter(|p| self.lugares_en_el_mirador(*p, &miembros).is_some())
+            .filter(|p| self.hay_lugar_en_el_mirador(*p, &miembros))
         else {
             return false;
         };
@@ -210,7 +198,9 @@ impl Encuentro {
             .iter()
             .filter(|(_, (coste, _))| *coste < COSTO_VISTO)
             .filter_map(|(q, (coste, _))| {
-                self.lugares_en_el_mirador(*q, miembros)?;
+                if !self.hay_lugar_en_el_mirador(*q, miembros) {
+                    return None;
+                }
                 let sin_vista =
                     q.z != objetivo.posicion.z || !self.linea_libre(*q, objetivo.posicion);
                 let al_alcance = guardias.iter().any(|g| distancia(*q, *g) <= ALCANCE_VISTA);
@@ -235,17 +225,10 @@ impl Encuentro {
             .map(|(_, q)| q)
     }
 
-    /// Dónde espera cada uno junto al mirador: casillas cercanas que nadie
-    /// vigilará, sin rivales encima. `None` si no hay lugar para todos.
-    fn lugares_en_el_mirador(
-        &self,
-        mirador: Posicion,
-        miembros: &[IdFicha],
-    ) -> Option<BTreeMap<IdFicha, Posicion>> {
-        let a_salvo = |q: Posicion| self.a_salvo(q);
-        if !a_salvo(mirador) || !self.transitable(mirador) {
-            return None;
-        }
-        self.lugares_alrededor(mirador, miembros, a_salvo)
+    /// Si junto al mirador hay casillas que nadie vigilará para todos.
+    fn hay_lugar_en_el_mirador(&self, mirador: Posicion, miembros: &[IdFicha]) -> bool {
+        self.a_salvo(mirador)
+            && self.transitable(mirador)
+            && self.casillas_apostado(mirador, false, true).len() >= miembros.len()
     }
 }

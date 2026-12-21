@@ -83,14 +83,21 @@ pub enum Papel {
     /// Guardia que sabe del grupo y va hacia un compañero que no sabe,
     /// hasta que lo oiga gritar.
     Avisar(IdFicha),
-    /// Emboscando: su lugar junto al mirador, al que llega sin ser visto y
-    /// donde espera.
-    Apostado(Posicion),
-    /// Escabulléndose: hacia una casilla junto a `blanco` sin ser visto, para
-    /// atacarlo al llegar.
+    /// Emboscando o arrimándose: un lugar alrededor de `centro` (el mirador,
+    /// o el rival contra el que se carga), al que llega sin ser visto y donde
+    /// espera. El plan dice el lugar; qué casilla toma cada uno lo reparte
+    /// el reparto (PLAN-2026-092, B). `borde`: a `RADIO_PUESTO` justo del
+    /// centro (para cargar desde ahí); si no, hasta ahí. `a_salvo`: solo
+    /// casillas que nadie vigilará.
+    Apostado {
+        centro: Posicion,
+        borde: bool,
+        a_salvo: bool,
+    },
+    /// Escabulléndose: hacia una casilla cerca de `blanco` sin ser visto,
+    /// para atacarlo al llegar.
     Acecho {
         blanco: IdFicha,
-        casilla: Posicion,
     },
     /// Junto al rescatado (o a quien lo carga), camino de la salida. Si en el
     /// pulso anterior lo golpearon sin que devolviera, `devolver`.

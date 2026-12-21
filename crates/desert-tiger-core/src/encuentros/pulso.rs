@@ -18,6 +18,7 @@ impl Encuentro {
         drop(mapas);
         self.direccion.reparto = reparto.estados;
         self.direccion.movimientos = reparto.movimientos;
+        self.direccion.destinos = reparto.destinos;
         intentos
     }
 

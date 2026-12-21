@@ -40,6 +40,9 @@ pub(super) struct Direccion {
     /// Paso elegido para cada actor que avanza o espera en guardia.
     /// Movimientos tácticos planificados para el pulso.
     pub(in crate::encuentros) movimientos: BTreeMap<IdFicha, postura::Movimiento>,
+    /// La casilla a la que eligió ir cada uno en el reparto del último pulso
+    /// (los encargos `Ir`): a igual preferencia, la sostiene.
+    pub(in crate::encuentros) destinos: BTreeMap<IdFicha, Posicion>,
     pub(in crate::encuentros) decision_evacuacion: Vec<IdFicha>,
     /// Decisión que espera al jugador: el encuentro no avanza hasta que elija.
     pub(in crate::encuentros) oportunidad: Option<Oportunidad>,

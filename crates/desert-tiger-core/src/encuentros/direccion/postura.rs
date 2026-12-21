@@ -988,6 +988,11 @@ impl Encuentro {
             .iter()
             .any(|r| r.aliado != aliado && r.pelea() && self.contacto(q, r.posicion))
     }
+    /// La casilla a la que eligió ir `ficha` en el último reparto (los
+    /// encargos `Ir`), si eligió alguna.
+    pub fn destino_elegido(&self, ficha: IdFicha) -> Option<Posicion> {
+        self.direccion.destinos.get(&ficha).copied()
+    }
     /// Ruta que le queda a `ficha` en el movimiento planificado del pulso.
     /// Vacía si la ficha salió de su ruta (por ejemplo, porque cedió).
     pub fn ruta_planeada(&self, ficha: IdFicha) -> Vec<Posicion> {

@@ -99,6 +99,17 @@ pub(in crate::encuentros) enum Destinos {
     Refugio,
 }
 
+impl Clase {
+    /// Si la casilla a la que va es un lugar donde quedarse, que nadie más
+    /// elige en el pulso (ver `Reparto::tomados`).
+    fn toma_lugar(self) -> bool {
+        matches!(
+            self,
+            Clase::AbrirPaso | Clase::Acometer | Clase::Linea | Clase::Escolta
+        )
+    }
+}
+
 impl Encargo {
     fn clase(&self) -> Clase {
         match self {
@@ -150,6 +161,13 @@ pub(in crate::encuentros) struct Reparto {
     pub(in crate::encuentros) estados: BTreeMap<IdFicha, EstadoEncargo>,
     /// La ruta asignada a cada uno, para sostenerla y mostrarla.
     pub(in crate::encuentros) movimientos: BTreeMap<IdFicha, Movimiento>,
+    /// La casilla a la que eligió ir cada uno con un `Ir`.
+    pub(in crate::encuentros) destinos: BTreeMap<IdFicha, Posicion>,
+    /// De esas, las que tomó como lugar donde quedarse: el de la línea o el
+    /// puesto, el de quien acomete o escolta (los lados de alguien). Nadie
+    /// más las elige en el pulso. Adonde se va a buscar o a sacar a alguien
+    /// (la frontera, la salida) es una meta de paso y se comparte.
+    tomados: BTreeMap<IdFicha, Posicion>,
 }
 
 /// Lo que el reparto de un bando ya repartió en el pulso.
@@ -163,6 +181,9 @@ struct Reservas {
     metas: BTreeSet<Posicion>,
     /// El lugar de quien ya decidió quedarse: tapa un primer paso.
     quietos: BTreeSet<Posicion>,
+    /// Las casillas que ya tomó alguien al elegir entre varios lugares
+    /// (`Reparto::tomados`): nadie más las elige como lugar final.
+    elegidas: BTreeSet<Posicion>,
     /// Al empezar cada clase: los pasos reservados por las anteriores y de
     /// dónde salen.
     previas: BTreeSet<Posicion>,
@@ -357,7 +378,7 @@ impl Encuentro {
                 Some(Papel::Combatiente | Papel::Explorador) => en_guardia || combate(i),
                 Some(
                     Papel::Recuperador
-                    | Papel::Apostado(_)
+                    | Papel::Apostado { .. }
                     | Papel::Acecho { .. }
                     | Papel::Espera
                     | Papel::Vigia
@@ -559,6 +580,9 @@ impl Encuentro {
                         r.reservadas.remove(&q);
                         r.pasos.remove(&self.fichas[i].posicion);
                     }
+                    if let Some(d) = reparto.tomados.remove(&self.fichas[i].id) {
+                        r.elegidas.remove(&d);
+                    }
                     let encargo = self.encargo(i, &hechos, mapas, tactica.as_ref());
                     let (intento, estado) =
                         self.decidir(i, encargo, &r, &mut tactica, mapas, reparto, &mut vec![]);
@@ -596,7 +620,7 @@ impl Encuentro {
             Encargo::Accion(intento) => (intento, EstadoEncargo::Asignado),
             Encargo::Ir {
                 casillas, respaldo, ..
-            } => self.ir(i, &casillas, respaldo, r, mapas),
+            } => self.ir(i, clase, &casillas, respaldo, r, mapas, reparto),
             Encargo::Pasos {
                 clase: clase_pasos,
                 opciones,
@@ -677,8 +701,10 @@ impl Encuentro {
                     (EstadoEncargo::SinRuta, None) => match self.encargo_combatir(i, mapas) {
                         Encargo::Accion(x) => (x, EstadoEncargo::Asignado),
                         Encargo::Ir {
-                            casillas, respaldo, ..
-                        } => self.ir(i, &casillas, respaldo, r, mapas),
+                            clase,
+                            casillas,
+                            respaldo,
+                        } => self.ir(i, clase, &casillas, respaldo, r, mapas, reparto),
                         _ => (intento, estado),
                     },
                     _ => (intento, estado),
@@ -725,6 +751,9 @@ impl Encuentro {
         };
         if let Some(meta) = self.meta_elegida(i, &intento) {
             r.metas.insert(meta);
+        }
+        if let Some(d) = reparto.tomados.get(&f.id) {
+            r.elegidas.insert(*d);
         }
         hechos.insert(f.id, destino);
         reparto.intentos.insert(i, intento);
@@ -873,17 +902,23 @@ impl Encuentro {
     }
 
     /// La mejor casilla aceptable a la que se llega sin pisar un paso
-    /// reservado ni cruzarse; de ella, el primer paso. Quien se cuida no
-    /// elige quedar donde lo alcanzan varios rivales (salvo que ya esté
-    /// ahí), y su camino cuesta lo que lo expone: el primer paso ya sale de
-    /// un camino que evita pararse donde lo alcanzan.
+    /// reservado ni cruzarse; de ella, el primer paso. Nadie elige una que
+    /// ya eligió otro en el pulso, y a igual preferencia se sostiene la que
+    /// eligió en el pulso anterior: con casillas parejas, quien elige por
+    /// cercanía las cambia con un compañero a medida que se mueven y ninguno
+    /// llega. Quien se cuida no elige quedar donde lo alcanzan varios rivales
+    /// (salvo que ya esté ahí), y su camino cuesta lo que lo expone: el
+    /// primer paso ya sale de un camino que evita pararse donde lo alcanzan.
+    #[allow(clippy::too_many_arguments)]
     fn ir(
         &self,
         i: usize,
+        clase: Clase,
         casillas: &BTreeMap<Posicion, u32>,
         respaldo: Intento,
         r: &Reservas,
         mapas: &Mapas,
+        reparto: &mut Reparto,
     ) -> (Intento, EstadoEncargo) {
         let f = &self.fichas[i];
         let costo = self.costo_de_exponerse(i, mapas);
@@ -897,26 +932,42 @@ impl Encuentro {
                     .iter()
                     .any(|o| o.id != f.id && o.puede_actuar() && o.posicion == q)
         };
+        let previa = self
+            .direccion
+            .destinos
+            .get(&f.id)
+            .copied()
+            .filter(|d| casillas.contains_key(d));
+        let otra = |p: Posicion| u8::from(previa.is_some_and(|d| d != p));
         // Quedarse ya es aceptable.
         let aqui = casillas.get(&f.posicion).copied();
-        let mut mejor: Option<((u32, u32, Posicion), Posicion)> = aqui
+        type Clave = (u32, u8, u32, Posicion);
+        let mut mejor: Option<(Clave, Posicion)> = aqui
             .filter(|_| !r.metas.contains(&f.posicion))
-            .map(|pref| ((pref, 0, f.posicion), f.posicion));
+            .map(|pref| ((pref, otra(f.posicion), 0, f.posicion), f.posicion));
         let mut alguna = aqui.is_some();
         let tope = casillas.values().copied().min().unwrap_or(0);
+        let mut previa_vista = previa.is_none_or(|d| d == f.posicion);
         let visitar = |p: Posicion, coste: u32, primero: Posicion| {
-            if mejor.is_some_and(|((pref, _, _), _)| pref <= tope) {
-                // Ya tiene una de las preferidas, la más cercana.
+            // Ya tiene una de las preferidas, la más cercana (o la que
+            // sostiene).
+            if mejor.is_some_and(|((pref, o, _, _), _)| pref <= tope && (o == 0 || previa_vista)) {
                 return true;
             }
             let Some(&pref) = casillas.get(&p) else {
                 return false;
             };
             alguna = true;
-            if r.metas.contains(&p) || ocupada(p) || r.tapa(f.posicion, primero) || expuesta(p) {
+            previa_vista |= previa == Some(p);
+            if r.metas.contains(&p)
+                || r.elegidas.contains(&p)
+                || ocupada(p)
+                || r.tapa(f.posicion, primero)
+                || expuesta(p)
+            {
                 return false;
             }
-            let clave = (pref, coste, p);
+            let clave = (pref, otra(p), coste, p);
             if mejor.is_none_or(|(m, _)| clave < m) {
                 mejor = Some((clave, primero));
             }
@@ -927,10 +978,30 @@ impl Encuentro {
             None => self.recorrer_rutas(i, visitar),
         }
         match mejor {
-            Some((_, q)) if q == f.posicion => (Intento::Esperar, EstadoEncargo::Asignado),
-            Some((_, q)) => (Intento::Mover(q), EstadoEncargo::Asignado),
-            None if alguna => (respaldo, EstadoEncargo::EnEspera),
-            None => (respaldo, EstadoEncargo::SinRuta),
+            Some(((.., destino), q)) => {
+                reparto.destinos.insert(f.id, destino);
+                if clase.toma_lugar() {
+                    reparto.tomados.insert(f.id, destino);
+                } else {
+                    reparto.tomados.remove(&f.id);
+                }
+                let intento = if q == f.posicion {
+                    Intento::Esperar
+                } else {
+                    Intento::Mover(q)
+                };
+                (intento, EstadoEncargo::Asignado)
+            }
+            None => {
+                reparto.destinos.remove(&f.id);
+                reparto.tomados.remove(&f.id);
+                let estado = if alguna {
+                    EstadoEncargo::EnEspera
+                } else {
+                    EstadoEncargo::SinRuta
+                };
+                (respaldo, estado)
+            }
         }
     }
 
@@ -994,14 +1065,30 @@ impl Encuentro {
                 },
                 None => Encargo::Accion(Intento::Esperar),
             },
-            (_, Some(Papel::Apostado(q))) => self.encargo_ir_a(i, q, Clase::Linea),
-            (_, Some(Papel::Acecho { blanco, casilla })) => {
-                let a_mano = self.fichas.iter().position(|b| {
-                    b.id == blanco && b.pelea() && self.contacto(f.posicion, b.posicion)
-                });
-                match a_mano {
-                    Some(j) => Encargo::Accion(Intento::Atacar(j)),
-                    None => self.encargo_ir_a(i, casilla, Clase::Acometer),
+            (
+                _,
+                Some(Papel::Apostado {
+                    centro,
+                    borde,
+                    a_salvo,
+                }),
+            ) => Encargo::Ir {
+                clase: Clase::Linea,
+                casillas: Self::cerca_de(centro, self.casillas_apostado(centro, borde, a_salvo)),
+                respaldo: Intento::Esperar,
+            },
+            (_, Some(Papel::Acecho { blanco })) => {
+                let Some(j) = self.indice_de(blanco).filter(|&j| self.fichas[j].pelea()) else {
+                    return Encargo::Accion(Intento::Esperar);
+                };
+                let b = self.fichas[j].posicion;
+                if self.contacto(f.posicion, b) {
+                    return Encargo::Accion(Intento::Atacar(j));
+                }
+                Encargo::Ir {
+                    clase: Clase::Acometer,
+                    casillas: Self::cerca_de(b, self.casillas_alrededor(b, |_| true)),
+                    respaldo: Intento::Esperar,
                 }
             }
             (_, Some(Papel::Recuperador)) => self.encargo_recuperar(i, mapas),
@@ -1253,17 +1340,14 @@ impl Encuentro {
         }
     }
 
-    /// Ir a una casilla fija (el lugar junto al mirador, el de la línea que
-    /// se arrima, el del acecho) y esperar ahí.
-    fn encargo_ir_a(&self, i: usize, q: Posicion, clase: Clase) -> Encargo {
-        if self.fichas[i].posicion == q {
-            return Encargo::Accion(Intento::Esperar);
-        }
-        Encargo::Ir {
-            clase,
-            casillas: BTreeMap::from([(q, 0)]),
-            respaldo: Intento::Esperar,
-        }
+    /// Las casillas de un puesto con su preferencia: más cerca del centro,
+    /// mejor. Las que están a la misma distancia empatan: las reparte la
+    /// llegada de cada uno y quien ya iba a una la sostiene.
+    fn cerca_de(centro: Posicion, casillas: Vec<Posicion>) -> BTreeMap<Posicion, u32> {
+        casillas
+            .into_iter()
+            .map(|q| (q, u32::from(distancia(q, centro))))
+            .collect()
     }
 
     /// Explorar: a la frontera que ya tenía elegida (o la más cercana) y,

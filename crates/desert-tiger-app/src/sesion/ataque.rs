@@ -2882,10 +2882,13 @@ mod pruebas {
                             vistos.entry(1).or_default().push((semilla, pulso, q.0, 0));
                         }
                     }
-                    // 5: el puesto de acecho de alguien cambia pulso tras pulso.
+                    // 5: la casilla que elige alguien en su puesto cambia pulso
+                    // tras pulso.
                     for f in capaces.iter().filter(|f| f.aliado) {
-                        let Some(Papel::Apostado(q)) = motor.direccion(f.id).map(|d| d.papel)
-                        else {
+                        let apostado = motor
+                            .direccion(f.id)
+                            .is_some_and(|d| matches!(d.papel, Papel::Apostado { .. }));
+                        let Some(q) = motor.destino_elegido(f.id).filter(|_| apostado) else {
                             puestos.remove(&f.id.0);
                             continue;
                         };

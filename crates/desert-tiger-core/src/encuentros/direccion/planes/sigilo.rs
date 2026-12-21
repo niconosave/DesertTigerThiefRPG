@@ -118,8 +118,8 @@ impl Encuentro {
             (destinos, true)
         };
         if plan.tiene(Consigna::Arrimarse) {
-            let enemigo = self.por_cercania(&miembros).first().copied();
-            (enemigo.into_iter().collect(), false)
+            let centro = self.lugar_para_cargar(&miembros).map(|(c, _)| c);
+            (centro.into_iter().collect(), false)
         } else if plan.tipo == TipoPlan::Emboscar && !plan.tiene(Consigna::Escabullirse) {
             match plan.puesto.or_else(buscado) {
                 Some(m) => (vec![m], false),
@@ -285,58 +285,67 @@ impl Encuentro {
         })
     }
 
-    /// Arrimándose: cada uno a una casilla a dos pasos del enemigo más
-    /// cercano, sin ser visto. Quien llega espera ahí a los demás. Devuelve
-    /// también junto a quién forman, para conservarlo (`PlanLocal::puesto`).
+    /// Arrimándose: todos a un lugar a dos pasos del rival contra el que
+    /// cargan, sin ser vistos; quien llega espera ahí a los demás. El plan
+    /// elige el lugar y el reparto, la casilla de cada uno. Devuelve también
+    /// el centro, para las rutas del plan (`PlanLocal::puesto`).
     pub(super) fn arrimarse(
         &self,
-        plan: &PlanLocal,
         disponibles: &[IdFicha],
     ) -> (Option<Posicion>, BTreeMap<IdFicha, Papel>) {
-        let (centro, lugares) = self.lugares_para_cargar(plan.puesto, disponibles).unzip();
-        let lugares = lugares.unwrap_or_default();
+        let lugar = self.lugar_para_cargar(disponibles);
         let papeles = disponibles
             .iter()
             .map(|id| {
-                let papel = lugares
-                    .get(id)
-                    .map_or(Papel::Espera, |q| Papel::Apostado(*q));
+                let papel = lugar.map_or(Papel::Espera, |(centro, a_salvo)| Papel::Apostado {
+                    centro,
+                    borde: true,
+                    a_salvo,
+                });
                 (*id, papel)
             })
             .collect();
-        (centro, papeles)
+        (lugar.map(|(c, _)| c), papeles)
     }
 
-    /// Dónde forma la línea antes de cargar, y junto a qué casilla: a dos
-    /// del enemigo más cercano al que pueden arrimarse sin quedar a la vista
-    /// (con lugar para todos donde nadie vigilará); si no hay ninguno así,
-    /// del más cercano. El lugar elegido (`elegido`) se conserva mientras
-    /// quede un enemigo a un salto de la línea (a dos de sus casillas), con
-    /// lugar a salvo o, si no hay otro mejor, aunque no lo esté: si se
-    /// recalcula
-    /// contra el que esté más cerca en cada pulso, el grupo va y viene detrás
-    /// de un guardia que se mueve.
-    fn lugares_para_cargar(
-        &self,
-        elegido: Option<Posicion>,
-        miembros: &[IdFicha],
-    ) -> Option<(Posicion, BTreeMap<IdFicha, Posicion>)> {
-        let cercanos = self.por_cercania(miembros);
-        let alrededor = |b: Posicion, a_salvo: bool| {
-            self.lugares_alrededor(b, miembros, |q| {
-                distancia(q, b) == RADIO_PUESTO && (!a_salvo || self.a_salvo(q))
-            })
-            .map(|l| (b, l))
+    /// Contra quién se carga, del primero al último: el objetivo, si es un
+    /// rival a la vista; si no, los rivales a la vista del más cercano al
+    /// objetivo (quien lo cubre) al más lejano. Sin objetivo conocido, del
+    /// más cercano al grupo. Depende de lo que se busca y no de dónde está
+    /// el grupo en cada pulso: el lugar no salta de un guardia a otro
+    /// mientras el grupo se arrima.
+    fn blancos_para_cargar(&self, miembros: &[IdFicha]) -> Vec<Posicion> {
+        let referencia = match &self.botin {
+            Some(b) => Some(b.posicion),
+            None => self.indice_objetivo().map(|j| self.fichas[j].posicion),
+        }
+        .filter(|_| self.objetivo_conocido());
+        let Some(referencia) = referencia else {
+            return self.por_cercania(miembros);
         };
-        let vigente = elegido.filter(|c| {
-            cercanos
-                .iter()
-                .any(|b| distancia(*b, *c) <= 2 * RADIO_PUESTO)
-        });
-        vigente
-            .and_then(|c| alrededor(c, true))
-            .or_else(|| cercanos.iter().find_map(|b| alrededor(*b, true)))
-            .or_else(|| alrededor(vigente.or_else(|| cercanos.first().copied())?, false))
+        let mut rivales: Vec<(u16, Posicion)> = self
+            .rivales_observados(true)
+            .iter()
+            .map(|r| (distancia(r.posicion, referencia), r.posicion))
+            .collect();
+        rivales.sort();
+        rivales.into_iter().map(|(_, p)| p).collect()
+    }
+
+    /// Dónde forma la línea antes de cargar: a dos casillas del primer
+    /// blanco con lugar para todos donde nadie vigilará; si no hay ninguno
+    /// así, del primero, aunque no sea a salvo. Devuelve el centro y si es a
+    /// salvo.
+    fn lugar_para_cargar(&self, miembros: &[IdFicha]) -> Option<(Posicion, bool)> {
+        let blancos = self.blancos_para_cargar(miembros);
+        let cabe = |b: Posicion, a_salvo: bool| {
+            self.casillas_apostado(b, true, a_salvo).len() >= miembros.len()
+        };
+        blancos
+            .iter()
+            .find(|b| cabe(**b, true))
+            .map(|b| (*b, true))
+            .or_else(|| blancos.first().map(|b| (*b, false)))
     }
 
     /// Los enemigos a la vista, del más cercano a los miembros al más lejano.
@@ -357,7 +366,8 @@ impl Encuentro {
         rivales.into_iter().map(|(_, p)| p).collect()
     }
 
-    /// Todos los que pueden actuar están en su lugar para cargar, o a un paso.
+    /// Todos los que pueden actuar están en el lugar para cargar, o a un
+    /// paso de él.
     fn arrimados(&self, plan: &PlanLocal) -> bool {
         let miembros: Vec<IdFicha> = plan
             .participantes
@@ -365,28 +375,39 @@ impl Encuentro {
             .copied()
             .filter(|id| self.ficha(*id).is_some_and(|f| f.puede_actuar()))
             .collect();
-        let Some((_, lugares)) = self.lugares_para_cargar(plan.puesto, &miembros) else {
+        let Some((centro, a_salvo)) = self.lugar_para_cargar(&miembros) else {
             return false;
         };
+        let lugar = self.casillas_apostado(centro, true, a_salvo);
         !miembros.is_empty()
             && miembros.iter().all(|id| {
                 self.ficha(*id)
-                    .zip(lugares.get(id))
-                    .is_some_and(|(f, q)| distancia(f.posicion, *q) <= 1)
+                    .is_some_and(|f| lugar.iter().any(|q| distancia(f.posicion, *q) <= 1))
             })
     }
 
-    /// Un lugar para cada miembro alrededor de `centro`, de lo más cercano a
-    /// lo más lejano (hasta `RADIO_PUESTO`), en casillas transitables que
-    /// cumplen `admite` y sin rivales encima. Quien ya tenía una la
-    /// conserva; de las otras, el más cercano a cada casilla la toma. `None`
-    /// si no hay lugar para todos.
-    pub(super) fn lugares_alrededor(
+    /// Las casillas de un puesto alrededor de `centro` (ver `Papel::Apostado`),
+    /// de la más cercana al centro a la más lejana.
+    pub(in crate::encuentros) fn casillas_apostado(
         &self,
         centro: Posicion,
-        miembros: &[IdFicha],
+        borde: bool,
+        a_salvo: bool,
+    ) -> Vec<Posicion> {
+        self.casillas_alrededor(centro, |q| {
+            (!borde || distancia(q, centro) == RADIO_PUESTO) && (!a_salvo || self.a_salvo(q))
+        })
+    }
+
+    /// Las casillas alrededor de `centro`, hasta `RADIO_PUESTO`, a las que
+    /// se llega caminando desde él, transitables, que cumplen `admite` y sin
+    /// rivales encima: de la más cercana a la más lejana. Quién toma cuál lo
+    /// decide el reparto.
+    pub(in crate::encuentros) fn casillas_alrededor(
+        &self,
+        centro: Posicion,
         admite: impl Fn(Posicion) -> bool,
-    ) -> Option<BTreeMap<IdFicha, Posicion>> {
+    ) -> Vec<Posicion> {
         let libre = |q: Posicion| {
             self.transitable(q)
                 && admite(q)
@@ -401,7 +422,7 @@ impl Encuentro {
         if libre(centro) {
             casillas.push(centro);
         }
-        while !frontera.is_empty() && casillas.len() < miembros.len() {
+        while !frontera.is_empty() {
             let mut siguiente = vec![];
             for a in frontera {
                 for b in self.vecinos_caminables(a) {
@@ -415,44 +436,6 @@ impl Encuentro {
             }
             frontera = siguiente;
         }
-        if casillas.len() < miembros.len() {
-            return None;
-        }
-        // Quien ya tenía una de estas casillas la conserva: si no, al
-        // moverse cambia cuál le queda más cerca y dos se la pasan de un
-        // lado al otro sin llegar nunca.
-        let mut lugares = BTreeMap::new();
-        for id in miembros {
-            let previa = self
-                .direccion
-                .comportamientos
-                .values()
-                .filter(|b| b.estado == EstadoComportamiento::Activo)
-                .find_map(|b| match b.papeles.get(id)? {
-                    Papel::Apostado(q) | Papel::Acecho { casilla: q, .. } => Some(*q),
-                    _ => None,
-                });
-            if let Some(k) = previa.and_then(|q| casillas.iter().position(|c| *c == q)) {
-                lugares.insert(*id, casillas.remove(k));
-            }
-        }
-        let mut libres: Vec<IdFicha> = miembros
-            .iter()
-            .copied()
-            .filter(|id| !lugares.contains_key(id))
-            .collect();
-        for q in casillas {
-            let Some(k) = libres
-                .iter()
-                .enumerate()
-                .filter_map(|(k, id)| Some((distancia(self.ficha(*id)?.posicion, q), *id, k)))
-                .min()
-                .map(|(.., k)| k)
-            else {
-                break;
-            };
-            lugares.insert(libres.remove(k), q);
-        }
-        Some(lugares)
+        casillas
     }
 }

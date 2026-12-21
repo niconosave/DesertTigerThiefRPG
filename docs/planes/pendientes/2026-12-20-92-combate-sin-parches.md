@@ -347,6 +347,62 @@ escolta que sigue al rescatado pasa de 3 rivales a 2.
 - **Pruebas:** las fallas de antes. Una de las cuatro del núcleo
   (`escenarios_simples_conectados`) ahora pasa.
 
+## Paso 2: el lugar para arrimarse, atado al blanco (2026-12-21)
+
+**Qué se hizo.**
+
+- **El papel lleva el centro, no la casilla.** `Papel::Apostado` pasa a
+  `{ centro, borde, a_salvo }` y `Papel::Acecho` a `{ blanco }`. Todos los
+  miembros reciben el mismo papel; el encargo los convierte en un `Ir` con
+  las casillas alrededor del centro (`casillas_apostado`,
+  `casillas_alrededor`), preferidas por cercanía al centro. El plan ya no
+  reparte casillas.
+- **El blanco.** `blancos_para_cargar` ordena los rivales que el grupo ve
+  por distancia al objetivo de la misión (el botín o el cautivo); sin
+  objetivo conocido, por cercanía. `lugar_para_cargar` toma el primero
+  alrededor del cual hay casillas ocultas para todos; si ninguno las tiene,
+  el primero sin exigir que estén a salvo.
+- **El compromiso vive en el reparto.** `Direccion::destinos` guarda la
+  casilla que cada ficha eligió en el pulso anterior. En `ir`, a igual
+  preferencia, se sostiene esa casilla mientras siga en el conjunto. Vale
+  para todos los `Ir`.
+- **Los lugares se reservan.** Una casilla donde alguien se queda (línea,
+  puesto, los lados de quien acomete o escolta) no la elige nadie más en
+  el pulso (`Reparto::tomados`, `Clase::toma_lugar`). Las metas de paso,
+  como la frontera de la búsqueda o la salida, se comparten.
+- **Se borró:** `lugares_para_cargar` y su lugar vigente,
+  `lugares_alrededor` con su casilla previa, y `lugares_en_el_mirador`
+  (queda `hay_lugar_en_el_mirador`, que solo pregunta).
+
+**Desvíos del diseño.**
+
+- Al venir a matar, el blanco es el objetivo mismo y no el guardia más
+  cercano: se carga al que se vino a buscar.
+- El blanco no se guarda: se recalcula por distancia al objetivo, que no
+  depende de quién está más cerca en ese pulso. No hace falta memoria.
+- No se valora el lugar con la previsión de vigilancia. Bastó con exigir
+  casillas ocultas y a salvo; queda para cuando haga falta.
+- El mirador y el acecho también pasan por el reparto.
+- La primera versión reservaba toda casilla de un conjunto de más de una.
+  Dos exploradores que iban a la misma frontera se trababan entre ellos:
+  2 bloqueos en las calles, 1 en el rescate, y la prueba
+  `escenarios_simples_conectados` volvía a fallar. La reserva quedó solo
+  para los lugares donde quedarse.
+
+**Resultados**, contra el paso 1:
+
+- **Reproducción** (5 semillas): puesto de acecho que cambia, 0 (en el 091
+  era el síntoma que se ataba con memorias); intercambios, 0; expuestos
+  solos, de 15 a 12; los demás, iguales. Sin bloqueos.
+- **Banco:** dentro de la tolerancia, sin bloqueos. Éxitos 46 (48 en el
+  paso 1, 46 en la base): descampado vuelve de 13 a 11; las calles y la
+  aduana conservan lo ganado.
+- **Rendimiento,** uno tras otro contra el paso 1: la suma de las medias
+  sube un 1 %, dentro del ruido. Los pulsos de más de 16 ms van de 48 a 53,
+  de las mismas causas.
+- **Pruebas:** quedan solo las tres fallas de antes del 092 en el núcleo y
+  la de la app.
+
 ## Anotado para después (no entra en este plan)
 
 - **«Esperar» y la retirada en bloque.**
@@ -379,9 +435,9 @@ escolta que sigue al rescatado pasa de 3 rivales a 2.
      `PICOS`.
 1. [x] A: la capa de peligro inmediato y las rutas con costo; borrar los
    vetos. (2026-12-20, ver «Paso 1».)
-2. [ ] B: el compromiso del reparto para los `Ir`; el lugar para arrimarse
+2. [x] B: el compromiso del reparto para los `Ir`; el lugar para arrimarse
    atado al blanco y repartido por el reparto; borrar las memorias del
-   sigilo.
+   sigilo. (2026-12-21, ver «Paso 2».)
 3. [ ] C: los equipos y las zonas de búsqueda del plan; borrar la correa.
 4. [ ] D: perseguir mientras se gana terreno.
 5. [ ] Cierre: banco, rendimiento, documentos (diseño sección 19, contrato

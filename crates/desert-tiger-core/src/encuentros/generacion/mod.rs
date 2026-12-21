@@ -692,6 +692,7 @@ impl Encuentro {
                 soltar_custodio: false,
                 alerta: BTreeSet::new(),
                 movimientos: BTreeMap::new(),
+                destinos: BTreeMap::new(),
                 decision_evacuacion: Vec::new(),
                 oportunidad: None,
                 temple: BTreeMap::from([

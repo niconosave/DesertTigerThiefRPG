@@ -14,7 +14,7 @@ impl Encuentro {
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Decision {
         if plan.tiene(Consigna::Arrimarse) {
-            let (centro, papeles) = self.arrimarse(plan, disponibles);
+            let (centro, papeles) = self.arrimarse(disponibles);
             return Decision {
                 tipo: TipoComportamiento::Acechar,
                 papeles,
