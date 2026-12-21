@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-092 |
-| Estado | Propuesta (pendiente de visto bueno) |
+| Estado | En curso (aprobado el 2026-12-20) |
 | Creado | 2026-12-20 |
 | Actualizado | 2026-12-20 |
 
@@ -16,7 +16,7 @@ Rendimiento y éxitos se miden antes y después, con los mismos comandos.
 
 ## Referencias
 
-- Plan anterior: [PLAN-2026-091](2026-12-20-91-combate-errores-prueba-jugable.md),
+- Plan anterior: [PLAN-2026-091](../completados/2026-12-20-91-combate-errores-prueba-jugable.md),
   pasos 2, 4 y 6 (lo que se rehace).
 - Diseño: [combate en capas](../../diseno/combate-refactor-en-capas.md),
   secciones 17 (la dirección) y 18 (el plan 091).
@@ -52,10 +52,23 @@ Rendimiento y éxitos se miden antes y después, con los mismos comandos.
   - las llamadas por pulso a `mapa_rutas` y a `Evaluador::nuevo`.
 - Tolerancia: la media no sube fuera del ruido (unos 10 %) y el máximo no
   pasa de 25 ms.
-- Paso 0: la medición lista además cada pulso de más de 16 ms (escenario,
-  semilla, pulso y la fase que más tardó). Es un cambio solo en la prueba.
-- Hoy (2026-12-20): las medias van de 0,8 a 7,7 ms y los máximos llegan a
-  23 ms (fuerte en descampado).
+- Los pulsos lentos: con `PICOS=16` la medición ya detalla, por etiqueta,
+  cada pulso de más de 16 ms. No hizo falta agregar nada.
+
+**Base del paso 0 (2026-12-20)**, con `PICOS=16`:
+
+- Las medias van de 0,9 a 8,4 ms. Las más altas son las calles ordenadas
+  con río y mar (8,4), el fuerte en descampado (8,2), el fuerte en ladera
+  (8,0) y el fuerte en ribera (7,9).
+- El máximo es de 27,4 ms (calles ordenadas, río).
+- Hay 33 pulsos de más de 16 ms, todos en las calles ordenadas, el fuerte
+  y una calle del barrio viejo. Salen de tres causas:
+  - `GrafoPasos::construir` dentro de la percepción, que se arma dos veces
+    en el pulso (8 a 15 ms);
+  - `conviene_juntos` al decidir el combate (5 a 12 ms);
+  - `mapa_rutas`, de 5 a 8 veces en el pulso (3 a 6 ms).
+- Ninguna de las tres es parte de este plan. Van al plan de rendimiento de
+  fondo, salvo que el cambio A sume a la tercera.
 
 ### Éxitos
 
@@ -65,14 +78,15 @@ Rendimiento y éxitos se miden antes y después, con los mismos comandos.
 - Se comparan los desenlaces (éxito, captura, retirada, sin desenlace,
   bloqueado), las trabas y la mediana de pulsos hasta el objetivo.
 - Dos puntos de comparación:
-  - **091**, la referencia que se regraba en el paso 0, que es la que manda;
+  - **091**, la referencia regrabada en el paso 0 (2026-12-20), que es la
+    que manda;
   - **6.7**, la referencia anterior (`git show
     1e35b49:crates/desert-tiger-app/tests/datos/capacidad.txt`), solo para
     ver si se recupera lo que perdió el 091.
 - Reproducción de los errores de la prueba jugable: `errores_prueba_jugable`
   en `ataque.rs`. Sus detectores no pueden volver a subir.
 
-**Éxitos de hoy por escenario (de 20)**, según el banco del paso 6 del 091:
+**Éxitos por escenario (de 20)**, en la referencia de la 6.7 y en la regrabada en el paso 0:
 
 | Escenario | 6.7 | 091 |
 |---|---|---|
@@ -272,19 +286,20 @@ hay que mirar en el banco.
   - la percepción se lleva un 25–30 % del pulso en los escenarios grandes;
   - el evaluador se arma de 2 a 4 veces por pulso.
 
-  La lista de pulsos lentos del paso 0 dirá qué va primero.
+  La base del paso 0 (ver «Medición») ya dice qué pesa en los picos.
 - **No es un error:** al rescatar a Tamin aparecen solo los bandidos que
   están en el campamento en ese momento (`mundo.ubicacion_actor`, ver
   `generacion/mision.rs`), entre 2 y 4.
 
 ## Pasos
 
-0. [ ] Cierre del 091 y punto de partida.
-   - Prueba jugable hecha (2026-12-20, sin errores graves).
-   - Regrabar la referencia del banco con el estado del 091 (visto bueno del
-     usuario al aprobar este plan) y mover el 091 a `completados/`.
-   - Sumar a la medición la lista de pulsos de más de 16 ms.
-   - Guardar la medición base de rendimiento y de éxitos.
+0. [x] Cierre del 091 y punto de partida. (2026-12-20)
+   - Prueba jugable hecha, sin errores graves.
+   - Referencia del banco regrabada con el estado del 091, con el visto
+     bueno del usuario. Los éxitos coinciden con la tabla de «Éxitos».
+   - 091 movido a `completados/`.
+   - Base de rendimiento en «Medición». Los pulsos lentos ya los lista
+     `PICOS`.
 1. [ ] A: la capa de peligro inmediato, el riesgo por encargo y las rutas
    con costo; borrar los vetos.
 2. [ ] B: el compromiso del reparto para los `Ir`; el lugar para arrimarse

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-091 |
-| Estado | En curso (aprobado el 2026-12-20) |
+| Estado | Completado (2026-12-20) |
 | Creado | 2026-12-20 |
 | Actualizado | 2026-12-20 |
 
@@ -328,9 +328,9 @@ Pruebas: las fallas de antes.
        (2026-12-20, ver «Paso 5».)
 6. [x] C: la búsqueda del objetivo repartida por el plan.
        (2026-12-20, ver «Paso 6»: juntos fuera del sigilo.)
-7. [ ] Cierre: banco (con visto bueno para regrabar), rendimiento, prueba
-       jugable y documentos. (2026-12-20: documentos y resultado hechos;
-       faltan la prueba jugable y regrabar.)
+7. [x] Cierre: banco (con visto bueno para regrabar), rendimiento, prueba
+       jugable y documentos. (2026-12-20: prueba jugable sin errores graves;
+       referencia del banco regrabada en el paso 0 del PLAN-2026-092.)
 
 Cada paso con su commit, banco y rendimiento.
 
@@ -355,8 +355,15 @@ Cada paso con su commit, banco y rendimiento.
 
 ## Resultado de la implementación
 
-> Completar antes de mover a `completados/`. Pendiente: la prueba jugable
-> del usuario y regrabar la referencia del banco (con su visto bueno).
+Terminado el 2026-12-20. La prueba jugable del usuario (rescate de Tamin en
+el campamento y el palacio, atacar a Kazir) no mostró errores graves. La
+referencia del banco se regrabó con este estado (paso 0 del
+[PLAN-2026-092](../pendientes/2026-12-20-92-combate-sin-parches.md)). Frente a la de la
+6.7, bajaron los éxitos en las calles ordenadas (14 a 9), el campamento (11 a
+7), el fuerte (5 a 2) y la aduana del Gran puerto (3 a 0). El usuario lo
+acepta por ahora, porque la diferencia no es grande, y lo vuelve a mirar
+cuando lleguen las armas y los otros sistemas. Tres de los arreglos (pasos
+2, 4 y 6) tienen algo de parche y se rehacen en el 092.
 
 - Fecha de finalización: pendiente de la prueba jugable.
 - Resultado (2026-12-20): pasos 1 a 6 hechos y commiteados. En la
