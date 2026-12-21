@@ -927,16 +927,9 @@ impl Encuentro {
                 },
                 None => Encargo::Accion(Intento::Esperar),
             },
-            (
-                _,
-                Some(Papel::Apostado {
-                    centro,
-                    borde,
-                    a_salvo,
-                }),
-            ) => Encargo::Ir {
+            (_, Some(Papel::Apostado { centro })) => Encargo::Ir {
                 clase: Clase::Linea,
-                casillas: Self::cerca_de(centro, self.casillas_apostado(centro, borde, a_salvo)),
+                casillas: Self::cerca_de(centro, self.casillas_del_puesto(centro)),
                 respaldo: Intento::Esperar,
             },
             (_, Some(Papel::Acecho { blanco })) => {

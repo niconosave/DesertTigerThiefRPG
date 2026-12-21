@@ -368,6 +368,15 @@ pub(crate) struct Pizarra {
     >,
     /// Conos de vista por (casilla, mirada), con la revisión de geometría.
     pub(crate) conos: Option<(u64, BTreeMap<(Posicion, (i8, i8)), Arc<[Posicion]>>)>,
+    /// Lo que vigila cada guardia en una vuelta entera de su rutina, con la
+    /// clave con que se calculó.
+    pub(crate) rutinas: BTreeMap<
+        IdFicha,
+        (
+            super::super::vigilancia::ClaveRutina,
+            Arc<std::collections::BTreeSet<Posicion>>,
+        ),
+    >,
     /// Campos de salida por grafo, bando y versión de sus notas.
     pub(crate) campos_salida: Vec<super::super::amenaza::CampoGuardado>,
     /// Esqueletos del evaluador de postura, por grafo.

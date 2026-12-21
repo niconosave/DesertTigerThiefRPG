@@ -6,9 +6,9 @@
 //!   sin ser vistos, lo eliminan rápido; si los descubren en el camino,
 //!   quedan rodeados. Es una consigna dentro del plan: siguen emboscando.
 //! - **Formar línea y cargar** contra el enemigo más cercano, contra todos
-//!   juntos pero con la sorpresa. Es otra consigna dentro del plan: la línea
-//!   se arrima sin ser vista hasta dos casillas de él, los primeros esperan
-//!   a los demás, y recién ahí carga (pasa a asaltar con la orden de cargar).
+//!   juntos pero con la sorpresa. Es otra consigna dentro del plan: van sin
+//!   ser vistos al lugar para cargar (ver `sigilo`), los primeros esperan a
+//!   los demás, y recién ahí cargan (pasan a asaltar con la orden de cargar).
 //!   Si los ven antes, cargan desde donde estén.
 //!
 //! El mirador sale del mapa. Tiene que ser una casilla a la que el grupo
@@ -22,7 +22,6 @@ use super::super::combate::{Decision, Efecto};
 use super::super::vigilancia::{ALCANCE_VISTA, COSTO_VISTO, linea};
 use super::super::*;
 use super::Cambio;
-use super::sigilo::RADIO_PUESTO;
 
 impl Encuentro {
     pub(super) fn decidir_emboscar(
@@ -40,14 +39,18 @@ impl Encuentro {
         let mut efectos = vec![];
         let papeles = if plan.tiene(Consigna::Escabullirse) {
             self.acecho(disponibles)
-        } else if plan.tiene(Consigna::Arrimarse) {
-            let (centro, papeles) = self.arrimarse(disponibles);
-            efectos.push(Efecto::Puesto(plan.id, centro));
-            papeles
         } else {
-            let (puesto, papeles) = self.ir_al_mirador(plan, disponibles);
+            let puesto = if plan.tiene(Consigna::Arrimarse) {
+                self.lugar_para_cargar(plan, disponibles)
+            } else {
+                // El mirador se conserva mientras siga a salvo y con lugar
+                // para todos.
+                plan.puesto
+                    .filter(|p| self.hay_lugar_en_el_puesto(*p, disponibles))
+                    .or_else(|| self.mirador(disponibles))
+            };
             efectos.push(Efecto::Puesto(plan.id, puesto));
-            papeles
+            Self::al_puesto(puesto, disponibles)
         };
         Decision {
             tipo: TipoComportamiento::Acechar,
@@ -55,32 +58,6 @@ impl Encuentro {
             inicio: None,
             efectos,
         }
-    }
-
-    /// Todos al mirador, a esperar en las casillas de alrededor que nadie
-    /// vigilará (cuál toma cada uno lo reparte el reparto). El mirador se
-    /// conserva mientras siga a salvo y con lugar para todos.
-    fn ir_al_mirador(
-        &self,
-        plan: &PlanLocal,
-        disponibles: &[IdFicha],
-    ) -> (Option<Posicion>, BTreeMap<IdFicha, Papel>) {
-        let vigente = plan
-            .puesto
-            .filter(|p| self.hay_lugar_en_el_mirador(*p, disponibles));
-        let puesto = vigente.or_else(|| self.mirador(disponibles));
-        let papeles = disponibles
-            .iter()
-            .map(|id| {
-                let papel = puesto.map_or(Papel::Espera, |centro| Papel::Apostado {
-                    centro,
-                    borde: false,
-                    a_salvo: true,
-                });
-                (*id, papel)
-            })
-            .collect();
-        (puesto, papeles)
     }
 
     /// Escabulléndose: todos hacia el objetivo, por donde no los vean, para
@@ -138,7 +115,7 @@ impl Encuentro {
                 )),
             );
         }
-        if self.en_el_mirador(plan) {
+        if self.en_el_puesto(plan) {
             return cambio(
                 TipoPlan::Asaltar,
                 MotivoCambioPlan::EnPosicion,
@@ -149,30 +126,6 @@ impl Encuentro {
             );
         }
         self.sin_paso_oculto(plan).then(|| self.ofrecer_sin_paso())
-    }
-
-    /// Todos los que pueden actuar están juntos en el mirador: a no más de
-    /// `RADIO_PUESTO` de él y donde nadie vigilará. Cuál casilla ocupa cada
-    /// uno no importa: en un pasillo, el último no siempre llega a la suya.
-    fn en_el_mirador(&self, plan: &PlanLocal) -> bool {
-        let miembros: Vec<IdFicha> = plan
-            .participantes
-            .iter()
-            .copied()
-            .filter(|id| self.ficha(*id).is_some_and(|f| f.puede_actuar()))
-            .collect();
-        let Some(puesto) = plan
-            .puesto
-            .filter(|p| self.hay_lugar_en_el_mirador(*p, &miembros))
-        else {
-            return false;
-        };
-        !miembros.is_empty()
-            && miembros.iter().all(|id| {
-                self.ficha(*id).is_some_and(|f| {
-                    distancia(f.posicion, puesto) <= RADIO_PUESTO && self.a_salvo(f.posicion)
-                })
-            })
     }
 
     /// El mejor mirador al alcance del grupo, si hay alguno. Ver la
@@ -198,7 +151,7 @@ impl Encuentro {
             .iter()
             .filter(|(_, (coste, _))| *coste < COSTO_VISTO)
             .filter_map(|(q, (coste, _))| {
-                if !self.hay_lugar_en_el_mirador(*q, miembros) {
+                if !self.hay_lugar_en_el_puesto(*q, miembros) {
                     return None;
                 }
                 let sin_vista =
@@ -223,12 +176,5 @@ impl Encuentro {
             })
             .min()
             .map(|(_, q)| q)
-    }
-
-    /// Si junto al mirador hay casillas que nadie vigilará para todos.
-    fn hay_lugar_en_el_mirador(&self, mirador: Posicion, miembros: &[IdFicha]) -> bool {
-        self.a_salvo(mirador)
-            && self.transitable(mirador)
-            && self.casillas_apostado(mirador, false, true).len() >= miembros.len()
     }
 }

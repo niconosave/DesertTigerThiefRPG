@@ -2,7 +2,8 @@
 //! guardias»): el grupo anota en qué pulsos vio vigilada cada casilla y
 //! deduce de eso cuándo volverá a estarlo. No simula a los guardias: solo
 //! recuerda lo que los vio mirar, como quien se queda observando antes de
-//! colarse.
+//! colarse. Qué casillas vigila cada uno alguna vez no sale de acá, sino de
+//! su rutina (`Encuentro::rutina_vigilada`): lo que miró de paso no cuenta.
 use super::{IdFicha, Posicion};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,8 +28,8 @@ struct Tramo {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) struct MemoriaVigilancia {
     casillas: BTreeMap<Posicion, Vec<Tramo>>,
-    /// Lo que se vio vigilar a cada guardia, alguna vez.
-    por_vigia: BTreeMap<IdFicha, BTreeSet<Posicion>>,
+    /// Los guardias que el grupo vio alguna vez.
+    vistos: BTreeSet<IdFicha>,
     /// Último pulso anotado.
     ultimo: Option<u64>,
 }
@@ -80,9 +81,8 @@ impl MemoriaVigilancia {
             return;
         }
         for (id, cono) in conos {
-            let del_vigia = self.por_vigia.entry(id).or_default();
+            self.vistos.insert(id);
             for &q in cono {
-                del_vigia.insert(q);
                 let tramos = self.casillas.entry(q).or_default();
                 match tramos.last_mut() {
                     Some(t) if t.hasta + 1 >= pulso => t.hasta = t.hasta.max(pulso),
@@ -111,12 +111,8 @@ impl MemoriaVigilancia {
         self.casillas.iter().map(move |(q, t)| (*q, leer(t, ahora)))
     }
 
-    pub(super) fn alguna_vez(&self) -> impl Iterator<Item = Posicion> + '_ {
-        self.casillas.keys().copied()
-    }
-
-    pub(super) fn por_vigia(&self) -> impl Iterator<Item = (IdFicha, &BTreeSet<Posicion>)> {
-        self.por_vigia.iter().map(|(id, c)| (*id, c))
+    pub(super) fn vistos(&self) -> impl Iterator<Item = IdFicha> + '_ {
+        self.vistos.iter().copied()
     }
 }
 

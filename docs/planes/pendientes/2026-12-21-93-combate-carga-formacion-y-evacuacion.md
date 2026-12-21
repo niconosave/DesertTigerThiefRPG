@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-093 |
-| Estado | Diseño aceptado (2026-12-21). Código autorizado; etapas 1, 2.1, 2.2 y 2.4 hechas |
+| Estado | Diseño aceptado (2026-12-21). Código autorizado; etapas 1 y 2 hechas |
 | Creado | 2026-12-21 |
 | Actualizado | 2026-12-21 |
 
@@ -62,7 +62,7 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
    - 84 partidas repetidas: 82 iguales línea por línea y 2 donde solo cambia, un
      pulso antes, el nombre del plan. El banco da los mismos resultados.
    - Lo único que cambia: con «Por el objetivo», elegir «Cargar» ahora carga.
-2. [ ] **El grupo junto.**
+2. [x] **El grupo junto.** (2026-12-21)
    1. [x] El bono: al lado del atacado, hasta +2, contra cualquier ataque y
       también contra las heridas. (2026-12-21) En 84 partidas, los golpes con
       bono pasan del 21 % al 47 %. Hieren el 30 %, 26 % y 17 % con ninguno, uno y
@@ -83,7 +83,22 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
         varía entre corridas; se vuelve a mirar en la etapa 3.
       - Pruebas: ninguna falla nueva. La de llegar en bloque admite 3 casillas de
         diferencia en vez de 2 hasta que exista la carrera (3.2).
-   3. [ ] El lugar para cargar en silencio, elegido para todo el grupo.
+   3. [x] El lugar para cargar en silencio, elegido para todo el grupo.
+      (2026-12-21)
+      - Un solo lugar, a 4 pasos o menos del blanco, adonde llegan todos sin ser
+        vistos. Entre los posibles, el de la mejor carga. El plan lo conserva
+        mientras sirva. El mirador y este lugar son ahora el mismo concepto.
+      - Qué casillas vigila cada guardia sale de su rutina; cuándo las vigila, de
+        lo que el grupo observó.
+      - En las partidas del palacio donde hay lugar, llegan juntos. La que tardaba
+        49 pulsos tarda 16. Los descubren antes de cargar en 2 de 14 (antes, 5 de
+        17).
+      - Sin nadie a la vista o sin camino escondido, cargan desde donde están a
+        los 8 pulsos, como antes.
+      - Con 2 pasos en vez de 4 los descubren más (4 de 14): quedan 4.
+      - Banco: 46 éxitos, 18 capturas y 2 bloqueos. La baja es azar: Descampado,
+        el que más cambia, da 54 éxitos contra 58 en 120 semillas.
+      - Rendimiento: igual que el cierre del 092.
    4. [x] Nadie levanta a un caído en plena pelea, en ningún bando. (2026-12-21)
       Se borra «Al caído» con todo lo que solo usaba ella: el papel de cubrir, el
       refugio, su motivo y un desenlace. En las 84 partidas quedan 15 recogidas,

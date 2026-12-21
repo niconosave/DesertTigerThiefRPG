@@ -71,6 +71,14 @@ pub struct PasoVigia {
     pub mirada: (i8, i8),
 }
 
+/// De qué depende lo que vigila un guardia en su rutina.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ClaveRutina {
+    revision: u64,
+    desconfia: bool,
+    rutina: Vec<PasoVigia>,
+}
+
 /// Rutina y estado de un guardia.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Vigia {
@@ -872,7 +880,6 @@ impl Encuentro {
         let _perfil = crate::perfil::medir("prever_vigilancia");
         self.vigilancia_prevista.clear();
         self.vigilancia_siempre.clear();
-        self.vigilancia_alguna_vez.clear();
         self.vigilancia_por_vigia.clear();
         self.puertas_oidas.clear();
         if !self.guardia_tranquila() {
@@ -906,6 +913,17 @@ impl Encuentro {
         self.direccion
             .memoria_vigilancia
             .anotar(pulso, conos.iter().map(|(id, c)| (*id, &c[..])));
+        self.vigilancia_por_vigia = self
+            .direccion
+            .memoria_vigilancia
+            .vistos()
+            .filter(|id| !self.enterado(*id))
+            .filter(|id| {
+                self.ficha(*id)
+                    .is_some_and(|f| f.puede_actuar() && !f.dormido)
+            })
+            .filter_map(|id| Some((id, self.rutina_vigilada(id)?)))
+            .collect();
         // El respaldo: se activa al vencer el plazo de observar y vale
         // mientras siga el mismo plan.
         let plan = self
@@ -977,15 +995,58 @@ impl Encuentro {
         }
     }
 
+    /// Todo lo que un guardia vigila en una vuelta entera de su rutina, sin
+    /// los desvíos: lo que miró una vez de paso no cuenta. Quien acompaña a
+    /// otro mira hacia donde mira él. Se guarda en la pizarra.
+    fn rutina_vigilada(&self, id: IdFicha) -> Option<std::sync::Arc<BTreeSet<Posicion>>> {
+        let v = self.vigias.get(&id)?;
+        let rutina = &v
+            .acompana
+            .and_then(|p| self.vigias.get(&p))
+            .unwrap_or(v)
+            .rutina;
+        let clave = ClaveRutina {
+            revision: self.contexto.revision_geometria,
+            desconfia: self.desconfian.contains(&id),
+            rutina: rutina.clone(),
+        };
+        if let Some((c, r)) = self.derivados.pizarra.borrow().rutinas.get(&id)
+            && *c == clave
+        {
+            return Some(std::sync::Arc::clone(r));
+        }
+        let vigiladas: std::sync::Arc<BTreeSet<Posicion>> = std::sync::Arc::new(
+            rutina
+                .iter()
+                .flat_map(|p| self.cono_vigia(p.en, p.mirada, clave.desconfia).to_vec())
+                .collect(),
+        );
+        self.derivados
+            .pizarra
+            .borrow_mut()
+            .rutinas
+            .insert(id, (clave, std::sync::Arc::clone(&vigiladas)));
+        Some(vigiladas)
+    }
+
+    /// Si algún guardia que el grupo vio vigila la casilla en su rutina.
+    fn en_alguna_rutina(&self, q: Posicion) -> bool {
+        self.vigilancia_por_vigia
+            .iter()
+            .any(|(_, c)| c.contains(&q))
+    }
+
     /// La previsión según la memoria: lo de ahora es lo que se ve; lo que
     /// sigue, lo que se deduce de cada casilla. Una casilla sin patrón cuenta
-    /// como vigilada siempre: pasar sin saber es un riesgo.
+    /// como vigilada siempre: pasar sin saber es un riesgo. Lo que un guardia
+    /// miró fuera de su rutina cuenta solo mientras lo mira.
     fn leer_memoria_vigilancia(&mut self, conos: &[(IdFicha, std::sync::Arc<[Posicion]>)]) {
         let horizonte = usize::from(HORIZONTE_SIGILO);
         let ahora: BTreeSet<Posicion> = conos.iter().flat_map(|(_, c)| c.iter().copied()).collect();
         let mut previstas = vec![ahora; horizonte + 1];
         let mut siempre = BTreeSet::new();
-        for (q, lectura) in self.direccion.memoria_vigilancia.lecturas(self.pulso) {
+        let lecturas = self.direccion.memoria_vigilancia.lecturas(self.pulso);
+        for (q, lectura) in lecturas.filter(|(q, _)| self.en_alguna_rutina(*q)) {
             if lectura == memoria_vigilancia::Lectura::SinPatron {
                 siempre.insert(q);
             }
@@ -997,13 +1058,6 @@ impl Encuentro {
                 }
             }
         }
-        self.vigilancia_alguna_vez = self.direccion.memoria_vigilancia.alguna_vez().collect();
-        self.vigilancia_por_vigia = self
-            .direccion
-            .memoria_vigilancia
-            .por_vigia()
-            .map(|(id, c)| (id, c.clone()))
-            .collect();
         self.vigilancia_prevista = previstas;
         self.vigilancia_siempre = siempre;
     }
@@ -1018,17 +1072,9 @@ impl Encuentro {
         // Se sigue a los guardias hasta que todos vuelven a su rutina y un
         // horizonte más: lo que vigilan durante todo ese horizonte es lo que
         // vigilan siempre (un distraído o uno que fue a ver un ruido vuelve a
-        // vigilar lo de siempre). Si alguna ronda es más larga, se la sigue
-        // una vuelta entera: lo que nunca vigilan es lo que está a salvo.
+        // vigilar lo de siempre).
         let horizonte = usize::from(HORIZONTE_SIGILO);
-        let vuelta = guardias
-            .iter()
-            .map(|(_, _, v, _)| usize::from(v.vuelta()))
-            .max()
-            .unwrap_or(0)
-            .max(horizonte);
         let mut previstas: Vec<BTreeSet<Posicion>> = vec![];
-        let mut por_vigia: Vec<BTreeSet<Posicion>> = vec![BTreeSet::new(); guardias.len()];
         let mut en_rutina = None;
         for t in 0.. {
             if t > 0 {
@@ -1041,10 +1087,8 @@ impl Encuentro {
                 }
             }
             let mut vigiladas = BTreeSet::new();
-            for (i, (_, p, v, d)) in guardias.iter().enumerate() {
-                let cono = self.cono_vigia(*p, v.mirada, *d);
-                vigiladas.extend(cono.iter().copied());
-                por_vigia[i].extend(cono.iter().copied());
+            for (_, p, v, d) in &guardias {
+                vigiladas.extend(self.cono_vigia(*p, v.mirada, *d).iter().copied());
             }
             previstas.push(vigiladas);
             if en_rutina.is_none()
@@ -1052,7 +1096,7 @@ impl Encuentro {
             {
                 en_rutina = Some(t);
             }
-            if en_rutina.is_some_and(|k| t >= horizonte.max(k + vuelta)) {
+            if en_rutina.is_some_and(|k| t >= k + horizonte) {
                 break;
             }
         }
@@ -1063,17 +1107,19 @@ impl Encuentro {
                 .iter()
                 .all(|v| v.contains(q))
         });
-        self.vigilancia_alguna_vez = previstas.iter().flatten().copied().collect();
-        self.vigilancia_por_vigia = guardias.iter().map(|(id, ..)| *id).zip(por_vigia).collect();
         previstas.truncate(horizonte + 1);
         self.vigilancia_prevista = previstas;
         self.vigilancia_siempre = siempre;
     }
 
-    /// Si nadie de los guardias que ve el grupo vigilará nunca la casilla:
-    /// ni en lo que prevé ni en una vuelta entera de sus rondas.
+    /// Si ninguno de los guardias que vio el grupo vigila la casilla ahora ni
+    /// en su rutina.
     pub(super) fn a_salvo(&self, q: Posicion) -> bool {
-        !self.vigilancia_alguna_vez.contains(&q)
+        !self.en_alguna_rutina(q)
+            && !self
+                .vigilancia_prevista
+                .first()
+                .is_some_and(|v| v.contains(&q))
     }
 
     /// Rutas de una ficha del grupo que se infiltra, sobre lo que conoce: un
@@ -2168,6 +2214,37 @@ pub(super) mod pruebas {
         let mut cuenta = Cuenta(0);
         e.vigilar(&mut cuenta).unwrap();
         assert_eq!(cuenta.0, 0);
+    }
+
+    #[test]
+    fn lo_que_un_guardia_mira_de_paso_no_queda_vigilado() {
+        let (mut e, g) = centinela_indisciplinado();
+        let sala = e.espacio_en(p(14, 8)).unwrap();
+        e.espacios_descubiertos.insert(sala);
+        e.fichas[0].posicion = p(16, 8);
+        let en = e.ficha(g).unwrap().posicion;
+        let mirada = e.vigia(g).unwrap().mirada;
+        let rutina: BTreeSet<Posicion> = e.cono(en, mirada).into_iter().collect();
+        e.vigias.retain(|id, _| *id == g);
+        // Mira un momento hacia el sur y vuelve a lo suyo.
+        e.vigias.get_mut(&g).unwrap().mirada = (0, 1);
+        let de_paso: Vec<Posicion> = e
+            .cono(en, (0, 1))
+            .into_iter()
+            .filter(|q| !rutina.contains(q))
+            .collect();
+        e.prever_vigilancia();
+        assert!(!de_paso.is_empty() && de_paso.iter().all(|q| !e.a_salvo(*q)));
+        e.vigias.get_mut(&g).unwrap().mirada = mirada;
+        e.pulso += 1;
+        e.prever_vigilancia();
+        assert!(de_paso.iter().all(|q| e.a_salvo(*q)));
+        assert!(
+            e.vigilancia_prevista
+                .iter()
+                .all(|v| de_paso.iter().all(|q| !v.contains(q)))
+        );
+        assert!(rutina.iter().all(|q| !e.a_salvo(*q)));
     }
 
     #[test]

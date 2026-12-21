@@ -271,6 +271,14 @@ dos y uno. Pasa a elegirse **un lugar para todo el grupo**:
 miró de paso queda marcada como vigilada siempre. Por eso falló el lugar elegido
 contra el mercader.
 
+La rutina dice **qué** casillas vigila cada guardia que el grupo vio. **Cuándo**
+las vigila lo sigue deduciendo de lo que observó: conocer también los tiempos
+exactos es lo que se descartó en el PLAN-2026-089, porque se escabullían con una
+precisión que no es natural.
+
+Si no ven a ningún enemigo, o no hay un lugar al que lleguen todos sin ser vistos,
+cargan desde donde están.
+
 ## 6. Los caídos en plena pelea
 
 **Mientras hay combate, nadie levanta a un caído**, en ninguno de los dos

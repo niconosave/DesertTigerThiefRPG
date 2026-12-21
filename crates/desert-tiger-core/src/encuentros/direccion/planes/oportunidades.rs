@@ -221,6 +221,8 @@ impl Encuentro {
     fn agregar_consignas(&mut self, plan: IdPlan, consignas: &[Consigna]) {
         if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == plan) {
             p.avance = Avance::default();
+            // Otra intención, otro lugar.
+            p.puesto = None;
             for c in consignas {
                 if !p.tiene(*c) {
                     p.consignas.push(*c);

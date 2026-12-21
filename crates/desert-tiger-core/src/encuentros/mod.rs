@@ -233,7 +233,8 @@ pub struct PlanLocal {
     pub bloqueo: Option<MotivoBloqueo>,
     /// Por qué existe: el inicial o el cambio de plan que lo creó.
     pub origen: OrigenPlan,
-    /// Lugar al que el plan lleva al grupo: el mirador de la emboscada.
+    /// Lugar al que el plan lleva al grupo a esperar sin ser visto: el
+    /// mirador de la emboscada o el lugar para cargar.
     pub puesto: Option<Posicion>,
     /// Lo que el jugador decidió dentro del plan; muere con él.
     pub consignas: Vec<Consigna>,
@@ -888,10 +889,9 @@ pub struct Encuentro {
     /// Lo que esos guardias vigilan siempre, de vuelta en su rutina: cuenta
     /// más allá del horizonte de la previsión.
     vigilancia_siempre: BTreeSet<Posicion>,
-    /// Lo que esos guardias vigilarán alguna vez: lo de afuera está a salvo.
-    vigilancia_alguna_vez: BTreeSet<Posicion>,
-    /// Lo mismo, por vigía.
-    vigilancia_por_vigia: Vec<(IdFicha, BTreeSet<Posicion>)>,
+    /// Lo que cada guardia que el grupo vio vigila alguna vez en su rutina:
+    /// lo de afuera está a salvo.
+    vigilancia_por_vigia: Vec<(IdFicha, std::sync::Arc<BTreeSet<Posicion>>)>,
     /// Puertas cerradas que, al abrirlas, oiría alguno de esos guardias.
     puertas_oidas: BTreeSet<IdElementoLocal>,
     /// Hubo un acto del grupo: un golpe o una herida entre bandos, un robo

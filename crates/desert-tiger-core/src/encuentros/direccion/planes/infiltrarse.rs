@@ -14,12 +14,12 @@ impl Encuentro {
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Decision {
         if plan.tiene(Consigna::Arrimarse) {
-            let (centro, papeles) = self.arrimarse(disponibles);
+            let puesto = self.lugar_para_cargar(plan, disponibles);
             return Decision {
                 tipo: TipoComportamiento::Acechar,
-                papeles,
+                papeles: Self::al_puesto(puesto, disponibles),
                 inicio: None,
-                efectos: vec![Efecto::Puesto(plan.id, centro)],
+                efectos: vec![Efecto::Puesto(plan.id, puesto)],
             };
         }
         self.decidir_generico(plan, disponibles, reservados)

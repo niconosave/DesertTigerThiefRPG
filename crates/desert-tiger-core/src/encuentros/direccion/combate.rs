@@ -2723,6 +2723,30 @@ pub(in crate::encuentros) mod pruebas {
         panic!("no llegaron a cargar");
     }
     #[test]
+    fn para_cargar_en_silencio_van_todos_al_mismo_lugar() {
+        // Ya del otro lado del barranco, cada uno por su lado y con un solo
+        // enemigo, que les da la espalda.
+        let mut e = hasta_el_mirador(0);
+        e.elegir(Opcion::Cargar).unwrap();
+        e.espacios_descubiertos = e.contexto.espacios.iter().map(|x| x.id).collect();
+        let jefe = e.objetivo.unwrap();
+        e.vigias.retain(|id, _| *id == jefe);
+        for f in e.fichas.iter_mut().filter(|f| !f.aliado && f.id != jefe) {
+            f.golpes = 2;
+        }
+        ubicar(&mut e, &[(0, 23, 2), (1, 23, 13), (2, 23, 8), (3, 28, 8)]);
+        e.vigias.get_mut(&jefe).unwrap().mirada = (1, 0);
+        for _ in 0..2 {
+            e.avanzar(&mut Semilla(1)).unwrap();
+        }
+        let centro = e.plan_activo(true).unwrap().puesto.expect("hay lugar");
+        for f in e.fichas.iter().filter(|f| f.aliado) {
+            let papel = e.direccion(f.id).map(|d| d.papel);
+            assert_eq!(papel, Some(Papel::Apostado { centro }));
+        }
+        assert!(e.a_salvo(centro) && e.casillas_del_puesto(centro).len() >= 3);
+    }
+    #[test]
     #[ignore = "diagnóstico: cómo terminan las emboscadas según la elección"]
     fn diagnostico_emboscadas() {
         for opcion in [Opcion::Escabullirse, Opcion::Cargar] {

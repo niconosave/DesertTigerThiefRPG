@@ -673,7 +673,6 @@ impl Encuentro {
             ubicados: BTreeMap::new(),
             vigilancia_prevista: vec![],
             vigilancia_siempre: BTreeSet::new(),
-            vigilancia_alguna_vez: BTreeSet::new(),
             vigilancia_por_vigia: Vec::new(),
             puertas_oidas: BTreeSet::new(),
             hubo_acto: false,

@@ -27,9 +27,12 @@ const HERIDA: i64 = 1000;
 const RONDAS: u8 = 2;
 /// Lo que cuesta cada pulso de camino: medio golpe parejo.
 const COSTO_PASO: i64 = 150;
-const MEJORA_MINIMA: i64 = 50;
+/// Dos ubicaciones que rinden parecido difieren en menos que esto.
+pub(in crate::encuentros) const MEJORA_MINIMA: i64 = 50;
 /// Pasos que pueden dar los rivales cuando vienen.
 const PASOS_DE_RESPUESTA: u8 = 4;
+/// Lo que corre cada uno en una carga desde un lugar escondido, en pulsos.
+const CARRERA: u8 = 4;
 /// Vueltas de mejora, como mucho.
 const VUELTAS: u8 = 4;
 
@@ -108,6 +111,54 @@ impl Evaluador {
         foco: Option<IdFicha>,
         previas: impl Fn(IdFicha) -> Option<Posicion>,
     ) -> BTreeMap<IdFicha, Puesto> {
+        self.ubicar(actores, foco, previas).0
+    }
+
+    /// Lo que rinde atacar desde esas casillas en vez de donde están; `None`
+    /// si nadie tiene desde dónde atacar.
+    pub(in crate::encuentros) fn valor_desde(
+        &self,
+        lugares: impl Iterator<Item = (IdFicha, Posicion)>,
+    ) -> Option<i64> {
+        let lugares: BTreeMap<IdFicha, Posicion> = lugares.collect();
+        let actores: Vec<IdFicha> = lugares.keys().copied().collect();
+        let mut desde = self.actuales.clone();
+        desde.extend(lugares);
+        self.con_los_nuestros_en(desde)
+            .ubicar(&actores, None, |_| None)
+            .1
+    }
+
+    /// Las casillas desde las que se llega a atacar a quien está en `rival`
+    /// en `CARRERA` pulsos o menos, con lo que se tarda en tocarlo.
+    pub(in crate::encuentros) fn a_distancia_de_carrera(
+        &self,
+        rival: Posicion,
+    ) -> BTreeMap<Posicion, u8> {
+        let Some(&origen) = self.base.indice.get(&rival) else {
+            return BTreeMap::new();
+        };
+        let otros: BTreeSet<usize> = self
+            .fuentes
+            .iter()
+            .map(|(_, s)| *s)
+            .filter(|s| *s != origen)
+            .collect();
+        self.inundar(origen, &otros, &BTreeSet::new(), CARRERA + 1)
+            .into_iter()
+            .enumerate()
+            .filter(|(c, t)| *c != origen && *t != SIN_LLEGADA)
+            .map(|(c, t)| (self.base.posiciones[c], t))
+            .collect()
+    }
+
+    /// `ubicar_ataque` con el valor de lo elegido, si hubo que elegir.
+    fn ubicar(
+        &self,
+        actores: &[IdFicha],
+        foco: Option<IdFicha>,
+        previas: impl Fn(IdFicha) -> Option<Posicion>,
+    ) -> (BTreeMap<IdFicha, Puesto>, Option<i64>) {
         let _perfil = crate::perfil::medir("ubicar_ataque");
         let toca = |c: usize| {
             self.fuentes
@@ -167,7 +218,7 @@ impl Evaluador {
             !opciones.is_empty()
         });
         if candidatos.is_empty() {
-            return resultado;
+            return (resultado, None);
         }
         let parado = |id: &IdFicha| Some((self.origen(*id)?, *self.pelean.get(id)?));
         let elegidos: BTreeSet<IdFicha> = candidatos.iter().map(|(id, ..)| *id).collect();
@@ -196,13 +247,13 @@ impl Evaluador {
             .map(|(id, ..)| self.base.indice.get(&previas(*id)?).copied())
             .collect();
         let opciones: Vec<Vec<Opcion>> = candidatos.iter().map(|(_, o, _)| o.clone()).collect();
-        let mut elegidas = busqueda.mejor(&opciones, &previas);
+        let (mut elegidas, valor) = busqueda.mejor(&opciones, &previas);
         let ids: Vec<IdFicha> = candidatos.iter().map(|(id, ..)| *id).collect();
         self.abrir_paso(&ids, &opciones, &mut elegidas);
         for (id, (c, _)) in ids.iter().zip(elegidas) {
             self.anotar(&mut resultado, *id, c);
         }
-        resultado
+        (resultado, Some(valor))
     }
 
     /// En un paso angosto, el de adelante toma el puesto más lejano: si
@@ -287,8 +338,9 @@ impl Evaluador {
 }
 
 impl Busqueda<'_> {
-    /// La mejor ubicación que encuentra: una opción para cada actor.
-    fn mejor(&mut self, opciones: &[Vec<Opcion>], previas: &[Option<usize>]) -> Vec<Opcion> {
+    /// La mejor ubicación que encuentra, una opción para cada actor, y su
+    /// valor.
+    fn mejor(&mut self, opciones: &[Vec<Opcion>], previas: &[Option<usize>]) -> (Vec<Opcion>, i64) {
         let (actual, valor) = self.mejorar(opciones, self.partida(opciones, previas));
         let mut juntos = None;
         let mut piso = i64::MIN;
@@ -300,8 +352,8 @@ impl Busqueda<'_> {
             }
         }
         match juntos.map(|partida| self.mejorar(opciones, partida)) {
-            Some((otra, v)) if v > valor.saturating_add(MEJORA_MINIMA) => otra,
-            _ => actual,
+            Some((otra, v)) if v > valor.saturating_add(MEJORA_MINIMA) => (otra, v),
+            _ => (actual, valor),
         }
     }
 
