@@ -146,7 +146,10 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       - A considerar: alargar la carrera (hoy 4 pasos). Con 6 y 8 pasos se
         lanzan casi desde el mismo lugar: la IA decide cargar con el rival a 3
         casilleros. Propuesta en el diseño de la carga, 4.9 (decidir si cargar),
-        sin código hasta el visto bueno.
+        sin código hasta el visto bueno. La segunda versión decide por si hace
+        falta pelear y por el daño de la línea final, y compara con resistir en
+        un paso angosto; usa la cuenta de rutas de la etapa 4, así que iría
+        después de ella.
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
    1. [ ] Contar los ataques de oportunidad en toda la ruta.
    2. [ ] Va uno: el de menos riesgo, con un ataque como mucho. No se cambia en el

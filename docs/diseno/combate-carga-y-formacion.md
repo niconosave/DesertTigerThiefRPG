@@ -293,7 +293,92 @@ cuando decide cargar, el rival ya está a unos 3 casilleros.
    negativo (−500 a −2000 en las partidas). Dice cuánto rinde atacar, no si
    rinde más que esperar.
 
-#### La propuesta
+#### Segunda versión (propuesta vigente)
+
+La decisión no pasa por la distancia. Pasa por dos preguntas: **si hace falta
+pelear** para lograr lo que vinieron a hacer, y **si cargando hacen más daño del
+que reciben**. La distancia solo dice cuándo se lanzan, como en la 4.2.
+
+1. **La orden del jugador sigue mandando**, como hoy.
+2. **¿Hace falta pelear?** No se arriesga daño que no hace falta.
+   - **Quien ataca** (rescatar, robar, matar): hace falta si no hay forma de
+     llegar a lo suyo sin pasar por los enemigos. Se mira con la misma cuenta de
+     rutas de «Por el objetivo» (7.4): si hay una ruta con un ataque de
+     oportunidad como mucho, no se carga; va uno, como en la 7.4. Si lo que
+     vinieron a buscar es un enemigo y otros lo cuidan, hace falta.
+   - **Quien defiende:** hace falta si, esperando, el rival logra lo suyo: llega
+     a lo que vino a buscar o se va con eso sin pasar por ellos. Se mira con la
+     misma cuenta, desde el lado del rival.
+   - **Quien se va** no carga, salvo que le cierren la salida (como hoy, «Abrirse
+     paso»).
+   - Si no hace falta, el plan sigue con lo suyo: escabullirse, ir por el
+     objetivo o salir.
+3. **¿Cargando hacen más daño del que reciben?** Se mira la **línea final**: cómo
+   quedan todos los que cargan cuando ya tocaron al enemigo, en los puestos de la
+   sección 3. Es la misma cuenta (heridas que se hacen menos las que se reciben,
+   en el choque y la ronda siguiente, el peor caso de «se quedan» y «vienen»),
+   **sin el costo del camino**: la carrera se corre a la vez y sin golpes. Un
+   choque parejo da cerca de 0, no un número negativo como el que se anota hoy.
+4. **¿Rinde más resistir en un paso angosto?** Solo si el enemigo ya está
+   alertado (si no sabe de ellos, no va a venir) y si el paso está en el camino
+   que el rival necesita para lograr lo suyo (un paso que puede rodear no
+   sirve). Se cuenta con la misma regla: la línea en el paso y el rival que
+   viene. Es la línea en un paso cercano que ya forma «Juntos».
+5. **Qué se elige:**
+   - Si resistir en el paso rinde más que la carga, resisten.
+   - Si no, cargan cuando la línea final da más daño hecho que recibido.
+   - **Cerca de 0** (dentro de `MEJORA_MINIMA`), carga quien vino a atacar, porque
+     tiene que ir; quien defiende espera en línea donde está.
+   - Si la carga da claramente menos, no cargan: esperan en línea. Si se
+     estanca, al grupo el plan le ofrece la decisión al jugador, como hoy con la
+     inactividad.
+6. **Se vuelve a pensar en cada pulso** con rivales conocidos, también esperando
+   en línea o en guardia. Si resulta caro, solo cuando algo cambia: alguien cae,
+   aparece un rival o uno se mueve.
+7. **La lista deja de decidir entre «Juntos» y «Cargar»:** decide la
+   comparación. Quien recibe una carga elige igual (4.4): contracarga, resistir
+   en un paso o cerrarse donde está.
+8. **Los motivos** (apertura, superioridad, contracarga) quedan como la
+   explicación que se muestra: cuál pesó más en la cuenta.
+9. **El impulso sigue fuera del valor** (sección 8).
+10. **El registro anota las cuentas** de cada decisión: si hacía falta pelear,
+    la línea final de la carga y, si había, la del paso.
+11. **La carrera pasa a 6 pasos.** Con la decisión tomada antes, se ubican a esa
+    distancia y salen desde ahí. Con 8 aparecieron más pulsos sin progreso. Se
+    vuelve a medir.
+
+Usa la cuenta de rutas de la etapa 4 (7.4), así que se haría después de esa
+etapa.
+
+#### Cómo se comprueba
+
+| Medida | Hoy | Buscado |
+|---|---|---|
+| Distancia al rival al decidir cargar (mediana) | 3 | Más lejos: sale de la cuenta, no de un número fijo |
+| Cargadores que se lanzan a 5 o más | 27 % | La mitad o más |
+| La cuenta acierta: cargas con línea final a favor que en el choque hicieron más heridas de las que recibieron | Sin medir | La mayoría |
+| Cargas sin necesidad (había ruta al objetivo), sin contar las órdenes | Sin medir | Ninguna |
+| Cargas que dan en el vacío | 20 de 89 | Sin subir mucho |
+| Banco | Sin bloqueos nuevos | Igual |
+| Rendimiento | — | Dentro del 10 % |
+
+#### Riesgos
+
+- **Desde lejos el rival la ve venir:** puede contracargar o cerrarse. Es parte
+  del juego, pero puede subir «da en el vacío».
+- **Con bandos iguales en campo abierto, la cuenta da cerca de 0.** Decide la
+  regla del empate: carga el que ataca. Si eso se ve forzado, se revisa.
+- **Saber qué necesita el rival** (para defender y para el paso angosto) es una
+  lectura de su objetivo. Los defensores la tienen: saben qué cuidan. El grupo
+  sabe lo que vino a buscar.
+- **Más cálculo:** una cuenta de rutas y hasta dos de valor por bando en cada
+  pulso. Se mide primero.
+
+#### Primera versión (descartada, 2026-12-21)
+
+> Descartada por el usuario: decidía mirando la distancia y comparaba con
+> esperar en cualquier lugar. La segunda versión decide por el daño de la línea
+> final y por si hace falta pelear, y compara con resistir en un paso angosto.
 
 1. **Una pregunta con dos respuestas, en la misma cuenta.** En cada pulso en que
    el rival está al alcance de una carga (alguno de los nuestros llega a un buen
@@ -322,7 +407,7 @@ cuando decide cargar, el rival ya está a unos 3 casilleros.
 8. **La carrera pasa a 6 pasos.** Con 8 aparecieron más pulsos sin progreso;
    con decisiones desde más lejos, 6 debería alcanzar. Se vuelve a medir.
 
-#### Cómo se comprueba
+##### Cómo se comprobaba
 
 | Medida | Hoy | Buscado |
 |---|---|---|
@@ -332,7 +417,7 @@ cuando decide cargar, el rival ya está a unos 3 casilleros.
 | Banco | Sin bloqueos nuevos | Igual |
 | Rendimiento | — | Dentro del 10 % (se piensa en más pulsos) |
 
-#### Riesgos
+##### Riesgos que tenía
 
 - **Desde lejos el rival la ve venir:** puede contracargar o cerrarse. Es parte
   del juego, pero puede subir «da en el vacío».
