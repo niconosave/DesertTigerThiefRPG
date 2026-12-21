@@ -51,30 +51,32 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
 
 0. [x] **Cerrar el 092.** Banco, rendimiento y documentos. Sus resultados son la
    base de este plan. (2026-12-21)
-1. [ ] **El grupo junto.**
+1. [ ] **Las órdenes pasan a ser planes** (diseño de la carga, sección 7). Sin
+   cambiar cómo se juega: las mismas partidas tienen que dar lo mismo.
+2. [ ] **El grupo junto.**
    1. [ ] El bono: al lado del atacado, hasta +2, contra cualquier ataque y
       también contra las heridas.
    2. [ ] Una sola forma de elegir casilla, para la carga y la pelea. Se borran
       las anteriores y la espera después de lanzarse.
    3. [ ] El lugar para cargar en silencio, elegido para todo el grupo.
    4. [ ] Nadie levanta a un caído en plena pelea.
-2. [ ] **La carrera.**
+3. [ ] **La carrera.**
    1. [ ] Medir cuántos llegan con 3, 4, 5 y 6 pasos, y confirmar el límite.
-   2. [ ] Acercarse, cuándo se lanzan, la carrera, la respuesta del rival y el
-      choque. Se borra la línea previa de la carga.
+   2. [ ] Ubicarse, cuándo se lanzan, la carrera, la contracarga y el choque. Se
+      borra la línea previa de la carga.
    3. [ ] Cómo se ve.
    4. [ ] Prueba jugable.
-3. [ ] **La evacuación.**
+4. [ ] **«Por el objetivo»:** quién va y quién pelea.
+5. [ ] **La evacuación.**
    1. [ ] Reproducir la traba de la copa en una prueba.
    2. [ ] Un solo reparto de manos, el tesoro que se suelta y la salida libre.
    3. [ ] «De cerca» y la pregunta al jugador.
-4. [ ] **Las órdenes no se pisan:** una sola a la vez, y «Por el objetivo» corre
-   si hay camino o elige maniobra como cualquiera.
-5. [ ] Cierre: actualizar los diseños que esto modifica y el contrato 16, y
+6. [ ] Cierre: actualizar los diseños que esto modifica y el contrato 16, y
    prueba jugable.
 
-La etapa 2 necesita la 1, porque la carrera usa el reparto de casillas. La 3 no
-depende de las otras y podría adelantarse.
+La 1 va primero para que lo demás se construya sin marcas compartidas. La 3
+necesita la 2, porque la carrera usa el reparto de casillas. La 5 no depende de
+las demás y podría adelantarse.
 
 ## Verificación
 
@@ -84,7 +86,7 @@ En las mismas 84 partidas (7 casos, 12 semillas, 200 pulsos):
 
 | Medida | Hoy | Después |
 |---|---|---|
-| El primero cae antes de que llegue otro | 6 de 46 cargas | 0 entre los que corren, desde la etapa 2 |
+| El primero cae antes de que llegue otro | 6 de 46 cargas | 0 entre los que corren, desde la etapa 3 |
 | Cargadores que nunca llegan | cerca de 10 % | Menos |
 | Con un compañero al lado en la pelea suelta | 65 % | Más |
 | Trabas (`error-s7-campamento__defenderse_y_esperar`) | 1 | 0 |
@@ -104,11 +106,11 @@ En las mismas 84 partidas (7 casos, 12 semillas, 200 pulsos):
 
 ## Riesgos y decisiones operativas
 
-- **El reparto de casillas puede ser caro.** Se mide en 1.2, antes de construir
+- **El reparto de casillas puede ser caro.** Se mide en 2.2, antes de construir
   la carrera encima.
-- **El bono cambia toda la pelea.** Va primero y solo, para saber qué efecto es
+- **El bono cambia toda la pelea.** Va solo y antes que la carga, para saber qué efecto es
   suyo.
-- **La etapa 2 toca las reglas del pulso.** Si crece, se separa la presentación.
+- **La etapa 3 toca las reglas del pulso.** Si crece, se separa la presentación.
 
 ## Resultado de la implementación
 

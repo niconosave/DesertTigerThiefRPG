@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Propuesta, sin código (2026-12-21) |
-| Plan | [PLAN-2026-093](../planes/pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md), etapas 1, 2 y 4 |
+| Plan | [PLAN-2026-093](../planes/pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md), etapas 1 a 4 |
 | Modifica | [Comportamientos, peligro y temple](./combate-comportamientos-peligro-y-temple.md): «Al caído», «Apoyo mutuo» y «Carga pareja» |
 
 ## 1. Qué se busca
@@ -146,42 +146,40 @@ abre lugar al de atrás.
 ### 3.4 Dónde se usa
 
 - **Al cargar o contracargar:** para todo el grupo a la vez.
-- **Al elegir el lugar desde donde cargar** (secciones 4.1 y 5).
+- **Al ubicarse para cargar** (secciones 4.1 y 5).
 - **En la pelea suelta:** para quien está libre, con los demás donde están.
   Quien ya está trabado se queda y golpea, como hoy.
 - **En «Por el jefe» y en la persecución:** la misma cuenta. «Por el jefe» solo
   admite las casillas junto al jefe, y quien no entra lo cubre.
 
-La línea de «Resistir» no cambia (sección 7).
+La línea de «Resistir» no cambia. Quién usa cada cosa, en la sección 7.
 
 ## 4. La carga
 
-Son tres momentos: **acercarse, correr y chocar.** No hay línea previa.
+Son tres pasos: **ubicarse, correr y chocar.** Solo se espera en el primero.
 
-### 4.1 Acercarse
+### 4.1 Ubicarse
 
-La línea existía para que nadie llegara solo y recibiera todos los golpes. Con
-la carrera eso ya no pasa: los golpes empiezan cuando terminó de correr el
-grupo. Lo que importa es **llegar a una buena posición**, no avanzar juntos.
-Además salía cara: 461 de los 705 pulsos en línea se iban en formarla.
+Es el momento de prepararse, **antes** de lanzar la carga. Reemplaza a formar la
+línea: cada uno va por su camino hasta un lugar desde donde su carrera alcance,
+a 4 pasos o menos de un buen lugar para atacar. Quien llega primero espera ahí a
+los demás.
 
-- Cada uno va por su camino hasta quedar **a distancia de carrera**: 4 pasos o
-  menos de un buen lugar para atacar.
-- Quien llega primero **espera ahí**, sin acercarse más. Es la única espera, y
-  hace falta: si siguiera, el enemigo podría lanzarle una carga a él solo.
+La forma de línea no hace falta. Existía para que nadie llegara solo y recibiera
+todos los golpes, y con la carrera los golpes empiezan cuando terminó de correr
+el grupo. Además, 461 de los 705 pulsos en línea se iban en formarla.
 
 ### 4.2 Cuándo se lanzan
 
 **Cuando esperar un pulso más ya no mejora la carga.** En cada pulso se compara
 el valor de lanzarse ahora con el de lanzarse en el siguiente:
 
-- si todavía hay compañeros por entrar en distancia, esperan;
+- si todavía hay compañeros por ubicarse, esperan;
 - si ya están todos los que pueden, se lanzan;
 - en un pasillo donde solo entra uno, esperar no suma a nadie: se lanzan
   igual, y nadie queda esperando para siempre.
 
-También se lanzan si el enemigo carga primero o si alguien ya quedó pegado a un
-rival.
+**Desde que se lanzan, nadie espera a nadie.** Salen todos en el mismo pulso.
 
 ### 4.3 La carrera
 
@@ -203,9 +201,11 @@ congela el resto del mapa.
 
 ### 4.4 Qué hace el que recibe la carga
 
-Decide al lanzarse la carga, con la misma cuenta del valor:
+Decide en el mismo pulso en que se lanza la carga, con la misma cuenta del
+valor:
 
-- **contracarga**, si le conviene ir al encuentro;
+- **contracarga**, si le conviene ir al encuentro: sale corriendo ya, sin
+  ubicarse antes, con los que estén a distancia;
 - **se cierra en línea** donde está o en un paso cercano, si le conviene más;
 - **huye**, si ya estaba quebrado.
 
@@ -213,8 +213,10 @@ Un guardia que no se enteró sigue en lo suyo.
 
 ### 4.5 El choque
 
-Al pulso siguiente **pegan todos a la vez**, los dos bandos. Quienes cargan
-tienen el impulso, como hoy. Ahí mismo se sabe cómo salió:
+Al pulso siguiente **pegan todos a la vez**, los dos bandos. **Tiene impulso
+quien corrió** en esa carrera. En una contracarga lo tienen los dos, así que no
+le da ventaja a ninguno: decide cómo quedó parado cada uno. Ahí mismo se sabe
+cómo salió:
 
 | Resultado | Cuándo |
 |---|---|
@@ -255,7 +257,7 @@ esos datos se verá si conviene que también decida **si** cargar.
 Hoy cada uno toma la casilla más barata alrededor del enemigo, y así se separaron
 dos y uno. Pasa a elegirse **un lugar para todo el grupo**:
 
-- es el mismo «acercarse» de 4.1, con una condición más: que todos lleguen sin
+- es el mismo «ubicarse» de 4.1, con una condición más: que todos lleguen sin
   ser vistos;
 - entre los lugares posibles, el que da la mejor carga según la sección 3; si
   empatan, el más cercano;
@@ -291,52 +293,102 @@ Se guarda como tema propio, porque sus partes dependen unas de otras:
 Sin la respuesta del grupo, las dos últimas solo lo perjudican. Por eso no
 entran ahora.
 
-## 7. Que las órdenes no se pisen
+## 7. Que las lógicas no se pisen
 
-«Por el objetivo», «Resistir» y «Cargar» **no son tres planes**. Son órdenes
-dentro del mismo plan, Asaltar, y comparten partes. Para que no se repitan ni se
-contradigan, cada pregunta la contesta una sola parte:
+> En discusión (2026-12-21).
 
-| Pregunta | Quién la contesta |
-|---|---|
-| ¿Qué busca el grupo? | La orden. |
-| ¿Qué hace el grupo ahora? | Una sola maniobra a la vez, para todos. |
-| ¿Dónde se pone cada uno? | La maniobra, con **una** de las tres herramientas de abajo. |
-| ¿Qué pasa cuando pegan? | Las reglas: el bono y la carrera. Iguales para todos. |
+### 7.1 El problema
 
-**Las tres herramientas:**
+El juego ya tiene una máquina de estados: el **plan** del grupo (infiltrarse,
+emboscar, asaltar, salir, retirarse). Hay uno solo activo y al cambiar se apaga
+el anterior. Pero estas decisiones quedaron **afuera** de ella:
 
-| Herramienta | La usan | ¿Cuida estar juntos? |
+- «Por el objetivo», «Resistir», «Cargar» y «Por el jefe» son marcas que se
+  agregan al plan Asaltar. Puede haber varias a la vez y se consultan en 26
+  lugares de 13 archivos. Ahí es donde se pisan.
+- «Cargar» y «Por el jefe» existen dos veces: como marca y como maniobra.
+- Con «Por el objetivo» activo, elegir «Cargar» no hace nada, según el código.
+
+### 7.2 La propuesta: un plan por grupo, una tarea por persona
+
+**1. El plan dice qué busca el grupo. Hay uno solo.** «Resistir» y «Por el
+objetivo» pasan a ser planes, como los demás. Elegir una opción es cambiar de
+plan, y las marcas compartidas desaparecen.
+
+**2. El plan le da una tarea a cada persona. Tiene una sola.** Dos personas
+pueden hacer cosas distintas a la vez; una persona, nunca dos.
+
+| Tarea | Con qué decide | ¿Pesa estar juntos? |
 |---|---|---|
-| **La línea** | Resistir | Sí, es su razón de ser. |
-| **La cuenta del valor** (sección 3) | Cargar, contracargar, pelear | Como un criterio más. |
-| **El camino al objetivo** | «Por el objetivo», mientras corre | No. |
+| **Golpear** | No se mueve. Elige a cuál de los que tiene pegados. | No hace falta: no se mueve. |
+| **Sumarse a la pelea** | La cuenta del valor, contando a los que pelean. | Sí, como un criterio más. |
+| **Ir al objetivo** | El camino. | No. |
+| **Cargar** | La cuenta del valor, para todos los que cargan. | Sí, como un criterio más. |
+| **Formar la línea** | La línea. | Sí, es su razón de ser. |
 
-Por eso **«mantener la formación» no es una regla general**, sino algo que hace
-la línea. Nadie se la pide a quien corre hacia el objetivo.
+**3. Las reglas valen para todos y no conocen los planes:** el bono, la carrera,
+los golpes.
 
-### 7.1 «Por el objetivo»
+### 7.3 Quien está pegado a un enemigo, golpea
 
-Hoy, con esa orden, el grupo no pelea como grupo: solo golpea a quien tiene al
-lado. Pasa a mirar en cada pulso:
+En los planes de combate, **el plan solo decide qué hacen los que están libres.**
+Moverse estando pegado cuesta un golpe, así que quien está pegado se queda y
+golpea, con cualquier plan. Eso deja muy poco que combinar:
 
-- **Hay un camino al objetivo donde no los alcanzan dos o más enemigos:** corren
-  por ahí.
-- **No lo hay:** eligen maniobra igual que si no tuvieran la orden (cargar,
-  pelear). No hay una pelea especial para este caso.
-- **Para volver a correr**, además del camino, nadie tiene que estar pegado a un
-  enemigo. Sin eso darían vueltas entre pelear y correr, y cada vuelta les
-  costaría un golpe.
+| Plan | El que está libre | Termina |
+|---|---|---|
+| **Asaltar** | Carga con los demás; si ya hay pelea, se suma. | Objetivo en mano → Salir. Quebrados → Retirada. |
+| **Resistir** | Va a su lugar en la línea. | Se rompe la línea o no viene nadie → Asaltar. |
+| **Por el objetivo** | Con camino, va. Sin camino, se suma a la pelea. | Objetivo en mano → Salir. Quebrados → Retirada. |
 
-### 7.2 Órdenes que hoy se pisan
+Dos excepciones: durante la carrera nadie golpea, y al salir o retirarse sí se
+despegan (ver [la evacuación](./encuentros-evacuacion.md)).
 
-Con «Por el objetivo» activo, si nadie avanza el juego puede ofrecer «Cargar».
-Según el código, esa orden se agrega a la otra y no hace nada, porque «Por el
-objetivo» saltea todas las maniobras. No lo vi en una partida.
+### 7.4 «Por el objetivo», paso a paso
 
-**Regla:** de estas órdenes hay una sola a la vez; la nueva reemplaza a la
-anterior. «Abrirse paso» se puede sumar a las demás, porque contesta otra cosa:
-cuándo salir.
+En cada pulso:
+
+1. Los que están pegados golpean. De paso, retienen a sus rivales.
+2. Entre los libres, el plan mira quién tiene un camino al objetivo donde no lo
+   alcancen dos o más enemigos.
+3. **Si nadie está pegado, van todos los que puedan. Si alguien pelea, va uno
+   solo**, el que llega antes, y los demás libres ayudan.
+4. Quien fue elegido sigue yendo mientras tenga camino, aunque otro quede un
+   poco más cerca. Así no van y vienen.
+5. Si lo alcanzan, pasa a golpear como cualquiera, y va el siguiente que pueda.
+
+Es lo más común cuando hay contacto: en 11 partidas viejas con esa orden, de los
+124 pulsos con alguien pegado a un enemigo, en 122 había también alguien libre.
+
+Si el objetivo es una persona a matar, van todos los libres que tengan camino,
+porque para abatirla hacen falta varios golpes.
+
+### 7.5 La carga dentro de Asaltar
+
+Los tres pasos de la sección 4 son estados, siempre en ese orden:
+
+```text
+  Ubicarse ──► Correr ──► Chocar ──► Pelear
+      │           ▲
+      └───────────┘  si el enemigo se lanza primero: contracargan
+```
+
+Un pulso está en uno solo de esos estados. Después del choque, los que quedaron
+pegados golpean y los libres se suman, como en cualquier pelea.
+
+### 7.6 Por qué esta forma
+
+- **Entra en lo que ya hay.** El plan único y la tarea por persona existen en el
+  código. «Por el jefe» ya reparte así: los libres van por el jefe y los
+  trabados pelean.
+- **Cada plan y cada tarea quedan en su archivo.** Agregar uno no obliga a
+  revisar los otros.
+- **Se puede hacer primero y comprobar.** Pasar las marcas a planes no debería
+  cambiar ninguna partida, salvo la orden que hoy no hace nada.
+
+La alternativa era una sola cuenta con todos los criterios mezclados, cada uno
+con su peso. Se descarta: al tocar un peso cambia todo lo demás, y no se puede
+saber por qué alguien hizo algo.
 
 ## 8. Los números elegidos
 
@@ -371,5 +423,6 @@ Todo en `crates/desert-tiger-core/src/encuentros/`, salvo la presentación.
 | Carrera | No existe | Un estado del encuentro que consultan los golpes y el movimiento. |
 | Lugar para cargar | `planes/sigilo.rs`, `lugar_para_cargar` y `arrimados`; `memoria_vigilancia.rs`, `leer` | Lugar de grupo y rutina real. |
 | Caídos | `maniobras/al_caido.rs` | Sale del repertorio. |
-| Órdenes | `planes/asaltar.rs`, `Consigna::AlObjetivo`; `planes/oportunidades.rs`, `agregar_consignas` | Correr o elegir maniobra; una sola orden a la vez. |
+| Planes | `Consigna` y sus 26 consultas; `planes/asaltar.rs`; `planes/oportunidades.rs` | «Resistir» y «Por el objetivo» pasan a `TipoPlan`. Las marcas que quedan son pasos propios de un plan. |
+| Tareas | `Papel` (`direccion/comportamientos.rs`) | Se conserva; se agrega ir al objetivo con camino. |
 | Presentación | `encuadre.rs` (app) y `encuentro.rs` (terminal) | Ritmo de la carrera y golpes juntos. |
