@@ -281,6 +281,15 @@ pub enum PasoVisible {
     /// Acometen o persiguen.
     Carrera,
 }
+/// El ritmo de un pulso: el de siempre, el de una carrera (rápido y sin
+/// pausas) o el de un choque (un instante quieto y los golpes juntos).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RitmoPulso {
+    #[default]
+    Normal,
+    Carrera,
+    Choque,
+}
 /// Casilla de la capa de desarrollo de peligro.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CasillaPeligroVisible {
@@ -342,4 +351,5 @@ pub struct VistaEncuentro {
     /// El encuadre ya se anunció en la vista anterior del mismo pulso: queda
     /// su texto, sin otra pausa.
     pub anunciado: bool,
+    pub ritmo: RitmoPulso,
 }

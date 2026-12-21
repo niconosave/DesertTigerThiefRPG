@@ -696,6 +696,13 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
         efectos: a.efectos.clone(),
         manchas: a.manchas.clone(),
         anunciado: false,
+        ritmo: match m.etapa_carrera() {
+            Some(desert_tiger_core::encuentros::EtapaCarga::Correr) => {
+                crate::encuentro::RitmoPulso::Carrera
+            }
+            Some(_) => crate::encuentro::RitmoPulso::Choque,
+            None => crate::encuentro::RitmoPulso::Normal,
+        },
     }
 }
 impl Partida {

@@ -6,6 +6,7 @@
 //! la carga, salen todos juntos. Durante la carrera nadie golpea a quienes
 //! participan ni ellos golpean, y quien queda pegado a un rival se planta. Al
 //! pulso siguiente de terminar, pegan todos a la vez.
+use super::combate::EtapaCarga;
 use super::postura::{CARRERA, Evaluador, Puesto};
 use super::*;
 
@@ -25,6 +26,16 @@ pub(in crate::encuentros) struct Carrera {
 }
 
 impl Encuentro {
+    /// La carrera de este pulso, para la presentación: `Correr` mientras
+    /// corren, `Chocar` en el pulso del choque.
+    pub fn etapa_carrera(&self) -> Option<EtapaCarga> {
+        let c = self.direccion.carrera.as_ref()?;
+        Some(if c.choque {
+            EtapaCarga::Chocar
+        } else {
+            EtapaCarga::Correr
+        })
+    }
     /// Si la ficha participa de una carrera que todavía corre.
     pub(in crate::encuentros) fn en_carrera(&self, id: IdFicha) -> bool {
         self.direccion

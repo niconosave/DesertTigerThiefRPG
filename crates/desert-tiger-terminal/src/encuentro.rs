@@ -2,8 +2,8 @@
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
     Agua, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, FichaEncuentro, FraseVisible,
-    GravedadHerida, IndicacionVisible, ObjetivoAtaque, PosturaFicha, Terreno, TerrenoEncuentro,
-    TipoEncuadre, TipoEscenario, VistaEncuentro,
+    GravedadHerida, IndicacionVisible, ObjetivoAtaque, PosturaFicha, RitmoPulso, Terreno,
+    TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro,
 };
 use ratatui::{
     Frame,
@@ -266,9 +266,14 @@ pub(crate) struct PresentacionEncuentro {
 pub(crate) enum Momento {
     /// El anuncio: rótulos y flechas, sin efectos.
     Encuadre,
-    /// Foco en el efecto `indice`; `avance` de su animación, de 0 a 1 (más
-    /// allá de 1 queda el último fotograma).
-    Efecto { indice: usize, avance: f32 },
+    /// Foco en los efectos `desde..hasta` (uno, o todos los del choque de
+    /// una carga, juntos); `avance` de su animación, de 0 a 1 (más allá de 1
+    /// queda el último fotograma).
+    Efecto {
+        desde: usize,
+        hasta: usize,
+        avance: f32,
+    },
     /// Pasaron todos los focos: queda lo que dejaron.
     #[default]
     Resto,
@@ -315,8 +320,35 @@ fn letra_de(f: &FichaEncuentro) -> char {
 /// detiene el tablero para pensar (alguien decide) o para respirar tras un
 /// cierre; los choques, dudas y caídas pasan sin cortar el ritmo.
 pub(crate) fn pausa_encuadre(v: &VistaEncuentro, intervalo: Duration) -> Duration {
-    let focos: u64 = v.efectos.iter().map(foco_efecto).sum();
-    escalar(Duration::from_millis(anuncio(v) + focos), intervalo)
+    let focos: u64 = grupos(v).iter().map(|(_, ms)| ms).sum();
+    escalar(
+        Duration::from_millis(anuncio(v) + quieto(v) + focos),
+        intervalo,
+    )
+}
+
+/// El instante quieto antes de los golpes del choque de una carga.
+const QUIETO_CHOQUE: u64 = 600;
+fn quieto(v: &VistaEncuentro) -> u64 {
+    if v.ritmo == RitmoPulso::Choque && !v.efectos.is_empty() {
+        QUIETO_CHOQUE
+    } else {
+        0
+    }
+}
+
+/// Los focos del pulso, en orden, con su duración: uno por efecto, salvo en
+/// el choque de una carga, donde los golpes se ven todos juntos.
+fn grupos(v: &VistaEncuentro) -> Vec<(std::ops::Range<usize>, u64)> {
+    if v.ritmo == RitmoPulso::Choque && !v.efectos.is_empty() {
+        let ms = v.efectos.iter().map(foco_efecto).max().unwrap_or(0);
+        return vec![(0..v.efectos.len(), ms)];
+    }
+    v.efectos
+        .iter()
+        .enumerate()
+        .map(|(k, e)| (k..k + 1, foco_efecto(e)))
+        .collect()
 }
 
 /// Pausa del anuncio del encuadre, en milisegundos a velocidad normal: la de
@@ -367,16 +399,17 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
 
 /// Momento del pulso tras `transcurrido` desde que llegó la vista.
 pub(crate) fn momento(v: &VistaEncuentro, transcurrido: Duration, intervalo: Duration) -> Momento {
-    let mut inicio = escalar(Duration::from_millis(anuncio(v)), intervalo);
+    let mut inicio = escalar(Duration::from_millis(anuncio(v) + quieto(v)), intervalo);
     if transcurrido < inicio {
         return Momento::Encuadre;
     }
     let animacion = escalar(Duration::from_millis(ANIMACION_EFECTO), intervalo);
-    for (indice, e) in v.efectos.iter().enumerate() {
-        let fin = inicio + escalar(Duration::from_millis(foco_efecto(e)), intervalo);
+    for (rango, ms) in grupos(v) {
+        let fin = inicio + escalar(Duration::from_millis(ms), intervalo);
         if transcurrido < fin {
             return Momento::Efecto {
-                indice,
+                desde: rango.start,
+                hasta: rango.end,
                 avance: (transcurrido - inicio).as_secs_f32()
                     / animacion.as_secs_f32().max(f32::EPSILON),
             };
@@ -577,10 +610,17 @@ pub(crate) fn dibujar_con(
     // En el foco de un efecto se ven solo sus protagonistas; el anuncio del
     // pulso ya pasó y sus rótulos no se dibujan.
     let foco_efecto: Option<Vec<usize>> = match presentacion.momento {
-        Momento::Efecto { indice, .. } => v.efectos.get(indice).map(|e| {
-            let (sufre, causa) = e.protagonistas();
-            std::iter::once(sufre).chain(causa).collect()
-        }),
+        Momento::Efecto { desde, hasta, .. } => Some(
+            v.efectos
+                .get(desde..hasta)
+                .unwrap_or_default()
+                .iter()
+                .flat_map(|e| {
+                    let (sufre, causa) = e.protagonistas();
+                    std::iter::once(sufre).chain(causa)
+                })
+                .collect(),
+        ),
         _ => None,
     };
     let anuncio = presentacion.foco && foco_efecto.is_none();
@@ -1078,19 +1118,24 @@ pub(crate) fn dibujar_con(
     // golpe, lo que vuela y lo que queda.
     let (pasados, en_curso) = match presentacion.momento {
         Momento::Encuadre => (0, None),
-        Momento::Efecto { indice, avance } => (
-            indice,
-            Some((indice, ((avance.max(0.0) * 3.0) as u8).min(2))),
+        Momento::Efecto {
+            desde,
+            hasta,
+            avance,
+        } => (
+            desde,
+            Some((desde..hasta, ((avance.max(0.0) * 3.0) as u8).min(2))),
         ),
         Momento::Resto => (v.efectos.len(), None),
     };
     let mut manchas: Vec<((u16, u16, u16), bool)> =
         v.manchas.iter().map(|m| (m.en, m.grande)).collect();
-    let caidos = v
-        .efectos
-        .iter()
-        .enumerate()
-        .filter(|(k, _)| *k < pasados || en_curso == Some((*k, 2)));
+    let caidos = v.efectos.iter().enumerate().filter(|(k, _)| {
+        *k < pasados
+            || en_curso
+                .as_ref()
+                .is_some_and(|(r, f)| r.contains(k) && *f == 2)
+    });
     for (_, e) in caidos {
         if let ClaseEfecto::Herida {
             en,
@@ -1119,9 +1164,13 @@ pub(crate) fn dibujar_con(
         }
     }
     let mut carteles: Vec<((u16, u16), &str, Color)> = vec![];
-    if let Some((indice, fotograma)) = en_curso
-        && let Some(e) = v.efectos.get(indice)
+    for (indice, fotograma) in en_curso
+        .into_iter()
+        .flat_map(|(r, fotograma)| r.map(move |k| (k, fotograma)))
     {
+        let Some(e) = v.efectos.get(indice) else {
+            continue;
+        };
         // Quien lo causó, resaltado en blanco.
         if let (_, Some(causa)) = e.protagonistas()
             && let Some(f) = v.fichas.iter().find(|f| f.id == causa)
@@ -1440,13 +1489,19 @@ pub(crate) fn dibujar_con(
     // su frase; en el anuncio, las del encuadre. Sin fondo y en el color de
     // cada bando, para leerlo con calma sin competir con los rótulos.
     let explicacion: Option<(Vec<&FraseVisible>, Vec<usize>)> = match presentacion.momento {
-        Momento::Efecto { indice, .. } => v.efectos.get(indice).map(|e| {
-            let (sufre, causa) = e.protagonistas();
-            (
-                vec![&e.frase],
-                std::iter::once(sufre).chain(causa).collect(),
-            )
-        }),
+        Momento::Efecto { desde, hasta, .. } => {
+            let efectos = v.efectos.get(desde..hasta).unwrap_or_default();
+            Some((
+                efectos.iter().map(|e| &e.frase).collect(),
+                efectos
+                    .iter()
+                    .flat_map(|e| {
+                        let (sufre, causa) = e.protagonistas();
+                        std::iter::once(sufre).chain(causa)
+                    })
+                    .collect(),
+            ))
+        }
         _ if anuncio && !v.finalizado => v
             .encuadre
             .as_ref()
@@ -1694,6 +1749,7 @@ mod pruebas {
             efectos: vec![],
             manchas: vec![],
             anunciado: false,
+            ritmo: Default::default(),
         }
     }
 
@@ -1870,7 +1926,11 @@ mod pruebas {
         let mut v = herida();
         // Una herida detiene el tablero, aunque el encuadre sea un choque.
         assert!(pausa_encuadre(&v, INTERVALO_BASE) > Duration::ZERO);
-        let en = |avance| Momento::Efecto { indice: 0, avance };
+        let en = |avance| Momento::Efecto {
+            desde: 0,
+            hasta: 1,
+            avance,
+        };
         let golpe = pantalla_con(&v, en(0.1));
         assert_eq!(contar(&golpe, &|c| c.2 == Color::Red), 1, "destello");
         // Quien hirió, resaltado en blanco.
@@ -1936,20 +1996,29 @@ mod pruebas {
         assert_eq!(momento(&v, ms(0), i), Momento::Encuadre);
         assert!(matches!(
             momento(&v, ms(anunciar + 100), i),
-            Momento::Efecto { indice: 0, .. }
+            Momento::Efecto { desde: 0, .. }
         ));
         assert!(matches!(
             momento(&v, ms(anunciar + herir + 100), i),
-            Momento::Efecto { indice: 1, .. }
+            Momento::Efecto { desde: 1, .. }
         ));
         assert_eq!(momento(&v, pausa_encuadre(&v, i), i), Momento::Resto);
+        // En el choque de una carga: un instante quieto y los golpes juntos.
+        let mut choque = v.clone();
+        choque.ritmo = RitmoPulso::Choque;
+        assert_eq!(momento(&choque, ms(anunciar + 100), i), Momento::Encuadre);
+        assert!(matches!(
+            momento(&choque, ms(anunciar + QUIETO_CHOQUE + 100), i),
+            Momento::Efecto { desde: 0, hasta, .. } if hasta == choque.efectos.len()
+        ));
+        assert!(pausa_encuadre(&choque, i) < pausa_encuadre(&v, i));
         // Si ya se anunció en la vista anterior del pulso, se va directo a
         // los efectos.
         let mut siguiente = v.clone();
         siguiente.anunciado = true;
         assert!(matches!(
             momento(&siguiente, ms(0), i),
-            Momento::Efecto { indice: 0, .. }
+            Momento::Efecto { desde: 0, .. }
         ));
         // A doble velocidad todo dura la mitad.
         assert_eq!(pausa_encuadre(&v, i / 2) * 2, pausa_encuadre(&v, i));
@@ -1972,7 +2041,8 @@ mod pruebas {
         let foco = pantalla_con(
             &v,
             Momento::Efecto {
-                indice: 0,
+                desde: 0,
+                hasta: 1,
                 avance: 0.1,
             },
         );
@@ -1983,7 +2053,8 @@ mod pruebas {
         let empuje = pantalla_con(
             &v,
             Momento::Efecto {
-                indice: 1,
+                desde: 1,
+                hasta: 2,
                 avance: 0.1,
             },
         );
@@ -2005,7 +2076,8 @@ mod pruebas {
         let texto: String = pantalla_con(
             &v,
             Momento::Efecto {
-                indice: 0,
+                desde: 0,
+                hasta: 1,
                 avance: 0.0,
             },
         )
@@ -2031,7 +2103,8 @@ mod pruebas {
         let texto: String = pantalla_con(
             &v,
             Momento::Efecto {
-                indice: 0,
+                desde: 0,
+                hasta: 1,
                 avance: 0.0,
             },
         )

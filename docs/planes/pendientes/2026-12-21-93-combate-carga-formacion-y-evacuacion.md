@@ -127,7 +127,11 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
         tolerancia en 5 escenarios. El tramo parado más largo es la evacuación
         de caídos (etapa 5), no la carga.
       - Rendimiento: igual que la base.
-   3. [ ] Cómo se ve.
+   3. [x] Cómo se ve. (2026-12-21) La vista dice el ritmo del pulso (normal,
+      carrera o choque). Los pulsos de la carrera pasan al doble de rápido; en
+      el choque hay un instante quieto y después todos los golpes en un solo
+      foco, con sus frases juntas. Al lanzarse, «¡Carga!»; al final, la frase
+      del resultado (también «La carga da en el vacío»).
    4. [ ] Prueba jugable.
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
    1. [ ] Contar los ataques de oportunidad en toda la ruta.
