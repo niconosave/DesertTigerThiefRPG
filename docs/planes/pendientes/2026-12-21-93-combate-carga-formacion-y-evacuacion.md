@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-093 |
-| Estado | Propuesta, sin código. Espera el visto bueno del usuario |
+| Estado | Diseño aceptado (2026-12-21). El código espera el visto bueno del usuario |
 | Creado | 2026-12-21 |
 | Actualizado | 2026-12-21 |
 
@@ -66,7 +66,10 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       borra la línea previa de la carga.
    3. [ ] Cómo se ve.
    4. [ ] Prueba jugable.
-4. [ ] **«Por el objetivo»:** quién va y quién pelea.
+4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
+   1. [ ] Contar los ataques de oportunidad en toda la ruta.
+   2. [ ] Van todos los que tengan ruta con uno como mucho; un riesgo por intento.
+   3. [ ] Medir cuántos llegan y cuántos caen en el camino.
 5. [ ] **La evacuación.**
    1. [ ] Reproducir la traba de la copa en una prueba.
    2. [ ] Un solo reparto de manos, el tesoro que se suelta y la salida libre.
@@ -101,7 +104,8 @@ En las mismas 84 partidas (7 casos, 12 semillas, 200 pulsos):
   donde hoy no pasa. Se compara con la versión del cierre del 092 (`cd65395`),
   alternando corridas: entre dos iguales hay hasta un 7 % de diferencia.
 - **Pruebas:** ninguna falla nueva (hoy: núcleo 3, app 1, terminal 39). Se agregan solo las críticas: el bono, que
-  nadie pegue en la carrera, que siempre termine y la copa.
+  nadie pegue en la carrera, que siempre termine, quién tiene ruta al objetivo (la
+  tabla de 7.4) y la copa.
 - Regrabar la referencia del banco necesita el visto bueno del usuario.
 
 ## Riesgos y decisiones operativas

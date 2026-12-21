@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesta, sin código (2026-12-21) |
+| Estado | Diseño aceptado por el usuario (2026-12-21). Sin código todavía |
 | Plan | [PLAN-2026-093](../planes/pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md), etapas 1 a 4 |
 | Modifica | [Comportamientos, peligro y temple](./combate-comportamientos-peligro-y-temple.md): «Al caído», «Apoyo mutuo» y «Carga pareja» |
 
@@ -295,8 +295,6 @@ entran ahora.
 
 ## 7. Que las lógicas no se pisen
 
-> En discusión (2026-12-21).
-
 ### 7.1 El problema
 
 El juego ya tiene una máquina de estados: el **plan** del grupo (infiltrarse,
@@ -309,7 +307,7 @@ el anterior. Pero estas decisiones quedaron **afuera** de ella:
 - «Cargar» y «Por el jefe» existen dos veces: como marca y como maniobra.
 - Con «Por el objetivo» activo, elegir «Cargar» no hace nada, según el código.
 
-### 7.2 La propuesta: un plan por grupo, una tarea por persona
+### 7.2 Un plan por grupo, una tarea por persona
 
 **1. El plan dice qué busca el grupo. Hay uno solo.** «Resistir» y «Por el
 objetivo» pasan a ser planes, como los demás. Elegir una opción es cambiar de
@@ -322,7 +320,7 @@ pueden hacer cosas distintas a la vez; una persona, nunca dos.
 |---|---|---|
 | **Golpear** | No se mueve. Elige a cuál de los que tiene pegados. | No hace falta: no se mueve. |
 | **Sumarse a la pelea** | La cuenta del valor, contando a los que pelean. | Sí, como un criterio más. |
-| **Ir al objetivo** | El camino. | No. |
+| **Ir al objetivo** | La ruta, arriesgando como mucho un ataque de oportunidad (7.4). | No. |
 | **Cargar** | La cuenta del valor, para todos los que cargan. | Sí, como un criterio más. |
 | **Formar la línea** | La línea. | Sí, es su razón de ser. |
 
@@ -339,29 +337,62 @@ golpea, con cualquier plan. Eso deja muy poco que combinar:
 |---|---|---|
 | **Asaltar** | Carga con los demás; si ya hay pelea, se suma. | Objetivo en mano → Salir. Quebrados → Retirada. |
 | **Resistir** | Va a su lugar en la línea. | Se rompe la línea o no viene nadie → Asaltar. |
-| **Por el objetivo** | Con camino, va. Sin camino, se suma a la pelea. | Objetivo en mano → Salir. Quebrados → Retirada. |
+| **Por el objetivo** | Con ruta, va. Sin ruta, se suma a la pelea. | Objetivo en mano → Salir. Quebrados → Retirada. |
 
-Dos excepciones: durante la carrera nadie golpea, y al salir o retirarse sí se
-despegan (ver [la evacuación](./encuentros-evacuacion.md)).
+Hay tres excepciones:
 
-### 7.4 «Por el objetivo», paso a paso
+- **«Por el objetivo»:** quien está pegado puede irse si tiene ruta (7.4).
+- **Salir o retirarse:** se despegan (ver
+  [la evacuación](./encuentros-evacuacion.md)).
+- **La carrera de una carga:** nadie golpea hasta el choque.
 
-En cada pulso:
+### 7.4 «Por el objetivo»: van todos los que tengan ruta
 
-1. Los que están pegados golpean. De paso, retienen a sus rivales.
-2. Entre los libres, el plan mira quién tiene un camino al objetivo donde no lo
-   alcancen dos o más enemigos.
-3. **Si nadie está pegado, van todos los que puedan. Si alguien pelea, va uno
-   solo**, el que llega antes, y los demás libres ayudan.
-4. Quien fue elegido sigue yendo mientras tenga camino, aunque otro quede un
-   poco más cerca. Así no van y vienen.
-5. Si lo alcanzan, pasa a golpear como cualquiera, y va el siguiente que pueda.
+Cada uno se fija por su cuenta si puede llegar. **Los que tienen ruta van: uno,
+dos o todos.** Los que no, siguen en la pelea: el que está pegado golpea y el
+libre se suma.
 
-Es lo más común cuando hay contacto: en 11 partidas viejas con esa orden, de los
-124 pulsos con alguien pegado a un enemigo, en 122 había también alguien libre.
+**Tener ruta** es poder llegar caminando, sin atravesar paredes, muebles ni
+enemigos, y **arriesgando como mucho un ataque de oportunidad en todo el
+camino.** Sin ese riesgo, casi nunca podría ir nadie.
 
-Si el objetivo es una persona a matar, van todos los libres que tengan camino,
-porque para abatirla hacen falta varios golpes.
+#### Cómo se cuentan los ataques de oportunidad
+
+- Cada enemigo pegado al casillero **que dejás** puede golpearte: cuenta uno por
+  cada enemigo.
+- Llegar al lado de un enemigo no cuesta nada. Cuesta moverse de ahí.
+- El enemigo que ya tenés pegado también cuenta.
+
+| Situación | ¿Va? |
+|---|---|
+| Libre, con el camino despejado | Sí |
+| Libre, y tiene que pasar junto a un enemigo (un casillero) | Sí, gasta su riesgo |
+| Libre, y tiene que pasar entre dos enemigos | No |
+| Pegado a un enemigo, con el resto despejado | Sí, gasta su riesgo al despegarse |
+| Pegado a un enemigo, y tiene que pasar junto a otro | No |
+| Pegado a dos enemigos | No |
+
+Si hay una ruta sin golpes, toma esa; si no, la de un golpe. A igualdad, la más
+corta. Se cuenta con los enemigos donde están en ese momento y se vuelve a mirar
+en cada pulso, sin adivinar adónde irán.
+
+#### El riesgo es uno por intento
+
+- El intento termina si llega, si lo detienen o si se queda sin ruta. Un ataque
+  de oportunidad que acierta detiene, como hoy.
+- Después de eso pelea, y puede volver a intentarlo **cuando ya no tenga a nadie
+  pegado.**
+
+Sin este límite, alguien a quien detienen lo intentaría de nuevo en cada pulso y
+recibiría golpes sin devolver ninguno.
+
+#### Detalles
+
+- **No es la carrera de una carga.** Acá sí hay golpes durante el movimiento.
+- **Si el objetivo es una persona a matar**, al llegar la golpean a ella primero.
+- **Si todavía no saben dónde está**, buscan por dónde seguir con el mismo
+  criterio.
+- **Con el objetivo en mano**, el grupo entero pasa al plan Salir.
 
 ### 7.5 La carga dentro de Asaltar
 
@@ -373,8 +404,11 @@ Los tres pasos de la sección 4 son estados, siempre en ese orden:
       └───────────┘  si el enemigo se lanza primero: contracargan
 ```
 
-Un pulso está en uno solo de esos estados. Después del choque, los que quedaron
+El grupo está en uno solo de esos estados. Después del choque, los que quedaron
 pegados golpean y los libres se suman, como en cualquier pelea.
+
+«Cargar» no es un plan aparte, sino una maniobra de Asaltar. Si el jugador la
+elige con otro plan activo, el grupo pasa a Asaltar.
 
 ### 7.6 Por qué esta forma
 
@@ -394,6 +428,7 @@ saber por qué alguien hizo algo.
 
 | Número | Por qué | Cómo se revisa |
 |---|---|---|
+| Un ataque de oportunidad por intento | Con cero, casi nadie podría ir. | Acordado. |
 | Bono hasta +2 | Uno por cada costado. Sin tope, ocho guardias juntos serían casi imposibles de golpear. | Acordado. |
 | Carrera de 4 pulsos | Hoy llegaría en ese plazo el 63 % de los que cargan, con todos yendo a un mismo enemigo. | Se mide de nuevo después de la etapa 2. |
 | Dos rondas en el valor | Con una sola, no pesa que un enemigo caiga y deje de pegar. | Banco de pruebas. |
@@ -408,6 +443,10 @@ del grupo para pegar primero.
   mide, sobre todo con ocho guardias cargando.
 - **Cargas que no encuentran a nadie.** Si pasa seguido, revisar cuándo se lanzan.
 - **El grupo puede volverse más cauto.** El bono también protege a los enemigos.
+- **«Por el objetivo» puede deshacer la pelea.** En 11 partidas viejas con esa
+  orden, de 170 veces que alguien estaba pegado, en 149 era a un solo enemigo:
+  casi todos podrían intentar irse, y sus rivales quedarían libres para
+  perseguirlos. Se mide cuántos llegan y cuántos caen en el camino.
 
 ## 10. Dónde toca el código
 
@@ -424,5 +463,6 @@ Todo en `crates/desert-tiger-core/src/encuentros/`, salvo la presentación.
 | Lugar para cargar | `planes/sigilo.rs`, `lugar_para_cargar` y `arrimados`; `memoria_vigilancia.rs`, `leer` | Lugar de grupo y rutina real. |
 | Caídos | `maniobras/al_caido.rs` | Sale del repertorio. |
 | Planes | `Consigna` y sus 26 consultas; `planes/asaltar.rs`; `planes/oportunidades.rs` | «Resistir» y «Por el objetivo» pasan a `TipoPlan`. Las marcas que quedan son pasos propios de un plan. |
-| Tareas | `Papel` (`direccion/comportamientos.rs`) | Se conserva; se agrega ir al objetivo con camino. |
+| Tareas | `Papel` (`direccion/comportamientos.rs`) | Se conserva; ir al objetivo guarda si ya gastó su riesgo. |
+| Ruta al objetivo | `rutas` (`direccion/postura.rs`) cuenta las reacciones solo al dejar la casilla de partida | Contarlas en todo el camino, con tope de una. |
 | Presentación | `encuadre.rs` (app) y `encuentro.rs` (terminal) | Ritmo de la carrera y golpes juntos. |
