@@ -129,6 +129,8 @@ const RESCATE_AL_CAIDO: u8 = 6;
 const PELIGRO_CAIDO: u8 = 4;
 /// La escolta dura lo que tarde en salir: el combustible no la termina.
 const COMBUSTIBLE_ESCOLTA: u8 = u8::MAX;
+/// La persecución dura mientras gane terreno: el combustible no la termina.
+pub(in crate::encuentros) const COMBUSTIBLE_PERSECUCION: u8 = u8::MAX;
 
 /// Mapas de peligro calculados a demanda, uno por bando, durante un pulso.
 pub(in crate::encuentros) struct Mapas<'a> {
@@ -941,6 +943,14 @@ impl Encuentro {
                     .find(|f| self.rivales_en_contacto(f) >= 2 && self.propios_en_contacto(f) == 0)
                 {
                     return Some(DesenlaceComportamiento::QuedaSolo(f.id));
+                }
+                // La persecución se agota cuando deja de ganar terreno.
+                let ids: Vec<IdFicha> = capaces.iter().map(|f| f.id).collect();
+                if b.tipo == TipoComportamiento::Perseguir
+                    && !capaces.iter().any(|f| self.rivales_en_contacto(f) > 0)
+                    && self.la_fuga_se_aleja(aliado, &ids)
+                {
+                    return Some(DesenlaceComportamiento::Agotado);
                 }
                 // La carga se resuelve cuando todos usaron su impulso.
                 let todos_usaron = papeles

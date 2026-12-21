@@ -43,6 +43,9 @@ pub(super) struct Direccion {
     /// La casilla a la que eligió ir cada uno en el reparto del último pulso
     /// (los encargos `Ir`): a igual preferencia, la sostiene.
     pub(in crate::encuentros) destinos: BTreeMap<IdFicha, Posicion>,
+    /// Dónde estaba cada ficha al empezar el pulso anterior: para ver quién
+    /// se aleja de quién.
+    pub(in crate::encuentros) previas: BTreeMap<IdFicha, Posicion>,
     pub(in crate::encuentros) decision_evacuacion: Vec<IdFicha>,
     /// Decisión que espera al jugador: el encuentro no avanza hasta que elija.
     pub(in crate::encuentros) oportunidad: Option<Oportunidad>,

@@ -2711,13 +2711,14 @@ mod pruebas {
                 &[(Situacion::EnPosicion, Opcion::Cargar)],
             ),
         ];
-        const ERRORES: [&str; 6] = [
+        const ERRORES: [&str; 7] = [
             "1-3 expuesto solo",
             "4 carga que queda sola",
             "5 puesto de acecho que cambia",
             "6 compañeros que se intercambian",
             "7 grupo partido buscando",
             "sin progreso 30 pulsos",
+            "8 persecución que se reinicia",
         ];
         let (p, _) = partida();
         let (mut p_rescate, _) = partida();
@@ -2792,6 +2793,8 @@ mod pruebas {
                 let mut puestos: BTreeMap<u16, (Posicion, u32)> = BTreeMap::new();
                 let mut cruces: BTreeMap<(u16, u16), u32> = BTreeMap::new();
                 let mut partido = 0u32;
+                // 8: el pulso en que cada bando agotó su última persecución.
+                let mut agotada: [Option<u64>; 2] = [None, None];
                 let mut quietos = 0u32;
                 while motor.pulso < tope && motor.desenlace.is_none() {
                     if let Some(o) = motor.oportunidad() {
@@ -2858,6 +2861,30 @@ mod pruebas {
                         }
                     }
                     for s in &motor.sucesos {
+                        // 8: una persecución que empieza a menos de 3 pulsos
+                        // de agotarse otra del mismo bando.
+                        match s {
+                            Suceso::DesenlaceComportamiento {
+                                tipo: TipoComportamiento::Perseguir,
+                                desenlace: DesenlaceComportamiento::Agotado,
+                                aliado,
+                            } => agotada[usize::from(*aliado)] = Some(motor.pulso),
+                            Suceso::ComportamientoIniciado {
+                                tipo: TipoComportamiento::Perseguir,
+                                aliado,
+                                ..
+                            } if agotada[usize::from(*aliado)]
+                                .is_some_and(|p| motor.pulso <= p + 2) =>
+                            {
+                                vistos.entry(6).or_default().push((
+                                    semilla,
+                                    pulso,
+                                    0,
+                                    u32::from(*aliado),
+                                ));
+                            }
+                            _ => {}
+                        }
                         if let Suceso::ComportamientoIniciado {
                             tipo: TipoComportamiento::Juntos,
                             aliado: true,

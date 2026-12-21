@@ -472,6 +472,42 @@ escolta que sigue al rescatado pasa de 3 rivales a 2.
   de la búsqueda, y el reparto entero sube un 2 %.
 - **Pruebas:** las mismas fallas de antes del 092.
 
+## Paso 4: perseguir mientras se gana terreno (2026-12-21)
+
+**Qué se hizo.**
+
+- **Un solo criterio para proponer y para terminar:** si el que huye se
+  aleja (`la_fuga_se_aleja`). Se mira la distancia más corta entre los
+  perseguidores y los rivales a la vista, desde donde estaban al empezar el
+  pulso anterior hasta ahora.
+  - Se propone perseguir si no creció. Al quebrarse un rival todavía
+    están pegados, así que se propone.
+  - Termina (`Agotado`) cuando crece y nadie está en contacto.
+  - Por eso no se vuelve a proponer mientras el que huye se siga alejando.
+    A quien va más lento (carga a un caído) se lo sigue persiguiendo sin
+    cortes.
+- **Sin combustible fijo:** `COMBUSTIBLE_PERSECUCION`, como la escolta,
+  dura lo que tarde.
+- **`Direccion::previas`:** dónde estaba cada ficha al empezar el pulso
+  anterior. Es lo que se vio moverse, no una memoria que ate un síntoma.
+- **Detector 8** (reproducción): una persecución que empieza a menos de 3
+  pulsos de agotarse otra del mismo bando.
+
+**Desvío.** No se usa la llegada estimada «dentro del alcance de la carga»
+del diseño: con un rival tan rápido como el perseguidor, la llegada estimada
+contra un blanco quieto siempre entra, y la persecución se reiniciaba igual.
+Basta con mirar si se gana terreno.
+
+**Resultados**, contra el paso 3:
+
+- **Reproducción:** persecuciones que se reinician, de 49 a 3 (10
+  semillas). Los demás detectores, iguales (5 semillas).
+- **Banco:** dentro de la tolerancia. Éxitos de 56 a 58; sin bloqueos
+  nuevos.
+- **Rendimiento:** +3 % en la suma de las medias, uno tras otro con la
+  base.
+- **Pruebas:** las mismas fallas de antes del 092.
+
 ## Anotado para después (no entra en este plan)
 
 - **«Esperar» y la retirada en bloque.**
@@ -525,7 +561,7 @@ escolta que sigue al rescatado pasa de 3 rivales a 2.
    sigilo. (2026-12-21, ver «Paso 2».)
 3. [x] C: los equipos y las zonas de búsqueda del plan; borrar la correa.
    (2026-12-21, ver «Paso 3»; aceptado por el usuario, banco regrabado.)
-4. [ ] D: perseguir mientras se gana terreno.
+4. [x] D: perseguir mientras se gana terreno. (2026-12-21, ver «Paso 4».)
 5. [ ] Cierre: banco, rendimiento, documentos (diseño sección 19, contrato
    4.11) y prueba jugable del usuario.
 
