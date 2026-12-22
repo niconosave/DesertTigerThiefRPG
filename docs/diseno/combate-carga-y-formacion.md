@@ -1167,6 +1167,143 @@ la presentación.
 - **Los de ese bando que pelean en otro lado** no empiezan nada nuevo durante
   la carga: siguen con su papel.
 
+### 4.12 El arrime: el diseño del código (propuesta, 2026-12-22)
+
+Es el punto 2 de la 4.10, «Un solo arrime». Aquella propuesta se escribió
+antes de la 4.11. Acá se revisa contra el código de hoy y se dice dónde va
+cada parte.
+
+#### Lo que hay hoy
+
+Hay dos acercamientos, uno detrás del otro.
+
+1. **El arrime escondido es del plan.** Con «Formar línea y cargar», Emboscar
+   e Infiltrarse llevan la consigna `Arrimarse`. Su comportamiento es
+   «Acechar», con todos `Apostado` al centro de `lugar_para_cargar`, que es el
+   lugar más cercano al enemigo.
+   - El plan cambia a Asaltar con la orden de cargar (`cambio_arrimarse`)
+     cuando están todos a 2 casillas del centro, cuando los descubren o
+     cuando no hay paso oculto.
+2. **Después, la carga se acerca otra vez.** En Asaltar, `conviene_cargar`
+   exige con la orden que alguien llegue al contacto en 8 pulsos. Arranca
+   con «Ubicarse»: cada uno camina a su casilla de ataque hasta quedar a 6.
+   - `seguir_carga` vuelve a calcular esas casillas en cada pulso y lanza
+     cuando nadie se acerca o cuando el rival corre.
+
+Por eso el grupo llega al lugar escondido y, ya a la vista, se vuelve a
+arrimar y se tuerce.
+
+#### La propuesta
+
+**1. Una sola cuenta del arrime, en `direccion/maniobras/arrime.rs`.**
+
+Se llama `arrime(aliado, miembros, anterior, escondido)` y devuelve:
+- el blanco;
+- el líder;
+- el destino del líder;
+- la casilla de cada uno.
+
+Sigue la 4.10:
+- **Blanco:** el de `blancos_para_cargar` con la orden y, en combate, el de
+  la cuenta de la 4.9.
+- **Líder:** el que llega antes a una casilla de ataque del blanco.
+- **Destino:** la primera casilla de su camino desde la que llega en 6
+  pulsos (`a_distancia_de_carrera`).
+- **Línea:** sale de `formar` con el ancla en el destino y de cara al blanco.
+  `asignar` pone al líder en el ancla.
+- **Escondido:** el camino del líder es el escondido, y la línea solo usa
+  casillas donde nadie mira. Si no entra, se corre a la casilla siguiente
+  del camino.
+- **Lo anterior se conserva mientras sirva.** El blanco y el líder siguen
+  mientras estén en pie y con camino. El destino sigue mientras el líder
+  llegue desde ahí.
+
+**2. Una consulta: `en_posicion(arrime)`.**
+- El líder está en su destino.
+- Cada uno de los demás está en su casilla, o en el último pulso ninguno de
+  los que faltan se acercó.
+- Escondidos, todos están donde nadie mira.
+
+**3. Lo que ya se eligió se guarda en el plan.**
+- Es un campo nuevo, `arrime`, al lado de `puesto`. Lo guarda la emboscada
+  y también Asaltar.
+- Al pasar de Emboscar o Infiltrarse a Asaltar, el cambio lo lleva como lleva
+  las consignas. Así se cumple «si los descubren, siguen con el mismo arrime
+  a la vista».
+- Pertenece a un bando y a su plan. No va con la carrera, que es de los dos.
+
+**4. Escondido, sigue en el plan.**
+- `decidir_emboscar` y `decidir_infiltrarse` con `Arrimarse` llaman a
+  `arrime(…, escondido)`. Cada uno recibe un papel nuevo con su casilla:
+  `Papel::Arrime { blanco, casilla }`.
+- `cambio_arrimarse` pasa a Asaltar con la orden en tres casos:
+  - cuando están en posición (motivo `Arrimados`);
+  - cuando los descubren;
+  - cuando no queda línea escondida (`SinPasoOculto`).
+- Se borra `lugar_para_cargar`. `en_el_puesto` y `al_puesto` quedan solo
+  para el mirador.
+
+**5. A la vista, es la carga.**
+- `conviene_cargar` ya no exige el contacto en 8 pulsos (se borra
+  `ALCANCE_CARGA`). Propone «Cargar» con `Papel::Arrime`, desde el arrime que
+  trae el plan o uno nuevo.
+- Si ya están en posición, se lanza en ese mismo pulso: el que viene del
+  arrime escondido no se acerca dos veces.
+- `seguir_carga` lleva el arrime. Lanza cuando están en posición o cuando el
+  rival corre, que es la contracarga de hoy.
+- `lanzar` toma como corredores a los que tienen `Arrime`, igual que hoy con
+  `Ubicarse`.
+- Mientras se arriman, el plan todavía puede cambiar de idea. La 4.11 empieza
+  en el lanzamiento.
+
+**6. En el reparto, `Papel::Arrime`.**
+- Trabado, pelea.
+- En su casilla, espera.
+- Si no, camina a su casilla. Escondido, por el camino escondido
+  (`mapa_rutas`).
+
+**7. Se borran** `Papel::Ubicarse`, `ubicacion` y `lugar_para_cargar`.
+
+**8. Cambian de nombre** `EtapaCarga::Ubicarse` a `Arrimarse`, y «se ubican» a
+«se arriman» en la pantalla.
+
+#### Qué pasa con cada pieza
+
+| Pieza | Dónde | Qué pasa |
+|---|---|---|
+| `lugar_para_cargar` | `planes/sigilo.rs` | Desaparece: lo reemplaza `arrime(…, escondido)`. |
+| `blancos_para_cargar`, `por_cercania` | `planes/sigilo.rs` | Quedan: dan el blanco escondido. |
+| `cambio_arrimarse` | `planes/sigilo.rs` | Cambia: «arrimados» es `en_posicion`; lleva el arrime a Asaltar. |
+| `en_el_puesto`, `al_puesto`, `hay_lugar_en_el_puesto` | `planes/sigilo.rs` | Quedan para el mirador. |
+| `decidir_emboscar`, `decidir_infiltrarse` con `Arrimarse` | `planes/` | Cambian: `Papel::Arrime` con la casilla de cada uno. |
+| La meta del avance sigiloso con `Arrimarse` (`plan.puesto`) | `planes/sigilo.rs` | Cambia: el destino del líder. |
+| `PlanLocal::arrime`, `Cambio` | `mod.rs`, `planes.rs` | Nuevo: guarda el arrime; el cambio lo pasa al plan nuevo. |
+| `conviene_cargar` | `maniobras/cargar.rs` | Cambia: sin `ALCANCE_CARGA`; papeles del arrime. |
+| `seguir_carga`, `ubicacion`, `lanzar` | `carrera.rs` | Cambian: lanza en posición; `ubicacion` desaparece. |
+| `puestos_de_ataque` | `maniobras/cargar.rs` | Queda: lo usa la carrera al lanzarse. |
+| `formar`, `filas`, `encarar`, `asignar` | `postura/formacion.rs` | Quedan; `asignar` recibe al líder para el ancla. |
+| `a_distancia_de_carrera` | `postura/choque.rs` | Queda: da el destino. |
+| `Papel::Ubicarse` en el reparto, `destino_propuesto`, `desenlace_del_choque`, `etapa_carga` | `reparto.rs`, `comportamientos.rs`, `combate.rs` | Pasan a `Papel::Arrime`. |
+| «se ubican» | app, `sesion/encuadre.rs` | Cambia: «se arriman». |
+
+#### Cómo se comprueba
+
+- `la_carga_se_ubica_corre_sin_golpes_y_siempre_termina` se adapta como dice
+  la 4.10: se lanzan en posición, y al lanzarse cada uno tiene su camino.
+- Prueba nueva: con «Formar línea y cargar», el grupo llega escondido a su
+  línea y se lanza en el pulso siguiente, sin volver a acercarse.
+- Las pruebas de emboscada que miran `Apostado` o el puesto se adaptan con
+  cambios mínimos.
+- Banco, `errores_prueba_jugable` y `medicion_pulsos` contra el 3.6.5.
+
+#### Riesgos
+
+- **El destino del líder puede quedar lejos de un lugar escondido.** En ese
+  caso, la línea escondida toma las casillas sin vigilancia más cercanas,
+  como hoy.
+- **La cuenta del arrime cuesta.** Usa `formar` y los caminos de todos. Se
+  calcula al decidir y se conserva. Se rehace solo si deja de servir.
+
 ## 5. El lugar desde donde cargar en silencio
 
 Hoy cada uno toma la casilla más barata alrededor del enemigo, y así se separaron
