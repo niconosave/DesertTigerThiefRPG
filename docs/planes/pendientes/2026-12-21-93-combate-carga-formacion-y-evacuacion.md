@@ -171,7 +171,16 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       fue golpea a quien vinieron a matar, y nadie se queda reteniéndolo. Las
       84 partidas no lo usan (cargan desde el mirador): salen iguales. Banco:
       44 éxitos, 31 capturas, 1 bloqueo (antes 46 / 28 / 1).
-   5. [ ] Medir cuántos llegan y cuántos caen en el camino.
+   5. [x] Medir cuántos llegan y cuántos caen en el camino. (2026-12-21) Caso
+      nuevo en las partidas automáticas: «palacio, descubiertos, por el
+      objetivo» (matar a Qasim; con la alarma sonando eligen ir por él). En 12
+      semillas, 37 idas: 23 llegan, 3 detenidos por un guardia, 1 cae, 6 se
+      cortan por la evacuación o por quedarse sin rastro, 2 sin terminar. En
+      35 de las 37 idas no reciben ningún golpe en el camino. Qasim muere en 5
+      partidas y queda incapacitado en 1. En 3 idas el elegido se vuelve
+      «retener» uno o dos pulsos y después sigue: el camino pasa a costar más
+      de un ataque cuando los guardias se mueven. No cambia de elegido, así
+      que se deja.
 5. [ ] **La evacuación.**
    1. [ ] Reproducir la traba de la copa en una prueba.
    2. [ ] Un solo reparto de manos, el tesoro que se suelta y la salida libre.

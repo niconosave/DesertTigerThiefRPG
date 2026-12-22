@@ -2657,7 +2657,7 @@ mod pruebas {
         };
         use std::collections::BTreeMap;
         type Respuestas = &'static [(Situacion, Opcion)];
-        const CASOS: [(&str, &str, &str, &str, Respuestas); 7] = [
+        const CASOS: [(&str, &str, &str, &str, Respuestas); 8] = [
             (
                 "palacio, emboscar a Kazir y cargar",
                 "Palacio, barrio viejo, sin agua",
@@ -2716,6 +2716,18 @@ mod pruebas {
                 "matar",
                 "nuris",
                 &[(Situacion::EnPosicion, Opcion::Cargar)],
+            ),
+            // Por el objetivo con la alarma ya sonando: uno va a matar a Qasim.
+            (
+                "palacio, descubiertos, por el objetivo",
+                "Palacio, barrio ordenado, puerto",
+                "matar",
+                "nuris",
+                &[
+                    (Situacion::Descubiertos, Opcion::PorElObjetivo),
+                    (Situacion::SinPasoOculto, Opcion::PorElObjetivo),
+                    (Situacion::Inactividad, Opcion::Retirarse),
+                ],
             ),
         ];
         const ERRORES: [&str; 7] = [
