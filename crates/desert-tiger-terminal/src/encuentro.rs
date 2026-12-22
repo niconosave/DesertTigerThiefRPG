@@ -389,6 +389,49 @@ const CHISPA: [Color; 8] = [
     Color::Rgb(255, 255, 255),
 ];
 
+/// El brillo de la chispa a lo largo de su animación, de 0 a 1: se enciende
+/// rápido, llega al máximo a un tercio y se apaga más despacio.
+fn brillo_chispa(avance: f32) -> f32 {
+    const PICO: f32 = 0.3;
+    let a = avance.clamp(0.0, 1.0);
+    if a < PICO {
+        a / PICO
+    } else {
+        (1.0 - a) / (1.0 - PICO)
+    }
+}
+
+/// El fondo y el carácter de una casilla de la chispa con su color y su
+/// brillo: oscura al empezar y al apagarse, su color a medio brillo y casi
+/// blanca en el pico.
+fn color_chispa(color: Color, brillo: f32) -> (Color, Color) {
+    let Color::Rgb(r, g, b) = color else {
+        return (color, Color::White);
+    };
+    let mezclar = |c: u8, hacia: f32, k: f32| (f32::from(c) + (hacia - f32::from(c)) * k) as u8;
+    let tono = |k: f32| {
+        // Hasta 0,7 sube desde lo oscuro hasta el color; de ahí, hacia el
+        // blanco.
+        if k < 0.7 {
+            let k = k / 0.7;
+            Color::Rgb(
+                mezclar(r, 0.0, 1.0 - k),
+                mezclar(g, 0.0, 1.0 - k),
+                mezclar(b, 0.0, 1.0 - k),
+            )
+        } else {
+            let k = (k - 0.7) / 0.3 * 0.8;
+            Color::Rgb(
+                mezclar(r, 255.0, k),
+                mezclar(g, 255.0, k),
+                mezclar(b, 255.0, k),
+            )
+        }
+    };
+    // El carácter va un poco más brillante que el fondo.
+    (tono(brillo), tono((brillo + 0.25).min(1.0)))
+}
+
 /// Animación de un efecto, en tres fotogramas, a velocidad normal.
 const ANIMACION_EFECTO: u64 = 900;
 
@@ -436,7 +479,8 @@ pub(crate) fn momento(v: &VistaEncuentro, transcurrido: Duration, intervalo: Dur
 
 /// Cada cuánto redibujar durante la animación de un efecto.
 pub(crate) fn paso_efecto(intervalo: Duration) -> Duration {
-    escalar(Duration::from_millis(ANIMACION_EFECTO / 6), intervalo)
+    // Más fino que los tres fotogramas: la chispa sube y baja de a poco.
+    escalar(Duration::from_millis(ANIMACION_EFECTO / 15), intervalo)
 }
 
 fn escalar(base: Duration, intervalo: Duration) -> Duration {
@@ -1209,13 +1253,12 @@ pub(crate) fn dibujar_con(
             // el fondo de cada casilla cambian por la paleta, cada una desde
             // un color distinto, y al terminar la animación se apaga.
             ClaseEfecto::Choque { ref fichas } if avance < 1.0 => {
-                let paso = (avance.max(0.0) * CHISPA.len() as f32) as usize;
+                let brillo = brillo_chispa(avance);
                 for (k, &(_, en)) in fichas.iter().enumerate() {
                     let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) else {
                         continue;
                     };
-                    let fondo = CHISPA[(paso + 3 * k) % CHISPA.len()];
-                    let letra = CHISPA[(paso + 3 * k + CHISPA.len() / 2) % CHISPA.len()];
+                    let (fondo, letra) = color_chispa(CHISPA[(3 * k) % CHISPA.len()], brillo);
                     for dx in 0..2 {
                         if let Some(c) = frame.buffer_mut().cell_mut((sx + dx, sy)) {
                             c.set_style(
@@ -1985,21 +2028,27 @@ mod pruebas {
             avance,
         };
         // Los colores de la paleta que hay de fondo, en el orden de la paleta.
-        let chispa = |p: &Pantalla| -> Vec<Color> {
-            CHISPA
-                .iter()
-                .copied()
-                .filter(|k| p.iter().flatten().any(|c| c.2 == *k))
-                .collect()
+        // El fondo de la casilla de la primera ficha (4,4).
+        let fondo = |avance| {
+            let p = pantalla_con(&v, en(avance));
+            p.iter()
+                .flatten()
+                .filter_map(|c| match c.2 {
+                    Color::Rgb(r, g, b) => Some(u32::from(r) + u32::from(g) + u32::from(b)),
+                    _ => None,
+                })
+                .max()
+                .unwrap_or(0)
         };
-        // Las dos casillas encendidas, cada una de su color, y el color cambia.
-        let antes = chispa(&pantalla_con(&v, en(0.1)));
-        let despues = chispa(&pantalla_con(&v, en(0.6)));
-        assert_eq!(antes.len(), 2, "{antes:?}");
-        assert_ne!(antes, despues);
-        // Terminada la animación, se apaga.
-        assert!(chispa(&pantalla_con(&v, en(1.2))).is_empty());
+        // Se enciende de a poco, llega a su pico y se apaga.
+        let (inicio, pico, final_) = (fondo(0.02), fondo(0.3), fondo(0.95));
+        assert!(inicio < pico && final_ < pico, "{inicio} {pico} {final_}");
+        assert!(pico > 600, "{pico}");
+        // Terminada la animación, no queda nada de la paleta.
+        let apagada = pantalla_con(&v, en(1.2));
+        assert!(!apagada.iter().flatten().any(|c| CHISPA.contains(&c.2)));
     }
+
     #[test]
     fn la_herida_destella_la_sangre_vuela_y_queda_en_el_piso() {
         let mut v = herida();
