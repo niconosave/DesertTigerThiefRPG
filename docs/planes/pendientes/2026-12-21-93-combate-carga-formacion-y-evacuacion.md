@@ -217,10 +217,12 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          `medicion_pulsos` (dos vueltas alternadas; las medias difieren en
          menos de lo que varían entre vueltas).
       5. [ ] La carga en curso (diseño de la carga, 4.11). Propuesta, sin
-         código hasta el visto bueno. Desde que alguien se lanza hasta el
-         choque, ningún plan de los dos bandos vuelve a decidir ni cambia, y
-         ningún comportamiento termina; el que recibe contesta una sola vez.
-         Los dos se liberan juntos el pulso siguiente al choque. Se borra la
+         código hasta el visto bueno. Desde que alguien se lanza hasta que
+         los dos bandos terminan su parte (llegar, esperar en la línea o huir,
+         con el límite de 6 pulsos), ningún plan de los dos vuelve a decidir ni
+         cambia, y ningún comportamiento termina; el que recibe contesta una
+         sola vez. Hay un último pulso de golpes y los dos se liberan juntos al
+         cerrarlo. Se borra la
          corrección del 3.6.4 en los motivos para revisar.
       6. [ ] Un solo arrime, escondido o a la vista, con el criterio de «en
          posición». Se borran «Ubicarse» y el lugar para cargar.

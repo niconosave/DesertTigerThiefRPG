@@ -991,8 +991,8 @@ persecución, la pelea), y el código está hecho para eso.
 #### La propuesta
 
 1. **La carga en curso es un estado de los dos bandos a la vez.** Empieza cuando
-   alguien se lanza y termina después del choque. Ese estado ya existe: es la
-   carrera. Un plan está «en la carga» si alguno de los suyos participa de ella,
+   alguien se lanza y termina cuando los dos bandos ya no tienen nada que hacer
+   en ella (punto 6). Ese estado ya existe: es la carrera. Un plan está «en la carga» si alguno de los suyos participa de ella,
    porque corre o porque es un rival al alcance.
 
    No se guarda una etapa aparte en la maniobra: habría que mantenerla igual a
@@ -1008,13 +1008,66 @@ persecución, la pelea), y el código está hecho para eso.
    caminos guardados, la línea fija.
 4. **Tampoco cambian los planes:** los cambios de plan y las decisiones que se le
    ofrecen al jugador esperan a que termine la carga. Son como mucho 6 pulsos y
-   el choque, y coincide con la 4.6: la carrera pasa rápido y sin pausas.
-5. **Ningún comportamiento de los dos bandos termina en medio:** como la carga,
-   la línea del que recibe espera al choque para su desenlace.
-6. **Los dos se liberan juntos:** en el pulso siguiente al choque la carrera ya
-   no existe, y cada plan vuelve a decidir como siempre.
-7. **Se borra** la corrección del 3.6.4 en los motivos para revisar
+   el del final, y coincide con la 4.6: la carrera pasa rápido y sin pausas.
+5. **Ningún comportamiento de los dos bandos termina en medio:** sus desenlaces
+   se miran al final de la carga.
+6. **El final no depende del resultado, sino de que los dos terminen.** Cada uno
+   hace su parte dentro de la carga: el que carga intenta llegar, y el que la
+   recibe contracarga, espera en su línea o huye. Huir también es parte de la
+   carga: se mueve dentro de ella, con sus pasos, no como quiere. Un participante
+   todavía tiene algo que hacer si:
+   - corre y le queda camino, sin estar plantado (esperar un pulso porque la
+     casilla está tapada también es tener algo que hacer);
+   - huye y todavía puede alejarse.
+
+   Quien espera en su línea no tiene nada más que hacer: aguanta. La carga
+   termina cuando ningún participante de los dos bandos tiene algo que hacer, o
+   al llegar al límite de 6 pulsos, que es el combustible de la carga. Si un
+   bando termina antes, espera al otro.
+
+   Termine como termine, hay un último pulso: quienes quedaron en contacto pegan
+   todos a la vez (4.5). Si nadie quedó en contacto, ese pulso no tiene golpes y
+   la carga dio en el vacío.
+7. **Los dos se liberan juntos,** al cerrar ese último pulso. La carrera se borra
+   ahí y no al abrir el pulso siguiente, como hoy: así el pulso siguiente
+   empieza con todo libre, también los cambios de plan que esperaban.
+8. **Se borra** la corrección del 3.6.4 en los motivos para revisar
    (`corriendo`): la reemplaza el punto 3.
+
+#### Los cinco agujeros, uno por uno
+
+1. **La regla de cambio del repertorio.** No se llega a ella: el plan conserva lo
+   que tenía antes de consultar el repertorio. Antes del lanzamiento, en el
+   arrime, sigue valiendo como hoy.
+2. **Los motivos para revisar.** Tampoco se llega a ellos. Queda un solo
+   momento, el de contestar, y los dos bandos lo tienen a tiempo en todos los
+   casos:
+
+   | Caso | Qué pasa en el pulso del lanzamiento |
+   |---|---|
+   | El grupo carga | Se lanza al abrir el pulso. La banda decide después y contesta. Si contracarga, se suma a la carrera al terminar de decidir los planes, en el mismo pulso. |
+   | La banda carga | Se lanza al abrir el pulso, antes de que decida cualquier plan. El grupo decide primero, pero ya ve la carrera, y contesta. |
+   | Los dos se lanzan a la vez | El segundo sale como contracarga, al abrir el pulso. Los dos corren, ninguno tiene que contestar. |
+
+   Desde el pulso siguiente, los dos están en la carga. Un enemigo nuevo que toca
+   a alguien que corre se suma a la carrera, como hoy (4.7). Su plan queda en la
+   carga sin contestar: está plantado y pega en el último pulso.
+3. **Los cambios de plan y las decisiones del jugador.** Esperan, en los dos
+   lugares donde se revisan los planes, al abrir y al cerrar el pulso. Al abrir
+   el pulso del lanzamiento todavía no hay carga, así que no espera nada.
+
+   **El quiebre en plena carga es raro.** El temple se pone a prueba cuando
+   alguien cae, cae el líder, lo hieren o un comportamiento termina mal.
+   Durante la carga nadie golpea a quienes participan y ningún comportamiento
+   termina. Quedan dos casos posibles:
+   - alguien del mismo bando que pelea en otro lado, lejos de la carrera;
+   - un guardia que no se enteró, golpeado por uno que corre a su lado (3.4).
+
+   En los dos casos, el cambio de plan espera al final.
+4. **Sin rivales a la vista.** El plan conserva lo que tenía antes de mirar si
+   hay combate, así que no deja la carga.
+5. **La línea que termina antes.** Ningún comportamiento termina en medio
+   (punto 5).
 
 #### Qué pasa con cada pieza del código
 
@@ -1024,7 +1077,8 @@ la presentación.
 | Pieza | Dónde | Hoy, durante una carga | Qué pasa |
 |---|---|---|---|
 | `revisar_planes`, al abrir el pulso | `direccion/planes/cambios.rs` | Cambia el plan aunque su bando esté en la carga. | Cambia: espera (punto 4). |
-| `avanzar_carrera`: el reloj, el choque y los lanzamientos | `direccion/carrera.rs` | Antes de que decidan los planes. | Queda (las tres razones de arriba). |
+| `avanzar_carrera`: el reloj y los lanzamientos | `direccion/carrera.rs` | Antes de que decidan los planes. | Queda (las tres razones de arriba). |
+| El final de la carrera (`correr_un_pulso`) | `direccion/carrera.rs` | Termina cuando ninguno de los que corren puede avanzar o al sexto pulso; se borra al abrir el pulso siguiente. | Cambia: termina cuando ningún participante de los dos bandos tiene algo que hacer, o al límite; se borra al cerrar el último pulso (puntos 6 y 7). |
 | `decidir_plan`, para cada plan | `direccion/planes.rs` | Cada plan decide en cada pulso. | Cambia: en la carga conserva lo que tenía (punto 3). Es el único lugar nuevo. |
 | `decidir_asaltar` y `decidir_defender`, con `hay_combate` | `direccion/planes/asaltar.rs`, `defender.rs` | Sin rivales a la vista, pasa a la parte genérica. | Queda; en la carga ya no se llega. |
 | Los motivos para revisar (`momento`) | `direccion/combate.rs` | Siete motivos; dos saben de la carrera: «el rival se lanza» y `corriendo`. | Cambia: `corriendo` se borra; «el rival se lanza» queda como el momento de contestar (punto 2). |
@@ -1056,16 +1110,16 @@ la presentación.
 
 | Qué | Cómo |
 |---|---|
-| Nadie vuelve a decidir en la carga | Una prueba con una carga y su contracarga: ninguno de los dos cambia de comportamiento hasta el choque, y los dos deciden en el pulso siguiente. |
-| Los cambios de plan esperan | Una prueba con un quiebre en plena carrera: el plan cambia después del choque. |
+| Nadie vuelve a decidir en la carga | Una prueba con una carga y su contracarga: ninguno de los dos cambia de comportamiento hasta el final, y los dos deciden en el pulso siguiente. |
+| El final espera a los dos | Una prueba con una carga contra un bando que huye: la carga sigue mientras el que huye todavía se aleja. |
+| Los cambios de plan esperan | Una prueba con un quiebre en plena carrera: el plan cambia al final de la carga. |
 | Las trabas | Banco y partidas: sin «Retirada» con los suyos plantados en una carrera. |
 | Rendimiento | `medicion_pulsos`: no decidir durante la carga debería costar menos. |
 
 #### Riesgos
 
-- **Un bando quebrado sigue hasta el choque,** hasta 7 pulsos más. En la carrera
-  nadie golpea a quienes participan, así que el quiebre solo puede venir de una
-  pelea en otro lado.
+- **Un bando quebrado en plena carga sigue hasta el final,** hasta 7 pulsos más.
+  Es raro (agujero 3).
 - **Los de ese bando que pelean en otro lado** no empiezan nada nuevo durante
   la carga: siguen con su papel.
 
