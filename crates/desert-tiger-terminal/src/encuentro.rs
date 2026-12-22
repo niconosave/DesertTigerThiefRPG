@@ -1366,7 +1366,11 @@ pub(crate) fn dibujar_con(
                         ClaseIndicacion::Rescate => Color::LightGreen,
                         ClaseIndicacion::Linea => Color::LightCyan,
                     };
-                    // Puntos por la ruta y la punta en la última casilla.
+                    // Una flecha en cada casilla de la ruta, hacia donde va.
+                    // Las casillas repetidas (esperar un pulso en el camino
+                    // de la carrera) no tienen dirección: se saltean.
+                    let mut ruta = ruta.clone();
+                    ruta.dedup();
                     for (k, par) in ruta.windows(2).enumerate() {
                         let (a, b) = (par[0], par[1]);
                         let ultima = k + 2 == ruta.len();
@@ -1383,7 +1387,7 @@ pub(crate) fn dibujar_con(
                                 punta(paso, r.ascii),
                             )
                         } else {
-                            (sx + 1, if r.ascii { "." } else { "·" })
+                            (sx + 1, punta(paso, r.ascii))
                         };
                         if let Some(c) = frame.buffer_mut().cell_mut((columna, sy)) {
                             c.set_symbol(glifo)
