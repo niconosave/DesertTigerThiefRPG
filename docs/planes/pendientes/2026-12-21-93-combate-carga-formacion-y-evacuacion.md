@@ -275,7 +275,12 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          choque, la casilla de cada uno que choca cambia de color por una
          paleta de 8 colores y se apaga. Visto en los registros: los golpes
          de la carga salen todos juntos en el último pulso; con pocos actores
-         casi todos le pegan al mismo enemigo.
+         casi todos le pegan al mismo enemigo. Error encontrado: desde el
+         3.6.5 la carrera se borra al cerrar el pulso del choque, y la
+         pantalla, que reconocía el choque por la carrera, mostraba los golpes
+         de a uno; ahora lo reconoce por el suceso del choque. La chispa iba
+         en la vista del movimiento, después de los golpes; ahora va con el
+         impacto, en las posiciones del momento del golpe.
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
    1. [x] Contar los ataques de oportunidad en toda la ruta. (2026-12-21) Uno por
       cada enemigo que pelea pegado a cada casilla que se deja, también la de

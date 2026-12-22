@@ -34,9 +34,10 @@ pub(super) fn efectos(
         if let Suceso::ChoqueDeCarga { fichas } = s {
             let fichas: Vec<(usize, (u16, u16, u16))> = fichas
                 .iter()
-                .filter_map(|id| m.ficha(*id))
-                .filter(|f| m.ficha_observable(f))
-                .map(|f| (usize::from(f.id.0), coordenadas(f.posicion)))
+                .filter_map(|id| Some((m.ficha(*id)?, previa(*id)?)))
+                .filter(|(f, _)| m.ficha_observable(f))
+                // Donde estaban al chocar, antes de los empujes.
+                .map(|(f, a)| (usize::from(f.id.0), coordenadas(a.posicion)))
                 .collect();
             if !fichas.is_empty() {
                 let frase = r.frase(

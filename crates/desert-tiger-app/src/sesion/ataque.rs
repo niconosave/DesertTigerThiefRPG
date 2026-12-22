@@ -696,9 +696,18 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
         efectos: a.efectos.clone(),
         manchas: a.manchas.clone(),
         anunciado: false,
+        // El pulso del choque se reconoce por su suceso: la carrera ya se
+        // borró al cerrarlo (diseño de la carga, 4.11).
         ritmo: match m.etapa_carrera() {
             Some(desert_tiger_core::encuentros::EtapaCarga::Correr) => {
                 crate::encuentro::RitmoPulso::Carrera
+            }
+            _ if m
+                .sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::ChoqueDeCarga { .. })) =>
+            {
+                crate::encuentro::RitmoPulso::Choque
             }
             Some(_) => crate::encuentro::RitmoPulso::Choque,
             None => crate::encuentro::RitmoPulso::Normal,
@@ -1258,12 +1267,16 @@ impl Partida {
             for ficha in &mut movimiento.fichas {
                 ficha.impacto = None;
             }
-            // Los golpes se ven en el impacto; el movimiento trae lo que se
-            // desplaza y la sangre que ya cayó.
-            let (golpes, desplazamientos): (Vec<_>, Vec<_>) = movimiento
-                .efectos
-                .drain(..)
-                .partition(|e| matches!(e.clase, crate::encuentro::ClaseEfecto::Herida { .. }));
+            // Los golpes y la chispa del choque se ven en el impacto; el
+            // movimiento trae lo que se desplaza y la sangre que ya cayó.
+            let (golpes, desplazamientos): (Vec<_>, Vec<_>) =
+                movimiento.efectos.drain(..).partition(|e| {
+                    matches!(
+                        e.clase,
+                        crate::encuentro::ClaseEfecto::Herida { .. }
+                            | crate::encuentro::ClaseEfecto::Choque { .. }
+                    )
+                });
             movimiento.manchas.extend(super::encuadre::manchas(&golpes));
             movimiento.efectos = desplazamientos;
             movimiento.anunciado = true;
