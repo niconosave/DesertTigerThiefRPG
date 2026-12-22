@@ -1304,6 +1304,62 @@ Sigue la 4.10:
 - **La cuenta del arrime cuesta.** Usa `formar` y los caminos de todos. Se
   calcula al decidir y se conserva. Se rehace solo si deja de servir.
 
+### 4.13 La chispa del choque (propuesta, 2026-12-22)
+
+Es solo presentación y no cambia ninguna decisión. Salió de la prueba jugable
+del 3.6.8.
+
+#### Lo que se vio
+
+- Los golpes de la carga salen todos en el último pulso de la carrera, como se
+  pidió.
+- Pero cuando nadie hiere no se ve que hubo un choque. Un golpe fallado se
+  marca con un `-` chico que casi no se nota.
+- Con pocos actores, casi siempre todo el grupo le pega al mismo enemigo, y se
+  ve un solo resaltado.
+
+#### La propuesta
+
+**Cuándo.** En el pulso del choque, el último de la carrera. Se muestra para
+cada participante que quedó en contacto con un enemigo que también participa
+de la carrera, aunque nadie haya herido.
+
+**Cómo se ve.** Una chispa en la casilla de cada uno que choca, que se
+enciende y se apaga.
+- El color del carácter y el del fondo de la casilla van cambiando en cada
+  fotograma.
+- Usa una paleta de 8 colores llamativos y poco comunes para una chispa: cian,
+  magenta, verde lima, violeta, azul eléctrico, rosa, amarillo y blanco.
+- El fondo toma un color de la paleta y el carácter otro que contraste.
+- Cada casilla empieza en un punto distinto de la paleta, para que no
+  parpadeen todas iguales.
+- Al final se apaga y la casilla vuelve a la normalidad.
+
+**Cuándo en la pausa.** Va primero, antes de las heridas y los empujes de ese
+pulso. Todas las casillas que chocan se encienden juntas, en el mismo
+momento. Dura lo que una animación de efecto (900 ms a velocidad normal) más
+un instante para mirarla.
+
+**El texto.** Una frase corta del encuadre, como «¡Chocan!», que acompaña al
+efecto.
+
+#### Dónde va
+
+| Pieza | Dónde | Qué |
+|---|---|---|
+| `chocan()` | core, `direccion/carrera.rs` | Nueva y pública: en el pulso del choque, los participantes en contacto con un rival que también participa. |
+| `ClaseEfecto::Choque { fichas }` | app, `encuentro.rs` | Nuevo efecto con las fichas y sus casillas. |
+| La lista de efectos del pulso | app, `sesion/encuadre.rs` | En el pulso del choque, el efecto va primero. |
+| El dibujo y la paleta | terminal, `encuentro.rs` | Los fotogramas de la chispa: carácter y fondo cambian por la paleta; el tiempo de foco del efecto. |
+
+#### Cómo se comprueba
+
+- Una prueba de la app: en el pulso del choque de una carga con contacto
+  aparece el efecto, con los que chocan.
+- Una prueba de la terminal: en dos momentos de la animación, la casilla
+  muestra colores distintos, y al terminar vuelve a la normalidad.
+- Se mira en el juego.
+
 ## 5. El lugar desde donde cargar en silencio
 
 Hoy cada uno toma la casilla más barata alrededor del enemigo, y así se separaron
