@@ -213,7 +213,9 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          retiradas, 1 bloqueo. El bloqueo (fuerte en descampado, semilla 3,
          pulso 141) no es de la carrera: el grupo en «Asaltar» queda
          explorando sin moverse junto a los rivales ya caídos; queda para
-         revisar. El rendimiento no se midió en este paso.
+         revisar. Rendimiento igual al del 3.6.3 en los 5 escenarios de
+         `medicion_pulsos` (dos vueltas alternadas; las medias difieren en
+         menos de lo que varían entre vueltas).
       5. [ ] Un solo arrime, escondido o a la vista, con el criterio de «en
          posición». Se borran «Ubicarse» y el lugar para cargar.
       6. [ ] Las flechas de la carga y la contracarga, en dos colores.
