@@ -322,7 +322,7 @@ fn letra_de(f: &FichaEncuentro) -> char {
 pub(crate) fn pausa_encuadre(v: &VistaEncuentro, intervalo: Duration) -> Duration {
     let focos: u64 = grupos(v).iter().map(|(_, ms)| ms).sum();
     escalar(
-        Duration::from_millis(anuncio(v) + quieto(v) + focos),
+        Duration::from_millis(chispa(v) + anuncio(v) + quieto(v) + focos),
         intervalo,
     )
 }
@@ -330,7 +330,7 @@ pub(crate) fn pausa_encuadre(v: &VistaEncuentro, intervalo: Duration) -> Duratio
 /// El instante quieto antes de los golpes del choque de una carga.
 const QUIETO_CHOQUE: u64 = 600;
 fn quieto(v: &VistaEncuentro) -> u64 {
-    if v.ritmo == RitmoPulso::Choque && !v.efectos.is_empty() {
+    if v.ritmo == RitmoPulso::Choque && v.efectos.len() > primer_foco(v) {
         QUIETO_CHOQUE
     } else {
         0
@@ -340,15 +340,44 @@ fn quieto(v: &VistaEncuentro) -> u64 {
 /// Los focos del pulso, en orden, con su duración: uno por efecto, salvo en
 /// el choque de una carga, donde los golpes se ven todos juntos.
 fn grupos(v: &VistaEncuentro) -> Vec<(std::ops::Range<usize>, u64)> {
-    if v.ritmo == RitmoPulso::Choque && !v.efectos.is_empty() {
-        let ms = v.efectos.iter().map(foco_efecto).max().unwrap_or(0);
-        return vec![(0..v.efectos.len(), ms)];
+    let desde = primer_foco(v);
+    if desde >= v.efectos.len() {
+        return vec![];
+    }
+    if v.ritmo == RitmoPulso::Choque {
+        let ms = v.efectos[desde..]
+            .iter()
+            .map(foco_efecto)
+            .max()
+            .unwrap_or(0);
+        return vec![(desde..v.efectos.len(), ms)];
     }
     v.efectos
         .iter()
         .enumerate()
+        .skip(desde)
         .map(|(k, e)| (k..k + 1, foco_efecto(e)))
         .collect()
+}
+
+/// Lo que dura la chispa del choque de una carga (diseño de la carga, 4.13).
+const CHISPA_MS: u64 = 700;
+/// La chispa del choque va primero, apenas dejan de moverse, antes del
+/// anuncio: es el primer efecto del pulso, si lo hay.
+fn chispa(v: &VistaEncuentro) -> u64 {
+    if matches!(
+        v.efectos.first().map(|e| &e.clase),
+        Some(ClaseEfecto::Choque { .. })
+    ) {
+        CHISPA_MS
+    } else {
+        0
+    }
+}
+/// El primer efecto que se muestra después del anuncio: después de la
+/// chispa, si la hay.
+fn primer_foco(v: &VistaEncuentro) -> usize {
+    usize::from(chispa(v) > 0)
 }
 
 /// Pausa del anuncio del encuadre, en milisegundos a velocidad normal: la de
@@ -389,10 +418,32 @@ const CHISPA: [Color; 8] = [
     Color::Rgb(255, 255, 255),
 ];
 
-/// El brillo de la chispa a lo largo de su animación, de 0 a 1: se enciende
-/// rápido, llega al máximo a un tercio y se apaga más despacio.
+/// Hacia dónde saltan las chispitas, en ocho rumbos.
+const RUMBOS_CHISPA: [(i16, i16); 8] = [
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+];
+
+/// La chispita que salta, según el avance: grande al saltar, chica al
+/// apagarse; al principio y al final, nada.
+fn chispita(avance: f32, ascii: bool) -> Option<&'static str> {
+    match avance {
+        a if (0.08..0.4).contains(&a) => Some("*"),
+        a if (0.4..0.75).contains(&a) => Some(if ascii { "." } else { "·" }),
+        _ => None,
+    }
+}
+
+/// El brillo de la chispa a lo largo de su animación, de 0 a 1: destella
+/// casi enseguida, como un golpe, y se apaga despacio.
 fn brillo_chispa(avance: f32) -> f32 {
-    const PICO: f32 = 0.3;
+    const PICO: f32 = 0.1;
     let a = avance.clamp(0.0, 1.0);
     if a < PICO {
         a / PICO
@@ -457,7 +508,15 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
 
 /// Momento del pulso tras `transcurrido` desde que llegó la vista.
 pub(crate) fn momento(v: &VistaEncuentro, transcurrido: Duration, intervalo: Duration) -> Momento {
-    let mut inicio = escalar(Duration::from_millis(anuncio(v) + quieto(v)), intervalo);
+    let chispa = escalar(Duration::from_millis(chispa(v)), intervalo);
+    if transcurrido < chispa {
+        return Momento::Efecto {
+            desde: 0,
+            hasta: 1,
+            avance: transcurrido.as_secs_f32() / chispa.as_secs_f32().max(f32::EPSILON),
+        };
+    }
+    let mut inicio = chispa + escalar(Duration::from_millis(anuncio(v) + quieto(v)), intervalo);
     if transcurrido < inicio {
         return Momento::Encuadre;
     }
@@ -1255,16 +1314,44 @@ pub(crate) fn dibujar_con(
             ClaseEfecto::Choque { ref fichas } if avance < 1.0 => {
                 let brillo = brillo_chispa(avance);
                 for (k, &(_, en)) in fichas.iter().enumerate() {
+                    let color = CHISPA[(3 * k) % CHISPA.len()];
                     let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) else {
                         continue;
                     };
-                    let (fondo, letra) = color_chispa(CHISPA[(3 * k) % CHISPA.len()], brillo);
-                    for dx in 0..2 {
-                        if let Some(c) = frame.buffer_mut().cell_mut((sx + dx, sy)) {
+                    // La casilla entera: el carácter y su mitad derecha.
+                    let (fondo, letra) = color_chispa(color, brillo);
+                    for x in [sx.saturating_sub(1), sx] {
+                        if let Some(c) = frame.buffer_mut().cell_mut((x, sy)) {
                             c.set_style(
                                 Style::default()
                                     .fg(letra)
                                     .bg(fondo)
+                                    .add_modifier(Modifier::BOLD),
+                            );
+                        }
+                    }
+                    // Chispitas que saltan a las casillas de alrededor, cada
+                    // casilla hacia otros lados.
+                    let Some(glifo) = chispita(avance, r.ascii) else {
+                        continue;
+                    };
+                    for d in 0..3 {
+                        let (dx, dy) = RUMBOS_CHISPA[(k * 3 + d * 3) % RUMBOS_CHISPA.len()];
+                        let (Some(x), Some(y)) =
+                            (en.0.checked_add_signed(dx), en.1.checked_add_signed(dy))
+                        else {
+                            continue;
+                        };
+                        let Some(p) = en_pantalla(x, y, en.2) else {
+                            continue;
+                        };
+                        if matches!(propietarios.get(&p), Some((_, Some(_)))) {
+                            continue;
+                        }
+                        if let Some(c) = frame.buffer_mut().cell_mut(p) {
+                            c.set_symbol(glifo).set_style(
+                                Style::default()
+                                    .fg(color_chispa(color, 1.0 - avance).1)
                                     .add_modifier(Modifier::BOLD),
                             );
                         }
@@ -2041,9 +2128,21 @@ mod pruebas {
                 .unwrap_or(0)
         };
         // Se enciende de a poco, llega a su pico y se apaga.
-        let (inicio, pico, final_) = (fondo(0.02), fondo(0.3), fondo(0.95));
+        let (inicio, pico, final_) = (fondo(0.0), fondo(0.1), fondo(0.95));
         assert!(inicio < pico && final_ < pico, "{inicio} {pico} {final_}");
         assert!(pico > 600, "{pico}");
+        // Saltan chispitas a las casillas de alrededor.
+        let salto = pantalla_con(&v, en(0.2));
+        assert!(contar(&salto, &|c| c.0 == "*") >= 3);
+        // Va primero, apenas dejan de moverse, antes del anuncio.
+        assert!(matches!(
+            momento(&v, Duration::ZERO, INTERVALO_BASE),
+            Momento::Efecto {
+                desde: 0,
+                hasta: 1,
+                ..
+            }
+        ));
         // Terminada la animación, no queda nada de la paleta.
         let apagada = pantalla_con(&v, en(1.2));
         assert!(!apagada.iter().flatten().any(|c| CHISPA.contains(&c.2)));
