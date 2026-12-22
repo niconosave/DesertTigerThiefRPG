@@ -7,7 +7,7 @@
 //! participan ni ellos golpean, y quien queda pegado a un rival se planta. Al
 //! pulso siguiente de terminar, pegan todos a la vez.
 use super::combate::EtapaCarga;
-use super::postura::{CARRERA, Evaluador, Puesto};
+use super::postura::{CARRERA, Evaluador, Puesto, Respuesta};
 use super::*;
 
 /// Una carrera en curso. Si los dos bandos cargan, es una sola, con el
@@ -218,7 +218,13 @@ impl Encuentro {
             .copied()
             .filter(|f| !self.trabado(*f))
             .collect();
-        let valor = evaluador.linea_final(&corren.iter().copied().collect::<Vec<_>>());
+        let valor = evaluador
+            .simular_nuestra_carga(
+                &corren.iter().copied().collect::<Vec<_>>(),
+                Respuesta::Quieto,
+                Some(CARRERA),
+            )
+            .map(|s| s.valor);
         let alcance = u16::from(CARRERA) * 2 + 1;
         let rivales: Vec<IdFicha> = self
             .fichas

@@ -1,12 +1,13 @@
 //! Juntos: formar una línea, o contracargar ante una carga.
 use super::*;
+use crate::encuentros::direccion::postura::Respuesta;
 
 impl Encuentro {
     pub(in crate::encuentros) fn conviene_juntos(
         &self,
         plan: &PlanLocal,
         disponibles: &[IdFicha],
-        mapa: &MapaPeligro,
+        _mapa: &MapaPeligro,
     ) -> Result<Propuesta, String> {
         let _perfil = crate::perfil::medir("conviene_juntos");
         let aliado = Self::bando_del_plan(plan);
@@ -32,8 +33,8 @@ impl Encuentro {
         let (formacion, formar) = self
             .recibir_en_formacion(aliado, disponibles)
             .ok_or("no hay lugar para formar la línea")?;
-        if !resistir && self.contracarga_conviene(aliado, disponibles, mapa) {
-            let contracarga = self.valor_contracarga(aliado, disponibles, mapa);
+        if !resistir && self.contracarga_conviene(aliado, disponibles) {
+            let contracarga = self.valor_contracarga(aliado);
             return Err(format!(
                 "contracargar rinde más ({contracarga} contra {formar} en formación)"
             ));
@@ -58,69 +59,23 @@ impl Encuentro {
             frente: Some(formacion.frente),
         })
     }
-    /// Si la carga rival todavía viene: aún no chocó, así que acometerá con
-    /// impulso.
-    pub(in crate::encuentros) fn rival_viene_con_impulso(&self, aliado: bool) -> bool {
-        self.combate_rival(aliado).is_some_and(|r| {
-            matches!(
-                r.tipo,
-                TipoComportamiento::Cargar | TipoComportamiento::Perseguir
-            ) && r.fase != FaseComportamiento::Choque
-        })
-    }
-    /// Recibir al rival en formación: dónde formar y cuánto vale, en
-    /// centésimos. Vale el primer choque y el siguiente, cada uno por la
-    /// proporción de la formación (`Formacion::proporcion`). Si el rival
-    /// llega con impulso, el primer choque pierde `VENTAJA_IMPULSO`: quieto,
-    /// la línea cede ante él.
+    /// Recibir al rival en formación: dónde formar y cuánto vale, con la
+    /// carga rival simulada contra la línea (diseño 4.10, punto 5).
     pub(in crate::encuentros) fn recibir_en_formacion(
         &self,
         aliado: bool,
         disponibles: &[IdFicha],
-    ) -> Option<(Formacion, u32)> {
-        let formacion = Evaluador::nuevo(self, aliado).formacion(
+    ) -> Option<(Formacion, i64)> {
+        Evaluador::nuevo(self, aliado).formacion(
             disponibles,
             self.resguardado(aliado),
             &self.contexto.pasos,
-        )?;
-        let siguiente = formacion.proporcion();
-        let primero = if self.rival_viene_con_impulso(aliado) {
-            siguiente.saturating_sub(VENTAJA_IMPULSO)
-        } else {
-            siguiente
-        };
-        Some((formacion, primero + siguiente))
+        )
     }
-    /// Valor de contracargar, en centésimos, comparable con
-    /// `recibir_en_formacion`. Al salir al encuentro, el impulso queda
-    /// parejo: el primer choque es todos contra todos, o `k` contra uno si
-    /// `k ≥ 2` de los nuestros llegan a un rival adelantado antes que sus
-    /// compañeros. El choque siguiente es en campo abierto, todos contra
-    /// todos.
-    pub(in crate::encuentros) fn valor_contracarga(
-        &self,
-        aliado: bool,
-        disponibles: &[IdFicha],
-        mapa: &MapaPeligro,
-    ) -> u32 {
-        let rivales = self.rivales_observados(aliado);
-        let abierto = 100 * u32::from(self.capaces_de(aliado)) / (rivales.len() as u32).max(1);
-        let k = rivales
-            .iter()
-            .map(|r| {
-                disponibles
-                    .iter()
-                    .filter(|&&f| mapa.apertura(f, r.id).is_some())
-                    .count() as u32
-            })
-            .max()
-            .unwrap_or(0);
-        let primero = if k >= 2 {
-            (100 * k).max(abierto)
-        } else {
-            abierto
-        };
-        primero + abierto
+    /// Lo que vale salir al encuentro: las dos cargas simuladas, que se
+    /// encuentran en el medio. Comparable con `recibir_en_formacion`.
+    pub(in crate::encuentros) fn valor_contracarga(&self, aliado: bool) -> i64 {
+        Evaluador::nuevo(self, aliado).recibir_carga(&BTreeMap::new(), Respuesta::Contracarga)
     }
     /// Si conviene salir al encuentro de un ataque rival (carga, asalto o
     /// persecución) en vez de recibirlo en formación.
@@ -128,15 +83,12 @@ impl Encuentro {
         &self,
         aliado: bool,
         disponibles: &[IdFicha],
-        mapa: &MapaPeligro,
     ) -> bool {
         self.combate_rival(aliado)
             .is_some_and(|r| r.tipo.es_ofensivo())
             && self
                 .recibir_en_formacion(aliado, disponibles)
-                .is_none_or(|(_, formar)| {
-                    self.valor_contracarga(aliado, disponibles, mapa) > formar
-                })
+                .is_none_or(|(_, formar)| self.valor_contracarga(aliado) > formar)
     }
     /// Juntos se mantiene de cara a lo que hace el rival ahora: cada pulso,
     /// con la misma ancla, se vuelve a mirar de dónde viene y se reparte la

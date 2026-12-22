@@ -7,12 +7,13 @@
 //!    forma otra fila detrás. Las paredes cortan la línea. Si alguno no puede
 //!    llegar a su casilla sin pasar por encima de otro, no hay formación.
 //! 3. **Dónde.** En el lugar del grupo o contra un paso angosto. El paso
-//!    sirve si se llega antes que el rival; se elige el lugar donde pelean
-//!    más de los nuestros por cada rival que puede pelear.
+//!    sirve si se llega antes que el rival; se elige el lugar que mejor
+//!    recibe la carga rival simulada (`simulacion`).
 //!
 //! El jefe ocupa la casilla más segura de la formación: la que tiene menos
 //! lugares de ataque alrededor. Los demás van a la casilla que alcanzan
 //! antes, de modo que el último llegue lo antes posible.
+use super::simulacion::Respuesta;
 use super::*;
 
 /// Cuánto puede retroceder la línea, en casillas, para formarse a tiempo.
@@ -25,10 +26,6 @@ pub(in crate::encuentros) struct Formacion {
     /// Paso angosto contra el que se forma, si lo hay.
     pub paso: Option<IdPaso>,
     pub casillas: BTreeMap<IdFicha, Posicion>,
-    /// Los nuestros que tocan algún lugar de ataque del primer choque.
-    pub propios_en_choque: u32,
-    /// Los rivales que caben en esos lugares.
-    pub rivales_en_choque: u32,
     /// Lugares de ataque del más expuesto de la línea: cuántos pueden
     /// rodearlo. Contra una pared o en una puerta, menos.
     pub flanco: u32,
@@ -39,15 +36,8 @@ pub(in crate::encuentros) struct Formacion {
     pub llegada: u8,
 }
 
-impl Formacion {
-    /// Los nuestros que pelean por cada rival que pelea, en centésimos.
-    pub fn proporcion(&self) -> u32 {
-        100 * self.propios_en_choque / self.rivales_en_choque.max(1)
-    }
-}
-
 /// Rumbo en ocho direcciones del vector `(vx, vy)`.
-fn rumbo(vx: f32, vy: f32) -> Option<(i32, i32)> {
+pub(super) fn rumbo(vx: f32, vy: f32) -> Option<(i32, i32)> {
     let signo = |v: f32| if v > 0.0 { 1 } else { -1 };
     let dx = if 2.0 * vx.abs() >= vy.abs() && vx != 0.0 {
         signo(vx)
@@ -324,8 +314,6 @@ impl Evaluador {
             frente,
             paso,
             casillas,
-            propios_en_choque: exposicion.iter().filter(|e| **e > 0).count() as u32,
-            rivales_en_choque: lugares.len().min(self.fuentes.len()) as u32,
             flanco: exposicion.iter().copied().max().unwrap_or(0) as u32,
             margen: i32::from(contacto) - i32::from(llegada),
             llegada,
@@ -382,16 +370,15 @@ impl Evaluador {
             })
     }
 
-    /// Paso 3: dónde formar para recibir al rival. En el lugar del grupo o
-    /// contra un paso angosto al que se llega antes que el rival. Gana la de
-    /// mejor proporción; a igualdad, la que menos se deja rodear (el flanco
-    /// más expuesto) y después la que se forma antes.
+    /// Paso 3: dónde formar para recibir al rival, y cuánto vale. En el
+    /// lugar del grupo o contra un paso angosto al que se llega antes que el
+    /// rival.
     pub(in crate::encuentros) fn formacion(
         &self,
         actores: &[IdFicha],
         lider: Option<IdFicha>,
         pasos: &[PasoTactico],
-    ) -> Option<Formacion> {
+    ) -> Option<(Formacion, i64)> {
         let en_el_lugar = self.formacion_en_el_lugar(actores, lider)?;
         let contra_pasos = pasos.iter().filter_map(|paso| {
             let medio = paso.casillas[paso.casillas.len() / 2];
@@ -400,16 +387,16 @@ impl Evaluador {
             self.formar(actores, lider, Frente { ancla, rumbo }, Some(paso.id))
                 .filter(|f| f.margen >= 0 && f.llegada <= ALCANCE_DISPOSICION)
         });
+        // Gana la que mejor recibe la carga rival simulada (diseño 4.10,
+        // punto 5); a igual valor, la que menos se deja rodear, la que se
+        // forma antes y la del lugar.
         std::iter::once(en_el_lugar)
             .chain(contra_pasos)
-            .min_by_key(|f| {
-                (
-                    Reverse(f.proporcion()),
-                    f.flanco,
-                    f.llegada,
-                    f.paso.is_some(),
-                )
+            .map(|f| {
+                let valor = self.recibir_carga(&f.casillas, Respuesta::Quieto);
+                (f, valor)
             })
+            .min_by_key(|(f, valor)| (Reverse(*valor), f.flanco, f.llegada, f.paso.is_some()))
     }
 
     /// Pulsos que tarda el primero de `actores` en llegar a alguna casilla

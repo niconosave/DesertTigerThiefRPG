@@ -2,6 +2,7 @@
 //! carrera y el choque, en `direccion/carrera.rs`).
 use super::*;
 use crate::encuentros::direccion::planes::ATAQUES_MAXIMOS;
+use crate::encuentros::direccion::postura::Respuesta;
 
 /// Incentivo a favor de cargar (diseño 4.9), en milésimos de herida: un
 /// décimo de herida, menos que un paso de camino. Sin él, dos bandos parejos
@@ -12,7 +13,7 @@ const ARROJO: i64 = 100;
 pub(in crate::encuentros) struct CuentasCarga {
     /// Por qué no hace falta pelear, si no hace falta.
     pub sin_necesidad: Option<&'static str>,
-    /// Lo que rinde el choque cuando todos tocan al enemigo, sin camino.
+    /// Lo que rinde la carga simulada, cuando todos tocan al enemigo.
     pub linea_final: Option<i64>,
     /// Lo que rinde esperar en un paso angosto que el rival necesita
     /// cruzar, si el rival está alertado.
@@ -75,7 +76,7 @@ impl Encuentro {
         let n_rivales = u8::try_from(rivales.len()).unwrap_or(u8::MAX);
         // Sin orden ni carga rival que contestar, decide la cuenta (4.9); los
         // motivos quedan como la explicación de lo que pesó.
-        let contracarga = !orden && self.contracarga_conviene(aliado, disponibles, mapa);
+        let contracarga = !orden && self.contracarga_conviene(aliado, disponibles);
         let linea = if orden || contracarga {
             None
         } else {
@@ -150,12 +151,15 @@ impl Encuentro {
             };
         }
         let evaluador = Evaluador::nuevo(self, aliado);
-        let linea_final = evaluador.linea_final(disponibles);
+        // La misma carga que se correría, simulada (diseño 4.10, punto 4).
+        let linea_final = evaluador
+            .simular_nuestra_carga(&self.acometen(aliado, disponibles), Respuesta::Quieto, None)
+            .map(|s| s.valor);
         let paso = if self.en_alerta(!aliado) {
             self.recibir_en_formacion(aliado, disponibles)
                 .filter(|(f, _)| f.paso.is_some())
                 .filter(|(f, _)| self.paso_en_su_camino(aliado, &f.casillas))
-                .map(|(f, _)| evaluador.valor_esperando(f.casillas.into_iter()))
+                .map(|(_, valor)| valor)
         } else {
             None
         };

@@ -25,6 +25,9 @@ use super::*;
 const HERIDA: i64 = 1000;
 /// Rondas que se miran: el choque y la siguiente.
 const RONDAS: u8 = 2;
+/// Lo que vale empujar a alguien para atrás, en milésimos: lo que agrega
+/// el impulso a una herida en el primer choque (ver `resolver_golpes`).
+const EMPUJE: i64 = 500;
 /// Lo que cuesta cada pulso de camino: medio golpe parejo.
 const COSTO_PASO: i64 = 150;
 /// Dos ubicaciones que rinden parecido difieren en menos que esto.
@@ -45,6 +48,8 @@ pub(super) struct Combatiente {
     golpes: u8,
     /// Si ya pelea; un guardia desprevenido no golpea en el choque ni viene.
     atento: bool,
+    /// Si llega corriendo al choque: su primera herida también empuja.
+    impulso: bool,
 }
 
 impl Combatiente {
@@ -54,6 +59,7 @@ impl Combatiente {
             defensa: i64::from(f.defensa),
             golpes: f.golpes,
             atento: enc.peleando(f),
+            impulso: false,
         }
     }
     /// Heridas que espera hacerle un golpe a `otro`, con `companeros` al lado
@@ -63,6 +69,10 @@ impl Combatiente {
         let bono = companeros.min(BONO_JUNTOS_MAXIMO) as i64;
         let necesita = 15 + otro.defensa + bono - self.ataque;
         (21 - necesita).clamp(1, 19) * HERIDA / 20
+    }
+    /// Si ya pelea: puede cargar o salir al encuentro.
+    pub(super) fn atento(&self) -> bool {
+        self.atento
     }
     /// Heridas que aguanta en pie.
     fn vidas(&self) -> i64 {
@@ -114,44 +124,50 @@ impl Evaluador {
         self.ubicar(actores, foco, previas).0
     }
 
-    /// La línea final de una carga (diseño 4.9): lo que rinde el choque
-    /// cuando todos los `actores` ya tocan al enemigo, en los puestos que
-    /// elige `ubicar_ataque`, sin el costo del camino (la carrera se corre a
-    /// la vez y sin golpes). `None` si ninguno tiene que moverse para atacar.
-    pub(in crate::encuentros) fn linea_final(&self, actores: &[IdFicha]) -> Option<i64> {
-        self.ubicar(actores, None, |_| None).2
-    }
-
-    /// Lo que rinde esperar con los nuestros en `lugares` (los demás, donde
-    /// están) a que el rival venga: el choque con los rivales donde quedan si
-    /// vienen, sin camino. Comparable con `linea_final`.
-    pub(in crate::encuentros) fn valor_esperando(
+    /// La cuenta del choque sin camino (el peor de «se quedan» y «vienen»)
+    /// con los nuestros y los rivales en las casillas dadas; quien no figura,
+    /// donde está. Es el valor de una carga simulada (diseño 4.10).
+    pub(super) fn valor_en(
         &self,
-        lugares: impl Iterator<Item = (IdFicha, Posicion)>,
+        nuestros: &BTreeMap<IdFicha, usize>,
+        rivales: &BTreeMap<IdFicha, usize>,
+        impulso: &BTreeSet<IdFicha>,
     ) -> i64 {
-        let mut desde = self.actuales.clone();
-        desde.extend(lugares);
-        let ev = self.con_los_nuestros_en(desde);
-        let nuestros: Vec<Parado> = ev
+        let corre = |id: &IdFicha, c: &Combatiente| Combatiente {
+            impulso: impulso.contains(id),
+            ..*c
+        };
+        let propios: Vec<Parado> = self
             .actuales
             .keys()
-            .filter(|id| ev.movil(**id))
-            .filter_map(|id| Some((ev.origen(*id)?, *ev.pelean.get(id)?)))
+            .filter(|id| self.movil(**id))
+            .filter_map(|id| {
+                let c = nuestros.get(id).copied().or_else(|| self.origen(*id))?;
+                Some((c, corre(id, self.pelean.get(id)?)))
+            })
             .collect();
-        let mut busqueda = Busqueda {
-            ev: &ev,
-            rivales: ev
+        let busqueda = Busqueda {
+            ev: self,
+            rivales: self
                 .fuentes
                 .iter()
-                .filter_map(|(id, s)| Some((*s, *ev.pelean.get(id)?)))
+                .filter_map(|(id, s)| {
+                    Some((
+                        rivales.get(id).copied().unwrap_or(*s),
+                        corre(id, self.pelean.get(id)?),
+                    ))
+                })
                 .collect(),
             fijos: vec![],
             actores: vec![],
             ataque: BTreeSet::new(),
-            tiempos: vec![SIN_LLEGADA; ev.base.posiciones.len()],
+            tiempos: vec![SIN_LLEGADA; self.base.posiciones.len()],
         };
-        let vienen = busqueda.vienen(&nuestros);
-        busqueda.choque(&nuestros, &vienen)
+        let mut busqueda = busqueda;
+        let vienen = busqueda.vienen(&propios);
+        busqueda
+            .choque(&propios, &busqueda.rivales)
+            .min(busqueda.choque(&propios, &vienen))
     }
 
     /// Lo que rinde atacar desde esas casillas en vez de donde están; `None`
@@ -187,14 +203,13 @@ impl Evaluador {
             .collect()
     }
 
-    /// `ubicar_ataque` con el valor de lo elegido, si hubo que elegir: con
-    /// el camino y sin él (la línea final).
+    /// `ubicar_ataque` con el valor de lo elegido, si hubo que elegir.
     fn ubicar(
         &self,
         actores: &[IdFicha],
         foco: Option<IdFicha>,
         previas: impl Fn(IdFicha) -> Option<Posicion>,
-    ) -> (BTreeMap<IdFicha, Puesto>, Option<i64>, Option<i64>) {
+    ) -> (BTreeMap<IdFicha, Puesto>, Option<i64>) {
         let _perfil = crate::perfil::medir("ubicar_ataque");
         let toca = |c: usize| {
             self.fuentes
@@ -254,7 +269,7 @@ impl Evaluador {
             !opciones.is_empty()
         });
         if candidatos.is_empty() {
-            return (resultado, None, None);
+            return (resultado, None);
         }
         let parado = |id: &IdFicha| Some((self.origen(*id)?, *self.pelean.get(id)?));
         let elegidos: BTreeSet<IdFicha> = candidatos.iter().map(|(id, ..)| *id).collect();
@@ -284,13 +299,12 @@ impl Evaluador {
             .collect();
         let opciones: Vec<Vec<Opcion>> = candidatos.iter().map(|(_, o, _)| o.clone()).collect();
         let (mut elegidas, valor) = busqueda.mejor(&opciones, &previas);
-        let final_ = busqueda.sin_camino(&elegidas);
         let ids: Vec<IdFicha> = candidatos.iter().map(|(id, ..)| *id).collect();
         self.abrir_paso(&ids, &opciones, &mut elegidas);
         for (id, (c, _)) in ids.iter().zip(elegidas) {
             self.anotar(&mut resultado, *id, c);
         }
-        (resultado, Some(valor), Some(final_))
+        (resultado, Some(valor))
     }
 
     /// En un paso angosto, el de adelante toma el puesto más lejano: si
@@ -531,20 +545,6 @@ impl Busqueda<'_> {
         (puntaje > piso).then_some(puntaje)
     }
 
-    /// El valor de una ubicación sin el camino: el peor de «se quedan» y
-    /// «vienen».
-    fn sin_camino(&mut self, ubicacion: &[Opcion]) -> i64 {
-        let nuestros: Vec<Parado> = ubicacion
-            .iter()
-            .zip(&self.actores)
-            .map(|((c, _), a)| (*c, *a))
-            .chain(self.fijos.iter().copied())
-            .collect();
-        let vienen = self.vienen(&nuestros);
-        self.choque(&nuestros, &self.rivales)
-            .min(self.choque(&nuestros, &vienen))
-    }
-
     /// Dónde quedan los rivales si vienen: quien ya toca a alguno se queda;
     /// los demás toman el lugar libre junto a los nuestros que alcanzan
     /// primero.
@@ -597,7 +597,9 @@ impl Busqueda<'_> {
     }
 
     /// Heridas que esperamos hacer menos las que esperamos recibir, en
-    /// `RONDAS` rondas. Quien va cayendo golpea cada vez menos.
+    /// `RONDAS` rondas. Quien va cayendo golpea cada vez menos. En el primer
+    /// choque, la herida de quien llega corriendo también empuja: vale
+    /// `EMPUJE` más.
     fn choque(&self, nuestros: &[Parado], rivales: &[Parado]) -> i64 {
         let toca = |a: &Parado, b: &Parado| self.ev.base.contactos[a.0].contains(&b.0);
         let al_lado = |lista: &[Parado], k: usize| {
@@ -636,6 +638,9 @@ impl Busqueda<'_> {
             for (k, golpe) in golpes_nuestros.iter().enumerate() {
                 if let Some((j, dano)) = golpe {
                     hacemos[*j] += dano * vivos_nuestros[k] / HERIDA;
+                    if ronda == 0 && nuestros[k].1.impulso {
+                        valor += dano * vivos_nuestros[k] / HERIDA * EMPUJE / HERIDA;
+                    }
                 }
             }
             for (k, golpe) in golpes_rivales.iter().enumerate() {
@@ -643,6 +648,9 @@ impl Busqueda<'_> {
                     && (ronda > 0 || rivales[k].1.atento)
                 {
                     recibimos[*j] += dano * vivos_rivales[k] / HERIDA;
+                    if ronda == 0 && rivales[k].1.impulso {
+                        valor -= dano * vivos_rivales[k] / HERIDA * EMPUJE / HERIDA;
+                    }
                 }
             }
             valor += hacemos.iter().sum::<i64>() - recibimos.iter().sum::<i64>();

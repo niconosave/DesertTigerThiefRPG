@@ -361,7 +361,7 @@ que reciben**. La distancia solo dice cuándo se lanzan, como en la 4.2.
    en un paso o cerrarse donde está.
 8. **Los motivos** (apertura, superioridad, contracarga) quedan como la
    explicación que se muestra: cuál pesó más en la cuenta.
-9. **El impulso sigue fuera del valor** (sección 8).
+9. **El impulso sigue fuera del valor** (sección 8; desde la 4.10, la cuenta de la carga simulada sí cuenta el empuje del impulso: ver 4.10, punto 5).
 10. **El registro anota las cuentas** de cada decisión: si hacía falta pelear,
     la línea final de la carga y, si había, la del paso.
 11. **La carrera pasa a 6 pasos.** Con la decisión tomada antes, se ubican a esa
@@ -456,7 +456,7 @@ mismos que la referencia del banco. No se midió todavía si la cuenta acierta
 5. **La orden del jugador sigue mandando**, como hoy. Los motivos (apertura,
    superioridad, contracarga) quedan como la explicación que se muestra: cuál
    pesó más en la cuenta.
-6. **El impulso sigue fuera del valor** (sección 8).
+6. **El impulso sigue fuera del valor** (sección 8; desde la 4.10, la cuenta de la carga simulada sí cuenta el empuje del impulso: ver 4.10, punto 5).
 7. **El registro anota las dos cuentas** cada vez que se decide: cargar contra
    esperar.
 8. **La carrera pasa a 6 pasos.** Con 8 aparecieron más pulsos sin progreso;
@@ -710,6 +710,16 @@ Elige con la misma simulación y la misma cuenta, en milésimos de herida:
 
 Contracarga si rinde más que la línea; a igual valor, espera en línea.
 
+**El empuje de la carga entra en la cuenta** (agregado 2026-12-22, con el
+código). Heridas pueden hacer todos, también quien espera quieto. Pero la
+herida de quien llega corriendo, en el primer choque, además empuja al herido
+para atrás (`resolver_golpes`), y eso es lo que rompe una línea. Sin contarlo,
+la cuenta veía igual recibir quieto que contracargar, y elegía esperar aunque
+rindiera peor. Ahora cada herida esperada del primer choque, de quien corrió en
+la simulación, vale además `EMPUJE`, media herida. En una contracarga lo tienen
+los dos bandos; esperando quieto, solo el que llega. Reemplaza al premio fijo
+de antes (`VENTAJA_IMPULSO`, medio combatiente para la contracarga).
+
 Elige cuando elige hoy: cuando empieza la carga rival (puede responder a su
 arrime) y otra vez en el pulso en que se lanza.
 
@@ -750,6 +760,7 @@ Es un paso aparte, después de la carrera.
 | Rumbo hacia 3 casillas adelante | Con 1, el rumbo gira en cada zigzag del camino; con 3, sigue la dirección general. | Se mira en las partidas que el rumbo no salte. |
 | Un civil cuenta como 2 pasos | Más caro que un paso libre, para preferir el rodeo corto. | Banco y partidas: que no se atraviesen civiles sin necesidad. |
 | Hasta 3 blancos probados | Cada blanco es una simulación y una cuenta del choque. | Rendimiento. |
+| El empuje de la carga vale media herida | Con 500 los tres cuadros de prueba salen iguales o mejor que con el premio fijo; con 1000 no mejora parejo. | Prueba jugable. |
 
 #### 9. Qué pasa con cada pieza del código
 
@@ -1120,6 +1131,10 @@ saber por qué alguien hizo algo.
 
 El impulso no entra en el valor: al contarlo en la maqueta, algunos se separaban
 del grupo para pegar primero.
+
+> **Cambiado en la 4.10, punto 5:** en la carga simulada el grupo corre junto,
+> así que ya nadie se separa para pegar primero. El empuje del impulso entra en
+> la cuenta del choque.
 
 ## 9. Riesgos
 

@@ -177,9 +177,23 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          alarma en 39 partidas (antes, 28). Banco: 45 éxitos, 35 capturas, 19
          retiradas, 1 derrota y ningún bloqueo (antes 35 / 37 / 23 / 0 / 2).
          Rendimiento igual en los 5 escenarios de `medicion_pulsos`.
-      3. [ ] La simulación de la carga (blanco, líder, caminos y formación) y
+      3. [x] La simulación de la carga (blanco, líder, caminos y formación) y
          su cuenta. La usan la decisión de la 4.9 y el que recibe, también
-         para elegir dónde formar.
+         para elegir dónde formar. (2026-12-22) Se borran la línea final sin
+         camino, la cuenta «esperando», la proporción de la formación y el
+         premio fijo de la contracarga. En su lugar, la cuenta del choque
+         suma el empuje del impulso: la herida del primer choque de quien
+         corrió vale media herida más (diseño 4.10, punto 5). En tres cuadros
+         de prueba (8 semillas, 30 pulsos) el que elige sale igual o mejor que
+         antes: en campo abierto el grupo recibe 41 heridas y hace 22 (antes
+         45 y 19). Cambian cuatro pruebas: el grupo 3 contra 4 en campo
+         abierto espera en línea; los defensores junto al paso forman en el
+         lugar; ante Nazur adelantado carga el grupo y la banda forma; y en
+         el vado el grupo, sin resistir, cruza cargando (rinde parecido: 36 y
+         30 contra 38 y 31), así que la prueba del vado pasa a «Resistir».
+         Banco: 47 éxitos, 27 capturas, 26 retiradas, ninguna derrota ni
+         bloqueo. Las 96 partidas y el rendimiento no se midieron en este
+         paso: se perdieron los scripts temporales; se miden en el 3.6.4.
       4. [ ] La carrera recorre los caminos guardados al lanzarse; la línea del
          que recibe queda fija.
       5. [ ] Un solo arrime, escondido o a la vista, con el criterio de «en

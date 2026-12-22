@@ -113,9 +113,6 @@ const PULSOS_INACTIVIDAD: u8 = 4;
 /// Pulsos máximos de aproximación de una carga o un asalto.
 pub(in crate::encuentros) const ALCANCE_CARGA: u8 = 8;
 const CHOQUE_ASALTO: u8 = 6;
-/// Lo que vale el impulso en el primer choque, en centésimos: medio
-/// combatiente. Quien lo recibe quieto cede aunque lo hieran.
-const VENTAJA_IMPULSO: u32 = 50;
 /// La escolta dura lo que tarde en salir: el combustible no la termina.
 const COMBUSTIBLE_ESCOLTA: u8 = u8::MAX;
 /// La carga dura hasta su choque: el combustible no la termina.
@@ -1702,6 +1699,8 @@ pub(in crate::encuentros) mod pruebas {
     #[test]
     fn combate_eleccion_juntos_con_defensores_en_inferioridad_junto_a_un_paso() {
         // Tres atacantes en la orilla; el jefe y un defensor en el campamento.
+        // Forman en línea: con la carga simulada (4.10), recibirla en el
+        // lugar rinde más que ir al paso.
         let mut e = campamento(3, 1, 0);
         e.fichas[3].posicion = p(27, 8);
         e.fichas[4].posicion = p(23, 4);
@@ -1709,14 +1708,6 @@ pub(in crate::encuentros) mod pruebas {
         coordinar(&mut e);
         let b = combate_de(&e, false).unwrap();
         assert_eq!(b.tipo, TipoComportamiento::Juntos);
-        assert!(matches!(
-            b.motivo,
-            Some(MotivoComportamiento::PasoCercano {
-                propios: 2,
-                rivales: 3,
-                ..
-            })
-        ));
         assert!(b.papeles.values().any(|p| matches!(p, Papel::Linea(_))));
     }
     #[test]
@@ -1951,9 +1942,9 @@ pub(in crate::encuentros) mod pruebas {
     fn ante_una_carga_en_campo_abierto_contracargan_en_linea_sin_retroceder() {
         // Pulso 26 de una prueba jugable: el grupo frente a la banda, que
         // inicia una carga. Con Rashak adelantado en (18,1), el Juntos lo
-        // dejaba de pantalla o mandaba a todos 4 o 5 casillas atrás. Sin
-        // paso angosto, el grupo carga (por la cuenta, 4.9, o contestando la
-        // carga rival), formado en línea.
+        // dejaba de pantalla o mandaba a todos 4 o 5 casillas atrás. Ahora
+        // el grupo, 3 contra 4, la espera en línea (la carga simulada, con
+        // su empuje, rinde menos contracargando), sin retroceder.
         let mut e = campamento(3, 3, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         let grupo = [(0, 15, 1), (1, 16, 0), (2, 18, 1)];
@@ -1963,7 +1954,7 @@ pub(in crate::encuentros) mod pruebas {
         coordinar(&mut e);
         e.pulso += 1;
         coordinar(&mut e);
-        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Cargar));
+        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Juntos));
         let destinos: Vec<Posicion> = grupo
             .iter()
             .map(|(id, _, _)| e.direccion.movimientos[&IdFicha(*id)].destino)
@@ -1971,16 +1962,8 @@ pub(in crate::encuentros) mod pruebas {
         for ((id, x, _), d) in grupo.iter().zip(&destinos) {
             assert!(x - d.x.min(*x) <= 2, "{id} retrocede de x={x} a {d:?}");
         }
-        // La banda ya está encima: nadie queda suelto, los tres acometen con
-        // impulso.
-        let papeles = &combate_de(&e, true).unwrap().papeles;
-        assert_eq!(papeles.len(), 3);
-        assert!(
-            papeles
-                .values()
-                .all(|p| matches!(p, Papel::Carga { impulso: true, .. })),
-            "{papeles:?}"
-        );
+        // Nadie queda suelto.
+        medio_de_la_linea(&linea(&e));
     }
 
     /// Casillas de la línea de un Juntos del grupo.
@@ -2076,8 +2059,9 @@ pub(in crate::encuentros) mod pruebas {
 
     #[test]
     fn contracarga_sobre_un_rival_adelantado() {
-        // La banda carga 4 contra 3, pero Nazur va muy adelante: los tres del
-        // grupo lo alcanzan antes que sus compañeros.
+        // La banda es 4 contra 3, pero Nazur va muy adelante: los tres del
+        // grupo lo alcanzan antes que sus compañeros. Cargan sobre él, y la
+        // banda los espera en línea.
         let mut e = campamento(3, 3, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 14, 1), (1, 14, 0), (2, 14, 2)]);
@@ -2087,22 +2071,20 @@ pub(in crate::encuentros) mod pruebas {
             coordinar(&mut e);
             e.pulso += 1;
         }
-        assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Cargar));
-        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Cargar));
-        let respuesta = decisiones_del_grupo(&e).pop().unwrap();
-        assert!(
-            respuesta
-                .iter()
-                .any(|(t, r)| *t == TipoComportamiento::Juntos
-                    && matches!(r, Err(m) if m.contains("contracargar"))),
-            "{respuesta:?}"
+        assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Juntos));
+        let b = combate_de(&e, true).unwrap();
+        assert_eq!(b.tipo, TipoComportamiento::Cargar);
+        assert_eq!(
+            b.motivo,
+            Some(MotivoComportamiento::Apertura { blanco: IdFicha(4) })
         );
     }
 
     #[test]
     fn juntos_cierra_el_paso_con_el_jefe_en_el_lugar_mas_seguro() {
-        // La banda carga desde la otra orilla y el grupo llega antes al vado:
-        // forma en su boca, de este lado.
+        // La banda viene desde la otra orilla y el grupo, resistiendo, llega
+        // antes al vado: forma en su boca, de este lado. (Sin resistir, el
+        // grupo carga: con el empuje de la carga, cruzar rinde parecido.)
         let mut e = campamento_con_pasos(3, 3, 0, [4, 11]);
         e.espacios_descubiertos.insert(IdEspacio(1));
         let vado = e.contexto.pasos[0].casillas.clone();
@@ -2121,6 +2103,9 @@ pub(in crate::encuentros) mod pruebas {
             ],
         );
         e.direccion.alerta.extend([true, false]);
+        let plan = e.plan_activo(true).unwrap().id;
+        e.cambiar_plan(plan, TipoPlan::Resistir, OrigenPlan::Inicial)
+            .unwrap();
         for _ in 0..2 {
             coordinar(&mut e);
             e.pulso += 1;
