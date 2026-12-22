@@ -271,6 +271,17 @@ impl Encuentro {
         disponibles: &[IdFicha],
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Result<Decision, ErrorEncuentro> {
+        // En la carga en curso, el plan sigue con lo que decidió (4.11).
+        if self.plan_en_la_carga(plan)
+            && let Some(v) = self.instancia_vigente(plan.id).cloned()
+        {
+            return Ok(Decision {
+                tipo: v.tipo,
+                papeles: self.conservar_papeles(&v, disponibles),
+                inicio: None,
+                efectos: vec![],
+            });
+        }
         let caida = match plan.tipo {
             tipo if tipo.abierto() || tipo == TipoPlan::Defender => self.preparar_combate(plan),
             _ => None,

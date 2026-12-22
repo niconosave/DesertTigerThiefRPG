@@ -31,6 +31,13 @@ impl Encuentro {
             self.direccion.oportunidad = None;
             return;
         }
+        // En la carga en curso las decisiones esperan a que termine (4.11).
+        if self
+            .plan_activo(true)
+            .is_some_and(|p| self.plan_en_la_carga(p))
+        {
+            return;
+        }
         if !self.direccion.decision_evacuacion.is_empty() {
             let plan = self.plan_activo(true).map(|p| p.id).unwrap_or(IdPlan(0));
             // Auxiliar solo si queda adentro alguien que pueda llegar hasta

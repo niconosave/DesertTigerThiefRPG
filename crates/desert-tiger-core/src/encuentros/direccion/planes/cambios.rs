@@ -60,6 +60,10 @@ impl Encuentro {
             let Some(plan) = self.direccion.planes.iter().find(|p| p.id == id).cloned() else {
                 continue;
             };
+            // En la carga en curso, el plan no cambia hasta que termine (4.11).
+            if self.plan_en_la_carga(&plan) {
+                continue;
+            }
             let Some(cambio) = self.cambio_de_plan(&plan) else {
                 continue;
             };

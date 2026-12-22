@@ -158,6 +158,11 @@ impl Encuentro {
             self.procesar_temple(antes, azar)?;
             self.comprobar_dispersion();
         }
+        // Los dos bandos se liberan juntos al cerrar el último pulso de la
+        // carga (4.11): el pulso siguiente empieza con todo libre.
+        if self.direccion.carrera.as_ref().is_some_and(|c| c.choque) {
+            self.direccion.carrera = None;
+        }
         // Con los hechos del pulso, cada plan decide si cambia; los cambios
         // que puede decidir el jugador quedan ofrecidos.
         self.medir_avance();
@@ -206,6 +211,7 @@ impl Encuentro {
             self.direccion.soltar_custodio = false;
         }
         if self.desenlace.is_none()
+            && self.direccion.carrera.is_none()
             && (retenida
                 || (self.bloqueado
                     && (self.retirandose() || self.extraccion_fuera() || self.objetivo_muerto())))

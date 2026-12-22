@@ -216,14 +216,24 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          revisar. Rendimiento igual al del 3.6.3 en los 5 escenarios de
          `medicion_pulsos` (dos vueltas alternadas; las medias difieren en
          menos de lo que varían entre vueltas).
-      5. [ ] La carga en curso (diseño de la carga, 4.11). Propuesta, sin
-         código hasta el visto bueno. Desde que alguien se lanza hasta que
-         los dos bandos terminan su parte (llegar, esperar en la línea o huir,
-         con el límite de 6 pulsos), ningún plan de los dos vuelve a decidir ni
-         cambia, y ningún comportamiento termina; el que recibe contesta una
-         sola vez. Hay un último pulso de golpes y los dos se liberan juntos al
-         cerrarlo. Se borra la
-         corrección del 3.6.4 en los motivos para revisar.
+      5. [x] La carga en curso (diseño de la carga, 4.11). (2026-12-22) Desde
+         que alguien se lanza hasta que los dos bandos se quedan sin nada que
+         hacer (quien corre sin camino por delante, quien espera o huye sin
+         moverse, o el límite de 6 pulsos), ningún plan de los dos vuelve a
+         decidir ni cambia, no se ofrecen decisiones al jugador y ningún
+         comportamiento termina; el que recibe contesta una sola vez. El
+         quiebre solo cuenta al final. Los dos se liberan juntos al cerrar el
+         último pulso. Una sola consulta, `plan_en_la_carga`; se borró la
+         corrección del 3.6.4. Una prueba nueva (carga y contracarga en el
+         mismo pulso: nadie cambia hasta el final) y una adaptada (quiebre del
+         rival en plena carrera). Falla una nueva: vigilancia, palacio,
+         semilla 1, sin desenlace en 600 pulsos; la partida toma otro rumbo y
+         desde el pulso 94 queda trabada evacuando a un caído, sin carrera en
+         curso (sin la pieza que toca la evacuación falla igual). Es de la
+         etapa 5, no se emparcha. En `errores_prueba_jugable`, frente al
+         3.6.4: expuesto solo 49 → 46, persecución que se reinicia 24 → 29,
+         igual el resto. Banco: 46 éxitos, 35 capturas, 20 retiradas, sin
+         bloqueos.
       6. [ ] Un solo arrime, escondido o a la vista, con el criterio de «en
          posición». Se borran «Ubicarse» y el lugar para cargar.
       7. [ ] Las flechas de la carga y la contracarga, en dos colores.

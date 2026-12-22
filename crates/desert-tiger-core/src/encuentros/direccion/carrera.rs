@@ -46,6 +46,20 @@ impl Encuentro {
             .as_ref()
             .is_some_and(|c| !c.choque && c.participantes.contains(&id))
     }
+    /// Si el plan está en la carga en curso (diseño de la carga, 4.11):
+    /// alguno de los suyos participa de la carrera y no es su momento de
+    /// contestar (el pulso del lanzamiento, para quien no corre). Hasta que
+    /// la carga termina, el plan no vuelve a decidir ni cambia.
+    pub(in crate::encuentros) fn plan_en_la_carga(&self, plan: &PlanLocal) -> bool {
+        self.direccion.carrera.as_ref().is_some_and(|c| {
+            let participa = plan
+                .participantes
+                .iter()
+                .any(|f| c.participantes.contains(f));
+            let corre = plan.participantes.iter().any(|f| c.corren.contains(f));
+            participa && (corre || c.pulsos > 0 || c.choque)
+        })
+    }
     /// Quien participa de la carrera y está pegado a un rival que también
     /// participa: no se mueve hasta el choque.
     pub(in crate::encuentros) fn plantado(&self, antes: &[Ficha], i: usize) -> bool {
@@ -63,12 +77,8 @@ impl Encuentro {
     /// choque, y el choque del pulso anterior la termina. Después, se lanzan
     /// las cargas que ya no ganan nada esperando.
     pub(in crate::encuentros) fn avanzar_carrera(&mut self) {
-        if let Some(c) = self.direccion.carrera.as_ref() {
-            if c.choque {
-                self.direccion.carrera = None;
-            } else {
-                self.correr_un_pulso();
-            }
+        if self.direccion.carrera.is_some() {
+            self.correr_un_pulso();
         }
         for aliado in [true, false] {
             self.seguir_carga(aliado, true);
@@ -103,18 +113,33 @@ impl Encuentro {
                     && self.contacto(f.posicion, r.posicion)
             })
         };
-        let sueltos: Vec<&Ficha> = c
-            .corren
+        // Termina cuando ningún participante de los dos bandos tiene algo que
+        // hacer (4.11), o al límite. Quien corre tiene algo que hacer si le
+        // queda camino guardado y no está plantado; sin camino, si avanzó en
+        // el último pulso. Los demás (quien huye), si se movieron; quien
+        // aguanta en su línea no tiene nada que hacer.
+        let se_movio = |f: &Ficha| self.direccion.previas.get(&f.id) != Some(&f.posicion);
+        let algo_que_hacer = |f: &Ficha| {
+            if !f.puede_actuar() || pegado(f) {
+                return false;
+            }
+            if !c.corren.contains(&f.id) {
+                return se_movio(f);
+            }
+            match c.caminos.get(&f.id) {
+                Some(camino) => camino
+                    .iter()
+                    .rposition(|q| *q == f.posicion)
+                    .map_or(true, |k| camino[k + 1..].iter().any(|q| *q != f.posicion)),
+                None => se_movio(f),
+            }
+        };
+        let quedan = c
+            .participantes
             .iter()
             .filter_map(|id| self.ficha(*id))
-            .filter(|f| f.puede_actuar() && !pegado(f))
-            .collect();
-        let alguno_avanzo = sueltos
-            .iter()
-            .any(|f| self.direccion.previas.get(&f.id) != Some(&f.posicion));
-        // Termina cuando todos están en su lugar, nadie puede acercarse más
-        // o al cuarto pulso.
-        c.choque = sueltos.is_empty() || !alguno_avanzo || c.pulsos >= CARRERA;
+            .any(algo_que_hacer);
+        c.choque = !quedan || c.pulsos >= CARRERA;
         self.direccion.carrera = Some(c);
     }
 

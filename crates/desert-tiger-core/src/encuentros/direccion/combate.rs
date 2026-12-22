@@ -365,23 +365,13 @@ impl Encuentro {
             && !self
                 .combate_rival(aliado)
                 .is_some_and(|r| r.tipo.es_ofensivo());
-        // Quien ya corre en la carrera sigue hasta el choque: su camino se
-        // calculó al lanzarse, y el rival lo sigue contra él.
-        let corriendo = vigente.is_some()
-            && self.direccion.carrera.as_ref().is_some_and(|c| {
-                !c.choque
-                    && c.corren
-                        .iter()
-                        .any(|f| self.ficha(*f).is_some_and(|f| f.aliado == aliado))
-            });
-        let momento = !corriendo
-            && (vigente.is_none()
-                || respuesta_pendiente
-                || caida
-                || orden
-                || peleando
-                || lanzada
-                || en_linea);
+        let momento = vigente.is_none()
+            || respuesta_pendiente
+            || caida
+            || orden
+            || peleando
+            || lanzada
+            || en_linea;
         if !momento {
             let v = vigente.ok_or("vigente ausente")?;
             return Ok(Decision {
@@ -523,7 +513,7 @@ impl Encuentro {
         };
         rescatado.or_else(portador)
     }
-    fn conservar_papeles(
+    pub(in crate::encuentros) fn conservar_papeles(
         &self,
         v: &ComportamientoActivo,
         disponibles: &[IdFicha],
@@ -792,6 +782,10 @@ impl Encuentro {
         // Un desenlace de situación necesita al menos un pulso ejecutado: lo
         // que ya ocurría al iniciar es el motivo, no su resultado.
         let gracia = b.inicio == self.pulso;
+        // En la carga en curso ningún comportamiento termina: el desenlace se
+        // mira en su último pulso (4.11).
+        let en_la_carga = self.direccion.carrera.as_ref().is_some_and(|c| !c.choque)
+            && self.plan_en_la_carga(&plan);
         let desenlace = self
             .desenlace_combate(&b, &papeles, aliado, antes)
             .filter(|d| {
@@ -804,8 +798,9 @@ impl Encuentro {
                             | DesenlaceComportamiento::LleganTarde
                     )
             })
+            .filter(|_| !en_la_carga)
             .or_else(|| {
-                (combustible == 0).then_some(match b.tipo {
+                (combustible == 0 && !en_la_carga).then_some(match b.tipo {
                     TipoComportamiento::Juntos => DesenlaceComportamiento::LineaAguanta,
                     TipoComportamiento::PorElJefe => DesenlaceComportamiento::JefeAguanta,
                     _ => DesenlaceComportamiento::Agotado,
@@ -1525,8 +1520,15 @@ pub(in crate::encuentros) mod pruebas {
         coordinar(&mut e);
         assert_eq!(plan_del_grupo(&e), TipoPlan::Asaltar);
         assert_ne!(tipo_de(&e, true), Some(TipoComportamiento::Escoltar));
-        // Quebrado el rival, el camino está abierto: lo sacan.
+        // Quebrado el rival, el camino está abierto: lo sacan, pero recién
+        // cuando termina la carga en curso (4.11).
         e.direccion.temple.entry(false).or_default().quebrado = true;
+        if e.direccion.carrera.is_some() {
+            e.pulso += 1;
+            coordinar(&mut e);
+            assert_eq!(plan_del_grupo(&e), TipoPlan::Asaltar);
+            e.direccion.carrera = None;
+        }
         e.pulso += 1;
         coordinar(&mut e);
         assert_eq!(plan_del_grupo(&e), TipoPlan::Salir);
@@ -1993,6 +1995,51 @@ pub(in crate::encuentros) mod pruebas {
                 .all(|p| matches!(p, Papel::Carga { impulso: true, .. })),
             "{papeles:?}"
         );
+    }
+
+    #[test]
+    fn en_la_carga_nadie_vuelve_a_decidir_y_los_dos_se_liberan_juntos() {
+        // El grupo se lanza y la banda contracarga (4.11): mientras dura la
+        // carga, ninguno de los dos cambia de comportamiento; la carrera se
+        // borra al cerrar su último pulso, y desde ahí deciden los dos.
+        let mut e = campamento(3, 3, 0);
+        e.espacios_descubiertos.insert(IdEspacio(1));
+        ubicar(&mut e, &[(0, 15, 1), (1, 16, 0), (2, 18, 1)]);
+        ubicar(&mut e, &[(3, 19, 3), (4, 20, 4), (5, 18, 4), (6, 18, 3)]);
+        e.direccion.alerta.extend([true, false]);
+        let mut azar = Semilla(3);
+        let vigentes = |e: &Encuentro| {
+            (
+                combate_de(e, true).map(|b| b.id),
+                combate_de(e, false).map(|b| b.id),
+            )
+        };
+        while e.direccion.carrera.is_none() {
+            e.avanzar(&mut azar).unwrap();
+            assert!(e.pulso < 20, "nadie se lanza");
+        }
+        let tomados = vigentes(&e);
+        let mut ultimo = false;
+        for _ in 0..12 {
+            e.avanzar(&mut azar).unwrap();
+            if hay(&e, |s| matches!(s, Suceso::Acometida { .. })) {
+                continue;
+            }
+            if e.direccion.carrera.is_none() {
+                ultimo = true;
+                break;
+            }
+            assert_eq!(vigentes(&e), tomados, "pulso {}", e.pulso);
+        }
+        assert!(ultimo, "la carga no termina");
+        let papeles = |aliado| {
+            combate_de(&e, aliado).map_or(true, |b| {
+                !b.papeles
+                    .values()
+                    .any(|p| matches!(p, Papel::Ubicarse { .. }))
+            })
+        };
+        assert!(papeles(true) && papeles(false));
     }
 
     /// Casillas de la línea de un Juntos del grupo.
