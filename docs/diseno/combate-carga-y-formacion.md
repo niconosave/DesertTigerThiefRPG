@@ -256,7 +256,7 @@ superioridad o contracarga. El valor de cada carga se anota en el registro. Con
 esos datos se verá si conviene que también decida **si** cargar.
 La propuesta de la 4.9 lo cambia.
 
-### 4.9 Decidir si cargar (propuesta, sin código)
+### 4.9 Decidir si cargar (hecho, 2026-12-21)
 
 Pedido después de la primera prueba jugable (2026-12-21): cargas que salgan
 desde más lejos, con una corrida que se vea.
@@ -352,6 +352,40 @@ que reciben**. La distancia solo dice cuándo se lanzan, como en la 4.2.
 
 Usa la cuenta de rutas de la etapa 4 (7.4), así que se haría después de esa
 etapa.
+
+#### Cómo quedó (2026-12-21)
+
+- `cuentas_de_carga` (en `maniobras/cargar.rs`) junta las tres preguntas: si
+  hace falta pelear, la línea final (`Evaluador::linea_final`, sin camino) y
+  el paso angosto (`valor_esperando`, con el rival que viene). Cargan si la
+  línea final más `ARROJO` da más de 0 y más que el paso.
+- «Juntos» y «Cargar» usan la misma cuenta: la línea solo se forma si hace
+  falta pelear y la carga no rinde. Ante un ataque rival se elige como en la
+  4.4. Esperando en línea, se vuelve a pensar cada pulso.
+- En «Asaltar», sin maniobra y sin necesidad de pelear, el plan sigue con lo
+  suyo (va al objetivo o sale).
+- Motivo nuevo para la pantalla y el registro: «línea final», cuando no hay
+  apertura ni superioridad.
+- La carrera pasa a 6 pasos.
+- **Un arreglo que hizo falta:** las llegadas no contaban a la gente que no
+  pelea. Un vendedor en un pasillo de un casillero dejaba al grupo cargando
+  37 veces seguidas contra el vacío. Ahora las llegadas y el alcance de la
+  carrera no cruzan a nadie que no sea de los nuestros.
+
+Medido en las 96 partidas (las 84 de antes más el caso de la 4.5):
+
+| Medida | Antes | Ahora |
+|---|---|---|
+| Cargas lanzadas | 75 (+16 contracargas) | 98 (+23) |
+| Cargadores que se lanzan a 5 o más | 27 % | 39 % |
+| Pulsos del lanzamiento al final | 4,0 | 5,1 |
+| Dan en el vacío | 20 | 18 |
+| Banco: éxitos / capturas / retiradas / bloqueos | 44 / 31 / 16 / 1 | 38 / 35 / 18 / 2 |
+| Rendimiento (suma de medias, 66 escenarios) | 175 y 166 ms | 175 y 177 ms |
+
+No se llegó a la mitad lanzándose desde 5 o más. Los 2 bloqueos son los
+mismos que la referencia del banco. No se midió todavía si la cuenta acierta
+(cargas con línea final a favor que hirieron más de lo que recibieron).
 
 #### Cómo se comprueba
 

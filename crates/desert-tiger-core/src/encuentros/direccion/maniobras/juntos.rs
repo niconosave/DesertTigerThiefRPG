@@ -12,21 +12,22 @@ impl Encuentro {
         let aliado = Self::bando_del_plan(plan);
         let propios = self.capaces_de(aliado);
         let rivales = u8::try_from(self.rivales_observados(aliado).len()).unwrap_or(u8::MAX);
-        // Resistiendo se cierran en el mejor lugar que tengan,
-        // vengan o no a buscarlos y aunque sean más.
-        let resistir = plan.tipo == TipoPlan::Resistir;
-        if disponibles.is_empty() || (propios > rivales && !resistir) {
-            return Err(format!(
-                "no están en inferioridad ({propios} contra {rivales})"
-            ));
+        if disponibles.is_empty() {
+            return Err("nadie para formar".into());
         }
-        if aliado
-            && !resistir
-            && !self
-                .combate_rival(aliado)
-                .is_some_and(|r| r.tipo.es_ofensivo())
-        {
-            return Err("el grupo solo se cierra contra una carga o un asalto".into());
+        // Resistiendo se cierran en el mejor lugar que tengan, vengan o no a
+        // buscarlos. Ante un ataque rival, eligen como en la 4.4. Si no,
+        // decide la cuenta de la carga (4.9): forman si hace falta pelear y
+        // cargar no rinde más.
+        let resistir = plan.tipo == TipoPlan::Resistir;
+        let atacados = self
+            .combate_rival(aliado)
+            .is_some_and(|r| r.tipo.es_ofensivo());
+        if !resistir && !atacados {
+            let cuentas = self.cuentas_de_carga(plan, disponibles);
+            if cuentas.sin_necesidad.is_some() || cuentas.cargar() {
+                return Err(cuentas.texto());
+            }
         }
         let (formacion, formar) = self
             .recibir_en_formacion(aliado, disponibles)

@@ -980,6 +980,11 @@ impl Redactor<'_> {
                 format!("Quietos los arrollan. {a} manda salirles al paso."),
                 format!("{a} y los suyos responden la carga con otra."),
             ],
+            (TipoComportamiento::Cargar, MotivoComportamiento::LineaFinal { .. }) => vec![
+                format!("{a} mide al rival y decide no esperar: cargan."),
+                format!("Si hay que pelear, mejor golpear primero: {a} manda cargar."),
+                format!("{a} y los suyos se preparan para lanzarse."),
+            ],
             (TipoComportamiento::Perseguir, _) => vec![
                 format!("{a} ve que se van: ¡a por ellos!"),
                 format!("{a} y los suyos se lanzan detrás de los que huyen."),

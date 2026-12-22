@@ -17,6 +17,7 @@ mod huir;
 mod infiltrarse;
 mod oportunidades;
 mod por_el_objetivo;
+pub(in crate::encuentros) use por_el_objetivo::ATAQUES_MAXIMOS;
 mod resistir;
 mod retirada;
 mod salir;

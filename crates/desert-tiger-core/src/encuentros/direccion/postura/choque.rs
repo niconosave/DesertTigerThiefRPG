@@ -32,7 +32,7 @@ pub(in crate::encuentros) const MEJORA_MINIMA: i64 = 50;
 /// Pasos que pueden dar los rivales cuando vienen.
 const PASOS_DE_RESPUESTA: u8 = 4;
 /// Lo que corre cada uno en una carga desde un lugar escondido, en pulsos.
-pub(in crate::encuentros) const CARRERA: u8 = 4;
+pub(in crate::encuentros) const CARRERA: u8 = 6;
 /// Vueltas de mejora, como mucho.
 const VUELTAS: u8 = 4;
 
@@ -114,10 +114,44 @@ impl Evaluador {
         self.ubicar(actores, foco, previas).0
     }
 
-    /// Lo que rinde que `actores` vayan a atacar desde donde están; `None`
-    /// si ninguno tiene que moverse para hacerlo.
-    pub(in crate::encuentros) fn valor_de_atacar(&self, actores: &[IdFicha]) -> Option<i64> {
-        self.ubicar(actores, None, |_| None).1
+    /// La línea final de una carga (diseño 4.9): lo que rinde el choque
+    /// cuando todos los `actores` ya tocan al enemigo, en los puestos que
+    /// elige `ubicar_ataque`, sin el costo del camino (la carrera se corre a
+    /// la vez y sin golpes). `None` si ninguno tiene que moverse para atacar.
+    pub(in crate::encuentros) fn linea_final(&self, actores: &[IdFicha]) -> Option<i64> {
+        self.ubicar(actores, None, |_| None).2
+    }
+
+    /// Lo que rinde esperar con los nuestros en `lugares` (los demás, donde
+    /// están) a que el rival venga: el choque con los rivales donde quedan si
+    /// vienen, sin camino. Comparable con `linea_final`.
+    pub(in crate::encuentros) fn valor_esperando(
+        &self,
+        lugares: impl Iterator<Item = (IdFicha, Posicion)>,
+    ) -> i64 {
+        let mut desde = self.actuales.clone();
+        desde.extend(lugares);
+        let ev = self.con_los_nuestros_en(desde);
+        let nuestros: Vec<Parado> = ev
+            .actuales
+            .keys()
+            .filter(|id| ev.movil(**id))
+            .filter_map(|id| Some((ev.origen(*id)?, *ev.pelean.get(id)?)))
+            .collect();
+        let mut busqueda = Busqueda {
+            ev: &ev,
+            rivales: ev
+                .fuentes
+                .iter()
+                .filter_map(|(id, s)| Some((*s, *ev.pelean.get(id)?)))
+                .collect(),
+            fijos: vec![],
+            actores: vec![],
+            ataque: BTreeSet::new(),
+            tiempos: vec![SIN_LLEGADA; ev.base.posiciones.len()],
+        };
+        let vienen = busqueda.vienen(&nuestros);
+        busqueda.choque(&nuestros, &vienen)
     }
 
     /// Lo que rinde atacar desde esas casillas en vez de donde están; `None`
@@ -144,12 +178,7 @@ impl Evaluador {
         let Some(&origen) = self.base.indice.get(&rival) else {
             return BTreeMap::new();
         };
-        let otros: BTreeSet<usize> = self
-            .fuentes
-            .iter()
-            .map(|(_, s)| *s)
-            .filter(|s| *s != origen)
-            .collect();
+        let otros: BTreeSet<usize> = self.ajenos().into_iter().filter(|s| *s != origen).collect();
         self.inundar(origen, &otros, &BTreeSet::new(), CARRERA + 1)
             .into_iter()
             .enumerate()
@@ -158,13 +187,14 @@ impl Evaluador {
             .collect()
     }
 
-    /// `ubicar_ataque` con el valor de lo elegido, si hubo que elegir.
+    /// `ubicar_ataque` con el valor de lo elegido, si hubo que elegir: con
+    /// el camino y sin él (la línea final).
     fn ubicar(
         &self,
         actores: &[IdFicha],
         foco: Option<IdFicha>,
         previas: impl Fn(IdFicha) -> Option<Posicion>,
-    ) -> (BTreeMap<IdFicha, Puesto>, Option<i64>) {
+    ) -> (BTreeMap<IdFicha, Puesto>, Option<i64>, Option<i64>) {
         let _perfil = crate::perfil::medir("ubicar_ataque");
         let toca = |c: usize| {
             self.fuentes
@@ -224,7 +254,7 @@ impl Evaluador {
             !opciones.is_empty()
         });
         if candidatos.is_empty() {
-            return (resultado, None);
+            return (resultado, None, None);
         }
         let parado = |id: &IdFicha| Some((self.origen(*id)?, *self.pelean.get(id)?));
         let elegidos: BTreeSet<IdFicha> = candidatos.iter().map(|(id, ..)| *id).collect();
@@ -254,12 +284,13 @@ impl Evaluador {
             .collect();
         let opciones: Vec<Vec<Opcion>> = candidatos.iter().map(|(_, o, _)| o.clone()).collect();
         let (mut elegidas, valor) = busqueda.mejor(&opciones, &previas);
+        let final_ = busqueda.sin_camino(&elegidas);
         let ids: Vec<IdFicha> = candidatos.iter().map(|(id, ..)| *id).collect();
         self.abrir_paso(&ids, &opciones, &mut elegidas);
         for (id, (c, _)) in ids.iter().zip(elegidas) {
             self.anotar(&mut resultado, *id, c);
         }
-        (resultado, Some(valor))
+        (resultado, Some(valor), Some(final_))
     }
 
     /// En un paso angosto, el de adelante toma el puesto más lejano: si
@@ -498,6 +529,20 @@ impl Busqueda<'_> {
         let vienen = self.vienen(&nuestros);
         let puntaje = quietos.min(self.choque(&nuestros, &vienen) - costo);
         (puntaje > piso).then_some(puntaje)
+    }
+
+    /// El valor de una ubicación sin el camino: el peor de «se quedan» y
+    /// «vienen».
+    fn sin_camino(&mut self, ubicacion: &[Opcion]) -> i64 {
+        let nuestros: Vec<Parado> = ubicacion
+            .iter()
+            .zip(&self.actores)
+            .map(|((c, _), a)| (*c, *a))
+            .chain(self.fijos.iter().copied())
+            .collect();
+        let vienen = self.vienen(&nuestros);
+        self.choque(&nuestros, &self.rivales)
+            .min(self.choque(&nuestros, &vienen))
     }
 
     /// Dónde quedan los rivales si vienen: quien ya toca a alguno se queda;

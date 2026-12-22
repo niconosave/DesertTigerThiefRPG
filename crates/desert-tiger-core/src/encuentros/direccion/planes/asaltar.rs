@@ -14,7 +14,20 @@ impl Encuentro {
         caida: Option<bool>,
     ) -> Result<Decision, ErrorEncuentro> {
         Ok(match caida {
-            Some(caida) => self.decidir_combate(plan, disponibles, caida)?,
+            // Sin maniobra y sin necesidad de pelear (4.9), el plan sigue con
+            // lo suyo: ir al objetivo o salir.
+            Some(caida) => {
+                let combate = self.decidir_combate(plan, disponibles, caida)?;
+                if combate.tipo == TipoComportamiento::Combatir
+                    && self.sin_necesidad_de_pelear(plan).is_some()
+                {
+                    let mut generico = self.decidir_generico(plan, disponibles, reservados);
+                    generico.efectos.extend(combate.efectos);
+                    generico
+                } else {
+                    combate
+                }
+            }
             None => self.decidir_generico(plan, disponibles, reservados),
         })
     }

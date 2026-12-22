@@ -184,6 +184,7 @@ fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
         MotivoComportamiento::Contracarga { propios, rivales } => {
             format!("contracarga, {propios} contra {rivales}")
         }
+        MotivoComportamiento::LineaFinal { valor } => format!("línea final {valor}"),
         MotivoComportamiento::Liberado { rescatado } => format!("{} liberado", e(rescatado)),
         MotivoComportamiento::ConElBotin { portador } => format!("{} lleva el botín", e(portador)),
     }

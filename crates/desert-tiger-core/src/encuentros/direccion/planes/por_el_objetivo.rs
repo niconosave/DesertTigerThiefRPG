@@ -9,7 +9,7 @@ use super::super::*;
 /// dos caminos, primero el de menos ataques y después el más corto.
 const ATAQUE: u32 = 1000;
 /// Ataques de oportunidad que puede arriesgar quien va, en todo el camino.
-const ATAQUES_MAXIMOS: u8 = 1;
+pub(in crate::encuentros) const ATAQUES_MAXIMOS: u8 = 1;
 
 impl Encuentro {
     pub(super) fn decidir_por_el_objetivo(

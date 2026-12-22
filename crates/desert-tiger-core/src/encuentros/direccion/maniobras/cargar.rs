@@ -1,6 +1,47 @@
 //! Cargar: ubicarse para la carrera sobre las aperturas del rival (la
 //! carrera y el choque, en `direccion/carrera.rs`).
 use super::*;
+use crate::encuentros::direccion::planes::ATAQUES_MAXIMOS;
+
+/// Incentivo a favor de cargar (diseño 4.9), en milésimos de herida: un
+/// décimo de herida, menos que un paso de camino. Sin él, dos bandos parejos
+/// no cargan nunca.
+const ARROJO: i64 = 100;
+
+/// Las cuentas de si cargar (diseño 4.9), para un bando.
+pub(in crate::encuentros) struct CuentasCarga {
+    /// Por qué no hace falta pelear, si no hace falta.
+    pub sin_necesidad: Option<&'static str>,
+    /// Lo que rinde el choque cuando todos tocan al enemigo, sin camino.
+    pub linea_final: Option<i64>,
+    /// Lo que rinde esperar en un paso angosto que el rival necesita
+    /// cruzar, si el rival está alertado.
+    pub paso: Option<i64>,
+}
+
+impl CuentasCarga {
+    /// Cargan si hace falta pelear, la línea final con el incentivo da más
+    /// de 0 y no rinde más resistir en el paso.
+    pub(in crate::encuentros) fn cargar(&self) -> bool {
+        self.sin_necesidad.is_none()
+            && self
+                .linea_final
+                .is_some_and(|l| l + ARROJO > 0 && self.paso.is_none_or(|p| l + ARROJO > p))
+    }
+    /// Las cuentas, para el registro.
+    pub(in crate::encuentros) fn texto(&self) -> String {
+        if let Some(razon) = self.sin_necesidad {
+            return format!("no hace falta pelear: {razon}");
+        }
+        let linea = self
+            .linea_final
+            .map_or("sin línea final".into(), |l| format!("línea final {l}"));
+        match self.paso {
+            Some(p) => format!("{linea}, paso {p}, arrojo {ARROJO}"),
+            None => format!("{linea}, arrojo {ARROJO}"),
+        }
+    }
+}
 
 impl Encuentro {
     pub(in crate::encuentros) fn conviene_cargar(
@@ -24,14 +65,33 @@ impl Encuentro {
         // Una carga solo tiene sentido si alguien llega pronto al contacto;
         // ordenada desde más lejos, la orden espera mientras se acercan.
         let orden = aliado && plan.tiene(Consigna::Cargar);
-        evaluador
-            .llegada_al_contacto(disponibles)
-            .filter(|t| *t <= ALCANCE_CARGA)
-            .ok_or(format!("nadie llega al contacto en {ALCANCE_CARGA} pulsos"))?;
+        if orden {
+            evaluador
+                .llegada_al_contacto(disponibles)
+                .filter(|t| *t <= ALCANCE_CARGA)
+                .ok_or(format!("nadie llega al contacto en {ALCANCE_CARGA} pulsos"))?;
+        }
         let propios = self.capaces_de(aliado);
         let n_rivales = u8::try_from(rivales.len()).unwrap_or(u8::MAX);
+        // Sin orden ni carga rival que contestar, decide la cuenta (4.9); los
+        // motivos quedan como la explicación de lo que pesó.
+        let contracarga = !orden && self.contracarga_conviene(aliado, disponibles, mapa);
+        let linea = if orden || contracarga {
+            None
+        } else {
+            let cuentas = self.cuentas_de_carga(plan, disponibles);
+            if !cuentas.cargar() {
+                return Err(cuentas.texto());
+            }
+            cuentas.linea_final
+        };
         let motivo = if orden {
             MotivoComportamiento::Orden
+        } else if contracarga {
+            MotivoComportamiento::Contracarga {
+                propios,
+                rivales: n_rivales,
+            }
         } else if let Some(&blanco) = aperturas.values().next() {
             MotivoComportamiento::Apertura { blanco }
         } else if propios > n_rivales {
@@ -39,15 +99,10 @@ impl Encuentro {
                 propios,
                 rivales: n_rivales,
             }
-        } else if self.contracarga_conviene(aliado, disponibles, mapa) {
-            MotivoComportamiento::Contracarga {
-                propios,
-                rivales: n_rivales,
-            }
         } else {
-            return Err(format!(
-                "sin apertura ni superioridad ({propios} contra {n_rivales})"
-            ));
+            MotivoComportamiento::LineaFinal {
+                valor: linea.unwrap_or(0),
+            }
         };
         // Primero se ubican: cada uno va a un lugar desde donde su carrera
         // alcance; se lanzan juntos (`seguir_carga`).
@@ -76,6 +131,128 @@ impl Encuentro {
             frente: None,
         })
     }
+    /// Si cargar (diseño 4.9): si hace falta pelear, cuánto rinde la línea
+    /// final y, si el rival está alertado, cuánto rinde esperarlo en un paso
+    /// angosto que necesita cruzar.
+    pub(in crate::encuentros) fn cuentas_de_carga(
+        &self,
+        plan: &PlanLocal,
+        disponibles: &[IdFicha],
+    ) -> CuentasCarga {
+        let _perfil = crate::perfil::medir("cuentas_de_carga");
+        let aliado = Self::bando_del_plan(plan);
+        let sin_necesidad = self.sin_necesidad_de_pelear(plan);
+        if sin_necesidad.is_some() {
+            return CuentasCarga {
+                sin_necesidad,
+                linea_final: None,
+                paso: None,
+            };
+        }
+        let evaluador = Evaluador::nuevo(self, aliado);
+        let linea_final = evaluador.linea_final(disponibles);
+        let paso = if self.en_alerta(!aliado) {
+            self.recibir_en_formacion(aliado, disponibles)
+                .filter(|(f, _)| f.paso.is_some())
+                .filter(|(f, _)| self.paso_en_su_camino(aliado, &f.casillas))
+                .map(|(f, _)| evaluador.valor_esperando(f.casillas.into_iter()))
+        } else {
+            None
+        };
+        CuentasCarga {
+            sin_necesidad,
+            linea_final,
+            paso,
+        }
+    }
+
+    /// Por qué no hace falta pelear, si no hace falta. Quien ataca no pelea
+    /// si tiene un camino a lo suyo con un ataque de oportunidad como mucho
+    /// (7.4), salvo que vengan a matar a alguien que otros cuidan; quien ya
+    /// lo tiene, se va. Quien defiende pelea si, esperando, el rival lo logra.
+    pub(in crate::encuentros) fn sin_necesidad_de_pelear(
+        &self,
+        plan: &PlanLocal,
+    ) -> Option<&'static str> {
+        let aliado = Self::bando_del_plan(plan);
+        let lo_tienen = self.protegido().is_some();
+        if !aliado {
+            return (!lo_tienen && !self.camino_libre_al_objetivo())
+                .then_some("el rival no llega a lo suyo");
+        }
+        if plan.tiene(Consigna::AbrirsePaso) {
+            return None;
+        }
+        if lo_tienen {
+            return Some("ya lo tienen: se van");
+        }
+        if !self.objetivo_conocido() || (self.mision_de_matar() && self.objetivo_custodiado()) {
+            return None;
+        }
+        self.camino_libre_al_objetivo()
+            .then_some("hay un camino al objetivo")
+    }
+
+    /// Si alguno del grupo llega a lo que vino a buscar con un ataque de
+    /// oportunidad como mucho.
+    fn camino_libre_al_objetivo(&self) -> bool {
+        self.fichas.iter().enumerate().any(|(i, f)| {
+            f.aliado
+                && f.pelea()
+                && !f.cautivo
+                && self
+                    .camino_al_objetivo(i)
+                    .is_some_and(|c| c.0 <= ATAQUES_MAXIMOS)
+        })
+    }
+
+    /// Si a quien vinieron a matar lo cuida otro: un rival que pelea, pegado.
+    fn objetivo_custodiado(&self) -> bool {
+        let Some(j) = self.indice_objetivo() else {
+            return false;
+        };
+        let objetivo = &self.fichas[j];
+        self.fichas.iter().any(|f| {
+            f.id != objetivo.id
+                && f.aliado == objetivo.aliado
+                && f.pelea()
+                && self.contacto(f.posicion, objetivo.posicion)
+        })
+    }
+
+    /// Si la línea en `casillas` cierra el camino del rival a lo suyo: a lo
+    /// que el grupo vino a buscar, o al resguardado del grupo.
+    fn paso_en_su_camino(&self, aliado: bool, casillas: &BTreeMap<IdFicha, Posicion>) -> bool {
+        let meta = if aliado {
+            self.resguardado(true)
+                .and_then(|f| self.ficha(f))
+                .map(|f| f.posicion)
+        } else if self.protegido().is_none() {
+            self.lugar_del_objetivo()
+        } else {
+            None
+        };
+        let Some(meta) = meta else {
+            return false;
+        };
+        let cerradas: BTreeSet<Posicion> = casillas.values().copied().collect();
+        let rivales: Vec<usize> = (0..self.fichas.len())
+            .filter(|&i| {
+                let f = &self.fichas[i];
+                f.aliado != aliado && f.pelea() && f.puede_actuar()
+            })
+            .collect();
+        !rivales.is_empty()
+            && rivales.iter().all(|&i| {
+                self.ruta_hacia_con(
+                    i,
+                    |q| (!cerradas.contains(&q)).then_some(0),
+                    |q| self.contacto(q, meta),
+                )
+                .is_none()
+            })
+    }
+
     /// Para cada uno, el rival al que llega antes que su apoyo, si lo hay.
     pub(in crate::encuentros) fn aperturas(
         disponibles: &[IdFicha],

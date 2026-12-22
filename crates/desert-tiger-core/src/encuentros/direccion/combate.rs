@@ -55,6 +55,11 @@ pub enum MotivoComportamiento {
         propios: u8,
         rivales: u8,
     },
+    /// Sin otro motivo, la cuenta de la carga (diseño 4.9): lo que rinde la
+    /// línea final, en milésimos de herida.
+    LineaFinal {
+        valor: i64,
+    },
     /// El cautivo quedó libre y hay rivales a la vista.
     Liberado {
         rescatado: IdFicha,
@@ -355,8 +360,21 @@ impl Encuentro {
             };
             c.pulsos == 0 && !c.choque && corre(false) && !corre(true)
         });
-        let momento =
-            vigente.is_none() || respuesta_pendiente || caida || orden || peleando || lanzada;
+        // Esperando en línea sin que el rival ataque, cada pulso se vuelve a
+        // mirar si conviene cargar (diseño 4.9).
+        let en_linea = vigente
+            .as_ref()
+            .is_some_and(|v| v.tipo == TipoComportamiento::Juntos)
+            && !self
+                .combate_rival(aliado)
+                .is_some_and(|r| r.tipo.es_ofensivo());
+        let momento = vigente.is_none()
+            || respuesta_pendiente
+            || caida
+            || orden
+            || peleando
+            || lanzada
+            || en_linea;
         if !momento {
             let v = vigente.ok_or("vigente ausente")?;
             return Ok(Decision {
@@ -388,6 +406,8 @@ impl Encuentro {
             "el rival se lanza"
         } else if peleando {
             "sigue la pelea"
+        } else if en_linea {
+            "esperan en línea"
         } else {
             "caída reciente"
         };
@@ -1900,17 +1920,18 @@ pub(in crate::encuentros) mod pruebas {
 
     #[test]
     fn la_carga_ante_un_rival_firme_se_ubica() {
-        // El mismo cuadro sin retirada: la banda no persigue, carga, y
-        // antes de correr se ubica. Mientras se ubican, la carga no termina.
+        // El mismo cuadro sin retirada: nadie persigue; el grupo carga por la
+        // cuenta (4.9) y antes de correr se ubica. Mientras se ubican, la
+        // carga no termina.
         let mut e = campamento(3, 3, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 12, 1), (1, 12, 0), (2, 12, 2)]);
         ubicar(&mut e, &[(3, 20, 4), (4, 21, 4), (5, 21, 5), (6, 21, 3)]);
         e.direccion.alerta.extend([true, false]);
         coordinar(&mut e);
-        assert_eq!(tipo_de(&e, false), Some(TipoComportamiento::Cargar));
+        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Cargar));
         assert!(
-            combate_de(&e, false)
+            combate_de(&e, true)
                 .unwrap()
                 .papeles
                 .values()
@@ -1931,8 +1952,8 @@ pub(in crate::encuentros) mod pruebas {
         // Pulso 26 de una prueba jugable: el grupo frente a la banda, que
         // inicia una carga. Con Rashak adelantado en (18,1), el Juntos lo
         // dejaba de pantalla o mandaba a todos 4 o 5 casillas atrás. Sin
-        // paso angosto, recibir quietos la carga rinde menos que salirle al
-        // encuentro: el grupo contracarga, formado en línea.
+        // paso angosto, el grupo carga (por la cuenta, 4.9, o contestando la
+        // carga rival), formado en línea.
         let mut e = campamento(3, 3, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         let grupo = [(0, 15, 1), (1, 16, 0), (2, 18, 1)];
@@ -1943,10 +1964,6 @@ pub(in crate::encuentros) mod pruebas {
         e.pulso += 1;
         coordinar(&mut e);
         assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Cargar));
-        assert!(matches!(
-            combate_de(&e, true).unwrap().motivo,
-            Some(MotivoComportamiento::Contracarga { .. })
-        ));
         let destinos: Vec<Posicion> = grupo
             .iter()
             .map(|(id, _, _)| e.direccion.movimientos[&IdFicha(*id)].destino)
@@ -2414,12 +2431,17 @@ pub(in crate::encuentros) mod pruebas {
         );
     }
     #[test]
-    fn combate_eleccion_combatir_sin_motivo() {
-        // Igualdad numérica, rivales juntos y nadie caído.
+    fn combate_eleccion_con_bandos_iguales_decide_la_cuenta() {
+        // Igualdad numérica, rivales juntos y nadie caído: sin apertura ni
+        // superioridad, carga si la línea final rinde (diseño 4.9).
         let mut e = campamento(2, 1, 0);
         ubicar(&mut e, &[(0, 4, 8), (1, 4, 9), (2, 14, 8), (3, 14, 9)]);
         coordinar(&mut e);
-        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Combatir));
+        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Cargar));
+        assert!(matches!(
+            combate_de(&e, true).unwrap().motivo,
+            Some(MotivoComportamiento::LineaFinal { .. })
+        ));
     }
 
     // Ciclo.
@@ -2450,8 +2472,16 @@ pub(in crate::encuentros) mod pruebas {
         e.direccion.alerta.insert(false);
         coordinar(&mut e);
         let juntos = combate_de(&e, false).unwrap().id;
-        // El grupo, ya dentro de alcance, carga.
+        // El grupo, ya dentro de alcance, carga por orden.
         e.espacios_descubiertos.insert(IdEspacio(1));
+        let plan = e.plan_activo(true).unwrap().id;
+        e.direccion
+            .planes
+            .iter_mut()
+            .find(|p| p.id == plan)
+            .unwrap()
+            .consignas
+            .push(Consigna::Cargar);
         let norte = e.contexto.pasos[0].casillas[0].y;
         ubicar(
             &mut e,

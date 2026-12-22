@@ -218,7 +218,7 @@ impl Encuentro {
             .copied()
             .filter(|f| !self.trabado(*f))
             .collect();
-        let valor = evaluador.valor_de_atacar(&corren.iter().copied().collect::<Vec<_>>());
+        let valor = evaluador.linea_final(&corren.iter().copied().collect::<Vec<_>>());
         let alcance = u16::from(CARRERA) * 2 + 1;
         let rivales: Vec<IdFicha> = self
             .fichas

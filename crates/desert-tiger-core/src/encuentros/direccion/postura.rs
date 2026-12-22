@@ -851,12 +851,32 @@ impl Evaluador {
         l
     }
 
+    /// Las casillas que los nuestros no pueden cruzar: las de los rivales y
+    /// las de la gente que no es de los nuestros (un vendedor en un pasillo
+    /// cierra el paso). Los nuestros se corren entre ellos.
+    pub(super) fn ajenos(&self) -> BTreeSet<usize> {
+        let nuestros: BTreeSet<usize> = self
+            .actuales
+            .keys()
+            .filter_map(|id| self.origen(*id))
+            .collect();
+        self.fuentes
+            .iter()
+            .map(|(_, s)| *s)
+            .chain(
+                self.estorbos
+                    .iter()
+                    .copied()
+                    .filter(|c| !nuestros.contains(c)),
+            )
+            .collect()
+    }
+
     fn calcular_llegadas(&self, ficha: IdFicha) -> BTreeMap<Posicion, u8> {
-        let rivales: BTreeSet<usize> = self.fuentes.iter().map(|(_, s)| *s).collect();
         let Some(origen) = self.origen(ficha) else {
             return BTreeMap::new();
         };
-        self.inundar(origen, &rivales, &BTreeSet::new(), SIN_LLEGADA - 1)
+        self.inundar(origen, &self.ajenos(), &BTreeSet::new(), SIN_LLEGADA - 1)
             .into_iter()
             .enumerate()
             .filter(|(_, t)| *t != SIN_LLEGADA)
