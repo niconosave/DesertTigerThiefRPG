@@ -2057,6 +2057,19 @@ pub(in crate::encuentros) mod pruebas {
                 continue;
             }
             if e.direccion.carrera.is_none() {
+                // Al cerrar la carga queda el choque, con quienes chocaron
+                // (4.13): de los dos bandos.
+                let chocan = e.sucesos.iter().find_map(|s| match s {
+                    Suceso::ChoqueDeCarga { fichas } => Some(fichas.clone()),
+                    _ => None,
+                });
+                let bandos: BTreeSet<bool> = chocan
+                    .iter()
+                    .flatten()
+                    .filter_map(|f| e.ficha(*f))
+                    .map(|f| f.aliado)
+                    .collect();
+                assert_eq!(bandos.len(), 2, "{chocan:?}");
                 ultimo = true;
                 break;
             }

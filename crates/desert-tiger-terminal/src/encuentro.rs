@@ -376,12 +376,27 @@ fn lectura(texto: &str) -> u64 {
     (300 + 15 * texto.chars().count() as u64).min(1500)
 }
 
+/// La paleta de la chispa del choque: colores llamativos y poco comunes para
+/// una chispa (diseño de la carga, 4.13).
+const CHISPA: [Color; 8] = [
+    Color::Rgb(0, 255, 255),
+    Color::Rgb(255, 0, 255),
+    Color::Rgb(150, 255, 0),
+    Color::Rgb(140, 60, 255),
+    Color::Rgb(0, 110, 255),
+    Color::Rgb(255, 80, 180),
+    Color::Rgb(255, 240, 0),
+    Color::Rgb(255, 255, 255),
+];
+
 /// Animación de un efecto, en tres fotogramas, a velocidad normal.
 const ANIMACION_EFECTO: u64 = 900;
 
 /// Foco de cada efecto: su animación y un momento para mirarlo.
 fn foco_efecto(e: &EfectoVisible) -> u64 {
     let mirar = match e.clase {
+        // Un instante para ver dónde chocaron.
+        ClaseEfecto::Choque { .. } => 300,
         ClaseEfecto::Herida { .. } => 500,
         ClaseEfecto::Empuje { .. } | ClaseEfecto::Levanta { .. } => 200,
         // Soltar a quien vinieron a buscar merece mirarlo un poco más.
@@ -1163,6 +1178,11 @@ pub(crate) fn dibujar_con(
             }
         }
     }
+    // Cuánto va de la animación en foco, para la chispa del choque.
+    let avance = match presentacion.momento {
+        Momento::Efecto { avance, .. } => avance,
+        _ => 0.0,
+    };
     let mut carteles: Vec<((u16, u16), &str, Color)> = vec![];
     for (indice, fotograma) in en_curso
         .into_iter()
@@ -1185,6 +1205,30 @@ pub(crate) fn dibujar_con(
             );
         }
         match e.clase {
+            // La chispa del choque (diseño de la carga, 4.13): el carácter y
+            // el fondo de cada casilla cambian por la paleta, cada una desde
+            // un color distinto, y al terminar la animación se apaga.
+            ClaseEfecto::Choque { ref fichas } if avance < 1.0 => {
+                let paso = (avance.max(0.0) * CHISPA.len() as f32) as usize;
+                for (k, &(_, en)) in fichas.iter().enumerate() {
+                    let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) else {
+                        continue;
+                    };
+                    let fondo = CHISPA[(paso + 3 * k) % CHISPA.len()];
+                    let letra = CHISPA[(paso + 3 * k + CHISPA.len() / 2) % CHISPA.len()];
+                    for dx in 0..2 {
+                        if let Some(c) = frame.buffer_mut().cell_mut((sx + dx, sy)) {
+                            c.set_style(
+                                Style::default()
+                                    .fg(letra)
+                                    .bg(fondo)
+                                    .add_modifier(Modifier::BOLD),
+                            );
+                        }
+                    }
+                }
+            }
+            ClaseEfecto::Choque { .. } => {}
             ClaseEfecto::Herida { en, sangre, .. } => match fotograma {
                 0 => {
                     if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
@@ -1925,6 +1969,36 @@ mod pruebas {
     type Pantalla = Vec<Vec<(String, Color, Color)>>;
     fn contar(p: &Pantalla, f: &dyn Fn(&(String, Color, Color)) -> bool) -> usize {
         p.iter().flatten().filter(|c| f(c)).count()
+    }
+    #[test]
+    fn la_chispa_del_choque_cambia_de_color_y_se_apaga() {
+        let mut v = herida();
+        v.efectos = vec![EfectoVisible {
+            clase: ClaseEfecto::Choque {
+                fichas: vec![(0, (4, 4, 1)), (1, (3, 4, 1))],
+            },
+            frase: frase(None, "¡Chocan!"),
+        }];
+        let en = |avance| Momento::Efecto {
+            desde: 0,
+            hasta: 1,
+            avance,
+        };
+        // Los colores de la paleta que hay de fondo, en el orden de la paleta.
+        let chispa = |p: &Pantalla| -> Vec<Color> {
+            CHISPA
+                .iter()
+                .copied()
+                .filter(|k| p.iter().flatten().any(|c| c.2 == *k))
+                .collect()
+        };
+        // Las dos casillas encendidas, cada una de su color, y el color cambia.
+        let antes = chispa(&pantalla_con(&v, en(0.1)));
+        let despues = chispa(&pantalla_con(&v, en(0.6)));
+        assert_eq!(antes.len(), 2, "{antes:?}");
+        assert_ne!(antes, despues);
+        // Terminada la animación, se apaga.
+        assert!(chispa(&pantalla_con(&v, en(1.2))).is_empty());
     }
     #[test]
     fn la_herida_destella_la_sangre_vuela_y_queda_en_el_piso() {

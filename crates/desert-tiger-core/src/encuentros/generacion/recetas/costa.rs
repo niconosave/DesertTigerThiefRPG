@@ -101,8 +101,11 @@ pub(crate) fn trazar(
             fondo.poner(Zona::nueva(x, 0, x, alto / 2), Casilla::Tierra(0));
         }
     }
-    // La arena queda limpia: sin rocas sembradas (prueba jugable del plan
-    // 093, 2026-12-22).
+    // Casi limpia: de ninguna roca a una por cada cien casillas de arena
+    // (prueba jugable del plan 093, 2026-12-22).
+    let respetar: Vec<Zona> = evitar.into_iter().collect();
+    let rocas = sortear(azar, 2)?;
+    fondo.sembrar(rocas, &respetar, azar)?;
     Ok(fondo)
 }
 

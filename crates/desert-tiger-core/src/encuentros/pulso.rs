@@ -161,6 +161,10 @@ impl Encuentro {
         // Los dos bandos se liberan juntos al cerrar el último pulso de la
         // carga (4.11): el pulso siguiente empieza con todo libre.
         if self.direccion.carrera.as_ref().is_some_and(|c| c.choque) {
+            let fichas = self.chocan(antes);
+            if !fichas.is_empty() {
+                self.sucesos.push(Suceso::ChoqueDeCarga { fichas });
+            }
             self.direccion.carrera = None;
         }
         // Con los hechos del pulso, cada plan decide si cambia; los cambios

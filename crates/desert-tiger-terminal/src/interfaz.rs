@@ -521,6 +521,8 @@ impl Interfaz {
                     _ => Timbre::Humano,
                 };
                 let sonido = match e.clase {
+                    // La chispa del choque todavía no suena (etapa de sonidos).
+                    ClaseEfecto::Choque { .. } => None,
                     ClaseEfecto::Herida {
                         herido, gravedad, ..
                     } => Some(match gravedad {

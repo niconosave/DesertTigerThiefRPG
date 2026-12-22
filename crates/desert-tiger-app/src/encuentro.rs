@@ -149,6 +149,11 @@ pub struct EfectoVisible {
 /// `FichaEncuentro::id`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ClaseEfecto {
+    /// El choque de una carga (diseño de la carga, 4.13): una chispa en la
+    /// casilla de cada uno que quedó en contacto, aunque nadie hiera.
+    Choque {
+        fichas: Vec<(usize, (u16, u16, u16))>,
+    },
     /// Golpe que hiere: destello en `en` y la sangre que salta hasta
     /// `sangre` y queda en el piso.
     Herida {
@@ -211,6 +216,7 @@ impl EfectoVisible {
     /// Quien lo sufre o lo recibe y quien lo causa.
     pub fn protagonistas(&self) -> (usize, Option<usize>) {
         match self.clase {
+            ClaseEfecto::Choque { ref fichas } => (fichas.first().map_or(0, |f| f.0), None),
             ClaseEfecto::Herida {
                 herido, atacante, ..
             } => (herido, atacante),

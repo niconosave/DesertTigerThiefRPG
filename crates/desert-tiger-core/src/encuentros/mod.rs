@@ -699,6 +699,11 @@ pub enum Suceso {
         /// Sale al encuentro de una carrera del rival que ya empezó.
         contracarga: bool,
     },
+    /// El choque de una carga, al cerrar su último pulso: quienes quedaron
+    /// en contacto con un rival de la carrera (diseño de la carga, 4.13).
+    ChoqueDeCarga {
+        fichas: Vec<IdFicha>,
+    },
     Cede {
         ficha: IdFicha,
         por: IdFicha,

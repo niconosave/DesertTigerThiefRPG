@@ -39,6 +39,28 @@ impl Encuentro {
             .is_some_and(|c| c.contracargan.contains(&ficha))
     }
 
+    /// Quienes chocan: los participantes de la carrera en contacto con un
+    /// rival que también participa, como estaban al empezar el pulso del
+    /// choque, antes de los golpes (diseño de la carga, 4.13).
+    pub(in crate::encuentros) fn chocan(&self, antes: &[Ficha]) -> Vec<IdFicha> {
+        let Some(c) = self.direccion.carrera.as_ref() else {
+            return vec![];
+        };
+        let en_pie: Vec<&Ficha> = antes
+            .iter()
+            .filter(|f| f.pelea() && c.participantes.contains(&f.id))
+            .collect();
+        en_pie
+            .iter()
+            .filter(|f| {
+                en_pie
+                    .iter()
+                    .any(|r| r.aliado != f.aliado && self.contacto(f.posicion, r.posicion))
+            })
+            .map(|f| f.id)
+            .collect()
+    }
+
     /// Lo que le falta a `ficha` del camino que guardó al lanzarse.
     pub(in crate::encuentros) fn resto_del_camino(&self, ficha: IdFicha) -> Option<Vec<Posicion>> {
         let c = self.direccion.carrera.as_ref().filter(|c| !c.choque)?;

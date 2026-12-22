@@ -1304,7 +1304,7 @@ Sigue la 4.10:
 - **La cuenta del arrime cuesta.** Usa `formar` y los caminos de todos. Se
   calcula al decidir y se conserva. Se rehace solo si deja de servir.
 
-### 4.13 La chispa del choque (propuesta, 2026-12-22)
+### 4.13 La chispa del choque (hecha, 2026-12-22)
 
 Es solo presentación y no cambia ninguna decisión. Salió de la prueba jugable
 del 3.6.8.
@@ -1347,7 +1347,7 @@ efecto.
 
 | Pieza | Dónde | Qué |
 |---|---|---|
-| `chocan()` | core, `direccion/carrera.rs` | Nueva y pública: en el pulso del choque, los participantes en contacto con un rival que también participa. |
+| `chocan()` y `Suceso::ChoqueDeCarga` | core, `direccion/carrera.rs`, `pulso.rs` | Al cerrar el pulso del choque, antes de borrar la carrera, queda el suceso con los participantes que estaban en contacto con un rival de la carrera al empezar el pulso, antes de los golpes. (Hecho así porque al armar los efectos la carrera ya se borró, y después de los golpes algunos ya fueron empujados o cayeron.) |
 | `ClaseEfecto::Choque { fichas }` | app, `encuentro.rs` | Nuevo efecto con las fichas y sus casillas. |
 | La lista de efectos del pulso | app, `sesion/encuadre.rs` | En el pulso del choque, el efecto va primero. |
 | El dibujo y la paleta | terminal, `encuentro.rs` | Los fotogramas de la chispa: carácter y fondo cambian por la paleta; el tiempo de foco del efecto. |

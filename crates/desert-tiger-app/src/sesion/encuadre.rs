@@ -29,6 +29,32 @@ pub(super) fn efectos(
     let r = Redactor { m, nombre };
     let previa = |id: IdFicha| antes.iter().find(|f| f.id == id);
     let mut v = vec![];
+    // El choque de una carga va primero: todos los que chocan a la vez.
+    for s in &m.sucesos {
+        if let Suceso::ChoqueDeCarga { fichas } = s {
+            let fichas: Vec<(usize, (u16, u16, u16))> = fichas
+                .iter()
+                .filter_map(|id| m.ficha(*id))
+                .filter(|f| m.ficha_observable(f))
+                .map(|f| (usize::from(f.id.0), coordenadas(f.posicion)))
+                .collect();
+            if !fichas.is_empty() {
+                let frase = r.frase(
+                    None,
+                    v.len(),
+                    &[
+                        "¡Chocan!".into(),
+                        "¡Choque!".into(),
+                        "¡Se estrellan las líneas!".into(),
+                    ],
+                );
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Choque { fichas },
+                    frase,
+                });
+            }
+        }
+    }
     for f in &m.fichas {
         let Some(a) = previa(f.id) else { continue };
         if f.golpes <= a.golpes || !m.ficha_observable(f) {

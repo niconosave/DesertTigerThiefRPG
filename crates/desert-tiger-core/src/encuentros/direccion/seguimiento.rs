@@ -375,6 +375,7 @@ impl Encuentro {
                         | Suceso::FaseComportamiento { .. }
                         | Suceso::DesenlaceComportamiento { .. }
                         | Suceso::Acometida { .. }
+                        | Suceso::ChoqueDeCarga { .. }
                         | Suceso::Quiebre { .. }
                         | Suceso::Alerta { .. }
                         | Suceso::CambioPlan { .. }

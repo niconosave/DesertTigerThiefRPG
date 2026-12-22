@@ -266,7 +266,16 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          el banco. Una prueba adaptada (la intención en el arrime es de los
          que faltan) y una comprobación sumada a la de la carga en curso (cada
          bando de un color, uno solo contracarga).
-      8. [ ] Prueba jugable.
+      8. [ ] Prueba jugable. (2026-12-22, en curso) Funciona como se
+         esperaba; se ven las flechas rojas y amarillas. Arreglos que salieron:
+         las flechas llevan un carácter de flecha en cada casilla del camino
+         (antes, puntos y una barra donde se esperaba un pulso); la costa casi
+         sin rocas (hasta una por cada cien casillas de arena; antes hasta
+         cuatro); y la chispa del choque (diseño, 4.13): en el pulso del
+         choque, la casilla de cada uno que choca cambia de color por una
+         paleta de 8 colores y se apaga. Visto en los registros: los golpes
+         de la carga salen todos juntos en el último pulso; con pocos actores
+         casi todos le pegan al mismo enemigo.
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
    1. [x] Contar los ataques de oportunidad en toda la ruta. (2026-12-21) Uno por
       cada enemigo que pelea pegado a cada casilla que se deja, también la de
