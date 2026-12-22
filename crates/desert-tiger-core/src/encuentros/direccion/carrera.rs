@@ -23,6 +23,9 @@ pub(in crate::encuentros) struct Carrera {
     pub participantes: BTreeSet<IdFicha>,
     /// Terminó de correr: este pulso es el del choque, sin restricciones.
     pub choque: bool,
+    /// El camino de cada uno que corre, calculado al lanzarse (diseño de la
+    /// carga, 4.10, punto 3): dónde está al final de cada pulso.
+    pub caminos: BTreeMap<IdFicha, Vec<Posicion>>,
 }
 
 impl Encuentro {
@@ -218,13 +221,37 @@ impl Encuentro {
             .copied()
             .filter(|f| !self.trabado(*f))
             .collect();
-        let valor = evaluador
-            .simular_nuestra_carga(
+        // La carga se simula una vez. En una contracarga, contra la del
+        // rival que ya corre: las dos se encuentran en el medio.
+        let simulada = if contracarga {
+            let casilla = |f: &IdFicha| {
+                let p = self.ficha(*f)?.posicion;
+                Some((*f, evaluador.indice_de(p)?))
+            };
+            let cargan: Vec<(IdFicha, usize)> = self
+                .direccion
+                .carrera
+                .iter()
+                .flat_map(|c| &c.corren)
+                .filter(|r| self.ficha(**r).is_some_and(|r| r.aliado != aliado))
+                .filter_map(casilla)
+                .collect();
+            let reciben: Vec<(IdFicha, usize)> = corren.iter().filter_map(casilla).collect();
+            evaluador.simular_carga(
+                &cargan,
+                &reciben,
+                false,
+                Respuesta::Contracarga,
+                Some(CARRERA),
+            )
+        } else {
+            evaluador.simular_nuestra_carga(
                 &corren.iter().copied().collect::<Vec<_>>(),
                 Respuesta::Quieto,
                 Some(CARRERA),
             )
-            .map(|s| s.valor);
+        };
+        let valor = simulada.as_ref().map(|s| s.valor);
         let alcance = u16::from(CARRERA) * 2 + 1;
         let rivales: Vec<IdFicha> = self
             .fichas
@@ -271,7 +298,11 @@ impl Encuentro {
             corren: BTreeSet::new(),
             participantes: BTreeSet::new(),
             choque: false,
+            caminos: BTreeMap::new(),
         });
+        if let Some(s) = simulada {
+            c.caminos.extend(s.caminos);
+        }
         c.corren.extend(corren.iter().copied());
         c.participantes.extend(corren.iter().copied());
         c.participantes.extend(rivales);

@@ -104,6 +104,17 @@ impl Encuentro {
         let (id, Some(frente)) = (b.id, b.frente) else {
             return;
         };
+        // Mientras la carga rival corre, la línea queda fija: la carrera se
+        // calculó contra ella (diseño de la carga, 4.10, punto 3).
+        let rival_corre = self.direccion.carrera.as_ref().is_some_and(|c| {
+            !c.choque
+                && c.corren
+                    .iter()
+                    .any(|r| self.ficha(*r).is_some_and(|r| r.aliado != aliado))
+        });
+        if rival_corre {
+            return;
+        }
         let paso = match b.motivo {
             Some(MotivoComportamiento::PasoCercano { paso, .. }) => Some(paso),
             _ => None,

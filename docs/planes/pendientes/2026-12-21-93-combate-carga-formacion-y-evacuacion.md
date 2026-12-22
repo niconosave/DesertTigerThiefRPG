@@ -194,8 +194,26 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          Banco: 47 éxitos, 27 capturas, 26 retiradas, ninguna derrota ni
          bloqueo. Las 96 partidas y el rendimiento no se midieron en este
          paso: se perdieron los scripts temporales; se miden en el 3.6.4.
-      4. [ ] La carrera recorre los caminos guardados al lanzarse; la línea del
-         que recibe queda fija.
+      4. [x] La carrera recorre los caminos guardados al lanzarse; la línea del
+         que recibe queda fija. (2026-12-22) Al lanzarse se guardan los
+         caminos de la carga simulada (en una contracarga, los de los dos
+         bandos, que se encuentran en el medio). Cada pulso solo se mira la
+         casilla siguiente: con un civil se cambian; tapada por otro, espera
+         un pulso y, si sigue tapada o quedó fuera del camino, busca uno
+         nuevo, solo él. Mientras el rival corre, el Juntos no gira. Apareció
+         un «decidir y arrepentirse» que el recálculo tapaba: el grupo se
+         lanzaba, el rival contracargaba y el grupo volvía a decidir y se
+         quedaba formando, con el rival corriendo hacia un lugar vacío. Ahora
+         quien corre no vuelve a decidir hasta el choque. Cambian tres
+         pruebas (campo abierto: el grupo carga con impulso; Juntos que se
+         reacomoda: resiste; la carrera termina a tiempo y después puede
+         lanzarse otra). En `errores_prueba_jugable` (6 casos, 20 semillas),
+         frente al 3.6.3: expuesto solo 46 → 49, persecución que se reinicia
+         29 → 24, igual el resto. Banco: 48 éxitos, 32 capturas, 24
+         retiradas, 1 bloqueo. El bloqueo (fuerte en descampado, semilla 3,
+         pulso 141) no es de la carrera: el grupo en «Asaltar» queda
+         explorando sin moverse junto a los rivales ya caídos; queda para
+         revisar. El rendimiento no se midió en este paso.
       5. [ ] Un solo arrime, escondido o a la vista, con el criterio de «en
          posición». Se borran «Ubicarse» y el lugar para cargar.
       6. [ ] Las flechas de la carga y la contracarga, en dos colores.

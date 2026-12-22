@@ -365,13 +365,23 @@ impl Encuentro {
             && !self
                 .combate_rival(aliado)
                 .is_some_and(|r| r.tipo.es_ofensivo());
-        let momento = vigente.is_none()
-            || respuesta_pendiente
-            || caida
-            || orden
-            || peleando
-            || lanzada
-            || en_linea;
+        // Quien ya corre en la carrera sigue hasta el choque: su camino se
+        // calculó al lanzarse, y el rival lo sigue contra él.
+        let corriendo = vigente.is_some()
+            && self.direccion.carrera.as_ref().is_some_and(|c| {
+                !c.choque
+                    && c.corren
+                        .iter()
+                        .any(|f| self.ficha(*f).is_some_and(|f| f.aliado == aliado))
+            });
+        let momento = !corriendo
+            && (vigente.is_none()
+                || respuesta_pendiente
+                || caida
+                || orden
+                || peleando
+                || lanzada
+                || en_linea);
         if !momento {
             let v = vigente.ok_or("vigente ausente")?;
             return Ok(Decision {
@@ -1801,11 +1811,15 @@ pub(in crate::encuentros) mod pruebas {
                     "golpes en plena carrera"
                 );
             }
-            if let Some(l) = lanzada
-                && e.pulso > l + u64::from(super::super::postura::CARRERA) + 1
-            {
-                assert!(e.direccion.carrera.is_none(), "la carrera no termina");
-                return;
+            // Termina a tiempo (después puede lanzarse otra).
+            if let Some(l) = lanzada {
+                if e.direccion.carrera.is_none() {
+                    return;
+                }
+                assert!(
+                    e.pulso <= l + u64::from(super::super::postura::CARRERA) + 1,
+                    "la carrera no termina"
+                );
             }
         }
         panic!("la carga nunca se lanza");
@@ -1942,9 +1956,9 @@ pub(in crate::encuentros) mod pruebas {
     fn ante_una_carga_en_campo_abierto_contracargan_en_linea_sin_retroceder() {
         // Pulso 26 de una prueba jugable: el grupo frente a la banda, que
         // inicia una carga. Con Rashak adelantado en (18,1), el Juntos lo
-        // dejaba de pantalla o mandaba a todos 4 o 5 casillas atrás. Ahora
-        // el grupo, 3 contra 4, la espera en línea (la carga simulada, con
-        // su empuje, rinde menos contracargando), sin retroceder.
+        // dejaba de pantalla o mandaba a todos 4 o 5 casillas atrás. El
+        // grupo se lanza primero y, ya corriendo, no vuelve a decidir: carga
+        // formado en línea, sin retroceder.
         let mut e = campamento(3, 3, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         let grupo = [(0, 15, 1), (1, 16, 0), (2, 18, 1)];
@@ -1954,16 +1968,31 @@ pub(in crate::encuentros) mod pruebas {
         coordinar(&mut e);
         e.pulso += 1;
         coordinar(&mut e);
-        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Juntos));
+        assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Cargar));
+        // Adonde lleva a cada uno el camino de la carrera.
+        let caminos = &e.direccion.carrera.as_ref().unwrap().caminos;
         let destinos: Vec<Posicion> = grupo
             .iter()
-            .map(|(id, _, _)| e.direccion.movimientos[&IdFicha(*id)].destino)
+            .map(|(id, x, y)| {
+                caminos
+                    .get(&IdFicha(*id))
+                    .and_then(|c| c.last().copied())
+                    .unwrap_or(p(*x, *y))
+            })
             .collect();
         for ((id, x, _), d) in grupo.iter().zip(&destinos) {
             assert!(x - d.x.min(*x) <= 2, "{id} retrocede de x={x} a {d:?}");
         }
-        // Nadie queda suelto.
-        medio_de_la_linea(&linea(&e));
+        // La banda ya está encima: nadie queda suelto, los tres acometen con
+        // impulso.
+        let papeles = &combate_de(&e, true).unwrap().papeles;
+        assert_eq!(papeles.len(), 3);
+        assert!(
+            papeles
+                .values()
+                .all(|p| matches!(p, Papel::Carga { impulso: true, .. })),
+            "{papeles:?}"
+        );
     }
 
     /// Casillas de la línea de un Juntos del grupo.
@@ -2003,16 +2032,20 @@ pub(in crate::encuentros) mod pruebas {
     fn juntos_se_reacomoda_cuando_la_carga_se_compromete() {
         // Pulso 22 de una prueba jugable: Sufan y Hazek le pegan a Nadin y
         // Rashak quedó suelto, sin tocar a nadie. La carga ya chocó: no trae
-        // impulso, y recibirla en formación rinde lo mismo que contracargar.
+        // impulso. El grupo resiste: se cierra en línea.
         let mut e = campamento(3, 3, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 15, 1), (1, 16, 0), (2, 18, 1)]);
         ubicar(&mut e, &[(3, 19, 3), (4, 20, 4), (5, 18, 4), (6, 18, 3)]);
         e.direccion.alerta.extend([true, false]);
+        let plan = e.plan_activo(true).unwrap().id;
+        e.cambiar_plan(plan, TipoPlan::Resistir, OrigenPlan::Inicial)
+            .unwrap();
         coordinar(&mut e);
         for b in e.direccion.comportamientos.values_mut() {
             b.fase = FaseComportamiento::Choque;
         }
+        e.direccion.carrera = None;
         e.pulso += 1;
         coordinar(&mut e);
         assert_eq!(tipo_de(&e, true), Some(TipoComportamiento::Juntos));

@@ -779,6 +779,11 @@ impl Evaluador {
         camino
     }
 
+    /// El índice de una casilla, si es transitable.
+    pub(in crate::encuentros) fn indice_de(&self, p: Posicion) -> Option<usize> {
+        self.base.indice.get(&p).copied()
+    }
+
     fn origen(&self, id: IdFicha) -> Option<usize> {
         self.actuales
             .get(&id)

@@ -766,6 +766,41 @@ impl Encuentro {
         (Some(m), intento, EstadoEncargo::Asignado)
     }
 
+    /// Quien corre en una carrera sigue el camino calculado al lanzarse
+    /// (diseño de la carga, 4.10, punto 3): solo se mira si la casilla
+    /// siguiente está tapada. Con un civil se cambian de lugar; si la tapa
+    /// otro, espera un pulso, y si sigue tapada (o se salió del camino),
+    /// busca un camino nuevo, solo él (`None`).
+    fn seguir_camino(&self, i: usize) -> Option<Intento> {
+        let f = &self.fichas[i];
+        if !self.en_carrera(f.id) {
+            return None;
+        }
+        let camino = self.direccion.carrera.as_ref()?.caminos.get(&f.id)?;
+        let desde = match camino.iter().rposition(|q| *q == f.posicion) {
+            Some(k) => k + 1,
+            None if camino
+                .first()
+                .is_some_and(|q| distancia(*q, f.posicion) <= 1) =>
+            {
+                0
+            }
+            None => return None,
+        };
+        let Some(&q) = camino[desde..].iter().find(|q| **q != f.posicion) else {
+            return Some(Intento::Esperar);
+        };
+        let tapada = self
+            .fichas
+            .iter()
+            .any(|o| o.id != f.id && o.puede_actuar() && !o.presente && o.posicion == q);
+        if !tapada {
+            return Some(Intento::Mover(q));
+        }
+        let espero = self.direccion.previas.get(&f.id) == Some(&f.posicion);
+        (!espero).then_some(Intento::Esperar)
+    }
+
     /// La meta tomada es el lugar de quien ya llegó y se queda: evita que
     /// otro lo elija como lugar final. El paso de quien se mueve se reserva
     /// aparte; la salida se comparte, porque quien llega se va.
@@ -1068,7 +1103,10 @@ impl Encuentro {
             Papel::Carga { .. } | Papel::Pelea => match self.golpe_de_pelea(i) {
                 Some(golpe) => Encargo::Accion(golpe),
                 None if self.trabado(f.id) => self.encargo_combatir(i, mapas),
-                None => tactico(Clase::Acometer, Destinos::Ataque, 0, None),
+                None => self
+                    .seguir_camino(i)
+                    .map(Encargo::Accion)
+                    .unwrap_or_else(|| tactico(Clase::Acometer, Destinos::Ataque, 0, None)),
             },
             // Sin rivales a la vista, quien explora sigue explorando; si no
             // queda nada por explorar, va por el objetivo o combate.
