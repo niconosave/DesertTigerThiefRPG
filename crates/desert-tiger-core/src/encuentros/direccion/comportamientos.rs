@@ -60,11 +60,14 @@ pub enum Papel {
     Evacuado,
     Espera,
     Linea(Posicion),
-    /// Preparando una carga: hacia un lugar desde donde su carrera alcance
-    /// a `blanco`; `listo` si ya está y espera a los demás.
-    Ubicarse {
+    /// Arrimándose para cargar contra `blanco` (diseño de la carga, 4.12):
+    /// hacia su casilla de la línea; quien llegó espera. `lider` guía:
+    /// su casilla es el borde de la carrera. Escondido, por donde nadie mira.
+    Arrime {
         blanco: IdFicha,
-        listo: bool,
+        casilla: Posicion,
+        lider: bool,
+        escondido: bool,
     },
     /// Acometida de una carga o una persecución: hacia su puesto de ataque,
     /// contra el rival junto a él.
@@ -471,7 +474,8 @@ impl Encuentro {
                 Papel::Evacuado => Some(self.entrada),
                 Papel::Portador(id) => self.ficha(id).map(|h| h.posicion),
                 Papel::Linea(p) => Some(p),
-                Papel::Carga { .. } | Papel::Asalto { .. } | Papel::Ubicarse { .. } => {
+                Papel::Arrime { casilla, .. } => Some(casilla),
+                Papel::Carga { .. } | Papel::Asalto { .. } => {
                     self.direccion.movimientos.get(&f.id).map(|m| m.destino)
                 }
                 Papel::Huida => Some(*p),

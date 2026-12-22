@@ -37,7 +37,7 @@ pub(in crate::encuentros) struct Formacion {
 }
 
 /// Rumbo en ocho direcciones del vector `(vx, vy)`.
-pub(super) fn rumbo(vx: f32, vy: f32) -> Option<(i32, i32)> {
+pub(in crate::encuentros) fn rumbo(vx: f32, vy: f32) -> Option<(i32, i32)> {
     let signo = |v: f32| if v > 0.0 { 1 } else { -1 };
     let dx = if 2.0 * vx.abs() >= vy.abs() && vx != 0.0 {
         signo(vx)
@@ -397,23 +397,6 @@ impl Evaluador {
                 (f, valor)
             })
             .min_by_key(|(f, valor)| (Reverse(*valor), f.flanco, f.llegada, f.paso.is_some()))
-    }
-
-    /// Pulsos que tarda el primero de `actores` en llegar a alguna casilla
-    /// de ataque.
-    pub(in crate::encuentros) fn llegada_al_contacto(&self, actores: &[IdFicha]) -> Option<u8> {
-        let ataque: Vec<Posicion> = self
-            .casillas_de_ataque()
-            .into_iter()
-            .map(|(q, _)| q)
-            .collect();
-        actores
-            .iter()
-            .filter_map(|id| {
-                let llegadas = self.llegadas_de(*id);
-                ataque.iter().filter_map(|q| llegadas.get(q).copied()).min()
-            })
-            .min()
     }
 }
 

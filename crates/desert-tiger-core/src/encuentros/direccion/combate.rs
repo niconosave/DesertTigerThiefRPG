@@ -74,7 +74,7 @@ pub enum MotivoComportamiento {
 /// persecución corre desde el principio.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EtapaCarga {
-    Ubicarse,
+    Arrimarse,
     Correr,
     Chocar,
 }
@@ -203,6 +203,8 @@ pub(in crate::encuentros) enum Efecto {
     Interrumpir(IdComportamiento),
     /// El lugar al que el plan lleva al grupo (el mirador).
     Puesto(IdPlan, Option<Posicion>),
+    /// El arrime del plan (diseño de la carga, 4.12).
+    Arrime(IdPlan, Option<Arrime>),
     /// Quién va por el objetivo («Por el objetivo»).
     Ida(IdPlan, Ida),
 }
@@ -589,9 +591,9 @@ impl Encuentro {
         }
         if b.papeles
             .values()
-            .any(|p| matches!(p, Papel::Ubicarse { .. }))
+            .any(|p| matches!(p, Papel::Arrime { .. }))
         {
-            return Some(EtapaCarga::Ubicarse);
+            return Some(EtapaCarga::Arrimarse);
         }
         let carrera = self
             .direccion
@@ -983,7 +985,7 @@ impl Encuentro {
     fn desenlace_del_choque(&self, b: &ComportamientoActivo) -> Option<DesenlaceComportamiento> {
         if b.papeles
             .values()
-            .any(|p| matches!(p, Papel::Ubicarse { .. }))
+            .any(|p| matches!(p, Papel::Arrime { .. }))
         {
             return None;
         }
@@ -1512,7 +1514,7 @@ pub(in crate::encuentros) mod pruebas {
         assert_eq!(b.tipo, TipoComportamiento::Cargar, "{:?}", e.traza);
         assert_eq!(b.motivo, Some(MotivoComportamiento::Orden));
         for (f, p) in &b.papeles {
-            let ataca = matches!(p, Papel::Ubicarse { .. } | Papel::Carga { .. });
+            let ataca = matches!(p, Papel::Arrime { .. } | Papel::Carga { .. });
             assert_eq!(ataca, *f != rescatado, "{:?}", b.papeles);
         }
         // La consigna sigue en pie después del choque: no vuelven a escoltar.
@@ -1734,12 +1736,14 @@ pub(in crate::encuentros) mod pruebas {
             b.motivo,
             Some(MotivoComportamiento::Apertura { blanco: IdFicha(4) })
         );
-        // Cada participante tiene un lugar propio desde donde atacar.
-        let ids: Vec<IdFicha> = b.papeles.keys().copied().collect();
-        let casillas: Vec<Posicion> = e
-            .ubicacion(true, &Evaluador::nuevo(&e, true), &ids)
+        // Cada participante tiene su casilla propia en la línea del arrime.
+        let casillas: Vec<Posicion> = b
+            .papeles
             .values()
-            .map(|(puesto, _)| puesto.casilla)
+            .filter_map(|p| match p {
+                Papel::Arrime { casilla, .. } => Some(*casilla),
+                _ => None,
+            })
             .collect();
         assert_eq!(casillas.len(), 3);
         assert_eq!(casillas.iter().collect::<BTreeSet<_>>().len(), 3);
@@ -1791,7 +1795,7 @@ pub(in crate::encuentros) mod pruebas {
         assert!(
             b.papeles
                 .values()
-                .all(|p| matches!(p, Papel::Ubicarse { .. })),
+                .all(|p| matches!(p, Papel::Arrime { .. })),
             "{:?}",
             b.papeles
         );
@@ -1942,7 +1946,7 @@ pub(in crate::encuentros) mod pruebas {
                 .unwrap()
                 .papeles
                 .values()
-                .all(|p| matches!(p, Papel::Ubicarse { .. }))
+                .all(|p| matches!(p, Papel::Arrime { .. }))
         );
         e.avanzar(&mut Semilla(0)).unwrap();
         assert!(!hay(&e, |s| matches!(
@@ -2036,7 +2040,7 @@ pub(in crate::encuentros) mod pruebas {
             combate_de(&e, aliado).map_or(true, |b| {
                 !b.papeles
                     .values()
-                    .any(|p| matches!(p, Papel::Ubicarse { .. }))
+                    .any(|p| matches!(p, Papel::Arrime { .. }))
             })
         };
         assert!(papeles(true) && papeles(false));
@@ -2403,7 +2407,7 @@ pub(in crate::encuentros) mod pruebas {
         }
     }
     #[test]
-    fn inactividad_la_orden_no_carga_desde_demasiado_lejos() {
+    fn inactividad_la_orden_desde_lejos_se_arrima() {
         let mut e = campamento(3, 1, 0);
         e.espacios_descubiertos.insert(IdEspacio(1));
         ubicar(&mut e, &[(0, 3, 8), (1, 3, 9), (2, 3, 7)]);
@@ -2417,11 +2421,17 @@ pub(in crate::encuentros) mod pruebas {
             .consignas
             .push(Consigna::Cargar);
         coordinar(&mut e);
-        assert_ne!(tipo_de(&e, true), Some(TipoComportamiento::Cargar));
+        // Desde lejos también se arriman (4.12): nadie corre todavía.
+        let b = combate_de(&e, true).unwrap();
+        assert_eq!(b.tipo, TipoComportamiento::Cargar);
         assert!(
-            e.consigna(Consigna::Cargar),
-            "la orden sigue en pie mientras se acercan"
+            b.papeles
+                .values()
+                .all(|p| matches!(p, Papel::Arrime { .. })),
+            "{:?}",
+            b.papeles
         );
+        assert!(e.direccion.carrera.is_none());
     }
 
     // Postura.
@@ -2995,7 +3005,7 @@ pub(in crate::encuentros) mod pruebas {
         panic!("no llegaron a cargar");
     }
     #[test]
-    fn para_cargar_en_silencio_van_todos_al_mismo_lugar() {
+    fn para_cargar_en_silencio_forman_su_linea_y_se_lanzan_sin_volver_a_acercarse() {
         // Ya del otro lado del barranco, cada uno por su lado y con un solo
         // enemigo, que les da la espalda.
         let mut e = hasta_el_mirador(0);
@@ -3008,15 +3018,52 @@ pub(in crate::encuentros) mod pruebas {
         }
         ubicar(&mut e, &[(0, 23, 2), (1, 23, 13), (2, 23, 8), (3, 28, 8)]);
         e.vigias.get_mut(&jefe).unwrap().mirada = (1, 0);
+        let mut azar = Semilla(1);
         for _ in 0..2 {
-            e.avanzar(&mut Semilla(1)).unwrap();
+            e.avanzar(&mut azar).unwrap();
         }
-        let centro = e.plan_activo(true).unwrap().puesto.expect("hay lugar");
+        // Cada uno hacia su casilla de la línea, todas donde nadie mira, con
+        // el líder en el destino.
+        let plan = e.plan_activo(true).unwrap();
+        let arrime = plan.arrime.clone().expect("hay arrime");
+        assert_eq!(plan.puesto, Some(arrime.destino));
+        assert_eq!(arrime.casillas.get(&arrime.lider), Some(&arrime.destino));
         for f in e.fichas.iter().filter(|f| f.aliado) {
             let papel = e.direccion(f.id).map(|d| d.papel);
-            assert_eq!(papel, Some(Papel::Apostado { centro }));
+            assert!(
+                matches!(papel, Some(Papel::Arrime { casilla, escondido: true, .. })
+                    if arrime.casillas.get(&f.id) == Some(&casilla) && e.a_salvo(casilla)),
+                "{papel:?}"
+            );
         }
-        assert!(e.a_salvo(centro) && e.casillas_del_puesto(centro).len() >= 3);
+        // Arrimados, se lanzan apenas llega la orden, sin volver a acercarse.
+        let fin = e.pulso + 40;
+        while e.pulso < fin && plan_del_grupo(&e) != TipoPlan::Asaltar {
+            e.avanzar(&mut azar).unwrap();
+        }
+        assert_eq!(plan_del_grupo(&e), TipoPlan::Asaltar, "{:?}", e.traza);
+        for _ in 0..2 {
+            if e.direccion.carrera.is_some() {
+                break;
+            }
+            let antes: Vec<Posicion> = e
+                .fichas
+                .iter()
+                .filter(|f| f.aliado)
+                .map(|f| f.posicion)
+                .collect();
+            e.avanzar(&mut azar).unwrap();
+            if e.direccion.carrera.is_none() {
+                let despues: Vec<Posicion> = e
+                    .fichas
+                    .iter()
+                    .filter(|f| f.aliado)
+                    .map(|f| f.posicion)
+                    .collect();
+                assert_eq!(antes, despues, "se volvieron a acercar");
+            }
+        }
+        assert!(e.direccion.carrera.is_some(), "no se lanzaron");
     }
     #[test]
     #[ignore = "diagnóstico: cómo terminan las emboscadas según la elección"]

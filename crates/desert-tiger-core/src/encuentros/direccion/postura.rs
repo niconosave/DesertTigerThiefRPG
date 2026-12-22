@@ -19,8 +19,8 @@ use std::collections::BinaryHeap;
 mod choque;
 mod formacion;
 mod simulacion;
-pub(in crate::encuentros) use choque::{CARRERA, MEJORA_MINIMA, Puesto};
-pub(in crate::encuentros) use formacion::Formacion;
+pub(in crate::encuentros) use choque::{CARRERA, Puesto};
+pub(in crate::encuentros) use formacion::{Formacion, rumbo};
 pub(in crate::encuentros) use simulacion::Respuesta;
 
 /// Horizonte, en pulsos, de las llegadas rivales que se calculan para el
@@ -316,19 +316,6 @@ impl Evaluador {
                 .filter(|f| f.pelea())
                 .map(|f| (f.id, choque::Combatiente::de(enc, f)))
                 .collect(),
-            llegadas: Default::default(),
-        }
-    }
-
-    /// El mismo tablero con los propios en otras casillas.
-    fn con_los_nuestros_en(&self, actuales: BTreeMap<IdFicha, Posicion>) -> Self {
-        Self {
-            base: std::sync::Arc::clone(&self.base),
-            fuentes: self.fuentes.clone(),
-            miembros: self.miembros.clone(),
-            estorbos: self.estorbos.clone(),
-            actuales,
-            pelean: self.pelean.clone(),
             llegadas: Default::default(),
         }
     }

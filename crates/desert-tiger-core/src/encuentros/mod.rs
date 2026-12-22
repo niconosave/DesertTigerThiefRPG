@@ -236,6 +236,9 @@ pub struct PlanLocal {
     /// Lugar al que el plan lleva al grupo a esperar sin ser visto: el
     /// mirador de la emboscada o el lugar para cargar.
     pub puesto: Option<Posicion>,
+    /// El arrime antes de cargar (diseño de la carga, 4.12): lo elegido se
+    /// conserva y pasa al plan siguiente, de escondido a la vista.
+    pub arrime: Option<Arrime>,
     /// «Por el objetivo»: quién va y quién quedó detenido en el camino (ver
     /// `planes/por_el_objetivo.rs`).
     pub ida: Ida,
@@ -245,6 +248,16 @@ pub struct PlanLocal {
     pub avance: Avance,
     /// Oportunidades que el jugador ya respondió en este plan.
     pub respondidas: BTreeSet<Situacion>,
+}
+/// El arrime de un bando antes de cargar: contra quién, quién guía, dónde
+/// queda el líder (el borde de la carrera) y la casilla de cada uno.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Arrime {
+    pub blanco: IdFicha,
+    pub lider: IdFicha,
+    pub destino: Posicion,
+    pub casillas: BTreeMap<IdFicha, Posicion>,
+    pub escondido: bool,
 }
 /// «Por el objetivo»: el elegido no se cambia en el camino; el que detuvieron
 /// vuelve a poder ir cuando ya no tiene a nadie pegado.
@@ -678,7 +691,7 @@ pub enum Suceso {
         desenlace: DesenlaceComportamiento,
     },
     /// Una carga se lanza: los que corren salen todos juntos. `valor`: lo
-    /// que rinde atacar desde sus puestos (`Evaluador::valor_desde`).
+    /// que rinde la carga simulada al lanzarse.
     Acometida {
         aliado: bool,
         participantes: Vec<IdFicha>,

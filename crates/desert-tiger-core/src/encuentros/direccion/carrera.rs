@@ -7,7 +7,7 @@
 //! participan ni ellos golpean, y quien queda pegado a un rival se planta. Al
 //! pulso siguiente de terminar, pegan todos a la vez.
 use super::combate::EtapaCarga;
-use super::postura::{CARRERA, Evaluador, Puesto, Respuesta};
+use super::postura::{CARRERA, Evaluador, Respuesta};
 use super::*;
 
 /// Una carrera en curso. Si los dos bandos cargan, es una sola, con el
@@ -143,9 +143,9 @@ impl Encuentro {
         self.direccion.carrera = Some(c);
     }
 
-    /// Conduce la carga del bando mientras se ubican: cada uno va a un lugar
-    /// desde donde su carrera alcance; quien llegó espera. Se lanzan cuando
-    /// ya están todos los que pueden, cuando ninguno de los que faltan se
+    /// Conduce la carga del bando mientras se arriman (diseño de la carga,
+    /// 4.12): cada uno va a su casilla de la línea; quien llegó espera. Se
+    /// lanzan cuando están en posición, cuando ninguno de los que faltan se
     /// acercó en el último pulso o cuando el rival ya corre hacia ellos.
     /// `al_empezar`: al abrir el pulso se decide lanzarse; después de que
     /// los planes decidieron, solo se suma a una carrera rival (la
@@ -157,11 +157,14 @@ impl Encuentro {
         else {
             return;
         };
+        let Some(anterior) = Self::arrime_de_papeles(&b.papeles) else {
+            return;
+        };
         let actores: Vec<IdFicha> = b
             .papeles
             .iter()
             .filter(|(f, p)| {
-                matches!(p, Papel::Ubicarse { .. })
+                matches!(p, Papel::Arrime { .. })
                     && self.ficha(**f).is_some_and(|f| f.puede_actuar())
             })
             .map(|(f, _)| *f)
@@ -176,58 +179,22 @@ impl Encuentro {
                     .iter()
                     .any(|r| self.ficha(*r).is_some_and(|r| r.aliado != aliado))
         });
-        // Lo que decidieron los planes ya trae su ubicación: después de
+        // Lo que decidieron los planes ya trae su arrime: después de
         // decidir, solo cuenta sumarse a la carrera del rival.
         if !al_empezar && !rival_corre {
             return;
         }
-        let evaluador = Evaluador::nuevo(self, aliado);
-        let ubicacion = self.ubicacion(aliado, &evaluador, &actores);
-        let faltan: Vec<IdFicha> = ubicacion
-            .iter()
-            .filter(|(f, (_, listo))| !listo && !self.trabado(**f))
-            .map(|(f, _)| *f)
-            .collect();
-        // Esperar mejora la carga mientras alguno de los que faltan se acerca.
-        let se_acercan = faltan
-            .iter()
-            .any(|f| self.direccion.previas.get(f) != self.ficha(*f).map(|f| &f.posicion));
+        let blancos = self.blancos_del_arrime(aliado, &actores, &BTreeMap::new());
+        let arrime = self
+            .arrime(aliado, &actores, &blancos, Some(&anterior), false)
+            .unwrap_or(anterior);
         // Nadie espera para siempre: si ya nadie se acerca, salen.
-        if rival_corre || !se_acercan {
-            self.lanzar(id, aliado, &evaluador, &ubicacion, rival_corre);
+        if rival_corre || self.listos_para_cargar(&arrime) {
+            let evaluador = Evaluador::nuevo(self, aliado);
+            self.lanzar(id, aliado, &evaluador, &actores, rival_corre);
             return;
         }
-        let papeles: BTreeMap<IdFicha, Papel> = ubicacion
-            .into_iter()
-            .map(|(f, (puesto, listo))| {
-                (
-                    f,
-                    Papel::Ubicarse {
-                        blanco: puesto.blanco,
-                        listo,
-                    },
-                )
-            })
-            .collect();
-        self.poner_papeles(id, papeles);
-    }
-
-    /// Dónde ataca cada uno y si ya está a distancia de carrera de ahí.
-    /// Quien no tiene desde dónde atacar no cuenta.
-    pub(in crate::encuentros) fn ubicacion(
-        &self,
-        aliado: bool,
-        evaluador: &Evaluador,
-        actores: &[IdFicha],
-    ) -> BTreeMap<IdFicha, (Puesto, bool)> {
-        let atacan = self.acometen(aliado, actores);
-        self.puestos_de_ataque(evaluador, &atacan, None)
-            .into_iter()
-            .filter_map(|(f, puesto)| {
-                let pasos = *evaluador.llegadas_de(f).get(&puesto.casilla)?;
-                Some((f, (puesto, pasos <= CARRERA)))
-            })
-            .collect()
+        self.poner_papeles(id, Self::papeles_del_arrime(&arrime));
     }
 
     /// Salen todos en el mismo pulso, con impulso; quien ya estaba trabado
@@ -238,9 +205,13 @@ impl Encuentro {
         id: IdComportamiento,
         aliado: bool,
         evaluador: &Evaluador,
-        ubicacion: &BTreeMap<IdFicha, (Puesto, bool)>,
+        actores: &[IdFicha],
         contracarga: bool,
     ) {
+        // Cada uno contra el rival de su puesto de ataque; quien no tiene
+        // desde dónde atacar no corre.
+        let atacan = self.acometen(aliado, actores);
+        let ubicacion = self.puestos_de_ataque(evaluador, &atacan, None);
         let corren: BTreeSet<IdFicha> = ubicacion
             .keys()
             .copied()
@@ -299,12 +270,12 @@ impl Encuentro {
             .get(&id)
             .into_iter()
             .flat_map(|b| &b.papeles)
-            .filter(|(f, p)| matches!(p, Papel::Ubicarse { .. }) && !ubicacion.contains_key(f))
+            .filter(|(f, p)| matches!(p, Papel::Arrime { .. }) && !ubicacion.contains_key(f))
             .map(|(f, _)| (*f, Papel::Pelea))
             .collect();
         let papeles: BTreeMap<IdFicha, Papel> = sin_puesto
             .into_iter()
-            .chain(ubicacion.iter().map(|(f, (puesto, _))| {
+            .chain(ubicacion.iter().map(|(f, puesto)| {
                 (
                     *f,
                     Papel::Carga {
@@ -315,6 +286,15 @@ impl Encuentro {
             }))
             .collect();
         self.poner_papeles(id, papeles);
+        // El arrime ya se usó: la próxima carga se arrima de nuevo.
+        for p in self
+            .direccion
+            .planes
+            .iter_mut()
+            .filter(|p| p.tipo.del_grupo() == aliado)
+        {
+            p.arrime = None;
+        }
         if corren.is_empty() {
             return;
         }

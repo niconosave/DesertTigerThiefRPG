@@ -21,8 +21,7 @@
 //! y ahí deciden. Si alguno de los que ven no tiene disciplina, puede
 //! distraerse: esperan dos vueltas y al menos `ESPERA_INDISCIPLINA` pulsos.
 //! Vencido el plazo, no hay paso oculto.
-use super::super::postura::{Evaluador, MEJORA_MINIMA};
-use super::super::vigilancia::COSTO_VISTO;
+use super::super::combate::{Decision, Efecto};
 use super::super::*;
 use super::Cambio;
 
@@ -39,7 +38,7 @@ impl Encuentro {
     /// Mide el avance de los planes sigilosos activos del grupo, al final
     /// del pulso.
     pub(crate) fn medir_avance(&mut self) {
-        let medidas: Vec<(IdPlan, Option<u16>, Vec<Posicion>, Vec<IdFicha>)> = self
+        let medidas: Vec<(IdPlan, Option<u16>, Vec<Posicion>, Vec<IdFicha>, bool)> = self
             .direccion
             .planes
             .iter()
@@ -53,16 +52,21 @@ impl Encuentro {
                     .map(|c| self.vigias_del_camino(c))
                     .unwrap_or_default();
                 let pasos = camino.map(|c| (c.len() - 1) as u16);
-                (p.id, pasos, frontera, bloquean)
+                // Arrimándose, avanza mientras alguno va hacia su casilla de
+                // la línea, aunque el líder ya esté en la suya (4.12).
+                let se_arriman = p.tiene(Consigna::Arrimarse)
+                    && p.arrime.as_ref().is_some_and(|a| self.se_arriman(a));
+                (p.id, pasos, frontera, bloquean, se_arriman)
             })
             .collect();
-        for (id, pasos, frontera, bloquean) in medidas {
+        for (id, pasos, frontera, bloquean, se_arriman) in medidas {
             let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == id) else {
                 continue;
             };
             let a = &mut p.avance;
             a.bloquean = bloquean;
             match pasos {
+                _ if se_arriman => a.quietos = 0,
                 Some(d) if a.frontera != frontera || a.mejor.is_none_or(|m| d < m) => {
                     a.mejor = Some(d);
                     a.quietos = 0;
@@ -267,12 +271,16 @@ impl Encuentro {
         }
     }
 
-    /// Arrimándose ya decidieron cargar: cargan al llegar todos al lugar, en cuanto
+    /// Arrimándose ya decidieron cargar: cargan en posición (4.12), en cuanto
     /// los vean o cuando ya no pueden arrimarse más sin ser vistos.
     pub(super) fn cambio_arrimarse(&self, plan: &PlanLocal) -> Option<Cambio> {
         let motivo = if self.alarma {
             MotivoCambioPlan::Descubiertos
-        } else if self.en_el_puesto(plan) {
+        } else if plan
+            .arrime
+            .as_ref()
+            .is_some_and(|a| self.listos_para_cargar(a))
+        {
             MotivoCambioPlan::Arrimados
         } else if self.sin_paso_oculto(plan) {
             MotivoCambioPlan::SinPasoOculto
@@ -320,66 +328,35 @@ impl Encuentro {
         rivales.into_iter().map(|(_, p)| p).collect()
     }
 
-    /// Desde dónde carga el grupo: un solo lugar para todos, al que llegan
-    /// sin ser vistos, donde nadie vigila y con el primer blanco a distancia
-    /// de carrera. Entre los posibles, el de la mejor carga
-    /// (`Evaluador::valor_desde`); si rinden parecido, el más cercano. El que
-    /// ya eligió el plan se conserva mientras sirva.
-    pub(super) fn lugar_para_cargar(
-        &self,
-        plan: &PlanLocal,
-        miembros: &[IdFicha],
-    ) -> Option<Posicion> {
-        let _perfil = crate::perfil::medir("lugar_para_cargar");
-        let blancos = self.blancos_para_cargar(miembros);
-        let evaluador = Evaluador::nuevo(self, true);
-        // Las primeras casillas del puesto, una para cada uno, si desde todas
-        // se alcanza al blanco.
-        let lugares = |centro: Posicion, carrera: &BTreeMap<Posicion, u8>| {
-            let casillas = self.casillas_del_puesto(centro);
-            (self.a_salvo(centro) && casillas.len() >= miembros.len())
-                .then(|| casillas[..miembros.len()].to_vec())
-                .filter(|c| c.iter().all(|q| carrera.contains_key(q)))
-        };
-        let carreras: Vec<BTreeMap<Posicion, u8>> = blancos
-            .iter()
-            .map(|b| evaluador.a_distancia_de_carrera(*b))
+    /// Arrimándose escondidos para cargar (diseño de la carga, 4.12): cada
+    /// uno hacia su casilla de la línea, por donde nadie mira. El destino del
+    /// líder queda como el puesto del plan, la meta de su avance. Sin línea
+    /// escondida, esperan donde están.
+    pub(super) fn decidir_arrimarse(&self, plan: &PlanLocal, disponibles: &[IdFicha]) -> Decision {
+        let blancos: Vec<IdFicha> = self
+            .blancos_para_cargar(disponibles)
+            .into_iter()
+            .filter_map(|q| {
+                self.fichas
+                    .iter()
+                    .find(|r| !r.aliado && r.pelea() && r.posicion == q)
+                    .map(|r| r.id)
+            })
             .collect();
-        if let Some(p) = plan.puesto
-            && carreras.iter().any(|c| lugares(p, c).is_some())
-        {
-            return Some(p);
+        let arrime = self.arrime(true, disponibles, &blancos, plan.arrime.as_ref(), true);
+        let papeles = match &arrime {
+            Some(a) => Self::papeles_del_arrime(a),
+            None => Self::al_puesto(None, disponibles),
+        };
+        Decision {
+            tipo: TipoComportamiento::Acechar,
+            papeles,
+            inicio: None,
+            efectos: vec![
+                Efecto::Puesto(plan.id, arrime.as_ref().map(|a| a.destino)),
+                Efecto::Arrime(plan.id, arrime),
+            ],
         }
-        let rutas: Vec<_> = miembros
-            .iter()
-            .filter_map(|id| Some(self.mapa_rutas(self.indice_de(*id)?)))
-            .collect();
-        // Lo que tarda en llegar el último, si llegan todos sin ser vistos.
-        let llegan = |q: Posicion| -> Option<u32> {
-            rutas
-                .iter()
-                .map(|r| r.get(&q).map(|(coste, _)| *coste))
-                .try_fold(0, |peor, coste| {
-                    coste.filter(|c| *c < COSTO_VISTO).map(|c| peor.max(c))
-                })
-        };
-        carreras.iter().find_map(|carrera| {
-            let posibles: Vec<(i64, u32, Posicion)> = carrera
-                .keys()
-                .filter_map(|&centro| {
-                    let tarda = llegan(centro)?;
-                    let lugares = lugares(centro, carrera)?;
-                    let desde = miembros.iter().copied().zip(lugares);
-                    Some((evaluador.valor_desde(desde)?, tarda, centro))
-                })
-                .collect();
-            let mejor = posibles.iter().map(|(v, ..)| *v).max()?;
-            posibles
-                .iter()
-                .filter(|(v, ..)| *v >= mejor - MEJORA_MINIMA)
-                .min_by_key(|(_, tarda, centro)| (*tarda, *centro))
-                .map(|(.., centro)| *centro)
-        })
     }
 
     /// Los enemigos a la vista, del más cercano a los miembros al más lejano.

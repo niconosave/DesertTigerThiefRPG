@@ -36,19 +36,19 @@ impl Encuentro {
         {
             return self.decidir_generico(plan, disponibles, reservados);
         }
+        if plan.tiene(Consigna::Arrimarse) {
+            return self.decidir_arrimarse(plan, disponibles);
+        }
         let mut efectos = vec![];
         let papeles = if plan.tiene(Consigna::Escabullirse) {
             self.acecho(disponibles)
         } else {
-            let puesto = if plan.tiene(Consigna::Arrimarse) {
-                self.lugar_para_cargar(plan, disponibles)
-            } else {
-                // El mirador se conserva mientras siga a salvo y con lugar
-                // para todos.
-                plan.puesto
-                    .filter(|p| self.hay_lugar_en_el_puesto(*p, disponibles))
-                    .or_else(|| self.mirador(disponibles))
-            };
+            // El mirador se conserva mientras siga a salvo y con lugar para
+            // todos.
+            let puesto = plan
+                .puesto
+                .filter(|p| self.hay_lugar_en_el_puesto(*p, disponibles))
+                .or_else(|| self.mirador(disponibles));
             efectos.push(Efecto::Puesto(plan.id, puesto));
             Self::al_puesto(puesto, disponibles)
         };

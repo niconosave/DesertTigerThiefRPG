@@ -141,6 +141,7 @@ impl Encuentro {
                 p.participantes = participantes;
                 p.origen = origen.clone();
                 p.avance = Avance::default();
+                p.arrime = anterior.arrime.clone();
                 p.id
             }
             None => {
@@ -156,6 +157,7 @@ impl Encuentro {
                 );
                 let mut nuevo = PlanLocal::inicial(id, hacia, proposito, participantes);
                 nuevo.origen = origen.clone();
+                nuevo.arrime = anterior.arrime.clone();
                 if hacia == TipoPlan::Retirada {
                     nuevo.prioridad = 20;
                 }

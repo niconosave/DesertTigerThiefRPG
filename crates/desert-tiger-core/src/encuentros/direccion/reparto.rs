@@ -364,6 +364,9 @@ impl Encuentro {
                     | Papel::AlObjetivo
                     | Papel::Retener { .. }
                     | Papel::Apostado { .. }
+                    | Papel::Arrime {
+                        escondido: true, ..
+                    }
                     | Papel::Acecho { .. }
                     | Papel::Espera
                     | Papel::Vigia
@@ -425,15 +428,7 @@ impl Encuentro {
         let atacan: Vec<(IdFicha, Papel)> = miembros
             .iter()
             .filter_map(|&i| Some((self.fichas[i].id, self.papel_de(i)?.1)))
-            .filter(|(_, p)| {
-                matches!(
-                    p,
-                    Papel::Carga { .. }
-                        | Papel::Asalto { .. }
-                        | Papel::Pelea
-                        | Papel::Ubicarse { .. }
-                )
-            })
+            .filter(|(_, p)| matches!(p, Papel::Carga { .. } | Papel::Asalto { .. } | Papel::Pelea))
             .collect();
         let foco = atacan.iter().find_map(|(_, p)| match p {
             Papel::Asalto { jefe } => Some(*jefe),
@@ -983,6 +978,11 @@ impl Encuentro {
                 casillas: Self::cerca_de(centro, self.casillas_del_puesto(centro)),
                 respaldo: Intento::Esperar,
             },
+            (_, Some(Papel::Arrime { casilla, .. })) => Encargo::Ir {
+                clase: Clase::Linea,
+                casillas: BTreeMap::from([(casilla, 0)]),
+                respaldo: Intento::Esperar,
+            },
             (_, Some(Papel::Acecho { blanco })) => {
                 let Some(j) = self.indice_de(blanco).filter(|&j| self.fichas[j].pelea()) else {
                     return Encargo::Accion(Intento::Esperar);
@@ -1092,12 +1092,20 @@ impl Encuentro {
                     en_contacto,
                 )
             }
-            // Preparando la carga: trabado, pelea; ubicado, espera a los
-            // demás; si no, va hacia su puesto hasta que la carrera alcance.
-            Papel::Ubicarse { listo, .. } => match self.golpe_de_pelea(i) {
+            // Arrimándose (4.12): trabado, pelea; en su casilla, espera a los
+            // demás; si no, va hacia ella.
+            Papel::Arrime { casilla, .. } => match self.golpe_de_pelea(i) {
                 Some(golpe) if self.trabado(f.id) => Encargo::Accion(golpe),
-                _ if listo => Encargo::Accion(Intento::Esperar),
-                _ => tactico(Clase::Acometer, Destinos::Ataque, 0, None),
+                _ if f.posicion == casilla => Encargo::Accion(Intento::Esperar),
+                _ => tactico(
+                    Clase::Linea,
+                    Destinos::Fijas {
+                        casillas: vec![casilla],
+                        rodear: true,
+                    },
+                    0,
+                    Some(Intento::Esperar),
+                ),
             },
             // Trabado, se queda peleando; libre, va a su puesto.
             Papel::Carga { .. } | Papel::Pelea => match self.golpe_de_pelea(i) {

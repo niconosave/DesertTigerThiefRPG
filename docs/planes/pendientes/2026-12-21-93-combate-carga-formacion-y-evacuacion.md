@@ -234,8 +234,28 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          3.6.4: expuesto solo 49 → 46, persecución que se reinicia 24 → 29,
          igual el resto. Banco: 46 éxitos, 35 capturas, 20 retiradas, sin
          bloqueos.
-      6. [ ] Un solo arrime, escondido o a la vista, con el criterio de «en
-         posición». Se borran «Ubicarse» y el lugar para cargar.
+      6. [x] Un solo arrime, escondido o a la vista (diseño de la carga,
+         4.12). (2026-12-22) Una sola cuenta (`maniobras/arrime.rs`): blanco,
+         líder, destino del líder al borde de la carrera y la línea de
+         «Juntos» alrededor; escondidos, cada uno llega a su casilla sin ser
+         visto. Lo elegido se conserva y pasa del plan escondido a Asaltar.
+         Se lanzan en posición o cuando ya nadie se mueve; la orden desde
+         lejos también se arrima. Se borraron «Ubicarse», `ubicacion`,
+         `lugar_para_cargar`, `ALCANCE_CARGA` en la orden y tres funciones que
+         solo usaban ellos. Dos ajustes que salieron al probar: el avance
+         escondido cuenta a quien va hacia su casilla (si no, con el líder ya
+         en su lugar daba «sin paso oculto»), y «se arriman» es moverse, no
+         acercarse en línea recta (el rodeo escondido contaba como quieto).
+         Dos pruebas adaptadas (la orden desde lejos se arrima; en silencio
+         forman su línea y se lanzan sin volver a acercarse). Pasa otra vez
+         la de vigilancia del palacio que fallaba en el 3.6.5. En
+         `errores_prueba_jugable`, frente al 3.6.5: persecución que se
+         reinicia 29 → 25, expuesto solo 46 → 47, grupo partido 15 → 14, sin
+         progreso 30 pulsos 1 → 4 (campamento, defenderse, semilla 20 pulso
+         123; resistir, semillas 4 y 20; queda para revisar). Banco: 56
+         éxitos, 22 capturas, 24 retiradas, sin bloqueos. Queda para revisar:
+         en la prueba de silencio, los de los costados quedan a una casilla
+         de la suya porque su camino cruza la casilla del líder.
       7. [ ] Las flechas de la carga y la contracarga, en dos colores.
       8. [ ] Prueba jugable.
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).

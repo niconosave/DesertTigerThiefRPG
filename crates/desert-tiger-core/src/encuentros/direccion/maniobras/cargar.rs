@@ -62,16 +62,7 @@ impl Encuentro {
             return Err("sin rivales a la vista".into());
         }
         let aperturas = Self::aperturas(disponibles, &rivales, mapa);
-        let evaluador = Evaluador::nuevo(self, aliado);
-        // Una carga solo tiene sentido si alguien llega pronto al contacto;
-        // ordenada desde más lejos, la orden espera mientras se acercan.
         let orden = aliado && plan.tiene(Consigna::Cargar);
-        if orden {
-            evaluador
-                .llegada_al_contacto(disponibles)
-                .filter(|t| *t <= ALCANCE_CARGA)
-                .ok_or(format!("nadie llega al contacto en {ALCANCE_CARGA} pulsos"))?;
-        }
         let propios = self.capaces_de(aliado);
         let n_rivales = u8::try_from(rivales.len()).unwrap_or(u8::MAX);
         // Sin orden ni carga rival que contestar, decide la cuenta (4.9); los
@@ -105,24 +96,24 @@ impl Encuentro {
                 valor: linea.unwrap_or(0),
             }
         };
-        // Primero se ubican: cada uno va a un lugar desde donde su carrera
-        // alcance; se lanzan juntos (`seguir_carga`).
-        let ubicacion = self.ubicacion(aliado, &evaluador, disponibles);
-        if ubicacion.is_empty() {
-            return Err("nadie tiene desde dónde atacar".into());
-        }
-        let papeles = ubicacion
-            .into_iter()
-            .map(|(f, (puesto, listo))| {
-                (
-                    f,
-                    Papel::Ubicarse {
-                        blanco: puesto.blanco,
-                        listo,
-                    },
-                )
-            })
-            .collect();
+        // Primero se arriman (4.12): la línea al borde de la carrera. Lo
+        // elegido se conserva: el de la carga vigente o el que trae el plan
+        // desde el arrime escondido.
+        let atacan = self.acometen(aliado, disponibles);
+        let anterior = self
+            .combate_vigente(aliado)
+            .filter(|b| b.tipo == TipoComportamiento::Cargar)
+            .and_then(|b| Self::arrime_de_papeles(&b.papeles))
+            .or_else(|| plan.arrime.clone())
+            .map(|a| Arrime {
+                escondido: false,
+                ..a
+            });
+        let blancos = self.blancos_del_arrime(aliado, &atacan, &aperturas);
+        let arrime = self
+            .arrime(aliado, &atacan, &blancos, anterior.as_ref(), false)
+            .ok_or("nadie tiene desde dónde atacar")?;
+        let papeles = Self::papeles_del_arrime(&arrime);
         Ok(Propuesta {
             tipo: TipoComportamiento::Cargar,
             motivo,
@@ -132,6 +123,32 @@ impl Encuentro {
             frente: None,
         })
     }
+    /// Contra quién se arrima la carga, del primero al último: los aislados
+    /// (las aperturas) y después los rivales a la vista, del más cercano al
+    /// más lejano.
+    pub(in crate::encuentros) fn blancos_del_arrime(
+        &self,
+        aliado: bool,
+        atacan: &[IdFicha],
+        aperturas: &BTreeMap<IdFicha, IdFicha>,
+    ) -> Vec<IdFicha> {
+        let propias: Vec<Posicion> = atacan
+            .iter()
+            .filter_map(|id| self.ficha(*id).map(|f| f.posicion))
+            .collect();
+        let mut rivales: Vec<(bool, u16, IdFicha)> = self
+            .rivales_observados(aliado)
+            .iter()
+            .filter(|r| r.pelea())
+            .filter_map(|r| {
+                let d = propias.iter().map(|p| distancia(*p, r.posicion)).min()?;
+                Some((!aperturas.values().any(|b| *b == r.id), d, r.id))
+            })
+            .collect();
+        rivales.sort();
+        rivales.into_iter().map(|(.., id)| id).collect()
+    }
+
     /// Si cargar (diseño 4.9): si hace falta pelear, cuánto rinde la línea
     /// final y, si el rival está alertado, cuánto rinde esperarlo en un paso
     /// angosto que necesita cruzar.

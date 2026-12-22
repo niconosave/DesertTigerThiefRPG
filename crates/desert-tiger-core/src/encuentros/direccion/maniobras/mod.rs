@@ -3,6 +3,7 @@
 //! los papeles de sus participantes, o por qué no.
 use super::*;
 
+mod arrime;
 mod cargar;
 mod escoltar;
 mod juntos;

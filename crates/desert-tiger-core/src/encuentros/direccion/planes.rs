@@ -53,6 +53,7 @@ impl PlanLocal {
             bloqueo: None,
             origen: OrigenPlan::Inicial,
             puesto: None,
+            arrime: None,
             ida: Ida::default(),
             consignas: vec![],
             avance: Avance::default(),
@@ -328,6 +329,11 @@ impl Encuentro {
                 Efecto::Puesto(id, puesto) => {
                     if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == id) {
                         p.puesto = puesto;
+                    }
+                }
+                Efecto::Arrime(id, arrime) => {
+                    if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == id) {
+                        p.arrime = arrime;
                     }
                 }
                 Efecto::Ida(id, ida) => {

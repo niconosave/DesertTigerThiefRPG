@@ -170,21 +170,6 @@ impl Evaluador {
             .min(busqueda.choque(&propios, &vienen))
     }
 
-    /// Lo que rinde atacar desde esas casillas en vez de donde están; `None`
-    /// si nadie tiene desde dónde atacar.
-    pub(in crate::encuentros) fn valor_desde(
-        &self,
-        lugares: impl Iterator<Item = (IdFicha, Posicion)>,
-    ) -> Option<i64> {
-        let lugares: BTreeMap<IdFicha, Posicion> = lugares.collect();
-        let actores: Vec<IdFicha> = lugares.keys().copied().collect();
-        let mut desde = self.actuales.clone();
-        desde.extend(lugares);
-        self.con_los_nuestros_en(desde)
-            .ubicar(&actores, None, |_| None)
-            .1
-    }
-
     /// Las casillas desde las que se llega a atacar a quien está en `rival`
     /// en `CARRERA` pulsos o menos, con lo que se tarda en tocarlo.
     pub(in crate::encuentros) fn a_distancia_de_carrera(

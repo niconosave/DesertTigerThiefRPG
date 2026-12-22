@@ -492,7 +492,7 @@ pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisib
                 (TipoComportamiento::Juntos, true) => "forman",
                 (TipoComportamiento::Juntos, false) => "sostienen",
                 (TipoComportamiento::Cargar, true) => match etapa {
-                    Some(EtapaCarga::Ubicarse) => "se ubican",
+                    Some(EtapaCarga::Arrimarse) => "se arriman",
                     Some(EtapaCarga::Correr) => "corren",
                     _ => "chocan",
                 },
@@ -513,7 +513,7 @@ pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisib
                 (_, false, _) => PasoVisible::Quieto,
                 (TipoComportamiento::Cargar, _, Some(EtapaCarga::Correr))
                 | (TipoComportamiento::Perseguir, _, _) => PasoVisible::Carrera,
-                (TipoComportamiento::Cargar, _, Some(EtapaCarga::Ubicarse)) => PasoVisible::Marcha,
+                (TipoComportamiento::Cargar, _, Some(EtapaCarga::Arrimarse)) => PasoVisible::Marcha,
                 _ => PasoVisible::Quieto,
             };
             Some(ComportamientoVisible {
