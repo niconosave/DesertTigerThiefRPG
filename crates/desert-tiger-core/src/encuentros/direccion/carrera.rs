@@ -26,9 +26,28 @@ pub(in crate::encuentros) struct Carrera {
     /// El camino de cada uno que corre, calculado al lanzarse (diseño de la
     /// carga, 4.10, punto 3): dónde está al final de cada pulso.
     pub caminos: BTreeMap<IdFicha, Vec<Posicion>>,
+    /// Los que salieron a contestar una carga que ya corría.
+    pub contracargan: BTreeSet<IdFicha>,
 }
 
 impl Encuentro {
+    /// Si `ficha` corre en una contracarga, para la presentación.
+    pub fn contracarga(&self, ficha: IdFicha) -> bool {
+        self.direccion
+            .carrera
+            .as_ref()
+            .is_some_and(|c| c.contracargan.contains(&ficha))
+    }
+
+    /// Lo que le falta a `ficha` del camino que guardó al lanzarse.
+    pub(in crate::encuentros) fn resto_del_camino(&self, ficha: IdFicha) -> Option<Vec<Posicion>> {
+        let c = self.direccion.carrera.as_ref().filter(|c| !c.choque)?;
+        let camino = c.caminos.get(&ficha)?;
+        let p = self.ficha(ficha)?.posicion;
+        let desde = camino.iter().rposition(|q| *q == p).map_or(0, |k| k + 1);
+        Some(camino[desde..].to_vec())
+    }
+
     /// La carrera de este pulso, para la presentación: `Correr` mientras
     /// corren, `Chocar` en el pulso del choque.
     pub fn etapa_carrera(&self) -> Option<EtapaCarga> {
@@ -304,7 +323,11 @@ impl Encuentro {
             participantes: BTreeSet::new(),
             choque: false,
             caminos: BTreeMap::new(),
+            contracargan: BTreeSet::new(),
         });
+        if contracarga {
+            c.contracargan.extend(corren.iter().copied());
+        }
         if let Some(s) = simulada {
             c.caminos.extend(s.caminos);
         }

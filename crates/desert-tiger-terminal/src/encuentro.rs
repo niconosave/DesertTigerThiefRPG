@@ -1362,6 +1362,7 @@ pub(crate) fn dibujar_con(
                 IndicacionVisible::Flecha { clase, ref ruta } => {
                     let color = match clase {
                         ClaseIndicacion::Ataque => Color::LightRed,
+                        ClaseIndicacion::Contracarga => Color::LightYellow,
                         ClaseIndicacion::Rescate => Color::LightGreen,
                         ClaseIndicacion::Linea => Color::LightCyan,
                     };

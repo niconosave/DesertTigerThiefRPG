@@ -725,10 +725,16 @@ impl Redactor<'_> {
             let clase = match papel {
                 Papel::Carga { .. } | Papel::Asalto { .. } => ClaseIndicacion::Ataque,
                 Papel::Portador(_) => ClaseIndicacion::Rescate,
-                Papel::Linea(_) => ClaseIndicacion::Linea,
+                Papel::Linea(_) | Papel::Arrime { .. } => ClaseIndicacion::Linea,
                 _ => continue,
             };
             let (clase, camino) = match intencion.get(id) {
+                Some(camino) if self.m.contracarga(*id) => {
+                    (ClaseIndicacion::Contracarga, camino.clone())
+                }
+                Some(camino) if matches!(papel, Papel::Arrime { .. }) => {
+                    (ClaseIndicacion::Linea, camino.clone())
+                }
                 Some(camino) => (ClaseIndicacion::Ataque, camino.clone()),
                 None => (clase, self.m.ruta_planeada(*id)),
             };
@@ -739,7 +745,7 @@ impl Redactor<'_> {
             if ruta.len() > 1 {
                 v.push(IndicacionVisible::Flecha { clase, ruta });
             }
-            if let Papel::Linea(q) = *papel {
+            if let Papel::Linea(q) | Papel::Arrime { casilla: q, .. } = *papel {
                 v.push(IndicacionVisible::Casilla {
                     clase: ClaseIndicacion::Linea,
                     en: coordenadas(q),

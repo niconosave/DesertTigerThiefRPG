@@ -606,10 +606,11 @@ impl Encuentro {
         })
     }
 
-    /// Camino que cada participante de una carga o persecución tiene en mente
-    /// hasta su casilla de ataque, para mostrar la intención. Quien ya
-    /// acomete muestra la ruta planificada del pulso; quien todavía forma la
-    /// línea, el camino que tomaría si acometiera ahora.
+    /// Camino que cada participante de una carga o persecución tiene en mente,
+    /// para mostrar la intención (diseño de la carga, 4.10 punto 7). En la
+    /// carrera, lo que le falta del camino guardado al lanzarse; en el
+    /// arrime, el camino hasta su casilla de la línea; si no, la ruta
+    /// planificada del pulso o el camino que tomaría si acometiera ahora.
     pub fn intencion_de_ataque(
         &self,
         b: &ComportamientoActivo,
@@ -640,7 +641,24 @@ impl Encuentro {
         actores
             .iter()
             .filter_map(|&f| {
+                if let Some(resto) = self.resto_del_camino(f) {
+                    return (!resto.is_empty()).then_some((f, resto));
+                }
                 let planeada = self.ruta_planeada(f);
+                if let Some(Papel::Arrime { casilla, .. }) = b.papeles.get(&f) {
+                    if !planeada.is_empty() {
+                        return Some((f, planeada));
+                    }
+                    let m = evaluador.movimiento(
+                        f,
+                        &[*casilla],
+                        0,
+                        &amenaza,
+                        &BTreeSet::new(),
+                        None,
+                    )?;
+                    return (!m.ruta.is_empty()).then_some((f, m.ruta));
+                }
                 if matches!(b.papeles.get(&f), Some(Papel::Carga { .. })) && !planeada.is_empty() {
                     return Some((f, planeada));
                 }
@@ -1799,8 +1817,17 @@ pub(in crate::encuentros) mod pruebas {
             "{:?}",
             b.papeles
         );
+        // En el arrime, cada uno que falta muestra su camino hasta su casilla.
         let intencion = e.intencion_de_ataque(b);
-        assert_eq!(intencion.len(), b.papeles.len(), "{intencion:?}");
+        let faltan = b
+            .papeles
+            .iter()
+            .filter(|(f, p)| {
+                matches!(p, Papel::Arrime { casilla, .. }
+                    if e.ficha(**f).is_some_and(|f| f.posicion != *casilla))
+            })
+            .count();
+        assert_eq!(intencion.len(), faltan, "{intencion:?}");
         // Mientras corren nadie golpea a quienes participan, y la carrera
         // termina a más tardar con el choque después del cuarto pulso.
         let mut azar = Semilla(7);
@@ -2034,6 +2061,19 @@ pub(in crate::encuentros) mod pruebas {
                 break;
             }
             assert_eq!(vigentes(&e), tomados, "pulso {}", e.pulso);
+            // Las flechas: cada bando de un color, y la contracarga en el
+            // suyo (4.10, punto 7).
+            if let Some(c) = e.direccion.carrera.as_ref().filter(|c| !c.choque) {
+                let colores: BTreeSet<(bool, bool)> = c
+                    .corren
+                    .iter()
+                    .filter_map(|f| e.ficha(*f))
+                    .map(|f| (f.aliado, e.contracarga(f.id)))
+                    .collect();
+                let bandos: BTreeSet<bool> = colores.iter().map(|(a, _)| *a).collect();
+                assert_eq!(colores.len(), bandos.len(), "{colores:?}");
+                assert!(colores.iter().filter(|(_, cc)| *cc).count() <= 1);
+            }
         }
         assert!(ultimo, "la carga no termina");
         let papeles = |aliado| {

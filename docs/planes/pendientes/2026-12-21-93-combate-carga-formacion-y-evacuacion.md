@@ -256,7 +256,16 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          éxitos, 22 capturas, 24 retiradas, sin bloqueos. Queda para revisar:
          en la prueba de silencio, los de los costados quedan a una casilla
          de la suya porque su camino cruza la casilla del líder.
-      7. [ ] Las flechas de la carga y la contracarga, en dos colores.
+      7. [x] Las flechas de la carga y la contracarga, en dos colores.
+         (2026-12-22) En la carrera, cada uno muestra lo que le falta de su
+         camino guardado: la carga en rojo y la contracarga en amarillo (la
+         carrera anota quiénes salieron a contestar). En el arrime, el camino
+         de cada uno hasta su casilla, en el color de la línea, y la casilla
+         marcada como en «Juntos»; el que ya llegó muestra solo la casilla.
+         Solo presentación: no cambia ninguna decisión, por eso no se corrió
+         el banco. Una prueba adaptada (la intención en el arrime es de los
+         que faltan) y una comprobación sumada a la de la carga en curso (cada
+         bando de un color, uno solo contracarga).
       8. [ ] Prueba jugable.
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
    1. [x] Contar los ataques de oportunidad en toda la ruta. (2026-12-21) Uno por

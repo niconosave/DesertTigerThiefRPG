@@ -105,6 +105,8 @@ pub struct RotuloVisible {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ClaseIndicacion {
     Ataque,
+    /// La carrera de quien contesta una carga.
+    Contracarga,
     Rescate,
     Linea,
 }
