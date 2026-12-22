@@ -1063,11 +1063,55 @@ persecución, la pelea), y el código está hecho para eso.
    - alguien del mismo bando que pelea en otro lado, lejos de la carrera;
    - un guardia que no se enteró, golpeado por uno que corre a su lado (3.4).
 
-   En los dos casos, el cambio de plan espera al final.
-4. **Sin rivales a la vista.** El plan conserva lo que tenía antes de mirar si
-   hay combate, así que no deja la carga.
+   **La regla del final de la carga tiene prioridad** (decidido por el usuario,
+   2026-12-22): hasta que la carga termina, cada uno sigue con lo que decidió.
+   El que carga sigue cargando, el que huye sigue huyendo y el que contracarga
+   sigue contracargando. Un quiebre solo cuenta al final.
+4. **Sin rivales a la vista.** Lo que se decide al lanzarse se hace (decidido
+   por el usuario, 2026-12-22): cada uno recorre el camino guardado, vea o no
+   al rival. Si el rival baja una escalera y sale de la vista, el que carga
+   sigue por su camino. El plan conserva lo que tenía antes de mirar si hay
+   combate.
 5. **La línea que termina antes.** Ningún comportamiento termina en medio
    (punto 5).
+
+#### El diseño del código
+
+1. **Una consulta, en `direccion/carrera.rs`:** `plan_en_la_carga(plan)`. Es
+   verdadera si hay carrera, alguno de los participantes del plan está en ella,
+   y no es el momento de contestar. El momento de contestar es el pulso del
+   lanzamiento (`pulsos == 0`) para un plan que no tiene a nadie corriendo.
+2. **`decidir_plan`** (`direccion/planes.rs`): si el plan está en la carga y
+   tiene un comportamiento vigente, devuelve ese comportamiento con sus papeles
+   y sin efectos. No llama a la decisión de su tipo.
+3. **`revisar_planes`** (`direccion/planes/cambios.rs`): saltea los planes en la
+   carga, al abrir y al cerrar el pulso. Las decisiones ofrecidas salen de ahí,
+   así que también esperan. La decisión de evacuar (`pulso.rs`) no se ofrece
+   mientras haya carrera.
+4. **`registrar_instancia_combate`** (`direccion/combate.rs`): si el plan del
+   comportamiento está en la carga, no calcula el desenlace. La etapa y el
+   combustible siguen como hoy.
+5. **El final, en `correr_un_pulso`:** termina si se cumple alguna de estas
+   tres condiciones:
+   - ningún participante tiene algo que hacer: ninguno de los que corren tiene
+     camino guardado por delante sin estar plantado, y ningún otro
+     participante se movió en el último pulso (quien huye se mueve, quien
+     aguanta en la línea no);
+   - el que corre perdió su camino y no avanzó;
+   - se llega a `CARRERA` pulsos.
+
+   Al terminar se marca el último pulso (`choque`), como hoy.
+6. **Borrar la carrera al cerrar el último pulso** (`pulso.rs`, en
+   `concluir_pulso`): después de `registrar_combate` y antes de
+   `revisar_planes`. `avanzar_carrera` ya no la borra al abrir.
+7. **Se borra** `corriendo` en los motivos de `decidir_combate`.
+8. **Quedan como están:** `seguir_juntos`, que sigue fija mientras el rival
+   corre, y `desenlace_del_choque`, que espera el último pulso.
+
+Las pruebas: una en la que, con carga y contracarga, ninguno de los dos cambia
+de comportamiento hasta el último pulso y los dos deciden al siguiente; y otra
+con un quiebre forzado en plena carrera, en la que el plan cambia recién al
+final.
 
 #### Qué pasa con cada pieza del código
 
