@@ -418,6 +418,27 @@ const CHISPA: [Color; 8] = [
     Color::Rgb(255, 255, 255),
 ];
 
+/// Las chispas calmas, la mayoría: gris, blanco, amarillo y naranja
+/// apagados.
+const CHISPA_CALMA: [Color; 4] = [
+    Color::Rgb(190, 190, 185),
+    Color::Rgb(250, 245, 230),
+    Color::Rgb(225, 195, 95),
+    Color::Rgb(215, 135, 60),
+];
+
+/// El color de la chispa `k` de `n`: solo 2 o 3, repartidas entre todas,
+/// llevan los colores llamativos; las demás, los calmos.
+fn color_de_chispa(k: usize, n: usize) -> Color {
+    let llamativas = if n >= 6 { 3 } else { 2.min(n) };
+    let es_llamativa = (0..llamativas).any(|j| j * n / llamativas == k);
+    if es_llamativa {
+        CHISPA[(3 * k) % CHISPA.len()]
+    } else {
+        CHISPA_CALMA[k % CHISPA_CALMA.len()]
+    }
+}
+
 /// Hacia dónde saltan las chispitas, en ocho rumbos.
 const RUMBOS_CHISPA: [(i16, i16); 8] = [
     (-1, -1),
@@ -1314,7 +1335,7 @@ pub(crate) fn dibujar_con(
             ClaseEfecto::Choque { ref fichas } if avance < 1.0 => {
                 let brillo = brillo_chispa(avance);
                 for (k, &(_, en)) in fichas.iter().enumerate() {
-                    let color = CHISPA[(3 * k) % CHISPA.len()];
+                    let color = color_de_chispa(k, fichas.len());
                     let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) else {
                         continue;
                     };
@@ -2145,7 +2166,19 @@ mod pruebas {
         ));
         // Terminada la animación, no queda nada de la paleta.
         let apagada = pantalla_con(&v, en(1.2));
-        assert!(!apagada.iter().flatten().any(|c| CHISPA.contains(&c.2)));
+        assert!(
+            !apagada
+                .iter()
+                .flatten()
+                .any(|c| CHISPA.contains(&c.2) || CHISPA_CALMA.contains(&c.2))
+        );
+        // Solo 2 o 3 llamativas; las demás, calmas.
+        let llamativas = |n| {
+            (0..n)
+                .filter(|k| CHISPA.contains(&color_de_chispa(*k, n)))
+                .count()
+        };
+        assert_eq!((llamativas(2), llamativas(5), llamativas(8)), (2, 2, 3));
     }
 
     #[test]
