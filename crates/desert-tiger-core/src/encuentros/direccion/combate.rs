@@ -2546,11 +2546,38 @@ pub(in crate::encuentros) mod pruebas {
         assert!(!hay(&e, |s| matches!(s, Suceso::Herida { .. })));
     }
     #[test]
+    fn golpe_perfil_con_dos_al_lado_el_acierto_justo_se_para() {
+        // B3 con dos compañeros al lado: d20 = 11, 11 + 2 contra 10 + 2,
+        // margen 1. Sin ellos lo empujaría; con dos, lo para.
+        let mut e = campamento(2, 3, 0);
+        ubicar(
+            &mut e,
+            &[
+                (0, 8, 8),
+                (1, 2, 14),
+                (2, 28, 14),
+                (3, 9, 8),
+                (4, 10, 7),
+                (5, 10, 9),
+            ],
+        );
+        e.direccion.alerta.extend([true, false]);
+        let (_, cedidos) = golpear(&mut e, false, 10);
+        assert!(cedidos.is_empty());
+        assert_eq!(e.fichas[indice(&e, 3)].golpes, 0);
+        assert!(hay(&e, |s| matches!(
+            s,
+            Suceso::Golpe { acierto: false, .. }
+        )));
+    }
+    #[test]
     fn golpe_perfil_acorralado_hiere() {
         let mut e = duelo();
-        // B3 en la esquina, rodeado por G0, G1 y el jefe.
+        // B3 en la esquina, rodeado por G0, G1 y el jefe, su compañero. Con
+        // d20 = 10 el margen es 1, igual a sus compañeros: lo empujaría, pero
+        // no tiene adónde ir.
         ubicar(&mut e, &[(3, 0, 0), (0, 1, 1), (1, 1, 0), (2, 0, 1)]);
-        let (_, cedidos) = golpear(&mut e, false, 8);
+        let (_, cedidos) = golpear(&mut e, false, 9);
         assert!(cedidos.is_empty());
         assert_eq!(e.fichas[indice(&e, 3)].golpes, 1);
         assert!(hay(&e, |s| matches!(

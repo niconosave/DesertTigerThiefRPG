@@ -162,7 +162,12 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       10 %.
    6. [ ] **La carga calculada una vez** (diseño de la carga, 4.10). Propuesta,
       sin código hasta el visto bueno.
-      1. [ ] El empuje: los compañeros de al lado lo bajan a 20 % y 15 %.
+      1. [x] El empuje: los compañeros de al lado lo bajan a 20 % y 15 %.
+         (2026-12-22) Un acierto justo que no llega a los compañeros del
+         atacado se para y cuenta como fallado. En las 96 partidas, los
+         empujes bajan de 292 a 249 (por herida, de 0,62 a 0,54). Banco: 35
+         éxitos, 37 capturas, 23 retiradas y 2 bloqueos (antes 38 / 35 / 18
+         / 2). Sin costo de cálculo: es una comparación más por golpe.
       2. [ ] Cambiar de lugar con un civil, para todos.
       3. [ ] La simulación de la carga (blanco, líder, caminos y formación) y
          su cuenta. La usan la decisión de la 4.9 y el que recibe, también

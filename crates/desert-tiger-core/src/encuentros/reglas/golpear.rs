@@ -79,7 +79,12 @@ impl Encuentro {
             let defensa = if desprevenido { 0 } else { antes[j].defensa };
             let companeros = self.bono_por_companeros(antes, j, i);
             let margen = dado + antes[i].ataque - penalidad - (10 + defensa + companeros);
-            let acierto = antes[j].golpes == 2 || dado == 20 || (dado != 1 && margen >= 0);
+            // Un acierto justo que no llega a los compañeros de al lado del
+            // atacado no lo empuja: lo para, y cuenta como fallado (diseño de
+            // la carga, 4.10). Las reacciones no cambian.
+            let parado = !reaccion && (0..5).contains(&margen) && margen < companeros;
+            let acierto =
+                antes[j].golpes == 2 || dado == 20 || (dado != 1 && margen >= 0 && !parado);
             self.sucesos.push(Suceso::Golpe {
                 atacante: antes[i].id,
                 blanco: antes[j].id,
