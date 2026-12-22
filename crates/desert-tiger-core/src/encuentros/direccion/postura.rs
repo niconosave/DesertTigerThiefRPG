@@ -152,7 +152,7 @@ pub(in crate::encuentros) struct Evaluador {
     /// Actores propios: identidad, peso y si pueden moverse.
     miembros: Vec<(IdFicha, u32, bool)>,
     /// Casillas con gente en pie que no pelea (la calle, sirvientes): no
-    /// se las puede pisar ni sirven para atacar desde ahí; se las rodea.
+    /// sirven para atacar desde ahí, y cruzarlas cuesta un paso más.
     estorbos: BTreeSet<usize>,
     actuales: BTreeMap<IdFicha, Posicion>,
     /// Los de los dos bandos que pelean, con lo que cuenta en un golpe.
@@ -353,7 +353,7 @@ impl Evaluador {
                 continue;
             }
             for &(b, n) in &self.base.pasos[a] {
-                let tb = t.saturating_add(n);
+                let tb = t.saturating_add(n + self.civil(b));
                 if tb > limite || tiempos[b] <= tb || bloqueadas.contains(&b) {
                     continue;
                 }
@@ -730,8 +730,8 @@ impl Evaluador {
                 continue;
             }
             for &(b, n) in &self.base.pasos[a] {
-                let tiempo = nodos[a].tiempo.saturating_add(n);
-                if rivales.contains(&b) || self.estorbos.contains(&b) {
+                let tiempo = nodos[a].tiempo.saturating_add(n + self.civil(b));
+                if rivales.contains(&b) {
                     continue;
                 }
                 let salida = if a == origen {
@@ -740,7 +740,7 @@ impl Evaluador {
                     0
                 };
                 let costo_b = costo
-                    + u32::from(n)
+                    + u32::from(n + self.civil(b))
                     + salida
                     + if amenaza[b] <= tiempo { riesgo } else { 0 }
                     + if aliados.contains(&b) {
@@ -851,25 +851,16 @@ impl Evaluador {
         l
     }
 
-    /// Las casillas que los nuestros no pueden cruzar: las de los rivales y
-    /// las de la gente que no es de los nuestros (un vendedor en un pasillo
-    /// cierra el paso). Los nuestros se corren entre ellos.
+    /// Las casillas que los nuestros no pueden cruzar: las de los rivales. A
+    /// un civil se lo cruza cambiándose de lugar, con un paso más
+    /// (`civil`); los nuestros se corren entre ellos.
     pub(super) fn ajenos(&self) -> BTreeSet<usize> {
-        let nuestros: BTreeSet<usize> = self
-            .actuales
-            .keys()
-            .filter_map(|id| self.origen(*id))
-            .collect();
-        self.fuentes
-            .iter()
-            .map(|(_, s)| *s)
-            .chain(
-                self.estorbos
-                    .iter()
-                    .copied()
-                    .filter(|c| !nuestros.contains(c)),
-            )
-            .collect()
+        self.fuentes.iter().map(|(_, s)| *s).collect()
+    }
+    /// El paso de más que cuesta cruzar la casilla `c` si hay un civil
+    /// (diseño de la carga, 4.10): se cambian de lugar.
+    pub(super) fn civil(&self, c: usize) -> u8 {
+        u8::from(self.estorbos.contains(&c))
     }
 
     fn calcular_llegadas(&self, ficha: IdFicha) -> BTreeMap<Posicion, u8> {

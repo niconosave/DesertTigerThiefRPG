@@ -15,8 +15,8 @@ pub(crate) type MapaRutas = BTreeMap<Posicion, (u32, Posicion)>;
 pub(crate) struct ClaveRutas {
     grafo: std::sync::Arc<mundo::grafo::GrafoPasos>,
     desde: (Posicion, bool),
-    /// Fichas en pie: identidad, posición y bando.
-    fichas: Vec<(IdFicha, Posicion, bool)>,
+    /// Fichas en pie: identidad, posición, bando y si es un civil.
+    fichas: Vec<(IdFicha, Posicion, bool, bool)>,
     /// Las sigilosas dependen de la previsión de los guardias, que se hace
     /// una vez por pulso: valen solo en el pulso en que se buscaron.
     sigilo: Option<u64>,
@@ -32,7 +32,7 @@ impl ClaveRutas {
                 .fichas()
                 .iter()
                 .filter(|f| f.puede_actuar())
-                .map(|f| (f.id, f.posicion, f.aliado))
+                .map(|f| (f.id, f.posicion, f.aliado, f.presente))
                 .collect(),
             sigilo,
         }
@@ -572,13 +572,16 @@ impl Encuentro {
         let origen = ficha.posicion;
         let dims = Terreno::dimensiones(vista);
         // No se pasa por donde hay un rival en pie, ni por donde hay un
-        // aliado trabado con un enemigo.
+        // aliado trabado con un enemigo. Por un civil sí: se cambian de
+        // lugar, y cuesta un paso más (diseño de la carga, 4.10).
         let fichas = vista.fichas();
+        let civiles = civiles_para(fichas, ficha.id);
         let bloqueadas: BTreeSet<Posicion> = fichas
             .iter()
             .filter(|f| {
                 f.id != ficha.id
                     && f.puede_actuar()
+                    && !f.presente
                     && (f.aliado != ficha.aliado
                         || fichas.iter().any(|enemigo| {
                             enemigo.puede_actuar()
@@ -617,7 +620,7 @@ impl Encuentro {
                 let Some(mas) = extra(b) else {
                     continue;
                 };
-                let nuevo = coste + u32::from(n) + mas;
+                let nuevo = coste + u32::from(n) + mas + u32::from(civiles.contains(&b));
                 if costo[ib] <= nuevo {
                     continue;
                 }
@@ -654,4 +657,14 @@ impl Terreno for Encuentro {
             .iter()
             .map(|&(i, k)| (&self.contexto.conexiones[usize::from(i)], usize::from(k)))
     }
+}
+
+/// Las casillas de los civiles en pie, salvo `propia`: se los puede cruzar
+/// cambiándose de lugar con ellos (diseño de la carga, 4.10).
+pub(super) fn civiles_para(fichas: &[Ficha], propia: IdFicha) -> BTreeSet<Posicion> {
+    fichas
+        .iter()
+        .filter(|f| f.id != propia && f.puede_actuar() && f.presente)
+        .map(|f| f.posicion)
+        .collect()
 }

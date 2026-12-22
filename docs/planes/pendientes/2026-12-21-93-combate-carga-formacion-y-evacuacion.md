@@ -168,7 +168,15 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          empujes bajan de 292 a 249 (por herida, de 0,62 a 0,54). Banco: 35
          éxitos, 37 capturas, 23 retiradas y 2 bloqueos (antes 38 / 35 / 18
          / 2). Sin costo de cálculo: es una comparación más por golpe.
-      2. [ ] Cambiar de lugar con un civil, para todos.
+      2. [x] Cambiar de lugar con un civil, para todos. (2026-12-22) Civil es
+         quien no pelea: también los guardias de la ciudad y los soldados que
+         no se enteraron. En los caminos cuesta un paso más (en los
+         escondidos, como ser visto); al entrar a su casilla, el civil pasa a
+         la que se deja y ve al que entró. En las 96 partidas hay 22 cambios,
+         casi todos de exploradores en «Asaltar», y los civiles dan la primera
+         alarma en 39 partidas (antes, 28). Banco: 45 éxitos, 35 capturas, 19
+         retiradas, 1 derrota y ningún bloqueo (antes 35 / 37 / 23 / 0 / 2).
+         Rendimiento igual en los 5 escenarios de `medicion_pulsos`.
       3. [ ] La simulación de la carga (blanco, líder, caminos y formación) y
          su cuenta. La usan la decisión de la 4.9 y el que recibe, también
          para elegir dónde formar.

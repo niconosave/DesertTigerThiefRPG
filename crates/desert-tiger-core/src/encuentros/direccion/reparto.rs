@@ -681,8 +681,11 @@ impl Encuentro {
                 r.reservadas.insert(q);
                 q
             }
+            // Un civil quieto no tapa: se lo cruza cambiándose de lugar.
             _ => {
-                r.quietos.insert(f.posicion);
+                if !f.presente {
+                    r.quietos.insert(f.posicion);
+                }
                 f.posicion
             }
         };
@@ -746,13 +749,14 @@ impl Encuentro {
                 None => return (Some(m), Intento::Esperar, EstadoEncargo::EnEspera),
             }
         }
-        // Ocupada por quien se queda (quien ya reservó su paso, se va).
+        // Ocupada por quien se queda (quien ya reservó su paso, se va). Con
+        // un civil se cambian de lugar (diseño de la carga, 4.10).
         let ocupada = |q: Posicion| {
             !r.se_va(q)
                 && self
                     .fichas
                     .iter()
-                    .any(|o| o.id != f.id && o.puede_actuar() && o.posicion == q)
+                    .any(|o| o.id != f.id && o.puede_actuar() && !o.presente && o.posicion == q)
         };
         let intento = match m.siguiente() {
             Some(q) if !ocupada(q) => Intento::Mover(q),

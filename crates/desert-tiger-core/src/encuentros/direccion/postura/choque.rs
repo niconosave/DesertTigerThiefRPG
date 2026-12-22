@@ -572,12 +572,8 @@ impl Busqueda<'_> {
                     continue;
                 }
                 for &(b, n) in &base.pasos[a] {
-                    let t = self.tiempos[a].saturating_add(n);
-                    if t > PASOS_DE_RESPUESTA
-                        || self.tiempos[b] <= t
-                        || ocupadas.contains(&b)
-                        || self.ev.estorbos.contains(&b)
-                    {
+                    let t = self.tiempos[a].saturating_add(n + self.ev.civil(b));
+                    if t > PASOS_DE_RESPUESTA || self.tiempos[b] <= t || ocupadas.contains(&b) {
                         continue;
                     }
                     self.tiempos[b] = t;

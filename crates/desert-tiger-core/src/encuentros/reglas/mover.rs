@@ -70,6 +70,23 @@ impl Encuentro {
                 });
             }
         }
+        // El civil pasa a la casilla que dejó quien entra a la suya, y lo ve.
+        for (j, i) in cambios_con_civiles(&permitidos, &destinos, &self.fichas) {
+            let desde = self.fichas[j].posicion;
+            let hasta = self.fichas[i].posicion;
+            self.fichas[j].posicion = hasta;
+            self.sucesos.push(Suceso::Paso {
+                ficha: self.fichas[j].id,
+                desde,
+                hasta,
+            });
+            if self.fichas[i].aliado != self.fichas[j].aliado {
+                self.sucesos.push(Suceso::Choque {
+                    guardia: self.fichas[j].id,
+                    intruso: self.fichas[i].id,
+                });
+            }
+        }
         for i in permitidos {
             let p = destinos[&i];
             let desde = self.fichas[i].posicion;
@@ -157,7 +174,7 @@ pub(in super::super) fn movimientos_permitidos(
             .enumerate()
             .find_map(|(j, f)| (j != i && f.puede_actuar() && f.posicion == *p).then_some(j))
         {
-            disponible(j, origen, d, f, visitados)
+            cambio_con_civil(i, j, d, f) || disponible(j, origen, d, f, visitados)
         } else {
             true
         }
@@ -166,6 +183,36 @@ pub(in super::super) fn movimientos_permitidos(
         .keys()
         .copied()
         .filter(|&i| disponible(i, i, destinos, fichas, &mut BTreeSet::new()))
+        .collect()
+}
+
+/// Si `i` puede entrar a la casilla del civil `j` cambiándose de lugar con
+/// él (diseño de la carga, 4.10): el civil no se mueve este pulso y nadie más
+/// va a la casilla que `i` deja, adonde pasa el civil.
+fn cambio_con_civil(i: usize, j: usize, d: &BTreeMap<usize, Posicion>, f: &[Ficha]) -> bool {
+    f[j].presente
+        && !f[i].presente
+        && f[j].transportado_por.is_none()
+        && !d.contains_key(&j)
+        && d.iter().all(|(k, q)| *k == i || *q != f[i].posicion)
+}
+
+/// Los civiles que pasan a la casilla que deja quien entra a la suya, con
+/// quién se cambian.
+pub(in super::super) fn cambios_con_civiles(
+    permitidos: &[usize],
+    d: &BTreeMap<usize, Posicion>,
+    f: &[Ficha],
+) -> Vec<(usize, usize)> {
+    permitidos
+        .iter()
+        .filter_map(|&i| {
+            let p = d.get(&i)?;
+            let j = f
+                .iter()
+                .position(|o| o.puede_actuar() && o.posicion == *p && o.presente)?;
+            cambio_con_civil(i, j, d, f).then_some((j, i))
+        })
         .collect()
 }
 

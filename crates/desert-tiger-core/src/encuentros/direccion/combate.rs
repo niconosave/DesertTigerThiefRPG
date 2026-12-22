@@ -2546,6 +2546,37 @@ pub(in crate::encuentros) mod pruebas {
         assert!(!hay(&e, |s| matches!(s, Suceso::Herida { .. })));
     }
     #[test]
+    fn quien_entra_a_la_casilla_de_un_civil_se_cambia_con_el_y_el_civil_lo_ve() {
+        let mut e = campamento(2, 3, 0);
+        ubicar(
+            &mut e,
+            &[
+                (0, 8, 8),
+                (1, 2, 14),
+                (2, 28, 14),
+                (3, 28, 2),
+                (4, 9, 8),
+                (5, 28, 4),
+            ],
+        );
+        let civil = indice(&e, 4);
+        e.fichas[civil].presente = true;
+        let antes = e.fichas.clone();
+        let mut intentos = vec![Intento::Esperar; antes.len()];
+        intentos[indice(&e, 0)] = Intento::Mover(p(9, 8));
+        e.sucesos.clear();
+        e.fase_movimiento(&antes, &intentos, &Default::default());
+        assert_eq!(e.fichas[indice(&e, 0)].posicion, p(9, 8));
+        assert_eq!(e.fichas[civil].posicion, p(8, 8));
+        assert!(hay(&e, |s| matches!(
+            s,
+            Suceso::Choque {
+                guardia: IdFicha(4),
+                intruso: IdFicha(0),
+            }
+        )));
+    }
+    #[test]
     fn golpe_perfil_con_dos_al_lado_el_acierto_justo_se_para() {
         // B3 con dos compañeros al lado: d20 = 11, 11 + 2 contra 10 + 2,
         // margen 1. Sin ellos lo empujaría; con dos, lo para.

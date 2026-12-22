@@ -1156,13 +1156,15 @@ impl Encuentro {
             vigilada[(capas - 1) * celdas + indice(*q)] = true;
         }
         // Como en las rutas físicas: no se pasa por un rival ni por un
-        // compañero trabado en combate.
+        // compañero trabado en combate. Cruzar a un civil es dejarse ver.
+        let civiles = super::espacio::civiles_para(vista.fichas(), ficha.id);
         let bloqueadas: BTreeSet<Posicion> = vista
             .fichas()
             .iter()
             .filter(|f| {
                 f.id != ficha.id
                     && f.puede_actuar()
+                    && !f.presente
                     && (f.aliado != ficha.aliado
                         || vista.fichas().iter().any(|enemigo| {
                             enemigo.puede_actuar()
@@ -1223,7 +1225,8 @@ impl Encuentro {
                 let t2 = capa(t, pulsos);
                 // Abriendo, se queda en `a` el primer pulso: también cuenta si
                 // lo ven ahí.
-                let visto = vigilada[usize::from(t2) * celdas + indice(b)]
+                let visto = civiles.contains(&b)
+                    || vigilada[usize::from(t2) * celdas + indice(b)]
                     || (pulsos > 1 && vigilada[usize::from(capa(t, 1)) * celdas + indice(a)]);
                 // Sin paso oculto no se expone: espera escondido donde está
                 // (y vencido el plazo, el jugador decide).
