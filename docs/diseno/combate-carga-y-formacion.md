@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Diseño aceptado por el usuario (2026-12-21). Hechas las etapas 1, 2 y 4, la carrera y la 4.9. La 4.10 es una propuesta, sin código (2026-12-22) |
+| Estado | Diseño aceptado por el usuario (2026-12-21). Hechas las etapas 1, 2 y 4, la carrera y la 4.9. La 4.10 está en código hasta su paso 3.6.4; la 4.11 es una propuesta, sin código (2026-12-22) |
 | Plan | [PLAN-2026-093](../planes/pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md), etapas 1 a 4 |
 | Modifica | [Comportamientos, peligro y temple](./combate-comportamientos-peligro-y-temple.md): «Al caído», «Apoyo mutuo» y «Carga pareja» |
 
@@ -766,6 +766,10 @@ Es un paso aparte, después de la carrera.
 
 Todo en `crates/desert-tiger-core/src/encuentros/`, salvo la presentación.
 
+> **Faltaron piezas** (visto en el 3.6.4): las que deciden afuera de la maniobra,
+> los motivos para revisar, la regla de cambio, los cambios de plan y el orden
+> del pulso. Ver la 4.11.
+
 **Golpes**
 
 | Pieza | Dónde | Hoy | Qué pasa |
@@ -907,6 +911,163 @@ En las 96 partidas automáticas, el banco y el rendimiento, como en cada etapa.
 
 Para después: mantener la formación como recurso de cualquier plan, también en
 la pelea. El arrime es su primer uso.
+
+### 4.11 La carga en curso: los dos bandos hasta el final (propuesta, 2026-12-22)
+
+#### Lo que se vio
+
+En el 3.6.4 el grupo se lanzó, la banda contracargó y, en ese mismo pulso, el
+grupo volvió a decidir y se quedó formando. La banda corrió su camino fijo hacia
+un lugar vacío. Antes no se notaba porque cada pulso se recalculaba la carrera y
+la banda lo perseguía igual.
+
+En el banco aparece otro caso del mismo problema: el grupo pasa a «Retirada»
+mientras corre una carga de la banda. Los suyos siguen dentro de la carrera, no
+pueden golpear ni ser golpeados y quedan plantados junto al rival. El pulso los
+cuenta como sin dirección.
+
+#### Por qué pasó
+
+La decisión está en cuatro niveles:
+
+1. **El plan** de cada bando: hay uno activo, y cambia en `revisar_planes`, al
+   abrir y al cerrar el pulso. Ahí funciona la máquina de estados, porque ningún
+   otro plan se metió.
+2. **El repertorio de combate** (`decidir_combate`), dentro del plan: elige
+   entre cinco maniobras cuando hay un motivo para revisar.
+3. **La maniobra**, con sus etapas y los papeles de cada uno.
+4. **Las reglas,** que valen para todos: golpes, movimiento y la carrera.
+
+Las etapas de la carga (ubicarse, correr y chocar, 7.5) existen en el código,
+pero solo para la pantalla (`etapa_carga`). Ningún lugar que decide las
+consulta:
+
+- **La regla de cambio del repertorio:** mientras la maniobra no tocó al rival
+  (etapa «Tensión»), cualquier otra puede reemplazarla. Una carga corriendo está
+  en Tensión.
+- **Los motivos para revisar:** «el rival empezó otro comportamiento» no sabía
+  de la carrera; solo lo sabía «el rival se lanza». La contracarga de la banda
+  contó como comportamiento nuevo para el grupo, que ya corría.
+- **Los cambios de plan:** quiebre, objetivo en mano, rival disperso, «Resistir»
+  a «Asaltar», «Defender» a «Huir», y lo que elige el jugador. Pueden llegar en
+  plena carrera: el plan se suspende, pero la carrera sigue reteniendo a los
+  suyos.
+- **Sin rivales a la vista** el plan deja el combate y toma su parte genérica:
+  la carga se abandona a mitad de carrera.
+- **Los desenlaces:** la carga ya espera al choque (`desenlace_del_choque`),
+  pero la línea del que la recibe puede terminar antes, y entonces ese bando
+  vuelve a decidir.
+
+#### Por qué la carrera está afuera de los planes, y se queda ahí
+
+Se buscó si había una razón. Hay tres:
+
+1. **Es de los dos bandos a la vez:** una sola carrera, con el mismo reloj (4.7).
+   Ningún plan es dueño de los dos bandos.
+2. **Es una regla** (7.2): los golpes y el movimiento la consultan para todos,
+   también para los rivales al alcance que no corren.
+3. **Los lanzamientos van al abrir el pulso.** Los planes deciden en orden,
+   primero el grupo y después la banda. Si cada plan se lanzara al decidir, el
+   grupo, que ya decidió, contestaría un pulso tarde al lanzamiento de la banda.
+   Lanzando al abrir el pulso, los dos bandos contestan en el mismo pulso (4.4).
+
+Llevar la carrera adentro del plan traería de vuelta el punto 3. Se queda como
+está. Lo que falta es que los niveles que deciden la tengan en cuenta.
+
+#### Resolver toda la carga en un pulso (descartada)
+
+Se pensó resolver la carga entera en un pulso y mostrarla en la pantalla como si
+durara varios. Se descarta. Choca con lo que el juego hace pulso a pulso:
+
+- el resto del mapa sigue moviéndose;
+- la percepción: las alarmas, los civiles que ven pasar;
+- los enemigos que se suman al tocar a alguien que corre;
+- las decisiones que se le ofrecen al jugador.
+
+Además, la simulación es una estimación: la carrera real mira cada pulso si una
+casilla está tapada. Las maniobras ya duran varios pulsos (la línea, la
+persecución, la pelea), y el código está hecho para eso.
+
+#### La propuesta
+
+1. **La carga en curso es un estado de los dos bandos a la vez.** Empieza cuando
+   alguien se lanza y termina después del choque. Ese estado ya existe: es la
+   carrera. Un plan está «en la carga» si alguno de los suyos participa de ella,
+   porque corre o porque es un rival al alcance.
+
+   No se guarda una etapa aparte en la maniobra: habría que mantenerla igual a
+   la carrera, y dos fuentes de lo mismo terminan diciendo cosas distintas. Se
+   lee siempre de la carrera, con una sola consulta junto a `etapa_carga`.
+2. **El que recibe contesta una sola vez,** en el pulso en que lo alcanzan, como
+   hoy (4.4): contracarga, línea o huida si ya estaba quebrado. Es el motivo «el
+   rival se lanza», que queda.
+3. **Mientras dura, ningún plan de los dos bandos vuelve a decidir:** conserva su
+   comportamiento y sus papeles. Va en un solo lugar, donde cada plan decide en
+   el pulso (`decidir_plan`), para todos los tipos de plan. Así queda cubierto
+   también el caso sin rivales a la vista. Las maniobras siguen solas: los
+   caminos guardados, la línea fija.
+4. **Tampoco cambian los planes:** los cambios de plan y las decisiones que se le
+   ofrecen al jugador esperan a que termine la carga. Son como mucho 6 pulsos y
+   el choque, y coincide con la 4.6: la carrera pasa rápido y sin pausas.
+5. **Ningún comportamiento de los dos bandos termina en medio:** como la carga,
+   la línea del que recibe espera al choque para su desenlace.
+6. **Los dos se liberan juntos:** en el pulso siguiente al choque la carrera ya
+   no existe, y cada plan vuelve a decidir como siempre.
+7. **Se borra** la corrección del 3.6.4 en los motivos para revisar
+   (`corriendo`): la reemplaza el punto 3.
+
+#### Qué pasa con cada pieza del código
+
+En el orden del pulso. Todo en `crates/desert-tiger-core/src/encuentros/`, salvo
+la presentación.
+
+| Pieza | Dónde | Hoy, durante una carga | Qué pasa |
+|---|---|---|---|
+| `revisar_planes`, al abrir el pulso | `direccion/planes/cambios.rs` | Cambia el plan aunque su bando esté en la carga. | Cambia: espera (punto 4). |
+| `avanzar_carrera`: el reloj, el choque y los lanzamientos | `direccion/carrera.rs` | Antes de que decidan los planes. | Queda (las tres razones de arriba). |
+| `decidir_plan`, para cada plan | `direccion/planes.rs` | Cada plan decide en cada pulso. | Cambia: en la carga conserva lo que tenía (punto 3). Es el único lugar nuevo. |
+| `decidir_asaltar` y `decidir_defender`, con `hay_combate` | `direccion/planes/asaltar.rs`, `defender.rs` | Sin rivales a la vista, pasa a la parte genérica. | Queda; en la carga ya no se llega. |
+| Los motivos para revisar (`momento`) | `direccion/combate.rs` | Siete motivos; dos saben de la carrera: «el rival se lanza» y `corriendo`. | Cambia: `corriendo` se borra; «el rival se lanza» queda como el momento de contestar (punto 2). |
+| La regla de cambio (`cambia`) | `direccion/combate.rs` | En Tensión cualquier maniobra reemplaza a la vigente. | Queda; en la carga no se llega. |
+| El repertorio y sus urgencias | `direccion/maniobras/mod.rs` | — | Queda. |
+| `conviene_cargar` y la contracarga | `direccion/maniobras/cargar.rs`, `juntos.rs` | — | Queda. |
+| `seguir_juntos` | `direccion/maniobras/juntos.rs` | No gira si el rival corre (3.6.4). | Queda; usa la misma consulta. |
+| `seguir_carga` después de los planes: sumarse como contracarga | `direccion/carrera.rs` | — | Queda. |
+| `seguir_camino` y los papeles de la carga en el reparto | `direccion/reparto.rs` | — | Queda. |
+| Golpes y movimiento en la carrera (`en_carrera`, `plantado`), el impulso | `reglas/` | — | Queda. |
+| `registrar_combate`: etapa, combustible y desenlace | `direccion/combate.rs` | La carga espera al choque; la línea del que recibe puede terminar antes. | Cambia: en la carga ningún comportamiento termina (punto 5). |
+| `desenlace_del_choque` | `direccion/combate.rs` | Mira la carrera por su cuenta. | Queda; usa la misma consulta. |
+| El temple y el quiebre | `direccion/temple.rs` | — | Queda; el cambio de plan que provoca espera (punto 4). |
+| `revisar_planes`, al cerrar el pulso: decisiones del jugador | `direccion/planes/cambios.rs` | Puede pausar en plena carrera. | Cambia: espera (punto 4). |
+| La decisión de evacuar | `pulso.rs`, `resultado.rs` | Puede ofrecerse en plena carrera. | Cambia: espera (punto 4). |
+| `sin_progreso` y `estancado` | `pulso.rs` | Retirada con los suyos plantados: estancado. | Queda; el caso desaparece con el punto 4. |
+| `etapa_carga` | `direccion/combate.rs` | Solo para la pantalla. | Queda; a su lado va la consulta del punto 1. |
+| Las flechas (`intencion_de_ataque`) y el destino registrado | `direccion/combate.rs`, `comportamientos.rs` | Quien sigue su camino guardado no tiene movimiento del reparto: la flecha muestra un camino imaginado. | Cambia en el 3.6.7 (flechas): se muestran los caminos guardados. |
+| La pantalla: «se ubican», «corren», «¡Carga!» | app, `sesion/encuadre.rs`, `registro_combate.rs` | — | Queda. |
+
+#### Qué no cambia
+
+- El arrime: antes de lanzarse, el plan todavía puede cambiar de idea.
+- Las maniobras de los que pelean en otro lado: siguen con su papel, y las
+  reglas les aplican como hasta ahora.
+- Las reglas de la carrera (4.3) y el choque (4.5).
+
+#### Cómo se comprueba
+
+| Qué | Cómo |
+|---|---|
+| Nadie vuelve a decidir en la carga | Una prueba con una carga y su contracarga: ninguno de los dos cambia de comportamiento hasta el choque, y los dos deciden en el pulso siguiente. |
+| Los cambios de plan esperan | Una prueba con un quiebre en plena carrera: el plan cambia después del choque. |
+| Las trabas | Banco y partidas: sin «Retirada» con los suyos plantados en una carrera. |
+| Rendimiento | `medicion_pulsos`: no decidir durante la carga debería costar menos. |
+
+#### Riesgos
+
+- **Un bando quebrado sigue hasta el choque,** hasta 7 pulsos más. En la carrera
+  nadie golpea a quienes participan, así que el quiebre solo puede venir de una
+  pelea en otro lado.
+- **Los de ese bando que pelean en otro lado** no empiezan nada nuevo durante
+  la carga: siguen con su papel.
 
 ## 5. El lugar desde donde cargar en silencio
 

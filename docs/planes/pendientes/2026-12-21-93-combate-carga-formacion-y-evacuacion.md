@@ -216,10 +216,16 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          revisar. Rendimiento igual al del 3.6.3 en los 5 escenarios de
          `medicion_pulsos` (dos vueltas alternadas; las medias difieren en
          menos de lo que varían entre vueltas).
-      5. [ ] Un solo arrime, escondido o a la vista, con el criterio de «en
+      5. [ ] La carga en curso (diseño de la carga, 4.11). Propuesta, sin
+         código hasta el visto bueno. Desde que alguien se lanza hasta el
+         choque, ningún plan de los dos bandos vuelve a decidir ni cambia, y
+         ningún comportamiento termina; el que recibe contesta una sola vez.
+         Los dos se liberan juntos el pulso siguiente al choque. Se borra la
+         corrección del 3.6.4 en los motivos para revisar.
+      6. [ ] Un solo arrime, escondido o a la vista, con el criterio de «en
          posición». Se borran «Ubicarse» y el lugar para cargar.
-      6. [ ] Las flechas de la carga y la contracarga, en dos colores.
-      7. [ ] Prueba jugable.
+      7. [ ] Las flechas de la carga y la contracarga, en dos colores.
+      8. [ ] Prueba jugable.
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
    1. [x] Contar los ataques de oportunidad en toda la ruta. (2026-12-21) Uno por
       cada enemigo que pelea pegado a cada casilla que se deja, también la de
