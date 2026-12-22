@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-093 |
-| Estado | Diseño aceptado (2026-12-21). Código autorizado; etapas 1 y 2 hechas |
+| Estado | Diseño aceptado (2026-12-21). Código autorizado; etapas 1, 2 y 4 hechas, la 3 en prueba. La 3.6 (diseño 4.10) es una propuesta, sin código |
 | Creado | 2026-12-21 |
-| Actualizado | 2026-12-21 |
+| Actualizado | 2026-12-22 |
 
 ## Resultado buscado
 
@@ -150,6 +150,29 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
         falta pelear y por el daño de la línea final, y compara con resistir en
         un paso angosto; usa la cuenta de rutas de la etapa 4, así que iría
         después de ella.
+      - Segunda prueba (2026-12-21, 10 partidas, después de la 3.5): la línea
+        se rompe al ubicarse, se arriman de más, todo se recalcula durante la
+        carrera y hay tantos empujes como heridas. Ver la 3.6.
+   5. [x] Decidir si cargar (diseño de la carga, 4.9). (2026-12-21) Si hace
+      falta pelear, la línea final sin camino, el paso angosto y `ARROJO`. La
+      carrera pasa a 6 pasos y las llegadas no cruzan a quien no es de los
+      nuestros. En las 96 partidas: 98 cargas y 23 contracargas; se lanzan a 5
+      o más el 39 % (antes, 27 %). Banco: 38 éxitos, 35 capturas, 18
+      retiradas y 2 bloqueos (los de la referencia). Rendimiento dentro del
+      10 %.
+   6. [ ] **La carga calculada una vez** (diseño de la carga, 4.10). Propuesta,
+      sin código hasta el visto bueno.
+      1. [ ] El empuje: los compañeros de al lado lo bajan a 20 % y 15 %.
+      2. [ ] Cambiar de lugar con un civil, para todos.
+      3. [ ] La simulación de la carga (blanco, líder, caminos y formación) y
+         su cuenta. La usan la decisión de la 4.9 y el que recibe, también
+         para elegir dónde formar.
+      4. [ ] La carrera recorre los caminos guardados al lanzarse; la línea del
+         que recibe queda fija.
+      5. [ ] Un solo arrime, escondido o a la vista, con el criterio de «en
+         posición». Se borran «Ubicarse» y el lugar para cargar.
+      6. [ ] Las flechas de la carga y la contracarga, en dos colores.
+      7. [ ] Prueba jugable.
 4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
    1. [x] Contar los ataques de oportunidad en toda la ruta. (2026-12-21) Uno por
       cada enemigo que pelea pegado a cada casilla que se deja, también la de
@@ -216,7 +239,8 @@ En las mismas 84 partidas (7 casos, 12 semillas, 200 pulsos):
   alternando corridas: entre dos iguales hay hasta un 7 % de diferencia.
 - **Pruebas:** ninguna falla nueva (hoy: núcleo 3, app 1, terminal 39). Se agregan solo las críticas: el bono, que
   nadie pegue en la carrera, que siempre termine, quién va al objetivo (la tabla
-  de 7.4) y la copa.
+  de 7.4) y la copa. En la 3.6: el empuje con compañeros, el cambio con un
+  civil y los caminos fijos de la carrera.
 - Regrabar la referencia del banco necesita el visto bueno del usuario.
 
 ## Riesgos y decisiones operativas

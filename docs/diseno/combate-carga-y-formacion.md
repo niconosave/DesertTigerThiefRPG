@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Diseño aceptado por el usuario (2026-12-21). Etapa 1 hecha (sección 7.2). La 4.9 es una propuesta, sin código |
+| Estado | Diseño aceptado por el usuario (2026-12-21). Hechas las etapas 1, 2 y 4, la carrera y la 4.9. La 4.10 es una propuesta, sin código (2026-12-22) |
 | Plan | [PLAN-2026-093](../planes/pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md), etapas 1 a 4 |
 | Modifica | [Comportamientos, peligro y temple](./combate-comportamientos-peligro-y-temple.md): «Al caído», «Apoyo mutuo» y «Carga pareja» |
 
@@ -60,6 +60,9 @@ En una pelea pareja queda así:
 | Ninguno | 55 % | 30 % |
 | Uno | 50 % | 25 % |
 | Dos o más | 45 % | 20 % |
+
+> **4.10, punto 1 (propuesta):** los compañeros de al lado también bajan la
+> chance de que te empujen: 25 %, 20 % y 15 %.
 
 ## 3. Una sola forma de elegir casilla
 
@@ -149,7 +152,8 @@ su puesto sin pasar por donde se queda un compañero, se cambian los puestos.
 ### 3.4 Dónde se usa
 
 - **Al cargar o contracargar:** para todo el grupo a la vez.
-- **Al ubicarse para cargar** (secciones 4.1 y 5).
+- **Al ubicarse para cargar** (secciones 4.1 y 5). *La 4.10 propone
+  reemplazarlo por la simulación de la carga.*
 - **En la pelea suelta:** para quien está libre, con los demás donde están.
   Quien ya está trabado se queda y golpea, como hoy.
 - **En «Por el jefe» y en la persecución:** la misma cuenta. «Por el jefe» solo
@@ -172,6 +176,10 @@ La forma de línea no hace falta. Existía para que nadie llegara solo y recibie
 todos los golpes, y con la carrera los golpes empiezan cuando terminó de correr
 el grupo. Además, 461 de los 705 pulsos en línea se iban en formarla.
 
+> **4.10, punto 2 (propuesta):** «Ubicarse» rompe la línea y se arrima de más.
+> Lo reemplaza un solo arrime que forma la línea de «Juntos» alrededor de un
+> líder, al borde de la carrera.
+
 ### 4.2 Cuándo se lanzan
 
 **Cuando esperar un pulso más ya no mejora la carga.** En cada pulso se compara
@@ -183,6 +191,9 @@ el valor de lanzarse ahora con el de lanzarse en el siguiente:
   igual, y nadie queda esperando para siempre.
 
 **Desde que se lanzan, nadie espera a nadie.** Salen todos en el mismo pulso.
+
+> **4.10, punto 2 (propuesta):** se lanzan cuando están en posición: el líder a
+> 6 pulsos o menos del blanco y los demás formados.
 
 ### 4.3 La carrera
 
@@ -202,6 +213,9 @@ Participan los que cargan y los rivales que pueden alcanzarlos en esos pasos.
 **Los que ya estaban peleando en otro lado siguen a los golpes:** la carrera no
 congela el resto del mapa.
 
+> **4.10, punto 3 (propuesta):** el punto 4 se reemplaza. La carrera se calcula
+> una sola vez, al lanzarse, y cada uno recorre su camino fijo.
+
 ### 4.4 Qué hace el que recibe la carga
 
 Decide en el mismo pulso en que se lanza la carga, con la misma cuenta del
@@ -213,6 +227,10 @@ valor:
 - **huye**, si ya estaba quebrado.
 
 Un guardia que no se enteró sigue en lo suyo.
+
+> **4.10, punto 5 (propuesta):** contracargar y esperar en línea se comparan
+> con la simulación de la carga y la cuenta del choque, no por proporción de
+> gente.
 
 ### 4.5 El choque
 
@@ -464,6 +482,421 @@ mismos que la referencia del banco. No se midió todavía si la cuenta acierta
 - **Más cálculo:** dos cuentas por bando en cada pulso con el rival cerca. Se
   mide primero.
 
+### 4.10 La carga calculada una vez (propuesta, 2026-12-22)
+
+Sale de la segunda prueba jugable: 10 partidas del 2026-12-21, después de la
+4.9. Sin código hasta el visto bueno.
+
+#### Lo que se vio
+
+| Medida, en las 10 partidas | Valor |
+|---|---|
+| Empujes y heridas | 66 y 65 |
+| Empujados que tenían un compañero al lado | 41: 21 lo conservan, 13 lo recuperan en 3 pulsos, 7 lo pierden y quedan pegados a un enemigo |
+| Pulsos en que el bando está en línea de cara al enemigo | 13 % ubicándose para cargar; 72 % esperando en «Juntos» |
+| Carreras que usan los 6 pulsos completos | 14 de 17 |
+
+- **La línea bien formada es la de «Juntos», no la de «Ubicarse».** En
+  «Ubicarse», cada uno camina hacia su propia casilla de ataque hasta quedar a
+  6 pasos. Como cada uno tiene la suya, quedan a distancias distintas. En la
+  partida `1797901090`, dos líneas perfectas enfrentadas quedaron torcidas a
+  los dos pulsos de dar la orden de cargar.
+- **Se arriman de más.** Cada pulso se vuelve a elegir la casilla de ataque de
+  cada uno. Si cambia a una más lejana, el que ya estaba listo vuelve a
+  avanzar. Nunca retroceden.
+- **El arrime escondido termina pegado al enemigo.** El lugar para cargar en
+  silencio (sección 5) es el de mejor valor, y ese valor cobra 150 por cada
+  paso de camino hasta el enemigo: gana el más cercano. En `1797901347` quedó
+  al lado de Kazir.
+- **Durante la carrera también se recalcula todo:** la casilla de ataque de los
+  que corren y la línea del que recibe. En `1797901254`, pulsos 83 a 86, Kazir
+  va y vuelve entre dos casillas, y Ashur y Nadin se cambian de lugar en la
+  línea cada pulso.
+- **La 4.9 quedó a medias.** La cuenta decide si cargar, pero su línea final
+  sale del reparto de la sección 3, no de la carga que después se corre. Y el
+  que recibe elige entre contracargar o esperar con una cuenta más vieja, por
+  proporción de gente, que no se compara con la de la 4.9.
+
+#### Qué cambia
+
+1. Los compañeros al lado también bajan la chance de que te empujen.
+2. Un solo arrime, escondido o a la vista, que deja al grupo formado en línea
+   alrededor de un líder, al borde de la carrera y no más cerca.
+3. La carrera se calcula una sola vez, al lanzarse, para los dos bandos.
+4. La cuenta de la 4.9 mide esa misma carga.
+5. El que recibe compara sus opciones con la misma simulación y la misma
+   cuenta.
+6. Se puede cambiar de lugar con un civil.
+7. Las flechas muestran la carga y la contracarga en dos colores.
+
+#### 1. El empuje
+
+Hoy un acierto justo (margen de 0 a 4) siempre empuja. Pasa a empujar solo si
+el margen llega al número de compañeros que el atacado tiene al lado, hasta 2.
+Si no llega, el atacado para el golpe, que cuenta como fallado.
+
+En una pelea pareja:
+
+| Compañeros al lado | Falla o lo para | Lo empujan | Lo hieren |
+|---|---|---|---|
+| Ninguno | 45 % | 25 % | 30 % |
+| Uno | 55 % | 20 % | 25 % |
+| Dos o más | 65 % | 15 % | 20 % |
+
+«Al lado» es lo mismo que en el bono (sección 2): diagonales incluidas.
+
+No cambia:
+- adónde va el empujado (la casilla libre más lejos del atacante);
+- que el acorralado, sin casilla adonde ir, quede herido;
+- las reacciones: un acierto detiene;
+- la herida con impulso, que también empuja.
+
+La cuenta de la IA tampoco cambia, porque no cuenta los empujes.
+
+#### 2. Un solo arrime
+
+Hoy hay tres formas de acercarse antes de cargar:
+- el lugar para cargar en silencio (sección 5);
+- «Ubicarse» (4.1);
+- con la orden de cargar desde lejos, ir como en la pelea suelta hasta que
+  alguien esté a 8 pasos del contacto.
+
+Quedan en una sola: **el arrime**.
+
+**Cuándo hay arrime:**
+
+- Con «Formar línea y cargar» (desde el mirador o sin paso oculto): escondido.
+- Cuando se decide cargar en pleno combate, por la cuenta de la 4.9 o por la
+  orden del jugador: a la vista.
+- Si ya están en posición, no hay arrime: se lanzan.
+
+**En posición para cargar:**
+
+1. **El líder llega.** El líder es el que llega antes a una casilla de ataque
+   del blanco, contando los desniveles. Tiene que llegar en 6 pulsos o menos,
+   lo que dura la carrera.
+2. **Los demás están formados,** cada uno en su casilla de la formación. Si en
+   el último pulso ninguno de los que faltan se acercó a la suya, se lanzan
+   igual: los que faltan corren desde donde están.
+3. **Escondidos,** solo en el arrime escondido: todos en casillas donde nadie
+   mira.
+
+**Cómo se arriman:**
+
+- **El líder y el blanco se eligen al empezar** y no cambian mientras sirvan.
+  - El blanco, con «Formar línea y cargar», es el de siempre: el objetivo si
+    está a la vista; si no, quien lo cuida.
+  - En combate, el blanco es el que dio mejor la cuenta de la 4.9.
+  - Si el líder cae o se queda sin camino, se elige otro.
+- **El destino del líder** es la primera casilla de su camino desde la que
+  llega al blanco en 6 pulsos o menos: el borde de la carrera, no la casilla
+  de ataque.
+  - Escondidos, por su camino escondido.
+  - Se conserva mientras sirva. Si el blanco se aleja y el líder ya no llega,
+    se busca otro destino; si se acerca, no.
+- **Los demás forman alrededor del destino del líder** con la formación de
+  «Juntos»: una línea de cara al blanco, con filas detrás si no entran y
+  cortada por las paredes.
+  - El líder va a la casilla del medio de la primera fila.
+  - El jefe del grupo, como en «Juntos», va a la más segura de las demás.
+- **Escondidos, la línea tiene que quedar donde nadie mira.**
+  - Si alguna casilla está vigilada, se prueba con la casilla siguiente del
+    camino del líder.
+  - Si ninguna sirve, toman las casillas sin vigilancia más cercanas al
+    destino del líder, como hace hoy el lugar para cargar.
+- **Van todos a la vez,** cada uno a su casilla. El que llega espera. Se lanzan
+  apenas están en posición.
+- **Si los descubren** durante el arrime escondido, siguen con el mismo arrime
+  a la vista. Si ya están en posición, se lanzan.
+- **La orden de cargar desde lejos** también se arrima: ya no hace falta que
+  alguien esté a 8 pasos del contacto para empezar.
+
+Sin camino escondido siguen, como hoy, desde donde están después de esperar:
+el arrime pasa a ser a la vista.
+
+#### 3. La carrera, calculada una vez
+
+**Cuándo se calcula.** En el pulso en que se lanzan, después de que el rival
+eligió qué hacer: contracargar, esperar en línea o huir. Se calcula una vez,
+para los dos bandos, y se guarda en la carrera. Ya no se vuelve a calcular en
+cada pulso.
+
+**El blanco, el líder y su camino.**
+
+- Se prueban como blancos los enemigos a los que algún corredor llega dentro
+  de la carrera, del más cercano al más lejano, hasta 3.
+- Para cada blanco, el líder es el que llega antes a una casilla de ataque, y
+  se simula la carga entera.
+- Gana el blanco cuya simulación da mejor la cuenta del choque (3.1).
+- El camino cuenta los desniveles: un paso que tarda dos pulsos, tarda dos
+  pulsos.
+- **En una contracarga,** el líder rival es el blanco. Recorre el mismo camino
+  al revés y se encuentran en el medio.
+
+**Los compañeros conservan su lado.**
+
+- El rumbo del líder, en cada pulso, va hacia la casilla de su camino que está
+  3 pasos más adelante, o hacia la última si quedan menos.
+- «Derecha» e «izquierda» son respecto de ese rumbo. Así sirven también para
+  líneas que no son paralelas al mapa.
+- Al lanzarse, cada compañero pegado al líder anota su lugar respecto de él: de
+  qué lado y a cuántas casillas, más adelante o más atrás. Los pegados a esos,
+  respecto de ellos, y así en cadena.
+- En cada pulso, el lugar de cada uno es el que anotó, puesto junto a donde
+  está el líder y girado según su rumbo. Su camino no tiene límite de largo:
+  hace lo que alcanza en la carrera.
+- **Al final,** cada uno va a la casilla de ataque libre más cercana a su
+  lugar. Se reparten de izquierda a derecha, en el orden en que venían.
+- **Paredes y embudos.** Si el lugar de alguien es una pared o queda fuera del
+  paso, va a la casilla libre más cercana sobre el rastro del líder. Entran
+  detrás de él en el orden de la cadena: primero los más cercanos al líder.
+- **En una contracarga,** los compañeros del líder rival hacen lo mismo de su
+  lado, en espejo, y quedan enfrentados de a pares.
+- **Quien no está en la cadena,** porque estaba separado del grupo, va primero a
+  atacar a un enemigo, con la cuenta de la sección 3. Si no llega a ninguno,
+  va a quedar al lado de los suyos.
+
+**El que espera en línea.** Si el rival eligió esperar en línea, sus pasos
+hasta sus casillas de la línea también se calculan una vez y quedan fijos.
+«Juntos» no rearma la línea mientras su bando está en la carrera.
+
+**Si el rival huye,** no se calcula nada de su lado. Los que cargan van a las
+casillas calculadas y los que huyen se mueven como siempre. La carga da en el
+vacío.
+
+**La simulación** avanza pulso por pulso, con los dos bandos a la vez y sin
+que dos queden en la misma casilla. Si la casilla siguiente de alguien está
+tomada, espera ese pulso. El resultado es el camino de cada uno, pulso por
+pulso.
+
+**En cada pulso de la carrera,** cada uno da el paso siguiente de su camino. Lo
+único que se mira es si esa casilla quedó ocupada por alguien que no está en
+la simulación:
+
+- si es un civil, se cambian de lugar (punto 6);
+- si es otro, espera ese pulso. Si al siguiente sigue ocupada, se le busca otro
+  camino solo a él, sin tocar los de los demás.
+
+El resto de la carrera no cambia:
+- nadie golpea hasta el choque;
+- quien queda pegado a un rival se planta;
+- termina cuando todos llegaron o quedaron plantados, cuando nadie avanzó o a
+  los 6 pulsos;
+- después del choque, pelea común.
+
+#### 4. La cuenta de la 4.9 mide la misma carga
+
+- **La línea final** pasa a ser la cuenta del choque (3.1) con las casillas en
+  que termina cada uno según la simulación del punto 3, como si ya estuvieran
+  en posición. Reemplaza al reparto de la sección 3.
+- **Resistir en un paso angosto** se mide igual: la simulación de la carga
+  rival contra nuestra línea en el paso, con la misma cuenta.
+
+Lo demás de la 4.9 queda igual: si hace falta pelear, `ARROJO` y la comparación
+con el paso.
+
+#### 5. El que recibe la carga
+
+Elige con la misma simulación y la misma cuenta, en milésimos de herida:
+
+- **Contracargar:** la simulación de las dos cargas, que se encuentran en el
+  medio.
+- **Esperar en línea:** la simulación de la carga rival contra su línea.
+- **Dónde formar la línea,** en el lugar o contra un paso cercano, se elige
+  también con esta cuenta, en vez de la proporción de gente. Si no, la línea
+  elegida podría rendir menos que otra y la comparación con contracargar
+  saldría torcida. *Agregado al revisar el código.*
+- **Huir,** como hoy: solo si ya está quebrado.
+
+Contracarga si rinde más que la línea; a igual valor, espera en línea.
+
+Elige cuando elige hoy: cuando empieza la carga rival (puede responder a su
+arrime) y otra vez en el pulso en que se lanza.
+
+#### 6. Cambiar de lugar con un civil
+
+Es una regla para todos: los dos bandos, en combate o no. Civil es quien no
+pelea: sirvientes y gente de la calle. Un guardia desprevenido no es un civil.
+
+- **Al planear un camino,** la casilla de un civil cuenta como 2 pasos en vez
+  de cerrar el paso. Si hay un camino libre casi igual de corto, se prefiere;
+  si atravesar al civil ahorra mucho, se lo atraviesa.
+- **En los caminos escondidos,** pasar por un civil cuenta como ser visto.
+- **El cambio dura un pulso,** como cualquier paso. El que avanza entra a la
+  casilla del civil y el civil pasa a la que se dejó. Solo si el civil no se
+  mueve ese pulso.
+- **El civil ve a quien se cambia con él,** como hoy un guardia desprevenido ve
+  al intruso con el que choca.
+- **Entre compañeros no se agrega ningún cambio,** por el riesgo de que se
+  cambien una y otra vez. Sigue lo de hoy: dos del mismo bando pueden
+  intercambiar casillas si los dos se mueven a la vez.
+
+Reemplaza el arreglo de la 4.9: hoy un civil cierra las llegadas y el alcance
+de la carrera.
+
+#### 7. Las flechas
+
+- **En la carrera,** cada uno muestra lo que le falta de su camino fijo: la
+  carga en un color y la contracarga en otro.
+- **En el arrime,** cada uno muestra su camino hasta su casilla de la formación
+  y la casilla, como la línea de «Juntos».
+
+Es un paso aparte, después de la carrera.
+
+#### 8. Los números
+
+| Número | Por qué | Cómo se revisa |
+|---|---|---|
+| Rumbo hacia 3 casillas adelante | Con 1, el rumbo gira en cada zigzag del camino; con 3, sigue la dirección general. | Se mira en las partidas que el rumbo no salte. |
+| Un civil cuenta como 2 pasos | Más caro que un paso libre, para preferir el rodeo corto. | Banco y partidas: que no se atraviesen civiles sin necesidad. |
+| Hasta 3 blancos probados | Cada blanco es una simulación y una cuenta del choque. | Rendimiento. |
+
+#### 9. Qué pasa con cada pieza del código
+
+Todo en `crates/desert-tiger-core/src/encuentros/`, salvo la presentación.
+
+**Golpes**
+
+| Pieza | Dónde | Hoy | Qué pasa |
+|---|---|---|---|
+| `resolver_golpes` | `reglas/golpear.rs` | Un acierto justo siempre empuja. | Cambia: empuja si el margen llega a los compañeros del atacado (punto 1). |
+| `bono_por_companeros` | `mod.rs` | Cuenta los de al lado. | Queda; también lo usa el empuje. |
+| El valor del choque de la IA | `postura/choque.rs`; `acierto_relativo` en `postura.rs` | No cuenta empujes. | Queda. |
+
+**Decidir la carga**
+
+| Pieza | Dónde | Hoy | Qué pasa |
+|---|---|---|---|
+| `conviene_cargar` | `maniobras/cargar.rs` | Con la orden, exige llegar al contacto en 8 pulsos. Empieza con «Ubicarse». | Cambia: sin ese límite. Empieza con el arrime, o se lanza si ya están en posición. |
+| `cuentas_de_carga` | `maniobras/cargar.rs` | Línea final con el reparto de la sección 3; el paso, con `valor_esperando`. | Cambia: las dos con la simulación (punto 4). |
+| `linea_final` y `Busqueda::sin_camino` | `postura/choque.rs` | El choque en las casillas de `ubicar`, sin camino. | Desaparecen: los reemplaza el valor de la simulación. |
+| `valor_esperando` | `postura/choque.rs` | El choque con el rival que viene según la búsqueda. | Cambia: la carga rival simulada contra la línea. |
+| `llegada_al_contacto` | `postura/formacion.rs` | Solo para el límite de la orden. | Desaparece. `ALCANCE_CARGA` sigue en «¡A la cabeza!». |
+
+**Antes de correr**
+
+| Pieza | Dónde | Hoy | Qué pasa |
+|---|---|---|---|
+| `Papel::Ubicarse` y su encargo | `comportamientos.rs`, `reparto.rs` | Cada uno hacia su casilla de ataque hasta quedar a 6. | Desaparece: lo reemplaza un papel con su casilla de la formación. |
+| `ubicacion` | `carrera.rs` | La casilla de ataque de cada uno, cada pulso. | Desaparece. |
+| `seguir_carga` | `carrera.rs` | Recalcula y lanza cuando nadie se acerca. | Cambia: lleva el arrime a la vista y lanza cuando están en posición. |
+| `lugar_para_cargar` | `planes/sigilo.rs` | El lugar de mejor valor, que es el más cercano. | Desaparece: lo reemplaza el arrime. |
+| `valor_desde` | `postura/choque.rs` | Solo para elegir ese lugar. | Desaparece. |
+| `a_distancia_de_carrera` | `postura/choque.rs` | Para elegir ese lugar. | Queda: la usa el arrime para el destino del líder. |
+| `blancos_para_cargar` | `planes/sigilo.rs` | El orden de los blancos. | Queda: da el blanco del arrime escondido. |
+| `cambio_arrimarse` | `planes/sigilo.rs` | Arrimados: todos a 2 casillas o menos del lugar. | Cambia: arrimados es estar en posición. |
+| `en_el_puesto`, `casillas_del_puesto`, `casillas_alrededor`, `hay_lugar_en_el_puesto`, `mirador` | `planes/sigilo.rs`, `planes/emboscar.rs` | El mirador y el lugar para cargar. | Quedan: el mirador, y el respaldo de la formación escondida. |
+| `al_puesto` | `planes/sigilo.rs` | Todos al centro del lugar. | Queda para el mirador. En el arrime, cada uno a su casilla. |
+| `decidir_emboscar` y `decidir_infiltrarse` con «Arrimarse» | `planes/` | Llaman a `lugar_para_cargar`. | Cambian: llaman al arrime. |
+| `metas_sigilosas` con «Arrimarse» | `planes/sigilo.rs` | El lugar. | Cambia: las casillas de la formación. |
+
+**La formación**
+
+| Pieza | Dónde | Hoy | Qué pasa |
+|---|---|---|---|
+| `formar`, `filas`, `encarar` | `postura/formacion.rs` | La línea de «Juntos». | Quedan; el arrime también las usa. |
+| `asignar` | `postura/formacion.rs` | El jefe a la casilla más segura; los demás, para que el último llegue antes. | Cambia: en el arrime, el líder de la carga va al ancla. |
+| `formacion` y `Formacion::proporcion` | `postura/formacion.rs` | Dónde formar, por proporción de gente. | Cambia: dónde formar se elige con la cuenta del choque (punto 5). |
+| `seguir_juntos` | `maniobras/juntos.rs` | Rearma la línea cada pulso. | Cambia: no la rearma mientras su bando está en una carrera. |
+
+**El que recibe**
+
+| Pieza | Dónde | Hoy | Qué pasa |
+|---|---|---|---|
+| `contracarga_conviene` | `maniobras/juntos.rs` | Compara contracargar con formar, por proporción. | Cambia: compara con la simulación (punto 5). |
+| `valor_contracarga` | `maniobras/juntos.rs` | Valor por proporción, en centésimos. | Desaparece. |
+| `recibir_en_formacion` | `maniobras/juntos.rs` | La formación y su valor por proporción. | Cambia: devuelve la formación; el valor sale de la simulación. |
+
+**La carrera**
+
+| Pieza | Dónde | Hoy | Qué pasa |
+|---|---|---|---|
+| `lanzar` | `carrera.rs` | Lanza con las casillas recalculadas. | Cambia: después de que el rival eligió, simula y guarda los caminos. |
+| `correr_un_pulso`, `plantado` | `carrera.rs`, `reglas/mod.rs` | Cuándo termina; plantarse. | Quedan. |
+| `Tactica.puestos` y `Destinos::Ataque` | `reparto.rs` | La casilla de ataque de cada uno, cada pulso. | Cambia para los que corren: dan el paso siguiente de su camino. Después del choque, como hoy. |
+| `ubicar_ataque` y `abrir_paso` | `postura/choque.rs` | Las casillas de ataque de todos a la vez. | Quedan para la pelea suelta, «¡A la cabeza!» y la persecución. En la carga, solo para quien no está en la cadena. |
+
+**Caminos y movimiento**
+
+| Pieza | Dónde | Hoy | Qué pasa |
+|---|---|---|---|
+| `recorrer_fisicas` | `espacio.rs` | Quien no es del bando cierra el paso. | Cambia: un civil cuesta un paso más (punto 6). |
+| `rutas_sigilosas` | `vigilancia.rs` | Igual. | Cambia: un civil cuesta como ser visto. |
+| `Evaluador::rutas`, `estorbos`, `ajenos` y las llegadas | `postura.rs` | Un civil cierra el paso (arreglo de la 4.9). | Cambia: un civil cuesta un paso más. |
+| `casillas_de_ataque` | `postura.rs` | No se ataca desde la casilla de un civil. | Queda. |
+| `ir_tactico` | `reparto.rs` | Espera si la casilla siguiente es de alguien que se queda. | Cambia: si es un civil, avanza. |
+| `movimientos_permitidos` y `repartir_destinos` | `reglas/mover.rs` | Solo intercambian casillas los del mismo bando que se mueven a la vez. | Cambia: entrar a la casilla de un civil quieto lo pasa a la que se deja. |
+| El choque con un guardia desprevenido | `reglas/mover.rs`, `vigilancia.rs` | El guardia ve al intruso. | Se usa igual para el civil. |
+
+**Presentación**
+
+| Pieza | Dónde | Hoy | Qué pasa |
+|---|---|---|---|
+| `intencion_de_ataque` | `combate.rs` | El camino imaginado a la casilla de ataque. | Cambia: en la carrera, el camino fijo. |
+| `etapa_carga` | `combate.rs` | «Ubicarse». | Cambia: «Arrimarse». |
+| `indicaciones` y «se ubican» | app, `sesion/encuadre.rs` | Las flechas de ataque, en un color. | Cambia: «se arriman»; la contracarga en otro color. |
+| `ClaseIndicacion` | app `encuentro.rs`; terminal `encuentro.rs` | Ataque, rescate y línea. | Cambia: se suma la contracarga. |
+| `Suceso::Acometida` | `mod.rs` | Anota la línea final. | Cambia: anota el valor de la simulación. |
+
+#### 10. Pruebas
+
+| Prueba | Qué pasa |
+|---|---|
+| `la_carga_se_ubica_corre_sin_golpes_y_siempre_termina` | Se adapta. En vez de «todos con el papel Ubicarse», que se lancen cuando están en posición. En vez de «se ve la intención antes de lanzarse», que al lanzarse cada uno tenga su camino fijo. Siguen: nadie golpea en la carrera y siempre termina. |
+| `la_carga_ante_un_rival_firme_se_ubica` | Se adapta igual: después de decidir por la cuenta, se arriman. |
+| `para_cargar_en_silencio_van_todos_al_mismo_lugar` | Se adapta: forman alrededor del líder sin ser vistos, y el líder queda al borde de la carrera. |
+| `ante_una_carga_en_campo_abierto_contracargan_en_linea_sin_retroceder`, `contracarga_sobre_un_rival_adelantado` | Se revisan con la cuenta nueva del que recibe. Si cambia lo que eligen, se mira la partida antes de tocar la prueba. |
+| Nueva | Con dos compañeros al lado, un acierto justo de margen 1 se para. |
+| Nueva | En un pasillo de una casilla con un civil, el que pasa se cambia con él y el civil lo ve. |
+| Nueva | Los caminos guardados al lanzarse son los que se recorren, salvo un bloqueo. |
+
+#### 11. Cómo se comprueba
+
+En las 96 partidas automáticas, el banco y el rendimiento, como en cada etapa.
+
+| Medida | Hoy | Buscado |
+|---|---|---|
+| Empujes por cada herida | Cerca de 1 | Menos |
+| Con un compañero al lado en la pelea | Se mide antes | Más |
+| Pulsos del arrime en línea de cara al enemigo | 13 % («Ubicarse») | La mayoría |
+| Distancia del líder al blanco al lanzarse | Se mide antes | Al borde de la carrera casi siempre |
+| Cargadores que se lanzan a 5 o más | 39 % | La mitad o más |
+| Caminos que cambian durante la carrera | Todos, cada pulso | Solo por un bloqueo |
+| Idas y vueltas en la carrera, como la de Kazir | Hay | Ninguna |
+| Cargas que dan en el vacío | 18 | Sin subir mucho |
+| La cuenta acierta: cargas con línea final a favor que hirieron más de lo que recibieron | Sin medir | La mayoría |
+| Banco: éxitos / capturas / retiradas / bloqueos | 38 / 35 / 18 / 2 | Sin bloqueos nuevos |
+| Rendimiento | 175 y 177 ms | Dentro del 10 % |
+
+#### 12. Riesgos
+
+- **Cálculo.** La simulación se hace hasta 3 veces en cada decisión de la 4.9,
+  que se repite cada pulso esperando en línea. Elegir dónde formar con la
+  cuenta del choque suma una cuenta por cada lugar posible. Se mide primero.
+- **Caminos fijos en un mundo que se mueve.** Si alguien de afuera se cruza
+  seguido, los caminos se rehacen de a uno y podría volver el ir y venir. Se
+  mide.
+- **Atravesar civiles cambia caminos en todo el juego,** también en la
+  infiltración: si el camino libre es muy largo, pueden preferir cruzar a un
+  civil y que los vea. Se mira en el banco.
+- **Formación escondida en lugares estrechos.** La línea puede no entrar sin
+  ser vista; queda el respaldo de las casillas sin vigilancia más cercanas.
+- **Menos empujes alargan las peleas.** Es lo buscado; se mira en el banco.
+
+#### 13. Lo que no cambia
+
+- La decisión de la 4.9: si hace falta pelear, `ARROJO` y el paso angosto.
+- «Escabullirse».
+- «Por el objetivo» con uno solo (7.4).
+- La opción de cargar cuando se roba.
+- La carga que da en el vacío si el blanco huye.
+- Los primeros en llegar esperan a los demás.
+- La carrera de 6 pasos.
+- La pelea después del choque y la persecución.
+
+Para después: mantener la formación como recurso de cualquier plan, también en
+la pelea. El arrime es su primer uso.
+
 ## 5. El lugar desde donde cargar en silencio
 
 Hoy cada uno toma la casilla más barata alrededor del enemigo, y así se separaron
@@ -487,6 +920,11 @@ precisión que no es natural.
 
 Si no ven a ningún enemigo, o no hay un lugar al que lleguen todos sin ser vistos,
 cargan desde donde están.
+
+> **4.10, punto 2 (propuesta):** el lugar para cargar desaparece. Elegía el de
+> mejor valor, y como el valor cobra cada paso de camino, ganaba el más
+> cercano al enemigo. Lo reemplaza el arrime: el líder va al borde de la
+> carrera y los demás forman a su alrededor donde nadie mira.
 
 ## 6. Los caídos en plena pelea
 
@@ -650,6 +1088,9 @@ Los tres pasos de la sección 4 son estados, siempre en ese orden:
 
 El grupo está en uno solo de esos estados. Después del choque, los que quedaron
 pegados golpean y los libres se suman, como en cualquier pelea.
+
+> **4.10 (propuesta):** «Ubicarse» pasa a ser «Arrimarse», y se saltea si ya
+> están en posición.
 
 «Cargar» no es un plan aparte, sino una maniobra de Asaltar. Si el jugador la
 elige con otro plan activo, el grupo pasa a Asaltar.
