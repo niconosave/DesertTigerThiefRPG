@@ -1,0 +1,139 @@
+# Plan: combates de prueba desde la terminal
+
+| Campo | Valor |
+|---|---|
+| ID | PLAN-2026-094 |
+| Estado | Pendiente: diseño aceptado (2026-12-23), sin código hasta el visto bueno del plan |
+| Creado | 2026-12-23 |
+| Actualizado | 2026-12-23 |
+
+## Resultado buscado
+
+Con `desert-tiger-terminal --combates` se juegan, uno tras otro, unos pocos
+combates armados de antemano, con la pantalla de siempre. Al final se ve una
+pantalla con lo que pasó en cada uno. Sirven para mirar cómo pelea la IA en
+situaciones concretas, sobre todo en un espacio vacío, sin buscarlas en el
+mundo.
+
+## Referencias
+
+- Diseño: [combates de prueba](../../diseno/combates-de-prueba.md), segunda
+  versión.
+- Recetas y plano: [generación de escenarios por
+  tipo](../../tecnica/acciones/15-generacion-de-escenarios-por-tipo.md).
+- Combate: [combate en capas](../../tecnica/acciones/16-combate-refactor-en-capas.md),
+  4.12 (ajustes del PLAN-2026-093).
+- Viene del cierre del
+  [PLAN-2026-093](../completados/2026-12-21-93-combate-carga-formacion-y-evacuacion.md).
+
+## Alcance
+
+### Incluido
+
+- Una lista de combates en el core, cada uno con su lugar, cuántos hay de cada
+  lado, si empiezan en alerta o en silencio, dónde empiezan y la misión.
+- Un mundo falso con genéricos iguales para los dos bandos.
+- La receta vacía, con muros y huecos como obstáculos: pasos angostos y una
+  escalera grande.
+- El palacio generado como siempre, con el mundo falso.
+- La sesión de combates de prueba en la app y la pantalla de resultados.
+- `--combates` y `--combates <parte del nombre>` en la terminal.
+- Los 10 combates de la serie del diseño (sección 3.4).
+
+### No incluido
+
+- Rescatar, y otros robos aparte del de la evacuación.
+- Resultados esperados: que cada combate diga qué debería pasar.
+- Otras recetas (ribera, fuerte, campamento).
+- Correr la serie sin pantalla.
+- Tocar el descampado o cualquier receta de la partida.
+
+## Precondiciones
+
+- El diseño está aceptado (2026-12-23).
+- `refactor/combate` está unida a `feature/attack-n-rescue-actions`.
+
+## Pasos
+
+Cada etapa se commitea al cerrarla. Al final de la etapa 3 ya se pueden jugar
+los combates 1 a 6.
+
+1. [ ] **El combate de prueba y el mundo falso** (core, `generacion/`).
+   1. [ ] El tipo del combate: nombre, lugar, cantidad por bando, alerta o
+      silencio, junto o disperso, cerca o lejos, misión. La lista vive en un
+      módulo nuevo junto a `forzado.rs`.
+   2. [ ] El mundo falso: genéricos iguales, el jefe de cada bando marcado a
+      mano.
+2. [ ] **La receta vacía, sin obstáculos** (core, `recetas/`).
+   1. [ ] Un solo espacio del tamaño que pide el combate, con la salida del
+      grupo en un borde. Pasa por el mismo análisis que las demás recetas.
+   2. [ ] `Encuentro::de_prueba`: arma el encuentro desde el combate. Coloca
+      a cada bando junto o disperso, cerca o lejos. En alerta: los dos bandos
+      saben del otro. En silencio: los rivales son vigías fijos mirando hacia
+      el grupo.
+   3. [ ] Prueba crítica: cada combate de la lista se arma y juega unos pulsos
+      sin error.
+3. [ ] **La sesión y la terminal.**
+   1. [ ] La app: una sesión que juega la serie en orden con la pantalla del
+      encuentro y guarda, por combate, el resultado, los pulsos, los caídos de
+      cada bando, las cargas y los choques, las persecuciones y si se trabó.
+      Cada combate deja su registro en `target/registros-combate`.
+   2. [ ] La terminal: `--combates [filtro]` arranca la serie sin pasar por el
+      mapa del mundo; al final, la pantalla de resultados.
+   3. [ ] Los combates 1 a 6 (el espacio vacío).
+   4. [ ] Prueba jugable de los combates 1 a 6.
+4. [ ] **Los obstáculos** (core, receta vacía).
+   1. [ ] Muros y huecos en el piso; pasos angostos: una barrera de lado a lado
+      con dos o tres pasos.
+   2. [ ] La escalera grande: dos alturas unidas solo por una escalera en el
+      medio.
+   3. [ ] Los combates 7 y 8, y su prueba jugable.
+5. [ ] **El palacio** (combate 9): el palacio de siempre con el mundo falso,
+   sin alerta. Si la vigilancia no sale bien con el mundo falso, el combate
+   queda para después y se anota por qué.
+6. [ ] **La evacuación** (combate 10): un robo en el vacío, con uno del grupo
+   caído junto al tesoro y los enemigos lejos.
+7. [ ] **Cierre:** el diseño pasa a «hecho», se documenta `--combates` donde
+   corresponda (contrato o componente de la terminal) y prueba jugable de la
+   serie completa.
+
+## Verificación
+
+- [ ] `desert-tiger-terminal --combates` juega los 10 combates en orden y
+      termina en la pantalla de resultados.
+- [ ] `desert-tiger-terminal --combates vacío` juega solo los que tienen
+      «vacío» en el nombre.
+- [ ] La prueba de la etapa 2.3 pasa para todos los combates de la lista.
+- [ ] Las pruebas de siempre fallan en los mismos números que antes del plan
+      (core 3, app 1, terminal 39), y el banco no cambia: la receta vacía no se
+      usa en la partida.
+- [ ] Se cumplieron los controles y la definición de terminado de
+      `docs/metodologia-desarrollo.md`.
+
+## Riesgos y decisiones operativas
+
+- **La colocación a mano puede saltarse algo que la IA necesita** (espacios,
+  pasos tácticos): la receta vacía sale del mismo plano y pasa por el mismo
+  análisis que las demás.
+- **El palacio en silencio depende de la vigilancia**, que hoy sale de que los
+  rivales sean guardias del responsable. Mitigación: el mundo falso los marca
+  así; si no alcanza, el combate 9 queda para después (etapa 5).
+- **Sin alerta en el vacío los van a ver enseguida.** Es lo esperado: lo que
+  se mira es el paso del silencio a la pelea.
+- **Una sesión que no es la partida** puede necesitar cosas de la partida (la
+  hora del ataque, el ordinal, el registro). Se toman de la partida solo las
+  que pida la pantalla del encuentro.
+
+Esta sección no puede crear reglas de juego ni decisiones técnicas. Si durante
+la ejecución aparece una, se actualiza y aprueba primero su documento canónico;
+el plan solo registra el enlace y el efecto sobre el trabajo.
+
+## Resultado de la implementación
+
+> Completar antes de mover a `completados/`.
+
+- Fecha de finalización: <AAAA-MM-DD>
+- Resultado: <qué quedó implementado>
+- Verificaciones ejecutadas: <resultado y comandos relevantes>
+- Desviaciones respecto del plan: <ninguna o explicación>
+- Trabajo posterior: <enlaces a nuevos planes, si corresponde>

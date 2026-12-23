@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Segunda versión, propuesta (2026-12-23), sin código: los escenarios salen de las recetas y el abierto, de una receta vacía nueva. La primera versión (mapas dibujados a mano) queda descartada, al final |
+| Estado | Segunda versión, aceptada por el usuario (2026-12-23), sin código: los escenarios salen de las recetas y el abierto, de una receta vacía nueva. La primera versión (mapas dibujados a mano) queda descartada, al final |
 | Rama | `feature/attack-n-rescue-actions`, con `refactor/combate` ya unida |
-| Plan | Sin plan todavía: sale de este documento cuando se apruebe |
+| Plan | [PLAN-2026-094](../planes/pendientes/2026-12-23-94-combates-de-prueba.md) |
 
 ## 1. Qué se busca
 
@@ -104,7 +104,7 @@ Salvo que diga «disperso», cada bando empieza junto en su lado.
 | 3 | Vacío, 8 contra 8, en alerta | Lo mismo que el 1, con muchos: la línea larga, si se amontonan o se estorban |
 | 4 | Vacío, 8 contra 8, sin alerta | Lo mismo que el 2, con muchos |
 | 5 | Vacío, 3 contra 3, rivales dispersos, en alerta | Sin formación de partida: si se juntan antes de pelear y cómo se mueve cada uno |
-| 6 | Vacío, 3 contra 7, en alerta | Si el bando grande rodea al chico, y qué hace el chico |
+| 6 | Vacío, 3 contra 5, en alerta | Si el bando grande rodea al chico, y qué hace el chico |
 
 **Segunda parte: el espacio vacío con obstáculos**
 
@@ -172,7 +172,8 @@ El combate de prueba no usa ni cambia la partida, y no se guarda.
   demás recetas y pasa por el mismo análisis, y en el palacio se usa la
   colocación de siempre.
 - **Sin alerta en el vacío** (el 2 y el 4), los rivales tienen que vigilar para
-  descubrir al grupo: se ponen como vigías fijos mirando hacia el grupo. Sin
+  descubrir al grupo: se ponen como vigías fijos mirando hacia el grupo
+  (aceptado, 2026-12-23). Sin
   nada que tape la vista los van a ver pronto; justamente eso es lo que se
   mira, cómo se pasa del silencio a la pelea.
 - **El mundo falso no tiene relaciones**: nadie es guardia de nadie ni hay jefe
