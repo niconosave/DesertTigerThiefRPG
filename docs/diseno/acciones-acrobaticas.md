@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Borrador para revisión; adaptado al refactor de combate mergeado, con las reglas de trepar decididas por el usuario (2026-12-23) |
-| Versión | 0.6 |
+| Versión | 0.7 |
 | Fecha | 2026-12-23 |
 | Técnica | [Diseño técnico de acciones acrobáticas](../tecnica/acciones/17-acciones-acrobaticas.md) |
 | Desarrollo | [Plan de trepar](../planes/pendientes/2026-12-23-95-trepar.md) |
@@ -108,9 +108,11 @@ pared, la ficha puede seguir trepando hasta alcanzar **la parte superior de
 la pared**, desde donde puede pasar al techo, al piso superior o a la
 superficie superior que la geometría ofrezca.
 
-**Toda pared se puede trepar** (decisión del usuario, 2026-12-23): cualquier
-`Celda::Muro` continua. Más adelante se podrá distinguir qué paredes no se
-trepan; por ahora no hay excepciones.
+**Toda pared se puede trepar** (decisión del usuario, 2026-12-23): el muro y
+lo sólido (`Celda::Muro` y `Celda::Solido`), siempre que sean continuos. No
+se trepan las puertas ni los demás elementos, ni los adornos, aunque sean
+altos; los adornos podrán sumarse más adelante. Por ahora no hay otras
+excepciones.
 
 ### 4.2. Ascenso por niveles y destino
 
@@ -157,8 +159,13 @@ La acción debe respetar la ocupación simultánea y las reacciones del combate.
 **Se sube un nivel por pulso.** Una pared de tres niveles lleva tres pulsos,
 con un chequeo en cada uno.
 
-**Al que trepa se le puede pegar** mientras esté a distancia de golpe de quien
-lo ataca: estar pegado a la pared no protege.
+**Al que trepa se le puede pegar, y él también puede pegar**, mientras estén
+a distancia de golpe: estar pegado a la pared no protege. Hoy esa distancia
+es una casilla para todos: vecina en el mismo nivel, o un nivel más arriba o
+más abajo, también en diagonal, sin cortar esquinas. Con el equipamiento, el
+alcance va a salir del arma, y un arma larga va a llegar más lejos.
+
+**Un herido puede trepar.** Mientras carga a alguien, no.
 
 **Dejar el origen para trepar provoca las mismas reacciones que dejarlo
 caminando.**
@@ -181,20 +188,37 @@ implementan todavía:
 menos, la ficha cae sin herida. Con más, la deja herida si estaba sana, e
 incapacitada si ya estaba herida.
 
-**Después de caer, se reintenta una sola vez.** Si la ficha vuelve a caer de
-la misma pared, la deja y busca otro camino. Así no hay un bucle de
-reintentos.
+**Un tope de cinco fallos.** Cada ficha puede fallar hasta cinco veces una
+acrobacia —trepar ahora, saltar después— en todo el encuentro. Después del
+quinto fallo deja de intentarlas y solo camina. No depende de la pared ni
+del lugar: es un límite duro para que nadie se quede trepando y cayendo, o
+saltando, decenas de veces. Es lo más simple mientras la IA no sepa juzgar
+cuándo insistió demasiado.
+
+**Un incapacitado no puede estar en la pared.** Si lo dejan incapacitado
+mientras trepa, cae, con las mismas reglas de la caída.
 
 La caída debe ser una consecuencia real del estado, no solo un texto. La ficha
 termina en la posición inferior válida y se registra un suceso de caída.
 
 **Si cae sobre alguien, lo empuja** a una casilla libre vecina. Si no hay
-ninguna libre, el empujado empuja a otro vecino, y así en cadena hasta que
-alguien encuentra lugar.
+ninguna libre, el empujado empuja a otro vecino, y así en cadena. Solo se
+empuja a casillas donde se puede estar parado, y nadie es empujado dos veces
+en la misma cadena. Si la caída deja incapacitado al que cae, no empuja a
+nadie: como cualquier incapacitado, no ocupa la casilla.
+
+**Si la cadena no encuentra lugar, el que cayó queda caído.** Que la cadena
+no encuentre lugar quiere decir que no hay lugar libre cerca, así que nadie
+se mueve. El estado caído funciona como incapacitado: la ficha queda en el
+piso, otros pueden estar parados en su casilla y no puede actuar. No es una
+herida. Cuando en la casilla ya no queda nadie más, se levanta, y desde el
+pulso siguiente actúa normalmente. (El nombre es provisorio: «caídos» ya se
+usa en la evacuación para los incapacitados y muertos.)
 
 ### 4.5. Preguntas de regla todavía abiertas
 
-- ¿Puede trepar una ficha que está herida o cargando a otra?
+- Si el último del grupo que podía actuar queda caído, ¿termina el
+  encuentro?
 - ¿Puede una ficha trepar mientras está bajo amenaza cuerpo a cuerpo?
 - ¿Qué puede hacer una ficha pegada a la pared además de seguir subiendo:
   bajar, soltarse, atacar o esperar?
@@ -426,10 +450,9 @@ Por eso cada acción acrobática debe entregarse con su parte de planificación:
 5. **Replanificación tras el fallo.** Si el salto falla, la ficha cae o se
    agarra, la ruta anterior ya no vale: el siguiente pulso se replantea
    desde la posición real, con la ficha agarrada, en el agua o en el suelo.
-   Un fallo no cuenta como progreso. Queda por decidir si el sistema además
-   recuerda brevemente la arista fallida para no proponerla de inmediato;
-   sin alguna respuesta a eso, una ficha puede repetir la misma trepada
-   fallida hasta que el bloqueo general ofrezca una decisión al jugador.
+   Un fallo no cuenta como progreso. Para no repetir la misma acrobacia una y
+   otra vez alcanza con el tope de cinco fallos por ficha en el encuentro
+   (§4.4): después del quinto, la ficha solo camina.
 6. **Capacidad de cada ficha.** Por ahora no hay diferencias de habilidad:
    todo el mundo salta con el mismo alcance máximo y nadar no lleva chequeo.
    Aun así, las condiciones generales de la ficha —cautiva, transportada,
@@ -449,7 +472,8 @@ Deliberadamente quedan fuera de esta extensión:
   decide el medio.
 - **El contacto cuerpo a cuerpo no se amplía por accidente.** Hoy una
   escalera sí pone en contacto entre niveles. Para trepar está decidido: al
-  que trepa se le puede pegar mientras esté a distancia de golpe. Si un
+  que trepa se le puede pegar, y él puede pegar, mientras estén a distancia
+  de golpe (§4.3). Si un
   nadador pelea desde la superficie se decide con nadar.
 - **La carga en carrera no gana acrobacias por accidente.** Sus caminos se
   congelan al lanzarse; permitir una trepada o un salto dentro de ese camino
@@ -461,8 +485,9 @@ Deliberadamente quedan fuera de esta extensión:
   un lugar válido para nacer una ficha, la entrada o el botín.
 - **La validación de escenarios usa las trepadas; las capturas al cerrar,
   no** (decisión del usuario, 2026-12-23). Un escenario al que solo se llega
-  trepando es válido, pero un defensor no captura a nadie cruzando una
-  pared.
+  trepando es válido, pero un defensor no captura a nadie si tiene que
+  trepar para llegar. El capturado siempre está incapacitado, y por eso en
+  suelo firme: un incapacitado no puede estar en la pared.
 
 También hay una consecuencia de escenario que debe reconocerse: como toda
 pared continua es trepable y toda agua profunda es nadable,

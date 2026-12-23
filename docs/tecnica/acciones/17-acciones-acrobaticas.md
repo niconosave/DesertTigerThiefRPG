@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Borrador técnico adaptado al refactor de combate mergeado, con las decisiones de trepar del usuario (2026-12-23); no autoriza implementación todavía |
-| Versión | 0.7 |
+| Versión | 0.8 |
 | Fecha | 2026-12-23 |
 | Diseño general | [Acciones acrobáticas en encuentros](../../diseno/acciones-acrobaticas.md) |
 | Plan inicial | [PLAN-2026-095: Trepar](../../planes/pendientes/2026-12-23-95-trepar.md) |
@@ -237,10 +237,11 @@ vertical— para que:
 4. las rutas sigilosas no usen transiciones sobre terreno que el grupo no
    conoce todavía como si fueran seguras;
 5. al fallar una transición, la ruta se descarte y se replantee desde la
-   posición real (caído, agarrado de una pared o en el agua).
+   posición real (en el suelo, agarrado de una pared o en el agua).
 
 No todo consumidor de `vecinos()` debe recibir las aristas nuevas:
-`contactos()` sigue siendo contacto a igual `z`; la cesión por golpe solo
+`contactos()` cambia solo para quien está en la pared (§6.1, 3); la cesión
+por golpe solo
 puede empujar caminando; el ruido y las rutinas de guardia se revisan por
 separado y, en la primera integración, siguen caminando. Sí deben recibirlas
 explícitamente el mapa de peligro, la postura para tiempos de llegada, las
@@ -301,6 +302,10 @@ No hay capacidad diferenciada por ficha (ver §6.2): lo único que filtra una
 transición es la condición general de la ficha —`puede_actuar`, estar
 transportada, cautiva o cargando a otro según el papel vigente—, no una
 habilidad de trepar, saltar o nadar.
+
+La primera versión sí suma a `Ficha` dos datos que viven solo en el
+encuentro: el estado caído (§6.1, 9) y la cuenta de fallos de acrobacia
+(§6.1, 5). Ninguno pasa al Mundo.
 
 ### 3.6. App: ejecución y proyección
 
@@ -376,13 +381,19 @@ tratar al trepador como si ya estuviera en el piso superior.
 - una caída de 4 niveles o menos no hiere; una de más de 4 deja herido al
   sano e incapacitado al herido;
 - caer sobre una casilla ocupada empuja a quien estaba ahí a una casilla libre
-  vecina, y si no hay, la cadena de empujones sigue hasta encontrar lugar;
+  vecina; sin lugar libre, la cadena sigue, y nadie es empujado dos veces;
+- si la cadena no encuentra lugar, el que cayó queda caído: no actúa, otro
+  puede estar en su casilla y se levanta cuando la casilla queda libre;
+- una caída que deja incapacitado no empuja a nadie;
+- quien queda incapacitado en la pared cae;
 - dejar el origen para trepar provoca las mismas reacciones que caminando;
-- después de una caída la ficha reintenta esa pared una sola vez; si vuelve
-  a caer, busca otro camino;
-- un rival a distancia de golpe puede pegarle al que está en la pared;
-- la validación del armado acepta un acceso que solo existe trepando, y las
-  capturas al cerrar no cruzan una pared;
+- después del quinto fallo de acrobacia en el encuentro, la ficha ya no
+  intenta acrobacias y busca un camino caminando;
+- un rival a una casilla —también un nivel arriba o abajo, o en diagonal—
+  puede pegarle al que está en la pared, y el que trepa puede pegarle a él;
+- las capturas al cerrar no usan una trepada en ningún tramo del camino;
+- muro y sólido se trepan; puertas, elementos y adornos, no;
+- una ficha que carga a otra no trepa;
 - éxito y fallo mueven exactamente una vez;
 - no hay segunda acción después de caer en el mismo pulso;
 - no hay doble reacción ni duplicación de casillas;
@@ -419,41 +430,64 @@ tratar al trepador como si ya estuviera en el piso superior.
 - la geometría de trepar vive como variante de `Receta::Vacia` y se juega vía
   `CombateDePrueba`; solo entra en `COMBATES` cuando el planificador ya
   propone la arista, para no trabar la serie completa;
-- el contacto de un trepador intermedio se decide y se prueba aparte: hoy la
-  escalera sí pone en contacto entre niveles y eso no debe heredarse por
-  accidente.
+- la escalera sigue poniendo en contacto entre niveles como hoy, y el alcance
+  del golpe contra el que trepa sale de una consulta de alcance, no de un uno
+  fijo, para que las armas largas lo puedan extender.
 
 ## 6. Decisiones
 
 ### 6.1. Decididas por el usuario (2026-12-23)
 
-1. **Qué paredes se trepan: todas.** Toda pared continua es trepable; más
-   adelante se podrá distinguir. Consecuencia aceptada: las barreras de muro
-   de las recetas dejan de ser absolutas, y sus pruebas y resultados se
-   revisan con ese conocimiento (§3.4).
+1. **Qué paredes se trepan.** El muro (`Celda::Muro`) y lo sólido
+   (`Celda::Solido`), siempre que sean continuos. No se trepan las puertas ni
+   los demás elementos locales, ni los adornos, aunque sean altos; los adornos
+   podrán sumarse más adelante. Consecuencia aceptada: las barreras de muro de
+   las recetas dejan de ser absolutas, y sus pruebas y resultados se revisan
+   con ese conocimiento (§3.4).
 2. **Un nivel por pulso.** Cada pulso sube un nivel y consume un chequeo; una
    pared de tres niveles lleva tres pulsos.
-3. **Al que trepa se le puede pegar**, mientras esté a distancia de golpe de
-   quien lo ataca. Estar en la pared no protege.
-4. **Caer hace daño solo si la caída es de más de 4 niveles.** Con 4 niveles
-   o menos, la ficha cae sin herida. Cuánto daño hace una caída más alta
-   queda por fijar (propuesta: una herida). **Después de caer, se reintenta
-   una sola vez**: si la ficha vuelve a caer de esa pared, la descarta y busca
-   otro camino. Esto contesta también la memoria de aristas fallidas: no hay
-   bucle de reintentos, y no hace falta esperar a que el bloqueo ofrezca una
-   decisión.
-   **El daño:** una caída de más de 4 niveles deja herido al que estaba sano,
-   e incapacitado al que estaba herido. Un incapacitado no trepa, así que no
-   hay un tercer caso.
-5. **La validación del armado sí usa las trepadas; las capturas al cerrar,
-   no.** Un escenario al que solo se llega trepando es válido, pero un
-   defensor no «captura» a nadie cruzando una pared.
-6. **Dejar el origen para trepar provoca las mismas reacciones que dejarlo
+3. **Al que trepa se le puede pegar, y él también puede pegar**, mientras
+   estén a distancia de golpe. Hoy esa distancia es una casilla para todos:
+   vecina en el mismo nivel o un nivel más arriba o más abajo, también en
+   diagonal, sin cortar esquinas. Con el equipamiento, el alcance va a salir
+   del arma y un arma larga va a llegar más lejos: la regla no fija el uno en
+   el código, le pregunta su alcance a quien golpea. El `contacto()` de hoy no
+   alcanza: entre niveles delega en `transicion_vertical()`, que exige suelo
+   en las dos puntas, y el que está en la pared no tiene suelo.
+4. **El daño de la caída.** Con 4 niveles o menos, la ficha cae sin herida.
+   Con más, queda herida si estaba sana, e incapacitada si ya estaba herida.
+   Un herido puede trepar; mientras carga a alguien, no.
+5. **Un tope de fallos.** Cada ficha puede fallar hasta cinco veces una
+   acrobacia (trepar ahora, saltar después) en todo el encuentro. Después del
+   quinto fallo deja de intentarlas en ese encuentro y solo camina. No depende
+   de la pared ni del lugar: es un límite duro para que nadie se quede
+   trepando y cayendo, o saltando, decenas de veces. Es la solución simple
+   mientras la IA no sepa juzgar cuándo insistió demasiado, y reemplaza a la
+   memoria de aristas fallidas.
+6. **La validación del armado usa las trepadas; las capturas al cerrar, no.**
+   Un escenario al que solo se llega trepando es válido. Quien es capturado
+   siempre está incapacitado, y un incapacitado no puede estar en la pared: si
+   lo dejan incapacitado mientras trepa, cae, con las reglas de la caída. Así
+   el capturado siempre está en suelo firme. Lo que el captor no puede hacer es
+   trepar para llegar a él: `capturas_posibles` usa rutas sin trepadas en
+   ningún tramo, no solo en el primer paso, porque un camino puede empezar
+   caminando y trepar después.
+7. **Dejar el origen para trepar provoca las mismas reacciones que dejarlo
    caminando.**
-7. **Caer sobre alguien lo empuja.** Si el piso donde cae la ficha está
+8. **Caer sobre alguien lo empuja.** Si el piso donde cae la ficha está
    ocupado, la que estaba ahí es empujada a una casilla libre vecina. Si no
    hay ninguna libre, empuja a su vez a otra ficha vecina, que hace lo mismo:
-   una reacción en cadena hasta que alguien encuentra lugar.
+   una reacción en cadena. Solo se empuja a casillas donde se puede estar
+   parado, y nadie es empujado dos veces en la misma cadena. Si la cadena no
+   encuentra lugar, es que no hay lugar libre cerca: nadie se mueve y el que
+   cayó queda **caído** (punto 9). Si la caída lo deja incapacitado, no empuja
+   a nadie: como cualquier incapacitado, no ocupa la casilla.
+9. **El estado caído.** Funciona como incapacitado: la ficha queda en el piso,
+   no ocupa su casilla —otros pueden estar parados en ella— y no puede actuar.
+   No es una herida: no cambia sus golpes. Termina cuando en la casilla ya no
+   queda nadie más: ahí se levanta, y desde el pulso siguiente actúa
+   normalmente. El nombre es provisorio: «caídos» ya se usa en la evacuación y
+   en la pantalla de los combates de prueba para los incapacitados y muertos.
 
 ### 6.2. Ya resueltas antes
 
@@ -478,15 +512,20 @@ tratar al trepador como si ya estuviera en el piso superior.
   reglas genéricas, y se los agrega a la caché solo si mide lento. Si aparece
   estado de apoyo en `Ficha`, entra en `ClaveRutas`.
 - **La Carrera de una carga no trepa** en esta entrega.
+- **Dos grafos de rutas:** el completo, con trepadas, para la validación del
+  armado; uno sin trepadas para las capturas al cerrar.
+- **La cadena de empujones elige las direcciones en el mismo orden que la
+  cesión por golpe** de `reglas/`.
+- **Las rutas de una ficha que agotó sus cinco fallos no tienen trepadas**, y
+  eso entra en `ClaveRutas` junto con el estado caído.
 - **La arista lleva su clase**: `ClasePaso` suma la trepada y `Pasos` deja de
   ser solo `(Posicion, pulsos)`. La forma exacta se fija al implementar el
   paso 3 del plan.
 
 ### 6.4. Todavía abiertas
 
-- La cadena de empujones: en qué orden se eligen las direcciones libres y
-  qué pasa si la cadena no encuentra ningún lugar. Se fija al implementar,
-  con la cesión por golpe de `reglas/` como antecedente.
+- Si el último del grupo que podía actuar queda caído, ¿termina el encuentro?
+  Hoy el cierre mira quién puede actuar, y un caído no puede.
 - Visibilidad de quien está en la pared o en la superficie del agua: se mira
   probando, con el combate de prueba de la pared.
 - Salto y nado: la tabla del salto, la diferencia de altura y las esquinas de
@@ -526,8 +565,8 @@ cambios estructurales que obligan a redibujar la integración son:
 6. **`contacto()` entre niveles ya existe por escalera.** Un trepador
    intermedio podría quedar en contacto sin decisión expresa. Hay que decidir
    si apoyar en pared/superficie cuenta como contacto a los fines de pelear.
-   Decidido (§6.1, 3): al que trepa se le puede pegar mientras esté a
-   distancia de golpe.
+   Decidido (§6.1, 3): al que trepa se le puede pegar, y él puede pegar,
+   mientras estén a distancia de golpe; hoy, una casilla.
 7. **Existe el carril determinista de pruebas.** `Receta::Vacia` +
    `CombateDePrueba` + mundo falso + serie `--combates` reemplazan al mapa de
    prueba suelto. La geometría acrobática entra como variante de `Vacia`; la
@@ -539,7 +578,7 @@ cambios estructurales que obligan a redibujar la integración son:
 9. **La validación del armado y las capturas comparten `mapa_rutas`.**
    `validar_armado` (`generacion/mod.rs`) y `capturas_posibles`
    (`resultado.rs`) heredarán las aristas nuevas sin tocar una línea:
-   hay que decidir si eso es lo deseado en ambos casos. Decidido (§6.1, 5):
+   hay que decidir si eso es lo deseado en ambos casos. Decidido (§6.1, 6):
    la validación sí usa las trepadas y las capturas no; `capturas_posibles`
    tiene que usar un grafo sin ellas.
 
