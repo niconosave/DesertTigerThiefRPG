@@ -34,7 +34,7 @@ pendiente. Los seis planes se archivan juntos después de registrar esa respuest
 
 ## Acciones acrobáticas
 
-El [PLAN-2026-076](./2026-12-23-76-trepar.md) está en preparación para
+El [PLAN-2026-095](./2026-12-23-95-trepar.md) está en preparación para
 implementar primero trepar y la caída al piso. Nadar y saltar quedan fuera de
 ese plan y tendrán diseños y planes posteriores.
 

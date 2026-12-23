@@ -2,11 +2,11 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Borrador técnico adaptado al refactor de combate mergeado; no autoriza implementación todavía |
-| Versión | 0.6 |
+| Estado | Borrador técnico adaptado al refactor de combate mergeado, con las decisiones de trepar del usuario (2026-12-23); no autoriza implementación todavía |
+| Versión | 0.7 |
 | Fecha | 2026-12-23 |
 | Diseño general | [Acciones acrobáticas en encuentros](../../diseno/acciones-acrobaticas.md) |
-| Plan inicial | [PLAN-2026-076: Trepar](../../planes/pendientes/2026-12-23-76-trepar.md) |
+| Plan inicial | [PLAN-2026-095: Trepar](../../planes/pendientes/2026-12-23-95-trepar.md) |
 
 ## 1. Propósito
 
@@ -30,37 +30,37 @@ mundo/terreno + mundo/grafo + perspectiva
 
 - `Encuentro` conserva el tablero volumétrico, las fichas, los elementos, los
   adornos y los sucesos; el estado de dirección vive agrupado en
-  `direccion::Direccion` (`direccion/mod.rs:18-68`).
+  `direccion::Direccion` (`direccion/mod.rs`).
 - `Posicion` ya tiene `x`, `y` y `z`; `Celda` distingue aire, suelo, muro,
   sólido, vacío y agua, y el agua sigue siendo visual salvo el vadeo somero.
 - Las reglas geométricas ya **no** viven en `espacio.rs`: `suelo()`,
   `vecinos()`, `contacto()` y `transicion_vertical()` son funciones genéricas
-  sobre el trait `Terreno` en `mundo/terreno.rs:79-297`. `espacio.rs` es una
+  sobre el trait `Terreno` en `mundo/terreno.rs`. `espacio.rs` es una
   fachada que delega y cachea.
-- `GrafoPasos` (`mundo/grafo.rs:32-144`) cachea los pasos solo desde casillas
+- `GrafoPasos` (`mundo/grafo.rs`) cachea los pasos solo desde casillas
   con suelo; una posición apoyada de pared o superficie no tiene pasos
   guardados y hoy recae en las reglas genéricas vía `Perspectiva`.
-- `Perspectiva` (`mundo/perspectiva.rs:38-191`) reemplazó a las copias de
+- `Perspectiva` (`mundo/perspectiva.rs`) reemplazó a las copias de
   escena: el grupo consulta su memoria/terreno recordado, pero las
-  **conexiones se devuelven siempre reales** (`conexiones_en`, líneas
-  188-190). Esto importa si trepar se modelara como conexión.
+  **conexiones se devuelven siempre reales** (`conexiones_en`).
+  Esto importa si trepar se modelara como conexión.
 - `contacto()` ya no es solo mismo `z`: con `z` distinto delega en
   `transicion_vertical()` y una escalera pone en contacto
-  (`mundo/terreno.rs:99-120`).
-- `ClasePaso` (`mundo/terreno.rs:189-208`) ya tipa el costo de un paso
+  (`mundo/terreno.rs`).
+- `ClasePaso` (`mundo/terreno.rs`) ya tipa el costo de un paso
   (`Libre`/`Puerta`, 1 o 2 pulsos), pero `Pasos` solo transporta
   `(Posicion, pulsos)` y `GrafoPasos::pasos()` interpreta todo lo no caminable
   como puerta. Una arista acrobática necesita clase propia, no solo pulsos.
 - `Intento` sigue siendo privado y con único movimiento `Mover(Posicion)`
-  (`mod.rs:945-959`); todavía no hay acciones acrobáticas en el código.
-- El pulso se ordenó en fases (`pulso.rs:25-51`): apertura → planes →
+  (`mod.rs`); todavía no hay acciones acrobáticas en el código.
+- El pulso se ordenó en fases (`pulso.rs`): apertura → planes →
   decisión por reparto → validación/registro → golpes → interacciones →
   movimiento → cierre físico → percepción → conclusión. Ya no hay un único
   `resolver()` monolítico en `mod.rs`.
 - La traducción papel→intento ya no vive en `comportamientos.rs`: pasa por
   `repartir()`/`encargo()`/`decidir()` en `direccion/reparto.rs`.
 - `Ficha` conserva posición, heridas, ataque, defensa, cautiverio, transporte
-  y dormido (`mod.rs:533-554`), sin campo de apoyo; las posiciones apoyadas
+  y dormido (`mod.rs`), sin campo de apoyo; las posiciones apoyadas
   de pared/superficie deben derivarse de la geometría si no se agrega estado.
 
 ## 3. Zonas del código afectadas
@@ -88,7 +88,7 @@ intermedia pegada a una pared.
 Ojo con dos detalles del refactor:
 
 - `GrafoPasos::construir` solo guarda pasos desde casillas con suelo
-  (`mundo/grafo.rs:48-67`). Un origen apoyado en pared/superficie recae hoy en
+  (`mundo/grafo.rs`). Un origen apoyado en pared/superficie recae hoy en
   las reglas genéricas. Hay que decidir si la caché se extiende a apoyados o
   si se acepta ese fallback solo para orígenes acrobáticos.
 - `Perspectiva::conexiones_en` devuelve siempre las conexiones reales. Si
@@ -128,20 +128,20 @@ Puntos a revisar:
 
 - enum privado `Intento` y su traducción en `reparto.rs`
   (`ir()`/`ir_tactico()`/`seguir_camino()` hoy producen `Mover(Posicion)`);
-- `ClaseAccion` en `direccion/comportamientos.rs:129-140`, exhaustivo sobre
+- `ClaseAccion` en `direccion/comportamientos.rs`, exhaustivo sobre
   `Intento`;
 - `Traza` en `encuentros/traza.rs` y `describir_intento`;
-- `Suceso` y `Suceso::es_progreso()` (`mod.rs:786-805`);
+- `Suceso` y `Suceso::es_progreso()` (`mod.rs`);
 - el orden entre golpes, interacciones, chequeos de desplazamiento y
-  movimiento en `pulso.rs:25-51`;
+  movimiento en `pulso.rs`;
 - validación de ocupación y resolución simultánea en `reglas/mover.rs`;
 - los fallos de desplazamiento deben excluirse de `es_progreso`, para no
   ocultar el bloqueo existente;
 - las reacciones deben reconocer las intenciones acrobáticas como salida
   desde el contacto si esa es la regla aprobada, sin consumir el chequeo de
   una ficha detenida. Hoy la reacción solo reconoce `Mover|Salir|Huir`
-  (`reglas/golpear.rs:45-48`);
-- `validar_intentos` (`reglas/mod.rs:14-43`) reescribe `Mover` a puerta
+  (`reglas/golpear.rs`);
+- `validar_intentos` (`reglas/mod.rs`) reescribe `Mover` a puerta
   cerrada y planta a quien está en carrera: una intención acrobática no debe
   pasar por esas conversiones como si fuera caminar.
 
@@ -216,8 +216,8 @@ actores realmente usan. Deben revisarse, como mínimo:
 
 El problema concreto: hay dos representaciones que deben converger sin
 perder información. `MapaRutas` guarda `Posicion → (coste, primer paso)`
-(`espacio.rs:9`), y el costo fusiona pulsos, extra por exposición/riesgo y
-civiles (`espacio.rs:623`). La postura (`direccion/postura.rs:73-232`) sí
+(`espacio.rs`), y el costo fusiona pulsos, extra por exposición/riesgo y
+civiles (`espacio.rs`). La postura (`direccion/postura.rs`) sí
 reconstruye caminos por predecesoras y separa `costo` de `tiempo` en su
 Dijkstra, pero su grafo también es solo de posiciones caminables. Los
 productores del primer paso —`reparto.rs` (`ir()`, `ir_tactico()`,
@@ -225,7 +225,7 @@ productores del primer paso —`reparto.rs` (`ir()`, `ir_tactico()`,
 entregar destino más clase de transición. `ClasePaso` ya existe para
 `Libre`/`Puerta`; hay que extenderla o reemplazar el tuple `(Posicion, pulsos)`
 de `Pasos` por una arista tipada, porque hoy todo lo no caminable se interpreta
-como puerta de 2 pulsos (`mundo/grafo.rs:125-131`). Una ruta que pasa de un
+como puerta de 2 pulsos (`mundo/grafo.rs`). Una ruta que pasa de un
 techo a otro a través de un hueco, o de una orilla al medio de un río, necesita
 registrar el tipo de transición —caminar, trepar, saltar, nadar, conexión
 vertical— para que:
@@ -283,7 +283,7 @@ unitario de core y como banco visual por filtro, para que no quede como fila
 «se trabó» ni rompa el test de la serie.
 
 La colocación sigue usando suelo firme. La validación del armado
-(`generacion/mod.rs:530-542`) debe usar el mismo grafo tipado que usará el
+(`generacion/mod.rs`) debe usar el mismo grafo tipado que usará el
 juego para confirmar que un escenario solo alcanzable trepando, saltando o
 nadando es válido. Si las aristas se derivan de toda pared o agua geométrica,
 las recetas que hoy tratan muros, fosos o agua profunda como barreras absolutas
@@ -297,7 +297,7 @@ características por ahora: todas las fichas tiran el mismo d20 contra la misma
 dificultad. La primera integración no debe inventar una característica
 permanente ni alterar el modelo de actores sin aprobación.
 
-No hay capacidad diferenciada por ficha (ver §7.4): lo único que filtra una
+No hay capacidad diferenciada por ficha (ver §6.2): lo único que filtra una
 transición es la condición general de la ficha —`puede_actuar`, estar
 transportada, cautiva o cargando a otro según el papel vigente—, no una
 habilidad de trepar, saltar o nadar.
@@ -372,6 +372,13 @@ tratar al trepador como si ya estuviera en el piso superior.
 - llegada ocupada o sin apoyo;
 - altura libre insuficiente;
 - caída al piso inferior válido;
+- una pared de tres niveles lleva tres pulsos: un nivel por pulso;
+- una caída de 4 niveles o menos no hiere; una de más de 4, sí;
+- después de una caída la ficha reintenta esa pared una sola vez; si vuelve
+  a caer, busca otro camino;
+- un rival a distancia de golpe puede pegarle al que está en la pared;
+- la validación del armado acepta un acceso que solo existe trepando, y las
+  capturas al cerrar no cruzan una pared;
 - éxito y fallo mueven exactamente una vez;
 - no hay segunda acción después de caer en el mismo pulso;
 - no hay doble reacción ni duplicación de casillas;
@@ -412,191 +419,68 @@ tratar al trepador como si ya estuviera en el piso superior.
   escalera sí pone en contacto entre niveles y eso no debe heredarse por
   accidente.
 
-## 6. Decisiones que bloquean la implementación
+## 6. Decisiones
 
-1. qué significa exactamente que una pared sea escalable y si la capacidad
-   se deriva de toda geometría continua o requiere una marca de receta;
-2. ~~cómo se elige la casilla superior~~ — resuelto en forma general: un
-   nivel por chequeo hasta la parte superior de la pared; falta la geometría
-   exacta de los apoyos intermedios;
-3. ~~qué regla determina el éxito~~ — resuelto: d20 simple contra dificultad,
-   sin modificadores por ahora (trepar: 3 por nivel; salto de distancia 3: 6);
-4. ~~si hay modificadores por actor~~ — resuelto: ninguno por ahora;
-5. qué reacciones provoca abandonar el origen;
-6. dónde cae una ficha cuando falla;
-7. si el primer fallo causa daño;
-8. si trepar consume un pulso por cada nivel ascendido;
-9. ~~si los NPC pueden elegir trepar~~ — resuelto: sí, mediante las mismas
-   rutas y comportamientos que el grupo; las rutinas de guardia en puesto
-   quedan fuera;
-10. cómo representa el mapa de rutas el tipo de transición de cada paso y su
-    coste/riesgo, sin romper las rutas sigilosas ni el mapa de peligro;
-11. qué capacidad por ficha habilita o impide cada acción acrobática;
-    por ahora la respuesta acordada es ninguna diferencia de habilidad:
-    alcance de salto común y nado sin chequeo para todas las fichas;
-12. tabla que convierte la tirada y su margen en alcance efectivo del salto
-    para las distancias distintas de 3, permitida diferencia de altura y
-    casillas que una trayectoria diagonal no puede cortar. La medición en
-    pasos —diagonal igual que recta, también al cambiar de nivel— ya está
-    acordada;
-13. memoria breve de aristas fallidas para evitar bucles de reintento, o
-    aceptación explícita del bloqueo existente como respuesta;
-14. si el grafo de capturas al cerrar comparte el grafo de planificación con
-    aristas acrobáticas;
-15. visibilidad de posiciones apoyadas de pared y superficie, hoy limitada
-    por el cono de igual `z` y suelo;
-16. ubicación exacta del chequeo respecto de `fase_interacciones`
-    (recomendado: al comenzar `fase_movimiento`, después de ambas);
-17. si `GrafoPasos` cachea orígenes apoyados o si esos orígenes recaen en las
-    reglas genéricas de `Perspectiva`, y cómo invalida la pizarra por
-    `ClaveRutas` si aparece estado de apoyo en `Ficha`;
-18. si la Carrera de una carga puede usar aristas acrobáticas en sus caminos
-    congelados o queda fuera hasta disponer de simulación con riesgo de fallo;
-19. si trepar se deriva de la geometría conocida de la perspectiva o se marca
-    con conexiones: `Perspectiva` devuelve conexiones reales siempre, así que
-    el modelo por conexiones puede filtrar rutas sobre terreno no conocido.
+### 6.1. Decididas por el usuario (2026-12-23)
 
-Hasta resolverlas, cualquier código sería una decisión de diseño encubierta.
+1. **Qué paredes se trepan: todas.** Toda pared continua es trepable; más
+   adelante se podrá distinguir. Consecuencia aceptada: las barreras de muro
+   de las recetas dejan de ser absolutas, y sus pruebas y resultados se
+   revisan con ese conocimiento (§3.4).
+2. **Un nivel por pulso.** Cada pulso sube un nivel y consume un chequeo; una
+   pared de tres niveles lleva tres pulsos.
+3. **Al que trepa se le puede pegar**, mientras esté a distancia de golpe de
+   quien lo ataca. Estar en la pared no protege.
+4. **Caer hace daño solo si la caída es de más de 4 niveles.** Con 4 niveles
+   o menos, la ficha cae sin herida. Cuánto daño hace una caída más alta
+   queda por fijar (propuesta: una herida). **Después de caer, se reintenta
+   una sola vez**: si la ficha vuelve a caer de esa pared, la descarta y busca
+   otro camino. Esto contesta también la memoria de aristas fallidas: no hay
+   bucle de reintentos, y no hace falta esperar a que el bloqueo ofrezca una
+   decisión.
+5. **La validación del armado sí usa las trepadas; las capturas al cerrar,
+   no.** Un escenario al que solo se llega trepando es válido, pero un
+   defensor no «captura» a nadie cruzando una pared.
 
-## 7. Auditoría original pre-refactor (histórica)
+### 6.2. Ya resueltas antes
 
-> **Nota:** esta sección se hizo sobre la jerarquía anterior al merge del
-> refactor de combate. Sus rutas y líneas (`espacio.rs`, `comportamientos.rs`,
-> `mod.rs` como orquestador) ya no describen el código. Se conserva como
-> antecedente del razonamiento; el diseño operativo es el de las secciones
-> 2–6 en su versión post-refactor y la §8.
+- Cómo se sube: un nivel por chequeo hasta la parte superior de la pared.
+- El chequeo: d20 simple contra dificultad, sin modificadores (trepar: 3 por
+  nivel; salto de distancia 3: 6).
+- Sin diferencias de habilidad por ficha: alcance de salto común y nado sin
+  chequeo para todas.
+- Los NPC trepan por las mismas rutas que el grupo; las rutinas de guardia en
+  puesto quedan fuera.
+- La medición en pasos: la diagonal vale lo mismo que la recta, también al
+  cambiar de nivel.
 
-Repaso del código completo de encuentros previo al refactor. La conclusión
-fue positiva con una condición: las acciones deben entrar por la frontera
-geométrica común y propagarse por los grafos de rutas existentes, sin tocar
-la jerarquía superior de planes y papeles.
+### 6.3. Técnicas, tomadas en la revisión
 
-### 7.1. Jerarquía que ya existe y se respeta
+- **El chequeo va al comienzo de `fase_movimiento`**, después de los golpes y
+  de las interacciones.
+- **Las aristas se derivan de la geometría conocida de la `Perspectiva`**, no
+  de `ConexionLocal`: las conexiones se devuelven siempre reales y el grupo
+  vería trepadas sobre terreno que no conoce.
+- **`GrafoPasos` no se extiende al principio**: los orígenes apoyados usan las
+  reglas genéricas, y se los agrega a la caché solo si mide lento. Si aparece
+  estado de apoyo en `Ficha`, entra en `ClaveRutas`.
+- **La Carrera de una carga no trepa** en esta entrega.
+- **La arista lleva su clase**: `ClasePaso` suma la trepada y `Pasos` deja de
+  ser solo `(Posicion, pulsos)`. La forma exacta se fija al implementar el
+  paso 3 del plan.
 
-```text
-PlanLocal (destino y papel)
-  → ComportamientoActivo (qué intenta el bando)
-    → Papel por ficha (a dónde va cada uno)
-      → primer paso de una ruta
-        → Intento
-          → golpes y reacciones
-            → chequeos de desplazamiento propuestos
-              → ocupación simultánea
-                → posición, sucesos y replanteo en el pulso siguiente
-```
+### 6.4. Todavía abiertas
 
-- Los planes asignan papeles y destinos, no movimientos: no necesitan saber
-  que existe una travesía (`planes.rs` del core, `decidir_plan` en
-  `planes.rs:252-269`), y la conversión papel→intento está en
-  `elegir_con` (`comportamientos.rs:229-350`).
-- El primer paso sale hoy de `Rutas = (coste, primera Posicion)` en
-  `combate.rs:140` y de `Movimiento::siguiente()` en `postura.rs:104-110`.
-  **Esos dos productores son el único lugar donde el tipo de transición
-  tiene que aparecer**; todo lo demás recibe destinos ya elegidos.
-- `resolver()` trabaja sobre una instantánea única (`mod.rs:1351-1355`),
-  resuelve golpes/reacciones (`mod.rs:1457`) y recién después reparte
-  destinos con `repartir_destinos`/`movimientos_permitidos`
-  (`mod.rs:1577-1601`). Ese hueco —después de los golpes, antes del reparto—
-  es donde deben resolverse los chequeos de trepar y saltar, igual que el
-  temple consume su d20 al final del pulso (`temple.rs:80-96`): una ficha
-  detenida o incapacitada por una reacción nunca llega a tirar por su
-  desplazamiento.
+- Qué reacciones provoca dejar el origen para trepar. Propuesta: las mismas
+  que dejarlo caminando.
+- Dónde cae la ficha si el piso de abajo está ocupado.
+- Cuánto daño hace una caída de más de 4 niveles.
+- Visibilidad de quien está en la pared o en la superficie del agua: se mira
+  probando, con el combate de prueba de la pared.
+- Salto y nado: la tabla del salto, la diferencia de altura y las esquinas de
+  una trayectoria diagonal quedan para sus propios planes.
 
-### 7.2. El invariante central que no hay que romper
-
-Toda posición ocupable hoy exige `suelo(p)`: apoyo sólido debajo, aire a la
-altura de la cabeza (`espacio.rs:156-165`). De ese predicado único cuelgan
-más de 40 usos: rutas, colocación, botín, pasos tácticos, puertas,
-validación del encuentro y del armado. Ensanchar `suelo()` para que incluya
-paredes o superficie de agua sería un parche con efectos colaterales en
-todos esos sitios.
-
-El encaje sin parche es separar dos nociones que hoy coinciden:
-
-- **suelo firme** (el actual `suelo()`): sigue gobernando entrada, botín,
-  pasos, colocación inicial y comandos de autor.
-- **apoyado**: suelo firme, **pegado a una pared** (celda vecina sólida en
-  los niveles del cuerpo) o **en superficie de agua** (última `Agua` de la
-  columna con aire encima). Solo gobierna dónde puede estar una ficha y qué
-  aristas existen; no habilita colocar a nadie ahí al generar.
-
-Con esa separación:
-
-- trepar por niveles son aristas entre posiciones apoyadas (suelo→pared,
-  pared→pared con dz=1, pared→cima), y cada nivel consume su chequeo;
-- nadar son aristas entre superficie↔superficie y superficie↔orilla, sin
-  chequeo;
-- saltar es una arista larga cuyo destino real lo fija el margen del chequeo
-  al resolver, no al proponer.
-
-### 7.3. Cambios por capa que la auditoría confirma
-
-| Capa | Cambio requerido | Por qué |
-|---|---|---|
-| `espacio.rs:156-165` | Predicados `en_pared` / `en_superficie` / `apoyado` junto a `suelo()` | Sin romper los 40 usos autorales de `suelo()` |
-| `espacio.rs:243-301` | Grafo de **aristas tipadas** `(destino, clase, coste)`; `vecinos()` queda como proyección de caminar | `vecinos()` alimenta contacto, cesión por golpe, acústica y rutinas: meter acrobacias ahí las haría gratuitas en todos esos sistemas |
-| `espacio.rs:231-241` | Generalizar `transicion_vertical()` a apoyados y a diagonales con cambio de nivel | Hoy exige Manhattan=1: la diagonal con dz está excluida dos veces |
-| `espacio.rs:400-503`, `vigilancia.rs:720-833` | Los dos Dijkstra consumen aristas tipadas y guardan el **primer paso tipado**, no solo su posición | Hoy el tipo del primer paso se pierde: el resolver no sabría qué maniobra ejecutar |
-| `peligro.rs:194`, `postura.rs:165-181` | Inundar y el grafo del `Evaluador` recorren las aristas tipadas con su tiempo | Si no, los tiempos de llegada de rivales que trepan/nadan/saltan quedan falsos |
-| `vigilancia.rs:568-608` | Decidir visibilidad de pared/superficie: el cono hoy exige mismo `z` y `suelo(q)` | Un trepador o nadador sería invisible aunque esté a la vista |
-| `mod.rs:762-776` | `Intento` con la clase de desplazamiento (o variante propia para saltar, cuyo destino se conoce al resolver) | Actualizar reacciones (`mod.rs:1447-1452`), `ClaseAccion`, traza y `registrar_propuestas` |
-| `mod.rs:1457-1601` | Fase nueva de chequeos entre golpes y reparto de destinos | Detenidos/incapacitados no tiran; el perdedor cae/garra como aspirante o reservado |
-| `mod.rs:633-654` | Los fallos de desplazamiento **no cuentan como progreso** | Si contaran, ocultarían el bloqueo `SinRuta`/`SinAvance` existente |
-| `espacio.rs:57-59` | `validar_geometria` acepta fichas en cualquier apoyado, pero entrada y botín siguen exigiendo suelo | Las posiciones intermedias de pared/superficie son estados válidos entre pulsos |
-| App/terminal | `Suceso`/`Traza` nuevos, `ClaseEfecto` y `PosturaFicha` con sus brazos exhaustivos | La terminal no tiene reglas: solo reproduce efectos |
-
-### 7.4. Lo que deliberadamente no se toca
-
-- **Ningún plan** (`planes/*.rs`) aprende a trepar, saltar o nadar: siguen
-  asignando destinos por papel. La travesía es el *cómo*, igual que caminar.
-- **`contacto()`** sigue siendo mismo `z`: subir un nivel no pone en
-  contacto, como hoy con las escaleras (`espacio.rs:287-294`). Que un
-  trepador o nadador pueda golpear es decisión de combate aparte.
-- **Rutinas de guardia** (`intento_vigia`, `camino_de_guardia`) siguen
-  caminando: un puesto fijo no se abandona trepando por iniciativa propia.
-- **Colocación y generación** siguen poniendo fichas solo en suelo firme.
-  Habilitar apoyos en rutas cambia qué barreras son absolutas (un foso de
-  agua profunda deja de serlo si todos nadan): las recetas y sus pruebas
-  deben revisarse con ese conocimiento, no por sorpresa.
-- Sin diferencias de habilidad por ficha: todos tiran igual y nadar no lleva
-  chequeo. La capacidad que filtra una arista es solo la condición general
-  de la ficha (`puede_actuar`, estar cargando, etc.).
-
-### 7.5. Riesgos concretos detectados
-
-1. **Bucles de reintento.** Si una trepada falla y la ficha vuelve al piso,
-   el replanteo del pulso siguiente propondrá la misma arista indefinidamente
-   hasta agotar `sin_progreso`. Hace falta decidir una memoria breve de
-   aristas fallidas por ficha, o aceptar que el bloqueo existente ofrece la
-   decisión al jugador. Sin resolver esto, la IA parecerá trabada.
-2. **Chequeo consumido por detenidos.** Si el chequeo se resolviera al
-   proponer, una ficha detenida por reacción ya habría gastado su tirada.
-   Por eso el chequeo vive después de `resolver_golpes`.
-3. **Doble herida por caída.** La app genera el efecto `Herida` por delta de
-   `golpes`; una caída con daño (`golpes += 1`) produciría además su efecto
-   propio si no se coordina. El daño por caída, si existe, debe entrar por
-   la instantánea como en `resolver_golpes` y su efecto no duplicarse.
-4. **Capturas de cierre a través del agua/alturas.** `resultado.rs` usa
-   `mapa_rutas` para decidir capturas: si el grafo gana aristas de nado o
-   trepada, un defensor podría «capturar» cruzando lo que antes era barrera.
-   Hay que decidir si captura comparte el grafo de planificación.
-5. **Validez del armado.** `validar_armado` (`generacion/mod.rs:453-465`)
-   confirma rutas con `mapa_rutas_fisicas`: cualquier escenario que solo sea
-   alcanzable por una trepada debe pasar por ese mismo grafo, o la
-   generación lo rechazará aunque el juego sí pueda jugarlo.
-
-### 7.6. Orden de implementación que respeta la jerarquía
-
-1. Predicados de apoyo y aristas tipadas en `espacio.rs`, con `vecinos()`
-   como proyección de caminar sin cambios de comportamiento.
-2. Primer paso tipado en los dos Dijkstra y en `Movimiento` de postura.
-3. `Intento` con clase, reacciones y fase de chequeos en `resolver()`.
-4. Peligro, sigilo y `pasos_a` consumiendo las mismas aristas.
-5. Sucesos, traza, vista y terminal.
-6. Recién entonces, trepar jugable de punta a punta; saltar y nadar reusan
-   la misma plomería y solo agregan su generación de aristas y su resolución.
-
-## 8. Re-auditoría post-merge: qué cambió en el encaje
+## 7. Re-auditoría post-merge: qué cambió en el encaje
 
 El refactor no invalida el diseño de reglas (dificultades, medición de salto,
 nado sin chequeo, suelo firme vs apoyado), pero sí su mapa de código. Los
@@ -630,6 +514,8 @@ cambios estructurales que obligan a redibujar la integración son:
 6. **`contacto()` entre niveles ya existe por escalera.** Un trepador
    intermedio podría quedar en contacto sin decisión expresa. Hay que decidir
    si apoyar en pared/superficie cuenta como contacto a los fines de pelear.
+   Decidido (§6.1, 3): al que trepa se le puede pegar mientras esté a
+   distancia de golpe.
 7. **Existe el carril determinista de pruebas.** `Receta::Vacia` +
    `CombateDePrueba` + mundo falso + serie `--combates` reemplazan al mapa de
    prueba suelto. La geometría acrobática entra como variante de `Vacia`; la
@@ -639,6 +525,146 @@ cambios estructurales que obligan a redibujar la integración son:
    búsqueda usa un escalar. El riesgo de fallo de trepar/saltar debe entrar
    como costo de arista decidido, no como un pulso más ni como ignorado.
 9. **La validación del armado y las capturas comparten `mapa_rutas`.**
-   `validar_armado` (`generacion/mod.rs:530-542`) y `capturas_posibles`
-   (`resultado.rs:158-188`) herdarán las aristas nuevas sin tocar una línea:
-   hay que decidir si eso es lo deseado en ambos casos.
+   `validar_armado` (`generacion/mod.rs`) y `capturas_posibles`
+   (`resultado.rs`) heredarán las aristas nuevas sin tocar una línea:
+   hay que decidir si eso es lo deseado en ambos casos. Decidido (§6.1, 5):
+   la validación sí usa las trepadas y las capturas no; `capturas_posibles`
+   tiene que usar un grafo sin ellas.
+
+## 8. Auditoría original pre-refactor (histórica)
+
+> **Nota:** esta sección se hizo sobre la jerarquía anterior al merge del
+> refactor de combate. Sus rutas y líneas (`espacio.rs`, `comportamientos.rs`,
+> `mod.rs` como orquestador) ya no describen el código. Se conserva como
+> antecedente del razonamiento; el diseño operativo es el de las secciones
+> 2 a 7.
+
+Repaso del código completo de encuentros previo al refactor. La conclusión
+fue positiva con una condición: las acciones deben entrar por la frontera
+geométrica común y propagarse por los grafos de rutas existentes, sin tocar
+la jerarquía superior de planes y papeles.
+
+### 8.1. Jerarquía que ya existe y se respeta
+
+```text
+PlanLocal (destino y papel)
+  → ComportamientoActivo (qué intenta el bando)
+    → Papel por ficha (a dónde va cada uno)
+      → primer paso de una ruta
+        → Intento
+          → golpes y reacciones
+            → chequeos de desplazamiento propuestos
+              → ocupación simultánea
+                → posición, sucesos y replanteo en el pulso siguiente
+```
+
+- Los planes asignan papeles y destinos, no movimientos: no necesitan saber
+  que existe una travesía (`planes.rs` del core, `decidir_plan` en
+  `planes.rs`), y la conversión papel→intento está en
+  `elegir_con` (`comportamientos.rs`).
+- El primer paso sale hoy de `Rutas = (coste, primera Posicion)` en
+  `combate.rs` y de `Movimiento::siguiente()` en `postura.rs`.
+  **Esos dos productores son el único lugar donde el tipo de transición
+  tiene que aparecer**; todo lo demás recibe destinos ya elegidos.
+- `resolver()` trabaja sobre una instantánea única (`mod.rs`),
+  resuelve golpes/reacciones (`mod.rs`) y recién después reparte
+  destinos con `repartir_destinos`/`movimientos_permitidos`
+  (`mod.rs`). Ese hueco —después de los golpes, antes del reparto—
+  es donde deben resolverse los chequeos de trepar y saltar, igual que el
+  temple consume su d20 al final del pulso (`temple.rs`): una ficha
+  detenida o incapacitada por una reacción nunca llega a tirar por su
+  desplazamiento.
+
+### 8.2. El invariante central que no hay que romper
+
+Toda posición ocupable hoy exige `suelo(p)`: apoyo sólido debajo, aire a la
+altura de la cabeza (`espacio.rs`). De ese predicado único cuelgan
+más de 40 usos: rutas, colocación, botín, pasos tácticos, puertas,
+validación del encuentro y del armado. Ensanchar `suelo()` para que incluya
+paredes o superficie de agua sería un parche con efectos colaterales en
+todos esos sitios.
+
+El encaje sin parche es separar dos nociones que hoy coinciden:
+
+- **suelo firme** (el actual `suelo()`): sigue gobernando entrada, botín,
+  pasos, colocación inicial y comandos de autor.
+- **apoyado**: suelo firme, **pegado a una pared** (celda vecina sólida en
+  los niveles del cuerpo) o **en superficie de agua** (última `Agua` de la
+  columna con aire encima). Solo gobierna dónde puede estar una ficha y qué
+  aristas existen; no habilita colocar a nadie ahí al generar.
+
+Con esa separación:
+
+- trepar por niveles son aristas entre posiciones apoyadas (suelo→pared,
+  pared→pared con dz=1, pared→cima), y cada nivel consume su chequeo;
+- nadar son aristas entre superficie↔superficie y superficie↔orilla, sin
+  chequeo;
+- saltar es una arista larga cuyo destino real lo fija el margen del chequeo
+  al resolver, no al proponer.
+
+### 8.3. Cambios por capa que la auditoría confirma
+
+| Capa | Cambio requerido | Por qué |
+|---|---|---|
+| `espacio.rs` | Predicados `en_pared` / `en_superficie` / `apoyado` junto a `suelo()` | Sin romper los 40 usos autorales de `suelo()` |
+| `espacio.rs` | Grafo de **aristas tipadas** `(destino, clase, coste)`; `vecinos()` queda como proyección de caminar | `vecinos()` alimenta contacto, cesión por golpe, acústica y rutinas: meter acrobacias ahí las haría gratuitas en todos esos sistemas |
+| `espacio.rs` | Generalizar `transicion_vertical()` a apoyados y a diagonales con cambio de nivel | Hoy exige Manhattan=1: la diagonal con dz está excluida dos veces |
+| `espacio.rs`, `vigilancia.rs` | Los dos Dijkstra consumen aristas tipadas y guardan el **primer paso tipado**, no solo su posición | Hoy el tipo del primer paso se pierde: el resolver no sabría qué maniobra ejecutar |
+| `peligro.rs`, `postura.rs` | Inundar y el grafo del `Evaluador` recorren las aristas tipadas con su tiempo | Si no, los tiempos de llegada de rivales que trepan/nadan/saltan quedan falsos |
+| `vigilancia.rs` | Decidir visibilidad de pared/superficie: el cono hoy exige mismo `z` y `suelo(q)` | Un trepador o nadador sería invisible aunque esté a la vista |
+| `mod.rs` | `Intento` con la clase de desplazamiento (o variante propia para saltar, cuyo destino se conoce al resolver) | Actualizar reacciones (`mod.rs`), `ClaseAccion`, traza y `registrar_propuestas` |
+| `mod.rs` | Fase nueva de chequeos entre golpes y reparto de destinos | Detenidos/incapacitados no tiran; el perdedor cae/garra como aspirante o reservado |
+| `mod.rs` | Los fallos de desplazamiento **no cuentan como progreso** | Si contaran, ocultarían el bloqueo `SinRuta`/`SinAvance` existente |
+| `espacio.rs` | `validar_geometria` acepta fichas en cualquier apoyado, pero entrada y botín siguen exigiendo suelo | Las posiciones intermedias de pared/superficie son estados válidos entre pulsos |
+| App/terminal | `Suceso`/`Traza` nuevos, `ClaseEfecto` y `PosturaFicha` con sus brazos exhaustivos | La terminal no tiene reglas: solo reproduce efectos |
+
+### 8.4. Lo que deliberadamente no se toca
+
+- **Ningún plan** (`planes/*.rs`) aprende a trepar, saltar o nadar: siguen
+  asignando destinos por papel. La travesía es el *cómo*, igual que caminar.
+- **`contacto()`** sigue siendo mismo `z`: subir un nivel no pone en
+  contacto, como hoy con las escaleras (`espacio.rs`). Que un
+  trepador o nadador pueda golpear es decisión de combate aparte.
+- **Rutinas de guardia** (`intento_vigia`, `camino_de_guardia`) siguen
+  caminando: un puesto fijo no se abandona trepando por iniciativa propia.
+- **Colocación y generación** siguen poniendo fichas solo en suelo firme.
+  Habilitar apoyos en rutas cambia qué barreras son absolutas (un foso de
+  agua profunda deja de serlo si todos nadan): las recetas y sus pruebas
+  deben revisarse con ese conocimiento, no por sorpresa.
+- Sin diferencias de habilidad por ficha: todos tiran igual y nadar no lleva
+  chequeo. La capacidad que filtra una arista es solo la condición general
+  de la ficha (`puede_actuar`, estar cargando, etc.).
+
+### 8.5. Riesgos concretos detectados
+
+1. **Bucles de reintento.** Si una trepada falla y la ficha vuelve al piso,
+   el replanteo del pulso siguiente propondrá la misma arista indefinidamente
+   hasta agotar `sin_progreso`. Hace falta decidir una memoria breve de
+   aristas fallidas por ficha, o aceptar que el bloqueo existente ofrece la
+   decisión al jugador. Sin resolver esto, la IA parecerá trabada.
+2. **Chequeo consumido por detenidos.** Si el chequeo se resolviera al
+   proponer, una ficha detenida por reacción ya habría gastado su tirada.
+   Por eso el chequeo vive después de `resolver_golpes`.
+3. **Doble herida por caída.** La app genera el efecto `Herida` por delta de
+   `golpes`; una caída con daño (`golpes += 1`) produciría además su efecto
+   propio si no se coordina. El daño por caída, si existe, debe entrar por
+   la instantánea como en `resolver_golpes` y su efecto no duplicarse.
+4. **Capturas de cierre a través del agua/alturas.** `resultado.rs` usa
+   `mapa_rutas` para decidir capturas: si el grafo gana aristas de nado o
+   trepada, un defensor podría «capturar» cruzando lo que antes era barrera.
+   Hay que decidir si captura comparte el grafo de planificación.
+5. **Validez del armado.** `validar_armado` (`generacion/mod.rs`)
+   confirma rutas con `mapa_rutas_fisicas`: cualquier escenario que solo sea
+   alcanzable por una trepada debe pasar por ese mismo grafo, o la
+   generación lo rechazará aunque el juego sí pueda jugarlo.
+
+### 8.6. Orden de implementación que respeta la jerarquía
+
+1. Predicados de apoyo y aristas tipadas en `espacio.rs`, con `vecinos()`
+   como proyección de caminar sin cambios de comportamiento.
+2. Primer paso tipado en los dos Dijkstra y en `Movimiento` de postura.
+3. `Intento` con clase, reacciones y fase de chequeos en `resolver()`.
+4. Peligro, sigilo y `pasos_a` consumiendo las mismas aristas.
+5. Sucesos, traza, vista y terminal.
+6. Recién entonces, trepar jugable de punta a punta; saltar y nadar reusan
+   la misma plomería y solo agregan su generación de aristas y su resolución.

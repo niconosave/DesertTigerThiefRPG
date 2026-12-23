@@ -2,11 +2,11 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Borrador para revisión; adaptado al refactor de combate mergeado |
-| Versión | 0.5 |
+| Estado | Borrador para revisión; adaptado al refactor de combate mergeado, con las reglas de trepar decididas por el usuario (2026-12-23) |
+| Versión | 0.6 |
 | Fecha | 2026-12-23 |
-| Técnica | [Diseño técnico de acciones acrobáticas](../tecnica/acciones/16-acciones-acrobaticas.md) |
-| Desarrollo | [Plan de trepar](../planes/pendientes/2026-12-23-76-trepar.md) |
+| Técnica | [Diseño técnico de acciones acrobáticas](../tecnica/acciones/17-acciones-acrobaticas.md) |
+| Desarrollo | [Plan de trepar](../planes/pendientes/2026-12-23-95-trepar.md) |
 
 ## 1. Propósito
 
@@ -108,10 +108,9 @@ pared, la ficha puede seguir trepando hasta alcanzar **la parte superior de
 la pared**, desde donde puede pasar al techo, al piso superior o a la
 superficie superior que la geometría ofrezca.
 
-La forma concreta de reconocer una pared escalable todavía está abierta. El
-primer prototipo puede usar la geometría existente de `Celda::Muro`, siempre
-que la consulta no termine tratando cualquier muro como escalable por
-accidente.
+**Toda pared se puede trepar** (decisión del usuario, 2026-12-23): cualquier
+`Celda::Muro` continua. Más adelante se podrá distinguir qué paredes no se
+trepan; por ahora no hay excepciones.
 
 ### 4.2. Ascenso por niveles y destino
 
@@ -155,6 +154,12 @@ cada ascenso y la vista puede mostrar el desplazamiento vertical como una
 acción distinta de caminar.
 
 La acción debe respetar la ocupación simultánea y las reacciones del combate.
+**Se sube un nivel por pulso.** Una pared de tres niveles lleva tres pulsos,
+con un chequeo en cada uno.
+
+**Al que trepa se le puede pegar** mientras esté a distancia de golpe de quien
+lo ataca: estar pegado a la pared no protege.
+
 Todavía hay que decidir si abandonar una casilla amenazada para trepar activa
 la misma reacción que abandonar esa casilla caminando.
 
@@ -169,9 +174,16 @@ implementan todavía:
 - caída a otro nivel sin piso;
 - caída al agua;
 - caída fuera del escenario;
-- daño específico por altura;
 - agarrarse durante la caída al fallar trepando;
 - encadenar una segunda acción durante la caída.
+
+**Caer hace daño solo si la caída es de más de 4 niveles.** Con 4 niveles o
+menos, la ficha cae sin herida. Cuánto daño hace una caída más alta queda por
+fijar.
+
+**Después de caer, se reintenta una sola vez.** Si la ficha vuelve a caer de
+la misma pared, la deja y busca otro camino. Así no hay un bucle de
+reintentos.
 
 La caída debe ser una consecuencia real del estado, no solo un texto. La ficha
 termina en la posición inferior válida y se registra un suceso de caída. Si
@@ -180,14 +192,11 @@ resultado seguro antes de implementar la regla.
 
 ### 4.5. Preguntas de regla todavía abiertas
 
-- ¿La acción consume un pulso completo por nivel, o puede encadenar más de
-  un nivel dentro de un pulso?
-- ¿La caída desde un nivel intermedio causa una herida, un empujón o ningún
-  daño en la primera versión?
+- ¿Cuánto daño hace una caída de más de 4 niveles?
 - ¿Puede trepar una ficha que está herida o cargando a otra?
 - ¿Puede una ficha trepar mientras está bajo amenaza cuerpo a cuerpo?
-- ¿La ficha que observa la trepa puede reaccionar al origen, a cada nivel o
-  solo a la posición final?
+- ¿Abandonar el origen para trepar provoca las mismas reacciones que
+  abandonarlo caminando?
 - ¿Qué puede hacer una ficha pegada a la pared además de seguir subiendo:
   bajar, soltarse, atacar o esperar?
 
@@ -440,9 +449,9 @@ Deliberadamente quedan fuera de esta extensión:
 - **Los planes y papeles no cambian.** Siguen eligiendo destino; la ruta
   decide el medio.
 - **El contacto cuerpo a cuerpo no se amplía por accidente.** Hoy una
-  escalera sí pone en contacto entre niveles; si un trepador intermedio peleará
-  desde la pared o un nadador desde la superficie es una decisión explícita,
-  no una consecuencia de reutilizar la transición vertical.
+  escalera sí pone en contacto entre niveles. Para trepar está decidido: al
+  que trepa se le puede pegar mientras esté a distancia de golpe. Si un
+  nadador pelea desde la superficie se decide con nadar.
 - **La carga en carrera no gana acrobacias por accidente.** Sus caminos se
   congelan al lanzarse; permitir una trepada o un salto dentro de ese camino
   exige decidir cómo se simula el riesgo de fallo antes del choque.
@@ -451,14 +460,14 @@ Deliberadamente quedan fuera de esta extensión:
 - **La generación sigue colocando fichas solo en suelo firme.** Que una
   posición apoyada sea alcanzable durante el encuentro no significa que sea
   un lugar válido para nacer una ficha, la entrada o el botín.
-- **La validación de escenarios y las capturas al cerrar usan el grafo que
-  se decida explícitamente.** Si comparten el grafo con acrobacias, una
-  captura puede cruzar agua o alturas que antes eran barreras; si no lo
-  comparten, hay que decirlo como regla y no por accidente del código.
+- **La validación de escenarios usa las trepadas; las capturas al cerrar,
+  no** (decisión del usuario, 2026-12-23). Un escenario al que solo se llega
+  trepando es válido, pero un defensor no captura a nadie cruzando una
+  pared.
 
-También hay una consecuencia de escenario que debe reconocerse: si toda
-pared geométricamente continua es trepable y toda agua profunda es nadable,
-algunas defensas actuales dejan de ser absolutas. Las recetas y sus pruebas
+También hay una consecuencia de escenario que debe reconocerse: como toda
+pared continua es trepable y toda agua profunda es nadable,
+algunas defensas actuales dejan de ser absolutas, y se acepta. Las recetas y sus pruebas
 deben revisarse con ese conocimiento antes de dar por buena la integración,
 en vez de descubrirlo después como un cambio de equilibrio accidental.
 
