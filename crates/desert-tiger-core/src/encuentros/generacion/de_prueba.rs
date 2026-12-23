@@ -3,7 +3,7 @@
 //! uno dice su lugar, cuántos hay de cada lado, si empiezan en alerta y dónde
 //! empiezan. Se arman con un mundo falso de iguales, sin el contenido, y no
 //! salen en la partida.
-use super::recetas::vacia::Vacia;
+use super::recetas::vacia::{Obstaculo, Vacia};
 use super::*;
 use crate::{
     ActorInicial, DatosInicialesMundo, Fecha, IdLugar, IdMapa, LugarInicial, Mes, UbicacionActor,
@@ -43,13 +43,27 @@ pub struct CombateDePrueba {
 const CHICO: Vacia = Vacia {
     ancho: 40,
     alto: 24,
+    obstaculo: Obstaculo::Ninguno,
 };
 const GRANDE: Vacia = Vacia {
     ancho: 48,
     alto: 32,
+    obstaculo: Obstaculo::Ninguno,
+};
+const PASOS: Vacia = Vacia {
+    obstaculo: Obstaculo::Pasos,
+    ..GRANDE
+};
+const ESCALERA: Vacia = Vacia {
+    obstaculo: Obstaculo::Escalera,
+    ..CHICO
 };
 /// Cerca: a unos pocos pulsos, sin tiempo de sobra para acomodarse.
 const CERCA: u16 = 16;
+/// Lejos: los rivales en el otro extremo; hay tiempo para acomodarse.
+const LEJOS: u16 = 38;
+/// En la escalera: cada bando a unas ocho casillas de su punta.
+const POR_LA_ESCALERA: u16 = 26;
 
 const fn combate(
     nombre: &'static str,
@@ -120,6 +134,28 @@ const COMBATES: &[CombateDePrueba] = &[
         Inicio::Alerta,
         false,
     ),
+    CombateDePrueba {
+        separacion: LEJOS,
+        ..combate(
+            "Pasos angostos, 3 contra 7, en alerta, lejos",
+            PASOS,
+            3,
+            7,
+            Inicio::Alerta,
+            false,
+        )
+    },
+    CombateDePrueba {
+        separacion: POR_LA_ESCALERA,
+        ..combate(
+            "Escalera, 4 contra 4, en alerta",
+            ESCALERA,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
+    },
 ];
 
 /// Los combates de prueba, en orden.
@@ -237,7 +273,10 @@ impl CombateDePrueba {
             .into_iter()
             .enumerate()
         {
-            e.fichas[grupo[k]].posicion = p;
+            e.fichas[grupo[k]].posicion = Posicion {
+                z: vacia.pie(p.x),
+                ..p
+            };
         }
         let frente_rival = frente_grupo + self.separacion;
         let casillas = if self.rivales_dispersos {
@@ -246,7 +285,10 @@ impl CombateDePrueba {
             bloque(rivales.len(), frente_rival, medio, 1)
         };
         for (k, p) in casillas.into_iter().enumerate() {
-            e.fichas[rivales[k]].posicion = p;
+            e.fichas[rivales[k]].posicion = Posicion {
+                z: vacia.pie(p.x),
+                ..p
+            };
         }
         Ok(())
     }
@@ -327,7 +369,9 @@ mod pruebas {
         for c in combates_de_prueba() {
             let mundo = c.mundo().unwrap();
             let mut azar = Lcg(7);
-            let mut e = c.encuentro(&mundo, &mut azar).unwrap();
+            let mut e = c
+                .encuentro(&mundo, &mut azar)
+                .unwrap_or_else(|e| panic!("{}: {e:?}", c.nombre));
             let aliados = e.fichas.iter().filter(|f| f.aliado).count();
             assert_eq!(aliados, usize::from(c.grupo), "{}", c.nombre);
             assert_eq!(

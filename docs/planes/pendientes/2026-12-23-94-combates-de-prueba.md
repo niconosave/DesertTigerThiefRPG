@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-094 |
-| Estado | En curso: plan aceptado (2026-12-23); etapas 1 a 3.3 hechas; falta la prueba jugable 3.4 |
+| Estado | En curso: plan aceptado (2026-12-23); etapas 1 a 4.2 hechas; faltan las pruebas jugables 3.4 y 4.3 |
 | Creado | 2026-12-23 |
 | Actualizado | 2026-12-23 |
 
@@ -130,12 +130,26 @@ los combates 1 a 6.
    en retirada, quieto junto a la salida, con un caído sobre la casilla de
    salida y otros lejos, y el contador de pulsos sin avance no lo detecta.
    Queda para revisar con el usuario.
-4. [ ] **Los obstáculos** (core, receta vacía).
-   1. [ ] Muros y huecos en el piso; pasos angostos: una barrera de lado a lado
+4. [x] **Los obstáculos** (core, receta vacía).
+   1. [x] Muros y huecos en el piso; pasos angostos: una barrera de lado a lado
       con dos o tres pasos.
-   2. [ ] La escalera grande: dos alturas unidas solo por una escalera en el
+   2. [x] La escalera grande: dos alturas unidas solo por una escalera en el
       medio.
    3. [ ] Los combates 7 y 8, y su prueba jugable.
+
+   **4.1 y 4.2 hechas (2026-12-23).** La receta vacía lleva un `Obstaculo`:
+   ninguno, pasos o escalera. Los pasos son un muro de lado a lado (con
+   `muro_con_aberturas`) a los tres décimos del ancho, del lado del grupo, con
+   tres pasos: dos de dos casillas y uno de una. El muro tapa la vista; el hueco
+   en el piso no hizo falta todavía. La escalera: la mitad de los rivales
+   tiene la losa en 4 y se sube solo por dos carriles de escalera en el medio,
+   macizos por debajo. Dato del motor: la altura solo cambia entre posiciones
+   seguidas del recorrido de una conexión, así que el pie y la punta van en el
+   recorrido. El combate 7 es 3 contra 7 en 48 × 32, con los rivales a 38
+   columnas; el 8, 4 contra 4 en 40 × 24, cada bando a unas ocho casillas de
+   su punta de la escalera. Con las semillas 1 a 3, el 7 dio captura, retirada
+   y captura; el 8, victoria, victoria y retirada (con hasta 10
+   persecuciones). Ninguna traba. Las fallas siguen en los números de siempre.
 5. [ ] **El palacio** (combate 9): el palacio de siempre con el mundo falso,
    sin alerta. Si la vigilancia no sale bien con el mundo falso, el combate
    queda para después y se anota por qué.
