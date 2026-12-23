@@ -306,11 +306,11 @@ fn decision_visible(
             .into()
         }
         Situacion::EvacuacionIncompleta { caidos } => format!(
-            "No se pudo evacuar a: {}.",
+            "Quedan adentro, caídos: {}.",
             caidos
                 .iter()
                 .filter_map(|id| de_ficha(*id))
-                .map(|n| format!("{n} (incapacitado, sin evacuar)"))
+                .map(|n| n.to_string())
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
@@ -354,8 +354,8 @@ fn decision_visible(
             Opcion::SeguirSaliendo => "Seguir saliendo",
             Opcion::Esperar => "Esperar",
             Opcion::Reintentar => "Reintentar",
-            Opcion::Auxiliar => "Seguir auxiliándolos",
-            Opcion::Abandonar => "Dejarlos atrás",
+            Opcion::Auxiliar => "Volver por ellos",
+            Opcion::Abandonar => "Irse sin ellos",
         }
     };
     let por_defecto = o.por_defecto();
@@ -1396,7 +1396,7 @@ mod pruebas {
             "encuentro bloqueado: {}",
             d.texto
         );
-        let rotulo = ["¡A la carga!", "Dejarlos atrás"]
+        let rotulo = ["¡A la carga!", "Irse sin ellos"]
             .into_iter()
             .find(|r| d.opciones.iter().any(|o| o == r));
         elegir(p, rotulo);
@@ -1703,7 +1703,7 @@ mod pruebas {
         let abandonar = d
             .opciones
             .iter()
-            .position(|o| o == "Dejarlos atrás")
+            .position(|o| o == "Irse sin ellos")
             .unwrap();
         assert!(p.mundo.grupo().contiene(actor));
         let pulso = p.ataque.as_ref().unwrap().motor.pulso;

@@ -2827,8 +2827,8 @@ mod pruebas {
         .unwrap();
         let mut v = fixture();
         v.decision = Some(desert_tiger_app::DecisionVisible {
-            texto: "No se pudo evacuar a: Nadine (incapacitado, sin evacuar).".into(),
-            opciones: vec!["Seguir auxiliándolos".into(), "Dejarlos atrás".into()],
+            texto: "Quedan adentro, caídos: Nadine.".into(),
+            opciones: vec!["Volver por ellos".into(), "Irse sin ellos".into()],
             por_defecto: 0,
         });
         let antes = v.clone();
@@ -2856,9 +2856,9 @@ mod pruebas {
             .map(|c| c.symbol())
             .collect::<String>();
         assert!(texto.contains("Nadine"));
-        assert!(texto.contains("1) Seguir auxiliándolos"));
-        assert!(texto.contains("2) Dejarlos atrás"));
-        assert!(texto.contains("Enter: Seguir auxiliándolos"));
+        assert!(texto.contains("1) Volver por ellos"));
+        assert!(texto.contains("2) Irse sin ellos"));
+        assert!(texto.contains("Enter: Volver por ellos"));
         assert_eq!(v, antes);
     }
     #[test]

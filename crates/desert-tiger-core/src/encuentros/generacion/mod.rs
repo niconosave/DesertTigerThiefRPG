@@ -660,6 +660,7 @@ impl Encuentro {
             sucesos_pendientes: Vec::new(),
             tapados: Vec::new(),
             abandonados_confirmados: BTreeSet::new(),
+            vuelven_por: BTreeSet::new(),
             evacuados: BTreeMap::new(),
             prioridad,
             sin_progreso: 0,

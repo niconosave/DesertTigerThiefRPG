@@ -1,5 +1,10 @@
 //! Dirección y contabilidad del cierre; la geometría no decide los objetivos.
+use super::peligro::MapaPeligro;
 use super::*;
+
+/// Pasos caminando hasta la salida que hacen que un enemigo los persiga
+/// «de cerca» (diseño de la evacuación, 3).
+const DE_CERCA: u8 = 10;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CausaFin {
@@ -79,6 +84,36 @@ impl Encuentro {
             .map(|f| f.id)
             .collect()
     }
+    /// «De cerca» (diseño de la evacuación, 3): un enemigo que sabe de ellos
+    /// y los busca llega a la salida en `DE_CERCA` pasos o menos, caminando.
+    pub(super) fn de_cerca(&self) -> bool {
+        if !self.en_alerta(false) {
+            return false;
+        }
+        MapaPeligro::calcular(self, true, &BTreeMap::new())
+            .llegada_rival_de(self.entrada, |id| self.enterado(id))
+            .is_some_and(|t| t <= DE_CERCA)
+    }
+    /// Al llegar al borde con caídos adentro y enemigos de cerca: los caídos
+    /// por los que se pregunta (no los que ya se eligió volver a buscar).
+    pub(super) fn pregunta_al_borde(&self) -> Vec<IdFicha> {
+        let en_borde = self
+            .fichas
+            .iter()
+            .any(|f| f.aliado && f.puede_actuar() && f.posicion == self.entrada);
+        if !en_borde {
+            return vec![];
+        }
+        let pendientes: Vec<IdFicha> = self
+            .pendientes_evacuacion()
+            .into_iter()
+            .filter(|id| !self.vuelven_por.contains(id))
+            .collect();
+        if pendientes.is_empty() || !self.de_cerca() {
+            return vec![];
+        }
+        pendientes
+    }
     /// Si alguien del grupo que sigue adentro y puede actuar llega caminando
     /// hasta alguno de los caídos que esperan ayuda.
     pub(super) fn auxilio_posible(&self) -> bool {
@@ -93,7 +128,9 @@ impl Encuentro {
         self.fichas
             .iter()
             .enumerate()
-            .filter(|(_, f)| f.aliado && f.puede_actuar() && Some(f.id) != protegido)
+            .filter(|(_, f)| {
+                f.aliado && f.puede_actuar() && Some(f.id) != protegido && !self.cargando(f.id)
+            })
             .any(|(i, _)| {
                 self.mapa_rutas(i)
                     .keys()
@@ -109,6 +146,9 @@ impl Encuentro {
         }
         if abandonar {
             self.abandonados_confirmados
+                .extend(self.direccion.decision_evacuacion.iter().copied());
+        } else {
+            self.vuelven_por
                 .extend(self.direccion.decision_evacuacion.iter().copied());
         }
         self.direccion.decision_evacuacion.clear();

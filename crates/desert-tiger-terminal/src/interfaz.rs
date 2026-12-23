@@ -2970,7 +2970,7 @@ mod pruebas {
     /// defecto.
     fn tecla_decision(v: &desert_tiger_app::VistaEncuentro) -> KeyCode {
         let d = v.decision.as_ref().unwrap();
-        ["¡A la carga!", "Dejarlos atrás"]
+        ["¡A la carga!", "Irse sin ellos"]
             .iter()
             .find_map(|r| d.opciones.iter().position(|o| o == r))
             .map_or(KeyCode::Enter, |n| {

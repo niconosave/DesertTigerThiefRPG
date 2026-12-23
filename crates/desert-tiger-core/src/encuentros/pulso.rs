@@ -216,6 +216,12 @@ impl Encuentro {
         {
             self.direccion.decision_evacuacion = self.pendientes_evacuacion();
         }
+        if self.desenlace.is_none()
+            && self.direccion.carrera.is_none()
+            && self.direccion.decision_evacuacion.is_empty()
+        {
+            self.direccion.decision_evacuacion = self.pregunta_al_borde();
+        }
         if self.bloqueado {
             for plan in self
                 .direccion

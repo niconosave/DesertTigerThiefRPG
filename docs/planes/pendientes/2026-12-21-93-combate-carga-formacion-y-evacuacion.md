@@ -313,7 +313,7 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       «retener» uno o dos pulsos y después sigue: el camino pasa a costar más
       de un ataque cuando los guardias se mueven. No cambia de elegido, así
       que se deja.
-5. [ ] **La evacuación.**
+5. [x] **La evacuación.** (2026-12-23)
    1. [x] Reproducir la traba de la copa en una prueba. (2026-12-22) El
       registro es `encuentro-1797861992-13.log` (palacio, 2026-12-21): Nadin
       en la salida, Rashak cargando a Tamin y Ashur caído adentro. La prueba
@@ -343,7 +343,21 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       una traba nueva (palacio, emboscar a Kazir, semilla 2): Rashak deja a
       Nadin afuera y vuelve por Ashur con la banda cargándole encima. Es el
       caso «de cerca» de la 5.3, que lo resuelve; no se emparcha.
-   3. [ ] «De cerca» y la pregunta al jugador.
+   3. [x] «De cerca» y la pregunta al jugador. (2026-12-23) «De cerca»: un
+      enemigo enterado, con su bando en alerta, llega a la salida en 10 pasos
+      o menos según el mapa de peligro (`de_cerca`). Cuando alguien del grupo
+      está en el borde, quedan caídos adentro y hay enemigos de cerca, se
+      pregunta «Volver por ellos» o «Irse sin ellos» (antes, «Seguir
+      auxiliándolos» y «Dejarlos atrás»). Sin enemigos de cerca vuelven sin
+      preguntar. «Volver» solo se ofrece si alguien con las manos libres
+      llega, y no se vuelve a preguntar por los mismos (`vuelven_por`). Con
+      el jugador caído y enemigos de cerca, se van. La prueba de la copa
+      suma el caso perseguido: se van sin Ashur. En `errores_prueba_jugable`
+      desaparece la traba nueva de la 5.2 (palacio, Kazir, semilla 2):
+      quedan las tres de antes del plan; expuesto 45, sin progreso 1. Banco:
+      55 éxitos, 22 capturas, 27 retiradas, 0 bloqueos; mediana 3.6 ms por
+      pulso. Los avisos de tolerancia son los de antes y uno más (palacio,
+      barrio viejo: pulsos a la vista, 7 peores y 3 mejores).
 6. [ ] Cierre: actualizar los diseños que esto modifica y el contrato 16, y
    prueba jugable.
 

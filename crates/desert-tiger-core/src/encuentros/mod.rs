@@ -895,6 +895,9 @@ pub struct Encuentro {
     /// empezar el pulso siguiente.
     sucesos_pendientes: Vec<Suceso>,
     abandonados_confirmados: BTreeSet<IdFicha>,
+    /// Caídos por los que el jugador eligió volver: no se pregunta otra vez
+    /// por ellos (diseño de la evacuación, 3).
+    vuelven_por: BTreeSet<IdFicha>,
     evacuados: BTreeMap<IdFicha, IdFicha>,
     prioridad: Vec<usize>,
     sin_progreso: u8,
@@ -2185,9 +2188,15 @@ mod pruebas {
     }
     /// La traba de la copa (plan 093, 5.1): quien lleva el tesoro espera en
     /// la salida, otro carga a un caído detrás y el jugador quedó caído
-    /// adentro. Sin nadie que los persiga, tienen que sacarlos a todos.
+    /// adentro. Sin nadie que los persiga, tienen que sacarlos a todos; con
+    /// un enemigo de cerca y el jugador caído, se van sin él (5.3).
     #[test]
     fn evacuacion_la_copa_en_la_salida_no_traba_al_resto() {
+        for perseguidos in [false, true] {
+            evacuacion_la_copa(perseguidos);
+        }
+    }
+    fn evacuacion_la_copa(perseguidos: bool) {
         use crate::{ObjetoInicial, RelacionInicial, TipoRelacion};
         let mut d = datos(5, 4);
         let objeto = IdObjeto::desde_posicion(0).unwrap();
@@ -2206,17 +2215,18 @@ mod pruebas {
             }],
         )
         .unwrap();
+        let guardias: Vec<IdActor> = if perseguidos { vec![actor(4)] } else { vec![] };
         let mut e = Encuentro::fijo_robo(
             &m,
             &[actor(0), actor(1), actor(2), actor(3)],
             objeto,
             None,
-            &[],
+            &guardias,
             &mut Dado(19),
             RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
         )
         .unwrap();
-        assert_eq!(e.fichas.len(), 4);
+        assert_eq!(e.fichas.len(), if perseguidos { 5 } else { 4 });
         let salida = e.entrada;
         let adentro = e.botin.as_ref().unwrap().posicion;
         let detras = e
@@ -2243,6 +2253,20 @@ mod pruebas {
         for k in 0..64 {
             e.espacios_descubiertos.insert(IdEspacio(k));
         }
+        // El perseguidor, enterado, a pocos pasos de la salida.
+        if perseguidos {
+            let cerca = (4..9)
+                .map(|dx| Posicion {
+                    x: salida.x + dx,
+                    ..salida
+                })
+                .find(|p| e.suelo(*p) && e.fichas.iter().all(|f| f.posicion != *p))
+                .unwrap();
+            e.fichas[4].posicion = cerca;
+            let id = e.fichas[4].id;
+            e.enterados.insert(id);
+            e.direccion.alerta.extend([true, false]);
+        }
         e.recordar_terreno();
         e.reconsiderar(true);
         for _ in 0..300 {
@@ -2250,6 +2274,12 @@ mod pruebas {
                 break;
             }
             e.avanzar(&mut Dado(19)).unwrap();
+        }
+        if perseguidos {
+            assert!(e.desenlace.is_some(), "{:?}", e.direccion.oportunidad);
+            assert!(!e.fichas[0].salio);
+            assert!(e.abandonados_confirmados.contains(&e.fichas[0].id));
+            return;
         }
         assert_eq!(
             e.desenlace,

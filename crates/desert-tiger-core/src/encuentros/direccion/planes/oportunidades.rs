@@ -16,7 +16,16 @@ impl Encuentro {
         if let Some(o) = &self.direccion.oportunidad
             && !self.jugador_decide()
         {
-            let _ = self.elegir(o.por_defecto());
+            // Con el jugador caído y enemigos de cerca, se van (diseño de la
+            // evacuación, 3).
+            let opcion = if matches!(o.situacion, Situacion::EvacuacionIncompleta { .. })
+                && self.de_cerca()
+            {
+                Opcion::Abandonar
+            } else {
+                o.por_defecto()
+            };
+            let _ = self.elegir(opcion);
         }
     }
     /// Si el personaje del jugador está en condiciones de decidir: no está

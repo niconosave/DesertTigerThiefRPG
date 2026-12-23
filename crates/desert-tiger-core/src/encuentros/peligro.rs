@@ -341,6 +341,18 @@ impl<'a> MapaPeligro<'a> {
             .filter_map(|(_, t)| self.ataque(t, p))
             .min()
     }
+    /// Llegada a `p` de los rivales que `cuenta`.
+    pub(super) fn llegada_rival_de(
+        &self,
+        p: Posicion,
+        cuenta: impl Fn(IdFicha) -> bool,
+    ) -> Option<u8> {
+        self.alcance_rival
+            .iter()
+            .filter(|(id, _)| cuenta(*id))
+            .filter_map(|(_, t)| self.ataque(t, p))
+            .min()
+    }
     /// Llegada rival sin contar a `excluir`.
     pub(super) fn llegada_rival_sin(&self, p: Posicion, excluir: IdFicha) -> Option<u8> {
         self.alcance_rival
