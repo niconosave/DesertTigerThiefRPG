@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Borrador para revisión; no fija todavía todas las reglas |
-| Versión | 0.4 |
+| Estado | Borrador para revisión; adaptado al refactor de combate mergeado |
+| Versión | 0.5 |
 | Fecha | 2026-12-23 |
 | Técnica | [Diseño técnico de acciones acrobáticas](../tecnica/acciones/16-acciones-acrobaticas.md) |
 | Desarrollo | [Plan de trepar](../planes/pendientes/2026-12-23-76-trepar.md) |
@@ -89,12 +89,14 @@ cada acción habilita.
 
 El orden del pulso también forma parte del diseño. Las intenciones se
 proponen desde la instantánea previa; después se resuelven los golpes y las
-reacciones. Solo entonces se tiran los chequeos de trepar o saltar de las
-fichas que no fueron detenidas ni incapacitadas, y sus destinos entran en el
-reparto simultáneo de casillas. Una ficha detenida por una reacción no
-consume su tirada de desplazamiento. Un fallo de desplazamiento tampoco
-cuenta como progreso: si contara, ocultaría el bloqueo y la IA repetiría la
-misma ruta sin que el sistema ofreciera una decisión.
+reacciones y luego las interacciones (abrir, recoger, liberar, soltar). Solo
+entonces, al comenzar el movimiento, se tiran los chequeos de trepar o saltar
+de las fichas que no fueron detenidas ni incapacitadas ni consumieron su
+acción en una interacción, y sus destinos entran en el reparto simultáneo de
+casillas. Una ficha detenida por una reacción no consume su tirada de
+desplazamiento. Un fallo de desplazamiento tampoco cuenta como progreso: si
+contara, ocultaría el bloqueo y la IA repetiría la misma ruta sin que el
+sistema ofreciera una decisión.
 
 ## 4. Trepar
 
@@ -408,8 +410,11 @@ Por eso cada acción acrobática debe entregarse con su parte de planificación:
    llegada de un rival que trepa, nada o salta; los guardias en rutina, en
    cambio, siguen caminando por sus puestos (ver exclusiones abajo).
 4. **Conversión a intención.** Al ejecutar el primer paso de una ruta, el
-   comportamiento debe proponer la `Intento` correspondiente, no un
-   `Mover` genérico que el resolver interprete como caminar.
+   reparto de encargos debe proponer la `Intento` correspondiente, no un
+   `Mover` genérico que el resolver interprete como caminar. Las maniobras y
+   los planes siguen sin saber locomoción: solo cambian los productores del
+   primer paso (rutas de decisión, ruta táctica de postura y, si se habilita,
+   el camino congelado de una carga).
 5. **Replanificación tras el fallo.** Si el salto falla, la ficha cae o se
    agarra, la ruta anterior ya no vale: el siguiente pulso se replantea
    desde la posición real, con la ficha agarrada, en el agua o en el suelo.
@@ -434,9 +439,13 @@ Deliberadamente quedan fuera de esta extensión:
 
 - **Los planes y papeles no cambian.** Siguen eligiendo destino; la ruta
   decide el medio.
-- **El contacto cuerpo a cuerpo no se amplía.** Estar en otro nivel apoyado
-  en una pared o en la superficie no pone automáticamente en contacto, igual
-  que hoy una escalera no lo hace.
+- **El contacto cuerpo a cuerpo no se amplía por accidente.** Hoy una
+  escalera sí pone en contacto entre niveles; si un trepador intermedio peleará
+  desde la pared o un nadador desde la superficie es una decisión explícita,
+  no una consecuencia de reutilizar la transición vertical.
+- **La carga en carrera no gana acrobacias por accidente.** Sus caminos se
+  congelan al lanzarse; permitir una trepada o un salto dentro de ese camino
+  exige decidir cómo se simula el riesgo de fallo antes del choque.
 - **Las rutinas de guardia siguen caminando.** Un guardia en puesto no
   abandona su ronda trepando o nadando por iniciativa propia.
 - **La generación sigue colocando fichas solo en suelo firme.** Que una
