@@ -1356,6 +1356,54 @@ Reemplazan parte de 4.10. No cambian los límites de la capa 6:
 - Un aliado con el encargo `EnEspera` no cuenta como «sin ruta».
 - `maniobras/perseguir.rs`: `la_fuga_se_aleja` decide si se propone y si
   termina, con `Direccion::previas`. `COMBUSTIBLE_PERSECUCION` no la agota.
+  *Retirado en 4.12.*
+
+### 4.12 Ajustes del plan 093 (2026-12-23)
+
+Diseños: [la carga y la formación](../../diseno/combate-carga-y-formacion.md)
+y [la evacuación](../../diseno/encuentros-evacuacion.md). No cambian los
+límites de la capa 6:
+
+- **Planes en vez de órdenes.** Las órdenes del jugador son planes. Se borró
+  la consigna `PorElJefe`: «Por el objetivo» es el plan `PorElObjetivo`
+  (`Ida`: va uno, el de menos riesgo; los demás, `Papel::Retener`). La
+  maniobra del bando sigue como `TipoComportamiento::PorElJefe`
+  («¡A la cabeza!»).
+- **El grupo junto.** Bono por compañeros al lado, hasta +2. Una sola forma de
+  elegir casilla de ataque para la carga y la pelea. Nadie levanta a un caído
+  en plena pelea.
+- **La carga** (`maniobras/arrime.rs`, `maniobras/cargar.rs`,
+  `direccion/carrera.rs`):
+  - `Arrime` (blanco, líder, destino, casillas, escondido) se guarda en
+    `PlanLocal::arrime` y pasa de un plan a otro; `Papel::Arrime` reemplaza a
+    `Papel::Ubicarse`. Se lanzan con `listos_para_cargar`.
+  - `Carrera` guarda al lanzarse `caminos` y `contracargan`: los dos bandos
+    corren por caminos fijos hasta el choque (6 pasos como mucho).
+  - Mientras dura, nadie vuelve a decidir (`plan_en_la_carga`); los dos
+    bandos se sueltan juntos.
+  - Al chocar se registra `Suceso::ChoqueDeCarga`; la app reconoce así el
+    pulso del choque y muestra la chispa con los golpes.
+  - Se borraron `lugar_para_cargar`, `valor_desde`, `con_los_nuestros_en` y
+    `llegada_al_contacto`.
+- **La evacuación** (`maniobras/manos.rs`, `reglas/mover.rs`,
+  `resultado.rs`):
+  - `reparto_de_manos` decide quién carga a quién para la escolta, Salir y
+    Retirada; `encargo_evacuar` solo cumple el papel `Portador`.
+  - Al salir se deja afuera la persona o el tesoro; el tesoro queda con
+    `fuera` y conserva su `portador` (quien lo sacó). Quien no tiene a quién
+    llevar espera junto a la salida si otro va por un caído. El rescatado
+    sale aunque queden caídos. Cada uno lleva una sola cosa.
+  - `de_cerca`: un enemigo enterado, con su bando en alerta, a `DE_CERCA`
+    (10) pasos de la salida según el mapa de peligro. Con alguien en el
+    borde, caídos adentro y enemigos de cerca, `pregunta_al_borde` abre la
+    evacuación incompleta; «Volver» deja a los caídos en
+    `Encuentro::vuelven_por`. Con el jugador caído y enemigos de cerca se
+    elige «Abandonar».
+  - Se borraron `salida_retenida`, el custodio y `soltar_custodio`.
+- **La persecución.** Se retira `la_fuga_se_aleja`: termina cuando todos
+  usaron su impulso, o cuando ya no queda a quién perseguir (cayeron,
+  salieron o se perdieron de vista). Cubre (cuenta como impulso usado) solo
+  quien se queda quieto en un puesto que no toca a nadie.
 
 ## 7. Errores y validaciones
 

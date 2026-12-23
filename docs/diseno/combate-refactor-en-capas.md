@@ -605,7 +605,8 @@ rehicieron para que la decisión salga bien desde el principio:
   como se pueda; yendo abiertamente, uno solo. Reemplaza a la distancia fija al
   líder.
 - **Perseguir dura mientras se gana terreno.** Antes se agotaba por un número
-  fijo y volvía a empezar.
+  fijo y volvía a empezar. *Cambiado en el PLAN-2026-093 (2026-12-23):*
+  alejarse no termina la persecución; dura mientras quede a quién perseguir.
 
 La prueba jugable del 2026-12-21 mostró lo que sigue sin resolverse: el lugar
 para cargar no mira si el grupo queda junto, los que cargan llegan de a uno y la

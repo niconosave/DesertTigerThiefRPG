@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Diseño aceptado por el usuario (2026-12-21). Hechas las etapas 1, 2 y 4, la carrera y la 4.9. La 4.10 está en código hasta su paso 3.6.4; la 4.11 es una propuesta, sin código (2026-12-22) |
+| Estado | Hecho (2026-12-23, PLAN-2026-093): etapas 1, 2 y 4, la carrera, 4.9, 4.10, 4.11, 4.12 y 4.13. Lo anotado «para después» sigue pendiente |
 | Plan | [PLAN-2026-093](../planes/pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md), etapas 1 a 4 |
 | Modifica | [Comportamientos, peligro y temple](./combate-comportamientos-peligro-y-temple.md): «Al caído», «Apoyo mutuo» y «Carga pareja» |
 
@@ -176,9 +176,9 @@ La forma de línea no hace falta. Existía para que nadie llegara solo y recibie
 todos los golpes, y con la carrera los golpes empiezan cuando terminó de correr
 el grupo. Además, 461 de los 705 pulsos en línea se iban en formarla.
 
-> **4.10, punto 2 (propuesta):** «Ubicarse» rompe la línea y se arrima de más.
-> Lo reemplaza un solo arrime que forma la línea de «Juntos» alrededor de un
-> líder, al borde de la carrera.
+> **4.10, punto 2 (hecho):** «Ubicarse» rompía la línea y se arrimaba de más.
+> Lo reemplazó un solo arrime (4.12) que forma la línea de «Juntos» alrededor
+> de un líder, al borde de la carrera.
 
 ### 4.2 Cuándo se lanzan
 
@@ -482,7 +482,7 @@ mismos que la referencia del banco. No se midió todavía si la cuenta acierta
 - **Más cálculo:** dos cuentas por bando en cada pulso con el rival cerca. Se
   mide primero.
 
-### 4.10 La carga calculada una vez (propuesta, 2026-12-22)
+### 4.10 La carga calculada una vez (hecha, 2026-12-22)
 
 Sale de la segunda prueba jugable: 10 partidas del 2026-12-21, después de la
 4.9. Sin código hasta el visto bueno.
@@ -912,7 +912,7 @@ En las 96 partidas automáticas, el banco y el rendimiento, como en cada etapa.
 Para después: mantener la formación como recurso de cualquier plan, también en
 la pelea. El arrime es su primer uso.
 
-### 4.11 La carga en curso: los dos bandos hasta el final (propuesta, 2026-12-22)
+### 4.11 La carga en curso: los dos bandos hasta el final (hecha, 2026-12-22)
 
 #### Lo que se vio
 
@@ -1167,7 +1167,7 @@ la presentación.
 - **Los de ese bando que pelean en otro lado** no empiezan nada nuevo durante
   la carga: siguen con su papel.
 
-### 4.12 El arrime: el diseño del código (propuesta, 2026-12-22)
+### 4.12 El arrime: el diseño del código (hecho, 2026-12-22)
 
 Es el punto 2 de la 4.10, «Un solo arrime». Aquella propuesta se escribió
 antes de la 4.11. Acá se revisa contra el código de hoy y se dice dónde va
@@ -1552,7 +1552,7 @@ Los tres pasos de la sección 4 son estados, siempre en ese orden:
 El grupo está en uno solo de esos estados. Después del choque, los que quedaron
 pegados golpean y los libres se suman, como en cualquier pelea.
 
-> **4.10 (propuesta):** «Ubicarse» pasa a ser «Arrimarse», y se saltea si ya
+> **4.10 (hecho):** «Ubicarse» pasa a ser «Arrimarse», y se saltea si ya
 > están en posición.
 
 «Cargar» no es un plan aparte, sino una maniobra de Asaltar. Si el jugador la

@@ -383,6 +383,13 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       mediana 3.6 ms por pulso, máximo 171 ms (antes 110).
 6. [ ] Cierre: actualizar los diseños que esto modifica y el contrato 16, y
    prueba jugable.
+   1. [x] Diseños y contratos. (2026-12-23) El diseño de la carga queda
+      «hecho» (4.10 a 4.13); el de la evacuación ya lo estaba. En el diseño
+      del refactor en capas, la persecución dura mientras quede a quién
+      perseguir. El contrato 14 apunta a `PorElObjetivo` donde decía la
+      consigna `PorElJefe`. El contrato 16 suma la sección 4.12 (ajustes de
+      este plan) y retira `la_fuga_se_aleja` de la 4.11.
+   2. [ ] Prueba jugable final.
 
 La 1 va primero para que lo demás se construya sin marcas compartidas. La 3
 necesita la 2, porque la carrera usa el reparto de casillas. La 5 no depende de
