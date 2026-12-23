@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-094 |
-| Estado | En curso: plan aceptado (2026-12-23); etapas 1 a 4 hechas; sigue la 5 |
+| Estado | En curso: plan aceptado (2026-12-23); etapas 1 a 5 hechas (falta la prueba jugable del 9); sigue la 6 |
 | Creado | 2026-12-23 |
 | Actualizado | 2026-12-23 |
 
@@ -161,9 +161,19 @@ los combates 1 a 6.
    Sigue además la traba de la evacuación de la 3.4 (8 contra 8, sin alerta,
    semilla 6). El usuario valoró la serie: en estos casos se ve mucho mejor
    cómo se dan los combates.
-5. [ ] **El palacio** (combate 9): el palacio de siempre con el mundo falso,
+5. [x] **El palacio** (combate 9): el palacio de siempre con el mundo falso,
    sin alerta. Si la vigilancia no sale bien con el mundo falso, el combate
    queda para después y se anota por qué.
+
+   **Hecha (2026-12-23).** El combate 9 usa el escenario de siempre
+   «Palacio, barrio viejo, sin agua» sobre el mundo falso, por el mismo
+   `generar_forzado` del menú de desarrollo: los defensores y la vigilancia
+   salen como en la partida y no se reubica a nadie. La vigilancia anduvo con
+   el mundo falso: el grupo entra emboscando y hay guardias sin enterarse. Con
+   el jefe falso, sin relaciones, «los suyos» son 3: el jefe y dos guardias.
+   Con las semillas 1 a 3: victoria (253 pulsos), victoria (149) y retirada
+   (203); ninguna traba.
+
 6. [ ] **La evacuación** (combate 10): un robo en el vacío, con uno del grupo
    caído junto al tesoro y los enemigos lejos.
 7. [ ] **Cierre:** el diseño pasa a «hecho», se documenta `--combates` donde

@@ -22,6 +22,9 @@ pub enum Inicio {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Lugar {
     Vacio(Vacia),
+    /// Un escenario del menú de desarrollo, por su nombre, con los
+    /// defensores que salen del mundo falso y su vigilancia.
+    Forzado(&'static str),
 }
 
 /// Un combate de prueba.
@@ -29,7 +32,8 @@ enum Lugar {
 pub struct CombateDePrueba {
     pub nombre: &'static str,
     lugar: Lugar,
-    /// Cuántos hay en el grupo y entre los rivales.
+    /// Cuántos hay en el grupo y entre los rivales; en un escenario de
+    /// siempre (`rivales` 0), los rivales salen del mundo.
     pub grupo: u8,
     pub rivales: u8,
     pub inicio: Inicio,
@@ -156,6 +160,15 @@ const COMBATES: &[CombateDePrueba] = &[
             false,
         )
     },
+    CombateDePrueba {
+        nombre: "Palacio, 4 contra los suyos, sin alerta",
+        lugar: Lugar::Forzado("Palacio, barrio viejo, sin agua"),
+        grupo: 4,
+        rivales: 0,
+        inicio: Inicio::Silencio,
+        rivales_dispersos: false,
+        separacion: 0,
+    },
 ];
 
 /// Los combates de prueba, en orden.
@@ -211,7 +224,10 @@ impl CombateDePrueba {
         mundo: &Mundo,
         azar: &mut dyn FuenteAzar,
     ) -> Result<Encuentro, ErrorEncuentro> {
-        let Lugar::Vacio(vacia) = self.lugar;
+        let vacia = match self.lugar {
+            Lugar::Vacio(vacia) => vacia,
+            Lugar::Forzado(nombre) => return self.forzado(nombre, mundo, azar),
+        };
         let receta = Receta::Vacia(vacia);
         let grupo: Vec<IdActor> = (0..usize::from(self.grupo)).map(actor).collect();
         let jefe = self.jefe_rival();
@@ -249,6 +265,33 @@ impl CombateDePrueba {
         }
         e.recordar_terreno();
         e.registrar_direccion(false);
+        Ok(e)
+    }
+
+    /// Un escenario de siempre sobre el mundo falso, sin tocar a nadie: los
+    /// defensores y la vigilancia salen como en la partida.
+    fn forzado(
+        &self,
+        nombre: &str,
+        mundo: &Mundo,
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<Encuentro, ErrorEncuentro> {
+        let escenario = super::escenarios_de_desarrollo()
+            .iter()
+            .find(|e| e.nombre == nombre)
+            .ok_or("escenario de prueba desconocido")?;
+        let situacion = SituacionMision {
+            lugar: IdLugar::desde_posicion(0).map_err(|_| "lugar de prueba")?,
+            grupo: (0..usize::from(self.grupo)).map(actor).collect(),
+            mision: Mision::Matar(self.jefe_rival()),
+            hora: mision::HORA_DE_LLEGADA,
+        };
+        let semilla = sortear(azar, usize::MAX)? as u64;
+        let mut e = Encuentro::generar_forzado(mundo, &situacion, semilla, Some(escenario), azar)?;
+        if self.inicio == Inicio::Alerta {
+            e.abrir_combate();
+            e.registrar_direccion(false);
+        }
         Ok(e)
     }
 
@@ -374,12 +417,14 @@ mod pruebas {
                 .unwrap_or_else(|e| panic!("{}: {e:?}", c.nombre));
             let aliados = e.fichas.iter().filter(|f| f.aliado).count();
             assert_eq!(aliados, usize::from(c.grupo), "{}", c.nombre);
-            assert_eq!(
-                e.fichas.len() - aliados,
-                usize::from(c.rivales),
-                "{}",
-                c.nombre
-            );
+            if c.rivales > 0 {
+                assert_eq!(
+                    e.fichas.len() - aliados,
+                    usize::from(c.rivales),
+                    "{}",
+                    c.nombre
+                );
+            }
             let silencio = !e.sin_enterarse().is_empty();
             assert_eq!(silencio, c.inicio == Inicio::Silencio, "{}", c.nombre);
             for _ in 0..5 {
