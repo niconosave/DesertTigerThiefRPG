@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-094 |
-| Estado | En curso: plan aceptado (2026-12-23); etapas 1 y 2 hechas |
+| Estado | En curso: plan aceptado (2026-12-23); etapas 1 a 3.3 hechas; falta la prueba jugable 3.4 |
 | Creado | 2026-12-23 |
 | Actualizado | 2026-12-23 |
 
@@ -91,14 +91,33 @@ los combates 1 a 6.
    combates 7 y 10. Prueba: `cada_combate_se_arma_y_juega`; el core sigue con
    las 3 fallas de siempre.
 3. [ ] **La sesión y la terminal.**
-   1. [ ] La app: una sesión que juega la serie en orden con la pantalla del
+   1. [x] La app: una sesión que juega la serie en orden con la pantalla del
       encuentro y guarda, por combate, el resultado, los pulsos, los caídos de
       cada bando, las cargas y los choques, las persecuciones y si se trabó.
       Cada combate deja su registro en `target/registros-combate`.
-   2. [ ] La terminal: `--combates [filtro]` arranca la serie sin pasar por el
+   2. [x] La terminal: `--combates [filtro]` arranca la serie sin pasar por el
       mapa del mundo; al final, la pantalla de resultados.
-   3. [ ] Los combates 1 a 6 (el espacio vacío).
+   3. [x] Los combates 1 a 6 (el espacio vacío).
    4. [ ] Prueba jugable de los combates 1 a 6.
+
+   **3.1 a 3.3 hechas (2026-12-23).** La serie es un modo de la partida:
+   `Partida::combates_de_prueba(contenido, config, filtro)`
+   (`sesion/serie_prueba.rs`). Cada combate se arma con su mundo falso, que
+   reemplaza al de la partida mientras dura la serie; se juega con la vista del
+   encuentro de siempre, sin relato (no se publican las fronteras de eventos), y
+   al cerrarlo se anota su fila y empieza el siguiente. Las cuentas salen de los
+   sucesos de cada pulso: cargas (`Acometida`), choques (`ChoqueDeCarga`),
+   persecuciones (`ComportamientoIniciado` de `Perseguir`); trabas: «se trabó»
+   si el motor se bloqueó, o los pulsos sin avance si llegaron a 30. Caídos:
+   incapacitados o muertos. Al final, la vista nueva
+   `VistaSesion::ResultadosCombates`; en la terminal, una ventana con una
+   entrada por combate, y Enter o Q salen. `--combates [filtro]` en la
+   terminal; el filtro no distingue mayúsculas. Los nombres del grupo y del
+   jefe rival son los de los actores del contenido con esos números. Prueba:
+   `la_serie_llega_a_los_resultados` (app). Con la semilla 1 y las opciones
+   por defecto la serie dio: 1 retirada (46 pulsos), 2 victoria (57),
+   3 retirada (296), 4 victoria (82), 5 captura (45), 6 captura (40); ninguna
+   traba. Fallas de siempre: app 1, terminal 39.
 4. [ ] **Los obstáculos** (core, receta vacía).
    1. [ ] Muros y huecos en el piso; pasos angostos: una barrera de lado a lado
       con dos o tres pasos.

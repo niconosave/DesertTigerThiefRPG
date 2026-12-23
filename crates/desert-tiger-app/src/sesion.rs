@@ -9,6 +9,8 @@ mod eventos_pruebas;
 #[cfg(test)]
 mod pasajes_pruebas;
 mod registro_combate;
+mod serie_prueba;
+pub use serie_prueba::FilaCombatePrueba;
 use crate::contenido::{
     ArteLugar, ClaveTipoTile, ContenidoValidado, CoordenadaMapa, EstadoMapa, RetratoActor,
 };
@@ -140,6 +142,8 @@ pub enum VistaSesion {
     PresentandoAccion(VistaFragmento),
     EsperandoDecision(VistaDecision),
     Fatal(VistaFatal),
+    /// Al final de los combates de prueba: una fila por combate.
+    ResultadosCombates(Vec<FilaCombatePrueba>),
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VistaMundo {
@@ -372,6 +376,8 @@ pub struct Partida {
     escenario_forzado: Option<usize>,
     /// Opción de desarrollo: la franja del día de los próximos ataques.
     franja_forzada: Option<desert_tiger_core::encuentros::Franja>,
+    /// Los combates de prueba, si la partida es solo eso.
+    serie: Option<serie_prueba::Serie>,
 }
 fn error_crear(detalle: String) -> ErrorCrearPartida {
     ErrorCrearPartida {
@@ -445,6 +451,7 @@ impl Partida {
             invulnerables: false,
             escenario_forzado: None,
             franja_forzada: None,
+            serie: None,
         };
         if let Err(e) = partida.abrir_fechas(inicio, true, eventos_partida::Continuacion::Inicial) {
             partida.fatal(CodigoFatalSesion::EventoNarrativo, e);
@@ -1937,6 +1944,7 @@ mod pruebas {
                 VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                     panic!("vista inesperada durante Viajar")
                 }
+                VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
                 VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
             };
         }
@@ -2013,6 +2021,7 @@ mod pruebas {
                         VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                             panic!("vista inesperada durante Viajar")
                         }
+                        VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
                         VistaSesion::Fatal(f) => {
                             panic!("destino {destino:?}, semilla {semilla}: {}", f.mensaje)
                         }
@@ -2055,6 +2064,7 @@ mod pruebas {
                     VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                         panic!("vista inesperada durante Viajar")
                     }
+                    VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
                     VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
                 };
             }

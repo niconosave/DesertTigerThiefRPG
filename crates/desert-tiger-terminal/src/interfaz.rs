@@ -1146,6 +1146,8 @@ impl Interfaz {
                 }
             }
             VistaSesion::EsperandoOrdenes(_) | VistaSesion::ProcesandoCierre { .. } => {}
+            VistaSesion::ResultadosCombates(_) if tecla == KeyCode::Enter => self.salir = true,
+            VistaSesion::ResultadosCombates(_) => {}
             VistaSesion::PresentandoEvento(_)
             | VistaSesion::EsperandoDecisionEvento(_)
             | VistaSesion::Acampando(_)
@@ -1523,6 +1525,14 @@ impl Interfaz {
             VistaSesion::Fatal(fatal) => {
                 self.dibujar_ventana(frame, region_mundo, "Error", &fatal.mensaje, None, recursos)
             }
+            VistaSesion::ResultadosCombates(filas) => self.dibujar_ventana(
+                frame,
+                region_mundo,
+                "Combates de prueba",
+                &tabla_combates(filas),
+                None,
+                recursos,
+            ),
             VistaSesion::Disponible(_)
             | VistaSesion::Acampando(_)
             | VistaSesion::EsperandoOrdenes(_)
@@ -1890,7 +1900,9 @@ impl Interfaz {
                 return arte_en(v.progreso.lugar_confirmado)
                     .or_else(|| arte_en(v.progreso.lugar_paisaje));
             }
-            VistaSesion::Acampando(_) | VistaSesion::Fatal(_) => return None,
+            VistaSesion::Acampando(_)
+            | VistaSesion::Fatal(_)
+            | VistaSesion::ResultadosCombates(_) => return None,
         };
         arte_en(id)
     }
@@ -1996,6 +2008,7 @@ impl Interfaz {
                 .map(|c| c.contexto())
                 .unwrap_or_default(),
             VistaSesion::Fatal(_) => "La sesión encontró un error fatal.".to_owned(),
+            VistaSesion::ResultadosCombates(_) => "Combates de prueba: resultados".to_owned(),
             VistaSesion::Disponible(mundo) => contexto_mundo(mundo),
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
                 let opcion = v
@@ -2058,6 +2071,7 @@ impl Interfaz {
             }
             ModoLocal::Normal => match &self.vista {
                 VistaSesion::Encuentro(_) => String::new(),
+                VistaSesion::ResultadosCombates(_) => " [Enter] Salir  [Q] Salir".into(),
                 VistaSesion::EsperandoOrdenes(_) => {
                     " [Esc] Volver al campamento  [D] Desarrollo  [Q] Salir".into()
                 }
@@ -5589,6 +5603,7 @@ mod pruebas {
                 VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                     panic!("vista inesperada durante Viajar")
                 }
+                VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
                 VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
             }
         }
@@ -6426,4 +6441,39 @@ mod pruebas {
         i.manejar_tecla(tecla(KeyCode::Enter));
         assert!(matches!(i.partida.vista(), VistaSesion::Disponible(_)));
     }
+}
+
+/// La pantalla final de los combates de prueba: una fila por combate
+/// (diseño de los combates de prueba, 3.5). Cada combate deja su registro en
+/// `target/registros-combate`.
+fn tabla_combates(filas: &[desert_tiger_app::FilaCombatePrueba]) -> String {
+    let mut texto = String::new();
+    for f in filas {
+        let nada = |n: u32, uno: &str, varios: &str| match n {
+            0 => String::new(),
+            1 => format!("1 {uno}"),
+            n => format!("{n} {varios}"),
+        };
+        let cargas = [
+            nada(f.cargas, "carga", "cargas"),
+            nada(f.choques, "choque", "choques"),
+        ]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
+        texto.push_str(&format!(
+            "{}\n  {} en {} pulsos · caídos {} / {} · {} · persecuciones: {} · trabas: {}\n\n",
+            f.nombre,
+            f.resultado,
+            f.pulsos,
+            f.caidos_grupo,
+            f.caidos_rivales,
+            if cargas.is_empty() { "sin cargas".into() } else { cargas },
+            f.persecuciones,
+            if f.trabas.is_empty() { "—" } else { &f.trabas },
+        ));
+    }
+    texto.push_str("Los registros de cada combate quedaron en target/registros-combate.");
+    texto
 }

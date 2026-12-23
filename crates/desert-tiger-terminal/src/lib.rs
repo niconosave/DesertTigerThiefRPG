@@ -84,8 +84,16 @@ where
     let _ = encuentro::CATALOGO.set(catalogo);
     let retratos = graficos::cargar_retratos(raiz_visual, opciones.graficos, &contenido)
         .map_err(|error| ErrorTerminal(format!("retratos alternativos: {error}")))?;
-    let partida = Partida::nueva(&contenido, ConfiguracionPartida { semilla: None })
-        .map_err(|error| ErrorTerminal(format!("partida: {error}")))?;
+    let configuracion = ConfiguracionPartida { semilla: None };
+    let partida = match &opciones.combates {
+        Some(filtro) => Partida::combates_de_prueba(
+            &contenido,
+            configuracion,
+            Some(filtro.as_str()).filter(|f| !f.is_empty()),
+        ),
+        None => Partida::nueva(&contenido, configuracion),
+    }
+    .map_err(|error| ErrorTerminal(format!("partida: {error}")))?;
     if let Some(faltante) = partida
         .mundo_visible()
         .mapa
@@ -117,6 +125,9 @@ struct Opciones {
     graficos: ModoGraficos,
     fondo_negro: bool,
     sin_audio: bool,
+    /// `--combates [filtro]`: la serie de combates de prueba en vez de la
+    /// partida; el filtro vacío los juega todos.
+    combates: Option<String>,
 }
 
 fn analizar_argumentos<I, S>(argumentos: I) -> Result<Opciones, ErrorTerminal>
@@ -131,7 +142,20 @@ where
     let mut graficos = None;
     let mut fondo_negro = false;
     let mut sin_audio = false;
+    let mut combates = None;
+    let mut iterador = iterador.peekable();
     while let Some(argumento) = iterador.next() {
+        if argumento == "--combates" {
+            if combates.is_some() {
+                return Err(ErrorTerminal("--combates no puede repetirse".into()));
+            }
+            combates = Some(
+                iterador
+                    .next_if(|s| !s.starts_with('-'))
+                    .unwrap_or_default(),
+            );
+            continue;
+        }
         if argumento == "--no-audio" {
             if sin_audio {
                 return Err(ErrorTerminal("--no-audio no puede repetirse".into()));
@@ -193,6 +217,7 @@ where
         graficos: graficos.unwrap_or_default(),
         fondo_negro,
         sin_audio,
+        combates,
     })
 }
 
@@ -340,6 +365,7 @@ mod pruebas {
                 graficos: ModoGraficos::Predeterminado,
                 fondo_negro: false,
                 sin_audio: false,
+                combates: None,
             }
         );
         assert!(analizar_argumentos(["juego", "--content"]).is_err());
@@ -504,6 +530,7 @@ mod pruebas {
                     VistaSesion::PresentandoEvento(_) | VistaSesion::EsperandoDecisionEvento(_) => {
                         panic!("catálogo vacío inesperado")
                     }
+                    VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
                     VistaSesion::Fatal(fatal) => panic!("sesión fatal: {}", fatal.mensaje),
                 };
             }
@@ -543,6 +570,7 @@ mod pruebas {
                 graficos: ModoGraficos::Predeterminado,
                 fondo_negro: false,
                 sin_audio: false,
+                combates: None,
             }
         );
         assert_eq!(

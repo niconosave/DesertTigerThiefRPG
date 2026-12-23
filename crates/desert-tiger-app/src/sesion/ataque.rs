@@ -103,6 +103,44 @@ pub(super) struct AtaqueActivo {
     /// Texto del registro de desarrollo aún no entregado a la interfaz.
     registro: String,
 }
+impl AtaqueActivo {
+    /// Un ataque que empieza, con la cabecera de su registro.
+    pub(super) fn nuevo(
+        id: u64,
+        motor: Encuentro,
+        azar: ChaCha12Rng,
+        captor_rescate: Option<IdActor>,
+        contenido: &ContenidoValidado,
+    ) -> Self {
+        let mut activo = AtaqueActivo {
+            captor_rescate,
+            rescate_confirmado: false,
+            botin_confirmado: false,
+            consecuencias_cierre_confirmadas: false,
+            buscados_por: None,
+            id,
+            motor,
+            azar,
+            pendiente: None,
+            secuencia: 0,
+            fronteras: Default::default(),
+            encuadre: None,
+            rivales_vistos: false,
+            efectos: vec![],
+            manchas: vec![],
+            registro: String::new(),
+        };
+        let nombre = |i| nombre_de(contenido, i);
+        let objetivo = activo
+            .motor
+            .objetivo
+            .and_then(|id| activo.motor.ficha(id))
+            .map(|f| nombre(f.identidad))
+            .unwrap_or_else(|| "un objetivo".into());
+        activo.registro = super::registro_combate::cabecera(&activo.motor, &objetivo, &nombre);
+        activo
+    }
+}
 /// La gente tigre tiene su propia garganta.
 /// El nombre de una ficha: el del actor, o «Guardia N» y «Sirviente N» para
 /// los genéricos (contrato 15, 4.14).
@@ -369,7 +407,7 @@ fn decision_visible(
             .unwrap_or(0),
     })
 }
-fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuentro {
+pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuentro {
     let m = &a.motor;
     let nombre = |i| nombre_de(c, i);
     let finalizado = m.desenlace.is_some();
@@ -751,6 +789,10 @@ impl Partida {
         Ok(())
     }
     fn publicar_frontera_encuentro(&mut self) -> Result<bool, String> {
+        // Los combates de prueba no tienen relato.
+        if self.serie.is_some() {
+            return Ok(false);
+        }
         let a = self.ataque.as_mut().ok_or("ataque ausente")?;
         if a.pendiente.is_some() {
             return Ok(false);
@@ -869,35 +911,7 @@ impl Partida {
             .ordinal
             .checked_add(1)
             .ok_or(ErrorIntencion::FaseIncompatible)?;
-        let activo = AtaqueActivo {
-            captor_rescate,
-            rescate_confirmado: false,
-            botin_confirmado: false,
-            consecuencias_cierre_confirmadas: false,
-            buscados_por: None,
-            id: self.ordinal,
-            motor,
-            azar,
-            pendiente: None,
-            secuencia: 0,
-            fronteras: Default::default(),
-            encuadre: None,
-            rivales_vistos: false,
-            efectos: vec![],
-            manchas: vec![],
-            registro: String::new(),
-        };
-        let mut activo = activo;
-        {
-            let nombre = |i| nombre_de(&self.contenido, i);
-            let objetivo = activo
-                .motor
-                .objetivo
-                .and_then(|id| activo.motor.ficha(id))
-                .map(|f| nombre(f.identidad))
-                .unwrap_or_else(|| "un objetivo".into());
-            activo.registro = super::registro_combate::cabecera(&activo.motor, &objetivo, &nombre);
-        }
+        let activo = AtaqueActivo::nuevo(self.ordinal, motor, azar, captor_rescate, &self.contenido);
         self.inicio = InstanteAccion {
             fecha: self.mundo.fecha(),
             fraccion: self.resto,
@@ -1021,6 +1035,10 @@ impl Partida {
             a.motor
                 .validar_conclusion(resultado)
                 .map_err(|_| ErrorIntencion::FaseIncompatible)?;
+            if self.serie.is_some() {
+                self.cerrar_combate_de_prueba();
+                return Ok(self.vista());
+            }
             let tiempo =
                 tiempo_encuentro(a.motor.pulso).map_err(|_| ErrorIntencion::FaseIncompatible)?;
             if let Err(e) = self.concluir_accion(tiempo) {
@@ -1081,6 +1099,9 @@ impl Partida {
             return Ok(self.vista());
         }
         nuevo.azar = azar.0;
+        if let Some(serie) = &mut self.serie {
+            serie.contar(&nuevo.motor);
+        }
         {
             let nombre = |i| nombre_de(&self.contenido, i);
             nuevo.encuadre =
