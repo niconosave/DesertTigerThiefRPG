@@ -358,6 +358,18 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       55 éxitos, 22 capturas, 27 retiradas, 0 bloqueos; mediana 3.6 ms por
       pulso. Los avisos de tolerancia son los de antes y uno más (palacio,
       barrio viejo: pulsos a la vista, 7 peores y 3 mejores).
+   4. [ ] Prueba jugable de la evacuación. (2026-12-23, en curso) El robo de
+      la copa en el palacio es muy difícil: no se llegó a probar con el
+      tesoro. Visto: con la banda encima y Ashur caído, los demás se van sin
+      él (es lo esperado: de cerca y con el jugador caído). Error
+      encontrado, de antes de este plan: la banda que perseguía decía «¡A
+      por ellos!» en cada pulso. La persecución se daba por resuelta en el
+      mismo pulso en que empezaba, porque contaba como «cubriendo» a todo
+      el que todavía no estaba pegado a un rival; ahora cubre solo quien se
+      queda quieto en su puesto. Queda la persecución que termina agotada a
+      los uno o dos pulsos y se vuelve a lanzar (la cuenta «persecución que
+      se reinicia», 28). Banco: 58 éxitos, 21 capturas, 28 retiradas, 0
+      bloqueos; los mismos avisos de tolerancia; mediana 3.6 ms por pulso.
 6. [ ] Cierre: actualizar los diseños que esto modifica y el contrato 16, y
    prueba jugable.
 

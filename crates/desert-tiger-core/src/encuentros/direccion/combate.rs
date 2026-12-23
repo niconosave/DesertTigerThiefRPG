@@ -930,10 +930,13 @@ impl Encuentro {
                     return Some(DesenlaceComportamiento::Agotado);
                 }
                 // La carga se resuelve cuando todos usaron su impulso, sin
-                // contar a quienes cubren: su puesto no toca a nadie.
+                // contar a quienes cubren: se quedan en su puesto, que no toca
+                // a nadie. Quien corre detrás de alguien no cubre: todavía no
+                // llegó.
                 let cubre = |id: &IdFicha| {
                     self.direccion.movimientos.get(id).is_some_and(|m| {
-                        !rivales.iter().any(|r| self.contacto(m.destino, r.posicion))
+                        self.ficha(*id).is_some_and(|f| m.destino == f.posicion)
+                            && !rivales.iter().any(|r| self.contacto(m.destino, r.posicion))
                     })
                 };
                 let todos_usaron = papeles
