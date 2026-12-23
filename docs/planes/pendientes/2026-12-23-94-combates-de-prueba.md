@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-094 |
-| Estado | En curso: plan aceptado (2026-12-23); etapas 1 a 5 hechas (falta la prueba jugable del 9); sigue la 6 |
+| Estado | En curso: plan aceptado (2026-12-23); etapas 1 a 6 hechas (faltan las pruebas jugables del 9 y el 10); sigue el cierre |
 | Creado | 2026-12-23 |
 | Actualizado | 2026-12-23 |
 
@@ -174,8 +174,19 @@ los combates 1 a 6.
    Con las semillas 1 a 3: victoria (253 pulsos), victoria (149) y retirada
    (203); ninguna traba.
 
-6. [ ] **La evacuación** (combate 10): un robo en el vacío, con uno del grupo
+6. [x] **La evacuación** (combate 10): un robo en el vacío, con uno del grupo
    caído junto al tesoro y los enemigos lejos.
+
+   **Hecha (2026-12-23).** El combate 10 roba el tesoro en vez de matar al
+   jefe. El mundo falso suma el tesoro, guardado en el lugar; el jefe va como
+   un defensor más. El tesoro queda 16 casillas adelante del grupo, con el
+   último del grupo incapacitado al lado, y los rivales a 38 columnas. Con
+   las semillas 1 a 5, el grupo toma el tesoro, carga al caído y salen todos
+   en 41 o 42 pulsos: victoria, sin pelea. Los rivales no llegan nunca,
+   tampoco con el tesoro a 8 casillas (25 pulsos). Parece lo mismo que se vio
+   en los pasos angostos (4.3): los defensores se quedan defendiendo y no
+   salen a buscar al grupo. Así, «de cerca» no se prueba en este combate.
+   Queda para después, con lo de la 4.3.
 7. [ ] **Cierre:** el diseño pasa a «hecho», se documenta `--combates` donde
    corresponda (contrato o componente de la terminal) y prueba jugable de la
    serie completa.

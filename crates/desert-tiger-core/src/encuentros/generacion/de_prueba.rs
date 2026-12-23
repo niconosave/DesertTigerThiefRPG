@@ -6,7 +6,8 @@
 use super::recetas::vacia::{Obstaculo, Vacia};
 use super::*;
 use crate::{
-    ActorInicial, DatosInicialesMundo, Fecha, IdLugar, IdMapa, LugarInicial, Mes, UbicacionActor,
+    ActorInicial, Caracteristica, DatosInicialesMundo, ExtremoRelacion, Fecha, IdLugar, IdMapa,
+    IdObjeto, LugarInicial, Mes, ObjetoInicial, RelacionInicial, TipoRelacion, UbicacionActor,
 };
 
 /// Cómo empieza el combate.
@@ -42,6 +43,9 @@ pub struct CombateDePrueba {
     rivales_dispersos: bool,
     /// Columnas entre el frente de un bando y el del otro.
     separacion: u16,
+    /// Robar un tesoro en vez de matar al jefe: el tesoro queda adelante del
+    /// grupo, con uno del grupo caído al lado (diseño, 3.4, combate 10).
+    robo: bool,
 }
 
 const CHICO: Vacia = Vacia {
@@ -85,6 +89,7 @@ const fn combate(
         inicio,
         rivales_dispersos,
         separacion: CERCA,
+        robo: false,
     }
 }
 
@@ -168,6 +173,19 @@ const COMBATES: &[CombateDePrueba] = &[
         inicio: Inicio::Silencio,
         rivales_dispersos: false,
         separacion: 0,
+        robo: false,
+    },
+    CombateDePrueba {
+        separacion: LEJOS,
+        robo: true,
+        ..combate(
+            "Evacuación: robo en el vacío, 4 contra 4, en alerta, lejos",
+            GRANDE,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
     },
 ];
 
@@ -176,8 +194,16 @@ pub fn combates_de_prueba() -> &'static [CombateDePrueba] {
     COMBATES
 }
 
+/// Lo que el tesoro de la evacuación está adelante del grupo: el viaje
+/// de ida y vuelta le da tiempo a los rivales de llegar.
+const ADENTRO: u16 = 16;
+
 /// Distancia mínima entre dos rivales dispersos.
 const SEPARACION_DISPERSOS: u16 = 5;
+
+fn tesoro() -> IdObjeto {
+    IdObjeto::desde_posicion(0).expect("id de objeto de prueba")
+}
 
 fn actor(i: usize) -> IdActor {
     IdActor::desde_posicion(i).expect("id de actor de prueba")
@@ -207,9 +233,28 @@ impl CombateDePrueba {
             actor_jugador: actor(0),
             companeros: (1..grupo).map(actor).collect(),
             variables_globales: vec![],
-            relaciones: vec![],
+            relaciones: if self.robo {
+                vec![RelacionInicial {
+                    mercancia: None,
+                    tipo: TipoRelacion::GuardadoEn,
+                    origen: ExtremoRelacion::Objeto(tesoro()),
+                    destino: ExtremoRelacion::Lugar(lugar),
+                }]
+            } else {
+                vec![]
+            },
         };
-        Mundo::nuevo(datos).map_err(|_| "mundo de prueba".into())
+        let objetos = if self.robo {
+            vec![ObjetoInicial {
+                id: tesoro(),
+                caracteristicas: vec![
+                    Caracteristica::nueva("tesoro".into()).map_err(|_| "rasgo de prueba")?,
+                ],
+            }]
+        } else {
+            vec![]
+        };
+        Mundo::nuevo_con_elementos(datos, 0, objetos).map_err(|_| "mundo de prueba".into())
     }
 
     /// El jefe rival: el actor que sigue al grupo.
@@ -231,16 +276,24 @@ impl CombateDePrueba {
         let receta = Receta::Vacia(vacia);
         let grupo: Vec<IdActor> = (0..usize::from(self.grupo)).map(actor).collect();
         let jefe = self.jefe_rival();
-        let defensores = (1..self.rivales)
-            .map(|numero| Identidad::Generico {
+        // Al robar, el jefe es un defensor más; al matar, va aparte.
+        let defensores = self
+            .robo
+            .then_some(Identidad::Actor(jefe))
+            .into_iter()
+            .chain((1..self.rivales).map(|numero| Identidad::Generico {
                 clase: ClaseGenerico::Guardia,
                 numero,
-            })
+            }))
             .collect();
         let pedido = Pedido {
             mundo,
             grupo: &grupo,
-            mision: Mision::Matar(jefe),
+            mision: if self.robo {
+                Mision::Robar(tesoro())
+            } else {
+                Mision::Matar(jefe)
+            },
             jefe: Some(jefe),
             defensores,
             escoltas: BTreeSet::new(),
@@ -327,6 +380,21 @@ impl CombateDePrueba {
         } else {
             bloque(rivales.len(), frente_rival, medio, 1)
         };
+        if self.robo {
+            // El tesoro, `ADENTRO` casillas adelante del grupo; el caído, el
+            // último del grupo, al lado.
+            let en = Posicion {
+                x: frente_grupo + ADENTRO,
+                y: medio,
+                z: vacia.pie(frente_grupo + ADENTRO),
+            };
+            if let Some(b) = &mut e.botin {
+                b.posicion = en;
+            }
+            let caido = *grupo.last().ok_or("grupo vacío")?;
+            e.fichas[caido].posicion = Posicion { x: en.x + 1, ..en };
+            e.fichas[caido].golpes = 2;
+        }
         for (k, p) in casillas.into_iter().enumerate() {
             e.fichas[rivales[k]].posicion = Posicion {
                 z: vacia.pie(p.x),
