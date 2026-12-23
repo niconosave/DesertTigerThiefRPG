@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Borrador, tercera vuelta con las respuestas del usuario (2026-12-23), sin código. Lo dicho por el usuario va como regla; lo marcado «propuesta» falta confirmarlo |
+| Estado | Borrador, cuarta vuelta con las respuestas del usuario (2026-12-23), sin código. Lo dicho por el usuario va como regla; lo que falta confirmar está marcado «propuesta» y juntado en el §14 |
 | Rama | `feature/acrobatics-n-equipment` |
 | Técnica | Pendiente: se escribe después de este documento |
 | En paralelo | [Acciones acrobáticas](./acciones-acrobaticas.md), que desarrolla otra IA al mismo tiempo (§11) |
@@ -15,7 +15,7 @@ sentado que cada personaje tiene: armas, escudos, cascos y armaduras.
 
 El equipo pesa mucho. Que alguien bien armado salga herido tiene que ser raro,
 y que alguien sin nada enfrente a un armado, una locura. Los combates se
-vuelven idas y vueltas sin heridas, hasta que una herida cambia todo (§13).
+vuelven idas y vueltas sin heridas, hasta que una herida cambia todo (§13.1).
 
 ## 2. Cómo se resuelve hoy un golpe
 
@@ -59,6 +59,9 @@ sola tirada.
   tajo enorme; la maza rompe huesos y deja un brazo inútil; la lanza
   atraviesa de lado a lado. Con un golpe así, quien estaba sano queda
   incapacitado, y quien estaba herido, muerto.
+- **La ventaja de la espada es que es liviana.** El hacha, la maza y la lanza
+  no se mueven igual, y quien lleva armadura pesada y armas de guerra es
+  lento. Todavía no hay reglas para eso (§13.2).
 - **El escudo** es lo único que hace más difícil acertar, porque para el
   golpe (§6).
 - **El casco y el escudo chico** dan una tirada para salvarse de una herida
@@ -77,12 +80,13 @@ Cada personaje lleva, como mucho, una cosa de cada fila:
 | Lugar | Opciones |
 |---|---|
 | Cabeza | sin casco, casco abierto, casco cerrado |
-| Cuerpo | sin armadura, malla, gambesón y malla, gambesón y escamas |
+| Cuerpo | sin armadura, coraza, malla, gambesón y malla, gambesón y escamas |
 | Mano | sin arma, espada, hacha, maza, lanza |
 | Escudo | sin escudo, escudo chico, escudo mediano, escudo grande |
 
 - **Casco y armadura**, y nada más: la armadura incluye todo el resto, botas,
   guantes o lo que haga falta.
+- **La coraza** cubre solo el pecho.
 - **El gambesón** es el acolchado que va debajo, y no se usa solo. La malla
   es liviana y se puede llevar sin él. Las escamas son pesadas, y en la
   antigüedad nadie las usaba sin gambesón: por eso solo existen con él. Las
@@ -94,28 +98,30 @@ Cada personaje lleva, como mucho, una cosa de cada fila:
 
 - **La espada es el arma básica.** En las cuentas, los combates hasta hoy
   fueron siempre espada contra nadie con armadura.
+- **La coraza** protege del golpe de lanza al pecho: con lanza, herir pide
+  17. Contra todo lo demás no protege.
 - **La malla** es liviana y está hecha contra la espada: con espada, herir
   pide 20. Contra las otras armas no protege: el hacha y la lanza la
   atraviesan, y contra la maza tampoco sirve.
-- **El gambesón** protege de la maza: con gambesón y malla, la maza pide 16.
-  Contra la espada, el hacha y la lanza no le suma nada a la malla.
-- **El gambesón y escamas** resisten la espada, el hacha y la lanza: herir
-  pide 18. Las escamas son débiles contra la maza, pero el gambesón de abajo
-  le quita esa ventaja. Es la mejor armadura contra las armas de guerra;
-  contra la espada, la malla es mejor.
+- **El gambesón** protege de la maza: con gambesón, la maza pide 17. Contra
+  las otras armas no le suma nada a lo que lleve encima.
+- **El gambesón y escamas** es la mejor armadura. Las escamas resisten la
+  espada, que pide 20, y el hacha y la lanza, que piden 18. Son débiles contra
+  la maza, pero el gambesón de abajo le quita esa ventaja.
 - **Quien no tiene arma** está indefenso contra quien la tiene. **Propuesta:**
   el armado tiene +5 a la tirada, que vale para acertar y para herir; el
   desarmado pega con −5.
 
 Número para herir entre dos personas sin rasgos. Acertar sigue pidiendo 10
-contra cualquier armadura. Lo marcado con «?» es propuesta:
+contra cualquier armadura:
 
 | Armadura | Espada (1 herida) | Hacha (2) | Maza (2) | Lanza (2) |
 |---|---|---|---|---|
 | Sin armadura | 15 | 15 | 15 | 15 |
+| Coraza | 15 | 15 | 15 | 17 |
 | Malla | 20 | 15 | 15 | 15 |
-| Gambesón y malla | 20 | 15 | 16 | 15 |
-| Gambesón y escamas | 18 | 18 | 16 ? | 18 |
+| Gambesón y malla | 20 | 15 | 17 | 15 |
+| Gambesón y escamas | 20 | 18 | 17 | 18 |
 
 - **20** quiere decir que hiere solo con el 20, y con 18 si el que pega es
   `fuerte`.
@@ -131,16 +137,18 @@ contra cualquier armadura. Lo marcado con «?» es propuesta:
   el escudo puede ser destruido. **Propuesta:** el escudo aguanta dos
   heridas, dañado y destruido, y mientras no se destruye conserva su ventaja.
   Recién con el escudo destruido las heridas llegan a la persona.
-- **El hacha** le quita la ventaja al escudo y le hace dos heridas: un
-  escudo mediano o grande se rompe de un golpe.
-- **Propuesta:** la maza y la lanza le hacen al escudo una sola herida. Sus
-  dos heridas son para el cuerpo.
-- **Propuesta:** el golpe que recibe el escudo se queda en el escudo. Aunque
-  le quede una sola herida y el golpe valga dos, a la persona no le llega
-  nada.
+- **Lo que cada arma le hace al escudo:**
+  - el hacha le quita la ventaja y le hace dos heridas: un escudo mediano o
+    grande se rompe de un golpe;
+  - la maza, la lanza y la espada le hacen una herida.
+- **El golpe que recibe el escudo se queda en el escudo.** Si le queda una
+  sola herida y le pegan un hachazo, se rompe el escudo y a la persona no le
+  llega nada.
 - **Contra la espada** el escudo es muy efectivo: la espada no tiene ninguna
   ventaja contra él, y además tiene que destruirlo antes de herir a la
   persona.
+- **La espada no debería poder romper un escudo.** Por ahora puede; se
+  resuelve cuando exista la lucha cuerpo a cuerpo (§13.3).
 - **El escudo chico** es de metal y no está hecho para detener sino para
   desviar. Solo tiene una tirada de salvación, como el casco (§7), que se
   logra con 15 o más. No hace más difícil acertar y no recibe heridas: por
@@ -163,7 +171,8 @@ después de que el escudo se rompió), puede salvarse con una tirada de d20:
 
 - Cada uno tira por su lado: con casco cerrado y escudo chico, la persona
   tiene dos intentos de salvarse.
-- **Propuesta:** una tirada salva el golpe entero, aunque valga dos heridas.
+- **Una tirada salva el golpe entero,** aunque sea de un arma de guerra y
+  valga dos heridas.
 - **El incapacitado también se salva.** Para que siga siendo fácil de
   rematar, el golpe contra él deja de ser automático y pasa a tener un bono
   muy grande. **Propuesta:** +10, que vale para acertar y para herir. Sin
@@ -210,14 +219,17 @@ después de que el escudo se rompió), puede salvarse con una tirada de d20:
 | Guardia de la ciudad | espada | — | abierto | — |
 | Sirviente, gente | — | — | — | — |
 
-- **El guardia de la ciudad** lleva espada y no lanza, porque anda por la
-  calle, y una lanza ahí haría pensar que pasa algo grave (§10).
+- **Los guardias llevan espada** porque no esperan pelear contra gente con
+  armas de guerra. Además, el de la ciudad anda por la calle, y una lanza ahí
+  haría pensar que pasa algo grave (§10).
 - **Los objetos únicos** del mapa siguen como están. Más adelante, una
   espada única podría contar como espada para estas reglas.
 
 ## 10. Lo que no entra
 
 - Arcos y flechas, y con ellos lo que distingue al escudo grande.
+- La lentitud de las armas de guerra y de las armaduras pesadas (§13.2).
+- La lucha cuerpo a cuerpo (§13.3).
 - Inventario, compras, recoger o cambiar de equipo durante el combate.
 - El alcance de la lanza dentro de la carga.
 - Efectos propios de los objetos únicos.
@@ -239,7 +251,8 @@ juntan al final. Para que se preparen igual:
 - **El derribado** no cambia con el equipo.
 - **Propuesta:** por ahora el equipo no afecta trepar, saltar ni nadar, así
   los dos desarrollos no dependen uno del otro. Si más adelante la armadura
-  pesa al nadar o el escudo grande impide trepar, se decide aparte.
+  pesa al nadar o el escudo grande impide trepar, se decide aparte; puede ir
+  junto con la lentitud del §13.2.
 
 ## 12. Cómo se prueba
 
@@ -248,7 +261,9 @@ ejemplo espada contra malla, hacha contra escudo mediano o lanza contra
 espada. La serie de siempre sigue con equipo igual en los dos bandos, porque
 ahí se juzga la IA y no el equilibrio.
 
-## 13. Deuda registrada: el drama de las heridas
+## 13. Deudas registradas
+
+### 13.1 El drama de las heridas
 
 - **Hoy** los combates se destrozan: casi nadie sale bien, y nadie en su sano
   juicio entraría en uno.
@@ -269,10 +284,39 @@ ahí se juzga la IA y no el equilibrio.
   de una herida un punto de giro. Ver las notas sobre Platea en el §15 de
   [comportamientos, peligro y temple](./combate-comportamientos-peligro-y-temple.md).
 
-## 14. Preguntas abiertas
+### 13.2 La lentitud del equipo pesado
 
-1. **El gambesón y escamas contra la espada:** ¿18, como contra las otras
-   armas, o 20, como la malla? Y contra la maza, ¿16, como el gambesón y
-   malla?
-2. **La maza y la lanza contra el escudo:** ¿le hacen una sola herida, y solo
-   el hacha le hace dos?
+- **La espada es liviana**, y esa es su ventaja. El hacha, la maza y la lanza
+  no se mueven igual, y quien lleva armadura pesada y armas de guerra es
+  lento.
+- **Sin esa regla**, el gambesón y escamas y las armas de guerra no tienen
+  contrapeso: en las tablas son mejores que la malla y la espada en todo. Es
+  esperado mientras falte, y no se compensa tocando los números de las
+  tablas.
+
+### 13.3 La espada contra el escudo
+
+- **Una espada no debería poder romper un escudo.** Se va a resolver con la
+  lucha cuerpo a cuerpo (lo que en inglés se llama *wrestling*), que todavía
+  no existe.
+- **Hasta entonces**, la espada le hace una herida al escudo como la maza y
+  la lanza (§6).
+
+## 14. Lo que falta confirmar
+
+Todas las preguntas abiertas quedaron respondidas. Quedan las propuestas
+marcadas en el texto:
+
+1. Todas las armas se usan con una mano (§4).
+2. Quien no tiene arma: el armado tiene +5 y el desarmado pega con −5 (§5).
+3. El escudo da +5 a lo del que recibe, aguanta dos heridas y conserva la
+   ventaja hasta romperse (§6).
+4. El daño del escudo dura solo el encuentro (§6).
+5. Contra un incapacitado, +10 para acertar y para herir (§7).
+6. La salvación no evita que una reacción frene, y también se tira contra el
+   20 y contra la herida del acorralado (§7).
+7. La lanza pega también por encima de un enemigo, pero no por encima de una
+   pared ni cortando una esquina (§8).
+8. En la primera versión la IA no busca la distancia de la lanza (§8).
+9. El equipo de cada clase (§9).
+10. Por ahora el equipo no afecta las acrobacias (§11).
