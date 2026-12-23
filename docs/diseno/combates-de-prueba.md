@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesta, sin código (2026-12-23) |
+| Estado | Aceptado por el usuario (2026-12-23), sin código. Se hace en una rama nueva, después de unir `refactor/combate` |
 | Plan | Sin plan todavía: sale de este documento cuando se apruebe |
 
 ## 1. Qué se busca
@@ -87,15 +87,18 @@ Así un combate nuevo es un archivo nuevo: no hace falta tocar código.
 
 ### 3.3 La primera serie
 
-Una docena para empezar, uno por situación:
+Una docena para empezar, uno por situación. Varios son en campo abierto, sin
+obstáculos, para ver cómo cargan cuando nada les molesta. Las diferencias de
+número se prueban una sola vez: los dos bandos usan la misma IA, así que
+probar muchos contra pocos y pocos contra muchos sería lo mismo dos veces.
 
 | Nombre | Qué mira |
 |---|---|
-| Carga en campo abierto, 4 contra 4 | Arrime, carrera y choque parejos |
-| Carga, 6 contra 2 | Que no se amontonen todos sobre uno |
-| Carga, 2 contra 6 | Si cargan o resisten |
+| Carga en campo abierto, 4 contra 4 | Arrime, carrera y choque parejos, sin nada en el medio |
+| Carga en campo abierto, 8 contra 8 | Muchos a la vez: la línea, el choque y lo que sigue |
+| Carga en campo abierto, 3 contra 7 | Si el bando chico carga o resiste, y que el grande no se amontone sobre uno |
 | Paso angosto, 4 contra 4 | Quién ataca adelante en el paso |
-| Contracarga | Los dos bandos se lanzan |
+| Contracarga en campo abierto | Los dos bandos se lanzan |
 | Compañero caído al empezar | Nadie lo levanta en plena pelea; después sí |
 | Persecución | Los que huyen y los que persiguen, hasta el final |
 | Evacuación sin enemigos cerca | Vuelven por el caído |
