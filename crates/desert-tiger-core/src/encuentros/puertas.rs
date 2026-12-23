@@ -41,6 +41,7 @@ impl Encuentro {
             return Err("interacción fuera de alcance".into());
         }
         let plan = self
+            .direccion
             .planes
             .iter()
             .filter(|p| p.estado == EstadoPlan::Activo && p.participantes.contains(&ficha))
@@ -52,6 +53,7 @@ impl Encuentro {
         Ok(())
     }
     pub(super) fn cerrar_puertas_del_pulso(&mut self, antes: &[Ficha], intentos: &[Intento]) {
+        let _perfil = crate::perfil::medir("fase cerrar_puertas_del_pulso");
         for i in self.prioridad.clone() {
             let Intento::Cerrar(id) = intentos[i] else {
                 continue;

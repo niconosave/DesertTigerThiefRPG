@@ -5,6 +5,7 @@ pub mod azar;
 mod calendario;
 pub mod encuentros;
 mod modelo;
+pub mod perfil;
 
 pub use calendario::{
     Duracion, ErrorCalendario, Fecha, FraccionDia, InstanteAccion, Mes, TiempoAccion,

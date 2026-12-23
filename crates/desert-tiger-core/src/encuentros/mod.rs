@@ -1,14 +1,26 @@
 //! Encuentro local efímero. Cada pulso elige intenciones desde una sola instantánea.
 mod adornos;
+mod amenaza;
 pub use adornos::{Adorno, Porte};
-mod combate;
-mod comportamientos;
 mod conocimiento;
+mod direccion;
+use direccion::{combate, comportamientos, lectura, planes, postura, seguimiento, temple};
+mod diagnostico;
+pub use diagnostico::DiagRival;
+mod memoria_vigilancia;
+use lectura::LecturaRivales;
+pub use lectura::{Lectura, Observado};
 mod elementos;
 mod error;
 mod espacio;
 pub use error::ErrorEncuentro;
 mod generacion;
+mod pulso;
+mod reglas;
+use pulso::ResultadoGolpes;
+#[cfg(test)]
+use reglas::mover::{movimientos_permitidos, repartir_destinos};
+mod mundo;
 pub use generacion::{
     Ambiente, Asentamiento, EscenarioForzado, Franja, HORA_DE_LLEGADA, Mision, SituacionMision,
     Terreno, TipoEscenario, ambientacion, claves_de_caracteristicas, deducir_tipo,
@@ -18,19 +30,14 @@ pub use generacion::{
 pub(crate) use generacion::{MapaPrueba, RecetaDePrueba};
 mod notas;
 mod peligro;
-mod planes;
-mod postura;
 mod puertas;
 pub use puertas::{RechazoPuerta, ResultadoPuerta};
 mod resultado;
-mod seguimiento;
-mod temple;
 mod traza;
 mod ubicacion;
 mod vigilancia;
 pub use combate::{DesenlaceComportamiento, EtapaCarga, MotivoComportamiento};
 pub use comportamientos::{ClaseAccion, Papel, TipoComportamiento};
-pub use conocimiento::ContextoNavegacion;
 pub use elementos::{AparienciaLocal, EnvolventeLocal};
 pub use notas::{IdPaso, PasoTactico};
 pub use planes::{DireccionFicha, MotivoBloqueo};
@@ -151,6 +158,8 @@ pub enum EstadoPlan {
     Cumplido,
     Cancelado,
 }
+/// Cuánto suman como mucho a la defensa los compañeros de al lado.
+pub(in crate::encuentros) const BONO_JUNTOS_MAXIMO: usize = 2;
 /// La manera de actuar de un bando. Cada tipo tiene su lógica en
 /// `planes/`: qué comportamiento usa, cuándo pasa a otro plan y qué
 /// decisiones le ofrece al jugador.
@@ -164,6 +173,12 @@ pub enum TipoPlan {
     Emboscar,
     /// Llegar al objetivo abiertamente, combatiendo a quien se interponga.
     Asaltar,
+    /// Hacerse fuertes en un lugar fácil de defender y pelear con los que
+    /// vengan.
+    Resistir,
+    /// Ir derecho por lo que vinieron a buscar (el botín o el cautivo),
+    /// peleando solo con quien se interponga.
+    PorElObjetivo,
     /// Sacar lo que vinieron a buscar por la salida.
     Salir,
     /// Irse sin cumplir el propósito, con los caídos.
@@ -181,11 +196,21 @@ impl TipoPlan {
     pub fn del_grupo(self) -> bool {
         matches!(
             self,
-            Self::Infiltrarse | Self::Emboscar | Self::Asaltar | Self::Salir | Self::Retirada
+            Self::Infiltrarse
+                | Self::Emboscar
+                | Self::Asaltar
+                | Self::Resistir
+                | Self::PorElObjetivo
+                | Self::Salir
+                | Self::Retirada
         )
     }
+    /// Si el plan del grupo va abiertamente, sin esconderse (ver
+    /// `planes/abiertos.rs`).
+    pub fn abierto(self) -> bool {
+        matches!(self, Self::Asaltar | Self::Resistir | Self::PorElObjetivo)
+    }
     /// Si el plan del grupo busca no ser visto mientras nadie dio la alarma.
-    /// Asaltar es el único que va abiertamente.
     pub fn sigiloso(self) -> bool {
         matches!(
             self,
@@ -208,14 +233,38 @@ pub struct PlanLocal {
     pub bloqueo: Option<MotivoBloqueo>,
     /// Por qué existe: el inicial o el cambio de plan que lo creó.
     pub origen: OrigenPlan,
-    /// Lugar al que el plan lleva al grupo: el mirador de la emboscada.
+    /// Lugar al que el plan lleva al grupo a esperar sin ser visto: el
+    /// mirador de la emboscada o el lugar para cargar.
     pub puesto: Option<Posicion>,
+    /// El arrime antes de cargar (diseño de la carga, 4.12): lo elegido se
+    /// conserva y pasa al plan siguiente, de escondido a la vista.
+    pub arrime: Option<Arrime>,
+    /// «Por el objetivo»: quién va y quién quedó detenido en el camino (ver
+    /// `planes/por_el_objetivo.rs`).
+    pub ida: Ida,
     /// Lo que el jugador decidió dentro del plan; muere con él.
     pub consignas: Vec<Consigna>,
     /// Cuánto se acercó el grupo a la meta del plan, si es sigiloso.
     pub avance: Avance,
     /// Oportunidades que el jugador ya respondió en este plan.
     pub respondidas: BTreeSet<Situacion>,
+}
+/// El arrime de un bando antes de cargar: contra quién, quién guía, dónde
+/// queda el líder (el borde de la carrera) y la casilla de cada uno.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Arrime {
+    pub blanco: IdFicha,
+    pub lider: IdFicha,
+    pub destino: Posicion,
+    pub casillas: BTreeMap<IdFicha, Posicion>,
+    pub escondido: bool,
+}
+/// «Por el objetivo»: el elegido no se cambia en el camino; el que detuvieron
+/// vuelve a poder ir cuando ya no tiene a nadie pegado.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Ida {
+    pub elegido: Option<IdFicha>,
+    pub detenido: Option<IdFicha>,
 }
 /// Cuánto avanzó un plan sigiloso hacia su meta y desde cuándo no avanza
 /// (ver `planes/sigilo.rs`).
@@ -229,6 +278,15 @@ pub struct Avance {
     /// descubren la anterior: eso también es avanzar, y la meta se vuelve a
     /// medir desde ahí.
     pub frontera: Vec<Posicion>,
+    /// Vigías que alguna vez vigilan el camino más corto a la meta: de
+    /// ellos sale el plazo de espera.
+    pub bloquean: Vec<IdFicha>,
+    /// Pulsos seguidos en que el grupo no lee a ningún rival viniendo ni
+    /// peleando (lo usa Resistir para dejar de esperarlos).
+    pub sin_venir: u16,
+    /// Veces que el jugador eligió esperar ante la inactividad sin que
+    /// después cambiara nada (planes abiertos): con una, ya no se ofrece esperar.
+    pub esperas: u16,
 }
 /// Por qué existe un plan.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -269,6 +327,10 @@ pub enum MotivoCambioPlan {
     Quiebre,
     /// Los defensores se dispersaron.
     RivalDisperso,
+    /// Resistiendo, el rival se quebró: ya no hay de quién defenderse.
+    RivalQuebrado,
+    /// Resistiendo, nadie vino a buscarlos.
+    NadieViene,
 }
 /// Lo que el jugador decidió dentro de un plan.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -279,9 +341,6 @@ pub enum Consigna {
     /// Pelear antes de salir: la salida espera a que el rival deje de
     /// cerrarles el camino.
     AbrirsePaso,
-    /// Ir directo por el jefe rival, cada uno por su lado; se cumple al
-    /// lanzarse o al llegar al contacto.
-    PorElJefe,
     /// Emboscando: acercarse todos sin ser vistos hasta el objetivo y
     /// atacarlo al llegar.
     Escabullirse,
@@ -289,13 +348,6 @@ pub enum Consigna {
     /// oculto): la línea se arrima sin ser vista al enemigo más cercano y,
     /// ya cerca, carga.
     Arrimarse,
-    /// Descubiertos: hacerse fuertes en un lugar fácil de defender y pelear
-    /// con los que vengan. Se cumple cuando el rival se quiebra o cuando
-    /// nadie da el primer paso.
-    Resistir,
-    /// Descubiertos en un robo o un rescate: ir derecho por lo que vinieron
-    /// a buscar, peleando solo con quien se interponga.
-    AlObjetivo,
     /// Saliendo sin paso oculto: salir a la carrera, sin esconderse.
     ALaCarrera,
 }
@@ -638,11 +690,19 @@ pub enum Suceso {
         tipo: TipoComportamiento,
         desenlace: DesenlaceComportamiento,
     },
-    /// La línea de una carga deja de avanzar en bloque y acomete: cada
-    /// participante ya tiene su casilla de ataque y su camino.
+    /// Una carga se lanza: los que corren salen todos juntos. `valor`: lo
+    /// que rinde la carga simulada al lanzarse.
     Acometida {
         aliado: bool,
         participantes: Vec<IdFicha>,
+        valor: Option<i64>,
+        /// Sale al encuentro de una carrera del rival que ya empezó.
+        contracarga: bool,
+    },
+    /// El choque de una carga, al cerrar su último pulso: quienes quedaron
+    /// en contacto con un rival de la carrera (diseño de la carga, 4.13).
+    ChoqueDeCarga {
+        fichas: Vec<IdFicha>,
     },
     Cede {
         ficha: IdFicha,
@@ -672,6 +732,12 @@ pub enum Suceso {
     Oye {
         guardia: IdFicha,
         ruido: Posicion,
+    },
+    /// Un guardia que no sabía del grupo quiere pisar la casilla de un
+    /// intruso y choca con él: lo descubre.
+    Choque {
+        guardia: IdFicha,
+        intruso: IdFicha,
     },
     /// Un guardia ve a un intruso (o lo golpean) y da la alarma.
     Alarma {
@@ -752,6 +818,27 @@ pub struct Botin {
     pub portador: Option<IdFicha>,
     pub fuera: bool,
 }
+
+/// Datos derivados del encuentro (contrato 16, 4.1.6). No son parte de su
+/// identidad: dos encuentros con el mismo estado son iguales aunque uno tenga
+/// el índice armado y el otro no. Clonar copia punteros.
+#[derive(Clone, Default)]
+pub(crate) struct Derivados {
+    indice: std::cell::OnceCell<std::sync::Arc<mundo::IndiceMundo>>,
+    pizarra: std::cell::RefCell<mundo::perspectiva::Pizarra>,
+}
+impl PartialEq for Derivados {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+impl Eq for Derivados {}
+impl std::fmt::Debug for Derivados {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Derivados { .. }")
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Encuentro {
     pub lugar: crate::IdLugar,
@@ -767,17 +854,10 @@ pub struct Encuentro {
     /// Los adornos, donde están (contrato 15, 4.15).
     pub adornos: BTreeMap<Posicion, Adorno>,
     pub contexto: ContextoLocal,
-    pub planes: Vec<PlanLocal>,
     interacciones_puerta: BTreeMap<IdFicha, (IdPlan, IdElementoLocal, EstadoPuerta)>,
     puertas_inicio: BTreeMap<IdElementoLocal, EstadoPuerta>,
-    direcciones: BTreeMap<IdFicha, DireccionFicha>,
-    proximo_comportamiento: u16,
-    limite_direccion: u16,
-    transiciones_direccion: u16,
-    comportamientos: BTreeMap<IdComportamiento, ComportamientoActivo>,
-    memoria_planes: BTreeMap<IdPlan, MemoriaPlan>,
-    historial_direccion: Vec<SucesoDireccion>,
-    rutas_decision: BTreeMap<IdFicha, BTreeMap<Posicion, (u32, Posicion)>>,
+    /// Datos derivados (contrato 16, 4.1.6): no son parte de la identidad.
+    derivados: Derivados,
     pub fichas: Vec<Ficha>,
     pub objetivo: Option<IdFicha>,
     /// Quien manda a los defensores, si alguien lo hace: no siempre es el
@@ -798,28 +878,26 @@ pub struct Encuentro {
     pub pulso: u64,
     pub descubierta: bool,
     espacios_descubiertos: BTreeSet<IdEspacio>,
-    memoria_terreno: BTreeMap<Posicion, Celda>,
+    /// Terreno que recuerda el grupo, por casilla (orden de `celdas`);
+    /// `None` = nunca visto. Vacío hasta el primer recuerdo.
+    memoria_terreno: Vec<Option<Celda>>,
+    /// Sube cada vez que cambia la memoria del grupo (terreno o elementos):
+    /// es parte de la clave de su vista en la pizarra.
+    version_memoria: u64,
     memoria_elementos: BTreeMap<IdElementoLocal, ElementoLocal>,
     pub sucesos: Vec<Suceso>,
     /// Traza de desarrollo del último pulso.
     pub traza: Vec<Traza>,
-    /// Bandos en alerta.
-    alerta: BTreeSet<bool>,
-    /// Paso elegido para cada actor que avanza o espera en guardia.
-    /// Movimientos tácticos planificados para el pulso.
-    movimientos: BTreeMap<IdFicha, postura::Movimiento>,
-    /// Distancia entre bandos y pulsos sin acortarla (inactividad).
-    medicion: postura::Medicion,
     pub desenlace: Option<Desenlace>,
     pub capturas: BTreeMap<IdFicha, IdFicha>,
     pub resultado: Option<ResultadoEncuentro>,
-    pub decision_evacuacion: Vec<IdFicha>,
-    /// Decisión que espera al jugador: el encuentro no avanza hasta que elija.
-    pub oportunidad: Option<Oportunidad>,
     /// Sucesos de las decisiones del jugador entre pulsos: se registran al
     /// empezar el pulso siguiente.
     sucesos_pendientes: Vec<Suceso>,
     abandonados_confirmados: BTreeSet<IdFicha>,
+    /// Caídos por los que el jugador eligió volver: no se pregunta otra vez
+    /// por ellos (diseño de la evacuación, 3).
+    vuelven_por: BTreeSet<IdFicha>,
     evacuados: BTreeMap<IdFicha, IdFicha>,
     prioridad: Vec<usize>,
     sin_progreso: u8,
@@ -827,12 +905,8 @@ pub struct Encuentro {
     /// Opción de desarrollo: los golpes no hieren al grupo (un acierto solo
     /// lo hace ceder). Para probar escenarios sin perder cada pelea.
     pub invulnerables: bool,
-    /// Temple por bando (aliado = true).
-    temple: BTreeMap<bool, EstadoTemple>,
     /// Marca de cierre: todos los defensores huyeron.
     pub rival_disperso: bool,
-    /// Bandos que perdieron un compañero en el pulso anterior.
-    caida_reciente: BTreeSet<bool>,
     /// Rutina y estado de cada guardia mientras el grupo se infiltra.
     vigias: BTreeMap<IdFicha, vigilancia::Vigia>,
     /// Algún guardia descubrió al grupo. No quiere decir que todos lo sepan:
@@ -846,8 +920,9 @@ pub struct Encuentro {
     /// Lo que esos guardias vigilan siempre, de vuelta en su rutina: cuenta
     /// más allá del horizonte de la previsión.
     vigilancia_siempre: BTreeSet<Posicion>,
-    /// Lo que esos guardias vigilarán alguna vez: lo de afuera está a salvo.
-    vigilancia_alguna_vez: BTreeSet<Posicion>,
+    /// Lo que cada guardia que el grupo vio vigila alguna vez en su rutina:
+    /// lo de afuera está a salvo.
+    vigilancia_por_vigia: Vec<(IdFicha, std::sync::Arc<BTreeSet<Posicion>>)>,
     /// Puertas cerradas que, al abrirlas, oiría alguno de esos guardias.
     puertas_oidas: BTreeSet<IdElementoLocal>,
     /// Hubo un acto del grupo: un golpe o una herida entre bandos, un robo
@@ -858,6 +933,12 @@ pub struct Encuentro {
     vistas: Option<BTreeMap<IdFicha, BTreeSet<IdFicha>>>,
     /// Rivales que cada ficha ya ubicó.
     ubicados: BTreeMap<IdFicha, BTreeSet<IdFicha>>,
+    /// Diagnóstico temporal (PLAN-2026-090, 6.1): quienes quisieron moverse
+    /// este pulso y quedaron tapados por una casilla ocupada, y si fue por un
+    /// compañero. No entra en la huella.
+    tapados: Vec<(IdFicha, bool)>,
+    /// Estado de la dirección (PLAN-2026-090, 6.2b).
+    direccion: direccion::Direccion,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Intento {
@@ -879,77 +960,6 @@ fn sortear(azar: &mut dyn FuenteAzar, n: usize) -> Result<usize, ErrorEncuentro>
     azar.elegir_indice(NonZeroUsize::new(n).ok_or("sorteo vacío")?)
         .map_err(|e| ErrorEncuentro::Azar(e.to_string()))
 }
-/// Quiénes pueden ir a su destino: está libre, o quien lo ocupa también se
-/// mueve. Compañeros que se cruzan o rotan (un ciclo que vuelve al primero,
-/// todos del mismo bando) se mueven juntos; entre rivales, no.
-fn movimientos_permitidos(destinos: &BTreeMap<usize, Posicion>, fichas: &[Ficha]) -> Vec<usize> {
-    fn disponible(
-        i: usize,
-        origen: usize,
-        d: &BTreeMap<usize, Posicion>,
-        f: &[Ficha],
-        visitados: &mut BTreeSet<usize>,
-    ) -> bool {
-        if !visitados.insert(i) {
-            return i == origen && visitados.iter().all(|&k| f[k].aliado == f[origen].aliado);
-        }
-        let Some(p) = d.get(&i) else {
-            return false;
-        };
-        if let Some(j) = f
-            .iter()
-            .enumerate()
-            .find_map(|(j, f)| (j != i && f.puede_actuar() && f.posicion == *p).then_some(j))
-        {
-            disponible(j, origen, d, f, visitados)
-        } else {
-            true
-        }
-    }
-    destinos
-        .keys()
-        .copied()
-        .filter(|&i| disponible(i, i, destinos, fichas, &mut BTreeSet::new()))
-        .collect()
-}
-
-/// Cada casilla para uno solo: el primero en prioridad que la quiere. Si ese
-/// no puede moverse (la casilla a la que va no se libera), la toma el
-/// siguiente que la quiere y sí puede: un cruce posible no se pierde porque
-/// otro de más prioridad quería la misma casilla.
-fn repartir_destinos(
-    aspirantes: &[(usize, Posicion)],
-    reservados: &BTreeSet<Posicion>,
-    fichas: &[Ficha],
-) -> BTreeMap<usize, Posicion> {
-    let mut descartados = BTreeSet::new();
-    loop {
-        let mut tomadas = reservados.clone();
-        let mut destinos = BTreeMap::new();
-        for &(i, p) in aspirantes {
-            if !descartados.contains(&i) && tomadas.insert(p) {
-                destinos.insert(i, p);
-            }
-        }
-        let permitidos: BTreeSet<usize> = movimientos_permitidos(&destinos, fichas)
-            .into_iter()
-            .collect();
-        let trabados: Vec<usize> = destinos
-            .iter()
-            .filter(|&(i, p)| {
-                !permitidos.contains(i)
-                    && aspirantes
-                        .iter()
-                        .any(|(j, q)| q == p && j != i && !descartados.contains(j))
-            })
-            .map(|(i, _)| *i)
-            .collect();
-        if trabados.is_empty() {
-            return destinos;
-        }
-        descartados.extend(trabados);
-    }
-}
 
 fn distancia(a: Posicion, b: Posicion) -> u16 {
     a.x.abs_diff(b.x).max(a.y.abs_diff(b.y))
@@ -957,7 +967,72 @@ fn distancia(a: Posicion, b: Posicion) -> u16 {
 /// Fichas detenidas, fichas que cedieron y casillas reservadas por los ceses.
 type GolpesResueltos = (BTreeSet<usize>, BTreeSet<usize>, BTreeSet<Posicion>);
 impl Encuentro {
+    /// Huella del estado tras un pulso (FNV-1a de 64 bits): sirve para
+    /// comprobar que un refactor no cambia el comportamiento (contrato 16).
+    pub fn huella_pulso(&self) -> u64 {
+        struct Fnv(u64);
+        impl std::fmt::Write for Fnv {
+            fn write_str(&mut self, s: &str) -> std::fmt::Result {
+                for b in s.bytes() {
+                    self.0 = (self.0 ^ u64::from(b)).wrapping_mul(0x100000001b3);
+                }
+                Ok(())
+            }
+        }
+        use std::fmt::Write as _;
+        let mut h = Fnv(0xcbf29ce484222325);
+        for b in self.pulso.to_le_bytes() {
+            h.0 = (h.0 ^ u64::from(b)).wrapping_mul(0x100000001b3);
+        }
+        let _ = write!(h, "{:?}", self.fichas);
+        let _ = write!(
+            h,
+            "{:?}{:?}{:?}",
+            self.sucesos, self.desenlace, self.direccion.oportunidad
+        );
+        for f in &self.fichas {
+            let _ = write!(h, "{:?}", self.direccion.direcciones.get(&f.id));
+        }
+        let todos: BTreeMap<_, _> = self
+            .direccion
+            .terminadas
+            .recientes()
+            .map(|b| (&b.id, b))
+            .chain(self.direccion.comportamientos.iter())
+            .collect();
+        let _ = write!(h, "{:?}", todos);
+        h.0
+    }
+
     pub fn espacio_en(&self, p: Posicion) -> Option<IdEspacio> {
+        crate::perfil::contar("espacio_en");
+        let indice = self.indice_mundo();
+        match indice.dims.casilla(p) {
+            Some(c) => indice
+                .espacio(c)
+                .map(|i| self.contexto.espacios[usize::from(i)].id),
+            None => self.espacio_en_por_lista(p),
+        }
+    }
+
+    /// El índice del mundo; se arma en la primera consulta después de un
+    /// cambio de estructura.
+    #[inline]
+    pub(crate) fn indice_mundo(&self) -> &mundo::IndiceMundo {
+        self.derivados
+            .indice
+            .get_or_init(|| std::sync::Arc::new(mundo::IndiceMundo::construir(self)))
+    }
+
+    /// Cambió la estructura (elementos, espacios o conexiones): los datos
+    /// derivados se vuelven a armar cuando se necesiten.
+    /// También cambia la estructura cuando un comando toca `celdas`. Las
+    /// pruebas que arman escenarios a mano la llaman después de hacerlo.
+    pub(crate) fn estructura_cambiada(&mut self) {
+        self.derivados = Derivados::default();
+    }
+
+    pub(super) fn espacio_en_por_lista(&self, p: Posicion) -> Option<IdEspacio> {
         self.contexto
             .espacios
             .iter()
@@ -999,6 +1074,15 @@ impl Encuentro {
         if f.aliado && !f.cautivo {
             return true;
         }
+        // Lo que está pegado a alguien del grupo se ve, aunque sea otro
+        // espacio: el guardia en el escalón de arriba.
+        if self
+            .fichas
+            .iter()
+            .any(|m| m.aliado && m.puede_actuar() && self.contacto(m.posicion, f.posicion))
+        {
+            return true;
+        }
         let Some(destino) = self.espacio_en(f.posicion) else {
             return false;
         };
@@ -1024,6 +1108,7 @@ impl Encuentro {
     }
 
     fn recordar_terreno(&mut self) {
+        let _perfil = crate::perfil::medir("recordar_terreno");
         let observables: BTreeSet<_> = self
             .espacios_descubiertos
             .iter()
@@ -1031,12 +1116,29 @@ impl Encuentro {
             .filter(|&id| self.espacio_observable(id))
             .collect();
         self.recordar_espacios(&observables);
+        // Lo que está pegado a alguien del grupo también se ve, aunque sea
+        // de un espacio todavía sin descubrir (la puerta del umbral).
+        let presentes: Vec<Posicion> = self
+            .fichas
+            .iter()
+            .filter(|a| a.aliado && a.puede_actuar())
+            .map(|a| a.posicion)
+            .collect();
         for e in &self.elementos {
+            let pegado = || {
+                presentes
+                    .iter()
+                    .any(|&p| distancia(p, e.posicion) <= 1 && self.contacto(p, e.posicion))
+            };
             if self
                 .espacio_en(e.posicion)
                 .is_some_and(|id| observables.contains(&id))
+                || pegado()
             {
-                self.memoria_elementos.insert(e.id, e.clone());
+                if self.memoria_elementos.get(&e.id) != Some(e) {
+                    self.memoria_elementos.insert(e.id, e.clone());
+                    self.version_memoria += 1;
+                }
             }
         }
     }
@@ -1044,11 +1146,45 @@ impl Encuentro {
     /// Guarda en la memoria del grupo el terreno de esos espacios, como
     /// está ahora.
     pub(super) fn recordar_espacios(&mut self, espacios: &BTreeSet<IdEspacio>) {
-        let muestras: Vec<_> = self
-            .voxeles()
-            .filter(|(p, _)| self.espacio_en(*p).is_some_and(|id| espacios.contains(&id)))
-            .collect();
-        self.memoria_terreno.extend(muestras);
+        let _perfil = crate::perfil::medir("recordar_espacios");
+        if espacios.is_empty() {
+            return;
+        }
+        if self.memoria_terreno.len() != self.celdas.len() {
+            self.memoria_terreno.resize(self.celdas.len(), None);
+        }
+        // Se recorre la caja de cada espacio y se escribe donde el primer
+        // espacio que contiene la casilla es uno de los pedidos: lo mismo que
+        // filtrar todas las casillas por `espacio_en`.
+        let indice = std::sync::Arc::clone(
+            self.derivados
+                .indice
+                .get_or_init(|| std::sync::Arc::new(mundo::IndiceMundo::construir(self))),
+        );
+        let dims = indice.dims;
+        for e in &self.contexto.espacios {
+            if !espacios.contains(&e.id) {
+                continue;
+            }
+            for z in e.min.z..=e.max.z.min(dims.altura.saturating_sub(1)) {
+                for y in e.min.y..=e.max.y.min(dims.alto.saturating_sub(1)) {
+                    for x in e.min.x..=e.max.x.min(dims.ancho.saturating_sub(1)) {
+                        let Some(c) = dims.casilla(Posicion { x, y, z }) else {
+                            continue;
+                        };
+                        if indice.espacio(c).is_some_and(|i| {
+                            espacios.contains(&self.contexto.espacios[usize::from(i)].id)
+                        }) {
+                            let nueva = Some(self.celdas[c.indice()]);
+                            if self.memoria_terreno[c.indice()] != nueva {
+                                self.memoria_terreno[c.indice()] = nueva;
+                                self.version_memoria += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Si los golpes no pueden herir a esta ficha (opción de desarrollo).
@@ -1057,7 +1193,8 @@ impl Encuentro {
     }
 
     pub fn terreno_recordado(&self, p: Posicion) -> Option<Celda> {
-        self.memoria_terreno.get(&p).copied()
+        let c = self.indice_mundo().dims.casilla(p)?;
+        self.memoria_terreno.get(c.indice()).copied().flatten()
     }
 
     pub fn indice_objetivo(&self) -> Option<usize> {
@@ -1149,6 +1286,7 @@ impl Encuentro {
                         ((posicion.z * candidato.alto + posicion.y) * candidato.ancho) + posicion.x,
                     );
                     candidato.celdas[indice] = terreno;
+                    candidato.estructura_cambiada();
                 }
                 ComandoEncuentro::Despejar { alto, .. } => {
                     if alto == 0
@@ -1170,6 +1308,7 @@ impl Encuentro {
                             ((z * candidato.alto + posicion.y) * candidato.ancho) + posicion.x,
                         );
                         candidato.celdas[indice] = Celda::Aire;
+                        candidato.estructura_cambiada();
                     }
                 }
                 ComandoEncuentro::Reubicar { actor, .. } => {
@@ -1229,6 +1368,7 @@ impl Encuentro {
             }
         }
         if let Some(b) = &mut candidato.botin
+            && !b.fuera
             && let Some(i) = b.portador
         {
             b.posicion = candidato
@@ -1266,23 +1406,25 @@ impl Encuentro {
     }
 
     pub fn avanzar(&mut self, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
+        let _perfil = crate::perfil::medir("avanzar");
         if self.desenlace.is_some()
-            || !self.decision_evacuacion.is_empty()
-            || self.oportunidad.is_some()
+            || !self.direccion.decision_evacuacion.is_empty()
+            || self.direccion.oportunidad.is_some()
         {
             return Err(ErrorEncuentro::EstadoIncompatible {
                 operacion: "avanzar un encuentro terminado o pendiente de decisión",
             });
         }
         let mut candidato = self.clone();
-        candidato.transiciones_direccion = 0;
+        candidato.direccion.transiciones_direccion = 0;
         match candidato.resolver(azar) {
             Err(ErrorEncuentro::PresupuestoDireccionAgotado) => {
                 // Toda decisión parcial se descarta antes de acciones, azar y tiempo.
                 self.sucesos.clear();
                 self.bloqueado = true;
-                self.transiciones_direccion = self.limite_direccion;
+                self.direccion.transiciones_direccion = self.direccion.limite_direccion;
                 for p in self
+                    .direccion
                     .planes
                     .iter_mut()
                     .filter(|p| p.estado == EstadoPlan::Activo)
@@ -1300,537 +1442,22 @@ impl Encuentro {
         *self = candidato;
         Ok(())
     }
-    /// Compañeros del blanco `j` que también están en contacto con el atacante
-    /// `i` y podrían intervenir: capaces y sin nadie a cuestas.
-    pub(super) fn apoyo_en_defensa(&self, fichas: &[Ficha], j: usize, i: usize) -> i16 {
-        let apoyan = fichas.iter().filter(|k| {
-            k.id != fichas[j].id
-                && k.aliado == fichas[j].aliado
-                && k.pelea()
-                && !fichas.iter().any(|c| c.transportado_por == Some(k.id))
-                && self.contacto(k.posicion, fichas[i].posicion)
-        });
-        i16::try_from(apoyan.count()).unwrap_or(i16::MAX)
-    }
-    /// Resuelve los golpes del pulso desde la instantánea `antes`. Devuelve las
-    /// fichas detenidas por una reacción, las que cedieron y las casillas
-    /// reservadas por los ceses.
-    pub(super) fn resolver_golpes(
-        &mut self,
-        antes: &[Ficha],
-        golpes: BTreeMap<(usize, usize), bool>,
-        azar: &mut dyn FuenteAzar,
-    ) -> Result<GolpesResueltos, ErrorEncuentro> {
-        let mut danos = vec![0u8; antes.len()];
-        let mut detenidos = BTreeSet::new();
-        // (blanco, atacante, ya herido por este golpe)
-        let mut ceses: Vec<(usize, usize, bool)> = vec![];
-        for ((i, j), reaccion) in golpes {
-            let dado = (sortear(azar, 20)? + 1) as i16;
-            let penalidad = if antes[i].golpes > 0 { 2 } else { 0 };
-            // Perfil táctico: cada compañero del blanco que también toca al
-            // atacante le estorba la maniobra. Hace más difícil acertar, no herir.
-            // Nadie se defiende de quien no ubicó: el golpe lo toma
-            // desprevenido, sin defensa ni compañeros que estorben. Un
-            // guardia que no se enteró no ubicó a nadie.
-            let desprevenido = !self.ubicado(antes[j].id, antes[i].id);
-            let defensa = if desprevenido { 0 } else { antes[j].defensa };
-            let apoyo = if !desprevenido {
-                self.apoyo_en_defensa(antes, j, i)
-            } else {
-                0
-            };
-            let acierto = antes[j].golpes == 2
-                || dado == 20
-                || (dado != 1 && dado + antes[i].ataque - penalidad >= 10 + defensa + apoyo);
-            self.sucesos.push(Suceso::Golpe {
-                atacante: antes[i].id,
-                blanco: antes[j].id,
-                acierto,
-                reaccion,
-            });
-            let margen = dado + antes[i].ataque - penalidad - (10 + defensa);
-            let herida = (dado == 20 || margen >= 5 || antes[j].golpes == 2)
-                && !self.invulnerable(&antes[j]);
-            let resultado = match (acierto, reaccion, herida) {
-                (false, ..) => "falla",
-                (true, true, true) => "detiene e hiere",
-                (true, true, false) => "detiene",
-                (true, false, true) if self.impulso(antes[i].id) => "hiere con impulso",
-                (true, false, true) => "hiere",
-                (true, false, false) => "acierto justo",
-            };
-            self.traza.push(Traza::Golpe {
-                atacante: antes[i].id,
-                blanco: antes[j].id,
-                dado,
-                margen,
-                apoyo,
-                reaccion,
-                desprevenido,
-                resultado,
-            });
-            if !acierto {
-                continue;
-            }
-            // Un acierto justo hace ceder; uno amplio hiere.
-            if herida {
-                danos[j] = danos[j].saturating_add(1);
-                self.sucesos.push(Suceso::Herida {
-                    atacante: antes[i].id,
-                    blanco: antes[j].id,
-                });
-            }
-            if reaccion {
-                detenidos.insert(j);
-            } else if !herida || self.impulso(antes[i].id) {
-                ceses.push((j, i, herida));
-            }
-        }
-        // Se aplican todos los golpes calculados desde la instantánea: muerte mutua posible.
-        for (i, dano) in danos.into_iter().enumerate() {
-            self.fichas[i].golpes = self.fichas[i].golpes.saturating_add(dano).min(3);
-        }
-        let mut cedidos = BTreeSet::new();
-        let mut reservados = BTreeSet::new();
-        for (j, i, herido) in ceses {
-            if cedidos.contains(&j) || !self.fichas[j].puede_actuar() {
-                continue;
-            }
-            let desde = self.fichas[j].posicion;
-            let hasta = self
-                .vecinos_caminables(desde)
-                .into_iter()
-                .filter(|q| {
-                    !reservados.contains(q)
-                        && self.obstaculo_en_perfil(*q).is_none()
-                        && !self
-                            .fichas
-                            .iter()
-                            .any(|f| f.puede_actuar() && f.posicion == *q)
-                })
-                .max_by_key(|q| (distancia(*q, antes[i].posicion), std::cmp::Reverse(*q)));
-            match hasta {
-                Some(hasta) => {
-                    reservados.insert(hasta);
-                    cedidos.insert(j);
-                    self.fichas[j].posicion = hasta;
-                    self.sucesos.push(Suceso::Cede {
-                        ficha: antes[j].id,
-                        por: antes[i].id,
-                        desde,
-                        hasta,
-                    });
-                }
-                // Acorralado: sin casilla para ceder, el golpe hiere.
-                None if !herido && !self.invulnerable(&antes[j]) => {
-                    self.fichas[j].golpes = self.fichas[j].golpes.saturating_add(1).min(3);
-                    self.sucesos.push(Suceso::Herida {
-                        atacante: antes[i].id,
-                        blanco: antes[j].id,
-                    });
-                }
-                None => {}
-            }
-        }
-        Ok((detenidos, cedidos, reservados))
-    }
-    fn resolver(&mut self, azar: &mut dyn FuenteAzar) -> Result<(), ErrorEncuentro> {
-        self.pulso = self.pulso.checked_add(1).ok_or("contador agotado")?;
-        self.sucesos.clear();
-        self.sucesos.append(&mut self.sucesos_pendientes);
-        self.traza.clear();
-        self.puertas_inicio = self
-            .elementos
+    /// El bono de `j` por pelear juntos, contra un golpe de `i`: uno por cada
+    /// compañero que tiene al lado, hasta `BONO_JUNTOS_MAXIMO`. Cuenta quien
+    /// está en pie, pelea, no carga a nadie y sabe del atacante.
+    pub(super) fn bono_por_companeros(&self, fichas: &[Ficha], j: usize, i: usize) -> i16 {
+        fichas
             .iter()
-            .filter_map(|e| match e.clase {
-                ClaseElemento::PuertaManual { estado, .. } => Some((e.id, estado)),
-                _ => None,
+            .filter(|k| {
+                k.id != fichas[j].id
+                    && k.aliado == fichas[j].aliado
+                    && k.pelea()
+                    && !fichas.iter().any(|c| c.transportado_por == Some(k.id))
+                    && self.contacto(k.posicion, fichas[j].posicion)
+                    && self.ubicado(k.id, fichas[i].id)
             })
-            .collect();
-        self.coordinar_planes()?;
-        let antes = self.fichas.clone();
-        let mapas = combate::Mapas::nuevo(self);
-        let mut intentos = (0..antes.len())
-            .map(|i| self.elegir_con(i, &mapas))
-            .collect::<Vec<_>>();
-        drop(mapas);
-        for (intento, f) in intentos.iter_mut().zip(&antes) {
-            // Nadie golpea a quien no ubicó: ese pulso lo pasa ubicándolo.
-            // Quien ve rivales y no ubicó a ninguno también busca, aunque
-            // pueda moverse.
-            let sin_ubicar = matches!(*intento, Intento::Atacar(j)
-                if !self.ubicado(f.id, antes[j].id));
-            if sin_ubicar {
-                *intento = Intento::Esperar;
-            }
-            if sin_ubicar || self.desorientado(f) {
-                self.sucesos.push(Suceso::Orientarse { ficha: f.id });
-            }
-            // Una ruta sigilosa puede pedir quedarse: es esperar.
-            if *intento == Intento::Mover(f.posicion) {
-                *intento = Intento::Esperar;
-            }
-            if let Intento::Mover(p) = *intento
-                && let Some(puerta) = self.puerta_cerrada_en(p)
-            {
-                *intento = Intento::Abrir(puerta);
-            }
-        }
-        // Esperar escondido la oportunidad no bloquea: el plan sigiloso
-        // sigue activo, mide su avance y, al vencer el plazo, ofrece qué
-        // hacer (sin paso oculto).
-        let esperando = self.esperando_oportunidad();
-        let motivos: Vec<_> = antes
-            .iter()
-            .zip(&intentos)
-            .map(|(f, intento)| {
-                if !matches!(intento, Intento::Esperar) || (f.aliado && esperando) {
-                    return None;
-                }
-                if !f.puede_actuar() {
-                    return Some(MotivoBloqueo::ParticipanteNoDisponible);
-                }
-                let oponente = !f.aliado
-                    && self
-                        .direcciones
-                        .get(&f.id)
-                        .is_some_and(|d| d.papel == Papel::Combatiente);
-                if oponente
-                    && !antes.iter().any(|otro| {
-                        otro.aliado != f.aliado
-                            && otro.pelea()
-                            && self.participante_observable_por(f, otro)
-                    })
-                {
-                    Some(MotivoBloqueo::ParticipanteNoDisponible)
-                } else {
-                    Some(MotivoBloqueo::SinRuta)
-                }
-            })
-            .collect();
-        for ((ficha, intento), motivo) in antes.iter().zip(&intentos).zip(motivos) {
-            if let Some(d) = self.direcciones.get_mut(&ficha.id) {
-                d.bloqueo = motivo;
-                d.accion = Some(ClaseAccion::de(intento));
-            }
-        }
-        for (ficha, intento) in antes.iter().zip(&intentos) {
-            if let Some(d) = self.direcciones.get(&ficha.id) {
-                let traza = Traza::Propuesta {
-                    ficha: ficha.id,
-                    papel: d.papel,
-                    intento: self.describir_intento(intento),
-                };
-                self.traza.push(traza);
-            }
-        }
-        self.registrar_propuestas(&intentos)?;
-        // Quien carga a alguien no puede golpear, ni por intención ni al reaccionar.
-        let puede_golpear = |i: usize| {
-            antes[i].pelea()
-                && !antes
-                    .iter()
-                    .any(|c| c.transportado_por == Some(antes[i].id))
-        };
-        let mut golpes: BTreeMap<(usize, usize), bool> = BTreeMap::new();
-        for (i, intento) in intentos.iter().enumerate() {
-            if let Intento::Atacar(j) = intento
-                && puede_golpear(i)
-            {
-                golpes.insert((i, *j), false);
-            }
-        }
-        // Una reacción por defensor y pulso. Toda salida amenazada cuenta, incluso dentro del alcance.
-        // Solo reacciona quien ya está peleando, y contra quien ubicó.
-        for &i in &self.prioridad {
-            if !puede_golpear(i) || !self.peleando(&antes[i]) {
-                continue;
-            }
-            if let Some(j) = self.prioridad.iter().copied().find(|&j| {
-                antes[i].aliado != antes[j].aliado
-                    && matches!(
-                        intentos[j],
-                        Intento::Mover(_) | Intento::Salir | Intento::Huir
-                    )
-                    && self.contacto(antes[i].posicion, antes[j].posicion)
-                    && self.ubicado(antes[i].id, antes[j].id)
-            }) {
-                golpes.insert((i, j), true);
-            }
-        }
-        let (detenidos, cedidos, reservados) = self.resolver_golpes(&antes, golpes, azar)?;
-        for &i in &self.prioridad {
-            if !self.fichas[i].puede_actuar() {
-                continue;
-            }
-            let abrir = match intentos[i] {
-                Intento::Abrir(id)
-                    if self.puertas_inicio.get(&id) == Some(&EstadoPuerta::Cerrada)
-                        && self.elementos.iter().any(|e| {
-                            e.id == id && self.contacto(antes[i].posicion, e.posicion)
-                        }) =>
-                {
-                    Some(id)
-                }
-                _ => None,
-            };
-            if let Some(id) = abrir
-                && let Some(elemento) = self.elementos.iter_mut().find(|e| e.id == id)
-                && let ClaseElemento::PuertaManual { estado, .. } = &mut elemento.clase
-                && *estado == EstadoPuerta::Cerrada
-            {
-                *estado = EstadoPuerta::Abierta;
-                self.contexto.revision_geometria += 1;
-                self.sucesos.push(Suceso::PuertaCambiada {
-                    elemento: id,
-                    por: antes[i].id,
-                    estado: EstadoPuerta::Abierta,
-                });
-            }
-            if matches!(intentos[i], Intento::TomarObjeto)
-                && let Some(b) = &mut self.botin
-                && b.portador.is_none()
-                && !b.fuera
-            {
-                b.portador = Some(self.fichas[i].id);
-                self.sucesos
-                    .push(Suceso::ObjetoRecogido { por: antes[i].id });
-            }
-            if matches!(intentos[i], Intento::Liberar)
-                && self.rescate
-                && self.fichas[self.indice_objetivo().unwrap()].cautivo
-            {
-                let objetivo = self.indice_objetivo().unwrap();
-                self.fichas[objetivo].cautivo = false;
-                let liberado = self.fichas[objetivo].id;
-                for plan in &mut self.planes {
-                    if matches!(
-                        plan.proposito,
-                        PropositoPlan::Rescatar | PropositoPlan::Retirarse
-                    ) && !matches!(plan.estado, EstadoPlan::Cancelado | EstadoPlan::Cumplido)
-                        && !plan.participantes.contains(&liberado)
-                    {
-                        plan.participantes.push(liberado);
-                    }
-                }
-                self.sucesos.push(Suceso::Liberado {
-                    ficha: self.objetivo.unwrap(),
-                    por: antes[i].id,
-                });
-            }
-            // Se carga a uno solo por vez.
-            if let Intento::Recoger(j) = intentos[i]
-                && self.fichas[j].golpes == 2
-                && self.fichas[j].transportado_por.is_none()
-                && !self.cargando(antes[i].id)
-            {
-                self.fichas[j].transportado_por = Some(self.fichas[i].id);
-                self.sucesos.push(Suceso::Recogido {
-                    ficha: antes[j].id,
-                    por: antes[i].id,
-                });
-            }
-            if matches!(intentos[i], Intento::Soltar) {
-                let por = antes[i].id;
-                for f in &mut self.fichas {
-                    if f.transportado_por == Some(por) {
-                        f.transportado_por = None;
-                        self.sucesos.push(Suceso::Soltado { ficha: f.id, por });
-                    }
-                }
-            }
-        }
-        let mut aspirantes = vec![];
-        for &i in &self.prioridad {
-            if matches!(intentos[i], Intento::Huir)
-                && self.fichas[i].puede_actuar()
-                && !detenidos.contains(&i)
-                && !cedidos.contains(&i)
-            {
-                self.fichas[i].salio = true;
-                self.sucesos.push(Suceso::Huyo { ficha: antes[i].id });
-                continue;
-            }
-            if self.fichas[i].puede_actuar() && !detenidos.contains(&i) && !cedidos.contains(&i) {
-                if let Intento::Mover(p) = intentos[i] {
-                    aspirantes.push((i, p));
-                }
-                if matches!(intentos[i], Intento::Salir) {
-                    let id = self.fichas[i].id;
-                    for f in &mut self.fichas {
-                        if f.transportado_por == Some(id) {
-                            f.salio = true;
-                            self.evacuados.insert(f.id, id);
-                            f.transportado_por = None;
-                        }
-                    }
-                    let quedan = self.fichas.iter().any(|f| {
-                        f.aliado
-                            && !f.cautivo
-                            && f.golpes == 2
-                            && !f.salio
-                            && f.transportado_por.is_none()
-                            && !self.abandonados_confirmados.contains(&f.id)
-                    });
-                    if !quedan {
-                        self.fichas[i].salio = true;
-                    }
-                }
-            }
-        }
-        let destinos = repartir_destinos(&aspirantes, &reservados, &self.fichas);
-        let permitidos = movimientos_permitidos(&destinos, &self.fichas);
-        for i in permitidos {
-            let p = destinos[&i];
-            let desde = self.fichas[i].posicion;
-            self.fichas[i].posicion = p;
-            if antes[i].aliado
-                && let (Some(origen), Some(destino)) = (self.espacio_en(desde), self.espacio_en(p))
-                && origen != destino
-                && self.conexiones_desde(origen).any(|c| {
-                    !c.salida
-                        && (c.desde == destino || c.hasta == destino)
-                        && self.conexion_abierta(c)
-                })
-                && self.espacios_descubiertos.insert(destino)
-            {
-                self.contexto.revision_conocimiento += 1;
-                self.descubierta = true;
-            }
-            self.sucesos.push(Suceso::Paso {
-                ficha: antes[i].id,
-                desde,
-                hasta: p,
-            });
-        }
-        self.cerrar_puertas_del_pulso(&antes, &intentos);
-        for i in 0..self.fichas.len() {
-            if let Some(id) = self.fichas[i].transportado_por {
-                let j = self
-                    .fichas
-                    .iter()
-                    .position(|f| f.id == id)
-                    .ok_or("transportista inexistente")?;
-                if self.fichas[j].puede_actuar() || self.fichas[j].salio {
-                    self.fichas[i].posicion = self.fichas[j].posicion;
-                    self.fichas[i].salio = self.fichas[j].salio;
-                } else {
-                    self.fichas[i].transportado_por = None;
-                }
-            }
-        }
-        if let Some(b) = &mut self.botin
-            && let Some(i) = b.portador
-        {
-            let i = self
-                .fichas
-                .iter()
-                .position(|f| f.id == i)
-                .ok_or("portador inexistente")?;
-            b.posicion = self.fichas[i].posicion;
-            if self.fichas[i].salio {
-                b.fuera = true;
-            } else if !self.fichas[i].puede_actuar() {
-                b.portador = None;
-            }
-        }
-        self.asomarse();
-        self.hubo_acto |= !self.actos().is_empty();
-        self.vigilar(azar)?;
-        self.actualizar_ubicacion();
-        self.recordar_terreno();
-        self.evaluar_conclusion()?;
-        if self.desenlace.is_none() {
-            self.registrar_combate(&antes);
-            self.procesar_temple(&antes, azar)?;
-            self.comprobar_dispersion();
-            self.actualizar_medicion();
-        }
-        // Con los hechos del pulso, cada plan decide si cambia; los cambios
-        // que puede decidir el jugador quedan ofrecidos.
-        self.medir_avance();
-        self.revisar_planes(true)?;
-        self.actualizar_bloqueos_direccion();
-        // Esperar escondido la oportunidad no es estar trabado: el plan
-        // sigiloso mide su propio avance y decide al vencer el plazo.
-        // Las rutinas (la ronda de un guardia, la gente que pasea) no son
-        // progreso: solo lo que cambia el grupo o quien ya pelea.
-        let en_la_pelea = |id: IdFicha| {
-            self.ficha(id)
-                .is_some_and(|f| f.aliado || (f.pelea() && self.enterado(id)))
-        };
-        let de_rutina = |s: &Suceso| match *s {
-            Suceso::Distraccion { .. } => true,
-            Suceso::Paso { ficha, .. } | Suceso::Cede { ficha, .. } => !en_la_pelea(ficha),
-            _ => false,
-        };
-        let progreso = self
-            .sucesos
-            .iter()
-            .any(|s| s.es_progreso() && !de_rutina(s))
-            || antes
-                .iter()
-                .zip(&self.fichas)
-                .any(|(a, b)| a != b && (b.aliado || (b.pelea() && self.enterado(b.id))))
-            || self.esperando_oportunidad();
-        if progreso {
-            self.sin_progreso = 0;
-        } else {
-            self.sin_progreso = self.sin_progreso.saturating_add(1);
-        }
-        // En combate, el grupo no sigue la ruta de su plan sino a sus
-        // comportamientos: si la pelea se estanca, el plan lo ofrece como
-        // inactividad.
-        let en_combate = self.en_alerta(true) && !self.retirandose();
-        let estancado = !en_combate
-            && self.desenlace.is_none()
-            && !progreso
-            && self.grupo_sin_direccion_practicable();
-        self.bloqueado = self.sin_progreso >= 8 || estancado;
-        if self.bloqueado
-            && self.desenlace.is_none()
-            && (self.retirandose() || self.extraccion_fuera() || self.objetivo_muerto())
-        {
-            self.decision_evacuacion = self.pendientes_evacuacion();
-        }
-        if self.bloqueado {
-            for plan in self
-                .planes
-                .iter_mut()
-                .filter(|p| p.estado == EstadoPlan::Activo)
-            {
-                plan.estado = EstadoPlan::Bloqueado;
-                plan.bloqueo = Some(MotivoBloqueo::SinProgreso);
-            }
-        }
-        if let Some(resultado) = self.desenlace {
-            for plan in &mut self.planes {
-                if plan.estado == EstadoPlan::Cancelado {
-                    continue;
-                }
-                let oposicion = !plan.tipo.del_grupo();
-                let cumplido = if oposicion {
-                    matches!(resultado, Desenlace::Captura { .. } | Desenlace::Derrota)
-                } else {
-                    match plan.proposito {
-                        PropositoPlan::Retirarse => {
-                            matches!(resultado, Desenlace::Retirada | Desenlace::Exito)
-                        }
-                        _ => resultado == Desenlace::Exito,
-                    }
-                };
-                plan.estado = if cumplido {
-                    EstadoPlan::Cumplido
-                } else {
-                    EstadoPlan::Cancelado
-                };
-                plan.bloqueo = None;
-            }
-        }
-        self.ofrecer_oportunidad();
-        self.registrar_direccion(true);
-        Ok(())
+            .take(BONO_JUNTOS_MAXIMO)
+            .count() as i16
     }
 }
 
@@ -1898,16 +1525,17 @@ mod pruebas {
         e.fichas[0].posicion = Posicion { x: 5, y: 8, z: 1 };
         e.fichas[1].posicion = Posicion { x: 6, y: 8, z: 1 };
         e.recordar_terreno();
-        e.limite_direccion = 1;
+        e.direccion.limite_direccion = 1;
         let fichas = e.fichas.clone();
         let mut azar = Cuenta(0);
         e.avanzar(&mut azar).unwrap();
         assert_eq!(azar.0, 0);
         assert_eq!(e.pulso, 0);
         assert_eq!(e.fichas, fichas);
-        assert!(e.bloqueado && e.comportamientos.is_empty());
+        assert!(e.bloqueado && e.direccion.comportamientos.is_empty());
         assert!(
-            e.planes
+            e.direccion
+                .planes
                 .iter()
                 .all(|p| p.bloqueo == Some(MotivoBloqueo::PresupuestoAgotado))
         );
@@ -1918,11 +1546,11 @@ mod pruebas {
                 ..
             }
         )));
-        e.limite_direccion = 128;
+        e.direccion.limite_direccion = 128;
         e.reconsiderar(false);
         e.avanzar(&mut Dado(10)).unwrap();
         assert_eq!(e.pulso, 1);
-        assert!(e.transiciones_direccion <= 128);
+        assert!(e.direccion.transiciones_direccion <= 128);
     }
     #[test]
     fn base_pendiente_bloqueos_distinguen_ruta_y_disponibilidad() {
@@ -1931,6 +1559,7 @@ mod pruebas {
                 .unwrap();
         let conexiones = e.contexto.conexiones.clone();
         e.contexto.conexiones.clear();
+        e.estructura_cambiada();
         e.avanzar(&mut Dado(0)).unwrap();
         assert!(e.bloqueado);
         let b = e
@@ -1939,10 +1568,16 @@ mod pruebas {
         assert_eq!(b.estado, EstadoComportamiento::Bloqueado);
         assert_eq!(b.bloqueo, Some(MotivoBloqueo::SinRuta));
         assert_eq!(
-            e.planes.iter().find(|p| p.id == IdPlan(0)).unwrap().bloqueo,
+            e.direccion
+                .planes
+                .iter()
+                .find(|p| p.id == IdPlan(0))
+                .unwrap()
+                .bloqueo,
             Some(MotivoBloqueo::SinRuta)
         );
         e.contexto.conexiones = conexiones;
+        e.estructura_cambiada();
         e.reconsiderar(false);
         e.avanzar(&mut Dado(0)).unwrap();
         assert!(
@@ -1953,10 +1588,16 @@ mod pruebas {
         e.fichas[0].golpes = 2;
         e.coordinar_planes().unwrap();
         assert_eq!(
-            e.planes.iter().find(|p| p.id == IdPlan(0)).unwrap().bloqueo,
+            e.direccion
+                .planes
+                .iter()
+                .find(|p| p.id == IdPlan(0))
+                .unwrap()
+                .bloqueo,
             Some(MotivoBloqueo::ParticipanteNoDisponible)
         );
-        e.planes
+        e.direccion
+            .planes
             .iter_mut()
             .find(|p| p.id == IdPlan(0))
             .unwrap()
@@ -1964,7 +1605,12 @@ mod pruebas {
             .clear();
         e.coordinar_planes().unwrap();
         assert_eq!(
-            e.planes.iter().find(|p| p.id == IdPlan(0)).unwrap().bloqueo,
+            e.direccion
+                .planes
+                .iter()
+                .find(|p| p.id == IdPlan(0))
+                .unwrap()
+                .bloqueo,
             Some(MotivoBloqueo::SinParticipantes)
         );
     }
@@ -2041,7 +1687,7 @@ mod pruebas {
         }
         let id = e.fichas[1].id;
         e.fichas[1].posicion = Posicion { x: 11, y: 8, z: 1 };
-        for p in &mut e.planes {
+        for p in &mut e.direccion.planes {
             p.participantes.retain(|&f| f != id);
         }
         e.solicitar_puerta(e.fichas[0].id, IdElementoLocal(0), EstadoPuerta::Cerrada)
@@ -2098,7 +1744,8 @@ mod pruebas {
         e.fichas[0].golpes = 2;
         e.avanzar(&mut Dado(0)).unwrap();
         assert_eq!(
-            e.planes
+            e.direccion
+                .planes
                 .iter()
                 .find(|p| p.tipo == TipoPlan::Defender)
                 .unwrap()
@@ -2106,7 +1753,8 @@ mod pruebas {
             EstadoPlan::Cumplido
         );
         assert_eq!(
-            e.planes
+            e.direccion
+                .planes
                 .iter()
                 .find(|p| p.tipo == TipoPlan::Asaltar)
                 .unwrap()
@@ -2135,7 +1783,7 @@ mod pruebas {
         let anterior = e.clone();
         assert!(e.avanzar(&mut SinAzar).is_err());
         assert_eq!(e, anterior);
-        assert!(e.comportamientos.is_empty());
+        assert!(e.direccion.comportamientos.is_empty());
     }
     #[test]
     fn planes_locales_memoria_suspension_reanudacion_y_sucesos_unicos() {
@@ -2172,6 +1820,7 @@ mod pruebas {
         assert_eq!(e.comportamiento(id).unwrap().pulsos, 1);
         assert_eq!(e.memoria_plan(IdPlan(0)).unwrap().fase, fase);
         let retirada = e
+            .direccion
             .planes
             .iter()
             .find(|p| p.proposito == PropositoPlan::Retirarse)
@@ -2179,7 +1828,12 @@ mod pruebas {
             .id;
         e.reconsiderar(false);
         assert_eq!(
-            e.planes.iter().find(|p| p.id == retirada).unwrap().estado,
+            e.direccion
+                .planes
+                .iter()
+                .find(|p| p.id == retirada)
+                .unwrap()
+                .estado,
             EstadoPlan::Cancelado
         );
         e.avanzar(&mut Dado(0)).unwrap();
@@ -2195,7 +1849,8 @@ mod pruebas {
         assert_eq!(e.memoria_plan(IdPlan(0)).unwrap().resultados, resultados);
         e.reconsiderar(true);
         assert!(
-            e.planes
+            e.direccion
+                .planes
                 .iter()
                 .any(|p| p.proposito == PropositoPlan::Retirarse
                     && p.id != retirada
@@ -2296,7 +1951,7 @@ mod pruebas {
             e.solicitar_puerta(ficha, elemento, EstadoPuerta::Abierta),
             Err(ErrorEncuentro::ReferenciaLocal { ficha, elemento })
         );
-        e.decision_evacuacion.push(e.fichas[0].id);
+        e.direccion.decision_evacuacion.push(e.fichas[0].id);
         assert!(matches!(
             e.avanzar(&mut Dado(0)),
             Err(ErrorEncuentro::EstadoIncompatible { .. })
@@ -2317,17 +1972,17 @@ mod pruebas {
         e.fichas[1].golpes = 2;
         e.fichas[2].golpes = 3;
         e.reconsiderar(true);
-        e.planes.clear(); // Un plan sin progreso debe devolver el control, no girar eternamente.
+        e.direccion.planes.clear(); // Un plan sin progreso debe devolver el control, no girar eternamente.
         for _ in 0..8 {
             e.avanzar(&mut Dado(0)).unwrap();
         }
-        assert_eq!(e.decision_evacuacion, vec![e.fichas[1].id]);
+        assert_eq!(e.direccion.decision_evacuacion, vec![e.fichas[1].id]);
         let pulso = e.pulso;
         assert!(e.avanzar(&mut Dado(0)).is_err());
         e.responder_evacuacion(false).unwrap();
         assert_eq!(e.pulso, pulso);
         assert!(e.abandonados_confirmados.is_empty());
-        e.planes.clear();
+        e.direccion.planes.clear();
         for _ in 0..8 {
             e.avanzar(&mut Dado(0)).unwrap();
         }
@@ -2338,7 +1993,7 @@ mod pruebas {
                 break;
             }
             // Sin planes nadie avanza: el jugador reintenta hasta el cierre.
-            if let Some(o) = &e.oportunidad {
+            if let Some(o) = &e.direccion.oportunidad {
                 e.elegir(o.por_defecto()).unwrap();
                 continue;
             }
@@ -2380,6 +2035,7 @@ mod pruebas {
             ..enemigo
         };
         e.contexto.conexiones.clear();
+        e.estructura_cambiada();
         // Aislar físicamente al primer herido; quitar pistas no levanta paredes.
         let aislado = e.fichas[0].posicion;
         for y in aislado.y - 1..=aislado.y + 1 {
@@ -2392,7 +2048,7 @@ mod pruebas {
                 }
             }
         }
-        e.planes.clear();
+        e.direccion.planes.clear();
         e.avanzar(&mut Dado(0)).unwrap();
         let r = e.resultado.as_ref().unwrap();
         assert_eq!(r.causa, CausaFin::Captura);
@@ -2444,7 +2100,7 @@ mod pruebas {
             }
             // El guardia mira el camino: van a la carrera por el botín (con
             // un dado fijo, pelear con él no termina nunca).
-            if let Some(o) = &e.oportunidad {
+            if let Some(o) = &e.direccion.oportunidad {
                 let opcion = if o.opciones.contains(&Opcion::PorElObjetivo) {
                     Opcion::PorElObjetivo
                 } else {
@@ -2529,6 +2185,112 @@ mod pruebas {
             assert!(e.botin.as_ref().unwrap().fuera);
             assert_eq!(recogidas, if caer { 2 } else { 1 });
         }
+    }
+    /// La traba de la copa (plan 093, 5.1): quien lleva el tesoro espera en
+    /// la salida, otro carga a un caído detrás y el jugador quedó caído
+    /// adentro. Sin nadie que los persiga, tienen que sacarlos a todos; con
+    /// un enemigo de cerca y el jugador caído, se van sin él (5.3).
+    #[test]
+    fn evacuacion_la_copa_en_la_salida_no_traba_al_resto() {
+        for perseguidos in [false, true] {
+            evacuacion_la_copa(perseguidos);
+        }
+    }
+    fn evacuacion_la_copa(perseguidos: bool) {
+        use crate::{ObjetoInicial, RelacionInicial, TipoRelacion};
+        let mut d = datos(5, 4);
+        let objeto = IdObjeto::desde_posicion(0).unwrap();
+        d.relaciones.push(RelacionInicial {
+            mercancia: None,
+            tipo: TipoRelacion::GuardadoEn,
+            origen: ExtremoRelacion::Objeto(objeto),
+            destino: ExtremoRelacion::Lugar(IdLugar::desde_posicion(0).unwrap()),
+        });
+        let m = Mundo::nuevo_con_elementos(
+            d,
+            0,
+            vec![ObjetoInicial {
+                id: objeto,
+                caracteristicas: vec![],
+            }],
+        )
+        .unwrap();
+        let guardias: Vec<IdActor> = if perseguidos { vec![actor(4)] } else { vec![] };
+        let mut e = Encuentro::fijo_robo(
+            &m,
+            &[actor(0), actor(1), actor(2), actor(3)],
+            objeto,
+            None,
+            &guardias,
+            &mut Dado(19),
+            RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
+        )
+        .unwrap();
+        assert_eq!(e.fichas.len(), if perseguidos { 5 } else { 4 });
+        let salida = e.entrada;
+        let adentro = e.botin.as_ref().unwrap().posicion;
+        let detras = e
+            .fichas
+            .iter()
+            .map(|f| f.posicion)
+            .find(|p| *p != salida)
+            .unwrap();
+        // Ashur, el jugador, caído donde estaba la copa; Nadin con la copa
+        // en la salida; Rashak carga a Tamin justo detrás.
+        e.fichas[0].posicion = adentro;
+        e.fichas[0].golpes = 2;
+        e.fichas[1].posicion = salida;
+        e.fichas[2].posicion = detras;
+        e.fichas[3].posicion = detras;
+        e.fichas[3].golpes = 2;
+        e.fichas[3].transportado_por = Some(e.fichas[2].id);
+        let nadin = e.fichas[1].id;
+        let botin = e.botin.as_mut().unwrap();
+        botin.portador = Some(nadin);
+        botin.posicion = salida;
+        e.descubierta = true;
+        // Conocen todo el campamento: si no, nadie ve camino hasta Ashur.
+        for k in 0..64 {
+            e.espacios_descubiertos.insert(IdEspacio(k));
+        }
+        // El perseguidor, enterado, a pocos pasos de la salida.
+        if perseguidos {
+            let cerca = (4..9)
+                .map(|dx| Posicion {
+                    x: salida.x + dx,
+                    ..salida
+                })
+                .find(|p| e.suelo(*p) && e.fichas.iter().all(|f| f.posicion != *p))
+                .unwrap();
+            e.fichas[4].posicion = cerca;
+            let id = e.fichas[4].id;
+            e.enterados.insert(id);
+            e.direccion.alerta.extend([true, false]);
+        }
+        e.recordar_terreno();
+        e.reconsiderar(true);
+        for _ in 0..300 {
+            if e.desenlace.is_some() {
+                break;
+            }
+            e.avanzar(&mut Dado(19)).unwrap();
+        }
+        if perseguidos {
+            assert!(e.desenlace.is_some(), "{:?}", e.direccion.oportunidad);
+            assert!(!e.fichas[0].salio);
+            assert!(e.abandonados_confirmados.contains(&e.fichas[0].id));
+            return;
+        }
+        assert_eq!(
+            e.desenlace,
+            Some(Desenlace::Exito),
+            "bloqueado {} · {:?} · {:?}",
+            e.bloqueado,
+            e.direccion.oportunidad,
+            e.fichas[0]
+        );
+        assert!(e.fichas.iter().all(|f| f.salio), "{:?}", e.fichas);
+        assert!(e.botin.as_ref().unwrap().fuera);
     }
     #[test]
     fn rescate_relaciones_conserva_ids_y_no_duplica_al_recapturar() {
@@ -2702,7 +2464,7 @@ mod pruebas {
                 if e.desenlace.is_some() {
                     break;
                 }
-                if let Some(o) = &e.oportunidad {
+                if let Some(o) = &e.direccion.oportunidad {
                     assert_ne!(o.situacion, Situacion::SinAvance, "atasco: {escenario:?}");
                     e.elegir(o.por_defecto()).unwrap();
                     continue;
@@ -2891,7 +2653,7 @@ mod pruebas {
         // avance; para entonces ya rodearon.
         e.espacios_descubiertos.insert(IdEspacio(1));
         for _ in 0..12 {
-            if e.oportunidad.is_some() {
+            if e.direccion.oportunidad.is_some() {
                 break;
             }
             e.avanzar(&mut Dado(0)).unwrap();
@@ -2969,25 +2731,26 @@ mod pruebas {
                 }
             }
             e.recordar_terreno();
-            e.decision_evacuacion = vec![e.fichas[1].id];
+            e.direccion.decision_evacuacion = vec![e.fichas[1].id];
             e.bloqueado = true;
             e.ofrecer_oportunidad();
             e
         };
         let encerrado = preparar(true);
         assert_eq!(
-            encerrado.oportunidad.as_ref().unwrap().opciones,
+            encerrado.direccion.oportunidad.as_ref().unwrap().opciones,
             vec![Opcion::Abandonar]
         );
         let mut libre = preparar(false);
         assert_eq!(
-            libre.oportunidad.as_ref().unwrap().opciones,
+            libre.direccion.oportunidad.as_ref().unwrap().opciones,
             vec![Opcion::Auxiliar, Opcion::Abandonar]
         );
         libre.elegir(Opcion::Auxiliar).unwrap();
         assert!(!libre.bloqueado);
         assert!(
             libre
+                .direccion
                 .planes
                 .iter()
                 .all(|p| p.estado != EstadoPlan::Bloqueado)
@@ -3073,7 +2836,10 @@ mod pruebas {
         // hasta ver venir al grupo): de a una casilla, sin pisarse.
         let mut movieron = [false, false];
         for _ in 0..30 {
-            if e.desenlace.is_some() || e.oportunidad.is_some() || movieron == [true, true] {
+            if e.desenlace.is_some()
+                || e.direccion.oportunidad.is_some()
+                || movieron == [true, true]
+            {
                 break;
             }
             let antes = e.fichas.clone();
@@ -3169,10 +2935,10 @@ mod pruebas {
     fn contexto_local_navegacion_no_publica_el_blanco_oculto() {
         let e = Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
             .unwrap();
-        let contexto = e.contexto_navegacion(e.fichas[0].id).unwrap();
-        assert_eq!(contexto.voxel(e.fichas[1].posicion), None);
-        assert!(!contexto.participantes().contains(&e.fichas[1].id));
-        assert!(contexto.voxel(e.fichas[0].posicion).is_some());
+        let vista = e.perspectiva_de(e.fichas[0].id).unwrap();
+        assert_eq!(e.terreno_recordado(e.fichas[1].posicion), None);
+        assert!(vista.ficha(e.fichas[1].id).is_some_and(|f| f.salio));
+        assert!(e.terreno_recordado(e.fichas[0].posicion).is_some());
     }
 
     #[test]
@@ -3296,6 +3062,7 @@ mod pruebas {
             .contexto
             .conexiones
             .retain(|c| c.recorrido.len() == 1);
+        aislado.estructura_cambiada();
         aislado.avanzar(&mut Dado(19)).unwrap();
         assert_eq!(aislado.desenlace, Some(Desenlace::Derrota));
         assert!(aislado.capturas.is_empty());
@@ -3413,6 +3180,7 @@ mod pruebas {
             alto: 1,
             definido: true,
         });
+        e.estructura_cambiada();
         assert_eq!(
             e.puede_ocupar(p, None),
             Err(ImpedimentoOcupacion::Obstaculo(id))
@@ -3483,6 +3251,7 @@ mod pruebas {
         e.coordinar_planes().unwrap();
         let herido = e.fichas[3].id;
         let auxiliares: Vec<_> = e
+            .direccion
             .direcciones
             .iter()
             .filter(|(_, d)| d.papel == Papel::Portador(herido))
@@ -3498,7 +3267,8 @@ mod pruebas {
         e.coordinar_planes().unwrap();
         assert!(e.direccion(anterior).is_none());
         assert_eq!(
-            e.direcciones
+            e.direccion
+                .direcciones
                 .values()
                 .filter(|d| d.papel == Papel::Portador(herido))
                 .count(),
@@ -3511,20 +3281,25 @@ mod pruebas {
         let mut e =
             Encuentro::nuevo_de_prueba(&mundo(2, 1), &[actor(0)], actor(1), &[], &mut Dado(0))
                 .unwrap();
-        e.planes[0].estado = EstadoPlan::Cancelado;
+        e.direccion.planes[0].estado = EstadoPlan::Cancelado;
         e.reconsiderar(true);
         e.reconsiderar(false);
         assert_eq!(
-            e.planes.iter().find(|p| p.id == IdPlan(0)).unwrap().estado,
+            e.direccion
+                .planes
+                .iter()
+                .find(|p| p.id == IdPlan(0))
+                .unwrap()
+                .estado,
             EstadoPlan::Cancelado
         );
         e.coordinar_planes().unwrap();
         assert!(e.direccion(e.fichas[0].id).is_none());
-        e.planes[0].estado = EstadoPlan::Activo;
+        e.direccion.planes[0].estado = EstadoPlan::Activo;
         e.fichas[0].golpes = 2;
         e.coordinar_planes().unwrap();
         assert_eq!(
-            e.planes[0].bloqueo,
+            e.direccion.planes[0].bloqueo,
             Some(MotivoBloqueo::ParticipanteNoDisponible)
         );
     }
@@ -3538,16 +3313,17 @@ mod pruebas {
         e.fichas[0].posicion = e.entrada;
         e.reconsiderar(true);
         let retirada = e
+            .direccion
             .planes
             .iter()
             .position(|p| p.tipo == TipoPlan::Retirada)
             .unwrap();
-        assert_eq!(e.planes[retirada].prioridad, 20);
+        assert_eq!(e.direccion.planes[retirada].prioridad, 20);
         assert_eq!(e.prioridad, orden);
-        assert_eq!(e.planes[0].estado, EstadoPlan::Suspendido);
-        e.planes[0].estado = EstadoPlan::Activo;
+        assert_eq!(e.direccion.planes[0].estado, EstadoPlan::Suspendido);
+        e.direccion.planes[0].estado = EstadoPlan::Activo;
         assert_eq!(e.intento_de(0), Intento::Salir);
-        e.planes[0].prioridad = 21;
+        e.direccion.planes[0].prioridad = 21;
         assert!(matches!(e.intento_de(0), Intento::Mover(_)));
     }
     #[test]
@@ -3563,7 +3339,7 @@ mod pruebas {
         .unwrap();
         // Lo que se prueba es la puerta: el grupo va directo al objetivo, sin
         // buscar un puesto de emboscada.
-        e.planes[0].tipo = TipoPlan::Asaltar;
+        e.direccion.planes[0].tipo = TipoPlan::Asaltar;
         e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
         e.fichas[1].posicion = Posicion { x: 12, y: 8, z: 1 };
         e.espacios_descubiertos.insert(IdEspacio(1));
@@ -3623,7 +3399,7 @@ mod pruebas {
             1
         );
         // Junto al blanco, el guardia los descubre: dejan decidir al plan.
-        if let Some(o) = &e.oportunidad {
+        if let Some(o) = &e.direccion.oportunidad {
             e.elegir(o.por_defecto()).unwrap();
         }
         e.solicitar_puerta(e.fichas[0].id, IdElementoLocal(0), EstadoPuerta::Cerrada)

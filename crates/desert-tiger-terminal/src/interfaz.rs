@@ -394,6 +394,14 @@ impl Interfaz {
             _ => {}
         }
     }
+    /// Lo que dura un pulso: los de una carrera pasan al doble de rápido.
+    fn intervalo_pulso(&self, v: &desert_tiger_app::VistaEncuentro) -> Duration {
+        if v.ritmo == desert_tiger_app::RitmoPulso::Carrera {
+            self.intervalo_encuentro / 2
+        } else {
+            self.intervalo_encuentro
+        }
+    }
     pub(crate) fn avanzar_animacion(&mut self, transcurrido: Duration) {
         if !(matches!(self.vista, VistaSesion::Encuentro(_)) && self.pausa_encuentro) {
             self.reloj_agua.avanzar(transcurrido);
@@ -422,7 +430,7 @@ impl Interfaz {
             self.reloj_encuentro += transcurrido;
             // La pausa del encuadre demora el próximo pulso sin consumir ninguno.
             if self.omitir_encuentro
-                || self.reloj_encuentro >= self.intervalo_encuentro + self.pausa_encuadre
+                || self.reloj_encuentro >= self.intervalo_pulso(&v) + self.pausa_encuadre
             {
                 self.reloj_encuentro = Duration::ZERO;
                 self.enviar(IntencionFrontend::AvanzarEncuentro {
@@ -491,7 +499,7 @@ impl Interfaz {
         let momento = crate::encuentro::momento(v, self.reloj_encuentro, self.intervalo_encuentro);
         let etapa = match momento {
             Momento::Encuadre => 0,
-            Momento::Efecto { indice, .. } => indice + 1,
+            Momento::Efecto { hasta, .. } => hasta,
             Momento::Resto => usize::MAX,
         };
         let anterior = self.sonado.and_then(|(_, e)| e);
@@ -502,15 +510,19 @@ impl Interfaz {
                     self.sonidos_combate.push(SonidoCombate::Choque);
                 }
             }
-            if let Momento::Efecto { indice, .. } = momento
-                && let Some(e) = v.efectos.get(indice)
-            {
+            let enfocados = match momento {
+                Momento::Efecto { desde, hasta, .. } => v.efectos.get(desde..hasta),
+                _ => None,
+            };
+            for e in enfocados.unwrap_or_default() {
                 // Suena la garganta de quien se queja o hace la fuerza.
                 let timbre = |id: usize| match v.fichas.iter().find(|f| f.id == id).map(|f| f.voz) {
                     Some(VozFicha::Tigre) => Timbre::Tigre,
                     _ => Timbre::Humano,
                 };
                 let sonido = match e.clase {
+                    // La chispa del choque todavía no suena (etapa de sonidos).
+                    ClaseEfecto::Choque { .. } => None,
                     ClaseEfecto::Herida {
                         herido, gravedad, ..
                     } => Some(match gravedad {
@@ -2958,7 +2970,7 @@ mod pruebas {
     /// defecto.
     fn tecla_decision(v: &desert_tiger_app::VistaEncuentro) -> KeyCode {
         let d = v.decision.as_ref().unwrap();
-        ["¡A la carga!", "Dejarlos atrás"]
+        ["¡A la carga!", "Irse sin ellos"]
             .iter()
             .find_map(|r| d.opciones.iter().position(|o| o == r))
             .map_or(KeyCode::Enter, |n| {

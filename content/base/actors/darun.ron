@@ -1,0 +1,13 @@
+(
+    clave: "darun",
+    nombre: "Darun",
+    biografia: "Gobernante de Azraván. Su familia conserva el título del Trono Azul, pero la villa vive de unas pocas balanzas y de la posada, y el tributo apenas le alcanza para un par de guardias. Cuida lo poco que tiene con más orgullo que fuerza.",
+    ubicacion_inicial: EnLugar("azravan"),
+    caracteristicas: ["hombreTigre", "orgulloso"],
+    relaciones: [
+        (tipo: Gobierna, destino: Lugar("azravan")),
+        (tipo: Conoce, destino: Lugar("azravan")),
+    ],
+    retrato: None,
+    politica: Ninguna,
+)

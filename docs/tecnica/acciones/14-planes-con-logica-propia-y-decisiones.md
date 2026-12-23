@@ -403,7 +403,9 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
        no un cambio de plan. Cada uno va sin ser visto a una casilla junto al
        objetivo y lo ataca al llegar. Si los descubren en el camino, quedan
        cerca y rodeados. Con la alarma pasan a `Asaltar` con la consigna
-       `PorElJefe` y no se vuelve a preguntar.
+       `PorElJefe` y no se vuelve a preguntar. *PLAN-2026-093, 4.4:* la
+       consigna `PorElJefe` se borró; la opción y la alarma pasan al plan
+       `PorElObjetivo`.
      - «Formar línea y cargar»: consigna `Arrimarse` dentro de `Emboscar`.
        La línea se arrima sin ser vista a dos casillas del enemigo más
        cercano al que puede llegar sin quedar a la vista (si no hay, del más
@@ -453,7 +455,8 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
     quiebra o cuando el jugador responde un empate.
   - Ir por el objetivo: en una misión de matar, `Asaltar` con `PorElJefe` (el
     jefe de la banda es el objetivo); en un robo o un rescate, `Asaltar` con
-    `AlObjetivo`: van derecho por lo que vinieron a buscar.
+    `AlObjetivo`: van derecho por lo que vinieron a buscar. *PLAN-2026-093:*
+    las dos son el plan `PorElObjetivo`.
 - **Un desprevenido no se defiende.** El golpe a un guardia que no se enteró
   ignora su defensa y el apoyo de sus compañeros.
 - **La pisada.** Quien da un paso y queda pegado a un guardia que no se enteró
@@ -552,6 +555,8 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
     - «A la carrera» (`PorElObjetivo`): matar es correr al jefe y matarlo
       antes de que lo protejan (`PorElJefe`); robar o rescatar es ir derecho
       a lo buscado (`AlObjetivo`) y salir lo más rápido posible.
+      *PLAN-2026-093:* las dos son el plan `PorElObjetivo`; va uno solo, el de
+      menos riesgo, y los demás retienen a los enemigos sueltos.
     - «Retirarse».
   - **Arrimándose ya decidieron:** si no avanzan en el plazo, cargan desde
     donde están, sin volver a preguntar.

@@ -1,0 +1,60 @@
+//! Capa 2: las reglas del pulso, una pieza por acción (contrato 16, 4.5).
+mod abrir;
+mod golpear;
+mod liberar;
+pub(super) mod mover;
+mod recoger;
+mod soltar;
+
+use super::*;
+
+impl Encuentro {
+    /// Fase 4: lo propuesto se ajusta a lo que se puede hacer. Sin ubicar al
+    /// blanco se espera, y mover hacia una puerta cerrada es abrirla.
+    pub(super) fn validar_intentos(&mut self, antes: &[Ficha], intentos: &mut [Intento]) {
+        let _perfil = crate::perfil::medir("fase validar_intentos");
+        for (i, (intento, f)) in intentos.iter_mut().zip(antes).enumerate() {
+            // Nadie golpea a quien no ubicó: ese pulso lo pasa ubicándolo.
+            // Quien ve rivales y no ubicó a ninguno también busca, aunque
+            // pueda moverse.
+            let sin_ubicar = matches!(*intento, Intento::Atacar(j)
+                if !self.ubicado(f.id, antes[j].id));
+            if sin_ubicar {
+                *intento = Intento::Esperar;
+            }
+            if sin_ubicar || self.desorientado(f) {
+                self.sucesos.push(Suceso::Orientarse { ficha: f.id });
+            }
+            // Una ruta sigilosa puede pedir quedarse: es esperar.
+            if *intento == Intento::Mover(f.posicion) {
+                *intento = Intento::Esperar;
+            }
+            // En una carrera, quien quedó pegado a un rival se planta hasta
+            // el choque: no pasa de largo ni esquiva con un paso atrás.
+            if matches!(*intento, Intento::Mover(_)) && self.plantado(antes, i) {
+                *intento = Intento::Esperar;
+            }
+            if let Intento::Mover(p) = *intento
+                && let Some(puerta) = self.puerta_cerrada_en(p)
+            {
+                *intento = Intento::Abrir(puerta);
+            }
+        }
+    }
+
+    /// Fase 6: abrir, tomar el botín, liberar, recoger y soltar, actor por
+    /// actor en el orden de `prioridad`.
+    pub(super) fn fase_interacciones(&mut self, antes: &[Ficha], intentos: &[Intento]) {
+        let _perfil = crate::perfil::medir("fase fase_interacciones");
+        for i in self.prioridad.clone() {
+            if !self.fichas[i].puede_actuar() {
+                continue;
+            }
+            self.abrir(i, antes, intentos);
+            self.tomar_objeto(i, antes, intentos);
+            self.liberar(i, antes, intentos);
+            self.recoger(i, antes, intentos);
+            self.soltar(i, antes, intentos);
+        }
+    }
+}

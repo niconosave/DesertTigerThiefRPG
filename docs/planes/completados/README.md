@@ -156,3 +156,32 @@ de 154 pruebas con audio, 139 sin audio y nueve recorridos PTY.
 [PLAN-2026-043](./2026-10-26-43-integrar-musicos-campamento.md) está completado:
 reproducción ocasional, sirviente músico y notas coordinadas con el audio,
 probados y aceptados por el usuario.
+
+## Combate en capas
+
+Refactor del combate según el [diseño](../../diseno/combate-refactor-en-capas.md)
+y el [contrato 16](../../tecnica/acciones/16-combate-refactor-en-capas.md), con
+huellas idénticas en todas las etapas:
+
+- [PLAN-2026-084](./2026-12-16-84-combate-en-capas-etapa-0.md): medición,
+  huellas de referencia y línea base.
+- [PLAN-2026-085](./2026-12-16-85-combate-en-capas-etapa-1.md): índice del
+  mundo y reglas de movimiento genéricas.
+- [PLAN-2026-086](./2026-12-16-86-combate-en-capas-etapa-2.md): perspectivas en
+  lugar de copias del encuentro.
+- [PLAN-2026-087](./2026-12-16-87-combate-en-capas-etapa-3.md): pizarra con el
+  grafo de pasos y tablas densas.
+- [PLAN-2026-088](./2026-12-16-88-combate-en-capas-etapa-4.md): el pulso en
+  fases y una pieza de reglas por acción.
+- [PLAN-2026-089](./2026-12-16-89-combate-en-capas-etapa-5.md): banco de
+  capacidad, la puerta, las esperas, Moverse, la memoria de vigilancia y la
+  amenaza entre grupos; pendientes para la etapa 6.
+- [PLAN-2026-090](./2026-12-17-90-combate-en-capas-etapa-6.md): la dirección de
+  la IA (plan, maniobra, encargos y reparto del bando).
+- [PLAN-2026-091](./2026-12-20-91-combate-errores-prueba-jugable.md): los siete
+  errores de la prueba jugable de la etapa 6.
+- [PLAN-2026-092](./2026-12-20-92-combate-sin-parches.md): tres de esos arreglos
+  rehechos sin parches, y la persecución que se reiniciaba.
+- [PLAN-2026-093](./2026-12-21-93-combate-carga-formacion-y-evacuacion.md): la
+  carga como un solo choque, el grupo junto, «Por el objetivo» y la
+  evacuación.

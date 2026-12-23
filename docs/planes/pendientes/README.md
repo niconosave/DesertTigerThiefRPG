@@ -185,3 +185,8 @@ a PLAN-2026-025 a PLAN-2026-031.
 [PLAN-2026-051](./2026-11-20-51-objetos-y-tesoro.md) implementa objetos con
 ubicación compartida y recuperación de la Copa de las Dos Mareas. Pendiente
 revisión de jugabilidad.
+
+## Combate en capas
+
+El refactor del combate (etapas 0 a 6 y los planes 091, 092 y 093) está en
+[completados](../completados/README.md#combate-en-capas).
