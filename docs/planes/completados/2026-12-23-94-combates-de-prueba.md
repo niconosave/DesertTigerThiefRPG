@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-094 |
-| Estado | En curso: plan aceptado (2026-12-23); etapas 1 a 6 hechas (faltan las pruebas jugables del 9 y el 10); sigue el cierre |
+| Estado | Completado (2026-12-23) |
 | Creado | 2026-12-23 |
 | Actualizado | 2026-12-23 |
 
@@ -187,21 +187,21 @@ los combates 1 a 6.
    en los pasos angostos (4.3): los defensores se quedan defendiendo y no
    salen a buscar al grupo. Así, «de cerca» no se prueba en este combate.
    Queda para después, con lo de la 4.3.
-7. [ ] **Cierre:** el diseño pasa a «hecho», se documenta `--combates` donde
+7. [x] **Cierre:** el diseño pasa a «hecho», se documenta `--combates` donde
    corresponda (contrato o componente de la terminal) y prueba jugable de la
    serie completa.
 
 ## Verificación
 
-- [ ] `desert-tiger-terminal --combates` juega los 10 combates en orden y
+- [x] `desert-tiger-terminal --combates` juega los 10 combates en orden y
       termina en la pantalla de resultados.
-- [ ] `desert-tiger-terminal --combates vacío` juega solo los que tienen
+- [x] `desert-tiger-terminal --combates vacío` juega solo los que tienen
       «vacío» en el nombre.
-- [ ] La prueba de la etapa 2.3 pasa para todos los combates de la lista.
-- [ ] Las pruebas de siempre fallan en los mismos números que antes del plan
+- [x] La prueba de la etapa 2.3 pasa para todos los combates de la lista.
+- [x] Las pruebas de siempre fallan en los mismos números que antes del plan
       (core 3, app 1, terminal 39), y el banco no cambia: la receta vacía no se
       usa en la partida.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
 
 ## Riesgos y decisiones operativas
@@ -224,10 +224,29 @@ el plan solo registra el enlace y el efecto sobre el trabajo.
 
 ## Resultado de la implementación
 
-> Completar antes de mover a `completados/`.
-
-- Fecha de finalización: <AAAA-MM-DD>
-- Resultado: <qué quedó implementado>
-- Verificaciones ejecutadas: <resultado y comandos relevantes>
-- Desviaciones respecto del plan: <ninguna o explicación>
-- Trabajo posterior: <enlaces a nuevos planes, si corresponde>
+- Fecha de finalización: 2026-12-23
+- Resultado: `desert-tiger-terminal --combates [filtro]` juega los diez
+  combates del diseño en orden, con la pantalla del encuentro de siempre, y
+  termina en la ventana de resultados. En el core quedan la receta vacía (con
+  pasos angostos y escalera opcionales), el mundo falso de iguales y
+  `CombateDePrueba`; en la app, la serie como modo de la partida.
+- Verificaciones ejecutadas: `cada_combate_se_arma_y_juega` (core) y
+  `la_serie_llega_a_los_resultados` (app). Las pruebas de siempre fallan en los
+  mismos números (core 3, app 1, terminal 39). La receta vacía no se usa en la
+  partida, así que el banco no cambia y no se corrió. Prueba jugable final del
+  usuario: la serie salió bien. En los combates de grupos grandes se
+  encontraron, cargaron y hubo contracargas.
+- Desviaciones respecto del plan: `Encuentro::de_prueba` quedó como
+  `CombateDePrueba::encuentro`, con el mundo falso armado por el propio
+  combate. El palacio (9) usa el escenario forzado de siempre; con el mundo
+  falso, «los suyos» son 3. Arreglo hallado en el camino: un muerto ya no toma
+  prisioneros (`captor_en_el_mundo`), lo que cortaba la sesión y podía pasar en
+  la partida.
+- Trabajo posterior, sin plan todavía:
+  - Los defensores no salen a buscar al grupo: no atacan por los pasos
+    angostos (7), no bajan la escalera (8) y no llegan a la evacuación (10),
+    así que «de cerca» no se prueba ahí.
+  - Una carga con buena línea que se arruinó a mitad de camino.
+  - La traba de la evacuación en «8 contra 8, sin alerta», semilla 6: el
+    grupo queda quieto junto a la salida, con un caído sobre ella, y el
+    contador de pulsos sin avance no la detecta.

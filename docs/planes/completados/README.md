@@ -185,3 +185,6 @@ huellas idénticas en todas las etapas:
 - [PLAN-2026-093](./2026-12-21-93-combate-carga-formacion-y-evacuacion.md): la
   carga como un solo choque, el grupo junto, «Por el objetivo» y la
   evacuación.
+- [PLAN-2026-094](./2026-12-23-94-combates-de-prueba.md): los combates de
+  prueba, diez combates armados de antemano que se juegan desde la terminal
+  con `--combates`.

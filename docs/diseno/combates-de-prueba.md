@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Segunda versión, aceptada por el usuario (2026-12-23), sin código: los escenarios salen de las recetas y el abierto, de una receta vacía nueva. La primera versión (mapas dibujados a mano) queda descartada, al final |
+| Estado | Hecho (2026-12-23): la segunda versión, implementada en el PLAN-2026-094 y probada por el usuario. La primera versión (mapas dibujados a mano) queda descartada, al final |
 | Rama | `feature/attack-n-rescue-actions`, con `refactor/combate` ya unida |
-| Plan | [PLAN-2026-094](../planes/pendientes/2026-12-23-94-combates-de-prueba.md) |
+| Plan | [PLAN-2026-094](../planes/completados/2026-12-23-94-combates-de-prueba.md) |
 
 ## 1. Qué se busca
 

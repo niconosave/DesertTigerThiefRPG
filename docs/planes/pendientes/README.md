@@ -4,13 +4,6 @@ Aquí viven los planes aprobados o en preparación cuya implementación todavía
 terminó. Deben crearse desde [`../PLANTILLA.md`](../PLANTILLA.md) y conservar
 referencias precisas a la documentación técnica que define el trabajo.
 
-## Combates de prueba
-
-[PLAN-2026-094](./2026-12-23-94-combates-de-prueba.md): una serie de combates
-armados de antemano que se juegan desde la terminal con `--combates`, para
-mirar cómo pelea la IA, sobre todo en un espacio vacío. Diseño aceptado; sin
-código hasta el visto bueno del plan.
-
 ## Generación de escenarios por tipo
 
 Las etapas 1 a 11 de la [hoja de ruta](../generacion-de-escenarios.md) están
