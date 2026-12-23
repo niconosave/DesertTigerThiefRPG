@@ -105,7 +105,7 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       todas al salir. Banco: 50 éxitos, 19 capturas y 2 bloqueos; fuera de
       tolerancia en 4 escenarios, casi siempre por pulsos sin progreso.
       Rendimiento: sigue un 5 % sobre el cierre del 092.
-3. [ ] **La carrera.**
+3. [x] **La carrera.** (2026-12-22)
    1. [x] Medir cuántos llegan con 3, 4, 5 y 6 pasos, y confirmar el límite.
       (2026-12-21) Desde la línea ya formada, en 462 cargas de las 84 partidas
       (1294 cargadores): 54 % llega con 3 pasos, 58 % con 4, 64 % con 5 y 71 %
@@ -132,7 +132,7 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       el choque hay un instante quieto y después todos los golpes en un solo
       foco, con sus frases juntas. Al lanzarse, «¡Carga!»; al final, la frase
       del resultado (también «La carga da en el vacío»).
-   4. [ ] Prueba jugable. Primera prueba (2026-12-21): gustó el choque con
+   4. [x] Prueba jugable. Primera prueba (2026-12-21): gustó el choque con
       todos heridos a la vez. Arreglos que salieron de ella:
       - Si los dos bandos se lanzan a la vez, el segundo sale como contracarga y
         no vuelve a decidir (antes podía pasarse a «Juntos» ya corriendo).
@@ -160,7 +160,7 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       o más el 39 % (antes, 27 %). Banco: 38 éxitos, 35 capturas, 18
       retiradas y 2 bloqueos (los de la referencia). Rendimiento dentro del
       10 %.
-   6. [ ] **La carga calculada una vez** (diseño de la carga, 4.10). Propuesta,
+   6. [x] **La carga calculada una vez** (diseño de la carga, 4.10). Propuesta,
       sin código hasta el visto bueno.
       1. [x] El empuje: los compañeros de al lado lo bajan a 20 % y 15 %.
          (2026-12-22) Un acierto justo que no llega a los compañeros del
@@ -266,7 +266,7 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          el banco. Una prueba adaptada (la intención en el arrime es de los
          que faltan) y una comprobación sumada a la de la carga en curso (cada
          bando de un color, uno solo contracarga).
-      8. [ ] Prueba jugable. (2026-12-22, en curso) Funciona como se
+      8. [x] Prueba jugable. (2026-12-22, cerrada) Funciona como se
          esperaba; se ven las flechas rojas y amarillas. Arreglos que salieron:
          las flechas llevan un carácter de flecha en cada casilla del camino
          (antes, puntos y una barra donde se esperaba un pulso); la costa casi
@@ -280,8 +280,9 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
          pantalla, que reconocía el choque por la carrera, mostraba los golpes
          de a uno; ahora lo reconoce por el suceso del choque. La chispa iba
          en la vista del movimiento, después de los golpes; ahora va con el
-         impacto, en las posiciones del momento del golpe.
-4. [ ] **«Por el objetivo»** (diseño de la carga, 7.4).
+         impacto, en las posiciones del momento del golpe. Probado: gustó; se
+         puede mejorar más adelante, pero alcanza por ahora.
+4. [x] **«Por el objetivo»** (diseño de la carga, 7.4).
    1. [x] Contar los ataques de oportunidad en toda la ruta. (2026-12-21) Uno por
       cada enemigo que pelea pegado a cada casilla que se deja, también la de
       partida. Es una cuenta propia del plan (`camino_al_objetivo`); el
