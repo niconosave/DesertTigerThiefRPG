@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Segunda versión, propuesta (2026-12-23): los escenarios salen de las recetas. La primera versión (mapas dibujados a mano) queda descartada, al final |
+| Estado | Segunda versión, propuesta (2026-12-23), sin código: los escenarios salen de las recetas y el abierto, de una receta vacía nueva. La primera versión (mapas dibujados a mano) queda descartada, al final |
 | Rama | `feature/attack-n-rescue-actions`, con `refactor/combate` ya unida |
 | Plan | Sin plan todavía: sale de este documento cuando se apruebe |
 
@@ -13,9 +13,9 @@ terminal, con un parámetro. Al final, una pantalla con lo que pasó en cada uno
 
 Lo que se prueba es **el combate**, no los escenarios: cómo se mueven, cargan,
 rodean, resisten y persiguen. Los escenarios son el lugar donde eso pasa. Lo
-principal es el **campo abierto**, donde se ve bien cómo se mueve cada uno sin
+principal es el **espacio vacío**, donde se ve bien cómo se mueve cada uno sin
 que nada les estorbe. Después, unos pocos lugares difíciles: un paso angosto,
-una escalera y el palacio.
+una escalera, el palacio y una evacuación.
 
 ## 2. Lo que hay hoy
 
@@ -23,8 +23,9 @@ una escalera y el palacio.
 |---|---|---|---|
 | Recetas | `generacion/recetas/` | Arman el plano de cada tipo de escenario (descampado, palacio, fuerte, campamento…) a partir del tipo del lugar y de su ambiente. | **Queda.** El palacio sale de acá tal cual. |
 | Descampado | `recetas/descampado.rs` | Campo de 31 × 17, con rocas sueltas (4 cada cien casillas) y la franja del medio libre. | **Queda.** No alcanza para esto: es chico para 8 contra 8 y siempre tiene rocas. |
-| Herramientas del plano | `generacion/plano.rs`: `Plano::nuevo`, `rellenar`, `dispersar`, `espacio`, `conexion`, `escalera` | Con estas arman su plano todas las recetas. Hasta 64 × 64 casillas y 16 de alto. | **Queda.** El campo de prueba se arma con ellas. |
-| Colocación | `generacion/colocacion.rs`, `colocar_por_papel` | Pone a cada uno según su papel: el grupo en la entrada, los guardias en su ronda, el jefe en su lugar. | **Queda** para el palacio. En el campo de prueba, la posición la dice el combate. |
+| Herramientas del plano | `generacion/plano.rs`: `Plano::nuevo`, `rellenar`, `dispersar`, `espacio`, `conexion`, `escalera` | Con estas arman su plano todas las recetas. Hasta 64 × 64 casillas y 16 de alto. | **Queda.** La receta vacía se arma con ellas. |
+| Muros y huecos | `Celda::Muro`; `Celda::Vacio` (el `Casilla::Hueco` del barranco del campamento); `vigilancia.rs`, `opaca` | El muro no se pisa y tapa la vista. El hueco no se pisa pero deja ver: la vista solo la tapan muros, sólidos, puertas cerradas y muebles altos. | **Queda.** Son los obstáculos de la receta vacía. |
+| Colocación | `generacion/colocacion.rs`, `colocar_por_papel` | Pone a cada uno según su papel: el grupo en la entrada, los guardias en su ronda, el jefe en su lugar. | **Queda** para el palacio. En la receta vacía, la posición la dice el combate. |
 | Participantes | `generacion/participantes.rs` | Salen de las relaciones del mundo; los genéricos, de la fortuna del jefe (2, 5 u 8 guardias, con otros tantos sirvientes). | **Queda.** No sirve para elegir la cantidad: un 8 contra 8 traería además 8 sirvientes. El combate de prueba dice cuántos hay de cada lado. |
 | Mundo falso | pruebas del core: `datos(n, grupo)` y `Mundo::nuevo` | Arma un mundo con actores inventados, sin el contenido. | **Queda.** Los combates de prueba usan un mundo así. |
 | Escenario forzado | menú de desarrollo; `generacion/forzado.rs` | Cambia el terreno del próximo ataque de la partida. | **Queda.** La lista de combates de prueba se escribe igual que esta lista. |
@@ -38,7 +39,7 @@ una escalera y el palacio.
 
 ```
 desert-tiger-terminal --combates            # todos, en orden
-desert-tiger-terminal --combates abierto    # solo los que tengan «abierto» en el nombre
+desert-tiger-terminal --combates vacío      # solo los que tengan «vacío» en el nombre
 ```
 
 Arranca directo en el primer combate, sin pasar por el mapa del mundo. Cada
@@ -51,73 +52,82 @@ siguiente. Al final, la pantalla de resultados; de ahí se sale del programa.
 Cada combate es una entrada en una lista del core, como la de los escenarios
 forzados. Dice cinco cosas:
 
-1. **El lugar.** Una receta del juego (por ahora, el palacio) o el **campo de
-   prueba** (3.3).
+1. **El lugar.** Una receta del juego (por ahora, el palacio) o la **receta
+   vacía** (3.3).
 2. **Cuántos hay de cada lado.** Todos genéricos, iguales, de un mundo falso:
    los dos bandos con la misma fuerza, para juzgar las decisiones y no el
    desbalance.
 3. **Cómo empiezan.** En alerta (los dos bandos saben del otro y nadie se
    infiltra) o en silencio (el grupo entra sin que lo vean, como en una
    partida).
-4. **Dónde empiezan.** En el campo de prueba, cada bando en su lado, y de dos
-   maneras:
-   - **juntos:** el bando ocupa una zona chica, ya cerca de los suyos;
-   - **dispersos:** repartidos por su mitad, lejos unos de otros, sin
-     formación.
-
-   También a qué distancia están los dos bandos: cerca o lejos.
+4. **Dónde empiezan.** En la receta vacía, cada bando en su lado. Salvo que el
+   combate diga otra cosa, cada bando empieza **junto**, en una zona chica,
+   cerca de los suyos. Puede pedir en cambio que un bando empiece
+   **disperso**: repartido por su mitad, lejos unos de otros, sin formación.
+   También dice a qué distancia están los dos bandos: cerca o lejos.
    En el palacio, cada uno donde lo pone la colocación de siempre.
-5. **La misión.** Por ahora, atacar: ganar la pelea. Robar o rescatar se
-   pueden sumar después (sección 4).
+5. **La misión.** Atacar, es decir, ganar la pelea; y un robo para la
+   evacuación. Rescatar se puede sumar después (sección 4).
 
 Sumar un combate es sumar una entrada a la lista.
 
-### 3.3 El campo de prueba
+### 3.3 La receta vacía
 
-Una receta solo para pruebas, armada con las herramientas del plano. Es un
-rectángulo de suelo, sin rocas, más grande que el descampado (por ejemplo,
-48 × 32), con la salida del grupo en un borde. Se le pueden sumar dos cosas:
+Una receta nueva, solo para estas pruebas. Es un solo espacio vacío, del
+tamaño que pida el combate (hasta 64 × 64), sin rocas ni nada. La salida del
+grupo queda en un borde. Si el combate necesita obstáculos, usa los de
+siempre, que ya existen:
 
-- **Pasos angostos:** una barrera de lado a lado con dos o tres huecos de una o
-  dos casillas. Del lado del grupo, el lugar para resistir.
-- **Una escalera grande:** el campo en dos alturas, unidas solo por una
+- **Muro:** no se pisa y tapa la vista.
+- **Hueco en el piso:** no se pisa pero deja ver, como el barranco del
+  campamento. Sirve para un obstáculo que corta el paso sin esconder a nadie.
+
+Con eso salen los dos lugares difíciles:
+
+- **Pasos angostos:** una barrera de lado a lado, de muro o de hueco, con dos o
+  tres pasos de una o dos casillas. Del lado del grupo, el lugar para resistir.
+- **Una escalera grande:** el espacio en dos alturas, unidas solo por una
   escalera larga en el medio. Un bando arriba y el otro abajo: para
   encontrarse tienen que pasar por la escalera.
 
 ### 3.4 La serie
 
 Por orden de importancia. Los de la primera parte son los que más interesan.
+Salvo que diga «disperso», cada bando empieza junto en su lado.
 
-**Primera parte: campo abierto**
-
-| # | Combate | Qué mira |
-|---|---|---|
-| 1 | Abierto, 3 contra 3, dispersos, en alerta | Sin formación de partida: si se juntan, cómo cargan, cómo se mueve cada uno |
-| 2 | Abierto, 3 contra 3, juntos, en alerta | Con la línea ya armada: el arrime, la carrera y el choque |
-| 3 | Abierto, 8 contra 8, dispersos, en alerta | Lo mismo que el 1, con muchos: si se amontonan, si se estorban |
-| 4 | Abierto, 8 contra 8, juntos, en alerta | Lo mismo que el 2, con muchos: la línea larga y el choque |
-| 5 | Abierto, 3 contra 7, en alerta | Si el bando grande rodea al chico, y qué hace el chico |
-
-**Segunda parte: lugares difíciles en el campo de prueba**
+**Primera parte: el espacio vacío**
 
 | # | Combate | Qué mira |
 |---|---|---|
-| 6 | Pasos angostos, 3 contra 7, en alerta, lejos | Si el bando chico ve el paso y se acomoda ahí antes de que lleguen |
-| 7 | Escalera, 4 contra 4, en alerta | Pelear en la escalera: quién sube, quién espera, cómo se carga en desnivel |
+| 1 | Vacío, 3 contra 3, en alerta | El arrime, la carrera y el choque sin nada en el medio |
+| 2 | Vacío, 3 contra 3, sin alerta | El grupo entra en silencio; cómo pasan a pelear cuando los descubren |
+| 3 | Vacío, 8 contra 8, en alerta | Lo mismo que el 1, con muchos: la línea larga, si se amontonan o se estorban |
+| 4 | Vacío, 8 contra 8, sin alerta | Lo mismo que el 2, con muchos |
+| 5 | Vacío, 3 contra 3, rivales dispersos, en alerta | Sin formación de partida: si se juntan antes de pelear y cómo se mueve cada uno |
+| 6 | Vacío, 3 contra 7, en alerta | Si el bando grande rodea al chico, y qué hace el chico |
 
-**Tercera parte: el palacio**
+**Segunda parte: el espacio vacío con obstáculos**
 
 | # | Combate | Qué mira |
 |---|---|---|
-| 8 | Palacio, 4 contra los suyos, en alerta | Pelear entre pasillos, puertas y muebles |
-| 9 | Palacio, 4 contra los suyos, en silencio | El combate que empieza a mitad de la infiltración, cuando los descubren |
+| 7 | Pasos angostos, 3 contra 7, en alerta, lejos | Si el bando chico ve el paso y se acomoda ahí antes de que lleguen |
+| 8 | Escalera, 4 contra 4, en alerta | Pelear en la escalera: quién sube, quién espera, cómo se carga en desnivel |
 
-Lo que no tiene combate propio, porque aparece solo en los de arriba:
+**Tercera parte: el palacio y la evacuación**
 
-- **La contracarga:** en el 2 y el 4 los dos bandos pueden lanzarse.
+| # | Combate | Qué mira |
+|---|---|---|
+| 9 | Palacio, 4 contra los suyos, sin alerta | El combate que empieza a mitad de la infiltración, entre pasillos, puertas y muebles |
+| 10 | Evacuación: robo en el vacío, 4 contra 4, en alerta, lejos | Uno del grupo caído junto al tesoro y los enemigos lejos. Toman el tesoro, cargan al caído, dejan todo afuera y vuelven; los enemigos llegan mientras tanto, y con ellos «de cerca» |
+
+Lo que no tiene combate propio:
+
+- **El palacio en alerta.** Si empiezan sabiendo uno del otro, salen del
+  palacio y pelean en la calle: eso ya lo mira el 7, el paso angosto.
+- **La contracarga:** en el 1 y el 3 los dos bandos pueden lanzarse.
 - **La persecución:** cuando un bando se quiebra y huye, en cualquiera.
 - **Muchos contra pocos al revés:** los dos bandos usan la misma IA, así que el
-  5 ya prueba los dos lados.
+  6 ya prueba los dos lados.
 - **El fuerte:** tiene pasillos como el palacio; con uno alcanza por ahora.
 
 ### 3.5 La pantalla de resultados
@@ -126,7 +136,7 @@ Una fila por combate:
 
 | Combate | Resultado | Pulsos | Caídos (grupo / rivales) | Cargas y choques | Persecuciones | Trabas |
 |---|---|---|---|---|---|---|
-| Abierto, 3 contra 3, dispersos | Victoria | 41 | 1 / 3 | 1 carga, 1 choque | 1 | — |
+| Vacío, 3 contra 3, en alerta | Victoria | 41 | 1 / 3 | 1 carga, 1 choque | 1 | — |
 | Pasos angostos, 3 contra 7 | Retirada | 63 | 2 / 2 | 2 cargas, 1 choque | — | — |
 
 «Trabas» dice si el combate quedó sin avance o si se trabó la salida. Cada
@@ -135,19 +145,21 @@ para que lo revise.
 
 ## 4. Lo que no entra
 
-- **Otras misiones.** Robar y rescatar, y con ellas la evacuación. Se pueden
-  sumar después con la misma lista.
+- **Rescatar.** Se puede sumar después con la misma lista; de robar hay uno,
+  el de la evacuación.
 - **Resultados esperados.** Que cada combate diga qué debería pasar y la
   pantalla marque si pasó. Se puede sumar después, cuando sepamos qué conviene
   medir.
 - **Otras recetas** (ribera, fuerte, campamento). Se suman si hace falta.
+- **El descampado** sigue como está: la receta vacía es aparte y no se usa en
+  la partida.
 - **Correr sin pantalla.** Las partidas automáticas ya existen para eso.
 
 ## 5. Dónde toca el código
 
 | Parte | Dónde |
 |---|---|
-| La lista de combates, el campo de prueba y el mundo falso | `desert-tiger-core`, `generacion/`: un módulo nuevo junto a `forzado.rs`, con `Encuentro::de_prueba(combate)` |
+| La lista de combates, la receta vacía y el mundo falso | `desert-tiger-core`, `generacion/`: un módulo nuevo junto a `forzado.rs`, con `Encuentro::de_prueba(combate)` |
 | La serie y los resultados | `desert-tiger-app/src/sesion/`: una sesión de combates de prueba que reemplaza a la partida |
 | `--combates` y la pantalla final | `desert-tiger-terminal`, `lib.rs` y una vista nueva |
 
@@ -156,9 +168,13 @@ El combate de prueba no usa ni cambia la partida, y no se guarda.
 ## 6. Riesgos
 
 - **Colocar a mano puede saltarse algo que la IA necesita**, como los espacios o
-  los pasos tácticos. Por eso el campo de prueba sale del mismo plano que las
-  recetas y pasa por el mismo análisis, y en el palacio se usa la colocación de
-  siempre.
+  los pasos tácticos. Por eso la receta vacía sale del mismo plano que las
+  demás recetas y pasa por el mismo análisis, y en el palacio se usa la
+  colocación de siempre.
+- **Sin alerta en el vacío** (el 2 y el 4), los rivales tienen que vigilar para
+  descubrir al grupo: se ponen como vigías fijos mirando hacia el grupo. Sin
+  nada que tape la vista los van a ver pronto; justamente eso es lo que se
+  mira, cómo se pasa del silencio a la pelea.
 - **El mundo falso no tiene relaciones**: nadie es guardia de nadie ni hay jefe
   por relaciones. El combate de prueba marca al jefe de cada bando a mano.
 - **En silencio, el palacio necesita su vigilancia** (rondas, puestos). Sale de
