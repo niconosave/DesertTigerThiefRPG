@@ -1194,13 +1194,15 @@ impl Partida {
                     continue;
                 };
                 if let ResultadoFicha::Capturado(captor) = estado {
-                    // Un genérico captura en nombre del jefe.
+                    // Un genérico captura en nombre del jefe; sin nadie con
+                    // nombre vivo, no hay cautiverio.
                     let captor = nuevo
                         .motor
                         .ficha(*captor)
-                        .and_then(|c| nuevo.motor.captor_en_el_mundo(c))
                         .ok_or(ErrorIntencion::FaseIncompatible)?;
-                    operaciones.push(OperacionMundo::RegistrarCautiverio { actor, captor });
+                    if let Some(captor) = nuevo.motor.captor_en_el_mundo(captor) {
+                        operaciones.push(OperacionMundo::RegistrarCautiverio { actor, captor });
+                    }
                 }
                 if matches!(
                     estado,

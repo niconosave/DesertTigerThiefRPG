@@ -291,21 +291,23 @@ impl Encuentro {
     }
     /// Quién captura, para el mundo: el propio captor si es un actor; si es
     /// un genérico, captura en nombre del jefe, o del primer defensor con
-    /// nombre (contrato 15, 4.14).
+    /// nombre (contrato 15, 4.14); siempre alguien vivo.
     pub fn captor_en_el_mundo(&self, captor: &Ficha) -> Option<IdActor> {
-        captor
-            .actor()
+        // Un muerto no toma prisioneros: sin nadie con nombre vivo, no hay
+        // cautiverio.
+        let vivo = |f: &Ficha| (!f.muerto()).then(|| f.actor()).flatten();
+        vivo(captor)
             .or(self.gobernante.filter(|_| captor.de_la_ciudad()))
             .or_else(|| {
                 self.lider_defensores
                     .and_then(|l| self.ficha(l))
-                    .and_then(Ficha::actor)
+                    .and_then(vivo)
             })
             .or_else(|| {
                 self.fichas
                     .iter()
                     .filter(|f| !f.aliado)
-                    .find_map(Ficha::actor)
+                    .find_map(vivo)
             })
     }
     pub fn validar_conclusion(&self, r: &ResultadoEncuentro) -> Result<(), ErrorEncuentro> {

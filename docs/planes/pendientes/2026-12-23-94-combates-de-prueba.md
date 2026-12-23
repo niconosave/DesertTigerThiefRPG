@@ -118,6 +118,18 @@ los combates 1 a 6.
    por defecto la serie dio: 1 retirada (46 pulsos), 2 victoria (57),
    3 retirada (296), 4 victoria (82), 5 captura (45), 6 captura (40); ninguna
    traba. Fallas de siempre: app 1, terminal 39.
+
+   **Prueba jugable 3.4, primera vuelta (2026-12-23).** En general anduvo,
+   con cosas raras en algunos combates, y se cortó con «no se pudo aplicar el
+   lote del Mundo: EstadoGrupoInconsistente». Causa: con el jefe rival muerto,
+   los guardias capturaban al grupo en su nombre, y el mundo no acepta un
+   cautiverio con un captor muerto. También podía pasar en la partida. Ahora
+   `captor_en_el_mundo` solo da actores vivos; sin ninguno, el combate termina
+   en derrota y no se registra cautiverio. Encontrado al buscar el corte:
+   «8 contra 8, sin alerta» con la semilla 6 no termina nunca. El grupo queda
+   en retirada, quieto junto a la salida, con un caído sobre la casilla de
+   salida y otros lejos, y el contador de pulsos sin avance no lo detecta.
+   Queda para revisar con el usuario.
 4. [ ] **Los obstáculos** (core, receta vacía).
    1. [ ] Muros y huecos en el piso; pasos angostos: una barrera de lado a lado
       con dos o tres pasos.
