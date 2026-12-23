@@ -373,7 +373,11 @@ tratar al trepador como si ya estuviera en el piso superior.
 - altura libre insuficiente;
 - caída al piso inferior válido;
 - una pared de tres niveles lleva tres pulsos: un nivel por pulso;
-- una caída de 4 niveles o menos no hiere; una de más de 4, sí;
+- una caída de 4 niveles o menos no hiere; una de más de 4 deja herido al
+  sano e incapacitado al herido;
+- caer sobre una casilla ocupada empuja a quien estaba ahí a una casilla libre
+  vecina, y si no hay, la cadena de empujones sigue hasta encontrar lugar;
+- dejar el origen para trepar provoca las mismas reacciones que caminando;
 - después de una caída la ficha reintenta esa pared una sola vez; si vuelve
   a caer, busca otro camino;
 - un rival a distancia de golpe puede pegarle al que está en la pared;
@@ -438,9 +442,18 @@ tratar al trepador como si ya estuviera en el piso superior.
    otro camino. Esto contesta también la memoria de aristas fallidas: no hay
    bucle de reintentos, y no hace falta esperar a que el bloqueo ofrezca una
    decisión.
+   **El daño:** una caída de más de 4 niveles deja herido al que estaba sano,
+   e incapacitado al que estaba herido. Un incapacitado no trepa, así que no
+   hay un tercer caso.
 5. **La validación del armado sí usa las trepadas; las capturas al cerrar,
    no.** Un escenario al que solo se llega trepando es válido, pero un
    defensor no «captura» a nadie cruzando una pared.
+6. **Dejar el origen para trepar provoca las mismas reacciones que dejarlo
+   caminando.**
+7. **Caer sobre alguien lo empuja.** Si el piso donde cae la ficha está
+   ocupado, la que estaba ahí es empujada a una casilla libre vecina. Si no
+   hay ninguna libre, empuja a su vez a otra ficha vecina, que hace lo mismo:
+   una reacción en cadena hasta que alguien encuentra lugar.
 
 ### 6.2. Ya resueltas antes
 
@@ -471,10 +484,9 @@ tratar al trepador como si ya estuviera en el piso superior.
 
 ### 6.4. Todavía abiertas
 
-- Qué reacciones provoca dejar el origen para trepar. Propuesta: las mismas
-  que dejarlo caminando.
-- Dónde cae la ficha si el piso de abajo está ocupado.
-- Cuánto daño hace una caída de más de 4 niveles.
+- La cadena de empujones: en qué orden se eligen las direcciones libres y
+  qué pasa si la cadena no encuentra ningún lugar. Se fija al implementar,
+  con la cesión por golpe de `reglas/` como antecedente.
 - Visibilidad de quien está en la pared o en la superficie del agua: se mira
   probando, con el combate de prueba de la pared.
 - Salto y nado: la tabla del salto, la diferencia de altura y las esquinas de

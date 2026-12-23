@@ -160,8 +160,8 @@ con un chequeo en cada uno.
 **Al que trepa se le puede pegar** mientras esté a distancia de golpe de quien
 lo ataca: estar pegado a la pared no protege.
 
-Todavía hay que decidir si abandonar una casilla amenazada para trepar activa
-la misma reacción que abandonar esa casilla caminando.
+**Dejar el origen para trepar provoca las mismas reacciones que dejarlo
+caminando.**
 
 ### 4.4. Resultado fallido y caída
 
@@ -178,25 +178,24 @@ implementan todavía:
 - encadenar una segunda acción durante la caída.
 
 **Caer hace daño solo si la caída es de más de 4 niveles.** Con 4 niveles o
-menos, la ficha cae sin herida. Cuánto daño hace una caída más alta queda por
-fijar.
+menos, la ficha cae sin herida. Con más, la deja herida si estaba sana, e
+incapacitada si ya estaba herida.
 
 **Después de caer, se reintenta una sola vez.** Si la ficha vuelve a caer de
 la misma pared, la deja y busca otro camino. Así no hay un bucle de
 reintentos.
 
 La caída debe ser una consecuencia real del estado, no solo un texto. La ficha
-termina en la posición inferior válida y se registra un suceso de caída. Si
-esa posición está ocupada o ya no puede recibirla, el diseño debe decidir un
-resultado seguro antes de implementar la regla.
+termina en la posición inferior válida y se registra un suceso de caída.
+
+**Si cae sobre alguien, lo empuja** a una casilla libre vecina. Si no hay
+ninguna libre, el empujado empuja a otro vecino, y así en cadena hasta que
+alguien encuentra lugar.
 
 ### 4.5. Preguntas de regla todavía abiertas
 
-- ¿Cuánto daño hace una caída de más de 4 niveles?
 - ¿Puede trepar una ficha que está herida o cargando a otra?
 - ¿Puede una ficha trepar mientras está bajo amenaza cuerpo a cuerpo?
-- ¿Abandonar el origen para trepar provoca las mismas reacciones que
-  abandonarlo caminando?
 - ¿Qué puede hacer una ficha pegada a la pared además de seguir subiendo:
   bajar, soltarse, atacar o esperar?
 
