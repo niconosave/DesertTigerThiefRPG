@@ -314,7 +314,15 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       de un ataque cuando los guardias se mueven. No cambia de elegido, así
       que se deja.
 5. [ ] **La evacuación.**
-   1. [ ] Reproducir la traba de la copa en una prueba.
+   1. [x] Reproducir la traba de la copa en una prueba. (2026-12-22) El
+      registro es `encuentro-1797861992-13.log` (palacio, 2026-12-21): Nadin
+      en la salida, Rashak cargando a Tamin y Ashur caído adentro. La prueba
+      `evacuacion_la_copa_en_la_salida_no_traba_al_resto` (campamento, sin
+      enemigos) arma ese estado. Con el código de hoy ya no se para en la
+      salida: Nadin sale con la copa y Rashak con Tamin. Pero nadie vuelve por
+      Ashur, porque los que salieron no vuelven a entrar; queda solo
+      «Abandonar», se elige sola con el jugador caído y termina en éxito con
+      Ashur adentro. La prueba falla por eso y queda ignorada hasta la 5.2.
    2. [ ] Un solo reparto de manos, el tesoro que se suelta y la salida libre.
    3. [ ] «De cerca» y la pregunta al jugador.
 6. [ ] Cierre: actualizar los diseños que esto modifica y el contrato 16, y

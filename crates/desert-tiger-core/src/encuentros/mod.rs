@@ -2182,6 +2182,82 @@ mod pruebas {
             assert_eq!(recogidas, if caer { 2 } else { 1 });
         }
     }
+    /// La traba de la copa (plan 093, 5.1): quien lleva el tesoro espera en
+    /// la salida, otro carga a un caído detrás y el jugador quedó caído
+    /// adentro. Sin nadie que los persiga, tienen que sacarlos a todos.
+    #[test]
+    #[ignore = "plan 093, 5.2: los que salieron no vuelven por el caído"]
+    fn evacuacion_la_copa_en_la_salida_no_traba_al_resto() {
+        use crate::{ObjetoInicial, RelacionInicial, TipoRelacion};
+        let mut d = datos(5, 4);
+        let objeto = IdObjeto::desde_posicion(0).unwrap();
+        d.relaciones.push(RelacionInicial {
+            mercancia: None,
+            tipo: TipoRelacion::GuardadoEn,
+            origen: ExtremoRelacion::Objeto(objeto),
+            destino: ExtremoRelacion::Lugar(IdLugar::desde_posicion(0).unwrap()),
+        });
+        let m = Mundo::nuevo_con_elementos(
+            d,
+            0,
+            vec![ObjetoInicial {
+                id: objeto,
+                caracteristicas: vec![],
+            }],
+        )
+        .unwrap();
+        let mut e = Encuentro::fijo_robo(
+            &m,
+            &[actor(0), actor(1), actor(2), actor(3)],
+            objeto,
+            None,
+            &[],
+            &mut Dado(19),
+            RecetaDePrueba::Prueba(MapaPrueba::CAMPAMENTO),
+        )
+        .unwrap();
+        assert_eq!(e.fichas.len(), 4);
+        let salida = e.entrada;
+        let adentro = e.botin.as_ref().unwrap().posicion;
+        let detras = e
+            .fichas
+            .iter()
+            .map(|f| f.posicion)
+            .find(|p| *p != salida)
+            .unwrap();
+        // Ashur, el jugador, caído donde estaba la copa; Nadin con la copa
+        // en la salida; Rashak carga a Tamin justo detrás.
+        e.fichas[0].posicion = adentro;
+        e.fichas[0].golpes = 2;
+        e.fichas[1].posicion = salida;
+        e.fichas[2].posicion = detras;
+        e.fichas[3].posicion = detras;
+        e.fichas[3].golpes = 2;
+        e.fichas[3].transportado_por = Some(e.fichas[2].id);
+        let nadin = e.fichas[1].id;
+        let botin = e.botin.as_mut().unwrap();
+        botin.portador = Some(nadin);
+        botin.posicion = salida;
+        e.descubierta = true;
+        e.recordar_terreno();
+        e.reconsiderar(true);
+        for _ in 0..300 {
+            if e.desenlace.is_some() {
+                break;
+            }
+            e.avanzar(&mut Dado(19)).unwrap();
+        }
+        assert_eq!(
+            e.desenlace,
+            Some(Desenlace::Exito),
+            "bloqueado {} · {:?} · {:?}",
+            e.bloqueado,
+            e.direccion.oportunidad,
+            e.fichas[0]
+        );
+        assert!(e.fichas.iter().all(|f| f.salio), "{:?}", e.fichas);
+        assert!(e.botin.as_ref().unwrap().fuera);
+    }
     #[test]
     fn rescate_relaciones_conserva_ids_y_no_duplica_al_recapturar() {
         use crate::{ExtremoRelacion, LoteOperaciones, OperacionMundo as Op, TipoRelacion};
