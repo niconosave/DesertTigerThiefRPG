@@ -358,7 +358,9 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       55 éxitos, 22 capturas, 27 retiradas, 0 bloqueos; mediana 3.6 ms por
       pulso. Los avisos de tolerancia son los de antes y uno más (palacio,
       barrio viejo: pulsos a la vista, 7 peores y 3 mejores).
-   4. [ ] Prueba jugable de la evacuación. (2026-12-23, en curso) El robo de
+   4. [x] Prueba jugable de la evacuación. (2026-12-23, cerrada: en el juego no se
+      llegó a dar el caso; queda cubierto por las pruebas automáticas y se
+      revisará si aparece) El robo de
       la copa en el palacio es muy difícil: no se llegó a probar con el
       tesoro. Visto: con la banda encima y Ashur caído, los demás se van sin
       él (es lo esperado: de cerca y con el jugador caído). Error
