@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-094 |
-| Estado | En curso: plan aceptado (2026-12-23); etapas 1 a 4.2 hechas; faltan las pruebas jugables 3.4 y 4.3 |
+| Estado | En curso: plan aceptado (2026-12-23); etapas 1 a 4 hechas; sigue la 5 |
 | Creado | 2026-12-23 |
 | Actualizado | 2026-12-23 |
 
@@ -98,7 +98,7 @@ los combates 1 a 6.
    2. [x] La terminal: `--combates [filtro]` arranca la serie sin pasar por el
       mapa del mundo; al final, la pantalla de resultados.
    3. [x] Los combates 1 a 6 (el espacio vacío).
-   4. [ ] Prueba jugable de los combates 1 a 6.
+   4. [x] Prueba jugable de los combates 1 a 6.
 
    **3.1 a 3.3 hechas (2026-12-23).** La serie es un modo de la partida:
    `Partida::combates_de_prueba(contenido, config, filtro)`
@@ -135,7 +135,7 @@ los combates 1 a 6.
       con dos o tres pasos.
    2. [x] La escalera grande: dos alturas unidas solo por una escalera en el
       medio.
-   3. [ ] Los combates 7 y 8, y su prueba jugable.
+   3. [x] Los combates 7 y 8, y su prueba jugable.
 
    **4.1 y 4.2 hechas (2026-12-23).** La receta vacía lleva un `Obstaculo`:
    ninguno, pasos o escalera. Los pasos son un muro de lado a lado (con
@@ -150,6 +150,17 @@ los combates 1 a 6.
    su punta de la escalera. Con las semillas 1 a 3, el 7 dio captura, retirada
    y captura; el 8, victoria, victoria y retirada (con hasta 10
    persecuciones). Ninguna traba. Las fallas siguen en los números de siempre.
+
+   **Prueba jugable 4.3 (2026-12-23).** Lo que vio el usuario, para arreglar
+   más adelante (no en este plan):
+   - En los pasos angostos, los rivales no atacaron.
+   - En la escalera, los rivales se quedaron arriba y no bajaron, así que no
+     se peleó en la escalera.
+   - En un combate el grupo armó una buena línea para cargar, pero la carga se
+     arruinó a mitad de camino; quizá se quedaron sin distancia.
+   Sigue además la traba de la evacuación de la 3.4 (8 contra 8, sin alerta,
+   semilla 6). El usuario valoró la serie: en estos casos se ve mucho mejor
+   cómo se dan los combates.
 5. [ ] **El palacio** (combate 9): el palacio de siempre con el mundo falso,
    sin alerta. Si la vigilancia no sale bien con el mundo falso, el combate
    queda para después y se anota por qué.
