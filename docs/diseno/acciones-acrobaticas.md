@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Borrador para revisión; adaptado al refactor de combate mergeado, con las reglas de trepar decididas por el usuario (2026-12-23) |
-| Versión | 0.7 |
+| Versión | 0.8 |
 | Fecha | 2026-12-23 |
 | Técnica | [Diseño técnico de acciones acrobáticas](../tecnica/acciones/17-acciones-acrobaticas.md) |
 | Desarrollo | [Plan de trepar](../planes/pendientes/2026-12-23-95-trepar.md) |
@@ -188,12 +188,13 @@ implementan todavía:
 menos, la ficha cae sin herida. Con más, la deja herida si estaba sana, e
 incapacitada si ya estaba herida.
 
-**Un tope de cinco fallos.** Cada ficha puede fallar hasta cinco veces una
-acrobacia —trepar ahora, saltar después— en todo el encuentro. Después del
-quinto fallo deja de intentarlas y solo camina. No depende de la pared ni
-del lugar: es un límite duro para que nadie se quede trepando y cayendo, o
-saltando, decenas de veces. Es lo más simple mientras la IA no sepa juzgar
-cuándo insistió demasiado.
+**Un tope de cinco fallos por acción.** Cada ficha puede fallar hasta cinco
+veces trepando en todo el encuentro; después del quinto fallo ya no trepa. El
+tope es aparte para cada acrobacia: saltar tendrá el suyo, y agotar uno no
+gasta el otro, porque alguien puede ser hábil para una cosa y no para la
+otra. No depende de la pared ni del lugar: es un límite duro para que nadie
+se quede trepando y cayendo, o saltando, decenas de veces. Es lo más simple
+mientras la IA no sepa juzgar cuándo insistió demasiado.
 
 **Un incapacitado no puede estar en la pared.** Si lo dejan incapacitado
 mientras trepa, cae, con las mismas reglas de la caída.
@@ -207,18 +208,20 @@ empuja a casillas donde se puede estar parado, y nadie es empujado dos veces
 en la misma cadena. Si la caída deja incapacitado al que cae, no empuja a
 nadie: como cualquier incapacitado, no ocupa la casilla.
 
-**Si la cadena no encuentra lugar, el que cayó queda caído.** Que la cadena
-no encuentre lugar quiere decir que no hay lugar libre cerca, así que nadie
-se mueve. El estado caído funciona como incapacitado: la ficha queda en el
-piso, otros pueden estar parados en su casilla y no puede actuar. No es una
-herida. Cuando en la casilla ya no queda nadie más, se levanta, y desde el
-pulso siguiente actúa normalmente. (El nombre es provisorio: «caídos» ya se
-usa en la evacuación para los incapacitados y muertos.)
+**Si la cadena no encuentra lugar, el que cayó queda derribado.** Que la
+cadena no encuentre lugar quiere decir que no hay lugar libre cerca, así que
+nadie se mueve. El estado derribado funciona como incapacitado: la ficha
+queda en el piso, otros pueden estar parados en su casilla, no puede actuar y
+se la puede atacar ahí. No es una herida. Cuando en la casilla ya no queda
+nadie más, se levanta, y desde el pulso siguiente actúa normalmente.
+
+**Un derribado no termina el encuentro**, aunque sea el último del grupo que
+podía actuar, porque todavía puede levantarse. Si hay rivales, lo atacan en
+el piso, y cuando quede incapacitado lo pueden capturar como a cualquiera. Si
+no hay rivales, nadie lo ataca y se levanta.
 
 ### 4.5. Preguntas de regla todavía abiertas
 
-- Si el último del grupo que podía actuar queda caído, ¿termina el
-  encuentro?
 - ¿Puede una ficha trepar mientras está bajo amenaza cuerpo a cuerpo?
 - ¿Qué puede hacer una ficha pegada a la pared además de seguir subiendo:
   bajar, soltarse, atacar o esperar?
@@ -451,8 +454,9 @@ Por eso cada acción acrobática debe entregarse con su parte de planificación:
    agarra, la ruta anterior ya no vale: el siguiente pulso se replantea
    desde la posición real, con la ficha agarrada, en el agua o en el suelo.
    Un fallo no cuenta como progreso. Para no repetir la misma acrobacia una y
-   otra vez alcanza con el tope de cinco fallos por ficha en el encuentro
-   (§4.4): después del quinto, la ficha solo camina.
+   otra vez alcanza con el tope de cinco fallos de cada acción por ficha en
+   el encuentro (§4.4): después del quinto, la ficha ya no intenta esa
+   acción.
 6. **Capacidad de cada ficha.** Por ahora no hay diferencias de habilidad:
    todo el mundo salta con el mismo alcance máximo y nadar no lleva chequeo.
    Aun así, las condiciones generales de la ficha —cautiva, transportada,

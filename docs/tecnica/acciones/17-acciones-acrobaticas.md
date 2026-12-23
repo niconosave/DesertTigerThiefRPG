@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Borrador técnico adaptado al refactor de combate mergeado, con las decisiones de trepar del usuario (2026-12-23); no autoriza implementación todavía |
-| Versión | 0.8 |
+| Versión | 0.9 |
 | Fecha | 2026-12-23 |
 | Diseño general | [Acciones acrobáticas en encuentros](../../diseno/acciones-acrobaticas.md) |
 | Plan inicial | [PLAN-2026-095: Trepar](../../planes/pendientes/2026-12-23-95-trepar.md) |
@@ -304,8 +304,8 @@ transportada, cautiva o cargando a otro según el papel vigente—, no una
 habilidad de trepar, saltar o nadar.
 
 La primera versión sí suma a `Ficha` dos datos que viven solo en el
-encuentro: el estado caído (§6.1, 9) y la cuenta de fallos de acrobacia
-(§6.1, 5). Ninguno pasa al Mundo.
+encuentro: el estado derribado (§6.1, 9) y la cuenta de fallos de cada
+acrobacia (§6.1, 5). Ninguno pasa al Mundo.
 
 ### 3.6. App: ejecución y proyección
 
@@ -382,13 +382,15 @@ tratar al trepador como si ya estuviera en el piso superior.
   sano e incapacitado al herido;
 - caer sobre una casilla ocupada empuja a quien estaba ahí a una casilla libre
   vecina; sin lugar libre, la cadena sigue, y nadie es empujado dos veces;
-- si la cadena no encuentra lugar, el que cayó queda caído: no actúa, otro
+- si la cadena no encuentra lugar, el que cayó queda derribado: no actúa, otro
   puede estar en su casilla y se levanta cuando la casilla queda libre;
 - una caída que deja incapacitado no empuja a nadie;
 - quien queda incapacitado en la pared cae;
 - dejar el origen para trepar provoca las mismas reacciones que caminando;
-- después del quinto fallo de acrobacia en el encuentro, la ficha ya no
-  intenta acrobacias y busca un camino caminando;
+- después del quinto fallo trepando en el encuentro, la ficha ya no trepa y
+  busca otro camino; la cuenta es solo de trepar;
+- un derribado no termina el encuentro: con rivales, lo atacan en el piso y
+  lo capturan cuando queda incapacitado; sin rivales, se levanta;
 - un rival a una casilla —también un nivel arriba o abajo, o en diagonal—
   puede pegarle al que está en la pared, y el que trepa puede pegarle a él;
 - las capturas al cerrar no usan una trepada en ningún tramo del camino;
@@ -457,13 +459,14 @@ tratar al trepador como si ya estuviera en el piso superior.
 4. **El daño de la caída.** Con 4 niveles o menos, la ficha cae sin herida.
    Con más, queda herida si estaba sana, e incapacitada si ya estaba herida.
    Un herido puede trepar; mientras carga a alguien, no.
-5. **Un tope de fallos.** Cada ficha puede fallar hasta cinco veces una
-   acrobacia (trepar ahora, saltar después) en todo el encuentro. Después del
-   quinto fallo deja de intentarlas en ese encuentro y solo camina. No depende
-   de la pared ni del lugar: es un límite duro para que nadie se quede
-   trepando y cayendo, o saltando, decenas de veces. Es la solución simple
-   mientras la IA no sepa juzgar cuándo insistió demasiado, y reemplaza a la
-   memoria de aristas fallidas.
+5. **Un tope de cinco fallos por acción.** Cada ficha puede fallar hasta cinco
+   veces trepando en todo el encuentro; después del quinto fallo ya no trepa
+   en ese encuentro. Cada acrobacia tiene su propia cuenta —saltar tendrá la
+   suya— y agotar una no gasta la otra, porque alguien puede ser hábil para
+   una cosa y no para la otra. No depende de la pared ni del lugar: es un
+   límite duro para que nadie se quede trepando y cayendo, o saltando,
+   decenas de veces. Es la solución simple mientras la IA no sepa juzgar
+   cuándo insistió demasiado, y reemplaza a la memoria de aristas fallidas.
 6. **La validación del armado usa las trepadas; las capturas al cerrar, no.**
    Un escenario al que solo se llega trepando es válido. Quien es capturado
    siempre está incapacitado, y un incapacitado no puede estar en la pared: si
@@ -480,14 +483,20 @@ tratar al trepador como si ya estuviera en el piso superior.
    una reacción en cadena. Solo se empuja a casillas donde se puede estar
    parado, y nadie es empujado dos veces en la misma cadena. Si la cadena no
    encuentra lugar, es que no hay lugar libre cerca: nadie se mueve y el que
-   cayó queda **caído** (punto 9). Si la caída lo deja incapacitado, no empuja
-   a nadie: como cualquier incapacitado, no ocupa la casilla.
-9. **El estado caído.** Funciona como incapacitado: la ficha queda en el piso,
-   no ocupa su casilla —otros pueden estar parados en ella— y no puede actuar.
-   No es una herida: no cambia sus golpes. Termina cuando en la casilla ya no
-   queda nadie más: ahí se levanta, y desde el pulso siguiente actúa
-   normalmente. El nombre es provisorio: «caídos» ya se usa en la evacuación y
-   en la pantalla de los combates de prueba para los incapacitados y muertos.
+   cayó queda **derribado** (punto 9). Si la caída lo deja incapacitado, no
+   empuja a nadie: como cualquier incapacitado, no ocupa la casilla.
+9. **El estado derribado.** Funciona como incapacitado: la ficha queda en el
+   piso, no ocupa su casilla —otros pueden estar parados en ella—, no puede
+   actuar y se la puede atacar ahí. No es una herida: no cambia sus golpes.
+   Termina cuando en la casilla ya no queda nadie más: ahí se levanta, y desde
+   el pulso siguiente actúa normalmente. Se llama «derribado» porque «caído»
+   ya se usa en la evacuación para los incapacitados y muertos.
+10. **Un derribado no termina el encuentro**, aunque sea el último del grupo
+    que podía actuar, porque todavía puede levantarse. Si hay rivales, lo
+    atacan en el piso, y cuando quede incapacitado lo pueden capturar como a
+    cualquiera. Si no hay rivales, nadie lo ataca y se levanta. Hoy
+    `evaluar_conclusion` y `validar_conclusion` miran `puede_actuar`: tienen
+    que contar al derribado como todavía en pie.
 
 ### 6.2. Ya resueltas antes
 
@@ -516,16 +525,14 @@ tratar al trepador como si ya estuviera en el piso superior.
   armado; uno sin trepadas para las capturas al cerrar.
 - **La cadena de empujones elige las direcciones en el mismo orden que la
   cesión por golpe** de `reglas/`.
-- **Las rutas de una ficha que agotó sus cinco fallos no tienen trepadas**, y
-  eso entra en `ClaveRutas` junto con el estado caído.
+- **Las rutas de una ficha que agotó sus cinco fallos trepando no tienen
+  trepadas**, y eso entra en `ClaveRutas` junto con el estado derribado.
 - **La arista lleva su clase**: `ClasePaso` suma la trepada y `Pasos` deja de
   ser solo `(Posicion, pulsos)`. La forma exacta se fija al implementar el
   paso 3 del plan.
 
 ### 6.4. Todavía abiertas
 
-- Si el último del grupo que podía actuar queda caído, ¿termina el encuentro?
-  Hoy el cierre mira quién puede actuar, y un caído no puede.
 - Visibilidad de quien está en la pared o en la superficie del agua: se mira
   probando, con el combate de prueba de la pared.
 - Salto y nado: la tabla del salto, la diferencia de altura y las esquinas de
