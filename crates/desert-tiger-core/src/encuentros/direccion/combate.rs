@@ -117,7 +117,8 @@ const CHOQUE_ASALTO: u8 = 6;
 const COMBUSTIBLE_ESCOLTA: u8 = u8::MAX;
 /// La carga dura hasta su choque: el combustible no la termina.
 pub(in crate::encuentros) const COMBUSTIBLE_CARGA: u8 = u8::MAX;
-/// La persecución dura mientras gane terreno: el combustible no la termina.
+/// La persecución dura mientras quede a quién perseguir: el combustible no
+/// la termina.
 pub(in crate::encuentros) const COMBUSTIBLE_PERSECUCION: u8 = u8::MAX;
 
 /// Mapas de peligro calculados a demanda, uno por bando, durante un pulso.
@@ -922,12 +923,20 @@ impl Encuentro {
                 {
                     return Some(DesenlaceComportamiento::QuedaSolo(f.id));
                 }
-                // La persecución se agota cuando deja de ganar terreno.
-                let ids: Vec<IdFicha> = capaces.iter().map(|f| f.id).collect();
-                if !capaces.iter().any(|f| self.rivales_en_contacto(f) > 0)
-                    && self.la_fuga_se_aleja(aliado, &ids)
-                {
-                    return Some(DesenlaceComportamiento::Agotado);
+                // Que el que huye se aleje no la termina: puede chocarse con
+                // algo o meterse donde no tiene salida. Termina cuando ya no
+                // queda a quién perseguir: cayeron, salieron o se perdieron de
+                // vista.
+                let quedan = blancos
+                    .iter()
+                    .filter_map(|id| self.ficha(*id))
+                    .any(|r| r.pelea());
+                if !quedan || self.rivales_observados(aliado).is_empty() {
+                    return Some(if blancos.iter().any(|id| cayo(*id)) {
+                        DesenlaceComportamiento::Rompen
+                    } else {
+                        DesenlaceComportamiento::Agotado
+                    });
                 }
                 // La carga se resuelve cuando todos usaron su impulso, sin
                 // contar a quienes cubren: se quedan en su puesto, que no toca

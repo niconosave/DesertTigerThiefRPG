@@ -366,10 +366,19 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       por ellos!» en cada pulso. La persecución se daba por resuelta en el
       mismo pulso en que empezaba, porque contaba como «cubriendo» a todo
       el que todavía no estaba pegado a un rival; ahora cubre solo quien se
-      queda quieto en su puesto. Queda la persecución que termina agotada a
-      los uno o dos pulsos y se vuelve a lanzar (la cuenta «persecución que
-      se reinicia», 28). Banco: 58 éxitos, 21 capturas, 28 retiradas, 0
-      bloqueos; los mismos avisos de tolerancia; mediana 3.6 ms por pulso.
+      queda quieto en su puesto. Después, la persecución se daba por agotada
+      en cuanto el que huía se alejaba un casillero en un pulso, y se volvía
+      a lanzar. Decisión del usuario: que alguien se aleje no termina la
+      persecución (puede chocarse o meterse donde no tiene salida; las
+      velocidades distintas vendrán después). Se borró `la_fuga_se_aleja`,
+      también como condición para empezarla: termina cuando todos atacaron
+      o cuando no queda a quién perseguir (cayeron, salieron o se perdieron
+      de vista). Con el tesoro nuevo de Darun en Azraván (fortuna modesta: 2
+      guardias), para probar la evacuación sin tocar Nuris. En
+      `errores_prueba_jugable`: persecución que se reinicia 28→1; las trabas
+      bajan de 3 a 2 (se va calles, Kazir, semilla 16). Banco: 57 éxitos, 24
+      capturas, 26 retiradas, 0 bloqueos; los mismos avisos de tolerancia;
+      mediana 3.6 ms por pulso, máximo 171 ms (antes 110).
 6. [ ] Cierre: actualizar los diseños que esto modifica y el contrato 16, y
    prueba jugable.
 
