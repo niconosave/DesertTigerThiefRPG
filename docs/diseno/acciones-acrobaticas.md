@@ -1,0 +1,463 @@
+# Acciones acrobáticas en encuentros
+
+| Campo | Valor |
+|---|---|
+| Estado | Borrador para revisión; no fija todavía todas las reglas |
+| Versión | 0.4 |
+| Fecha | 2026-12-23 |
+| Técnica | [Diseño técnico de acciones acrobáticas](../tecnica/acciones/16-acciones-acrobaticas.md) |
+| Desarrollo | [Plan de trepar](../planes/pendientes/2026-12-23-76-trepar.md) |
+
+## 1. Propósito
+
+Agregar acciones que permitan a las fichas aprovechar la geometría vertical de
+los escenarios de combate. La primera será **trepar**. Después se diseñarán
+**nadar** y **saltar**, pero no se implementarán las tres al mismo tiempo.
+
+El diseño debe tratar estas acciones como parte del sistema general de
+movimiento y resolución por pulsos, no como excepciones dibujadas únicamente
+en un escenario. Cada acción tiene que poder ser elegida, validada, resuelta,
+registrada, mostrada y probada dentro de la misma jerarquía que el movimiento
+normal.
+
+## 2. Principios
+
+1. **La geometría manda.** Una acción solo existe si el escenario ofrece una
+   superficie, un destino y un espacio de llegada coherentes.
+2. **La acción puede fallar.** Trepar no es teletransportarse a otro nivel: el
+   intento tiene un resultado y el fallo puede producir una caída.
+3. **La caída es un hecho del encuentro.** Aunque al principio solo se permita
+   caer al piso, debe registrarse como una consecuencia general para que más
+   adelante pueda ampliarse a agujeros, agua y otros niveles.
+4. **Misma resolución para jugador y personajes no jugadores.** La diferencia
+   está en quién propone la acción, no en reglas físicas distintas.
+5. **Desarrollo incremental.** Primero se implementa y prueba trepar; nadar y
+   saltar se incorporan después con sus propias decisiones y pruebas.
+6. **Los caminos saben qué acción usan.** No basta con que la ficha sepa
+   ejecutar trepar, saltar o nadar: los planes, comportamientos, mapas de
+   ruta y mapa de peligro tienen que poder encontrar y valorar caminos que
+   usen esas acciones. Si una ruta llega a un objetivo solo cruzando un
+   agujero de techo en techo, nadando un río o trepando una pared, el
+   planificador tiene que encontrar esa ruta y convertir su primer paso en
+   la acción correcta.
+
+## 3. Modelo común de una acción acrobática
+
+Una acción acrobática tiene, como mínimo:
+
+- una ficha que intenta realizarla;
+- una posición de origen;
+- una posición o región de destino;
+- una condición geométrica que la habilita;
+- un resultado exitoso;
+- un resultado fallido, si corresponde;
+- sucesos y presentación que explican lo ocurrido.
+
+La acción se resuelve dentro de un pulso. La instantánea previa sigue siendo
+la autoridad para decidir quién podía actuar, qué veía y qué casillas estaban
+libres. El resultado no puede permitir que otra ficha ignore las consecuencias
+del mismo pulso.
+
+**Las diagonales cuentan como un paso igual que las direcciones verticales y
+horizontales.** Esta misma lógica se aplica al caminar, al trepar, al caer y
+al saltar: una transición diagonal —incluida una que cambia de nivel— no vale
+más distancia que una recta. La distancia de un salto diagonal se mide con
+este mismo criterio de pasos. Queda por detallar qué casillas intermedias
+deben estar libres para que una diagonal no corte una esquina ocupada, pero
+la distancia no se calcula con geometría euclidiana.
+
+Los chequeos acrobáticos usan la misma forma simple que las demás acciones
+del juego: **un dado de 20 caras**, sin modificadores por características por
+ahora. Cada acción fija su dificultad y explicita qué ocurre según el margen
+entre la tirada y esa dificultad. El gasto de tiempo todavía no está fijado y
+no debe aparecer como una constante oculta durante la implementación.
+
+También hay que distinguir dos clases de posición:
+
+- **Suelo firme:** la casilla normal donde una ficha puede pararse con apoyo
+  debajo. Sigue siendo el criterio para la entrada, el botín, los pasos
+  tácticos, la colocación inicial y los comandos de autor.
+- **Apoyado:** suelo firme, posición pegada a una pared o posición en la
+  superficie del agua. Describe dónde puede estar una ficha durante una
+  travesía, sin convertir automáticamente esa casilla en suelo normal.
+
+Las posiciones intermedias de trepar y nadar son apoyadas, no suelo firme.
+Por eso no se resuelve ensanchando globalmente el concepto de suelo: las
+consultas de autoría siguen exigiendo suelo firme, mientras que las rutas y
+la ocupación durante el encuentro pueden usar las posiciones apoyadas que
+cada acción habilita.
+
+El orden del pulso también forma parte del diseño. Las intenciones se
+proponen desde la instantánea previa; después se resuelven los golpes y las
+reacciones. Solo entonces se tiran los chequeos de trepar o saltar de las
+fichas que no fueron detenidas ni incapacitadas, y sus destinos entran en el
+reparto simultáneo de casillas. Una ficha detenida por una reacción no
+consume su tirada de desplazamiento. Un fallo de desplazamiento tampoco
+cuenta como progreso: si contara, ocultaría el bloqueo y la IA repetiría la
+misma ruta sin que el sistema ofreciera una decisión.
+
+## 4. Trepar
+
+### 4.1. Situación inicial
+
+La ficha está junto a una pared o superficie vertical escalable. Por encima de
+ella existen niveles superiores de la misma pared continua. Estando en la
+pared, la ficha puede seguir trepando hasta alcanzar **la parte superior de
+la pared**, desde donde puede pasar al techo, al piso superior o a la
+superficie superior que la geometría ofrezca.
+
+La forma concreta de reconocer una pared escalable todavía está abierta. El
+primer prototipo puede usar la geometría existente de `Celda::Muro`, siempre
+que la consulta no termine tratando cualquier muro como escalable por
+accidente.
+
+### 4.2. Ascenso por niveles y destino
+
+Trepar avanza **un nivel por chequeo**. Una pared de tres niveles de alto
+exige tres chequeos seguidos para llegar a su parte superior: cada éxito
+sube un nivel y deja a la ficha pegada a la pared en ese nivel intermedio; no
+hace falta que exista una casilla de piso normal en cada nivel intermedio.
+
+El destino final de una trepa completa es la parte superior de la pared o una
+casilla inmediatamente posterior donde la ficha pueda terminar de pie. Debe
+existir en cada paso:
+
+- continuidad de la pared entre el nivel actual y el siguiente;
+- espacio libre para el cuerpo de la ficha junto a la pared;
+- ausencia de una puerta, obstáculo o ficha que impida ocupar la posición;
+- en el último paso, una llegada superior válida.
+
+Las posiciones intermedias pegadas a la pared no son casillas de suelo
+normal, sino posiciones **apoyadas** (sección 3). El resolver tiene que saber
+ocuparlas, mostrarlas y decidir qué puede hacer una ficha desde ahí en el
+pulso siguiente. La validación del encuentro debe aceptarlas como estados
+entre pulsos, sin aceptarlas por eso como entrada, botín ni casillas de
+colocación inicial.
+
+### 4.3. Chequeo y dificultad
+
+Cada nivel trepado requiere un chequeo simple de un dado de 20 caras. La
+dificultad elegida es **3**: sin modificadores, cada nivel se logra con una
+tirada de 3 o más, es decir, un 90 % de probabilidad. Tres niveles seguidos
+tienen entonces una probabilidad de éxito total de
+`0,9 × 0,9 × 0,9 = 72,9 %`, el valor alcanzable más cercano al 75 % buscado
+con un d20 entero.
+
+La dificultad 2 daría un 95 % por nivel y un 85,7 % en tres niveles, demasiado
+seguro para el objetivo propuesto. Por eso la regla general de trepar queda
+en dificultad 3 por nivel, igual para todos los actores por ahora.
+
+Si el chequeo de un nivel tiene éxito, la ficha sube ese nivel. Si es el
+último nivel de la pared, llega a su parte superior. El encuentro registra
+cada ascenso y la vista puede mostrar el desplazamiento vertical como una
+acción distinta de caminar.
+
+La acción debe respetar la ocupación simultánea y las reacciones del combate.
+Todavía hay que decidir si abandonar una casilla amenazada para trepar activa
+la misma reacción que abandonar esa casilla caminando.
+
+### 4.4. Resultado fallido y caída
+
+Si el chequeo de un nivel falla, la ficha se cae desde la altura que tenía
+al comenzar ese nivel. En el primer alcance solo se admite una caída al piso
+directamente inferior o al suelo válido previsto por el escenario. No se
+implementan todavía:
+
+- agujeros;
+- caída a otro nivel sin piso;
+- caída al agua;
+- caída fuera del escenario;
+- daño específico por altura;
+- agarrarse durante la caída al fallar trepando;
+- encadenar una segunda acción durante la caída.
+
+La caída debe ser una consecuencia real del estado, no solo un texto. La ficha
+termina en la posición inferior válida y se registra un suceso de caída. Si
+esa posición está ocupada o ya no puede recibirla, el diseño debe decidir un
+resultado seguro antes de implementar la regla.
+
+### 4.5. Preguntas de regla todavía abiertas
+
+- ¿La acción consume un pulso completo por nivel, o puede encadenar más de
+  un nivel dentro de un pulso?
+- ¿La caída desde un nivel intermedio causa una herida, un empujón o ningún
+  daño en la primera versión?
+- ¿Puede trepar una ficha que está herida o cargando a otra?
+- ¿Puede una ficha trepar mientras está bajo amenaza cuerpo a cuerpo?
+- ¿La ficha que observa la trepa puede reaccionar al origen, a cada nivel o
+  solo a la posición final?
+- ¿Qué puede hacer una ficha pegada a la pared además de seguir subiendo:
+  bajar, soltarse, atacar o esperar?
+
+## 5. Caerse y agarrarse como capacidades comunes
+
+El sistema debe introducir desde trepar la noción de caída, porque saltar,
+nadar y otras acciones futuras también van a necesitarla. Pero no hace falta
+resolver todos los tipos de caída en la primera implementación.
+
+Una caída tiene una causa y un destino posible:
+
+```text
+Fallo de una acción
+├── trepar falla → caída al piso inferior         (primera entrega)
+├── saltar falla a mitad del recorrido
+│   ├── pared al lado → intento de agarrarse       (salvarse)
+│   └── sin agarre → caída                         (desarrollo posterior)
+└── otras causas futuras → agujero, agua, borde…
+```
+
+En la primera implementación solo se usa `fallo de trepar → piso inferior`.
+Las demás ramas se diseñan ahora para no cerrar caminos, pero se implementan
+con saltar y nadar, no escondidas dentro del plan de trepar.
+
+El **agarre de pared** es una consecuencia intermedia: la ficha no llega a
+destino ni cae al suelo, queda agarrada. Todavía hay que definir si en el
+pulso siguiente puede trepar hasta arriba, volver a bajar o soltarse. Por eso
+agarrarse no puede ser solo un texto: necesita un estado o una posición
+intermedia que el resolver sepa ocupar y que los planes sepan tratar.
+
+## 6. Saltar
+
+### 6.1. Situación inicial y medición de la distancia
+
+La ficha puede saltar **por encima de un agujero**. El ejemplo guía es una
+ficha parada en el techo de una casa, con otra casa a 2 casilleros de
+distancia: el salto salva la separación entre ambos techos en vez de exigir
+una ruta caminable continua.
+
+La distancia se mide desde la **casilla de origen** hasta la **casilla de
+aterrizaje**:
+
+```text
+x:          0           1           2
+        origen       agujero    otro lado
+        └────────── distancia de salto: 2 ──────────┘
+                    casillas intermedias: 1
+```
+
+Por lo tanto, un agujero de 1 casillero de ancho exige un salto de distancia
+**2**: la ficha despega desde la casilla en la que está parada, sobrevuela la
+única casilla del agujero y aterriza en la siguiente. Un paso a una casilla
+vecina —distancia 1— sigue siendo movimiento normal, no un salto.
+
+Con este criterio, un salto máximo de 5 casilleros significa llegar a una
+casilla situada a 5 pasos desde el origen, con 4 casillas intermedias en el
+recorrido. Un salto diagonal de 3 casilleros también mide 3 pasos: se
+desplaza en diagonal casilla a casilla del mismo modo en que un movimiento
+diagonal normal cuenta un paso por casilla. Todavía queda por decidir la
+diferencia de altura permitida, pero la medición por pasos queda fijada por
+el ejemplo anterior y por la regla común de diagonales.
+
+### 6.2. Un solo chequeo para todo el salto
+
+Al intentar saltar se hace **un solo chequeo**. No se tira una vez por
+casilla ni una vez por tramo: el resultado de esa única tirada, y en
+particular qué tan por debajo de la dificultad quedó, determina hasta qué
+punto del recorrido llega la ficha.
+
+Por ahora **ningún actor tiene características que indiquen qué tan bueno es
+saltando**. Todo el mundo comparte el mismo alcance nominal máximo propuesto:
+**5 casilleros**. Si el chequeo sale bien, la ficha puede completar un salto
+de 5; si quiere hacer un salto más corto, la tirada es más fácil. La
+dificultad crece, entonces, con la distancia al destino elegido, no con una
+habilidad distinta por personaje.
+
+Como referencia de dificultad, un salto de **3 casilleros** usa dificultad
+**6** en el d20 simple: acierta con una tirada de 6 o más, es decir, el 75 %
+exacto de probabilidad. Las demás distancias se ordenan alrededor de esa
+referencia —más corta, más fácil; más larga, más difícil— y su tabla completa
+todavía no está fijada.
+
+La correspondencia exacta entre margen de fallo y alcance efectivo todavía
+no está fijada. El diseño que sí queda establecido es:
+
+- un único chequeo por intento de salto;
+- la distancia elegida fija la dificultad;
+- si el chequeo alcanza lo necesario, la ficha aterriza en el destino;
+- si queda por debajo, el margen de fallo indica cuántas casillas antes del
+  destino termina el recorrido y, por tanto, dónde empieza la caída;
+- no hay modificadores por características en la primera versión.
+
+Si el chequeo sale muy bien en un salto corto, la ficha aterriza donde
+apuntó: el exceso no tiene por qué empujarla más lejos del destino elegido.
+Que un gran resultado habilite incluso un destino más lejano dentro del mismo
+intento es una variante posible, pero no debe confundirse con el caso base.
+
+### 6.3. Trayectoria y destino
+
+Un salto no es un paso a una vecina: tiene origen, **casillas intermedias del
+recorrido** y destino. El destino debe ser una casilla donde la ficha pueda
+aterrizar de pie. Las casillas intermedias pueden ser aire sobre un agujero;
+no hace falta que sean caminables, pero sí que el recorrido no choque contra
+una pared, un obstáculo o un techo más alto que bloquee el paso.
+
+La trayectoria sobre la que se mide el alcance fallido debe ser una línea de
+casillas definida por el origen y el destino. Queda por decidir si el salto
+solo puede ser recto en las ocho direcciones, si admite trayectorias en L y
+cómo se calcula la distancia en diagonal.
+
+### 6.4. Fallo a mitad del recorrido
+
+Si el chequeo no alcanza, la ficha **no vuelve mágicamente al origen**: llega
+hasta donde alcanzó su tirada y desde ahí cae. Cuanto peor sea la tirada,
+más lejos del destino —y más cerca del origen— se produce la caída. Ese es
+el sentido narrativo y mecánico de usar el margen del chequeo, no solo su
+resultado binario.
+
+Si en ese punto hay una pared al lado, la ficha puede hacer un **intento de
+agarrarse de la pared** y salvarse de caer. Si no hay pared agarrable, o el
+agarre también falla, la ficha cae. El destino de esa caída es el problema de
+la sección 5: en la entrega de salto habrá que decidir si puede caer al
+agujero entre casas, a una calle inferior o al agua, según la geometría.
+
+Esto acopla saltar con trepar: agarrarse de una pared deja a la ficha en una
+situación desde la que trepar hacia arriba —o dejarse caer— es la salida
+natural. El diseño de trepar no debe prohibir ese estado intermedio para
+siempre; solo no lo implementa en su primera entrega.
+
+### 6.5. Preguntas todavía abiertas
+
+- Tabla o fórmula que convierte dados y margen en alcance efectivo.
+- Distancia máxima definitiva: 5 casilleros es el valor arbitrario propuesto.
+- Diferencia de altura permitida entre origen y destino.
+- Direcciones y trayectorias válidas, incluyendo diagonales.
+- Si el jugador/plan elige el destino concreto o el sistema propone el
+  aterrizaje.
+- Qué paredes son agarrables y qué probabilidad tiene el agarre.
+- Qué hace una ficha agarrada en el pulso siguiente.
+- Si saltar sobre casillas amenazadas provoca reacciones, y de quién.
+- Qué ocurre si el destino se ocupa durante el mismo pulso.
+
+## 7. Nadar
+
+### 7.1. Situación inicial
+
+Nadar es moverse **por la superficie del agua**. No es caminar con el agua a
+la cintura —eso ya lo permite el movimiento normal sobre agua baja— ni
+sumergirse: la ficha queda en la superficie y se desplaza de casilla en
+casilla de agua como quien nada, no como quien pisa el fondo.
+
+La acción se habilita según la profundidad y la geometría real del agua del
+escenario (`Celda::Agua` y su fondo), no convirtiendo toda el agua en suelo.
+La posición de nado es la superficie: la última casilla de agua de la columna
+con aire encima. Cuando el agua tiene solo una casilla de profundidad, esa
+posición coincide con el vadeo normal; con más profundidad, es una posición
+apoyada distinta del suelo firme.
+
+**Nadar no necesita chequeo: todo el mundo puede nadar.** Por ahora no hay
+características que distingan a un buen nadador de uno malo, del mismo modo
+que todavía no hay modificadores para saltar. Esto no elimina las demás
+condiciones generales —estar cautivo, incapacitado o cargando a otro—; solo
+significa que el acto de nadar en sí no se tira.
+
+### 7.2. Entrar, nadar y salir
+
+El recorrido completo tiene tres momentos que el diseño debe cubrir:
+
+1. **Entrar al agua** desde una orilla, un muelle o un borde, sin quedar
+   atrapado entre agua caminable y agua profunda.
+2. **Nadar en superficie** entre casillas de agua, ocupando la superficie de
+   cada una. Hay que decidir qué altura ocupa la ficha, si puede ser
+   alcanzada cuerpo a cuerpo y si otra ficha puede nadar en la misma casilla.
+3. **Salir del agua** a una casilla con apoyo, sin que la salida exija
+   trepar salvo que la geometría lo requiera de verdad.
+
+### 7.3. Preguntas todavía abiertas
+
+- Qué profundidades exigen nadar y cuáles se vadean.
+- Si la corriente de un río afecta el desplazamiento o lo impide.
+- Si se puede pelear, recoger, cargar o agarrar nadando.
+- Cansancio, ahogamiento o límite de tiempo en el agua. Si existen, no pueden
+  introducir un chequeo de nado que contradiga la regla anterior sin una
+  decisión de diseño nueva.
+- Visibilidad y ruido de quien nada, y reacciones al entrar o salir.
+- Qué ocurre al nadar si el destino se ocupa o la salida se cierra.
+
+Nadar no se implementa junto con trepar. Su modelo de posiciones en la
+superficie del agua sí debe contemplarse desde el diseño espacial, para no
+obligar más tarde a reescribir `suelo()` dos veces.
+
+## 8. La inteligencia artificial tiene que saber usar las acciones
+
+Esto es parte del desarrollo de cada acción, no un agregado opcional.
+
+Hoy los actores no se mueven casilla a casilla por decisión humana directa:
+los planes eligen comportamientos, los comportamientos asignan papeles y el
+sistema busca rutas sobre el mapa (`mapa_rutas`, mapa de peligro, rutas de
+postura y de vigilancia). Si una ruta no puede expresar «este paso es un
+salto», el planificador nunca va a proponerlo, aunque el resolver sepa
+ejecutarlo.
+
+Por eso cada acción acrobática debe entregarse con su parte de planificación:
+
+1. **Transiciones tipadas.** La ruta debe saber si un paso es caminar, trepar,
+   saltar, nadar o una conexión vertical existente. Dos posiciones pueden ser
+   la misma arista de ruta y exigir acciones totalmente distintas.
+2. **Costo y riesgo por transición.** Cada acción puede costar pulsos,
+   exponer a reacciones o fallar. El coste de una ruta no puede ser solo
+   «cantidad de casillas» si un salto arriesga una caída y un vado no. En un
+   salto, el riesgo depende de la distancia elegida: saltar 2 casilleros para
+   salvar un agujero de 1 no es encubrirse tras el mismo riesgo que saltar
+   los 5 máximos. El planificador tiene que valorar esa dificultad y la
+   consecuencia de quedar corto sobre el hueco, no tratar todo salto como un
+   paso seguro ni como imposible.
+3. **Conocimiento.** Todas las rutas se calculan sobre la escena que conoce
+   quien las usa: una trepa, un salto o una salida del agua sobre geometría
+   no descubierta no puede aparecer como camino conocido. El mapa de peligro
+   y la postura deben usar esas mismas aristas tipadas para no subestimar la
+   llegada de un rival que trepa, nada o salta; los guardias en rutina, en
+   cambio, siguen caminando por sus puestos (ver exclusiones abajo).
+4. **Conversión a intención.** Al ejecutar el primer paso de una ruta, el
+   comportamiento debe proponer la `Intento` correspondiente, no un
+   `Mover` genérico que el resolver interprete como caminar.
+5. **Replanificación tras el fallo.** Si el salto falla, la ficha cae o se
+   agarra, la ruta anterior ya no vale: el siguiente pulso se replantea
+   desde la posición real, con la ficha agarrada, en el agua o en el suelo.
+   Un fallo no cuenta como progreso. Queda por decidir si el sistema además
+   recuerda brevemente la arista fallida para no proponerla de inmediato;
+   sin alguna respuesta a eso, una ficha puede repetir la misma trepada
+   fallida hasta que el bloqueo general ofrezca una decisión al jugador.
+6. **Capacidad de cada ficha.** Por ahora no hay diferencias de habilidad:
+   todo el mundo salta con el mismo alcance máximo y nadar no lleva chequeo.
+   Aun así, las condiciones generales de la ficha —cautiva, transportada,
+   incapacitada o cargando a otro— siguen decidiendo si puede ejecutar la
+   transición que la ruta propone. No deben inventarse habilidades de nado o
+   salto por personaje sin una decisión de diseño separada.
+
+Los planes afectados son todos los que buscan rutas: infiltrarse, emboscar,
+asaltar, salir, evacuar o retirarse, vigilar y defender, además de los
+comportamientos genéricos de explorar, perseguir y socorrer a un caído.
+Probar una acción solo con teletransporte manual de una ficha de prueba no
+cuenta como implementarla.
+
+Deliberadamente quedan fuera de esta extensión:
+
+- **Los planes y papeles no cambian.** Siguen eligiendo destino; la ruta
+  decide el medio.
+- **El contacto cuerpo a cuerpo no se amplía.** Estar en otro nivel apoyado
+  en una pared o en la superficie no pone automáticamente en contacto, igual
+  que hoy una escalera no lo hace.
+- **Las rutinas de guardia siguen caminando.** Un guardia en puesto no
+  abandona su ronda trepando o nadando por iniciativa propia.
+- **La generación sigue colocando fichas solo en suelo firme.** Que una
+  posición apoyada sea alcanzable durante el encuentro no significa que sea
+  un lugar válido para nacer una ficha, la entrada o el botín.
+- **La validación de escenarios y las capturas al cerrar usan el grafo que
+  se decida explícitamente.** Si comparten el grafo con acrobacias, una
+  captura puede cruzar agua o alturas que antes eran barreras; si no lo
+  comparten, hay que decirlo como regla y no por accidente del código.
+
+También hay una consecuencia de escenario que debe reconocerse: si toda
+pared geométricamente continua es trepable y toda agua profunda es nadable,
+algunas defensas actuales dejan de ser absolutas. Las recetas y sus pruebas
+deben revisarse con ese conocimiento antes de dar por buena la integración,
+en vez de descubrirlo después como un cambio de equilibrio accidental.
+
+## 9. Criterio de diseño terminado
+
+El diseño general estará suficientemente definido cuando pueda responder sin
+ambigüedad cuándo se ofrece cada acción, qué posición alcanza, cómo se resuelve
+el éxito, cómo se resuelve el fallo —incluida la caída a mitad de un salto y el
+agarre de pared—, qué sucesos ve el jugador, qué datos quedan solo en el
+encuentro, cómo prueba cada resultado sin azar de generación y cómo lo
+descubren los planificadores de rutas.

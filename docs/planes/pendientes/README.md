@@ -23,6 +23,12 @@ implementados y verificados técnicamente. La
 [revisión jugable del usuario](../revision-jugable-base-encuentros.md) está
 pendiente. Los seis planes se archivan juntos después de registrar esa respuesta.
 
+## Acciones acrobáticas
+
+El [PLAN-2026-076](./2026-12-23-76-trepar.md) está en preparación para
+implementar primero trepar y la caída al piso. Nadar y saltar quedan fuera de
+ese plan y tendrán diseños y planes posteriores.
+
 ## Rescatar personas
 
 [PLAN-2026-050](./2026-11-20-50-rescatar-personas.md) implementa la operación para
