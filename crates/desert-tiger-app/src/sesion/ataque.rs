@@ -1620,8 +1620,8 @@ mod pruebas {
             fuera
         );
         cierre(&mut p);
-        // La copa y los tesoros de Miraz y Zahrim.
-        assert_eq!(p.mundo.objetos().len(), 3);
+        // La copa, los tesoros de Miraz y Zahrim y el cofre de Darun.
+        assert_eq!(p.mundo.objetos().len(), 4);
     }
     #[test]
     fn consecuencias_locales_capturados_separados_y_rescate_no_ficticio() {
@@ -1829,8 +1829,8 @@ mod pruebas {
             }))
             .unwrap();
         assert_eq!(p.mundo.ubicacion_objeto(objeto), Some(costa));
-        // La copa y los tesoros de Miraz y Zahrim: no aparece ningún objeto.
-        assert_eq!(p.mundo.objetos().len(), 3);
+        // La copa, los tesoros y el cofre de Darun: no aparece ningún objeto.
+        assert_eq!(p.mundo.objetos().len(), 4);
         let tamin = p.contenido.claves().actor_por_clave("tamin").unwrap();
         assert_ne!(p.mundo.ubicacion_actor(tamin), Some(costa));
     }

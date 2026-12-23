@@ -1,0 +1,10 @@
+(
+    clave: "cofre_de_darun",
+    nombre: "Cofre de Darun",
+    descripcion: "Un cofre de cedro con el sello azul de Azraván. Guarda las monedas del tributo de la villa y unas pocas joyas de familia. Darun lo tiene en su casa de gobierno.",
+    caracteristicas: ["tesoro", "modesto"],
+    relaciones: [
+        (tipo: GuardadoEn, destino: Lugar("azravan")),
+        (tipo: PerteneceA, destino: Actor("darun")),
+    ],
+)
