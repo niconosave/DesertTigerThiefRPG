@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Borrador técnico adaptado al refactor de combate mergeado, con las decisiones de trepar del usuario (2026-12-23); no autoriza implementación todavía |
-| Versión | 0.9 |
+| Versión | 0.10 |
 | Fecha | 2026-12-23 |
 | Diseño general | [Acciones acrobáticas en encuentros](../../diseno/acciones-acrobaticas.md) |
 | Plan inicial | [PLAN-2026-095: Trepar](../../planes/pendientes/2026-12-23-95-trepar.md) |
@@ -239,11 +239,15 @@ vertical— para que:
 5. al fallar una transición, la ruta se descarte y se replantee desde la
    posición real (en el suelo, agarrado de una pared o en el agua).
 
-No todo consumidor de `vecinos()` debe recibir las aristas nuevas:
-`contactos()` cambia solo para quien está en la pared (§6.1, 3); la cesión
-por golpe solo
-puede empujar caminando; el ruido y las rutinas de guardia se revisan por
-separado y, en la primera integración, siguen caminando. Sí deben recibirlas
+No todo consumidor de `vecinos()` debe recibir las aristas nuevas.
+`contacto()` no cambia: sigue siendo la noción de vecindad física para
+recoger, abrir, apoyo en defensa, formación y percepción. El cubo de golpe
+(§6.1, 3) es una consulta distinta —`alcance_golpe(atacante)` contra la
+posición del blanco— que solo usan la generación de ataques intencionales y
+las reacciones; que un arma llegue a dos casilleros no convierte eso en
+contacto para ningún otro sistema. La cesión por golpe solo puede empujar
+caminando; el ruido y las rutinas de guardia se revisan por separado y, en la
+primera integración, siguen caminando. Sí deben recibir las aristas
 explícitamente el mapa de peligro, la postura para tiempos de llegada, las
 rutas sigilosas y la medición de avance del sigilo (`pasos_a`), porque cada
 uno decide con tiempos de llegada o distancias.
@@ -307,6 +311,17 @@ La primera versión sí suma a `Ficha` dos datos que viven solo en el
 encuentro: el estado derribado (§6.1, 9) y la cuenta de fallos de cada
 acrobacia (§6.1, 5). Ninguno pasa al Mundo.
 
+El derribado entra en `puede_actuar()` como una condición más que lo apaga
+(no actúa, no pelea, no reacciona, no bloquea rutas ni ocupa su casilla),
+pero **no** se lo suma a `golpes`: volver a actuar no depende de curarse sino
+de que su casilla quede libre. Para el cierre hace falta un predicado aparte
+(§6.1, 10) que lo cuente como todavía en pie, porque si el cierre solo mirara
+`puede_actuar()` terminaría el encuentro con todos derribados. Al quedar
+incapacitado o morir, el derribado se limpia y mandan los estados normales.
+Ambos datos entran en la igualdad/certificado de cierre y en `ClaveRutas`:
+las rutas de una ficha sin fallos pendientes y las de una agotada no son la
+misma búsqueda.
+
 ### 3.6. App: ejecución y proyección
 
 Deben revisarse:
@@ -350,12 +365,18 @@ El orden exacto debe aprobarse antes de codificar:
    consume la acción de quienes la ejecutan;
 6. al comenzar `fase_movimiento`, para cada ficha no detenida, no cedida y
    capaz de actuar, tirar el chequeo de desplazamiento en orden de prioridad;
+   solo esa tirada fallida cuenta para el tope de fallos;
 7. si falla, determinar el destino real: caída válida, posición intermedia
-   o agarre según la acción;
+   o agarre según la acción. La caída de más de 4 niveles aplica un golpe
+   común (puede incapacitar o matar) antes de decidir ocupación;
 8. entrar los destinos confirmados como aspirantes o reservados y repartir
-   la ocupación simultánea;
-9. aplicar posiciones, cerrar puertas, arrastrar cargados y registrar
-   sucesos/trazas; después percepción, conclusión y replanteo.
+   la ocupación simultánea. Si una caída forzosa aterriza sobre una ficha
+   capaz, se intenta **un solo empuje** de esa ficha a una casilla vecina libre
+   ya repartida como libre (sin cadena); si no hay hueco, nadie se mueve en
+   ese empuje y el que cayó queda derribado;
+9. aplicar posiciones, cerrar puertas, arrastrar cargados, levantar a los
+   derribados cuya casilla quedó libre y registrar sucesos/trazas; después
+   percepción, conclusión y replanteo.
 
 Las reacciones se calculan en la fase de golpes, pero el dado de trepar o
 saltar no se consume hasta el paso 6. Así, una reacción que detiene a la
@@ -378,21 +399,26 @@ tratar al trepador como si ya estuviera en el piso superior.
 - altura libre insuficiente;
 - caída al piso inferior válido;
 - una pared de tres niveles lleva tres pulsos: un nivel por pulso;
-- una caída de 4 niveles o menos no hiere; una de más de 4 deja herido al
-  sano e incapacitado al herido;
-- caer sobre una casilla ocupada empuja a quien estaba ahí a una casilla libre
-  vecina; sin lugar libre, la cadena sigue, y nadie es empujado dos veces;
-- si la cadena no encuentra lugar, el que cayó queda derribado: no actúa, otro
-  puede estar en su casilla y se levanta cuando la casilla queda libre;
-- una caída que deja incapacitado no empuja a nadie;
+- una caída de 4 niveles o menos no hiere; una de más de 4 aplica un golpe
+  común: sano → herido, herido → incapacitado, incapacitado → muerto;
+- caer sobre una casilla ocupada intenta un solo empuje del ocupante a una
+  vecina libre ya repartida como libre; sin hueco, nadie se mueve en ese
+  empuje y el que cayó queda derribado (no hay cadena de empujones);
+- el derribado no actúa, no ocupa y se levanta al cerrar el pulso en que su
+  casilla queda libre; al quedar incapacitado o morir, deja de ser derribado;
+- una caída que deja incapacitado o muerto al que cae no empuja a nadie;
 - quien queda incapacitado en la pared cae;
 - dejar el origen para trepar provoca las mismas reacciones que caminando;
+- solo cuenta como fallo trepando una tirada efectivamente hecha y fallada:
+  una reacción que detiene antes de tirar no consume chequeo ni suma al tope;
 - después del quinto fallo trepando en el encuentro, la ficha ya no trepa y
   busca otro camino; la cuenta es solo de trepar;
 - un derribado no termina el encuentro: con rivales, lo atacan en el piso y
   lo capturan cuando queda incapacitado; sin rivales, se levanta;
-- un rival a una casilla —también un nivel arriba o abajo, o en diagonal—
-  puede pegarle al que está en la pared, y el que trepa puede pegarle a él;
+- un rival dentro del cubo de golpe de una casilla —también un nivel arriba o
+  abajo, o en diagonal— puede pegarle al que está en la pared, y el que trepa
+  puede pegarle a él; ese cubo no altera el contacto usado para recoger, abrir,
+  apoyar o percibir;
 - las capturas al cerrar no usan una trepada en ningún tramo del camino;
 - muro y sólido se trepan; puertas, elementos y adornos, no;
 - una ficha que carga a otra no trepa;
@@ -432,9 +458,9 @@ tratar al trepador como si ya estuviera en el piso superior.
 - la geometría de trepar vive como variante de `Receta::Vacia` y se juega vía
   `CombateDePrueba`; solo entra en `COMBATES` cuando el planificador ya
   propone la arista, para no trabar la serie completa;
-- la escalera sigue poniendo en contacto entre niveles como hoy, y el alcance
-  del golpe contra el que trepa sale de una consulta de alcance, no de un uno
-  fijo, para que las armas largas lo puedan extender.
+- la escalera sigue poniendo en contacto entre niveles como hoy; el cubo de
+  golpe es una consulta de alcance separada (`alcance_golpe` hoy 1, mañana el
+  del arma equipada) y no redefine `contacto()`.
 
 ## 6. Decisiones
 
@@ -449,54 +475,78 @@ tratar al trepador como si ya estuviera en el piso superior.
 2. **Un nivel por pulso.** Cada pulso sube un nivel y consume un chequeo; una
    pared de tres niveles lleva tres pulsos.
 3. **Al que trepa se le puede pegar, y él también puede pegar**, mientras
-   estén a distancia de golpe. Hoy esa distancia es una casilla para todos:
-   vecina en el mismo nivel o un nivel más arriba o más abajo, también en
-   diagonal, sin cortar esquinas. Con el equipamiento, el alcance va a salir
-   del arma y un arma larga va a llegar más lejos: la regla no fija el uno en
-   el código, le pregunta su alcance a quien golpea. El `contacto()` de hoy no
-   alcanza: entre niveles delega en `transicion_vertical()`, que exige suelo
-   en las dos puntas, y el que está en la pared no tiene suelo.
-4. **El daño de la caída.** Con 4 niveles o menos, la ficha cae sin herida.
-   Con más, queda herida si estaba sana, e incapacitada si ya estaba herida.
-   Un herido puede trepar; mientras carga a alguien, no.
+   estén a distancia de golpe. Esa distancia es un **cubo**, no el cuadrado del
+   mismo nivel: hoy vale una casilla en cada eje (`|dx|,|dy|,|dz| ≤ 1`),
+   también en diagonal y sin cortar esquinas. Vale para cualquier pareja, no
+   solo si una trepa: parado en un piso se puede golpear a quien está un nivel
+   arriba a una casilla, y viceversa. La regla se implementa como consulta de
+   alcance del atacante (`alcance_golpe`, hoy 1; con equipamiento, el del arma
+   equipada) usada solo para ataques intencionales y reacciones. El `contacto()`
+   de hoy no cambia: sigue gobernando recoger, abrir, apoyo en defensa,
+   formación y percepción, así que un arma larga a dos casilleros no pone a su
+   portador «en contacto» a dos casilleros para esos sistemas. Entre niveles,
+   `contacto()` delega en `transicion_vertical()`, que exige suelo en las dos
+   puntas y por eso no alcanza para quien está en la pared.
+4. **El daño de la caída es un golpe común.** Con 4 niveles o menos, la ficha
+   cae sin daño. Con más, recibe exactamente el mismo daño que un golpe
+   acertado: suma un golpe por la vía normal de `golpes` (y lo persiste igual
+   la app), con lo que sana → herida, herida → incapacitada e incapacitada →
+   muerta. No hay tirada de ataque ni defensa para la caída. Un herido puede
+   trepar; mientras carga a alguien, no.
 5. **Un tope de cinco fallos por acción.** Cada ficha puede fallar hasta cinco
    veces trepando en todo el encuentro; después del quinto fallo ya no trepa
    en ese encuentro. Cada acrobacia tiene su propia cuenta —saltar tendrá la
-   suya— y agotar una no gasta la otra, porque alguien puede ser hábil para
-   una cosa y no para la otra. No depende de la pared ni del lugar: es un
-   límite duro para que nadie se quede trepando y cayendo, o saltando,
+   suya— y agotar una no gasta la otra. No depende de la pared ni del lugar: es
+   un límite duro para que nadie se quede trepando y cayendo, o saltando,
    decenas de veces. Es la solución simple mientras la IA no sepa juzgar
    cuándo insistió demasiado, y reemplaza a la memoria de aristas fallidas.
+   Un **fallo** cuenta solo si el chequeo se tiró efectivamente y la tirada dio
+   menos que la dificultad; una reacción que detiene antes de tirar, una
+   interacción que consume la acción, un destino ocupado al repartir o la
+   ausencia de ruta no suman al tope.
 6. **La validación del armado usa las trepadas; las capturas al cerrar, no.**
    Un escenario al que solo se llega trepando es válido. Quien es capturado
-   siempre está incapacitado, y un incapacitado no puede estar en la pared: si
-   lo dejan incapacitado mientras trepa, cae, con las reglas de la caída. Así
-   el capturado siempre está en suelo firme. Lo que el captor no puede hacer es
+   siempre está incapacitado (`golpes == 2`; un derribado sin incapacitar no
+   es capturable), y un incapacitado no puede estar en la pared: si lo dejan
+   incapacitado mientras trepa, cae, con las reglas de la caída. Así el
+   capturado siempre está en suelo firme. Lo que el captor no puede hacer es
    trepar para llegar a él: `capturas_posibles` usa rutas sin trepadas en
-   ningún tramo, no solo en el primer paso, porque un camino puede empezar
-   caminando y trepar después.
+   ningún tramo —no solo en el primer paso, porque un camino puede empezar
+   caminando y trepar después— y exige además que el objetivo esté
+   incapacitado, no apenas derribado.
 7. **Dejar el origen para trepar provoca las mismas reacciones que dejarlo
    caminando.**
-8. **Caer sobre alguien lo empuja.** Si el piso donde cae la ficha está
-   ocupado, la que estaba ahí es empujada a una casilla libre vecina. Si no
-   hay ninguna libre, empuja a su vez a otra ficha vecina, que hace lo mismo:
-   una reacción en cadena. Solo se empuja a casillas donde se puede estar
-   parado, y nadie es empujado dos veces en la misma cadena. Si la cadena no
-   encuentra lugar, es que no hay lugar libre cerca: nadie se mueve y el que
-   cayó queda **derribado** (punto 9). Si la caída lo deja incapacitado, no
-   empuja a nadie: como cualquier incapacitado, no ocupa la casilla.
-9. **El estado derribado.** Funciona como incapacitado: la ficha queda en el
-   piso, no ocupa su casilla —otros pueden estar parados en ella—, no puede
-   actuar y se la puede atacar ahí. No es una herida: no cambia sus golpes.
-   Termina cuando en la casilla ya no queda nadie más: ahí se levanta, y desde
-   el pulso siguiente actúa normalmente. Se llama «derribado» porque «caído»
-   ya se usa en la evacuación para los incapacitados y muertos.
+8. **Caer sobre alguien lo empuja una sola vez, sin cadena.** Si el destino
+   de la caída está ocupado por una ficha capaz de estar parada, se intenta
+   empujarla a una casilla vecina libre donde pueda estar parada (suelo firme,
+   sin otra ficha capaz ocupándola ni reservada en el mismo reparto), en el
+   mismo orden de direcciones que la cesión por golpe. Si aparece un hueco, el
+   ocupante se mueve ahí y el que cayó aterriza en su lugar. Si no aparece,
+   **nadie se mueve en ese empuje** y el que cayó queda **derribado** (punto
+   9). No hay segundo empujón en cadena. Si la caída deja incapacitado o muerto
+   al que cae, no empuja a nadie: no ocupa la casilla.
+9. **El estado derribado.** Es un estado del encuentro en `Ficha`, distinto de
+   una herida: no cambia `golpes` y no pasa al Mundo. Mientras dura: no puede
+   actuar ni reaccionar (`puede_actuar()` falso, luego tampoco `pelea()`), no
+   bloquea rutas ni ocupa su casilla —otros pueden estar parados en ella— y sí
+   puede ser atacado ahí como blanco válido aunque no pelea. Termina en dos
+   casos: (a) queda incapacitado o muere, y mandan esos estados normales;
+   (b) al cerrar un pulso ya no queda ninguna ficha ocupando su casilla, y
+   entonces se levanta y actúa desde el siguiente. No es capturable por estar
+   derribado: la captura exige incapacitado (§6.1, 6). Se llama «derribado»
+   porque «caído» ya se usa en la evacuación para incapacitados y muertos.
 10. **Un derribado no termina el encuentro**, aunque sea el último del grupo
-    que podía actuar, porque todavía puede levantarse. Si hay rivales, lo
-    atacan en el piso, y cuando quede incapacitado lo pueden capturar como a
-    cualquiera. Si no hay rivales, nadie lo ataca y se levanta. Hoy
-    `evaluar_conclusion` y `validar_conclusion` miran `puede_actuar`: tienen
-    que contar al derribado como todavía en pie.
+    que podía actuar, porque todavía puede levantarse. Si hay rivales a
+    alcance, lo atacan en el piso —el derribado es blanco válido aunque no
+    pelea—, y cuando quede incapacitado lo pueden capturar como a cualquiera.
+    Si no hay rivales, nadie lo ataca y se levanta. Para el cierre se usa un
+    predicado separado de «sigue en pie» (vivo, no salido, no cautivo y —
+    actuando o derribado— todavía a la espera de poder actuar), porque
+    `evaluar_conclusion` y `validar_conclusion` miran hoy `puede_actuar()` y
+    cerrarían con todos derribados. El derribado no entra en
+    `pendientes_evacuacion` (eso sigue siendo solo incapacitados): si es lo
+    único que queda adentro, el encuentro no concluye hasta que se levante,
+    salga, muera o quede incapacitado y abandonado por decisión.
 
 ### 6.2. Ya resueltas antes
 
@@ -523,8 +573,9 @@ tratar al trepador como si ya estuviera en el piso superior.
 - **La Carrera de una carga no trepa** en esta entrega.
 - **Dos grafos de rutas:** el completo, con trepadas, para la validación del
   armado; uno sin trepadas para las capturas al cerrar.
-- **La cadena de empujones elige las direcciones en el mismo orden que la
-  cesión por golpe** de `reglas/`.
+- **El empuje único elige la casilla en el mismo orden de direcciones que la
+  cesión por golpe** de `reglas/`. No hay cadena: si ese único hueco no existe,
+  el que cayó queda derribado y nadie se mueve en ese empuje.
 - **Las rutas de una ficha que agotó sus cinco fallos trepando no tienen
   trepadas**, y eso entra en `ClaveRutas` junto con el estado derribado.
 - **La arista lleva su clase**: `ClasePaso` suma la trepada y `Pasos` deja de
@@ -570,10 +621,11 @@ cambios estructurales que obligan a redibujar la integración son:
    (módulo nuevo de `reglas/`), no inmediatamente después de los golpes como
    decía el diseño viejo.
 6. **`contacto()` entre niveles ya existe por escalera.** Un trepador
-   intermedio podría quedar en contacto sin decisión expresa. Hay que decidir
-   si apoyar en pared/superficie cuenta como contacto a los fines de pelear.
-   Decidido (§6.1, 3): al que trepa se le puede pegar, y él puede pegar,
-   mientras estén a distancia de golpe; hoy, una casilla.
+   intermedio podría quedar en contacto sin decisión expresa. Decidido
+   (§6.1, 3): el golpe usa un cubo de alcance separado —hoy una casilla en cada
+   eje, también con `dz` y en diagonal— y `contacto()` no cambia para recoger,
+   apoyar, formarse ni percibir. Así un arma larga futura no convierte su
+   alcance en contacto para otros sistemas.
 7. **Existe el carril determinista de pruebas.** `Receta::Vacia` +
    `CombateDePrueba` + mundo falso + serie `--combates` reemplazan al mapa de
    prueba suelto. La geometría acrobática entra como variante de `Vacia`; la

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Borrador para revisión; adaptado al refactor de combate mergeado, con las reglas de trepar decididas por el usuario (2026-12-23) |
-| Versión | 0.8 |
+| Versión | 0.9 |
 | Fecha | 2026-12-23 |
 | Técnica | [Diseño técnico de acciones acrobáticas](../tecnica/acciones/17-acciones-acrobaticas.md) |
 | Desarrollo | [Plan de trepar](../planes/pendientes/2026-12-23-95-trepar.md) |
@@ -160,10 +160,21 @@ La acción debe respetar la ocupación simultánea y las reacciones del combate.
 con un chequeo en cada uno.
 
 **Al que trepa se le puede pegar, y él también puede pegar**, mientras estén
-a distancia de golpe: estar pegado a la pared no protege. Hoy esa distancia
-es una casilla para todos: vecina en el mismo nivel, o un nivel más arriba o
-más abajo, también en diagonal, sin cortar esquinas. Con el equipamiento, el
-alcance va a salir del arma, y un arma larga va a llegar más lejos.
+a distancia de golpe: estar pegado a la pared no protege.
+
+Esa distancia es un **cubo alrededor de la ficha**, no el cuadrado del mismo
+nivel: hoy vale una casilla en cada eje, así que alcanza a las vecinas del
+mismo nivel y a las de un nivel más arriba o más abajo, también en diagonal,
+sin cortar esquinas. Vale para cualquier pareja de fichas, trepe una o no:
+alguien parado en un piso puede pegarle a un enemigo un nivel más arriba a
+una casilla de distancia.
+
+El cubo de golpe **no es el contacto** que ya usa el juego para recoger,
+abrir, apoyar una defensa, formarse o percibir. Esas nociones no se amplían:
+una lanza de alcance 2 no pondrá a su portador «en contacto» a dos casillas
+para recoger algo o apoyar una formación. Solo deciden ataques intencionales
+y reacciones quién está en el cubo de quién, consultando el alcance del arma
+(hoy 1 para todos; con equipamiento, el del arma equipada).
 
 **Un herido puede trepar.** Mientras carga a alguien, no.
 
@@ -184,36 +195,49 @@ implementan todavía:
 - agarrarse durante la caída al fallar trepando;
 - encadenar una segunda acción durante la caída.
 
-**Caer hace daño solo si la caída es de más de 4 niveles.** Con 4 niveles o
-menos, la ficha cae sin herida. Con más, la deja herida si estaba sana, e
-incapacitada si ya estaba herida.
+**Caer hace daño solo si la caída es de más de 4 niveles, y ese daño es un
+golpe común.** Es exactamente la misma consecuencia que recibir un golpe
+acertado: suma un golpe, se persiste igual y puede matar. Con 4 niveles o
+menos no hay daño. Con más: sana → herida, herida → incapacitada e
+incapacitada → muerta. No es un chequeo de ataque ni lleva defensa: es el
+mismo daño de un golpe aplicado por la caída.
 
 **Un tope de cinco fallos por acción.** Cada ficha puede fallar hasta cinco
 veces trepando en todo el encuentro; después del quinto fallo ya no trepa. El
 tope es aparte para cada acrobacia: saltar tendrá el suyo, y agotar uno no
-gasta el otro, porque alguien puede ser hábil para una cosa y no para la
-otra. No depende de la pared ni del lugar: es un límite duro para que nadie
-se quede trepando y cayendo, o saltando, decenas de veces. Es lo más simple
-mientras la IA no sepa juzgar cuándo insistió demasiado.
+gasta el otro. No depende de la pared ni del lugar: es un límite duro para
+que nadie se quede trepando y cayendo, o saltando, decenas de veces. Es lo
+más simple mientras la IA no sepa juzgar cuándo insistió demasiado.
+
+Un **fallo** es únicamente esto: se tiró el chequeo de la acrobacia y la
+tirada dio menos que la dificultad. No cuenta como fallo que una reacción
+detenga a la ficha antes de tirar, que una interacción consuma su acción, que
+el destino esté ocupado al repartir, ni que la ruta no exista.
 
 **Un incapacitado no puede estar en la pared.** Si lo dejan incapacitado
-mientras trepa, cae, con las mismas reglas de la caída.
+mientras trepa, cae, con las mismas reglas de la caída —incluido que esa
+caída, si es de más de 4 niveles, le aplica otro golpe y puede matarlo—.
 
 La caída debe ser una consecuencia real del estado, no solo un texto. La ficha
 termina en la posición inferior válida y se registra un suceso de caída.
 
-**Si cae sobre alguien, lo empuja** a una casilla libre vecina. Si no hay
-ninguna libre, el empujado empuja a otro vecino, y así en cadena. Solo se
-empuja a casillas donde se puede estar parado, y nadie es empujado dos veces
-en la misma cadena. Si la caída deja incapacitado al que cae, no empuja a
-nadie: como cualquier incapacitado, no ocupa la casilla.
+**Si cae sobre alguien, lo empuja una sola vez, sin cadena.** Si la casilla de
+aterrizaje está ocupada por una ficha capaz de estar parada, se busca para esa
+ficha una casilla vecina libre donde pueda estar parada (suelo firme, sin otra
+ficha capaz ocupándola ni reservada en el mismo reparto). Si aparece, el
+ocupante se mueve ahí y el que cayó aterriza en su lugar. Si no aparece
+ninguna, **nadie se mueve** y el que cayó no aterriza parado: queda
+**derribado** en esa casilla. Si la caída deja incapacitado o muerto al que
+cae, no empuja a nadie: no ocupa la casilla.
 
-**Si la cadena no encuentra lugar, el que cayó queda derribado.** Que la
-cadena no encuentre lugar quiere decir que no hay lugar libre cerca, así que
-nadie se mueve. El estado derribado funciona como incapacitado: la ficha
-queda en el piso, otros pueden estar parados en su casilla, no puede actuar y
-se la puede atacar ahí. No es una herida. Cuando en la casilla ya no queda
-nadie más, se levanta, y desde el pulso siguiente actúa normalmente.
+**El estado derribado** es un estado del encuentro, no una herida: no suma
+golpes ni pasa al Mundo. La ficha queda en el piso sin ocupar su casilla —
+otros pueden estar parados en ella—, no puede actuar ni reaccionar, pero sí
+puede ser atacada ahí. No se la puede capturar mientras está solo derribada:
+la captura exige que esté incapacitada. Cuando en su casilla ya no queda
+ninguna ficha ocupándola, se levanta al cerrar ese pulso y actúa desde el
+siguiente. Si mientras tanto queda incapacitada o muere, el derribado se
+reemplaza por el estado normal correspondiente.
 
 **Un derribado no termina el encuentro**, aunque sea el último del grupo que
 podía actuar, porque todavía puede levantarse. Si hay rivales, lo atacan en
@@ -474,11 +498,12 @@ Deliberadamente quedan fuera de esta extensión:
 
 - **Los planes y papeles no cambian.** Siguen eligiendo destino; la ruta
   decide el medio.
-- **El contacto cuerpo a cuerpo no se amplía por accidente.** Hoy una
-  escalera sí pone en contacto entre niveles. Para trepar está decidido: al
-  que trepa se le puede pegar, y él puede pegar, mientras estén a distancia
-  de golpe (§4.3). Si un
-  nadador pelea desde la superficie se decide con nadar.
+- **El contacto no se toca; el alcance de golpe es otra consulta.** Hoy una
+  escalera sí pone en contacto entre niveles y eso se mantiene para recoger,
+  apoyar, formarse y percibir. El cubo de golpe (§4.3) solo decide ataques y
+  reacciones: que una lanza llegue a dos casilleros no pone a su portador en
+  contacto a dos casilleros para ningún otro sistema. Si un nadador pelea desde
+  la superficie se decide con nadar, usando el mismo cubo.
 - **La carga en carrera no gana acrobacias por accidente.** Sus caminos se
   congelan al lanzarse; permitir una trepada o un salto dentro de ese camino
   exige decidir cómo se simula el riesgo de fallo antes del choque.
