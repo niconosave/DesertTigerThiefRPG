@@ -21,6 +21,10 @@ fn presentacion(tipo: TipoEscenario) -> (&'static str, &'static str) {
             "Te preparás para entrar en el gran puerto: un recinto amurallado, con la aduana junto al portón, depósitos de mercadería y barcos amarrados a los muelles.",
             "El grupo avanza entre depósitos, pilas de carga y muelles para alcanzar a su objetivo.",
         ),
+        (Asentamiento::Fuerte, _) => (
+            "Te preparás para entrar en un fuerte: murallas gruesas con torres, una puerta entre dos de ellas y, adentro, la ciudadela en terrazas donde está quien manda.",
+            "El grupo avanza por el patio del fuerte, bajo la mirada de las torres, para alcanzar a su objetivo.",
+        ),
         (Asentamiento::Campamento, terreno) => (
             match terreno {
                 Terreno::Bosque => {
@@ -81,6 +85,8 @@ pub(super) struct AtaqueActivo {
     rescate_confirmado: bool,
     botin_confirmado: bool,
     consecuencias_cierre_confirmadas: bool,
+    /// Quien pasó a buscar al grupo por un crimen visto (contrato 15, 4.18).
+    buscados_por: Option<IdActor>,
     pub(super) motor: Encuentro,
     azar: ChaCha12Rng,
     pendiente: Option<VistaEncuentro>,
@@ -97,6 +103,44 @@ pub(super) struct AtaqueActivo {
     /// Texto del registro de desarrollo aún no entregado a la interfaz.
     registro: String,
 }
+impl AtaqueActivo {
+    /// Un ataque que empieza, con la cabecera de su registro.
+    pub(super) fn nuevo(
+        id: u64,
+        motor: Encuentro,
+        azar: ChaCha12Rng,
+        captor_rescate: Option<IdActor>,
+        contenido: &ContenidoValidado,
+    ) -> Self {
+        let mut activo = AtaqueActivo {
+            captor_rescate,
+            rescate_confirmado: false,
+            botin_confirmado: false,
+            consecuencias_cierre_confirmadas: false,
+            buscados_por: None,
+            id,
+            motor,
+            azar,
+            pendiente: None,
+            secuencia: 0,
+            fronteras: Default::default(),
+            encuadre: None,
+            rivales_vistos: false,
+            efectos: vec![],
+            manchas: vec![],
+            registro: String::new(),
+        };
+        let nombre = |i| nombre_de(contenido, i);
+        let objetivo = activo
+            .motor
+            .objetivo
+            .and_then(|id| activo.motor.ficha(id))
+            .map(|f| nombre(f.identidad))
+            .unwrap_or_else(|| "un objetivo".into());
+        activo.registro = super::registro_combate::cabecera(&activo.motor, &objetivo, &nombre);
+        activo
+    }
+}
 /// La gente tigre tiene su propia garganta.
 /// El nombre de una ficha: el del actor, o «Guardia N» y «Sirviente N» para
 /// los genéricos (contrato 15, 4.14).
@@ -112,6 +156,11 @@ pub(super) fn nombre_de(c: &ContenidoValidado, identidad: Identidad) -> String {
             match clase {
                 ClaseGenerico::Guardia => "Guardia",
                 ClaseGenerico::Sirviente => "Sirviente",
+                ClaseGenerico::GuardiaCiudad => "Guardia de la ciudad",
+                ClaseGenerico::Soldado => "Soldado",
+                ClaseGenerico::Gente { sitio, quieto } => {
+                    c.gente().nombre(sitio, quieto, numero).unwrap_or("Vecino")
+                }
             }
         ),
     }
@@ -183,6 +232,7 @@ pub(super) fn objetivos_rescate(m: &Mundo, c: &ContenidoValidado) -> Vec<Objetiv
                 lugar: m.ubicacion_grupo(),
                 grupo: grupo.clone(),
                 mision,
+                hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
             };
             responsable(m, &situacion).filter(|captor| !grupo.contains(captor))?;
             Some(ObjetivoAtaque {
@@ -222,7 +272,7 @@ fn decision_visible(
     nombre: &impl Fn(Identidad) -> String,
 ) -> Option<crate::encuentro::DecisionVisible> {
     use desert_tiger_core::encuentros::{MotivoBloqueo, Opcion, Situacion};
-    let o = m.oportunidad.as_ref()?;
+    let o = m.oportunidad()?;
     let de_ficha = |id| m.ficha(id).map(|f| nombre(f.identidad));
     let texto = match &o.situacion {
         Situacion::Descubiertos => {
@@ -277,7 +327,7 @@ fn decision_visible(
             let motivo = m
                 .plan_activo(true)
                 .and_then(|p| p.bloqueo)
-                .or_else(|| m.planes.iter().find_map(|p| p.bloqueo));
+                .or_else(|| m.planes().iter().find_map(|p| p.bloqueo));
             match motivo {
                 Some(MotivoBloqueo::SinRuta) => {
                     "El grupo no encuentra una ruta practicable hacia su siguiente objetivo."
@@ -294,11 +344,11 @@ fn decision_visible(
             .into()
         }
         Situacion::EvacuacionIncompleta { caidos } => format!(
-            "No se pudo evacuar a: {}.",
+            "Quedan adentro, caídos: {}.",
             caidos
                 .iter()
                 .filter_map(|id| de_ficha(*id))
-                .map(|n| format!("{n} (incapacitado, sin evacuar)"))
+                .map(|n| n.to_string())
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
@@ -342,8 +392,8 @@ fn decision_visible(
             Opcion::SeguirSaliendo => "Seguir saliendo",
             Opcion::Esperar => "Esperar",
             Opcion::Reintentar => "Reintentar",
-            Opcion::Auxiliar => "Seguir auxiliándolos",
-            Opcion::Abandonar => "Dejarlos atrás",
+            Opcion::Auxiliar => "Volver por ellos",
+            Opcion::Abandonar => "Irse sin ellos",
         }
     };
     let por_defecto = o.por_defecto();
@@ -357,7 +407,7 @@ fn decision_visible(
             .unwrap_or(0),
     })
 }
-fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuentro {
+pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuentro {
     let m = &a.motor;
     let nombre = |i| nombre_de(c, i);
     let finalizado = m.desenlace.is_some();
@@ -460,6 +510,13 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
     } else {
         texto
     };
+    let texto = match a.buscados_por.filter(|_| finalizado) {
+        Some(g) => format!(
+            "{texto} Hubo testigos: desde ahora, {} los tiene por enemigos.",
+            nombre_de(c, Identidad::Actor(g))
+        ),
+        None => texto,
+    };
     let decision = if a.pendiente.is_none() {
         decision_visible(m, &nombre)
     } else {
@@ -527,7 +584,21 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
             transportado: f.transportado_por.is_some(),
             postura: super::encuadre::postura(m, f),
             distraido: !m.enterado(f.id) && m.vigia(f.id).is_some_and(|v| v.distraido()),
-            presente: f.presente,
+            // La guardia de la ciudad desprevenida se ve como quien pelea.
+            presente: f.presente && !f.de_la_ciudad(),
+            gente: matches!(
+                f.identidad,
+                Identidad::Generico {
+                    clase: ClaseGenerico::Gente { .. },
+                    ..
+                }
+            ),
+            dormido: f.dormido,
+            // Quien vigila sin cono muestra hacia dónde mira (4.17).
+            mira: m
+                .vigia(f.id)
+                .filter(|_| !f.aliado && !f.cono_visible() && !f.dormido && !m.enterado(f.id))
+                .map(|v| v.mirada),
             voz: voz(mundo, f.identidad),
         })
         .collect();
@@ -628,8 +699,15 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
                 recogido: b.portador.is_some(),
                 fuera: b.fuera,
             }),
+        adornos: m
+            .adornos
+            .iter()
+            .filter(|(p, _)| m.terreno_recordado(**p).is_some())
+            .map(|(p, a)| ((p.x, p.y, p.z), a.clave()))
+            .collect(),
         rescate: m.rescate,
         tipo: m.tipo,
+        franja: desert_tiger_core::encuentros::Franja::de_hora(m.hora).nombre(),
         id: a.id,
         paso: a.secuencia,
         ancho: m.ancho,
@@ -646,15 +724,32 @@ fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuent
         encuadre: a.encuadre.clone(),
         foco_episodio: super::encuadre::foco_episodio(m),
         comportamientos: super::encuadre::comportamientos_visibles(m),
-        peligro: super::encuadre::peligro(m),
+        // La capa T ya no se muestra (vestigio): no se calcula.
+        peligro: Vec::new(),
         vigiladas: m
-            .casillas_vigiladas(|g| m.ficha_observable(g))
+            .casillas_vigiladas(|g| g.cono_visible() && m.ficha_observable(g))
             .into_iter()
             .map(|p| (p.x, p.y, p.z))
             .collect(),
         efectos: a.efectos.clone(),
         manchas: a.manchas.clone(),
         anunciado: false,
+        // El pulso del choque se reconoce por su suceso: la carrera ya se
+        // borró al cerrarlo (diseño de la carga, 4.11).
+        ritmo: match m.etapa_carrera() {
+            Some(desert_tiger_core::encuentros::EtapaCarga::Correr) => {
+                crate::encuentro::RitmoPulso::Carrera
+            }
+            _ if m
+                .sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::ChoqueDeCarga { .. })) =>
+            {
+                crate::encuentro::RitmoPulso::Choque
+            }
+            Some(_) => crate::encuentro::RitmoPulso::Choque,
+            None => crate::encuentro::RitmoPulso::Normal,
+        },
     }
 }
 impl Partida {
@@ -694,6 +789,10 @@ impl Partida {
         Ok(())
     }
     fn publicar_frontera_encuentro(&mut self) -> Result<bool, String> {
+        // Los combates de prueba no tienen relato.
+        if self.serie.is_some() {
+            return Ok(false);
+        }
         let a = self.ataque.as_mut().ok_or("ataque ausente")?;
         if a.pendiente.is_some() {
             return Ok(false);
@@ -780,6 +879,7 @@ impl Partida {
             lugar: self.mundo.ubicacion_grupo(),
             grupo: grupo.clone(),
             mision,
+            hora: self.hora_del_ataque(),
         };
         // El mismo lugar se ve igual durante toda la partida.
         let clave = self
@@ -811,34 +911,7 @@ impl Partida {
             .ordinal
             .checked_add(1)
             .ok_or(ErrorIntencion::FaseIncompatible)?;
-        let activo = AtaqueActivo {
-            captor_rescate,
-            rescate_confirmado: false,
-            botin_confirmado: false,
-            consecuencias_cierre_confirmadas: false,
-            id: self.ordinal,
-            motor,
-            azar,
-            pendiente: None,
-            secuencia: 0,
-            fronteras: Default::default(),
-            encuadre: None,
-            rivales_vistos: false,
-            efectos: vec![],
-            manchas: vec![],
-            registro: String::new(),
-        };
-        let mut activo = activo;
-        {
-            let nombre = |i| nombre_de(&self.contenido, i);
-            let objetivo = activo
-                .motor
-                .objetivo
-                .and_then(|id| activo.motor.ficha(id))
-                .map(|f| nombre(f.identidad))
-                .unwrap_or_else(|| "un objetivo".into());
-            activo.registro = super::registro_combate::cabecera(&activo.motor, &objetivo, &nombre);
-        }
+        let activo = AtaqueActivo::nuevo(self.ordinal, motor, azar, captor_rescate, &self.contenido);
         self.inicio = InstanteAccion {
             fecha: self.mundo.fecha(),
             fraccion: self.resto,
@@ -962,6 +1035,10 @@ impl Partida {
             a.motor
                 .validar_conclusion(resultado)
                 .map_err(|_| ErrorIntencion::FaseIncompatible)?;
+            if self.serie.is_some() {
+                self.cerrar_combate_de_prueba();
+                return Ok(self.vista());
+            }
             let tiempo =
                 tiempo_encuentro(a.motor.pulso).map_err(|_| ErrorIntencion::FaseIncompatible)?;
             if let Err(e) = self.concluir_accion(tiempo) {
@@ -981,8 +1058,7 @@ impl Partida {
             }
             let elegida = nuevo
                 .motor
-                .oportunidad
-                .as_ref()
+                .oportunidad()
                 .and_then(|o| o.opciones.get(opcion).copied())
                 .ok_or(ErrorIntencion::FaseIncompatible)?;
             nuevo
@@ -1007,7 +1083,7 @@ impl Partida {
             }
             return Ok(self.vista());
         }
-        if nuevo.motor.desenlace.is_some() || nuevo.motor.oportunidad.is_some() {
+        if nuevo.motor.desenlace.is_some() || nuevo.motor.oportunidad().is_some() {
             return Err(ErrorIntencion::FaseIncompatible);
         }
         let posiciones = nuevo
@@ -1023,6 +1099,9 @@ impl Partida {
             return Ok(self.vista());
         }
         nuevo.azar = azar.0;
+        if let Some(serie) = &mut self.serie {
+            serie.contar(&nuevo.motor);
+        }
         {
             let nombre = |i| nombre_de(&self.contenido, i);
             nuevo.encuadre =
@@ -1115,13 +1194,15 @@ impl Partida {
                     continue;
                 };
                 if let ResultadoFicha::Capturado(captor) = estado {
-                    // Un genérico captura en nombre del jefe.
+                    // Un genérico captura en nombre del jefe; sin nadie con
+                    // nombre vivo, no hay cautiverio.
                     let captor = nuevo
                         .motor
                         .ficha(*captor)
-                        .and_then(|c| nuevo.motor.captor_en_el_mundo(c))
                         .ok_or(ErrorIntencion::FaseIncompatible)?;
-                    operaciones.push(OperacionMundo::RegistrarCautiverio { actor, captor });
+                    if let Some(captor) = nuevo.motor.captor_en_el_mundo(captor) {
+                        operaciones.push(OperacionMundo::RegistrarCautiverio { actor, captor });
+                    }
                 }
                 if matches!(
                     estado,
@@ -1134,6 +1215,40 @@ impl Partida {
                         actor,
                         lugar: nuevo.motor.lugar,
                     });
+                }
+            }
+            // Un crimen visto: el grupo pasa a ser enemigo de quien gobierna
+            // (contrato 15, 4.18). El rescatado no entró con el grupo.
+            if let Some(g) = nuevo.motor.quien_los_busca() {
+                let rescatado = nuevo
+                    .motor
+                    .rescate
+                    .then(|| nuevo.motor.objetivo_actor())
+                    .flatten();
+                let enemigos = |a: IdActor| {
+                    self.mundo
+                        .relaciones_de(ExtremoRelacion::Actor(a))
+                        .unwrap_or_default()
+                        .iter()
+                        .filter_map(|id| self.mundo.relacion(*id))
+                        .any(|r| {
+                            r.tipo() == TipoRelacion::EnemigoDe
+                                && (r.origen() == ExtremoRelacion::Actor(g)
+                                    || r.destino() == ExtremoRelacion::Actor(g))
+                        })
+                };
+                for f in nuevo
+                    .motor
+                    .fichas
+                    .iter()
+                    .filter(|f| f.aliado && !f.muerto())
+                {
+                    let Some(actor) = f.actor() else { continue };
+                    if Some(actor) == rescatado || actor == g || enemigos(actor) {
+                        continue;
+                    }
+                    operaciones.push(OperacionMundo::RegistrarEnemistad { actor, enemigo: g });
+                    nuevo.buscados_por = Some(g);
                 }
             }
             nuevo.consecuencias_cierre_confirmadas = true;
@@ -1175,12 +1290,16 @@ impl Partida {
             for ficha in &mut movimiento.fichas {
                 ficha.impacto = None;
             }
-            // Los golpes se ven en el impacto; el movimiento trae lo que se
-            // desplaza y la sangre que ya cayó.
-            let (golpes, desplazamientos): (Vec<_>, Vec<_>) = movimiento
-                .efectos
-                .drain(..)
-                .partition(|e| matches!(e.clase, crate::encuentro::ClaseEfecto::Herida { .. }));
+            // Los golpes y la chispa del choque se ven en el impacto; el
+            // movimiento trae lo que se desplaza y la sangre que ya cayó.
+            let (golpes, desplazamientos): (Vec<_>, Vec<_>) =
+                movimiento.efectos.drain(..).partition(|e| {
+                    matches!(
+                        e.clase,
+                        crate::encuentro::ClaseEfecto::Herida { .. }
+                            | crate::encuentro::ClaseEfecto::Choque { .. }
+                    )
+                });
             movimiento.manchas.extend(super::encuadre::manchas(&golpes));
             movimiento.efectos = desplazamientos;
             movimiento.anunciado = true;
@@ -1202,6 +1321,16 @@ mod pruebas {
     use super::*;
     use desert_tiger_core::{LoteOperaciones, UbicacionActor};
 
+    /// Gente de la calle o guardia de la ciudad (contrato 15, 4.16).
+    fn de_la_calle(f: &desert_tiger_core::encuentros::Ficha) -> bool {
+        matches!(
+            f.identidad,
+            Identidad::Generico {
+                clase: ClaseGenerico::Gente { .. } | ClaseGenerico::GuardiaCiudad,
+                ..
+            }
+        )
+    }
     fn partida() -> (Partida, IdActor) {
         partida_con_semilla(42)
     }
@@ -1290,7 +1419,7 @@ mod pruebas {
             "encuentro bloqueado: {}",
             d.texto
         );
-        let rotulo = ["¡A la carga!", "Dejarlos atrás"]
+        let rotulo = ["¡A la carga!", "Irse sin ellos"]
             .into_iter()
             .find(|r| d.opciones.iter().any(|o| o == r));
         elegir(p, rotulo);
@@ -1339,6 +1468,15 @@ mod pruebas {
                 VistaSesion::ProcesandoCierre { token } => {
                     p.procesar(IntencionFrontend::ContinuarCierre { token })
                         .unwrap();
+                }
+                // Antes de cerrar se publica lo que quedaba del encuentro
+                // (así pasa con una captura): se vuelve a cerrar.
+                VistaSesion::Encuentro(n) if n.finalizado => {
+                    p.procesar(IntencionFrontend::CerrarEncuentro {
+                        id: n.id,
+                        paso: n.paso,
+                    })
+                    .unwrap();
                 }
                 otra => panic!("cierre inesperado: {otra:?}"),
             }
@@ -1433,7 +1571,7 @@ mod pruebas {
                 .motor
                 .fichas
                 .iter()
-                .filter(|f| !f.aliado)
+                .filter(|f| !f.aliado && !de_la_calle(f))
                 .map(|f| f.presente)
                 .fold((0, 0), |(g, s), presente| if presente {
                     (g, s + 1)
@@ -1453,14 +1591,28 @@ mod pruebas {
             }
             if let VistaSesion::Encuentro(v) = p.vista() {
                 let m = &p.ataque.as_ref().unwrap().motor;
-                let tranquilo_a_la_vista = m.fichas.iter().any(|f| {
-                    !f.aliado && f.puede_actuar() && !m.enterado(f.id) && m.ficha_observable(f)
+                // Solo se dibuja el cono de los guardias despiertos; la gente
+                // de la calle, además, solo vigila lo privado (contrato 15,
+                // 4.16.2 y 4.17). Distraído contra una pared, no ve nada.
+                let dibujadas: std::collections::BTreeSet<(u16, u16, u16)> =
+                    v.vigiladas.iter().copied().collect();
+                let tranquilos = m.fichas.iter().filter(|f| {
+                    !f.aliado
+                        && !de_la_calle(f)
+                        && f.cono_visible()
+                        && f.puede_actuar()
+                        && !m.enterado(f.id)
+                        && m.ficha_observable(f)
                 });
-                assert!(
-                    !tranquilo_a_la_vista || !v.vigiladas.is_empty(),
-                    "pulso {}",
-                    m.pulso
-                );
+                for f in tranquilos {
+                    assert!(
+                        m.casillas_vigiladas(|g| g.id == f.id)
+                            .iter()
+                            .all(|q| dibujadas.contains(&(q.x, q.y, q.z))),
+                        "pulso {}",
+                        m.pulso
+                    );
+                }
                 alarma |= v
                     .efectos
                     .iter()
@@ -1491,8 +1643,8 @@ mod pruebas {
             fuera
         );
         cierre(&mut p);
-        // La copa y los tesoros de Miraz y Zahrim.
-        assert_eq!(p.mundo.objetos().len(), 3);
+        // La copa, los tesoros de Miraz y Zahrim y el cofre de Darun.
+        assert_eq!(p.mundo.objetos().len(), 4);
     }
     #[test]
     fn consecuencias_locales_capturados_separados_y_rescate_no_ficticio() {
@@ -1506,7 +1658,7 @@ mod pruebas {
             for f in m.fichas.iter_mut().filter(|f| f.aliado && !f.cautivo) {
                 f.golpes = 2;
             }
-            m.planes.clear();
+            m.planes_mut().clear();
         }
         avanzar(&mut p);
         let m = &p.ataque.as_ref().unwrap().motor;
@@ -1553,14 +1705,15 @@ mod pruebas {
             let actor = f.actor().unwrap();
             m.reconsiderar(true);
             // Se retiran, pero nadie queda para cargar al herido.
-            for plan in &mut m.planes {
+            for plan in m.planes_mut() {
                 plan.participantes.clear();
             }
             actor
         };
         let ubicacion_objeto = p.mundo.destino_ubicacion(ExtremoRelacion::Objeto(objeto));
         let antes = p.resto;
-        for _ in 0..8 {
+        // Con gente en la calle, la presentación tiene más que mostrar.
+        for _ in 0..16 {
             if matches!(p.vista(), VistaSesion::Encuentro(v) if v.decision.is_some()) {
                 break;
             }
@@ -1573,7 +1726,7 @@ mod pruebas {
         let abandonar = d
             .opciones
             .iter()
-            .position(|o| o == "Dejarlos atrás")
+            .position(|o| o == "Irse sin ellos")
             .unwrap();
         assert!(p.mundo.grupo().contiene(actor));
         let pulso = p.ataque.as_ref().unwrap().motor.pulso;
@@ -1591,7 +1744,7 @@ mod pruebas {
             // Con el herido abandonado, el resto vuelve a la retirada.
             let m = &mut p.ataque.as_mut().unwrap().motor;
             let grupo: Vec<_> = m.fichas.iter().filter(|f| f.aliado).map(|f| f.id).collect();
-            for plan in &mut m.planes {
+            for plan in m.planes_mut() {
                 plan.participantes = grupo.clone();
             }
         }
@@ -1643,7 +1796,14 @@ mod pruebas {
         p.procesar(IntencionFrontend::ComenzarRecuperacion { objetivo: objeto })
             .unwrap();
         assert_eq!(
-            p.ataque.as_ref().unwrap().motor.fichas.len(),
+            p.ataque
+                .as_ref()
+                .unwrap()
+                .motor
+                .fichas
+                .iter()
+                .filter(|f| !de_la_calle(f))
+                .count(),
             1 + antes.len()
         );
         // Sin guardias, el grupo explora el palacio y otro integrante recoge
@@ -1652,17 +1812,19 @@ mod pruebas {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
             }
+            // La gente de la calle puede ver la salida: se sale a la carrera.
+            if matches!(p.vista(), VistaSesion::Encuentro(v) if v.decision.is_some()) {
+                elegir(&mut p, None);
+                continue;
+            }
             avanzar(&mut p);
         }
         let e = &p.ataque.as_ref().unwrap().motor;
         assert_eq!(e.desenlace, Some(Desenlace::Exito));
+        // Quién la recoge depende de quién llega primero (con gente en la
+        // calle cambian los caminos); lo que importa es que termine en el
+        // líder.
         let portador = p.mundo.actor_jugador();
-        assert_ne!(
-            e.ficha(e.botin.as_ref().unwrap().portador.unwrap())
-                .unwrap()
-                .actor(),
-            Some(portador)
-        );
         assert_eq!(
             p.mundo.destino_ubicacion(ExtremoRelacion::Objeto(objeto)),
             Some(ExtremoRelacion::Actor(portador))
@@ -1690,8 +1852,8 @@ mod pruebas {
             }))
             .unwrap();
         assert_eq!(p.mundo.ubicacion_objeto(objeto), Some(costa));
-        // La copa y los tesoros de Miraz y Zahrim: no aparece ningún objeto.
-        assert_eq!(p.mundo.objetos().len(), 3);
+        // La copa, los tesoros y el cofre de Darun: no aparece ningún objeto.
+        assert_eq!(p.mundo.objetos().len(), 4);
         let tamin = p.contenido.claves().actor_por_clave("tamin").unwrap();
         assert_ne!(p.mundo.ubicacion_actor(tamin), Some(costa));
     }
@@ -1946,6 +2108,43 @@ mod pruebas {
         assert!(!p.mundo.grupo().contiene(objetivo));
     }
     #[test]
+    fn atacar_a_un_guardaespaldas_lleva_a_la_casa_de_su_jefe() {
+        let (mut p, _) = partida();
+        let lomas = p
+            .contenido
+            .claves()
+            .lugar_por_clave("lomas_de_anir")
+            .unwrap();
+        p.mundo
+            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
+                actor: p.mundo.actor_jugador(),
+                destino: lomas,
+            }))
+            .unwrap();
+        let claves = p.contenido.claves();
+        let kazir = claves.actor_por_clave("jefe_bandido_kazir").unwrap();
+        let situacion = SituacionMision {
+            lugar: lomas,
+            grupo: vec![p.mundo.actor_jugador()],
+            mision: Mision::Matar(claves.actor_por_clave("bandido_hazek").unwrap()),
+            hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
+        };
+        assert_eq!(responsable(&p.mundo, &situacion), Some(kazir));
+        let e = Encuentro::generar(
+            &p.mundo,
+            &situacion,
+            7,
+            &mut AzarChaCha(ChaCha12Rng::seed_from_u64(1)),
+        )
+        .unwrap();
+        assert_eq!(e.tipo.asentamiento, Asentamiento::Campamento);
+        assert!(
+            e.fichas
+                .iter()
+                .any(|f| !f.aliado && f.actor() == Some(kazir))
+        );
+    }
+    #[test]
     fn todos_los_escenarios_de_desarrollo_se_generan() {
         let (p, _) = partida();
         let claves = p.contenido.claves();
@@ -1953,6 +2152,7 @@ mod pruebas {
             lugar: claves.lugar_por_clave("nuris").unwrap(),
             grupo: vec![p.mundo.actor_jugador()],
             mision: Mision::Matar(claves.actor_por_clave("guardia_qasim").unwrap()),
+            hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
         };
         for (i, forzado) in desert_tiger_core::encuentros::escenarios_de_desarrollo()
             .iter()
@@ -1970,6 +2170,1215 @@ mod pruebas {
             }
         }
     }
+    /// Corre un escenario de desarrollo desde el motor, sin la sesión:
+    /// responde las decisiones con la opción por defecto (o abandonando a los
+    /// caídos) y llama `al_pulso` tras cada pulso. Devuelve el tiempo de
+    /// generación (contrato 16, 4.8).
+    fn correr_escenario(
+        p: &Partida,
+        forzado: &desert_tiger_core::encuentros::EscenarioForzado,
+        semilla: u64,
+        pulsos: u64,
+        mut al_pulso: impl FnMut(&Encuentro),
+    ) -> std::time::Duration {
+        let claves = p.contenido.claves();
+        let situacion = SituacionMision {
+            lugar: claves.lugar_por_clave("nuris").unwrap(),
+            grupo: vec![p.mundo.actor_jugador()],
+            mision: Mision::Matar(claves.actor_por_clave("guardia_qasim").unwrap()),
+            hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
+        };
+        let inicio = std::time::Instant::now();
+        let mut motor = Encuentro::generar_forzado(
+            &p.mundo,
+            &situacion,
+            semilla,
+            Some(forzado),
+            &mut AzarChaCha(ChaCha12Rng::seed_from_u64(semilla)),
+        )
+        .unwrap_or_else(|e| panic!("{}: {e:?}", forzado.nombre));
+        let generacion = inicio.elapsed();
+        let mut azar = AzarChaCha(ChaCha12Rng::seed_from_u64(semilla ^ 0x617461717565));
+        while motor.pulso < pulsos && motor.desenlace.is_none() {
+            if let Some(o) = motor.oportunidad() {
+                let opcion = o.por_defecto();
+                motor.elegir(opcion).unwrap();
+            } else if !motor.decision_evacuacion().is_empty() {
+                motor.responder_evacuacion(true).unwrap();
+            } else if motor.avanzar(&mut azar).is_err() || motor.bloqueado {
+                break;
+            } else {
+                al_pulso(&motor);
+            }
+        }
+        generacion
+    }
+    fn escenarios_elegidos(
+        defecto: &[&str],
+    ) -> Vec<&'static desert_tiger_core::encuentros::EscenarioForzado> {
+        let todos = desert_tiger_core::encuentros::escenarios_de_desarrollo();
+        let pedidos = std::env::var("ESCENARIOS").ok();
+        let nombres: Vec<String> = match &pedidos {
+            Some(v) if v == "todos" => todos.iter().map(|e| e.nombre.to_string()).collect(),
+            Some(v) => v.split(';').map(str::to_string).collect(),
+            None => defecto.iter().map(|s| s.to_string()).collect(),
+        };
+        nombres
+            .iter()
+            .map(|n| {
+                todos
+                    .iter()
+                    .find(|e| e.nombre == n.as_str())
+                    .unwrap_or_else(|| panic!("no hay escenario «{n}»"))
+            })
+            .collect()
+    }
+    /// Equivalencia del índice del mundo (contrato 16, 4.8; temporal,
+    /// etapa 1): en todos los escenarios de desarrollo, al generar y tras
+    /// unos pulsos (con puertas que cambian).
+    #[test]
+    #[ignore]
+    fn equivalencia_del_indice() {
+        let (p, _) = partida();
+        // `ESCENARIOS`, `SEMILLA` (3), `PULSOS` (20) y `CADA` (5) para buscar
+        // una diferencia puntual.
+        let var = |n: &str, d: u64| std::env::var(n).map_or(d, |v| v.parse().unwrap());
+        let (semilla, hasta, cada) = (var("SEMILLA", 3), var("PULSOS", 20), var("CADA", 5));
+        let todos: Vec<&str> = desert_tiger_core::encuentros::escenarios_de_desarrollo()
+            .iter()
+            .map(|e| e.nombre)
+            .collect();
+        for forzado in escenarios_elegidos(&todos) {
+            let mut pulsos = 0;
+            correr_escenario(&p, forzado, semilla, hasta, |m| {
+                pulsos += 1;
+                if pulsos % cada == 1 % cada {
+                    m.verificar_indice()
+                        .unwrap_or_else(|e| panic!("{}: {e}", forzado.nombre));
+                }
+            });
+        }
+    }
+    /// Banco de capacidad (PLAN-2026-089): los casos de la etapa 5.
+    const CASOS_CAPACIDAD: [(&str, &str, &str); 8] = [
+        ("Calles, barrio ordenado, sin agua", "matar", "nuris"),
+        ("Calles, barrio viejo, río y mar, puerto", "matar", "nuris"),
+        ("Palacio, barrio ordenado, puerto", "robar", "nuris"),
+        (
+            "Palacio, barrio viejo, sin agua",
+            "rescatar",
+            "lomas_de_anir",
+        ),
+        ("Gran puerto, blanco en la aduana", "matar", "nuris"),
+        ("Campamento elevado en ladera", "matar", "nuris"),
+        ("Fuerte en descampado", "matar", "nuris"),
+        ("Descampado", "matar", "nuris"),
+    ];
+
+    /// Una partida del banco: corre hasta el desenlace o `tope` pulsos y
+    /// devuelve su línea de métricas.
+    /// Nombre de la variante de un valor, sin sus datos.
+    fn variante(v: &impl std::fmt::Debug) -> String {
+        let t = format!("{v:?}");
+        t.split(['{', '(', ' ']).next().unwrap_or("").to_string()
+    }
+
+    /// Detectores de trabas y conteo de momentos del banco (PLAN-2026-090,
+    /// 6.1). Cuentan rachas: pulsos seguidos en que una ficha va y vuelve, o
+    /// quiere moverse y la tapa una casilla ocupada. Solo cuentan el grupo y
+    /// quien pelea enterado; la rutina de los guardias, no.
+    #[derive(Default)]
+    struct Trabas {
+        // Por ficha: posiciones de los dos pulsos anteriores y rachas en curso.
+        previas: std::collections::BTreeMap<
+            u16,
+            (
+                Option<desert_tiger_core::encuentros::Posicion>,
+                Option<desert_tiger_core::encuentros::Posicion>,
+            ),
+        >,
+        en_curso: std::collections::BTreeMap<(u8, u16), (u32, u64)>,
+        estancado: (u32, u64),
+        // Por detector: largo de racha → cuántas.
+        rachas: std::collections::BTreeMap<(u8, u32), u32>,
+        // Por detector: la racha más larga, con semilla, pulso y ficha.
+        peor: std::collections::BTreeMap<u8, (u32, u64, u64, u16)>,
+        momentos: std::collections::BTreeMap<String, u32>,
+    }
+    const DETECTORES: [&str; 4] = [
+        "idas y vueltas",
+        "tapado por un compañero",
+        "tapado por un rival",
+        "sin progreso",
+    ];
+    impl Trabas {
+        fn momento(&mut self, m: String) {
+            *self.momentos.entry(m).or_default() += 1;
+        }
+        fn terminar(&mut self, d: u8, ficha: u16, semilla: u64, pulso: u64) {
+            let (n, desde) = if d == 3 {
+                std::mem::take(&mut self.estancado)
+            } else {
+                self.en_curso.remove(&(d, ficha)).unwrap_or_default()
+            };
+            if n == 0 {
+                return;
+            }
+            *self.rachas.entry((d, n)).or_default() += 1;
+            let _ = pulso;
+            let peor = self.peor.entry(d).or_default();
+            if n > peor.0 {
+                *peor = (n, semilla, desde, ficha);
+            }
+        }
+        fn seguir(&mut self, d: u8, ficha: u16, sigue: bool, semilla: u64, pulso: u64) {
+            if sigue {
+                let e = if d == 3 {
+                    &mut self.estancado
+                } else {
+                    self.en_curso.entry((d, ficha)).or_default()
+                };
+                if e.0 == 0 {
+                    e.1 = pulso;
+                }
+                e.0 += 1;
+            } else {
+                self.terminar(d, ficha, semilla, pulso);
+            }
+        }
+        fn observar(&mut self, m: &Encuentro, _caso: &str, semilla: u64) {
+            use desert_tiger_core::encuentros::Suceso;
+            let pulso = m.pulso;
+            let tapados = m.diag_tapados();
+            for f in &m.fichas {
+                let cuenta = f.puede_actuar() && (f.aliado || (f.pelea() && m.enterado(f.id)));
+                let id = f.id.0;
+                let (p2, p1) = self.previas.get(&id).copied().unwrap_or_default();
+                let vuelve = cuenta && p2 == Some(f.posicion) && p1 != Some(f.posicion);
+                self.seguir(0, id, vuelve, semilla, pulso);
+                let tapado = tapados.iter().find(|(t, _)| *t == f.id).map(|(_, c)| *c);
+                self.seguir(1, id, cuenta && tapado == Some(true), semilla, pulso);
+                self.seguir(2, id, cuenta && tapado == Some(false), semilla, pulso);
+                self.previas.insert(id, (p1, Some(f.posicion)));
+            }
+            self.seguir(3, 0, m.pulsos_sin_progreso() > 0, semilla, pulso);
+            for s in &m.sucesos {
+                let nombre = match s {
+                    Suceso::ComportamientoIniciado {
+                        tipo,
+                        motivo,
+                        aliado,
+                        ..
+                    } => format!(
+                        "inicia {} {tipo:?} por {}",
+                        if *aliado { "grupo" } else { "banda" },
+                        variante(motivo)
+                    ),
+                    Suceso::Acometida { aliado, .. } => {
+                        format!("acomete {}", if *aliado { "grupo" } else { "banda" })
+                    }
+                    Suceso::DesenlaceComportamiento {
+                        tipo, desenlace, ..
+                    } => {
+                        format!("desenlace {tipo:?}: {}", variante(desenlace))
+                    }
+                    // Detector: golpes a quien no pelea (gente de la calle,
+                    // sirvientes). No debería haber ninguno.
+                    Suceso::Golpe {
+                        blanco, reaccion, ..
+                    } if m.ficha(*blanco).is_some_and(|f| f.presente) => {
+                        format!(
+                            "golpe a quien no pelea ({})",
+                            if *reaccion { "reacción" } else { "ataque" }
+                        )
+                    }
+                    _ => continue,
+                };
+                self.momento(nombre);
+            }
+        }
+        /// Fin de una partida: se cierran las rachas abiertas.
+        fn cerrar(&mut self, _caso: &str, semilla: u64, pulso: u64) {
+            let abiertas: Vec<(u8, u16)> = self.en_curso.keys().copied().collect();
+            for (d, f) in abiertas {
+                self.terminar(d, f, semilla, pulso);
+            }
+            self.terminar(3, 0, semilla, pulso);
+            self.previas.clear();
+        }
+        fn informar(&self, caso: &str) {
+            println!("== trabas {caso}");
+            for (d, nombre) in DETECTORES.iter().enumerate() {
+                let d = d as u8;
+                let dist: Vec<String> = self
+                    .rachas
+                    .iter()
+                    .filter(|((k, _), _)| *k == d)
+                    .map(|((_, n), c)| format!("{n}:{c}"))
+                    .collect();
+                let peor = self
+                    .peor
+                    .get(&d)
+                    .map(|(n, s, p, f)| format!(" · peor {n} (semilla {s}, pulso {p}, ficha {f})"))
+                    .unwrap_or_default();
+                println!("   {nombre}: [{}]{peor}", dist.join(" "));
+            }
+            for (m, n) in &self.momentos {
+                println!("   momento {m}: {n}");
+            }
+        }
+    }
+
+    fn partida_de_capacidad(
+        p: &Partida,
+        (nombre, mision, lugar): (&str, &str, &str),
+        semilla: u64,
+        tope: u64,
+        tiempos: &mut Vec<f64>,
+        mut registro: Option<&mut Vec<Vec<desert_tiger_core::encuentros::DiagRival>>>,
+        trabas: &mut Trabas,
+    ) -> String {
+        use desert_tiger_core::encuentros::{Desenlace, Situacion};
+        let claves = p.contenido.claves();
+        let mision = match mision {
+            "matar" => Mision::Matar(claves.actor_por_clave("guardia_qasim").unwrap()),
+            "robar" => Mision::Robar(claves.objeto_por_clave("copa_dos_mareas").unwrap()),
+            "rescatar" => Mision::Rescatar(claves.actor_por_clave("tamin").unwrap()),
+            otra => panic!("misión desconocida: {otra}"),
+        };
+        let situacion = SituacionMision {
+            lugar: claves.lugar_por_clave(lugar).unwrap(),
+            grupo: grupo_de_ataque(&p.mundo),
+            mision,
+            hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
+        };
+        let forzado = desert_tiger_core::encuentros::escenarios_de_desarrollo()
+            .iter()
+            .find(|e| e.nombre == nombre)
+            .unwrap_or_else(|| panic!("no hay escenario «{nombre}»"));
+        let mut motor = Encuentro::generar_forzado(
+            &p.mundo,
+            &situacion,
+            semilla,
+            Some(forzado),
+            &mut AzarChaCha(ChaCha12Rng::seed_from_u64(semilla)),
+        )
+        .unwrap_or_else(|e| panic!("{nombre}: {e:?}"));
+        // Se mira la IA, no el balance: tantos oponentes como atacantes.
+        motor.igualar_bandos();
+        let mut azar = AzarChaCha(ChaCha12Rng::seed_from_u64(semilla ^ 0x617461717565));
+        let (mut objetivo, mut alarma_antes) = (None, false);
+        let (mut sin_progreso, mut esperando, mut sin_paso, mut a_la_vista) = (0, 0, 0, 0);
+        let mut se_retiro = false;
+        let mut bloqueado = false;
+        while motor.pulso < tope && motor.desenlace.is_none() {
+            if let Some(o) = motor.oportunidad() {
+                if o.situacion == Situacion::SinPasoOculto {
+                    sin_paso += 1;
+                }
+                trabas.momento(format!("decisión {}", variante(&o.situacion)));
+                let opcion = o.por_defecto();
+                motor.elegir(opcion).unwrap();
+                continue;
+            }
+            if !motor.decision_evacuacion().is_empty() {
+                motor.responder_evacuacion(true).unwrap();
+                continue;
+            }
+            let inicio = std::time::Instant::now();
+            if motor.avanzar(&mut azar).is_err() || motor.bloqueado {
+                bloqueado = true;
+                break;
+            }
+            tiempos.push(inicio.elapsed().as_secs_f64() * 1000.0);
+            trabas.observar(&motor, nombre, semilla);
+            if let Some(r) = registro.as_deref_mut() {
+                r.push(motor.diag_rivales());
+            }
+            if objetivo.is_none() && motor.objetivo_alcanzado() {
+                objetivo = Some(motor.pulso);
+                alarma_antes = motor.en_alerta(false);
+            }
+            sin_progreso += u32::from(motor.pulsos_sin_progreso() > 0);
+            esperando += u32::from(motor.espera_del_grupo().is_some());
+            a_la_vista += u32::from(motor.grupo_a_la_vista());
+            se_retiro |= motor.retirandose();
+        }
+        trabas.cerrar(nombre, semilla, motor.pulso);
+        let desenlace = match motor.desenlace {
+            Some(Desenlace::Exito) => "exito",
+            Some(Desenlace::Retirada) => "retirada",
+            Some(Desenlace::Captura { .. }) => "captura",
+            Some(Desenlace::Derrota) => "derrota",
+            None if bloqueado => "bloqueado",
+            None => "sin_desenlace",
+        };
+        let sin_alarma = u8::from(objetivo.is_some() && !alarma_antes);
+        let extraccion = if forzado.nombre.starts_with("Palacio") {
+            u8::from(motor.extraccion_fuera()).to_string()
+        } else {
+            "-".into()
+        };
+        let retirada = if se_retiro {
+            u8::from(matches!(
+                motor.desenlace,
+                Some(Desenlace::Retirada | Desenlace::Exito)
+            ))
+            .to_string()
+        } else {
+            "-".into()
+        };
+        let objetivo = objetivo.map_or("-".into(), |p| p.to_string());
+        format!(
+            "{nombre}|{semilla}|{desenlace}|{sin_alarma}|{extraccion}|{retirada}|{objetivo}|{sin_progreso}|{esperando}|{sin_paso}|{a_la_vista}|{}",
+            motor.pulso
+        )
+    }
+
+    /// Banco de capacidad (PLAN-2026-089, contrato 16, 8.5). La primera vez
+    /// (o con `GRABAR=1`) graba la referencia; si no, compara con ella.
+    /// `CASOS="a;b"`, `SEMILLAS` (20) y `PULSOS` (200).
+    /// Acierto de la lectura del rival (PLAN-2026-089, punto 0): cada
+    /// lectura se compara con lo que el rival hizo de verdad en los pulsos
+    /// siguientes. Temporal: se borra en la etapa 6.
+    #[test]
+    #[ignore]
+    fn acierto_lectura() {
+        use desert_tiger_core::encuentros::{DiagRival, Lectura};
+        use std::collections::BTreeMap;
+        let (p, _) = partida();
+        let (mut p_rescate, _) = partida();
+        preparar_rescate(&mut p_rescate, false);
+        let var = |n: &str, d: u64| std::env::var(n).map_or(d, |v| v.parse().unwrap());
+        let (semillas, tope) = (var("SEMILLAS", 5), var("PULSOS", 200));
+        let filtro = std::env::var("CASOS").ok();
+        // La verdad sale de lo que el rival hace en los pulsos siguientes.
+        let verdad = |pulsos: &[Vec<DiagRival>], t: usize, k: usize| -> Option<Lectura> {
+            let r = &pulsos[t][k];
+            if r.contacto {
+                return Some(Lectura::Pelea);
+            }
+            if !r.enterado {
+                return Some(Lectura::Ronda);
+            }
+            let futuro: Vec<&DiagRival> = pulsos[t + 1..].iter().take(6).map(|p| &p[k]).collect();
+            if futuro.len() < 4 {
+                return None;
+            }
+            // Solo cuenta lo que hace el rival: si el grupo se le acerca a
+            // un guardia quieto, el guardia se atrinchera, no viene.
+            if futuro.iter().take(4).all(|f| {
+                let (a, b) = (f.posicion, r.posicion);
+                a.x.abs_diff(b.x).max(a.y.abs_diff(b.y)) <= 1 && a.z == b.z
+            }) {
+                return Some(Lectura::SeAtrinchera);
+            }
+            if futuro.iter().any(|f| f.contacto) {
+                return Some(Lectura::Viene);
+            }
+            // Huir es que su bando se quebró; alejarse sin eso (ir a avisar,
+            // dar un rodeo) no es huir.
+            if r.huye || futuro.iter().take(2).any(|f| f.huye) {
+                return Some(Lectura::Huye);
+            }
+            let fin = futuro.last()?;
+            let (d0, d1) = (r.al_grupo? as i64, fin.al_grupo? as i64);
+            (d1 <= d0 - 3).then_some(Lectura::Viene)
+        };
+        let mut tabla: BTreeMap<(Lectura, Option<Lectura>), u32> = BTreeMap::new();
+        let mut demoras: Vec<u32> = vec![];
+        let mut por_info: BTreeMap<(Lectura, u8), (u32, u32)> = BTreeMap::new();
+        let mut conjunto: BTreeMap<(Lectura, u8), (u32, u32)> = BTreeMap::new();
+        for caso in CASOS_CAPACIDAD {
+            if filtro
+                .as_deref()
+                .is_some_and(|f| !f.split(';').any(|c| c == caso.0))
+            {
+                continue;
+            }
+            let pp = if caso.1 == "rescatar" { &p_rescate } else { &p };
+            for semilla in 1..=semillas {
+                let mut pulsos = vec![];
+                partida_de_capacidad(
+                    pp,
+                    caso,
+                    semilla,
+                    tope,
+                    &mut vec![],
+                    Some(&mut pulsos),
+                    &mut Trabas::default(),
+                );
+                for t in 0..pulsos.len() {
+                    for k in 0..pulsos[t].len() {
+                        let Some(l) = pulsos[t][k].lectura else {
+                            continue;
+                        };
+                        if l == Lectura::Desconocido {
+                            continue;
+                        }
+                        *tabla.entry((l, verdad(&pulsos, t, k))).or_default() += 1;
+                        if let Some(v) = verdad(&pulsos, t, k) {
+                            let nivel = pulsos[t][k].informacion;
+                            let e = por_info.entry((v, nivel)).or_insert((0u32, 0u32));
+                            e.1 += 1;
+                            e.0 += u32::from(l.asumida() == v);
+                            let c = conjunto.entry((v, nivel)).or_insert((0u32, 0u32));
+                            c.1 += 1;
+                            c.0 += u32::from(l.posibles().contains(&v));
+                        }
+                    }
+                }
+                // Demora: cuando la verdad cambia, pulsos hasta que la lectura
+                // la alcanza.
+                for k in 0..pulsos.first().map_or(0, Vec::len) {
+                    let mut previa = None;
+                    for t in 0..pulsos.len() {
+                        let v = verdad(&pulsos, t, k);
+                        if v.is_some() && v != previa && previa.is_some() {
+                            let n = (t..pulsos.len())
+                                .find(|&u| pulsos[u][k].lectura == v)
+                                .map_or(99, |u| (u - t) as u32);
+                            demoras.push(n);
+                        }
+                        if v.is_some() {
+                            previa = v;
+                        }
+                    }
+                }
+            }
+        }
+        let mut por_verdad: BTreeMap<Option<Lectura>, (u32, u32)> = BTreeMap::new();
+        for ((l, v), n) in &tabla {
+            let e = por_verdad.entry(*v).or_default();
+            e.1 += n;
+            if Some(*l) == *v {
+                e.0 += n;
+            }
+            println!("lectura {l:?} / verdad {v:?}: {n}");
+        }
+        let (mut bien, mut total) = (0, 0);
+        for (v, (b, t)) in &por_verdad {
+            println!("verdad {v:?}: {b}/{t} acertadas");
+            if v.is_some() {
+                bien += b;
+                total += t;
+            }
+        }
+        for ((v, nivel), (b, t)) in &por_info {
+            let nombre = ["poca", "media", "mucha"][usize::from(*nivel)];
+            let (cb, _) = conjunto[&(*v, *nivel)];
+            println!(
+                "info {nombre:5} verdad {v:?}: asumida {b}/{t} ({:.0} %), entre las posibles {cb}/{t} ({:.0} %)",
+                100.0 * f64::from(*b) / f64::from((*t).max(1)),
+                100.0 * f64::from(cb) / f64::from((*t).max(1))
+            );
+        }
+        demoras.sort();
+        println!(
+            "acierto {:.0} % ({bien}/{total}); demora mediana {:?}, p80 {:?}",
+            100.0 * f64::from(bien) / f64::from(total.max(1)),
+            demoras.get(demoras.len() / 2),
+            demoras.get(demoras.len() * 4 / 5)
+        );
+    }
+
+    /// PLAN-2026-091, paso 1: reproduce los errores de la prueba jugable del
+    /// 2026-12-19. Juega las partidas respondiendo como el usuario y busca
+    /// semillas donde aparece cada error. `SEMILLAS=N`, `PULSOS=N`.
+    #[test]
+    #[ignore]
+    fn errores_prueba_jugable() {
+        use desert_tiger_core::encuentros::{
+            DesenlaceComportamiento, Opcion, Papel, Posicion, Situacion, Suceso, TipoComportamiento,
+        };
+        use std::collections::BTreeMap;
+        type Respuestas = &'static [(Situacion, Opcion)];
+        const CASOS: [(&str, &str, &str, &str, Respuestas); 8] = [
+            (
+                "palacio, emboscar a Kazir y cargar",
+                "Palacio, barrio viejo, sin agua",
+                "kazir",
+                "lomas_de_anir",
+                &[(Situacion::EnPosicion, Opcion::Cargar)],
+            ),
+            (
+                "calles, emboscar a Kazir y cargar",
+                "Calles, barrio viejo, sin agua",
+                "kazir",
+                "lomas_de_anir",
+                &[(Situacion::EnPosicion, Opcion::Cargar)],
+            ),
+            (
+                "campamento, defenderse y esperar",
+                "Campamento elevado en ladera",
+                "rescatar",
+                "lomas_de_anir",
+                &[
+                    (Situacion::Descubiertos, Opcion::Defenderse),
+                    (Situacion::Inactividad, Opcion::Esperar),
+                ],
+            ),
+            (
+                "campamento, liberado, resistir y retirarse",
+                "Campamento elevado en ladera",
+                "rescatar",
+                "lomas_de_anir",
+                &[
+                    (Situacion::SinPasoOculto, Opcion::PorElObjetivo),
+                    (Situacion::Liberado, Opcion::Defenderse),
+                    (Situacion::Inactividad, Opcion::Retirarse),
+                ],
+            ),
+            (
+                "palacio, rescate por el objetivo",
+                "Palacio, barrio viejo, sin agua",
+                "rescatar",
+                "lomas_de_anir",
+                &[
+                    (Situacion::SinPasoOculto, Opcion::PorElObjetivo),
+                    (Situacion::Inactividad, Opcion::Retirarse),
+                ],
+            ),
+            (
+                "palacio, emboscar y cargar",
+                "Palacio, barrio ordenado, puerto",
+                "matar",
+                "nuris",
+                &[(Situacion::EnPosicion, Opcion::Cargar)],
+            ),
+            (
+                "calles, emboscar y cargar",
+                "Calles, barrio viejo, sin agua",
+                "matar",
+                "nuris",
+                &[(Situacion::EnPosicion, Opcion::Cargar)],
+            ),
+            // Por el objetivo con la alarma ya sonando: uno va a matar a Qasim.
+            (
+                "palacio, descubiertos, por el objetivo",
+                "Palacio, barrio ordenado, puerto",
+                "matar",
+                "nuris",
+                &[
+                    (Situacion::Descubiertos, Opcion::PorElObjetivo),
+                    (Situacion::SinPasoOculto, Opcion::PorElObjetivo),
+                    (Situacion::Inactividad, Opcion::Retirarse),
+                ],
+            ),
+        ];
+        const ERRORES: [&str; 7] = [
+            "1-3 expuesto solo",
+            "4 carga que queda sola",
+            "5 puesto de acecho que cambia",
+            "6 compañeros que se intercambian",
+            "7 grupo partido buscando",
+            "sin progreso 30 pulsos",
+            "8 persecución que se reinicia",
+        ];
+        let (p, _) = partida();
+        let (mut p_rescate, _) = partida();
+        preparar_rescate(&mut p_rescate, false);
+        let var = |n: &str, d: u64| std::env::var(n).map_or(d, |v| v.parse().unwrap());
+        let (semillas, tope) = (var("SEMILLAS", 20), var("PULSOS", 300));
+        let claves = p.contenido.claves();
+        let cerca = |a: Posicion, b: Posicion| {
+            a.z == b.z && a.x.abs_diff(b.x) <= 1 && a.y.abs_diff(b.y) <= 1 && a != b
+        };
+        // `REGISTRAR=semilla` y `CASO=parte del título`: escribe el registro
+        // de esa partida en `DT_REGISTROS` (o en el temporal).
+        let registrar: Option<u64> = std::env::var("REGISTRAR").ok().map(|v| v.parse().unwrap());
+        let caso_pedido = std::env::var("CASO").ok();
+        // `BANCO=escenario;misión;lugar`: un caso del banco, con las opciones
+        // por defecto.
+        let banco: Vec<(&str, &str, &str, &str, Respuestas)> = std::env::var("BANCO")
+            .ok()
+            .map(|v| {
+                let v: &'static str = Box::leak(v.into_boxed_str());
+                let c: Vec<&'static str> = v.split(';').collect();
+                vec![("banco", c[0], c[1], c[2], &[][..])]
+            })
+            .unwrap_or_else(|| CASOS.to_vec());
+        for (titulo, escenario, mision, lugar, respuestas) in banco {
+            if caso_pedido
+                .as_ref()
+                .is_some_and(|c| !titulo.contains(c.as_str()))
+            {
+                continue;
+            }
+            // error → (semilla, pulso, ficha, valor) de cada aparición
+            let mut vistos: BTreeMap<usize, Vec<(u64, u64, u16, u32)>> = BTreeMap::new();
+            // Dónde se cierra el grupo: contra un paso angosto o en el lugar.
+            let mut formaciones = [0u32; 2];
+            for semilla in 1..=semillas {
+                let p = if matches!(mision, "matar" | "robar") {
+                    &p
+                } else {
+                    &p_rescate
+                };
+                let m = match mision {
+                    "kazir" => Mision::Matar(claves.actor_por_clave("jefe_bandido_kazir").unwrap()),
+                    "matar" => Mision::Matar(claves.actor_por_clave("guardia_qasim").unwrap()),
+                    "robar" => Mision::Robar(claves.objeto_por_clave("copa_dos_mareas").unwrap()),
+                    _ => Mision::Rescatar(claves.actor_por_clave("tamin").unwrap()),
+                };
+                let situacion = SituacionMision {
+                    lugar: claves.lugar_por_clave(lugar).unwrap(),
+                    grupo: grupo_de_ataque(&p.mundo),
+                    mision: m,
+                    hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
+                };
+                let forzado = desert_tiger_core::encuentros::escenarios_de_desarrollo()
+                    .iter()
+                    .find(|e| e.nombre == escenario)
+                    .unwrap();
+                let mut motor = Encuentro::generar_forzado(
+                    &p.mundo,
+                    &situacion,
+                    semilla,
+                    Some(forzado),
+                    &mut AzarChaCha(ChaCha12Rng::seed_from_u64(semilla)),
+                )
+                .unwrap();
+                motor.igualar_bandos();
+                let nombre = |i| nombre_de(&p.contenido, i);
+                let mut texto = (registrar == Some(semilla))
+                    .then(|| super::super::registro_combate::cabecera(&motor, titulo, &nombre));
+                let mut azar = AzarChaCha(ChaCha12Rng::seed_from_u64(semilla ^ 0x617461717565));
+                let mut antes: BTreeMap<u16, Posicion> = BTreeMap::new();
+                let mut puestos: BTreeMap<u16, (Posicion, u32)> = BTreeMap::new();
+                let mut cruces: BTreeMap<(u16, u16), u32> = BTreeMap::new();
+                let mut partido = 0u32;
+                // 8: el pulso en que cada bando agotó su última persecución.
+                let mut agotada: [Option<u64>; 2] = [None, None];
+                let mut quietos = 0u32;
+                while motor.pulso < tope && motor.desenlace.is_none() {
+                    if let Some(o) = motor.oportunidad() {
+                        let opcion = respuestas
+                            .iter()
+                            .find(|(s, op)| *s == o.situacion && o.opciones.contains(op))
+                            .map_or(o.por_defecto(), |(_, op)| *op);
+                        if let Some(t) = texto.as_mut() {
+                            t.push_str(&format!("\nDECISIÓN {:?} → {opcion:?}\n", o.situacion));
+                        }
+                        motor.elegir(opcion).unwrap();
+                        continue;
+                    }
+                    if !motor.decision_evacuacion().is_empty() {
+                        motor.responder_evacuacion(true).unwrap();
+                        continue;
+                    }
+                    let previas = motor.fichas.clone();
+                    let fallo = motor.avanzar(&mut azar).is_err();
+                    if let Some(t) = texto.as_mut() {
+                        t.push_str(&super::super::registro_combate::pulso(
+                            &motor, &previas, None, &nombre,
+                        ));
+                    }
+                    if fallo || motor.bloqueado {
+                        println!("   bloqueado: semilla {semilla}, pulso {}", motor.pulso);
+                        break;
+                    }
+                    let pulso = motor.pulso;
+                    let capaces: Vec<_> =
+                        motor.fichas.iter().filter(|f| f.puede_actuar()).collect();
+                    let carga = motor
+                        .combate_vigente(true)
+                        .is_some_and(|c| c.tipo == TipoComportamiento::Cargar);
+                    // 1-3: un miembro del grupo se mueve a donde lo alcanzan al
+                    // menos dos rivales y más que compañeros tiene al lado. No
+                    // cuenta quien sale de donde lo alcanzaban más (PLAN-2026-092).
+                    for f in capaces.iter().filter(|f| f.aliado) {
+                        let desde = antes.get(&f.id.0).copied().filter(|p| *p != f.posicion);
+                        let rivales_en = |q: Posicion| {
+                            capaces
+                                .iter()
+                                .filter(|r| !r.aliado && r.pelea() && cerca(r.posicion, q))
+                                .count()
+                        };
+                        let rivales = rivales_en(f.posicion);
+                        let aliados = capaces
+                            .iter()
+                            .filter(|r| r.aliado && cerca(r.posicion, f.posicion))
+                            .count();
+                        let mejora = desde.is_some_and(|p| rivales_en(p) > rivales);
+                        if desde.is_some()
+                            && !mejora
+                            && !carga
+                            && rivales >= 2
+                            && rivales > aliados + 1
+                        {
+                            vistos.entry(0).or_default().push((
+                                semilla,
+                                pulso,
+                                f.id.0,
+                                rivales as u32,
+                            ));
+                        }
+                    }
+                    for s in &motor.sucesos {
+                        // 8: una persecución que empieza a menos de 3 pulsos
+                        // de agotarse otra del mismo bando.
+                        match s {
+                            Suceso::DesenlaceComportamiento {
+                                tipo: TipoComportamiento::Perseguir,
+                                desenlace: DesenlaceComportamiento::Agotado,
+                                aliado,
+                            } => agotada[usize::from(*aliado)] = Some(motor.pulso),
+                            Suceso::ComportamientoIniciado {
+                                tipo: TipoComportamiento::Perseguir,
+                                aliado,
+                                ..
+                            } if agotada[usize::from(*aliado)]
+                                .is_some_and(|p| motor.pulso <= p + 2) =>
+                            {
+                                vistos.entry(6).or_default().push((
+                                    semilla,
+                                    pulso,
+                                    0,
+                                    u32::from(*aliado),
+                                ));
+                            }
+                            _ => {}
+                        }
+                        if let Suceso::ComportamientoIniciado {
+                            tipo: TipoComportamiento::Juntos,
+                            aliado: true,
+                            motivo,
+                            ..
+                        } = s
+                        {
+                            let paso = matches!(
+                                motivo,
+                                desert_tiger_core::encuentros::MotivoComportamiento::PasoCercano { .. }
+                            );
+                            formaciones[usize::from(!paso)] += 1;
+                        }
+                        if let Suceso::DesenlaceComportamiento {
+                            tipo: TipoComportamiento::Cargar,
+                            desenlace: DesenlaceComportamiento::QuedaSolo(q),
+                            ..
+                        } = s
+                            && motor.ficha(*q).is_some_and(|f| f.aliado)
+                        {
+                            vistos.entry(1).or_default().push((semilla, pulso, q.0, 0));
+                        }
+                    }
+                    // 5: la casilla que elige alguien en su puesto cambia pulso
+                    // tras pulso.
+                    for f in capaces.iter().filter(|f| f.aliado) {
+                        let apostado = motor
+                            .direccion(f.id)
+                            .is_some_and(|d| matches!(d.papel, Papel::Apostado { .. }));
+                        let Some(q) = motor.destino_elegido(f.id).filter(|_| apostado) else {
+                            puestos.remove(&f.id.0);
+                            continue;
+                        };
+                        let e = puestos.entry(f.id.0).or_insert((q, 0));
+                        if e.0 != q {
+                            e.1 += 1;
+                            if e.1 == 5 {
+                                vistos
+                                    .entry(2)
+                                    .or_default()
+                                    .push((semilla, pulso, f.id.0, 5));
+                            }
+                        } else {
+                            e.1 = 0;
+                        }
+                        e.0 = q;
+                    }
+                    // 6: dos compañeros se cambian de lugar pulso tras pulso.
+                    let grupo: Vec<_> = capaces.iter().filter(|f| f.aliado).collect();
+                    for a in &grupo {
+                        for b in grupo.iter().filter(|b| b.id.0 > a.id.0) {
+                            let cruzan = antes.get(&a.id.0) == Some(&b.posicion)
+                                && antes.get(&b.id.0) == Some(&a.posicion);
+                            let n = cruces.entry((a.id.0, b.id.0)).or_default();
+                            *n = if cruzan { *n + 1 } else { 0 };
+                            if *n == 4 {
+                                vistos.entry(3).or_default().push((
+                                    semilla,
+                                    pulso,
+                                    a.id.0,
+                                    u32::from(b.id.0),
+                                ));
+                            }
+                        }
+                    }
+                    // 7: con dos o más buscando, alguno sin compañero a 8
+                    // casillas o menos, 10 pulsos (nadie busca solo).
+                    let exploran: Vec<_> = grupo
+                        .iter()
+                        .filter(|f| {
+                            motor
+                                .direccion(f.id)
+                                .is_some_and(|d| d.papel == Papel::Explorador)
+                        })
+                        .collect();
+                    let lejos = exploran.len() > 1
+                        && exploran.iter().any(|a| {
+                            !exploran.iter().any(|b| {
+                                b.id != a.id
+                                    // Una escalera cambia de piso de a un
+                                    // nivel: en ella, en fila, no están
+                                    // separados.
+                                    && a.posicion.z.abs_diff(b.posicion.z) <= 3
+                                    && a.posicion
+                                        .x
+                                        .abs_diff(b.posicion.x)
+                                        .max(a.posicion.y.abs_diff(b.posicion.y))
+                                        <= 8
+                            })
+                        });
+                    quietos = if motor.pulsos_sin_progreso() > 0 {
+                        quietos + 1
+                    } else {
+                        0
+                    };
+                    if quietos == 30 {
+                        vistos.entry(5).or_default().push((semilla, pulso, 0, 30));
+                    }
+                    partido = if lejos { partido + 1 } else { 0 };
+                    if partido == 10 {
+                        vistos.entry(4).or_default().push((semilla, pulso, 0, 10));
+                    }
+                    antes = motor.fichas.iter().map(|f| (f.id.0, f.posicion)).collect();
+                }
+                if let Some(t) = texto {
+                    let carpeta = std::env::var("DT_REGISTROS")
+                        .map(std::path::PathBuf::from)
+                        .unwrap_or_else(|_| std::env::temp_dir().join("dt-registros-combate"));
+                    std::fs::create_dir_all(&carpeta).unwrap();
+                    let archivo = carpeta.join(format!(
+                        "error-s{semilla}-{}.log",
+                        titulo.replace([' ', ','], "_")
+                    ));
+                    std::fs::write(&archivo, t).unwrap();
+                    println!("registro: {}", archivo.display());
+                }
+            }
+            println!("== {titulo} ({escenario})");
+            println!(
+                "   el grupo se cierra: contra un paso {}, en el lugar {}",
+                formaciones[0], formaciones[1]
+            );
+            for (i, nombre) in ERRORES.iter().enumerate() {
+                let v = vistos.get(&i).map(Vec::as_slice).unwrap_or_default();
+                let mut por_semilla: BTreeMap<u64, Vec<String>> = BTreeMap::new();
+                for (s, pu, fi, val) in v {
+                    por_semilla
+                        .entry(*s)
+                        .or_default()
+                        .push(format!("p{pu}·f{fi}·{val}"));
+                }
+                let lista: Vec<String> = por_semilla
+                    .iter()
+                    .map(|(s, l)| {
+                        format!(
+                            "s{s}[{}]",
+                            l.iter().take(3).cloned().collect::<Vec<_>>().join(" ")
+                        )
+                    })
+                    .collect();
+                println!(
+                    "   {nombre}: {} veces en {} semillas · {}",
+                    v.len(),
+                    por_semilla.len(),
+                    lista.join(" ")
+                );
+            }
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn capacidad_combate() {
+        const NOMBRES: [&str; 10] = [
+            "desenlace",
+            "objetivo sin alarma",
+            "extracción",
+            "retirada cumplida",
+            "pulsos hasta el objetivo",
+            "pulsos sin progreso",
+            "pulsos esperando",
+            "esperas sin paso oculto",
+            "pulsos a la vista",
+            "pulsos",
+        ];
+        let (p, _) = partida();
+        // El rescate necesita al grupo en las Lomas de Anir, con Tamín cautivo.
+        let (mut p_rescate, _) = partida();
+        preparar_rescate(&mut p_rescate, false);
+        let var = |n: &str, d: u64| std::env::var(n).map_or(d, |v| v.parse().unwrap());
+        let (semillas, tope) = (var("SEMILLAS", 20), var("PULSOS", 200));
+        let pedidos: Option<Vec<String>> = std::env::var("CASOS")
+            .ok()
+            .map(|v| v.split(';').map(str::to_string).collect());
+        let ruta =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/datos/capacidad.txt");
+        let mut lineas = Vec::new();
+        let mut tiempos = Vec::new();
+        let mut trabas: std::collections::BTreeMap<&str, Trabas> = Default::default();
+        for caso in CASOS_CAPACIDAD {
+            if pedidos
+                .as_ref()
+                .is_some_and(|v| !v.iter().any(|n| n == caso.0))
+            {
+                continue;
+            }
+            for semilla in 1..=semillas {
+                let p = if caso.1 == "rescatar" { &p_rescate } else { &p };
+                lineas.push(partida_de_capacidad(
+                    p,
+                    caso,
+                    semilla,
+                    tope,
+                    &mut tiempos,
+                    None,
+                    trabas.entry(caso.0).or_default(),
+                ));
+            }
+        }
+        for (caso, t) in &trabas {
+            t.informar(caso);
+        }
+        tiempos.sort_by(f64::total_cmp);
+        if let (Some(max), false) = (tiempos.last(), tiempos.is_empty()) {
+            println!(
+                "tiempo por pulso: mediana {:.1} ms, máximo {:.1} ms",
+                tiempos[tiempos.len() / 2],
+                max
+            );
+        }
+        let texto = lineas.join("\n") + "\n";
+        if std::env::var("GRABAR").is_ok() || !ruta.exists() {
+            std::fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+            std::fs::write(&ruta, &texto).unwrap();
+            println!("referencia grabada: {} partidas", lineas.len());
+            return;
+        }
+        // Comparación por caso y métrica (tolerancias del contrato 16, 12).
+        let referencia: std::collections::BTreeMap<(String, String), Vec<String>> =
+            std::fs::read_to_string(&ruta)
+                .unwrap()
+                .lines()
+                .map(|l| {
+                    let c: Vec<String> = l.split('|').map(str::to_string).collect();
+                    ((c[0].clone(), c[1].clone()), c[2..].to_vec())
+                })
+                .collect();
+        let mut fallas = Vec::new();
+        let mut por_caso: std::collections::BTreeMap<String, Vec<(Vec<String>, Vec<String>)>> =
+            Default::default();
+        for l in &lineas {
+            let c: Vec<String> = l.split('|').map(str::to_string).collect();
+            let r = referencia
+                .get(&(c[0].clone(), c[1].clone()))
+                .unwrap_or_else(|| panic!("sin referencia para {} {}", c[0], c[1]));
+            por_caso
+                .entry(c[0].clone())
+                .or_default()
+                .push((r.clone(), c[2..].to_vec()));
+        }
+        let num = |v: &str| v.parse::<f64>().ok();
+        for (caso, filas) in &por_caso {
+            println!("== {caso}");
+            let reparto = |k: usize, cual: bool| {
+                let mut m: std::collections::BTreeMap<&str, u32> = Default::default();
+                for (r, a) in filas {
+                    *m.entry(if cual { a[k].as_str() } else { r[k].as_str() })
+                        .or_default() += 1;
+                }
+                m
+            };
+            let (antes, ahora) = (reparto(0, false), reparto(0, true));
+            println!("   desenlace: antes {antes:?}, ahora {ahora:?}");
+            if ahora.len() == 1 && antes.len() > 1 && filas.len() > 1 {
+                println!("   ATENCIÓN: ahora todas las semillas terminan igual");
+            }
+            // Métricas que «más es mejor» (1, 2, 3) y «menos es mejor» (5 a 8).
+            for k in [1, 2, 3, 5, 6, 7, 8] {
+                let mas_es_mejor = k <= 3;
+                let (mut peores, mut mejores) = (0, 0);
+                for (r, a) in filas {
+                    let (Some(x), Some(y)) = (num(&r[k]), num(&a[k])) else {
+                        continue;
+                    };
+                    let peor = if mas_es_mejor { y < x } else { y > x };
+                    let mejor = if mas_es_mejor { y > x } else { y < x };
+                    peores += u32::from(peor);
+                    mejores += u32::from(mejor);
+                }
+                println!("   {}: {peores} peores, {mejores} mejores", NOMBRES[k]);
+                // Una partida que diverge un pulso sigue otro rumbo: cuenta el
+                // balance, no las peores solas.
+                if peores > mejores + 2 {
+                    fallas.push(format!(
+                        "{caso}: {} empeora en {peores} semillas y mejora en {mejores}",
+                        NOMBRES[k]
+                    ));
+                }
+            }
+            // Pulsos hasta el objetivo: mediana, +10 % como mucho, solo con
+            // al menos 5 semillas que lleguen en las dos pasadas.
+            let mediana = |cual: bool| {
+                let mut v: Vec<f64> = filas
+                    .iter()
+                    .filter_map(|(r, a)| num(if cual { &a[4] } else { &r[4] }))
+                    .collect();
+                v.sort_by(f64::total_cmp);
+                (v.len() >= 5).then(|| v[v.len() / 2])
+            };
+            if let (Some(x), Some(y)) = (mediana(false), mediana(true)) {
+                println!("   pulsos hasta el objetivo (mediana): antes {x}, ahora {y}");
+                if y > x * 1.1 {
+                    fallas.push(format!("{caso}: pulsos hasta el objetivo {x} → {y}"));
+                }
+            }
+        }
+        assert!(
+            fallas.is_empty(),
+            "fuera de tolerancia:\n{}",
+            fallas.join("\n")
+        );
+    }
+
+    const ESCENARIOS_PESADOS: [&str; 5] = [
+        "Calles, barrio ordenado, sin agua",
+        "Calles, barrio viejo, río y mar, puerto",
+        "Palacio, barrio ordenado, puerto",
+        "Gran puerto, blanco en la aduana",
+        "Descampado",
+    ];
+    /// Mide pulsos y generación por escenario (contrato 16, 4.8). Con
+    /// `--features perfil` agrega el informe por etiqueta.
+    /// `ESCENARIOS="a;b"|todos`, `PULSOS` (40), `SEMILLA` (7).
+    #[test]
+    #[ignore]
+    fn medicion_pulsos() {
+        let (p, _) = partida();
+        let pulsos = std::env::var("PULSOS").map_or(40, |v| v.parse().unwrap());
+        let semilla = std::env::var("SEMILLA").map_or(7, |v| v.parse().unwrap());
+        for forzado in escenarios_elegidos(&ESCENARIOS_PESADOS) {
+            desert_tiger_core::perfil::reiniciar();
+            let mut tiempos = Vec::new();
+            let mut ultimo = std::time::Instant::now();
+            // Esperas del grupo: (pulso de inicio, plazo, pulsos que duró).
+            let mut esperas: Vec<(u64, u16, u64)> = Vec::new();
+            let mut en_curso: Option<(u64, u16, u64)> = None;
+            // `PICOS=<ms>`: el detalle por etiqueta de cada pulso más lento.
+            let picos: Option<f64> = std::env::var("PICOS").ok().map(|v| v.parse().unwrap());
+            let mut antes = desert_tiger_core::perfil::informe();
+            let generacion = correr_escenario(&p, forzado, semilla, pulsos, |m| {
+                tiempos.push(ultimo.elapsed().as_secs_f64() * 1000.0);
+                let ahora = desert_tiger_core::perfil::informe();
+                if let Some(umbral) = picos
+                    && tiempos.len() > 1
+                    && *tiempos.last().unwrap() > umbral
+                {
+                    let mut partes: Vec<(u128, &str, u64)> = ahora
+                        .iter()
+                        .map(|l| {
+                            let previo = antes.iter().find(|a| a.etiqueta == l.etiqueta);
+                            (
+                                l.nanos - previo.map_or(0, |a| a.nanos),
+                                l.etiqueta,
+                                l.veces - previo.map_or(0, |a| a.veces),
+                            )
+                        })
+                        .filter(|(n, _, _)| *n > 500_000)
+                        .collect();
+                    partes.sort_by(|a, b| b.cmp(a));
+                    let detalle: Vec<String> = partes
+                        .iter()
+                        .map(|(n, e, v)| format!("{e} {:.1}ms×{v}", *n as f64 / 1e6))
+                        .collect();
+                    println!(
+                        "    pico en el pulso {}: {:.1} ms: {}",
+                        m.pulso,
+                        tiempos.last().unwrap(),
+                        detalle.join(", ")
+                    );
+                }
+                antes = ahora;
+                match (m.espera_del_grupo(), &mut en_curso) {
+                    (Some(_), Some(e)) => e.2 += 1,
+                    (Some(plazo), None) => en_curso = Some((m.pulso, plazo, 1)),
+                    (None, e) => esperas.extend(e.take()),
+                }
+                ultimo = std::time::Instant::now();
+            });
+            esperas.extend(en_curso);
+            // El primer intervalo incluye la generación: se mide aparte.
+            if let Some(t) = tiempos.first_mut() {
+                *t -= generacion.as_secs_f64() * 1000.0;
+            }
+            let n = tiempos.len().max(1) as f64;
+            let media = tiempos.iter().sum::<f64>() / n;
+            let maximo = tiempos.iter().copied().fold(0.0, f64::max);
+            println!(
+                "{}: generación {:.0} ms, {} pulsos, media {:.1} ms, máximo {:.1} ms",
+                forzado.nombre,
+                generacion.as_secs_f64() * 1000.0,
+                tiempos.len(),
+                media,
+                maximo
+            );
+            for (inicio, plazo, duro) in &esperas {
+                println!("    espera desde el pulso {inicio}: plazo {plazo}, duró {duro}");
+            }
+            for l in desert_tiger_core::perfil::informe() {
+                println!(
+                    "    {:<24} {:>10} veces {:>10.1} ms {:>8.2} por pulso",
+                    l.etiqueta,
+                    l.veces,
+                    l.nanos as f64 / 1e6,
+                    l.veces as f64 / n
+                );
+            }
+        }
+    }
+    /// Huellas de referencia del comportamiento (contrato 16, 4.8): la
+    /// primera vez graba `tests/datos/huellas-combate.txt`; después compara.
+    /// `GRABAR=1` vuelve a grabar.
+    #[test]
+    #[ignore]
+    fn huellas_combate() {
+        let (p, _) = partida();
+        let ruta = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/datos/huellas-combate.txt");
+        let mut lineas = Vec::new();
+        for forzado in escenarios_elegidos(&ESCENARIOS_PESADOS) {
+            for semilla in [1, 2, 3] {
+                let mut huellas = Vec::new();
+                correr_escenario(&p, forzado, semilla, 60, |m| {
+                    huellas.push(format!("{:016x}", m.huella_pulso()))
+                });
+                lineas.push(format!(
+                    "{}|{semilla}|{}",
+                    forzado.nombre,
+                    huellas.join(" ")
+                ));
+            }
+        }
+        let texto = lineas.join("\n") + "\n";
+        if std::env::var("GRABAR").is_ok() || !ruta.exists() {
+            std::fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+            std::fs::write(&ruta, texto).unwrap();
+            return;
+        }
+        let referencia = std::fs::read_to_string(&ruta).unwrap();
+        for (r, l) in referencia.lines().zip(texto.lines()) {
+            if r != l {
+                let (nombre, resto) = r.split_once('|').unwrap();
+                let a: Vec<&str> = resto.split(' ').collect();
+                let b: Vec<&str> = l.split_once('|').unwrap().1.split(' ').collect();
+                let pulso = a.iter().zip(&b).position(|(x, y)| x != y);
+                panic!("{nombre}: la huella difiere desde el pulso {pulso:?}");
+            }
+        }
+        assert_eq!(referencia.lines().count(), texto.lines().count());
+    }
     #[test]
     fn tipo_de_escenario_del_contenido_base() {
         use desert_tiger_core::encuentros::{Ambiente, ambientacion, deducir_tipo};
@@ -1984,6 +3393,7 @@ mod pruebas {
                     lugar: lugar(l),
                     grupo: vec![],
                     mision,
+                    hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
                 },
             );
             (t.terreno, t.asentamiento)
@@ -2037,6 +3447,7 @@ mod pruebas {
                 lugar: destino,
                 grupo: vec![p.mundo.actor_jugador()],
                 mision: Mision::Rescatar(tamin),
+                hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
             };
             let clave = p.contenido.claves().clave_lugar(destino).unwrap();
             let e = Encuentro::generar(
@@ -2124,7 +3535,7 @@ mod pruebas {
     #[test]
     fn la_sangre_vuela_en_el_impacto_y_queda_en_el_piso() {
         use crate::encuentro::ClaseEfecto;
-        let mut p = atacar_a_kazir(3);
+        let mut p = atacar_a_kazir(1);
         let (mut heridas, mut manchas) = (0, 0);
         for _ in 0..800 {
             let VistaSesion::Encuentro(v) = p.vista() else {
@@ -2773,6 +4184,7 @@ mod pruebas {
                 lugar: destino,
                 grupo: vec![p.mundo.actor_jugador()],
                 mision: Mision::Matar(objetivo),
+                hora: desert_tiger_core::encuentros::HORA_DE_LLEGADA,
             };
             let e = Encuentro::generar(
                 &p.mundo,
@@ -2802,7 +4214,8 @@ mod pruebas {
         let VistaSesion::Encuentro(v) = v else {
             panic!("{v:?}")
         };
-        assert!(v.fichas.iter().all(|f| f.aliado));
+        // Al entrar se ve al grupo y, si anda cerca, a la gente de la calle.
+        assert!(v.fichas.iter().all(|f| f.aliado || f.gente));
         assert!(v.celdas.contains(&TerrenoEncuentro::Desconocido));
         let viejo = IntencionFrontend::AvanzarEncuentro {
             id: v.id,
@@ -3199,7 +4612,7 @@ mod pruebas {
                                         c.id.0, c.desde, c.hasta, c.recorrido
                                     );
                                 }
-                                for pl in &m.planes {
+                                for pl in m.planes() {
                                     println!("     {pl:?}");
                                 }
                                 for t in m.traza.iter().rev().take(40).rev() {
@@ -3251,7 +4664,7 @@ mod pruebas {
                             "     pulso {} {:?} avance {:?} desc {:?}",
                             m.pulso,
                             ts,
-                            m.planes.first().map(|p| &p.avance),
+                            m.planes().first().map(|p| &p.avance),
                             dest
                         );
                     }

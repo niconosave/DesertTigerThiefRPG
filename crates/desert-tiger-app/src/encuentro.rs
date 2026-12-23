@@ -54,6 +54,13 @@ pub struct FichaEncuentro {
     pub distraido: bool,
     /// Estaba ahí y no pelea: un sirviente.
     pub presente: bool,
+    /// Gente de la calle (contrato 15, 4.16): se ve con `g`.
+    pub gente: bool,
+    /// Duerme en una cama (contrato 15, 4.17).
+    pub dormido: bool,
+    /// Hacia dónde mira quien vigila sin que se dibuje su cono: se ve con
+    /// una flecha (contrato 15, 4.17).
+    pub mira: Option<(i8, i8)>,
     /// Con qué voz se queja, gruñe o hace fuerza.
     pub voz: VozFicha,
 }
@@ -98,6 +105,8 @@ pub struct RotuloVisible {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ClaseIndicacion {
     Ataque,
+    /// La carrera de quien contesta una carga.
+    Contracarga,
     Rescate,
     Linea,
 }
@@ -140,6 +149,11 @@ pub struct EfectoVisible {
 /// `FichaEncuentro::id`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ClaseEfecto {
+    /// El choque de una carga (diseño de la carga, 4.13): una chispa en la
+    /// casilla de cada uno que quedó en contacto, aunque nadie hiera.
+    Choque {
+        fichas: Vec<(usize, (u16, u16, u16))>,
+    },
     /// Golpe que hiere: destello en `en` y la sangre que salta hasta
     /// `sangre` y queda en el piso.
     Herida {
@@ -202,6 +216,7 @@ impl EfectoVisible {
     /// Quien lo sufre o lo recibe y quien lo causa.
     pub fn protagonistas(&self) -> (usize, Option<usize>) {
         match self.clase {
+            ClaseEfecto::Choque { ref fichas } => (fichas.first().map_or(0, |f| f.0), None),
             ClaseEfecto::Herida {
                 herido, atacante, ..
             } => (herido, atacante),
@@ -274,6 +289,15 @@ pub enum PasoVisible {
     /// Acometen o persiguen.
     Carrera,
 }
+/// El ritmo de un pulso: el de siempre, el de una carrera (rápido y sin
+/// pausas) o el de un choque (un instante quieto y los golpes juntos).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RitmoPulso {
+    #[default]
+    Normal,
+    Carrera,
+    Choque,
+}
 /// Casilla de la capa de desarrollo de peligro.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CasillaPeligroVisible {
@@ -295,11 +319,15 @@ pub struct DecisionVisible {
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VistaEncuentro {
+    /// Los adornos conocidos, con su clave del catálogo.
+    pub adornos: std::collections::BTreeMap<(u16, u16, u16), &'static str>,
     pub escaleras: Vec<(u16, u16, u16)>,
     pub recuperacion: bool,
     pub objeto: Option<ObjetoEncuentro>,
     pub rescate: bool,
     pub tipo: TipoEscenario,
+    /// La franja del día del ataque: «noche», «mañana»… (contrato 15, 4.17).
+    pub franja: &'static str,
     pub id: u64,
     pub paso: u64,
     pub ancho: u16,
@@ -331,4 +359,5 @@ pub struct VistaEncuentro {
     /// El encuadre ya se anunció en la vista anterior del mismo pulso: queda
     /// su texto, sin otra pausa.
     pub anunciado: bool,
+    pub ritmo: RitmoPulso,
 }

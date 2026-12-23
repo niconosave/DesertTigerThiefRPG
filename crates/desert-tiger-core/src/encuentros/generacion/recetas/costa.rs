@@ -1,4 +1,4 @@
-//! Costa: agua a lo largo de un borde, arena y rocas, con entradas de agua y,
+//! Costa: agua a lo largo de un borde, arena limpia, con entradas de agua y,
 //! si hay muelle, un muelle que entra en el agua (diseño, 4.1). Se dibuja con
 //! la entrada al oeste y el agua al norte, y al final se orienta al azar.
 use super::super::super::*;
@@ -94,16 +94,17 @@ pub(crate) fn trazar(
             fondo.poner(Zona::casilla(x as u16, y), mar);
         }
     }
-    if ambiente.contains(&Ambiente::Puerto) {
+    if ambiente.contains(&Ambiente::Puerto) || ambiente.contains(&Ambiente::Muelle) {
         // Un muelle de una casilla, desde la orilla hasta el borde.
         let x = entre(azar, (3, ancho - 4))?;
         if evitar.is_none_or(|z| !(z.x0..=z.x1).contains(&x)) {
             fondo.poner(Zona::nueva(x, 0, x, alto / 2), Casilla::Tierra(0));
         }
     }
+    // Casi limpia: de ninguna roca a una por cada cien casillas de arena
+    // (prueba jugable del plan 093, 2026-12-22).
     let respetar: Vec<Zona> = evitar.into_iter().collect();
-    // De ninguna roca al máximo del terreno: hay costas limpias.
-    let rocas = sortear(azar, fondo::rocas(ambiente) + 1)?;
+    let rocas = sortear(azar, 2)?;
     fondo.sembrar(rocas, &respetar, azar)?;
     Ok(fondo)
 }

@@ -2,8 +2,8 @@
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
     Agua, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, FichaEncuentro, FraseVisible,
-    GravedadHerida, IndicacionVisible, ObjetivoAtaque, PosturaFicha, Terreno, TerrenoEncuentro,
-    TipoEncuadre, TipoEscenario, VistaEncuentro,
+    GravedadHerida, IndicacionVisible, ObjetivoAtaque, PosturaFicha, RitmoPulso, Terreno,
+    TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro,
 };
 use ratatui::{
     Frame,
@@ -66,6 +66,89 @@ fn suelo_en_sombra(v: &VistaEncuentro, x: u16, y: u16, z: u16) -> bool {
         }
     }
     false
+}
+
+/// El catálogo de adornos, cargado al empezar (contrato 15, 4.15).
+pub(crate) static CATALOGO: std::sync::OnceLock<desert_tiger_app::CatalogoAdornos> =
+    std::sync::OnceLock::new();
+
+fn color_adorno(nombre: &str) -> Color {
+    if let Some(hex) = nombre.strip_prefix('#')
+        && let Ok(n) = u32::from_str_radix(hex, 16)
+    {
+        return Color::Rgb((n >> 16) as u8, (n >> 8) as u8, n as u8);
+    }
+    match nombre {
+        "blanco" => Color::Rgb(225, 225, 215),
+        "gris" => Color::Rgb(150, 150, 150),
+        "grisOscuro" => Color::Rgb(90, 90, 90),
+        "rojo" => Color::Rgb(190, 60, 50),
+        "rojoOscuro" => Color::Rgb(120, 35, 35),
+        "rosa" => Color::Rgb(220, 130, 170),
+        "naranja" => Color::Rgb(230, 130, 40),
+        "amarillo" => Color::Rgb(230, 200, 70),
+        "dorado" => Color::Rgb(200, 160, 50),
+        "verde" => Color::Rgb(90, 170, 70),
+        "verdeOscuro" => Color::Rgb(50, 110, 50),
+        "oliva" => Color::Rgb(140, 140, 70),
+        "azul" => Color::Rgb(70, 110, 200),
+        "cian" => Color::Rgb(110, 190, 200),
+        "marron" => Color::Rgb(150, 100, 55),
+        "marronOscuro" => Color::Rgb(100, 65, 35),
+        "beige" => Color::Rgb(210, 190, 150),
+        "terracota" => Color::Rgb(190, 100, 60),
+        _ => Color::White,
+    }
+}
+
+/// El dibujo de un adorno o una puerta del catálogo; sin catálogo, la
+/// inicial de la clave.
+fn dibujo_adorno(clave: &str) -> desert_tiger_app::DibujoAdorno {
+    CATALOGO
+        .get()
+        .and_then(|c| c.dibujo(clave))
+        .cloned()
+        .unwrap_or_else(|| desert_tiger_app::DibujoAdorno {
+            filas: vec![vec![Some(desert_tiger_app::GlifoAdorno {
+                caracter: clave.chars().take(1).collect(),
+                color: "blanco".into(),
+                fondo: None,
+            })]],
+            ancla: 0,
+        })
+}
+
+/// La clave del catálogo para una puerta: según la pared en que está, su
+/// estado y si es la hoja de un portón (otra puerta al lado).
+fn clave_puerta(v: &VistaEncuentro, x: u16, y: u16, z: u16, abierta: bool) -> String {
+    let celda = |x: i32, y: i32| {
+        if x < 0 || y < 0 || x >= i32::from(v.ancho) || y >= i32::from(v.alto) {
+            return None;
+        }
+        v.celdas
+            .get(usize::from((z * v.alto + y as u16) * v.ancho + x as u16))
+            .copied()
+    };
+    let (xi, yi) = (i32::from(x), i32::from(y));
+    let puerta = |c: Option<TerrenoEncuentro>| {
+        matches!(
+            c,
+            Some(TerrenoEncuentro::PuertaAbierta | TerrenoEncuentro::PuertaCerrada)
+        )
+    };
+    let muro_o_puerta =
+        |c: Option<TerrenoEncuentro>| puerta(c) || c == Some(TerrenoEncuentro::Muro);
+    let horizontal = muro_o_puerta(celda(xi - 1, yi)) && muro_o_puerta(celda(xi + 1, yi));
+    let porton = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+        .iter()
+        .any(|(dx, dy)| puerta(celda(xi + dx, yi + dy)));
+    let base = match (porton, abierta) {
+        (false, false) => "puertaCerrada",
+        (false, true) => "puertaAbierta",
+        (true, false) => "portonCerrado",
+        (true, true) => "portonAbierto",
+    };
+    format!("{base}{}", if horizontal { "H" } else { "V" })
 }
 
 fn apariencia_solido(
@@ -183,22 +266,49 @@ pub(crate) struct PresentacionEncuentro {
 pub(crate) enum Momento {
     /// El anuncio: rótulos y flechas, sin efectos.
     Encuadre,
-    /// Foco en el efecto `indice`; `avance` de su animación, de 0 a 1 (más
-    /// allá de 1 queda el último fotograma).
-    Efecto { indice: usize, avance: f32 },
+    /// Foco en los efectos `desde..hasta` (uno, o todos los del choque de
+    /// una carga, juntos); `avance` de su animación, de 0 a 1 (más allá de 1
+    /// queda el último fotograma).
+    Efecto {
+        desde: usize,
+        hasta: usize,
+        avance: f32,
+    },
     /// Pasaron todos los focos: queda lo que dejaron.
     #[default]
     Resto,
+}
+
+/// La flecha de una mirada.
+fn flecha((dx, dy): (i8, i8), ascii: bool) -> &'static str {
+    match (dx.signum(), dy.signum(), ascii) {
+        (1, 0, false) => "→",
+        (-1, 0, false) => "←",
+        (0, -1, false) => "↑",
+        (0, 1, false) => "↓",
+        (1, -1, false) => "↗",
+        (-1, -1, false) => "↖",
+        (1, 1, false) => "↘",
+        (-1, 1, false) => "↙",
+        (1, _, true) => ">",
+        (-1, _, true) => "<",
+        (0, -1, true) => "^",
+        (0, 1, true) => "v",
+        _ => "·",
+    }
 }
 
 /// Intervalo de referencia del encuentro: a esa velocidad rigen las pausas base.
 pub(crate) const INTERVALO_BASE: Duration = Duration::from_millis(350);
 
 /// La letra de una ficha en pie: cada uno del grupo con la suya; de los
-/// otros, `E` quien pelea y `s` quien solo estaba ahí (un sirviente).
+/// otros, `E` quien pelea, `g` la gente de la calle y `s` quien solo estaba
+/// ahí (un sirviente).
 fn letra_de(f: &FichaEncuentro) -> char {
     if f.aliado {
         (b'A' + (f.id % 26) as u8) as char
+    } else if f.gente {
+        'g'
     } else if f.presente {
         's'
     } else {
@@ -210,8 +320,64 @@ fn letra_de(f: &FichaEncuentro) -> char {
 /// detiene el tablero para pensar (alguien decide) o para respirar tras un
 /// cierre; los choques, dudas y caídas pasan sin cortar el ritmo.
 pub(crate) fn pausa_encuadre(v: &VistaEncuentro, intervalo: Duration) -> Duration {
-    let focos: u64 = v.efectos.iter().map(foco_efecto).sum();
-    escalar(Duration::from_millis(anuncio(v) + focos), intervalo)
+    let focos: u64 = grupos(v).iter().map(|(_, ms)| ms).sum();
+    escalar(
+        Duration::from_millis(chispa(v) + anuncio(v) + quieto(v) + focos),
+        intervalo,
+    )
+}
+
+/// El instante quieto antes de los golpes del choque de una carga.
+const QUIETO_CHOQUE: u64 = 600;
+fn quieto(v: &VistaEncuentro) -> u64 {
+    if v.ritmo == RitmoPulso::Choque && v.efectos.len() > primer_foco(v) {
+        QUIETO_CHOQUE
+    } else {
+        0
+    }
+}
+
+/// Los focos del pulso, en orden, con su duración: uno por efecto, salvo en
+/// el choque de una carga, donde los golpes se ven todos juntos.
+fn grupos(v: &VistaEncuentro) -> Vec<(std::ops::Range<usize>, u64)> {
+    let desde = primer_foco(v);
+    if desde >= v.efectos.len() {
+        return vec![];
+    }
+    if v.ritmo == RitmoPulso::Choque {
+        let ms = v.efectos[desde..]
+            .iter()
+            .map(foco_efecto)
+            .max()
+            .unwrap_or(0);
+        return vec![(desde..v.efectos.len(), ms)];
+    }
+    v.efectos
+        .iter()
+        .enumerate()
+        .skip(desde)
+        .map(|(k, e)| (k..k + 1, foco_efecto(e)))
+        .collect()
+}
+
+/// Lo que dura la chispa del choque de una carga (diseño de la carga, 4.13).
+const CHISPA_MS: u64 = 700;
+/// La chispa del choque va primero, apenas dejan de moverse, antes del
+/// anuncio: es el primer efecto del pulso, si lo hay.
+fn chispa(v: &VistaEncuentro) -> u64 {
+    if matches!(
+        v.efectos.first().map(|e| &e.clase),
+        Some(ClaseEfecto::Choque { .. })
+    ) {
+        CHISPA_MS
+    } else {
+        0
+    }
+}
+/// El primer efecto que se muestra después del anuncio: después de la
+/// chispa, si la hay.
+fn primer_foco(v: &VistaEncuentro) -> usize {
+    usize::from(chispa(v) > 0)
 }
 
 /// Pausa del anuncio del encuadre, en milisegundos a velocidad normal: la de
@@ -239,12 +405,113 @@ fn lectura(texto: &str) -> u64 {
     (300 + 15 * texto.chars().count() as u64).min(1500)
 }
 
+/// La paleta de la chispa del choque: colores llamativos y poco comunes para
+/// una chispa (diseño de la carga, 4.13).
+const CHISPA: [Color; 8] = [
+    Color::Rgb(0, 255, 255),
+    Color::Rgb(255, 0, 255),
+    Color::Rgb(150, 255, 0),
+    Color::Rgb(140, 60, 255),
+    Color::Rgb(0, 110, 255),
+    Color::Rgb(255, 80, 180),
+    Color::Rgb(255, 240, 0),
+    Color::Rgb(255, 255, 255),
+];
+
+/// Las chispas calmas, la mayoría: gris, blanco, amarillo y naranja
+/// apagados.
+const CHISPA_CALMA: [Color; 4] = [
+    Color::Rgb(190, 190, 185),
+    Color::Rgb(250, 245, 230),
+    Color::Rgb(225, 195, 95),
+    Color::Rgb(215, 135, 60),
+];
+
+/// El color de la chispa `k` de `n`: solo 2 o 3, repartidas entre todas,
+/// llevan los colores llamativos; las demás, los calmos.
+fn color_de_chispa(k: usize, n: usize) -> Color {
+    let llamativas = if n >= 6 { 3 } else { 2.min(n) };
+    let es_llamativa = (0..llamativas).any(|j| j * n / llamativas == k);
+    if es_llamativa {
+        CHISPA[(3 * k) % CHISPA.len()]
+    } else {
+        CHISPA_CALMA[k % CHISPA_CALMA.len()]
+    }
+}
+
+/// Hacia dónde saltan las chispitas, en ocho rumbos.
+const RUMBOS_CHISPA: [(i16, i16); 8] = [
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+];
+
+/// La chispita que salta, según el avance: grande al saltar, chica al
+/// apagarse; al principio y al final, nada.
+fn chispita(avance: f32, ascii: bool) -> Option<&'static str> {
+    match avance {
+        a if (0.08..0.4).contains(&a) => Some("*"),
+        a if (0.4..0.75).contains(&a) => Some(if ascii { "." } else { "·" }),
+        _ => None,
+    }
+}
+
+/// El brillo de la chispa a lo largo de su animación, de 0 a 1: destella
+/// casi enseguida, como un golpe, y se apaga despacio.
+fn brillo_chispa(avance: f32) -> f32 {
+    const PICO: f32 = 0.1;
+    let a = avance.clamp(0.0, 1.0);
+    if a < PICO {
+        a / PICO
+    } else {
+        (1.0 - a) / (1.0 - PICO)
+    }
+}
+
+/// El fondo y el carácter de una casilla de la chispa con su color y su
+/// brillo: oscura al empezar y al apagarse, su color a medio brillo y casi
+/// blanca en el pico.
+fn color_chispa(color: Color, brillo: f32) -> (Color, Color) {
+    let Color::Rgb(r, g, b) = color else {
+        return (color, Color::White);
+    };
+    let mezclar = |c: u8, hacia: f32, k: f32| (f32::from(c) + (hacia - f32::from(c)) * k) as u8;
+    let tono = |k: f32| {
+        // Hasta 0,7 sube desde lo oscuro hasta el color; de ahí, hacia el
+        // blanco.
+        if k < 0.7 {
+            let k = k / 0.7;
+            Color::Rgb(
+                mezclar(r, 0.0, 1.0 - k),
+                mezclar(g, 0.0, 1.0 - k),
+                mezclar(b, 0.0, 1.0 - k),
+            )
+        } else {
+            let k = (k - 0.7) / 0.3 * 0.8;
+            Color::Rgb(
+                mezclar(r, 255.0, k),
+                mezclar(g, 255.0, k),
+                mezclar(b, 255.0, k),
+            )
+        }
+    };
+    // El carácter va un poco más brillante que el fondo.
+    (tono(brillo), tono((brillo + 0.25).min(1.0)))
+}
+
 /// Animación de un efecto, en tres fotogramas, a velocidad normal.
 const ANIMACION_EFECTO: u64 = 900;
 
 /// Foco de cada efecto: su animación y un momento para mirarlo.
 fn foco_efecto(e: &EfectoVisible) -> u64 {
     let mirar = match e.clase {
+        // Un instante para ver dónde chocaron.
+        ClaseEfecto::Choque { .. } => 300,
         ClaseEfecto::Herida { .. } => 500,
         ClaseEfecto::Empuje { .. } | ClaseEfecto::Levanta { .. } => 200,
         // Soltar a quien vinieron a buscar merece mirarlo un poco más.
@@ -262,16 +529,25 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
 
 /// Momento del pulso tras `transcurrido` desde que llegó la vista.
 pub(crate) fn momento(v: &VistaEncuentro, transcurrido: Duration, intervalo: Duration) -> Momento {
-    let mut inicio = escalar(Duration::from_millis(anuncio(v)), intervalo);
+    let chispa = escalar(Duration::from_millis(chispa(v)), intervalo);
+    if transcurrido < chispa {
+        return Momento::Efecto {
+            desde: 0,
+            hasta: 1,
+            avance: transcurrido.as_secs_f32() / chispa.as_secs_f32().max(f32::EPSILON),
+        };
+    }
+    let mut inicio = chispa + escalar(Duration::from_millis(anuncio(v) + quieto(v)), intervalo);
     if transcurrido < inicio {
         return Momento::Encuadre;
     }
     let animacion = escalar(Duration::from_millis(ANIMACION_EFECTO), intervalo);
-    for (indice, e) in v.efectos.iter().enumerate() {
-        let fin = inicio + escalar(Duration::from_millis(foco_efecto(e)), intervalo);
+    for (rango, ms) in grupos(v) {
+        let fin = inicio + escalar(Duration::from_millis(ms), intervalo);
         if transcurrido < fin {
             return Momento::Efecto {
-                indice,
+                desde: rango.start,
+                hasta: rango.end,
                 avance: (transcurrido - inicio).as_secs_f32()
                     / animacion.as_secs_f32().max(f32::EPSILON),
             };
@@ -283,7 +559,8 @@ pub(crate) fn momento(v: &VistaEncuentro, transcurrido: Duration, intervalo: Dur
 
 /// Cada cuánto redibujar durante la animación de un efecto.
 pub(crate) fn paso_efecto(intervalo: Duration) -> Duration {
-    escalar(Duration::from_millis(ANIMACION_EFECTO / 6), intervalo)
+    // Más fino que los tres fotogramas: la chispa sube y baja de a poco.
+    escalar(Duration::from_millis(ANIMACION_EFECTO / 15), intervalo)
 }
 
 fn escalar(base: Duration, intervalo: Duration) -> Duration {
@@ -472,10 +749,17 @@ pub(crate) fn dibujar_con(
     // En el foco de un efecto se ven solo sus protagonistas; el anuncio del
     // pulso ya pasó y sus rótulos no se dibujan.
     let foco_efecto: Option<Vec<usize>> = match presentacion.momento {
-        Momento::Efecto { indice, .. } => v.efectos.get(indice).map(|e| {
-            let (sufre, causa) = e.protagonistas();
-            std::iter::once(sufre).chain(causa).collect()
-        }),
+        Momento::Efecto { desde, hasta, .. } => Some(
+            v.efectos
+                .get(desde..hasta)
+                .unwrap_or_default()
+                .iter()
+                .flat_map(|e| {
+                    let (sufre, causa) = e.protagonistas();
+                    std::iter::once(sufre).chain(causa)
+                })
+                .collect(),
+        ),
         _ => None,
     };
     let anuncio = presentacion.foco && foco_efecto.is_none();
@@ -523,7 +807,7 @@ pub(crate) fn dibujar_con(
     }
     frame.render_widget(
         Paragraph::new(format!(
-            "{} · {} · ronda {} · {} · z≤{} {}",
+            "{} · {} · {} · ronda {} · {} · z≤{} {}",
             if v.recuperacion {
                 "RECUPERAR"
             } else if v.rescate {
@@ -532,6 +816,11 @@ pub(crate) fn dibujar_con(
                 "ATAQUE"
             },
             etiqueta_escenario(v.tipo),
+            if v.franja == "anochecer" {
+                format!("al {}", v.franja)
+            } else {
+                format!("de {}", v.franja)
+            },
             v.ronda,
             if pausa { "pausa" } else { "en curso" },
             corte.min(v.altura.saturating_sub(1)),
@@ -573,6 +862,67 @@ pub(crate) fn dibujar_con(
                 let sx = izquierda + (x - ox) * 2;
                 let t = v.celdas[usize::from((z * v.alto + y) * v.ancho + x)];
                 let color = if z % 2 == 0 { Color::Cyan } else { Color::Blue };
+                // Adornos y puertas: su carácter del catálogo sobre el piso,
+                // en el orden de atrás hacia adelante, así lo de adelante los
+                // tapa (contrato 15, 4.15).
+                let adorno = match t {
+                    TerrenoEncuentro::PuertaAbierta | TerrenoEncuentro::PuertaCerrada => Some(
+                        clave_puerta(v, x, y, z, t == TerrenoEncuentro::PuertaAbierta),
+                    ),
+                    _ => v.adornos.get(&(x, y, z)).map(|c| {
+                        if *c == "fogata" && presentacion.paso % 2 == 1 {
+                            "fogataTitila".to_owned()
+                        } else {
+                            (*c).to_owned()
+                        }
+                    }),
+                };
+                // El bloqueo de un adorno alto (un obstáculo encima) no se
+                // dibuja: lo muestra el dibujo del adorno.
+                if t == TerrenoEncuentro::Obstaculo
+                    && z > 0
+                    && v.adornos.contains_key(&(x, y, z - 1))
+                {
+                    continue;
+                }
+                if let Some(clave) = adorno {
+                    // La fila de abajo cae en la fila de la casilla; cada una
+                    // hacia arriba es un nivel más y no pasa el corte.
+                    let dibujo = dibujo_adorno(&clave);
+                    let gris = apagada(x, y);
+                    for (k, filas_glifos) in dibujo.filas.iter().enumerate() {
+                        let f = fila - k as i32;
+                        // En el techo del mapa no hay corte: el dibujo sigue.
+                        if z as usize + k > usize::from(corte) && corte < v.altura.saturating_sub(1)
+                        {
+                            break;
+                        }
+                        if f < 2 || f >= i32::from(2 + alto) {
+                            continue;
+                        }
+                        for (dx, glifo) in filas_glifos.iter().enumerate() {
+                            let Some(g) = glifo else { continue };
+                            let cx = i32::from(sx) + dx as i32 - dibujo.ancla as i32;
+                            if cx < 0 {
+                                continue;
+                            }
+                            let celda = (cx as u16, f as u16);
+                            desconocidos.remove(&celda);
+                            propietarios.insert(celda, (false, None));
+                            if let Some(c) = frame.buffer_mut().cell_mut(celda) {
+                                c.set_symbol(&g.caracter).set_fg(if gris {
+                                    Color::Rgb(70, 70, 70)
+                                } else {
+                                    color_adorno(&g.color)
+                                });
+                                if let Some(fondo) = g.fondo.as_deref().filter(|_| !gris) {
+                                    c.set_bg(color_adorno(fondo));
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
                 // Bajo agua honda (tres o más) el fondo no se ve.
                 if solido(t) && crate::agua::agua_encima(v, x, y, z, corte) >= 3 {
                     continue;
@@ -777,7 +1127,7 @@ pub(crate) fn dibujar_con(
                 } else {
                     letra_de(f)
                 };
-                let color = if f.postura == PosturaFicha::Huye && f.golpes < 2 {
+                let color = if (f.postura == PosturaFicha::Huye || f.dormido) && f.golpes < 2 {
                     Color::Gray
                 } else if f.golpes > 0 {
                     Color::LightRed
@@ -815,6 +1165,24 @@ pub(crate) fn dibujar_con(
                         .set_symbol("?")
                         .set_fg(Color::LightYellow)
                         .set_style(Style::default().add_modifier(Modifier::BOLD));
+                    propietarios.insert((sx, fila as u16), (false, Some(f.id)));
+                } else if torso && f.dormido && f.golpes < 2 {
+                    // Duerme en su cama (contrato 15, 4.17).
+                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    frame.buffer_mut()[(sx, fila as u16)]
+                        .set_symbol(if (presentacion.paso / 4) % 2 == 0 {
+                            "Z"
+                        } else {
+                            "z"
+                        })
+                        .set_fg(Color::Gray);
+                    propietarios.insert((sx, fila as u16), (false, Some(f.id)));
+                } else if torso && let Some(m) = f.mira.filter(|_| f.golpes < 2) {
+                    // Hacia dónde mira quien vigila sin cono (4.17).
+                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    frame.buffer_mut()[(sx, fila as u16)]
+                        .set_symbol(flecha(m, r.ascii))
+                        .set_fg(Color::Yellow);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && f.distraido && f.golpes < 2 {
                     // Un guardia distraído: mira a otro lado o se apartó.
@@ -889,19 +1257,24 @@ pub(crate) fn dibujar_con(
     // golpe, lo que vuela y lo que queda.
     let (pasados, en_curso) = match presentacion.momento {
         Momento::Encuadre => (0, None),
-        Momento::Efecto { indice, avance } => (
-            indice,
-            Some((indice, ((avance.max(0.0) * 3.0) as u8).min(2))),
+        Momento::Efecto {
+            desde,
+            hasta,
+            avance,
+        } => (
+            desde,
+            Some((desde..hasta, ((avance.max(0.0) * 3.0) as u8).min(2))),
         ),
         Momento::Resto => (v.efectos.len(), None),
     };
     let mut manchas: Vec<((u16, u16, u16), bool)> =
         v.manchas.iter().map(|m| (m.en, m.grande)).collect();
-    let caidos = v
-        .efectos
-        .iter()
-        .enumerate()
-        .filter(|(k, _)| *k < pasados || en_curso == Some((*k, 2)));
+    let caidos = v.efectos.iter().enumerate().filter(|(k, _)| {
+        *k < pasados
+            || en_curso
+                .as_ref()
+                .is_some_and(|(r, f)| r.contains(k) && *f == 2)
+    });
     for (_, e) in caidos {
         if let ClaseEfecto::Herida {
             en,
@@ -929,10 +1302,19 @@ pub(crate) fn dibujar_con(
             }
         }
     }
+    // Cuánto va de la animación en foco, para la chispa del choque.
+    let avance = match presentacion.momento {
+        Momento::Efecto { avance, .. } => avance,
+        _ => 0.0,
+    };
     let mut carteles: Vec<((u16, u16), &str, Color)> = vec![];
-    if let Some((indice, fotograma)) = en_curso
-        && let Some(e) = v.efectos.get(indice)
+    for (indice, fotograma) in en_curso
+        .into_iter()
+        .flat_map(|(r, fotograma)| r.map(move |k| (k, fotograma)))
     {
+        let Some(e) = v.efectos.get(indice) else {
+            continue;
+        };
         // Quien lo causó, resaltado en blanco.
         if let (_, Some(causa)) = e.protagonistas()
             && let Some(f) = v.fichas.iter().find(|f| f.id == causa)
@@ -947,6 +1329,57 @@ pub(crate) fn dibujar_con(
             );
         }
         match e.clase {
+            // La chispa del choque (diseño de la carga, 4.13): el carácter y
+            // el fondo de cada casilla cambian por la paleta, cada una desde
+            // un color distinto, y al terminar la animación se apaga.
+            ClaseEfecto::Choque { ref fichas } if avance < 1.0 => {
+                let brillo = brillo_chispa(avance);
+                for (k, &(_, en)) in fichas.iter().enumerate() {
+                    let color = color_de_chispa(k, fichas.len());
+                    let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) else {
+                        continue;
+                    };
+                    // La casilla entera: el carácter y su mitad derecha.
+                    let (fondo, letra) = color_chispa(color, brillo);
+                    for x in [sx.saturating_sub(1), sx] {
+                        if let Some(c) = frame.buffer_mut().cell_mut((x, sy)) {
+                            c.set_style(
+                                Style::default()
+                                    .fg(letra)
+                                    .bg(fondo)
+                                    .add_modifier(Modifier::BOLD),
+                            );
+                        }
+                    }
+                    // Chispitas que saltan a las casillas de alrededor, cada
+                    // casilla hacia otros lados.
+                    let Some(glifo) = chispita(avance, r.ascii) else {
+                        continue;
+                    };
+                    for d in 0..3 {
+                        let (dx, dy) = RUMBOS_CHISPA[(k * 3 + d * 3) % RUMBOS_CHISPA.len()];
+                        let (Some(x), Some(y)) =
+                            (en.0.checked_add_signed(dx), en.1.checked_add_signed(dy))
+                        else {
+                            continue;
+                        };
+                        let Some(p) = en_pantalla(x, y, en.2) else {
+                            continue;
+                        };
+                        if matches!(propietarios.get(&p), Some((_, Some(_)))) {
+                            continue;
+                        }
+                        if let Some(c) = frame.buffer_mut().cell_mut(p) {
+                            c.set_symbol(glifo).set_style(
+                                Style::default()
+                                    .fg(color_chispa(color, 1.0 - avance).1)
+                                    .add_modifier(Modifier::BOLD),
+                            );
+                        }
+                    }
+                }
+            }
+            ClaseEfecto::Choque { .. } => {}
             ClaseEfecto::Herida { en, sangre, .. } => match fotograma {
                 0 => {
                     if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
@@ -1124,10 +1557,15 @@ pub(crate) fn dibujar_con(
                 IndicacionVisible::Flecha { clase, ref ruta } => {
                     let color = match clase {
                         ClaseIndicacion::Ataque => Color::LightRed,
+                        ClaseIndicacion::Contracarga => Color::LightYellow,
                         ClaseIndicacion::Rescate => Color::LightGreen,
                         ClaseIndicacion::Linea => Color::LightCyan,
                     };
-                    // Puntos por la ruta y la punta en la última casilla.
+                    // Una flecha en cada casilla de la ruta, hacia donde va.
+                    // Las casillas repetidas (esperar un pulso en el camino
+                    // de la carrera) no tienen dirección: se saltean.
+                    let mut ruta = ruta.clone();
+                    ruta.dedup();
                     for (k, par) in ruta.windows(2).enumerate() {
                         let (a, b) = (par[0], par[1]);
                         let ultima = k + 2 == ruta.len();
@@ -1144,7 +1582,7 @@ pub(crate) fn dibujar_con(
                                 punta(paso, r.ascii),
                             )
                         } else {
-                            (sx + 1, if r.ascii { "." } else { "·" })
+                            (sx + 1, punta(paso, r.ascii))
                         };
                         if let Some(c) = frame.buffer_mut().cell_mut((columna, sy)) {
                             c.set_symbol(glifo)
@@ -1251,13 +1689,19 @@ pub(crate) fn dibujar_con(
     // su frase; en el anuncio, las del encuadre. Sin fondo y en el color de
     // cada bando, para leerlo con calma sin competir con los rótulos.
     let explicacion: Option<(Vec<&FraseVisible>, Vec<usize>)> = match presentacion.momento {
-        Momento::Efecto { indice, .. } => v.efectos.get(indice).map(|e| {
-            let (sufre, causa) = e.protagonistas();
-            (
-                vec![&e.frase],
-                std::iter::once(sufre).chain(causa).collect(),
-            )
-        }),
+        Momento::Efecto { desde, hasta, .. } => {
+            let efectos = v.efectos.get(desde..hasta).unwrap_or_default();
+            Some((
+                efectos.iter().map(|e| &e.frase).collect(),
+                efectos
+                    .iter()
+                    .flat_map(|e| {
+                        let (sufre, causa) = e.protagonistas();
+                        std::iter::once(sufre).chain(causa)
+                    })
+                    .collect(),
+            ))
+        }
         _ if anuncio && !v.finalizado => v
             .encuadre
             .as_ref()
@@ -1441,12 +1885,17 @@ mod pruebas {
         assert_eq!(letra_de(&guardia), 'E');
         let sirviente = FichaEncuentro {
             presente: true,
+            gente: false,
+            dormido: false,
+            mira: None,
             ..guardia
         };
         assert_eq!(letra_de(&sirviente), 's');
     }
     fn fixture() -> VistaEncuentro {
         VistaEncuentro {
+            franja: "tarde",
+            adornos: Default::default(),
             escaleras: vec![],
             recuperacion: false,
             objeto: None,
@@ -1481,6 +1930,9 @@ mod pruebas {
                 postura: PosturaFicha::Firme,
                 distraido: false,
                 presente: false,
+                gente: false,
+                dormido: false,
+                mira: None,
                 voz: Default::default(),
             }],
             texto: "El grupo entra en combate.".into(),
@@ -1497,6 +1949,7 @@ mod pruebas {
             efectos: vec![],
             manchas: vec![],
             anunciado: false,
+            ritmo: Default::default(),
         }
     }
 
@@ -1669,11 +2122,75 @@ mod pruebas {
         p.iter().flatten().filter(|c| f(c)).count()
     }
     #[test]
+    fn la_chispa_del_choque_cambia_de_color_y_se_apaga() {
+        let mut v = herida();
+        v.efectos = vec![EfectoVisible {
+            clase: ClaseEfecto::Choque {
+                fichas: vec![(0, (4, 4, 1)), (1, (3, 4, 1))],
+            },
+            frase: frase(None, "¡Chocan!"),
+        }];
+        let en = |avance| Momento::Efecto {
+            desde: 0,
+            hasta: 1,
+            avance,
+        };
+        // Los colores de la paleta que hay de fondo, en el orden de la paleta.
+        // El fondo de la casilla de la primera ficha (4,4).
+        let fondo = |avance| {
+            let p = pantalla_con(&v, en(avance));
+            p.iter()
+                .flatten()
+                .filter_map(|c| match c.2 {
+                    Color::Rgb(r, g, b) => Some(u32::from(r) + u32::from(g) + u32::from(b)),
+                    _ => None,
+                })
+                .max()
+                .unwrap_or(0)
+        };
+        // Se enciende de a poco, llega a su pico y se apaga.
+        let (inicio, pico, final_) = (fondo(0.0), fondo(0.1), fondo(0.95));
+        assert!(inicio < pico && final_ < pico, "{inicio} {pico} {final_}");
+        assert!(pico > 600, "{pico}");
+        // Saltan chispitas a las casillas de alrededor.
+        let salto = pantalla_con(&v, en(0.2));
+        assert!(contar(&salto, &|c| c.0 == "*") >= 3);
+        // Va primero, apenas dejan de moverse, antes del anuncio.
+        assert!(matches!(
+            momento(&v, Duration::ZERO, INTERVALO_BASE),
+            Momento::Efecto {
+                desde: 0,
+                hasta: 1,
+                ..
+            }
+        ));
+        // Terminada la animación, no queda nada de la paleta.
+        let apagada = pantalla_con(&v, en(1.2));
+        assert!(
+            !apagada
+                .iter()
+                .flatten()
+                .any(|c| CHISPA.contains(&c.2) || CHISPA_CALMA.contains(&c.2))
+        );
+        // Solo 2 o 3 llamativas; las demás, calmas.
+        let llamativas = |n| {
+            (0..n)
+                .filter(|k| CHISPA.contains(&color_de_chispa(*k, n)))
+                .count()
+        };
+        assert_eq!((llamativas(2), llamativas(5), llamativas(8)), (2, 2, 3));
+    }
+
+    #[test]
     fn la_herida_destella_la_sangre_vuela_y_queda_en_el_piso() {
         let mut v = herida();
         // Una herida detiene el tablero, aunque el encuadre sea un choque.
         assert!(pausa_encuadre(&v, INTERVALO_BASE) > Duration::ZERO);
-        let en = |avance| Momento::Efecto { indice: 0, avance };
+        let en = |avance| Momento::Efecto {
+            desde: 0,
+            hasta: 1,
+            avance,
+        };
         let golpe = pantalla_con(&v, en(0.1));
         assert_eq!(contar(&golpe, &|c| c.2 == Color::Red), 1, "destello");
         // Quien hirió, resaltado en blanco.
@@ -1739,20 +2256,29 @@ mod pruebas {
         assert_eq!(momento(&v, ms(0), i), Momento::Encuadre);
         assert!(matches!(
             momento(&v, ms(anunciar + 100), i),
-            Momento::Efecto { indice: 0, .. }
+            Momento::Efecto { desde: 0, .. }
         ));
         assert!(matches!(
             momento(&v, ms(anunciar + herir + 100), i),
-            Momento::Efecto { indice: 1, .. }
+            Momento::Efecto { desde: 1, .. }
         ));
         assert_eq!(momento(&v, pausa_encuadre(&v, i), i), Momento::Resto);
+        // En el choque de una carga: un instante quieto y los golpes juntos.
+        let mut choque = v.clone();
+        choque.ritmo = RitmoPulso::Choque;
+        assert_eq!(momento(&choque, ms(anunciar + 100), i), Momento::Encuadre);
+        assert!(matches!(
+            momento(&choque, ms(anunciar + QUIETO_CHOQUE + 100), i),
+            Momento::Efecto { desde: 0, hasta, .. } if hasta == choque.efectos.len()
+        ));
+        assert!(pausa_encuadre(&choque, i) < pausa_encuadre(&v, i));
         // Si ya se anunció en la vista anterior del pulso, se va directo a
         // los efectos.
         let mut siguiente = v.clone();
         siguiente.anunciado = true;
         assert!(matches!(
             momento(&siguiente, ms(0), i),
-            Momento::Efecto { indice: 0, .. }
+            Momento::Efecto { desde: 0, .. }
         ));
         // A doble velocidad todo dura la mitad.
         assert_eq!(pausa_encuadre(&v, i / 2) * 2, pausa_encuadre(&v, i));
@@ -1775,7 +2301,8 @@ mod pruebas {
         let foco = pantalla_con(
             &v,
             Momento::Efecto {
-                indice: 0,
+                desde: 0,
+                hasta: 1,
                 avance: 0.1,
             },
         );
@@ -1786,7 +2313,8 @@ mod pruebas {
         let empuje = pantalla_con(
             &v,
             Momento::Efecto {
-                indice: 1,
+                desde: 1,
+                hasta: 2,
                 avance: 0.1,
             },
         );
@@ -1808,7 +2336,8 @@ mod pruebas {
         let texto: String = pantalla_con(
             &v,
             Momento::Efecto {
-                indice: 0,
+                desde: 0,
+                hasta: 1,
                 avance: 0.0,
             },
         )
@@ -1834,7 +2363,8 @@ mod pruebas {
         let texto: String = pantalla_con(
             &v,
             Momento::Efecto {
-                indice: 0,
+                desde: 0,
+                hasta: 1,
                 avance: 0.0,
             },
         )
@@ -2297,8 +2827,8 @@ mod pruebas {
         .unwrap();
         let mut v = fixture();
         v.decision = Some(desert_tiger_app::DecisionVisible {
-            texto: "No se pudo evacuar a: Nadine (incapacitado, sin evacuar).".into(),
-            opciones: vec!["Seguir auxiliándolos".into(), "Dejarlos atrás".into()],
+            texto: "Quedan adentro, caídos: Nadine.".into(),
+            opciones: vec!["Volver por ellos".into(), "Irse sin ellos".into()],
             por_defecto: 0,
         });
         let antes = v.clone();
@@ -2326,9 +2856,9 @@ mod pruebas {
             .map(|c| c.symbol())
             .collect::<String>();
         assert!(texto.contains("Nadine"));
-        assert!(texto.contains("1) Seguir auxiliándolos"));
-        assert!(texto.contains("2) Dejarlos atrás"));
-        assert!(texto.contains("Enter: Seguir auxiliándolos"));
+        assert!(texto.contains("1) Volver por ellos"));
+        assert!(texto.contains("2) Irse sin ellos"));
+        assert!(texto.contains("Enter: Volver por ellos"));
         assert_eq!(v, antes);
     }
     #[test]
@@ -2483,5 +3013,6 @@ fn etiqueta_escenario(tipo: TipoEscenario) -> String {
         Asentamiento::Palacio => "palacio".into(),
         Asentamiento::GranPuerto => "gran puerto".into(),
         Asentamiento::Campamento => format!("campamento en {terreno}"),
+        Asentamiento::Fuerte => format!("fuerte en {terreno}"),
     }
 }

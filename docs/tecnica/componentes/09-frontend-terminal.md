@@ -1971,3 +1971,17 @@ Interpretar el dibujo de los tiles aquí es una decisión estética del frontend
 No crea ni deduce relaciones `Conectado`, no habilita viajes, no modifica sus
 tiempos y no intenta representar los vínculos `Vende` o `Compra`. El grafo y las
 reglas de Viajar siguen siendo independientes del dibujo de caminos.
+
+## 16. Combates de prueba — implementados el 2026-12-23
+
+`--combates [filtro]` reemplaza la partida por la serie de combates de prueba
+(PLAN-2026-094; [diseño](../../diseno/combates-de-prueba.md)). El filtro es el
+argumento siguiente si no empieza con `-`; vacío, se juegan todos. No puede
+repetirse y se combina con las demás opciones. La terminal crea la sesión con
+`Partida::combates_de_prueba`; un filtro sin combates es un error de inicio.
+
+Cada combate se presenta como `VistaSesion::Encuentro`, con los controles del
+encuentro de siempre. Al final llega `VistaSesion::ResultadosCombates`, con una
+`FilaCombatePrueba` por combate; la terminal la dibuja como ventana sobre el
+mapa, con una entrada por combate. `Enter` o `Q` salen. Los registros de cada
+combate se escriben en `target/registros-combate`, como en la partida.

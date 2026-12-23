@@ -9,13 +9,50 @@ use super::recetas::gran_puerto::Puesto;
 use super::tipo::{Ambiente, Terreno};
 use std::collections::BTreeSet;
 
-/// El agua que se le impone a una ciudad.
+/// El agua que se le impone a una ciudad: el mar, el río y el amarre
+/// (plan 076). Manda sobre la del lugar.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Agua {
-    Seca,
-    Muelle,
-    Puerto,
+struct Agua {
+    mar: bool,
+    rio: bool,
+    amarre: Option<Ambiente>,
 }
+
+const SECA: Agua = Agua {
+    mar: false,
+    rio: false,
+    amarre: None,
+};
+const MUELLE: Agua = Agua {
+    mar: true,
+    rio: false,
+    amarre: Some(Ambiente::Muelle),
+};
+const PUERTO: Agua = Agua {
+    mar: true,
+    rio: false,
+    amarre: Some(Ambiente::Puerto),
+};
+const RIO: Agua = Agua {
+    mar: false,
+    rio: true,
+    amarre: None,
+};
+const RIO_MUELLE: Agua = Agua {
+    mar: false,
+    rio: true,
+    amarre: Some(Ambiente::Muelle),
+};
+const RIO_PUERTO: Agua = Agua {
+    mar: false,
+    rio: true,
+    amarre: Some(Ambiente::Puerto),
+};
+const RIO_Y_MAR: Agua = Agua {
+    mar: true,
+    rio: true,
+    amarre: Some(Ambiente::Puerto),
+};
 
 /// Un escenario del menú de desarrollo.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -26,22 +63,25 @@ pub struct EscenarioForzado {
 }
 
 impl EscenarioForzado {
-    /// El ambiente del lugar con el agua del escenario: lo que decide el
-    /// amarre es `Costero` y `Ciudad`.
+    /// El ambiente del lugar con el agua del escenario: saca y pone
+    /// `costero`, `fluvial`, `puerto` y `muelle`.
     pub(super) fn ambiente(&self, mut ambiente: BTreeSet<Ambiente>) -> BTreeSet<Ambiente> {
         if let Some(agua) = self.agua {
-            for a in [Ambiente::Costero, Ambiente::Fluvial, Ambiente::Ciudad] {
+            for a in [
+                Ambiente::Costero,
+                Ambiente::Fluvial,
+                Ambiente::Puerto,
+                Ambiente::Muelle,
+            ] {
                 ambiente.remove(&a);
             }
-            match agua {
-                Agua::Seca => {}
-                Agua::Muelle => {
-                    ambiente.insert(Ambiente::Costero);
-                }
-                Agua::Puerto => {
-                    ambiente.extend([Ambiente::Costero, Ambiente::Ciudad]);
-                }
+            if agua.mar {
+                ambiente.insert(Ambiente::Costero);
             }
+            if agua.rio {
+                ambiente.insert(Ambiente::Fluvial);
+            }
+            ambiente.extend(agua.amarre);
         }
         ambiente
     }
@@ -55,7 +95,6 @@ const fn e(nombre: &'static str, receta: Receta, agua: Option<Agua>) -> Escenari
     }
 }
 
-use Agua::{Muelle, Puerto, Seca};
 use Barrio::{Ordenado, Viejo};
 use Frente::{Agua as AlAgua, Plaza};
 
@@ -63,52 +102,87 @@ const ESCENARIOS: &[EscenarioForzado] = &[
     e(
         "Calles, barrio viejo, sin agua",
         Receta::Calles(Viejo, Plaza),
-        Some(Seca),
+        Some(SECA),
     ),
     e(
         "Calles, barrio viejo, muelle",
         Receta::Calles(Viejo, Plaza),
-        Some(Muelle),
+        Some(MUELLE),
     ),
     e(
         "Calles, barrio viejo, muelle, blanco al agua",
         Receta::Calles(Viejo, AlAgua),
-        Some(Muelle),
+        Some(MUELLE),
     ),
     e(
         "Calles, barrio viejo, puerto",
         Receta::Calles(Viejo, Plaza),
-        Some(Puerto),
+        Some(PUERTO),
+    ),
+    e(
+        "Calles, barrio viejo, río",
+        Receta::Calles(Viejo, Plaza),
+        Some(RIO),
+    ),
+    e(
+        "Calles, barrio viejo, río con muelle",
+        Receta::Calles(Viejo, Plaza),
+        Some(RIO_MUELLE),
+    ),
+    e(
+        "Calles, barrio viejo, río con puerto, blanco al agua",
+        Receta::Calles(Viejo, AlAgua),
+        Some(RIO_PUERTO),
+    ),
+    e(
+        "Calles, barrio viejo, río y mar, puerto",
+        Receta::Calles(Viejo, Plaza),
+        Some(RIO_Y_MAR),
     ),
     e(
         "Calles, barrio ordenado, sin agua",
         Receta::Calles(Ordenado, Plaza),
-        Some(Seca),
+        Some(SECA),
     ),
     e(
         "Calles, barrio ordenado, puerto",
         Receta::Calles(Ordenado, Plaza),
-        Some(Puerto),
+        Some(PUERTO),
     ),
     e(
         "Calles, barrio ordenado, puerto, blanco al agua",
         Receta::Calles(Ordenado, AlAgua),
-        Some(Puerto),
+        Some(PUERTO),
+    ),
+    e(
+        "Calles, barrio ordenado, río",
+        Receta::Calles(Ordenado, Plaza),
+        Some(RIO),
+    ),
+    e(
+        "Calles, barrio ordenado, río con muelle, blanco al agua",
+        Receta::Calles(Ordenado, AlAgua),
+        Some(RIO_MUELLE),
+    ),
+    e(
+        "Calles, barrio ordenado, río y mar, puerto",
+        Receta::Calles(Ordenado, Plaza),
+        Some(RIO_Y_MAR),
     ),
     e(
         "Palacio, barrio viejo, sin agua",
         Receta::Palacio(Viejo),
-        Some(Seca),
+        Some(SECA),
     ),
     e(
         "Palacio, barrio viejo, muelle",
         Receta::Palacio(Viejo),
-        Some(Muelle),
+        Some(MUELLE),
     ),
     e(
         "Palacio, barrio ordenado, puerto",
         Receta::Palacio(Ordenado),
-        Some(Puerto),
+        Some(PUERTO),
     ),
     e(
         "Gran puerto, blanco en su barco",
@@ -145,6 +219,13 @@ const ESCENARIOS: &[EscenarioForzado] = &[
         Receta::Campamento(Terreno::Bosque, Defensa::Elevada),
         None,
     ),
+    e(
+        "Fuerte en descampado",
+        Receta::Fuerte(Terreno::Descampado),
+        None,
+    ),
+    e("Fuerte en ladera", Receta::Fuerte(Terreno::Ladera), None),
+    e("Fuerte en ribera", Receta::Fuerte(Terreno::Ribera), None),
     e("Ladera", Receta::Ladera, None),
     e("Bosque", Receta::Bosque, None),
     e("Costa", Receta::Costa, None),

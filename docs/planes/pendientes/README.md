@@ -6,9 +6,18 @@ referencias precisas a la documentación técnica que define el trabajo.
 
 ## Generación de escenarios por tipo
 
-Las etapas 1 a 9 de la [hoja de ruta](../generacion-de-escenarios.md) están
-completadas, la última con el gran puerto (PLAN-2026-071). Sigue el [PLAN-2026-072](./2026-12-13-72-fuerte.md) (fuerte); después,
-los muebles y la ciudad con relieve (PLAN-2026-073 y 075, a crear).
+Las etapas 1 a 11 de la [hoja de ruta](../generacion-de-escenarios.md) están
+completadas, la última con los adornos (PLAN-2026-073). La [ciudad con
+relieve](../completados/2026-12-14-75-ciudad-con-relieve.md) (PLAN-2026-075)
+también está terminada. La [gente en la calle y vigilar con
+razón](../completados/2026-12-14-77-gente-en-la-calle-y-vigilar-con-razon.md)
+(PLAN-2026-077, que absorbió al 078) está terminada. La [hora del
+día](../completados/2026-12-15-80-hora-del-dia.md) (PLAN-2026-080) también. Siguen, en el orden que
+eligió el usuario: los [criminales por
+lugar](../completados/2026-12-15-79-criminales-por-lugar.md) (PLAN-2026-079),
+ya terminado, y el [río en la
+ciudad](../completados/2026-12-15-76-rio-en-la-ciudad.md) (PLAN-2026-076),
+también terminado.
 
 ## Combate con comportamientos, mapa de peligro y temple
 
@@ -182,3 +191,8 @@ a PLAN-2026-025 a PLAN-2026-031.
 [PLAN-2026-051](./2026-11-20-51-objetos-y-tesoro.md) implementa objetos con
 ubicación compartida y recuperación de la Copa de las Dos Mareas. Pendiente
 revisión de jugabilidad.
+
+## Combate en capas
+
+El refactor del combate (etapas 0 a 6 y los planes 091, 092 y 093) está en
+[completados](../completados/README.md#combate-en-capas).

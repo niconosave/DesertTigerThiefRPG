@@ -1,29 +1,6 @@
-//! Consultas de navegación limitadas al conocimiento disponible.
+//! Lo que el grupo descubre y recuerda, y quién observa a quién.
 use super::*;
 
-#[derive(Clone, Debug)]
-pub struct ContextoNavegacion {
-    pub revision_geometria: u64,
-    pub revision_conocimiento: u64,
-    terreno: BTreeMap<Posicion, Celda>,
-    elementos: BTreeMap<IdElementoLocal, ElementoLocal>,
-    conexiones: Vec<ConexionLocal>,
-    participantes: Vec<IdFicha>,
-}
-impl ContextoNavegacion {
-    pub fn voxel(&self, p: Posicion) -> Option<Celda> {
-        self.terreno.get(&p).copied()
-    }
-    pub fn elemento(&self, id: IdElementoLocal) -> Option<&ElementoLocal> {
-        self.elementos.get(&id)
-    }
-    pub fn conexiones(&self) -> &[ConexionLocal] {
-        &self.conexiones
-    }
-    pub fn participantes(&self) -> &[IdFicha] {
-        &self.participantes
-    }
-}
 impl Encuentro {
     /// El grupo descubre las salas que tiene a la vista: mira alrededor
     /// hasta donde ve un guardia y a través de las aberturas, sin que los
@@ -82,6 +59,10 @@ impl Encuentro {
         if !self.enterado(observador.id) {
             return false;
         }
+        // Lo que está pegado se ve, aunque sea otro espacio.
+        if self.contacto(observador.posicion, blanco.posicion) {
+            return true;
+        }
         let Some(destino) = self.espacio_en(blanco.posicion) else {
             return false;
         };
@@ -97,57 +78,5 @@ impl Encuentro {
                             && (c.desde == destino || c.hasta == destino)
                     })
             })
-    }
-
-    pub fn contexto_navegacion(
-        &self,
-        participante: IdFicha,
-    ) -> Result<ContextoNavegacion, ErrorGeometria> {
-        let ficha = self
-            .ficha(participante)
-            .ok_or(ErrorGeometria::ReferenciaInvalida)?;
-        let propio = ficha.aliado;
-        let terreno = if propio {
-            self.memoria_terreno.clone()
-        } else {
-            self.voxeles().collect()
-        };
-        let elementos = if propio {
-            self.memoria_elementos.clone()
-        } else {
-            self.elementos.iter().cloned().map(|e| (e.id, e)).collect()
-        };
-        let conexiones = self
-            .contexto
-            .conexiones
-            .iter()
-            .filter(|c| {
-                !propio
-                    || self.espacios_descubiertos.contains(&c.desde)
-                    || self.espacios_descubiertos.contains(&c.hasta)
-            })
-            .cloned()
-            .collect();
-        let participantes = self
-            .fichas
-            .iter()
-            .filter(|f| {
-                !f.salio
-                    && if propio {
-                        f.aliado == ficha.aliado || self.ficha_observable(f)
-                    } else {
-                        self.participante_observable_por(ficha, f)
-                    }
-            })
-            .map(|f| f.id)
-            .collect();
-        Ok(ContextoNavegacion {
-            revision_geometria: self.contexto.revision_geometria,
-            revision_conocimiento: self.contexto.revision_conocimiento,
-            terreno,
-            elementos,
-            conexiones,
-            participantes,
-        })
     }
 }

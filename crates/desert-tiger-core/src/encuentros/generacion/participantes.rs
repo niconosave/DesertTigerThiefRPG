@@ -4,7 +4,10 @@
 //! ordenada de reglas de presencia; la primera que decide, gana.
 use super::super::*;
 use super::analisis::Custodia;
-use super::mision::{self, Mision, SituacionMision, relaciones};
+use super::horario;
+use super::mision::{self, Franja, Mision, SituacionMision, relaciones};
+use super::recetas::{Receta, barrio::Barrio};
+use super::tipo::Ambiente;
 use super::vocabulario::{SABE_PELEAR, TAMANOS_DE_TESORO, TESORO};
 use crate::{IdLugar, TipoRelacion};
 
@@ -150,11 +153,132 @@ fn es_sirviente(c: &ContextoPresencia, actor: IdActor) -> Option<Presencia> {
     }))
 }
 
+/// Gente de la calle por barrio, mercado y agua (contrato 15, 4.16).
+const GENTE_VIEJO: (usize, usize) = (4, 6);
+const GENTE_NUEVO: (usize, usize) = (3, 5);
+const GENTE_MERCADO: (usize, usize) = (2, 3);
+const GENTE_AGUA: (usize, usize) = (1, 2);
+/// Parejas de la guardia de la ciudad por barrio.
+const PAREJAS_VIEJO: (usize, usize) = (0, 1);
+const PAREJAS_NUEVO: (usize, usize) = (1, 2);
+
+fn entre(azar: &mut dyn FuenteAzar, (a, b): (usize, usize)) -> Result<usize, ErrorEncuentro> {
+    Ok(a + sortear(azar, b - a + 1)?)
+}
+
+/// Trabajadores del gran puerto y soldados fuera de guardia en el fuerte
+/// (contrato 15, 4.16.3).
+const TRABAJADORES: (usize, usize) = (3, 5);
+const SOLDADOS: (usize, usize) = (3, 5);
+
+/// La gente de la calle y la guardia de la ciudad, si la receta tiene
+/// barrio (contrato 15, 4.16). La guardia, solo si alguien gobierna. En el
+/// gran puerto, sus trabajadores; en el fuerte, sus soldados.
+fn de_la_ciudad(
+    mundo: &Mundo,
+    situacion: &SituacionMision,
+    receta: Receta,
+    ambiente: &BTreeSet<Ambiente>,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Vec<Participante>, ErrorEncuentro> {
+    let mut todos = vec![];
+    let mut numeros: BTreeMap<ClaseGenerico, u8> = BTreeMap::new();
+    let mut sumar = |clase: ClaseGenerico, papel: Papel, todos: &mut Vec<Participante>| {
+        let n = numeros.entry(clase).or_insert(0);
+        *n += 1;
+        todos.push(Participante {
+            identidad: Identidad::Generico { clase, numero: *n },
+            papel,
+            jefe: false,
+            escolta: false,
+        });
+    };
+    let propios = match receta {
+        Receta::GranPuerto(_) => Some((
+            TRABAJADORES,
+            ClaseGenerico::Gente {
+                sitio: Sitio::GranPuerto,
+                quieto: false,
+            },
+            Papel::Presente,
+        )),
+        Receta::Fuerte(_) => Some((SOLDADOS, ClaseGenerico::Soldado, Papel::Defensor)),
+        _ => None,
+    };
+    // Según la hora, no todos están (contrato 15, 4.17): se sortea igual,
+    // para no mover el azar, y se suman los que están.
+    let franja = Franja::de_hora(situacion.hora);
+    if let Some((cuantos, clase, papel)) = propios {
+        let n = entre(azar, cuantos)?;
+        let estan = match horario::Quienes::de(Identidad::Generico { clase, numero: 0 }) {
+            Some(q) => horario::cuantos_estan(q, franja, n),
+            None => n,
+        };
+        for _ in 0..estan {
+            sumar(clase, papel, &mut todos);
+        }
+    }
+    let Some(barrio) = receta.barrio() else {
+        return Ok(todos);
+    };
+    let (mercado, agua) = receta.mercado_y_agua(ambiente);
+    let (sitio_barrio, gente, parejas) = match barrio {
+        Barrio::Viejo => (Sitio::BarrioViejo, GENTE_VIEJO, PAREJAS_VIEJO),
+        Barrio::Ordenado => (Sitio::BarrioNuevo, GENTE_NUEVO, PAREJAS_NUEVO),
+    };
+    // (sitio, cuántos, quietos: veces de cada)
+    let mut grupos = vec![(sitio_barrio, entre(azar, gente)?, (1, 4))];
+    if mercado {
+        grupos.push((Sitio::Mercado, entre(azar, GENTE_MERCADO)?, (1, 2)));
+    }
+    if agua {
+        grupos.push((Sitio::Agua, entre(azar, GENTE_AGUA)?, (1, 2)));
+    }
+    if !mision::gobernantes(mundo, situacion.lugar).is_empty() {
+        let sorteadas = entre(azar, parejas)?;
+        let n = if horario::guardia_minima(franja) {
+            parejas.0
+        } else {
+            sorteadas
+        };
+        for _ in 0..2 * n {
+            sumar(ClaseGenerico::GuardiaCiudad, Papel::Defensor, &mut todos);
+        }
+    }
+    for (sitio, cuantos, (veces, de)) in grupos {
+        let estan = horario::cuantos_estan(horario::Quienes::Gente(sitio), franja, cuantos);
+        for k in 0..cuantos {
+            let quieto = sortear(azar, de)? < veces;
+            if k >= estan {
+                continue;
+            }
+            sumar(
+                ClaseGenerico::Gente { sitio, quieto },
+                Papel::Presente,
+                &mut todos,
+            );
+        }
+    }
+    Ok(todos)
+}
+
 /// Los que están en el encuentro además del grupo. En un rescate el cautivo
 /// no es candidato: es una ficha del grupo, cautiva.
+#[cfg(test)]
 pub(crate) fn deducir_participantes(
     mundo: &Mundo,
     situacion: &SituacionMision,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Vec<Participante>, ErrorEncuentro> {
+    deducir_participantes_en(mundo, situacion, None, azar)
+}
+
+/// Como `deducir_participantes`, y con la receta y la ambientación suma a
+/// la gente de la calle y a la guardia de la ciudad (contrato 15, 4.16).
+pub(crate) fn deducir_participantes_en(
+    mundo: &Mundo,
+    situacion: &SituacionMision,
+    ciudad: Option<(Receta, &BTreeSet<Ambiente>)>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Vec<Participante>, ErrorEncuentro> {
     let contexto = ContextoPresencia {
@@ -207,9 +331,16 @@ pub(crate) fn deducir_participantes(
     {
         presentes.extend(genericos(fortuna(mundo, r)).map(|p| (p, true)));
     }
-    // Hasta 32 fichas con el grupo y el cautivo: se descartan primero los
-    // sirvientes genéricos, después los guardias genéricos, después los
-    // posibles y por último los de mayor id.
+    if let Some((receta, ambiente)) = ciudad {
+        presentes.extend(
+            de_la_ciudad(mundo, situacion, receta, ambiente, azar)?
+                .into_iter()
+                .map(|p| (p, true)),
+        );
+    }
+    // Hasta 32 fichas con el grupo y el cautivo: se descartan primero la
+    // gente, después la guardia de la ciudad, los sirvientes genéricos, los
+    // guardias genéricos, los posibles y por último los de mayor id.
     let lugar =
         MAXIMO_FICHAS.saturating_sub(situacion.grupo.len() + usize::from(cautivo.is_some()));
     while presentes.len() > lugar {
@@ -258,6 +389,18 @@ pub(super) fn custodia(mundo: &Mundo, lugar: IdLugar, jefe: Option<IdActor>) -> 
 /// El que tiene el número mayor se descarta antes.
 fn orden_de_descarte(identidad: Identidad) -> u8 {
     match identidad {
+        Identidad::Generico {
+            clase: ClaseGenerico::Gente { .. },
+            ..
+        } => 5,
+        Identidad::Generico {
+            clase: ClaseGenerico::GuardiaCiudad,
+            ..
+        } => 4,
+        Identidad::Generico {
+            clase: ClaseGenerico::Soldado,
+            ..
+        } => 3,
         Identidad::Generico {
             clase: ClaseGenerico::Sirviente,
             ..

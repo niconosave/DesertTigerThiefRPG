@@ -22,6 +22,7 @@
 //! (`~` barranco, `=` paso, `#` fogata en el centro, tiendas y muros.) Al
 //! final se orienta al azar.
 use super::super::super::*;
+use super::super::Uso;
 use super::super::plano::{Plano, Punto, Zona};
 use super::super::tipo::{Ambiente, Terreno};
 use super::calles::{entre, salida};
@@ -124,8 +125,14 @@ pub(crate) fn construir(
     ambiente: &BTreeSet<Ambiente>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<Plano, ErrorEncuentro> {
-    let ancho = entre(azar, ANCHO)?;
-    let alto = entre(azar, ALTO)?;
+    // Un río que el terreno no trae agranda el tablero.
+    let (dx, dy) = if terreno == Terreno::Bosque {
+        ribera::crecimiento(ambiente, true)
+    } else {
+        (0, 0)
+    };
+    let ancho = entre(azar, ANCHO)? + dx;
+    let alto = entre(azar, ALTO)? + dy;
     let (rw, rh) = (entre(azar, ANCHO_RECINTO)?, entre(azar, ALTO_RECINTO)?);
     let (x0, y0) = ((ancho - rw) / 2, (alto - rh) / 2);
     let zona = Zona::nueva(x0, y0, x0 + rw - 1, y0 + rh - 1);
@@ -211,7 +218,7 @@ pub(crate) fn construir(
     p.nivelar(losa)?;
     let en = |(x, y): (u16, u16)| Posicion { x, y, z: losa + 1 };
     let fogata = (recinto.x(cx), cy);
-    p.rellenar(Zona::casilla(fogata.0, fogata.1), Celda::Muro);
+    p.adorno(en(fogata), Adorno::Fogata);
     cercar(
         &mut p,
         tienda_jefe,
@@ -249,6 +256,8 @@ pub(crate) fn construir(
     p.espacio_entrada = id_ladera;
     p.espacio_blanco = id_recinto;
     p.asentamiento = BTreeSet::from([tienda, id_corral, id_recinto]);
+    p.uso(id_recinto, Uso::Campamento);
+    p.uso(tienda, Uso::Aposentos);
     p.orientar(azar)?;
     Ok(p)
 }
@@ -481,7 +490,7 @@ fn puente(
 }
 
 /// El nombre del terreno de afuera.
-fn nombre(terreno: Terreno) -> &'static str {
+pub(super) fn nombre(terreno: Terreno) -> &'static str {
     match terreno {
         Terreno::Ladera => "ladera",
         Terreno::Bosque => "bosque",

@@ -67,6 +67,26 @@ pub(crate) fn trazar(
 /// `AguasSomeras` y sin campamento cruza de norte a sur por el medio, y el
 /// vado, de agua baja, es el único paso; si no, corre a lo largo del borde
 /// norte. Corre hacia un lado, al azar.
+/// Lo que crece un tablero cuyo terreno no trae agua cuando `Fluvial` le
+/// suma el río (contrato 15, plan 075, «Agua agregada»): el ancho máximo
+/// del río más 2, en el sentido en que lo cruza. `cruza` es el río de
+/// norte a sur (sin zona que evitar y con `AguasSomeras`).
+pub(super) fn crecimiento(ambiente: &BTreeSet<Ambiente>, evita: bool) -> (u16, u16) {
+    if !ambiente.contains(&Ambiente::Fluvial) {
+        return (0, 0);
+    }
+    let w = if ambiente.contains(&Ambiente::Caudaloso) {
+        RIO_CAUDALOSO.1
+    } else {
+        RIO.1
+    } + 2;
+    if ambiente.contains(&Ambiente::AguasSomeras) && !evita {
+        (w, 0)
+    } else {
+        (0, w)
+    }
+}
+
 pub(super) fn rio(
     fondo: &mut Fondo,
     ambiente: &BTreeSet<Ambiente>,

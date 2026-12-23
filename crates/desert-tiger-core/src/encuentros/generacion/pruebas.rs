@@ -188,6 +188,7 @@ fn situacion(mision: Mision) -> SituacionMision {
         lugar: lugar(0),
         grupo: vec![actor(0), actor(1)],
         mision,
+        hora: crate::encuentros::HORA_DE_LLEGADA,
     }
 }
 fn a(i: usize) -> ExtremoRelacion {
@@ -587,7 +588,7 @@ fn los_guardias_genericos_pelean_y_los_sirvientes_no() {
         let (sirvientes, guardias): (Vec<_>, Vec<_>) = e
             .fichas
             .iter()
-            .filter(|f| f.actor().is_none())
+            .filter(|f| f.actor().is_none() && !f.de_la_calle())
             .partition(|f| f.presente);
         // Dos guardias que pelean y dos sirvientes que no.
         assert_eq!(
@@ -622,7 +623,7 @@ fn palacio() -> Ficticio {
 fn espacios_de_los_defensores(e: &Encuentro) -> Vec<(Identidad, String)> {
     e.fichas
         .iter()
-        .filter(|f| !f.aliado && !f.cautivo)
+        .filter(|f| !f.aliado && !f.cautivo && !f.de_la_calle())
         .map(|f| {
             let espacio = e.espacio_en(f.posicion).unwrap();
             (
@@ -963,7 +964,11 @@ fn un_puesto_por_acceso_del_blanco() {
                             .unwrap_or_else(|e| {
                                 panic!("{rasgos:?} {gobierna} {semilla} {n} {mision:?}: {e:?}")
                             });
-                        let guardias = e.fichas.iter().filter(|f| !f.aliado).count();
+                        let guardias = e
+                            .fichas
+                            .iter()
+                            .filter(|f| !f.aliado && !f.de_la_calle())
+                            .count();
                         assert_eq!(guardias, n + 1, "el jefe y sus guardias");
                         // El blanco es el espacio del jefe, el actor 2.
                         let jefe = e
@@ -1056,11 +1061,18 @@ fn dibujar_recetas() {
             BTreeSet::from([Ambiente::Costero, Ambiente::Ciudad]),
         ),
     ];
-    let casos = casos.into_iter().chain([(
-        "gran puerto",
-        recetas::Receta::GranPuerto(super::recetas::gran_puerto::Puesto::Barco),
-        BTreeSet::new(),
-    )]);
+    let casos = casos.into_iter().chain([
+        (
+            "gran puerto",
+            recetas::Receta::GranPuerto(super::recetas::gran_puerto::Puesto::Barco),
+            BTreeSet::new(),
+        ),
+        (
+            "fuerte en descampado",
+            recetas::Receta::Fuerte(Terreno::Descampado),
+            BTreeSet::new(),
+        ),
+    ]);
     for (nombre, receta, ambiente) in casos {
         let p = receta.construir(&ambiente, &mut Lcg(3)).unwrap();
         println!("{nombre}\n{}", vista(&p));
@@ -1102,7 +1114,11 @@ fn borde(p: &plano::Plano) -> u8 {
 
 #[test]
 fn las_calles_se_generan_con_cualquier_semilla() {
-    for ambiente in ambientes() {
+    let con_rio = [
+        BTreeSet::from([Ambiente::Costero, Ambiente::Fluvial, Ambiente::Puerto]),
+        BTreeSet::from([Ambiente::Fluvial, Ambiente::Muelle]),
+    ];
+    for ambiente in ambientes().into_iter().chain(con_rio) {
         let mut bordes = BTreeSet::new();
         for semilla in 0..48 {
             let barrio = [Barrio::Viejo, Barrio::Ordenado][semilla as usize % 2];
@@ -1115,6 +1131,32 @@ fn las_calles_se_generan_con_cualquier_semilla() {
                 .unwrap();
             assert_eq!(p.celdas, otra.celdas, "la misma semilla, el mismo plano");
             bordes.insert(borde(&p));
+            // El río cruza de borde a borde, o llega al mar (plan 076).
+            if ambiente.contains(&Ambiente::Fluvial) {
+                let hay = |x: u16, y: u16, agua: fn(Agua) -> bool| {
+                    (0..p.altura).any(|z| {
+                        matches!(p.celda(Posicion { x, y, z }), Some(Celda::Agua(a)) if agua(a))
+                    })
+                };
+                let rio = |x, y| hay(x, y, |a| matches!(a, Agua::Rio(_)));
+                let (w, h) = (p.ancho, p.alto);
+                let norte = (0..w).any(|x| rio(x, 0));
+                let sur = (0..w).any(|x| rio(x, h - 1));
+                let oeste = (0..h).any(|y| rio(0, y));
+                let este = (0..h).any(|y| rio(w - 1, y));
+                let al_mar = (1..w - 1).any(|x| {
+                    (1..h - 1).any(|y| {
+                        rio(x, y)
+                            // Con las diagonales: los pilotes de la pasarela
+                            // tapan casillas sueltas de la boca.
+                            && (x - 1..=x + 1)
+                                .any(|a| (y - 1..=y + 1).any(|b| hay(a, b, |a| a == Agua::Mar)))
+                    })
+                });
+                let cruza = (norte && sur) || (oeste && este);
+                let llega = (norte || sur || oeste || este) && al_mar;
+                assert!(cruza || llega, "{ambiente:?} {semilla}: el río no cruza");
+            }
             let honor = p.puntos[&plano::Punto::Honor];
             let (entrada, adentro, afuera) = (p.entrada, p.espacio_blanco, p.espacio_entrada);
             // Más de un camino a la plaza: dos accesos o uno ancho.
@@ -1132,9 +1174,15 @@ fn las_calles_se_generan_con_cualquier_semilla() {
             };
             let e = Encuentro::desde_plano_de_prueba(p);
             assert_eq!(e.validar_geometria(), Ok(()), "{ambiente:?} {semilla}");
+            let alcanzadas = alcanzables(&e, entrada, &BTreeSet::new());
             assert!(
-                alcanzables(&e, entrada, &BTreeSet::new()).contains(&honor),
+                alcanzadas.contains(&honor),
                 "{ambiente:?} {semilla}: la plaza no se alcanza"
+            );
+            // En el barrio viejo se sube: a una terraza o a una meseta.
+            assert!(
+                barrio == Barrio::Ordenado || alcanzadas.iter().any(|q| q.z >= entrada.z + 3),
+                "{ambiente:?} {semilla}: nada en alto se alcanza"
             );
             assert!(
                 accesos >= 2,
@@ -1177,7 +1225,11 @@ fn el_palacio_tiene_tres_entradas_y_tres_niveles() {
                 .conexiones
                 .iter()
                 .filter(|c| !c.salida && calle(c.desde) != calle(c.hasta))
-                .filter(|c| nombre(c.hasta) != "casa")
+                .filter(|c| {
+                    [c.desde, c.hasta]
+                        .iter()
+                        .any(|e| p.asentamiento.contains(e) || nombre(*e) == "alcantarilla")
+                })
                 .map(|c| c.recorrido.clone())
                 .collect();
             assert_eq!(
@@ -1189,7 +1241,10 @@ fn el_palacio_tiene_tres_entradas_y_tres_niveles() {
                 .contexto
                 .conexiones
                 .iter()
-                .filter(|c| nombre(c.desde) == "primer piso" || nombre(c.hasta) == "primer piso")
+                .filter(|c| {
+                    nombre(c.desde) == "aposentos del señor"
+                        || nombre(c.hasta) == "aposentos del señor"
+                })
                 .map(|c| c.recorrido.clone())
                 .collect();
             let patio = p
@@ -1578,11 +1633,11 @@ fn barrido(m: &Mundo) {
                 let mut azar = Lcg(s ^ 0x9e37);
                 let mut niveles = BTreeSet::new();
                 while e.pulso < 600 && e.desenlace.is_none() && !e.bloqueado {
-                    if !e.decision_evacuacion.is_empty() {
+                    if !e.direccion.decision_evacuacion.is_empty() {
                         e.responder_evacuacion(true).unwrap();
                         continue;
                     }
-                    if let Some(o) = e.oportunidad.clone() {
+                    if let Some(o) = e.direccion.oportunidad.clone() {
                         if o.situacion == Situacion::SinAvance {
                             break;
                         }
@@ -1599,7 +1654,10 @@ fn barrido(m: &Mundo) {
                         niveles.insert(g.posicion.z);
                     }
                 }
-                let fin = match (&e.desenlace, e.bloqueado || e.oportunidad.is_some()) {
+                let fin = match (
+                    &e.desenlace,
+                    e.bloqueado || e.direccion.oportunidad.is_some(),
+                ) {
                     (Some(d), _) => format!("{d:?}"),
                     (None, true) => "BLOQUEO".to_owned(),
                     (None, false) => "NO TERMINA".to_owned(),
@@ -1638,8 +1696,12 @@ fn barrido(m: &Mundo) {
 fn un_sirviente_que_ve_al_grupo_da_la_alarma_no_pelea_y_huye() {
     use super::super::combate::pruebas::{Semilla, jugar};
     let m = palacio().bien(2, &["tesoro"]).mundo();
-    let mut e =
-        Encuentro::generar(&m, &situacion(Mision::Matar(actor(2))), 0, &mut Fija(0)).unwrap();
+    // Al anochecer, con toda la gente en la calle (contrato 15, 4.17).
+    let s = SituacionMision {
+        hora: 19,
+        ..situacion(Mision::Matar(actor(2)))
+    };
+    let mut e = Encuentro::generar(&m, &s, 0, &mut Fija(0)).unwrap();
     let sirviente = e.fichas.iter().find(|f| f.presente).unwrap().id;
     assert!(
         e.vigia(sirviente).is_some(),
@@ -1688,7 +1750,9 @@ fn un_sirviente_que_ve_al_grupo_da_la_alarma_no_pelea_y_huye() {
     });
     assert!(!golpes_al_sirviente);
     let s = e.ficha(sirviente).unwrap();
-    assert!(s.salio && s.golpes == 0, "{:?}", s.posicion);
+    // Si el combate termina antes (el grupo cae), basta con que se aleje.
+    let alejado = distancia(s.posicion, visible) > distancia(desde, visible);
+    assert!((s.salio || alejado) && s.golpes == 0, "{:?}", s.posicion);
 }
 
 #[test]
@@ -1762,6 +1826,58 @@ fn el_gran_puerto_se_genera_y_tiene_mas_de_una_entrada() {
 }
 
 #[test]
+fn el_fuerte_se_genera_y_tiene_poterna() {
+    let ambientes = [BTreeSet::new(), BTreeSet::from([Ambiente::Fortificado])];
+    for semilla in 0..12 {
+        for terreno in [
+            Terreno::Descampado,
+            Terreno::Ladera,
+            Terreno::Bosque,
+            Terreno::Costa,
+            Terreno::Ribera,
+            Terreno::Pantano,
+        ] {
+            let ambiente = &ambientes[semilla as usize % 2];
+            let p = recetas::Receta::Fuerte(terreno)
+                .construir(ambiente, &mut Lcg(semilla))
+                .unwrap_or_else(|e| panic!("{terreno:?} {semilla}: {e:?}"));
+            let honor = p.puntos[&plano::Punto::Honor];
+            let tesoro = p.puntos[&plano::Punto::Tesoro];
+            let cautiverio = p.puntos[&plano::Punto::Cautiverio];
+            let entrada = p.entrada;
+            let e = Encuentro::desde_plano_de_prueba(p);
+            assert_eq!(e.validar_geometria(), Ok(()), "{terreno:?} {semilla}");
+            let todo = alcanzables(&e, entrada, &BTreeSet::new());
+            for (que, punto) in [
+                ("blanco", honor),
+                ("tesoro", tesoro),
+                ("calabozo", cautiverio),
+            ] {
+                assert!(
+                    todo.contains(&punto),
+                    "{terreno:?} {semilla}: no se llega al {que}"
+                );
+            }
+            // Sin el pasillo de la puerta, se entra por la poterna.
+            let pasillo: BTreeSet<Posicion> = (0..e.altura)
+                .flat_map(|z| {
+                    (0..e.alto).flat_map(move |y| (0..e.ancho).map(move |x| Posicion { x, y, z }))
+                })
+                .filter(|q| {
+                    e.espacio_en(*q).is_some_and(|i| {
+                        e.contexto.espacios[usize::from(i.0)].nombre == "pasillo de la puerta"
+                    })
+                })
+                .collect();
+            assert!(
+                alcanzables(&e, entrada, &pasillo).contains(&honor),
+                "{terreno:?} {semilla}: solo se entra por la puerta"
+            );
+        }
+    }
+}
+
+#[test]
 fn se_pelea_en_el_gran_puerto_si_el_blanco_trabaja_en_el_puerto() {
     let tipo = |lugar: &[&'static str], oficio: Option<&'static str>| {
         let mut f = Ficticio::nuevo(lugar, 3);
@@ -1778,4 +1894,326 @@ fn se_pelea_en_el_gran_puerto_si_el_blanco_trabaja_en_el_puerto() {
         tipo(&["civilizado"], Some("estibador")),
         Asentamiento::Ninguno
     );
+}
+
+/// Las calles de un lugar que gobierna el actor 3: el blanco es el 2.
+fn calles_gobernadas(gobernante: bool) -> Mundo {
+    let f = Ficticio::nuevo(&["civilizado"], 4);
+    if gobernante {
+        f.con(
+            TipoRelacion::Gobierna,
+            a(3),
+            ExtremoRelacion::Lugar(lugar(0)),
+        )
+        .mundo()
+    } else {
+        f.mundo()
+    }
+}
+
+fn cuenta_de_la_calle(e: &Encuentro) -> (usize, usize) {
+    let gente = e
+        .fichas
+        .iter()
+        .filter(|f| f.lugar_de_gente().is_some())
+        .count();
+    let guardia = e.fichas.iter().filter(|f| f.de_la_ciudad()).count();
+    (gente, guardia)
+}
+
+#[test]
+fn la_gente_sale_en_las_calles_y_la_guardia_solo_con_gobernante() {
+    // Al anochecer está toda la gente (contrato 15, 4.17).
+    let s = SituacionMision {
+        hora: 19,
+        ..situacion(Mision::Matar(actor(2)))
+    };
+    let mut con_guardia = false;
+    for semilla in 0..6 {
+        let e = Encuentro::generar(&calles_gobernadas(true), &s, 0, &mut Lcg(semilla)).unwrap();
+        let (gente, guardia) = cuenta_de_la_calle(&e);
+        assert!((4..=6).contains(&gente), "barrio viejo: {gente}");
+        assert!(guardia == 0 || guardia == 2, "de a dos: {guardia}");
+        con_guardia |= guardia == 2;
+        let e = Encuentro::generar(&calles_gobernadas(false), &s, 0, &mut Lcg(semilla)).unwrap();
+        assert_eq!(cuenta_de_la_calle(&e).1, 0, "sin gobernante no hay guardia");
+    }
+    assert!(con_guardia);
+}
+
+#[test]
+fn la_gente_no_alarma_al_ver_y_si_al_ver_un_golpe_y_la_guardia_acude() {
+    let s = situacion(Mision::Matar(actor(2)));
+    let m = calles_gobernadas(true);
+    let mut e = (0..20)
+        .map(|semilla| Encuentro::generar(&m, &s, 0, &mut Lcg(semilla)).unwrap())
+        .find(|e| cuenta_de_la_calle(e).1 > 0)
+        .expect("alguna semilla con guardia de la ciudad");
+    let g = e
+        .fichas
+        .iter()
+        .find(|f| f.lugar_de_gente().is_some())
+        .unwrap()
+        .clone();
+    let c = e.fichas.iter().find(|f| f.de_la_ciudad()).unwrap().id;
+    // Solo vigilan la persona y el guardia de la ciudad, pegado a ella.
+    e.vigias.retain(|id, _| *id == g.id || *id == c);
+    let i_g = e.fichas.iter().position(|f| f.id == g.id).unwrap();
+    e.fichas[i_g].disciplinado = true;
+    let mirada = e.vigias[&g.id].mirada;
+    let vecinas = e.vecinos_caminables(g.posicion);
+    let delante = *vecinas
+        .iter()
+        .find(|q| e.ve(g.posicion, mirada, **q))
+        .expect("una casilla a la vista");
+    let al_lado = *vecinas.iter().find(|q| **q != delante).unwrap();
+    let i_c = e.fichas.iter().position(|f| f.id == c).unwrap();
+    e.fichas[i_c].posicion = al_lado;
+    let intruso = e.fichas.iter().position(|f| f.aliado).unwrap();
+    e.fichas[intruso].posicion = delante;
+    let intruso = e.fichas[intruso].id;
+    let mut azar = Fija(0);
+    e.sucesos.clear();
+    e.vigilar(&mut azar).unwrap();
+    assert!(!e.enterado(g.id), "ver pasar al grupo no alarma");
+    // De nuevo delante, por si la persona avanzó en su rutina.
+    let g = e.fichas[i_g].clone();
+    let mirada = e.vigias[&g.id].mirada;
+    let delante = e
+        .vecinos_caminables(g.posicion)
+        .into_iter()
+        .find(|q| e.ve(g.posicion, mirada, *q) && e.fichas.iter().all(|f| f.posicion != *q))
+        .expect("una casilla a la vista");
+    let i_intruso = e.fichas.iter().position(|f| f.id == intruso).unwrap();
+    e.fichas[i_intruso].posicion = delante;
+    e.sucesos.clear();
+    e.sucesos.push(Suceso::Golpe {
+        atacante: intruso,
+        blanco: e.objetivo.unwrap(),
+        acierto: true,
+        reaccion: false,
+    });
+    e.vigilar(&mut azar).unwrap();
+    assert!(e.enterado(g.id), "ver un golpe alarma");
+    let plan = e.plan_vigente(&g).unwrap().clone();
+    assert_eq!(
+        e.papel_generico(&plan, e.ficha(g.id).unwrap()),
+        Papel::Huida
+    );
+    assert!(e.enterado(c), "la guardia de la ciudad se entera");
+    assert!(!e.ficha(c).unwrap().presente, "y pasa a pelear");
+}
+
+#[test]
+fn en_la_calle_solo_desconfia_quien_tiene_razon() {
+    let s = situacion(Mision::Matar(actor(2)));
+    for enemigo in [false, true] {
+        let mut f = Ficticio::nuevo(&["civilizado"], 4);
+        if enemigo {
+            f = f.con(TipoRelacion::EnemigoDe, a(0), a(2));
+        }
+        let mut e = Encuentro::generar(&f.mundo(), &s, 0, &mut Lcg(1)).unwrap();
+        let esperado = if enemigo {
+            TipoPlan::Emboscar
+        } else {
+            TipoPlan::Asaltar
+        };
+        assert!(
+            e.direccion.planes.iter().any(|p| p.tipo == esperado),
+            "{enemigo}"
+        );
+        // El blanco ve al grupo en la calle: alarma solo si desconfía.
+        let b = e.ficha(e.objetivo.unwrap()).unwrap().clone();
+        e.vigias.retain(|id, _| *id == b.id);
+        let i_b = e.fichas.iter().position(|f| f.id == b.id).unwrap();
+        e.fichas[i_b].disciplinado = true;
+        let i = e.fichas.iter().position(|f| f.aliado).unwrap();
+        // Unos pulsos, por si la rutina le cambia la mirada.
+        for _ in 0..4 {
+            let b = e.fichas[i_b].clone();
+            let mirada = e.vigias[&b.id].mirada;
+            let delante = e
+                .vecinos_caminables(b.posicion)
+                .into_iter()
+                .find(|q| e.ve(b.posicion, mirada, *q) && !e.privada(*q))
+                .expect("una casilla pública a la vista");
+            e.fichas[i].posicion = delante;
+            e.sucesos.clear();
+            e.vigilar(&mut Fija(0)).unwrap();
+        }
+        assert_eq!(e.enterado(b.id), enemigo);
+    }
+}
+
+/// Pone al grupo a la vista de `id` en una casilla privada y vigila unos
+/// pulsos: si da la alarma, se entera.
+fn visto_en_lo_privado(e: &mut Encuentro, id: IdFicha) -> bool {
+    e.vigias.retain(|v, _| *v == id);
+    let i_v = e.fichas.iter().position(|f| f.id == id).unwrap();
+    e.fichas[i_v].disciplinado = true;
+    let i = e.fichas.iter().position(|f| f.aliado).unwrap();
+    for _ in 0..4 {
+        let v = e.fichas[i_v].clone();
+        let mirada = e.vigias[&id].mirada;
+        let Some(delante) = e.vecinos_caminables(v.posicion).into_iter().find(|q| {
+            e.ve(v.posicion, mirada, *q)
+                && e.privada(*q)
+                && e.fichas.iter().all(|f| f.posicion != *q)
+        }) else {
+            continue;
+        };
+        e.fichas[i].posicion = delante;
+        e.sucesos.clear();
+        e.vigilar(&mut Fija(0)).unwrap();
+    }
+    e.enterado(id)
+}
+
+#[test]
+fn trabajan_en_el_puerto_y_en_el_fuerte_y_ven_al_grupo() {
+    let s = situacion(Mision::Matar(actor(2)));
+    // El gran puerto: sus trabajadores tienen tareas y dan la alarma.
+    let m = Ficticio::nuevo(&["civilizado", "granPuerto"], 3)
+        .rasgo(2, "estibador")
+        .mundo();
+    let mut e = Encuentro::generar(&m, &s, 0, &mut Lcg(1)).unwrap();
+    let trabajadores: Vec<IdFicha> = e
+        .fichas
+        .iter()
+        .filter(|f| {
+            matches!(
+                f.identidad,
+                Identidad::Generico {
+                    clase: ClaseGenerico::Gente {
+                        sitio: Sitio::GranPuerto,
+                        ..
+                    },
+                    ..
+                }
+            )
+        })
+        .map(|f| f.id)
+        .collect();
+    assert!(
+        (3..=5).contains(&trabajadores.len()),
+        "{}",
+        trabajadores.len()
+    );
+    assert!(trabajadores.iter().all(|id| e.vigias.contains_key(id)));
+    assert!(
+        visto_en_lo_privado(&mut e, trabajadores[0]),
+        "el trabajador avisa"
+    );
+    // El fuerte: los soldados fuera de guardia no pelean hasta enterarse.
+    let m = Ficticio::nuevo(&["fortaleza"], 3)
+        .con(
+            TipoRelacion::Gobierna,
+            a(2),
+            ExtremoRelacion::Lugar(lugar(0)),
+        )
+        .mundo();
+    let mut e = Encuentro::generar(&m, &s, 0, &mut Lcg(1)).unwrap();
+    let soldados: Vec<IdFicha> = e
+        .fichas
+        .iter()
+        .filter(|f| f.soldado())
+        .map(|f| f.id)
+        .collect();
+    assert!((3..=5).contains(&soldados.len()), "{}", soldados.len());
+    assert!(
+        soldados
+            .iter()
+            .all(|id| e.vigias.contains_key(id) && !e.ficha(*id).unwrap().pelea())
+    );
+    assert!(e.por_avisar().contains(&soldados[0]));
+    assert!(visto_en_lo_privado(&mut e, soldados[0]));
+    assert!(e.ficha(soldados[0]).unwrap().pelea(), "enterado, pelea");
+}
+
+#[test]
+fn en_las_calles_la_gente_va_y_viene_y_de_noche_duerme_en_casa() {
+    let m = calles_gobernadas(false);
+    let a_la = |hora: u8| {
+        let s = SituacionMision {
+            hora,
+            ..situacion(Mision::Matar(actor(2)))
+        };
+        Encuentro::generar(&m, &s, 0, &mut Lcg(1)).unwrap()
+    };
+    let gente = |e: &Encuentro| {
+        e.fichas
+            .iter()
+            .filter(|f| f.lugar_de_gente().is_some() && !f.salio)
+            .count()
+    };
+    assert!(
+        gente(&a_la(HORA_DE_LLEGADA)) < gente(&a_la(19)),
+        "de tarde, trabajan"
+    );
+    let e = a_la(1);
+    let dormidos: Vec<&Ficha> = e.fichas.iter().filter(|f| f.dormido).collect();
+    assert!(!dormidos.is_empty(), "de noche duermen");
+    for f in dormidos {
+        assert!(
+            matches!(
+                e.adornos.get(&f.posicion),
+                Some(Adorno::Cama | Adorno::Estera)
+            ),
+            "en una cama"
+        );
+    }
+}
+
+#[test]
+fn de_noche_el_sirviente_duerme_no_ve_y_lo_despierta_un_grito() {
+    let m = palacio().bien(2, &["tesoro"]).mundo();
+    let s = SituacionMision {
+        hora: 1,
+        ..situacion(Mision::Matar(actor(2)))
+    };
+    let mut e = Encuentro::generar(&m, &s, 0, &mut Fija(0)).unwrap();
+    // Siempre queda algún guardia despierto.
+    let despierto = e
+        .fichas
+        .iter()
+        .find(|f| {
+            matches!(
+                f.identidad,
+                Identidad::Generico {
+                    clase: ClaseGenerico::Guardia,
+                    ..
+                }
+            ) && !f.dormido
+        })
+        .expect("un guardia despierto")
+        .id;
+    let s = e
+        .fichas
+        .iter()
+        .find(|f| f.dormido && f.presente && f.lugar_de_gente().is_none())
+        .expect("un sirviente dormido")
+        .clone();
+    // Duerme en el cuarto del servicio.
+    let cuarto = e.espacio_en(s.posicion).unwrap();
+    assert_eq!(
+        e.contexto.espacios[usize::from(cuarto.0)].nombre,
+        "cuarto del servicio"
+    );
+    // El grupo, pegado a él: no lo ve.
+    let i = e.fichas.iter().position(|f| f.aliado).unwrap();
+    let al_lado = e
+        .vecinos_caminables(s.posicion)
+        .into_iter()
+        .find(|q| e.fichas.iter().all(|f| f.posicion != *q))
+        .unwrap();
+    e.fichas[i].posicion = al_lado;
+    e.vigilar(&mut Fija(0)).unwrap();
+    assert!(e.ficha(s.id).unwrap().dormido && !e.enterado(s.id));
+    // Un guardia que ya sabe grita a su lado: se despierta.
+    e.fichas[i].posicion = e.entrada;
+    let j = e.fichas.iter().position(|f| f.id == despierto).unwrap();
+    e.fichas[j].posicion = al_lado;
+    e.enterados.insert(despierto);
+    e.vigilar(&mut Fija(0)).unwrap();
+    assert!(!e.ficha(s.id).unwrap().dormido && e.enterado(s.id));
 }

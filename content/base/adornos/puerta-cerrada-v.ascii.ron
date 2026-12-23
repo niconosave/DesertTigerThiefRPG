@@ -1,0 +1,23 @@
+(
+    version: 11,
+    ancho: 1,
+    alto: 2,
+    objetos: [],
+    glifos_lienzo: {
+        (0, 0): (
+            glifo: '▆',
+            tinta: (
+                frente: Some((73, 51, 33)),
+                fondo: Some((118, 139, 154)),
+            ),
+        ),
+        (0, 1): (
+            glifo: '╸',
+            tinta: (
+                frente: Some((206, 151, 41)),
+                fondo: Some((73, 51, 33)),
+            ),
+        ),
+    },
+    destino: Retrato,
+)

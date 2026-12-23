@@ -149,21 +149,12 @@ fn papel(m: &Encuentro, p: Papel, nombre: Nombre) -> String {
     match p {
         Papel::Portador(c) => format!("Portador de {}", e(c)),
         Papel::Linea(q) => format!("Línea en ({},{})", q.x, q.y),
-        Papel::Cubridor(q) => format!("Cubridor en ({},{})", q.x, q.y),
-        Papel::Carga {
-            blanco,
-            casilla,
-            impulso,
-        } => format!(
-            "Carga sobre {} desde ({},{}){}",
+        Papel::Carga { blanco, impulso } => format!(
+            "Carga sobre {}{}",
             e(blanco),
-            casilla.x,
-            casilla.y,
             if impulso { " (con impulso)" } else { "" }
         ),
-        Papel::Asalto { jefe, casilla } => {
-            format!("Asalto a {} desde ({},{})", e(jefe), casilla.x, casilla.y)
-        }
+        Papel::Asalto { jefe } => format!("Asalto a {}", e(jefe)),
         otro => format!("{otro:?}"),
     }
 }
@@ -180,7 +171,6 @@ fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
         MotivoComportamiento::Superioridad { propios, rivales } => {
             format!("superioridad {propios} contra {rivales}")
         }
-        MotivoComportamiento::CompaneroCaido { caido } => format!("caído {}", e(caido)),
         MotivoComportamiento::Cerrarse { propios, rivales } => {
             format!("se cierran, {propios} contra {rivales}")
         }
@@ -194,6 +184,7 @@ fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
         MotivoComportamiento::Contracarga { propios, rivales } => {
             format!("contracarga, {propios} contra {rivales}")
         }
+        MotivoComportamiento::LineaFinal { valor } => format!("línea final {valor}"),
         MotivoComportamiento::Liberado { rescatado } => format!("{} liberado", e(rescatado)),
         MotivoComportamiento::ConElBotin { portador } => format!("{} lleva el botín", e(portador)),
     }
@@ -329,16 +320,20 @@ pub(super) fn pulso(
             })
             .unwrap_or_default();
         let movido = if a.posicion != f.posicion {
-            format!(" (desde {},{})", a.posicion.x, a.posicion.y)
+            format!(
+                " (desde {},{},{})",
+                a.posicion.x, a.posicion.y, a.posicion.z
+            )
         } else {
             String::new()
         };
         let _ = writeln!(
             s,
-            "  {} ({},{}){movido} {estado}{}{propuesta}",
+            "  {} ({},{},{}){movido} {estado}{}{propuesta}",
             e(f.id),
             f.posicion.x,
             f.posicion.y,
+            f.posicion.z,
             if extra.is_empty() {
                 String::new()
             } else {
@@ -354,7 +349,7 @@ pub(super) fn pulso(
                 blanco,
                 dado,
                 margen,
-                apoyo,
+                companeros,
                 reaccion,
                 desprevenido,
                 resultado,
@@ -366,8 +361,8 @@ pub(super) fn pulso(
                     e(*blanco),
                     if *reaccion { " (reacción)" } else { "" },
                     if *desprevenido { " (desprevenido)" } else { "" },
-                    if *apoyo > 0 {
-                        format!(", apoyo del blanco +{apoyo}")
+                    if *companeros > 0 {
+                        format!(", con compañeros al lado +{companeros}")
                     } else {
                         String::new()
                     }
@@ -408,9 +403,13 @@ pub(super) fn pulso(
             Suceso::Acometida {
                 aliado,
                 participantes,
+                valor,
+                contracarga,
             } => Some(format!(
-                "{} acomete: {}",
+                "{} se lanza a la {} (valor {}): {}",
                 bando(*aliado),
+                if *contracarga { "contracarga" } else { "carga" },
+                valor.map_or("—".into(), |v| v.to_string()),
                 participantes
                     .iter()
                     .map(|f| etiqueta(m, *f, nombre))
@@ -497,6 +496,11 @@ pub(super) fn pulso(
             Suceso::Orientarse { ficha } => {
                 Some(format!("{} busca dónde están los rivales", e(*ficha)))
             }
+            Suceso::Choque { guardia, intruso } => Some(format!(
+                "CHOQUE: {} tropieza con {}",
+                e(*guardia),
+                e(*intruso)
+            )),
             Suceso::Alarma { guardia, intruso } => Some(format!(
                 "ALARMA: {} descubre a {}",
                 e(*guardia),
@@ -577,7 +581,7 @@ pub(super) fn pulso(
         })
     };
     let _ = writeln!(s, "Planes: Grupo {} · Banda {}", plan(true), plan(false));
-    if let Some(o) = &m.oportunidad {
+    if let Some(o) = m.oportunidad() {
         let _ = writeln!(
             s,
             "DECISIÓN pendiente: {:?} · opciones {:?}",

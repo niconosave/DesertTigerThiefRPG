@@ -1,7 +1,49 @@
 //! Geometría, ocupación y navegación del escenario local.
 use super::*;
+use mundo::perspectiva::Perspectiva;
+use mundo::terreno::{self, Terreno};
 #[cfg(test)]
 thread_local! {pub(super) static BUSQUEDAS_PRUEBA: std::cell::Cell<usize> = const {std::cell::Cell::new(0)};}
+
+/// Costo (pulsos) y primer paso hasta cada casilla alcanzable.
+pub(crate) type MapaRutas = BTreeMap<Posicion, (u32, Posicion)>;
+
+/// Lo que usa una búsqueda de rutas físicas: si no cambió, sirve la de antes.
+/// El grafo cambia con las puertas y con la memoria del grupo; las fichas,
+/// con cada paso.
+#[derive(Clone)]
+pub(crate) struct ClaveRutas {
+    grafo: std::sync::Arc<mundo::grafo::GrafoPasos>,
+    desde: (Posicion, bool),
+    /// Fichas en pie: identidad, posición, bando y si es un civil.
+    fichas: Vec<(IdFicha, Posicion, bool, bool)>,
+    /// Las sigilosas dependen de la previsión de los guardias, que se hace
+    /// una vez por pulso: valen solo en el pulso en que se buscaron.
+    sigilo: Option<u64>,
+}
+
+impl ClaveRutas {
+    fn de(vista: &Perspectiva, desde: usize, sigilo: Option<u64>) -> Self {
+        let f = &vista.fichas()[desde];
+        Self {
+            grafo: std::sync::Arc::clone(vista.grafo()),
+            desde: (f.posicion, f.aliado),
+            fichas: vista
+                .fichas()
+                .iter()
+                .filter(|f| f.puede_actuar())
+                .map(|f| (f.id, f.posicion, f.aliado, f.presente))
+                .collect(),
+            sigilo,
+        }
+    }
+    fn coincide(&self, otra: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.grafo, &otra.grafo)
+            && self.desde == otra.desde
+            && self.fichas == otra.fichas
+            && self.sigilo == otra.sigilo
+    }
+}
 
 impl Encuentro {
     pub fn terreno(&self, p: Posicion) -> Option<Celda> {
@@ -154,17 +196,61 @@ impl Encuentro {
     }
 
     pub(super) fn suelo(&self, p: Posicion) -> bool {
-        p.z > 0
-            && matches!(
-                self.terreno(Posicion { z: p.z - 1, ..p }),
-                Some(Celda::Suelo | Celda::Muro | Celda::Solido(_))
-            )
-            // Con agua hasta la cintura se camina; si tapa la cabeza, no.
-            && matches!(self.terreno(p), Some(Celda::Aire | Celda::Agua(_)))
-            && self.terreno(Posicion { z: p.z + 1, ..p }) == Some(Celda::Aire)
+        terreno::suelo(self, p)
     }
 
     pub(super) fn puerta_cerrada_en(&self, p: Posicion) -> Option<IdElementoLocal> {
+        crate::perfil::contar("puerta_cerrada_en");
+        let indice = self.indice_mundo();
+        let Some(c) = indice.dims.casilla(p) else {
+            return self.puerta_cerrada_en_por_lista(p);
+        };
+        indice.puertas(c).iter().find_map(|&i| {
+            let e = &self.elementos[usize::from(i)];
+            matches!(
+                e.clase,
+                ClaseElemento::PuertaManual {
+                    estado: EstadoPuerta::Cerrada,
+                    ..
+                }
+            )
+            .then_some(e.id)
+        })
+    }
+
+    /// Equivalencia del índice (contrato 16, 4.8; temporal, etapa 1): en
+    /// todas las casillas, el índice responde lo mismo que las listas.
+    pub fn verificar_indice(&self) -> Result<(), String> {
+        let indice = self.indice_mundo();
+        for (p, _) in self.voxeles() {
+            let c = indice.dims.casilla(p).ok_or("casilla fuera del índice")?;
+            if self.espacio_en(p) != self.espacio_en_por_lista(p) {
+                return Err(format!("espacio_en en {p:?}"));
+            }
+            if self.obstaculo_en(p) != self.obstaculo_en_por_lista(p) {
+                return Err(format!("obstaculo_en en {p:?}"));
+            }
+            if self.puerta_cerrada_en(p) != self.puerta_cerrada_en_por_lista(p) {
+                return Err(format!("puerta_cerrada_en en {p:?}"));
+            }
+            let por_lista: Vec<(u16, u16)> = self
+                .contexto
+                .conexiones
+                .iter()
+                .enumerate()
+                .filter_map(|(i, con)| {
+                    let k = con.recorrido.iter().position(|q| *q == p)?;
+                    Some((i as u16, k as u16))
+                })
+                .collect();
+            if indice.conexiones(c) != por_lista.as_slice() {
+                return Err(format!("conexiones en {p:?}"));
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn puerta_cerrada_en_por_lista(&self, p: Posicion) -> Option<IdElementoLocal> {
         self.elementos.iter().find_map(|e| match e.clase {
             ClaseElemento::PuertaManual {
                 estado: EstadoPuerta::Cerrada,
@@ -181,6 +267,17 @@ impl Encuentro {
     }
 
     pub(super) fn obstaculo_en(&self, p: Posicion) -> Option<IdElementoLocal> {
+        crate::perfil::contar("obstaculo_en");
+        let indice = self.indice_mundo();
+        match indice.dims.casilla(p) {
+            Some(c) => indice
+                .obstaculo(c)
+                .map(|i| self.elementos[usize::from(i)].id),
+            None => self.obstaculo_en_por_lista(p),
+        }
+    }
+
+    pub(super) fn obstaculo_en_por_lista(&self, p: Posicion) -> Option<IdElementoLocal> {
         self.elementos
             .iter()
             .find(|e| {
@@ -194,29 +291,11 @@ impl Encuentro {
     }
 
     pub(super) fn obstaculo_en_perfil(&self, p: Posicion) -> Option<IdElementoLocal> {
-        self.obstaculo_en(p).or_else(|| {
-            self.obstaculo_en(Posicion {
-                z: p.z.saturating_add(1),
-                ..p
-            })
-        })
+        terreno::obstaculo_en_perfil(self, p)
     }
 
     pub(super) fn contacto(&self, a: Posicion, b: Posicion) -> bool {
-        if a.z != b.z || distancia(a, b) != 1 {
-            return false;
-        }
-        if a.x != b.x && a.y != b.y {
-            [Posicion { y: b.y, ..a }, Posicion { x: b.x, ..a }]
-                .into_iter()
-                .all(|p| {
-                    self.suelo(p)
-                        && self.obstaculo_en_perfil(p).is_none()
-                        && self.puerta_cerrada_en(p).is_none()
-                })
-        } else {
-            true
-        }
+        terreno::contacto(self, a, b)
     }
 
     pub fn contacto_hostil(&self) -> bool {
@@ -229,86 +308,25 @@ impl Encuentro {
     }
 
     pub(super) fn transicion_vertical(&self, a: Posicion, b: Posicion) -> bool {
-        let inferior = if a.z < b.z { a } else { b };
-        a.z.abs_diff(b.z) == 1
-            && u32::from(a.x.abs_diff(b.x)) + u32::from(a.y.abs_diff(b.y)) == 1
-            && self.suelo(a)
-            && self.suelo(b)
-            && self.terreno(Posicion {
-                z: inferior.z + 2,
-                ..inferior
-            }) == Some(Celda::Aire)
+        terreno::transicion_vertical(self, a, b)
     }
 
-    pub(super) fn vecinos(&self, p: Posicion) -> Vec<Posicion> {
-        let mut r = vec![];
-        for dy in -1i32..=1 {
-            for dx in -1i32..=1 {
-                if dx == 0 && dy == 0 {
-                    continue;
-                }
-                let x = i32::from(p.x) + dx;
-                let y = i32::from(p.y) + dy;
-                if x < 0 || y < 0 || x >= i32::from(self.ancho) || y >= i32::from(self.alto) {
-                    continue;
-                }
-                let q = Posicion {
-                    z: p.z,
-                    x: x as u16,
-                    y: y as u16,
-                };
-                if self.suelo(q) && self.obstaculo_en_perfil(q).is_none() && self.contacto(p, q) {
-                    r.push(q);
-                }
-            }
-        }
-        for conexion in &self.contexto.conexiones {
-            if let Some(k) = conexion.recorrido.iter().position(|q| *q == p) {
-                for q in [
-                    k.checked_sub(1),
-                    (k + 1 < conexion.recorrido.len()).then_some(k + 1),
-                ]
-                .into_iter()
-                .flatten()
-                .map(|j| conexion.recorrido[j])
-                {
-                    if self.transicion_vertical(p, q)
-                        && self.obstaculo_en_perfil(q).is_none()
-                        && !r.contains(&q)
-                    {
-                        r.push(q);
-                    }
-                }
-            }
-        }
-        r
-    }
-
-    /// Vecinas en contacto: desde ellas se golpea o se recoge. Un paso de
-    /// escalera comunica niveles, pero no pone en contacto.
-    pub(super) fn contactos(&self, p: Posicion) -> Vec<Posicion> {
-        self.vecinos(p)
-            .into_iter()
-            .filter(|q| self.contacto(p, *q))
-            .collect()
+    pub(super) fn vecinos(&self, p: Posicion) -> terreno::Vecinos {
+        self.grafo_real()
+            .vecinos(p)
+            .unwrap_or_else(|| terreno::vecinos(self, p))
     }
 
     pub fn vecinos_caminables(&self, p: Posicion) -> Vec<Posicion> {
-        self.vecinos(p)
-            .into_iter()
-            .filter(|q| self.puerta_cerrada_en(*q).is_none())
-            .collect()
+        self.grafo_real()
+            .caminables(p)
+            .unwrap_or_else(|| terreno::vecinos_caminables(self, p))
+            .to_vec()
     }
 
     /// Casilla donde un actor puede pararse, sin contar a otros actores.
     pub(super) fn transitable(&self, p: Posicion) -> bool {
-        self.terreno(p).is_some()
-            && self.suelo(p)
-            && self.obstaculo_en_perfil(p).is_none()
-            && self.puerta_cerrada_en(p).is_none()
-            && self
-                .puerta_cerrada_en(Posicion { z: p.z + 1, ..p })
-                .is_none()
+        self.grafo_real().transitable(p)
     }
 
     pub fn puede_ocupar(
@@ -316,31 +334,7 @@ impl Encuentro {
         p: Posicion,
         excluir: Option<IdFicha>,
     ) -> Result<(), ImpedimentoOcupacion> {
-        if self.terreno(p).is_none() {
-            return Err(ImpedimentoOcupacion::FueraDeLimites);
-        }
-        if !self.suelo(p) {
-            return Err(ImpedimentoOcupacion::SinApoyoOAltura);
-        }
-        if let Some(id) = self.obstaculo_en_perfil(p) {
-            return Err(ImpedimentoOcupacion::Obstaculo(id));
-        }
-        if let Some(id) = self
-            .puerta_cerrada_en(p)
-            .or_else(|| self.puerta_cerrada_en(Posicion { z: p.z + 1, ..p }))
-        {
-            return Err(ImpedimentoOcupacion::PuertaCerrada(id));
-        }
-        if let Some(f) = self.fichas.iter().find(|f| {
-            Some(f.id) != excluir
-                && f.puede_actuar()
-                && f.posicion.x == p.x
-                && f.posicion.y == p.y
-                && f.posicion.z.abs_diff(p.z) < 2
-        }) {
-            return Err(ImpedimentoOcupacion::Ficha(f.id));
-        }
-        Ok(())
+        terreno::puede_ocupar(self, &self.fichas, p, excluir)
     }
 
     pub fn cambiar_puerta(
@@ -397,108 +391,280 @@ impl Encuentro {
         Ok(())
     }
 
-    pub(super) fn mapa_rutas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
+    /// Rutas de la ficha `desde` según lo que conoce. Las físicas salen de
+    /// la pizarra si nada de lo que usan cambió; se prestan, no se copian.
+    pub(super) fn mapa_rutas(&self, desde: usize) -> std::sync::Arc<MapaRutas> {
+        let _perfil = crate::perfil::medir("mapa_rutas");
+        let id = self.fichas[desde].id;
+        let Some(vista) = self.perspectiva_de(id) else {
+            return Default::default();
+        };
+        // Mientras el grupo va en silencio (infiltrándose, emboscando o
+        // saliendo sin que nadie sepa de él), sus rutas evitan lo que
+        // vigilarán los guardias: dependen de la previsión del pulso.
+        let sigilo = self.sigilo_de(desde);
+        let clave = ClaveRutas::de(&vista, desde, sigilo);
+        if let Some(r) = self.rutas_guardadas(id, &clave) {
+            return r;
+        }
         #[cfg(test)]
         BUSQUEDAS_PRUEBA.with(|n| n.set(n.get() + 1));
-        match self.escena_conocida_por(self.fichas[desde].id) {
-            // Mientras el grupo va en silencio (infiltrándose, emboscando o
-            // saliendo sin que nadie sepa de él), sus rutas evitan lo que
-            // vigilarán los guardias.
-            Some(escena) if self.grupo_en_silencio() && self.fichas[desde].aliado => {
-                escena.mapa_rutas_sigilosas(desde)
-            }
-            Some(escena) => escena.mapa_rutas_fisicas(desde),
-            None => BTreeMap::new(),
-        }
+        let r = std::sync::Arc::new(if sigilo.is_some() {
+            self.rutas_sigilosas(&vista, desde)
+        } else {
+            self.rutas_fisicas(&vista, desde)
+        });
+        self.derivados
+            .pizarra
+            .borrow_mut()
+            .rutas
+            .insert(id, (clave, std::sync::Arc::clone(&r)));
+        r
     }
 
-    /// Copia del escenario limitada a lo que conoce el participante: terreno,
-    /// elementos y presencias. Las fichas desconocidas quedan fuera del tablero.
-    pub(super) fn escena_conocida_por(&self, participante: IdFicha) -> Option<Encuentro> {
-        let conocido = self.contexto_navegacion(participante).ok()?;
-        let mut escena = self.clone();
-        for (p, _) in self.voxeles() {
-            let i = usize::from((p.z * self.alto + p.y) * self.ancho + p.x);
-            escena.celdas[i] = conocido.voxel(p).unwrap_or(Celda::Vacio);
-        }
-        // Solo se autoriza el primer paso por un umbral conocido: no el cuarto
-        // entero. El umbral mismo se conoce con su apoyo: en una escalera
-        // entre espacios apilados, el escalón de arriba se apoya en el
-        // espacio de abajo.
-        for c in conocido.conexiones().iter().filter(|c| !c.salida) {
-            for umbral in &c.recorrido {
-                for p in std::iter::once(*umbral).chain(self.vecinos(*umbral)) {
-                    if self.terreno_descubierto(p)
-                        && self.terreno_descubierto(Posicion {
-                            z: p.z.saturating_sub(1),
-                            ..p
-                        })
-                    {
-                        continue;
-                    }
-                    for z in p.z.saturating_sub(1)..=p.z.saturating_add(1) {
-                        let q = Posicion { z, ..p };
-                        if let Some(v) = self.terreno(q) {
-                            let i = usize::from((q.z * self.alto + q.y) * self.ancho + q.x);
-                            escena.celdas[i] = v;
-                        }
-                    }
+    fn sigilo_de(&self, desde: usize) -> Option<u64> {
+        (self.grupo_en_silencio() && self.fichas[desde].aliado).then_some(self.pulso)
+    }
+
+    fn rutas_guardadas(
+        &self,
+        id: IdFicha,
+        clave: &ClaveRutas,
+    ) -> Option<std::sync::Arc<MapaRutas>> {
+        let pizarra = self.derivados.pizarra.borrow();
+        let (k, r) = pizarra.rutas.get(&id)?;
+        k.coincide(clave).then(|| std::sync::Arc::clone(r))
+    }
+
+    /// La casilla más barata que cumple `meta` (sin contar la propia), con
+    /// su costo y el primer paso hacia ella; desempata por posición.
+    pub(super) fn ruta_hacia(
+        &self,
+        desde: usize,
+        meta: impl Fn(Posicion) -> bool,
+    ) -> Option<(u32, Posicion, Posicion)> {
+        let origen = self.fichas[desde].posicion;
+        let mut hallada = None;
+        self.recorrer_rutas(desde, |p, coste, primero| {
+            if p != origen && meta(p) {
+                hallada = Some((coste, p, primero));
+                return true;
+            }
+            false
+        });
+        hallada
+    }
+
+    /// Recorre las rutas de la ficha `desde` en orden de (costo, posición):
+    /// `visitar` recibe cada casilla con su costo y primer paso, y corta la
+    /// búsqueda devolviendo verdadero. Si las rutas están en la pizarra (o
+    /// son sigilosas) se recorren de ahí; si no, la búsqueda física avanza
+    /// solo hasta donde haga falta, sin armar el mapa entero.
+    pub(super) fn recorrer_rutas(
+        &self,
+        desde: usize,
+        mut visitar: impl FnMut(Posicion, u32, Posicion) -> bool,
+    ) {
+        let id = self.fichas[desde].id;
+        let Some(vista) = self.perspectiva_de(id) else {
+            return;
+        };
+        let sigilo = self.sigilo_de(desde);
+        let guardadas = if sigilo.is_some() {
+            Some(self.mapa_rutas(desde))
+        } else {
+            self.rutas_guardadas(id, &ClaveRutas::de(&vista, desde, sigilo))
+        };
+        if let Some(rutas) = guardadas {
+            let mut orden: Vec<_> = rutas.iter().map(|(p, &(c, q))| (c, *p, q)).collect();
+            orden.sort_unstable();
+            for (c, p, q) in orden {
+                if visitar(p, c, q) {
+                    return;
                 }
             }
+            return;
         }
-        escena.elementos = self
-            .elementos
-            .iter()
-            .filter_map(|e| conocido.elemento(e.id).cloned())
-            .collect();
-        // Conservar índices privados pero eliminar influencia de presencias desconocidas.
-        for f in &mut escena.fichas {
-            if !conocido.participantes().contains(&f.id) {
-                f.salio = true;
-            }
-        }
-        Some(escena)
+        let _perfil = crate::perfil::medir("recorrer_rutas");
+        self.recorrer_fisicas(&vista, desde, |_| Some(0), visitar);
     }
 
+    /// Como `recorrer_rutas`, pero cada casilla cuesta además lo que diga
+    /// `extra` (`None`: no se pasa por ahí). Es una búsqueda propia, que no
+    /// se guarda; en silencio mandan las rutas sigilosas y `extra` no se
+    /// usa (el grupo no tiene a nadie enterado que lo golpee).
+    pub(super) fn recorrer_rutas_con(
+        &self,
+        desde: usize,
+        extra: impl Fn(Posicion) -> Option<u32>,
+        visitar: impl FnMut(Posicion, u32, Posicion) -> bool,
+    ) {
+        if self.sigilo_de(desde).is_some() {
+            return self.recorrer_rutas(desde, visitar);
+        }
+        let Some(vista) = self.perspectiva_de(self.fichas[desde].id) else {
+            return;
+        };
+        let _perfil = crate::perfil::medir("rutas_con_peligro");
+        self.recorrer_fisicas(&vista, desde, extra, visitar);
+    }
+
+    /// Como `ruta_hacia`, con el costo `extra` de `recorrer_rutas_con`.
+    pub(super) fn ruta_hacia_con(
+        &self,
+        desde: usize,
+        extra: impl Fn(Posicion) -> Option<u32>,
+        meta: impl Fn(Posicion) -> bool,
+    ) -> Option<(u32, Posicion, Posicion)> {
+        let origen = self.fichas[desde].posicion;
+        let mut hallada = None;
+        self.recorrer_rutas_con(desde, extra, |p, coste, primero| {
+            if p != origen && meta(p) {
+                hallada = Some((coste, p, primero));
+                return true;
+            }
+            false
+        });
+        hallada
+    }
+
+    /// Rutas físicas sobre el mundo real, con todas las fichas.
     pub(super) fn mapa_rutas_fisicas(&self, desde: usize) -> BTreeMap<Posicion, (u32, Posicion)> {
+        self.rutas_fisicas(&self.perspectiva_real(), desde)
+    }
+
+    /// Rutas físicas desde la ficha `desde`: costo (pulsos) y primer paso a
+    /// cada casilla alcanzable. Búsqueda sobre el grafo de pasos con tablas
+    /// por casilla; quién bloquea se decide una vez, antes de buscar.
+    pub(super) fn rutas_fisicas(
+        &self,
+        vista: &Perspectiva,
+        desde: usize,
+    ) -> BTreeMap<Posicion, (u32, Posicion)> {
+        let _perfil = crate::perfil::medir("mapa_rutas_fisicas");
+        let mut mapa = BTreeMap::new();
+        self.recorrer_fisicas(
+            vista,
+            desde,
+            |_| Some(0),
+            |p, coste, primero| {
+                mapa.insert(p, (coste, primero));
+                false
+            },
+        );
+        mapa
+    }
+
+    /// Recorre las casillas alcanzables en orden de (costo, posición) y
+    /// llama a `visitar` con cada una al fijarla; si devuelve verdadero, la
+    /// búsqueda para. Una casilla fijada no vuelve a cambiar. Entrar en una
+    /// casilla cuesta además lo que diga `extra` (`None`: no se entra).
+    fn recorrer_fisicas(
+        &self,
+        vista: &Perspectiva,
+        desde: usize,
+        extra: impl Fn(Posicion) -> Option<u32>,
+        mut visitar: impl FnMut(Posicion, u32, Posicion) -> bool,
+    ) {
         use std::cmp::Reverse;
         use std::collections::BinaryHeap;
-        let ficha = &self.fichas[desde];
+        let ficha = &vista.fichas()[desde];
         let origen = ficha.posicion;
-        let mut rutas = BTreeMap::from([(origen, (0, origen))]);
-        let mut cola = BinaryHeap::from([Reverse((0, origen))]);
+        let dims = Terreno::dimensiones(vista);
+        // No se pasa por donde hay un rival en pie, ni por donde hay un
+        // aliado trabado con un enemigo. Por un civil sí: se cambian de
+        // lugar, y cuesta un paso más (diseño de la carga, 4.10).
+        let fichas = vista.fichas();
+        let civiles = civiles_para(fichas, ficha.id);
+        let bloqueadas: BTreeSet<Posicion> = fichas
+            .iter()
+            .filter(|f| {
+                f.id != ficha.id
+                    && f.puede_actuar()
+                    && !f.presente
+                    && (f.aliado != ficha.aliado
+                        || fichas.iter().any(|enemigo| {
+                            enemigo.puede_actuar()
+                                && enemigo.aliado != f.aliado
+                                && vista.contacto(f.posicion, enemigo.posicion)
+                        }))
+            })
+            .map(|f| f.posicion)
+            .collect();
+        let Some(c0) = dims.casilla(origen) else {
+            return;
+        };
+        let total = dims.total();
+        let mut costo = vec![u32::MAX; total];
+        let mut primero: Vec<Option<Posicion>> = vec![None; total];
+        costo[c0.indice()] = 0;
+        primero[c0.indice()] = Some(origen);
+        let mut cola = BinaryHeap::from([Reverse((0u32, origen))]);
         while let Some(Reverse((coste, a))) = cola.pop() {
-            if rutas[&a].0 != coste {
+            let ia = dims.casilla(a).map_or(usize::MAX, |c| c.indice());
+            if costo[ia] != coste {
                 continue;
             }
-            for b in self.vecinos(a) {
-                if self.fichas.iter().any(|f| {
-                    f.id != ficha.id
-                        && f.puede_actuar()
-                        && f.posicion == b
-                        && (f.aliado != ficha.aliado
-                            || self.fichas.iter().any(|enemigo| {
-                                enemigo.puede_actuar()
-                                    && enemigo.aliado != f.aliado
-                                    && self.contacto(f.posicion, enemigo.posicion)
-                            }))
-                }) {
+            if let Some(p) = primero[ia]
+                && visitar(a, coste, p)
+            {
+                return;
+            }
+            for &(b, n) in vista.pasos(a).iter() {
+                if bloqueadas.contains(&b) {
                     continue;
                 }
-                let nuevo = coste
-                    + if self.puerta_cerrada_en(b).is_some() {
-                        2
-                    } else {
-                        1
-                    };
-                if rutas.get(&b).is_some_and(|&(previo, _)| previo <= nuevo) {
+                let Some(ib) = dims.casilla(b).map(|c| c.indice()) else {
+                    continue;
+                };
+                let Some(mas) = extra(b) else {
+                    continue;
+                };
+                let nuevo = coste + u32::from(n) + mas + u32::from(civiles.contains(&b));
+                if costo[ib] <= nuevo {
                     continue;
                 }
-                let primero = if a == origen { b } else { rutas[&a].1 };
-                rutas.insert(b, (nuevo, primero));
+                costo[ib] = nuevo;
+                primero[ib] = if a == origen { Some(b) } else { primero[ia] };
                 cola.push(Reverse((nuevo, b)));
             }
         }
-        rutas
     }
+}
+
+/// El mundo real: el encuentro con su índice y el estado vivo de las puertas
+/// (contrato 16, 4.1.5).
+impl Terreno for Encuentro {
+    fn dimensiones(&self) -> mundo::Dimensiones {
+        self.indice_mundo().dims
+    }
+    fn celda(&self, p: Posicion) -> Option<Celda> {
+        self.terreno(p)
+    }
+    fn obstaculo_en(&self, p: Posicion) -> Option<IdElementoLocal> {
+        Encuentro::obstaculo_en(self, p)
+    }
+    fn puerta_cerrada_en(&self, p: Posicion) -> Option<IdElementoLocal> {
+        Encuentro::puerta_cerrada_en(self, p)
+    }
+    fn conexiones_en(&self, p: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)> {
+        let indice = self.indice_mundo();
+        let en_casilla: &[(u16, u16)] = match indice.dims.casilla(p) {
+            Some(c) => indice.conexiones(c),
+            None => &[],
+        };
+        en_casilla
+            .iter()
+            .map(|&(i, k)| (&self.contexto.conexiones[usize::from(i)], usize::from(k)))
+    }
+}
+
+/// Las casillas de los civiles en pie, salvo `propia`: se los puede cruzar
+/// cambiándose de lugar con ellos (diseño de la carga, 4.10).
+pub(super) fn civiles_para(fichas: &[Ficha], propia: IdFicha) -> BTreeSet<Posicion> {
+    fichas
+        .iter()
+        .filter(|f| f.id != propia && f.puede_actuar() && f.presente)
+        .map(|f| f.posicion)
+        .collect()
 }

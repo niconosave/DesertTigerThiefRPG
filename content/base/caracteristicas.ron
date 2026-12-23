@@ -327,6 +327,11 @@
             nombre: "Gran puerto",
             descripcion: "Un puerto amurallado de muelles de piedra, aduana y depósitos, adonde llegan los barcos grandes del comercio.",
         ),
+        (
+            clave: "fortaleza",
+            nombre: "Fortaleza",
+            descripcion: "Una fortaleza de murallas gruesas, torres y ciudadela en terrazas, desde donde se domina la región.",
+        ),
         (clave: "aduanero", nombre: "Aduanero", descripcion: "Cobra los derechos de la mercadería que entra y sale del puerto, y decomisa la que no los paga."),
         (clave: "estibador", nombre: "Estibador", descripcion: "Carga y descarga los barcos en el puerto."),
         (

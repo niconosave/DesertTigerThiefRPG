@@ -52,10 +52,15 @@ pub(super) fn fichas(
                 ataque: 0,
                 defensa: 0,
                 orgulloso: false,
-                disciplinado: disciplina && clase == ClaseGenerico::Guardia,
+                disciplinado: (disciplina && clase == ClaseGenerico::Guardia)
+                    || clase == ClaseGenerico::GuardiaCiudad,
                 salio: false,
                 transportado_por: None,
-                presente,
+                // La guardia de la ciudad y los soldados, hasta que se
+                // enteran (4.16).
+                presente: presente
+                    || matches!(clase, ClaseGenerico::GuardiaCiudad | ClaseGenerico::Soldado),
+                dormido: false,
             },
         });
     }
@@ -98,6 +103,7 @@ fn ficha_de_actor(
         salio: false,
         transportado_por: None,
         presente: false,
+        dormido: false,
     })
 }
 

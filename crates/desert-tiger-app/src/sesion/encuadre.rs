@@ -1,9 +1,9 @@
 //! Encuadres del combate táctico: de los sucesos del pulso se elige un solo
 //! momento, el más importante, y se redacta con los nombres de los Actores.
 use crate::encuentro::{
-    CasillaPeligroVisible, ClaseEfecto, ClaseIndicacion, ComportamientoVisible, EfectoVisible,
-    EncuadreEncuentro, FraseVisible, GravedadHerida, ImportanciaEncuadre, IndicacionVisible,
-    ManchaVisible, PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
+    ClaseEfecto, ClaseIndicacion, ComportamientoVisible, EfectoVisible, EncuadreEncuentro,
+    FraseVisible, GravedadHerida, ImportanciaEncuadre, IndicacionVisible, ManchaVisible,
+    PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
 };
 use desert_tiger_core::encuentros::Identidad;
 use desert_tiger_core::encuentros::{
@@ -29,6 +29,33 @@ pub(super) fn efectos(
     let r = Redactor { m, nombre };
     let previa = |id: IdFicha| antes.iter().find(|f| f.id == id);
     let mut v = vec![];
+    // El choque de una carga va primero: todos los que chocan a la vez.
+    for s in &m.sucesos {
+        if let Suceso::ChoqueDeCarga { fichas } = s {
+            let fichas: Vec<(usize, (u16, u16, u16))> = fichas
+                .iter()
+                .filter_map(|id| Some((m.ficha(*id)?, previa(*id)?)))
+                .filter(|(f, _)| m.ficha_observable(f))
+                // Donde estaban al chocar, antes de los empujes.
+                .map(|(f, a)| (usize::from(f.id.0), coordenadas(a.posicion)))
+                .collect();
+            if !fichas.is_empty() {
+                let frase = r.frase(
+                    None,
+                    v.len(),
+                    &[
+                        "¡Chocan!".into(),
+                        "¡Choque!".into(),
+                        "¡Se estrellan las líneas!".into(),
+                    ],
+                );
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Choque { fichas },
+                    frase,
+                });
+            }
+        }
+    }
     for f in &m.fichas {
         let Some(a) = previa(f.id) else { continue };
         if f.golpes <= a.golpes || !m.ficha_observable(f) {
@@ -492,15 +519,13 @@ pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisib
                 (TipoComportamiento::Juntos, true) => "forman",
                 (TipoComportamiento::Juntos, false) => "sostienen",
                 (TipoComportamiento::Cargar, true) => match etapa {
-                    Some(EtapaCarga::Reunion) => "se reúnen",
-                    Some(EtapaCarga::Avance) => "avanzan en bloque",
-                    _ => "acometen",
+                    Some(EtapaCarga::Arrimarse) => "se arriman",
+                    Some(EtapaCarga::Correr) => "corren",
+                    _ => "chocan",
                 },
                 (TipoComportamiento::Cargar, false) => "chocan",
                 (TipoComportamiento::Perseguir, true) => "persiguen",
                 (TipoComportamiento::Perseguir, false) => "los alcanzan",
-                (TipoComportamiento::AlCaido, true) => "acuden",
-                (TipoComportamiento::AlCaido, false) => "lo cubren",
                 (TipoComportamiento::PorElJefe, true) => "se abren paso",
                 (TipoComportamiento::PorElJefe, false) => "asaltan",
                 (TipoComportamiento::Pelear, true) => "se acercan",
@@ -513,9 +538,9 @@ pub(super) fn comportamientos_visibles(m: &Encuentro) -> Vec<ComportamientoVisib
                 // La escolta no se queda: sigue corriendo aunque la alcancen.
                 (TipoComportamiento::Escoltar, _, _) => PasoVisible::Carrera,
                 (_, false, _) => PasoVisible::Quieto,
-                (TipoComportamiento::Cargar, _, Some(EtapaCarga::Acometida))
+                (TipoComportamiento::Cargar, _, Some(EtapaCarga::Correr))
                 | (TipoComportamiento::Perseguir, _, _) => PasoVisible::Carrera,
-                (TipoComportamiento::Cargar, _, _) => PasoVisible::Marcha,
+                (TipoComportamiento::Cargar, _, Some(EtapaCarga::Arrimarse)) => PasoVisible::Marcha,
                 _ => PasoVisible::Quieto,
             };
             Some(ComportamientoVisible {
@@ -533,9 +558,8 @@ pub(super) fn nombre_comportamiento(tipo: TipoComportamiento) -> &'static str {
         TipoComportamiento::Juntos => "Juntos",
         TipoComportamiento::Cargar => "Cargar",
         TipoComportamiento::Perseguir => "Perseguir",
-        TipoComportamiento::AlCaido => "Al caído",
         TipoComportamiento::Escoltar => "Escoltar",
-        TipoComportamiento::PorElJefe => "Por el jefe",
+        TipoComportamiento::PorElJefe => "A la cabeza",
         TipoComportamiento::Pelear => "Pelear",
         TipoComportamiento::Huir => "Huir",
         _ => "Combatir",
@@ -547,9 +571,8 @@ fn rotulo_comportamiento(tipo: TipoComportamiento) -> &'static str {
         TipoComportamiento::Juntos => "¡Juntos!",
         TipoComportamiento::Cargar => "¡Carga!",
         TipoComportamiento::Perseguir => "¡A por ellos!",
-        TipoComportamiento::AlCaido => "¡Al caído!",
         TipoComportamiento::Escoltar => "¡Sáquenlo!",
-        TipoComportamiento::PorElJefe => "¡Por el jefe!",
+        TipoComportamiento::PorElJefe => "¡A la cabeza!",
         TipoComportamiento::Pelear => "¡Duro con ellos!",
         TipoComportamiento::Huir => "¡Huyen!",
         _ => "¡Combate!",
@@ -568,19 +591,6 @@ pub(super) fn postura(m: &Encuentro, f: &Ficha) -> PosturaFicha {
     } else {
         PosturaFicha::Firme
     }
-}
-
-pub(super) fn peligro(m: &Encuentro) -> Vec<CasillaPeligroVisible> {
-    m.peligro_visible()
-        .into_iter()
-        .map(|(p, llegada, brecha)| CasillaPeligroVisible {
-            x: p.x,
-            y: p.y,
-            z: p.z,
-            llegada,
-            brecha,
-        })
-        .collect()
 }
 
 struct Redactor<'a> {
@@ -742,10 +752,16 @@ impl Redactor<'_> {
             let clase = match papel {
                 Papel::Carga { .. } | Papel::Asalto { .. } => ClaseIndicacion::Ataque,
                 Papel::Portador(_) => ClaseIndicacion::Rescate,
-                Papel::Linea(_) | Papel::Cubridor(_) => ClaseIndicacion::Linea,
+                Papel::Linea(_) | Papel::Arrime { .. } => ClaseIndicacion::Linea,
                 _ => continue,
             };
             let (clase, camino) = match intencion.get(id) {
+                Some(camino) if self.m.contracarga(*id) => {
+                    (ClaseIndicacion::Contracarga, camino.clone())
+                }
+                Some(camino) if matches!(papel, Papel::Arrime { .. }) => {
+                    (ClaseIndicacion::Linea, camino.clone())
+                }
                 Some(camino) => (ClaseIndicacion::Ataque, camino.clone()),
                 None => (clase, self.m.ruta_planeada(*id)),
             };
@@ -756,7 +772,7 @@ impl Redactor<'_> {
             if ruta.len() > 1 {
                 v.push(IndicacionVisible::Flecha { clase, ruta });
             }
-            if let Papel::Linea(q) | Papel::Cubridor(q) = *papel {
+            if let Papel::Linea(q) | Papel::Arrime { casilla: q, .. } = *papel {
                 v.push(IndicacionVisible::Casilla {
                     clase: ClaseIndicacion::Linea,
                     en: coordenadas(q),
@@ -786,7 +802,6 @@ impl Redactor<'_> {
                 }
                 let mut foco = self.foco(participantes);
                 if let MotivoComportamiento::Apertura { blanco: x }
-                | MotivoComportamiento::CompaneroCaido { caido: x }
                 | MotivoComportamiento::JefeExpuesto { jefe: x }
                 | MotivoComportamiento::Desesperacion { jefe: x } = motivo
                     && self.observable(*x)
@@ -822,16 +837,31 @@ impl Redactor<'_> {
             Suceso::Acometida {
                 aliado,
                 participantes,
+                contracarga,
+                ..
             } => {
                 if !self.alguno_observable(participantes) {
                     return None;
                 }
                 let a = self.sujeto_de(*aliado, participantes);
-                let variantes = [
-                    format!("{a} y los suyos rompen la marcha y acometen."),
-                    format!("¡Ahora! La línea de {a} se lanza al choque."),
-                    format!("Ya están encima: {a} y los suyos acometen."),
-                ];
+                let variantes = if *contracarga {
+                    [
+                        format!("¡Contracarga! {a} y los suyos salen a su encuentro."),
+                        format!("{a} y los suyos no esperan: corren al choque."),
+                        format!("¡Contracarga! {a} y los suyos van de frente."),
+                    ]
+                } else {
+                    [
+                        format!("¡Carga! {a} y los suyos se lanzan."),
+                        format!("¡Ahora! {a} y los suyos salen corriendo al choque."),
+                        format!("¡Carga! {a} y los suyos van todos a la vez."),
+                    ]
+                };
+                let rotulo = if *contracarga {
+                    "¡Contracarga!"
+                } else {
+                    "¡Carga!"
+                };
                 let mut e = self.encuadre(
                     TipoEncuadre::Comportamiento,
                     ImportanciaEncuadre::Alta,
@@ -840,7 +870,7 @@ impl Redactor<'_> {
                     &variantes,
                 );
                 e.rotulos
-                    .extend(self.rotulo(*aliado, participantes, "¡Acometen!"));
+                    .extend(self.rotulo(*aliado, participantes, rotulo));
                 if let Some(b) = self
                     .m
                     .combate_vigente(*aliado)
@@ -983,6 +1013,11 @@ impl Redactor<'_> {
                 format!("Quietos los arrollan. {a} manda salirles al paso."),
                 format!("{a} y los suyos responden la carga con otra."),
             ],
+            (TipoComportamiento::Cargar, MotivoComportamiento::LineaFinal { .. }) => vec![
+                format!("{a} mide al rival y decide no esperar: cargan."),
+                format!("Si hay que pelear, mejor golpear primero: {a} manda cargar."),
+                format!("{a} y los suyos se preparan para lanzarse."),
+            ],
             (TipoComportamiento::Perseguir, _) => vec![
                 format!("{a} ve que se van: ¡a por ellos!"),
                 format!("{a} y los suyos se lanzan detrás de los que huyen."),
@@ -991,19 +1026,6 @@ impl Redactor<'_> {
             (TipoComportamiento::Cargar, _) => vec![
                 format!("{a} y los suyos son más: cargan."),
                 format!("Con el número a favor, {a} manda cargar."),
-            ],
-            (TipoComportamiento::AlCaido, MotivoComportamiento::CompaneroCaido { caido }) => {
-                let c = self.nombre_de(caido);
-                vec![
-                    format!("{a} corre hacia {c}, caído."),
-                    format!("¡{c} está en el suelo! {a} va por él."),
-                    format!("{a} no deja a {c} atrás."),
-                ]
-            }
-            (TipoComportamiento::PorElJefe, MotivoComportamiento::Orden) => vec![
-                format!("¡Ahora! {a} y los suyos salen de las sombras."),
-                format!("{a} da la señal y el grupo se lanza sobre su presa."),
-                format!("Ya no hay que esconderse: {a} y los suyos se lanzan."),
             ],
             (TipoComportamiento::PorElJefe, MotivoComportamiento::Desesperacion { jefe }) => {
                 let j = self.nombre_de(jefe);
@@ -1074,6 +1096,9 @@ impl Redactor<'_> {
             DesenlaceComportamiento::SeEstrellan => {
                 s(&["La carga se estrella.", "La carga choca y no pasa."])
             }
+            DesenlaceComportamiento::EnElVacio => {
+                s(&["La carga da en el vacío.", "La carga no encuentra a nadie."])
+            }
             DesenlaceComportamiento::QuedaSolo(f) => {
                 let x = self.nombre_de(f);
                 vec![
@@ -1083,13 +1108,6 @@ impl Redactor<'_> {
             }
             DesenlaceComportamiento::Salvado => s(&["Lo ponen a salvo.", "Lo sacan del alcance."]),
             DesenlaceComportamiento::LleganTarde => s(&["Llegan tarde.", "No llegan a tiempo."]),
-            DesenlaceComportamiento::CaeOtro(f) => {
-                let x = self.nombre_de(f);
-                vec![
-                    format!("{x} también cae."),
-                    format!("Al intentarlo, cae {x}."),
-                ]
-            }
             DesenlaceComportamiento::JefeCae => {
                 let j = jefe();
                 vec![format!("¡Cae {j}!"), format!("{j} se desploma.")]

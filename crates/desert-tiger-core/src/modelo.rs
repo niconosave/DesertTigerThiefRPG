@@ -1687,6 +1687,36 @@ impl Mundo {
                         cambios.push(CambioConfirmado::EsclavitudRegistrada { actor, amo });
                     }
                 }
+                OperacionMundo::RegistrarEnemistad { actor, enemigo } => {
+                    for id in [actor, enemigo] {
+                        if resolver_actor(&actores_virtuales, id).is_none() {
+                            return Err(ErrorOperacionMundo::ActorDesconocido { actor: id });
+                        }
+                    }
+                    if actor == enemigo {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
+                    let origen = ExtremoRelacion::Actor(actor);
+                    let destino = ExtremoRelacion::Actor(enemigo);
+                    if !relaciones_virtuales.iter().any(|r| {
+                        r.tipo == TipoRelacion::EnemigoDe
+                            && ((r.origen == origen && r.destino == destino)
+                                || (r.origen == destino && r.destino == origen))
+                    }) {
+                        let id = IdRelacion::desde_posicion(relaciones_virtuales.len())
+                            .map_err(|_| ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+                        relaciones_virtuales.push(Relacion {
+                            id,
+                            tipo: TipoRelacion::EnemigoDe,
+                            origen,
+                            destino,
+                            mercancia: None,
+                        });
+                        por_actor[actor.indice().unwrap()].push(id);
+                        por_actor[enemigo.indice().unwrap()].push(id);
+                        cambios.push(CambioConfirmado::EnemistadRegistrada { actor, enemigo });
+                    }
+                }
                 OperacionMundo::RegistrarConocimiento { actor, lugar } => {
                     let ai = actor
                         .indice()
@@ -1838,6 +1868,12 @@ pub enum OperacionMundo {
         actor: IdActor,
         lugar: IdLugar,
     },
+    /// El actor pasa a ser `EnemigoDe` el otro, si no lo era (contrato 15,
+    /// 4.18).
+    RegistrarEnemistad {
+        actor: IdActor,
+        enemigo: IdActor,
+    },
     RegistrarConocimiento {
         actor: IdActor,
         lugar: IdLugar,
@@ -1939,6 +1975,10 @@ pub enum CambioConfirmado {
     EsclavitudRegistrada {
         actor: IdActor,
         amo: IdActor,
+    },
+    EnemistadRegistrada {
+        actor: IdActor,
+        enemigo: IdActor,
     },
     ConocimientoRegistrado {
         actor: IdActor,
@@ -3603,6 +3643,32 @@ mod pruebas {
         let actor = mundo.actor(id_actor(0)).expect("Actor existente");
         assert!(!actor.tiene_caracteristica(&fatigado));
         assert!(actor.tiene_caracteristica(&herido));
+    }
+
+    #[test]
+    fn registrar_enemistad_la_crea_una_sola_vez() {
+        let mut mundo = Mundo::nuevo(datos_validos()).expect("Mundo válido");
+        let enemistad = |a, b| OperacionMundo::RegistrarEnemistad {
+            actor: id_actor(a),
+            enemigo: id_actor(b),
+        };
+        let cambios = mundo
+            .aplicar_lote(LoteOperaciones::nuevo(vec![enemistad(0, 1)]).unwrap())
+            .expect("lote válido");
+        assert_eq!(cambios.como_slice().len(), 1);
+        // Ya son enemigos, en cualquier sentido: no se repite.
+        let cambios = mundo
+            .aplicar_lote(LoteOperaciones::nuevo(vec![enemistad(1, 0), enemistad(0, 1)]).unwrap())
+            .expect("lote válido");
+        assert!(cambios.como_slice().is_empty());
+        let enemistades = mundo
+            .relaciones_de(ExtremoRelacion::Actor(id_actor(0)))
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|id| mundo.relacion(*id))
+            .filter(|r| r.tipo() == TipoRelacion::EnemigoDe)
+            .count();
+        assert_eq!(enemistades, 1);
     }
 
     #[test]

@@ -9,6 +9,8 @@ mod eventos_pruebas;
 #[cfg(test)]
 mod pasajes_pruebas;
 mod registro_combate;
+mod serie_prueba;
+pub use serie_prueba::FilaCombatePrueba;
 use crate::contenido::{
     ArteLugar, ClaveTipoTile, ContenidoValidado, CoordenadaMapa, EstadoMapa, RetratoActor,
 };
@@ -140,6 +142,8 @@ pub enum VistaSesion {
     PresentandoAccion(VistaFragmento),
     EsperandoDecision(VistaDecision),
     Fatal(VistaFatal),
+    /// Al final de los combates de prueba: una fila por combate.
+    ResultadosCombates(Vec<FilaCombatePrueba>),
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VistaMundo {
@@ -370,6 +374,10 @@ pub struct Partida {
     /// Opción de desarrollo: el escenario de los próximos ataques, por su
     /// lugar en `escenarios_de_desarrollo`; sin él, el que sale del mundo.
     escenario_forzado: Option<usize>,
+    /// Opción de desarrollo: la franja del día de los próximos ataques.
+    franja_forzada: Option<desert_tiger_core::encuentros::Franja>,
+    /// Los combates de prueba, si la partida es solo eso.
+    serie: Option<serie_prueba::Serie>,
 }
 fn error_crear(detalle: String) -> ErrorCrearPartida {
     ErrorCrearPartida {
@@ -442,6 +450,8 @@ impl Partida {
             ordinal: 0,
             invulnerables: false,
             escenario_forzado: None,
+            franja_forzada: None,
+            serie: None,
         };
         if let Err(e) = partida.abrir_fechas(inicio, true, eventos_partida::Continuacion::Inicial) {
             partida.fatal(CodigoFatalSesion::EventoNarrativo, e);
@@ -486,6 +496,32 @@ impl Partida {
             (actual + 1) % (n + 1)
         };
         self.escenario_forzado = siguiente.checked_sub(1);
+    }
+    /// Opción de desarrollo: la franja de los próximos ataques, o `None` si
+    /// llegan a la hora de siempre (contrato 15, 4.17).
+    pub fn franja_forzada(&self) -> Option<&'static str> {
+        self.franja_forzada.map(|f| f.nombre())
+    }
+    /// Pasa a la franja siguiente (o a la anterior, con `atras`); después de
+    /// la última vuelve a la hora de siempre.
+    pub fn cambiar_franja_forzada(&mut self, atras: bool) {
+        use desert_tiger_core::encuentros::Franja;
+        let n = Franja::TODAS.len();
+        let actual = self
+            .franja_forzada
+            .and_then(|f| Franja::TODAS.iter().position(|t| *t == f))
+            .map_or(0, |i| i + 1);
+        let siguiente = if atras {
+            (actual + n) % (n + 1)
+        } else {
+            (actual + 1) % (n + 1)
+        };
+        self.franja_forzada = siguiente.checked_sub(1).map(|i| Franja::TODAS[i]);
+    }
+    /// La hora de los próximos ataques.
+    pub(crate) fn hora_del_ataque(&self) -> u8 {
+        self.franja_forzada
+            .map_or(desert_tiger_core::encuentros::HORA_DE_LLEGADA, |f| f.hora())
     }
     /// Proyección de depuración: revela el terreno actual sin alterar la exploración.
     pub fn mapa_completo_para_desarrollo(&self) -> VistaMapa {
@@ -1908,6 +1944,7 @@ mod pruebas {
                 VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                     panic!("vista inesperada durante Viajar")
                 }
+                VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
                 VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
             };
         }
@@ -1984,6 +2021,7 @@ mod pruebas {
                         VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                             panic!("vista inesperada durante Viajar")
                         }
+                        VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
                         VistaSesion::Fatal(f) => {
                             panic!("destino {destino:?}, semilla {semilla}: {}", f.mensaje)
                         }
@@ -2026,6 +2064,7 @@ mod pruebas {
                     VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                         panic!("vista inesperada durante Viajar")
                     }
+                    VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
                     VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
                 };
             }

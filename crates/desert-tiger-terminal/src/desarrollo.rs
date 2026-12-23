@@ -43,6 +43,8 @@ pub(crate) struct OpcionesMenu {
     pub invulnerables: bool,
     /// El escenario forzado de los próximos ataques, si hay.
     pub escenario: Option<&'static str>,
+    /// La franja del día forzada de los próximos ataques, si hay.
+    pub franja: Option<&'static str>,
 }
 
 pub(crate) fn dibujar_menu(
@@ -58,9 +60,10 @@ pub(crate) fn dibujar_menu(
         mapa_completo,
         invulnerables,
         escenario,
+        franja,
     } = opciones;
     let ancho = 72.min(area.width);
-    let alto = 13.min(area.height);
+    let alto = 14.min(area.height);
     let ventana = Rect::new(
         area.x + (area.width - ancho) / 2,
         area.y + (area.height - alto) / 2,
@@ -80,13 +83,15 @@ pub(crate) fn dibujar_menu(
     let marca_invulnerables = if invulnerables { "x" } else { " " };
     let cursor = |opcion| if foco == opcion { ">" } else { " " };
     let escenario = escenario.unwrap_or("el del mundo");
+    let franja = franja.unwrap_or("la de siempre (tarde)");
     let texto = format!(
-        "{} [{marca}] Mostrar conexiones de lugares [C]\n{} [{marca_coordenadas}] Inspeccionar coordenadas [I]\n{} [{marca_mapa}] Mostrar mapa completo [M]\n{} [{marca_invulnerables}] Grupo invulnerable en los encuentros [G]\n{} Escenario de los ataques [E]: ← {escenario} →\n\n↑/↓: elegir | Enter / Espacio: alternar | ←/→: escenario\nEsc / D: volver al mapa",
+        "{} [{marca}] Mostrar conexiones de lugares [C]\n{} [{marca_coordenadas}] Inspeccionar coordenadas [I]\n{} [{marca_mapa}] Mostrar mapa completo [M]\n{} [{marca_invulnerables}] Grupo invulnerable en los encuentros [G]\n{} Escenario de los ataques [E]: ← {escenario} →\n{} Hora de los ataques [H]: ← {franja} →\n\n↑/↓: elegir | Enter / Espacio: alternar | ←/→: cambiar\nEsc / D: volver al mapa",
         cursor(0),
         cursor(1),
         cursor(2),
         cursor(3),
         cursor(4),
+        cursor(5),
     );
     frame.render_widget(
         Paragraph::new(texto).style(recursos.ui.texto_normal),

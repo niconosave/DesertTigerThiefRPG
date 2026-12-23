@@ -1,0 +1,509 @@
+//! Combates de prueba (PLAN-2026-094; diseño de los combates de prueba, 3):
+//! unos pocos combates armados de antemano para mirar cómo pelea la IA. Cada
+//! uno dice su lugar, cuántos hay de cada lado, si empiezan en alerta y dónde
+//! empiezan. Se arman con un mundo falso de iguales, sin el contenido, y no
+//! salen en la partida.
+use super::recetas::vacia::{Obstaculo, Vacia};
+use super::*;
+use crate::{
+    ActorInicial, Caracteristica, DatosInicialesMundo, ExtremoRelacion, Fecha, IdLugar, IdMapa,
+    IdObjeto, LugarInicial, Mes, ObjetoInicial, RelacionInicial, TipoRelacion, UbicacionActor,
+};
+
+/// Cómo empieza el combate.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Inicio {
+    /// Los dos bandos saben del otro: nadie se infiltra.
+    Alerta,
+    /// Los rivales vigilan y el grupo entra en silencio.
+    Silencio,
+}
+
+/// Dónde se pelea.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Lugar {
+    Vacio(Vacia),
+    /// Un escenario del menú de desarrollo, por su nombre, con los
+    /// defensores que salen del mundo falso y su vigilancia.
+    Forzado(&'static str),
+}
+
+/// Un combate de prueba.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CombateDePrueba {
+    pub nombre: &'static str,
+    lugar: Lugar,
+    /// Cuántos hay en el grupo y entre los rivales; en un escenario de
+    /// siempre (`rivales` 0), los rivales salen del mundo.
+    pub grupo: u8,
+    pub rivales: u8,
+    pub inicio: Inicio,
+    /// Los rivales empiezan repartidos por su mitad, sin formación; si no,
+    /// cada bando empieza junto.
+    rivales_dispersos: bool,
+    /// Columnas entre el frente de un bando y el del otro.
+    separacion: u16,
+    /// Robar un tesoro en vez de matar al jefe: el tesoro queda adelante del
+    /// grupo, con uno del grupo caído al lado (diseño, 3.4, combate 10).
+    robo: bool,
+}
+
+const CHICO: Vacia = Vacia {
+    ancho: 40,
+    alto: 24,
+    obstaculo: Obstaculo::Ninguno,
+};
+const GRANDE: Vacia = Vacia {
+    ancho: 48,
+    alto: 32,
+    obstaculo: Obstaculo::Ninguno,
+};
+const PASOS: Vacia = Vacia {
+    obstaculo: Obstaculo::Pasos,
+    ..GRANDE
+};
+const ESCALERA: Vacia = Vacia {
+    obstaculo: Obstaculo::Escalera,
+    ..CHICO
+};
+/// Cerca: a unos pocos pulsos, sin tiempo de sobra para acomodarse.
+const CERCA: u16 = 16;
+/// Lejos: los rivales en el otro extremo; hay tiempo para acomodarse.
+const LEJOS: u16 = 38;
+/// En la escalera: cada bando a unas ocho casillas de su punta.
+const POR_LA_ESCALERA: u16 = 26;
+
+const fn combate(
+    nombre: &'static str,
+    vacia: Vacia,
+    grupo: u8,
+    rivales: u8,
+    inicio: Inicio,
+    rivales_dispersos: bool,
+) -> CombateDePrueba {
+    CombateDePrueba {
+        nombre,
+        lugar: Lugar::Vacio(vacia),
+        grupo,
+        rivales,
+        inicio,
+        rivales_dispersos,
+        separacion: CERCA,
+        robo: false,
+    }
+}
+
+/// La serie, en el orden del diseño (3.4).
+const COMBATES: &[CombateDePrueba] = &[
+    combate(
+        "Vacío, 3 contra 3, en alerta",
+        CHICO,
+        3,
+        3,
+        Inicio::Alerta,
+        false,
+    ),
+    combate(
+        "Vacío, 3 contra 3, sin alerta",
+        CHICO,
+        3,
+        3,
+        Inicio::Silencio,
+        false,
+    ),
+    combate(
+        "Vacío, 8 contra 8, en alerta",
+        GRANDE,
+        8,
+        8,
+        Inicio::Alerta,
+        false,
+    ),
+    combate(
+        "Vacío, 8 contra 8, sin alerta",
+        GRANDE,
+        8,
+        8,
+        Inicio::Silencio,
+        false,
+    ),
+    combate(
+        "Vacío, 3 contra 3, rivales dispersos, en alerta",
+        CHICO,
+        3,
+        3,
+        Inicio::Alerta,
+        true,
+    ),
+    combate(
+        "Vacío, 3 contra 5, en alerta",
+        CHICO,
+        3,
+        5,
+        Inicio::Alerta,
+        false,
+    ),
+    CombateDePrueba {
+        separacion: LEJOS,
+        ..combate(
+            "Pasos angostos, 3 contra 7, en alerta, lejos",
+            PASOS,
+            3,
+            7,
+            Inicio::Alerta,
+            false,
+        )
+    },
+    CombateDePrueba {
+        separacion: POR_LA_ESCALERA,
+        ..combate(
+            "Escalera, 4 contra 4, en alerta",
+            ESCALERA,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
+    },
+    CombateDePrueba {
+        nombre: "Palacio, 4 contra los suyos, sin alerta",
+        lugar: Lugar::Forzado("Palacio, barrio viejo, sin agua"),
+        grupo: 4,
+        rivales: 0,
+        inicio: Inicio::Silencio,
+        rivales_dispersos: false,
+        separacion: 0,
+        robo: false,
+    },
+    CombateDePrueba {
+        separacion: LEJOS,
+        robo: true,
+        ..combate(
+            "Evacuación: robo en el vacío, 4 contra 4, en alerta, lejos",
+            GRANDE,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
+    },
+];
+
+/// Los combates de prueba, en orden.
+pub fn combates_de_prueba() -> &'static [CombateDePrueba] {
+    COMBATES
+}
+
+/// Lo que el tesoro de la evacuación está adelante del grupo: el viaje
+/// de ida y vuelta le da tiempo a los rivales de llegar.
+const ADENTRO: u16 = 16;
+
+/// Distancia mínima entre dos rivales dispersos.
+const SEPARACION_DISPERSOS: u16 = 5;
+
+fn tesoro() -> IdObjeto {
+    IdObjeto::desde_posicion(0).expect("id de objeto de prueba")
+}
+
+fn actor(i: usize) -> IdActor {
+    IdActor::desde_posicion(i).expect("id de actor de prueba")
+}
+
+impl CombateDePrueba {
+    /// El mundo falso: el grupo y el jefe rival son actores sin rasgos, todos
+    /// iguales, en un único lugar. Los demás rivales son genéricos.
+    pub fn mundo(&self) -> Result<Mundo, ErrorEncuentro> {
+        let lugar = IdLugar::desde_posicion(0).map_err(|_| "lugar de prueba")?;
+        let grupo = usize::from(self.grupo);
+        let datos = DatosInicialesMundo {
+            colectivos: vec![],
+            mapa: IdMapa::desde_posicion(0).map_err(|_| "mapa de prueba")?,
+            fecha: Fecha::nueva(2026, Mes::Enero, 1).map_err(|_| "fecha de prueba")?,
+            lugares: vec![LugarInicial {
+                id: lugar,
+                caracteristicas: vec![],
+            }],
+            actores: (0..=grupo)
+                .map(|i| ActorInicial {
+                    id: actor(i),
+                    ubicacion: UbicacionActor::EnLugar(lugar),
+                    caracteristicas: vec![],
+                })
+                .collect(),
+            actor_jugador: actor(0),
+            companeros: (1..grupo).map(actor).collect(),
+            variables_globales: vec![],
+            relaciones: if self.robo {
+                vec![RelacionInicial {
+                    mercancia: None,
+                    tipo: TipoRelacion::GuardadoEn,
+                    origen: ExtremoRelacion::Objeto(tesoro()),
+                    destino: ExtremoRelacion::Lugar(lugar),
+                }]
+            } else {
+                vec![]
+            },
+        };
+        let objetos = if self.robo {
+            vec![ObjetoInicial {
+                id: tesoro(),
+                caracteristicas: vec![
+                    Caracteristica::nueva("tesoro".into()).map_err(|_| "rasgo de prueba")?,
+                ],
+            }]
+        } else {
+            vec![]
+        };
+        Mundo::nuevo_con_elementos(datos, 0, objetos).map_err(|_| "mundo de prueba".into())
+    }
+
+    /// El jefe rival: el actor que sigue al grupo.
+    pub fn jefe_rival(&self) -> IdActor {
+        actor(usize::from(self.grupo))
+    }
+
+    /// Arma el encuentro sobre `mundo`, que tiene que ser el de
+    /// [`CombateDePrueba::mundo`]. La misión es matar al jefe rival.
+    pub fn encuentro(
+        &self,
+        mundo: &Mundo,
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<Encuentro, ErrorEncuentro> {
+        let vacia = match self.lugar {
+            Lugar::Vacio(vacia) => vacia,
+            Lugar::Forzado(nombre) => return self.forzado(nombre, mundo, azar),
+        };
+        let receta = Receta::Vacia(vacia);
+        let grupo: Vec<IdActor> = (0..usize::from(self.grupo)).map(actor).collect();
+        let jefe = self.jefe_rival();
+        // Al robar, el jefe es un defensor más; al matar, va aparte.
+        let defensores = self
+            .robo
+            .then_some(Identidad::Actor(jefe))
+            .into_iter()
+            .chain((1..self.rivales).map(|numero| Identidad::Generico {
+                clase: ClaseGenerico::Guardia,
+                numero,
+            }))
+            .collect();
+        let pedido = Pedido {
+            mundo,
+            grupo: &grupo,
+            mision: if self.robo {
+                Mision::Robar(tesoro())
+            } else {
+                Mision::Matar(jefe)
+            },
+            jefe: Some(jefe),
+            defensores,
+            escoltas: BTreeSet::new(),
+            presentes: vec![],
+            tipo: receta.tipo(),
+            ambiente: BTreeSet::new(),
+            receta,
+            hora: mision::HORA_DE_LLEGADA,
+        };
+        let mut e = Encuentro::construir(&pedido, azar, None)?;
+        self.ubicar(&mut e, vacia, azar)?;
+        match self.inicio {
+            Inicio::Alerta => e.abrir_combate(),
+            Inicio::Silencio => {
+                let hacia = Posicion {
+                    x: 0,
+                    y: vacia.medio(),
+                    z: 1,
+                };
+                e.vigilar_hacia(hacia);
+            }
+        }
+        e.recordar_terreno();
+        e.registrar_direccion(false);
+        Ok(e)
+    }
+
+    /// Un escenario de siempre sobre el mundo falso, sin tocar a nadie: los
+    /// defensores y la vigilancia salen como en la partida.
+    fn forzado(
+        &self,
+        nombre: &str,
+        mundo: &Mundo,
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<Encuentro, ErrorEncuentro> {
+        let escenario = super::escenarios_de_desarrollo()
+            .iter()
+            .find(|e| e.nombre == nombre)
+            .ok_or("escenario de prueba desconocido")?;
+        let situacion = SituacionMision {
+            lugar: IdLugar::desde_posicion(0).map_err(|_| "lugar de prueba")?,
+            grupo: (0..usize::from(self.grupo)).map(actor).collect(),
+            mision: Mision::Matar(self.jefe_rival()),
+            hora: mision::HORA_DE_LLEGADA,
+        };
+        let semilla = sortear(azar, usize::MAX)? as u64;
+        let mut e = Encuentro::generar_forzado(mundo, &situacion, semilla, Some(escenario), azar)?;
+        if self.inicio == Inicio::Alerta {
+            e.abrir_combate();
+            e.registrar_direccion(false);
+        }
+        Ok(e)
+    }
+
+    /// Cada bando en su lado: el grupo junto al oeste, mirando al este; los
+    /// rivales juntos enfrente, a `separacion` columnas, o dispersos por su
+    /// mitad.
+    fn ubicar(
+        &self,
+        e: &mut Encuentro,
+        vacia: Vacia,
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<(), ErrorEncuentro> {
+        let medio = vacia.medio();
+        let frente_grupo = 4;
+        let grupo: Vec<usize> = (0..e.fichas.len())
+            .filter(|&i| e.fichas[i].aliado)
+            .collect();
+        let rivales: Vec<usize> = (0..e.fichas.len())
+            .filter(|&i| !e.fichas[i].aliado)
+            .collect();
+        for (k, p) in bloque(grupo.len(), frente_grupo, medio, -1)
+            .into_iter()
+            .enumerate()
+        {
+            e.fichas[grupo[k]].posicion = Posicion {
+                z: vacia.pie(p.x),
+                ..p
+            };
+        }
+        let frente_rival = frente_grupo + self.separacion;
+        let casillas = if self.rivales_dispersos {
+            dispersos(rivales.len(), vacia, azar)?
+        } else {
+            bloque(rivales.len(), frente_rival, medio, 1)
+        };
+        if self.robo {
+            // El tesoro, `ADENTRO` casillas adelante del grupo; el caído, el
+            // último del grupo, al lado.
+            let en = Posicion {
+                x: frente_grupo + ADENTRO,
+                y: medio,
+                z: vacia.pie(frente_grupo + ADENTRO),
+            };
+            if let Some(b) = &mut e.botin {
+                b.posicion = en;
+            }
+            let caido = *grupo.last().ok_or("grupo vacío")?;
+            e.fichas[caido].posicion = Posicion { x: en.x + 1, ..en };
+            e.fichas[caido].golpes = 2;
+        }
+        for (k, p) in casillas.into_iter().enumerate() {
+            e.fichas[rivales[k]].posicion = Posicion {
+                z: vacia.pie(p.x),
+                ..p
+            };
+        }
+        Ok(())
+    }
+}
+
+/// `n` casillas juntas: columnas de hasta cuatro filas centradas en `medio`,
+/// la primera en `frente` y las demás hacia `atras` (-1 al oeste, 1 al este).
+fn bloque(n: usize, frente: u16, medio: u16, atras: i32) -> Vec<Posicion> {
+    let filas = if n <= 4 { n } else { n.div_ceil(2) };
+    (0..n)
+        .map(|k| {
+            let (columna, fila) = (k / filas, k % filas);
+            let x = i32::from(frente) + atras * columna as i32;
+            let y = i32::from(medio) - (filas as i32) / 2 + fila as i32;
+            Posicion {
+                x: x as u16,
+                y: y as u16,
+                z: 1,
+            }
+        })
+        .collect()
+}
+
+/// `n` casillas al azar en la mitad este, lejos unas de otras.
+fn dispersos(
+    n: usize,
+    vacia: Vacia,
+    azar: &mut dyn FuenteAzar,
+) -> Result<Vec<Posicion>, ErrorEncuentro> {
+    let desde = vacia.ancho / 2 + 2;
+    let (ancho, alto) = (vacia.ancho - 1 - desde, vacia.alto - 2);
+    let mut elegidas: Vec<Posicion> = vec![];
+    for _ in 0..n * 200 {
+        if elegidas.len() == n {
+            break;
+        }
+        let p = Posicion {
+            x: desde + sortear(azar, usize::from(ancho))? as u16,
+            y: 1 + sortear(azar, usize::from(alto))? as u16,
+            z: 1,
+        };
+        if elegidas
+            .iter()
+            .all(|q| distancia(*q, p) >= SEPARACION_DISPERSOS)
+        {
+            elegidas.push(p);
+        }
+    }
+    if elegidas.len() < n {
+        return Err("no hay lugar para los dispersos".into());
+    }
+    Ok(elegidas)
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use std::num::NonZeroUsize;
+
+    struct Lcg(u64);
+    impl FuenteAzar for Lcg {
+        fn elegir_indice(
+            &mut self,
+            n: NonZeroUsize,
+        ) -> Result<usize, crate::azar::ErrorFuenteAzar> {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            Ok(((self.0 >> 33) % n.get() as u64) as usize)
+        }
+    }
+
+    /// Cada combate se arma con los suyos donde corresponde y juega unos
+    /// pulsos sin error.
+    #[test]
+    fn cada_combate_se_arma_y_juega() {
+        for c in combates_de_prueba() {
+            let mundo = c.mundo().unwrap();
+            let mut azar = Lcg(7);
+            let mut e = c
+                .encuentro(&mundo, &mut azar)
+                .unwrap_or_else(|e| panic!("{}: {e:?}", c.nombre));
+            let aliados = e.fichas.iter().filter(|f| f.aliado).count();
+            assert_eq!(aliados, usize::from(c.grupo), "{}", c.nombre);
+            if c.rivales > 0 {
+                assert_eq!(
+                    e.fichas.len() - aliados,
+                    usize::from(c.rivales),
+                    "{}",
+                    c.nombre
+                );
+            }
+            let silencio = !e.sin_enterarse().is_empty();
+            assert_eq!(silencio, c.inicio == Inicio::Silencio, "{}", c.nombre);
+            for _ in 0..5 {
+                if e.desenlace.is_some()
+                    || !e.direccion.decision_evacuacion.is_empty()
+                    || e.direccion.oportunidad.is_some()
+                {
+                    break;
+                }
+                e.avanzar(&mut azar).unwrap();
+            }
+        }
+    }
+}

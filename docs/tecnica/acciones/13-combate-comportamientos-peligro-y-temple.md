@@ -8,6 +8,14 @@
 | Mecánicas | [Combate: comportamientos, mapa de peligro y temple](../../diseno/combate-comportamientos-peligro-y-temple.md), versión 0.2 |
 | Ejecución | [PLAN-2026-058](../../planes/pendientes/2026-12-05-58-combate-comportamientos-peligro-y-temple.md) |
 
+
+> **Aviso (2026-12-19).** La etapa 6 del refactor en capas
+> ([contrato 16](./16-combate-refactor-en-capas.md), sección 4.9) cambió cómo
+> los comportamientos proponen acciones. Ahora dan encargos, y un reparto
+> por bando decide el movimiento de cada uno. Lo que este contrato dice sobre
+> cómo cada participante elige su casilla ya no está vigente. La
+> actualización completa se hace en la etapa 7.
+
 ## 1. Autoridad y alcance
 
 Este contrato traduce el diseño de mecánicas a código. Modifica el
@@ -295,6 +303,15 @@ autor que cambie el terreno no las actualiza. Los comportamientos nunca
 confían solo en una nota y verifican ocupación y peligro al usarla.
 
 ## 5. Mapa de peligro
+
+> **Reemplazado en la etapa 5 del refactor (PLAN-2026-089, «la amenaza entre
+> grupos»).** Las búsquedas ya no recorren el tablero entero: cada una para
+> `MARGEN_AMENAZA` pulsos después de tocar el control del otro bando, o en
+> el horizonte de exposición. Se quitaron la capacidad, las brechas y el
+> desborde (solo los usaban las pruebas y la capa T); queda el frente (las
+> puntas de las vías). La llegada para atacar se calcula al consultarla. La
+> huida sigue el campo de salida (`amenaza.rs`). Lo que sigue describe el
+> diseño original y queda como referencia.
 
 ### Entrada
 
@@ -715,6 +732,16 @@ y la persecución eligen destino cuando el enemigo está en otra altura, para
 que suban o bajen por las escaleras. Pasa también en cualquier escenario con
 pisos (el palacio, los entrepisos de los depósitos). No forma parte del
 PLAN-2026-071.
+
+**Resuelta el 2026-12-13**, con el fuerte (PLAN-2026-072). Eran dos cosas:
+
+- La escena conocida (`escena_conocida_por`) revela, junto a cada umbral
+  de conexión, desde el apoyo hasta dos casillas arriba. Antes llegaba a
+  una, y en una escalera entre espacios apilados la casilla de altura libre
+  del escalón ya era del piso de arriba, sin descubrir: la IA creía que no
+  se podía subir.
+- Un aliado que pelea y no ve a ningún enemigo explora
+  (`comportamiento_combatir`) en vez de esperar.
 
 ## 11. Verificación
 
@@ -1520,6 +1547,9 @@ Segunda etapa de la presentación dramática. Todo se sintetiza en el momento
   graba un WAV por sonido (tres variantes seguidas) y los pasos.
 
 ## 24. Inactividad en lugar de empate (2026-12-09)
+
+> Reemplazado por el contrato 16, §4.3.4 (etapa 5): la inactividad la mide
+> el plan Asaltar con lo que ve el grupo.
 
 Diseño: [inactividad en lugar de
 empate](../../diseno/combate-comportamientos-peligro-y-temple.md#inactividad-en-lugar-de-empate-2026-12-09).

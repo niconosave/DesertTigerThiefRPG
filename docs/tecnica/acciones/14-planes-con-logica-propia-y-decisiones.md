@@ -403,7 +403,9 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
        no un cambio de plan. Cada uno va sin ser visto a una casilla junto al
        objetivo y lo ataca al llegar. Si los descubren en el camino, quedan
        cerca y rodeados. Con la alarma pasan a `Asaltar` con la consigna
-       `PorElJefe` y no se vuelve a preguntar.
+       `PorElJefe` y no se vuelve a preguntar. *PLAN-2026-093, 4.4:* la
+       consigna `PorElJefe` se borró; la opción y la alarma pasan al plan
+       `PorElObjetivo`.
      - «Formar línea y cargar»: consigna `Arrimarse` dentro de `Emboscar`.
        La línea se arrima sin ser vista a dos casillas del enemigo más
        cercano al que puede llegar sin quedar a la vista (si no hay, del más
@@ -453,7 +455,8 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
     quiebra o cuando el jugador responde un empate.
   - Ir por el objetivo: en una misión de matar, `Asaltar` con `PorElJefe` (el
     jefe de la banda es el objetivo); en un robo o un rescate, `Asaltar` con
-    `AlObjetivo`: van derecho por lo que vinieron a buscar.
+    `AlObjetivo`: van derecho por lo que vinieron a buscar. *PLAN-2026-093:*
+    las dos son el plan `PorElObjetivo`.
 - **Un desprevenido no se defiende.** El golpe a un guardia que no se enteró
   ignora su defensa y el apoyo de sus compañeros.
 - **La pisada.** Quien da un paso y queda pegado a un guardia que no se enteró
@@ -552,6 +555,8 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
     - «A la carrera» (`PorElObjetivo`): matar es correr al jefe y matarlo
       antes de que lo protejan (`PorElJefe`); robar o rescatar es ir derecho
       a lo buscado (`AlObjetivo`) y salir lo más rápido posible.
+      *PLAN-2026-093:* las dos son el plan `PorElObjetivo`; va uno solo, el de
+      menos riesgo, y los demás retienen a los enemigos sueltos.
     - «Retirarse».
   - **Arrimándose ya decidieron:** si no avanzan en el plazo, cargan desde
     donde están, sin volver a preguntar.
@@ -571,6 +576,27 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
   - **Esperar no es atascarse.** Mientras esperan la oportunidad (con meta,
     dentro del plazo, o vencido sin decisión todavía) no corre la cuenta de
     pulsos sin progreso (contrato 13, 6).
+  - **La escolta no se le para delante al evacuado (2026-12-14).** La
+    escolta se pone al lado del protegido, fuera de la casilla adonde él va.
+    Esa casilla salía de las rutas que el plan calcula al decidir, pero el
+    evacuado no decide con el plan: calcula su ruta él mismo. Sin esas
+    rutas, la escolta lo creía quieto y se quedaba donde estaba, aunque
+    fuera justo su próximo paso. En un pasillo de dos casillas del palacio
+    de Zahrim, Rima esperó así a Nadin 90 pulsos. Ahora, si el protegido no
+    tiene rutas del plan, la escolta usa las que él mismo calcula.
+  - **Sin camino oculto también es esperar (2026-12-14, pedido del
+    usuario).** El algoritmo no puede saber si se va a abrir un hueco: lo
+    que puede es esperar un tiempo limitado y después decidir. Dos cosas
+    detenían ese reloj, y el grupo esperaba para siempre (el rescate de
+    Rima en el palacio de Zahrim, con el barrio viejo nuevo del plan 075):
+    - Si no hay ningún camino oculto hasta la meta, el avance ya no se
+      reinicia: el plazo sigue corriendo, igual que cuando el camino existe
+      pero no se acorta. Esperar la oportunidad ya no pide tener meta.
+    - Quien espera escondido su oportunidad no queda bloqueado por «sin
+      ruta»: el plan sigue activo y mide su avance. Antes, al quedar
+      bloqueado, dejaba de medir y el plazo no vencía nunca.
+    - Al vencer el plazo, la decisión es la de siempre: cargar, a la
+      carrera o retirarse.
   - **Liberado el cautivo con la alarma dada** (`Situacion::Liberado`),
     `Salir` pregunta una vez: «hacerse fuertes con él» (`Defenderse`:
     `Asaltar` con `Resistir` y `AbrirsePaso`; se cierran en el mejor lugar

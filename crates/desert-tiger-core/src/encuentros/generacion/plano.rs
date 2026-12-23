@@ -64,6 +64,15 @@ pub(crate) struct Plano {
     pub asentamiento: BTreeSet<IdEspacio>,
     /// Los lugares con nombre que se exponen a Lua (`entrada`, `objetivo`).
     pub referencias: Vec<(String, Posicion)>,
+    /// Los adornos (contrato 15, 4.15).
+    pub adornos: Vec<(Posicion, Adorno)>,
+    /// Adornos que van después de amueblar, si su casilla sigue libre.
+    pub al_final: Vec<(Posicion, Adorno)>,
+    /// Para qué es cada espacio: decide sus adornos.
+    pub usos: Vec<(IdEspacio, super::Uso)>,
+    /// Los puestos del mercado, a la altura de quien se para junto a ellos
+    /// (contrato 15, 4.16).
+    pub puestos_de_mercado: Vec<Posicion>,
 }
 
 impl Plano {
@@ -89,6 +98,10 @@ impl Plano {
             espacio_blanco: IdEspacio(0),
             asentamiento: BTreeSet::new(),
             referencias: vec![],
+            adornos: vec![],
+            al_final: vec![],
+            usos: vec![],
+            puestos_de_mercado: vec![],
         })
     }
 
@@ -99,7 +112,6 @@ impl Plano {
         })
     }
 
-    #[cfg(test)]
     pub(crate) fn celda(&self, p: Posicion) -> Option<Celda> {
         self.indice(p).map(|i| self.celdas[i])
     }
@@ -239,6 +251,31 @@ impl Plano {
         id
     }
 
+    /// El espacio de una posición: el primero registrado que la contiene.
+    pub(crate) fn espacio_en(&self, p: Posicion) -> Option<IdEspacio> {
+        self.contexto
+            .espacios
+            .iter()
+            .find(|e| {
+                (e.min.x..=e.max.x).contains(&p.x)
+                    && (e.min.y..=e.max.y).contains(&p.y)
+                    && (e.min.z..=e.max.z).contains(&p.z)
+            })
+            .map(|e| e.id)
+    }
+
+    /// Dónde se puede parar una ficha: aire en la casilla y encima, y algo
+    /// firme debajo.
+    pub(crate) fn pisable(&self, p: Posicion) -> bool {
+        p.z > 0
+            && self.celda(p) == Some(Celda::Aire)
+            && self.celda(Posicion { z: p.z + 1, ..p }) == Some(Celda::Aire)
+            && matches!(
+                self.celda(Posicion { z: p.z - 1, ..p }),
+                Some(Celda::Suelo | Celda::Muro | Celda::Solido(_))
+            )
+    }
+
     /// Registra un espacio que ocupa la zona solo entre `z0` y `z1`
     /// (incluidos), para espacios apilados: un ala y su primer piso, o el
     /// calabozo debajo.
@@ -254,6 +291,38 @@ impl Plano {
         e.min.z = z0;
         e.max.z = z1;
         id
+    }
+
+    /// Un adorno que pone la receta misma (el mástil de un barco, la
+    /// fogata): donde se para una ficha, o en el aire si es de arriba.
+    pub(crate) fn adorno(&mut self, posicion: Posicion, adorno: Adorno) {
+        self.adornos.retain(|(q, _)| *q != posicion);
+        self.adornos.push((posicion, adorno));
+    }
+
+    /// Un adorno que se pone después de amueblar, solo si su casilla sigue
+    /// libre (el cordón, plan 075).
+    pub(crate) fn adorno_si_libre(&mut self, posicion: Posicion, adorno: Adorno) {
+        self.al_final.push((posicion, adorno));
+    }
+
+    /// Para qué es un espacio.
+    pub(crate) fn uso(&mut self, espacio: IdEspacio, uso: super::Uso) {
+        self.usos.push((espacio, uso));
+    }
+
+    /// Una ventana en la casilla de una pared a la altura del pie: aire
+    /// para ver y tirar, con muro encima, y el adorno que no deja pasar.
+    pub(crate) fn ventana(&mut self, posicion: Posicion) {
+        self.poner(posicion, Celda::Aire);
+        self.poner(
+            Posicion {
+                z: posicion.z + 1,
+                ..posicion
+            },
+            Celda::Muro,
+        );
+        self.adorno(posicion, Adorno::Ventana);
     }
 
     /// Registra una conexión con el número siguiente.
@@ -437,6 +506,12 @@ impl Plano {
         for (_, q) in &mut self.referencias {
             *q = mover(*q);
         }
+        for q in &mut self.puestos_de_mercado {
+            *q = mover(*q);
+        }
+        for (q, _) in self.adornos.iter_mut().chain(self.al_final.iter_mut()) {
+            *q = mover(*q);
+        }
         self.entrada = mover(self.entrada);
         self.ancho = ancho;
         self.alto = alto;
@@ -448,6 +523,14 @@ impl Plano {
         let alto = self.alto;
         self.transformar(self.alto, self.ancho, |x, y| (alto - 1 - y, x));
         self.cambiar_rumbos(Rumbo::girado);
+        // El cordón horizontal pasa a vertical y al revés.
+        for (_, a) in self.adornos.iter_mut().chain(self.al_final.iter_mut()) {
+            *a = match *a {
+                Adorno::CordonHorizontal => Adorno::CordonVertical,
+                Adorno::CordonVertical => Adorno::CordonHorizontal,
+                otro => otro,
+            };
+        }
     }
 
     /// Refleja el plano de norte a sur.

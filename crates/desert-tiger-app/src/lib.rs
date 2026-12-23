@@ -1,13 +1,16 @@
 //! Composición de partidas y fachada independiente del frontend.
 
+mod adornos;
+mod gente;
+pub use adornos::{CLAVES_PUERTAS, CatalogoAdornos, DibujoAdorno, GlifoAdorno};
 mod contenido;
 mod encuentro;
 pub use encuentro::{
     Agua, Asentamiento, CasillaPeligroVisible, ClaseEfecto, ClaseIndicacion, ComportamientoVisible,
     DecisionVisible, EfectoVisible, EncuadreEncuentro, FichaEncuentro, FraseVisible,
     GravedadHerida, ImportanciaEncuadre, IndicacionVisible, ManchaVisible, ObjetivoAtaque,
-    ObjetivoObjeto, ObjetoEncuentro, PasoVisible, PosturaFicha, RotuloVisible, Rumbo, Terreno,
-    TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro, VozFicha,
+    ObjetivoObjeto, ObjetoEncuentro, PasoVisible, PosturaFicha, RitmoPulso, RotuloVisible, Rumbo,
+    Terreno, TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro, VozFicha,
 };
 mod eventos;
 pub use eventos::{IdOpcionEvento, IdPresentacionEvento, OpcionEvento, VistaEvento};
@@ -45,7 +48,7 @@ pub use fase_npc::{
 };
 pub use sesion::{
     AccionDisponible, CausaIndisponibilidad, CodigoErrorCrearPartida, CodigoFatalSesion,
-    ConfiguracionPartida, ErrorCrearPartida, ErrorIntencion, IdDecisionVista, IdFragmento,
+    ConfiguracionPartida, ErrorCrearPartida, FilaCombatePrueba, ErrorIntencion, IdDecisionVista, IdFragmento,
     IdOpcionVista, IntencionFrontend, Partida, VistaActor, VistaDecision, VistaFatal,
     VistaFragmento, VistaLugar, VistaMapa, VistaMundo, VistaOpcionDecision, VistaProgresoViaje,
     VistaSesion,

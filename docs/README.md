@@ -20,6 +20,10 @@ proyecto. La fuente principal de intención es el [diseño general](./diseno-gen
 | [`diseno/encuentros-generacion-de-escenarios.md`](./diseno/encuentros-generacion-de-escenarios.md) | Diseño acordado: escenarios por tipo deducidos del mundo, semilla por lugar, vigilancia sacada del terreno y participantes por relaciones. |
 | [`tecnica/acciones/15-generacion-de-escenarios-por-tipo.md`](./tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) | Contrato técnico aprobado de la generación por tipo. |
 | [`planes/generacion-de-escenarios.md`](./planes/generacion-de-escenarios.md) | Hoja de ruta en seis etapas de la generación por tipo. |
+| [`diseno/combate-carga-y-formacion.md`](./diseno/combate-carga-y-formacion.md) | Diseño propuesto: el bono por compañeros al lado, una sola forma de elegir casilla y la carga como carrera y choque. |
+| [`diseno/encuentros-evacuacion.md`](./diseno/encuentros-evacuacion.md) | Diseño propuesto: quién lleva a quién al salir, y cuándo volver por un compañero si los persiguen. |
+| [`diseno/combate-refactor-en-capas.md`](./diseno/combate-refactor-en-capas.md) | Diseño propuesto: el motor de encuentros en seis capas (mundo, reglas, contexto, mentes, pizarra y dirección) para que el combate sea rápido y pueda crecer. |
+| [`tecnica/acciones/16-combate-refactor-en-capas.md`](./tecnica/acciones/16-combate-refactor-en-capas.md) | Contrato técnico propuesto del refactor en capas: índice por casilla, perspectivas sin copias, pizarra del pulso, fases y contexto táctico. |
 | [`metodologia-desarrollo.md`](./metodologia-desarrollo.md) | Define cómo se diseñan, implementan y verifican los incrementos. |
 | [`contenido/`](./contenido/) | Contiene briefs creativos del mundo sin duplicar los datos RON concretos. |
 | [`tecnica/`](./tecnica/) | Contiene la arquitectura general y los diseños técnicos específicos. |
@@ -87,6 +91,24 @@ lista de destinos. La captura del mouse se activa únicamente con el inspector
 encendido y el mapa disponible; se suspende al viajar, acampar o confirmar la
 salida. Se restaura al regresar al mapa. Durante las viñetas, `D` sigue mostrando
 detalles. Estos ajustes no se guardan entre ejecuciones.
+
+### Combates de prueba
+
+Para mirar cómo pelea la IA sin buscar la situación en la partida:
+
+```sh
+cargo run --release --bin desert-tiger-terminal -- --combates          # los diez, en orden
+cargo run --release --bin desert-tiger-terminal -- --combates escalera # solo los que digan «escalera»
+```
+
+Arranca directo en el primer combate, sin pasar por el mapa. Cada combate se
+juega con la pantalla del encuentro de siempre; al cerrarlo sigue el siguiente.
+Al final, una ventana con lo que pasó en cada uno: resultado, pulsos, caídos de
+cada lado, cargas, choques, persecuciones y trabas. `Enter` o `Q` salen. Cada
+combate deja su registro en `target/registros-combate`. Los combates no tocan la
+partida ni se guardan. El filtro no distingue mayúsculas; si no coincide con
+ninguno, el programa avisa y no arranca. El
+[diseño](./diseno/combates-de-prueba.md) cuenta qué mira cada combate.
 
 ## Símbolos de lugares
 

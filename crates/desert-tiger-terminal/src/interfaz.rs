@@ -394,6 +394,14 @@ impl Interfaz {
             _ => {}
         }
     }
+    /// Lo que dura un pulso: los de una carrera pasan al doble de rápido.
+    fn intervalo_pulso(&self, v: &desert_tiger_app::VistaEncuentro) -> Duration {
+        if v.ritmo == desert_tiger_app::RitmoPulso::Carrera {
+            self.intervalo_encuentro / 2
+        } else {
+            self.intervalo_encuentro
+        }
+    }
     pub(crate) fn avanzar_animacion(&mut self, transcurrido: Duration) {
         if !(matches!(self.vista, VistaSesion::Encuentro(_)) && self.pausa_encuentro) {
             self.reloj_agua.avanzar(transcurrido);
@@ -422,7 +430,7 @@ impl Interfaz {
             self.reloj_encuentro += transcurrido;
             // La pausa del encuadre demora el próximo pulso sin consumir ninguno.
             if self.omitir_encuentro
-                || self.reloj_encuentro >= self.intervalo_encuentro + self.pausa_encuadre
+                || self.reloj_encuentro >= self.intervalo_pulso(&v) + self.pausa_encuadre
             {
                 self.reloj_encuentro = Duration::ZERO;
                 self.enviar(IntencionFrontend::AvanzarEncuentro {
@@ -491,7 +499,7 @@ impl Interfaz {
         let momento = crate::encuentro::momento(v, self.reloj_encuentro, self.intervalo_encuentro);
         let etapa = match momento {
             Momento::Encuadre => 0,
-            Momento::Efecto { indice, .. } => indice + 1,
+            Momento::Efecto { hasta, .. } => hasta,
             Momento::Resto => usize::MAX,
         };
         let anterior = self.sonado.and_then(|(_, e)| e);
@@ -502,15 +510,19 @@ impl Interfaz {
                     self.sonidos_combate.push(SonidoCombate::Choque);
                 }
             }
-            if let Momento::Efecto { indice, .. } = momento
-                && let Some(e) = v.efectos.get(indice)
-            {
+            let enfocados = match momento {
+                Momento::Efecto { desde, hasta, .. } => v.efectos.get(desde..hasta),
+                _ => None,
+            };
+            for e in enfocados.unwrap_or_default() {
                 // Suena la garganta de quien se queja o hace la fuerza.
                 let timbre = |id: usize| match v.fichas.iter().find(|f| f.id == id).map(|f| f.voz) {
                     Some(VozFicha::Tigre) => Timbre::Tigre,
                     _ => Timbre::Humano,
                 };
                 let sonido = match e.clase {
+                    // La chispa del choque todavía no suena (etapa de sonidos).
+                    ClaseEfecto::Choque { .. } => None,
                     ClaseEfecto::Herida {
                         herido, gravedad, ..
                     } => Some(match gravedad {
@@ -699,17 +711,23 @@ impl Interfaz {
                         self.mostrar_mapa_completo = !self.mostrar_mapa_completo;
                     } else if self.foco_desarrollo == 3 {
                         self.partida.alternar_invulnerables();
-                    } else {
+                    } else if self.foco_desarrollo == 4 {
                         self.partida.cambiar_escenario_forzado(false);
+                    } else {
+                        self.partida.cambiar_franja_forzada(false);
                     }
                 }
                 KeyCode::Left | KeyCode::Right => {
-                    self.foco_desarrollo = 4;
-                    self.partida
-                        .cambiar_escenario_forzado(evento.code == KeyCode::Left);
+                    let atras = evento.code == KeyCode::Left;
+                    if self.foco_desarrollo == 5 {
+                        self.partida.cambiar_franja_forzada(atras);
+                    } else {
+                        self.foco_desarrollo = 4;
+                        self.partida.cambiar_escenario_forzado(atras);
+                    }
                 }
                 KeyCode::Up => self.foco_desarrollo = self.foco_desarrollo.saturating_sub(1),
-                KeyCode::Down => self.foco_desarrollo = (self.foco_desarrollo + 1).min(4),
+                KeyCode::Down => self.foco_desarrollo = (self.foco_desarrollo + 1).min(5),
                 KeyCode::Esc => self.menu_desarrollo = false,
                 _ => match normalizar_letra(evento.code) {
                     Some('c') => {
@@ -731,6 +749,10 @@ impl Interfaz {
                     Some('e') => {
                         self.foco_desarrollo = 4;
                         self.partida.cambiar_escenario_forzado(false);
+                    }
+                    Some('h') => {
+                        self.foco_desarrollo = 5;
+                        self.partida.cambiar_franja_forzada(false);
                     }
                     Some('d') => self.menu_desarrollo = false,
                     _ => {}
@@ -1124,6 +1146,8 @@ impl Interfaz {
                 }
             }
             VistaSesion::EsperandoOrdenes(_) | VistaSesion::ProcesandoCierre { .. } => {}
+            VistaSesion::ResultadosCombates(_) if tecla == KeyCode::Enter => self.salir = true,
+            VistaSesion::ResultadosCombates(_) => {}
             VistaSesion::PresentandoEvento(_)
             | VistaSesion::EsperandoDecisionEvento(_)
             | VistaSesion::Acampando(_)
@@ -1501,6 +1525,14 @@ impl Interfaz {
             VistaSesion::Fatal(fatal) => {
                 self.dibujar_ventana(frame, region_mundo, "Error", &fatal.mensaje, None, recursos)
             }
+            VistaSesion::ResultadosCombates(filas) => self.dibujar_ventana(
+                frame,
+                region_mundo,
+                "Combates de prueba",
+                &tabla_combates(filas),
+                None,
+                recursos,
+            ),
             VistaSesion::Disponible(_)
             | VistaSesion::Acampando(_)
             | VistaSesion::EsperandoOrdenes(_)
@@ -1516,6 +1548,7 @@ impl Interfaz {
                     mapa_completo: self.mostrar_mapa_completo,
                     invulnerables: self.partida.invulnerables(),
                     escenario: self.partida.escenario_forzado(),
+                    franja: self.partida.franja_forzada(),
                 },
                 self.foco_desarrollo,
                 recursos,
@@ -1867,7 +1900,9 @@ impl Interfaz {
                 return arte_en(v.progreso.lugar_confirmado)
                     .or_else(|| arte_en(v.progreso.lugar_paisaje));
             }
-            VistaSesion::Acampando(_) | VistaSesion::Fatal(_) => return None,
+            VistaSesion::Acampando(_)
+            | VistaSesion::Fatal(_)
+            | VistaSesion::ResultadosCombates(_) => return None,
         };
         arte_en(id)
     }
@@ -1973,6 +2008,7 @@ impl Interfaz {
                 .map(|c| c.contexto())
                 .unwrap_or_default(),
             VistaSesion::Fatal(_) => "La sesión encontró un error fatal.".to_owned(),
+            VistaSesion::ResultadosCombates(_) => "Combates de prueba: resultados".to_owned(),
             VistaSesion::Disponible(mundo) => contexto_mundo(mundo),
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
                 let opcion = v
@@ -2035,6 +2071,7 @@ impl Interfaz {
             }
             ModoLocal::Normal => match &self.vista {
                 VistaSesion::Encuentro(_) => String::new(),
+                VistaSesion::ResultadosCombates(_) => " [Enter] Salir  [Q] Salir".into(),
                 VistaSesion::EsperandoOrdenes(_) => {
                     " [Esc] Volver al campamento  [D] Desarrollo  [Q] Salir".into()
                 }
@@ -2886,6 +2923,9 @@ mod pruebas_pasos {
             postura: PosturaFicha::Firme,
             distraido: false,
             presente: false,
+            gente: false,
+            dormido: false,
+            mira: None,
             voz: Default::default(),
         }
     }
@@ -2944,7 +2984,7 @@ mod pruebas {
     /// defecto.
     fn tecla_decision(v: &desert_tiger_app::VistaEncuentro) -> KeyCode {
         let d = v.decision.as_ref().unwrap();
-        ["¡A la carga!", "Dejarlos atrás"]
+        ["¡A la carga!", "Irse sin ellos"]
             .iter()
             .find_map(|r| d.opciones.iter().position(|o| o == r))
             .map_or(KeyCode::Enter, |n| {
@@ -5563,6 +5603,7 @@ mod pruebas {
                 VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                     panic!("vista inesperada durante Viajar")
                 }
+                VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
                 VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
             }
         }
@@ -6400,4 +6441,39 @@ mod pruebas {
         i.manejar_tecla(tecla(KeyCode::Enter));
         assert!(matches!(i.partida.vista(), VistaSesion::Disponible(_)));
     }
+}
+
+/// La pantalla final de los combates de prueba: una fila por combate
+/// (diseño de los combates de prueba, 3.5). Cada combate deja su registro en
+/// `target/registros-combate`.
+fn tabla_combates(filas: &[desert_tiger_app::FilaCombatePrueba]) -> String {
+    let mut texto = String::new();
+    for f in filas {
+        let nada = |n: u32, uno: &str, varios: &str| match n {
+            0 => String::new(),
+            1 => format!("1 {uno}"),
+            n => format!("{n} {varios}"),
+        };
+        let cargas = [
+            nada(f.cargas, "carga", "cargas"),
+            nada(f.choques, "choque", "choques"),
+        ]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
+        texto.push_str(&format!(
+            "{}\n  {} en {} pulsos · caídos {} / {} · {} · persecuciones: {} · trabas: {}\n\n",
+            f.nombre,
+            f.resultado,
+            f.pulsos,
+            f.caidos_grupo,
+            f.caidos_rivales,
+            if cargas.is_empty() { "sin cargas".into() } else { cargas },
+            f.persecuciones,
+            if f.trabas.is_empty() { "—" } else { &f.trabas },
+        ));
+    }
+    texto.push_str("Los registros de cada combate quedaron en target/registros-combate.");
+    texto
 }

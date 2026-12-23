@@ -1,5 +1,5 @@
 (
-    objetos: ["copa_dos_mareas", "tesoro_miraz", "tesoro_zahrim"],
+    objetos: ["copa_dos_mareas", "tesoro_miraz", "tesoro_zahrim", "cofre_de_darun"],
     colectivos: ["compania_dahran"],
     mapa: "mapa_inicial",
     lugares: [
@@ -122,6 +122,7 @@
         "sahmun",
         "rima",
         "miraz",
+        "darun",
         "zulema",
         "bahir",
         "farid",

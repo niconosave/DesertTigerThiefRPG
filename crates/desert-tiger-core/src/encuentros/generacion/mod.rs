@@ -1,8 +1,11 @@
 //! Generación de encuentros: la receta deja un plano, y el resto lo puebla,
 //! lo arma y lo valida sin saber qué receta lo hizo (contrato 15).
-mod analisis;
+mod amueblar;
+pub(crate) mod analisis;
 mod colocacion;
+mod de_prueba;
 mod forzado;
+pub(crate) mod horario;
 pub mod mision;
 mod participantes;
 mod plano;
@@ -14,8 +17,12 @@ mod vocabulario;
 
 use super::*;
 use crate::azar::{AzarDerivado, mezclar};
+pub(crate) use amueblar::Uso;
+pub use de_prueba::{CombateDePrueba, Inicio, combates_de_prueba};
 pub use forzado::{EscenarioForzado, escenarios_de_desarrollo};
-pub use mision::{Mision, SituacionMision, misiones_posibles, responsable};
+pub use mision::{
+    Franja, HORA_DE_LLEGADA, Mision, SituacionMision, misiones_posibles, responsable,
+};
 use plano::{Plano, Punto};
 use recetas::Receta;
 #[cfg(test)]
@@ -46,6 +53,8 @@ struct Pedido<'a> {
     tipo: TipoEscenario,
     ambiente: BTreeSet<Ambiente>,
     receta: Receta,
+    /// La hora del encuentro (contrato 15, 4.17).
+    hora: u8,
 }
 
 /// La defensa del campamento la elige quien lo manda: si es estratega, hizo
@@ -61,25 +70,8 @@ fn defensa(mundo: &Mundo, situacion: &SituacionMision) -> recetas::campamento::D
     }
 }
 
-/// Qué barrio de la ciudad toca: el ordenado solo existe en una ciudad, y
-/// ahí pasa el encuentro si el responsable tiene dinero (diseño, 4.1,
-/// «Ciudad»). Las reglas van en orden: gana la primera que se cumple.
-fn barrio(mundo: &Mundo, situacion: &SituacionMision) -> recetas::barrio::Barrio {
-    use participantes::Fortuna;
-    use recetas::barrio::Barrio;
-    let ciudad = tipo::ambientacion(mundo, situacion.lugar).contains(&Ambiente::Ciudad);
-    let fortuna = mision::responsable(mundo, situacion)
-        .map_or(Fortuna::Ninguna, |r| participantes::fortuna(mundo, r));
-    let reglas: &[(bool, Barrio)] = &[(ciudad && fortuna >= Fortuna::Regular, Barrio::Ordenado)];
-    reglas
-        .iter()
-        .find(|(cumple, _)| *cumple)
-        .map_or(Barrio::Viejo, |(_, b)| *b)
-}
-
-/// Dónde espera el blanco en las calles: la gente del mar, en el amarre;
-/// los demás, en la plaza (diseño, 4.1, «Ciudad»).
-fn frente(mundo: &Mundo, situacion: &SituacionMision) -> recetas::calles::Frente {
+/// El blanco de la misión es gente del mar y el lugar tiene dónde amarrar.
+fn del_mar_con_amarre(mundo: &Mundo, situacion: &SituacionMision) -> bool {
     let blanco = match situacion.mision {
         Mision::Matar(a) | Mision::Rescatar(a) => mundo.actor(a),
         _ => None,
@@ -88,7 +80,33 @@ fn frente(mundo: &Mundo, situacion: &SituacionMision) -> recetas::calles::Frente
         a.caracteristicas()
             .any(|c| vocabulario::GENTE_DEL_MAR.contains(&c.como_str()))
     });
-    if del_mar {
+    del_mar && recetas::calles::Amarre::de(&tipo::ambientacion(mundo, situacion.lugar)).amarra()
+}
+
+/// Qué barrio de la ciudad toca: primero lo que el lugar tiene, después a
+/// quién se ataca (diseño, 4.1, «Primero el lugar»). El nuevo solo existe en
+/// una `ciudad`; la gente del mar vive junto al amarre, en el viejo, aunque
+/// tenga dinero. Las reglas van en orden: gana la primera que se cumple.
+fn barrio(mundo: &Mundo, situacion: &SituacionMision) -> recetas::barrio::Barrio {
+    use participantes::Fortuna;
+    use recetas::barrio::Barrio;
+    let ciudad = tipo::ambientacion(mundo, situacion.lugar).contains(&Ambiente::Ciudad);
+    let fortuna = mision::responsable(mundo, situacion)
+        .map_or(Fortuna::Ninguna, |r| participantes::fortuna(mundo, r));
+    let reglas: &[(bool, Barrio)] = &[
+        (del_mar_con_amarre(mundo, situacion), Barrio::Viejo),
+        (ciudad && fortuna >= Fortuna::Regular, Barrio::Ordenado),
+    ];
+    reglas
+        .iter()
+        .find(|(cumple, _)| *cumple)
+        .map_or(Barrio::Viejo, |(_, b)| *b)
+}
+
+/// Dónde espera el blanco en las calles: la gente del mar, junto al amarre
+/// si el lugar lo tiene; los demás, en la plaza (diseño, 4.1, «Ciudad»).
+fn frente(mundo: &Mundo, situacion: &SituacionMision) -> recetas::calles::Frente {
+    if del_mar_con_amarre(mundo, situacion) {
         recetas::calles::Frente::Agua
     } else {
         recetas::calles::Frente::Plaza
@@ -166,7 +184,12 @@ impl Encuentro {
             None => semilla_lugar,
         };
         // Al matar, el jefe es el propio objetivo, que va aparte.
-        let participantes = participantes::deducir_participantes(mundo, situacion, azar)?;
+        let participantes = participantes::deducir_participantes_en(
+            mundo,
+            situacion,
+            Some((receta, &ambiente)),
+            azar,
+        )?;
         let jefe = participantes
             .iter()
             .find(|p| p.jefe)
@@ -200,6 +223,7 @@ impl Encuentro {
             tipo,
             ambiente,
             receta,
+            hora: situacion.hora,
         };
         let mut azar_lugar = AzarDerivado::nuevo(mezclar(semilla_lugar, tipo.codigo()));
         Self::construir(&pedido, &mut azar_lugar, Some(azar))
@@ -230,6 +254,7 @@ impl Encuentro {
             tipo: receta.tipo(),
             ambiente: BTreeSet::new(),
             receta,
+            hora: mision::HORA_DE_LLEGADA,
         };
         Self::construir(&pedido, azar, None)
     }
@@ -372,7 +397,15 @@ impl Encuentro {
         {
             return Err("participantes inválidos".into());
         }
-        let plano = pedido.receta.construir(&pedido.ambiente, azar_lugar)?;
+        let mut plano = pedido.receta.construir(&pedido.ambiente, azar_lugar)?;
+        // Los adornos tienen su propio azar: no mueven lo que ya se dibujó.
+        let mut azar_adornos = AzarDerivado::nuevo(sortear(azar_lugar, usize::MAX)? as u64);
+        amueblar::amueblar(
+            &mut plano,
+            pedido.tipo.terreno,
+            &pedido.ambiente,
+            &mut azar_adornos,
+        )?;
         let disciplina = pedido.tipo.asentamiento == Asentamiento::Palacio;
         let fichas = colocacion::fichas(
             mundo,
@@ -404,6 +437,46 @@ impl Encuentro {
             plano.puntos.clone(),
             plano.asentamiento.clone(),
         );
+        // Públicos: calles, plazas y amarre fuera del asentamiento (contrato
+        // 15, 4.16).
+        let publicos: BTreeSet<IdEspacio> = plano
+            .usos
+            .iter()
+            .filter(|(e, uso)| {
+                matches!(uso, Uso::Calle | Uso::Plaza | Uso::Muelle) && !asentamiento.contains(e)
+            })
+            .map(|(e, _)| *e)
+            .collect();
+        let puestos_de_mercado = plano.puestos_de_mercado.clone();
+        // Las camas, con el uso de su espacio y si son del asentamiento
+        // (contrato 15, 4.17).
+        let camas: Vec<analisis::Cama> = plano
+            .adornos
+            .iter()
+            .filter_map(|&(p, adorno)| {
+                let espacio = plano.espacio_en(p);
+                let uso = espacio.and_then(|e| {
+                    plano
+                        .usos
+                        .iter()
+                        .find(|(u, _)| *u == e)
+                        .map(|(_, uso)| *uso)
+                });
+                let es_cama = matches!(adorno, Adorno::Cama | Adorno::Catre | Adorno::Estera)
+                    || (adorno == Adorno::Saco && uso == Some(Uso::Campamento));
+                es_cama.then(|| analisis::Cama {
+                    en: p,
+                    uso,
+                    del_asentamiento: espacio.is_some_and(|e| asentamiento.contains(&e)),
+                })
+            })
+            .collect();
+        let de_la_tropa: BTreeSet<IdEspacio> = plano
+            .usos
+            .iter()
+            .filter(|(_, uso)| matches!(uso, Uso::Barracas | Uso::Patio | Uso::Cocina))
+            .map(|(e, _)| *e)
+            .collect();
         let objetivo = objetivo.map(|_| fichas[grupo.len()].id);
         let mut encuentro = Self::armar(
             mundo.ubicacion_grupo(),
@@ -419,14 +492,23 @@ impl Encuentro {
             puntos: &puntos,
             asentamiento: &asentamiento,
             resguardo,
+            publicos: &publicos,
+            puestos_de_mercado: &puestos_de_mercado,
+            de_la_tropa: &de_la_tropa,
+            camas: &camas,
         };
         let custodia = participantes::custodia(mundo, mundo.ubicacion_grupo(), pedido.jefe);
         let analisis = encuentro.analizar(&marcas, custodia)?;
-        encuentro.contexto.pasos = analisis.pasos;
+        encuentro.contexto.pasos = analisis.pasos.clone();
         if let Some(objeto) = botin {
             colocacion::colocar_botin(&mut encuentro, mundo, objeto, analisis.lugar_resguardado)?;
         }
         encuentro.ajustar_a_la_mision(pedido, analisis.lugar_resguardado);
+        let gobernantes = mision::gobernantes(mundo, mundo.ubicacion_grupo());
+        encuentro.gobernante = gobernantes.first().copied();
+        encuentro.hora = pedido.hora;
+        encuentro.desconfian = desconfian(&encuentro, pedido, &gobernantes);
+        encuentro.publicos = publicos;
         encuentro.colocar_por_papel(espacio_entrada, analisis.lugar_jefe)?;
         encuentro.recordar_terreno();
         encuentro.registrar_direccion(false);
@@ -436,12 +518,7 @@ impl Encuentro {
             .filter(|f| !f.aliado && f.actor().is_some_and(|a| pedido.escoltas.contains(&a)))
             .map(|f| f.id)
             .collect();
-        encuentro.apostar(
-            &analisis.puesto_jefe,
-            &analisis.roles,
-            &escoltas,
-            &analisis.presentes,
-        );
+        encuentro.apostar(&analisis, &escoltas);
         encuentro.asomarse();
         encuentro.recordar_terreno();
         encuentro.validar_armado()?;
@@ -469,12 +546,16 @@ impl Encuentro {
     fn ajustar_a_la_mision(&mut self, pedido: &Pedido, resguardado: Posicion) {
         if let Mision::Rescatar(_) = pedido.mision {
             self.rescate = true;
-            self.planes[0].proposito = PropositoPlan::Rescatar;
-            if let Some(m) = self.memoria_planes.get_mut(&self.planes[0].id) {
+            self.direccion.planes[0].proposito = PropositoPlan::Rescatar;
+            if let Some(m) = self
+                .direccion
+                .memoria_planes
+                .get_mut(&self.direccion.planes[0].id)
+            {
                 m.proposito_inicial = PropositoPlan::Rescatar;
             }
             if let Some(cautivo) = self.objetivo {
-                for plan in self.planes.iter_mut().skip(1) {
+                for plan in self.direccion.planes.iter_mut().skip(1) {
                     plan.participantes.retain(|id| *id != cautivo);
                 }
             }
@@ -484,7 +565,9 @@ impl Encuentro {
                 self.fichas[i].posicion = resguardado;
             }
         }
-        if !matches!(pedido.mision, Mision::Matar(_)) {
+        // Al matar al jefe, el objetivo manda; al matar a uno de los suyos,
+        // manda el jefe, como al robar o rescatar.
+        if !matches!(pedido.mision, Mision::Matar(a) if Some(a) == pedido.jefe) {
             self.lider_defensores = pedido.jefe.and_then(|c| {
                 self.fichas
                     .iter()
@@ -524,6 +607,20 @@ impl Encuentro {
                 fichas.iter().filter(|f| !f.aliado).map(|f| f.id).collect(),
             ),
         ];
+        // Lo que tapa el paso es un obstáculo más (contrato 15, 4.15).
+        let mut elementos = plano.elementos;
+        // Las camas no: se acuesta alguien en ellas (4.17).
+        for &(posicion, adorno) in &plano.adornos {
+            if adorno.tapa_paso() && !matches!(adorno, Adorno::Cama | Adorno::Catre) {
+                elementos.push(ElementoLocal {
+                    id: IdElementoLocal(elementos.len() as u16),
+                    clase: ClaseElemento::Obstaculo,
+                    posicion,
+                    alto: if adorno.porte() == Porte::Alto { 2 } else { 1 },
+                    definido: true,
+                });
+            }
+        }
         Self {
             lugar,
             botin: None,
@@ -534,22 +631,19 @@ impl Encuentro {
             alto: plano.alto,
             altura: plano.altura,
             celdas: plano.celdas,
-            elementos: plano.elementos,
+            elementos,
+            adornos: plano.adornos.into_iter().collect(),
             contexto: plano.contexto,
-            planes,
             interacciones_puerta: BTreeMap::new(),
             puertas_inicio: BTreeMap::new(),
-            direcciones: BTreeMap::new(),
-            rutas_decision: BTreeMap::new(),
-            proximo_comportamiento: 0,
-            limite_direccion: 128,
-            transiciones_direccion: 0,
-            comportamientos: BTreeMap::new(),
-            memoria_planes: BTreeMap::new(),
-            historial_direccion: vec![],
+            derivados: Derivados::default(),
             objetivo,
             // Al atacar a alguien, él manda a los suyos.
             lider_defensores: objetivo,
+            gobernante: None,
+            hora: mision::HORA_DE_LLEGADA,
+            publicos: BTreeSet::new(),
+            desconfian: BTreeSet::new(),
             fichas,
             entrada: plano.entrada,
             pulso: 0,
@@ -557,31 +651,24 @@ impl Encuentro {
             // Al llegar, el grupo conoce solo donde entra; lo demás lo ve
             // al asomarse.
             espacios_descubiertos: BTreeSet::from([plano.espacio_entrada]),
-            memoria_terreno: BTreeMap::new(),
+            memoria_terreno: Vec::new(),
+            version_memoria: 0,
             memoria_elementos: BTreeMap::new(),
             sucesos: vec![],
             traza: vec![],
-            alerta: BTreeSet::new(),
-            movimientos: BTreeMap::new(),
-            medicion: Default::default(),
             desenlace: None,
             capturas: BTreeMap::new(),
             resultado: None,
-            decision_evacuacion: Vec::new(),
-            oportunidad: None,
             sucesos_pendientes: Vec::new(),
+            tapados: Vec::new(),
             abandonados_confirmados: BTreeSet::new(),
+            vuelven_por: BTreeSet::new(),
             evacuados: BTreeMap::new(),
             prioridad,
             sin_progreso: 0,
             bloqueado: false,
             invulnerables: false,
-            temple: BTreeMap::from([
-                (true, EstadoTemple::default()),
-                (false, EstadoTemple::default()),
-            ]),
             rival_disperso: false,
-            caida_reciente: BTreeSet::new(),
             vigias: BTreeMap::new(),
             alarma: false,
             enterados: BTreeSet::new(),
@@ -589,8 +676,38 @@ impl Encuentro {
             ubicados: BTreeMap::new(),
             vigilancia_prevista: vec![],
             vigilancia_siempre: BTreeSet::new(),
-            vigilancia_alguna_vez: BTreeSet::new(),
+            vigilancia_por_vigia: Vec::new(),
             puertas_oidas: BTreeSet::new(),
+            hubo_acto: false,
+            direccion: direccion::Direccion {
+                planes,
+                direcciones: BTreeMap::new(),
+                proximo_comportamiento: 0,
+                limite_direccion: 128,
+                transiciones_direccion: 0,
+                comportamientos: BTreeMap::new(),
+                memoria_planes: BTreeMap::new(),
+                historial_direccion: direccion::registro::Lista::nueva(),
+                terminadas: direccion::registro::Lista::nueva(),
+                reparto: BTreeMap::new(),
+                por_devolver: BTreeSet::new(),
+                alerta: BTreeSet::new(),
+                movimientos: BTreeMap::new(),
+                destinos: BTreeMap::new(),
+                previas: BTreeMap::new(),
+                decision_evacuacion: Vec::new(),
+                oportunidad: None,
+                temple: BTreeMap::from([
+                    (true, EstadoTemple::default()),
+                    (false, EstadoTemple::default()),
+                ]),
+                caida_reciente: BTreeSet::new(),
+                lectura: Default::default(),
+                carrera: None,
+                memoria_vigilancia: Default::default(),
+                respaldo_vigilancia: None,
+                notas_amenaza: Default::default(),
+            },
         }
     }
 
@@ -607,6 +724,50 @@ impl Encuentro {
             MapaPrueba::Recinto.tipo(),
         )
     }
+}
+
+/// Quiénes tienen razón para desconfiar del grupo por quién es (contrato
+/// 15, 4.16.2): los del lugar, si alguien del grupo es enemigo del jefe o
+/// del blanco; la guardia de la ciudad (y la gente del jefe, si gobierna),
+/// si es enemigo de quien gobierna.
+fn desconfian(e: &Encuentro, pedido: &Pedido, gobernantes: &[IdActor]) -> BTreeSet<IdFicha> {
+    let enemigo = |extremo: ExtremoRelacion| {
+        mision::relaciones(pedido.mundo, extremo, crate::TipoRelacion::EnemigoDe).any(|r| {
+            pedido.grupo.iter().any(|a| {
+                let a = ExtremoRelacion::Actor(*a);
+                r.origen() == a || r.destino() == a
+            })
+        })
+    };
+    let del_lugar = pedido
+        .jefe
+        .is_some_and(|j| enemigo(ExtremoRelacion::Actor(j)))
+        || enemigo(blanco(pedido.mision));
+    let de_quien_gobierna = gobernantes
+        .iter()
+        .any(|g| enemigo(ExtremoRelacion::Actor(*g)));
+    let jefe_gobierna = pedido.jefe.is_some_and(|j| gobernantes.contains(&j));
+    e.fichas
+        .iter()
+        .filter(|f| {
+            !f.aliado
+                && !matches!(
+                    f.identidad,
+                    Identidad::Generico {
+                        clase: ClaseGenerico::Gente { .. },
+                        ..
+                    }
+                )
+        })
+        .filter(|f| {
+            if f.de_la_ciudad() {
+                de_quien_gobierna
+            } else {
+                del_lugar || (jefe_gobierna && de_quien_gobierna)
+            }
+        })
+        .map(|f| f.id)
+        .collect()
 }
 
 /// El blanco de la misión como extremo del mundo.
