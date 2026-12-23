@@ -2186,7 +2186,7 @@ mod pruebas {
     /// la salida, otro carga a un caído detrás y el jugador quedó caído
     /// adentro. Sin nadie que los persiga, tienen que sacarlos a todos.
     #[test]
-    #[ignore = "plan 093, 5.2: los que salieron no vuelven por el caído"]
+    #[ignore = "plan 093, 5.2: la salida queda ocupada y nadie vuelve"]
     fn evacuacion_la_copa_en_la_salida_no_traba_al_resto() {
         use crate::{ObjetoInicial, RelacionInicial, TipoRelacion};
         let mut d = datos(5, 4);
@@ -2239,6 +2239,10 @@ mod pruebas {
         botin.portador = Some(nadin);
         botin.posicion = salida;
         e.descubierta = true;
+        // Conocen todo el campamento: si no, nadie ve camino hasta Ashur.
+        for k in 0..64 {
+            e.espacios_descubiertos.insert(IdEspacio(k));
+        }
         e.recordar_terreno();
         e.reconsiderar(true);
         for _ in 0..300 {
