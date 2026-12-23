@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Hecho (2026-12-23, PLAN-2026-093): etapas 1, 2 y 4, la carrera, 4.9, 4.10, 4.11, 4.12 y 4.13. Lo anotado «para después» sigue pendiente |
-| Plan | [PLAN-2026-093](../planes/pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md), etapas 1 a 4 |
+| Plan | [PLAN-2026-093](../planes/completados/2026-12-21-93-combate-carga-formacion-y-evacuacion.md), etapas 1 a 4 |
 | Modifica | [Comportamientos, peligro y temple](./combate-comportamientos-peligro-y-temple.md): «Al caído», «Apoyo mutuo» y «Carga pareja» |
 
 ## 1. Qué se busca

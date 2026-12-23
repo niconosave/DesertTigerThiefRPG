@@ -4,14 +4,6 @@ Aquí viven los planes aprobados o en preparación cuya implementación todavía
 terminó. Deben crearse desde [`../PLANTILLA.md`](../PLANTILLA.md) y conservar
 referencias precisas a la documentación técnica que define el trabajo.
 
-## La carga, el grupo junto y la evacuación
-
-[PLAN-2026-093](./2026-12-21-93-combate-carga-formacion-y-evacuacion.md) propone
-que la carga sea un solo choque, que el grupo pelee cerca de los suyos y que la
-evacuación no se trabe. Sale de la prueba jugable del
-[PLAN-2026-092](../completados/2026-12-20-92-combate-sin-parches.md), ya cerrado. El
-diseño está aceptado y la etapa 1 (órdenes a planes), hecha.
-
 ## Generación de escenarios por tipo
 
 Las etapas 1 a 11 de la [hoja de ruta](../generacion-de-escenarios.md) están
@@ -196,6 +188,5 @@ revisión de jugabilidad.
 
 ## Combate en capas
 
-El refactor del combate (etapas 0 a 6 y los planes 091 y 092) está en
-[completados](../completados/README.md#combate-en-capas). Sigue con el
-[PLAN-2026-093](./2026-12-21-93-combate-carga-formacion-y-evacuacion.md).
+El refactor del combate (etapas 0 a 6 y los planes 091, 092 y 093) está en
+[completados](../completados/README.md#combate-en-capas).

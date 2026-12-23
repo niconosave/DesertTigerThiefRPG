@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Estado | Hecho (2026-12-23), salvo soltar el tesoro adentro para levantar a alguien |
-| Plan | [PLAN-2026-093](../planes/pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md), etapa 5 |
+| Plan | [PLAN-2026-093](../planes/completados/2026-12-21-93-combate-carga-formacion-y-evacuacion.md), etapa 5 |
 
 ## 1. El problema
 

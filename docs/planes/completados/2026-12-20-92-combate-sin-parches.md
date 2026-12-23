@@ -614,6 +614,6 @@ con la base del paso 0. B va antes que C porque C usa su compromiso.
   cargar, que llegan de a uno, que puede quedar trabado en la salida y que «Por
   el objetivo» no pelea como grupo.
 - **Trabajo posterior:**
-  [PLAN-2026-093](../pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md)
+  [PLAN-2026-093](./2026-12-21-93-combate-carga-formacion-y-evacuacion.md)
   para lo que mostró la prueba jugable. Siguen anotados aparte el rendimiento de
   fondo, mandar a uno a colarse y la retirada en bloque.

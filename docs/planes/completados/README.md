@@ -182,3 +182,6 @@ huellas idénticas en todas las etapas:
   errores de la prueba jugable de la etapa 6.
 - [PLAN-2026-092](./2026-12-20-92-combate-sin-parches.md): tres de esos arreglos
   rehechos sin parches, y la persecución que se reiniciaba.
+- [PLAN-2026-093](./2026-12-21-93-combate-carga-formacion-y-evacuacion.md): la
+  carga como un solo choque, el grupo junto, «Por el objetivo» y la
+  evacuación.

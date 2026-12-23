@@ -611,4 +611,4 @@ rehicieron para que la decisión salga bien desde el principio:
 La prueba jugable del 2026-12-21 mostró lo que sigue sin resolverse: el lugar
 para cargar no mira si el grupo queda junto, los que cargan llegan de a uno y la
 salida se puede trabar. Se atiende en el
-[plan 093](../planes/pendientes/2026-12-21-93-combate-carga-formacion-y-evacuacion.md).
+[plan 093](../planes/completados/2026-12-21-93-combate-carga-formacion-y-evacuacion.md).

@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-093 |
-| Estado | Diseño aceptado (2026-12-21). Código autorizado; etapas 1, 2 y 4 hechas, la 3 en prueba. La 3.6 (diseño 4.10) es una propuesta, sin código |
+| Estado | Completado (2026-12-23) |
 | Creado | 2026-12-21 |
-| Actualizado | 2026-12-22 |
+| Actualizado | 2026-12-23 |
 
 ## Resultado buscado
 
@@ -17,7 +17,7 @@ los suyos. Al salir, nadie queda trabado por quién lleva a quién.
 - Diseño: [la carga y la formación](../../diseno/combate-carga-y-formacion.md) y
   [la evacuación](../../diseno/encuentros-evacuacion.md).
 - Viene de la prueba jugable del 2026-12-21 sobre el
-  [PLAN-2026-092](../completados/2026-12-20-92-combate-sin-parches.md). Partidas en
+  [PLAN-2026-092](./2026-12-20-92-combate-sin-parches.md). Partidas en
   `target/registros-combate`: `1797861604-1`, `1797861699-6`, `1797861858-8`,
   `1797861926-5`, `1797861977-7` y `1797861992-13`.
 
@@ -381,7 +381,7 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       bajan de 3 a 2 (se va calles, Kazir, semilla 16). Banco: 57 éxitos, 24
       capturas, 26 retiradas, 0 bloqueos; los mismos avisos de tolerancia;
       mediana 3.6 ms por pulso, máximo 171 ms (antes 110).
-6. [ ] Cierre: actualizar los diseños que esto modifica y el contrato 16, y
+6. [x] Cierre: actualizar los diseños que esto modifica y el contrato 16, y
    prueba jugable.
    1. [x] Diseños y contratos. (2026-12-23) El diseño de la carga queda
       «hecho» (4.10 a 4.13); el de la evacuación ya lo estaba. En el diseño
@@ -389,7 +389,10 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       perseguir. El contrato 14 apunta a `PorElObjetivo` donde decía la
       consigna `PorElJefe`. El contrato 16 suma la sección 4.12 (ajustes de
       este plan) y retira `la_fuga_se_aleja` de la 4.11.
-   2. [ ] Prueba jugable final.
+   2. [x] Prueba jugable final. (2026-12-23) El usuario viene jugando combates
+      a lo largo del plan: a veces las cargas llegan bien y a veces no, en
+      escenarios con muchos obstáculos; en general, bien. Propone combates
+      armados de antemano para probar situaciones fáciles de repetir.
 
 La 1 va primero para que lo demás se construya sin marcas compartidas. La 3
 necesita la 2, porque la carrera usa el reparto de casillas. La 5 no depende de
@@ -433,4 +436,19 @@ En las mismas 84 partidas (7 casos, 12 semillas, 200 pulsos):
 
 ## Resultado de la implementación
 
-> Completar antes de mover a `completados/`.
+- La carga es un solo choque: arrime, carrera con caminos fijos,
+  contracarga y choque; nadie re-decide mientras dura y se muestra todo junto,
+  con flechas de dos colores y la chispa.
+- El grupo pelea junto: bono por compañeros al lado y una sola forma de elegir
+  casilla.
+- «Por el objetivo» es un plan: va uno, el de menos riesgo.
+- La evacuación no se traba: un solo reparto de manos, se deja afuera lo que se
+  lleva y «de cerca» decide si se vuelve o se van.
+- La persecución dura mientras quede a quién perseguir.
+- Banco al cierre: 57 éxitos, 24 capturas, 26 retiradas, 0 bloqueos; mediana
+  3.6 ms por pulso. En `errores_prueba_jugable` quedan 2 trabas (palacio,
+  emboscar y cargar, semillas 18 y 20) y la persecución que se reinicia baja de
+  25 a 1.
+- Para después: soltar el tesoro adentro para levantar a alguien; los compañeros
+  del costado que quedan a una casilla en el arrime silencioso; el pulso más
+  lento (171 ms).
