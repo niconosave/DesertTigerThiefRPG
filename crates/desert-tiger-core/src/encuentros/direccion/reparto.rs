@@ -1313,7 +1313,9 @@ impl Encuentro {
         }
     }
 
-    /// Evacuar: recoger al caído que le toca, o ir a la salida y salir.
+    /// Evacuar: recoger al caído que le dio el reparto de manos, o ir a la
+    /// salida y salir. Quien no tiene a quién llevar mientras otro va por un
+    /// caído espera junto a la salida, sin ocuparla.
     fn encargo_evacuar(&self, i: usize, mapas: &Mapas) -> Encargo {
         let f = &self.fichas[i];
         let respaldo = self.atacar_en_contacto(i).unwrap_or(Intento::Esperar);
@@ -1342,7 +1344,7 @@ impl Encuentro {
                         && p.transportado_por.is_none()
                         && self
                             .direccion(f.id)
-                            .is_none_or(|d| matches!(d.papel, Papel::Portador(id) if id == p.id))
+                            .is_some_and(|d| matches!(d.papel, Papel::Portador(id) if id == p.id))
                         && a_salvo(p.posicion)
                 })
                 .min_by_key(|(_, p)| distancia(f.posicion, p.posicion))
@@ -1359,10 +1361,35 @@ impl Encuentro {
                 };
             }
         }
+        let saca = self.cargando(f.id) || self.protegido().is_some_and(|(p, _)| p == f.id);
+        // Espera si otro va por un caído que nadie lleva todavía.
+        let espera = !saca
+            && self.fichas.iter().any(|g| {
+                g.id != f.id
+                    && g.aliado
+                    && g.puede_actuar()
+                    && self.direccion(g.id).is_some_and(|d| {
+                        matches!(d.papel, Papel::Portador(c)
+                            if self.ficha(c).is_some_and(|h| h.transportado_por.is_none()))
+                    })
+            });
+        if espera {
+            let mut casillas = Self::junto_a(mapas.de(true), self.entrada, 0);
+            casillas.remove(&self.entrada);
+            if casillas.contains_key(&f.posicion) {
+                return Encargo::Accion(respaldo);
+            }
+            if !casillas.is_empty() {
+                return Encargo::Ir {
+                    clase: Clase::Buscar,
+                    casillas,
+                    respaldo,
+                };
+            }
+        }
         if f.posicion == self.entrada {
             return Encargo::Accion(Intento::Salir);
         }
-        let saca = self.cargando(f.id) || self.protegido().is_some_and(|(p, _)| p == f.id);
         Encargo::Ir {
             clase: if saca { Clase::Sacar } else { Clase::Buscar },
             casillas: BTreeMap::from([(self.entrada, 0)]),

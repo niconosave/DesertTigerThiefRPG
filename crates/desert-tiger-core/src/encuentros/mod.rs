@@ -1365,6 +1365,7 @@ impl Encuentro {
             }
         }
         if let Some(b) = &mut candidato.botin
+            && !b.fuera
             && let Some(i) = b.portador
         {
             b.posicion = candidato
@@ -2186,7 +2187,6 @@ mod pruebas {
     /// la salida, otro carga a un caído detrás y el jugador quedó caído
     /// adentro. Sin nadie que los persiga, tienen que sacarlos a todos.
     #[test]
-    #[ignore = "plan 093, 5.2: la salida queda ocupada y nadie vuelve"]
     fn evacuacion_la_copa_en_la_salida_no_traba_al_resto() {
         use crate::{ObjetoInicial, RelacionInicial, TipoRelacion};
         let mut d = datos(5, 4);

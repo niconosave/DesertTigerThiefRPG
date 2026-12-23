@@ -28,6 +28,15 @@ impl Encuentro {
                 }
                 if matches!(intentos[i], Intento::Salir) {
                     let id = self.fichas[i].id;
+                    // Quien llega al borde deja afuera lo que lleva: una
+                    // persona o el tesoro (diseño de la evacuación, 3).
+                    if let Some(b) = &mut self.botin
+                        && !b.fuera
+                        && b.portador == Some(id)
+                    {
+                        b.fuera = true;
+                        b.posicion = self.fichas[i].posicion;
+                    }
                     for f in &mut self.fichas {
                         if f.transportado_por == Some(id) {
                             f.salio = true;
@@ -43,7 +52,10 @@ impl Encuentro {
                             && f.transportado_por.is_none()
                             && !self.abandonados_confirmados.contains(&f.id)
                     });
-                    if !quedan {
+                    // El rescatado no carga a nadie: sale aunque queden
+                    // caídos, y deja libre la salida.
+                    let rescatado = self.rescate && self.objetivo == Some(id);
+                    if !quedan || rescatado {
                         self.fichas[i].salio = true;
                     }
                 }
@@ -131,6 +143,7 @@ impl Encuentro {
             }
         }
         if let Some(b) = &mut self.botin
+            && !b.fuera
             && let Some(i) = b.portador
         {
             let i = self

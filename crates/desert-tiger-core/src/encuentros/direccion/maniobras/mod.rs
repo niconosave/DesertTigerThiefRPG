@@ -7,6 +7,7 @@ mod arrime;
 mod cargar;
 mod escoltar;
 mod juntos;
+mod manos;
 mod pelear;
 mod perseguir;
 mod por_el_jefe;

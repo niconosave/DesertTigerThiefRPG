@@ -324,7 +324,25 @@ Cada paso lleva su commit, su banco y su medición de rendimiento.
       elige «Auxiliar» en cada pulso sin que nadie vaya. Queda ignorada hasta
       la 5.2. (Sin conocer el lugar, nadie ve camino hasta Ashur: se ofrece
       solo «Abandonar» y salen sin él.)
-   2. [ ] Un solo reparto de manos, el tesoro que se suelta y la salida libre.
+   2. [x] Un solo reparto de manos, el tesoro que se suelta y la salida libre.
+      (2026-12-22) `reparto_de_manos` (maniobras/manos.rs) decide quién carga
+      a quién para la escolta y para Salir y Retirada; el encargo de evacuar
+      solo cumple lo que le tocó. Se borraron el custodio, `soltar_custodio`
+      y `salida_retenida`. Al llegar al borde se deja afuera la persona o el
+      tesoro (el tesoro queda afuera a nombre de quien lo sacó), y quien
+      queda libre vuelve por lo siguiente. Quien no tiene a quién llevar
+      espera junto a la salida, sin ocuparla, solo si otro va por un caído;
+      el rescatado sale aunque queden caídos. Cada uno lleva una sola cosa:
+      con el tesoro no se levanta a nadie y cargando a alguien no se toma el
+      tesoro. Soltar el tesoro adentro para levantar a alguien no se hizo:
+      el plan Salir cambia de plan cuando el tesoro queda en el suelo; queda
+      para después. La prueba de la copa pasa. Banco: 55 éxitos, 22
+      capturas, 25 retiradas, 0 bloqueos (antes 56 / 22 / 24 / 0); los avisos
+      de tolerancia son los mismos que antes; mediana 3.3 ms por pulso (antes
+      3.5). En `errores_prueba_jugable`: expuesto 47→45, sin progreso 4→1;
+      una traba nueva (palacio, emboscar a Kazir, semilla 2): Rashak deja a
+      Nadin afuera y vuelve por Ashur con la banda cargándole encima. Es el
+      caso «de cerca» de la 5.3, que lo resuelve; no se emparcha.
    3. [ ] «De cerca» y la pregunta al jugador.
 6. [ ] Cierre: actualizar los diseños que esto modifica y el contrato 16, y
    prueba jugable.

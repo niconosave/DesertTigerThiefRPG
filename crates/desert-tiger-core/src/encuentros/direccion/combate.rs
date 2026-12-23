@@ -508,6 +508,7 @@ impl Encuentro {
         let portador = || {
             self.botin
                 .as_ref()
+                .filter(|b| !b.fuera)
                 .and_then(|b| b.portador)
                 .and_then(|id| self.ficha(id))
                 .filter(|f| f.aliado && f.puede_actuar())

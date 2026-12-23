@@ -381,47 +381,15 @@ impl Encuentro {
         let tipo = self.tipo_generico(plan);
         let salida = plan.tipo.evacua();
         let mut papeles = BTreeMap::new();
-        // Lo que el grupo vino a buscar (el rescatado, quien lleva el botín)
-        // no vuelve a buscar a nadie: va a la salida.
-        let protegido = self.protegido().map(|(p, _)| p);
+        // Al salir, las manos se reparten en un solo lugar.
+        let reparto = if salida {
+            self.reparto_de_manos(disponibles, reservados)
+        } else {
+            BTreeMap::new()
+        };
         for &id in disponibles {
             let Some(f) = self.ficha(id) else { continue };
-            let portador = if salida
-                && f.aliado
-                && Some(id) != protegido
-                && !self.fichas.iter().any(|h| h.transportado_por == Some(id))
-            {
-                // Las rutas se piden cuando hacen falta: salen de la pizarra.
-                let rutas = self.mapa_rutas(
-                    self.fichas
-                        .iter()
-                        .position(|a| a.id == id)
-                        .expect("ficha disponible"),
-                );
-                self.fichas
-                    .iter()
-                    .filter(|h| {
-                        h.aliado
-                            && !h.cautivo
-                            && !h.salio
-                            && h.golpes == 2
-                            && h.transportado_por.is_none()
-                            && !reservados.contains(&h.id)
-                            && !self.abandonados_confirmados.contains(&h.id)
-                    })
-                    .filter_map(|h| {
-                        rutas
-                            .iter()
-                            .filter(|(p, _)| self.contacto(**p, h.posicion))
-                            .map(|(_, (coste, _))| *coste)
-                            .min()
-                            .map(|coste| (coste, h.id))
-                    })
-                    .min()
-                    .map(|(_, id)| id)
-            } else {
-                None
-            };
+            let portador = reparto.get(&id).copied();
             let papel = if let Some(h) = portador {
                 reservados.insert(h);
                 Papel::Portador(h)

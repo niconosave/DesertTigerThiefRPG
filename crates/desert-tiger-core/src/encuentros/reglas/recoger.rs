@@ -13,6 +13,10 @@ impl Encuentro {
             && let Some(b) = &mut self.botin
             && b.portador.is_none()
             && !b.fuera
+            && !self
+                .fichas
+                .iter()
+                .any(|f| f.transportado_por == Some(antes[i].id))
         {
             b.portador = Some(self.fichas[i].id);
             self.sucesos
@@ -27,6 +31,10 @@ impl Encuentro {
             && self.fichas[j].golpes == 2
             && self.fichas[j].transportado_por.is_none()
             && !self.cargando(antes[i].id)
+            && !self
+                .botin
+                .as_ref()
+                .is_some_and(|b| !b.fuera && b.portador == Some(antes[i].id))
         {
             self.fichas[j].transportado_por = Some(self.fichas[i].id);
             self.sucesos.push(Suceso::Recogido {

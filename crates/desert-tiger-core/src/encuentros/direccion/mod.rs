@@ -33,9 +33,6 @@ pub(super) struct Direccion {
     /// Quien escolta y recibió un golpe sin devolverlo: lo devuelve antes de
     /// cumplir su encargo.
     pub(in crate::encuentros) por_devolver: BTreeSet<IdFicha>,
-    /// El jugador pidió auxiliar a un caído aunque el protegido quede sin
-    /// custodio.
-    pub(in crate::encuentros) soltar_custodio: bool,
     /// Bandos en alerta.
     pub(in crate::encuentros) alerta: BTreeSet<bool>,
     /// Paso elegido para cada actor que avanza o espera en guardia.

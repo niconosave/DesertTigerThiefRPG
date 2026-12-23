@@ -79,24 +79,6 @@ impl Encuentro {
             .map(|f| f.id)
             .collect()
     }
-    /// El protegido está en la salida y no puede irse: quedan caídos que nadie
-    /// lleva ni va a buscar.
-    pub(super) fn salida_retenida(&self) -> bool {
-        let Some((protegido, _)) = self.protegido() else {
-            return false;
-        };
-        let en_salida = self
-            .ficha(protegido)
-            .is_some_and(|f| f.puede_actuar() && !f.salio && f.posicion == self.entrada);
-        let pendientes = self.pendientes_evacuacion();
-        en_salida
-            && !pendientes.is_empty()
-            && !self
-                .direccion
-                .direcciones
-                .values()
-                .any(|d| matches!(d.papel, Papel::Portador(c) if pendientes.contains(&c)))
-    }
     /// Si alguien del grupo que sigue adentro y puede actuar llega caminando
     /// hasta alguno de los caídos que esperan ayuda.
     pub(super) fn auxilio_posible(&self) -> bool {
@@ -128,8 +110,6 @@ impl Encuentro {
         if abandonar {
             self.abandonados_confirmados
                 .extend(self.direccion.decision_evacuacion.iter().copied());
-        } else {
-            self.direccion.soltar_custodio = true;
         }
         self.direccion.decision_evacuacion.clear();
         self.reconsiderar(true);
@@ -339,10 +319,7 @@ impl Encuentro {
         }
         match &self.botin {
             Some(b) if r.bienes.len() == 1 => match r.bienes.get(&b.objeto) {
-                Some(ResultadoBien::Extraido(por))
-                    if b.fuera
-                        && b.portador == Some(*por)
-                        && self.ficha(*por).is_some_and(|f| f.salio) => {}
+                Some(ResultadoBien::Extraido(por)) if b.fuera && b.portador == Some(*por) => {}
                 Some(ResultadoBien::Permanece(donde))
                     if !b.fuera && b.portador.is_none() && *donde == b.ubicacion_inicial => {}
                 _ => return Err("resultado de bien incompatible".into()),

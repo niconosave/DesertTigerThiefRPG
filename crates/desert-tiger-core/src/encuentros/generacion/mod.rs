@@ -688,7 +688,6 @@ impl Encuentro {
                 terminadas: direccion::registro::Lista::nueva(),
                 reparto: BTreeMap::new(),
                 por_devolver: BTreeSet::new(),
-                soltar_custodio: false,
                 alerta: BTreeSet::new(),
                 movimientos: BTreeMap::new(),
                 destinos: BTreeMap::new(),

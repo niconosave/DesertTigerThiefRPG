@@ -209,16 +209,10 @@ impl Encuentro {
             && !progreso
             && self.grupo_sin_direccion_practicable();
         self.bloqueado = self.sin_progreso >= 8 || estancado;
-        let retenida = self.direccion.decision_evacuacion.is_empty() && self.salida_retenida();
-        // Recogidos los caídos, la escolta vuelve a regir.
-        if self.pendientes_evacuacion().is_empty() {
-            self.direccion.soltar_custodio = false;
-        }
         if self.desenlace.is_none()
             && self.direccion.carrera.is_none()
-            && (retenida
-                || (self.bloqueado
-                    && (self.retirandose() || self.extraccion_fuera() || self.objetivo_muerto())))
+            && self.bloqueado
+            && (self.retirandose() || self.extraccion_fuera() || self.objetivo_muerto())
         {
             self.direccion.decision_evacuacion = self.pendientes_evacuacion();
         }
