@@ -3,6 +3,7 @@
 mod amueblar;
 pub(crate) mod analisis;
 mod colocacion;
+mod de_prueba;
 mod forzado;
 pub(crate) mod horario;
 pub mod mision;
@@ -17,6 +18,7 @@ mod vocabulario;
 use super::*;
 use crate::azar::{AzarDerivado, mezclar};
 pub(crate) use amueblar::Uso;
+pub use de_prueba::{CombateDePrueba, Inicio, combates_de_prueba};
 pub use forzado::{EscenarioForzado, escenarios_de_desarrollo};
 pub use mision::{
     Franja, HORA_DE_LLEGADA, Mision, SituacionMision, misiones_posibles, responsable,

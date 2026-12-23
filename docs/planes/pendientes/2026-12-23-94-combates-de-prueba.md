@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-094 |
-| Estado | Pendiente: diseño aceptado (2026-12-23), sin código hasta el visto bueno del plan |
+| Estado | En curso: plan aceptado (2026-12-23); etapas 1 y 2 hechas |
 | Creado | 2026-12-23 |
 | Actualizado | 2026-12-23 |
 
@@ -58,21 +58,38 @@ mundo.
 Cada etapa se commitea al cerrarla. Al final de la etapa 3 ya se pueden jugar
 los combates 1 a 6.
 
-1. [ ] **El combate de prueba y el mundo falso** (core, `generacion/`).
-   1. [ ] El tipo del combate: nombre, lugar, cantidad por bando, alerta o
+1. [x] **El combate de prueba y el mundo falso** (core, `generacion/`).
+   1. [x] El tipo del combate: nombre, lugar, cantidad por bando, alerta o
       silencio, junto o disperso, cerca o lejos, misión. La lista vive en un
       módulo nuevo junto a `forzado.rs`.
-   2. [ ] El mundo falso: genéricos iguales, el jefe de cada bando marcado a
+   2. [x] El mundo falso: genéricos iguales, el jefe de cada bando marcado a
       mano.
-2. [ ] **La receta vacía, sin obstáculos** (core, `recetas/`).
-   1. [ ] Un solo espacio del tamaño que pide el combate, con la salida del
+2. [x] **La receta vacía, sin obstáculos** (core, `recetas/`).
+   1. [x] Un solo espacio del tamaño que pide el combate, con la salida del
       grupo en un borde. Pasa por el mismo análisis que las demás recetas.
-   2. [ ] `Encuentro::de_prueba`: arma el encuentro desde el combate. Coloca
+   2. [x] `Encuentro::de_prueba`: arma el encuentro desde el combate. Coloca
       a cada bando junto o disperso, cerca o lejos. En alerta: los dos bandos
       saben del otro. En silencio: los rivales son vigías fijos mirando hacia
       el grupo.
-   3. [ ] Prueba crítica: cada combate de la lista se arma y juega unos pulsos
+   3. [x] Prueba crítica: cada combate de la lista se arma y juega unos pulsos
       sin error.
+
+   **Hecho (2026-12-23).** El tipo es `CombateDePrueba`, en
+   `generacion/de_prueba.rs`, con `combates_de_prueba()` (por ahora del 1 al 6)
+   y `encuentro()` en vez de `Encuentro::de_prueba`: el combate arma su propio
+   mundo falso (`mundo()`) y el encuentro sale de ese mundo. El grupo y el
+   jefe rival son actores sin rasgos; los demás rivales, guardias genéricos,
+   todos con ataque y defensa 0. La misión es matar al jefe rival. La receta es
+   `Receta::Vacia` (`recetas/vacia.rs`): suelo pleno partido en dos espacios,
+   como el descampado, con la salida en el borde oeste. El encuentro pasa por
+   el `construir` de siempre y después se ubica a cada bando: el grupo junto,
+   con el frente en la columna 4; los rivales juntos 16 columnas más allá, o
+   dispersos al azar por su mitad, a 5 casillas o más entre ellos. En alerta,
+   `abrir_combate()` (deja de ser solo de pruebas); en silencio, el
+   `vigilar_hacia` nuevo de `vigilancia.rs` vuelve vigía fijo a cada rival,
+   mirando a la entrada, y el grupo emboscando. «Lejos» queda para los
+   combates 7 y 10. Prueba: `cada_combate_se_arma_y_juega`; el core sigue con
+   las 3 fallas de siempre.
 3. [ ] **La sesión y la terminal.**
    1. [ ] La app: una sesión que juega la serie en orden con la pantalla del
       encuentro y guarda, por combate, el resultado, los pulsos, los caídos de

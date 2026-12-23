@@ -1589,8 +1589,7 @@ impl Encuentro {
         }
     }
 
-    /// Para las pruebas: todos los defensores ya saben del grupo.
-    #[cfg(test)]
+    /// Para las pruebas y los combates de prueba: todos los defensores ya saben del grupo.
     pub(crate) fn alarma_general(&mut self) {
         self.alarma = true;
         self.enterados = self
@@ -1604,13 +1603,48 @@ impl Encuentro {
     /// Para las pruebas de las mecánicas del combate: la alarma ya está dada
     /// y los planes iniciales son los de un ataque sin guardias, el grupo
     /// asaltando y los defensores defendiendo.
-    #[cfg(test)]
     pub(crate) fn abrir_combate(&mut self) {
         self.alarma_general();
         for plan in &mut self.direccion.planes {
             plan.tipo = match plan.tipo {
                 TipoPlan::Emboscar | TipoPlan::Infiltrarse => TipoPlan::Asaltar,
                 TipoPlan::Vigilar => TipoPlan::Defender,
+                otro => otro,
+            };
+        }
+    }
+
+    /// Combates de prueba, sin alerta: cada defensor que pelea queda como
+    /// vigía fijo en su casilla, mirando hacia `hacia`, y el grupo entra en
+    /// silencio, como cuando hay guardias apostados (diseño de los combates
+    /// de prueba, 6).
+    pub(super) fn vigilar_hacia(&mut self, hacia: Posicion) {
+        self.vigias.clear();
+        let rivales: Vec<(IdFicha, Posicion)> = self
+            .fichas
+            .iter()
+            .filter(|f| !f.aliado && f.pelea())
+            .map(|f| (f.id, f.posicion))
+            .collect();
+        for (id, en) in rivales {
+            let mirada = direccion(en, hacia);
+            self.vigias.insert(
+                id,
+                Vigia {
+                    rutina: vec![PasoVigia { en, mirada }],
+                    indice: 0,
+                    desvio: VecDeque::new(),
+                    distraccion: None,
+                    mirada,
+                    acompana: None,
+                },
+            );
+        }
+        for plan in &mut self.direccion.planes {
+            plan.tipo = match plan.tipo {
+                TipoPlan::Asaltar if plan.proposito == PropositoPlan::Atacar => TipoPlan::Emboscar,
+                TipoPlan::Asaltar => TipoPlan::Infiltrarse,
+                TipoPlan::Defender => TipoPlan::Vigilar,
                 otro => otro,
             };
         }

@@ -19,6 +19,7 @@ pub(crate) mod pantano;
 pub(crate) mod prueba;
 pub(crate) mod ribera;
 pub(crate) mod rio;
+pub(crate) mod vacia;
 pub(crate) mod viejo;
 
 use super::super::*;
@@ -50,6 +51,8 @@ pub(crate) enum Receta {
     Campamento(Terreno, campamento::Defensa),
     /// Un fuerte sobre ese terreno.
     Fuerte(Terreno),
+    /// El espacio vacío de los combates de prueba; no sale en la partida.
+    Vacia(vacia::Vacia),
 }
 
 impl Receta {
@@ -120,6 +123,7 @@ impl Receta {
                 campamento::construir(terreno, defensa, ambiente, azar)
             }
             Self::Fuerte(terreno) => fuerte::construir(terreno, ambiente, azar),
+            Self::Vacia(vacia) => vacia.construir(),
         }
     }
 
@@ -140,6 +144,7 @@ impl Receta {
             Self::Pantano => (Terreno::Pantano, Asentamiento::Ninguno),
             Self::Campamento(terreno, _) => (terreno, Asentamiento::Campamento),
             Self::Fuerte(terreno) => (terreno, Asentamiento::Fuerte),
+            Self::Vacia(_) => (Terreno::Descampado, Asentamiento::Ninguno),
         };
         TipoEscenario {
             terreno,
