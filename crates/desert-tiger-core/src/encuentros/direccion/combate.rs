@@ -1788,7 +1788,7 @@ pub(in crate::encuentros) mod pruebas {
         e.fichas[jefe].transportado_por = Some(IdFicha(4));
         ubicar(&mut e, &[(4, 10, 8), (3, 10, 8), (0, 11, 8)]);
         // Con un rival al lado, quien carga no tiene ataque posible.
-        assert!(e.atacar_en_contacto(portador).is_none());
+        assert!(e.atacar_al_alcance(portador).is_none());
         e.direccion.alerta.extend([true, false]);
         coordinar(&mut e);
         assert!(!matches!(
@@ -2735,6 +2735,47 @@ pub(in crate::encuentros) mod pruebas {
         e.fichas[j].equipo.escudo = Some(Escudo::Chico);
         golpear_con(&mut e, con(Arma::Espada), false, &[4, 0, 19]);
         assert_eq!(e.fichas[j].golpes, 3);
+    }
+    #[test]
+    fn la_lanza_llega_a_dos_por_encima_de_una_persona_y_no_de_una_pared() {
+        let mut e = duelo_parejo();
+        let (a, b) = (indice(&e, 0), indice(&e, 3));
+        e.fichas[a].equipo = Equipo {
+            principal: Some(Arma::Lanza),
+            secundaria: Some(Arma::Espada),
+            ..Equipo::default()
+        };
+        ubicar(&mut e, &[(3, 10, 8), (1, 9, 8)]);
+        let celda = |e: &Encuentro, x: u16, y: u16| usize::from((e.alto + y) * e.ancho + x);
+        // Por encima de una persona, sí; y con la lanza, no con la espada.
+        assert!(e.alcanza(&e.fichas, a, b));
+        assert_eq!(e.como_golpear(&e.fichas, a, b).arma, Some(Arma::Lanza));
+        e.fichas[a].equipo.principal = None;
+        assert!(!e.alcanza(&e.fichas, a, b));
+        e.fichas[a].equipo.principal = Some(Arma::Lanza);
+        // Por encima de una pared, no.
+        ubicar(&mut e, &[(1, 2, 14)]);
+        let i = celda(&e, 9, 8);
+        e.celdas[i] = Celda::Muro;
+        assert!(!e.alcanza(&e.fichas, a, b));
+        e.celdas[i] = Celda::Aire;
+        // Ni rodeándola: a (10, 9) pasa por (9, 8) y (9, 9).
+        ubicar(&mut e, &[(3, 10, 9)]);
+        assert!(e.alcanza(&e.fichas, a, b));
+        let i = celda(&e, 9, 9);
+        e.celdas[i] = Celda::Muro;
+        assert!(!e.alcanza(&e.fichas, a, b));
+        e.celdas[i] = Celda::Aire;
+        // La reacción del lancero frena a quien se mueve a dos casillas.
+        ubicar(&mut e, &[(3, 10, 8)]);
+        e.direccion.alerta.extend([true, true]);
+        let antes = e.fichas.clone();
+        let mut intentos = vec![Intento::Esperar; antes.len()];
+        intentos[b] = Intento::Mover(p(11, 8));
+        let (detenidos, _, _) = e
+            .fase_golpes(&antes, &intentos, &mut Secuencia::nueva(&[19], 0))
+            .unwrap();
+        assert!(detenidos.contains(&b));
     }
     #[test]
     fn golpe_al_escudo() {

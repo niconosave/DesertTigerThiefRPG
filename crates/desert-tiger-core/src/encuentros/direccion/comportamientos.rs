@@ -249,15 +249,16 @@ impl Encuentro {
     pub(in crate::encuentros) fn cargando(&self, id: IdFicha) -> bool {
         self.fichas.iter().any(|c| c.transportado_por == Some(id))
     }
-    /// Ataca al primer rival capaz en contacto, si existe. Quien carga a
-    /// alguien no puede atacar, y quien todavía no pelea no busca pelea.
-    pub(in crate::encuentros) fn atacar_en_contacto(&self, i: usize) -> Option<Intento> {
+    /// Ataca al primer rival capaz que tenga al alcance (contrato 18, §5),
+    /// si existe. Quien carga a alguien no puede atacar, y quien todavía no
+    /// pelea no busca pelea.
+    pub(in crate::encuentros) fn atacar_al_alcance(&self, i: usize) -> Option<Intento> {
         let f = &self.fichas[i];
         if self.cargando(f.id) || !f.pelea() || !self.peleando(f) {
             return None;
         }
         self.fichas.iter().enumerate().find_map(|(j, e)| {
-            (e.aliado != f.aliado && e.pelea() && self.contacto(f.posicion, e.posicion))
+            (e.aliado != f.aliado && e.pelea() && self.alcanza(&self.fichas, i, j))
                 .then(|| self.atacar(i, j))
         })
     }

@@ -119,6 +119,40 @@ pub(crate) fn contacto(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
     }
 }
 
+/// Un golpe a dos casillas en el mismo nivel (contrato 18, §5): ninguna
+/// casilla del medio es pared, sólido, obstáculo ni puerta cerrada. Las del
+/// medio son, en cada eje, la del centro si la diferencia es 2, o las dos
+/// puntas si es 1; así no rodea una pared por una diagonal. Una persona en
+/// el medio no lo corta.
+pub(crate) fn alcance_dos(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    if a.z != b.z || distancia(a, b) != 2 {
+        return false;
+    }
+    let eje = |p: u16, q: u16| -> [u16; 2] {
+        match p.abs_diff(q) {
+            2 => [p.midpoint(q); 2],
+            1 => [p, q],
+            _ => [p; 2],
+        }
+    };
+    let libre = |p: Posicion| {
+        let arriba = Posicion {
+            z: p.z.saturating_add(1),
+            ..p
+        };
+        [p, arriba]
+            .into_iter()
+            .all(|c| !matches!(t.celda(c), Some(Celda::Muro | Celda::Solido(_)) | None))
+            && obstaculo_en_perfil(t, p).is_none()
+            && t.puerta_cerrada_en(p).is_none()
+    };
+    eje(a.x, b.x).into_iter().all(|x| {
+        eje(a.y, b.y)
+            .into_iter()
+            .all(|y| libre(Posicion { x, y, z: a.z }))
+    })
+}
+
 pub(crate) fn transicion_vertical(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
     let inferior = if a.z < b.z { a } else { b };
     a.z.abs_diff(b.z) == 1

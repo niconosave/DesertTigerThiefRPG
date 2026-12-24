@@ -57,14 +57,12 @@ impl Encuentro {
     /// Golpe de quien está trabado: al rival a mano más herido; entre iguales,
     /// al que más de los nuestros tiene encima y menos de los suyos al lado.
     pub(in crate::encuentros) fn golpe_de_pelea(&self, i: usize) -> Option<Intento> {
-        self.atacar_en_contacto(i)?;
+        self.atacar_al_alcance(i)?;
         let f = &self.fichas[i];
         self.fichas
             .iter()
             .enumerate()
-            .filter(|(_, r)| {
-                r.aliado != f.aliado && r.pelea() && self.contacto(f.posicion, r.posicion)
-            })
+            .filter(|&(j, r)| r.aliado != f.aliado && r.pelea() && self.alcanza(&self.fichas, i, j))
             .min_by_key(|(j, r)| {
                 (
                     Reverse(r.golpes),

@@ -197,16 +197,27 @@ campamento, interfaz y música de siempre).
       El desprevenido sin equipo queda en la prueba de umbrales de
       `equipo.rs`. Ninguna prueba de la app hizo falta adaptarla, y la serie
       de combates sigue terminando. Las suites dan los fallos de partida.
-3. [ ] **Alcance** (contrato 18, §5).
-   1. [ ] `alcance_golpe` y `llega` por arma, con la lanza a dos casillas
+3. [x] **Alcance** (contrato 18, §5).
+   1. [x] `alcance_golpe` y `llega` por arma, con la lanza a dos casillas
       por las del medio.
-   2. [ ] Los seis lugares y la reacción usan el alcance. En la misión de
+   2. [x] Los seis lugares y la reacción usan el alcance. En la misión de
       matar, atacar mira el alcance, y tomar y liberar siguen con el
       contacto.
-   3. [ ] Pruebas:
+   3. [x] Pruebas:
       - la lanza llega por encima de una persona;
       - no llega por encima de una pared ni rodeándola;
       - la reacción del lancero frena a quien se acerca.
+
+   Hecho (2026-12-24): `terreno::alcance_dos` mira las casillas del medio;
+   `Encuentro::llega` (por arma), `alcance_golpe` (contrato 17) y `alcanza`
+   (entre dos fichas, con alguna de sus armas). `como_golpear` solo ofrece
+   las armas que llegan. `atacar_en_contacto` pasa a llamarse
+   `atacar_al_alcance`. En la misión de matar, atacar al objetivo mira el
+   alcance antes que el contacto con su lugar. **Agregado mío:** además de
+   pared y sólido, cortan el golpe un obstáculo y una puerta cerrada en el
+   medio, como cortan la diagonal del contacto. Una prueba cubre la persona
+   en el medio, la pared, el rodeo y la reacción del lancero. Las suites dan
+   los fallos de partida.
 4. [ ] **IA de la carga** (contrato 18, §6). `Combatiente` guarda el equipo,
    y `hiere()` usa las preguntas, el camino que elegiría y las salvaciones.
    Una prueba: con espada y sin armadura estima lo mismo que hoy. Se mide con

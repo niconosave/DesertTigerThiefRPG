@@ -307,6 +307,19 @@ impl Encuentro {
         })
     }
 
+    /// Si un arma en `a` llega a `b`: en contacto, o a dos casillas la lanza
+    /// (contrato 18, §5). Desarmado, como la espada.
+    pub(super) fn llega(&self, a: Posicion, b: Posicion, arma: Option<Arma>) -> bool {
+        self.contacto(a, b)
+            || (arma.is_some_and(|a| equipo::alcance(a) >= 2) && terreno::alcance_dos(self, a, b))
+    }
+
+    /// El cubo de golpe de la ficha (contrato 17): el mayor alcance entre sus
+    /// armas.
+    pub(super) fn alcance_golpe(f: &Ficha) -> u8 {
+        f.equipo.armas().map(equipo::alcance).max().unwrap_or(1)
+    }
+
     pub(super) fn transicion_vertical(&self, a: Posicion, b: Posicion) -> bool {
         terreno::transicion_vertical(self, a, b)
     }

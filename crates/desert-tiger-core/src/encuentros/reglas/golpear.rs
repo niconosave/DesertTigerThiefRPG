@@ -31,7 +31,8 @@ impl Encuentro {
                 golpes.insert((i, j), (false, forma));
             }
         }
-        // Una reacción por defensor y pulso. Toda salida amenazada cuenta, incluso dentro del alcance.
+        // Una reacción por defensor y pulso, contra quien se mueve dentro de su
+        // cubo de golpe: con lanza, también a dos casillas (contrato 18, §5).
         // Solo reacciona quien ya está peleando, contra quien ubicó y que
         // pelea: a la gente que no pelea (sirvientes, la calle) no se la
         // golpea al pasar, igual que no se la ataca a propósito.
@@ -47,7 +48,7 @@ impl Encuentro {
                         intentos[j],
                         Intento::Mover(_) | Intento::Salir | Intento::Huir
                     )
-                    && self.contacto(antes[i].posicion, antes[j].posicion)
+                    && self.alcanza(antes, i, j)
                     && self.ubicado(antes[i].id, antes[j].id)
             }) {
                 // La reacción también elige cómo golpear.

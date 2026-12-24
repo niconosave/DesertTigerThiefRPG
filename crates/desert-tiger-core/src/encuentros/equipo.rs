@@ -351,7 +351,6 @@ pub fn dano_escudo(arma: Arma) -> (i16, u8) {
 }
 
 /// Hasta dónde llega un arma: el cubo de golpe (diseño §8).
-#[allow(dead_code)] // la usa la etapa 3 del PLAN-2026-096
 pub fn alcance(arma: Arma) -> u8 {
     match arma {
         Arma::Lanza => 2,

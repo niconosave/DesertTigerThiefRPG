@@ -108,8 +108,25 @@ impl Encuentro {
         i: usize,
         j: usize,
     ) -> FormaDeGolpe {
-        let armas: Vec<Arma> = fichas[i].equipo.armas().collect();
+        // Solo las armas que llegan a `j` (§5).
+        let (a, b) = (fichas[i].posicion, fichas[j].posicion);
+        let armas: Vec<Arma> = fichas[i]
+            .equipo
+            .armas()
+            .filter(|&arma| self.llega(a, b, Some(arma)))
+            .collect();
         elegir_golpe(&self.encaro(fichas, i, j), &armas)
+    }
+
+    /// Si `i` le llega a pegar a `j` en `fichas` con alguna de sus armas.
+    pub(in crate::encuentros) fn alcanza(&self, fichas: &[Ficha], i: usize, j: usize) -> bool {
+        let (a, b) = (fichas[i].posicion, fichas[j].posicion);
+        self.contacto(a, b)
+            || (Self::alcance_golpe(&fichas[i]) >= 2
+                && fichas[i]
+                    .equipo
+                    .armas()
+                    .any(|arma| self.llega(a, b, Some(arma))))
     }
 
     /// El intento de atacar a `j`, con la forma que elige la IA.
