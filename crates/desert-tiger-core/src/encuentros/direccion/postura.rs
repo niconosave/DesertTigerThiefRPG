@@ -213,8 +213,9 @@ impl EsqueletoEvaluador {
                     .filter_map(|(q, clase)| {
                         if matches!(
                             clase,
-                            super::mundo::terreno::ClasePaso::Trepar
+                                super::mundo::terreno::ClasePaso::Trepar
                                 | super::mundo::terreno::ClasePaso::Saltar(_)
+                                | super::mundo::terreno::ClasePaso::Nadar
                         ) {
                             None
                         } else {
@@ -657,6 +658,7 @@ impl Evaluador {
                                 clase,
                                 super::mundo::terreno::ClasePaso::Trepar
                                     | super::mundo::terreno::ClasePaso::Saltar(_)
+                                    | super::mundo::terreno::ClasePaso::Nadar
                             ) || (matches!(clase, super::mundo::terreno::ClasePaso::Trepar)
                                 && self.fallos_trepando.get(&id).copied().unwrap_or(0) < 5)
                                 || (matches!(clase, super::mundo::terreno::ClasePaso::Saltar(_))

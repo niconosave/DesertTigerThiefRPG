@@ -71,6 +71,11 @@ const PARED: Vacia = Vacia {
     alto: 10,
     obstaculo: Obstaculo::Pared,
 };
+const AGUA: Vacia = Vacia {
+    ancho: 20,
+    alto: 10,
+    obstaculo: Obstaculo::Agua,
+};
 /// Cerca: a unos pocos pulsos, sin tiempo de sobra para acomodarse.
 const CERCA: u16 = 16;
 /// Lejos: los rivales en el otro extremo; hay tiempo para acomodarse.
@@ -222,6 +227,16 @@ const COMBATES_EXTRA: &[CombateDePrueba] = &[CombateDePrueba {
             alto: 10,
             obstaculo: Obstaculo::Hueco,
         },
+        3,
+        1,
+        Inicio::Alerta,
+        false,
+    )
+}, CombateDePrueba {
+    separacion: 10,
+    ..combate(
+        "Agua, 3 contra 1, en alerta",
+        AGUA,
         3,
         1,
         Inicio::Alerta,
@@ -752,6 +767,19 @@ mod pruebas {
         }
     }
 
+    fn combate_agua() -> CombateDePrueba {
+        CombateDePrueba {
+            nombre: "Agua de prueba",
+            lugar: Lugar::Vacio(AGUA),
+            grupo: 3,
+            rivales: 1,
+            inicio: Inicio::Alerta,
+            rivales_dispersos: false,
+            separacion: 10,
+            robo: false,
+        }
+    }
+
     fn hueco_encuentro() -> Encuentro {
         let c = combate_hueco();
         let mundo = c.mundo().unwrap();
@@ -812,6 +840,35 @@ mod pruebas {
                 .collect::<Vec<_>>()
         );
         assert!(e.fichas.iter().filter(|f| f.aliado).all(|f| f.fallos_saltando == 0));
+    }
+
+    #[test]
+    fn el_agua_se_cruza_nadando() {
+        let c = combate_agua();
+        let mundo = c.mundo().unwrap();
+        let mut azar = Secuencia(19);
+        let mut e = c.encuentro(&mundo, &mut azar).unwrap();
+        e.fichas[0].posicion = Posicion { x: 8, y: 4, z: 1 };
+        let rutas = e.mapa_rutas_fisicas(0);
+        let (_, primero) = rutas
+            .get(&Posicion { x: 19, y: 5, z: 1 })
+            .expect("ruta de la orilla al otro lado");
+        assert!(matches!(e.intento_hacia(e.fichas[0].posicion, *primero), Intento::Nadar(_)));
+        let antes = e.fichas.clone();
+        let mut intentos = vec![Intento::Esperar; antes.len()];
+        intentos[0] = Intento::Nadar(Posicion { x: 9, y: 4, z: 2 });
+        let (aspirantes, _, _, _, nados) = e
+            .resolver_desplazamientos(
+                &antes,
+                &intentos,
+                &Default::default(),
+                &mut azar,
+                &[],
+                &BTreeSet::new(),
+            )
+            .unwrap();
+        assert!(aspirantes.contains(&(0, Posicion { x: 9, y: 4, z: 2 })));
+        assert_eq!(nados, vec![(0, antes[0].posicion, Posicion { x: 9, y: 4, z: 2 })]);
     }
 
     #[test]

@@ -1206,6 +1206,7 @@ impl Encuentro {
                                 !bloqueadas.contains(b)
                                     && *clase != super::mundo::terreno::ClasePaso::Trepar
                                     && !matches!(clase, super::mundo::terreno::ClasePaso::Saltar(_))
+                                    && *clase != super::mundo::terreno::ClasePaso::Nadar
                             })
                             .map(|&(b, clase)| {
                                 let pulsos = clase.pulsos();

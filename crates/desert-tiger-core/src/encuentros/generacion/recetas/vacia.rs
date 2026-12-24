@@ -25,6 +25,8 @@ pub(crate) enum Obstaculo {
     /// Dos losas a la misma altura separadas por un foso de una casilla, con
     /// piso abajo del foso: solo se cruza saltando (contrato 17).
     Hueco,
+    /// Una franja de agua profunda: se cruza nadando por su superficie.
+    Agua,
 }
 
 /// El tamaño del espacio vacío y lo que lo corta.
@@ -46,7 +48,11 @@ impl Vacia {
     pub(crate) fn umbral(self) -> u16 {
         match self.obstaculo {
             Obstaculo::Pasos => self.ancho * 3 / 10,
-            Obstaculo::Ninguno | Obstaculo::Escalera | Obstaculo::Pared | Obstaculo::Hueco => {
+            Obstaculo::Ninguno
+            | Obstaculo::Escalera
+            | Obstaculo::Pared
+            | Obstaculo::Hueco
+            | Obstaculo::Agua => {
                 self.ancho / 2
             }
         }
@@ -186,6 +192,19 @@ impl Vacia {
                         }
                     }
                     p.escalera(recorrido, (oeste, este));
+                }
+                (oeste, este)
+            }
+            Obstaculo::Agua => {
+                let oeste = p.espacio("entrada", Zona::nueva(0, 0, umbral - 2, y1));
+                let este = p.espacio("objetivo", Zona::nueva(umbral + 2, 0, x1, y1));
+                for x in umbral - 1..=umbral + 1 {
+                    p.inundar(
+                        Zona::nueva(x, 0, x, y1),
+                        0,
+                        2,
+                        Agua::Estancada,
+                    );
                 }
                 (oeste, este)
             }
