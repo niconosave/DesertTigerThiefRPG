@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Diseño acordado con el usuario (2026-12-23), sin código |
+| Estado | Diseño acordado con el usuario (2026-12-23); roles y contenido editable (2026-12-24), con las letras y el color pendientes; sin código |
 | Rama | `feature/acrobatics-n-equipment` |
-| Técnica | Pendiente: se escribe después de este documento |
+| Técnica | [Contrato 18](../tecnica/acciones/18-equipamiento-de-combate.md) |
 | En paralelo | [Acciones acrobáticas](./acciones-acrobaticas.md), que desarrolla otra IA al mismo tiempo (§11) |
 
 ## 1. Qué se busca
@@ -236,44 +236,82 @@ una tirada de d20:
 
 ## 9. Quién tiene qué
 
-- **El equipo sale de la clase.** Todo el equipo es genérico: al empezar el
-  encuentro, a cada uno se le asigna el de su clase, y al terminar se olvida.
+### 9.1 Los roles
+
+- **El equipo sale del rol.** Todo el equipo es genérico: al empezar el
+  encuentro, a cada uno se le asigna el de su rol, y al terminar se olvida.
   No se guarda en el mundo y no hay inventario: en esta etapa no se compra,
   no se cambia y no se recoge del piso.
-- **Las clases.** Se revisan cuando se armen las culturas y los reinos, y van
+- **Los roles.** Se revisan cuando se armen las culturas y los reinos, y van
   a hacer falta más:
 
-| Clase | Principal | Secundaria | Escudo | Cabeza | Cuerpo |
-|---|---|---|---|---|---|
-| Caballero | lanza | espada | mediano | abierto | gambesón y malla |
-| Guerrero ligero | lanza | espada | mediano | abierto | coraza |
-| Guerrero pesado | lanza | maza | grande | abierto | coraza |
-| Guardia de ciudad | espada | — | chico | abierto | coraza |
-| Ladrón | espada | — | chico | — | — |
-| Sin clase | espada | — | — | — | — |
+| Rol | Letra | Principal | Secundaria | Escudo | Cabeza | Cuerpo |
+|---|---|---|---|---|---|---|
+| Caballero | C | lanza | espada | mediano | abierto | gambesón y malla |
+| Guerrero ligero | L | lanza | espada | mediano | abierto | coraza |
+| Guerrero pesado | P | lanza | maza | grande | abierto | coraza |
+| Guardia de ciudad | G | espada | — | chico | abierto | coraza |
+| Ladrón | R | espada | — | chico | — | — |
+| Persona | E | espada | — | — | — | — |
 
+- **Persona** es el rol de quien no tiene otro: pelea con espada y nada más,
+  como hasta hoy. Así los actores que todavía no tienen rol pelean igual que
+  ahora.
 - **El príncipe y su sirviente** son caballeros.
-- **Sin clase** se pelea con espada y nada más, como hasta hoy. Así los
-  actores que todavía no tienen clase pelean igual que ahora.
-- **Los actores con nombre** tienen su clase en el contenido, como una
-  característica nueva (`caballero`, `guerreroLigero`,
-  `guerreroPesado`, `guardiaDeCiudad`, `ladron`). La característica
-  `guerrero`, que ya existe, no cambia.
-- **Los participantes sin nombre** que arma el encuentro tienen la clase
-  según lo que son:
+- **Los actores con nombre** tienen su rol en el contenido, como una
+  característica más (`caballero`, `guerreroLigero`, `guerreroPesado`,
+  `guardiaDeCiudad`, `ladron`). Un actor tiene un rol como mucho. La
+  característica `guerrero`, que ya existe, no cambia.
+- **Los participantes sin nombre** que arma el encuentro tienen el rol según
+  lo que son:
 
-| Participante | Clase |
+| Participante | Rol |
 |---|---|
 | Guardia de la ciudad | guardia de ciudad |
 | Guardia | guardia de ciudad |
 | Soldado | guerrero pesado |
-| Sirviente, gente | sin equipo: no pelean |
+| Sirviente, gente | ninguno: no pelean |
 
+- **La letra del rol** es con la que se ve en el tablero a quien pelea y no
+  es del grupo: el guardia de ciudad pasa de la «E» de hoy a la «G». El grupo
+  sigue con sus letras (A, B, C…), para distinguir a cada uno. El sirviente y
+  la gente siguen con la «s» y la «g». Las heridas siguen cambiando la letra
+  por «x» y «%», como hoy. Las letras, salvo la «G», son una propuesta todavía
+  sin confirmar.
+- **El color sigue diciendo el bando.** Pendiente: hoy los enemigos se ven en
+  amarillo y el rojo es para los heridos.
+- **Cada rol tiene nombre y descripción,** que se leen en la ficha del actor
+  al acampar, como las de cualquier característica.
 - **Los guardias llevan espada** porque no esperan pelear contra gente con
   armas de guerra. Además, el de la ciudad anda por la calle, y una lanza ahí
   haría pensar que pasa algo grave (§10).
 - **Los objetos únicos** del mapa siguen como están. Más adelante, una
   espada única podría contar como espada para estas reglas.
+
+### 9.2 Lo que puede cambiar un diseñador
+
+Lo que hace distinta a cada pieza son reglas: pegarle al escudo o a la
+persona, el escudo que solo salva, la lanza que pega por encima de alguien,
+las dos heridas de las armas de guerra. Un archivo de números solo daría la
+misma espada con otros valores, y lo que ve el jugador está en palabras
+(herido, escudo dañado), no en números. Por eso las reglas y los números de
+las tablas quedan en el código, y en el contenido va lo que no es regla:
+
+- **`equipamiento.ron`:** la clave y el nombre de cada pieza. Se pueden
+  cambiar los nombres, pero no sacar ni agregar piezas.
+- **`roles.ron`:** cada rol, con su clave, nombre, descripción, letra y
+  equipo; qué rol usa quien no tiene otro; y qué rol usa cada participante
+  sin nombre. Se pueden armar roles nuevos y cambiar lo que lleva cada uno.
+- **Un rol se escribe una sola vez,** en `roles.ron`, y los actores lo usan
+  como cualquier característica. No se repite en `caracteristicas.ron`.
+- **La descripción de las características** es optativa, en
+  `caracteristicas.ron` y en `roles.ron`. Sin ella, la ficha dice que no hay
+  descripción.
+- **Seguridades:** si falta algo o sobra algo, el juego no arranca y dice qué.
+  Cada pieza tiene su nombre; un rol solo nombra piezas que existen y nunca
+  lleva la lanza de secundaria; una clave no está a la vez en los dos
+  archivos de características; un actor no tiene dos roles; la letra es un
+  solo carácter y no es uno de los signos que ya dicen algo en el tablero.
 
 ## 10. Lo que no entra
 
@@ -353,6 +391,6 @@ ahí se juzga la IA y no el equilibrio.
 
 ## 14. Lo que queda para después
 
-- **El gambesón y escamas** no lo lleva ninguna clase todavía. Se usa poco;
-  puede ser para una clase futura de guardaespaldas.
-- **Más clases**, cuando hagan falta.
+- **El gambesón y escamas** no lo lleva ningún rol todavía. Se usa poco;
+  puede ser para un rol futuro de guardaespaldas.
+- **Más roles**, cuando hagan falta.

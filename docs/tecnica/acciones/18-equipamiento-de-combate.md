@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.1 |
-| Estado | Borrador para revisión (2026-12-23), sin código |
+| Versión | 0.2 |
+| Estado | Borrador para revisión (2026-12-24), sin código |
 | Diseño | [Equipamiento de combate](../../diseno/equipamiento-de-combate.md), acordado |
 | Rama | `feature/acrobatics-n-equipment` |
 | En paralelo | [Contrato 17, acciones acrobáticas](./17-acciones-acrobaticas.md) (§8) |
@@ -11,9 +11,12 @@
 ## 1. Propósito
 
 Este contrato lleva al código el diseño acordado: cada ficha recibe al
-empezar el encuentro el equipo de su clase, y el golpe lo usa. Las reglas se
+empezar el encuentro el equipo de su rol, y el golpe lo usa. Las reglas se
 toman del diseño; acá se dice dónde vive cada cosa, en qué orden se resuelve
 y qué piezas del código quedan, cambian o desaparecen.
+
+Las reglas y los números quedan en el código. En el contenido van los
+nombres de las piezas y los roles (diseño §9.2).
 
 ## 2. Inventario: qué decide hoy sobre el golpe
 
@@ -30,22 +33,29 @@ y qué piezas del código quedan, cambian o desaparecen.
 | `peligro.rs`, `amenaza.rs` | Dónde llega a pegar un rival, por contacto | **Queda** en la primera versión: la IA no busca la distancia de la lanza (diseño §8) |
 | `Suceso::Golpe`, `Suceso::Herida` | Golpe con acierto y reacción; herida por golpe | **Cambia** `Golpe` (dice si fue al escudo) y **se suman** sucesos de escudo y salvación (§7) |
 | `Traza::Golpe` (`traza.rs`) | Dado, margen, compañeros, desprevenido y resultado | **Cambia:** suma arma, blanco y salvaciones (§7) |
-| `generacion/colocacion.rs` | Arma las fichas de actores (por características) y de genéricos (por clase) | **Cambia:** asigna el equipo (§3.3) |
-| `generacion/de_prueba.rs` | Grupo de actores del mundo falso contra guardias genéricos | **Cambia:** fija la misma clase a los dos bandos (§9) |
-| App, `sesion/encuadre.rs` | Saca el efecto de herida de la suba de `golpes` | **Queda,** y se suman los efectos de escudo y salvación (§7) |
+| `Encuentro::generar`, `generar_forzado` | Reciben el mundo, la situación, la semilla y el azar | **Cambian:** reciben también los roles (§3.3) |
+| `generacion/colocacion.rs` | Arma las fichas de actores (por características) y de genéricos (por `ClaseGenerico`) | **Cambia:** asigna el rol y su equipo (§3.3) |
+| `generacion/de_prueba.rs` | Grupo de actores del mundo falso contra guardias genéricos | **Cambia:** fija el rol de cada bando (§9) |
+| `vigilancia.rs`, `Rol` y `ClaseRol` | Para qué está cada guardia: entradas, guardaespaldas, tesoro, calabozo | **Cambia de nombre:** `Tarea` y `ClaseTarea`, para que «rol» quiera decir una sola cosa (§3.5) |
+| App, `contenido.rs` | Lee `caracteristicas.ron`, con descripción obligatoria | **Cambia:** lee `equipamiento.ron` y `roles.ron`, suma los roles al catálogo de características y la descripción pasa a ser optativa (§3.4) |
+| App, `fichas.rs` | La ficha del actor muestra nombre y descripción de cada característica, o la clave si no está en el catálogo | **Queda.** Los roles llegan por el mismo catálogo |
+| App, `FichaEncuentro` y `sesion/encuadre.rs` | La vista de cada ficha; el efecto de herida sale de la suba de `golpes` | **Cambia:** la vista suma la letra del rol; **se suman** los efectos de escudo y salvación (§7) |
 | App, persistencia de heridas | `herido`, `incapacitado` y `muerto` pasan al Mundo | **Queda.** El equipo y el daño del escudo no pasan al Mundo |
 | Validación de eventos (`mod.rs`, ataque y defensa contra rasgos) | Un evento no puede desincronizar ficha y actor | **Queda.** El equipo no se compara: se asigna al empezar y no cambia con eventos |
-| Contenido, `caracteristicas.ron` y actores | Sin clases de equipo | **Cambia:** cinco características nuevas; el príncipe y su sirviente son caballeros |
+| Terminal, `letra_de` (`encuentro.rs`) | Grupo A, B, C…; `g` la gente; `s` quien no pelea; `E` el resto | **Cambia:** la `E` pasa a ser la letra del rol (§7) |
+| Contenido, actores | Sin roles | **Cambia:** el príncipe y su sirviente son caballeros |
 
 Nada desaparece: el golpe de hoy es el caso «espada, sin armadura», y una
-ficha sin clase lo sigue jugando igual.
+ficha con el rol de persona lo sigue jugando igual.
 
 ## 3. Modelo de datos
 
-### 3.1 Tipos
+### 3.1 Tipos del núcleo
 
-Un módulo nuevo, `encuentros/equipo.rs`, con los tipos y las tablas. Todo es
-`Copy` y chico, porque las fichas se copian en cada pulso.
+Un módulo nuevo, `encuentros/equipo.rs`, con los tipos y las tablas. Las
+piezas son fijas, porque cada una tiene sus reglas; los roles se leen del
+contenido. Todo lo de la ficha es `Copy` y chico, porque las fichas se copian
+en cada pulso.
 
 ```rust
 enum Arma { Espada, Hacha, Maza, Lanza }
@@ -62,21 +72,31 @@ struct Equipo {
     heridas_escudo: u8,          // 0 sano, 1 dañado, 2 destruido
 }
 
-enum Clase { Caballero, GuerreroLigero, GuerreroPesado, GuardiaDeCiudad, Ladron }
+struct IdRol(u8);
+
+/// Los roles del contenido, como los usa el encuentro.
+struct Roles {
+    roles: Vec<(Caracteristica, Equipo)>,  // clave y equipo; el índice es el IdRol
+    sin_rol: IdRol,                        // persona, en el contenido base
+    guardia: IdRol,
+    guardia_ciudad: IdRol,
+    soldado: IdRol,
+}
 ```
 
-- `Ficha` suma `equipo: Equipo`. Entra en la igualdad de fichas, así que el
-  certificado de cierre ya lo cubre.
-- `Equipo::default()` es «sin clase»: espada y nada más, como hoy. `Ficha`
-  se construye en dos lugares, los dos en `generacion/colocacion.rs` (actor y
-  genérico); las pruebas la sacan de ahí.
-- **Invariante:** la secundaria nunca es una lanza. Se comprueba al armar el
-  equipo de una clase.
+- Cada pieza tiene una clave fija (`clave()`: `espada`, `escudoMediano`,
+  `cascoAbierto`, `gambesonMalla`…), con la que la nombran los archivos.
+- `Ficha` suma `equipo: Equipo` y `rol: Option<IdRol>`. El rol sirve para
+  la presentación (la letra); las reglas solo miran el equipo. Los dos entran
+  en la igualdad de fichas, así que el certificado de cierre ya los cubre.
+- `Ficha` se construye en dos lugares, los dos en `generacion/colocacion.rs`
+  (actor y genérico); las pruebas la sacan de ahí.
+- **Invariante:** la secundaria nunca es una lanza. Se comprueba al cargar
+  los roles (§3.4).
 
 ### 3.2 Tablas
 
-Funciones puras en `equipo.rs`, con `match` sobre los tipos; sin datos en
-contenido mientras no haya culturas ni reinos.
+Funciones puras en `equipo.rs`, con `match` sobre las piezas:
 
 - `proteccion(arma, armadura) -> i16`: lo que la armadura suma al número para
   herir. Sale de la tabla del diseño §5 restando 15: espada contra malla, 5;
@@ -88,23 +108,87 @@ contenido mientras no haya culturas ni reinos.
 - `salvaciones(&Equipo) -> impl Iterator<Item = (Pieza, i16)>`: casco
   abierto 15, casco cerrado 11, escudo chico 15, en ese orden.
 - `alcance(arma) -> u8`: 2 la lanza, 1 el resto.
-- `Clase::equipo() -> Equipo`: la tabla del diseño §9.
 
 ### 3.3 Asignación
 
-En `generacion/colocacion.rs`, al armar las fichas:
+`Encuentro::generar` y `generar_forzado` reciben `&Roles`; la app pasa los
+que leyó del contenido. En `generacion/colocacion.rs`, al armar las fichas:
 
-- **Actores:** la clase sale de una característica (`caballero`,
-  `guerreroLigero`, `guerreroPesado`, `guardiaDeCiudad`, `ladron`). Sin
-  ninguna, `Equipo::default()`. Con más de una, error de contenido.
-- **Genéricos:** `ClaseGenerico::Guardia` y `GuardiaCiudad` son guardias de
-  ciudad, `Soldado` es guerrero pesado, y `Sirviente` y `Gente` van sin arma
-  (no pelean).
+- **Actores:** el rol es la característica del actor que está en `Roles`. Sin
+  ninguna, `sin_rol`. El rol por defecto no se escribe en el actor: solo
+  decide su equipo y su letra.
+- **Genéricos:** `ClaseGenerico::Guardia`, `GuardiaCiudad` y `Soldado` usan
+  el rol que `Roles` les da. `Sirviente` y `Gente` van sin rol y sin arma (no
+  pelean).
+- **Dos roles:** los actores del contenido se revisan al cargar. Si un evento
+  le suma a un actor un segundo rol, el encuentro da error de contenido. Hoy
+  ningún evento suma roles.
 - El equipo vive solo en el encuentro: no se escribe en el Mundo, y el daño
   del escudo se olvida al terminar.
 
-Contenido: las cinco características en `caracteristicas.ron`, y
-`caballero` en `principe_perdido.ron` y en `sirviente.ron`.
+### 3.4 Contenido
+
+Dos archivos nuevos en `content/base/`, al lado de `caracteristicas.ron`:
+
+```ron
+// equipamiento.ron: el nombre de cada pieza.
+(
+    armas:     [(clave: "espada", nombre: "Espada"), (clave: "hacha", nombre: "Hacha"), ...],
+    escudos:   [(clave: "escudoChico", nombre: "Escudo chico"), ...],
+    cascos:    [(clave: "cascoAbierto", nombre: "Casco abierto"), ...],
+    armaduras: [(clave: "coraza", nombre: "Coraza"), ...],
+)
+```
+
+```ron
+// roles.ron: los roles, quién usa cada uno y qué llevan.
+(
+    roles: [
+        (
+            clave: "caballero", nombre: "Caballero", descripcion: "...", letra: "C",
+            principal: "lanza", secundaria: "espada", escudo: "escudoMediano",
+            cabeza: "cascoAbierto", cuerpo: "gambesonMalla",
+        ),
+        (clave: "persona", nombre: "Persona", descripcion: "...", letra: "E", principal: "espada"),
+        ...
+    ],
+    sin_rol: "persona",
+    participantes: (guardia: "guardiaDeCiudad", guardiaCiudad: "guardiaDeCiudad", soldado: "guerreroPesado"),
+)
+```
+
+- **Carga:** en `contenido.rs`, como `gente.ron`. La app arma dos cosas:
+  `Roles` para el núcleo, y el nombre, la descripción y la letra de cada rol
+  para la presentación.
+- **Un solo catálogo de características:** las entradas de `roles.ron` se
+  suman a las de `caracteristicas.ron`. La ficha del actor y el resto del
+  código siguen viendo un solo catálogo.
+- **Descripción optativa:** en los dos archivos. `DescripcionCaracteristica`
+  pasa a tener `descripcion: Option<String>`; sin ella, la ficha del
+  campamento ya dice «Sin descripción disponible».
+- **Seguridades:** si alguna falla, el contenido no carga y el error dice qué
+  archivo y qué clave.
+  - cada pieza del código tiene su nombre, y no hay claves que el código no
+    conozca;
+  - un rol solo nombra piezas que existen, en el lugar que les corresponde, y
+    nunca lleva la lanza de secundaria;
+  - `sin_rol` y los tres participantes nombran roles que existen;
+  - una clave no está a la vez en `roles.ron` y en `caracteristicas.ron`;
+  - un actor no tiene dos roles;
+  - la letra es un solo carácter de un ancho y no es uno de los signos que
+    ya dicen algo en el tablero (`x`, `%`, `^`, `@`, `s`, `g`).
+- **Contenido base:** los seis roles del diseño §9.1, y `caballero` en
+  `principe_perdido.ron` y en `sirviente.ron`.
+
+### 3.5 El nombre «rol» en el código
+
+`vigilancia.rs` ya tiene un `Rol`: para qué está cada guardia en un encuentro
+(entradas, guardaespaldas, tesoro, calabozo). No se junta con el rol nuevo,
+porque son cosas distintas: el rol dice quién es alguien, va con él y es una
+característica; aquella tarea se reparte al armar cada encuentro, y un
+guardia de ciudad puede tener cualquiera. Para que no se confundan, la de
+vigilancia pasa a llamarse `Tarea` (`ClaseTarea`), con el mismo
+comportamiento.
 
 ## 4. Resolución del golpe
 
@@ -210,6 +294,8 @@ contacto, que hoy da 1. El equipo solo cambia lo que devuelve:
 - **Mapa de peligro y postura:** siguen con alcance 1. Un lancero puede pegarle
   a quien se acerque sin que el mapa lo prevea; es lo que dice el diseño §8
   para la primera versión.
+- **Los roles no cambian la IA:** decide por el equipo, no por el nombre del
+  rol, así que un rol nuevo del contenido no pide código.
 
 ## 7. Sucesos, trazas y presentación
 
@@ -222,8 +308,12 @@ contacto, que hoy da 1. El equipo solo cambia lo que devuelve:
 - `Traza::Golpe` suma `arma`, `escudo` (si fue al escudo), `proteccion` y las
   salvaciones tiradas.
 - **App:** el encuadre suma dos efectos, «escudo dañado o roto» y «el casco lo
-  salva», con su frase debajo de la acción, como los demás. El registro de
-  combate los anota.
+  salva», con su frase debajo de la acción, como los demás. Los nombres de
+  las piezas salen de `equipamiento.ron`. El registro de combate los anota.
+- **Letra del rol:** `FichaEncuentro` suma la letra del rol de la ficha, y
+  `letra_de` la usa donde hoy pone la `E`. El grupo, la gente, quien no pelea
+  y las marcas de herida siguen como hoy (diseño §9.1).
+- **Color:** sigue diciendo el bando. Pendiente lo del rojo (diseño §9.1).
 - **Terminal:** en la primera versión, solo texto y la marca en el tablero. El
   sonido va después, como en las etapas de la presentación dramática.
 
@@ -239,16 +329,19 @@ contacto, que hoy da 1. El equipo solo cambia lo que devuelve:
   `resolver_golpes`: no tira salvación ni toca el escudo.
 - **El derribado** es blanco válido: se le pega con las mismas reglas, sin
   bono por estar en el piso.
-- **`Ficha`** suma campos en las dos ramas (`equipo` acá; derribado y
+- **`Ficha`** suma campos en las dos ramas (`equipo` y `rol` acá; derribado y
   fallos allá): las dos construcciones de `colocacion.rs` van a chocar al
-  juntar, y se resuelven sumando los tres campos.
+  juntar, y se resuelven sumando los campos.
+- **`Encuentro::generar`** suma el parámetro de roles: si las acrobacias
+  tocan esas firmas, el choque se resuelve sumando los dos cambios.
 
 ## 9. Pruebas
 
 Solo las críticas:
 
-- **Tablas:** una por tabla, contra los números del diseño, incluida la
-  secundaria que nunca es lanza.
+- **Tablas:** una por tabla, contra los números del diseño.
+- **Contenido:** una prueba que pase por las seguridades de carga del §3.4,
+  y que el contenido base cargue.
 - **Golpe:**
   - espada contra malla solo hiere con 20;
   - un arma de guerra deja incapacitado a un sano;
@@ -264,26 +357,34 @@ Solo las críticas:
   de una pared; la reacción del lancero frena a quien se acerca.
 - **Elección:** el hacha va al escudo y la espada, a la persona, contra el
   mismo blanco.
-- **Combates de prueba:** `CombateDePrueba` suma la clase de cada bando, por
-  defecto «sin clase» para los dos, así la serie de hoy no cambia. Se suman
+- **Combates de prueba:** `CombateDePrueba` suma el rol de cada bando, por
+  defecto persona para los dos, así la serie de hoy no cambia. Se suman
   combates de equipo distinto: espada contra malla, hacha contra escudo
   mediano, lanceros contra espadachines.
 - **Pruebas que se adaptan:** las que fijan dados contra guardias genéricos
   pueden cambiar, porque ahora llevan coraza, casco y escudo chico. Se
-  adaptan con cambios mínimos o armando el genérico sin clase.
+  adaptan con cambios mínimos o dándoles a los genéricos el rol de persona.
+  Las pruebas del núcleo arman sus `Roles` en código, con lo mínimo que usan.
 - **Banco:** los combates duran más, así que los números de referencia se
   van a mover. No se regraban sin preguntar.
 
 ## 10. Etapas
 
-1. **Modelo y asignación:** `equipo.rs`, `Ficha.equipo`, clases, colocación
-   y contenido. Nadie usa el equipo todavía: el juego no cambia.
+1. **Modelo, contenido y asignación:**
+   - `equipo.rs`, `Ficha.equipo` y `Ficha.rol`;
+   - `equipamiento.ron`, `roles.ron` y su carga, con las seguridades;
+   - la descripción optativa de las características;
+   - los roles en `generar` y en la colocación;
+   - el cambio de nombre de vigilancia.
+
+   Nadie usa el equipo todavía: el juego no cambia.
 2. **Golpe:** protección, heridas por arma, salvaciones, +10 al
    incapacitado, desarmado, escudo y `mejor_golpe`, con sucesos y trazas.
 3. **Alcance:** `alcance_golpe` por arma y lanza a dos, en ataques y
    reacciones.
 4. **IA:** `Combatiente::hiere` con el equipo.
-5. **Presentación:** efectos y registro de escudo y salvación.
+5. **Presentación:** la letra del rol, y los efectos y el registro de escudo
+   y salvación.
 6. **Combates de prueba con equipo distinto,** y prueba jugable.
 
 ## 11. Decisiones técnicas para revisar
@@ -298,8 +399,18 @@ Las tomé al bajar el diseño al código; ninguna cambia una regla acordada:
    porque el escudo es «lo suyo» (§4.2).
 4. **Alcance 2** por una casilla intermedia que no sea pared (§5).
 5. **Mapa de peligro y postura con alcance 1** en la primera versión (§6).
-6. **Combates de prueba sin clase por defecto,** para que la serie de hoy no
-   cambie (§9).
+6. **Combates de prueba con el rol de persona por defecto,** para que la
+   serie de hoy no cambie (§9).
+7. **La letra del rol reemplaza solo la `E`:** el grupo sigue con A, B, C…,
+   y el sirviente y la gente, con `s` y `g`, sin rol (§7).
+8. **La letra no puede ser un signo del tablero** (`x`, `%`, `^`, `@`, `s`,
+   `g`) (§3.4).
+9. **La tarea de vigilancia cambia de nombre** y no se junta con el rol
+   (§3.5).
+10. **Un segundo rol sumado por un evento** da error de contenido en el
+    encuentro (§3.3).
+11. **La descripción de los roles también es optativa,** porque entran al
+    mismo catálogo que las características (§3.4).
 
 ## 12. Riesgos
 
@@ -309,5 +420,5 @@ Las tomé al bajar el diseño al código; ninguna cambia una regla acordada:
 - **Lanceros y mapa de peligro:** con el mapa en alcance 1, la IA va a
   caminar dentro del alcance de una lanza sin preverlo. Si eso arruina las
   cargas, el mapa pasa a usar `alcance_golpe` antes de lo previsto.
-- **Choque al juntar las ramas** en `Ficha` y en los sitios que emiten
-  ataques (§8).
+- **Choque al juntar las ramas** en `Ficha`, en `generar` y en los sitios que
+  emiten ataques (§8).
