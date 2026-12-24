@@ -869,6 +869,14 @@ mod pruebas {
             .unwrap();
         assert!(aspirantes.contains(&(0, Posicion { x: 9, y: 4, z: 2 })));
         assert_eq!(nados, vec![(0, antes[0].posicion, Posicion { x: 9, y: 4, z: 2 })]);
+        e.botin = Some(Botin {
+            ubicacion_inicial: ExtremoRelacion::Lugar(IdLugar::desde_posicion(0).unwrap()),
+            objeto: IdObjeto::desde_posicion(0).unwrap(),
+            posicion: e.fichas[0].posicion,
+            portador: Some(e.fichas[0].id),
+            fuera: false,
+        });
+        assert_eq!(e.intento_hacia_ficha(0, *primero), Intento::Esperar);
     }
 
     #[test]
