@@ -1379,6 +1379,9 @@ impl Encuentro {
                 || golpes != f.golpes
                 || f.ataque != if tiene("fuerte") { 2 } else { 0 }
                 || f.defensa != if tiene("agil") { 2 } else { 0 }
+                // Un evento no le cambia la clase en medio del encuentro
+                // (contrato 18, §3.3).
+                || candidato.clases.de_actor(a.caracteristicas()).ok() != f.clase_personaje
             {
                 return Err("el evento desincroniza el actor y su ficha".into());
             }
@@ -2648,6 +2651,19 @@ mod pruebas {
             .is_err()
         );
         assert_eq!(e, inicial);
+    }
+    /// La ficha guarda la clase que le da el mundo; si no coincide, el
+    /// evento desincroniza (contrato 18, §3.3).
+    #[test]
+    fn la_clase_de_la_ficha_sigue_al_actor() {
+        let m = mundo(3, 2);
+        let mut e =
+            Encuentro::nuevo_de_prueba(&m, &[actor(0), actor(1)], actor(2), &[], &mut Dado(19))
+                .unwrap();
+        assert_eq!(e.fichas[0].clase_personaje, Some(e.clases().sin_clase()));
+        assert!(e.aplicar_comandos(&[], &m).is_ok());
+        e.fichas[0].clase_personaje = None;
+        assert!(e.aplicar_comandos(&[], &m).is_err());
     }
     #[test]
     fn companeros_rodean_al_aliado_que_ya_combate() {

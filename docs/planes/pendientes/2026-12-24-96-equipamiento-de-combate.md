@@ -90,7 +90,7 @@ medios_sin_desfase`, `ciclo2_comandos_locales_…`, `diagonales_sin_cortar_
 esquinas_…`), app 1 (`acampar_consulta_estado_actual_…`), terminal 39 (las de
 campamento, interfaz y música de siempre).
 
-1. [ ] **Modelo, contenido y asignación.** Nadie usa el equipo todavía, y el
+1. [x] **Modelo, contenido y asignación.** Nadie usa el equipo todavía, y el
    juego no cambia (contrato 18, §3).
    1. [x] `equipo.rs`: piezas, `Equipo`, `ClasePersonaje`,
       `ClasesPersonaje`, `IdClasePersonaje`, `Lado`, `Encaro`, tablas y
@@ -122,8 +122,8 @@ campamento, interfaz y música de siempre).
       equipo. `CombateDePrueba` tiene `clase_grupo` y `clase_rivales`
       (persona si faltan) y las aplica al final, también en el palacio. Las
       suites dan los fallos de partida.
-   4. [ ] `aplicar_comandos` compara también la clase.
-   5. [ ] Pruebas críticas:
+   4. [x] `aplicar_comandos` compara también la clase.
+   5. [x] Pruebas críticas:
       - las tablas;
       - las seguridades de carga;
       - que el contenido base cargue;
@@ -131,6 +131,12 @@ campamento, interfaz y música de siempre).
 
       Las suites dan los mismos fallos de partida y la serie `--combates` no
       cambia.
+      Hecho (2026-12-24): las tablas y los umbrales (`equipo.rs`), la carga y
+      sus seguridades con el contenido base (`clases.rs` de la app) y la
+      sincronía (`la_clase_de_la_ficha_sigue_al_actor`). Las suites dan los
+      fallos de partida. La serie se comparó jugándola entera con la semilla
+      1 en este commit y en `5eef69c`: los resultados de los diez combates
+      salen idénticos.
 2. [ ] **Golpe** (contrato 18, §4 y §7).
    1. [ ] Las preguntas (`caras_*`, `golpes_para_*`), con una prueba de que
       coinciden con la resolución para el mismo dado.
