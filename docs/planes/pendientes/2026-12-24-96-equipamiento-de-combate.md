@@ -99,11 +99,18 @@ campamento, interfaz y música de siempre).
       módulo lleva `allow(dead_code)` hasta la etapa 2. Dos pruebas: la tabla
       de armaduras del diseño, y escudo, incapacitado, desprevenido y
       desarmado.
-   2. [ ] Contenido: `equipamiento.ron` y `clases.ron` con las seis clases y
+   2. [x] Contenido: `equipamiento.ron` y `clases.ron` con las seis clases y
       sus descripciones, y `caballero` en el príncipe y su sirviente. Carga
       en `contenido.rs` con las seguridades del §3.4. El catálogo de
       características se une con las clases y la descripción pasa a ser
       optativa.
+      Hecho: la carga vive en `crates/desert-tiger-app/src/clases.rs`, como
+      `gente.rs`. Sin `clases.ron`, todos son personas con espada; con él,
+      `equipamiento.ron` es obligatorio. Las descripciones de las clases solo
+      dicen su equipo (redacción provisoria). `clases.ron` acepta los campos
+      optativos sin `Some(...)`, y en `caracteristicas.ron` la descripción
+      optativa también se escribe suelta. Una prueba: el contenido base carga
+      y las seguridades rechazan. Las suites dan los fallos de partida.
    3. [ ] `generar` y `generar_forzado` reciben las clases y el `Encuentro`
       las guarda. La colocación asigna clase y equipo, y dos clases dan error.
       La serie de prueba de la app pasa las clases. `CombateDePrueba` fija la

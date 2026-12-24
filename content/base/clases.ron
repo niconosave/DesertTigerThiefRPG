@@ -1,0 +1,71 @@
+// Las clases de personaje: qué lleva cada una al pelear y con qué letra se
+// ve en el tablero (contrato 18, §3.4). Las claves son características: un
+// actor tiene su clase entre sus características, y como mucho una.
+(
+    clases: [
+        (
+            clave: "caballero",
+            nombre: "Caballero",
+            descripcion: "Pelea con lanza y espada, escudo mediano, casco abierto, gambesón y malla.",
+            letra: "C",
+            principal: "lanza",
+            secundaria: "espada",
+            escudo: "escudoMediano",
+            cabeza: "cascoAbierto",
+            cuerpo: "gambesonMalla",
+        ),
+        (
+            clave: "guerreroLigero",
+            nombre: "Guerrero ligero",
+            descripcion: "Pelea con lanza y espada, escudo mediano, casco abierto y coraza.",
+            letra: "L",
+            principal: "lanza",
+            secundaria: "espada",
+            escudo: "escudoMediano",
+            cabeza: "cascoAbierto",
+            cuerpo: "coraza",
+        ),
+        (
+            clave: "guerreroPesado",
+            nombre: "Guerrero pesado",
+            descripcion: "Pelea con lanza y maza, escudo grande, casco abierto y coraza.",
+            letra: "P",
+            principal: "lanza",
+            secundaria: "maza",
+            escudo: "escudoGrande",
+            cabeza: "cascoAbierto",
+            cuerpo: "coraza",
+        ),
+        (
+            clave: "guardiaDeCiudad",
+            nombre: "Guardia de ciudad",
+            descripcion: "Pelea con espada, escudo chico, casco abierto y coraza.",
+            letra: "G",
+            principal: "espada",
+            escudo: "escudoChico",
+            cabeza: "cascoAbierto",
+            cuerpo: "coraza",
+        ),
+        (
+            clave: "ladron",
+            nombre: "Ladrón",
+            descripcion: "Pelea con espada y escudo chico.",
+            letra: "R",
+            principal: "espada",
+            escudo: "escudoChico",
+        ),
+        (
+            clave: "persona",
+            nombre: "Persona",
+            descripcion: "Pelea con espada y nada más.",
+            letra: "E",
+            principal: "espada",
+        ),
+    ],
+    sin_clase: "persona",
+    participantes: (
+        guardia: "guardiaDeCiudad",
+        guardiaCiudad: "guardiaDeCiudad",
+        soldado: "guerreroPesado",
+    ),
+)

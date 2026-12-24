@@ -209,7 +209,7 @@ pub(crate) fn proyectar(
                     .map(|d| d.nombre.as_str())
                     .unwrap_or(clave)
                     .into(),
-                descripcion: descripcion.map(|d| d.descripcion.clone()),
+                descripcion: descripcion.and_then(|d| d.descripcion.clone()),
             }
         })
         .collect::<Vec<_>>();

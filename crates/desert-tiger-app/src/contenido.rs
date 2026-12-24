@@ -378,6 +378,8 @@ struct ContenidoValidadoInterno {
     politicas: Vec<PoliticaLuaValidada>,
     eventos: crate::eventos::contenido::Catalogo,
     gente: crate::gente::CatalogoGente,
+    #[allow(dead_code)] // lo lee la sub-etapa 1.3 del PLAN-2026-096
+    clases: crate::clases::CatalogoClases,
 }
 
 impl ContenidoValidado {
@@ -387,6 +389,10 @@ impl ContenidoValidado {
     /// Los oficios de la gente de la calle (contrato 15, 4.16).
     pub(crate) fn gente(&self) -> &crate::gente::CatalogoGente {
         &self.interno.gente
+    }
+    #[allow(dead_code)] // lo usa la sub-etapa 1.3 del PLAN-2026-096
+    pub(crate) fn clases(&self) -> &crate::clases::CatalogoClases {
+        &self.interno.clases
     }
     /// Identifica los Actores por sus claves estables de contenido.
     pub fn claves_actores(&self) -> impl Iterator<Item = (IdActor, &str)> {
@@ -1230,11 +1236,19 @@ struct CatalogoCaracteristicasDto {
 struct DescripcionCaracteristicaDto {
     clave: String,
     nombre: String,
-    descripcion: String,
+    #[serde(default, deserialize_with = "texto_optativo")]
+    descripcion: Option<String>,
+}
+/// Un texto que puede faltar: presente, se escribe suelto, sin `Some`.
+pub(crate) fn texto_optativo<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<String>, D::Error> {
+    <String as Deserialize>::deserialize(d).map(Some)
 }
 pub(crate) struct DescripcionCaracteristica {
     pub(crate) nombre: String,
-    pub(crate) descripcion: String,
+    /// Optativa: sin ella, la ficha dice «Sin descripción disponible».
+    pub(crate) descripcion: Option<String>,
 }
 
 pub(crate) fn validar_texto_presentacion(
@@ -1303,8 +1317,12 @@ fn validar_catalogo_caracteristicas(
         };
         Caracteristica::nueva(entrada.clave.clone()).map_err(|e| error(e.to_string()))?;
         let nombre = validar_texto_presentacion(&entrada.nombre, false, true).map_err(error)?;
-        let descripcion =
-            validar_texto_presentacion(&entrada.descripcion, true, true).map_err(error)?;
+        let descripcion = entrada
+            .descripcion
+            .as_deref()
+            .map(|d| validar_texto_presentacion(d, true, true))
+            .transpose()
+            .map_err(error)?;
         let clave = entrada.clave.clone();
         if resultado
             .insert(
@@ -1765,16 +1783,58 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
             .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?,
         Err(_) => crate::gente::CatalogoGente::default(),
     };
+    // Las clases de personaje (contrato 18, §3.4); sin `clases.ron`, todos
+    // son personas con espada. Con él, `equipamiento.ron` es obligatorio.
+    let clases = match fs::read_to_string(raiz_canonica.join("clases.ron")) {
+        Ok(texto) => {
+            let equipamiento = fs::read_to_string(raiz_canonica.join("equipamiento.ron"))
+                .map_err(|e| {
+                    error_mundo(
+                        ClaseDiagnosticoContenido::AccesoFilesystem,
+                        format!("equipamiento.ron: {e}"),
+                    )
+                })?;
+            crate::clases::CatalogoClases::de_textos(&equipamiento, &texto)
+                .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?
+        }
+        Err(_) => crate::clases::CatalogoClases::default(),
+    };
+    // Un solo catálogo de características: las clases se suman, sin repetir
+    // claves.
+    let mut caracteristicas = cargar_catalogo_caracteristicas(&raiz_canonica)?;
+    for c in &clases.presentacion {
+        let previa = caracteristicas.insert(
+            c.clave.clone(),
+            DescripcionCaracteristica {
+                nombre: c.nombre.clone(),
+                descripcion: c.descripcion.clone(),
+            },
+        );
+        if previa.is_some() {
+            return Err(error_mundo(
+                ClaseDiagnosticoContenido::ValorInvalido,
+                format!("clave en clases.ron y en caracteristicas.ron: {}", c.clave),
+            ));
+        }
+    }
+    // Un actor no tiene dos clases.
+    for actor in &datos.actores {
+        clases
+            .nucleo
+            .de_actor(actor.caracteristicas.iter())
+            .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, format!("actor {:?}: {e}", actor.id)))?;
+    }
     let contenido = ContenidoValidado {
         interno: Arc::new(ContenidoValidadoInterno {
             gente,
+            clases,
             plantilla_mundo: datos,
             objetos,
             presentacion: CatalogoPresentacion {
                 objetos: presentacion_objetos,
                 colectivos: presentacion_colectivos,
                 conceptos,
-                caracteristicas: cargar_catalogo_caracteristicas(&raiz_canonica)?,
+                caracteristicas,
                 mapa: mapa.plantilla,
                 lugares: lugares
                     .into_iter()
@@ -4082,7 +4142,7 @@ mod pruebas {
         let entrada = || DescripcionCaracteristicaDto {
             clave: "fuerte".into(),
             nombre: "Fuerte".into(),
-            descripcion: "Una descripción".into(),
+            descripcion: Some("Una descripción".into()),
         };
         let duplicado = validar_catalogo_caracteristicas(CatalogoCaracteristicasDto {
             entradas: vec![entrada(), entrada()],
@@ -4102,7 +4162,7 @@ mod pruebas {
                     entradas: vec![DescripcionCaracteristicaDto {
                         clave: clave.into(),
                         nombre: nombre.into(),
-                        descripcion: descripcion.into()
+                        descripcion: Some(descripcion.into())
                     }]
                 })
                 .is_err()

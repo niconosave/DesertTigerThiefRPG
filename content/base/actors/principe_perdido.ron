@@ -3,7 +3,7 @@
     nombre: "Ashur",
     biografia: "Heredero del reino del Drâa, huye después de que su tío matara a su padre y usurpara el trono. Un naufragio lo arroja a Costa Ámbar junto a su sirviente.",
     ubicacion_inicial: EnLugar("costa_ambar"),
-    caracteristicas: [],
+    caracteristicas: ["caballero"],
     relaciones: [
         (tipo: Conoce, destino: Lugar("ur_eshan")),
         (tipo: Desea, destino: Concepto("recuperar_trono_del_draa")),
