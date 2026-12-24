@@ -46,6 +46,7 @@ impl Encuentro {
                         intentos[j],
                         Intento::Mover(_)
                             | Intento::Trepar(_)
+                            | Intento::Saltar(_)
                             | Intento::Salir
                             | Intento::Huir
                     )

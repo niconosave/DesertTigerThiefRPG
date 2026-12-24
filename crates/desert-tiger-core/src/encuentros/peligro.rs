@@ -276,6 +276,10 @@ impl<'a> MapaPeligro<'a> {
             }
         }
         let mut limite = HORIZONTE_AMENAZA;
+        // Un salto solo cuenta hacia destinos que no se alcanzan sin saltar
+        // desde esta fuente (contrato 17 §6.5): si caminando se llega, el
+        // salto no es un atajo de llegada. Perezoso, como en las rutas físicas.
+        let mut alcanzables_sin_salto: Option<std::collections::BTreeSet<Posicion>> = None;
         // Los pasos cuestan 1 o 2: una cola por pulso de llegada alcanza.
         let mut colas: [VecDeque<Posicion>; 3] = Default::default();
         colas[0].push_back(inicio);
@@ -296,6 +300,39 @@ impl<'a> MapaPeligro<'a> {
                     continue;
                 }
                 for &(b, clase) in self.escena.pasos(a).iter() {
+                    if matches!(clase, mundo::terreno::ClasePaso::Saltar(_))
+                        && match (self.escena.componente(inicio), self.escena.componente(b)) {
+                            (Some(co), Some(cd)) => co == cd,
+                            _ => false,
+                        }
+                    {
+                        continue;
+                    }
+                    if matches!(clase, mundo::terreno::ClasePaso::Saltar(_)) {
+                        let alcanzables =
+                            alcanzables_sin_salto.get_or_insert_with(|| {
+                                let mut vistos = std::collections::BTreeSet::from([inicio]);
+                                let mut pila = vec![inicio];
+                                while let Some(x) = pila.pop() {
+                                    for &(bb, cc) in self.escena.pasos(x).iter() {
+                                        if !matches!(cc, mundo::terreno::ClasePaso::Saltar(_))
+                                            && (self.escena.transitable_abriendo(bb)
+                                                || mundo::terreno::apoyado_transitable(
+                                                    &self.escena,
+                                                    bb,
+                                                ))
+                                            && vistos.insert(bb)
+                                        {
+                                            pila.push(bb);
+                                        }
+                                    }
+                                }
+                                vistos
+                            });
+                        if alcanzables.contains(&b) {
+                            continue;
+                        }
+                    }
                     let pulsos = clase.pulsos();
                     if tiempos.contains_key(&b) {
                         continue;

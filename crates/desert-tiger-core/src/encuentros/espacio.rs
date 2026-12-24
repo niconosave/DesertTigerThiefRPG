@@ -16,8 +16,9 @@ pub(crate) struct ClaveRutas {
     grafo: std::sync::Arc<mundo::grafo::GrafoPasos>,
     desde: (Posicion, bool),
     /// Fichas en pie: identidad, posición, bando, si es un civil y cuántos
-    /// fallos trepando lleva (al llegar a cinco, sus rutas pierden las trepadas).
-    fichas: Vec<(IdFicha, Posicion, bool, bool, u8)>,
+    /// fallos trepando/saltando lleva (al llegar a cinco, sus rutas pierden
+    /// esa acrobacia).
+    fichas: Vec<(IdFicha, Posicion, bool, bool, u8, u8)>,
     /// Las sigilosas dependen de la previsión de los guardias, que se hace
     /// una vez por pulso: valen solo en el pulso en que se buscaron.
     sigilo: Option<u64>,
@@ -33,7 +34,16 @@ impl ClaveRutas {
                 .fichas()
                 .iter()
                 .filter(|f| f.puede_actuar())
-                .map(|f| (f.id, f.posicion, f.aliado, f.presente, f.fallos_trepando))
+                .map(|f| {
+                    (
+                        f.id,
+                        f.posicion,
+                        f.aliado,
+                        f.presente,
+                        f.fallos_trepando,
+                        f.fallos_saltando,
+                    )
+                })
                 .collect(),
             sigilo,
         }
@@ -342,6 +352,8 @@ impl Encuentro {
     pub(super) fn intento_hacia(&self, desde: Posicion, primero: Posicion) -> Intento {
         if self.es_trepa(desde, primero) {
             Intento::Trepar(primero)
+        } else if terreno::es_salto(self, desde, primero) {
+            Intento::Saltar(primero)
         } else {
             Intento::Mover(primero)
         }
@@ -659,6 +671,11 @@ impl Encuentro {
         costo[c0.indice()] = 0;
         primero[c0.indice()] = Some(origen);
         let mut cola = BinaryHeap::from([Reverse((0u32, origen))]);
+        // Un salto solo se ofrece a destinos que no se alcanzan sin saltar
+        // desde este origen (contrato 17 §6.5.4): en campo abierto o con un
+        // rodeo caminable, saltar no es un atajo de ruta. Se calcula perezoso,
+        // la primera vez que la búsqueda encuentra un salto.
+        let mut alcanzables_sin_salto: Option<BTreeSet<Posicion>> = None;
         while let Some(Reverse((coste, a))) = cola.pop() {
             let ia = dims.casilla(a).map_or(usize::MAX, |c| c.indice());
             if costo[ia] != coste {
@@ -670,10 +687,45 @@ impl Encuentro {
                 return;
             }
             for &(b, clase) in vista.pasos(a).iter() {
-                if clase == terreno::ClasePaso::Trepar
-                    && (!con_trepadas || ficha.fallos_trepando >= 5)
+                if (clase == terreno::ClasePaso::Trepar
+                    && (!con_trepadas || ficha.fallos_trepando >= 5))
+                    || (matches!(clase, terreno::ClasePaso::Saltar(_))
+                        && (!con_trepadas || ficha.fallos_saltando >= 5))
                 {
                     continue;
+                }
+                if matches!(clase, terreno::ClasePaso::Saltar(_)) {
+                    // Vía rápida: componentes precalculadas del grafo. Solo si
+                    // el origen no está en el grafo (apoyado sin caché) se
+                    // busca el alcance caminable a mano, una vez por búsqueda.
+                    match (vista.componente(origen), vista.componente(b)) {
+                        (Some(co), Some(cd)) => {
+                            if co == cd {
+                                continue;
+                            }
+                        }
+                        _ => {
+                            let alcanzables =
+                                alcanzables_sin_salto.get_or_insert_with(|| {
+                                    let mut vistos: BTreeSet<Posicion> = [origen].into();
+                                    let mut pila = vec![origen];
+                                    while let Some(x) = pila.pop() {
+                                        for &(bb, c) in vista.pasos(x).iter() {
+                                            if !matches!(c, terreno::ClasePaso::Saltar(_))
+                                                && !bloqueadas.contains(&bb)
+                                                && vistos.insert(bb)
+                                            {
+                                                pila.push(bb);
+                                            }
+                                        }
+                                    }
+                                    vistos
+                                });
+                            if alcanzables.contains(&b) {
+                                continue;
+                            }
+                        }
+                    }
                 }
                 if bloqueadas.contains(&b) {
                     continue;

@@ -235,13 +235,79 @@ pub(crate) fn trepadas(t: &impl Terreno, p: Posicion) -> Vecinos {
     r
 }
 
+/// Un salto de `a` a `b` (contrato 17 §6.5): recta en una de las ocho
+/// direcciones horizontales, distancia total 2 a 5, `dz` de a lo sumo un
+/// nivel, y puerta de hueco: caminar no puede recorrer la trayectoria porque
+/// alguna casilla intermedia no es suelo caminable. Las intermedias van a la
+/// altura de `a` y tienen que estar libres en el perfil.
+pub(crate) fn transicion_salto(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    let dx = i32::from(b.x) - i32::from(a.x);
+    let dy = i32::from(b.y) - i32::from(a.y);
+    let dz = i32::from(b.z) - i32::from(a.z);
+    let dist = dx.abs().max(dy.abs());
+    if !(2..=5).contains(&dist) || dz.abs() > 1 {
+        return false;
+    }
+    if dx != 0 && dy != 0 && dx.abs() != dy.abs() {
+        return false;
+    }
+    if !apoyado_transitable(t, a) || !apoyado_transitable(t, b) {
+        return false;
+    }
+    let sx = dx.signum();
+    let sy = dy.signum();
+    let mut hay_hueco = false;
+    for i in 1..dist {
+        let p = Posicion {
+            x: (i32::from(a.x) + sx * i) as u16,
+            y: (i32::from(a.y) + sy * i) as u16,
+            z: a.z,
+        };
+        if !celda_libre_perfil(t, p) {
+            return false;
+        }
+        if !suelo(t, p) {
+            hay_hueco = true;
+        }
+    }
+    hay_hueco
+}
+
+/// Destinos de salto desde `p` (hasta 8 direcciones × 4 distancias × 3
+/// alturas), solo los que pasan la puerta de hueco.
+pub(crate) fn saltos(t: &impl Terreno, p: Posicion) -> Vec<Posicion> {
+    let mut r = Vec::new();
+    for dy in [-1i32, 0, 1] {
+        for dx in [-1i32, 0, 1] {
+            if dx == 0 && dy == 0 {
+                continue;
+            }
+            for d in 2..=5i32 {
+                for dz in -1i32..=1 {
+                    let q = Posicion {
+                        x: (i32::from(p.x) + dx * d) as u16,
+                        y: (i32::from(p.y) + dy * d) as u16,
+                        z: (i32::from(p.z) + dz) as u16,
+                    };
+                    if transicion_salto(t, p, q) {
+                        r.push(q);
+                    }
+                }
+            }
+        }
+    }
+    r
+}
+
 /// Clase de la arista de `a` a `b`: caminar si ya es vecina caminable (incluye
-/// escaleras por conexión); trepar si es una transición de trepa.
+/// escaleras por conexión); trepar o saltar según la transición que sea.
 pub(crate) fn clase_entre(t: &impl Terreno, a: Posicion, b: Posicion) -> ClasePaso {
     if vecinos(t, a).iter().any(|q| *q == b) {
         clase_paso(t, b)
-    } else {
+    } else if es_trepa(t, a, b) {
         ClasePaso::Trepar
+    } else {
+        ClasePaso::Saltar(distancia(a, b) as u8)
     }
 }
 
@@ -252,6 +318,11 @@ pub(crate) fn es_trepa(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
     !vecinos(t, a).iter().any(|q| *q == b)
         && (transicion_trepa(t, a, b)
             || (b.z.checked_add(1) == Some(a.z) && transicion_trepa(t, b, a)))
+}
+
+/// Si el par `a`→`b` es una arista de salto (con su puerta de hueco).
+pub(crate) fn es_salto(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    transicion_salto(t, a, b)
 }
 
 /// El cubo de golpe: Chebyshev en los tres ejes hasta el alcance, sin cortar
@@ -400,23 +471,28 @@ pub(crate) enum ClasePaso {
     /// Un nivel pegado a una pared (contrato 17). Cuesta un pulso de tiempo,
     /// igual que caminar; el riesgo de fallar lo suma la búsqueda de rutas.
     Trepar,
+    /// Un salto sobre un hueco (contrato 17), con la distancia elegida: un
+    /// pulso de tiempo cuando acierta; el riesgo de caer a mitad crece con la
+    /// distancia y lo suma la búsqueda de rutas.
+    Saltar(u8),
 }
 
 impl ClasePaso {
     /// Pulsos que cuesta el paso: abrir la puerta es un pulso y pasar, otro.
     pub(crate) fn pulsos(self) -> u8 {
         match self {
-            ClasePaso::Libre | ClasePaso::Trepar => 1,
+            ClasePaso::Libre | ClasePaso::Trepar | ClasePaso::Saltar(_) => 1,
             ClasePaso::Puerta(_) => 2,
         }
     }
 
-    /// Costo de preferencia en una búsqueda de rutas: la trepada arriesga una
-    /// caída, así que cuesta un pulso más que caminar esa misma casilla. No es
-    /// tiempo: las llegadas siguen contando `pulsos`.
+    /// Costo de preferencia en una búsqueda de rutas: trepar y saltar
+    /// arriesgan una caída, así que cuestan un pulso más que caminar esa misma
+    /// casilla. No es tiempo: las llegadas siguen contando `pulsos`.
     pub(crate) fn costo_ruta(self) -> u32 {
         match self {
             ClasePaso::Trepar => 2,
+            ClasePaso::Saltar(d) => 1 + u32::from(d),
             otra => u32::from(otra.pulsos()),
         }
     }
@@ -439,6 +515,11 @@ pub(crate) fn pasos(t: &impl Terreno, p: Posicion) -> Pasos {
             r.agregar(q, ClasePaso::Trepar);
         }
     }
+    for q in saltos(t, p) {
+        if !r.iter().any(|(d, _)| *d == q) {
+            r.agregar(q, ClasePaso::Saltar(distancia(p, q) as u8));
+        }
+    }
     r
 }
 
@@ -448,19 +529,19 @@ pub(crate) fn transitable_abriendo(t: &impl Terreno, p: Posicion) -> bool {
     t.celda(p).is_some() && suelo(t, p) && obstaculo_en_perfil(t, p).is_none()
 }
 
-/// Hasta 32 vecinas con la clase del paso, sin reservar memoria: caminables
-/// más las trepadas de un nivel.
+/// Hasta 64 vecinas con la clase del paso, sin reservar memoria: caminables
+/// más trepadas y saltos.
 #[derive(Clone, Copy)]
 pub(crate) struct Pasos {
     largo: u8,
-    datos: [(Posicion, ClasePaso); 32],
+    datos: [(Posicion, ClasePaso); 64],
 }
 
 impl Pasos {
     pub(crate) fn nuevo() -> Self {
         Self {
             largo: 0,
-            datos: [(Vecinos::VACIO, ClasePaso::Libre); 32],
+            datos: [(Vecinos::VACIO, ClasePaso::Libre); 64],
         }
     }
     pub(crate) fn agregar(&mut self, p: Posicion, clase: ClasePaso) {

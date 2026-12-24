@@ -2,13 +2,14 @@
 //! caché de `terreno::vecinos` para un `Terreno` dado: se arma con las mismas
 //! reglas y no tiene reglas propias. Depende solo del terreno, los elementos
 //! y el estado de las puertas que ve la mente; no de las fichas.
-use super::super::Posicion;
+use super::super::{Posicion, distancia};
 use super::Dimensiones;
 use super::terreno::{self, ClasePaso, Pasos, Terreno, Vecinos};
 
 const CAMINABLE: u8 = 1;
 const CONTACTO: u8 = 2;
 const TREPAR: u8 = 4;
+const SALTAR: u8 = 8;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct GrafoPasos {
@@ -26,6 +27,10 @@ pub(crate) struct GrafoPasos {
     /// aparecen en `vecinos`/`contactos`/`caminables`.
     inicio: Vec<u32>,
     pasos: Vec<(Posicion, ClasePaso, u8)>,
+    /// Componente de conectividad caminable (sin saltos) de cada casilla:
+    /// la raíz de su conjunto en el grafo de pasos no-salto. La puerta de
+    /// hueco del salto compara componentes en vez de buscar cada vez.
+    componentes: Vec<u32>,
 }
 
 fn bit(v: &[u64], i: usize) -> bool {
@@ -74,10 +79,43 @@ impl GrafoPasos {
                             pasos.push((q, ClasePaso::Trepar, TREPAR));
                         }
                     }
+                    for q in terreno::saltos(t, p) {
+                        if !pasos[desde..].iter().any(|(d, _, _)| *d == q) {
+                            pasos.push((q, ClasePaso::Saltar(distancia(p, q) as u8), SALTAR));
+                        }
+                    }
                 }
             }
         }
         inicio.push(pasos.len() as u32);
+        // Componentes del grafo sin saltos (caminar, puertas y trepadas
+        // cuentan como conexión; el salto es justamente lo que cruza entre
+        // componentes).
+        let mut padre: Vec<u32> = (0..total as u32).collect();
+        fn raiz(padre: &mut [u32], mut x: u32) -> u32 {
+            while padre[x as usize] != x {
+                let r = padre[x as usize];
+                padre[x as usize] = padre[r as usize];
+                x = r;
+            }
+            x
+        }
+        for (c, ventana) in inicio.windows(2).enumerate() {
+            for &(q, clase, _) in &pasos[ventana[0] as usize..ventana[1] as usize] {
+                if matches!(clase, ClasePaso::Saltar(_)) {
+                    continue;
+                }
+                if let Some(qc) = dims.casilla(q) {
+                    let (ra, rb) = (raiz(&mut padre, c as u32), raiz(&mut padre, qc.indice() as u32));
+                    if ra != rb {
+                        padre[rb as usize] = ra;
+                    }
+                }
+            }
+        }
+        let componentes: Vec<u32> = (0..total as u32)
+            .map(|i| raiz(&mut padre, i))
+            .collect();
         Self {
             dims,
             con_pasos,
@@ -85,6 +123,7 @@ impl GrafoPasos {
             abriendo,
             inicio,
             pasos,
+            componentes,
         }
     }
 
@@ -98,6 +137,7 @@ impl GrafoPasos {
             abriendo: vec![0; total.div_ceil(64)],
             inicio: vec![0; total + 1],
             pasos: Vec::new(),
+            componentes: vec![u32::MAX; total],
         }
     }
 
@@ -110,7 +150,7 @@ impl GrafoPasos {
     fn filtrar(&self, p: Posicion, marca: u8) -> Option<Vecinos> {
         let mut r = Vecinos::nuevo();
         for &(q, _, m) in self.pasos_de(p)? {
-            if m & TREPAR == 0 && m & marca == marca {
+            if m & (TREPAR | SALTAR) == 0 && m & marca == marca {
                 r.agregar(q);
             }
         }
@@ -136,6 +176,12 @@ impl GrafoPasos {
             r.agregar(q, clase);
         }
         Some(r)
+    }
+    /// Componente caminable de `p` en este grafo (sin saltos); `None` si el
+    /// grafo está vacío (sin construir).
+    pub(crate) fn componente(&self, p: Posicion) -> Option<u32> {
+        let c = self.componentes.get(self.dims.casilla(p)?.indice())?;
+        (*c != u32::MAX).then_some(*c)
     }
     /// Igual que `terreno::transitable_abriendo`.
     pub(crate) fn transitable_abriendo(&self, p: Posicion) -> bool {

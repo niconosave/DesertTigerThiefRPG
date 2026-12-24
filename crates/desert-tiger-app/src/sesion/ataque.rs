@@ -668,6 +668,17 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                 m.ficha_observable(g)
                     .then(|| format!("{} grita y da la alarma.", nombre(g.identidad)))
             }
+            Suceso::Salto { ficha, .. } => {
+                let f = m.ficha(*ficha)?;
+                m.ficha_observable(f)
+                    .then(|| format!("{} salta sobre el hueco.", nombre(f.identidad)))
+            }
+            Suceso::Agarrado { ficha, .. } => {
+                let f = m.ficha(*ficha)?;
+                m.ficha_observable(f).then(|| {
+                    format!("{} se agarra de la pared.", nombre(f.identidad))
+                })
+            }
             Suceso::Trepa { ficha, .. } => {
                 let f = m.ficha(*ficha)?;
                 m.ficha_observable(f)

@@ -63,6 +63,7 @@ pub(super) fn fichas(
                 dormido: false,
                 derribado: false,
                 fallos_trepando: 0,
+                fallos_saltando: 0,
             },
         });
     }
@@ -108,6 +109,7 @@ fn ficha_de_actor(
         dormido: false,
         derribado: false,
         fallos_trepando: 0,
+        fallos_saltando: 0,
     })
 }
 

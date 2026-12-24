@@ -22,6 +22,9 @@ pub(crate) enum Obstaculo {
     /// Una pared continua de tres niveles de lado a lado, sin escalera: solo
     /// se cruza trepando (contrato 17).
     Pared,
+    /// Dos losas a la misma altura separadas por un foso de una casilla, con
+    /// piso abajo del foso: solo se cruza saltando (contrato 17).
+    Hueco,
 }
 
 /// El tamaño del espacio vacío y lo que lo corta.
@@ -43,7 +46,9 @@ impl Vacia {
     pub(crate) fn umbral(self) -> u16 {
         match self.obstaculo {
             Obstaculo::Pasos => self.ancho * 3 / 10,
-            Obstaculo::Ninguno | Obstaculo::Escalera | Obstaculo::Pared => self.ancho / 2,
+            Obstaculo::Ninguno | Obstaculo::Escalera | Obstaculo::Pared | Obstaculo::Hueco => {
+                self.ancho / 2
+            }
         }
     }
 
@@ -51,6 +56,9 @@ impl Vacia {
     pub(crate) fn pie(self, x: u16) -> u16 {
         if self.obstaculo == Obstaculo::Escalera && x >= self.umbral() {
             LOSA_ALTA + 1
+        } else if self.obstaculo == Obstaculo::Hueco && x != self.umbral() {
+            // Sobre la losa alta (pies en z 4); el foso se pisa abajo (z 1).
+            LOSA_ALTA
         } else {
             1
         }
@@ -127,6 +135,36 @@ impl Vacia {
                 let oeste = p.espacio("entrada", Zona::nueva(0, 0, x1, y1));
                 (oeste, oeste)
             }
+            Obstaculo::Hueco => {
+                // Losas a z = LOSA_ALTA - 1 a ambos lados; la columna del
+                // umbral queda abierta hasta el piso del foso (z = 0).
+                for x in 0..ancho {
+                    if x != umbral {
+                        for y in 0..alto {
+                            p.poner(
+                                Posicion {
+                                    x,
+                                    y,
+                                    z: LOSA_ALTA - 1,
+                                },
+                                Celda::Suelo,
+                            );
+                        }
+                    }
+                }
+                let oeste = p.espacio("entrada", Zona::nueva(0, 0, x1, y1));
+                // Escalera al oeste de la losa: el grupo sube caminando hasta
+                // el borde del hueco; el salto es solo para cruzar el foso.
+                let recorrido: Vec<Posicion> = (0..=3)
+                    .map(|k| Posicion {
+                        x: umbral - 4 + k,
+                        y: medio,
+                        z: 1 + k,
+                    })
+                    .collect();
+                p.escalera(recorrido, (oeste, oeste));
+                (oeste, oeste)
+            }
             Obstaculo::Escalera => {
                 p.rellenar_sobre(Zona::nueva(umbral, 0, x1, y1), Celda::Suelo, LOSA_ALTA);
                 let oeste = p.espacio("entrada", Zona::nueva(0, 0, umbral - 1, y1));
@@ -195,5 +233,24 @@ mod pruebas {
                 .iter()
                 .all(|c| c.salida || c.desde == c.hasta)
         );
+    }
+
+    #[test]
+    fn el_hueco_tiene_losas_y_foso() {
+        let v = Vacia {
+            ancho: 20,
+            alto: 10,
+            obstaculo: Obstaculo::Hueco,
+        };
+        let p = v.construir().unwrap();
+        let x = v.umbral();
+        // Losas a ambos lados en z = LOSA_ALTA - 1, hueco en el umbral.
+        assert_eq!(p.celda(Posicion { x: x - 1, y: 5, z: 3 }), Some(Celda::Suelo));
+        assert_eq!(p.celda(Posicion { x: x + 1, y: 5, z: 3 }), Some(Celda::Suelo));
+        assert_eq!(p.celda(Posicion { x, y: 5, z: 3 }), Some(Celda::Aire));
+        // Piso del foso abajo.
+        assert_eq!(p.celda(Posicion { x, y: 5, z: 0 }), Some(Celda::Suelo));
+        assert_eq!(v.pie(x - 1), 4);
+        assert_eq!(v.pie(x), 1);
     }
 }

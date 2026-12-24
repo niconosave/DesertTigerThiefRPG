@@ -471,6 +471,27 @@ pub(super) fn pulso(
                 hasta.y,
                 hasta.z
             )),
+            Suceso::Salto {
+                ficha,
+                desde,
+                hasta,
+            } => Some(format!(
+                "{} salta ({},{},{}) → ({},{},{})",
+                e(*ficha),
+                desde.x,
+                desde.y,
+                desde.z,
+                hasta.x,
+                hasta.y,
+                hasta.z
+            )),
+            Suceso::Agarrado { ficha, en } => Some(format!(
+                "{} se agarra de la pared en ({},{},{})",
+                e(*ficha),
+                en.x,
+                en.y,
+                en.z
+            )),
             Suceso::Caida {
                 ficha,
                 desde,

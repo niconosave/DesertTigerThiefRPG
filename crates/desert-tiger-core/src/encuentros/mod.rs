@@ -557,6 +557,9 @@ pub struct Ficha {
     /// Chequeos de trepada ya tirados y fallados en este encuentro. Al llegar
     /// a cinco, esta ficha ya no trepa (contrato 17).
     pub fallos_trepando: u8,
+    /// Chequeos de salto ya tirados y fallados en este encuentro, con su
+    /// propia cuenta separada de la trepada (contrato 17 §6.5).
+    pub fallos_saltando: u8,
 }
 impl Ficha {
     /// El actor del mundo, si no es un genérico.
@@ -683,6 +686,18 @@ pub enum Suceso {
         ficha: IdFicha,
         desde: Posicion,
         hasta: Posicion,
+    },
+    /// Saltó sobre un hueco y aterrizó en el destino elegido (contrato 17).
+    Salto {
+        ficha: IdFicha,
+        desde: Posicion,
+        hasta: Posicion,
+    },
+    /// El salto quedó corto junto a una pared y quedó agarrado de ella, sin
+    /// caer: ocupa esa casilla apoyada (contrato 17 §6.5).
+    Agarrado {
+        ficha: IdFicha,
+        en: Posicion,
     },
     /// Cayó al fallar una trepada (o al quedar incapacitado en la pared).
     /// `dano` dice si la altura le aplicó un golpe común.
@@ -839,6 +854,7 @@ impl Suceso {
             | Self::CambioPlan { .. }
             | Self::Eleccion { .. }
             | Self::Caida { .. }
+            | Self::Agarrado { .. }
             | Self::Derribado { .. } => false,
             _ => true,
         }
@@ -988,6 +1004,10 @@ enum Intento {
     /// Un nivel pegado a la pared (contrato 17). El chequeo se resuelve en la
     /// fase de movimiento, no al proponer.
     Trepar(Posicion),
+    /// Un salto sobre un hueco al destino elegido (contrato 17 §6.5). El
+    /// chequeo único se resuelve en la fase de movimiento; si falla, el
+    /// destino real lo fija el margen.
+    Saltar(Posicion),
     Atacar(usize),
     Recoger(usize),
     /// Dejar en el suelo a quien se carga.

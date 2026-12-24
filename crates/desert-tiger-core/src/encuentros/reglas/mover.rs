@@ -66,8 +66,8 @@ impl Encuentro {
         // detenido ni consumió su acción en las interacciones. Sus destinos
         // confirmados (subir, aterrizar tras caer, el empuje único) entran
         // como aspirantes más al reparto simultáneo.
-        let (aspirantes_trepa, caidas_forzosas, trepas_logradas) =
-            self.resolver_trepadas(antes, intentos, golpes, azar, &aspirantes, reservados)?;
+        let (aspirantes_trepa, caidas_forzosas, trepas_logradas, saltos_logrados) =
+            self.resolver_desplazamientos(antes, intentos, golpes, azar, &aspirantes, reservados)?;
         aspirantes.extend(aspirantes_trepa);
         let destinos = repartir_destinos(&aspirantes, reservados, &self.fichas);
         let permitidos = movimientos_permitidos(&destinos, &self.fichas);
@@ -134,6 +134,15 @@ impl Encuentro {
         for &(i, desde, hasta) in &trepas_logradas {
             if permitidas.contains(&i) {
                 self.sucesos.push(Suceso::Trepa {
+                    ficha: antes[i].id,
+                    desde,
+                    hasta,
+                });
+            }
+        }
+        for &(i, desde, hasta) in &saltos_logrados {
+            if permitidas.contains(&i) {
+                self.sucesos.push(Suceso::Salto {
                     ficha: antes[i].id,
                     desde,
                     hasta,

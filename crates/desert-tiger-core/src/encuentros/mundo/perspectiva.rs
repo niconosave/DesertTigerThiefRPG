@@ -105,6 +105,10 @@ impl<'a> Perspectiva<'a> {
             .pasos(p)
             .unwrap_or_else(|| terreno::pasos(self, p))
     }
+    /// Componente caminable de `p` en el grafo de esta perspectiva.
+    pub(crate) fn componente(&self, p: Posicion) -> Option<u32> {
+        self.grafo.componente(p)
+    }
     pub(crate) fn transitable_abriendo(&self, p: Posicion) -> bool {
         self.grafo.transitable_abriendo(p)
     }

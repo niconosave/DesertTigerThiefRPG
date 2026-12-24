@@ -523,23 +523,34 @@ mod pruebas {
         let mundo = c.mundo().unwrap();
         let mut azar = Secuencia(19);
         let mut e = c.encuentro(&mundo, &mut azar).unwrap();
+        // Grupo a pie de pared y rival lejos al este: cruza el grupo antes de
+        // que el rival pueda venir a su encuentro por la misma pared.
+        e.fichas[0].posicion = Posicion { x: 9, y: 4, z: 1 };
+        e.fichas[1].posicion = Posicion { x: 9, y: 5, z: 1 };
+        e.fichas[2].posicion = Posicion { x: 9, y: 6, z: 1 };
+        e.fichas[3].posicion = Posicion { x: 19, y: 5, z: 1 };
         let umbral = 10;
+        let mut cruzo = false;
         for _ in 0..80 {
-            if e.fichas[0].posicion.x > umbral
-                || e.desenlace.is_some()
-                || e.direccion.oportunidad.is_some()
+            if e.fichas
+                .iter()
+                .filter(|f| f.aliado)
+                .any(|f| f.posicion.x > umbral)
             {
+                cruzo = true;
                 break;
+            }
+            if e.desenlace.is_some() {
+                break;
+            }
+            if let Some(op) = e.direccion.oportunidad.clone() {
+                let _ = e.elegir(op.por_defecto());
+                continue;
             }
             e.avanzar(&mut azar).unwrap();
         }
-        assert!(
-            e.fichas[0].posicion.x > umbral,
-            "no cruzó la pared: {} (fallos {})",
-            e.fichas[0].posicion.x,
-            e.fichas[0].fallos_trepando
-        );
-        assert_eq!(e.fichas[0].fallos_trepando, 0);
+        assert!(cruzo, "nadie cruzó la pared (fallos {})", e.fichas[0].fallos_trepando);
+        assert!(e.fichas.iter().filter(|f| f.aliado).all(|f| f.fallos_trepando == 0));
     }
 
     #[test]
@@ -580,8 +591,8 @@ mod pruebas {
         let antes = e.fichas.clone();
         let mut intentos = vec![Intento::Esperar; antes.len()];
         intentos[ficha] = Intento::Trepar(destino);
-        let (aspirantes, caidas, _) = e
-            .resolver_trepadas(
+        let (aspirantes, caidas, _, _) = e
+            .resolver_desplazamientos(
                 &antes,
                 &intentos,
                 &Default::default(),
@@ -635,7 +646,7 @@ mod pruebas {
         e.fichas[0].golpes = 2;
         let antes = e.fichas.clone();
         let intentos = vec![Intento::Esperar; antes.len()];
-        e.resolver_trepadas(
+        e.resolver_desplazamientos(
             &antes,
             &intentos,
             &Default::default(),
@@ -698,6 +709,157 @@ mod pruebas {
         assert!(e.a_alcance(piso, pared));
         assert!(!e.contacto(piso, pared));
         assert!(!e.a_alcance(piso, Posicion { x: 11, y: 5, z: 1 }));
+    }
+
+    fn combate_hueco() -> CombateDePrueba {
+        CombateDePrueba {
+            nombre: "Hueco de prueba",
+            lugar: Lugar::Vacio(Vacia {
+                ancho: 20,
+                alto: 10,
+                obstaculo: Obstaculo::Hueco,
+            }),
+            grupo: 3,
+            rivales: 1,
+            inicio: Inicio::Alerta,
+            rivales_dispersos: false,
+            separacion: 10,
+            robo: false,
+        }
+    }
+
+    fn hueco_encuentro() -> Encuentro {
+        let c = combate_hueco();
+        let mundo = c.mundo().unwrap();
+        let mut azar = Lcg(7);
+        c.encuentro(&mundo, &mut azar).unwrap()
+    }
+
+    #[test]
+    fn el_hueco_se_cruza_saltando() {
+        let c = combate_hueco();
+        let mundo = c.mundo().unwrap();
+        let mut azar = Secuencia(19);
+        let mut e = c.encuentro(&mundo, &mut azar).unwrap();
+        e.fichas[0].posicion = Posicion { x: 9, y: 4, z: 4 };
+        e.fichas[1].posicion = Posicion { x: 9, y: 5, z: 4 };
+        e.fichas[2].posicion = Posicion { x: 9, y: 6, z: 4 };
+        e.fichas[3].posicion = Posicion { x: 19, y: 5, z: 4 };
+        let mut cruzo = false;
+        for _ in 0..80 {
+            if e.fichas.iter().filter(|f| f.aliado).any(|f| f.posicion.x > 10) {
+                cruzo = true;
+                break;
+            }
+            if e.desenlace.is_some() {
+                break;
+            }
+            if let Some(op) = e.direccion.oportunidad.clone() {
+                let _ = e.elegir(op.por_defecto());
+                continue;
+            }
+            e.avanzar(&mut azar).unwrap();
+        }
+        assert!(
+            cruzo,
+            "nadie cruzó el hueco: {:?} (fallos saltando {})",
+            e.fichas[0].posicion,
+            e.fichas[0].fallos_saltando
+        );
+        assert!(e.fichas.iter().filter(|f| f.aliado).all(|f| f.fallos_saltando == 0));
+    }
+
+    #[test]
+    fn tras_cinco_fallos_saltando_ya_no_salta() {
+        let c = combate_hueco();
+        let mundo = c.mundo().unwrap();
+        let mut azar = Secuencia(0);
+        let mut e = c.encuentro(&mundo, &mut azar).unwrap();
+        for _ in 0..300 {
+            if e.fichas[0].fallos_saltando >= 5 || e.desenlace.is_some() {
+                break;
+            }
+            if let Some(op) = e.direccion.oportunidad.clone() {
+                let _ = e.elegir(op.por_defecto());
+                continue;
+            }
+            let _ = e.avanzar(&mut azar);
+        }
+        assert_eq!(e.fichas[0].fallos_saltando, 5);
+        assert!(e.fichas[0].posicion.x <= 10, "{:?}", e.fichas[0].posicion);
+    }
+
+    fn resolver_salto(
+        e: &mut Encuentro,
+        ficha: usize,
+        desde: Posicion,
+        destino: Posicion,
+        dado: usize,
+    ) -> Vec<(usize, Posicion)> {
+        e.fichas[ficha].posicion = desde;
+        let antes = e.fichas.clone();
+        let mut intentos = vec![Intento::Esperar; antes.len()];
+        intentos[ficha] = Intento::Saltar(destino);
+        let (aspirantes, _, _, _) = e
+            .resolver_desplazamientos(
+                &antes,
+                &intentos,
+                &Default::default(),
+                &mut Secuencia(dado),
+                &[],
+                &BTreeSet::new(),
+            )
+            .unwrap();
+        aspirantes
+    }
+
+    #[test]
+    fn salto_d3_tirada_6_llega_y_5_cae_al_foso() {
+        // d20 = 6 alcanza la dificultad de distancia 3: aterriza en el destino.
+        let mut e = hueco_encuentro();
+        let aspirantes = resolver_salto(
+            &mut e,
+            0,
+            Posicion { x: 8, y: 5, z: 4 },
+            Posicion { x: 11, y: 5, z: 4 },
+            5,
+        );
+        assert!(aspirantes
+            .iter()
+            .any(|(i, p)| *i == 0 && *p == Posicion { x: 11, y: 5, z: 4 }));
+        assert_eq!(e.fichas[0].fallos_saltando, 0);
+        // d20 = 5: falta 1, alcance 2 sobre el foso y cae a su piso sin daño.
+        let mut e = hueco_encuentro();
+        let aspirantes = resolver_salto(
+            &mut e,
+            0,
+            Posicion { x: 8, y: 5, z: 4 },
+            Posicion { x: 11, y: 5, z: 4 },
+            4,
+        );
+        assert!(aspirantes
+            .iter()
+            .any(|(i, p)| *i == 0 && *p == Posicion { x: 10, y: 5, z: 1 }));
+        assert_eq!(e.fichas[0].fallos_saltando, 1);
+        assert_eq!(e.fichas[0].golpes, 0);
+    }
+
+    #[test]
+    fn salto_corto_junto_a_la_pared_se_agarra() {
+        let mut e = pared_encuentro();
+        // Desde la cara oeste de la pared (z = 3) salta al este: con d20 = 5
+        // el alcance 2 queda pegado a la cara este y se agarra, sin caer.
+        let aspirantes = resolver_salto(
+            &mut e,
+            0,
+            Posicion { x: 9, y: 5, z: 3 },
+            Posicion { x: 12, y: 5, z: 3 },
+            4,
+        );
+        assert!(!aspirantes.iter().any(|(i, _)| *i == 0));
+        assert_eq!(e.fichas[0].posicion, Posicion { x: 11, y: 5, z: 3 });
+        assert!(e.sucesos.iter().any(|s| matches!(s, Suceso::Agarrado { .. })));
+        assert_eq!(e.fichas[0].fallos_saltando, 1);
     }
 
     /// Cada combate se arma con los suyos donde corresponde y juega unos
