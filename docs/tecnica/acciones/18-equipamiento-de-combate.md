@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.8 |
+| Versión | 0.9 |
 | Estado | Borrador para revisión (2026-12-24), sin código |
 | Diseño | [Equipamiento de combate](../../diseno/equipamiento-de-combate.md), acordado |
 | Plan | [PLAN-2026-096](../../planes/pendientes/2026-12-24-96-equipamiento-de-combate.md) |
@@ -390,7 +390,9 @@ antes, la crea con la misma firma (§8).
   llega la lanza.
 - **Quién no:** `contacto()`, `bono_por_companeros`, recoger, abrir, tomar,
   liberar, formarse y percibir.
-- **Costo:** el chequeo de dos casillas mira hasta cuatro casillas del medio,
+- ~~**Costo:**~~ **Reemplazado por el §6.2** (2026-12-24): este punto solo
+  miró el chequeo de un par de casillas, no las listas por casilla que piden
+  el mapa de peligro y la postura. Decía: el chequeo de dos casillas mira hasta cuatro casillas del medio,
   y solo para quien lleva lanza.
 
 ## 6. IA
@@ -467,10 +469,102 @@ sigue con el contacto, así que sin lanceros nada cambia.
   plan queda en contacto; que la IA tenga en cuenta a los lanceros al
   formarse, y que busque a propósito la distancia de la lanza, quedan como
   trabajo posterior del PLAN-2026-096, para un plan propio.
-- **Cómo:** `Base` suma, por casilla, las casillas a dos que no corta una
+- ~~**Cómo:**~~ **Reemplazado por el §6.2** (2026-12-24). Decía: `Base` suma, por casilla, las casillas a dos que no corta una
   pared (`alcance_dos`, §5), y cada consulta que cambia usa las de contacto o
   también esas según el alcance de la ficha. Se calcula una vez por
   lugar conocido, como los contactos, y solo se mira si hay algún lancero.
+
+### 6.2 El alcance en las capas del código (reemplaza el «Costo» del §5 y el «Cómo» del §6.1)
+
+**Qué estaba mal.** El §5 y el §6.1 trataron el alcance a dos como un
+cálculo nuevo de la postura y del mapa de peligro, y no lo ubicaron en las
+capas que ya tiene el código (contrato 16, §4.2). Implementado así:
+
+- el esqueleto de la postura armaba, para cada casilla, sus casillas a dos
+  preguntándole al terreno casilla por casilla (celda, obstáculo, puerta),
+  cada vez que cambiaba el grafo, y solo «si hay algún lancero»;
+- el mapa de peligro hacía lo mismo en cada consulta;
+- la postura buscaba en un mapa si cada rival es lancero en cada vuelta de
+  sus recorridos (13 millones de veces en la medición).
+
+El banco y la medición por etiquetas lo mostraron: el pulso pasó de 5,2 a
+5,8 ms; el 82 % era el esqueleto y el 22 % `amenaza()`. Armar las casillas a
+dos le costaba al esqueleto 6,9 ms por vez, cuando el grafo de pasos entero
+cuesta 1,9 ms.
+
+**Cómo está armado hoy el contacto**, que es el modelo a seguir:
+
+| Capa | Qué guarda o responde |
+|---|---|
+| `terreno.rs`, las reglas | `contacto(a, b)` y `contactos(p)`: la regla, sin caché |
+| `GrafoPasos` | En una sola pasada por el terreno conocido, los pasos de cada casilla con suelo y si cada uno pone en contacto. Se guarda en la pizarra por memoria del grupo y por geometría real, y se comparte por `Arc` |
+| `Perspectiva` y el mundo real | `contactos(p)` lee el grafo y, si no tiene el dato, cae en la regla |
+| `Encuentro::contacto(a, b)` | Un par de casillas: la regla directa, que es barata |
+| `EsqueletoEvaluador` | Copia los contactos del grafo a índices propios, una vez por grafo |
+| `Evaluador`, `MapaPeligro` | Leen esas listas |
+
+**El nuevo diseño** pone el alcance en las mismas capas que el contacto:
+
+1. **La regla queda en `terreno.rs`.** `alcance_dos(a, b)` no cambia.
+   `a_dos(p)` devuelve `Vecinos`, que ya tiene lugar para 16 casillas, las
+   del anillo a dos: no reserva memoria. Es la regla sin caché.
+2. **El grafo de pasos guarda las casillas a dos** de cada casilla con suelo,
+   en la misma construcción que los contactos, con el mismo formato (un
+   índice de inicio por casilla y una lista). Para no repetir preguntas al
+   terreno, la construcción anota una vez por casilla si deja pasar el golpe
+   (ni pared ni sólido en la casilla y la de arriba, ni obstáculo, ni puerta
+   cerrada) y el anillo de cada casilla se resuelve con esas marcas. Solo
+   entran casillas con suelo, como en los contactos, porque son las únicas
+   donde alguien puede estar. Se arma siempre, haya lanceros o no: es un
+   dato del terreno, no de quién pelea. Así se va el «si hay algún
+   lancero». `GrafoPasos::a_dos(p)` dice «Igual que `terreno::a_dos`», como
+   las demás consultas del grafo, y la verificación de la pizarra lo compara
+   con lo demás.
+3. **`Perspectiva::a_dos(p)`** lee el grafo y, si no tiene el dato, cae en la
+   regla, igual que `contactos(p)`.
+4. **Los pares siguen con la regla.** `Encuentro::llega` y `alcanza` miran un
+   par de casillas, como `Encuentro::contacto`: hasta cuatro casillas del
+   medio, sin caché.
+5. **El esqueleto copia las casillas a dos del grafo** a índices propios,
+   como los contactos, pero recién la primera vez que alguien las pide
+   (`OnceCell`). Sin lanceros nadie las pide y no se copian. La copia sale
+   del grafo, así que no le pregunta nada al terreno.
+6. **El alcance de cada ficha se anota una vez**, no se busca en los
+   recorridos:
+   - `Combatiente` guarda su `alcance` (de `alcance_golpe`) al armarse;
+   - el `Evaluador` guarda el alcance de cada rival junto a `fuentes`, en el
+     mismo orden, para los recorridos por rival (`amenaza`, la alerta, la
+     llegada a la formación, el intercambio);
+   - `MapaPeligro` guarda el alcance de cada rival junto a sus tiempos en
+     `alcance_rival`, en vez de un conjunto de lanceros aparte.
+7. **Un solo mapa de lugares en el intercambio.** Cada lugar de ataque dice a
+   cuál de los nuestros toca y a qué distancia: 1 o 2. Los de distancia 2
+   solo se arman si algún rival tiene alcance 2, y cada rival solo toma los
+   lugares a su alcance. Reemplaza al segundo mapa de lugares para la lanza.
+8. **Sin cambios de comportamiento.** Lo que pasa al alcance y lo que queda en
+   contacto es lo aprobado en el §6.1. Cambia dónde se calcula, no qué se
+   calcula: las suites y el banco tienen que dar lo mismo que la
+   implementación anterior de la etapa 5.
+
+**Qué se va del código actual de la etapa 5:** el `a_dos` del esqueleto
+armado con las reglas y su «si hay algún lancero»; el `a_dos` del mapa de
+peligro en cada consulta; `lanceros` de `MapaPeligro`; la búsqueda de
+`Evaluador::lancero` en los recorridos; el segundo mapa de lugares del
+intercambio; la lista que arma la llegada a la formación por rival y casilla.
+
+**Costo esperado.** El grafo suma, por casilla con suelo, una marca y el
+anillo de 16 casillas resuelto con marcas. Hoy ya hace, por casilla, unas
+cien preguntas al terreno para los pasos y los contactos, así que calculo
+que la construcción crece alrededor de un 10 %. Todo lo demás lee listas ya
+hechas.
+
+**Cómo se verifica:** la misma medición por etiquetas (`medicion_pulsos`,
+todos los escenarios, 150 pulsos, semilla 7) contra la etapa 4. Se aceptan:
+- el pulso dentro de un 3 % de la etapa 4;
+- `EsqueletoEvaluador` y `amenaza` cerca de lo que costaban en la etapa 4;
+- el crecimiento de `GrafoPasos::construir`, informado aparte.
+
+Si no se llega, se informa antes de cerrar la etapa.
 
 ## 7. Sucesos, trazas y presentación
 

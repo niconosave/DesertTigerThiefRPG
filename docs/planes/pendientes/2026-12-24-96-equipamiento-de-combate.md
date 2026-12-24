@@ -252,6 +252,14 @@ campamento, interfaz y música de siempre).
       Medido (2026-12-24): tiempo por pulso, mediana 3,5 → 4,0 ms y máximo
       130,8 → 150,8 ms frente a la etapa 4 (un 15 % más). Los desenlaces
       cambian poco. Se avisó al usuario antes de cerrar.
+      El usuario pidió resolverlo antes de avanzar. La medición por
+      etiquetas mostró que el diseño puso el alcance fuera del grafo de
+      pasos (contrato 18, §6.2).
+   4. [ ] Rehacer la implementación con el diseño del §6.2: el alcance en el
+      grafo de pasos, la perspectiva y el esqueleto como los contactos; el
+      alcance de cada ficha anotado una vez; un solo mapa de lugares en el
+      intercambio. Sin cambios de comportamiento.
+   5. [ ] Medir como dice el §6.2 y comparar con la etapa 4.
 6. [ ] **Presentación** (contrato 18, §7).
    - La letra de la clase en `FichaEncuentro` y en `letra_de`.
    - Los textos del golpe con el escudo y la salvación, con los nombres de
