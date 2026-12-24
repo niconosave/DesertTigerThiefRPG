@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Borrador, cuarta vuelta con las respuestas del usuario (2026-12-23), sin código. Lo dicho por el usuario va como regla; lo que falta confirmar está marcado «propuesta» y juntado en el §14 |
+| Estado | Borrador, quinta vuelta con las respuestas del usuario (2026-12-23), sin código. Lo dicho por el usuario va como regla; lo que falta confirmar está marcado «propuesta» y juntado en el §14 |
 | Rama | `feature/acrobatics-n-equipment` |
 | Técnica | Pendiente: se escribe después de este documento |
 | En paralelo | [Acciones acrobáticas](./acciones-acrobaticas.md), que desarrolla otra IA al mismo tiempo (§11) |
@@ -63,7 +63,8 @@ sola tirada.
   no se mueven igual, y quien lleva armadura pesada y armas de guerra es
   lento. Todavía no hay reglas para eso (§13.2).
 - **El escudo** es lo único que hace más difícil acertar, porque para el
-  golpe (§6).
+  golpe. Al que lleva uno mediano o grande, se le puede pegar a él o al
+  escudo (§6).
 - **El casco y el escudo chico** dan una tirada para salvarse de una herida
   (§7).
 - **La lanza** llega más lejos (§8).
@@ -91,7 +92,7 @@ Cada personaje lleva, como mucho, una cosa de cada fila:
   es liviana y se puede llevar sin él. Las escamas son pesadas, y en la
   antigüedad nadie las usaba sin gambesón: por eso solo existen con él. Las
   escamas solas, que estaban en la primera versión, quedan descartadas.
-- **Propuesta:** todas las armas se usan con una mano, así cualquiera se
+- **Por ahora, todas las armas se usan con una mano**, así cualquiera se
   combina con cualquier escudo.
 
 ## 5. Arma contra armadura
@@ -108,9 +109,9 @@ Cada personaje lleva, como mucho, una cosa de cada fila:
 - **El gambesón y escamas** es la mejor armadura. Las escamas resisten la
   espada, que pide 20, y el hacha y la lanza, que piden 18. Son débiles contra
   la maza, pero el gambesón de abajo le quita esa ventaja.
-- **Quien no tiene arma** está indefenso contra quien la tiene. **Propuesta:**
-  el armado tiene +5 a la tirada, que vale para acertar y para herir; el
-  desarmado pega con −5.
+- **Quien no tiene arma** está indefenso contra quien la tiene: el armado
+  tiene +5 a la tirada, que vale para acertar y para herir, y el desarmado
+  pega con −5.
 
 Número para herir entre dos personas sin rasgos. Acertar sigue pidiendo 10
 contra cualquier armadura:
@@ -128,40 +129,57 @@ contra cualquier armadura:
 
 ## 6. Los escudos
 
-- **El escudo da ventaja contra todas las armas, menos contra el hacha.**
-  **Propuesta:** +5, que se suma a lo del que recibe. Como para el golpe,
-  sube los dos números: contra la espada y sin armadura, acertar pide 15 y
-  herir, 20.
-- **El escudo recibe las heridas antes que la persona.** Como una persona
-  puede ser herida, el escudo puede ser dañado; como una persona puede morir,
-  el escudo puede ser destruido. **Propuesta:** el escudo aguanta dos
-  heridas, dañado y destruido, y mientras no se destruye conserva su ventaja.
-  Recién con el escudo destruido las heridas llegan a la persona.
-- **Lo que cada arma le hace al escudo:**
-  - el hacha le quita la ventaja y le hace dos heridas: un escudo mediano o
-    grande se rompe de un golpe;
-  - la maza, la lanza y la espada le hacen una herida.
+- **El escudo chico** es de metal y no está hecho para detener sino para
+  desviar. Solo tiene una tirada de salvación, como el casco (§7), que se
+  logra con 15 o más. No hace más difícil acertar, no se le puede pegar y no
+  recibe heridas: por ser de metal, el hacha no lo rompe.
+- **Al que lleva escudo mediano o grande, el que ataca elige** si le pega a
+  la persona o al escudo.
+- **Si le pega a la persona,** el escudo suma a lo del que recibe: +3 el
+  mediano y +4 el grande. Como para el golpe, sube los dos números. Contra la
+  espada, sin armadura y con escudo mediano, acertar pide 13 y herir, 18; con
+  malla, herir pide 23, o sea, solo el 20. La herida, si llega, es de la
+  persona, y puede salvarla el casco.
+- **Si le pega al escudo,** herir el escudo pide, entre dos personas sin
+  rasgos:
+
+| Arma | Para herir el escudo | Heridas que le hace |
+|---|---|---|
+| Espada | 20 | 1 |
+| Hacha | 14 | 2 |
+| Maza | 15 | 1 |
+| Lanza | 18 | 1 |
+
+- **Propuesta:** acertar al escudo pide lo mismo que acertar a la persona,
+  sin el +3 o +4 del escudo. La tirada se arma igual que contra la persona,
+  con los rasgos y los compañeros. El acierto que no hiere al escudo empuja o
+  frena igual que hoy.
+- **El escudo aguanta dos heridas:** la primera lo deja dañado y la segunda
+  lo destruye. Mientras no se destruye conserva su ventaja. El hacha rompe un
+  mediano o un grande de un golpe.
 - **El golpe que recibe el escudo se queda en el escudo.** Si le queda una
   sola herida y le pegan un hachazo, se rompe el escudo y a la persona no le
   llega nada.
-- **Contra la espada** el escudo es muy efectivo: la espada no tiene ninguna
-  ventaja contra él, y además tiene que destruirlo antes de herir a la
-  persona.
-- **La espada no debería poder romper un escudo.** Por ahora puede; se
-  resuelve cuando exista la lucha cuerpo a cuerpo (§13.3).
-- **El escudo chico** es de metal y no está hecho para detener sino para
-  desviar. Solo tiene una tirada de salvación, como el casco (§7), que se
-  logra con 15 o más. No hace más difícil acertar y no recibe heridas: por
-  ser de metal, el hacha no lo rompe.
-- **El escudo grande** protege más que el mediano contra las flechas. Como
-  todavía no hay arcos, por ahora es igual al mediano.
-- **Propuesta:** el daño del escudo dura solo el encuentro. Como el equipo es
-  genérico, en el encuentro siguiente se da por sentado que tiene otro.
+- **Contra la espada** el escudo es muy efectivo: romperlo pide dos veces el
+  20, y pegarle a la persona pide 3 o 4 más.
+- **La espada no debería poder romper un escudo.** Por ahora puede, aunque
+  solo con el 20; se resuelve cuando exista la lucha cuerpo a cuerpo (§13.3).
+- **El escudo grande** suma +4 en vez de +3 y protege más que el mediano
+  contra las flechas, que todavía no existen.
+- **El daño del escudo dura solo el encuentro,** porque todo el equipo
+  genérico se asigna al empezar el encuentro y se olvida al terminar (§9).
+- **Propuesta:** la reacción contra quien se mueve va siempre a la persona,
+  porque lo que busca es frenarla.
+- **Propuesta:** en la primera versión, la IA le pega al escudo solo cuando
+  herirlo es más fácil que herir a la persona. Los dos números se comparan
+  con el tope de 20: si los dos piden 20, le pega a la persona.
+- **Descartado:** en una versión anterior, el escudo recibía las heridas
+  antes que la persona. Ahora el que ataca elige.
 
 ## 7. Casco y salvaciones
 
-Cuando una herida de un oponente va a llegar a la persona (si tenía escudo,
-después de que el escudo se rompió), puede salvarse con una tirada de d20:
+Cuando una herida de un oponente va a llegar a la persona, puede salvarse con
+una tirada de d20:
 
 | Equipo | Se salva con |
 |---|---|
@@ -174,24 +192,24 @@ después de que el escudo se rompió), puede salvarse con una tirada de d20:
 - **Una tirada salva el golpe entero,** aunque sea de un arma de guerra y
   valga dos heridas.
 - **El incapacitado también se salva.** Para que siga siendo fácil de
-  rematar, el golpe contra él deja de ser automático y pasa a tener un bono
-  muy grande. **Propuesta:** +10, que vale para acertar y para herir. Sin
-  armadura, lo hiere con 5 o más; el 1 falla igual.
-- **Propuesta:** la salvación evita solo la herida. Si el golpe era una
-  reacción, igual frena el movimiento.
-- **Propuesta:** también se tira contra el 20 y contra la herida de quien
-  está acorralado.
+  rematar, el golpe contra él deja de ser automático y tiene +10, que vale
+  para acertar y para herir. Sin armadura, lo hiere con 5 o más; el 1 falla
+  igual.
+- **La salvación evita solo la herida.** Si el golpe era una reacción, igual
+  frena el movimiento.
+- **También se tira** contra el 20 y contra la herida de quien está
+  acorralado.
 - Solo vale contra heridas de un oponente. La herida de una caída no se
-  salva ni la recibe el escudo (§11).
+  salva (§11).
 
 ## 8. El alcance y la lanza
 
 - **El alcance** es una casilla para todos, salvo la lanza, que llega a dos.
   Contra el que trepa vale la misma regla: «a distancia de golpe» es el
   alcance del que golpea.
-- **La lanza pega por encima de un compañero.** Así pelean las formaciones
-  de varias filas de lanceros. **Propuesta:** también por encima de un
-  enemigo, pero no por encima de una pared ni cortando una esquina.
+- **La lanza pega por encima de otra persona,** compañero o enemigo. Así
+  pelean las formaciones de varias filas de lanceros. No pega por encima de
+  una pared ni cortando una esquina.
 - **El ataque de oportunidad** ya existe: es la reacción contra quien se
   mueve estando en contacto. Con la lanza, el contacto llega a dos casillas.
   Si alguien está a dos casillas del lancero y se acerca a una para poder
@@ -199,29 +217,43 @@ después de que el escudo se rompió), puede salvarse con una tirada de d20:
   cancela, como hoy.
 - **La carga** no cambia todavía: en una carrera nadie golpea a quienes
   corren, tampoco la lanza. Se suma más adelante.
-- **Propuesta:** en la primera versión la IA no busca a propósito la
-  distancia de la lanza; el alcance se aprovecha cuando se da.
+- **En la primera versión la IA no busca a propósito la distancia de la
+  lanza;** el alcance se aprovecha cuando se da.
 
 ## 9. Quién tiene qué
 
-- **Cada actor con nombre** (el príncipe, sus compañeros, Idris, Qasim)
-  tiene su equipo en el contenido del mundo, y lo conserva. No hay
-  inventario: en esta etapa no se compra, no se cambia y no se recoge del
-  piso.
-- **Los participantes sin nombre** que arma el encuentro llevan el equipo de
-  su clase. **Propuesta inicial**, para revisar cuando se armen las culturas y
-  los reinos:
+- **El equipo sale de la clase.** Todo el equipo es genérico: al empezar el
+  encuentro, a cada uno se le asigna el de su clase, y al terminar se olvida.
+  No se guarda en el mundo y no hay inventario: en esta etapa no se compra,
+  no se cambia y no se recoge del piso.
+- **Las clases.** Propuesta inicial, para revisar cuando se armen las culturas
+  y los reinos:
 
 | Clase | Mano | Escudo | Cabeza | Cuerpo |
 |---|---|---|---|---|
-| Guardia | espada | mediano | abierto | malla |
-| Soldado | lanza | mediano | abierto | gambesón y escamas |
-| Guardia de la ciudad | espada | — | abierto | — |
-| Sirviente, gente | — | — | — | — |
+| Ladrón | espada | chico | — | — |
+| Guerrero ligero | espada | mediano | abierto | malla |
+| Guerrero pesado | lanza | grande | cerrado | gambesón y escamas |
+| Sin clase | espada | — | — | — |
 
-- **Los guardias llevan espada** porque no esperan pelear contra gente con
-  armas de guerra. Además, el de la ciudad anda por la calle, y una lanza ahí
-  haría pensar que pasa algo grave (§10).
+- **Sin clase** se pelea con espada y nada más, como hasta hoy. Así los
+  actores que todavía no tienen clase pelean igual que ahora.
+- **Los actores con nombre** tienen su clase en el contenido. **Propuesta:**
+  la clase es una característica nueva (`ladron`, `guerreroLigero`,
+  `guerreroPesado`). La característica `guerrero`, que ya existe, no cambia.
+- **Los participantes sin nombre** que arma el encuentro tienen la clase
+  según lo que son. **Propuesta:**
+
+| Participante | Clase |
+|---|---|
+| Guardia | guerrero ligero |
+| Guardia de la ciudad | guerrero ligero |
+| Soldado | guerrero pesado |
+| Sirviente, gente | sin equipo: no pelean |
+
+- **Los guardias son guerreros ligeros** porque no esperan pelear contra
+  gente con armas de guerra. Además, el de la ciudad anda por la calle, y una
+  lanza ahí haría pensar que pasa algo grave (§10).
 - **Los objetos únicos** del mapa siguen como están. Más adelante, una
   espada única podría contar como espada para estas reglas.
 
@@ -249,10 +281,10 @@ juntan al final. Para que se preparen igual:
 - **Las salvaciones, el escudo y la armadura** son solo contra golpes de un
   oponente: el daño de una caída no se salva ni lo absorben.
 - **El derribado** no cambia con el equipo.
-- **Propuesta:** por ahora el equipo no afecta trepar, saltar ni nadar, así
-  los dos desarrollos no dependen uno del otro. Si más adelante la armadura
-  pesa al nadar o el escudo grande impide trepar, se decide aparte; puede ir
-  junto con la lentitud del §13.2.
+- **Por ahora el equipo no afecta trepar, saltar ni nadar**, así los dos
+  desarrollos no dependen uno del otro. Si más adelante la armadura pesa al
+  nadar o el escudo grande impide trepar, se decide aparte; puede ir junto
+  con la lentitud del §13.2.
 
 ## 12. Cómo se prueba
 
@@ -299,24 +331,19 @@ ahí se juzga la IA y no el equilibrio.
 - **Una espada no debería poder romper un escudo.** Se va a resolver con la
   lucha cuerpo a cuerpo (lo que en inglés se llama *wrestling*), que todavía
   no existe.
-- **Hasta entonces**, la espada le hace una herida al escudo como la maza y
-  la lanza (§6).
+- **Hasta entonces**, la espada puede romperlo, pero solo con el 20 (§6).
 
 ## 14. Lo que falta confirmar
 
-Todas las preguntas abiertas quedaron respondidas. Quedan las propuestas
-marcadas en el texto:
-
-1. Todas las armas se usan con una mano (§4).
-2. Quien no tiene arma: el armado tiene +5 y el desarmado pega con −5 (§5).
-3. El escudo da +5 a lo del que recibe, aguanta dos heridas y conserva la
-   ventaja hasta romperse (§6).
-4. El daño del escudo dura solo el encuentro (§6).
-5. Contra un incapacitado, +10 para acertar y para herir (§7).
-6. La salvación no evita que una reacción frene, y también se tira contra el
-   20 y contra la herida del acorralado (§7).
-7. La lanza pega también por encima de un enemigo, pero no por encima de una
-   pared ni cortando una esquina (§8).
-8. En la primera versión la IA no busca la distancia de la lanza (§8).
-9. El equipo de cada clase (§9).
-10. Por ahora el equipo no afecta las acrobacias (§11).
+1. **El hacha contra quien lleva escudo:** antes, el escudo no le daba
+   ventaja contra el hacha. Con la elección nueva, ¿el +3 o +4 cuenta también
+   cuando el hacha le pega a la persona? **Propuesta:** sí. La ventaja del
+   hacha contra el escudo queda en la tabla del §6, con 14 y dos heridas.
+2. Acertar al escudo pide lo mismo que acertar a la persona sin el bono del
+   escudo, y el acierto que no lo hiere empuja o frena (§6).
+3. La reacción va siempre a la persona (§6).
+4. La IA le pega al escudo solo cuando herirlo es más fácil que herir a la
+   persona (§6).
+5. Las clases y su equipo, y que sin clase se pelee con espada (§9).
+6. La clase de los actores con nombre es una característica nueva, y la de
+   cada participante sin nombre sale de lo que es (§9).
