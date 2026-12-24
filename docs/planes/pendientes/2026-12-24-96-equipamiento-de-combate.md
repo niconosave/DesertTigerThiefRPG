@@ -236,7 +236,7 @@ campamento, interfaz y música de siempre).
    sirviente ahora son caballeros); en Calles con río y Palacio ordenado
    suben los «sin desenlace», y en Palacio viejo los pulsos hasta el
    objetivo pasan de 145 a 160 y de 122 a 136 en Calles con río.
-5. [ ] **Mapa de peligro y postura con el alcance de la lanza** (contrato 18,
+5. [x] **Mapa de peligro y postura con el alcance de la lanza** (contrato 18,
    §6).
    1. [x] Inventario de cada uso del contacto en `peligro.rs`, `amenaza.rs` y
       la postura: cuál pasa al alcance y cuál queda en contacto. Se escribe en
@@ -275,7 +275,16 @@ campamento, interfaz y música de siempre).
       de comportamiento.
       Hecho: aprobado por el usuario el 2026-12-24, con la tabla. Compila sin
       avisos nuevos; las suites fallan solo en las pruebas de partida.
-   7. [ ] Medir como dice el §6.3 y comparar con la etapa 4.
+   7. [x] Medir como dice el §6.3 y comparar con la etapa 4.
+      Medido (2026-12-24, con la máquina sin otros programas; una corrida de
+      la etapa 4 se descartó porque la carga subió mientras corría): pulso
+      medio 4,68 ms en la etapa 4 y 4,66 / 4,83 ms ahora, dentro del 3 %. El
+      grafo cuesta lo de la etapa 4 (1,90 → 1,94 / 2,04 ms por armado). El
+      esqueleto pasa de 199 a 580 ms: armar las casillas a dos cuesta 1 ms por
+      esqueleto, la mitad en preguntas al terreno (unas 1.850 por esqueleto)
+      y la mitad en armar una lista por casilla (unas 1.700). Banco sin
+      `GRABAR`: mediana 3,3 ms y máximo 131,0 ms por pulso (etapa 4: 3,5 y
+      130,8); los desenlaces fuera de tolerancia son los de la etapa 4.
 6. [ ] **Presentación** (contrato 18, §7).
    - La letra de la clase en `FichaEncuentro` y en `letra_de`.
    - Los textos del golpe con el escudo y la salvación, con los nombres de
