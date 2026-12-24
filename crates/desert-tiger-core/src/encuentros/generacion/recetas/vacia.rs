@@ -61,7 +61,7 @@ impl Vacia {
     /// La altura a la que se para una ficha en la columna `x`.
     pub(crate) fn pie(self, x: u16) -> u16 {
         if self.obstaculo == Obstaculo::Agua {
-            2
+            3
         } else if self.obstaculo == Obstaculo::Escalera && x >= self.umbral() {
             LOSA_ALTA + 1
         } else if self.obstaculo == Obstaculo::Hueco && x != self.umbral() {
@@ -79,9 +79,8 @@ impl Vacia {
         p.rellenar(Zona::nueva(0, 0, x1, y1), Celda::Suelo);
         if self.obstaculo == Obstaculo::Agua {
             // La orilla está a la altura de la superficie: su losa queda en
-            // z=1 y la ficha se para en z=2. El fondo queda dos niveles debajo
-            // y la columna profunda ocupa z=1..2.
-            p.rellenar_sobre(Zona::nueva(0, 0, x1, y1), Celda::Suelo, 1);
+            // z=2 y la ficha se para en z=3. La columna profunda ocupa z=1..3.
+            p.rellenar_sobre(Zona::nueva(0, 0, x1, y1), Celda::Suelo, 2);
         }
         let medio = self.medio();
         let entrada = Posicion {
@@ -211,10 +210,10 @@ impl Vacia {
                 for x in [umbral - 2, umbral + 2] {
                     // Agua somera: el fondo queda en la losa de la costa y se
                     // puede vadear en z=2.
-                    p.inundar(Zona::nueva(x, 0, x, y1), 1, 1, Agua::Estancada);
+                    p.inundar(Zona::nueva(x, 0, x, y1), 2, 1, Agua::Estancada);
                 }
                 for x in umbral - 1..=umbral + 1 {
-                    p.inundar(Zona::nueva(x, 0, x, y1), 0, 2, Agua::Estancada);
+                    p.inundar(Zona::nueva(x, 0, x, y1), 0, 3, Agua::Estancada);
                 }
                 // El agua también pertenece al espacio táctico. La prueba es
                 // un tablero abierto, así que un único espacio permite que la
@@ -252,10 +251,10 @@ mod pruebas {
         let p = v.construir().unwrap();
         let x = v.umbral();
         assert_eq!(p.celda(Posicion { x, y: v.medio(), z: 1 }), Some(Celda::Agua(Agua::Estancada)));
-        assert_eq!(p.celda(Posicion { x, y: v.medio(), z: 2 }), Some(Celda::Agua(Agua::Estancada)));
-        assert_eq!(p.celda(Posicion { x, y: v.medio(), z: 3 }), Some(Celda::Aire));
-        assert_eq!(p.celda(Posicion { x: 19, y: v.medio(), z: 1 }), Some(Celda::Suelo));
-        assert_eq!(p.celda(Posicion { x: 19, y: v.medio(), z: 2 }), Some(Celda::Aire));
+        assert_eq!(p.celda(Posicion { x, y: v.medio(), z: 3 }), Some(Celda::Agua(Agua::Estancada)));
+        assert_eq!(p.celda(Posicion { x, y: v.medio(), z: 4 }), Some(Celda::Aire));
+        assert_eq!(p.celda(Posicion { x: 19, y: v.medio(), z: 2 }), Some(Celda::Suelo));
+        assert_eq!(p.celda(Posicion { x: 19, y: v.medio(), z: 3 }), Some(Celda::Aire));
     }
 
     #[test]

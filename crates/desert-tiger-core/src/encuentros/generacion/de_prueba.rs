@@ -849,18 +849,18 @@ mod pruebas {
         let mundo = c.mundo().unwrap();
         let mut azar = Secuencia(19);
         let mut e = c.encuentro(&mundo, &mut azar).unwrap();
-        e.fichas[0].posicion = Posicion { x: 8, y: 4, z: 2 };
+        e.fichas[0].posicion = Posicion { x: 8, y: 4, z: 3 };
         let rutas = e.mapa_rutas_fisicas(0);
         let (_, primero) = rutas
-            .get(&Posicion { x: 19, y: 5, z: 2 })
+            .get(&Posicion { x: 19, y: 5, z: 3 })
             .expect("ruta de la orilla al otro lado");
         assert!(matches!(
-            e.intento_hacia(e.fichas[0].posicion, Posicion { x: 9, y: 4, z: 2 }),
+            e.intento_hacia(e.fichas[0].posicion, Posicion { x: 9, y: 4, z: 3 }),
             Intento::Nadar(_)
         ));
         let antes = e.fichas.clone();
         let mut intentos = vec![Intento::Esperar; antes.len()];
-        intentos[0] = Intento::Nadar(Posicion { x: 9, y: 4, z: 2 });
+        intentos[0] = Intento::Nadar(Posicion { x: 9, y: 4, z: 3 });
         let (aspirantes, _, _, _, nados) = e
             .resolver_desplazamientos(
                 &antes,
@@ -871,8 +871,8 @@ mod pruebas {
                 &BTreeSet::new(),
             )
             .unwrap();
-        assert!(aspirantes.contains(&(0, Posicion { x: 9, y: 4, z: 2 })));
-        assert_eq!(nados, vec![(0, antes[0].posicion, Posicion { x: 9, y: 4, z: 2 })]);
+        assert!(aspirantes.contains(&(0, Posicion { x: 9, y: 4, z: 3 })));
+        assert_eq!(nados, vec![(0, antes[0].posicion, Posicion { x: 9, y: 4, z: 3 })]);
         e.botin = Some(Botin {
             ubicacion_inicial: ExtremoRelacion::Lugar(IdLugar::desde_posicion(0).unwrap()),
             objeto: IdObjeto::desde_posicion(0).unwrap(),
