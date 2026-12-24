@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Borrador, quinta vuelta con las respuestas del usuario (2026-12-23), sin código. Lo dicho por el usuario va como regla; lo que falta confirmar está marcado «propuesta» y juntado en el §14 |
+| Estado | Borrador, sexta vuelta con las respuestas del usuario (2026-12-23), sin código. Lo dicho por el usuario va como regla; lo que falta confirmar está marcado «propuesta» y juntado en el §14 |
 | Rama | `feature/acrobatics-n-equipment` |
 | Técnica | Pendiente: se escribe después de este documento |
 | En paralelo | [Acciones acrobáticas](./acciones-acrobaticas.md), que desarrolla otra IA al mismo tiempo (§11) |
@@ -68,6 +68,8 @@ sola tirada.
 - **El casco y el escudo chico** dan una tirada para salvarse de una herida
   (§7).
 - **La lanza** llega más lejos (§8).
+- **Se pueden llevar dos armas,** una principal y una secundaria, y pegar con
+  la que más convenga (§4).
 - **Una sola tirada.** Se pensó separar el golpe en dos tiradas: una para ver
   si el que pega acierta y otra para ver si el arma atraviesa la armadura.
   Queda descartado: un buen espadachín sabe pegar donde la armadura no cubre,
@@ -82,7 +84,8 @@ Cada personaje lleva, como mucho, una cosa de cada fila:
 |---|---|
 | Cabeza | sin casco, casco abierto, casco cerrado |
 | Cuerpo | sin armadura, coraza, malla, gambesón y malla, gambesón y escamas |
-| Mano | sin arma, espada, hacha, maza, lanza |
+| Arma principal | sin arma, espada, hacha, maza, lanza |
+| Arma secundaria | ninguna, espada, hacha, maza |
 | Escudo | sin escudo, escudo chico, escudo mediano, escudo grande |
 
 - **Casco y armadura**, y nada más: la armadura incluye todo el resto, botas,
@@ -92,6 +95,12 @@ Cada personaje lleva, como mucho, una cosa de cada fila:
   es liviana y se puede llevar sin él. Las escamas son pesadas, y en la
   antigüedad nadie las usaba sin gambesón: por eso solo existen con él. Las
   escamas solas, que estaban en la primera versión, quedan descartadas.
+- **Dos armas.** Además de la principal, cada uno puede llevar una
+  secundaria, y usar la que más le convenga. Muchos guerreros llevaban una
+  lanza y una espada. La secundaria nunca es una lanza: a nadie le dan las
+  manos para llevar dos.
+- **Propuesta:** en cada golpe, el que pega elige con cuál de las dos pega,
+  sin costo. Cómo elige la IA está en el §6.
 - **Por ahora, todas las armas se usan con una mano**, así cualquiera se
   combina con cualquier escudo.
 
@@ -140,6 +149,9 @@ contra cualquier armadura:
   espada, sin armadura y con escudo mediano, acertar pide 13 y herir, 18; con
   malla, herir pide 23, o sea, solo el 20. La herida, si llega, es de la
   persona, y puede salvarla el casco.
+- **El escudo siempre hace más difícil herir a la persona,** también contra
+  el hacha. La ventaja del hacha es que lo rompe mucho más fácil que las
+  otras armas (tabla de abajo).
 - **Si le pega al escudo,** herir el escudo pide, entre dos personas sin
   rasgos:
 
@@ -170,11 +182,13 @@ contra cualquier armadura:
   genérico se asigna al empezar el encuentro y se olvida al terminar (§9).
 - **Propuesta:** la reacción contra quien se mueve va siempre a la persona,
   porque lo que busca es frenarla.
-- **Propuesta:** en la primera versión, la IA le pega al escudo solo cuando
-  herirlo es más fácil que herir a la persona. Los dos números se comparan
-  con el tope de 20: si los dos piden 20, le pega a la persona.
+- **Propuesta: cómo elige la IA.** En la primera versión, entre las armas que
+  llegan, elige el blanco (persona o escudo) y el arma que piden el número
+  más bajo para herir, con el tope de 20. Si empatan, prefiere la persona,
+  después el arma que hace más heridas y después la principal.
 - **Descartado:** en una versión anterior, el escudo recibía las heridas
-  antes que la persona. Ahora el que ataca elige.
+  antes que la persona, y por eso no daba ventaja contra el hacha. Ahora el
+  que ataca elige, y la ventaja del escudo cuenta contra todas las armas.
 
 ## 7. Casco y salvaciones
 
@@ -226,34 +240,39 @@ una tirada de d20:
   encuentro, a cada uno se le asigna el de su clase, y al terminar se olvida.
   No se guarda en el mundo y no hay inventario: en esta etapa no se compra,
   no se cambia y no se recoge del piso.
-- **Las clases.** Propuesta inicial, para revisar cuando se armen las culturas
-  y los reinos:
+- **Las clases.** Lo que no está marcado «propuesta» lo decidió el usuario;
+  se revisan cuando se armen las culturas y los reinos:
 
-| Clase | Mano | Escudo | Cabeza | Cuerpo |
-|---|---|---|---|---|
-| Ladrón | espada | chico | — | — |
-| Guerrero ligero | espada | mediano | abierto | malla |
-| Guerrero pesado | lanza | grande | cerrado | gambesón y escamas |
-| Sin clase | espada | — | — | — |
+| Clase | Principal | Secundaria | Escudo | Cabeza | Cuerpo |
+|---|---|---|---|---|---|
+| Caballero | lanza | espada | mediano | abierto | gambesón y malla |
+| Guerrero ligero | lanza | espada | mediano | abierto | coraza |
+| Guerrero pesado | lanza | maza | grande | abierto | coraza |
+| Guardia de ciudad | espada | — | chico | abierto | coraza |
+| Ladrón (propuesta) | espada | — | chico | — | — |
+| Sin clase | espada | — | — | — | — |
 
+- **El príncipe y su sirviente** son caballeros.
 - **Sin clase** se pelea con espada y nada más, como hasta hoy. Así los
   actores que todavía no tienen clase pelean igual que ahora.
 - **Los actores con nombre** tienen su clase en el contenido. **Propuesta:**
-  la clase es una característica nueva (`ladron`, `guerreroLigero`,
-  `guerreroPesado`). La característica `guerrero`, que ya existe, no cambia.
+  la clase es una característica nueva (`caballero`, `guerreroLigero`,
+  `guerreroPesado`, `guardiaDeCiudad`, `ladron`). La característica
+  `guerrero`, que ya existe, no cambia.
 - **Los participantes sin nombre** que arma el encuentro tienen la clase
-  según lo que son. **Propuesta:**
+  según lo que son. El guardia de la ciudad es guardia de ciudad; el resto es
+  **propuesta**:
 
 | Participante | Clase |
 |---|---|
-| Guardia | guerrero ligero |
-| Guardia de la ciudad | guerrero ligero |
+| Guardia de la ciudad | guardia de ciudad |
+| Guardia | guardia de ciudad |
 | Soldado | guerrero pesado |
 | Sirviente, gente | sin equipo: no pelean |
 
-- **Los guardias son guerreros ligeros** porque no esperan pelear contra
-  gente con armas de guerra. Además, el de la ciudad anda por la calle, y una
-  lanza ahí haría pensar que pasa algo grave (§10).
+- **Los guardias llevan espada** porque no esperan pelear contra gente con
+  armas de guerra. Además, el de la ciudad anda por la calle, y una lanza ahí
+  haría pensar que pasa algo grave (§10).
 - **Los objetos únicos** del mapa siguen como están. Más adelante, una
   espada única podría contar como espada para estas reglas.
 
@@ -335,15 +354,13 @@ ahí se juzga la IA y no el equilibrio.
 
 ## 14. Lo que falta confirmar
 
-1. **El hacha contra quien lleva escudo:** antes, el escudo no le daba
-   ventaja contra el hacha. Con la elección nueva, ¿el +3 o +4 cuenta también
-   cuando el hacha le pega a la persona? **Propuesta:** sí. La ventaja del
-   hacha contra el escudo queda en la tabla del §6, con 14 y dos heridas.
-2. Acertar al escudo pide lo mismo que acertar a la persona sin el bono del
+1. **El guerrero pesado con coraza:** lleva la misma armadura que el ligero,
+   y así nadie usa el gambesón y escamas. ¿Es lo buscado?
+2. La secundaria se elige en cada golpe, sin costo (§4).
+3. Cómo elige la IA el blanco y el arma (§6).
+4. Acertar al escudo pide lo mismo que acertar a la persona sin el bono del
    escudo, y el acierto que no lo hiere empuja o frena (§6).
-3. La reacción va siempre a la persona (§6).
-4. La IA le pega al escudo solo cuando herirlo es más fácil que herir a la
-   persona (§6).
-5. Las clases y su equipo, y que sin clase se pelee con espada (§9).
-6. La clase de los actores con nombre es una característica nueva, y la de
+5. La reacción va siempre a la persona (§6).
+6. La clase ladrón (§9).
+7. La clase de los actores con nombre es una característica nueva, y la de
    cada participante sin nombre sale de lo que es (§9).
