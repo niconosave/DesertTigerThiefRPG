@@ -60,7 +60,9 @@ impl Vacia {
 
     /// La altura a la que se para una ficha en la columna `x`.
     pub(crate) fn pie(self, x: u16) -> u16 {
-        if self.obstaculo == Obstaculo::Escalera && x >= self.umbral() {
+        if self.obstaculo == Obstaculo::Agua {
+            2
+        } else if self.obstaculo == Obstaculo::Escalera && x >= self.umbral() {
             LOSA_ALTA + 1
         } else if self.obstaculo == Obstaculo::Hueco && x != self.umbral() {
             // Sobre la losa alta (pies en z 4); el foso se pisa abajo (z 1).
@@ -75,11 +77,17 @@ impl Vacia {
         let mut p = Plano::nuevo(ancho, alto, ALTURA)?;
         let (x1, y1) = (ancho - 1, alto - 1);
         p.rellenar(Zona::nueva(0, 0, x1, y1), Celda::Suelo);
+        if self.obstaculo == Obstaculo::Agua {
+            // La orilla está a la altura de la superficie: su losa queda en
+            // z=1 y la ficha se para en z=2. El fondo queda dos niveles debajo
+            // y la columna profunda ocupa z=1..2.
+            p.rellenar_sobre(Zona::nueva(0, 0, x1, y1), Celda::Suelo, 1);
+        }
         let medio = self.medio();
         let entrada = Posicion {
             x: 0,
             y: medio,
-            z: 1,
+            z: self.pie(0),
         };
         let honor = Posicion {
             x: x1,
@@ -201,15 +209,16 @@ impl Vacia {
                 // superficie profunda queda un nivel sobre la orilla: no se
                 // baja por una escalera, se entra nadando en una transición.
                 for x in [umbral - 2, umbral + 2] {
-                    p.inundar(Zona::nueva(x, 0, x, y1), 0, 1, Agua::Estancada);
+                    // Agua somera: el fondo queda en la losa de la costa y se
+                    // puede vadear en z=2.
+                    p.inundar(Zona::nueva(x, 0, x, y1), 1, 1, Agua::Estancada);
                 }
                 for x in umbral - 1..=umbral + 1 {
                     p.inundar(Zona::nueva(x, 0, x, y1), 0, 2, Agua::Estancada);
                 }
-                // El agua también pertenece al espacio táctico: si se deja
-                // fuera de todo `Espacio`, la pizarra de la IA no recuerda
-                // esas celdas y las rutas físicas no llegan a convertirse en
-                // rutas conocidas.
+                // El agua también pertenece al espacio táctico. La prueba es
+                // un tablero abierto, así que un único espacio permite que la
+                // pizarra recuerde la costa y el otro lado desde la entrada.
                 let espacio = p.espacio("agua", Zona::nueva(0, 0, x1, y1));
                 let oeste = espacio;
                 let este = espacio;
@@ -245,6 +254,8 @@ mod pruebas {
         assert_eq!(p.celda(Posicion { x, y: v.medio(), z: 1 }), Some(Celda::Agua(Agua::Estancada)));
         assert_eq!(p.celda(Posicion { x, y: v.medio(), z: 2 }), Some(Celda::Agua(Agua::Estancada)));
         assert_eq!(p.celda(Posicion { x, y: v.medio(), z: 3 }), Some(Celda::Aire));
+        assert_eq!(p.celda(Posicion { x: 19, y: v.medio(), z: 1 }), Some(Celda::Suelo));
+        assert_eq!(p.celda(Posicion { x: 19, y: v.medio(), z: 2 }), Some(Celda::Aire));
     }
 
     #[test]

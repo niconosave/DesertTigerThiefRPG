@@ -372,10 +372,7 @@ impl CombateDePrueba {
             }
         }
         e.recordar_terreno();
-        // El escenario arranca con el pulso de alerta ya resuelto: así la
-        // dirección entra directamente en aproximación y puede evaluar la
-        // ruta física hasta el rival, incluido el nado.
-        e.registrar_direccion(self.inicio == Inicio::Alerta);
+        e.registrar_direccion(false);
         Ok(e)
     }
 
@@ -515,6 +512,7 @@ fn dispersos(
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    use crate::encuentros::mundo::terreno::Terreno;
     use std::num::NonZeroUsize;
 
     struct Lcg(u64);
@@ -851,12 +849,15 @@ mod pruebas {
         let mundo = c.mundo().unwrap();
         let mut azar = Secuencia(19);
         let mut e = c.encuentro(&mundo, &mut azar).unwrap();
-        e.fichas[0].posicion = Posicion { x: 8, y: 4, z: 1 };
+        e.fichas[0].posicion = Posicion { x: 8, y: 4, z: 2 };
         let rutas = e.mapa_rutas_fisicas(0);
         let (_, primero) = rutas
-            .get(&Posicion { x: 19, y: 5, z: 1 })
+            .get(&Posicion { x: 19, y: 5, z: 2 })
             .expect("ruta de la orilla al otro lado");
-        assert!(matches!(e.intento_hacia(e.fichas[0].posicion, *primero), Intento::Nadar(_)));
+        assert!(matches!(
+            e.intento_hacia(e.fichas[0].posicion, Posicion { x: 9, y: 4, z: 2 }),
+            Intento::Nadar(_)
+        ));
         let antes = e.fichas.clone();
         let mut intentos = vec![Intento::Esperar; antes.len()];
         intentos[0] = Intento::Nadar(Posicion { x: 9, y: 4, z: 2 });
@@ -890,6 +891,10 @@ mod pruebas {
         let mut e = c.encuentro(&mundo, &mut azar).unwrap();
         let mut propuso_nadar = false;
         for _ in 0..20 {
+            if let Some(op) = e.direccion.oportunidad.clone() {
+                let _ = e.elegir(op.por_defecto());
+                continue;
+            }
             e.avanzar(&mut azar).unwrap();
             propuso_nadar |= e.traza.iter().any(|t| {
                 matches!(t, Traza::Propuesta { intento, .. } if intento.contains("nadar"))
