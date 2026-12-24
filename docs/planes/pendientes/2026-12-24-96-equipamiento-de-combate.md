@@ -218,10 +218,24 @@ campamento, interfaz y música de siempre).
    medio, como cortan la diagonal del contacto. Una prueba cubre la persona
    en el medio, la pared, el rodeo y la reacción del lancero. Las suites dan
    los fallos de partida.
-4. [ ] **IA de la carga** (contrato 18, §6). `Combatiente` guarda el equipo,
+4. [x] **IA de la carga** (contrato 18, §6). `Combatiente` guarda el equipo,
    y `hiere()` usa las preguntas, el camino que elegiría y las salvaciones.
    Una prueba: con espada y sin armadura estima lo mismo que hoy. Se mide con
    el banco, sin regrabar.
+
+   Hecho (2026-12-24): `Combatiente` guarda su `Lado`; `hiere()` arma el
+   `Encaro`, toma el costo del camino de `golpe::elegir` (que ahora devuelve
+   la forma y su costo) y lo multiplica por lo que no salvan las piezas.
+   `golpes_para_incapacitar` da al menos 1: al incapacitado, el golpe que lo
+   mata. Prueba: con espada y sin armadura, la estimación es la de antes.
+
+   Banco (sin `GRABAR`, contra la referencia de antes de este plan; mide las
+   etapas 2 a 4 juntas): fuera de tolerancia, como se esperaba. Tiempo por
+   pulso: mediana 3,5 ms, máximo 130,8 ms. Lo que más cambia: desaparecen
+   las capturas del grupo y casi todas sus retiradas (el príncipe y su
+   sirviente ahora son caballeros); en Calles con río y Palacio ordenado
+   suben los «sin desenlace», y en Palacio viejo los pulsos hasta el
+   objetivo pasan de 145 a 160 y de 122 a 136 en Calles con río.
 5. [ ] **Mapa de peligro y postura con el alcance de la lanza** (contrato 18,
    §6).
    1. [ ] Inventario de cada uso del contacto en `peligro.rs`, `amenaza.rs` y

@@ -466,7 +466,7 @@ fn contar(condicion: impl Fn(i16) -> bool) -> u8 {
 
 /// Las preguntas de la IA (contrato 18, §4.1), en caras del d20. Salen de
 /// las mismas tiradas que la resolución.
-#[allow(dead_code)] // la usa la etapa 4 del PLAN-2026-096
+#[allow(dead_code)] // pregunta del contrato 18 (§4.1), sin uso todavía
 pub fn caras_acierto(e: &Encaro, con_escudo: bool) -> u8 {
     contar(|d| acierta(e, con_escudo, d))
 }
@@ -480,14 +480,14 @@ pub fn caras_escudo(arma: Arma) -> u8 {
 }
 
 /// Las caras que salvan en cada tirada de salvación, en orden.
-#[allow(dead_code)] // la usa la etapa 4 del PLAN-2026-096
 pub fn caras_salvacion(e: &Encaro) -> impl Iterator<Item = u8> {
     salvaciones(e).map(|(_, n)| contar(|d| d >= n))
 }
 
-/// Golpes que hieren hasta dejarlo fuera de combate.
+/// Golpes que hieren hasta dejarlo fuera de combate; al que ya lo está, el
+/// que lo mata.
 pub fn golpes_para_incapacitar(d: &Lado, arma: Option<Arma>) -> u8 {
-    2u8.saturating_sub(d.golpes).div_ceil(heridas(arma))
+    2u8.saturating_sub(d.golpes).max(1).div_ceil(heridas(arma))
 }
 
 /// Golpes al escudo hasta destruirlo; 0 si no hay escudo que romper.

@@ -9,9 +9,9 @@ use crate::encuentros::equipo::{
 /// Intentos promedio, como fracción `golpes · 20 / caras` sin el 20: se
 /// comparan cruzando, sin flotantes. `None` si con esas caras no se llega.
 #[derive(Clone, Copy, Debug)]
-struct Costo {
-    num: u64,
-    den: u64,
+pub(in crate::encuentros) struct Costo {
+    pub num: u64,
+    pub den: u64,
 }
 
 impl Costo {
@@ -63,6 +63,12 @@ fn mejor(armas: &[Arma], costo: impl Fn(Arma) -> Option<Costo>) -> Option<(Arma,
 /// menos intentos promedio para dejarlo fuera de combate, directo o
 /// rompiendo antes el escudo. En empate, la persona. El casco no cuenta.
 pub(in crate::encuentros) fn elegir_golpe(e: &Encaro, armas: &[Arma]) -> FormaDeGolpe {
+    elegir(e, armas).0
+}
+
+/// La forma elegida y lo que cuesta su camino, en golpes sobre caras;
+/// `None` si ningún camino llega.
+pub(in crate::encuentros) fn elegir(e: &Encaro, armas: &[Arma]) -> (FormaDeGolpe, Option<Costo>) {
     let defensor = e.defensor;
     let directo = mejor(armas, |a| {
         Costo::de(
@@ -74,8 +80,14 @@ pub(in crate::encuentros) fn elegir_golpe(e: &Encaro, armas: &[Arma]) -> FormaDe
         arma,
         al_escudo: false,
     };
+    let persona = |d: Option<(Arma, Costo)>| {
+        (
+            a_la_persona(d.map(|(a, _)| a).or(armas.first().copied())),
+            d.map(|(_, c)| c),
+        )
+    };
     if !equipo::escudo_en_juego(e) {
-        return a_la_persona(directo.map(|(a, _)| a).or(armas.first().copied()));
+        return persona(directo);
     }
     let romper = mejor(armas, |a| {
         Costo::de(golpes_para_romper(&defensor.equipo, a), caras_escudo(a))
@@ -87,16 +99,19 @@ pub(in crate::encuentros) fn elegir_golpe(e: &Encaro, armas: &[Arma]) -> FormaDe
         )
     });
     let por_el_escudo = romper.zip(despues).map(|((a, c), (_, d))| (a, c.mas(d)));
+    let al_escudo = |a, c| {
+        (
+            FormaDeGolpe {
+                arma: Some(a),
+                al_escudo: true,
+            },
+            Some(c),
+        )
+    };
     match (directo, por_el_escudo) {
-        (Some((_, c)), Some((a, d))) if d.menor(c) => FormaDeGolpe {
-            arma: Some(a),
-            al_escudo: true,
-        },
-        (None, Some((a, _))) => FormaDeGolpe {
-            arma: Some(a),
-            al_escudo: true,
-        },
-        (d, _) => a_la_persona(d.map(|(a, _)| a).or(armas.first().copied())),
+        (Some((_, c)), Some((a, d))) if d.menor(c) => al_escudo(a, d),
+        (None, Some((a, d))) => al_escudo(a, d),
+        (d, _) => persona(d),
     }
 }
 
