@@ -66,6 +66,11 @@ const ESCALERA: Vacia = Vacia {
     obstaculo: Obstaculo::Escalera,
     ..CHICO
 };
+const PARED: Vacia = Vacia {
+    ancho: 20,
+    alto: 10,
+    obstaculo: Obstaculo::Pared,
+};
 /// Cerca: a unos pocos pulsos, sin tiempo de sobra para acomodarse.
 const CERCA: u16 = 16;
 /// Lejos: los rivales en el otro extremo; hay tiempo para acomodarse.
@@ -183,6 +188,17 @@ const COMBATES: &[CombateDePrueba] = &[
             GRANDE,
             4,
             4,
+            Inicio::Alerta,
+            false,
+        )
+    },
+    CombateDePrueba {
+        separacion: 10,
+        ..combate(
+            "Pared, 3 contra 1, en alerta",
+            PARED,
+            3,
+            1,
             Inicio::Alerta,
             false,
         )
@@ -471,6 +487,217 @@ mod pruebas {
                 .wrapping_add(1442695040888963407);
             Ok(((self.0 >> 33) % n.get() as u64) as usize)
         }
+    }
+
+    /// Azar fijo: siempre el mismo índice (dado = índice + 1).
+    struct Secuencia(usize);
+    impl FuenteAzar for Secuencia {
+        fn elegir_indice(
+            &mut self,
+            n: NonZeroUsize,
+        ) -> Result<usize, crate::azar::ErrorFuenteAzar> {
+            Ok(self.0.min(n.get() - 1))
+        }
+    }
+
+    fn combate_pared() -> CombateDePrueba {
+        CombateDePrueba {
+            nombre: "Pared de prueba",
+            lugar: Lugar::Vacio(Vacia {
+                ancho: 20,
+                alto: 10,
+                obstaculo: Obstaculo::Pared,
+            }),
+            grupo: 3,
+            rivales: 1,
+            inicio: Inicio::Alerta,
+            rivales_dispersos: false,
+            separacion: 10,
+            robo: false,
+        }
+    }
+
+    #[test]
+    fn la_pared_se_cruza_trepando() {
+        let c = combate_pared();
+        let mundo = c.mundo().unwrap();
+        let mut azar = Secuencia(19);
+        let mut e = c.encuentro(&mundo, &mut azar).unwrap();
+        let umbral = 10;
+        for _ in 0..80 {
+            if e.fichas[0].posicion.x > umbral
+                || e.desenlace.is_some()
+                || e.direccion.oportunidad.is_some()
+            {
+                break;
+            }
+            e.avanzar(&mut azar).unwrap();
+        }
+        assert!(
+            e.fichas[0].posicion.x > umbral,
+            "no cruzó la pared: {} (fallos {})",
+            e.fichas[0].posicion.x,
+            e.fichas[0].fallos_trepando
+        );
+        assert_eq!(e.fichas[0].fallos_trepando, 0);
+    }
+
+    #[test]
+    fn tras_cinco_fallos_ya_no_trepa() {
+        let c = combate_pared();
+        let mundo = c.mundo().unwrap();
+        let mut azar = Secuencia(0);
+        let mut e = c.encuentro(&mundo, &mut azar).unwrap();
+        for _ in 0..300 {
+            if e.fichas[0].fallos_trepando >= 5 || e.desenlace.is_some() {
+                break;
+            }
+            if let Some(op) = e.direccion.oportunidad.clone() {
+                let _ = e.elegir(op.por_defecto());
+                continue;
+            }
+            let _ = e.avanzar(&mut azar);
+        }
+        assert_eq!(e.fichas[0].fallos_trepando, 5);
+        assert!(e.fichas[0].posicion.x <= 10, "{:?}", e.fichas[0].posicion);
+    }
+
+    fn pared_encuentro() -> Encuentro {
+        let c = combate_pared();
+        let mundo = c.mundo().unwrap();
+        let mut azar = Lcg(7);
+        c.encuentro(&mundo, &mut azar).unwrap()
+    }
+
+    fn resolver_trepada(
+        e: &mut Encuentro,
+        ficha: usize,
+        desde: Posicion,
+        destino: Posicion,
+        dado: usize,
+    ) -> (Vec<(usize, Posicion)>, Vec<(usize, Posicion)>) {
+        e.fichas[ficha].posicion = desde;
+        let antes = e.fichas.clone();
+        let mut intentos = vec![Intento::Esperar; antes.len()];
+        intentos[ficha] = Intento::Trepar(destino);
+        let (aspirantes, caidas, _) = e
+            .resolver_trepadas(
+                &antes,
+                &intentos,
+                &Default::default(),
+                &mut Secuencia(dado),
+                &[],
+                &BTreeSet::new(),
+            )
+            .unwrap();
+        (aspirantes, caidas)
+    }
+
+    #[test]
+    fn trepar_tirada_3_sube_y_2_cae_sin_dano() {
+        let mut e = pared_encuentro();
+        e.fichas[1].posicion = Posicion { x: 0, y: 0, z: 1 };
+        e.fichas[2].posicion = Posicion { x: 0, y: 2, z: 1 };
+        // d20 = 3: sube.
+        let (aspirantes, _) = resolver_trepada(
+            &mut e,
+            0,
+            Posicion { x: 9, y: 5, z: 1 },
+            Posicion { x: 9, y: 5, z: 2 },
+            2,
+        );
+        assert!(aspirantes.iter().any(|(i, p)| *i == 0 && *p == Posicion { x: 9, y: 5, z: 2 }));
+        assert_eq!(e.fichas[0].fallos_trepando, 0);
+        // d20 = 2: no sube, suma un fallo y no se hiere (cae en el mismo suelo).
+        let (aspirantes, _) = resolver_trepada(
+            &mut e,
+            0,
+            Posicion { x: 9, y: 5, z: 1 },
+            Posicion { x: 9, y: 5, z: 2 },
+            1,
+        );
+        assert!(!aspirantes.iter().any(|(i, _)| *i == 0));
+        assert_eq!(e.fichas[0].fallos_trepando, 1);
+        assert_eq!(e.fichas[0].golpes, 0);
+    }
+
+    #[test]
+    fn caida_alta_mata_al_incapacitado() {
+        let mut e = pared_encuentro();
+        // Pared alta a mano en la columna del muro (x = 10).
+        for z in 4..9 {
+            let i = usize::from((z * e.alto + 5) * e.ancho + 10);
+            e.celdas[i] = Celda::Muro;
+        }
+        e.estructura_cambiada();
+        e.recordar_terreno();
+        e.fichas[0].posicion = Posicion { x: 9, y: 5, z: 6 };
+        e.fichas[0].golpes = 2;
+        let antes = e.fichas.clone();
+        let intentos = vec![Intento::Esperar; antes.len()];
+        e.resolver_trepadas(
+            &antes,
+            &intentos,
+            &Default::default(),
+            &mut Secuencia(19),
+            &[],
+            &BTreeSet::new(),
+        )
+        .unwrap();
+        assert_eq!(e.fichas[0].posicion, Posicion { x: 9, y: 5, z: 1 });
+        assert_eq!(e.fichas[0].golpes, 3, "la caída alta aplica un golpe común y puede matar");
+        assert!(e.sucesos.iter().any(|s| matches!(s, Suceso::Caida { dano: true, .. })));
+    }
+
+    #[test]
+    fn caer_sobre_alguien_empuja_una_sola_vez_o_derriba() {
+        // Con hueco: empuja al ocupante y el que cae aterriza como aspirante.
+        let mut e = pared_encuentro();
+        e.fichas[1].posicion = Posicion { x: 9, y: 5, z: 1 };
+        e.fichas[2].posicion = Posicion { x: 0, y: 0, z: 1 };
+        let (aspirantes, _) = resolver_trepada(
+            &mut e,
+            0,
+            Posicion { x: 9, y: 5, z: 3 },
+            Posicion { x: 9, y: 5, z: 4 },
+            0,
+        );
+        assert!(aspirantes.iter().any(|(i, _)| *i == 0));
+        assert!(aspirantes.iter().any(|(i, _) | *i == 1));
+        assert!(e.sucesos.iter().any(|s| matches!(s, Suceso::Cede { .. })));
+        assert!(!e.fichas[0].derribado);
+
+        // Sin hueco alrededor del ocupante: nadie se mueve y queda derribado.
+        let mut e = pared_encuentro();
+        for (x, y) in [(8, 4), (8, 5), (8, 6), (9, 4), (9, 6)] {
+            let i = usize::from((1 * e.alto + y) * e.ancho + x);
+            e.celdas[i] = Celda::Muro;
+        }
+        e.estructura_cambiada();
+        e.recordar_terreno();
+        e.fichas[1].posicion = Posicion { x: 9, y: 5, z: 1 };
+        e.fichas[2].posicion = Posicion { x: 0, y: 0, z: 1 };
+        let (aspirantes, _) = resolver_trepada(
+            &mut e,
+            0,
+            Posicion { x: 9, y: 5, z: 3 },
+            Posicion { x: 9, y: 5, z: 4 },
+            0,
+        );
+        assert!(!aspirantes.iter().any(|(i, _)| *i == 0));
+        assert!(e.fichas[0].derribado);
+        assert_eq!(e.fichas[0].posicion, Posicion { x: 9, y: 5, z: 1 });
+        assert!(e.sucesos.iter().any(|s| matches!(s, Suceso::Derribado { .. })));
+    }
+
+    #[test]
+    fn el_cubo_de_golpe_no_es_el_contacto() {
+        let e = pared_encuentro();
+        let piso = Posicion { x: 9, y: 5, z: 1 };
+        let pared = Posicion { x: 9, y: 5, z: 2 };
+        assert!(e.a_alcance(piso, pared));
+        assert!(!e.contacto(piso, pared));
+        assert!(!e.a_alcance(piso, Posicion { x: 11, y: 5, z: 1 }));
     }
 
     /// Cada combate se arma con los suyos donde corresponde y juega unos

@@ -222,7 +222,7 @@ impl<'a> MapaPeligro<'a> {
                 pasos
                     .iter()
                     .filter(|_| !trabado)
-                    .filter(|&&(b, pulsos)| pulsos <= ALCANCE_INMEDIATO && libre(b))
+                    .filter(|&&(b, clase)| clase.pulsos() <= ALCANCE_INMEDIATO && libre(b))
                     .map(|&(b, _)| b),
             );
             let golpea: BTreeSet<Posicion> = paradas.flat_map(|a| escena.contactos(a)).collect();
@@ -295,14 +295,17 @@ impl<'a> MapaPeligro<'a> {
                     }
                     continue;
                 }
-                for &(b, pulsos) in self.escena.pasos(a).iter() {
+                for &(b, clase) in self.escena.pasos(a).iter() {
+                    let pulsos = clase.pulsos();
                     if tiempos.contains_key(&b) {
                         continue;
                     }
                     // `puede_ocupar`: el terreno (transitable, abriendo) y la
                     // primera ficha que ocupa la columna. Los compañeros de la
                     // fuente se mueven: no la detienen.
-                    if !self.escena.transitable_abriendo(b) {
+                    if !self.escena.transitable_abriendo(b)
+                        && !mundo::terreno::apoyado_transitable(&self.escena, b)
+                    {
                         continue;
                     }
                     let ocupante = columnas
@@ -329,11 +332,26 @@ impl<'a> MapaPeligro<'a> {
     /// Lo que tarda el rival `s` en poder atacar `p`: en pararse en una
     /// casilla en contacto con ella.
     fn ataque(&self, tiempos: &Tiempos, p: Posicion) -> Option<u8> {
-        self.escena
-            .contactos(p)
-            .into_iter()
-            .filter_map(|q| tiempos.tiempo(&q))
-            .min()
+        // El cubo de golpe (alcance 1 hoy), no el contacto: desde un nivel
+        // arriba/abajo también se puede pegar, trepe una ficha o no.
+        let mut mejor: Option<u8> = None;
+        for dz in -1i32..=1 {
+            for dy in -1i32..=1 {
+                for dx in -1i32..=1 {
+                    let q = Posicion {
+                        x: (i32::from(p.x) + dx) as u16,
+                        y: (i32::from(p.y) + dy) as u16,
+                        z: (i32::from(p.z) + dz) as u16,
+                    };
+                    if mundo::terreno::a_alcance_golpe(&self.escena, q, p, 1)
+                        && let Some(t) = tiempos.tiempo(&q)
+                    {
+                        mejor = Some(mejor.map_or(t, |m: u8| m.min(t)));
+                    }
+                }
+            }
+        }
+        mejor
     }
     pub(super) fn llegada_rival(&self, p: Posicion) -> Option<u8> {
         self.alcance_rival
@@ -508,29 +526,30 @@ mod pruebas {
     }
 
     #[test]
-    fn peligro_freno_pasillo_de_ancho_uno() {
-        // 1 atacante, objetivo y 1 defensor.
+    fn peligro_la_trepada_rodea_el_pasillo() {
+        // 1 atacante, objetivo y 1 defensor. Antes de trepar, el defensor
+        // detrás del hueco frenaba al atacante y nada de lo que estaba detrás
+        // de él se alcanzaba. Con el contrato 17 la pared baja se trepa: el
+        // atacante bordea la cara del muro junto al hueco y sale al este.
         let mut e = campo(1, 2);
         pared_con_hueco(&mut e, 8..=8);
         ubicar(&mut e, 0, 2, 8);
         ubicar(&mut e, 1, 28, 2); // objetivo, lejos
         ubicar(&mut e, 2, 11, 8); // defensor detrás del hueco
         let m = mapa_defensores(&e);
-        for y in 0..e.alto {
-            for x in 12..e.ancho {
-                let alcanzada = m
-                    .alcance_rival
-                    .iter()
-                    .any(|(_, t)| t.contains_key(&p(x, y)));
-                assert!(!alcanzada, "({x},{y}) no debería alcanzarse");
-            }
-        }
         // El hueco se alcanza y desde él se ataca al defensor: es la punta.
         assert_eq!(m.llegada_rival(p(11, 8)), Some(8));
         assert!(
             m.frente()
                 .iter()
                 .any(|q| q.casilla == p(10, 8) && q.llegada == 8)
+        );
+        // Y trepando junto al hueco llega al este del muro.
+        assert!(
+            m.alcance_rival
+                .iter()
+                .any(|(_, t)| t.contains_key(&p(12, 8))),
+            "el este del muro debería alcanzarse trepando"
         );
     }
 

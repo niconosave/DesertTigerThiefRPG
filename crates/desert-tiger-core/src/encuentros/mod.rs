@@ -551,6 +551,12 @@ pub struct Ficha {
     /// Duerme en una cama: no ve hasta que lo despiertan (contrato 15,
     /// 4.17).
     pub dormido: bool,
+    /// Cayó sobre una casilla ocupada sin hueco para empujar: está en el piso
+    /// sin ocupar su casilla (contrato 17). No es una herida.
+    pub derribado: bool,
+    /// Chequeos de trepada ya tirados y fallados en este encuentro. Al llegar
+    /// a cinco, esta ficha ya no trepa (contrato 17).
+    pub fallos_trepando: u8,
 }
 impl Ficha {
     /// El actor del mundo, si no es un genérico.
@@ -622,7 +628,19 @@ impl Ficha {
         Some((lugar, quieto))
     }
     pub fn puede_actuar(&self) -> bool {
-        !self.cautivo && self.golpes < 2 && !self.salio && self.transportado_por.is_none()
+        !self.cautivo
+            && !self.derribado
+            && self.golpes < 2
+            && !self.salio
+            && self.transportado_por.is_none()
+    }
+    /// Sigue en el encuentro a los fines del cierre, aunque este pulso no
+    /// pueda actuar por estar derribado (contrato 17): todavía se levanta.
+    pub fn sigue_en_pie(&self) -> bool {
+        !self.muerto()
+            && !self.salio
+            && !self.cautivo
+            && (self.puede_actuar() || self.derribado)
     }
     pub fn muerto(&self) -> bool {
         self.golpes >= 3
@@ -659,6 +677,26 @@ pub enum Suceso {
         ficha: IdFicha,
         desde: Posicion,
         hasta: Posicion,
+    },
+    /// Subió un nivel pegado a la pared (contrato 17).
+    Trepa {
+        ficha: IdFicha,
+        desde: Posicion,
+        hasta: Posicion,
+    },
+    /// Cayó al fallar una trepada (o al quedar incapacitado en la pared).
+    /// `dano` dice si la altura le aplicó un golpe común.
+    Caida {
+        ficha: IdFicha,
+        desde: Posicion,
+        hasta: Posicion,
+        dano: bool,
+    },
+    /// La caída no encontró hueco para empujar a quien estaba debajo: quedó
+    /// en el piso sin ocupar su casilla hasta levantarse (contrato 17).
+    Derribado {
+        ficha: IdFicha,
+        en: Posicion,
     },
     Golpe {
         atacante: IdFicha,
@@ -799,7 +837,9 @@ impl Suceso {
             | Self::Quiebre { .. }
             | Self::Alerta { .. }
             | Self::CambioPlan { .. }
-            | Self::Eleccion { .. } => false,
+            | Self::Eleccion { .. }
+            | Self::Caida { .. }
+            | Self::Derribado { .. } => false,
             _ => true,
         }
     }
@@ -945,6 +985,9 @@ pub struct Encuentro {
 enum Intento {
     Esperar,
     Mover(Posicion),
+    /// Un nivel pegado a la pared (contrato 17). El chequeo se resuelve en la
+    /// fase de movimiento, no al proponer.
+    Trepar(Posicion),
     Atacar(usize),
     Recoger(usize),
     /// Dejar en el suelo a quien se carga.

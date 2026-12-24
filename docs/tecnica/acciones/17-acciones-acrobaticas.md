@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Borrador técnico adaptado al refactor de combate mergeado, con las decisiones de trepar del usuario (2026-12-23); no autoriza implementación todavía |
+| Estado | Aprobado por el usuario (2026-12-24) |
 | Versión | 0.10 |
 | Fecha | 2026-12-23 |
 | Diseño general | [Acciones acrobáticas en encuentros](../../diseno/acciones-acrobaticas.md) |
@@ -248,9 +248,13 @@ las reacciones; que un arma llegue a dos casilleros no convierte eso en
 contacto para ningún otro sistema. La cesión por golpe solo puede empujar
 caminando; el ruido y las rutinas de guardia se revisan por separado y, en la
 primera integración, siguen caminando. Sí deben recibir las aristas
-explícitamente el mapa de peligro, la postura para tiempos de llegada, las
-rutas sigilosas y la medición de avance del sigilo (`pasos_a`), porque cada
-uno decide con tiempos de llegada o distancias.
+explícitamente el mapa de peligro, la amenaza y la lectura, porque deciden con tiempos de
+llegada. En esta primera entrega quedan fuera dos consumidores: el esqueleto
+de la postura (solo suelo firme y pasos caminables, para no cambiar la
+formación ni los puestos de ataque) y las rutas sigilosas (sin trepadas hasta
+resolver la visibilidad de quien está en la pared, §6.4; la medición de
+avance del sigilo sigue caminando por el mismo motivo). Quien trepa se mueve
+por las rutas de decisión; al llegar a suelo firme, la postura lo retoma.
 
 En saltar, además, una transición no es binaria «existe/no existe»: su
 dificultad depende de la distancia entre el origen y el aterrizaje, medida de
@@ -571,6 +575,10 @@ tratar al trepador como si ya estuviera en el piso superior.
   reglas genéricas, y se los agrega a la caché solo si mide lento. Si aparece
   estado de apoyo en `Ficha`, entra en `ClaveRutas`.
 - **La Carrera de una carga no trepa** en esta entrega.
+- **La postura de formación y el sigilo quedan caminables** en esta entrega:
+  el `EsqueletoEvaluador` solo incluye suelo firme y pasos caminables, y
+  `rutas_sigilosas` no usa aristas de trepada hasta resolver la visibilidad
+  (§6.4). El peligro, la amenaza y la lectura sí cuentan las trepadas.
 - **Dos grafos de rutas:** el completo, con trepadas, para la validación del
   armado; uno sin trepadas para las capturas al cerrar.
 - **El empuje único elige la casilla en el mismo orden de direcciones que la

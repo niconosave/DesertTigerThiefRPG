@@ -44,9 +44,13 @@ impl Encuentro {
                     && !self.en_carrera(antes[j].id)
                     && matches!(
                         intentos[j],
-                        Intento::Mover(_) | Intento::Salir | Intento::Huir
+                        Intento::Mover(_)
+                            | Intento::Trepar(_)
+                            | Intento::Salir
+                            | Intento::Huir
                     )
-                    && self.contacto(antes[i].posicion, antes[j].posicion)
+                    && (self.contacto(antes[i].posicion, antes[j].posicion)
+                        || self.a_alcance(antes[i].posicion, antes[j].posicion))
                     && self.ubicado(antes[i].id, antes[j].id)
             }) {
                 golpes.insert((i, j), true);

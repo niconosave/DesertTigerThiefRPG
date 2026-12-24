@@ -8,7 +8,8 @@ impl Encuentro {
         antes: &[Ficha],
         intentos: &[Intento],
         golpes: &ResultadoGolpes,
-    ) {
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<(), ErrorEncuentro> {
         let _perfil = crate::perfil::medir("fase fase_movimiento");
         let (detenidos, cedidos, reservados) = golpes;
         let mut aspirantes = vec![];
@@ -61,6 +62,13 @@ impl Encuentro {
                 }
             }
         }
+        // Las trepadas se chequean ahora: quien llega a esta fase no fue
+        // detenido ni consumió su acción en las interacciones. Sus destinos
+        // confirmados (subir, aterrizar tras caer, el empuje único) entran
+        // como aspirantes más al reparto simultáneo.
+        let (aspirantes_trepa, caidas_forzosas, trepas_logradas) =
+            self.resolver_trepadas(antes, intentos, golpes, azar, &aspirantes, reservados)?;
+        aspirantes.extend(aspirantes_trepa);
         let destinos = repartir_destinos(&aspirantes, reservados, &self.fichas);
         let permitidos = movimientos_permitidos(&destinos, &self.fichas);
         self.anotar_tapados(&aspirantes, &destinos, &permitidos);
@@ -99,6 +107,7 @@ impl Encuentro {
                 });
             }
         }
+        let permitidas: BTreeSet<usize> = permitidos.iter().copied().collect();
         for i in permitidos {
             let p = destinos[&i];
             let desde = self.fichas[i].posicion;
@@ -122,6 +131,29 @@ impl Encuentro {
                 hasta: p,
             });
         }
+        for &(i, desde, hasta) in &trepas_logradas {
+            if permitidas.contains(&i) {
+                self.sucesos.push(Suceso::Trepa {
+                    ficha: antes[i].id,
+                    desde,
+                    hasta,
+                });
+            }
+        }
+        // Una caída forzosa a la que el reparto le negó el aterrizaje (el
+        // ocupante no se fue, o la casilla quedó para otro) no deja a la
+        // ficha suspendida en la pared: queda derribada en el destino.
+        for &(i, destino) in &caidas_forzosas {
+            let f = &mut self.fichas[i];
+            if !permitidas.contains(&i) && f.posicion == antes[i].posicion && f.golpes < 2 && !f.derribado {
+                f.posicion = destino;
+                f.derribado = true;
+                let id = antes[i].id;
+                self.sucesos.push(Suceso::Derribado { ficha: id, en: destino });
+            }
+        }
+        self.levantar_derribados();
+        Ok(())
     }
 
     /// Los cargados siguen a quien los carga, y el botín a su portador.

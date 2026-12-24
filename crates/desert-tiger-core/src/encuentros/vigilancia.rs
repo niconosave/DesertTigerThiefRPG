@@ -1199,11 +1199,18 @@ impl Encuentro {
                         vista
                             .pasos(a)
                             .iter()
-                            .filter(|(b, _)| !bloqueadas.contains(b))
-                            .map(|&(b, pulsos)| {
+                            .filter(|(b, clase)| {
+                                // Sin trepadas en sigilo hasta resolver la
+                                // visibilidad de quien está en la pared
+                                // (contrato 17, §6.4): el cono de hoy es plano.
+                                !bloqueadas.contains(b)
+                                    && *clase != super::mundo::terreno::ClasePaso::Trepar
+                            })
+                            .map(|&(b, clase)| {
+                                let pulsos = clase.pulsos();
                                 // Abrir una puerta que un guardia oiría es
                                 // como quedar a su vista: viene a mirar.
-                                match super::mundo::terreno::clase_paso(vista, b) {
+                                match clase {
                                     super::mundo::terreno::ClasePaso::Puerta(p)
                                         if self.puertas_oidas.contains(&p) =>
                                     {
@@ -1212,6 +1219,10 @@ impl Encuentro {
                                     }
                                     super::mundo::terreno::ClasePaso::Puerta(_) => {
                                         (b, pulsos, u32::from(pulsos) + COSTO_PUERTA_SIGILO, false)
+                                    }
+                                    super::mundo::terreno::ClasePaso::Trepar => {
+                                        // Un pulso de tiempo, un extra de riesgo en el costo.
+                                        (b, pulsos, clase.costo_ruta(), false)
                                     }
                                     super::mundo::terreno::ClasePaso::Libre => {
                                         (b, pulsos, 1, false)

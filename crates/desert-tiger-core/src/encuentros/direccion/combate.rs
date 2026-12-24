@@ -2706,7 +2706,13 @@ pub(in crate::encuentros) mod pruebas {
         let mut intentos = vec![Intento::Esperar; antes.len()];
         intentos[indice(&e, 0)] = Intento::Mover(p(9, 8));
         e.sucesos.clear();
-        e.fase_movimiento(&antes, &intentos, &Default::default());
+        e.fase_movimiento(
+            &antes,
+            &intentos,
+            &Default::default(),
+            &mut Secuencia::nueva(&[], 19),
+        )
+        .unwrap();
         assert_eq!(e.fichas[indice(&e, 0)].posicion, p(9, 8));
         assert_eq!(e.fichas[civil].posicion, p(8, 8));
         assert!(hay(&e, |s| matches!(

@@ -507,6 +507,10 @@ Deliberadamente quedan fuera de esta extensión:
 - **La carga en carrera no gana acrobacias por accidente.** Sus caminos se
   congelan al lanzarse; permitir una trepada o un salto dentro de ese camino
   exige decidir cómo se simula el riesgo de fallo antes del choque.
+- **La postura de formación y el sigilo quedan caminables en esta entrega.**
+  Trepar lo usan las rutas de decisión y el peligro; la formación táctica y
+  las rutas sigilosas no trepan hasta resolver la visibilidad de quien está
+  en la pared, para no volver invisible al trepador ni cambiar los puestos.
 - **Las rutinas de guardia siguen caminando.** Un guardia en puesto no
   abandona su ronda trepando o nadando por iniciativa propia.
 - **La generación sigue colocando fichas solo en suelo firme.** Que una

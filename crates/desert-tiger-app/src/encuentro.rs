@@ -266,6 +266,8 @@ pub enum PosturaFicha {
     #[default]
     Firme,
     Huye,
+    /// En el piso sin ocupar su casilla hasta levantarse (contrato 17).
+    Derribado,
     /// Ve rivales que todavía no ubicó: este pulso lo pasa buscándolos.
     Busca,
 }

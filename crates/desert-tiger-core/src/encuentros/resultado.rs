@@ -156,18 +156,25 @@ impl Encuentro {
         Ok(())
     }
     fn capturas_posibles(&self) -> BTreeMap<IdFicha, IdFicha> {
+        // Sin trepadas en ningún tramo (contrato 17 §6.1.6): las capturas al
+        // cerrar usan el grafo caminable, no el de planificación completo.
+        let vista = self.perspectiva_real();
         let rutas: Vec<_> = self
             .fichas
             .iter()
             .enumerate()
             .filter(|(_, f)| !f.aliado && f.pelea())
-            .map(|(i, f)| (f.id, self.mapa_rutas(i)))
+            .map(|(i, f)| (f.id, self.rutas_sin_trepar(&vista, i)))
             .collect();
         let mut capturas = BTreeMap::new();
         for f in self
             .fichas
             .iter()
-            .filter(|f| f.aliado && !f.salio && !f.muerto() && !f.cautivo)
+            .filter(|f| {
+                // Solo el incapacitado es capturable: un derribado todavía se
+                // levanta y no se lo captura por estar en el piso.
+                f.aliado && !f.salio && !f.muerto() && !f.cautivo && f.golpes == 2
+            })
         {
             if let Some((_, captor)) = rutas
                 .iter()
@@ -187,7 +194,9 @@ impl Encuentro {
         capturas
     }
     pub(super) fn evaluar_conclusion(&mut self) -> Result<(), ErrorEncuentro> {
-        let libres = self.fichas.iter().any(|f| f.aliado && f.puede_actuar());
+        // Un derribado cuenta como todavía en pie a estos efectos: se levanta
+        // al quedar libre su casilla, así que no termina el encuentro.
+        let libres = self.fichas.iter().any(|f| f.aliado && f.sigue_en_pie());
         if libres {
             return Ok(());
         }
@@ -316,7 +325,7 @@ impl Encuentro {
         {
             return Err("conclusión sin contabilidad total de fichas".into());
         }
-        if self.fichas.iter().any(|f| f.aliado && f.puede_actuar()) {
+        if self.fichas.iter().any(|f| f.aliado && f.sigue_en_pie()) {
             return Err("aún hay participantes activos dentro".into());
         }
         if !r.certificado.coincide(self) {

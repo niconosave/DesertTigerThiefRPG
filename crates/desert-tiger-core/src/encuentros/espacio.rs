@@ -15,8 +15,9 @@ pub(crate) type MapaRutas = BTreeMap<Posicion, (u32, Posicion)>;
 pub(crate) struct ClaveRutas {
     grafo: std::sync::Arc<mundo::grafo::GrafoPasos>,
     desde: (Posicion, bool),
-    /// Fichas en pie: identidad, posición, bando y si es un civil.
-    fichas: Vec<(IdFicha, Posicion, bool, bool)>,
+    /// Fichas en pie: identidad, posición, bando, si es un civil y cuántos
+    /// fallos trepando lleva (al llegar a cinco, sus rutas pierden las trepadas).
+    fichas: Vec<(IdFicha, Posicion, bool, bool, u8)>,
     /// Las sigilosas dependen de la previsión de los guardias, que se hace
     /// una vez por pulso: valen solo en el pulso en que se buscaron.
     sigilo: Option<u64>,
@@ -32,7 +33,7 @@ impl ClaveRutas {
                 .fichas()
                 .iter()
                 .filter(|f| f.puede_actuar())
-                .map(|f| (f.id, f.posicion, f.aliado, f.presente))
+                .map(|f| (f.id, f.posicion, f.aliado, f.presente, f.fallos_trepando))
                 .collect(),
             sigilo,
         }
@@ -96,7 +97,7 @@ impl Encuentro {
             if f.salio || f.transportado_por.is_some() {
                 continue;
             }
-            if !self.suelo(f.posicion) {
+            if !terreno::apoyado(self, f.posicion) {
                 return Err(PerfilNoCabe(f.posicion));
             }
             if f.puede_actuar() {
@@ -311,6 +312,41 @@ impl Encuentro {
         terreno::transicion_vertical(self, a, b)
     }
 
+    /// Si una ficha puede estar en `p` durante el encuentro: suelo firme o
+    /// pegada a una pared. La entrada, el botín y la colocación siguen
+    /// exigiendo suelo firme en sus propias validaciones.
+    pub(super) fn apoyado(&self, p: Posicion) -> bool {
+        terreno::apoyado(self, p)
+    }
+
+    /// Si el paso de `a` a `b` es una trepada (y no caminar/escalera).
+    pub(super) fn es_trepa(&self, a: Posicion, b: Posicion) -> bool {
+        terreno::es_trepa(self, a, b)
+    }
+
+    /// Alcance del golpe, en casillas por eje (contrato 17 §6.1.3 y contrato
+    /// 18 §5): hoy 1 para todos; con equipamiento lo dará el arma con que se
+    /// pega. Es una consulta aparte del contacto.
+    pub(super) fn alcance_golpe(&self, _f: &Ficha) -> u8 {
+        1
+    }
+
+    /// Si desde `a` se llega a `b` con el cubo de golpe de una casilla.
+    pub(super) fn a_alcance(&self, a: Posicion, b: Posicion) -> bool {
+        terreno::a_alcance_golpe(self, a, b, 1)
+    }
+
+    /// La intención para dar el primer paso de una ruta: trepar si el par
+    /// origen/destino es una arista de trepada, caminar en caso contrario.
+    /// Un solo lugar clasifica el paso, para rutas de decisión y tácticas.
+    pub(super) fn intento_hacia(&self, desde: Posicion, primero: Posicion) -> Intento {
+        if self.es_trepa(desde, primero) {
+            Intento::Trepar(primero)
+        } else {
+            Intento::Mover(primero)
+        }
+    }
+
     pub(super) fn vecinos(&self, p: Posicion) -> terreno::Vecinos {
         self.grafo_real()
             .vecinos(p)
@@ -486,7 +522,7 @@ impl Encuentro {
             return;
         }
         let _perfil = crate::perfil::medir("recorrer_rutas");
-        self.recorrer_fisicas(&vista, desde, |_| Some(0), visitar);
+        self.recorrer_fisicas(&vista, desde, true, |_| Some(0), visitar);
     }
 
     /// Como `recorrer_rutas`, pero cada casilla cuesta además lo que diga
@@ -506,7 +542,7 @@ impl Encuentro {
             return;
         };
         let _perfil = crate::perfil::medir("rutas_con_peligro");
-        self.recorrer_fisicas(&vista, desde, extra, visitar);
+        self.recorrer_fisicas(&vista, desde, true, extra, visitar);
     }
 
     /// Como `ruta_hacia`, con el costo `extra` de `recorrer_rutas_con`.
@@ -546,6 +582,28 @@ impl Encuentro {
         self.recorrer_fisicas(
             vista,
             desde,
+            true,
+            |_| Some(0),
+            |p, coste, primero| {
+                mapa.insert(p, (coste, primero));
+                false
+            },
+        );
+        mapa
+    }
+
+    /// Como `rutas_fisicas`, pero sin usar ninguna trepada en ningún tramo:
+    /// la usan las capturas al cerrar (contrato 17, §6.1.6).
+    pub(super) fn rutas_sin_trepar(
+        &self,
+        vista: &Perspectiva,
+        desde: usize,
+    ) -> BTreeMap<Posicion, (u32, Posicion)> {
+        let mut mapa = BTreeMap::new();
+        self.recorrer_fisicas(
+            vista,
+            desde,
+            false,
             |_| Some(0),
             |p, coste, primero| {
                 mapa.insert(p, (coste, primero));
@@ -563,6 +621,7 @@ impl Encuentro {
         &self,
         vista: &Perspectiva,
         desde: usize,
+        con_trepadas: bool,
         extra: impl Fn(Posicion) -> Option<u32>,
         mut visitar: impl FnMut(Posicion, u32, Posicion) -> bool,
     ) {
@@ -610,7 +669,12 @@ impl Encuentro {
             {
                 return;
             }
-            for &(b, n) in vista.pasos(a).iter() {
+            for &(b, clase) in vista.pasos(a).iter() {
+                if clase == terreno::ClasePaso::Trepar
+                    && (!con_trepadas || ficha.fallos_trepando >= 5)
+                {
+                    continue;
+                }
                 if bloqueadas.contains(&b) {
                     continue;
                 }
@@ -620,7 +684,7 @@ impl Encuentro {
                 let Some(mas) = extra(b) else {
                     continue;
                 };
-                let nuevo = coste + u32::from(n) + mas + u32::from(civiles.contains(&b));
+                let nuevo = coste + clase.costo_ruta() + mas + u32::from(civiles.contains(&b));
                 if costo[ib] <= nuevo {
                     continue;
                 }

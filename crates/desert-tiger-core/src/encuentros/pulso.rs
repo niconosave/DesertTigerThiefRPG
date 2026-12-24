@@ -39,7 +39,7 @@ impl Encuentro {
         // 6. Interacciones.
         self.fase_interacciones(&antes, &intentos);
         // 7. Movimiento.
-        self.fase_movimiento(&antes, &intentos, &golpes);
+        self.fase_movimiento(&antes, &intentos, &golpes, azar)?;
         // 8. Cierre físico.
         self.cerrar_puertas_del_pulso(&antes, &intentos);
         self.direccion.previas = antes.iter().map(|f| (f.id, f.posicion)).collect();

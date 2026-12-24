@@ -1127,7 +1127,11 @@ pub(crate) fn dibujar_con(
                 } else {
                     letra_de(f)
                 };
-                let color = if (f.postura == PosturaFicha::Huye || f.dormido) && f.golpes < 2 {
+                let color = if (f.postura == PosturaFicha::Huye
+                    || f.postura == PosturaFicha::Derribado
+                    || f.dormido)
+                    && f.golpes < 2
+                {
                     Color::Gray
                 } else if f.golpes > 0 {
                     Color::LightRed
@@ -1157,6 +1161,13 @@ pub(crate) fn dibujar_con(
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol(if acierto { "*" } else { "-" })
                         .set_fg(color);
+                    propietarios.insert((sx, fila as u16), (false, Some(f.id)));
+                } else if torso && f.postura == PosturaFicha::Derribado && f.golpes < 2 {
+                    // Derribado en el piso (contrato 17).
+                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    frame.buffer_mut()[(sx, fila as u16)]
+                        .set_symbol("v")
+                        .set_fg(Color::Gray);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && f.postura == PosturaFicha::Busca && f.golpes < 2 {
                     // Busca a los rivales que todavía no ubicó.

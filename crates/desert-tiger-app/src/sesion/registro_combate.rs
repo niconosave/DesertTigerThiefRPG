@@ -457,6 +457,43 @@ pub(super) fn pulso(
                 e(*rival)
             )),
             Suceso::Huyo { ficha } => Some(format!("{} huye del tablero", e(*ficha))),
+            Suceso::Trepa {
+                ficha,
+                desde,
+                hasta,
+            } => Some(format!(
+                "{} trepa ({},{},{}) → ({},{},{})",
+                e(*ficha),
+                desde.x,
+                desde.y,
+                desde.z,
+                hasta.x,
+                hasta.y,
+                hasta.z
+            )),
+            Suceso::Caida {
+                ficha,
+                desde,
+                hasta,
+                dano,
+            } => Some(format!(
+                "{} se cae ({},{},{}) → ({},{},{}){}",
+                e(*ficha),
+                desde.x,
+                desde.y,
+                desde.z,
+                hasta.x,
+                hasta.y,
+                hasta.z,
+                if *dano { " y se hiere" } else { "" }
+            )),
+            Suceso::Derribado { ficha, en } => Some(format!(
+                "{} queda derribado en ({},{},{})",
+                e(*ficha),
+                en.x,
+                en.y,
+                en.z
+            )),
             Suceso::Recogido { ficha, por } => Some(format!("{} recoge a {}", e(*por), e(*ficha))),
             Suceso::Soltado { ficha, por } => {
                 Some(format!("{} deja en el suelo a {}", e(*por), e(*ficha)))

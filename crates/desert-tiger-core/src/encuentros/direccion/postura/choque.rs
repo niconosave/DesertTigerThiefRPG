@@ -556,8 +556,8 @@ impl Busqueda<'_> {
                     pares.push((self.tiempos[a], j, a));
                     continue;
                 }
-                for &(b, n) in &base.pasos[a] {
-                    let t = self.tiempos[a].saturating_add(n + self.ev.civil(b));
+                for &(b, clase) in &base.pasos[a] {
+                    let t = self.tiempos[a].saturating_add(clase.pulsos() + self.ev.civil(b));
                     if t > PASOS_DE_RESPUESTA || self.tiempos[b] <= t || ocupadas.contains(&b) {
                         continue;
                     }

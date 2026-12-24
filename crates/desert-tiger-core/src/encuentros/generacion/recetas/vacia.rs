@@ -19,6 +19,9 @@ pub(crate) enum Obstaculo {
     /// La mitad de los rivales, más alta; se sube solo por la escalera del
     /// medio.
     Escalera,
+    /// Una pared continua de tres niveles de lado a lado, sin escalera: solo
+    /// se cruza trepando (contrato 17).
+    Pared,
 }
 
 /// El tamaño del espacio vacío y lo que lo corta.
@@ -40,7 +43,7 @@ impl Vacia {
     pub(crate) fn umbral(self) -> u16 {
         match self.obstaculo {
             Obstaculo::Pasos => self.ancho * 3 / 10,
-            Obstaculo::Ninguno | Obstaculo::Escalera => self.ancho / 2,
+            Obstaculo::Ninguno | Obstaculo::Escalera | Obstaculo::Pared => self.ancho / 2,
         }
     }
 
@@ -102,6 +105,28 @@ impl Vacia {
                 );
                 (oeste, este)
             }
+            Obstaculo::Pared => {
+                // Muro continuo de tres niveles de lado a lado. No hay conexión:
+                // la única forma de cruzar es trepar pegado a la pared y bajar
+                // del otro lado desde su parte superior.
+                for y in 0..alto {
+                    for z in 1..=3 {
+                        p.poner(
+                            Posicion {
+                                x: umbral,
+                                y,
+                                z,
+                            },
+                            Celda::Muro,
+                        );
+                    }
+                }
+                // Un solo espacio: la visibilidad del otro lado de la pared al
+                // trepar queda para el contrato 17 §6.4; acá el objetivo es la
+                // geometría y la ruta.
+                let oeste = p.espacio("entrada", Zona::nueva(0, 0, x1, y1));
+                (oeste, oeste)
+            }
             Obstaculo::Escalera => {
                 p.rellenar_sobre(Zona::nueva(umbral, 0, x1, y1), Celda::Suelo, LOSA_ALTA);
                 let oeste = p.espacio("entrada", Zona::nueva(0, 0, umbral - 1, y1));
@@ -137,5 +162,38 @@ impl Vacia {
         p.espacio_entrada = oeste;
         p.espacio_blanco = este;
         Ok(p)
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn la_pared_es_continua_y_sin_conexion_caminable() {
+        let v = Vacia {
+            ancho: 20,
+            alto: 10,
+            obstaculo: Obstaculo::Pared,
+        };
+        let p = v.construir().unwrap();
+        let x = v.umbral();
+        for y in 0..v.alto {
+            for z in 1..=3 {
+                assert_eq!(
+                    p.celda(Posicion { x, y, z }),
+                    Some(Celda::Muro),
+                    "pared en ({x},{y},{z})"
+                );
+            }
+            assert_eq!(p.celda(Posicion { x, y, z: 4 }), Some(Celda::Aire));
+        }
+        // Ninguna conexión cruza de un espacio al otro: solo la salida.
+        assert!(
+            p.contexto
+                .conexiones
+                .iter()
+                .all(|c| c.salida || c.desde == c.hasta)
+        );
     }
 }

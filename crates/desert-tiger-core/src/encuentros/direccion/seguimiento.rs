@@ -349,7 +349,9 @@ impl Encuentro {
                     .sucesos
                     .iter()
                     .filter(|s| match s {
-                        Suceso::Paso { ficha, .. } | Suceso::InteraccionPuerta { ficha, .. } => {
+                        Suceso::Paso { ficha, .. }
+                        | Suceso::Trepa { ficha, .. }
+                        | Suceso::InteraccionPuerta { ficha, .. } => {
                             participantes.contains(ficha)
                         }
                         Suceso::Golpe { atacante, .. } => participantes.contains(atacante),
@@ -379,7 +381,9 @@ impl Encuentro {
                         | Suceso::Quiebre { .. }
                         | Suceso::Alerta { .. }
                         | Suceso::CambioPlan { .. }
-                        | Suceso::Eleccion { .. } => false,
+                        | Suceso::Eleccion { .. }
+                        | Suceso::Caida { .. }
+                        | Suceso::Derribado { .. } => false,
                     })
                     .cloned()
                     .collect();

@@ -87,6 +87,213 @@ pub(crate) fn suelo(t: &impl Terreno, p: Posicion) -> bool {
         && t.celda(Posicion { z: p.z + 1, ..p }) == Some(Celda::Aire)
 }
 
+/// Celda vecina sólida que sirve de pared para trepar: muro o sólido.
+fn es_pared_celda(c: Option<Celda>) -> bool {
+    matches!(c, Some(Celda::Muro | Celda::Solido(_)))
+}
+
+fn continuo_bajo_pared(c: Option<Celda>) -> bool {
+    matches!(c, Some(Celda::Muro | Celda::Solido(_) | Celda::Suelo))
+}
+
+/// La columna de pared que sostiene `p` a su altura, si hay una vecina.
+fn pared_que_sostiene(t: &impl Terreno, p: Posicion) -> Option<Posicion> {
+    if p.z == 0 || t.celda(p) != Some(Celda::Aire) {
+        return None;
+    }
+    for dy in -1i32..=1 {
+        for dx in -1i32..=1 {
+            if dx == 0 && dy == 0 {
+                continue;
+            }
+            let q = Posicion {
+                x: (i32::from(p.x) + dx) as u16,
+                y: (i32::from(p.y) + dy) as u16,
+                z: p.z,
+            };
+            if es_pared_celda(t.celda(q))
+                && continuo_bajo_pared(t.celda(Posicion { z: p.z - 1, ..q }))
+            {
+                return Some(q);
+            }
+        }
+    }
+    None
+}
+
+/// Pegado a una pared trepable, con el perfil libre para el cuerpo.
+pub(crate) fn en_pared(t: &impl Terreno, p: Posicion) -> bool {
+    p.z > 0
+        && t.celda(Posicion { z: p.z + 1, ..p }) == Some(Celda::Aire)
+        && pared_que_sostiene(t, p).is_some()
+        && obstaculo_en_perfil(t, p).is_none()
+        && t.puerta_cerrada_en(p).is_none()
+        && t.puerta_cerrada_en(Posicion { z: p.z + 1, ..p }).is_none()
+}
+
+/// Donde una ficha puede estar durante una travesía: suelo firme o pared.
+pub(crate) fn apoyado(t: &impl Terreno, p: Posicion) -> bool {
+    suelo(t, p) || en_pared(t, p)
+}
+
+/// Como `transitable`, pero sobre posiciones apoyadas (suelo o pared).
+pub(crate) fn apoyado_transitable(t: &impl Terreno, p: Posicion) -> bool {
+    t.celda(p).is_some()
+        && apoyado(t, p)
+        && obstaculo_en_perfil(t, p).is_none()
+        && t.puerta_cerrada_en(p).is_none()
+        && t.puerta_cerrada_en(Posicion { z: p.z + 1, ..p }).is_none()
+}
+
+fn celda_libre_perfil(t: &impl Terreno, p: Posicion) -> bool {
+    matches!(t.celda(p), Some(Celda::Aire | Celda::Agua(_)))
+        && obstaculo_en_perfil(t, p).is_none()
+        && t.puerta_cerrada_en(p).is_none()
+        && t.puerta_cerrada_en(Posicion { z: p.z + 1, ..p }).is_none()
+}
+
+/// Esquinas que una diagonal no puede cortar: toda casilla intermedia al
+/// cambiar uno o dos ejes XY debe estar libre en el perfil de origen y destino.
+fn esquinas_libres(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    let dx = i32::from(b.x) - i32::from(a.x);
+    let dy = i32::from(b.y) - i32::from(a.y);
+    if dx != 0 && dy != 0 {
+        for z in [a.z, b.z] {
+            let p1 = Posicion {
+                x: (i32::from(a.x) + dx) as u16,
+                y: a.y,
+                z,
+            };
+            let p2 = Posicion {
+                x: a.x,
+                y: (i32::from(a.y) + dy) as u16,
+                z,
+            };
+            if !celda_libre_perfil(t, p1) || !celda_libre_perfil(t, p2) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn columna_pared_bajo(t: &impl Terreno, b: Posicion) -> Option<(u16, u16)> {
+    if let Some(q) = pared_que_sostiene(t, b) {
+        return Some((q.x, q.y));
+    }
+    if suelo(t, b)
+        && es_pared_celda(t.celda(Posicion { z: b.z - 1, ..b }))
+        && b.z > 0
+    {
+        return Some((b.x, b.y));
+    }
+    None
+}
+
+/// Un nivel hacia arriba pegado a la pared, o el paso final a su parte
+/// superior. La diagonal cuenta como un paso, igual que la recta.
+pub(crate) fn transicion_trepa(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    if b.z != a.z + 1 || distancia(a, b) > 1 {
+        return false;
+    }
+    if !apoyado_transitable(t, a) || !apoyado_transitable(t, b) {
+        return false;
+    }
+    let Some((wx, wy)) = columna_pared_bajo(t, b) else {
+        return false;
+    };
+    // La misma columna de pared tiene que existir a la altura de origen
+    // (o ser el suelo en la base), para no trepar de una pared a otra suelta.
+    if !continuo_bajo_pared(t.celda(Posicion { x: wx, y: wy, z: a.z })) {
+        return false;
+    }
+    esquinas_libres(t, a, b)
+}
+
+/// Vecinas a las que se trepa un nivel desde `p`, y desde las que se baja
+/// un nivel pegado a la misma pared (el reverso de una trepada).
+pub(crate) fn trepadas(t: &impl Terreno, p: Posicion) -> Vecinos {
+    let mut r = Vecinos::nuevo();
+    for dy in -1i32..=1 {
+        for dx in -1i32..=1 {
+            let arriba = Posicion {
+                x: (i32::from(p.x) + dx) as u16,
+                y: (i32::from(p.y) + dy) as u16,
+                z: p.z + 1,
+            };
+            if transicion_trepa(t, p, arriba) {
+                r.agregar(arriba);
+            }
+            if p.z > 0 {
+                let abajo = Posicion { z: p.z - 1, ..arriba };
+                if transicion_trepa(t, abajo, p) {
+                    r.agregar(abajo);
+                }
+            }
+        }
+    }
+    r
+}
+
+/// Clase de la arista de `a` a `b`: caminar si ya es vecina caminable (incluye
+/// escaleras por conexión); trepar si es una transición de trepa.
+pub(crate) fn clase_entre(t: &impl Terreno, a: Posicion, b: Posicion) -> ClasePaso {
+    if vecinos(t, a).iter().any(|q| *q == b) {
+        clase_paso(t, b)
+    } else {
+        ClasePaso::Trepar
+    }
+}
+
+/// Si el par `a`→`b` es una arista de trepada en cualquier sentido (subir o
+/// bajar pegado a la pared), sin contar las vecinas caminables. La usan el
+/// reparto para convertir el primer paso y el resolver para clasificarla.
+pub(crate) fn es_trepa(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    !vecinos(t, a).iter().any(|q| *q == b)
+        && (transicion_trepa(t, a, b)
+            || (b.z.checked_add(1) == Some(a.z) && transicion_trepa(t, b, a)))
+}
+
+/// El cubo de golpe: Chebyshev en los tres ejes hasta el alcance, sin cortar
+/// esquinas. No es el contacto que usan recoger/abrir/apoyar/percibir.
+pub(crate) fn a_alcance_golpe(t: &impl Terreno, a: Posicion, b: Posicion, alcance: u8) -> bool {
+    let dx = a.x.abs_diff(b.x);
+    let dy = a.y.abs_diff(b.y);
+    let dz = a.z.abs_diff(b.z);
+    if dx > alcance as u16 || dy > alcance as u16 || dz > alcance as u16 {
+        return false;
+    }
+    // Sin cortar esquinas: toda casilla intermedia de cada eje que la recta
+    // cruza tiene que estar libre en el perfil (aire/agua, sin obstáculo ni
+    // puerta cerrada). Para alcance 1 son las esquinas de la diagonal.
+    let pasos_x = i32::from(dx);
+    let pasos_y = i32::from(dy);
+    let pasos_z = i32::from(dz);
+    let sx = (i32::from(b.x) - i32::from(a.x)).signum();
+    let sy = (i32::from(b.y) - i32::from(a.y)).signum();
+    let sz = (i32::from(b.z) - i32::from(a.z)).signum();
+    for ix in 0..=pasos_x {
+        for iy in 0..=pasos_y {
+            for iz in 0..=pasos_z {
+                if (ix == 0 && iy == 0 && iz == 0)
+                    || (ix == pasos_x && iy == pasos_y && iz == pasos_z)
+                {
+                    continue;
+                }
+                let p = Posicion {
+                    x: (i32::from(a.x) + sx * ix) as u16,
+                    y: (i32::from(a.y) + sy * iy) as u16,
+                    z: (i32::from(a.z) + sz * iz) as u16,
+                };
+                if !celda_libre_perfil(t, p) {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
 pub(crate) fn obstaculo_en_perfil(t: &impl Terreno, p: Posicion) -> Option<IdElementoLocal> {
     t.obstaculo_en(p).or_else(|| {
         t.obstaculo_en(Posicion {
@@ -190,14 +397,27 @@ pub(crate) fn contactos(t: &impl Terreno, p: Posicion) -> Vecinos {
 pub(crate) enum ClasePaso {
     Libre,
     Puerta(IdElementoLocal),
+    /// Un nivel pegado a una pared (contrato 17). Cuesta un pulso de tiempo,
+    /// igual que caminar; el riesgo de fallar lo suma la búsqueda de rutas.
+    Trepar,
 }
 
 impl ClasePaso {
     /// Pulsos que cuesta el paso: abrir la puerta es un pulso y pasar, otro.
     pub(crate) fn pulsos(self) -> u8 {
         match self {
-            ClasePaso::Libre => 1,
+            ClasePaso::Libre | ClasePaso::Trepar => 1,
             ClasePaso::Puerta(_) => 2,
+        }
+    }
+
+    /// Costo de preferencia en una búsqueda de rutas: la trepada arriesga una
+    /// caída, así que cuesta un pulso más que caminar esa misma casilla. No es
+    /// tiempo: las llegadas siguen contando `pulsos`.
+    pub(crate) fn costo_ruta(self) -> u32 {
+        match self {
+            ClasePaso::Trepar => 2,
+            otra => u32::from(otra.pulsos()),
         }
     }
 }
@@ -207,11 +427,17 @@ pub(crate) fn clase_paso(t: &impl Terreno, q: Posicion) -> ClasePaso {
         .map_or(ClasePaso::Libre, ClasePaso::Puerta)
 }
 
-/// Las vecinas con los pulsos que cuesta llegar a cada una.
+/// Las vecinas con la clase del paso: caminar/abrir (de `vecinos`) y trepar
+/// un nivel pegado a la pared, sin repetir destinos.
 pub(crate) fn pasos(t: &impl Terreno, p: Posicion) -> Pasos {
     let mut r = Pasos::nuevo();
     for q in vecinos(t, p) {
-        r.agregar(q, clase_paso(t, q).pulsos());
+        r.agregar(q, clase_paso(t, q));
+    }
+    for q in trepadas(t, p) {
+        if !r.iter().any(|(d, _)| *d == q) {
+            r.agregar(q, ClasePaso::Trepar);
+        }
     }
     r
 }
@@ -222,29 +448,33 @@ pub(crate) fn transitable_abriendo(t: &impl Terreno, p: Posicion) -> bool {
     t.celda(p).is_some() && suelo(t, p) && obstaculo_en_perfil(t, p).is_none()
 }
 
-/// Hasta 16 vecinas con los pulsos del paso, sin reservar memoria.
+/// Hasta 32 vecinas con la clase del paso, sin reservar memoria: caminables
+/// más las trepadas de un nivel.
 #[derive(Clone, Copy)]
 pub(crate) struct Pasos {
     largo: u8,
-    datos: [(Posicion, u8); 16],
+    datos: [(Posicion, ClasePaso); 32],
 }
 
 impl Pasos {
     pub(crate) fn nuevo() -> Self {
         Self {
             largo: 0,
-            datos: [(Vecinos::VACIO, 0); 16],
+            datos: [(Vecinos::VACIO, ClasePaso::Libre); 32],
         }
     }
-    pub(crate) fn agregar(&mut self, p: Posicion, pulsos: u8) {
-        self.datos[usize::from(self.largo)] = (p, pulsos);
+    pub(crate) fn agregar(&mut self, p: Posicion, clase: ClasePaso) {
+        if usize::from(self.largo) >= self.datos.len() {
+            return;
+        }
+        self.datos[usize::from(self.largo)] = (p, clase);
         self.largo += 1;
     }
 }
 
 impl std::ops::Deref for Pasos {
-    type Target = [(Posicion, u8)];
-    fn deref(&self) -> &[(Posicion, u8)] {
+    type Target = [(Posicion, ClasePaso)];
+    fn deref(&self) -> &[(Posicion, ClasePaso)] {
         &self.datos[..usize::from(self.largo)]
     }
 }

@@ -508,14 +508,19 @@ impl Encuentro {
                     .iter()
                     .copied()
                     .filter(|i| {
-                        matches!(reparto.intentos.get(i), Some(Intento::Mover(q)) if r.quietos.contains(q))
+                        matches!(
+                        reparto.intentos.get(i),
+                        Some(Intento::Mover(q)) | Some(Intento::Trepar(q)) if r.quietos.contains(q)
+                    )
                     })
                     .collect();
                 if chocan.is_empty() {
                     break;
                 }
                 for i in chocan {
-                    if let Some(Intento::Mover(q)) = reparto.intentos.get(&i).copied() {
+                    if let Some(Intento::Mover(q) | Intento::Trepar(q)) =
+                        reparto.intentos.get(&i).copied()
+                    {
                         r.reservadas.remove(&q);
                         r.pasos.remove(&self.fichas[i].posicion);
                     }
@@ -599,7 +604,7 @@ impl Encuentro {
                     .min()
                 {
                     Some(((e, _), q)) if e == 0 || e < aqui => {
-                        (Intento::Mover(q), EstadoEncargo::Asignado)
+                        (self.intento_hacia(f.posicion, q), EstadoEncargo::Asignado)
                     }
                     _ => (respaldo, EstadoEncargo::EnEspera),
                 }
@@ -607,7 +612,7 @@ impl Encuentro {
             Encargo::Paso(m) => {
                 let intento = self
                     .atacar_en_contacto(i)
-                    .or_else(|| m.siguiente().map(Intento::Mover))
+                    .or_else(|| m.siguiente().map(|q| self.intento_hacia(f.posicion, q)))
                     .unwrap_or(Intento::Esperar);
                 reparto.movimientos.insert(f.id, m);
                 (intento, EstadoEncargo::Asignado)
@@ -671,7 +676,7 @@ impl Encuentro {
     ) {
         let f = &self.fichas[i];
         let destino = match intento {
-            Intento::Mover(q) => {
+            Intento::Mover(q) | Intento::Trepar(q) => {
                 r.pasos.insert(f.posicion, q);
                 r.reservadas.insert(q);
                 q
@@ -754,7 +759,7 @@ impl Encuentro {
                     .any(|o| o.id != f.id && o.puede_actuar() && !o.presente && o.posicion == q)
         };
         let intento = match m.siguiente() {
-            Some(q) if !ocupada(q) => Intento::Mover(q),
+            Some(q) if !ocupada(q) => self.intento_hacia(f.posicion, q),
             Some(_) => return (Some(m), Intento::Esperar, EstadoEncargo::EnEspera),
             None => Intento::Esperar,
         };
@@ -891,7 +896,7 @@ impl Encuentro {
                 let intento = if q == f.posicion {
                     Intento::Esperar
                 } else {
-                    Intento::Mover(q)
+                    self.intento_hacia(f.posicion, q)
                 };
                 (intento, EstadoEncargo::Asignado)
             }
@@ -1193,7 +1198,7 @@ impl Encuentro {
             // Tapado: hacia el borde libre más cercano.
             return Encargo::Accion(
                 self.ruta_hacia(i, |p| self.borde(p) && libre(p))
-                    .map(|(_, _, primero)| Intento::Mover(primero))
+                    .map(|(_, _, primero)| self.intento_hacia(f.posicion, primero))
                     .unwrap_or(en_contacto),
             );
         }
