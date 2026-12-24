@@ -1,5 +1,4 @@
-//! Desplazamiento acrobático: trepar un nivel por pulso y saltar sobre
-//! huecos (contrato 17).
+//! Desplazamiento acrobático: trepar, saltar sobre huecos y nadar (contrato 17).
 //!
 //! Se resuelve al comienzo de la fase de movimiento, después de los golpes y
 //! de las interacciones: quien fue detenido, cedido o incapacitado por la
@@ -125,7 +124,8 @@ impl Encuentro {
 
     /// Resuelve las trepadas y saltos propuestos este pulso.
     ///
-    /// Devuelve `(aspirantes, caidas_forzosas, trepas_logradas, saltos_logrados)`:
+    /// Devuelve `(aspirantes, caidas_forzosas, trepas_logradas, saltos_logrados,
+    /// nados_logrados)`:
     /// los aspirantes entran al reparto de `fase_movimiento`; las caídas
     /// forzosas son los aterrizajes tras un fallo (si el reparto los niega, el
     /// que cae queda derribado ahí); las logradas se anuncian solo si el
@@ -145,6 +145,7 @@ impl Encuentro {
             Vec<(usize, Posicion)>,
             Vec<(usize, Posicion, Posicion)>,
             Vec<(usize, Posicion, Posicion)>,
+            Vec<(usize, Posicion, Posicion)>,
         ),
         ErrorEncuentro,
     > {
@@ -160,6 +161,7 @@ impl Encuentro {
         let mut caidas: Vec<(usize, Posicion)> = vec![];
         let mut trepas: Vec<(usize, Posicion, Posicion)> = vec![];
         let mut saltos: Vec<(usize, Posicion, Posicion)> = vec![];
+        let mut nados: Vec<(usize, Posicion, Posicion)> = vec![];
         for &i in &self.prioridad.clone() {
             let desde = self.fichas[i].posicion;
             // Incapacitado (o muerto) en la pared: cae sin tirar.
@@ -319,10 +321,22 @@ impl Encuentro {
                         &mut caidas,
                     );
                 }
+                Intento::Nadar(destino) => {
+                    if detenidos.contains(&i)
+                        || cedidos.contains(&i)
+                        || !self.fichas[i].puede_actuar()
+                        || self.botin.as_ref().is_some_and(|b| b.portador == Some(self.fichas[i].id))
+                        || !terreno::es_nado(self, desde, destino)
+                    {
+                        continue;
+                    }
+                    aspirantes.push((i, destino));
+                    nados.push((i, desde, destino));
+                }
                 _ => {}
             }
         }
-        Ok((aspirantes, caidas, trepas, saltos))
+        Ok((aspirantes, caidas, trepas, saltos, nados))
     }
 
     /// Levanta a los derribados cuya casilla ya no ocupa ninguna ficha capaz.

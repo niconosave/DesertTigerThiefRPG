@@ -10,6 +10,7 @@ const CAMINABLE: u8 = 1;
 const CONTACTO: u8 = 2;
 const TREPAR: u8 = 4;
 const SALTAR: u8 = 8;
+const NADAR: u8 = 16;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct GrafoPasos {
@@ -53,7 +54,7 @@ impl GrafoPasos {
                     let p = Posicion { x, y, z };
                     let i = inicio.len();
                     inicio.push(pasos.len() as u32);
-                    if !terreno::suelo(t, p) {
+                    if !terreno::apoyado(t, p) {
                         continue;
                     }
                     con_pasos[i / 64] |= 1 << (i % 64);
@@ -82,6 +83,11 @@ impl GrafoPasos {
                     for q in terreno::saltos(t, p) {
                         if !pasos[desde..].iter().any(|(d, _, _)| *d == q) {
                             pasos.push((q, ClasePaso::Saltar(distancia(p, q) as u8), SALTAR));
+                        }
+                    }
+                    for q in terreno::nadadas(t, p) {
+                        if !pasos[desde..].iter().any(|(d, _, _)| *d == q) {
+                            pasos.push((q, ClasePaso::Nadar, NADAR));
                         }
                     }
                 }
@@ -150,7 +156,7 @@ impl GrafoPasos {
     fn filtrar(&self, p: Posicion, marca: u8) -> Option<Vecinos> {
         let mut r = Vecinos::nuevo();
         for &(q, _, m) in self.pasos_de(p)? {
-            if m & (TREPAR | SALTAR) == 0 && m & marca == marca {
+            if m & (TREPAR | SALTAR | NADAR) == 0 && m & marca == marca {
                 r.agregar(q);
             }
         }

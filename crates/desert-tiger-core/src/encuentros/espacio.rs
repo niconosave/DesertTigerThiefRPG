@@ -354,8 +354,26 @@ impl Encuentro {
             Intento::Trepar(primero)
         } else if terreno::es_salto(self, desde, primero) {
             Intento::Saltar(primero)
+        } else if terreno::es_nado(self, desde, primero) {
+            Intento::Nadar(primero)
         } else {
             Intento::Mover(primero)
+        }
+    }
+
+    /// Primer paso de una ficha concreta. El botín no flota: quien lo lleva
+    /// debe buscar una ruta que no incluya agua profunda.
+    pub(super) fn intento_hacia_ficha(&self, i: usize, primero: Posicion) -> Intento {
+        let intento = self.intento_hacia(self.fichas[i].posicion, primero);
+        if matches!(intento, Intento::Nadar(_))
+            && self
+                .botin
+                .as_ref()
+                .is_some_and(|b| b.portador == Some(self.fichas[i].id))
+        {
+            Intento::Esperar
+        } else {
+            intento
         }
     }
 

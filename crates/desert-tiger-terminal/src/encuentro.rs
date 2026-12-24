@@ -514,6 +514,7 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         ClaseEfecto::Choque { .. } => 300,
         ClaseEfecto::Herida { .. } => 500,
         ClaseEfecto::Salto { .. } => 400,
+        ClaseEfecto::Nado { .. } => 300,
         ClaseEfecto::Empuje { .. } | ClaseEfecto::Levanta { .. } => 200,
         // Soltar a quien vinieron a buscar merece mirarlo un poco más.
         ClaseEfecto::Libera { .. } => 600,
@@ -1507,6 +1508,16 @@ pub(crate) fn dibujar_con(
             // La ficha animada ya se dibujó en su posición interpolada antes
             // de los efectos, para que no aparezca de golpe en el destino.
             ClaseEfecto::Salto { .. } => {}
+            ClaseEfecto::Nado { desde, hasta, .. } => {
+                let punto = if fotograma == 0 { desde } else { hasta };
+                if let Some((sx, sy)) = en_pantalla(punto.0, punto.1, punto.2)
+                    && !matches!(propietarios.get(&(sx, sy)), Some((_, Some(_))))
+                    && let Some(c) = frame.buffer_mut().cell_mut((sx, sy))
+                {
+                    c.set_symbol(if r.ascii { "~" } else { "≈" })
+                        .set_style(Style::default().fg(Color::LightCyan).add_modifier(Modifier::BOLD));
+                }
+            }
             ClaseEfecto::Empuje { desde, hasta, .. } => {
                 if let Some((sx, sy)) = en_pantalla(desde.0, desde.1, desde.2) {
                     let paso = (

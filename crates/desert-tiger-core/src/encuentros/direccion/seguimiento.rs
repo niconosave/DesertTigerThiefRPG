@@ -352,6 +352,7 @@ impl Encuentro {
                         Suceso::Paso { ficha, .. }
                         | Suceso::Trepa { ficha, .. }
                         | Suceso::Salto { ficha, .. }
+                        | Suceso::Nado { ficha, .. }
                         | Suceso::InteraccionPuerta { ficha, .. } => {
                             participantes.contains(ficha)
                         }

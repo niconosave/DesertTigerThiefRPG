@@ -1228,6 +1228,9 @@ impl Encuentro {
                                         // Un pulso de tiempo, un extra de riesgo en el costo.
                                         (b, pulsos, clase.costo_ruta(), false)
                                     }
+                                    super::mundo::terreno::ClasePaso::Nadar => {
+                                        (b, pulsos, clase.costo_ruta(), false)
+                                    }
                                     super::mundo::terreno::ClasePaso::Libre => {
                                         (b, pulsos, 1, false)
                                     }

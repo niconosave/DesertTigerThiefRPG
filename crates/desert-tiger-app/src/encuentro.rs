@@ -169,6 +169,12 @@ pub enum ClaseEfecto {
         desde: (u16, u16, u16),
         hasta: (u16, u16, u16),
     },
+    /// `nadador` entra, cruza o sale del agua: de `desde` a `hasta`.
+    Nado {
+        nadador: usize,
+        desde: (u16, u16, u16),
+        hasta: (u16, u16, u16),
+    },
     /// `empujado` cede terreno ante `por`: de `desde` a `hasta`.
     Empuje {
         empujado: usize,
@@ -227,6 +233,7 @@ impl EfectoVisible {
                 herido, atacante, ..
             } => (herido, atacante),
             ClaseEfecto::Salto { saltador, .. } => (saltador, Some(saltador)),
+            ClaseEfecto::Nado { nadador, .. } => (nadador, Some(nadador)),
             ClaseEfecto::Empuje { empujado, por, .. } => (empujado, Some(por)),
             ClaseEfecto::Levanta { caido, por, .. } => (caido, Some(por)),
             ClaseEfecto::Libera { liberado, por, .. } => (liberado, Some(por)),

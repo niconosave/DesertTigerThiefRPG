@@ -120,6 +120,7 @@ pub enum ClaseAccion {
     Moverse,
     Trepar,
     Saltar,
+    Nadar,
     Atacar,
     ActuarSobreObjetivo,
     Recoger,
@@ -133,6 +134,7 @@ impl ClaseAccion {
             Intento::Mover(_) => Self::Moverse,
             Intento::Trepar(_) => Self::Trepar,
             Intento::Saltar(_) => Self::Saltar,
+            Intento::Nadar(_) => Self::Nadar,
             Intento::Atacar(_) => Self::Atacar,
             Intento::Liberar | Intento::TomarObjeto => Self::ActuarSobreObjetivo,
             Intento::Recoger(_) | Intento::Soltar => Self::Recoger,
@@ -476,7 +478,7 @@ impl Encuentro {
     fn destino_propuesto(&self, i: usize, papel: Papel, intento: &Intento) -> Option<Posicion> {
         let f = &self.fichas[i];
         match intento {
-            Intento::Mover(p) | Intento::Trepar(p) | Intento::Saltar(p) => match papel {
+            Intento::Mover(p) | Intento::Trepar(p) | Intento::Saltar(p) | Intento::Nadar(p) => match papel {
                 Papel::Evacuado => Some(self.entrada),
                 Papel::Portador(id) => self.ficha(id).map(|h| h.posicion),
                 Papel::Linea(p) => Some(p),

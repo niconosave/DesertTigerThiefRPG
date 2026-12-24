@@ -411,7 +411,9 @@ apoyada distinta del suelo firme.
 **Nadar no necesita chequeo: todo el mundo puede nadar.** Por ahora no hay
 características que distingan a un buen nadador de uno malo, del mismo modo
 que todavía no hay modificadores para saltar. Esto no elimina las demás
-condiciones generales —estar cautivo, incapacitado o cargando a otro—; solo
+condiciones generales —estar cautivo o incapacitado—. Una ficha viva sí puede
+transportar a otra ficha viva mientras nada, como rescate; el tesoro no se puede
+transportar por agua porque no flota. Solo
 significa que el acto de nadar en sí no se tira.
 
 ### 7.2. Entrar, nadar y salir
@@ -430,7 +432,8 @@ El recorrido completo tiene tres momentos que el diseño debe cubrir:
 
 - Qué profundidades exigen nadar y cuáles se vadean.
 - Si la corriente de un río afecta el desplazamiento o lo impide.
-- Si se puede pelear, recoger, cargar o agarrar nadando.
+- Si se puede pelear, recoger o agarrar nadando. Transportar una ficha viva sí
+  está permitido; transportar el tesoro no.
 - Cansancio, ahogamiento o límite de tiempo en el agua. Si existen, no pueden
   introducir un chequeo de nado que contradiga la regla anterior sin una
   decisión de diseño nueva.

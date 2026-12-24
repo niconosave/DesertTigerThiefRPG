@@ -131,9 +131,20 @@ pub(crate) fn en_pared(t: &impl Terreno, p: Posicion) -> bool {
         && t.puerta_cerrada_en(Posicion { z: p.z + 1, ..p }).is_none()
 }
 
+/// Superficie de agua: la última celda de agua de la columna, con aire encima
+/// y el perfil libre para el cuerpo. No es suelo firme ni agua vadeable.
+pub(crate) fn en_superficie(t: &impl Terreno, p: Posicion) -> bool {
+    p.z > 0
+        && matches!(t.celda(p), Some(Celda::Agua(_)))
+        && t.celda(Posicion { z: p.z + 1, ..p }) == Some(Celda::Aire)
+        && obstaculo_en_perfil(t, p).is_none()
+        && t.puerta_cerrada_en(p).is_none()
+        && t.puerta_cerrada_en(Posicion { z: p.z + 1, ..p }).is_none()
+}
+
 /// Donde una ficha puede estar durante una travesía: suelo firme o pared.
 pub(crate) fn apoyado(t: &impl Terreno, p: Posicion) -> bool {
-    suelo(t, p) || en_pared(t, p)
+    suelo(t, p) || en_pared(t, p) || en_superficie(t, p)
 }
 
 /// Como `transitable`, pero sobre posiciones apoyadas (suelo o pared).
@@ -143,6 +154,52 @@ pub(crate) fn apoyado_transitable(t: &impl Terreno, p: Posicion) -> bool {
         && obstaculo_en_perfil(t, p).is_none()
         && t.puerta_cerrada_en(p).is_none()
         && t.puerta_cerrada_en(Posicion { z: p.z + 1, ..p }).is_none()
+}
+
+/// Entrada, recorrido o salida de agua. El desnivel de la orilla forma parte
+/// de la transición; no es una escalera ni un paso caminable.
+pub(crate) fn transicion_nado(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    if distancia(a, b) != 1 || (!en_superficie(t, a) && !en_superficie(t, b)) {
+        return false;
+    }
+    if !apoyado_transitable(t, a) || !apoyado_transitable(t, b) {
+        return false;
+    }
+    esquinas_libres(t, a, b)
+}
+
+/// Vecinas de una posición de agua, incluyendo la entrada desde la orilla y
+/// la salida a ella. El movimiento conserva las ocho direcciones horizontales.
+pub(crate) fn nadadas(t: &impl Terreno, p: Posicion) -> Vecinos {
+    let d = t.dimensiones();
+    let mut r = Vecinos::nuevo();
+    for dy in -1i32..=1 {
+        for dx in -1i32..=1 {
+            if dx == 0 && dy == 0 {
+                continue;
+            }
+            let x = i32::from(p.x) + dx;
+            let y = i32::from(p.y) + dy;
+            if x < 0 || y < 0 || x >= i32::from(d.ancho) || y >= i32::from(d.alto) {
+                continue;
+            }
+            for dz in -1i32..=1 {
+                let z = i32::from(p.z) + dz;
+                if z < 1 || z >= i32::from(d.altura) {
+                    continue;
+                }
+                let q = Posicion {
+                    x: x as u16,
+                    y: y as u16,
+                    z: z as u16,
+                };
+                if transicion_nado(t, p, q) {
+                    r.agregar(q);
+                }
+            }
+        }
+    }
+    r
 }
 
 fn celda_libre_perfil(t: &impl Terreno, p: Posicion) -> bool {
@@ -300,10 +357,12 @@ pub(crate) fn saltos(t: &impl Terreno, p: Posicion) -> Vec<Posicion> {
 }
 
 /// Clase de la arista de `a` a `b`: caminar si ya es vecina caminable (incluye
-/// escaleras por conexión); trepar o saltar según la transición que sea.
+/// escaleras por conexión); nadar, trepar o saltar según la transición.
 pub(crate) fn clase_entre(t: &impl Terreno, a: Posicion, b: Posicion) -> ClasePaso {
     if vecinos(t, a).iter().any(|q| *q == b) {
         clase_paso(t, b)
+    } else if es_nado(t, a, b) {
+        ClasePaso::Nadar
     } else if es_trepa(t, a, b) {
         ClasePaso::Trepar
     } else {
@@ -323,6 +382,10 @@ pub(crate) fn es_trepa(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
 /// Si el par `a`→`b` es una arista de salto (con su puerta de hueco).
 pub(crate) fn es_salto(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
     transicion_salto(t, a, b)
+}
+
+pub(crate) fn es_nado(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    !vecinos(t, a).iter().any(|q| *q == b) && transicion_nado(t, a, b)
 }
 
 /// El cubo de golpe: Chebyshev en los tres ejes hasta el alcance, sin cortar
@@ -475,13 +538,15 @@ pub(crate) enum ClasePaso {
     /// pulso de tiempo cuando acierta; el riesgo de caer a mitad crece con la
     /// distancia y lo suma la búsqueda de rutas.
     Saltar(u8),
+    /// Una transición de entrada, nado o salida sobre agua profunda.
+    Nadar,
 }
 
 impl ClasePaso {
     /// Pulsos que cuesta el paso: abrir la puerta es un pulso y pasar, otro.
     pub(crate) fn pulsos(self) -> u8 {
         match self {
-            ClasePaso::Libre | ClasePaso::Trepar | ClasePaso::Saltar(_) => 1,
+            ClasePaso::Libre | ClasePaso::Trepar | ClasePaso::Saltar(_) | ClasePaso::Nadar => 1,
             ClasePaso::Puerta(_) => 2,
         }
     }
@@ -518,6 +583,11 @@ pub(crate) fn pasos(t: &impl Terreno, p: Posicion) -> Pasos {
     for q in saltos(t, p) {
         if !r.iter().any(|(d, _)| *d == q) {
             r.agregar(q, ClasePaso::Saltar(distancia(p, q) as u8));
+        }
+    }
+    for q in nadadas(t, p) {
+        if !r.iter().any(|(d, _)| *d == q) {
+            r.agregar(q, ClasePaso::Nadar);
         }
     }
     r
@@ -605,4 +675,69 @@ pub(crate) fn puede_ocupar(
         return Err(ImpedimentoOcupacion::Ficha(f.id));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use crate::encuentros::Agua;
+
+    struct TerrenoAgua {
+        celdas: [Celda; 12],
+    }
+
+    impl TerrenoAgua {
+        fn nuevo() -> Self {
+            let mut celdas = [Celda::Aire; 12];
+            for x in 0..3 {
+                celdas[x] = Celda::Suelo;
+            }
+            celdas[3] = Celda::Aire;
+            celdas[4] = Celda::Agua(Agua::Estancada);
+            celdas[5] = Celda::Agua(Agua::Estancada);
+            celdas[7] = Celda::Agua(Agua::Estancada);
+            celdas[8] = Celda::Agua(Agua::Estancada);
+            Self { celdas }
+        }
+    }
+
+    impl Terreno for TerrenoAgua {
+        fn dimensiones(&self) -> Dimensiones {
+            Dimensiones {
+                ancho: 3,
+                alto: 1,
+                altura: 4,
+            }
+        }
+        fn celda(&self, p: Posicion) -> Option<Celda> {
+            self.dimensiones()
+                .casilla(p)
+                .map(|c| self.celdas[c.indice()])
+        }
+        fn obstaculo_en(&self, _: Posicion) -> Option<IdElementoLocal> {
+            None
+        }
+        fn puerta_cerrada_en(&self, _: Posicion) -> Option<IdElementoLocal> {
+            None
+        }
+        fn conexiones_en(&self, _: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)> {
+            std::iter::empty()
+        }
+    }
+
+    #[test]
+    fn superficie_de_agua_separa_vadeo_y_nado() {
+        let t = TerrenoAgua::nuevo();
+        let orilla = Posicion { x: 0, y: 0, z: 1 };
+        let agua = Posicion { x: 1, y: 0, z: 2 };
+        let otra = Posicion { x: 2, y: 0, z: 2 };
+        assert!(suelo(&t, orilla));
+        assert!(!suelo(&t, agua));
+        assert!(en_superficie(&t, agua));
+        assert!(transicion_nado(&t, orilla, agua));
+        assert!(transicion_nado(&t, agua, otra));
+        assert!(nadadas(&t, orilla).contains(&agua));
+        assert!(nadadas(&t, agua).contains(&orilla));
+        assert!(nadadas(&t, agua).contains(&otra));
+    }
 }

@@ -786,8 +786,10 @@ Con esa separación:
   agua profunda deja de serlo si todos nadan): las recetas y sus pruebas
   deben revisarse con ese conocimiento, no por sorpresa.
 - Sin diferencias de habilidad por ficha: todos tiran igual y nadar no lleva
-  chequeo. La capacidad que filtra una arista es solo la condición general
-  de la ficha (`puede_actuar`, estar cargando, etc.).
+  chequeo. Una ficha viva puede nadar transportando a otra ficha viva, pero no
+  puede transportar el botín: la capacidad que filtra una arista sigue siendo
+  la condición general de la ficha (`puede_actuar`, cautiverio, etc.) más esa
+  regla específica del botín.
 
 ### 8.5. Riesgos concretos detectados
 

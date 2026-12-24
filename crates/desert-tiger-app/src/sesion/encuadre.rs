@@ -155,6 +155,30 @@ pub(super) fn efectos(
                     frase,
                 });
             }
+            Suceso::Nado {
+                ficha,
+                desde,
+                hasta,
+            } if m.ficha(*ficha).is_some_and(|f| m.ficha_observable(f)) => {
+                let x = r.nombre_de(*ficha);
+                let frase = r.frase(
+                    m.ficha(*ficha).map(|f| f.aliado),
+                    v.len(),
+                    &[
+                        format!("{x} nada."),
+                        format!("{x} entra en el agua."),
+                        format!("{x} sale del agua."),
+                    ],
+                );
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Nado {
+                        nadador: usize::from(ficha.0),
+                        desde: coordenadas(*desde),
+                        hasta: coordenadas(*hasta),
+                    },
+                    frase,
+                });
+            }
             Suceso::Liberado { ficha, por } => {
                 if let Some(l) = m.ficha(*ficha).filter(|f| m.ficha_observable(f)) {
                     let (y, c) = (r.nombre_de(*por), r.nombre_de(*ficha));

@@ -695,6 +695,12 @@ pub enum Suceso {
         desde: Posicion,
         hasta: Posicion,
     },
+    /// Entró, avanzó o salió nadando por la superficie del agua.
+    Nado {
+        ficha: IdFicha,
+        desde: Posicion,
+        hasta: Posicion,
+    },
     /// El salto quedó corto junto a una pared y quedó agarrado de ella, sin
     /// caer: ocupa esa casilla apoyada (contrato 17 §6.5).
     Agarrado {
@@ -1010,6 +1016,8 @@ enum Intento {
     /// chequeo único se resuelve en la fase de movimiento; si falla, el
     /// destino real lo fija el margen.
     Saltar(Posicion),
+    /// Entrar, cruzar o salir de agua profunda; no consume chequeo.
+    Nadar(Posicion),
     Atacar(usize),
     Recoger(usize),
     /// Dejar en el suelo a quien se carga.

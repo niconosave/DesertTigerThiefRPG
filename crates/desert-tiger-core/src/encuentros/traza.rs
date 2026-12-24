@@ -58,6 +58,7 @@ impl Encuentro {
             Intento::Mover(p) => format!("mover a ({},{})", p.x, p.y),
             Intento::Trepar(p) => format!("trepar a ({},{},{})", p.x, p.y, p.z),
             Intento::Saltar(p) => format!("saltar a ({},{},{})", p.x, p.y, p.z),
+            Intento::Nadar(p) => format!("nadar a ({},{},{})", p.x, p.y, p.z),
             Intento::Atacar(j) => format!("atacar a #{}", id(*j)),
             Intento::Recoger(j) => format!("recoger a #{}", id(*j)),
             Intento::Soltar => "soltar a quien carga".into(),
