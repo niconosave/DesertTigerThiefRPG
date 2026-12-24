@@ -117,7 +117,9 @@ impl Partida {
         let semilla = desert_tiger_core::azar::mezclar(self.semilla, serie.actual as u64);
         let armado = combate.mundo().and_then(|mundo| {
             let mut azar = AzarChaCha(ChaCha12Rng::seed_from_u64(semilla));
-            combate.encuentro(&mundo, &mut azar).map(|e| (mundo, e))
+            combate
+                .encuentro(&mundo, &self.contenido.clases().nucleo, &mut azar)
+                .map(|e| (mundo, e))
         });
         let (mundo, mut motor) = match armado {
             Ok(a) => a,

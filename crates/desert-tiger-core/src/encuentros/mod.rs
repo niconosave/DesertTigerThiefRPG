@@ -869,6 +869,8 @@ pub struct Encuentro {
     /// Datos derivados (contrato 16, 4.1.6): no son parte de la identidad.
     derivados: Derivados,
     pub fichas: Vec<Ficha>,
+    /// Las clases de personaje del contenido (contrato 18, §3.1).
+    clases: std::sync::Arc<ClasesPersonaje>,
     pub objetivo: Option<IdFicha>,
     /// Quien manda a los defensores, si alguien lo hace: no siempre es el
     /// objetivo (en un rescate, el objetivo es el cautivo y manda su captor).
@@ -977,6 +979,10 @@ fn distancia(a: Posicion, b: Posicion) -> u16 {
 /// Fichas detenidas, fichas que cedieron y casillas reservadas por los ceses.
 type GolpesResueltos = (BTreeSet<usize>, BTreeSet<usize>, BTreeSet<Posicion>);
 impl Encuentro {
+    /// Las clases de personaje del contenido (contrato 18, §3.1).
+    pub fn clases(&self) -> &std::sync::Arc<ClasesPersonaje> {
+        &self.clases
+    }
     /// Huella del estado tras un pulso (FNV-1a de 64 bits): sirve para
     /// comprobar que un refactor no cambia el comportamiento (contrato 16).
     pub fn huella_pulso(&self) -> u64 {

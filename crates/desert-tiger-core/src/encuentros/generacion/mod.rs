@@ -31,6 +31,7 @@ pub(crate) use recetas::barrio::Barrio;
 pub(crate) use recetas::calles::Frente;
 #[cfg(test)]
 pub(crate) use recetas::{MapaPrueba, Receta as RecetaDePrueba};
+use std::sync::Arc;
 pub use tipo::{Ambiente, Asentamiento, Terreno, TipoEscenario, ambientacion, deducir_tipo};
 pub use vocabulario::claves_de_caracteristicas;
 
@@ -40,6 +41,8 @@ const INTENTOS_GENERACION: u8 = 8;
 /// Todo lo que la cadena necesita saber antes de construir.
 struct Pedido<'a> {
     mundo: &'a Mundo,
+    /// Las clases de personaje: dan el equipo de cada uno.
+    clases: &'a Arc<ClasesPersonaje>,
     grupo: &'a [IdActor],
     mision: Mision,
     /// Quien manda a los defensores, si está.
@@ -137,11 +140,12 @@ impl Encuentro {
     /// `azar`.
     pub fn generar(
         mundo: &Mundo,
+        clases: &Arc<ClasesPersonaje>,
         situacion: &SituacionMision,
         semilla_lugar: u64,
         azar: &mut dyn FuenteAzar,
     ) -> Result<Self, ErrorEncuentro> {
-        Self::generar_forzado(mundo, situacion, semilla_lugar, None, azar)
+        Self::generar_forzado(mundo, clases, situacion, semilla_lugar, None, azar)
     }
 
     /// Como `generar`, pero con el escenario elegido en el menú de
@@ -149,6 +153,7 @@ impl Encuentro {
     /// el terreno cambia en cada ataque.
     pub fn generar_forzado(
         mundo: &Mundo,
+        clases: &Arc<ClasesPersonaje>,
         situacion: &SituacionMision,
         semilla_lugar: u64,
         forzado: Option<&EscenarioForzado>,
@@ -214,6 +219,7 @@ impl Encuentro {
             .collect();
         let pedido = Pedido {
             mundo,
+            clases,
             grupo: &situacion.grupo,
             mision: situacion.mision,
             jefe,
@@ -244,6 +250,7 @@ impl Encuentro {
     ) -> Result<Self, ErrorEncuentro> {
         let pedido = Pedido {
             mundo,
+            clases: &ClasesPersonaje::de_prueba(),
             grupo,
             mision,
             jefe,
@@ -413,6 +420,7 @@ impl Encuentro {
             objetivo,
             defensores,
             &pedido.presentes,
+            pedido.clases,
             disciplina,
             plano.entrada,
         )?;
@@ -485,6 +493,7 @@ impl Encuentro {
             prioridad,
             objetivo,
             pedido.tipo,
+            Arc::clone(pedido.clases),
         );
         let marcas = analisis::Marcas {
             espacio_entrada,
@@ -585,6 +594,7 @@ impl Encuentro {
         prioridad: Vec<usize>,
         objetivo: Option<IdFicha>,
         tipo: TipoEscenario,
+        clases: Arc<ClasesPersonaje>,
     ) -> Self {
         let proposito = if objetivo.is_some() {
             PropositoPlan::Atacar
@@ -640,6 +650,7 @@ impl Encuentro {
             objetivo,
             // Al atacar a alguien, él manda a los suyos.
             lider_defensores: objetivo,
+            clases,
             gobernante: None,
             hora: mision::HORA_DE_LLEGADA,
             publicos: BTreeSet::new(),
@@ -722,6 +733,7 @@ impl Encuentro {
             vec![],
             None,
             MapaPrueba::Recinto.tipo(),
+            ClasesPersonaje::de_prueba(),
         )
     }
 }

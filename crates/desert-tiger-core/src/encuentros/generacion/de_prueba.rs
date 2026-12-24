@@ -46,6 +46,10 @@ pub struct CombateDePrueba {
     /// Robar un tesoro en vez de matar al jefe: el tesoro queda adelante del
     /// grupo, con uno del grupo caído al lado (diseño, 3.4, combate 10).
     robo: bool,
+    /// La clase de personaje de cada bando, por su clave; sin ella, la de
+    /// quien no tiene otra (persona).
+    clase_grupo: Option<&'static str>,
+    clase_rivales: Option<&'static str>,
 }
 
 const CHICO: Vacia = Vacia {
@@ -90,6 +94,8 @@ const fn combate(
         rivales_dispersos,
         separacion: CERCA,
         robo: false,
+        clase_grupo: None,
+        clase_rivales: None,
     }
 }
 
@@ -174,6 +180,8 @@ const COMBATES: &[CombateDePrueba] = &[
         rivales_dispersos: false,
         separacion: 0,
         robo: false,
+        clase_grupo: None,
+        clase_rivales: None,
     },
     CombateDePrueba {
         separacion: LEJOS,
@@ -267,12 +275,43 @@ impl CombateDePrueba {
     pub fn encuentro(
         &self,
         mundo: &Mundo,
+        clases: &Arc<ClasesPersonaje>,
         azar: &mut dyn FuenteAzar,
     ) -> Result<Encuentro, ErrorEncuentro> {
-        let vacia = match self.lugar {
-            Lugar::Vacio(vacia) => vacia,
-            Lugar::Forzado(nombre) => return self.forzado(nombre, mundo, azar),
+        let mut e = match self.lugar {
+            Lugar::Vacio(vacia) => self.en_vacio(vacia, mundo, clases, azar)?,
+            Lugar::Forzado(nombre) => self.forzado(nombre, mundo, clases, azar)?,
         };
+        self.fijar_clases(&mut e)?;
+        Ok(e)
+    }
+
+    /// Cada bando con su clase: los que pelean del grupo con la del grupo, y
+    /// los rivales con la de los rivales. Los que no pelean no cambian.
+    fn fijar_clases(&self, e: &mut Encuentro) -> Result<(), ErrorEncuentro> {
+        let clases = Arc::clone(e.clases());
+        let id = |clave: Option<&str>| match clave {
+            None => Ok(clases.sin_clase()),
+            Some(c) => clases
+                .por_clave(c)
+                .ok_or(ErrorEncuentro::from("clase de prueba inexistente")),
+        };
+        let (grupo, rivales) = (id(self.clase_grupo)?, id(self.clase_rivales)?);
+        for f in e.fichas.iter_mut().filter(|f| f.clase_personaje.is_some()) {
+            let clase = if f.aliado { grupo } else { rivales };
+            f.clase_personaje = Some(clase);
+            f.equipo = clases.equipo(clase);
+        }
+        Ok(())
+    }
+
+    fn en_vacio(
+        &self,
+        vacia: Vacia,
+        mundo: &Mundo,
+        clases: &Arc<ClasesPersonaje>,
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<Encuentro, ErrorEncuentro> {
         let receta = Receta::Vacia(vacia);
         let grupo: Vec<IdActor> = (0..usize::from(self.grupo)).map(actor).collect();
         let jefe = self.jefe_rival();
@@ -288,6 +327,7 @@ impl CombateDePrueba {
             .collect();
         let pedido = Pedido {
             mundo,
+            clases,
             grupo: &grupo,
             mision: if self.robo {
                 Mision::Robar(tesoro())
@@ -327,6 +367,7 @@ impl CombateDePrueba {
         &self,
         nombre: &str,
         mundo: &Mundo,
+        clases: &Arc<ClasesPersonaje>,
         azar: &mut dyn FuenteAzar,
     ) -> Result<Encuentro, ErrorEncuentro> {
         let escenario = super::escenarios_de_desarrollo()
@@ -340,7 +381,8 @@ impl CombateDePrueba {
             hora: mision::HORA_DE_LLEGADA,
         };
         let semilla = sortear(azar, usize::MAX)? as u64;
-        let mut e = Encuentro::generar_forzado(mundo, &situacion, semilla, Some(escenario), azar)?;
+        let mut e =
+            Encuentro::generar_forzado(mundo, clases, &situacion, semilla, Some(escenario), azar)?;
         if self.inicio == Inicio::Alerta {
             e.abrir_combate();
             e.registrar_direccion(false);
@@ -481,7 +523,7 @@ mod pruebas {
             let mundo = c.mundo().unwrap();
             let mut azar = Lcg(7);
             let mut e = c
-                .encuentro(&mundo, &mut azar)
+                .encuentro(&mundo, &ClasesPersonaje::de_prueba(), &mut azar)
                 .unwrap_or_else(|e| panic!("{}: {e:?}", c.nombre));
             let aliados = e.fichas.iter().filter(|f| f.aliado).count();
             assert_eq!(aliados, usize::from(c.grupo), "{}", c.nombre);

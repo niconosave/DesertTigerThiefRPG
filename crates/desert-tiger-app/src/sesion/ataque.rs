@@ -893,6 +893,7 @@ impl Partida {
             .map(|i| &desert_tiger_core::encuentros::escenarios_de_desarrollo()[i]);
         let mut motor = Encuentro::generar_forzado(
             &self.mundo,
+            &self.contenido.clases().nucleo,
             &situacion,
             semilla_lugar,
             forzado,
@@ -911,7 +912,8 @@ impl Partida {
             .ordinal
             .checked_add(1)
             .ok_or(ErrorIntencion::FaseIncompatible)?;
-        let activo = AtaqueActivo::nuevo(self.ordinal, motor, azar, captor_rescate, &self.contenido);
+        let activo =
+            AtaqueActivo::nuevo(self.ordinal, motor, azar, captor_rescate, &self.contenido);
         self.inicio = InstanteAccion {
             fecha: self.mundo.fecha(),
             fraccion: self.resto,
@@ -2132,6 +2134,7 @@ mod pruebas {
         assert_eq!(responsable(&p.mundo, &situacion), Some(kazir));
         let e = Encuentro::generar(
             &p.mundo,
+            &p.contenido.clases().nucleo,
             &situacion,
             7,
             &mut AzarChaCha(ChaCha12Rng::seed_from_u64(1)),
@@ -2161,6 +2164,7 @@ mod pruebas {
             for semilla in 0..4 {
                 Encuentro::generar_forzado(
                     &p.mundo,
+                    &p.contenido.clases().nucleo,
                     &situacion,
                     7,
                     Some(forzado),
@@ -2191,6 +2195,7 @@ mod pruebas {
         let inicio = std::time::Instant::now();
         let mut motor = Encuentro::generar_forzado(
             &p.mundo,
+            &p.contenido.clases().nucleo,
             &situacion,
             semilla,
             Some(forzado),
@@ -2458,6 +2463,7 @@ mod pruebas {
             .unwrap_or_else(|| panic!("no hay escenario «{nombre}»"));
         let mut motor = Encuentro::generar_forzado(
             &p.mundo,
+            &p.contenido.clases().nucleo,
             &situacion,
             semilla,
             Some(forzado),
@@ -2833,6 +2839,7 @@ mod pruebas {
                     .unwrap();
                 let mut motor = Encuentro::generar_forzado(
                     &p.mundo,
+                    &p.contenido.clases().nucleo,
                     &situacion,
                     semilla,
                     Some(forzado),
@@ -3452,6 +3459,7 @@ mod pruebas {
             let clave = p.contenido.claves().clave_lugar(destino).unwrap();
             let e = Encuentro::generar(
                 &p.mundo,
+                &p.contenido.clases().nucleo,
                 &situacion,
                 mezclar(p.semilla, huella(clave)),
                 &mut AzarChaCha(ChaCha12Rng::seed_from_u64(sorteos as u64)),
@@ -4188,6 +4196,7 @@ mod pruebas {
             };
             let e = Encuentro::generar(
                 &p.mundo,
+                &p.contenido.clases().nucleo,
                 &situacion,
                 0,
                 &mut AzarChaCha(ChaCha12Rng::seed_from_u64(0)),

@@ -111,11 +111,17 @@ campamento, interfaz y música de siempre).
       optativos sin `Some(...)`, y en `caracteristicas.ron` la descripción
       optativa también se escribe suelta. Una prueba: el contenido base carga
       y las seguridades rechazan. Las suites dan los fallos de partida.
-   3. [ ] `generar` y `generar_forzado` reciben las clases y el `Encuentro`
+   3. [x] `generar` y `generar_forzado` reciben las clases y el `Encuentro`
       las guarda. La colocación asigna clase y equipo, y dos clases dan error.
       La serie de prueba de la app pasa las clases. `CombateDePrueba` fija la
       clase de cada bando, persona por defecto. Las pruebas del núcleo usan
       clases de prueba con todo en persona.
+      Hecho: `generar` y `generar_forzado` reciben `&Arc<ClasesPersonaje>`
+      después del mundo, y `Encuentro::clases()` las devuelve. Los
+      participantes que no pelean (sirviente, gente) salen sin clase y sin
+      equipo. `CombateDePrueba` tiene `clase_grupo` y `clase_rivales`
+      (persona si faltan) y las aplica al final, también en el palacio. Las
+      suites dan los fallos de partida.
    4. [ ] `aplicar_comandos` compara también la clase.
    5. [ ] Pruebas críticas:
       - las tablas;

@@ -378,7 +378,6 @@ struct ContenidoValidadoInterno {
     politicas: Vec<PoliticaLuaValidada>,
     eventos: crate::eventos::contenido::Catalogo,
     gente: crate::gente::CatalogoGente,
-    #[allow(dead_code)] // lo lee la sub-etapa 1.3 del PLAN-2026-096
     clases: crate::clases::CatalogoClases,
 }
 
@@ -390,7 +389,6 @@ impl ContenidoValidado {
     pub(crate) fn gente(&self) -> &crate::gente::CatalogoGente {
         &self.interno.gente
     }
-    #[allow(dead_code)] // lo usa la sub-etapa 1.3 del PLAN-2026-096
     pub(crate) fn clases(&self) -> &crate::clases::CatalogoClases {
         &self.interno.clases
     }
