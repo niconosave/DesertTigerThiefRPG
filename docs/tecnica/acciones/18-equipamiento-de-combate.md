@@ -2,9 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.5 |
+| Versión | 0.6 |
 | Estado | Borrador para revisión (2026-12-24), sin código |
 | Diseño | [Equipamiento de combate](../../diseno/equipamiento-de-combate.md), acordado |
+| Plan | [PLAN-2026-096](../../planes/pendientes/2026-12-24-96-equipamiento-de-combate.md) |
 | Rama | `feature/acrobatics-n-equipment` |
 | En paralelo | [Contrato 17, acciones acrobáticas](./17-acciones-acrobaticas.md) (§8) |
 
@@ -15,8 +16,18 @@ empezar el encuentro el equipo de su clase, y el golpe lo usa. Las reglas se
 toman del diseño; acá se dice dónde vive cada cosa, en qué orden se resuelve
 y qué piezas del código quedan, cambian o desaparecen.
 
-Las reglas y los números quedan en el código. En el contenido van los
-nombres de las piezas y las clases (diseño §9.2).
+Tres ideas ordenan todo el contrato:
+
+- **Una sola fuente para la cuenta del golpe.** Los umbrales para acertar,
+  herir y dañar el escudo se calculan en un solo lugar. De ahí salen la
+  resolución del golpe, las preguntas que usa la IA y la estimación de la
+  carga. Nadie repite la fórmula.
+- **Las reglas responden y la IA decide.** Las reglas dicen qué tan probable
+  es cada cosa. La IA elige con eso el arma y si va a la persona o al
+  escudo, y lo pone en el intento.
+- **El equipo es un dato de la ficha.** Se asigna al armar el encuentro y
+  las reglas solo miran la ficha. Las clases y los nombres vienen del
+  contenido; las reglas y los números quedan en el código (diseño §9.2).
 
 ## 2. Inventario: qué decide hoy sobre el golpe
 
@@ -24,24 +35,32 @@ nombres de las piezas y las clases (diseño §9.2).
 |---|---|---|
 | `Ficha.ataque`, `Ficha.defensa` (`mod.rs`) | `fuerte` +2 y `agil` +2, puestos en `generacion/colocacion.rs` | **Quedan.** El equipo va en un campo aparte |
 | `Ficha.golpes` | 0 a 3: sano, herido, incapacitado, muerto | **Queda.** Un arma de guerra suma 2 de una vez |
-| `reglas/golpear.rs`, `fase_golpes` | Junta ataques intencionales y una reacción por defensor; la reacción mira `contacto()` | **Cambia:** la reacción mira el cubo de golpe (§5) |
-| `reglas/golpear.rs`, `resolver_golpes` | d20 + ataque − penalidad contra 10 + defensa + compañeros; hiere con margen 5, con 20 o contra un incapacitado; acierto justo empuja o frena; acorralado hiere | **Cambia:** protección, heridas por arma, escudo, salvaciones, +10 al incapacitado (§4) |
+| `reglas/golpear.rs`, `fase_golpes` | Junta ataques intencionales y una reacción por defensor; la reacción mira `contacto()` | **Cambia:** la reacción mira el cubo de golpe (§5) y elige su forma con la IA (§4.1) |
+| `reglas/golpear.rs`, `resolver_golpes` | d20 + ataque − penalidad contra 10 + defensa + compañeros; hiere con margen 5, con 20 o contra un incapacitado; acierto justo empuja o frena; acorralado hiere | **Cambia:** usa los umbrales de `equipo.rs` (§4.2) y el golpe al escudo (§4.3) |
+| `reglas/mod.rs`, quien no ubicó no golpea | Mira `Intento::Atacar(j)` | **Cambia** solo la forma del intento |
 | `bono_por_companeros` (`mod.rs`) | +1 por compañero en contacto, hasta 2 | **Queda.** Sigue usando el contacto, no el alcance |
 | `invulnerable` (`mod.rs`) | Pruebas: los aliados no reciben heridas | **Queda.** También protege el escudo de la ficha |
-| `direccion/maniobras/pelear.rs`, `comportamientos.rs` (`atacar_en_contacto`), `direccion/reparto.rs` (cuatro lugares) | Emiten `Intento::Atacar(j)` cuando el rival está en `contacto()` | **Cambian:** preguntan por el cubo de golpe (§5) y eligen cómo golpear con `como_golpear` (§4.1). `Intento::Atacar` suma esa elección |
-| `direccion/postura/choque.rs`, `Combatiente::hiere` | Estima las heridas de un golpe con `15 + defensa + bono − ataque` para juzgar una carga | **Cambia:** usa la misma cuenta que el golpe, con el equipo (§6) |
+| `direccion/maniobras/pelear.rs`, `comportamientos.rs` (`atacar_en_contacto`), `direccion/reparto.rs` (cuatro lugares) | Emiten `Intento::Atacar(j)` cuando el rival está en `contacto()` | **Cambian:** preguntan por el cubo de golpe (§5) y ponen en el intento la forma que elige la IA (§4.1) |
+| `reparto.rs`, ir por el objetivo de una misión de matar | Si está en contacto con el lugar del objetivo, toma el objeto, libera o ataca | **Cambia:** atacar mira el alcance; tomar y liberar siguen con el contacto |
+| `comportamientos.rs`, el tipo de intento y su blanco | Leen `Intento::Atacar(j)` para el foco y el seguimiento | **Cambian** solo la forma del intento |
+| `direccion/postura/choque.rs`, `Combatiente::hiere` | Estima las heridas de un golpe con `15 + defensa + bono − ataque` para juzgar una carga | **Cambia:** usa las mismas preguntas que la IA y el mismo camino que elegiría (§6) |
+| `direccion/postura.rs`, `acierto_relativo` | Peso relativo del golpe que se recibe o se devuelve: 11 sobre 20, menos los compañeros; hoy ya no mira los rasgos | **Queda** (§6 y decisión 13) |
 | `peligro.rs`, `amenaza.rs` | Dónde llega a pegar un rival, por contacto | **Cambia** en la etapa 5: cuenta el alcance de la lanza (§6). La IA no busca a propósito esa distancia (diseño §8) |
-| `Suceso::Golpe`, `Suceso::Herida` | Golpe con acierto y reacción; herida por golpe | **Cambia** `Golpe` (dice si fue al escudo) y **se suman** sucesos de escudo y salvación (§7) |
-| `Traza::Golpe` (`traza.rs`) | Dado, margen, compañeros, desprevenido y resultado | **Cambia:** suma arma, blanco y salvaciones (§7) |
+| `Suceso::Golpe`, `Suceso::Herida` | Golpe con `acierto: bool` y reacción; herida por golpe | **Cambia** `Golpe`: `acierto` pasa a ser un resultado con el escudo, y la forma del golpe va en el suceso. **Se suma** `Suceso::Salvado` (§7) |
+| `Suceso::es_progreso` y el bloqueo a los 8 pulsos sin progreso (`seguimiento.rs`) | Un golpe que acierta es progreso | **Cambia:** dañar el escudo también es progreso (§7) |
+| Consumidores de `Suceso::Golpe` (`direccion/combate.rs`, `seguimiento.rs`, `vigilancia.rs`, app) | Leen `acierto` o cualquier golpe | **Cambian:** cada uno decide si un golpe al escudo cuenta (§7) |
+| `Traza::Golpe` (`traza.rs`) | Dado, margen, compañeros, desprevenido y resultado | **Cambia:** suma la forma, la protección y las salvaciones (§7) |
 | `Encuentro::generar`, `generar_forzado` | Reciben el mundo, la situación, la semilla y el azar | **Cambian:** reciben también las clases (§3.3) |
+| `Encuentro` | El estado del encuentro | **Cambia:** guarda las clases con que se armó (§3.3) |
 | `generacion/colocacion.rs` | Arma las fichas de actores (por características) y de genéricos (por `ClaseGenerico`) | **Cambia:** asigna la clase y su equipo (§3.3) |
-| `generacion/de_prueba.rs` | Grupo de actores del mundo falso contra guardias genéricos | **Cambia:** fija la clase de cada bando (§9) |
+| `generacion/de_prueba.rs` | Grupo de actores del mundo falso contra guardias genéricos | **Cambia:** cada combate fija la clase de cada bando (§9) |
+| `Encuentro::aplicar_comandos` (`mod.rs`), la ficha y su actor en sincronía | Un evento no puede dejar distintos las heridas, el ataque y la defensa de la ficha y del actor | **Cambia:** compara también la clase (§3.3) |
 | `vigilancia.rs`, `Rol` y `ClaseRol` | Para qué está cada guardia: entradas, guardaespaldas, tesoro, calabozo | **Queda.** No se junta con la clase (§3.5) |
 | App, `contenido.rs` | Lee `caracteristicas.ron`, con descripción obligatoria | **Cambia:** lee `equipamiento.ron` y `clases.ron`, suma las clases al catálogo de características y la descripción pasa a ser optativa (§3.4) |
 | App, `fichas.rs` | La ficha del actor muestra nombre y descripción de cada característica, o la clave si no está en el catálogo | **Queda.** Las clases llegan por el mismo catálogo |
-| App, `FichaEncuentro` y `sesion/encuadre.rs` | La vista de cada ficha; el efecto de herida sale de la suba de `golpes` | **Cambia:** la vista suma la letra de la clase; **se suman** los efectos de escudo y salvación (§7) |
+| App, `sesion/ataque.rs` (vista, registro de texto), `sesion/encuadre.rs`, `registro_combate.rs` | La vista de cada ficha y la marca del golpe; «alcanza / no alcanza»; el efecto de herida sale de la suba de `golpes` | **Cambian:** la vista suma la letra de la clase; los textos y efectos cuentan el escudo y la salvación (§7) |
+| App, `sesion/serie_prueba.rs` | Arma la serie de combates de prueba con el contenido | **Cambia:** les pasa las clases (§9) |
 | App, persistencia de heridas | `herido`, `incapacitado` y `muerto` pasan al Mundo | **Queda.** El equipo y el daño del escudo no pasan al Mundo |
-| Validación de eventos (`mod.rs`, ataque y defensa contra rasgos) | Un evento no puede desincronizar ficha y actor | **Queda.** El equipo no se compara: se asigna al empezar y no cambia con eventos |
 | Terminal, `letra_de` (`encuentro.rs`) | Grupo A, B, C…; `g` la gente; `s` quien no pelea; `E` el resto | **Cambia:** la `E` pasa a ser la letra de la clase (§7) |
 | Contenido, actores | Sin clases | **Cambia:** el príncipe y su sirviente son caballeros |
 
@@ -52,10 +71,10 @@ ficha con la clase persona lo sigue jugando igual.
 
 ### 3.1 Tipos del núcleo
 
-Un módulo nuevo, `encuentros/equipo.rs`, con los tipos y las tablas. Las
-piezas son fijas, porque cada una tiene sus reglas; las clases se leen del
-contenido. Todo lo de la ficha es `Copy` y chico, porque las fichas se copian
-en cada pulso.
+Un módulo nuevo, `encuentros/equipo.rs`, con los tipos, las tablas y los
+umbrales. Las piezas son fijas, porque cada una tiene sus reglas; las clases
+se leen del contenido. Todo lo de la ficha es `Copy` y chico, porque las
+fichas se copian en cada pulso.
 
 ```rust
 enum Arma { Espada, Hacha, Maza, Lanza }
@@ -82,39 +101,57 @@ struct Clases {
     guardia_ciudad: IdClase,
     soldado: IdClase,
 }
+
+/// Un lado del golpe, sin posiciones.
+struct Lado { ataque: i16, defensa: i16, golpes: u8, equipo: Equipo }
+
+/// Un golpe posible: quién pega, a quién y con qué ayuda de los compañeros.
+struct Encaro { atacante: Lado, defensor: Lado, companeros: i16, desprevenido: bool }
 ```
 
 - Cada pieza tiene una clave fija (`clave()`: `espada`, `escudoMediano`,
   `cascoAbierto`, `gambesonMalla`…), con la que la nombran los archivos.
 - `Ficha` suma `equipo: Equipo` y `clase: Option<IdClase>`. La clase sirve
-  para la presentación (la letra); las reglas solo miran el equipo. Los dos
-  entran en la igualdad de fichas, así que el certificado de cierre ya los
-  cubre.
+  para la presentación (la letra) y para la sincronía con el actor (§3.3);
+  las reglas solo miran el equipo. Los dos entran en la igualdad de fichas,
+  así que el certificado de cierre ya los cubre.
+- `Lado` y `Encaro` salen de una ficha y su rival con
+  `Encuentro::encaro(antes, i, j)`, o de un `Combatiente` en la estimación
+  de la carga (§6). Así la cuenta del golpe no depende de posiciones y la
+  usan igual las reglas, la IA y la carga.
 - `Ficha` se construye en dos lugares, los dos en `generacion/colocacion.rs`
   (actor y genérico); las pruebas la sacan de ahí.
 - **Invariante:** la secundaria nunca es una lanza. Se comprueba al cargar
   las clases (§3.4).
 
-### 3.2 Tablas
+### 3.2 Tablas y umbrales
 
-Funciones puras en `equipo.rs`, con `match` sobre las piezas:
+Funciones puras en `equipo.rs`:
 
 - `proteccion(arma, armadura) -> i16`: lo que la armadura suma al número para
   herir. Sale de la tabla del diseño §5 restando 15: espada contra malla, 5;
   maza contra gambesón, 2; lanza contra coraza, 2; y así.
-- `heridas(arma) -> u8`: 1 la espada, 2 las armas de guerra.
+- `heridas(arma) -> u8`: 1 la espada, 2 las armas de guerra. El golpe
+  desarmado hace 1.
 - `bono_escudo(escudo) -> i16`: 3 el mediano, 4 el grande, 0 el chico.
 - `dano_escudo(arma) -> (i16, u8)`: número para dañarlo y heridas que le
   hace (espada 20 y 1, hacha 14 y 2, maza 15 y 1, lanza 18 y 1).
-- `salvaciones(&Ficha) -> impl Iterator<Item = (Pieza, i16)>`: casco
-  abierto 15, casco cerrado 11, escudo chico 15, en ese orden. El escudo
-  chico no salva al incapacitado (diseño §6).
+- `salvaciones(&Encaro) -> impl Iterator<Item = (Pieza, i16)>`: casco
+  abierto 15, casco cerrado 11, escudo chico 15, en ese orden. Ninguna si el
+  defensor está desprevenido; el escudo chico, tampoco si está incapacitado.
 - `alcance(arma) -> u8`: 2 la lanza, 1 el resto.
+- **Umbrales**, el número que tiene que sacar el d20:
+  - `umbral_acierto(&Encaro, arma) -> i16`: 10 + defensa del defensor +
+    compañeros − lo que suma el atacante (§4.2);
+  - `umbral_herida(&Encaro, arma, con_escudo) -> i16`: el de acierto, más 5,
+    más la protección;
+  - el 20 siempre llega y el 1 nunca, en los dos.
 
 ### 3.3 Asignación
 
-`Encuentro::generar` y `generar_forzado` reciben `&Clases`; la app pasa las
-que leyó del contenido. En `generacion/colocacion.rs`, al armar las fichas:
+`Encuentro::generar` y `generar_forzado` reciben `&Arc<Clases>`; la app pasa
+las que leyó del contenido y el encuentro las guarda. En
+`generacion/colocacion.rs`, al armar las fichas:
 
 - **Actores:** la clase es la característica del actor que está en
   `Clases`. Sin ninguna, `sin_clase`. La clase por defecto no se escribe en
@@ -122,9 +159,14 @@ que leyó del contenido. En `generacion/colocacion.rs`, al armar las fichas:
 - **Genéricos:** `ClaseGenerico::Guardia`, `GuardiaCiudad` y `Soldado` usan
   la clase que `Clases` les da. `Sirviente` y `Gente` van sin clase y sin
   arma (no pelean).
-- **Dos clases:** los actores del contenido se revisan al cargar. Si un
-  evento le suma a un actor una segunda clase, el encuentro da error de
-  contenido. Hoy ningún evento suma clases.
+- **Dos clases:** los actores del contenido se revisan al cargar (§3.4). Si
+  al armar el encuentro un actor tiene dos, porque un evento le sumó una, el
+  encuentro da error de contenido.
+- **Durante el encuentro:** `aplicar_comandos` ya revisa que un evento no
+  deje distintos la ficha y su actor (heridas, `fuerte`, `agil`). Suma la
+  clase a esa misma revisión: si un evento le cambia la clase a un actor que
+  está peleando, es el mismo error de sincronía. Así el equipo no puede
+  quedar viejo sin que nadie lo note.
 - El equipo vive solo en el encuentro: no se escribe en el Mundo, y el daño
   del escudo se olvida al terminar.
 
@@ -159,9 +201,11 @@ Dos archivos nuevos en `content/base/`, al lado de `caracteristicas.ron`:
 )
 ```
 
-- **Carga:** en `contenido.rs`, como `gente.ron`. La app arma dos cosas:
-  `Clases` para el núcleo, y el nombre, la descripción y la letra de cada
-  clase para la presentación.
+- **Carga:** en `contenido.rs`, como `gente.ron`. La app arma dos cosas en
+  el mismo orden: `Clases` para el núcleo, y el nombre, la descripción y la
+  letra de cada clase para la presentación, que se buscan por `IdClase`.
+- **Todas las piezas son optativas en una clase,** también la principal: sin
+  ella, la clase pelea desarmada (diseño §4).
 - **Un solo catálogo de características:** las entradas de `clases.ron` se
   suman a las de `caracteristicas.ron`. La ficha del actor y el resto del
   código siguen viendo un solo catálogo.
@@ -181,16 +225,25 @@ Dos archivos nuevos en `content/base/`, al lado de `caracteristicas.ron`:
     (`char::is_alphabetic`), que ocupa una columna (`unicode-width`, como los
     adornos), y no es `x`, `s` ni `g`, que ya dicen algo en el tablero.
 - **Contenido base:** las seis clases del diseño §9.1, y `caballero` en
-  `principe_perdido.ron` y en `sirviente.ron`.
+  `principe_perdido.ron` y en `sirviente.ron`. Ninguna clase lleva hacha
+  todavía.
 
-### 3.5 La clase y la tarea de vigilancia
+### 3.5 Los nombres en el código
 
-`vigilancia.rs` tiene un `Rol`: para qué está cada guardia en un encuentro
-(entradas, guardaespaldas, tesoro, calabozo). No se junta con la clase,
-porque son cosas distintas: la clase dice quién es alguien, va con él y es
-una característica; aquella tarea se reparte al armar cada encuentro, y un
-guardia de ciudad puede tener cualquiera. `ClaseGenerico` tampoco cambia:
-dice qué es un participante sin nombre, y `Clases` dice qué clase usa.
+Ya hay otras «clases» en el código, y el tipo nuevo no se confunde con
+ellas:
+
+- `ClaseGenerico` dice qué es un participante sin nombre (guardia, soldado,
+  gente), y `Clases` dice qué clase usa cada uno.
+- `vigilancia.rs` tiene un `Rol` con su `ClaseRol`: para qué está cada guardia
+  en un encuentro (entradas, guardaespaldas, tesoro, calabozo). No se junta
+  con la clase, porque son cosas distintas: la clase dice quién es alguien,
+  va con él y es una característica; aquella tarea se reparte al armar cada
+  encuentro, y un guardia de ciudad puede tener cualquiera.
+- `reparto.rs` tiene un `Clase` para los tipos de encargo (buscar, acometer,
+  línea).
+
+Por eso no se crea un tipo `Clase`: los nuevos son `Clases` e `IdClase`.
 
 - **Descartado (2026-12-24):** cambiarle el nombre a la tarea de vigilancia.
   Hacía falta solo si lo nuevo se llamaba «rol»; como se llama «clase», queda
@@ -202,64 +255,70 @@ dice qué es un participante sin nombre, y `Clases` dice qué clase usa.
 instantánea `antes`, con muerte mutua posible. Cambia lo que pasa dentro de
 cada golpe `(i, j)`.
 
-### 4.1 Cómo golpear: arma, persona o escudo
+### 4.1 Cómo golpear: las preguntas y la decisión
 
 A quién atacar lo sigue eligiendo la IA como hoy. Cómo golpearlo también lo
 decide la IA (diseño §6), con preguntas que le responden las reglas.
 
-**Las preguntas** (reglas, en `equipo.rs`): funciones puras, sin azar, que
-responden en caras del d20 (de 0 a 20) para que las cuentas sean enteras:
+**Las preguntas** (reglas, en `equipo.rs`). Son funciones puras, sin azar,
+sobre un `Encaro`. Responden en caras del d20, de 0 a 20, para que las
+cuentas sean enteras. Salen de los umbrales del §3.2, así que dicen lo mismo
+que la resolución:
 
-- `caras_acierto(antes, i, j, arma)`: cuántas caras aciertan a la persona;
-  en una reacción, cuántas la frenan.
-- `caras_herida(antes, i, j, arma, con_escudo)`: cuántas la hieren, con el
-  escudo puesto o ya destruido. Cuenta todo lo del §4.2 salvo las
-  salvaciones.
+- `caras_acierto(&Encaro, arma)`: cuántas caras aciertan a la persona; en una
+  reacción, cuántas la frenan.
+- `caras_herida(&Encaro, arma, con_escudo)`: cuántas la hieren, con el escudo
+  puesto o ya destruido. No cuenta las salvaciones.
 - `caras_escudo(arma)`: cuántas dañan el escudo.
-- `golpes_para_incapacitar(j, arma)` y `golpes_para_romper(j, arma)`.
+- `caras_salvacion(&Encaro)`: cuántas lo salvan, con todas sus tiradas.
+- `golpes_para_incapacitar(&Lado, arma)` y `golpes_para_romper(&Equipo, arma)`.
 
 **La decisión** (IA, en `direccion/`):
-`como_golpear(antes, i, j) -> Option<FormaDeGolpe>` devuelve el arma y si va
-a la persona o al escudo.
+
+- `elegir_golpe(&Encaro, armas) -> FormaDeGolpe`, sobre valores y sin
+  posiciones, para que la use también la carga.
+- `Encuentro::como_golpear(antes, i, j) -> Option<FormaDeGolpe>`, que arma el
+  `Encaro` de la ficha y su rival y le pasa las armas que llegan a `j` (§5).
 
 ```rust
 struct FormaDeGolpe { arma: Option<Arma>, al_escudo: bool }  // arma None: desarmado
 enum Intento { ..., Atacar(usize, FormaDeGolpe), ... }
 ```
 
-- **La cuenta:** los intentos promedio para dejar a `j` fuera de combate por
-  cada camino.
+- **La cuenta** (diseño §6): los intentos promedio para dejar al rival fuera
+  de combate por cada camino.
   - Directo: `golpes_para_incapacitar / caras_herida(con escudo)`.
   - Por el escudo: `golpes_para_romper / caras_escudo`, más
     `golpes_para_incapacitar / caras_herida(sin escudo)`.
-  - En cada tramo, el arma que mejor sirve para ese tramo, entre las que
-    llegan a `j` (§5). La forma devuelta es la del primer golpe del camino.
+  - En cada tramo, el arma que mejor sirve para ese tramo. La forma devuelta
+    es la del primer golpe del camino.
   - Se compara con fracciones enteras, sin flotantes. Un camino con 0 caras
-    no se toma.
+    no se toma. El casco no entra.
 - **Gana el camino más corto.** En empate, la persona; después, el arma con
   más heridas; después, la principal.
-- **Sin escudo en juego:** si `j` no tiene escudo mediano o grande, si está
-  destruido, o si `j` está incapacitado o desprevenido, va directo a la
+- **Sin escudo en juego:** si el rival no tiene escudo mediano o grande, si
+  está destruido, o si está incapacitado o desprevenido, va directo a la
   persona con el arma que más caras de herida tenga.
 - **Ataques:** los seis lugares de la IA que hoy emiten `Intento::Atacar(j)`
-  la llaman y ponen la forma en el intento. `resolver_golpes` usa la del
-  intento.
-- **Reacciones:** las dispara la regla, como hoy, y `fase_golpes` llama a la
-  misma función. Las reglas ya le consultan cosas a la dirección (como
+  llaman a `como_golpear` y ponen la forma en el intento.
+  `resolver_golpes` usa la del intento.
+- **Reacciones:** las dispara la regla, como hoy, y `fase_golpes` llama a
+  `como_golpear`. Las reglas ya le consultan cosas a la dirección (como
   `en_carrera`), así que no es una dependencia nueva.
 
 ### 4.2 Golpe a la persona
 
 ```
-mod_atacante = ataque − penalidad_herido
-             + (5 si i tiene arma y j no) − (5 si i no tiene arma)
-             + (10 si j está incapacitado)
-defensa_j    = 0 si desprevenido, si no: defensa + bono_escudo(si no está destruido
-               ni j incapacitado)
-proteccion_j = 0 si desprevenido, si no: proteccion(arma, armadura_j)
-margen       = dado + mod_atacante − (10 + defensa_j + compañeros)
-acierto      = dado == 20 || (dado != 1 && margen >= 0 && !parado)
-herida       = (dado == 20 || margen >= 5 + proteccion_j) && !invulnerable
+suma_atacante = ataque − penalidad_herido
+              + (5 si i tiene arma y j no) − (5 si i no tiene arma)
+              + (10 si j está incapacitado)
+defensa_j     = 0 si desprevenido, si no: defensa + bono_escudo(si es mediano o grande,
+                no está destruido y j no está incapacitado)
+proteccion_j  = 0 si desprevenido, si no: proteccion(arma, armadura_j)
+umbral_acierto = 10 + defensa_j + compañeros − suma_atacante
+margen        = dado − umbral_acierto
+acierto       = dado == 20 || (dado != 1 && margen >= 0 && !parado)
+herida        = (dado == 20 || margen >= 5 + proteccion_j) && !invulnerable
 ```
 
 - **Desaparece** el `golpes == 2` automático: el incapacitado tiene +10.
@@ -271,11 +330,9 @@ herida       = (dado == 20 || margen >= 5 + proteccion_j) && !invulnerable
 - **Salvación:** si hay herida, se tira un d20 por cada pieza de
   `salvaciones`, en orden, hasta que una llegue. Si alguna llega, no hay
   herida (diseño §7). Se tira también contra el 20 y contra el incapacitado,
-  pero no por el desprevenido.
-  Solo se tira si la ficha tiene la pieza, así que sin casco ni escudo chico
-  no se gasta azar.
-- **La herida suma `heridas(arma)`** a `golpes`, con tope 3. El golpe
-  desarmado hace una herida.
+  pero no por el desprevenido. Solo se tira si la ficha tiene la pieza, así
+  que sin casco ni escudo chico no se gasta azar.
+- **La herida suma `heridas(arma)`** a `golpes`, con tope 3.
 - **Acorralado:** sin casilla para ceder, el golpe hiere como hoy, con
   `heridas(arma)` y con salvación.
 - Reacción que acierta: frena, como hoy, aunque la persona se salve.
@@ -304,9 +361,11 @@ la misma semilla da siempre el mismo combate.
 ## 5. Alcance: el cubo de golpe
 
 El contrato 17 define `alcance_golpe(atacante)` como una consulta aparte del
-contacto, que hoy da 1. El equipo solo cambia lo que devuelve:
+contacto, que hoy da 1. Todavía no está en el código: si este plan llega
+antes, la crea con la misma firma (§8).
 
 - `alcance_golpe(f)` = el mayor `alcance` entre sus armas: 2 si lleva lanza.
+  `llega(a, b, arma)` dice si un arma en `a` llega a `b`.
 - **Llegar a dos casillas:** `b` está a alcance 2 de `a` si está a alcance 1,
   o si ninguna de las casillas del medio es pared ni sólido. Las del medio
   son, en cada eje, la del centro si la diferencia es 2, o las dos puntas si
@@ -317,8 +376,8 @@ contacto, que hoy da 1. El equipo solo cambia lo que devuelve:
   §2), la reacción de `fase_golpes` y, desde la etapa 5, el mapa de peligro
   y la postura (§6). `como_golpear` lo usa por arma: a dos casillas solo
   llega la lanza.
-- **Quién no:** `contacto()`, `bono_por_companeros`, recoger, abrir,
-  formarse y percibir.
+- **Quién no:** `contacto()`, `bono_por_companeros`, recoger, abrir, tomar,
+  liberar, formarse y percibir.
 - **Costo:** el chequeo de dos casillas mira hasta cuatro casillas del medio,
   y solo para quien lleva lanza.
 
@@ -326,53 +385,86 @@ contacto, que hoy da 1. El equipo solo cambia lo que devuelve:
 
 - **Atacar:** la IA elige a quién como hoy, y cómo con `como_golpear`, que
   va en el intento (§4.1).
-- **Estimación de la carga** (`Combatiente` en `postura/choque.rs`): guarda el
-  equipo y `hiere()` elige el golpe con `como_golpear` y devuelve las
-  heridas esperadas con las tablas del §4.2, para que la IA no cargue contra
-  un caballero creyendo que lo hiere con 15. Puede leer el equipo del rival,
-  porque la IA puede ver el estado interno.
-- **Mapa de peligro y postura:** hasta la etapa 4 siguen con alcance 1, y un
-  lancero puede pegarle a quien se acerque sin que el mapa lo prevea. En la
-  etapa 5 pasan a `alcance_golpe`, para que el plan no termine sin contar el
-  alcance de la lanza (diseño §8). La IA sigue sin buscar a propósito esa
-  distancia.
+- **Estimación de la carga** (`Combatiente` en `postura/choque.rs`): guarda
+  el equipo, arma el `Encaro` con sus valores y elige el golpe con
+  `elegir_golpe`, con todas las armas, porque en el choque todos quedan en
+  contacto. `hiere()` devuelve las heridas que espera hacer por golpe: lo
+  que aguanta el otro dividido por los intentos del camino elegido. Esta vez
+  sí cuenta las salvaciones, porque estima daño y no elige camino. Con espada
+  contra alguien sin armadura ni casco da lo mismo que hoy. Así la IA no
+  carga contra un caballero creyendo que lo hiere con 15. Puede leer el
+  equipo del rival, porque la IA puede ver el estado interno.
+- **Pesos de la postura** (`acierto_relativo`): quedan. Es un peso relativo
+  entre el golpe que se recibe y el que se devuelve, y hoy ya no mira los
+  rasgos de nadie. Si las pruebas muestran que la postura juzga mal a los
+  bien armados, pasa a las preguntas del §4.1 en un cambio aparte, no como
+  parche.
+- **Mapa de peligro y postura** (etapa 5): hasta la etapa 4 siguen con alcance
+  1, y un lancero puede pegarle a quien se acerque sin que el mapa lo prevea.
+  En la etapa 5 cuentan el alcance de cada rival. Antes de tocarlos se
+  inventaría cada uso del contacto en `peligro.rs`, `amenaza.rs` y la
+  postura, diciendo cuál pasa al alcance y cuál queda en contacto, por
+  ejemplo dónde puede pegar un rival y dónde hay que pararse para atacar. Ese
+  inventario se revisa con el usuario antes del código. La IA sigue sin
+  buscar a propósito la distancia de la lanza.
 - **Las clases no cambian la IA:** decide por el equipo, no por el nombre de
   la clase, así que una clase nueva del contenido no pide código.
 
 ## 7. Sucesos, trazas y presentación
 
-- `Suceso::Golpe` suma `escudo: bool`. Con `escudo`, `acierto` quiere decir
-  que lo dañó. Quien busca «quién hirió a quién» (el encuadre de la herida)
-  filtra `escudo == false`.
-- **Sucesos nuevos:**
-  - `Suceso::EscudoDanado { ficha, por, destruido }`;
-  - `Suceso::Salvado { ficha, por, pieza }`.
-- `Traza::Golpe` suma `arma`, `escudo` (si fue al escudo), `proteccion` y las
-  salvaciones tiradas.
-- **App:** el encuadre suma dos efectos, «escudo dañado o roto» y «el casco lo
-  salva», con su frase debajo de la acción, como los demás. Los nombres de
-  las piezas salen de `equipamiento.ron`. El registro de combate los anota.
+```rust
+enum ResultadoGolpe { Fallo, Acierto, EscudoDanado, EscudoRoto }
+Suceso::Golpe { atacante, blanco, reaccion, forma: FormaDeGolpe, resultado: ResultadoGolpe }
+Suceso::Salvado { ficha, por, pieza }
+```
+
+- **`acierto: bool` pasa a ser `resultado`.** Con un `bool` y un campo
+  `escudo` aparte, cada consumidor que lee `acierto` tendría que acordarse de
+  mirar `escudo`, y uno solo que se olvide lee un golpe al escudo como un
+  golpe a la persona. Con el resultado, el compilador marca cada consumidor
+  y cada uno decide:
+  - **solo la persona** (`Acierto`): el encuadre de la herida, el que busca a
+    quién dejaron fuera de combate en `seguimiento.rs`, y la cuenta de
+    aciertos de las pruebas;
+  - **cualquier golpe** (`..`): el ruido y la alarma de `vigilancia.rs`, y
+    los participantes de un comportamiento;
+  - **progreso** (`es_progreso`): todo menos `Fallo`, así dañar el escudo
+    cuenta para no bloquear un comportamiento.
+- **`Suceso::Salvado`** va después del golpe que acertó y no hirió por la
+  salvación. `Suceso::Herida` no cambia.
+- `Traza::Golpe` suma la forma, la protección y las salvaciones tiradas.
+- **App:**
+  - la marca del golpe en el tablero (`*` y `-`) mira si el resultado no es
+    `Fallo`;
+  - el texto del golpe cuenta el escudo («le daña el escudo», «le rompe el
+    escudo») con los nombres de `equipamiento.ron`;
+  - el encuadre suma dos efectos, «escudo dañado o roto» y «el casco lo
+    salva», con su frase debajo de la acción, como los demás;
+  - el registro de combate los anota.
 - **Letra de la clase:** `FichaEncuentro` suma la letra de la clase de la
-  ficha, y `letra_de` la usa donde hoy pone la `E`. El grupo, la gente,
-  quien no pelea y las marcas de herida siguen como hoy (diseño §9.1).
+  ficha, buscada por `IdClase`, y `letra_de` la usa donde hoy pone la `E`.
+  El grupo, la gente, quien no pelea y las marcas de herida siguen como hoy
+  (diseño §9.1).
 - **Color:** sigue diciendo el bando, como hoy (diseño §9.1).
 - **Terminal:** en la primera versión, solo texto y la marca en el tablero. El
   sonido va después, como en las etapas de la presentación dramática.
 
 ## 8. Coordinación con las acrobacias
 
-- **`alcance_golpe` lo crea el primero que llegue.** Si al juntar las ramas
-  ya existe, el equipo solo cambia su valor. Si no, este contrato lo crea con
-  la misma firma y el cubo de 1 del contrato 17.
+- **`alcance_golpe` lo crea el primero que llegue.** Hoy no está en el código
+  ni en esta rama: el PLAN-2026-095 todavía no se aprobó. Si al juntar ya
+  existe, el equipo solo cambia su valor y suma `llega` por arma. Si no, este
+  plan lo crea en la etapa 3, con la misma firma y el cubo de 1 del
+  contrato 17.
 - **Los mismos lugares:** las dos ramas cambian los seis sitios que emiten
   `Intento::Atacar` y la reacción de `fase_golpes`. Al juntarlas, el cambio
   es el mismo: `contacto()` pasa a `alcance_golpe`.
 - **La caída** suma un golpe común por la vía de `golpes`, sin pasar por
   `resolver_golpes`: no tira salvación ni toca el escudo.
 - **El derribado** es blanco válido: se le pega con las mismas reglas, sin
-  bono por estar en el piso.
-- **`Ficha`** suma campos en las dos ramas (`equipo` y `clase` acá; derribado y
-  fallos allá): las dos construcciones de `colocacion.rs` van a chocar al
+  bono por estar en el piso, y usa su escudo.
+- **`Ficha`** suma campos en las dos ramas (`equipo` y `clase` acá; derribado
+  y fallos allá): las dos construcciones de `colocacion.rs` van a chocar al
   juntar, y se resuelven sumando los campos.
 - **`Encuentro::generar`** suma el parámetro de clases: si las acrobacias
   tocan esas firmas, el choque se resuelve sumando los dos cambios.
@@ -381,7 +473,9 @@ contacto, que hoy da 1. El equipo solo cambia lo que devuelve:
 
 Solo las críticas:
 
-- **Tablas:** una por tabla, contra los números del diseño.
+- **Umbrales y tablas:** una prueba por tabla, contra los números del diseño,
+  y una que compruebe que las preguntas y la resolución dan lo mismo con el
+  mismo dado.
 - **Contenido:** una prueba que pase por las seguridades de carga del §3.4,
   y que el contenido base cargue.
 - **Golpe:**
@@ -397,46 +491,61 @@ Solo las críticas:
   - el daño al escudo nunca pasa a la persona;
   - la reacción que daña el escudo frena.
 - **Alcance:** la lanza llega a dos por encima de una persona y no por encima
-  de una pared; la reacción del lancero frena a quien se acerca.
+  de una pared, ni rodeándola; la reacción del lancero frena a quien se
+  acerca.
 - **Elección:** los seis casos de la tabla del diseño §6, más la lanza
   contra escudo grande sin armadura, que va a la persona. Contra un
-  incapacitado o un desprevenido, nadie va al escudo.
-- **Combates de prueba:** `CombateDePrueba` suma la clase de cada bando, por
-  defecto persona para los dos, así la serie de hoy no cambia. Se suman
-  combates de equipo distinto: espada contra malla, hacha contra escudo
-  mediano, lanceros contra espadachines.
-- **Pruebas que se adaptan:** las que fijan dados contra guardias genéricos
-  pueden cambiar, porque ahora llevan coraza, casco y escudo chico. Se
-  adaptan con cambios mínimos o dándoles a los genéricos la clase persona.
-  Las pruebas del núcleo arman sus `Clases` en código, con lo mínimo que usan.
+  incapacitado o un desprevenido, nadie va al escudo. La carga con espada y
+  sin armadura estima lo mismo que hoy.
+- **Sincronía:** un evento que le cambia la clase a un actor que pelea da el
+  error de sincronía.
+- **Pruebas del núcleo:** arman sus `Clases` en código con todo en persona
+  (espada y nada más), así las que fijan dados contra guardias genéricos no
+  cambian. Solo cambian las que le pegan a un incapacitado con un dado bajo,
+  porque ese golpe deja de ser automático para todos (diseño §7). Las de la
+  app cargan el contenido real: donde los guardias ahora llevan coraza, casco
+  y escudo chico, se adaptan con cambios mínimos.
+- **Combates de prueba:** `CombateDePrueba` fija la clase de cada bando, una
+  clave de `clases.ron`, por defecto persona para los dos. Así la serie de
+  hoy solo cambia por el golpe al incapacitado, que cambia para todos. Se
+  suman combates con las clases del contenido, por ejemplo
+  caballeros contra personas, guerreros ligeros contra pesados y guardias de
+  ciudad contra ladrones. El hacha, que hoy no lleva ninguna clase, queda
+  cubierta por las pruebas del golpe.
 - **Banco:** los combates duran más, así que los números de referencia se
-  van a mover. No se regraban sin preguntar.
+  van a mover. Se mide en las etapas 4 y 5, que tocan la IA, sin regrabar.
 
 ## 10. Etapas
 
-1. **Modelo, contenido y asignación:**
+1. **Modelo, contenido y asignación:** nadie usa el equipo todavía, y el
+   juego no cambia.
    - `equipo.rs`, `Ficha.equipo` y `Ficha.clase`;
    - `equipamiento.ron`, `clases.ron` y su carga, con las seguridades;
    - la descripción optativa de las características;
-   - las clases en `generar` y en la colocación.
+   - las clases en `generar`, en el `Encuentro` y en la colocación;
+   - la clase en la sincronía de `aplicar_comandos`.
+2. **Golpe:**
+   - los umbrales y las preguntas;
+   - protección, heridas por arma, salvaciones, +10 al incapacitado,
+     desarmado y escudo;
+   - `ResultadoGolpe`, `Suceso::Salvado` y trazas;
+   - `como_golpear` y la forma en `Intento::Atacar`, con los consumidores
+     revisados uno por uno.
+3. **Alcance:** `alcance_golpe` y `llega` por arma, y la lanza a dos, en
+   ataques y reacciones.
+4. **IA de la carga:** `Combatiente` con el equipo y `hiere()` con las
+   preguntas.
+5. **Mapa de peligro y postura con el alcance de la lanza,** con su inventario
+   revisado antes del código.
+6. **Presentación:** la letra de la clase, y los textos, efectos y registro
+   de escudo y salvación.
+7. **Combates de prueba con clases distintas,** y prueba jugable.
 
-   Nadie usa el equipo todavía: el juego no cambia.
-2. **Golpe:** protección, heridas por arma, salvaciones, +10 al
-   incapacitado, desarmado y escudo, con sucesos y trazas; `como_golpear` y
-   la elección en `Intento::Atacar`.
-3. **Alcance:** `alcance_golpe` por arma y lanza a dos, en ataques y
-   reacciones.
-4. **IA:** `Combatiente::hiere` con el equipo.
-5. **Mapa de peligro y postura** con `alcance_golpe`: el alcance de la
-   lanza.
-6. **Presentación:** la letra de la clase, y los efectos y el registro de
-   escudo y salvación.
-7. **Combates de prueba con equipo distinto,** y prueba jugable.
+## 11. Decisiones técnicas
 
-## 11. Decisiones técnicas para revisar
-
-Las tomé al bajar el diseño al código. El usuario las revisó el
-2026-12-24: cambió la 1, la 2 y la 3, y aprobó la 4 a la 11.
+Las tomé al bajar el diseño al código. El usuario revisó las once primeras
+el 2026-12-24: cambió la 1, la 2 y la 3, y aprobó la 4 a la 11. De la 12 a la
+16 salieron del repaso del código y están para revisar.
 
 1. **Cambiada:** cómo golpear lo decide la IA y va en el intento; la
    reacción usa la misma función (§4.1). Antes era una función de las reglas
@@ -453,7 +562,7 @@ Las tomé al bajar el diseño al código. El usuario las revisó el
 5. **Mapa de peligro y postura con alcance 1** hasta la etapa 5, que les
    suma el de la lanza antes de cerrar el plan (§6).
 6. **Combates de prueba con la clase persona por defecto,** para que la
-   serie de hoy no cambie (§9).
+   serie de hoy solo cambie por el golpe al incapacitado (§9).
 7. **La letra de la clase reemplaza solo la `E`:** el grupo sigue con A, B, C…,
    y el sirviente y la gente, con `s` y `g`, sin clase (§7).
 8. **La letra es una letra de cualquier lengua que ocupe una columna,** y no
@@ -464,14 +573,35 @@ Las tomé al bajar el diseño al código. El usuario las revisó el
     encuentro (§3.3).
 11. **La descripción de las clases también es optativa,** porque entran al
     mismo catálogo que las características (§3.4).
+12. **Una sola cuenta del golpe sobre valores** (`Lado`, `Encaro`, umbrales):
+    la usan la resolución, las preguntas y la carga, sin repetir la fórmula
+    (§3.1 y §3.2).
+13. **`acierto` pasa a ser un resultado** con el escudo, en vez de sumar un
+    `bool`, para que el compilador obligue a revisar cada consumidor (§7).
+14. **La clase entra en la sincronía de `aplicar_comandos`,** igual que
+    `fuerte` y `agil` (§3.3).
+15. **La carga cuenta las salvaciones** al estimar el daño, aunque la
+    elección del camino no las cuente; y los pesos de la postura
+    (`acierto_relativo`) quedan como están (§6).
+16. **Las pruebas del núcleo usan clases de prueba con todo en persona,** para
+    no cambiar las que fijan dados; las de la app usan el contenido real
+    (§9).
 
 ## 12. Riesgos
 
 - **Combates más largos.** Es buscado (diseño §13.1), pero puede destapar
   trabas que hoy no aparecen porque todo termina rápido. El contador de
   pulsos sin avance de los combates de prueba ayuda a verlas.
+- **Bloqueo por falta de progreso:** un comportamiento se bloquea a los 8
+  pulsos sin progreso. Con equipo pesado hay más fallos seguidos, aunque los
+  aciertos que no hieren empujan y cuentan como progreso. Si las pruebas
+  muestran bloqueos falsos, se revisa qué es progreso en una pelea pareja, no
+  se sube el número.
 - **Lanceros y mapa de peligro:** hasta la etapa 5, la IA va a caminar
   dentro del alcance de una lanza sin preverlo. Si en las pruebas de las
   etapas 2 a 4 eso arruina las cargas, no se emparcha: lo resuelve la etapa 5.
+- **Rendimiento de la etapa 5:** el mapa de peligro es la parte más cara de
+  la decisión. Contar el alcance por rival se mide con el banco antes de
+  cerrar la etapa.
 - **Choque al juntar las ramas** en `Ficha`, en `generar` y en los sitios que
   emiten ataques (§8).

@@ -5,6 +5,7 @@
 | Estado | Diseño acordado con el usuario (2026-12-23); clases y contenido editable (2026-12-24); sin código |
 | Rama | `feature/acrobatics-n-equipment` |
 | Técnica | [Contrato 18](../tecnica/acciones/18-equipamiento-de-combate.md) |
+| Plan | [PLAN-2026-096](../planes/pendientes/2026-12-24-96-equipamiento-de-combate.md) |
 | En paralelo | [Acciones acrobáticas](./acciones-acrobaticas.md), que desarrolla otra IA al mismo tiempo (§11) |
 
 ## 1. Qué se busca
@@ -393,10 +394,11 @@ juntan al final. Para que se preparen igual:
 
 ## 12. Cómo se prueba
 
-Con los combates de prueba: bandos iguales en todo salvo el equipo, por
-ejemplo espada contra malla, hacha contra escudo mediano o lanza contra
-espada. La serie de siempre sigue con equipo igual en los dos bandos, porque
-ahí se juzga la IA y no el equilibrio.
+Con los combates de prueba: bandos iguales en todo salvo la clase, por
+ejemplo caballeros contra personas, guerreros ligeros contra pesados o
+guardias de ciudad contra ladrones. La serie de siempre sigue con la misma
+clase en los dos bandos, porque ahí se juzga la IA y no el equilibrio. El
+hacha, que hoy no lleva ninguna clase, se prueba en las pruebas del golpe.
 
 ## 13. Deudas registradas
 

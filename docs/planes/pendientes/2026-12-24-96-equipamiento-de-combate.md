@@ -1,0 +1,203 @@
+# Plan: equipamiento de combate
+
+| Campo | Valor |
+|---|---|
+| ID | PLAN-2026-096 |
+| Estado | Pendiente; no aprobado para implementación |
+| Creado | 2026-12-24 |
+| Actualizado | 2026-12-24 |
+
+## Resultado buscado
+
+Cada combatiente pelea con el equipo de su clase. El arma, el escudo, el
+casco y la armadura cambian el golpe como dice el diseño:
+- la armadura sube el número para herir;
+- las armas de guerra hacen dos heridas;
+- el escudo se puede romper;
+- el casco salva.
+
+La IA elige con qué arma pega y si va a la persona o al escudo, contando qué
+camino la lleva antes a dejar al rival fuera de combate. La lanza pega a dos
+casillas y el mapa de peligro lo sabe. En el tablero cada clase se ve con su
+letra, y el texto del combate cuenta el escudo y las salvaciones. Un
+diseñador puede renombrar las piezas y armar clases nuevas en el contenido.
+
+## Referencias
+
+- Diseño: [equipamiento de combate](../../diseno/equipamiento-de-combate.md),
+  acordado.
+- Diseño técnico: [contrato 18](../../tecnica/acciones/18-equipamiento-de-combate.md),
+  versión 0.6. Las etapas son las del §10.
+- Cubo de golpe: [contrato 17](../../tecnica/acciones/17-acciones-acrobaticas.md);
+  el [PLAN-2026-095](./2026-12-23-95-trepar.md), de trepar, sigue en
+  preparación.
+- Combate en capas: [contrato 16](../../tecnica/acciones/16-combate-refactor-en-capas.md).
+- Combates de prueba: [PLAN-2026-094](../completados/2026-12-23-94-combates-de-prueba.md).
+
+## Alcance
+
+### Incluido
+
+- Las piezas, sus tablas y los umbrales del golpe en `encuentros/equipo.rs`.
+- `equipamiento.ron` y `clases.ron`, con su carga y sus seguridades; el
+  catálogo de características unido con las clases y la descripción
+  optativa.
+- La clase y el equipo de cada ficha, asignados al armar el encuentro, y la
+  clase en la sincronía de los eventos.
+- El golpe con equipo: protección, heridas por arma, escudo, salvaciones,
+  +10 al incapacitado, desarmado y desprevenido.
+- Las preguntas de las reglas y la decisión de la IA de cómo golpear, en los
+  ataques y en las reacciones.
+- El alcance de la lanza en los ataques, las reacciones, el mapa de peligro y
+  la postura.
+- La estimación de la carga con el equipo.
+- `ResultadoGolpe`, `Suceso::Salvado`, trazas, textos, efectos del encuadre,
+  registro y la letra de la clase en el tablero.
+- Los combates de prueba con una clase por bando, y combates nuevos con
+  clases distintas.
+
+### No incluido
+
+- Arcos y flechas.
+- La lentitud del equipo pesado (diseño §13.2).
+- La lucha cuerpo a cuerpo (diseño §13.3).
+- Inventario, compras, recoger o cambiar de equipo.
+- La lanza dentro de la carga.
+- Que la IA busque a propósito la distancia de la lanza.
+- Efectos de los objetos únicos.
+- Que la lanza llame la atención en la calle.
+- El sonido del escudo y las salvaciones.
+- El equipo en trepar, saltar o nadar.
+- Clases para culturas y reinos, o una clase que lleve hacha.
+
+## Precondiciones
+
+- Diseño acordado con el usuario (2026-12-23 y 2026-12-24).
+- Contrato 18, versión 0.6: el usuario revisó las decisiones 1 a 11 del §11.
+  Las 12 a 16 salieron del repaso del código y se revisan con este plan.
+- Visto bueno del usuario para empezar el código.
+- Rama `feature/acrobatics-n-equipment`.
+
+## Pasos
+
+Cada etapa y sub-etapa se commitea al cerrarla, con este plan actualizado.
+Antes de la etapa 1 se corren las tres suites para anotar los fallos
+conocidos de partida.
+
+1. [ ] **Modelo, contenido y asignación.** Nadie usa el equipo todavía, y el
+   juego no cambia (contrato 18, §3).
+   1. [ ] `equipo.rs`: piezas, `Equipo`, `Clases`, `IdClase`, `Lado`,
+      `Encaro`, tablas y umbrales. `Ficha` suma `equipo` y `clase`.
+   2. [ ] Contenido: `equipamiento.ron` y `clases.ron` con las seis clases y
+      sus descripciones, y `caballero` en el príncipe y su sirviente. Carga
+      en `contenido.rs` con las seguridades del §3.4. El catálogo de
+      características se une con las clases y la descripción pasa a ser
+      optativa.
+   3. [ ] `generar` y `generar_forzado` reciben las clases y el `Encuentro`
+      las guarda. La colocación asigna clase y equipo, y dos clases dan error.
+      La serie de prueba de la app pasa las clases. `CombateDePrueba` fija la
+      clase de cada bando, persona por defecto. Las pruebas del núcleo usan
+      clases de prueba con todo en persona.
+   4. [ ] `aplicar_comandos` compara también la clase.
+   5. [ ] Pruebas críticas:
+      - las tablas;
+      - las seguridades de carga;
+      - que el contenido base cargue;
+      - la sincronía con el actor.
+
+      Las suites dan los mismos fallos de partida y la serie `--combates` no
+      cambia.
+2. [ ] **Golpe** (contrato 18, §4 y §7).
+   1. [ ] Las preguntas (`caras_*`, `golpes_para_*`), con una prueba de que
+      coinciden con la resolución para el mismo dado.
+   2. [ ] `resolver_golpes` con los umbrales:
+      - protección y heridas por arma;
+      - +10 al incapacitado y desarmado;
+      - el desprevenido sin equipo;
+      - salvaciones, también para el acorralado.
+   3. [ ] El golpe al escudo: su tabla, sin empujón ni desborde, y la
+      reacción que lo daña frena.
+   4. [ ] `ResultadoGolpe`, `Suceso::Salvado` y la traza. Cada consumidor de
+      `Suceso::Golpe` se revisa uno por uno, según el §7.
+   5. [ ] `elegir_golpe` y `como_golpear` en la dirección. La forma va en
+      `Intento::Atacar` en los seis lugares, y la reacción la pide en
+      `fase_golpes`.
+   6. [ ] Pruebas críticas del golpe, el escudo y la elección (§9). Se
+      adaptan las pruebas de la app que pelean contra guardias con equipo y
+      las que le pegan a un incapacitado con un dado bajo.
+3. [ ] **Alcance** (contrato 18, §5).
+   1. [ ] `alcance_golpe` y `llega` por arma, con la lanza a dos casillas
+      por las del medio.
+   2. [ ] Los seis lugares y la reacción usan el alcance. En la misión de
+      matar, atacar mira el alcance, y tomar y liberar siguen con el
+      contacto.
+   3. [ ] Pruebas:
+      - la lanza llega por encima de una persona;
+      - no llega por encima de una pared ni rodeándola;
+      - la reacción del lancero frena a quien se acerca.
+4. [ ] **IA de la carga** (contrato 18, §6). `Combatiente` guarda el equipo,
+   y `hiere()` usa las preguntas, el camino que elegiría y las salvaciones.
+   Una prueba: con espada y sin armadura estima lo mismo que hoy. Se mide con
+   el banco, sin regrabar.
+5. [ ] **Mapa de peligro y postura con el alcance de la lanza** (contrato 18,
+   §6).
+   1. [ ] Inventario de cada uso del contacto en `peligro.rs`, `amenaza.rs` y
+      la postura: cuál pasa al alcance y cuál queda en contacto. Se escribe en
+      el contrato 18 y se revisa con el usuario. No hay código hasta su visto
+      bueno.
+   2. [ ] La implementación del inventario aprobado.
+   3. [ ] Se mide con el banco, sin regrabar. Si la decisión se vuelve
+      notablemente más lenta, se avisa antes de cerrar la etapa.
+6. [ ] **Presentación** (contrato 18, §7).
+   - La letra de la clase en `FichaEncuentro` y en `letra_de`.
+   - Los textos del golpe con el escudo y la salvación, con los nombres de
+     `equipamiento.ron`.
+   - Los efectos del encuadre y el registro de combate.
+7. [ ] **Combates de prueba con clases distintas y prueba jugable.**
+   - Se suman a la serie, por ejemplo, caballeros contra personas, guerreros
+     ligeros contra pesados y guardias de ciudad contra ladrones.
+   - El usuario juega la serie y el juego.
+
+## Verificación
+
+- [ ] `cargo build --release` y `cargo build` sin errores.
+- [ ] Las suites del núcleo, la app y la terminal con `--release`, sin
+      fallos nuevos frente a los de partida.
+- [ ] `--combates`: hasta la etapa 6 se juega como hoy, salvo el golpe al
+      incapacitado. Desde la etapa 7 incluye las clases distintas.
+- [ ] La prueba de elección cumple la tabla del diseño §6.
+- [ ] El contenido base carga, y cada seguridad del §3.4 rechaza su caso.
+- [ ] El banco se mide en las etapas 4 y 5 sin `GRABAR`.
+- [ ] Prueba jugable del usuario.
+- [ ] Se cumplieron los controles y la definición de terminado de
+      `docs/metodologia-desarrollo.md`.
+
+## Riesgos y decisiones operativas
+
+- **Formato:** `rustfmt --edition 2024` archivo por archivo. Nunca
+  `cargo fmt`, nunca sobre `contenido.rs` ni sobre `desert-tiger-app/src/lib.rs`.
+- **Pruebas y banco:** las pruebas corren con `--release`, y las corridas
+  largas, en segundo plano. El banco nunca se corre con `GRABAR`.
+- **Rama:** los commits quedan en la rama, sin push.
+- **Bloqueo por falta de progreso:** con equipo pesado hay más fallos
+  seguidos. Si aparecen bloqueos falsos, se revisa qué es progreso, no se
+  sube el número (contrato 18, §12).
+- **Lanceros antes de la etapa 5:** la IA camina dentro del alcance de una
+  lanza sin preverlo. Si eso arruina las cargas en las etapas 2 a 4, no se
+  emparcha: lo resuelve la etapa 5.
+- **Choque con las acrobacias:** `Ficha`, `generar` y los seis lugares que
+  emiten ataques cambian en las dos ramas (contrato 18, §8).
+
+Esta sección no puede crear reglas de juego ni decisiones técnicas. Si durante
+la ejecución aparece una, se actualiza y aprueba primero su documento canónico;
+el plan solo registra el enlace y el efecto sobre el trabajo.
+
+## Resultado de la implementación
+
+> Completar antes de mover a `completados/`.
+
+- Fecha de finalización:
+- Resultado:
+- Verificaciones ejecutadas:
+- Desviaciones respecto del plan:
+- Trabajo posterior:

@@ -32,6 +32,13 @@ implementados y verificados técnicamente. La
 [revisión jugable del usuario](../revision-jugable-base-encuentros.md) está
 pendiente. Los seis planes se archivan juntos después de registrar esa respuesta.
 
+## Equipamiento de combate
+
+El [PLAN-2026-096](./2026-12-24-96-equipamiento-de-combate.md) lleva al juego
+las armas, los escudos, los cascos y las armaduras de cada clase, con las
+clases y los nombres de las piezas editables en el contenido. Está pendiente
+del visto bueno del usuario para empezar el código.
+
 ## Acciones acrobáticas
 
 El [PLAN-2026-095](./2026-12-23-95-trepar.md) está en preparación para
