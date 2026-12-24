@@ -151,9 +151,20 @@ impl Evaluador {
             .filter(|c| !propias.contains(c))
             .collect();
         let tiempo = |c: usize| llegadas.iter().map(|t| t[c]).min().unwrap_or(SIN_LLEGADA);
-        let primero = candidatos
+        // Cuándo le puede pegar el primer rival: un lancero, también desde dos
+        // casillas (contrato 18, §6.1). Los lugares siguen siendo los
+        // pegados.
+        let primero = llegadas
             .iter()
-            .map(|c| tiempo(*c))
+            .zip(&self.fuentes)
+            .flat_map(|(t, (id, _))| {
+                casillas
+                    .iter()
+                    .flat_map(|c| self.golpea(*id, *c))
+                    .filter(|c| !propias.contains(c))
+                    .map(|c| t[c])
+                    .collect::<Vec<_>>()
+            })
             .min()
             .unwrap_or(SIN_LLEGADA);
         if primero == SIN_LLEGADA {

@@ -238,13 +238,20 @@ campamento, interfaz y música de siempre).
    objetivo pasan de 145 a 160 y de 122 a 136 en Calles con río.
 5. [ ] **Mapa de peligro y postura con el alcance de la lanza** (contrato 18,
    §6).
-   1. [ ] Inventario de cada uso del contacto en `peligro.rs`, `amenaza.rs` y
+   1. [x] Inventario de cada uso del contacto en `peligro.rs`, `amenaza.rs` y
       la postura: cuál pasa al alcance y cuál queda en contacto. Se escribe en
       el contrato 18 y se revisa con el usuario. No hay código hasta su visto
       bueno.
-   2. [ ] La implementación del inventario aprobado.
+   2. [x] La implementación del inventario aprobado.
+      Hecho: aprobado por el usuario el 2026-12-24 (contrato 18, §6.1).
+      La implementación usa `terreno::a_dos` y, en la postura, `a_dos` del
+      esqueleto (vacío si nadie lleva lanza) con `Evaluador::golpea`; el mapa
+      de peligro guarda sus lanceros. Las suites dan los fallos de partida.
    3. [ ] Se mide con el banco, sin regrabar. Si la decisión se vuelve
       notablemente más lenta, se avisa antes de cerrar la etapa.
+      Medido (2026-12-24): tiempo por pulso, mediana 3,5 → 4,0 ms y máximo
+      130,8 → 150,8 ms frente a la etapa 4 (un 15 % más). Los desenlaces
+      cambian poco. Se avisó al usuario antes de cerrar.
 6. [ ] **Presentación** (contrato 18, §7).
    - La letra de la clase en `FichaEncuentro` y en `letra_de`.
    - Los textos del golpe con el escudo y la salvación, con los nombres de

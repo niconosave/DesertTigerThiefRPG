@@ -172,6 +172,9 @@ pub(crate) struct EsqueletoEvaluador {
     pasos: Vec<Vec<(usize, u8)>>,
     /// Casillas en contacto cuerpo a cuerpo.
     contactos: Vec<Vec<usize>>,
+    /// Casillas a dos a las que llega una lanza (contrato 18, §6.1); vacías
+    /// si en el encuentro nadie lleva lanza.
+    a_dos: Vec<Vec<usize>>,
 }
 
 impl EsqueletoEvaluador {
@@ -216,11 +219,25 @@ impl EsqueletoEvaluador {
                     .collect()
             })
             .collect();
+        let hay_lanceros = enc.fichas.iter().any(|f| Encuentro::alcance_golpe(f) >= 2);
+        let a_dos = posiciones
+            .iter()
+            .map(|p| {
+                if !hay_lanceros {
+                    return vec![];
+                }
+                super::mundo::terreno::a_dos(escena, *p)
+                    .into_iter()
+                    .filter_map(|q| indice.get(&q).copied())
+                    .collect()
+            })
+            .collect();
         let e = std::sync::Arc::new(Self {
             posiciones,
             indice,
             pasos,
             contactos,
+            a_dos,
         });
         let mut pizarra = enc.derivados.pizarra.borrow_mut();
         // Uno por bando alcanza; se descartan los de grafos viejos.
@@ -371,6 +388,22 @@ impl Evaluador {
             .collect()
     }
 
+    /// Si `id` pega a dos casillas.
+    pub(super) fn lancero(&self, id: IdFicha) -> bool {
+        self.pelean.get(&id).is_some_and(|c| c.lancero())
+    }
+
+    /// Las casillas en las que pega `id` parado en `c`: en contacto y, si
+    /// lleva lanza, a dos (contrato 18, §6.1).
+    pub(super) fn golpea(&self, id: IdFicha, c: usize) -> impl Iterator<Item = usize> + '_ {
+        let a_dos: &[usize] = if self.lancero(id) {
+            &self.base.a_dos[c]
+        } else {
+            &[]
+        };
+        self.base.contactos[c].iter().chain(a_dos).copied()
+    }
+
     fn movil(&self, id: IdFicha) -> bool {
         self.miembros.iter().any(|(m, _, movil)| *m == id && *movil)
     }
@@ -414,9 +447,31 @@ impl Evaluador {
                 }
             }
         }
+        // Un lancero también pega desde dos casillas (contrato 18, §6.1).
+        let mut lugares_dos: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for (k, (_, i, _)) in nuestros.iter().enumerate() {
+            for &c in &self.base.a_dos[*i] {
+                if !ocupadas.contains(&c) {
+                    lugares_dos.entry(c).or_default().push(k);
+                }
+            }
+        }
+        let de = |r: usize, c: usize| {
+            let dos = self
+                .lancero(self.fuentes[r].0)
+                .then(|| lugares_dos.get(&c))
+                .flatten();
+            lugares.get(&c).into_iter().chain(dos).flatten().copied()
+        };
         let mut pares: Vec<(u8, usize, usize)> = vec![];
         for (r, t) in llegadas.iter().enumerate() {
-            for &c in lugares.keys() {
+            let dos = self
+                .lancero(self.fuentes[r].0)
+                .then_some(&lugares_dos)
+                .into_iter()
+                .flat_map(|l| l.keys());
+            let casillas: BTreeSet<usize> = lugares.keys().chain(dos).copied().collect();
+            for c in casillas {
                 if t[c] <= HORIZONTE_EXPOSICION {
                     pares.push((t[c], r, c));
                 }
@@ -424,14 +479,15 @@ impl Evaluador {
         }
         pares.sort();
         let mut puestos = BTreeSet::new();
-        let mut atacados: BTreeMap<usize, u8> = BTreeMap::new();
+        // Casilla atacada: cuándo y qué rival.
+        let mut atacados: BTreeMap<usize, (u8, usize)> = BTreeMap::new();
         for (t, r, c) in pares {
             if !puestos.contains(&r) && !atacados.contains_key(&c) {
                 puestos.insert(r);
-                atacados.insert(c, t);
+                atacados.insert(c, (t, r));
             }
         }
-        let Some(choque) = atacados.values().copied().min() else {
+        let Some(choque) = atacados.values().map(|(t, _)| *t).min() else {
             return 0;
         };
         // Lo que espera recibir cada uno de los nuestros de un golpe.
@@ -446,20 +502,21 @@ impl Evaluador {
             })
             .collect();
         let mut recibido: i64 = 0;
-        for (&c, &t) in &atacados {
-            let golpe = lugares[&c].iter().map(|k| expuesto[*k]).max().unwrap_or(0);
+        for (&c, &(t, r)) in &atacados {
+            let golpe = de(r, c).map(|k| expuesto[k]).max().unwrap_or(0);
             recibido += valor_choque(t - choque) * golpe;
         }
         let mut devuelto: i64 = 0;
-        for (_, i, movil) in &nuestros {
+        for (id, i, movil) in &nuestros {
             if !movil {
                 continue;
             }
-            devuelto += self.base.contactos[*i]
-                .iter()
+            // Los nuestros devuelven el golpe donde les llega su arma.
+            devuelto += self
+                .golpea(*id, *i)
                 .filter_map(|c| {
-                    let t = *atacados.get(c)?;
-                    let al_lado = self.base.contactos[*c]
+                    let (t, _) = *atacados.get(&c)?;
+                    let al_lado = self.base.contactos[c]
                         .iter()
                         .filter(|q| atacados.contains_key(q))
                         .count();
@@ -493,7 +550,7 @@ impl Evaluador {
             };
             for (k, t) in llegadas.iter().enumerate() {
                 let llegada = std::iter::once(i)
-                    .chain(self.base.contactos[i].iter().copied())
+                    .chain(self.golpea(self.fuentes[k].0, i))
                     .map(|c| t[c])
                     .min()
                     .unwrap_or(SIN_LLEGADA);
@@ -646,9 +703,12 @@ impl Evaluador {
         let llegadas = self.llegadas_rivales(&self.actual(), SIN_LLEGADA - 1);
         (0..self.base.posiciones.len())
             .map(|c| {
-                std::iter::once(c)
-                    .chain(self.base.contactos[c].iter().copied())
-                    .flat_map(|q| llegadas.iter().map(move |t| t[q]))
+                llegadas
+                    .iter()
+                    .zip(&self.fuentes)
+                    .flat_map(|(t, (id, _))| {
+                        std::iter::once(c).chain(self.golpea(*id, c)).map(|q| t[q])
+                    })
                     .min()
                     .unwrap_or(SIN_LLEGADA)
             })
@@ -694,11 +754,17 @@ impl Evaluador {
             .filter_map(|(_, p)| self.base.indice.get(p).copied())
             .filter(|c| *c != origen)
             .collect();
+        // Reacciona cada rival que le llega a la casilla de partida: pegado o,
+        // con lanza, a dos.
         let reacciones = u32::try_from(
-            self.base.contactos[origen]
+            self.fuentes
                 .iter()
-                .filter(|c| rivales.contains(c))
-                .count(),
+                .filter(|(id, s)| *s != origen && self.golpea(*id, *s).any(|c| c == origen))
+                .count()
+                + self.base.contactos[origen]
+                    .iter()
+                    .filter(|c| rivales.contains(c) && !self.fuentes.iter().any(|(_, s)| s == *c))
+                    .count(),
         )
         .unwrap_or(u32::MAX);
         let mut nodos = vec![SIN_NODO; self.base.posiciones.len()];

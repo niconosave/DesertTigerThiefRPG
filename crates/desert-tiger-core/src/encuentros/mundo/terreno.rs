@@ -153,6 +153,22 @@ pub(crate) fn alcance_dos(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
     })
 }
 
+/// Las casillas a dos de `p` a las que llega un golpe de lanza
+/// (`alcance_dos`), en orden de `y` y después de `x`.
+pub(crate) fn a_dos(t: &impl Terreno, p: Posicion) -> Vec<Posicion> {
+    let d = t.dimensiones();
+    let mut v = vec![];
+    for y in p.y.saturating_sub(2)..=p.y.saturating_add(2).min(d.alto.saturating_sub(1)) {
+        for x in p.x.saturating_sub(2)..=p.x.saturating_add(2).min(d.ancho.saturating_sub(1)) {
+            let q = Posicion { x, y, z: p.z };
+            if alcance_dos(t, p, q) {
+                v.push(q);
+            }
+        }
+    }
+    v
+}
+
 pub(crate) fn transicion_vertical(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
     let inferior = if a.z < b.z { a } else { b };
     a.z.abs_diff(b.z) == 1

@@ -95,6 +95,8 @@ pub(super) struct MapaPeligro<'a> {
     /// Las puntas de las vías de ataque.
     frente: Vec<Punta>,
     fuentes: Vec<IdFicha>,
+    /// Los rivales que pegan a dos casillas (contrato 18, §6.1).
+    lanceros: BTreeSet<IdFicha>,
 }
 
 impl<'a> MapaPeligro<'a> {
@@ -135,6 +137,12 @@ impl<'a> MapaPeligro<'a> {
             alcance_propio: Vec::new(),
             frente: Vec::new(),
             fuentes,
+            lanceros: enc
+                .fichas
+                .iter()
+                .filter(|f| Encuentro::alcance_golpe(f) >= 2)
+                .map(|f| f.id)
+                .collect(),
         };
         // El control de cada bando: las casillas pegadas a sus fichas. Frena
         // al otro y es la meta de sus vías.
@@ -225,7 +233,18 @@ impl<'a> MapaPeligro<'a> {
                     .filter(|&&(b, pulsos)| pulsos <= ALCANCE_INMEDIATO && libre(b))
                     .map(|&(b, _)| b),
             );
-            let golpea: BTreeSet<Posicion> = paradas.flat_map(|a| escena.contactos(a)).collect();
+            // Desde cada parada pega en contacto o, con lanza, a dos.
+            let lancero = Encuentro::alcance_golpe(r) >= 2;
+            let golpea: BTreeSet<Posicion> = paradas
+                .flat_map(|a| {
+                    let a_dos = if lancero {
+                        mundo::terreno::a_dos(&escena, a)
+                    } else {
+                        vec![]
+                    };
+                    escena.contactos(a).into_iter().chain(a_dos)
+                })
+                .collect();
             for q in golpea {
                 let n = capa.entry(q).or_insert(0);
                 *n = n.saturating_add(1);
@@ -326,19 +345,25 @@ impl<'a> MapaPeligro<'a> {
 
     // Consultas.
 
-    /// Lo que tarda el rival `s` en poder atacar `p`: en pararse en una
-    /// casilla en contacto con ella.
-    fn ataque(&self, tiempos: &Tiempos, p: Posicion) -> Option<u8> {
+    /// Lo que tarda el rival `rival` en poder pegar en `p`: en pararse en una
+    /// casilla desde la que le llega, en contacto o, con lanza, a dos.
+    fn ataque(&self, rival: IdFicha, tiempos: &Tiempos, p: Posicion) -> Option<u8> {
+        let a_dos = if self.lanceros.contains(&rival) {
+            mundo::terreno::a_dos(&self.escena, p)
+        } else {
+            vec![]
+        };
         self.escena
             .contactos(p)
             .into_iter()
+            .chain(a_dos)
             .filter_map(|q| tiempos.tiempo(&q))
             .min()
     }
     pub(super) fn llegada_rival(&self, p: Posicion) -> Option<u8> {
         self.alcance_rival
             .iter()
-            .filter_map(|(_, t)| self.ataque(t, p))
+            .filter_map(|(id, t)| self.ataque(*id, t, p))
             .min()
     }
     /// Llegada a `p` de los rivales que `cuenta`.
@@ -350,7 +375,7 @@ impl<'a> MapaPeligro<'a> {
         self.alcance_rival
             .iter()
             .filter(|(id, _)| cuenta(*id))
-            .filter_map(|(_, t)| self.ataque(t, p))
+            .filter_map(|(id, t)| self.ataque(*id, t, p))
             .min()
     }
     /// Llegada rival sin contar a `excluir`.
@@ -358,7 +383,7 @@ impl<'a> MapaPeligro<'a> {
         self.alcance_rival
             .iter()
             .filter(|(id, _)| *id != excluir)
-            .filter_map(|(_, t)| self.ataque(t, p))
+            .filter_map(|(id, t)| self.ataque(*id, t, p))
             .min()
     }
     /// Llegada de una ficha propia para pararse en `p`.
