@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Diseño acordado con el usuario (2026-12-23), sin código. Queda una sola propuesta por confirmar (§14) |
+| Estado | Diseño acordado con el usuario (2026-12-23), sin código |
 | Rama | `feature/acrobatics-n-equipment` |
 | Técnica | Pendiente: se escribe después de este documento |
 | En paralelo | [Acciones acrobáticas](./acciones-acrobaticas.md), que desarrolla otra IA al mismo tiempo (§11) |
@@ -177,9 +177,9 @@ contra cualquier armadura:
   contra las flechas, que todavía no existen.
 - **El daño del escudo dura solo el encuentro,** porque todo el equipo
   genérico se asigna al empezar el encuentro y se olvida al terminar (§9).
-- **La reacción también elige** si le pega a la persona o al escudo.
-  **Propuesta:** si le hace daño al escudo, frena el movimiento igual que un
-  acierto contra la persona.
+- **La reacción también elige** si le pega a la persona o al escudo. Si le
+  hace daño al escudo, frena el movimiento igual que un acierto contra la
+  persona.
 - **La IA elige el blanco y el arma que más le convengan.**
 - **Descartado:** en una versión anterior, el escudo recibía las heridas
   antes que la persona, y por eso no daba ventaja contra el hacha. Ahora el
@@ -346,10 +346,8 @@ ahí se juzga la IA y no el equilibrio.
   no existe.
 - **Hasta entonces**, la espada puede romperlo, pero solo con el 20 (§6).
 
-## 14. Lo que falta confirmar y lo que queda para después
+## 14. Lo que queda para después
 
-- **Por confirmar:** que la reacción que le hace daño al escudo frene el
-  movimiento (§6).
 - **El gambesón y escamas** no lo lleva ninguna clase todavía. Se usa poco;
   puede ser para una clase futura de guardaespaldas.
 - **Más clases**, cuando hagan falta.
