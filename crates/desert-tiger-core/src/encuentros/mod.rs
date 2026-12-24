@@ -14,14 +14,14 @@ mod elementos;
 mod equipo;
 pub use equipo::{
     Arma, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes, ClasesPersonaje, Equipo, Escudo,
-    IdClasePersonaje,
+    FormaDeGolpe, IdClasePersonaje, Pieza,
 };
 mod error;
 mod espacio;
 pub use error::ErrorEncuentro;
 mod generacion;
 mod pulso;
-mod reglas;
+pub(crate) mod reglas;
 use pulso::ResultadoGolpes;
 #[cfg(test)]
 use reglas::mover::{movimientos_permitidos, repartir_destinos};
@@ -674,6 +674,12 @@ pub enum Suceso {
         blanco: IdFicha,
         acierto: bool,
         reaccion: bool,
+    },
+    /// Una pieza le salvó una herida (contrato 18, §4.2).
+    Salvado {
+        ficha: IdFicha,
+        por: IdFicha,
+        pieza: Pieza,
     },
     Recogido {
         ficha: IdFicha,

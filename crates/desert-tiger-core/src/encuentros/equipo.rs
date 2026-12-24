@@ -116,6 +116,24 @@ impl Equipo {
     }
 }
 
+/// Cómo pega un golpe: con qué arma y si va al escudo o a la persona. La
+/// elige la IA (contrato 18, §4.1); `arma` `None` es desarmado.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FormaDeGolpe {
+    pub arma: Option<Arma>,
+    pub al_escudo: bool,
+}
+
+impl FormaDeGolpe {
+    /// Con la principal, a la persona.
+    pub fn principal(equipo: &Equipo) -> Self {
+        Self {
+            arma: equipo.principal.or(equipo.secundaria),
+            al_escudo: false,
+        }
+    }
+}
+
 /// Índice de una clase de personaje en `ClasesPersonaje`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub struct IdClasePersonaje(pub u8);

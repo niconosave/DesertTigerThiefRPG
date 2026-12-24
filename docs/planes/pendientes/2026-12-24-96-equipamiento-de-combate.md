@@ -145,11 +145,19 @@ campamento, interfaz y música de siempre).
       resolución va a usar esas mismas tiradas, así que coinciden por
       construcción. `caras_salvacion` da las caras de cada tirada, en orden.
       Prueba: las caras del escudo y los golpes para romper e incapacitar.
-   2. [ ] `resolver_golpes` con los umbrales:
+   2. [x] `resolver_golpes` con los umbrales:
       - protección y heridas por arma;
       - +10 al incapacitado y desarmado;
       - el desprevenido sin equipo;
       - salvaciones, también para el acorralado.
+      Hecho: `resolver_golpes` arma el `Encaro` (`Encuentro::encaro`) y usa
+      `acierta`, `hiere` y `heridas` de `equipo.rs`. `FormaDeGolpe` vive en
+      `equipo.rs`; hasta la 2.5 cada uno pega con su principal a la persona.
+      `Suceso::Salvado` ya se emite (no es progreso; el seguimiento lo cuenta
+      del que pega). **Agregado mío:** un golpe que hiere y se salva queda
+      como acierto justo: el atacado cede (o se frena, si era reacción). Las
+      pruebas que llaman a `resolver_golpes` usan `golpear::con_principal`.
+      Las suites dan los fallos de partida.
    3. [ ] El golpe al escudo: su tabla, sin empujón ni desborde, y la
       reacción que lo daña frena.
    4. [ ] `ResultadoGolpe`, `Suceso::Salvado` y la traza. Cada consumidor de

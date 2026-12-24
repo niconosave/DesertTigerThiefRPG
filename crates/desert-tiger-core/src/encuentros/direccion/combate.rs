@@ -2383,7 +2383,10 @@ pub(in crate::encuentros) mod pruebas {
                 let antes = e.fichas.clone();
                 e.resolver_golpes(
                     &antes,
-                    BTreeMap::from([((i, j), reaccion)]),
+                    crate::encuentros::reglas::golpear::con_principal(
+                        &antes,
+                        BTreeMap::from([((i, j), reaccion)]),
+                    ),
                     &mut Secuencia::nueva(&[usize::try_from(dado - 1).unwrap()], 0),
                 )
                 .unwrap();
@@ -2662,7 +2665,10 @@ pub(in crate::encuentros) mod pruebas {
         dado: usize,
     ) -> (BTreeSet<usize>, BTreeSet<usize>) {
         let antes = e.fichas.clone();
-        let golpes = BTreeMap::from([((indice(e, 0), indice(e, 3)), reaccion)]);
+        let golpes = crate::encuentros::reglas::golpear::con_principal(
+            &antes,
+            BTreeMap::from([((indice(e, 0), indice(e, 3)), reaccion)]),
+        );
         e.sucesos.clear();
         let (detenidos, cedidos, _) = e
             .resolver_golpes(&antes, golpes, &mut Secuencia::nueva(&[dado], 0))
@@ -2804,7 +2810,10 @@ pub(in crate::encuentros) mod pruebas {
         e.invulnerables = true;
         // Un 20 natural de B3 contra G0 haría una herida: solo lo hace ceder.
         let antes = e.fichas.clone();
-        let golpes = BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]);
+        let golpes = crate::encuentros::reglas::golpear::con_principal(
+            &antes,
+            BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]),
+        );
         e.resolver_golpes(&antes, golpes, &mut Secuencia::nueva(&[19], 0))
             .unwrap();
         assert_eq!(e.fichas[indice(&e, 0)].golpes, 0);
@@ -2812,7 +2821,10 @@ pub(in crate::encuentros) mod pruebas {
         // Acorralado tampoco: sin lugar para ceder, el golpe no hiere.
         ubicar(&mut e, &[(0, 0, 0), (3, 1, 1), (1, 1, 0), (2, 0, 1)]);
         let antes = e.fichas.clone();
-        let golpes = BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]);
+        let golpes = crate::encuentros::reglas::golpear::con_principal(
+            &antes,
+            BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]),
+        );
         e.resolver_golpes(&antes, golpes, &mut Secuencia::nueva(&[8], 0))
             .unwrap();
         assert_eq!(e.fichas[indice(&e, 0)].golpes, 0);

@@ -357,7 +357,8 @@ impl Encuentro {
                         | Suceso::ObjetoRecogido { por }
                         | Suceso::Liberado { por, .. }
                         | Suceso::Recogido { por, .. }
-                        | Suceso::Soltado { por, .. } => participantes.contains(por),
+                        | Suceso::Soltado { por, .. }
+                        | Suceso::Salvado { por, .. } => participantes.contains(por),
                         Suceso::Cede { ficha, por, .. } => {
                             participantes.contains(ficha) || participantes.contains(por)
                         }
