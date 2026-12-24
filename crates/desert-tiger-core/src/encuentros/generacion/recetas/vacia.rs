@@ -200,14 +200,19 @@ impl Vacia {
                 // dejan claro que la franja central es agua profunda. La
                 // superficie profunda queda un nivel sobre la orilla: no se
                 // baja por una escalera, se entra nadando en una transición.
-                let oeste = p.espacio("entrada", Zona::nueva(0, 0, umbral - 3, y1));
-                let este = p.espacio("objetivo", Zona::nueva(umbral + 3, 0, x1, y1));
                 for x in [umbral - 2, umbral + 2] {
                     p.inundar(Zona::nueva(x, 0, x, y1), 0, 1, Agua::Estancada);
                 }
                 for x in umbral - 1..=umbral + 1 {
                     p.inundar(Zona::nueva(x, 0, x, y1), 0, 2, Agua::Estancada);
                 }
+                // El agua también pertenece al espacio táctico: si se deja
+                // fuera de todo `Espacio`, la pizarra de la IA no recuerda
+                // esas celdas y las rutas físicas no llegan a convertirse en
+                // rutas conocidas.
+                let espacio = p.espacio("agua", Zona::nueva(0, 0, x1, y1));
+                let oeste = espacio;
+                let este = espacio;
                 (oeste, este)
             }
         };

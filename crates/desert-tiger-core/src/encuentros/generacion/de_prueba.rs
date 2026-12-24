@@ -882,6 +882,25 @@ mod pruebas {
         assert_eq!(e.intento_hacia_ficha(0, *primero), Intento::Esperar);
     }
 
+    #[test]
+    fn la_ia_encuentra_el_agua_y_propone_nadar() {
+        let c = combate_agua();
+        let mundo = c.mundo().unwrap();
+        let mut azar = Secuencia(19);
+        let mut e = c.encuentro(&mundo, &mut azar).unwrap();
+        let mut propuso_nadar = false;
+        for _ in 0..20 {
+            e.avanzar(&mut azar).unwrap();
+            propuso_nadar |= e.traza.iter().any(|t| {
+                matches!(t, Traza::Propuesta { intento, .. } if intento.contains("nadar"))
+            });
+            if propuso_nadar {
+                break;
+            }
+        }
+        assert!(propuso_nadar, "la IA no propuso nadar: {:?}", e.traza);
+    }
+
 
     #[test]
     fn tras_cinco_fallos_saltando_ya_no_salta() {
