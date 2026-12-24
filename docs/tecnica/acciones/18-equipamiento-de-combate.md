@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.4 |
+| Versión | 0.5 |
 | Estado | Borrador para revisión (2026-12-24), sin código |
 | Diseño | [Equipamiento de combate](../../diseno/equipamiento-de-combate.md), acordado |
 | Rama | `feature/acrobatics-n-equipment` |
@@ -204,35 +204,49 @@ cada golpe `(i, j)`.
 
 ### 4.1 Cómo golpear: arma, persona o escudo
 
-A quién atacar lo sigue eligiendo la IA como hoy. Cómo golpearlo es una
-decisión de quien pega (diseño §6), en una sola función,
-`como_golpear(antes, i, j) -> Option<FormaDeGolpe>`, que devuelve el
-arma y si va a la persona o al escudo:
+A quién atacar lo sigue eligiendo la IA como hoy. Cómo golpearlo también lo
+decide la IA (diseño §6), con preguntas que le responden las reglas.
+
+**Las preguntas** (reglas, en `equipo.rs`): funciones puras, sin azar, que
+responden en caras del d20 (de 0 a 20) para que las cuentas sean enteras:
+
+- `caras_acierto(antes, i, j, arma)`: cuántas caras aciertan a la persona;
+  en una reacción, cuántas la frenan.
+- `caras_herida(antes, i, j, arma, con_escudo)`: cuántas la hieren, con el
+  escudo puesto o ya destruido. Cuenta todo lo del §4.2 salvo las
+  salvaciones.
+- `caras_escudo(arma)`: cuántas dañan el escudo.
+- `golpes_para_incapacitar(j, arma)` y `golpes_para_romper(j, arma)`.
+
+**La decisión** (IA, en `direccion/`):
+`como_golpear(antes, i, j) -> Option<FormaDeGolpe>` devuelve el arma y si va
+a la persona o al escudo.
 
 ```rust
 struct FormaDeGolpe { arma: Option<Arma>, al_escudo: bool }  // arma None: desarmado
 enum Intento { ..., Atacar(usize, FormaDeGolpe), ... }
 ```
 
-- **Ataques:** los seis lugares de la IA que hoy emiten `Intento::Atacar(j)`
-  la llaman y ponen la elección en el intento, así la decisión es de la IA.
-  `resolver_golpes` usa la del intento.
-- **Reacciones:** las dispara la regla, como hoy, y llaman a la misma
-  función.
-- **Opciones:** cada arma que llega a `j` (§5), contra la persona; y contra
-  el escudo si es mediano o grande, no está destruido y `j` no está
-  incapacitado.
-- **La cuenta:** contra la persona, el número del d20 que hace falta para
-  herirla, con todo lo que suma cada lado (§4.2: escudo, armadura, rasgos,
-  compañeros, desarmado, incapacitado), entre 2 y 20, porque el 1 falla y el
-  20 hiere siempre. Contra el escudo, el de su tabla. El casco no entra.
-- **Gana el número más bajo.** En empate, la persona; después, el arma con
+- **La cuenta:** los intentos promedio para dejar a `j` fuera de combate por
+  cada camino.
+  - Directo: `golpes_para_incapacitar / caras_herida(con escudo)`.
+  - Por el escudo: `golpes_para_romper / caras_escudo`, más
+    `golpes_para_incapacitar / caras_herida(sin escudo)`.
+  - En cada tramo, el arma que mejor sirve para ese tramo, entre las que
+    llegan a `j` (§5). La forma devuelta es la del primer golpe del camino.
+  - Se compara con fracciones enteras, sin flotantes. Un camino con 0 caras
+    no se toma.
+- **Gana el camino más corto.** En empate, la persona; después, el arma con
   más heridas; después, la principal.
-- **La reacción compara igual** (lectura a confirmar): herir a la persona es
-  lo que más conviene, y el escudo, que dañado también frena, gana cuando es
-  más fácil.
-
-La cuenta no tira dados, así que la elección no gasta azar.
+- **Sin escudo en juego:** si `j` no tiene escudo mediano o grande, si está
+  destruido, o si `j` está incapacitado o desprevenido, va directo a la
+  persona con el arma que más caras de herida tenga.
+- **Ataques:** los seis lugares de la IA que hoy emiten `Intento::Atacar(j)`
+  la llaman y ponen la forma en el intento. `resolver_golpes` usa la del
+  intento.
+- **Reacciones:** las dispara la regla, como hoy, y `fase_golpes` llama a la
+  misma función. Las reglas ya le consultan cosas a la dirección (como
+  `en_carrera`), así que no es una dependencia nueva.
 
 ### 4.2 Golpe a la persona
 
@@ -242,20 +256,22 @@ mod_atacante = ataque − penalidad_herido
              + (10 si j está incapacitado)
 defensa_j    = 0 si desprevenido, si no: defensa + bono_escudo(si no está destruido
                ni j incapacitado)
+proteccion_j = 0 si desprevenido, si no: proteccion(arma, armadura_j)
 margen       = dado + mod_atacante − (10 + defensa_j + compañeros)
 acierto      = dado == 20 || (dado != 1 && margen >= 0 && !parado)
-herida       = (dado == 20 || margen >= 5 + proteccion(arma, armadura_j)) && !invulnerable
+herida       = (dado == 20 || margen >= 5 + proteccion_j) && !invulnerable
 ```
 
 - **Desaparece** el `golpes == 2` automático: el incapacitado tiene +10.
 - **El incapacitado no usa el escudo:** ni el bono ni la salvación del chico
   (diseño §6). El casco lo salva igual.
-- **El desprevenido no usa el escudo,** porque el escudo es «lo suyo» (diseño
-  §2 y §6). La armadura y el casco valen igual. Pendiente de confirmar.
+- **El desprevenido no recibe nada del equipo:** ni la armadura, ni el
+  escudo, ni las salvaciones (diseño §3). Conserva lo de los compañeros.
 - `parado` no cambia: compara el margen con los compañeros.
 - **Salvación:** si hay herida, se tira un d20 por cada pieza de
   `salvaciones`, en orden, hasta que una llegue. Si alguna llega, no hay
-  herida (diseño §7). Se tira también contra el 20 y contra el incapacitado.
+  herida (diseño §7). Se tira también contra el 20 y contra el incapacitado,
+  pero no por el desprevenido.
   Solo se tira si la ficha tiene la pieza, así que sin casco ni escudo chico
   no se gasta azar.
 - **La herida suma `heridas(arma)`** a `golpes`, con tope 3. El golpe
@@ -374,7 +390,7 @@ Solo las críticas:
   - el casco salva el golpe entero;
   - el incapacitado se salva con el casco, no con el escudo chico, y tiene
     +10;
-  - el desprevenido no usa el escudo.
+  - el desprevenido no recibe armadura, escudo ni casco.
 - **Escudo:**
   - el hachazo rompe un escudo mediano de una vez;
   - el golpe al escudo no empuja;
@@ -382,9 +398,9 @@ Solo las críticas:
   - la reacción que daña el escudo frena.
 - **Alcance:** la lanza llega a dos por encima de una persona y no por encima
   de una pared; la reacción del lancero frena a quien se acerca.
-- **Elección:** contra el mismo blanco con escudo mediano, el hacha va al
-  escudo y la espada, a la persona; la lanza va a la persona sin armadura y
-  al escudo contra la coraza. Contra un incapacitado, nadie va al escudo.
+- **Elección:** los seis casos de la tabla del diseño §6, más la lanza
+  contra escudo grande sin armadura, que va a la persona. Contra un
+  incapacitado o un desprevenido, nadie va al escudo.
 - **Combates de prueba:** `CombateDePrueba` suma la clase de cada bando, por
   defecto persona para los dos, así la serie de hoy no cambia. Se suman
   combates de equipo distinto: espada contra malla, hacha contra escudo
@@ -420,19 +436,19 @@ Solo las críticas:
 ## 11. Decisiones técnicas para revisar
 
 Las tomé al bajar el diseño al código. El usuario las revisó el
-2026-12-24: cambió la 1 y la 2, aprobó la 4 a la 11, y la 3 y la lectura
-de la reacción siguen pendientes.
+2026-12-24: cambió la 1, la 2 y la 3, y aprobó la 4 a la 11.
 
 1. **Cambiada:** cómo golpear lo decide la IA y va en el intento; la
    reacción usa la misma función (§4.1). Antes era una función de las reglas
    y `Intento::Atacar(j)` no cambiaba.
-2. **Cambiada:** se compara el número para herir a la persona con el número
-   para dañar el escudo, y gana el más bajo; en empate, la persona (§4.1).
-   Antes se comparaban probabilidades, con las salvaciones, y la reacción
-   buscaba frenar. Pendiente: confirmar que la reacción compara igual.
-3. **Pendiente:** el desprevenido no usa el escudo, ni el bono ni la
-   salvación del chico, porque el escudo es «lo suyo» (§4.2). El usuario
-   agregó que el incapacitado tampoco lo usa.
+2. **Cambiada:** se cuentan los intentos para dejar a la persona fuera de
+   combate, directo o rompiendo antes el escudo, y gana el camino más corto;
+   en empate, la persona. La reacción usa la misma cuenta. Las reglas
+   responden preguntas y la IA decide con ellas (§4.1). Antes se comparaban
+   probabilidades de un solo golpe y la reacción buscaba frenar; después, por
+   un rato, solo los números para herir y para dañar el escudo.
+3. **Cambiada:** el desprevenido no recibe nada del equipo, ni armadura, ni
+   escudo, ni casco (§4.2). El incapacitado no usa el escudo.
 4. **Alcance 2** si ninguna casilla del medio es pared ni sólido (§5).
 5. **Mapa de peligro y postura con alcance 1** hasta la etapa 5, que les
    suma el de la lanza antes de cerrar el plan (§6).

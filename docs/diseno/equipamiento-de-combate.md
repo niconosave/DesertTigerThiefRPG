@@ -67,6 +67,9 @@ sola tirada.
   escudo (§6).
 - **El casco y el escudo chico** dan una tirada para salvarse de una herida
   (§7).
+- **El desprevenido** no recibe nada del equipo: ni la armadura, ni el
+  escudo, ni el casco. Como hoy, pierde lo suyo y conserva lo de los
+  compañeros.
 - **La lanza** llega más lejos (§8).
 - **Se pueden llevar dos armas,** una principal y una secundaria, y pegar con
   la que más convenga (§4).
@@ -179,27 +182,48 @@ contra cualquier armadura:
   genérico se asigna al empezar el encuentro y se olvida al terminar (§9).
 - **El incapacitado no usa el escudo:** no suma su bono, el chico no lo
   salva y no se le pega al escudo. El casco sí lo salva (§7).
+- **El desprevenido no recibe nada del equipo** (§3): tampoco se le pega al
+  escudo.
 - **La reacción también elige** si le pega a la persona o al escudo. Si le
   hace daño al escudo, frena el movimiento igual que un acierto contra la
   persona.
 - **La IA elige el arma y si va a la persona o al escudo.** A quién ataca,
   entre los rivales que tiene a su alcance, lo sigue eligiendo como hoy.
-- **Cómo elige:** con cada arma que llega, compara el número que necesita
-  sacar para herir a la persona con el número para dañar el escudo, y va a
-  lo más fácil. Si empatan, va a la persona, porque herirla es lo que más
-  conviene. El número para herir incluye todo lo que suma cada lado: el
-  escudo, la armadura, los rasgos y los compañeros. El casco no entra en la
-  cuenta. Con escudo mediano y sin rasgos:
-  - el hacha y la maza van al escudo (14 y 15 contra 18 o más);
-  - la lanza va a la persona si la armadura no la protege (18 contra 18), y
-    al escudo contra la coraza (20 contra 18);
-  - la espada va a la persona (18 contra 20; contra malla, 20 contra 20).
+- **Cómo elige:** cuenta cuántos intentos le lleva, en promedio, dejar a la
+  persona fuera de combate por cada camino, y toma el más corto. Si empatan,
+  va a la persona, porque herirla es lo que más conviene.
+  - **Directo:** los golpes que necesita para incapacitarla, con lo difícil
+    que es herirla con el escudo puesto. Una lanza la incapacita de un golpe;
+    una espada necesita dos.
+  - **Por el escudo:** los golpes para destruirlo, con su tabla, y después
+    los golpes para incapacitarla sin escudo. Es lo que hace el escudo: le da
+    heridas de más a quien lo lleva.
+  - En cada tramo usa el arma que mejor le sirve para ese tramo, porque
+    cambia de arma sin costo.
+  - Lo difícil de herir incluye todo lo que suma cada lado: el escudo, la
+    armadura, los rasgos y los compañeros. El casco no entra, porque no se
+    rompe.
+- **Con escudo mediano, sin rasgos y contra alguien sano** (intentos
+  promedio, directo contra por el escudo):
 
-  Contra escudo grande, la lanza va al escudo aunque no haya armadura (19
-  contra 18).
-- **La reacción compara igual** (lectura a confirmar): herir a la persona es
-  lo que más conviene, y dañar el escudo, que también frena, gana cuando es
-  más fácil.
+| Arma | Contra | Directo | Por el escudo | Va a |
+|---|---|---|---|---|
+| Lanza | sin armadura | 6,7 | 16,7 | la persona |
+| Lanza | coraza | 20 | 18,3 | el escudo |
+| Hacha | coraza o malla | 6,7 | 6,2 | el escudo |
+| Maza | coraza | 6,7 | 10 | la persona |
+| Maza | gambesón y malla | 20 | 11,7 | el escudo |
+| Espada | sin armadura | 13,3 | 46,7 | la persona |
+
+  Contra escudo grande y sin armadura, la lanza también va a la persona (10
+  contra 16,7): no busca romper escudos salvo que haga mucha falta.
+- **La reacción elige con la misma cuenta.** Pegarle a la persona también la
+  frena si acierta, aunque no la hiera, y eso suele ser más probable que
+  dañar el escudo. Por eso a la reacción el escudo le conviene por lo mismo
+  que al ataque, no para frenar.
+- **Descartado (2026-12-24):** comparar solo el número para herir con el
+  número para dañar el escudo. No contaba los golpes que lleva cada camino:
+  con escudo grande mandaba la lanza al escudo, y la maza siempre al escudo.
 - **Descartado:** en una versión anterior, el escudo recibía las heridas
   antes que la persona, y por eso no daba ventaja contra el hacha. Ahora el
   que ataca elige, y la ventaja del escudo cuenta contra todas las armas.
@@ -227,6 +251,8 @@ una tirada de d20:
   frena el movimiento.
 - **También se tira** contra el 20 y contra la herida de quien está
   acorralado.
+- **El desprevenido no se salva:** el casco y el escudo chico no le valen
+  (§3).
 - Solo vale contra heridas de un oponente. La herida de una caída no se
   salva (§11).
 
