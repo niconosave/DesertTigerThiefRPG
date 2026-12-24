@@ -530,6 +530,9 @@ impl Interfaz {
                         GravedadHerida::Caida => SonidoCombate::Caida(timbre(herido)),
                         GravedadHerida::Muerte => SonidoCombate::Muerte(timbre(herido)),
                     }),
+                    // El salto todavía no tiene un timbre propio; se anota
+                    // como mejora de audio para no confundirlo con un empuje.
+                    ClaseEfecto::Salto { .. } => None,
                     ClaseEfecto::Empuje { por, .. } => Some(SonidoCombate::Empuje(timbre(por))),
                     ClaseEfecto::Levanta { por, .. } => Some(SonidoCombate::Levanta(timbre(por))),
                     ClaseEfecto::Libera { liberado, .. } => {

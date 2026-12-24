@@ -163,6 +163,12 @@ pub enum ClaseEfecto {
         sangre: (u16, u16, u16),
         gravedad: GravedadHerida,
     },
+    /// `saltador` salta sobre un hueco de `desde` a `hasta` (contrato 17).
+    Salto {
+        saltador: usize,
+        desde: (u16, u16, u16),
+        hasta: (u16, u16, u16),
+    },
     /// `empujado` cede terreno ante `por`: de `desde` a `hasta`.
     Empuje {
         empujado: usize,
@@ -220,6 +226,7 @@ impl EfectoVisible {
             ClaseEfecto::Herida {
                 herido, atacante, ..
             } => (herido, atacante),
+            ClaseEfecto::Salto { saltador, .. } => (saltador, Some(saltador)),
             ClaseEfecto::Empuje { empujado, por, .. } => (empujado, Some(por)),
             ClaseEfecto::Levanta { caido, por, .. } => (caido, Some(por)),
             ClaseEfecto::Libera { liberado, por, .. } => (liberado, Some(por)),

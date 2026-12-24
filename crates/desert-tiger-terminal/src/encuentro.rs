@@ -513,6 +513,7 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         // Un instante para ver dónde chocaron.
         ClaseEfecto::Choque { .. } => 300,
         ClaseEfecto::Herida { .. } => 500,
+        ClaseEfecto::Salto { .. } => 400,
         ClaseEfecto::Empuje { .. } | ClaseEfecto::Levanta { .. } => 200,
         // Soltar a quien vinieron a buscar merece mirarlo un poco más.
         ClaseEfecto::Libera { .. } => 600,
@@ -525,6 +526,37 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         ClaseEfecto::Pisada { .. } => 600,
     };
     ANIMACION_EFECTO + mirar + lectura(&e.frase.texto)
+}
+
+/// El salto que está en foco y su fotograma. Se calcula antes de dibujar las
+/// fichas para ocultar la posición final mientras el personaje está en el
+/// aire; de lo contrario el efecto se vería como un símbolo sobre un personaje
+/// que ya apareció en el destino.
+fn salto_activo(
+    v: &VistaEncuentro,
+    momento: Momento,
+) -> Option<(usize, (u16, u16, u16), (u16, u16, u16), u8)> {
+    let Momento::Efecto {
+        desde: indice,
+        hasta,
+        avance,
+    } = momento
+    else {
+        return None;
+    };
+    if hasta != indice + 1 {
+        return None;
+    }
+    let e = v.efectos.get(indice)?;
+    let ClaseEfecto::Salto {
+        saltador,
+        desde,
+        hasta,
+    } = e.clase
+    else {
+        return None;
+    };
+    Some((saltador, desde, hasta, ((avance.max(0.0) * 3.0) as u8).min(2)))
 }
 
 /// Momento del pulso tras `transcurrido` desde que llegó la vista.
@@ -741,6 +773,7 @@ pub(crate) fn dibujar_con(
     camara: CamaraEncuentro,
     presentacion: PresentacionEncuentro,
 ) {
+    let salto_activo = salto_activo(v, presentacion.momento);
     // La decisión se ofrece cuando terminó de verse el pulso que la trajo.
     let decision = v
         .decision
@@ -1105,7 +1138,13 @@ pub(crate) fn dibujar_con(
             let mut fichas: Vec<_> = v.fichas.iter().collect();
             fichas.sort_by_key(|f| std::cmp::Reverse(f.id));
             for f in fichas {
-                if f.salio || f.transportado || f.y != y || f.x < ox || f.x >= ox + ancho {
+                if salto_activo.is_some_and(|(id, ..)| id == f.id)
+                    || f.salio
+                    || f.transportado
+                    || f.y != y
+                    || f.x < ox
+                    || f.x >= ox + ancho
+                {
                     continue;
                 }
                 let torso = f.golpes < 2 && z == f.z + 1;
@@ -1222,7 +1261,13 @@ pub(crate) fn dibujar_con(
         }
     }
     for f in &v.fichas {
-        if f.salio || f.transportado || f.z > corte || f.x < ox || f.x >= ox + ancho {
+        if salto_activo.is_some_and(|(id, ..)| id == f.id)
+            || f.salio
+            || f.transportado
+            || f.z > corte
+            || f.x < ox
+            || f.x >= ox + ancho
+        {
             continue;
         }
         let z = (f.z + u16::from(f.golpes < 2)).min(corte);
@@ -1264,6 +1309,31 @@ pub(crate) fn dibujar_con(
             .then(|| (izquierda + (x - ox) * 2 + 1, fila as u16))
             .filter(|p| !desconocidos.contains(p))
     };
+    if let Some((id, desde, hasta, fotograma)) = salto_activo
+        && let Some(f) = v.fichas.iter().find(|f| f.id == id)
+    {
+        if let (Some((sx0, sy0)), Some((sx1, sy1))) = (
+            en_pantalla(desde.0, desde.1, desde.2),
+            en_pantalla(hasta.0, hasta.1, hasta.2),
+        ) {
+            let (x, y) = match fotograma {
+                0 => (sx0, sy0),
+                1 => (
+                    ((u32::from(sx0) + u32::from(sx1)) / 2) as u16,
+                    ((u32::from(sy0) + u32::from(sy1)) / 2).saturating_sub(1) as u16,
+                ),
+                _ => (sx1, sy1),
+            };
+            if !desconocidos.contains(&(x, y))
+                && let Some(c) = frame.buffer_mut().cell_mut((x, y))
+            {
+                c.set_char(letra_de(f))
+                    .set_fg(if f.aliado { Color::Cyan } else { Color::Yellow })
+                    .set_style(Style::default().add_modifier(Modifier::BOLD));
+                propietarios.insert((x, y), (false, Some(id)));
+            }
+        }
+    }
     // Qué efectos ya pasaron, cuál está en foco y en qué fotograma: el
     // golpe, lo que vuela y lo que queda.
     let (pasados, en_curso) = match presentacion.momento {
@@ -1426,6 +1496,9 @@ pub(crate) fn dibujar_con(
                 }
                 _ => {}
             },
+            // La ficha animada ya se dibujó en su posición interpolada antes
+            // de los efectos, para que no aparezca de golpe en el destino.
+            ClaseEfecto::Salto { .. } => {}
             ClaseEfecto::Empuje { desde, hasta, .. } => {
                 if let Some((sx, sy)) = en_pantalla(desde.0, desde.1, desde.2) {
                     let paso = (
@@ -2331,6 +2404,32 @@ mod pruebas {
         );
         assert_eq!(contar(&empuje, &|c| c.0 == ","), 1);
         assert_eq!(contar(&empuje, &|c| c.2 == Color::Red), 0);
+    }
+    #[test]
+    fn el_salto_se_dibuja_en_arco() {
+        let mut v = herida();
+        v.efectos = vec![EfectoVisible {
+            clase: ClaseEfecto::Salto {
+                saltador: 0,
+                desde: (4, 4, 1),
+                hasta: (7, 4, 1),
+            },
+            frase: frase(Some(true), "Kazir salta sobre el hueco."),
+        }];
+        // A mitad de la animación, el arco marca el medio levantado.
+        let medio = pantalla_con(
+            &v,
+            Momento::Efecto {
+                desde: 0,
+                hasta: 1,
+                avance: 0.5,
+            },
+        );
+        assert_eq!(
+            contar(&medio, &|c| c.0 == "A" && c.1 == Color::Cyan),
+            1,
+            "sin ficha animada en el arco de salto"
+        );
     }
     #[test]
     fn liberar_al_cautivo_tiene_su_momento() {

@@ -131,6 +131,30 @@ pub(super) fn efectos(
                     frase,
                 });
             }
+            Suceso::Salto {
+                ficha,
+                desde,
+                hasta,
+            } if m.ficha(*ficha).is_some_and(|f| m.ficha_observable(f)) => {
+                let x = r.nombre_de(*ficha);
+                let frase = r.frase(
+                    m.ficha(*ficha).map(|f| f.aliado),
+                    v.len(),
+                    &[
+                        format!("{x} salta sobre el hueco."),
+                        format!("{x} salta por encima del vacío."),
+                        format!("{x} se lanza sobre el hueco."),
+                    ],
+                );
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Salto {
+                        saltador: usize::from(ficha.0),
+                        desde: coordenadas(*desde),
+                        hasta: coordenadas(*hasta),
+                    },
+                    frase,
+                });
+            }
             Suceso::Liberado { ficha, por } => {
                 if let Some(l) = m.ficha(*ficha).filter(|f| m.ficha_observable(f)) {
                     let (y, c) = (r.nombre_de(*por), r.nombre_de(*ficha));

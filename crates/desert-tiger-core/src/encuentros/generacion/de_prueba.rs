@@ -783,10 +783,9 @@ mod pruebas {
         e.fichas[1].posicion = Posicion { x: 9, y: 5, z: 4 };
         e.fichas[2].posicion = Posicion { x: 9, y: 6, z: 4 };
         e.fichas[3].posicion = Posicion { x: 19, y: 5, z: 4 };
-        let mut cruzo = false;
-        for _ in 0..80 {
-            if e.fichas.iter().filter(|f| f.aliado).any(|f| f.posicion.x > 10) {
-                cruzo = true;
+        let mut saltaron = BTreeSet::new();
+        for _ in 0..20 {
+            if [0, 1, 2].iter().all(|i| saltaron.contains(i)) {
                 break;
             }
             if e.desenlace.is_some() {
@@ -797,12 +796,20 @@ mod pruebas {
                 continue;
             }
             e.avanzar(&mut azar).unwrap();
+            for suceso in &e.sucesos {
+                if let Suceso::Salto { ficha, .. } = suceso {
+                    saltaron.insert(usize::from(ficha.0));
+                }
+            }
         }
         assert!(
-            cruzo,
-            "nadie cruzó el hueco: {:?} (fallos saltando {})",
-            e.fichas[0].posicion,
-            e.fichas[0].fallos_saltando
+            saltaron == BTreeSet::from([0, 1, 2]),
+            "no saltaron todos: {saltaron:?}; posiciones: {:?}",
+            e.fichas
+                .iter()
+                .filter(|f| f.aliado)
+                .map(|f| f.posicion)
+                .collect::<Vec<_>>()
         );
         assert!(e.fichas.iter().filter(|f| f.aliado).all(|f| f.fallos_saltando == 0));
     }

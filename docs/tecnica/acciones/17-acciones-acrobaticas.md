@@ -822,3 +822,10 @@ Con esa separación:
 5. Sucesos, traza, vista y terminal.
 6. Recién entonces, trepar jugable de punta a punta; saltar y nadar reusan
    la misma plomería y solo agregan su generación de aristas y su resolución.
+
+## 9. Recordatorios posteriores
+
+- La terminal ya representa `Salto` con un foco propio: oculta la ficha en el
+  destino y desplaza su letra por un arco de tres fotogramas. Falta, si se
+  desea más adelante, un sonido de salto dedicado; no se reutiliza el sonido
+  de empuje para no mezclar acciones distintas.
