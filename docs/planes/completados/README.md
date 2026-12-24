@@ -188,3 +188,6 @@ huellas idénticas en todas las etapas:
 - [PLAN-2026-094](./2026-12-23-94-combates-de-prueba.md): los combates de
   prueba, diez combates armados de antemano que se juegan desde la terminal
   con `--combates`.
+- [PLAN-2026-096](./2026-12-24-96-equipamiento-de-combate.md): el
+  equipamiento de combate; armas, escudos, cascos y armaduras de cada clase,
+  editables en el contenido.

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-096 |
-| Estado | Aprobado (2026-12-24) |
+| Estado | Completado (2026-12-24) |
 | Creado | 2026-12-24 |
 | Actualizado | 2026-12-24 |
 
@@ -301,7 +301,7 @@ campamento, interfaz y música de siempre).
       rompe!» y «¡Salvado!» y todavía no suenan. El registro anota el golpe
       al escudo y la salvación. Sin prueba nueva: el combate contra Kazir no
       tiene escudos; lo cubren los combates de la etapa 7.
-7. [ ] **Combates de prueba con clases distintas y prueba jugable.**
+7. [x] **Combates de prueba con clases distintas y prueba jugable.**
    - Se suman a la serie, por ejemplo, caballeros contra personas, guerreros
      ligeros contra pesados y guardias de ciudad contra ladrones.
      Hecho: tres combates de 4 contra 4 en alerta, en el vacío chico, con
@@ -315,19 +315,25 @@ campamento, interfaz y música de siempre).
      del contenido (su catálogo de prueba solo tiene «persona»); esos los
      juega la prueba de la serie en la app.
    - El usuario juega la serie y el juego.
+     Hecho (2026-12-24): el usuario jugó los tres combates acelerados y dio
+     por bueno el resultado. Los registros muestran golpes al escudo (41
+     fallidos, 4 que lo dañan y 3 que lo rompen), salvaciones por casco
+     abierto y por escudo chico, y que tras romperse un escudo los golpes van
+     a la persona. Contra las personas nadie apunta al escudo: con espada
+     conviene el golpe directo, como pide el contrato.
 
 ## Verificación
 
-- [ ] `cargo build --release` y `cargo build` sin errores.
-- [ ] Las suites del núcleo, la app y la terminal con `--release`, sin
+- [x] `cargo build --release` y `cargo build` sin errores.
+- [x] Las suites del núcleo, la app y la terminal con `--release`, sin
       fallos nuevos frente a los de partida.
-- [ ] `--combates`: hasta la etapa 6 se juega como hoy, salvo el golpe al
+- [x] `--combates`: hasta la etapa 6 se juega como hoy, salvo el golpe al
       incapacitado. Desde la etapa 7 incluye las clases distintas.
-- [ ] La prueba de elección cumple la tabla del diseño §6.
-- [ ] El contenido base carga, y cada seguridad del §3.4 rechaza su caso.
-- [ ] El banco se mide en las etapas 4 y 5 sin `GRABAR`.
-- [ ] Prueba jugable del usuario.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] La prueba de elección cumple la tabla del diseño §6.
+- [x] El contenido base carga, y cada seguridad del §3.4 rechaza su caso.
+- [x] El banco se mide en las etapas 4 y 5 sin `GRABAR`.
+- [x] Prueba jugable del usuario.
+- [x] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
 
 ## Riesgos y decisiones operativas
@@ -354,10 +360,24 @@ el plan solo registra el enlace y el efecto sobre el trabajo.
 
 > Completar antes de mover a `completados/`.
 
-- Fecha de finalización:
-- Resultado:
-- Verificaciones ejecutadas:
-- Desviaciones respecto del plan:
+- Fecha de finalización: 2026-12-24.
+- Resultado: cada combatiente pelea con el equipo de su clase; las clases,
+  su equipo y los nombres de las piezas se editan en el contenido. El golpe
+  al escudo, la salvación por casco o escudo y el alcance de la lanza se ven
+  en el tablero, en las frases y en el registro; la letra de quien pelea en
+  el otro bando es la de su clase.
+- Verificaciones ejecutadas: compilación release y de desarrollo; las suites
+  con `--release`, con las fallas de partida (núcleo 3, app 1, terminal 39);
+  la prueba de elección del golpe contra la tabla del diseño; la carga del
+  contenido y sus seguridades; el banco sin `GRABAR` en las etapas 4 y 5
+  (pulso dentro del 3 % de la etapa 4); la serie `--combates` con los tres
+  combates de clases; la prueba jugable del usuario.
+- Desviaciones respecto del plan: las casillas a dos de la lanza se sacaron
+  del grafo de pasos y las arma el esqueleto solo si hay lanceros (contrato
+  18, §6.3, que reemplaza parte del §6.2). En la etapa 7 apareció un error de
+  la 6.3: el efecto del escudo y el de la salvación se veían dos veces; se
+  arregló. La prueba del núcleo que arma cada combate saltea los que piden
+  clases del contenido.
 - Trabajo posterior (pedido por el usuario el 2026-12-24, sin plan
   todavía):
   - que la IA tenga en cuenta a los lanceros al formarse: la exposición de la
@@ -368,7 +388,9 @@ el plan solo registra el enlace y el efecto sobre el trabajo.
     (prueba jugable del rescate de Tamín); el usuario lo va a ajustar;
   - ver el equipo en el tablero: las fichas ocupan cuatro caracteres, y
     alguno podría mostrar el escudo o la lanza (idea del usuario, para más
-    adelante).
+    adelante);
+  - la clase y el equipo de cada ficha en el encabezado del registro de
+    combate (sugerencia mía, sin pedido del usuario).
 - Deuda técnica de la postura (anotada el 2026-12-24 por pedido del usuario:
   es código anterior a este plan y funciona; se revisa después, con cuidado
   de no romper lo que anda). Medido con `medicion_pulsos`, todos los

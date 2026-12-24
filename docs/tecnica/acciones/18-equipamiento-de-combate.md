@@ -5,7 +5,7 @@
 | Versión | 0.10 |
 | Estado | Borrador para revisión (2026-12-24), sin código |
 | Diseño | [Equipamiento de combate](../../diseno/equipamiento-de-combate.md), acordado |
-| Plan | [PLAN-2026-096](../../planes/pendientes/2026-12-24-96-equipamiento-de-combate.md) |
+| Plan | [PLAN-2026-096](../../planes/completados/2026-12-24-96-equipamiento-de-combate.md) |
 | Rama | `feature/acrobatics-n-equipment` |
 | En paralelo | [Contrato 17, acciones acrobáticas](./17-acciones-acrobaticas.md) (§8) |
 
