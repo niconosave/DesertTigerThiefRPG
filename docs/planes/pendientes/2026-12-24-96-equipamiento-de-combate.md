@@ -137,7 +137,7 @@ campamento, interfaz y música de siempre).
       fallos de partida. La serie se comparó jugándola entera con la semilla
       1 en este commit y en `5eef69c`: los resultados de los diez combates
       salen idénticos.
-2. [ ] **Golpe** (contrato 18, §4 y §7).
+2. [x] **Golpe** (contrato 18, §4 y §7).
    1. [x] Las preguntas (`caras_*`, `golpes_para_*`), con una prueba de que
       coinciden con la resolución para el mismo dado.
       Hecho: `equipo.rs` define las tiradas (`acierta`, `hiere`,
@@ -186,9 +186,17 @@ campamento, interfaz y música de siempre).
       incapacitar sobre caras), que también cuenta que la lanza deja fuera de
       combate de un golpe. Con una sola arma da lo mismo. Prueba: la tabla
       del diseño, el escudo grande, el incapacitado y el desarmado.
-   6. [ ] Pruebas críticas del golpe, el escudo y la elección (§9). Se
+   6. [x] Pruebas críticas del golpe, el escudo y la elección (§9). Se
       adaptan las pruebas de la app que pelean contra guardias con equipo y
       las que le pegan a un incapacitado con un dado bajo.
+      Hecho (2026-12-24): `golpe_con_equipo_a_la_persona` (espada contra
+      malla, maza contra sano, el casco salva, el incapacitado con +10 y sin
+      el escudo chico) y `golpe_al_escudo` (el hachazo lo rompe sin empujar
+      ni pasar a la persona, la reacción que lo daña frena, roto ya no es
+      blanco), en `direccion/combate.rs`; la elección suma el desprevenido.
+      El desprevenido sin equipo queda en la prueba de umbrales de
+      `equipo.rs`. Ninguna prueba de la app hizo falta adaptarla, y la serie
+      de combates sigue terminando. Las suites dan los fallos de partida.
 3. [ ] **Alcance** (contrato 18, §5).
    1. [ ] `alcance_golpe` y `llega` por arma, con la lanza a dos casillas
       por las del medio.

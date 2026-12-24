@@ -173,6 +173,10 @@ mod pruebas {
         e.defensor.golpes = 2;
         let forma = elegir_golpe(&e, &[Arma::Lanza, Arma::Espada]);
         assert!(!forma.al_escudo);
+        // Contra el desprevenido tampoco.
+        let mut e = encaro(con(Arma::Lanza), defensor(Some(Armadura::Coraza)));
+        e.desprevenido = true;
+        assert!(!elegir_golpe(&e, &[Arma::Lanza]).al_escudo);
         // Desarmado.
         let forma = elegir_golpe(&encaro(Equipo::default(), defensor(None)), &[]);
         assert_eq!(forma.arma, None);

@@ -2675,6 +2675,103 @@ pub(in crate::encuentros) mod pruebas {
             .unwrap();
         (detenidos, cedidos)
     }
+    /// Un golpe de A0 a B3 con `forma` y esta tira de dados (el d20 menos
+    /// uno, como `Secuencia`); el resto sale 1.
+    fn golpear_con(
+        e: &mut Encuentro,
+        forma: FormaDeGolpe,
+        reaccion: bool,
+        dados: &[usize],
+    ) -> (BTreeSet<usize>, BTreeSet<usize>) {
+        let antes = e.fichas.clone();
+        let golpes = BTreeMap::from([((indice(e, 0), indice(e, 3)), (reaccion, forma))]);
+        e.sucesos.clear();
+        let (detenidos, cedidos, _) = e
+            .resolver_golpes(&antes, golpes, &mut Secuencia::nueva(dados, 0))
+            .unwrap();
+        (detenidos, cedidos)
+    }
+    /// El duelo sin rasgos: los números son los del diseño.
+    fn duelo_parejo() -> Encuentro {
+        let mut e = duelo();
+        for f in &mut e.fichas {
+            f.ataque = 0;
+            f.defensa = 0;
+        }
+        e
+    }
+    fn con(arma: Arma) -> FormaDeGolpe {
+        FormaDeGolpe {
+            arma: Some(arma),
+            al_escudo: false,
+        }
+    }
+    #[test]
+    fn golpe_con_equipo_a_la_persona() {
+        let b = |e: &Encuentro| indice(e, 3);
+        // Espada contra malla: solo el 20 hiere.
+        let mut e = duelo_parejo();
+        let j = b(&e);
+        e.fichas[j].equipo.armadura = Some(Armadura::Malla);
+        golpear_con(&mut e, con(Arma::Espada), false, &[18]);
+        assert_eq!(e.fichas[j].golpes, 0);
+        golpear_con(&mut e, con(Arma::Espada), false, &[19]);
+        assert_eq!(e.fichas[j].golpes, 1);
+        // Un arma de guerra deja fuera de combate a un sano.
+        let mut e = duelo_parejo();
+        golpear_con(&mut e, con(Arma::Maza), false, &[19]);
+        assert_eq!(e.fichas[j].golpes, 2);
+        // El casco salva el golpe entero.
+        let mut e = duelo_parejo();
+        e.fichas[j].equipo.casco = Some(Casco::Abierto);
+        golpear_con(&mut e, con(Arma::Maza), false, &[19, 14]);
+        assert_eq!(e.fichas[j].golpes, 0);
+        assert!(hay(&e, |s| matches!(s, Suceso::Salvado { .. })));
+        // El incapacitado: +10 al que pega (un 5 hiere), se salva con el
+        // casco pero no con el escudo chico.
+        let mut e = duelo_parejo();
+        e.fichas[j].golpes = 2;
+        e.fichas[j].equipo.casco = Some(Casco::Abierto);
+        e.fichas[j].equipo.escudo = Some(Escudo::Chico);
+        golpear_con(&mut e, con(Arma::Espada), false, &[4, 0, 19]);
+        assert_eq!(e.fichas[j].golpes, 3);
+    }
+    #[test]
+    fn golpe_al_escudo() {
+        let al_escudo = |arma| FormaDeGolpe {
+            arma: Some(arma),
+            al_escudo: true,
+        };
+        let armar = || {
+            let mut e = duelo_parejo();
+            let j = indice(&e, 3);
+            e.fichas[j].equipo.escudo = Some(Escudo::Mediano);
+            (e, j)
+        };
+        // El hachazo rompe un escudo mediano de una vez, sin empujar y sin
+        // pasar a la persona.
+        let (mut e, j) = armar();
+        let (_, cedidos) = golpear_con(&mut e, al_escudo(Arma::Hacha), false, &[19]);
+        assert_eq!(e.fichas[j].equipo.heridas_escudo, 2);
+        assert_eq!(e.fichas[j].golpes, 0);
+        assert!(cedidos.is_empty());
+        assert!(hay(&e, |s| matches!(
+            s,
+            Suceso::Golpe {
+                resultado: ResultadoGolpe::EscudoRoto,
+                ..
+            }
+        )));
+        // La reacción que daña el escudo frena.
+        let (mut e, j) = armar();
+        let (detenidos, _) = golpear_con(&mut e, al_escudo(Arma::Lanza), true, &[17]);
+        assert!(detenidos.contains(&j));
+        assert_eq!(e.fichas[j].equipo.heridas_escudo, 1);
+        // Roto, ya no es blanco: el golpe va a la persona.
+        e.fichas[j].equipo.heridas_escudo = 2;
+        golpear_con(&mut e, al_escudo(Arma::Lanza), false, &[19]);
+        assert_eq!(e.fichas[j].golpes, 2);
+    }
     #[test]
     fn golpe_perfil_acierto_justo_hace_ceder() {
         let mut e = duelo();
