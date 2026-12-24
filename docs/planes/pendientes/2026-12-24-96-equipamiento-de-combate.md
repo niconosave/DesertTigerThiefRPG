@@ -348,3 +348,24 @@ el plan solo registra el enlace y el efecto sobre el trabajo.
   - ver el equipo en el tablero: las fichas ocupan cuatro caracteres, y
     alguno podría mostrar el escudo o la lanza (idea del usuario, para más
     adelante).
+- Deuda técnica de la postura (anotada el 2026-12-24 por pedido del usuario:
+  es código anterior a este plan y funciona; se revisa después, con cuidado
+  de no romper lo que anda). Medido con `medicion_pulsos`, todos los
+  escenarios, 150 pulsos, semilla 7, con etiquetas temporales:
+  - `amenaza` se calcula sin usarse: el reparto la arma para todo el mapa en
+    cada táctica (2.126 veces, 832 ms), pero solo cuenta en rutas con riesgo
+    mayor que cero, que solo pide el encargo de línea (130 veces). En
+    `combate.rs` se calcula y las rutas van con riesgo 0. Es además lo único
+    que obliga al esqueleto a armar las casillas a dos de todo el mapa.
+  - `inundar` pregunta en cada paso a tres `BTreeSet` (bloqueadas, freno,
+    civiles): 34.057 veces, 2.484 ms. Con marcas densas, como
+    `IndicePosiciones`, bajó un 28 % en una prueba, con los mismos
+    resultados. `rutas` usa conjuntos parecidos.
+  - El esqueleto guarda una lista por casilla (pasos, contactos y, desde este
+    plan, las casillas a dos) en vez de una sola lista con un índice por
+    casilla, como el grafo; y recorre los ~39.000 vóxeles para quedarse con
+    ~1.700 casillas.
+  - Los recorridos usan una cola de prioridad general aunque cada paso cuesta
+    de 1 a 3 pulsos; una cola por baldes sería lineal. Sin medir.
+  - `perspectiva_de` rearma la mente del grupo para todo el mapa cada vez que
+    el grupo recuerda algo nuevo (contrato 18, §6.4).
