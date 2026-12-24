@@ -422,7 +422,7 @@ antes, la crea con la misma firma (§8).
 - **Las clases no cambian la IA:** decide por el equipo, no por el nombre de
   la clase, así que una clase nueva del contenido no pide código.
 
-### 6.1 Inventario de la etapa 5 (propuesta, sin aprobar)
+### 6.1 Inventario de la etapa 5 (aprobado, 2026-12-24)
 
 La regla para clasificar cada uso del contacto:
 
@@ -463,8 +463,10 @@ sigue con el contacto, así que sin lanceros nada cambia.
 
 - **Duda:** la exposición de la formación cuenta los lugares para atacar
   pegados a cada uno, no quién le puede pegar. Si queda en contacto, una
-  formación no se cuida más de un lancero que de un espadachín. La propongo
-  igual que la de `postura.rs` (que cambia) solo si las pruebas lo muestran.
+  formación no se cuida más de un lancero que de un espadachín. En este
+  plan queda en contacto; que la IA tenga en cuenta a los lanceros al
+  formarse, y que busque a propósito la distancia de la lanza, quedan como
+  trabajo posterior del PLAN-2026-096, para un plan propio.
 - **Cómo:** `Base` suma, por casilla, las casillas a dos que no corta una
   pared (`alcance_dos`, §5), y cada consulta que cambia usa las de contacto o
   también esas según el alcance de la ficha. Se calcula una vez por

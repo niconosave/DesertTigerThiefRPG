@@ -297,4 +297,14 @@ el plan solo registra el enlace y el efecto sobre el trabajo.
 - Resultado:
 - Verificaciones ejecutadas:
 - Desviaciones respecto del plan:
-- Trabajo posterior:
+- Trabajo posterior (pedido por el usuario el 2026-12-24, sin plan
+  todavía):
+  - que la IA tenga en cuenta a los lanceros al formarse: la exposición de la
+    formación cuenta hoy los lugares para atacar pegados, no quién le puede
+    pegar (contrato 18, §6.1);
+  - que la IA busque a propósito la distancia de la lanza (diseño §8);
+  - el balance: el grupo con dos caballeros gana con demasiada facilidad
+    (prueba jugable del rescate de Tamín); el usuario lo va a ajustar;
+  - ver el equipo en el tablero: las fichas ocupan cuatro caracteres, y
+    alguno podría mostrar el escudo o la lanza (idea del usuario, para más
+    adelante).
