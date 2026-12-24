@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.6 |
+| Versión | 0.7 |
 | Estado | Borrador para revisión (2026-12-24), sin código |
 | Diseño | [Equipamiento de combate](../../diseno/equipamiento-de-combate.md), acordado |
 | Plan | [PLAN-2026-096](../../planes/pendientes/2026-12-24-96-equipamiento-de-combate.md) |
@@ -91,15 +91,18 @@ struct Equipo {
     heridas_escudo: u8,          // 0 sano, 1 dañado, 2 destruido
 }
 
-struct IdClase(u8);
+struct IdClasePersonaje(u8);
+
+/// Una clase de personaje del contenido: su clave y su equipo.
+struct ClasePersonaje { clave: Caracteristica, equipo: Equipo }
 
 /// Las clases del contenido, como las usa el encuentro.
-struct Clases {
-    clases: Vec<(Caracteristica, Equipo)>,  // clave y equipo; el índice es el IdClase
-    sin_clase: IdClase,                     // persona, en el contenido base
-    guardia: IdClase,
-    guardia_ciudad: IdClase,
-    soldado: IdClase,
+struct ClasesPersonaje {
+    clases: Vec<ClasePersonaje>,          // el índice es el IdClasePersonaje
+    sin_clase: IdClasePersonaje,          // persona, en el contenido base
+    guardia: IdClasePersonaje,
+    guardia_ciudad: IdClasePersonaje,
+    soldado: IdClasePersonaje,
 }
 
 /// Un lado del golpe, sin posiciones.
@@ -111,10 +114,10 @@ struct Encaro { atacante: Lado, defensor: Lado, companeros: i16, desprevenido: b
 
 - Cada pieza tiene una clave fija (`clave()`: `espada`, `escudoMediano`,
   `cascoAbierto`, `gambesonMalla`…), con la que la nombran los archivos.
-- `Ficha` suma `equipo: Equipo` y `clase: Option<IdClase>`. La clase sirve
-  para la presentación (la letra) y para la sincronía con el actor (§3.3);
-  las reglas solo miran el equipo. Los dos entran en la igualdad de fichas,
-  así que el certificado de cierre ya los cubre.
+- `Ficha` suma `equipo: Equipo` y `clase_personaje: Option<IdClasePersonaje>`.
+  La clase sirve para la presentación (la letra) y para la sincronía con el
+  actor (§3.3); las reglas solo miran el equipo. Los dos entran en la
+  igualdad de fichas, así que el certificado de cierre ya los cubre.
 - `Lado` y `Encaro` salen de una ficha y su rival con
   `Encuentro::encaro(antes, i, j)`, o de un `Combatiente` en la estimación
   de la carga (§6). Así la cuenta del golpe no depende de posiciones y la
@@ -149,16 +152,16 @@ Funciones puras en `equipo.rs`:
 
 ### 3.3 Asignación
 
-`Encuentro::generar` y `generar_forzado` reciben `&Arc<Clases>`; la app pasa
-las que leyó del contenido y el encuentro las guarda. En
+`Encuentro::generar` y `generar_forzado` reciben `&Arc<ClasesPersonaje>`; la
+app pasa las que leyó del contenido y el encuentro las guarda. En
 `generacion/colocacion.rs`, al armar las fichas:
 
 - **Actores:** la clase es la característica del actor que está en
-  `Clases`. Sin ninguna, `sin_clase`. La clase por defecto no se escribe en
-  el actor: solo decide su equipo y su letra.
+  `ClasesPersonaje`. Sin ninguna, `sin_clase`. La clase por defecto no se
+  escribe en el actor: solo decide su equipo y su letra.
 - **Genéricos:** `ClaseGenerico::Guardia`, `GuardiaCiudad` y `Soldado` usan
-  la clase que `Clases` les da. `Sirviente` y `Gente` van sin clase y sin
-  arma (no pelean).
+  la clase que `ClasesPersonaje` les da. `Sirviente` y `Gente` van sin clase
+  y sin arma (no pelean).
 - **Dos clases:** los actores del contenido se revisan al cargar (§3.4). Si
   al armar el encuentro un actor tiene dos, porque un evento le sumó una, el
   encuentro da error de contenido.
@@ -202,8 +205,9 @@ Dos archivos nuevos en `content/base/`, al lado de `caracteristicas.ron`:
 ```
 
 - **Carga:** en `contenido.rs`, como `gente.ron`. La app arma dos cosas en
-  el mismo orden: `Clases` para el núcleo, y el nombre, la descripción y la
-  letra de cada clase para la presentación, que se buscan por `IdClase`.
+  el mismo orden: `ClasesPersonaje` para el núcleo, y el nombre, la
+  descripción y la letra de cada clase para la presentación, que se buscan
+  por `IdClasePersonaje`.
 - **Todas las piezas son optativas en una clase,** también la principal: sin
   ella, la clase pelea desarmada (diseño §4).
 - **Un solo catálogo de características:** las entradas de `clases.ron` se
@@ -234,7 +238,7 @@ Ya hay otras «clases» en el código, y el tipo nuevo no se confunde con
 ellas:
 
 - `ClaseGenerico` dice qué es un participante sin nombre (guardia, soldado,
-  gente), y `Clases` dice qué clase usa cada uno.
+  gente), y `ClasesPersonaje` dice qué clase usa cada uno.
 - `vigilancia.rs` tiene un `Rol` con su `ClaseRol`: para qué está cada guardia
   en un encuentro (entradas, guardaespaldas, tesoro, calabozo). No se junta
   con la clase, porque son cosas distintas: la clase dice quién es alguien,
@@ -243,17 +247,16 @@ ellas:
 - `reparto.rs` tiene un `Clase` para los tipos de encargo (buscar, acometer,
   línea).
 
-Por eso no se crea un tipo `Clase`: los nuevos son `Clases` e `IdClase`.
-
-- **Pendiente (2026-12-24): el nombre en el código.** En el código «clase»
-  quiere decir «tipo de algo»: hay catorce tipos que empiezan con `Clase`,
-  tres se llaman `Clase` a secas, y cada genérico ya lleva un campo `clase`
+- **Decidido (2026-12-24): en el código se llama `ClasePersonaje`,** «clase
+  de personaje», como en los juegos de rol. En el código «clase» quiere decir
+  «tipo de algo»: hay catorce tipos que empiezan con `Clase`, tres se llaman
+  `Clase` a secas, y cada genérico ya lleva un campo `clase`
   (`Identidad::Generico { clase: ClaseGenerico }`). Si la ficha sumara otro
-  campo `clase`, un guardia tendría dos «clases» distintas a la vez. La
-  propuesta es llamarla `ClasePersonaje` en el código (`ClasesPersonaje`,
-  `IdClasePersonaje` y `Ficha.clase_personaje`). En el juego y en
-  `clases.ron` sigue siendo «clase».
-
+  campo `clase`, un guardia tendría dos «clases» distintas a la vez. Los tipos
+  nuevos son `ClasePersonaje`, `ClasesPersonaje` e `IdClasePersonaje`, y el
+  campo de la ficha es `clase_personaje`. En el juego sigue siendo «clase»,
+  y el archivo sigue siendo `clases.ron`, para no alargar los nombres del
+  contenido.
 - **Descartado (2026-12-24):** cambiarle el nombre a la tarea de vigilancia.
   Hacía falta solo si lo nuevo se llamaba «rol»; como se llama «clase», queda
   como está.
@@ -451,9 +454,9 @@ Suceso::Salvado { ficha, por, pieza }
     salva», con su frase debajo de la acción, como los demás;
   - el registro de combate los anota.
 - **Letra de la clase:** `FichaEncuentro` suma la letra de la clase de la
-  ficha, buscada por `IdClase`, y `letra_de` la usa donde hoy pone la `E`.
-  El grupo, la gente, quien no pelea y las marcas de herida siguen como hoy
-  (diseño §9.1).
+  ficha, buscada por `IdClasePersonaje`, y `letra_de` la usa donde hoy pone
+  la `E`. El grupo, la gente, quien no pelea y las marcas de herida siguen
+  como hoy (diseño §9.1).
 - **Color:** sigue diciendo el bando, como hoy (diseño §9.1).
 - **Terminal:** en la primera versión, solo texto y la marca en el tablero. El
   sonido va después, como en las etapas de la presentación dramática.
@@ -472,9 +475,9 @@ Suceso::Salvado { ficha, por, pieza }
   `resolver_golpes`: no tira salvación ni toca el escudo.
 - **El derribado** es blanco válido: se le pega con las mismas reglas, sin
   bono por estar en el piso, y usa su escudo.
-- **`Ficha`** suma campos en las dos ramas (`equipo` y `clase` acá; derribado
-  y fallos allá): las dos construcciones de `colocacion.rs` van a chocar al
-  juntar, y se resuelven sumando los campos.
+- **`Ficha`** suma campos en las dos ramas (`equipo` y `clase_personaje` acá;
+  derribado y fallos allá): las dos construcciones de `colocacion.rs` van a
+  chocar al juntar, y se resuelven sumando los campos.
 - **`Encuentro::generar`** suma el parámetro de clases: si las acrobacias
   tocan esas firmas, el choque se resuelve sumando los dos cambios.
 
@@ -508,12 +511,12 @@ Solo las críticas:
   sin armadura estima lo mismo que hoy.
 - **Sincronía:** un evento que le cambia la clase a un actor que pelea da el
   error de sincronía.
-- **Pruebas del núcleo:** arman sus `Clases` en código con todo en persona
-  (espada y nada más), así las que fijan dados contra guardias genéricos no
-  cambian. Solo cambian las que le pegan a un incapacitado con un dado bajo,
-  porque ese golpe deja de ser automático para todos (diseño §7). Las de la
-  app cargan el contenido real: donde los guardias ahora llevan coraza, casco
-  y escudo chico, se adaptan con cambios mínimos.
+- **Pruebas del núcleo:** arman sus `ClasesPersonaje` en código con todo en
+  persona (espada y nada más), así las que fijan dados contra guardias
+  genéricos no cambian. Solo cambian las que le pegan a un incapacitado con
+  un dado bajo, porque ese golpe deja de ser automático para todos (diseño
+  §7). Las de la app cargan el contenido real: donde los guardias ahora
+  llevan coraza, casco y escudo chico, se adaptan con cambios mínimos.
 - **Combates de prueba:** `CombateDePrueba` fija la clase de cada bando, una
   clave de `clases.ron`, por defecto persona para los dos. Así la serie de
   hoy solo cambia por el golpe al incapacitado, que cambia para todos. Se
@@ -528,7 +531,7 @@ Solo las críticas:
 
 1. **Modelo, contenido y asignación:** nadie usa el equipo todavía, y el
    juego no cambia.
-   - `equipo.rs`, `Ficha.equipo` y `Ficha.clase`;
+   - `equipo.rs`, `Ficha.equipo` y `Ficha.clase_personaje`;
    - `equipamiento.ron`, `clases.ron` y su carga, con las seguridades;
    - la descripción optativa de las características;
    - las clases en `generar`, en el `Encuentro` y en la colocación;

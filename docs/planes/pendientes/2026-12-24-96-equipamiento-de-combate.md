@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-096 |
-| Estado | Aprobado (2026-12-24); el código empieza cuando se decida el nombre en el código |
+| Estado | Aprobado (2026-12-24) |
 | Creado | 2026-12-24 |
 | Actualizado | 2026-12-24 |
 
@@ -27,7 +27,7 @@ diseñador puede renombrar las piezas y armar clases nuevas en el contenido.
 - Diseño: [equipamiento de combate](../../diseno/equipamiento-de-combate.md),
   acordado.
 - Diseño técnico: [contrato 18](../../tecnica/acciones/18-equipamiento-de-combate.md),
-  versión 0.6. Las etapas son las del §10.
+  versión 0.7. Las etapas son las del §10.
 - Cubo de golpe: [contrato 17](../../tecnica/acciones/17-acciones-acrobaticas.md);
   el [PLAN-2026-095](./2026-12-23-95-trepar.md), de trepar, sigue en
   preparación.
@@ -75,7 +75,8 @@ diseñador puede renombrar las piezas y armar clases nuevas en el contenido.
 - Diseño acordado con el usuario (2026-12-23 y 2026-12-24).
 - Contrato 18, versión 0.6: el usuario aprobó las decisiones 1 a 16 del §11
   y este plan (2026-12-24).
-- Falta decidir el nombre de la clase en el código (contrato 18, §3.5).
+- En el código la clase se llama `ClasePersonaje`; el archivo sigue siendo
+  `clases.ron` (contrato 18, §3.5).
 - Rama `feature/acrobatics-n-equipment`.
 
 ## Pasos
@@ -86,8 +87,9 @@ conocidos de partida.
 
 1. [ ] **Modelo, contenido y asignación.** Nadie usa el equipo todavía, y el
    juego no cambia (contrato 18, §3).
-   1. [ ] `equipo.rs`: piezas, `Equipo`, `Clases`, `IdClase`, `Lado`,
-      `Encaro`, tablas y umbrales. `Ficha` suma `equipo` y `clase`.
+   1. [ ] `equipo.rs`: piezas, `Equipo`, `ClasePersonaje`,
+      `ClasesPersonaje`, `IdClasePersonaje`, `Lado`, `Encaro`, tablas y
+      umbrales. `Ficha` suma `equipo` y `clase_personaje`.
    2. [ ] Contenido: `equipamiento.ron` y `clases.ron` con las seis clases y
       sus descripciones, y `caballero` en el príncipe y su sirviente. Carga
       en `contenido.rs` con las seguridades del §3.4. El catálogo de
