@@ -323,14 +323,19 @@ de 5; si quiere hacer un salto más corto, la tirada es más fácil. La
 dificultad crece, entonces, con la distancia al destino elegido, no con una
 habilidad distinta por personaje.
 
-Como referencia de dificultad, un salto de **3 casilleros** usa dificultad
-**6** en el d20 simple: acierta con una tirada de 6 o más, es decir, el 75 %
-exacto de probabilidad. Las demás distancias se ordenan alrededor de esa
-referencia —más corta, más fácil; más larga, más difícil— y su tabla completa
-todavía no está fijada.
+La dificultad crece con la distancia elegida, en una tabla simple alrededor
+de la referencia de 3 casilleros (dificultad 6, 75 % exacto):
 
-La correspondencia exacta entre margen de fallo y alcance efectivo todavía
-no está fijada. El diseño que sí queda establecido es:
+| Distancia | Dificultad | Éxito |
+|---|---|---|
+| 2 | 3 | 90 % |
+| 3 | 6 | 75 % |
+| 4 | 9 | 60 % |
+| 5 | 12 | 45 % |
+
+El margen de fallo se convierte en alcance así: si la tirada no llega a la
+dificultad, el alcance es la distancia elegida menos lo que faltó
+(`distancia − (dificultad − tirada)`, mínimo 0). Queda establecido:
 
 - un único chequeo por intento de salto;
 - la distancia elegida fija la dificultad;
@@ -352,10 +357,12 @@ aterrizar de pie. Las casillas intermedias pueden ser aire sobre un agujero;
 no hace falta que sean caminables, pero sí que el recorrido no choque contra
 una pared, un obstáculo o un techo más alto que bloquee el paso.
 
-La trayectoria sobre la que se mide el alcance fallido debe ser una línea de
-casillas definida por el origen y el destino. Queda por decidir si el salto
-solo puede ser recto en las ocho direcciones, si admite trayectorias en L y
-cómo se calcula la distancia en diagonal.
+La trayectoria es una **recta en una de las ocho direcciones horizontales**,
+con diferencia de altura total de a lo sumo un nivel (−1, 0 o +1): las
+casillas intermedias van a la altura del origen y el último paso sube o baja
+al nivel del destino. No hay trayectorias en L. La distancia es la de pasos
+del destino (la diagonal cuenta igual que la recta), con el destino a lo
+sumo 5 casilleros.
 
 ### 6.4. Fallo a mitad del recorrido
 
@@ -365,9 +372,11 @@ más lejos del destino —y más cerca del origen— se produce la caída. Ese e
 el sentido narrativo y mecánico de usar el margen del chequeo, no solo su
 resultado binario.
 
-Si en ese punto hay una pared al lado, la ficha puede hacer un **intento de
-agarrarse de la pared** y salvarse de caer. Si no hay pared agarrable, o el
-agarre también falla, la ficha cae. El destino de esa caída es el problema de
+Si en ese punto hay una pared al lado, la ficha **se agarra de la pared** y
+no cae: no hay una segunda tirada, el único chequeo del salto ya determinó el
+alcance. Queda agarrada en esa casilla apoyada y desde ahí puede trepar,
+volver o dejarse caer en los pulsos siguientes por las rutas normales. Si no
+hay pared agarrable, la ficha cae. El destino de esa caída es el problema de
 la sección 5: en la entrega de salto habrá que decidir si puede caer al
 agujero entre casas, a una calle inferior o al agua, según la geometría.
 
@@ -378,16 +387,10 @@ siempre; solo no lo implementa en su primera entrega.
 
 ### 6.5. Preguntas todavía abiertas
 
-- Tabla o fórmula que convierte dados y margen en alcance efectivo.
-- Distancia máxima definitiva: 5 casilleros es el valor arbitrario propuesto.
-- Diferencia de altura permitida entre origen y destino.
-- Direcciones y trayectorias válidas, incluyendo diagonales.
-- Si el jugador/plan elige el destino concreto o el sistema propone el
-  aterrizaje.
-- Qué paredes son agarrables y qué probabilidad tiene el agarre.
-- Qué hace una ficha agarrada en el pulso siguiente.
-- Si saltar sobre casillas amenazadas provoca reacciones, y de quién.
-- Qué ocurre si el destino se ocupa durante el mismo pulso.
+- Qué hace una ficha agarrada en el pulso siguiente además de trepar, volver
+  o dejarse caer por las rutas normales.
+- Qué ocurre si el destino se ocupa durante el mismo pulso (se resuelve por el
+  reparto de destinos y el derribado, como en trepar).
 
 ## 7. Nadar
 

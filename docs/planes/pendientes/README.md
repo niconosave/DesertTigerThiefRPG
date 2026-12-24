@@ -41,9 +41,9 @@ clases y los nombres de las piezas editables en el contenido. Está aprobado
 
 ## Acciones acrobáticas
 
-El [PLAN-2026-095](./2026-12-23-95-trepar.md) está en preparación para
-implementar primero trepar y la caída al piso. Nadar y saltar quedan fuera de
-ese plan y tendrán diseños y planes posteriores.
+El [PLAN-2026-095](./2026-12-23-95-trepar.md) (trepar) está implementado y
+verificado en el juego. Sigue el [PLAN-2026-097](./2026-12-24-97-saltar.md)
+(saltar). Nadar queda para un plan posterior.
 
 ## Rescatar personas
 

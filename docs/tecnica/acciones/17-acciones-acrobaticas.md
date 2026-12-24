@@ -594,8 +594,44 @@ tratar al trepador como si ya estuviera en el piso superior.
 
 - Visibilidad de quien está en la pared o en la superficie del agua: se mira
   probando, con el combate de prueba de la pared.
-- Salto y nado: la tabla del salto, la diferencia de altura y las esquinas de
-  una trayectoria diagonal quedan para sus propios planes.
+- Nado: profundidades, corriente y pelea en el agua quedan para su propio plan.
+
+### 6.5. Salto (decisiones 2026-12-24)
+
+1. **Tabla de dificultad por distancia elegida:** 2→3, 3→6, 4→9, 5→12 (d20
+   simple, sin modificadores; éxito 90/75/60/45 %). Distancia 1 es caminar.
+   Máximo común para todos: 5 casilleros de origen a aterrizaje.
+2. **Alcance por margen:** si la tirada no llega, el alcance es
+   `distancia − (dificultad − tirada)`, mínimo 0. Si llega, aterriza en el
+   destino elegido sin pasarse.
+3. **Trayectoria:** recta en una de las ocho direcciones horizontales, con
+   `dz` total de −1, 0 o +1. Las intermedias van a la altura del origen; el
+   último paso cambia de nivel. Sin trayectorias en L. La diagonal cuenta
+   como un paso por casilla, con las esquinas libres como en trepar.
+4. **Puerta de la arista:** solo existe salto si caminar no puede recorrer la
+   trayectoria (alguna intermedia no es suelo caminable: hueco, agua profunda
+   u otro vacío). En campo abierto no hay salto: saltar 5 por pulso en suelo
+   llano rompería la economía de movimiento.
+5. **Agarre:** si la casilla de alcance es una posición apoyada en pared
+   (`en_pared` utilizable) y está libre, la ficha queda agarrada ahí sin
+   segunda tirada. Desde ahí sale por las rutas normales (trepar, volver a
+   suelo por un paso caminable si existe, o caer en un pulso siguiente solo si
+   una regla futura lo mueve; en esta entrega no se suelta sola).
+6. **Caída de salto:** mismo aterrizaje que trepar: `suelo_bajo` de la casilla
+   de alcance, daño de golpe común si cae más de 4 niveles, empuje único sin
+   cadena o derribado, sin empujar si queda incapacitada o muerta.
+7. **Fallo para el tope:** solo la tirada hecha por debajo de la dificultad.
+   Cuenta separada por ficha en el encuentro (`fallos_saltando`); al llegar a
+   cinco, las rutas de esa ficha pierden los saltos y eso entra en
+   `ClaveRutas`.
+8. **Dónde entra:** clase `Saltar` en `ClasePaso`/`Pasos` y en el grafo, con
+   costo de ruta 2 y tiempo 1; intención `Saltar(destino)` convertida en
+   `reparto`; resolución en `reglas/desplazarse.rs` junto a trepar, después de
+   golpes e interacciones y antes del reparto de destinos. Postura y sigilo
+   quedan caminables en esta entrega, igual que con trepar; peligro, amenaza
+   y lectura sí cuentan los saltos. La Carrera no salta.
+9. **Reacciones:** dejar el origen para saltar provoca las mismas reacciones
+   que caminar o trepar, con el cubo de golpe del defensor.
 
 ## 7. Re-auditoría post-merge: qué cambió en el encaje
 
