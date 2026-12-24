@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.7 |
+| Versión | 0.8 |
 | Estado | Borrador para revisión (2026-12-24), sin código |
 | Diseño | [Equipamiento de combate](../../diseno/equipamiento-de-combate.md), acordado |
 | Plan | [PLAN-2026-096](../../planes/pendientes/2026-12-24-96-equipamiento-de-combate.md) |
@@ -421,6 +421,54 @@ antes, la crea con la misma firma (§8).
   buscar a propósito la distancia de la lanza.
 - **Las clases no cambian la IA:** decide por el equipo, no por el nombre de
   la clase, así que una clase nueva del contenido no pide código.
+
+### 6.1 Inventario de la etapa 5 (propuesta, sin aprobar)
+
+La regla para clasificar cada uso del contacto:
+
+- **Pasa al alcance** lo que responde «desde dónde puede pegar alguien»:
+  dónde llega un rival, cuándo puede pegar, quién recibe la reacción al
+  salir y quién golpea a quién en el choque simulado.
+- **Queda en contacto** lo que responde «dónde se para alguien»: los lugares
+  para atacar, a dónde se acerca cada uno, el freno de quien queda trabado,
+  los compañeros de al lado y las cadenas de una formación. Así la IA no
+  busca a propósito la distancia de la lanza (diseño §8).
+
+El alcance de cada ficha sale de `alcance_golpe` (§5). Quien no lleva lanza
+sigue con el contacto, así que sin lanceros nada cambia.
+
+| Lugar | Qué responde | Queda o cambia |
+|---|---|---|
+| `peligro.rs`, el control de cada bando | Las casillas pegadas a sus fichas: frenan al otro y son la meta de sus vías | Queda |
+| `peligro.rs`, `alcanzan_pronto`, quién está trabado | Si un rival ya está pegado a uno de los suyos | Queda |
+| `peligro.rs`, `alcanzan_pronto`, qué casillas golpea | Dónde puede pegar un rival el próximo pulso | **Cambia** |
+| `peligro.rs`, `ataque` | Cuánto tarda un rival en poder pegar en una casilla | **Cambia** |
+| `peligro.rs`, `apertura` | Dónde pararse para atacar a un blanco antes de que llegue su apoyo | Queda |
+| `amenaza.rs`, `anotar_amenaza` | Por dónde vino el rival que se trabó con uno de los nuestros | Queda |
+| `postura.rs`, el freno de `llegadas_rivales` | Las casillas pegadas a los nuestros frenan al rival | Queda |
+| `postura.rs`, lugares de ataque del rival (en la exposición) | Desde dónde nos puede pegar un rival | **Cambia** |
+| `postura.rs`, compañeros al lado en la exposición y la réplica | El bono de los compañeros, que es de contacto | Queda |
+| `postura.rs`, la réplica (`devuelto`) | A quién le devuelven el golpe los nuestros | **Cambia** |
+| `postura.rs`, la llegada de la alerta | Cuándo un rival puede pegar en una casilla nuestra | **Cambia** |
+| `postura.rs`, `distancia_al_contacto` (`pasos_en_guardia`) | Hacia dónde avanza el frente | Queda |
+| `postura.rs`, `amenaza()` | Cuándo puede un rival pegar en cada casilla | **Cambia** |
+| `postura.rs`, `rutas`, reacciones al salir | Cuántos rivales reaccionan si me voy de esta casilla | **Cambia** |
+| `postura.rs`, `casillas_de_ataque` | Dónde pararse para atacar | Queda |
+| `choque.rs`, `toca`, la casilla de ataque, `contra`, `vienen` | Dónde se paran los nuestros y los rivales en la carga simulada | Queda |
+| `choque.rs`, `choque`, quién golpea a quién | Quién le pega a quién en el choque simulado | **Cambia** |
+| `formacion.rs`, cuándo llega el rival a la formación | Cuándo un rival puede pegarle a la formación | **Cambia** |
+| `formacion.rs`, el freno | Las casillas pegadas a los rivales frenan | Queda |
+| `formacion.rs`, la exposición de cada casilla | Cuántos lugares de ataque tocan a cada uno | Queda, ver la duda |
+| `simulacion.rs`, ataques, cadenas, plantados y destinos | Dónde se paran y quién queda trabado en la carga simulada | Queda |
+
+- **Duda:** la exposición de la formación cuenta los lugares para atacar
+  pegados a cada uno, no quién le puede pegar. Si queda en contacto, una
+  formación no se cuida más de un lancero que de un espadachín. La propongo
+  igual que la de `postura.rs` (que cambia) solo si las pruebas lo muestran.
+- **Cómo:** `Base` suma, por casilla, las casillas a dos que no corta una
+  pared (`alcance_dos`, §5), y cada consulta que cambia usa las de contacto o
+  también esas según el alcance de la ficha. Se calcula una vez por
+  lugar conocido, como los contactos, y solo se mira si hay algún lancero.
 
 ## 7. Sucesos, trazas y presentación
 
