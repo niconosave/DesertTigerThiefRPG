@@ -214,13 +214,18 @@ una tirada de d20:
 ## 8. El alcance y la lanza
 
 - **El alcance** es una casilla para todos, salvo la lanza, que llega a dos.
-  Contra el que trepa vale la misma regla: «a distancia de golpe» es el
-  alcance del que golpea.
+  Es el **cubo de golpe** del documento de acrobacias: el alcance vale en los
+  tres ejes, también entre niveles y en diagonal, sin cortar esquinas, y se
+  le pide al arma del que golpea. Con lanza, el cubo es de dos casillas.
+- **El alcance no es el contacto.** El cubo solo decide ataques y
+  reacciones. Recoger, abrir, apoyar la defensa (el bono por compañeros al
+  lado), formarse y percibir siguen usando el contacto de hoy: la lanza no
+  pone a nadie en contacto a dos casillas.
 - **La lanza pega por encima de otra persona,** compañero o enemigo. Así
   pelean las formaciones de varias filas de lanceros. No pega por encima de
   una pared ni cortando una esquina.
 - **El ataque de oportunidad** ya existe: es la reacción contra quien se
-  mueve estando en contacto. Con la lanza, el contacto llega a dos casillas.
+  mueve estando a alcance. Con la lanza, el cubo llega a dos casillas.
   Si alguien está a dos casillas del lancero y se acerca a una para poder
   atacarlo, el lancero puede golpearlo. Si le acierta, el movimiento se
   cancela, como hoy.
@@ -286,13 +291,13 @@ una tirada de d20:
 Otra IA desarrolla las acrobacias al mismo tiempo, y los dos sistemas se
 juntan al final. Para que se preparen igual:
 
-- **El alcance sale del arma.** La regla del trepador («a distancia de
-  golpe») le pregunta su alcance al que golpea, sin fijar el uno.
-- **El contacto lo tocan los dos sistemas:** el equipo le agrega alcance y las
-  acrobacias, la posición en la pared. **Pendiente:** revisarlo contra la
-  última versión del documento de acrobacias, que trae el usuario.
+- **El alcance sale del arma.** Las acrobacias definen el cubo de golpe como
+  una consulta aparte del contacto (`alcance_golpe`), que hoy da 1 para todos.
+  El equipo solo cambia lo que devuelve: el alcance del arma con que se pega.
+  Revisado contra la versión 0.9 del diseño de acrobacias.
 - **Las salvaciones, el escudo y la armadura** son solo contra golpes de un
-  oponente: el daño de una caída no se salva ni lo absorben.
+  oponente. La caída de más de 4 niveles suma un golpe común, sin tirada ni
+  defensa: una herida, que no se salva ni la absorben.
 - **El derribado** no cambia con el equipo.
 - **Por ahora el equipo no afecta trepar, saltar ni nadar**, así los dos
   desarrollos no dependen uno del otro. Si más adelante la armadura pesa al
