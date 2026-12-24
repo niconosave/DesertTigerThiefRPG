@@ -126,7 +126,8 @@ struct Opciones {
     fondo_negro: bool,
     sin_audio: bool,
     /// `--combates [filtro]`: la serie de combates de prueba en vez de la
-    /// partida; el filtro vacío los juega todos.
+    /// partida; el filtro vacío los juega todos. Con filtro también se
+    /// encuentran los combates extra (p. ej. `--combates Hueco`).
     combates: Option<String>,
 }
 

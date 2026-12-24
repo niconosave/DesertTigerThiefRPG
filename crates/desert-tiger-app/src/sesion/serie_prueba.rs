@@ -7,6 +7,7 @@ use super::ataque::AtaqueActivo;
 use super::*;
 use desert_tiger_core::encuentros::{
     CombateDePrueba, Desenlace, Encuentro, Suceso, TipoComportamiento, combates_de_prueba,
+    combates_extra_de_prueba,
 };
 
 /// Pulsos seguidos sin progreso desde los que el combate cuenta como trabado.
@@ -74,15 +75,21 @@ impl Partida {
         filtro: Option<&str>,
     ) -> Result<Self, ErrorCrearPartida> {
         let filtro = filtro.map(str::to_lowercase);
-        let combates: Vec<CombateDePrueba> = combates_de_prueba()
-            .iter()
-            .filter(|c| {
-                filtro
-                    .as_ref()
-                    .is_none_or(|f| c.nombre.to_lowercase().contains(f.as_str()))
-            })
-            .copied()
-            .collect();
+        // Con filtro también se buscan los combates extra (fuera de la serie
+        // automática); sin filtro, la serie de siempre, sin extras.
+        let en_la_serie = combates_de_prueba().iter().copied();
+        let combates: Vec<CombateDePrueba> = if filtro.is_some() {
+            en_la_serie
+                .chain(combates_extra_de_prueba().iter().copied())
+                .filter(|c| {
+                    c.nombre
+                        .to_lowercase()
+                        .contains(filtro.as_ref().unwrap().as_str())
+                })
+                .collect()
+        } else {
+            en_la_serie.collect()
+        };
         if combates.is_empty() {
             return Err(error_crear(format!(
                 "ningún combate de prueba se llama así: {}",
@@ -222,5 +229,24 @@ mod pruebas {
             p.procesar(i).unwrap();
         }
         panic!("la serie no terminó");
+    }
+
+    #[test]
+    fn el_filtro_encuentra_el_combate_extra_del_hueco() {
+        let c = crate::cargar_contenido(std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../content/base"
+        )))
+        .unwrap();
+        let p = Partida::combates_de_prueba(
+            &c,
+            ConfiguracionPartida { semilla: Some(1) },
+            Some("Hueco"),
+        )
+        .unwrap();
+        let serie = p.serie.as_ref().expect("serie de prueba");
+        assert_eq!(serie.combates.len(), 1);
+        assert!(serie.combates[0].nombre.contains("Hueco"));
+        assert!(matches!(p.vista(), VistaSesion::Encuentro(_)));
     }
 }

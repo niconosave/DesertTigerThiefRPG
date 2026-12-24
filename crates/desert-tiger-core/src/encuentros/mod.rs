@@ -26,7 +26,9 @@ pub use generacion::{
     Terreno, TipoEscenario, ambientacion, claves_de_caracteristicas, deducir_tipo,
     escenarios_de_desarrollo, misiones_posibles, responsable,
 };
-pub use generacion::{CombateDePrueba, Inicio as InicioDePrueba, combates_de_prueba};
+pub use generacion::{
+    CombateDePrueba, Inicio as InicioDePrueba, combates_de_prueba, combates_extra_de_prueba,
+};
 #[cfg(test)]
 pub(crate) use generacion::{MapaPrueba, RecetaDePrueba};
 mod notas;

@@ -210,6 +210,30 @@ pub fn combates_de_prueba() -> &'static [CombateDePrueba] {
     COMBATES
 }
 
+/// Combates de prueba jugables a mano por filtro, fuera de la serie automática:
+/// no los juega `la_serie_llega_a_los_resultados` (el hueco puede quedar en
+/// guardia mutua con la postura caminable de esta entrega; ver PLAN-2026-097).
+const COMBATES_EXTRA: &[CombateDePrueba] = &[CombateDePrueba {
+    separacion: 10,
+    ..combate(
+        "Hueco, 3 contra 1, en alerta",
+        Vacia {
+            ancho: 20,
+            alto: 10,
+            obstaculo: Obstaculo::Hueco,
+        },
+        3,
+        1,
+        Inicio::Alerta,
+        false,
+    )
+}];
+
+/// Los combates extra, seleccionables por filtro en la terminal.
+pub fn combates_extra_de_prueba() -> &'static [CombateDePrueba] {
+    COMBATES_EXTRA
+}
+
 /// Lo que el tesoro de la evacuación está adelante del grupo: el viaje
 /// de ida y vuelta le da tiempo a los rivales de llegar.
 const ADENTRO: u16 = 16;
@@ -733,6 +757,20 @@ mod pruebas {
         let mundo = c.mundo().unwrap();
         let mut azar = Lcg(7);
         c.encuentro(&mundo, &mut azar).unwrap()
+    }
+
+    #[test]
+    fn el_hueco_es_extra_y_no_esta_en_la_serie() {
+        assert!(
+            combates_extra_de_prueba()
+                .iter()
+                .any(|c| c.nombre.contains("Hueco"))
+        );
+        assert!(
+            !combates_de_prueba()
+                .iter()
+                .any(|c| c.nombre.contains("Hueco"))
+        );
     }
 
     #[test]
