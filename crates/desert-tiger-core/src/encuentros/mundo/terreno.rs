@@ -134,21 +134,25 @@ pub(crate) fn deja_pasar_golpe(t: &impl Terreno, p: Posicion) -> bool {
         && t.puerta_cerrada_en(p).is_none()
 }
 
-/// Las casillas del medio de un golpe de `a` a `b` a dos: en cada eje, la del
-/// centro si la diferencia es 2, o las dos puntas si es 1. Así no rodea una
-/// pared por una diagonal. Puede repetir alguna.
+/// Las casillas del medio de un golpe de `a` a `b` a dos, sin repetir: en
+/// cada eje, la del centro si la diferencia es 2, o las dos puntas si es 1.
+/// Así no rodea una pared por una diagonal. Recto o en diagonal es una
+/// casilla; en los otros ángulos, dos (contrato 18, §6.3).
 fn medio(a: Posicion, b: Posicion) -> impl Iterator<Item = Posicion> {
-    let eje = |p: u16, q: u16| -> [u16; 2] {
+    let eje = |p: u16, q: u16| -> ([u16; 2], usize) {
         match p.abs_diff(q) {
-            2 => [p.midpoint(q); 2],
-            1 => [p, q],
-            _ => [p; 2],
+            2 => ([p.midpoint(q); 2], 1),
+            1 => ([p, q], 2),
+            _ => ([p; 2], 1),
         }
     };
-    let ys = eje(a.y, b.y);
-    eje(a.x, b.x)
-        .into_iter()
-        .flat_map(move |x| ys.into_iter().map(move |y| Posicion { x, y, z: a.z }))
+    let (xs, nx) = eje(a.x, b.x);
+    let (ys, ny) = eje(a.y, b.y);
+    xs.into_iter().take(nx).flat_map(move |x| {
+        ys.into_iter()
+            .take(ny)
+            .map(move |y| Posicion { x, y, z: a.z })
+    })
 }
 
 /// Un golpe a dos casillas en el mismo nivel: ninguna casilla del medio corta
@@ -157,9 +161,30 @@ pub(crate) fn alcance_dos(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
     a.z == b.z && distancia(a, b) == 2 && medio(a, b).all(|m| deja_pasar_golpe(t, m))
 }
 
+/// Los 16 desplazamientos del anillo a dos, en orden de `y` y después de `x`.
+const ANILLO: [(i16, i16); 16] = [
+    (-2, -2),
+    (-1, -2),
+    (0, -2),
+    (1, -2),
+    (2, -2),
+    (-2, -1),
+    (2, -1),
+    (-2, 0),
+    (2, 0),
+    (-2, 1),
+    (2, 1),
+    (-2, 2),
+    (-1, 2),
+    (0, 2),
+    (1, 2),
+    (2, 2),
+];
+
 /// Las casillas con suelo del anillo a dos de `p` a las que llega un golpe
 /// de lanza, en orden de `y` y después de `x`. `pasa` responde
-/// `deja_pasar_golpe`: el grafo le pasa sus marcas para no repetir preguntas.
+/// `deja_pasar_golpe`: el esqueleto de la postura le pasa sus marcas para no
+/// repetir preguntas.
 pub(crate) fn a_dos_con(
     t: &impl Terreno,
     p: Posicion,
@@ -168,12 +193,16 @@ pub(crate) fn a_dos_con(
 ) -> Vecinos {
     let d = t.dimensiones();
     let mut v = Vecinos::nuevo();
-    for y in p.y.saturating_sub(2)..=p.y.saturating_add(2).min(d.alto.saturating_sub(1)) {
-        for x in p.x.saturating_sub(2)..=p.x.saturating_add(2).min(d.ancho.saturating_sub(1)) {
-            let q = Posicion { x, y, z: p.z };
-            if distancia(p, q) == 2 && con_suelo(q) && medio(p, q).all(&mut pasa) {
-                v.agregar(q);
-            }
+    for (dx, dy) in ANILLO {
+        let (Some(x), Some(y)) = (p.x.checked_add_signed(dx), p.y.checked_add_signed(dy)) else {
+            continue;
+        };
+        if x >= d.ancho || y >= d.alto {
+            continue;
+        }
+        let q = Posicion { x, y, z: p.z };
+        if con_suelo(q) && medio(p, q).all(&mut pasa) {
+            v.agregar(q);
         }
     }
     v

@@ -175,29 +175,46 @@ pub(crate) struct EsqueletoEvaluador {
     pasos: Vec<Vec<(usize, u8)>>,
     /// Casillas en contacto cuerpo a cuerpo.
     contactos: Vec<Vec<usize>>,
-    /// El grafo del que salen los pasos y los contactos.
-    grafo: std::sync::Arc<super::mundo::grafo::GrafoPasos>,
-    /// Casillas a dos a las que llega una lanza (contrato 18, §6.2): se
-    /// copian del grafo la primera vez que un lancero las pide.
-    a_dos: std::cell::OnceCell<Vec<Vec<usize>>>,
+    /// Casillas a dos a las que llega una lanza (contrato 18, §6.3). Vacías
+    /// si en el encuentro nadie que pelea lleva lanza.
+    a_dos: Vec<Vec<usize>>,
 }
 
 impl EsqueletoEvaluador {
-    /// Las casillas a dos de `c`, copiadas del grafo la primera vez.
+    /// Las casillas a dos de `c`; ninguna si nadie lleva lanza.
     fn a_dos(&self, c: usize) -> &[usize] {
-        &self.a_dos.get_or_init(|| {
-            self.posiciones
-                .iter()
-                .map(|p| {
-                    self.grafo
-                        .a_dos(*p)
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|q| self.indice.get(&q).copied())
-                        .collect()
-                })
-                .collect()
-        })[c]
+        self.a_dos.get(c).map_or(&[], Vec::as_slice)
+    }
+
+    /// Las casillas a dos de cada casilla, con la regla. Si una casilla deja
+    /// pasar el golpe se le pregunta al terreno una sola vez.
+    fn armar_a_dos(
+        escena: &super::mundo::perspectiva::Perspectiva,
+        posiciones: &[Posicion],
+        indice: &IndicePosiciones,
+    ) -> Vec<Vec<usize>> {
+        let dims = super::mundo::terreno::Terreno::dimensiones(escena);
+        // Por casilla: 0 sin preguntar, 1 corta el golpe, 2 lo deja pasar.
+        let mut marcas = vec![0u8; dims.total()];
+        posiciones
+            .iter()
+            .map(|p| {
+                let pasa = |m: Posicion| {
+                    let Some(c) = dims.casilla(m) else {
+                        return false;
+                    };
+                    let marca = &mut marcas[c.indice()];
+                    if *marca == 0 {
+                        *marca = 1 + u8::from(super::mundo::terreno::deja_pasar_golpe(escena, m));
+                    }
+                    *marca == 2
+                };
+                super::mundo::terreno::a_dos_con(escena, *p, pasa, |q| indice.get(&q).is_some())
+                    .into_iter()
+                    .filter_map(|q| indice.get(&q).copied())
+                    .collect()
+            })
+            .collect()
     }
 
     fn de(
@@ -241,13 +258,22 @@ impl EsqueletoEvaluador {
                     .collect()
             })
             .collect();
+        // Solo con lanceros: el equipo se reparte al empezar el encuentro.
+        let con_lanza = enc
+            .fichas
+            .iter()
+            .any(|f| f.pelea() && Encuentro::alcance_golpe(f) >= 2);
+        let a_dos = if con_lanza {
+            Self::armar_a_dos(escena, &posiciones, &indice)
+        } else {
+            Vec::new()
+        };
         let e = std::sync::Arc::new(Self {
             posiciones,
             indice,
             pasos,
             contactos,
-            grafo: std::sync::Arc::clone(&grafo),
-            a_dos: std::cell::OnceCell::new(),
+            a_dos,
         });
         let mut pizarra = enc.derivados.pizarra.borrow_mut();
         // Uno por bando alcanza; se descartan los de grafos viejos.

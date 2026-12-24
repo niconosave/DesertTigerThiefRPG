@@ -268,11 +268,13 @@ campamento, interfaz y música de siempre).
       pidió revisar por qué: las casillas a dos en el grafo eran un trabajo
       sobre todo el mapa en cada armado, que casi nadie usaba (contrato 18,
       §6.3). También pidió analizar `perspectiva_de` (contrato 18, §6.4).
-   6. [ ] Rehacer con el diseño del §6.3, con el visto bueno del usuario: el
+   6. [x] Rehacer con el diseño del §6.3, con el visto bueno del usuario: el
       grafo vuelve a ser el de la etapa 4; la regla del anillo con una tabla
       fija; el esqueleto arma sus casillas a dos al crearse, si alguien que
       pelea lleva lanza; el mapa de peligro usa la regla directa. Sin cambios
       de comportamiento.
+      Hecho: aprobado por el usuario el 2026-12-24, con la tabla. Compila sin
+      avisos nuevos; las suites fallan solo en las pruebas de partida.
    7. [ ] Medir como dice el §6.3 y comparar con la etapa 4.
 6. [ ] **Presentación** (contrato 18, §7).
    - La letra de la clase en `FichaEncuentro` y en `letra_de`.
