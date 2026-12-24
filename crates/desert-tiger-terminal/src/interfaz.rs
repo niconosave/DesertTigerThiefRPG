@@ -544,6 +544,8 @@ impl Interfaz {
                     ClaseEfecto::Pisada { guardia, oida, .. } => {
                         oida.then(|| SonidoCombate::Oye(timbre(guardia)))
                     }
+                    // El escudo y la salvación todavía no suenan (contrato 18, §7).
+                    ClaseEfecto::Escudo { .. } | ClaseEfecto::Salvado { .. } => None,
                 };
                 self.sonidos_combate.extend(sonido);
             }

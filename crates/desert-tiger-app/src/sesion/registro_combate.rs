@@ -2,11 +2,11 @@
 //! el tablero completo y las razones de cada decisión. Es omnisciente: sirve
 //! para analizar combates, no para el jugador.
 use crate::encuentro::{EncuadreEncuentro, IndicacionVisible};
-use desert_tiger_core::encuentros::Identidad;
 use desert_tiger_core::encuentros::{
     Celda, ClaseDistraccion, Encuentro, FaseComportamiento, Ficha, IdFicha, MotivoComportamiento,
     Papel, Posicion, Suceso, Traza,
 };
+use desert_tiger_core::encuentros::{Identidad, Pieza, ResultadoGolpe};
 use std::fmt::Write;
 
 type Nombre<'a> = &'a dyn Fn(Identidad) -> String;
@@ -459,6 +459,30 @@ pub(super) fn pulso(
             Suceso::Herida { atacante, blanco } => {
                 Some(format!("{} hiere a {}", e(*atacante), e(*blanco)))
             }
+            Suceso::Golpe {
+                atacante,
+                blanco,
+                resultado: resultado @ (ResultadoGolpe::EscudoDanado | ResultadoGolpe::EscudoRoto),
+                ..
+            } => Some(format!(
+                "{} {} el escudo de {}",
+                e(*atacante),
+                if *resultado == ResultadoGolpe::EscudoRoto {
+                    "rompe"
+                } else {
+                    "daña"
+                },
+                e(*blanco)
+            )),
+            Suceso::Salvado { ficha, por, pieza } => Some(format!(
+                "{} se salva del golpe de {} por {}",
+                e(*ficha),
+                e(*por),
+                match pieza {
+                    Pieza::Casco(c) => c.clave(),
+                    Pieza::Escudo(x) => x.clave(),
+                }
+            )),
             Suceso::Duda { ficha } => Some(format!("{} duda", e(*ficha))),
             Suceso::Quiebre { aliado } => Some(format!("QUIEBRE {}", bando(*aliado))),
             Suceso::Alerta {

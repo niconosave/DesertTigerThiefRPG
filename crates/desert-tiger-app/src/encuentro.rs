@@ -214,6 +214,21 @@ pub enum ClaseEfecto {
         en: (u16, u16, u16),
         oida: bool,
     },
+    /// `por` le da a `ficha`, en `en`, en el escudo: se lo daña o se lo
+    /// rompe (contrato 18, §7).
+    Escudo {
+        ficha: usize,
+        por: usize,
+        en: (u16, u16, u16),
+        roto: bool,
+    },
+    /// Una pieza del equipo le salva a `ficha`, en `en`, la herida que le
+    /// iba a hacer `por` (contrato 18, §7).
+    Salvado {
+        ficha: usize,
+        por: usize,
+        en: (u16, u16, u16),
+    },
 }
 impl EfectoVisible {
     /// Quien lo sufre o lo recibe y quien lo causa.
@@ -233,6 +248,9 @@ impl EfectoVisible {
             ClaseEfecto::Grito { guardia, .. } => (guardia, None),
             ClaseEfecto::Sigilo { ficha, guardia, .. } => (guardia, Some(ficha)),
             ClaseEfecto::Pisada { ficha, guardia, .. } => (guardia, Some(ficha)),
+            ClaseEfecto::Escudo { ficha, por, .. } | ClaseEfecto::Salvado { ficha, por, .. } => {
+                (ficha, Some(por))
+            }
         }
     }
 }

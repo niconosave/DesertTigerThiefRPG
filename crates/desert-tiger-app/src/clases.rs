@@ -1,9 +1,6 @@
 //! Las clases de personaje y los nombres del equipo (contrato 18, §3.4).
 //! Viven en el contenido (`clases.ron` y `equipamiento.ron`): las piezas son
 //! las del código, y el contenido les pone nombre y arma las clases.
-// La letra y los nombres de las piezas los usa la presentación (etapa 6 del
-// PLAN-2026-096); hasta entonces quedan sin leer.
-#![allow(dead_code)]
 use std::sync::Arc;
 
 use desert_tiger_core::Caracteristica;

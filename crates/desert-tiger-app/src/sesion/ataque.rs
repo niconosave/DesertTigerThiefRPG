@@ -1156,7 +1156,8 @@ impl Partida {
                 super::encuadre::encuadrar(&nuevo.motor, nuevo.rivales_vistos, &nombre);
             let previas = std::mem::take(&mut nuevo.efectos);
             nuevo.manchas.extend(super::encuadre::manchas(&previas));
-            nuevo.efectos = super::encuadre::efectos(&nuevo.motor, &antes, &nombre);
+            let pieza = |clave| en_frase(self.contenido.clases().nombre_pieza(clave));
+            nuevo.efectos = super::encuadre::efectos(&nuevo.motor, &antes, &nombre, &pieza);
             let bloque = super::registro_combate::pulso(
                 &nuevo.motor,
                 &antes,

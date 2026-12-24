@@ -523,6 +523,8 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         // Una pausa para leer el paso en silencio antes de saber si lo oyó.
         ClaseEfecto::Sigilo { .. } => 700,
         ClaseEfecto::Pisada { .. } => 600,
+        // Lo que paró el escudo o salvó una pieza: casi una herida.
+        ClaseEfecto::Escudo { .. } | ClaseEfecto::Salvado { .. } => 400,
     };
     ANIMACION_EFECTO + mirar + lectura(&e.frase.texto)
 }
@@ -1516,6 +1518,22 @@ pub(crate) fn dibujar_con(
                     } else {
                         carteles.push(((sx, sy), "Nada", Color::Gray));
                     }
+                }
+            }
+            // En la primera versión, solo el cartel; la marca del golpe ya
+            // está en la ficha (contrato 18, §7).
+            ClaseEfecto::Escudo { en, roto, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    if roto {
+                        carteles.push(((sx, sy), "¡Se rompe!", Color::LightYellow));
+                    } else {
+                        carteles.push(((sx, sy), "¡Bloquea!", Color::White));
+                    }
+                }
+            }
+            ClaseEfecto::Salvado { en, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    carteles.push(((sx, sy), "¡Salvado!", Color::LightCyan));
                 }
             }
         }

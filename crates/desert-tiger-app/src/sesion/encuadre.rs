@@ -6,11 +6,11 @@ use crate::encuentro::{
     PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
 };
 use desert_tiger_core::encuentros::Identidad;
-use desert_tiger_core::encuentros::ResultadoGolpe;
 use desert_tiger_core::encuentros::{
     ComportamientoActivo, DesenlaceComportamiento, Encuentro, EtapaCarga, FaseComportamiento,
     Ficha, IdFicha, MotivoComportamiento, Papel, Posicion, Suceso, TipoComportamiento,
 };
+use desert_tiger_core::encuentros::{Pieza, ResultadoGolpe};
 
 /// Efectos del último pulso sobre el tablero. `antes` es la instantánea
 /// previa: los golpes se ven donde estaban al darse.
@@ -20,12 +20,17 @@ use desert_tiger_core::encuentros::{
 /// - Quien cede terreno deja la marca del empuje.
 /// - Quien levanta a un compañero caído o libera al cautivo lo muestra.
 ///
+/// - Quien recibe el golpe en el escudo, o se salva por una pieza del
+///   equipo, lo muestra (contrato 18, §7).
+///
 /// Cada uno lleva la frase que lo cuenta, con los nombres: así se sabe quién
-/// es cada letra.
+/// es cada letra. `pieza` da el nombre de una pieza por su clave, dentro de
+/// una frase.
 pub(super) fn efectos(
     m: &Encuentro,
     antes: &[Ficha],
     nombre: &dyn Fn(Identidad) -> String,
+    pieza: &dyn Fn(&'static str) -> String,
 ) -> Vec<EfectoVisible> {
     let r = Redactor { m, nombre };
     let previa = |id: IdFicha| antes.iter().find(|f| f.id == id);
@@ -106,6 +111,74 @@ pub(super) fn efectos(
     }
     for s in &m.sucesos {
         match s {
+            Suceso::Golpe {
+                atacante,
+                blanco,
+                resultado: resultado @ (ResultadoGolpe::EscudoDanado | ResultadoGolpe::EscudoRoto),
+                ..
+            } if r.observable(*blanco) => {
+                let (Some(b), Some(en)) = (m.ficha(*blanco), previa(*blanco)) else {
+                    continue;
+                };
+                let (x, y) = (r.nombre_de(*blanco), r.nombre_de(*atacante));
+                let e = b
+                    .equipo
+                    .escudo
+                    .map_or("escudo".into(), |e| pieza(e.clave()));
+                let roto = *resultado == ResultadoGolpe::EscudoRoto;
+                let variantes = if roto {
+                    vec![
+                        format!("{y} le rompe a {x} su {e}."),
+                        format!("{y} le parte a {x} su {e}."),
+                        format!("{x} se queda sin su {e}: {y} se lo rompió."),
+                    ]
+                } else {
+                    vec![
+                        format!("{x} frena con su {e} el golpe de {y}."),
+                        format!("{y} le da a {x} en su {e}."),
+                        format!("{x} aguanta el golpe de {y} con su {e}."),
+                    ]
+                };
+                let frase = r.frase(m.ficha(*atacante).map(|f| f.aliado), v.len(), &variantes);
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Escudo {
+                        ficha: usize::from(blanco.0),
+                        por: usize::from(atacante.0),
+                        en: coordenadas(en.posicion),
+                        roto,
+                    },
+                    frase,
+                });
+            }
+            Suceso::Salvado {
+                ficha,
+                por,
+                pieza: p,
+            } if r.observable(*ficha) => {
+                let Some(en) = previa(*ficha) else { continue };
+                let (x, y) = (r.nombre_de(*ficha), r.nombre_de(*por));
+                let n = pieza(match p {
+                    Pieza::Casco(c) => c.clave(),
+                    Pieza::Escudo(e) => e.clave(),
+                });
+                let frase = r.frase(
+                    m.ficha(*por).map(|f| f.aliado),
+                    v.len(),
+                    &[
+                        format!("{x} se salva gracias a su {n}."),
+                        format!("Su {n} salva a {x} del golpe de {y}."),
+                        format!("{y} le acierta a {x}, pero su {n} aguanta."),
+                    ],
+                );
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Salvado {
+                        ficha: usize::from(ficha.0),
+                        por: usize::from(por.0),
+                        en: coordenadas(en.posicion),
+                    },
+                    frase,
+                });
+            }
             Suceso::Cede {
                 ficha,
                 por,

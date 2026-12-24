@@ -285,7 +285,7 @@ campamento, interfaz y música de siempre).
       y la mitad en armar una lista por casilla (unas 1.700). Banco sin
       `GRABAR`: mediana 3,3 ms y máximo 131,0 ms por pulso (etapa 4: 3,5 y
       130,8); los desenlaces fuera de tolerancia son los de la etapa 4.
-6. [ ] **Presentación** (contrato 18, §7).
+6. [x] **Presentación** (contrato 18, §7).
    1. [x] La letra de la clase en `FichaEncuentro` y en `letra_de`.
       Hecho: `FichaEncuentro::letra` sale de la presentación de la clase
       (`E` sin clase); `letra_de` la usa para quien pelea en el otro bando.
@@ -295,7 +295,12 @@ campamento, interfaz y música de siempre).
       mediano» y «Y se salva del golpe de X gracias a su casco abierto». Va
       «su» en vez de «el» (agregado mío): los nombres se editan en el
       contenido y «su» sirve para cualquier género.
-   3. [ ] Los efectos del encuadre y el registro de combate.
+   3. [x] Los efectos del encuadre y el registro de combate.
+      Hecho: dos efectos nuevos, `Escudo` (dañado o roto) y `Salvado`, con
+      frases que nombran la pieza; el tablero muestra «¡Bloquea!», «¡Se
+      rompe!» y «¡Salvado!» y todavía no suenan. El registro anota el golpe
+      al escudo y la salvación. Sin prueba nueva: el combate contra Kazir no
+      tiene escudos; lo cubren los combates de la etapa 7.
 7. [ ] **Combates de prueba con clases distintas y prueba jugable.**
    - Se suman a la serie, por ejemplo, caballeros contra personas, guerreros
      ligeros contra pesados y guardias de ciudad contra ladrones.
