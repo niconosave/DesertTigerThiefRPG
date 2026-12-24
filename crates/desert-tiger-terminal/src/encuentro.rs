@@ -1123,7 +1123,8 @@ pub(crate) fn dibujar_con(
                 } else if f.golpes == 2 {
                     'x'
                 } else if !torso {
-                    '^'
+                    // Las piernas: dos trazos de alto completo.
+                    if r.ascii { '^' } else { 'Λ' }
                 } else if f.rescatado {
                     '@'
                 } else {
@@ -2520,7 +2521,7 @@ mod pruebas {
             "coronamiento alto sin recorte"
         );
         assert_eq!(buffer[(49, 6)].symbol(), "A");
-        assert_eq!(buffer[(49, 7)].symbol(), "^");
+        assert_eq!(buffer[(49, 7)].symbol(), "Λ");
         assert_eq!(
             buffer[(41, 16)].bg,
             Color::DarkGray,
@@ -2798,7 +2799,7 @@ mod pruebas {
                 .unwrap_or_else(|| panic!("símbolo ausente: {signo}"))
         };
         let torso = buscar(&cuerpo, "A");
-        let piernas = buscar(&cuerpo, "^");
+        let piernas = buscar(&cuerpo, "Λ");
         assert_eq!(piernas, torso + 80);
         assert_eq!(cuerpo.content[torso].bg, Color::Rgb(25, 35, 46));
         assert_eq!(cuerpo.content[piernas].bg, Color::Rgb(18, 26, 36));
@@ -2809,7 +2810,7 @@ mod pruebas {
             v.celdas[(z * 9 + 3) * 9 + 4] = TerrenoEncuentro::Muro;
         }
         dibujar_vista(&mut terminal, &v, 2);
-        assert_eq!(terminal.backend().buffer().content[piernas].symbol(), "^");
+        assert_eq!(terminal.backend().buffer().content[piernas].symbol(), "Λ");
         assert_eq!(
             terminal.backend().buffer().content[piernas].bg,
             Color::Rgb(9, 13, 18)
@@ -2831,7 +2832,7 @@ mod pruebas {
         assert_ne!(terminal.backend().buffer().content[torso].symbol(), "A");
 
         dibujar_vista(&mut terminal, &v, 1);
-        assert_eq!(buscar(terminal.backend().buffer(), "^"), piernas);
+        assert_eq!(buscar(terminal.backend().buffer(), "Λ"), piernas);
         assert!(
             !terminal
                 .backend()
