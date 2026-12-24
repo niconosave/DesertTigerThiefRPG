@@ -245,6 +245,15 @@ ellas:
 
 Por eso no se crea un tipo `Clase`: los nuevos son `Clases` e `IdClase`.
 
+- **Pendiente (2026-12-24): el nombre en el código.** En el código «clase»
+  quiere decir «tipo de algo»: hay catorce tipos que empiezan con `Clase`,
+  tres se llaman `Clase` a secas, y cada genérico ya lleva un campo `clase`
+  (`Identidad::Generico { clase: ClaseGenerico }`). Si la ficha sumara otro
+  campo `clase`, un guardia tendría dos «clases» distintas a la vez. La
+  propuesta es llamarla `ClasePersonaje` en el código (`ClasesPersonaje`,
+  `IdClasePersonaje` y `Ficha.clase_personaje`). En el juego y en
+  `clases.ron` sigue siendo «clase».
+
 - **Descartado (2026-12-24):** cambiarle el nombre a la tarea de vigilancia.
   Hacía falta solo si lo nuevo se llamaba «rol»; como se llama «clase», queda
   como está.
@@ -545,7 +554,7 @@ Solo las críticas:
 
 Las tomé al bajar el diseño al código. El usuario revisó las once primeras
 el 2026-12-24: cambió la 1, la 2 y la 3, y aprobó la 4 a la 11. De la 12 a la
-16 salieron del repaso del código y están para revisar.
+16 salieron del repaso del código, y el usuario las aprobó el mismo día.
 
 1. **Cambiada:** cómo golpear lo decide la IA y va en el intento; la
    reacción usa la misma función (§4.1). Antes era una función de las reglas

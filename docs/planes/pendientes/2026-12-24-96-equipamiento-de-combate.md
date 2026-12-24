@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-096 |
-| Estado | Pendiente; no aprobado para implementación |
+| Estado | Aprobado (2026-12-24); el código empieza cuando se decida el nombre en el código |
 | Creado | 2026-12-24 |
 | Actualizado | 2026-12-24 |
 
@@ -73,9 +73,9 @@ diseñador puede renombrar las piezas y armar clases nuevas en el contenido.
 ## Precondiciones
 
 - Diseño acordado con el usuario (2026-12-23 y 2026-12-24).
-- Contrato 18, versión 0.6: el usuario revisó las decisiones 1 a 11 del §11.
-  Las 12 a 16 salieron del repaso del código y se revisan con este plan.
-- Visto bueno del usuario para empezar el código.
+- Contrato 18, versión 0.6: el usuario aprobó las decisiones 1 a 16 del §11
+  y este plan (2026-12-24).
+- Falta decidir el nombre de la clase en el código (contrato 18, §3.5).
 - Rama `feature/acrobatics-n-equipment`.
 
 ## Pasos

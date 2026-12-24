@@ -36,8 +36,9 @@ pendiente. Los seis planes se archivan juntos después de registrar esa respuest
 
 El [PLAN-2026-096](./2026-12-24-96-equipamiento-de-combate.md) lleva al juego
 las armas, los escudos, los cascos y las armaduras de cada clase, con las
-clases y los nombres de las piezas editables en el contenido. Está pendiente
-del visto bueno del usuario para empezar el código.
+clases y los nombres de las piezas editables en el contenido. Está aprobado
+(2026-12-24); el código empieza cuando se decida el nombre de la clase en el
+código.
 
 ## Acciones acrobáticas
 
