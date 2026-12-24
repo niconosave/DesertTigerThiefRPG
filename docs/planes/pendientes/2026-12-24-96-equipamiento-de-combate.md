@@ -311,6 +311,9 @@ campamento, interfaz y música de siempre).
      Al mirarlos apareció un error de la 6.3: el efecto del escudo y el de
      la salvación se veían en el cuadro del impacto y otra vez en el del
      movimiento. Ahora van solo al impacto, como las heridas.
+     La prueba del núcleo que arma cada combate saltea los que piden clases
+     del contenido (su catálogo de prueba solo tiene «persona»); esos los
+     juega la prueba de la serie en la app.
    - El usuario juega la serie y el juego.
 
 ## Verificación

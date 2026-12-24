@@ -552,14 +552,20 @@ mod pruebas {
     }
 
     /// Cada combate se arma con los suyos donde corresponde y juega unos
-    /// pulsos sin error.
+    /// pulsos sin error. Los que piden clases del contenido los juega la
+    /// serie de la app, que lo carga.
     #[test]
     fn cada_combate_se_arma_y_juega() {
-        for c in combates_de_prueba() {
+        let clases = ClasesPersonaje::de_prueba();
+        let conocida = |c: Option<&str>| c.is_none_or(|c| clases.por_clave(c).is_some());
+        for c in combates_de_prueba()
+            .iter()
+            .filter(|c| conocida(c.clase_grupo) && conocida(c.clase_rivales))
+        {
             let mundo = c.mundo().unwrap();
             let mut azar = Lcg(7);
             let mut e = c
-                .encuentro(&mundo, &ClasesPersonaje::de_prueba(), &mut azar)
+                .encuentro(&mundo, &clases, &mut azar)
                 .unwrap_or_else(|e| panic!("{}: {e:?}", c.nombre));
             let aliados = e.fichas.iter().filter(|f| f.aliado).count();
             assert_eq!(aliados, usize::from(c.grupo), "{}", c.nombre);
