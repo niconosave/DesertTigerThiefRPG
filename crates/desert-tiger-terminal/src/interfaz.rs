@@ -2924,6 +2924,7 @@ mod pruebas_pasos {
             distraido: false,
             presente: false,
             gente: false,
+            letra: 'E',
             dormido: false,
             mira: None,
             voz: Default::default(),
@@ -6469,9 +6470,17 @@ fn tabla_combates(filas: &[desert_tiger_app::FilaCombatePrueba]) -> String {
             f.pulsos,
             f.caidos_grupo,
             f.caidos_rivales,
-            if cargas.is_empty() { "sin cargas".into() } else { cargas },
+            if cargas.is_empty() {
+                "sin cargas".into()
+            } else {
+                cargas
+            },
             f.persecuciones,
-            if f.trabas.is_empty() { "—" } else { &f.trabas },
+            if f.trabas.is_empty() {
+                "—"
+            } else {
+                &f.trabas
+            },
         ));
     }
     texto.push_str("Los registros de cada combate quedaron en target/registros-combate.");

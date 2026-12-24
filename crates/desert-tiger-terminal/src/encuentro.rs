@@ -302,8 +302,8 @@ fn flecha((dx, dy): (i8, i8), ascii: bool) -> &'static str {
 pub(crate) const INTERVALO_BASE: Duration = Duration::from_millis(350);
 
 /// La letra de una ficha en pie: cada uno del grupo con la suya; de los
-/// otros, `E` quien pelea, `g` la gente de la calle y `s` quien solo estaba
-/// ahí (un sirviente).
+/// otros, quien pelea con la letra de su clase (`E` sin clase), `g` la gente
+/// de la calle y `s` quien solo estaba ahí (un sirviente).
 fn letra_de(f: &FichaEncuentro) -> char {
     if f.aliado {
         (b'A' + (f.id % 26) as u8) as char
@@ -312,7 +312,7 @@ fn letra_de(f: &FichaEncuentro) -> char {
     } else if f.presente {
         's'
     } else {
-        'E'
+        f.letra
     }
 }
 
@@ -1883,6 +1883,11 @@ mod pruebas {
             ..grupo.clone()
         };
         assert_eq!(letra_de(&guardia), 'E');
+        let caballero = FichaEncuentro {
+            letra: 'C',
+            ..guardia.clone()
+        };
+        assert_eq!(letra_de(&caballero), 'C');
         let sirviente = FichaEncuentro {
             presente: true,
             gente: false,
@@ -1931,6 +1936,7 @@ mod pruebas {
                 distraido: false,
                 presente: false,
                 gente: false,
+                letra: 'E',
                 dormido: false,
                 mira: None,
                 voz: Default::default(),

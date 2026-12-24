@@ -286,10 +286,12 @@ campamento, interfaz y música de siempre).
       `GRABAR`: mediana 3,3 ms y máximo 131,0 ms por pulso (etapa 4: 3,5 y
       130,8); los desenlaces fuera de tolerancia son los de la etapa 4.
 6. [ ] **Presentación** (contrato 18, §7).
-   - La letra de la clase en `FichaEncuentro` y en `letra_de`.
-   - Los textos del golpe con el escudo y la salvación, con los nombres de
-     `equipamiento.ron`.
-   - Los efectos del encuadre y el registro de combate.
+   1. [x] La letra de la clase en `FichaEncuentro` y en `letra_de`.
+      Hecho: `FichaEncuentro::letra` sale de la presentación de la clase
+      (`E` sin clase); `letra_de` la usa para quien pelea en el otro bando.
+   2. [ ] Los textos del golpe con el escudo y la salvación, con los nombres
+      de `equipamiento.ron`.
+   3. [ ] Los efectos del encuadre y el registro de combate.
 7. [ ] **Combates de prueba con clases distintas y prueba jugable.**
    - Se suman a la serie, por ejemplo, caballeros contra personas, guerreros
      ligeros contra pesados y guardias de ciudad contra ladrones.

@@ -597,6 +597,10 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                 }
             ),
             dormido: f.dormido,
+            letra: f
+                .clase_personaje
+                .and_then(|id| c.clases().presentacion.get(usize::from(id.0)))
+                .map_or('E', |p| p.letra),
             // Quien vigila sin cono muestra hacia dónde mira (4.17).
             mira: m
                 .vigia(f.id)

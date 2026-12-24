@@ -56,6 +56,9 @@ pub struct FichaEncuentro {
     pub presente: bool,
     /// Gente de la calle (contrato 15, 4.16): se ve con `g`.
     pub gente: bool,
+    /// La letra de su clase de personaje, con la que se ve quien pelea en el
+    /// otro bando (contrato 18, §7).
+    pub letra: char,
     /// Duerme en una cama (contrato 15, 4.17).
     pub dormido: bool,
     /// Hacia dónde mira quien vigila sin que se dibuje su cono: se ve con
