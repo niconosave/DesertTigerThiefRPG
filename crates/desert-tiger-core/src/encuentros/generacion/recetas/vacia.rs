@@ -196,15 +196,17 @@ impl Vacia {
                 (oeste, este)
             }
             Obstaculo::Agua => {
-                let oeste = p.espacio("entrada", Zona::nueva(0, 0, umbral - 2, y1));
-                let este = p.espacio("objetivo", Zona::nueva(umbral + 2, 0, x1, y1));
+                // Dos bandas someras hacen visible la entrada desde tierra y
+                // dejan claro que la franja central es agua profunda. La
+                // superficie profunda queda un nivel sobre la orilla: no se
+                // baja por una escalera, se entra nadando en una transición.
+                let oeste = p.espacio("entrada", Zona::nueva(0, 0, umbral - 3, y1));
+                let este = p.espacio("objetivo", Zona::nueva(umbral + 3, 0, x1, y1));
+                for x in [umbral - 2, umbral + 2] {
+                    p.inundar(Zona::nueva(x, 0, x, y1), 0, 1, Agua::Estancada);
+                }
                 for x in umbral - 1..=umbral + 1 {
-                    p.inundar(
-                        Zona::nueva(x, 0, x, y1),
-                        0,
-                        2,
-                        Agua::Estancada,
-                    );
+                    p.inundar(Zona::nueva(x, 0, x, y1), 0, 2, Agua::Estancada);
                 }
                 (oeste, este)
             }
