@@ -550,7 +550,8 @@ impl Encuentro {
                     Some(p)
                         if clase == ClaseAccion::Moverse
                             || clase == ClaseAccion::Trepar
-                            || clase == ClaseAccion::Saltar =>
+                            || clase == ClaseAccion::Saltar
+                            || clase == ClaseAccion::Nadar =>
                     {
                         b.destinos.insert(ficha, p);
                     }
