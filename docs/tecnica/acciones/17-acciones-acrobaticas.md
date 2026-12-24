@@ -826,6 +826,6 @@ Con esa separación:
 ## 9. Recordatorios posteriores
 
 - La terminal ya representa `Salto` con un foco propio: oculta la ficha en el
-  destino y desplaza su letra por un arco de tres fotogramas. Falta, si se
-  desea más adelante, un sonido de salto dedicado; no se reutiliza el sonido
-  de empuje para no mezclar acciones distintas.
+  destino y desplaza su letra por una trayectoria interpolada con arco. Falta,
+  si se desea más adelante, un sonido de salto dedicado; no se reutiliza el
+  sonido de empuje para no mezclar acciones distintas.

@@ -504,7 +504,7 @@ fn color_chispa(color: Color, brillo: f32) -> (Color, Color) {
     (tono(brillo), tono((brillo + 0.25).min(1.0)))
 }
 
-/// Animación de un efecto, en tres fotogramas, a velocidad normal.
+/// Duración de la animación de un efecto, a velocidad normal.
 const ANIMACION_EFECTO: u64 = 900;
 
 /// Foco de cada efecto: su animación y un momento para mirarlo.
@@ -528,14 +528,14 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
     ANIMACION_EFECTO + mirar + lectura(&e.frase.texto)
 }
 
-/// El salto que está en foco y su fotograma. Se calcula antes de dibujar las
+/// El salto que está en foco y su avance. Se calcula antes de dibujar las
 /// fichas para ocultar la posición final mientras el personaje está en el
 /// aire; de lo contrario el efecto se vería como un símbolo sobre un personaje
 /// que ya apareció en el destino.
 fn salto_activo(
     v: &VistaEncuentro,
     momento: Momento,
-) -> Option<(usize, (u16, u16, u16), (u16, u16, u16), u8)> {
+) -> Option<(usize, (u16, u16, u16), (u16, u16, u16), f32)> {
     let Momento::Efecto {
         desde: indice,
         hasta,
@@ -556,7 +556,22 @@ fn salto_activo(
     else {
         return None;
     };
-    Some((saltador, desde, hasta, ((avance.max(0.0) * 3.0) as u8).min(2)))
+    Some((saltador, desde, hasta, avance.clamp(0.0, 1.0)))
+}
+
+/// Punto visible de una ficha durante el salto. La parábola levanta la ficha
+/// dos filas en el centro y la interpolación horizontal aprovecha todos los
+/// redibujos de la animación, no solo tres posiciones discretas.
+fn punto_salto(
+    desde: (u16, u16),
+    hasta: (u16, u16),
+    avance: f32,
+) -> (u16, u16) {
+    let t = avance.clamp(0.0, 1.0);
+    let x = (f32::from(desde.0) + (f32::from(hasta.0) - f32::from(desde.0)) * t).round() as u16;
+    let base = (f32::from(desde.1) + (f32::from(hasta.1) - f32::from(desde.1)) * t).round() as u16;
+    let arco = (4.0 * t * (1.0 - t)).round() as u16;
+    (x, base.saturating_sub(arco))
 }
 
 /// Momento del pulso tras `transcurrido` desde que llegó la vista.
@@ -1309,21 +1324,14 @@ pub(crate) fn dibujar_con(
             .then(|| (izquierda + (x - ox) * 2 + 1, fila as u16))
             .filter(|p| !desconocidos.contains(p))
     };
-    if let Some((id, desde, hasta, fotograma)) = salto_activo
+    if let Some((id, desde, hasta, avance)) = salto_activo
         && let Some(f) = v.fichas.iter().find(|f| f.id == id)
     {
         if let (Some((sx0, sy0)), Some((sx1, sy1))) = (
             en_pantalla(desde.0, desde.1, desde.2),
             en_pantalla(hasta.0, hasta.1, hasta.2),
         ) {
-            let (x, y) = match fotograma {
-                0 => (sx0, sy0),
-                1 => (
-                    ((u32::from(sx0) + u32::from(sx1)) / 2) as u16,
-                    ((u32::from(sy0) + u32::from(sy1)) / 2).saturating_sub(1) as u16,
-                ),
-                _ => (sx1, sy1),
-            };
+            let (x, y) = punto_salto((sx0, sy0), (sx1, sy1), avance);
             if !desconocidos.contains(&(x, y))
                 && let Some(c) = frame.buffer_mut().cell_mut((x, y))
             {
@@ -2416,6 +2424,11 @@ mod pruebas {
             },
             frase: frase(Some(true), "Kazir salta sobre el hueco."),
         }];
+        // La posición se interpola, no salta entre solo tres casillas.
+        assert_ne!(
+            punto_salto((0, 10), (12, 10), 0.25),
+            punto_salto((0, 10), (12, 10), 0.5)
+        );
         // A mitad de la animación, el arco marca el medio levantado.
         let medio = pantalla_con(
             &v,
