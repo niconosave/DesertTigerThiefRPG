@@ -21,17 +21,14 @@ impl Encuentro {
                     .any(|c| c.transportado_por == Some(antes[i].id))
         };
         let puede_golpear = |i: usize| libre(i) && !self.en_carrera(antes[i].id);
-        // Hasta que la IA elija la forma (PLAN-2026-096, 2.5), cada uno pega
-        // con su principal a la persona.
-        let forma = |i: usize| FormaDeGolpe::principal(&antes[i].equipo);
         let mut golpes: BTreeMap<(usize, usize), (bool, FormaDeGolpe)> = BTreeMap::new();
         for (i, intento) in intentos.iter().enumerate() {
-            if let Intento::Atacar(j) = *intento
+            if let Intento::Atacar(j, forma) = *intento
                 && libre(i)
                 && !self.en_carrera(antes[j].id)
                 && (!self.en_carrera(antes[i].id) || !self.enterado(antes[j].id))
             {
-                golpes.insert((i, j), (false, forma(i)));
+                golpes.insert((i, j), (false, forma));
             }
         }
         // Una reacción por defensor y pulso. Toda salida amenazada cuenta, incluso dentro del alcance.
@@ -53,7 +50,8 @@ impl Encuentro {
                     && self.contacto(antes[i].posicion, antes[j].posicion)
                     && self.ubicado(antes[i].id, antes[j].id)
             }) {
-                golpes.insert((i, j), (true, forma(i)));
+                // La reacción también elige cómo golpear.
+                golpes.insert((i, j), (true, self.como_golpear(antes, i, j)));
             }
         }
         self.resolver_golpes(antes, golpes, azar)

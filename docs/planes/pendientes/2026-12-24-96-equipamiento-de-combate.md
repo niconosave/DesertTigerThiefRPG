@@ -174,9 +174,18 @@ campamento, interfaz y música de siempre).
       vigilancia, la carga, el devolver golpes, los participantes y el
       detector de golpes a quien no pelea cuentan cualquier golpe, y quedan
       como estaban.
-   5. [ ] `elegir_golpe` y `como_golpear` en la dirección. La forma va en
+   5. [x] `elegir_golpe` y `como_golpear` en la dirección. La forma va en
       `Intento::Atacar` en los seis lugares, y la reacción la pide en
       `fase_golpes`.
+      Hecho: `direccion/golpe.rs` tiene `elegir_golpe`, `como_golpear` y
+      `atacar(i, j)`, que arma el intento con la forma; los seis lugares lo
+      usan. La reacción de `fase_golpes` llama a `como_golpear` sobre la
+      instantánea. Los costos se comparan como fracciones enteras.
+      **Desviación:** sin escudo en juego, el contrato dice «el arma con más
+      caras de herida»; uso el mismo costo del camino directo (golpes para
+      incapacitar sobre caras), que también cuenta que la lanza deja fuera de
+      combate de un golpe. Con una sola arma da lo mismo. Prueba: la tabla
+      del diseño, el escudo grande, el incapacitado y el desarmado.
    6. [ ] Pruebas críticas del golpe, el escudo y la elección (§9). Se
       adaptan las pruebas de la app que pelean contra guardias con equipo y
       las que le pegan a un incapacitado con un dado bajo.

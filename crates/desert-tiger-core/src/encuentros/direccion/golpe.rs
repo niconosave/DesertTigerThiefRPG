@@ -1,0 +1,180 @@
+//! Cómo golpear (contrato 18, §4.1): a quién lo eligió ya la IA; acá elige
+//! con qué arma y si va a la persona o al escudo, con las preguntas que le
+//! responden las reglas (`equipo.rs`).
+use super::super::*;
+use crate::encuentros::equipo::{
+    self, Encaro, caras_escudo, caras_herida, golpes_para_incapacitar, golpes_para_romper,
+};
+
+/// Intentos promedio, como fracción `golpes · 20 / caras` sin el 20: se
+/// comparan cruzando, sin flotantes. `None` si con esas caras no se llega.
+#[derive(Clone, Copy, Debug)]
+struct Costo {
+    num: u64,
+    den: u64,
+}
+
+impl Costo {
+    fn de(golpes: u8, caras: u8) -> Option<Self> {
+        match (golpes, caras) {
+            (0, _) => Some(Self { num: 0, den: 1 }),
+            (_, 0) => None,
+            (g, c) => Some(Self {
+                num: u64::from(g),
+                den: u64::from(c),
+            }),
+        }
+    }
+    fn mas(self, otro: Self) -> Self {
+        Self {
+            num: self.num * otro.den + otro.num * self.den,
+            den: self.den * otro.den,
+        }
+    }
+    /// `self` cuesta menos que `otro`.
+    fn menor(self, otro: Self) -> bool {
+        self.num * otro.den < otro.num * self.den
+    }
+    fn igual(self, otro: Self) -> bool {
+        self.num * otro.den == otro.num * self.den
+    }
+}
+
+/// El arma de menor costo para un tramo; en empate, la de más heridas y
+/// después la que viene antes (la principal).
+fn mejor(armas: &[Arma], costo: impl Fn(Arma) -> Option<Costo>) -> Option<(Arma, Costo)> {
+    let mut elegida: Option<(Arma, Costo)> = None;
+    for &a in armas {
+        let Some(c) = costo(a) else { continue };
+        let gana = match elegida {
+            None => true,
+            Some((b, d)) => {
+                c.menor(d) || (c.igual(d) && equipo::heridas(Some(a)) > equipo::heridas(Some(b)))
+            }
+        };
+        if gana {
+            elegida = Some((a, c));
+        }
+    }
+    elegida
+}
+
+/// Elige cómo golpear con `armas` (la principal primero): el camino con
+/// menos intentos promedio para dejarlo fuera de combate, directo o
+/// rompiendo antes el escudo. En empate, la persona. El casco no cuenta.
+pub(in crate::encuentros) fn elegir_golpe(e: &Encaro, armas: &[Arma]) -> FormaDeGolpe {
+    let defensor = e.defensor;
+    let directo = mejor(armas, |a| {
+        Costo::de(
+            golpes_para_incapacitar(&defensor, Some(a)),
+            caras_herida(e, Some(a), true),
+        )
+    });
+    let a_la_persona = |arma| FormaDeGolpe {
+        arma,
+        al_escudo: false,
+    };
+    if !equipo::escudo_en_juego(e) {
+        return a_la_persona(directo.map(|(a, _)| a).or(armas.first().copied()));
+    }
+    let romper = mejor(armas, |a| {
+        Costo::de(golpes_para_romper(&defensor.equipo, a), caras_escudo(a))
+    });
+    let despues = mejor(armas, |a| {
+        Costo::de(
+            golpes_para_incapacitar(&defensor, Some(a)),
+            caras_herida(e, Some(a), false),
+        )
+    });
+    let por_el_escudo = romper.zip(despues).map(|((a, c), (_, d))| (a, c.mas(d)));
+    match (directo, por_el_escudo) {
+        (Some((_, c)), Some((a, d))) if d.menor(c) => FormaDeGolpe {
+            arma: Some(a),
+            al_escudo: true,
+        },
+        (None, Some((a, _))) => FormaDeGolpe {
+            arma: Some(a),
+            al_escudo: true,
+        },
+        (d, _) => a_la_persona(d.map(|(a, _)| a).or(armas.first().copied())),
+    }
+}
+
+impl Encuentro {
+    /// Cómo golpea `i` a `j` en `fichas`: con qué arma y adónde.
+    pub(in crate::encuentros) fn como_golpear(
+        &self,
+        fichas: &[Ficha],
+        i: usize,
+        j: usize,
+    ) -> FormaDeGolpe {
+        let armas: Vec<Arma> = fichas[i].equipo.armas().collect();
+        elegir_golpe(&self.encaro(fichas, i, j), &armas)
+    }
+
+    /// El intento de atacar a `j`, con la forma que elige la IA.
+    pub(in crate::encuentros) fn atacar(&self, i: usize, j: usize) -> Intento {
+        Intento::Atacar(j, self.como_golpear(&self.fichas, i, j))
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use crate::encuentros::equipo::Lado;
+
+    fn encaro(atacante: Equipo, defensor: Equipo) -> Encaro {
+        let lado = |equipo| Lado {
+            ataque: 0,
+            defensa: 0,
+            golpes: 0,
+            equipo,
+        };
+        Encaro {
+            atacante: lado(atacante),
+            defensor: lado(defensor),
+            companeros: 0,
+            desprevenido: false,
+        }
+    }
+
+    /// La tabla del diseño (§6): escudo mediano, sin rasgos, sano.
+    #[test]
+    fn elige_el_camino_mas_corto_como_la_tabla_del_diseno() {
+        let con = |arma| Equipo {
+            principal: Some(arma),
+            ..Equipo::default()
+        };
+        let defensor = |armadura| Equipo {
+            principal: Some(Arma::Espada),
+            escudo: Some(Escudo::Mediano),
+            armadura,
+            ..Equipo::default()
+        };
+        let al_escudo = |arma, armadura| {
+            elegir_golpe(&encaro(con(arma), defensor(armadura)), &[arma]).al_escudo
+        };
+        assert!(!al_escudo(Arma::Lanza, None));
+        assert!(al_escudo(Arma::Lanza, Some(Armadura::Coraza)));
+        assert!(al_escudo(Arma::Hacha, Some(Armadura::Coraza)));
+        assert!(al_escudo(Arma::Hacha, Some(Armadura::Malla)));
+        assert!(!al_escudo(Arma::Maza, Some(Armadura::Coraza)));
+        assert!(al_escudo(Arma::Maza, Some(Armadura::GambesonMalla)));
+        assert!(!al_escudo(Arma::Espada, None));
+        // Escudo grande, sin armadura: la lanza va a la persona.
+        let grande = Equipo {
+            escudo: Some(Escudo::Grande),
+            ..defensor(None)
+        };
+        assert!(!elegir_golpe(&encaro(con(Arma::Lanza), grande), &[Arma::Lanza]).al_escudo);
+        // Con dos armas, cada tramo usa la mejor; contra el incapacitado no
+        // hay escudo en juego.
+        let mut e = encaro(con(Arma::Lanza), defensor(Some(Armadura::Coraza)));
+        e.defensor.golpes = 2;
+        let forma = elegir_golpe(&e, &[Arma::Lanza, Arma::Espada]);
+        assert!(!forma.al_escudo);
+        // Desarmado.
+        let forma = elegir_golpe(&encaro(Equipo::default(), defensor(None)), &[]);
+        assert_eq!(forma.arma, None);
+    }
+}

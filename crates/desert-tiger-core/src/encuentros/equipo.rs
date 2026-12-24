@@ -4,9 +4,6 @@
 //!
 //! Las piezas son fijas, porque cada una tiene sus reglas; las clases de
 //! personaje vienen del contenido (`clases.ron`).
-// La cuenta del golpe la usa el golpe desde la etapa 2 del PLAN-2026-096;
-// hasta entonces solo la usan las pruebas. Se saca al cerrar esa etapa.
-#![allow(dead_code)]
 use super::*;
 use crate::Caracteristica;
 
@@ -354,6 +351,7 @@ pub fn dano_escudo(arma: Arma) -> (i16, u8) {
 }
 
 /// Hasta dónde llega un arma: el cubo de golpe (diseño §8).
+#[allow(dead_code)] // la usa la etapa 3 del PLAN-2026-096
 pub fn alcance(arma: Arma) -> u8 {
     match arma {
         Arma::Lanza => 2,
@@ -469,6 +467,7 @@ fn contar(condicion: impl Fn(i16) -> bool) -> u8 {
 
 /// Las preguntas de la IA (contrato 18, §4.1), en caras del d20. Salen de
 /// las mismas tiradas que la resolución.
+#[allow(dead_code)] // la usa la etapa 4 del PLAN-2026-096
 pub fn caras_acierto(e: &Encaro, con_escudo: bool) -> u8 {
     contar(|d| acierta(e, con_escudo, d))
 }
@@ -482,6 +481,7 @@ pub fn caras_escudo(arma: Arma) -> u8 {
 }
 
 /// Las caras que salvan en cada tirada de salvación, en orden.
+#[allow(dead_code)] // la usa la etapa 4 del PLAN-2026-096
 pub fn caras_salvacion(e: &Encaro) -> impl Iterator<Item = u8> {
     salvaciones(e).map(|(_, n)| contar(|d| d >= n))
 }

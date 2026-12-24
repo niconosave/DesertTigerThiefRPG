@@ -4,6 +4,7 @@ use super::*;
 pub(super) mod carrera;
 pub(super) mod combate;
 pub(super) mod comportamientos;
+pub(super) mod golpe;
 pub(super) mod lectura;
 pub(super) mod planes;
 pub(super) mod postura;

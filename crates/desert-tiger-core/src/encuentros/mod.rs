@@ -973,7 +973,8 @@ pub struct Encuentro {
 enum Intento {
     Esperar,
     Mover(Posicion),
-    Atacar(usize),
+    /// A quién y cómo (contrato 18, §4.1).
+    Atacar(usize, FormaDeGolpe),
     Recoger(usize),
     /// Dejar en el suelo a quien se carga.
     Soltar,

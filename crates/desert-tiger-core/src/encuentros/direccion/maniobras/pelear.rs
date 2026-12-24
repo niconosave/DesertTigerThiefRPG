@@ -73,6 +73,6 @@ impl Encuentro {
                     *j,
                 )
             })
-            .map(|(j, _)| Intento::Atacar(j))
+            .map(|(j, _)| self.atacar(i, j))
     }
 }

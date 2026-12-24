@@ -129,7 +129,7 @@ impl ClaseAccion {
     pub(in crate::encuentros) fn de(intento: &Intento) -> Self {
         match intento {
             Intento::Mover(_) => Self::Moverse,
-            Intento::Atacar(_) => Self::Atacar,
+            Intento::Atacar(..) => Self::Atacar,
             Intento::Liberar | Intento::TomarObjeto => Self::ActuarSobreObjetivo,
             Intento::Recoger(_) | Intento::Soltar => Self::Recoger,
             Intento::Salir | Intento::Huir => Self::Salir,
@@ -258,7 +258,7 @@ impl Encuentro {
         }
         self.fichas.iter().enumerate().find_map(|(j, e)| {
             (e.aliado != f.aliado && e.pelea() && self.contacto(f.posicion, e.posicion))
-                .then_some(Intento::Atacar(j))
+                .then(|| self.atacar(i, j))
         })
     }
     pub(in crate::encuentros) fn frontera_exploracion(&self, i: usize) -> Option<Posicion> {
@@ -499,7 +499,7 @@ impl Encuentro {
                     })
                     .or_else(|| self.frontera_exploracion(i)),
             },
-            Intento::Atacar(j) | Intento::Recoger(j) => Some(self.fichas[*j].posicion),
+            Intento::Atacar(j, _) | Intento::Recoger(j) => Some(self.fichas[*j].posicion),
             Intento::Salir => Some(self.entrada),
             _ => None,
         }
@@ -521,7 +521,7 @@ impl Encuentro {
             let objetivo = self.objetivo;
             let fichas_j = |j: usize| self.fichas[j].id;
             let referencias = match intento {
-                Intento::Atacar(j) | Intento::Recoger(j) => Some(vec![fichas_j(*j)]),
+                Intento::Atacar(j, _) | Intento::Recoger(j) => Some(vec![fichas_j(*j)]),
                 Intento::Liberar => Some(objetivo.into_iter().collect()),
                 Intento::Esperar | Intento::Abrir(_) | Intento::Cerrar(_) => None,
                 _ => Some(vec![]),

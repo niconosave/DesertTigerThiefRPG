@@ -989,7 +989,7 @@ impl Encuentro {
                 };
                 let b = self.fichas[j].posicion;
                 if self.contacto(f.posicion, b) {
-                    return Encargo::Accion(Intento::Atacar(j));
+                    return Encargo::Accion(self.atacar(i, j));
                 }
                 Encargo::Ir {
                     clase: Clase::Acometer,
@@ -1085,7 +1085,7 @@ impl Encuentro {
                     return self.encargo_combatir(i, mapas);
                 };
                 if self.contacto(f.posicion, self.fichas[j].posicion) && en_contacto.is_some() {
-                    return Encargo::Accion(Intento::Atacar(j));
+                    return Encargo::Accion(self.atacar(i, j));
                 }
                 con_golpe(
                     tactico(Clase::Acometer, Destinos::Ataque, 0, Some(Intento::Esperar)),
@@ -1276,7 +1276,7 @@ impl Encuentro {
             } else if self.mision_de_matar() {
                 // A quien vinieron a matar, lo golpean primero.
                 match self.indice_objetivo() {
-                    Some(j) => Intento::Atacar(j),
+                    Some(j) => self.atacar(i, j),
                     None => Intento::Esperar,
                 }
             } else {
@@ -1304,7 +1304,7 @@ impl Encuentro {
         };
         let blanco = self.fichas[j].posicion;
         if self.contacto(f.posicion, blanco) {
-            return Encargo::Accion(Intento::Atacar(j));
+            return Encargo::Accion(self.atacar(i, j));
         }
         Encargo::Ir {
             clase: Clase::Acometer,

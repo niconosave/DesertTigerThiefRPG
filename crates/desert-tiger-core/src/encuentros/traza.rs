@@ -62,7 +62,11 @@ impl Encuentro {
         match intento {
             Intento::Esperar => "esperar".into(),
             Intento::Mover(p) => format!("mover a ({},{})", p.x, p.y),
-            Intento::Atacar(j) => format!("atacar a #{}", id(*j)),
+            Intento::Atacar(j, forma) => format!(
+                "atacar a #{}{}",
+                id(*j),
+                if forma.al_escudo { " al escudo" } else { "" }
+            ),
             Intento::Recoger(j) => format!("recoger a #{}", id(*j)),
             Intento::Soltar => "soltar a quien carga".into(),
             Intento::Liberar => "liberar".into(),
