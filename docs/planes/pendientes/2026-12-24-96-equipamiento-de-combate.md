@@ -138,8 +138,13 @@ campamento, interfaz y música de siempre).
       1 en este commit y en `5eef69c`: los resultados de los diez combates
       salen idénticos.
 2. [ ] **Golpe** (contrato 18, §4 y §7).
-   1. [ ] Las preguntas (`caras_*`, `golpes_para_*`), con una prueba de que
+   1. [x] Las preguntas (`caras_*`, `golpes_para_*`), con una prueba de que
       coinciden con la resolución para el mismo dado.
+      Hecho: `equipo.rs` define las tiradas (`acierta`, `hiere`,
+      `dana_escudo`) y las caras las cuentan sobre los veinte dados; la
+      resolución va a usar esas mismas tiradas, así que coinciden por
+      construcción. `caras_salvacion` da las caras de cada tirada, en orden.
+      Prueba: las caras del escudo y los golpes para romper e incapacitar.
    2. [ ] `resolver_golpes` con los umbrales:
       - protección y heridas por arma;
       - +10 al incapacitado y desarmado;

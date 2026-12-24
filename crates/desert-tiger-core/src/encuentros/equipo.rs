@@ -423,9 +423,64 @@ pub fn umbral_herida(e: &Encaro, arma: Option<Arma>, con_escudo: bool) -> i16 {
     umbral_acierto(e, con_escudo) + 5 + proteccion
 }
 
-/// Caras del d20 que llegan a `umbral`: el 20 siempre, el 1 nunca.
-pub fn caras(umbral: i16) -> u8 {
-    (21 - umbral).clamp(1, 19) as u8
+/// Una tirada que llega a `umbral`: el 20 siempre, el 1 nunca.
+fn llega(dado: i16, umbral: i16) -> bool {
+    dado == 20 || (dado != 1 && dado >= umbral)
+}
+
+/// Si este dado acierta a la persona; en una reacción, si la frena. No
+/// cuenta el acierto justo que paran los compañeros: eso es del golpe.
+pub fn acierta(e: &Encaro, con_escudo: bool, dado: i16) -> bool {
+    llega(dado, umbral_acierto(e, con_escudo))
+}
+
+/// Si este dado hiere a la persona con `arma`, antes de las salvaciones.
+pub fn hiere(e: &Encaro, arma: Option<Arma>, con_escudo: bool, dado: i16) -> bool {
+    llega(dado, umbral_herida(e, arma, con_escudo))
+}
+
+/// Si este dado daña el escudo: el d20 solo, contra la tabla (diseño §6).
+pub fn dana_escudo(arma: Arma, dado: i16) -> bool {
+    dado >= dano_escudo(arma).0
+}
+
+/// Cuántas de las veinte caras cumplen `condicion`.
+fn contar(condicion: impl Fn(i16) -> bool) -> u8 {
+    (1..=20).filter(|&d| condicion(d)).count() as u8
+}
+
+/// Las preguntas de la IA (contrato 18, §4.1), en caras del d20. Salen de
+/// las mismas tiradas que la resolución.
+pub fn caras_acierto(e: &Encaro, con_escudo: bool) -> u8 {
+    contar(|d| acierta(e, con_escudo, d))
+}
+
+pub fn caras_herida(e: &Encaro, arma: Option<Arma>, con_escudo: bool) -> u8 {
+    contar(|d| hiere(e, arma, con_escudo, d))
+}
+
+pub fn caras_escudo(arma: Arma) -> u8 {
+    contar(|d| dana_escudo(arma, d))
+}
+
+/// Las caras que salvan en cada tirada de salvación, en orden.
+pub fn caras_salvacion(e: &Encaro) -> impl Iterator<Item = u8> {
+    salvaciones(e).map(|(_, n)| contar(|d| d >= n))
+}
+
+/// Golpes que hieren hasta dejarlo fuera de combate.
+pub fn golpes_para_incapacitar(d: &Lado, arma: Option<Arma>) -> u8 {
+    2u8.saturating_sub(d.golpes).div_ceil(heridas(arma))
+}
+
+/// Golpes al escudo hasta destruirlo; 0 si no hay escudo que romper.
+pub fn golpes_para_romper(equipo: &Equipo, arma: Arma) -> u8 {
+    match equipo.escudo {
+        Some(Escudo::Mediano | Escudo::Grande) => 2u8
+            .saturating_sub(equipo.heridas_escudo)
+            .div_ceil(dano_escudo(arma).1),
+        _ => 0,
+    }
 }
 
 #[cfg(test)]
@@ -483,6 +538,25 @@ mod pruebas {
     }
 
     #[test]
+    fn las_preguntas_del_escudo_y_los_golpes_que_faltan() {
+        // Caras para dañar el escudo (diseño §6): 20, 14, 15 y 18.
+        let caras: Vec<u8> = Arma::TODAS.into_iter().map(caras_escudo).collect();
+        assert_eq!(caras, [1, 7, 6, 3]);
+        let mediano = Equipo {
+            escudo: Some(Escudo::Mediano),
+            ..Equipo::default()
+        };
+        assert_eq!(golpes_para_romper(&mediano, Arma::Hacha), 1);
+        assert_eq!(golpes_para_romper(&mediano, Arma::Lanza), 2);
+        assert_eq!(golpes_para_romper(&Equipo::default(), Arma::Lanza), 0);
+        let mut sano = lado(Equipo::default());
+        assert_eq!(golpes_para_incapacitar(&sano, Some(Arma::Lanza)), 1);
+        assert_eq!(golpes_para_incapacitar(&sano, Some(Arma::Espada)), 2);
+        sano.golpes = 1;
+        assert_eq!(golpes_para_incapacitar(&sano, Some(Arma::Espada)), 1);
+    }
+
+    #[test]
     fn escudo_incapacitado_desprevenido_y_desarmado() {
         let mut defensor = lado(Equipo {
             principal: Some(Arma::Espada),
@@ -500,7 +574,7 @@ mod pruebas {
         // El escudo mediano suma 3 a los dos números.
         assert_eq!(umbral_acierto(&e, true), 13);
         assert_eq!(umbral_herida(&e, Some(Arma::Espada), true), 23);
-        assert_eq!(caras(23), 1);
+        assert_eq!(caras_herida(&e, Some(Arma::Espada), true), 1);
         assert_eq!(salvaciones(&e).count(), 1);
         // El desprevenido no recibe nada del equipo.
         e.desprevenido = true;
