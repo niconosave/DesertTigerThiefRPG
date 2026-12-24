@@ -514,7 +514,9 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         ClaseEfecto::Choque { .. } => 300,
         ClaseEfecto::Herida { .. } => 500,
         ClaseEfecto::Salto { .. } => 400,
-        ClaseEfecto::Nado { .. } => 300,
+        // El nado solo necesita un destello sonoro y visual; no debe detener
+        // el pulso como un salto o una herida.
+        ClaseEfecto::Nado { .. } => 100,
         ClaseEfecto::Empuje { .. } | ClaseEfecto::Levanta { .. } => 200,
         // Soltar a quien vinieron a buscar merece mirarlo un poco más.
         ClaseEfecto::Libera { .. } => 600,
@@ -790,6 +792,13 @@ pub(crate) fn dibujar_con(
     presentacion: PresentacionEncuentro,
 ) {
     let salto_activo = salto_activo(v, presentacion.momento);
+    // La parte baja de una ficha que ocupa la superficie del agua queda
+    // sumergida. El torso se sigue dibujando en la fila superior.
+    let nadando = |f: &FichaEncuentro| {
+        v.celdas
+            .get(usize::from((f.z * v.alto + f.y) * v.ancho + f.x))
+            .is_some_and(|t| matches!(t, TerrenoEncuentro::Agua(_)))
+    };
     // La decisión se ofrece cuando terminó de verse el pulso que la trajo.
     let decision = v
         .decision
@@ -1157,6 +1166,7 @@ pub(crate) fn dibujar_con(
                 if salto_activo.is_some_and(|(id, ..)| id == f.id)
                     || f.salio
                     || f.transportado
+                    || (z == f.z && nadando(f))
                     || f.y != y
                     || f.x < ox
                     || f.x >= ox + ancho

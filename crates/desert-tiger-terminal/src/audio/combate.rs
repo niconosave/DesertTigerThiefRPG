@@ -494,6 +494,16 @@ impl GeneradorCombate {
                 let d = self.ms(520.0);
                 self.garganta(d, 600.0, tono * 1.1, tono * 0.75, 0.6, VOCAL_A, 0.3, l);
             }
+            SonidoCombate::Nado => {
+                // Ruido corto y acuoso, sin ocupar el espacio de una pisada.
+                self.ruido(
+                    0,
+                    170.0,
+                    0.16,
+                    Forma::Percusion,
+                    &[(Clase::Banda, 900.0, 0.32), (Clase::Altos, 2400.0, 0.18)],
+                );
+            }
             SonidoCombate::Oye(t) => {
                 let l = Laringe::de(t);
                 // Un "¿mm?" bajo, con la boca cerrada, que sube al final.

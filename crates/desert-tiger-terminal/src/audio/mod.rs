@@ -89,6 +89,8 @@ pub(crate) enum SonidoCombate {
     /// Una hoja que sierra las ataduras, el chasquido de la cuerda y el
     /// alivio del liberado.
     Libera(Timbre),
+    /// Chapoteo breve de una ficha que nada.
+    Nado,
     /// El murmullo de un guardia que oyó algo y se pregunta qué fue.
     Oye(Timbre),
     /// El grito del guardia que descubre a un intruso, y el eco de otro.
@@ -119,6 +121,7 @@ impl SonidoCombate {
             Self::Libera(t) => (7, t),
             Self::Oye(t) => (8, t),
             Self::Alarma(t) => (9, t),
+            Self::Nado => (10, Timbre::Humano),
         };
         clase | if timbre == Timbre::Tigre { 0x80 } else { 0 }
     }
@@ -140,6 +143,7 @@ impl SonidoCombate {
             7 => Self::Libera(t),
             8 => Self::Oye(t),
             9 => Self::Alarma(t),
+            10 => Self::Nado,
             _ => return None,
         })
     }
