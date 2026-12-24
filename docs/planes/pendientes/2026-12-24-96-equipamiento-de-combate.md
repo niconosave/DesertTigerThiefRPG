@@ -304,6 +304,13 @@ campamento, interfaz y música de siempre).
 7. [ ] **Combates de prueba con clases distintas y prueba jugable.**
    - Se suman a la serie, por ejemplo, caballeros contra personas, guerreros
      ligeros contra pesados y guardias de ciudad contra ladrones.
+     Hecho: tres combates de 4 contra 4 en alerta, en el vacío chico, con
+     esas clases (el tamaño y la alerta los elegí yo). Con las semillas 1 a
+     4 terminan los doce, sin trabas; hay golpes al escudo, escudos rotos y
+     salvaciones por casco y por escudo.
+     Al mirarlos apareció un error de la 6.3: el efecto del escudo y el de
+     la salvación se veían en el cuadro del impacto y otra vez en el del
+     movimiento. Ahora van solo al impacto, como las heridas.
    - El usuario juega la serie y el juego.
 
 ## Verificación

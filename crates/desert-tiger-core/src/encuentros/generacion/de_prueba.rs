@@ -195,6 +195,42 @@ const COMBATES: &[CombateDePrueba] = &[
             false,
         )
     },
+    CombateDePrueba {
+        clase_grupo: Some("caballero"),
+        clase_rivales: Some("persona"),
+        ..combate(
+            "Clases: caballeros contra personas, 4 contra 4, en alerta",
+            CHICO,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
+    },
+    CombateDePrueba {
+        clase_grupo: Some("guerreroLigero"),
+        clase_rivales: Some("guerreroPesado"),
+        ..combate(
+            "Clases: guerreros ligeros contra pesados, 4 contra 4, en alerta",
+            CHICO,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
+    },
+    CombateDePrueba {
+        clase_grupo: Some("guardiaDeCiudad"),
+        clase_rivales: Some("ladron"),
+        ..combate(
+            "Clases: guardias de ciudad contra ladrones, 4 contra 4, en alerta",
+            CHICO,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
+    },
 ];
 
 /// Los combates de prueba, en orden.

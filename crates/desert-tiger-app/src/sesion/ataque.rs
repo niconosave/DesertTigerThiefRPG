@@ -1339,14 +1339,17 @@ impl Partida {
             for ficha in &mut movimiento.fichas {
                 ficha.impacto = None;
             }
-            // Los golpes y la chispa del choque se ven en el impacto; el
-            // movimiento trae lo que se desplaza y la sangre que ya cayó.
+            // Los golpes, al cuerpo o al escudo, y la chispa del choque se ven
+            // en el impacto; el movimiento trae lo que se desplaza y la sangre
+            // que ya cayó.
             let (golpes, desplazamientos): (Vec<_>, Vec<_>) =
                 movimiento.efectos.drain(..).partition(|e| {
                     matches!(
                         e.clase,
                         crate::encuentro::ClaseEfecto::Herida { .. }
                             | crate::encuentro::ClaseEfecto::Choque { .. }
+                            | crate::encuentro::ClaseEfecto::Escudo { .. }
+                            | crate::encuentro::ClaseEfecto::Salvado { .. }
                     )
                 });
             movimiento.manchas.extend(super::encuadre::manchas(&golpes));
