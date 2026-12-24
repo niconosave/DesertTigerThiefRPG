@@ -227,6 +227,20 @@ mod pruebas {
     use super::*;
 
     #[test]
+    fn el_obstaculo_agua_deja_superficie_visible() {
+        let v = Vacia {
+            ancho: 20,
+            alto: 10,
+            obstaculo: Obstaculo::Agua,
+        };
+        let p = v.construir().unwrap();
+        let x = v.umbral();
+        assert_eq!(p.celda(Posicion { x, y: v.medio(), z: 1 }), Some(Celda::Agua(Agua::Estancada)));
+        assert_eq!(p.celda(Posicion { x, y: v.medio(), z: 2 }), Some(Celda::Agua(Agua::Estancada)));
+        assert_eq!(p.celda(Posicion { x, y: v.medio(), z: 3 }), Some(Celda::Aire));
+    }
+
+    #[test]
     fn la_pared_es_continua_y_sin_conexion_caminable() {
         let v = Vacia {
             ancho: 20,
