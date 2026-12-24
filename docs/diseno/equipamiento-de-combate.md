@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Borrador, sexta vuelta con las respuestas del usuario (2026-12-23), sin código. Lo dicho por el usuario va como regla; lo que falta confirmar está marcado «propuesta» y juntado en el §14 |
+| Estado | Diseño acordado con el usuario (2026-12-23), sin código. Queda una sola propuesta por confirmar (§14) |
 | Rama | `feature/acrobatics-n-equipment` |
 | Técnica | Pendiente: se escribe después de este documento |
 | En paralelo | [Acciones acrobáticas](./acciones-acrobaticas.md), que desarrolla otra IA al mismo tiempo (§11) |
@@ -99,8 +99,7 @@ Cada personaje lleva, como mucho, una cosa de cada fila:
   secundaria, y usar la que más le convenga. Muchos guerreros llevaban una
   lanza y una espada. La secundaria nunca es una lanza: a nadie le dan las
   manos para llevar dos.
-- **Propuesta:** en cada golpe, el que pega elige con cuál de las dos pega,
-  sin costo. Cómo elige la IA está en el §6.
+- **En cada golpe, el que pega elige con cuál de las dos pega,** sin costo.
 - **Por ahora, todas las armas se usan con una mano**, así cualquiera se
   combina con cualquier escudo.
 
@@ -152,20 +151,18 @@ contra cualquier armadura:
 - **El escudo siempre hace más difícil herir a la persona,** también contra
   el hacha. La ventaja del hacha es que lo rompe mucho más fácil que las
   otras armas (tabla de abajo).
-- **Si le pega al escudo,** herir el escudo pide, entre dos personas sin
-  rasgos:
+- **Si le pega al escudo,** el escudo tiene su propia tabla: un número por
+  arma, que dice qué tan fácil es hacerle daño. Se tira el d20: si llega al
+  número, le hace daño; si no, nada. No hay acierto justo ni empujón, que son
+  de la tabla de las personas.
 
-| Arma | Para herir el escudo | Heridas que le hace |
+| Arma | Para dañar el escudo | Heridas que le hace |
 |---|---|---|
 | Espada | 20 | 1 |
 | Hacha | 14 | 2 |
 | Maza | 15 | 1 |
 | Lanza | 18 | 1 |
 
-- **Propuesta:** acertar al escudo pide lo mismo que acertar a la persona,
-  sin el +3 o +4 del escudo. La tirada se arma igual que contra la persona,
-  con los rasgos y los compañeros. El acierto que no hiere al escudo empuja o
-  frena igual que hoy.
 - **El escudo aguanta dos heridas:** la primera lo deja dañado y la segunda
   lo destruye. Mientras no se destruye conserva su ventaja. El hacha rompe un
   mediano o un grande de un golpe.
@@ -180,12 +177,10 @@ contra cualquier armadura:
   contra las flechas, que todavía no existen.
 - **El daño del escudo dura solo el encuentro,** porque todo el equipo
   genérico se asigna al empezar el encuentro y se olvida al terminar (§9).
-- **Propuesta:** la reacción contra quien se mueve va siempre a la persona,
-  porque lo que busca es frenarla.
-- **Propuesta: cómo elige la IA.** En la primera versión, entre las armas que
-  llegan, elige el blanco (persona o escudo) y el arma que piden el número
-  más bajo para herir, con el tope de 20. Si empatan, prefiere la persona,
-  después el arma que hace más heridas y después la principal.
+- **La reacción también elige** si le pega a la persona o al escudo.
+  **Propuesta:** si le hace daño al escudo, frena el movimiento igual que un
+  acierto contra la persona.
+- **La IA elige el blanco y el arma que más le convengan.**
 - **Descartado:** en una versión anterior, el escudo recibía las heridas
   antes que la persona, y por eso no daba ventaja contra el hacha. Ahora el
   que ataca elige, y la ventaja del escudo cuenta contra todas las armas.
@@ -240,8 +235,8 @@ una tirada de d20:
   encuentro, a cada uno se le asigna el de su clase, y al terminar se olvida.
   No se guarda en el mundo y no hay inventario: en esta etapa no se compra,
   no se cambia y no se recoge del piso.
-- **Las clases.** Lo que no está marcado «propuesta» lo decidió el usuario;
-  se revisan cuando se armen las culturas y los reinos:
+- **Las clases.** Se revisan cuando se armen las culturas y los reinos, y van
+  a hacer falta más:
 
 | Clase | Principal | Secundaria | Escudo | Cabeza | Cuerpo |
 |---|---|---|---|---|---|
@@ -249,19 +244,18 @@ una tirada de d20:
 | Guerrero ligero | lanza | espada | mediano | abierto | coraza |
 | Guerrero pesado | lanza | maza | grande | abierto | coraza |
 | Guardia de ciudad | espada | — | chico | abierto | coraza |
-| Ladrón (propuesta) | espada | — | chico | — | — |
+| Ladrón | espada | — | chico | — | — |
 | Sin clase | espada | — | — | — | — |
 
 - **El príncipe y su sirviente** son caballeros.
 - **Sin clase** se pelea con espada y nada más, como hasta hoy. Así los
   actores que todavía no tienen clase pelean igual que ahora.
-- **Los actores con nombre** tienen su clase en el contenido. **Propuesta:**
-  la clase es una característica nueva (`caballero`, `guerreroLigero`,
+- **Los actores con nombre** tienen su clase en el contenido, como una
+  característica nueva (`caballero`, `guerreroLigero`,
   `guerreroPesado`, `guardiaDeCiudad`, `ladron`). La característica
   `guerrero`, que ya existe, no cambia.
 - **Los participantes sin nombre** que arma el encuentro tienen la clase
-  según lo que son. El guardia de la ciudad es guardia de ciudad; el resto es
-  **propuesta**:
+  según lo que son:
 
 | Participante | Clase |
 |---|---|
@@ -352,15 +346,10 @@ ahí se juzga la IA y no el equilibrio.
   no existe.
 - **Hasta entonces**, la espada puede romperlo, pero solo con el 20 (§6).
 
-## 14. Lo que falta confirmar
+## 14. Lo que falta confirmar y lo que queda para después
 
-1. **El guerrero pesado con coraza:** lleva la misma armadura que el ligero,
-   y así nadie usa el gambesón y escamas. ¿Es lo buscado?
-2. La secundaria se elige en cada golpe, sin costo (§4).
-3. Cómo elige la IA el blanco y el arma (§6).
-4. Acertar al escudo pide lo mismo que acertar a la persona sin el bono del
-   escudo, y el acierto que no lo hiere empuja o frena (§6).
-5. La reacción va siempre a la persona (§6).
-6. La clase ladrón (§9).
-7. La clase de los actores con nombre es una característica nueva, y la de
-   cada participante sin nombre sale de lo que es (§9).
+- **Por confirmar:** que la reacción que le hace daño al escudo frene el
+  movimiento (§6).
+- **El gambesón y escamas** no lo lleva ninguna clase todavía. Se usa poco;
+  puede ser para una clase futura de guardaespaldas.
+- **Más clases**, cuando hagan falta.
