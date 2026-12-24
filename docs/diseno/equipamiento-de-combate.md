@@ -177,10 +177,29 @@ contra cualquier armadura:
   contra las flechas, que todavía no existen.
 - **El daño del escudo dura solo el encuentro,** porque todo el equipo
   genérico se asigna al empezar el encuentro y se olvida al terminar (§9).
+- **El incapacitado no usa el escudo:** no suma su bono, el chico no lo
+  salva y no se le pega al escudo. El casco sí lo salva (§7).
 - **La reacción también elige** si le pega a la persona o al escudo. Si le
   hace daño al escudo, frena el movimiento igual que un acierto contra la
   persona.
-- **La IA elige el blanco y el arma que más le convengan.**
+- **La IA elige el arma y si va a la persona o al escudo.** A quién ataca,
+  entre los rivales que tiene a su alcance, lo sigue eligiendo como hoy.
+- **Cómo elige:** con cada arma que llega, compara el número que necesita
+  sacar para herir a la persona con el número para dañar el escudo, y va a
+  lo más fácil. Si empatan, va a la persona, porque herirla es lo que más
+  conviene. El número para herir incluye todo lo que suma cada lado: el
+  escudo, la armadura, los rasgos y los compañeros. El casco no entra en la
+  cuenta. Con escudo mediano y sin rasgos:
+  - el hacha y la maza van al escudo (14 y 15 contra 18 o más);
+  - la lanza va a la persona si la armadura no la protege (18 contra 18), y
+    al escudo contra la coraza (20 contra 18);
+  - la espada va a la persona (18 contra 20; contra malla, 20 contra 20).
+
+  Contra escudo grande, la lanza va al escudo aunque no haya armadura (19
+  contra 18).
+- **La reacción compara igual** (lectura a confirmar): herir a la persona es
+  lo que más conviene, y dañar el escudo, que también frena, gana cuando es
+  más fácil.
 - **Descartado:** en una versión anterior, el escudo recibía las heridas
   antes que la persona, y por eso no daba ventaja contra el hacha. Ahora el
   que ataca elige, y la ventaja del escudo cuenta contra todas las armas.
@@ -200,10 +219,10 @@ una tirada de d20:
   tiene dos intentos de salvarse.
 - **Una tirada salva el golpe entero,** aunque sea de un arma de guerra y
   valga dos heridas.
-- **El incapacitado también se salva.** Para que siga siendo fácil de
-  rematar, el golpe contra él deja de ser automático y tiene +10, que vale
-  para acertar y para herir. Sin armadura, lo hiere con 5 o más; el 1 falla
-  igual.
+- **El incapacitado también se salva,** con el casco; el escudo chico no lo
+  salva, porque no lo usa (§6). Para que siga siendo fácil de rematar, el
+  golpe contra él deja de ser automático y tiene +10, que vale para acertar
+  y para herir. Sin armadura, lo hiere con 5 o más; el 1 falla igual.
 - **La salvación evita solo la herida.** Si el golpe era una reacción, igual
   frena el movimiento.
 - **También se tira** contra el 20 y contra la herida de quien está
@@ -222,8 +241,8 @@ una tirada de d20:
   lado), formarse y percibir siguen usando el contacto de hoy: la lanza no
   pone a nadie en contacto a dos casillas.
 - **La lanza pega por encima de otra persona,** compañero o enemigo. Así
-  pelean las formaciones de varias filas de lanceros. No pega por encima de
-  una pared ni cortando una esquina.
+  pelean las formaciones de varias filas de lanceros. Si la casilla del
+  medio es pared, no puede atacar; tampoco rodea la pared por una diagonal.
 - **El ataque de oportunidad** ya existe: es la reacción contra quien se
   mueve estando a alcance. Con la lanza, el cubo llega a dos casillas.
   Si alguien está a dos casillas del lancero y se acerca a una para poder
@@ -233,6 +252,9 @@ una tirada de d20:
   corren, tampoco la lanza. Se suma más adelante.
 - **En la primera versión la IA no busca a propósito la distancia de la
   lanza;** el alcance se aprovecha cuando se da.
+- **El mapa de peligro sí cuenta el alcance de la lanza** antes de que
+  termine el plan de desarrollo, para que nadie camine sin saberlo hasta
+  donde lo alcanza una lanza.
 
 ## 9. Quién tiene qué
 
