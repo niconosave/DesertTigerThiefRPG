@@ -3,12 +3,12 @@ use crate::encuentro::{
     FichaEncuentro, ObjetivoAtaque, TerrenoEncuentro, VistaEncuentro, VozFicha,
 };
 use desert_tiger_core::azar::{huella, mezclar};
-use desert_tiger_core::encuentros::ResultadoGolpe;
 use desert_tiger_core::encuentros::{
     Asentamiento, Celda, ClaseDistraccion, ClaseGenerico, Desenlace, Encuentro, Identidad, Mision,
     ResultadoFicha, SituacionMision, Suceso, Terreno, TipoEscenario, TipoPlan, misiones_posibles,
     responsable,
 };
+use desert_tiger_core::encuentros::{Pieza, ResultadoGolpe};
 use desert_tiger_core::{Caracteristica, ExtremoRelacion, OperacionMundo, TipoRelacion};
 /// Textos de presentación del escenario por terreno y asentamiento: el del
 /// comienzo y el de mientras dura la pelea.
@@ -408,6 +408,16 @@ fn decision_visible(
             .unwrap_or(0),
     })
 }
+/// El nombre de una pieza dentro de una frase: con la primera letra en
+/// minúscula («su escudo mediano»).
+fn en_frase(nombre: &str) -> String {
+    let mut letras = nombre.chars();
+    letras
+        .next()
+        .map(|p| p.to_lowercase().chain(letras).collect())
+        .unwrap_or_default()
+}
+
 pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> VistaEncuentro {
     let m = &a.motor;
     let nombre = |i| nombre_de(c, i);
@@ -623,21 +633,44 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                 let at = m.ficha(*atacante)?;
                 let bl = m.ficha(*blanco)?;
                 (m.ficha_observable(at) && m.ficha_observable(bl)).then(|| {
-                    format!(
-                        "{} {} a {}{}.",
-                        nombre(at.identidad),
-                        match resultado {
-                            ResultadoGolpe::Acierto => "alcanza",
-                            ResultadoGolpe::Fallo => "no alcanza",
-                            ResultadoGolpe::EscudoDanado => "le daña el escudo",
-                            ResultadoGolpe::EscudoRoto => "le rompe el escudo",
-                        },
-                        nombre(bl.identidad),
-                        if *reaccion {
-                            " al intentar alejarse"
-                        } else {
-                            ""
+                    let (a, b) = (nombre(at.identidad), nombre(bl.identidad));
+                    // El escudo, con su nombre de `equipamiento.ron` (contrato
+                    // 18, §7); roto, sigue en el equipo con sus heridas.
+                    let escudo = || {
+                        bl.equipo.escudo.map_or("escudo".to_string(), |e| {
+                            en_frase(c.clases().nombre_pieza(e.clave()))
+                        })
+                    };
+                    let al_irse = if *reaccion {
+                        " al intentar alejarse"
+                    } else {
+                        ""
+                    };
+                    match resultado {
+                        ResultadoGolpe::Acierto => format!("{a} alcanza a {b}{al_irse}."),
+                        ResultadoGolpe::Fallo => format!("{a} no alcanza a {b}{al_irse}."),
+                        ResultadoGolpe::EscudoDanado => {
+                            format!("{a} le daña a {b} su {}{al_irse}.", escudo())
                         }
+                        ResultadoGolpe::EscudoRoto => {
+                            format!("{a} le rompe a {b} su {}{al_irse}.", escudo())
+                        }
+                    }
+                })
+            }
+            Suceso::Salvado { ficha, por, pieza } => {
+                let f = m.ficha(*ficha)?;
+                let p = m.ficha(*por)?;
+                let clave = match pieza {
+                    Pieza::Casco(x) => x.clave(),
+                    Pieza::Escudo(x) => x.clave(),
+                };
+                (m.ficha_observable(f) && m.ficha_observable(p)).then(|| {
+                    format!(
+                        "{} se salva del golpe de {} gracias a su {}.",
+                        nombre(f.identidad),
+                        nombre(p.identidad),
+                        en_frase(c.clases().nombre_pieza(clave))
                     )
                 })
             }

@@ -289,8 +289,12 @@ campamento, interfaz y música de siempre).
    1. [x] La letra de la clase en `FichaEncuentro` y en `letra_de`.
       Hecho: `FichaEncuentro::letra` sale de la presentación de la clase
       (`E` sin clase); `letra_de` la usa para quien pelea en el otro bando.
-   2. [ ] Los textos del golpe con el escudo y la salvación, con los nombres
+   2. [x] Los textos del golpe con el escudo y la salvación, con los nombres
       de `equipamiento.ron`.
+      Hecho: «X le daña a Y su escudo mediano», «X le rompe a Y su escudo
+      mediano» y «Y se salva del golpe de X gracias a su casco abierto». Va
+      «su» en vez de «el» (agregado mío): los nombres se editan en el
+      contenido y «su» sirve para cualquier género.
    3. [ ] Los efectos del encuadre y el registro de combate.
 7. [ ] **Combates de prueba con clases distintas y prueba jugable.**
    - Se suman a la serie, por ejemplo, caballeros contra personas, guerreros
