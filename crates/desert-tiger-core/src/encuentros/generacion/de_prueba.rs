@@ -372,7 +372,10 @@ impl CombateDePrueba {
             }
         }
         e.recordar_terreno();
-        e.registrar_direccion(false);
+        // El escenario arranca con el pulso de alerta ya resuelto: así la
+        // dirección entra directamente en aproximación y puede evaluar la
+        // ruta física hasta el rival, incluido el nado.
+        e.registrar_direccion(self.inicio == Inicio::Alerta);
         Ok(e)
     }
 
@@ -878,6 +881,7 @@ mod pruebas {
         });
         assert_eq!(e.intento_hacia_ficha(0, *primero), Intento::Esperar);
     }
+
 
     #[test]
     fn tras_cinco_fallos_saltando_ya_no_salta() {
