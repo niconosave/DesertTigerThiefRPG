@@ -261,7 +261,19 @@ campamento, interfaz y música de siempre).
       intercambio. Sin cambios de comportamiento.
       Hecho: compila sin avisos nuevos; las suites fallan solo en las pruebas
       que ya fallaban (núcleo 3, app 1, terminal 39).
-   5. [ ] Medir como dice el §6.2 y comparar con la etapa 4.
+   5. [x] Medir como dice el §6.2 y comparar con la etapa 4.
+      Medido (2026-12-24, dos corridas por versión): el pulso quedó un 6,5 %
+      arriba de la etapa 4, fuera del 3 %. El esqueleto volvió a costar casi
+      lo de la etapa 4; el grafo pasó de 1,95 a 3,1 ms por armado. El usuario
+      pidió revisar por qué: las casillas a dos en el grafo eran un trabajo
+      sobre todo el mapa en cada armado, que casi nadie usaba (contrato 18,
+      §6.3). También pidió analizar `perspectiva_de` (contrato 18, §6.4).
+   6. [ ] Rehacer con el diseño del §6.3, con el visto bueno del usuario: el
+      grafo vuelve a ser el de la etapa 4; la regla del anillo con una tabla
+      fija; el esqueleto arma sus casillas a dos al crearse, si alguien que
+      pelea lleva lanza; el mapa de peligro usa la regla directa. Sin cambios
+      de comportamiento.
+   7. [ ] Medir como dice el §6.3 y comparar con la etapa 4.
 6. [ ] **Presentación** (contrato 18, §7).
    - La letra de la clase en `FichaEncuentro` y en `letra_de`.
    - Los textos del golpe con el escudo y la salvación, con los nombres de

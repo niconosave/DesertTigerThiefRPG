@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.9 |
+| Versión | 0.10 |
 | Estado | Borrador para revisión (2026-12-24), sin código |
 | Diseño | [Equipamiento de combate](../../diseno/equipamiento-de-combate.md), acordado |
 | Plan | [PLAN-2026-096](../../planes/pendientes/2026-12-24-96-equipamiento-de-combate.md) |
@@ -508,7 +508,8 @@ cuesta 1,9 ms.
 1. **La regla queda en `terreno.rs`.** `alcance_dos(a, b)` no cambia.
    `a_dos(p)` devuelve `Vecinos`, que ya tiene lugar para 16 casillas, las
    del anillo a dos: no reserva memoria. Es la regla sin caché.
-2. **El grafo de pasos guarda las casillas a dos** de cada casilla con suelo,
+2. ~~**El grafo de pasos guarda las casillas a dos**~~ **Reemplazado por el
+   §6.3** (2026-12-24). Decía: el grafo guarda las casillas a dos de cada casilla con suelo,
    en la misma construcción que los contactos, con el mismo formato (un
    índice de inicio por casilla y una lista). Para no repetir preguntas al
    terreno, la construcción anota una vez por casilla si deja pasar el golpe
@@ -520,12 +521,14 @@ cuesta 1,9 ms.
    lancero». `GrafoPasos::a_dos(p)` dice «Igual que `terreno::a_dos`», como
    las demás consultas del grafo, y la verificación de la pizarra lo compara
    con lo demás.
-3. **`Perspectiva::a_dos(p)`** lee el grafo y, si no tiene el dato, cae en la
+3. ~~**`Perspectiva::a_dos(p)`**~~ **Reemplazado por el §6.3** (2026-12-24).
+   Decía: `Perspectiva::a_dos(p)` lee el grafo y, si no tiene el dato, cae en la
    regla, igual que `contactos(p)`.
 4. **Los pares siguen con la regla.** `Encuentro::llega` y `alcanza` miran un
    par de casillas, como `Encuentro::contacto`: hasta cuatro casillas del
    medio, sin caché.
-5. **El esqueleto copia las casillas a dos del grafo** a índices propios,
+5. ~~**El esqueleto copia las casillas a dos del grafo**~~ **Reemplazado por
+   el §6.3** (2026-12-24). Decía: el esqueleto copia las casillas a dos del grafo a índices propios,
    como los contactos, pero recién la primera vez que alguien las pide
    (`OnceCell`). Sin lanceros nadie las pide y no se copian. La copia sale
    del grafo, así que no le pregunta nada al terreno.
@@ -552,7 +555,8 @@ peligro en cada consulta; `lanceros` de `MapaPeligro`; la búsqueda de
 `Evaluador::lancero` en los recorridos; el segundo mapa de lugares del
 intercambio; la lista que arma la llegada a la formación por rival y casilla.
 
-**Costo esperado.** El grafo suma, por casilla con suelo, una marca y el
+~~**Costo esperado.**~~ **Reemplazado por el §6.3** (2026-12-24): la
+construcción del grafo no creció un 10 % sino un 57 %. Decía: el grafo suma, por casilla con suelo, una marca y el
 anillo de 16 casillas resuelto con marcas. Hoy ya hace, por casilla, unas
 cien preguntas al terreno para los pasos y los contactos, así que calculo
 que la construcción crece alrededor de un 10 %. Todo lo demás lee listas ya
@@ -565,6 +569,193 @@ todos los escenarios, 150 pulsos, semilla 7) contra la etapa 4. Se aceptan:
 - el crecimiento de `GrafoPasos::construir`, informado aparte.
 
 Si no se llega, se informa antes de cerrar la etapa.
+
+**Resultado** (2026-12-24, dos corridas por versión en orden inverso, para
+separar el ruido de la máquina, que llega al 4 %): el pulso quedó un 6,5 %
+arriba de la etapa 4, fuera del criterio. `EsqueletoEvaluador` volvió a
+costar casi lo de la etapa 4 (211 → 233 ms). `GrafoPasos::construir` pasó de
+1,95 a 3,1 ms por vez. Se corrige en el §6.3.
+
+### 6.3 Corrección del §6.2: las casillas a dos, solo donde se usan (reemplaza los puntos 2, 3 y 5 y el costo esperado del §6.2)
+
+**Qué estaba mal.** El §6.2 trató las casillas a dos como un dato del
+terreno, igual que los contactos, y las puso en el grafo de pasos. Esa
+comparación no sirve:
+
+- Los contactos salen gratis de los pasos: son los mismos vecinos que el
+  grafo ya calcula para caminar, con una marca.
+- Las casillas a dos son un trabajo nuevo: el anillo de 16 casillas de cada
+  casilla y, para cada una, si el golpe pasa por las del medio.
+
+Puestas en el grafo, se arman para todo el mapa cada vez que se arma el
+grafo, es decir, cada vez que el grupo recuerda algo nuevo. Eso pasa aunque
+nadie lleve lanza y esté donde esté el lancero. El alcance es del arma, no
+del terreno.
+
+**Medido** (2026-12-24, `medicion_pulsos`, todos los escenarios, 150 pulsos,
+semilla 7, con etiquetas temporales que después se sacaron):
+
+| Qué | Veces | Total | Por vez |
+|---|---|---|---|
+| El grafo arma las casillas a dos | 717 | 724 ms | 1,0 ms |
+| El esqueleto las copia del grafo | 143 | 68 ms | 0,5 ms |
+| El mapa de peligro pide el anillo de una casilla | 11.625 | lee el grafo | — |
+
+- **El grafo hace trabajo que nadie usa.** Se arma 717 veces, pero el
+  esqueleto pide las casillas a dos solo 143 veces. El mapa de peligro pide
+  anillos sueltos, de pocas casillas.
+- **Los 300 ms de más en `Evaluador::nuevo` no eran del evaluador.** Su
+  trabajo propio cuesta 42 ms en toda la medición, unos 5 µs por vez. El resto
+  es el grafo, que se vuelve a armar adentro (en `perspectiva_de`) cuando el
+  grupo recordó algo nuevo, y el esqueleto.
+- **Sin las casillas a dos del grafo,** el pulso quedaría un 1,5 % arriba de
+  la etapa 4, dentro del ruido.
+
+**Inventario: quién usa las casillas a dos y qué pregunta.**
+
+| Lugar | Qué pregunta | Casillas | Queda, cambia o desaparece |
+|---|---|---|---|
+| `terreno::deja_pasar_golpe` | Si una casilla corta el golpe | Una | Queda |
+| `terreno::medio` | Las casillas del medio de un golpe a dos | — | **Cambia**: tabla fija (punto 2) |
+| `terreno::alcance_dos`, `Encuentro::llega` y `alcanza` | Si un arma en `a` llega a `b` | Un par | Queda |
+| `terreno::a_dos_con` y `a_dos` | El anillo de una casilla | Una | Queda |
+| `GrafoPasos`: `inicio_a_dos`, `a_dos`, `construir_a_dos` y `a_dos(p)` | Las casillas a dos de todo el mapa | Todo el mapa | **Desaparece** |
+| `Perspectiva::a_dos` | El anillo de una casilla | Una | **Cambia**: la regla directa (punto 4) |
+| `peligro.rs`, `ataque` (en `llegada_rival` y sus variantes) | Cuándo puede pegar un rival en una casilla | Pocas: las vecinas de una ficha, los contactos de un blanco, una entrada | Queda; lee `Perspectiva::a_dos` |
+| `peligro.rs`, `alcanzan_pronto` | Dónde puede pegar un rival el próximo pulso | Pocas | Queda; lee `Perspectiva::a_dos` |
+| `EsqueletoEvaluador`: `grafo` y `a_dos` (`OnceCell` copiada del grafo) | Las casillas a dos de cada casilla del esqueleto | Todo el mapa | **Cambia**: las arma el esqueleto (punto 3); el campo `grafo` desaparece |
+| `Evaluador::amenaza` | Cuándo puede pegar un rival en cada casilla | Todo el mapa | Queda; lee el esqueleto. Es la única pregunta sobre todo el mapa |
+| `amenaza_mas_cercana`, el intercambio (lugares y réplica), `rutas` (reacciones), `formacion.rs` (`primero`) y `choque.rs` (`pega`) | Alrededor de los nuestros o de la formación, o un par | Pocas | Quedan; leen el esqueleto |
+| `Combatiente.alcance`, `alcance_fuentes` y `alcance_rival` | El alcance de cada ficha, anotado una vez | — | Quedan |
+
+La idea que se habló antes de escribir esto («a dónde le pega cada lancero a
+partir de las casillas a las que llega él») no alcanza tal cual: `amenaza` pregunta por
+todo el mapa, porque las llegadas de cada rival cubren todo lo que puede
+recorrer. Por eso hace falta tener armadas las casillas a dos de todo el
+mapa, pero solo para la postura y solo cuando hay lanceros.
+
+**El nuevo diseño:**
+
+1. **El grafo de pasos vuelve a ser el de la etapa 4.** Desaparecen sus
+   casillas a dos. Vuelve a ser un caché de `terreno::vecinos`: todo lo que
+   guarda sale de los pasos.
+2. **La regla recorre el anillo con una tabla fija** (propuesta mía, no
+   pedida). Hoy `medio` devuelve siempre cuatro casillas aunque repita: en un
+   golpe recto o en diagonal es una sola casilla, y en los otros ángulos son
+   dos. Una tabla con los 16 desplazamientos del anillo y sus casillas del
+   medio, sin repetir, da el mismo resultado mirando hasta 24 casillas por
+   anillo en vez de 64. Es la misma regla, escrita de otra forma.
+3. **El esqueleto arma sus casillas a dos al crearse**, con la regla. Para no
+   repetir preguntas al terreno, anota una vez por casilla si deja pasar el
+   golpe, como hacía el grafo.
+   - **Cuándo:** solo si en el encuentro alguien que pelea lleva lanza. Si
+     no, quedan vacías. La condición no cambia durante el encuentro, porque
+     el equipo se reparte al empezar.
+   - **Por qué al crearse y no la primera vez que alguien las pide:** el
+     esqueleto se guarda en la pizarra y no tiene el terreno a mano cuando
+     alguien las pide. Armarlas después obligaría a pasarle el terreno a cada
+     consulta.
+   - **Vuelve el «si alguien lleva lanza»** que el §6.2 había sacado. En la
+     primera implementación (5.2) lo lento no era esa condición: el esqueleto
+     no anotaba qué casillas dejan pasar el golpe y le preguntaba al terreno
+     una y otra vez. Le costaba 6,9 ms por esqueleto. Con la marca, medido,
+     cuesta 1,0 ms.
+   - **Cuántas veces:** el esqueleto se arma solo cuando hay un combate que
+     evaluar. En la medición fueron 372 veces, contra 717 armados del grafo.
+4. **El mapa de peligro usa la regla directa**, como `Encuentro::contacto(a,
+   b)`, porque pregunta por pocas casillas: 11.625 anillos en toda la
+   medición, a 9 µs cada uno con la regla de hoy y menos con la tabla del
+   punto 2.
+5. **Sin cambios de comportamiento.** Se calcula lo mismo en otro lugar:
+   las suites y el banco tienen que dar lo mismo que la 5.4.
+
+**Costo esperado** (las cifras de hoy y las del nuevo diseño salen de la
+medición con etiquetas temporales, sin la tabla del punto 2):
+
+| Qué | Hoy (5.4) | Con el §6.3 |
+|---|---|---|
+| El grafo arma las casillas a dos | 724 ms (717 veces) | Nada |
+| El esqueleto | 68 ms (copia, 143 veces) | 387 ms (las arma, 372 veces) |
+| El mapa de peligro | Casi nada (lee el grafo) | 105 ms (regla, 11.625 veces) |
+| **Total** | **792 ms** | **492 ms** |
+
+Sin la tabla, el pulso quedaría entre un 4 y un 5 % arriba de la etapa 4.
+Con la tabla calculo que el esqueleto y el mapa de peligro cuestan alrededor
+de la mitad, y el pulso quedaría cerca del 3 %, quizás justo en el límite.
+Es una estimación: se mide.
+
+**Cómo se verifica:** la misma medición que el §6.2, contra la etapa 4. Se
+aceptan:
+- el pulso dentro de un 3 % de la etapa 4;
+- `GrafoPasos::construir` como en la etapa 4;
+- el costo del esqueleto y del mapa de peligro, informado aparte.
+
+Si no se llega, se informa antes de cerrar la etapa.
+
+### 6.4 Análisis aparte: `perspectiva_de` (no es del equipamiento)
+
+**Qué hace.** Arma lo que conoce una mente:
+- el terreno y los elementos que recuerda el grupo, o los reales para el
+  lugar;
+- el grafo de pasos de ese terreno;
+- una copia de las fichas, con las que no conoce fuera del tablero (`salio`).
+
+Reemplazó a la copia entera del encuentro (`escena_conocida_por`,
+contrato 16).
+
+**Cumple una función.** Es la forma en que la IA no ve lo que no sabe: las
+rutas no esquivan a quien no conoce y el mapa de peligro no cuenta rivales
+que no vio. Además, la hipótesis del mapa de peligro mueve fichas en esa
+copia (`con_posiciones`).
+
+**Corrección a lo que se informó.** Se dijo que `perspectiva_de` copiaba
+todas las fichas en cada llamada y que eso costaba 930 ms. No es así. Medido en las
+40.912 llamadas:
+
+| Parte | Total | Por vez |
+|---|---|---|
+| Copiar las fichas | 6 ms | 0,1 µs |
+| Marcar las que no conoce | 58 ms | 1,4 µs |
+| La mente del grupo: buscarla en la pizarra y, si el grupo recordó algo nuevo, rearmarla | 1.380 ms | 34 µs |
+
+Rearmar la mente es rearmar la vista (588 veces, 127 ms) y el grafo (588
+veces). Casi todo el resto de esos 1.380 ms es el grafo.
+
+**Quién la pide:**
+
+| Lugar | Veces | Mira las fichas |
+|---|---|---|
+| `Evaluador::nuevo` | 8.114 | No: solo el terreno y el grafo |
+| `mapa_rutas` | 6.567 | Sí: la clave de las rutas y quién bloquea |
+| `campo_salida` | 5.416 | No |
+| `reparto.rs`, el camino a la salida | 5.416 | No |
+| `recorrer_rutas` | 4.642 | Sí |
+| `leer_rivales` | 3.909 | No |
+| `alcanzan_pronto` | 3.059 | Sí |
+| `MapaPeligro::calcular` | 1.785 | Sí, y la hipótesis |
+| `sigilo.rs`, `camino_a` | 1.206 | No |
+| `recorrer_rutas_con` | 866 | Sí |
+
+**Conclusión:**
+
+- **La copia de las fichas no pesa.** Copiar y marcar cuesta 64 ms en toda la
+  medición, un 0,3 % de los 19 s. Más de la mitad de las llamadas son de
+  lugares que no miran las fichas. Si las fichas se armaran recién cuando
+  alguien las pide, se ahorrarían unos 40 ms. No lo propongo ahora: no vale
+  el cambio.
+- **Lo que pesa es rearmar la mente** cuando el grupo recuerda algo nuevo:
+  588 veces, cada una sobre el mapa entero. Cumple una función, porque lo
+  que el grupo aprende cambia sus rutas. Con el §6.3 el grafo deja de armar
+  las casillas a dos, así que cada rearmado vuelve a costar lo de la etapa 4,
+  unos 2 ms.
+- **Para más adelante, fuera de este plan:** rearmar solo la parte del mapa
+  que cambió. Armar el grafo entero cuesta unos 1,4 s de los 19 s de la
+  medición, un 7 %. Es un cambio del contrato 16 y le correspondería un plan
+  propio, si el usuario lo quiere.
+- **Un detalle:** `alcanzan_pronto` vuelve a preguntar si cada rival es
+  visible (`participante_observable_por`), aunque la perspectiva ya marcó los
+  que no conoce. Es una pregunta repetida y cuesta poco. Se puede sacar en el
+  mismo cambio, si el usuario quiere.
 
 ## 7. Sucesos, trazas y presentación
 
