@@ -255,10 +255,12 @@ campamento, interfaz y música de siempre).
       El usuario pidió resolverlo antes de avanzar. La medición por
       etiquetas mostró que el diseño puso el alcance fuera del grafo de
       pasos (contrato 18, §6.2).
-   4. [ ] Rehacer la implementación con el diseño del §6.2: el alcance en el
+   4. [x] Rehacer la implementación con el diseño del §6.2: el alcance en el
       grafo de pasos, la perspectiva y el esqueleto como los contactos; el
       alcance de cada ficha anotado una vez; un solo mapa de lugares en el
       intercambio. Sin cambios de comportamiento.
+      Hecho: compila sin avisos nuevos; las suites fallan solo en las pruebas
+      que ya fallaban (núcleo 3, app 1, terminal 39).
    5. [ ] Medir como dice el §6.2 y comparar con la etapa 4.
 6. [ ] **Presentación** (contrato 18, §7).
    - La letra de la clase en `FichaEncuentro` y en `letra_de`.

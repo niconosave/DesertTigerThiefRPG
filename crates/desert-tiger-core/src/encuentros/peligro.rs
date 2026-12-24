@@ -89,14 +89,13 @@ pub(super) struct Punta {
 pub(super) struct MapaPeligro<'a> {
     escena: Perspectiva<'a>,
     /// Llegada de cada rival para pararse en cada casilla de su vía.
-    alcance_rival: Vec<(IdFicha, Tiempos)>,
+    /// Con el alcance de su golpe (contrato 18, §6.2).
+    alcance_rival: Vec<(IdFicha, Tiempos, u8)>,
     /// Llegada de cada ficha propia para pararse en cada casilla.
     alcance_propio: Vec<(IdFicha, Tiempos)>,
     /// Las puntas de las vías de ataque.
     frente: Vec<Punta>,
     fuentes: Vec<IdFicha>,
-    /// Los rivales que pegan a dos casillas (contrato 18, §6.1).
-    lanceros: BTreeSet<IdFicha>,
 }
 
 impl<'a> MapaPeligro<'a> {
@@ -137,12 +136,6 @@ impl<'a> MapaPeligro<'a> {
             alcance_propio: Vec::new(),
             frente: Vec::new(),
             fuentes,
-            lanceros: enc
-                .fichas
-                .iter()
-                .filter(|f| Encuentro::alcance_golpe(f) >= 2)
-                .map(|f| f.id)
-                .collect(),
         };
         // El control de cada bando: las casillas pegadas a sus fichas. Frena
         // al otro y es la meta de sus vías.
@@ -162,7 +155,8 @@ impl<'a> MapaPeligro<'a> {
                     casilla,
                     llegada,
                 }));
-            mapa.alcance_rival.push((s, tiempos));
+            let alcance = enc.ficha(s).map_or(1, Encuentro::alcance_golpe);
+            mapa.alcance_rival.push((s, tiempos, alcance));
         }
         for &id in &propios {
             let (tiempos, _) = mapa.inundar(id, &rival, true);
@@ -238,9 +232,9 @@ impl<'a> MapaPeligro<'a> {
             let golpea: BTreeSet<Posicion> = paradas
                 .flat_map(|a| {
                     let a_dos = if lancero {
-                        mundo::terreno::a_dos(&escena, a)
+                        escena.a_dos(a)
                     } else {
-                        vec![]
+                        mundo::terreno::Vecinos::nuevo()
                     };
                     escena.contactos(a).into_iter().chain(a_dos)
                 })
@@ -345,13 +339,13 @@ impl<'a> MapaPeligro<'a> {
 
     // Consultas.
 
-    /// Lo que tarda el rival `rival` en poder pegar en `p`: en pararse en una
+    /// Lo que tarda un rival con `alcance` en poder pegar en `p`: en pararse en una
     /// casilla desde la que le llega, en contacto o, con lanza, a dos.
-    fn ataque(&self, rival: IdFicha, tiempos: &Tiempos, p: Posicion) -> Option<u8> {
-        let a_dos = if self.lanceros.contains(&rival) {
-            mundo::terreno::a_dos(&self.escena, p)
+    fn ataque(&self, alcance: u8, tiempos: &Tiempos, p: Posicion) -> Option<u8> {
+        let a_dos = if alcance >= 2 {
+            self.escena.a_dos(p)
         } else {
-            vec![]
+            mundo::terreno::Vecinos::nuevo()
         };
         self.escena
             .contactos(p)
@@ -363,7 +357,7 @@ impl<'a> MapaPeligro<'a> {
     pub(super) fn llegada_rival(&self, p: Posicion) -> Option<u8> {
         self.alcance_rival
             .iter()
-            .filter_map(|(id, t)| self.ataque(*id, t, p))
+            .filter_map(|(_, t, alcance)| self.ataque(*alcance, t, p))
             .min()
     }
     /// Llegada a `p` de los rivales que `cuenta`.
@@ -374,16 +368,16 @@ impl<'a> MapaPeligro<'a> {
     ) -> Option<u8> {
         self.alcance_rival
             .iter()
-            .filter(|(id, _)| cuenta(*id))
-            .filter_map(|(id, t)| self.ataque(*id, t, p))
+            .filter(|(id, _, _)| cuenta(*id))
+            .filter_map(|(_, t, alcance)| self.ataque(*alcance, t, p))
             .min()
     }
     /// Llegada rival sin contar a `excluir`.
     pub(super) fn llegada_rival_sin(&self, p: Posicion, excluir: IdFicha) -> Option<u8> {
         self.alcance_rival
             .iter()
-            .filter(|(id, _)| *id != excluir)
-            .filter_map(|(id, t)| self.ataque(*id, t, p))
+            .filter(|(id, _, _)| *id != excluir)
+            .filter_map(|(_, t, alcance)| self.ataque(*alcance, t, p))
             .min()
     }
     /// Llegada de una ficha propia para pararse en `p`.
@@ -546,7 +540,7 @@ mod pruebas {
                 let alcanzada = m
                     .alcance_rival
                     .iter()
-                    .any(|(_, t)| t.contains_key(&p(x, y)));
+                    .any(|(_, t, _)| t.contains_key(&p(x, y)));
                 assert!(!alcanzada, "({x},{y}) no debería alcanzarse");
             }
         }
@@ -585,7 +579,7 @@ mod pruebas {
         let m = mapa_defensores(&e);
         // Toca el control del defensor a los 7 pulsos; mira 5 más y para.
         assert_eq!(m.frente().iter().map(|q| q.llegada).min(), Some(7));
-        let (_, t) = &m.alcance_rival[0];
+        let (_, t, _) = &m.alcance_rival[0];
         assert!(t.iter().all(|(_, u)| u <= 7 + MARGEN_AMENAZA));
         assert!(!t.contains_key(&p(28, 15)));
     }
@@ -604,8 +598,8 @@ mod pruebas {
             assert_eq!(
                 m.alcance_rival
                     .iter()
-                    .find(|(id, _)| *id == atacante)
-                    .and_then(|(_, t)| t.get(q))
+                    .find(|(id, _, _)| *id == atacante)
+                    .and_then(|(_, t, _)| t.get(q))
                     .map(|t| u32::from(*t)),
                 Some(*coste),
                 "{q:?}"

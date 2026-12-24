@@ -119,15 +119,25 @@ pub(crate) fn contacto(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
     }
 }
 
-/// Un golpe a dos casillas en el mismo nivel (contrato 18, §5): ninguna
-/// casilla del medio es pared, sólido, obstáculo ni puerta cerrada. Las del
-/// medio son, en cada eje, la del centro si la diferencia es 2, o las dos
-/// puntas si es 1; así no rodea una pared por una diagonal. Una persona en
-/// el medio no lo corta.
-pub(crate) fn alcance_dos(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
-    if a.z != b.z || distancia(a, b) != 2 {
-        return false;
-    }
+/// Si un golpe de lanza pasa por la casilla `p` (contrato 18, §5): ni pared
+/// ni sólido en ella ni en la de arriba, ni obstáculo, ni puerta cerrada. Una
+/// persona no lo corta.
+pub(crate) fn deja_pasar_golpe(t: &impl Terreno, p: Posicion) -> bool {
+    let arriba = Posicion {
+        z: p.z.saturating_add(1),
+        ..p
+    };
+    [p, arriba]
+        .into_iter()
+        .all(|c| !matches!(t.celda(c), Some(Celda::Muro | Celda::Solido(_)) | None))
+        && obstaculo_en_perfil(t, p).is_none()
+        && t.puerta_cerrada_en(p).is_none()
+}
+
+/// Las casillas del medio de un golpe de `a` a `b` a dos: en cada eje, la del
+/// centro si la diferencia es 2, o las dos puntas si es 1. Así no rodea una
+/// pared por una diagonal. Puede repetir alguna.
+fn medio(a: Posicion, b: Posicion) -> impl Iterator<Item = Posicion> {
     let eje = |p: u16, q: u16| -> [u16; 2] {
         match p.abs_diff(q) {
             2 => [p.midpoint(q); 2],
@@ -135,38 +145,43 @@ pub(crate) fn alcance_dos(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
             _ => [p; 2],
         }
     };
-    let libre = |p: Posicion| {
-        let arriba = Posicion {
-            z: p.z.saturating_add(1),
-            ..p
-        };
-        [p, arriba]
-            .into_iter()
-            .all(|c| !matches!(t.celda(c), Some(Celda::Muro | Celda::Solido(_)) | None))
-            && obstaculo_en_perfil(t, p).is_none()
-            && t.puerta_cerrada_en(p).is_none()
-    };
-    eje(a.x, b.x).into_iter().all(|x| {
-        eje(a.y, b.y)
-            .into_iter()
-            .all(|y| libre(Posicion { x, y, z: a.z }))
-    })
+    let ys = eje(a.y, b.y);
+    eje(a.x, b.x)
+        .into_iter()
+        .flat_map(move |x| ys.into_iter().map(move |y| Posicion { x, y, z: a.z }))
 }
 
-/// Las casillas a dos de `p` a las que llega un golpe de lanza
-/// (`alcance_dos`), en orden de `y` y después de `x`.
-pub(crate) fn a_dos(t: &impl Terreno, p: Posicion) -> Vec<Posicion> {
+/// Un golpe a dos casillas en el mismo nivel: ninguna casilla del medio corta
+/// el golpe (`deja_pasar_golpe`).
+pub(crate) fn alcance_dos(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    a.z == b.z && distancia(a, b) == 2 && medio(a, b).all(|m| deja_pasar_golpe(t, m))
+}
+
+/// Las casillas con suelo del anillo a dos de `p` a las que llega un golpe
+/// de lanza, en orden de `y` y después de `x`. `pasa` responde
+/// `deja_pasar_golpe`: el grafo le pasa sus marcas para no repetir preguntas.
+pub(crate) fn a_dos_con(
+    t: &impl Terreno,
+    p: Posicion,
+    mut pasa: impl FnMut(Posicion) -> bool,
+    con_suelo: impl Fn(Posicion) -> bool,
+) -> Vecinos {
     let d = t.dimensiones();
-    let mut v = vec![];
+    let mut v = Vecinos::nuevo();
     for y in p.y.saturating_sub(2)..=p.y.saturating_add(2).min(d.alto.saturating_sub(1)) {
         for x in p.x.saturating_sub(2)..=p.x.saturating_add(2).min(d.ancho.saturating_sub(1)) {
             let q = Posicion { x, y, z: p.z };
-            if alcance_dos(t, p, q) {
-                v.push(q);
+            if distancia(p, q) == 2 && con_suelo(q) && medio(p, q).all(&mut pasa) {
+                v.agregar(q);
             }
         }
     }
     v
+}
+
+/// La regla sin caché de `a_dos_con`.
+pub(crate) fn a_dos(t: &impl Terreno, p: Posicion) -> Vecinos {
+    a_dos_con(t, p, |m| deja_pasar_golpe(t, m), |q| suelo(t, q))
 }
 
 pub(crate) fn transicion_vertical(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {

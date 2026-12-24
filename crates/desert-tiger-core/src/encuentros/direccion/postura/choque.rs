@@ -47,6 +47,8 @@ pub(super) struct Combatiente {
     /// Sus valores para el golpe: rasgos, heridas y equipo (contrato 18,
     /// §6). La IA puede leer el equipo del rival.
     lado: Lado,
+    /// El alcance de su golpe, anotado al armarse (contrato 18, §6.2).
+    alcance: u8,
     /// Si ya pelea; un guardia desprevenido no golpea en el choque ni viene.
     atento: bool,
     /// Si llega corriendo al choque: su primera herida también empuja.
@@ -57,6 +59,7 @@ impl Combatiente {
     pub(super) fn de(enc: &Encuentro, f: &Ficha) -> Self {
         Self {
             lado: Lado::de(f),
+            alcance: Encuentro::alcance_golpe(f),
             atento: enc.peleando(f),
             impulso: false,
         }
@@ -86,9 +89,9 @@ impl Combatiente {
         // vidas / (20 · num / den) · pasa / de, en milésimos.
         HERIDA * self.vidas() * costo.den as i64 * pasa / (20 * costo.num.max(1) as i64 * de)
     }
-    /// Si pega a dos casillas (contrato 18, §5).
-    pub(super) fn lancero(&self) -> bool {
-        self.lado.equipo.armas().any(|a| equipo::alcance(a) >= 2)
+    /// El alcance de su golpe: 2 con lanza (contrato 18, §5).
+    pub(super) fn alcance(&self) -> u8 {
+        self.alcance
     }
     /// Si ya pelea: puede cargar o salir al encuentro.
     pub(super) fn atento(&self) -> bool {
@@ -611,7 +614,7 @@ impl Busqueda<'_> {
         // (contrato 18, §6.1). Los compañeros de al lado siguen siendo los
         // pegados.
         let pega = |a: &Parado, b: &Parado| {
-            toca(a, b) || (a.1.lancero() && self.ev.base.a_dos[a.0].contains(&b.0))
+            toca(a, b) || (a.1.alcance() >= 2 && self.ev.base.a_dos(a.0).contains(&b.0))
         };
         let al_lado = |lista: &[Parado], k: usize| {
             lista
@@ -705,6 +708,7 @@ mod pruebas_equipo {
                 golpes,
                 equipo: espada,
             },
+            alcance: 1,
             atento: true,
             impulso: false,
         };

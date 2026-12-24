@@ -96,6 +96,12 @@ impl<'a> Perspectiva<'a> {
             .contactos(p)
             .unwrap_or_else(|| terreno::contactos(self, p))
     }
+    /// Las casillas a dos a las que llega una lanza (contrato 18, §6.2).
+    pub(crate) fn a_dos(&self, p: Posicion) -> Vecinos {
+        self.grafo
+            .a_dos(p)
+            .unwrap_or_else(|| terreno::a_dos(self, p))
+    }
     pub(crate) fn contacto(&self, a: Posicion, b: Posicion) -> bool {
         terreno::contacto(self, a, b)
     }

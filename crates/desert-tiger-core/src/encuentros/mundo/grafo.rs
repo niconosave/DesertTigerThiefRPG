@@ -23,6 +23,11 @@ pub(crate) struct GrafoPasos {
     /// orden de `vecinos`, con si son caminables y si ponen en contacto.
     inicio: Vec<u32>,
     pasos: Vec<(Posicion, u8)>,
+    /// Las casillas a dos a las que llega una lanza desde `c`
+    /// (`terreno::a_dos`), en `a_dos[inicio_a_dos[c]..inicio_a_dos[c + 1]]`
+    /// (contrato 18, §6.2).
+    inicio_a_dos: Vec<u32>,
+    a_dos: Vec<Posicion>,
 }
 
 fn bit(v: &[u64], i: usize) -> bool {
@@ -69,6 +74,7 @@ impl GrafoPasos {
             }
         }
         inicio.push(pasos.len() as u32);
+        let (inicio_a_dos, a_dos) = Self::construir_a_dos(t, dims, &con_pasos);
         Self {
             dims,
             con_pasos,
@@ -76,7 +82,49 @@ impl GrafoPasos {
             abriendo,
             inicio,
             pasos,
+            inicio_a_dos,
+            a_dos,
         }
+    }
+
+    /// Las casillas a dos de cada casilla con suelo. Si una casilla deja
+    /// pasar el golpe se le pregunta al terreno una sola vez.
+    fn construir_a_dos(
+        t: &impl Terreno,
+        dims: Dimensiones,
+        con_pasos: &[u64],
+    ) -> (Vec<u32>, Vec<Posicion>) {
+        let total = dims.total();
+        let mut sabido = vec![0u64; total.div_ceil(64)];
+        let mut pasa = vec![0u64; total.div_ceil(64)];
+        let mut inicio = Vec::with_capacity(total + 1);
+        let mut lista = Vec::new();
+        let indice = |p: Posicion| dims.casilla(p).map(|c| c.indice());
+        for z in 0..dims.altura {
+            for y in 0..dims.alto {
+                for x in 0..dims.ancho {
+                    let p = Posicion { x, y, z };
+                    inicio.push(lista.len() as u32);
+                    if !indice(p).is_some_and(|i| bit(con_pasos, i)) {
+                        continue;
+                    }
+                    let marca = |m: Posicion| {
+                        let Some(i) = indice(m) else { return false };
+                        if !bit(&sabido, i) {
+                            sabido[i / 64] |= 1 << (i % 64);
+                            if terreno::deja_pasar_golpe(t, m) {
+                                pasa[i / 64] |= 1 << (i % 64);
+                            }
+                        }
+                        bit(&pasa, i)
+                    };
+                    let con_suelo = |q: Posicion| indice(q).is_some_and(|i| bit(con_pasos, i));
+                    lista.extend(terreno::a_dos_con(t, p, marca, con_suelo));
+                }
+            }
+        }
+        inicio.push(lista.len() as u32);
+        (inicio, lista)
     }
 
     /// Sin pasos guardados: toda consulta cae en las reglas.
@@ -89,6 +137,8 @@ impl GrafoPasos {
             abriendo: vec![0; total.div_ceil(64)],
             inicio: vec![0; total + 1],
             pasos: Vec::new(),
+            inicio_a_dos: vec![0; total + 1],
+            a_dos: Vec::new(),
         }
     }
 
@@ -115,6 +165,18 @@ impl GrafoPasos {
     /// Igual que `terreno::contactos`.
     pub(crate) fn contactos(&self, p: Posicion) -> Option<Vecinos> {
         self.filtrar(p, CONTACTO)
+    }
+    /// Igual que `terreno::a_dos`; `None` si la casilla no tiene suelo.
+    pub(crate) fn a_dos(&self, p: Posicion) -> Option<Vecinos> {
+        let c = self.dims.casilla(p)?.indice();
+        bit(&self.con_pasos, c).then(|| {
+            let mut r = Vecinos::nuevo();
+            for &q in &self.a_dos[self.inicio_a_dos[c] as usize..self.inicio_a_dos[c + 1] as usize]
+            {
+                r.agregar(q);
+            }
+            r
+        })
     }
     /// Igual que `terreno::vecinos_caminables`.
     pub(crate) fn caminables(&self, p: Posicion) -> Option<Vecinos> {
