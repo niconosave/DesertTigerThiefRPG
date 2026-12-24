@@ -85,11 +85,20 @@ Cada etapa y sub-etapa se commitea al cerrarla, con este plan actualizado.
 Antes de la etapa 1 se corren las tres suites para anotar los fallos
 conocidos de partida.
 
+Fallos de partida (2026-12-24, `--release`): núcleo 3 (`recorrer_todos_los_
+medios_sin_desfase`, `ciclo2_comandos_locales_…`, `diagonales_sin_cortar_
+esquinas_…`), app 1 (`acampar_consulta_estado_actual_…`), terminal 39 (las de
+campamento, interfaz y música de siempre).
+
 1. [ ] **Modelo, contenido y asignación.** Nadie usa el equipo todavía, y el
    juego no cambia (contrato 18, §3).
-   1. [ ] `equipo.rs`: piezas, `Equipo`, `ClasePersonaje`,
+   1. [x] `equipo.rs`: piezas, `Equipo`, `ClasePersonaje`,
       `ClasesPersonaje`, `IdClasePersonaje`, `Lado`, `Encaro`, tablas y
       umbrales. `Ficha` suma `equipo` y `clase_personaje`.
+      Hecho: las fichas salen con equipo vacío y sin clase hasta la 1.3. El
+      módulo lleva `allow(dead_code)` hasta la etapa 2. Dos pruebas: la tabla
+      de armaduras del diseño, y escudo, incapacitado, desprevenido y
+      desarmado.
    2. [ ] Contenido: `equipamiento.ron` y `clases.ron` con las seis clases y
       sus descripciones, y `caballero` en el príncipe y su sirviente. Carga
       en `contenido.rs` con las seguridades del §3.4. El catálogo de

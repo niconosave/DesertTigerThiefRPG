@@ -61,6 +61,8 @@ pub(super) fn fichas(
                 presente: presente
                     || matches!(clase, ClaseGenerico::GuardiaCiudad | ClaseGenerico::Soldado),
                 dormido: false,
+                equipo: Equipo::default(),
+                clase_personaje: None,
             },
         });
     }
@@ -104,6 +106,8 @@ fn ficha_de_actor(
         transportado_por: None,
         presente: false,
         dormido: false,
+        equipo: Equipo::default(),
+        clase_personaje: None,
     })
 }
 

@@ -11,6 +11,11 @@ mod memoria_vigilancia;
 use lectura::LecturaRivales;
 pub use lectura::{Lectura, Observado};
 mod elementos;
+mod equipo;
+pub use equipo::{
+    Arma, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes, ClasesPersonaje, Equipo, Escudo,
+    IdClasePersonaje,
+};
 mod error;
 mod espacio;
 pub use error::ErrorEncuentro;
@@ -551,6 +556,10 @@ pub struct Ficha {
     /// Duerme en una cama: no ve hasta que lo despiertan (contrato 15,
     /// 4.17).
     pub dormido: bool,
+    /// Lo que lleva en este encuentro (contrato 18, §3).
+    pub equipo: Equipo,
+    /// Su clase de personaje; sin clase, quien no pelea.
+    pub clase_personaje: Option<IdClasePersonaje>,
 }
 impl Ficha {
     /// El actor del mundo, si no es un genérico.
