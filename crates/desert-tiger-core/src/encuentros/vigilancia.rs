@@ -2088,8 +2088,9 @@ pub(super) mod pruebas {
         e.sucesos.push(Suceso::Golpe {
             atacante: e.fichas[0].id,
             blanco,
-            acierto: true,
             reaccion: false,
+            forma: FormaDeGolpe::principal(&Equipo::default()),
+            resultado: ResultadoGolpe::Acierto,
         });
         e.hubo_acto |= !e.actos().is_empty();
         e.vigilar(&mut Semilla(0)).unwrap();
@@ -2341,8 +2342,9 @@ pub(super) mod pruebas {
         e.sucesos.push(Suceso::Golpe {
             atacante: e.fichas[0].id,
             blanco: g,
-            acierto: false,
             reaccion: false,
+            forma: FormaDeGolpe::principal(&Equipo::default()),
+            resultado: ResultadoGolpe::Fallo,
         });
         e.vigilar(&mut Semilla(0)).unwrap();
         assert!(e.alarma);

@@ -352,17 +352,32 @@ pub(super) fn pulso(
                 companeros,
                 reaccion,
                 desprevenido,
+                forma,
+                proteccion,
+                salvaciones,
                 resultado,
             } => {
                 let _ = writeln!(
                     s,
-                    "Golpe {} → {}{}{}: d20 {dado}, margen {margen:+}{} · {resultado}",
+                    "Golpe {} → {}{}{} con {}{}: d20 {dado}, margen {margen:+}{}{}{} · {resultado}",
                     e(*atacante),
                     e(*blanco),
                     if *reaccion { " (reacción)" } else { "" },
                     if *desprevenido { " (desprevenido)" } else { "" },
+                    forma.arma.map_or("las manos", |a| a.clave()),
+                    if forma.al_escudo { ", al escudo" } else { "" },
                     if *companeros > 0 {
                         format!(", con compañeros al lado +{companeros}")
+                    } else {
+                        String::new()
+                    },
+                    if *proteccion > 0 {
+                        format!(", armadura +{proteccion}")
+                    } else {
+                        String::new()
+                    },
+                    if *salvaciones > 0 {
+                        format!(", {salvaciones} salvación(es)")
                     } else {
                         String::new()
                     }

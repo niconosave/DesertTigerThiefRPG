@@ -2745,7 +2745,10 @@ pub(in crate::encuentros) mod pruebas {
         assert_eq!(e.fichas[indice(&e, 3)].golpes, 0);
         assert!(hay(&e, |s| matches!(
             s,
-            Suceso::Golpe { acierto: false, .. }
+            Suceso::Golpe {
+                resultado: ResultadoGolpe::Fallo,
+                ..
+            }
         )));
     }
     #[test]

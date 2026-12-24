@@ -75,25 +75,28 @@ impl Encuentro {
     }
 
     /// Las tiradas de salvación de una herida, en orden, hasta que una
-    /// llegue (contrato 18, §4.2). Sin piezas no se gasta azar.
+    /// llegue (contrato 18, §4.2). Sin piezas no se gasta azar. Devuelve si
+    /// se salvó y cuántas tiradas hizo.
     fn salvar(
         &mut self,
         encaro: &Encaro,
         blanco: IdFicha,
         por: IdFicha,
         azar: &mut dyn FuenteAzar,
-    ) -> Result<bool, ErrorEncuentro> {
+    ) -> Result<(bool, u8), ErrorEncuentro> {
+        let mut tiradas = 0;
         for (pieza, numero) in equipo::salvaciones(encaro) {
+            tiradas += 1;
             if (sortear(azar, 20)? + 1) as i16 >= numero {
                 self.sucesos.push(Suceso::Salvado {
                     ficha: blanco,
                     por,
                     pieza,
                 });
-                return Ok(true);
+                return Ok((true, tiradas));
             }
         }
-        Ok(false)
+        Ok((false, tiradas))
     }
 
     /// Resuelve los golpes del pulso desde la instantánea `antes`. Devuelve las
@@ -106,6 +109,7 @@ impl Encuentro {
         azar: &mut dyn FuenteAzar,
     ) -> Result<GolpesResueltos, ErrorEncuentro> {
         let mut danos = vec![0u8; antes.len()];
+        let mut danos_escudo = vec![0u8; antes.len()];
         let mut detenidos = BTreeSet::new();
         // (blanco, atacante, ya herido por este golpe, encaro, arma)
         let mut ceses: Vec<(usize, usize, bool, Encaro, Option<Arma>)> = vec![];
@@ -113,6 +117,57 @@ impl Encuentro {
             let dado = (sortear(azar, 20)? + 1) as i16;
             let encaro = self.encaro(antes, i, j);
             let (desprevenido, companeros) = (encaro.desprevenido, encaro.companeros);
+            // Al escudo (§4.3): el d20 solo contra la tabla, sin empujón ni
+            // desborde. Si ya no está en juego, el golpe va a la persona.
+            if let (true, Some(arma)) = (forma.al_escudo, forma.arma)
+                && equipo::escudo_en_juego(&encaro)
+                && antes[j].equipo.heridas_escudo + danos_escudo[j] < 2
+            {
+                let dana = equipo::dana_escudo(arma, dado) && !self.invulnerable(&antes[j]);
+                let resultado = if !dana {
+                    ResultadoGolpe::Fallo
+                } else {
+                    danos_escudo[j] += equipo::dano_escudo(arma).1;
+                    if antes[j].equipo.heridas_escudo + danos_escudo[j] >= 2 {
+                        ResultadoGolpe::EscudoRoto
+                    } else {
+                        ResultadoGolpe::EscudoDanado
+                    }
+                };
+                self.sucesos.push(Suceso::Golpe {
+                    atacante: antes[i].id,
+                    blanco: antes[j].id,
+                    reaccion,
+                    forma,
+                    resultado,
+                });
+                self.traza.push(Traza::Golpe {
+                    atacante: antes[i].id,
+                    blanco: antes[j].id,
+                    dado,
+                    margen: dado - equipo::dano_escudo(arma).0,
+                    companeros,
+                    reaccion,
+                    desprevenido,
+                    forma,
+                    proteccion: 0,
+                    salvaciones: 0,
+                    resultado: match resultado {
+                        ResultadoGolpe::Fallo => "falla al escudo",
+                        ResultadoGolpe::EscudoRoto => "rompe el escudo",
+                        _ => "daña el escudo",
+                    },
+                });
+                // La reacción que daña el escudo frena.
+                if dana && reaccion {
+                    detenidos.insert(j);
+                }
+                continue;
+            }
+            let forma = FormaDeGolpe {
+                al_escudo: false,
+                ..forma
+            };
             let margen = dado - equipo::umbral_acierto(&encaro, true);
             let hiere = equipo::hiere(&encaro, forma.arma, true, dado);
             // Un acierto justo que no llega a los compañeros de al lado del
@@ -123,12 +178,20 @@ impl Encuentro {
             self.sucesos.push(Suceso::Golpe {
                 atacante: antes[i].id,
                 blanco: antes[j].id,
-                acierto,
                 reaccion,
+                forma,
+                resultado: if acierto {
+                    ResultadoGolpe::Acierto
+                } else {
+                    ResultadoGolpe::Fallo
+                },
             });
             let mut herida = acierto && hiere && !self.invulnerable(&antes[j]);
-            if herida && self.salvar(&encaro, antes[j].id, antes[i].id, azar)? {
-                herida = false;
+            let mut salvaciones = 0;
+            if herida {
+                let (salvado, tiradas) = self.salvar(&encaro, antes[j].id, antes[i].id, azar)?;
+                herida = !salvado;
+                salvaciones = tiradas;
             }
             let resultado = match (acierto, reaccion, herida) {
                 (false, ..) => "falla",
@@ -146,6 +209,13 @@ impl Encuentro {
                 companeros,
                 reaccion,
                 desprevenido,
+                forma,
+                proteccion: if desprevenido {
+                    0
+                } else {
+                    equipo::proteccion(forma.arma, antes[j].equipo.armadura)
+                },
+                salvaciones,
                 resultado,
             });
             if !acierto {
@@ -167,6 +237,10 @@ impl Encuentro {
             }
         }
         // Se aplican todos los golpes calculados desde la instantánea: muerte mutua posible.
+        for (i, dano) in danos_escudo.into_iter().enumerate() {
+            let e = &mut self.fichas[i].equipo;
+            e.heridas_escudo = e.heridas_escudo.saturating_add(dano).min(2);
+        }
         for (i, dano) in danos.into_iter().enumerate() {
             self.fichas[i].golpes = self.fichas[i].golpes.saturating_add(dano).min(3);
         }
@@ -205,7 +279,7 @@ impl Encuentro {
                 // arma y su salvación.
                 None if !herido
                     && !self.invulnerable(&antes[j])
-                    && !self.salvar(&encaro, antes[j].id, antes[i].id, azar)? =>
+                    && !self.salvar(&encaro, antes[j].id, antes[i].id, azar)?.0 =>
                 {
                     self.fichas[j].golpes = self.fichas[j]
                         .golpes

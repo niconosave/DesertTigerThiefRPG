@@ -34,6 +34,12 @@ pub enum Traza {
         reaccion: bool,
         /// El blanco no se había enterado: no se defendió.
         desprevenido: bool,
+        /// Con qué pegó y si fue al escudo.
+        forma: FormaDeGolpe,
+        /// Lo que la armadura sumó al número para herir.
+        proteccion: i16,
+        /// Tiradas de salvación hechas.
+        salvaciones: u8,
         resultado: &'static str,
     },
     Temple {

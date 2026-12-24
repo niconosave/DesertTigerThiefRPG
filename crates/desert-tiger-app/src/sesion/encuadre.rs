@@ -6,6 +6,7 @@ use crate::encuentro::{
     PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
 };
 use desert_tiger_core::encuentros::Identidad;
+use desert_tiger_core::encuentros::ResultadoGolpe;
 use desert_tiger_core::encuentros::{
     ComportamientoActivo, DesenlaceComportamiento, Encuentro, EtapaCarga, FaseComportamiento,
     Ficha, IdFicha, MotivoComportamiento, Papel, Posicion, Suceso, TipoComportamiento,
@@ -70,7 +71,7 @@ pub(super) fn efectos(
             Suceso::Golpe {
                 atacante,
                 blanco,
-                acierto: true,
+                resultado: ResultadoGolpe::Acierto,
                 ..
             } if *blanco == f.id => previa(*atacante),
             _ => None,

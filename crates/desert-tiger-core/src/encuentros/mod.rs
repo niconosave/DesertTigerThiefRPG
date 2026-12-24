@@ -644,6 +644,15 @@ pub enum Desenlace {
     Captura { captor: IdActor },
     Derrota,
 }
+/// Qué hizo un golpe (contrato 18, §7). Sin la persona ni el escudo, falla.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ResultadoGolpe {
+    Fallo,
+    /// Le llegó a la persona: la hiera o no.
+    Acierto,
+    EscudoDanado,
+    EscudoRoto,
+}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Suceso {
     InteraccionPuerta {
@@ -672,8 +681,9 @@ pub enum Suceso {
     Golpe {
         atacante: IdFicha,
         blanco: IdFicha,
-        acierto: bool,
         reaccion: bool,
+        forma: FormaDeGolpe,
+        resultado: ResultadoGolpe,
     },
     /// Una pieza le salvó una herida (contrato 18, §4.2).
     Salvado {
@@ -800,7 +810,8 @@ pub enum Suceso {
 impl Suceso {
     pub fn es_progreso(&self) -> bool {
         match self {
-            Self::Golpe { acierto, .. } => *acierto,
+            // Dañar el escudo también es progreso.
+            Self::Golpe { resultado, .. } => *resultado != ResultadoGolpe::Fallo,
             Self::InteraccionPuerta { resultado, .. } => matches!(
                 resultado,
                 ResultadoPuerta::Cambiada | ResultadoPuerta::Concurrente { .. }
@@ -2810,7 +2821,15 @@ mod pruebas {
         assert_eq!(
             e.sucesos
                 .iter()
-                .filter(|s| matches!(s, Suceso::Golpe { acierto: true, .. }))
+                .filter(|s| {
+                    matches!(
+                        s,
+                        Suceso::Golpe {
+                            resultado: ResultadoGolpe::Acierto,
+                            ..
+                        }
+                    )
+                })
                 .count(),
             2
         );

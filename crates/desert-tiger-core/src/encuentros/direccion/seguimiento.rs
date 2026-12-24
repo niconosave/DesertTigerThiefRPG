@@ -303,7 +303,7 @@ impl Encuentro {
             let logrado=b.participantes.iter().all(|id|self.ficha(*id).is_some_and(|f|f.salio))
                 || b.destinos.iter().any(|(id, p)| b.participantes.contains(id) && self.ficha(*id).is_some_and(|f| f.posicion == *p))
                 || b.resultados.iter().any(|s|matches!(s,Suceso::Liberado{..}|Suceso::ObjetoRecogido{..}|Suceso::Recogido{..}))
-                || b.resultados.iter().any(|s|matches!(s,Suceso::Golpe{blanco,acierto:true,..} if self.ficha(*blanco).is_some_and(|f|f.golpes>=2)));
+                || b.resultados.iter().any(|s|matches!(s,Suceso::Golpe{blanco,resultado:ResultadoGolpe::Acierto,..} if self.ficha(*blanco).is_some_and(|f|f.golpes>=2)));
             let mut nuevo = match plan.map(|p| p.estado) {
                 Some(EstadoPlan::Cancelado) | None => EstadoComportamiento::Cancelado,
                 Some(EstadoPlan::Cumplido) => {

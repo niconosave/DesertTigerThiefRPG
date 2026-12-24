@@ -158,10 +158,22 @@ campamento, interfaz y música de siempre).
       como acierto justo: el atacado cede (o se frena, si era reacción). Las
       pruebas que llaman a `resolver_golpes` usan `golpear::con_principal`.
       Las suites dan los fallos de partida.
-   3. [ ] El golpe al escudo: su tabla, sin empujón ni desborde, y la
+   3. [x] El golpe al escudo: su tabla, sin empujón ni desborde, y la
       reacción que lo daña frena.
-   4. [ ] `ResultadoGolpe`, `Suceso::Salvado` y la traza. Cada consumidor de
+   4. [x] `ResultadoGolpe`, `Suceso::Salvado` y la traza. Cada consumidor de
       `Suceso::Golpe` se revisa uno por uno, según el §7.
+      Hecho (2.3 y 2.4 juntas, porque el golpe al escudo necesita el
+      resultado): el golpe al escudo tira el d20 contra la tabla; si el escudo
+      ya no está en juego, va a la persona. Las heridas del escudo se aplican
+      desde la instantánea, como las de la persona. `Traza::Golpe` suma la
+      forma, la protección y las salvaciones, y el registro de combate las
+      escribe. Consumidores: el encuadre de la herida y el que busca al caído
+      miran solo `Acierto`; la marca del tablero, cualquier resultado que no
+      sea `Fallo`; el texto dice «le daña el escudo» o «le rompe el escudo»
+      (los nombres de `equipamiento.ron` llegan en la etapa 6). La
+      vigilancia, la carga, el devolver golpes, los participantes y el
+      detector de golpes a quien no pelea cuentan cualquier golpe, y quedan
+      como estaban.
    5. [ ] `elegir_golpe` y `como_golpear` en la dirección. La forma va en
       `Intento::Atacar` en los seis lugares, y la reacción la pide en
       `fase_golpes`.

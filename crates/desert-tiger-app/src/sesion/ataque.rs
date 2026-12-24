@@ -3,6 +3,7 @@ use crate::encuentro::{
     FichaEncuentro, ObjetivoAtaque, TerrenoEncuentro, VistaEncuentro, VozFicha,
 };
 use desert_tiger_core::azar::{huella, mezclar};
+use desert_tiger_core::encuentros::ResultadoGolpe;
 use desert_tiger_core::encuentros::{
     Asentamiento, Celda, ClaseDistraccion, ClaseGenerico, Desenlace, Encuentro, Identidad, Mision,
     ResultadoFicha, SituacionMision, Suceso, Terreno, TipoEscenario, TipoPlan, misiones_posibles,
@@ -568,9 +569,11 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                 .sucesos
                 .iter()
                 .filter_map(|s| match s {
+                    // La marca del golpe: llegó (a la persona o al escudo)
+                    // o falló (contrato 18, §7).
                     Suceso::Golpe {
-                        blanco, acierto, ..
-                    } if *blanco == f.id => Some(*acierto),
+                        blanco, resultado, ..
+                    } if *blanco == f.id => Some(*resultado != ResultadoGolpe::Fallo),
                     _ => None,
                 })
                 .max(),
@@ -609,8 +612,9 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
             Suceso::Golpe {
                 atacante,
                 blanco,
-                acierto,
+                resultado,
                 reaccion,
+                ..
             } => {
                 let at = m.ficha(*atacante)?;
                 let bl = m.ficha(*blanco)?;
@@ -618,7 +622,12 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                     format!(
                         "{} {} a {}{}.",
                         nombre(at.identidad),
-                        if *acierto { "alcanza" } else { "no alcanza" },
+                        match resultado {
+                            ResultadoGolpe::Acierto => "alcanza",
+                            ResultadoGolpe::Fallo => "no alcanza",
+                            ResultadoGolpe::EscudoDanado => "le daña el escudo",
+                            ResultadoGolpe::EscudoRoto => "le rompe el escudo",
+                        },
                         nombre(bl.identidad),
                         if *reaccion {
                             " al intentar alejarse"

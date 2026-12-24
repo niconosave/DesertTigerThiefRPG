@@ -2072,8 +2072,9 @@ fn la_gente_no_alarma_al_ver_y_si_al_ver_un_golpe_y_la_guardia_acude() {
     e.sucesos.push(Suceso::Golpe {
         atacante: intruso,
         blanco: e.objetivo.unwrap(),
-        acierto: true,
         reaccion: false,
+        forma: FormaDeGolpe::principal(&Equipo::default()),
+        resultado: ResultadoGolpe::Acierto,
     });
     e.vigilar(&mut azar).unwrap();
     assert!(e.enterado(g.id), "ver un golpe alarma");
