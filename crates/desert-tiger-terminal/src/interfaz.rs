@@ -2927,6 +2927,8 @@ mod pruebas_pasos {
             presente: false,
             gente: false,
             letra: 'E',
+            lanza: false,
+            escudo: None,
             dormido: false,
             mira: None,
             voz: Default::default(),

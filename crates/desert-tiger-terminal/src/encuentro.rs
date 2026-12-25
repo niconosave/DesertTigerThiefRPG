@@ -1,9 +1,9 @@
 //! Reproducción local de estados ya resueltos; no contiene reglas de combate.
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
-    Agua, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, FichaEncuentro, FraseVisible,
-    GravedadHerida, IndicacionVisible, ObjetivoAtaque, PosturaFicha, RitmoPulso, Terreno,
-    TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro,
+    Agua, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, Escudo, FichaEncuentro,
+    FraseVisible, GravedadHerida, IndicacionVisible, ObjetivoAtaque, PosturaFicha, RitmoPulso,
+    Terreno, TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro,
 };
 use ratatui::{
     Frame,
@@ -295,6 +295,27 @@ fn flecha((dx, dy): (i8, i8), ascii: bool) -> &'static str {
         (0, -1, true) => "^",
         (0, 1, true) => "v",
         _ => "·",
+    }
+}
+
+/// Lo que se ve al lado de una ficha en pie cuando no hace nada que
+/// mostrar: la punta de la lanza arriba; abajo el escudo sano o, sin escudo,
+/// la vara de la lanza.
+fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'static str> {
+    if f.golpes >= 2 {
+        return None;
+    }
+    if torso {
+        return f.lanza.then_some(if ascii { "|" } else { "ᛏ" });
+    }
+    match (f.escudo, ascii) {
+        (Some(Escudo::Chico), false) => Some("⌾"),
+        (Some(Escudo::Mediano), false) => Some("Ⱇ"),
+        (Some(Escudo::Grande), false) => Some("⌺"),
+        (Some(Escudo::Chico), true) => Some("o"),
+        (Some(Escudo::Mediano), true) => Some("O"),
+        (Some(Escudo::Grande), true) => Some("0"),
+        (None, _) => f.lanza.then_some(if ascii { "|" } else { "│" }),
     }
 }
 
@@ -1194,6 +1215,14 @@ pub(crate) fn dibujar_con(
                         .set_symbol("~")
                         .set_fg(Color::LightCyan);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
+                } else if let Some(pieza) = pieza_al_lado(f, torso, r.ascii) {
+                    // Sin acción que mostrar, lo peligroso que lleva: la
+                    // lanza arriba y abajo, el escudo abajo.
+                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    frame.buffer_mut()[(sx, fila as u16)]
+                        .set_symbol(pieza)
+                        .set_fg(color);
+                    propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 }
             }
             if let Some(o) = &v.objeto
@@ -1956,6 +1985,8 @@ mod pruebas {
                 presente: false,
                 gente: false,
                 letra: 'E',
+                lanza: false,
+                escudo: None,
                 dormido: false,
                 mira: None,
                 voz: Default::default(),

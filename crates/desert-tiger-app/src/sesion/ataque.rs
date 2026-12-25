@@ -3,12 +3,12 @@ use crate::encuentro::{
     FichaEncuentro, ObjetivoAtaque, TerrenoEncuentro, VistaEncuentro, VozFicha,
 };
 use desert_tiger_core::azar::{huella, mezclar};
+use desert_tiger_core::encuentros::{Arma, Pieza, ResultadoGolpe};
 use desert_tiger_core::encuentros::{
     Asentamiento, Celda, ClaseDistraccion, ClaseGenerico, Desenlace, Encuentro, Identidad, Mision,
     ResultadoFicha, SituacionMision, Suceso, Terreno, TipoEscenario, TipoPlan, misiones_posibles,
     responsable,
 };
-use desert_tiger_core::encuentros::{Pieza, ResultadoGolpe};
 use desert_tiger_core::{Caracteristica, ExtremoRelacion, OperacionMundo, TipoRelacion};
 /// Textos de presentación del escenario por terreno y asentamiento: el del
 /// comienzo y el de mientras dura la pelea.
@@ -611,6 +611,8 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                 .clase_personaje
                 .and_then(|id| c.clases().presentacion.get(usize::from(id.0)))
                 .map_or('E', |p| p.letra),
+            lanza: [f.equipo.principal, f.equipo.secundaria].contains(&Some(Arma::Lanza)),
+            escudo: f.equipo.escudo.filter(|_| f.equipo.heridas_escudo < 2),
             // Quien vigila sin cono muestra hacia dónde mira (4.17).
             mira: m
                 .vigia(f.id)

@@ -1,5 +1,7 @@
 use crate::IdActor;
-pub use desert_tiger_core::encuentros::{Agua, Asentamiento, Rumbo, Terreno, TipoEscenario};
+pub use desert_tiger_core::encuentros::{
+    Agua, Asentamiento, Escudo, Rumbo, Terreno, TipoEscenario,
+};
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ObjetivoObjeto {
     pub objeto: crate::IdObjeto,
@@ -59,6 +61,10 @@ pub struct FichaEncuentro {
     /// La letra de su clase de personaje, con la que se ve quien pelea en el
     /// otro bando (contrato 18, §7).
     pub letra: char,
+    /// Lleva lanza: se ve al lado de la ficha.
+    pub lanza: bool,
+    /// El escudo que todavía protege; roto, ya no se ve.
+    pub escudo: Option<Escudo>,
     /// Duerme en una cama (contrato 15, 4.17).
     pub dormido: bool,
     /// Hacia dónde mira quien vigila sin que se dibuje su cono: se ve con

@@ -8,7 +8,7 @@ mod contenido;
 mod encuentro;
 pub use encuentro::{
     Agua, Asentamiento, CasillaPeligroVisible, ClaseEfecto, ClaseIndicacion, ComportamientoVisible,
-    DecisionVisible, EfectoVisible, EncuadreEncuentro, FichaEncuentro, FraseVisible,
+    DecisionVisible, EfectoVisible, EncuadreEncuentro, Escudo, FichaEncuentro, FraseVisible,
     GravedadHerida, ImportanciaEncuadre, IndicacionVisible, ManchaVisible, ObjetivoAtaque,
     ObjetivoObjeto, ObjetoEncuentro, PasoVisible, PosturaFicha, RitmoPulso, RotuloVisible, Rumbo,
     Terreno, TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro, VozFicha,
