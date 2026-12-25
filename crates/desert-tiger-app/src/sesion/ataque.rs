@@ -613,6 +613,10 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                     .clase_personaje
                     .and_then(|id| c.clases().presentacion.get(usize::from(id.0)))
                     .map_or('E', |p| p.letra),
+                corta: [f.equipo.principal, f.equipo.secundaria]
+                    .into_iter()
+                    .flatten()
+                    .find(|a| *a != Arma::Lanza),
                 lanza: [f.equipo.principal, f.equipo.secundaria].contains(&Some(Arma::Lanza)),
                 escudo: f.equipo.escudo.filter(|_| f.equipo.heridas_escudo < 2),
                 guardia,

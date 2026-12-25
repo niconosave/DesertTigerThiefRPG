@@ -1,6 +1,6 @@
 use crate::IdActor;
 pub use desert_tiger_core::encuentros::{
-    Agua, Asentamiento, Escudo, Rumbo, Terreno, TipoEscenario,
+    Agua, Arma, Asentamiento, Escudo, Rumbo, Terreno, TipoEscenario,
 };
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ObjetivoObjeto {
@@ -63,6 +63,9 @@ pub struct FichaEncuentro {
     pub letra: char,
     /// Lleva lanza: se ve al lado de la ficha.
     pub lanza: bool,
+    /// El arma corta que lleva (espada, hacha o maza); se ve lista para
+    /// pelear si no lleva lanza.
+    pub corta: Option<Arma>,
     /// El escudo que todavía protege; roto, ya no se ve.
     pub escudo: Option<Escudo>,
     /// Cómo lleva las armas: tranquilo, en alerta o listo para pelear.

@@ -1,7 +1,7 @@
 //! Reproducción local de estados ya resueltos; no contiene reglas de combate.
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
-    Agua, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, Escudo, FichaEncuentro,
+    Agua, Arma, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, Escudo, FichaEncuentro,
     FraseVisible, GravedadHerida, GuardiaFicha, IndicacionVisible, ObjetivoAtaque, PosturaFicha,
     RitmoPulso, Terreno, TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro,
 };
@@ -315,9 +315,7 @@ fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'stati
         (GuardiaFicha::Tranquilo, false) => escudo.or(f.lanza.then_some(vara)),
         (GuardiaFicha::Alerta, true) => f.lanza.then_some(if ascii { "/" } else { "╱" }),
         (GuardiaFicha::Alerta, false) => escudo,
-        (GuardiaFicha::Pelea, true) if !a_la_izquierda(f) => {
-            escudo.or(f.lanza.then(|| flecha(f.hacia.unwrap_or((1, 0)), ascii)))
-        }
+        (GuardiaFicha::Pelea, true) if !a_la_izquierda(f) => escudo.or(arma_lista(f, ascii)),
         (GuardiaFicha::Pelea, _) => None,
     }
 }
@@ -331,6 +329,23 @@ fn glifo_escudo(e: Escudo, ascii: bool) -> &'static str {
         (Escudo::Mediano, true) => "O",
         (Escudo::Grande, true) => "0",
     }
+}
+
+/// El arma con que pelea, lista: la lanza apunta al rival; sin lanza, el
+/// arma corta.
+fn arma_lista(f: &FichaEncuentro, ascii: bool) -> Option<&'static str> {
+    if f.lanza {
+        return Some(flecha(f.hacia.unwrap_or((1, 0)), ascii));
+    }
+    f.corta.and_then(|a| match (a, ascii) {
+        (Arma::Espada, false) => Some("⸸"),
+        (Arma::Hacha, false) => Some("⅂"),
+        (Arma::Maza, false) => Some("⚲"),
+        (Arma::Espada, true) => Some("+"),
+        (Arma::Hacha, true) => Some("7"),
+        (Arma::Maza, true) => Some("*"),
+        (Arma::Lanza, _) => None,
+    })
 }
 
 /// El rival más cercano está a la izquierda: escudo y lanza van de ese lado.
@@ -1286,23 +1301,24 @@ pub(crate) fn dibujar_con(
                 && x < i32::from(tope)
                 && !matches!(p.get(&(x as u16, fila)), Some((_, Some(_))))
         };
-        let punta = flecha(f.hacia.unwrap_or((1, 0)), r.ascii);
+        let arma = arma_lista(f, r.ascii);
         let mut piezas: Vec<(i32, &str)> = vec![];
         if a_la_izquierda(f) {
             match f.escudo {
                 Some(e) if libre(&propietarios, i32::from(sx) - 1) => {
                     piezas.push((i32::from(sx) - 1, glifo_escudo(e, r.ascii)));
-                    if f.lanza {
-                        piezas.push((i32::from(sx) - 2, punta));
+                    if let Some(a) = arma {
+                        piezas.push((i32::from(sx) - 2, a));
                     }
                 }
                 // Sin lugar a la izquierda, el escudo queda al lado.
                 Some(e) => piezas.push((i32::from(sx) + 1, glifo_escudo(e, r.ascii))),
-                None if f.lanza => piezas.push((i32::from(sx) - 1, punta)),
-                None => {}
+                None => piezas.extend(arma.map(|a| (i32::from(sx) - 1, a))),
             }
-        } else if f.escudo.is_some() && f.lanza {
-            piezas.push((i32::from(sx) + 2, punta));
+        } else if f.escudo.is_some()
+            && let Some(a) = arma
+        {
+            piezas.push((i32::from(sx) + 2, a));
         }
         for (x, glifo) in piezas {
             if !libre(&propietarios, x) {
@@ -2058,6 +2074,7 @@ mod pruebas {
                 gente: false,
                 letra: 'E',
                 lanza: false,
+                corta: None,
                 escudo: None,
                 guardia: Default::default(),
                 hacia: None,

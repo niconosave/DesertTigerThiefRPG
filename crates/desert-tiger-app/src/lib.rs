@@ -7,7 +7,7 @@ pub use adornos::{CLAVES_PUERTAS, CatalogoAdornos, DibujoAdorno, GlifoAdorno};
 mod contenido;
 mod encuentro;
 pub use encuentro::{
-    Agua, Asentamiento, CasillaPeligroVisible, ClaseEfecto, ClaseIndicacion, ComportamientoVisible,
+    Agua, Arma, Asentamiento, CasillaPeligroVisible, ClaseEfecto, ClaseIndicacion, ComportamientoVisible,
     DecisionVisible, EfectoVisible, EncuadreEncuentro, Escudo, FichaEncuentro, GuardiaFicha, FraseVisible,
     GravedadHerida, ImportanciaEncuadre, IndicacionVisible, ManchaVisible, ObjetivoAtaque,
     ObjetivoObjeto, ObjetoEncuentro, PasoVisible, PosturaFicha, RitmoPulso, RotuloVisible, Rumbo,
