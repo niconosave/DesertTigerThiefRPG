@@ -2,8 +2,8 @@
 //! momento, el más importante, y se redacta con los nombres de los Actores.
 use crate::encuentro::{
     ClaseEfecto, ClaseIndicacion, ComportamientoVisible, EfectoVisible, EncuadreEncuentro,
-    FraseVisible, GravedadHerida, ImportanciaEncuadre, IndicacionVisible, ManchaVisible,
-    PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
+    FraseVisible, GravedadHerida, GuardiaFicha, ImportanciaEncuadre, IndicacionVisible,
+    ManchaVisible, PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
 };
 use desert_tiger_core::encuentros::Identidad;
 use desert_tiger_core::encuentros::{
@@ -665,6 +665,47 @@ pub(super) fn postura(m: &Encuentro, f: &Ficha) -> PosturaFicha {
     } else {
         PosturaFicha::Firme
     }
+}
+
+/// Cómo lleva las armas y hacia qué rival. Listo para pelear: su bando
+/// carga, persigue, asalta, pelea o escolta, o tiene un rival a dos casillas
+/// o menos. En alerta: su bando ya está en combate (por ejemplo, formando).
+/// Tranquilo: sin combate, huyendo o caído.
+pub(super) fn guardia(m: &Encuentro, f: &Ficha) -> (GuardiaFicha, Option<(i8, i8)>) {
+    let cerca = m
+        .fichas
+        .iter()
+        .filter(|r| r.aliado != f.aliado && r.golpes < 2 && !r.salio && m.ficha_observable(r))
+        .map(|r| {
+            let (dx, dy) = (
+                i32::from(r.posicion.x) - i32::from(f.posicion.x),
+                i32::from(r.posicion.y) - i32::from(f.posicion.y),
+            );
+            (
+                dx.abs().max(dy.abs()),
+                (dx.signum() as i8, dy.signum() as i8),
+            )
+        })
+        .min_by_key(|(d, _)| *d);
+    if f.golpes >= 2 || m.huyendo(f.id) {
+        return (GuardiaFicha::Tranquilo, None);
+    }
+    let combate = m
+        .combate_vigente(f.aliado)
+        .filter(|b| b.participantes.contains(&f.id));
+    let guardia = match combate.map(|b| b.tipo) {
+        _ if cerca.is_some_and(|(d, _)| d <= 2) => GuardiaFicha::Pelea,
+        Some(
+            TipoComportamiento::Cargar
+            | TipoComportamiento::Perseguir
+            | TipoComportamiento::PorElJefe
+            | TipoComportamiento::Pelear
+            | TipoComportamiento::Escoltar,
+        ) => GuardiaFicha::Pelea,
+        Some(_) => GuardiaFicha::Alerta,
+        None => GuardiaFicha::Tranquilo,
+    };
+    (guardia, cerca.map(|(_, h)| h))
 }
 
 struct Redactor<'a> {

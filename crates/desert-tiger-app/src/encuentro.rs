@@ -65,6 +65,10 @@ pub struct FichaEncuentro {
     pub lanza: bool,
     /// El escudo que todavía protege; roto, ya no se ve.
     pub escudo: Option<Escudo>,
+    /// Cómo lleva las armas: tranquilo, en alerta o listo para pelear.
+    pub guardia: GuardiaFicha,
+    /// Hacia dónde está el rival más cercano que se ve, en pasos de -1 a 1.
+    pub hacia: Option<(i8, i8)>,
     /// Duerme en una cama (contrato 15, 4.17).
     pub dormido: bool,
     /// Hacia dónde mira quien vigila sin que se dibuje su cono: se ve con
@@ -287,6 +291,15 @@ impl EncuadreEncuentro {
             .collect::<Vec<_>>()
             .join(" ")
     }
+}
+/// Cómo lleva las armas quien pelea: la lanza parada si está tranquilo, en
+/// diagonal en alerta; listo para pelear, sube el escudo y apunta la lanza.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum GuardiaFicha {
+    #[default]
+    Tranquilo,
+    Alerta,
+    Pelea,
 }
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum PosturaFicha {

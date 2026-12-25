@@ -2,8 +2,8 @@
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
     Agua, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, Escudo, FichaEncuentro,
-    FraseVisible, GravedadHerida, IndicacionVisible, ObjetivoAtaque, PosturaFicha, RitmoPulso,
-    Terreno, TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro,
+    FraseVisible, GravedadHerida, GuardiaFicha, IndicacionVisible, ObjetivoAtaque, PosturaFicha,
+    RitmoPulso, Terreno, TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro,
 };
 use ratatui::{
     Frame,
@@ -299,24 +299,43 @@ fn flecha((dx, dy): (i8, i8), ascii: bool) -> &'static str {
 }
 
 /// Lo que se ve al lado de una ficha en pie cuando no hace nada que
-/// mostrar: la punta de la lanza arriba; abajo el escudo sano o, sin escudo,
-/// la vara de la lanza.
+/// mostrar. Tranquilo: la lanza parada (punta arriba, vara abajo) y el escudo
+/// abajo. En alerta: la lanza en diagonal y el escudo abajo. Listo para
+/// pelear, con el rival a la derecha: el escudo sube al lado de la letra (o,
+/// sin escudo, la lanza apunta ahí); lo que va más allá y todo lo del lado
+/// izquierdo se dibuja después, en `armas_hacia_el_rival`.
 fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'static str> {
     if f.golpes >= 2 {
         return None;
     }
-    if torso {
-        return f.lanza.then_some(if ascii { "|" } else { "ᛏ" });
+    let escudo = f.escudo.map(|e| glifo_escudo(e, ascii));
+    let vara = if ascii { "|" } else { "│" };
+    match (f.guardia, torso) {
+        (GuardiaFicha::Tranquilo, true) => f.lanza.then_some(if ascii { "|" } else { "ᛏ" }),
+        (GuardiaFicha::Tranquilo, false) => escudo.or(f.lanza.then_some(vara)),
+        (GuardiaFicha::Alerta, true) => f.lanza.then_some(if ascii { "/" } else { "╱" }),
+        (GuardiaFicha::Alerta, false) => escudo,
+        (GuardiaFicha::Pelea, true) if !a_la_izquierda(f) => {
+            escudo.or(f.lanza.then(|| flecha(f.hacia.unwrap_or((1, 0)), ascii)))
+        }
+        (GuardiaFicha::Pelea, _) => None,
     }
-    match (f.escudo, ascii) {
-        (Some(Escudo::Chico), false) => Some("⌾"),
-        (Some(Escudo::Mediano), false) => Some("Ⱇ"),
-        (Some(Escudo::Grande), false) => Some("⌺"),
-        (Some(Escudo::Chico), true) => Some("o"),
-        (Some(Escudo::Mediano), true) => Some("O"),
-        (Some(Escudo::Grande), true) => Some("0"),
-        (None, _) => f.lanza.then_some(if ascii { "|" } else { "│" }),
+}
+
+fn glifo_escudo(e: Escudo, ascii: bool) -> &'static str {
+    match (e, ascii) {
+        (Escudo::Chico, false) => "⌾",
+        (Escudo::Mediano, false) => "Ⱇ",
+        (Escudo::Grande, false) => "⌺",
+        (Escudo::Chico, true) => "o",
+        (Escudo::Mediano, true) => "O",
+        (Escudo::Grande, true) => "0",
     }
+}
+
+/// El rival más cercano está a la izquierda: escudo y lanza van de ese lado.
+fn a_la_izquierda(f: &FichaEncuentro) -> bool {
+    f.hacia.is_some_and(|(dx, _)| dx < 0)
 }
 
 /// Intervalo de referencia del encuentro: a esa velocidad rigen las pausas base.
@@ -1242,6 +1261,59 @@ pub(crate) fn dibujar_con(
             }
         }
     }
+    // Listos para pelear: el escudo y la lanza hacia el rival, en las
+    // casillas de al lado si están libres; si no, la lanza no se ve.
+    let tope = izquierda + ancho * 2;
+    for f in v
+        .fichas
+        .iter()
+        .filter(|f| f.guardia == GuardiaFicha::Pelea && f.golpes < 2)
+    {
+        if f.x < ox || f.x >= ox + ancho || f.z + 1 > corte {
+            continue;
+        }
+        let fila = 2 + i32::from(f.y) - oy - i32::from(f.z + 1);
+        if fila < 2 || fila >= i32::from(2 + alto) {
+            continue;
+        }
+        let (sx, fila) = (izquierda + (f.x - ox) * 2, fila as u16);
+        if propietarios.get(&(sx, fila)) != Some(&(false, Some(f.id))) {
+            continue;
+        }
+        let color = frame.buffer_mut()[(sx, fila)].fg;
+        let libre = |p: &std::collections::BTreeMap<(u16, u16), (bool, Option<usize>)>, x: i32| {
+            x >= i32::from(izquierda)
+                && x < i32::from(tope)
+                && !matches!(p.get(&(x as u16, fila)), Some((_, Some(_))))
+        };
+        let punta = flecha(f.hacia.unwrap_or((1, 0)), r.ascii);
+        let mut piezas: Vec<(i32, &str)> = vec![];
+        if a_la_izquierda(f) {
+            match f.escudo {
+                Some(e) if libre(&propietarios, i32::from(sx) - 1) => {
+                    piezas.push((i32::from(sx) - 1, glifo_escudo(e, r.ascii)));
+                    if f.lanza {
+                        piezas.push((i32::from(sx) - 2, punta));
+                    }
+                }
+                // Sin lugar a la izquierda, el escudo queda al lado.
+                Some(e) => piezas.push((i32::from(sx) + 1, glifo_escudo(e, r.ascii))),
+                None if f.lanza => piezas.push((i32::from(sx) - 1, punta)),
+                None => {}
+            }
+        } else if f.escudo.is_some() && f.lanza {
+            piezas.push((i32::from(sx) + 2, punta));
+        }
+        for (x, glifo) in piezas {
+            if !libre(&propietarios, x) {
+                break;
+            }
+            frame.buffer_mut()[(x as u16, fila)]
+                .set_symbol(glifo)
+                .set_fg(color);
+            propietarios.insert((x as u16, fila), (false, Some(f.id)));
+        }
+    }
     for f in &v.fichas {
         if f.salio || f.transportado || f.z > corte || f.x < ox || f.x >= ox + ancho {
             continue;
@@ -1987,6 +2059,8 @@ mod pruebas {
                 letra: 'E',
                 lanza: false,
                 escudo: None,
+                guardia: Default::default(),
+                hacia: None,
                 dormido: false,
                 mira: None,
                 voz: Default::default(),

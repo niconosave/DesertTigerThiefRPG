@@ -2929,6 +2929,8 @@ mod pruebas_pasos {
             letra: 'E',
             lanza: false,
             escudo: None,
+            guardia: Default::default(),
+            hacia: None,
             dormido: false,
             mira: None,
             voz: Default::default(),

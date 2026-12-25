@@ -571,54 +571,59 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
         .fichas
         .iter()
         .filter(|f| m.ficha_observable(f))
-        .map(|f| FichaEncuentro {
-            cautivo: f.cautivo,
-            rescatado: m.rescate && Some(f.id) == m.objetivo,
-            id: usize::from(f.id.0),
-            impacto: m
-                .sucesos
-                .iter()
-                .filter_map(|s| match s {
-                    // La marca del golpe: llegó (a la persona o al escudo)
-                    // o falló (contrato 18, §7).
-                    Suceso::Golpe {
-                        blanco, resultado, ..
-                    } if *blanco == f.id => Some(*resultado != ResultadoGolpe::Fallo),
-                    _ => None,
-                })
-                .max(),
-            nombre: nombre(f.identidad),
-            x: f.posicion.x,
-            y: f.posicion.y,
-            z: f.posicion.z,
-            aliado: f.aliado,
-            golpes: f.golpes,
-            salio: f.salio,
-            transportado: f.transportado_por.is_some(),
-            postura: super::encuadre::postura(m, f),
-            distraido: !m.enterado(f.id) && m.vigia(f.id).is_some_and(|v| v.distraido()),
-            // La guardia de la ciudad desprevenida se ve como quien pelea.
-            presente: f.presente && !f.de_la_ciudad(),
-            gente: matches!(
-                f.identidad,
-                Identidad::Generico {
-                    clase: ClaseGenerico::Gente { .. },
-                    ..
-                }
-            ),
-            dormido: f.dormido,
-            letra: f
-                .clase_personaje
-                .and_then(|id| c.clases().presentacion.get(usize::from(id.0)))
-                .map_or('E', |p| p.letra),
-            lanza: [f.equipo.principal, f.equipo.secundaria].contains(&Some(Arma::Lanza)),
-            escudo: f.equipo.escudo.filter(|_| f.equipo.heridas_escudo < 2),
-            // Quien vigila sin cono muestra hacia dónde mira (4.17).
-            mira: m
-                .vigia(f.id)
-                .filter(|_| !f.aliado && !f.cono_visible() && !f.dormido && !m.enterado(f.id))
-                .map(|v| v.mirada),
-            voz: voz(mundo, f.identidad),
+        .map(|f| {
+            let (guardia, hacia) = super::encuadre::guardia(m, f);
+            FichaEncuentro {
+                cautivo: f.cautivo,
+                rescatado: m.rescate && Some(f.id) == m.objetivo,
+                id: usize::from(f.id.0),
+                impacto: m
+                    .sucesos
+                    .iter()
+                    .filter_map(|s| match s {
+                        // La marca del golpe: llegó (a la persona o al escudo)
+                        // o falló (contrato 18, §7).
+                        Suceso::Golpe {
+                            blanco, resultado, ..
+                        } if *blanco == f.id => Some(*resultado != ResultadoGolpe::Fallo),
+                        _ => None,
+                    })
+                    .max(),
+                nombre: nombre(f.identidad),
+                x: f.posicion.x,
+                y: f.posicion.y,
+                z: f.posicion.z,
+                aliado: f.aliado,
+                golpes: f.golpes,
+                salio: f.salio,
+                transportado: f.transportado_por.is_some(),
+                postura: super::encuadre::postura(m, f),
+                distraido: !m.enterado(f.id) && m.vigia(f.id).is_some_and(|v| v.distraido()),
+                // La guardia de la ciudad desprevenida se ve como quien pelea.
+                presente: f.presente && !f.de_la_ciudad(),
+                gente: matches!(
+                    f.identidad,
+                    Identidad::Generico {
+                        clase: ClaseGenerico::Gente { .. },
+                        ..
+                    }
+                ),
+                dormido: f.dormido,
+                letra: f
+                    .clase_personaje
+                    .and_then(|id| c.clases().presentacion.get(usize::from(id.0)))
+                    .map_or('E', |p| p.letra),
+                lanza: [f.equipo.principal, f.equipo.secundaria].contains(&Some(Arma::Lanza)),
+                escudo: f.equipo.escudo.filter(|_| f.equipo.heridas_escudo < 2),
+                guardia,
+                hacia,
+                // Quien vigila sin cono muestra hacia dónde mira (4.17).
+                mira: m
+                    .vigia(f.id)
+                    .filter(|_| !f.aliado && !f.cono_visible() && !f.dormido && !m.enterado(f.id))
+                    .map(|v| v.mirada),
+                voz: voz(mundo, f.identidad),
+            }
         })
         .collect();
     let detalle = m
