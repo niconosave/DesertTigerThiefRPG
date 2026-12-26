@@ -4,7 +4,7 @@
 //! y el estado de las puertas que ve la mente; no de las fichas.
 use super::super::{Posicion, distancia};
 use super::Dimensiones;
-use super::terreno::{self, ClasePaso, Pasos, Terreno, Vecinos};
+use super::terreno::{self, ClasePaso, Terreno, Vecinos};
 
 const CAMINABLE: u8 = 1;
 const CONTACTO: u8 = 2;
@@ -27,7 +27,10 @@ pub(crate) struct GrafoPasos {
     /// y si ponen en contacto. Las trepadas llevan la marca `TREPAR` y no
     /// aparecen en `vecinos`/`contactos`/`caminables`.
     inicio: Vec<u32>,
-    pasos: Vec<(Posicion, ClasePaso, u8)>,
+    pasos: Vec<(Posicion, ClasePaso)>,
+    /// Marcas de cada paso, en paralelo con `pasos` (caminable, contacto,
+    /// trepar, saltar, nadar): `pasos` se presta sin copiar.
+    marcas: Vec<u8>,
     /// Componente de conectividad caminable (sin saltos) de cada casilla:
     /// la raíz de su conjunto en el grafo de pasos no-salto. La puerta de
     /// hueco del salto compara componentes en vez de buscar cada vez.
@@ -134,13 +137,17 @@ impl GrafoPasos {
         // Lista final, en el orden de siempre: caminar, trepar, saltar, nadar.
         let mut inicio = Vec::with_capacity(total + 1);
         let mut pasos = Vec::with_capacity(locales.len());
+        let mut marcas = Vec::with_capacity(locales.len());
         for c in 0..total {
             inicio.push(pasos.len() as u32);
             if !bit(&con_pasos, c) {
                 continue;
             }
             let p = dims.posicion(super::Casilla(c as u32));
-            pasos.extend_from_slice(&locales[ini[c] as usize..medio[c] as usize]);
+            for &(q, clase, m) in &locales[ini[c] as usize..medio[c] as usize] {
+                pasos.push((q, clase));
+                marcas.push(m);
+            }
             // Desde la superficie del agua no se salta: ahorra las 96 pruebas.
             if !terreno::en_superficie(t, p) {
                 for q in terreno::destinos_de_salto(dims, p) {
@@ -152,11 +159,15 @@ impl GrafoPasos {
                         && componentes[j] != componentes[c]
                         && terreno::transicion_salto(t, p, q)
                     {
-                        pasos.push((q, ClasePaso::Saltar(distancia(p, q) as u8), SALTAR));
+                        pasos.push((q, ClasePaso::Saltar(distancia(p, q) as u8)));
+                        marcas.push(SALTAR);
                     }
                 }
             }
-            pasos.extend_from_slice(&locales[medio[c] as usize..ini[c + 1] as usize]);
+            for &(q, clase, m) in &locales[medio[c] as usize..ini[c + 1] as usize] {
+                pasos.push((q, clase));
+                marcas.push(m);
+            }
         }
         inicio.push(pasos.len() as u32);
         Self {
@@ -166,6 +177,7 @@ impl GrafoPasos {
             abriendo,
             inicio,
             pasos,
+            marcas,
             componentes,
         }
     }
@@ -180,19 +192,20 @@ impl GrafoPasos {
             abriendo: vec![0; total.div_ceil(64)],
             inicio: vec![0; total + 1],
             pasos: Vec::new(),
+            marcas: Vec::new(),
             componentes: vec![u32::MAX; total],
         }
     }
 
-    fn pasos_de(&self, p: Posicion) -> Option<&[(Posicion, ClasePaso, u8)]> {
+    fn rango(&self, p: Posicion) -> Option<std::ops::Range<usize>> {
         let c = self.dims.casilla(p)?.indice();
-        bit(&self.con_pasos, c)
-            .then(|| &self.pasos[self.inicio[c] as usize..self.inicio[c + 1] as usize])
+        bit(&self.con_pasos, c).then(|| self.inicio[c] as usize..self.inicio[c + 1] as usize)
     }
 
     fn filtrar(&self, p: Posicion, marca: u8) -> Option<Vecinos> {
+        let rango = self.rango(p)?;
         let mut r = Vecinos::nuevo();
-        for &(q, _, m) in self.pasos_de(p)? {
+        for (&(q, _), &m) in self.pasos[rango.clone()].iter().zip(&self.marcas[rango]) {
             if m & (TREPAR | SALTAR | NADAR) == 0 && m & marca == marca {
                 r.agregar(q);
             }
@@ -212,13 +225,10 @@ impl GrafoPasos {
     pub(crate) fn caminables(&self, p: Posicion) -> Option<Vecinos> {
         self.filtrar(p, CAMINABLE)
     }
-    /// Igual que `terreno::pasos`, con la clase de cada paso (incluye trepadas).
-    pub(crate) fn pasos(&self, p: Posicion) -> Option<Pasos> {
-        let mut r = Pasos::nuevo();
-        for &(q, clase, _) in self.pasos_de(p)? {
-            r.agregar(q, clase);
-        }
-        Some(r)
+    /// Igual que `terreno::pasos`, con la clase de cada paso, prestados sin
+    /// copiar; `None` si la casilla no tiene pasos guardados.
+    pub(crate) fn pasos(&self, p: Posicion) -> Option<&[(Posicion, ClasePaso)]> {
+        self.rango(p).map(|r| &self.pasos[r])
     }
     /// Componente caminable de `p` en este grafo (sin saltos); `None` si el
     /// grafo está vacío (sin construir).

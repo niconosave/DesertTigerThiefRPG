@@ -114,10 +114,11 @@ impl<'a> Perspectiva<'a> {
         terreno::contacto(self, a, b)
     }
     /// Vecinas con los pulsos del paso (`ClasePaso::pulsos`).
-    pub(crate) fn pasos(&self, p: Posicion) -> terreno::Pasos {
-        self.grafo
-            .pasos(p)
-            .unwrap_or_else(|| terreno::pasos(self, p))
+    pub(crate) fn pasos(&self, p: Posicion) -> PasosVista<'_> {
+        match self.grafo.pasos(p) {
+            Some(l) => PasosVista::Prestados(l),
+            None => PasosVista::Propios(terreno::pasos(self, p)),
+        }
     }
     /// Componente caminable de `p` en el grafo de esta perspectiva.
     pub(crate) fn componente(&self, p: Posicion) -> Option<u32> {
@@ -405,4 +406,21 @@ pub(crate) struct Pizarra {
     /// Último pulso en que se comprobó cada entrada (real, grupo).
     #[cfg(feature = "verificar_pizarra")]
     verificada: [Option<u64>; 2],
+}
+
+/// Los pasos de una casilla: prestados del grafo, o calculados con las reglas
+/// si la casilla no está en él (contrato 19, paso 4).
+pub(crate) enum PasosVista<'a> {
+    Prestados(&'a [(Posicion, terreno::ClasePaso)]),
+    Propios(terreno::Pasos),
+}
+
+impl std::ops::Deref for PasosVista<'_> {
+    type Target = [(Posicion, terreno::ClasePaso)];
+    fn deref(&self) -> &Self::Target {
+        match self {
+            PasosVista::Prestados(l) => l,
+            PasosVista::Propios(p) => p,
+        }
+    }
 }
