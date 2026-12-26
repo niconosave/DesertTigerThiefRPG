@@ -48,7 +48,7 @@ impl GrafoPasos {
     /// El armado sobre la tabla (contrato 19, paso 2): primero caminar,
     /// trepar y nadar; después los sectores con los pasos que tienen vuelta;
     /// por último los saltos, solo hacia otro sector (contrato 17 §6.5.4).
-    fn armar(t: &TablaTerreno<'_, impl Terreno>) -> Self {
+    fn armar(t: &impl Terreno) -> Self {
         let dims = t.dimensiones();
         let total = dims.total();
         let mut con_pasos = vec![0u64; total.div_ceil(64)];
@@ -240,23 +240,40 @@ impl GrafoPasos {
     }
 }
 
-/// El terreno copiado a tablas planas una vez por armado (contrato 19, paso
-/// 2): las reglas le preguntan a la tabla y no a la memoria o al encuentro.
-/// Las escaleras se las pide al terreno de origen.
+/// El terreno copiado a tablas planas una vez por armado (contrato 19, pasos
+/// 2 y 3): las reglas le preguntan a la tabla y no a la memoria o al
+/// encuentro, y las marcas de cada casilla se calculan una sola vez. Las
+/// escaleras se las pide al terreno de origen.
 pub(crate) struct TablaTerreno<'t, T: Terreno> {
     origen: &'t T,
     dims: Dimensiones,
-    casillas: Vec<(
-        Option<super::super::Celda>,
-        Option<super::super::IdElementoLocal>,
-        Option<super::super::IdElementoLocal>,
-    )>,
+    casillas: Vec<Casillero>,
+    marcas: Vec<u8>,
+}
+
+type Casillero = (
+    Option<super::super::Celda>,
+    Option<super::super::IdElementoLocal>,
+    Option<super::super::IdElementoLocal>,
+);
+
+const M_SUELO: u8 = 1;
+const M_PARED: u8 = 2;
+const M_SUPERFICIE: u8 = 4;
+const M_APOYADO_TRANSITABLE: u8 = 8;
+const M_LIBRE_PERFIL: u8 = 16;
+
+/// La tabla sin marcas: con ella se calculan las marcas, con las reglas.
+struct TablaCruda<'a, 't, T: Terreno> {
+    origen: &'t T,
+    dims: Dimensiones,
+    casillas: &'a [Casillero],
 }
 
 impl<'t, T: Terreno> TablaTerreno<'t, T> {
     pub(crate) fn de(origen: &'t T) -> Self {
         let dims = origen.dimensiones();
-        let casillas = (0..dims.total())
+        let casillas: Vec<Casillero> = (0..dims.total())
             .map(|c| {
                 let p = dims.posicion(super::Casilla(c as u32));
                 (
@@ -266,11 +283,71 @@ impl<'t, T: Terreno> TablaTerreno<'t, T> {
                 )
             })
             .collect();
+        let cruda = TablaCruda {
+            origen,
+            dims,
+            casillas: &casillas,
+        };
+        let marcas = (0..dims.total())
+            .map(|c| {
+                let p = dims.posicion(super::Casilla(c as u32));
+                let mut m = 0;
+                for (marca, vale) in [
+                    (M_SUELO, terreno::suelo_regla(&cruda, p)),
+                    (M_PARED, terreno::en_pared_regla(&cruda, p)),
+                    (M_SUPERFICIE, terreno::en_superficie_regla(&cruda, p)),
+                    (
+                        M_APOYADO_TRANSITABLE,
+                        terreno::apoyado_transitable_regla(&cruda, p),
+                    ),
+                    (M_LIBRE_PERFIL, terreno::celda_libre_perfil_regla(&cruda, p)),
+                ] {
+                    if vale {
+                        m |= marca;
+                    }
+                }
+                m
+            })
+            .collect();
         Self {
             origen,
             dims,
             casillas,
+            marcas,
         }
+    }
+
+    fn marca(&self, p: Posicion, marca: u8) -> bool {
+        self.dims
+            .casilla(p)
+            .is_some_and(|c| self.marcas[c.indice()] & marca != 0)
+    }
+}
+
+impl<T: Terreno> Terreno for TablaCruda<'_, '_, T> {
+    fn dimensiones(&self) -> Dimensiones {
+        self.dims
+    }
+    fn celda(&self, p: Posicion) -> Option<super::super::Celda> {
+        self.dims
+            .casilla(p)
+            .and_then(|c| self.casillas[c.indice()].0)
+    }
+    fn obstaculo_en(&self, p: Posicion) -> Option<super::super::IdElementoLocal> {
+        self.dims
+            .casilla(p)
+            .and_then(|c| self.casillas[c.indice()].1)
+    }
+    fn puerta_cerrada_en(&self, p: Posicion) -> Option<super::super::IdElementoLocal> {
+        self.dims
+            .casilla(p)
+            .and_then(|c| self.casillas[c.indice()].2)
+    }
+    fn conexiones_en(
+        &self,
+        p: Posicion,
+    ) -> impl Iterator<Item = (&super::super::ConexionLocal, usize)> {
+        self.origen.conexiones_en(p)
     }
 }
 
@@ -298,5 +375,20 @@ impl<T: Terreno> Terreno for TablaTerreno<'_, T> {
         p: Posicion,
     ) -> impl Iterator<Item = (&super::super::ConexionLocal, usize)> {
         self.origen.conexiones_en(p)
+    }
+    fn es_suelo(&self, p: Posicion) -> bool {
+        self.marca(p, M_SUELO)
+    }
+    fn es_pared(&self, p: Posicion) -> bool {
+        self.marca(p, M_PARED)
+    }
+    fn es_superficie(&self, p: Posicion) -> bool {
+        self.marca(p, M_SUPERFICIE)
+    }
+    fn es_apoyado_transitable(&self, p: Posicion) -> bool {
+        self.marca(p, M_APOYADO_TRANSITABLE)
+    }
+    fn es_libre_perfil(&self, p: Posicion) -> bool {
+        self.marca(p, M_LIBRE_PERFIL)
     }
 }

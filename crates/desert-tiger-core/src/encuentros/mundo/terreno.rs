@@ -18,6 +18,39 @@ pub(crate) trait Terreno {
     /// Conexiones cuyo recorrido pasa por `p`, en el orden de
     /// `contexto.conexiones`, con la primera posición de `p` en el recorrido.
     fn conexiones_en(&self, p: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)>;
+
+    // Marcas por casilla (contrato 19, paso 3): por defecto, la regla; la
+    // tabla del grafo contesta con lo que calculó una vez.
+    fn es_suelo(&self, p: Posicion) -> bool
+    where
+        Self: Sized,
+    {
+        suelo_regla(self, p)
+    }
+    fn es_pared(&self, p: Posicion) -> bool
+    where
+        Self: Sized,
+    {
+        en_pared_regla(self, p)
+    }
+    fn es_superficie(&self, p: Posicion) -> bool
+    where
+        Self: Sized,
+    {
+        en_superficie_regla(self, p)
+    }
+    fn es_apoyado_transitable(&self, p: Posicion) -> bool
+    where
+        Self: Sized,
+    {
+        apoyado_transitable_regla(self, p)
+    }
+    fn es_libre_perfil(&self, p: Posicion) -> bool
+    where
+        Self: Sized,
+    {
+        celda_libre_perfil_regla(self, p)
+    }
 }
 
 /// Hasta 16 vecinas (8 en el plano y 8 verticales) sin reservar memoria. Se
@@ -77,6 +110,12 @@ impl std::fmt::Debug for Vecinos {
 }
 
 pub(crate) fn suelo(t: &impl Terreno, p: Posicion) -> bool {
+    t.es_suelo(p)
+}
+
+/// La regla de `suelo`, sin marcas guardadas: la respuesta por defecto de
+/// `Terreno::es_suelo`.
+pub(crate) fn suelo_regla(t: &impl Terreno, p: Posicion) -> bool {
     p.z > 0
         && matches!(
             t.celda(Posicion { z: p.z - 1, ..p }),
@@ -123,6 +162,12 @@ fn pared_que_sostiene(t: &impl Terreno, p: Posicion) -> Option<Posicion> {
 
 /// Pegado a una pared trepable, con el perfil libre para el cuerpo.
 pub(crate) fn en_pared(t: &impl Terreno, p: Posicion) -> bool {
+    t.es_pared(p)
+}
+
+/// La regla de `en_pared`, sin marcas guardadas: la respuesta por defecto de
+/// `Terreno::es_pared`.
+pub(crate) fn en_pared_regla(t: &impl Terreno, p: Posicion) -> bool {
     p.z > 0
         && t.celda(Posicion { z: p.z + 1, ..p }) == Some(Celda::Aire)
         && pared_que_sostiene(t, p).is_some()
@@ -134,6 +179,12 @@ pub(crate) fn en_pared(t: &impl Terreno, p: Posicion) -> bool {
 /// Superficie de agua: la última celda de agua de la columna, con aire encima
 /// y el perfil libre para el cuerpo. No es suelo firme ni agua vadeable.
 pub(crate) fn en_superficie(t: &impl Terreno, p: Posicion) -> bool {
+    t.es_superficie(p)
+}
+
+/// La regla de `en_superficie`, sin marcas guardadas: la respuesta por defecto de
+/// `Terreno::es_superficie`.
+pub(crate) fn en_superficie_regla(t: &impl Terreno, p: Posicion) -> bool {
     p.z > 0
         && matches!(t.celda(p), Some(Celda::Agua(_)))
         && t.celda(Posicion { z: p.z + 1, ..p }) == Some(Celda::Aire)
@@ -149,6 +200,12 @@ pub(crate) fn apoyado(t: &impl Terreno, p: Posicion) -> bool {
 
 /// Como `transitable`, pero sobre posiciones apoyadas (suelo o pared).
 pub(crate) fn apoyado_transitable(t: &impl Terreno, p: Posicion) -> bool {
+    t.es_apoyado_transitable(p)
+}
+
+/// La regla de `apoyado_transitable`, sin marcas guardadas: la respuesta por defecto de
+/// `Terreno::es_apoyado_transitable`.
+pub(crate) fn apoyado_transitable_regla(t: &impl Terreno, p: Posicion) -> bool {
     t.celda(p).is_some()
         && apoyado(t, p)
         && obstaculo_en_perfil(t, p).is_none()
@@ -203,6 +260,12 @@ pub(crate) fn nadadas(t: &impl Terreno, p: Posicion) -> Vecinos {
 }
 
 fn celda_libre_perfil(t: &impl Terreno, p: Posicion) -> bool {
+    t.es_libre_perfil(p)
+}
+
+/// La regla de `celda_libre_perfil`, sin marcas guardadas: la respuesta por defecto de
+/// `Terreno::es_libre_perfil`.
+pub(crate) fn celda_libre_perfil_regla(t: &impl Terreno, p: Posicion) -> bool {
     matches!(t.celda(p), Some(Celda::Aire | Celda::Agua(_)))
         && obstaculo_en_perfil(t, p).is_none()
         && t.puerta_cerrada_en(p).is_none()
