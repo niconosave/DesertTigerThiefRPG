@@ -857,7 +857,8 @@ Con esa separación:
   la pared, sin voz; garras en la gente tigre). El chapoteo de nadar es una brazada por pulso, medida contra
   una grabación de referencia que trajo el usuario: casi sin graves, fuerte
   entre 500 y 2000 Hz, crece cada vez más rápido durante la mayor parte del
-  pulso y cae con una cola corta; por dentro, muchos pedacitos de ruido con
+  pulso, cae rápido y deja una cola larga y despareja, con repuntes, que
+  llega hasta la brazada siguiente (el agua sigue moviéndose); por dentro, muchos pedacitos de ruido con
   tono y volumen propios. Versiones anteriores sonaban a sierra (ruido parejo
   que subía y se cortaba) o a golpe que explota (entrada seca). Se probaron y quitaron las burbujas
   (gotas en un vaso), los graves con ataque seco (golpe en madera hueca) y la

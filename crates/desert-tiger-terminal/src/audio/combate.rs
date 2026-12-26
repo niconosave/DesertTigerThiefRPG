@@ -496,7 +496,7 @@ impl GeneradorCombate {
             }
             SonidoCombate::Nado => {
                 // Una brazada por pulso: el pulso dura lo que una brazada.
-                self.brazada(0, 1.0, 1.0);
+                self.brazada(0, 1.3, 1.0);
             }
             SonidoCombate::Salto(t) => {
                 self.impulso(t);
@@ -787,8 +787,8 @@ impl GeneradorCombate {
 
     /// Una brazada, imitando una grabación de referencia: casi sin graves,
     /// fuerte en los medios (500 a 2000 Hz); crece durante la mayor parte
-    /// del pulso, como una ola chica, y al llegar arriba cae rápido con una
-    /// cola corta. Por dentro es despareja: muchos pedacitos de ruido, cada
+    /// del pulso, como una ola chica, y al llegar arriba cae rápido y deja
+    /// una cola larga y despareja. Por dentro es despareja: muchos pedacitos de ruido, cada
     /// uno con su tono y su volumen, que le dan lo áspero y lo líquido.
     fn brazada(&mut self, espera: u32, fuerza: f32, largo: f32) {
         let subida = 230.0 * largo;
@@ -797,7 +797,7 @@ impl GeneradorCombate {
         while t < subida {
             let crece = t / subida;
             let amplitud =
-                fuerza * 0.9 * (0.05 + 0.95 * crece * crece * crece) * self.azar.rango(0.5, 1.0);
+                fuerza * 0.7 * (0.05 + 0.95 * crece * crece * crece) * self.azar.rango(0.5, 1.0);
             let largo_pedazo = self.azar.rango(25.0, 55.0);
             let tono = self.azar.rango(500.0, 1500.0);
             let d = espera + self.ms(t);
@@ -810,27 +810,39 @@ impl GeneradorCombate {
             );
             t += self.azar.rango(10.0, 22.0);
         }
-        // Arriba: el brazo sale y el agua cae, con una cola corta.
+        // Arriba: el brazo sale y el agua cae.
         let pico = espera + self.ms(subida);
         self.ruido(
             pico,
-            170.0 * largo,
-            fuerza * 0.8,
+            120.0 * largo,
+            fuerza * 0.45,
             Forma::Percusion,
             &[(Clase::Altos, 450.0, 0.7), (Clase::Bajos, 1600.0, 0.7)],
         );
-        for k in 0..3 {
-            let tarda = 30.0 + 40.0 * k as f32 + self.azar.rango(0.0, 15.0);
-            let d = pico + self.ms(tarda);
-            let tono = self.azar.rango(600.0, 1600.0);
-            let amplitud = fuerza * 0.55 / (1.0 + k as f32);
+        // El agua sigue moviéndose: una cola larga que baja despareja, con
+        // repuntes. En la referencia está 8 dB abajo a los 75 ms, unos 20 a
+        // los 150, unos 29 a los 300, y queda un rumor a unos 35 dB hasta la
+        // brazada siguiente.
+        let cola = 650.0 * largo;
+        let mut t = 20.0;
+        while t < cola {
+            let mut db = -33.0 * (1.0 - (-t / (170.0 * largo)).exp()) + self.azar.rango(-6.0, 3.0);
+            if self.azar.rango(0.0, 1.0) < 0.15 {
+                db += 8.0;
+            }
+            // Un repunte nunca supera a la brazada misma.
+            let amplitud = fuerza * 0.6 * 10f32.powf(db.min(-4.0) / 20.0);
+            let largo_pedazo = self.azar.rango(40.0, 90.0);
+            let tono = self.azar.rango(600.0, 2000.0);
+            let d = pico + self.ms(t);
             self.ruido(
                 d,
-                40.0,
+                largo_pedazo,
                 amplitud,
                 Forma::Campana,
-                &[(Clase::Banda, tono, 1.6)],
+                &[(Clase::Banda, tono, 1.6), (Clase::Bajos, 3000.0, 0.7)],
             );
+            t += self.azar.rango(25.0, 45.0);
         }
     }
 
