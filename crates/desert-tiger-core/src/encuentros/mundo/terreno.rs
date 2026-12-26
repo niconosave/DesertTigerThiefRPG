@@ -238,10 +238,7 @@ fn columna_pared_bajo(t: &impl Terreno, b: Posicion) -> Option<(u16, u16)> {
     if let Some(q) = pared_que_sostiene(t, b) {
         return Some((q.x, q.y));
     }
-    if suelo(t, b)
-        && es_pared_celda(t.celda(Posicion { z: b.z - 1, ..b }))
-        && b.z > 0
-    {
+    if suelo(t, b) && es_pared_celda(t.celda(Posicion { z: b.z - 1, ..b })) && b.z > 0 {
         return Some((b.x, b.y));
     }
     None
@@ -261,7 +258,11 @@ pub(crate) fn transicion_trepa(t: &impl Terreno, a: Posicion, b: Posicion) -> bo
     };
     // La misma columna de pared tiene que existir a la altura de origen
     // (o ser el suelo en la base), para no trepar de una pared a otra suelta.
-    if !continuo_bajo_pared(t.celda(Posicion { x: wx, y: wy, z: a.z })) {
+    if !continuo_bajo_pared(t.celda(Posicion {
+        x: wx,
+        y: wy,
+        z: a.z,
+    })) {
         return false;
     }
     esquinas_libres(t, a, b)
@@ -282,7 +283,10 @@ pub(crate) fn trepadas(t: &impl Terreno, p: Posicion) -> Vecinos {
                 r.agregar(arriba);
             }
             if p.z > 0 {
-                let abajo = Posicion { z: p.z - 1, ..arriba };
+                let abajo = Posicion {
+                    z: p.z - 1,
+                    ..arriba
+                };
                 if transicion_trepa(t, abajo, p) {
                     r.agregar(abajo);
                 }
@@ -308,7 +312,8 @@ pub(crate) fn transicion_salto(t: &impl Terreno, a: Posicion, b: Posicion) -> bo
     if dx != 0 && dy != 0 && dx.abs() != dy.abs() {
         return false;
     }
-    if !apoyado_transitable(t, a) || !apoyado_transitable(t, b) {
+    // Se salta hacia el agua, no desde el agua (contrato 17 §6.5.4).
+    if en_superficie(t, a) || !apoyado_transitable(t, a) || !apoyado_transitable(t, b) {
         return false;
     }
     let sx = dx.signum();
@@ -333,27 +338,36 @@ pub(crate) fn transicion_salto(t: &impl Terreno, a: Posicion, b: Posicion) -> bo
 /// Destinos de salto desde `p` (hasta 8 direcciones × 4 distancias × 3
 /// alturas), solo los que pasan la puerta de hueco.
 pub(crate) fn saltos(t: &impl Terreno, p: Posicion) -> Vec<Posicion> {
-    let mut r = Vec::new();
-    for dy in [-1i32, 0, 1] {
-        for dx in [-1i32, 0, 1] {
-            if dx == 0 && dy == 0 {
-                continue;
-            }
-            for d in 2..=5i32 {
-                for dz in -1i32..=1 {
-                    let q = Posicion {
-                        x: (i32::from(p.x) + dx * d) as u16,
-                        y: (i32::from(p.y) + dy * d) as u16,
-                        z: (i32::from(p.z) + dz) as u16,
-                    };
-                    if transicion_salto(t, p, q) {
-                        r.push(q);
-                    }
-                }
-            }
-        }
-    }
-    r
+    destinos_de_salto(t.dimensiones(), p)
+        .filter(|&q| transicion_salto(t, p, q))
+        .collect()
+}
+
+/// Las casillas adonde podría llegar un salto desde `p`, dentro del mapa y
+/// en el orden de `saltos`, sin mirar la regla.
+pub(crate) fn destinos_de_salto(d: Dimensiones, p: Posicion) -> impl Iterator<Item = Posicion> {
+    [-1i32, 0, 1]
+        .into_iter()
+        .flat_map(|dy| [-1i32, 0, 1].into_iter().map(move |dx| (dx, dy)))
+        .filter(|&(dx, dy)| dx != 0 || dy != 0)
+        .flat_map(|(dx, dy)| (2..=5i32).map(move |k| (dx, dy, k)))
+        .flat_map(|(dx, dy, k)| (-1i32..=1).map(move |dz| (dx, dy, k, dz)))
+        .filter_map(move |(dx, dy, k, dz)| {
+            let x = i32::from(p.x) + dx * k;
+            let y = i32::from(p.y) + dy * k;
+            let z = i32::from(p.z) + dz;
+            (x >= 0
+                && y >= 0
+                && z >= 0
+                && x < i32::from(d.ancho)
+                && y < i32::from(d.alto)
+                && z < i32::from(d.altura))
+            .then(|| Posicion {
+                x: x as u16,
+                y: y as u16,
+                z: z as u16,
+            })
+        })
 }
 
 /// Clase de la arista de `a` a `b`: caminar si ya es vecina caminable (incluye
@@ -833,5 +847,22 @@ mod pruebas {
         assert!(nadadas(&t, orilla).contains(&agua));
         assert!(nadadas(&t, agua).contains(&orilla));
         assert!(nadadas(&t, agua).contains(&otra));
+    }
+
+    /// Se salta hacia el agua, no desde el agua (contrato 17 §6.5.4): orilla
+    /// en x = 0, hueco en x = 1, agua en x = 2.
+    #[test]
+    fn se_salta_hacia_el_agua_y_no_desde_el_agua() {
+        let mut t = TerrenoAgua::nuevo();
+        t.celdas = [Celda::Aire; 12];
+        t.celdas[0] = Celda::Suelo;
+        t.celdas[2] = Celda::Agua(Agua::Estancada);
+        t.celdas[5] = Celda::Agua(Agua::Estancada);
+        let orilla = Posicion { x: 0, y: 0, z: 1 };
+        let agua = Posicion { x: 2, y: 0, z: 1 };
+        assert!(suelo(&t, orilla));
+        assert!(en_superficie(&t, agua));
+        assert!(transicion_salto(&t, orilla, agua));
+        assert!(!transicion_salto(&t, agua, orilla));
     }
 }

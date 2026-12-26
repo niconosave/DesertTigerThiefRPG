@@ -41,62 +41,64 @@ fn bit(v: &[u64], i: usize) -> bool {
 impl GrafoPasos {
     pub(crate) fn construir(t: &impl Terreno) -> Self {
         let _perfil = crate::perfil::medir("GrafoPasos::construir");
+        let tabla = TablaTerreno::de(t);
+        Self::armar(&tabla)
+    }
+
+    /// El armado sobre la tabla (contrato 19, paso 2): primero caminar,
+    /// trepar y nadar; después los sectores con los pasos que tienen vuelta;
+    /// por último los saltos, solo hacia otro sector (contrato 17 §6.5.4).
+    fn armar(t: &TablaTerreno<'_, impl Terreno>) -> Self {
         let dims = t.dimensiones();
         let total = dims.total();
         let mut con_pasos = vec![0u64; total.div_ceil(64)];
         let mut transitables = vec![0u64; total.div_ceil(64)];
         let mut abriendo = vec![0u64; total.div_ceil(64)];
-        let mut inicio = Vec::with_capacity(total + 1);
-        let mut pasos = Vec::new();
-        for z in 0..dims.altura {
-            for y in 0..dims.alto {
-                for x in 0..dims.ancho {
-                    let p = Posicion { x, y, z };
-                    let i = inicio.len();
-                    inicio.push(pasos.len() as u32);
-                    if !terreno::apoyado(t, p) {
-                        continue;
-                    }
-                    con_pasos[i / 64] |= 1 << (i % 64);
-                    if terreno::transitable(t, p) {
-                        transitables[i / 64] |= 1 << (i % 64);
-                    }
-                    if terreno::transitable_abriendo(t, p) {
-                        abriendo[i / 64] |= 1 << (i % 64);
-                    }
-                    let desde = pasos.len();
-                    for q in terreno::vecinos(t, p) {
-                        let mut marcas = 0;
-                        if t.puerta_cerrada_en(q).is_none() {
-                            marcas |= CAMINABLE;
-                        }
-                        if terreno::contacto(t, p, q) {
-                            marcas |= CONTACTO;
-                        }
-                        pasos.push((q, terreno::clase_paso(t, q), marcas));
-                    }
-                    for q in terreno::trepadas(t, p) {
-                        if !pasos[desde..].iter().any(|(d, _, _)| *d == q) {
-                            pasos.push((q, ClasePaso::Trepar, TREPAR));
-                        }
-                    }
-                    for q in terreno::saltos(t, p) {
-                        if !pasos[desde..].iter().any(|(d, _, _)| *d == q) {
-                            pasos.push((q, ClasePaso::Saltar(distancia(p, q) as u8), SALTAR));
-                        }
-                    }
-                    for q in terreno::nadadas(t, p) {
-                        if !pasos[desde..].iter().any(|(d, _, _)| *d == q) {
-                            pasos.push((q, ClasePaso::Nadar, NADAR));
-                        }
-                    }
+        // Pasos sin salto de cada casilla: caminar y trepar en
+        // `locales[ini[c]..medio[c]]`, nadar en `locales[medio[c]..ini[c + 1]]`.
+        let mut ini: Vec<u32> = Vec::with_capacity(total + 1);
+        let mut medio: Vec<u32> = Vec::with_capacity(total);
+        let mut locales: Vec<(Posicion, ClasePaso, u8)> = Vec::new();
+        for c in 0..total {
+            let p = dims.posicion(super::Casilla(c as u32));
+            ini.push(locales.len() as u32);
+            if !terreno::apoyado(t, p) {
+                medio.push(locales.len() as u32);
+                continue;
+            }
+            con_pasos[c / 64] |= 1 << (c % 64);
+            if terreno::transitable(t, p) {
+                transitables[c / 64] |= 1 << (c % 64);
+            }
+            if terreno::transitable_abriendo(t, p) {
+                abriendo[c / 64] |= 1 << (c % 64);
+            }
+            let desde = locales.len();
+            for q in terreno::vecinos(t, p) {
+                let mut marcas = 0;
+                if t.puerta_cerrada_en(q).is_none() {
+                    marcas |= CAMINABLE;
+                }
+                if terreno::contacto(t, p, q) {
+                    marcas |= CONTACTO;
+                }
+                locales.push((q, terreno::clase_paso(t, q), marcas));
+            }
+            for q in terreno::trepadas(t, p) {
+                if !locales[desde..].iter().any(|(d, _, _)| *d == q) {
+                    locales.push((q, ClasePaso::Trepar, TREPAR));
+                }
+            }
+            medio.push(locales.len() as u32);
+            for q in terreno::nadadas(t, p) {
+                if !locales[desde..].iter().any(|(d, _, _)| *d == q) {
+                    locales.push((q, ClasePaso::Nadar, NADAR));
                 }
             }
         }
-        inicio.push(pasos.len() as u32);
-        // Componentes del grafo sin saltos (caminar, puertas y trepadas
-        // cuentan como conexión; el salto es justamente lo que cruza entre
-        // componentes).
+        ini.push(locales.len() as u32);
+        // Sectores: casillas entre las que se va y se vuelve sin saltar. Un
+        // paso de un solo sentido no une (decisión 8 del PLAN-2026-101).
         let mut padre: Vec<u32> = (0..total as u32).collect();
         fn raiz(padre: &mut [u32], mut x: u32) -> u32 {
             while padre[x as usize] != x {
@@ -106,22 +108,57 @@ impl GrafoPasos {
             }
             x
         }
-        for (c, ventana) in inicio.windows(2).enumerate() {
-            for &(q, clase, _) in &pasos[ventana[0] as usize..ventana[1] as usize] {
-                if matches!(clase, ClasePaso::Saltar(_)) {
+        for c in 0..total {
+            let pc = dims.posicion(super::Casilla(c as u32));
+            for &(q, _, _) in &locales[ini[c] as usize..ini[c + 1] as usize] {
+                let Some(qc) = dims.casilla(q) else {
+                    continue;
+                };
+                let j = qc.indice();
+                if j < c {
+                    // El par ya se miró desde `j` si tiene vuelta.
                     continue;
                 }
-                if let Some(qc) = dims.casilla(q) {
-                    let (ra, rb) = (raiz(&mut padre, c as u32), raiz(&mut padre, qc.indice() as u32));
+                let vuelta = locales[ini[j] as usize..ini[j + 1] as usize]
+                    .iter()
+                    .any(|(r, _, _)| *r == pc);
+                if vuelta {
+                    let (ra, rb) = (raiz(&mut padre, c as u32), raiz(&mut padre, j as u32));
                     if ra != rb {
                         padre[rb as usize] = ra;
                     }
                 }
             }
         }
-        let componentes: Vec<u32> = (0..total as u32)
-            .map(|i| raiz(&mut padre, i))
-            .collect();
+        let componentes: Vec<u32> = (0..total as u32).map(|i| raiz(&mut padre, i)).collect();
+        // Lista final, en el orden de siempre: caminar, trepar, saltar, nadar.
+        let mut inicio = Vec::with_capacity(total + 1);
+        let mut pasos = Vec::with_capacity(locales.len());
+        for c in 0..total {
+            inicio.push(pasos.len() as u32);
+            if !bit(&con_pasos, c) {
+                continue;
+            }
+            let p = dims.posicion(super::Casilla(c as u32));
+            pasos.extend_from_slice(&locales[ini[c] as usize..medio[c] as usize]);
+            // Desde la superficie del agua no se salta: ahorra las 96 pruebas.
+            if !terreno::en_superficie(t, p) {
+                for q in terreno::destinos_de_salto(dims, p) {
+                    let Some(qc) = dims.casilla(q) else {
+                        continue;
+                    };
+                    let j = qc.indice();
+                    if bit(&con_pasos, j)
+                        && componentes[j] != componentes[c]
+                        && terreno::transicion_salto(t, p, q)
+                    {
+                        pasos.push((q, ClasePaso::Saltar(distancia(p, q) as u8), SALTAR));
+                    }
+                }
+            }
+            pasos.extend_from_slice(&locales[medio[c] as usize..ini[c + 1] as usize]);
+        }
+        inicio.push(pasos.len() as u32);
         Self {
             dims,
             con_pasos,
@@ -200,5 +237,66 @@ impl GrafoPasos {
         self.dims
             .casilla(p)
             .is_some_and(|c| bit(&self.transitables, c.indice()))
+    }
+}
+
+/// El terreno copiado a tablas planas una vez por armado (contrato 19, paso
+/// 2): las reglas le preguntan a la tabla y no a la memoria o al encuentro.
+/// Las escaleras se las pide al terreno de origen.
+pub(crate) struct TablaTerreno<'t, T: Terreno> {
+    origen: &'t T,
+    dims: Dimensiones,
+    casillas: Vec<(
+        Option<super::super::Celda>,
+        Option<super::super::IdElementoLocal>,
+        Option<super::super::IdElementoLocal>,
+    )>,
+}
+
+impl<'t, T: Terreno> TablaTerreno<'t, T> {
+    pub(crate) fn de(origen: &'t T) -> Self {
+        let dims = origen.dimensiones();
+        let casillas = (0..dims.total())
+            .map(|c| {
+                let p = dims.posicion(super::Casilla(c as u32));
+                (
+                    origen.celda(p),
+                    origen.obstaculo_en(p),
+                    origen.puerta_cerrada_en(p),
+                )
+            })
+            .collect();
+        Self {
+            origen,
+            dims,
+            casillas,
+        }
+    }
+}
+
+impl<T: Terreno> Terreno for TablaTerreno<'_, T> {
+    fn dimensiones(&self) -> Dimensiones {
+        self.dims
+    }
+    fn celda(&self, p: Posicion) -> Option<super::super::Celda> {
+        self.dims
+            .casilla(p)
+            .and_then(|c| self.casillas[c.indice()].0)
+    }
+    fn obstaculo_en(&self, p: Posicion) -> Option<super::super::IdElementoLocal> {
+        self.dims
+            .casilla(p)
+            .and_then(|c| self.casillas[c.indice()].1)
+    }
+    fn puerta_cerrada_en(&self, p: Posicion) -> Option<super::super::IdElementoLocal> {
+        self.dims
+            .casilla(p)
+            .and_then(|c| self.casillas[c.indice()].2)
+    }
+    fn conexiones_en(
+        &self,
+        p: Posicion,
+    ) -> impl Iterator<Item = (&super::super::ConexionLocal, usize)> {
+        self.origen.conexiones_en(p)
     }
 }
