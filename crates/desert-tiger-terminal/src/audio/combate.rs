@@ -524,9 +524,8 @@ impl GeneradorCombate {
                 self.golpe(caida, 140.0, 85.0, 45.0, 0.3);
             }
             SonidoCombate::Trepa(t) => {
-                let l = Laringe::de(t);
-                // Dos manos que se agarran a la piedra, una tras otra: un roce
-                // áspero y un golpecito seco. La gente tigre clava las garras:
+                // Sin voz, solo las manos: dos que se agarran a la piedra, una
+                // tras otra, con un roce áspero y un golpecito seco. La gente tigre clava las garras:
                 // el roce es más agudo y rasga.
                 let (roce, q) = match t {
                     Timbre::Tigre => (4200.0, 1.4),
@@ -547,11 +546,6 @@ impl GeneradorCombate {
                     );
                     self.golpe(d + self.ms(100.0), 30.0, 380.0, 220.0, 0.18);
                 }
-                // El aire que suelta quien sube: suave, sin quedarse sin
-                // aliento.
-                let tono = self.azar.rango(130.0, 150.0);
-                let d = self.ms(150.0);
-                self.garganta(d, 200.0, tono, tono * 0.9, 0.35, VOCAL_NEUTRA, 0.16, l);
             }
             SonidoCombate::Oye(t) => {
                 let l = Laringe::de(t);
@@ -795,22 +789,30 @@ impl GeneradorCombate {
         );
     }
 
-    /// Una brazada: el ruido de las olas (uno grave y otro más claro, como
-    /// en el ambiente del mar) con un ataque brusco y una caída corta.
+    /// Una brazada: el ruido de las olas, la estática ancha y clara del
+    /// ambiente del mar, que sube rápido y se apaga en un respiro. Casi sin
+    /// graves: con graves y un ataque seco sonaba a golpe sobre madera hueca.
     fn brazada(&mut self, espera: u32, fuerza: f32, largo: f32) {
         self.ruido(
             espera,
-            320.0 * largo,
-            0.8 * fuerza,
-            Forma::Percusion,
-            &[(Clase::Altos, 70.0, 0.7), (Clase::Bajos, 650.0, 0.7)],
+            300.0 * largo,
+            0.36 * fuerza,
+            Forma::Campana,
+            &[(Clase::Altos, 400.0, 0.7), (Clase::Bajos, 2400.0, 0.7)],
         );
         self.ruido(
             espera,
             260.0 * largo,
-            0.48 * fuerza,
-            Forma::Percusion,
-            &[(Clase::Altos, 400.0, 0.7), (Clase::Bajos, 2400.0, 0.7)],
+            0.23 * fuerza,
+            Forma::Campana,
+            &[(Clase::Altos, 1500.0, 0.7), (Clase::Bajos, 5000.0, 0.7)],
+        );
+        self.ruido(
+            espera,
+            300.0 * largo,
+            0.1 * fuerza,
+            Forma::Campana,
+            &[(Clase::Altos, 120.0, 0.7), (Clase::Bajos, 500.0, 0.7)],
         );
     }
 

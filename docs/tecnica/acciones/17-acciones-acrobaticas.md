@@ -854,8 +854,9 @@ Con esa separación:
   el salto suena con su foco (impulso, el aire que corta, un «¡epa!» y la
   caída, o un chapuzón si cae al agua). Trepar llega a la pantalla como un
   efecto que no es foco, igual que nadar, y suena una vez por pulso (manos en
-  la pared y el aire que se suelta, suave; garras en la gente tigre). El
-  chapoteo de nadar son dos brazadas con el ruido de las olas del ambiente,
-  con un ataque brusco; las burbujas se probaron y se quitaron (sonaban a
-  gotas en un vaso).
+  la pared, sin voz; garras en la gente tigre). El chapoteo de nadar son dos
+  brazadas con el ruido claro de las olas del ambiente, casi sin graves, que
+  sube rápido y se apaga en un respiro. Se probaron y quitaron las burbujas
+  (gotas en un vaso), los graves con ataque seco (golpe en madera hueca) y la
+  voz al trepar (sonaba a quejarse de golpes).
   Quien salta, trepa o nada no se cuenta entre los que marchan o corren.
