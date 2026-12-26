@@ -495,12 +495,8 @@ impl GeneradorCombate {
                 self.garganta(d, 600.0, tono * 1.1, tono * 0.75, 0.6, VOCAL_A, 0.3, l);
             }
             SonidoCombate::Nado => {
-                // Dos brazadas con el ruido de las olas, pero de golpe: el
-                // brazo que entra al agua y la empuja.
+                // Una brazada por pulso: el pulso dura lo que una brazada.
                 self.brazada(0, 1.0, 1.0);
-                let hueco = self.azar.rango(280.0, 340.0);
-                let segunda = self.ms(hueco);
-                self.brazada(segunda, 0.8, 0.9);
             }
             SonidoCombate::Salto(t) => {
                 self.impulso(t);
@@ -520,7 +516,7 @@ impl GeneradorCombate {
                 // El chapuzón: una brazada más fuerte y larga, con el cuerpo
                 // que golpea el agua.
                 let caida = self.ms(330.0);
-                self.brazada(caida, 1.4, 1.6);
+                self.brazada(caida, 1.0, 1.6);
                 self.golpe(caida, 140.0, 85.0, 45.0, 0.3);
             }
             SonidoCombate::Trepa(t) => {
@@ -789,50 +785,53 @@ impl GeneradorCombate {
         );
     }
 
-    /// Una brazada, en dos partes. El brazo que entra: un chapuzón chico,
-    /// claro y corto, con salpicaduras sueltas (sin graves: con graves y
-    /// ataque seco sonaba a golpe en madera hueca). Y el arrastre: agua que
-    /// corre, un ruido que baja de tono y se apaga de a poco (si sube y se
-    /// corta de golpe suena a sierra).
+    /// Una brazada, imitando una grabación de referencia: casi sin graves,
+    /// fuerte en los medios (500 a 2000 Hz); crece durante la mayor parte
+    /// del pulso, como una ola chica, y al llegar arriba cae rápido con una
+    /// cola corta. Por dentro es despareja: muchos pedacitos de ruido, cada
+    /// uno con su tono y su volumen, que le dan lo áspero y lo líquido.
     fn brazada(&mut self, espera: u32, fuerza: f32, largo: f32) {
+        let subida = 230.0 * largo;
+        // El agua que el brazo va empujando, cada vez más fuerte.
+        let mut t = 0.0;
+        while t < subida {
+            let crece = t / subida;
+            let amplitud =
+                fuerza * 0.9 * (0.05 + 0.95 * crece * crece * crece) * self.azar.rango(0.5, 1.0);
+            let largo_pedazo = self.azar.rango(25.0, 55.0);
+            let tono = self.azar.rango(500.0, 1500.0);
+            let d = espera + self.ms(t);
+            self.ruido(
+                d,
+                largo_pedazo,
+                amplitud,
+                Forma::Campana,
+                &[(Clase::Banda, tono, 1.6), (Clase::Bajos, 2500.0, 0.7)],
+            );
+            t += self.azar.rango(10.0, 22.0);
+        }
+        // Arriba: el brazo sale y el agua cae, con una cola corta.
+        let pico = espera + self.ms(subida);
         self.ruido(
-            espera,
-            90.0 * largo,
-            0.54 * fuerza,
+            pico,
+            170.0 * largo,
+            fuerza * 0.8,
             Forma::Percusion,
-            &[(Clase::Altos, 900.0, 0.7), (Clase::Bajos, 4500.0, 0.7)],
+            &[(Clase::Altos, 450.0, 0.7), (Clase::Bajos, 1600.0, 0.7)],
         );
-        self.granos(
-            espera,
-            140.0 * largo,
-            7.0,
-            0.9,
-            0.4 * fuerza,
-            Forma::Percusion,
-            &[(Clase::Banda, 2200.0, 0.8)],
-        );
-        let arrastre = espera + self.ms(45.0);
-        let desde = self.azar.rango(1700.0, 2100.0);
-        let mut agua = self.voz(
-            arrastre,
-            340.0 * largo,
-            0.58 * fuerza,
-            Forma::Percusion,
-            Fuente::Ruido {
-                barrido: Some((desde, desde * 0.4, 0.9)),
-            },
-        );
-        agua.filtros[0] = Filtro::nuevo(Clase::Banda, desde, 0.9, self.frecuencia);
-        agua.usados = 1;
-        self.agregar(agua);
-        // Un poco de cuerpo, muy bajo.
-        self.ruido(
-            arrastre,
-            300.0 * largo,
-            0.14 * fuerza,
-            Forma::Percusion,
-            &[(Clase::Altos, 150.0, 0.7), (Clase::Bajos, 600.0, 0.7)],
-        );
+        for k in 0..3 {
+            let tarda = 30.0 + 40.0 * k as f32 + self.azar.rango(0.0, 15.0);
+            let d = pico + self.ms(tarda);
+            let tono = self.azar.rango(600.0, 1600.0);
+            let amplitud = fuerza * 0.55 / (1.0 + k as f32);
+            self.ruido(
+                d,
+                40.0,
+                amplitud,
+                Forma::Campana,
+                &[(Clase::Banda, tono, 1.6)],
+            );
+        }
     }
 
     /// El arranque de un salto: los pies que empujan, el aire que corta
