@@ -313,7 +313,7 @@ fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'stati
     match (f.guardia, torso) {
         (GuardiaFicha::Tranquilo, true) => f.lanza.then_some(if ascii { "|" } else { "ᛏ" }),
         (GuardiaFicha::Tranquilo, false) => escudo.or(f.lanza.then_some(vara)),
-        (GuardiaFicha::Alerta, true) => f.lanza.then_some(if ascii { "/" } else { "╱" }),
+        (GuardiaFicha::Alerta, true) => f.lanza.then_some(if ascii { "/" } else { "↗" }),
         (GuardiaFicha::Alerta, false) => escudo,
         (GuardiaFicha::Pelea, true) => escudo.or(arma_lista(f, ascii)),
         (GuardiaFicha::Pelea, _) => None,
