@@ -188,3 +188,6 @@ huellas idénticas en todas las etapas:
 - [PLAN-2026-094](./2026-12-23-94-combates-de-prueba.md): los combates de
   prueba, diez combates armados de antemano que se juegan desde la terminal
   con `--combates`.
+- [PLAN-2026-098](./2026-12-24-98-nadar.md): nadar en encuentros (superficie
+  de agua profunda, aristas tipadas, chapoteo sin pausa ni pisadas y
+  escenario `Agua`), probado por el usuario el 2026-12-26.

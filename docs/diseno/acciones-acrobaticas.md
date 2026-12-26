@@ -430,14 +430,19 @@ El recorrido completo tiene tres momentos que el diseño debe cubrir:
 
 ### 7.3. Preguntas todavía abiertas
 
-- Qué profundidades exigen nadar y cuáles se vadean.
+- Qué profundidades exigen nadar y cuáles se vadean. **Decidido** por el
+  PLAN-2026-098: profundidad 1 se vadea; profundidad 2 o más se nada en la
+  superficie de la columna.
 - Si la corriente de un río afecta el desplazamiento o lo impide.
 - Si se puede pelear, recoger o agarrar nadando. Transportar una ficha viva sí
-  está permitido; transportar el tesoro no.
+  está permitido; transportar el tesoro no (eso ya rige).
 - Cansancio, ahogamiento o límite de tiempo en el agua. Si existen, no pueden
   introducir un chequeo de nado que contradiga la regla anterior sin una
   decisión de diseño nueva.
-- Visibilidad y ruido de quien nada, y reacciones al entrar o salir.
+- Visibilidad y ruido de quien nada, y reacciones al entrar o salir. La
+  presentación quedó resuelta con el PLAN-2026-098: se ve la parte superior
+  fuera del agua, suena un chapoteo sin pisadas y nadar una casilla no
+  detiene el pulso. Siguen abiertas las reacciones de los guardias.
 - Qué ocurre al nadar si el destino se ocupa o la salida se cierra.
 
 Nadar no se implementa junto con trepar. Su modelo de posiciones en la

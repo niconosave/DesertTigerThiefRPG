@@ -594,7 +594,9 @@ tratar al trepador como si ya estuviera en el piso superior.
 
 - Visibilidad de quien está en la pared o en la superficie del agua: se mira
   probando, con el combate de prueba de la pared.
-- Nado: profundidades, corriente y pelea en el agua quedan para su propio plan.
+- Nado: las profundidades quedaron resueltas por el PLAN-2026-098 (la 1 se
+  vadea; la 2 o más se nada en superficie, sin chequeo, sin pausa ni pisadas
+  al presentarlo). Corriente y pelea en el agua quedan para un plan propio.
 
 ### 6.5. Salto (decisiones 2026-12-24)
 
