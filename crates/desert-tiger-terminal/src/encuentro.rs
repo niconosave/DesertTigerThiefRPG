@@ -310,21 +310,26 @@ fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'stati
     }
     let escudo = f.escudo.map(|e| glifo_escudo(e, ascii));
     let vara = if ascii { "|" } else { "│" };
+    let diagonal = match (a_la_izquierda(f), ascii) {
+        (false, false) => "↗",
+        (true, false) => "↖",
+        (false, true) => "/",
+        (true, true) => "\\",
+    };
     match (f.guardia, torso) {
         (GuardiaFicha::Tranquilo, true) => f.lanza.then_some(if ascii { "|" } else { "ᛏ" }),
-        (GuardiaFicha::Tranquilo, false) => escudo.or(f.lanza.then_some(vara)),
-        (GuardiaFicha::Alerta, true) => f.lanza.then_some(if ascii { "/" } else { "↗" }),
-        (GuardiaFicha::Alerta, false) => escudo,
+        (GuardiaFicha::Tranquilo, false) => f.lanza.then_some(vara),
+        (GuardiaFicha::Alerta, true) => f.lanza.then_some(diagonal),
         (GuardiaFicha::Pelea, true) => escudo.or(arma_lista(f, ascii)),
-        (GuardiaFicha::Pelea, _) => None,
+        (_, false) => None,
     }
 }
 
 fn glifo_escudo(e: Escudo, ascii: bool) -> &'static str {
     match (e, ascii) {
-        (Escudo::Chico, false) => "⌾",
-        (Escudo::Mediano, false) => "Ⱇ",
-        (Escudo::Grande, false) => "⌺",
+        (Escudo::Chico, false) => "𐐭",
+        (Escudo::Mediano, false) => "𐐅",
+        (Escudo::Grande, false) => "႐",
         (Escudo::Chico, true) => "o",
         (Escudo::Mediano, true) => "O",
         (Escudo::Grande, true) => "0",
@@ -349,14 +354,10 @@ fn arma_lista(f: &FichaEncuentro, ascii: bool) -> Option<&'static str> {
 }
 
 /// Las columnas de la letra y de lo que va a su lado dentro de la casilla.
-/// Lista para pelear con el rival a la izquierda, la ficha se da vuelta: la
-/// letra a la derecha y el escudo o el arma a su izquierda.
+/// Con el rival a la izquierda, la ficha se da vuelta: la letra a la derecha
+/// y lo que lleva a su izquierda.
 fn columnas(f: &FichaEncuentro) -> (u16, u16) {
-    if f.guardia == GuardiaFicha::Pelea && a_la_izquierda(f) {
-        (1, 0)
-    } else {
-        (0, 1)
-    }
+    if a_la_izquierda(f) { (1, 0) } else { (0, 1) }
 }
 
 /// El rival más cercano está a la izquierda: escudo y lanza van de ese lado.
@@ -1288,13 +1289,15 @@ pub(crate) fn dibujar_con(
             }
         }
     }
-    // Listos para pelear con escudo: el arma va más allá del escudo, en la
-    // casilla vecina del lado del rival, si está libre; si no, no se ve.
+    // Lo que va en la casilla vecina, si está libre; si no, no se ve. Fuera
+    // de pelea, el escudo del lado opuesto a la lanza, como brazos a los
+    // costados. Lista para pelear, el arma más allá del escudo, hacia el
+    // rival.
     let tope = izquierda + ancho * 2;
     for f in v
         .fichas
         .iter()
-        .filter(|f| f.guardia == GuardiaFicha::Pelea && f.golpes < 2)
+        .filter(|f| f.golpes < 2 && f.escudo.is_some())
     {
         if f.x < ox || f.x >= ox + ancho || f.z + 1 > corte {
             continue;
@@ -1313,14 +1316,29 @@ pub(crate) fn dibujar_con(
                 && x < i32::from(tope)
                 && !matches!(p.get(&(x as u16, fila)), Some((_, Some(_))))
         };
-        // El escudo ya está al lado de la letra; el arma va más allá.
-        let Some(arma) = arma_lista(f, r.ascii).filter(|_| f.escudo.is_some()) else {
-            continue;
-        };
-        let x = if a_la_izquierda(f) {
-            i32::from(sx) - 2
+        let izquierda_rival = a_la_izquierda(f);
+        let (arma, x) = if f.guardia == GuardiaFicha::Pelea {
+            let Some(arma) = arma_lista(f, r.ascii) else {
+                continue;
+            };
+            (
+                arma,
+                if izquierda_rival {
+                    i32::from(sx) - 2
+                } else {
+                    i32::from(sx) + 2
+                },
+            )
         } else {
-            i32::from(sx) + 2
+            let Some(e) = f.escudo else { continue };
+            (
+                glifo_escudo(e, r.ascii),
+                if izquierda_rival {
+                    i32::from(sx) + 1
+                } else {
+                    i32::from(sx) - 1
+                },
+            )
         };
         if libre(&propietarios, x) {
             frame.buffer_mut()[(x as u16, fila)]
