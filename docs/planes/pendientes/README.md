@@ -45,9 +45,9 @@ El [PLAN-2026-095](./2026-12-23-95-trepar.md) (trepar),
 el [PLAN-2026-097](./2026-12-24-97-saltar.md) (saltar) y
 el [PLAN-2026-098](../completados/2026-12-24-98-nadar.md) (nadar) están
 implementados y verificados en el juego, con sus escenarios extra
-seleccionables por filtro (`Pared`, `Hueco`, `Agua`). El escenario que las
-combina en un solo robo está propuesto en el
-[PLAN-2026-099](./2026-12-26-99-palacio-tres-travesias.md).
+reemplazados por un solo escenario combinado, el palacio de las tres
+travesías del [PLAN-2026-099](./2026-12-26-99-palacio-tres-travesias.md),
+seleccionable con `--combates "Tres travesías"`.
 
 ## Rescatar personas
 

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (2026-12-26) |
+| Estado | Implementado (2026-12-26), pendiente de verificación jugable |
 | Plan de implementación | [PLAN-2026-099](../planes/pendientes/2026-12-26-99-palacio-tres-travesias.md) |
 | Alcance | Un escenario de robo, muy básico, que reemplaza a los tres escenarios separados de trepar (`Pared`), saltar (`Hueco`) y nadar (`Agua`) |
 
@@ -78,6 +78,11 @@ corre de oeste a este, en horizontal en pantalla, y aterriza un nivel arriba.
 7. **Trepar** el muro norte (3 niveles) y bajar a la calzada.
 8. Caminar por la orilla exterior (norte y oeste) hasta la entrada.
 
+El defensor de la prueba espera en la orilla este, ya herido de un golpe, y
+el caído del robo queda en la orilla de entrada: si el combate ocurriera
+dentro del salón, un caído propio no podría salir, porque quien carga a otro
+no puede trepar ni saltar, y el robo se trabaría sin solución.
+
 El paso 8 es la razón de la calzada: quien lleva el botín no puede nadar con
 él, pero puede trepar un muro. La vuelta es larga a propósito, para que a la
 ida la ruta elegida sea la corta (nadar + trepar el muro bajo) y a la vuelta,
@@ -93,14 +98,14 @@ profunda también queda en pie 3.
 |---|---|
 | Orilla exterior (oeste, norte, este, sur) | Marco de tierra alrededor del foso; la entrada del grupo en (2, 25) |
 | Foso | Anillo de agua profunda: oeste `x=10..17`, este `x=37..42`, sur `y=21..26`, norte `y=4..7` |
-| Calzada norte | Tierra en `x=18..23, y=4..7`, entre la orilla norte y el muro norte |
+| Calzada norte | Tierra en `x=18..28, y=4..7`, entre la orilla norte y el muro norte |
 | Isla del palacio | Piso en `x=18..36, y=8..20` (losa `z=2`) |
 | Muro sur | `y=20`, muro en `z=3..4` (trepada de 2) |
 | Muro norte | `y=8`, muro en `z=3..5` (trepada de 3) |
 | Muro oeste | `x=18`, muro en `z=3..6` (trepada de 4) |
 | Muro este | `x=36`, muro en `z=3..6` (trepada de 4) |
-| Hueco de la plataforma | `x=29, y=9..12` sin piso (fondo en `z=0`) |
-| Plataforma del tesoro | Piso en `z=3` (pie 4) en `x=30..35, y=9..12`; tesoro en (34, 10) |
+| Hueco de la plataforma | `x=28, y=11..14` sin piso (fondo en `z=0`); la plataforma no toca ningún muro |
+| Plataforma del tesoro | Piso en `z=3` (pie 4) en `x=29..33, y=11..14`; tesoro en (32, 12) |
 
 El tablero entero es **un único espacio táctico**: si una zona quedara fuera
 de todo `Espacio`, la pizarra de la IA no la recordaría y las rutas conocidas

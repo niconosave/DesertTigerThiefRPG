@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto, pendiente de implementación |
+| Estado | Implementado (2026-12-26), pendiente de verificación jugable |
 | Fecha | 2026-12-26 |
 | Diseño | [Palacio de las tres travesías](../../diseno/escenario-palacio-tres-travesias.md) |
 | Relacionado | [PLAN-2026-098](../completados/2026-12-24-98-nadar.md), [PLAN-2026-097](./2026-12-24-97-saltar.md), [PLAN-2026-095](./2026-12-23-95-trepar.md) |
@@ -23,13 +23,13 @@ el diseño enlazado. Este plan solo fija el orden de trabajo y las pruebas.
 1. `Obstaculo::TresTravesias` en `recetas/vacia.rs` (48 × 28):
    - `pie = 3` en todo el tablero.
    - Anillo de foso profundo (3 niveles) de 6 casillas en sur, oeste y este;
-     4 en el norte con la calzada de tierra en `x=18..23`.
+     4 en el norte con la calzada de tierra en `x=18..28`.
    - Palacio en `x=18..36, y=8..20`: muro sur de 2 niveles, norte de 3,
      oeste y este de 4, sin ninguna abertura caminable.
    - Plataforma del tesoro (piso en `z=3`) separada por el hueco `x=29`.
    - Un único espacio táctico para todo el tablero.
    - Caso especial en `construir`/`ubicar`: la entrada es (2, 25) y el
-     honor no manda; el defensor va dentro del salón y el tesoro en (34, 10).
+     honor no manda; el defensor espera en la orilla este y el tesoro en (32, 12).
    - Pruebas de geometría por zona (ancho del foso, alturas de cada muro,
      hueco y plataforma, calzada).
 2. El combate extra en `de_prueba.rs`: «Tres travesías, robo, 3 contra 1, en
@@ -54,6 +54,6 @@ el diseño enlazado. Este plan solo fija el orden de trabajo y las pruebas.
 
 - Equipamiento en las acrobacias (PLAN-2026-096).
 - Corrientes, pelea en el agua y visibilidad de quien trepa o nada en sigilo.
-- Retirar de una vez los escenarios `Pared`, `Hueco` y `Agua`: quedan como
-  pruebas mínimas de cada acción; este los reemplaza como *recorrido
-  completo*, no como cobertura.
+- Los escenarios `Pared`, `Hueco` y `Agua` se retiraron al implementar este
+  plan, junto con sus pruebas de escenario; las pruebas de resolver de cada
+  acrobacia se adaptaron a la geometría del palacio.
