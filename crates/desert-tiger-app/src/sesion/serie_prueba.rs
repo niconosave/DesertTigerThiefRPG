@@ -232,7 +232,7 @@ mod pruebas {
     }
 
     #[test]
-    fn el_filtro_encuentra_el_combate_extra_del_hueco() {
+    fn el_filtro_encuentra_el_combate_extra_del_palacio() {
         let c = crate::cargar_contenido(std::path::Path::new(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../content/base"
@@ -241,12 +241,12 @@ mod pruebas {
         let p = Partida::combates_de_prueba(
             &c,
             ConfiguracionPartida { semilla: Some(1) },
-            Some("Hueco"),
+            Some("Tres travesías"),
         )
         .unwrap();
         let serie = p.serie.as_ref().expect("serie de prueba");
         assert_eq!(serie.combates.len(), 1);
-        assert!(serie.combates[0].nombre.contains("Hueco"));
+        assert!(serie.combates[0].nombre.contains("Tres travesías"));
         assert!(matches!(p.vista(), VistaSesion::Encuentro(_)));
     }
 }

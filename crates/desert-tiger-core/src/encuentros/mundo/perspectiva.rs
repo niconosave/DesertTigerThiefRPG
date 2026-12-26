@@ -67,6 +67,15 @@ impl<'a> Perspectiva<'a> {
         self.fichas.iter().find(|f| f.id == id)
     }
 
+    /// Si esa ficha lleva el botín en el encuentro real (el botín no flota:
+    /// sus rutas no pueden incluir aristas de nado).
+    pub(crate) fn es_portador(&self, id: IdFicha) -> bool {
+        self.enc
+            .botin
+            .as_ref()
+            .is_some_and(|b| b.portador == Some(id))
+    }
+
     /// Cambia la posición de las fichas nombradas: la hipótesis de
     /// `MapaPeligro::calcular`.
     pub(crate) fn con_posiciones(mut self, hipotesis: &BTreeMap<IdFicha, Posicion>) -> Self {

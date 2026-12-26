@@ -14,7 +14,7 @@ pub(crate) type MapaRutas = BTreeMap<Posicion, (u32, Posicion)>;
 #[derive(Clone)]
 pub(crate) struct ClaveRutas {
     grafo: std::sync::Arc<mundo::grafo::GrafoPasos>,
-    desde: (Posicion, bool),
+    desde: (Posicion, bool, bool),
     /// Fichas en pie: identidad, posición, bando, si es un civil y cuántos
     /// fallos trepando/saltando lleva (al llegar a cinco, sus rutas pierden
     /// esa acrobacia).
@@ -29,7 +29,8 @@ impl ClaveRutas {
         let f = &vista.fichas()[desde];
         Self {
             grafo: std::sync::Arc::clone(vista.grafo()),
-            desde: (f.posicion, f.aliado),
+            // Llevar el botín cambia las rutas: ninguna arista de nado.
+            desde: (f.posicion, f.aliado, vista.es_portador(f.id)),
             fichas: vista
                 .fichas()
                 .iter()
@@ -709,6 +710,8 @@ impl Encuentro {
                     && (!con_trepadas || ficha.fallos_trepando >= 5))
                     || (matches!(clase, terreno::ClasePaso::Saltar(_))
                         && (!con_trepadas || ficha.fallos_saltando >= 5))
+                    // El botín no flota: la ruta del portador no nada.
+                    || (clase == terreno::ClasePaso::Nadar && vista.es_portador(ficha.id))
                 {
                     continue;
                 }
