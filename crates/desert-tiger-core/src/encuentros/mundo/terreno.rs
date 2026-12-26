@@ -433,20 +433,6 @@ pub(crate) fn destinos_de_salto(d: Dimensiones, p: Posicion) -> impl Iterator<It
         })
 }
 
-/// Clase de la arista de `a` a `b`: caminar si ya es vecina caminable (incluye
-/// escaleras por conexión); nadar, trepar o saltar según la transición.
-pub(crate) fn clase_entre(t: &impl Terreno, a: Posicion, b: Posicion) -> ClasePaso {
-    if vecinos(t, a).iter().any(|q| *q == b) {
-        clase_paso(t, b)
-    } else if es_nado(t, a, b) {
-        ClasePaso::Nadar
-    } else if es_trepa(t, a, b) {
-        ClasePaso::Trepar
-    } else {
-        ClasePaso::Saltar(distancia(a, b) as u8)
-    }
-}
-
 /// Si el par `a`→`b` es una arista de trepada en cualquier sentido (subir o
 /// bajar pegado a la pared), sin contar las vecinas caminables. La usan el
 /// reparto para convertir el primer paso y el resolver para clasificarla.

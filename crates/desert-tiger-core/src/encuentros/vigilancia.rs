@@ -1222,19 +1222,9 @@ impl Encuentro {
                                     super::mundo::terreno::ClasePaso::Puerta(_) => {
                                         (b, pulsos, u32::from(pulsos) + COSTO_PUERTA_SIGILO, false)
                                     }
-                                    super::mundo::terreno::ClasePaso::Saltar(_) => {
-                                        (b, pulsos, clase.costo_ruta(), false)
-                                    }
-                                    super::mundo::terreno::ClasePaso::Trepar => {
-                                        // Un pulso de tiempo, un extra de riesgo en el costo.
-                                        (b, pulsos, clase.costo_ruta(), false)
-                                    }
-                                    super::mundo::terreno::ClasePaso::Nadar => {
-                                        (b, pulsos, clase.costo_ruta(), false)
-                                    }
-                                    super::mundo::terreno::ClasePaso::Libre => {
-                                        (b, pulsos, 1, false)
-                                    }
+                                    // Caminar: el filtro de arriba ya sacó
+                                    // trepar, saltar y nadar.
+                                    _ => (b, pulsos, 1, false),
                                 }
                             }),
                     )

@@ -339,13 +339,6 @@ impl Encuentro {
         terreno::transicion_vertical(self, a, b)
     }
 
-    /// Si una ficha puede estar en `p` durante el encuentro: suelo firme o
-    /// pegada a una pared. La entrada, el botín y la colocación siguen
-    /// exigiendo suelo firme en sus propias validaciones.
-    pub(super) fn apoyado(&self, p: Posicion) -> bool {
-        terreno::apoyado(self, p)
-    }
-
     /// Si desde `a` se llega a `b` con el cubo de golpe de una casilla.
     pub(super) fn a_alcance(&self, a: Posicion, b: Posicion) -> bool {
         terreno::a_alcance_golpe(self, a, b, 1)
