@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-101 |
-| Estado | Aprobado (2026-12-26): decisiones 1 a 9 tomadas; falta empezar |
+| Estado | Implementado (2026-12-26): pasos 1 a 11 hechos; falta la prueba jugable |
 | Creado | 2026-12-26 |
 | Actualizado | 2026-12-26 |
 
@@ -635,42 +635,42 @@ De la segunda revisión (propuestas mías):
 
 ## Pasos
 
-1. [ ] **Puerta del salto en el contrato 17 §6.5.4 y §6.5.8**, según las
+1. [x] **Puerta del salto en el contrato 17 §6.5.4 y §6.5.8**, según las
    decisiones 1 a 3, 7 y 8; nota en el contrato 16 §4.2.
-2. [ ] **Grafo:** tabla del terreno, pasos de caminar, trepar y nadar,
+2. [x] **Grafo:** tabla del terreno, pasos de caminar, trepar y nadar,
    sectores de ida y vuelta, y saltos solo entre sectores y nunca desde el
    agua. Medir.
-3. [ ] **Marcas por casilla** (causa 3b), y las reglas de trepar y nadar
+3. [x] **Marcas por casilla** (causa 3b), y las reglas de trepar y nadar
    leyéndolas. Medir.
-4. [ ] **Pasos prestados** del grafo, sin copiar.
-5. [ ] **Un solo criterio** (decisión 7): sin el control de sector en las
+4. [x] **Pasos prestados** del grafo, sin copiar.
+5. [x] **Un solo criterio** (decisión 7): sin el control de sector en las
    rutas y el peligro, sin la búsqueda repetida, sin la pregunta al terreno
    por arista, y «golpea pronto» como la inundación. Medir.
-6. [ ] **El primer paso con su tipo** (decisión 5), y las reglas que revisan
+6. [x] **El primer paso con su tipo** (decisión 5), y las reglas que revisan
    el paso en el mapa real (decisión 9).
-7. [ ] **Rearmado parcial** (causa 7). Medir los picos.
-8. [ ] **Código muerto:** postura, sigilo, `apoyado`, `clase_entre` y las
+7. [x] **Rearmado parcial** (causa 7). Medir los picos.
+8. [x] **Código muerto:** postura, sigilo, `apoyado`, `clase_entre` y las
    búsquedas de respaldo.
-9. [ ] **Pruebas:** las suites con las fallas de base; las de trepar, saltar
+9. [x] **Pruebas:** las suites con las fallas de base; las de trepar, saltar
    y nadar en verde; las tres nuevas del contrato 19 §5.
-10. [ ] **Medición final:** `medicion_pulsos` en los 33 escenarios contra
+10. [x] **Medición final:** `medicion_pulsos` en los 33 escenarios contra
     `7445a8d` y `a2518f9`, y el banco sin `GRABAR`. El banco tiene la
     referencia de antes de las acrobacias: si los desenlaces cambian, se
     habla antes de grabar una nueva.
-11. [ ] **Documentos:** contratos 16 §4.2, 17 §6.5 y 19, la revisión y este
+11. [x] **Documentos:** contratos 16 §4.2, 17 §6.5 y 19, la revisión y este
     plan.
 
 ## Verificación
 
-- [ ] Compila sin avisos en `release` y en `debug`.
-- [ ] Núcleo 3, app 1 y terminal 39 fallas, las de base.
-- [ ] Las rutas de Tres travesías siguen nadando, trepando y saltando, en ese
+- [x] Compila sin avisos en `release` y en `debug`.
+- [x] Núcleo 3, app 1 y terminal 39 fallas, las de base.
+- [x] Las rutas de Tres travesías siguen nadando, trepando y saltando, en ese
       orden (prueba del plan 099).
-- [ ] El rearmado parcial da el mismo grafo que el armado entero (prueba y
+- [x] El rearmado parcial da el mismo grafo que el armado entero (prueba y
       `verificar_pizarra`).
-- [ ] La media por pulso y los picos quedan anotados contra `7445a8d` y
+- [x] La media por pulso y los picos quedan anotados contra `7445a8d` y
       contra `a2518f9`.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
 
 ## Riesgos y decisiones operativas
@@ -692,8 +692,39 @@ el plan solo registra el enlace y el efecto sobre el trabajo.
 
 > Completar antes de mover a `completados/`.
 
-- Fecha de finalización:
-- Resultado:
-- Verificaciones ejecutadas:
+- Fecha de finalización: 2026-12-26.
+- Resultado: en los 33 escenarios de `medicion_pulsos`, la suma de las medias
+  por pulso bajó de 927 ms a 220 ms, la de los picos de unos 930 ms a 660 ms, y
+  la generación de 4,8 s a 2,0 s. La referencia de antes de las acrobacias
+  (`7445a8d`) suma 144 ms. Por paso: grafo con sectores 325, marcas 321,
+  pasos prestados 283, un solo criterio 258, primer paso del grafo 240,
+  rearmado parcial 225, código muerto 220.
+- Verificaciones ejecutadas: `cargo build --release` y `cargo build` sin
+  avisos propios (queda uno viejo en `tools/`); suites en `--release` con las
+  fallas de base (núcleo 3, app 1, terminal 39); las tres pruebas nuevas
+  (`se_salta_hacia_el_agua_y_no_desde_el_agua`,
+  `un_paso_imposible_en_el_mapa_real_se_espera`,
+  `el_rearmado_parcial_da_el_armado_entero`) y las de Tres travesías en verde;
+  todas las suites y `medicion_pulsos` con `verificar_pizarra`. El banco
+  `capacidad_combate` sin `GRABAR` queda fuera de tolerancia en seis
+  escenarios (pulsos sin progreso, y a la vista en el Gran puerto), pero el
+  código de antes del plan (`b68fc7d`) ya fallaba en los mismos con números
+  parecidos: viene de las acrobacias contra una referencia anterior a ellas.
+  No se grabó una referencia nueva.
 - Desviaciones respecto del plan:
-- Trabajo posterior:
+  - La prueba del rearmado parcial cambia una pared, no una puerta.
+  - El rearmado vuelve al armado entero si cambia más de un octavo de las
+    casillas o si la zona pasa de la mitad del mapa (el contrato decía un
+    cuarto); la zona se agranda 6 casillas a los lados y 3 hacia arriba y
+    abajo (el contrato decía 2).
+  - La igualdad del grafo no compara la foto del terreno: un elemento puede
+    cambiar sin cambiar los pasos, y `verificar_pizarra` daba falsos avisos.
+  - Se quitaron `terreno::es_salto` y `Encuentro::es_trepa`, que quedaron sin
+    uso al tomar el tipo del grafo.
+  - Arreglo no previsto: la carrera terminaba con un paso de dos casillas que
+    antes pasaba y ahora las reglas rechazan; la simulación de la postura
+    inserta la casilla del medio.
+- Trabajo posterior: decidir con el usuario si se graba una referencia nueva
+  del banco con las acrobacias; los arreglos de la revisión (caer al agua, el
+  botín desde el agua, el incapacitado que no se ve); acotar quién trepa y
+  por dónde; los caminos de ida sin vuelta como elección del jugador.

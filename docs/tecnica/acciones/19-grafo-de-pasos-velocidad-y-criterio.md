@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado para implementar (decisiones del plan tomadas el 2026-12-26) |
+| Estado | Implementado (2026-12-26); desviaciones en el resultado del PLAN-2026-101 |
 | Versión | 0.1 |
 | Fecha | 2026-12-26 |
 | Plan | [PLAN-2026-101](../../planes/pendientes/2026-12-26-101-lentitud-de-las-acrobacias.md) |

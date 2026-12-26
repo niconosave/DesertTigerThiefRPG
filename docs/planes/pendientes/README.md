@@ -44,7 +44,8 @@ seleccionable con `--combates "Tres travesías"`. El
 [PLAN-2026-100](./2026-12-26-100-integrar-acrobacias-y-equipamiento.md) junta
 las acrobacias con el equipamiento de combate. El
 [PLAN-2026-101](./2026-12-26-101-lentitud-de-las-acrobacias.md) baja la
-lentitud que trajeron las acrobacias y deja un solo criterio para los pasos;
+lentitud que trajeron las acrobacias y deja un solo criterio para los pasos
+(implementado; falta la prueba jugable);
 su diseño técnico es el
 [contrato 19](../../tecnica/acciones/19-grafo-de-pasos-velocidad-y-criterio.md).
 
