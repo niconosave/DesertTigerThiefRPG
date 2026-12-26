@@ -851,8 +851,11 @@ Con esa separación:
   destino y desplaza su letra por una trayectoria interpolada con arco. Falta,
   ~~si se desea más adelante, un sonido de salto dedicado; no se reutiliza el
   sonido de empuje para no mezclar acciones distintas.~~ Hecho el 2026-12-26:
-  el salto suena con su foco (impulso, el aire que corta y la caída, o un
-  chapuzón si cae al agua). Trepar llega a la pantalla como un efecto que no
-  es foco, igual que nadar, y suena una vez por pulso (manos en la pared y el
-  esfuerzo; garras en la gente tigre). El chapoteo de nadar suma burbujas.
+  el salto suena con su foco (impulso, el aire que corta, un «¡epa!» y la
+  caída, o un chapuzón si cae al agua). Trepar llega a la pantalla como un
+  efecto que no es foco, igual que nadar, y suena una vez por pulso (manos en
+  la pared y el aire que se suelta, suave; garras en la gente tigre). El
+  chapoteo de nadar son dos brazadas con el ruido de las olas del ambiente,
+  con un ataque brusco; las burbujas se probaron y se quitaron (sonaban a
+  gotas en un vaso).
   Quien salta, trepa o nada no se cuenta entre los que marchan o corren.

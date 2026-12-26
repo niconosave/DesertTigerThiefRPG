@@ -495,26 +495,12 @@ impl GeneradorCombate {
                 self.garganta(d, 600.0, tono * 1.1, tono * 0.75, 0.6, VOCAL_A, 0.3, l);
             }
             SonidoCombate::Nado => {
-                // Chapoteo audible: dos brazadas de ruido acuoso con un golpe
-                // grave suave, bien por encima del nivel de una pisada.
-                self.ruido(
-                    0,
-                    240.0,
-                    0.5,
-                    Forma::Percusion,
-                    &[(Clase::Banda, 800.0, 0.7), (Clase::Altos, 2600.0, 0.7)],
-                );
-                self.ruido(
-                    self.ms(110.0),
-                    190.0,
-                    0.38,
-                    Forma::Percusion,
-                    &[(Clase::Banda, 1000.0, 0.7), (Clase::Altos, 3200.0, 0.7)],
-                );
-                self.golpe(0, 90.0, 90.0, 55.0, 0.28);
-                // Burbujas: un «glup» corto cuyo tono sube rápido, que es lo
-                // que hace que el oído diga «agua» y no viento o arena.
-                self.burbujas(self.ms(60.0), 3);
+                // Dos brazadas con el ruido de las olas, pero de golpe: el
+                // brazo que entra al agua y la empuja.
+                self.brazada(0, 1.0, 1.0);
+                let hueco = self.azar.rango(280.0, 340.0);
+                let segunda = self.ms(hueco);
+                self.brazada(segunda, 0.8, 0.9);
             }
             SonidoCombate::Salto(t) => {
                 self.impulso(t);
@@ -531,18 +517,11 @@ impl GeneradorCombate {
             }
             SonidoCombate::SaltoAlAgua(t) => {
                 self.impulso(t);
-                // El chapuzón: más ancho y grave que una brazada, y más
-                // burbujas al hundirse.
+                // El chapuzón: una brazada más fuerte y larga, con el cuerpo
+                // que golpea el agua.
                 let caida = self.ms(330.0);
-                self.golpe(caida, 140.0, 85.0, 45.0, 0.45);
-                self.ruido(
-                    caida,
-                    420.0,
-                    0.55,
-                    Forma::Percusion,
-                    &[(Clase::Banda, 700.0, 0.6), (Clase::Altos, 1800.0, 0.7)],
-                );
-                self.burbujas(caida + self.ms(120.0), 5);
+                self.brazada(caida, 1.4, 1.6);
+                self.golpe(caida, 140.0, 85.0, 45.0, 0.3);
             }
             SonidoCombate::Trepa(t) => {
                 let l = Laringe::de(t);
@@ -568,10 +547,11 @@ impl GeneradorCombate {
                     );
                     self.golpe(d + self.ms(100.0), 30.0, 380.0, 220.0, 0.18);
                 }
-                // El esfuerzo de subir, corto y con la boca cerrada.
-                let tono = self.azar.rango(105.0, 125.0);
+                // El aire que suelta quien sube: suave, sin quedarse sin
+                // aliento.
+                let tono = self.azar.rango(130.0, 150.0);
                 let d = self.ms(150.0);
-                self.garganta(d, 260.0, tono, tono * 1.15, 0.45, VOCAL_U, 0.26, l);
+                self.garganta(d, 200.0, tono, tono * 0.9, 0.35, VOCAL_NEUTRA, 0.16, l);
             }
             SonidoCombate::Oye(t) => {
                 let l = Laringe::de(t);
@@ -815,20 +795,27 @@ impl GeneradorCombate {
         );
     }
 
-    /// Burbujas: senos cortos que suben de tono, cada uno a su altura.
-    fn burbujas(&mut self, espera: u32, cuantas: u32) {
-        let mut d = espera;
-        for _ in 0..cuantas {
-            let tono = self.azar.rango(450.0, 900.0);
-            let largo = self.azar.rango(35.0, 60.0);
-            self.golpe(d, largo, tono, tono * 1.9, 0.16);
-            let hueco = self.azar.rango(45.0, 95.0);
-            d += self.ms(hueco);
-        }
+    /// Una brazada: el ruido de las olas (uno grave y otro más claro, como
+    /// en el ambiente del mar) con un ataque brusco y una caída corta.
+    fn brazada(&mut self, espera: u32, fuerza: f32, largo: f32) {
+        self.ruido(
+            espera,
+            320.0 * largo,
+            0.8 * fuerza,
+            Forma::Percusion,
+            &[(Clase::Altos, 70.0, 0.7), (Clase::Bajos, 650.0, 0.7)],
+        );
+        self.ruido(
+            espera,
+            260.0 * largo,
+            0.48 * fuerza,
+            Forma::Percusion,
+            &[(Clase::Altos, 400.0, 0.7), (Clase::Bajos, 2400.0, 0.7)],
+        );
     }
 
     /// El arranque de un salto: los pies que empujan, el aire que corta
-    /// quien vuela (un «fiuu» que sube y baja) y la exhalación del esfuerzo.
+    /// quien vuela (un «fiuu» que sube y baja) y el «¡epa!» del esfuerzo.
     fn impulso(&mut self, t: Timbre) {
         let l = Laringe::de(t);
         self.golpe(0, 60.0, 150.0, 90.0, 0.3);
@@ -848,15 +835,15 @@ impl GeneradorCombate {
             self.agregar(aire);
         }
         self.bufido(self.ms(30.0), t, 0.2);
-        let tono = self.azar.rango(130.0, 160.0);
+        let tono = self.azar.rango(105.0, 125.0);
         self.garganta(
             self.ms(20.0),
-            180.0,
+            260.0,
             tono,
-            tono * 0.8,
-            0.7,
-            VOCAL_A,
-            0.22,
+            tono * 1.15,
+            0.45,
+            VOCAL_U,
+            0.26,
             l,
         );
     }
