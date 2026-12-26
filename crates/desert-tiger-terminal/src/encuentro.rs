@@ -309,7 +309,7 @@ fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'stati
         return None;
     }
     let escudo = f.escudo.map(|e| glifo_escudo(e, ascii));
-    let vara = if ascii { "|" } else { "│" };
+    let vara = if ascii { "|" } else { "|" };
     match (f.guardia, torso) {
         (GuardiaFicha::Tranquilo, true) => f.lanza.then_some(if ascii { "|" } else { "ᛏ" }),
         (GuardiaFicha::Tranquilo, false) => f.lanza.then_some(vara),
@@ -322,10 +322,10 @@ fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'stati
 
 fn glifo_escudo(e: Escudo, ascii: bool) -> &'static str {
     match (e, ascii) {
-        (Escudo::Chico, false) => "𐐭",
+        (Escudo::Chico, false) => "ၜ",
         (Escudo::Mediano, false) => "𐐅",
         (Escudo::Grande, false) => "႐",
-        (Escudo::Chico, true) => "o",
+        (Escudo::Chico, true) => "°",
         (Escudo::Mediano, true) => "O",
         (Escudo::Grande, true) => "0",
     }
