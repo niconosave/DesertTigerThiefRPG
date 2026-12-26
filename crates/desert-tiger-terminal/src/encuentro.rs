@@ -347,15 +347,23 @@ fn grupos(v: &VistaEncuentro) -> Vec<(std::ops::Range<usize>, u64)> {
     if v.ritmo == RitmoPulso::Choque {
         let ms = v.efectos[desde..]
             .iter()
+            .filter(|e| !matches!(e.clase, ClaseEfecto::Nado { .. }))
             .map(foco_efecto)
             .max()
             .unwrap_or(0);
-        return vec![(desde..v.efectos.len(), ms)];
+        return if ms == 0 {
+            vec![]
+        } else {
+            vec![(desde..v.efectos.len(), ms)]
+        };
     }
+    // El nado no es un foco: solo suena y se ve por el cuerpo sumergido. Cada
+    // casilla nadada no debe detener el pulso ni mostrar un cartel.
     v.efectos
         .iter()
         .enumerate()
         .skip(desde)
+        .filter(|(_, e)| !matches!(e.clase, ClaseEfecto::Nado { .. }))
         .map(|(k, e)| (k..k + 1, foco_efecto(e)))
         .collect()
 }
@@ -2331,6 +2339,23 @@ mod pruebas {
         assert_eq!(
             contar(&pantalla_con(&v, Momento::Resto), &|c| c.0 == ","),
             1
+        );
+    }
+    #[test]
+    fn el_nado_no_detiene_el_pulso() {
+        let mut v = fixture();
+        v.efectos = vec![EfectoVisible {
+            clase: ClaseEfecto::Nado {
+                nadador: 0,
+                desde: (4, 4, 1),
+                hasta: (5, 4, 3),
+            },
+            frase: frase(Some(true), "Prueba nada."),
+        }];
+        assert_eq!(pausa_encuadre(&v, INTERVALO_BASE), Duration::ZERO);
+        assert_eq!(
+            momento(&v, Duration::ZERO, INTERVALO_BASE),
+            Momento::Resto
         );
     }
     #[test]

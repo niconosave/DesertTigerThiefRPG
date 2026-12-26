@@ -493,6 +493,14 @@ impl Interfaz {
                 }
                 self.pasos_bandos[k] = paso;
             }
+            // El chapoteo suena al llegar la vista del pulso: el nado no es un
+            // foco, así que no hay etapa de efectos que lo dispare.
+            if v.efectos
+                .iter()
+                .any(|e| matches!(e.clase, ClaseEfecto::Nado { .. }))
+            {
+                self.sonidos_combate.push(SonidoCombate::Nado);
+            }
             self.andan = andan(&v.fichas, &self.posiciones, self.pasos_bandos);
             self.posiciones = v.fichas.iter().map(|f| (f.id, (f.x, f.y, f.z))).collect();
         }
@@ -533,7 +541,8 @@ impl Interfaz {
                     // El salto todavía no tiene un timbre propio; se anota
                     // como mejora de audio para no confundirlo con un empuje.
                     ClaseEfecto::Salto { .. } => None,
-                    ClaseEfecto::Nado { .. } => Some(SonidoCombate::Nado),
+                    // El nado no es foco: ya sonó al llegar la vista del pulso.
+                    ClaseEfecto::Nado { .. } => None,
                     ClaseEfecto::Empuje { por, .. } => Some(SonidoCombate::Empuje(timbre(por))),
                     ClaseEfecto::Levanta { por, .. } => Some(SonidoCombate::Levanta(timbre(por))),
                     ClaseEfecto::Libera { liberado, .. } => {

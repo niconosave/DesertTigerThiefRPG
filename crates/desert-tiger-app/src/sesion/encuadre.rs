@@ -7,8 +7,9 @@ use crate::encuentro::{
 };
 use desert_tiger_core::encuentros::Identidad;
 use desert_tiger_core::encuentros::{
-    ComportamientoActivo, DesenlaceComportamiento, Encuentro, EtapaCarga, FaseComportamiento,
-    Ficha, IdFicha, MotivoComportamiento, Papel, Posicion, Suceso, TipoComportamiento,
+    Celda, ComportamientoActivo, DesenlaceComportamiento, Encuentro, EtapaCarga,
+    FaseComportamiento, Ficha, IdFicha, MotivoComportamiento, Papel, Posicion, Suceso,
+    TipoComportamiento,
 };
 
 /// Efectos del último pulso sobre el tablero. `antes` es la instantánea
@@ -161,14 +162,32 @@ pub(super) fn efectos(
                 hasta,
             } if m.ficha(*ficha).is_some_and(|f| m.ficha_observable(f)) => {
                 let x = r.nombre_de(*ficha);
+                // Nadando de verdad: la celda es agua y la de abajo también
+                // (no hay suelo bajo los pies). Así la frase dice lo que pasó
+                // en esta transición, no una variante al azar.
+                let nadando = |p: Posicion| {
+                    p.z > 0
+                        && matches!(m.terreno_recordado(p), Some(Celda::Agua(_)))
+                        && matches!(
+                            m.terreno_recordado(Posicion { z: p.z - 1, ..p }),
+                            Some(Celda::Agua(_))
+                        )
+                };
+                let variantes: Vec<String> = match (nadando(*desde), nadando(*hasta)) {
+                    (false, true) => vec![
+                        format!("{x} entra en el agua."),
+                        format!("{x} se mete en el agua."),
+                    ],
+                    (true, false) => vec![
+                        format!("{x} sale del agua."),
+                        format!("{x} llega a la orilla."),
+                    ],
+                    _ => vec![format!("{x} nada."), format!("{x} sigue nadando.")],
+                };
                 let frase = r.frase(
                     m.ficha(*ficha).map(|f| f.aliado),
                     v.len(),
-                    &[
-                        format!("{x} nada."),
-                        format!("{x} entra en el agua."),
-                        format!("{x} sale del agua."),
-                    ],
+                    &variantes,
                 );
                 v.push(EfectoVisible {
                     clase: ClaseEfecto::Nado {
