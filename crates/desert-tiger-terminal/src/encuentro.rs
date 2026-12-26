@@ -305,7 +305,8 @@ fn flecha((dx, dy): (i8, i8), ascii: bool) -> &'static str {
 /// escudo, ahí va el arma); el arma que va más allá del escudo se dibuja
 /// después, si la casilla vecina está libre.
 fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'static str> {
-    if f.golpes >= 2 {
+    // El derribado no está en guardia: solo su letra y la `v`.
+    if f.golpes >= 2 || f.postura == PosturaFicha::Derribado {
         return None;
     }
     let escudo = f.escudo.map(|e| glifo_escudo(e, ascii));
@@ -641,11 +642,7 @@ fn salto_activo(
 /// Punto visible de una ficha durante el salto. La parábola levanta la ficha
 /// dos filas en el centro y la interpolación horizontal aprovecha todos los
 /// redibujos de la animación, no solo tres posiciones discretas.
-fn punto_salto(
-    desde: (u16, u16),
-    hasta: (u16, u16),
-    avance: f32,
-) -> (u16, u16) {
+fn punto_salto(desde: (u16, u16), hasta: (u16, u16), avance: f32) -> (u16, u16) {
     let t = avance.clamp(0.0, 1.0);
     let x = (f32::from(desde.0) + (f32::from(hasta.0) - f32::from(desde.0)) * t).round() as u16;
     let base = (f32::from(desde.1) + (f32::from(hasta.1) - f32::from(desde.1)) * t).round() as u16;
@@ -1307,7 +1304,7 @@ pub(crate) fn dibujar_con(
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && f.postura == PosturaFicha::Derribado && f.golpes < 2 {
                     // Derribado en el piso (contrato 17).
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol("v")
                         .set_fg(Color::Gray);
@@ -1377,11 +1374,12 @@ pub(crate) fn dibujar_con(
     // costados. Lista para pelear, el arma más allá del escudo, hacia el
     // rival. En alerta el escudo va abajo y no hay nada en la vecina.
     let tope = izquierda + ancho * 2;
-    for f in v
-        .fichas
-        .iter()
-        .filter(|f| f.golpes < 2 && f.escudo.is_some() && f.guardia != GuardiaFicha::Alerta)
-    {
+    for f in v.fichas.iter().filter(|f| {
+        f.golpes < 2
+            && f.escudo.is_some()
+            && f.guardia != GuardiaFicha::Alerta
+            && f.postura != PosturaFicha::Derribado
+    }) {
         if f.x < ox || f.x >= ox + ancho || f.z + 1 > corte {
             continue;
         }
@@ -1668,8 +1666,11 @@ pub(crate) fn dibujar_con(
                     && !matches!(propietarios.get(&(sx, sy)), Some((_, Some(_))))
                     && let Some(c) = frame.buffer_mut().cell_mut((sx, sy))
                 {
-                    c.set_symbol(if r.ascii { "~" } else { "≈" })
-                        .set_style(Style::default().fg(Color::LightCyan).add_modifier(Modifier::BOLD));
+                    c.set_symbol(if r.ascii { "~" } else { "≈" }).set_style(
+                        Style::default()
+                            .fg(Color::LightCyan)
+                            .add_modifier(Modifier::BOLD),
+                    );
                 }
             }
             ClaseEfecto::Empuje { desde, hasta, .. } => {
@@ -2516,10 +2517,7 @@ mod pruebas {
             frase: frase(Some(true), "Prueba nada."),
         }];
         assert_eq!(pausa_encuadre(&v, INTERVALO_BASE), Duration::ZERO);
-        assert_eq!(
-            momento(&v, Duration::ZERO, INTERVALO_BASE),
-            Momento::Resto
-        );
+        assert_eq!(momento(&v, Duration::ZERO, INTERVALO_BASE), Momento::Resto);
     }
     #[test]
     fn primero_el_anuncio_y_despues_cada_efecto_en_su_foco() {

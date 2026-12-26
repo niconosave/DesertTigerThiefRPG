@@ -635,7 +635,8 @@ mod pruebas {
         let c = combate_tres();
         let mundo = c.mundo().unwrap();
         let mut azar = Lcg(7);
-        c.encuentro(&mundo, &ClasesPersonaje::de_prueba(), &mut azar).unwrap()
+        c.encuentro(&mundo, &ClasesPersonaje::de_prueba(), &mut azar)
+            .unwrap()
     }
 
     fn resolver_trepada(
@@ -675,7 +676,11 @@ mod pruebas {
             Posicion { x: 22, y: 20, z: 4 },
             2,
         );
-        assert!(aspirantes.iter().any(|(i, p)| *i == 0 && *p == Posicion { x: 22, y: 20, z: 4 }));
+        assert!(
+            aspirantes
+                .iter()
+                .any(|(i, p)| *i == 0 && *p == Posicion { x: 22, y: 20, z: 4 })
+        );
         assert_eq!(e.fichas[0].fallos_trepando, 0);
         // d20 = 2: no sube, suma un fallo y no se hiere (cae en el mismo suelo).
         let (aspirantes, _) = resolver_trepada(
@@ -730,8 +735,15 @@ mod pruebas {
         )
         .unwrap();
         assert_eq!(e.fichas[0].posicion, Posicion { x: 22, y: 14, z: 3 });
-        assert_eq!(e.fichas[0].golpes, 3, "la caída alta aplica un golpe común y puede matar");
-        assert!(e.sucesos.iter().any(|s| matches!(s, Suceso::Caida { dano: true, .. })));
+        assert_eq!(
+            e.fichas[0].golpes, 3,
+            "la caída alta aplica un golpe común y puede matar"
+        );
+        assert!(
+            e.sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::Caida { dano: true, .. }))
+        );
     }
 
     #[test]
@@ -774,7 +786,11 @@ mod pruebas {
         assert!(!aspirantes.iter().any(|(i, _)| *i == 0));
         assert!(e.fichas[0].derribado);
         assert_eq!(e.fichas[0].posicion, Posicion { x: 22, y: 14, z: 3 });
-        assert!(e.sucesos.iter().any(|s| matches!(s, Suceso::Derribado { .. })));
+        assert!(
+            e.sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::Derribado { .. }))
+        );
     }
 
     #[test]
@@ -785,6 +801,11 @@ mod pruebas {
         assert!(e.a_alcance(piso, pared));
         assert!(!e.contacto(piso, pared));
         assert!(!e.a_alcance(piso, Posicion { x: 24, y: 20, z: 5 }));
+        // Con equipo: la espada le pega al de la pared; la lanza llega a dos
+        // solo en el mismo nivel, no dos niveles más abajo.
+        use crate::encuentros::equipo::Arma;
+        assert!(e.llega(piso, pared, Some(Arma::Espada)));
+        assert!(!e.llega(piso, Posicion { z: 3, ..piso }, Some(Arma::Lanza)));
     }
 
     #[test]
@@ -804,7 +825,10 @@ mod pruebas {
                 &BTreeSet::new(),
             )
             .unwrap();
-        assert_eq!(nados, vec![(0, antes[0].posicion, Posicion { x: 22, y: 26, z: 3 })]);
+        assert_eq!(
+            nados,
+            vec![(0, antes[0].posicion, Posicion { x: 22, y: 26, z: 3 })]
+        );
         if let Some(b) = &mut e.botin {
             b.portador = Some(e.fichas[0].id);
             b.posicion = e.fichas[0].posicion;
@@ -818,7 +842,10 @@ mod pruebas {
         let (_, primero) = rutas
             .get(&Posicion { x: 2, y: 25, z: 3 })
             .expect("ruta del portador a la salida");
-        assert!(!matches!(e.intento_hacia(e.fichas[0].posicion, *primero), Intento::Nadar(_)));
+        assert!(!matches!(
+            e.intento_hacia(e.fichas[0].posicion, *primero),
+            Intento::Nadar(_)
+        ));
     }
 
     /// Sigue la ruta física paso a paso y clasifica cada primer paso.
@@ -875,7 +902,9 @@ mod pruebas {
         // Azar común, no siempre el dado máximo: trepar y saltar fallan a
         // veces y la ruta se replantea, como en una partida.
         let mut azar = Lcg(7);
-        let mut e = c.encuentro(&mundo, &ClasesPersonaje::de_prueba(), &mut azar).unwrap();
+        let mut e = c
+            .encuentro(&mundo, &ClasesPersonaje::de_prueba(), &mut azar)
+            .unwrap();
         let (mut trepo, mut salto, mut nado) = (false, false, false);
         let mut nado_con_botin = false;
         for _ in 0..800 {
@@ -953,9 +982,11 @@ mod pruebas {
             Posicion { x: 29, y: 12, z: 4 },
             2,
         );
-        assert!(aspirantes
-            .iter()
-            .any(|(i, p)| *i == 0 && *p == Posicion { x: 29, y: 12, z: 4 }));
+        assert!(
+            aspirantes
+                .iter()
+                .any(|(i, p)| *i == 0 && *p == Posicion { x: 29, y: 12, z: 4 })
+        );
         assert_eq!(e.fichas[0].fallos_saltando, 0);
         // d20 = 2: falta 1, alcance 1 sobre el hueco y cae a su piso sin daño.
         let mut e = tres_encuentro();
@@ -966,9 +997,11 @@ mod pruebas {
             Posicion { x: 29, y: 12, z: 4 },
             1,
         );
-        assert!(aspirantes
-            .iter()
-            .any(|(i, p)| *i == 0 && *p == Posicion { x: 28, y: 12, z: 1 }));
+        assert!(
+            aspirantes
+                .iter()
+                .any(|(i, p)| *i == 0 && *p == Posicion { x: 28, y: 12, z: 1 })
+        );
         assert_eq!(e.fichas[0].fallos_saltando, 1);
         assert_eq!(e.fichas[0].golpes, 0);
     }
@@ -990,7 +1023,11 @@ mod pruebas {
         );
         assert!(!aspirantes.iter().any(|(i, _)| *i == 0));
         assert_eq!(e.fichas[0].posicion, Posicion { x: 24, y: 14, z: 5 });
-        assert!(e.sucesos.iter().any(|s| matches!(s, Suceso::Agarrado { .. })));
+        assert!(
+            e.sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::Agarrado { .. }))
+        );
         assert_eq!(e.fichas[0].fallos_saltando, 1);
     }
 

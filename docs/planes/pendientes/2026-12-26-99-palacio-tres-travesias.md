@@ -52,7 +52,7 @@ el diseño enlazado. Este plan solo fija el orden de trabajo y las pruebas.
 
 ## Fuera de este plan
 
-- Equipamiento en las acrobacias (PLAN-2026-096).
+- Equipamiento en las acrobacias: lo integra el [PLAN-2026-100](./2026-12-26-100-integrar-acrobacias-y-equipamiento.md).
 - Corrientes, pelea en el agua y visibilidad de quien trepa o nada en sigilo.
 - Los escenarios `Pared`, `Hueco` y `Agua` se retiraron al implementar este
   plan, junto con sus pruebas de escenario; las pruebas de resolver de cada

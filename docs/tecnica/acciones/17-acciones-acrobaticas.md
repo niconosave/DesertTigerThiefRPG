@@ -485,7 +485,9 @@ tratar al trepador como si ya estuviera en el piso superior.
    solo si una trepa: parado en un piso se puede golpear a quien está un nivel
    arriba a una casilla, y viceversa. La regla se implementa como consulta de
    alcance del atacante (`alcance_golpe`, hoy 1; con equipamiento, el del arma
-   equipada) usada solo para ataques intencionales y reacciones. El `contacto()`
+   equipada) usada solo para ataques intencionales y reacciones. Con el
+   equipamiento (PLAN-2026-100) es `Encuentro::llega`: contacto o cubo de 1
+   para toda arma, y la lanza a dos en el mismo nivel. El `contacto()`
    de hoy no cambia: sigue gobernando recoger, abrir, apoyo en defensa,
    formación y percepción, así que un arma larga a dos casilleros no pone a su
    portador «en contacto» a dos casilleros para esos sistemas. Entre niveles,

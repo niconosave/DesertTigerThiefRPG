@@ -258,11 +258,7 @@ pub(super) fn efectos(
                     ],
                     _ => vec![format!("{x} nada."), format!("{x} sigue nadando.")],
                 };
-                let frase = r.frase(
-                    m.ficha(*ficha).map(|f| f.aliado),
-                    v.len(),
-                    &variantes,
-                );
+                let frase = r.frase(m.ficha(*ficha).map(|f| f.aliado), v.len(), &variantes);
                 v.push(EfectoVisible {
                     clase: ClaseEfecto::Nado {
                         nadador: usize::from(ficha.0),
@@ -750,8 +746,10 @@ pub(super) fn guardia(m: &Encuentro, f: &Ficha) -> (GuardiaFicha, Option<(i8, i8
                 i32::from(r.posicion.x) - i32::from(f.posicion.x),
                 i32::from(r.posicion.y) - i32::from(f.posicion.y),
             );
+            // También el nivel: el rival arriba en la pared no está a mano.
+            let dz = i32::from(r.posicion.z) - i32::from(f.posicion.z);
             (
-                dx.abs().max(dy.abs()),
+                dx.abs().max(dy.abs()).max(dz.abs()),
                 (dx.signum() as i8, dy.signum() as i8),
             )
         })

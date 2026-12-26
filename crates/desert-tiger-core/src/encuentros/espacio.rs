@@ -319,10 +319,13 @@ impl Encuentro {
         })
     }
 
-    /// Si un arma en `a` llega a `b`: en contacto, o a dos casillas la lanza
+    /// Si un arma en `a` llega a `b`: en contacto (también por una escalera)
+    /// o en el cubo de golpe de una casilla, que suma un nivel arriba o abajo
+    /// (contrato 17, §6.1.3); o a dos casillas en el mismo nivel la lanza
     /// (contrato 18, §5). Desarmado, como la espada.
     pub(super) fn llega(&self, a: Posicion, b: Posicion, arma: Option<Arma>) -> bool {
         self.contacto(a, b)
+            || self.a_alcance(a, b)
             || (arma.is_some_and(|a| equipo::alcance(a) >= 2) && terreno::alcance_dos(self, a, b))
     }
 
@@ -732,22 +735,21 @@ impl Encuentro {
                             }
                         }
                         _ => {
-                            let alcanzables =
-                                alcanzables_sin_salto.get_or_insert_with(|| {
-                                    let mut vistos: BTreeSet<Posicion> = [origen].into();
-                                    let mut pila = vec![origen];
-                                    while let Some(x) = pila.pop() {
-                                        for &(bb, c) in vista.pasos(x).iter() {
-                                            if !matches!(c, terreno::ClasePaso::Saltar(_))
-                                                && !bloqueadas.contains(&bb)
-                                                && vistos.insert(bb)
-                                            {
-                                                pila.push(bb);
-                                            }
+                            let alcanzables = alcanzables_sin_salto.get_or_insert_with(|| {
+                                let mut vistos: BTreeSet<Posicion> = [origen].into();
+                                let mut pila = vec![origen];
+                                while let Some(x) = pila.pop() {
+                                    for &(bb, c) in vista.pasos(x).iter() {
+                                        if !matches!(c, terreno::ClasePaso::Saltar(_))
+                                            && !bloqueadas.contains(&bb)
+                                            && vistos.insert(bb)
+                                        {
+                                            pila.push(bb);
                                         }
                                     }
-                                    vistos
-                                });
+                                }
+                                vistos
+                            });
                             if alcanzables.contains(&b) {
                                 continue;
                             }

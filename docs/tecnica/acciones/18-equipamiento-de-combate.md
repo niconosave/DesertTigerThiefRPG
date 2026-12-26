@@ -378,6 +378,12 @@ antes, la crea con la misma firma (§8).
 
 - `alcance_golpe(f)` = el mayor `alcance` entre sus armas: 2 si lleva lanza.
   `llega(a, b, arma)` dice si un arma en `a` llega a `b`.
+- **Con las acrobacias** (PLAN-2026-100, 2026-12-26): el alcance 1 de toda
+  arma es el contacto más el cubo de golpe del contrato 17 §6.1.3, que suma
+  un nivel arriba o abajo. Se conserva el contacto porque por una escalera el
+  cubo lo corta el escalón. La lanza llega a dos solo en el mismo nivel. El
+  mapa de peligro usa el mismo cubo; la postura no, porque no ve a nadie en
+  una pared ni en el agua.
 - **Llegar a dos casillas:** `b` está a alcance 2 de `a` si está a alcance 1,
   o si ninguna de las casillas del medio es pared ni sólido. Las del medio
   son, en cada eje, la del centro si la diferencia es 2, o las dos puntas si

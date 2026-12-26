@@ -40,7 +40,9 @@ el [PLAN-2026-098](../completados/2026-12-24-98-nadar.md) (nadar) están
 implementados y verificados en el juego, con sus escenarios extra
 reemplazados por un solo escenario combinado, el palacio de las tres
 travesías del [PLAN-2026-099](./2026-12-26-99-palacio-tres-travesias.md),
-seleccionable con `--combates "Tres travesías"`.
+seleccionable con `--combates "Tres travesías"`. El
+[PLAN-2026-100](./2026-12-26-100-integrar-acrobacias-y-equipamiento.md) junta
+las acrobacias con el equipamiento de combate.
 
 ## Rescatar personas
 
