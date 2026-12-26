@@ -391,6 +391,18 @@ el plan solo registra el enlace y el efecto sobre el trabajo.
     adelante);
   - la clase y el equipo de cada ficha en el encabezado del registro de
     combate (sugerencia mía, sin pedido del usuario).
+- El equipo en el tablero (hecho después del cierre, del 2026-12-24 al
+  2026-12-26, a pedido del usuario): piernas `Λ`; lanza, escudo y arma corta
+  al lado de la ficha según su guardia (tranquila, en alerta, lista para
+  pelear), del lado del rival, con la ficha dada vuelta si el rival está a
+  la izquierda. Queda para después:
+  - colores propios por personaje, junto con la letra;
+  - una reunión antes del combate donde el grupo elige qué armas lleva y el
+    jugador ve el equipo de cada uno;
+  - los glifos siguen en prueba (el usuario los va cambiando); los que vienen
+    de otra fuente no encajan del todo con la letra;
+  - el hacha y la maza no se ven en ningún combate: ninguna clase las lleva
+    sin lanza.
 - Deuda técnica de la postura (anotada el 2026-12-24 por pedido del usuario:
   es código anterior a este plan y funciona; se revisa después, con cuidado
   de no romper lo que anda). Medido con `medicion_pulsos`, todos los
