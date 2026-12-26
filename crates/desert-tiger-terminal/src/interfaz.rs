@@ -495,13 +495,18 @@ impl Interfaz {
             }
             // El chapoteo suena al llegar la vista del pulso: el nado no es un
             // foco, así que no hay etapa de efectos que lo dispare.
-            if v.efectos
+            let nadadores: Vec<usize> = v
+                .efectos
                 .iter()
-                .any(|e| matches!(e.clase, ClaseEfecto::Nado { .. }))
-            {
+                .filter_map(|e| match e.clase {
+                    ClaseEfecto::Nado { nadador, .. } => Some(nadador),
+                    _ => None,
+                })
+                .collect();
+            if !nadadores.is_empty() {
                 self.sonidos_combate.push(SonidoCombate::Nado);
             }
-            self.andan = andan(&v.fichas, &self.posiciones, self.pasos_bandos);
+            self.andan = andan(&v.fichas, &self.posiciones, self.pasos_bandos, &nadadores);
             self.posiciones = v.fichas.iter().map(|f| (f.id, (f.x, f.y, f.z))).collect();
         }
         let momento = crate::encuentro::momento(v, self.reloj_encuentro, self.intervalo_encuentro);
@@ -2885,15 +2890,19 @@ fn poner_celda(frame: &mut Frame<'_>, x: u16, y: u16, caracter: char, estilo: St
 /// Quienes cambiaron de casilla desde la vista anterior. Corre quien huye,
 /// quien va en un bando que acomete o persigue, y quien avanzó más de una
 /// casilla; el resto camina. Al que llevan en brazos no se lo oye: se oye a
-/// quien lo carga.
+/// quien lo carga. Quien nada tampoco pisa nada: suena el chapoteo.
 fn andan(
     fichas: &[desert_tiger_app::FichaEncuentro],
     antes: &[(usize, (u16, u16, u16))],
     bandos: [desert_tiger_app::PasoVisible; 2],
+    nadando: &[usize],
 ) -> PasoCombate {
     use desert_tiger_app::{PasoVisible, PosturaFicha};
     let mut paso = PasoCombate::default();
-    for f in fichas.iter().filter(|f| !f.transportado && !f.salio) {
+    for f in fichas
+        .iter()
+        .filter(|f| !f.transportado && !f.salio && !nadando.contains(&f.id))
+    {
         let Some(&(_, (x, y, z))) = antes.iter().find(|(id, _)| *id == f.id) else {
             continue;
         };
@@ -2964,7 +2973,7 @@ mod pruebas_pasos {
         ];
         let quietos = [PasoVisible::Quieto; 2];
         assert_eq!(
-            andan(&fichas, &antes, quietos),
+            andan(&fichas, &antes, quietos, &[]),
             PasoCombate {
                 marchan: 1,
                 corren: 1
@@ -2973,13 +2982,22 @@ mod pruebas_pasos {
         // El bando que acomete corre aunque avance una casilla.
         let acometen = [PasoVisible::Carrera, PasoVisible::Quieto];
         assert_eq!(
-            andan(&fichas, &antes, acometen),
+            andan(&fichas, &antes, acometen, &[]),
             PasoCombate {
                 marchan: 0,
                 corren: 2
             }
         );
-        assert!(andan(&fichas, &[], quietos).quieto());
+        assert!(andan(&fichas, &[], quietos, &[]).quieto());
+        // Quien nada cambió de casilla, pero no se le oyen los pasos.
+        assert_eq!(
+            andan(&fichas, &antes, acometen, &[0]),
+            PasoCombate {
+                marchan: 0,
+                corren: 1
+            }
+        );
+        assert!(andan(&fichas, &antes, quietos, &[0, 2]).quieto());
     }
 }
 

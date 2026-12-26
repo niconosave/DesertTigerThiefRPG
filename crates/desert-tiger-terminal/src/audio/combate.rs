@@ -495,14 +495,23 @@ impl GeneradorCombate {
                 self.garganta(d, 600.0, tono * 1.1, tono * 0.75, 0.6, VOCAL_A, 0.3, l);
             }
             SonidoCombate::Nado => {
-                // Ruido corto y acuoso, sin ocupar el espacio de una pisada.
+                // Chapoteo audible: dos brazadas de ruido acuoso con un golpe
+                // grave suave, bien por encima del nivel de una pisada.
                 self.ruido(
                     0,
-                    170.0,
-                    0.16,
+                    240.0,
+                    0.5,
                     Forma::Percusion,
-                    &[(Clase::Banda, 900.0, 0.32), (Clase::Altos, 2400.0, 0.18)],
+                    &[(Clase::Banda, 800.0, 0.7), (Clase::Altos, 2600.0, 0.7)],
                 );
+                self.ruido(
+                    self.ms(110.0),
+                    190.0,
+                    0.38,
+                    Forma::Percusion,
+                    &[(Clase::Banda, 1000.0, 0.7), (Clase::Altos, 3200.0, 0.7)],
+                );
+                self.golpe(0, 90.0, 90.0, 55.0, 0.28);
             }
             SonidoCombate::Oye(t) => {
                 let l = Laringe::de(t);
@@ -845,7 +854,7 @@ impl GeneradorCombate {
 mod pruebas {
     use super::*;
 
-    const TODOS: [SonidoCombate; 18] = [
+    const TODOS: [SonidoCombate; 19] = [
         SonidoCombate::Oye(Timbre::Humano),
         SonidoCombate::Oye(Timbre::Tigre),
         SonidoCombate::Alarma(Timbre::Humano),
@@ -864,6 +873,7 @@ mod pruebas {
         SonidoCombate::Libera(Timbre::Humano),
         SonidoCombate::Libera(Timbre::Tigre),
         SonidoCombate::Acometida,
+        SonidoCombate::Nado,
     ];
 
     fn energia(g: &mut GeneradorCombate, muestras: usize) -> f64 {
