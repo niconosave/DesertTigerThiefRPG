@@ -855,8 +855,10 @@ Con esa separación:
   caída, o un chapuzón si cae al agua). Trepar llega a la pantalla como un
   efecto que no es foco, igual que nadar, y suena una vez por pulso (manos en
   la pared, sin voz; garras en la gente tigre). El chapoteo de nadar son dos
-  brazadas con el ruido claro de las olas del ambiente, casi sin graves, que
-  sube rápido y se apaga en un respiro. Se probaron y quitaron las burbujas
+  brazadas, cada una en dos partes: el brazo que entra (un chapuzón chico y
+  claro, con salpicaduras) y el arrastre (agua que corre, un ruido que baja de
+  tono y se apaga de a poco). Una versión anterior, ruido claro que subía y
+  se cortaba, sonaba a sierra. Se probaron y quitaron las burbujas
   (gotas en un vaso), los graves con ataque seco (golpe en madera hueca) y la
   voz al trepar (sonaba a quejarse de golpes).
   Quien salta, trepa o nada no se cuenta entre los que marchan o corren.

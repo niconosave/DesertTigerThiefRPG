@@ -789,30 +789,49 @@ impl GeneradorCombate {
         );
     }
 
-    /// Una brazada: el ruido de las olas, la estática ancha y clara del
-    /// ambiente del mar, que sube rápido y se apaga en un respiro. Casi sin
-    /// graves: con graves y un ataque seco sonaba a golpe sobre madera hueca.
+    /// Una brazada, en dos partes. El brazo que entra: un chapuzón chico,
+    /// claro y corto, con salpicaduras sueltas (sin graves: con graves y
+    /// ataque seco sonaba a golpe en madera hueca). Y el arrastre: agua que
+    /// corre, un ruido que baja de tono y se apaga de a poco (si sube y se
+    /// corta de golpe suena a sierra).
     fn brazada(&mut self, espera: u32, fuerza: f32, largo: f32) {
         self.ruido(
             espera,
-            300.0 * largo,
-            0.36 * fuerza,
-            Forma::Campana,
-            &[(Clase::Altos, 400.0, 0.7), (Clase::Bajos, 2400.0, 0.7)],
+            90.0 * largo,
+            0.54 * fuerza,
+            Forma::Percusion,
+            &[(Clase::Altos, 900.0, 0.7), (Clase::Bajos, 4500.0, 0.7)],
         );
-        self.ruido(
+        self.granos(
             espera,
-            260.0 * largo,
-            0.23 * fuerza,
-            Forma::Campana,
-            &[(Clase::Altos, 1500.0, 0.7), (Clase::Bajos, 5000.0, 0.7)],
+            140.0 * largo,
+            7.0,
+            0.9,
+            0.4 * fuerza,
+            Forma::Percusion,
+            &[(Clase::Banda, 2200.0, 0.8)],
         );
+        let arrastre = espera + self.ms(45.0);
+        let desde = self.azar.rango(1700.0, 2100.0);
+        let mut agua = self.voz(
+            arrastre,
+            340.0 * largo,
+            0.58 * fuerza,
+            Forma::Percusion,
+            Fuente::Ruido {
+                barrido: Some((desde, desde * 0.4, 0.9)),
+            },
+        );
+        agua.filtros[0] = Filtro::nuevo(Clase::Banda, desde, 0.9, self.frecuencia);
+        agua.usados = 1;
+        self.agregar(agua);
+        // Un poco de cuerpo, muy bajo.
         self.ruido(
-            espera,
+            arrastre,
             300.0 * largo,
-            0.1 * fuerza,
-            Forma::Campana,
-            &[(Clase::Altos, 120.0, 0.7), (Clase::Bajos, 500.0, 0.7)],
+            0.14 * fuerza,
+            Forma::Percusion,
+            &[(Clase::Altos, 150.0, 0.7), (Clase::Bajos, 600.0, 0.7)],
         );
     }
 
