@@ -46,7 +46,12 @@ impl Encuentro {
                     && !self.en_carrera(antes[j].id)
                     && matches!(
                         intentos[j],
-                        Intento::Mover(_) | Intento::Salir | Intento::Huir
+                        Intento::Mover(_)
+                            | Intento::Trepar(_)
+                            | Intento::Saltar(_)
+                            | Intento::Nadar(_)
+                            | Intento::Salir
+                            | Intento::Huir
                     )
                     && self.alcanza(antes, i, j)
                     && self.ubicado(antes[i].id, antes[j].id)

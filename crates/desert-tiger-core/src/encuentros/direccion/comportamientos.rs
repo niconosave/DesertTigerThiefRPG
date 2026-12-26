@@ -118,6 +118,9 @@ pub enum Papel {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ClaseAccion {
     Moverse,
+    Trepar,
+    Saltar,
+    Nadar,
     Atacar,
     ActuarSobreObjetivo,
     Recoger,
@@ -129,6 +132,9 @@ impl ClaseAccion {
     pub(in crate::encuentros) fn de(intento: &Intento) -> Self {
         match intento {
             Intento::Mover(_) => Self::Moverse,
+            Intento::Trepar(_) => Self::Trepar,
+            Intento::Saltar(_) => Self::Saltar,
+            Intento::Nadar(_) => Self::Nadar,
             Intento::Atacar(..) => Self::Atacar,
             Intento::Liberar | Intento::TomarObjeto => Self::ActuarSobreObjetivo,
             Intento::Recoger(_) | Intento::Soltar => Self::Recoger,
@@ -258,8 +264,10 @@ impl Encuentro {
             return None;
         }
         self.fichas.iter().enumerate().find_map(|(j, e)| {
-            (e.aliado != f.aliado && e.pelea() && self.alcanza(&self.fichas, i, j))
-                .then(|| self.atacar(i, j))
+            (e.aliado != f.aliado
+                && (e.pelea() || e.derribado)
+                && self.alcanza(&self.fichas, i, j))
+            .then(|| self.atacar(i, j))
         })
     }
     pub(in crate::encuentros) fn frontera_exploracion(&self, i: usize) -> Option<Posicion> {
@@ -471,7 +479,7 @@ impl Encuentro {
     fn destino_propuesto(&self, i: usize, papel: Papel, intento: &Intento) -> Option<Posicion> {
         let f = &self.fichas[i];
         match intento {
-            Intento::Mover(p) => match papel {
+            Intento::Mover(p) | Intento::Trepar(p) | Intento::Saltar(p) | Intento::Nadar(p) => match papel {
                 Papel::Evacuado => Some(self.entrada),
                 Papel::Portador(id) => self.ficha(id).map(|h| h.posicion),
                 Papel::Linea(p) => Some(p),
@@ -540,7 +548,12 @@ impl Encuentro {
             {
                 match destino {
                     // El destino de exploración se pierde al pasar a otra clase de acción.
-                    Some(p) if clase == ClaseAccion::Moverse => {
+                    Some(p)
+                        if clase == ClaseAccion::Moverse
+                            || clase == ClaseAccion::Trepar
+                            || clase == ClaseAccion::Saltar
+                            || clase == ClaseAccion::Nadar =>
+                    {
                         b.destinos.insert(ficha, p);
                     }
                     Some(p) if b.tipo != TipoComportamiento::Explorar => {

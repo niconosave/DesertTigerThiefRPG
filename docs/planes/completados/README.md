@@ -191,3 +191,6 @@ huellas idénticas en todas las etapas:
 - [PLAN-2026-096](./2026-12-24-96-equipamiento-de-combate.md): el
   equipamiento de combate; armas, escudos, cascos y armaduras de cada clase,
   editables en el contenido.
+- [PLAN-2026-098](./2026-12-24-98-nadar.md): nadar en encuentros (superficie
+  de agua profunda, aristas tipadas, chapoteo sin pausa ni pisadas y
+  escenario `Agua`), probado por el usuario el 2026-12-26.

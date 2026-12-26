@@ -65,6 +65,9 @@ pub(super) fn fichas(
                     presente: presente
                         || matches!(clase, ClaseGenerico::GuardiaCiudad | ClaseGenerico::Soldado),
                     dormido: false,
+                    derribado: false,
+                    fallos_trepando: 0,
+                    fallos_saltando: 0,
                     equipo: clase_personaje
                         .map(|c| clases.equipo(c))
                         .unwrap_or_default(),
@@ -116,6 +119,9 @@ fn ficha_de_actor(
         transportado_por: None,
         presente: false,
         dormido: false,
+        derribado: false,
+        fallos_trepando: 0,
+        fallos_saltando: 0,
         equipo: clases.equipo(clase),
         clase_personaje: Some(clase),
     })

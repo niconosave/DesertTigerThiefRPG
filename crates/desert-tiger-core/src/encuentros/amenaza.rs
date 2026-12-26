@@ -169,7 +169,8 @@ impl Encuentro {
             if dist[ia] != d {
                 continue;
             }
-            for &(b, pulsos) in vista.pasos(a).iter() {
+            for &(b, clase) in vista.pasos(a).iter() {
+                let pulsos = clase.pulsos();
                 let Some(ib) = dims.casilla(b).map(|c| c.indice()) else {
                     continue;
                 };

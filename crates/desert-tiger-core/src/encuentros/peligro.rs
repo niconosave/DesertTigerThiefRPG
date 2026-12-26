@@ -224,7 +224,7 @@ impl<'a> MapaPeligro<'a> {
                 pasos
                     .iter()
                     .filter(|_| !trabado)
-                    .filter(|&&(b, pulsos)| pulsos <= ALCANCE_INMEDIATO && libre(b))
+                    .filter(|&&(b, clase)| clase.pulsos() <= ALCANCE_INMEDIATO && libre(b))
                     .map(|&(b, _)| b),
             );
             // Desde cada parada pega en contacto o, con lanza, a dos.
@@ -289,6 +289,10 @@ impl<'a> MapaPeligro<'a> {
             }
         }
         let mut limite = HORIZONTE_AMENAZA;
+        // Un salto solo cuenta hacia destinos que no se alcanzan sin saltar
+        // desde esta fuente (contrato 17 §6.5): si caminando se llega, el
+        // salto no es un atajo de llegada. Perezoso, como en las rutas físicas.
+        let mut alcanzables_sin_salto: Option<std::collections::BTreeSet<Posicion>> = None;
         // Los pasos cuestan 1 o 2: una cola por pulso de llegada alcanza.
         let mut colas: [VecDeque<Posicion>; 3] = Default::default();
         colas[0].push_back(inicio);
@@ -308,14 +312,50 @@ impl<'a> MapaPeligro<'a> {
                     }
                     continue;
                 }
-                for &(b, pulsos) in self.escena.pasos(a).iter() {
+                for &(b, clase) in self.escena.pasos(a).iter() {
+                    if matches!(clase, mundo::terreno::ClasePaso::Saltar(_))
+                        && match (self.escena.componente(inicio), self.escena.componente(b)) {
+                            (Some(co), Some(cd)) => co == cd,
+                            _ => false,
+                        }
+                    {
+                        continue;
+                    }
+                    if matches!(clase, mundo::terreno::ClasePaso::Saltar(_)) {
+                        let alcanzables =
+                            alcanzables_sin_salto.get_or_insert_with(|| {
+                                let mut vistos = std::collections::BTreeSet::from([inicio]);
+                                let mut pila = vec![inicio];
+                                while let Some(x) = pila.pop() {
+                                    for &(bb, cc) in self.escena.pasos(x).iter() {
+                                        if !matches!(cc, mundo::terreno::ClasePaso::Saltar(_))
+                                            && (self.escena.transitable_abriendo(bb)
+                                                || mundo::terreno::apoyado_transitable(
+                                                    &self.escena,
+                                                    bb,
+                                                ))
+                                            && vistos.insert(bb)
+                                        {
+                                            pila.push(bb);
+                                        }
+                                    }
+                                }
+                                vistos
+                            });
+                        if alcanzables.contains(&b) {
+                            continue;
+                        }
+                    }
+                    let pulsos = clase.pulsos();
                     if tiempos.contains_key(&b) {
                         continue;
                     }
                     // `puede_ocupar`: el terreno (transitable, abriendo) y la
                     // primera ficha que ocupa la columna. Los compañeros de la
                     // fuente se mueven: no la detienen.
-                    if !self.escena.transitable_abriendo(b) {
+                    if !self.escena.transitable_abriendo(b)
+                        && !mundo::terreno::apoyado_transitable(&self.escena, b)
+                    {
                         continue;
                     }
                     let ocupante = columnas
@@ -340,19 +380,32 @@ impl<'a> MapaPeligro<'a> {
     // Consultas.
 
     /// Lo que tarda un rival con `alcance` en poder pegar en `p`: en pararse en una
-    /// casilla desde la que le llega, en contacto o, con lanza, a dos.
+    /// casilla desde la que le llega: en el cubo de golpe (también un nivel
+    /// arriba o abajo, trepe una ficha o no) o, con lanza, a dos.
     fn ataque(&self, alcance: u8, tiempos: &Tiempos, p: Posicion) -> Option<u8> {
         let a_dos = if alcance >= 2 {
             self.escena.a_dos(p)
         } else {
             mundo::terreno::Vecinos::nuevo()
         };
-        self.escena
-            .contactos(p)
-            .into_iter()
-            .chain(a_dos)
-            .filter_map(|q| tiempos.tiempo(&q))
-            .min()
+        let mut mejor: Option<u8> = a_dos.into_iter().filter_map(|q| tiempos.tiempo(&q)).min();
+        for dz in -1i32..=1 {
+            for dy in -1i32..=1 {
+                for dx in -1i32..=1 {
+                    let q = Posicion {
+                        x: (i32::from(p.x) + dx) as u16,
+                        y: (i32::from(p.y) + dy) as u16,
+                        z: (i32::from(p.z) + dz) as u16,
+                    };
+                    if mundo::terreno::a_alcance_golpe(&self.escena, q, p, 1)
+                        && let Some(t) = tiempos.tiempo(&q)
+                    {
+                        mejor = Some(mejor.map_or(t, |m: u8| m.min(t)));
+                    }
+                }
+            }
+        }
+        mejor
     }
     pub(super) fn llegada_rival(&self, p: Posicion) -> Option<u8> {
         self.alcance_rival
@@ -527,29 +580,30 @@ mod pruebas {
     }
 
     #[test]
-    fn peligro_freno_pasillo_de_ancho_uno() {
-        // 1 atacante, objetivo y 1 defensor.
+    fn peligro_la_trepada_rodea_el_pasillo() {
+        // 1 atacante, objetivo y 1 defensor. Antes de trepar, el defensor
+        // detrás del hueco frenaba al atacante y nada de lo que estaba detrás
+        // de él se alcanzaba. Con el contrato 17 la pared baja se trepa: el
+        // atacante bordea la cara del muro junto al hueco y sale al este.
         let mut e = campo(1, 2);
         pared_con_hueco(&mut e, 8..=8);
         ubicar(&mut e, 0, 2, 8);
         ubicar(&mut e, 1, 28, 2); // objetivo, lejos
         ubicar(&mut e, 2, 11, 8); // defensor detrás del hueco
         let m = mapa_defensores(&e);
-        for y in 0..e.alto {
-            for x in 12..e.ancho {
-                let alcanzada = m
-                    .alcance_rival
-                    .iter()
-                    .any(|(_, t, _)| t.contains_key(&p(x, y)));
-                assert!(!alcanzada, "({x},{y}) no debería alcanzarse");
-            }
-        }
         // El hueco se alcanza y desde él se ataca al defensor: es la punta.
         assert_eq!(m.llegada_rival(p(11, 8)), Some(8));
         assert!(
             m.frente()
                 .iter()
                 .any(|q| q.casilla == p(10, 8) && q.llegada == 8)
+        );
+        // Y trepando junto al hueco llega al este del muro.
+        assert!(
+            m.alcance_rival
+                .iter()
+                .any(|(_, t, _)| t.contains_key(&p(12, 8))),
+            "el este del muro debería alcanzarse trepando"
         );
     }
 

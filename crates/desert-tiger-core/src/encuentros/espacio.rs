@@ -14,9 +14,11 @@ pub(crate) type MapaRutas = BTreeMap<Posicion, (u32, Posicion)>;
 #[derive(Clone)]
 pub(crate) struct ClaveRutas {
     grafo: std::sync::Arc<mundo::grafo::GrafoPasos>,
-    desde: (Posicion, bool),
-    /// Fichas en pie: identidad, posición, bando y si es un civil.
-    fichas: Vec<(IdFicha, Posicion, bool, bool)>,
+    desde: (Posicion, bool, bool),
+    /// Fichas en pie: identidad, posición, bando, si es un civil y cuántos
+    /// fallos trepando/saltando lleva (al llegar a cinco, sus rutas pierden
+    /// esa acrobacia).
+    fichas: Vec<(IdFicha, Posicion, bool, bool, u8, u8)>,
     /// Las sigilosas dependen de la previsión de los guardias, que se hace
     /// una vez por pulso: valen solo en el pulso en que se buscaron.
     sigilo: Option<u64>,
@@ -27,12 +29,22 @@ impl ClaveRutas {
         let f = &vista.fichas()[desde];
         Self {
             grafo: std::sync::Arc::clone(vista.grafo()),
-            desde: (f.posicion, f.aliado),
+            // Llevar el botín cambia las rutas: ninguna arista de nado.
+            desde: (f.posicion, f.aliado, vista.es_portador(f.id)),
             fichas: vista
                 .fichas()
                 .iter()
                 .filter(|f| f.puede_actuar())
-                .map(|f| (f.id, f.posicion, f.aliado, f.presente))
+                .map(|f| {
+                    (
+                        f.id,
+                        f.posicion,
+                        f.aliado,
+                        f.presente,
+                        f.fallos_trepando,
+                        f.fallos_saltando,
+                    )
+                })
                 .collect(),
             sigilo,
         }
@@ -96,7 +108,7 @@ impl Encuentro {
             if f.salio || f.transportado_por.is_some() {
                 continue;
             }
-            if !self.suelo(f.posicion) {
+            if !terreno::apoyado(self, f.posicion) {
                 return Err(PerfilNoCabe(f.posicion));
             }
             if f.puede_actuar() {
@@ -324,6 +336,54 @@ impl Encuentro {
         terreno::transicion_vertical(self, a, b)
     }
 
+    /// Si una ficha puede estar en `p` durante el encuentro: suelo firme o
+    /// pegada a una pared. La entrada, el botín y la colocación siguen
+    /// exigiendo suelo firme en sus propias validaciones.
+    pub(super) fn apoyado(&self, p: Posicion) -> bool {
+        terreno::apoyado(self, p)
+    }
+
+    /// Si el paso de `a` a `b` es una trepada (y no caminar/escalera).
+    pub(super) fn es_trepa(&self, a: Posicion, b: Posicion) -> bool {
+        terreno::es_trepa(self, a, b)
+    }
+
+    /// Si desde `a` se llega a `b` con el cubo de golpe de una casilla.
+    pub(super) fn a_alcance(&self, a: Posicion, b: Posicion) -> bool {
+        terreno::a_alcance_golpe(self, a, b, 1)
+    }
+
+    /// La intención para dar el primer paso de una ruta: trepar si el par
+    /// origen/destino es una arista de trepada, caminar en caso contrario.
+    /// Un solo lugar clasifica el paso, para rutas de decisión y tácticas.
+    pub(super) fn intento_hacia(&self, desde: Posicion, primero: Posicion) -> Intento {
+        if self.es_trepa(desde, primero) {
+            Intento::Trepar(primero)
+        } else if terreno::es_salto(self, desde, primero) {
+            Intento::Saltar(primero)
+        } else if terreno::es_nado(self, desde, primero) {
+            Intento::Nadar(primero)
+        } else {
+            Intento::Mover(primero)
+        }
+    }
+
+    /// Primer paso de una ficha concreta. El botín no flota: quien lo lleva
+    /// debe buscar una ruta que no incluya agua profunda.
+    pub(super) fn intento_hacia_ficha(&self, i: usize, primero: Posicion) -> Intento {
+        let intento = self.intento_hacia(self.fichas[i].posicion, primero);
+        if matches!(intento, Intento::Nadar(_))
+            && self
+                .botin
+                .as_ref()
+                .is_some_and(|b| b.portador == Some(self.fichas[i].id))
+        {
+            Intento::Esperar
+        } else {
+            intento
+        }
+    }
+
     pub(super) fn vecinos(&self, p: Posicion) -> terreno::Vecinos {
         self.grafo_real()
             .vecinos(p)
@@ -499,7 +559,7 @@ impl Encuentro {
             return;
         }
         let _perfil = crate::perfil::medir("recorrer_rutas");
-        self.recorrer_fisicas(&vista, desde, |_| Some(0), visitar);
+        self.recorrer_fisicas(&vista, desde, true, |_| Some(0), visitar);
     }
 
     /// Como `recorrer_rutas`, pero cada casilla cuesta además lo que diga
@@ -519,7 +579,7 @@ impl Encuentro {
             return;
         };
         let _perfil = crate::perfil::medir("rutas_con_peligro");
-        self.recorrer_fisicas(&vista, desde, extra, visitar);
+        self.recorrer_fisicas(&vista, desde, true, extra, visitar);
     }
 
     /// Como `ruta_hacia`, con el costo `extra` de `recorrer_rutas_con`.
@@ -559,6 +619,28 @@ impl Encuentro {
         self.recorrer_fisicas(
             vista,
             desde,
+            true,
+            |_| Some(0),
+            |p, coste, primero| {
+                mapa.insert(p, (coste, primero));
+                false
+            },
+        );
+        mapa
+    }
+
+    /// Como `rutas_fisicas`, pero sin usar ninguna trepada en ningún tramo:
+    /// la usan las capturas al cerrar (contrato 17, §6.1.6).
+    pub(super) fn rutas_sin_trepar(
+        &self,
+        vista: &Perspectiva,
+        desde: usize,
+    ) -> BTreeMap<Posicion, (u32, Posicion)> {
+        let mut mapa = BTreeMap::new();
+        self.recorrer_fisicas(
+            vista,
+            desde,
+            false,
             |_| Some(0),
             |p, coste, primero| {
                 mapa.insert(p, (coste, primero));
@@ -576,6 +658,7 @@ impl Encuentro {
         &self,
         vista: &Perspectiva,
         desde: usize,
+        con_trepadas: bool,
         extra: impl Fn(Posicion) -> Option<u32>,
         mut visitar: impl FnMut(Posicion, u32, Posicion) -> bool,
     ) {
@@ -613,6 +696,11 @@ impl Encuentro {
         costo[c0.indice()] = 0;
         primero[c0.indice()] = Some(origen);
         let mut cola = BinaryHeap::from([Reverse((0u32, origen))]);
+        // Un salto solo se ofrece a destinos que no se alcanzan sin saltar
+        // desde este origen (contrato 17 §6.5.4): en campo abierto o con un
+        // rodeo caminable, saltar no es un atajo de ruta. Se calcula perezoso,
+        // la primera vez que la búsqueda encuentra un salto.
+        let mut alcanzables_sin_salto: Option<BTreeSet<Posicion>> = None;
         while let Some(Reverse((coste, a))) = cola.pop() {
             let ia = dims.casilla(a).map_or(usize::MAX, |c| c.indice());
             if costo[ia] != coste {
@@ -623,7 +711,49 @@ impl Encuentro {
             {
                 return;
             }
-            for &(b, n) in vista.pasos(a).iter() {
+            for &(b, clase) in vista.pasos(a).iter() {
+                if (clase == terreno::ClasePaso::Trepar
+                    && (!con_trepadas || ficha.fallos_trepando >= 5))
+                    || (matches!(clase, terreno::ClasePaso::Saltar(_))
+                        && (!con_trepadas || ficha.fallos_saltando >= 5))
+                    // El botín no flota: la ruta del portador no nada.
+                    || (clase == terreno::ClasePaso::Nadar && vista.es_portador(ficha.id))
+                {
+                    continue;
+                }
+                if matches!(clase, terreno::ClasePaso::Saltar(_)) {
+                    // Vía rápida: componentes precalculadas del grafo. Solo si
+                    // el origen no está en el grafo (apoyado sin caché) se
+                    // busca el alcance caminable a mano, una vez por búsqueda.
+                    match (vista.componente(origen), vista.componente(b)) {
+                        (Some(co), Some(cd)) => {
+                            if co == cd {
+                                continue;
+                            }
+                        }
+                        _ => {
+                            let alcanzables =
+                                alcanzables_sin_salto.get_or_insert_with(|| {
+                                    let mut vistos: BTreeSet<Posicion> = [origen].into();
+                                    let mut pila = vec![origen];
+                                    while let Some(x) = pila.pop() {
+                                        for &(bb, c) in vista.pasos(x).iter() {
+                                            if !matches!(c, terreno::ClasePaso::Saltar(_))
+                                                && !bloqueadas.contains(&bb)
+                                                && vistos.insert(bb)
+                                            {
+                                                pila.push(bb);
+                                            }
+                                        }
+                                    }
+                                    vistos
+                                });
+                            if alcanzables.contains(&b) {
+                                continue;
+                            }
+                        }
+                    }
+                }
                 if bloqueadas.contains(&b) {
                     continue;
                 }
@@ -633,7 +763,7 @@ impl Encuentro {
                 let Some(mas) = extra(b) else {
                     continue;
                 };
-                let nuevo = coste + u32::from(n) + mas + u32::from(civiles.contains(&b));
+                let nuevo = coste + clase.costo_ruta() + mas + u32::from(civiles.contains(&b));
                 if costo[ib] <= nuevo {
                     continue;
                 }

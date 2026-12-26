@@ -164,15 +164,20 @@ pub(in crate::encuentros) struct Evaluador {
     pelean: BTreeMap<IdFicha, choque::Combatiente>,
     /// Llegadas de cada ficha, calculadas una vez por evaluador.
     llegadas: std::cell::RefCell<BTreeMap<IdFicha, std::rc::Rc<BTreeMap<Posicion, u8>>>>,
+    /// Fallos trepando de cada ficha: al llegar a cinco, sus rutas pierden las
+    /// trepadas (contrato 17).
+    fallos_trepando: BTreeMap<IdFicha, u8>,
+    /// Fallos saltando de cada ficha, con su propia cuenta (contrato 17 §6.5).
+    fallos_saltando: BTreeMap<IdFicha, u8>,
 }
 
 /// Las casillas transitables del lugar conocido, con sus pasos y contactos.
 pub(crate) struct EsqueletoEvaluador {
     posiciones: Vec<Posicion>,
     indice: IndicePosiciones,
-    /// Casillas a las que se puede dar un paso, con sus pulsos
-    /// (`ClasePaso::pulsos`).
-    pasos: Vec<Vec<(usize, u8)>>,
+    /// Casillas a las que se puede dar un paso, con la clase del paso (de ahí
+    /// salen sus pulsos y su costo de ruta).
+    pasos: Vec<Vec<(usize, super::mundo::terreno::ClasePaso)>>,
     /// Casillas en contacto cuerpo a cuerpo.
     contactos: Vec<Vec<usize>>,
     /// Casillas a dos a las que llega una lanza (contrato 18, §6.3). Vacías
@@ -233,6 +238,9 @@ impl EsqueletoEvaluador {
             return std::sync::Arc::clone(e);
         }
         let _perfil = crate::perfil::medir("EsqueletoEvaluador");
+        // Solo suelo firme: la postura de formación no trepa ni salta en esta
+        // entrega; quien cruza por acrobacia se mueve por las rutas de
+        // decisión (contrato 17 §6.3).
         let posiciones: Vec<Posicion> = escena
             .voxeles()
             .filter(|p| escena.transitable_abriendo(*p))
@@ -244,7 +252,18 @@ impl EsqueletoEvaluador {
                 escena
                     .pasos(*p)
                     .iter()
-                    .filter_map(|(q, n)| indice.get(q).map(|&i| (i, *n)))
+                    .filter_map(|(q, clase)| {
+                        if matches!(
+                            clase,
+                                super::mundo::terreno::ClasePaso::Trepar
+                                | super::mundo::terreno::ClasePaso::Saltar(_)
+                                | super::mundo::terreno::ClasePaso::Nadar
+                        ) {
+                            None
+                        } else {
+                            indice.get(q).map(|&i| (i, *clase))
+                        }
+                    })
                     .collect()
             })
             .collect();
@@ -375,11 +394,51 @@ impl Evaluador {
                 .map(|f| (f.id, choque::Combatiente::de(enc, f)))
                 .collect(),
             llegadas: Default::default(),
+            fallos_trepando: enc
+                .fichas
+                .iter()
+                .map(|f| (f.id, f.fallos_trepando))
+                .collect(),
+            fallos_saltando: enc
+                .fichas
+                .iter()
+                .map(|f| (f.id, f.fallos_saltando))
+                .collect(),
         }
     }
 
     pub(in crate::encuentros) fn hay_rivales(&self) -> bool {
         !self.fuentes.is_empty()
+    }
+
+    /// Si la ficha que parte del índice `origen` ya agotó sus fallos de la
+    /// acrobacia `clase`: sus búsquedas no usan esas aristas.
+    fn agotado_desde(
+        &self,
+        origen: usize,
+        clase: super::mundo::terreno::ClasePaso,
+    ) -> bool {
+        let id = self
+            .fuentes
+            .iter()
+            .find(|(_, s)| *s == origen)
+            .map(|(id, _)| *id)
+            .or_else(|| {
+                self.actuales
+                    .iter()
+                    .find(|(_, p)| self.base.indice.get(p).copied() == Some(origen))
+                    .map(|(id, _)| *id)
+            });
+        let Some(id) = id else { return false };
+        match clase {
+            super::mundo::terreno::ClasePaso::Trepar => {
+                self.fallos_trepando.get(&id).copied().unwrap_or(0) >= 5
+            }
+            super::mundo::terreno::ClasePaso::Saltar(_) => {
+                self.fallos_saltando.get(&id).copied().unwrap_or(0) >= 5
+            }
+            _ => false,
+        }
     }
 
     /// Llegadas sobre el grafo de pasos, cada uno con sus pulsos, hasta
@@ -399,8 +458,11 @@ impl Evaluador {
             if t != tiempos[a] || t >= limite || freno.contains(&a) {
                 continue;
             }
-            for &(b, n) in &self.base.pasos[a] {
-                let tb = t.saturating_add(n + self.civil(b));
+            for &(b, clase) in &self.base.pasos[a] {
+                if self.agotado_desde(origen, clase) {
+                    continue;
+                }
+                let tb = t.saturating_add(clase.pulsos() + self.civil(b));
                 if tb > limite || tiempos[b] <= tb || bloqueadas.contains(&b) {
                     continue;
                 }
@@ -612,8 +674,8 @@ impl Evaluador {
             if t != tiempos[a] {
                 continue;
             }
-            for &(b, n) in &self.base.pasos[a] {
-                let tb = t.saturating_add(n);
+            for &(b, clase) in &self.base.pasos[a] {
+                let tb = t.saturating_add(clase.pulsos());
                 if tiempos[b] <= tb || ocupadas.contains(&b) {
                     continue;
                 }
@@ -682,6 +744,17 @@ impl Evaluador {
                 .chain(
                     self.base.pasos[origen]
                         .iter()
+                        .filter(|(_, clase)| {
+                            !matches!(
+                                clase,
+                                super::mundo::terreno::ClasePaso::Trepar
+                                    | super::mundo::terreno::ClasePaso::Saltar(_)
+                                    | super::mundo::terreno::ClasePaso::Nadar
+                            ) || (matches!(clase, super::mundo::terreno::ClasePaso::Trepar)
+                                && self.fallos_trepando.get(&id).copied().unwrap_or(0) < 5)
+                                || (matches!(clase, super::mundo::terreno::ClasePaso::Saltar(_))
+                                    && self.fallos_saltando.get(&id).copied().unwrap_or(0) < 5)
+                        })
                         .map(|&(c, _)| c)
                         .filter(|c| !ocupadas.contains(c)),
                 )
@@ -823,7 +896,11 @@ impl Evaluador {
             if nodos[a].tiempo >= limite {
                 continue;
             }
-            for &(b, n) in &self.base.pasos[a] {
+            for &(b, clase) in &self.base.pasos[a] {
+                if self.agotado_desde(origen, clase) {
+                    continue;
+                }
+                let n = clase.pulsos();
                 let tiempo = nodos[a].tiempo.saturating_add(n + self.civil(b));
                 if rivales.contains(&b) {
                     continue;
@@ -834,7 +911,8 @@ impl Evaluador {
                     0
                 };
                 let costo_b = costo
-                    + u32::from(n + self.civil(b))
+                    + clase.costo_ruta()
+                    + u32::from(self.civil(b))
                     + salida
                     + if amenaza[b] <= tiempo { riesgo } else { 0 }
                     + if aliados.contains(&b) {

@@ -70,6 +70,11 @@ const ESCALERA: Vacia = Vacia {
     obstaculo: Obstaculo::Escalera,
     ..CHICO
 };
+const TRES_TRAVESIAS: Vacia = Vacia {
+    ancho: 48,
+    alto: 28,
+    obstaculo: Obstaculo::TresTravesias,
+};
 /// Cerca: a unos pocos pulsos, sin tiempo de sobra para acomodarse.
 const CERCA: u16 = 16;
 /// Lejos: los rivales en el otro extremo; hay tiempo para acomodarse.
@@ -236,6 +241,26 @@ const COMBATES: &[CombateDePrueba] = &[
 /// Los combates de prueba, en orden.
 pub fn combates_de_prueba() -> &'static [CombateDePrueba] {
     COMBATES
+}
+
+/// Combates de prueba jugables a mano por filtro, fuera de la serie automática:
+/// no los juega `la_serie_llega_a_los_resultados`.
+const COMBATES_EXTRA: &[CombateDePrueba] = &[CombateDePrueba {
+    separacion: 0,
+    robo: true,
+    ..combate(
+        "Tres travesías, robo, 3 contra 1, en alerta",
+        TRES_TRAVESIAS,
+        3,
+        1,
+        Inicio::Alerta,
+        false,
+    )
+}];
+
+/// Los combates extra, seleccionables por filtro en la terminal.
+pub fn combates_extra_de_prueba() -> &'static [CombateDePrueba] {
+    COMBATES_EXTRA
 }
 
 /// Lo que el tesoro de la evacuación está adelante del grupo: el viaje
@@ -443,6 +468,34 @@ impl CombateDePrueba {
         let rivales: Vec<usize> = (0..e.fichas.len())
             .filter(|&i| !e.fichas[i].aliado)
             .collect();
+        if vacia.obstaculo == Obstaculo::TresTravesias {
+            // El palacio-isla: el grupo en la esquina suroeste de la orilla,
+            // el defensor dentro del salón y el tesoro en su plataforma.
+            let en_grupo = [(2, 25, 3), (3, 25, 3), (2, 24, 3)];
+            for (k, &i) in grupo.iter().enumerate() {
+                let (x, y, z) = en_grupo[k % en_grupo.len()];
+                e.fichas[i].posicion = Posicion { x, y, z };
+            }
+            // El defensor espera en la orilla este, ya herido de un golpe: si
+            // el combate ocurriera dentro del palacio, un caído propio no
+            // podría salir (quien carga no trepa ni salta) y el robo se
+            // trabaría sin solución.
+            let en_rivales = [(44, 27, 3), (45, 26, 3), (45, 25, 3)];
+            for (k, &i) in rivales.iter().enumerate() {
+                let (x, y, z) = en_rivales[k % en_rivales.len()];
+                e.fichas[i].posicion = Posicion { x, y, z };
+                e.fichas[i].golpes = 1;
+            }
+            if self.robo {
+                if let Some(b) = &mut e.botin {
+                    b.posicion = Posicion { x: 32, y: 12, z: 4 };
+                }
+                // El caído espera en la orilla, no junto al tesoro: quien lo
+                // carga no puede saltar ni trepar, y dentro del palacio eso
+                // lo dejaría atrapado en la plataforma sin salida.
+            }
+            return Ok(());
+        }
         for (k, p) in bloque(grupo.len(), frente_grupo, medio, -1)
             .into_iter()
             .enumerate()
@@ -535,6 +588,7 @@ fn dispersos(
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    use crate::encuentros::mundo::terreno::Terreno;
     use std::num::NonZeroUsize;
 
     struct Lcg(u64);
@@ -549,6 +603,395 @@ mod pruebas {
                 .wrapping_add(1442695040888963407);
             Ok(((self.0 >> 33) % n.get() as u64) as usize)
         }
+    }
+
+    /// Azar fijo: siempre el mismo índice (dado = índice + 1).
+    struct Secuencia(usize);
+    impl FuenteAzar for Secuencia {
+        fn elegir_indice(
+            &mut self,
+            n: NonZeroUsize,
+        ) -> Result<usize, crate::azar::ErrorFuenteAzar> {
+            Ok(self.0.min(n.get() - 1))
+        }
+    }
+
+    fn combate_tres() -> CombateDePrueba {
+        CombateDePrueba {
+            nombre: "Tres travesías de prueba",
+            lugar: Lugar::Vacio(TRES_TRAVESIAS),
+            grupo: 3,
+            rivales: 1,
+            inicio: Inicio::Alerta,
+            rivales_dispersos: false,
+            separacion: 0,
+            robo: true,
+            clase_grupo: None,
+            clase_rivales: None,
+        }
+    }
+
+    fn tres_encuentro() -> Encuentro {
+        let c = combate_tres();
+        let mundo = c.mundo().unwrap();
+        let mut azar = Lcg(7);
+        c.encuentro(&mundo, &ClasesPersonaje::de_prueba(), &mut azar).unwrap()
+    }
+
+    fn resolver_trepada(
+        e: &mut Encuentro,
+        ficha: usize,
+        desde: Posicion,
+        destino: Posicion,
+        dado: usize,
+    ) -> (Vec<(usize, Posicion)>, Vec<(usize, Posicion)>) {
+        e.fichas[ficha].posicion = desde;
+        let antes = e.fichas.clone();
+        let mut intentos = vec![Intento::Esperar; antes.len()];
+        intentos[ficha] = Intento::Trepar(destino);
+        let (aspirantes, caidas, _, _, _) = e
+            .resolver_desplazamientos(
+                &antes,
+                &intentos,
+                &Default::default(),
+                &mut Secuencia(dado),
+                &[],
+                &BTreeSet::new(),
+            )
+            .unwrap();
+        (aspirantes, caidas)
+    }
+
+    #[test]
+    fn trepar_tirada_3_sube_y_2_cae_sin_dano() {
+        let mut e = tres_encuentro();
+        e.fichas[1].posicion = Posicion { x: 22, y: 18, z: 3 };
+        e.fichas[2].posicion = Posicion { x: 24, y: 18, z: 3 };
+        // d20 = 3: sube al primer apoyo del muro sur.
+        let (aspirantes, _) = resolver_trepada(
+            &mut e,
+            0,
+            Posicion { x: 22, y: 19, z: 3 },
+            Posicion { x: 22, y: 20, z: 4 },
+            2,
+        );
+        assert!(aspirantes.iter().any(|(i, p)| *i == 0 && *p == Posicion { x: 22, y: 20, z: 4 }));
+        assert_eq!(e.fichas[0].fallos_trepando, 0);
+        // d20 = 2: no sube, suma un fallo y no se hiere (cae en el mismo suelo).
+        let (aspirantes, _) = resolver_trepada(
+            &mut e,
+            0,
+            Posicion { x: 22, y: 19, z: 3 },
+            Posicion { x: 22, y: 20, z: 4 },
+            1,
+        );
+        assert!(!aspirantes.iter().any(|(i, _)| *i == 0));
+        assert_eq!(e.fichas[0].fallos_trepando, 1);
+        assert_eq!(e.fichas[0].golpes, 0);
+    }
+
+    /// Una pared de tres niveles plantada en el salón (x=23), para repetir
+    /// las pruebas de resolver contra la geometría de TresTravesias.
+    fn pared_local(e: &mut Encuentro) {
+        for y in 12..=16 {
+            for z in 3..=5 {
+                let i = usize::from((z * e.alto + y) * e.ancho + 23);
+                e.celdas[i] = Celda::Muro;
+            }
+        }
+        e.estructura_cambiada();
+        e.recordar_terreno();
+    }
+
+    #[test]
+    fn caida_alta_mata_al_incapacitado() {
+        let mut e = tres_encuentro();
+        pared_local(&mut e);
+        // La pared se alarga a mano hasta z=8 en esa columna.
+        for z in 6..=8 {
+            let i = usize::from((z * e.alto + 14) * e.ancho + 23);
+            e.celdas[i] = Celda::Muro;
+        }
+        e.estructura_cambiada();
+        e.recordar_terreno();
+        e.fichas[1].posicion = Posicion { x: 22, y: 18, z: 3 };
+        e.fichas[2].posicion = Posicion { x: 24, y: 18, z: 3 };
+        e.fichas[0].posicion = Posicion { x: 22, y: 14, z: 8 };
+        e.fichas[0].golpes = 2;
+        let antes = e.fichas.clone();
+        let intentos = vec![Intento::Esperar; antes.len()];
+        e.resolver_desplazamientos(
+            &antes,
+            &intentos,
+            &Default::default(),
+            &mut Secuencia(19),
+            &[],
+            &BTreeSet::new(),
+        )
+        .unwrap();
+        assert_eq!(e.fichas[0].posicion, Posicion { x: 22, y: 14, z: 3 });
+        assert_eq!(e.fichas[0].golpes, 3, "la caída alta aplica un golpe común y puede matar");
+        assert!(e.sucesos.iter().any(|s| matches!(s, Suceso::Caida { dano: true, .. })));
+    }
+
+    #[test]
+    fn caer_sobre_alguien_empuja_una_sola_vez_o_derriba() {
+        // Con hueco: empuja al ocupante y el que cae aterriza como aspirante.
+        let mut e = tres_encuentro();
+        pared_local(&mut e);
+        e.fichas[1].posicion = Posicion { x: 22, y: 14, z: 3 };
+        e.fichas[2].posicion = Posicion { x: 24, y: 18, z: 3 };
+        let (aspirantes, _) = resolver_trepada(
+            &mut e,
+            0,
+            Posicion { x: 22, y: 14, z: 5 },
+            Posicion { x: 23, y: 14, z: 6 },
+            0,
+        );
+        assert!(aspirantes.iter().any(|(i, _)| *i == 0));
+        assert!(aspirantes.iter().any(|(i, _)| *i == 1));
+        assert!(e.sucesos.iter().any(|s| matches!(s, Suceso::Cede { .. })));
+        assert!(!e.fichas[0].derribado);
+
+        // Sin hueco alrededor del ocupante: nadie se mueve y queda derribado.
+        let mut e = tres_encuentro();
+        pared_local(&mut e);
+        for (x, y) in [(21, 13), (21, 14), (21, 15), (22, 13), (22, 15)] {
+            let i = usize::from((3 * e.alto + y) * e.ancho + x);
+            e.celdas[i] = Celda::Muro;
+        }
+        e.estructura_cambiada();
+        e.recordar_terreno();
+        e.fichas[1].posicion = Posicion { x: 22, y: 14, z: 3 };
+        e.fichas[2].posicion = Posicion { x: 24, y: 18, z: 3 };
+        let (aspirantes, _) = resolver_trepada(
+            &mut e,
+            0,
+            Posicion { x: 22, y: 14, z: 5 },
+            Posicion { x: 23, y: 14, z: 6 },
+            0,
+        );
+        assert!(!aspirantes.iter().any(|(i, _)| *i == 0));
+        assert!(e.fichas[0].derribado);
+        assert_eq!(e.fichas[0].posicion, Posicion { x: 22, y: 14, z: 3 });
+        assert!(e.sucesos.iter().any(|s| matches!(s, Suceso::Derribado { .. })));
+    }
+
+    #[test]
+    fn el_cubo_de_golpe_no_es_el_contacto() {
+        let e = tres_encuentro();
+        let piso = Posicion { x: 22, y: 20, z: 5 };
+        let pared = Posicion { x: 22, y: 20, z: 4 };
+        assert!(e.a_alcance(piso, pared));
+        assert!(!e.contacto(piso, pared));
+        assert!(!e.a_alcance(piso, Posicion { x: 24, y: 20, z: 5 }));
+    }
+
+    #[test]
+    fn la_entrada_al_foso_nada_y_el_botin_no() {
+        let mut e = tres_encuentro();
+        e.fichas[0].posicion = Posicion { x: 22, y: 27, z: 3 };
+        let antes = e.fichas.clone();
+        let mut intentos = vec![Intento::Esperar; antes.len()];
+        intentos[0] = Intento::Nadar(Posicion { x: 22, y: 26, z: 3 });
+        let (_, _, _, _, nados) = e
+            .resolver_desplazamientos(
+                &antes,
+                &intentos,
+                &Default::default(),
+                &mut Secuencia(19),
+                &[],
+                &BTreeSet::new(),
+            )
+            .unwrap();
+        assert_eq!(nados, vec![(0, antes[0].posicion, Posicion { x: 22, y: 26, z: 3 })]);
+        if let Some(b) = &mut e.botin {
+            b.portador = Some(e.fichas[0].id);
+            b.posicion = e.fichas[0].posicion;
+        }
+        assert_eq!(
+            e.intento_hacia_ficha(0, Posicion { x: 22, y: 26, z: 3 }),
+            Intento::Esperar
+        );
+        // Y la ruta de vuelta del portador ni siquiera propone nadar.
+        let rutas = e.mapa_rutas_fisicas(0);
+        let (_, primero) = rutas
+            .get(&Posicion { x: 2, y: 25, z: 3 })
+            .expect("ruta del portador a la salida");
+        assert!(!matches!(e.intento_hacia(e.fichas[0].posicion, *primero), Intento::Nadar(_)));
+    }
+
+    /// Sigue la ruta física paso a paso y clasifica cada primer paso.
+    fn seguir_ruta(e: &mut Encuentro, ficha: usize, objetivo: Posicion) -> Vec<&'static str> {
+        let mut tipos = vec![];
+        let mut actual = e.fichas[ficha].posicion;
+        for _ in 0..300 {
+            if actual == objetivo {
+                return tipos;
+            }
+            e.fichas[ficha].posicion = actual;
+            let rutas = e.mapa_rutas_fisicas(ficha);
+            let Some((_, primero)) = rutas.get(&objetivo) else {
+                panic!("sin ruta hasta {objetivo:?} desde {actual:?}");
+            };
+            let primero = *primero;
+            tipos.push(match e.intento_hacia(actual, primero) {
+                Intento::Trepar(_) => "trepar",
+                Intento::Saltar(_) => "saltar",
+                Intento::Nadar(_) => "nadar",
+                _ => "mover",
+            });
+            actual = primero;
+        }
+        panic!("la ruta hasta {objetivo:?} no termina");
+    }
+
+    #[test]
+    fn las_rutas_del_palacio_nadan_trepan_y_saltan_en_orden() {
+        let mut e = tres_encuentro();
+        // Junto al tesoro: las rutas no entran en la casilla del botín.
+        let plataforma = Posicion { x: 31, y: 12, z: 4 };
+        let ida = seguir_ruta(&mut e, 0, plataforma);
+        let pos = |t: &str| ida.iter().position(|x| *x == t).unwrap_or(usize::MAX);
+        assert!(
+            pos("nadar") < pos("trepar") && pos("trepar") < pos("saltar"),
+            "orden de travesías: {ida:?}"
+        );
+        // Con el botín, la vuelta sale por el norte sin nadar.
+        e.fichas[0].posicion = plataforma;
+        if let Some(b) = &mut e.botin {
+            b.portador = Some(e.fichas[0].id);
+            b.posicion = plataforma;
+        }
+        let vuelta = seguir_ruta(&mut e, 0, Posicion { x: 2, y: 25, z: 3 });
+        assert!(!vuelta.contains(&"nadar"), "vuelta con botín: {vuelta:?}");
+        assert!(vuelta.contains(&"trepar"), "vuelta con botín: {vuelta:?}");
+    }
+
+    #[test]
+    fn el_robo_del_palacio_se_completa_y_el_portador_no_nada() {
+        let c = combate_tres();
+        let mundo = c.mundo().unwrap();
+        // Azar común, no siempre el dado máximo: trepar y saltar fallan a
+        // veces y la ruta se replantea, como en una partida.
+        let mut azar = Lcg(7);
+        let mut e = c.encuentro(&mundo, &ClasesPersonaje::de_prueba(), &mut azar).unwrap();
+        let (mut trepo, mut salto, mut nado) = (false, false, false);
+        let mut nado_con_botin = false;
+        for _ in 0..800 {
+            if e.desenlace.is_some() {
+                break;
+            }
+            if let Some(op) = e.direccion.oportunidad.clone() {
+                let _ = e.elegir(op.por_defecto());
+                continue;
+            }
+            if e.avanzar(&mut azar).is_err() {
+                break;
+            }
+            let portador = e.botin.as_ref().and_then(|b| b.portador);
+            for s in &e.sucesos {
+                match s {
+                    Suceso::Trepa { .. } => trepo = true,
+                    Suceso::Salto { .. } => salto = true,
+                    Suceso::Nado { ficha, .. } => {
+                        nado = true;
+                        if portador == Some(*ficha) {
+                            nado_con_botin = true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert!(
+            trepo && salto && nado,
+            "trepa={trepo} salta={salto} nada={nado}; pos={:?}",
+            e.fichas.iter().map(|f| f.posicion).collect::<Vec<_>>()
+        );
+        assert!(!nado_con_botin, "el portador nadó con el botín");
+        assert!(
+            e.botin.as_ref().is_some_and(|b| b.fuera),
+            "el botín no llegó a la salida; desenlace={:?} pos={:?}",
+            e.desenlace,
+            e.fichas.iter().map(|f| f.posicion).collect::<Vec<_>>()
+        );
+    }
+
+    fn resolver_salto(
+        e: &mut Encuentro,
+        ficha: usize,
+        desde: Posicion,
+        destino: Posicion,
+        dado: usize,
+    ) -> Vec<(usize, Posicion)> {
+        e.fichas[ficha].posicion = desde;
+        let antes = e.fichas.clone();
+        let mut intentos = vec![Intento::Esperar; antes.len()];
+        intentos[ficha] = Intento::Saltar(destino);
+        let (aspirantes, _, _, _, _) = e
+            .resolver_desplazamientos(
+                &antes,
+                &intentos,
+                &Default::default(),
+                &mut Secuencia(dado),
+                &[],
+                &BTreeSet::new(),
+            )
+            .unwrap();
+        aspirantes
+    }
+
+    #[test]
+    fn salto_d2_tirada_3_llega_y_2_cae_al_foso() {
+        // d20 = 3 alcanza la dificultad de distancia 2: aterriza en la plataforma.
+        let mut e = tres_encuentro();
+        let aspirantes = resolver_salto(
+            &mut e,
+            0,
+            Posicion { x: 27, y: 12, z: 3 },
+            Posicion { x: 29, y: 12, z: 4 },
+            2,
+        );
+        assert!(aspirantes
+            .iter()
+            .any(|(i, p)| *i == 0 && *p == Posicion { x: 29, y: 12, z: 4 }));
+        assert_eq!(e.fichas[0].fallos_saltando, 0);
+        // d20 = 2: falta 1, alcance 1 sobre el hueco y cae a su piso sin daño.
+        let mut e = tres_encuentro();
+        let aspirantes = resolver_salto(
+            &mut e,
+            0,
+            Posicion { x: 27, y: 12, z: 3 },
+            Posicion { x: 29, y: 12, z: 4 },
+            1,
+        );
+        assert!(aspirantes
+            .iter()
+            .any(|(i, p)| *i == 0 && *p == Posicion { x: 28, y: 12, z: 1 }));
+        assert_eq!(e.fichas[0].fallos_saltando, 1);
+        assert_eq!(e.fichas[0].golpes, 0);
+    }
+
+    #[test]
+    fn salto_corto_junto_a_la_pared_se_agarra() {
+        let mut e = tres_encuentro();
+        pared_local(&mut e);
+        e.fichas[1].posicion = Posicion { x: 22, y: 18, z: 3 };
+        e.fichas[2].posicion = Posicion { x: 24, y: 18, z: 3 };
+        // Desde la cara oeste de la pared local (z = 5) salta al este: con
+        // d20 = 5 el alcance 2 queda pegado a la cara este y se agarra.
+        let aspirantes = resolver_salto(
+            &mut e,
+            0,
+            Posicion { x: 22, y: 14, z: 5 },
+            Posicion { x: 25, y: 14, z: 5 },
+            4,
+        );
+        assert!(!aspirantes.iter().any(|(i, _)| *i == 0));
+        assert_eq!(e.fichas[0].posicion, Posicion { x: 24, y: 14, z: 5 });
+        assert!(e.sucesos.iter().any(|s| matches!(s, Suceso::Agarrado { .. })));
+        assert_eq!(e.fichas[0].fallos_saltando, 1);
     }
 
     /// Cada combate se arma con los suyos donde corresponde y juega unos

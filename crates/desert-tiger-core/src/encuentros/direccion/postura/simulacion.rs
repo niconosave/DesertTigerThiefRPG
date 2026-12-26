@@ -466,7 +466,7 @@ impl Evaluador {
             let n = self.base.pasos[m.casilla]
                 .iter()
                 .find(|(q, _)| *q == b)
-                .map_or(1, |(_, n)| *n)
+                .map_or(1, |(_, clase)| clase.pulsos())
                 + self.civil(b);
             let x = &mut marchas[i];
             x.casilla = b;
@@ -554,7 +554,7 @@ impl Evaluador {
                 self.base.pasos[a]
                     .iter()
                     .find(|(q, _)| *q == b)
-                    .map_or(1, |(_, n)| *n)
+                    .map_or(1, |(_, clase)| clase.pulsos())
                     + self.civil(b),
             );
             a = b;
@@ -614,8 +614,8 @@ impl Evaluador {
             if t != tiempos[a] {
                 continue;
             }
-            for &(b, k) in &self.base.pasos[a] {
-                let tb = t.saturating_add(k + self.civil(b));
+            for &(b, clase) in &self.base.pasos[a] {
+                let tb = t.saturating_add(clase.pulsos() + self.civil(b));
                 if tb >= SIN_LLEGADA || tiempos[b] <= tb || bloqueadas.contains(&b) {
                     continue;
                 }

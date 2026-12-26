@@ -179,6 +179,18 @@ pub enum ClaseEfecto {
         sangre: (u16, u16, u16),
         gravedad: GravedadHerida,
     },
+    /// `saltador` salta sobre un hueco de `desde` a `hasta` (contrato 17).
+    Salto {
+        saltador: usize,
+        desde: (u16, u16, u16),
+        hasta: (u16, u16, u16),
+    },
+    /// `nadador` entra, cruza o sale del agua: de `desde` a `hasta`.
+    Nado {
+        nadador: usize,
+        desde: (u16, u16, u16),
+        hasta: (u16, u16, u16),
+    },
     /// `empujado` cede terreno ante `por`: de `desde` a `hasta`.
     Empuje {
         empujado: usize,
@@ -251,6 +263,8 @@ impl EfectoVisible {
             ClaseEfecto::Herida {
                 herido, atacante, ..
             } => (herido, atacante),
+            ClaseEfecto::Salto { saltador, .. } => (saltador, Some(saltador)),
+            ClaseEfecto::Nado { nadador, .. } => (nadador, Some(nadador)),
             ClaseEfecto::Empuje { empujado, por, .. } => (empujado, Some(por)),
             ClaseEfecto::Levanta { caido, por, .. } => (caido, Some(por)),
             ClaseEfecto::Libera { liberado, por, .. } => (liberado, Some(por)),
@@ -309,6 +323,8 @@ pub enum PosturaFicha {
     #[default]
     Firme,
     Huye,
+    /// En el piso sin ocupar su casilla hasta levantarse (contrato 17).
+    Derribado,
     /// Ve rivales que todavía no ubicó: este pulso lo pasa buscándolos.
     Busca,
 }

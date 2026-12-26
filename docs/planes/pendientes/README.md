@@ -34,9 +34,13 @@ pendiente. Los seis planes se archivan juntos después de registrar esa respuest
 
 ## Acciones acrobáticas
 
-El [PLAN-2026-095](./2026-12-23-95-trepar.md) está en preparación para
-implementar primero trepar y la caída al piso. Nadar y saltar quedan fuera de
-ese plan y tendrán diseños y planes posteriores.
+El [PLAN-2026-095](./2026-12-23-95-trepar.md) (trepar),
+el [PLAN-2026-097](./2026-12-24-97-saltar.md) (saltar) y
+el [PLAN-2026-098](../completados/2026-12-24-98-nadar.md) (nadar) están
+implementados y verificados en el juego, con sus escenarios extra
+reemplazados por un solo escenario combinado, el palacio de las tres
+travesías del [PLAN-2026-099](./2026-12-26-99-palacio-tres-travesias.md),
+seleccionable con `--combates "Tres travesías"`.
 
 ## Rescatar personas
 

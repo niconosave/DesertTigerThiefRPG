@@ -188,6 +188,26 @@ impl Encuentro {
         d
     }
 
+    /// Como `distancias_desde`, pero por las aristas tipadas (incluye trepar):
+    /// solo se usa de respaldo cuando el blanco no tiene dónde guardar lo
+    /// valioso caminando, para que un acceso solo por trepada sea válido.
+    fn distancias_trepando(&self, origen: Posicion) -> BTreeMap<Posicion, u32> {
+        let vista = self.perspectiva_real();
+        let mut d = BTreeMap::from([(origen, 0)]);
+        let mut cola = VecDeque::from([origen]);
+        while let Some(a) = cola.pop_front() {
+            let siguiente = d[&a] + 1;
+            for (b, _) in vista.pasos(a).iter() {
+                let b = *b;
+                if let std::collections::btree_map::Entry::Vacant(e) = d.entry(b) {
+                    e.insert(siguiente);
+                    cola.push_back(b);
+                }
+            }
+        }
+        d
+    }
+
     /// Distancia de cada espacio al del blanco en el grafo de conexiones,
     /// sin contar la salida.
     fn distancias_al_blanco(&self, blanco: IdEspacio) -> BTreeMap<IdEspacio, u32> {
@@ -338,9 +358,15 @@ impl Encuentro {
         del_blanco.sort_by_key(|p| (std::cmp::Reverse(lejos(p)), *p));
         let lugar_jefe = match marcas.puntos.get(&Punto::Honor) {
             Some(&h) if self.espacio_en(h) == Some(espacio_blanco) && self.pisable(h) => h,
-            _ => *del_blanco
-                .first()
-                .ok_or("el blanco no tiene dónde pararse")?,
+            _ => match del_blanco.first() {
+                Some(&h) => h,
+                None => *self
+                    .distancias_trepando(self.entrada)
+                    .keys()
+                    .filter(|p| self.espacio_en(**p) == Some(espacio_blanco) && self.pisable(**p))
+                    .max_by_key(|p| (*p,))
+                    .ok_or("el blanco no tiene dónde pararse")?,
+            },
         };
         let pasos = self.pasos_tacticos(marcas.espacio_entrada, &cercania, &caminado, &casillas);
 
@@ -405,6 +431,17 @@ impl Encuentro {
             .filter(|p| lejos(p).is_some() && libre(p))
             .or_else(|| self.junto_al_jefe(lugar_jefe, &del_blanco, &libre, &lejos))
             .or_else(|| del_blanco.iter().copied().find(libre))
+            .or_else(|| {
+                // Respaldo para un blanco solo alcanzable trepando: lo que se
+                // guarda puede ir a cualquier casilla de su espacio a la que
+                // se llega por una arista tipada.
+                let trepando = self.distancias_trepando(self.entrada);
+                trepando
+                    .keys()
+                    .filter(|p| self.espacio_en(**p) == Some(espacio_blanco) && libre(p))
+                    .min_by_key(|p| (*p,))
+                    .copied()
+            })
             .ok_or("el blanco no tiene dónde guardar")?;
         ocupadas.extend(
             roles
