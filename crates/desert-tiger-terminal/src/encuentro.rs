@@ -299,8 +299,8 @@ fn flecha((dx, dy): (i8, i8), ascii: bool) -> &'static str {
 }
 
 /// Lo que se ve al lado de una ficha en pie cuando no hace nada que
-/// mostrar. Tranquilo: la lanza parada (punta arriba, vara abajo) y el escudo
-/// abajo. En alerta: la lanza en diagonal y el escudo abajo. Listo para
+/// mostrar. Tranquilo: la lanza parada (punta arriba, vara abajo); el escudo
+/// va del otro lado de la letra, en la casilla vecina. En alerta: la lanza en diagonal y el escudo abajo. Listo para
 /// pelear: el escudo sube al lado de la letra, del lado del rival (o, sin
 /// escudo, ahí va el arma); el arma que va más allá del escudo se dibuja
 /// después, si la casilla vecina está libre.
@@ -310,16 +310,11 @@ fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'stati
     }
     let escudo = f.escudo.map(|e| glifo_escudo(e, ascii));
     let vara = if ascii { "|" } else { "│" };
-    let diagonal = match (a_la_izquierda(f), ascii) {
-        (false, false) => "↗",
-        (true, false) => "↖",
-        (false, true) => "/",
-        (true, true) => "\\",
-    };
     match (f.guardia, torso) {
         (GuardiaFicha::Tranquilo, true) => f.lanza.then_some(if ascii { "|" } else { "ᛏ" }),
         (GuardiaFicha::Tranquilo, false) => f.lanza.then_some(vara),
-        (GuardiaFicha::Alerta, true) => f.lanza.then_some(diagonal),
+        (GuardiaFicha::Alerta, true) => f.lanza.then_some(if ascii { "/" } else { "↗" }),
+        (GuardiaFicha::Alerta, false) => escudo,
         (GuardiaFicha::Pelea, true) => escudo.or(arma_lista(f, ascii)),
         (_, false) => None,
     }
@@ -354,10 +349,14 @@ fn arma_lista(f: &FichaEncuentro, ascii: bool) -> Option<&'static str> {
 }
 
 /// Las columnas de la letra y de lo que va a su lado dentro de la casilla.
-/// Con el rival a la izquierda, la ficha se da vuelta: la letra a la derecha
-/// y lo que lleva a su izquierda.
+/// Con el rival a la izquierda, la ficha se da vuelta (salvo en alerta): la
+/// letra a la derecha y lo que lleva a su izquierda.
 fn columnas(f: &FichaEncuentro) -> (u16, u16) {
-    if a_la_izquierda(f) { (1, 0) } else { (0, 1) }
+    if a_la_izquierda(f) && f.guardia != GuardiaFicha::Alerta {
+        (1, 0)
+    } else {
+        (0, 1)
+    }
 }
 
 /// El rival más cercano está a la izquierda: escudo y lanza van de ese lado.
@@ -1289,15 +1288,15 @@ pub(crate) fn dibujar_con(
             }
         }
     }
-    // Lo que va en la casilla vecina, si está libre; si no, no se ve. Fuera
-    // de pelea, el escudo del lado opuesto a la lanza, como brazos a los
+    // Lo que va en la casilla vecina, si está libre; si no, no se ve.
+    // Tranquila, el escudo del lado opuesto a la lanza, como brazos a los
     // costados. Lista para pelear, el arma más allá del escudo, hacia el
-    // rival.
+    // rival. En alerta el escudo va abajo y no hay nada en la vecina.
     let tope = izquierda + ancho * 2;
     for f in v
         .fichas
         .iter()
-        .filter(|f| f.golpes < 2 && f.escudo.is_some())
+        .filter(|f| f.golpes < 2 && f.escudo.is_some() && f.guardia != GuardiaFicha::Alerta)
     {
         if f.x < ox || f.x >= ox + ancho || f.z + 1 > corte {
             continue;
