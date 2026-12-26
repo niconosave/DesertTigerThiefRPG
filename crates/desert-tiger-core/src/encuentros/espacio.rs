@@ -346,40 +346,41 @@ impl Encuentro {
         terreno::apoyado(self, p)
     }
 
-    /// Si el paso de `a` a `b` es una trepada (y no caminar/escalera).
-    pub(super) fn es_trepa(&self, a: Posicion, b: Posicion) -> bool {
-        terreno::es_trepa(self, a, b)
-    }
-
     /// Si desde `a` se llega a `b` con el cubo de golpe de una casilla.
     pub(super) fn a_alcance(&self, a: Posicion, b: Posicion) -> bool {
         terreno::a_alcance_golpe(self, a, b, 1)
     }
 
-    /// La intención para dar el primer paso de una ruta: trepar si el par
-    /// origen/destino es una arista de trepada, caminar en caso contrario.
-    /// Un solo lugar clasifica el paso, para rutas de decisión y tácticas.
-    pub(super) fn intento_hacia(&self, desde: Posicion, primero: Posicion) -> Intento {
-        if self.es_trepa(desde, primero) {
-            Intento::Trepar(primero)
-        } else if terreno::es_salto(self, desde, primero) {
-            Intento::Saltar(primero)
-        } else if terreno::es_nado(self, desde, primero) {
-            Intento::Nadar(primero)
-        } else {
-            Intento::Mover(primero)
+    /// La intención para dar el primer paso de una ruta: la clase del paso
+    /// sale del grafo con que se buscó, que tiene uno solo por par de
+    /// casillas (decisión 5 del PLAN-2026-101). Si el paso no está, caminar:
+    /// las reglas lo revisan en el mapa real (`validar_intentos`).
+    pub(super) fn intento_hacia(
+        grafo: &mundo::grafo::GrafoPasos,
+        desde: Posicion,
+        primero: Posicion,
+    ) -> Intento {
+        match grafo.clase(desde, primero) {
+            Some(terreno::ClasePaso::Trepar) => Intento::Trepar(primero),
+            Some(terreno::ClasePaso::Saltar(_)) => Intento::Saltar(primero),
+            Some(terreno::ClasePaso::Nadar) => Intento::Nadar(primero),
+            _ => Intento::Mover(primero),
         }
     }
 
-    /// Primer paso de una ficha concreta. El botín no flota: quien lo lleva
-    /// debe buscar una ruta que no incluya agua profunda.
+    /// Primer paso de una ficha concreta, con su grafo. El botín no flota:
+    /// quien lo lleva no nada.
     pub(super) fn intento_hacia_ficha(&self, i: usize, primero: Posicion) -> Intento {
-        let intento = self.intento_hacia(self.fichas[i].posicion, primero);
+        let f = &self.fichas[i];
+        let intento = match self.grafo_de(f.id) {
+            Some(g) => Self::intento_hacia(&g, f.posicion, primero),
+            None => Intento::Mover(primero),
+        };
         if matches!(intento, Intento::Nadar(_))
             && self
                 .botin
                 .as_ref()
-                .is_some_and(|b| b.portador == Some(self.fichas[i].id))
+                .is_some_and(|b| b.portador == Some(f.id))
         {
             Intento::Esperar
         } else {

@@ -456,11 +456,6 @@ pub(crate) fn es_trepa(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
             || (b.z.checked_add(1) == Some(a.z) && transicion_trepa(t, b, a)))
 }
 
-/// Si el par `a`→`b` es una arista de salto (con su puerta de hueco).
-pub(crate) fn es_salto(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
-    transicion_salto(t, a, b)
-}
-
 pub(crate) fn es_nado(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
     !vecinos(t, a).iter().any(|q| *q == b) && transicion_nado(t, a, b)
 }

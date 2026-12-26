@@ -230,6 +230,14 @@ impl GrafoPasos {
     pub(crate) fn pasos(&self, p: Posicion) -> Option<&[(Posicion, ClasePaso)]> {
         self.rango(p).map(|r| &self.pasos[r])
     }
+    /// La clase del paso de `desde` a `hasta`, si el grafo lo tiene. Hay uno
+    /// solo por par de casillas: el que usó la búsqueda (contrato 19, paso 6).
+    pub(crate) fn clase(&self, desde: Posicion, hasta: Posicion) -> Option<ClasePaso> {
+        self.pasos(desde)?
+            .iter()
+            .find(|(q, _)| *q == hasta)
+            .map(|(_, c)| *c)
+    }
     /// Igual que `terreno::transitable_abriendo`.
     pub(crate) fn transitable_abriendo(&self, p: Posicion) -> bool {
         self.dims

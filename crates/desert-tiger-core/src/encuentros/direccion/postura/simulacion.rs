@@ -535,12 +535,20 @@ impl Evaluador {
                 .filter(|q| distancia(aqui, self.base.posiciones[*q]) <= ALCANCE_FINAL)
                 .min_by_key(|q| (distancia(aqui, self.base.posiciones[*q]), *q));
             if let Some(q) = mejor {
+                let camino = caminos.entry(marchas[i].id).or_default();
+                // A dos casillas, el camino pasa por una intermedia libre:
+                // cada posición del camino es un paso que se puede dar.
+                if distancia(aqui, self.base.posiciones[q]) > 1
+                    && let Some(&(m, _)) = self.base.pasos[marchas[i].casilla]
+                        .iter()
+                        .filter(|(m, _)| !tomadas.contains(m))
+                        .find(|(m, _)| self.base.pasos[*m].iter().any(|(r, _)| *r == q))
+                {
+                    camino.push(self.base.posiciones[m]);
+                }
                 marchas[i].casilla = q;
                 marchas[i].plantado = true;
-                caminos
-                    .entry(marchas[i].id)
-                    .or_default()
-                    .push(self.base.posiciones[q]);
+                camino.push(self.base.posiciones[q]);
             }
         }
     }

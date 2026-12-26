@@ -26,6 +26,11 @@ impl Encuentro {
             if sin_ubicar || self.desorientado(f) {
                 self.sucesos.push(Suceso::Orientarse { ficha: f.id });
             }
+            // El paso se juzga en el mapa real: la IA eligió con lo que
+            // recuerda (decisión 9 del PLAN-2026-101). Si no se puede, espera.
+            if !self.paso_posible(f.posicion, *intento) {
+                *intento = Intento::Esperar;
+            }
             // Una ruta sigilosa puede pedir quedarse: es esperar.
             if *intento == Intento::Mover(f.posicion) {
                 *intento = Intento::Esperar;
@@ -40,6 +45,19 @@ impl Encuentro {
             {
                 *intento = Intento::Abrir(puerta);
             }
+        }
+    }
+
+    /// Si el paso de la intención se puede dar desde `desde` en el mapa
+    /// real; las intenciones que no son pasos valen siempre.
+    fn paso_posible(&self, desde: Posicion, intento: Intento) -> bool {
+        use super::mundo::terreno;
+        match intento {
+            Intento::Mover(p) => p == desde || terreno::vecinos(self, desde).contains(&p),
+            Intento::Trepar(p) => terreno::es_trepa(self, desde, p),
+            Intento::Saltar(p) => terreno::transicion_salto(self, desde, p),
+            Intento::Nadar(p) => terreno::es_nado(self, desde, p),
+            _ => true,
         }
     }
 

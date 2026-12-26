@@ -53,7 +53,9 @@ impl Encuentro {
     }
 
     fn ocupada_por_capaz(&self, q: Posicion) -> bool {
-        self.fichas.iter().any(|f| f.puede_actuar() && f.posicion == q)
+        self.fichas
+            .iter()
+            .any(|f| f.puede_actuar() && f.posicion == q)
     }
 
     /// Aterrizaje forzoso de una caída (de trepada o de salto) en `destino`:
@@ -71,9 +73,10 @@ impl Encuentro {
         aspirantes: &mut Vec<(usize, Posicion)>,
         caidas: &mut Vec<(usize, Posicion)>,
     ) {
-        let ocupante = self.fichas.iter().position(|f| {
-            f.id != self.fichas[i].id && f.puede_actuar() && f.posicion == destino
-        });
+        let ocupante = self
+            .fichas
+            .iter()
+            .position(|f| f.id != self.fichas[i].id && f.puede_actuar() && f.posicion == destino);
         let Some(j) = ocupante else {
             aspirantes.push((i, destino));
             caidas.push((i, destino));
@@ -165,9 +168,7 @@ impl Encuentro {
         for &i in &self.prioridad.clone() {
             let desde = self.fichas[i].posicion;
             // Incapacitado (o muerto) en la pared: cae sin tirar.
-            if terreno::en_pared(self, desde)
-                && self.fichas[i].golpes >= 2
-                && !self.fichas[i].salio
+            if terreno::en_pared(self, desde) && self.fichas[i].golpes >= 2 && !self.fichas[i].salio
             {
                 let destino = self.suelo_bajo(desde);
                 let altura = desde.z - destino.z;
@@ -325,8 +326,10 @@ impl Encuentro {
                     if detenidos.contains(&i)
                         || cedidos.contains(&i)
                         || !self.fichas[i].puede_actuar()
-                        || self.botin.as_ref().is_some_and(|b| b.portador == Some(self.fichas[i].id))
-                        || !terreno::es_nado(self, desde, destino)
+                        || self
+                            .botin
+                            .as_ref()
+                            .is_some_and(|b| b.portador == Some(self.fichas[i].id))
                     {
                         continue;
                     }

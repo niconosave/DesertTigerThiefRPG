@@ -251,6 +251,17 @@ impl Encuentro {
         })
     }
 
+    /// El grafo con que busca el participante, sin armar su perspectiva
+    /// entera: el del grupo para los suyos, el real para los demás.
+    pub(crate) fn grafo_de(&self, participante: IdFicha) -> Option<Arc<GrafoPasos>> {
+        let ficha = self.ficha(participante)?;
+        Some(if ficha.aliado {
+            self.mente_del_grupo().1
+        } else {
+            self.grafo_real()
+        })
+    }
+
     /// La vista y el grafo del grupo, de la pizarra o recién calculados.
     fn mente_del_grupo(&self) -> (Arc<VistaTerreno>, Arc<GrafoPasos>) {
         let clave = (

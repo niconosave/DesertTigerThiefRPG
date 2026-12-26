@@ -793,6 +793,23 @@ mod pruebas {
         );
     }
 
+    /// Las reglas juzgan el paso en el mapa real (decisión 9 del
+    /// PLAN-2026-101): caminar a una casilla que no es vecina es esperar.
+    #[test]
+    fn un_paso_imposible_en_el_mapa_real_se_espera() {
+        let mut e = tres_encuentro();
+        let antes = e.fichas.clone();
+        let desde = antes[0].posicion;
+        let lejos = Posicion {
+            x: desde.x + 3,
+            ..desde
+        };
+        let mut intentos = vec![Intento::Esperar; antes.len()];
+        intentos[0] = Intento::Mover(lejos);
+        e.validar_intentos(&antes, &mut intentos);
+        assert_eq!(intentos[0], Intento::Esperar);
+    }
+
     #[test]
     fn el_cubo_de_golpe_no_es_el_contacto() {
         let e = tres_encuentro();
@@ -843,7 +860,7 @@ mod pruebas {
             .get(&Posicion { x: 2, y: 25, z: 3 })
             .expect("ruta del portador a la salida");
         assert!(!matches!(
-            e.intento_hacia(e.fichas[0].posicion, *primero),
+            Encuentro::intento_hacia(&e.grafo_real(), e.fichas[0].posicion, *primero),
             Intento::Nadar(_)
         ));
     }
@@ -862,12 +879,14 @@ mod pruebas {
                 panic!("sin ruta hasta {objetivo:?} desde {actual:?}");
             };
             let primero = *primero;
-            tipos.push(match e.intento_hacia(actual, primero) {
-                Intento::Trepar(_) => "trepar",
-                Intento::Saltar(_) => "saltar",
-                Intento::Nadar(_) => "nadar",
-                _ => "mover",
-            });
+            tipos.push(
+                match Encuentro::intento_hacia(&e.grafo_real(), actual, primero) {
+                    Intento::Trepar(_) => "trepar",
+                    Intento::Saltar(_) => "saltar",
+                    Intento::Nadar(_) => "nadar",
+                    _ => "mover",
+                },
+            );
             actual = primero;
         }
         panic!("la ruta hasta {objetivo:?} no termina");
