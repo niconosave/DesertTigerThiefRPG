@@ -616,6 +616,17 @@ tratar al trepador como si ya estuviera en el piso superior.
    trayectoria (alguna intermedia no es suelo caminable: hueco, agua profunda
    u otro vacío). En campo abierto no hay salto: saltar 5 por pulso en suelo
    llano rompería la economía de movimiento.
+   **Ampliada (PLAN-2026-101, 2026-12-26):**
+   - El origen no puede ser la superficie del agua; el destino sí. Se puede
+     saltar desde una pared en la que uno está agarrado.
+   - El salto solo existe si el destino está en otro **sector** que el origen.
+     Un sector es el conjunto de casillas entre las que se va y se vuelve sin
+     saltar: se arma solo con los pasos de caminar, trepar y nadar que tienen
+     vuelta. Los pasos de un solo sentido siguen existiendo; solo no cuentan
+     para armar sectores.
+   - Las reglas del pulso validan la trayectoria, el hueco y el agua
+     (`transicion_salto`). El sector lo aplica el grafo de pasos: decide qué
+     saltos tiene la IA como opción (contrato 16 §4.2).
 5. **Agarre:** si la casilla de alcance es una posición apoyada en pared
    (`en_pared` utilizable) y está libre, la ficha queda agarrada ahí sin
    segunda tirada. Desde ahí sale por las rutas normales (trepar, volver a
@@ -634,6 +645,11 @@ tratar al trepador como si ya estuviera en el piso superior.
    golpes e interacciones y antes del reparto de destinos. Postura y sigilo
    quedan caminables en esta entrega, igual que con trepar; peligro, amenaza
    y lectura sí cuentan los saltos. La Carrera no salta.
+   **Desde el PLAN-2026-101:** peligro, amenaza, lectura y rutas usan los
+   saltos del grafo tal cual, sin controles propios de sector; solo quedan
+   los de la ficha (cinco fallos, el botín). La clase del primer paso sale
+   del grafo de la ficha, y las reglas del pulso revisan en el mapa real que
+   el paso se pueda dar (si no, la ficha espera).
 9. **Reacciones:** dejar el origen para saltar provoca las mismas reacciones
    que caminar o trepar, con el cubo de golpe del defensor.
 

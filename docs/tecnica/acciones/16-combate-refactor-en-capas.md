@@ -458,6 +458,9 @@ pub(crate) struct Paso {
 /// Los pasos de cada casilla, en el orden de `vecinos`. Es un caché de
 /// `terreno::vecinos` para un `Terreno` dado: se construye con las reglas de
 /// 4.1.4 y no tiene reglas propias.
+///
+/// Nota (PLAN-2026-101): la única regla propia es la de sectores del salto
+/// (contrato 17 §6.5.4); el grafo la aplica, las reglas del pulso no.
 pub(crate) struct GrafoPasos {
     /// Pasos de las casillas donde vale `suelo`; las demás se calculan en el
     /// momento con las mismas reglas.
