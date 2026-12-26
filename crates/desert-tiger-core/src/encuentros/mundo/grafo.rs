@@ -230,12 +230,6 @@ impl GrafoPasos {
     pub(crate) fn pasos(&self, p: Posicion) -> Option<&[(Posicion, ClasePaso)]> {
         self.rango(p).map(|r| &self.pasos[r])
     }
-    /// Componente caminable de `p` en este grafo (sin saltos); `None` si el
-    /// grafo está vacío (sin construir).
-    pub(crate) fn componente(&self, p: Posicion) -> Option<u32> {
-        let c = self.componentes.get(self.dims.casilla(p)?.indice())?;
-        (*c != u32::MAX).then_some(*c)
-    }
     /// Igual que `terreno::transitable_abriendo`.
     pub(crate) fn transitable_abriendo(&self, p: Posicion) -> bool {
         self.dims

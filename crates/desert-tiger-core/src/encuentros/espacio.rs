@@ -699,11 +699,9 @@ impl Encuentro {
         costo[c0.indice()] = 0;
         primero[c0.indice()] = Some(origen);
         let mut cola = BinaryHeap::from([Reverse((0u32, origen))]);
-        // Un salto solo se ofrece a destinos que no se alcanzan sin saltar
-        // desde este origen (contrato 17 §6.5.4): en campo abierto o con un
-        // rodeo caminable, saltar no es un atajo de ruta. Se calcula perezoso,
-        // la primera vez que la búsqueda encuentra un salto.
-        let mut alcanzables_sin_salto: Option<BTreeSet<Posicion>> = None;
+        // Los saltos del grafo ya son solo entre sectores (contrato 17
+        // §6.5.4): la búsqueda no tiene control propio (decisión 7 del
+        // PLAN-2026-101). Quedan los de la ficha: fallos y botín.
         while let Some(Reverse((coste, a))) = cola.pop() {
             let ia = dims.casilla(a).map_or(usize::MAX, |c| c.indice());
             if costo[ia] != coste {
@@ -723,38 +721,6 @@ impl Encuentro {
                     || (clase == terreno::ClasePaso::Nadar && vista.es_portador(ficha.id))
                 {
                     continue;
-                }
-                if matches!(clase, terreno::ClasePaso::Saltar(_)) {
-                    // Vía rápida: componentes precalculadas del grafo. Solo si
-                    // el origen no está en el grafo (apoyado sin caché) se
-                    // busca el alcance caminable a mano, una vez por búsqueda.
-                    match (vista.componente(origen), vista.componente(b)) {
-                        (Some(co), Some(cd)) => {
-                            if co == cd {
-                                continue;
-                            }
-                        }
-                        _ => {
-                            let alcanzables = alcanzables_sin_salto.get_or_insert_with(|| {
-                                let mut vistos: BTreeSet<Posicion> = [origen].into();
-                                let mut pila = vec![origen];
-                                while let Some(x) = pila.pop() {
-                                    for &(bb, c) in vista.pasos(x).iter() {
-                                        if !matches!(c, terreno::ClasePaso::Saltar(_))
-                                            && !bloqueadas.contains(&bb)
-                                            && vistos.insert(bb)
-                                        {
-                                            pila.push(bb);
-                                        }
-                                    }
-                                }
-                                vistos
-                            });
-                            if alcanzables.contains(&b) {
-                                continue;
-                            }
-                        }
-                    }
                 }
                 if bloqueadas.contains(&b) {
                     continue;

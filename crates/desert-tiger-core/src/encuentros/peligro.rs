@@ -196,20 +196,18 @@ impl<'a> MapaPeligro<'a> {
             let Some(inicio) = escena.ficha(r.id).map(|f| f.posicion) else {
                 continue;
             };
-            // `puede_ocupar` de `inundar`: el terreno y la primera ficha
-            // capaz (no la fuente) que ocupa la columna.
+            // `puede_ocupar` de `inundar`: el terreno lo garantiza el grafo
+            // (también pared y agua, como en `inundar`); queda la primera
+            // ficha capaz (no la fuente) que ocupa la columna.
             let libre = |b: Posicion| {
-                escena.transitable_abriendo(b)
-                    && escena
-                        .fichas()
-                        .iter()
-                        .filter(|f| f.id != r.id && f.puede_actuar())
-                        .find(|f| {
-                            f.posicion.x == b.x
-                                && f.posicion.y == b.y
-                                && f.posicion.z.abs_diff(b.z) < 2
-                        })
-                        .is_none_or(|f| f.aliado == r.aliado)
+                escena
+                    .fichas()
+                    .iter()
+                    .filter(|f| f.id != r.id && f.puede_actuar())
+                    .find(|f| {
+                        f.posicion.x == b.x && f.posicion.y == b.y && f.posicion.z.abs_diff(b.z) < 2
+                    })
+                    .is_none_or(|f| f.aliado == r.aliado)
             };
             // Como en `inundar`, quien ya está en el control del bando (pegado
             // a uno de los suyos) queda trabado: golpea desde donde está.
@@ -289,10 +287,6 @@ impl<'a> MapaPeligro<'a> {
             }
         }
         let mut limite = HORIZONTE_AMENAZA;
-        // Un salto solo cuenta hacia destinos que no se alcanzan sin saltar
-        // desde esta fuente (contrato 17 §6.5): si caminando se llega, el
-        // salto no es un atajo de llegada. Perezoso, como en las rutas físicas.
-        let mut alcanzables_sin_salto: Option<std::collections::BTreeSet<Posicion>> = None;
         // Los pasos cuestan 1 o 2: una cola por pulso de llegada alcanza.
         let mut colas: [VecDeque<Posicion>; 3] = Default::default();
         colas[0].push_back(inicio);
@@ -313,51 +307,14 @@ impl<'a> MapaPeligro<'a> {
                     continue;
                 }
                 for &(b, clase) in self.escena.pasos(a).iter() {
-                    if matches!(clase, mundo::terreno::ClasePaso::Saltar(_))
-                        && match (self.escena.componente(inicio), self.escena.componente(b)) {
-                            (Some(co), Some(cd)) => co == cd,
-                            _ => false,
-                        }
-                    {
-                        continue;
-                    }
-                    if matches!(clase, mundo::terreno::ClasePaso::Saltar(_)) {
-                        let alcanzables =
-                            alcanzables_sin_salto.get_or_insert_with(|| {
-                                let mut vistos = std::collections::BTreeSet::from([inicio]);
-                                let mut pila = vec![inicio];
-                                while let Some(x) = pila.pop() {
-                                    for &(bb, cc) in self.escena.pasos(x).iter() {
-                                        if !matches!(cc, mundo::terreno::ClasePaso::Saltar(_))
-                                            && (self.escena.transitable_abriendo(bb)
-                                                || mundo::terreno::apoyado_transitable(
-                                                    &self.escena,
-                                                    bb,
-                                                ))
-                                            && vistos.insert(bb)
-                                        {
-                                            pila.push(bb);
-                                        }
-                                    }
-                                }
-                                vistos
-                            });
-                        if alcanzables.contains(&b) {
-                            continue;
-                        }
-                    }
                     let pulsos = clase.pulsos();
                     if tiempos.contains_key(&b) {
                         continue;
                     }
-                    // `puede_ocupar`: el terreno (transitable, abriendo) y la
-                    // primera ficha que ocupa la columna. Los compañeros de la
-                    // fuente se mueven: no la detienen.
-                    if !self.escena.transitable_abriendo(b)
-                        && !mundo::terreno::apoyado_transitable(&self.escena, b)
-                    {
-                        continue;
-                    }
+                    // `puede_ocupar`: el terreno ya lo garantiza el grafo (todo
+                    // destino es transitable abriendo o apoyado transitable);
+                    // queda la primera ficha que ocupa la columna. Los
+                    // compañeros de la fuente se mueven: no la detienen.
                     let ocupante = columnas
                         .get(usize::from(b.y) * ancho + usize::from(b.x))
                         .and_then(|c| c.iter().find(|f| f.posicion.z.abs_diff(b.z) < 2));
