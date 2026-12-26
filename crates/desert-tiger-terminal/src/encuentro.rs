@@ -414,7 +414,7 @@ fn grupos(v: &VistaEncuentro) -> Vec<(std::ops::Range<usize>, u64)> {
     if v.ritmo == RitmoPulso::Choque {
         let ms = v.efectos[desde..]
             .iter()
-            .filter(|e| !matches!(e.clase, ClaseEfecto::Nado { .. }))
+            .filter(|e| es_foco(e))
             .map(foco_efecto)
             .max()
             .unwrap_or(0);
@@ -424,15 +424,23 @@ fn grupos(v: &VistaEncuentro) -> Vec<(std::ops::Range<usize>, u64)> {
             vec![(desde..v.efectos.len(), ms)]
         };
     }
-    // El nado no es un foco: solo suena y se ve por el cuerpo sumergido. Cada
-    // casilla nadada no debe detener el pulso ni mostrar un cartel.
+    // Nadar y trepar no son focos: solo suenan y se ven en la ficha. Cada
+    // casilla nadada o trepada no debe detener el pulso ni mostrar un cartel.
     v.efectos
         .iter()
         .enumerate()
         .skip(desde)
-        .filter(|(_, e)| !matches!(e.clase, ClaseEfecto::Nado { .. }))
+        .filter(|(_, e)| es_foco(e))
         .map(|(k, e)| (k..k + 1, foco_efecto(e)))
         .collect()
+}
+
+/// Nadar y trepar se oyen al llegar el pulso, sin detenerlo: no son focos.
+fn es_foco(e: &EfectoVisible) -> bool {
+    !matches!(
+        e.clase,
+        ClaseEfecto::Nado { .. } | ClaseEfecto::Trepa { .. }
+    )
 }
 
 /// Lo que dura la chispa del choque de una carga (diseño de la carga, 4.13).
@@ -591,7 +599,7 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         ClaseEfecto::Salto { .. } => 400,
         // El nado solo necesita un destello sonoro y visual; no debe detener
         // el pulso como un salto o una herida.
-        ClaseEfecto::Nado { .. } => 100,
+        ClaseEfecto::Nado { .. } | ClaseEfecto::Trepa { .. } => 100,
         ClaseEfecto::Empuje { .. } | ClaseEfecto::Levanta { .. } => 200,
         // Soltar a quien vinieron a buscar merece mirarlo un poco más.
         ClaseEfecto::Libera { .. } => 600,
@@ -632,6 +640,7 @@ fn salto_activo(
         saltador,
         desde,
         hasta,
+        ..
     } = e.clase
     else {
         return None;
@@ -1660,6 +1669,8 @@ pub(crate) fn dibujar_con(
             // La ficha animada ya se dibujó en su posición interpolada antes
             // de los efectos, para que no aparezca de golpe en el destino.
             ClaseEfecto::Salto { .. } => {}
+            // Quien trepa se ve en su casilla de la pared; no hay más dibujo.
+            ClaseEfecto::Trepa { .. } => {}
             ClaseEfecto::Nado { desde, hasta, .. } => {
                 let punto = if fotograma == 0 { desde } else { hasta };
                 if let Some((sx, sy)) = en_pantalla(punto.0, punto.1, punto.2)
@@ -2628,6 +2639,7 @@ mod pruebas {
                 saltador: 0,
                 desde: (4, 4, 1),
                 hasta: (7, 4, 1),
+                al_agua: false,
             },
             frase: frase(Some(true), "Kazir salta sobre el hueco."),
         }];

@@ -221,9 +221,46 @@ pub(super) fn efectos(
                         format!("{x} se lanza sobre el hueco."),
                     ],
                 );
+                // Cae al agua si aterriza en la superficie: la casilla o la
+                // de abajo son agua.
+                let agua = |p: Posicion| matches!(m.terreno_recordado(p), Some(Celda::Agua(_)));
+                let al_agua = agua(*hasta)
+                    || (hasta.z > 0
+                        && agua(Posicion {
+                            z: hasta.z - 1,
+                            ..*hasta
+                        }));
                 v.push(EfectoVisible {
                     clase: ClaseEfecto::Salto {
                         saltador: usize::from(ficha.0),
+                        desde: coordenadas(*desde),
+                        hasta: coordenadas(*hasta),
+                        al_agua,
+                    },
+                    frase,
+                });
+            }
+            Suceso::Trepa {
+                ficha,
+                desde,
+                hasta,
+            } if m.ficha(*ficha).is_some_and(|f| m.ficha_observable(f)) => {
+                let x = r.nombre_de(*ficha);
+                let variantes: Vec<String> = if hasta.z < desde.z {
+                    vec![
+                        format!("{x} baja por la pared."),
+                        format!("{x} se descuelga por la pared."),
+                    ]
+                } else {
+                    vec![
+                        format!("{x} trepa por la pared."),
+                        format!("{x} sigue trepando."),
+                    ]
+                };
+                let frase = r.frase(m.ficha(*ficha).map(|f| f.aliado), v.len(), &variantes);
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Trepa {
+                        trepador: usize::from(ficha.0),
                         desde: coordenadas(*desde),
                         hasta: coordenadas(*hasta),
                     },

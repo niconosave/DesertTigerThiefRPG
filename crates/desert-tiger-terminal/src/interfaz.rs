@@ -459,7 +459,7 @@ impl Interfaz {
     /// mientras el tablero se mueve.
     fn marcar_sonidos(&mut self) {
         use crate::encuentro::Momento;
-        use desert_tiger_app::{ClaseEfecto, GravedadHerida, PasoVisible, VozFicha};
+        use desert_tiger_app::{ClaseEfecto, GravedadHerida, PasoVisible};
         let VistaSesion::Encuentro(v) = &self.vista else {
             self.paso_combate = PasoCombate::default();
             self.sonado = None;
@@ -493,20 +493,36 @@ impl Interfaz {
                 }
                 self.pasos_bandos[k] = paso;
             }
-            // El chapoteo suena al llegar la vista del pulso: el nado no es un
-            // foco, así que no hay etapa de efectos que lo dispare.
-            let nadadores: Vec<usize> = v
-                .efectos
-                .iter()
-                .filter_map(|e| match e.clase {
-                    ClaseEfecto::Nado { nadador, .. } => Some(nadador),
-                    _ => None,
-                })
-                .collect();
-            if !nadadores.is_empty() {
+            // El chapoteo y el raspón de quien trepa suenan al llegar la vista
+            // del pulso: nadar y trepar no son focos, así que no hay etapa de
+            // efectos que los dispare. Suenan una vez por pulso, aunque sean
+            // varios.
+            let mut nadan = false;
+            let mut trepa = None;
+            // Quien nada, trepa o salta no da pasos: tiene su propio sonido.
+            let mut sin_pasos = Vec::new();
+            for e in &v.efectos {
+                match e.clase {
+                    ClaseEfecto::Nado { nadador, .. } => {
+                        nadan = true;
+                        sin_pasos.push(nadador);
+                    }
+                    ClaseEfecto::Trepa { trepador, .. } => {
+                        trepa.get_or_insert(trepador);
+                        sin_pasos.push(trepador);
+                    }
+                    ClaseEfecto::Salto { saltador, .. } => sin_pasos.push(saltador),
+                    _ => {}
+                }
+            }
+            if nadan {
                 self.sonidos_combate.push(SonidoCombate::Nado);
             }
-            self.andan = andan(&v.fichas, &self.posiciones, self.pasos_bandos, &nadadores);
+            if let Some(id) = trepa {
+                self.sonidos_combate
+                    .push(SonidoCombate::Trepa(timbre_de(v, id)));
+            }
+            self.andan = andan(&v.fichas, &self.posiciones, self.pasos_bandos, &sin_pasos);
             self.posiciones = v.fichas.iter().map(|f| (f.id, (f.x, f.y, f.z))).collect();
         }
         let momento = crate::encuentro::momento(v, self.reloj_encuentro, self.intervalo_encuentro);
@@ -529,10 +545,7 @@ impl Interfaz {
             };
             for e in enfocados.unwrap_or_default() {
                 // Suena la garganta de quien se queja o hace la fuerza.
-                let timbre = |id: usize| match v.fichas.iter().find(|f| f.id == id).map(|f| f.voz) {
-                    Some(VozFicha::Tigre) => Timbre::Tigre,
-                    _ => Timbre::Humano,
-                };
+                let timbre = |id: usize| timbre_de(v, id);
                 let sonido = match e.clase {
                     // La chispa del choque todavía no suena (etapa de sonidos).
                     ClaseEfecto::Choque { .. } => None,
@@ -543,11 +556,16 @@ impl Interfaz {
                         GravedadHerida::Caida => SonidoCombate::Caida(timbre(herido)),
                         GravedadHerida::Muerte => SonidoCombate::Muerte(timbre(herido)),
                     }),
-                    // El salto todavía no tiene un timbre propio; se anota
-                    // como mejora de audio para no confundirlo con un empuje.
-                    ClaseEfecto::Salto { .. } => None,
-                    // El nado no es foco: ya sonó al llegar la vista del pulso.
-                    ClaseEfecto::Nado { .. } => None,
+                    ClaseEfecto::Salto {
+                        saltador, al_agua, ..
+                    } => Some(if al_agua {
+                        SonidoCombate::SaltoAlAgua(timbre(saltador))
+                    } else {
+                        SonidoCombate::Salto(timbre(saltador))
+                    }),
+                    // Nadar y trepar no son focos: ya sonaron al llegar la
+                    // vista del pulso.
+                    ClaseEfecto::Nado { .. } | ClaseEfecto::Trepa { .. } => None,
                     ClaseEfecto::Empuje { por, .. } => Some(SonidoCombate::Empuje(timbre(por))),
                     ClaseEfecto::Levanta { por, .. } => Some(SonidoCombate::Levanta(timbre(por))),
                     ClaseEfecto::Libera { liberado, .. } => {
@@ -2893,17 +2911,25 @@ fn poner_celda(frame: &mut Frame<'_>, x: u16, y: u16, caracter: char, estilo: St
 /// quien va en un bando que acomete o persigue, y quien avanzó más de una
 /// casilla; el resto camina. Al que llevan en brazos no se lo oye: se oye a
 /// quien lo carga. Quien nada tampoco pisa nada: suena el chapoteo.
+/// Garganta de la ficha `id`: la gente tigre gruñe y bufa.
+fn timbre_de(v: &desert_tiger_app::VistaEncuentro, id: usize) -> Timbre {
+    match v.fichas.iter().find(|f| f.id == id).map(|f| f.voz) {
+        Some(desert_tiger_app::VozFicha::Tigre) => Timbre::Tigre,
+        _ => Timbre::Humano,
+    }
+}
+
 fn andan(
     fichas: &[desert_tiger_app::FichaEncuentro],
     antes: &[(usize, (u16, u16, u16))],
     bandos: [desert_tiger_app::PasoVisible; 2],
-    nadando: &[usize],
+    sin_pasos: &[usize],
 ) -> PasoCombate {
     use desert_tiger_app::{PasoVisible, PosturaFicha};
     let mut paso = PasoCombate::default();
     for f in fichas
         .iter()
-        .filter(|f| !f.transportado && !f.salio && !nadando.contains(&f.id))
+        .filter(|f| !f.transportado && !f.salio && !sin_pasos.contains(&f.id))
     {
         let Some(&(_, (x, y, z))) = antes.iter().find(|(id, _)| *id == f.id) else {
             continue;

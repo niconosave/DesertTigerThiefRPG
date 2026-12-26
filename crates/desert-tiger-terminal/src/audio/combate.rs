@@ -512,6 +512,66 @@ impl GeneradorCombate {
                     &[(Clase::Banda, 1000.0, 0.7), (Clase::Altos, 3200.0, 0.7)],
                 );
                 self.golpe(0, 90.0, 90.0, 55.0, 0.28);
+                // Burbujas: un «glup» corto cuyo tono sube rápido, que es lo
+                // que hace que el oído diga «agua» y no viento o arena.
+                self.burbujas(self.ms(60.0), 3);
+            }
+            SonidoCombate::Salto(t) => {
+                self.impulso(t);
+                // Cae en suelo firme: el golpe de los pies y el polvo.
+                let caida = self.ms(330.0);
+                self.golpe(caida, 110.0, 120.0, 60.0, 0.5);
+                self.ruido(
+                    caida,
+                    90.0,
+                    0.22,
+                    Forma::Percusion,
+                    &[(Clase::Banda, 1400.0, 0.7)],
+                );
+            }
+            SonidoCombate::SaltoAlAgua(t) => {
+                self.impulso(t);
+                // El chapuzón: más ancho y grave que una brazada, y más
+                // burbujas al hundirse.
+                let caida = self.ms(330.0);
+                self.golpe(caida, 140.0, 85.0, 45.0, 0.45);
+                self.ruido(
+                    caida,
+                    420.0,
+                    0.55,
+                    Forma::Percusion,
+                    &[(Clase::Banda, 700.0, 0.6), (Clase::Altos, 1800.0, 0.7)],
+                );
+                self.burbujas(caida + self.ms(120.0), 5);
+            }
+            SonidoCombate::Trepa(t) => {
+                let l = Laringe::de(t);
+                // Dos manos que se agarran a la piedra, una tras otra: un roce
+                // áspero y un golpecito seco. La gente tigre clava las garras:
+                // el roce es más agudo y rasga.
+                let (roce, q) = match t {
+                    Timbre::Tigre => (4200.0, 1.4),
+                    Timbre::Humano => (2200.0, 0.9),
+                };
+                for k in 0..2 {
+                    let tarda = 200.0 * k as f32 + self.azar.rango(0.0, 30.0);
+                    let d = self.ms(tarda);
+                    let hz = roce * self.azar.rango(0.9, 1.1);
+                    self.granos(
+                        d,
+                        130.0,
+                        2.5,
+                        0.8,
+                        0.5,
+                        Forma::Campana,
+                        &[(Clase::Banda, hz, q)],
+                    );
+                    self.golpe(d + self.ms(100.0), 30.0, 380.0, 220.0, 0.18);
+                }
+                // El esfuerzo de subir, corto y con la boca cerrada.
+                let tono = self.azar.rango(105.0, 125.0);
+                let d = self.ms(150.0);
+                self.garganta(d, 260.0, tono, tono * 1.15, 0.45, VOCAL_U, 0.26, l);
             }
             SonidoCombate::Oye(t) => {
                 let l = Laringe::de(t);
@@ -755,6 +815,52 @@ impl GeneradorCombate {
         );
     }
 
+    /// Burbujas: senos cortos que suben de tono, cada uno a su altura.
+    fn burbujas(&mut self, espera: u32, cuantas: u32) {
+        let mut d = espera;
+        for _ in 0..cuantas {
+            let tono = self.azar.rango(450.0, 900.0);
+            let largo = self.azar.rango(35.0, 60.0);
+            self.golpe(d, largo, tono, tono * 1.9, 0.16);
+            let hueco = self.azar.rango(45.0, 95.0);
+            d += self.ms(hueco);
+        }
+    }
+
+    /// El arranque de un salto: los pies que empujan, el aire que corta
+    /// quien vuela (un «fiuu» que sube y baja) y la exhalación del esfuerzo.
+    fn impulso(&mut self, t: Timbre) {
+        let l = Laringe::de(t);
+        self.golpe(0, 60.0, 150.0, 90.0, 0.3);
+        for (k, (desde, hasta)) in [(700.0, 1900.0), (1900.0, 800.0)].into_iter().enumerate() {
+            let d = self.ms(40.0 + 140.0 * k as f32);
+            let mut aire = self.voz(
+                d,
+                150.0,
+                0.2,
+                Forma::Campana,
+                Fuente::Ruido {
+                    barrido: Some((desde, hasta, 1.5)),
+                },
+            );
+            aire.filtros[0] = Filtro::nuevo(Clase::Banda, desde, 1.5, self.frecuencia);
+            aire.usados = 1;
+            self.agregar(aire);
+        }
+        self.bufido(self.ms(30.0), t, 0.2);
+        let tono = self.azar.rango(130.0, 160.0);
+        self.garganta(
+            self.ms(20.0),
+            180.0,
+            tono,
+            tono * 0.8,
+            0.7,
+            VOCAL_A,
+            0.22,
+            l,
+        );
+    }
+
     /// Impulsos sueltos por filtros en serie.
     #[allow(clippy::too_many_arguments)]
     fn granos(
@@ -854,7 +960,7 @@ impl GeneradorCombate {
 mod pruebas {
     use super::*;
 
-    const TODOS: [SonidoCombate; 19] = [
+    const TODOS: [SonidoCombate; 25] = [
         SonidoCombate::Oye(Timbre::Humano),
         SonidoCombate::Oye(Timbre::Tigre),
         SonidoCombate::Alarma(Timbre::Humano),
@@ -874,6 +980,12 @@ mod pruebas {
         SonidoCombate::Libera(Timbre::Tigre),
         SonidoCombate::Acometida,
         SonidoCombate::Nado,
+        SonidoCombate::Salto(Timbre::Humano),
+        SonidoCombate::Salto(Timbre::Tigre),
+        SonidoCombate::SaltoAlAgua(Timbre::Humano),
+        SonidoCombate::SaltoAlAgua(Timbre::Tigre),
+        SonidoCombate::Trepa(Timbre::Humano),
+        SonidoCombate::Trepa(Timbre::Tigre),
     ];
 
     fn energia(g: &mut GeneradorCombate, muestras: usize) -> f64 {

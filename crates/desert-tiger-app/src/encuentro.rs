@@ -179,9 +179,17 @@ pub enum ClaseEfecto {
         sangre: (u16, u16, u16),
         gravedad: GravedadHerida,
     },
-    /// `saltador` salta sobre un hueco de `desde` a `hasta` (contrato 17).
+    /// `saltador` salta sobre un hueco de `desde` a `hasta` (contrato 17);
+    /// `al_agua` si cae en el agua en vez de en suelo firme.
     Salto {
         saltador: usize,
+        desde: (u16, u16, u16),
+        hasta: (u16, u16, u16),
+        al_agua: bool,
+    },
+    /// `trepador` sube o baja pegado a la pared, de `desde` a `hasta`.
+    Trepa {
+        trepador: usize,
         desde: (u16, u16, u16),
         hasta: (u16, u16, u16),
     },
@@ -265,6 +273,7 @@ impl EfectoVisible {
             } => (herido, atacante),
             ClaseEfecto::Salto { saltador, .. } => (saltador, Some(saltador)),
             ClaseEfecto::Nado { nadador, .. } => (nadador, Some(nadador)),
+            ClaseEfecto::Trepa { trepador, .. } => (trepador, Some(trepador)),
             ClaseEfecto::Empuje { empujado, por, .. } => (empujado, Some(por)),
             ClaseEfecto::Levanta { caido, por, .. } => (caido, Some(por)),
             ClaseEfecto::Libera { liberado, por, .. } => (liberado, Some(por)),
