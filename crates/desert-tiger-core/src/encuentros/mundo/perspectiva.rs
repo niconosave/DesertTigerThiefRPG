@@ -205,6 +205,24 @@ impl Terreno for Perspectiva<'_> {
     }
 }
 
+/// El grafo para `t`, rearmado desde `previo` si lo hay: el mismo objeto si
+/// nada cambió, así lo guardado con él en la pizarra sigue valiendo.
+fn rearmado(previo: Option<&Arc<GrafoPasos>>, t: &impl Terreno) -> Arc<GrafoPasos> {
+    let Some(previo) = previo else {
+        return Arc::new(GrafoPasos::construir(t));
+    };
+    let grafo = match previo.rearmar(t) {
+        super::grafo::Rearmado::Igual => Arc::clone(previo),
+        super::grafo::Rearmado::Nuevo(g) => Arc::new(g),
+    };
+    #[cfg(feature = "verificar_pizarra")]
+    assert!(
+        *grafo == GrafoPasos::construir(t),
+        "pizarra: el rearmado parcial no da el armado entero"
+    );
+    grafo
+}
+
 impl Encuentro {
     /// El mundo real, con todas las fichas tal como están.
     pub(crate) fn perspectiva_real(&self) -> Perspectiva<'_> {
@@ -270,25 +288,35 @@ impl Encuentro {
             self.version_memoria,
         );
         let guardada = self.derivados.pizarra.borrow().grupo.clone();
-        if let Some((k, vista, grafo)) = guardada
-            && k == clave
+        if let Some((k, vista, grafo)) = &guardada
+            && *k == clave
         {
             #[cfg(feature = "verificar_pizarra")]
             if self.verificar_una_vez_por_pulso(1) {
                 let (v2, g2) = self.calcular_mente_del_grupo();
-                assert!(*vista == *v2, "pizarra: vista del grupo vieja");
-                assert!(*grafo == *g2, "pizarra: grafo del grupo viejo");
+                assert!(**vista == *v2, "pizarra: vista del grupo vieja");
+                assert!(**grafo == *g2, "pizarra: grafo del grupo viejo");
             }
-            return (vista, grafo);
+            return (Arc::clone(vista), Arc::clone(grafo));
         }
-        // Nunca se calcula con el préstamo tomado (contrato 16, 4.4.2).
-        let (vista, grafo) = self.calcular_mente_del_grupo();
+        // Nunca se calcula con el préstamo tomado (contrato 16, 4.4.2). El
+        // grafo se rearma desde el anterior: solo la zona que cambió.
+        let previo = guardada.map(|(_, _, g)| g);
+        let (vista, grafo) = self.calcular_mente_del_grupo_desde(previo.as_ref());
         self.derivados.pizarra.borrow_mut().grupo =
             Some((clave, Arc::clone(&vista), Arc::clone(&grafo)));
         (vista, grafo)
     }
 
+    #[cfg(feature = "verificar_pizarra")]
     fn calcular_mente_del_grupo(&self) -> (Arc<VistaTerreno>, Arc<GrafoPasos>) {
+        self.calcular_mente_del_grupo_desde(None)
+    }
+
+    fn calcular_mente_del_grupo_desde(
+        &self,
+        previo: Option<&Arc<GrafoPasos>>,
+    ) -> (Arc<VistaTerreno>, Arc<GrafoPasos>) {
         let dims = self.indice_mundo().dims;
         let vista = Arc::new(self.vista_del_grupo(dims));
         let provisoria = Perspectiva {
@@ -298,7 +326,7 @@ impl Encuentro {
             grafo: Arc::new(GrafoPasos::vacio(dims)),
             fichas: Vec::new(),
         };
-        let grafo = Arc::new(GrafoPasos::construir(&provisoria));
+        let grafo = rearmado(previo, &provisoria);
         (vista, grafo)
     }
 
@@ -316,19 +344,19 @@ impl Encuentro {
     pub(crate) fn grafo_real(&self) -> Arc<GrafoPasos> {
         let clave = self.contexto.revision_geometria;
         let guardado = self.derivados.pizarra.borrow().real.clone();
-        if let Some((k, grafo)) = guardado
-            && k == clave
+        if let Some((k, grafo)) = &guardado
+            && *k == clave
         {
             #[cfg(feature = "verificar_pizarra")]
             if self.verificar_una_vez_por_pulso(0) {
                 assert!(
-                    *grafo == GrafoPasos::construir(self),
+                    **grafo == GrafoPasos::construir(self),
                     "pizarra: grafo real viejo"
                 );
             }
-            return grafo;
+            return Arc::clone(grafo);
         }
-        let grafo = Arc::new(GrafoPasos::construir(self));
+        let grafo = rearmado(guardado.map(|(_, g)| g).as_ref(), self);
         self.derivados.pizarra.borrow_mut().real = Some((clave, Arc::clone(&grafo)));
         grafo
     }

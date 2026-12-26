@@ -12,7 +12,7 @@ const TREPAR: u8 = 4;
 const SALTAR: u8 = 8;
 const NADAR: u8 = 16;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub(crate) struct GrafoPasos {
     dims: Dimensiones,
     /// Casillas con `suelo`: solo esas tienen sus pasos guardados.
@@ -35,7 +35,48 @@ pub(crate) struct GrafoPasos {
     /// la raíz de su conjunto en el grafo de pasos no-salto. La puerta de
     /// hueco del salto compara componentes en vez de buscar cada vez.
     componentes: Vec<u32>,
+    /// Lo que el terreno decía de cada casilla al armar, con sus marcas: con
+    /// esto se rearma solo lo que cambió (contrato 19, paso 7).
+    foto: Foto,
 }
+
+/// Dos grafos son iguales si tienen los mismos pasos: la foto es con qué se
+/// armó, y puede quedar atrás de algo que no cambia ningún paso.
+impl PartialEq for GrafoPasos {
+    fn eq(&self, otro: &Self) -> bool {
+        self.dims == otro.dims
+            && self.con_pasos == otro.con_pasos
+            && self.transitables == otro.transitables
+            && self.abriendo == otro.abriendo
+            && self.inicio == otro.inicio
+            && self.pasos == otro.pasos
+            && self.marcas == otro.marcas
+            && self.componentes == otro.componentes
+    }
+}
+
+impl Eq for GrafoPasos {}
+
+/// Lo que dice el terreno de cada casilla (qué hay, obstáculo, puerta
+/// cerrada) y las marcas que se calculan con eso.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Foto {
+    casillas: Vec<Casillero>,
+    marcas: Vec<u8>,
+}
+
+/// Lo que sale de rearmar: el mismo grafo, si nada cambió, o uno nuevo.
+pub(crate) enum Rearmado {
+    Igual,
+    Nuevo(GrafoPasos),
+}
+
+/// Hasta dónde llega un cambio de una casilla: lo más lejos que mira una
+/// regla es un salto de 5 más la casilla de las marcas, y en vertical la de
+/// abajo y la de arriba del destino del salto. La prueba de igualdad con el
+/// armado entero lo controla.
+const ZONA_HORIZONTAL: i32 = 6;
+const ZONA_VERTICAL: i32 = 3;
 
 fn bit(v: &[u64], i: usize) -> bool {
     v[i / 64] >> (i % 64) & 1 == 1
@@ -45,15 +86,95 @@ impl GrafoPasos {
     pub(crate) fn construir(t: &impl Terreno) -> Self {
         let _perfil = crate::perfil::medir("GrafoPasos::construir");
         let tabla = TablaTerreno::de(t);
-        Self::armar(&tabla)
+        Self::armar(tabla, None).expect("sin grafo previo no hay sectores que se partan")
+    }
+
+    /// El grafo para el terreno de ahora, a partir de este: si nada cambió,
+    /// el mismo; si no, recalcula solo la zona de los cambios. Arma entero si
+    /// cambió mucho o si un sector se partió. Da lo mismo que `construir`.
+    pub(crate) fn rearmar(&self, t: &impl Terreno) -> Rearmado {
+        let _perfil = crate::perfil::medir("GrafoPasos::rearmar");
+        let dims = t.dimensiones();
+        let total = dims.total();
+        if dims != self.dims || self.foto.casillas.len() != total {
+            return Rearmado::Nuevo(Self::construir(t));
+        }
+        let casillas = foto_casillas(t);
+        let cambiadas: Vec<usize> = (0..total)
+            .filter(|&c| casillas[c] != self.foto.casillas[c])
+            .collect();
+        if cambiadas.is_empty() {
+            return Rearmado::Igual;
+        }
+        let entero = |casillas| {
+            let tabla = TablaTerreno::con_casillas(t, casillas, None);
+            Rearmado::Nuevo(Self::armar(tabla, None).expect("armado entero"))
+        };
+        if cambiadas.len() * 8 > total {
+            return entero(casillas);
+        }
+        let marcar = |zona: &mut [bool], radio_h: i32, radio_v: i32| {
+            let mut n = 0usize;
+            for &c in &cambiadas {
+                let p = dims.posicion(super::Casilla(c as u32));
+                for dz in -radio_v..=radio_v {
+                    for dy in -radio_h..=radio_h {
+                        for dx in -radio_h..=radio_h {
+                            let q = (
+                                i32::from(p.x) + dx,
+                                i32::from(p.y) + dy,
+                                i32::from(p.z) + dz,
+                            );
+                            if q.0 < 0 || q.1 < 0 || q.2 < 0 {
+                                continue;
+                            }
+                            let Some(k) = dims.casilla(Posicion {
+                                x: q.0 as u16,
+                                y: q.1 as u16,
+                                z: q.2 as u16,
+                            }) else {
+                                continue;
+                            };
+                            if !zona[k.indice()] {
+                                zona[k.indice()] = true;
+                                n += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            n
+        };
+        // Las marcas miran la casilla, las vecinas, la de abajo y la de
+        // arriba: se recalculan a una de cada cambio.
+        let mut cerca = vec![false; total];
+        marcar(&mut cerca, 1, 1);
+        let mut zona = vec![false; total];
+        if marcar(&mut zona, ZONA_HORIZONTAL, ZONA_VERTICAL) * 2 > total {
+            return entero(casillas);
+        }
+        let tabla = TablaTerreno::con_casillas(t, casillas, Some((&self.foto.marcas, &cerca)));
+        match Self::armar(tabla, Some((self, &zona))) {
+            Some(g) => Rearmado::Nuevo(g),
+            // Un sector se partió: aparecen saltos entre sus partes que antes
+            // ni se probaban. Se arma entero.
+            None => entero(foto_casillas(t)),
+        }
     }
 
     /// El armado sobre la tabla (contrato 19, paso 2): primero caminar,
     /// trepar y nadar; después los sectores con los pasos que tienen vuelta;
     /// por último los saltos, solo hacia otro sector (contrato 17 §6.5.4).
-    fn armar(t: &impl Terreno) -> Self {
+    /// Con `previo`, fuera de la zona copia lo del grafo anterior (paso 7);
+    /// `None` si un sector del anterior se partió.
+    fn armar<T: Terreno>(
+        tabla: TablaTerreno<'_, T>,
+        previo: Option<(&GrafoPasos, &[bool])>,
+    ) -> Option<Self> {
+        let t = &tabla;
         let dims = t.dimensiones();
         let total = dims.total();
+        let copia = |c: usize| previo.filter(|(_, zona)| !zona[c]).map(|(g, _)| g);
         let mut con_pasos = vec![0u64; total.div_ceil(64)];
         let mut transitables = vec![0u64; total.div_ceil(64)];
         let mut abriendo = vec![0u64; total.div_ceil(64)];
@@ -63,8 +184,33 @@ impl GrafoPasos {
         let mut medio: Vec<u32> = Vec::with_capacity(total);
         let mut locales: Vec<(Posicion, ClasePaso, u8)> = Vec::new();
         for c in 0..total {
-            let p = dims.posicion(super::Casilla(c as u32));
             ini.push(locales.len() as u32);
+            if let Some(g) = copia(c) {
+                for (v, w) in [
+                    (&mut con_pasos, &g.con_pasos),
+                    (&mut transitables, &g.transitables),
+                    (&mut abriendo, &g.abriendo),
+                ] {
+                    if bit(w, c) {
+                        v[c / 64] |= 1 << (c % 64);
+                    }
+                }
+                let r = g.inicio[c] as usize..g.inicio[c + 1] as usize;
+                let viejos = || g.pasos[r.clone()].iter().zip(&g.marcas[r.clone()]);
+                for (&(q, clase), &m) in viejos() {
+                    if m & (SALTAR | NADAR) == 0 {
+                        locales.push((q, clase, m));
+                    }
+                }
+                medio.push(locales.len() as u32);
+                for (&(q, clase), &m) in viejos() {
+                    if m & NADAR != 0 {
+                        locales.push((q, clase, m));
+                    }
+                }
+                continue;
+            }
+            let p = dims.posicion(super::Casilla(c as u32));
             if !terreno::apoyado(t, p) {
                 medio.push(locales.len() as u32);
                 continue;
@@ -134,6 +280,22 @@ impl GrafoPasos {
             }
         }
         let componentes: Vec<u32> = (0..total as u32).map(|i| raiz(&mut padre, i)).collect();
+        // Con un grafo previo, un sector que se partió deja saltos nuevos
+        // entre sus partes fuera de la zona: eso pide el armado entero.
+        if let Some((g, _)) = previo {
+            let mut a_nuevo = vec![u32::MAX; total];
+            for c in 0..total {
+                if !bit(&con_pasos, c) || !bit(&g.con_pasos, c) {
+                    continue;
+                }
+                let viejo = g.componentes[c] as usize;
+                if a_nuevo[viejo] == u32::MAX {
+                    a_nuevo[viejo] = componentes[c];
+                } else if a_nuevo[viejo] != componentes[c] {
+                    return None;
+                }
+            }
+        }
         // Lista final, en el orden de siempre: caminar, trepar, saltar, nadar.
         let mut inicio = Vec::with_capacity(total + 1);
         let mut pasos = Vec::with_capacity(locales.len());
@@ -148,8 +310,23 @@ impl GrafoPasos {
                 pasos.push((q, clase));
                 marcas.push(m);
             }
-            // Desde la superficie del agua no se salta: ahorra las 96 pruebas.
-            if !terreno::en_superficie(t, p) {
+            if let Some(g) = copia(c) {
+                // Fuera de la zona la regla da lo mismo: de los saltos de
+                // antes quedan los que siguen cruzando de sector.
+                let r = g.inicio[c] as usize..g.inicio[c + 1] as usize;
+                for (&(q, clase), &m) in g.pasos[r.clone()].iter().zip(&g.marcas[r]) {
+                    if m & SALTAR != 0
+                        && dims
+                            .casilla(q)
+                            .is_some_and(|k| componentes[k.indice()] != componentes[c])
+                    {
+                        pasos.push((q, clase));
+                        marcas.push(m);
+                    }
+                }
+            } else if !terreno::en_superficie(t, p) {
+                // Desde la superficie del agua no se salta: ahorra las 96
+                // pruebas.
                 for q in terreno::destinos_de_salto(dims, p) {
                     let Some(qc) = dims.casilla(q) else {
                         continue;
@@ -170,7 +347,7 @@ impl GrafoPasos {
             }
         }
         inicio.push(pasos.len() as u32);
-        Self {
+        Some(Self {
             dims,
             con_pasos,
             transitables,
@@ -179,7 +356,8 @@ impl GrafoPasos {
             pasos,
             marcas,
             componentes,
-        }
+            foto: tabla.foto,
+        })
     }
 
     /// Sin pasos guardados: toda consulta cae en las reglas.
@@ -194,6 +372,7 @@ impl GrafoPasos {
             pasos: Vec::new(),
             marcas: Vec::new(),
             componentes: vec![u32::MAX; total],
+            foto: Foto::default(),
         }
     }
 
@@ -259,8 +438,7 @@ impl GrafoPasos {
 pub(crate) struct TablaTerreno<'t, T: Terreno> {
     origen: &'t T,
     dims: Dimensiones,
-    casillas: Vec<Casillero>,
-    marcas: Vec<u8>,
+    foto: Foto,
 }
 
 type Casillero = (
@@ -282,19 +460,30 @@ struct TablaCruda<'a, 't, T: Terreno> {
     casillas: &'a [Casillero],
 }
 
+/// Qué hay, obstáculo y puerta cerrada de cada casilla, en orden.
+fn foto_casillas(t: &impl Terreno) -> Vec<Casillero> {
+    let dims = t.dimensiones();
+    (0..dims.total())
+        .map(|c| {
+            let p = dims.posicion(super::Casilla(c as u32));
+            (t.celda(p), t.obstaculo_en(p), t.puerta_cerrada_en(p))
+        })
+        .collect()
+}
+
 impl<'t, T: Terreno> TablaTerreno<'t, T> {
     pub(crate) fn de(origen: &'t T) -> Self {
+        Self::con_casillas(origen, foto_casillas(origen), None)
+    }
+
+    /// La tabla con `casillas` ya leídas. Con `previas`, las marcas se copian
+    /// de las anteriores salvo donde dice `recalcular`.
+    fn con_casillas(
+        origen: &'t T,
+        casillas: Vec<Casillero>,
+        previas: Option<(&[u8], &[bool])>,
+    ) -> Self {
         let dims = origen.dimensiones();
-        let casillas: Vec<Casillero> = (0..dims.total())
-            .map(|c| {
-                let p = dims.posicion(super::Casilla(c as u32));
-                (
-                    origen.celda(p),
-                    origen.obstaculo_en(p),
-                    origen.puerta_cerrada_en(p),
-                )
-            })
-            .collect();
         let cruda = TablaCruda {
             origen,
             dims,
@@ -302,6 +491,11 @@ impl<'t, T: Terreno> TablaTerreno<'t, T> {
         };
         let marcas = (0..dims.total())
             .map(|c| {
+                if let Some((viejas, recalcular)) = previas
+                    && !recalcular[c]
+                {
+                    return viejas[c];
+                }
                 let p = dims.posicion(super::Casilla(c as u32));
                 let mut m = 0;
                 for (marca, vale) in [
@@ -324,15 +518,14 @@ impl<'t, T: Terreno> TablaTerreno<'t, T> {
         Self {
             origen,
             dims,
-            casillas,
-            marcas,
+            foto: Foto { casillas, marcas },
         }
     }
 
     fn marca(&self, p: Posicion, marca: u8) -> bool {
         self.dims
             .casilla(p)
-            .is_some_and(|c| self.marcas[c.indice()] & marca != 0)
+            .is_some_and(|c| self.foto.marcas[c.indice()] & marca != 0)
     }
 }
 
@@ -370,17 +563,17 @@ impl<T: Terreno> Terreno for TablaTerreno<'_, T> {
     fn celda(&self, p: Posicion) -> Option<super::super::Celda> {
         self.dims
             .casilla(p)
-            .and_then(|c| self.casillas[c.indice()].0)
+            .and_then(|c| self.foto.casillas[c.indice()].0)
     }
     fn obstaculo_en(&self, p: Posicion) -> Option<super::super::IdElementoLocal> {
         self.dims
             .casilla(p)
-            .and_then(|c| self.casillas[c.indice()].1)
+            .and_then(|c| self.foto.casillas[c.indice()].1)
     }
     fn puerta_cerrada_en(&self, p: Posicion) -> Option<super::super::IdElementoLocal> {
         self.dims
             .casilla(p)
-            .and_then(|c| self.casillas[c.indice()].2)
+            .and_then(|c| self.foto.casillas[c.indice()].2)
     }
     fn conexiones_en(
         &self,

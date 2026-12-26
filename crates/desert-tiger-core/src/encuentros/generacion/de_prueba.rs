@@ -793,6 +793,25 @@ mod pruebas {
         );
     }
 
+    /// Rearmar solo la zona que cambió da el mismo grafo que armarlo entero
+    /// (contrato 19, paso 7); sin cambios, es el mismo.
+    #[test]
+    fn el_rearmado_parcial_da_el_armado_entero() {
+        use crate::encuentros::mundo::grafo::{GrafoPasos, Rearmado};
+        let mut e = tres_encuentro();
+        let viejo = GrafoPasos::construir(&e);
+        assert!(matches!(viejo.rearmar(&e), Rearmado::Igual));
+        // Una pared nueva al lado de la que se trepa.
+        let (x, y, z) = (21u16, 14u16, 3u16);
+        let i = usize::from((z * e.alto + y) * e.ancho + x);
+        e.celdas[i] = Celda::Muro;
+        e.estructura_cambiada();
+        let Rearmado::Nuevo(nuevo) = viejo.rearmar(&e) else {
+            panic!("cambió una casilla y el grafo quedó igual");
+        };
+        assert!(nuevo == GrafoPasos::construir(&e));
+    }
+
     /// Las reglas juzgan el paso en el mapa real (decisión 9 del
     /// PLAN-2026-101): caminar a una casilla que no es vecina es esperar.
     #[test]
