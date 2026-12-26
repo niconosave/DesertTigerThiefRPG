@@ -35,16 +35,19 @@ impl Encuentro {
         let mut z = desde.z;
         loop {
             let p = Posicion { z, ..desde };
-            if self.suelo(p) || z == 0 {
+            // Quien cae al agua queda en la superficie, nadando.
+            if self.suelo(p) || terreno::en_superficie(self, p) || z == 0 {
                 return p;
             }
             z -= 1;
         }
     }
 
-    /// Aplica el golpe por caída si corresponde y devuelve si hubo daño.
-    fn dano_de_caida(&mut self, i: usize, altura: u16) -> bool {
-        if altura <= NIVELES_SIN_DANO {
+    /// Aplica el golpe por caída de `desde` a `destino` si corresponde y
+    /// devuelve si hubo daño. El agua amortigua: caer en ella no lastima.
+    fn dano_de_caida(&mut self, i: usize, desde: Posicion, destino: Posicion) -> bool {
+        let altura = desde.z - destino.z;
+        if altura <= NIVELES_SIN_DANO || terreno::en_superficie(self, destino) {
             return false;
         }
         let f = &mut self.fichas[i];
@@ -171,8 +174,7 @@ impl Encuentro {
             if terreno::en_pared(self, desde) && self.fichas[i].golpes >= 2 && !self.fichas[i].salio
             {
                 let destino = self.suelo_bajo(desde);
-                let altura = desde.z - destino.z;
-                let dano = self.dano_de_caida(i, altura);
+                let dano = self.dano_de_caida(i, desde, destino);
                 self.sucesos.push(Suceso::Caida {
                     ficha: antes[i].id,
                     desde,
@@ -248,8 +250,7 @@ impl Encuentro {
                         continue;
                     }
                     let destino = self.suelo_bajo(pos_k);
-                    let altura = pos_k.z - destino.z;
-                    let dano = self.dano_de_caida(i, altura);
+                    let dano = self.dano_de_caida(i, pos_k, destino);
                     self.sucesos.push(Suceso::Caida {
                         ficha: antes[i].id,
                         desde: pos_k,
@@ -294,8 +295,7 @@ impl Encuentro {
                     self.fichas[i].fallos_trepando =
                         (self.fichas[i].fallos_trepando + 1).min(u8::MAX);
                     let destino = self.suelo_bajo(desde);
-                    let altura = desde.z - destino.z;
-                    let dano = self.dano_de_caida(i, altura);
+                    let dano = self.dano_de_caida(i, desde, destino);
                     self.sucesos.push(Suceso::Caida {
                         ficha: antes[i].id,
                         desde,

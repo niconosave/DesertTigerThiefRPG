@@ -415,8 +415,11 @@ tratar al trepador como si ya estuviera en el piso superior.
 - dejar el origen para trepar provoca las mismas reacciones que caminando;
 - solo cuenta como fallo trepando una tirada efectivamente hecha y fallada:
   una reacción que detiene antes de tirar no consume chequeo ni suma al tope;
-- después del quinto fallo trepando en el encuentro, la ficha ya no trepa y
-  busca otro camino; la cuenta es solo de trepar;
+- después del quinto fallo trepando ~~en el encuentro~~ seguido, la ficha ya
+  no trepa y busca otro camino; la cuenta es solo de trepar y vuelve a cero
+  al moverse sin fallar (2026-12-26);
+- quien cae sobre agua queda en la superficie, nadando, sin daño
+  (2026-12-26; antes bajaba al fondo, dentro del suelo);
 - un derribado no termina el encuentro: con rivales, lo atacan en el piso y
   lo capturan cuando queda incapacitado; sin rivales, se levanta;
 - un rival dentro del cubo de golpe de una casilla —también un nivel arriba o
@@ -499,9 +502,13 @@ tratar al trepador como si ya estuviera en el piso superior.
    la app), con lo que sana → herida, herida → incapacitada e incapacitada →
    muerta. No hay tirada de ataque ni defensa para la caída. Un herido puede
    trepar; mientras carga a alguien, no.
-5. **Un tope de cinco fallos por acción.** Cada ficha puede fallar hasta cinco
+5. **Un tope de cinco fallos por acción.** ~~Cada ficha puede fallar hasta cinco
    veces trepando en todo el encuentro; después del quinto fallo ya no trepa
-   en ese encuentro. Cada acrobacia tiene su propia cuenta —saltar tendrá la
+   en ese encuentro.~~ Cada ficha puede fallar hasta cinco veces seguidas;
+   después del quinto fallo seguido ya no trepa. La cuenta de las dos
+   acrobacias vuelve a cero en el pulso en que la ficha se mueve sin fallar
+   (caminar, nadar, trepar o saltar bien); aterrizar tras una caída no cuenta
+   (2026-12-26). Cada acrobacia tiene su propia cuenta —saltar tendrá la
    suya— y agotar una no gasta la otra. No depende de la pared ni del lugar: es
    un límite duro para que nadie se quede trepando y cayendo, o saltando,
    decenas de veces. Es la solución simple mientras la IA no sepa juzgar

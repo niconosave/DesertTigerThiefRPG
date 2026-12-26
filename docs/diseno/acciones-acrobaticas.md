@@ -190,7 +190,8 @@ implementan todavía:
 
 - agujeros;
 - caída a otro nivel sin piso;
-- caída al agua;
+- ~~caída al agua;~~ (hecho el 2026-12-26: quien cae al agua queda en la
+  superficie, nadando, y el agua amortigua: nunca se lastima);
 - caída fuera del escenario;
 - agarrarse durante la caída al fallar trepando;
 - encadenar una segunda acción durante la caída.
@@ -202,8 +203,13 @@ menos no hay daño. Con más: sana → herida, herida → incapacitada e
 incapacitada → muerta. No es un chequeo de ataque ni lleva defensa: es el
 mismo daño de un golpe aplicado por la caída.
 
-**Un tope de cinco fallos por acción.** Cada ficha puede fallar hasta cinco
-veces trepando en todo el encuentro; después del quinto fallo ya no trepa. El
+**Un tope de cinco fallos por acción.** ~~Cada ficha puede fallar hasta cinco
+veces trepando en todo el encuentro; después del quinto fallo ya no trepa.~~
+Cada ficha puede fallar hasta cinco veces seguidas; después del quinto fallo
+seguido ya no trepa. La cuenta vuelve a cero cuando la ficha logra moverse
+sin fallar: caminar, nadar, trepar o saltar bien (decidido con el usuario el
+2026-12-26: con la cuenta de todo el encuentro, una ficha quedó atrapada en
+lo alto de un muro del que solo se bajaba trepando). El
 tope es aparte para cada acrobacia: saltar tendrá el suyo, y agotar uno no
 gasta el otro. No depende de la pared ni del lugar: es un límite duro para
 que nadie se quede trepando y cayendo, o saltando, decenas de veces. Es lo

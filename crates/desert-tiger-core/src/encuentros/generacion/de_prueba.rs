@@ -709,6 +709,31 @@ mod pruebas {
     }
 
     #[test]
+    fn caer_de_la_pared_al_foso_queda_nadando_sin_dano() {
+        // El caso de una partida: falla la trepada del muro sur sobre el foso
+        // y caía al fondo, dentro del suelo, sin pasos para salir.
+        let mut e = tres_encuentro();
+        e.fichas[1].posicion = Posicion { x: 22, y: 18, z: 3 };
+        e.fichas[2].posicion = Posicion { x: 20, y: 18, z: 3 };
+        let (aspirantes, caidas) = resolver_trepada(
+            &mut e,
+            0,
+            Posicion { x: 24, y: 21, z: 4 },
+            Posicion { x: 24, y: 20, z: 5 },
+            1,
+        );
+        let superficie = Posicion { x: 24, y: 21, z: 3 };
+        assert!(
+            aspirantes
+                .iter()
+                .chain(&caidas)
+                .any(|(i, p)| *i == 0 && *p == superficie),
+            "{aspirantes:?} {caidas:?}"
+        );
+        assert_eq!(e.fichas[0].golpes, 0);
+    }
+
+    #[test]
     fn caida_alta_mata_al_incapacitado() {
         let mut e = tres_encuentro();
         pared_local(&mut e);

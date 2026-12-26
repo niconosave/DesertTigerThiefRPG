@@ -112,6 +112,16 @@ impl Encuentro {
             let p = destinos[&i];
             let desde = self.fichas[i].posicion;
             self.fichas[i].posicion = p;
+            // El tope de fallos cuenta los seguidos: moverse sin fallar en
+            // este pulso (caminar, nadar, trepar o saltar bien) lo reinicia.
+            // Aterrizar tras una caída no cuenta: ese pulso sumó un fallo.
+            if p != desde
+                && self.fichas[i].fallos_trepando == antes[i].fallos_trepando
+                && self.fichas[i].fallos_saltando == antes[i].fallos_saltando
+            {
+                self.fichas[i].fallos_trepando = 0;
+                self.fichas[i].fallos_saltando = 0;
+            }
             if antes[i].aliado
                 && let (Some(origen), Some(destino)) = (self.espacio_en(desde), self.espacio_en(p))
                 && origen != destino
@@ -163,11 +173,18 @@ impl Encuentro {
         // ficha suspendida en la pared: queda derribada en el destino.
         for &(i, destino) in &caidas_forzosas {
             let f = &mut self.fichas[i];
-            if !permitidas.contains(&i) && f.posicion == antes[i].posicion && f.golpes < 2 && !f.derribado {
+            if !permitidas.contains(&i)
+                && f.posicion == antes[i].posicion
+                && f.golpes < 2
+                && !f.derribado
+            {
                 f.posicion = destino;
                 f.derribado = true;
                 let id = antes[i].id;
-                self.sucesos.push(Suceso::Derribado { ficha: id, en: destino });
+                self.sucesos.push(Suceso::Derribado {
+                    ficha: id,
+                    en: destino,
+                });
             }
         }
         self.levantar_derribados();

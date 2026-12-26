@@ -16,7 +16,10 @@ Esta revisión trae lo que es de la rama de acrobacias.
 
 ## Hallazgos prioritarios
 
-1. **Caer al agua manda al fondo, dentro del suelo. Confirmado.**
+1. **Caer al agua manda al fondo, dentro del suelo. Confirmado.** **Resuelto
+   el 2026-12-26:** el usuario decidió que quien cae al agua queda en la
+   superficie, nadando, sin daño; prueba
+   `caer_de_la_pared_al_foso_queda_nadando_sin_dano`.
    - `suelo_bajo` baja por la columna hasta encontrar suelo firme. Sobre agua
      profunda no lo encuentra y devuelve el nivel 0, que es la celda del
      suelo.
