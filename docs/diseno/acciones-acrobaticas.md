@@ -203,10 +203,12 @@ menos no hay daño. Con más: sana → herida, herida → incapacitada e
 incapacitada → muerta. No es un chequeo de ataque ni lleva defensa: es el
 mismo daño de un golpe aplicado por la caída.
 
-**Un tope de cinco fallos por acción.** ~~Cada ficha puede fallar hasta cinco
+**Un tope de ~~cinco~~ tres fallos por acción.** ~~Cada ficha puede fallar hasta cinco
 veces trepando en todo el encuentro; después del quinto fallo ya no trepa.~~
-Cada ficha puede fallar hasta cinco veces seguidas; después del quinto fallo
-seguido ya no trepa. La cuenta vuelve a cero cuando la ficha logra moverse
+~~Cada ficha puede fallar hasta cinco veces seguidas; después del quinto fallo
+seguido ya no trepa.~~ Cada ficha puede fallar hasta tres veces seguidas;
+después del tercer fallo seguido ya no trepa (tres en vez de cinco desde que la
+cuenta es de fallos seguidos, decidido con el usuario el 2026-12-26). La cuenta vuelve a cero cuando la ficha logra moverse
 sin fallar: caminar, nadar, trepar o saltar bien (decidido con el usuario el
 2026-12-26: con la cuenta de todo el encuentro, una ficha quedó atrapada en
 lo alto de un muro del que solo se bajaba trepando). El
@@ -495,8 +497,8 @@ Por eso cada acción acrobática debe entregarse con su parte de planificación:
    agarra, la ruta anterior ya no vale: el siguiente pulso se replantea
    desde la posición real, con la ficha agarrada, en el agua o en el suelo.
    Un fallo no cuenta como progreso. Para no repetir la misma acrobacia una y
-   otra vez alcanza con el tope de cinco fallos de cada acción por ficha en
-   el encuentro (§4.4): después del quinto, la ficha ya no intenta esa
+   otra vez alcanza con el tope de ~~cinco~~ tres fallos seguidos de cada acción por ficha
+   ~~en el encuentro~~ (§4.4): después del ~~quinto~~ tercero, la ficha ya no intenta esa
    acción.
 6. **Capacidad de cada ficha.** Por ahora no hay diferencias de habilidad:
    todo el mundo salta con el mismo alcance máximo y nadar no lleva chequeo.

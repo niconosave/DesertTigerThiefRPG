@@ -536,6 +536,10 @@ impl Identidad {
     }
 }
 
+/// Fallos seguidos que una ficha admite en cada acrobacia: al llegar a este
+/// tope ya no la intenta, hasta que logre moverse sin fallar (contrato 17).
+pub(crate) const MAX_FALLOS: u8 = 3;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Ficha {
     pub id: IdFicha,
@@ -561,11 +565,12 @@ pub struct Ficha {
     /// Cayó sobre una casilla ocupada sin hueco para empujar: está en el piso
     /// sin ocupar su casilla (contrato 17). No es una herida.
     pub derribado: bool,
-    /// Chequeos de trepada ya tirados y fallados en este encuentro. Al llegar
-    /// a cinco, esta ficha ya no trepa (contrato 17).
+    /// Chequeos de trepada tirados y fallados seguidos. Al llegar a
+    /// `MAX_FALLOS`, esta ficha ya no trepa; vuelve a cero al moverse sin
+    /// fallar (contrato 17).
     pub fallos_trepando: u8,
-    /// Chequeos de salto ya tirados y fallados en este encuentro, con su
-    /// propia cuenta separada de la trepada (contrato 17 §6.5).
+    /// Chequeos de salto tirados y fallados seguidos, con su propia cuenta
+    /// separada de la trepada (contrato 17 §6.5).
     pub fallos_saltando: u8,
     /// Lo que lleva en este encuentro (contrato 18, §3).
     pub equipo: Equipo,

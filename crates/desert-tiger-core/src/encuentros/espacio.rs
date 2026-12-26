@@ -708,9 +708,9 @@ impl Encuentro {
             }
             for &(b, clase) in vista.pasos(a).iter() {
                 if (clase == terreno::ClasePaso::Trepar
-                    && (!con_trepadas || ficha.fallos_trepando >= 5))
+                    && (!con_trepadas || ficha.fallos_trepando >= MAX_FALLOS))
                     || (matches!(clase, terreno::ClasePaso::Saltar(_))
-                        && (!con_trepadas || ficha.fallos_saltando >= 5))
+                        && (!con_trepadas || ficha.fallos_saltando >= MAX_FALLOS))
                     // El botín no flota: la ruta del portador no nada.
                     || (clase == terreno::ClasePaso::Nadar && vista.es_portador(ficha.id))
                 {

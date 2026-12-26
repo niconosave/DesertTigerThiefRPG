@@ -23,8 +23,6 @@ fn dificultad_salto(distancia: i16) -> i16 {
         _ => 12,
     }
 }
-/// Fallos permitidos por acción y ficha en todo el encuentro.
-const MAX_FALLOS: u8 = 5;
 /// Una caída de más de estos niveles aplica un golpe común.
 const NIVELES_SIN_DANO: u16 = 4;
 

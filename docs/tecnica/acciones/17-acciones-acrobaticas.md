@@ -415,7 +415,7 @@ tratar al trepador como si ya estuviera en el piso superior.
 - dejar el origen para trepar provoca las mismas reacciones que caminando;
 - solo cuenta como fallo trepando una tirada efectivamente hecha y fallada:
   una reacción que detiene antes de tirar no consume chequeo ni suma al tope;
-- después del quinto fallo trepando ~~en el encuentro~~ seguido, la ficha ya
+- después del ~~quinto~~ tercer fallo trepando ~~en el encuentro~~ seguido, la ficha ya
   no trepa y busca otro camino; la cuenta es solo de trepar y vuelve a cero
   al moverse sin fallar (2026-12-26);
 - quien cae sobre agua queda en la superficie, nadando, sin daño
@@ -502,10 +502,12 @@ tratar al trepador como si ya estuviera en el piso superior.
    la app), con lo que sana → herida, herida → incapacitada e incapacitada →
    muerta. No hay tirada de ataque ni defensa para la caída. Un herido puede
    trepar; mientras carga a alguien, no.
-5. **Un tope de cinco fallos por acción.** ~~Cada ficha puede fallar hasta cinco
+5. **Un tope de ~~cinco~~ tres fallos por acción.** ~~Cada ficha puede fallar hasta cinco
    veces trepando en todo el encuentro; después del quinto fallo ya no trepa
-   en ese encuentro.~~ Cada ficha puede fallar hasta cinco veces seguidas;
-   después del quinto fallo seguido ya no trepa. La cuenta de las dos
+   en ese encuentro.~~ ~~Cada ficha puede fallar hasta cinco veces seguidas;
+   después del quinto fallo seguido ya no trepa.~~ Cada ficha puede fallar
+   hasta tres veces seguidas (`MAX_FALLOS`, el mismo tope para las reglas y
+   las rutas); después del tercer fallo seguido ya no trepa. La cuenta de las dos
    acrobacias vuelve a cero en el pulso en que la ficha se mueve sin fallar
    (caminar, nadar, trepar o saltar bien); aterrizar tras una caída no cuenta
    (2026-12-26). Cada acrobacia tiene su propia cuenta —saltar tendrá la
@@ -593,7 +595,7 @@ tratar al trepador como si ya estuviera en el piso superior.
 - **El empuje único elige la casilla en el mismo orden de direcciones que la
   cesión por golpe** de `reglas/`. No hay cadena: si ese único hueco no existe,
   el que cayó queda derribado y nadie se mueve en ese empuje.
-- **Las rutas de una ficha que agotó sus cinco fallos trepando no tienen
+- **Las rutas de una ficha que agotó sus ~~cinco~~ tres fallos seguidos trepando no tienen
   trepadas**, y eso entra en `ClaveRutas` junto con el estado derribado.
 - **La arista lleva su clase**: `ClasePaso` suma la trepada y `Pasos` deja de
   ser solo `(Posicion, pulsos)`. La forma exacta se fija al implementar el
@@ -644,7 +646,7 @@ tratar al trepador como si ya estuviera en el piso superior.
    cadena o derribado, sin empujar si queda incapacitada o muerta.
 7. **Fallo para el tope:** solo la tirada hecha por debajo de la dificultad.
    Cuenta separada por ficha en el encuentro (`fallos_saltando`); al llegar a
-   cinco, las rutas de esa ficha pierden los saltos y eso entra en
+   ~~cinco~~ tres seguidos, las rutas de esa ficha pierden los saltos y eso entra en
    `ClaveRutas`.
 8. **Dónde entra:** clase `Saltar` en `ClasePaso`/`Pasos` y en el grafo, con
    costo de ruta 2 y tiempo 1; intención `Saltar(destino)` convertida en
@@ -654,7 +656,7 @@ tratar al trepador como si ya estuviera en el piso superior.
    y lectura sí cuentan los saltos. La Carrera no salta.
    **Desde el PLAN-2026-101:** peligro, amenaza, lectura y rutas usan los
    saltos del grafo tal cual, sin controles propios de sector; solo quedan
-   los de la ficha (cinco fallos, el botín). La clase del primer paso sale
+   los de la ficha (~~cinco~~ tres fallos seguidos, el botín). La clase del primer paso sale
    del grafo de la ficha, y las reglas del pulso revisan en el mapa real que
    el paso se pueda dar (si no, la ficha espera).
 9. **Reacciones:** dejar el origen para saltar provoca las mismas reacciones
