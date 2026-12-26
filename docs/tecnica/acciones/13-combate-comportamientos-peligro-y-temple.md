@@ -722,6 +722,17 @@ reglas del encuentro. Queda como deuda acordada con el usuario el
 `Atacar`, documentada en `particulares/`, y los resultados de la sección 7
 pasarán a ser resultados de esa prueba. No forma parte del PLAN-2026-058.
 
+### Mejora futura registrada: seis escenarios del banco que empeoraron
+
+Registrada con el usuario el 2026-12-26, al cerrar el PLAN-2026-101. El banco
+`capacidad_combate` (sin `GRABAR`) queda fuera de tolerancia contra su
+referencia, que es de antes de las acrobacias: más pulsos sin progreso en las
+Calles (barrio ordenado y barrio viejo con puerto), el Descampado, el Fuerte y
+el Palacio, y más pulsos a la vista en el Gran puerto. El código de antes del
+PLAN-2026-101 ya fallaba en los mismos escenarios con números parecidos.
+Queda revisar por qué la IA avanza menos en esos escenarios y optimizarlo;
+recién después se graba una referencia nueva.
+
 ### Deuda técnica registrada: buscar al enemigo en otro piso
 
 Registrada con el usuario el 2026-12-13, al probar el gran puerto
