@@ -301,9 +301,9 @@ fn flecha((dx, dy): (i8, i8), ascii: bool) -> &'static str {
 /// Lo que se ve al lado de una ficha en pie cuando no hace nada que
 /// mostrar. Tranquilo: la lanza parada (punta arriba, vara abajo) y el escudo
 /// abajo. En alerta: la lanza en diagonal y el escudo abajo. Listo para
-/// pelear, con el rival a la derecha: el escudo sube al lado de la letra (o,
-/// sin escudo, la lanza apunta ahí); lo que va más allá y todo lo del lado
-/// izquierdo se dibuja después, en `armas_hacia_el_rival`.
+/// pelear: el escudo sube al lado de la letra, del lado del rival (o, sin
+/// escudo, ahí va el arma); el arma que va más allá del escudo se dibuja
+/// después, si la casilla vecina está libre.
 fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'static str> {
     if f.golpes >= 2 {
         return None;
@@ -315,7 +315,7 @@ fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'stati
         (GuardiaFicha::Tranquilo, false) => escudo.or(f.lanza.then_some(vara)),
         (GuardiaFicha::Alerta, true) => f.lanza.then_some(if ascii { "/" } else { "╱" }),
         (GuardiaFicha::Alerta, false) => escudo,
-        (GuardiaFicha::Pelea, true) if !a_la_izquierda(f) => escudo.or(arma_lista(f, ascii)),
+        (GuardiaFicha::Pelea, true) => escudo.or(arma_lista(f, ascii)),
         (GuardiaFicha::Pelea, _) => None,
     }
 }
@@ -346,6 +346,17 @@ fn arma_lista(f: &FichaEncuentro, ascii: bool) -> Option<&'static str> {
         (Arma::Maza, true) => Some("*"),
         (Arma::Lanza, _) => None,
     })
+}
+
+/// Las columnas de la letra y de lo que va a su lado dentro de la casilla.
+/// Lista para pelear con el rival a la izquierda, la ficha se da vuelta: la
+/// letra a la derecha y el escudo o el arma a su izquierda.
+fn columnas(f: &FichaEncuentro) -> (u16, u16) {
+    if f.guardia == GuardiaFicha::Pelea && a_la_izquierda(f) {
+        (1, 0)
+    } else {
+        (0, 1)
+    }
 }
 
 /// El rival más cercano está a la izquierda: escudo y lanza van de ese lado.
@@ -1202,23 +1213,24 @@ pub(crate) fn dibujar_con(
                     }
                     _ => (color, Modifier::empty()),
                 };
+                let (columna_letra, columna_lado) = columnas(f);
                 propietarios.insert(
-                    (izquierda + (f.x - ox) * 2, fila as u16),
+                    (izquierda + (f.x - ox) * 2 + columna_letra, fila as u16),
                     (false, Some(f.id)),
                 );
-                frame.buffer_mut()[(izquierda + (f.x - ox) * 2, fila as u16)]
+                frame.buffer_mut()[(izquierda + (f.x - ox) * 2 + columna_letra, fila as u16)]
                     .set_char(glifo)
                     .set_fg(color)
                     .set_style(Style::default().add_modifier(modificador));
                 if torso && let Some(acierto) = f.impacto {
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol(if acierto { "*" } else { "-" })
                         .set_fg(color);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && f.postura == PosturaFicha::Busca && f.golpes < 2 {
                     // Busca a los rivales que todavía no ubicó.
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol("?")
                         .set_fg(Color::LightYellow)
@@ -1226,7 +1238,7 @@ pub(crate) fn dibujar_con(
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && f.dormido && f.golpes < 2 {
                     // Duerme en su cama (contrato 15, 4.17).
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol(if (presentacion.paso / 4) % 2 == 0 {
                             "Z"
@@ -1237,14 +1249,14 @@ pub(crate) fn dibujar_con(
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && let Some(m) = f.mira.filter(|_| f.golpes < 2) {
                     // Hacia dónde mira quien vigila sin cono (4.17).
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol(flecha(m, r.ascii))
                         .set_fg(Color::Yellow);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && f.distraido && f.golpes < 2 {
                     // Un guardia distraído: mira a otro lado o se apartó.
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol("~")
                         .set_fg(Color::LightCyan);
@@ -1252,7 +1264,7 @@ pub(crate) fn dibujar_con(
                 } else if let Some(pieza) = pieza_al_lado(f, torso, r.ascii) {
                     // Sin acción que mostrar, lo peligroso que lleva: la
                     // lanza arriba y abajo, el escudo abajo.
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol(pieza)
                         .set_fg(color);
@@ -1276,8 +1288,8 @@ pub(crate) fn dibujar_con(
             }
         }
     }
-    // Listos para pelear: el escudo y la lanza hacia el rival, en las
-    // casillas de al lado si están libres; si no, la lanza no se ve.
+    // Listos para pelear con escudo: el arma va más allá del escudo, en la
+    // casilla vecina del lado del rival, si está libre; si no, no se ve.
     let tope = izquierda + ancho * 2;
     for f in v
         .fichas
@@ -1291,7 +1303,7 @@ pub(crate) fn dibujar_con(
         if fila < 2 || fila >= i32::from(2 + alto) {
             continue;
         }
-        let (sx, fila) = (izquierda + (f.x - ox) * 2, fila as u16);
+        let (sx, fila) = (izquierda + (f.x - ox) * 2 + columnas(f).0, fila as u16);
         if propietarios.get(&(sx, fila)) != Some(&(false, Some(f.id))) {
             continue;
         }
@@ -1301,31 +1313,18 @@ pub(crate) fn dibujar_con(
                 && x < i32::from(tope)
                 && !matches!(p.get(&(x as u16, fila)), Some((_, Some(_))))
         };
-        let arma = arma_lista(f, r.ascii);
-        let mut piezas: Vec<(i32, &str)> = vec![];
-        if a_la_izquierda(f) {
-            match f.escudo {
-                Some(e) if libre(&propietarios, i32::from(sx) - 1) => {
-                    piezas.push((i32::from(sx) - 1, glifo_escudo(e, r.ascii)));
-                    if let Some(a) = arma {
-                        piezas.push((i32::from(sx) - 2, a));
-                    }
-                }
-                // Sin lugar a la izquierda, el escudo queda al lado.
-                Some(e) => piezas.push((i32::from(sx) + 1, glifo_escudo(e, r.ascii))),
-                None => piezas.extend(arma.map(|a| (i32::from(sx) - 1, a))),
-            }
-        } else if f.escudo.is_some()
-            && let Some(a) = arma
-        {
-            piezas.push((i32::from(sx) + 2, a));
-        }
-        for (x, glifo) in piezas {
-            if !libre(&propietarios, x) {
-                break;
-            }
+        // El escudo ya está al lado de la letra; el arma va más allá.
+        let Some(arma) = arma_lista(f, r.ascii).filter(|_| f.escudo.is_some()) else {
+            continue;
+        };
+        let x = if a_la_izquierda(f) {
+            i32::from(sx) - 2
+        } else {
+            i32::from(sx) + 2
+        };
+        if libre(&propietarios, x) {
             frame.buffer_mut()[(x as u16, fila)]
-                .set_symbol(glifo)
+                .set_symbol(arma)
                 .set_fg(color);
             propietarios.insert((x as u16, fila), (false, Some(f.id)));
         }
@@ -1339,7 +1338,7 @@ pub(crate) fn dibujar_con(
         if fila < 2 || fila >= i32::from(2 + alto) {
             continue;
         }
-        let punto = (izquierda + (f.x - ox) * 2, fila as u16);
+        let punto = (izquierda + (f.x - ox) * 2 + columnas(f).0, fila as u16);
         if propietarios.get(&punto) == Some(&(false, None)) && !desconocidos.contains(&punto) {
             let letra = if f.golpes >= 3 {
                 '%'
