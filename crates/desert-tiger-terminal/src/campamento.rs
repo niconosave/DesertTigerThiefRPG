@@ -310,9 +310,13 @@ fn linea_encabezado(
         } else {
             vec![Color::White]
         };
-        let mut spans = spans_cadena(&previos, Some(fondo), seleccionado, false, ascii);
+        let mut spans = spans_cadena(&previos, Some(fondo), false, false, ascii);
         spans.push(Span::styled(
-            format!(" {} {} ({conteo}) ", grupo.glifo(ascii), grupo.nombre()),
+            if seleccionado {
+                format!(">{} {} ({conteo}) ", grupo.glifo(ascii), grupo.nombre())
+            } else {
+                format!(" {} {} ({conteo}) ", grupo.glifo(ascii), grupo.nombre())
+            },
             Style::default()
                 .fg(grupo.contrario())
                 .bg(fondo)
@@ -393,8 +397,11 @@ fn linea_entrada(
             // por defecto sobre el fondo de foco, continua con el texto.
             let fondo = grupo.color();
             let ancho = 2 * (ruta.len() + 1);
-            let tab = if seleccionado { "> " } else { "  " }.to_string()
-                + &" ".repeat(ancho.saturating_sub(2));
+            let mut tab_chars: Vec<char> = vec![' '; ancho];
+            if seleccionado && ancho > 0 {
+                tab_chars[ancho - 1] = '>';
+            }
+            let tab: String = tab_chars.into_iter().collect();
             if seleccionado {
                 let fondo_foco = estilo_foco.bg.unwrap_or(Color::Cyan);
                 Line::from(vec![
@@ -1908,6 +1915,7 @@ mod pruebas {
         assert_eq!(linea.spans[0].style.bg, Some(Color::White));
         assert_eq!(linea.spans[1].style.fg, Some(Color::Black));
         assert_eq!(linea.spans[1].style.bg, Some(Color::White));
+        assert!(linea.spans[2].content.starts_with('>'), "{:?}", linea.spans[2].content);
         assert_eq!(linea.spans[2].style.bg, Some(Color::White));
         assert_eq!(linea.spans[2].style.fg, Some(Color::Black));
         assert_eq!(linea.spans[3].style.fg, Some(Color::White));
@@ -1930,13 +1938,22 @@ mod pruebas {
         // Ratatui) con el selector en el color de foco, y la flecha queda de
         // ese negro por defecto sobre el fondo de foco, continua con el texto.
         assert_eq!(linea.spans.len(), 4);
-        assert_eq!(linea.spans[0].content.as_ref(), ">   ");
+        assert_eq!(linea.spans[0].content.as_ref(), "   >");
         assert_eq!(linea.spans[0].style.bg, Some(Color::Reset));
         assert_eq!(linea.spans[0].style.fg, Some(Color::Cyan));
         assert_eq!(linea.spans[1].content.as_ref(), "\u{e0b0}");
         assert_eq!(linea.spans[1].style.fg, Some(Color::Black));
         assert_eq!(linea.spans[1].style.bg, Some(Color::Cyan));
         assert_eq!(linea.spans[3].content.as_ref(), "Conoce Azul");
+        let profunda = linea_entrada(
+            &relacion,
+            &[Grupo::Deseos, Grupo::DeseosConceptos],
+            true,
+            false,
+            estilo,
+            estilo,
+        );
+        assert_eq!(profunda.spans[0].content.as_ref(), "     >");
         // Característica enfocada: su primera letra se invierte a chip.
         let linea = linea_entrada(
             &car("herido"),

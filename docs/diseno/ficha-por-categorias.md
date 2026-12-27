@@ -233,6 +233,13 @@ encabezado.
 | Colectivos y mando | ☰ → en ASCII `M` | Cian |
 | Otras | · | Gris |
 
+El glifo `>` del cursor reemplaza un carácter de la propia línea en la
+posición que marca su tabulación, como en las características: en una
+relación ocupa la última celda del bloque de tabulación (inmediatamente
+antes de la flecha) y en un encabezado de relaciones, el primer carácter de
+la etiqueta. Así, al bajar entre niveles, el cursor se desplaza a la derecha
+con la profundidad en lugar de quedarse fijo a la izquierda.
+
 El foco se lee en toda la línea, no solo en el texto: en un encabezado de
 relaciones enfocado, la etiqueta pasa a fondo blanco con letras negras y su
 flecha final queda blanca sobre el fondo por defecto (`Reset`); las flechas
