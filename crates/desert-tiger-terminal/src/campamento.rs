@@ -228,33 +228,48 @@ fn linea_entrada(
     entrada: &EntradaFicha,
     ruta: &[Grupo],
     seleccionado: bool,
+    ascii: bool,
     estilo_foco: Style,
     estilo_base: Style,
 ) -> Line<'static> {
     let nombre = etiqueta_de(entrada);
-    let mut chars = nombre.chars();
-    let primera = chars.next().unwrap_or(' ');
-    let resto: String = chars.collect();
     let grupo = *ruta.last().expect("ruta no vacía");
     let base = if seleccionado { estilo_foco } else { estilo_base };
-    let estilo_primera = match entrada {
-        EntradaFicha::Caracteristica { .. } => Style::default()
-            .fg(grupo.contrario())
-            .bg(grupo.color())
-            .add_modifier(Modifier::BOLD),
-        EntradaFicha::Relacion(_) => Style::default()
-            .fg(grupo.color())
-            .add_modifier(Modifier::BOLD),
-    };
     let sangria = "  ".repeat(ruta.len());
-    Line::from(vec![
-        Span::styled(
-            format!("{sangria}{} ", if seleccionado { ">" } else { " " }),
-            base,
-        ),
-        Span::styled(primera.to_string(), estilo_primera),
-        Span::styled(resto, base),
-    ])
+    let prefijo = format!("{sangria}{} ", if seleccionado { ">" } else { " " });
+    match entrada {
+        EntradaFicha::Caracteristica { .. } => {
+            // Solo la primera letra, coloreada y en negrita, sin fondo.
+            let mut chars = nombre.chars();
+            let primera = chars.next().unwrap_or(' ');
+            let resto: String = chars.collect();
+            Line::from(vec![
+                Span::styled(prefijo, base),
+                Span::styled(
+                    primera.to_string(),
+                    Style::default()
+                        .fg(grupo.color())
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(resto, base),
+            ])
+        }
+        EntradaFicha::Relacion(_) => {
+            // Segmento sólido desde el borde izquierdo hasta el final de la
+            // etiqueta, cerrado por la flecha en el color de la categoría.
+            let fondo = grupo.color();
+            Line::from(vec![
+                Span::styled(
+                    format!("{prefijo}{nombre}"),
+                    Style::default().fg(grupo.contrario()).bg(fondo),
+                ),
+                Span::styled(
+                    if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
+                    Style::default().fg(fondo),
+                ),
+            ])
+        }
+    }
 }
 
 fn ruta_caracteristica(clave: &str) -> Ruta {
@@ -1092,6 +1107,7 @@ impl EstadoCampamento {
                             entrada,
                             &ruta_de(entrada),
                             seleccionado,
+                            recursos.ascii,
                             recursos.ui.foco,
                             recursos.ui.texto_normal,
                         )
@@ -1574,19 +1590,20 @@ mod pruebas {
     }
 
     #[test]
-    fn la_caracteristica_lleva_la_primera_letra_con_fondo_y_la_relacion_solo_el_color() {
+    fn la_caracteristica_es_solo_color_y_la_relacion_un_segmento_con_flecha() {
         let estilo = Style::default();
         let linea = linea_entrada(
             &car("herido"),
             &[Grupo::Salud],
             false,
+            false,
             estilo,
             estilo,
         );
-        // [prefijo, chip, resto]: la característica es un chip con fondo.
-        assert_eq!(linea.spans[1].content.as_ref(), "herido".chars().next().unwrap().to_string().as_str());
-        assert_eq!(linea.spans[1].style.bg, Some(Grupo::Salud.color()));
-        assert_eq!(linea.spans[1].style.fg, Some(Grupo::Salud.contrario()));
+        // Característica: primera letra coloreada en negrita, sin fondo.
+        assert_eq!(linea.spans[1].content.as_ref(), "h");
+        assert_eq!(linea.spans[1].style.fg, Some(Grupo::Salud.color()));
+        assert_eq!(linea.spans[1].style.bg, None);
         let relacion = rel(
             TipoRelacion::Conoce,
             ExtremoRelacion::Lugar(desert_tiger_app::IdLugar::desde_posicion(1).unwrap()),
@@ -1596,12 +1613,18 @@ mod pruebas {
             &relacion,
             &[Grupo::LugaresConocidos],
             false,
+            false,
             estilo,
             estilo,
         );
-        assert_eq!(linea.spans[1].content.as_ref(), "C");
+        // Relación: segmento con fondo de categoría hasta el final del texto
+        // y la flecha en ese color como último span.
+        assert_eq!(linea.spans.len(), 2);
+        assert!(linea.spans[0].content.contains("Conoce Azul"));
+        assert_eq!(linea.spans[0].style.bg, Some(Grupo::LugaresConocidos.color()));
+        assert_eq!(linea.spans[0].style.fg, Some(Grupo::LugaresConocidos.contrario()));
+        assert_eq!(linea.spans[1].content.as_ref(), "\u{e0b0}");
         assert_eq!(linea.spans[1].style.fg, Some(Grupo::LugaresConocidos.color()));
-        assert_eq!(linea.spans[1].style.bg, None);
     }
 
     #[test]

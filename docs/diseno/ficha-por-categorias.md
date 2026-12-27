@@ -177,13 +177,17 @@ en el mismo color, que recorta la etiqueta contra el fondo de la pantalla.
 En modo ASCII, el glifo se reemplaza por la letra inicial de la categoría y
 la flecha por `>`.
 
-Los ítems ya no llevan el texto `[C]`/`[R]`: se distinguen por la primera
-letra. En las **características**, esa letra va sobre una celda con el fondo
-del color de su categoría y el texto invertido, como un chip. En las
-**relaciones**, la primera letra va solo coloreada con el color de su
-categoría, sin fondo. En ambos casos se conserva la tabulación de la
-jerarquía: lo que está dentro de una categoría aparece un nivel a la derecha
-de donde estaba su encabezado.
+Los ítems ya no llevan el texto `[C]`/`[R]`: se distinguen por el estilo de
+la fila. En las **características**, solo cambia la primera letra: coloreada
+con el color de su categoría y en negrita, sin fondo. En las **relaciones**,
+la fila es un segmento sólido: el fondo del color de la categoría corre desde
+el primer carácter a la izquierda hasta la última letra de la etiqueta, con
+el texto invertido para que se lea, y el carácter siguiente es la flecha «\u{e0b0}»
+en el color de la categoría, como el cierre de la etiqueta de los encabezados.
+En ambos casos se conserva la tabulación de la jerarquía: lo que está dentro
+de una categoría aparece un nivel a la derecha de donde estaba su encabezado
+(en las relaciones, esa tabulación inicial también va con el fondo del
+segmento).
 
 | Categoría | Glifo | Acento |
 |---|---|---|
