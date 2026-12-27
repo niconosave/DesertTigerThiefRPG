@@ -214,8 +214,9 @@ pub(crate) fn amueblar(
     azar: &mut dyn FuenteAzar,
 ) -> Result<(), ErrorEncuentro> {
     // Lo que no se toca: los umbrales y lo de alrededor, la entrada, los
-    // puntos donde van las fichas y los caminos de infiltración (contrato
-    // 20, §11.2).
+    // puntos donde van las fichas, los caminos de infiltración (contrato
+    // 20, §11.2) y los dos lados de cada ventana, que se pasa (§11.6): quien
+    // no vio adentro cuenta con que se puede.
     let mut reservadas: BTreeSet<Posicion> = BTreeSet::new();
     let umbrales = p
         .contexto
@@ -230,6 +231,12 @@ pub(crate) fn amueblar(
         )
         .chain([p.entrada])
         .chain(p.puntos.values().copied())
+        .chain(
+            p.adornos
+                .iter()
+                .filter(|(_, a)| *a == Adorno::Ventana)
+                .map(|(q, _)| *q),
+        )
         .collect::<Vec<_>>();
     for q in umbrales {
         reservadas.insert(q);

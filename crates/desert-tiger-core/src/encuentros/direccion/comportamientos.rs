@@ -270,6 +270,26 @@ impl Encuentro {
                 .then(|| self.atacar(i, j))
         })
     }
+    /// En qué orden se explora un espacio (contrato 20, §11.9): con recinto,
+    /// los lugares privados que no son de él quedan afuera; desde afuera
+    /// van primero las calles principales y desde adentro, el recinto. Sin
+    /// recinto, todo igual.
+    fn rango_exploracion(&self, espacio: IdEspacio, adentro: bool) -> Option<u8> {
+        if self.contexto.recinto.is_empty() {
+            return Some(0);
+        }
+        match (self.adonde_lleva(espacio), adentro) {
+            (AdondeLleva::Privado, _) => None,
+            (AdondeLleva::CallePrincipal, false) | (AdondeLleva::Recinto, true) => Some(0),
+            (AdondeLleva::Recinto, false) | (AdondeLleva::CallePrincipal, true) => Some(1),
+            (AdondeLleva::Publico, _) => Some(2),
+        }
+    }
+    /// Si la casilla es de un espacio del recinto.
+    fn en_el_recinto(&self, p: Posicion) -> bool {
+        self.espacio_en(p)
+            .is_some_and(|e| self.contexto.recinto.contains(&e))
+    }
     pub(in crate::encuentros) fn frontera_exploracion(&self, i: usize) -> Option<Posicion> {
         let f = &self.fichas[i];
         let rutas = self.mapa_rutas(i);
@@ -297,6 +317,7 @@ impl Encuentro {
         {
             return Some(p);
         }
+        let adentro = self.en_el_recinto(f.posicion);
         self.frontera()
             .into_iter()
             .filter(|&(_, p)| {
@@ -306,9 +327,12 @@ impl Encuentro {
                         .iter()
                         .any(|otra| otra.puede_actuar() && otra.posicion == p)
             })
-            .filter_map(|(id, p)| Some((rutas.get(&p)?.0, id, p)))
-            .min_by_key(|&(coste, id, p)| (coste, id, p))
-            .map(|(_, _, p)| p)
+            .filter_map(|(id, p)| {
+                let rango = self.rango_exploracion(self.espacio_en(p)?, adentro)?;
+                Some((rango, rutas.get(&p)?.0, id, p))
+            })
+            .min()
+            .map(|(_, _, _, p)| p)
     }
     /// La búsqueda que arma el plan: a cada explorador, las casillas de
     /// frontera por donde su equipo entra a la zona que le toca. Una zona es
@@ -339,6 +363,7 @@ impl Encuentro {
         for (c, p) in self.frontera() {
             if !ocupada(p)
                 && let Some(e) = self.espacio_en(p)
+                && self.rango_exploracion(e, false).is_some()
             {
                 zonas.entry(e).or_default().entry(c).or_default().push(p);
             }
@@ -397,13 +422,18 @@ impl Encuentro {
                     let e = self.espacio_en(*d)?;
                     (!tomadas.contains(&e) && cercania_zona(zonas.get(&e)?).is_some()).then_some(e)
                 });
+                // El orden de §11.9 del contrato 20: primero el rango, según
+                // si el primero del equipo está en el recinto.
+                let adentro = self.en_el_recinto(origen);
                 let mas_cercana = |libre: bool| {
                     zonas
                         .iter()
                         .filter(|(e, _)| !libre || !tomadas.contains(*e))
-                        .filter_map(|(e, c)| Some((cercania_zona(c)?, *e)))
+                        .filter_map(|(e, c)| {
+                            Some((self.rango_exploracion(*e, adentro)?, cercania_zona(c)?, *e))
+                        })
                         .min()
-                        .map(|(_, e)| e)
+                        .map(|(_, _, e)| e)
                 };
                 let Some(zona) = previa
                     .or_else(|| mas_cercana(true))

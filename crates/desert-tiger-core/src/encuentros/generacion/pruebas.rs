@@ -1727,6 +1727,48 @@ fn el_palacio_tiene_ventanas_y_una_alcantarilla_de_ladron() {
     }
 }
 
+/// Sabiendo a qué recinto vino, el grupo no explora las casas y va primero
+/// a las calles principales (contrato 20, §11.9).
+#[test]
+fn explorar_el_palacio_no_entra_a_las_casas() {
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    for s in 0..6u64 {
+        let mut e = Encuentro::generar(
+            &m,
+            &ClasesPersonaje::de_prueba(),
+            &situacion(Mision::Matar(actor(2))),
+            s,
+            &mut Lcg(s),
+        )
+        .unwrap();
+        assert!(!e.contexto.recinto.is_empty());
+        let i = e.fichas.iter().position(|f| f.aliado).unwrap();
+        // Con todo lo de afuera a la vista, también las casas.
+        let afuera: Vec<IdEspacio> = e
+            .contexto
+            .espacios
+            .iter()
+            .map(|x| x.id)
+            .filter(|x| !e.contexto.recinto.contains(x))
+            .collect();
+        let casas = afuera
+            .iter()
+            .filter(|x| e.adonde_lleva(**x) == AdondeLleva::Privado)
+            .count();
+        assert!(casas > 0, "semilla {s}: hay casas");
+        let p = e.frontera_exploracion(i).expect("algo para explorar");
+        let lleva = e.adonde_lleva(e.espacio_en(p).unwrap());
+        assert_eq!(lleva, AdondeLleva::CallePrincipal, "semilla {s}");
+        // Descubiertas las calles principales, sigue por el recinto.
+        e.espacios_descubiertos
+            .extend(e.contexto.calles_principales.clone());
+        if let Some(p) = e.frontera_exploracion(i) {
+            let lleva = e.adonde_lleva(e.espacio_en(p).unwrap());
+            assert_ne!(lleva, AdondeLleva::Privado, "semilla {s}");
+        }
+    }
+}
+
 /// Cómo terminan los ataques al palacio nuevo, por misión y respuesta, y por
 /// dónde pasó el grupo.
 #[test]

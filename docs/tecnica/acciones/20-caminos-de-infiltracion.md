@@ -869,6 +869,16 @@ adelante», y la reja con llave de la alcantarilla).
    sentido, así que puede marcar como cerca de la salida un lugar desde el
    que no se llega. Calcularlo con los pasos al revés, armados para todo el
    tablero, duplicó el tiempo por pulso, y se descartó por ahora.
+9. **Un mueble detrás de la ventana trababa al grupo** (paso 15, rescate de
+   Rima en Zarabad). Las ventanas de la planta baja de las casas se pasan
+   desde el paso 8. Para sus rutas, el grupo cuenta con lo que recuerda, y
+   adentro de una casa que no vio no sabe de muebles. Una ruta entraba por la
+   ventana y el mapa real la rechazaba en cada pulso, porque detrás había un
+   mueble: quien iba a cargar al herido quedaba quieto para siempre.
+   Arreglado como los umbrales: `amueblar` deja libres los dos lados de cada
+   ventana. Sigue abierto, para otro plan, que el grupo nunca se entera de lo
+   que no ve: si otra cosa le cierra un paso que cree libre, puede pasar lo
+   mismo.
 
 ## 9. Decisiones abiertas
 

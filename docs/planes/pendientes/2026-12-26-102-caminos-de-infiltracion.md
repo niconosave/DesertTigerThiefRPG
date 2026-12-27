@@ -168,7 +168,7 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
 
 **Etapa 4. La IA** (§11.9 a §11.11)
 
-15. [ ] Explorar: el filtro y el orden en `busqueda` y en
+15. [x] Explorar: el filtro y el orden en `busqueda` y en
     `frontera_exploracion`. Prueba: sabiendo el recinto, el grupo no entra a
     las casas y va primero a las calles principales. Commit.
 16. [ ] Infiltrarse: `ingreso` en `PlanLocal`; elegir entre los que puede
