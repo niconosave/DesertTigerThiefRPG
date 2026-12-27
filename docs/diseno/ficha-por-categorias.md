@@ -248,7 +248,7 @@ de la línea; en una relación enfocada, el bloque de tabulación pasa al fondo
 por defecto (`Reset`) con el selector en el color de foco y su flecha en
 `Reset` sobre el fondo de foco,
 continua con el texto invertido; en una característica enfocada, su primera
-letra se invierte a chip negro sobre el color de la categoría. Cuando el
+letra se invierte a chip blanco sobre el color de la categoría. Cuando el
 diseño dice «negro» en este párrafo es `Color::Reset`, el fondo por defecto
 de Ratatui.
 

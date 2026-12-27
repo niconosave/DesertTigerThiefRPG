@@ -375,7 +375,7 @@ fn linea_entrada(
             let resto: String = chars.collect();
             let estilo_primera = if seleccionado {
                 Style::default()
-                    .fg(Color::Black)
+                    .fg(Color::White)
                     .bg(grupo.color())
                     .add_modifier(Modifier::BOLD)
             } else {
@@ -1965,7 +1965,7 @@ mod pruebas {
         );
         assert_eq!(linea.spans[1].content.as_ref(), "h");
         assert_eq!(linea.spans[1].style.bg, Some(Grupo::Salud.color()));
-        assert_eq!(linea.spans[1].style.fg, Some(Color::Black));
+        assert_eq!(linea.spans[1].style.fg, Some(Color::White));
     }
 
     #[test]
