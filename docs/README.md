@@ -27,6 +27,7 @@ proyecto. La fuente principal de intención es el [diseño general](./diseno-gen
 | [`metodologia-desarrollo.md`](./metodologia-desarrollo.md) | Define cómo se diseñan, implementan y verifican los incrementos. |
 | [`contenido/`](./contenido/) | Contiene briefs creativos del mundo sin duplicar los datos RON concretos. |
 | [`tecnica/`](./tecnica/) | Contiene la arquitectura general y los diseños técnicos específicos. |
+| [`pendientes/`](./pendientes/) | Lo anotado para después, en dos listas: deuda técnica y mejoras futuras. |
 | [`planes/pendientes/`](./planes/pendientes/) | Contiene planes de implementación todavía no terminados. |
 | [`planes/completados/`](./planes/completados/) | Conserva los planes ya implementados y su resultado real. |
 | [`planes/PLANTILLA.md`](./planes/PLANTILLA.md) | Punto de partida obligatorio para un nuevo plan. |

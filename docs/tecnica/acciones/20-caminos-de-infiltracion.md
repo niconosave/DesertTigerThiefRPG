@@ -909,7 +909,9 @@ adelante», y la reja con llave de la alcantarilla).
     durante unos pulsos, vence la espera (4 pulsos) y el plan ofrece «sin paso
     oculto», aunque el grupo se esté moviendo. Pasó en 1 de 10 semillas del
     campamento. Vale para todos los planes sigilosos (`paso_confuso`,
-    `plazo_de_espera`). No urgente.
+    `plazo_de_espera`). No urgente. Revisado el 2026-12-27: contar como avance
+    el solo moverse no sirve (el grupo podría ir y venir para siempre); queda
+    en [deuda técnica](../../pendientes/deuda-tecnica.md).
 12. **Ya conocido: el grupo trabado explorando la ciudad** antes de llegar al
     palacio (punto 2): volvió a pasar en la segunda prueba jugable. Va y
     viene entre calles hasta que se ofrece «sin paso oculto»; retirarse y
