@@ -132,6 +132,30 @@ Esta revisión trae lo que es de la rama de acrobacias.
     - `recorrer_fisicas(con_trepadas)`: la bandera también apaga los
       saltos, y el nombre no lo dice.
 
+11. **El incapacitado junto a una pared «se cae» en cada pulso sin moverse.
+    Confirmado** en el registro del robo en el palacio (2026-12-26). Sin
+    arreglar: el usuario pidió escribir el arreglo antes del código.
+    - **Lo que se ve.** En el registro aparece «se cae (10,4,4) → (10,4,4)»
+      en cada pulso: 116 veces con el Guardia 1 y 89 con el Guardia 2. Si el
+      grupo tiene al guardia a la vista, la pantalla muestra «Guardia 1 se
+      cae.» en cada pulso. No se mueve ni se lastima: cae al mismo lugar,
+      desde cero niveles.
+    - **La causa.** Al comienzo de la fase de movimiento,
+      `resolver_desplazamientos` (`reglas/desplazarse.rs`) hace caer sin
+      tirada a quien quedó incapacitado o muerto en la pared. Pregunta solo
+      `terreno::en_pared(desde)`, y esa regla también es cierta para quien
+      está parado en el piso al lado de un muro: `en_pared_regla` pide aire
+      en la casilla, aire arriba y una pared al lado, pero no que falte el
+      piso. Entonces, a cualquier guardia que cae incapacitado o muerto junto
+      a una pared, la regla lo «descuelga» en cada pulso, a la misma casilla.
+    - **El arreglo.** En esa rama, pedir además que la ficha no esté en el
+      piso (`!suelo(desde)`), como ya hace el agarre del salto (`!suelo(pos_k)
+      && en_pared(pos_k)`). No se cambia `en_pared_regla`, porque el grafo de
+      pasos la usa para marcar dónde se puede estar agarrado
+      (`M_PARED`), y tocarla cambiaría qué trepadas existen.
+    - **La prueba.** Una sola: un incapacitado en el piso, junto a una pared,
+      no produce `Suceso::Caida` en el pulso siguiente.
+
 ## Lo que está bien resuelto
 
 - **`ClasePaso`** reemplazó el número de pulsos por la clase del paso. Las

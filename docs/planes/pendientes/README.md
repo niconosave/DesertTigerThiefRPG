@@ -49,6 +49,18 @@ lentitud que trajeron las acrobacias y deja un solo criterio para los pasos
 su diseño técnico es el
 [contrato 19](../../tecnica/acciones/19-grafo-de-pasos-velocidad-y-criterio.md).
 
+## Infiltración: caminos de infiltración
+
+El [PLAN-2026-102](./2026-12-26-102-caminos-de-infiltracion.md) deja entrar a
+una infiltración trepando y por ventanas, nadando o por la alcantarilla,
+forzando su reja con un cerrajero o derribándola, con lo que el grupo sabe
+del lugar: el
+recinto, las calles principales y los caminos que conoce, para ojos de
+aventurero o de ladrón. Su diseño es el de
+[caminos de infiltración](../../diseno/caminos-de-infiltracion.md) y su diseño
+técnico, el [contrato 20](../../tecnica/acciones/20-caminos-de-infiltracion.md).
+Espera el visto bueno del usuario a los cambios de la última versión.
+
 ## Rescatar personas
 
 [PLAN-2026-050](./2026-11-20-50-rescatar-personas.md) implementa la operación para
