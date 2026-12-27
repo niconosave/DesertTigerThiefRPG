@@ -1,7 +1,7 @@
 # La preparación antes del combate
 
-Estado: **en discusión** (2026-12-27). Propuesta en §4–§6, corregida en §8;
-ambigüedades abiertas en §8.2.
+Estado: **en discusión** (2026-12-27). Propuesta en §4–§6, corregida en §8 y §9;
+lo que queda abierto, en §9.
 
 ## 1. Lo que dijo el usuario
 
@@ -291,3 +291,119 @@ ilustración, la frase ya dice qué marcar. Hoy solo se mostraría el texto.
 **I. En qué momento se elige.** El escenario se genera completo (con su plan
 por defecto) y la viñeta va antes del primer pulso. Lo que elige el jugador se
 aplica ahí, antes de empezar. No hay que cambiar cómo se genera el escenario.
+
+## 9. Tercera vuelta (2026-12-27)
+
+### 9.1. Los planes: de frente o escondido
+
+- Se presentan **dos planes**: **de frente** (asaltar) y **escondido** (el que
+  corresponda: infiltrarse o emboscar). Con eso alcanza la primera versión.
+  «Asaltar por un lado elegido» no hace falta.
+- **Los caminos (izquierda, derecha, atrás) van después.** Los diálogos se
+  escriben para poder sumarlos más tarde. Idea del usuario para entonces: según
+  lo que responde el jugador se le presentan caminos, y lo elegido queda como
+  **información de contexto** que la IA prefiere al moverse.
+
+**El rodeo que se ve hoy no es el asalto.** Revisé el código. Cuando hay
+guardias apostados, el grupo casi nunca asalta: va escondido (infiltrarse o
+emboscar). Eso es lo que da los rodeos largos para pasar desapercibido y
+pegarse al objetivo. El asalto **ya va derecho sin esconderse**: no busca
+rutas sin ser visto ni se cuida de los guardias. Así que «ir de frente, por
+honor» es el asalto de hoy elegido desde el principio.
+
+**Gritar para dar la alarma** (idea del usuario, opción para agregar). Yendo de
+frente, al acercarse, el grupo grita para que los enemigos tengan tiempo de
+formar filas. Encaja como una variante del plan de frente que se ofrece en la
+viñeta: «de frente, avisando». Es una pieza nueva chica: al llegar a cierta
+distancia, el grupo da la alarma él mismo, con su cartel y su sonido. *(Agregado
+mío: la distancia del grito no está definida.)* ¿Entra en la primera versión o
+queda para después?
+
+### 9.2. La información: se muestra solo si la consiguieron
+
+Lo que pidió el usuario, y cómo encaja:
+
+- Lo que el líder dice del plan por defecto es general y poco preciso («mejor
+  entrar sin que nos vean»), porque sale de algo que el grupo no sabe.
+- La información concreta (si hay guardias, cuántos, cómo están armados) solo
+  existe si alguien la consiguió. Si la tienen, se muestra; si no, no aparece.
+
+**La relación con el código.** Hoy hay dos cosas separadas:
+
+1. **Lo que hay de verdad** en el escenario: los guardias, dónde están, sus
+   rondas, sus armas. La IA del grupo lo usa solo para decidir el plan de
+   entrada (§8.2, C).
+2. **Lo que el grupo sabe**: lo que ya vio. Con eso se mueve en el combate.
+
+Espiar es **pasar cosas de la 1 a la 2 antes de empezar**, como si ya las
+hubieran visto. La viñeta muestra solo lo que está en la 2. Lo que no
+consiguieron sigue en la 1: existe pero no lo saben.
+
+**Qué se puede averiguar, y a quién le sirve** (respuesta al punto 2). Lo
+marcado con «IA» cambia lo que hace el grupo en el combate. Lo demás es solo
+para el jugador, y es cierto:
+
+| Información | Le sirve a | Cómo se dice |
+|---|---|---|
+| Si hay guardias y cuántos | jugador | «Hay pocos guardias», «hay muchos» |
+| Cómo están armados y protegidos | jugador | «Llevan lanzas y escudos grandes», «armadura pesada» |
+| Dónde están los guardias fijos y por dónde hacen la ronda | IA y jugador | La IA ya los usa para pasar sin que la vean |
+| Cuántas formas de entrar hay | IA y jugador | Conocer el lugar donde empieza un camino lo vuelve conocido |
+| Si una puerta está con llave | IA y jugador | La IA ya lo usa al elegir camino y quién abre |
+
+Con la información de los guardias, el jugador puede ir preparado con su
+equipo, o decidir que son demasiados.
+
+### 9.3. Espiar: la acción
+
+- Lo hace **solo el más hábil** del grupo, sin preguntarle al jugador.
+- Hay que armar la acción **espiar** (en inglés, *scout*): escabullirse hasta
+  donde se ve al enemigo sin que lo vean.
+- **Un chequeo por cada información** de la tabla. Si sale bien, la
+  consiguen; si sale mal, no. Fallar no tiene otro costo.
+- Falta definir *(agregado mío, para decidir)*:
+  - qué característica hace a alguien hábil para espiar: hoy ninguna. Hay
+    «ladrón» (que ya da los caminos de ladrón) y «montaraz», pero ninguna de
+    explorador;
+  - si el chequeo es igual para todas las informaciones o algunas son más
+    difíciles (por ejemplo, contar los guardias más fácil que ver sus
+    rondas).
+- **Conocer el lugar** o **tener tratos con el objetivo** son otras fuentes,
+  que dan información sin espiar. No están definidas todavía.
+
+### 9.4. Las ilustraciones
+
+Son un poco del mapa mostrado de forma simple. Cada frase guarda de qué lugar
+habla (§8.2, H) para mostrar ese pedazo.
+
+### 9.5. Cuándo pasa
+
+Confirmado: primero se genera el escenario con su receta, después la viñeta, y
+al terminar la viñeta se aplica lo elegido. Recién ahí se muestra el escenario
+con las fichas.
+
+### 9.6. Las personalidades
+
+- Se usan las características que ya existen, y se agregan nuevas donde haga
+  falta.
+- **No todo es personalidad.** Un guerrero puede querer ir de frente por honor,
+  sea agresivo o no. Las frases se activan por **características** en general
+  (clase, rasgos de personalidad, oficio), y hay que cuidar que sean
+  coherentes con el personaje que las dice.
+
+### 9.7. El equipo: cada uno con lo suyo
+
+- **No se comparte.** Cada uno decide si lleva o no lo que ya es suyo. El
+  jugador elige por clase.
+- Por eso tampoco pasa que alguien termine con algo ajeno a su clase, aunque
+  cualquiera podría usar cualquier pieza.
+- Lo que más importa decidir, cuando existan esas reglas:
+  - **armadura pesada**: no se va a poder nadar;
+  - **lanza**: no se va a poder trepar;
+  - **escudo mediano o grande**: no se va a poder trepar;
+  - muchas de esas piezas también van a molestar para saltar.
+- Esas reglas no existen todavía (están en mejoras futuras: «acotar las
+  trepadas» y «la lentitud del equipo pesado»). El código tiene que quedar listo
+  para sumarlas fácil. Propuesta *(agregado mío)*: que cada pieza diga en el
+  contenido qué impide (nadar, trepar, saltar), y las reglas lo lean de ahí. Una
+  pieza nueva, o una regla nueva, es una línea en el contenido.
