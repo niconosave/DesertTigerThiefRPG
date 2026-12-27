@@ -864,7 +864,7 @@ adelante», y la reja con llave de la alcantarilla).
    (`terreno::contacto`), así que quien está colgado es intocable. En un
    campamento, el jefe que huía se colgó de la pared del corral y se quedó
    ahí: bajar lo exponía más, y el grupo no tenía desde dónde atacarlo.
-   **Regla nueva** *(agregado mío, a confirmar)*: colgado de una pared no se
+   **Regla nueva** *(agregado mío, ~~a confirmar~~ confirmado por el usuario el 2026-12-27; si se complica, se vuelve a que espere, porque colgarse no pide chequeo)*: colgado de una pared no se
    espera; si hay un paso, se da (`reparto.rs`, los pasos sueltos). Pelear
    con alguien colgado queda para un diseño propio.
 8. **Deuda técnica: el campo de salida supone que todo paso tiene vuelta.**
@@ -880,7 +880,7 @@ adelante», y la reja con llave de la alcantarilla).
    ventana y el mapa real la rechazaba en cada pulso, porque detrás había un
    mueble: quien iba a cargar al herido quedaba quieto para siempre.
    Arreglado como los umbrales: `amueblar` deja libres los dos lados de cada
-   ventana. Sigue abierto, para otro plan, que el grupo nunca se entera de lo
+   ventana (confirmado por el usuario el 2026-12-27). Sigue abierto, para otro plan, que el grupo nunca se entera de lo
    que no ve: si otra cosa le cierra un paso que cree libre, puede pasar lo
    mismo.
 
