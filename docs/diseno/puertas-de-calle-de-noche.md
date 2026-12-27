@@ -1,0 +1,118 @@
+# Puertas de calle, cerradas de noche
+
+| Campo | Valor |
+|---|---|
+| Estado | Propuesta; espera el visto bueno del usuario |
+| Fecha | 2026-12-27 |
+| Relacionado | [Caminos de infiltración](./caminos-de-infiltracion.md), [contrato 20](../tecnica/acciones/20-caminos-de-infiltracion.md) §5.4 y §8.13 |
+
+## 1. Lo que pidió el usuario
+
+Pedido del 2026-12-27:
+
+- **De noche se cierran con llave las puertas que dan a la calle.** No todas
+  las puertas: las de adentro quedan como están.
+- **Las recetas arman distintos tipos de puerta**, aunque se vean igual: de
+  calle, de adentro, y reforzadas para los fuertes.
+- **Los guardias tienen llave.**
+- **Rashak pasa a ser ladrón.**
+- Para qué: poder ver en el juego cómo se fuerza una cerradura y cómo se
+  derriba una puerta (contrato 20, §8.13). Hoy casi no pasa nunca.
+
+## 2. Cómo está hoy
+
+- **Solo hay dos puertas con llave:** las rejas de la alcantarilla del
+  palacio y del gran puerto. Las demás puertas nunca tienen llave.
+- **Los del lugar ya tienen la llave.** Las reglas solo le prohíben al grupo
+  abrir una puerta con la llave echada (`reglas/abrir.rs`). Los guardias, los
+  sirvientes y la gente ya la abren como cualquier puerta. Esta parte ya
+  existe.
+- **El grupo solo sabe abrir una puerta con llave si está en el camino de
+  infiltración que eligió.** Ahí uno va al pie y la fuerza o la derriba,
+  mientras los demás esperan (§11.10). En cualquier otro lugar, para el
+  grupo una puerta con llave es una pared. Esto vale también al asaltar, al
+  huir o al buscar al objetivo.
+- **Quien es cerrajero y fuerte prueba primero con la ganzúa.** Después de
+  3 fallos, pasa a derribar.
+- **En el contenido nadie es cerrajero, y nadie tiene la clase ladrón.**
+  Rashak es fuerte y no tiene clase: pelea como «persona».
+
+## 3. Propuesta
+
+### 3.1 Tipos de puerta
+
+Cada puerta lleva su tipo, que pone la receta al armarla:
+
+- **De calle:** da de afuera hacia adentro. Por ejemplo, la puerta de una
+  casa a la calle, la principal y la de servicio del palacio, o la del
+  zaguán del gran puerto.
+- **De adentro:** entre dos lugares de adentro.
+- **Reforzada:** la de la muralla del fuerte y su poterna.
+
+Se ven igual que hoy.
+
+### 3.2 De noche
+
+- **Con la franja «noche» o «madrugada»,** las puertas de calle y las
+  reforzadas empiezan con la llave echada.
+- **De día** quedan como hoy, sin llave.
+- *(Agregado mío)* «Anochecer» todavía cuenta como día: hay gente en la
+  calle.
+
+### 3.3 Cuánto cuesta abrirlas
+
+- **Puerta de calle:** igual que la reja de hoy. La misma cerradura y lo
+  mismo para derribarla.
+- **Reforzada:** *(agregado mío)* cuesta más derribarla. La ganzúa cuesta lo
+  mismo.
+
+### 3.4 El grupo abre cualquier puerta con llave que le cierre el paso
+
+Es la parte grande del trabajo, y la que más cambia la IA.
+
+- **Hoy** solo se sabe hacer en el camino de infiltración elegido.
+- **Con esta propuesta** valdría para cualquier ruta del grupo: entrar a una
+  casa, asaltar, buscar al objetivo o salir.
+- **Cómo:** la puerta con llave deja de ser una pared para el grupo. Pasa a
+  ser un paso más lento, si alguien del grupo todavía puede intentarlo.
+  Cuando la ruta de uno llega a una puerta así, ese va al pie y la fuerza o
+  la derriba, igual que hoy en el camino elegido, y los demás esperan detrás.
+- **Por qué hace falta:** sin esto, de noche el grupo no podría entrar a una
+  casa cuya única entrada es una puerta de calle con llave, y se trabaría.
+- **Lo que sigue igual:** derribar se oye, como hoy. La ganzúa no.
+
+### 3.5 Rashak
+
+- **Recibe la clase ladrón.** Va a pelear con espada y escudo chico, y deja
+  ver los caminos para ojos de ladrón.
+- **Pregunta:** ¿también le damos «cerrajero»? Con las dos se ven la ganzúa
+  y, si falla 3 veces, el golpe. Sin «cerrajero», solo derriba.
+
+## 4. Cómo se prueba
+
+- **Ganzúa:** en el menú de desarrollador, «Hora de los ataques: noche».
+  Atacar una casa en las calles, con Rashak en el grupo.
+- **Derribar:** lo mismo, pero sin «cerrajero», o cuando la ganzúa falla 3
+  veces.
+- **Fuerte:** de noche, ver que la puerta de la muralla cuesta más.
+- **Pruebas automáticas, solo las críticas:**
+  - de noche, la puerta de calle de la casa tiene llave y la de adentro no;
+  - el grupo entra a la casa forzando o derribando;
+  - un guardia pasa por una puerta con llave.
+
+## 5. Riesgos
+
+- **Más trabas:** abrir puertas fuera del camino es lógica nueva en las
+  rutas del grupo. Se mide con el banco y con `errores_prueba_jugable`.
+- **Velocidad:** el paso por una puerta con llave suma un caso en las rutas.
+  Se mide con `medicion_pulsos`.
+- **El banco puede cambiar** si algún escenario del banco pasa de noche. Hoy
+  todos pasan de tarde, así que no debería cambiar.
+
+## 6. Preguntas para el usuario
+
+1. ¿Rashak también es cerrajero (§3.5)?
+2. ¿Está bien que la reforzada solo cueste más de derribar, y que «anochecer»
+   cuente como día (§3.2 y §3.3)?
+3. ¿Está bien que el grupo aprenda a abrir puertas con llave en cualquier
+   ruta (§3.4)? Sin esto, la propuesta no funciona de noche.
