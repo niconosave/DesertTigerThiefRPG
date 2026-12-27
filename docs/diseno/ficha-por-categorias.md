@@ -230,9 +230,12 @@ encabezado.
 | Colectivos y mando | ☰ → en ASCII `M` | Cian |
 | Otras | · | Gris |
 
-La fila enfocada conserva el estilo de foco actual (invierte el fondo), para
-que el foco se siga leyendo igual en toda la pantalla; el glifo del encabezado
-mantiene su color de tema aun enfocado.
+El foco se lee en toda la línea, no solo en el texto: en un encabezado
+enfocado, todos los tramos hasta la flecha final pasan a fondo blanco con
+letras negras; en una relación enfocada, la tabulación en cadena se invierte
+(lo que era fondo pasa a color de letra y viceversa) acompañando al texto
+invertido del foco; en una característica enfocada, su primera letra se
+invierte a chip negro sobre el color de la categoría.
 
 ## 6. Implementación (cuando se apruebe)
 

@@ -231,23 +231,31 @@ fn spans_cadena(
     segmentos: &[Color],
     siguiente: Option<Color>,
     seleccionado: bool,
+    invertido: bool,
     ascii: bool,
 ) -> Vec<Span<'static>> {
     let mut spans = vec![];
     for (i, fondo) in segmentos.iter().enumerate() {
         let texto = if i == 0 && seleccionado { "> " } else { "  " };
-        spans.push(Span::styled(
-            texto,
-            Style::default().fg(Color::Black).bg(*fondo),
-        ));
+        let estilo_segmento = if invertido {
+            Style::default().fg(*fondo).bg(Color::Black)
+        } else {
+            Style::default().fg(Color::Black).bg(*fondo)
+        };
+        spans.push(Span::styled(texto, estilo_segmento));
         let sig = segmentos.get(i + 1).copied().or(siguiente);
-        let mut estilo = Style::default().fg(*fondo);
-        if let Some(sig) = sig {
-            estilo = estilo.bg(sig);
-        }
+        let estilo_flecha = if invertido {
+            Style::default().fg(sig.unwrap_or(Color::Black)).bg(*fondo)
+        } else {
+            let mut estilo = Style::default().fg(*fondo);
+            if let Some(sig) = sig {
+                estilo = estilo.bg(sig);
+            }
+            estilo
+        };
         spans.push(Span::styled(
             if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
-            estilo,
+            estilo_flecha,
         ));
     }
     spans
@@ -267,12 +275,12 @@ fn linea_encabezado(
 ) -> Line<'static> {
     let grupo = *ruta.last().expect("ruta no vacía");
     let fondo = grupo.color();
-    if es_categoria_caracteristica(ruta[0]) {
+    let mut spans: Vec<Span<'static>> = if es_categoria_caracteristica(ruta[0]) {
         let nombre = grupo.nombre();
         let (primera, resto) = nombre.split_at(1);
         let sangria = "  ".repeat(ruta.len() - 1);
         let prefijo = format!("{sangria}{} ", if seleccionado { ">" } else { " " });
-        return Line::from(vec![
+        vec![
             Span::styled(
                 prefijo,
                 if seleccionado {
@@ -295,26 +303,34 @@ fn linea_encabezado(
                 format!("{resto} ({conteo})"),
                 Style::default().fg(fondo).add_modifier(Modifier::BOLD),
             ),
-        ]);
-    }
-    let fondo_idx = fondo;
-    let previos: Vec<Color> = if ruta.len() >= 2 {
-        vec![Color::White, complemento(fondo_idx)]
+        ]
     } else {
-        vec![Color::White]
+        let previos: Vec<Color> = if ruta.len() >= 2 {
+            vec![Color::White, complemento(fondo)]
+        } else {
+            vec![Color::White]
+        };
+        let mut spans = spans_cadena(&previos, Some(fondo), seleccionado, false, ascii);
+        spans.push(Span::styled(
+            format!(" {} {} ({conteo}) ", grupo.glifo(ascii), grupo.nombre()),
+            Style::default()
+                .fg(grupo.contrario())
+                .bg(fondo)
+                .add_modifier(Modifier::BOLD),
+        ));
+        spans.push(Span::styled(
+            if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
+            Style::default().fg(fondo),
+        ));
+        spans
     };
-    let mut spans = spans_cadena(&previos, Some(fondo_idx), seleccionado, ascii);
-    spans.push(Span::styled(
-        format!(" {} {} ({conteo}) ", grupo.glifo(ascii), grupo.nombre()),
-        Style::default()
-            .fg(grupo.contrario())
-            .bg(fondo_idx)
-            .add_modifier(Modifier::BOLD),
-    ));
-    spans.push(Span::styled(
-        if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
-        Style::default().fg(fondo_idx),
-    ));
+    if seleccionado {
+        // Foco en una categoría: toda la línea (hasta la flecha final) en
+        // blanco con letras negras, para que se lea el cursor de un vistazo.
+        for span in &mut spans {
+            span.style = span.style.fg(Color::Black).bg(Color::White);
+        }
+    }
     Line::from(spans)
 }
 
@@ -339,14 +355,19 @@ fn linea_entrada(
             let mut chars = nombre.chars();
             let primera = chars.next().unwrap_or(' ');
             let resto: String = chars.collect();
+            let estilo_primera = if seleccionado {
+                Style::default()
+                    .fg(Color::Black)
+                    .bg(grupo.color())
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default()
+                    .fg(grupo.color())
+                    .add_modifier(Modifier::BOLD)
+            };
             Line::from(vec![
                 Span::styled(prefijo, base),
-                Span::styled(
-                    primera.to_string(),
-                    Style::default()
-                        .fg(grupo.color())
-                        .add_modifier(Modifier::BOLD),
-                ),
+                Span::styled(primera.to_string(), estilo_primera),
                 Span::styled(resto, base),
             ])
         }
@@ -361,7 +382,7 @@ fn linea_entrada(
             } else {
                 vec![Color::White, fondo]
             };
-            let mut spans = spans_cadena(&segmentos, None, seleccionado, ascii);
+            let mut spans = spans_cadena(&segmentos, None, seleccionado, seleccionado, ascii);
             spans.push(Span::styled(" ", base));
             spans.push(Span::styled(nombre.to_owned(), base));
             Line::from(spans)
@@ -1798,6 +1819,52 @@ mod pruebas {
         assert_eq!(linea.spans[3].content.as_ref(), "alud (2)");
         assert_eq!(linea.spans[3].style.fg, Some(Grupo::Salud.color()));
         assert_eq!(linea.spans[3].style.bg, None);
+    }
+
+    #[test]
+    fn el_foco_se_lee_en_toda_la_linea() {
+        let estilo = Style::default();
+        // Encabezado enfocado: blanco con letras negras hasta la flecha final.
+        let linea = linea_encabezado(&[Grupo::Familia], 3, true, false, estilo);
+        assert!(linea
+            .spans
+            .iter()
+            .all(|s| s.style.bg == Some(Color::White) && s.style.fg == Some(Color::Black)));
+        // Relación enfocada: la tabulación se invierte con el texto.
+        let relacion = rel(
+            TipoRelacion::Conoce,
+            ExtremoRelacion::Lugar(desert_tiger_app::IdLugar::desde_posicion(1).unwrap()),
+            "Conoce Azul",
+        );
+        let linea = linea_entrada(
+            &relacion,
+            &[Grupo::LugaresConocidos],
+            true,
+            false,
+            estilo,
+            estilo,
+        );
+        let fondo = Grupo::LugaresConocidos.color();
+        assert_eq!(linea.spans[0].style.bg, Some(Color::Black));
+        assert_eq!(linea.spans[0].style.fg, Some(Color::White));
+        assert_eq!(linea.spans[1].style.fg, Some(fondo));
+        assert_eq!(linea.spans[1].style.bg, Some(Color::White));
+        assert_eq!(linea.spans[2].style.fg, Some(fondo));
+        assert_eq!(linea.spans[2].style.bg, Some(Color::Black));
+        assert_eq!(linea.spans[3].style.fg, Some(Color::Black));
+        assert_eq!(linea.spans[3].style.bg, Some(fondo));
+        // Característica enfocada: su primera letra se invierte a chip.
+        let linea = linea_entrada(
+            &car("herido"),
+            &[Grupo::Salud],
+            true,
+            false,
+            estilo,
+            estilo,
+        );
+        assert_eq!(linea.spans[1].content.as_ref(), "h");
+        assert_eq!(linea.spans[1].style.bg, Some(Grupo::Salud.color()));
+        assert_eq!(linea.spans[1].style.fg, Some(Color::Black));
     }
 
     #[test]
