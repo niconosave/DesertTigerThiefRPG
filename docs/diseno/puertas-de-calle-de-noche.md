@@ -161,3 +161,19 @@ Es la parte grande del trabajo, y la que más cambia la IA.
   otro el mismo día. Es ruido.
 - **Banco:** no cambió.
 - **Pruebas:** las mismas fallas de antes, más la nueva, que pasa.
+
+## 8. Prueba jugable (2026-12-27)
+
+- **Anduvo bien**, según el usuario.
+- **Una traba: quien agotó sus intentos tapaba la puerta.** Pasó en la
+  retirada (registro `encuentro-1798388814-15.log`):
+  - Ashur llegó primero a la puerta de calle, la golpeó 3 veces sin éxito y
+    se quedó al pie esperando.
+  - Nadin y Rashak quedaron en fila detrás. Rashak podía abrirla, pero no
+    llegaba.
+  - **Arreglado, como trepar:** quien ya no tiene intentos deja de pasar por
+    esa puerta en sus rutas (`Ficha::abre_con_llave`). Se corre, la abre otro
+    y después pasa.
+- **Sigue abierto,** y el usuario lo va a pensar: si nadie del grupo puede
+  abrirla, la puerta vuelve a ser una pared. Si era la única salida, el
+  grupo queda encerrado. Va a la [deuda técnica](../pendientes/deuda-tecnica.md).

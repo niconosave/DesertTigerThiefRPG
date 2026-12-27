@@ -142,6 +142,15 @@ pub struct Cerradura {
 pub(crate) const UMBRAL_DERRIBAR: usize = 17;
 /// Derribar una puerta reforzada cuesta más (puertas de calle, §3.3).
 pub(crate) const UMBRAL_DERRIBAR_REFORZADA: usize = 19;
+
+impl Ficha {
+    /// Le quedan intentos para abrir una puerta con llave: forzarla, si es
+    /// cerrajero, o derribarla. Sin ellos, como quien falló trepando, sus
+    /// rutas no pasan por ahí.
+    pub(crate) fn abre_con_llave(&self) -> bool {
+        (self.cerrajero && self.fallos_forzando < MAX_FALLOS) || self.fallos_derribando < MAX_FALLOS
+    }
+}
 /// Qué puerta es, para cerrarla con llave mientras la gente duerme (diseño
 /// de las puertas de calle, §3.1). Se ven igual.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

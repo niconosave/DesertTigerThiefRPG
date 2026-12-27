@@ -1269,7 +1269,11 @@ impl Encuentro {
                                         | ClasePaso::Nadar
                                         | ClasePaso::Ventana
                                 );
-                                !bloqueadas.contains(b) && (!acrobacia || cadena.contains(&(a, *b)))
+                                let sin_intentos = matches!(clase, ClasePaso::ConLlave(_))
+                                    && !ficha.abre_con_llave();
+                                !bloqueadas.contains(b)
+                                    && !sin_intentos
+                                    && (!acrobacia || cadena.contains(&(a, *b)))
                             })
                             .map(|&(b, clase)| {
                                 let pulsos = clase.pulsos();

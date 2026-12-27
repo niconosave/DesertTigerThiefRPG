@@ -32,11 +32,7 @@ impl Encuentro {
     /// nadie, para el grupo es una pared. Solo cambia con los fallos, que
     /// mueven la revisión de la geometría al agotarse.
     pub(crate) fn grupo_abre_con_llave(&self) -> bool {
-        self.fichas.iter().any(|f| {
-            f.aliado
-                && ((f.cerrajero && f.fallos_forzando < MAX_FALLOS)
-                    || f.fallos_derribando < MAX_FALLOS)
-        })
+        self.fichas.iter().any(|f| f.aliado && f.abre_con_llave())
     }
 
     /// Lo que suma al derribar: ser fuerte y llevar una maza.

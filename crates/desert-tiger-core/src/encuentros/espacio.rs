@@ -14,8 +14,9 @@ pub(crate) type MapaRutas = BTreeMap<Posicion, (u32, Posicion)>;
 #[derive(Clone)]
 pub(crate) struct ClaveRutas {
     grafo: std::sync::Arc<mundo::grafo::GrafoPasos>,
-    /// Posición, bando, si lleva el botín y si carga a alguien.
-    desde: (Posicion, bool, bool, bool),
+    /// Posición, bando, si lleva el botín, si carga a alguien y si todavía
+    /// puede abrir una puerta con llave.
+    desde: (Posicion, bool, bool, bool, bool),
     /// Fichas en pie: identidad, posición, bando, si es un civil y cuántos
     /// fallos trepando/saltando lleva (al llegar a `MAX_FALLOS`, sus rutas
     /// pierden esa acrobacia).
@@ -41,6 +42,7 @@ impl ClaveRutas {
                     .fichas()
                     .iter()
                     .any(|c| c.transportado_por == Some(f.id)),
+                f.abre_con_llave(),
             ),
             fichas: vista
                 .fichas()
@@ -736,6 +738,10 @@ impl Encuentro {
                         && (!con_trepadas || carga || ficha.fallos_saltando >= MAX_FALLOS))
                     // El botín no flota: la ruta del portador no nada.
                     || (clase == terreno::ClasePaso::Nadar && vista.es_portador(ficha.id))
+                    // Sin intentos para la puerta con llave, no pasa por ahí:
+                    // la abre otro.
+                    || (matches!(clase, terreno::ClasePaso::ConLlave(_))
+                        && !ficha.abre_con_llave())
                     // La ventana no es caminar.
                     || (clase == terreno::ClasePaso::Ventana
                         && (!con_trepadas

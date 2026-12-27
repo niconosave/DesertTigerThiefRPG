@@ -29,6 +29,12 @@ Revisión completa de la documentación: 2026-12-27.
   Hay que decidirlo con el usuario. Detalle:
   [PLAN-2026-062](../planes/completados/2026-12-09-62-participantes-deducidos.md).
 
+- **Encerrados por una puerta que nadie pudo abrir** (2026-12-27). Si a
+  todos se les acabaron los intentos con una puerta con llave, para el grupo
+  vuelve a ser una pared. Si era la única salida, quedan atrapados. No hay una
+  solución obvia; el usuario lo va a pensar. Detalle:
+  [puertas de calle, §8](../diseno/puertas-de-calle-de-noche.md).
+
 ## Combate
 
 - **Los defensores no salen a buscar al grupo** (2026-12-23). En los pasos
