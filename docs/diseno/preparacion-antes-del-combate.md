@@ -1,7 +1,7 @@
 # La preparación antes del combate
 
-Estado: **en discusión** (2026-12-27). Primera propuesta en §4–§7, para
-revisar.
+Estado: **en discusión** (2026-12-27). Propuesta en §4–§6, corregida en §8;
+ambigüedades abiertas en §8.2.
 
 ## 1. Lo que dijo el usuario
 
@@ -100,8 +100,10 @@ viñeta es lo mismo con lo que el grupo empieza el combate, como pediste.
   sentido ahí (por ejemplo, emboscar solo si vinieron a atacar a alguien).
 - **Por qué camino:** solo los que el grupo conoce.
 
-La IA ya elige todo esto sola. En la viñeta el jugador ve **lo que la IA
-eligió** y lo puede cambiar *(agregado mío)*. Si no toca nada, pasa lo de hoy.
+La IA ya elige todo esto sola. ~~En la viñeta el jugador ve **lo que la IA
+eligió** y lo puede cambiar *(agregado mío)*. Si no toca nada, pasa lo de hoy.~~
+Corregido en §8.1: el jugador no cambia cualquier cosa; elige entre lo que
+proponen los personajes.
 Lo que elige queda como una **orden del jugador** que el plan lee cuando
 decide, igual que las decisiones de adentro del combate. Así cada plan sigue
 decidiendo con su propia lógica.
@@ -112,16 +114,18 @@ ofrece un plan; la viñeta las muestra todas de la misma forma.
 
 ### 5.3. Equipo
 
-- Cada clase tiene, en `clases.ron`, su equipo por defecto (lo de hoy) y,
+- ~~Cada clase tiene, en `clases.ron`, su equipo por defecto (lo de hoy) y,
   **por cada lugar** (arma principal, secundaria, escudo, casco, armadura), una
-  lista de **opciones**, que incluye «nada» cuando se pueda dejar.
+  lista de **opciones**, que incluye «nada» cuando se pueda dejar.~~ Corregido
+  en §8.5: el equipo opcional es limitado.
 - El jugador elige **por clase**. Todos los de esa clase llevan lo elegido.
 - Una pieza nueva (un arco, una ganzúa, una palanca) es una línea más en
   `equipamiento.ron`, su dibujo y sus reglas. La viñeta la muestra sin
   cambios.
-- Lo del explorador que propone equipo especial para una puerta encaja como
+- ~~Lo del explorador que propone equipo especial para una puerta encaja como
   una **sugerencia** que se muestra junto al equipo *(agregado mío)*. No hace
-  falta para empezar.
+  falta para empezar.~~ Queda para el futuro (§8): hoy no hace falta equipo para
+  abrir y hay un solo tipo de cerradura.
 
 ### 5.4. Por qué así
 
@@ -144,7 +148,7 @@ Propuesta *(agregado mío)*:
 Va en ese orden porque el plan depende de lo que se sabe, y el equipo depende
 del plan (por ejemplo, una puerta para derribar pide una maza).
 
-## 7. Preguntas abiertas
+## 7. Preguntas abiertas (respondidas en §8)
 
 1. **¿Cómo ve el jugador los caminos?** Todavía no vio el escenario. Pueden
    aparecer en palabras («por detrás del corral»), en un dibujo chico del lugar
@@ -156,3 +160,134 @@ del plan (por ejemplo, una puerta para derribar pide una maza).
    guardado.
 4. **Las discusiones:** ¿las imaginás como frases de los personajes sobre cada
    decisión (uno propone, otro duda), o como algo más?
+
+## 8. Segunda vuelta (2026-12-27)
+
+Respuestas del usuario:
+
+- **Lo que es sentido común no se da a elegir**: sería meterse demasiado con
+  la IA. Los planes que se eligen son del tipo «por la izquierda o por la
+  derecha, por adelante o por atrás».
+- **Personalidades:** características nuevas, por ejemplo quien prefiere el
+  ataque frontal y no quiere infiltrarse, y quien prefiere lo opuesto.
+- **La discusión:** en pantalla, los retratos. El **líder** presenta la
+  situación y el plan por defecto (el que hoy siempre se usa). Después, según
+  las personalidades del grupo, otros proponen otras opciones, y quien no está
+  de acuerdo critica. Los diálogos los escribimos nosotros, fijos en el juego, y
+  aparecen si están los personajes con esas personalidades. Al final el jugador
+  elige entre los planes propuestos.
+- **El conocimiento:** por defecto es poco, y un grupo que sabe poco tiene poco
+  para discutir. Saben más si alguien conoce el lugar, tiene tratos con los
+  involucrados (el objetivo) o es explorador. Se supone que antes de la
+  discusión fueron a mirar sin que los vieran. Qué averiguan depende de sus
+  características, y cada cosa es **una acción con un chequeo**. Por ahora lo
+  averiguado es siempre cierto.
+- **El equipo para abrir puertas**, para el futuro. El diseño tiene que dejar
+  sumar elementos así.
+- **El orden** de §6 queda.
+- **Los caminos se explican con diálogos** cortos, escritos pensando en que
+  después llevan ilustraciones, como alguien que dibuja arriba de un mapa.
+- **El equipo opcional es limitado:** sale de todo el equipo que tienen los
+  personajes según su clase.
+- **Las discusiones**, por ahora, solo lo de arriba.
+
+### 8.1. Qué se puede elegir sin romper la IA
+
+Revisé el código para cada cosa.
+
+**Asaltar o ir escondido: se puede, con poco riesgo.** Hoy el grupo empieza
+asaltando, y si hay guardias apostados pasa a ir escondido: a emboscar si vino
+a atacar a alguien, a infiltrarse si vino a llevarse algo. Pero ya hay un caso
+en que el grupo asalta **con guardias que todavía no lo vieron**: cuando nadie
+desconfía de ellos y lo que buscan no está en un lugar privado. Y en el combate
+el grupo ya pasa de ir escondido a asaltar cuando lo descubren. O sea, la IA ya
+sabe jugar las dos cosas con los mismos guardias. Elegir una u otra en la
+viñeta es fijar con qué empieza, no un estado nuevo.
+
+**Emboscar o infiltrarse: no se elige.** Depende de a qué vinieron (atacar a
+alguien o llevarse algo). Es sentido común.
+
+**Por la izquierda o por la derecha: se puede, pero solo yendo escondido.**
+Eso, en el juego, son los **caminos de infiltración**: la receta arma varios por
+lugar, y el grupo elige uno (§4). Poner primero el elegido es un cambio chico y
+la IA no se traba: si no se puede pasar, elige otro como hoy.
+
+**Quién abre la puerta, cómo se forma el grupo, etc.: no se elige.** Es sentido
+común, lo decide la IA.
+
+### 8.2. Ambigüedades y cosas que no encajan
+
+**A. Asaltar no tiene «por dónde».** Cuando asaltan, el grupo va por el camino
+más corto al objetivo; no usa los caminos de infiltración. Un plan como
+«asaltamos por la puerta de atrás» hoy no existe. Se puede agregar (asaltar
+entrando por una puerta o un camino elegido), pero es una pieza nueva del
+asalto, no algo que ya está. ¿Hace falta para la primera versión, o al principio
+el asalto es uno solo y lo de «izquierda o derecha» es solo para ir escondido?
+
+**B. Sin conocimiento casi no hay caminos para elegir.** El grupo conoce un
+camino solo si ya vio el lugar donde empieza. Al empezar, solo vio la entrada
+del escenario. Así que, sin nadie que conozca el lugar o lo explore, casi
+nunca hay caminos para discutir. Encaja con lo que dijiste («un grupo que sabe
+poco tiene poco para discutir»), pero conviene confirmarlo: en la mayoría de los
+combates de hoy la discusión sería solo «asaltar o ir escondido», y eso solo si
+alguien tiene la personalidad que lo propone.
+
+**C. El plan por defecto sale de cosas que el grupo no sabe.** Hoy el grupo va
+escondido si **hay** guardias apostados, aunque no los haya visto. Si el líder
+presenta ese plan, presenta algo que se decidió con información que el grupo no
+tiene. Dos salidas:
+  1. Dejarlo así: la IA puede ver lo de adentro cuando conviene (ya lo
+     aceptaste para otras cosas), y el líder dice algo general («mejor entrar
+     sin que nos vean»).
+  2. Que el plan por defecto salga de lo que saben, y entonces sin información
+     de los guardias el líder propone siempre lo mismo.
+
+Recomiendo la 1: no cambia nada de la IA de hoy.
+
+**D. La información tiene que servirle también a la IA.** Pediste que lo
+averiguado esté en la viñeta y también en el combate. En el código, el grupo
+recuerda tres cosas que se pueden llenar de antemano:
+  - **los lugares que conoce**: al sumar uno, conoce los caminos que empiezan
+    ahí;
+  - **los guardias que vio y sus rondas**: la IA ya los usa para elegir por
+    dónde pasar sin que la vean;
+  - **las puertas y lo que tienen**, por ejemplo si están con llave.
+
+  Lo que la IA no usa: **cuántos guardias hay** y **qué armas tienen**. Eso
+  sería solo para el jugador, y es cierto. ¿Te parece bien que algunas cosas
+  averiguadas cambien lo que hace la IA y otras solo se muestren?
+
+**E. Los chequeos de averiguar.** Cada cosa es una acción con chequeo. Falta
+saber:
+  - si el jugador elige qué averiguar, o lo hacen solos según quién va;
+  - si fallar solo significa no saber, o puede tener un costo (por ejemplo,
+    que los vean y los guardias empiecen alertas).
+
+  Recomiendo, para empezar, que lo hagan solos y que fallar sea solo no saber.
+
+**F. Las personalidades.** Ya hay características que se parecen: «astuto»
+(busca oportunidades y sabe ocultar sus intenciones) y «calculador» (sopesa
+ventajas y riesgos). Para preferir el ataque frontal no hay ninguna. ¿Hacemos
+características nuevas solo para esto, o usamos alguna de las que ya están?
+
+**G. El equipo limitado y la elección por clase chocan.** Si el equipo sale de
+lo que trae cada uno según su clase, y en el grupo hay un solo guerrero pesado,
+hay un solo escudo grande. Si dos caballeros lo quieren, no alcanza, pero la
+elección es por clase. Además falta saber si cualquiera puede usar cualquier
+pieza (un ladrón con escudo grande). Opciones:
+  1. **Elegir por persona**, con lo que hay en la mesa.
+  2. **Elegir por clase**, y si no alcanza, lo recibe el primero, y los demás
+     siguen con lo suyo.
+  3. **Cada clase con su propio equipo opcional**, sin compartir con otras
+     clases: limitado a lo que esa clase sabe usar.
+
+  ¿Cuál se acerca a lo que pensaste?
+
+**H. Los diálogos con ilustraciones después** *(agregado mío)*. Para que
+después se pueda dibujar sobre un mapa, cada frase debería saber **de qué
+lugar habla**: un camino, una puerta, el recinto. Así, cuando agreguemos la
+ilustración, la frase ya dice qué marcar. Hoy solo se mostraría el texto.
+
+**I. En qué momento se elige.** El escenario se genera completo (con su plan
+por defecto) y la viñeta va antes del primer pulso. Lo que elige el jugador se
+aplica ahí, antes de empezar. No hay que cambiar cómo se genera el escenario.
