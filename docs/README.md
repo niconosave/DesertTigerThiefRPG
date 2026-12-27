@@ -9,6 +9,7 @@ proyecto. La fuente principal de intención es el [diseño general](./diseno-gen
 |---|---|
 | [`diseno-general.md`](./diseno-general.md) | Define qué juego se quiere construir, sus conceptos y sus restricciones. |
 | [`diseno/acampar.md`](./diseno/acampar.md) | Diseño revisado de Acampar: fichas, características, relaciones y navegación. |
+| [`diseno/ficha-por-categorias.md`](./diseno/ficha-por-categorias.md) | Diseño propuesto: la ficha del campamento como carpetas temáticas desplegables, con estética por categoría. |
 | [`diseno/encuentros-y-atacar.md`](./diseno/encuentros-y-atacar.md) | Mecánicas implementadas de encuentros, Atacar, Rescatar y recuperación de tesoros; historial y ampliaciones. |
 | [`diseno/encuentros-espacio-planes-y-sistemas.md`](./diseno/encuentros-espacio-planes-y-sistemas.md) | Nuevo diseño de mecánicas: volumen, corte visual, elementos, contexto, planes y cierre causal; alcance inicial y sistemas futuros. |
 | [`tecnica/acciones/10-encuentros-y-atacar.md`](./tecnica/acciones/10-encuentros-y-atacar.md) | Diseño técnico del subsistema de encuentros y Atacar, con contratos de integración y reglas mecánicas pendientes. |
