@@ -188,22 +188,6 @@ impl Grupo {
 /// Ruta de categorías de una entrada: de la raíz a su hoja.
 type Ruta = Vec<Grupo>;
 
-/// Color complementario de un color de categoría (inversión RGB).
-fn complemento(color: Color) -> Color {
-    let (r, g, b) = match color {
-        Color::Rgb(r, g, b) => (r, g, b),
-        Color::Red => (200, 40, 40),
-        Color::Green => (40, 180, 80),
-        Color::Magenta => (200, 80, 200),
-        Color::Yellow => (220, 200, 80),
-        Color::Cyan => (80, 200, 220),
-        Color::Gray => (150, 150, 150),
-        Color::DarkGray => (90, 90, 90),
-        _ => (128, 128, 128),
-    };
-    Color::Rgb(255 - r, 255 - g, 255 - b)
-}
-
 /// Si la raíz de la ruta es una categoría de características (su encabezado
 /// se dibuja con letras del color del tema, sin segmento sólido).
 fn es_categoria_caracteristica(grupo: Grupo) -> bool {
@@ -264,7 +248,7 @@ fn spans_cadena(
 /// Línea de un encabezado plegado. Las categorías de características van
 /// solo con las letras y el glifo del color del tema y la primera letra en
 /// blanco, sin franjas ni segmento. Las de relaciones llevan la cadena de
-/// segmentos de tabulación (blanco y, en el segundo nivel, el complementario)
+/// segmentos de tabulación blancos (uno por nivel de jerarquía)
 /// entrando a la etiqueta sólida, cerrada por la flecha final.
 fn linea_encabezado(
     ruta: &[Grupo],
@@ -305,11 +289,7 @@ fn linea_encabezado(
             ),
         ]
     } else {
-        let previos: Vec<Color> = if ruta.len() >= 2 {
-            vec![Color::White, complemento(fondo)]
-        } else {
-            vec![Color::White]
-        };
+        let previos: Vec<Color> = vec![Color::White; ruta.len()];
         let mut spans = spans_cadena(&previos, Some(fondo), false, false, ascii);
         spans.push(Span::styled(
             if seleccionado {

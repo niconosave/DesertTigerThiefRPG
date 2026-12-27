@@ -185,16 +185,16 @@ borde izquierdo de la línea. En los **encabezados de categorías de
 relaciones** es una **cadena de segmentos encadenados** (el estilo de las
 barras de prompts): cada nivel es un tramo de espacios de su color seguido de
 la flecha «\u{e0b0}» pintada en ese color sobre el fondo del tramo siguiente.
-El primer tramo es blanco; en el segundo nivel de jerarquía se suma el color
-complementario de la categoría como borde intermedio; el último tramo es el
-color de la categoría. Sobre esa base:
+Todos los tramos previos son blancos —en el segundo nivel de jerarquía hay
+dos tramos blancos— y el último tramo es siempre el color de la categoría:
+en el tabulado solo hay blanco y el color de la categoría. Sobre esa base:
 
 - En las **relaciones** ya no hay cadena de colores: la tabulación es un solo
   bloque del color de la categoría (más ancho cuanto más profunda la
   jerarquía), cerrado por la flecha en ese color sobre el fondo común, y el
   texto de la etiqueta queda común, sin colorear ni siquiera la primera letra.
   Enfocada, el bloque lleva el mismo estilo de foco que el texto (negro sobre
-  el fondo de foco) y la flecha queda blanca sobre el fondo por defecto.
+  el fondo de foco) y la flecha queda negra sobre ese mismo fondo.
 - Los **encabezados de categorías de relaciones** llevan la cadena hasta el
   tramo anterior a la categoría, y continúan con la etiqueta sólida (fondo de
   la categoría, texto invertido, flecha final en el mismo color).
