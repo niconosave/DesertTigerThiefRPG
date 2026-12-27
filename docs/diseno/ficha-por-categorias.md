@@ -179,19 +179,21 @@ sin segmento sólido, como se describe abajo.
 En modo ASCII, el glifo se reemplaza por la letra inicial de la categoría y
 la flecha por `>`.
 
-Los ítems ya no llevan el texto `[C]`/`[R]`. La tabulación de las relaciones
-y de sus encabezados es una **cadena de segmentos encadenados** (el estilo de
-las barras de prompts): cada nivel es un tramo de espacios de su color
-seguido de la flecha «\u{e0b0}» pintada en ese color sobre el fondo del tramo
-siguiente. El primer tramo es blanco; en el segundo nivel de jerarquía se
-suma el color complementario de la categoría como borde intermedio; el
-último tramo es el color de la categoría. Así el fondo llega hasta el borde
-izquierdo de la línea y cada nivel se lee como un segmento más. Sobre esa
-base:
+Los ítems ya no llevan el texto `[C]`/`[R]`. La tabulación llega hasta el
+borde izquierdo de la línea. En los **encabezados de categorías de
+relaciones** es una **cadena de segmentos encadenados** (el estilo de las
+barras de prompts): cada nivel es un tramo de espacios de su color seguido de
+la flecha «\u{e0b0}» pintada en ese color sobre el fondo del tramo siguiente.
+El primer tramo es blanco; en el segundo nivel de jerarquía se suma el color
+complementario de la categoría como borde intermedio; el último tramo es el
+color de la categoría. Sobre esa base:
 
-- En las **relaciones**, la cadena termina en un tramo del color de la
-  categoría cerrado por la flecha en ese color sobre el fondo común, y el
+- En las **relaciones** ya no hay cadena de colores: la tabulación es un solo
+  bloque del color de la categoría (más ancho cuanto más profunda la
+  jerarquía), cerrado por la flecha en ese color sobre el fondo común, y el
   texto de la etiqueta queda común, sin colorear ni siquiera la primera letra.
+  Enfocada, el bloque lleva el mismo estilo de foco que el texto (negro sobre
+  el fondo de foco) y la flecha queda blanca sobre el fondo por defecto.
 - Los **encabezados de categorías de relaciones** llevan la cadena hasta el
   tramo anterior a la categoría, y continúan con la etiqueta sólida (fondo de
   la categoría, texto invertido, flecha final en el mismo color).

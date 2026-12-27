@@ -372,20 +372,34 @@ fn linea_entrada(
             ])
         }
         EntradaFicha::Relacion(_) => {
-            // Cadena de segmentos desde la izquierda: blanco, el
-            // complementario en el segundo nivel y el color de la categoría
-            // al final, cerrado por la flecha en ese color sobre el fondo
-            // común. El texto queda común, sin colorear.
+            // Un solo color de tabulación: el de la categoría, cerrado por la
+            // flecha en ese color sobre el fondo común. Enfocado, el bloque
+            // lleva el estilo de foco del texto (negro sobre su fondo) y la
+            // flecha pasa a blanca sobre el fondo por defecto.
             let fondo = grupo.color();
-            let segmentos: Vec<Color> = if ruta.len() >= 2 {
-                vec![Color::White, complemento(fondo), fondo]
+            let ancho = 2 * (ruta.len() + 1);
+            let tab = if seleccionado { "> " } else { "  " }.to_string()
+                + &" ".repeat(ancho.saturating_sub(2));
+            let (estilo_tab, estilo_flecha) = if seleccionado {
+                (
+                    estilo_foco,
+                    Style::default().fg(Color::White),
+                )
             } else {
-                vec![Color::White, fondo]
+                (
+                    Style::default().fg(grupo.contrario()).bg(fondo),
+                    Style::default().fg(fondo),
+                )
             };
-            let mut spans = spans_cadena(&segmentos, None, seleccionado, seleccionado, ascii);
-            spans.push(Span::styled(" ", base));
-            spans.push(Span::styled(nombre.to_owned(), base));
-            Line::from(spans)
+            Line::from(vec![
+                Span::styled(tab, estilo_tab),
+                Span::styled(
+                    if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
+                    estilo_flecha,
+                ),
+                Span::styled(" ", base),
+                Span::styled(nombre.to_owned(), base),
+            ])
         }
     }
 }
@@ -1735,23 +1749,21 @@ mod pruebas {
             estilo,
             estilo,
         );
-        // Relación de primer nivel: segmento blanco, flecha blanca sobre el
-        // fondo de la categoría, segmento del color y flecha final sin fondo;
-        // el texto queda común, sin colorear ni siquiera la primera letra.
-        assert_eq!(linea.spans.len(), 6);
-        assert_eq!(linea.spans[0].style.bg, Some(Color::White));
+        // Relación de primer nivel: un solo color de tabulación (el de la
+        // categoría) cerrado por la flecha en ese color sobre el fondo
+        // común; el texto queda común, sin colorear.
+        assert_eq!(linea.spans.len(), 4);
+        assert_eq!(linea.spans[0].style.bg, Some(Grupo::LugaresConocidos.color()));
+        assert_eq!(linea.spans[0].content.chars().count(), 4);
         assert_eq!(linea.spans[1].content.as_ref(), "\u{e0b0}");
-        assert_eq!(linea.spans[1].style.fg, Some(Color::White));
-        assert_eq!(linea.spans[1].style.bg, Some(Grupo::LugaresConocidos.color()));
-        assert_eq!(linea.spans[2].style.bg, Some(Grupo::LugaresConocidos.color()));
-        assert_eq!(linea.spans[3].style.fg, Some(Grupo::LugaresConocidos.color()));
+        assert_eq!(linea.spans[1].style.fg, Some(Grupo::LugaresConocidos.color()));
+        assert_eq!(linea.spans[1].style.bg, None);
+        assert_eq!(linea.spans[2].content.as_ref(), " ");
+        assert_eq!(linea.spans[3].content.as_ref(), "Conoce Azul");
         assert_eq!(linea.spans[3].style.bg, None);
-        assert_eq!(linea.spans[4].content.as_ref(), " ");
-        assert_eq!(linea.spans[5].content.as_ref(), "Conoce Azul");
-        assert_eq!(linea.spans[5].style.bg, None);
-        assert_eq!(linea.spans[5].style.fg, None);
-        // Relación de segundo nivel: blanco, complementario y categoría
-        // encadenados, cada flecha sobre el fondo del segmento siguiente.
+        assert_eq!(linea.spans[3].style.fg, None);
+        // Relación de segundo nivel: el tabulado sigue siendo de un solo
+        // color (ya no hay complementario), solo que más ancho.
         let deseo = rel(
             TipoRelacion::Desea,
             ExtremoRelacion::Concepto(desert_tiger_app::IdConcepto::desde_posicion(1).unwrap()),
@@ -1766,16 +1778,12 @@ mod pruebas {
             estilo,
         );
         let fondo = Grupo::DeseosConceptos.color();
-        assert_eq!(linea.spans.len(), 8);
-        assert_eq!(linea.spans[1].style.fg, Some(Color::White));
-        assert_eq!(linea.spans[1].style.bg, Some(complemento(fondo)));
-        assert_eq!(linea.spans[2].style.bg, Some(complemento(fondo)));
-        assert_eq!(linea.spans[3].style.fg, Some(complemento(fondo)));
-        assert_eq!(linea.spans[3].style.bg, Some(fondo));
-        assert_eq!(linea.spans[4].style.bg, Some(fondo));
-        assert_eq!(linea.spans[5].style.fg, Some(fondo));
-        assert_eq!(linea.spans[5].style.bg, None);
-        assert_eq!(linea.spans[7].content.as_ref(), "Desea: X");
+        assert_eq!(linea.spans.len(), 4);
+        assert_eq!(linea.spans[0].style.bg, Some(fondo));
+        assert_eq!(linea.spans[0].content.chars().count(), 6);
+        assert_eq!(linea.spans[1].style.fg, Some(fondo));
+        assert_eq!(linea.spans[1].style.bg, None);
+        assert_eq!(linea.spans[3].content.as_ref(), "Desea: X");
     }
 
     #[test]
@@ -1844,15 +1852,16 @@ mod pruebas {
             estilo,
             estilo,
         );
-        let fondo = Grupo::LugaresConocidos.color();
-        assert_eq!(linea.spans[0].style.bg, Some(Color::Black));
-        assert_eq!(linea.spans[0].style.fg, Some(Color::White));
-        assert_eq!(linea.spans[1].style.fg, Some(fondo));
-        assert_eq!(linea.spans[1].style.bg, Some(Color::White));
-        assert_eq!(linea.spans[2].style.fg, Some(fondo));
-        assert_eq!(linea.spans[2].style.bg, Some(Color::Black));
-        assert_eq!(linea.spans[3].style.fg, Some(Color::Black));
-        assert_eq!(linea.spans[3].style.bg, Some(fondo));
+        // El tabulado lleva el estilo de foco del texto (negro sobre el
+        // mismo fondo enfocado que el texto) y la flecha queda
+        // blanca sobre el fondo por defecto.
+        assert_eq!(linea.spans.len(), 4);
+        assert_eq!(linea.spans[0].content.as_ref(), ">   ");
+        assert_eq!(linea.spans[0].style, estilo);
+        assert_eq!(linea.spans[1].content.as_ref(), "\u{e0b0}");
+        assert_eq!(linea.spans[1].style.fg, Some(Color::White));
+        assert_eq!(linea.spans[1].style.bg, None);
+        assert_eq!(linea.spans[3].content.as_ref(), "Conoce Azul");
         // Característica enfocada: su primera letra se invierte a chip.
         let linea = linea_entrada(
             &car("herido"),
