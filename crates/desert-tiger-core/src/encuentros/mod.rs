@@ -472,6 +472,9 @@ pub enum Situacion {
         puerta: IdElementoLocal,
         ficha: IdFicha,
     },
+    /// `ficha` agotó sus intentos de trepar (o de saltar, con `salto`), y
+    /// hay otro camino sin trepadas ni saltos (puertas de calle, §10).
+    NoLograTrepar { ficha: IdFicha, salto: bool },
 }
 impl Situacion {
     /// Si puede volver a ofrecerse en el mismo plan después de respondida.
@@ -482,6 +485,7 @@ impl Situacion {
                 | Self::SinAvance
                 | Self::EvacuacionIncompleta { .. }
                 | Self::PuertaResiste { .. }
+                | Self::NoLograTrepar { .. }
         )
     }
 }

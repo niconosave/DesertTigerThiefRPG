@@ -69,7 +69,7 @@ impl Encuentro {
         if self.direccion.oportunidad.is_some() {
             return;
         }
-        if let Some((puerta, ficha)) = self.puerta_que_resistio() {
+        if let Some(situacion) = self.intento_agotado() {
             let plan = self.plan_activo(true).map(|p| p.id).unwrap_or(IdPlan(0));
             let mut opciones = vec![Opcion::SeguirIntentando, Opcion::OtroCamino];
             if !self.retirandose() {
@@ -77,7 +77,7 @@ impl Encuentro {
             }
             self.direccion.oportunidad = Some(Oportunidad {
                 plan,
-                situacion: Situacion::PuertaResiste { puerta, ficha },
+                situacion,
                 opciones,
             });
             return;
@@ -110,6 +110,34 @@ impl Encuentro {
     /// todos sus intentos, si hay otro camino a donde iba sin pasar por
     /// puertas con llave: su ruta ya no cuenta con ellas. Sin otro camino no
     /// se pregunta: siguen intentando los demás (puertas de calle, §9).
+    /// Lo mismo al trepar o saltar: quien cayó (o quedó agarrado) en este
+    /// pulso con su último intento, si llega por otro camino sin trepadas
+    /// ni saltos (§10).
+    fn intento_agotado(&self) -> Option<Situacion> {
+        self.puerta_que_resistio()
+            .map(|(puerta, ficha)| Situacion::PuertaResiste { puerta, ficha })
+            .or_else(|| self.trepada_agotada())
+    }
+
+    fn trepada_agotada(&self) -> Option<Situacion> {
+        self.sucesos.iter().find_map(|s| {
+            let ficha = match s {
+                Suceso::Caida { ficha, .. } | Suceso::Agarrado { ficha, .. } => *ficha,
+                _ => return None,
+            };
+            let i = self.indice_de(ficha)?;
+            let f = &self.fichas[i];
+            let salto = f.fallos_saltando >= MAX_FALLOS;
+            if !f.aliado || !(salto || f.fallos_trepando >= MAX_FALLOS) {
+                return None;
+            }
+            let destino = *self.direccion.destinos.get(&ficha)?;
+            self.mapa_rutas(i)
+                .contains_key(&destino)
+                .then_some(Situacion::NoLograTrepar { ficha, salto })
+        })
+    }
+
     fn puerta_que_resistio(&self) -> Option<(IdElementoLocal, IdFicha)> {
         self.sucesos.iter().find_map(|s| {
             let (ficha, puerta) = match s {
@@ -184,6 +212,15 @@ impl Encuentro {
                     self.contexto.revision_geometria += 1;
                 }
             }
+            (Situacion::NoLograTrepar { ficha, .. }, Opcion::SeguirIntentando) => {
+                if let Some(i) = self.indice_de(*ficha) {
+                    self.fichas[i].fallos_trepando = 0;
+                    self.fichas[i].fallos_saltando = 0;
+                    self.contexto.revision_geometria += 1;
+                }
+            }
+            // Sin intentos ya va por otro camino: no hay nada que cambiar.
+            (Situacion::NoLograTrepar { .. }, Opcion::OtroCamino) => {}
             (Situacion::PuertaResiste { puerta, .. }, Opcion::OtroCamino) => {
                 self.direccion.puertas_descartadas.insert(*puerta);
                 self.contexto.revision_geometria += 1;

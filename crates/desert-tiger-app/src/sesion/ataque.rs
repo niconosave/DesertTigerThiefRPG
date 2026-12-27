@@ -344,6 +344,21 @@ fn decision_visible(
             }
             .into()
         }
+        Situacion::NoLograTrepar { ficha, salto } => {
+            let quien = de_ficha(*ficha).unwrap_or_else(|| "El grupo".into());
+            let que = if *salto { "saltar" } else { "trepar" };
+            if m.retirandose() {
+                format!(
+                    "{quien} no logra {que}: ya lo intentó todo. Hay otro camino. \
+                     ¿Sigue intentando o buscan otro camino?"
+                )
+            } else {
+                format!(
+                    "{quien} no logra {que}: ya lo intentó todo. Hay otro camino. \
+                     ¿Sigue intentando, buscan otro camino o se retiran?"
+                )
+            }
+        }
         Situacion::PuertaResiste { ficha, .. } => {
             let quien = de_ficha(*ficha).unwrap_or_else(|| "El grupo".into());
             if m.retirandose() {

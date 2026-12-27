@@ -191,3 +191,18 @@ Opciones:
 - **Buscar otro camino:** para el grupo esa puerta pasa a ser una pared. Nadie
   vuelve a intentar con ella en lo que queda del encuentro.
 - **Retirarse:** solo aparece si no se estaban retirando ya.
+
+## 10. Lo mismo al trepar y al saltar
+
+Pedido del usuario: la lógica es la misma. Cuando uno del grupo cae (o queda
+agarrado) con su último intento de trepar o de saltar, y llega a donde iba por
+otro camino sin trepadas ni saltos, se le pregunta al jugador:
+
+- **Seguir intentando:** recupera sus intentos de trepar y de saltar.
+- **Buscar otro camino:** sigue por el camino sin trepadas, como ya hacía.
+- **Retirarse:** solo si no se estaban retirando.
+
+Sin otro camino no se pregunta. A diferencia de la puerta, no queda ninguna
+pared descartada: al moverse sin fallar recupera los intentos (regla del
+contrato 17) y podría volver a probar más adelante; si vuelve a agotarlos, se
+pregunta de nuevo.
