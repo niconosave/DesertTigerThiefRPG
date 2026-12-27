@@ -23,6 +23,7 @@ proyecto. La fuente principal de intención es el [diseño general](./diseno-gen
 | [`diseno/combate-carga-y-formacion.md`](./diseno/combate-carga-y-formacion.md) | Diseño propuesto: el bono por compañeros al lado, una sola forma de elegir casilla y la carga como carrera y choque. |
 | [`diseno/encuentros-evacuacion.md`](./diseno/encuentros-evacuacion.md) | Diseño propuesto: quién lleva a quién al salir, y cuándo volver por un compañero si los persiguen. |
 | [`diseno/combate-refactor-en-capas.md`](./diseno/combate-refactor-en-capas.md) | Diseño propuesto: el motor de encuentros en seis capas (mundo, reglas, contexto, mentes, pizarra y dirección) para que el combate sea rápido y pueda crecer. |
+| [`diseno/preparacion-antes-del-combate.md`](./diseno/preparacion-antes-del-combate.md) | En discusión: la viñeta antes del combate donde el grupo elige equipo, arma el plan y el jugador decide. |
 | [`tecnica/acciones/16-combate-refactor-en-capas.md`](./tecnica/acciones/16-combate-refactor-en-capas.md) | Contrato técnico propuesto del refactor en capas: índice por casilla, perspectivas sin copias, pizarra del pulso, fases y contexto táctico. |
 | [`metodologia-desarrollo.md`](./metodologia-desarrollo.md) | Define cómo se diseñan, implementan y verifican los incrementos. |
 | [`contenido/`](./contenido/) | Contiene briefs creativos del mundo sin duplicar los datos RON concretos. |

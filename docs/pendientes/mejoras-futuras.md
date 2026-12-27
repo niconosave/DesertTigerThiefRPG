@@ -30,6 +30,8 @@ Revisión completa de la documentación: 2026-12-27.
 - **La reunión antes del combate**: equipo, plan, entradas y decisiones del
   jugador, y que el grupo elija qué armas lleva. Detalle:
   [diseño de caminos, §12.1](../diseno/caminos-de-infiltracion.md#121-la-reunión-antes-del-combate).
+  **En diseño** desde el 2026-12-27:
+  [preparación antes del combate](../diseno/preparacion-antes-del-combate.md).
 - **Elegir la hora o esperar la hora indicada**, y la luz de noche (se ve
   menos lejos; faroles y fogatas). Detalle:
   [diseño de escenarios](../diseno/encuentros-generacion-de-escenarios.md), hora del día.
@@ -99,7 +101,9 @@ Revisión completa de la documentación: 2026-12-27.
 - **Acotar las trepadas**: equipo que impide trepar y superficies que no se
   trepan. También ahorra mucho tiempo. Detalle: PLAN-2026-101.
 - **Corriente y pelea en el agua**. Revisar la IA en agua baja.
-- **Armas a distancia**: tirar flechas, también por una aspillera.
+- **Armas a distancia** (2026-12-27): arco corto con flechas, arco largo y
+  jabalinas; también tirar por una aspillera. Suma muchas variables al
+  combate, así que va **después** de la preparación antes del combate.
 - **Escenas chicas** para que el combate se sienta más ágil.
 
 ## Escenarios y personajes
