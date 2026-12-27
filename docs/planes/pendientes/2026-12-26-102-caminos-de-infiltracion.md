@@ -136,7 +136,7 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
    (`mundo/perspectiva.rs`) y el golpe en las rutas sigilosas. Prueba: la de
    la puerta con llave, en un plano chico, forzando y derribando. Medir.
    Commit.
-10. [ ] Trepar hasta arriba de un piso (`agarrable`). Prueba: se sube al techo
+10. [x] Trepar hasta arriba de un piso (`agarrable`). Prueba: se sube al techo
     de una casa de un piso. Medir contra el commit anterior; si empeora
     mucho, se vuelve al documento antes de seguir. Commit.
 11. [ ] La vista en varios niveles (forma A): `ve` sin la misma altura,

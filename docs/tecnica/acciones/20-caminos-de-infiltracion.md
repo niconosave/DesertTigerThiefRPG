@@ -847,6 +847,28 @@ adelante», y la reja con llave de la alcantarilla).
    del campamento no se ve el anillo de abajo. Con la forma B de §5.1 se ve a
    quien trepa, pero no a quien camina más abajo. ~~Queda para un plan
    propio.~~ Lo resuelve la forma A (§5.1), si la medición la deja.
+6. **Encontrado al implementar el paso 10 (2026-12-27): quien carga a alguien
+   planeaba trepadas.** Las reglas no dejan trepar ni saltar a quien carga a
+   alguien, pero su ruta sí las usaba. Con más lugares para trepar, en una
+   partida de prueba un portador quedó esperando para siempre al pie de una
+   pared. **Arreglado:** la ruta de quien carga a alguien no trepa ni salta,
+   ni se cuelga para pasar una ventana, como dicen las reglas
+   (`espacio.rs`, `recorrer_fisicas`; la clave de las rutas guardadas suma si
+   carga a alguien).
+7. **Encontrado al implementar el paso 10: colgado de una pared, nadie le
+   puede pegar.** El contacto entre alturas distintas es solo por escaleras
+   (`terreno::contacto`), así que quien está colgado es intocable. En un
+   campamento, el jefe que huía se colgó de la pared del corral y se quedó
+   ahí: bajar lo exponía más, y el grupo no tenía desde dónde atacarlo.
+   **Regla nueva** *(agregado mío, a confirmar)*: colgado de una pared no se
+   espera; si hay un paso, se da (`reparto.rs`, los pasos sueltos). Pelear
+   con alguien colgado queda para un diseño propio.
+8. **Deuda técnica: el campo de salida supone que todo paso tiene vuelta.**
+   `campo_salida` (`amenaza.rs`) busca desde los bordes con los pasos de cada
+   casilla, como si se pudieran recorrer al revés. Un salto es de un solo
+   sentido, así que puede marcar como cerca de la salida un lugar desde el
+   que no se llega. Calcularlo con los pasos al revés, armados para todo el
+   tablero, duplicó el tiempo por pulso, y se descartó por ahora.
 
 ## 9. Decisiones abiertas
 

@@ -14,7 +14,8 @@ pub(crate) type MapaRutas = BTreeMap<Posicion, (u32, Posicion)>;
 #[derive(Clone)]
 pub(crate) struct ClaveRutas {
     grafo: std::sync::Arc<mundo::grafo::GrafoPasos>,
-    desde: (Posicion, bool, bool),
+    /// Posición, bando, si lleva el botín y si carga a alguien.
+    desde: (Posicion, bool, bool, bool),
     /// Fichas en pie: identidad, posición, bando, si es un civil y cuántos
     /// fallos trepando/saltando lleva (al llegar a cinco, sus rutas pierden
     /// esa acrobacia).
@@ -30,7 +31,16 @@ impl ClaveRutas {
         Self {
             grafo: std::sync::Arc::clone(vista.grafo()),
             // Llevar el botín cambia las rutas: ninguna arista de nado.
-            desde: (f.posicion, f.aliado, vista.es_portador(f.id)),
+            // Cargar a alguien también: no trepa ni salta.
+            desde: (
+                f.posicion,
+                f.aliado,
+                vista.es_portador(f.id),
+                vista
+                    .fichas()
+                    .iter()
+                    .any(|c| c.transportado_por == Some(f.id)),
+            ),
             fichas: vista
                 .fichas()
                 .iter()
@@ -703,7 +713,10 @@ impl Encuentro {
         let mut cola = BinaryHeap::from([Reverse((0u32, origen))]);
         // Los saltos del grafo ya son solo entre sectores (contrato 17
         // §6.5.4): la búsqueda no tiene control propio (decisión 7 del
-        // PLAN-2026-101). Quedan los de la ficha: fallos y botín.
+        // PLAN-2026-101). Quedan los de la ficha: fallos, botín y a quién
+        // carga. Las reglas no dejan trepar ni saltar a quien carga a
+        // alguien, ni colgarse para pasar una ventana: su ruta tampoco.
+        let carga = fichas.iter().any(|c| c.transportado_por == Some(ficha.id));
         while let Some(Reverse((coste, a))) = cola.pop() {
             let ia = dims.casilla(a).map_or(usize::MAX, |c| c.indice());
             if costo[ia] != coste {
@@ -716,13 +729,15 @@ impl Encuentro {
             }
             for &(b, clase) in vista.pasos(a).iter() {
                 if (clase == terreno::ClasePaso::Trepar
-                    && (!con_trepadas || ficha.fallos_trepando >= MAX_FALLOS))
+                    && (!con_trepadas || carga || ficha.fallos_trepando >= MAX_FALLOS))
                     || (matches!(clase, terreno::ClasePaso::Saltar(_))
-                        && (!con_trepadas || ficha.fallos_saltando >= MAX_FALLOS))
+                        && (!con_trepadas || carga || ficha.fallos_saltando >= MAX_FALLOS))
                     // El botín no flota: la ruta del portador no nada.
                     || (clase == terreno::ClasePaso::Nadar && vista.es_portador(ficha.id))
                     // La ventana no es caminar.
-                    || (clase == terreno::ClasePaso::Ventana && !con_trepadas)
+                    || (clase == terreno::ClasePaso::Ventana
+                        && (!con_trepadas
+                            || (carga && !(terreno::suelo(vista, a) && terreno::suelo(vista, b)))))
                 {
                     continue;
                 }

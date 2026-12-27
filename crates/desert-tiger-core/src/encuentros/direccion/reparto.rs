@@ -599,10 +599,13 @@ impl Encuentro {
                 };
                 // De los libres, el que menos lo expone y, a igualdad, el
                 // preferido; quedarse también es una opción: si todos lo
-                // exponen más que donde está, no da el paso.
+                // exponen más que donde está, no da el paso. Colgado de una
+                // pared no: ahí no se espera (contrato 20, §8).
                 let costo = self.costo_de_exponerse(i, mapas).filter(|_| !rutina);
                 let expone = |q: Posicion| costo.as_ref().map_or(0, |c| c(q));
                 let aqui = expone(f.posicion);
+                let colgado =
+                    !self.suelo(f.posicion) && super::mundo::terreno::en_pared(self, f.posicion);
                 match opciones
                     .iter()
                     .enumerate()
@@ -610,7 +613,7 @@ impl Encuentro {
                     .map(|(k, &q)| ((expone(q), k), q))
                     .min()
                 {
-                    Some(((e, _), q)) if e == 0 || e < aqui => {
+                    Some(((e, _), q)) if e == 0 || e < aqui || colgado => {
                         (self.intento_hacia_ficha(i, q), EstadoEncargo::Asignado)
                     }
                     _ => (respaldo, EstadoEncargo::EnEspera),

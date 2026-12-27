@@ -136,6 +136,17 @@ fn es_pared_celda(c: Option<Celda>) -> bool {
     matches!(c, Some(Celda::Muro | Celda::Solido(_)))
 }
 
+/// De donde se agarra quien trepa: un muro o un sólido, o el piso que está
+/// sobre ellos, como el borde de un techo. Así se trepa hasta arriba de un
+/// piso (contrato 20, §11.8). El piso de adentro, con aire abajo, no.
+fn agarrable(t: &impl Terreno, q: Posicion) -> bool {
+    match t.celda(q) {
+        Some(Celda::Muro | Celda::Solido(_)) => true,
+        Some(Celda::Suelo) => q.z > 0 && es_pared_celda(t.celda(Posicion { z: q.z - 1, ..q })),
+        _ => false,
+    }
+}
+
 fn continuo_bajo_pared(c: Option<Celda>) -> bool {
     matches!(c, Some(Celda::Muro | Celda::Solido(_) | Celda::Suelo))
 }
@@ -155,9 +166,7 @@ fn pared_que_sostiene(t: &impl Terreno, p: Posicion) -> Option<Posicion> {
                 y: (i32::from(p.y) + dy) as u16,
                 z: p.z,
             };
-            if es_pared_celda(t.celda(q))
-                && continuo_bajo_pared(t.celda(Posicion { z: p.z - 1, ..q }))
-            {
+            if agarrable(t, q) && continuo_bajo_pared(t.celda(Posicion { z: p.z - 1, ..q })) {
                 return Some(q);
             }
         }
@@ -306,7 +315,7 @@ fn columna_pared_bajo(t: &impl Terreno, b: Posicion) -> Option<(u16, u16)> {
     if let Some(q) = pared_que_sostiene(t, b) {
         return Some((q.x, q.y));
     }
-    if suelo(t, b) && es_pared_celda(t.celda(Posicion { z: b.z - 1, ..b })) && b.z > 0 {
+    if b.z > 0 && suelo(t, b) && agarrable(t, Posicion { z: b.z - 1, ..b }) {
         return Some((b.x, b.y));
     }
     None
@@ -971,6 +980,49 @@ mod pruebas {
         fn ventana_en(&self, p: Posicion) -> bool {
             self.ventana && p.x == 2 && p.z == 1
         }
+    }
+
+    /// Una casa de un piso en x = 2: muro en z 1 y 2, techo en z 3.
+    struct TerrenoCasa;
+    impl Terreno for TerrenoCasa {
+        fn dimensiones(&self) -> Dimensiones {
+            Dimensiones {
+                ancho: 3,
+                alto: 1,
+                altura: 6,
+            }
+        }
+        fn celda(&self, p: Posicion) -> Option<Celda> {
+            self.dimensiones().casilla(p)?;
+            Some(match (p.x, p.z) {
+                (_, 0) => Celda::Suelo,
+                (2, 1 | 2) => Celda::Muro,
+                (2, 3) => Celda::Suelo,
+                _ => Celda::Aire,
+            })
+        }
+        fn obstaculo_en(&self, _: Posicion) -> Option<IdElementoLocal> {
+            None
+        }
+        fn puerta_cerrada_en(&self, _: Posicion) -> Option<IdElementoLocal> {
+            None
+        }
+        fn conexiones_en(&self, _: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)> {
+            std::iter::empty()
+        }
+    }
+
+    #[test]
+    fn se_trepa_hasta_arriba_del_techo_de_una_casa() {
+        let t = TerrenoCasa;
+        let calle = Posicion { x: 1, y: 0, z: 1 };
+        let colgado = Posicion { x: 1, y: 0, z: 2 };
+        let al_borde = Posicion { x: 1, y: 0, z: 3 };
+        let techo = Posicion { x: 2, y: 0, z: 4 };
+        assert!(suelo(&t, techo));
+        assert!(trepadas(&t, calle).contains(&colgado));
+        assert!(trepadas(&t, colgado).contains(&al_borde));
+        assert!(trepadas(&t, al_borde).contains(&techo));
     }
 
     #[test]
