@@ -441,7 +441,8 @@ pub(crate) fn construir(
     p.excavar(Zona::nueva(x0 + 1, y0 - 2, x0 + 7, y0 - 1), 0);
     p.excavar(Zona::casilla(x0 + 2, y0), 0);
     let reja = p.conexion(alcantarilla, subsuelo, vec![en(x0 + 2, y0, 1)]);
-    p.puerta(reja)?;
+    let reja = p.puerta(reja)?;
+    p.cerradura(reja, TipoCerradura::DeGuardas)?;
 
     // Primer piso sobre un ala.
     let (i0, i1) = m.interior_ala(lado_alto);
@@ -469,6 +470,59 @@ pub(crate) fn construir(
         (0..4).map(|k| en(xb + k, fila, ALTO + 1 - k)).collect(),
         (alto_ala, honor),
     );
+
+    // Caminos de infiltración (contrato 20, §11.12). La alcantarilla, de
+    // ladrón: la escalera desde la calle norte, el canal, la reja y el
+    // calabozo.
+    let mut cadena: Vec<_> = (0..4).map(|k| en(x0 + 4 + k, y0 - 2, BAJA - k)).collect();
+    // Debajo de la escalera no se pasa: el canal va por la otra fila.
+    cadena.extend((2..=7).rev().map(|k| en(x0 + k, y0 - 1, 1)));
+    cadena.extend([en(x0 + 2, y0, 1), en(x0 + 2, y0 + 1, 1)]);
+    p.contexto.caminos.push(CaminoDeInfiltracion {
+        id: IdCamino(0),
+        nombre: "alcantarilla".into(),
+        casillas: cadena,
+        desde: calle_norte,
+        hacia: subsuelo,
+        para: ParaQue::Entrar,
+        ojos: Ojos::Ladron,
+        vigilancia: Vigilancia::CasiNunca,
+    });
+    // De una a tres ventanas en la fachada del primer piso, lejos de las dos
+    // escaleras. Cada una es un camino de aventurero: se trepa desde la calle
+    // y se pasa a los aposentos.
+    let (fachada, afuera, calle_alta) = match lado_alto {
+        Lado::Norte => (y0, y0 - 1, calle_norte),
+        Lado::Sur => (y1, y1 + 1, calle_sur),
+    };
+    let adentro = m.fila(lado_alto, 1);
+    let mut libres: Vec<u16> = (x0 + 6..=xb - 2).collect();
+    let cuantas = entre(azar, (1, 3))?;
+    for _ in 0..cuantas {
+        if libres.is_empty() {
+            break;
+        }
+        let x = libres[sortear(azar, libres.len())?];
+        libres.retain(|&o| o.abs_diff(x) > 1);
+        p.ventana(en(x, fachada, ALTO + 1));
+        let cerca_del_servicio = lado_servicio == lado_alto && x.abs_diff(servicio_sala.1) <= 3;
+        let mut cadena: Vec<_> = (BAJA..=ALTO + 1).map(|z| en(x, afuera, z)).collect();
+        cadena.push(en(x, adentro, ALTO + 1));
+        p.contexto.caminos.push(CaminoDeInfiltracion {
+            id: IdCamino(p.contexto.caminos.len() as u16),
+            nombre: "ventana de los aposentos".into(),
+            casillas: cadena,
+            desde: calle_alta,
+            hacia: alto_ala,
+            para: ParaQue::Entrar,
+            ojos: Ojos::Aventurero,
+            vigilancia: if cerca_del_servicio {
+                Vigilancia::AVeces
+            } else {
+                Vigilancia::Poco
+            },
+        });
+    }
 
     // Lugares con significado.
     let lugar_honor = en(x1 - 2, m.medio, BAJA);
@@ -505,6 +559,7 @@ pub(crate) fn construir(
         .collect();
     for calle in [calle, calle_norte, calle_sur] {
         p.uso(calle, Uso::Calle);
+        p.contexto.calles_principales.insert(calle);
     }
     for sala in [vestibulo, honor] {
         p.uso(sala, Uso::Salon);

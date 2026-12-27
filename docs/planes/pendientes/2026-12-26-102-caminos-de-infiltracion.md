@@ -150,12 +150,21 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
 
 **Etapa 3. El palacio** (§11.12)
 
-13. [ ] Las ventanas en la fachada del primer piso, sus caminos, la
+13. [x] Las ventanas en la fachada del primer piso, sus caminos, la
     alcantarilla de ladrón con la reja con llave y las calles principales.
-14. [ ] El análisis: ningún puesto fijo en el cruce de un camino de ladrón,
+14. [x] El análisis: ningún puesto fijo en el cruce de un camino de ladrón,
     salvo el carcelero. Prueba: en varias semillas el palacio tiene ventanas,
     la alcantarilla es de ladrón, su reja tiene llave y nadie queda fijo en la
     reja, salvo el carcelero en un rescate. Commit.
+    *Hecho:* el recinto se guarda al construir cualquier receta, así lo ven
+    también las pruebas que arman el plano directo. El canal de la cadena va
+    por la fila de afuera: debajo de la escalera no se pasa. Las casillas de
+    las ventanas no llevan muebles, y eso corre un poco el reparto: un
+    sirviente puede trabajar en el calabozo sin prisioneros. Dos pruebas de
+    reparto (`el_calabozo_se_vigila_solo_si_hay_prisioneros` y
+    `el_reparto_no_depende_de_la_mision`) pasan a mirar solo a los guardias,
+    que es de lo que hablan; donde empieza un sirviente depende de lo que se
+    guarda, y eso sí cambia con la misión.
 
 **Etapa 4. La IA** (§11.9 a §11.11)
 

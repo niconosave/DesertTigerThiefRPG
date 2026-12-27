@@ -405,9 +405,6 @@ impl Encuentro {
             return Err("participantes inválidos".into());
         }
         let mut plano = pedido.receta.construir(&pedido.ambiente, azar_lugar)?;
-        // El recinto es información de contexto: sigue después de generar
-        // (contrato 20, §4.1 bis).
-        plano.contexto.recinto = plano.asentamiento.clone();
         // Los adornos tienen su propio azar: no mueven lo que ya se dibujó.
         let mut azar_adornos = AzarDerivado::nuevo(sortear(azar_lugar, usize::MAX)? as u64);
         amueblar::amueblar(

@@ -688,7 +688,15 @@ fn el_calabozo_se_vigila_solo_si_hay_prisioneros() {
             .unwrap();
             let en_el_calabozo = espacios_de_los_defensores(&e)
                 .iter()
-                .filter(|(i, n)| matches!(i, Identidad::Generico { .. }) && n == "calabozo")
+                .filter(|(i, n)| {
+                    matches!(
+                        i,
+                        Identidad::Generico {
+                            clase: ClaseGenerico::Guardia,
+                            ..
+                        }
+                    ) && n == "calabozo"
+                })
                 .count();
             assert_eq!(en_el_calabozo, usize::from(prisionero), "semilla {semilla}");
         }
@@ -717,6 +725,17 @@ fn el_reparto_no_depende_de_la_mision() {
                 .fichas
                 .iter()
                 .filter(|f| !f.aliado && !f.cautivo)
+                // Los sirvientes no: donde empieza a trabajar uno le deja
+                // lugar a lo que se guarda, y eso sí depende de la misión.
+                .filter(|f| {
+                    !matches!(
+                        f.identidad,
+                        Identidad::Generico {
+                            clase: ClaseGenerico::Sirviente,
+                            ..
+                        }
+                    )
+                })
                 .filter_map(|f| Some((f.identidad, e.vigia(f.id)?.rutina()[0].en)))
                 .collect();
             ps.sort();
@@ -1623,6 +1642,86 @@ fn los_terrenos_y_sus_campamentos_se_generan_con_cualquier_semilla() {
                 for (k, q) in puntos {
                     assert!(todo.contains(&q), "{caso}: no se llega a {k:?}");
                 }
+            }
+        }
+    }
+}
+
+/// Los caminos de infiltración del palacio (contrato 20, §11.12): ventanas
+/// en la fachada, la alcantarilla de ladrón con su reja con llave, y nadie
+/// fijo en la reja salvo el carcelero en un rescate (§11.2).
+#[test]
+fn el_palacio_tiene_ventanas_y_una_alcantarilla_de_ladron() {
+    // Sin prisionero no hay carcelero (contrato 20, §1).
+    let mundo = |prisionero: bool| {
+        let mut f = Ficticio::nuevo(&["civilizado"], 8)
+            .con(
+                TipoRelacion::Gobierna,
+                a(2),
+                ExtremoRelacion::Lugar(lugar(0)),
+            )
+            .con(
+                TipoRelacion::LlevadoPor,
+                ExtremoRelacion::Objeto(objeto()),
+                a(2),
+            );
+        if prisionero {
+            f = f.con(TipoRelacion::PrisioneroDe, a(7), a(2));
+        }
+        for g in 3..6 {
+            f = f.con(TipoRelacion::GuardiaDe, a(g), a(2));
+        }
+        f.bien(2, &["tesoro", "grande"]).mundo()
+    };
+    for mision in [Mision::Robar(objeto()), Mision::Rescatar(actor(7))] {
+        let m = mundo(matches!(mision, Mision::Rescatar(_)));
+        for s in 0..6u64 {
+            let e = Encuentro::generar(
+                &m,
+                &ClasesPersonaje::de_prueba(),
+                &situacion(mision),
+                s,
+                &mut Lcg(s),
+            )
+            .unwrap();
+            let caso = format!("{mision:?} {s}");
+            let caminos = &e.contexto.caminos;
+            assert!(
+                caminos
+                    .iter()
+                    .any(|c| c.nombre == "ventana de los aposentos"),
+                "{caso}: al menos una ventana"
+            );
+            let cloaca = caminos
+                .iter()
+                .find(|c| c.nombre == "alcantarilla")
+                .unwrap_or_else(|| panic!("{caso}: sin alcantarilla"));
+            assert_eq!(cloaca.ojos, Ojos::Ladron, "{caso}");
+            assert!(
+                e.elementos.iter().any(|el| matches!(
+                    el.clase,
+                    ClaseElemento::PuertaManual {
+                        cerradura: Some(Cerradura { echada: true, .. }),
+                        ..
+                    }
+                )),
+                "{caso}: la reja tiene llave"
+            );
+            // La reja es la casilla donde la cadena entra al recinto.
+            let reja = cloaca.casillas[cloaca.casillas.len() - 2];
+            let junto_a_la_reja = e
+                .fichas
+                .iter()
+                .filter_map(|f| e.vigia(f.id))
+                .filter(|v| {
+                    let p = v.rutina()[0].en;
+                    !v.de_ronda()
+                        && p.z.abs_diff(reja.z) <= 1
+                        && p.x.abs_diff(reja.x).max(p.y.abs_diff(reja.y)) <= 3
+                })
+                .count();
+            if matches!(mision, Mision::Robar(_)) {
+                assert_eq!(junto_a_la_reja, 0, "{caso}: nadie fijo junto a la reja");
             }
         }
     }
