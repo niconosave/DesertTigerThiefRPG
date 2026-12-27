@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-102 |
-| Estado | Pendiente: las versiones anteriores están aprobadas; espera el visto bueno a los agregados de la versión 0.3 del diseño y 0.6 del contrato 20 |
+| Estado | En curso: aprobado por el usuario (2026-12-26), código autorizado hasta terminar la primera entrega |
 | Creado | 2026-12-26 |
 | Actualizado | 2026-12-26 |
 
@@ -94,7 +94,7 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
 
 **Etapa 0. El arreglo previo**
 
-1. [ ] El incapacitado junto a una pared deja de «caerse»: en
+1. [x] El incapacitado junto a una pared deja de «caerse»: en
    `resolver_desplazamientos` (`reglas/desplazarse.rs`), además de
    `en_pared`, que no tenga piso. Prueba: un incapacitado en el piso junto a
    una pared no produce `Suceso::Caida`. Commit.

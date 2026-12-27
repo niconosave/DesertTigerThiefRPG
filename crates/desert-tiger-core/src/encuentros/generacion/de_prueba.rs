@@ -772,6 +772,31 @@ mod pruebas {
     }
 
     #[test]
+    fn incapacitado_en_el_piso_junto_a_la_pared_no_se_cae() {
+        // Hallazgo 11 de la revisión de acrobacias: «se cae» en cada pulso
+        // a la misma casilla.
+        let mut e = tres_encuentro();
+        pared_local(&mut e);
+        e.fichas[1].posicion = Posicion { x: 22, y: 18, z: 3 };
+        e.fichas[2].posicion = Posicion { x: 24, y: 18, z: 3 };
+        e.fichas[0].posicion = Posicion { x: 22, y: 14, z: 3 };
+        e.fichas[0].golpes = 2;
+        let antes = e.fichas.clone();
+        let intentos = vec![Intento::Esperar; antes.len()];
+        e.resolver_desplazamientos(
+            &antes,
+            &intentos,
+            &Default::default(),
+            &mut Secuencia(19),
+            &[],
+            &BTreeSet::new(),
+        )
+        .unwrap();
+        assert_eq!(e.fichas[0].posicion, Posicion { x: 22, y: 14, z: 3 });
+        assert!(!e.sucesos.iter().any(|s| matches!(s, Suceso::Caida { .. })));
+    }
+
+    #[test]
     fn caer_sobre_alguien_empuja_una_sola_vez_o_derriba() {
         // Con hueco: empuja al ocupante y el que cae aterriza como aspirante.
         let mut e = tres_encuentro();

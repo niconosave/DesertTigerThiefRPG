@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Las versiones 0.1 y 0.2 están aprobadas por el usuario (2026-12-26), con la dificultad de la cerradura cambiada por tipos. Los agregados de la 0.3 esperan su revisión |
+| Estado | Las versiones 0.1 y 0.2 están aprobadas por el usuario (2026-12-26), con la dificultad de la cerradura cambiada por tipos. Los agregados de la 0.3 también están aprobados |
 | Versión | 0.3: derribar puertas y tipos de cerradura (0.2: caminos de infiltración, puertas con llave y cerrajero, aspillera, vista en varios niveles y caminos según quién va en el grupo) |
 | Fecha | 2026-12-26 |
 | Técnica | [Contrato 20, caminos de infiltración](../tecnica/acciones/20-caminos-de-infiltracion.md) |
@@ -676,7 +676,7 @@ parece bien»), salvo la primera:
 11. **Por detrás del corral**: cómo se arma y que vaya en la primera entrega
     (§10.3).
 
-**Versión 0.3, nuevas, a aprobar** (ocho):
+**Versión 0.3, aprobadas por el usuario** (2026-12-26, «Esto me parece bien»; ocho):
 
 1. **La cerradura de guardas** es el primer tipo, y para un cerrajero sale
    una vez de cada dos (§6.1).

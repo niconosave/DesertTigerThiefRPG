@@ -168,8 +168,12 @@ impl Encuentro {
         let mut nados: Vec<(usize, Posicion, Posicion)> = vec![];
         for &i in &self.prioridad.clone() {
             let desde = self.fichas[i].posicion;
-            // Incapacitado (o muerto) en la pared: cae sin tirar.
-            if terreno::en_pared(self, desde) && self.fichas[i].golpes >= 2 && !self.fichas[i].salio
+            // Incapacitado (o muerto) colgado de la pared: cae sin tirar.
+            // Parado en el piso junto a un muro no está colgado.
+            if !self.suelo(desde)
+                && terreno::en_pared(self, desde)
+                && self.fichas[i].golpes >= 2
+                && !self.fichas[i].salio
             {
                 let destino = self.suelo_bajo(desde);
                 let dano = self.dano_de_caida(i, desde, destino);

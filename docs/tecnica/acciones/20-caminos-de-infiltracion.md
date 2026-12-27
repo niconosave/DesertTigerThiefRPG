@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Las versiones 0.4 y 0.5 están aprobadas por el usuario (2026-12-26), con la dificultad de la cerradura cambiada por tipos. Los agregados de la 0.6 esperan su revisión |
+| Estado | Las versiones 0.4 y 0.5 están aprobadas por el usuario (2026-12-26), con la dificultad de la cerradura cambiada por tipos. Los agregados de la 0.6 también están aprobados |
 | Versión | 0.6: derribar puertas y tipos de cerradura (2026-12-26). La 0.5 trajo los caminos de infiltración, las puertas con llave y el cerrajero, la aspillera, la vista en varios niveles y los caminos según el grupo |
 | Fecha | 2026-12-26 |
 | Diseño | [Caminos de infiltración y lo que el grupo sabe del lugar](../../diseno/caminos-de-infiltracion.md) |
