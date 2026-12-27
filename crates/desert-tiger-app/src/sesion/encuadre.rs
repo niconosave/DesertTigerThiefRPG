@@ -1,9 +1,9 @@
 //! Encuadres del combate táctico: de los sucesos del pulso se elige un solo
 //! momento, el más importante, y se redacta con los nombres de los Actores.
 use crate::encuentro::{
-    ClaseEfecto, ClaseIndicacion, ComportamientoVisible, EfectoVisible, EncuadreEncuentro,
-    FraseVisible, GravedadHerida, GuardiaFicha, ImportanciaEncuadre, IndicacionVisible,
-    ManchaVisible, PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
+    AccionPuerta, ClaseEfecto, ClaseIndicacion, ComportamientoVisible, EfectoVisible,
+    EncuadreEncuentro, FraseVisible, GravedadHerida, GuardiaFicha, ImportanciaEncuadre,
+    IndicacionVisible, ManchaVisible, PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
 };
 use desert_tiger_core::encuentros::Identidad;
 use desert_tiger_core::encuentros::{
@@ -454,6 +454,77 @@ pub(super) fn efectos(
                             guardia: usize::from(guardia.0),
                             en: coordenadas(g.posicion),
                             oida: *oida,
+                        },
+                        frase,
+                    });
+                }
+            }
+            // Forzar o derribar una puerta con llave se cuenta en dos
+            // tiempos, como la pisada: primero el intento, sin saber si
+            // cede; después, si se abrió.
+            Suceso::CerraduraForzada { ficha, elemento }
+            | Suceso::CerraduraResiste { ficha, elemento }
+            | Suceso::GolpeAPuerta {
+                ficha, elemento, ..
+            } => {
+                let puerta = m.elementos.iter().find(|e| e.id == *elemento);
+                if let (Some(f), Some(p)) =
+                    (m.ficha(*ficha).filter(|f| m.ficha_observable(f)), puerta)
+                {
+                    let x = r.nombre_de(*ficha);
+                    let (accion, abierta) = match s {
+                        Suceso::CerraduraForzada { .. } => (AccionPuerta::Ganzua, true),
+                        Suceso::CerraduraResiste { .. } => (AccionPuerta::Ganzua, false),
+                        Suceso::GolpeAPuerta { derribada, .. } => (AccionPuerta::Golpe, *derribada),
+                        _ => unreachable!(),
+                    };
+                    let intento = match accion {
+                        AccionPuerta::Ganzua => [
+                            format!("{x} mete la ganzúa en la cerradura…"),
+                            format!("{x} se agacha frente a la cerradura y tantea con la ganzúa…"),
+                            format!("{x} trabaja la cerradura, pieza por pieza…"),
+                        ],
+                        AccionPuerta::Golpe => [
+                            format!("{x} toma impulso frente a la puerta…"),
+                            format!("{x} junta fuerzas y carga el hombro contra la puerta…"),
+                            format!("{x} retrocede un paso y se prepara para el golpe…"),
+                        ],
+                    };
+                    let frase = r.frase(Some(f.aliado), v.len(), &intento);
+                    let en = coordenadas(p.posicion);
+                    v.push(EfectoVisible {
+                        clase: ClaseEfecto::IntentoPuerta {
+                            ficha: usize::from(ficha.0),
+                            en,
+                            accion,
+                        },
+                        frase,
+                    });
+                    let resultado = match (accion, abierta) {
+                        (AccionPuerta::Ganzua, true) => vec![
+                            "¡Clic! La cerradura cede y la puerta se abre.".to_string(),
+                            format!("La cerradura cede: {x} abre la puerta."),
+                        ],
+                        (AccionPuerta::Ganzua, false) => vec![
+                            "La cerradura no cede.".to_string(),
+                            format!("{x} no logra mover el pestillo."),
+                        ],
+                        (AccionPuerta::Golpe, true) => vec![
+                            "¡Crac! La puerta se hace pedazos.".to_string(),
+                            format!("¡{x} derriba la puerta!"),
+                        ],
+                        (AccionPuerta::Golpe, false) => vec![
+                            "¡Pum! La puerta aguanta el golpe.".to_string(),
+                            "La puerta tiembla, pero resiste.".to_string(),
+                        ],
+                    };
+                    let frase = r.frase(Some(f.aliado), v.len(), &resultado);
+                    v.push(EfectoVisible {
+                        clase: ClaseEfecto::PuertaCede {
+                            ficha: usize::from(ficha.0),
+                            en,
+                            accion,
+                            abierta,
                         },
                         frase,
                     });

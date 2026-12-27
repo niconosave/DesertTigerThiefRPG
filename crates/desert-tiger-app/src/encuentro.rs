@@ -154,6 +154,14 @@ pub struct FraseVisible {
     pub aliado: Option<bool>,
     pub texto: String,
 }
+/// Cómo se intenta abrir una puerta con la llave echada.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AccionPuerta {
+    /// Con la ganzúa, quien es cerrajero.
+    Ganzua,
+    /// A golpes, para derribarla.
+    Golpe,
+}
 /// Efecto breve sobre el tablero, con la frase que lo cuenta. Cada uno tiene
 /// su propio momento de foco, después del encuadre del pulso.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -247,6 +255,22 @@ pub enum ClaseEfecto {
         en: (u16, u16, u16),
         oida: bool,
     },
+    /// `ficha` intenta abrir la puerta con llave de `en`: la pausa antes de
+    /// saber si cede. El resultado viene en el efecto siguiente
+    /// (`PuertaCede`), como la pisada después del paso en silencio.
+    IntentoPuerta {
+        ficha: usize,
+        en: (u16, u16, u16),
+        accion: AccionPuerta,
+    },
+    /// La puerta de `en` se abrió (`abierta`) o resistió el intento de
+    /// `ficha`.
+    PuertaCede {
+        ficha: usize,
+        en: (u16, u16, u16),
+        accion: AccionPuerta,
+        abierta: bool,
+    },
     /// `por` le da a `ficha`, en `en`, en el escudo: se lo daña o se lo
     /// rompe (contrato 18, §7).
     Escudo {
@@ -284,6 +308,9 @@ impl EfectoVisible {
             ClaseEfecto::Grito { guardia, .. } => (guardia, None),
             ClaseEfecto::Sigilo { ficha, guardia, .. } => (guardia, Some(ficha)),
             ClaseEfecto::Pisada { ficha, guardia, .. } => (guardia, Some(ficha)),
+            ClaseEfecto::IntentoPuerta { ficha, .. } | ClaseEfecto::PuertaCede { ficha, .. } => {
+                (ficha, Some(ficha))
+            }
             ClaseEfecto::Escudo { ficha, por, .. } | ClaseEfecto::Salvado { ficha, por, .. } => {
                 (ficha, Some(por))
             }

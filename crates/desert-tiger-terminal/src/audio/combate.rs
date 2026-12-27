@@ -561,6 +561,143 @@ impl GeneradorCombate {
                 let otro = self.azar.rango(140.0, 165.0);
                 self.garganta(eco, 450.0, otro, otro * 1.2, 0.4, VOCAL_O, 0.25, l);
             }
+            SonidoCombate::Ganzua => {
+                // Dos piezas finas de metal que tantean dentro del cerrojo:
+                // golpecitos agudos y desparejos, a veces de a dos, con el
+                // roce de la punta contra las guardas.
+                let mut t = self.azar.rango(0.0, 40.0);
+                while t < 950.0 {
+                    let d = self.ms(t);
+                    let tono = self.azar.rango(3200.0, 6400.0);
+                    let vida = self.azar.rango(0.008, 0.025);
+                    let amplitud = self.azar.rango(0.15, 0.35);
+                    self.voz_metal(d, tono, [1.0, 1.73, 2.41, 3.6, 4.9], vida, amplitud);
+                    if self.azar.unidad() < 0.35 {
+                        let otra = self.azar.rango(2600.0, 4200.0);
+                        let tras = self.azar.rango(12.0, 28.0);
+                        let d2 = d + self.ms(tras);
+                        self.voz_metal(
+                            d2,
+                            otra,
+                            [1.0, 1.73, 2.41, 3.6, 4.9],
+                            0.015,
+                            amplitud * 0.7,
+                        );
+                    }
+                    if self.azar.unidad() < 0.25 {
+                        let roce = self.azar.rango(4500.0, 7000.0);
+                        let largo = self.azar.rango(40.0, 90.0);
+                        self.granos(
+                            d,
+                            largo,
+                            1.5,
+                            0.8,
+                            0.25,
+                            Forma::Campana,
+                            &[(Clase::Banda, roce, 2.0)],
+                        );
+                    }
+                    t += self.azar.rango(45.0, 140.0);
+                }
+            }
+            SonidoCombate::Esfuerzo(t) => {
+                let l = Laringe::de(t);
+                // Toma aire por la nariz y lo aguanta, apretando: un «mmmh»
+                // grave y tenso que crece, y lo suelta de golpe: «¡hah!».
+                self.ruido(
+                    0,
+                    280.0,
+                    0.12,
+                    Forma::Campana,
+                    &[(Clase::Banda, 1400.0, 0.9)],
+                );
+                let tono = self.azar.rango(95.0, 110.0);
+                let d = self.ms(300.0);
+                self.garganta(d, 520.0, tono, tono * 1.25, 0.2, VOCAL_U, 0.32, l);
+                self.bufido(self.ms(820.0), t, 0.25);
+                let suelta = self.ms(830.0);
+                self.garganta(suelta, 220.0, tono * 1.5, tono * 1.1, 0.5, VOCAL_A, 0.45, l);
+            }
+            SonidoCombate::PuertaAbre => {
+                // El pestillo que se suelta y la puerta que gira despacio,
+                // con el quejido de las bisagras.
+                self.voz_metal(0, 2400.0, [1.0, 2.76, 5.4, 8.9, 13.3], 0.04, 0.3);
+                self.golpe(0, 30.0, 400.0, 250.0, 0.2);
+                let d = self.ms(120.0);
+                let tono = self.azar.rango(550.0, 800.0);
+                let (lento, rapido) = (self.azar.rango(9.0, 14.0), self.azar.rango(6.0, 9.0));
+                self.granos(
+                    d,
+                    650.0,
+                    lento,
+                    0.3,
+                    20.0,
+                    Forma::Campana,
+                    &[(Clase::Banda, tono, 4.0), (Clase::Bajos, 2500.0, 0.7)],
+                );
+                self.granos(
+                    d + self.ms(200.0),
+                    400.0,
+                    rapido,
+                    0.3,
+                    12.0,
+                    Forma::Campana,
+                    &[(Clase::Banda, tono * 1.4, 4.0), (Clase::Bajos, 3000.0, 0.7)],
+                );
+            }
+            SonidoCombate::PuertaRota => {
+                // El golpe que la parte: grave, con el crujido seco de la
+                // madera que se astilla.
+                self.golpe(0, 260.0, 85.0, 38.0, 0.95);
+                self.ruido(
+                    0,
+                    40.0,
+                    0.6,
+                    Forma::Percusion,
+                    &[(Clase::Altos, 1800.0, 0.7)],
+                );
+                self.ruido(
+                    0,
+                    300.0,
+                    0.45,
+                    Forma::Percusion,
+                    &[(Clase::Bajos, 900.0, 0.7)],
+                );
+                self.crujido(self.ms(20.0), 180.0, 0.6);
+                // La hoja que da contra el piso y los pedazos que caen y
+                // rebotan, cada uno con su tono de madera.
+                let piso = self.azar.rango(320.0, 420.0);
+                let piso = self.ms(piso);
+                self.golpe(piso, 180.0, 70.0, 40.0, 0.6);
+                self.ruido(
+                    piso,
+                    220.0,
+                    0.25,
+                    Forma::Percusion,
+                    &[(Clase::Bajos, 600.0, 0.7)],
+                );
+                for _ in 0..6 {
+                    let d = self.azar.rango(150.0, 1000.0);
+                    let d = self.ms(d);
+                    let tono = self.azar.rango(260.0, 620.0);
+                    let amplitud = self.azar.rango(0.08, 0.22);
+                    self.voz_metal(d, tono, [1.0, 2.3, 3.9, 5.1, 6.7], 0.07, amplitud);
+                    self.golpe(d, 35.0, tono * 0.4, tono * 0.25, amplitud);
+                }
+            }
+            SonidoCombate::GolpeSordo => {
+                // Un solo golpe fuerte y grave, y la puerta que retumba.
+                self.golpe(0, 280.0, 75.0, 36.0, 1.0);
+                self.ruido(
+                    0,
+                    320.0,
+                    0.4,
+                    Forma::Percusion,
+                    &[(Clase::Bajos, 450.0, 0.7)],
+                );
+                let madera = self.azar.rango(130.0, 170.0);
+                self.voz_metal(0, madera, [1.0, 2.3, 3.9, 5.1, 6.7], 0.3, 0.22);
+            }
             SonidoCombate::Acometida => {
                 // El cuero se tensa al arrancar y la tropa sale a la carrera:
                 // los pasos se apuran y cada uno sacude el equipo.
@@ -979,7 +1116,13 @@ impl GeneradorCombate {
 mod pruebas {
     use super::*;
 
-    const TODOS: [SonidoCombate; 25] = [
+    const TODOS: [SonidoCombate; 31] = [
+        SonidoCombate::Ganzua,
+        SonidoCombate::Esfuerzo(Timbre::Humano),
+        SonidoCombate::Esfuerzo(Timbre::Tigre),
+        SonidoCombate::PuertaAbre,
+        SonidoCombate::PuertaRota,
+        SonidoCombate::GolpeSordo,
         SonidoCombate::Oye(Timbre::Humano),
         SonidoCombate::Oye(Timbre::Tigre),
         SonidoCombate::Alarma(Timbre::Humano),

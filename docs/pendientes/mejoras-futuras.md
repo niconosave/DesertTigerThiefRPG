@@ -5,8 +5,9 @@ Revisión completa de la documentación: 2026-12-27.
 
 ## Presentación
 
-- **Forzar una cerradura y derribar una puerta con pausa y texto dramático**
-  (2026-12-27). Hoy son una línea de texto.
+- ~~**Forzar una cerradura y derribar una puerta con pausa y texto dramático**
+  (2026-12-27). Hoy son una línea de texto.~~ Hecho el 2026-12-27:
+  [contrato 20, §8.13](../tecnica/acciones/20-caminos-de-infiltracion.md).
 - **Las etapas de la presentación dramática**: primero efectos en el tablero,
   después sonidos, después texto sobre la acción.
 - **El drama de las heridas** (2026-12-24). Que los momentos sin heridas

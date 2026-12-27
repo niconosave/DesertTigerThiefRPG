@@ -1,9 +1,10 @@
 //! Reproducción local de estados ya resueltos; no contiene reglas de combate.
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
-    Agua, Arma, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, Escudo, FichaEncuentro,
-    FraseVisible, GravedadHerida, GuardiaFicha, IndicacionVisible, ObjetivoAtaque, PosturaFicha,
-    RitmoPulso, Terreno, TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro,
+    AccionPuerta, Agua, Arma, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, Escudo,
+    FichaEncuentro, FraseVisible, GravedadHerida, GuardiaFicha, IndicacionVisible, ObjetivoAtaque,
+    PosturaFicha, RitmoPulso, Terreno, TerrenoEncuentro, TipoEncuadre, TipoEscenario,
+    VistaEncuentro,
 };
 use ratatui::{
     Frame,
@@ -612,8 +613,42 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         ClaseEfecto::Pisada { .. } => 600,
         // Lo que paró el escudo o salvó una pieza: casi una herida.
         ClaseEfecto::Escudo { .. } | ClaseEfecto::Salvado { .. } => 400,
+        // La espera antes de saber si la puerta cede: lo que suena la
+        // ganzúa trabajando, o el esfuerzo de quien junta fuerzas.
+        ClaseEfecto::IntentoPuerta {
+            accion: AccionPuerta::Ganzua,
+            ..
+        } => 900,
+        ClaseEfecto::IntentoPuerta {
+            accion: AccionPuerta::Golpe,
+            ..
+        } => 600,
+        // Y lo que se abre, se rompe o aguanta.
+        ClaseEfecto::PuertaCede { .. } => 700,
     };
     ANIMACION_EFECTO + mirar + lectura(&e.frase.texto)
+}
+
+/// Las puertas que se abren en este pulso y todavía tienen que verse
+/// cerradas: hasta que llega el foco de su resultado (`PuertaCede`), el
+/// jugador no sabe si cedieron.
+fn puertas_por_abrir(v: &VistaEncuentro, momento: Momento) -> Vec<(u16, u16, u16)> {
+    v.efectos
+        .iter()
+        .enumerate()
+        .filter_map(|(k, e)| match e.clase {
+            ClaseEfecto::PuertaCede {
+                en, abierta: true, ..
+            } => Some((k, en)),
+            _ => None,
+        })
+        .filter(|(k, _)| match momento {
+            Momento::Encuadre => true,
+            Momento::Efecto { hasta, .. } => hasta <= *k,
+            Momento::Resto => false,
+        })
+        .map(|(_, en)| en)
+        .collect()
 }
 
 /// El salto que está en foco y su avance. Se calcula antes de dibujar las
@@ -874,6 +909,7 @@ pub(crate) fn dibujar_con(
     presentacion: PresentacionEncuentro,
 ) {
     let salto_activo = salto_activo(v, presentacion.momento);
+    let por_abrir = puertas_por_abrir(v, presentacion.momento);
     // La parte baja de una ficha que ocupa la superficie del agua queda
     // sumergida. El torso se sigue dibujando en la fila superior.
     let nadando = |f: &FichaEncuentro| {
@@ -1000,7 +1036,12 @@ pub(crate) fn dibujar_con(
             for x in ox..ox + ancho {
                 let fila = 2 + i32::from(y) - oy - i32::from(z);
                 let sx = izquierda + (x - ox) * 2;
-                let t = v.celdas[usize::from((z * v.alto + y) * v.ancho + x)];
+                let t = match v.celdas[usize::from((z * v.alto + y) * v.ancho + x)] {
+                    TerrenoEncuentro::PuertaAbierta if por_abrir.contains(&(x, y, z)) => {
+                        TerrenoEncuentro::PuertaCerrada
+                    }
+                    t => t,
+                };
                 let color = if z % 2 == 0 { Color::Cyan } else { Color::Blue };
                 // Adornos y puertas: su carácter del catálogo sobre el piso,
                 // en el orden de atrás hacia adelante, así lo de adelante los
@@ -1801,6 +1842,27 @@ pub(crate) fn dibujar_con(
             ClaseEfecto::Salvado { en, .. } => {
                 if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
                     carteles.push(((sx, sy), "¡Salvado!", Color::LightCyan));
+                }
+            }
+            ClaseEfecto::IntentoPuerta { en, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    carteles.push(((sx, sy), "…", Color::Gray));
+                }
+            }
+            ClaseEfecto::PuertaCede {
+                en,
+                accion,
+                abierta,
+                ..
+            } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    let (texto, color) = match (accion, abierta) {
+                        (AccionPuerta::Ganzua, true) => ("¡Clic!", Color::LightGreen),
+                        (AccionPuerta::Ganzua, false) => ("No cede", Color::Gray),
+                        (AccionPuerta::Golpe, true) => ("¡Crac!", Color::LightYellow),
+                        (AccionPuerta::Golpe, false) => ("¡Pum!", Color::White),
+                    };
+                    carteles.push(((sx, sy), texto, color));
                 }
             }
         }

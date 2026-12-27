@@ -917,9 +917,27 @@ adelante», y la reja con llave de la alcantarilla).
     viene entre calles hasta que se ofrece «sin paso oculto»; retirarse y
     volver lo arregla porque cambia la suerte. Sigue anotado en el contrato
     14, §9.
-13. **Pendiente de presentación:** forzar una cerradura y derribar una
+13. ~~**Pendiente de presentación:** forzar una cerradura y derribar una
     puerta se muestran con una línea de texto, sin pausa ni efecto propio,
-    igual que trepar. Va con la etapa de presentación dramática.
+    igual que trepar. Va con la etapa de presentación dramática.~~
+    **Hecho (2026-12-27, pedido del usuario).** Se cuentan en dos tiempos,
+    como el paso en silencio junto a un guardia:
+    - **El intento** (`ClaseEfecto::IntentoPuerta`). Hay una pausa con la frase
+      del intento y el cartel «…». Con la ganzúa suenan piezas finas de metal
+      contra el cerrojo (`SonidoCombate::Ganzua`). Al derribar, se oye quien
+      toma aire y se prepara para el golpe (`Esfuerzo`). Mientras tanto, la
+      puerta se sigue viendo cerrada aunque ya se haya abierto
+      (`puertas_por_abrir`).
+    - **El resultado** (`PuertaCede`):
+      - la cerradura cede: el pestillo y las bisagras (`PuertaAbre`);
+      - la cerradura no cede: no suena;
+      - la puerta se rompe: la madera que se parte y los pedazos que caen
+        (`PuertaRota`);
+      - la puerta aguanta: un solo golpe grave (`GolpeSordo`).
+
+    *(Agregados míos: los carteles «¡Clic!», «No cede», «¡Crac!» y «¡Pum!».
+    También el sonido de la puerta que se abre, porque no había ninguno; y
+    que la cerradura que no cede no suene.)*
 
 ## 9. Decisiones abiertas
 

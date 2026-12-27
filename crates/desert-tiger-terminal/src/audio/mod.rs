@@ -101,6 +101,17 @@ pub(crate) enum SonidoCombate {
     Oye(Timbre),
     /// El grito del guardia que descubre a un intruso, y el eco de otro.
     Alarma(Timbre),
+    /// Las piezas de metal de la ganzúa que tantean y golpean el cerrojo.
+    Ganzua,
+    /// El aire que se junta y el gruñido de quien se prepara para un golpe
+    /// pesado.
+    Esfuerzo(Timbre),
+    /// El pestillo que se suelta y las bisagras de la puerta que se abre.
+    PuertaAbre,
+    /// La madera que se parte y los pedazos que caen al piso.
+    PuertaRota,
+    /// El golpe fuerte y grave contra una puerta que aguanta.
+    GolpeSordo,
 }
 
 /// Garganta de quien se queja o hace fuerza.
@@ -131,6 +142,11 @@ impl SonidoCombate {
             Self::Salto(t) => (11, t),
             Self::SaltoAlAgua(t) => (12, t),
             Self::Trepa(t) => (13, t),
+            Self::Ganzua => (14, Timbre::Humano),
+            Self::Esfuerzo(t) => (15, t),
+            Self::PuertaAbre => (16, Timbre::Humano),
+            Self::PuertaRota => (17, Timbre::Humano),
+            Self::GolpeSordo => (18, Timbre::Humano),
         };
         clase | if timbre == Timbre::Tigre { 0x80 } else { 0 }
     }
@@ -156,6 +172,11 @@ impl SonidoCombate {
             11 => Self::Salto(t),
             12 => Self::SaltoAlAgua(t),
             13 => Self::Trepa(t),
+            14 => Self::Ganzua,
+            15 => Self::Esfuerzo(t),
+            16 => Self::PuertaAbre,
+            17 => Self::PuertaRota,
+            18 => Self::GolpeSordo,
             _ => return None,
         })
     }

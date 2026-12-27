@@ -582,6 +582,29 @@ impl Interfaz {
                     }
                     // El escudo y la salvación todavía no suenan (contrato 18, §7).
                     ClaseEfecto::Escudo { .. } | ClaseEfecto::Salvado { .. } => None,
+                    // La puerta con llave: la ganzúa o el esfuerzo mientras
+                    // no se sabe; después, lo que se abre, se rompe o aguanta.
+                    // La cerradura que no cede no suena.
+                    ClaseEfecto::IntentoPuerta { ficha, accion, .. } => Some(match accion {
+                        desert_tiger_app::AccionPuerta::Ganzua => SonidoCombate::Ganzua,
+                        desert_tiger_app::AccionPuerta::Golpe => {
+                            SonidoCombate::Esfuerzo(timbre(ficha))
+                        }
+                    }),
+                    ClaseEfecto::PuertaCede {
+                        accion, abierta, ..
+                    } => match (accion, abierta) {
+                        (desert_tiger_app::AccionPuerta::Ganzua, true) => {
+                            Some(SonidoCombate::PuertaAbre)
+                        }
+                        (desert_tiger_app::AccionPuerta::Ganzua, false) => None,
+                        (desert_tiger_app::AccionPuerta::Golpe, true) => {
+                            Some(SonidoCombate::PuertaRota)
+                        }
+                        (desert_tiger_app::AccionPuerta::Golpe, false) => {
+                            Some(SonidoCombate::GolpeSordo)
+                        }
+                    },
                 };
                 self.sonidos_combate.extend(sonido);
             }
