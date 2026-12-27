@@ -110,11 +110,47 @@ pub enum EstadoPuerta {
     Abierta,
     Cerrada,
 }
+/// El tipo de una cerradura: da su nombre y qué tan difícil es de forzar
+/// (contrato 20, §5.4). Por ahora hay uno solo; los demás, y lo que sabe el
+/// ladrón para enfrentarlos, quedan para después.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TipoCerradura {
+    DeGuardas,
+}
+impl TipoCerradura {
+    pub fn nombre(self) -> &'static str {
+        match self {
+            TipoCerradura::DeGuardas => "cerradura de guardas",
+        }
+    }
+    /// Con el dado de 20, sale si da esto o más.
+    pub(crate) fn umbral(self) -> usize {
+        match self {
+            TipoCerradura::DeGuardas => 11,
+        }
+    }
+}
+/// La cerradura de una puerta. Los del lugar tienen la llave: solo frena al
+/// grupo.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Cerradura {
+    pub tipo: TipoCerradura,
+    pub echada: bool,
+}
+/// Derribar una puerta: sale si el dado de 20, con los bonos, da esto o más
+/// (contrato 20, §5.4).
+pub(crate) const UMBRAL_DERRIBAR: usize = 17;
+/// Lo que suma ser fuerte, y lo que suma llevar una maza, al derribar.
+pub(crate) const BONO_DERRIBAR: usize = 4;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ClaseElemento {
     PuertaManual {
         conexion: IdConexion,
         estado: EstadoPuerta,
+        /// Sin cerradura, o forzada, es una puerta como cualquiera.
+        cerradura: Option<Cerradura>,
+        /// La derribaron: queda abierta para siempre.
+        derribada: bool,
     },
     Obstaculo,
     PresenciaProbable,
@@ -708,6 +744,23 @@ pub enum Suceso {
         por: IdFicha,
         estado: EstadoPuerta,
     },
+    /// Forzó la cerradura: la puerta se abre (contrato 20, §5.4).
+    CerraduraForzada {
+        ficha: IdFicha,
+        elemento: IdElementoLocal,
+    },
+    /// La cerradura no cedió.
+    CerraduraResiste {
+        ficha: IdFicha,
+        elemento: IdElementoLocal,
+    },
+    /// Golpeó la puerta, y si la derribó. Cada golpe se oye hasta el alcance
+    /// del grito.
+    GolpeAPuerta {
+        ficha: IdFicha,
+        elemento: IdElementoLocal,
+        derribada: bool,
+    },
     ObjetoRecogido {
         por: IdFicha,
     },
@@ -1076,6 +1129,10 @@ enum Intento {
     Nadar(Posicion),
     /// Pasar por una ventana; no consume chequeo (contrato 20, §5.2).
     Ventana(Posicion),
+    /// Forzar la cerradura de una puerta: solo un cerrajero (contrato 20).
+    Forzar(IdElementoLocal),
+    /// Golpear una puerta con la llave echada para derribarla.
+    Derribar(IdElementoLocal),
     /// A quién y cómo (contrato 18, §4.1).
     Atacar(usize, FormaDeGolpe),
     Recoger(usize),
@@ -3527,6 +3584,85 @@ mod pruebas {
                 ..
             }
         )));
+    }
+
+    #[test]
+    fn puerta_con_llave_se_fuerza_o_se_derriba_y_el_golpe_se_oye_lejos() {
+        let armar = || {
+            let mut e = Encuentro::fijo_matar(
+                &mundo(2, 1),
+                &[actor(0)],
+                actor(1),
+                &[],
+                &mut Dado(0),
+                RecetaDePrueba::Prueba(MapaPrueba::Palacio),
+            )
+            .unwrap();
+            if let ClaseElemento::PuertaManual { cerradura, .. } = &mut e.elementos[0].clase {
+                *cerradura = Some(Cerradura {
+                    tipo: TipoCerradura::DeGuardas,
+                    echada: true,
+                });
+            }
+            e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
+            e.fichas[1].posicion = Posicion { x: 18, y: 8, z: 1 };
+            e.sucesos.clear();
+            e
+        };
+        let puerta = IdElementoLocal(0);
+        let abierta = |e: &Encuentro| {
+            matches!(
+                e.elementos[0].clase,
+                ClaseElemento::PuertaManual {
+                    estado: EstadoPuerta::Abierta,
+                    ..
+                }
+            )
+        };
+        let mut intentos = vec![Intento::Esperar; 2];
+        // El grupo no la abre como cualquier puerta.
+        let mut e = armar();
+        intentos[0] = Intento::Abrir(puerta);
+        let antes = e.fichas.clone();
+        e.abrir(0, &antes, &intentos);
+        assert!(!abierta(&e));
+        // Forzar: solo un cerrajero, contra la cerradura de guardas (11).
+        intentos[0] = Intento::Forzar(puerta);
+        e.forzar(0, &antes, &intentos, &mut Dado(10)).unwrap();
+        assert!(!abierta(&e), "sin ser cerrajero no la fuerza");
+        e.fichas[0].cerrajero = true;
+        let antes = e.fichas.clone();
+        e.forzar(0, &antes, &intentos, &mut Dado(9)).unwrap();
+        assert!(!abierta(&e));
+        assert_eq!(e.fichas[0].fallos_forzando, 1);
+        e.forzar(0, &antes, &intentos, &mut Dado(10)).unwrap();
+        assert!(abierta(&e));
+        assert!(
+            e.sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::CerraduraForzada { .. }))
+        );
+        // Derribar: cualquiera, contra 17, con 4 por ser fuerte.
+        let mut e = armar();
+        intentos[0] = Intento::Derribar(puerta);
+        let antes = e.fichas.clone();
+        e.derribar(0, &antes, &intentos, &mut Dado(15)).unwrap();
+        assert!(!abierta(&e));
+        assert_eq!(e.fichas[0].fallos_derribando, 1);
+        // Cada golpe se oye hasta el alcance del grito: el guardia, a siete
+        // pasos, va a mirar sin enterarse.
+        e.vigilar(&mut Dado(0)).unwrap();
+        assert!(
+            e.sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::Oye { guardia, .. } if *guardia == e.fichas[1].id))
+        );
+        assert!(!e.enterado(e.fichas[1].id));
+        e.fichas[0].fuerte = true;
+        let antes = e.fichas.clone();
+        e.derribar(0, &antes, &intentos, &mut Dado(12)).unwrap();
+        assert!(abierta(&e));
+        assert!(e.cambiar_puerta(puerta, EstadoPuerta::Cerrada, 0).is_err());
     }
 
     #[test]

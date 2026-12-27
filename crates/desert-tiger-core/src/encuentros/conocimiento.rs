@@ -31,6 +31,25 @@ impl Encuentro {
                 && (c.ojos == Ojos::Aventurero || self.ladron_en_el_grupo)
         })
     }
+    /// La puerta del camino que el grupo recuerda con la llave echada, si
+    /// hay una (contrato 20, §11.3).
+    pub fn con_llave(&self, camino: &CaminoDeInfiltracion) -> Option<IdElementoLocal> {
+        self.memoria_elementos
+            .values()
+            .find(|e| {
+                matches!(
+                    e.clase,
+                    ClaseElemento::PuertaManual {
+                        estado: EstadoPuerta::Cerrada,
+                        cerradura: Some(Cerradura { echada: true, .. }),
+                        ..
+                    }
+                ) && camino.casillas.iter().any(|q| {
+                    q.x == e.posicion.x && q.y == e.posicion.y && q.z.abs_diff(e.posicion.z) < 2
+                })
+            })
+            .map(|e| e.id)
+    }
     /// Adónde lleva un espacio, aunque todavía no se haya descubierto: es
     /// información de contexto.
     pub fn adonde_lleva(&self, espacio: IdEspacio) -> AdondeLleva {

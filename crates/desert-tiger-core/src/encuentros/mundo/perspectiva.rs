@@ -155,6 +155,17 @@ impl<'a> Perspectiva<'a> {
     }
 }
 
+fn con_llave_echada(e: &ElementoLocal) -> bool {
+    matches!(
+        e.clase,
+        ClaseElemento::PuertaManual {
+            estado: EstadoPuerta::Cerrada,
+            cerradura: Some(crate::encuentros::Cerradura { echada: true, .. }),
+            ..
+        }
+    )
+}
+
 impl Terreno for Perspectiva<'_> {
     fn dimensiones(&self) -> Dimensiones {
         self.dims
@@ -181,7 +192,12 @@ impl Terreno for Perspectiva<'_> {
     fn obstaculo_en(&self, p: Posicion) -> Option<IdElementoLocal> {
         match &self.vista {
             None => self.enc.obstaculo_en(p),
-            Some(v) => self.recordado_en(v, p, |e| matches!(e.clase, ClaseElemento::Obstaculo)),
+            // Para el grupo, una puerta con la llave echada es una pared:
+            // no la intenta explorando ni a la carrera. El que abre va al
+            // pie (contrato 20, §11.7).
+            Some(v) => self.recordado_en(v, p, |e| {
+                matches!(e.clase, ClaseElemento::Obstaculo) || con_llave_echada(e)
+            }),
         }
     }
 
@@ -195,7 +211,7 @@ impl Terreno for Perspectiva<'_> {
                         estado: EstadoPuerta::Cerrada,
                         ..
                     }
-                )
+                ) && !con_llave_echada(e)
             }),
         }
     }

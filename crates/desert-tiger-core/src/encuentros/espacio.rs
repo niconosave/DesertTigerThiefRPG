@@ -437,11 +437,17 @@ impl Encuentro {
         {
             return Err("elemento fuera de alcance".into());
         }
-        let ClaseElemento::PuertaManual { estado, .. } = &mut elemento.clase else {
+        let ClaseElemento::PuertaManual {
+            estado, derribada, ..
+        } = &mut elemento.clase
+        else {
             return Err("elemento no es puerta".into());
         };
         if *estado == estado_nuevo {
             return Err("sin cambio".into());
+        }
+        if *derribada {
+            return Err("puerta derribada".into());
         }
         if estado_nuevo == EstadoPuerta::Cerrada
             && self.fichas.iter().any(|f| {

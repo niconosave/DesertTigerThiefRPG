@@ -1842,7 +1842,8 @@ impl Encuentro {
                 gritan.push(*id);
             }
         }
-        let ruidos: Vec<(Posicion, u32)> = self
+        // Cada ruido, con su alcance y hasta dónde despierta a quien duerme.
+        let ruidos: Vec<(Posicion, u32, u32)> = self
             .sucesos
             .iter()
             .filter_map(|s| match *s {
@@ -1850,14 +1851,21 @@ impl Encuentro {
                     .elementos
                     .iter()
                     .find(|e| e.id == elemento)
-                    .map(|e| (e.posicion, RUIDO_PUERTA)),
-                Suceso::Liberado { ficha, .. } => {
-                    self.ficha(ficha).map(|f| (f.posicion, RUIDO_LIBERAR))
-                }
+                    .map(|e| (e.posicion, RUIDO_PUERTA, RUIDO_DESPIERTA)),
+                Suceso::Liberado { ficha, .. } => self
+                    .ficha(ficha)
+                    .map(|f| (f.posicion, RUIDO_LIBERAR, RUIDO_DESPIERTA)),
+                // El golpe a una puerta llega como el grito, y como el grito
+                // despierta (contrato 20, §5.4).
+                Suceso::GolpeAPuerta { elemento, .. } => self
+                    .elementos
+                    .iter()
+                    .find(|e| e.id == elemento)
+                    .map(|e| (e.posicion, ALCANCE_GRITO, ALCANCE_GRITO)),
                 _ => None,
             })
             .collect();
-        for (origen, alcance) in ruidos {
+        for (origen, alcance, despierta) in ruidos {
             let oido = self.propagar_ruido(origen, alcance);
             for id in &ids {
                 if !self.enterado(*id)
@@ -1866,7 +1874,7 @@ impl Encuentro {
                             && f.lugar_de_gente().is_none()
                             && oido
                                 .get(&f.posicion)
-                                .is_some_and(|c| !f.dormido || *c <= RUIDO_DESPIERTA)
+                                .is_some_and(|c| !f.dormido || *c <= despierta)
                     })
                 {
                     self.oir(*id, origen);

@@ -121,12 +121,12 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
 
 **Etapa 2. Las reglas** (§11.4 a §11.8)
 
-8. [ ] La ventana: `transicion_ventana`, `ventanas`, `ClasePaso::Ventana` en
+8. [x] La ventana: `transicion_ventana`, `ventanas`, `ClasePaso::Ventana` en
    `terreno::pasos` y en el grafo, el intento, su resolución y
    `Suceso::Ventana`. La aspillera: `Adorno::Aspillera`, su línea en
    `content/base/adornos.ron`, `Plano::aspillera` y su uso en el fuerte.
    Prueba: la ventana deja pasar sin tirada y la aspillera no. Medir. Commit.
-9. [ ] Las puertas con llave: `Cerradura` con `TipoCerradura::DeGuardas` y
+9. [x] Las puertas con llave: `Cerradura` con `TipoCerradura::DeGuardas` y
    `derribada` en `ClaseElemento::PuertaManual`, `Plano::cerradura`,
    `Intento::Forzar` e `Intento::Derribar`, la regla de moverse contra la
    puerta (`reglas/mod.rs`), la resolución (`puertas.rs`),

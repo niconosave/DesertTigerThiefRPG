@@ -8,6 +8,10 @@ pub enum RechazoPuerta {
     VanoOcupado,
     PasoEnCurso,
     Bloqueada,
+    /// Tiene la llave echada: el grupo la fuerza o la derriba (contrato 20).
+    ConLlave,
+    /// La derribaron: ya no se cierra.
+    Derribada,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ResultadoPuerta {
@@ -94,6 +98,23 @@ impl Encuentro {
                 ResultadoPuerta::Rechazada(RechazoPuerta::ElementoInvalido)
             } else if inicial == Some(&solicitado) {
                 ResultadoPuerta::SinCambio
+            } else if solicitado == EstadoPuerta::Abierta
+                && antes[i].aliado
+                && self.llave_echada(elemento)
+            {
+                ResultadoPuerta::Rechazada(RechazoPuerta::ConLlave)
+            } else if solicitado == EstadoPuerta::Cerrada
+                && puerta.is_some_and(|p| {
+                    matches!(
+                        p.clase,
+                        ClaseElemento::PuertaManual {
+                            derribada: true,
+                            ..
+                        }
+                    )
+                })
+            {
+                ResultadoPuerta::Rechazada(RechazoPuerta::Derribada)
             } else if !self.contacto(antes[i].posicion, puerta.unwrap().posicion) {
                 ResultadoPuerta::Rechazada(RechazoPuerta::FueraDeAlcance)
             } else if let Some(ejecutor) = self.sucesos.iter().find_map(|s| match s {

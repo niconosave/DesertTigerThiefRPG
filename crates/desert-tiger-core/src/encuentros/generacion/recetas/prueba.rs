@@ -196,6 +196,8 @@ impl MapaPrueba {
                         clase: ClaseElemento::PuertaManual {
                             conexion: IdConexion(conexion),
                             estado: EstadoPuerta::Cerrada,
+                            cerradura: None,
+                            derribada: false,
                         },
                         posicion: en(x, y, 1),
                         alto: 2,

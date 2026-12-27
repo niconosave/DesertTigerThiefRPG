@@ -331,6 +331,25 @@ impl Plano {
         self.adorno(posicion, Adorno::Aspillera);
     }
 
+    /// Le pone a una puerta una cerradura de este tipo, con la llave echada
+    /// (contrato 20, §11.1).
+    pub(crate) fn cerradura(
+        &mut self,
+        puerta: IdElementoLocal,
+        tipo: TipoCerradura,
+    ) -> Result<(), ErrorEncuentro> {
+        match self.elementos.iter_mut().find(|e| e.id == puerta) {
+            Some(ElementoLocal {
+                clase: ClaseElemento::PuertaManual { cerradura, .. },
+                ..
+            }) => {
+                *cerradura = Some(Cerradura { tipo, echada: true });
+                Ok(())
+            }
+            _ => Err("cerradura sin puerta".into()),
+        }
+    }
+
     /// Registra una conexión con el número siguiente.
     pub(crate) fn conexion(
         &mut self,
@@ -435,6 +454,8 @@ impl Plano {
             clase: ClaseElemento::PuertaManual {
                 conexion,
                 estado: EstadoPuerta::Cerrada,
+                cerradura: None,
+                derribada: false,
             },
             posicion,
             alto: 2,

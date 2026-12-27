@@ -1,6 +1,7 @@
 //! Capa 2: las reglas del pulso, una pieza por acción (contrato 16, 4.5).
 mod abrir;
 mod desplazarse;
+mod forzar;
 pub(crate) mod golpear;
 mod liberar;
 pub(super) mod mover;
@@ -43,7 +44,13 @@ impl Encuentro {
             if let Intento::Mover(p) = *intento
                 && let Some(puerta) = self.puerta_cerrada_en(p)
             {
-                *intento = Intento::Abrir(puerta);
+                // Con la llave echada, el grupo no la abre: la fuerza o la
+                // derriba el que abre, y los demás esperan (contrato 20).
+                *intento = if f.aliado && self.llave_echada(puerta) {
+                    Intento::Esperar
+                } else {
+                    Intento::Abrir(puerta)
+                };
             }
         }
     }
@@ -64,17 +71,25 @@ impl Encuentro {
 
     /// Fase 6: abrir, tomar el botín, liberar, recoger y soltar, actor por
     /// actor en el orden de `prioridad`.
-    pub(super) fn fase_interacciones(&mut self, antes: &[Ficha], intentos: &[Intento]) {
+    pub(super) fn fase_interacciones(
+        &mut self,
+        antes: &[Ficha],
+        intentos: &[Intento],
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<(), ErrorEncuentro> {
         let _perfil = crate::perfil::medir("fase fase_interacciones");
         for i in self.prioridad.clone() {
             if !self.fichas[i].puede_actuar() {
                 continue;
             }
             self.abrir(i, antes, intentos);
+            self.forzar(i, antes, intentos, azar)?;
+            self.derribar(i, antes, intentos, azar)?;
             self.tomar_objeto(i, antes, intentos);
             self.liberar(i, antes, intentos);
             self.recoger(i, antes, intentos);
             self.soltar(i, antes, intentos);
         }
+        Ok(())
     }
 }

@@ -66,6 +66,8 @@ impl Encuentro {
             Intento::Saltar(p) => format!("saltar a ({},{},{})", p.x, p.y, p.z),
             Intento::Nadar(p) => format!("nadar a ({},{},{})", p.x, p.y, p.z),
             Intento::Ventana(p) => format!("pasar por la ventana a ({},{},{})", p.x, p.y, p.z),
+            Intento::Forzar(e) => format!("forzar la puerta {}", e.0),
+            Intento::Derribar(e) => format!("derribar la puerta {}", e.0),
             Intento::Atacar(j, forma) => format!(
                 "atacar a #{}{}",
                 id(*j),

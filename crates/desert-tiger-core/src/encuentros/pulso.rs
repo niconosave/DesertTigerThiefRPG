@@ -37,7 +37,7 @@ impl Encuentro {
         // 5. Golpes.
         let golpes = self.fase_golpes(&antes, &intentos, azar)?;
         // 6. Interacciones.
-        self.fase_interacciones(&antes, &intentos);
+        self.fase_interacciones(&antes, &intentos, azar)?;
         // 7. Movimiento.
         self.fase_movimiento(&antes, &intentos, &golpes, azar)?;
         // 8. Cierre físico.

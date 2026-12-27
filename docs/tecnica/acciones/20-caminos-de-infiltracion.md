@@ -759,7 +759,7 @@ plan, rutas y reglas.
 | Validación | `validar_geometria` | **Cambia:** rechaza los caminos con casillas donde nadie puede estar, con espacios que no existen o con pasos que las reglas no dan (§11.2) |
 | Contexto | `ContextoLocal` (junto a `pasos`) | **Cambia:** guarda el recinto (los espacios del asentamiento, que hoy se pierden al terminar de generar), las calles principales y los caminos de infiltración, cada uno con su recinto y para qué sirve |
 | Conocimiento | `conocimiento.rs` (`asomarse`, `espacios_descubiertos`) | **Queda:** un camino se conoce cuando está descubierto el espacio donde empieza (§5.3). Se suma el filtro de los de ladrón, el grupo sabe a qué recinto vino (§4.1 bis) y adónde lleva cada puerta (§11.3). `asomarse` sigue mirando a su propia altura (§5.1) |
-| Lo que recuerda el grupo | `mundo/perspectiva.rs` (las puertas recordadas) | **Cambia:** la cerradura va con la puerta recordada. Para las rutas del grupo, una puerta con la llave echada es una pared, salvo la del camino elegido (§11.7) |
+| Lo que recuerda el grupo | `mundo/perspectiva.rs` (las puertas recordadas) | **Cambia:** la cerradura va con la puerta recordada. Para las rutas del grupo, una puerta con la llave echada es una pared~~, salvo la del camino elegido~~ hasta que se abre (§11.7) |
 | Vista de los guardias | `vigilancia.rs` (`ve`, `a_la_vista`, `cono`, la previsión y la memoria de lo visto) | **Cambian:** regla de §5.1. Forma A: `ve` y `cono` miran en varios niveles, y todo lo que usa `ve` la toma sin cambios. Forma B, si la A pesa: el cono suma las columnas de pared y de agua a la altura de quien mira, y los que miran fichas pasan a `ve_ficha` (§11.4) |
 | Alarma | `vigilancia.rs` (`alarma_en`, `privada`) | **Cambia** ~~si se confirma §5.1 bis~~: colgado de una pared da la alarma también sobre la calle (§11.5) |
 | Rutas sigilosas | `vigilancia.rs` (`rutas_sigilosas`) | **Desaparece** el filtro que saca trepar, saltar y nadar. **Cambia** por: esos pasos, y la puerta con llave, solo sobre el camino en uso |
@@ -1194,8 +1194,13 @@ números van al usuario.
   moverse sin fallar, como `fallos_trepando` (`reglas/mover.rs`). Con
   `MAX_FALLOS` (tres), esa ficha ya no lo intenta.
 - **Las rutas del grupo** (`mundo/perspectiva.rs`): una puerta recordada con
-  la llave echada es una pared, salvo la del camino elegido, que es una
-  puerta cerrada como hoy. Las rutas de los del lugar no cambian.
+  la llave echada es una pared~~, salvo la del camino elegido, que es una
+  puerta cerrada como hoy~~, también la del camino elegido: el que abre va al
+  pie de la puerta, sin cruzarla, y cuando la abre deja de tener la llave
+  echada y las rutas pasan por ella como por cualquier puerta. Así no hace
+  falta que la ruta sepa cuál es el camino elegido *(cambio al implementar,
+  2026-12-27: el mismo resultado con menos piezas)*. Las rutas de los del
+  lugar no cambian.
 - **Las rutas sigilosas** tratan el golpe como hoy tratan abrir una puerta que
   un guardia oiría: «como quedar a su vista: viene a mirar». Es la misma
   cuenta (`puertas_oidas`), con el alcance del grito para la puerta que hay

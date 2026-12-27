@@ -7,6 +7,8 @@ impl Encuentro {
         let abrir = match intentos[i] {
             Intento::Abrir(id)
                 if self.puertas_inicio.get(&id) == Some(&EstadoPuerta::Cerrada)
+                    // Los del lugar tienen la llave; el grupo, no.
+                    && !(antes[i].aliado && self.llave_echada(id))
                     && self
                         .elementos
                         .iter()

@@ -139,7 +139,9 @@ impl ClaseAccion {
             Intento::Liberar | Intento::TomarObjeto => Self::ActuarSobreObjetivo,
             Intento::Recoger(_) | Intento::Soltar => Self::Recoger,
             Intento::Salir | Intento::Huir => Self::Salir,
-            Intento::Abrir(_) | Intento::Cerrar(_) => Self::Puerta,
+            Intento::Abrir(_) | Intento::Cerrar(_) | Intento::Forzar(_) | Intento::Derribar(_) => {
+                Self::Puerta
+            }
             Intento::Esperar => Self::Esperar,
         }
     }
