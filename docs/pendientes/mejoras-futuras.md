@@ -107,6 +107,9 @@ Revisión completa de la documentación: 2026-12-27.
 - **Una IA de la gente**: mirar, hacer justicia por mano propia, buscar a la
   guardia, reconocer al grupo después. Detalle:
   [diseño de escenarios](../diseno/encuentros-generacion-de-escenarios.md).
+- **Casas pobres sin cerradura** (2026-12-27). En un barrio pobre muchas
+  casas no tendrían cerradura; su gente trabaría la puerta de otra forma.
+  Detalle: [puertas de calle](../diseno/puertas-de-calle-de-noche.md), §3.2.
 - **Casas con patio interior** y una galería techada en la plaza.
 - **El gran puerto de río** (Esh Kadur, Ur Eshan).
 - **La casa grande intermedia** para lugares chicos con gobernante, y

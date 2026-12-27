@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesta; espera el visto bueno del usuario |
+| Estado | ~~Propuesta; espera el visto bueno del usuario~~ Aprobado por el usuario (2026-12-27), con los cambios de §3.2 y §3.5 |
 | Fecha | 2026-12-27 |
 | Relacionado | [Caminos de infiltración](./caminos-de-infiltracion.md), [contrato 20](../tecnica/acciones/20-caminos-de-infiltracion.md) §5.4 y §8.13 |
 
@@ -51,13 +51,23 @@ Cada puerta lleva su tipo, que pone la receta al armarla:
 
 Se ven igual que hoy.
 
-### 3.2 De noche
+### 3.2 ~~De noche~~ Mientras la gente duerme
 
-- **Con la franja «noche» o «madrugada»,** las puertas de calle y las
-  reforzadas empiezan con la llave echada.
-- **De día** quedan como hoy, sin llave.
-- *(Agregado mío)* «Anochecer» todavía cuenta como día: hay gente en la
-  calle.
+- ~~**Con la franja «noche» o «madrugada»,** las puertas de calle y las
+  reforzadas empiezan con la llave echada.~~
+- ~~**De día** quedan como hoy, sin llave.~~
+- ~~*(Agregado mío)* «Anochecer» todavía cuenta como día: hay gente en la
+  calle.~~
+- **Corrección del usuario (2026-12-27):** las puertas se cierran en
+  cualquier franja en la que la gente duerme. Sale de la tabla de horarios
+  (`generacion/horario.rs`): una franja en la que duerme alguien de la gente
+  de las casas. Hoy son la noche y la madrugada. Si la tabla cambia, la regla
+  la sigue sola.
+- En esas franjas, las puertas de calle y las reforzadas empiezan con la
+  llave echada. En las demás quedan como hoy, sin llave.
+- **Para después:** en un barrio pobre, muchas casas no tendrían cerradura,
+  y su gente trabaría la puerta de otra forma. Va a
+  [mejoras futuras](../pendientes/mejoras-futuras.md).
 
 ### 3.3 Cuánto cuesta abrirlas
 
@@ -85,12 +95,13 @@ Es la parte grande del trabajo, y la que más cambia la IA.
 
 - **Recibe la clase ladrón.** Va a pelear con espada y escudo chico, y deja
   ver los caminos para ojos de ladrón.
-- **Pregunta:** ¿también le damos «cerrajero»? Con las dos se ven la ganzúa
-  y, si falla 3 veces, el golpe. Sin «cerrajero», solo derriba.
+- ~~**Pregunta:** ¿también le damos «cerrajero»?~~ **Sí** (usuario,
+  2026-12-27). Con las dos características se ven la ganzúa y, si falla 3
+  veces, el golpe.
 
 ## 4. Cómo se prueba
 
-- **Ganzúa:** en el menú de desarrollador, «Hora de los ataques: noche».
+- **Ganzúa:** en el menú de desarrollador, «Hora de los ataques: noche» o «madrugada».
   Atacar una casa en las calles, con Rashak en el grupo.
 - **Derribar:** lo mismo, pero sin «cerrajero», o cuando la ganzúa falla 3
   veces.
@@ -111,8 +122,9 @@ Es la parte grande del trabajo, y la que más cambia la IA.
 
 ## 6. Preguntas para el usuario
 
-1. ¿Rashak también es cerrajero (§3.5)?
-2. ¿Está bien que la reforzada solo cueste más de derribar, y que «anochecer»
-   cuente como día (§3.2 y §3.3)?
-3. ¿Está bien que el grupo aprenda a abrir puertas con llave en cualquier
-   ruta (§3.4)? Sin esto, la propuesta no funciona de noche.
+~~1. ¿Rashak también es cerrajero (§3.5)?~~ Sí.
+~~2. ¿Está bien que la reforzada solo cueste más de derribar, y que «anochecer»
+   cuente como día (§3.2 y §3.3)?~~ Aprobada la reforzada; las franjas, como
+   dice §3.2.
+~~3. ¿Está bien que el grupo aprenda a abrir puertas con llave en cualquier
+   ruta (§3.4)?~~ Aprobado.
