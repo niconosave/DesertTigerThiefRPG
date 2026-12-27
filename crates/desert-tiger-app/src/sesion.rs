@@ -312,6 +312,13 @@ impl FuenteAzar for AzarChaCha {
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub struct IdCampamento(u64);
+
+impl IdCampamento {
+    /// El campamento con ese ordinal en la sesión (0 es el primero).
+    pub const fn desde_ordinal(ordinal: u64) -> Self {
+        Self(ordinal)
+    }
+}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IntegranteCampamento {
     pub actor: IdActor,

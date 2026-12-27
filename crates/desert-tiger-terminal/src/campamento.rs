@@ -1,21 +1,305 @@
 use std::cell::Cell;
+use std::collections::BTreeMap;
 
 use crossterm::event::KeyCode;
 use desert_tiger_app::{
-    EntradaFicha, ExtremoRelacion, IntencionFrontend, Partida, VistaCampamento, VistaFicha,
-    VistaMundo,
+    EntradaFicha, ExtremoRelacion, IntencionFrontend, Partida, TipoRelacion, VinculoFicha,
+    VistaCampamento, VistaFicha, VistaMundo, VistaRelacionFicha,
 };
-use ratatui::{Frame, layout::Rect, widgets::Paragraph};
+use ratatui::{
+    Frame,
+    layout::Rect,
+    style::{Color, Modifier, Style},
+    widgets::Paragraph,
+};
 use unicode_width::UnicodeWidthChar;
 
 use crate::{interfaz::dibujar_retratos, recursos::RecursosVisuales};
+
+/// Categoría de la ficha (diseño «ficha-por-categorias»): el orden de
+/// declaración es el orden en que se listan. Las que tienen hijos son
+/// `Capacidades`, `TerrenoAmbiente` y `Deseos`.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum Grupo {
+    Salud,
+    Naturaleza,
+    Personalidad,
+    Capacidades,
+    Saberes,
+    Cuerpo,
+    Disposicion,
+    Condicion,
+    TerrenoAmbiente,
+    Relieve,
+    AguaAmbiente,
+    Recursos,
+    Obras,
+    Asentamiento,
+    Valor,
+    Familia,
+    Enemigos,
+    Cautiverio,
+    Servicio,
+    Trato,
+    Gobierno,
+    Geografia,
+    LugaresConocidos,
+    Deseos,
+    DeseosConceptos,
+    DeseosObjetos,
+    Ubicacion,
+    Colectivos,
+    Otras,
+}
+
+impl Grupo {
+    fn nombre(self) -> &'static str {
+        match self {
+            Grupo::Salud => "Salud",
+            Grupo::Naturaleza => "Naturaleza",
+            Grupo::Personalidad => "Personalidad",
+            Grupo::Capacidades => "Capacidades",
+            Grupo::Saberes => "Saberes y oficios",
+            Grupo::Cuerpo => "Cuerpo",
+            Grupo::Disposicion => "Disposición",
+            Grupo::Condicion => "Condición",
+            Grupo::TerrenoAmbiente => "Terreno y ambiente",
+            Grupo::Relieve => "Relieve",
+            Grupo::AguaAmbiente => "Agua",
+            Grupo::Recursos => "Recursos",
+            Grupo::Obras => "Obras y paso",
+            Grupo::Asentamiento => "Asentamiento",
+            Grupo::Valor => "Valor",
+            Grupo::Familia => "Familia",
+            Grupo::Enemigos => "Enemigos y violencia",
+            Grupo::Cautiverio => "Cautiverio y rescate",
+            Grupo::Servicio => "Servicio y sometimiento",
+            Grupo::Trato => "Trato, pactos y comercio",
+            Grupo::Gobierno => "Gobierno y territorio",
+            Grupo::Geografia => "Geografía y rutas",
+            Grupo::LugaresConocidos => "Lugares conocidos",
+            Grupo::Deseos => "Deseos y obligaciones",
+            Grupo::DeseosConceptos => "Conceptos",
+            Grupo::DeseosObjetos => "Objetos",
+            Grupo::Ubicacion => "Ubicación y custodia",
+            Grupo::Colectivos => "Colectivos y mando",
+            Grupo::Otras => "Otras",
+        }
+    }
+    fn glifo(self, ascii: bool) -> &'static str {
+        if ascii {
+            return match self {
+                Grupo::Salud => "+",
+                Grupo::Naturaleza => "N",
+                Grupo::Personalidad => "P",
+                Grupo::Capacidades | Grupo::Saberes | Grupo::Cuerpo | Grupo::Disposicion => "C",
+                Grupo::Condicion => "!",
+                Grupo::TerrenoAmbiente | Grupo::Relieve | Grupo::AguaAmbiente | Grupo::Recursos => {
+                    "T"
+                }
+                Grupo::Obras => "O",
+                Grupo::Asentamiento => "A",
+                Grupo::Valor => "V",
+                Grupo::Familia => "F",
+                Grupo::Enemigos => "X",
+                Grupo::Cautiverio => "R",
+                Grupo::Servicio => "S",
+                Grupo::Trato => "T",
+                Grupo::Gobierno => "G",
+                Grupo::Geografia => "R",
+                Grupo::LugaresConocidos => "L",
+                Grupo::Deseos | Grupo::DeseosConceptos | Grupo::DeseosObjetos => "D",
+                Grupo::Ubicacion => "U",
+                Grupo::Colectivos => "M",
+                Grupo::Otras => "-",
+            };
+        }
+        match self {
+            Grupo::Salud => "♥",
+            Grupo::Naturaleza => "♣",
+            Grupo::Personalidad => "✦",
+            Grupo::Capacidades | Grupo::Saberes | Grupo::Cuerpo | Grupo::Disposicion => "⚒",
+            Grupo::Condicion => "⛓",
+            Grupo::TerrenoAmbiente | Grupo::Relieve | Grupo::AguaAmbiente | Grupo::Recursos => "▲",
+            Grupo::Obras => "═",
+            Grupo::Asentamiento => "⌂",
+            Grupo::Valor => "★",
+            Grupo::Familia => "♡",
+            Grupo::Enemigos => "⚔",
+            Grupo::Cautiverio => "✕",
+            Grupo::Servicio => "⚑",
+            Grupo::Trato => "⇄",
+            Grupo::Gobierno => "♜",
+            Grupo::Geografia => "✈",
+            Grupo::LugaresConocidos => "⌖",
+            Grupo::Deseos | Grupo::DeseosConceptos | Grupo::DeseosObjetos => "✎",
+            Grupo::Ubicacion => "⚓",
+            Grupo::Colectivos => "☰",
+            Grupo::Otras => "·",
+        }
+    }
+    fn color(self) -> Color {
+        match self {
+            Grupo::Salud => Color::Red,
+            Grupo::Naturaleza => Color::Green,
+            Grupo::Personalidad => Color::Magenta,
+            Grupo::Capacidades | Grupo::Saberes | Grupo::Cuerpo | Grupo::Disposicion => {
+                Color::Yellow
+            }
+            Grupo::Condicion => Color::Rgb(170, 60, 50),
+            Grupo::TerrenoAmbiente | Grupo::Relieve | Grupo::AguaAmbiente | Grupo::Recursos => {
+                Color::Rgb(64, 160, 140)
+            }
+            Grupo::Obras => Color::Gray,
+            Grupo::Asentamiento => Color::Rgb(100, 160, 220),
+            Grupo::Valor => Color::Rgb(230, 200, 80),
+            Grupo::Familia => Color::Rgb(230, 140, 180),
+            Grupo::Enemigos => Color::Rgb(190, 60, 50),
+            Grupo::Cautiverio => Color::Rgb(200, 130, 70),
+            Grupo::Servicio => Color::Rgb(150, 160, 170),
+            Grupo::Trato => Color::Rgb(220, 190, 90),
+            Grupo::Gobierno => Color::Rgb(170, 120, 220),
+            Grupo::Geografia => Color::Rgb(100, 150, 230),
+            Grupo::LugaresConocidos => Color::Rgb(80, 200, 190),
+            Grupo::Deseos | Grupo::DeseosConceptos | Grupo::DeseosObjetos => {
+                Color::Rgb(180, 130, 230)
+            }
+            Grupo::Ubicacion => Color::Rgb(180, 140, 110),
+            Grupo::Colectivos => Color::Cyan,
+            Grupo::Otras => Color::DarkGray,
+        }
+    }
+}
+
+/// Ruta de categorías de una entrada: de la raíz a su hoja.
+type Ruta = Vec<Grupo>;
+
+fn ruta_caracteristica(clave: &str) -> Ruta {
+    let directo = |g: Grupo| vec![g];
+    match clave {
+        "herido" | "incapacitado" | "muerto" | "cansado" | "esguince" => directo(Grupo::Salud),
+        "prisionero" | "esclavo" => directo(Grupo::Condicion),
+        "hombreTigre" | "ogro" => directo(Grupo::Naturaleza),
+        "orgulloso" | "calculador" | "severo" | "astuto" | "riguroso" => {
+            directo(Grupo::Personalidad)
+        }
+        "fuerte" | "agil" => vec![Grupo::Capacidades, Grupo::Cuerpo],
+        "conCamellos" => vec![Grupo::Capacidades, Grupo::Disposicion],
+        "montanoso" | "elevado" | "empinado" | "rocoso" | "arenoso" | "arido" | "desierto"
+        | "abierto" | "estrecho" | "pantanoso" | "sombreado" | "resguardado" | "viento" => {
+            vec![Grupo::TerrenoAmbiente, Grupo::Relieve]
+        }
+        "acuatico" | "fluvial" | "costero" | "maritimo" | "marAbierto" | "insular"
+        | "aguaDulce" | "aguaSalada" | "aguaSalobre" | "aguasSomeras" | "corrienteRapida"
+        | "caudaloso" | "canalNavegable" => vec![Grupo::TerrenoAmbiente, Grupo::AguaAmbiente],
+        "fauna" | "faunaAbundante" | "peces" | "pecesAbundantes" | "fertil"
+        | "vegetacionComestible" | "boscoso" => vec![Grupo::TerrenoAmbiente, Grupo::Recursos],
+        "paso" | "riscoEstrecho" | "muroNatural" | "puente" | "vado" | "muelle" | "calzada"
+        | "terraplen" | "camino" | "sendero" => directo(Grupo::Obras),
+        "civilizado" | "poblado" | "pueblo" | "villa" | "ciudadela" | "ciudad" | "fortaleza"
+        | "fortificado" | "mercado" | "posada" | "puerto" | "granPuerto" | "oculto"
+        | "region" => directo(Grupo::Asentamiento),
+        "tesoro" | "modesto" | "grande" | "enorme" => directo(Grupo::Valor),
+        "administrador" | "expedicionario" | "herbalista" | "vagabundo" | "jinete"
+        | "navegante" | "guerrero" | "disciplinado" | "estratega" | "adivino" | "carpintero"
+        | "pescador" | "cazador" | "rastreador" | "superviviente" | "guia" | "camellero"
+        | "conoceDesiertos" | "montaraz" | "musico" | "aduanero" | "estibador" => {
+            vec![Grupo::Capacidades, Grupo::Saberes]
+        }
+        _ => directo(Grupo::Otras),
+    }
+}
+
+fn ruta_relacion(r: &VistaRelacionFicha) -> Ruta {
+    let directo = |g: Grupo| vec![g];
+    match &r.vinculo {
+        VinculoFicha::Registrado { tipo, .. } => match tipo {
+            TipoRelacion::Padre | TipoRelacion::Madre => directo(Grupo::Familia),
+            TipoRelacion::EnemigoDe | TipoRelacion::MatadoPor => directo(Grupo::Enemigos),
+            TipoRelacion::PrisioneroDe | TipoRelacion::LiberadoDe | TipoRelacion::SalvadoPor => {
+                directo(Grupo::Cautiverio)
+            }
+            TipoRelacion::Sirviente | TipoRelacion::GuardiaDe | TipoRelacion::EsclavoDe => {
+                directo(Grupo::Servicio)
+            }
+            TipoRelacion::PactoCon
+            | TipoRelacion::TratosCon
+            | TipoRelacion::ComerciaCon
+            | TipoRelacion::Vende => directo(Grupo::Trato),
+            TipoRelacion::Gobierna | TipoRelacion::Abarca => directo(Grupo::Gobierno),
+            TipoRelacion::Conectado
+            | TipoRelacion::Bloquea
+            | TipoRelacion::AfluenteDe
+            | TipoRelacion::OrigenDe => directo(Grupo::Geografia),
+            TipoRelacion::Conoce => directo(Grupo::LugaresConocidos),
+            TipoRelacion::Desea
+            | TipoRelacion::Debe
+            | TipoRelacion::Necesita
+            | TipoRelacion::EsLlamadoA => {
+                if matches!(r.referencia.elemento, ExtremoRelacion::Objeto(_)) {
+                    vec![Grupo::Deseos, Grupo::DeseosObjetos]
+                } else {
+                    vec![Grupo::Deseos, Grupo::DeseosConceptos]
+                }
+            }
+            TipoRelacion::GuardadoEn | TipoRelacion::LlevadoPor | TipoRelacion::PerteneceA => {
+                directo(Grupo::Ubicacion)
+            }
+        },
+        VinculoFicha::Hermandad { .. } => directo(Grupo::Familia),
+        VinculoFicha::Incorporacion => {
+            if matches!(r.referencia.elemento, ExtremoRelacion::Lugar(_)) {
+                directo(Grupo::Ubicacion)
+            } else {
+                directo(Grupo::Colectivos)
+            }
+        }
+        VinculoFicha::Integrante | VinculoFicha::Liderazgo => directo(Grupo::Colectivos),
+    }
+}
+
+fn ruta_de(entrada: &EntradaFicha) -> Ruta {
+    match entrada {
+        EntradaFicha::Caracteristica { clave, .. } => ruta_caracteristica(clave),
+        EntradaFicha::Relacion(r) => ruta_relacion(r),
+    }
+}
+
+fn padre_de(ruta: &[Grupo]) -> Option<Ruta> {
+    (ruta.len() > 1).then(|| ruta[..ruta.len() - 1].to_vec())
+}
+
+fn etiqueta_de(entrada: &EntradaFicha) -> &str {
+    match entrada {
+        EntradaFicha::Caracteristica { nombre, .. } => nombre,
+        EntradaFicha::Relacion(r) => &r.etiqueta,
+    }
+}
+
+/// Fila visible de la lista: un encabezado de categoría o una entrada.
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Fila {
+    Encabezado(Ruta),
+    Entrada(usize),
+}
+
+/// Dónde estaba el foco al reanudar, por identidad y no por índice plano.
+#[derive(Clone, Debug)]
+enum Foco {
+    Encabezado(Ruta),
+    Entrada(usize),
+}
 
 pub(crate) struct EstadoCampamento {
     vista: VistaCampamento,
     horizontal: usize,
     accion: usize,
     ficha: Option<VistaFicha>,
-    entrada: Option<usize>,
+    /// Fila visible enfocada (encabezado o entrada); ver `filas`.
+    fila: Option<usize>,
+    /// Categorías que el jugador plegó/desplegó a mano, por ruta. Lo que no
+    /// está acá sigue la regla por defecto (ver `colapsada`).
+    pliegues: BTreeMap<Ruta, bool>,
     pagina: Cell<usize>,
     dimensiones_detalle: Cell<(u16, u16)>,
     error: Option<String>,
@@ -62,7 +346,8 @@ impl EstadoCampamento {
             horizontal,
             accion: 0,
             ficha: None,
-            entrada: None,
+            fila: None,
+            pliegues: BTreeMap::new(),
             pagina: Cell::new(0),
             dimensiones_detalle: Cell::new((53, 6)),
             error: None,
@@ -76,7 +361,12 @@ impl EstadoCampamento {
 
     pub(crate) fn reanudar(mut self, vista: VistaCampamento, partida: &Partida) -> Self {
         let elemento = self.ficha.as_ref().map(|f| f.elemento);
-        let entrada = self.entrada;
+        let foco = match self.fila_enfocada() {
+            Some(Fila::Encabezado(ruta)) => Some(Foco::Encabezado(ruta)),
+            Some(Fila::Entrada(i)) => Some(Foco::Entrada(i)),
+            None => None,
+        };
+        let fila_anterior = self.fila;
         self.vista = vista;
         self.horizontal = self.horizontal.min(self.vista.integrantes.len());
         self.accion = self.accion.min(self.acciones().len().saturating_sub(1));
@@ -85,8 +375,27 @@ impl EstadoCampamento {
         {
             self.seleccionar(0, partida);
         }
-        self.entrada =
-            entrada.filter(|&i| self.ficha.as_ref().is_some_and(|f| i < f.entradas.len()));
+        // Restaurar el foco por identidad (encabezado o entrada), no por
+        // índice plano: las categorías plegadas pudieron cambiar las filas.
+        let restaurado = match &foco {
+            Some(Foco::Encabezado(ruta)) => self
+                .filas()
+                .iter()
+                .position(|f| matches!(f, Fila::Encabezado(r) if r == ruta)),
+            Some(Foco::Entrada(i)) if self.ficha.as_ref().is_some_and(|f| *i < f.entradas.len()) => {
+                let destino = *i;
+                self.enfocar_entrada(destino);
+                self.fila
+            }
+            _ => None,
+        };
+        if restaurado.is_none() {
+            let n = self.filas().len();
+            self.fila = fila_anterior
+                .filter(|&i| i < n)
+                .or_else(|| (n > 0).then_some(n - 1))
+                .or(self.fila.filter(|_| n > 0));
+        }
         self.musica = None;
         self
     }
@@ -101,10 +410,176 @@ impl EstadoCampamento {
         self.horizontal == self.vista.integrantes.len()
     }
 
+    /// El árbol de la ficha actual: ruta de cada hoja → índices de entrada,
+    /// ordenados por la etiqueta visible dentro de la hoja.
+    fn arbol(&self) -> BTreeMap<Ruta, Vec<usize>> {
+        let mut arbol: BTreeMap<Ruta, Vec<usize>> = BTreeMap::new();
+        if let Some(ficha) = &self.ficha {
+            for (i, entrada) in ficha.entradas.iter().enumerate() {
+                arbol.entry(ruta_de(entrada)).or_default().push(i);
+            }
+            for indices in arbol.values_mut() {
+                indices.sort_by(|&a, &b| {
+                    etiqueta_de(&ficha.entradas[a])
+                        .cmp(etiqueta_de(&ficha.entradas[b]))
+                        .then(a.cmp(&b))
+                });
+            }
+        }
+        arbol
+    }
+
+    fn conteo(arbol: &BTreeMap<Ruta, Vec<usize>>, ruta: &[Grupo]) -> usize {
+        arbol
+            .iter()
+            .filter(|(hoja, _)| hoja.starts_with(ruta))
+            .map(|(_, v)| v.len())
+            .sum()
+    }
+
+    /// Si una categoría está plegada: manda lo que eligió el jugador; si no
+    /// eligió nada, Salud siempre desplegada y el resto plegado si pasa de 4.
+    fn colapsada(&self, arbol: &BTreeMap<Ruta, Vec<usize>>, ruta: &[Grupo]) -> bool {
+        Self::colapsada_en(&self.pliegues, arbol, ruta)
+    }
+
+    fn colapsada_en(
+        pliegues: &BTreeMap<Ruta, bool>,
+        arbol: &BTreeMap<Ruta, Vec<usize>>,
+        ruta: &[Grupo],
+    ) -> bool {
+        if let Some(&plegada) = pliegues.get(ruta) {
+            return plegada;
+        }
+        ruta != [Grupo::Salud] && Self::conteo(arbol, ruta) > 4
+    }
+
+    /// Filas visibles ahora: encabezados y entradas no plegadas, en el orden
+    /// de las categorías.
+    fn filas(&self) -> Vec<Fila> {
+        if self.ficha.is_none() {
+            return vec![];
+        }
+        let arbol = self.arbol();
+        let mut filas = vec![];
+        fn emitir(
+            prefijo: &[Grupo],
+            arbol: &BTreeMap<Ruta, Vec<usize>>,
+            pliegues: &BTreeMap<Ruta, bool>,
+            salida: &mut Vec<Fila>,
+        ) {
+            let mut hijos: Vec<Grupo> = vec![];
+            for hoja in arbol.keys() {
+                if hoja.len() > prefijo.len()
+                    && hoja.starts_with(prefijo)
+                    && !hijos.contains(&hoja[prefijo.len()])
+                {
+                    hijos.push(hoja[prefijo.len()]);
+                }
+            }
+            hijos.sort_unstable();
+            for hijo in hijos {
+                let mut ruta = prefijo.to_vec();
+                ruta.push(hijo);
+                salida.push(Fila::Encabezado(ruta.clone()));
+                let plegada = EstadoCampamento::colapsada_en(pliegues, arbol, &ruta);
+                if !plegada {
+                    if let Some(indices) = arbol.get(&ruta) {
+                        salida.extend(indices.iter().map(|&i| Fila::Entrada(i)));
+                    }
+                    emitir(&ruta, arbol, pliegues, salida);
+                }
+            }
+        }
+        emitir(&[], &arbol, &self.pliegues, &mut filas);
+        filas
+    }
+
+    fn fila_enfocada(&self) -> Option<Fila> {
+        self.fila.and_then(|i| self.filas().get(i).cloned())
+    }
+
+    fn alternar(&mut self, ruta: &Ruta) {
+        let arbol = self.arbol();
+        let actual = self.colapsada(&arbol, ruta);
+        self.pliegues.insert(ruta.clone(), !actual);
+        self.pagina.set(0);
+        // Si se plegó una categoría y el foco quedó en una fila que ya no se
+        // ve, el foco baja a su encabezado.
+        let filas = self.filas();
+        if self.fila.is_some_and(|i| i >= filas.len()) {
+            self.fila = filas
+                .iter()
+                .position(|f| matches!(f, Fila::Encabezado(r) if r == ruta));
+        }
+    }
+
+    /// Retroceso: colapsa la categoría más interna que contiene al foco y
+    /// deja el foco en su encabezado; si el foco ya está en un encabezado
+    /// plegado, colapsa su padre. En la raíz plegada no hace nada.
+    fn retroceder(&mut self) {
+        let arbol = self.arbol();
+        let Some(foco) = self.fila_enfocada() else {
+            return;
+        };
+        let ruta_destino = match &foco {
+            Fila::Entrada(i) => self
+                .ficha
+                .as_ref()
+                .and_then(|f| f.entradas.get(*i).map(|e| ruta_de(e))),
+            Fila::Encabezado(ruta) => {
+                if self.colapsada(&arbol, ruta) {
+                    padre_de(ruta)
+                } else {
+                    Some(ruta.clone())
+                }
+            }
+        };
+        let Some(mut destino) = ruta_destino else {
+            return;
+        };
+        loop {
+            self.pliegues.insert(destino.clone(), true);
+            let filas = self.filas();
+            if let Some(pos) = filas
+                .iter()
+                .position(|f| matches!(f, Fila::Encabezado(r) if *r == destino))
+            {
+                self.fila = Some(pos);
+                break;
+            }
+            // El padre también quedó oculto por otro pliegue: seguir subiendo.
+            match padre_de(&destino) {
+                Some(padre) => destino = padre,
+                None => break,
+            }
+        }
+        self.pagina.set(0);
+    }
+
+    /// Enfoca la entrada plana `i`, desplegando su camino.
+    fn enfocar_entrada(&mut self, i: usize) {
+        if let Some(entrada) = self.ficha.as_ref().and_then(|f| f.entradas.get(i)) {
+            let ruta = ruta_de(entrada);
+            for k in 1..=ruta.len() {
+                self.pliegues.insert(ruta[..k].to_vec(), false);
+            }
+        }
+        self.fila = self.filas().iter().position(|f| matches!(f, Fila::Entrada(x) if *x == i));
+    }
+
+    #[cfg(test)]
+    fn entrada_enfocada(&self) -> Option<usize> {
+        match self.fila_enfocada() {
+            Some(Fila::Entrada(i)) => Some(i),
+            _ => None,
+        }
+    }
+
     fn abrir(&mut self, elemento: ExtremoRelacion, partida: &Partida) -> bool {
         match partida.consultar_ficha(self.vista.id, elemento) {
             Ok(ficha) => {
-                self.entrada = (!ficha.entradas.is_empty()).then_some(0);
+                self.fila = (!ficha.entradas.is_empty()).then_some(0);
                 self.ficha = Some(ficha);
                 self.pagina.set(0);
                 self.error = None;
@@ -120,7 +595,7 @@ impl EstadoCampamento {
     fn seleccionar(&mut self, indice: usize, partida: &Partida) {
         if indice >= self.vista.integrantes.len() {
             self.horizontal = indice;
-            self.entrada = None;
+            self.fila = None;
             self.error = None;
         } else if let Some(actor) = self.vista.integrantes.get(indice).map(|a| a.actor)
             && self.abrir(ExtremoRelacion::Actor(actor), partida)
@@ -159,19 +634,24 @@ impl EstadoCampamento {
                     .get(self.accion)
                     .and_then(|a| a.intencion(self.vista.id));
             }
-            KeyCode::Enter => {
-                let destino = self
-                    .ficha
-                    .as_ref()
-                    .and_then(|f| self.entrada.and_then(|i| f.entradas.get(i)))
-                    .and_then(|e| match e {
-                        EntradaFicha::Relacion(r) => Some(r.referencia.elemento),
-                        EntradaFicha::Caracteristica { .. } => None,
-                    });
-                if let Some(destino) = destino {
-                    self.abrir(destino, partida);
+            KeyCode::Enter => match self.fila_enfocada() {
+                Some(Fila::Encabezado(ruta)) => self.alternar(&ruta),
+                Some(Fila::Entrada(i)) => {
+                    let destino = self
+                        .ficha
+                        .as_ref()
+                        .and_then(|f| f.entradas.get(i))
+                        .and_then(|e| match e {
+                            EntradaFicha::Relacion(r) => Some(r.referencia.elemento),
+                            EntradaFicha::Caracteristica { .. } => None,
+                        });
+                    if let Some(destino) = destino {
+                        self.abrir(destino, partida);
+                    }
                 }
-            }
+                None => {}
+            },
+            KeyCode::Backspace if !self.saliendo() => self.retroceder(),
             KeyCode::Up | KeyCode::Down if self.saliendo() => {
                 self.accion = if tecla == KeyCode::Up {
                     self.accion.saturating_sub(1)
@@ -180,11 +660,13 @@ impl EstadoCampamento {
                 };
             }
             KeyCode::Up | KeyCode::Down if !self.saliendo() => {
-                if let (Some(i), Some(f)) = (self.entrada, &self.ficha) {
-                    self.entrada = Some(if tecla == KeyCode::Up {
+                let n = self.filas().len();
+                if n > 0 {
+                    let i = self.fila.unwrap_or(0);
+                    self.fila = Some(if tecla == KeyCode::Up {
                         i.saturating_sub(1)
                     } else {
-                        (i + 1).min(f.entradas.len().saturating_sub(1))
+                        (i + 1).min(n - 1)
                     });
                     self.pagina.set(0);
                 }
@@ -200,11 +682,46 @@ impl EstadoCampamento {
         None
     }
 
+    fn detalle_encabezado(&self, ruta: &[Grupo]) -> String {
+        let Some(ficha) = &self.ficha else {
+            return "Sin características ni relaciones".into();
+        };
+        let arbol = self.arbol();
+        let total = Self::conteo(&arbol, ruta);
+        let mut nombres: Vec<&str> = vec![];
+        for (hoja, indices) in &arbol {
+            if hoja.starts_with(ruta) {
+                nombres.extend(
+                    indices
+                        .iter()
+                        .map(|&i| etiqueta_de(&ficha.entradas[i])),
+                );
+            }
+        }
+        let preview = nombres.iter().take(6).cloned().collect::<Vec<_>>().join(", ");
+        let resto = total.saturating_sub(6);
+        let grupo = *ruta.last().expect("ruta no vacía");
+        format!(
+            "{} ({total})\n{}{}\nEnter: desplegar/colapsar · Retroceso: colapsar y subir",
+            grupo.nombre(),
+            preview,
+            if resto > 0 {
+                format!(" y {resto} más")
+            } else {
+                String::new()
+            }
+        )
+    }
+
     fn detalle(&self) -> String {
         let Some(ficha) = &self.ficha else {
             return "No se pudo abrir la ficha. Esc permite enfocar Salir.".into();
         };
-        let entrada = self.entrada.and_then(|i| ficha.entradas.get(i));
+        let foco = self.fila_enfocada();
+        let entrada = match &foco {
+            Some(Fila::Entrada(i)) => ficha.entradas.get(*i),
+            _ => None,
+        };
         let mut texto = match entrada {
             Some(EntradaFicha::Caracteristica {
                 clave,
@@ -220,7 +737,10 @@ impl EstadoCampamento {
                 "{}\n{}\n{}\nEnter: abrir ficha",
                 r.etiqueta, r.referencia.nombre, r.referencia.texto
             ),
-            None => "Sin características ni relaciones".into(),
+            None => match &foco {
+                Some(Fila::Encabezado(ruta)) => self.detalle_encabezado(ruta),
+                _ => "Sin características ni relaciones".into(),
+            },
         };
         if let Some(EntradaFicha::Relacion(r)) = entrada
             && let Some(explicacion) = &r.explicacion
@@ -441,42 +961,89 @@ impl EstadoCampamento {
                 detalle,
             );
         }
-        let total = self.ficha.as_ref().map(|f| f.entradas.len()).unwrap_or(0);
+        let arbol = self.arbol();
+        let filas = self.filas();
+        let total = filas.len();
         let primero = self
-            .entrada
+            .fila
             .unwrap_or(0)
             .saturating_sub(usize::from(cuerpo_alto) - 1);
         if let Some(ficha) = &self.ficha {
-            for (fila, entrada) in ficha
-                .entradas
+            for (pos, fila) in filas
                 .iter()
                 .enumerate()
                 .skip(primero)
                 .take(usize::from(cuerpo_alto))
             {
-                let seleccionado = self.entrada == Some(fila);
-                let (tipo, nombre) = match entrada {
-                    EntradaFicha::Caracteristica { nombre, .. } => ("C", nombre),
-                    EntradaFicha::Relacion(r) => ("R", &r.etiqueta),
+                let seleccionado = self.fila == Some(pos);
+                let (texto, estilo) = match fila {
+                    Fila::Encabezado(ruta) => {
+                        let grupo = *ruta.last().expect("ruta no vacía");
+                        let pliegue = if self.colapsada(&arbol, ruta) {
+                            "[+]"
+                        } else {
+                            "[-]"
+                        };
+                        let sangria = "  ".repeat(ruta.len() - 1);
+                        let glifo = grupo.glifo(recursos.ascii);
+                        let estilo = if seleccionado {
+                            recursos.ui.foco
+                        } else if grupo == Grupo::Salud {
+                            Style::default()
+                                .fg(Color::White)
+                                .bg(Color::Rgb(140, 10, 10))
+                                .add_modifier(Modifier::BOLD)
+                        } else {
+                            Style::default()
+                                .fg(grupo.color())
+                                .add_modifier(Modifier::BOLD)
+                        };
+                        (
+                            format!(
+                                "{sangria}{} {pliegue} {glifo} {} ({})",
+                                if seleccionado { ">" } else { " " },
+                                grupo.nombre(),
+                                Self::conteo(&arbol, ruta)
+                            ),
+                            estilo,
+                        )
+                    }
+                    Fila::Entrada(i) => {
+                        let entrada = &ficha.entradas[*i];
+                        let (tipo, nombre) = match entrada {
+                            EntradaFicha::Caracteristica { nombre, .. } => ("C", nombre),
+                            EntradaFicha::Relacion(r) => ("R", &r.etiqueta),
+                        };
+                        let ruta = ruta_de(entrada);
+                        let sangria = "  ".repeat(ruta.len().saturating_sub(1));
+                        let estilo = if seleccionado {
+                            recursos.ui.foco
+                        } else if ruta == [Grupo::Salud] {
+                            Style::default()
+                                .fg(Color::LightRed)
+                                .add_modifier(Modifier::BOLD)
+                        } else {
+                            recursos.ui.texto_normal
+                        };
+                        (
+                            format!(
+                                "{sangria}{} [{tipo}] {nombre}",
+                                if seleccionado { ">" } else { " " }
+                            ),
+                            estilo,
+                        )
+                    }
                 };
                 frame.render_widget(
-                    Paragraph::new(format!(
-                        "{} [{tipo}] {nombre}",
-                        if seleccionado { ">" } else { " " }
-                    ))
-                    .style(if seleccionado {
-                        recursos.ui.foco
-                    } else {
-                        recursos.ui.texto_normal
-                    }),
-                    Rect::new(area.x, area.y + 1 + (fila - primero) as u16, ancho_lista, 1),
+                    Paragraph::new(texto).style(estilo),
+                    Rect::new(area.x, area.y + 1 + (pos - primero) as u16, ancho_lista, 1),
                 );
             }
         }
         frame.render_widget(
             Paragraph::new(format!(
                 "Información {}/{} | Texto {}/{} — PgUp/PgDn para leer",
-                self.entrada.map(|i| i + 1).unwrap_or(0),
+                self.fila.map(|i| i + 1).unwrap_or(0),
                 total,
                 pagina + 1,
                 paginas.len()
@@ -535,10 +1102,11 @@ mod pruebas {
     #[test]
     fn la_referencia_de_deseo_abre_y_dibuja_un_concepto() {
         let (p, mut e, recursos) = escenario();
-        e.entrada = e.ficha.as_ref().unwrap().entradas.iter().position(|entrada| {
+        let deseada = e.ficha.as_ref().unwrap().entradas.iter().position(|entrada| {
             matches!(entrada, EntradaFicha::Relacion(r) if r.etiqueta.starts_with("Desea:"))
-        });
-        assert!(e.entrada.is_some());
+        }).unwrap();
+        e.enfocar_entrada(deseada);
+        assert!(e.entrada_enfocada().is_some());
         e.manejar(KeyCode::Enter, &p);
         let ficha = e.ficha.as_ref().unwrap();
         assert!(matches!(ficha.elemento, ExtremoRelacion::Concepto(_)));
@@ -570,9 +1138,10 @@ mod pruebas {
     fn ficha_real_del_rey_navega_por_asesinato_y_hermandad_con_explicacion() {
         let (p, mut e, recursos) = escenario();
         let antes = p.mundo_visible();
-        e.entrada = e.ficha.as_ref().unwrap().entradas.iter().position(
+        let padre_rey = e.ficha.as_ref().unwrap().entradas.iter().position(
             |entrada| matches!(entrada, EntradaFicha::Relacion(r) if r.etiqueta == "Padre: Rey"),
-        );
+        ).unwrap();
+        e.enfocar_entrada(padre_rey);
         e.manejar(KeyCode::Enter, &p);
         assert_eq!(e.ficha.as_ref().unwrap().nombre, "Rey");
         assert!(e.detalle().contains("Fuera de la región"));
@@ -586,11 +1155,11 @@ mod pruebas {
                 |x| matches!(x,EntradaFicha::Relacion(r) if r.etiqueta.starts_with("Matado por:")),
             )
             .unwrap();
-        e.entrada = Some(asesino);
+        e.enfocar_entrada(asesino);
         e.manejar(KeyCode::Enter, &p);
         assert_eq!(e.ficha.as_ref().unwrap().nombre, "Hermano del rey");
         let parentesco=e.ficha.as_ref().unwrap().entradas.iter().position(|x|matches!(x,EntradaFicha::Relacion(r) if matches!(r.vinculo,desert_tiger_app::VinculoFicha::Hermandad{..}))).unwrap();
-        e.entrada = Some(parentesco);
+        e.enfocar_entrada(parentesco);
         assert!(
             e.detalle()
                 .contains("Progenitores en común: Abuelo paterno, Abuela paterna")
@@ -645,7 +1214,7 @@ mod pruebas {
         let antes = p.mundo_visible();
         assert_eq!(e.horizontal, e.vista.integrantes.len() - 1);
         assert_eq!(e.ficha.as_ref().unwrap().nombre, "Príncipe Perdido");
-        assert_eq!(e.entrada, Some(0));
+        assert_eq!(e.fila, Some(0));
         e.manejar(KeyCode::Right, &p);
         assert!(e.saliendo());
         e.manejar(KeyCode::Right, &p);
@@ -653,14 +1222,11 @@ mod pruebas {
         for _ in 0..200 {
             e.manejar(KeyCode::Down, &p);
         }
-        assert_eq!(
-            e.entrada,
-            Some(e.ficha.as_ref().unwrap().entradas.len() - 1)
-        );
+        assert_eq!(e.fila, Some(e.filas().len() - 1));
         for _ in 0..200 {
             e.manejar(KeyCode::Up, &p);
         }
-        assert_eq!(e.entrada, Some(0));
+        assert_eq!(e.fila, Some(0));
         // Lugar con Conoce entrante del cazador, un Actor externo sin retrato.
         assert!(e.abrir(
             ExtremoRelacion::Lugar(IdLugar::desde_posicion(2).unwrap()),
@@ -678,25 +1244,25 @@ mod pruebas {
                     |x| matches!(x,EntradaFicha::Relacion(r) if r.referencia.elemento == cazador),
                 )
                 .unwrap();
-            e.entrada = Some(indice);
+            e.enfocar_entrada(indice);
             e.manejar(KeyCode::Enter, &p);
             assert_eq!(e.ficha.as_ref().unwrap().elemento, cazador);
             let indice = e.ficha.as_ref().unwrap().entradas.iter().position(|x| matches!(x,EntradaFicha::Relacion(r) if r.referencia.elemento == ExtremoRelacion::Lugar(IdLugar::desde_posicion(2).unwrap()))).unwrap();
-            e.entrada = Some(indice);
+            e.enfocar_entrada(indice);
             e.manejar(KeyCode::Enter, &p);
         }
         e.manejar(KeyCode::Right, &p);
         assert_eq!(e.horizontal, 1);
         assert_eq!(e.ficha.as_ref().unwrap().nombre, "Sirviente");
         let ficha = e.ficha.clone();
-        let indice = e.entrada;
+        let indice = e.fila;
         let horizontal = e.horizontal;
         assert!(!e.abrir(
             ExtremoRelacion::Actor(IdActor::desde_posicion(999).unwrap()),
             &p
         ));
         assert_eq!(e.ficha, ficha);
-        assert_eq!(e.entrada, indice);
+        assert_eq!(e.fila, indice);
         assert_eq!(e.horizontal, horizontal);
         e.manejar(KeyCode::Esc, &p);
         assert!(matches!(
@@ -722,7 +1288,7 @@ mod pruebas {
                 descripcion: Some("Una explicación".into()),
             })
             .collect();
-        e.entrada = Some(99);
+        e.enfocar_entrada(99);
         let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
         terminal
             .draw(|f| {
@@ -794,8 +1360,191 @@ mod pruebas {
                 )
             })
             .unwrap();
-        assert_eq!(e.entrada, Some(99));
+        assert_eq!(e.entrada_enfocada(), Some(99));
         assert!(e.pagina.get() < e.paginas().len());
+    }
+
+    fn estado_sintetico(entradas: Vec<EntradaFicha>) -> EstadoCampamento {
+        use desert_tiger_app::{IdActor, IdCampamento, IdLugar};
+        EstadoCampamento {
+            vista: VistaCampamento {
+                descanso_cubierto: false,
+                colectivo: None,
+                puede_esperar_ordenes: false,
+                id: IdCampamento::desde_ordinal(0),
+                lugar: IdLugar::desde_posicion(0).unwrap(),
+                integrantes: vec![],
+            },
+            horizontal: 0,
+            accion: 0,
+            fila: Some(0),
+            pliegues: BTreeMap::new(),
+            ficha: Some(VistaFicha {
+                elemento: ExtremoRelacion::Actor(IdActor::desde_posicion(0).unwrap()),
+                nombre: "Prueba".into(),
+                biografia: None,
+                ubicacion: None,
+                entradas,
+            }),
+            pagina: Cell::new(0),
+            dimensiones_detalle: Cell::new((53, 6)),
+            error: None,
+            estado_musica: String::new(),
+            modo_musica: Default::default(),
+            musica: None,
+        }
+    }
+
+    fn car(clave: &str) -> EntradaFicha {
+        EntradaFicha::Caracteristica {
+            clave: clave.into(),
+            nombre: clave.into(),
+            descripcion: None,
+        }
+    }
+
+    fn rel(tipo: TipoRelacion, destino: ExtremoRelacion, etiqueta: &str) -> EntradaFicha {
+        use desert_tiger_app::{IdRelacion, ResumenElemento, SentidoRelacionFicha};
+        EntradaFicha::Relacion(VistaRelacionFicha {
+            vinculo: VinculoFicha::Registrado {
+                id: IdRelacion::desde_posicion(0).unwrap(),
+                tipo,
+                sentido: SentidoRelacionFicha::Saliente,
+            },
+            etiqueta: etiqueta.into(),
+            referencia: ResumenElemento {
+                elemento: destino,
+                nombre: etiqueta.into(),
+                texto: String::new(),
+            },
+            explicacion: None,
+        })
+    }
+
+    #[test]
+    fn las_categorias_asignan_cada_cosa_a_su_lugar() {
+        use desert_tiger_app::{IdActor, IdLugar, IdObjeto};
+        assert_eq!(ruta_caracteristica("herido"), vec![Grupo::Salud]);
+        assert_eq!(
+            ruta_caracteristica("fuerte"),
+            vec![Grupo::Capacidades, Grupo::Cuerpo]
+        );
+        assert_eq!(ruta_caracteristica("inventada"), vec![Grupo::Otras]);
+        assert_eq!(
+            ruta_relacion(&match rel(
+                TipoRelacion::Padre,
+                ExtremoRelacion::Actor(IdActor::desde_posicion(1).unwrap()),
+                "Padre: X",
+            ) {
+                EntradaFicha::Relacion(r) => r,
+                _ => unreachable!(),
+            }),
+            vec![Grupo::Familia]
+        );
+        assert_eq!(
+            ruta_relacion(&match rel(
+                TipoRelacion::Conoce,
+                ExtremoRelacion::Lugar(IdLugar::desde_posicion(1).unwrap()),
+                "Conoce X",
+            ) {
+                EntradaFicha::Relacion(r) => r,
+                _ => unreachable!(),
+            }),
+            vec![Grupo::LugaresConocidos]
+        );
+        assert_eq!(
+            ruta_relacion(&match rel(
+                TipoRelacion::Desea,
+                ExtremoRelacion::Objeto(IdObjeto::desde_posicion(1).unwrap()),
+                "Desea: X",
+            ) {
+                EntradaFicha::Relacion(r) => r,
+                _ => unreachable!(),
+            }),
+            vec![Grupo::Deseos, Grupo::DeseosObjetos]
+        );
+        assert_eq!(
+            ruta_relacion(&match rel(
+                TipoRelacion::GuardadoEn,
+                ExtremoRelacion::Lugar(IdLugar::desde_posicion(1).unwrap()),
+                "Se encuentra en: X",
+            ) {
+                EntradaFicha::Relacion(r) => r,
+                _ => unreachable!(),
+            }),
+            vec![Grupo::Ubicacion]
+        );
+    }
+
+    #[test]
+    fn retroceso_colapsa_la_categoria_del_item_y_sube_al_padre() {
+        let mut e = estado_sintetico(vec![
+            car("guerrero"),
+            car("guerrero"),
+            car("guerrero"),
+            car("guerrero"),
+            car("guerrero"),
+            car("fuerte"),
+        ]);
+        // Saberes tiene 5: colapsada por defecto; enfocar una entrada la despliega.
+        let saberes = vec![Grupo::Capacidades, Grupo::Saberes];
+        e.enfocar_entrada(0);
+        e.retroceder();
+        assert_eq!(e.pliegues.get(&saberes), Some(&true));
+        assert_eq!(
+            e.fila_enfocada(),
+            Some(Fila::Encabezado(saberes.clone()))
+        );
+        // Segundo retroceso desde el encabezado plegado: colapsa el padre.
+        e.retroceder();
+        assert_eq!(e.pliegues.get(&vec![Grupo::Capacidades]), Some(&true));
+        assert_eq!(
+            e.fila_enfocada(),
+            Some(Fila::Encabezado(vec![Grupo::Capacidades]))
+        );
+        assert!(
+            !e.filas()
+                .iter()
+                .any(|f| matches!(f, Fila::Encabezado(r) if *r == saberes)),
+            "la subcategoría queda oculta bajo el padre plegado"
+        );
+    }
+
+    #[test]
+    fn las_categorias_vacias_no_aparecen_y_la_grande_arranca_plegada() {
+        use desert_tiger_app::IdLugar;
+        let mut entradas: Vec<EntradaFicha> = (0..5)
+            .map(|i| {
+                rel(
+                    TipoRelacion::Conoce,
+                    ExtremoRelacion::Lugar(IdLugar::desde_posicion(i).unwrap()),
+                    &format!("Conoce L{i}"),
+                )
+            })
+            .collect();
+        entradas.push(car("inventada"));
+        let e = estado_sintetico(entradas);
+        let filas = e.filas();
+        // Solo dos encabezados: Lugares conocidos (plegado: 5 > 4) y Otras.
+        let encabezados: Vec<&Ruta> = filas
+            .iter()
+            .filter_map(|f| match f {
+                Fila::Encabezado(r) => Some(r),
+                Fila::Entrada(_) => None,
+            })
+            .collect();
+        assert_eq!(encabezados.len(), 2, "{filas:?}");
+        assert_eq!(
+            filas
+                .iter()
+                .filter_map(|f| match f {
+                    Fila::Entrada(i) => Some(*i),
+                    Fila::Encabezado(_) => None,
+                })
+                .collect::<Vec<_>>(),
+            vec![5],
+            "Lugares conocidos arranca plegado; Otras (1) no"
+        );
     }
 
     #[test]
