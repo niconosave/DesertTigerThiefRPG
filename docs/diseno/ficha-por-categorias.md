@@ -245,8 +245,8 @@ relaciones enfocado, la etiqueta pasa a fondo blanco con letras negras y su
 flecha final queda blanca sobre el fondo por defecto (`Reset`); las flechas
 de la cadena del principio pasan a negras sobre fondo blanco, como el resto
 de la línea; en una relación enfocada, el bloque de tabulación pasa al fondo
-por defecto (`Reset`) con el selector en el color de foco y su flecha negra
-sobre el fondo de foco,
+por defecto (`Reset`) con el selector en el color de foco y su flecha en
+`Reset` sobre el fondo de foco,
 continua con el texto invertido; en una característica enfocada, su primera
 letra se invierte a chip negro sobre el color de la categoría. Cuando el
 diseño dice «negro» en este párrafo es `Color::Reset`, el fondo por defecto
