@@ -59,7 +59,8 @@ recinto, las calles principales y los caminos que conoce, para ojos de
 aventurero o de ladrón. Su diseño es el de
 [caminos de infiltración](../../diseno/caminos-de-infiltracion.md) y su diseño
 técnico, el [contrato 20](../../tecnica/acciones/20-caminos-de-infiltracion.md).
-Espera el visto bueno del usuario a los cambios de la última versión.
+~~Espera el visto bueno del usuario a los cambios de la última versión.~~ Primera entrega en código (2026-12-27): etapas 0 a 6;
+falta la prueba jugable del usuario (paso 24).
 
 ## Rescatar personas
 

@@ -122,7 +122,9 @@ sube un nivel y deja a la ficha pegada a la pared en ese nivel intermedio; no
 hace falta que exista una casilla de piso normal en cada nivel intermedio.
 
 El destino final de una trepa completa es la parte superior de la pared o una
-casilla inmediatamente posterior donde la ficha pueda terminar de pie. Debe
+casilla inmediatamente posterior donde la ficha pueda terminar de pie. Ahora
+también vale trepar hasta arriba de un piso: el borde de un piso sobre un muro
+o sobre la tierra se agarra, y se termina de pie encima (PLAN-2026-102, 2026-12-27), [contrato 20](../tecnica/acciones/20-caminos-de-infiltracion.md), §11.8. Debe
 existir en cada paso:
 
 - continuidad de la pared entre el nivel actual y el siguiente;
@@ -526,10 +528,14 @@ Deliberadamente quedan fuera de esta extensión:
 - **La carga en carrera no gana acrobacias por accidente.** Sus caminos se
   congelan al lanzarse; permitir una trepada o un salto dentro de ese camino
   exige decidir cómo se simula el riesgo de fallo antes del choque.
-- **La postura de formación y el sigilo quedan caminables en esta entrega.**
+- ~~**La postura de formación y el sigilo quedan caminables en esta entrega.**
   Trepar lo usan las rutas de decisión y el peligro; la formación táctica y
   las rutas sigilosas no trepan hasta resolver la visibilidad de quien está
-  en la pared, para no volver invisible al trepador ni cambiar los puestos.
+  en la pared, para no volver invisible al trepador ni cambiar los puestos.~~
+  **La formación queda caminable; el sigilo trepa, salta, nada y pasa por
+  ventanas solo por el camino de infiltración que eligió su plan** (PLAN-2026-102, 2026-12-27). Quien
+  está colgado de una pared se ve desde otro nivel y da la alarma, así el
+  trepador no es invisible ([contrato 20](../tecnica/acciones/20-caminos-de-infiltracion.md), §5.1).
 - **Las rutinas de guardia siguen caminando.** Un guardia en puesto no
   abandona su ronda trepando o nadando por iniciativa propia.
 - **La generación sigue colocando fichas solo en suelo firme.** Que una

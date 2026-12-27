@@ -603,8 +603,10 @@ tratar al trepador como si ya estuviera en el piso superior.
 
 ### 6.4. Todavía abiertas
 
-- Visibilidad de quien está en la pared o en la superficie del agua: se mira
-  probando, con el combate de prueba de la pared.
+- ~~Visibilidad de quien está en la pared o en la superficie del agua: se mira
+  probando, con el combate de prueba de la pared.~~ Resuelta (PLAN-2026-102, 2026-12-27): se ve en
+  varios niveles, y verlo colgado de una pared da la alarma
+  ([contrato 20](./20-caminos-de-infiltracion.md), §5.1 y §11.8).
 - Nado: las profundidades quedaron resueltas por el PLAN-2026-098 (la 1 se
   vadea; la 2 o más se nada en superficie, sin chequeo, sin pausa ni pisadas
   al presentarlo). Corriente y pelea en el agua quedan para un plan propio.

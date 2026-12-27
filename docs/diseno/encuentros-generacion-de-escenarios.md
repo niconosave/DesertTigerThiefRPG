@@ -1056,9 +1056,13 @@ ocupa el lado opuesto. Revisado por el usuario el 2026-12-09.
 - La semilla varía de qué lado quedan el servicio y la alcantarilla, cuántas
   salas tiene cada ala, el tamaño del patio, qué ala tiene el primer piso y
   dónde está la cámara del tesoro.
-- **Preparado para más adelante**: el muro exterior y las fachadas del
+- ~~**Preparado para más adelante**: el muro exterior y las fachadas del
   primer piso son donde se va a poder **escalar** y **entrar por ventanas**
-  cuando existan esas reglas. Hasta entonces no hay ventanas ni se trepa.
+  cuando existan esas reglas. Hasta entonces no hay ventanas ni se trepa.~~
+- **Caminos de infiltración** (PLAN-2026-102, 2026-12-27): de una a tres ventanas en la fachada del
+  primer piso, a las que se llega trepando desde la calle; y la alcantarilla,
+  de ladrón, con una reja con llave que se fuerza o se derriba
+  ([contrato 20](../tecnica/acciones/20-caminos-de-infiltracion.md), §11.12).
 
 Un palacio **no es un pasillo**: las salas no van en fila de la entrada al
 fondo, y cada entrada abre caminos distintos hasta la sala de honor.
@@ -1131,7 +1135,9 @@ contra el agua. Revisado por el usuario el 2026-12-13.
     pasa por debajo del muro y de un depósito y sube al malecón.
   El muro va de borde a borde: no hay forma de rodearlo por la orilla
   (revisado por el usuario el 2026-12-13). Más adelante, nadar podrá ser
-  otra entrada.
+  otra entrada. Caminos de infiltración (PLAN-2026-102, 2026-12-27): la alcantarilla, de ladrón, con
+  una reja con llave al pie de la escalera del malecón; y dos tramos del muro
+  para trepar, uno al depósito y otro a la terraza ([contrato 20](../tecnica/acciones/20-caminos-de-infiltracion.md), §11.12).
 - **La aduana**, pegada al portón: oficinas, un archivo, una
   cámara para lo decomisado y un calabozo para quien no paga o contrabandea.
   Tiene un primer piso con una terraza que mira al malecón y el **despacho
@@ -1234,7 +1240,9 @@ Revisado por el usuario el 2026-12-13.
        cisterna** de la planta baja y a una **poterna trasera**, frente a
        la poterna de la muralla. No se los puede encerrar arriba para que
        se mueran de hambre ni ahogarlos con humo, porque pueden irse. Como
-       toda poterna, es un punto débil: chica, escondida y cerrada.
+       toda poterna, es un punto débil: chica, escondida y cerrada. Caminos de
+  infiltración (PLAN-2026-102, 2026-12-27): la poterna, de ladrón, y un tramo de muralla para
+  trepar, lejos de las torres ([contrato 20](../tecnica/acciones/20-caminos-de-infiltracion.md), §11.12).
     5. **Nada valioso al alcance de la entrada.** Desde el zaguán y la sala
        de armas no se baja a ningún lado: las provisiones, el agua y el
        tesoro quedan detrás de la última línea. Ningún cuarto al que solo
@@ -1273,6 +1281,10 @@ usuario el 2026-12-09.
     loma un nivel más alta que el terreno de alrededor, y se sube por
     barrancas. No hay cerco: cuando haya plantas, la loma tendrá matorrales
     alrededor, como una muralla baja.
+  - Caminos de infiltración (PLAN-2026-102, 2026-12-27): con foso, nadarlo; con loma, trepar la
+    barranca, los dos lejos de los pasos; y, si ningún paso lo ve, por detrás
+    del corral, de ladrón. Con barranco, ninguno: quien cae al fondo queda
+    atrapado ([contrato 20](../tecnica/acciones/20-caminos-de-infiltracion.md), §8, punto 4, y §11.12).
   - Más adelante, trepar, saltar o nadar podrían abrir otros caminos.
 - Adentro, **tiendas** y una **fogata**, que es el lugar de honor.
 - Un **corral** apartado de la fogata, donde se tiene a los prisioneros.
@@ -1312,8 +1324,9 @@ dibujo; lo que cambian en el juego depende de su porte.
     ropa tendida, la vela recogida, los toldos o los carteles colgados. Una
     ficha que pasa debajo se dibuja encima.
 - **Ventana:** un hueco en la pared a la altura de la cabeza. Deja ver y
-  tirar de un lado al otro, pero no pasar, como las aspilleras. Pasar
-  trepando queda para cuando exista escalar. Hay ventanas en las casas que
+  tirar de un lado al otro, ~~pero no pasar, como las aspilleras. Pasar
+  trepando queda para cuando exista escalar.~~ y se pasa por ella (PLAN-2026-102, 2026-12-27); la
+  aspillera es un adorno aparte que no deja pasar. Hay ventanas en las casas que
   dan a la calle, en el palacio y en la aduana.
 - **Puerta:** se dibuja según su forma y su material:
   - cerrada, una tabla del color de la madera, horizontal o vertical según
@@ -1419,8 +1432,10 @@ Quedan previstos, pero no se hacen ahora:
 - **Eventos narrativos que piden elementos del escenario.** Se sumarían como
   requisitos antes de la receta, expresados como papeles («un acceso
   alternativo al espacio del blanco»), nunca como coordenadas.
-- Pisos y techos en las casas de las calles, saltos, escalada y ventanas. El
-  palacio tiene pisos, pero se entra solo por sus puertas y su alcantarilla.
+- Pisos y techos en las casas de las calles~~, saltos, escalada y ventanas.
+  El palacio tiene pisos, pero se entra solo por sus puertas y su
+  alcantarilla~~. Saltos, escalada y ventanas ya existen; el palacio se
+  entra también por sus ventanas (PLAN-2026-102, 2026-12-27).
 
 ## 7. Decisiones a revisar
 

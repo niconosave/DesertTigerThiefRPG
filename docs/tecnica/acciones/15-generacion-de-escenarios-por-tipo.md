@@ -1875,7 +1875,10 @@ pub(crate) enum Uso { Casa, Calle, Plaza, Muelle, Malecon, Astillero, Salon, Ofi
   - Los adornos de arriba van dos casillas sobre el pie, en el aire.
 - **Ventana:** `ventana(posicion)` deja en la pared la casilla de la cabeza
   en aire, con muro al pie y encima, como el antepecho de la galería de
-  tiro. Se anota en `ventanas` para el dibujo.
+  tiro. Se anota en `ventanas` para el dibujo. ~~Deja ver y tirar, no
+  pasar.~~ Desde (PLAN-2026-102, 2026-12-27) se pasa por ella sin tirada, y amueblar deja libres las
+  casillas de los dos lados. La aspillera es un adorno propio, `aspillera`,
+  que no deja pasar ([contrato 20](./20-caminos-de-infiltracion.md), §11).
 - **Amueblar:** después de la receta (ya orientada), un paso común recorre
   los usos y reparte los adornos de cada uno.
   - Tablas por uso: qué adornos van, cuántos según el tamaño del espacio,

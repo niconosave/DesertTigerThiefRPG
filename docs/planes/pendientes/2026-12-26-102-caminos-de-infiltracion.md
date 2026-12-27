@@ -216,9 +216,13 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
 
 **Etapa 6. El cierre**
 
-22. [ ] `medicion_pulsos` en los 33 escenarios y el banco de combate, con
+22. [x] `medicion_pulsos` en los 33 escenarios y el banco de combate, con
     `env -u GRABAR`.
-23. [ ] Los documentos, con tachado: el diseño de acrobacias (§4.2 y §8), el
+    *Hecho:* media 228 ms contra 248 del paso 14, sin empeorar. El banco
+    difiere desde el pulso 0 en el primer escenario, como se esperaba (los
+    mapas cambian, ver los riesgos); no se volvió a grabar sin el visto bueno
+    del usuario.
+23. [x] Los documentos, con tachado: el diseño de acrobacias (§4.2 y §8), el
     contrato 17 (§6.4), el contrato 15 (§4.15), el diseño de escenarios
     (§4.2, §4.4 y §6) y el README de pendientes.
 24. [ ] Prueba jugable del usuario: el palacio, el gran puerto, la Fortaleza y
