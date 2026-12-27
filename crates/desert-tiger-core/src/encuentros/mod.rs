@@ -3609,6 +3609,29 @@ mod pruebas {
     }
 
     #[test]
+    fn verlo_colgado_de_una_pared_da_la_alarma_tambien_en_la_calle() {
+        let mut e = Encuentro::fijo_matar(
+            &mundo(2, 1),
+            &[actor(0)],
+            actor(1),
+            &[],
+            &mut Dado(0),
+            RecetaDePrueba::Prueba(MapaPrueba::DosAlturas),
+        )
+        .unwrap();
+        let en = |x, y, z| Posicion { x, y, z };
+        let calle = e.espacio_en(en(3, 5, 1)).unwrap();
+        e.publicos.insert(calle);
+        let guardia = e.fichas[1].clone();
+        // Colgado del muro del borde, sobre la calle.
+        let colgado = en(1, 5, 2);
+        assert!(!e.suelo(colgado) && mundo::terreno::en_pared(&e, colgado));
+        assert!(!e.alarma_en(&guardia, en(3, 5, 1)));
+        assert!(!e.privada(colgado), "la pared da a la calle");
+        assert!(e.alarma_en(&guardia, colgado));
+    }
+
+    #[test]
     fn puerta_con_llave_se_fuerza_o_se_derriba_y_el_golpe_se_oye_lejos() {
         let armar = || {
             let mut e = Encuentro::fijo_matar(

@@ -145,7 +145,7 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
     Si el pulso medio sube menos de un 15 % en el palacio, el fuerte y el gran
     puerto, commit. Si no, se revierte, se hace la forma B (`ve_ficha` y las
     columnas vigiladas, con su prueba) y se le llevan los números al usuario.
-12. [ ] La alarma: verlo colgado de una pared da la alarma (`alarma_en`).
+12. [x] La alarma: verlo colgado de una pared da la alarma (`alarma_en`).
     Commit.
 
 **Etapa 3. El palacio** (§11.12)

@@ -1336,7 +1336,11 @@ impl Encuentro {
     /// quién es el grupo, en cualquier casilla; si no, solo en lo privado
     /// (contrato 15, 4.16.2).
     pub(super) fn alarma_en(&self, f: &Ficha, p: Posicion) -> bool {
-        self.desconfian.contains(&f.id) || self.privada(p)
+        // Colgado de una pared da la alarma en cualquier lado: nadie trepa
+        // un muro de la ciudad sin motivo (contrato 20, §11.5).
+        self.desconfian.contains(&f.id)
+            || self.privada(p)
+            || (!self.suelo(p) && mundo::terreno::en_pared(self, p))
     }
 
     /// Lo que hace un guardia mientras no sabe del grupo: seguir su rutina
