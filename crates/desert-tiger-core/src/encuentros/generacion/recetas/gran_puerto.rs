@@ -179,10 +179,18 @@ pub(crate) fn construir(
     let todo = ALTURA - 1;
     let calles = p.espacio_entre("calles", Zona::nueva(0, 0, xm, alto - 1), NIVEL, todo);
     // La alcantarilla corre bajo el depósito sur, del callejón al malecón.
+    // Termina en una reja; del otro lado, el pie de la escalera que sube al
+    // malecón ya es del puerto (contrato 20, §11.12).
     let rt = ya1 + 3;
     let alcantarilla = p.espacio_entre(
         "alcantarilla",
-        Zona::nueva(xm - 1, ya1, xq + 1, rt + 3),
+        Zona::nueva(xm - 1, ya1, xq - 1, rt + 3),
+        0,
+        NIVEL - 1,
+    );
+    let pie = p.espacio_entre(
+        "pie de la escalera del malecón",
+        Zona::nueva(xq, rt, xq + 1, rt + 3),
         0,
         NIVEL - 1,
     );
@@ -376,10 +384,83 @@ pub(crate) fn construir(
         (0..4).map(|k| en(xm - 1, ya1 + k, BAJA - k)).collect(),
         (calles, alcantarilla),
     );
+    let reja = p.conexion(alcantarilla, pie, vec![en(xq, rt, 1)]);
+    let reja = p.puerta(reja)?;
+    p.cerradura(reja, TipoCerradura::DeGuardas)?;
     p.escalera(
         (0..4).map(|k| en(xq + 1, rt + k, 1 + k)).collect(),
-        (alcantarilla, malecon),
+        (pie, malecon),
     );
+
+    // Caminos de infiltración (contrato 20, §11.12). La alcantarilla, de
+    // ladrón: del callejón, por el canal y la reja, al malecón.
+    let mut cadena: Vec<Posicion> = (0..4).map(|k| en(xm - 1, ya1 + k, BAJA - k)).collect();
+    cadena.extend((xm..=xq + 1).map(|x| en(x, rt, 1)));
+    cadena.extend((1..4).map(|k| en(xq + 1, rt + k, 1 + k)));
+    p.contexto.caminos.push(CaminoDeInfiltracion {
+        id: IdCamino(0),
+        nombre: "alcantarilla".into(),
+        casillas: cadena,
+        desde: calles,
+        hacia: malecon,
+        para: ParaQue::Entrar,
+        ojos: Ojos::Ladron,
+        vigilancia: Vigilancia::CasiNunca,
+    });
+    // Los dos muros, de aventurero: desde el callejón se trepa el muro del
+    // recinto hasta arriba y se baja del otro lado, a un depósito o a la
+    // terraza de la aduana.
+    let muro = |p: &mut Plano, nombre: &str, y: u16, abajo: u16, hacia, vigilancia| {
+        let mut cadena: Vec<Posicion> = (BAJA..=TECHO).map(|z| en(xm - 1, y, z)).collect();
+        cadena.push(en(xm, y, TECHO + 1));
+        cadena.extend((abajo..=TECHO).rev().map(|z| en(xm + 1, y, z)));
+        let id = IdCamino(p.contexto.caminos.len() as u16);
+        p.contexto.caminos.push(CaminoDeInfiltracion {
+            id,
+            nombre: nombre.into(),
+            casillas: cadena,
+            desde: calles,
+            hacia,
+            para: ParaQue::Entrar,
+            ojos: Ojos::Aventurero,
+            vigilancia,
+        });
+    };
+    // El depósito: lejos de su puerta de atrás, de las escaleras del
+    // entrepiso, si tiene, y de la boca de la alcantarilla en el callejón.
+    let (d, abajo, arriba) = depositos[usize::from(sortear(azar, 2)? == 0)];
+    let m = (d.y0 + d.y1) / 2;
+    let filas: Vec<u16> = (d.y0 + 3..=d.y1 - 3)
+        .filter(|y| y.abs_diff(m) > 2 && !(ya1..=rt + 1).contains(y))
+        .collect();
+    if !filas.is_empty() {
+        let y = filas[sortear(azar, filas.len())?];
+        let (hasta, piso) = match arriba {
+            Some(a) => (a, ALTO + 1),
+            None => (abajo, BAJA),
+        };
+        muro(
+            &mut p,
+            "muro del depósito",
+            y,
+            piso,
+            hasta,
+            Vigilancia::Poco,
+        );
+    }
+    // La terraza, junto al portón: lejos de la escalera de las oficinas.
+    let filas: Vec<u16> = (ya0 + 2..=medio - 3).collect();
+    if !filas.is_empty() {
+        let y = filas[sortear(azar, filas.len())?];
+        muro(
+            &mut p,
+            "muro de la terraza",
+            y,
+            ALTO + 1,
+            terraza,
+            Vigilancia::AVeces,
+        );
+    }
 
     // El astillero: un galpón grande con un portón al malecón, un barco
     // sobre calzas y, del lado del agua, la rampa del varadero, que baja por
@@ -453,13 +534,15 @@ pub(crate) fn construir(
     p.referencias = vec![("entrada".into(), entrada), ("objetivo".into(), honor)];
     p.espacio_entrada = calles;
     p.espacio_blanco = blanco;
-    // El puerto es todo lo que no es calle ni casa del barrio.
+    // El puerto es todo lo que no es calle, alcantarilla ni casa del barrio.
     p.asentamiento = (0..p.contexto.espacios.len() as u16)
         .map(IdEspacio)
-        .filter(|e| *e != calles)
+        .filter(|e| ![calles, alcantarilla].contains(e))
         .filter(|e| !del_barrio.contains(&usize::from(e.0)))
         .collect();
     p.uso(calles, Uso::Calle);
+    // La calle de los carros llega al portón.
+    p.contexto.calles_principales.insert(calles);
     p.uso(oficinas, Uso::Oficina);
     p.uso(despacho, Uso::Oficina);
     p.uso(archivo, Uso::Archivo);

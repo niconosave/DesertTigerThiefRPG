@@ -1902,6 +1902,63 @@ fn por_la_alcantarilla_se_fuerza_o_se_derriba_la_reja() {
     }
 }
 
+/// Los caminos de infiltración del puerto, el fuerte y el campamento
+/// (contrato 20, §11.12): se generan válidos y aparecen los de cada receta;
+/// con el barranco, el campamento no tiene ninguno.
+#[test]
+fn las_demas_recetas_tienen_sus_caminos() {
+    use super::recetas::gran_puerto::Puesto;
+    let fluvial = BTreeSet::from([Ambiente::Fluvial]);
+    let nada = BTreeSet::new();
+    let casos: [(recetas::Receta, &BTreeSet<Ambiente>, &[&str]); 5] = [
+        (
+            recetas::Receta::GranPuerto(Puesto::Aduana),
+            &nada,
+            &["alcantarilla", "muro del depósito", "muro de la terraza"],
+        ),
+        (
+            recetas::Receta::Fuerte(Terreno::Descampado),
+            &nada,
+            &["poterna", "tramo de muralla"],
+        ),
+        (
+            recetas::Receta::Campamento(Terreno::Ribera, Defensa::Cavada),
+            &fluvial,
+            &["foso", "por detrás del corral"],
+        ),
+        (
+            recetas::Receta::Campamento(Terreno::Descampado, Defensa::Elevada),
+            &nada,
+            &["loma", "por detrás del corral"],
+        ),
+        (
+            recetas::Receta::Campamento(Terreno::Descampado, Defensa::Cavada),
+            &nada,
+            &[],
+        ),
+    ];
+    for (receta, ambiente, esperados) in casos {
+        let mut vistos: BTreeMap<String, u32> = BTreeMap::new();
+        for s in 0..16u64 {
+            let p = receta
+                .construir(ambiente, &mut Lcg(s))
+                .unwrap_or_else(|e| panic!("{receta:?} {s}: {e:?}"));
+            for c in &p.contexto.caminos {
+                *vistos.entry(c.nombre.clone()).or_default() += 1;
+            }
+            let e = Encuentro::desde_plano_de_prueba(p);
+            assert_eq!(e.validar_geometria(), Ok(()), "{receta:?} {s}");
+        }
+        println!("{receta:?}: {vistos:?}");
+        let nombres: BTreeSet<&str> = vistos.keys().map(String::as_str).collect();
+        assert_eq!(
+            nombres,
+            esperados.iter().copied().collect(),
+            "{receta:?}: {vistos:?}"
+        );
+    }
+}
+
 /// Cómo terminan los ataques al palacio nuevo, por misión y respuesta, y por
 /// dónde pasó el grupo.
 #[test]
@@ -2580,4 +2637,39 @@ fn de_noche_el_sirviente_duerme_no_ve_y_lo_despierta_un_grito() {
     e.enterados.insert(despierto);
     e.vigilar(&mut Fija(0)).unwrap();
     assert!(!e.ficha(s.id).unwrap().dormido && e.enterado(s.id));
+}
+
+/// Qué pasa al caer al barranco del campamento (contrato 20, §8, punto 4):
+/// cuenta las columnas sin piso y los pasos desde el fondo. Comprobado el
+/// 2026-12-27: no hay piso en ninguna y desde el fondo no sale ningún paso.
+/// Exploratoria: correr con `--ignored` cuando se arregle el barranco.
+#[test]
+#[ignore]
+fn caer_al_barranco_del_campamento() {
+    use mundo::terreno;
+    let p = recetas::Receta::Campamento(Terreno::Descampado, Defensa::Cavada)
+        .construir(&BTreeSet::new(), &mut Lcg(3))
+        .unwrap();
+    let mut sin_piso = 0;
+    let mut ejemplo = None;
+    for x in 0..p.ancho {
+        for y in 0..p.alto {
+            let q = Posicion { x, y, z: 0 };
+            if matches!(p.celda(q), Some(super::super::Celda::Aire)) {
+                let parado = (0..p.altura).any(|z| terreno::suelo(&p, Posicion { z, ..q }));
+                if !parado {
+                    sin_piso += 1;
+                    ejemplo.get_or_insert(q);
+                }
+            }
+        }
+    }
+    println!("columnas sin piso: {sin_piso}, ejemplo {ejemplo:?}");
+    if let Some(q) = ejemplo {
+        let pasos = terreno::pasos(&p, q);
+        println!(
+            "pasos desde el fondo: {:?}",
+            pasos.iter().collect::<Vec<_>>()
+        );
+    }
 }

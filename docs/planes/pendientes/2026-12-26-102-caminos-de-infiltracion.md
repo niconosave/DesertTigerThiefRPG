@@ -201,12 +201,18 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
 
 **Etapa 5. Las demás recetas** (§11.12)
 
-19. [ ] El gran puerto: la alcantarilla, fuera del recinto y de ladrón, con su
+19. [x] El gran puerto: la alcantarilla, fuera del recinto y de ladrón, con su
     reja con llave, y los dos muros. Commit.
-20. [ ] El fuerte: la poterna de ladrón y el tramo de muralla. Commit.
-21. [ ] El campamento: el foso, la loma y por detrás del corral. Una prueba
+20. [x] El fuerte: la poterna de ladrón y el tramo de muralla. Commit.
+21. [x] El campamento: el foso, la loma y por detrás del corral. Una prueba
     que muestre qué pasa al caer al barranco, y su resultado anotado en el
     contrato 20, §8. Commit.
+    *Hecho:* para armar las cadenas del campamento se usan las mismas reglas
+    de los pasos del combate, dentro de una sola fila o columna. Por detrás
+    del corral aparece en 9 de 16 semillas con foso y 5 de 16 con loma: en
+    las demás hay un paso que lo ve. Caer al barranco deja atrapado (§8,
+    punto 4), por eso ahí no hay caminos. En el puerto, la calle del malecón
+    cuenta como calle principal (agregado mío).
 
 **Etapa 6. El cierre**
 

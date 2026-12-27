@@ -838,9 +838,13 @@ adelante», y la reja con llave de la alcantarilla).
 4. **El barranco del campamento no tiene fondo.** La receta lo llena de aire
    hasta z 0 (`Casilla::Hueco`, `rellenar_sobre(.., 0)`). En z 0 no hay piso
    (`suelo_regla` pide `z > 0`) ni pared, así que quien cae ahí, por un salto
-   fallido, quedaría sin poder moverse. A verificar con una prueba. Si se
+   fallido, quedaría sin poder moverse. ~~A verificar con una prueba.~~ Si se
    confirma, el arreglo va a su documento antes de usar el barranco como
-   camino.
+   camino. **Confirmado (2026-12-27, prueba `caer_al_barranco_del_campamento`):**
+   en el campamento de la semilla 3, 152 columnas del barranco no tienen
+   ningún lugar donde pararse, y desde el fondo no sale ningún paso: quien cae
+   queda atrapado. Por eso el campamento con barranco no tiene caminos de
+   infiltración (§11.12); el arreglo queda pendiente con su documento.
 5. **Desde arriba no se ve lo de abajo.** `ve` pide la misma altura
    (`vigilancia.rs`, `q.z != desde.z`). Un centinela en el camino de ronda no
    ve a quien cruza el terreno despejado frente a la muralla, y en la loma

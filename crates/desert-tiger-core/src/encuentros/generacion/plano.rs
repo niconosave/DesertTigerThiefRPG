@@ -900,3 +900,86 @@ mod pruebas {
         );
     }
 }
+
+/// El plano visto con las reglas del terreno: así la receta arma un camino
+/// de infiltración con los mismos pasos que después valida el encuentro
+/// (contrato 20, §11.2). Lo que todavía no está, como los muebles, no
+/// cuenta: `amueblar` respeta las casillas de los caminos.
+impl mundo::terreno::Terreno for Plano {
+    fn dimensiones(&self) -> mundo::Dimensiones {
+        mundo::Dimensiones {
+            ancho: self.ancho,
+            alto: self.alto,
+            altura: self.altura,
+        }
+    }
+    fn celda(&self, p: Posicion) -> Option<Celda> {
+        Plano::celda(self, p)
+    }
+    fn obstaculo_en(&self, _p: Posicion) -> Option<IdElementoLocal> {
+        None
+    }
+    fn puerta_cerrada_en(&self, p: Posicion) -> Option<IdElementoLocal> {
+        self.elementos
+            .iter()
+            .find(|e| {
+                e.posicion == p
+                    && matches!(
+                        e.clase,
+                        ClaseElemento::PuertaManual {
+                            estado: EstadoPuerta::Cerrada,
+                            ..
+                        }
+                    )
+            })
+            .map(|e| e.id)
+    }
+    fn conexiones_en(&self, p: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)> {
+        self.contexto
+            .conexiones
+            .iter()
+            .filter_map(move |c| c.recorrido.iter().position(|q| *q == p).map(|k| (c, k)))
+    }
+    fn ventana_en(&self, p: Posicion) -> bool {
+        self.adornos
+            .iter()
+            .any(|(q, a)| *q == p && *a == Adorno::Ventana)
+    }
+}
+
+impl Plano {
+    /// El camino más corto, con los pasos de las reglas, de `desde` a una
+    /// casilla donde se puede estar parado que cumple `meta`, sin salir de
+    /// las casillas que cumplen `dentro`. Para las cadenas de los caminos de
+    /// infiltración que trepan o nadan.
+    pub(crate) fn cadena(
+        &self,
+        desde: Posicion,
+        meta: impl Fn(Posicion) -> bool,
+        dentro: impl Fn(Posicion) -> bool,
+    ) -> Option<Vec<Posicion>> {
+        use mundo::terreno;
+        if !terreno::suelo(self, desde) {
+            return None;
+        }
+        let mut previa: BTreeMap<Posicion, Option<Posicion>> = BTreeMap::from([(desde, None)]);
+        let mut cola = std::collections::VecDeque::from([desde]);
+        while let Some(a) = cola.pop_front() {
+            if a != desde && meta(a) && terreno::suelo(self, a) {
+                let mut camino = vec![a];
+                while let Some(Some(b)) = previa.get(camino.last()?) {
+                    camino.push(*b);
+                }
+                camino.reverse();
+                return Some(camino);
+            }
+            for (b, _) in terreno::pasos(self, a).iter() {
+                if dentro(*b) && !previa.contains_key(b) {
+                    previa.insert(*b, Some(a));
+                    cola.push_back(*b);
+                }
+            }
+        }
+        None
+    }
+}
