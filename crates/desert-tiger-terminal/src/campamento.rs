@@ -325,10 +325,20 @@ fn linea_encabezado(
         spans
     };
     if seleccionado {
-        // Foco en una categoría: toda la línea (hasta la flecha final) en
-        // blanco con letras negras, para que se lea el cursor de un vistazo.
-        for span in &mut spans {
-            span.style = span.style.fg(Color::Black).bg(Color::White);
+        if es_categoria_caracteristica(ruta[0]) {
+            // Categoría de características enfocada: toda la línea en blanco
+            // con letras negras.
+            for span in &mut spans {
+                span.style = span.style.fg(Color::Black).bg(Color::White);
+            }
+        } else {
+            // Categoría de relaciones enfocada: la cadena del principio
+            // conserva sus colores (su primera flecha sigue blanca sobre el
+            // fondo de la categoría); la etiqueta pasa a blanca con letras
+            // negras y la flecha final queda blanca sobre fondo transparente.
+            let n = spans.len();
+            spans[n - 2].style = spans[n - 2].style.fg(Color::Black).bg(Color::White);
+            spans[n - 1].style = Style::default().fg(Color::White).bg(Color::Reset);
         }
     }
     Line::from(spans)
@@ -374,32 +384,41 @@ fn linea_entrada(
         EntradaFicha::Relacion(_) => {
             // Un solo color de tabulación: el de la categoría, cerrado por la
             // flecha en ese color sobre el fondo común. Enfocado, el bloque
-            // lleva el estilo de foco del texto (negro sobre su fondo) y la
-            // flecha pasa a blanca sobre el fondo por defecto.
+            // pasa al fondo por defecto (`Reset`, el negro de Ratatui) con el
+            // selector en el color de foco, y la flecha queda de ese negro
+            // por defecto sobre el fondo de foco, continua con el texto.
             let fondo = grupo.color();
             let ancho = 2 * (ruta.len() + 1);
             let tab = if seleccionado { "> " } else { "  " }.to_string()
                 + &" ".repeat(ancho.saturating_sub(2));
-            let (estilo_tab, estilo_flecha) = if seleccionado {
-                (
-                    estilo_foco,
-                    Style::default().fg(Color::White),
-                )
+            if seleccionado {
+                let fondo_foco = estilo_foco.bg.unwrap_or(Color::Cyan);
+                Line::from(vec![
+                    Span::styled(
+                        tab,
+                        Style::default().fg(fondo_foco).bg(Color::Reset),
+                    ),
+                    Span::styled(
+                        if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
+                        Style::default().fg(Color::Reset).bg(fondo_foco),
+                    ),
+                    Span::styled(" ", base),
+                    Span::styled(nombre.to_owned(), base),
+                ])
             } else {
-                (
-                    Style::default().fg(grupo.contrario()).bg(fondo),
-                    Style::default().fg(fondo),
-                )
-            };
-            Line::from(vec![
-                Span::styled(tab, estilo_tab),
-                Span::styled(
-                    if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
-                    estilo_flecha,
-                ),
-                Span::styled(" ", base),
-                Span::styled(nombre.to_owned(), base),
-            ])
+                Line::from(vec![
+                    Span::styled(
+                        tab,
+                        Style::default().fg(grupo.contrario()).bg(fondo),
+                    ),
+                    Span::styled(
+                        if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
+                        Style::default().fg(fondo),
+                    ),
+                    Span::styled(" ", base),
+                    Span::styled(nombre.to_owned(), base),
+                ])
+            }
         }
     }
 }
@@ -1877,12 +1896,18 @@ mod pruebas {
     #[test]
     fn el_foco_se_lee_en_toda_la_linea() {
         let estilo = Style::default();
-        // Encabezado enfocado: blanco con letras negras hasta la flecha final.
+        // Encabezado de relaciones enfocado: la cadena del principio
+        // conserva sus colores (su primera flecha sigue blanca); la etiqueta
+        // pasa a blanca con letras negras y la flecha final queda blanca
+        // sobre el fondo por defecto (`Reset`).
         let linea = linea_encabezado(&[Grupo::Familia], 3, true, false, estilo);
-        assert!(linea
-            .spans
-            .iter()
-            .all(|s| s.style.bg == Some(Color::White) && s.style.fg == Some(Color::Black)));
+        assert_eq!(linea.spans[0].style.bg, Some(Color::White));
+        assert_eq!(linea.spans[1].style.fg, Some(Color::White));
+        assert_eq!(linea.spans[1].style.bg, Some(Grupo::Familia.color()));
+        assert_eq!(linea.spans[2].style.bg, Some(Color::White));
+        assert_eq!(linea.spans[2].style.fg, Some(Color::Black));
+        assert_eq!(linea.spans[3].style.fg, Some(Color::White));
+        assert_eq!(linea.spans[3].style.bg, Some(Color::Reset));
         // Relación enfocada: la tabulación se invierte con el texto.
         let relacion = rel(
             TipoRelacion::Conoce,
@@ -1897,15 +1922,16 @@ mod pruebas {
             estilo,
             estilo,
         );
-        // El tabulado lleva el estilo de foco del texto (negro sobre el
-        // mismo fondo enfocado que el texto) y la flecha queda
-        // blanca sobre el fondo por defecto.
+        // El tabulado va sobre el fondo por defecto (`Reset`, el negro de
+        // Ratatui) con el selector en el color de foco, y la flecha queda de
+        // ese negro por defecto sobre el fondo de foco, continua con el texto.
         assert_eq!(linea.spans.len(), 4);
         assert_eq!(linea.spans[0].content.as_ref(), ">   ");
-        assert_eq!(linea.spans[0].style, estilo);
+        assert_eq!(linea.spans[0].style.bg, Some(Color::Reset));
+        assert_eq!(linea.spans[0].style.fg, Some(Color::Cyan));
         assert_eq!(linea.spans[1].content.as_ref(), "\u{e0b0}");
-        assert_eq!(linea.spans[1].style.fg, Some(Color::White));
-        assert_eq!(linea.spans[1].style.bg, None);
+        assert_eq!(linea.spans[1].style.fg, Some(Color::Reset));
+        assert_eq!(linea.spans[1].style.bg, Some(Color::Cyan));
         assert_eq!(linea.spans[3].content.as_ref(), "Conoce Azul");
         // Característica enfocada: su primera letra se invierte a chip.
         let linea = linea_entrada(

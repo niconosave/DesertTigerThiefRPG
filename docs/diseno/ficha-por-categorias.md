@@ -233,12 +233,16 @@ encabezado.
 | Colectivos y mando | ☰ → en ASCII `M` | Cian |
 | Otras | · | Gris |
 
-El foco se lee en toda la línea, no solo en el texto: en un encabezado
-enfocado, todos los tramos hasta la flecha final pasan a fondo blanco con
-letras negras; en una relación enfocada, la tabulación en cadena se invierte
-(lo que era fondo pasa a color de letra y viceversa) acompañando al texto
-invertido del foco; en una característica enfocada, su primera letra se
-invierte a chip negro sobre el color de la categoría.
+El foco se lee en toda la línea, no solo en el texto: en un encabezado de
+relaciones enfocado, la etiqueta pasa a fondo blanco con letras negras y su
+flecha final queda blanca sobre el fondo por defecto (`Reset`), mientras la
+cadena del principio conserva sus colores; en una relación enfocada, el
+bloque de tabulación pasa al fondo por defecto (`Reset`) con el selector en
+el color de foco y su flecha en ese negro por defecto sobre el fondo de foco,
+continua con el texto invertido; en una característica enfocada, su primera
+letra se invierte a chip negro sobre el color de la categoría. Cuando el
+diseño dice «negro» en este párrafo es `Color::Reset`, el fondo por defecto
+de Ratatui.
 
 ## 6. Implementación (cuando se apruebe)
 
