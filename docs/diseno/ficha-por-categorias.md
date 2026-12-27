@@ -49,6 +49,17 @@ Reglas generales:
 - Con el foco en un encabezado, el panel de detalle anuncia el tema, cuántos
   ítems contiene (nombres visibles hasta un límite) y `Enter: desplegar/colapsar`.
 
+**Colapsar sin volver al título (retroceso).** `Retroceso` colapsa la
+categoría que contiene al ítem enfocado, sin necesidad de navegar hasta el
+encabezado: el foco queda en ese encabezado ya colapsado. Funciona de adentro
+hacia afuera en las ramas con nivel 2: con el foco en un ítem de una
+subcategoría, el primer retroceso colapsa la subcategoría; con el foco ya en
+su encabezado colapsado, un segundo retroceso colapsa la categoría padre y el
+foco sube a su encabezado. Si el foco está en un encabezado desplegado,
+retroceso lo colapsa (a diferencia de `Enter`, nunca despliega). En el nivel
+raíz y en el modo salir, retroceso no hace nada. `Enter` sigue alternando
+desplegar/colapsar desde cualquier encabezado, como estaba definido.
+
 Orden de las categorías en la ficha: `Salud`, los rasgos del elemento
 (`Naturaleza`, `Personalidad`, `Capacidades`, `Condición`, o en su lugar
 `Terreno y ambiente`, `Asentamiento`, `Obras y paso`, `Valor`), después las
@@ -201,16 +212,20 @@ Todo en la terminal, en `crates/desert-tiger-terminal/src/campamento.rs`:
 2. Estado de navegación por filas visibles: encabezados y entradas con su
    índice plano original; conjunto de categorías colapsadas persistente en la
    sesión (`EstadoCampamento`); `↑/↓` solo sobre visibles; `Enter` bifurca
-   encabezado (alterna) / relación (salta, como hoy).
+   encabezado (alterna) / relación (salta, como hoy); `Retroceso` colapsa la
+   categoría del ítem enfocado y sube el foco a su encabezado (§2), hoy sin
+   uso en esta pantalla.
 3. Dibujo: encabezados como etiquetas de §5, hijos omitidos si la carpeta
    está colapsada, contadores sobre filas visibles, detalle de encabezado
    según §2. `reanudar()` remapea por identidad de entrada, no por índice
    plano.
 4. Contenido: agregar `herido` a `content/base/caracteristicas.ron`.
-5. Pruebas: navegación y despliegue/colapso, persistencia entre fichas,
-   salto de relación intacto, claves desconocidas en `Otras`, categorías
-   vacías omitidas, y los recorridos actuales de referencias (ciclos
-   lugar↔cazador, rey↔hermano) sin cambios de comportamiento.
+5. Pruebas: navegación y despliegue/colapso (con `Enter` y con `Retroceso`
+   desde un ítem y desde un encabezado colapsado, incluida la subida de nivel
+   en una rama con subcategoría), persistencia entre fichas, salto de relación
+   intacto, claves desconocidas en `Otras`, categorías vacías omitidas, y los
+   recorridos actuales de referencias (ciclos lugar↔cazador, rey↔hermano) sin
+   cambios de comportamiento.
 
 Queda fuera: búsqueda por texto dentro de la ficha, una pila de «volver» al
 saltar entre fichas, y tocar el orden o las etiquetas que ya produce la app.
