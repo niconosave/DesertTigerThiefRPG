@@ -411,7 +411,9 @@ fn linea_entrada(
                     ),
                     Span::styled(
                         if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
-                        Style::default().fg(Color::Reset).bg(fondo_foco),
+                        Style::default()
+                            .fg(crate::recursos::NEGRO_PURO)
+                            .bg(fondo_foco),
                     ),
                     Span::styled(" ", base),
                     Span::styled(nombre.to_owned(), base),
@@ -1942,7 +1944,7 @@ mod pruebas {
         assert_eq!(linea.spans[0].style.bg, Some(Color::Reset));
         assert_eq!(linea.spans[0].style.fg, Some(Color::Cyan));
         assert_eq!(linea.spans[1].content.as_ref(), "\u{e0b0}");
-        assert_eq!(linea.spans[1].style.fg, Some(Color::Reset));
+        assert_eq!(linea.spans[1].style.fg, Some(crate::recursos::NEGRO_PURO));
         assert_eq!(linea.spans[1].style.bg, Some(Color::Cyan));
         assert_eq!(linea.spans[3].content.as_ref(), "Conoce Azul");
         let profunda = linea_entrada(
