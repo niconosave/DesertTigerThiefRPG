@@ -204,7 +204,8 @@ impl Encuentro {
         {
             return Err(ReferenciaInvalida);
         }
-        self.validar_pasos()
+        self.validar_pasos()?;
+        self.validar_caminos()
     }
 
     pub(super) fn suelo(&self, p: Posicion) -> bool {

@@ -228,6 +228,11 @@
             descripcion: "Destaca por su fuerza física. Cada acción determina si considera esta cualidad.",
         ),
         (
+            clave: "cerrajero",
+            nombre: "Cerrajero",
+            descripcion: "Sabe forzar cerraduras: puede intentar abrir una puerta con la llave echada.",
+        ),
+        (
             clave: "guia",
             nombre: "Guia",
             descripcion: "Tiene experiencia guiando viajeros; las acciones definen cómo se aprovecha.",

@@ -63,6 +63,9 @@
         ),
     ],
     sin_clase: "persona",
+    // La clase que deja ver los caminos de infiltración para ojos de ladrón
+    // (contrato 20).
+    ladron: "ladron",
     participantes: (
         guardia: "guardiaDeCiudad",
         guardiaCiudad: "guardiaDeCiudad",

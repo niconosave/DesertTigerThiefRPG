@@ -150,6 +150,9 @@ pub struct ClasesPersonaje {
     guardia: IdClasePersonaje,
     guardia_ciudad: IdClasePersonaje,
     soldado: IdClasePersonaje,
+    /// La clase del ladrón: deja ver los caminos de infiltración para ojos
+    /// de ladrón (contrato 20). Sin ella, ninguna clase lo es.
+    ladron: Option<IdClasePersonaje>,
 }
 
 /// Qué clase usa cada participante sin nombre que pelea.
@@ -159,6 +162,8 @@ pub struct ClasesDeParticipantes {
     pub guardia: IdClasePersonaje,
     pub guardia_ciudad: IdClasePersonaje,
     pub soldado: IdClasePersonaje,
+    /// No es de un participante sin nombre: la clase del ladrón, si hay.
+    pub ladron: Option<IdClasePersonaje>,
 }
 
 impl ClasesPersonaje {
@@ -173,12 +178,14 @@ impl ClasesPersonaje {
             guardia,
             guardia_ciudad,
             soldado,
+            ladron,
         } = participantes;
         if clases.len() > usize::from(u8::MAX) {
             return Err("demasiadas clases de personaje".into());
         }
         if [sin_clase, guardia, guardia_ciudad, soldado]
             .iter()
+            .chain(ladron.iter())
             .any(|id| usize::from(id.0) >= clases.len())
         {
             return Err("clase de personaje inexistente".into());
@@ -198,6 +205,7 @@ impl ClasesPersonaje {
             guardia,
             guardia_ciudad,
             soldado,
+            ladron,
         })
     }
     /// Para las pruebas del núcleo: una sola clase, persona (espada y nada
@@ -220,6 +228,7 @@ impl ClasesPersonaje {
                     guardia: id,
                     guardia_ciudad: id,
                     soldado: id,
+                    ladron: None,
                 },
             )
             .expect("clases de prueba"),
@@ -237,6 +246,10 @@ impl ClasesPersonaje {
     }
     pub fn sin_clase(&self) -> IdClasePersonaje {
         self.sin_clase
+    }
+    /// La clase del ladrón, si el contenido dice cuál es.
+    pub fn ladron(&self) -> Option<IdClasePersonaje> {
+        self.ladron
     }
     /// La clase de un participante sin nombre; `None` si no pelea.
     pub fn de_generico(&self, clase: ClaseGenerico) -> Option<IdClasePersonaje> {

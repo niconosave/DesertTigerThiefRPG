@@ -121,6 +121,8 @@ impl Encuentro {
             {
                 self.fichas[i].fallos_trepando = 0;
                 self.fichas[i].fallos_saltando = 0;
+                self.fichas[i].fallos_forzando = 0;
+                self.fichas[i].fallos_derribando = 0;
             }
             if antes[i].aliado
                 && let (Some(origen), Some(destino)) = (self.espacio_en(desde), self.espacio_en(p))

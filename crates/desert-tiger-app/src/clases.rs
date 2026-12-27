@@ -60,6 +60,9 @@ struct ParticipantesDto {
 struct ClasesDto {
     clases: Vec<ClaseDto>,
     sin_clase: String,
+    /// La clase del ladrón (contrato 20); sin ella, ninguna lo es.
+    #[serde(default)]
+    ladron: Option<String>,
     participantes: ParticipantesDto,
 }
 
@@ -100,6 +103,7 @@ impl Default for CatalogoClases {
                 guardia: id,
                 guardia_ciudad: id,
                 soldado: id,
+                ladron: None,
             },
         )
         .expect("clases por defecto");
@@ -201,6 +205,7 @@ impl CatalogoClases {
             guardia: id(&dto.participantes.guardia, "guardia")?,
             guardia_ciudad: id(&dto.participantes.guardia_ciudad, "guardiaCiudad")?,
             soldado: id(&dto.participantes.soldado, "soldado")?,
+            ladron: dto.ladron.as_deref().map(|c| id(c, "ladron")).transpose()?,
         };
         let nucleo = ClasesPersonaje::nuevas(nucleo, participantes)
             .map_err(|e| format!("clases.ron: {e}"))?;

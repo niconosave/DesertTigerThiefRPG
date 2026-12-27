@@ -101,21 +101,23 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
 
 **Etapa 1. La información de contexto** (contrato 20, §11.1 a §11.3)
 
-2. [ ] Los datos: `CaminoDeInfiltracion` en `notas.rs`; `recinto`,
+2. [x] Los datos: `CaminoDeInfiltracion` en `notas.rs`; `recinto`,
    `calles_principales` y `caminos` en `ContextoLocal`; `caminos` y
    `calles_principales` en `Plano`, movidos por `transformar`. Se copian al
    armar el encuentro. Se extiende la prueba `girar_y_reflejar_mueven_todo_junto`.
-3. [ ] `validar_caminos`, dentro de `validar_geometria`.
-4. [ ] Amueblar respeta las casillas de los caminos.
-5. [ ] La clase del ladrón: `ladron: "ladron"` en `content/base/clases.ron`,
+3. [x] `validar_caminos`, dentro de `validar_geometria`.
+4. [x] Amueblar respeta las casillas de los caminos.
+5. [x] La clase del ladrón: `ladron: "ladron"` en `content/base/clases.ron`,
    leída por `desert-tiger-app/src/clases.rs`, y `ladron` en
    `ClasesPersonaje`. El encuentro calcula `ladron_en_el_grupo`.
-6. [ ] El cerrajero: la característica en `content/base/caracteristicas.ron`,
+6. [x] El cerrajero: la característica en `content/base/caracteristicas.ron`,
    y `cerrajero` y `fallos_forzando` en `Ficha`, llenados en `colocacion.rs`.
    Para derribar, `fuerte` y `fallos_derribando`, también en la comprobación
    de `mod.rs` que compara cada ficha con su personaje.
-7. [ ] `caminos_conocidos()`, `adonde_lleva()` y `con_llave()` en
-   `conocimiento.rs`. Commit de la etapa.
+7. [x] `caminos_conocidos()` y `adonde_lleva()` en `conocimiento.rs`.
+   `con_llave()` pasa al paso 9, junto con la cerradura que consulta. Las
+   pruebas de los caminos válidos y de cuáles se conocen van con el palacio
+   (paso 14), que es el primero que los anota. Commit de la etapa.
 
 **Etapa 2. Las reglas** (§11.4 a §11.8)
 

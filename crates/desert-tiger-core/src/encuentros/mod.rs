@@ -46,8 +46,9 @@ mod ubicacion;
 mod vigilancia;
 pub use combate::{DesenlaceComportamiento, EtapaCarga, MotivoComportamiento};
 pub use comportamientos::{ClaseAccion, Papel, TipoComportamiento};
+pub use conocimiento::AdondeLleva;
 pub use elementos::{AparienciaLocal, EnvolventeLocal};
-pub use notas::{IdPaso, PasoTactico};
+pub use notas::{CaminoDeInfiltracion, IdCamino, IdPaso, Ojos, ParaQue, PasoTactico, Vigilancia};
 pub use planes::{DireccionFicha, MotivoBloqueo};
 pub use resultado::{CausaFin, ResultadoBien, ResultadoEncuentro, ResultadoFicha};
 pub use seguimiento::{
@@ -150,6 +151,13 @@ pub struct ContextoLocal {
     pub revision_conocimiento: u64,
     /// Notas tácticas del escenario.
     pub pasos: Vec<PasoTactico>,
+    /// Los espacios del asentamiento: adonde se viene (contrato 20, §4.1
+    /// bis).
+    pub recinto: BTreeSet<IdEspacio>,
+    /// Las calles por donde se llega al recinto.
+    pub calles_principales: BTreeSet<IdEspacio>,
+    /// Los caminos de infiltración que anotó la receta.
+    pub caminos: Vec<CaminoDeInfiltracion>,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PropositoPlan {
@@ -572,6 +580,15 @@ pub struct Ficha {
     /// Chequeos de salto tirados y fallados seguidos, con su propia cuenta
     /// separada de la trepada (contrato 17 §6.5).
     pub fallos_saltando: u8,
+    /// Sabe forzar cerraduras (característica «cerrajero», contrato 20).
+    pub cerrajero: bool,
+    /// Característica «fuerte»: suma al derribar una puerta (contrato 20).
+    pub fuerte: bool,
+    /// Intentos de forzar una cerradura fallados seguidos, con su tope
+    /// `MAX_FALLOS`, como al trepar (contrato 20).
+    pub fallos_forzando: u8,
+    /// Golpes a una puerta fallados seguidos, con el mismo tope.
+    pub fallos_derribando: u8,
     /// Lo que lleva en este encuentro (contrato 18, §3).
     pub equipo: Equipo,
     /// Su clase de personaje; sin clase, quien no pelea.
@@ -656,10 +673,7 @@ impl Ficha {
     /// Sigue en el encuentro a los fines del cierre, aunque este pulso no
     /// pueda actuar por estar derribado (contrato 17): todavía se levanta.
     pub fn sigue_en_pie(&self) -> bool {
-        !self.muerto()
-            && !self.salio
-            && !self.cautivo
-            && (self.puede_actuar() || self.derribado)
+        !self.muerto() && !self.salio && !self.cautivo && (self.puede_actuar() || self.derribado)
     }
     pub fn muerto(&self) -> bool {
         self.golpes >= 3
@@ -969,6 +983,9 @@ pub struct Encuentro {
     /// Los espacios públicos: calles, plazas y amarre fuera del
     /// asentamiento. Lo demás es privado (contrato 15, 4.16.2).
     publicos: BTreeSet<IdEspacio>,
+    /// Alguien del grupo es de la clase del ladrón: ve los caminos para
+    /// ojos de ladrón. Se calcula al generar (contrato 20, §11.1).
+    ladron_en_el_grupo: bool,
     /// Los vigías con razón para desconfiar del grupo por quién es: dan la
     /// alarma al verlo en cualquier casilla (contrato 15, 4.16.2).
     desconfian: BTreeSet<IdFicha>,
@@ -1474,6 +1491,8 @@ impl Encuentro {
             if mundo.ubicacion_actor(actor) != Some(mundo.ubicacion_grupo())
                 || golpes != f.golpes
                 || f.ataque != if tiene("fuerte") { 2 } else { 0 }
+                || f.fuerte != tiene("fuerte")
+                || f.cerrajero != tiene("cerrajero")
                 || f.defensa != if tiene("agil") { 2 } else { 0 }
                 // Un evento no le cambia la clase en medio del encuentro
                 // (contrato 18, §3.3).

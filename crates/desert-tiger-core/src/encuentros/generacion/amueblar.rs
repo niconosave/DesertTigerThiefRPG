@@ -213,14 +213,21 @@ pub(crate) fn amueblar(
     ambiente: &BTreeSet<Ambiente>,
     azar: &mut dyn FuenteAzar,
 ) -> Result<(), ErrorEncuentro> {
-    // Lo que no se toca: los umbrales y lo de alrededor, la entrada y los
-    // puntos donde van las fichas.
+    // Lo que no se toca: los umbrales y lo de alrededor, la entrada, los
+    // puntos donde van las fichas y los caminos de infiltración (contrato
+    // 20, §11.2).
     let mut reservadas: BTreeSet<Posicion> = BTreeSet::new();
     let umbrales = p
         .contexto
         .conexiones
         .iter()
         .flat_map(|c| c.recorrido.iter().copied())
+        .chain(
+            p.contexto
+                .caminos
+                .iter()
+                .flat_map(|c| c.casillas.iter().copied()),
+        )
         .chain([p.entrada])
         .chain(p.puntos.values().copied())
         .collect::<Vec<_>>();

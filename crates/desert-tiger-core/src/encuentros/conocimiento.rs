@@ -1,7 +1,49 @@
 //! Lo que el grupo descubre y recuerda, y quién observa a quién.
 use super::*;
 
+/// Adónde lleva un espacio, como lo sabe el grupo (contrato 20, §11.3).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum AdondeLleva {
+    Recinto,
+    CallePrincipal,
+    Publico,
+    Privado,
+}
+
 impl Encuentro {
+    pub(super) fn calcular_ladron_en_el_grupo(&self) -> bool {
+        let Some(ladron) = self.clases.ladron() else {
+            return false;
+        };
+        self.fichas
+            .iter()
+            .any(|f| f.aliado && !f.cautivo && f.clase_personaje == Some(ladron))
+    }
+    pub fn ladron_en_el_grupo(&self) -> bool {
+        self.ladron_en_el_grupo
+    }
+    /// Los caminos para entrar que el grupo conoce: los que empiezan en un
+    /// espacio descubierto; los de ladrón, solo con un ladrón en el grupo.
+    pub fn caminos_conocidos(&self) -> impl Iterator<Item = &CaminoDeInfiltracion> {
+        self.contexto.caminos.iter().filter(|c| {
+            c.para == ParaQue::Entrar
+                && self.espacios_descubiertos.contains(&c.desde)
+                && (c.ojos == Ojos::Aventurero || self.ladron_en_el_grupo)
+        })
+    }
+    /// Adónde lleva un espacio, aunque todavía no se haya descubierto: es
+    /// información de contexto.
+    pub fn adonde_lleva(&self, espacio: IdEspacio) -> AdondeLleva {
+        if self.contexto.recinto.contains(&espacio) {
+            AdondeLleva::Recinto
+        } else if self.contexto.calles_principales.contains(&espacio) {
+            AdondeLleva::CallePrincipal
+        } else if self.publicos.contains(&espacio) {
+            AdondeLleva::Publico
+        } else {
+            AdondeLleva::Privado
+        }
+    }
     /// El grupo descubre las salas que tiene a la vista: mira alrededor
     /// hasta donde ve un guardia y a través de las aberturas, sin que los
     /// muros ni las puertas cerradas lo dejen ver más allá.

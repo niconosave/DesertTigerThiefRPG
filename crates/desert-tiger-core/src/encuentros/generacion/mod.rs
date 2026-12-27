@@ -405,6 +405,9 @@ impl Encuentro {
             return Err("participantes inválidos".into());
         }
         let mut plano = pedido.receta.construir(&pedido.ambiente, azar_lugar)?;
+        // El recinto es información de contexto: sigue después de generar
+        // (contrato 20, §4.1 bis).
+        plano.contexto.recinto = plano.asentamiento.clone();
         // Los adornos tienen su propio azar: no mueven lo que ya se dibujó.
         let mut azar_adornos = AzarDerivado::nuevo(sortear(azar_lugar, usize::MAX)? as u64);
         amueblar::amueblar(
@@ -518,6 +521,7 @@ impl Encuentro {
         encuentro.hora = pedido.hora;
         encuentro.desconfian = desconfian(&encuentro, pedido, &gobernantes);
         encuentro.publicos = publicos;
+        encuentro.ladron_en_el_grupo = encuentro.calcular_ladron_en_el_grupo();
         encuentro.colocar_por_papel(espacio_entrada, analisis.lugar_jefe)?;
         encuentro.recordar_terreno();
         encuentro.registrar_direccion(false);
@@ -654,6 +658,7 @@ impl Encuentro {
             gobernante: None,
             hora: mision::HORA_DE_LLEGADA,
             publicos: BTreeSet::new(),
+            ladron_en_el_grupo: false,
             desconfian: BTreeSet::new(),
             fichas,
             entrada: plano.entrada,

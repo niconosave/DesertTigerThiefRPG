@@ -68,6 +68,10 @@ pub(super) fn fichas(
                     derribado: false,
                     fallos_trepando: 0,
                     fallos_saltando: 0,
+                    cerrajero: false,
+                    fuerte: false,
+                    fallos_forzando: 0,
+                    fallos_derribando: 0,
                     equipo: clase_personaje
                         .map(|c| clases.equipo(c))
                         .unwrap_or_default(),
@@ -122,6 +126,10 @@ fn ficha_de_actor(
         derribado: false,
         fallos_trepando: 0,
         fallos_saltando: 0,
+        cerrajero: tiene("cerrajero"),
+        fuerte: tiene("fuerte"),
+        fallos_forzando: 0,
+        fallos_derribando: 0,
         equipo: clases.equipo(clase),
         clase_personaje: Some(clase),
     })

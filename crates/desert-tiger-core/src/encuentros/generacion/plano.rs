@@ -500,6 +500,11 @@ impl Plano {
                 *q = mover(*q);
             }
         }
+        for c in &mut self.contexto.caminos {
+            for q in &mut c.casillas {
+                *q = mover(*q);
+            }
+        }
         for q in self.puntos.values_mut() {
             *q = mover(*q);
         }
@@ -830,8 +835,22 @@ mod pruebas {
         p.conexion(a, b, vec![Posicion { x: 3, y: 2, z: 1 }]);
         p.punto(Punto::Honor, Posicion { x: 5, y: 3, z: 1 });
         p.entrada = Posicion { x: 0, y: 2, z: 1 };
+        p.contexto.caminos.push(CaminoDeInfiltracion {
+            id: IdCamino(0),
+            nombre: "prueba".into(),
+            casillas: vec![Posicion { x: 0, y: 2, z: 1 }, Posicion { x: 3, y: 2, z: 1 }],
+            desde: a,
+            hacia: b,
+            para: ParaQue::Entrar,
+            ojos: Ojos::Aventurero,
+            vigilancia: Vigilancia::Poco,
+        });
         let original = p.clone();
         p.girar();
+        assert_eq!(
+            p.contexto.caminos[0].casillas,
+            vec![Posicion { x: 1, y: 0, z: 1 }, Posicion { x: 1, y: 3, z: 1 }]
+        );
         assert_eq!((p.ancho, p.alto), (4, 6));
         // El oeste queda al norte: la entrada en el borde de arriba.
         assert_eq!(p.entrada, Posicion { x: 1, y: 0, z: 1 });
