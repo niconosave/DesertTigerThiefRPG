@@ -169,25 +169,40 @@ Notas:
 
 ## 5. Estética por categoría
 
-Cada categoría tiene un glifo y un color de acento. El encabezado plegado se
-dibuja como una **etiqueta con flecha** (el estilo de segmentos con punta que
-usa la terminal del usuario): el nombre + conteo con el fondo del color del
-tema y el texto invertido para que se lea, cerrados por una flecha `\u{e0b0}`
-en el mismo color, que recorta la etiqueta contra el fondo de la pantalla.
+Cada categoría tiene un glifo y un color de acento. El encabezado plegado de
+una categoría de relaciones se dibuja como una **etiqueta con flecha** (el
+estilo de segmentos con punta que usa la terminal del usuario): el nombre +
+conteo con el fondo del color del tema y el texto invertido para que se lea,
+cerrados por una flecha `\u{e0b0}` en el mismo color, que recorta la etiqueta
+contra el fondo de la pantalla. El de una categoría de características va
+sin segmento sólido, como se describe abajo.
 En modo ASCII, el glifo se reemplaza por la letra inicial de la categoría y
 la flecha por `>`.
 
-Los ítems ya no llevan el texto `[C]`/`[R]`: se distinguen por el estilo de
-la fila. En las **características**, solo cambia la primera letra: coloreada
-con el color de su categoría y en negrita, sin fondo. En las **relaciones**,
-el fondo del color de la categoría va solo en la tabulación del principio de
-la fila, cerrado por la flecha «\u{e0b0}» en el mismo color; el texto de la
-relación queda con el color y fondo comunes, también con la primera letra
-coloreada. Así la relación no se confunde con el encabezado de su categoría
-(que es una etiqueta sólida con el nombre adentro): la relación se reconoce
-por su bloque de tabulación. En ambos casos se conserva la tabulación de la
-jerarquía: lo que está dentro de una categoría aparece un nivel a la derecha
-de donde estaba su encabezado.
+Los ítems ya no llevan el texto `[C]`/`[R]`. La tabulación del principio de
+la fila son **franjas de 2 celdas**: la primera siempre blanca; si la fila
+está en el segundo nivel de jerarquía, la siguiente es el color
+complementario de la categoría (un borde más); las siguientes, el color de la
+categoría. Las franjas cierran con la flecha «\u{e0b0}» con fondo del color de la
+categoría y glifo blanco, así que el fondo llega hasta el borde izquierdo de
+la línea. Sobre esa base:
+
+- En las **características** no hay segmento: la primera letra va coloreada
+  con el color de su categoría y en negrita, y el resto del texto queda
+  común.
+- En las **relaciones**, el texto de la etiqueta queda común, sin colorear
+  ni siquiera la primera letra: se reconocen solo por la tabulación en
+  franjas terminada en la flecha.
+- Los **encabezados de categorías de relaciones** conservan la etiqueta
+  sólida (fondo de la categoría, texto invertido, flecha final en el mismo
+  color), ahora precedida por la tabulación en franjas con su flecha de fondo.
+- Los **encabezados de categorías de características** tienen un formato
+  distinto, sin segmento sólido: el glifo y las letras van del color de la
+  categoría, con la primera letra del nombre en blanco.
+
+En todos los casos se conserva la tabulación de la jerarquía: lo que está
+dentro de una categoría aparece un nivel a la derecha de donde estaba su
+encabezado.
 
 | Categoría | Glifo | Acento |
 |---|---|---|
