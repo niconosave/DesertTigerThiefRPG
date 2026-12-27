@@ -413,6 +413,9 @@ impl Encuentro {
             &pedido.ambiente,
             &mut azar_adornos,
         )?;
+        if horario::duerme_la_gente(Franja::de_hora(pedido.hora)) {
+            plano.echar_llaves();
+        }
         let disciplina = pedido.tipo.asentamiento == Asentamiento::Palacio;
         let fichas = colocacion::fichas(
             mundo,

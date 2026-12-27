@@ -350,6 +350,25 @@ impl Plano {
         }
     }
 
+    /// Mientras la gente duerme, las puertas de calle y las reforzadas
+    /// tienen la llave echada (diseño de las puertas de calle, §3.2). Las
+    /// que ya tenían cerradura la conservan.
+    pub(crate) fn echar_llaves(&mut self) {
+        for e in &mut self.elementos {
+            if let ClaseElemento::PuertaManual {
+                tipo: TipoPuerta::Calle | TipoPuerta::Reforzada,
+                cerradura: cerradura @ None,
+                ..
+            } = &mut e.clase
+            {
+                *cerradura = Some(Cerradura {
+                    tipo: TipoCerradura::DeGuardas,
+                    echada: true,
+                });
+            }
+        }
+    }
+
     /// Registra una conexión con el número siguiente.
     pub(crate) fn conexion(
         &mut self,
@@ -439,6 +458,15 @@ impl Plano {
         &mut self,
         conexion: IdConexion,
     ) -> Result<IdElementoLocal, ErrorEncuentro> {
+        self.puerta_de(conexion, TipoPuerta::Adentro)
+    }
+
+    /// Una puerta de este tipo (diseño de las puertas de calle, §3.1).
+    pub(crate) fn puerta_de(
+        &mut self,
+        conexion: IdConexion,
+        tipo: TipoPuerta,
+    ) -> Result<IdElementoLocal, ErrorEncuentro> {
         let c = self
             .contexto
             .conexiones
@@ -453,6 +481,7 @@ impl Plano {
             id,
             clase: ClaseElemento::PuertaManual {
                 conexion,
+                tipo,
                 estado: EstadoPuerta::Cerrada,
                 cerradura: None,
                 derribada: false,

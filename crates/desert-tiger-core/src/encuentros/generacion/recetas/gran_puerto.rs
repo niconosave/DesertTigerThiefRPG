@@ -282,7 +282,7 @@ pub(crate) fn construir(
         let [c] = p.muro_con_aberturas(hoja, TECHO, &[hoja], (calles, zaguan))[..] else {
             unreachable!("un hueco, una conexión");
         };
-        p.puerta(c)?;
+        p.puerta_de(c, TipoPuerta::Calle)?;
     }
 
     // Los depósitos: muros altos, un portón ancho al malecón, hileras de
@@ -300,7 +300,7 @@ pub(crate) fn construir(
             let [c] = p.muro_con_aberturas(atras, TECHO, &[atras], (calles, *abajo))[..] else {
                 unreachable!("un hueco, una conexión");
             };
-            p.puerta(c)?;
+            p.puerta_de(c, TipoPuerta::Calle)?;
         }
         for x in (xm + 3..=xq - 4).step_by(2) {
             for y in d0 + 2..=d1 - 2 {

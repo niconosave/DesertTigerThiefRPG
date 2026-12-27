@@ -192,11 +192,13 @@ impl Terreno for Perspectiva<'_> {
     fn obstaculo_en(&self, p: Posicion) -> Option<IdElementoLocal> {
         match &self.vista {
             None => self.enc.obstaculo_en(p),
-            // Para el grupo, una puerta con la llave echada es una pared:
-            // no la intenta explorando ni a la carrera. El que abre va al
-            // pie (contrato 20, §11.7).
+            // Para el grupo, una puerta con la llave echada es una puerta
+            // más mientras alguien pueda forzarla o derribarla: ir hacia ella
+            // es intentarlo (diseño de las puertas de calle, §3.4). Sin
+            // nadie, es una pared.
             Some(v) => self.recordado_en(v, p, |e| {
-                matches!(e.clase, ClaseElemento::Obstaculo) || con_llave_echada(e)
+                matches!(e.clase, ClaseElemento::Obstaculo)
+                    || (con_llave_echada(e) && !self.enc.grupo_abre_con_llave())
             }),
         }
     }
@@ -211,7 +213,7 @@ impl Terreno for Perspectiva<'_> {
                         estado: EstadoPuerta::Cerrada,
                         ..
                     }
-                ) && !con_llave_echada(e)
+                ) && (!con_llave_echada(e) || self.enc.grupo_abre_con_llave())
             }),
         }
     }
@@ -221,6 +223,12 @@ impl Terreno for Perspectiva<'_> {
     }
     fn ventana_en(&self, p: Posicion) -> bool {
         Terreno::ventana_en(self.enc, p)
+    }
+    fn con_llave_en(&self, p: Posicion) -> bool {
+        match &self.vista {
+            None => false,
+            Some(v) => self.recordado_en(v, p, con_llave_echada).is_some(),
+        }
     }
 }
 

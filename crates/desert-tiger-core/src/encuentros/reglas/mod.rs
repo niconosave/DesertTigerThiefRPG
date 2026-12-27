@@ -15,6 +15,15 @@ impl Encuentro {
     /// blanco se espera, y mover hacia una puerta cerrada es abrirla.
     pub(super) fn validar_intentos(&mut self, antes: &[Ficha], intentos: &mut [Intento]) {
         let _perfil = crate::perfil::medir("fase validar_intentos");
+        // Las puertas con llave que alguien ya intenta en este pulso: una
+        // sola mano por puerta (diseño de las puertas de calle, §3.4).
+        let mut intentadas: BTreeSet<IdElementoLocal> = intentos
+            .iter()
+            .filter_map(|x| match x {
+                Intento::Forzar(p) | Intento::Derribar(p) => Some(*p),
+                _ => None,
+            })
+            .collect();
         for (i, (intento, f)) in intentos.iter_mut().zip(antes).enumerate() {
             // Nadie golpea a quien no ubicó: ese pulso lo pasa ubicándolo.
             // Quien ve rivales y no ubicó a ninguno también busca, aunque
@@ -44,10 +53,20 @@ impl Encuentro {
             if let Intento::Mover(p) = *intento
                 && let Some(puerta) = self.puerta_cerrada_en(p)
             {
-                // Con la llave echada, el grupo no la abre: la fuerza o la
-                // derriba el que abre, y los demás esperan (contrato 20).
+                // Con la llave echada, el grupo no la abre: ir hacia ella es
+                // forzarla, si es cerrajero, o derribarla; uno solo por
+                // puerta, los demás esperan (diseño de las puertas de calle,
+                // §3.4).
                 *intento = if f.aliado && self.llave_echada(puerta) {
-                    Intento::Esperar
+                    if !intentadas.insert(puerta) {
+                        Intento::Esperar
+                    } else if f.cerrajero && f.fallos_forzando < MAX_FALLOS {
+                        Intento::Forzar(puerta)
+                    } else if f.fallos_derribando < MAX_FALLOS {
+                        Intento::Derribar(puerta)
+                    } else {
+                        Intento::Esperar
+                    }
                 } else {
                     Intento::Abrir(puerta)
                 };

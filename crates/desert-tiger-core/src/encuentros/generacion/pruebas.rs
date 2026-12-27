@@ -2727,3 +2727,65 @@ fn emboscar_en_el_campamento_sube_por_la_loma() {
     }
     panic!("no entraron todos");
 }
+
+/// Mientras la gente duerme, las puertas de calle tienen la llave echada y
+/// las de adentro no; de día, ninguna. El grupo, para llegar al blanco,
+/// fuerza o derriba la de su casa (diseño de las puertas de calle, §3.2 y
+/// §3.4).
+#[test]
+fn de_noche_las_puertas_de_calle_tienen_llave_y_el_grupo_las_abre() {
+    let m = calles_gobernadas(false);
+    let a_la = |hora: u8, s: u64| {
+        let sit = SituacionMision {
+            hora,
+            ..situacion(Mision::Matar(actor(2)))
+        };
+        Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &sit, s, &mut Lcg(s)).unwrap()
+    };
+    let con_llave = |e: &Encuentro, tipo: TipoPuerta| {
+        e.elementos
+            .iter()
+            .filter(|el| {
+                matches!(
+                    el.clase,
+                    ClaseElemento::PuertaManual {
+                        tipo: t,
+                        cerradura: Some(Cerradura { echada: true, .. }),
+                        ..
+                    } if t == tipo
+                )
+            })
+            .count()
+    };
+    let de_dia = a_la(HORA_DE_LLEGADA, 1);
+    assert_eq!(
+        con_llave(&de_dia, TipoPuerta::Calle),
+        0,
+        "de día, sin llave"
+    );
+    let mut intentos = 0;
+    for s in 1..=4 {
+        let mut e = a_la(1, s);
+        assert!(con_llave(&e, TipoPuerta::Calle) > 0, "de noche, con llave");
+        assert_eq!(con_llave(&e, TipoPuerta::Adentro), 0, "las de adentro, no");
+        let mut azar = Lcg(s ^ 0x9e37);
+        while e.pulso < 300 && e.desenlace.is_none() && !e.bloqueado {
+            if e.direccion.oportunidad.is_some() || !e.direccion.decision_evacuacion.is_empty() {
+                break;
+            }
+            e.avanzar(&mut azar).unwrap();
+            if e.sucesos.iter().any(|x| {
+                matches!(
+                    x,
+                    Suceso::CerraduraForzada { .. }
+                        | Suceso::CerraduraResiste { .. }
+                        | Suceso::GolpeAPuerta { .. }
+                )
+            }) {
+                intentos += 1;
+                break;
+            }
+        }
+    }
+    assert!(intentos > 0, "el grupo abre una puerta con llave");
+}

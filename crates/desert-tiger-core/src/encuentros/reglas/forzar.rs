@@ -27,6 +27,18 @@ impl Encuentro {
                 .any(|e| e.id == id && self.contacto(antes[i].posicion, e.posicion))
     }
 
+    /// Si el grupo todavía puede abrir una puerta con llave: alguien que no
+    /// agotó sus intentos de forzar (siendo cerrajero) o de derribar. Sin
+    /// nadie, para el grupo es una pared. Solo cambia con los fallos, que
+    /// mueven la revisión de la geometría al agotarse.
+    pub(crate) fn grupo_abre_con_llave(&self) -> bool {
+        self.fichas.iter().any(|f| {
+            f.aliado
+                && ((f.cerrajero && f.fallos_forzando < MAX_FALLOS)
+                    || f.fallos_derribando < MAX_FALLOS)
+        })
+    }
+
     /// Lo que suma al derribar: ser fuerte y llevar una maza.
     pub(crate) fn bono_derribar(f: &Ficha) -> usize {
         usize::from(f.fuerte) * BONO_DERRIBAR
@@ -82,6 +94,9 @@ impl Encuentro {
             });
         } else {
             self.fichas[i].fallos_forzando = self.fichas[i].fallos_forzando.saturating_add(1);
+            if self.fichas[i].fallos_forzando >= MAX_FALLOS {
+                self.contexto.revision_geometria += 1;
+            }
             self.sucesos.push(Suceso::CerraduraResiste {
                 ficha,
                 elemento: id,
@@ -110,7 +125,22 @@ impl Encuentro {
         }
         let ficha = antes[i].id;
         let dado = (sortear(azar, 20)? + 1 + Self::bono_derribar(&antes[i])).min(20);
-        let derribada = dado >= UMBRAL_DERRIBAR;
+        let reforzada = self.elementos.iter().any(|e| {
+            e.id == id
+                && matches!(
+                    e.clase,
+                    ClaseElemento::PuertaManual {
+                        tipo: TipoPuerta::Reforzada,
+                        ..
+                    }
+                )
+        });
+        let umbral = if reforzada {
+            UMBRAL_DERRIBAR_REFORZADA
+        } else {
+            UMBRAL_DERRIBAR
+        };
+        let derribada = dado >= umbral;
         if derribada {
             if let Some(ElementoLocal {
                 clase:
@@ -131,6 +161,9 @@ impl Encuentro {
             self.fichas[i].fallos_derribando = 0;
         } else {
             self.fichas[i].fallos_derribando = self.fichas[i].fallos_derribando.saturating_add(1);
+            if self.fichas[i].fallos_derribando >= MAX_FALLOS {
+                self.contexto.revision_geometria += 1;
+            }
         }
         self.sucesos.push(Suceso::GolpeAPuerta {
             ficha,

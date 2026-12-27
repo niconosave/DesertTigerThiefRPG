@@ -140,12 +140,27 @@ pub struct Cerradura {
 /// Derribar una puerta: sale si el dado de 20, con los bonos, da esto o más
 /// (contrato 20, §5.4).
 pub(crate) const UMBRAL_DERRIBAR: usize = 17;
+/// Derribar una puerta reforzada cuesta más (puertas de calle, §3.3).
+pub(crate) const UMBRAL_DERRIBAR_REFORZADA: usize = 19;
+/// Qué puerta es, para cerrarla con llave mientras la gente duerme (diseño
+/// de las puertas de calle, §3.1). Se ven igual.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TipoPuerta {
+    /// Entre dos lugares de adentro.
+    #[default]
+    Adentro,
+    /// Da de afuera hacia adentro: la de una casa a la calle.
+    Calle,
+    /// La de la muralla de un fuerte: cuesta más derribarla.
+    Reforzada,
+}
 /// Lo que suma ser fuerte, y lo que suma llevar una maza, al derribar.
 pub(crate) const BONO_DERRIBAR: usize = 4;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ClaseElemento {
     PuertaManual {
         conexion: IdConexion,
+        tipo: TipoPuerta,
         estado: EstadoPuerta,
         /// Sin cerradura, o forzada, es una puerta como cualquiera.
         cerradura: Option<Cerradura>,

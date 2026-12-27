@@ -350,7 +350,7 @@ pub(crate) fn conectar(
                     Hoja::Sin => false,
                 };
                 if con_hoja {
-                    p.puerta(c)?;
+                    p.puerta_de(c, TipoPuerta::Calle)?;
                 }
                 if hoja == Hoja::AVeces {
                     ventana_junto(p, en);

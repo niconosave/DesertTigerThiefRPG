@@ -288,6 +288,26 @@ impl Encuentro {
             (AdondeLleva::Publico, _) => Some(2),
         }
     }
+    /// Si el grupo recuerda la puerta de la conexión con la llave echada:
+    /// explorar por ahí es forzarla o derribarla, así que va después de lo
+    /// que se explora sin abrir nada (diseño de las puertas de calle, §3.4).
+    fn entrada_con_llave(&self, conexion: IdConexion) -> bool {
+        self.contexto
+            .conexiones
+            .get(usize::from(conexion.0))
+            .and_then(|c| c.control)
+            .and_then(|id| self.memoria_elementos.get(&id))
+            .is_some_and(|e| {
+                matches!(
+                    e.clase,
+                    ClaseElemento::PuertaManual {
+                        estado: EstadoPuerta::Cerrada,
+                        cerradura: Some(Cerradura { echada: true, .. }),
+                        ..
+                    }
+                )
+            })
+    }
     /// Si la casilla es de un espacio del recinto.
     pub(in crate::encuentros) fn en_el_recinto(&self, p: Posicion) -> bool {
         self.espacio_en(p)
@@ -332,10 +352,10 @@ impl Encuentro {
             })
             .filter_map(|(id, p)| {
                 let rango = self.rango_exploracion(self.espacio_en(p)?, adentro)?;
-                Some((rango, rutas.get(&p)?.0, id, p))
+                Some((rango, self.entrada_con_llave(id), rutas.get(&p)?.0, id, p))
             })
             .min()
-            .map(|(_, _, _, p)| p)
+            .map(|(.., p)| p)
     }
     /// La búsqueda que arma el plan: a cada explorador, las casillas de
     /// frontera por donde su equipo entra a la zona que le toca. Una zona es
@@ -433,10 +453,17 @@ impl Encuentro {
                         .iter()
                         .filter(|(e, _)| !libre || !tomadas.contains(*e))
                         .filter_map(|(e, c)| {
-                            Some((self.rango_exploracion(*e, adentro)?, cercania_zona(c)?, *e))
+                            // Con llave, si todas sus entradas la tienen.
+                            let con_llave = c.keys().all(|&id| self.entrada_con_llave(id));
+                            Some((
+                                self.rango_exploracion(*e, adentro)?,
+                                con_llave,
+                                cercania_zona(c)?,
+                                *e,
+                            ))
                         })
                         .min()
-                        .map(|(_, _, e)| e)
+                        .map(|(.., e)| e)
                 };
                 let Some(zona) = previa
                     .or_else(|| mas_cercana(true))
@@ -447,9 +474,14 @@ impl Encuentro {
                 tomadas.insert(zona);
                 // Las entradas, preferidas por cercanía al equipo: todos
                 // van a la misma y, si está tomada, a la siguiente.
-                let casillas: BTreeMap<Posicion, u32> = zonas[&zona]
-                    .values()
-                    .flatten()
+                // Si la zona tiene alguna entrada sin llave, se entra por
+                // ahí: forzar una puerta no acorta el camino.
+                let entradas = &zonas[&zona];
+                let abierta = entradas.keys().any(|&id| !self.entrada_con_llave(id));
+                let casillas: BTreeMap<Posicion, u32> = entradas
+                    .iter()
+                    .filter(|(id, _)| !abierta || !self.entrada_con_llave(**id))
+                    .flat_map(|(_, c)| c)
                     .filter_map(|p| Some((*p, llegada(p)?)))
                     .collect();
                 for j in equipo {

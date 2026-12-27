@@ -651,7 +651,7 @@ fn construir_viejo(
         let espacio = p.espacio_en(afuera_puerta).ok_or("orilla sin espacio")?;
         let c = p.conexion(espacio, casa.casa, vec![casa.en]);
         if sortear(azar, 4)? != 0 {
-            p.puerta(c)?;
+            p.puerta_de(c, TipoPuerta::Calle)?;
         }
     }
     accesos_a_la_plaza(&mut p, umbral, (afuera, adentro));

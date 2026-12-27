@@ -1277,12 +1277,14 @@ impl Encuentro {
                                 // como quedar a su vista: viene a mirar.
                                 match clase {
                                     super::mundo::terreno::ClasePaso::Puerta(p)
+                                    | super::mundo::terreno::ClasePaso::ConLlave(p)
                                         if self.puertas_oidas.contains(&p) =>
                                     {
                                         let c = u32::from(pulsos) + COSTO_PUERTA_SIGILO;
                                         (b, pulsos, c + COSTO_VISTO, true)
                                     }
-                                    super::mundo::terreno::ClasePaso::Puerta(_) => {
+                                    super::mundo::terreno::ClasePaso::Puerta(_)
+                                    | super::mundo::terreno::ClasePaso::ConLlave(_) => {
                                         (b, pulsos, u32::from(pulsos) + COSTO_PUERTA_SIGILO, false)
                                     }
                                     // Caminar, o un paso del camino en uso.

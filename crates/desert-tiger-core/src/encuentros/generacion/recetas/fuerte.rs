@@ -325,7 +325,7 @@ pub(crate) fn construir(
         hueco(&mut p, x, cy);
     }
     let afuera_puerta = p.conexion(afuera, pasillo, vec![en(x0 - SALIENTE, cy, b)]);
-    p.puerta(afuera_puerta)?;
+    p.puerta_de(afuera_puerta, TipoPuerta::Reforzada)?;
     let adentro_puerta = p.conexion(pasillo, patio, vec![en(x0 + 1, cy, b)]);
     p.puerta(adentro_puerta)?;
 
@@ -333,7 +333,7 @@ pub(crate) fn construir(
     hueco(&mut p, x1, poterna);
     hueco(&mut p, x1 - 1, poterna);
     let fuera = p.conexion(afuera, poterna_id, vec![en(x1, poterna, b)]);
-    p.puerta(fuera)?;
+    p.puerta_de(fuera, TipoPuerta::Reforzada)?;
     p.conexion(poterna_id, patio, vec![en(x1 - 1, poterna, b)]);
 
     // El calabozo, en la base de una torre del norte: se entra por la

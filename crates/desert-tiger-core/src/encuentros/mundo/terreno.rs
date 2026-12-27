@@ -23,6 +23,12 @@ pub(crate) trait Terreno {
     fn ventana_en(&self, _p: Posicion) -> bool {
         false
     }
+    /// La puerta cerrada de la casilla tiene la llave echada para quien
+    /// mira: el grupo, que no tiene la llave. Los del lugar la abren como
+    /// cualquiera (diseño de las puertas de calle, §3.4).
+    fn con_llave_en(&self, _p: Posicion) -> bool {
+        false
+    }
 
     // Marcas por casilla (contrato 19, paso 3): por defecto, la regla; la
     // tabla del grafo contesta con lo que calculó una vez.
@@ -741,6 +747,9 @@ pub(crate) fn contactos(t: &impl Terreno, p: Posicion) -> Vecinos {
 pub(crate) enum ClasePaso {
     Libre,
     Puerta(IdElementoLocal),
+    /// Una puerta con la llave echada, para quien no tiene la llave: hay
+    /// que forzarla o derribarla (diseño de las puertas de calle, §3.4).
+    ConLlave(IdElementoLocal),
     /// Un nivel pegado a una pared (contrato 17). Cuesta un pulso de tiempo,
     /// igual que caminar; el riesgo de fallar lo suma la búsqueda de rutas.
     Trepar,
@@ -765,6 +774,8 @@ impl ClasePaso {
             | ClasePaso::Nadar
             | ClasePaso::Ventana => 1,
             ClasePaso::Puerta(_) => 2,
+            // Forzarla o derribarla lleva varios intentos.
+            ClasePaso::ConLlave(_) => 4,
         }
     }
 
@@ -775,14 +786,26 @@ impl ClasePaso {
         match self {
             ClasePaso::Trepar => 2,
             ClasePaso::Saltar(d) => 1 + u32::from(d),
+            // Puede no ceder, y derribarla se oye: se busca otro camino si
+            // lo hay, aunque sea bastante más largo.
+            ClasePaso::ConLlave(_) => COSTO_RUTA_CON_LLAVE,
             otra => u32::from(otra.pulsos()),
         }
     }
 }
 
+/// Lo que cuesta en una ruta pasar por una puerta con llave: como dar la
+/// vuelta a una manzana. Forzar una casa no es un atajo.
+pub(crate) const COSTO_RUTA_CON_LLAVE: u32 = 40;
+
 pub(crate) fn clase_paso(t: &impl Terreno, q: Posicion) -> ClasePaso {
-    t.puerta_cerrada_en(q)
-        .map_or(ClasePaso::Libre, ClasePaso::Puerta)
+    t.puerta_cerrada_en(q).map_or(ClasePaso::Libre, |id| {
+        if t.con_llave_en(q) {
+            ClasePaso::ConLlave(id)
+        } else {
+            ClasePaso::Puerta(id)
+        }
+    })
 }
 
 /// Las vecinas con la clase del paso: caminar/abrir (de `vecinos`) y trepar

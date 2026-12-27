@@ -355,7 +355,7 @@ pub(crate) fn construir(
     else {
         unreachable!("un hueco, una conexión");
     };
-    p.puerta(puerta)?;
+    p.puerta_de(puerta, TipoPuerta::Calle)?;
     let servicio_sala = if camara == Some(lado_servicio) || sortear(azar, 2)? == 0 {
         (de(lado_servicio).primera, division - 1)
     } else {
@@ -374,7 +374,7 @@ pub(crate) fn construir(
     )[..] else {
         unreachable!("un hueco, una conexión");
     };
-    p.puerta(puerta)?;
+    p.puerta_de(puerta, TipoPuerta::Calle)?;
 
     // Alas: el muro de la galería con una puerta por sala, salvo la cámara;
     // la división entre salas, con paso salvo a la cámara; y la puerta del

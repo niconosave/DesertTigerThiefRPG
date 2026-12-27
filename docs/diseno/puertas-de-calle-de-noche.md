@@ -128,3 +128,36 @@ Es la parte grande del trabajo, y la que más cambia la IA.
    dice §3.2.
 ~~3. ¿Está bien que el grupo aprenda a abrir puertas con llave en cualquier
    ruta (§3.4)?~~ Aprobado.
+
+## 7. Implementación (2026-12-27)
+
+- **Rashak:** `ladron` y `cerrajero` en `bandido.ron`.
+- **Tipos de puerta:** `TipoPuerta` (`Adentro`, `Calle`, `Reforzada`) en la
+  puerta, y `Plano::puerta_de` en las recetas:
+  - **de calle:** las de las casas (calles y casa), la principal y la de
+    servicio del palacio, y las del recinto del gran puerto que dan a las
+    calles;
+  - **reforzadas:** la puerta de la muralla del fuerte y su poterna;
+  - **de adentro:** todas las demás.
+- **Mientras la gente duerme:** `horario::duerme_la_gente` mira la tabla de
+  horarios y `Plano::echar_llaves` cierra con llave las de calle y las
+  reforzadas.
+- **Reforzada:** *(agregado mío)* se derriba con 19 o más, en vez de 17.
+- **El grupo abre cualquier puerta con llave:**
+  - **Las reglas.** Ir hacia una puerta con llave es forzarla, si es
+    cerrajero y le quedan intentos, o si no derribarla. Lo intenta uno solo
+    por puerta en cada pulso, y los demás esperan.
+  - **La ruta.** Para el grupo, la puerta con llave es un paso propio
+    (`ClasePaso::ConLlave`), mientras alguien todavía pueda intentarlo. Lleva
+    4 pulsos *(agregado mío)*. En la ruta cuesta como dar la vuelta a una
+    manzana (`COSTO_RUTA_CON_LLAVE`, 40) *(agregado mío)*, para que forzar
+    una casa no sea un atajo.
+- **Al explorar,** el grupo deja para después lo que solo se alcanza por una
+  puerta con llave. Si una casa tiene otra entrada sin llave, entra por esa.
+  Se encontró en la prueba: el grupo forzaba casas para cruzarlas y salir
+  por una ventana.
+- **Prueba:** `de_noche_las_puertas_de_calle_tienen_llave_y_el_grupo_las_abre`.
+- **Velocidad:** 219 contra 216 en la suma de las medias, medidos uno tras
+  otro el mismo día. Es ruido.
+- **Banco:** no cambió.
+- **Pruebas:** las mismas fallas de antes, más la nueva, que pasa.

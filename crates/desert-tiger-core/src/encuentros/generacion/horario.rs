@@ -70,6 +70,14 @@ pub(crate) fn cuantos_duermen(quienes: Quienes, franja: Franja, n: usize) -> usi
     parte(n, fila(quienes)[indice(franja)].1)
 }
 
+/// Si la gente de las casas duerme en esta franja: entonces las puertas de
+/// calle tienen la llave echada (diseño de las puertas de calle, §3.2).
+pub(crate) fn duerme_la_gente(franja: Franja) -> bool {
+    [Sitio::BarrioViejo, Sitio::BarrioNuevo]
+        .into_iter()
+        .any(|s| fila(Quienes::Gente(s))[indice(franja)].1 > 0)
+}
+
 /// Si la guardia de la ciudad sale con el mínimo de parejas: de noche y de
 /// madrugada.
 pub(crate) fn guardia_minima(franja: Franja) -> bool {
