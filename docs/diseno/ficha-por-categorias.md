@@ -179,26 +179,28 @@ sin segmento sólido, como se describe abajo.
 En modo ASCII, el glifo se reemplaza por la letra inicial de la categoría y
 la flecha por `>`.
 
-Los ítems ya no llevan el texto `[C]`/`[R]`. La tabulación del principio de
-la fila son **franjas de 2 celdas**: la primera siempre blanca; si la fila
-está en el segundo nivel de jerarquía, la siguiente es el color
-complementario de la categoría (un borde más); las siguientes, el color de la
-categoría. Las franjas cierran con la flecha «\u{e0b0}» con fondo del color de la
-categoría y glifo blanco, así que el fondo llega hasta el borde izquierdo de
-la línea. Sobre esa base:
+Los ítems ya no llevan el texto `[C]`/`[R]`. La tabulación de las relaciones
+y de sus encabezados es una **cadena de segmentos encadenados** (el estilo de
+las barras de prompts): cada nivel es un tramo de espacios de su color
+seguido de la flecha «\u{e0b0}» pintada en ese color sobre el fondo del tramo
+siguiente. El primer tramo es blanco; en el segundo nivel de jerarquía se
+suma el color complementario de la categoría como borde intermedio; el
+último tramo es el color de la categoría. Así el fondo llega hasta el borde
+izquierdo de la línea y cada nivel se lee como un segmento más. Sobre esa
+base:
 
-- En las **características** no hay segmento: la primera letra va coloreada
-  con el color de su categoría y en negrita, y el resto del texto queda
-  común.
-- En las **relaciones**, el texto de la etiqueta queda común, sin colorear
-  ni siquiera la primera letra: se reconocen solo por la tabulación en
-  franjas terminada en la flecha.
-- Los **encabezados de categorías de relaciones** conservan la etiqueta
-  sólida (fondo de la categoría, texto invertido, flecha final en el mismo
-  color), ahora precedida por la tabulación en franjas con su flecha de fondo.
+- En las **relaciones**, la cadena termina en un tramo del color de la
+  categoría cerrado por la flecha en ese color sobre el fondo común, y el
+  texto de la etiqueta queda común, sin colorear ni siquiera la primera letra.
+- Los **encabezados de categorías de relaciones** llevan la cadena hasta el
+  tramo anterior a la categoría, y continúan con la etiqueta sólida (fondo de
+  la categoría, texto invertido, flecha final en el mismo color).
+- En las **características** no hay cadena ni segmento: la primera letra va
+  coloreada con el color de su categoría y en negrita, sin fondo, y el resto
+  del texto queda común.
 - Los **encabezados de categorías de características** tienen un formato
-  distinto, sin segmento sólido: el glifo y las letras van del color de la
-  categoría, con la primera letra del nombre en blanco.
+  distinto, sin cadena ni segmento sólido: el glifo y las letras van del
+  color de la categoría, con la primera letra del nombre en blanco.
 
 En todos los casos se conserva la tabulación de la jerarquía: lo que está
 dentro de una categoría aparece un nivel a la derecha de donde estaba su

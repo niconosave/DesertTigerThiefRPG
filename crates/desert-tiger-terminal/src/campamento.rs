@@ -222,81 +222,99 @@ fn es_categoria_caracteristica(grupo: Grupo) -> bool {
     )
 }
 
-/// Tabulación del principio de la fila como franjas: la primera blanca, la
-/// segunda el color complementario de la categoría y las siguientes el color
-/// de la categoría; cierra con la flecha sobre el fondo de la categoría. El
-/// selector de foco (`>`) va en la primera franja.
-fn spans_tabulado(
-    niveles: usize,
-    grupo: Grupo,
+/// Cadena de segmentos de la tabulación, al estilo de una barra de prompts:
+/// cada segmento son dos celdas con su fondo, seguidas de la flecha pintada
+/// en su color sobre el fondo del segmento siguiente (o sin fondo, si es el
+/// último y `siguiente` es None). El selector de foco va en el primer
+/// segmento.
+fn spans_cadena(
+    segmentos: &[Color],
+    siguiente: Option<Color>,
     seleccionado: bool,
     ascii: bool,
 ) -> Vec<Span<'static>> {
     let mut spans = vec![];
-    for i in 0..niveles.max(1) {
-        let fondo = match i {
-            0 => Color::White,
-            1 => complemento(grupo.color()),
-            _ => grupo.color(),
-        };
+    for (i, fondo) in segmentos.iter().enumerate() {
         let texto = if i == 0 && seleccionado { "> " } else { "  " };
         spans.push(Span::styled(
             texto,
-            Style::default().fg(Color::Black).bg(fondo),
+            Style::default().fg(Color::Black).bg(*fondo),
+        ));
+        let sig = segmentos.get(i + 1).copied().or(siguiente);
+        let mut estilo = Style::default().fg(*fondo);
+        if let Some(sig) = sig {
+            estilo = estilo.bg(sig);
+        }
+        spans.push(Span::styled(
+            if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
+            estilo,
         ));
     }
-    spans.push(Span::styled(
-        if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
-        Style::default().fg(Color::White).bg(grupo.color()),
-    ));
     spans
 }
 
-/// Línea de un encabezado plegado. Las categorías de relaciones son una
-/// etiqueta sólida con flecha final; las de características van solo con las
-/// letras y el glifo del color del tema y la primera letra en blanco.
-/// Ambas arrancan con la tabulación en franjas terminada en la flecha con
-/// fondo de la categoría.
+/// Línea de un encabezado plegado. Las categorías de características van
+/// solo con las letras y el glifo del color del tema y la primera letra en
+/// blanco, sin franjas ni segmento. Las de relaciones llevan la cadena de
+/// segmentos de tabulación (blanco y, en el segundo nivel, el complementario)
+/// entrando a la etiqueta sólida, cerrada por la flecha final.
 fn linea_encabezado(
     ruta: &[Grupo],
     conteo: usize,
     seleccionado: bool,
     ascii: bool,
-    _estilo_foco: Style,
+    estilo_foco: Style,
 ) -> Line<'static> {
     let grupo = *ruta.last().expect("ruta no vacía");
     let fondo = grupo.color();
-    let mut spans = spans_tabulado(ruta.len(), grupo, seleccionado, ascii);
     if es_categoria_caracteristica(ruta[0]) {
         let nombre = grupo.nombre();
         let (primera, resto) = nombre.split_at(1);
-        spans.push(Span::styled(
-            format!(" {} ", grupo.glifo(ascii)),
-            Style::default().fg(fondo).add_modifier(Modifier::BOLD),
-        ));
-        spans.push(Span::styled(
-            primera.to_owned(),
-            Style::default()
-                .fg(Color::White)
-                .add_modifier(Modifier::BOLD),
-        ));
-        spans.push(Span::styled(
-            format!("{resto} ({conteo})"),
-            Style::default().fg(fondo).add_modifier(Modifier::BOLD),
-        ));
-    } else {
-        spans.push(Span::styled(
-            format!(" {} {} ({conteo}) ", grupo.glifo(ascii), grupo.nombre()),
-            Style::default()
-                .fg(grupo.contrario())
-                .bg(fondo)
-                .add_modifier(Modifier::BOLD),
-        ));
-        spans.push(Span::styled(
-            if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
-            Style::default().fg(fondo),
-        ));
+        let sangria = "  ".repeat(ruta.len() - 1);
+        let prefijo = format!("{sangria}{} ", if seleccionado { ">" } else { " " });
+        return Line::from(vec![
+            Span::styled(
+                prefijo,
+                if seleccionado {
+                    estilo_foco
+                } else {
+                    Style::default()
+                },
+            ),
+            Span::styled(
+                format!("{} ", grupo.glifo(ascii)),
+                Style::default().fg(fondo).add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                primera.to_owned(),
+                Style::default()
+                    .fg(Color::White)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                format!("{resto} ({conteo})"),
+                Style::default().fg(fondo).add_modifier(Modifier::BOLD),
+            ),
+        ]);
     }
+    let fondo_idx = fondo;
+    let previos: Vec<Color> = if ruta.len() >= 2 {
+        vec![Color::White, complemento(fondo_idx)]
+    } else {
+        vec![Color::White]
+    };
+    let mut spans = spans_cadena(&previos, Some(fondo_idx), seleccionado, ascii);
+    spans.push(Span::styled(
+        format!(" {} {} ({conteo}) ", grupo.glifo(ascii), grupo.nombre()),
+        Style::default()
+            .fg(grupo.contrario())
+            .bg(fondo_idx)
+            .add_modifier(Modifier::BOLD),
+    ));
+    spans.push(Span::styled(
+        if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
+        Style::default().fg(fondo_idx),
+    ));
     Line::from(spans)
 }
 
@@ -333,10 +351,17 @@ fn linea_entrada(
             ])
         }
         EntradaFicha::Relacion(_) => {
-            // Tabulación en franjas desde la izquierda, cerrada por la flecha
-            // con fondo de la categoría; el texto queda común, sin colorear
-            // la primera letra.
-            let mut spans = spans_tabulado(ruta.len() + 1, grupo, seleccionado, ascii);
+            // Cadena de segmentos desde la izquierda: blanco, el
+            // complementario en el segundo nivel y el color de la categoría
+            // al final, cerrado por la flecha en ese color sobre el fondo
+            // común. El texto queda común, sin colorear.
+            let fondo = grupo.color();
+            let segmentos: Vec<Color> = if ruta.len() >= 2 {
+                vec![Color::White, complemento(fondo), fondo]
+            } else {
+                vec![Color::White, fondo]
+            };
+            let mut spans = spans_cadena(&segmentos, None, seleccionado, ascii);
             spans.push(Span::styled(" ", base));
             spans.push(Span::styled(nombre.to_owned(), base));
             Line::from(spans)
@@ -1689,19 +1714,47 @@ mod pruebas {
             estilo,
             estilo,
         );
-        // Relación: tabulación en franjas desde la izquierda (blanco y
-        // complementario), flecha con fondo de la categoría y texto común
-        // sin colorear, ni siquiera la primera letra.
-        assert_eq!(linea.spans.len(), 5);
+        // Relación de primer nivel: segmento blanco, flecha blanca sobre el
+        // fondo de la categoría, segmento del color y flecha final sin fondo;
+        // el texto queda común, sin colorear ni siquiera la primera letra.
+        assert_eq!(linea.spans.len(), 6);
         assert_eq!(linea.spans[0].style.bg, Some(Color::White));
-        assert_eq!(linea.spans[1].style.bg, Some(complemento(Grupo::LugaresConocidos.color())));
-        assert_eq!(linea.spans[2].content.as_ref(), "\u{e0b0}");
+        assert_eq!(linea.spans[1].content.as_ref(), "\u{e0b0}");
+        assert_eq!(linea.spans[1].style.fg, Some(Color::White));
+        assert_eq!(linea.spans[1].style.bg, Some(Grupo::LugaresConocidos.color()));
         assert_eq!(linea.spans[2].style.bg, Some(Grupo::LugaresConocidos.color()));
-        assert_eq!(linea.spans[2].style.fg, Some(Color::White));
-        assert_eq!(linea.spans[3].content.as_ref(), " ");
-        assert_eq!(linea.spans[4].content.as_ref(), "Conoce Azul");
-        assert_eq!(linea.spans[4].style.bg, None);
-        assert_eq!(linea.spans[4].style.fg, None);
+        assert_eq!(linea.spans[3].style.fg, Some(Grupo::LugaresConocidos.color()));
+        assert_eq!(linea.spans[3].style.bg, None);
+        assert_eq!(linea.spans[4].content.as_ref(), " ");
+        assert_eq!(linea.spans[5].content.as_ref(), "Conoce Azul");
+        assert_eq!(linea.spans[5].style.bg, None);
+        assert_eq!(linea.spans[5].style.fg, None);
+        // Relación de segundo nivel: blanco, complementario y categoría
+        // encadenados, cada flecha sobre el fondo del segmento siguiente.
+        let deseo = rel(
+            TipoRelacion::Desea,
+            ExtremoRelacion::Concepto(desert_tiger_app::IdConcepto::desde_posicion(1).unwrap()),
+            "Desea: X",
+        );
+        let linea = linea_entrada(
+            &deseo,
+            &[Grupo::Deseos, Grupo::DeseosConceptos],
+            false,
+            false,
+            estilo,
+            estilo,
+        );
+        let fondo = Grupo::DeseosConceptos.color();
+        assert_eq!(linea.spans.len(), 8);
+        assert_eq!(linea.spans[1].style.fg, Some(Color::White));
+        assert_eq!(linea.spans[1].style.bg, Some(complemento(fondo)));
+        assert_eq!(linea.spans[2].style.bg, Some(complemento(fondo)));
+        assert_eq!(linea.spans[3].style.fg, Some(complemento(fondo)));
+        assert_eq!(linea.spans[3].style.bg, Some(fondo));
+        assert_eq!(linea.spans[4].style.bg, Some(fondo));
+        assert_eq!(linea.spans[5].style.fg, Some(fondo));
+        assert_eq!(linea.spans[5].style.bg, None);
+        assert_eq!(linea.spans[7].content.as_ref(), "Desea: X");
     }
 
     #[test]
@@ -1733,17 +1786,18 @@ mod pruebas {
             false,
             Style::default(),
         );
-        // Tabulación blanca + flecha con fondo, glifo del color, primera
-        // letra blanca y el resto del nombre del color, sin segmento sólido.
-        assert_eq!(linea.spans[0].style.bg, Some(Color::White));
-        assert_eq!(linea.spans[1].style.bg, Some(Grupo::Salud.color()));
-        assert_eq!(linea.spans[2].style.fg, Some(Grupo::Salud.color()));
-        assert_eq!(linea.spans[3].content.as_ref(), "S");
-        assert_eq!(linea.spans[3].style.fg, Some(Color::White));
-        assert_eq!(linea.spans[4].content.as_ref(), "alud (2)");
-        assert_eq!(linea.spans[4].style.fg, Some(Grupo::Salud.color()));
-        assert_eq!(linea.spans[4].style.bg, None);
-        assert_eq!(linea.spans.len(), 5);
+        // Sin franjas ni fondo: prefijo común, glifo del color, primera letra
+        // blanca y el resto del nombre del color de la categoría.
+        assert_eq!(linea.spans.len(), 4);
+        assert_eq!(linea.spans[0].style.bg, None);
+        assert!(linea.spans[1].content.contains(Grupo::Salud.glifo(false)));
+        assert_eq!(linea.spans[1].style.fg, Some(Grupo::Salud.color()));
+        assert_eq!(linea.spans[1].style.bg, None);
+        assert_eq!(linea.spans[2].content.as_ref(), "S");
+        assert_eq!(linea.spans[2].style.fg, Some(Color::White));
+        assert_eq!(linea.spans[3].content.as_ref(), "alud (2)");
+        assert_eq!(linea.spans[3].style.fg, Some(Grupo::Salud.color()));
+        assert_eq!(linea.spans[3].style.bg, None);
     }
 
     #[test]
