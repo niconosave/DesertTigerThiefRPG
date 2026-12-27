@@ -466,13 +466,22 @@ pub enum Situacion {
     SinAvance,
     /// Hay caídos que no se pudieron sacar.
     EvacuacionIncompleta { caidos: Vec<IdFicha> },
+    /// La puerta con llave resistió todos los intentos de `ficha`, y hay
+    /// otro camino sin pasar por ella (puertas de calle, §9).
+    PuertaResiste {
+        puerta: IdElementoLocal,
+        ficha: IdFicha,
+    },
 }
 impl Situacion {
     /// Si puede volver a ofrecerse en el mismo plan después de respondida.
     pub fn repetible(&self) -> bool {
         matches!(
             self,
-            Self::Inactividad | Self::SinAvance | Self::EvacuacionIncompleta { .. }
+            Self::Inactividad
+                | Self::SinAvance
+                | Self::EvacuacionIncompleta { .. }
+                | Self::PuertaResiste { .. }
         )
     }
 }
@@ -496,6 +505,10 @@ pub enum Opcion {
     Reintentar,
     Auxiliar,
     Abandonar,
+    /// Volver a intentar con la puerta que resistió.
+    SeguirIntentando,
+    /// Dejar la puerta y buscar otro camino.
+    OtroCamino,
 }
 /// Decisión que un plan le ofrece al jugador. Mientras está pendiente el
 /// encuentro no avanza.
@@ -515,6 +528,7 @@ impl Oportunidad {
             Opcion::Esperar,
             Opcion::Reintentar,
             Opcion::Auxiliar,
+            Opcion::OtroCamino,
         ]
         .into_iter()
         .find(|o| self.opciones.contains(o))

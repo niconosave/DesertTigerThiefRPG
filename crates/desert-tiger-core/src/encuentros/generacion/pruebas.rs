@@ -2789,3 +2789,52 @@ fn de_noche_las_puertas_de_calle_tienen_llave_y_el_grupo_las_abre() {
     }
     assert!(intentos > 0, "el grupo abre una puerta con llave");
 }
+
+/// Si la puerta con llave resiste todos los intentos de uno y hay otro
+/// camino, el jugador elige; con «buscar otro camino», nadie vuelve a
+/// intentar con esa puerta (diseño de las puertas de calle, §9).
+#[test]
+fn la_puerta_que_resiste_se_le_pregunta_al_jugador_si_hay_otro_camino() {
+    let m = calles_gobernadas(false);
+    let mut preguntas = 0;
+    for s in 1..=8 {
+        let sit = SituacionMision {
+            hora: 1,
+            ..situacion(Mision::Matar(actor(2)))
+        };
+        let mut e =
+            Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &sit, s, &mut Lcg(s)).unwrap();
+        // Nadie es cerrajero ni puede derribar más de una vez: el primer
+        // golpe que no la derriba agota los intentos.
+        for f in e.fichas.iter_mut().filter(|f| f.aliado) {
+            f.cerrajero = false;
+            f.fallos_derribando = MAX_FALLOS - 1;
+        }
+        let mut azar = Lcg(s ^ 0x9e37);
+        while e.pulso < 200 && e.desenlace.is_none() && !e.bloqueado {
+            if let Some(o) = e.direccion.oportunidad.clone() {
+                let Situacion::PuertaResiste { puerta, .. } = o.situacion else {
+                    break;
+                };
+                preguntas += 1;
+                e.elegir(Opcion::OtroCamino).unwrap();
+                for _ in 0..20 {
+                    e.avanzar(&mut azar).unwrap();
+                    assert!(
+                        !e.sucesos.iter().any(|x| matches!(
+                            x,
+                            Suceso::GolpeAPuerta { elemento, .. } if *elemento == puerta
+                        )),
+                        "nadie vuelve a esa puerta"
+                    );
+                    if e.direccion.oportunidad.is_some() || e.desenlace.is_some() {
+                        break;
+                    }
+                }
+                break;
+            }
+            e.avanzar(&mut azar).unwrap();
+        }
+    }
+    assert!(preguntas > 0, "alguna vez se pregunta");
+}

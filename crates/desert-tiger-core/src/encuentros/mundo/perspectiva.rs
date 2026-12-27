@@ -198,7 +198,7 @@ impl Terreno for Perspectiva<'_> {
             // nadie, es una pared.
             Some(v) => self.recordado_en(v, p, |e| {
                 matches!(e.clase, ClaseElemento::Obstaculo)
-                    || (con_llave_echada(e) && !self.enc.grupo_abre_con_llave())
+                    || (con_llave_echada(e) && !self.enc.grupo_la_abre(e.id))
             }),
         }
     }
@@ -213,7 +213,7 @@ impl Terreno for Perspectiva<'_> {
                         estado: EstadoPuerta::Cerrada,
                         ..
                     }
-                ) && (!con_llave_echada(e) || self.enc.grupo_abre_con_llave())
+                ) && (!con_llave_echada(e) || self.enc.grupo_la_abre(e.id))
             }),
         }
     }

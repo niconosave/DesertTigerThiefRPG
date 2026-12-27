@@ -69,6 +69,19 @@ impl Encuentro {
         if self.direccion.oportunidad.is_some() {
             return;
         }
+        if let Some((puerta, ficha)) = self.puerta_que_resistio() {
+            let plan = self.plan_activo(true).map(|p| p.id).unwrap_or(IdPlan(0));
+            let mut opciones = vec![Opcion::SeguirIntentando, Opcion::OtroCamino];
+            if !self.retirandose() {
+                opciones.push(Opcion::Retirarse);
+            }
+            self.direccion.oportunidad = Some(Oportunidad {
+                plan,
+                situacion: Situacion::PuertaResiste { puerta, ficha },
+                opciones,
+            });
+            return;
+        }
         if let Some(plan) = self.plan_activo(true).cloned()
             && let Some((situacion, opciones)) = self.oportunidad_de_plan(&plan)
             && (situacion.repetible() || !plan.respondidas.contains(&situacion))
@@ -92,6 +105,35 @@ impl Encuentro {
                 opciones,
             });
         }
+    }
+    /// La puerta con llave a la que, en este pulso, uno del grupo le agotó
+    /// todos sus intentos, si hay otro camino a donde iba sin pasar por
+    /// puertas con llave: su ruta ya no cuenta con ellas. Sin otro camino no
+    /// se pregunta: siguen intentando los demás (puertas de calle, §9).
+    fn puerta_que_resistio(&self) -> Option<(IdElementoLocal, IdFicha)> {
+        self.sucesos.iter().find_map(|s| {
+            let (ficha, puerta) = match s {
+                Suceso::CerraduraResiste { ficha, elemento }
+                | Suceso::GolpeAPuerta {
+                    ficha,
+                    elemento,
+                    derribada: false,
+                } => (*ficha, *elemento),
+                _ => return None,
+            };
+            let i = self.indice_de(ficha)?;
+            let f = &self.fichas[i];
+            if !f.aliado
+                || f.abre_con_llave()
+                || self.direccion.puertas_descartadas.contains(&puerta)
+            {
+                return None;
+            }
+            let destino = *self.direccion.destinos.get(&ficha)?;
+            self.mapa_rutas(i)
+                .contains_key(&destino)
+                .then_some((puerta, ficha))
+        })
     }
     /// Respuesta del jugador a la oportunidad pendiente. No ejecuta un pulso:
     /// cambia de plan o deja una consigna, y la elección se registra como
@@ -134,6 +176,17 @@ impl Encuentro {
             // auxiliar sigue trabado y la pregunta vuelve.
             (Situacion::EvacuacionIncompleta { .. }, _) => {
                 self.responder_evacuacion(opcion == Opcion::Abandonar)?;
+            }
+            (Situacion::PuertaResiste { ficha, .. }, Opcion::SeguirIntentando) => {
+                if let Some(i) = self.indice_de(*ficha) {
+                    self.fichas[i].fallos_forzando = 0;
+                    self.fichas[i].fallos_derribando = 0;
+                    self.contexto.revision_geometria += 1;
+                }
+            }
+            (Situacion::PuertaResiste { puerta, .. }, Opcion::OtroCamino) => {
+                self.direccion.puertas_descartadas.insert(*puerta);
+                self.contexto.revision_geometria += 1;
             }
             (_, Opcion::Retirarse) => self.reconsiderar(true),
             // Hacerse fuertes es prepararse para pelear: el grupo queda en

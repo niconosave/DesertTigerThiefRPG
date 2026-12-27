@@ -177,3 +177,17 @@ Es la parte grande del trabajo, y la que más cambia la IA.
 - **Sigue abierto,** y el usuario lo va a pensar: si nadie del grupo puede
   abrirla, la puerta vuelve a ser una pared. Si era la única salida, el
   grupo queda encerrado. Va a la [deuda técnica](../pendientes/deuda-tecnica.md).
+
+## 9. La puerta que no cede: decide el jugador
+
+Cuando uno del grupo agota sus intentos con una puerta con llave, se le pregunta
+al jugador **solo si ya hay otro camino** a donde iba sin pasar por puertas con
+llave. Si no hay otro camino, no se pregunta: siguen intentando los que todavía
+pueden, como hasta ahora.
+
+Opciones:
+
+- **Seguir intentando:** el que falló recupera sus intentos.
+- **Buscar otro camino:** para el grupo esa puerta pasa a ser una pared. Nadie
+  vuelve a intentar con ella en lo que queda del encuentro.
+- **Retirarse:** solo aparece si no se estaban retirando ya.

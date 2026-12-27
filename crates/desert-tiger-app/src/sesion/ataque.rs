@@ -344,6 +344,20 @@ fn decision_visible(
             }
             .into()
         }
+        Situacion::PuertaResiste { ficha, .. } => {
+            let quien = de_ficha(*ficha).unwrap_or_else(|| "El grupo".into());
+            if m.retirandose() {
+                format!(
+                    "La puerta no cede: {quien} ya lo intentó todo. Hay otro camino. \
+                     ¿Siguen intentando o buscan otro camino?"
+                )
+            } else {
+                format!(
+                    "La puerta no cede: {quien} ya lo intentó todo. Hay otro camino. \
+                     ¿Siguen intentando, buscan otro camino o se retiran?"
+                )
+            }
+        }
         Situacion::EvacuacionIncompleta { caidos } => format!(
             "Quedan adentro, caídos: {}.",
             caidos
@@ -395,6 +409,8 @@ fn decision_visible(
             Opcion::Reintentar => "Reintentar",
             Opcion::Auxiliar => "Volver por ellos",
             Opcion::Abandonar => "Irse sin ellos",
+            Opcion::SeguirIntentando => "Seguir intentando",
+            Opcion::OtroCamino => "Buscar otro camino",
         }
     };
     let por_defecto = o.por_defecto();

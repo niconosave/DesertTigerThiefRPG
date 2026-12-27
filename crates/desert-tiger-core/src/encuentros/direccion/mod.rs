@@ -46,6 +46,10 @@ pub(super) struct Direccion {
     /// se aleja de quién.
     pub(in crate::encuentros) previas: BTreeMap<IdFicha, Posicion>,
     pub(in crate::encuentros) decision_evacuacion: Vec<IdFicha>,
+    /// Las puertas con llave que el jugador mandó dejar: para el grupo son
+    /// una pared, aunque alguien pueda seguir intentando (puertas de calle,
+    /// §9).
+    pub(in crate::encuentros) puertas_descartadas: BTreeSet<IdElementoLocal>,
     /// Decisión que espera al jugador: el encuentro no avanza hasta que elija.
     pub(in crate::encuentros) oportunidad: Option<Oportunidad>,
     /// Temple por bando (aliado = true).

@@ -35,6 +35,12 @@ impl Encuentro {
         self.fichas.iter().any(|f| f.aliado && f.abre_con_llave())
     }
 
+    /// Si para el grupo esa puerta con llave se puede abrir: alguien tiene
+    /// intentos y el jugador no mandó dejarla.
+    pub(crate) fn grupo_la_abre(&self, puerta: IdElementoLocal) -> bool {
+        self.grupo_abre_con_llave() && !self.direccion.puertas_descartadas.contains(&puerta)
+    }
+
     /// Lo que suma al derribar: ser fuerte y llevar una maza.
     pub(crate) fn bono_derribar(f: &Ficha) -> usize {
         usize::from(f.fuerte) * BONO_DERRIBAR

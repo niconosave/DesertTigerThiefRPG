@@ -712,6 +712,7 @@ impl Encuentro {
                 destinos: BTreeMap::new(),
                 previas: BTreeMap::new(),
                 decision_evacuacion: Vec::new(),
+                puertas_descartadas: BTreeSet::new(),
                 oportunidad: None,
                 temple: BTreeMap::from([
                     (true, EstadoTemple::default()),
