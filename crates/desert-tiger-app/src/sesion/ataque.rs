@@ -732,14 +732,41 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
             }
             Suceso::Agarrado { ficha, .. } => {
                 let f = m.ficha(*ficha)?;
-                m.ficha_observable(f).then(|| {
-                    format!("{} se agarra de la pared.", nombre(f.identidad))
-                })
+                m.ficha_observable(f)
+                    .then(|| format!("{} se agarra de la pared.", nombre(f.identidad)))
             }
             Suceso::Trepa { ficha, .. } => {
                 let f = m.ficha(*ficha)?;
                 m.ficha_observable(f)
                     .then(|| format!("{} trepa un nivel.", nombre(f.identidad)))
+            }
+            // Los caminos de infiltración (contrato 20, §11.11), si se ven.
+            Suceso::Ventana { ficha, .. } => {
+                let f = m.ficha(*ficha)?;
+                m.ficha_observable(f)
+                    .then(|| format!("{} pasa por la ventana.", nombre(f.identidad)))
+            }
+            Suceso::CerraduraForzada { ficha, .. } => {
+                let f = m.ficha(*ficha)?;
+                m.ficha_observable(f)
+                    .then(|| format!("{} fuerza la cerradura.", nombre(f.identidad)))
+            }
+            Suceso::CerraduraResiste { ficha, .. } => {
+                let f = m.ficha(*ficha)?;
+                m.ficha_observable(f)
+                    .then(|| "La cerradura no cede.".to_string())
+            }
+            Suceso::GolpeAPuerta {
+                ficha, derribada, ..
+            } => {
+                let f = m.ficha(*ficha)?;
+                m.ficha_observable(f).then(|| {
+                    if *derribada {
+                        format!("{} derriba la puerta.", nombre(f.identidad))
+                    } else {
+                        format!("{} golpea la puerta.", nombre(f.identidad))
+                    }
+                })
             }
             Suceso::Caida { ficha, dano, .. } => {
                 let f = m.ficha(*ficha)?;
@@ -753,9 +780,8 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
             }
             Suceso::Derribado { ficha, .. } => {
                 let f = m.ficha(*ficha)?;
-                m.ficha_observable(f).then(|| {
-                    format!("{} queda derribado en el piso.", nombre(f.identidad))
-                })
+                m.ficha_observable(f)
+                    .then(|| format!("{} queda derribado en el piso.", nombre(f.identidad)))
             }
             _ => None,
         })

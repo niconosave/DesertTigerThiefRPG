@@ -3,8 +3,8 @@
 //! para analizar combates, no para el jugador.
 use crate::encuentro::{EncuadreEncuentro, IndicacionVisible};
 use desert_tiger_core::encuentros::{
-    Celda, ClaseDistraccion, Encuentro, FaseComportamiento, Ficha, IdFicha, MotivoComportamiento,
-    Papel, Posicion, Suceso, Traza,
+    Celda, ClaseDistraccion, ClaseElemento, Encuentro, FaseComportamiento, Ficha, IdElementoLocal,
+    IdFicha, MAX_FALLOS, MotivoComportamiento, Papel, Posicion, Suceso, Traza,
 };
 use desert_tiger_core::encuentros::{Identidad, Pieza, ResultadoGolpe};
 use std::fmt::Write;
@@ -188,6 +188,20 @@ fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
         MotivoComportamiento::Liberado { rescatado } => format!("{} liberado", e(rescatado)),
         MotivoComportamiento::ConElBotin { portador } => format!("{} lleva el botín", e(portador)),
     }
+}
+
+/// El tipo de cerradura de la puerta, para el registro.
+fn cerradura(m: &Encuentro, elemento: IdElementoLocal) -> String {
+    m.elementos
+        .iter()
+        .find(|el| el.id == elemento)
+        .and_then(|el| match &el.clase {
+            ClaseElemento::PuertaManual {
+                cerradura: Some(c), ..
+            } => Some(format!(" ({})", c.tipo.nombre())),
+            _ => None,
+        })
+        .unwrap_or_default()
 }
 
 fn bando(aliado: bool) -> &'static str {
@@ -563,6 +577,49 @@ pub(super) fn pulso(
             Suceso::PuertaCambiada { por, estado, .. } => {
                 Some(format!("{} deja la puerta {estado:?}", e(*por)))
             }
+            // Los caminos de infiltración (contrato 20, §11.11).
+            Suceso::Ventana {
+                ficha,
+                desde,
+                hasta,
+            } => Some(format!(
+                "{} pasa por la ventana ({},{},{}) → ({},{},{})",
+                e(*ficha),
+                desde.x,
+                desde.y,
+                desde.z,
+                hasta.x,
+                hasta.y,
+                hasta.z
+            )),
+            Suceso::CerraduraForzada { ficha, elemento } => Some(format!(
+                "{} forzó la puerta{}",
+                e(*ficha),
+                cerradura(m, *elemento)
+            )),
+            Suceso::CerraduraResiste { ficha, elemento } => Some(format!(
+                "{} fuerza la puerta{}: no cede, {} de {MAX_FALLOS}",
+                e(*ficha),
+                cerradura(m, *elemento),
+                m.ficha(*ficha).map_or(0, |f| f.fallos_forzando)
+            )),
+            Suceso::GolpeAPuerta {
+                ficha,
+                elemento,
+                derribada: true,
+            } => Some(format!(
+                "{} derribó la puerta{}",
+                e(*ficha),
+                cerradura(m, *elemento)
+            )),
+            Suceso::GolpeAPuerta {
+                ficha, elemento, ..
+            } => Some(format!(
+                "{} golpea la puerta{}: no cede, {} de {MAX_FALLOS}",
+                e(*ficha),
+                cerradura(m, *elemento),
+                m.ficha(*ficha).map_or(0, |f| f.fallos_derribando)
+            )),
             Suceso::Oye { guardia, ruido } => Some(format!(
                 "{} oye algo en ({},{}) y va a mirar",
                 e(*guardia),
@@ -678,6 +735,30 @@ pub(super) fn pulso(
         })
     };
     let _ = writeln!(s, "Planes: Grupo {} · Banda {}", plan(true), plan(false));
+    // El camino de infiltración del plan: el elegido, con su palabra, y los
+    // descartados.
+    if let Some(p) = m.plan_activo(true)
+        && (p.ingreso.elegido.is_some() || !p.ingreso.descartados.is_empty())
+    {
+        let nombre_camino = |id| m.camino(id).map_or("?".to_owned(), |c| c.nombre.clone());
+        let mut linea = match p.ingreso.elegido.and_then(|id| m.camino(id)) {
+            Some(c) => format!("Camino: va a {} ({})", c.nombre, c.vigilancia.palabra()),
+            None => "Camino: ninguno".to_owned(),
+        };
+        if let Some(a) = p.ingreso.abre {
+            linea.push_str(&format!(" · abre {}", e(a)));
+        }
+        if !p.ingreso.descartados.is_empty() {
+            let d: Vec<String> = p
+                .ingreso
+                .descartados
+                .iter()
+                .map(|id| nombre_camino(*id))
+                .collect();
+            linea.push_str(&format!(" · descartados: {}", d.join(", ")));
+        }
+        let _ = writeln!(s, "{linea}");
+    }
     if let Some(o) = m.oportunidad() {
         let _ = writeln!(
             s,

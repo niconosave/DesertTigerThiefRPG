@@ -188,9 +188,14 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
     cerradura cuenta para elegir cuando el grupo ya vio la reja (§11.3): antes,
     un ladrón sin cerrajero elige la alcantarilla y, al ver la reja, la
     derriba. Medido: +2 % en la media de los pulsos.
-17. [ ] Los registros y la narración: «X pasa por la ventana.», «X fuerza la
+17. [x] Los registros y la narración: «X pasa por la ventana.», «X fuerza la
     cerradura.», «La cerradura no cede.», «X golpea la puerta.» y «X derriba
     la puerta.». Commit.
+    *Hecho:* en el registro, cada pulso dice el camino («Camino: va a la
+    ventana de los aposentos (poco vigilado) · abre Nadin · descartados:
+    alcantarilla») y cada intento con su cuenta («fuerza la puerta (cerradura
+    de guardas): no cede, 1 de 3»). Por qué se descartó un camino no queda
+    escrito: el plan no lo guarda.
 18. [ ] Prueba jugable del usuario en el palacio, con un cerrajero y sin él. Lo que haya que cambiar va
     primero a los documentos.
 

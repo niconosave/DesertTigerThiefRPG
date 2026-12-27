@@ -594,7 +594,7 @@ impl Identidad {
 
 /// Fallos seguidos que una ficha admite en cada acrobacia: al llegar a este
 /// tope ya no la intenta, hasta que logre moverse sin fallar (contrato 17).
-pub(crate) const MAX_FALLOS: u8 = 3;
+pub const MAX_FALLOS: u8 = 3;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Ficha {
