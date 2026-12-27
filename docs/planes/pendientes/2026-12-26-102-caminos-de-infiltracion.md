@@ -139,7 +139,7 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
 10. [x] Trepar hasta arriba de un piso (`agarrable`). Prueba: se sube al techo
     de una casa de un piso. Medir contra el commit anterior; si empeora
     mucho, se vuelve al documento antes de seguir. Commit.
-11. [ ] La vista en varios niveles (forma A): `ve` sin la misma altura,
+11. [x] La vista en varios niveles (forma A): `ve` sin la misma altura,
     `linea_libre_3d` y `cono` con las alturas donde alguien puede estar.
     Prueba: la de visibilidad de la forma A. Medir contra el commit anterior.
     Si el pulso medio sube menos de un 15 % en el palacio, el fuerte y el gran

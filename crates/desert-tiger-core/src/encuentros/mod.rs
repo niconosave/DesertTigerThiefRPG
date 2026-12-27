@@ -3587,6 +3587,28 @@ mod pruebas {
     }
 
     #[test]
+    fn la_vista_llega_a_otras_alturas_pero_no_atraviesa_un_piso() {
+        let e = Encuentro::fijo_matar(
+            &mundo(2, 1),
+            &[actor(0)],
+            actor(1),
+            &[],
+            &mut Dado(0),
+            RecetaDePrueba::Prueba(MapaPrueba::DosAlturas),
+        )
+        .unwrap();
+        let en = |x, y, z| Posicion { x, y, z };
+        // Desde el borde de la plataforma se ve la planta baja.
+        assert!(e.suelo(en(13, 11, 1)));
+        assert!(e.ve(en(18, 9, 4), (-1, 0), en(13, 11, 1)));
+        // Desde abajo no se ve a quien está arriba, a través del piso.
+        assert!(e.suelo(en(24, 8, 4)));
+        assert!(!e.ve(en(22, 8, 1), (1, 0), en(24, 8, 4)));
+        // A la misma altura, como siempre.
+        assert!(e.ve(en(20, 8, 4), (1, 0), en(24, 8, 4)));
+    }
+
+    #[test]
     fn puerta_con_llave_se_fuerza_o_se_derriba_y_el_golpe_se_oye_lejos() {
         let armar = || {
             let mut e = Encuentro::fijo_matar(

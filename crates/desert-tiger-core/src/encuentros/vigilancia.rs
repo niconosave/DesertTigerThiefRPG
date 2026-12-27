@@ -810,7 +810,35 @@ impl Encuentro {
 
     /// Ninguna casilla entre `a` y `b` (sin contarlas) tapa la vista.
     pub(super) fn linea_libre(&self, a: Posicion, b: Posicion) -> bool {
-        linea(a, b).iter().all(|q| !self.opaca(*q))
+        if a.z == b.z {
+            return linea(a, b).iter().all(|q| !self.opaca(*q));
+        }
+        self.linea_libre_3d(a, b)
+    }
+
+    /// La línea entre dos alturas (contrato 20, §11.4): en cada columna que
+    /// cruza, las alturas por donde pasa. Además de lo que tapa a la misma
+    /// altura, tapan los pisos: nadie ve a través de uno.
+    fn linea_libre_3d(&self, a: Posicion, b: Posicion) -> bool {
+        let mut columnas = vec![(a.x, a.y)];
+        columnas.extend(linea(a, b).iter().map(|q| (q.x, q.y)));
+        columnas.push((b.x, b.y));
+        let n = (columnas.len() - 1) as f32;
+        let (za, zb) = (f32::from(a.z), f32::from(b.z));
+        let altura = |t: f32| za + (zb - za) * t.clamp(0.0, 1.0);
+        let (bajo, alto) = (a.z.min(b.z), a.z.max(b.z));
+        columnas.iter().enumerate().all(|(k, &(x, y))| {
+            let (t0, t1) = ((k as f32 - 0.5) / n, (k as f32 + 0.5) / n);
+            let (h0, h1) = (altura(t0), altura(t1));
+            let desde = (h0.min(h1).round() as u16).clamp(bajo, alto);
+            let hasta = (h0.max(h1).round() as u16).clamp(bajo, alto);
+            (desde..=hasta).all(|z| {
+                let q = Posicion { x, y, z };
+                q == a
+                    || q == b
+                    || !(self.opaca(q) || matches!(self.terreno(q), Some(Celda::Suelo)))
+            })
+        })
     }
 
     /// Si desde `desde` se ve `q` mirando alrededor: al alcance de la vista
@@ -823,11 +851,16 @@ impl Encuentro {
     /// su cono y sin nada en el medio. Lo que tiene a la espalda no lo ve,
     /// aunque esté al lado.
     pub fn ve(&self, desde: Posicion, mirada: (i8, i8), q: Posicion) -> bool {
-        if q.z != desde.z || q == desde {
+        // En varios niveles (contrato 20, §11.4): hacia arriba o hacia abajo,
+        // hasta donde ve de lado.
+        if q == desde || q.z.abs_diff(desde.z) > ALCANCE_VISTA {
             return false;
         }
         let d = distancia(desde, q);
-        if d <= 1 && !self.contacto(desde, q) {
+        if q.z == desde.z && d <= 1 && !self.contacto(desde, q) {
+            return false;
+        }
+        if q.x == desde.x && q.y == desde.y {
             return false;
         }
         d <= ALCANCE_VISTA
@@ -846,11 +879,27 @@ impl Encuentro {
             desde.x.saturating_sub(ALCANCE_VISTA),
             desde.y.saturating_sub(ALCANCE_VISTA),
         );
+        // Las alturas donde alguien puede estar: parado, colgado o nadando.
+        let z0 = desde.z.saturating_sub(ALCANCE_VISTA);
+        let z1 = (desde.z + ALCANCE_VISTA).min(self.altura.saturating_sub(1));
         for y in y0..=(desde.y + ALCANCE_VISTA).min(self.alto.saturating_sub(1)) {
             for x in x0..=(desde.x + ALCANCE_VISTA).min(self.ancho.saturating_sub(1)) {
-                let q = Posicion { x, y, z: desde.z };
-                if self.suelo(q) && self.ve(desde, mirada, q) {
-                    v.push(q);
+                if !en_cono(
+                    mirada,
+                    i32::from(x) - i32::from(desde.x),
+                    i32::from(y) - i32::from(desde.y),
+                ) {
+                    continue;
+                }
+                for z in z0..=z1 {
+                    let q = Posicion { x, y, z };
+                    let puede_estar = self.suelo(q)
+                        || (z != desde.z
+                            && (mundo::terreno::en_pared(self, q)
+                                || mundo::terreno::en_superficie(self, q)));
+                    if puede_estar && self.ve(desde, mirada, q) {
+                        v.push(q);
+                    }
                 }
             }
         }
