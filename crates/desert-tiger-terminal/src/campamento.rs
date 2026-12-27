@@ -527,9 +527,11 @@ pub(crate) struct EstadoCampamento {
     ficha: Option<VistaFicha>,
     /// Fila visible enfocada (encabezado o entrada); ver `filas`.
     fila: Option<usize>,
-    /// Categorías que el jugador plegó/desplegó a mano, por ruta. Lo que no
-    /// está acá sigue la regla por defecto (ver `colapsada`).
-    pliegues: BTreeMap<Ruta, bool>,
+    /// Categorías que el jugador plegó/desplegó a mano, por elemento y ruta:
+    /// la memoria es de cada ficha (personaje, lugar…), no de la sesión, y
+    /// vive en este estado, que se descarta al abandonar el campamento. Lo
+    /// que no está acá sigue la regla por defecto (ver `colapsada`).
+    pliegues: BTreeMap<(ExtremoRelacion, Ruta), bool>,
     pagina: Cell<usize>,
     dimensiones_detalle: Cell<(u16, u16)>,
     error: Option<String>,
@@ -667,21 +669,26 @@ impl EstadoCampamento {
             .sum()
     }
 
-    /// Si una categoría está plegada: manda lo que eligió el jugador; si no
-    /// eligió nada, Salud siempre desplegada y el resto plegado si pasa de 4.
+    /// Si una categoría está plegada para el elemento de la ficha actual:
+    /// manda lo que eligió el jugador para ese elemento; si no eligió nada,
+    /// Salud siempre desplegada y el resto plegado desde 4 ítems.
     fn colapsada(&self, arbol: &BTreeMap<Ruta, Vec<usize>>, ruta: &[Grupo]) -> bool {
-        Self::colapsada_en(&self.pliegues, arbol, ruta)
+        match self.ficha.as_ref() {
+            Some(ficha) => Self::colapsada_en(&self.pliegues, ficha.elemento, arbol, ruta),
+            None => false,
+        }
     }
 
     fn colapsada_en(
-        pliegues: &BTreeMap<Ruta, bool>,
+        pliegues: &BTreeMap<(ExtremoRelacion, Ruta), bool>,
+        elemento: ExtremoRelacion,
         arbol: &BTreeMap<Ruta, Vec<usize>>,
         ruta: &[Grupo],
     ) -> bool {
-        if let Some(&plegada) = pliegues.get(ruta) {
+        if let Some(&plegada) = pliegues.get(&(elemento, ruta.to_vec())) {
             return plegada;
         }
-        ruta != [Grupo::Salud] && Self::conteo(arbol, ruta) > 4
+        ruta != [Grupo::Salud] && Self::conteo(arbol, ruta) >= 4
     }
 
     /// Filas visibles ahora: encabezados y entradas no plegadas, en el orden
@@ -694,8 +701,9 @@ impl EstadoCampamento {
         let mut filas = vec![];
         fn emitir(
             prefijo: &[Grupo],
+            elemento: ExtremoRelacion,
             arbol: &BTreeMap<Ruta, Vec<usize>>,
-            pliegues: &BTreeMap<Ruta, bool>,
+            pliegues: &BTreeMap<(ExtremoRelacion, Ruta), bool>,
             salida: &mut Vec<Fila>,
         ) {
             let mut hijos: Vec<Grupo> = vec![];
@@ -711,18 +719,19 @@ impl EstadoCampamento {
             for hijo in hijos {
                 let mut ruta = prefijo.to_vec();
                 ruta.push(hijo);
-                let plegada = EstadoCampamento::colapsada_en(pliegues, arbol, &ruta);
+                let plegada = EstadoCampamento::colapsada_en(pliegues, elemento, arbol, &ruta);
                 if plegada {
                     salida.push(Fila::Encabezado(ruta.clone()));
                 } else {
                     if let Some(indices) = arbol.get(&ruta) {
                         salida.extend(indices.iter().map(|&i| Fila::Entrada(i)));
                     }
-                    emitir(&ruta, arbol, pliegues, salida);
+                    emitir(&ruta, elemento, arbol, pliegues, salida);
                 }
             }
         }
-        emitir(&[], &arbol, &self.pliegues, &mut filas);
+        let elemento = self.ficha.as_ref().expect("hay ficha: se cortó arriba").elemento;
+        emitir(&[], elemento, &arbol, &self.pliegues, &mut filas);
         filas
     }
 
@@ -731,9 +740,12 @@ impl EstadoCampamento {
     }
 
     fn alternar(&mut self, ruta: &Ruta) {
+        let Some(elemento) = self.ficha.as_ref().map(|f| f.elemento) else {
+            return;
+        };
         let arbol = self.arbol();
         let actual = self.colapsada(&arbol, ruta);
-        self.pliegues.insert(ruta.clone(), !actual);
+        self.pliegues.insert((elemento, ruta.clone()), !actual);
         self.pagina.set(0);
         // Si se plegó una categoría y el foco quedó en una fila que ya no se
         // ve, el foco baja a su encabezado.
@@ -787,8 +799,11 @@ impl EstadoCampamento {
         let Some(mut destino) = ruta_destino else {
             return;
         };
+        let Some(elemento) = self.ficha.as_ref().map(|f| f.elemento) else {
+            return;
+        };
         loop {
-            self.pliegues.insert(destino.clone(), true);
+            self.pliegues.insert((elemento, destino.clone()), true);
             let filas = self.filas();
             if let Some(pos) = filas
                 .iter()
@@ -810,8 +825,10 @@ impl EstadoCampamento {
     fn enfocar_entrada(&mut self, i: usize) {
         if let Some(entrada) = self.ficha.as_ref().and_then(|f| f.entradas.get(i)) {
             let ruta = ruta_de(entrada);
-            for k in 1..=ruta.len() {
-                self.pliegues.insert(ruta[..k].to_vec(), false);
+            if let Some(elemento) = self.ficha.as_ref().map(|f| f.elemento) {
+                for k in 1..=ruta.len() {
+                    self.pliegues.insert((elemento, ruta[..k].to_vec()), false);
+                }
             }
         }
         self.fila = self.filas().iter().position(|f| matches!(f, Fila::Entrada(x) if *x == i));
@@ -1687,6 +1704,34 @@ mod pruebas {
         );
     }
 
+    fn elemento_prueba() -> ExtremoRelacion {
+        ExtremoRelacion::Actor(desert_tiger_app::IdActor::desde_posicion(0).unwrap())
+    }
+
+    #[test]
+    fn el_pliegue_se_recuerda_por_elemento_y_el_default_es_desde_4() {
+        use desert_tiger_app::IdActor;
+        let saberes = vec![Grupo::Capacidades, Grupo::Saberes];
+        let mut e = estado_sintetico(vec![car("guerrero"), car("guerrero")]);
+        // Con 2 ítems arranca desplegada; el jugador la pliega.
+        assert!(e.filas().iter().any(|f| matches!(f, Fila::Entrada(_))));
+        e.alternar(&saberes);
+        assert!(!e.filas().iter().any(|f| matches!(f, Fila::Entrada(_))));
+        // Para otro elemento no hay memoria: vuelve el default (desplegada).
+        e.ficha.as_mut().unwrap().elemento =
+            ExtremoRelacion::Actor(IdActor::desde_posicion(1).unwrap());
+        assert!(e.filas().iter().any(|f| matches!(f, Fila::Entrada(_))));
+        // Al volver al primer elemento, su pliegue sigue recordado.
+        e.ficha.as_mut().unwrap().elemento = elemento_prueba();
+        assert!(!e.filas().iter().any(|f| matches!(f, Fila::Entrada(_))));
+        // El default nuevo: con exactamente 4 ítems ya arranca plegada.
+        let e = estado_sintetico(vec![
+            car("guerrero"), car("guerrero"), car("guerrero"), car("guerrero"),
+        ]);
+        assert!(e.filas().iter().any(|f| matches!(f, Fila::Encabezado(_))));
+        assert!(!e.filas().iter().any(|f| matches!(f, Fila::Entrada(_))));
+    }
+
     #[test]
     fn retroceso_colapsa_la_categoria_del_item_y_sube_al_padre() {
         let mut e = estado_sintetico(vec![
@@ -1701,14 +1746,14 @@ mod pruebas {
         let saberes = vec![Grupo::Capacidades, Grupo::Saberes];
         e.enfocar_entrada(0);
         e.retroceder();
-        assert_eq!(e.pliegues.get(&saberes), Some(&true));
+        assert_eq!(e.pliegues.get(&(elemento_prueba(), saberes.clone())), Some(&true));
         assert_eq!(
             e.fila_enfocada(),
             Some(Fila::Encabezado(saberes.clone()))
         );
         // Segundo retroceso desde el encabezado plegado: colapsa el padre.
         e.retroceder();
-        assert_eq!(e.pliegues.get(&vec![Grupo::Capacidades]), Some(&true));
+        assert_eq!(e.pliegues.get(&(elemento_prueba(), vec![Grupo::Capacidades])), Some(&true));
         assert_eq!(
             e.fila_enfocada(),
             Some(Fila::Encabezado(vec![Grupo::Capacidades]))

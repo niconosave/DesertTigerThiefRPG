@@ -45,12 +45,13 @@ Reglas generales:
 - `↑/↓` recorre solo filas visibles. El pie de la lista cuenta filas visibles.
 - Adentro de cada carpeta, orden alfabético por la etiqueta visible (los
   prefijos iguales quedan juntos solos).
-- Por defecto: `Salud` siempre desplegada; el resto, desplegado si tiene
-  hasta 4 ítems y colapsado si tiene más. Lo que el jugador despliegue o
-  colapse persiste durante la sesión de campamento, aunque salte de ficha en
-  ficha.
-- Con el foco en un encabezado, el panel de detalle anuncia el tema, cuántos
-  ítems contiene (nombres visibles hasta un límite) y `Enter: desplegar/colapsar`.
+- Por defecto, una categoría con **4 o más ítems arranca plegada** y con
+  menos, desplegada (`Salud` es la excepción: siempre desplegada). Si el
+  jugador despliega o pliega alguna categoría **para un elemento** (personaje,
+  lugar, lo que sea), eso se recuerda **para ese elemento solamente** —no para
+  los demás— mientras dura la visita al campamento. Al abandonar el
+  campamento, `EstadoCampamento` se descarta y la memoria se pierde: la
+  próxima visita vuelve a los valores por defecto.
 
 **Colapsar sin volver al título (retroceso).** `Retroceso` colapsa la
 categoría que contiene al ítem enfocado, sin necesidad de navegar hasta el
@@ -248,8 +249,8 @@ Todo en la terminal, en `crates/desert-tiger-terminal/src/campamento.rs`:
    `categoria_de(vinculo, clase_destino)` para relaciones (tabla de §4). Sin
    tocar core ni app: los datos tipados ya llegan en `VistaRelacionFicha`.
 2. Estado de navegación por filas visibles: encabezados y entradas con su
-   índice plano original; conjunto de categorías colapsadas persistente en la
-   sesión (`EstadoCampamento`); `↑/↓` solo sobre visibles; `Enter` bifurca
+   índice plano original; mapa de pliegues por `(elemento, categoría)` en
+   `EstadoCampamento` (se descarta al abandonar el campamento); `↑/↓` solo sobre visibles; `Enter` bifurca
    encabezado (alterna) / relación (salta, como hoy); `Retroceso` colapsa la
    categoría del ítem enfocado y sube el foco a su encabezado (§2), hoy sin
    uso en esta pantalla.
@@ -260,7 +261,8 @@ Todo en la terminal, en `crates/desert-tiger-terminal/src/campamento.rs`:
 4. Contenido: agregar `herido` a `content/base/caracteristicas.ron`.
 5. Pruebas: navegación y despliegue/colapso (con `Enter` y con `Retroceso`
    desde un ítem y desde un encabezado colapsado, incluida la subida de nivel
-   en una rama con subcategoría), persistencia entre fichas, salto de relación
+   en una rama con subcategoría), persistencia por elemento (y no entre elementos), descarte al
+   salir del campamento, salto de relación
    intacto, claves desconocidas en `Otras`, categorías vacías omitidas, y los
    recorridos actuales de referencias (ciclos lugar↔cazador, rey↔hermano) sin
    cambios de comportamiento.
