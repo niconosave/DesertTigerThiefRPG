@@ -300,6 +300,18 @@ pub struct PlanLocal {
     pub avance: Avance,
     /// Oportunidades que el jugador ya respondió en este plan.
     pub respondidas: BTreeSet<Situacion>,
+    /// Infiltrándose: el camino de infiltración elegido, quién abre su
+    /// puerta con llave y los que ya se descartaron (contrato 20, §11.10).
+    pub ingreso: Ingreso,
+}
+/// El camino por el que el plan entra al recinto. Se elige una vez y no se
+/// cambia en el camino: si no sale, se descarta y se elige otro.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Ingreso {
+    pub elegido: Option<IdCamino>,
+    /// Quien fuerza o derriba la puerta con llave del elegido.
+    pub abre: Option<IdFicha>,
+    pub descartados: BTreeSet<IdCamino>,
 }
 /// El arrime de un bando antes de cargar: contra quién, quién guía, dónde
 /// queda el líder (el borde de la carrera) y la casilla de cada uno.

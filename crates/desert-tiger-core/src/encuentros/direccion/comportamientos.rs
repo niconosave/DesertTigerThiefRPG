@@ -54,6 +54,9 @@ impl TipoComportamiento {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Papel {
     Explorador,
+    /// Infiltrándose, hacia el camino elegido y por él (contrato 20,
+    /// §11.10).
+    Ingreso(IdCamino),
     Combatiente,
     Recuperador,
     Portador(IdFicha),
@@ -286,7 +289,7 @@ impl Encuentro {
         }
     }
     /// Si la casilla es de un espacio del recinto.
-    fn en_el_recinto(&self, p: Posicion) -> bool {
+    pub(in crate::encuentros) fn en_el_recinto(&self, p: Posicion) -> bool {
         self.espacio_en(p)
             .is_some_and(|e| self.contexto.recinto.contains(&e))
     }

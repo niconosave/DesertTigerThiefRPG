@@ -977,6 +977,7 @@ impl Encuentro {
             }
             (Some(TipoComportamiento::Escoltar), _) => self.encargo_evacuar(i, mapas),
             _ if evacua && f.aliado => self.encargo_evacuar(i, mapas),
+            (_, Some(Papel::Ingreso(camino))) => self.encargo_camino(i, plan, camino),
             (_, Some(Papel::Espera)) => Encargo::Accion(Intento::Esperar),
             (_, Some(Papel::Vigia)) => self.encargo_rutina(i),
             (_, Some(Papel::Huida)) => self.encargo_huida(i, mapas),
@@ -1333,6 +1334,60 @@ impl Encuentro {
     /// Evacuar: recoger al caído que le dio el reparto de manos, o ir a la
     /// salida y salir. Quien no tiene a quién llevar mientras otro va por un
     /// caído espera junto a la salida, sin ocuparla.
+    /// Por el camino de infiltración elegido (contrato 20, §11.10): cada uno
+    /// a la casilla más adelantada de la cadena a la que llega. Si cruza una
+    /// puerta con llave, el que abre va al pie y la fuerza o la derriba; los
+    /// demás esperan detrás, porque para ellos la puerta es una pared.
+    fn encargo_camino(&self, i: usize, plan: IdPlan, camino: IdCamino) -> Encargo {
+        let f = &self.fichas[i];
+        let Some(c) = self.camino(camino) else {
+            return Encargo::Accion(Intento::Esperar);
+        };
+        let abre = self
+            .direccion
+            .planes
+            .iter()
+            .find(|p| p.id == plan)
+            .and_then(|p| p.ingreso.abre);
+        // La puerta con llave de la cadena y su pie, la casilla de antes.
+        let cerrada = self.con_llave(c).and_then(|puerta| {
+            let en = self.posicion_recordada(puerta)?;
+            let k = c
+                .casillas
+                .iter()
+                .position(|q| q.x == en.x && q.y == en.y && q.z.abs_diff(en.z) < 2)?;
+            Some((puerta, en, k.saturating_sub(1)))
+        });
+        if let Some((puerta, en, pie)) = cerrada {
+            if abre == Some(f.id) {
+                if self.contacto(f.posicion, en) {
+                    return Encargo::Accion(if f.cerrajero && f.fallos_forzando < MAX_FALLOS {
+                        Intento::Forzar(puerta)
+                    } else {
+                        Intento::Derribar(puerta)
+                    });
+                }
+                return Encargo::Ir {
+                    clase: Clase::Buscar,
+                    casillas: BTreeMap::from([(c.casillas[pie], 0)]),
+                    respaldo: Intento::Esperar,
+                };
+            }
+        }
+        // Los demás, hasta antes del pie mientras la puerta siga cerrada: el
+        // pie es del que abre.
+        let hasta = cerrada.map_or(c.casillas.len(), |(.., pie)| pie);
+        Encargo::Ir {
+            clase: Clase::Buscar,
+            casillas: c.casillas[..hasta]
+                .iter()
+                .enumerate()
+                .map(|(k, q)| (*q, (hasta - k) as u32))
+                .collect(),
+            respaldo: Intento::Esperar,
+        }
+    }
+
     fn encargo_evacuar(&self, i: usize, mapas: &Mapas) -> Encargo {
         let f = &self.fichas[i];
         let respaldo = self.atacar_al_alcance(i).unwrap_or(Intento::Esperar);

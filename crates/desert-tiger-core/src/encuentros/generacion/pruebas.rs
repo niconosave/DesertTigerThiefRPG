@@ -1769,6 +1769,139 @@ fn explorar_el_palacio_no_entra_a_las_casas() {
     }
 }
 
+/// Juega una infiltración en el palacio hasta que alguien del grupo entra
+/// al recinto, o hasta que algo la corta. Devuelve el encuentro, el pulso y
+/// si había alarma al entrar.
+fn infiltrar_palacio(
+    s: u64,
+    preparar: impl Fn(&mut Encuentro),
+) -> (Encuentro, Option<(u64, bool)>, Vec<Suceso>) {
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    let mut e = Encuentro::generar(
+        &m,
+        &ClasesPersonaje::de_prueba(),
+        &situacion(Mision::Robar(objeto())),
+        s,
+        &mut Lcg(s),
+    )
+    .unwrap();
+    preparar(&mut e);
+    let mut azar = Lcg(s ^ 0x9e37);
+    let mut sucesos = vec![];
+    while e.pulso < 400 && e.desenlace.is_none() && !e.bloqueado {
+        if e.direccion.oportunidad.is_some() || !e.direccion.decision_evacuacion.is_empty() {
+            break;
+        }
+        e.avanzar(&mut azar).unwrap();
+        sucesos.extend(e.sucesos.iter().cloned());
+        if e.fichas
+            .iter()
+            .any(|f| f.aliado && !f.cautivo && e.en_el_recinto(f.posicion))
+        {
+            let alarma = e.alarma;
+            return (e.clone(), Some((e.pulso, alarma)), sucesos);
+        }
+    }
+    (e, None, sucesos)
+}
+
+/// Con una semilla fija, el grupo entra al palacio por un camino de
+/// infiltración, sin alarma hasta estar adentro (contrato 20, §4.3).
+#[test]
+fn infiltrarse_en_el_palacio_entra_por_la_ventana() {
+    let (e, entro, sucesos) = infiltrar_palacio(1, |_| {});
+    let (_, alarma) = entro.expect("entra al recinto");
+    assert!(!alarma, "sin alarma hasta estar adentro");
+    assert!(
+        sucesos.iter().any(|s| matches!(s, Suceso::Ventana { .. })),
+        "pasó por la ventana"
+    );
+    let plan = e.plan_activo(true).unwrap();
+    assert!(plan.ingreso.descartados.is_empty());
+}
+
+/// Sin ladrón no va a los caminos de ladrón; con ladrón y cerrajero, la
+/// alcantarilla va primero; con ladrón y sin cerrajero, uno que se pasa en
+/// silencio va antes que la reja que hay que derribar (contrato 20, §11.10).
+#[test]
+fn el_plan_elige_el_camino_segun_quien_va() {
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    let mut e = Encuentro::generar(
+        &m,
+        &ClasesPersonaje::de_prueba(),
+        &situacion(Mision::Robar(objeto())),
+        1,
+        &mut Lcg(1),
+    )
+    .unwrap();
+    e.espacios_descubiertos
+        .extend(e.contexto.calles_principales.clone());
+    e.recordar_espacios(&e.contexto.calles_principales.clone());
+    let nombre = |e: &Encuentro, cerrajero: bool| {
+        let mut e = e.clone();
+        for f in e.fichas.iter_mut().filter(|f| f.aliado) {
+            f.cerrajero = cerrajero;
+        }
+        let afuera: Vec<Ficha> = e.fichas.iter().filter(|f| f.aliado).cloned().collect();
+        let afuera: Vec<&Ficha> = afuera.iter().collect();
+        let id = e.elegir_camino(&afuera, &BTreeSet::new()).unwrap();
+        e.camino(id).unwrap().nombre.clone()
+    };
+    assert!(e.caminos_conocidos().all(|c| c.ojos == Ojos::Aventurero));
+    assert_eq!(nombre(&e, true), "ventana de los aposentos");
+    e.ladron_en_el_grupo = true;
+    assert!(e.caminos_conocidos().any(|c| c.ojos == Ojos::Ladron));
+    assert_eq!(nombre(&e, true), "alcantarilla");
+    // La cerradura cuenta cuando el grupo vio la reja (§11.3).
+    assert_eq!(nombre(&e, false), "alcantarilla");
+    let reja = e
+        .elementos
+        .iter()
+        .find(|el| {
+            matches!(
+                el.clase,
+                ClaseElemento::PuertaManual {
+                    cerradura: Some(_),
+                    ..
+                }
+            )
+        })
+        .cloned()
+        .unwrap();
+    e.memoria_elementos.insert(reja.id, reja);
+    assert_eq!(nombre(&e, true), "alcantarilla");
+    assert_eq!(nombre(&e, false), "ventana de los aposentos");
+}
+
+/// Con un ladrón cerrajero, el grupo va por la alcantarilla y fuerza la
+/// reja; sin ventanas a mano y sin cerrajero, la derriba (contrato 20, §5.4).
+#[test]
+fn por_la_alcantarilla_se_fuerza_o_se_derriba_la_reja() {
+    for cerrajero in [true, false] {
+        let (_, _, sucesos) = infiltrar_palacio(1, |e| {
+            e.ladron_en_el_grupo = true;
+            for f in e.fichas.iter_mut().filter(|f| f.aliado) {
+                f.cerrajero = cerrajero;
+            }
+            // Sin ventanas: queda la reja.
+            if !cerrajero {
+                e.contexto.caminos.retain(|c| c.ojos == Ojos::Ladron);
+            }
+        });
+        let forzo = sucesos
+            .iter()
+            .any(|s| matches!(s, Suceso::CerraduraForzada { .. }));
+        let golpeo = sucesos
+            .iter()
+            .any(|s| matches!(s, Suceso::GolpeAPuerta { .. }));
+        assert_eq!(
+            (forzo, golpeo),
+            (cerrajero, !cerrajero),
+            "cerrajero {cerrajero}"
+        );
+    }
+}
+
 /// Cómo terminan los ataques al palacio nuevo, por misión y respuesta, y por
 /// dónde pasó el grupo.
 #[test]

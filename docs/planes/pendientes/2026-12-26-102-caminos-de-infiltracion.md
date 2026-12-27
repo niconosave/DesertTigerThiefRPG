@@ -171,7 +171,7 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
 15. [x] Explorar: el filtro y el orden en `busqueda` y en
     `frontera_exploracion`. Prueba: sabiendo el recinto, el grupo no entra a
     las casas y va primero a las calles principales. Commit.
-16. [ ] Infiltrarse: `ingreso` en `PlanLocal`; elegir entre los que puede
+16. [x] Infiltrarse: `ingreso` en `PlanLocal`; elegir entre los que puede
     pasar, descartar y terminar; `tipo_generico`; `encargo_camino`; las rutas
     sigilosas con el camino elegido, también su puerta con llave; quién abre;
     `ClaveRutas`, con su comentario corregido; `camino_a`, `metas_sigilosas` y
@@ -180,6 +180,14 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
     no va a los de ladrón y con ladrón sí; ~~sin cerrajero no elige uno con
     llave~~ con cerrajero, fuerza la reja; sin él, la derriba el más apto, y
     un camino que se pasa en silencio va primero. Medir. Commit.
+    *Hecho:* tres detalles que salieron al probar. Cuando la meta pasa de la
+    primera casilla de la cadena a la última, el avance se mide de nuevo, como
+    cuando cambia la frontera al explorar: si no, subir parecía no avanzar y
+    el plan descartaba la ventana. Mientras la puerta siga cerrada, los demás
+    se quedan antes del pie, que es del que abre: si no, uno lo tapaba. Y la
+    cerradura cuenta para elegir cuando el grupo ya vio la reja (§11.3): antes,
+    un ladrón sin cerrajero elige la alcantarilla y, al ver la reja, la
+    derriba. Medido: +2 % en la media de los pulsos.
 17. [ ] Los registros y la narración: «X pasa por la ventana.», «X fuerza la
     cerradura.», «La cerradura no cede.», «X golpea la puerta.» y «X derriba
     la puerta.». Commit.

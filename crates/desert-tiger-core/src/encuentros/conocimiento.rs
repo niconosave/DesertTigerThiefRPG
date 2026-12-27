@@ -50,6 +50,23 @@ impl Encuentro {
             })
             .map(|e| e.id)
     }
+    /// El camino de infiltración que usa el plan de la ficha, si hay uno
+    /// elegido (contrato 20, §11.10).
+    pub(super) fn camino_en_uso(&self, ficha: IdFicha) -> Option<&CaminoDeInfiltracion> {
+        let f = self.ficha(ficha)?;
+        let plan = self.plan_vigente(f)?;
+        if plan.tipo != TipoPlan::Infiltrarse {
+            return None;
+        }
+        self.camino(plan.ingreso.elegido?)
+    }
+    /// Dónde está un elemento, como lo recuerda el grupo.
+    pub(super) fn posicion_recordada(&self, id: IdElementoLocal) -> Option<Posicion> {
+        self.memoria_elementos
+            .values()
+            .find(|e| e.id == id)
+            .map(|e| e.posicion)
+    }
     /// Adónde lleva un espacio, aunque todavía no se haya descubierto: es
     /// información de contexto.
     pub fn adonde_lleva(&self, espacio: IdEspacio) -> AdondeLleva {

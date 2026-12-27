@@ -58,6 +58,7 @@ impl PlanLocal {
             consignas: vec![],
             avance: Avance::default(),
             respondidas: BTreeSet::new(),
+            ingreso: Ingreso::default(),
         }
     }
     pub fn tiene(&self, consigna: Consigna) -> bool {
@@ -339,6 +340,16 @@ impl Encuentro {
                 Efecto::Ida(id, ida) => {
                     if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == id) {
                         p.ida = ida;
+                    }
+                }
+                // Con otro camino, el avance se mide de nuevo: el plazo de
+                // espera es del camino.
+                Efecto::Ingreso(id, ingreso) => {
+                    if let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == id) {
+                        if p.ingreso.elegido != ingreso.elegido {
+                            p.avance = Avance::default();
+                        }
+                        p.ingreso = ingreso;
                     }
                 }
             }

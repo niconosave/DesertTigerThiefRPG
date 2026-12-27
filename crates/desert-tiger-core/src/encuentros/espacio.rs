@@ -17,16 +17,17 @@ pub(crate) struct ClaveRutas {
     /// Posición, bando, si lleva el botín y si carga a alguien.
     desde: (Posicion, bool, bool, bool),
     /// Fichas en pie: identidad, posición, bando, si es un civil y cuántos
-    /// fallos trepando/saltando lleva (al llegar a cinco, sus rutas pierden
-    /// esa acrobacia).
+    /// fallos trepando/saltando lleva (al llegar a `MAX_FALLOS`, sus rutas
+    /// pierden esa acrobacia).
     fichas: Vec<(IdFicha, Posicion, bool, bool, u8, u8)>,
     /// Las sigilosas dependen de la previsión de los guardias, que se hace
-    /// una vez por pulso: valen solo en el pulso en que se buscaron.
-    sigilo: Option<u64>,
+    /// una vez por pulso: valen solo en el pulso en que se buscaron. Y del
+    /// camino de infiltración en uso, que deja sus acrobacias.
+    sigilo: Option<(u64, Option<IdCamino>)>,
 }
 
 impl ClaveRutas {
-    fn de(vista: &Perspectiva, desde: usize, sigilo: Option<u64>) -> Self {
+    fn de(vista: &Perspectiva, desde: usize, sigilo: Option<(u64, Option<IdCamino>)>) -> Self {
         let f = &vista.fichas()[desde];
         Self {
             grafo: std::sync::Arc::clone(vista.grafo()),
@@ -491,7 +492,8 @@ impl Encuentro {
         // saliendo sin que nadie sepa de él), sus rutas evitan lo que
         // vigilarán los guardias: dependen de la previsión del pulso.
         let sigilo = self.sigilo_de(desde);
-        let clave = ClaveRutas::de(&vista, desde, sigilo);
+        let camino = sigilo.and_then(|_| self.camino_en_uso(id)).map(|c| c.id);
+        let clave = ClaveRutas::de(&vista, desde, sigilo.map(|s| (s, camino)));
         if let Some(r) = self.rutas_guardadas(id, &clave) {
             return r;
         }
@@ -561,7 +563,7 @@ impl Encuentro {
         let guardadas = if sigilo.is_some() {
             Some(self.mapa_rutas(desde))
         } else {
-            self.rutas_guardadas(id, &ClaveRutas::de(&vista, desde, sigilo))
+            self.rutas_guardadas(id, &ClaveRutas::de(&vista, desde, None))
         };
         if let Some(rutas) = guardadas {
             let mut orden: Vec<_> = rutas.iter().map(|(p, &(c, q))| (c, *p, q)).collect();

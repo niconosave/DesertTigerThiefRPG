@@ -1223,6 +1223,18 @@ impl Encuentro {
             })
             .map(|f| f.posicion)
             .collect();
+        // Trepar, saltar, nadar y pasar por una ventana, solo entre dos
+        // casillas seguidas del camino de infiltración en uso, en los dos
+        // sentidos (contrato 20, §4.3).
+        let cadena: BTreeSet<(Posicion, Posicion)> = self
+            .camino_en_uso(ficha.id)
+            .map(|c| {
+                c.casillas
+                    .windows(2)
+                    .flat_map(|par| [(par[0], par[1]), (par[1], par[0])])
+                    .collect()
+            })
+            .unwrap_or_default();
         // Pasos desde cada casilla, con sus pulsos y su costo, calculados una
         // sola vez.
         let mut pasos: Vec<Option<Vec<(Posicion, u8, u32, bool)>>> = vec![None; celdas];
@@ -1249,13 +1261,15 @@ impl Encuentro {
                             .pasos(a)
                             .iter()
                             .filter(|(b, clase)| {
-                                // Sin trepadas en sigilo hasta resolver la
-                                // visibilidad de quien está en la pared
-                                // (contrato 17, §6.4): el cono de hoy es plano.
-                                !bloqueadas.contains(b)
-                                    && *clase != super::mundo::terreno::ClasePaso::Trepar
-                                    && !matches!(clase, super::mundo::terreno::ClasePaso::Saltar(_))
-                                    && *clase != super::mundo::terreno::ClasePaso::Nadar
+                                use super::mundo::terreno::ClasePaso;
+                                let acrobacia = matches!(
+                                    clase,
+                                    ClasePaso::Trepar
+                                        | ClasePaso::Saltar(_)
+                                        | ClasePaso::Nadar
+                                        | ClasePaso::Ventana
+                                );
+                                !bloqueadas.contains(b) && (!acrobacia || cadena.contains(&(a, *b)))
                             })
                             .map(|&(b, clase)| {
                                 let pulsos = clase.pulsos();
@@ -1271,8 +1285,7 @@ impl Encuentro {
                                     super::mundo::terreno::ClasePaso::Puerta(_) => {
                                         (b, pulsos, u32::from(pulsos) + COSTO_PUERTA_SIGILO, false)
                                     }
-                                    // Caminar: el filtro de arriba ya sacó
-                                    // trepar, saltar y nadar.
+                                    // Caminar, o un paso del camino en uso.
                                     _ => (b, pulsos, 1, false),
                                 }
                             }),

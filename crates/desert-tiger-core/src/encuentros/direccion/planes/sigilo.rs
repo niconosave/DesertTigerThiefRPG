@@ -96,7 +96,8 @@ impl Encuentro {
 
     /// Dónde quiere llegar el plan sin ser visto: una casilla, o mientras
     /// explora, la frontera hacia donde va cada explorador (y entonces dice
-    /// que explora). Vacío si no hay a dónde ir.
+    /// que la meta cambia al avanzar, como en el camino de infiltración).
+    /// Vacío si no hay a dónde ir.
     fn metas_sigilosas(&self, plan: &PlanLocal) -> (Vec<Posicion>, bool) {
         if plan.tipo == TipoPlan::Salir {
             return (vec![self.entrada], false);
@@ -124,7 +125,27 @@ impl Encuentro {
                 .collect();
             (destinos, true)
         };
-        if plan.tiene(Consigna::Arrimarse) {
+        // Infiltrándose por un camino elegido, la meta es su primera casilla;
+        // si alguien ya está sobre la cadena, la última (contrato 20, §11.10).
+        // Como la frontera al explorar: si cambia, el avance se mide de nuevo
+        // desde ahí.
+        let camino = (plan.tipo == TipoPlan::Infiltrarse)
+            .then(|| plan.ingreso.elegido.and_then(|id| self.camino(id)))
+            .flatten();
+        if let Some(c) = camino
+            && !plan.tiene(Consigna::Arrimarse)
+        {
+            let sobre = miembros.iter().any(|id| {
+                self.ficha(*id)
+                    .is_some_and(|f| c.casillas.contains(&f.posicion))
+            });
+            let meta = if sobre {
+                c.casillas.last()
+            } else {
+                c.casillas.first()
+            };
+            (meta.copied().into_iter().collect(), true)
+        } else if plan.tiene(Consigna::Arrimarse) {
             (plan.puesto.into_iter().collect(), false)
         } else if plan.tipo == TipoPlan::Emboscar && !plan.tiene(Consigna::Escabullirse) {
             match plan.puesto.or_else(buscado) {
@@ -156,6 +177,24 @@ impl Encuentro {
         let mut hacia_meta: BTreeMap<Posicion, Option<Posicion>> =
             metas.iter().map(|m| (*m, None)).collect();
         let mut frontera = metas;
+        // Los pasos de la cadena elegida también son camino.
+        let cadena: Vec<Posicion> = (plan.tipo == TipoPlan::Infiltrarse)
+            .then(|| plan.ingreso.elegido.and_then(|id| self.camino(id)))
+            .flatten()
+            .map(|c| c.casillas.clone())
+            .unwrap_or_default();
+        let de_la_cadena = |a: Posicion| {
+            cadena
+                .iter()
+                .position(|q| *q == a)
+                .into_iter()
+                .flat_map(|k| {
+                    [k.checked_sub(1), Some(k + 1)]
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|j| cadena.get(j).copied())
+                })
+        };
         while !frontera.is_empty() {
             if let Some(&inicio) = frontera.iter().find(|p| miembros.contains(p)) {
                 let mut camino = vec![inicio];
@@ -166,7 +205,7 @@ impl Encuentro {
             }
             let mut nueva = vec![];
             for a in frontera {
-                for b in escena.vecinos(a) {
+                for b in escena.vecinos(a).into_iter().chain(de_la_cadena(a)) {
                     if let std::collections::btree_map::Entry::Vacant(v) = hacia_meta.entry(b) {
                         v.insert(Some(a));
                         nueva.push(b);

@@ -208,6 +208,8 @@ pub(in crate::encuentros) enum Efecto {
     Arrime(IdPlan, Option<Arrime>),
     /// Quién va por el objetivo («Por el objetivo»).
     Ida(IdPlan, Ida),
+    /// El camino de infiltración del plan (contrato 20, §11.10).
+    Ingreso(IdPlan, Ingreso),
 }
 
 impl Encuentro {
