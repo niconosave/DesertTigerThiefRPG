@@ -336,14 +336,14 @@ fn linea_encabezado(
                 span.style = span.style.fg(Color::Black).bg(Color::White);
             }
         } else {
-            // Categoría de relaciones enfocada: la cadena del principio
-            // conserva sus colores (su primera flecha sigue blanca sobre el
-            // fondo de la categoría); la etiqueta pasa a blanca con letras
-            // negras y la flecha final queda blanca sobre fondo transparente.
+            // Categoría de relaciones enfocada: las flechas de la cadena del
+            // principio se vuelven blancas sobre fondo blanco (desaparecen);
+            // la etiqueta pasa a blanca con letras negras y la flecha final
+            // queda blanca sobre fondo transparente.
             let n = spans.len();
             let flechas_cadena = n - 2;
             for i in (1..flechas_cadena).step_by(2) {
-                spans[i].style = spans[i].style.fg(Color::Black).bg(Color::White);
+                spans[i].style = spans[i].style.fg(Color::White).bg(Color::White);
             }
             spans[n - 2].style = spans[n - 2].style.fg(Color::Black).bg(Color::White);
             spans[n - 1].style = Style::default().fg(Color::White).bg(Color::Reset);
@@ -1909,13 +1909,13 @@ mod pruebas {
     #[test]
     fn el_foco_se_lee_en_toda_la_linea() {
         let estilo = Style::default();
-        // Encabezado de relaciones enfocado: las flechas de la cadena pasan
-        // a negras sobre fondo blanco; la etiqueta
+        // Encabezado de relaciones enfocado: las flechas de la cadena se
+        // vuelven blancas sobre blanco (invisibles); la etiqueta
         // pasa a blanca con letras negras y la flecha final queda blanca
         // sobre el fondo por defecto (`Reset`).
         let linea = linea_encabezado(&[Grupo::Familia], 3, true, false, estilo);
         assert_eq!(linea.spans[0].style.bg, Some(Color::White));
-        assert_eq!(linea.spans[1].style.fg, Some(Color::Black));
+        assert_eq!(linea.spans[1].style.fg, Some(Color::White));
         assert_eq!(linea.spans[1].style.bg, Some(Color::White));
         assert!(linea.spans[2].content.starts_with('>'), "{:?}", linea.spans[2].content);
         assert_eq!(linea.spans[2].style.bg, Some(Color::White));

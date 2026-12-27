@@ -243,7 +243,8 @@ con la profundidad en lugar de quedarse fijo a la izquierda.
 El foco se lee en toda la línea, no solo en el texto: en un encabezado de
 relaciones enfocado, la etiqueta pasa a fondo blanco con letras negras y su
 flecha final queda blanca sobre el fondo por defecto (`Reset`); las flechas
-de la cadena del principio pasan a negras sobre fondo blanco, como el resto
+de la cadena del principio se vuelven blancas sobre fondo blanco
+(desaparecen; solo queda visible la final), como el resto
 de la línea; en una relación enfocada, el bloque de tabulación pasa al fondo
 por defecto (`Reset`) con el selector en el color de foco y su flecha en negro puro (`Rgb(0, 0, 0)`, el mismo tono que se ve
 como fondo `Reset`) sobre el fondo de foco,
