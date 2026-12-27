@@ -509,19 +509,24 @@ impl Encuentro {
                     .copied()
                     .filter(|i| {
                         matches!(
-                        reparto.intentos.get(i),
-                        Some(Intento::Mover(q))
-                        | Some(Intento::Trepar(q))
-                        | Some(Intento::Nadar(q)) if r.quietos.contains(q)
-                    )
+                            reparto.intentos.get(i),
+                            Some(Intento::Mover(q))
+                            | Some(Intento::Trepar(q))
+                            | Some(Intento::Nadar(q))
+                            | Some(Intento::Ventana(q)) if r.quietos.contains(q)
+                        )
                     })
                     .collect();
                 if chocan.is_empty() {
                     break;
                 }
                 for i in chocan {
-                    if let Some(Intento::Mover(q) | Intento::Trepar(q) | Intento::Nadar(q)) =
-                        reparto.intentos.get(&i).copied()
+                    if let Some(
+                        Intento::Mover(q)
+                        | Intento::Trepar(q)
+                        | Intento::Nadar(q)
+                        | Intento::Ventana(q),
+                    ) = reparto.intentos.get(&i).copied()
                     {
                         r.reservadas.remove(&q);
                         r.pasos.remove(&self.fichas[i].posicion);
@@ -678,7 +683,7 @@ impl Encuentro {
     ) {
         let f = &self.fichas[i];
         let destino = match intento {
-            Intento::Mover(q) | Intento::Trepar(q) | Intento::Nadar(q) => {
+            Intento::Mover(q) | Intento::Trepar(q) | Intento::Nadar(q) | Intento::Ventana(q) => {
                 r.pasos.insert(f.posicion, q);
                 r.reservadas.insert(q);
                 q

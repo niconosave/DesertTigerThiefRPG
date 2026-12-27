@@ -50,6 +50,7 @@ impl Encuentro {
                             | Intento::Trepar(_)
                             | Intento::Saltar(_)
                             | Intento::Nadar(_)
+                            | Intento::Ventana(_)
                             | Intento::Salir
                             | Intento::Huir
                     )

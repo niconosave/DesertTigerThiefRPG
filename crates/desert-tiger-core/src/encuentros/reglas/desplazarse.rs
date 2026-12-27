@@ -129,7 +129,7 @@ impl Encuentro {
     /// Resuelve las trepadas y saltos propuestos este pulso.
     ///
     /// Devuelve `(aspirantes, caidas_forzosas, trepas_logradas, saltos_logrados,
-    /// nados_logrados)`:
+    /// nados_logrados, ventanas_logradas)`:
     /// los aspirantes entran al reparto de `fase_movimiento`; las caídas
     /// forzosas son los aterrizajes tras un fallo (si el reparto los niega, el
     /// que cae queda derribado ahí); las logradas se anuncian solo si el
@@ -150,6 +150,7 @@ impl Encuentro {
             Vec<(usize, Posicion, Posicion)>,
             Vec<(usize, Posicion, Posicion)>,
             Vec<(usize, Posicion, Posicion)>,
+            Vec<(usize, Posicion, Posicion)>,
         ),
         ErrorEncuentro,
     > {
@@ -166,6 +167,7 @@ impl Encuentro {
         let mut trepas: Vec<(usize, Posicion, Posicion)> = vec![];
         let mut saltos: Vec<(usize, Posicion, Posicion)> = vec![];
         let mut nados: Vec<(usize, Posicion, Posicion)> = vec![];
+        let mut ventanas: Vec<(usize, Posicion, Posicion)> = vec![];
         for &i in &self.prioridad.clone() {
             let desde = self.fichas[i].posicion;
             // Incapacitado (o muerto) colgado de la pared: cae sin tirar.
@@ -338,10 +340,25 @@ impl Encuentro {
                     aspirantes.push((i, destino));
                     nados.push((i, desde, destino));
                 }
+                // Por la ventana se pasa sin tirada, como un salto que
+                // siempre aterriza. Quien carga a alguien no se cuelga: pasa
+                // solo con piso de los dos lados (contrato 20, §11.6).
+                Intento::Ventana(destino) => {
+                    if detenidos.contains(&i)
+                        || cedidos.contains(&i)
+                        || !self.fichas[i].puede_actuar()
+                        || (self.cargando(self.fichas[i].id)
+                            && !(self.suelo(desde) && self.suelo(destino)))
+                    {
+                        continue;
+                    }
+                    aspirantes.push((i, destino));
+                    ventanas.push((i, desde, destino));
+                }
                 _ => {}
             }
         }
-        Ok((aspirantes, caidas, trepas, saltos, nados))
+        Ok((aspirantes, caidas, trepas, saltos, nados, ventanas))
     }
 
     /// Levanta a los derribados cuya casilla ya no ocupa ninguna ficha capaz.

@@ -253,6 +253,7 @@ impl EsqueletoEvaluador {
                             super::mundo::terreno::ClasePaso::Trepar
                                 | super::mundo::terreno::ClasePaso::Saltar(_)
                                 | super::mundo::terreno::ClasePaso::Nadar
+                                | super::mundo::terreno::ClasePaso::Ventana
                         ) {
                             None
                         } else {

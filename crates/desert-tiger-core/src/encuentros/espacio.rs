@@ -358,6 +358,7 @@ impl Encuentro {
             Some(terreno::ClasePaso::Trepar) => Intento::Trepar(primero),
             Some(terreno::ClasePaso::Saltar(_)) => Intento::Saltar(primero),
             Some(terreno::ClasePaso::Nadar) => Intento::Nadar(primero),
+            Some(terreno::ClasePaso::Ventana) => Intento::Ventana(primero),
             _ => Intento::Mover(primero),
         }
     }
@@ -714,6 +715,8 @@ impl Encuentro {
                         && (!con_trepadas || ficha.fallos_saltando >= MAX_FALLOS))
                     // El botín no flota: la ruta del portador no nada.
                     || (clase == terreno::ClasePaso::Nadar && vista.es_portador(ficha.id))
+                    // La ventana no es caminar.
+                    || (clase == terreno::ClasePaso::Ventana && !con_trepadas)
                 {
                     continue;
                 }
@@ -762,6 +765,9 @@ impl Terreno for Encuentro {
         en_casilla
             .iter()
             .map(|&(i, k)| (&self.contexto.conexiones[usize::from(i)], usize::from(k)))
+    }
+    fn ventana_en(&self, p: Posicion) -> bool {
+        self.adornos.get(&p) == Some(&Adorno::Ventana)
     }
 }
 

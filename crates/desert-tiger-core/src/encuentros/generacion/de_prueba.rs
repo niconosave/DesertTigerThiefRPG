@@ -650,7 +650,7 @@ mod pruebas {
         let antes = e.fichas.clone();
         let mut intentos = vec![Intento::Esperar; antes.len()];
         intentos[ficha] = Intento::Trepar(destino);
-        let (aspirantes, caidas, _, _, _) = e
+        let (aspirantes, caidas, _, _, _, _) = e
             .resolver_desplazamientos(
                 &antes,
                 &intentos,
@@ -901,7 +901,7 @@ mod pruebas {
         let antes = e.fichas.clone();
         let mut intentos = vec![Intento::Esperar; antes.len()];
         intentos[0] = Intento::Nadar(Posicion { x: 22, y: 26, z: 3 });
-        let (_, _, _, _, nados) = e
+        let (_, _, _, _, nados, _) = e
             .resolver_desplazamientos(
                 &antes,
                 &intentos,
@@ -1046,7 +1046,7 @@ mod pruebas {
         let antes = e.fichas.clone();
         let mut intentos = vec![Intento::Esperar; antes.len()];
         intentos[ficha] = Intento::Saltar(destino);
-        let (aspirantes, _, _, _, _) = e
+        let (aspirantes, _, _, _, _, _) = e
             .resolver_desplazamientos(
                 &antes,
                 &intentos,

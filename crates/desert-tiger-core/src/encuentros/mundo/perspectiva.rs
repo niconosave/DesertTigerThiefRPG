@@ -203,6 +203,9 @@ impl Terreno for Perspectiva<'_> {
     fn conexiones_en(&self, p: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)> {
         Terreno::conexiones_en(self.enc, p)
     }
+    fn ventana_en(&self, p: Posicion) -> bool {
+        Terreno::ventana_en(self.enc, p)
+    }
 }
 
 /// El grafo para `t`, rearmado desde `previo` si lo hay: el mismo objeto si

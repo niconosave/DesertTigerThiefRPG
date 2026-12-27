@@ -413,7 +413,7 @@ pub(crate) fn construir(
     cavar(&mut p, k(kx0 + 2, ky0 + 3, kx0 + 3, ky1 - 4), 1);
     cavar(&mut p, Zona::casilla(kx0 + 4, ky0 + 3), 1);
     for y in ky0 + 3..=ky1 - 4 {
-        p.ventana(en(kx0 + 2, y, p1));
+        p.aspillera(en(kx0 + 2, y, p1));
     }
     let portal = p.conexion(acceso, zaguan, vec![en(kx0, ky0 + 2, p1)]);
     p.puerta(portal)?;

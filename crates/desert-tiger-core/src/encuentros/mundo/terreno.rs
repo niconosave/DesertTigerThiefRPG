@@ -18,6 +18,11 @@ pub(crate) trait Terreno {
     /// Conexiones cuyo recorrido pasa por `p`, en el orden de
     /// `contexto.conexiones`, con la primera posición de `p` en el recorrido.
     fn conexiones_en(&self, p: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)>;
+    /// Hay una ventana en la casilla: se pasa por ella sin tirada
+    /// (contrato 20, §5.2).
+    fn ventana_en(&self, _p: Posicion) -> bool {
+        false
+    }
 
     // Marcas por casilla (contrato 19, paso 3): por defecto, la regla; la
     // tabla del grafo contesta con lo que calculó una vez.
@@ -398,6 +403,50 @@ pub(crate) fn transicion_salto(t: &impl Terreno, a: Posicion, b: Posicion) -> bo
     hay_hueco
 }
 
+/// Pasar por una ventana (contrato 20, §11.6): `a` y `b` a la misma altura y
+/// a dos casillas en línea recta, la ventana en medio, las dos casillas
+/// donde se puede estar y al menos una con piso.
+pub(crate) fn transicion_ventana(t: &impl Terreno, a: Posicion, b: Posicion) -> bool {
+    if a.z != b.z {
+        return false;
+    }
+    let dx = i32::from(b.x) - i32::from(a.x);
+    let dy = i32::from(b.y) - i32::from(a.y);
+    if !((dx.abs() == 2 && dy == 0) || (dy.abs() == 2 && dx == 0)) {
+        return false;
+    }
+    let medio = Posicion {
+        x: (i32::from(a.x) + dx / 2) as u16,
+        y: (i32::from(a.y) + dy / 2) as u16,
+        z: a.z,
+    };
+    t.ventana_en(medio)
+        && apoyado_transitable(t, a)
+        && apoyado_transitable(t, b)
+        && (suelo(t, a) || suelo(t, b))
+}
+
+/// Las ventanas que se pueden pasar desde `p`, en las cuatro direcciones.
+pub(crate) fn ventanas(t: &impl Terreno, p: Posicion) -> Vecinos {
+    let mut r = Vecinos::nuevo();
+    let d = t.dimensiones();
+    for (dx, dy) in [(2i32, 0i32), (-2, 0), (0, 2), (0, -2)] {
+        let (x, y) = (i32::from(p.x) + dx, i32::from(p.y) + dy);
+        if x < 0 || y < 0 || x >= i32::from(d.ancho) || y >= i32::from(d.alto) {
+            continue;
+        }
+        let q = Posicion {
+            x: x as u16,
+            y: y as u16,
+            z: p.z,
+        };
+        if transicion_ventana(t, p, q) {
+            r.agregar(q);
+        }
+    }
+    r
+}
+
 /// Destinos de salto desde `p` (hasta 8 direcciones × 4 distancias × 3
 /// alturas), solo los que pasan la puerta de hueco.
 pub(crate) fn saltos(t: &impl Terreno, p: Posicion) -> Vec<Posicion> {
@@ -692,13 +741,20 @@ pub(crate) enum ClasePaso {
     Saltar(u8),
     /// Una transición de entrada, nado o salida sobre agua profunda.
     Nadar,
+    /// Pasar por una ventana, de un lado al otro de la pared, sin tirada
+    /// (contrato 20, §5.2).
+    Ventana,
 }
 
 impl ClasePaso {
     /// Pulsos que cuesta el paso: abrir la puerta es un pulso y pasar, otro.
     pub(crate) fn pulsos(self) -> u8 {
         match self {
-            ClasePaso::Libre | ClasePaso::Trepar | ClasePaso::Saltar(_) | ClasePaso::Nadar => 1,
+            ClasePaso::Libre
+            | ClasePaso::Trepar
+            | ClasePaso::Saltar(_)
+            | ClasePaso::Nadar
+            | ClasePaso::Ventana => 1,
             ClasePaso::Puerta(_) => 2,
         }
     }
@@ -740,6 +796,11 @@ pub(crate) fn pasos(t: &impl Terreno, p: Posicion) -> Pasos {
     for q in nadadas(t, p) {
         if !r.iter().any(|(d, _)| *d == q) {
             r.agregar(q, ClasePaso::Nadar);
+        }
+    }
+    for q in ventanas(t, p) {
+        if !r.iter().any(|(d, _)| *d == q) {
+            r.agregar(q, ClasePaso::Ventana);
         }
     }
     r
@@ -875,6 +936,57 @@ mod pruebas {
         fn conexiones_en(&self, _: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)> {
             std::iter::empty()
         }
+    }
+
+    /// Una pared en x = 2 con un hueco a la altura del pie: ventana o
+    /// aspillera, según `ventana`.
+    struct TerrenoVentana {
+        ventana: bool,
+    }
+    impl Terreno for TerrenoVentana {
+        fn dimensiones(&self) -> Dimensiones {
+            Dimensiones {
+                ancho: 5,
+                alto: 1,
+                altura: 4,
+            }
+        }
+        fn celda(&self, p: Posicion) -> Option<Celda> {
+            self.dimensiones().casilla(p)?;
+            Some(match (p.x, p.z) {
+                (_, 0) => Celda::Suelo,
+                (2, 2) => Celda::Muro,
+                _ => Celda::Aire,
+            })
+        }
+        fn obstaculo_en(&self, p: Posicion) -> Option<IdElementoLocal> {
+            (p.x == 2 && p.z == 1).then_some(IdElementoLocal(0))
+        }
+        fn puerta_cerrada_en(&self, _: Posicion) -> Option<IdElementoLocal> {
+            None
+        }
+        fn conexiones_en(&self, _: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)> {
+            std::iter::empty()
+        }
+        fn ventana_en(&self, p: Posicion) -> bool {
+            self.ventana && p.x == 2 && p.z == 1
+        }
+    }
+
+    #[test]
+    fn la_ventana_deja_pasar_sin_tirada_y_la_aspillera_no() {
+        let afuera = Posicion { x: 1, y: 0, z: 1 };
+        let adentro = Posicion { x: 3, y: 0, z: 1 };
+        let ventana = TerrenoVentana { ventana: true };
+        assert!(!vecinos(&ventana, afuera).contains(&Posicion { x: 2, ..afuera }));
+        assert!(
+            pasos(&ventana, afuera)
+                .iter()
+                .any(|&(q, c)| q == adentro && c == ClasePaso::Ventana)
+        );
+        assert!(transicion_ventana(&ventana, adentro, afuera));
+        let aspillera = TerrenoVentana { ventana: false };
+        assert!(!transicion_ventana(&aspillera, afuera, adentro));
     }
 
     #[test]

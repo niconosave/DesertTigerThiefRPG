@@ -738,6 +738,12 @@ pub enum Suceso {
         desde: Posicion,
         hasta: Posicion,
     },
+    /// Pasó por una ventana (contrato 20, §5.2).
+    Ventana {
+        ficha: IdFicha,
+        desde: Posicion,
+        hasta: Posicion,
+    },
     /// El salto quedó corto junto a una pared y quedó agarrado de ella, sin
     /// caer: ocupa esa casilla apoyada (contrato 17 §6.5).
     Agarrado {
@@ -1068,6 +1074,8 @@ enum Intento {
     Saltar(Posicion),
     /// Entrar, cruzar o salir de agua profunda; no consume chequeo.
     Nadar(Posicion),
+    /// Pasar por una ventana; no consume chequeo (contrato 20, §5.2).
+    Ventana(Posicion),
     /// A quién y cómo (contrato 18, §4.1).
     Atacar(usize, FormaDeGolpe),
     Recoger(usize),

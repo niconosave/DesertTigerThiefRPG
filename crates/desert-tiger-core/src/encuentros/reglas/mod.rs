@@ -57,6 +57,7 @@ impl Encuentro {
             Intento::Trepar(p) => terreno::es_trepa(self, desde, p),
             Intento::Saltar(p) => terreno::transicion_salto(self, desde, p),
             Intento::Nadar(p) => terreno::es_nado(self, desde, p),
+            Intento::Ventana(p) => terreno::transicion_ventana(self, desde, p),
             _ => true,
         }
     }

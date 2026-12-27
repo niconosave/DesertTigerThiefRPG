@@ -11,6 +11,7 @@ const CONTACTO: u8 = 2;
 const TREPAR: u8 = 4;
 const SALTAR: u8 = 8;
 const NADAR: u8 = 16;
+const VENTANA: u8 = 32;
 
 #[derive(Debug)]
 pub(crate) struct GrafoPasos {
@@ -238,6 +239,11 @@ impl GrafoPasos {
                     locales.push((q, ClasePaso::Trepar, TREPAR));
                 }
             }
+            for q in terreno::ventanas(t, p) {
+                if !locales[desde..].iter().any(|(d, _, _)| *d == q) {
+                    locales.push((q, ClasePaso::Ventana, VENTANA));
+                }
+            }
             medio.push(locales.len() as u32);
             for q in terreno::nadadas(t, p) {
                 if !locales[desde..].iter().any(|(d, _, _)| *d == q) {
@@ -385,7 +391,7 @@ impl GrafoPasos {
         let rango = self.rango(p)?;
         let mut r = Vecinos::nuevo();
         for (&(q, _), &m) in self.pasos[rango.clone()].iter().zip(&self.marcas[rango]) {
-            if m & (TREPAR | SALTAR | NADAR) == 0 && m & marca == marca {
+            if m & (TREPAR | SALTAR | NADAR | VENTANA) == 0 && m & marca == marca {
                 r.agregar(q);
             }
         }
@@ -554,6 +560,9 @@ impl<T: Terreno> Terreno for TablaCruda<'_, '_, T> {
     ) -> impl Iterator<Item = (&super::super::ConexionLocal, usize)> {
         self.origen.conexiones_en(p)
     }
+    fn ventana_en(&self, p: Posicion) -> bool {
+        self.origen.ventana_en(p)
+    }
 }
 
 impl<T: Terreno> Terreno for TablaTerreno<'_, T> {
@@ -580,6 +589,9 @@ impl<T: Terreno> Terreno for TablaTerreno<'_, T> {
         p: Posicion,
     ) -> impl Iterator<Item = (&super::super::ConexionLocal, usize)> {
         self.origen.conexiones_en(p)
+    }
+    fn ventana_en(&self, p: Posicion) -> bool {
+        self.origen.ventana_en(p)
     }
     fn es_suelo(&self, p: Posicion) -> bool {
         self.marca(p, M_SUELO)

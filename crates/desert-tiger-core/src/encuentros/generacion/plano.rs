@@ -325,6 +325,12 @@ impl Plano {
         self.adorno(posicion, Adorno::Ventana);
     }
 
+    /// Una aspillera: como la ventana, pero no se pasa (contrato 20, §5.2).
+    pub(crate) fn aspillera(&mut self, posicion: Posicion) {
+        self.ventana(posicion);
+        self.adorno(posicion, Adorno::Aspillera);
+    }
+
     /// Registra una conexión con el número siguiente.
     pub(crate) fn conexion(
         &mut self,
