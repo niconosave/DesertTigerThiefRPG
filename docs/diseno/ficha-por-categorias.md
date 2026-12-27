@@ -36,9 +36,12 @@ Reglas generales:
 - **Nivel 2: solo donde esta misma decisión lo indica** (§4 y §5, rama por
   rama). No hay una regla uniforme de anidamiento: algunas ramas se cortan
   por destino, otras no, según su volumen y su semántica reales.
-- `Enter` sobre un encabezado despliega/colapsa **en el lugar**, sin cambiar
-  de ficha ni perder el contexto. `Enter` sobre una relación sigue el salto
-  actual a su referencia.
+- `Enter` sobre un encabezado plegado lo despliega **en el lugar**, sin
+  cambiar de ficha ni perder el contexto. Al desplegarse, el encabezado
+  **desaparece de la lista** y quedan sus ítems, tabulados un nivel a la
+  derecha de donde estaba la categoría; para volver a plegarla está
+  `Retroceso` (abajo). `Enter` sobre una relación sigue el salto actual a su
+  referencia.
 - `↑/↓` recorre solo filas visibles. El pie de la lista cuenta filas visibles.
 - Adentro de cada carpeta, orden alfabético por la etiqueta visible (los
   prefijos iguales quedan juntos solos).
@@ -166,12 +169,21 @@ Notas:
 
 ## 5. Estética por categoría
 
-Cada categoría tiene un glifo y un color de acento. El encabezado se dibuja
-como una **etiqueta con flecha** (el estilo de segmentos con punta que usa la
-terminal del usuario): una celda inicial con el glifo en el color del tema y
-el nombre + conteo legibles al lado, con el prefijo de carpeta
-`[+]`/`[-]` como hoy se usan `[C]`/`[R]`. En modo ASCII, el glifo se reemplaza
-por la letra inicial de la categoría.
+Cada categoría tiene un glifo y un color de acento. El encabezado plegado se
+dibuja como una **etiqueta con flecha** (el estilo de segmentos con punta que
+usa la terminal del usuario): el nombre + conteo con el fondo del color del
+tema y el texto invertido para que se lea, cerrados por una flecha `\u{e0b0}`
+en el mismo color, que recorta la etiqueta contra el fondo de la pantalla.
+En modo ASCII, el glifo se reemplaza por la letra inicial de la categoría y
+la flecha por `>`.
+
+Los ítems ya no llevan el texto `[C]`/`[R]`: se distinguen por la primera
+letra. En las **características**, esa letra va sobre una celda con el fondo
+del color de su categoría y el texto invertido, como un chip. En las
+**relaciones**, la primera letra va solo coloreada con el color de su
+categoría, sin fondo. En ambos casos se conserva la tabulación de la
+jerarquía: lo que está dentro de una categoría aparece un nivel a la derecha
+de donde estaba su encabezado.
 
 | Categoría | Glifo | Acento |
 |---|---|---|

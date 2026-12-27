@@ -10,6 +10,7 @@ use ratatui::{
     Frame,
     layout::Rect,
     style::{Color, Modifier, Style},
+    text::{Line, Span},
     widgets::Paragraph,
 };
 use unicode_width::UnicodeWidthChar;
@@ -169,10 +170,92 @@ impl Grupo {
             Grupo::Otras => Color::DarkGray,
         }
     }
+    /// Color de texto legible sobre el fondo de la categoría.
+    fn contrario(self) -> Color {
+        match self {
+            Grupo::Salud
+            | Grupo::Personalidad
+            | Grupo::Condicion
+            | Grupo::Enemigos
+            | Grupo::Gobierno
+            | Grupo::Valor
+            | Grupo::Trato => Color::White,
+            _ => Color::Black,
+        }
+    }
 }
 
 /// Ruta de categorías de una entrada: de la raíz a su hoja.
 type Ruta = Vec<Grupo>;
+
+/// Línea de un encabezado plegado: etiqueta con el fondo de la categoría,
+/// el texto invertido y la flecha final en el color del tema.
+fn linea_encabezado(
+    ruta: &[Grupo],
+    conteo: usize,
+    seleccionado: bool,
+    ascii: bool,
+    estilo_foco: Style,
+) -> Line<'static> {
+    let grupo = *ruta.last().expect("ruta no vacía");
+    let sangria = "  ".repeat(ruta.len() - 1);
+    let prefijo = format!("{sangria}{} ", if seleccionado { ">" } else { " " });
+    let estilo_prefijo = if seleccionado {
+        estilo_foco
+    } else {
+        Style::default()
+    };
+    let fondo = grupo.color();
+    Line::from(vec![
+        Span::styled(prefijo, estilo_prefijo),
+        Span::styled(
+            format!(" {} {} ({conteo}) ", grupo.glifo(ascii), grupo.nombre()),
+            Style::default()
+                .fg(grupo.contrario())
+                .bg(fondo)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
+            Style::default().fg(fondo),
+        ),
+    ])
+}
+
+/// Línea de una entrada: sin marca [C]/[R]; la primera letra lleva el color
+/// de la categoría (con fondo en características, solo el glifo en relaciones).
+fn linea_entrada(
+    entrada: &EntradaFicha,
+    ruta: &[Grupo],
+    seleccionado: bool,
+    estilo_foco: Style,
+    estilo_base: Style,
+) -> Line<'static> {
+    let nombre = etiqueta_de(entrada);
+    let mut chars = nombre.chars();
+    let primera = chars.next().unwrap_or(' ');
+    let resto: String = chars.collect();
+    let grupo = *ruta.last().expect("ruta no vacía");
+    let base = if seleccionado { estilo_foco } else { estilo_base };
+    let estilo_primera = match entrada {
+        EntradaFicha::Caracteristica { .. } => Style::default()
+            .fg(grupo.contrario())
+            .bg(grupo.color())
+            .add_modifier(Modifier::BOLD),
+        EntradaFicha::Relacion(_) => Style::default()
+            .fg(grupo.color())
+            .add_modifier(Modifier::BOLD),
+    };
+    let sangria = "  ".repeat(ruta.len());
+    Line::from(vec![
+        Span::styled(
+            format!("{sangria}{} ", if seleccionado { ">" } else { " " }),
+            base,
+        ),
+        Span::styled(primera.to_string(), estilo_primera),
+        Span::styled(resto, base),
+    ])
+}
 
 fn ruta_caracteristica(clave: &str) -> Ruta {
     let directo = |g: Grupo| vec![g];
@@ -481,9 +564,10 @@ impl EstadoCampamento {
             for hijo in hijos {
                 let mut ruta = prefijo.to_vec();
                 ruta.push(hijo);
-                salida.push(Fila::Encabezado(ruta.clone()));
                 let plegada = EstadoCampamento::colapsada_en(pliegues, arbol, &ruta);
-                if !plegada {
+                if plegada {
+                    salida.push(Fila::Encabezado(ruta.clone()));
+                } else {
                     if let Some(indices) = arbol.get(&ruta) {
                         salida.extend(indices.iter().map(|&i| Fila::Entrada(i)));
                     }
@@ -507,10 +591,28 @@ impl EstadoCampamento {
         // Si se plegó una categoría y el foco quedó en una fila que ya no se
         // ve, el foco baja a su encabezado.
         let filas = self.filas();
-        if self.fila.is_some_and(|i| i >= filas.len()) {
-            self.fila = filas
+        let sigue = self
+            .fila
+            .and_then(|i| filas.get(i))
+            .is_some_and(|f| matches!(f, Fila::Encabezado(r) if r == ruta));
+        if !sigue {
+            // Al desplegar, el encabezado desaparece: el foco baja a su
+            // primera fila hija. Al plegar desde un encabezado, queda en él.
+            if let Some(pos) = filas.iter().position(|f| match f {
+                Fila::Encabezado(r) => r != ruta && r.starts_with(ruta.as_slice()),
+                Fila::Entrada(i) => self
+                    .ficha
+                    .as_ref()
+                    .and_then(|fi| fi.entradas.get(*i))
+                    .is_some_and(|e| ruta_de(e).starts_with(ruta.as_slice())),
+            }) {
+                self.fila = Some(pos);
+            } else if let Some(pos) = filas
                 .iter()
-                .position(|f| matches!(f, Fila::Encabezado(r) if r == ruta));
+                .position(|f| matches!(f, Fila::Encabezado(r) if r == ruta))
+            {
+                self.fila = Some(pos);
+            }
         }
     }
 
@@ -702,7 +804,7 @@ impl EstadoCampamento {
         let resto = total.saturating_sub(6);
         let grupo = *ruta.last().expect("ruta no vacía");
         format!(
-            "{} ({total})\n{}{}\nEnter: desplegar/colapsar · Retroceso: colapsar y subir",
+            "{} ({total})\n{}{}\nEnter: desplegar · Retroceso: colapsar y subir",
             grupo.nombre(),
             preview,
             if resto > 0 {
@@ -976,66 +1078,27 @@ impl EstadoCampamento {
                 .take(usize::from(cuerpo_alto))
             {
                 let seleccionado = self.fila == Some(pos);
-                let (texto, estilo) = match fila {
-                    Fila::Encabezado(ruta) => {
-                        let grupo = *ruta.last().expect("ruta no vacía");
-                        let pliegue = if self.colapsada(&arbol, ruta) {
-                            "[+]"
-                        } else {
-                            "[-]"
-                        };
-                        let sangria = "  ".repeat(ruta.len() - 1);
-                        let glifo = grupo.glifo(recursos.ascii);
-                        let estilo = if seleccionado {
-                            recursos.ui.foco
-                        } else if grupo == Grupo::Salud {
-                            Style::default()
-                                .fg(Color::White)
-                                .bg(Color::Rgb(140, 10, 10))
-                                .add_modifier(Modifier::BOLD)
-                        } else {
-                            Style::default()
-                                .fg(grupo.color())
-                                .add_modifier(Modifier::BOLD)
-                        };
-                        (
-                            format!(
-                                "{sangria}{} {pliegue} {glifo} {} ({})",
-                                if seleccionado { ">" } else { " " },
-                                grupo.nombre(),
-                                Self::conteo(&arbol, ruta)
-                            ),
-                            estilo,
-                        )
-                    }
+                let linea = match fila {
+                    Fila::Encabezado(ruta) => linea_encabezado(
+                        ruta,
+                        Self::conteo(&arbol, ruta),
+                        seleccionado,
+                        recursos.ascii,
+                        recursos.ui.foco,
+                    ),
                     Fila::Entrada(i) => {
                         let entrada = &ficha.entradas[*i];
-                        let (tipo, nombre) = match entrada {
-                            EntradaFicha::Caracteristica { nombre, .. } => ("C", nombre),
-                            EntradaFicha::Relacion(r) => ("R", &r.etiqueta),
-                        };
-                        let ruta = ruta_de(entrada);
-                        let sangria = "  ".repeat(ruta.len().saturating_sub(1));
-                        let estilo = if seleccionado {
-                            recursos.ui.foco
-                        } else if ruta == [Grupo::Salud] {
-                            Style::default()
-                                .fg(Color::LightRed)
-                                .add_modifier(Modifier::BOLD)
-                        } else {
-                            recursos.ui.texto_normal
-                        };
-                        (
-                            format!(
-                                "{sangria}{} [{tipo}] {nombre}",
-                                if seleccionado { ">" } else { " " }
-                            ),
-                            estilo,
+                        linea_entrada(
+                            entrada,
+                            &ruta_de(entrada),
+                            seleccionado,
+                            recursos.ui.foco,
+                            recursos.ui.texto_normal,
                         )
                     }
                 };
                 frame.render_widget(
-                    Paragraph::new(texto).style(estilo),
+                    Paragraph::new(linea),
                     Rect::new(area.x, area.y + 1 + (pos - primero) as u16, ancho_lista, 1),
                 );
             }
@@ -1511,6 +1574,76 @@ mod pruebas {
     }
 
     #[test]
+    fn la_caracteristica_lleva_la_primera_letra_con_fondo_y_la_relacion_solo_el_color() {
+        let estilo = Style::default();
+        let linea = linea_entrada(
+            &car("herido"),
+            &[Grupo::Salud],
+            false,
+            estilo,
+            estilo,
+        );
+        // [prefijo, chip, resto]: la característica es un chip con fondo.
+        assert_eq!(linea.spans[1].content.as_ref(), "herido".chars().next().unwrap().to_string().as_str());
+        assert_eq!(linea.spans[1].style.bg, Some(Grupo::Salud.color()));
+        assert_eq!(linea.spans[1].style.fg, Some(Grupo::Salud.contrario()));
+        let relacion = rel(
+            TipoRelacion::Conoce,
+            ExtremoRelacion::Lugar(desert_tiger_app::IdLugar::desde_posicion(1).unwrap()),
+            "Conoce Azul",
+        );
+        let linea = linea_entrada(
+            &relacion,
+            &[Grupo::LugaresConocidos],
+            false,
+            estilo,
+            estilo,
+        );
+        assert_eq!(linea.spans[1].content.as_ref(), "C");
+        assert_eq!(linea.spans[1].style.fg, Some(Grupo::LugaresConocidos.color()));
+        assert_eq!(linea.spans[1].style.bg, None);
+    }
+
+    #[test]
+    fn el_encabezado_plegado_es_una_etiqueta_con_flecha_final() {
+        let linea = linea_encabezado(
+            &[Grupo::Familia],
+            3,
+            false,
+            false,
+            Style::default(),
+        );
+        assert_eq!(linea.spans.len(), 3);
+        assert_eq!(linea.spans[1].style.bg, Some(Grupo::Familia.color()));
+        assert_eq!(linea.spans[1].style.fg, Some(Grupo::Familia.contrario()));
+        assert!(linea.spans[1].content.contains("Familia (3)"));
+        assert_eq!(linea.spans[2].content.as_ref(), "\u{e0b0}");
+        assert_eq!(linea.spans[2].style.fg, Some(Grupo::Familia.color()));
+    }
+
+    #[test]
+    fn al_desplegar_el_encabezado_se_oculta_y_mandan_los_items() {
+        let mut e = estado_sintetico(vec![
+            car("guerrero"), car("guerrero"), car("guerrero"), car("guerrero"), car("guerrero"),
+        ]);
+        let ruta = vec![Grupo::Capacidades, Grupo::Saberes];
+        let padre = vec![Grupo::Capacidades];
+        // Capacidades (5) arranca plegada: solo se ve su encabezado.
+        assert!(e.filas().iter().any(|f| matches!(f, Fila::Encabezado(r) if *r == padre)));
+        assert!(!e.filas().iter().any(|f| matches!(f, Fila::Encabezado(r) if *r == ruta)));
+        assert!(!e.filas().iter().any(|f| matches!(f, Fila::Entrada(_))));
+        e.alternar(&padre);
+        let pos = e.filas().iter().position(|f| matches!(f, Fila::Encabezado(r) if *r == ruta)).expect("encabezado de Saberes");
+        e.fila = Some(pos);
+        e.alternar(&ruta);
+        assert!(!e.filas().iter().any(|f| matches!(f, Fila::Encabezado(r) if *r == ruta)),
+            "desplegada: el encabezado se oculta");
+        assert_eq!(e.filas().iter().filter(|f| matches!(f, Fila::Entrada(_))).count(), 5);
+        assert!(matches!(e.fila_enfocada(), Some(Fila::Entrada(_))),
+            "el foco baja al primer ítem: {:?}", e.fila_enfocada());
+    }
+
+    #[test]
     fn las_categorias_vacias_no_aparecen_y_la_grande_arranca_plegada() {
         use desert_tiger_app::IdLugar;
         let mut entradas: Vec<EntradaFicha> = (0..5)
@@ -1525,7 +1658,8 @@ mod pruebas {
         entradas.push(car("inventada"));
         let e = estado_sintetico(entradas);
         let filas = e.filas();
-        // Solo dos encabezados: Lugares conocidos (plegado: 5 > 4) y Otras.
+        // Solo un encabezado visible: Lugares conocidos (plegado: 5 > 4).
+        // Otras está desplegada, así que su encabezado se oculta.
         let encabezados: Vec<&Ruta> = filas
             .iter()
             .filter_map(|f| match f {
@@ -1533,7 +1667,7 @@ mod pruebas {
                 Fila::Entrada(_) => None,
             })
             .collect();
-        assert_eq!(encabezados.len(), 2, "{filas:?}");
+        assert_eq!(encabezados, vec![&vec![Grupo::LugaresConocidos]], "{filas:?}");
         assert_eq!(
             filas
                 .iter()
