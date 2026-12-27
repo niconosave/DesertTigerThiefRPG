@@ -2682,3 +2682,48 @@ fn emboscar_en_el_fuerte_trepa_el_tramo_de_muralla() {
     }
     panic!("no entró");
 }
+
+/// Emboscar en el campamento elevado en ladera: el grupo entra por la loma
+/// sin descartarla. Conoce las casillas del camino desde el principio,
+/// aunque no descubra nada nuevo, y quien ya subió no vuelve a bajar hacia
+/// el mirador (contrato 20, §11.10).
+#[test]
+fn emboscar_en_el_campamento_sube_por_la_loma() {
+    let m = Ficticio::nuevo(&["fortaleza"], 3)
+        .con(
+            TipoRelacion::Gobierna,
+            a(2),
+            ExtremoRelacion::Lugar(lugar(0)),
+        )
+        .mundo();
+    let s = situacion(Mision::Matar(actor(2)));
+    let esc = super::escenarios_de_desarrollo()
+        .iter()
+        .find(|e| e.nombre == "Campamento elevado en ladera")
+        .unwrap();
+    let mut e = Encuentro::generar_forzado(
+        &m,
+        &ClasesPersonaje::de_prueba(),
+        &s,
+        1,
+        Some(esc),
+        &mut Lcg(1),
+    )
+    .unwrap();
+    let mut azar = Lcg(1 ^ 0x9e37);
+    while e.pulso < 60 && e.desenlace.is_none() && !e.bloqueado {
+        e.avanzar(&mut azar).unwrap();
+        let plan = e.plan_activo(true).unwrap();
+        assert_eq!(plan.tipo, TipoPlan::Emboscar);
+        assert!(plan.ingreso.descartados.is_empty(), "no descarta la loma");
+        if e.fichas
+            .iter()
+            .filter(|f| f.aliado && !f.cautivo)
+            .all(|f| e.en_el_recinto(f.posicion))
+        {
+            assert!(!e.alarma);
+            return;
+        }
+    }
+    panic!("no entraron todos");
+}

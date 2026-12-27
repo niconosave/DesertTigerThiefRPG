@@ -1327,6 +1327,9 @@ impl Encuentro {
             .filter(|&id| self.espacio_observable(id))
             .collect();
         self.recordar_espacios(&observables);
+        // Al empezar y en cada pulso: los caminos que conoce el grupo
+        // cambian con lo que descubre, no solo cuando descubre algo nuevo.
+        self.recordar_caminos();
         // Lo que está pegado a alguien del grupo también se ve, aunque sea
         // de un espacio todavía sin descubrir (la puerta del umbral).
         let presentes: Vec<Posicion> = self

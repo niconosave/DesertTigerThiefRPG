@@ -30,12 +30,16 @@ impl Encuentro {
         disponibles: &[IdFicha],
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Decision {
+        if !plan.tiene(Consigna::Arrimarse)
+            && let Some(entrando) = self.entrar_por_un_camino(plan, disponibles, reservados)
+        {
+            return entrando;
+        }
         // Hasta ver al objetivo no hay mirador que buscar: exploran. Una vez
         // elegido el mirador, saben dónde está aunque lo pierdan de vista.
         if plan.puesto.is_none() && !plan.tiene(Consigna::Escabullirse) && !self.objetivo_conocido()
         {
-            let decision = self.decidir_generico(plan, disponibles, reservados);
-            return self.emboscada_por_un_camino(plan, decision);
+            return self.decidir_generico(plan, disponibles, reservados);
         }
         if plan.tiene(Consigna::Arrimarse) {
             return self.decidir_arrimarse(plan, disponibles);
@@ -53,28 +57,35 @@ impl Encuentro {
             efectos.push(Efecto::Puesto(plan.id, puesto));
             Self::al_puesto(puesto, disponibles)
         };
-        let decision = Decision {
+        Decision {
             tipo: TipoComportamiento::Acechar,
             papeles,
             inicio: None,
             efectos,
-        };
-        self.emboscada_por_un_camino(plan, decision)
+        }
     }
 
-    /// Si el objetivo está en el recinto, o todavía no se sabe dónde, los de
-    /// afuera entran primero por un camino de infiltración, como al
-    /// infiltrarse (contrato 20, §11.10); si está afuera, la emboscada sigue
-    /// como siempre.
-    fn emboscada_por_un_camino(&self, plan: &PlanLocal, decision: Decision) -> Decision {
+    /// Si el objetivo está en el recinto y hay un camino de infiltración
+    /// para entrar, mientras entran deciden como al infiltrarse (contrato 20,
+    /// §11.10): los de afuera van al camino y los que ya entraron siguen
+    /// adentro, sin volver a salir hacia un mirador ni quedarse en la
+    /// salida de la cadena. Con todos adentro, o el objetivo afuera, la
+    /// emboscada sigue como siempre.
+    fn entrar_por_un_camino(
+        &self,
+        plan: &PlanLocal,
+        disponibles: &[IdFicha],
+        reservados: &mut BTreeSet<IdFicha>,
+    ) -> Option<Decision> {
         let afuera = self
             .objetivo
             .and_then(|id| self.ficha(id))
             .is_some_and(|o| !self.en_el_recinto(o.posicion));
-        if afuera {
-            return decision;
+        if afuera || self.ingreso_actualizado(plan).elegido.is_none() {
+            return None;
         }
-        self.con_ingreso(plan, decision)
+        let decision = self.decidir_generico(plan, disponibles, reservados);
+        Some(self.con_ingreso(plan, decision))
     }
 
     /// Escabulléndose: todos hacia el objetivo, por donde no los vean, para

@@ -44,7 +44,7 @@ impl Encuentro {
     /// La lógica del camino de infiltración, en cada pulso (contrato 20,
     /// §11.10): terminar cuando todos entraron, descartar el elegido si no
     /// sale, elegir otro y nombrar a quien abre.
-    fn ingreso_actualizado(&self, plan: &PlanLocal) -> Ingreso {
+    pub(super) fn ingreso_actualizado(&self, plan: &PlanLocal) -> Ingreso {
         let mut ingreso = plan.ingreso.clone();
         let afuera: Vec<&Ficha> = self
             .capaces_del_plan(plan)

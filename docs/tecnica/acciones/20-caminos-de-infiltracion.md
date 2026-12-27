@@ -891,6 +891,34 @@ adelante», y la reja con llave de la alcantarilla).
    que no ve: si otra cosa le cierra un paso que cree libre, puede pasar lo
    mismo.
 
+10. **Segunda prueba jugable (2026-12-27): el grupo descartaba la loma del
+    campamento sin haber fallado nada.** Dos causas, arregladas:
+    - El grupo recordaba las casillas de los caminos solo al descubrir un
+      espacio nuevo. En el campamento, el terreno de afuera ya se conoce al
+      empezar, y la loma no estaba en su memoria: llegaba al pie y no veía
+      cómo subir. Ahora las recuerda al empezar y en cada pulso
+      (`recordar_terreno`).
+    - En Emboscar, quien ya había subido volvía a bajar hacia el mirador y se
+      cruzaba con el que subía. Ahora, mientras el grupo entra por un camino,
+      Emboscar decide como Infiltrarse (los que entraron siguen adentro); con
+      todos adentro, vuelve a emboscar.
+    Prueba: `emboscar_en_el_campamento_sube_por_la_loma`. En 10 semillas del
+    campamento elevado en ladera, ninguna descarta la loma (antes, todas).
+11. **Deuda técnica: el avance no cuenta un rodeo** (segunda prueba
+    jugable). Si para llegar al camino hay que rodear, la distancia no baja
+    durante unos pulsos, vence la espera (4 pulsos) y el plan ofrece «sin paso
+    oculto», aunque el grupo se esté moviendo. Pasó en 1 de 10 semillas del
+    campamento. Vale para todos los planes sigilosos (`paso_confuso`,
+    `plazo_de_espera`). No urgente.
+12. **Ya conocido: el grupo trabado explorando la ciudad** antes de llegar al
+    palacio (punto 2): volvió a pasar en la segunda prueba jugable. Va y
+    viene entre calles hasta que se ofrece «sin paso oculto»; retirarse y
+    volver lo arregla porque cambia la suerte. Sigue anotado en el contrato
+    14, §9.
+13. **Pendiente de presentación:** forzar una cerradura y derribar una
+    puerta se muestran con una línea de texto, sin pausa ni efecto propio,
+    igual que trepar. Va con la etapa de presentación dramática.
+
 ## 9. Decisiones abiertas
 
 1. ~~Visibilidad en la pared y en el agua (§5.1).~~ Decidida: se los ve igual
