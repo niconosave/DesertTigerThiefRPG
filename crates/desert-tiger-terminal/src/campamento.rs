@@ -337,6 +337,10 @@ fn linea_encabezado(
             // fondo de la categoría); la etiqueta pasa a blanca con letras
             // negras y la flecha final queda blanca sobre fondo transparente.
             let n = spans.len();
+            let flechas_cadena = n - 2;
+            for i in (1..flechas_cadena).step_by(2) {
+                spans[i].style = spans[i].style.fg(Color::Black).bg(Color::White);
+            }
             spans[n - 2].style = spans[n - 2].style.fg(Color::Black).bg(Color::White);
             spans[n - 1].style = Style::default().fg(Color::White).bg(Color::Reset);
         }
@@ -400,7 +404,7 @@ fn linea_entrada(
                     ),
                     Span::styled(
                         if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
-                        Style::default().fg(Color::Reset).bg(fondo_foco),
+                        Style::default().fg(Color::Black).bg(fondo_foco),
                     ),
                     Span::styled(" ", base),
                     Span::styled(nombre.to_owned(), base),
@@ -1896,14 +1900,14 @@ mod pruebas {
     #[test]
     fn el_foco_se_lee_en_toda_la_linea() {
         let estilo = Style::default();
-        // Encabezado de relaciones enfocado: la cadena del principio
-        // conserva sus colores (su primera flecha sigue blanca); la etiqueta
+        // Encabezado de relaciones enfocado: las flechas de la cadena pasan
+        // a negras sobre fondo blanco; la etiqueta
         // pasa a blanca con letras negras y la flecha final queda blanca
         // sobre el fondo por defecto (`Reset`).
         let linea = linea_encabezado(&[Grupo::Familia], 3, true, false, estilo);
         assert_eq!(linea.spans[0].style.bg, Some(Color::White));
-        assert_eq!(linea.spans[1].style.fg, Some(Color::White));
-        assert_eq!(linea.spans[1].style.bg, Some(Grupo::Familia.color()));
+        assert_eq!(linea.spans[1].style.fg, Some(Color::Black));
+        assert_eq!(linea.spans[1].style.bg, Some(Color::White));
         assert_eq!(linea.spans[2].style.bg, Some(Color::White));
         assert_eq!(linea.spans[2].style.fg, Some(Color::Black));
         assert_eq!(linea.spans[3].style.fg, Some(Color::White));
@@ -1930,7 +1934,7 @@ mod pruebas {
         assert_eq!(linea.spans[0].style.bg, Some(Color::Reset));
         assert_eq!(linea.spans[0].style.fg, Some(Color::Cyan));
         assert_eq!(linea.spans[1].content.as_ref(), "\u{e0b0}");
-        assert_eq!(linea.spans[1].style.fg, Some(Color::Reset));
+        assert_eq!(linea.spans[1].style.fg, Some(Color::Black));
         assert_eq!(linea.spans[1].style.bg, Some(Color::Cyan));
         assert_eq!(linea.spans[3].content.as_ref(), "Conoce Azul");
         // Característica enfocada: su primera letra se invierte a chip.
