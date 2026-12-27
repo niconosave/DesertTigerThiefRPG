@@ -843,8 +843,15 @@ adelante», y la reja con llave de la alcantarilla).
    camino. **Confirmado (2026-12-27, prueba `caer_al_barranco_del_campamento`):**
    en el campamento de la semilla 3, 152 columnas del barranco no tienen
    ningún lugar donde pararse, y desde el fondo no sale ningún paso: quien cae
-   queda atrapado. Por eso el campamento con barranco no tiene caminos de
-   infiltración (§11.12); el arreglo queda pendiente con su documento.
+   queda atrapado. ~~Por eso el campamento con barranco no tiene caminos de
+   infiltración (§11.12); el arreglo queda pendiente con su documento.~~
+   **Arreglado (2026-12-27, pedido del usuario: «el zanjón no debería ser tan
+   profundo, sí debería tener un piso»):** el zanjón baja dos niveles y tiene
+   tierra en el fondo; se cruza bajando y trepando del otro lado, y tiene su
+   camino de infiltración, «zanjón», de aventurero. Por detrás del corral
+   sigue sin ir con el zanjón. La prueba exploratoria se borró: el camino del
+   zanjón, armado con los pasos reales en 16 semillas, ya muestra que se baja
+   y se sale.
 5. **Desde arriba no se ve lo de abajo.** `ve` pide la misma altura
    (`vigilancia.rs`, `q.z != desde.z`). Un centinela en el camino de ronda no
    ve a quien cruza el terreno despejado frente a la muralla, y en la loma
@@ -1314,6 +1321,22 @@ Pedido del usuario: «quisiera que se pueda trepar hasta un techo».
   pasos de la cadena elegida. `metas_sigilosas` incluye su primera casilla,
   o la última si la ficha ya está sobre la cadena. `medir_avance` usa ese
   camino.
+
+**Después de la primera prueba jugable (2026-12-27):**
+
+- **Emboscar también usa los caminos** (pedido del usuario: «que emboscar
+  también tuviera la capacidad de buscar y ubicar y utilizar estos flags de
+  contexto»). Sigue siendo otro plan: mientras el objetivo está en el
+  recinto, o no se sabe dónde, los de afuera entran primero por el camino
+  elegido, con la misma lógica que Infiltrarse (`con_ingreso`); con el
+  objetivo afuera, embosca como siempre. `TipoPlan::usa_caminos` dice qué
+  planes los usan.
+- **Quien conoce un camino recuerda por dónde pasa** (`recordar_caminos`):
+  sus casillas y las de al lado, aunque sean de un espacio que no descubrió.
+  Sin esto, en el fuerte el grupo no recordaba la muralla más arriba de la
+  altura 2, la trepada no existía en su memoria y se iba a la puerta del
+  frente; pasaba igual con Infiltrarse. En el palacio no se notaba porque la
+  fachada es parte de la calle.
 
 ### 11.11. Registros y narración
 

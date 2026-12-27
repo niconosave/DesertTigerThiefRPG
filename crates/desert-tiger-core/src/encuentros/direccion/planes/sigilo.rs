@@ -125,11 +125,13 @@ impl Encuentro {
                 .collect();
             (destinos, true)
         };
-        // Infiltrándose por un camino elegido, la meta es su primera casilla;
+        // Infiltrándose o emboscando por un camino elegido, la meta es su primera casilla;
         // si alguien ya está sobre la cadena, la última (contrato 20, §11.10).
         // Como la frontera al explorar: si cambia, el avance se mide de nuevo
         // desde ahí.
-        let camino = (plan.tipo == TipoPlan::Infiltrarse)
+        let camino = plan
+            .tipo
+            .usa_caminos()
             .then(|| plan.ingreso.elegido.and_then(|id| self.camino(id)))
             .flatten();
         if let Some(c) = camino
@@ -178,7 +180,9 @@ impl Encuentro {
             metas.iter().map(|m| (*m, None)).collect();
         let mut frontera = metas;
         // Los pasos de la cadena elegida también son camino.
-        let cadena: Vec<Posicion> = (plan.tipo == TipoPlan::Infiltrarse)
+        let cadena: Vec<Posicion> = plan
+            .tipo
+            .usa_caminos()
             .then(|| plan.ingreso.elegido.and_then(|id| self.camino(id)))
             .flatten()
             .map(|c| c.casillas.clone())

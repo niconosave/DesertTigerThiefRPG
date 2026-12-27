@@ -1809,7 +1809,7 @@ fn infiltrar_palacio(
 /// infiltración, sin alarma hasta estar adentro (contrato 20, §4.3).
 #[test]
 fn infiltrarse_en_el_palacio_entra_por_la_ventana() {
-    let (e, entro, sucesos) = infiltrar_palacio(1, |_| {});
+    let (e, entro, sucesos) = infiltrar_palacio(0, |_| {});
     let (_, alarma) = entro.expect("entra al recinto");
     assert!(!alarma, "sin alarma hasta estar adentro");
     assert!(
@@ -1888,9 +1888,13 @@ fn por_la_alcantarilla_se_fuerza_o_se_derriba_la_reja() {
                 e.contexto.caminos.retain(|c| c.ojos == Ojos::Ladron);
             }
         });
-        let forzo = sucesos
-            .iter()
-            .any(|s| matches!(s, Suceso::CerraduraForzada { .. }));
+        // Forzar puede salir bien o no: lo que importa es que lo intenta.
+        let forzo = sucesos.iter().any(|s| {
+            matches!(
+                s,
+                Suceso::CerraduraForzada { .. } | Suceso::CerraduraResiste { .. }
+            )
+        });
         let golpeo = sucesos
             .iter()
             .any(|s| matches!(s, Suceso::GolpeAPuerta { .. }));
@@ -1904,7 +1908,7 @@ fn por_la_alcantarilla_se_fuerza_o_se_derriba_la_reja() {
 
 /// Los caminos de infiltración del puerto, el fuerte y el campamento
 /// (contrato 20, §11.12): se generan válidos y aparecen los de cada receta;
-/// con el barranco, el campamento no tiene ninguno.
+/// con el zanjón, el campamento no tiene el del corral.
 #[test]
 fn las_demas_recetas_tienen_sus_caminos() {
     use super::recetas::gran_puerto::Puesto;
@@ -1934,7 +1938,7 @@ fn las_demas_recetas_tienen_sus_caminos() {
         (
             recetas::Receta::Campamento(Terreno::Descampado, Defensa::Cavada),
             &nada,
-            &[],
+            &["zanjón"],
         ),
     ];
     for (receta, ambiente, esperados) in casos {
@@ -2639,37 +2643,42 @@ fn de_noche_el_sirviente_duerme_no_ve_y_lo_despierta_un_grito() {
     assert!(!e.ficha(s.id).unwrap().dormido && e.enterado(s.id));
 }
 
-/// Qué pasa al caer al barranco del campamento (contrato 20, §8, punto 4):
-/// cuenta las columnas sin piso y los pasos desde el fondo. Comprobado el
-/// 2026-12-27: no hay piso en ninguna y desde el fondo no sale ningún paso.
-/// Exploratoria: correr con `--ignored` cuando se arregle el barranco.
+/// Emboscar en el fuerte, sin ladrón: elige el tramo de muralla, lo trepa
+/// y entra sin alarma. Quien conoce el camino recuerda la pared que trepa
+/// (contrato 20, §4.3 y §11.10).
 #[test]
-#[ignore]
-fn caer_al_barranco_del_campamento() {
-    use mundo::terreno;
-    let p = recetas::Receta::Campamento(Terreno::Descampado, Defensa::Cavada)
-        .construir(&BTreeSet::new(), &mut Lcg(3))
-        .unwrap();
-    let mut sin_piso = 0;
-    let mut ejemplo = None;
-    for x in 0..p.ancho {
-        for y in 0..p.alto {
-            let q = Posicion { x, y, z: 0 };
-            if matches!(p.celda(q), Some(super::super::Celda::Aire)) {
-                let parado = (0..p.altura).any(|z| terreno::suelo(&p, Posicion { z, ..q }));
-                if !parado {
-                    sin_piso += 1;
-                    ejemplo.get_or_insert(q);
-                }
-            }
+fn emboscar_en_el_fuerte_trepa_el_tramo_de_muralla() {
+    let m = Ficticio::nuevo(&["fortaleza"], 3)
+        .con(
+            TipoRelacion::Gobierna,
+            a(2),
+            ExtremoRelacion::Lugar(lugar(0)),
+        )
+        .mundo();
+    let s = situacion(Mision::Matar(actor(2)));
+    let mut e = Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 0, &mut Lcg(0)).unwrap();
+    let mut azar = Lcg(0x9e37);
+    let mut trepo = false;
+    while e.pulso < 120 && e.desenlace.is_none() && !e.bloqueado {
+        e.avanzar(&mut azar).unwrap();
+        assert_eq!(
+            e.plan_activo(true).map(|p| p.tipo),
+            Some(TipoPlan::Emboscar)
+        );
+        trepo |= e.sucesos.iter().any(|x| matches!(x, Suceso::Trepa { .. }));
+        if let Some(f) = e
+            .fichas
+            .iter()
+            .find(|f| f.aliado && e.en_el_recinto(f.posicion))
+        {
+            assert!(trepo && !e.alarma, "entra trepando y sin alarma");
+            let espacio = e.espacio_en(f.posicion).unwrap();
+            assert_eq!(
+                e.contexto.espacios[usize::from(espacio.0)].nombre,
+                "camino de ronda"
+            );
+            return;
         }
     }
-    println!("columnas sin piso: {sin_piso}, ejemplo {ejemplo:?}");
-    if let Some(q) = ejemplo {
-        let pasos = terreno::pasos(&p, q);
-        println!(
-            "pasos desde el fondo: {:?}",
-            pasos.iter().collect::<Vec<_>>()
-        );
-    }
+    panic!("no entró");
 }

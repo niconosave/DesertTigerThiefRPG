@@ -1059,6 +1059,10 @@ ocupa el lado opuesto. Revisado por el usuario el 2026-12-09.
 - ~~**Preparado para más adelante**: el muro exterior y las fachadas del
   primer piso son donde se va a poder **escalar** y **entrar por ventanas**
   cuando existan esas reglas. Hasta entonces no hay ventanas ni se trepa.~~
+- **Techo** (2026-12-27, pedido del usuario): una losa sobre los muros tapa
+  todo el palacio salvo el patio. Quien trepa un muro queda parado encima, en
+  «techo del palacio», que no es parte del recinto; antes no había techo y se
+  bajaba adentro desde arriba del muro.
 - **Caminos de infiltración** (PLAN-2026-102, 2026-12-27): de una a tres ventanas en la fachada del
   primer piso, a las que se llega trepando desde la calle; y la alcantarilla,
   de ladrón, con una reja con llave que se fuerza o se derriba
@@ -1275,7 +1279,7 @@ usuario el 2026-12-09.
   - Si el jefe tiene la característica `estratega`, hizo **cavar**
     alrededor: un **foso** si el lugar tiene un río (`fluvial`, o es una
     ribera), lleno por un arroyo zigzagueante de agua baja que sale del
-    río; el foso es hondo y no se cruza a pie, el arroyo sí; si no, o en la ladera, un **barranco** hondo. Se
+    río; el foso es hondo y no se cruza a pie, el arroyo sí; si no, o en la ladera, un **barranco** ~~hondo~~ (un zanjón de dos niveles, con piso, que se cruza bajando y trepando; 2026-12-27). Se
     cruzan por puentes.
   - Si no, acamparon en un **lugar elevado**: el recinto está sobre una
     loma un nivel más alta que el terreno de alrededor, y se sube por
@@ -1283,8 +1287,10 @@ usuario el 2026-12-09.
     alrededor, como una muralla baja.
   - Caminos de infiltración (PLAN-2026-102, 2026-12-27): con foso, nadarlo; con loma, trepar la
     barranca, los dos lejos de los pasos; y, si ningún paso lo ve, por detrás
-    del corral, de ladrón. Con barranco, ninguno: quien cae al fondo queda
-    atrapado ([contrato 20](../tecnica/acciones/20-caminos-de-infiltracion.md), §8, punto 4, y §11.12).
+    del corral, de ladrón. ~~Con barranco, ninguno: quien cae al fondo queda
+    atrapado~~ Con el zanjón (el barranco), bajar al fondo y trepar del otro
+    lado, lejos de los pasos: el zanjón baja dos niveles y tiene piso
+    (2026-12-27) ([contrato 20](../tecnica/acciones/20-caminos-de-infiltracion.md), §8, punto 4, y §11.12).
   - Más adelante, trepar, saltar o nadar podrían abrir otros caminos.
 - Adentro, **tiendas** y una **fogata**, que es el lugar de honor.
 - Un **corral** apartado de la fogata, donde se tiene a los prisioneros.

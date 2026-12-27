@@ -227,6 +227,12 @@ Se commitea al cerrar cada etapa y cada subetapa marcada, sin push.
     (§4.2, §4.4 y §6) y el README de pendientes.
 24. [ ] Prueba jugable del usuario: el palacio, el gran puerto, la Fortaleza y
     un rescate en un campamento, con guerreros solos y con un ladrón.
+    *Primera vuelta (2026-12-27):* con ladrón fue mejor; las ventanas del
+    palacio y la huida por los techos funcionaron. Arreglado después: el
+    palacio tiene techo (salvo el patio); el zanjón del campamento tiene piso
+    y su camino; Emboscar usa los caminos; y el grupo recuerda las casillas
+    de los caminos que conoce, lo que también arregla el tramo de muralla del
+    fuerte. Falta otra vuelta.
 
 ## Verificación
 

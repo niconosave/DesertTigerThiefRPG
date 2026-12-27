@@ -39,6 +39,8 @@ const ALTO_RECINTO: (u16, u16) = (15, 16);
 const BORDE: u16 = 2;
 /// Ancho de la barrera: lo que mide cada puente o abertura.
 const BARRANCO: u16 = 2;
+/// Cuántos niveles baja el zanjón: se cruza bajando y trepando.
+const HONDO: u16 = 2;
 /// Pasos hacia afuera del recinto hasta donde sigue el terreno: la barrera
 /// y las dos casillas de la rampa que puede seguir al puente.
 const ALREDEDOR: u16 = BARRANCO + 2;
@@ -180,7 +182,7 @@ pub(crate) fn construir(
         .ok_or("recinto sobre un hueco")?;
     trazado.despejar(ocupado);
     match barrera {
-        Barrera::Barranco => trazado.poner(barranco, Casilla::Hueco),
+        Barrera::Barranco => trazado.poner(barranco, Casilla::Hueco { piso, hondo: HONDO }),
         Barrera::Foso => {
             trazado.poner(
                 barranco,
@@ -548,8 +550,8 @@ fn en_linea(
 
 /// Los caminos de infiltración del campamento (contrato 20, §11.12): con el
 /// foso, nadarlo; con la loma, trepar la barranca, los dos lejos de los
-/// pasos; y por detrás del corral, si ningún paso lo ve. Con el barranco,
-/// ninguno: saltarlo queda para después.
+/// pasos; con el zanjón, bajar y trepar del otro lado, también lejos; y por
+/// detrás del corral, si ningún paso lo ve, salvo con el zanjón.
 fn caminos(
     p: &mut Plano,
     r: &Recinto,
@@ -558,9 +560,6 @@ fn caminos(
     (afuera, campamento, corral): (IdEspacio, IdEspacio, IdEspacio),
     azar: &mut dyn FuenteAzar,
 ) -> Result<(), ErrorEncuentro> {
-    if barrera == Barrera::Barranco {
-        return Ok(());
-    }
     // Lejos de los pasos: en otro lado, o a más de cuatro casillas.
     let mut lugares = vec![];
     for lado in [Lado::Oeste, Lado::Este, Lado::Norte, Lado::Sur] {
@@ -578,6 +577,7 @@ fn caminos(
         let (lado, u) = lugares[sortear(azar, lugares.len())?];
         let (nombre, hasta) = match barrera {
             Barrera::Foso => ("foso", r.afuera(lado, u, 0)),
+            Barrera::Barranco => ("zanjón", r.afuera(lado, u, 0)),
             _ => ("loma", r.afuera(lado, u, 0)),
         };
         en_linea(
@@ -596,10 +596,12 @@ fn caminos(
     // barrera; se la cruza frente al cerco y se trepa el cerco por atrás.
     let lado = if r.reflejado { Lado::Este } else { Lado::Oeste };
     let cruce = r.afuera(lado, r.cy, 1);
-    let ve_un_paso = pasos.iter().any(|&(l, u)| {
-        let q = r.afuera(l, u, 1);
-        q.0.abs_diff(cruce.0).max(q.1.abs_diff(cruce.1)) <= vigilancia::ALCANCE_VISTA
-    });
+    // Con el zanjón no (contrato 20, §11.12).
+    let ve_un_paso = barrera == Barrera::Barranco
+        || pasos.iter().any(|&(l, u)| {
+            let q = r.afuera(l, u, 1);
+            q.0.abs_diff(cruce.0).max(q.1.abs_diff(cruce.1)) <= vigilancia::ALCANCE_VISTA
+        });
     if !ve_un_paso {
         let adentro = (r.x(r.zona.x0 + BORDE + 1), r.cy);
         en_linea(

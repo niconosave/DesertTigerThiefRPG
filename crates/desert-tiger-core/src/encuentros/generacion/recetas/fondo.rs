@@ -39,8 +39,9 @@ pub(crate) enum Casilla {
         agua: Agua,
         hundida: bool,
     },
-    /// Un barranco.
-    Hueco,
+    /// Un zanjón: la tierra baja `hondo` niveles desde la losa `piso`, con
+    /// piso en el fondo.
+    Hueco { piso: u16, hondo: u16 },
 }
 
 /// Un terreno antes de dibujarse.
@@ -114,6 +115,7 @@ impl Fondo {
                     hundida,
                     ..
                 } => Some(profundidad + u16::from(*hundida) - 1),
+                Casilla::Hueco { piso, hondo } => Some(hondo.saturating_sub(*piso)),
                 _ => None,
             })
             .max()
@@ -213,7 +215,9 @@ impl Fondo {
                         profundidad,
                         agua,
                     ),
-                    Casilla::Hueco => p.rellenar_sobre(zona, Celda::Vacio, 0),
+                    Casilla::Hueco { piso, hondo } => {
+                        p.rellenar_sobre(zona, Celda::Suelo, piso + alza - hondo)
+                    }
                 }
             }
         }

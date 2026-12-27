@@ -244,6 +244,11 @@ pub enum TipoPlan {
     Huir,
 }
 impl TipoPlan {
+    /// Los planes que entran por un camino de infiltración (contrato 20,
+    /// §11.10).
+    pub fn usa_caminos(self) -> bool {
+        matches!(self, TipoPlan::Infiltrarse | TipoPlan::Emboscar)
+    }
     /// Si el plan es del grupo del jugador.
     pub fn del_grupo(self) -> bool {
         matches!(
@@ -1351,6 +1356,41 @@ impl Encuentro {
 
     /// Guarda en la memoria del grupo el terreno de esos espacios, como
     /// está ahora.
+    /// Quien conoce un camino de infiltración sabe por dónde pasa: recuerda
+    /// sus casillas y las de al lado, la pared que se trepa incluida, aunque
+    /// sean de un espacio que no descubrió (contrato 20, §4.3).
+    pub(super) fn recordar_caminos(&mut self) {
+        if self.memoria_terreno.len() != self.celdas.len() {
+            self.memoria_terreno.resize(self.celdas.len(), None);
+        }
+        let dims = self.indice_mundo().dims;
+        let casillas: BTreeSet<Posicion> = self
+            .caminos_conocidos()
+            .flat_map(|c| c.casillas.iter().copied())
+            .collect();
+        for q in casillas {
+            for dz in -1i32..=1 {
+                for dy in -1i32..=1 {
+                    for dx in -1i32..=1 {
+                        let v = Posicion {
+                            x: (i32::from(q.x) + dx).max(0) as u16,
+                            y: (i32::from(q.y) + dy).max(0) as u16,
+                            z: (i32::from(q.z) + dz).max(0) as u16,
+                        };
+                        let Some(c) = dims.casilla(v) else {
+                            continue;
+                        };
+                        let nueva = Some(self.celdas[c.indice()]);
+                        if self.memoria_terreno[c.indice()] != nueva {
+                            self.memoria_terreno[c.indice()] = nueva;
+                            self.version_memoria += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     pub(super) fn recordar_espacios(&mut self, espacios: &BTreeSet<IdEspacio>) {
         let _perfil = crate::perfil::medir("recordar_espacios");
         if espacios.is_empty() {

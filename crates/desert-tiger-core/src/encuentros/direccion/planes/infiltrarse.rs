@@ -16,9 +16,14 @@ impl Encuentro {
         if plan.tiene(Consigna::Arrimarse) {
             return self.decidir_arrimarse(plan, disponibles);
         }
-        let mut decision = self.decidir_generico(plan, disponibles, reservados);
-        // Primero el camino de infiltración (contrato 20, §4.3): los de
-        // afuera del recinto van a él; los que ya entraron siguen adentro.
+        let decision = self.decidir_generico(plan, disponibles, reservados);
+        self.con_ingreso(plan, decision)
+    }
+
+    /// Primero el camino de infiltración (contrato 20, §4.3): los de afuera
+    /// del recinto van a él; los que ya entraron siguen con lo que decidió
+    /// el plan. Lo usan Infiltrarse y Emboscar.
+    pub(super) fn con_ingreso(&self, plan: &PlanLocal, mut decision: Decision) -> Decision {
         let ingreso = self.ingreso_actualizado(plan);
         if let Some(c) = ingreso.elegido {
             for (id, papel) in decision.papeles.iter_mut() {

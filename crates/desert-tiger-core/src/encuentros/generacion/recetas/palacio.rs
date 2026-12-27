@@ -264,23 +264,23 @@ pub(crate) fn construir(
         "vestíbulo",
         Zona::nueva(x0 + 1, pc0 - 1, xa - 1, pc1 + 1),
         NIVEL,
-        todo,
+        TECHO,
     );
     let patio = p.espacio_entre(
         "patio",
         Zona::nueva(xa, pc0 - 1, xb + 1, pc1 + 1),
         NIVEL,
-        todo,
+        TECHO,
     );
     let honor = p.espacio_entre(
         "sala de honor",
         Zona::nueva(xb + 2, y0 + 1, x1, y1 - 1),
         NIVEL,
-        todo,
+        TECHO,
     );
     let ala = |p: &mut Plano, lado: Lado| {
         let (f0, f1) = m.interior_ala(lado);
-        let tope = if lado == lado_alto { DINTEL } else { todo };
+        let tope = if lado == lado_alto { DINTEL } else { TECHO };
         let nombre = |n: &str| match lado {
             Lado::Norte => format!("{n} del ala norte"),
             Lado::Sur => format!("{n} del ala sur"),
@@ -319,13 +319,20 @@ pub(crate) fn construir(
     };
     let norte = ala(&mut p, Lado::Norte);
     let sur = ala(&mut p, Lado::Sur);
+    // Encima del techo, aparte del palacio: quien sube ahí no está adentro.
+    let techo = p.espacio_entre(
+        "techo del palacio",
+        Zona::nueva(x0 + 1, y0 + 1, x1, y1 - 1),
+        TECHO + 1,
+        todo,
+    );
     let de = |lado: Lado| if lado == Lado::Norte { &norte } else { &sur };
     let (fa0, fa1) = m.interior_ala(lado_alto);
     let alto_ala = p.espacio_entre(
         "aposentos del señor",
         Zona::nueva(x0 + 1, fa0, xb + 1, fa1),
         ALTO,
-        todo,
+        TECHO,
     );
 
     // Las calles se tocan en la avenida.
@@ -448,6 +455,18 @@ pub(crate) fn construir(
     let (i0, i1) = m.interior_ala(lado_alto);
     p.plataforma(Zona::nueva(x0 + 1, i0, xb, i1), ALTO, &[]);
 
+    // El techo: una losa sobre los muros, como la terraza de las casas, que
+    // tapa todo salvo el patio, abierto entre las columnas de las galerías.
+    // Quien trepa hasta arriba de un muro queda parado encima.
+    let abierto = Zona::nueva(xa, pc0 + 2, xb, pc1 - 2);
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            if !abierto.contiene(x, y) {
+                p.poner(en(x, y, TECHO + 1), Celda::Suelo);
+            }
+        }
+    }
+
     // Escaleras: de la calle a la alcantarilla, del calabozo a la planta
     // baja, y dos al primer piso (desde la primera sala y hasta la sala de
     // honor), para que subir no sea quedar encerrado.
@@ -554,7 +573,7 @@ pub(crate) fn construir(
     // El palacio es todo lo que no es calle, alcantarilla ni casa del barrio.
     p.asentamiento = (0..p.contexto.espacios.len() as u16)
         .map(IdEspacio)
-        .filter(|e| ![calle, calle_norte, calle_sur, alcantarilla].contains(e))
+        .filter(|e| ![calle, calle_norte, calle_sur, alcantarilla, techo].contains(e))
         .filter(|e| !del_barrio.contains(&usize::from(e.0)))
         .collect();
     for calle in [calle, calle_norte, calle_sur] {
