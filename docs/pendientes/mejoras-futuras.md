@@ -1,21 +1,52 @@
 # Mejoras futuras
 
 Cosas nuevas que todavía no existen. Casi todas son ideas del usuario.
+Revisión completa de la documentación: 2026-12-27.
 
 ## Presentación
 
 - **Forzar una cerradura y derribar una puerta con pausa y texto dramático**
-  (2026-12-27). Hoy son una línea de texto. El usuario tiene un cambio en
-  mente.
-- **Etapas de la presentación dramática**: efectos en el tablero, después
-  sonidos, después texto sobre la acción.
+  (2026-12-27). Hoy son una línea de texto.
+- **Las etapas de la presentación dramática**: primero efectos en el tablero,
+  después sonidos, después texto sobre la acción.
+- **El drama de las heridas** (2026-12-24). Que los momentos sin heridas
+  pasen rápido, que las pausas sean solo para heridas y muertes, y que las
+  pocas heridas tengan consecuencias enormes. Detalle:
+  [equipamiento, §13.1](../diseno/equipamiento-de-combate.md).
+- **Retratos o recuadros de impacto** en los encuadres del combate.
+- **Equipo en el tablero**: colores propios por personaje, y que algún
+  personaje muestre el escudo o la lanza. Detalle:
+  [PLAN-2026-096](../planes/completados/2026-12-24-96-equipamiento-de-combate.md).
+- **Los interlocutores miran hacia el grupo**: reflejar sus retratos para
+  que miren a la izquierda. Detalle:
+  [componente 28](../tecnica/componentes/28-dialogos-eventos-narrativos.md).
+- **El dibujo de la ciudad**: el fondo de los árboles, la puerta vertical,
+  distinguir una tienda de una casa, materiales de piso y barcos dibujados.
+  Detalle: [PLAN-2026-075](../planes/completados/2026-12-14-75-ciudad-con-relieve.md).
 
 ## Antes del combate
 
 - **La reunión antes del combate**: equipo, plan, entradas y decisiones del
-  jugador. Detalle: [diseño de caminos, §12.1](../diseno/caminos-de-infiltracion.md#121-la-reunión-antes-del-combate).
-- **Mandar a uno solo a colarse**: en sigilo, que entren todos juntos, uno
-  solo o que se retiren.
+  jugador, y que el grupo elija qué armas lleva. Detalle:
+  [diseño de caminos, §12.1](../diseno/caminos-de-infiltracion.md#121-la-reunión-antes-del-combate).
+- **Elegir la hora o esperar la hora indicada**, y la luz de noche (se ve
+  menos lejos; faroles y fogatas). Detalle:
+  [diseño de escenarios](../diseno/encuentros-generacion-de-escenarios.md), hora del día.
+
+## Decisiones del jugador en el combate
+
+- **Mandar a uno solo a colarse**: en sigilo, entran todos juntos, va uno solo
+  o se retiran. Detalle:
+  [PLAN-2026-092](../planes/completados/2026-12-20-92-combate-sin-parches.md),
+  «Anotado para después».
+- **Retirarse despacio, en bloque**, cuando los dos bandos esperan. Detalle:
+  PLAN-2026-092.
+- **Ida sin vuelta como elección del jugador**: caminos riesgosos, y más
+  herramientas para planificar en combate. Detalle:
+  [PLAN-2026-101](../planes/pendientes/2026-12-26-101-lentitud-de-las-acrobacias.md).
+- **Que el jugador elija el camino de infiltración**.
+- **Qué puede hacer desde el mapa el jugador capturado**: hoy solo acampar.
+  Detalle: [evacuación](../diseno/encuentros-evacuacion.md).
 
 ## Infiltración
 
@@ -25,25 +56,60 @@ Cosas nuevas que todavía no existen. Casi todas son ideas del usuario.
   Detalle: [diseño, §12.3](../diseno/caminos-de-infiltracion.md#123-por-los-techos).
 - **Más tipos de cerradura** y lo que sabe el ladrón de cada uno. Detalle:
   [diseño, §12.4](../diseno/caminos-de-infiltracion.md#124-más-tipos-de-cerradura).
-- **Segunda entrega del catálogo de caminos**, después de la prueba jugable.
-- **Salir en silencio por el camino por el que se entró**, rutas de escape y
-  pistas más finas de dónde está el objetivo. Para buscar al objetivo, en
-  general, se usarán pistas.
+- **La segunda entrega del catálogo de caminos**, después de la prueba jugable.
+- **Caminos de infiltración en calles y barrios sin recinto**.
+- **Salir en silencio por el camino por el que se entró**, y rutas de escape.
+- **Pistas de dónde está el objetivo**, para buscarlo y para cuando se escapa.
 - **Derribar puertas fuera del camino elegido**, por ejemplo al huir, y
-  puertas más o menos firmes. Detalle: [contrato 20, §12](../tecnica/acciones/20-caminos-de-infiltracion.md).
+  puertas más o menos firmes.
+- **Bajar con una cuerda por una ventana**, nadar hasta el gran puerto desde
+  afuera, y el ruido al caerse. Detalle:
+  [contrato 20, §7](../tecnica/acciones/20-caminos-de-infiltracion.md).
 - **Emboscar con un desarrollo propio**, tan grande como el de infiltrarse,
   si hace falta. Hoy usa los mismos caminos.
+- **Disfraces y apariencias** para pasar desapercibido.
 
 ## Combate
 
 - **La formación como recurso**: pelear junto a los suyos, en cualquier plan.
+  Que el líder elija formaciones (línea, L). Detalle:
+  [carga y formación, 4.10](../diseno/combate-carga-y-formacion.md).
 - **Combates con giros inesperados**: idas y vueltas sin heridas, y heridas
-  raras que dan vuelta todo.
+  raras que dan vuelta todo, como en Platea. Detalle:
+  [comportamientos, §15](../diseno/combate-comportamientos-peligro-y-temple.md).
+- **Reacciones según la dirección y empujar** (2026-12-19). Hay oportunidad
+  de ataque solo al pasar al lado, no al alejarse. Empujar sirve para
+  zafarse o para sacar a alguien que estorba. Detalle:
+  [PLAN-2026-090](../planes/completados/2026-12-17-90-combate-en-capas-etapa-6.md),
+  «Después del refactor».
+- **Rematar, llevarse o proteger a un caído**. Soltar el tesoro para
+  levantar a alguien. Detalle: [carga y formación, §6](../diseno/combate-carga-y-formacion.md).
+- **La carrera también para «Por el jefe»**, y otros motivos para cargar.
+- **Comportamientos nuevos**: Desafío, Yo los detengo, Retirada voluntaria,
+  y actores que se apartan según su carácter (el impetuoso, el leal, el
+  orgulloso). Detalle: [comportamientos, §12](../diseno/combate-comportamientos-peligro-y-temple.md).
+- **Derribar, desarmar, rendirse y capturar** como resultados de un choque.
+- **Lucha cuerpo a cuerpo**: entre otras cosas, para que la espada no rompa
+  escudos. Detalle: [equipamiento, §13.3](../diseno/equipamiento-de-combate.md).
+- **La lentitud del equipo pesado**: hacha, maza, lanza y armadura pesada
+  más lentas. Detalle: [equipamiento, §13.2](../diseno/equipamiento-de-combate.md).
+- **Que la IA busque a propósito la distancia de la lanza**.
 - **Pelear con alguien colgado de una pared**.
-- **Empujar**, como reacción en combate.
-- **Ida sin vuelta como elección del jugador**: caminos riesgosos, y más
-  herramientas para planificar en combate.
-- **Tirar flechas por una aspillera**: hoy no hay armas a distancia.
+- **Acotar las trepadas**: equipo que impide trepar y superficies que no se
+  trepan. También ahorra mucho tiempo. Detalle: PLAN-2026-101.
+- **Corriente y pelea en el agua**. Revisar la IA en agua baja.
+- **Armas a distancia**: tirar flechas, también por una aspillera.
 - **Escenas chicas** para que el combate se sienta más ágil.
-- Pendientes de los combates de prueba: defensores que no salen, la carga
-  arruinada y la traba de la semilla 6.
+
+## Escenarios y personajes
+
+- **Una IA de la gente**: mirar, hacer justicia por mano propia, buscar a la
+  guardia, reconocer al grupo después. Detalle:
+  [diseño de escenarios](../diseno/encuentros-generacion-de-escenarios.md).
+- **Casas con patio interior** y una galería techada en la plaza.
+- **El gran puerto de río** (Esh Kadur, Ur Eshan).
+- **La casa grande intermedia** para lugares chicos con gobernante, y
+  misiones especiales que pidan un lugar.
+- **Más clases**, como un guardaespaldas con gambesón y escamas.
+- **Asignar planes desde eventos narrativos**. Detalle:
+  [espacio, planes y sistemas](../diseno/encuentros-espacio-planes-y-sistemas.md).
