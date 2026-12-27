@@ -255,18 +255,30 @@ fn linea_entrada(
             ])
         }
         EntradaFicha::Relacion(_) => {
-            // Segmento sólido desde el borde izquierdo hasta el final de la
-            // etiqueta, cerrado por la flecha en el color de la categoría.
+            // El bloque de color va solo en la tabulación del principio,
+            // cerrado por la flecha; el texto queda como el común, con la
+            // primera letra coloreada.
+            let mut chars = nombre.chars();
+            let primera = chars.next().unwrap_or(' ');
+            let resto: String = chars.collect();
             let fondo = grupo.color();
             Line::from(vec![
                 Span::styled(
-                    format!("{prefijo}{nombre}"),
+                    prefijo,
                     Style::default().fg(grupo.contrario()).bg(fondo),
                 ),
                 Span::styled(
                     if ascii { ">" } else { "\u{e0b0}" }.to_owned(),
                     Style::default().fg(fondo),
                 ),
+                Span::styled(" ", base),
+                Span::styled(
+                    primera.to_string(),
+                    Style::default()
+                        .fg(grupo.color())
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(resto, base),
             ])
         }
     }
@@ -1590,7 +1602,7 @@ mod pruebas {
     }
 
     #[test]
-    fn la_caracteristica_es_solo_color_y_la_relacion_un_segmento_con_flecha() {
+    fn la_caracteristica_es_solo_color_y_la_relacion_lleva_el_bloque_en_la_tabulacion() {
         let estilo = Style::default();
         let linea = linea_entrada(
             &car("herido"),
@@ -1617,14 +1629,17 @@ mod pruebas {
             estilo,
             estilo,
         );
-        // Relación: segmento con fondo de categoría hasta el final del texto
-        // y la flecha en ese color como último span.
-        assert_eq!(linea.spans.len(), 2);
-        assert!(linea.spans[0].content.contains("Conoce Azul"));
+        // Relación: el fondo va solo en la tabulación inicial, seguido de la
+        // flecha; el texto sigue común, con la primera letra coloreada.
+        assert_eq!(linea.spans.len(), 5);
         assert_eq!(linea.spans[0].style.bg, Some(Grupo::LugaresConocidos.color()));
-        assert_eq!(linea.spans[0].style.fg, Some(Grupo::LugaresConocidos.contrario()));
         assert_eq!(linea.spans[1].content.as_ref(), "\u{e0b0}");
         assert_eq!(linea.spans[1].style.fg, Some(Grupo::LugaresConocidos.color()));
+        assert_eq!(linea.spans[2].content.as_ref(), " ");
+        assert_eq!(linea.spans[3].content.as_ref(), "C");
+        assert_eq!(linea.spans[3].style.fg, Some(Grupo::LugaresConocidos.color()));
+        assert_eq!(linea.spans[3].style.bg, None);
+        assert_eq!(linea.spans[4].content.as_ref(), "onoce Azul");
     }
 
     #[test]

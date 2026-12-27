@@ -180,14 +180,14 @@ la flecha por `>`.
 Los ítems ya no llevan el texto `[C]`/`[R]`: se distinguen por el estilo de
 la fila. En las **características**, solo cambia la primera letra: coloreada
 con el color de su categoría y en negrita, sin fondo. En las **relaciones**,
-la fila es un segmento sólido: el fondo del color de la categoría corre desde
-el primer carácter a la izquierda hasta la última letra de la etiqueta, con
-el texto invertido para que se lea, y el carácter siguiente es la flecha «\u{e0b0}»
-en el color de la categoría, como el cierre de la etiqueta de los encabezados.
-En ambos casos se conserva la tabulación de la jerarquía: lo que está dentro
-de una categoría aparece un nivel a la derecha de donde estaba su encabezado
-(en las relaciones, esa tabulación inicial también va con el fondo del
-segmento).
+el fondo del color de la categoría va solo en la tabulación del principio de
+la fila, cerrado por la flecha «\u{e0b0}» en el mismo color; el texto de la
+relación queda con el color y fondo comunes, también con la primera letra
+coloreada. Así la relación no se confunde con el encabezado de su categoría
+(que es una etiqueta sólida con el nombre adentro): la relación se reconoce
+por su bloque de tabulación. En ambos casos se conserva la tabulación de la
+jerarquía: lo que está dentro de una categoría aparece un nivel a la derecha
+de donde estaba su encabezado.
 
 | Categoría | Glifo | Acento |
 |---|---|---|
