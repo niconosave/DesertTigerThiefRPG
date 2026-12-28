@@ -704,9 +704,9 @@ quien tiene el oficio:
 | Los guardias: cuántos y cómo están armados | cualquiera | Los guardias que se ven desde afuera |
 | Por dónde hacen la ronda | cualquiera | Las rondas de esos guardias |
 | Las formas de entrar | cualquiera | Los lugares donde empiezan los caminos de aventurero |
-| Las entradas de ladrón | ladrón | Los caminos de ladrón (hoy ya los conoce si va un ladrón) |
+| Las entradas de ladrón | ladrón | Los caminos de ladrón ~~(hoy ya los conoce si va un ladrón)~~ (con un chequeo, §21.5) |
 | Las puertas con llave | ladrón | Si las puertas de esos caminos tienen llave |
-| Una hora mejor | ladrón | Propone otra hora (§11.4) |
+| Una hora mejor | ~~ladrón~~ el espía (§21.6) | Propone otra hora (§11.4) |
 | Cómo meter al grupo sin que lo vean | bandido, montaraz o quien tenga la característica de reconocer, en el campo | La opción de empezar sin alarma (§11.5) |
 
 **Cuándo.** Al empezar la viñeta, antes de que hablen. Después el espía cuenta
@@ -1183,7 +1183,7 @@ decisión del personaje. **No es difícil de hacer.** Las partes:
 
 Lo que no puede ir en el globo *(agregado mío)*: **la hora**. Cambiar la hora
 vuelve a generar el escenario y el espía vuelve a reconocer (§11.4). Por eso se
-decide antes, cuando el ladrón la propone, con un sí o un no. Es la única
+decide antes, cuando ~~el ladrón~~ el espía (§21.6) la propone, con un sí o un no. Es la única
 decisión que queda en medio del relato.
 
 ### 18.3. Las partes del plan
@@ -1195,21 +1195,22 @@ solo si tiene sentido:
 |---|---|---|
 | **Cómo** | los roles que tienen sentido (§12.2), y **retirarse** | Siempre |
 | **Por dónde** | las entradas que conocen | Si van escondidos y conocen más de una |
-| **Sin que nos vean llegar** | sí o no | Si el espía encontró cómo meter al grupo en el campo |
-| **Cuánto equipo** | como siempre, ligeros, bien protegidos | Siempre |
-| **Con qué armas** | las de siempre, con mazas | Si alguna clase tiene maza para elegir |
+| ~~**Sin que nos vean llegar**~~ | ~~sí o no~~ | ~~Si el espía encontró cómo meter al grupo en el campo~~ (queda dentro de «Cómo», §21.2) |
+| ~~**Cuánto equipo**~~ | ~~como siempre, ligeros, bien protegidos~~ | ~~Siempre~~ (reemplazada en §21.7) |
+| ~~**Con qué armas**~~ | ~~las de siempre, con mazas~~ | ~~Si alguna clase tiene maza para elegir~~ (reemplazada en §21.7) |
 
 **El equipo va por reglas generales**, como eligió el usuario: el jugador dice
 «ligeros» y **cada clase se acomoda como pueda** con lo suyo. Si pide mazas y una
 clase no tiene, esa clase no lleva. Lo de persona por persona encajaría si
 hubiera roles en el combate (el que aguanta, el que pega), y hoy no los hay.
 
-Cómo se acomoda cada clase *(agregado mío)*:
+~~Cómo se acomoda cada clase *(agregado mío)*:~~ Reemplazado por las
+categorías de §21.7.
 
-- **Ligeros**: deja la lanza, el escudo mediano o grande y la armadura pesada,
-  si tiene opciones más livianas.
-- **Bien protegidos**: toma el escudo y la armadura más pesados de sus opciones.
-- **Con mazas**: toma la maza, si la tiene entre sus opciones.
+- ~~**Ligeros**: deja la lanza, el escudo mediano o grande y la armadura pesada,
+  si tiene opciones más livianas.~~
+- ~~**Bien protegidos**: toma el escudo y la armadura más pesados de sus opciones.~~
+- ~~**Con mazas**: toma la maza, si la tiene entre sus opciones.~~
 
 **Retirarse**: si el jugador elige retirarse y aprieta Enter, se le pregunta
 si está seguro. Si dice que no, vuelve al globo. *(Agregado mío: así leí
@@ -1255,11 +1256,12 @@ más importante a la menos.
 armadura que hace ruido (§12.5). Pero ese chequeo está en el relato del espía,
 y el equipo se elige **después**, en el globo del plan.
 
-**Propuesta:** el espía no tira por el grupo; cuenta que **encontró una forma**
+~~**Propuesta:** el espía no tira por el grupo; cuenta que **encontró una forma**
 («creo que puedo llevarlos sin que nos vean»). El chequeo de llevar al grupo se
 tira **al final**, con el equipo y el tamaño del grupo ya elegidos. Si falla,
 el combate empieza con la alarma dada. Así, ir ligeros de verdad ayuda a llegar
-sin que los vean, y el jugador lo sabe por la pista del globo.
+sin que los vean, y el jugador lo sabe por la pista del globo.~~ Reemplazada
+por la idea del usuario: el requisito (§21.1).
 
 ### 20.2. En el campo, ir escondido sin el espía no sirve
 
@@ -1268,9 +1270,10 @@ espía meta al grupo (§11.5). Pero si empiezan alertas, ir escondido (como
 ladrón o como asesino) no tiene sentido: ya los esperan.
 
 **Propuesta:** en el campo, «escondidos» aparece **solo si el espía encontró la
-forma** de llevarlos. Y la parte «sin que nos vean llegar» se junta con ese rol:
+forma** de llevarlos. ~~Y la parte «sin que nos vean llegar» se junta con ese rol:
 escondidos ya implica llegar sin que los vean. Lo que sí queda aparte (§16.1):
-**de frente, pero llegando sin que nos vean**, para caerles por sorpresa.
+**de frente, pero llegando sin que nos vean**, para caerles por sorpresa.~~
+Corregido en §21.2: sin el espía no hay ninguna opción sin alarma.
 
 ### 20.3. En el campo, asaltar y la carga dan lo mismo
 
@@ -1278,9 +1281,9 @@ escondidos ya implica llegar sin que los vean. Lo que sí queda aparte (§16.1):
 campo, sin el espía, el enemigo **ya** empieza alerta. Entonces asaltar y la
 carga son iguales, salvo que asaltar vaya con «sin que nos vean llegar».
 
-**Propuesta:** dejarlo así, y que la diferencia sea esa: **asaltar puede ir por
+~~**Propuesta:** dejarlo así, y que la diferencia sea esa: **asaltar puede ir por
 sorpresa; la carga nunca** (avisan). En la ciudad la diferencia se nota más,
-porque ahí lo normal es llegar sin que los vean.
+porque ahí lo normal es llegar sin que los vean.~~ Resuelto en §21.2.
 
 ### 20.4. El plan por defecto y el filtro por personalidad
 
@@ -1295,19 +1298,20 @@ alarma en el campo (§20.2), eso ya no sirve en el campo.
 
 - El plan por defecto **siempre está**, porque lo propone el líder. Así nunca
   queda el globo sin opciones.
-- El plan por defecto pasa a ser: **en el campo**, escondidos si el espía
-  encontró la forma; si no, asaltar. **En la ciudad**, como hoy.
+- ~~El plan por defecto pasa a ser: **en el campo**, escondidos si el espía
+  encontró la forma; si no, asaltar. **En la ciudad**, como hoy.~~ Ajustado
+  en §21.3.
 - Las otras opciones necesitan alguien que las proponga, según clase y
   personalidad.
 
 ### 20.5. Ir escondido cuando no hay guardias
 
-**Ambigüedad.** Hoy, sin guardias apostados, el grupo asalta. Si el jugador
+~~**Ambigüedad.** Hoy, sin guardias apostados, el grupo asalta. Si el jugador
 eligiera ir escondido sin guardias, no hay de quién esconderse, y el juego no
-está armado para eso.
+está armado para eso.~~
 
-**Propuesta:** sin guardias apostados, no se ofrece ir escondido. La IA puede
-saberlo aunque el grupo no (§8.2, C).
+~~**Propuesta:** sin guardias apostados, no se ofrece ir escondido. La IA puede
+saberlo aunque el grupo no (§8.2, C).~~ Me equivoqué (§21.4).
 
 ### 20.6. Las entradas de ladrón no dependen de que el ladrón espíe
 
@@ -1317,15 +1321,16 @@ ladrón de un lugar con solo tener un ladrón en el grupo, aunque no haya ido a
 espiar. Y en el campo el espía va a ser el bandido o el hostigador, no el
 ladrón.
 
-**Propuesta:** dejarlo como en el código. El espía descubre **los lugares**; si
+~~**Propuesta:** dejarlo como en el código. El espía descubre **los lugares**; si
 en el grupo hay un ladrón, al conocer un lugar el grupo conoce también sus
-entradas de ladrón. Es el ladrón el que lo **dice** en la discusión.
+entradas de ladrón. Es el ladrón el que lo **dice** en la discusión.~~
+Corregido en §21.5: es con chequeo.
 
 ### 20.7. Quién propone la hora
 
 **Ambigüedad.** La hora la propone el ladrón (§11.6), pero el ladrón no siempre
-es el espía. Propuesta: la propone **cualquier ladrón del grupo**, como
-comentario durante el relato, haya espiado o no.
+es el espía. ~~Propuesta: la propone **cualquier ladrón del grupo**, como
+comentario durante el relato, haya espiado o no.~~ La propone el espía (§21.6).
 
 ### 20.8. «Ligeros»: ¿dejar o cambiar?
 
@@ -1334,9 +1339,10 @@ comentario durante el relato, haya espiado o no.
 el equipo opcional de cada clase todavía no está definido: sin él, «bien
 protegidos» y «con mazas» casi no cambian nada.
 
-**Propuesta:** ligeros es **cambiar por lo más liviano que tenga, y si no tiene,
-dejarlo**. El equipo opcional de cada clase hay que definirlo en el contenido
-antes de que estas reglas hagan algo. Es una lista corta para cada clase.
+~~**Propuesta:** ligeros es **cambiar por lo más liviano que tenga, y si no tiene,
+dejarlo**.~~ Reemplazado por las categorías de §21.7. El equipo opcional de
+cada clase hay que definirlo en el contenido antes de que estas reglas hagan
+algo. Es una lista corta para cada clase.
 
 ### 20.9. Lo que se decide en la viñeta y todavía no existe
 
@@ -1346,3 +1352,138 @@ armadura no se nada. Hasta que existan, ir ligeros solo cambia el ruido (si se
 acepta §20.1) y lo que se ve en el tablero. El jugador puede elegir ir cargado
 por el muro, y en el juego trepar igual. Queda así hasta que se sumen esas
 reglas.
+
+## 21. Respuestas a la revisión (2026-12-28)
+
+### 21.1. El ruido de la armadura: un requisito
+
+Idea del usuario, en lugar de §20.1. El dado del espía ya se tiró, y se sabe
+qué número salió. Con ese número se puede preguntar: **¿alcanzaría para pasar
+el chequeo si el grupo fuera con armadura pesada? ¿Y con ligera? ¿Y sin
+armadura?** De ahí salen tres casos:
+
+- **Alcanza aun con armadura pesada.** El espía dice que los puede llevar sin
+  que los vean, sin condiciones.
+- **Alcanza solo con algo más liviano.** Es un **requisito**: «los puedo
+  llevar sin que nos vean, pero solo si vamos con armadura ligera» (o «sin
+  armadura», según lo que alcance).
+- **No alcanza ni sin armadura.** El espía no pasó el chequeo (§21.2).
+
+Qué me parece: **muy buena**. El jugador sabe antes de elegir qué le pide cada
+cosa, sin decidir a ciegas. Y es fácil de hacer: el chequeo es el número del
+dado más los bonos contra la dificultad; se guarda el número del dado y se
+hace la cuenta con cada armadura.
+
+Detalles *(agregado mío)*:
+
+- **En la ciudad**, el chequeo solo falla con un 1 (§12.5), así que la
+  armadura no cambia nada: el requisito solo aparece **en el campo**.
+- **En el globo del plan**: si el plan elegido empieza sin alarma y hay
+  requisito, la parte de la armadura muestra solo lo que lo cumple. Si el
+  jugador elige la carga, se muestran todas.
+- **En el segundo reconocimiento** (otra hora, §11.4) el espía tira de nuevo,
+  y el requisito puede cambiar.
+- Cuenta **solo la armadura**: los cascos no molestan (§21.7).
+
+### 21.2. Sin el espía, solo la carga
+
+Lo que el usuario quería desde antes, y no quedó claro en §20.2:
+
+- **Todas las opciones que empiezan sin alarma** necesitan que el espía haya
+  pasado el chequeo: asaltar sin alarma, como ladrón y como asesino.
+- **Si el espía no pasa**, queda una sola opción: **la carga**, con la alarma
+  dada (y retirarse, que está siempre). El espía lo dice en el relato: «ya nos
+  van a estar esperando».
+- **Si el espía pasa**, el jugador elige entre ir de frente con la alarma dada
+  (la carga), asaltar sin alarma, o ir escondido.
+
+Con esto se resuelve §20.3: **asaltar empieza sin alarma; la carga, con la
+alarma dada.** La parte «sin que nos vean llegar» sale del globo: queda dentro
+de «Cómo».
+
+La regla es la misma en la ciudad, porque ahí también hay chequeo (§12.5): lo
+único distinto es que solo falla con un 1.
+
+### 21.3. El plan por defecto
+
+Va con lo que pensaba el usuario. Ajustado con §21.2 *(agregado mío)*:
+
+- **Si el espía no pasó**, la carga.
+- **Si pasó**, el de hoy: asaltar, o escondido si alguno desconfía del grupo o
+  si lo que buscan está en lo privado.
+
+### 21.4. Ir escondido sin guardias: me equivoqué
+
+El usuario preguntó por qué dije que el juego no está armado para eso, con el
+ejemplo del mercader, que empieza distraído y sin alarma. Revisé el código y
+**el usuario tiene razón**. Para el juego, cualquiera que está en su puesto
+cuenta como vigía, también el mercader solo: empieza tranquilo, se distrae, y
+el grupo puede acercarse escondido. §20.5 queda tachado.
+
+### 21.5. Las entradas de ladrón: con chequeo
+
+Corrección del usuario. Tener un ladrón no hace que el grupo conozca las
+entradas de ladrón: le da **la oportunidad de un chequeo**. Si sale bien, el
+ladrón descubre la entrada. Sin ladrón, no hay chequeo y nunca la descubren.
+
+En el código hoy **no hay chequeo**: con un ladrón en el grupo, el grupo conoce
+todas las entradas de ladrón de los lugares que conoce. Para la regla del
+usuario, el grupo tiene que recordar cuáles encontró.
+
+Dos cosas para definir *(agregado mío)*:
+
+1. **Si el espía no es el ladrón** (en el campo espía el bandido o el
+   hostigador): el ladrón del grupo tira igual por las entradas de ladrón de
+   los lugares que descubrió el espía. Así leí «solo por tener un ladrón».
+2. **Durante el combate**: cuando el grupo descubre un lugar nuevo
+   caminando, el ladrón tira en ese momento por sus entradas. Propuesta: sí,
+   la misma regla, para que la viñeta y el combate anden igual.
+
+### 21.6. La hora la propone el espía
+
+Quien haya espiado, en el campo o en la ciudad. Corregido en §11.6 y §18.2.
+
+### 21.7. El equipo en categorías
+
+Cada tipo de equipo sigue su propia lógica, así que va en categorías:
+
+- **Armadura: pesada, ligera o ninguna.** Los cascos no cuentan, porque no
+  molestan. Decide si hacen ruido al meterse (el requisito de §21.1) y, más
+  adelante, si pueden nadar o trepar.
+- **Armas: livianas o pesadas.** El escudo mediano o grande y la lanza son
+  pesados: con ellos, más adelante, no se trepa ni se nada.
+- **Mazas o hachas.** Las mazas, contra enemigos con buenas armaduras; las
+  hachas, contra enemigos con buenos escudos.
+
+El usuario define el equipo opcional de cada clase en el próximo mensaje.
+*(Agregado mío: también hace falta decir cuáles de las cuatro armaduras son
+pesadas y cuáles ligeras: coraza, malla, gambesón y malla, gambesón y
+escamas.)*
+
+Las partes del globo que cambian (§18.3) *(agregado mío; las opciones exactas
+se ajustan cuando esté el equipo opcional)*:
+
+| Parte | Opciones | Cuándo aparece |
+|---|---|---|
+| **Armadura** | como siempre, pesada, ligera, ninguna | Siempre, con el requisito de §21.1 |
+| **Armas** | como siempre, livianas, pesadas | Siempre |
+| **Mazas o hachas** | las de siempre, mazas, hachas | Si alguna clase tiene alguna para elegir |
+
+Queda de §20.8 *(agregado mío)*: si una clase no tiene nada propio en la
+categoría elegida, deja la pieza. Así el requisito siempre se puede cumplir.
+
+Revisé el código: **las mazas y las hachas ya cambian algo en el combate**. La
+maza pasa mejor que la espada los gambesones, y el hacha rompe los escudos más
+rápido.
+
+### 21.8. Las reglas que faltan: ¿ahora o después?
+
+El usuario pensaba sumarlas después, y pregunta si conviene ahora. **No hace
+falta ahora.** La viñeta funciona sin ellas, y lo que se elige ya tiene efecto:
+
+- **la armadura**, en el requisito del espía y en cuánto protege al pelear;
+- **las mazas y las hachas**, al pelear.
+
+Lo que no va a tener efecto hasta que estén las reglas: **las armas livianas**
+y la armadura para **nadar o trepar**. Hasta entonces, ir con armas livianas
+solo cuesta (menos defensa) y no da nada. Para probar la viñeta alcanza.
