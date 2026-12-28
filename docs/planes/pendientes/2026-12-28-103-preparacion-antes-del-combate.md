@@ -139,18 +139,18 @@ se tocan a mano, sin formatear.
 
 **Etapa 2. Las opciones y aplicar lo elegido** (§5 y §6)
 
-7. [ ] **`encuentros/preparacion/opciones.rs`**:
+7. [x] **`encuentros/preparacion/opciones.rs`**:
    - el camino básico;
    - quién propone ir escondido y mandarse sin plan;
    - las partes del globo y cuáles aparecen;
    - la armadura filtrada por el requisito.
-8. [ ] **`encuentros/preparacion/aplicar.rs`**:
+8. [x] **`encuentros/preparacion/aplicar.rs`**:
    - el equipo, con las reglas de §6.1;
    - la alarma, con `abrir_combate`;
    - el plan;
    - el camino elegido primero en `elegir_camino`.
    - Según la decisión de §8.1, el cambio a ir escondido sale de `apostar`.
-9. [ ] **Pruebas 4 y 5.** Se adaptan, con cambios mínimos, las pruebas que hoy
+9. [x] **Pruebas 4 y 5.** Se adaptan, con cambios mínimos, las pruebas que hoy
    cuentan con que el grupo va escondido solo. Commit de la etapa.
 
 **Etapa 3. La hora** (§7)

@@ -559,21 +559,10 @@ impl Encuentro {
         if self.vigias.is_empty() {
             return;
         }
-        // El grupo se esconde si alguno desconfía de él o si lo que busca
-        // está en lo privado (contrato 15, 4.16.2).
-        let lo_buscado = [self.lider_defensores, self.objetivo]
-            .into_iter()
-            .flatten()
-            .filter_map(|id| self.ficha(id))
-            .map(|f| f.posicion)
-            .chain(self.botin.as_ref().map(|b| b.posicion));
-        let esconderse = self.vigias.keys().any(|id| self.desconfian.contains(id))
-            || lo_buscado.into_iter().any(|p| self.privada(p));
+        // El grupo ya no se esconde solo: ir escondido lo propone alguien en
+        // la preparación (contrato 21, §8.1).
         for plan in &mut self.direccion.planes {
             plan.tipo = match plan.tipo {
-                TipoPlan::Asaltar if !esconderse => TipoPlan::Asaltar,
-                TipoPlan::Asaltar if plan.proposito == PropositoPlan::Atacar => TipoPlan::Emboscar,
-                TipoPlan::Asaltar => TipoPlan::Infiltrarse,
                 TipoPlan::Defender => TipoPlan::Vigilar,
                 otro => otro,
             };

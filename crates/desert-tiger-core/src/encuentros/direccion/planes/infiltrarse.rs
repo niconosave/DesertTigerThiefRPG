@@ -108,6 +108,8 @@ impl Encuentro {
         self.caminos_conocidos()
             .filter(|c| !descartados.contains(&c.id))
             .filter_map(|c| {
+                // El que eligió el jugador va primero (contrato 21, §6).
+                let elegido = self.camino_preferido != Some(c.id);
                 let ruido = match self.con_llave(c) {
                     None => 0,
                     Some(_) if cerrajero => 0,
@@ -119,7 +121,7 @@ impl Encuentro {
                     .filter_map(|r| r.get(&c.casillas[0]).map(|x| x.0))
                     .min()
                     .unwrap_or(u32::MAX);
-                Some(((ruido, c.vigilancia, llegada, c.id), c.id))
+                Some(((elegido, ruido, c.vigilancia, llegada, c.id), c.id))
             })
             .min()
             .map(|(_, id)| id)

@@ -263,7 +263,13 @@ impl Encuentro {
             receta,
             hora: mision::HORA_DE_LLEGADA,
         };
-        Self::construir(&pedido, azar, None)
+        // Con guardias apostados, las pruebas fijas van escondidas, como
+        // antes de la preparación (contrato 21, §8.1).
+        let mut e = Self::construir(&pedido, azar, None)?;
+        if !e.vigias.is_empty() {
+            e.ir_escondido();
+        }
+        Ok(e)
     }
     /// Combate abierto en el recinto, para las pruebas de las mecánicas del
     /// combate: los guardias se apostan como en cualquier encuentro, pero la
@@ -671,6 +677,7 @@ impl Encuentro {
             espacios_descubiertos: BTreeSet::from([plano.espacio_entrada]),
             espacios_de_oidas: BTreeSet::new(),
             caminos_adelantados: BTreeSet::new(),
+            camino_preferido: None,
             memoria_terreno: Vec::new(),
             version_memoria: 0,
             memoria_elementos: BTreeMap::new(),

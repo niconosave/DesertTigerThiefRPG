@@ -1785,6 +1785,7 @@ fn infiltrar_palacio(
         &mut Lcg(s),
     )
     .unwrap();
+    e.ir_escondido();
     preparar(&mut e);
     let mut azar = Lcg(s ^ 0x9e37);
     let mut sucesos = vec![];
@@ -2438,11 +2439,8 @@ fn en_la_calle_solo_desconfia_quien_tiene_razon() {
             &mut Lcg(1),
         )
         .unwrap();
-        let esperado = if enemigo {
-            TipoPlan::Emboscar
-        } else {
-            TipoPlan::Asaltar
-        };
+        // El grupo ya no se esconde solo (contrato 21, §8.1).
+        let esperado = TipoPlan::Asaltar;
         assert!(
             e.direccion.planes.iter().any(|p| p.tipo == esperado),
             "{enemigo}"
@@ -2657,6 +2655,7 @@ fn emboscar_en_el_fuerte_trepa_el_tramo_de_muralla() {
         .mundo();
     let s = situacion(Mision::Matar(actor(2)));
     let mut e = Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 0, &mut Lcg(0)).unwrap();
+    e.ir_escondido();
     let mut azar = Lcg(0x9e37);
     let mut trepo = false;
     while e.pulso < 120 && e.desenlace.is_none() && !e.bloqueado {
@@ -2710,6 +2709,7 @@ fn emboscar_en_el_campamento_sube_por_la_loma() {
         &mut Lcg(1),
     )
     .unwrap();
+    e.ir_escondido();
     let mut azar = Lcg(1 ^ 0x9e37);
     while e.pulso < 60 && e.desenlace.is_none() && !e.bloqueado {
         e.avanzar(&mut azar).unwrap();
@@ -2928,4 +2928,251 @@ fn el_espia_conoce_el_lugar_y_cuenta_de_oidas() {
     assert!(alcanza(15, 7, 4, NivelArmadura::Ligera));
     assert!(!alcanza(15, 7, 4, NivelArmadura::Pesada));
     assert!(!alcanza(5, 7, 4, NivelArmadura::Ninguna));
+}
+
+/// Aplicar lo elegido: en la ciudad, sin alarma; escondidos, con el plan que
+/// corresponde; si el espía no pasó, con la alarma dada (contrato 21, §13, 4).
+#[test]
+fn aplicar_la_preparacion() {
+    use crate::encuentros::preparacion::{Como, Eleccion, Reconocimiento};
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    let mut base = Encuentro::generar(
+        &m,
+        &clases_del_espia(),
+        &situacion(Mision::Robar(objeto())),
+        1,
+        &mut Lcg(1),
+    )
+    .unwrap();
+    base.civilizado = true;
+    let r = base.clone().reconocer(&mut Lcg(7)).unwrap().unwrap();
+    let plan = |e: &Encuentro| {
+        e.direccion
+            .planes
+            .iter()
+            .find(|p| p.tipo.del_grupo())
+            .unwrap()
+            .tipo
+    };
+    let mut e = base.clone();
+    e.aplicar_preparacion(&r, &Eleccion::default());
+    assert!(!e.alarma);
+    assert_eq!(
+        plan(&e),
+        TipoPlan::Asaltar,
+        "el camino básico entra a la vista"
+    );
+    let mut e = base.clone();
+    let escondido = Eleccion {
+        como: Como::Escondido,
+        ..Eleccion::default()
+    };
+    e.aplicar_preparacion(&r, &escondido);
+    assert!(!e.alarma);
+    assert_eq!(plan(&e), TipoPlan::Infiltrarse);
+    let fallo = Reconocimiento {
+        sin_alarma: None,
+        ..r
+    };
+    let mut e = base.clone();
+    e.aplicar_preparacion(&fallo, &escondido);
+    assert!(e.alarma, "si el espía no pasó, con la alarma dada");
+}
+
+/// Cada opción del globo en el caballero y en el ladrón (contrato 21, §13, 5).
+#[test]
+fn el_equipo_de_cada_opcion() {
+    use crate::encuentros::preparacion::{
+        Eleccion, OpcionArmadura as A, OpcionArmas as W, OpcionMazas as M,
+    };
+    use Arma::*;
+    let clase = |clave: &str, equipo: Equipo, opcional: Vec<PiezaEquipo>| ClasePersonaje {
+        clave: Caracteristica::nueva(clave.into()).unwrap(),
+        equipo,
+        opcional,
+    };
+    let caballero = Equipo {
+        principal: Some(Espada),
+        escudo: Some(Escudo::Mediano),
+        casco: Some(Casco::Abierto),
+        armadura: Some(Armadura::GambesonMalla),
+        ..Equipo::default()
+    };
+    let ladron = Equipo {
+        principal: Some(Espada),
+        escudo: Some(Escudo::Chico),
+        ..Equipo::default()
+    };
+    let id = IdClasePersonaje(0);
+    let clases = std::sync::Arc::new(
+        ClasesPersonaje::nuevas(
+            vec![
+                clase("persona", Equipo::default(), vec![]),
+                clase(
+                    "caballero",
+                    caballero,
+                    vec![
+                        PiezaEquipo::Arma(Lanza),
+                        PiezaEquipo::Arma(Maza),
+                        PiezaEquipo::Arma(Hacha),
+                        PiezaEquipo::Casco(Casco::Cerrado),
+                        PiezaEquipo::Armadura(Armadura::Malla),
+                        PiezaEquipo::Armadura(Armadura::Coraza),
+                    ],
+                ),
+                clase(
+                    "ladron",
+                    ladron,
+                    vec![
+                        PiezaEquipo::Arma(Maza),
+                        PiezaEquipo::Escudo(Escudo::Mediano),
+                    ],
+                ),
+            ],
+            ClasesDeParticipantes {
+                sin_clase: id,
+                guardia: id,
+                guardia_ciudad: id,
+                soldado: id,
+            },
+            EntradasEspeciales::default(),
+        )
+        .unwrap(),
+    );
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    let e = Encuentro::generar(
+        &m,
+        &clases,
+        &situacion(Mision::Robar(objeto())),
+        1,
+        &mut Lcg(1),
+    )
+    .unwrap();
+    let mut f = e.fichas.iter().find(|f| f.aliado).unwrap().clone();
+    let q = |p: Option<Arma>, s: Option<Arma>, esc, casco, arm| Equipo {
+        principal: p,
+        secundaria: s,
+        escudo: esc,
+        casco,
+        armadura: arm,
+        heridas_escudo: 0,
+    };
+    let (med, chico, abierto) = (
+        Some(Escudo::Mediano),
+        Some(Escudo::Chico),
+        Some(Casco::Abierto),
+    );
+    let gm = Some(Armadura::GambesonMalla);
+    let base = Eleccion::default();
+    let tabla = [
+        (
+            1,
+            Eleccion {
+                armadura: A::Pesada,
+                ..base
+            },
+            q(Some(Espada), None, med, Some(Casco::Cerrado), gm),
+        ),
+        (
+            1,
+            Eleccion {
+                armadura: A::Ligera,
+                ..base
+            },
+            q(Some(Espada), None, med, abierto, Some(Armadura::Coraza)),
+        ),
+        (
+            1,
+            Eleccion {
+                armadura: A::Ninguna,
+                ..base
+            },
+            q(Some(Espada), None, med, abierto, None),
+        ),
+        (
+            1,
+            Eleccion {
+                armas: W::Livianas,
+                ..base
+            },
+            q(Some(Espada), None, None, abierto, gm),
+        ),
+        (
+            1,
+            Eleccion {
+                armas: W::Grandes,
+                ..base
+            },
+            q(Some(Lanza), Some(Espada), med, abierto, gm),
+        ),
+        (
+            1,
+            Eleccion {
+                mazas: M::Mazas,
+                ..base
+            },
+            q(Some(Espada), Some(Maza), med, abierto, gm),
+        ),
+        (
+            1,
+            Eleccion {
+                mazas: M::Hachas,
+                ..base
+            },
+            q(Some(Espada), Some(Hacha), med, abierto, gm),
+        ),
+        (
+            2,
+            Eleccion {
+                armadura: A::Pesada,
+                ..base
+            },
+            ladron,
+        ),
+        (
+            2,
+            Eleccion {
+                armadura: A::Ligera,
+                ..base
+            },
+            ladron,
+        ),
+        (
+            2,
+            Eleccion {
+                armas: W::Livianas,
+                ..base
+            },
+            ladron,
+        ),
+        (
+            2,
+            Eleccion {
+                armas: W::Grandes,
+                ..base
+            },
+            q(Some(Espada), None, med, None, None),
+        ),
+        (
+            2,
+            Eleccion {
+                mazas: M::Mazas,
+                ..base
+            },
+            q(Some(Espada), Some(Maza), chico, None, None),
+        ),
+        (
+            2,
+            Eleccion {
+                mazas: M::Hachas,
+                ..base
+            },
+            ladron,
+        ),
+    ];
+    for (k, (c, eleccion, esperado)) in tabla.into_iter().enumerate() {
+        f.clase_personaje = Some(IdClasePersonaje(c));
+        f.equipo = if c == 1 { caballero } else { ladron };
+        assert_eq!(e.equipo_elegido(&f, &eleccion), esperado, "fila {k}");
+    }
 }

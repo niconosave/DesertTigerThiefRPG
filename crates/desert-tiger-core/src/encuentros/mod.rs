@@ -1131,6 +1131,8 @@ pub struct Encuentro {
     espacios_de_oidas: BTreeSet<IdEspacio>,
     /// Las entradas especiales que el espía adelantó con su chequeo.
     caminos_adelantados: BTreeSet<IdCamino>,
+    /// El camino que eligió el jugador para ir escondido.
+    camino_preferido: Option<IdCamino>,
     /// Terreno que recuerda el grupo, por casilla (orden de `celdas`);
     /// `None` = nunca visto. Vacío hasta el primer recuerdo.
     memoria_terreno: Vec<Option<Celda>>,

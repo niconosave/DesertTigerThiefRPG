@@ -2,7 +2,10 @@
 //! del grupo y lo que se aplica al empezar.
 use super::*;
 
+mod aplicar;
+mod opciones;
 mod reconocimiento;
+pub use opciones::{Como, Eleccion, OpcionArmadura, OpcionArmas, OpcionMazas, Opciones, Parte};
 pub use reconocimiento::{
     DIFICULTAD, Dato, HORA_DE_NOCHE, NivelArmadura, Reconocimiento, Tirada, alcanza,
 };
