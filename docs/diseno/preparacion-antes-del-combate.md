@@ -1227,3 +1227,122 @@ si está seguro. Si dice que no, vuelve al globo. *(Agregado mío: así leí
 
 - La tabla de lo que pide cada dato (§17.1) va bien. Ahora sirve para escribir
   el texto que une las partes: «ligeros, porque vamos a trepar el muro».
+
+## 19. Respuestas (2026-12-28)
+
+- **Pistas en el globo durante el relato.** Mientras alguien cuenta lo que
+  vio, sobre el personaje del jugador aparece un globo con lo que piensa, como
+  pista: «si fuéramos ligeros sería más fácil movernos», «esos enemigos van a
+  necesitar armas pesadas». Salen de lo que pide cada dato (§17.1).
+- **Retirarse** cancela el ataque: vuelven al mapa como estaban y pasa un día.
+- **Las discusiones van durante el relato, antes del globo del plan.** Cuando
+  se cuenta un dato, otros comentan. Ejemplo: el espía dice que cree que puede
+  meter al grupo en silencio; un guerrero honorable, o alguien que se tira al
+  peligro, dice «no, mejor de frente».
+- **No todas las opciones están siempre.** Es un juego de rol: si nadie en el
+  grupo tiene la clase o la personalidad para querer ir de frente, esa opción
+  no aparece. Así los personajes no hacen cosas fuera de su personalidad.
+- Las partes del plan de §18.3 quedan.
+
+## 20. Revisión de coherencia (2026-12-28)
+
+Revisé el diseño entero. Encontré estas contradicciones y ambigüedades, de la
+más importante a la menos.
+
+### 20.1. El ruido de la armadura se tira antes de elegir el equipo
+
+**Contradicción.** El chequeo de meter al grupo sin que lo vean pesa más con
+armadura que hace ruido (§12.5). Pero ese chequeo está en el relato del espía,
+y el equipo se elige **después**, en el globo del plan.
+
+**Propuesta:** el espía no tira por el grupo; cuenta que **encontró una forma**
+(«creo que puedo llevarlos sin que nos vean»). El chequeo de llevar al grupo se
+tira **al final**, con el equipo y el tamaño del grupo ya elegidos. Si falla,
+el combate empieza con la alarma dada. Así, ir ligeros de verdad ayuda a llegar
+sin que los vean, y el jugador lo sabe por la pista del globo.
+
+### 20.2. En el campo, ir escondido sin el espía no sirve
+
+**Contradicción.** En el campo los defensores empiezan alertas, salvo que el
+espía meta al grupo (§11.5). Pero si empiezan alertas, ir escondido (como
+ladrón o como asesino) no tiene sentido: ya los esperan.
+
+**Propuesta:** en el campo, «escondidos» aparece **solo si el espía encontró la
+forma** de llevarlos. Y la parte «sin que nos vean llegar» se junta con ese rol:
+escondidos ya implica llegar sin que los vean. Lo que sí queda aparte (§16.1):
+**de frente, pero llegando sin que nos vean**, para caerles por sorpresa.
+
+### 20.3. En el campo, asaltar y la carga dan lo mismo
+
+**Ambigüedad.** La carga es «empezar con el enemigo alerta» (§12.2). Pero en el
+campo, sin el espía, el enemigo **ya** empieza alerta. Entonces asaltar y la
+carga son iguales, salvo que asaltar vaya con «sin que nos vean llegar».
+
+**Propuesta:** dejarlo así, y que la diferencia sea esa: **asaltar puede ir por
+sorpresa; la carga nunca** (avisan). En la ciudad la diferencia se nota más,
+porque ahí lo normal es llegar sin que los vean.
+
+### 20.4. El plan por defecto y el filtro por personalidad
+
+**Ambigüedad.** El líder presenta el plan por defecto (§8), y las opciones se
+filtran por quién está en el grupo (§19). ¿El plan por defecto también se
+filtra?
+
+Además, el plan por defecto de hoy es «escondidos si hay guardias». Con la
+alarma en el campo (§20.2), eso ya no sirve en el campo.
+
+**Propuesta:**
+
+- El plan por defecto **siempre está**, porque lo propone el líder. Así nunca
+  queda el globo sin opciones.
+- El plan por defecto pasa a ser: **en el campo**, escondidos si el espía
+  encontró la forma; si no, asaltar. **En la ciudad**, como hoy.
+- Las otras opciones necesitan alguien que las proponga, según clase y
+  personalidad.
+
+### 20.5. Ir escondido cuando no hay guardias
+
+**Ambigüedad.** Hoy, sin guardias apostados, el grupo asalta. Si el jugador
+eligiera ir escondido sin guardias, no hay de quién esconderse, y el juego no
+está armado para eso.
+
+**Propuesta:** sin guardias apostados, no se ofrece ir escondido. La IA puede
+saberlo aunque el grupo no (§8.2, C).
+
+### 20.6. Las entradas de ladrón no dependen de que el ladrón espíe
+
+**Ambigüedad.** En la tabla del espía, «las entradas de ladrón» las intenta
+solo el ladrón (§11.6). Pero en el código, el grupo conoce los caminos de
+ladrón de un lugar con solo tener un ladrón en el grupo, aunque no haya ido a
+espiar. Y en el campo el espía va a ser el bandido o el hostigador, no el
+ladrón.
+
+**Propuesta:** dejarlo como en el código. El espía descubre **los lugares**; si
+en el grupo hay un ladrón, al conocer un lugar el grupo conoce también sus
+entradas de ladrón. Es el ladrón el que lo **dice** en la discusión.
+
+### 20.7. Quién propone la hora
+
+**Ambigüedad.** La hora la propone el ladrón (§11.6), pero el ladrón no siempre
+es el espía. Propuesta: la propone **cualquier ladrón del grupo**, como
+comentario durante el relato, haya espiado o no.
+
+### 20.8. «Ligeros»: ¿dejar o cambiar?
+
+**Ambigüedad.** «Ligeros» puede ser **dejar** piezas (sin lanza, sin escudo) o
+**cambiarlas** por otras de las opcionales (escudo chico en vez de grande). Y
+el equipo opcional de cada clase todavía no está definido: sin él, «bien
+protegidos» y «con mazas» casi no cambian nada.
+
+**Propuesta:** ligeros es **cambiar por lo más liviano que tenga, y si no tiene,
+dejarlo**. El equipo opcional de cada clase hay que definirlo en el contenido
+antes de que estas reglas hagan algo. Es una lista corta para cada clase.
+
+### 20.9. Lo que se decide en la viñeta y todavía no existe
+
+No es una contradicción, pero hay que tenerlo presente. Los diálogos hablan
+como si ya valieran reglas que no existen (§16.2): con lanza no se trepa, con
+armadura no se nada. Hasta que existan, ir ligeros solo cambia el ruido (si se
+acepta §20.1) y lo que se ve en el tablero. El jugador puede elegir ir cargado
+por el muro, y en el juego trepar igual. Queda así hasta que se sumen esas
+reglas.
