@@ -895,3 +895,65 @@ Cada rol se ofrece solo si tiene sentido (la misión, lo que saben, quién va).
 Por ejemplo: la distracción, solo si conocen al menos dos entradas; el que
 entra solo, solo con un ladrón; la trampa, solo si conocen un paso angosto. Así
 lo que averiguó el espía abre o cierra planes, y la información importa.
+
+### 13.4. Respuestas (2026-12-28)
+
+- **Los cuatro de §13.1 son los de la primera versión.** Clasificarlos así le da
+  una **emoción** a la situación: con los diálogos, el jugador se hace una idea
+  del tono, como en una película.
+- **Los de §13.2 quedan para después** (anotados en mejoras futuras): casi todos
+  piden desarrollo.
+- **Elegir el camino.** Si elige infiltrarse, que pueda elegir por dónde: subir
+  por una pared, entrar por la alcantarilla. Quizás también en la carga y otros.
+- **Monstruos.** Variantes si atacan a un monstruo: la cueva de un trol, de un
+  dragón.
+
+### 13.5. Elegir el camino: cuánto se puede
+
+**Yendo escondido (ladrón o asesino): se puede, y es de lo más fiel al
+código.** Los caminos de infiltración ya existen, armados por cada receta, y
+cada uno ya tiene nombre y una palabra de cuánto se vigila (diseño de caminos,
+§10). Por ejemplo, en el palacio: «la ventana de los aposentos, poco vigilada»
+o «la alcantarilla, casi nunca vigilada». Eso es casi el diálogo: «Podemos
+trepar a la ventana de los aposentos; la miran poco». Y cada camino es un lugar
+del mapa, así que la ilustración sabe qué marcar (§9.4).
+
+- Se ofrecen **solo los que el grupo conoce**: los que vio el espía, o los de
+  ladrón si va un ladrón. Un grupo que no reconoció nada tiene poco que elegir,
+  como quería el usuario.
+- Lo elegido **va primero** cuando la IA elige camino (§4). Si no sale, la IA
+  elige otro, como hoy.
+- Lo que propone cada personaje puede salir de su oficio: el ladrón, la
+  alcantarilla; el hostigador, trepar el muro.
+
+**En la carga o el asalto: se puede, con una pieza nueva.** Hoy el asalto va por
+el camino más corto y no usa caminos. Para que el jugador elija «cargamos por
+la puerta de atrás», el asalto tendría que ir primero hasta esa entrada y
+después seguir como siempre. Es una pieza chica del asalto, y las entradas ya
+las conoce el grupo (las puertas del recinto). Propongo dejarla para una
+segunda versión.
+
+### 13.6. Monstruos: cuánto se puede
+
+Casi todo es nuevo: hoy no hay monstruos que peleen (solo la característica
+«ogro»), ni una receta de cueva, ni el comportamiento de una bestia. Pero **los
+cuatro roles sirven igual**, con otra emoción:
+
+| Rol | Contra un monstruo |
+|---|---|
+| El bárbaro | Entrar a la cueva y pelearle |
+| La razia | Desafiarlo a gritos para que salga |
+| El ladrón | Robarle el tesoro sin despertarlo |
+| El asesino | Esperarlo escondidos y caerle encima |
+
+O sea: la viñeta no necesita nada distinto. Cuando existan los monstruos y su
+cueva, alcanza con sus frases y sus caminos. Ideas propias de monstruos, para
+más adelante *(agregado mío)*: sacarlo con humo, atraerlo con un cebo, entrar
+mientras duerme.
+
+### 13.7. La forma general
+
+Todo lo que elige el jugador en la viñeta es lo mismo: **una opción que ofrece
+un plan, si tiene sentido con lo que saben**. El rol, el camino, la hora.
+Sumar una opción nueva (la entrada del asalto, el humo para el monstruo) es
+sumar una opción a un plan, con sus frases. La viñeta no cambia.

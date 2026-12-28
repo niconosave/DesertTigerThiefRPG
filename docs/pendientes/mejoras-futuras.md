@@ -105,6 +105,14 @@ Revisión completa de la documentación: 2026-12-27.
   jabalinas; también tirar por una aspillera. Suma muchas variables al
   combate, así que va **después** de la preparación antes del combate.
 - **Escenas chicas** para que el combate se sienta más ágil.
+- **Más planes como rol** (2026-12-28): la distracción, el que entra solo,
+  atraerlos a la trampa, el golpe de noche, el disfraz, el soborno, el
+  desafío, el incendio y soltar a los cautivos. Detalle:
+  [preparación antes del combate, §13.2](../diseno/preparacion-antes-del-combate.md).
+- **Elegir por qué entrada cargar o asaltar** (2026-12-28). Detalle: §13.5 del
+  mismo diseño.
+- **Monstruos y sus guaridas** (2026-12-28): la cueva de un trol o un dragón,
+  con los mismos roles. Detalle: §13.6 del mismo diseño.
 - **Equipo propio del hostigador y el bandido** (2026-12-28): armas y
   armaduras nuevas para las dos clases. Detalle:
   [preparación antes del combate, §12.6](../diseno/preparacion-antes-del-combate.md).
