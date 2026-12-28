@@ -1394,8 +1394,9 @@ Lo que el usuario quería desde antes, y no quedó claro en §20.2:
 - **Si el espía no pasa**, queda una sola opción: **la carga**, con la alarma
   dada (y retirarse, que está siempre). El espía lo dice en el relato: «ya nos
   van a estar esperando».
-- **Si el espía pasa**, el jugador elige entre ir de frente con la alarma dada
-  (la carga), asaltar sin alarma, o ir escondido.
+- **Si el espía pasa**, el jugador elige entre ~~ir de frente con la alarma dada
+  (la carga), asaltar sin alarma, o ir escondido~~ el camino básico (asaltar sin
+  alarma) y lo que alguien proponga (§25.2).
 
 Con esto se resuelve §20.3: **asaltar empieza sin alarma; la carga, con la
 alarma dada.** La parte «sin que nos vean llegar» sale del globo: queda dentro
@@ -1409,8 +1410,9 @@ La regla es la misma en la ciudad, porque ahí también hay chequeo (§12.5): lo
 Va con lo que pensaba el usuario. Ajustado con §21.2 *(agregado mío)*:
 
 - **Si el espía no pasó**, la carga.
-- **Si pasó**, el de hoy: asaltar, o escondido si alguno desconfía del grupo o
-  si lo que buscan está en lo privado.
+- **Si pasó**, ~~el de hoy: asaltar, o escondido si alguno desconfía del grupo o
+  si lo que buscan está en lo privado~~ asaltar sin alarma (§25.2, para
+  confirmar).
 
 ### 21.4. Ir escondido sin guardias: me equivoqué
 
@@ -1526,14 +1528,14 @@ cuentan.
 
 ### 22.4. Los dos asaltos
 
-Confirmado: asaltar con la alarma dada es la carga. Al jugador se le presentan
-dos:
+Confirmado: asaltar con la alarma dada es la carga. ~~Al jugador se le presentan
+dos:~~ Corregido en §25.2: ninguno de los dos se elige; es el camino básico.
 
-- **Asaltar sin alarma al principio**: depende del espía.
-- **Asaltar con la alarma al principio** (la carga): **siempre está**.
+- ~~**Asaltar sin alarma al principio**: depende del espía.~~
+- ~~**Asaltar con la alarma al principio** (la carga): **siempre está**.~~
 
-Como la carga siempre está, no pasa por el filtro de personalidad de §19. El
-filtro queda para las otras opciones.
+~~Como la carga siempre está, no pasa por el filtro de personalidad de §19. El
+filtro queda para las otras opciones.~~
 
 ### 22.5. El espía
 
@@ -1709,7 +1711,8 @@ Cómo encaja *(agregado mío)*:
   y el equipo de siempre.
 - **El precio**: si el espía puso un requisito (§21.1) y el equipo de siempre no
   lo cumple, empiezan con la alarma dada.
-- **Siempre se puede elegir**, como retirarse: es una decisión del líder.
+- ~~**Siempre se puede elegir**, como retirarse: es una decisión del líder.~~
+  Corregido en §25.2: lo propone un agresivo.
 
 ### 24.3. Las personalidades
 
@@ -1724,13 +1727,15 @@ Cómo encaja *(agregado mío)*:
 **Quién propone cada opción** *(agregado mío, para confirmar)*. Es lo que pide
 el filtro de §19, ahora que están las personalidades:
 
+Reemplazada por la tabla de §25.2.
+
 | Opción | Cuándo aparece |
 |---|---|
-| La carga | Siempre (§22.4) |
-| Retirarse | Siempre |
-| Mandarse sin plan | Siempre. La empuja el agresivo; la critica el ordenado |
-| Asaltar sin alarma | Si el espía pasó, y es el plan por defecto o hay alguien agresivo |
-| Escondido (ladrón o asesino) | Si el espía pasó, y es el plan por defecto, o hay alguien cauto, o alguien que conoce las entradas especiales del lugar |
+| ~~La carga~~ | ~~Siempre (§22.4)~~ |
+| ~~Retirarse~~ | ~~Siempre~~ |
+| ~~Mandarse sin plan~~ | ~~Siempre. La empuja el agresivo; la critica el ordenado~~ |
+| ~~Asaltar sin alarma~~ | ~~Si el espía pasó, y es el plan por defecto o hay alguien agresivo~~ |
+| ~~Escondido (ladrón o asesino)~~ | ~~Si el espía pasó, y es el plan por defecto, o hay alguien cauto, o alguien que conoce las entradas especiales del lugar~~ |
 
 ### 24.4. Las entradas especiales, según el lugar
 
@@ -1776,3 +1781,75 @@ Lo que no hace falta decidir ahora; va en el plan de trabajo *(agregado mío)*:
 - **Los cambios de contenido**: las clases hostigador y bandido; el
   explorador, que junta a montaraz y rastreador; agresivo, cauto (astuto y
   calculador) y ordenado (severo y riguroso).
+
+## 25. El equipo opcional y quién propone (2026-12-28)
+
+### 25.1. El equipo opcional
+
+Decisión del usuario:
+
+| Clase | Por defecto | Opcional |
+|---|---|---|
+| Caballero | espada, escudo mediano, casco abierto, gambesón y malla | **lanza**, maza, hacha, casco cerrado, malla |
+| Bandido | espada, escudo chico, coraza | hacha |
+| Ladrón | espada, escudo chico | maza, escudo mediano |
+
+- **La lanza deja de ser del equipo por defecto** y pasa a ser opcional.
+
+Falta *(agregado mío)*:
+
+- Las clases que no están: **guerrero ligero, guerrero pesado, guardia de
+  ciudad, hostigador y persona**.
+- **¿La lanza sale del equipo por defecto solo en el caballero, o en todas?** El
+  guerrero ligero y el guerrero pesado también la llevan por defecto.
+- **¿El bandido lleva casco?** (§12.6.)
+
+Una consecuencia *(agregado mío)*: el caballero no tiene ninguna armadura ligera
+entre sus opciones (la malla también es pesada, §22.3). Si el espía pide ir con
+armadura ligera, el caballero va sin armadura (§21.7).
+
+### 25.2. Quién propone: el camino básico
+
+Regla del usuario:
+
+- **El camino básico no se elige.** Sale del espía: si pasó el chequeo, es el
+  **asalto sin alarma**; si no, el **ataque con la alarma dada**. La carga no es
+  una opción para el jugador.
+- **Los caminos especiales o distintos necesitan que alguien los proponga.** Si
+  nadie propone nada, el grupo toma el camino básico. Son los personajes los
+  que proponen el plan.
+- **El personaje del jugador cuenta.** Si es agresivo, eso alcanza para que
+  aparezca lo que propone un agresivo.
+- **Mandarse sin plan** lo propone un agresivo.
+- **Ir escondido** necesita, además, que el espía haya pasado: si falla, el
+  cauto no tiene nada que proponer.
+
+| Opción | Cuándo aparece |
+|---|---|
+| El camino básico | Siempre, sin elegirlo: sin alarma si el espía pasó, con la alarma dada si no |
+| Retirarse | Siempre |
+| Mandarse sin plan | Si hay alguien agresivo |
+| Escondido (como ladrón o como asesino) | Si el espía pasó, y hay alguien cauto o alguien que conoce las entradas especiales del lugar |
+
+**Lo que cambia en el juego de hoy** *(agregado mío, para confirmar)*: hoy el
+grupo va escondido **solo**, sin que nadie lo proponga, si alguno de los de
+adentro desconfía del grupo o si lo que buscan está en un lugar privado (así
+pasa en el robo del palacio). Con esta regla, eso deja de pasar solo: sin alguien
+que lo proponga, asaltan. Coincide con lo que el usuario pidió en la regla 24
+de caminos de infiltración: un grupo de guerreros no busca infiltrarse, se
+acerca lo más posible y se manda al combate.
+
+### 25.3. La mesa y los dibujos del equipo
+
+- **La mesa se dibuja con el código.**
+- **Los dibujos del equipo van en archivos de arte ASCII** del editor, como los
+  adornos. Hago una primera versión y el usuario los puede cambiar con el
+  editor.
+- **Los cascos necesitan dos dibujos**: uno para la cabeza de un tigre y otro
+  para la de un hombre.
+
+### 25.4. Lo que se improvisa en el plan de trabajo
+
+El usuario deja para que lo arme yo: los números de los chequeos, la primera
+tanda de frases, los cambios de contenido, el grupo de prueba, y **asignarles
+personalidades a los personajes**.
