@@ -1019,3 +1019,122 @@ No traban el equipo; se pueden ver después:
    todo puesto, así no elegir nada es lo de hoy.)*
 4. **¿Alguien sugiere?** Por ejemplo, si van escondidos, el ladrón dice «vamos
    ligeros». Encajaría con los diálogos.
+
+## 16. Respuestas sobre lo pendiente y el equipo (2026-12-28)
+
+### 16.1. Lo que faltaba (§14.1)
+
+- **Retirarse se ofrece siempre.** Al final de las decisiones se le pregunta al
+  jugador si está seguro; si dice que no, se cancela.
+- **Empezar sin alarma es una opción aparte**: el espía puede encontrar cómo
+  meter al grupo, y aun así el jugador no querer ir escondido.
+- **Nada de menús.** La viñeta se ve como un **diálogo entre los personajes**,
+  no como el menú de un juego. A veces puede haber una lista, pero poco.
+
+### 16.2. El equipo
+
+- **Los diálogos hablan como si las reglas ya existieran**: que con lanza no se
+  trepa, que la armadura hace ruido, que no se nada con armadura pesada. Las
+  reglas se suman después. También más adelante: **dejar el equipo en el piso**
+  para trepar.
+- **Arma principal y secundaria.** Si deja la principal, usa la secundaria,
+  salvo que tome una de las armas opcionales de su clase. Cada clase tiene
+  **equipo por defecto y equipo opcional**.
+  - Revisé el código: el usuario tenía razón. En cada golpe la IA elige, entre
+    las armas que llegan, la que más le conviene; la principal solo gana en
+    los empates. Para el equipo, son dos armas que lleva, y listo. La única
+    regla que las distingue es que la lanza no va de secundaria.
+- **Ir sin armas es válido**, aunque raro en este género (Beowulf). Más
+  adelante habrá pelea a mano limpia.
+- **La mesa** arranca con una pila con todo el equipo por defecto y opcional de
+  todas las clases del grupo. En la discusión salen las decisiones; a medida
+  que se deciden, las piezas dejan la mesa y aparecen en los retratos. Como el
+  montaje de las películas de acción en que el héroe prepara su equipo.
+- **Las decisiones vienen con los datos.** No es una lista: el jugador asiente
+  o niega. Ejemplo: el espía dice que vio guardias con armadura pesada; sobre
+  el personaje del jugador aparece un **globo de pensamiento**: «¿Llevamos mazas
+  y escudos pesados para enfrentar a un enemigo tan fuerte?». Sí o no.
+- **El orden importa.** Ejemplo: primero se cuentan las entradas que piden
+  acrobacia (trepar un muro, nadar un río); después, que vieron guardias bien
+  acorazados, u ogros. Con los dos datos juntos, el dilema: **¿ir ligeros para
+  las acrobacias, o cargados para el enemigo peligroso?** Hay que encontrar el
+  orden de los datos y de las decisiones que dé esa **sinergia dramática**.
+
+## 17. Propuesta: el orden dramático
+
+Propuesta mía, para discutir.
+
+### 17.1. La idea: cada dato tira para un lado
+
+Cada dato que cuenta el espía **pide algo** del equipo:
+
+| El dato | Lo que pide |
+|---|---|
+| Una entrada para trepar o saltar (un muro, una barranca, una ventana) | **Ir ligero**: sin lanza, sin escudo mediano o grande |
+| Una entrada para nadar (el foso, un río) | **Ir ligero**: sin armadura pesada |
+| Muchos vigías, o que hay que pasar sin que los vean | **Ir callado**: sin armadura que haga ruido |
+| Guardias con armadura pesada | **Ir con mazas** (pegan mejor contra la armadura) |
+| Muchos guardias, o enemigos temibles (ogros) | **Ir protegido**: escudos y armadura |
+| Una puerta con llave en el camino | **Alguien que la abra** (un cerrajero; o que la derribe, con maza) |
+
+Cuando dos datos tiran **para lados opuestos** (ligero contra protegido), sale
+un **dilema**. Cuando un dato tira solo, sale una **propuesta** simple: «¿Vamos
+ligeros?».
+
+Así no hay que escribir cada dilema a mano: salen de los datos que se
+consiguieron. Y como cada dato depende de lo que averiguó el espía, cada
+reunión es distinta.
+
+### 17.2. El orden: como el relato del espía
+
+El espía cuenta lo que vio **en el orden en que lo vio**, de afuera hacia
+adentro, como el relato de su viaje. Ese orden ya arma la tensión:
+
+1. **El líder plantea**: a qué vinieron, a dónde, a qué hora. Dice el plan por
+   defecto en palabras vagas («habría que entrar sin que nos vean»).
+2. **El espía vuelve** y cuenta:
+   1. **Los alrededores**: si hay vigías afuera, y si encontró cómo meter al
+      grupo sin que los vean. → *Decisión*: ¿lo intentamos? (§16.1, aparte de
+      ir escondidos).
+   2. **Las entradas**: los caminos que encontró y qué piden (trepar, nadar,
+      una puerta con llave). Acá el ladrón y el bandido o el hostigador pueden
+      discutir, si están los dos.
+   3. **Los enemigos**: cuántos, cómo armados, si hay algo temible. → *El
+      dilema del equipo*: ahora que se sabe qué piden las entradas y qué piden
+      los enemigos.
+   4. **El objetivo**: dónde está lo que buscan.
+   5. **La hora** (si va un ladrón): «si volvemos de noche, la mitad duerme».
+      → *Decisión*: ¿esperamos? Si sí, se vuelve a generar y se repite el paso
+      2 (§11.4).
+3. **El plan**: el líder propone el suyo, otros proponen los de su gusto
+   (según oficio y personalidad), y alguien critica. → *Decisión*: el rol. Si
+   es ir escondido, cuál de las entradas.
+4. **El montaje del equipo**: lo que se decidió pasa de la mesa a los
+   retratos, uno por uno. Lo que nadie tocó, va como siempre.
+5. **La última pregunta**: «¿Seguros?». Sí, empieza el combate. No, se
+   retiran.
+
+**Por qué el dilema del equipo va antes del plan:** porque es lo que da miedo.
+El jugador ya eligió ir ligero o cargado cuando elige por dónde entrar, y su
+elección pesa: si eligió ir cargado y después quiere trepar el muro, ese es su
+problema (y más adelante, dejarán la lanza al pie del muro). Si el equipo fuera
+después del plan, sería una consecuencia obvia, sin dilema.
+
+**Si el espía no averiguó casi nada**, el paso 2 es corto («no pude acercarme»),
+no hay dilema, y el plan se discute a ciegas. Eso también es dramático: van
+sin saber.
+
+### 17.3. Por clase
+
+Las decisiones del equipo se hablan **por clase**: «¿Los caballeros dejan las
+lanzas?». Si hay varias clases afectadas, se pregunta una vez por cada una, o
+una sola para todas cuando piden lo mismo («¿Vamos todos ligeros?»).
+*(Agregado mío: falta decidir cuál.)*
+
+### 17.4. Preguntas
+
+1. **¿Quién es «el personaje del jugador»** que tiene el globo de pensamiento?
+   ¿El líder del grupo?
+2. **¿El dilema del equipo antes del plan** (como propongo), o después?
+3. **¿Una pregunta por clase, o una para todos** cuando piden lo mismo?
+4. **¿La tabla de §17.1** va bien, o falta o sobra algún tirón?
