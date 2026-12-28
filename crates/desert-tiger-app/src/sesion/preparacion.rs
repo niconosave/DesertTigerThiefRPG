@@ -32,6 +32,13 @@ pub struct VistaParteGlobo {
     pub elegida: usize,
 }
 
+/// Una pieza del equipo, como se ve: su nombre y la clave de su dibujo.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PiezaVista {
+    pub nombre: String,
+    pub dibujo: String,
+}
+
 /// Lo que se ve en cada momento.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MomentoPreparacion {
@@ -52,7 +59,7 @@ pub enum MomentoPreparacion {
         texto: String,
     },
     /// Las piezas que cambian, por dueño, en el orden en que dejan la mesa.
-    Montaje { piezas: Vec<(IdActor, String)> },
+    Montaje { piezas: Vec<(IdActor, PiezaVista)> },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -62,7 +69,7 @@ pub struct VistaPreparacion {
     /// El fondo: el mapa con los retratos del grupo.
     pub mundo: VistaMundo,
     /// La mesa: lo que lleva y lo opcional de todas las clases del grupo.
-    pub mesa: Vec<String>,
+    pub mesa: Vec<PiezaVista>,
     pub momento: MomentoPreparacion,
 }
 
@@ -412,7 +419,7 @@ impl Partida {
 
     /// Las piezas de la mesa: lo que lleva y lo opcional de cada clase del
     /// grupo, sin repetir.
-    fn mesa(&self, motor: &Encuentro) -> Vec<String> {
+    fn mesa(&self, motor: &Encuentro) -> Vec<PiezaVista> {
         let mut claves: Vec<&'static str> = vec![];
         for f in motor.fichas.iter().filter(|f| f.aliado && !f.cautivo) {
             let mut sumar = |c: &'static str| {
@@ -429,11 +436,24 @@ impl Partida {
                 }
             }
         }
-        let nombres = self.contenido.clases();
         claves
             .into_iter()
-            .map(|c| nombres.nombre_pieza(c).to_owned())
+            .map(|c| self.pieza_vista(c, false))
             .collect()
+    }
+
+    /// El nombre de la pieza y su dibujo; los cascos, para la cabeza de un
+    /// tigre o la de un hombre.
+    fn pieza_vista(&self, clave: &str, tigre: bool) -> PiezaVista {
+        let dibujo = if clave.starts_with("casco") {
+            format!("{clave}-{}", if tigre { "tigre" } else { "hombre" })
+        } else {
+            clave.to_owned()
+        };
+        PiezaVista {
+            nombre: self.contenido.clases().nombre_pieza(clave).to_owned(),
+            dibujo,
+        }
     }
 
     fn partes_globo(&self, v: &Vineta) -> Vec<Parte> {
@@ -619,8 +639,7 @@ impl Partida {
     }
 
     /// Las piezas que cambian con lo elegido, por dueño.
-    fn piezas_del_montaje(&self, v: &Vineta, motor: &Encuentro) -> Vec<(IdActor, String)> {
-        let nombres = self.contenido.clases();
+    fn piezas_del_montaje(&self, v: &Vineta, motor: &Encuentro) -> Vec<(IdActor, PiezaVista)> {
         motor
             .fichas
             .iter()
@@ -632,10 +651,16 @@ impl Partida {
                 claves_de(&nuevo)
                     .into_iter()
                     .filter(|c| !antes.contains(c))
-                    .map(|c| (actor, nombres.nombre_pieza(c).to_owned()))
+                    .map(|c| (actor, self.pieza_vista(c, self.es_tigre(actor))))
                     .collect::<Vec<_>>()
             })
             .collect()
+    }
+
+    fn es_tigre(&self, actor: IdActor) -> bool {
+        self.mundo
+            .actor(actor)
+            .is_some_and(|a| a.caracteristicas().any(|c| c.como_str() == "hombreTigre"))
     }
 
     /// Lo que hace el jugador en la viñeta.

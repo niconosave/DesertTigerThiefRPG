@@ -196,6 +196,67 @@ fn leer_dibujo(ruta: &Path) -> Result<DibujoAdorno, String> {
     })
 }
 
+/// Los dibujos del equipo para la mesa y el montaje de la preparación antes
+/// del combate (contrato 21, §10): uno por archivo en `equipo/`, con el
+/// nombre de la clave de la pieza. Los cascos tienen dos: `-hombre` y
+/// `-tigre`. Las filas van de arriba hacia abajo.
+#[derive(Clone, Debug, Default)]
+pub struct CatalogoEquipo {
+    dibujos: BTreeMap<String, Vec<Vec<Option<GlifoAdorno>>>>,
+}
+
+/// Los dibujos que el juego usa.
+pub const DIBUJOS_EQUIPO: &[&str] = &[
+    "espada",
+    "hacha",
+    "maza",
+    "lanza",
+    "escudoChico",
+    "escudoMediano",
+    "escudoGrande",
+    "cascoAbierto-hombre",
+    "cascoAbierto-tigre",
+    "cascoCerrado-hombre",
+    "cascoCerrado-tigre",
+    "coraza",
+    "malla",
+    "gambesonMalla",
+    "gambesonEscamas",
+];
+
+impl CatalogoEquipo {
+    pub fn cargar(raiz: &Path) -> Result<Self, String> {
+        let mut dibujos = BTreeMap::new();
+        for clave in DIBUJOS_EQUIPO {
+            let ruta = raiz.join("equipo").join(format!("{clave}.ascii.ron"));
+            dibujos.insert((*clave).to_owned(), leer_filas(&ruta)?);
+        }
+        Ok(Self { dibujos })
+    }
+    pub fn dibujo(&self, clave: &str) -> Option<&[Vec<Option<GlifoAdorno>>]> {
+        self.dibujos.get(clave).map(Vec::as_slice)
+    }
+}
+
+/// Lee un dibujo del editor, con las filas de arriba hacia abajo.
+fn leer_filas(ruta: &Path) -> Result<Vec<Vec<Option<GlifoAdorno>>>, String> {
+    let error = |e: &dyn std::fmt::Display| format!("{}: {e}", ruta.display());
+    let texto = std::fs::read_to_string(ruta).map_err(|e| error(&e))?;
+    let lienzo: Lienzo = ron::from_str(&texto).map_err(|e| error(&e))?;
+    let mut filas = vec![vec![None; lienzo.ancho]; lienzo.alto];
+    for ((x, y), g) in lienzo.glifos_lienzo {
+        if x >= lienzo.ancho || y >= lienzo.alto {
+            continue;
+        }
+        filas[y][x] = Some(GlifoAdorno {
+            caracter: g.glifo.into(),
+            color: g.tinta.frente.map(hex).unwrap_or_else(|| "blanco".into()),
+            fondo: g.tinta.fondo.filter(|_| !g.tinta.sin_fondo).map(hex),
+        });
+    }
+    Ok(filas)
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
@@ -208,5 +269,8 @@ mod pruebas {
         assert_eq!(catalogo.faltantes(), Vec::<&str>::new());
         let mastil = catalogo.dibujo("mastil").unwrap();
         assert_eq!((mastil.filas.len(), mastil.ancla), (7, 3));
+        // Los dibujos del equipo de la preparación (contrato 21, §10).
+        let equipo = CatalogoEquipo::cargar(&raiz).unwrap();
+        assert_eq!(equipo.dibujo("lanza").unwrap().len(), 5);
     }
 }

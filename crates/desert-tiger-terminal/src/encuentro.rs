@@ -73,7 +73,7 @@ fn suelo_en_sombra(v: &VistaEncuentro, x: u16, y: u16, z: u16) -> bool {
 pub(crate) static CATALOGO: std::sync::OnceLock<desert_tiger_app::CatalogoAdornos> =
     std::sync::OnceLock::new();
 
-fn color_adorno(nombre: &str) -> Color {
+pub(crate) fn color_adorno(nombre: &str) -> Color {
     if let Some(hex) = nombre.strip_prefix('#')
         && let Ok(n) = u32::from_str_radix(hex, 16)
     {

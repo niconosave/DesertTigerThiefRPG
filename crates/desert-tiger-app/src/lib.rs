@@ -4,7 +4,9 @@ mod adornos;
 mod clases;
 mod frases;
 mod gente;
-pub use adornos::{CLAVES_PUERTAS, CatalogoAdornos, DibujoAdorno, GlifoAdorno};
+pub use adornos::{
+    CLAVES_PUERTAS, CatalogoAdornos, CatalogoEquipo, DibujoAdorno, GlifoAdorno,
+};
 mod contenido;
 mod encuentro;
 pub use encuentro::{
@@ -57,7 +59,9 @@ pub use sesion::{
 };
 
 pub use sesion::{IdCampamento, IntegranteCampamento, VistaCampamento};
-pub use sesion::{AccionPreparacion, MomentoPreparacion, VistaParteGlobo, VistaPreparacion};
+pub use sesion::{
+    AccionPreparacion, MomentoPreparacion, PiezaVista, VistaParteGlobo, VistaPreparacion,
+};
 
 pub use desert_tiger_core::{HermanoDerivado, Progenitores, UbicacionActor};
 pub use fichas::{VinculoFicha, VistaUbicacionActor};

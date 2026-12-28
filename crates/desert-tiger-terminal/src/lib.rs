@@ -17,6 +17,7 @@ mod graficos;
 mod interfaz;
 mod musica_campamento;
 mod planificacion_rutas;
+mod preparacion;
 mod recursos;
 mod trafico_decorativo;
 mod trazado;
@@ -82,6 +83,9 @@ where
     let catalogo = desert_tiger_app::CatalogoAdornos::cargar(&opciones.contenido)
         .map_err(|error| ErrorTerminal(format!("adornos: {error}")))?;
     let _ = encuentro::CATALOGO.set(catalogo);
+    let equipo = desert_tiger_app::CatalogoEquipo::cargar(&opciones.contenido)
+        .map_err(|error| ErrorTerminal(format!("equipo: {error}")))?;
+    let _ = preparacion::CATALOGO_EQUIPO.set(equipo);
     let retratos = graficos::cargar_retratos(raiz_visual, opciones.graficos, &contenido)
         .map_err(|error| ErrorTerminal(format!("retratos alternativos: {error}")))?;
     let configuracion = ConfiguracionPartida { semilla: None };

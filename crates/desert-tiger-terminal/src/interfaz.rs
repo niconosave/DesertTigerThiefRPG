@@ -64,6 +64,9 @@ pub(crate) struct Interfaz {
     mostrar_detalle: bool,
     pagina: usize,
     area_dialogo: Cell<Rect>,
+    /// El montaje de la viñeta: (id, paso) que se muestra y el paso del
+    /// reloj en que empezó, para sacar las piezas de la mesa de a una.
+    inicio_montaje: Cell<Option<(u64, u64, usize)>>,
     foco_evento: usize,
     pagina_antes_detalle: usize,
     reloj: RelojVisual,
@@ -137,6 +140,7 @@ impl Interfaz {
             mostrar_detalle: false,
             pagina: 0,
             area_dialogo: Cell::new(Rect::new(0, 0, 40, 8)),
+            inicio_montaje: Cell::new(None),
             foco_evento: 0,
             pagina_antes_detalle: 0,
             reloj: RelojVisual::default(),
@@ -1119,6 +1123,17 @@ impl Interfaz {
     }
 
     fn manejar_modo_semantico(&mut self, tecla: KeyCode) {
+        // En la viñeta antes del combate, las flechas mueven el globo.
+        if let VistaSesion::Preparacion(p) = &self.vista {
+            if let Some(accion) = accion_preparacion(&p.momento, tecla) {
+                self.enviar(IntencionFrontend::Preparar {
+                    id: p.id,
+                    paso: p.paso,
+                    accion,
+                });
+            }
+            return;
+        }
         if matches!(tecla, KeyCode::Left | KeyCode::PageUp) {
             self.pagina = self.pagina.saturating_sub(1);
             return;
@@ -1137,15 +1152,7 @@ impl Interfaz {
         }
         match &self.vista {
             VistaSesion::Encuentro(_) => {}
-            VistaSesion::Preparacion(p) => {
-                if let Some(accion) = accion_preparacion(&p.momento, tecla) {
-                    self.enviar(IntencionFrontend::Preparar {
-                        id: p.id,
-                        paso: p.paso,
-                        accion,
-                    });
-                }
-            }
+            VistaSesion::Preparacion(_) => {}
             VistaSesion::Disponible(mundo)
                 if normalizar_letra(tecla) == Some('a')
                     && mundo
@@ -1493,21 +1500,12 @@ impl Interfaz {
         );
         match &self.vista {
             VistaSesion::Encuentro(_) => {}
-            VistaSesion::Preparacion(p) => self.dibujar_ventana(
-                frame,
-                region_mundo,
-                "Antes del combate",
-                &texto_preparacion(p, &self.partida),
-                None,
-                recursos,
-            ),
+            VistaSesion::Preparacion(p) => self.dibujar_preparacion(frame, region_mundo, p),
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
                 let paginas = self.paginas_evento(v);
                 let pagina = self.pagina.min(paginas.len().saturating_sub(1));
                 if let Some(id) = v.hablante.filter(|_| !self.mostrar_detalle) {
                     let area = self.area_dialogo.get();
-                    frame.render_widget(ratatui::widgets::Clear, area);
-                    frame.render_widget(Paragraph::new("").style(recursos.ui.pantalla), area);
                     let nombre = self
                         .ultima_vista_mundo
                         .companeros
@@ -1517,19 +1515,12 @@ impl Interfaz {
                         .map(|a| a.nombre.clone())
                         .or_else(|| self.partida.presentacion_actor(id).ok().map(|a| a.nombre))
                         .unwrap_or_else(|| self.partida.nombre_actor_dialogo(id));
-                    frame.render_widget(
-                        Paragraph::new(titulo_paginado(&nombre, pagina, paginas.len()))
-                            .style(recursos.ui.texto_normal.fg(Color::Cyan)),
-                        Rect::new(area.x, area.y, area.width, area.height.min(1)),
-                    );
-                    frame.render_widget(
-                        Paragraph::new(paginas[pagina].as_str()).style(recursos.ui.texto_normal),
-                        Rect::new(
-                            area.x,
-                            area.y.saturating_add(u16::from(area.height > 1)),
-                            area.width,
-                            area.height.saturating_sub(u16::from(area.height > 1)),
-                        ),
+                    let lineas: Vec<String> = paginas[pagina].lines().map(str::to_owned).collect();
+                    crate::preparacion::dibujar_subtitulo(
+                        frame,
+                        area,
+                        Some(&titulo_paginado(&nombre, pagina, paginas.len())),
+                        &lineas,
                     );
                 } else {
                     self.dibujar_ventana(
@@ -1689,19 +1680,25 @@ impl Interfaz {
         mundo: &VistaMundo,
         recursos: &RecursosVisuales,
     ) {
-        let exterior =
-            if self.evento().is_some_and(|v| v.hablante.is_some()) && !self.mostrar_detalle {
-                let alto = 8.min((area.height / 3).max(1));
-                self.area_dialogo.set(Rect::new(
-                    area.x,
-                    area.bottom().saturating_sub(alto),
-                    area.width,
-                    alto,
-                ));
-                Rect::new(area.x, area.y, area.width, area.height.saturating_sub(alto))
-            } else {
-                area
-            };
+        // Los diálogos van como subtítulos (contrato 21, §10.1): flotan sobre
+        // la imagen, justo arriba de los retratos, sin achicar el mapa.
+        let exterior = area;
+        if self.hablante_actual().is_some() && !self.mostrar_detalle {
+            let arriba_retratos = disposicion_retratos(mundo, exterior)
+                .map(|(_, _, y)| y)
+                .min()
+                .unwrap_or(i64::from(area.bottom()))
+                .clamp(i64::from(area.y), i64::from(area.bottom()))
+                as u16;
+            let alto = 6.min((area.height / 3).max(1));
+            let ancho = (area.width * 4 / 5).max(20).min(area.width);
+            self.area_dialogo.set(Rect::new(
+                area.x + (area.width - ancho) / 2,
+                arriba_retratos.saturating_sub(alto).max(area.y),
+                ancho,
+                alto,
+            ));
+        }
         self.area_retratos_mapa.set(Some(exterior));
         let area = if let Some(colectivo) = &mundo.colectivo {
             let grosor = 3
@@ -1906,7 +1903,7 @@ impl Interfaz {
         {
             celda.set_style(Style::default().add_modifier(Modifier::REVERSED));
         }
-        let hablante = self.evento().and_then(|v| v.hablante);
+        let hablante = self.hablante_actual();
         dibujar_retratos_dialogo(
             frame,
             exterior,
@@ -2271,6 +2268,153 @@ impl Interfaz {
         }
     }
 
+    /// Quién habla: en un evento o en la viñeta antes del combate.
+    fn hablante_actual(&self) -> Option<IdActor> {
+        match &self.vista {
+            VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
+                v.hablante
+            }
+            VistaSesion::Preparacion(p) => match &p.momento {
+                desert_tiger_app::MomentoPreparacion::Dice { actor, .. } => Some(*actor),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// La viñeta antes del combate (contrato 21, §10), sobre el mapa con
+    /// los retratos.
+    fn dibujar_preparacion(
+        &self,
+        frame: &mut Frame<'_>,
+        region: Rect,
+        p: &desert_tiger_app::VistaPreparacion,
+    ) {
+        use crate::preparacion::{LineaGlobo, dibujar_globo, dibujar_mesa, dibujar_subtitulo};
+        use desert_tiger_app::MomentoPreparacion as M;
+        let exterior = self.area_retratos_mapa.get().unwrap_or(region);
+        let mundo = &self.ultima_vista_mundo;
+        let retratos: Vec<(IdActor, i64, i64, i64)> = disposicion_retratos(mundo, exterior)
+            .map(|(a, x, y)| (a.id, x, a.retrato.base().ancho() as i64, y))
+            .collect();
+        let arriba_retratos = retratos
+            .iter()
+            .map(|r| r.3)
+            .min()
+            .unwrap_or(i64::from(region.bottom()));
+        let escena = Rect::new(
+            region.x,
+            region.y,
+            region.width,
+            (arriba_retratos - i64::from(region.y)).clamp(0, i64::from(region.height)) as u16,
+        );
+        // El montaje: las piezas dejan la mesa de a una, cada medio segundo.
+        let mut mesa = p.mesa.clone();
+        if let M::Montaje { piezas } = &p.momento {
+            let ahora = self.reloj.paso_250_ms();
+            let inicio = match self.inicio_montaje.get() {
+                Some((id, paso, inicio)) if id == p.id && paso == p.paso => inicio,
+                _ => {
+                    self.inicio_montaje.set(Some((p.id, p.paso, ahora)));
+                    ahora
+                }
+            };
+            let movidas = (ahora.saturating_sub(inicio) / 2).min(piezas.len());
+            for (_, pieza) in &piezas[..movidas] {
+                if let Some(i) = mesa.iter().position(|m| m.nombre == pieza.nombre) {
+                    mesa.remove(i);
+                }
+            }
+            crate::preparacion::dibujar_montaje(frame, region, &piezas[..movidas], &retratos);
+        }
+        // Mientras alguien habla, abajo queda lugar para el subtítulo.
+        let reserva = if matches!(p.momento, M::Dice { .. }) {
+            region
+                .bottom()
+                .saturating_sub(self.area_dialogo.get().y)
+                .saturating_sub(region.bottom().saturating_sub(escena.bottom()))
+        } else {
+            0
+        };
+        dibujar_mesa(frame, escena, &mesa, reserva);
+        let jugador = mundo.jugador.id;
+        let cabeza = retratos
+            .iter()
+            .find(|r| r.0 == jugador)
+            .map(|&(_, x, ancho, y)| (x + ancho / 2, y))
+            .unwrap_or((i64::from(region.x) + 4, i64::from(region.bottom())));
+        let envolver = |t: &str| -> Vec<LineaGlobo> {
+            paginar_con_medidas(t, 50, 100)
+                .into_iter()
+                .flat_map(|pag| pag.lines().map(str::to_owned).collect::<Vec<_>>())
+                .map(|texto| LineaGlobo {
+                    texto,
+                    negrita: false,
+                })
+                .collect()
+        };
+        match &p.momento {
+            M::Dice { nombre, texto, .. } => {
+                let area = self.area_dialogo.get();
+                let lineas: Vec<String> = paginar_con_medidas(
+                    texto,
+                    usize::from(area.width.saturating_sub(4)).max(1),
+                    100,
+                )
+                .into_iter()
+                .flat_map(|pag| pag.lines().map(str::to_owned).collect::<Vec<_>>())
+                .collect();
+                dibujar_subtitulo(frame, area, Some(nombre), &lineas);
+            }
+            M::Pista { texto } => dibujar_globo(frame, region, cabeza, &envolver(texto)),
+            M::Pregunta { texto } => {
+                let mut l = envolver(texto);
+                l.push(LineaGlobo {
+                    texto: String::new(),
+                    negrita: false,
+                });
+                l.push(LineaGlobo {
+                    texto: "[S] Sí    [N] No".into(),
+                    negrita: true,
+                });
+                dibujar_globo(frame, region, cabeza, &l);
+            }
+            M::Globo {
+                partes,
+                actual,
+                texto,
+            } => {
+                let mut l: Vec<LineaGlobo> = partes
+                    .iter()
+                    .enumerate()
+                    .map(|(i, parte)| {
+                        let opcion = parte
+                            .opciones
+                            .get(parte.elegida)
+                            .cloned()
+                            .unwrap_or_default();
+                        let flechas = parte.opciones.len() > 1 && i == *actual;
+                        LineaGlobo {
+                            texto: if flechas {
+                                format!("{}: ‹ {opcion} ›", parte.nombre)
+                            } else {
+                                format!("{}: {opcion}", parte.nombre)
+                            },
+                            negrita: i == *actual,
+                        }
+                    })
+                    .collect();
+                l.push(LineaGlobo {
+                    texto: String::new(),
+                    negrita: false,
+                });
+                l.extend(envolver(texto));
+                dibujar_globo(frame, region, cabeza, &l);
+            }
+            M::Montaje { .. } => {}
+        }
+    }
+
     fn evento(&self) -> Option<&desert_tiger_app::VistaEvento> {
         match &self.vista {
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => Some(v),
@@ -2557,7 +2701,7 @@ fn paginar_texto(texto: &str) -> Vec<String> {
     paginar_con_medidas(texto, ANCHO_TEXTO_VINETA, LINEAS_POR_PAGINA)
 }
 
-fn paginar_con_medidas(texto: &str, ancho: usize, alto: usize) -> Vec<String> {
+pub(crate) fn paginar_con_medidas(texto: &str, ancho: usize, alto: usize) -> Vec<String> {
     let mut lineas = Vec::new();
     for parrafo in texto.split('\n') {
         if parrafo.is_empty() {
@@ -3893,8 +4037,11 @@ mod pruebas {
         let antes = i.partida.fecha_actual();
         terminal.draw(|f| i.dibujar(f, &r)).unwrap();
         let area = i.area_dialogo.get();
-        let fila = (0..80)
-            .map(|x| terminal.backend().buffer()[(x, area.y)].symbol())
+        // Los diálogos van como subtítulos (contrato 21, §10.1): el nombre,
+        // en alguna fila del área.
+        let fila = (area.y..area.bottom())
+            .flat_map(|y| (0..80).map(move |x| (x, y)))
+            .map(|p| terminal.backend().buffer()[p].symbol())
             .collect::<String>();
         assert!(
             fila.contains("Nadin"),
@@ -3914,8 +4061,11 @@ mod pruebas {
         }
         i.manejar_tecla(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         terminal.draw(|f| i.dibujar(f, &r)).unwrap();
-        let fila = (0..80)
-            .map(|x| terminal.backend().buffer()[(x, area.y)].symbol())
+        // Los diálogos van como subtítulos (contrato 21, §10.1): el nombre,
+        // en alguna fila del área.
+        let fila = (area.y..area.bottom())
+            .flat_map(|y| (0..80).map(move |x| (x, y)))
+            .map(|p| terminal.backend().buffer()[p].symbol())
             .collect::<String>();
         assert!(fila.contains("Zahrim"));
         assert_eq!(i.partida.fecha_actual(), antes);
@@ -6632,8 +6782,7 @@ fn tabla_combates(filas: &[desert_tiger_app::FilaCombatePrueba]) -> String {
     texto
 }
 
-/// La tecla, en la viñeta antes del combate (contrato 21, §2). La pantalla
-/// definitiva es la de la etapa 5; esta es provisoria.
+/// La tecla, en la viñeta antes del combate (contrato 21, §2).
 fn accion_preparacion(
     momento: &desert_tiger_app::MomentoPreparacion,
     tecla: KeyCode,
@@ -6667,53 +6816,4 @@ fn accion_preparacion(
         },
         _ => (tecla == KeyCode::Enter).then_some(A::Avanzar),
     }
-}
-
-/// El texto provisorio de la viñeta.
-fn texto_preparacion(p: &desert_tiger_app::VistaPreparacion, partida: &Partida) -> String {
-    use desert_tiger_app::MomentoPreparacion as M;
-    let mut s = match &p.momento {
-        M::Dice { nombre, texto, .. } => format!("{nombre}: «{texto}»"),
-        M::Pista { texto } => format!("({texto})"),
-        M::Pregunta { texto } => format!("({texto})\n\n[S] Sí   [N] No"),
-        M::Globo {
-            partes,
-            actual,
-            texto,
-        } => {
-            let mut s = String::new();
-            for (i, parte) in partes.iter().enumerate() {
-                let marca = if i == *actual { "›" } else { " " };
-                let opciones: Vec<String> = parte
-                    .opciones
-                    .iter()
-                    .enumerate()
-                    .map(|(k, o)| {
-                        if k == parte.elegida {
-                            format!("[{o}]")
-                        } else {
-                            o.clone()
-                        }
-                    })
-                    .collect();
-                s.push_str(&format!(
-                    "{marca} {}: {}\n",
-                    parte.nombre,
-                    opciones.join("  ")
-                ));
-            }
-            s.push_str(&format!("\n({texto})"));
-            s
-        }
-        M::Montaje { piezas } if piezas.is_empty() => "Cada uno va como siempre.".to_owned(),
-        M::Montaje { piezas } => piezas
-            .iter()
-            .map(|(actor, pieza)| format!("{}: {pieza}", partida.nombre_actor_dialogo(*actor)))
-            .collect::<Vec<_>>()
-            .join("\n"),
-    };
-    if !p.mesa.is_empty() {
-        s.push_str(&format!("\n\nEn la mesa: {}.", p.mesa.join(", ")));
-    }
-    s
 }

@@ -12,7 +12,7 @@ mod preparacion;
 mod registro_combate;
 mod serie_prueba;
 pub use preparacion::{
-    AccionPreparacion, MomentoPreparacion, VistaParteGlobo, VistaPreparacion,
+    AccionPreparacion, MomentoPreparacion, PiezaVista, VistaParteGlobo, VistaPreparacion,
 };
 pub use serie_prueba::FilaCombatePrueba;
 use crate::contenido::{

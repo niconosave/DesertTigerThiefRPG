@@ -194,16 +194,16 @@ se tocan a mano, sin formatear.
 
 **Etapa 5. La pantalla** (§10)
 
-19. [ ] **Los dibujos del equipo** en `content/base/equipo/*.ascii.ron`, con los
+19. [x] **Los dibujos del equipo** en `content/base/equipo/*.ascii.ron`, con los
     cascos de tigre y de hombre, y su lector, como el de los adornos.
-20. [ ] **`desert-tiger-terminal/src/preparacion.rs`**:
+20. [x] **`desert-tiger-terminal/src/preparacion.rs`**:
     - la mesa con la pila;
     - el globo de pensamiento sobre el retrato del jugador, para las pistas,
       los sí o no y el plan, con la negrita y las flechas;
     - los parlamentos como subtítulos (contrato 21, §10.1), también en los
       eventos, con el foco en quien habla;
     - el montaje.
-21. [ ] **Compilar y mirar la viñeta** en una terminal de tamaño normal y en una
+21. [x] **Compilar y mirar la viñeta** en una terminal de tamaño normal y en una
     chica. Commit de la etapa.
 
 **Etapa 6. Cierre**
