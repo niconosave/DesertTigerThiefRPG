@@ -162,8 +162,7 @@ impl Vigia {
     pub fn distraido(&self) -> bool {
         self.distraccion.is_some()
     }
-    #[cfg(test)]
-    pub(super) fn rutina(&self) -> &[PasoVigia] {
+    pub(in crate::encuentros) fn rutina(&self) -> &[PasoVigia] {
         &self.rutina
     }
     pub fn de_ronda(&self) -> bool {
@@ -873,7 +872,7 @@ impl Encuentro {
     }
 
     /// Casillas que ve quien está en `desde` mirando hacia `mirada`.
-    fn cono(&self, desde: Posicion, mirada: (i8, i8)) -> Vec<Posicion> {
+    pub(in crate::encuentros) fn cono(&self, desde: Posicion, mirada: (i8, i8)) -> Vec<Posicion> {
         let mut v = vec![];
         let (x0, y0) = (
             desde.x.saturating_sub(ALCANCE_VISTA),

@@ -123,19 +123,19 @@ se tocan a mano, sin formatear.
 
 **Etapa 1. El espía** (§3 y §4)
 
-4. [ ] **`encuentros/preparacion/reconocimiento.rs`**:
+4. [x] **`encuentros/preparacion/reconocimiento.rs`**:
    - elegir al espía;
    - los chequeos de las dos tablas, en orden, con un azar propio;
    - el dado guardado y el requisito.
    - Devuelve lo averiguado, para el relato, y lo anota en el encuentro.
-5. [ ] **Lo que sabe el grupo**:
+5. [x] **Lo que sabe el grupo**:
    - los espacios de oídas;
    - las entradas especiales adelantadas;
    - `asomarse` saca de oídas lo que el grupo ve;
    - `caminos_conocidos` con la regla de §4;
    - los guardias y las rondas en la memoria de la vigilancia;
    - las puertas con llave en la memoria de los elementos.
-6. [ ] **Pruebas 1, 2 y 3** de §13. Commit de la etapa.
+6. [x] **Pruebas 1, 2 y 3** de §13. Commit de la etapa.
 
 **Etapa 2. Las opciones y aplicar lo elegido** (§5 y §6)
 

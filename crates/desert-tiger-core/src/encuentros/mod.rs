@@ -20,6 +20,7 @@ mod error;
 mod espacio;
 pub use error::ErrorEncuentro;
 mod generacion;
+pub mod preparacion;
 mod pulso;
 pub(crate) mod reglas;
 use pulso::ResultadoGolpes;
@@ -1125,6 +1126,11 @@ pub struct Encuentro {
     pub pulso: u64,
     pub descubierta: bool,
     espacios_descubiertos: BTreeSet<IdEspacio>,
+    /// Los descubiertos que solo contó el espía: el grupo todavía no los vio
+    /// (contrato 21, §4).
+    espacios_de_oidas: BTreeSet<IdEspacio>,
+    /// Las entradas especiales que el espía adelantó con su chequeo.
+    caminos_adelantados: BTreeSet<IdCamino>,
     /// Terreno que recuerda el grupo, por casilla (orden de `celdas`);
     /// `None` = nunca visto. Vacío hasta el primer recuerdo.
     memoria_terreno: Vec<Option<Celda>>,

@@ -2838,3 +2838,94 @@ fn la_puerta_que_resiste_se_le_pregunta_al_jugador_si_hay_otro_camino() {
     }
     assert!(preguntas > 0, "alguna vez se pregunta");
 }
+
+/// Clases de prueba para el espía: una persona, un ladrón (conoce las
+/// entradas de la ciudad) y un hostigador (las del campo).
+fn clases_del_espia() -> std::sync::Arc<ClasesPersonaje> {
+    let clase = |clave: &str| ClasePersonaje {
+        clave: Caracteristica::nueva(clave.into()).unwrap(),
+        equipo: Equipo::default(),
+        opcional: vec![],
+    };
+    let id = IdClasePersonaje(0);
+    std::sync::Arc::new(
+        ClasesPersonaje::nuevas(
+            vec![clase("persona"), clase("ladron"), clase("hostigador")],
+            ClasesDeParticipantes {
+                sin_clase: id,
+                guardia: id,
+                guardia_ciudad: id,
+                soldado: id,
+            },
+            EntradasEspeciales {
+                civilizados: vec![IdClasePersonaje(1)],
+                campo: vec![IdClasePersonaje(2)],
+            },
+        )
+        .unwrap(),
+    )
+}
+
+/// El espía es quien conoce el lugar; con la misma semilla averigua lo mismo;
+/// el ladrón conoce la alcantarilla del palacio y el hostigador no, y lo que
+/// cuenta queda de oídas hasta que el grupo lo ve (contrato 21, §13, 1 y 3).
+#[test]
+fn el_espia_conoce_el_lugar_y_cuenta_de_oidas() {
+    use crate::encuentros::preparacion::{NivelArmadura, alcanza};
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    let base = Encuentro::generar(
+        &m,
+        &clases_del_espia(),
+        &situacion(Mision::Robar(objeto())),
+        1,
+        &mut Lcg(1),
+    )
+    .unwrap();
+    let con = |clase: u8| {
+        let mut e = base.clone();
+        e.civilizado = true;
+        let ultimo = e.fichas.iter().rposition(|f| f.aliado).unwrap();
+        e.fichas[ultimo].clase_personaje = Some(IdClasePersonaje(clase));
+        e.conoce_especiales = e.calcular_conoce_especiales();
+        (e.fichas[ultimo].id, e)
+    };
+    let (ladron, mut e) = con(1);
+    assert_eq!(e.elegir_espia(), Some(ladron));
+    assert!(e.conoce_especiales());
+    let r = e.reconocer(&mut Lcg(7)).unwrap().unwrap();
+    let (_, mut otra) = con(1);
+    assert_eq!(otra.reconocer(&mut Lcg(7)).unwrap(), Some(r.clone()));
+    assert_eq!(
+        r.sin_alarma,
+        Some(NivelArmadura::Pesada),
+        "en la ciudad no hay alarma"
+    );
+    let cloaca = e
+        .contexto
+        .caminos
+        .iter()
+        .find(|c| c.nombre == "alcantarilla")
+        .unwrap()
+        .clone();
+    if e.caminos_adelantados.contains(&cloaca.id) {
+        assert!(e.caminos_conocidos().any(|c| c.id == cloaca.id));
+    } else if e.espacios_de_oidas.contains(&cloaca.desde) {
+        assert!(
+            e.caminos_conocidos().all(|c| c.id != cloaca.id),
+            "de oídas no alcanza"
+        );
+    }
+    // El hostigador no conoce las entradas de la ciudad: no las tira.
+    let (_, mut h) = con(2);
+    assert!(!h.conoce_especiales());
+    let r = h.reconocer(&mut Lcg(7)).unwrap().unwrap();
+    assert!(!r.tiradas.iter().any(|t| matches!(
+        t.dato,
+        crate::encuentros::preparacion::Dato::EntradaEspecial(_)
+    )));
+    // El requisito (§3.5): con el mismo dado, alcanza o no según la armadura.
+    assert!(alcanza(15, 7, 4, NivelArmadura::Ninguna));
+    assert!(alcanza(15, 7, 4, NivelArmadura::Ligera));
+    assert!(!alcanza(15, 7, 4, NivelArmadura::Pesada));
+    assert!(!alcanza(5, 7, 4, NivelArmadura::Ninguna));
+}

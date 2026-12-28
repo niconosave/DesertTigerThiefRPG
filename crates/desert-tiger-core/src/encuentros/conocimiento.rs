@@ -29,7 +29,16 @@ impl Encuentro {
         self.contexto.caminos.iter().filter(|c| {
             c.para == ParaQue::Entrar
                 && self.espacios_descubiertos.contains(&c.desde)
-                && (c.ojos == Ojos::Aventurero || self.conoce_especiales)
+                && match c.ojos {
+                    Ojos::Aventurero => true,
+                    // Lo de oídas no muestra sus entradas especiales, salvo
+                    // las que adelantó el espía (contrato 21, §4).
+                    Ojos::Especial => {
+                        self.conoce_especiales
+                            && (!self.espacios_de_oidas.contains(&c.desde)
+                                || self.caminos_adelantados.contains(&c.id))
+                    }
+                }
         })
     }
     /// La puerta del camino que el grupo recuerda con la llave echada, si
@@ -95,7 +104,8 @@ impl Encuentro {
                     let Some(espacio) = self.espacio_en(q) else {
                         continue;
                     };
-                    if !self.espacios_descubiertos.contains(&espacio)
+                    if (!self.espacios_descubiertos.contains(&espacio)
+                        || self.espacios_de_oidas.contains(&espacio))
                         && !nuevos.contains(&espacio)
                         && self.suelo(q)
                         && self.a_la_vista(p, q)
@@ -109,9 +119,13 @@ impl Encuentro {
         // como está ahora, aunque no se lo siga observando.
         self.recordar_espacios(&nuevos);
         for e in nuevos {
+            // Lo que el espía contó de lejos, ahora el grupo lo ve.
+            let de_oidas = self.espacios_de_oidas.remove(&e);
             if self.espacios_descubiertos.insert(e) {
                 self.contexto.revision_conocimiento += 1;
                 self.descubierta = true;
+            } else if de_oidas {
+                self.contexto.revision_conocimiento += 1;
             }
         }
     }

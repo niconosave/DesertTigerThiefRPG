@@ -669,6 +669,8 @@ impl Encuentro {
             // Al llegar, el grupo conoce solo donde entra; lo demás lo ve
             // al asomarse.
             espacios_descubiertos: BTreeSet::from([plano.espacio_entrada]),
+            espacios_de_oidas: BTreeSet::new(),
+            caminos_adelantados: BTreeSet::new(),
             memoria_terreno: Vec::new(),
             version_memoria: 0,
             memoria_elementos: BTreeMap::new(),
