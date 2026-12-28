@@ -1430,14 +1430,14 @@ En el código hoy **no hay chequeo**: con un ladrón en el grupo, el grupo conoc
 todas las entradas de ladrón de los lugares que conoce. Para la regla del
 usuario, el grupo tiene que recordar cuáles encontró.
 
-Dos cosas para definir *(agregado mío)*:
+~~Dos cosas para definir *(agregado mío)*:~~ Respondidas en §22.1.
 
-1. **Si el espía no es el ladrón** (en el campo espía el bandido o el
+1. ~~**Si el espía no es el ladrón** (en el campo espía el bandido o el
    hostigador): el ladrón del grupo tira igual por las entradas de ladrón de
-   los lugares que descubrió el espía. Así leí «solo por tener un ladrón».
-2. **Durante el combate**: cuando el grupo descubre un lugar nuevo
+   los lugares que descubrió el espía. Así leí «solo por tener un ladrón».~~
+2. ~~**Durante el combate**: cuando el grupo descubre un lugar nuevo
    caminando, el ladrón tira en ese momento por sus entradas. Propuesta: sí,
-   la misma regla, para que la viñeta y el combate anden igual.
+   la misma regla, para que la viñeta y el combate anden igual.~~
 
 ### 21.6. La hora la propone el espía
 
@@ -1458,7 +1458,7 @@ Cada tipo de equipo sigue su propia lógica, así que va en categorías:
 El usuario define el equipo opcional de cada clase en el próximo mensaje.
 *(Agregado mío: también hace falta decir cuáles de las cuatro armaduras son
 pesadas y cuáles ligeras: coraza, malla, gambesón y malla, gambesón y
-escamas.)*
+escamas.)* Respondido en §22.3.
 
 Las partes del globo que cambian (§18.3) *(agregado mío; las opciones exactas
 se ajustan cuando esté el equipo opcional)*:
@@ -1487,3 +1487,111 @@ falta ahora.** La viñeta funciona sin ellas, y lo que se elige ya tiene efecto:
 Lo que no va a tener efecto hasta que estén las reglas: **las armas livianas**
 y la armadura para **nadar o trepar**. Hasta entonces, ir con armas livianas
 solo cuesta (menos defensa) y no da nada. Para probar la viñeta alcanza.
+
+## 22. Respuestas (2026-12-28)
+
+### 22.1. Las entradas de ladrón: el espía y el combate
+
+- **Los chequeos son de la acción de espiar.** En el combate, cuando el grupo
+  descubre un lugar caminando, no se tira nada.
+- Una precisión sobre el código de hoy: el grupo **no** empieza conociendo todas
+  las entradas de ladrón. Con un ladrón en el grupo, conoce las que empiezan en
+  los lugares que ve desde donde arranca, y las demás las va viendo al caminar.
+
+Cómo encaja *(agregado mío, para confirmar)*: las entradas de ladrón se conocen
+de dos maneras:
+
+1. **Con los ojos del ladrón del grupo**, sin tirar: las que empiezan en un
+   lugar que el grupo vio por sí mismo, al empezar o caminando. Es lo de hoy.
+2. **Por el espía, si es ladrón**, con su chequeo: las de los lugares que el
+   espía vio de lejos.
+
+Si el espía no es ladrón, el grupo sabe dónde quedan los lugares que vio el
+espía, pero sus entradas de ladrón no: las ve el ladrón del grupo cuando llega.
+Así el cambio **no le saca nada al combate de hoy**: el espía solo suma.
+
+### 22.2. Las armas grandes
+
+Las armas pesadas son **la lanza y los escudos mediano y grande**. La razón es
+**el tamaño, no el peso**: hay que llevarlos en la mano todo el tiempo, no se
+cuelgan del cinturón. La maza y el hacha pesan, pero no son grandes: van en la
+otra categoría (§21.7).
+
+### 22.3. Las armaduras
+
+Para nadar, trepar y el ruido, **la única armadura ligera es la coraza**. La
+malla, el gambesón y malla, y el gambesón y escamas son pesadas. Los cascos no
+cuentan.
+
+### 22.4. Los dos asaltos
+
+Confirmado: asaltar con la alarma dada es la carga. Al jugador se le presentan
+dos:
+
+- **Asaltar sin alarma al principio**: depende del espía.
+- **Asaltar con la alarma al principio** (la carga): **siempre está**.
+
+Como la carga siempre está, no pasa por el filtro de personalidad de §19. El
+filtro queda para las otras opciones.
+
+### 22.5. El espía
+
+- **Cualquiera puede ser el espía.** La clase da bono: el ladrón, más en la
+  ciudad; el hostigador y el bandido, más en el campo.
+- **Algunas cosas solo las puede chequear un ladrón** (la tabla de §11.6). Si el
+  espía no es ladrón, ni siquiera tira por ellas. El ladrón del grupo que no
+  espió tampoco tira.
+
+Falta definir *(agregado mío)*: el campamento y el fuerte, que están en el
+campo, también tienen entradas de ladrón («por detrás del corral», «la
+poterna»). La tabla del ladrón es la de la ciudad. ¿Si el espía es un ladrón en
+el campo, tira también por las entradas de ladrón? Propuesta: sí, la fila de
+las entradas de ladrón vale en cualquier lugar.
+
+### 22.6. Las personalidades de las discusiones (propuesta)
+
+Regla del usuario: **pocas, y que no se pisen** (no «audaz» y «agresivo» a la
+vez), para que no se vuelvan llaves.
+
+Lo que hay hoy en el contenido:
+
+| Personalidad | Qué dice | Qué hace hoy | Quién la tiene |
+|---|---|---|---|
+| Orgulloso | Da importancia a su posición y al reconocimiento | En el combate aguanta un poco más el miedo | Zahrim, Miraz, Darun |
+| Calculador | Sopesa las ventajas y los riesgos | Nada | Zahrim, Miraz, Neshra |
+| Astuto | Busca oportunidades y sabe ocultar sus intenciones | Nada | Sahmun, Kazir |
+| Severo | Exige disciplina y juzga con dureza las faltas | Nada | Dahran |
+| Riguroso | Da importancia a cumplir los acuerdos | Nada | Zulema |
+
+(«Disciplinado» y «guerrero» no son personalidades: una es de los guardias que
+no se distraen, la otra dice que sabe pelear.)
+
+**Propuesta** *(agregado mío)*: **tres, una por cada lado de la discusión**, todas
+de las que ya existen:
+
+| Personalidad | Para qué lado tira | Ejemplo |
+|---|---|---|
+| **Orgulloso** | De frente: la carga o asaltar | «No vamos a entrar escondidos como ladrones.» |
+| **Astuto** | Escondido: como ladrón o como asesino | «Si entramos por la poterna, ni se enteran.» |
+| **Calculador** | Lo que menos arriesga: ir como pide el espía, o retirarse | «Son demasiados. Mejor volvemos otro día.» |
+
+- **Severo y riguroso** quedan afuera de la viñeta: no tiran para ningún lado
+  del plan.
+- **El que se tira al peligro** (§19) no tiene personalidad hoy. Propuesta: no
+  sumarla; para el lado de frente alcanza con orgulloso.
+
+### 22.7. Lo que falta del usuario: el equipo opcional
+
+Es lo que el usuario dijo que iba a definir. El equipo por defecto de cada
+clase, con las categorías de §21.7 y §22.2–22.3:
+
+| Clase | Armas | Escudo | Casco | Armadura |
+|---|---|---|---|---|
+| Caballero | lanza (grande) y espada | mediano (grande) | abierto | gambesón y malla (pesada) |
+| Guerrero ligero | lanza (grande) y espada | mediano (grande) | abierto | coraza (ligera) |
+| Guerrero pesado | lanza (grande) y maza | grande (grande) | abierto | coraza (ligera) |
+| Guardia de ciudad | espada | chico | abierto | coraza (ligera) |
+| Ladrón | espada | chico | — | — |
+| Persona | espada | — | — | — |
+| Hostigador (nueva) | espada | chico | — | coraza (ligera) |
+| Bandido (nueva) | espada | chico | ¿? (§12.6) | coraza (ligera) |
