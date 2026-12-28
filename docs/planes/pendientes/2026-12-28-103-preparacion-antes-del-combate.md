@@ -162,11 +162,11 @@ se tocan a mano, sin formatear.
 
 **Etapa 4. La sesión y las frases** (§2 y §9)
 
-13. [ ] **La vista y las intenciones**:
+13. [x] **La vista y las intenciones**:
     - `VistaSesion` suma la vista de la viñeta;
     - `IntencionFrontend` suma avanzar, mover el globo (parte y opción),
       responder sí o no, y confirmar.
-14. [ ] **`sesion/preparacion.rs`**: arma la viñeta como una lista de
+14. [x] **`sesion/preparacion.rs`**: arma la viñeta como una lista de
     momentos:
     - el relato en el orden del diseño;
     - los comentarios;
@@ -176,7 +176,7 @@ se tocan a mano, sin formatear.
     - el globo;
     - la confirmación de retirarse;
     - el montaje.
-15. [ ] **El orden en `crear_ataque_local`**:
+15. [x] **El orden en `crear_ataque_local`**:
     - generar;
     - la viñeta;
     - aplicar lo elegido;
@@ -184,13 +184,13 @@ se tocan a mano, sin formatear.
     - el tablero.
     - Retirarse cierra sin consecuencias y confirma un día. Los combates de
       prueba saltan la viñeta.
-16. [ ] **Las frases**:
+16. [x] **Las frases**:
     - `content/base/preparacion.ron` y su lector;
     - la primera tanda: el relato, los comentarios, las pistas, la hora,
       mandarse sin plan y los pedazos del globo.
-17. [ ] **Los registros**: la cabecera del registro del encuentro suma la
+17. [x] **Los registros**: la cabecera del registro del encuentro suma la
     preparación.
-18. [ ] **Prueba 7.** Commit de la etapa.
+18. [x] **Prueba 7.** Commit de la etapa.
 
 **Etapa 5. La pantalla** (§10)
 

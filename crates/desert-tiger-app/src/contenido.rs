@@ -379,6 +379,7 @@ struct ContenidoValidadoInterno {
     eventos: crate::eventos::contenido::Catalogo,
     gente: crate::gente::CatalogoGente,
     clases: crate::clases::CatalogoClases,
+    frases: crate::frases::CatalogoFrases,
 }
 
 impl ContenidoValidado {
@@ -391,6 +392,10 @@ impl ContenidoValidado {
     }
     pub(crate) fn clases(&self) -> &crate::clases::CatalogoClases {
         &self.interno.clases
+    }
+    /// Las frases de la preparación antes del combate (contrato 21, §9).
+    pub(crate) fn frases(&self) -> &crate::frases::CatalogoFrases {
+        &self.interno.frases
     }
     /// Identifica los Actores por sus claves estables de contenido.
     pub fn claves_actores(&self) -> impl Iterator<Item = (IdActor, &str)> {
@@ -1797,6 +1802,13 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
         }
         Err(_) => crate::clases::CatalogoClases::default(),
     };
+    // Las frases de la preparación (contrato 21, §9); sin el archivo, nadie
+    // dice nada.
+    let frases = match fs::read_to_string(raiz_canonica.join("preparacion.ron")) {
+        Ok(texto) => crate::frases::CatalogoFrases::de_texto(&texto)
+            .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?,
+        Err(_) => crate::frases::CatalogoFrases::default(),
+    };
     // Un solo catálogo de características: las clases se suman, sin repetir
     // claves.
     let mut caracteristicas = cargar_catalogo_caracteristicas(&raiz_canonica)?;
@@ -1826,6 +1838,7 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
         interno: Arc::new(ContenidoValidadoInterno {
             gente,
             clases,
+            frases,
             plantilla_mundo: datos,
             objetos,
             presentacion: CatalogoPresentacion {

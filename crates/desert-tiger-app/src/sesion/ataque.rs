@@ -102,7 +102,7 @@ pub(super) struct AtaqueActivo {
     /// Sangre de los pulsos anteriores al último.
     manchas: Vec<crate::encuentro::ManchaVisible>,
     /// Texto del registro de desarrollo aún no entregado a la interfaz.
-    registro: String,
+    pub(super) registro: String,
 }
 impl AtaqueActivo {
     /// Un ataque que empieza, con la cabecera de su registro.
@@ -934,9 +934,10 @@ impl Partida {
         self.vista = VistaSesion::Encuentro(vista(activo, &self.contenido, &self.mundo));
         Ok(())
     }
-    fn publicar_frontera_encuentro(&mut self) -> Result<bool, String> {
-        // Los combates de prueba no tienen relato.
-        if self.serie.is_some() {
+    pub(super) fn publicar_frontera_encuentro(&mut self) -> Result<bool, String> {
+        // Los combates de prueba no tienen relato; durante la viñeta, la
+        // frontera espera a que termine (contrato 21, §2).
+        if self.serie.is_some() || self.vineta.is_some() {
             return Ok(false);
         }
         let a = self.ataque.as_mut().ok_or("ataque ausente")?;
@@ -1014,7 +1015,13 @@ impl Partida {
             .elegir_indice(NonZeroUsize::new(u32::MAX as usize).unwrap())
             .map_err(|_| ErrorIntencion::FaseIncompatible)? as u64;
         let hora = self.hora_del_ataque();
-        self.armar_ataque_local(objetivo, rescate, seed, hora)
+        self.armar_ataque_local(objetivo, rescate, seed, hora)?;
+        // Los combates de prueba no tienen viñeta.
+        if self.serie.is_none() {
+            self.iniciar_preparacion(objetivo, rescate, seed)
+                .map_err(|_| ErrorIntencion::FaseIncompatible)?;
+        }
+        Ok(())
     }
     /// Arma el ataque con esta semilla y esta hora. Con la misma semilla y
     /// otra hora sale el mismo lugar con la misma gente (contrato 21, §7).
@@ -1483,6 +1490,25 @@ impl Partida {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    /// Empieza un ataque y pasa la viñeta antes del combate con todo como
+    /// siempre: el camino básico (contrato 21, §5.1).
+    fn comenzar(p: &mut Partida, i: IntencionFrontend) -> Result<VistaSesion, ErrorIntencion> {
+        let mut v = p.procesar(i)?;
+        while let VistaSesion::Preparacion(x) = &v {
+            let accion = match x.momento {
+                crate::MomentoPreparacion::Pregunta { .. } => {
+                    crate::AccionPreparacion::Responder(false)
+                }
+                _ => crate::AccionPreparacion::Avanzar,
+            };
+            v = p.procesar(IntencionFrontend::Preparar {
+                id: x.id,
+                paso: x.paso,
+                accion,
+            })?;
+        }
+        Ok(v)
+    }
     use desert_tiger_core::{LoteOperaciones, UbicacionActor};
 
     /// Gente de la calle o guardia de la ciudad (contrato 15, 4.16).
@@ -1726,8 +1752,11 @@ mod pruebas {
             .claves()
             .objeto_por_clave("copa_dos_mareas")
             .unwrap();
-        p.procesar(IntencionFrontend::ComenzarRecuperacion { objetivo: objeto })
-            .unwrap();
+        comenzar(
+            &mut p,
+            IntencionFrontend::ComenzarRecuperacion { objetivo: objeto },
+        )
+        .unwrap();
         assert_eq!(
             p.ataque
                 .as_ref()
@@ -1814,8 +1843,11 @@ mod pruebas {
     fn consecuencias_locales_capturados_separados_y_rescate_no_ficticio() {
         let (mut p, _) = partida();
         let preso = preparar_rescate(&mut p, false);
-        p.procesar(IntencionFrontend::ComenzarRescate { objetivo: preso })
-            .unwrap();
+        comenzar(
+            &mut p,
+            IntencionFrontend::ComenzarRescate { objetivo: preso },
+        )
+        .unwrap();
         let companeros = p.mundo.grupo().integrantes().to_vec();
         {
             let m = &mut p.ataque.as_mut().unwrap().motor;
@@ -1855,8 +1887,11 @@ mod pruebas {
             .claves()
             .objeto_por_clave("copa_dos_mareas")
             .unwrap();
-        p.procesar(IntencionFrontend::ComenzarRecuperacion { objetivo: objeto })
-            .unwrap();
+        comenzar(
+            &mut p,
+            IntencionFrontend::ComenzarRecuperacion { objetivo: objeto },
+        )
+        .unwrap();
         let actor = {
             let m = &mut p.ataque.as_mut().unwrap().motor;
             let lider = p.mundo.actor_jugador();
@@ -1957,8 +1992,11 @@ mod pruebas {
             .objeto_por_clave("copa_dos_mareas")
             .unwrap();
         let antes = p.mundo.grupo().integrantes().to_vec();
-        p.procesar(IntencionFrontend::ComenzarRecuperacion { objetivo: objeto })
-            .unwrap();
+        comenzar(
+            &mut p,
+            IntencionFrontend::ComenzarRecuperacion { objetivo: objeto },
+        )
+        .unwrap();
         assert_eq!(
             p.ataque
                 .as_ref()
@@ -2005,8 +2043,11 @@ mod pruebas {
         assert!(ficha.entradas.iter().any(|e|matches!(e,crate::EntradaFicha::Relacion(r) if r.referencia.elemento==ExtremoRelacion::Objeto(objeto))));
         cierre(&mut p);
         assert!(
-            p.procesar(IntencionFrontend::ComenzarRecuperacion { objetivo: objeto })
-                .is_err()
+            comenzar(
+                &mut p,
+                IntencionFrontend::ComenzarRecuperacion { objetivo: objeto }
+            )
+            .is_err()
         );
         let costa = p.contenido.claves().lugar_por_clave("costa_ambar").unwrap();
         p.mundo
@@ -2031,8 +2072,11 @@ mod pruebas {
             .claves()
             .objeto_por_clave("copa_dos_mareas")
             .unwrap();
-        p.procesar(IntencionFrontend::ComenzarRecuperacion { objetivo: objeto })
-            .unwrap();
+        comenzar(
+            &mut p,
+            IntencionFrontend::ComenzarRecuperacion { objetivo: objeto },
+        )
+        .unwrap();
         assert!(p.ataque.as_ref().unwrap().motor.invulnerables);
         // Quitarla vale también para el encuentro en curso.
         p.alternar_invulnerables();
@@ -2049,8 +2093,11 @@ mod pruebas {
             .objeto_por_clave("copa_dos_mareas")
             .unwrap();
         let ubicacion = p.mundo.destino_ubicacion(ExtremoRelacion::Objeto(objeto));
-        p.procesar(IntencionFrontend::ComenzarRecuperacion { objetivo: objeto })
-            .unwrap();
+        comenzar(
+            &mut p,
+            IntencionFrontend::ComenzarRecuperacion { objetivo: objeto },
+        )
+        .unwrap();
         ordenar_retirada(&mut p);
         for _ in 0..100 {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
@@ -2072,8 +2119,7 @@ mod pruebas {
     fn rescate_sesion_con_guardias_tiene_cierre_valido() {
         let (mut p, _) = partida();
         let objetivo = preparar_rescate(&mut p, false);
-        p.procesar(IntencionFrontend::ComenzarRescate { objetivo })
-            .unwrap();
+        comenzar(&mut p, IntencionFrontend::ComenzarRescate { objetivo }).unwrap();
         // Manda a los guardias su captor, no el cautivo.
         let motor = &p.ataque.as_ref().unwrap().motor;
         let kazir = p
@@ -2109,8 +2155,7 @@ mod pruebas {
                 .any(|o| o.actor == objetivo)
         );
         let antes = p.resto;
-        p.procesar(IntencionFrontend::ComenzarRescate { objetivo })
-            .unwrap();
+        comenzar(&mut p, IntencionFrontend::ComenzarRescate { objetivo }).unwrap();
         assert!(matches!(p.vista(),VistaSesion::Encuentro(v) if v.rescate));
         // Tamin espera al fondo del campamento: aparece como el cautivo a
         // rescatar cuando el grupo lo ve.
@@ -2130,6 +2175,12 @@ mod pruebas {
                     .filter(|e| matches!(e.clase, crate::encuentro::ClaseEfecto::Libera { .. }))
                     .map(|e| e.frase.texto.clone()),
             );
+            // Si el espía no los metió sin ser vistos, la alarma ya sonó y
+            // el plan pregunta (contrato 21, §6).
+            if v.decision.is_some() {
+                elegir(&mut p, None);
+                continue;
+            }
             avanzar(&mut p);
         }
         assert!(visto_cautivo);
@@ -2156,10 +2207,7 @@ mod pruebas {
         assert_eq!(p.resto, antes);
         cierre(&mut p);
         assert_ne!(p.resto, antes);
-        assert!(
-            p.procesar(IntencionFrontend::ComenzarRescate { objetivo })
-                .is_err()
-        );
+        assert!(comenzar(&mut p, IntencionFrontend::ComenzarRescate { objetivo }).is_err());
     }
     #[test]
     fn rescatar_a_rima_la_libera_de_zahrim() {
@@ -2186,8 +2234,11 @@ mod pruebas {
                 .iter()
                 .any(|o| o.actor == rima)
         );
-        p.procesar(IntencionFrontend::ComenzarRescate { objetivo: rima })
-            .unwrap();
+        comenzar(
+            &mut p,
+            IntencionFrontend::ComenzarRescate { objetivo: rima },
+        )
+        .unwrap();
         let motor = &mut p.ataque.as_mut().unwrap().motor;
         for f in &mut motor.fichas {
             if !f.aliado {
@@ -2241,8 +2292,7 @@ mod pruebas {
     fn rescate_sesion_retirada_guarda_cautiverio_y_guarnicion() {
         let (mut p, _) = partida();
         let objetivo = preparar_rescate(&mut p, false);
-        p.procesar(IntencionFrontend::ComenzarRescate { objetivo })
-            .unwrap();
+        comenzar(&mut p, IntencionFrontend::ComenzarRescate { objetivo }).unwrap();
         // Kazir y Nazur siempre; Hazek y Sufan, sirvientes, a veces.
         assert!(
             (2..=4).contains(
@@ -3661,8 +3711,7 @@ mod pruebas {
             .claves()
             .actor_por_clave("jefe_bandido_kazir")
             .unwrap();
-        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: jefe })
-            .unwrap();
+        comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo: jefe }).unwrap();
         p
     }
     #[test]
@@ -3817,8 +3866,7 @@ mod pruebas {
             .claves()
             .actor_por_clave("jefe_bandido_kazir")
             .unwrap();
-        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: jefe })
-            .unwrap();
+        comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo: jefe }).unwrap();
         let mut tipos = vec![];
         let mut con_comportamientos = false;
         let mut situaciones = 0;
@@ -3886,8 +3934,7 @@ mod pruebas {
             .actor_por_clave("jefe_bandido_kazir")
             .unwrap();
         let preso = p.contenido.claves().actor_por_clave("tamin").unwrap();
-        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: jefe })
-            .unwrap();
+        comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo: jefe }).unwrap();
         let VistaSesion::Encuentro(inicial) = p.vista() else {
             panic!()
         };
@@ -3987,8 +4034,7 @@ mod pruebas {
         use desert_tiger_core::encuentros::Posicion;
         let (mut p, _) = partida();
         let ogro = preparar_ogro(&mut p);
-        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: ogro })
-            .unwrap();
+        comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo: ogro }).unwrap();
         let m = &p.ataque.as_ref().unwrap().motor;
         let en = |x, y, z| m.terreno(Posicion { x, y, z });
         let casillas: Vec<(u16, u16)> = (0..m.alto)
@@ -4058,8 +4104,7 @@ mod pruebas {
             std::fs::write(tmp.join("events/prueba_mixta.ron"), fuente).unwrap();
             p.contenido = crate::cargar_contenido(&tmp).unwrap();
             std::fs::remove_dir_all(tmp).unwrap();
-            p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: ogro })
-                .unwrap();
+            comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo: ogro }).unwrap();
             let samir = p.contenido.claves().actor_por_clave("samir").unwrap();
             let herido = p
                 .mundo
@@ -4096,8 +4141,7 @@ mod pruebas {
         let ogro = preparar_ogro(&mut p);
         p.contenido = contenido_con_gorun();
         let antes = p.resto;
-        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: ogro })
-            .unwrap();
+        comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo: ogro }).unwrap();
         let mut escenas = std::collections::BTreeSet::new();
         let mut vio_brecha = false;
         for _ in 0..1000 {
@@ -4267,8 +4311,11 @@ mod pruebas {
         p.mundo_visible =
             proyectar_mundo(&p.mundo, &p.mapa, &p.contenido, &p.vision, None).unwrap();
         p.vista = VistaSesion::Disponible(p.mundo_visible.clone());
-        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo: visir })
-            .unwrap();
+        comenzar(
+            &mut p,
+            IntencionFrontend::ComenzarAtaque { objetivo: visir },
+        )
+        .unwrap();
         let motor = &p.ataque.as_ref().expect("ataque").motor;
         for actor in [visir, escolta] {
             assert!(
@@ -4375,13 +4422,111 @@ mod pruebas {
                 .any(|o| o.actor == preso)
         );
     }
+    /// La viñeta antes del combate (contrato 21, §13, 7): el relato, el
+    /// globo y, al confirmar, el tablero; retirarse vuelve al mapa con un
+    /// día más.
+    #[test]
+    fn la_vineta_lleva_al_tablero_o_retirarse_pasa_un_dia() {
+        use crate::{AccionPreparacion as A, MomentoPreparacion as M};
+        let hasta_el_globo = |p: &mut Partida, v: VistaSesion| {
+            let mut v = v;
+            let mut hablaron = false;
+            loop {
+                let VistaSesion::Preparacion(x) = &v else {
+                    panic!("sin globo: {v:?}")
+                };
+                let accion = match &x.momento {
+                    M::Globo { partes, texto, .. } => {
+                        assert_eq!(partes[0].nombre, "Cómo");
+                        assert!(!texto.is_empty());
+                        assert!(hablaron, "el relato va antes del globo");
+                        return v;
+                    }
+                    M::Dice { .. } => {
+                        hablaron = true;
+                        A::Avanzar
+                    }
+                    M::Pregunta { .. } => A::Responder(false),
+                    _ => A::Avanzar,
+                };
+                v = p
+                    .procesar(IntencionFrontend::Preparar {
+                        id: x.id,
+                        paso: x.paso,
+                        accion,
+                    })
+                    .unwrap();
+            }
+        };
+        let enviar = |p: &mut Partida, v: &VistaSesion, accion| {
+            let VistaSesion::Preparacion(x) = v else {
+                panic!("sin viñeta")
+            };
+            p.procesar(IntencionFrontend::Preparar {
+                id: x.id,
+                paso: x.paso,
+                accion,
+            })
+            .unwrap()
+        };
+        // Confirmar el globo: lo dice el jugador, el montaje y el tablero.
+        let (mut p, objetivo) = partida();
+        let v = p
+            .procesar(IntencionFrontend::ComenzarAtaque { objetivo })
+            .unwrap();
+        let v = hasta_el_globo(&mut p, v);
+        let v = enviar(&mut p, &v, A::Avanzar);
+        assert!(matches!(&v, VistaSesion::Preparacion(x) if matches!(x.momento, M::Dice { .. })));
+        let v = enviar(&mut p, &v, A::Avanzar);
+        assert!(
+            matches!(&v, VistaSesion::Preparacion(x) if matches!(x.momento, M::Montaje { .. }))
+        );
+        let v = enviar(&mut p, &v, A::Avanzar);
+        assert!(
+            matches!(
+                v,
+                VistaSesion::Encuentro(_) | VistaSesion::PresentandoEvento(_)
+            ),
+            "{v:?}"
+        );
+        // Retirarse: se confirma, se cancela el ataque y pasa un día.
+        let (mut p, objetivo) = partida();
+        let antes = p.mundo.fecha();
+        let v = p
+            .procesar(IntencionFrontend::ComenzarAtaque { objetivo })
+            .unwrap();
+        let v = hasta_el_globo(&mut p, v);
+        // A la izquierda de «directo» está «retirarse».
+        let v = enviar(
+            &mut p,
+            &v,
+            A::Mover {
+                parte: 0,
+                opcion: -1,
+            },
+        );
+        let v = enviar(&mut p, &v, A::Avanzar);
+        assert!(
+            matches!(&v, VistaSesion::Preparacion(x) if matches!(x.momento, M::Pregunta { .. }))
+        );
+        // Con «no», vuelve al globo.
+        let v = enviar(&mut p, &v, A::Responder(false));
+        assert!(matches!(&v, VistaSesion::Preparacion(x) if matches!(x.momento, M::Globo { .. })));
+        let v = enviar(&mut p, &v, A::Avanzar);
+        enviar(&mut p, &v, A::Responder(true));
+        assert!(p.ataque.is_none());
+        assert_eq!(
+            p.mundo.fecha(),
+            antes
+                .sumar(desert_tiger_core::Duracion::desde_dias(1))
+                .unwrap()
+        );
+    }
     #[test]
     fn ataque_sesion_retirada_tokens_y_tiempo_una_vez() {
         let (mut p, objetivo) = partida();
         let antes = p.resto;
-        let v = p
-            .procesar(IntencionFrontend::ComenzarAtaque { objetivo })
-            .unwrap();
+        let v = comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo }).unwrap();
         let VistaSesion::Encuentro(v) = v else {
             panic!("{v:?}")
         };
@@ -4427,8 +4572,7 @@ mod pruebas {
         // del balance, que va a seguir cambiando. Lo que se exige es que
         // avance sin trabarse, termine y el cierre devuelva la partida.
         let (mut p, objetivo) = partida();
-        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo })
-            .unwrap();
+        comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo }).unwrap();
         for _ in 0..800 {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
                 break;
@@ -4446,8 +4590,7 @@ mod pruebas {
     #[test]
     fn ataque_sesion_captura_persistente_y_rechazo_viaje() {
         let (mut p, objetivo) = partida();
-        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo })
-            .unwrap();
+        comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo }).unwrap();
         // Preparamos la frontera de derrota para verificar la integración, no la probabilidad del combate.
         for f in &mut p.ataque.as_mut().unwrap().motor.fichas {
             if f.aliado {
@@ -4539,8 +4682,7 @@ mod pruebas {
     #[test]
     fn ataque_sesion_exito_persiste_y_oculta_objetivo_muerto() {
         let (mut p, objetivo) = partida();
-        p.procesar(IntencionFrontend::ComenzarAtaque { objetivo })
-            .unwrap();
+        comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo }).unwrap();
         let motor = &mut p.ataque.as_mut().unwrap().motor;
         let indice = motor.indice_objetivo().unwrap();
         motor.fichas[indice].golpes = 3;
@@ -4627,7 +4769,7 @@ mod pruebas {
                         objetivo: claves.objeto_por_clave("copa_dos_mareas").unwrap(),
                     },
                 };
-                if let Err(e) = p.procesar(intencion) {
+                if let Err(e) = comenzar(&mut p, intencion) {
                     println!("{caso} s={semilla}: no se puede empezar: {e:?}");
                     continue;
                 }

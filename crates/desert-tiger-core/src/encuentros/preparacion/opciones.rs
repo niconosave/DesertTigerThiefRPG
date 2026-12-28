@@ -123,9 +123,11 @@ impl Encuentro {
             .max()
             .unwrap_or(NivelArmadura::Ninguna)
     }
-    /// Lo que se ofrece después del reconocimiento (§5).
-    pub fn opciones(&self, r: &Reconocimiento) -> Opciones {
-        let pasó = r.sin_alarma.is_some();
+    /// Lo que se ofrece después del reconocimiento (§5), con la armadura
+    /// más pesada con la que el grupo llega sin que lo vean (`None`: con la
+    /// alarma dada).
+    pub fn opciones(&self, sin_alarma: Option<NivelArmadura>) -> Opciones {
+        let pasó = sin_alarma.is_some();
         let escondido = self
             .integrantes()
             .find(|f| f.personalidad.cauto || self.conoce_el_lugar(f))
@@ -136,7 +138,7 @@ impl Encuentro {
             .find(|f| f.personalidad.agresivo)
             .map(|f| f.id);
         let base = Eleccion::default();
-        let cumple = |e: &Eleccion| r.sin_alarma.is_none_or(|n| self.nivel_armadura(e) <= n);
+        let cumple = |e: &Eleccion| sin_alarma.is_none_or(|n| self.nivel_armadura(e) <= n);
         let armaduras = [
             OpcionArmadura::ComoSiempre,
             OpcionArmadura::Pesada,

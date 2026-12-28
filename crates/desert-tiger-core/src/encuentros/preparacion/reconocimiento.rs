@@ -90,6 +90,11 @@ pub fn alcanza(dado: i16, bono: i16, integrantes: usize, armadura: NivelArmadura
 }
 
 impl Encuentro {
+    /// Sin espía: en un lugar civilizado no hay alarma al empezar; en el
+    /// campo, sí.
+    pub fn sin_alarma_a_ciegas(&self) -> Option<NivelArmadura> {
+        self.civilizado.then_some(NivelArmadura::Pesada)
+    }
     fn grupo_que_espia(&self) -> impl Iterator<Item = &Ficha> {
         self.fichas
             .iter()
@@ -170,6 +175,7 @@ impl Encuentro {
     }
     /// El espía reconoce el lugar y lo que averigua queda en lo que sabe el
     /// grupo (§3 y §4). Sin nadie que pueda ir, no hay reconocimiento.
+    /// Sin reconocimiento, en un lugar civilizado tampoco hay alarma.
     pub fn reconocer(
         &mut self,
         azar: &mut dyn FuenteAzar,

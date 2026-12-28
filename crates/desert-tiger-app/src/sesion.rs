@@ -8,8 +8,12 @@ mod eventos_partida;
 mod eventos_pruebas;
 #[cfg(test)]
 mod pasajes_pruebas;
+mod preparacion;
 mod registro_combate;
 mod serie_prueba;
+pub use preparacion::{
+    AccionPreparacion, MomentoPreparacion, VistaParteGlobo, VistaPreparacion,
+};
 pub use serie_prueba::FilaCombatePrueba;
 use crate::contenido::{
     ArteLugar, ClaveTipoTile, ContenidoValidado, CoordenadaMapa, EstadoMapa, RetratoActor,
@@ -119,6 +123,12 @@ pub enum IntencionFrontend {
     ContinuarPresentacion {
         fragmento: IdFragmento,
     },
+    /// En la viñeta de la preparación antes del combate (contrato 21).
+    Preparar {
+        id: u64,
+        paso: u64,
+        accion: AccionPreparacion,
+    },
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ErrorIntencion {
@@ -144,6 +154,8 @@ pub enum VistaSesion {
     Fatal(VistaFatal),
     /// Al final de los combates de prueba: una fila por combate.
     ResultadosCombates(Vec<FilaCombatePrueba>),
+    /// La viñeta antes del combate (contrato 21).
+    Preparacion(Box<VistaPreparacion>),
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VistaMundo {
@@ -304,6 +316,7 @@ pub struct VistaFatal {
     pub mensaje: String,
 }
 
+#[derive(Clone, Debug)]
 struct AzarChaCha(ChaCha12Rng);
 impl FuenteAzar for AzarChaCha {
     fn elegir_indice(&mut self, n: NonZeroUsize) -> Result<usize, ErrorFuenteAzar> {
@@ -378,6 +391,8 @@ pub struct Partida {
     franja_forzada: Option<desert_tiger_core::encuentros::Franja>,
     /// Los combates de prueba, si la partida es solo eso.
     serie: Option<serie_prueba::Serie>,
+    /// La viñeta antes del combate, mientras dura.
+    vineta: Option<preparacion::Vineta>,
 }
 fn error_crear(detalle: String) -> ErrorCrearPartida {
     ErrorCrearPartida {
@@ -452,6 +467,7 @@ impl Partida {
             escenario_forzado: None,
             franja_forzada: None,
             serie: None,
+            vineta: None,
         };
         if let Err(e) = partida.abrir_fechas(inicio, true, eventos_partida::Continuacion::Inicial) {
             partida.fatal(CodigoFatalSesion::EventoNarrativo, e);
@@ -548,6 +564,9 @@ impl Partida {
         ) {
             return self.procesar_ataque(intencion);
         }
+        if let IntencionFrontend::Preparar { id, paso, accion } = intencion {
+            return self.procesar_preparacion(id, paso, accion);
+        }
         if matches!(
             intencion,
             IntencionFrontend::EsperarOrdenes { .. }
@@ -592,7 +611,8 @@ impl Partida {
             | IntencionFrontend::ComenzarRecuperacion { .. }
             | IntencionFrontend::AvanzarEncuentro { .. }
             | IntencionFrontend::ElegirEncuentro { .. }
-            | IntencionFrontend::CerrarEncuentro { .. } => {
+            | IntencionFrontend::CerrarEncuentro { .. }
+            | IntencionFrontend::Preparar { .. } => {
                 return Err(ErrorIntencion::FaseIncompatible);
             }
             IntencionFrontend::EsperarOrdenes { .. }
@@ -747,7 +767,8 @@ impl Partida {
             | IntencionFrontend::ComenzarRecuperacion { .. }
             | IntencionFrontend::AvanzarEncuentro { .. }
             | IntencionFrontend::ElegirEncuentro { .. }
-            | IntencionFrontend::CerrarEncuentro { .. } => {
+            | IntencionFrontend::CerrarEncuentro { .. }
+            | IntencionFrontend::Preparar { .. } => {
                 return Err(ErrorIntencion::FaseIncompatible);
             }
             IntencionFrontend::EsperarOrdenes { .. }
@@ -1944,7 +1965,9 @@ mod pruebas {
                 VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                     panic!("vista inesperada durante Viajar")
                 }
-                VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
+                VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                 VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
             };
         }
@@ -2021,7 +2044,9 @@ mod pruebas {
                         VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                             panic!("vista inesperada durante Viajar")
                         }
-                        VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
+                        VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                         VistaSesion::Fatal(f) => {
                             panic!("destino {destino:?}, semilla {semilla}: {}", f.mensaje)
                         }
@@ -2064,7 +2089,9 @@ mod pruebas {
                     VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                         panic!("vista inesperada durante Viajar")
                     }
-                    VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
+                    VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                     VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
                 };
             }

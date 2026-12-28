@@ -771,3 +771,35 @@ pub(super) fn pulso(
     }
     s
 }
+
+/// La preparación antes del combate, después de la cabecera (contrato 21):
+/// las tiradas del espía y lo elegido.
+pub(super) fn preparacion(
+    r: Option<&desert_tiger_core::encuentros::preparacion::Reconocimiento>,
+    eleccion: &desert_tiger_core::encuentros::preparacion::Eleccion,
+) -> String {
+    let mut s = String::from("Preparación:\n");
+    match r {
+        None => s.push_str("  sin espía\n"),
+        Some(r) => {
+            let _ = writeln!(s, "  espía #{}", r.espia.0);
+            for t in &r.tiradas {
+                let _ = writeln!(
+                    s,
+                    "  {:?}: {} + {} {}",
+                    t.dato,
+                    t.dado,
+                    t.bono,
+                    if t.logrado { "logrado" } else { "fallado" }
+                );
+            }
+            let _ = writeln!(
+                s,
+                "  sin alarma con: {:?}; hora propuesta: {:?}",
+                r.sin_alarma, r.hora_propuesta
+            );
+        }
+    }
+    let _ = writeln!(s, "  elegido: {eleccion:?}");
+    s
+}

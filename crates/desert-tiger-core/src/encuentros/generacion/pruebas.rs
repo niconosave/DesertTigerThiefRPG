@@ -2934,7 +2934,7 @@ fn el_espia_conoce_el_lugar_y_cuenta_de_oidas() {
 /// corresponde; si el espía no pasó, con la alarma dada (contrato 21, §13, 4).
 #[test]
 fn aplicar_la_preparacion() {
-    use crate::encuentros::preparacion::{Como, Eleccion, Reconocimiento};
+    use crate::encuentros::preparacion::{Como, Eleccion};
     let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
     let mut base = Encuentro::generar(
         &m,
@@ -2955,7 +2955,7 @@ fn aplicar_la_preparacion() {
             .tipo
     };
     let mut e = base.clone();
-    e.aplicar_preparacion(&r, &Eleccion::default());
+    e.aplicar_preparacion(r.sin_alarma, &Eleccion::default());
     assert!(!e.alarma);
     assert_eq!(
         plan(&e),
@@ -2967,15 +2967,11 @@ fn aplicar_la_preparacion() {
         como: Como::Escondido,
         ..Eleccion::default()
     };
-    e.aplicar_preparacion(&r, &escondido);
+    e.aplicar_preparacion(r.sin_alarma, &escondido);
     assert!(!e.alarma);
     assert_eq!(plan(&e), TipoPlan::Infiltrarse);
-    let fallo = Reconocimiento {
-        sin_alarma: None,
-        ..r
-    };
     let mut e = base.clone();
-    e.aplicar_preparacion(&fallo, &escondido);
+    e.aplicar_preparacion(None, &escondido);
     assert!(e.alarma, "si el espía no pasó, con la alarma dada");
 }
 

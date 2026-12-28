@@ -1,0 +1,843 @@
+//! La viñeta de la preparación antes del combate (contrato 21, §2): el
+//! relato del espía, las preguntas, el globo del plan y el montaje del
+//! equipo. Se arma como una lista de momentos que el jugador va pasando.
+use std::collections::VecDeque;
+
+use super::*;
+use crate::frases::{Quien, llenar};
+use desert_tiger_core::ExtremoRelacion;
+use desert_tiger_core::encuentros::preparacion::{
+    Como, Dato, Eleccion, NivelArmadura, OpcionArmadura, OpcionArmas, OpcionMazas, Opciones, Parte,
+    Reconocimiento,
+};
+use desert_tiger_core::encuentros::{Encuentro, Equipo, Ficha, IdFicha};
+
+/// Lo que el jugador hace en la viñeta.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AccionPreparacion {
+    /// Pasa al momento siguiente.
+    Avanzar,
+    /// En el globo: arriba y abajo cambian de parte; izquierda y derecha, de
+    /// opción.
+    Mover { parte: i8, opcion: i8 },
+    /// A una pregunta de sí o no.
+    Responder(bool),
+}
+
+/// Una parte del globo del plan, como se ve.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VistaParteGlobo {
+    pub nombre: String,
+    pub opciones: Vec<String>,
+    pub elegida: usize,
+}
+
+/// Lo que se ve en cada momento.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MomentoPreparacion {
+    /// Alguien del grupo habla, como subtítulo.
+    Dice {
+        actor: IdActor,
+        nombre: String,
+        texto: String,
+    },
+    /// Un pensamiento en el globo del jugador.
+    Pista { texto: String },
+    /// Una pregunta de sí o no, en el globo del jugador.
+    Pregunta { texto: String },
+    /// El globo del plan: las partes, la elegida y el texto que se arma.
+    Globo {
+        partes: Vec<VistaParteGlobo>,
+        actual: usize,
+        texto: String,
+    },
+    /// Las piezas que cambian, por dueño, en el orden en que dejan la mesa.
+    Montaje { piezas: Vec<(IdActor, String)> },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VistaPreparacion {
+    pub id: u64,
+    pub paso: u64,
+    /// El fondo: el mapa con los retratos del grupo.
+    pub mundo: VistaMundo,
+    /// La mesa: lo que lleva y lo opcional de todas las clases del grupo.
+    pub mesa: Vec<String>,
+    pub momento: MomentoPreparacion,
+}
+
+/// Qué se pregunta.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Pregunta {
+    Hora,
+    SinPlan,
+    Retirarse,
+}
+
+#[derive(Clone, Debug)]
+enum Momento {
+    Ver(MomentoPreparacion),
+    Preguntar(Pregunta, String),
+    Globo,
+    Montaje,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct Vineta {
+    id: u64,
+    paso: u64,
+    objetivo: ExtremoRelacion,
+    rescate: bool,
+    semilla: u64,
+    reconocimiento: Option<Reconocimiento>,
+    opciones: Opciones,
+    eleccion: Eleccion,
+    parte: usize,
+    actual: Momento,
+    siguientes: VecDeque<Momento>,
+    azar: AzarChaCha,
+}
+
+/// Un azar propio de la viñeta, para no cambiar el del combate.
+const SAL_VINETA: u64 = 0x7072_6570_6172;
+
+impl Vineta {
+    fn sin_alarma(&self, motor: &Encuentro) -> Option<NivelArmadura> {
+        match &self.reconocimiento {
+            Some(r) => r.sin_alarma,
+            None => motor.sin_alarma_a_ciegas(),
+        }
+    }
+}
+
+/// Quién puede decir una frase y quién la dice: el primero que cumple, entre
+/// los candidatos que pide.
+fn quien_dice<'a>(
+    motor: &'a Encuentro,
+    espia: Option<IdFicha>,
+    jugador: IdActor,
+    frase: &crate::frases::Frase,
+) -> Vec<&'a Ficha> {
+    let lider = lider_del_grupo(motor, jugador);
+    motor
+        .fichas
+        .iter()
+        .filter(|f| f.aliado && !f.cautivo && f.actor().is_some())
+        .filter(|f| match frase.quien {
+            Quien::Espia => Some(f.id) == espia,
+            Quien::Lider => Some(f.id) == lider,
+            Quien::Jugador => f.actor() == Some(jugador),
+            Quien::Otro => Some(f.id) != espia && Some(f.id) != lider,
+        })
+        .filter(|f| {
+            frase.clase.as_deref().is_none_or(|c| {
+                f.clase_personaje
+                    .and_then(|k| motor.clases().clase(k))
+                    .is_some_and(|k| k.clave.como_str() == c)
+            })
+        })
+        .filter(|f| {
+            frase.personalidad.as_deref().is_none_or(|p| match p {
+                "agresivo" => f.personalidad.agresivo,
+                "cauto" => f.personalidad.cauto,
+                _ => f.personalidad.ordenado,
+            })
+        })
+        .collect()
+}
+
+fn lider_del_grupo(motor: &Encuentro, jugador: IdActor) -> Option<IdFicha> {
+    motor.lider(true).or_else(|| {
+        motor
+            .fichas
+            .iter()
+            .find(|f| f.actor() == Some(jugador))
+            .map(|f| f.id)
+    })
+}
+
+impl Partida {
+    /// Empieza la viñeta sobre el ataque recién armado.
+    pub(super) fn iniciar_preparacion(
+        &mut self,
+        objetivo: ExtremoRelacion,
+        rescate: bool,
+        semilla: u64,
+    ) -> Result<(), String> {
+        let mut azar = AzarChaCha(ChaCha12Rng::seed_from_u64(semilla ^ SAL_VINETA));
+        let a = self.ataque.as_mut().ok_or("ataque ausente")?;
+        let reconocimiento = a.motor.reconocer(&mut azar).map_err(|e| format!("{e:?}"))?;
+        let sin_alarma = reconocimiento
+            .as_ref()
+            .map_or_else(|| a.motor.sin_alarma_a_ciegas(), |r| r.sin_alarma);
+        let opciones = a.motor.opciones(sin_alarma);
+        let mut v = Vineta {
+            id: self.ordinal,
+            paso: 0,
+            objetivo,
+            rescate,
+            semilla,
+            reconocimiento,
+            opciones,
+            eleccion: Eleccion::default(),
+            parte: 0,
+            actual: Momento::Montaje,
+            siguientes: VecDeque::new(),
+            azar,
+        };
+        let mut momentos = self.planteo(&mut v);
+        momentos.extend(self.relato(&mut v, true));
+        momentos.extend(self.despues_del_relato(&mut v));
+        v.siguientes = momentos.into();
+        v.actual = v.siguientes.pop_front().unwrap_or(Momento::Montaje);
+        self.vineta = Some(v);
+        self.mostrar_preparacion();
+        Ok(())
+    }
+
+    /// Una frase del momento, si alguien puede decirla.
+    fn frase(&self, v: &mut Vineta, momento: &str, huecos: &[(&str, &str)]) -> Option<Momento> {
+        let a = self.ataque.as_ref()?;
+        let jugador = self.mundo.actor_jugador();
+        let espia = v.reconocimiento.as_ref().map(|r| r.espia);
+        let posibles: Vec<(&crate::frases::Frase, IdActor)> = self
+            .contenido
+            .frases()
+            .de(momento)
+            .flat_map(|f| {
+                quien_dice(&a.motor, espia, jugador, f)
+                    .into_iter()
+                    .take(1)
+                    .filter_map(move |q| q.actor().map(|id| (f, id)))
+            })
+            .collect();
+        if posibles.is_empty() {
+            return None;
+        }
+        let i = v
+            .azar
+            .elegir_indice(NonZeroUsize::new(posibles.len())?)
+            .ok()?;
+        let (f, actor) = posibles[i];
+        let mut huecos = huecos.to_vec();
+        let espia_nombre = espia
+            .and_then(|e| a.motor.ficha(e))
+            .map(|f| ataque::nombre_de(&self.contenido, f.identidad))
+            .unwrap_or_default();
+        huecos.push(("espia", &espia_nombre));
+        let texto = llenar(&f.texto, &huecos);
+        Some(match f.quien {
+            Quien::Jugador => Momento::Ver(MomentoPreparacion::Pista { texto }),
+            _ => Momento::Ver(MomentoPreparacion::Dice {
+                actor,
+                nombre: self.nombre_actor_dialogo(actor),
+                texto,
+            }),
+        })
+    }
+
+    fn planteo(&self, v: &mut Vineta) -> Vec<Momento> {
+        let Some(a) = self.ataque.as_ref() else {
+            return vec![];
+        };
+        let objetivo = a
+            .motor
+            .objetivo
+            .and_then(|id| a.motor.ficha(id))
+            .map(|f| ataque::nombre_de(&self.contenido, f.identidad));
+        let mision = match (a.motor.botin.is_some(), a.motor.rescate, objetivo) {
+            (true, ..) => "llevarnos lo que buscamos".to_owned(),
+            (_, true, Some(n)) => format!("sacar a {n}"),
+            (_, _, Some(n)) => format!("terminar con {n}"),
+            _ => "lo que vinimos".to_owned(),
+        };
+        let lugar = self
+            .mundo_visible
+            .lugares
+            .iter()
+            .find(|l| l.id == self.mundo_visible.lugar_jugador)
+            .map(|l| l.nombre.clone())
+            .unwrap_or_default();
+        let mut m: Vec<Momento> = self
+            .frase(v, "planteo", &[("mision", &mision), ("lugar", &lugar)])
+            .into_iter()
+            .collect();
+        let sigue = if v.reconocimiento.is_some() {
+            "espiaVa"
+        } else {
+            "aCiegas"
+        };
+        m.extend(self.frase(v, sigue, &[]));
+        m
+    }
+
+    /// El relato del espía, en el orden del diseño: los alrededores, las
+    /// entradas, los enemigos, el objetivo y la hora.
+    fn relato(&self, v: &mut Vineta, con_hora: bool) -> Vec<Momento> {
+        let Some(r) = v.reconocimiento.clone() else {
+            return vec![];
+        };
+        let Some(a) = self.ataque.as_ref() else {
+            return vec![];
+        };
+        let motor = &a.motor;
+        let mut m = vec![];
+        let logro = |d: fn(&Dato) -> bool| r.tiradas.iter().find(|t| d(&t.dato)).map(|t| t.logrado);
+        // Los alrededores.
+        match logro(|d| matches!(d, Dato::Vigias)) {
+            Some(true) => m.extend(self.frase(v, "vigias.si", &[])),
+            Some(false) => m.extend(self.frase(v, "vigias.no", &[])),
+            None => {}
+        }
+        match logro(|d| matches!(d, Dato::MeterAlGrupo)) {
+            Some(true) => m.extend(self.frase(v, "meterAlGrupo.si", &[])),
+            Some(false) => m.extend(self.frase(v, "meterAlGrupo.no", &[])),
+            None => {}
+        }
+        // Las entradas.
+        let mut alguna = false;
+        for t in r.tiradas.iter().filter(|t| t.logrado) {
+            let (momento, id) = match t.dato {
+                Dato::FormaDeEntrar(id) => ("formaDeEntrar.si", id),
+                Dato::EntradaEspecial(id) => ("entradaEspecial.si", id),
+                _ => continue,
+            };
+            alguna = true;
+            let nombre = motor
+                .camino(id)
+                .map(|c| c.nombre.clone())
+                .unwrap_or_default();
+            m.extend(self.frase(v, momento, &[("camino", &nombre)]));
+            if momento == "entradaEspecial.si" {
+                m.extend(self.frase(v, "comentario.entradaEspecial", &[]));
+            }
+        }
+        if !alguna {
+            m.extend(self.frase(v, "entradas.no", &[]));
+        }
+        // Los enemigos.
+        let cuantos = motor
+            .fichas
+            .iter()
+            .filter(|f| !f.aliado && f.pelea() && motor.vigia(f.id).is_some())
+            .count()
+            .to_string();
+        match logro(|d| matches!(d, Dato::Guardias)) {
+            Some(true) => {
+                m.extend(self.frase(v, "guardias.si", &[("cuantos", &cuantos)]));
+                m.extend(self.frase(v, "comentario.guardias", &[]));
+            }
+            Some(false) => m.extend(self.frase(v, "guardias.no", &[])),
+            None => {}
+        }
+        if logro(|d| matches!(d, Dato::Rondas)) == Some(true) {
+            m.extend(self.frase(v, "rondas.si", &[]));
+        }
+        if r.tiradas
+            .iter()
+            .any(|t| t.logrado && matches!(t.dato, Dato::PuertaConLlave(_)))
+        {
+            m.extend(self.frase(v, "puertaConLlave.si", &[]));
+            m.extend(self.frase(v, "pista.puertaConLlave", &[]));
+        }
+        // El objetivo.
+        match logro(|d| matches!(d, Dato::Objetivo)) {
+            Some(true) => m.extend(self.frase(v, "objetivo.si", &[])),
+            Some(false) => m.extend(self.frase(v, "objetivo.no", &[])),
+            None => {}
+        }
+        if r.sin_alarma.is_some_and(|n| n < NivelArmadura::Pesada) {
+            m.extend(self.frase(v, "pista.requisito", &[]));
+        }
+        // La hora.
+        if con_hora && r.hora_propuesta.is_some() {
+            m.extend(self.frase(v, "hora", &[]));
+            m.push(Momento::Preguntar(
+                Pregunta::Hora,
+                self.texto_de(v, "hora.pregunta"),
+            ));
+        }
+        m
+    }
+
+    /// Mandarse sin plan, o el globo.
+    fn despues_del_relato(&self, v: &mut Vineta) -> Vec<Momento> {
+        let mut m = vec![];
+        if v.opciones.sin_plan.is_some()
+            && let Some(f) = self.frase(v, "sinPlan", &[])
+        {
+            m.push(f);
+            m.push(Momento::Preguntar(
+                Pregunta::SinPlan,
+                self.texto_de(v, "sinPlan.pregunta"),
+            ));
+            return m;
+        }
+        m.push(Momento::Globo);
+        m
+    }
+
+    /// El texto de una frase del jugador, sin elegir quién: la primera.
+    fn texto_de(&self, _v: &Vineta, momento: &str) -> String {
+        self.contenido
+            .frases()
+            .de(momento)
+            .next()
+            .map(|f| f.texto.clone())
+            .unwrap_or_default()
+    }
+
+    fn mostrar_preparacion(&mut self) {
+        let (Some(v), Some(a)) = (self.vineta.as_ref(), self.ataque.as_ref()) else {
+            return;
+        };
+        let momento = match &v.actual {
+            Momento::Ver(m) => m.clone(),
+            Momento::Preguntar(_, texto) => MomentoPreparacion::Pregunta {
+                texto: texto.clone(),
+            },
+            Momento::Globo => self.vista_globo(v, &a.motor),
+            Momento::Montaje => MomentoPreparacion::Montaje {
+                piezas: self.piezas_del_montaje(v, &a.motor),
+            },
+        };
+        self.vista = VistaSesion::Preparacion(Box::new(VistaPreparacion {
+            id: v.id,
+            paso: v.paso,
+            mundo: self.mundo_visible.clone(),
+            mesa: self.mesa(&a.motor),
+            momento,
+        }));
+    }
+
+    /// Las piezas de la mesa: lo que lleva y lo opcional de cada clase del
+    /// grupo, sin repetir.
+    fn mesa(&self, motor: &Encuentro) -> Vec<String> {
+        let mut claves: Vec<&'static str> = vec![];
+        for f in motor.fichas.iter().filter(|f| f.aliado && !f.cautivo) {
+            let mut sumar = |c: &'static str| {
+                if !claves.contains(&c) {
+                    claves.push(c);
+                }
+            };
+            for c in claves_de(&f.equipo) {
+                sumar(c);
+            }
+            if let Some(k) = f.clase_personaje {
+                for p in motor.clases().opcional(k) {
+                    sumar(clave_pieza(*p));
+                }
+            }
+        }
+        let nombres = self.contenido.clases();
+        claves
+            .into_iter()
+            .map(|c| nombres.nombre_pieza(c).to_owned())
+            .collect()
+    }
+
+    fn partes_globo(&self, v: &Vineta) -> Vec<Parte> {
+        v.opciones.partes(&v.eleccion)
+    }
+
+    /// Las opciones de una parte, en el orden del globo.
+    fn opciones_de(&self, v: &Vineta, parte: Parte) -> usize {
+        match parte {
+            Parte::Como => v.opciones.como().len(),
+            Parte::PorDonde => v.opciones.caminos.len(),
+            Parte::Armadura => v.opciones.armaduras.len(),
+            Parte::Armas => v.opciones.armas.len(),
+            Parte::Mazas => v.opciones.mazas.len(),
+        }
+    }
+
+    fn elegida(&self, v: &Vineta, parte: Parte) -> usize {
+        let o = &v.opciones;
+        let e = &v.eleccion;
+        match parte {
+            Parte::Como => o.como().iter().position(|c| *c == e.como),
+            Parte::PorDonde => e
+                .camino
+                .and_then(|c| o.caminos.iter().position(|x| *x == c)),
+            Parte::Armadura => o.armaduras.iter().position(|x| *x == e.armadura),
+            Parte::Armas => o.armas.iter().position(|x| *x == e.armas),
+            Parte::Mazas => o.mazas.iter().position(|x| *x == e.mazas),
+        }
+        .unwrap_or(0)
+    }
+
+    fn elegir(v: &mut Vineta, parte: Parte, i: usize) {
+        let o = v.opciones.clone();
+        match parte {
+            Parte::Como => v.eleccion.como = o.como()[i],
+            Parte::PorDonde => v.eleccion.camino = o.caminos.get(i).copied(),
+            Parte::Armadura => v.eleccion.armadura = o.armaduras[i],
+            Parte::Armas => v.eleccion.armas = o.armas[i],
+            Parte::Mazas => v.eleccion.mazas = o.mazas[i],
+        }
+    }
+
+    fn vista_globo(&self, v: &Vineta, motor: &Encuentro) -> MomentoPreparacion {
+        let partes = self.partes_globo(v);
+        let nombre_camino = |id| {
+            motor
+                .camino(id)
+                .map(|c| c.nombre.clone())
+                .unwrap_or_default()
+        };
+        let vistas = partes
+            .iter()
+            .map(|&p| {
+                let (nombre, opciones): (&str, Vec<String>) = match p {
+                    Parte::Como => (
+                        "Cómo",
+                        v.opciones
+                            .como()
+                            .iter()
+                            .map(|c| {
+                                match c {
+                                    Como::Basico => "directo",
+                                    Como::Escondido => "escondidos",
+                                    Como::Retirarse => "retirarse",
+                                }
+                                .to_owned()
+                            })
+                            .collect(),
+                    ),
+                    Parte::PorDonde => (
+                        "Por dónde",
+                        v.opciones
+                            .caminos
+                            .iter()
+                            .map(|c| nombre_camino(*c))
+                            .collect(),
+                    ),
+                    Parte::Armadura => (
+                        "Armadura",
+                        v.opciones
+                            .armaduras
+                            .iter()
+                            .map(|a| {
+                                match a {
+                                    OpcionArmadura::ComoSiempre => "como siempre",
+                                    OpcionArmadura::Pesada => "pesada",
+                                    OpcionArmadura::Ligera => "ligera",
+                                    OpcionArmadura::Ninguna => "ninguna",
+                                }
+                                .to_owned()
+                            })
+                            .collect(),
+                    ),
+                    Parte::Armas => (
+                        "Armas",
+                        v.opciones
+                            .armas
+                            .iter()
+                            .map(|a| {
+                                match a {
+                                    OpcionArmas::ComoSiempre => "como siempre",
+                                    OpcionArmas::Livianas => "livianas",
+                                    OpcionArmas::Grandes => "grandes",
+                                }
+                                .to_owned()
+                            })
+                            .collect(),
+                    ),
+                    Parte::Mazas => (
+                        "Mazas o hachas",
+                        v.opciones
+                            .mazas
+                            .iter()
+                            .map(|m| {
+                                match m {
+                                    OpcionMazas::DeSiempre => "las de siempre",
+                                    OpcionMazas::Mazas => "mazas",
+                                    OpcionMazas::Hachas => "hachas",
+                                }
+                                .to_owned()
+                            })
+                            .collect(),
+                    ),
+                };
+                VistaParteGlobo {
+                    nombre: nombre.to_owned(),
+                    opciones,
+                    elegida: self.elegida(v, p),
+                }
+            })
+            .collect();
+        MomentoPreparacion::Globo {
+            partes: vistas,
+            actual: v.parte.min(partes.len().saturating_sub(1)),
+            texto: self.texto_globo(v, motor),
+        }
+    }
+
+    /// El texto del globo: un pedazo por opción, unidos.
+    fn texto_globo(&self, v: &Vineta, motor: &Encuentro) -> String {
+        let e = &v.eleccion;
+        let primero = |m: &str| self.texto_de(v, m);
+        let mut pedazos = vec![primero(match e.como {
+            Como::Basico => "globo.basico",
+            Como::Escondido => "globo.escondido",
+            Como::Retirarse => "globo.retirarse",
+        })];
+        if e.como != Como::Retirarse {
+            if e.como == Como::Escondido
+                && let Some(c) = e.camino.and_then(|id| motor.camino(id))
+            {
+                pedazos.push(llenar(&primero("globo.porDonde"), &[("camino", &c.nombre)]));
+            }
+            pedazos.extend(
+                match e.armadura {
+                    OpcionArmadura::ComoSiempre => None,
+                    OpcionArmadura::Pesada => Some("globo.armadura.pesada"),
+                    OpcionArmadura::Ligera => Some("globo.armadura.ligera"),
+                    OpcionArmadura::Ninguna => Some("globo.armadura.ninguna"),
+                }
+                .map(primero),
+            );
+            pedazos.extend(
+                match e.armas {
+                    OpcionArmas::ComoSiempre => None,
+                    OpcionArmas::Livianas => Some("globo.armas.livianas"),
+                    OpcionArmas::Grandes => Some("globo.armas.grandes"),
+                }
+                .map(primero),
+            );
+            pedazos.extend(
+                match e.mazas {
+                    OpcionMazas::DeSiempre => None,
+                    OpcionMazas::Mazas => Some("globo.mazas.mazas"),
+                    OpcionMazas::Hachas => Some("globo.mazas.hachas"),
+                }
+                .map(primero),
+            );
+        }
+        let pedazos: Vec<String> = pedazos.into_iter().filter(|p| !p.is_empty()).collect();
+        format!("{}.", pedazos.join(", "))
+    }
+
+    /// Las piezas que cambian con lo elegido, por dueño.
+    fn piezas_del_montaje(&self, v: &Vineta, motor: &Encuentro) -> Vec<(IdActor, String)> {
+        let nombres = self.contenido.clases();
+        motor
+            .fichas
+            .iter()
+            .filter(|f| f.aliado && !f.cautivo)
+            .filter_map(|f| f.actor().map(|a| (f, a)))
+            .flat_map(|(f, actor)| {
+                let nuevo = motor.equipo_elegido(f, &v.eleccion);
+                let antes = claves_de(&f.equipo);
+                claves_de(&nuevo)
+                    .into_iter()
+                    .filter(|c| !antes.contains(c))
+                    .map(|c| (actor, nombres.nombre_pieza(c).to_owned()))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
+    /// Lo que hace el jugador en la viñeta.
+    pub(super) fn procesar_preparacion(
+        &mut self,
+        id: u64,
+        paso: u64,
+        accion: AccionPreparacion,
+    ) -> Result<VistaSesion, ErrorIntencion> {
+        let Some(mut v) = self.vineta.take() else {
+            return Err(ErrorIntencion::FaseIncompatible);
+        };
+        if v.id != id || v.paso != paso {
+            self.vineta = Some(v);
+            return Err(ErrorIntencion::FragmentoNoVigente);
+        }
+        let resultado = self.aplicar_accion(&mut v, accion);
+        match resultado {
+            Ok(Fin::Sigue) => {
+                v.paso += 1;
+                self.vineta = Some(v);
+                self.mostrar_preparacion();
+            }
+            Ok(Fin::Combate) => {
+                if let Err(e) = self.empezar_tras_preparacion(&v) {
+                    self.fatal(CodigoFatalSesion::EventoNarrativo, e);
+                }
+            }
+            Ok(Fin::Retirarse) => {
+                if let Err(e) = self.retirarse_de_la_preparacion() {
+                    self.fatal(CodigoFatalSesion::EventoNarrativo, e);
+                }
+            }
+            Err(e) => {
+                self.vineta = Some(v);
+                return Err(e);
+            }
+        }
+        Ok(self.vista())
+    }
+
+    fn aplicar_accion(
+        &mut self,
+        v: &mut Vineta,
+        accion: AccionPreparacion,
+    ) -> Result<Fin, ErrorIntencion> {
+        let fase = Err(ErrorIntencion::FaseIncompatible);
+        match (&v.actual.clone(), accion) {
+            (Momento::Ver(_), AccionPreparacion::Avanzar) => self.siguiente(v),
+            (Momento::Preguntar(p, _), AccionPreparacion::Responder(si)) => {
+                self.responder(v, *p, si)
+            }
+            (Momento::Globo, AccionPreparacion::Mover { parte, opcion }) => {
+                let partes = self.partes_globo(v);
+                let n = partes.len() as i64;
+                v.parte = (v.parte as i64 + i64::from(parte)).clamp(0, n - 1) as usize;
+                let p = partes[v.parte];
+                let total = self.opciones_de(v, p) as i64;
+                if opcion != 0 && total > 0 {
+                    let i = (self.elegida(v, p) as i64 + i64::from(opcion)).rem_euclid(total);
+                    Self::elegir(v, p, i as usize);
+                    if p == Parte::Como && v.eleccion.como == Como::Escondido {
+                        v.eleccion.camino =
+                            v.eleccion.camino.or(v.opciones.caminos.first().copied());
+                    }
+                }
+                Ok(Fin::Sigue)
+            }
+            (Momento::Globo, AccionPreparacion::Avanzar) => {
+                if v.eleccion.como == Como::Retirarse {
+                    v.siguientes.push_front(Momento::Globo);
+                    v.actual = Momento::Preguntar(
+                        Pregunta::Retirarse,
+                        self.texto_de(v, "retirarse.pregunta"),
+                    );
+                    return Ok(Fin::Sigue);
+                }
+                // El texto pasa a ser lo que dice el personaje del jugador.
+                let jugador = self.mundo.actor_jugador();
+                let texto = self
+                    .ataque
+                    .as_ref()
+                    .map(|a| self.texto_globo(v, &a.motor))
+                    .unwrap_or_default();
+                v.siguientes.clear();
+                v.siguientes.push_back(Momento::Montaje);
+                v.actual = Momento::Ver(MomentoPreparacion::Dice {
+                    actor: jugador,
+                    nombre: self.nombre_actor_dialogo(jugador),
+                    texto,
+                });
+                Ok(Fin::Sigue)
+            }
+            (Momento::Montaje, AccionPreparacion::Avanzar) => Ok(Fin::Combate),
+            _ => fase,
+        }
+    }
+
+    fn siguiente(&mut self, v: &mut Vineta) -> Result<Fin, ErrorIntencion> {
+        v.actual = v.siguientes.pop_front().unwrap_or(Momento::Montaje);
+        Ok(Fin::Sigue)
+    }
+
+    fn responder(&mut self, v: &mut Vineta, p: Pregunta, si: bool) -> Result<Fin, ErrorIntencion> {
+        match (p, si) {
+            (Pregunta::Hora, true) => {
+                // Se vuelve a generar con la misma semilla y la otra hora, y
+                // el espía reconoce de nuevo (§7).
+                let hora = v
+                    .reconocimiento
+                    .as_ref()
+                    .and_then(|r| r.hora_propuesta)
+                    .ok_or(ErrorIntencion::FaseIncompatible)?;
+                self.armar_ataque_local(v.objetivo, v.rescate, v.semilla, hora)?;
+                let a = self
+                    .ataque
+                    .as_mut()
+                    .ok_or(ErrorIntencion::FaseIncompatible)?;
+                let anterior = v
+                    .reconocimiento
+                    .clone()
+                    .ok_or(ErrorIntencion::FaseIncompatible)?;
+                v.reconocimiento = a
+                    .motor
+                    .reconocer_de_nuevo(&mut v.azar, &anterior)
+                    .map_err(|_| ErrorIntencion::FaseIncompatible)?;
+                let sin_alarma = v.sin_alarma(&a.motor);
+                v.opciones = a.motor.opciones(sin_alarma);
+                v.id = self.ordinal;
+                v.paso = 0;
+                let mut m = self.relato(v, false);
+                m.extend(self.despues_del_relato(v));
+                v.siguientes = m.into();
+                self.siguiente(v)
+            }
+            (Pregunta::Hora, false) | (Pregunta::Retirarse, false) => self.siguiente(v),
+            (Pregunta::SinPlan, true) => {
+                // Todo por defecto: el camino básico, como siempre.
+                v.eleccion = Eleccion::default();
+                v.siguientes.clear();
+                v.actual = Momento::Montaje;
+                Ok(Fin::Sigue)
+            }
+            (Pregunta::SinPlan, false) => {
+                v.siguientes.clear();
+                v.actual = Momento::Globo;
+                Ok(Fin::Sigue)
+            }
+            (Pregunta::Retirarse, true) => Ok(Fin::Retirarse),
+        }
+    }
+
+    /// Aplica lo elegido, abre la frontera «preparación» y muestra el
+    /// tablero.
+    fn empezar_tras_preparacion(&mut self, v: &Vineta) -> Result<(), String> {
+        let a = self.ataque.as_mut().ok_or("ataque ausente")?;
+        let sin_alarma = v.sin_alarma(&a.motor);
+        a.motor.aplicar_preparacion(sin_alarma, &v.eleccion);
+        a.registro.push_str(&super::registro_combate::preparacion(
+            v.reconocimiento.as_ref(),
+            &v.eleccion,
+        ));
+        self.vista = VistaSesion::Encuentro(ataque::vista(a, &self.contenido, &self.mundo));
+        self.publicar_frontera_encuentro()?;
+        Ok(())
+    }
+
+    /// Retirarse: se cancela el ataque, el grupo vuelve al mapa como estaba
+    /// y pasa un día.
+    fn retirarse_de_la_preparacion(&mut self) -> Result<(), String> {
+        let un_dia = desert_tiger_core::TiempoAccion {
+            duracion: Duracion::desde_dias(1),
+            fraccion: FraccionDia::CERO,
+        };
+        self.concluir_accion_directa(un_dia)
+            .map_err(|e| e.detalle())?;
+        self.abrir_fechas(self.inicio, false, eventos_partida::Continuacion::AntesNpc)
+    }
+}
+
+enum Fin {
+    Sigue,
+    Combate,
+    Retirarse,
+}
+
+fn clave_pieza(p: desert_tiger_core::encuentros::PiezaEquipo) -> &'static str {
+    use desert_tiger_core::encuentros::PiezaEquipo as P;
+    match p {
+        P::Arma(a) => a.clave(),
+        P::Escudo(e) => e.clave(),
+        P::Casco(c) => c.clave(),
+        P::Armadura(a) => a.clave(),
+    }
+}
+
+/// Las claves de las piezas que lleva.
+fn claves_de(e: &Equipo) -> Vec<&'static str> {
+    e.armas()
+        .map(|a| a.clave())
+        .chain(e.escudo.map(|x| x.clave()))
+        .chain(e.casco.map(|x| x.clave()))
+        .chain(e.armadura.map(|x| x.clave()))
+        .collect()
+}

@@ -531,7 +531,9 @@ mod pruebas {
                     VistaSesion::PresentandoEvento(_) | VistaSesion::EsperandoDecisionEvento(_) => {
                         panic!("catálogo vacío inesperado")
                     }
-                    VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
+                    VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                     VistaSesion::Fatal(fatal) => panic!("sesión fatal: {}", fatal.mensaje),
                 };
             }

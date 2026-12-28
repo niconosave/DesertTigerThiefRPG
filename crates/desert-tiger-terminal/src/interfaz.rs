@@ -1137,6 +1137,15 @@ impl Interfaz {
         }
         match &self.vista {
             VistaSesion::Encuentro(_) => {}
+            VistaSesion::Preparacion(p) => {
+                if let Some(accion) = accion_preparacion(&p.momento, tecla) {
+                    self.enviar(IntencionFrontend::Preparar {
+                        id: p.id,
+                        paso: p.paso,
+                        accion,
+                    });
+                }
+            }
             VistaSesion::Disponible(mundo)
                 if normalizar_letra(tecla) == Some('a')
                     && mundo
@@ -1484,6 +1493,14 @@ impl Interfaz {
         );
         match &self.vista {
             VistaSesion::Encuentro(_) => {}
+            VistaSesion::Preparacion(p) => self.dibujar_ventana(
+                frame,
+                region_mundo,
+                "Antes del combate",
+                &texto_preparacion(p, &self.partida),
+                None,
+                recursos,
+            ),
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
                 let paginas = self.paginas_evento(v);
                 let pagina = self.pagina.min(paginas.len().saturating_sub(1));
@@ -1949,6 +1966,7 @@ impl Interfaz {
         };
         let id = match &self.vista {
             VistaSesion::Encuentro(_) => return None,
+            VistaSesion::Preparacion(p) => p.mundo.lugar_jugador,
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => v.lugar,
             VistaSesion::Disponible(_)
             | VistaSesion::EsperandoOrdenes(_)
@@ -2047,6 +2065,7 @@ impl Interfaz {
         }
         match &self.vista {
             VistaSesion::Encuentro(v) => v.texto.clone(),
+            VistaSesion::Preparacion(_) => "Antes del combate".to_owned(),
             VistaSesion::EsperandoOrdenes(_) | VistaSesion::ProcesandoCierre { .. } => {
                 let f = self.partida.fecha_actual();
                 format!(
@@ -2132,6 +2151,15 @@ impl Interfaz {
             }
             ModoLocal::Normal => match &self.vista {
                 VistaSesion::Encuentro(_) => String::new(),
+                VistaSesion::Preparacion(p) => match p.momento {
+                    desert_tiger_app::MomentoPreparacion::Pregunta { .. } => {
+                        " [S] Sí  [N] No  [Q] Salir".into()
+                    }
+                    desert_tiger_app::MomentoPreparacion::Globo { .. } => {
+                        " [↑/↓] Parte  [←/→] Opción  [Enter] Confirmar  [Q] Salir".into()
+                    }
+                    _ => " [Enter] Seguir  [Q] Salir".into(),
+                },
                 VistaSesion::ResultadosCombates(_) => " [Enter] Salir  [Q] Salir".into(),
                 VistaSesion::EsperandoOrdenes(_) => {
                     " [Esc] Volver al campamento  [D] Desarrollo  [Q] Salir".into()
@@ -3061,6 +3089,23 @@ mod pruebas_pasos {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    /// Pasa la viñeta antes del combate con las teclas, con todo como
+    /// siempre (contrato 21, §5.1).
+    fn pasar_vineta(i: &mut Interfaz) {
+        let tecla = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        for _ in 0..200 {
+            let VistaSesion::Preparacion(p) = &i.vista else {
+                return;
+            };
+            match p.momento {
+                desert_tiger_app::MomentoPreparacion::Pregunta { .. } => {
+                    i.manejar_tecla(tecla(KeyCode::Char('n')))
+                }
+                _ => i.manejar_tecla(tecla(KeyCode::Enter)),
+            }
+        }
+        panic!("la viñeta no termina");
+    }
     use crossterm::event::KeyModifiers;
     use desert_tiger_app::{ConfiguracionPartida, cargar_contenido};
     use ratatui::Terminal;
@@ -3159,6 +3204,7 @@ mod pruebas {
             "Copa de las Dos Mareas"
         );
         i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
         assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.recuperacion));
         let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
         let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
@@ -3253,6 +3299,7 @@ mod pruebas {
         assert!(i.objetivos_ataque.is_none());
         i.manejar_tecla(tecla(KeyCode::Char('r')));
         i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
         assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.rescate));
         let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
         let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
@@ -3280,6 +3327,11 @@ mod pruebas {
             {
                 assert!(pantalla(&i).contains("@"));
                 vio_a_tamin = true;
+            }
+            // Si el espía no los metió sin ser vistos, la alarma ya sonó y
+            // el plan pregunta (contrato 21, §6): Enter elige por defecto.
+            if matches!(&i.vista, VistaSesion::Encuentro(v) if v.decision.is_some()) {
+                i.manejar_tecla(tecla(KeyCode::Enter));
             }
             i.avanzar_animacion(Duration::from_secs(1));
         }
@@ -3375,6 +3427,7 @@ mod pruebas {
             .position(|o| o.nombre() == "Gorun el Tragahuesos")
             .unwrap();
         i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
         let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
         let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
         let mut contacto = false;
@@ -3449,6 +3502,7 @@ mod pruebas {
             .position(|o| o.nombre() == "Gorun el Tragahuesos")
             .unwrap();
         i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
         let suspendido = i
             .partida
             .encuentro_suspendido()
@@ -3532,6 +3586,7 @@ mod pruebas {
         let (opciones, foco) = i.objetivos_ataque.as_mut().unwrap();
         *foco = opciones.iter().position(|o| o.nombre() == "Miraz").unwrap();
         i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
         let VistaSesion::Encuentro(inicial) = i.vista.clone() else {
             panic!("{:?}", i.vista)
         };
@@ -3671,6 +3726,7 @@ mod pruebas {
         let (opciones, foco) = i.objetivos_ataque.as_mut().unwrap();
         *foco = opciones.iter().position(|o| o.nombre() == "Kazir").unwrap();
         i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
         assert!(matches!(&i.vista, VistaSesion::Encuentro(v)
             if v.tipo.asentamiento == desert_tiger_app::Asentamiento::Campamento));
         i.manejar_tecla(tecla(KeyCode::Enter));
@@ -5691,7 +5747,9 @@ mod pruebas {
                 VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                     panic!("vista inesperada durante Viajar")
                 }
-                VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
+                VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                 VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
             }
         }
@@ -6572,4 +6630,90 @@ fn tabla_combates(filas: &[desert_tiger_app::FilaCombatePrueba]) -> String {
     }
     texto.push_str("Los registros de cada combate quedaron en target/registros-combate.");
     texto
+}
+
+/// La tecla, en la viñeta antes del combate (contrato 21, §2). La pantalla
+/// definitiva es la de la etapa 5; esta es provisoria.
+fn accion_preparacion(
+    momento: &desert_tiger_app::MomentoPreparacion,
+    tecla: KeyCode,
+) -> Option<desert_tiger_app::AccionPreparacion> {
+    use desert_tiger_app::{AccionPreparacion as A, MomentoPreparacion as M};
+    match momento {
+        M::Pregunta { .. } => match normalizar_letra(tecla) {
+            Some('s') => Some(A::Responder(true)),
+            Some('n') => Some(A::Responder(false)),
+            _ => None,
+        },
+        M::Globo { .. } => match tecla {
+            KeyCode::Up => Some(A::Mover {
+                parte: -1,
+                opcion: 0,
+            }),
+            KeyCode::Down => Some(A::Mover {
+                parte: 1,
+                opcion: 0,
+            }),
+            KeyCode::Left => Some(A::Mover {
+                parte: 0,
+                opcion: -1,
+            }),
+            KeyCode::Right => Some(A::Mover {
+                parte: 0,
+                opcion: 1,
+            }),
+            KeyCode::Enter => Some(A::Avanzar),
+            _ => None,
+        },
+        _ => (tecla == KeyCode::Enter).then_some(A::Avanzar),
+    }
+}
+
+/// El texto provisorio de la viñeta.
+fn texto_preparacion(p: &desert_tiger_app::VistaPreparacion, partida: &Partida) -> String {
+    use desert_tiger_app::MomentoPreparacion as M;
+    let mut s = match &p.momento {
+        M::Dice { nombre, texto, .. } => format!("{nombre}: «{texto}»"),
+        M::Pista { texto } => format!("({texto})"),
+        M::Pregunta { texto } => format!("({texto})\n\n[S] Sí   [N] No"),
+        M::Globo {
+            partes,
+            actual,
+            texto,
+        } => {
+            let mut s = String::new();
+            for (i, parte) in partes.iter().enumerate() {
+                let marca = if i == *actual { "›" } else { " " };
+                let opciones: Vec<String> = parte
+                    .opciones
+                    .iter()
+                    .enumerate()
+                    .map(|(k, o)| {
+                        if k == parte.elegida {
+                            format!("[{o}]")
+                        } else {
+                            o.clone()
+                        }
+                    })
+                    .collect();
+                s.push_str(&format!(
+                    "{marca} {}: {}\n",
+                    parte.nombre,
+                    opciones.join("  ")
+                ));
+            }
+            s.push_str(&format!("\n({texto})"));
+            s
+        }
+        M::Montaje { piezas } if piezas.is_empty() => "Cada uno va como siempre.".to_owned(),
+        M::Montaje { piezas } => piezas
+            .iter()
+            .map(|(actor, pieza)| format!("{}: {pieza}", partida.nombre_actor_dialogo(*actor)))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    };
+    if !p.mesa.is_empty() {
+        s.push_str(&format!("\n\nEn la mesa: {}.", p.mesa.join(", ")));
+    }
+    s
 }

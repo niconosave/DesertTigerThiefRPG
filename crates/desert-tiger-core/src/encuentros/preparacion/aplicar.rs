@@ -97,7 +97,7 @@ impl Encuentro {
 
     /// Aplica lo elegido, en el orden de §6. Retirarse no se aplica: lo
     /// resuelve la sesión.
-    pub fn aplicar_preparacion(&mut self, r: &Reconocimiento, e: &Eleccion) {
+    pub fn aplicar_preparacion(&mut self, sin_alarma: Option<NivelArmadura>, e: &Eleccion) {
         if e.como == Como::Retirarse {
             return;
         }
@@ -113,9 +113,7 @@ impl Encuentro {
             self.fichas[i].equipo = q;
         }
         // 2. La alarma: si el espía no pasó o la armadura no cumple.
-        let cumple = r
-            .sin_alarma
-            .is_some_and(|n| self.nivel_armadura(&Eleccion::default()) <= n);
+        let cumple = sin_alarma.is_some_and(|n| self.nivel_armadura(&Eleccion::default()) <= n);
         if !cumple {
             self.abrir_combate();
             return;
