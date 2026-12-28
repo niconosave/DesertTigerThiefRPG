@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-103 |
-| Estado | Pendiente: espera el visto bueno del usuario al contrato 21 y a sus dos decisiones abiertas (§8) |
+| Estado | En curso: aprobado por el usuario (2026-12-28), código autorizado |
 | Creado | 2026-12-28 |
 | Actualizado | 2026-12-28 |
 
@@ -195,7 +195,8 @@ se tocan a mano, sin formatear.
     - la mesa con la pila;
     - el globo de pensamiento sobre el retrato del jugador, para las pistas,
       los sí o no y el plan, con la negrita y las flechas;
-    - los parlamentos en la banda de diálogo, con el foco en quien habla;
+    - los parlamentos como subtítulos (contrato 21, §10.1), también en los
+      eventos, con el foco en quien habla;
     - el montaje.
 21. [ ] **Compilar y mirar la viñeta** en una terminal de tamaño normal y en una
     chica. Commit de la etapa.

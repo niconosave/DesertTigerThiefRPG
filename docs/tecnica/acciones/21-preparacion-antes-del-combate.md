@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (2026-12-28). Espera el visto bueno del usuario y una decisión abierta (§8) |
+| Estado | Aprobado por el usuario (2026-12-28), con las dos decisiones de §8 resueltas |
 | Versión | 0.1 |
 | Fecha | 2026-12-28 |
 | Diseño | [Preparación antes del combate](../../diseno/preparacion-antes-del-combate.md), §1 a §25 |
@@ -290,12 +290,14 @@ si toma la lanza, va de principal.
    nadie propone ir escondido, el grupo toma el camino básico. En un lugar
    civilizado, el camino básico empieza sin alarma, pero no es ir escondido:
    el grupo **entra a la vista**, y los guardias dan la alarma cuando lo ven.
-   **Propuesta:** que deje de pasar solo, como dice la regla. Coincide con la
+   **Aprobado** (2026-12-28): deja de pasar solo. Con alguien cauto en el grupo
+   (o quien conoce las entradas especiales), en la ciudad alcanza: el chequeo
+   siempre sale bien y alguien lo propone. ~~Propuesta:~~ que deje de pasar solo, como dice la regla. Coincide con la
    regla 24 de caminos de infiltración: un grupo de guerreros no busca
    infiltrarse, se acerca y se manda.
 2. **El casco cerrado del caballero.** Ninguna parte del globo elige cascos,
    porque no molestan. **Propuesta:** «armadura pesada» también toma el casco
-   cerrado, si lo tiene entre sus opcionales.
+   cerrado, si lo tiene entre sus opcionales. **Aprobado** (2026-12-28).
 
 ## 9. Las frases
 
@@ -318,8 +320,8 @@ tanda la escribo yo y el usuario la corrige.
 ## 10. Lo que se ve
 
 - **El fondo** es el mapa con los retratos del grupo, como en los eventos.
-- **Los parlamentos** usan la banda de diálogo de los eventos, con el foco en
-  quien habla ([componente 28](../componentes/28-dialogos-eventos-narrativos.md#presentación-en-la-terminal)).
+- **Los parlamentos** ~~usan la banda de diálogo de los eventos~~ van como
+  subtítulos (§10.1), con el foco en quien habla ([componente 28](../componentes/28-dialogos-eventos-narrativos.md#presentación-en-la-terminal)).
 - **El globo de pensamiento** sale del retrato del personaje del jugador. Lo
   dibuja el código. Sirve para las pistas, para los sí o no y para el plan.
 - **La mesa** la dibuja el código, en el medio, con la pila del equipo por
@@ -333,6 +335,15 @@ tanda la escribo yo y el usuario la corrige.
   de su dueño, junto al retrato, como el escudo y la lanza en el tablero. Ponerla
   sobre el dibujo del retrato (el casco en la cabeza) queda para después: cada
   retrato es distinto.
+
+### 10.1. Los diálogos como subtítulos
+
+Pedido del usuario (2026-12-28): en vez de la caja negra con el texto adentro,
+el diálogo aparece **como los subtítulos de una película**: flotando sobre la
+imagen, en la parte de abajo de la pantalla, sin caja. Vale para todos los
+diálogos (los eventos y esta viñeta). No es complicado: es cambiar cómo se
+dibuja la banda de diálogo del componente 28 (sin fondo, texto centrado con
+borde oscuro para que se lea sobre cualquier dibujo), sin tocar cómo avanza.
 
 ## 11. Inventario del código
 
@@ -377,8 +388,8 @@ opciones, aplicación, hora, sesión, pantalla y registros.
 | Actor | Antes | Después |
 |---|---|---|
 | Ashur, el príncipe (jugador) | — | ordenado |
-| Nadin, el sirviente | — | cauto |
-| Rashak, el pirata ladrón | — | agresivo |
+| Nadin, el sirviente | — | ~~cauto~~ agresivo |
+| Rashak, el pirata ladrón | — | ~~agresivo~~ cauto (es ladrón) |
 | Samir | — | agresivo |
 | Kazir | astuto | cauto |
 | Hazek («prefiere intimidar antes de arriesgarse») | — | cauto, y clase bandido |
