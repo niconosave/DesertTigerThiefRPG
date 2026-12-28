@@ -565,3 +565,158 @@ Hay que decidir. Ya figura en mejoras futuras («elegir la hora»).
 4. **La hora** (§10.6).
 5. **Las frases**: qué situaciones tienen frases, y con qué oficio y
    personalidad.
+
+## 11. Quinta vuelta (2026-12-27)
+
+### 11.1. Respuestas del usuario
+
+- **El nombre.** «Explorador» le suena a quien viaja a tierras nuevas y dibuja
+  el mapa. Lo que tiene en mente es el guerrero que se adelanta al ejército, a
+  caballo y con equipo liviano, a ver cuánto ve del enemigo; los de los dos
+  bandos se cruzan y pelean para que el otro no sepa dónde están. «Hostigador»
+  no sirve: solo dice que tiran dardos. «Batidor» le suena español, pero se
+  puede usar. Está indeciso y abierto a argumentos.
+- **Los planes como rol, reinterpretados:**
+  - **Asaltar**: no dar vueltas ni hacer planes; ir por el camino más rápido y
+    pegarle a quien se cruce. Sin cuidado de avisar, y sin consideración por el
+    otro: no importa si es honorable.
+  - **De frente, avisando**: una redada a caballo, a la carga, pasando por
+    arriba de lo que se cruce.
+  - **Escondidos, como ladrón**: pasar desapercibido, entrar y salir sin ser
+    descubierto.
+  - **Escondidos, como asesino**: esconderse para hacer daño desde las sombras;
+    al guardia despistado lo matan ahí mismo, y no se van hasta hacer un
+    desastre. El usuario nota que se parecen a infiltrarse y emboscar.
+  - Más adelante, otros: hacerse pasar por otros y, adentro, hacer estragos.
+    Quizás con planes nuevos.
+- **La alarma**: el espía hace un chequeo; si sale bien, encontró cómo meter al
+  grupo sin que lo vean, y eso se le ofrece al jugador como opción. Si falla,
+  no. Acercarse solo a espiar es una cosa; meter a un grupo de guerreros, otra.
+  Si no, el combate empieza con los enemigos ya alertas.
+- **Quien cuenta lo averiguado es el que reconoció.**
+- **Juntar montaraz y rastreador en una sola**: sí.
+- **La hora**: volver a generar el mismo escenario, con la misma semilla y otra
+  hora. Ejemplo: el espía vuelve, cuenta que son muchos y bien armados; el
+  jugador se asusta; el espía propone otra hora; el jugador acepta. Se genera
+  de nuevo, el espía vuelve a reconocer y cuenta de nuevo. Esta vez no se
+  ofrece otra hora: van o se retiran. Ahora sabe que esos guardias peligrosos
+  duermen, pero no sabe todo, y hay lugar para el miedo.
+- **Las frases**: el usuario arma los conceptos y la lógica; yo escribo cada
+  frase.
+- **Las clases:**
+  - **Bandido** (clase nueva): del campo, a caballo, poca armadura, espada,
+    escudo y casco. El bárbaro de las razias.
+  - **Ladrón**: de la ciudad. Amenaza con cuchillo en un callejón, roba
+    bolsillos, se mete en las casas de los ricos.
+  - **Explorador no es una clase**: es un interés. El que vive en el monte o el
+    bosque con su tribu, en carpas, caza, tiene arco y flechas, no usa casco ni
+    armadura, y guía caravanas porque conoce el terreno. Eso sería una clase
+    aparte, quizás **salvaje**; dentro de la tribu, unos son más guerreros y
+    otros más exploradores.
+
+### 11.2. Sobre los nombres
+
+Argumentos *(agregados míos)*:
+
+- **Para la clase del monte: «montaraz».** Es la palabra castellana para quien
+  anda y vive en los montes, y es menos despectiva que «salvaje». Ya existe
+  como característica (rutas por la montaña al viajar). Si la volvemos clase,
+  esas rutas salen de la clase, y la característica desaparece.
+- **Para la habilidad de reconocer: «baqueano».** Es bien latinoamericano: el
+  que conoce el terreno, sus caminos y atajos, y guía. Es lo del montaraz que
+  guía caravanas, y no confunde con el que dibuja mapas. Contra: no dice nada
+  de la guerra.
+- **Para el guerrero que se adelanta: «batidor».** Es el término militar
+  exacto: el que va delante batiendo el campo para reconocerlo. En la Edad
+  Media se decía también **corredores**. Contra: suena español.
+- **«Adalid»** era el guía de las partidas que entraban en tierra enemiga. Hoy
+  se entiende como «líder», así que confunde.
+
+Recomiendo: **montaraz** para la clase, y **una sola característica** para
+reconocer y guiar sin ser visto. Para ella, «batidor» si queremos el sabor de
+guerra, o «baqueano» si queremos el sabor del terreno. El resto del sabor lo
+dan las clases (§11.4).
+
+### 11.3. Los planes como rol: cómo encaja en el código
+
+| Rol | En el código hoy | Qué falta |
+|---|---|---|
+| **Asaltar**: al primero que se cruce | Asaltar | Nada |
+| **A la carga, avisando** | Asaltar | El grito que da la alarma (y la carga a caballo, cuando haya caballos) |
+| **Como ladrón**: entrar y salir sin ser visto | Infiltrarse | Nada |
+| **Como asesino**: daño desde las sombras | Emboscar se parece: se acerca escondido a un lugar desde donde ve al objetivo y desde ahí se escabulle o carga | Emboscar hoy va por **el** objetivo. «Matar al guardia despistado al paso» y «no irse hasta hacer un desastre» no existen |
+
+**Un problema:** hoy infiltrarse o emboscar no se elige: sale de a qué vinieron
+(llevarse algo o atacar a alguien). Si el jugador elige «como asesino» para
+llevarse un botín, hay que ver qué significa: ¿matan al paso y después se
+llevan el botín? Recomiendo, para la primera versión, ofrecer **solo el
+escondido que corresponde** a la misión, con el nombre del rol que le
+corresponde, y dejar el otro para cuando hagamos esas piezas.
+
+### 11.4. La hora: tiene sentido, con dos cuidados
+
+La idea funciona, y el orden es bueno: la segunda vez no hay otra hora, así
+que la decisión pesa. Dos cosas a tener en cuenta:
+
+1. **La misma semilla no garantiza el mismo lugar.** Al cambiar la hora cambia
+   quién duerme y qué puertas tienen llave. Si eso hace que el azar se use
+   distinto durante la generación, después puede cambiar también dónde se pone
+   la gente. Hay que asegurar que el lugar y la gente salgan iguales y que solo
+   cambie lo que depende de la hora. Es trabajo del código, y se puede probar.
+2. **El segundo reconocimiento puede salir peor que el primero.** El espía tira
+   de nuevo y puede no ver lo que ya había visto. Propuesta: lo que no depende
+   de la hora (los lugares, los caminos, cómo están armados) **se conserva** del
+   primer reconocimiento; se tira de nuevo solo lo que cambia con la hora
+   (quién está despierto, dónde, las rondas, las puertas con llave).
+
+### 11.5. La alarma al empezar: qué falta
+
+Lo que hay que organizar es poco:
+
+- **Dónde rige**: «en el campo» hay que traducirlo a los escenarios que hay
+  (campamento, fuerte, descampado sí; palacio y gran puerto, en la ciudad, no).
+- **Cómo empiezan alertas**: el código ya sabe empezar con la alarma dada (lo
+  usan los combates de prueba). Es reusar eso.
+
+Lo demás ya está dicho.
+
+### 11.6. Propuesta: el espía
+
+**Quién.** Uno solo, elegido solo: el de **mejor bono** para el lugar. El bono
+sale de:
+
+- **la clase, según el terreno**: el ladrón, en la ciudad; el bandido y el
+  montaraz, en el campo;
+- **la característica de reconocer** (batidor o baqueano), en cualquier lado.
+
+Entre iguales, el líder elige *(agregado mío: el primero del grupo)*. Si nadie
+tiene bono, igual va uno, con menos chances. Así un grupo sin espía sabe poco,
+como pediste.
+
+**Qué averigua.** Cada cosa es un chequeo. Si sale bien, se descubre como si la
+hubieran visto. Para el sabor de cada oficio, algunas cosas solo las intenta
+quien tiene el oficio:
+
+| Qué | Quién lo intenta | Qué se descubre |
+|---|---|---|
+| Los guardias: cuántos y cómo están armados | cualquiera | Los guardias que se ven desde afuera |
+| Por dónde hacen la ronda | cualquiera | Las rondas de esos guardias |
+| Las formas de entrar | cualquiera | Los lugares donde empiezan los caminos de aventurero |
+| Las entradas de ladrón | ladrón | Los caminos de ladrón (hoy ya los conoce si va un ladrón) |
+| Las puertas con llave | ladrón | Si las puertas de esos caminos tienen llave |
+| Una hora mejor | ladrón | Propone otra hora (§11.4) |
+| Cómo meter al grupo sin que lo vean | bandido, montaraz o quien tenga la característica de reconocer, en el campo | La opción de empezar sin alarma (§11.5) |
+
+**Cuándo.** Al empezar la viñeta, antes de que hablen. Después el espía cuenta
+lo que vio.
+
+**Fuera de la viñeta** *(agregado mío)*: la misma acción podría servir al viajar
+(por ejemplo, ver si hay alguien en el camino), por eso conviene armarla como
+una acción del juego, no solo de la viñeta.
+
+**Para decidir:**
+
+1. ¿La tabla de qué averigua cada oficio va bien? ¿Falta o sobra algo?
+2. ¿La dificultad es la misma para todo, o algunas cosas son más difíciles
+   (por ejemplo, las rondas más que contar guardias)?
+3. ¿El tamaño del grupo pesa solo en «meter al grupo», o también en otras?
