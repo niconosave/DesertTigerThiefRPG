@@ -817,3 +817,81 @@ casi:
 
 Y lo del ladrón queda como en §11.6: entradas de ladrón, puertas con llave y
 una hora mejor.
+
+### 12.6. Respuestas (2026-12-28)
+
+- La tabla de §12.5 sirve, pero **no es del bandido y el hostigador**: es lo que
+  se averigua **cuando se ataca un lugar del campo**. La del ladrón (§11.6), la
+  de la ciudad.
+- El ladrón rinde más en la ciudad; el bandido y el hostigador, en el campo.
+- **Equipo de las clases nuevas**: hostigador y bandido, espada, escudo chico y
+  coraza. *(Agregado mío: al bandido el usuario le había puesto casco en §11.1;
+  falta confirmar si lo lleva.)* Más adelante, armas y armaduras propias para
+  las dos (anotado en mejoras futuras).
+
+## 13. Los planes como rol: buscar los que faltan
+
+El plan se elige **después** de que el espía cuenta lo que vio. Con eso, el
+jugador decide cómo encarar. El objetivo: si el jugador quiere jugar un rol
+(el ladrón sigiloso, el bárbaro), el juego le da las herramientas para
+hacerlo. Para eso hay que entender qué son esos roles, mirando películas,
+novelas, poemas épicos.
+
+### 13.1. Lo que ya está
+
+| Rol | La escena típica | En el juego |
+|---|---|---|
+| **El bárbaro** | Entran rompiendo, al primero que se cruza | Asaltar |
+| **La razia** | La carga a caballo, avisada, pasando por arriba | Asaltar con el enemigo alerta |
+| **El ladrón** | Entrar y salir sin que nadie se entere | Infiltrarse |
+| **El asesino** | La muerte que sale de las sombras | Emboscar |
+
+### 13.2. Roles que se podrían sumar
+
+Propuestas mías, para discutir. Para cada una, qué pide del juego y qué hay
+hoy.
+
+**Con piezas que ya existen o casi:**
+
+1. **La distracción.** Unos hacen ruido o fingen un ataque por la puerta
+   principal y, mientras los guardias van para allá, los otros entran por
+   atrás. Es la escena clásica de los golpes en equipo. *Hoy*: los guardias ya
+   van a investigar los ruidos. *Falta*: partir al grupo en dos, con un plan
+   para cada parte.
+2. **El que entra solo.** El ladrón se mete solo y los demás esperan afuera,
+   listos para cubrir la huida. *Hoy*: está propuesto como «mandar a uno a
+   colarse». *Falta*: el plan de la parte que espera.
+3. **Atraerlos a la trampa.** Unos provocan a los defensores y huyen hacia un
+   paso angosto, donde el resto espera formado. Es la escena de los pocos
+   contra muchos en un desfiladero. *Hoy*: existe «resistir» (hacerse fuertes
+   en un lugar fácil de defender). *Falta*: la provocación, y que los
+   defensores salgan a perseguir. Esto último ya está en la deuda («los
+   defensores no salen a buscar al grupo»).
+4. **El golpe de noche.** Atacar mientras duermen. *Hoy*: la hora ya cambia
+   quién duerme, y el ladrón puede proponer otra hora (§11.4). Más que un plan,
+   es una condición que se suma a cualquiera de los otros.
+
+**Con piezas nuevas:**
+
+5. **El disfraz.** Pasar por otros (mercaderes, músicos, guardias, un
+   prisionero que traen) y, una vez adentro, actuar. Es el caballo de Troya.
+   *Hoy*: los guardias ya distinguen si **desconfían** del grupo o no, y si no
+   desconfían, el grupo puede caminar a la vista. *Falta*: el disfraz como
+   decisión, y qué lo delata.
+6. **El soborno o el hombre de adentro.** Alguien de adentro deja una puerta
+   abierta o mira para otro lado. *Falta*: casi todo; tocaría las relaciones con
+   la gente del lugar.
+7. **El desafío.** El campeón del grupo desafía al jefe a un duelo, delante de
+   todos. Es la escena de los poemas épicos. *Falta*: el duelo y que los
+   defensores lo respeten (o no).
+8. **El incendio.** Prender fuego y atacar en la confusión. *Falta*: el fuego,
+   que es un sistema grande.
+9. **Soltar a los cautivos.** Liberar a los prisioneros o esclavos para que se
+   rebelen y hagan el caos. *Falta*: que los liberados actúen por su cuenta.
+
+### 13.3. Cómo encaja en la viñeta
+
+Cada rol se ofrece solo si tiene sentido (la misión, lo que saben, quién va).
+Por ejemplo: la distracción, solo si conocen al menos dos entradas; el que
+entra solo, solo con un ladrón; la trampa, solo si conocen un paso angosto. Así
+lo que averiguó el espía abre o cierra planes, y la información importa.

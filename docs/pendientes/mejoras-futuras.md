@@ -105,6 +105,9 @@ Revisión completa de la documentación: 2026-12-27.
   jabalinas; también tirar por una aspillera. Suma muchas variables al
   combate, así que va **después** de la preparación antes del combate.
 - **Escenas chicas** para que el combate se sienta más ágil.
+- **Equipo propio del hostigador y el bandido** (2026-12-28): armas y
+  armaduras nuevas para las dos clases. Detalle:
+  [preparación antes del combate, §12.6](../diseno/preparacion-antes-del-combate.md).
 
 ## Escenarios y personajes
 
