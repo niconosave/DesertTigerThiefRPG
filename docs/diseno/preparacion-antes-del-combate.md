@@ -1498,17 +1498,18 @@ solo cuesta (menos defensa) y no da nada. Para probar la viñeta alcanza.
   las entradas de ladrón. Con un ladrón en el grupo, conoce las que empiezan en
   los lugares que ve desde donde arranca, y las demás las va viendo al caminar.
 
-Cómo encaja *(agregado mío, para confirmar)*: las entradas de ladrón se conocen
-de dos maneras:
+~~Cómo encaja *(agregado mío, para confirmar)*: las entradas de ladrón se conocen
+de dos maneras:~~ Mal entendido: mezclé el código de hoy con la regla del
+usuario. Corregido en §23.1.
 
-1. **Con los ojos del ladrón del grupo**, sin tirar: las que empiezan en un
-   lugar que el grupo vio por sí mismo, al empezar o caminando. Es lo de hoy.
-2. **Por el espía, si es ladrón**, con su chequeo: las de los lugares que el
-   espía vio de lejos.
+1. ~~**Con los ojos del ladrón del grupo**, sin tirar: las que empiezan en un
+   lugar que el grupo vio por sí mismo, al empezar o caminando. Es lo de hoy.~~
+2. ~~**Por el espía, si es ladrón**, con su chequeo: las de los lugares que el
+   espía vio de lejos.~~
 
-Si el espía no es ladrón, el grupo sabe dónde quedan los lugares que vio el
+~~Si el espía no es ladrón, el grupo sabe dónde quedan los lugares que vio el
 espía, pero sus entradas de ladrón no: las ve el ladrón del grupo cuando llega.
-Así el cambio **no le saca nada al combate de hoy**: el espía solo suma.
+Así el cambio **no le saca nada al combate de hoy**: el espía solo suma.~~
 
 ### 22.2. Las armas grandes
 
@@ -1545,8 +1546,9 @@ filtro queda para las otras opciones.
 Falta definir *(agregado mío)*: el campamento y el fuerte, que están en el
 campo, también tienen entradas de ladrón («por detrás del corral», «la
 poterna»). La tabla del ladrón es la de la ciudad. ¿Si el espía es un ladrón en
-el campo, tira también por las entradas de ladrón? Propuesta: sí, la fila de
-las entradas de ladrón vale en cualquier lugar.
+el campo, tira también por las entradas de ladrón? ~~Propuesta: sí, la fila de
+las entradas de ladrón vale en cualquier lugar.~~ Respondido en §23.3: en el
+campo no hay entradas de ladrón.
 
 ### 22.6. Las personalidades de las discusiones (propuesta)
 
@@ -1566,19 +1568,19 @@ Lo que hay hoy en el contenido:
 («Disciplinado» y «guerrero» no son personalidades: una es de los guardias que
 no se distraen, la otra dice que sabe pelear.)
 
-**Propuesta** *(agregado mío)*: **tres, una por cada lado de la discusión**, todas
-de las que ya existen:
+~~**Propuesta** *(agregado mío)*: **tres, una por cada lado de la discusión**, todas
+de las que ya existen:~~ Reemplazada en §23.2.
 
 | Personalidad | Para qué lado tira | Ejemplo |
 |---|---|---|
-| **Orgulloso** | De frente: la carga o asaltar | «No vamos a entrar escondidos como ladrones.» |
-| **Astuto** | Escondido: como ladrón o como asesino | «Si entramos por la poterna, ni se enteran.» |
-| **Calculador** | Lo que menos arriesga: ir como pide el espía, o retirarse | «Son demasiados. Mejor volvemos otro día.» |
+| ~~**Orgulloso**~~ | ~~De frente: la carga o asaltar~~ | ~~«No vamos a entrar escondidos como ladrones.»~~ |
+| ~~**Astuto**~~ | ~~Escondido: como ladrón o como asesino~~ | ~~«Si entramos por la poterna, ni se enteran.»~~ |
+| ~~**Calculador**~~ | ~~Lo que menos arriesga: ir como pide el espía, o retirarse~~ | ~~«Son demasiados. Mejor volvemos otro día.»~~ |
 
-- **Severo y riguroso** quedan afuera de la viñeta: no tiran para ningún lado
-  del plan.
-- **El que se tira al peligro** (§19) no tiene personalidad hoy. Propuesta: no
-  sumarla; para el lado de frente alcanza con orgulloso.
+- ~~**Severo y riguroso** quedan afuera de la viñeta: no tiran para ningún lado
+  del plan.~~
+- ~~**El que se tira al peligro** (§19) no tiene personalidad hoy. Propuesta: no
+  sumarla; para el lado de frente alcanza con orgulloso.~~
 
 ### 22.7. Lo que falta del usuario: el equipo opcional
 
@@ -1595,3 +1597,79 @@ clase, con las categorías de §21.7 y §22.2–22.3:
 | Persona | espada | — | — | — |
 | Hostigador (nueva) | espada | chico | — | coraza (ligera) |
 | Bandido (nueva) | espada | chico | ¿? (§12.6) | coraza (ligera) |
+
+## 23. Respuestas (2026-12-28)
+
+### 23.1. El ladrón: la regla, de nuevo y bien
+
+Me había confundido mezclando cómo anda hoy el código con la regla del usuario.
+La regla:
+
+- **Tener un ladrón no alcanza.** Las cosas de la tabla que son «solo ladrón»
+  (§11.6: las entradas de ladrón, las puertas con llave) se conocen **solo si el
+  espía es un ladrón y pasa el chequeo** de cada una.
+- **Si el espía no es ladrón, no hay chequeo**: esas cosas no se pueden
+  descubrir de ninguna manera.
+- Las demás filas de la tabla las puede chequear **cualquier espía**.
+- **En el combate no se tira nada.** Lo que el grupo sabe de entradas de
+  ladrón es lo que averiguó el espía. *(Agregado mío, como consecuencia: al
+  caminar no aparecen solas.)*
+
+Lo que cambia en el código: hoy, con un ladrón en el grupo, las entradas de
+ladrón de los lugares que el grupo ve se conocen solas, sin tirar. Esa parte
+**se va**, y la reemplaza el chequeo del espía. *(Agregado mío: el cambio se
+hace junto con la viñeta, no antes. Si no, los combates de hoy, que no tienen
+espía, se quedarían sin entradas de ladrón.)*
+
+### 23.2. Las personalidades
+
+Respuesta del usuario a §22.6:
+
+- **Orgulloso no es ir de frente**: un ladrón también puede estar orgulloso de
+  lo bien que roba. Queda como está, fuera de la viñeta.
+- **Agresivo**: el que quiere ir siempre de frente. Es directo, no le gustan
+  las complicaciones.
+- **Cauto**: el que quiere ir siempre con sigilo.
+- **Astuto y calculador** se parecen demasiado: van a ser una sola.
+- **Severo y riguroso** también: se juntan en **ordenado**.
+- Falta una tercera predilección para el combate.
+
+Propuestas *(agregado mío)*:
+
+- **Astuto y calculador se juntan en cauto.** Si se juntaran en otra
+  personalidad, esa y cauto se pisarían: las dos sopesan riesgos y prefieren
+  que no los vean. Cauto también es el que propone retirarse cuando el riesgo
+  es demasiado: «son demasiados, mejor volvemos otro día».
+- **La tercera, ordenado** (la que propuso el usuario al juntar severo y
+  riguroso): **quiere un plan y que cada uno cumpla su parte**. En la viñeta,
+  apoya el plan del líder y las condiciones del espía, y protesta si se
+  improvisa. En el combate, más adelante, pelea en su lugar, junto a los suyos,
+  sin salir a perseguir solo (encaja con la formación pendiente). No se pisa con
+  agresivo y cauto: esas dos dicen **por dónde** ir; ordenado, **cómo** se va.
+- Otra posible, si hiciera falta: **protector**, el que cuida a los suyos. En la
+  viñeta pide ir bien protegidos; en el combate va a ayudar al caído y lo saca
+  (el acarreo ya existe). No la sumaría ahora.
+
+Qué cambia en el contenido, cuando se haga: Zahrim, Miraz y Neshra
+(calculador) y Sahmun y Kazir (astuto) pasan a cauto. Dahran (severo) y Zulema
+(riguroso) pasan a ordenado.
+
+### 23.3. El campamento y el fuerte: entradas de hostigador
+
+El usuario: en el campo **no hay entradas de ladrón**; podría haber **entradas
+de hostigador**.
+
+Hoy en el código hay dos entradas de ladrón en el campo:
+
+- **Por detrás del corral**, en el campamento. Salió de un ejemplo del usuario
+  (regla 24 de caminos de infiltración): con un ladrón, el grupo encuentra un
+  camino por atrás del campamento, por donde no lo ven, hasta el rehén.
+- **La poterna**, en el fuerte. Fue agregado mío: la puerta chica y escondida
+  de atrás, el punto débil de la ciudadela.
+
+**Propuesta:** las dos pasan a ser **entradas de hostigador**. Son justo lo que
+sabe ver quien asalta campamentos y fortalezas: el lado de atrás que no miran
+los centinelas y la puerta chica que nadie vigila. Funcionan igual que las de
+ladrón: solo si el espía es hostigador o bandido, y pasa el chequeo. Entradas
+de hostigador nuevas, mejor pensarlas mirando los planos del campamento y del
+fuerte, cuando se arme esa parte.
