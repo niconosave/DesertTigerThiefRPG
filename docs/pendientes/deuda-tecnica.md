@@ -106,6 +106,15 @@ Revisión completa de la documentación: 2026-12-27.
 
   Detalle: [PLAN-2026-092](../planes/completados/2026-12-20-92-combate-sin-parches.md),
   «Anotado para después».
+- **El gran puerto y el fuerte, el doble de lentos a la vista** (2026-12-28).
+  Desde que el grupo entra por el camino básico en vez de escondido
+  (PLAN-2026-103, etapa 2), cada pulso tarda el doble en el gran puerto y en
+  el fuerte; en el palacio y los campamentos, menos. No hay alarma al empezar
+  en un lugar civilizado: la alarma llega cuando ven al grupo. En el gran
+  puerto casi todos son civiles, así que llama la atención que les cambie
+  tanto. Sin averiguar todavía: el usuario lo quiere mirar al terminar el
+  plan. Se reproduce con la medición de los pulsos, comparando la etapa 1
+  (852e041) contra la etapa 2 (8d0de8f).
 
 ## Limpieza
 
