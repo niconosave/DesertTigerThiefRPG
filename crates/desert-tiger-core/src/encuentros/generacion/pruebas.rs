@@ -3176,3 +3176,94 @@ fn el_equipo_de_cada_opcion() {
         assert_eq!(e.equipo_elegido(&f, &eleccion), esperado, "fila {k}");
     }
 }
+
+/// Con otra hora, el mismo plano y la misma gente en su lugar: solo cambian
+/// los que a esa hora no están o duermen (contrato 21, §13, 6).
+#[test]
+fn con_otra_hora_el_mismo_plano_y_la_misma_gente() {
+    let mundos = [
+        ("palacio", palacio().bien(2, &["tesoro", "grande"]).mundo()),
+        ("calle", Ficticio::nuevo(&["civilizado"], 4).mundo()),
+        (
+            "fuerte",
+            Ficticio::nuevo(&["fortaleza"], 3)
+                .con(
+                    TipoRelacion::Gobierna,
+                    a(2),
+                    ExtremoRelacion::Lugar(lugar(0)),
+                )
+                .mundo(),
+        ),
+    ];
+    let mut con_menos = 0;
+    for (nombre, m) in &mundos {
+        let mision = if *nombre == "palacio" {
+            Mision::Robar(objeto())
+        } else {
+            Mision::Matar(actor(2))
+        };
+        for s in 0..4u64 {
+            let con = |hora: u8| {
+                let mut sit = situacion(mision);
+                sit.hora = hora;
+                Encuentro::generar(m, &ClasesPersonaje::de_prueba(), &sit, s, &mut Lcg(s)).unwrap()
+            };
+            let (tarde, noche) = (con(crate::encuentros::HORA_DE_LLEGADA), con(2));
+            let caso = format!("{nombre} {s}");
+            // El segundo reconocimiento conserva las formas de entrar y no
+            // propone otra hora.
+            {
+                use crate::encuentros::preparacion::Dato;
+                let de_entrar = |r: &crate::encuentros::preparacion::Reconocimiento| {
+                    r.tiradas
+                        .iter()
+                        .filter(|t| {
+                            matches!(t.dato, Dato::FormaDeEntrar(_) | Dato::EntradaEspecial(_))
+                        })
+                        .copied()
+                        .collect::<Vec<_>>()
+                };
+                let r1 = tarde.clone().reconocer(&mut Lcg(s)).unwrap().unwrap();
+                let r2 = noche
+                    .clone()
+                    .reconocer_de_nuevo(&mut Lcg(s + 99), &r1)
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(de_entrar(&r1), de_entrar(&r2), "{caso}");
+                assert!(r2.hora_propuesta.is_none(), "{caso}");
+            }
+            assert_eq!(
+                tarde.contexto.espacios.len(),
+                noche.contexto.espacios.len(),
+                "{caso}"
+            );
+            assert_eq!(
+                tarde
+                    .contexto
+                    .caminos
+                    .iter()
+                    .map(|c| &c.casillas)
+                    .collect::<Vec<_>>(),
+                noche
+                    .contexto
+                    .caminos
+                    .iter()
+                    .map(|c| &c.casillas)
+                    .collect::<Vec<_>>(),
+                "{caso}: el mismo plano"
+            );
+            let despiertos = |e: &Encuentro| e.fichas.iter().filter(|f| !f.dormido).count();
+            con_menos += usize::from(despiertos(&noche) < despiertos(&tarde));
+            for f in tarde.fichas.iter().filter(|f| !f.dormido) {
+                if let Some(g) = noche
+                    .fichas
+                    .iter()
+                    .find(|g| g.identidad == f.identidad && !g.dormido)
+                {
+                    assert_eq!(f.posicion, g.posicion, "{caso}: {:?}", f.identidad);
+                }
+            }
+        }
+    }
+    assert!(con_menos > 0, "de noche hay menos gente despierta");
+}

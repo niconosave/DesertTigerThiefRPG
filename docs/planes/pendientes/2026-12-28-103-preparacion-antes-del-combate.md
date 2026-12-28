@@ -155,10 +155,10 @@ se tocan a mano, sin formatear.
 
 **Etapa 3. La hora** (§7)
 
-10. [ ] **Un azar aparte para ubicar a cada uno**, como los adornos.
-11. [ ] **Generar de nuevo con otra hora**, y el segundo reconocimiento, que
+10. [x] ~~**Un azar aparte para ubicar a cada uno**, como los adornos.~~ No hizo falta: la prueba 6 muestra que a otra hora el plano y la gente despierta quedan en el mismo lugar (2026-12-28).
+11. [x] **Generar de nuevo con otra hora**, y el segundo reconocimiento, que
     conserva lo que no depende de la hora.
-12. [ ] **Prueba 6.** Medir los pulsos: no tiene que cambiar. Commit de la etapa.
+12. [x] **Prueba 6.** Medir los pulsos: no tiene que cambiar. (Igual que la etapa 2, entre 235 y 252; la etapa 2 había subido de unos 209 a 243 porque el grupo entra a la vista.) Commit de la etapa.
 
 **Etapa 4. La sesión y las frases** (§2 y §9)
 

@@ -174,6 +174,24 @@ impl Encuentro {
         &mut self,
         azar: &mut dyn FuenteAzar,
     ) -> Result<Option<Reconocimiento>, ErrorEncuentro> {
+        self.reconocer_con(azar, None)
+    }
+    /// El segundo reconocimiento, con el escenario ya generado a la otra
+    /// hora (§7): las formas de entrar y las entradas especiales quedan con
+    /// el resultado que tuvieron; lo demás se tira de nuevo, y no hay otra
+    /// propuesta de hora.
+    pub fn reconocer_de_nuevo(
+        &mut self,
+        azar: &mut dyn FuenteAzar,
+        anterior: &Reconocimiento,
+    ) -> Result<Option<Reconocimiento>, ErrorEncuentro> {
+        self.reconocer_con(azar, Some(&anterior.tiradas))
+    }
+    fn reconocer_con(
+        &mut self,
+        azar: &mut dyn FuenteAzar,
+        previas: Option<&[Tirada]>,
+    ) -> Result<Option<Reconocimiento>, ErrorEncuentro> {
         let Some(espia) = self.elegir_espia() else {
             return Ok(None);
         };
@@ -184,6 +202,14 @@ impl Encuentro {
         let integrantes = self.grupo_que_espia().count();
         let mut tiradas = vec![];
         let mut tirar = |dato: Dato, extra: i16| -> Result<Tirada, ErrorEncuentro> {
+            let no_cambia = matches!(dato, Dato::FormaDeEntrar(_) | Dato::EntradaEspecial(_));
+            if let Some(t) = previas
+                .filter(|_| no_cambia)
+                .and_then(|p| p.iter().find(|t| t.dato == dato))
+            {
+                tiradas.push(*t);
+                return Ok(*t);
+            }
             let dado = (sortear(azar, 20)? + 1) as i16;
             let t = Tirada {
                 dato,
@@ -311,12 +337,14 @@ impl Encuentro {
                 .rev()
                 .find(|&n| alcanza(t.dado, bono, integrantes, n))
         };
-        let hora_propuesta =
-            if Franja::de_hora(self.hora) != Franja::Noche && tirar(Dato::HoraMejor, 0)?.logrado {
-                Some(HORA_DE_NOCHE)
-            } else {
-                None
-            };
+        let hora_propuesta = if previas.is_none()
+            && Franja::de_hora(self.hora) != Franja::Noche
+            && tirar(Dato::HoraMejor, 0)?.logrado
+        {
+            Some(HORA_DE_NOCHE)
+        } else {
+            None
+        };
         // La tirada de meter al grupo no se cuenta como lograda o no: lo dice
         // el requisito.
         if let Some(t) = tiradas.iter_mut().find(|t| t.dato == Dato::MeterAlGrupo) {

@@ -1009,11 +1009,23 @@ impl Partida {
         objetivo: ExtremoRelacion,
         rescate: bool,
     ) -> Result<(), ErrorIntencion> {
-        let grupo = grupo_de_ataque(&self.mundo);
         let seed = self
             .azar
             .elegir_indice(NonZeroUsize::new(u32::MAX as usize).unwrap())
             .map_err(|_| ErrorIntencion::FaseIncompatible)? as u64;
+        let hora = self.hora_del_ataque();
+        self.armar_ataque_local(objetivo, rescate, seed, hora)
+    }
+    /// Arma el ataque con esta semilla y esta hora. Con la misma semilla y
+    /// otra hora sale el mismo lugar con la misma gente (contrato 21, §7).
+    pub(super) fn armar_ataque_local(
+        &mut self,
+        objetivo: ExtremoRelacion,
+        rescate: bool,
+        seed: u64,
+        hora: u8,
+    ) -> Result<(), ErrorIntencion> {
+        let grupo = grupo_de_ataque(&self.mundo);
         let mut azar = ChaCha12Rng::seed_from_u64(seed);
         let mision = match objetivo {
             ExtremoRelacion::Objeto(o) => Mision::Robar(o),
@@ -1025,7 +1037,7 @@ impl Partida {
             lugar: self.mundo.ubicacion_grupo(),
             grupo: grupo.clone(),
             mision,
-            hora: self.hora_del_ataque(),
+            hora,
         };
         // El mismo lugar se ve igual durante toda la partida.
         let clave = self
