@@ -957,3 +957,65 @@ Todo lo que elige el jugador en la viñeta es lo mismo: **una opción que ofrece
 un plan, si tiene sentido con lo que saben**. El rol, el camino, la hora.
 Sumar una opción nueva (la entrada del asalto, el humo para el monstruo) es
 sumar una opción a un plan, con sus frases. La viñeta no cambia.
+
+## 14. El alcance de la primera versión (2026-12-28)
+
+Decisión del usuario:
+
+- **Los cuatro roles** de §13.1, y nada más.
+- **Yendo escondido** (ladrón o asesino), el jugador puede elegir entre muchas
+  opciones: los caminos que conocen (§13.5).
+- **Asaltar y la carga no ofrecen nada que no exista**: ni la entrada elegida,
+  ni piezas nuevas.
+- **Monstruos**: la diferencia es el encuadre de la escena, no la acción. Queda
+  como idea (mejoras futuras).
+
+Dónde va el esfuerzo:
+
+1. **Los diálogos.** Ejemplo del usuario: atacan un campamento; el espía es un
+   hostigador o un bandido. Si va un ladrón, critica, porque tiene otra
+   opinión.
+2. **El código para elegir entre lo que se averiguó**, y para que la IA siga lo
+   elegido cuando empieza el ataque.
+
+### 14.1. Lo que todavía no vimos *(agregado mío)*
+
+No traban el equipo; se pueden ver después:
+
+- **Retirarse desde la viñeta.** En el ejemplo de la hora (§11.1) el jugador
+  puede irse sin atacar. ¿Se ofrece siempre, o solo después de cambiar la hora?
+- **Empezar sin alarma en el campo** (§11.5): si el espía encontró cómo meter al
+  grupo, ¿es una opción aparte, o va junto con elegir ir escondido?
+- **Cómo elige el jugador en pantalla**: una lista de opciones como las de
+  adentro del combate, o algo propio de la viñeta.
+
+## 15. El equipo
+
+### 15.1. Lo que hay y lo ya decidido
+
+- Cada clase tiene cinco lugares: arma principal, arma secundaria, escudo,
+  casco y armadura (`clases.ron`). Las piezas: espada, hacha, maza y lanza;
+  escudo chico, mediano y grande; casco abierto y cerrado; coraza, malla,
+  gambesón y malla, gambesón y escamas.
+- **Cada uno con lo suyo** (§9.7): se decide **llevar o dejar** lo que trae su
+  clase. No se comparte. Se elige **por clase**.
+- Para qué sirve: dramatizar (se ve de qué es capaz cada clase) y adaptarse
+  (ligeros para las acrobacias, mazas contra armaduras pesadas).
+- Lo que va a importar: la armadura pesada no deja nadar; la lanza y el escudo
+  mediano o grande no dejan trepar, y molestan para saltar. Esas reglas no
+  existen todavía. Lo que sí entra en este diseño: **la armadura hace ruido y
+  pesa en el chequeo de meter al grupo sin que lo vean** (§12.5).
+- Lo que se ve: la mesa con el equipo, los retratos al costado, y el reparto
+  de la mesa a los retratos al terminar (§3).
+
+### 15.2. Preguntas para empezar
+
+1. **Si deja el arma principal**: por ejemplo, el caballero deja la lanza.
+   ¿Pelea con la secundaria (la espada) como principal? *(Propuesta mía: sí.)*
+2. **¿Se puede dejar todo?** Ir sin armas, por ejemplo, para el disfraz de más
+   adelante. *(Propuesta mía: sí, salvo que cada clase diga lo contrario.)*
+3. **¿Con qué arranca la mesa?** Con lo que lleva cada clase puesto, para que
+   el jugador saque; o vacía, para que el jugador ponga. *(Propuesta mía: con
+   todo puesto, así no elegir nada es lo de hoy.)*
+4. **¿Alguien sugiere?** Por ejemplo, si van escondidos, el ladrón dice «vamos
+   ligeros». Encajaría con los diálogos.
