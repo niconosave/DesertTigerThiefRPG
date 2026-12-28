@@ -1,6 +1,6 @@
 # La preparación antes del combate
 
-Estado: **en discusión** (2026-12-27). Propuesta en §4–§6, corregida en §8 y §9;
+Estado: **en discusión** (2026-12-27). Propuesta en §4–§6, corregida en §8 a §12;
 lo que queda abierto, en §9.
 
 ## 1. Lo que dijo el usuario
@@ -658,7 +658,8 @@ corresponde, y dejar el otro para cuando hagamos esas piezas.
 La idea funciona, y el orden es bueno: la segunda vez no hay otra hora, así
 que la decisión pesa. Dos cosas a tener en cuenta:
 
-1. **La misma semilla no garantiza el mismo lugar.** Al cambiar la hora cambia
+1. ~~**La misma semilla no garantiza el mismo lugar.**~~ Corregido en §12.4: el
+   lugar sale igual; solo puede cambiar dónde se pone la gente. Al cambiar la hora cambia
    quién duerme y qué puertas tienen llave. Si eso hace que el azar se use
    distinto durante la generación, después puede cambiar también dónde se pone
    la gente. Hay que asegurar que el lugar y la gente salgan iguales y que solo
@@ -687,7 +688,8 @@ sale de:
 
 - **la clase, según el terreno**: el ladrón, en la ciudad; el bandido y el
   montaraz, en el campo;
-- **la característica de reconocer** (batidor o baqueano), en cualquier lado.
+- ~~**la característica de reconocer** (batidor o baqueano), en cualquier lado.~~
+  Descartada en §12.1: no hay característica de reconocer; lo dan los oficios.
 
 Entre iguales, el líder elige *(agregado mío: el primero del grupo)*. Si nadie
 tiene bono, igual va uno, con menos chances. Así un grupo sin espía sabe poco,
@@ -720,3 +722,98 @@ una acción del juego, no solo de la viñeta.
 2. ¿La dificultad es la misma para todo, o algunas cosas son más difíciles
    (por ejemplo, las rondas más que contar guardias)?
 3. ¿El tamaño del grupo pesa solo en «meter al grupo», o también en otras?
+
+## 12. Sexta vuelta (2026-12-28)
+
+### 12.1. Las clases y el explorador
+
+Decisión del usuario:
+
+- La clase es como un oficio, y un oficio trae también **cómo se equipa**. El
+  que se adelanta al ejército lleva poca carga y jabalinas; si lo pasan a
+  legionario, le dan escudo pesado.
+- **Dos clases nuevas:**
+  - **Hostigador**: guerrero ligero que se adelanta al ejército.
+  - **Bandido**: del campo, a caballo, poca armadura, espada, escudo y casco.
+- **Explorador no es clase**: no trae equipo propio. Es quien viaja mucho por
+  tierras salvajes y sabe sobrevivir y orientarse. Es una **característica**,
+  que se suma a cualquier clase. Junta montaraz y rastreador (§11.1).
+- **No hay una «característica de reconocer».** Reconocer es una habilidad que
+  ya traen los oficios, cada uno a su manera: ladrón, bandido y hostigador la
+  tienen, como varios oficios de una obra saben construir, cada uno con lo
+  suyo.
+- El explorador sirve más para viajar que para espiar: ayuda poco al
+  reconocer. Bandido y hostigador rinden igual.
+
+La clase del monte (el «salvaje» de §11.1) queda sin decidir *(agregado mío:
+no se habló más de ella)*.
+
+**Para decidir:** el hostigador va con jabalinas, y las armas a distancia van
+después de la viñeta. Mientras tanto, ¿con qué equipo va? *(Propuesta mía:
+espada, escudo chico y sin armadura; las jabalinas se suman cuando existan.)*
+
+### 12.2. Los planes como rol
+
+- **Asaltar**: como hoy.
+- **A la carga**: empieza con el enemigo ya **alerta**. No se cuidaron de que
+  los vieran venir. No hace falta el grito: es empezar con la alarma dada.
+- **Como ladrón**: infiltrarse.
+- **Como asesino**: emboscar.
+- **Se ofrecen solo las opciones que tienen sentido**: si vinieron a robar un
+  botín, no se ofrece ir como asesino.
+
+### 12.3. Campo o ciudad
+
+Como antes: si el lugar tiene la característica de civilizado, es ciudad; si
+no, es campo.
+
+### 12.4. La hora y la semilla
+
+Revisé el código. **La forma del lugar no depende de la hora**: el plano sale
+de la semilla, y la hora se usa después. Lo que cambia con la hora:
+
+- **cuánta gente está**: el azar se sortea igual, para no moverlo, y se suman
+  solo los que están a esa hora;
+- **quién duerme**;
+- **qué puertas tienen llave**.
+
+Lo que **puede** cambiar es **dónde se pone la gente**: si a otra hora hay
+menos, el azar que sobra cae distinto al ubicar a los que siguen. Se puede
+arreglar con un azar aparte para cada uno, como ya se hizo con los adornos. La
+idea del usuario (§11.1) funciona.
+
+### 12.5. El reconocimiento
+
+**Quién y con qué bono:**
+
+- **Ladrón, bandido y hostigador** tienen bono. *(Propuesta mía, de lo dicho:
+  el ladrón, más en la ciudad; el bandido y el hostigador, más en el campo.)*
+- **El explorador** suma poco.
+- **Los demás**: chequeo difícil. Casi nunca averiguan nada; el grupo llega como
+  hoy.
+
+**Lo que pesa:** el tamaño del grupo, y sobre todo el **equipo pesado que hace
+ruido al caminar**, más que nada las armaduras.
+
+**Empezar sin alarma:**
+
+- **En la ciudad** es muy fácil: solo falla con un 1 en el dado. Con un 1,
+  los guardias ya están alertas desde el principio.
+- **En el campo** lo normal es que estén alertas, salvo que alguien encuentre
+  cómo meter al grupo sin que lo vean (§11.1).
+
+**Lo que averigua el bandido y el hostigador.** Al usuario le falta qué hacen
+ellos: tendrían ideas de cómo asaltar una fortaleza o un campamento, como los
+comandos que se meten en la base enemiga, o como en una guarida de montaña.
+Propuesta *(agregado mío, para discutir)*, con cosas que el código ya tiene o
+casi:
+
+| Qué | Quién | Qué se descubre |
+|---|---|---|
+| Por dónde se entra sin pasar por la puerta | bandido, hostigador | Los caminos de aventurero del campamento y el fuerte: cruzar el foso, subir la barranca, trepar el muro |
+| Dónde está el jefe o lo que buscan | bandido, hostigador | El lugar del objetivo (la tienda del jefe, la torre) |
+| Dónde miran los vigías | bandido, hostigador | Los guardias fijos de afuera y hacia dónde miran |
+| Cómo meter al grupo sin que lo vean | bandido, hostigador; explorador, con menos bono | Empezar sin alarma en el campo |
+
+Y lo del ladrón queda como en §11.6: entradas de ladrón, puertas con llave y
+una hora mejor.
