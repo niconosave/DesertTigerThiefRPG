@@ -130,5 +130,12 @@ Revisión completa de la documentación: 2026-12-27.
 - **La casa grande intermedia** para lugares chicos con gobernante, y
   misiones especiales que pidan un lugar.
 - **Más clases**, como un guardaespaldas con gambesón y escamas.
+- **Más personalidades** (2026-12-28). Hoy van a ser tres para la preparación
+  antes del combate (agresivo, cauto y ordenado), pero se van a usar para todo
+  tipo de cosas. Pocas y sin que se pisen, para que no se vuelvan llaves.
+  Algunas, solo para sabor: que un personaje comente o se queje. Candidata:
+  **protector**, el que cuida a los suyos (pide ir bien protegidos; en el
+  combate ayuda al caído y lo saca). Detalle:
+  [preparación antes del combate](../diseno/preparacion-antes-del-combate.md), §24.3.
 - **Asignar planes desde eventos narrativos**. Detalle:
   [espacio, planes y sistemas](../diseno/encuentros-espacio-planes-y-sistemas.md).

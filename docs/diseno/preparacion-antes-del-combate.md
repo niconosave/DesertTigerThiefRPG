@@ -1609,17 +1609,17 @@ La regla:
   (§11.6: las entradas de ladrón, las puertas con llave) se conocen **solo si el
   espía es un ladrón y pasa el chequeo** de cada una.
 - **Si el espía no es ladrón, no hay chequeo**: esas cosas no se pueden
-  descubrir de ninguna manera.
+  descubrir ~~de ninguna manera~~ antes del combate (§24.1).
 - Las demás filas de la tabla las puede chequear **cualquier espía**.
-- **En el combate no se tira nada.** Lo que el grupo sabe de entradas de
+- **En el combate no se tira nada.** ~~Lo que el grupo sabe de entradas de
   ladrón es lo que averiguó el espía. *(Agregado mío, como consecuencia: al
-  caminar no aparecen solas.)*
+  caminar no aparecen solas.)*~~ Corregido en §24.1: sigue como hoy.
 
-Lo que cambia en el código: hoy, con un ladrón en el grupo, las entradas de
+~~Lo que cambia en el código: hoy, con un ladrón en el grupo, las entradas de
 ladrón de los lugares que el grupo ve se conocen solas, sin tirar. Esa parte
 **se va**, y la reemplaza el chequeo del espía. *(Agregado mío: el cambio se
 hace junto con la viñeta, no antes. Si no, los combates de hoy, que no tienen
-espía, se quedarían sin entradas de ladrón.)*
+espía, se quedarían sin entradas de ladrón.)*~~ Mal entendido (§24.1).
 
 ### 23.2. Las personalidades
 
@@ -1673,3 +1673,106 @@ los centinelas y la puerta chica que nadie vigila. Funcionan igual que las de
 ladrón: solo si el espía es hostigador o bandido, y pasa el chequeo. Entradas
 de hostigador nuevas, mejor pensarlas mirando los planos del campamento y del
 fuerte, cuando se arme esa parte.
+
+## 24. Respuestas y lo que falta (2026-12-28)
+
+### 24.1. El chequeo del espía solo adelanta
+
+Aclaración del usuario: el chequeo **no decide si el grupo puede saber algo
+alguna vez**. Decide solo **si empieza sabiéndolo**. Adelanta el momento en que
+lo consigue.
+
+- En el combate sigue **como hoy**: si en el grupo hay quien conoce las entradas
+  especiales del lugar (§24.4), las ve a medida que el grupo descubre los
+  lugares, sin tirar.
+- El espía que las conoce puede **adelantarlas**: con su chequeo, el grupo las
+  sabe desde el principio.
+- El espía que no las conoce no puede adelantarlas.
+- Así el grupo **nunca pierde nada** de lo que hoy sabe en el combate.
+
+En el código *(agregado mío)*: los lugares que un espía que no las conoce vio de
+lejos se suman a lo que el grupo sabe, pero sus entradas especiales no. Esas
+las ve el que las conoce cuando el grupo llega a verlas por sí mismo.
+
+### 24.2. Mandarse sin plan
+
+Idea del usuario: el jugador puede elegir **no armar un plan** y mandarse sin
+prepararse mucho. Al **ordenado** no le gusta y propone un plan más detallado;
+el **agresivo** propone mandarse sin planear mucho. Es una elección **antes**
+del globo del plan.
+
+Cómo encaja *(agregado mío)*:
+
+- **Cuándo**: al terminar el relato, antes del globo. Con la misma forma que la
+  hora: un globo con un sí o un no («¿armamos un plan, o nos mandamos así?»).
+- **Si se mandan sin plan**: no hay globo. Van con el plan por defecto (§21.3)
+  y el equipo de siempre.
+- **El precio**: si el espía puso un requisito (§21.1) y el equipo de siempre no
+  lo cumple, empiezan con la alarma dada.
+- **Siempre se puede elegir**, como retirarse: es una decisión del líder.
+
+### 24.3. Las personalidades
+
+- **Astuto y calculador se juntan en cauto**: confirmado.
+- **Por ahora, tres**: agresivo, cauto y ordenado. A protector le gusta al usuario,
+  pero queda para más adelante.
+- **Van a hacer falta más**, porque las personalidades se van a usar para todo
+  tipo de cosas. Y no todas tienen que servir para un plan: algunas son solo
+  para darle sabor al juego, para que un personaje comente o se queje. Anotado
+  en mejoras futuras.
+
+**Quién propone cada opción** *(agregado mío, para confirmar)*. Es lo que pide
+el filtro de §19, ahora que están las personalidades:
+
+| Opción | Cuándo aparece |
+|---|---|
+| La carga | Siempre (§22.4) |
+| Retirarse | Siempre |
+| Mandarse sin plan | Siempre. La empuja el agresivo; la critica el ordenado |
+| Asaltar sin alarma | Si el espía pasó, y es el plan por defecto o hay alguien agresivo |
+| Escondido (ladrón o asesino) | Si el espía pasó, y es el plan por defecto, o hay alguien cauto, o alguien que conoce las entradas especiales del lugar |
+
+### 24.4. Las entradas especiales, según el lugar
+
+Decisión del usuario:
+
+- «Por detrás del corral» y «la poterna» **dejan de ser de ladrón**: pasan al
+  hostigador y al bandido.
+- Los nombres no son del ladrón ni del hostigador: son **las entradas
+  especiales** de cada lugar (de palacio, de campamento, de fuerte, y así).
+- Una tabla dice quién conoce las de cada lugar:
+
+| Lugares | Quién conoce sus entradas especiales |
+|---|---|
+| Palacio, gran puerto y los demás lugares civilizados | Ladrón |
+| Campamento, fuerte y los demás lugares del campo | Hostigador y bandido |
+
+*(Agregado mío:)* la misma tabla puede decir **quién tiene más bono al espiar**
+cada lugar, porque es el mismo reparto (§22.5). Una sola tabla para las dos
+cosas.
+
+### 24.5. Lo que falta
+
+Revisé el diseño otra vez. Lo que falta antes de hacer el plan de trabajo:
+
+1. **El equipo opcional de cada clase** (§22.7), y si el bandido lleva casco.
+   Sin eso, las partes del equipo del globo solo pueden dejar piezas. Es lo
+   único que falta del usuario y traba una parte.
+2. **Quién propone cada opción** (§24.3), para confirmar.
+3. **La mesa y las piezas: ¿quién las dibuja?** *(agregado mío)* Si las dibuja el
+   usuario, hace falta el dibujo; si no, se puede arrancar con una mesa simple
+   y cambiarla después.
+
+Lo que no hace falta decidir ahora; va en el plan de trabajo *(agregado mío)*:
+
+- **Los números de los chequeos** (dificultad y bonos). En el juego se dicen con
+  palabras; se ajustan jugando.
+- **Las frases**: en el plan va una primera tanda para que el usuario la
+  corrija.
+- **Un grupo de prueba con personalidades**: el grupo del principio (el
+  príncipe, que es caballero, y el sirviente) no tiene ninguna, así que no
+  discutiría nunca. Para probar, se les ponen personalidades y clases a los de
+  la Costa Ámbar.
+- **Los cambios de contenido**: las clases hostigador y bandido; el
+  explorador, que junta a montaraz y rastreador; agresivo, cauto (astuto y
+  calculador) y ordenado (severo y riguroso).
