@@ -3,7 +3,7 @@
     nombre: "Nadin",
     biografia: "Un sirviente que acompaña al príncipe en su viaje.",
     ubicacion_inicial: EnLugar("costa_ambar"),
-    caracteristicas: ["musico", "caballero"],
+    caracteristicas: ["musico", "caballero", "agresivo"],
     relaciones: [
         (tipo: Conoce, destino: Lugar("ur_eshan")),
         (tipo: Debe, destino: Concepto("proteger_al_principe")),

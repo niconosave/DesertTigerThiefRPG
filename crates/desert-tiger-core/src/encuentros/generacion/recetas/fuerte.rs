@@ -509,7 +509,7 @@ pub(crate) fn construir(
         desde: afuera,
         hacia: patio,
         para: ParaQue::Entrar,
-        ojos: Ojos::Ladron,
+        ojos: Ojos::Especial,
         vigilancia: Vigilancia::CasiNunca,
     });
     // El tramo de muralla, de aventurero: se trepa la cara de afuera, lejos

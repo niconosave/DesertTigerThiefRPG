@@ -1696,7 +1696,7 @@ fn el_palacio_tiene_ventanas_y_una_alcantarilla_de_ladron() {
                 .iter()
                 .find(|c| c.nombre == "alcantarilla")
                 .unwrap_or_else(|| panic!("{caso}: sin alcantarilla"));
-            assert_eq!(cloaca.ojos, Ojos::Ladron, "{caso}");
+            assert_eq!(cloaca.ojos, Ojos::Especial, "{caso}");
             assert!(
                 e.elementos.iter().any(|el| matches!(
                     el.clase,
@@ -1849,8 +1849,8 @@ fn el_plan_elige_el_camino_segun_quien_va() {
     };
     assert!(e.caminos_conocidos().all(|c| c.ojos == Ojos::Aventurero));
     assert_eq!(nombre(&e, true), "ventana de los aposentos");
-    e.ladron_en_el_grupo = true;
-    assert!(e.caminos_conocidos().any(|c| c.ojos == Ojos::Ladron));
+    e.conoce_especiales = true;
+    assert!(e.caminos_conocidos().any(|c| c.ojos == Ojos::Especial));
     assert_eq!(nombre(&e, true), "alcantarilla");
     // La cerradura cuenta cuando el grupo vio la reja (§11.3).
     assert_eq!(nombre(&e, false), "alcantarilla");
@@ -1879,13 +1879,13 @@ fn el_plan_elige_el_camino_segun_quien_va() {
 fn por_la_alcantarilla_se_fuerza_o_se_derriba_la_reja() {
     for cerrajero in [true, false] {
         let (_, _, sucesos) = infiltrar_palacio(1, |e| {
-            e.ladron_en_el_grupo = true;
+            e.conoce_especiales = true;
             for f in e.fichas.iter_mut().filter(|f| f.aliado) {
                 f.cerrajero = cerrajero;
             }
             // Sin ventanas: queda la reja.
             if !cerrajero {
-                e.contexto.caminos.retain(|c| c.ojos == Ojos::Ladron);
+                e.contexto.caminos.retain(|c| c.ojos == Ojos::Especial);
             }
         });
         // Forzar puede salir bien o no: lo que importa es que lo intenta.

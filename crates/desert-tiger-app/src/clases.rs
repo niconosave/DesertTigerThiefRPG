@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use desert_tiger_core::Caracteristica;
 use desert_tiger_core::encuentros::{
-    Arma, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes, ClasesPersonaje, Equipo, Escudo,
-    IdClasePersonaje,
+    Arma, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes, ClasesPersonaje,
+    EntradasEspeciales, Equipo, Escudo, IdClasePersonaje, PiezaEquipo,
 };
 use serde::Deserialize;
 use unicode_width::UnicodeWidthChar;
@@ -45,6 +45,20 @@ struct ClaseDto {
     cabeza: Option<String>,
     #[serde(default)]
     cuerpo: Option<String>,
+    /// Lo que puede llevar además (contrato 21, §6.1).
+    #[serde(default)]
+    opcional: Vec<String>,
+}
+
+/// Qué clases conocen las entradas especiales de cada lugar (contrato 21,
+/// §3.4).
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct EspecialesDto {
+    #[serde(default)]
+    civilizados: Vec<String>,
+    #[serde(default)]
+    campo: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -60,9 +74,8 @@ struct ParticipantesDto {
 struct ClasesDto {
     clases: Vec<ClaseDto>,
     sin_clase: String,
-    /// La clase del ladrón (contrato 20); sin ella, ninguna lo es.
     #[serde(default)]
-    ladron: Option<String>,
+    entradas_especiales: EspecialesDto,
     participantes: ParticipantesDto,
 }
 
@@ -95,6 +108,7 @@ impl Default for CatalogoClases {
                 principal: Some(Arma::Espada),
                 ..Equipo::default()
             },
+            opcional: vec![],
         };
         let nucleo = ClasesPersonaje::nuevas(
             vec![persona],
@@ -103,8 +117,8 @@ impl Default for CatalogoClases {
                 guardia: id,
                 guardia_ciudad: id,
                 soldado: id,
-                ladron: None,
             },
+            EntradasEspeciales::default(),
         )
         .expect("clases por defecto");
         Self {
@@ -174,7 +188,13 @@ impl CatalogoClases {
                 .map_err(|v| error(&format!("cabeza: «{v}» no es un casco")))?;
             let armadura = buscar(&c.cuerpo, &Armadura::TODAS, Armadura::clave)
                 .map_err(|v| error(&format!("cuerpo: «{v}» no es una armadura")))?;
+            let opcional = c
+                .opcional
+                .iter()
+                .map(|v| pieza(v).ok_or_else(|| error(&format!("opcional: «{v}» no es una pieza"))))
+                .collect::<Result<Vec<_>, _>>()?;
             nucleo.push(ClasePersonaje {
+                opcional,
                 clave,
                 equipo: Equipo {
                     principal,
@@ -205,9 +225,18 @@ impl CatalogoClases {
             guardia: id(&dto.participantes.guardia, "guardia")?,
             guardia_ciudad: id(&dto.participantes.guardia_ciudad, "guardiaCiudad")?,
             soldado: id(&dto.participantes.soldado, "soldado")?,
-            ladron: dto.ladron.as_deref().map(|c| id(c, "ladron")).transpose()?,
         };
-        let nucleo = ClasesPersonaje::nuevas(nucleo, participantes)
+        let lista = |claves: &[String], campo: &str| {
+            claves
+                .iter()
+                .map(|c| id(c, campo))
+                .collect::<Result<Vec<_>, _>>()
+        };
+        let especiales = EntradasEspeciales {
+            civilizados: lista(&dto.entradas_especiales.civilizados, "civilizados")?,
+            campo: lista(&dto.entradas_especiales.campo, "campo")?,
+        };
+        let nucleo = ClasesPersonaje::nuevas(nucleo, participantes, especiales)
             .map_err(|e| format!("clases.ron: {e}"))?;
         Ok(Self {
             nucleo: Arc::new(nucleo),
@@ -222,6 +251,33 @@ impl CatalogoClases {
             .find(|(c, _)| *c == clave)
             .map_or(clave, |(_, n)| n.as_str())
     }
+}
+
+/// Una pieza de cualquier tipo por su clave.
+fn pieza(clave: &str) -> Option<PiezaEquipo> {
+    let de = |c: &str| c == clave;
+    Arma::TODAS
+        .into_iter()
+        .find(|p| de(p.clave()))
+        .map(PiezaEquipo::Arma)
+        .or_else(|| {
+            Escudo::TODOS
+                .into_iter()
+                .find(|p| de(p.clave()))
+                .map(PiezaEquipo::Escudo)
+        })
+        .or_else(|| {
+            Casco::TODOS
+                .into_iter()
+                .find(|p| de(p.clave()))
+                .map(PiezaEquipo::Casco)
+        })
+        .or_else(|| {
+            Armadura::TODAS
+                .into_iter()
+                .find(|p| de(p.clave()))
+                .map(PiezaEquipo::Armadura)
+        })
 }
 
 /// Busca una pieza por su clave; el error devuelve la clave desconocida.
@@ -312,7 +368,7 @@ mod pruebas {
         let equipamiento = std::fs::read_to_string(format!("{raiz}equipamiento.ron")).unwrap();
         let clases = std::fs::read_to_string(format!("{raiz}clases.ron")).unwrap();
         let c = CatalogoClases::de_textos(&equipamiento, &clases).unwrap();
-        assert_eq!(c.presentacion.len(), 6);
+        assert_eq!(c.presentacion.len(), 8);
         assert_eq!(c.nombre_pieza("gambesonMalla"), "Gambesón y malla");
         let mal = |de: &str, a: &str| {
             assert!(CatalogoClases::de_textos(&equipamiento, &clases.replacen(de, a, 1)).is_err());

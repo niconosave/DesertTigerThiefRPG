@@ -135,11 +135,30 @@ impl FormaDeGolpe {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub struct IdClasePersonaje(pub u8);
 
-/// Una clase de personaje del contenido: su clave y su equipo.
+/// Una pieza del equipo, de cualquier tipo: así se listan los opcionales.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PiezaEquipo {
+    Arma(Arma),
+    Escudo(Escudo),
+    Casco(Casco),
+    Armadura(Armadura),
+}
+
+/// Una clase de personaje del contenido: su clave, su equipo por defecto y
+/// lo que puede llevar además (contrato 21, §6.1).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClasePersonaje {
     pub clave: Caracteristica,
     pub equipo: Equipo,
+    pub opcional: Vec<PiezaEquipo>,
+}
+
+/// Qué clases conocen las entradas especiales de cada lugar (contrato 21,
+/// §3.4).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct EntradasEspeciales {
+    pub civilizados: Vec<IdClasePersonaje>,
+    pub campo: Vec<IdClasePersonaje>,
 }
 
 /// Las clases del contenido, como las usa el encuentro (contrato 18, §3.1).
@@ -150,9 +169,7 @@ pub struct ClasesPersonaje {
     guardia: IdClasePersonaje,
     guardia_ciudad: IdClasePersonaje,
     soldado: IdClasePersonaje,
-    /// La clase del ladrón: deja ver los caminos de infiltración para ojos
-    /// de ladrón (contrato 20). Sin ella, ninguna clase lo es.
-    ladron: Option<IdClasePersonaje>,
+    especiales: EntradasEspeciales,
 }
 
 /// Qué clase usa cada participante sin nombre que pelea.
@@ -162,8 +179,6 @@ pub struct ClasesDeParticipantes {
     pub guardia: IdClasePersonaje,
     pub guardia_ciudad: IdClasePersonaje,
     pub soldado: IdClasePersonaje,
-    /// No es de un participante sin nombre: la clase del ladrón, si hay.
-    pub ladron: Option<IdClasePersonaje>,
 }
 
 impl ClasesPersonaje {
@@ -172,20 +187,21 @@ impl ClasesPersonaje {
     pub fn nuevas(
         clases: Vec<ClasePersonaje>,
         participantes: ClasesDeParticipantes,
+        especiales: EntradasEspeciales,
     ) -> Result<Self, String> {
         let ClasesDeParticipantes {
             sin_clase,
             guardia,
             guardia_ciudad,
             soldado,
-            ladron,
         } = participantes;
         if clases.len() > usize::from(u8::MAX) {
             return Err("demasiadas clases de personaje".into());
         }
         if [sin_clase, guardia, guardia_ciudad, soldado]
             .iter()
-            .chain(ladron.iter())
+            .chain(especiales.civilizados.iter())
+            .chain(especiales.campo.iter())
             .any(|id| usize::from(id.0) >= clases.len())
         {
             return Err("clase de personaje inexistente".into());
@@ -205,7 +221,7 @@ impl ClasesPersonaje {
             guardia,
             guardia_ciudad,
             soldado,
-            ladron,
+            especiales,
         })
     }
     /// Para las pruebas del núcleo: una sola clase, persona (espada y nada
@@ -218,6 +234,7 @@ impl ClasesPersonaje {
                 principal: Some(Arma::Espada),
                 ..Equipo::default()
             },
+            opcional: vec![],
         };
         let id = IdClasePersonaje(0);
         std::sync::Arc::new(
@@ -228,8 +245,8 @@ impl ClasesPersonaje {
                     guardia: id,
                     guardia_ciudad: id,
                     soldado: id,
-                    ladron: None,
                 },
+                EntradasEspeciales::default(),
             )
             .expect("clases de prueba"),
         )
@@ -247,9 +264,18 @@ impl ClasesPersonaje {
     pub fn sin_clase(&self) -> IdClasePersonaje {
         self.sin_clase
     }
-    /// La clase del ladrón, si el contenido dice cuál es.
-    pub fn ladron(&self) -> Option<IdClasePersonaje> {
-        self.ladron
+    /// Las clases que conocen las entradas especiales de un lugar
+    /// civilizado o del campo.
+    pub fn conocen_especiales(&self, civilizado: bool) -> &[IdClasePersonaje] {
+        if civilizado {
+            &self.especiales.civilizados
+        } else {
+            &self.especiales.campo
+        }
+    }
+    /// Lo que una clase puede llevar además de su equipo por defecto.
+    pub fn opcional(&self, id: IdClasePersonaje) -> &[PiezaEquipo] {
+        self.clase(id).map_or(&[], |c| &c.opcional)
     }
     /// La clase de un participante sin nombre; `None` si no pelea.
     pub fn de_generico(&self, clase: ClaseGenerico) -> Option<IdClasePersonaje> {

@@ -3,7 +3,7 @@
     nombre: "Zahrim",
     biografia: "Rey de Zarabad. Orgulloso de sus muelles y de sus barcos, quiere que su pequeña ciudad sea recordada como un gran puerto. Disputa a Nuris el comercio del Mar del Viento y busca guerreros para sus tripulaciones. Recompensa los servicios que le resultan útiles sin renunciar a la autoridad sobre quienes lo sirven.",
     ubicacion_inicial: EnLugar("zarabad"),
-    caracteristicas: ["hombreTigre", "orgulloso", "calculador"],
+    caracteristicas: ["hombreTigre", "orgulloso", "cauto"],
     relaciones: [
         (tipo: Gobierna, destino: Lugar("zarabad")),
         (tipo: EnemigoDe, destino: Actor("miraz")),

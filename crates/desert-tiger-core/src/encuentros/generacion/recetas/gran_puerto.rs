@@ -404,7 +404,7 @@ pub(crate) fn construir(
         desde: calles,
         hacia: malecon,
         para: ParaQue::Entrar,
-        ojos: Ojos::Ladron,
+        ojos: Ojos::Especial,
         vigilancia: Vigilancia::CasiNunca,
     });
     // Los dos muros, de aventurero: desde el callejón se trepa el muro del

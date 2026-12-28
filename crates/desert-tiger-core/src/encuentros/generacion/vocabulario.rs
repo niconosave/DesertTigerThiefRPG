@@ -3,6 +3,15 @@
 use super::participantes::Fortuna;
 use super::tipo::{Ambiente, Terreno};
 
+/// Las personalidades y el explorador (contrato 21, §12).
+pub(super) const AGRESIVO: &str = "agresivo";
+pub(super) const CAUTO: &str = "cauto";
+pub(super) const ORDENADO: &str = "ordenado";
+pub(super) const EXPLORADOR: &str = "explorador";
+
+/// El lugar civilizado; sin ella, es del campo (contrato 21, §3.1).
+pub(super) const CIVILIZADO: &str = "civilizado";
+
 /// Características del lugar que deciden el terreno, en orden: gana la
 /// primera fila que se cumple. El pantano va antes que la ribera porque un
 /// pantano puede ser también `fluvial`.
@@ -79,6 +88,13 @@ pub fn claves_de_caracteristicas() -> impl Iterator<Item = &'static str> {
         .chain(GENTE_DEL_MAR)
         .chain(OFICIOS_DEL_PUERTO)
         .chain(TAMANOS_DE_TESORO.iter().map(|(clave, _)| clave))
-        .chain([&DISCIPLINADO, &TESORO, &GRAN_PUERTO, &FORTALEZA])
+        .chain([
+            &DISCIPLINADO,
+            &TESORO,
+            &GRAN_PUERTO,
+            &FORTALEZA,
+            &CIVILIZADO,
+        ])
+        .chain([&AGRESIVO, &CAUTO, &ORDENADO, &EXPLORADOR])
         .copied()
 }

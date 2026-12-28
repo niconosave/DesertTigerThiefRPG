@@ -98,23 +98,28 @@ se tocan a mano, sin formatear.
 
 **Etapa 0. Contenido y datos** (contrato 21, §3.4, §6.1, §11 y §12)
 
-1. [ ] **Las clases**:
+1. [x] **Las clases**:
    - `clases.ron` suma `opcional` en cada clase, el hostigador (letra H) y el
      bandido (letra B), y el caballero queda sin lanza;
    - el lector de `clases.rs` comprueba que las piezas existen;
    - `ClasePersonaje` guarda los opcionales.
-2. [ ] **Las entradas especiales**:
+2. [x] **Las entradas especiales**:
    - `Ojos::Ladron` pasa a `Ojos::Especial`;
    - `ladron: "ladron"` pasa a la tabla `entradas_especiales` (civilizados:
      ladrón; campo: hostigador y bandido);
    - el encuentro guarda si el lugar es civilizado;
    - `ladron_en_el_grupo` pasa a «hay quien conoce las de este lugar»;
    - se adaptan las pruebas del contrato 20 que nombran al ladrón.
-3. [ ] **Las personalidades y el explorador**:
+3. [x] **Las personalidades y el explorador**:
    - en `caracteristicas.ron`;
    - en los actores (§12);
    - la ficha guarda su personalidad y si es exploradora (`colocacion.rs`);
    - las rutas de montaña de Viajar piden explorador. Commit de la etapa.
+   - Hecho (2026-12-28). Suites en la base: core 315 y 3, app 132 y 1,
+     terminal 146 y 39. La prueba de Viajar `especialidad_no_elude…` perdió el
+     caso de montaraz: el explorador también habilita la ruta rápida, y ese
+     caso ya no se puede armar con una sola característica. Contenido:
+     personalidades en 16 actores, la clase bandido en la banda de Kazir.
 
 **Etapa 1. El espía** (§3 y §4)
 

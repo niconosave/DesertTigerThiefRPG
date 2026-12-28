@@ -6,13 +6,13 @@
         (
             clave: "caballero",
             nombre: "Caballero",
-            descripcion: "Pelea con lanza y espada, escudo mediano, casco abierto, gambesón y malla.",
+            descripcion: "Pelea con espada, escudo mediano, casco abierto, gambesón y malla.",
             letra: "C",
-            principal: "lanza",
-            secundaria: "espada",
+            principal: "espada",
             escudo: "escudoMediano",
             cabeza: "cascoAbierto",
             cuerpo: "gambesonMalla",
+            opcional: ["lanza", "maza", "hacha", "cascoCerrado", "malla", "coraza"],
         ),
         (
             clave: "guerreroLigero",
@@ -24,6 +24,7 @@
             escudo: "escudoMediano",
             cabeza: "cascoAbierto",
             cuerpo: "coraza",
+            opcional: ["hacha"],
         ),
         (
             clave: "guerreroPesado",
@@ -35,6 +36,7 @@
             escudo: "escudoGrande",
             cabeza: "cascoAbierto",
             cuerpo: "coraza",
+            opcional: ["hacha", "escudoMediano"],
         ),
         (
             clave: "guardiaDeCiudad",
@@ -45,6 +47,7 @@
             escudo: "escudoChico",
             cabeza: "cascoAbierto",
             cuerpo: "coraza",
+            opcional: ["escudoGrande", "lanza", "maza"],
         ),
         (
             clave: "ladron",
@@ -53,6 +56,27 @@
             letra: "R",
             principal: "espada",
             escudo: "escudoChico",
+            opcional: ["maza", "escudoMediano"],
+        ),
+        (
+            clave: "hostigador",
+            nombre: "Hostigador",
+            descripcion: "Pelea con espada, escudo chico y coraza. Sabe asaltar campamentos y fortalezas.",
+            letra: "H",
+            principal: "espada",
+            escudo: "escudoChico",
+            cuerpo: "coraza",
+            opcional: ["lanza"],
+        ),
+        (
+            clave: "bandido",
+            nombre: "Bandido",
+            descripcion: "Pelea con espada, escudo chico y coraza. Conoce los asaltos en el campo.",
+            letra: "B",
+            principal: "espada",
+            escudo: "escudoChico",
+            cuerpo: "coraza",
+            opcional: ["hacha"],
         ),
         (
             clave: "persona",
@@ -63,9 +87,11 @@
         ),
     ],
     sin_clase: "persona",
-    // La clase que deja ver los caminos de infiltración para ojos de ladrón
-    // (contrato 20).
-    ladron: "ladron",
+    // Quién conoce las entradas especiales de cada lugar (contrato 21, §3.4).
+    entradas_especiales: (
+        civilizados: ["ladron"],
+        campo: ["hostigador", "bandido"],
+    ),
     participantes: (
         guardia: "guardiaDeCiudad",
         guardiaCiudad: "guardiaDeCiudad",

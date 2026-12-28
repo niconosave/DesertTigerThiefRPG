@@ -622,7 +622,7 @@ impl Encuentro {
         self.contexto
             .caminos
             .iter()
-            .filter(|c| c.ojos == Ojos::Ladron)
+            .filter(|c| c.ojos == Ojos::Especial)
             .flat_map(|c| c.casillas.windows(2))
             .filter(|par| !recinto(par[0]) && recinto(par[1]))
             .flat_map(|par| [par[0], par[1]])

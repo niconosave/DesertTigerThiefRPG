@@ -3,7 +3,7 @@
     nombre: "Rashak",
     biografia: "Pirata, ladrón y buscafortunas de las costas occidentales. Frecuenta Zarabad y conoce a su rey y a comerciantes de Shahraz. Ve en la llegada del príncipe una oportunidad de negocio; su ayuda no implica una fidelidad permanente.",
     ubicacion_inicial: EnLugar("costa_ambar"),
-    caracteristicas: ["hombreTigre", "fuerte", "ladron", "cerrajero", "guia", "camellero", "jinete", "conoceDesiertos", "conCamellos"],
+    caracteristicas: ["hombreTigre", "fuerte", "ladron", "cauto", "cerrajero", "guia", "camellero", "jinete", "conoceDesiertos", "conCamellos"],
     relaciones: [
         (tipo: TratosCon, destino: Actor("zahrim")),
         (tipo: TratosCon, destino: Actor("neshra")),

@@ -521,7 +521,8 @@ impl Encuentro {
         encuentro.hora = pedido.hora;
         encuentro.desconfian = desconfian(&encuentro, pedido, &gobernantes);
         encuentro.publicos = publicos;
-        encuentro.ladron_en_el_grupo = encuentro.calcular_ladron_en_el_grupo();
+        encuentro.civilizado = tipo::civilizado(mundo, mundo.ubicacion_grupo());
+        encuentro.conoce_especiales = encuentro.calcular_conoce_especiales();
         encuentro.colocar_por_papel(espacio_entrada, analisis.lugar_jefe)?;
         encuentro.recordar_terreno();
         encuentro.registrar_direccion(false);
@@ -658,7 +659,8 @@ impl Encuentro {
             gobernante: None,
             hora: mision::HORA_DE_LLEGADA,
             publicos: BTreeSet::new(),
-            ladron_en_el_grupo: false,
+            conoce_especiales: false,
+            civilizado: false,
             desconfian: BTreeSet::new(),
             fichas,
             entrada: plano.entrada,

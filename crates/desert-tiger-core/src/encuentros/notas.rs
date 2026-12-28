@@ -25,12 +25,12 @@ pub enum ParaQue {
     Entrar,
 }
 
-/// Quién reconoce un camino de infiltración: cualquiera con ojos de
-/// aventurero, o solo un grupo con un ladrón (contrato 20, §4.1).
+/// Quién reconoce un camino de infiltración: cualquiera, o solo quien
+/// conoce las entradas especiales de ese lugar (contrato 21, §3.4).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Ojos {
     Aventurero,
-    Ladron,
+    Especial,
 }
 
 /// Cuánto se espera que se vigile un camino, en palabras: es una tendencia
@@ -108,7 +108,7 @@ impl Encuentro {
                 || self.espacio_en(ultima) != Some(c.hacia)
                 || !self.suelo(primera)
                 || !self.suelo(ultima)
-                || (c.ojos == Ojos::Ladron && c.vigilancia != Vigilancia::CasiNunca)
+                || (c.ojos == Ojos::Especial && c.vigilancia != Vigilancia::CasiNunca)
             {
                 return Err(ErrorGeometria::ReferenciaInvalida);
             }

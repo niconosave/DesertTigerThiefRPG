@@ -3,7 +3,7 @@
     nombre: "Cazador Amigable",
     biografia: "Un cazador amistoso que habita el valle fértil.",
     ubicacion_inicial: EnLugar("valle_fertil"),
-    caracteristicas: ["cazador", "rastreador", "superviviente"],
+    caracteristicas: ["cazador", "explorador", "cauto", "superviviente"],
     relaciones: [
         (tipo: Conoce, destino: Lugar("valle_fertil")),
         (tipo: Conoce, destino: Lugar("senda_de_tamrut")),

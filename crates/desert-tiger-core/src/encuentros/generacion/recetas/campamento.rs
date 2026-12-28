@@ -612,7 +612,7 @@ fn caminos(
             adentro,
             "por detrás del corral",
             (afuera, corral),
-            Ojos::Ladron,
+            Ojos::Especial,
             Vigilancia::CasiNunca,
         );
     }

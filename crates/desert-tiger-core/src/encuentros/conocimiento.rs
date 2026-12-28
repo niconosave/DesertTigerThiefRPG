@@ -11,16 +11,17 @@ pub enum AdondeLleva {
 }
 
 impl Encuentro {
-    pub(super) fn calcular_ladron_en_el_grupo(&self) -> bool {
-        let Some(ladron) = self.clases.ladron() else {
-            return false;
-        };
-        self.fichas
-            .iter()
-            .any(|f| f.aliado && !f.cautivo && f.clase_personaje == Some(ladron))
+    /// Si alguien del grupo conoce las entradas especiales del lugar: el
+    /// ladrón en uno civilizado; el hostigador o el bandido en el campo
+    /// (contrato 21, §3.4).
+    pub(super) fn calcular_conoce_especiales(&self) -> bool {
+        let conocen = self.clases.conocen_especiales(self.civilizado);
+        self.fichas.iter().any(|f| {
+            f.aliado && !f.cautivo && f.clase_personaje.is_some_and(|c| conocen.contains(&c))
+        })
     }
-    pub fn ladron_en_el_grupo(&self) -> bool {
-        self.ladron_en_el_grupo
+    pub fn conoce_especiales(&self) -> bool {
+        self.conoce_especiales
     }
     /// Los caminos para entrar que el grupo conoce: los que empiezan en un
     /// espacio descubierto; los de ladrón, solo con un ladrón en el grupo.
@@ -28,7 +29,7 @@ impl Encuentro {
         self.contexto.caminos.iter().filter(|c| {
             c.para == ParaQue::Entrar
                 && self.espacios_descubiertos.contains(&c.desde)
-                && (c.ojos == Ojos::Aventurero || self.ladron_en_el_grupo)
+                && (c.ojos == Ojos::Aventurero || self.conoce_especiales)
         })
     }
     /// La puerta del camino que el grupo recuerda con la llave echada, si

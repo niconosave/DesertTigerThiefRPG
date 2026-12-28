@@ -504,7 +504,7 @@ pub(crate) fn construir(
         desde: calle_norte,
         hacia: subsuelo,
         para: ParaQue::Entrar,
-        ojos: Ojos::Ladron,
+        ojos: Ojos::Especial,
         vigilancia: Vigilancia::CasiNunca,
     });
     // De una a tres ventanas en la fachada del primer piso, lejos de las dos

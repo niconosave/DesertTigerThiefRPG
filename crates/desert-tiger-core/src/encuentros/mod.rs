@@ -13,8 +13,8 @@ pub use lectura::{Lectura, Observado};
 mod elementos;
 mod equipo;
 pub use equipo::{
-    Arma, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes, ClasesPersonaje, Equipo, Escudo,
-    FormaDeGolpe, IdClasePersonaje, Pieza,
+    Arma, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes, ClasesPersonaje,
+    EntradasEspeciales, Equipo, Escudo, FormaDeGolpe, IdClasePersonaje, Pieza, PiezaEquipo,
 };
 mod error;
 mod espacio;
@@ -643,6 +643,13 @@ impl Identidad {
 /// tope ya no la intenta, hasta que logre moverse sin fallar (contrato 17).
 pub const MAX_FALLOS: u8 = 3;
 
+/// Las personalidades que cuentan al prepararse (contrato 21, §12).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Personalidad {
+    pub agresivo: bool,
+    pub cauto: bool,
+    pub ordenado: bool,
+}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Ficha {
     pub id: IdFicha,
@@ -684,6 +691,11 @@ pub struct Ficha {
     pub fallos_forzando: u8,
     /// Golpes a una puerta fallados seguidos, con el mismo tope.
     pub fallos_derribando: u8,
+    /// Su personalidad, para la preparación antes del combate (contrato 21,
+    /// §12).
+    pub personalidad: Personalidad,
+    /// Característica «explorador»: suma al espiar (contrato 21, §3.1).
+    pub explorador: bool,
     /// Lo que lleva en este encuentro (contrato 18, §3).
     pub equipo: Equipo,
     /// Su clase de personaje; sin clase, quien no pelea.
@@ -1101,9 +1113,11 @@ pub struct Encuentro {
     /// Los espacios públicos: calles, plazas y amarre fuera del
     /// asentamiento. Lo demás es privado (contrato 15, 4.16.2).
     publicos: BTreeSet<IdEspacio>,
-    /// Alguien del grupo es de la clase del ladrón: ve los caminos para
-    /// ojos de ladrón. Se calcula al generar (contrato 20, §11.1).
-    ladron_en_el_grupo: bool,
+    /// Alguien del grupo conoce las entradas especiales del lugar. Se
+    /// calcula al generar (contrato 21, §3.4).
+    conoce_especiales: bool,
+    /// El lugar es civilizado; si no, es del campo (contrato 21, §3.1).
+    pub civilizado: bool,
     /// Los vigías con razón para desconfiar del grupo por quién es: dan la
     /// alarma al verlo en cualquier casilla (contrato 15, 4.16.2).
     desconfian: BTreeSet<IdFicha>,
