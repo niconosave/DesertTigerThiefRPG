@@ -797,8 +797,8 @@ ruido al caminar**, más que nada las armaduras.
 
 **Empezar sin alarma:**
 
-- **En la ciudad** es muy fácil: solo falla con un 1 en el dado. Con un 1,
-  los guardias ya están alertas desde el principio.
+- **En la ciudad** es muy fácil: ~~solo falla con un 1 en el dado. Con un 1,
+  los guardias ya están alertas desde el principio.~~ siempre sale bien (§26.2).
 - **En el campo** lo normal es que estén alertas, salvo que alguien encuentre
   cómo meter al grupo sin que lo vean (§11.1).
 
@@ -1376,8 +1376,9 @@ hace la cuenta con cada armadura.
 
 Detalles *(agregado mío)*:
 
-- **En la ciudad**, el chequeo solo falla con un 1 (§12.5), así que la
-  armadura no cambia nada: el requisito solo aparece **en el campo**.
+- **En la ciudad**, el chequeo ~~solo falla con un 1 (§12.5)~~ siempre sale bien
+  (§26.2), así que la armadura no cambia nada: el requisito solo aparece **en
+  el campo**.
 - **En el globo del plan**: si el plan elegido empieza sin alarma y hay
   requisito, la parte de la armadura muestra solo lo que lo cumple. Si el
   jugador elige la carga, se muestran todas.
@@ -1402,8 +1403,9 @@ Con esto se resuelve §20.3: **asaltar empieza sin alarma; la carga, con la
 alarma dada.** La parte «sin que nos vean llegar» sale del globo: queda dentro
 de «Cómo».
 
-La regla es la misma en la ciudad, porque ahí también hay chequeo (§12.5): lo
-único distinto es que solo falla con un 1.
+~~La regla es la misma en la ciudad, porque ahí también hay chequeo (§12.5): lo
+único distinto es que solo falla con un 1.~~ En la ciudad no hay chequeo: siempre
+se empieza sin alarma (§26.2).
 
 ### 21.3. El plan por defecto
 
@@ -1853,3 +1855,45 @@ acerca lo más posible y se manda al combate.
 El usuario deja para que lo arme yo: los números de los chequeos, la primera
 tanda de frases, los cambios de contenido, el grupo de prueba, y **asignarles
 personalidades a los personajes**.
+
+## 26. Lo último que faltaba (2026-12-28)
+
+### 26.1. El equipo opcional, completo
+
+| Clase | Por defecto | Opcional |
+|---|---|---|
+| Caballero | espada, escudo mediano, casco abierto, gambesón y malla | lanza, maza, hacha, casco cerrado, malla, coraza |
+| Guerrero ligero | lanza y espada, escudo mediano, casco abierto, coraza | hacha |
+| Guerrero pesado | lanza y maza, escudo grande, casco abierto, coraza | ~~maza~~, hacha, escudo mediano |
+| Guardia de ciudad | espada, escudo chico, casco abierto, coraza | escudo grande, lanza, maza |
+| Ladrón | espada, escudo chico | maza, escudo mediano |
+| Hostigador | espada, escudo chico, coraza | lanza |
+| Bandido | espada, escudo chico, coraza (sin casco) | hacha |
+| Persona | espada | nada |
+
+- La lanza deja de ser por defecto **solo en el caballero**. El guerrero ligero
+  y el pesado la conservan.
+- El caballero suma la coraza entre sus opcionales: así puede ir con armadura
+  ligera.
+- *(Agregado mío:)* el usuario le puso la maza como opcional al guerrero
+  pesado, pero ya la lleva por defecto de secundaria. Queda tachada.
+
+### 26.2. En la ciudad siempre se empieza sin alarma
+
+Aclaración del usuario: en un lugar civilizado el chequeo para empezar sin la
+alarma **siempre sale bien**. Ya no falla con un 1 (§12.5). Lo que cambia con la
+regla de §25.2 (si nadie propone, asaltan) solo puede terminar en un ataque
+con la alarma dada en el campo.
+
+Queda una duda *(agregado mío)*: en la ciudad, el camino básico empieza sin
+alarma, pero no es ir escondido; el grupo entra a la vista, y los guardias dan
+la alarma cuando lo ven. Hoy, en el robo del palacio, el grupo va escondido
+solo. Está en el contrato 21, §8.1, como decisión abierta.
+
+### 26.3. Lo que improviso yo
+
+Lo que el usuario me dejó: los números de los chequeos, las frases, el
+contenido, el grupo de prueba y las personalidades de los personajes. Va en el
+[contrato 21](../tecnica/acciones/21-preparacion-antes-del-combate.md) (§3, §9 y
+§12) y en el
+[PLAN-2026-103](../planes/pendientes/2026-12-28-103-preparacion-antes-del-combate.md).

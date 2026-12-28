@@ -30,8 +30,10 @@ Revisión completa de la documentación: 2026-12-27.
 - **La reunión antes del combate**: equipo, plan, entradas y decisiones del
   jugador, y que el grupo elija qué armas lleva. Detalle:
   [diseño de caminos, §12.1](../diseno/caminos-de-infiltracion.md#121-la-reunión-antes-del-combate).
-  **En diseño** desde el 2026-12-27:
+  ~~**En diseño** desde el 2026-12-27:~~
   [preparación antes del combate](../diseno/preparacion-antes-del-combate.md).
+  Diseño completo (2026-12-28); su desarrollo es el
+  [PLAN-2026-103](../planes/pendientes/2026-12-28-103-preparacion-antes-del-combate.md).
 - **Elegir la hora o esperar la hora indicada**, y la luz de noche (se ve
   menos lejos; faroles y fogatas). Detalle:
   [diseño de escenarios](../diseno/encuentros-generacion-de-escenarios.md), hora del día.
