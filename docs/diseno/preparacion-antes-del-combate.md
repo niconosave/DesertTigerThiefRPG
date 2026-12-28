@@ -407,3 +407,161 @@ con las fichas.
   para sumarlas fácil. Propuesta *(agregado mío)*: que cada pieza diga en el
   contenido qué impide (nadar, trepar, saltar), y las reglas lo lean de ahí. Una
   pieza nueva, o una regla nueva, es una línea en el contenido.
+
+## 10. Cuarta vuelta: rehacer la base (2026-12-27)
+
+El usuario pidió tomarse más tiempo: varias piezas quedaron forzadas. Lo que
+pidió:
+
+- **Lo que se le presenta al jugador es un rol, no un detalle de la IA.** Si se
+  siente un bárbaro, que su grupo se lance abiertamente; si se siente un ladrón
+  furtivo, que vaya escondido. Las opciones se diseñan juntas, y conviene que
+  lo que se ve sea **fiel al código**, aunque haga falta cambiar un poco el
+  código. «Izquierda o derecha» no hace tanta diferencia.
+- **Espiar es descubrir, igual que caminando.** Si el espía hace bien su
+  chequeo, esas cosas quedan descubiertas, como cuando el grupo camina y las
+  ve.
+- **Algo simple, de batidor**, no de espionaje.
+- **Sabor distinto según el oficio:**
+  - **el guerrero que sabe explorar:** sabe poner vigías y acercarse sin que lo
+    vean. Puede llevar al grupo hasta el enemigo sin dar la alarma, si el grupo
+    no es muy grande;
+  - **el ladrón**, más hábil en la ciudad: ojo para los guardias, las puertas,
+    por dónde meterse en una casa o un palacio, cómo se reparten las
+    habitaciones y qué horarios son buenos. Podría proponer la hora del ataque;
+  - **el bandido**, más hábil en el campo;
+  - y cosas que deduce cualquiera acostumbrado a pelear (por ejemplo, que para
+    entrar a un palacio conviene saltar una pared antes que la puerta), y que
+    alguien sin ese oficio no elegiría.
+- **La alarma al empezar.** Hoy los defensores nunca saben al principio que
+  viene alguien, y eso no es realista. Lo normal, en el campo, es que estén
+  alertas desde el principio: un extraño que se acerca, y más si es un
+  bandido, despierta sospechas. Solo no lo están si están muy distraídos, si no
+  tienen experiencia en la guerra, o si los atacantes son muy hábiles para
+  acercarse (y no son demasiados). En la ciudad es distinto.
+- **Las discusiones:** el batidor, el ladrón y el bandido saben de esto, pero
+  distinto, y se critican entre ellos. Para que no se repita siempre lo mismo,
+  cada frase pide **una clase (u oficio) y además una personalidad**: así sale
+  de vez en cuando.
+- **Pocas características.** Una característica tiene que ser una capacidad
+  que sirve en muchas situaciones (como «fuerte»), no una llave para una sola
+  puerta. Reusar las que hay, o renombrar una para que sea la síntesis.
+- Todo esto (características, oficios, acciones) tiene que servir también en
+  otras partes del juego, por ejemplo al viajar por el mapa.
+- **Los planes**: que el jugador se haga una idea de dónde se mete y decida cómo
+  encarar.
+- **El equipo**: por un lado es dramatización (se ve de qué es capaz cada
+  clase); por otro, el jugador se adapta: ligeros para ser acrobáticos si se
+  infiltran, mazas si esperan armaduras pesadas.
+
+### 10.1. La palabra
+
+En castellano, *scout* es **batidor** (el que se adelanta a reconocer el
+terreno) o **explorador**. Lo que hace es **reconocer** o **hacer un
+reconocimiento**. *(Agregado mío:)* en la frontera medieval de Castilla, el
+**adalid** era el guía que llevaba a una partida por tierra enemiga sin que la
+vieran; es justo la segunda habilidad (llevar al grupo hasta el enemigo).
+
+El juego ya usa «**explorador**» al viajar: da la ruta rápida (`viajar/
+propuestas.rs`). Propongo que esa sea la característica del batidor, con las
+dos cosas: reconocer y guiar. Así sirve en el viaje y en el combate.
+
+### 10.2. Lo que ya existe y puede servir
+
+| Característica | Dónde se usa hoy | Podría servir para |
+|---|---|---|
+| Ladrón (clase) | Conoce los caminos de ladrón | Reconocer en la ciudad: guardias, puertas, entradas, horarios |
+| Cerrajero | Forzar cerraduras | Ver qué cerradura tiene una puerta (cuando haya varias) |
+| Explorador | Ruta rápida al viajar (aunque todavía no está escrita en las características) | Reconocer en el campo y guiar al grupo sin ser visto |
+| Montaraz | Rutas por la montaña al viajar | ¿Juntarla con explorador? |
+| Rastreador | Ninguna regla todavía | ¿Juntarla con explorador? |
+| Cazador | Ninguna regla en el combate | Acercarse sin ser visto en el campo |
+| Guerrero | Rasgo de quien sabe pelear | Lo que deduce cualquiera acostumbrado a pelear; ir de frente por honor |
+| Disciplinado | Los guardias que no se distraen | Defensores difíciles de sorprender |
+| Estratega | El jefe del campamento hace cavar un foso | Defensores que ponen vigías alrededor |
+| Astuto, calculador, orgulloso, severo | Solo descripción | Personalidades para las frases |
+
+El bandido: hoy Rashak es «ladrón» y «cerrajero». ¿«Bandido» es una
+combinación (ladrón y explorador) o una característica propia?
+
+### 10.3. Cómo encaja: una sola idea, «lo que saben»
+
+Esto resuelve lo forzado de §9.2:
+
+1. **Reconocer = descubrir.** El espía, con su chequeo, descubre cosas igual
+   que si el grupo hubiera caminado y las hubiera visto: lugares (y los caminos
+   que empiezan ahí), guardias (dónde están, sus rondas, cómo están armados),
+   puertas (si tienen llave). Todo eso ya existe en el código: es lo que el
+   grupo recuerda.
+2. **La viñeta cuenta lo que saben.** No hay una lista aparte: el líder y los
+   demás hablan de lo que está descubierto. «Vi cinco guardias con escudos
+   grandes» sale de los guardias descubiertos. Si el chequeo falló, no hay qué
+   contar.
+3. **El combate empieza con eso.** La IA usa lo descubierto como siempre. Lo
+   que la IA no usa (cuántos y cómo armados) le sirve al jugador para elegir
+   el equipo.
+
+Es fiel al código, y no hace falta nada nuevo salvo la acción de reconocer.
+
+### 10.4. La alarma al empezar
+
+Es un cambio de los escenarios, no solo de la viñeta. Propuesta para
+discutir:
+
+- **En la ciudad**: como hoy, empiezan tranquilos.
+- **En el campo**: empiezan **alertas**, salvo que el grupo llegue sin que lo
+  vean. Eso es un chequeo del **guía** (el mejor explorador), contra los
+  defensores: más difícil si el grupo es grande, si los defensores son
+  disciplinados o si su jefe es estratega (pone vigías); más fácil si están
+  distraídos o no saben de guerra.
+- **Ir de frente avisando** (§9.1) encaja acá: el grupo elige no esconderse y
+  los defensores forman filas.
+
+### 10.5. Los planes como rol
+
+Propuesta: las opciones son pocas, cada una un rol, y cada una es un plan real
+del código:
+
+| Lo que ve el jugador | En el código |
+|---|---|
+| **De frente**: nos lanzamos al ataque | Asaltar |
+| **De frente, avisando**: que formen filas | Asaltar, dando la alarma al acercarse |
+| **Escondidos**: nos metemos sin que nos vean | Infiltrarse o emboscar, según a qué vinieron |
+
+Más adelante: la hora (§10.6) y los caminos.
+
+### 10.6. La hora del ataque
+
+Idea del usuario: el ladrón propone una hora mejor en vez de la de siempre.
+Esto choca con el orden de §9.5: la hora cambia el escenario (quién duerme,
+qué puertas tienen llave), y el escenario se genera **antes** de la viñeta.
+Opciones:
+
+1. Si se elige otra hora, se vuelve a generar el escenario con esa hora
+   (mismo lugar y gente) antes de seguir.
+2. La hora se elige antes, en otra parte del juego, y la viñeta solo la
+   comenta.
+
+Hay que decidir. Ya figura en mejoras futuras («elegir la hora»).
+
+### 10.7. Lo que está establecido
+
+- El orden de la viñeta (§6) y en qué momento se aplica lo elegido (§9.5).
+- Los planes como rol, fieles al código: de frente o escondidos (§10.5).
+- Reconocer es descubrir, y la viñeta cuenta lo descubierto (§10.3).
+- El reconocimiento lo hace el más hábil, solo, con un chequeo por cosa; si
+  falla, no la sabe.
+- El equipo: cada uno con lo suyo, elegido por clase (§9.7).
+- Las frases: fijas, escritas por nosotros, cada una pide oficio y
+  personalidad.
+- Pocas características, que sirvan en muchas situaciones.
+
+### 10.8. Lo que falta organizar
+
+1. **Las características** del batidor, el ladrón y el bandido: cuáles se
+   reusan, cuáles se juntan, cuáles se renombran (§10.2).
+2. **Qué descubre cada oficio** al reconocer (qué cosas, con qué chequeo).
+3. **La alarma al empezar** en el campo (§10.4).
+4. **La hora** (§10.6).
+5. **Las frases**: qué situaciones tienen frases, y con qué oficio y
+   personalidad.
