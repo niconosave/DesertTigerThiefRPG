@@ -1114,11 +1114,13 @@ adentro, como el relato de su viaje. Ese orden ya arma la tensión:
 5. **La última pregunta**: «¿Seguros?». Sí, empieza el combate. No, se
    retiran.
 
-**Por qué el dilema del equipo va antes del plan:** porque es lo que da miedo.
+~~**Por qué el dilema del equipo va antes del plan:** porque es lo que da miedo.
 El jugador ya eligió ir ligero o cargado cuando elige por dónde entrar, y su
 elección pesa: si eligió ir cargado y después quiere trepar el muro, ese es su
 problema (y más adelante, dejarán la lanza al pie del muro). Si el equipo fuera
-después del plan, sería una consecuencia obvia, sin dilema.
+después del plan, sería una consecuencia obvia, sin dilema.~~
+Reemplazado en §18: las decisiones se toman todas juntas, en el plan del
+líder.
 
 **Si el espía no averiguó casi nada**, el paso 2 es corto («no pude acercarme»),
 no hay dilema, y el plan se discute a ciegas. Eso también es dramático: van
@@ -1126,10 +1128,11 @@ sin saber.
 
 ### 17.3. Por clase
 
-Las decisiones del equipo se hablan **por clase**: «¿Los caballeros dejan las
+~~Las decisiones del equipo se hablan **por clase**: «¿Los caballeros dejan las
 lanzas?». Si hay varias clases afectadas, se pregunta una vez por cada una, o
 una sola para todas cuando piden lo mismo («¿Vamos todos ligeros?»).
-*(Agregado mío: falta decidir cuál.)*
+*(Agregado mío: falta decidir cuál.)*~~
+Decidido en §18.3: reglas generales.
 
 ### 17.4. Preguntas
 
@@ -1138,3 +1141,89 @@ una sola para todas cuando piden lo mismo («¿Vamos todos ligeros?»).
 2. **¿El dilema del equipo antes del plan** (como propongo), o después?
 3. **¿Una pregunta por clase, o una para todos** cuando piden lo mismo?
 4. **¿La tabla de §17.1** va bien, o falta o sobra algún tirón?
+
+## 18. El plan en el globo de pensamiento (2026-12-28)
+
+### 18.1. La idea del usuario
+
+En vez de decidir pregunta por pregunta, **al final**, cuando ya se contaron
+los datos, el jugador arma **un plan de varias partes**:
+
+- Sobre la cabeza de su personaje aparece un **globo de pensamiento** con el
+  plan escrito como un texto. Por ejemplo: «Vamos a llevar equipo ligero,
+  porque así vamos a poder movernos con facilidad, y vamos a entrar nadando
+  por el río».
+- Cada parte del texto es una elección. Con **arriba y abajo** el jugador pasa
+  de una parte a otra, y la parte elegida se ve **en negrita**. Con
+  **izquierda y derecha** cambia lo que dice esa parte.
+- El texto está escrito para que **parezca** que las partes se conectan y
+  aluden a lo que se contó antes. Pero no tienen por qué estar condicionadas:
+  el jugador elige entre opciones, y el texto lo hace sonar como un plan.
+- Con **Enter**, el texto pasa a ser lo que **dice** su personaje.
+
+Esto reemplaza las decisiones de a una de §17.2. Los datos se cuentan sin
+interrupciones, y todo se decide junto.
+
+### 18.2. Qué me parece y qué tan fácil es
+
+Me parece muy buena: es un diálogo y no un menú, y el plan se lee como una
+decisión del personaje. **No es difícil de hacer.** Las partes:
+
+- **El texto con huecos**: cada parte es una lista de opciones, cada opción con
+  su pedazo de texto. Es simple.
+- **El texto que une** («porque así vamos a poder…»): puede variar según la
+  opción y según lo que se contó antes. Lo difícil acá no es el código, es
+  **escribir** los pedazos para que siempre suenen bien juntos en castellano,
+  en cualquier combinación. Eso lo cuido yo al escribir las frases.
+- **Partes que aparecen y desaparecen** *(agregado mío)*: «por dónde
+  entramos» solo tiene sentido si van escondidos. Si el jugador elige ir de
+  frente, esa parte se va del texto, y vuelve si cambia de idea.
+- **Dibujarlo**: el globo, el texto partido en renglones y la negrita. Es
+  trabajo de la pantalla, sin nada raro.
+
+Lo que no puede ir en el globo *(agregado mío)*: **la hora**. Cambiar la hora
+vuelve a generar el escenario y el espía vuelve a reconocer (§11.4). Por eso se
+decide antes, cuando el ladrón la propone, con un sí o un no. Es la única
+decisión que queda en medio del relato.
+
+### 18.3. Las partes del plan
+
+Propuesta *(agregado mío)*, con lo decidido hasta ahora. Cada parte aparece
+solo si tiene sentido:
+
+| Parte | Opciones | Cuándo aparece |
+|---|---|---|
+| **Cómo** | los roles que tienen sentido (§12.2), y **retirarse** | Siempre |
+| **Por dónde** | las entradas que conocen | Si van escondidos y conocen más de una |
+| **Sin que nos vean llegar** | sí o no | Si el espía encontró cómo meter al grupo en el campo |
+| **Cuánto equipo** | como siempre, ligeros, bien protegidos | Siempre |
+| **Con qué armas** | las de siempre, con mazas | Si alguna clase tiene maza para elegir |
+
+**El equipo va por reglas generales**, como eligió el usuario: el jugador dice
+«ligeros» y **cada clase se acomoda como pueda** con lo suyo. Si pide mazas y una
+clase no tiene, esa clase no lleva. Lo de persona por persona encajaría si
+hubiera roles en el combate (el que aguanta, el que pega), y hoy no los hay.
+
+Cómo se acomoda cada clase *(agregado mío)*:
+
+- **Ligeros**: deja la lanza, el escudo mediano o grande y la armadura pesada,
+  si tiene opciones más livianas.
+- **Bien protegidos**: toma el escudo y la armadura más pesados de sus opciones.
+- **Con mazas**: toma la maza, si la tiene entre sus opciones.
+
+**Retirarse**: si el jugador elige retirarse y aprieta Enter, se le pregunta
+si está seguro. Si dice que no, vuelve al globo. *(Agregado mío: así leí
+«se cancela» de §16.1; si querías decir otra cosa, se corrige.)*
+
+### 18.4. El personaje del jugador
+
+- Hoy el líder del grupo y el personaje del jugador son siempre el mismo: el
+  globo va sobre el líder.
+- Si algún día el jugador va en el grupo de otro, no ve el globo: solo escucha
+  lo que dice el líder. Tiene sentido. Ese caso hoy no existe en el combate, así
+  que queda para cuando exista.
+
+### 18.5. Lo confirmado
+
+- La tabla de lo que pide cada dato (§17.1) va bien. Ahora sirve para escribir
+  el texto que une las partes: «ligeros, porque vamos a trepar el muro».
