@@ -197,3 +197,5 @@ huellas idénticas en todas las etapas:
 - [PLAN-2026-103](./2026-12-28-103-preparacion-antes-del-combate.md): la
   preparación antes del combate; el espía, el relato, el globo del plan, el
   equipo opcional y el montaje, probada por el usuario el 2026-12-28.
+- [PLAN-2026-104](./2026-12-28-104-bocas-voces-y-colores.md): el que habla
+  mueve la boca, suena con su voz y su subtítulo sale en sus colores.

@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-104 |
-| Estado | Aprobado, en marcha |
+| Estado | Completado |
 | Creado | 2026-12-28 |
 | Actualizado | 2026-12-28 |
 
@@ -20,7 +20,7 @@ Cuando alguien habla en un diálogo:
 
 - El pestañeo de los retratos (`parpadeo` en los `.ron` de
   `assets/terminal/alternativos/ascii/actors/`), que es el modelo de la boca.
-- Los subtítulos del [PLAN-2026-103](../completados/2026-12-28-103-preparacion-antes-del-combate.md)
+- Los subtítulos del [PLAN-2026-103](./2026-12-28-103-preparacion-antes-del-combate.md)
   (contrato 21, §10.1).
 - Los sonidos que ya se arman por código en la terminal (el combate).
 
@@ -130,7 +130,7 @@ verde...) se muestran en su versión clara para que se lean *(agregado mío)*.
 1. [x] La boca: el formato en el retrato, el recorrido del texto y el dibujo.
 2. [x] Los colores: calculados o escritos a mano; texto y nombre del subtítulo en esos colores.
 3. [x] La voz: las voces de base con nombre, la característica `mujer`, la elección sola o a mano y el ruidito al ritmo de la boca.
-4. [ ] Cierre: pruebas críticas y documentos.
+4. [x] Cierre: pruebas críticas y documentos.
 
 ## Verificación
 
@@ -138,3 +138,16 @@ verde...) se muestran en su versión clara para que se lean *(agregado mío)*.
   los demás quedan quietos.
 - Dos personajes distintos suenan distinto; el mismo suena igual cada vez.
 - El texto de cada uno sale en su color.
+
+## Cierre (2026-12-28)
+
+Probado por el usuario: «salió muy bien». Cambios durante el cierre:
+
+- La viñeta usa el fondo de la terminal (no negro fijo) y la mesa ya no
+  lleva recuadro detrás.
+- El usuario dibujó las bocas de Ashur, Rashak y Nadin (reemplazan la de
+  prueba) y subió los tres retratos una fila para que el subtítulo no les
+  tape la cara.
+- Prueba crítica nueva: la boca sigue el texto y se cierra al terminar.
+  Adaptada: el alto del retrato del príncipe.
+
