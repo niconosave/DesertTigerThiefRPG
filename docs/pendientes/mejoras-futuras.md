@@ -154,3 +154,17 @@ Revisión completa de la documentación: 2026-12-27.
   [preparación antes del combate](../diseno/preparacion-antes-del-combate.md), §24.3.
 - **Asignar planes desde eventos narrativos**. Detalle:
   [espacio, planes y sistemas](../diseno/encuentros-espacio-planes-y-sistemas.md).
+
+## Editor de arte
+
+- **Las partes del cuerpo desde las piezas** (2026-12-29). Que cada forma de
+  busto y de cabeza del editor traiga marcadas sus partes (pecho, cuello,
+  brazos, cara, mejillas, costado, arriba de la cabeza) y que al guardar se
+  arme sola la grilla `partes_del_cuerpo`. El sombrero tapa lo que queda
+  debajo. Las partes en el aire (extensión de arriba, visera, crin, lo que
+  sale de la nuca) el editor solo las propone a partir de la cabeza; las
+  termina el diseñador. No vale para los retratos de actor ya hechos: el
+  editor los ve como una sola pieza. Detalle:
+  [equipo sobre el retrato](../diseno/equipo-sobre-el-retrato.md).
+- **Editar las partes del cuerpo en el editor**: herramientas para marcarlas
+  y corregirlas directamente, sin tocar el archivo a mano.

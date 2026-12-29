@@ -38,6 +38,8 @@ struct Retrato<'a> {
     paleta: &'a RawValue,
     #[serde(borrow)]
     base: Base<'a>,
+    #[serde(borrow, default, deserialize_with = "campo_presente")]
+    partes_del_cuerpo: Option<&'a RawValue>,
 }
 
 #[derive(Deserialize)]
@@ -203,8 +205,7 @@ fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
         let anterior = leer_arte(retrato.base.arte)?;
         // Mantener el tamaño anterior como mínimo conserva los anclajes de las capas.
         let dimensiones = (anterior[0].len() as u16, anterior.len() as u16);
-        let anteriores: Option<String> =
-            retrato.base.estilos.map(leer_raw).transpose()?.flatten();
+        let anteriores: Option<String> = retrato.base.estilos.map(leer_raw).transpose()?.flatten();
         let anteriores = anteriores.as_deref().map(filas);
         let (base, nuevos) =
             construir_grafico(escena, &paleta, dimensiones, anteriores.as_deref())?;
@@ -212,6 +213,32 @@ fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
             rango(documento, retrato.base.arte),
             bloque_grafico(&base.arte),
         ));
+        // Las partes del cuerpo las marca el diseñador: no se tocan. Solo si
+        // el dibujo creció (crece hacia la derecha y hacia abajo), la grilla
+        // se completa con «.» para seguir coincidiendo con el arte.
+        let nuevas = (
+            escena.ancho.max(dimensiones.0) as usize,
+            escena.alto.max(dimensiones.1) as usize,
+        );
+        if let Some(valor) = retrato.partes_del_cuerpo
+            && nuevas != (dimensiones.0 as usize, dimensiones.1 as usize)
+            && let Some(texto) = leer_raw::<Option<String>>(valor)?
+        {
+            let mut grilla = filas(&texto);
+            grilla.resize(nuevas.1, Vec::new());
+            let texto = grilla
+                .into_iter()
+                .map(|mut fila| {
+                    fila.resize(nuevas.0, '.');
+                    fila.into_iter().collect::<String>()
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            cambios.push((
+                rango(documento, valor),
+                format!("Some({})", bloque_grafico(&texto)),
+            ));
+        }
         let estilos = bloque_estilos(&base);
         if let Some(original) = retrato.base.estilos {
             cambios.push((rango(documento, original), estilos));
@@ -533,16 +560,56 @@ mod pruebas {
             let destino = carpeta.join(nombre);
             fs::write(&destino, &original).unwrap();
             let guardado = exportar(&escena, &destino).unwrap().documento;
-            for campo in ["partes_del_cuerpo", "parpadeo", "boca", "rostro", "\"reset\""] {
+            for campo in [
+                "partes_del_cuerpo",
+                "parpadeo",
+                "boca",
+                "rostro",
+                "\"reset\"",
+            ] {
                 assert_eq!(
                     guardado.contains(campo),
                     original.contains(campo),
                     "{nombre}: {campo}"
                 );
             }
-            assert_eq!(guardado, original, "{nombre} cambió al guardarlo sin tocarlo");
+            assert_eq!(
+                guardado, original,
+                "{nombre} cambió al guardarlo sin tocarlo"
+            );
         }
         let _ = fs::remove_dir_all(&carpeta);
+    }
+
+    /// Si el dibujo crece, las partes del cuerpo marcadas quedan como
+    /// estaban y la grilla se completa con «.».
+    #[test]
+    fn las_partes_del_cuerpo_quedan_si_el_dibujo_crece() {
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base/actors");
+        let original = fs::read_to_string(raiz.join("bandido.ron")).unwrap();
+        let mut escena = abrir(&raiz.join("bandido.ron"), original.clone()).unwrap();
+        escena.ancho += 2;
+        escena.alto += 1;
+        let carpeta = std::env::temp_dir().join(format!("editor-crece-{}", std::process::id()));
+        fs::create_dir_all(&carpeta).unwrap();
+        let destino = carpeta.join("bandido.ron");
+        fs::write(&destino, &original).unwrap();
+        let guardado = exportar(&escena, &destino).unwrap().documento;
+        let _ = fs::remove_dir_all(&carpeta);
+        let grilla = |texto: &str| {
+            let inicio = texto.find("partes_del_cuerpo: Some(r#\"\n").unwrap() + 28;
+            let fin = inicio + texto[inicio..].find("\n\"#").unwrap();
+            texto[inicio..fin]
+                .lines()
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        };
+        let (antes, despues) = (grilla(&original), grilla(&guardado));
+        assert_eq!(despues.len(), antes.len() + 1);
+        for (fila, nueva) in antes.iter().zip(&despues) {
+            assert_eq!(*nueva, format!("{fila}.."));
+        }
+        assert_eq!(despues.last().unwrap(), &".".repeat(antes[0].len() + 2));
     }
 
     #[test]
