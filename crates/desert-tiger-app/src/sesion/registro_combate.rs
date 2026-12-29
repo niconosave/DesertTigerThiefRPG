@@ -369,17 +369,28 @@ pub(super) fn pulso(
                 forma,
                 proteccion,
                 salvaciones,
+                distancia,
+                cobertura,
                 resultado,
             } => {
                 let _ = writeln!(
                     s,
-                    "Golpe {} → {}{}{} con {}{}: d20 {dado}, margen {margen:+}{}{}{} · {resultado}",
+                    "{} {} → {}{}{} con {}{}{}: d20 {dado}, margen {margen:+}{}{}{}{} · {resultado}",
+                    if distancia.is_some() { "Tiro" } else { "Golpe" },
                     e(*atacante),
                     e(*blanco),
                     if *reaccion { " (reacción)" } else { "" },
                     if *desprevenido { " (desprevenido)" } else { "" },
                     forma.medio.clave().unwrap_or("las manos"),
+                    distancia.map_or(String::new(), |d| format!(" a {d} casillas")),
                     if forma.al_escudo { ", al escudo" } else { "" },
+                    match cobertura {
+                        desert_tiger_core::encuentros::Cobertura::Ninguna => "",
+                        desert_tiger_core::encuentros::Cobertura::Mueble =>
+                            ", cubierto por un mueble +3",
+                        desert_tiger_core::encuentros::Cobertura::Aspillera =>
+                            ", cubierto por la aspillera +6",
+                    },
                     if *companeros > 0 {
                         format!(", con compañeros al lado +{companeros}")
                     } else {
@@ -395,6 +406,22 @@ pub(super) fn pulso(
                     } else {
                         String::new()
                     }
+                );
+            }
+            Traza::Desvio {
+                tirador,
+                blanco,
+                companero,
+                dado,
+                hiere,
+            } => {
+                let _ = writeln!(
+                    s,
+                    "Desvío {} → {} (desde {}): d20 {dado} · {}",
+                    e(*tirador),
+                    e(*companero),
+                    e(*blanco),
+                    if *hiere { "hiere" } else { "no hiere" }
                 );
             }
             Traza::Temple {
@@ -488,9 +515,19 @@ pub(super) fn pulso(
                 },
                 e(*blanco)
             )),
-            Suceso::Salvado { ficha, por, pieza } => Some(format!(
-                "{} se salva del golpe de {} por {}",
+            Suceso::Salvado {
+                ficha,
+                por,
+                pieza,
+                medio,
+            } => Some(format!(
+                "{} se salva del {} de {} por {}",
                 e(*ficha),
+                if matches!(medio, desert_tiger_core::encuentros::Medio::Tiro(_)) {
+                    "tiro"
+                } else {
+                    "golpe"
+                },
                 e(*por),
                 match pieza {
                     Pieza::Casco(c) => c.clave(),

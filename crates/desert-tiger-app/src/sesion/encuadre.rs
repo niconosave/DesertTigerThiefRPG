@@ -155,6 +155,7 @@ pub(super) fn efectos(
                 ficha,
                 por,
                 pieza: p,
+                ..
             } if r.observable(*ficha) => {
                 let Some(en) = previa(*ficha) else { continue };
                 let (x, y) = (r.nombre_de(*ficha), r.nombre_de(*por));

@@ -712,7 +712,12 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                     }
                 })
             }
-            Suceso::Salvado { ficha, por, pieza } => {
+            Suceso::Salvado {
+                ficha,
+                por,
+                pieza,
+                medio,
+            } => {
                 let f = m.ficha(*ficha)?;
                 let p = m.ficha(*por)?;
                 let clave = match pieza {
@@ -721,8 +726,9 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                 };
                 (m.ficha_observable(f) && m.ficha_observable(p)).then(|| {
                     format!(
-                        "{} se salva del golpe de {} gracias a su {}.",
+                        "{} se salva del {} de {} gracias a su {}.",
                         nombre(f.identidad),
+                        if matches!(medio, desert_tiger_core::encuentros::Medio::Tiro(_)) { "tiro" } else { "golpe" },
                         nombre(p.identidad),
                         en_frase(c.clases().nombre_pieza(clave))
                     )

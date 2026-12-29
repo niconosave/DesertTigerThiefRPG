@@ -21,6 +21,22 @@ impl Encuentro {
                     .any(|c| c.transportado_por == Some(antes[i].id))
         };
         let puede_golpear = |i: usize| libre(i) && !self.en_carrera(antes[i].id);
+        // Los tiros van aparte, para que una reacción no los pise; la
+        // carrera no los frena: el que corre ya no llegó acá (contrato 23,
+        // §6.2). Quien tira con arco tiene las dos manos en el arco.
+        let tiros: Vec<(usize, usize, FormaDeGolpe)> = intentos
+            .iter()
+            .enumerate()
+            .filter_map(|(i, intento)| match *intento {
+                Intento::Tirar(j, forma) if libre(i) => Some((i, j, forma)),
+                _ => None,
+            })
+            .collect();
+        let arco: BTreeSet<usize> = tiros
+            .iter()
+            .filter(|(_, _, f)| f.medio.tiro().is_some_and(|a| a.dos_manos()))
+            .map(|&(i, ..)| i)
+            .collect();
         let mut golpes: BTreeMap<(usize, usize), (bool, FormaDeGolpe)> = BTreeMap::new();
         for (i, intento) in intentos.iter().enumerate() {
             if let Intento::Atacar(j, forma) = *intento
@@ -37,7 +53,7 @@ impl Encuentro {
         // pelea: a la gente que no pelea (sirvientes, la calle) no se la
         // golpea al pasar, igual que no se la ataca a propósito.
         for &i in &self.prioridad {
-            if !puede_golpear(i) || !self.peleando(&antes[i]) {
+            if !puede_golpear(i) || !self.peleando(&antes[i]) || arco.contains(&i) {
                 continue;
             }
             if let Some(j) = self.prioridad.iter().copied().find(|&j| {
@@ -61,7 +77,10 @@ impl Encuentro {
                 golpes.insert((i, j), (true, self.como_golpear(antes, i, j)));
             }
         }
-        self.resolver_golpes(antes, golpes, azar)
+        // Primero los golpes, con los dados de siempre; después los tiros.
+        let resueltos = self.resolver_golpes(antes, golpes, &arco, azar)?;
+        self.resolver_tiros(antes, &tiros, &arco, azar)?;
+        Ok(resueltos)
     }
 
     /// El encaro de `i` contra `j` en la instantánea: los dos lados, los
@@ -84,7 +103,7 @@ impl Encuentro {
     /// Las tiradas de salvación de una herida, en orden, hasta que una
     /// llegue (contrato 18, §4.2). Sin piezas no se gasta azar. Devuelve si
     /// se salvó y cuántas tiradas hizo.
-    fn salvar(
+    pub(super) fn salvar(
         &mut self,
         encaro: &Encaro,
         medio: Medio,
@@ -100,11 +119,76 @@ impl Encuentro {
                     ficha: blanco,
                     por,
                     pieza,
+                    medio,
                 });
                 return Ok((true, tiradas));
             }
         }
         Ok((false, tiradas))
+    }
+
+    /// Un golpe o un tiro al escudo (contrato 18, §4.3): el d20 solo contra
+    /// la tabla. `None` si no va al escudo, o si ya no está en juego y va a
+    /// la persona; si no, si lo dañó. `distancia`, la de un tiro.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn golpe_al_escudo(
+        &mut self,
+        antes: &[Ficha],
+        i: usize,
+        j: usize,
+        reaccion: bool,
+        forma: FormaDeGolpe,
+        dado: i16,
+        encaro: &Encaro,
+        danos_escudo: &mut [u8],
+        distancia: Option<u16>,
+    ) -> Option<bool> {
+        let (umbral, heridas) = equipo::dano_escudo(forma.medio).filter(|_| forma.al_escudo)?;
+        // Lo que ya tiene, más lo de este pulso: los golpes se aplican antes
+        // que los tiros.
+        if !equipo::escudo_en_juego(encaro)
+            || self.fichas[j].equipo.heridas_escudo + danos_escudo[j] >= 2
+        {
+            return None;
+        }
+        let dana = equipo::dana_escudo(forma.medio, dado) && !self.invulnerable(&antes[j]);
+        let resultado = if !dana {
+            ResultadoGolpe::Fallo
+        } else {
+            danos_escudo[j] += heridas;
+            if self.fichas[j].equipo.heridas_escudo + danos_escudo[j] >= 2 {
+                ResultadoGolpe::EscudoRoto
+            } else {
+                ResultadoGolpe::EscudoDanado
+            }
+        };
+        self.sucesos.push(Suceso::Golpe {
+            atacante: antes[i].id,
+            blanco: antes[j].id,
+            reaccion,
+            forma,
+            resultado,
+        });
+        self.traza.push(Traza::Golpe {
+            atacante: antes[i].id,
+            blanco: antes[j].id,
+            dado,
+            margen: dado - umbral,
+            companeros: encaro.companeros,
+            reaccion,
+            desprevenido: encaro.desprevenido,
+            forma,
+            proteccion: 0,
+            salvaciones: 0,
+            distancia,
+            cobertura: encaro.cobertura,
+            resultado: match resultado {
+                ResultadoGolpe::Fallo => "falla al escudo",
+                ResultadoGolpe::EscudoRoto => "rompe el escudo",
+                _ => "daña el escudo",
+            },
+        });
+        Some(dana)
     }
 
     /// Resuelve los golpes del pulso desde la instantánea `antes`. Devuelve las
@@ -114,6 +198,7 @@ impl Encuentro {
         &mut self,
         antes: &[Ficha],
         golpes: BTreeMap<(usize, usize), (bool, FormaDeGolpe)>,
+        arco: &BTreeSet<usize>,
         azar: &mut dyn FuenteAzar,
     ) -> Result<GolpesResueltos, ErrorEncuentro> {
         let mut danos = vec![0u8; antes.len()];
@@ -123,50 +208,22 @@ impl Encuentro {
         let mut ceses: Vec<(usize, usize, bool, Encaro, Medio)> = vec![];
         for ((i, j), (reaccion, forma)) in golpes {
             let dado = (sortear(azar, 20)? + 1) as i16;
-            let encaro = self.encaro(antes, i, j);
+            let mut encaro = self.encaro(antes, i, j);
+            encaro.defensor.con_el_arco = arco.contains(&j);
             let (desprevenido, companeros) = (encaro.desprevenido, encaro.companeros);
             // Al escudo (§4.3): el d20 solo contra la tabla, sin empujón ni
             // desborde. Si ya no está en juego, el golpe va a la persona.
-            if let (true, Some((umbral_escudo, heridas_escudo))) =
-                (forma.al_escudo, equipo::dano_escudo(forma.medio))
-                && equipo::escudo_en_juego(&encaro)
-                && antes[j].equipo.heridas_escudo + danos_escudo[j] < 2
-            {
-                let dana = equipo::dana_escudo(forma.medio, dado) && !self.invulnerable(&antes[j]);
-                let resultado = if !dana {
-                    ResultadoGolpe::Fallo
-                } else {
-                    danos_escudo[j] += heridas_escudo;
-                    if antes[j].equipo.heridas_escudo + danos_escudo[j] >= 2 {
-                        ResultadoGolpe::EscudoRoto
-                    } else {
-                        ResultadoGolpe::EscudoDanado
-                    }
-                };
-                self.sucesos.push(Suceso::Golpe {
-                    atacante: antes[i].id,
-                    blanco: antes[j].id,
-                    reaccion,
-                    forma,
-                    resultado,
-                });
-                self.traza.push(Traza::Golpe {
-                    atacante: antes[i].id,
-                    blanco: antes[j].id,
-                    dado,
-                    margen: dado - umbral_escudo,
-                    companeros,
-                    reaccion,
-                    desprevenido,
-                    forma,
-                    proteccion: 0,
-                    salvaciones: 0,
-                    resultado: match resultado {
-                        ResultadoGolpe::Fallo => "falla al escudo",
-                        ResultadoGolpe::EscudoRoto => "rompe el escudo",
-                        _ => "daña el escudo",
-                    },
-                });
+            if let Some(dana) = self.golpe_al_escudo(
+                antes,
+                i,
+                j,
+                reaccion,
+                forma,
+                dado,
+                &encaro,
+                &mut danos_escudo,
+                None,
+            ) {
                 // La reacción que daña el escudo frena.
                 if dana && reaccion {
                     detenidos.insert(j);
@@ -226,6 +283,8 @@ impl Encuentro {
                     equipo::proteccion(forma.medio, antes[j].equipo.armadura)
                 },
                 salvaciones,
+                distancia: None,
+                cobertura: encaro.cobertura,
                 resultado,
             });
             if !acierto {

@@ -238,6 +238,10 @@ pub struct FormaDeGolpe {
 }
 
 impl FormaDeGolpe {
+    /// Un tiro con un arma a distancia, no un golpe de mano.
+    pub fn es_tiro(&self) -> bool {
+        matches!(self.medio, Medio::Tiro(_))
+    }
     /// Con la principal, a la persona.
     pub fn principal(equipo: &Equipo) -> Self {
         Self {

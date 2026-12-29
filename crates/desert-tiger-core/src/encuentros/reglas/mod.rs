@@ -7,6 +7,7 @@ mod liberar;
 pub(super) mod mover;
 mod recoger;
 mod soltar;
+mod tirar;
 
 use super::*;
 
@@ -28,9 +29,15 @@ impl Encuentro {
             // Nadie golpea a quien no ubicó: ese pulso lo pasa ubicándolo.
             // Quien ve rivales y no ubicó a ninguno también busca, aunque
             // pueda moverse.
-            let sin_ubicar = matches!(*intento, Intento::Atacar(j, _)
+            let sin_ubicar = matches!(*intento, Intento::Atacar(j, _) | Intento::Tirar(j, _)
                 if !self.ubicado(f.id, antes[j].id));
             if sin_ubicar {
+                *intento = Intento::Esperar;
+            }
+            // El tiro, con su regla y su propia arma (contrato 23, §6.1).
+            if let Intento::Tirar(j, forma) = *intento
+                && !self.tiro_valido(antes, i, j, forma)
+            {
                 *intento = Intento::Esperar;
             }
             if sin_ubicar || self.desorientado(f) {

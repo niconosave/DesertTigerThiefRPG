@@ -138,7 +138,7 @@ impl ClaseAccion {
             Intento::Trepar(_) => Self::Trepar,
             Intento::Saltar(_) => Self::Saltar,
             Intento::Nadar(_) => Self::Nadar,
-            Intento::Atacar(..) => Self::Atacar,
+            Intento::Atacar(..) | Intento::Tirar(..) => Self::Atacar,
             Intento::Liberar | Intento::TomarObjeto => Self::ActuarSobreObjetivo,
             Intento::Recoger(_) | Intento::Soltar => Self::Recoger,
             Intento::Salir | Intento::Huir => Self::Salir,
@@ -577,7 +577,9 @@ impl Encuentro {
                     })
                     .or_else(|| self.frontera_exploracion(i)),
             },
-            Intento::Atacar(j, _) | Intento::Recoger(j) => Some(self.fichas[*j].posicion),
+            Intento::Atacar(j, _) | Intento::Tirar(j, _) | Intento::Recoger(j) => {
+                Some(self.fichas[*j].posicion)
+            }
             Intento::Salir => Some(self.entrada),
             _ => None,
         }
@@ -599,7 +601,9 @@ impl Encuentro {
             let objetivo = self.objetivo;
             let fichas_j = |j: usize| self.fichas[j].id;
             let referencias = match intento {
-                Intento::Atacar(j, _) | Intento::Recoger(j) => Some(vec![fichas_j(*j)]),
+                Intento::Atacar(j, _) | Intento::Tirar(j, _) | Intento::Recoger(j) => {
+                    Some(vec![fichas_j(*j)])
+                }
                 Intento::Liberar => Some(objetivo.into_iter().collect()),
                 Intento::Esperar | Intento::Abrir(_) | Intento::Cerrar(_) => None,
                 _ => Some(vec![]),

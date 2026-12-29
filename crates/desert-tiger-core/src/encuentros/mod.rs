@@ -902,6 +902,15 @@ pub enum Suceso {
         ficha: IdFicha,
         por: IdFicha,
         pieza: Pieza,
+        /// De qué se salvó: un golpe o un tiro.
+        medio: Medio,
+    },
+    /// Un tiro que no acertó al blanco hirió a un compañero del que tiró,
+    /// pegado al blanco (contrato 23, §6.3). Lo sigue su `Herida`.
+    Desvio {
+        tirador: IdFicha,
+        blanco: IdFicha,
+        companero: IdFicha,
     },
     Recogido {
         ficha: IdFicha,
@@ -1217,6 +1226,8 @@ enum Intento {
     Derribar(IdElementoLocal),
     /// A quién y cómo (contrato 18, §4.1).
     Atacar(usize, FormaDeGolpe),
+    /// Tirarle a alguien con el arma a distancia (contrato 23, §6).
+    Tirar(usize, FormaDeGolpe),
     Recoger(usize),
     /// Dejar en el suelo a quien se carga.
     Soltar,

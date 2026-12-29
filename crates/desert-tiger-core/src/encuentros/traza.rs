@@ -40,7 +40,19 @@ pub enum Traza {
         proteccion: i16,
         /// Tiradas de salvación hechas.
         salvaciones: u8,
+        /// La distancia de un tiro; en un golpe, ninguna.
+        distancia: Option<u16>,
+        /// Lo que cubrió al blanco de un tiro.
+        cobertura: Cobertura,
         resultado: &'static str,
+    },
+    /// El dado de un tiro fallado contra el compañero pegado al blanco.
+    Desvio {
+        tirador: IdFicha,
+        blanco: IdFicha,
+        companero: IdFicha,
+        dado: i16,
+        hiere: bool,
     },
     Temple {
         ficha: IdFicha,
@@ -71,6 +83,12 @@ impl Encuentro {
             Intento::Atacar(j, forma) => format!(
                 "atacar a #{}{}",
                 id(*j),
+                if forma.al_escudo { " al escudo" } else { "" }
+            ),
+            Intento::Tirar(j, forma) => format!(
+                "tirar a #{} con {}{}",
+                id(*j),
+                forma.medio.clave().unwrap_or("?"),
                 if forma.al_escudo { " al escudo" } else { "" }
             ),
             Intento::Recoger(j) => format!("recoger a #{}", id(*j)),

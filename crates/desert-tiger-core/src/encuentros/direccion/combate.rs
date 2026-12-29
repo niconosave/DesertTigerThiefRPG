@@ -730,31 +730,29 @@ impl Encuentro {
         // Quien combate devuelve el golpe que recibió sin devolver: es una
         // reacción suya, cualquiera sea su papel el pulso que viene (al que
         // le toca cargar a un caído, también).
+        // Solo los golpes de mano: un tiro de lejos no se devuelve al que está
+        // al lado (contrato 23, §2.3).
         let mut por_devolver: Vec<(IdFicha, bool)> = vec![];
         if b.tipo.es_combate() {
             for id in papeles.keys() {
-                let golpeado = self
-                    .sucesos
-                    .iter()
-                    .any(|s| matches!(s, Suceso::Golpe { blanco, .. } if blanco == id));
-                let golpeo = self
-                    .sucesos
-                    .iter()
-                    .any(|s| matches!(s, Suceso::Golpe { atacante, .. } if atacante == id));
+                let golpeado = self.sucesos.iter().any(
+                    |s| matches!(s, Suceso::Golpe { blanco, forma, .. } if blanco == id && !forma.es_tiro()),
+                );
+                let golpeo = self.sucesos.iter().any(
+                    |s| matches!(s, Suceso::Golpe { atacante, forma, .. } if atacante == id && !forma.es_tiro()),
+                );
                 por_devolver.push((*id, golpeado && !golpeo));
             }
         }
         for (id, papel) in papeles.iter_mut() {
             if let Papel::Escolta { devolver } = papel {
                 // También la reacción de quien lo retuvo al despegarse.
-                let golpeado = self
-                    .sucesos
-                    .iter()
-                    .any(|s| matches!(s, Suceso::Golpe { blanco, .. } if blanco == id));
-                let golpeo = self
-                    .sucesos
-                    .iter()
-                    .any(|s| matches!(s, Suceso::Golpe { atacante, .. } if atacante == id));
+                let golpeado = self.sucesos.iter().any(
+                    |s| matches!(s, Suceso::Golpe { blanco, forma, .. } if blanco == id && !forma.es_tiro()),
+                );
+                let golpeo = self.sucesos.iter().any(
+                    |s| matches!(s, Suceso::Golpe { atacante, forma, .. } if atacante == id && !forma.es_tiro()),
+                );
                 *devolver = golpeado && !golpeo;
             }
         }
@@ -1036,18 +1034,25 @@ impl Encuentro {
         if corriendo {
             return None;
         }
-        // Los enemigos que tocaron: a quienes golpearon o los golpearon.
+        // Los enemigos que tocaron: a quienes golpearon o los golpearon, a
+        // mano; un tiro de lejos no es la carga tocándolos.
         let tocados: BTreeSet<IdFicha> = b
             .resultados
             .iter()
             .chain(&self.sucesos)
             .filter_map(|s| match *s {
                 Suceso::Golpe {
-                    atacante, blanco, ..
-                } if corrieron.contains(&atacante) => Some(blanco),
+                    atacante,
+                    blanco,
+                    forma,
+                    ..
+                } if !forma.es_tiro() && corrieron.contains(&atacante) => Some(blanco),
                 Suceso::Golpe {
-                    atacante, blanco, ..
-                } if corrieron.contains(&blanco) => Some(atacante),
+                    atacante,
+                    blanco,
+                    forma,
+                    ..
+                } if !forma.es_tiro() && corrieron.contains(&blanco) => Some(atacante),
                 _ => None,
             })
             .collect();
@@ -2389,6 +2394,7 @@ pub(in crate::encuentros) mod pruebas {
                         &antes,
                         BTreeMap::from([((i, j), reaccion)]),
                     ),
+                    &BTreeSet::new(),
                     &mut Secuencia::nueva(&[usize::try_from(dado - 1).unwrap()], 0),
                 )
                 .unwrap();
@@ -2673,7 +2679,7 @@ pub(in crate::encuentros) mod pruebas {
         );
         e.sucesos.clear();
         let (detenidos, cedidos, _) = e
-            .resolver_golpes(&antes, golpes, &mut Secuencia::nueva(&[dado], 0))
+            .resolver_golpes(&antes, golpes, &BTreeSet::new(), &mut Secuencia::nueva(&[dado], 0))
             .unwrap();
         (detenidos, cedidos)
     }
@@ -2689,7 +2695,7 @@ pub(in crate::encuentros) mod pruebas {
         let golpes = BTreeMap::from([((indice(e, 0), indice(e, 3)), (reaccion, forma))]);
         e.sucesos.clear();
         let (detenidos, cedidos, _) = e
-            .resolver_golpes(&antes, golpes, &mut Secuencia::nueva(dados, 0))
+            .resolver_golpes(&antes, golpes, &BTreeSet::new(), &mut Secuencia::nueva(dados, 0))
             .unwrap();
         (detenidos, cedidos)
     }
@@ -2963,7 +2969,7 @@ pub(in crate::encuentros) mod pruebas {
             &antes,
             BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]),
         );
-        e.resolver_golpes(&antes, golpes, &mut Secuencia::nueva(&[19], 0))
+        e.resolver_golpes(&antes, golpes, &BTreeSet::new(), &mut Secuencia::nueva(&[19], 0))
             .unwrap();
         assert_eq!(e.fichas[indice(&e, 0)].golpes, 0);
         assert!(!hay(&e, |s| matches!(s, Suceso::Herida { .. })));
@@ -2974,7 +2980,7 @@ pub(in crate::encuentros) mod pruebas {
             &antes,
             BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]),
         );
-        e.resolver_golpes(&antes, golpes, &mut Secuencia::nueva(&[8], 0))
+        e.resolver_golpes(&antes, golpes, &BTreeSet::new(), &mut Secuencia::nueva(&[8], 0))
             .unwrap();
         assert_eq!(e.fichas[indice(&e, 0)].golpes, 0);
         // Los rivales sí siguen recibiendo heridas.

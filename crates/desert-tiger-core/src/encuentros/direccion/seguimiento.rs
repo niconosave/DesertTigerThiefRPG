@@ -359,6 +359,7 @@ impl Encuentro {
                         | Suceso::GolpeAPuerta { ficha, .. }
                         | Suceso::InteraccionPuerta { ficha, .. } => participantes.contains(ficha),
                         Suceso::Golpe { atacante, .. } => participantes.contains(atacante),
+                        Suceso::Desvio { tirador, .. } => participantes.contains(tirador),
                         Suceso::PuertaCambiada { por, .. }
                         | Suceso::ObjetoRecogido { por }
                         | Suceso::Liberado { por, .. }
