@@ -1,6 +1,6 @@
 # El equipo puesto sobre el retrato
 
-Estado: **propuesto** (2026-12-29). Lo que queda por decidir está en §9.
+Estado: **propuesto** (2026-12-29). Decisiones en §9; falta el visto bueno a la 2.
 
 Contrato técnico: [22. El equipo puesto sobre el retrato](../tecnica/acciones/22-equipo-sobre-el-retrato.md).
 Desarrollo: [PLAN-2026-105](../planes/pendientes/2026-12-29-105-equipo-sobre-el-retrato.md).
@@ -54,11 +54,10 @@ Cada retrato puede traer una grilla del tamaño de su dibujo
 | `D` | brazo derecho con el hombro: el de adelante, a la izquierda de la imagen |
 | `I` | brazo izquierdo con el hombro: el de atrás, a la derecha, medio tapado por el pecho |
 | `V` | visera, arriba de los ojos |
-| ~~`N`~~ | ~~nuca: el metal que sobresale atrás de la cabeza~~ (ver `T` y §9) |
+| `N` | nuca: la parte de atrás de la cabeza que cubre el casco |
 | `E` | extensión de arriba: lo alto de los cascos cónicos o altos |
 | `R` | crin |
-| `T` | lo que sale de la nuca hacia atrás, como en el casco romano. La agregó el usuario al marcar a Nadin |
-| `N` | en el torso de Nadin: sin confirmar (§9) |
+| `T` | lo que sobresale hacia atrás desde la nuca, como en el casco romano. La agregó el usuario: así un casco puede tener o no esa pieza |
 
 Reglas del usuario:
 
@@ -68,9 +67,12 @@ Reglas del usuario:
   arriba de la cabeza no se marca nada. Si lleva casco, el turbante queda
   envuelto alrededor: el casco solo asoma por arriba. Ashur y Nadin llevan una
   túnica sobre la armadura: de la armadura solo se marca lo que se ve, el cuello
-  y el costado de la cara. En otro personaje se marca todo el torso.
+  y el costado de la cara; el torso queda sin marcar. En otro personaje se marca todo el torso.
 - **Se marca hasta dónde llega el casco** arriba y atrás, y dónde va la crin,
   aunque ahí el dibujo esté vacío.
+- **Cada pieza usa solo parte de lo marcado** (2026-12-29). Aunque esté
+  marcada la extensión de arriba, un casco ligero puede no usarla y dejarla
+  para uno pesado. Depende de cada pieza.
 - El dibujo de base muestra a cada uno **sin equipo**. Ashur y Nadin tienen hoy
   la malla dibujada en el cuello; el usuario la va a redibujar.
 
@@ -86,9 +88,9 @@ Qué partes cubre cada armadura del juego:
 
 | Armadura | Partes |
 |---|---|
-| Malla | pecho, brazos, cuello, costado y arriba de la cabeza (dicho por el usuario) |
+| Malla | pecho, brazos, cuello, costado y arriba de la cabeza (dicho por el usuario); la nuca *(agregado mío)* |
 | Gambesón y malla | lo mismo: la malla tapa al gambesón (dicho por el usuario) |
-| Gambesón y escamas | escamas en el pecho y los brazos; la capucha del gambesón en el cuello, el costado y arriba de la cabeza *(agregado mío)* |
+| Gambesón y escamas | escamas en el pecho y los brazos; la capucha del gambesón en el cuello, la nuca, el costado y arriba de la cabeza *(agregado mío)* |
 | Coraza | el pecho *(agregado mío)* |
 
 Cómo se ve cada material:
@@ -138,8 +140,9 @@ No usan el mapa del cuerpo para su forma: son un dibujo por pieza.
 - **Dónde van** sale del mapa del cuerpo, sin marcarles puntos *(agregado
   mío)*: el escudo, abajo, desde el medio del torso hacia la cara; la lanza,
   por el brazo de adelante.
-- **La espada, el hacha y la maza** van al cinturón, fuera del busto. En el
-  montaje quedan arriba del retrato, como hoy *(agregado mío)*.
+- **La espada, el hacha y la maza** van al cinturón, fuera del busto. ~~En el
+  montaje quedan arriba del retrato, como hoy~~ No se dibujan: en el montaje
+  dejan la mesa y nada más (usuario, 2026-12-29).
 
 ## 7. Dónde se ve
 
@@ -155,43 +158,39 @@ viaje los retratos siguen como siempre.
 
 ## 8. Los tres retratos de ejemplo
 
-- **Nadin**, marcado por el usuario: casco cónico alto (`E`), crin que cae por
-  atrás desde la punta (`R`), visera (`V`), arriba de la cabeza (`A`),
-  costado (`O`), cara y mejillas (`C`, `M`), lo que sale de la nuca (`T`),
-  cuello (`U`), los dos brazos (`D`, `I`), el pecho solo en los bordes del
-  cuello de la túnica (`P`) y el resto del torso con `N`.
-- **Ashur**, marcado por mí con el mismo criterio: el turbante sin marcar, el
-  casco cónico asomando arriba del turbante, la crin que cae por atrás, la nuca
-  saliendo por debajo del turbante, el costado y la cara con las mejillas, el
-  cuello, y la túnica igual que Nadin. Sin visera ni arriba de la cabeza, porque
-  el turbante los tapa *(agregado mío)*.
-- **Rashak**, marcado por mí: las orejas sin marcar, para que salgan por encima
-  del casco; arriba de la cabeza, visera, cono, crin, nuca, costado, cara y
-  mejillas; la bufanda roja con `N`, como la túnica, porque va encima de la
-  armadura; y el pecho y los dos brazos enteros, porque no tiene túnica
-  *(agregado mío)*.
+Los tres los repasó el usuario el 2026-12-29: `N` en la nuca, `T` para lo que
+sobresale de ella, y el torso tapado por la ropa sin marcar.
 
-## 9. Decisiones abiertas
+- **Nadin**: casco cónico alto (`E`), crin que cae por atrás desde la punta
+  (`R`), visera (`V`), arriba de la cabeza (`A`), costado (`O`), nuca (`N`),
+  lo que sobresale (`T`), cara y mejillas (`C`, `M`), cuello (`U`), los dos
+  brazos (`D`, `I`) y el pecho solo en los bordes del cuello de la túnica (`P`).
+- **Ashur**: el turbante sin marcar, el cono asomando arriba del turbante, la
+  crin que cae por atrás, la nuca y lo que sobresale por debajo del turbante,
+  el costado, la cara con las mejillas, el cuello y los bordes de la túnica.
+- **Rashak**: las orejas sin marcar, para que salgan por encima del casco; una
+  crin parada arriba, sin extensión; arriba de la cabeza, visera, nuca, lo que
+  sobresale, costado, cara y mejillas; el cuello, y el pecho y los dos brazos
+  enteros, porque no tiene túnica.
 
-1. **La `N`.** En la lista era la nuca, pero el usuario la usó en el torso de
-   Nadin, donde va la túnica, y marcó la nuca con una letra nueva, `T`.
-   ¿La `N` es «tapado por la ropa»? Si es así, la lista queda: `T` para lo que
-   sale de la nuca y `N` para lo tapado, donde no se dibuja nada. Hasta que el
-   juego conozca la `T`, no arranca.
-2. **Qué partes tiene cada casco.** Hoy hay dos, el abierto y el cerrado.
-   Propuesta *(agregado mío)*: que usen todo lo marcado, así cada personaje
-   define la forma.
-   - abierto: arriba, costado, mejillas, visera, extensión de arriba, nuca y
-     crin;
-   - cerrado: lo mismo y la cara, con una ranura oscura a la altura del ojo,
-     donde se ve el ojo y su parpadeo.
+## 9. Decisiones
 
-   Con culturas, cada una elegirá qué partes tienen sus cascos: redondos sin
-   extensión, sin crin, sin visera.
-3. **El color de la crin.** Propuesta: el color secundario del personaje, para
-   reconocerlo *(agregado mío)*.
-4. **Las armas del cinturón.** ¿Alguna se tendría que ver sobre el busto, como
-   la maza apoyada en el hombro?
+1. ~~**La `N`.** ¿«Tapado por la ropa»?~~ **Resuelta:** la `N` es la nuca; el
+   usuario la había leído «nunca». La `T` es lo que sobresale de la nuca, para
+   que cada casco elija tenerlo o no.
+2. **Qué partes tiene cada casco.** Al usuario le pareció bien que la forma la
+   dé lo marcado, pero **cada pieza elige qué partes usa**: un casco ligero
+   puede no usar la extensión de arriba, que queda para uno pesado. Propuesta
+   para los dos de hoy *(agregado mío)*:
+   - abierto (ligero): arriba, costado, nuca, lo que sobresale, mejillas,
+     visera y crin; sin extensión de arriba;
+   - cerrado (pesado): todo, también la extensión y la cara, con una ranura
+     oscura a la altura del ojo, donde se ve el ojo y su parpadeo.
+
+   Con culturas, cada una elegirá qué partes tienen sus cascos.
+3. **El color de la crin:** el secundario del personaje (aprobado).
+4. **Las armas del cinturón:** no se dibujan; en el montaje dejan la mesa y
+   nada más (usuario).
 
 ## 10. Fuera de alcance
 

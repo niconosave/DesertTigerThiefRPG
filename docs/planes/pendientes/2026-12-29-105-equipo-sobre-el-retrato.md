@@ -26,7 +26,7 @@ la lanza queda parada atrás.
 
 ### Incluido
 
-- La `T` en la grilla y la `N` según la decisión 1 (contrato 22, §2).
+- La `T` en la grilla (contrato 22, §2).
 - Ponerse una pieza: píxeles de medio carácter, el borde, el orden y la vuelta
   a caracteres (contrato 22, §3).
 - Las cuatro armaduras y sus materiales (§4).
@@ -43,13 +43,13 @@ la lanza queda parada atrás.
 ## Precondiciones
 
 - El visto bueno del usuario al contrato 22 y a sus decisiones abiertas (§8).
-  Para la etapa 1 alcanza con la primera: qué significa la `N`.
+  Para la etapa 1 no hace falta ninguna: la `N` y la `T` ya están resueltas.
 
 ## Pasos
 
 Un commit por etapa.
 
-1. [ ] **La grilla.** La `T`, la `N` y la leyenda de los tres `.ron`; se suben
+1. [ ] **La grilla.** La `T` y la leyenda de los tres `.ron`; se suben
    las tres grillas. El juego vuelve a arrancar.
 2. [ ] **Ponerse una armadura.** Los píxeles, el borde, el orden y la vuelta a
    caracteres; la malla, el gambesón, las escamas y el cuero. La vista
@@ -59,7 +59,7 @@ Un commit por etapa.
 4. [ ] **El escudo y la lanza.** Los cuatro dibujos nuevos, sacados de los
    bocetos, y dónde van.
 5. [ ] **El montaje.** Todas las piezas, en orden; cada una sabe qué es; el
-   avance, en un solo lugar; las armas del cinturón, arriba del retrato.
+   avance, en un solo lugar; las armas del cinturón dejan la mesa sin dibujarse.
 6. [ ] **Cierre.** Las pruebas críticas (contrato 22, §12) y los documentos.
 
 ## Verificación

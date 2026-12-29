@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (2026-12-29); faltan las decisiones de §8 |
+| Estado | Propuesto (2026-12-29); falta el visto bueno a la decisión 2 de §8 |
 | Versión | 0.1 |
 | Fecha | 2026-12-29 |
 | Diseño | [El equipo puesto sobre el retrato](../../diseno/equipo-sobre-el-retrato.md), §1 a §10 |
@@ -32,13 +32,13 @@ no es un error.
 
 Cambios:
 
-- **Se suma la `T`**: lo que sale de la nuca hacia atrás. Hoy una letra que el
-  juego no conoce da error al cargar, y el retrato de Nadin ya la usa: hasta
-  sumarla, el juego no arranca.
-- **La `N` deja de ser la nuca** (decisión 1 de §8). Propuesta: «tapado por
-  la ropa», donde ninguna pieza dibuja, como la túnica de Ashur y de Nadin o la
-  bufanda de Rashak.
+- **Se suma la `T`**: lo que sobresale hacia atrás desde la nuca. Hoy una
+  letra que el juego no conoce da error al cargar, y los tres retratos ya la
+  usan: hasta sumarla, el juego no arranca.
+- **La `N` sigue siendo la nuca**, la parte de atrás de la cabeza.
 - La leyenda comentada en los tres `.ron` se actualiza.
+- **Cada pieza elige qué partes usa**: lo marcado es lo máximo; un casco ligero
+  puede dejar sin usar la extensión de arriba.
 
 Ninguna pieza busca una parte por nombre de personaje: cada pieza dice qué
 partes cubre (§4 y §5), y dibuja en lo que el retrato tenga marcado.
@@ -71,7 +71,7 @@ pueden partir: si una pieza las cubre, las tapa enteras.
 
 En cada celda marcada con una parte que la pieza cubre:
 
-- **en el cuerpo** (`A`, `O`, `C`, `M`, `U`, `P`, `D`, `I`), si el retrato
+- **en el cuerpo** (`A`, `O`, `N`, `C`, `M`, `U`, `P`, `D`, `I`), si el retrato
   tiene pintada una sola mitad de la celda, porque ahí está el borde del dibujo,
   la pieza pinta solo esa mitad. Así respeta la silueta que dibujó el usuario a
   medio carácter *(agregado mío)*. Si la celda está llena o vacía, la pinta
@@ -105,10 +105,10 @@ quedan como estaban.
 
 | Armadura | Partes | Material |
 |---|---|---|
-| Malla | `A`, `O`, `U`, `P`, `D`, `I` | malla |
-| Gambesón y malla | `A`, `O`, `U`, `P`, `D`, `I` | malla |
+| Malla | `A`, `O`, `N`, `U`, `P`, `D`, `I` | malla |
+| Gambesón y malla | `A`, `O`, `N`, `U`, `P`, `D`, `I` | malla |
 | Gambesón y escamas | `P`, `D`, `I` | escamas |
-| | `A`, `O`, `U` | gambesón |
+| | `A`, `O`, `N`, `U` | gambesón |
 | Coraza | `P` | cuero |
 
 Los materiales, píxel por píxel:
@@ -131,18 +131,18 @@ Los colores van fijos en el código, como los de la mesa. Se ajustan mirándolos
 
 | Casco | Partes |
 |---|---|
-| Abierto | `A`, `O`, `M`, `V`, `E`, `T`, `R` |
-| Cerrado | `A`, `O`, `M`, `V`, `E`, `T`, `R` y `C`, con la ranura |
+| Abierto (ligero) | `A`, `O`, `N`, `T`, `M`, `V`, `R` |
+| Cerrado (pesado) | `A`, `O`, `N`, `T`, `M`, `V`, `R`, `E` y `C`, con la ranura |
 
-Es la decisión 2 de §8: cada casco usa todo lo marcado, y la forma la da cada
-personaje.
+Es la decisión 2 de §8: la forma la da lo marcado de cada personaje, y cada
+casco elige qué partes usa.
 
 - **El metal** *(agregado mío)*: tres grises, con la luz de arriba. El píxel
   que no tiene casco arriba es claro; el que no tiene casco abajo o atrás (a la
   izquierda) es oscuro; el resto, medio. Vale igual para arriba de la cabeza,
   la visera, la extensión y la nuca, así que cualquier forma queda con volumen.
 - **La crin**: pelo en columnas, una del color de la crin y otra más oscura.
-  El color es el secundario del personaje (decisión 3 de §8).
+  El color es el secundario del personaje.
 - **La ranura del casco cerrado**: en las filas del ojo (las que ocupa el
   parpadeo), lo marcado como cara o mejillas queda negro, y el ojo no se pinta:
   se ve el ojo con su parpadeo. Un retrato sin parpadeo no tiene ranura.
@@ -178,19 +178,20 @@ la lanza. El usuario los puede cambiar.
   nombre del dibujo.
 - **Al dejar la mesa**, el casco, la armadura, el escudo y la lanza quedan
   puestos sobre el retrato. La espada, el hacha y la maza van al cinturón,
-  fuera del busto: quedan apiladas arriba del retrato, como hoy.
+  fuera del busto: dejan la mesa y no se dibujan. Ya no se apila nada arriba
+  del retrato.
 - **Antes del montaje**, los retratos están sin equipo.
 - El avance del montaje, cuántas piezas ya se movieron, se calcula en un solo
-  lugar: lo usan la mesa, los retratos y lo apilado arriba.
+  lugar: lo usan la mesa y los retratos.
 
 ## 8. Decisiones abiertas
 
 Las del [diseño, §9](../../diseno/equipo-sobre-el-retrato.md#9-decisiones-abiertas):
 
-1. Qué significa la `N` (§2).
-2. Qué partes tiene cada casco (§5).
-3. El color de la crin (§5).
-4. Si alguna arma del cinturón se ve sobre el busto (§7).
+1. ~~Qué significa la `N`~~ Resuelta: la nuca; la `T`, lo que sobresale.
+2. Qué partes usa cada casco (§5): falta el visto bueno.
+3. ~~El color de la crin~~ Resuelta: el secundario.
+4. ~~Si alguna arma del cinturón se ve~~ Resuelta: no se dibujan.
 
 ## 9. Para mirar y ajustar
 
@@ -202,7 +203,7 @@ mirar y ajustar los colores sin pasar por un combate *(agregado mío)*.
 
 | Pieza | Dónde | Qué pasa |
 |---|---|---|
-| La grilla | `desert-tiger-app/src/contenido.rs` (`ParteCuerpo`, `RetratoActor::parte_del_cuerpo`, `validar_retrato`) | **Cambia:** se suma la `T`; la `N`, según la decisión 1 |
+| La grilla | `desert-tiger-app/src/contenido.rs` (`ParteCuerpo`, `RetratoActor::parte_del_cuerpo`, `validar_retrato`) | **Cambia:** se suma la `T` |
 | Las capas | `contenido.rs` (`RetratoActor::capas`) | **Queda;** el equipo se arma encima de lo que devuelve |
 | Ponerse el equipo | `desert-tiger-app/src/retrato_vestido.rs` | **Nuevo:** los píxeles, las partes de cada pieza, los materiales, el orden y la vuelta a caracteres (§3 a §6). No sabe nada de la terminal |
 | Los colores del personaje | `contenido.rs` (`ColoresActor`, `colores_calculados`) | **Queda;** la crin usa el secundario |
@@ -211,15 +212,15 @@ mirar y ajustar los colores sin pasar por un combate *(agregado mío)*.
 | El montaje | `desert-tiger-app/src/sesion/preparacion.rs` (`piezas_del_montaje`, `PiezaVista`) | **Cambia:** todas las piezas, en orden; cada una con su `PiezaEquipo` |
 | Los cascos de la mesa | `preparacion.rs` (`pieza_vista`, `es_tigre`) y los dibujos `-hombre` y `-tigre` | **Quedan,** solo para la mesa |
 | Los retratos | `desert-tiger-terminal/src/interfaz.rs` (`dibujar_retratos_dialogo`) | **Cambia:** recibe lo que lleva puesto cada uno y dibuja la capa del equipo; el gris de quien no habla le llega igual |
-| La viñeta | `interfaz.rs` (`dibujar_preparacion`, el retrato en la viñeta), `desert-tiger-terminal/src/preparacion.rs` (`dibujar_montaje`) | **Cambian:** el avance del montaje, en un solo lugar; arriba del retrato solo quedan las armas del cinturón |
+| La viñeta | `interfaz.rs` (`dibujar_preparacion`, el retrato en la viñeta), `desert-tiger-terminal/src/preparacion.rs` (`dibujar_montaje`) | **Cambian:** el avance del montaje, en un solo lugar; `dibujar_montaje` desaparece: no se apila nada arriba |
 | Los modos alternativos | `desert-tiger-terminal/src/graficos.rs` (`cargar_retratos`) | **Queda:** sus retratos no traen grilla, así que quedan sin casco ni armadura |
 | La vista de prueba | `--vestidor`, junto a `--combates` | **Nuevo** (§9) |
 
 ## 11. Contenido que cambia
 
 - **Las grillas** de los tres retratos (`content/base/actors/principe_perdido.ron`,
-  `sirviente.ron` y `bandido.ron`): la de Nadin la marcó el usuario; las de
-  Ashur y Rashak, yo, con el mismo criterio. La leyenda suma la `T`.
+  `sirviente.ron` y `bandido.ron`), repasadas por el usuario. La leyenda suma
+  la `T`.
 - **Los cuatro dibujos nuevos** (§6).
 - **El cuello de Ashur y de Nadin**: hoy tiene la malla dibujada. El usuario lo
   va a redibujar sin ella, para que el busto quede sin equipo.
