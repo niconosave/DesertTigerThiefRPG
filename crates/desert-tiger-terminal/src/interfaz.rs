@@ -1702,7 +1702,7 @@ impl Interfaz {
                 .map(|(a, _, y)| y + (a.retrato.base().alto() as i64 * 3) / 4)
                 .min()
                 .unwrap_or(i64::from(area.bottom()));
-            let abajo = (pecho + 2).clamp(
+            let abajo = (pecho + 3).clamp(
                 i64::from(area.y) + i64::from(alto),
                 i64::from(area.bottom()),
             ) as u16;
