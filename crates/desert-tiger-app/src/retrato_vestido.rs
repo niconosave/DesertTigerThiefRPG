@@ -8,7 +8,7 @@ use crate::contenido::{
     CeldaRetrato, ColorRetrato, EstiloCeldaRetrato, GraficoRetrato, ParteCuerpo, PosicionRetrato,
     RetratoActor, color_retrato,
 };
-use desert_tiger_core::encuentros::{Arma, Escudo};
+use desert_tiger_core::encuentros::{Arma, ArmaDistancia, Escudo};
 pub use desert_tiger_core::encuentros::{Armadura, Casco, PiezaEquipo};
 
 /// Lo que lleva puesto alguien sobre el busto.
@@ -17,13 +17,23 @@ pub struct EquipoPuesto {
     pub armadura: Option<Armadura>,
     pub casco: Option<Casco>,
     pub escudo: Option<Escudo>,
-    pub lanza: bool,
-    /// El arma corta en la mano, si no lleva lanza: la principal. La otra
-    /// va al cinturón y no se ve.
-    pub en_mano: Option<Arma>,
+    /// Una sola cosa en la mano (contrato 23, §13): la lanza, si no el
+    /// arco largo, si no la principal. La otra va al cinturón y no se ve.
+    pub en_la_mano: Option<EnLaMano>,
+    /// Lo que cuelga detrás del busto: el arco corto con su carcaj, las
+    /// jabalinas o el carcaj del arco largo.
+    pub espalda: Option<ArmaDistancia>,
     /// El casco que se sacó para hablar y lleva en la mano derecha: se ve
     /// su parte de arriba, delante del busto.
     pub casco_en_la_mano: Option<Casco>,
+}
+
+/// Lo que se lleva en la mano derecha.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EnLaMano {
+    Lanza,
+    ArcoLargo,
+    Corta(Arma),
 }
 
 impl EquipoPuesto {
@@ -37,8 +47,8 @@ impl EquipoPuesto {
     pub fn al_hablar(mut self) -> Self {
         self.casco_en_la_mano = self.casco.take();
         self.escudo = None;
-        self.lanza = false;
-        self.en_mano = None;
+        // Lo de la espalda queda: va colgado.
+        self.en_la_mano = None;
         self
     }
 
@@ -50,17 +60,23 @@ impl EquipoPuesto {
             PiezaEquipo::Armadura(a) => self.armadura = Some(a),
             PiezaEquipo::Casco(c) => self.casco = Some(c),
             PiezaEquipo::Escudo(e) => self.escudo = Some(e),
-            PiezaEquipo::Arma(Arma::Lanza) => {
-                self.lanza = true;
-                self.en_mano = None;
-            }
+            PiezaEquipo::Arma(Arma::Lanza) => self.en_la_mano = Some(EnLaMano::Lanza),
             PiezaEquipo::Arma(a) => {
-                if !self.lanza && self.en_mano.is_none() {
-                    self.en_mano = Some(a);
+                if self.en_la_mano.is_none() {
+                    self.en_la_mano = Some(EnLaMano::Corta(a));
                 }
             }
-            // Las armas a distancia, con su dibujo (contrato 23, §13).
-            PiezaEquipo::Distancia(_) => {}
+            // Los cuchillos no se ven; el arco largo, en la mano si no hay
+            // lanza, con su carcaj en la espalda.
+            PiezaEquipo::Distancia(ArmaDistancia::Cuchillos) => {}
+            PiezaEquipo::Distancia(a) => {
+                self.espalda = Some(a);
+                if a == ArmaDistancia::ArcoLargo
+                    && !matches!(self.en_la_mano, Some(EnLaMano::Lanza))
+                {
+                    self.en_la_mano = Some(EnLaMano::ArcoLargo);
+                }
+            }
         }
     }
 }
@@ -962,6 +978,35 @@ fn clave_arma(a: Arma) -> Option<&'static str> {
     }
 }
 
+fn clave_espalda(a: ArmaDistancia) -> &'static str {
+    match a {
+        ArmaDistancia::ArcoCorto => "arcoCorto-retrato",
+        ArmaDistancia::Jabalinas => "jabalinas-retrato",
+        ArmaDistancia::ArcoLargo | ArmaDistancia::Cuchillos => "carcaj-retrato",
+    }
+}
+
+/// Pega un dibujo detrás del busto: solo donde el retrato no tiene nada.
+fn pegar_detras(l: &mut Lienzo, dibujo: &Dibujo, x0: i64, y0: i64) {
+    let (ancho, alto, px, _) = dibujo;
+    for dy in 0..*alto {
+        for dx in 0..*ancho {
+            let Some(c) = px[dy * ancho + dx] else {
+                continue;
+            };
+            let (x, y) = (x0 + dx as i64, y0 + dy as i64);
+            if !l.dentro(x, y) {
+                continue;
+            }
+            let i = l.i(x as usize, y as usize);
+            if l.base[i].is_some_and(|b| b != ColorRetrato::Reset) {
+                continue;
+            }
+            l.poner(i, Some(c));
+        }
+    }
+}
+
 fn clave_escudo(e: Escudo) -> &'static str {
     match e {
         Escudo::Chico => "escudoChico-retrato",
@@ -1005,6 +1050,18 @@ pub fn vestir(
 ) -> GraficoRetrato {
     let mut l = lienzo(retrato, capas);
     use ParteCuerpo as P;
+    // Lo de la espalda va primero y solo donde no está el busto: queda
+    // detrás, asomando sobre el hombro izquierdo (contrato 23, §13).
+    if let Some(d) = puesto
+        .espalda
+        .and_then(|a| dibujos.and_then(|d| dibujo_en_pixeles(d, clave_espalda(a))))
+    {
+        let x = medio_abajo(retrato, &l, &[P::BrazoIzquierdo])
+            .unwrap_or(l.ancho * 2 / 3)
+            .min(l.ancho.saturating_sub(d.0));
+        let y = (l.alto * 2) as i64 - d.1 as i64 - (l.alto as i64) / 2;
+        pegar_detras(&mut l, &d, x as i64, y);
+    }
     if let Some(a) = puesto.armadura {
         armadura(retrato, &mut l, a);
     }
@@ -1025,10 +1082,11 @@ pub fn vestir(
     }
     // El arma en la mano derecha, levantada y delante de todo: la lanza o el
     // arma corta (usuario, 2026-12-29). Con ella, la mano que la agarra.
-    let arma = if puesto.lanza {
-        Some("lanza-retrato")
-    } else {
-        puesto.en_mano.and_then(clave_arma)
+    let arma = match puesto.en_la_mano {
+        Some(EnLaMano::Lanza) => Some("lanza-retrato"),
+        Some(EnLaMano::ArcoLargo) => Some("arcoLargo-retrato"),
+        Some(EnLaMano::Corta(a)) => clave_arma(a),
+        None => None,
     };
     if let Some(d) = arma.and_then(|clave| dibujos.and_then(|d| dibujo_en_pixeles(d, clave))) {
         let mano = dibujos.and_then(|d| dibujo_en_pixeles(d, "mano-retrato"));
@@ -1222,7 +1280,24 @@ mod pruebas_en_mano {
             armas.iter().for_each(|a| p.poner(PiezaEquipo::Arma(*a)));
             p
         };
-        assert_eq!(con(&[Arma::Lanza, Arma::Espada]).en_mano, None);
-        assert_eq!(con(&[Arma::Hacha, Arma::Espada]).en_mano, Some(Arma::Hacha));
+        assert_eq!(
+            con(&[Arma::Lanza, Arma::Espada]).en_la_mano,
+            Some(EnLaMano::Lanza)
+        );
+        assert_eq!(
+            con(&[Arma::Hacha, Arma::Espada]).en_la_mano,
+            Some(EnLaMano::Corta(Arma::Hacha))
+        );
+        // El arco largo, antes que la espada y después de la lanza; al
+        // hablar, lo de la espalda queda (contrato 23, §14).
+        let mut p = EquipoPuesto::default();
+        p.poner(PiezaEquipo::Distancia(ArmaDistancia::ArcoLargo));
+        p.poner(PiezaEquipo::Arma(Arma::Espada));
+        assert_eq!(p.en_la_mano, Some(EnLaMano::ArcoLargo));
+        let mut q = EquipoPuesto::default();
+        q.poner(PiezaEquipo::Arma(Arma::Lanza));
+        q.poner(PiezaEquipo::Distancia(ArmaDistancia::ArcoLargo));
+        assert_eq!(q.en_la_mano, Some(EnLaMano::Lanza));
+        assert_eq!(q.al_hablar().espalda, Some(ArmaDistancia::ArcoLargo));
     }
 }

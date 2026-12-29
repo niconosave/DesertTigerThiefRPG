@@ -903,6 +903,7 @@ fn piezas_de(e: &Equipo) -> Vec<desert_tiger_core::encuentros::PiezaEquipo> {
         .into_iter()
         .chain(e.casco.map(P::Casco))
         .chain(e.escudo.map(P::Escudo))
+        .chain(e.distancia.map(P::Distancia))
         .chain(armas.into_iter().map(P::Arma))
         .collect()
 }

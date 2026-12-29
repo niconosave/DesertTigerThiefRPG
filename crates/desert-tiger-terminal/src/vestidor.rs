@@ -51,6 +51,43 @@ fn pruebas() -> Vec<(&'static str, EquipoPuesto)> {
             "Maza en la mano y escudo mediano",
             con(&[e(Escudo::Mediano), PiezaEquipo::Arma(Arma::Maza)]),
         ),
+        // Las armas a distancia (contrato 23, §13).
+        (
+            "Arco corto y carcaj en la espalda",
+            con(&[
+                PiezaEquipo::Distancia(desert_tiger_app::ArmaDistancia::ArcoCorto),
+                PiezaEquipo::Arma(Arma::Espada),
+            ]),
+        ),
+        (
+            "Jabalinas en la espalda y escudo chico",
+            con(&[
+                e(Escudo::Chico),
+                PiezaEquipo::Distancia(desert_tiger_app::ArmaDistancia::Jabalinas),
+            ]),
+        ),
+        (
+            "Arco largo en la mano y su carcaj",
+            con(&[
+                PiezaEquipo::Distancia(desert_tiger_app::ArmaDistancia::ArcoLargo),
+                PiezaEquipo::Arma(Arma::Espada),
+            ]),
+        ),
+        (
+            "Lanza y arco largo: el carcaj en la espalda",
+            con(&[
+                PiezaEquipo::Distancia(desert_tiger_app::ArmaDistancia::ArcoLargo),
+                lanza,
+            ]),
+        ),
+        (
+            "Al hablar: arco corto, queda en la espalda",
+            con(&[
+                PiezaEquipo::Distancia(desert_tiger_app::ArmaDistancia::ArcoCorto),
+                PiezaEquipo::Arma(Arma::Espada),
+            ])
+            .al_hablar(),
+        ),
         (
             "Caballero: gambesón y malla, casco abierto, escudo mediano",
             con(&[

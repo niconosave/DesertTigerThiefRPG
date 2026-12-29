@@ -1,0 +1,225 @@
+(
+    version: 11,
+    ancho: 5,
+    alto: 9,
+    objetos: [],
+    glifos_lienzo: {
+        (0, 0): (
+            glifo: '▲',
+            tinta: (
+                frente: Some((190, 195, 205)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 0): (
+            glifo: '▲',
+            tinta: (
+                frente: Some((190, 195, 205)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (4, 0): (
+            glifo: '▲',
+            tinta: (
+                frente: Some((190, 195, 205)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 1): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 1): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (4, 1): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 2): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 2): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (4, 2): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 3): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 3): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (4, 3): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 4): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 4): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (4, 4): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 5): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 5): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (4, 5): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 6): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 6): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (4, 6): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 7): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 7): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (4, 7): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 8): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 8): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (4, 8): (
+            glifo: '▐',
+            tinta: (
+                frente: Some((150, 98, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+    },
+    destino: Lugar,
+)
