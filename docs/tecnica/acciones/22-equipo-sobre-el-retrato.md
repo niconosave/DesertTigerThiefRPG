@@ -88,7 +88,9 @@ De atrás para adelante:
 2. **el retrato**, con sus capas;
 3. **la armadura**;
 4. **el casco**, que tapa la capucha de la armadura donde se pisan;
-5. **el escudo**, delante de todo.
+5. **el escudo**;
+6. **el arma corta en la mano** (2026-12-29), delante de todo: va en la mano
+   derecha, la del brazo de adelante.
 
 ### 3.5. Volver a caracteres
 
@@ -191,6 +193,12 @@ la lanza. El usuario los puede cambiar.
 - **La lanza**: parada, con la punta en la primera fila. Su columna, en el
   medio del brazo de adelante (`D`) en la última fila. Sin grilla, a un cuarto
   del ancho. Se dibuja detrás del cuerpo (§3.4).
+- **El arma corta en la mano** (2026-12-29, pedido del usuario): la espada,
+  el hacha o la maza, si es la principal y no lleva lanza. Va levantada, con
+  el mango en la última fila, en el medio del brazo de adelante (`D`); sin
+  grilla, a un cuarto del ancho. Se dibuja delante de todo, no detrás del
+  busto. Los dibujos: `espada-retrato`, `hacha-retrato` y `maza-retrato`. La
+  primera versión es mía, para que el usuario la cambie *(agregado mío)*.
 
 ## 7. El montaje
 
@@ -202,8 +210,10 @@ la lanza. El usuario los puede cambiar.
   pieza del encuentro (`PiezaEquipo`), así la pantalla no adivina por el
   nombre del dibujo.
 - **Al dejar la mesa**, el casco, la armadura, el escudo y la lanza quedan
-  puestos sobre el retrato. La espada, el hacha y la maza van al cinturón,
-  fuera del busto: dejan la mesa y no se dibujan. Ya no se apila nada arriba
+  puestos sobre el retrato. ~~La espada, el hacha y la maza van al cinturón,
+  fuera del busto: dejan la mesa y no se dibujan.~~ La lanza va siempre en la
+  mano; sin lanza, la principal también (§6). La otra arma va al cinturón: deja
+  la mesa y no se dibuja. Ya no se apila nada arriba
   del retrato.
 - **Antes del montaje**, los retratos están sin equipo.
 - El avance del montaje, cuántas piezas ya se movieron, se calcula en un solo
@@ -216,7 +226,8 @@ Las del [diseño, §9](../../diseno/equipo-sobre-el-retrato.md#9-decisiones-abie
 1. ~~Qué significa la `N`~~ Resuelta: la nuca; la `T`, lo que sobresale.
 2. Qué partes usa cada casco (§5): falta el visto bueno.
 3. ~~El color de la crin~~ Resuelta: el secundario.
-4. ~~Si alguna arma del cinturón se ve~~ Resuelta: no se dibujan.
+4. ~~Si alguna arma del cinturón se ve~~ Resuelta: no se dibujan. La principal
+   sin lanza va en la mano y se ve (§6).
 
 ## 9. Para mirar y ajustar
 

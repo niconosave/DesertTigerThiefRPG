@@ -18,6 +18,9 @@ pub struct EquipoPuesto {
     pub casco: Option<Casco>,
     pub escudo: Option<Escudo>,
     pub lanza: bool,
+    /// El arma corta en la mano, si no lleva lanza: la principal. La otra
+    /// va al cinturón y no se ve.
+    pub en_mano: Option<Arma>,
 }
 
 impl EquipoPuesto {
@@ -25,14 +28,23 @@ impl EquipoPuesto {
         *self == Self::default()
     }
 
-    /// Se pone una pieza. Las armas del cinturón no se ven en el busto.
+    /// Se pone una pieza. Las armas llegan en orden: la lanza primero y
+    /// después la principal. La lanza siempre va en la mano; sin lanza, la
+    /// primera arma corta. Las del cinturón no se ven en el busto.
     pub fn poner(&mut self, pieza: PiezaEquipo) {
         match pieza {
             PiezaEquipo::Armadura(a) => self.armadura = Some(a),
             PiezaEquipo::Casco(c) => self.casco = Some(c),
             PiezaEquipo::Escudo(e) => self.escudo = Some(e),
-            PiezaEquipo::Arma(Arma::Lanza) => self.lanza = true,
-            PiezaEquipo::Arma(_) => {}
+            PiezaEquipo::Arma(Arma::Lanza) => {
+                self.lanza = true;
+                self.en_mano = None;
+            }
+            PiezaEquipo::Arma(a) => {
+                if !self.lanza && self.en_mano.is_none() {
+                    self.en_mano = Some(a);
+                }
+            }
         }
     }
 }
@@ -624,6 +636,15 @@ fn pegar(l: &mut Lienzo, dibujo: &(usize, usize, Vec<Px>), x0: i64, y0: i64, det
     }
 }
 
+fn clave_arma(a: Arma) -> Option<&'static str> {
+    match a {
+        Arma::Espada => Some("espada-retrato"),
+        Arma::Hacha => Some("hacha-retrato"),
+        Arma::Maza => Some("maza-retrato"),
+        Arma::Lanza => None,
+    }
+}
+
 fn clave_escudo(e: Escudo) -> &'static str {
     match e {
         Escudo::Chico => "escudoChico-retrato",
@@ -687,6 +708,20 @@ pub fn vestir(
         let x = medio.min(l.ancho.saturating_sub(d.0));
         let y = (l.alto * 2) as i64 - d.1 as i64;
         pegar(&mut l, &d, x as i64, y, false);
+    }
+    // El arma corta en la mano derecha, levantada y delante de todo: el
+    // brazo de adelante. El mango, en el medio de `D` en la última fila.
+    if let Some(d) = puesto
+        .en_mano
+        .and_then(clave_arma)
+        .and_then(|clave| dibujos.and_then(|d| dibujo_en_pixeles(d, clave)))
+    {
+        let mango = (0..d.0)
+            .find(|&x| d.2[(d.1 - 2) * d.0 + x].is_some())
+            .unwrap_or(d.0 / 2);
+        let x = medio_abajo(retrato, &l, &[P::BrazoDerecho]).unwrap_or(l.ancho / 4);
+        let y = (l.alto * 2) as i64 - d.1 as i64;
+        pegar(&mut l, &d, x as i64 - mango as i64, y, false);
     }
     let mut celdas = vec![
         CeldaRetrato {
@@ -824,5 +859,22 @@ mod pruebas {
             (c.glifo, c.estilo.and_then(|e| e.fondo)),
             ('▄', Some(ColorRetrato::Reset))
         );
+    }
+}
+#[cfg(test)]
+mod pruebas_en_mano {
+    use super::*;
+
+    /// La lanza va siempre en la mano; sin lanza, la principal. La otra
+    /// queda en el cinturón.
+    #[test]
+    fn en_la_mano_va_la_lanza_o_la_principal() {
+        let con = |armas: &[Arma]| {
+            let mut p = EquipoPuesto::default();
+            armas.iter().for_each(|a| p.poner(PiezaEquipo::Arma(*a)));
+            p
+        };
+        assert_eq!(con(&[Arma::Lanza, Arma::Espada]).en_mano, None);
+        assert_eq!(con(&[Arma::Hacha, Arma::Espada]).en_mano, Some(Arma::Hacha));
     }
 }

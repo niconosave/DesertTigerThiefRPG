@@ -45,6 +45,12 @@ fn pruebas() -> Vec<(&'static str, EquipoPuesto)> {
         ("Escudo chico", con(&[e(Escudo::Chico)])),
         ("Escudo mediano", con(&[e(Escudo::Mediano)])),
         ("Escudo grande y lanza", con(&[e(Escudo::Grande), lanza])),
+        ("Espada en la mano", con(&[PiezaEquipo::Arma(Arma::Espada)])),
+        ("Hacha en la mano", con(&[PiezaEquipo::Arma(Arma::Hacha)])),
+        (
+            "Maza en la mano y escudo mediano",
+            con(&[e(Escudo::Mediano), PiezaEquipo::Arma(Arma::Maza)]),
+        ),
         (
             "Caballero: gambesón y malla, casco abierto, escudo mediano",
             con(&[

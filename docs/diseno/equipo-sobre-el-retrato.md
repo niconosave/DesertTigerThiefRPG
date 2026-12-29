@@ -143,6 +143,10 @@ No usan el mapa del cuerpo para su forma: son un dibujo por pieza.
 - **La espada, el hacha y la maza** van al cinturón, fuera del busto. ~~En el
   montaje quedan arriba del retrato, como hoy~~ No se dibujan: en el montaje
   dejan la mesa y nada más (usuario, 2026-12-29).
+- **El arma principal, si no es la lanza, va en la mano** (usuario,
+  2026-12-29): la espada, el hacha o la maza, levantada en la mano derecha
+  (a la izquierda del dibujo) y delante del busto, no detrás. Solo la otra
+  arma va al cinturón y no se ve.
 
 ## 7. Dónde se ve
 
