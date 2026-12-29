@@ -22,6 +22,7 @@ mod preparacion;
 mod recursos;
 mod trafico_decorativo;
 mod trazado;
+mod vestidor;
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -69,7 +70,10 @@ where
     I: IntoIterator<Item = S>,
     S: Into<String>,
 {
-    let opciones = analizar_argumentos(argumentos)?;
+    // `--vestidor`: la vista de prueba del equipo puesto (contrato 22, §9).
+    let argumentos: Vec<String> = argumentos.into_iter().map(Into::into).collect();
+    let vestidor = argumentos.iter().any(|a| a == "--vestidor");
+    let opciones = analizar_argumentos(argumentos.into_iter().filter(|a| a != "--vestidor"))?;
     let raiz_visual = Path::new("assets/terminal");
     let recursos = RecursosVisuales::cargar_modo(raiz_visual, opciones.graficos)
         .map_err(|error| ErrorTerminal(format!("recursos visuales: {error}")))?;
@@ -110,6 +114,14 @@ where
             "recursos visuales: falta una apariencia oficial para {}",
             faltante.como_str()
         )));
+    }
+    if vestidor {
+        return vestidor::ejecutar(
+            vestidor::con_todos(partida.mundo_visible().clone(), &contenido),
+            recursos,
+            opciones.esquema,
+            opciones.fondo_negro,
+        );
     }
     let audio = audio::preparar(!opciones.sin_audio, Path::new("assets/audio"))
         .map_err(|error| ErrorTerminal(format!("recursos sonoros: {error}")))?;

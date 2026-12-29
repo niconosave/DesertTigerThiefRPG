@@ -37,6 +37,8 @@ pub struct VistaParteGlobo {
 pub struct PiezaVista {
     pub nombre: String,
     pub dibujo: String,
+    /// Qué pieza es, para ponerla sobre el retrato (contrato 22, §7).
+    pub pieza: desert_tiger_core::encuentros::PiezaEquipo,
 }
 
 /// Lo que se ve en cada momento.
@@ -420,31 +422,32 @@ impl Partida {
     /// Las piezas de la mesa: lo que lleva y lo opcional de cada clase del
     /// grupo, sin repetir.
     fn mesa(&self, motor: &Encuentro) -> Vec<PiezaVista> {
-        let mut claves: Vec<&'static str> = vec![];
+        let mut piezas = vec![];
         for f in motor.fichas.iter().filter(|f| f.aliado && !f.cautivo) {
-            let mut sumar = |c: &'static str| {
-                if !claves.contains(&c) {
-                    claves.push(c);
+            let mut sumar = |p| {
+                if !piezas.contains(&p) {
+                    piezas.push(p);
                 }
             };
-            for c in claves_de(&f.equipo) {
-                sumar(c);
+            for p in piezas_de(&f.equipo) {
+                sumar(p);
             }
             if let Some(k) = f.clase_personaje {
                 for p in motor.clases().opcional(k) {
-                    sumar(clave_pieza(*p));
+                    sumar(*p);
                 }
             }
         }
-        claves
+        piezas
             .into_iter()
-            .map(|c| self.pieza_vista(c, false))
+            .map(|p| self.pieza_vista(p, false))
             .collect()
     }
 
     /// El nombre de la pieza y su dibujo; los cascos, para la cabeza de un
     /// tigre o la de un hombre.
-    fn pieza_vista(&self, clave: &str, tigre: bool) -> PiezaVista {
+    fn pieza_vista(&self, pieza: desert_tiger_core::encuentros::PiezaEquipo, tigre: bool) -> PiezaVista {
+        let clave = clave_pieza(pieza);
         let dibujo = if clave.starts_with("casco") {
             format!("{clave}-{}", if tigre { "tigre" } else { "hombre" })
         } else {
@@ -453,6 +456,7 @@ impl Partida {
         PiezaVista {
             nombre: self.contenido.clases().nombre_pieza(clave).to_owned(),
             dibujo,
+            pieza,
         }
     }
 
@@ -638,7 +642,8 @@ impl Partida {
         format!("{}.", pedazos.join(", "))
     }
 
-    /// Las piezas que cambian con lo elegido, por dueño.
+    /// Todas las piezas que lleva cada uno, en el orden en que se las pone
+    /// (contrato 22, §7): también las de siempre.
     fn piezas_del_montaje(&self, v: &Vineta, motor: &Encuentro) -> Vec<(IdActor, PiezaVista)> {
         motor
             .fichas
@@ -647,11 +652,9 @@ impl Partida {
             .filter_map(|f| f.actor().map(|a| (f, a)))
             .flat_map(|(f, actor)| {
                 let nuevo = motor.equipo_elegido(f, &v.eleccion);
-                let antes = claves_de(&f.equipo);
-                claves_de(&nuevo)
+                piezas_de(&nuevo)
                     .into_iter()
-                    .filter(|c| !antes.contains(c))
-                    .map(|c| (actor, self.pieza_vista(c, self.es_tigre(actor))))
+                    .map(|p| (actor, self.pieza_vista(p, self.es_tigre(actor))))
                     .collect::<Vec<_>>()
             })
             .collect()
@@ -857,12 +860,47 @@ fn clave_pieza(p: desert_tiger_core::encuentros::PiezaEquipo) -> &'static str {
     }
 }
 
-/// Las claves de las piezas que lleva.
-fn claves_de(e: &Equipo) -> Vec<&'static str> {
-    e.armas()
-        .map(|a| a.clave())
-        .chain(e.escudo.map(|x| x.clave()))
-        .chain(e.casco.map(|x| x.clave()))
-        .chain(e.armadura.map(|x| x.clave()))
+/// Las piezas que lleva, en el orden en que se las pone: la armadura, el
+/// casco, el escudo, la lanza y las armas del cinturón.
+fn piezas_de(e: &Equipo) -> Vec<desert_tiger_core::encuentros::PiezaEquipo> {
+    use desert_tiger_core::encuentros::{Arma, PiezaEquipo as P};
+    let mut armas: Vec<Arma> = e.armas().collect();
+    armas.sort_by_key(|a| *a != Arma::Lanza);
+    e.armadura
+        .map(P::Armadura)
+        .into_iter()
+        .chain(e.casco.map(P::Casco))
+        .chain(e.escudo.map(P::Escudo))
+        .chain(armas.into_iter().map(P::Arma))
         .collect()
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use desert_tiger_core::encuentros::{Arma, Armadura, Casco, Escudo, PiezaEquipo as P};
+
+    /// El montaje pone todas las piezas, también las de siempre, en el orden
+    /// en que se las pone (contrato 22, §7).
+    #[test]
+    fn el_caballero_se_pone_todas_sus_piezas_en_orden() {
+        let caballero = Equipo {
+            principal: Some(Arma::Espada),
+            secundaria: Some(Arma::Lanza),
+            escudo: Some(Escudo::Mediano),
+            casco: Some(Casco::Abierto),
+            armadura: Some(Armadura::GambesonMalla),
+            ..Default::default()
+        };
+        assert_eq!(
+            piezas_de(&caballero),
+            vec![
+                P::Armadura(Armadura::GambesonMalla),
+                P::Casco(Casco::Abierto),
+                P::Escudo(Escudo::Mediano),
+                P::Arma(Arma::Lanza),
+                P::Arma(Arma::Espada),
+            ]
+        );
+    }
 }

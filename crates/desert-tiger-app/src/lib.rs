@@ -8,6 +8,8 @@ pub use adornos::{
     CLAVES_PUERTAS, CatalogoAdornos, CatalogoEquipo, DibujoAdorno, GlifoAdorno,
 };
 mod contenido;
+mod retrato_vestido;
+pub use retrato_vestido::{Armadura, Casco, EquipoPuesto, PiezaEquipo, vestir};
 mod encuentro;
 pub use encuentro::{
     AccionPuerta, Agua, Arma, Asentamiento, CasillaPeligroVisible, ClaseEfecto, ClaseIndicacion, ComportamientoVisible,

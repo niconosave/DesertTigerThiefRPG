@@ -1732,6 +1732,7 @@ impl Interfaz {
                 self.reloj.paso_250_ms(),
                 false,
                 self.boca_actual(),
+                &self.equipo_puesto(),
             );
             return;
         }
@@ -1948,6 +1949,7 @@ impl Interfaz {
             self.reloj.paso_250_ms(),
             false,
             hablante,
+            &[],
         );
         if let Some((id, boca)) = hablante
             && !mundo
@@ -2396,6 +2398,45 @@ impl Interfaz {
         }
     }
 
+    /// Cuántas piezas del montaje ya dejaron la mesa: una cada medio
+    /// segundo. Lo usan la mesa y los retratos.
+    fn piezas_movidas(&self, p: &desert_tiger_app::VistaPreparacion) -> usize {
+        let desert_tiger_app::MomentoPreparacion::Montaje { piezas } = &p.momento else {
+            return 0;
+        };
+        let ahora = self.reloj.paso_250_ms();
+        let inicio = match self.inicio_montaje.get() {
+            Some((id, paso, inicio)) if id == p.id && paso == p.paso => inicio,
+            _ => {
+                self.inicio_montaje.set(Some((p.id, p.paso, ahora)));
+                ahora
+            }
+        };
+        (ahora.saturating_sub(inicio) / 2).min(piezas.len())
+    }
+
+    /// Lo que ya tiene puesto cada uno en la viñeta (contrato 22, §7).
+    fn equipo_puesto(&self) -> Vec<(IdActor, desert_tiger_app::EquipoPuesto)> {
+        let VistaSesion::Preparacion(p) = &self.vista else {
+            return vec![];
+        };
+        let desert_tiger_app::MomentoPreparacion::Montaje { piezas } = &p.momento else {
+            return vec![];
+        };
+        let mut puestos: Vec<(IdActor, desert_tiger_app::EquipoPuesto)> = vec![];
+        for (actor, pieza) in &piezas[..self.piezas_movidas(p)] {
+            match puestos.iter_mut().find(|(a, _)| a == actor) {
+                Some((_, e)) => e.poner(pieza.pieza),
+                None => {
+                    let mut e = desert_tiger_app::EquipoPuesto::default();
+                    e.poner(pieza.pieza);
+                    puestos.push((*actor, e));
+                }
+            }
+        }
+        puestos
+    }
+
     /// La viñeta antes del combate (contrato 21, §10), sobre el mapa con
     /// los retratos.
     fn dibujar_preparacion(
@@ -2425,21 +2466,11 @@ impl Interfaz {
         // El montaje: las piezas dejan la mesa de a una, cada medio segundo.
         let mut mesa = p.mesa.clone();
         if let M::Montaje { piezas } = &p.momento {
-            let ahora = self.reloj.paso_250_ms();
-            let inicio = match self.inicio_montaje.get() {
-                Some((id, paso, inicio)) if id == p.id && paso == p.paso => inicio,
-                _ => {
-                    self.inicio_montaje.set(Some((p.id, p.paso, ahora)));
-                    ahora
-                }
-            };
-            let movidas = (ahora.saturating_sub(inicio) / 2).min(piezas.len());
-            for (_, pieza) in &piezas[..movidas] {
+            for (_, pieza) in &piezas[..self.piezas_movidas(p)] {
                 if let Some(i) = mesa.iter().position(|m| m.nombre == pieza.nombre) {
                     mesa.remove(i);
                 }
             }
-            crate::preparacion::dibujar_montaje(frame, region, &piezas[..movidas], &retratos);
         }
         // Mientras alguien habla, abajo queda lugar para el subtítulo.
         let reserva = if matches!(p.momento, M::Dice { .. }) {
@@ -3109,10 +3140,13 @@ pub(crate) fn dibujar_retratos(
     paso: usize,
     musica: bool,
 ) -> i64 {
-    dibujar_retratos_dialogo(frame, area, recorte, mundo, recursos, paso, musica, None)
+    dibujar_retratos_dialogo(frame, area, recorte, mundo, recursos, paso, musica, None, &[])
 }
 
-fn dibujar_retratos_dialogo(
+/// Dibuja los retratos del grupo; `vestidos` es lo que lleva puesto cada
+/// uno (contrato 22): va encima, como la última capa.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn dibujar_retratos_dialogo(
     frame: &mut Frame<'_>,
     area: Rect,
     recorte: Rect,
@@ -3121,19 +3155,34 @@ fn dibujar_retratos_dialogo(
     paso: usize,
     musica: bool,
     hablante: Option<(IdActor, Option<FormaBoca>)>,
+    vestidos: &[(IdActor, desert_tiger_app::EquipoPuesto)],
 ) -> i64 {
     let mut fin = i64::from(area.x);
     for (actor, x, inicio_y) in disposicion_retratos(mundo, area) {
         let retrato = &actor.retrato;
         let boca = hablante.filter(|h| h.0 == actor.id).and_then(|h| h.1);
-        for (origen, grafico) in retrato
-            .capas(
-                expresion_retrato(actor, musica),
-                parpadeando(actor, paso),
-                boca,
-            )
+        let capas = retrato.capas(
+            expresion_retrato(actor, musica),
+            parpadeando(actor, paso),
+            boca,
+        );
+        let equipo = vestidos
+            .iter()
+            .find(|(id, p)| *id == actor.id && !p.vacio())
+            .map(|(_, puesto)| {
+                desert_tiger_app::vestir(
+                    retrato,
+                    &capas,
+                    puesto,
+                    actor.colores.secundario,
+                    crate::preparacion::CATALOGO_EQUIPO.get(),
+                )
+            });
+        let origen_equipo = desert_tiger_app::PosicionRetrato { x: 0, y: 0 };
+        for (origen, grafico) in capas
             .into_iter()
             .flatten()
+            .chain(equipo.as_ref().map(|g| (origen_equipo, g)))
         {
             let px = x.saturating_add(i64::try_from(origen.x).unwrap_or(i64::MAX));
             let py = inicio_y.saturating_add(i64::try_from(origen.y).unwrap_or(i64::MAX));
@@ -4261,6 +4310,7 @@ mod pruebas {
                         0,
                         false,
                         Some((mundo.jugador.id, None)),
+                        &[],
                     );
                 })
                 .unwrap();

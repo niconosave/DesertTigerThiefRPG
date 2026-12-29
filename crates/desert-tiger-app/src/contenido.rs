@@ -93,6 +93,11 @@ impl GraficoRetrato {
     pub fn celdas(&self) -> &[CeldaRetrato] {
         &self.celdas
     }
+    /// Un gráfico armado en el juego (el equipo puesto, contrato 22).
+    pub(crate) fn desde_celdas(ancho: usize, celdas: Vec<CeldaRetrato>) -> Self {
+        let alto = if ancho == 0 { 0 } else { celdas.len() / ancho };
+        Self { ancho, alto, celdas }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -647,6 +652,13 @@ impl ContenidoValidado {
     /// Las frases de la preparación antes del combate (contrato 21, §9).
     pub(crate) fn frases(&self) -> &crate::frases::CatalogoFrases {
         &self.interno.frases
+    }
+    /// El retrato de un Actor y sus colores (la vista de prueba del equipo).
+    pub fn retrato_y_colores(&self, id: IdActor) -> Option<(RetratoActor, ColoresActor)> {
+        let actor = self.presentacion().actor(id)?;
+        let retrato = actor.retrato()?.clone();
+        let colores = actor.colores().unwrap_or_else(|| retrato.colores_calculados());
+        Some((retrato, colores))
     }
     /// Identifica los Actores por sus claves estables de contenido.
     pub fn claves_actores(&self) -> impl Iterator<Item = (IdActor, &str)> {
@@ -3518,7 +3530,7 @@ fn validar_grafico_retrato(
     })
 }
 
-fn color_retrato(texto: &str) -> Option<ColorRetrato> {
+pub(crate) fn color_retrato(texto: &str) -> Option<ColorRetrato> {
     if let Some(hex) = texto.strip_prefix('#') {
         if hex.len() != 6 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return None;

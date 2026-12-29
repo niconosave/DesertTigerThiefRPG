@@ -1,0 +1,627 @@
+//! El equipo puesto sobre el retrato (contrato 22). El retrato, tal como se
+//! ve en ese momento, se pasa a píxeles de medio carácter; encima se pintan
+//! la lanza, la armadura, el casco y el escudo, y las celdas tocadas se
+//! vuelven a escribir con `▀`, `▄` y `█`. Lo demás queda transparente: el
+//! resultado es una capa más, la última.
+use crate::adornos::CatalogoEquipo;
+use crate::contenido::{
+    CeldaRetrato, ColorRetrato, EstiloCeldaRetrato, GraficoRetrato, ParteCuerpo, PosicionRetrato,
+    RetratoActor, color_retrato,
+};
+use desert_tiger_core::encuentros::{Arma, Escudo};
+pub use desert_tiger_core::encuentros::{Armadura, Casco, PiezaEquipo};
+
+/// Lo que lleva puesto alguien sobre el busto.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct EquipoPuesto {
+    pub armadura: Option<Armadura>,
+    pub casco: Option<Casco>,
+    pub escudo: Option<Escudo>,
+    pub lanza: bool,
+}
+
+impl EquipoPuesto {
+    pub fn vacio(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Se pone una pieza. Las armas del cinturón no se ven en el busto.
+    pub fn poner(&mut self, pieza: PiezaEquipo) {
+        match pieza {
+            PiezaEquipo::Armadura(a) => self.armadura = Some(a),
+            PiezaEquipo::Casco(c) => self.casco = Some(c),
+            PiezaEquipo::Escudo(e) => self.escudo = Some(e),
+            PiezaEquipo::Arma(Arma::Lanza) => self.lanza = true,
+            PiezaEquipo::Arma(_) => {}
+        }
+    }
+}
+
+type Px = Option<ColorRetrato>;
+
+/// El retrato en píxeles: dos por celda, arriba y abajo.
+struct Lienzo {
+    ancho: usize,
+    alto: usize,
+    /// Lo que se ve del retrato.
+    base: Vec<Px>,
+    /// Las celdas con letras que no se parten (el ojo, las diagonales).
+    detalle: Vec<bool>,
+    /// Lo que pintan las piezas encima.
+    pintura: Vec<Option<ColorRetrato>>,
+}
+
+impl Lienzo {
+    fn i(&self, x: usize, y: usize) -> usize {
+        y * self.ancho + x
+    }
+    fn dentro(&self, x: i64, y: i64) -> bool {
+        x >= 0 && y >= 0 && (x as usize) < self.ancho && (y as usize) < self.alto * 2
+    }
+    fn pintar(&mut self, x: usize, y: usize, c: ColorRetrato) {
+        let i = self.i(x, y);
+        self.pintura[i] = Some(c);
+    }
+}
+
+/// Aplana las capas como las dibuja la terminal: un espacio deja ver lo de
+/// abajo salvo que su fondo sea «reset», y un fondo que falta conserva el
+/// de abajo.
+fn aplanar(
+    base: &GraficoRetrato,
+    capas: &[Option<(PosicionRetrato, &GraficoRetrato)>],
+) -> Vec<CeldaRetrato> {
+    let ancho = base.ancho();
+    let mut celdas = base.celdas().to_vec();
+    for (origen, g) in capas.iter().flatten().skip(1) {
+        for (i, c) in g.celdas().iter().enumerate() {
+            let fondo = c.estilo.and_then(|e| e.fondo);
+            if c.glifo == ' ' && fondo != Some(ColorRetrato::Reset) {
+                continue;
+            }
+            let x = origen.x + i % g.ancho().max(1);
+            let y = origen.y + i / g.ancho().max(1);
+            if x >= ancho || y >= base.alto() {
+                continue;
+            }
+            let destino = &mut celdas[y * ancho + x];
+            let abajo = destino.estilo.and_then(|e| e.fondo);
+            *destino = CeldaRetrato {
+                glifo: c.glifo,
+                estilo: c.estilo.map(|e| EstiloCeldaRetrato {
+                    frente: e.frente,
+                    fondo: e.fondo.or(abajo),
+                }),
+            };
+        }
+    }
+    celdas
+}
+
+/// Los dos píxeles de una celda, y si es una letra que no se parte.
+fn mitades(c: &CeldaRetrato) -> (Px, Px, bool) {
+    let frente = c.estilo.map(|e| e.frente);
+    let fondo = c.estilo.and_then(|e| e.fondo);
+    match c.glifo {
+        ' ' => (fondo, fondo, false),
+        '█' => (frente, frente, false),
+        '▀' => (frente, fondo, false),
+        '▄' => (fondo, frente, false),
+        _ => (frente.or(fondo), frente.or(fondo), true),
+    }
+}
+
+fn lienzo(retrato: &RetratoActor, capas: &[Option<(PosicionRetrato, &GraficoRetrato)>]) -> Lienzo {
+    let base = retrato.base();
+    let (ancho, alto) = (base.ancho(), base.alto());
+    let celdas = aplanar(base, capas);
+    let mut px = vec![None; ancho * alto * 2];
+    let mut detalle = vec![false; ancho * alto];
+    for y in 0..alto {
+        for x in 0..ancho {
+            let (a, b, d) = mitades(&celdas[y * ancho + x]);
+            px[(2 * y) * ancho + x] = a;
+            px[(2 * y + 1) * ancho + x] = b;
+            detalle[y * ancho + x] = d;
+        }
+    }
+    Lienzo {
+        ancho,
+        alto,
+        base: px,
+        detalle,
+        pintura: vec![None; ancho * alto * 2],
+    }
+}
+
+fn en_el_cuerpo(p: ParteCuerpo) -> bool {
+    use ParteCuerpo as P;
+    matches!(
+        p,
+        P::ArribaDeLaCabeza
+            | P::CostadoDeLaCabeza
+            | P::Nuca
+            | P::Cara
+            | P::Mejillas
+            | P::Cuello
+            | P::Pecho
+            | P::BrazoDerecho
+            | P::BrazoIzquierdo
+    )
+}
+
+/// Los píxeles que cubre una pieza con estas partes (§3.3): en el cuerpo,
+/// donde el dibujo tiene un borde de media celda, solo esa mitad.
+fn mascara(retrato: &RetratoActor, l: &Lienzo, partes: &[ParteCuerpo]) -> Vec<bool> {
+    let mut m = vec![false; l.ancho * l.alto * 2];
+    for y in 0..l.alto {
+        for x in 0..l.ancho {
+            let Some(p) = retrato.parte_del_cuerpo(x, y) else {
+                continue;
+            };
+            if !partes.contains(&p) {
+                continue;
+            }
+            let (arriba, abajo) = (l.i(x, 2 * y), l.i(x, 2 * y + 1));
+            let borde = en_el_cuerpo(p)
+                && !l.detalle[y * l.ancho + x]
+                && l.base[arriba].is_some() != l.base[abajo].is_some();
+            if borde {
+                m[arriba] = l.base[arriba].is_some();
+                m[abajo] = l.base[abajo].is_some();
+            } else {
+                m[arriba] = true;
+                m[abajo] = true;
+            }
+        }
+    }
+    m
+}
+
+fn rgb(r: u8, g: u8, b: u8) -> ColorRetrato {
+    ColorRetrato::Rgb(r, g, b)
+}
+
+/// Un color con nombre, como lo muestra más o menos una terminal.
+fn a_rgb(c: ColorRetrato) -> (u8, u8, u8) {
+    use ColorRetrato as C;
+    match c {
+        C::Rgb(r, g, b) => (r, g, b),
+        C::Reset | C::Negro => (0, 0, 0),
+        C::Rojo => (170, 40, 40),
+        C::Verde => (40, 150, 60),
+        C::Amarillo => (200, 170, 40),
+        C::Azul => (40, 90, 180),
+        C::Magenta => (160, 50, 160),
+        C::Cian => (40, 160, 170),
+        C::Gris => (180, 180, 180),
+        C::GrisOscuro => (110, 110, 110),
+        C::GrisMuyOscuro => (60, 60, 60),
+        C::RojoClaro => (230, 80, 80),
+        C::VerdeClaro => (90, 210, 100),
+        C::AmarilloClaro => (240, 220, 90),
+        C::Blanco => (240, 240, 240),
+        _ => (200, 200, 200),
+    }
+}
+
+/// Pinta lo marcado con un material: `color(x, y, mascara)`.
+fn rellenar(
+    l: &mut Lienzo,
+    m: &[bool],
+    color: impl Fn(usize, usize, &[bool], usize) -> ColorRetrato,
+) {
+    let ancho = l.ancho;
+    for y in 0..l.alto * 2 {
+        for x in 0..ancho {
+            if m[y * ancho + x] {
+                let c = color(x, y, m, ancho);
+                l.pintar(x, y, c);
+            }
+        }
+    }
+}
+
+fn marcado(m: &[bool], ancho: usize, x: i64, y: i64) -> bool {
+    x >= 0
+        && y >= 0
+        && (x as usize) < ancho
+        && m.get(y as usize * ancho + x as usize)
+            .copied()
+            .unwrap_or(false)
+}
+
+fn malla(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
+    if (x + y) % 2 == 0 {
+        ColorRetrato::GrisOscuro
+    } else {
+        ColorRetrato::GrisMuyOscuro
+    }
+}
+
+fn gambeson(x: usize, _: usize, _: &[bool], _: usize) -> ColorRetrato {
+    if x % 3 == 2 {
+        rgb(150, 130, 95)
+    } else {
+        rgb(205, 185, 145)
+    }
+}
+
+fn escamas(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
+    let corrida = (x + y / 2) % 2;
+    match (y % 2, corrida) {
+        (0, _) => rgb(215, 165, 70),
+        (_, 1) => rgb(110, 70, 30),
+        _ => rgb(170, 120, 50),
+    }
+}
+
+fn cuero(x: usize, y: usize, m: &[bool], ancho: usize) -> ColorRetrato {
+    let (x, y) = (x as i64, y as i64);
+    let borde = [(1, 0), (-1, 0), (0, 1)]
+        .iter()
+        .any(|(dx, dy)| !marcado(m, ancho, x + dx, y + dy));
+    if !marcado(m, ancho, x, y - 1) {
+        rgb(190, 135, 80)
+    } else if borde {
+        rgb(95, 60, 30)
+    } else {
+        rgb(150, 100, 55)
+    }
+}
+
+/// El metal, con la luz de arriba: claro donde no hay casco arriba, oscuro
+/// donde no hay abajo o atrás.
+fn metal(x: usize, y: usize, m: &[bool], ancho: usize) -> ColorRetrato {
+    let (x, y) = (x as i64, y as i64);
+    if !marcado(m, ancho, x, y - 1) {
+        rgb(225, 228, 235)
+    } else if !marcado(m, ancho, x, y + 1) || !marcado(m, ancho, x - 1, y) {
+        rgb(95, 98, 108)
+    } else {
+        rgb(165, 168, 178)
+    }
+}
+
+fn armadura(retrato: &RetratoActor, l: &mut Lienzo, a: Armadura) {
+    use ParteCuerpo as P;
+    let todo = [
+        P::ArribaDeLaCabeza,
+        P::CostadoDeLaCabeza,
+        P::Nuca,
+        P::Cuello,
+        P::Pecho,
+        P::BrazoDerecho,
+        P::BrazoIzquierdo,
+    ];
+    match a {
+        Armadura::Malla | Armadura::GambesonMalla => {
+            let m = mascara(retrato, l, &todo);
+            rellenar(l, &m, malla);
+        }
+        Armadura::GambesonEscamas => {
+            let m = mascara(retrato, l, &todo[..4]);
+            rellenar(l, &m, gambeson);
+            let m = mascara(retrato, l, &todo[4..]);
+            rellenar(l, &m, escamas);
+        }
+        Armadura::Coraza => {
+            let m = mascara(retrato, l, &[P::Pecho]);
+            rellenar(l, &m, cuero);
+        }
+    }
+}
+
+fn casco(retrato: &RetratoActor, l: &mut Lienzo, c: Casco, crin: ColorRetrato) {
+    use ParteCuerpo as P;
+    let mut partes = vec![
+        P::ArribaDeLaCabeza,
+        P::CostadoDeLaCabeza,
+        P::Nuca,
+        P::SaleDeLaNuca,
+        P::Mejillas,
+        P::Visera,
+    ];
+    if c == Casco::Cerrado {
+        partes.extend([P::ExtensionDeArriba, P::Cara]);
+    }
+    let m = mascara(retrato, l, &partes);
+    rellenar(l, &m, metal);
+    // La crin va con el casco pesado: en el ligero, sin la parte alta, queda
+    // flotando donde iría el cono.
+    if c == Casco::Cerrado {
+        let (r, g, b) = a_rgb(crin);
+        let oscura = rgb(r / 2, g / 2, b / 2);
+        let m = mascara(retrato, l, &[P::Crin]);
+        rellenar(l, &m, |x, _, _, _| if x % 2 == 0 { crin } else { oscura });
+    }
+    if c == Casco::Cerrado {
+        ranura(retrato, l);
+    }
+}
+
+/// En las filas del ojo, la cara y las mejillas quedan negras y el ojo, sin
+/// pintar: se lo ve pestañear.
+fn ranura(retrato: &RetratoActor, l: &mut Lienzo) {
+    let Some(p) = retrato.parpadeo() else {
+        return;
+    };
+    let (o, ojo) = (p.origen(), p.ojo_cerrado());
+    for y in o.y..(o.y + ojo.alto()).min(l.alto) {
+        for x in 0..l.ancho {
+            if !matches!(
+                retrato.parte_del_cuerpo(x, y),
+                Some(ParteCuerpo::Cara | ParteCuerpo::Mejillas)
+            ) {
+                continue;
+            }
+            let es_ojo = x >= o.x && x < o.x + ojo.ancho();
+            for py in [2 * y, 2 * y + 1] {
+                let i = l.i(x, py);
+                l.pintura[i] = if es_ojo {
+                    None
+                } else {
+                    Some(ColorRetrato::Negro)
+                };
+            }
+        }
+    }
+}
+
+/// Un dibujo del editor, en píxeles.
+fn dibujo_en_pixeles(dibujos: &CatalogoEquipo, clave: &str) -> Option<(usize, usize, Vec<Px>)> {
+    let filas = dibujos.dibujo(clave)?;
+    let ancho = filas.iter().map(Vec::len).max()?;
+    let alto = filas.len() * 2;
+    let mut px = vec![None; ancho * alto];
+    for (cy, fila) in filas.iter().enumerate() {
+        for (x, g) in fila.iter().enumerate() {
+            let Some(g) = g else {
+                continue;
+            };
+            let celda = CeldaRetrato {
+                glifo: g.caracter.chars().next().unwrap_or(' '),
+                estilo: color_retrato(&g.color).map(|frente| EstiloCeldaRetrato {
+                    frente,
+                    fondo: g.fondo.as_deref().and_then(color_retrato),
+                }),
+            };
+            let (a, b, _) = mitades(&celda);
+            px[2 * cy * ancho + x] = a;
+            px[(2 * cy + 1) * ancho + x] = b;
+        }
+    }
+    Some((ancho, alto, px))
+}
+
+/// La columna del medio de lo marcado con estas partes en la última fila.
+fn medio_abajo(retrato: &RetratoActor, l: &Lienzo, partes: &[ParteCuerpo]) -> Option<usize> {
+    let y = l.alto.checked_sub(1)?;
+    let xs: Vec<usize> = (0..l.ancho)
+        .filter(|&x| {
+            retrato
+                .parte_del_cuerpo(x, y)
+                .is_some_and(|p| partes.contains(&p))
+        })
+        .collect();
+    Some((xs.first()? + xs.last()?) / 2)
+}
+
+fn pegar(l: &mut Lienzo, dibujo: &(usize, usize, Vec<Px>), x0: i64, y0: i64, detras: bool) {
+    let (ancho, alto, px) = dibujo;
+    for dy in 0..*alto {
+        for dx in 0..*ancho {
+            let Some(c) = px[dy * ancho + dx] else {
+                continue;
+            };
+            let (x, y) = (x0 + dx as i64, y0 + dy as i64);
+            if !l.dentro(x, y) {
+                continue;
+            }
+            let i = l.i(x as usize, y as usize);
+            if detras && (l.base[i].is_some() || l.detalle[(y as usize / 2) * l.ancho + x as usize])
+            {
+                continue;
+            }
+            l.pintura[i] = Some(c);
+        }
+    }
+}
+
+fn clave_escudo(e: Escudo) -> &'static str {
+    match e {
+        Escudo::Chico => "escudoChico-retrato",
+        Escudo::Mediano => "escudoMediano-retrato",
+        Escudo::Grande => "escudoGrande-retrato",
+    }
+}
+
+/// Vuelve a escribir una celda con sus dos píxeles (§3.5). El «reset» solo
+/// puede ir de fondo.
+fn celda(a: Px, b: Px) -> CeldaRetrato {
+    use ColorRetrato::Reset;
+    let estilo = |frente, fondo| Some(EstiloCeldaRetrato { frente, fondo });
+    let (glifo, estilo) = match (a, b) {
+        (None, None) => (' ', None),
+        (Some(x), Some(y)) if x == y => {
+            if x == Reset {
+                (' ', estilo(Reset, Some(Reset)))
+            } else {
+                ('█', estilo(x, None))
+            }
+        }
+        (Some(Reset), None) | (None, Some(Reset)) => (' ', estilo(Reset, Some(Reset))),
+        (Some(x), None) => ('▀', estilo(x, None)),
+        (None, Some(y)) => ('▄', estilo(y, None)),
+        (Some(Reset), Some(y)) => ('▄', estilo(y, Some(Reset))),
+        (Some(x), Some(y)) => ('▀', estilo(x, Some(y))),
+    };
+    CeldaRetrato { glifo, estilo }
+}
+
+/// La capa del equipo: del tamaño de la base, transparente donde no hay
+/// nada puesto. `capas` son las del retrato en ese momento (`capas()`), y
+/// `crin` el color de la crin.
+pub fn vestir(
+    retrato: &RetratoActor,
+    capas: &[Option<(PosicionRetrato, &GraficoRetrato)>],
+    puesto: &EquipoPuesto,
+    crin: ColorRetrato,
+    dibujos: Option<&CatalogoEquipo>,
+) -> GraficoRetrato {
+    let mut l = lienzo(retrato, capas);
+    use ParteCuerpo as P;
+    if puesto.lanza
+        && let Some(d) = dibujos.and_then(|d| dibujo_en_pixeles(d, "lanza-retrato"))
+    {
+        let x = medio_abajo(retrato, &l, &[P::BrazoDerecho]).unwrap_or(l.ancho / 4);
+        pegar(&mut l, &d, x as i64 - (d.0 / 2) as i64, 0, true);
+    }
+    if let Some(a) = puesto.armadura {
+        armadura(retrato, &mut l, a);
+    }
+    if let Some(c) = puesto.casco {
+        casco(retrato, &mut l, c, crin);
+    }
+    if let Some(e) = puesto.escudo
+        && let Some(d) = dibujos.and_then(|d| dibujo_en_pixeles(d, clave_escudo(e)))
+    {
+        let medio = medio_abajo(retrato, &l, &[P::Pecho, P::BrazoDerecho, P::BrazoIzquierdo])
+            .unwrap_or(l.ancho / 2);
+        let x = medio.min(l.ancho.saturating_sub(d.0));
+        let y = (l.alto * 2) as i64 - d.1 as i64;
+        pegar(&mut l, &d, x as i64, y, false);
+    }
+    let mut celdas = vec![
+        CeldaRetrato {
+            glifo: ' ',
+            estilo: None
+        };
+        l.ancho * l.alto
+    ];
+    for y in 0..l.alto {
+        for x in 0..l.ancho {
+            let (i, j) = (l.i(x, 2 * y), l.i(x, 2 * y + 1));
+            if l.pintura[i].is_none() && l.pintura[j].is_none() {
+                continue;
+            }
+            celdas[y * l.ancho + x] = celda(l.pintura[i].or(l.base[i]), l.pintura[j].or(l.base[j]));
+        }
+    }
+    GraficoRetrato::desde_celdas(l.ancho, celdas)
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    fn retrato(ruta: &str) -> RetratoActor {
+        let raiz = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        if ruta.starts_with("assets") {
+            return crate::contenido::cargar_retrato(&raiz.join(ruta)).expect("retrato");
+        }
+        let contenido =
+            crate::contenido::cargar_contenido(&raiz.join("content/base")).expect("contenido");
+        let (id, _) = contenido
+            .claves_actores()
+            .find(|(_, c)| *c == "sirviente")
+            .expect("Nadin");
+        contenido
+            .presentacion()
+            .actores()
+            .iter()
+            .find(|a| a.id() == id)
+            .and_then(|a| a.retrato())
+            .expect("retrato")
+            .clone()
+    }
+
+    fn con(r: &RetratoActor, casco: Casco) -> GraficoRetrato {
+        let puesto = EquipoPuesto {
+            casco: Some(casco),
+            ..Default::default()
+        };
+        vestir(
+            r,
+            &r.capas(None, false, None),
+            &puesto,
+            ColorRetrato::Rojo,
+            None,
+        )
+    }
+
+    fn tocadas(g: &GraficoRetrato, r: &RetratoActor, parte: ParteCuerpo) -> (usize, usize) {
+        let mut n = (0, 0);
+        for (i, c) in g.celdas().iter().enumerate() {
+            if r.parte_del_cuerpo(i % g.ancho(), i / g.ancho()) == Some(parte) {
+                n.1 += 1;
+                if c.estilo.is_some() {
+                    n.0 += 1;
+                }
+            }
+        }
+        n
+    }
+
+    #[test]
+    fn el_casco_abierto_deja_la_cara_y_el_cerrado_solo_el_ojo() {
+        let r = retrato("content/base/actors/sirviente.ron");
+        let abierto = con(&r, Casco::Abierto);
+        let (a, total) = tocadas(&abierto, &r, ParteCuerpo::ArribaDeLaCabeza);
+        assert_eq!(a, total);
+        assert_eq!(tocadas(&abierto, &r, ParteCuerpo::Cara).0, 0);
+        assert_eq!(tocadas(&abierto, &r, ParteCuerpo::ExtensionDeArriba).0, 0);
+        let cerrado = con(&r, Casco::Cerrado);
+        let (c, total) = tocadas(&cerrado, &r, ParteCuerpo::Cara);
+        let ojo = r.parpadeo().expect("ojo");
+        assert_eq!(c, total - ojo.ojo_cerrado().ancho());
+        let i = ojo.origen().y * cerrado.ancho() + ojo.origen().x;
+        assert!(cerrado.celdas()[i].estilo.is_none());
+    }
+
+    #[test]
+    fn sin_marcas_no_cambia_nada() {
+        let r = retrato("assets/terminal/alternativos/ascii/actors/sirviente.ron");
+        let g = con(&r, Casco::Cerrado);
+        assert!(g.celdas().iter().all(|c| c.estilo.is_none()));
+    }
+
+    #[test]
+    fn en_el_borde_del_dibujo_se_pinta_solo_la_mitad_llena() {
+        let r = retrato("content/base/actors/sirviente.ron");
+        let l = lienzo(&r, &r.capas(None, false, None));
+        let partes = [
+            ParteCuerpo::ArribaDeLaCabeza,
+            ParteCuerpo::Cuello,
+            ParteCuerpo::BrazoDerecho,
+        ];
+        let m = mascara(&r, &l, &partes);
+        let mut bordes = 0;
+        for y in 0..l.alto {
+            for x in 0..l.ancho {
+                let (i, j) = (l.i(x, 2 * y), l.i(x, 2 * y + 1));
+                if m[i] != m[j] {
+                    bordes += 1;
+                    assert_eq!((m[i], m[j]), (l.base[i].is_some(), l.base[j].is_some()));
+                }
+            }
+        }
+        assert!(bordes > 0);
+    }
+
+    #[test]
+    fn una_celda_se_vuelve_a_escribir_con_sus_dos_mitades() {
+        let gris = ColorRetrato::Gris;
+        let rojo = ColorRetrato::Rojo;
+        assert_eq!(celda(Some(gris), Some(gris)).glifo, '█');
+        assert_eq!(celda(Some(gris), None).glifo, '▀');
+        assert_eq!(celda(None, Some(gris)).glifo, '▄');
+        let c = celda(Some(gris), Some(rojo));
+        assert_eq!((c.glifo, c.estilo.and_then(|e| e.fondo)), ('▀', Some(rojo)));
+        let c = celda(Some(ColorRetrato::Reset), Some(rojo));
+        assert_eq!(
+            (c.glifo, c.estilo.and_then(|e| e.fondo)),
+            ('▄', Some(ColorRetrato::Reset))
+        );
+    }
+}

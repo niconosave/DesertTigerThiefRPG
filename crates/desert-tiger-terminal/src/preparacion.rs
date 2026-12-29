@@ -1,7 +1,7 @@
 //! La viñeta antes del combate (contrato 21, §10): la mesa con el equipo,
 //! el globo de pensamiento sobre el retrato del jugador, los diálogos como
-//! subtítulos y el montaje del equipo junto a los retratos.
-use desert_tiger_app::{CatalogoEquipo, GlifoAdorno, IdActor, PiezaVista};
+//! subtítulos. El equipo se pone sobre los retratos (contrato 22).
+use desert_tiger_app::{CatalogoEquipo, GlifoAdorno, PiezaVista};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
@@ -143,33 +143,6 @@ pub(crate) fn dibujar_mesa(frame: &mut Frame<'_>, area: Rect, piezas: &[PiezaVis
             x += i64::from(ancho_dibujo(&p.dibujo)) + 1;
         }
         base -= i64::from(alto_fila(fila));
-    }
-}
-
-/// El montaje: las piezas que ya dejaron la mesa, apiladas encima del
-/// retrato de su dueño. `retratos` da, por actor, la columna del retrato,
-/// su ancho y la fila de su borde de arriba.
-pub(crate) fn dibujar_montaje(
-    frame: &mut Frame<'_>,
-    area: Rect,
-    piezas: &[(IdActor, PiezaVista)],
-    retratos: &[(IdActor, i64, i64, i64)],
-) {
-    for &(actor, x, ancho, arriba) in retratos {
-        let mut y = arriba;
-        let mut columna = 0;
-        for (_, p) in piezas.iter().filter(|(a, _)| *a == actor) {
-            let alto = i64::from(alto_dibujo(&p.dibujo));
-            let w = i64::from(ancho_dibujo(&p.dibujo));
-            if y - alto < i64::from(area.y) {
-                // Sin lugar arriba: otra columna al lado.
-                columna += w + 1;
-                y = arriba;
-            }
-            let px = x + (ancho - w).max(0) / 2 + columna;
-            dibujar_pieza(frame, area, px, y - alto, &p.dibujo);
-            y -= alto;
-        }
     }
 }
 
