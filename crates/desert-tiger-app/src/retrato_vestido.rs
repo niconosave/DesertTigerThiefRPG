@@ -59,6 +59,8 @@ impl EquipoPuesto {
                     self.en_mano = Some(a);
                 }
             }
+            // Las armas a distancia, con su dibujo (contrato 23, §13).
+            PiezaEquipo::Distancia(_) => {}
         }
     }
 }

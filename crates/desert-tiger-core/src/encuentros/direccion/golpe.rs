@@ -40,17 +40,15 @@ impl Costo {
     }
 }
 
-/// El arma de menor costo para un tramo; en empate, la de más heridas y
-/// después la que viene antes (la principal).
-fn mejor(armas: &[Arma], costo: impl Fn(Arma) -> Option<Costo>) -> Option<(Arma, Costo)> {
-    let mut elegida: Option<(Arma, Costo)> = None;
-    for &a in armas {
+/// Con qué conviene en un tramo: el de menor costo; en empate, el de más
+/// heridas y después el que viene antes (la principal).
+fn mejor(medios: &[Medio], costo: impl Fn(Medio) -> Option<Costo>) -> Option<(Medio, Costo)> {
+    let mut elegida: Option<(Medio, Costo)> = None;
+    for &a in medios {
         let Some(c) = costo(a) else { continue };
         let gana = match elegida {
             None => true,
-            Some((b, d)) => {
-                c.menor(d) || (c.igual(d) && equipo::heridas(Some(a)) > equipo::heridas(Some(b)))
-            }
+            Some((b, d)) => c.menor(d) || (c.igual(d) && equipo::heridas(a) > equipo::heridas(b)),
         };
         if gana {
             elegida = Some((a, c));
@@ -59,50 +57,62 @@ fn mejor(armas: &[Arma], costo: impl Fn(Arma) -> Option<Costo>) -> Option<(Arma,
     elegida
 }
 
+/// Los golpes con unas armas de mano. Sin ninguna, no hay camino que
+/// cueste: se pega con la mano vacía.
+pub(in crate::encuentros) fn a_mano(armas: &[Arma]) -> Vec<Medio> {
+    armas.iter().map(|&a| Medio::Arma(a)).collect()
+}
+
 /// Elige cómo golpear con `armas` (la principal primero): el camino con
 /// menos intentos promedio para dejarlo fuera de combate, directo o
 /// rompiendo antes el escudo. En empate, la persona. El casco no cuenta.
 pub(in crate::encuentros) fn elegir_golpe(e: &Encaro, armas: &[Arma]) -> FormaDeGolpe {
-    elegir(e, armas).0
+    elegir(e, &a_mano(armas)).0
 }
 
-/// La forma elegida y lo que cuesta su camino, en golpes sobre caras;
-/// `None` si ningún camino llega.
-pub(in crate::encuentros) fn elegir(e: &Encaro, armas: &[Arma]) -> (FormaDeGolpe, Option<Costo>) {
+/// La forma elegida con `medios` (golpes o tiros) y lo que cuesta su
+/// camino, en intentos sobre caras; `None` si ningún camino llega.
+pub(in crate::encuentros) fn elegir(e: &Encaro, medios: &[Medio]) -> (FormaDeGolpe, Option<Costo>) {
     let defensor = e.defensor;
-    let directo = mejor(armas, |a| {
+    let directo = mejor(medios, |a| {
         Costo::de(
-            golpes_para_incapacitar(&defensor, Some(a)),
-            caras_herida(e, Some(a), true),
+            golpes_para_incapacitar(&defensor, a),
+            caras_herida(e, a, true),
         )
     });
-    let a_la_persona = |arma| FormaDeGolpe {
-        arma,
+    let a_la_persona = |medio| FormaDeGolpe {
+        medio,
         al_escudo: false,
     };
-    let persona = |d: Option<(Arma, Costo)>| {
+    let persona = |d: Option<(Medio, Costo)>| {
         (
-            a_la_persona(d.map(|(a, _)| a).or(armas.first().copied())),
+            a_la_persona(
+                d.map(|(a, _)| a)
+                    .or(medios.first().copied())
+                    .unwrap_or(Medio::Desarmado),
+            ),
             d.map(|(_, c)| c),
         )
     };
     if !equipo::escudo_en_juego(e) {
         return persona(directo);
     }
-    let romper = mejor(armas, |a| {
+    // Solo va al escudo lo que puede dañarlo.
+    let romper = mejor(medios, |a| {
+        equipo::dano_escudo(a)?;
         Costo::de(golpes_para_romper(&defensor.equipo, a), caras_escudo(a))
     });
-    let despues = mejor(armas, |a| {
+    let despues = mejor(medios, |a| {
         Costo::de(
-            golpes_para_incapacitar(&defensor, Some(a)),
-            caras_herida(e, Some(a), false),
+            golpes_para_incapacitar(&defensor, a),
+            caras_herida(e, a, false),
         )
     });
     let por_el_escudo = romper.zip(despues).map(|((a, c), (_, d))| (a, c.mas(d)));
-    let al_escudo = |a, c| {
+    let al_escudo = |medio, c| {
         (
             FormaDeGolpe {
-                arma: Some(a),
+                medio,
                 al_escudo: true,
             },
             Some(c),
@@ -161,12 +171,14 @@ mod pruebas {
             defensa: 0,
             golpes: 0,
             equipo,
+            con_el_arco: false,
         };
         Encaro {
             atacante: lado(atacante),
             defensor: lado(defensor),
             companeros: 0,
             desprevenido: false,
+            cobertura: Cobertura::Ninguna,
         }
     }
 
@@ -211,6 +223,6 @@ mod pruebas {
         assert!(!elegir_golpe(&e, &[Arma::Lanza]).al_escudo);
         // Desarmado.
         let forma = elegir_golpe(&encaro(Equipo::default(), defensor(None)), &[]);
-        assert_eq!(forma.arma, None);
+        assert_eq!(forma.medio, Medio::Desarmado);
     }
 }

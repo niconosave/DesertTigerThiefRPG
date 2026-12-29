@@ -203,6 +203,8 @@ impl CatalogoClases {
                     casco,
                     armadura,
                     heridas_escudo: 0,
+                    distancia: None,
+                    municion_gastada: 0,
                 },
             });
             presentacion.push(PresentacionClase {

@@ -858,6 +858,7 @@ fn clave_pieza(p: desert_tiger_core::encuentros::PiezaEquipo) -> &'static str {
     use desert_tiger_core::encuentros::PiezaEquipo as P;
     match p {
         P::Arma(a) => a.clave(),
+        P::Distancia(a) => a.clave(),
         P::Escudo(e) => e.clave(),
         P::Casco(c) => c.clave(),
         P::Armadura(a) => a.clave(),

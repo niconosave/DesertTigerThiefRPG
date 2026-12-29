@@ -2704,7 +2704,7 @@ pub(in crate::encuentros) mod pruebas {
     }
     fn con(arma: Arma) -> FormaDeGolpe {
         FormaDeGolpe {
-            arma: Some(arma),
+            medio: Medio::Arma(arma),
             al_escudo: false,
         }
     }
@@ -2751,7 +2751,7 @@ pub(in crate::encuentros) mod pruebas {
         let celda = |e: &Encuentro, x: u16, y: u16| usize::from((e.alto + y) * e.ancho + x);
         // Por encima de una persona, sí; y con la lanza, no con la espada.
         assert!(e.alcanza(&e.fichas, a, b));
-        assert_eq!(e.como_golpear(&e.fichas, a, b).arma, Some(Arma::Lanza));
+        assert_eq!(e.como_golpear(&e.fichas, a, b).medio, Medio::Arma(Arma::Lanza));
         e.fichas[a].equipo.principal = None;
         assert!(!e.alcanza(&e.fichas, a, b));
         e.fichas[a].equipo.principal = Some(Arma::Lanza);
@@ -2782,7 +2782,7 @@ pub(in crate::encuentros) mod pruebas {
     #[test]
     fn golpe_al_escudo() {
         let al_escudo = |arma| FormaDeGolpe {
-            arma: Some(arma),
+            medio: Medio::Arma(arma),
             al_escudo: true,
         };
         let armar = || {

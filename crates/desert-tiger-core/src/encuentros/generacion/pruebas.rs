@@ -3051,7 +3051,7 @@ fn el_equipo_de_cada_opcion() {
         escudo: esc,
         casco,
         armadura: arm,
-        heridas_escudo: 0,
+        ..Equipo::default()
     };
     let (med, chico, abierto) = (
         Some(Escudo::Mediano),

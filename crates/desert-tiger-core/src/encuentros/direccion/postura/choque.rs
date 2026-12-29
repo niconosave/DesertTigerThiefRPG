@@ -75,14 +75,15 @@ impl Combatiente {
             defensor: otro.lado,
             companeros: companeros.min(BONO_JUNTOS_MAXIMO) as i16,
             desprevenido: false,
+            cobertura: Cobertura::Ninguna,
         };
         let armas: Vec<Arma> = self.lado.equipo.armas().collect();
-        let Some(costo) = golpe::elegir(&encaro, &armas).1 else {
+        let (forma, Some(costo)) = golpe::elegir(&encaro, &golpe::a_mano(&armas)) else {
             return 0;
         };
         // Lo que no salvan las piezas, en veinteavos por tirada.
         let (mut pasa, mut de) = (1i64, 1i64);
-        for caras in equipo::caras_salvacion(&encaro) {
+        for caras in equipo::caras_salvacion(&encaro, forma.medio) {
             pasa *= 20 - i64::from(caras);
             de *= 20;
         }
@@ -707,6 +708,7 @@ mod pruebas_equipo {
                 defensa,
                 golpes,
                 equipo: espada,
+                con_el_arco: false,
             },
             alcance: 1,
             atento: true,

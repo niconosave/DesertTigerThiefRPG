@@ -13,8 +13,9 @@ pub use lectura::{Lectura, Observado};
 mod elementos;
 mod equipo;
 pub use equipo::{
-    Arma, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes, ClasesPersonaje,
-    EntradasEspeciales, Equipo, Escudo, FormaDeGolpe, IdClasePersonaje, Pieza, PiezaEquipo,
+    Arma, ArmaDistancia, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes,
+    ClasesPersonaje, Cobertura, EntradasEspeciales, Equipo, Escudo, FormaDeGolpe,
+    IdClasePersonaje, Medio, Pieza, PiezaEquipo,
 };
 mod error;
 mod espacio;

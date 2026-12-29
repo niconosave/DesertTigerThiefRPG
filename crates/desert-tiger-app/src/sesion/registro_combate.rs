@@ -378,7 +378,7 @@ pub(super) fn pulso(
                     e(*blanco),
                     if *reaccion { " (reacción)" } else { "" },
                     if *desprevenido { " (desprevenido)" } else { "" },
-                    forma.arma.map_or("las manos", |a| a.clave()),
+                    forma.medio.clave().unwrap_or("las manos"),
                     if forma.al_escudo { ", al escudo" } else { "" },
                     if *companeros > 0 {
                         format!(", con compañeros al lado +{companeros}")
