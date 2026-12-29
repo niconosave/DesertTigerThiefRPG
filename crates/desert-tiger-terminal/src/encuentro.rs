@@ -1,10 +1,10 @@
 //! Reproducción local de estados ya resueltos; no contiene reglas de combate.
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
-    AccionPuerta, Agua, Arma, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, Escudo,
-    FichaEncuentro, FraseVisible, GravedadHerida, GuardiaFicha, IndicacionVisible, ObjetivoAtaque,
-    PosturaFicha, RitmoPulso, Terreno, TerrenoEncuentro, TipoEncuadre, TipoEscenario,
-    VistaEncuentro,
+    AccionPuerta, Agua, Arma, ArmaDistancia, Asentamiento, ClaseEfecto, ClaseIndicacion,
+    EfectoVisible, Escudo, FichaEncuentro, FraseVisible, GravedadHerida, GuardiaFicha,
+    IndicacionVisible, ObjetivoAtaque, PosturaFicha, RitmoPulso, Terreno, TerrenoEncuentro,
+    TipoEncuadre, TipoEscenario, VistaEncuentro,
 };
 use ratatui::{
     Frame,
@@ -317,6 +317,11 @@ fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'stati
     if f.golpes >= 2 || f.postura == PosturaFicha::Derribado {
         return None;
     }
+    // El pulso en que tira, el arma a distancia hacia el blanco (contrato
+    // 23, §8.1).
+    if let (true, Some((arma, hacia))) = (torso, f.tiro) {
+        return Some(glifo_tirador(arma, hacia, ascii));
+    }
     let escudo = f.escudo.map(|e| glifo_escudo(e, ascii));
     let vara = if ascii { "|" } else { "|" };
     match (f.guardia, torso) {
@@ -326,6 +331,28 @@ fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'stati
         (GuardiaFicha::Alerta, false) => escudo,
         (GuardiaFicha::Pelea, true) => escudo.or(arma_lista(f, ascii)),
         (_, false) => None,
+    }
+}
+
+/// Quien tira: el arco abierto hacia el blanco, la jabalina o el cuchillo.
+fn glifo_tirador(arma: ArmaDistancia, (dx, _): (i8, i8), ascii: bool) -> &'static str {
+    match (arma, ascii) {
+        (ArmaDistancia::ArcoCorto | ArmaDistancia::ArcoLargo, _) if dx < 0 => "(",
+        (ArmaDistancia::ArcoCorto | ArmaDistancia::ArcoLargo, _) => ")",
+        (ArmaDistancia::Jabalinas, _) => "/",
+        (ArmaDistancia::Cuchillos, false) => "†",
+        (ArmaDistancia::Cuchillos, true) => "'",
+    }
+}
+
+/// Lo que vuela: la flecha apunta hacia donde va.
+fn glifo_vuelo(arma: ArmaDistancia, hacia: (i8, i8), ascii: bool) -> &'static str {
+    match (arma, ascii) {
+        (ArmaDistancia::ArcoCorto | ArmaDistancia::ArcoLargo, _) => flecha(hacia, ascii),
+        (ArmaDistancia::Jabalinas, false) => "—",
+        (ArmaDistancia::Jabalinas, true) => "=",
+        (ArmaDistancia::Cuchillos, false) => "·",
+        (ArmaDistancia::Cuchillos, true) => "'",
     }
 }
 
@@ -443,13 +470,26 @@ fn grupos(v: &VistaEncuentro) -> Vec<(std::ops::Range<usize>, u64)> {
     }
     // Nadar y trepar no son focos: solo suenan y se ven en la ficha. Cada
     // casilla nadada o trepada no debe detener el pulso ni mostrar un cartel.
-    v.efectos
-        .iter()
-        .enumerate()
-        .skip(desde)
-        .filter(|(_, e)| es_foco(e))
-        .map(|(k, e)| (k..k + 1, foco_efecto(e)))
-        .collect()
+    // Los tiros de un pulso vuelan juntos, en un solo foco (contrato 23,
+    // §8.2): diez arqueros no hacen esperar diez veces.
+    let mut grupos: Vec<(std::ops::Range<usize>, u64)> = vec![];
+    for (k, e) in v.efectos.iter().enumerate().skip(desde) {
+        if !es_foco(e) {
+            continue;
+        }
+        let tiro = matches!(e.clase, ClaseEfecto::Tiro { .. });
+        if let Some((r, ms)) = grupos.last_mut()
+            && tiro
+            && r.end == k
+            && matches!(v.efectos[r.start].clase, ClaseEfecto::Tiro { .. })
+        {
+            r.end = k + 1;
+            *ms = (*ms).max(foco_efecto(e));
+            continue;
+        }
+        grupos.push((k..k + 1, foco_efecto(e)));
+    }
+    grupos
 }
 
 /// Nadar y trepar se oyen al llegar el pulso, sin detenerlo: no son focos.
@@ -629,6 +669,8 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         ClaseEfecto::Pisada { .. } => 600,
         // Lo que paró el escudo o salvó una pieza: casi una herida.
         ClaseEfecto::Escudo { .. } | ClaseEfecto::Salvado { .. } => 400,
+        // Lo que se tira vuela hasta el blanco.
+        ClaseEfecto::Tiro { .. } => 400,
         // La espera antes de saber si la puerta cede: lo que suena la
         // ganzúa trabajando, o el esfuerzo de quien junta fuerzas.
         ClaseEfecto::IntentoPuerta {
@@ -1715,6 +1757,31 @@ pub(crate) fn dibujar_con(
                 }
             }
             ClaseEfecto::Choque { .. } => {}
+            // El vuelo, de una punta a la otra de la línea.
+            ClaseEfecto::Tiro {
+                desde, hasta, arma, ..
+            } if avance < 1.0 => {
+                let (dx, dy) = (
+                    i32::from(hasta.0) - i32::from(desde.0),
+                    i32::from(hasta.1) - i32::from(desde.1),
+                );
+                let t = f64::from(avance.clamp(0.0, 1.0));
+                let x = (f64::from(desde.0) + f64::from(dx) * t).round() as u16;
+                let y = (f64::from(desde.1) + f64::from(dy) * t).round() as u16;
+                let z = if t < 0.5 { desde.2 } else { hasta.2 };
+                let hacia = (dx.signum() as i8, dy.signum() as i8);
+                if let Some(p) = en_pantalla(x, y, z)
+                    && !matches!(propietarios.get(&p), Some((_, Some(_))))
+                    && let Some(c) = frame.buffer_mut().cell_mut(p)
+                {
+                    c.set_symbol(glifo_vuelo(arma, hacia, r.ascii)).set_style(
+                        Style::default()
+                            .fg(Color::White)
+                            .add_modifier(Modifier::BOLD),
+                    );
+                }
+            }
+            ClaseEfecto::Tiro { .. } => {}
             ClaseEfecto::Herida { en, sangre, .. } => match fotograma {
                 0 => {
                     if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
@@ -2330,6 +2397,7 @@ mod pruebas {
                 lanza: false,
                 corta: None,
                 escudo: None,
+                tiro: None,
                 guardia: Default::default(),
                 hacia: None,
                 dormido: false,

@@ -593,6 +593,8 @@ impl Interfaz {
                     }
                     // El escudo y la salvación todavía no suenan (contrato 18, §7).
                     ClaseEfecto::Escudo { .. } | ClaseEfecto::Salvado { .. } => None,
+                    // El tiro todavía no suena (contrato 23, §8).
+                    ClaseEfecto::Tiro { .. } => None,
                     // La puerta con llave: la ganzúa o el esfuerzo mientras
                     // no se sabe; después, lo que se abre, se rompe o aguanta.
                     // La cerradura que no cede no suena.
@@ -3364,6 +3366,7 @@ mod pruebas_pasos {
             lanza: false,
             corta: None,
             escudo: None,
+            tiro: None,
             guardia: Default::default(),
             hacia: None,
             dormido: false,

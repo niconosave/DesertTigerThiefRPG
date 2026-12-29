@@ -63,6 +63,48 @@ pub(super) fn efectos(
             }
         }
     }
+    // Los tiros, después del choque y antes de las heridas: vuelan juntos
+    // (contrato 23, §8.2).
+    for s in &m.sucesos {
+        let Suceso::Golpe {
+            atacante,
+            blanco,
+            forma,
+            ..
+        } = s
+        else {
+            continue;
+        };
+        let Some(arma) = forma.medio.tiro() else {
+            continue;
+        };
+        if !r.observable(*atacante) && !r.observable(*blanco) {
+            continue;
+        }
+        let (Some(t), Some(b)) = (previa(*atacante), previa(*blanco)) else {
+            continue;
+        };
+        let (x, y) = (r.nombre_de(*blanco), r.nombre_de(*atacante));
+        let frase = r.frase(
+            m.ficha(*atacante).map(|f| f.aliado),
+            v.len(),
+            &[
+                format!("{y} le tira a {x}."),
+                format!("{y} tira hacia {x}."),
+                format!("{y} apunta a {x} y tira."),
+            ],
+        );
+        v.push(EfectoVisible {
+            clase: ClaseEfecto::Tiro {
+                tirador: usize::from(atacante.0),
+                blanco: usize::from(blanco.0),
+                desde: coordenadas(t.posicion),
+                hasta: coordenadas(b.posicion),
+                arma,
+            },
+            frase,
+        });
+    }
     for f in &m.fichas {
         let Some(a) = previa(f.id) else { continue };
         if f.golpes <= a.golpes || !m.ficha_observable(f) {
@@ -80,6 +122,10 @@ pub(super) fn efectos(
                 resultado: ResultadoGolpe::Acierto,
                 ..
             } if *blanco == f.id => previa(*atacante),
+            // La sangre del desvío salta desde el que tiró.
+            Suceso::Desvio {
+                tirador, companero, ..
+            } if *companero == f.id => previa(*tirador),
             _ => None,
         });
         let en = a.posicion;

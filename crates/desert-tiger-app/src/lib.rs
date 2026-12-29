@@ -16,7 +16,7 @@ mod retrato_vestido;
 pub use retrato_vestido::{Armadura, Casco, EquipoPuesto, PiezaEquipo, vestir};
 mod encuentro;
 pub use encuentro::{
-    AccionPuerta, Agua, Arma, Asentamiento, CasillaPeligroVisible, ClaseEfecto, ClaseIndicacion, ComportamientoVisible,
+    AccionPuerta, Agua, Arma, ArmaDistancia, Asentamiento, CasillaPeligroVisible, ClaseEfecto, ClaseIndicacion, ComportamientoVisible,
     DecisionVisible, EfectoVisible, EncuadreEncuentro, Escudo, FichaEncuentro, GuardiaFicha, FraseVisible,
     GravedadHerida, ImportanciaEncuadre, IndicacionVisible, ManchaVisible, ObjetivoAtaque,
     ObjetivoObjeto, ObjetoEncuentro, PasoVisible, PosturaFicha, RitmoPulso, RotuloVisible, Rumbo,

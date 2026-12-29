@@ -651,6 +651,25 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                     .find(|a| *a != Arma::Lanza),
                 lanza: [f.equipo.principal, f.equipo.secundaria].contains(&Some(Arma::Lanza)),
                 escudo: f.equipo.escudo.filter(|_| f.equipo.heridas_escudo < 2),
+                tiro: m.sucesos.iter().find_map(|s| match s {
+                    Suceso::Golpe {
+                        atacante,
+                        blanco,
+                        forma,
+                        ..
+                    } if *atacante == f.id => {
+                        let b = m.ficha(*blanco)?;
+                        let paso = |a: u16, b: u16| (i32::from(b) - i32::from(a)).signum() as i8;
+                        Some((
+                            forma.medio.tiro()?,
+                            (
+                                paso(f.posicion.x, b.posicion.x),
+                                paso(f.posicion.y, b.posicion.y),
+                            ),
+                        ))
+                    }
+                    _ => None,
+                }),
                 guardia,
                 hacia,
                 // Quien vigila sin cono muestra hacia dónde mira (4.17).
@@ -682,7 +701,7 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                 blanco,
                 resultado,
                 reaccion,
-                ..
+                forma,
             } => {
                 let at = m.ficha(*atacante)?;
                 let bl = m.ficha(*blanco)?;
@@ -700,6 +719,26 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                     } else {
                         ""
                     };
+                    // El tiro (contrato 23, §8.3): sin «lo» ni «la».
+                    if let Some(arma) = forma.medio.tiro() {
+                        let clases = c.clases();
+                        let tira = format!("{a} le tira {} a {b}", clases.proyectil(arma));
+                        let mut frase = match resultado {
+                            ResultadoGolpe::Acierto => format!("{tira} y le da."),
+                            ResultadoGolpe::Fallo => format!("{tira}, pero no le da."),
+                            ResultadoGolpe::EscudoDanado => {
+                                format!("{tira} y le daña su {}.", escudo())
+                            }
+                            ResultadoGolpe::EscudoRoto => {
+                                format!("{tira} y le rompe su {}.", escudo())
+                            }
+                        };
+                        if at.equipo.municion() == 0 {
+                            frase
+                                .push_str(&format!(" {a} se quedó sin {}.", clases.municion(arma)));
+                        }
+                        return frase;
+                    }
                     match resultado {
                         ResultadoGolpe::Acierto => format!("{a} alcanza a {b}{al_irse}."),
                         ResultadoGolpe::Fallo => format!("{a} no alcanza a {b}{al_irse}."),
@@ -728,9 +767,32 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                     format!(
                         "{} se salva del {} de {} gracias a su {}.",
                         nombre(f.identidad),
-                        if matches!(medio, desert_tiger_core::encuentros::Medio::Tiro(_)) { "tiro" } else { "golpe" },
+                        if matches!(medio, desert_tiger_core::encuentros::Medio::Tiro(_)) {
+                            "tiro"
+                        } else {
+                            "golpe"
+                        },
                         nombre(p.identidad),
                         en_frase(c.clases().nombre_pieza(clave))
+                    )
+                })
+            }
+            Suceso::Desvio {
+                tirador,
+                blanco,
+                companero,
+            } => {
+                let t = m.ficha(*tirador)?;
+                let b = m.ficha(*blanco)?;
+                let k = m.ficha(*companero)?;
+                let arma = t.equipo.distancia?;
+                (m.ficha_observable(t) && m.ficha_observable(k)).then(|| {
+                    format!(
+                        "{} le tira {} a {} y le da a {}.",
+                        nombre(t.identidad),
+                        c.clases().proyectil(arma),
+                        nombre(b.identidad),
+                        nombre(k.identidad)
                     )
                 })
             }

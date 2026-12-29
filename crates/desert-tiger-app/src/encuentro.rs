@@ -1,6 +1,6 @@
 use crate::IdActor;
 pub use desert_tiger_core::encuentros::{
-    Agua, Arma, Asentamiento, Escudo, Rumbo, Terreno, TipoEscenario,
+    Agua, Arma, ArmaDistancia, Asentamiento, Escudo, Rumbo, Terreno, TipoEscenario,
 };
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ObjetivoObjeto {
@@ -68,6 +68,9 @@ pub struct FichaEncuentro {
     pub corta: Option<Arma>,
     /// El escudo que todavía protege; roto, ya no se ve.
     pub escudo: Option<Escudo>,
+    /// Tiró este pulso: con qué y hacia dónde, en pasos de -1 a 1
+    /// (contrato 23, §8.1).
+    pub tiro: Option<(ArmaDistancia, (i8, i8))>,
     /// Cómo lleva las armas: tranquilo, en alerta o listo para pelear.
     pub guardia: GuardiaFicha,
     /// Hacia dónde está el rival más cercano que se ve, en pasos de -1 a 1.
@@ -289,6 +292,15 @@ pub enum ClaseEfecto {
         por: usize,
         en: (u16, u16, u16),
     },
+    /// `tirador` le tira con `arma` a `blanco`: lo tirado vuela de `desde`
+    /// a `hasta` (contrato 23, §8.2).
+    Tiro {
+        tirador: usize,
+        blanco: usize,
+        desde: (u16, u16, u16),
+        hasta: (u16, u16, u16),
+        arma: ArmaDistancia,
+    },
 }
 impl EfectoVisible {
     /// Quien lo sufre o lo recibe y quien lo causa.
@@ -317,6 +329,9 @@ impl EfectoVisible {
             ClaseEfecto::Escudo { ficha, por, .. } | ClaseEfecto::Salvado { ficha, por, .. } => {
                 (ficha, Some(por))
             }
+            ClaseEfecto::Tiro {
+                tirador, blanco, ..
+            } => (blanco, Some(tirador)),
         }
     }
 }
