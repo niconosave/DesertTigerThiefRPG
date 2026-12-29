@@ -92,6 +92,10 @@ De atrás para adelante:
 6. **el arma en la mano** (2026-12-29), delante de todo: la lanza o el arma
    corta, en la mano derecha, la del brazo de adelante (usuario).
 
+Las capas de la cara (la expresión, el ojo cerrado y la boca que habla) van
+delante de la armadura: la quijada que baja sobre el cuello no queda tapada
+por la malla (usuario, 2026-12-29). El casco sí las tapa.
+
 ### 3.5. Volver a caracteres
 
 Cada celda que tocó alguna pieza se vuelve a escribir con sus dos píxeles:
@@ -206,9 +210,13 @@ la lanza. El usuario los puede cambiar.
   la mano que la agarra. Es un dibujo editable, `mano-retrato`, pintado con
   dos colores de muestra: el magenta claro de la terminal es la piel y el
   magenta, su sombra. Va abajo de todo, delante del arma, ~~con el mango del
-  arma por su columna del medio~~ con su columna del medio sobre la primera
-  columna del mango (la primera dibujada en la fila de abajo del arma), igual
-  para todas las armas (2026-12-29). Si no entra por el borde izquierdo, el arma
+  arma por su columna del medio~~ ~~con su columna del medio sobre la primera
+  columna del mango (la primera dibujada en la fila de abajo del arma)~~ con el
+  medio de su hueco sobre el medio del mango (2026-12-29). El mango es lo
+  dibujado en la fila de abajo del arma; el hueco, lo vacío entre lo pintado
+  en la fila de abajo de la mano. Se cuenta en medias columnas y, si no da
+  justo, la mano se corre a la izquierda: un borde fino a la derecha del
+  mango no la mueve. Si no entra por el borde izquierdo, el arma
   se corre a la derecha. El arma vuelve a tener mango: la parte que tapa la
   mano.
 - **El color de la piel**: `piel` en el retrato del actor (por ejemplo

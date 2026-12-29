@@ -78,6 +78,10 @@ struct Lienzo {
     /// Las celdas cubiertas enteras por un patrón de carácter (la malla y
     /// las escamas). Si después otra pieza pinta encima, se borra.
     textura: Vec<Option<CeldaRetrato>>,
+    /// Los píxeles que pintan las capas de la cara en ese momento (la
+    /// expresión, el ojo cerrado, la boca que habla): van delante de la
+    /// armadura, como la quijada que baja sobre el cuello.
+    cara: Vec<bool>,
 }
 
 impl Lienzo {
@@ -152,6 +156,25 @@ fn lienzo(retrato: &RetratoActor, capas: &[Option<(PosicionRetrato, &GraficoRetr
     let celdas = aplanar(base, capas);
     let mut px = vec![None; ancho * alto * 2];
     let mut detalle = vec![false; ancho * alto];
+    let mut cara = vec![false; ancho * alto * 2];
+    for (origen, g) in capas.iter().flatten().skip(1) {
+        for (i, c) in g.celdas().iter().enumerate() {
+            let fondo = c.estilo.and_then(|e| e.fondo);
+            if c.glifo == ' ' && fondo != Some(ColorRetrato::Reset) {
+                continue;
+            }
+            let (x, y) = (
+                origen.x + i % g.ancho().max(1),
+                origen.y + i / g.ancho().max(1),
+            );
+            if x >= ancho || y >= alto {
+                continue;
+            }
+            let (a, b, _) = mitades(c);
+            cara[2 * y * ancho + x] |= a.is_some();
+            cara[(2 * y + 1) * ancho + x] |= b.is_some();
+        }
+    }
     for y in 0..alto {
         for x in 0..ancho {
             let (a, b, d) = mitades(&celdas[y * ancho + x]);
@@ -167,6 +190,7 @@ fn lienzo(retrato: &RetratoActor, capas: &[Option<(PosicionRetrato, &GraficoRetr
         detalle,
         pintura: vec![None; ancho * alto * 2],
         textura: vec![None; ancho * alto],
+        cara,
     }
 }
 
@@ -469,6 +493,14 @@ fn crin_patron(
 
 fn armadura(retrato: &RetratoActor, l: &mut Lienzo, a: Armadura) {
     use ParteCuerpo as P;
+    // Lo que pintan las capas de la cara queda delante de la armadura.
+    let mascara = |retrato: &RetratoActor, l: &Lienzo, partes: &[P]| {
+        let mut m = mascara(retrato, l, partes);
+        for (m, cara) in m.iter_mut().zip(&l.cara) {
+            *m &= !cara;
+        }
+        m
+    };
     let todo = [
         P::ArribaDeLaCabeza,
         P::CostadoDeLaCabeza,
@@ -828,13 +860,30 @@ fn sombra(c: ColorRetrato) -> ColorRetrato {
     }
 }
 
-/// La columna del mango de un arma: la primera dibujada en la fila de abajo
-/// del dibujo. Ahí va la primera columna del hueco del mango en la mano, así
-/// que el borde de la derecha (un `▎`, por ejemplo) no la corre.
-fn mango(d: &Dibujo) -> usize {
-    (0..d.0)
-        .find(|&x| d.2[(d.1 - 1) * d.0 + x].is_some())
-        .unwrap_or(d.0 / 2)
+/// Las columnas del mango de un arma: de la primera a la última dibujada en
+/// la fila de abajo del dibujo.
+fn mango(d: &Dibujo) -> (usize, usize) {
+    let xs: Vec<usize> = (0..d.0)
+        .filter(|&x| d.2[(d.1 - 1) * d.0 + x].is_some())
+        .collect();
+    match (xs.first(), xs.last()) {
+        (Some(&a), Some(&b)) => (a, b),
+        _ => (d.0 / 2, d.0 / 2),
+    }
+}
+
+/// Las columnas del hueco de la mano por donde pasa el mango: las vacías
+/// entre lo pintado en la fila de abajo del dibujo. Sin hueco, la del medio.
+fn hueco(d: &Dibujo) -> (usize, usize) {
+    let fila = &d.2[(d.1 - 1) * d.0..d.1 * d.0];
+    let pintadas: Vec<usize> = (0..d.0).filter(|&x| fila[x].is_some()).collect();
+    if let (Some(&primera), Some(&ultima)) = (pintadas.first(), pintadas.last()) {
+        let vacias: Vec<usize> = (primera..ultima).filter(|&x| fila[x].is_none()).collect();
+        if let (Some(&a), Some(&b)) = (vacias.first(), vacias.last()) {
+            return (a, b);
+        }
+    }
+    (d.0 / 2, d.0 / 2)
 }
 
 fn clave_arma(a: Arma) -> Option<&'static str> {
@@ -907,61 +956,53 @@ pub fn vestir(
     if let Some(c) = puesto.casco_en_la_mano {
         casco_en_la_mano(retrato, capas, &mut l, c, crin);
     }
-    // La columna del mango del arma en la mano, para ponerle la mano.
-    let mut en_la_mano = None;
-    // La mano entera tiene que entrar: el mango no puede quedar más cerca del
-    // borde izquierdo que la mitad de la mano.
-    let mano = dibujos.and_then(|d| dibujo_en_pixeles(d, "mano-retrato"));
-    let margen = mano.as_ref().map_or(0, |d| d.0 / 2);
-    // La lanza, en la mano derecha y delante de todo (usuario, 2026-12-29).
-    if puesto.lanza
-        && let Some(d) = dibujos.and_then(|d| dibujo_en_pixeles(d, "lanza-retrato"))
-    {
-        let mango = mango(&d);
-        let x = brazo_derecho(retrato, &l).max(margen);
-        let x0 = (x as i64 - mango as i64).max(0);
+    // El arma en la mano derecha, levantada y delante de todo: la lanza o el
+    // arma corta (usuario, 2026-12-29). Con ella, la mano que la agarra.
+    let arma = if puesto.lanza {
+        Some("lanza-retrato")
+    } else {
+        puesto.en_mano.and_then(clave_arma)
+    };
+    if let Some(d) = arma.and_then(|clave| dibujos.and_then(|d| dibujo_en_pixeles(d, clave))) {
+        let mano = dibujos.and_then(|d| dibujo_en_pixeles(d, "mano-retrato"));
+        // Las cuentas van en medias columnas, para centrar un mango de
+        // cualquier ancho en el hueco de la mano.
+        let (a, b) = mango(&d);
+        let x = brazo_derecho(retrato, &l) as i64;
+        // El medio del mango, en el medio de la columna del brazo.
+        let mut x_arma = x - (a + b) as i64 / 2;
+        // El medio del hueco de la mano, en el medio del mango.
+        let mut x_mano = mano.as_ref().map(|m| {
+            let (h1, h2) = hueco(m);
+            x_arma + ((a + b) as i64 - (h1 + h2) as i64).div_euclid(2)
+        });
+        // Si algo se pasa del borde izquierdo, los dos se corren a la derecha.
+        let corrida = (-x_arma).max(-x_mano.unwrap_or(0)).max(0);
+        x_arma += corrida;
+        x_mano = x_mano.map(|x| x + corrida);
         let y = (l.alto * 2) as i64 - d.1 as i64;
-        pegar(&mut l, &d, x0, y);
-        en_la_mano = Some(x0 + mango as i64);
-    }
-    // El arma corta en la mano derecha, levantada y delante de todo: el
-    // brazo de adelante. El mango, en el medio de `D` en la última fila.
-    if let Some(d) = puesto
-        .en_mano
-        .and_then(clave_arma)
-        .and_then(|clave| dibujos.and_then(|d| dibujo_en_pixeles(d, clave)))
-    {
-        let mango = mango(&d);
-        let x = brazo_derecho(retrato, &l).max(margen);
-        let y = (l.alto * 2) as i64 - d.1 as i64;
-        // Si se pasa del borde izquierdo, se corre a la derecha hasta entrar.
-        let x0 = (x as i64 - mango as i64).max(0);
-        pegar(&mut l, &d, x0, y);
-        en_la_mano = Some(x0 + mango as i64);
-    }
-    // La mano que agarra el arma, abajo de todo y con el mango por su
-    // columna del medio. El dibujo se pinta con dos colores de muestra: el
-    // magenta claro es la piel y el magenta, su sombra.
-    if let Some(mango) = en_la_mano
-        && let Some(mut d) = mano
-    {
-        let piel = retrato
-            .piel()
-            .unwrap_or_else(|| piel_de_la_cara(retrato, &l));
-        let tono = |c: ColorRetrato| match c {
-            ColorRetrato::MagentaClaro => piel,
-            ColorRetrato::Magenta => sombra(piel),
-            otro => otro,
-        };
-        for p in d.2.iter_mut().flatten() {
-            *p = tono(*p);
+        pegar(&mut l, &d, x_arma, y);
+        // La mano, pintada con dos colores de muestra: el magenta claro es
+        // la piel y el magenta, su sombra.
+        if let (Some(mut m), Some(x_mano)) = (mano, x_mano) {
+            let piel = retrato
+                .piel()
+                .unwrap_or_else(|| piel_de_la_cara(retrato, &l));
+            let tono = |c: ColorRetrato| match c {
+                ColorRetrato::MagentaClaro => piel,
+                ColorRetrato::Magenta => sombra(piel),
+                otro => otro,
+            };
+            for p in m.2.iter_mut().flatten() {
+                *p = tono(*p);
+            }
+            for e in m.3.iter_mut().flatten().filter_map(|c| c.estilo.as_mut()) {
+                e.frente = tono(e.frente);
+                e.fondo = e.fondo.map(tono);
+            }
+            let y = (l.alto * 2) as i64 - m.1 as i64;
+            pegar(&mut l, &m, x_mano, y);
         }
-        for e in d.3.iter_mut().flatten().filter_map(|c| c.estilo.as_mut()) {
-            e.frente = tono(e.frente);
-            e.fondo = e.fondo.map(tono);
-        }
-        let y = (l.alto * 2) as i64 - d.1 as i64;
-        pegar(&mut l, &d, (mango - (d.0 / 2) as i64).max(0), y);
     }
     let mut celdas = vec![
         CeldaRetrato {
