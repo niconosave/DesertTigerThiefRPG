@@ -49,6 +49,9 @@ struct Lienzo {
     detalle: Vec<bool>,
     /// Lo que pintan las piezas encima.
     pintura: Vec<Option<ColorRetrato>>,
+    /// Las celdas cubiertas enteras por un patrón de carácter (la malla y
+    /// las escamas). Si después otra pieza pinta encima, se borra.
+    textura: Vec<Option<CeldaRetrato>>,
 }
 
 impl Lienzo {
@@ -60,7 +63,13 @@ impl Lienzo {
     }
     fn pintar(&mut self, x: usize, y: usize, c: ColorRetrato) {
         let i = self.i(x, y);
-        self.pintura[i] = Some(c);
+        self.poner(i, Some(c));
+    }
+    /// Pinta un píxel (o lo deja sin pintar) y borra el patrón de su celda.
+    fn poner(&mut self, i: usize, c: Option<ColorRetrato>) {
+        self.pintura[i] = c;
+        let celda = (i / self.ancho / 2) * self.ancho + i % self.ancho;
+        self.textura[celda] = None;
     }
 }
 
@@ -131,6 +140,7 @@ fn lienzo(retrato: &RetratoActor, capas: &[Option<(PosicionRetrato, &GraficoRetr
         base: px,
         detalle,
         pintura: vec![None; ancho * alto * 2],
+        textura: vec![None; ancho * alto],
     }
 }
 
@@ -275,6 +285,45 @@ fn metal(x: usize, y: usize, m: &[bool], ancho: usize) -> ColorRetrato {
     }
 }
 
+/// Pone un carácter de patrón en cada celda que la máscara cubre entera;
+/// en el borde del dibujo queda el medio bloque ya pintado.
+fn texturar(l: &mut Lienzo, m: &[bool], patron: impl Fn(usize, usize) -> CeldaRetrato) {
+    for y in 0..l.alto {
+        for x in 0..l.ancho {
+            if m[l.i(x, 2 * y)] && m[l.i(x, 2 * y + 1)] {
+                l.textura[y * l.ancho + x] = Some(patron(x, y));
+            }
+        }
+    }
+}
+
+/// La malla del usuario: una estrellita por carácter, en colores de la
+/// terminal que se van turnando.
+fn malla_patron(x: usize, y: usize) -> CeldaRetrato {
+    use ColorRetrato as C;
+    let frente = [C::Blanco, C::Cian, C::Gris][(x + 2 * y) % 3];
+    CeldaRetrato {
+        glifo: '✳',
+        estilo: Some(EstiloCeldaRetrato {
+            frente,
+            fondo: Some(C::GrisMuyOscuro),
+        }),
+    }
+}
+
+/// Las escamas del usuario: un triangulito por carácter.
+fn escamas_patron(x: usize, y: usize) -> CeldaRetrato {
+    use ColorRetrato as C;
+    let frente = [C::Gris, C::CianClaro, C::AzulClaro, C::MagentaClaro][(2 * x + y) % 4];
+    CeldaRetrato {
+        glifo: '◭',
+        estilo: Some(EstiloCeldaRetrato {
+            frente,
+            fondo: Some(C::Azul),
+        }),
+    }
+}
+
 fn armadura(retrato: &RetratoActor, l: &mut Lienzo, a: Armadura) {
     use ParteCuerpo as P;
     let todo = [
@@ -290,12 +339,14 @@ fn armadura(retrato: &RetratoActor, l: &mut Lienzo, a: Armadura) {
         Armadura::Malla | Armadura::GambesonMalla => {
             let m = mascara(retrato, l, &todo);
             rellenar(l, &m, malla);
+            texturar(l, &m, malla_patron);
         }
         // Las escamas van también sobre la capucha del gambesón: cubren la
         // cabeza y el cuello como la malla.
         Armadura::GambesonEscamas => {
             let m = mascara(retrato, l, &todo);
             rellenar(l, &m, escamas);
+            texturar(l, &m, escamas_patron);
         }
         Armadura::Coraza => {
             let m = mascara(retrato, l, &[P::Pecho]);
@@ -350,11 +401,12 @@ fn ranura(retrato: &RetratoActor, l: &mut Lienzo) {
             let es_ojo = x >= o.x && x < o.x + ojo.ancho();
             for py in [2 * y, 2 * y + 1] {
                 let i = l.i(x, py);
-                l.pintura[i] = if es_ojo {
+                let c = if es_ojo {
                     None
                 } else {
                     Some(ColorRetrato::Negro)
                 };
+                l.poner(i, c);
             }
         }
     }
@@ -415,7 +467,7 @@ fn pegar(l: &mut Lienzo, dibujo: &(usize, usize, Vec<Px>), x0: i64, y0: i64, det
             {
                 continue;
             }
-            l.pintura[i] = Some(c);
+            l.poner(i, Some(c));
         }
     }
 }
@@ -494,6 +546,10 @@ pub fn vestir(
     for y in 0..l.alto {
         for x in 0..l.ancho {
             let (i, j) = (l.i(x, 2 * y), l.i(x, 2 * y + 1));
+            if let Some(t) = l.textura[y * l.ancho + x] {
+                celdas[y * l.ancho + x] = t;
+                continue;
+            }
             if l.pintura[i].is_none() && l.pintura[j].is_none() {
                 continue;
             }

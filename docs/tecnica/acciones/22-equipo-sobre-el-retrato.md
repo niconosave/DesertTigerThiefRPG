@@ -123,6 +123,12 @@ Los materiales, píxel por píxel:
 - **Cuero** *(agregado mío)*: la coraza griega. Un marrón, más oscuro en el
   borde de lo marcado y más claro en la primera fila de arriba.
 
+**Patrones de carácter** (usuario, 2026-12-29): donde la armadura cubre la
+celda entera, la malla pone `✳` y las escamas `◭`, con colores de la terminal
+que se turnan por celda (malla: blanco, cian y gris sobre gris muy oscuro;
+escamas: gris, cian claro, azul claro y magenta claro sobre azul). En el
+borde del dibujo, donde cubre media celda, queda el medio bloque de arriba.
+
 Los colores van fijos en el código, como los de la mesa. Se ajustan mirándolos
 (§9).
 
