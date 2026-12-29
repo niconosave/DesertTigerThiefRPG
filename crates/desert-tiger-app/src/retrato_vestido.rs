@@ -245,6 +245,12 @@ fn rgb(r: u8, g: u8, b: u8) -> ColorRetrato {
 }
 
 /// Un color con nombre, como lo muestra más o menos una terminal.
+/// La parte oscura de la crin: la mitad del color.
+fn crin_oscura(crin: ColorRetrato) -> ColorRetrato {
+    let (r, g, b) = a_rgb(crin);
+    rgb(r / 2, g / 2, b / 2)
+}
+
 fn a_rgb(c: ColorRetrato) -> (u8, u8, u8) {
     use ColorRetrato as C;
     match c {
@@ -548,8 +554,7 @@ fn casco(retrato: &RetratoActor, l: &mut Lienzo, c: Casco, crin: ColorRetrato) {
     // La crin va con el casco pesado: en el ligero, sin la parte alta, queda
     // flotando donde iría el cono.
     if c == Casco::Cerrado {
-        let (r, g, b) = a_rgb(crin);
-        let oscura = rgb(r / 2, g / 2, b / 2);
+        let oscura = crin_oscura(crin);
         let m = mascara(retrato, l, &[P::Crin]);
         rellenar(l, &m, |x, _, _, _| if x % 2 == 0 { crin } else { oscura });
         // Donde la crin toca el vacío (ni retrato ni otra pieza), pelo sin
@@ -735,17 +740,71 @@ fn pegar(l: &mut Lienzo, dibujo: &Dibujo, x0: i64, y0: i64) {
 }
 
 /// El casco que se sacó para hablar, en la mano derecha: su parte de
-/// arriba, hasta la visera (o hasta lo alto de la cabeza, si no tiene), se
-/// pone abajo delante del busto, a la altura del brazo de adelante.
+/// arriba, abajo y delante del busto, centrada en el brazo de adelante. Es
+/// el casco del personaje recortado hasta la visera, o el genérico
+/// (`cascoAbierto-mano`, `cascoCerrado-mano`) si su retrato lo pide: por
+/// ejemplo, si al casco le dejó un agujero para el turbante.
 fn casco_en_la_mano(
     retrato: &RetratoActor,
     capas: &[Option<(PosicionRetrato, &GraficoRetrato)>],
     l: &mut Lienzo,
     c: Casco,
     crin: ColorRetrato,
+    dibujos: Option<&CatalogoEquipo>,
 ) {
+    let dibujo = if retrato.casco_generico() {
+        casco_generico(dibujos, c, crin)
+    } else {
+        casco_recortado(retrato, capas, c, crin)
+    };
+    let Some(d) = dibujo else {
+        return;
+    };
+    if d.0 > l.ancho || d.1 > l.alto * 2 {
+        return;
+    }
+    let medio = brazo_derecho(retrato, l);
+    let x0 = medio.saturating_sub(d.0 / 2).min(l.ancho - d.0);
+    let y0 = (l.alto * 2 - d.1) as i64;
+    pegar(l, &d, x0 as i64, y0);
+}
+
+/// El casco genérico, con la crin pintada en dos colores de muestra: el
+/// rojo claro de la terminal es la crin y el rojo, su parte oscura.
+fn casco_generico(
+    dibujos: Option<&CatalogoEquipo>,
+    c: Casco,
+    crin: ColorRetrato,
+) -> Option<Dibujo> {
+    let clave = match c {
+        Casco::Abierto => "cascoAbierto-mano",
+        Casco::Cerrado => "cascoCerrado-mano",
+    };
+    let mut d = dibujo_en_pixeles(dibujos?, clave)?;
+    let tono = |color: ColorRetrato| match color {
+        ColorRetrato::RojoClaro => crin,
+        ColorRetrato::Rojo => crin_oscura(crin),
+        otro => otro,
+    };
+    for p in d.2.iter_mut().flatten() {
+        *p = tono(*p);
+    }
+    for e in d.3.iter_mut().flatten().filter_map(|c| c.estilo.as_mut()) {
+        e.frente = tono(e.frente);
+        e.fondo = e.fondo.map(tono);
+    }
+    Some(d)
+}
+
+/// El casco puesto del personaje, recortado hasta la fila de la visera (sin
+/// visera, hasta lo alto de la cabeza), como un dibujo.
+fn casco_recortado(
+    retrato: &RetratoActor,
+    capas: &[Option<(PosicionRetrato, &GraficoRetrato)>],
+    c: Casco,
+    crin: ColorRetrato,
+) -> Option<Dibujo> {
     use ParteCuerpo as P;
-    // El casco puesto, aparte, para recortarlo.
     let mut puesto = lienzo(retrato, capas);
     casco(retrato, &mut puesto, c, crin);
     let pintada = |x: usize, y: usize| {
@@ -764,42 +823,29 @@ fn casco_en_la_mano(
             })
             .collect()
     };
-    let Some(corte) = filas_de(&[P::Visera]).into_iter().max().or_else(|| {
+    let corte = filas_de(&[P::Visera]).into_iter().max().or_else(|| {
         filas_de(&[P::ArribaDeLaCabeza, P::ExtensionDeArriba])
             .into_iter()
             .max()
-    }) else {
-        return;
-    };
+    })?;
     let celdas: Vec<(usize, usize)> = (0..=corte)
         .flat_map(|y| (0..puesto.ancho).map(move |x| (x, y)))
         .filter(|&(x, y)| pintada(x, y))
         .collect();
-    let (Some(arriba), Some(izquierda), Some(derecha)) = (
-        celdas.iter().map(|c| c.1).min(),
-        celdas.iter().map(|c| c.0).min(),
-        celdas.iter().map(|c| c.0).max(),
-    ) else {
-        return;
-    };
+    let arriba = celdas.iter().map(|c| c.1).min()?;
+    let izquierda = celdas.iter().map(|c| c.0).min()?;
+    let derecha = celdas.iter().map(|c| c.0).max()?;
     let (ancho, alto) = (derecha - izquierda + 1, corte - arriba + 1);
-    if ancho > l.ancho || alto > l.alto {
-        return;
-    }
-    let medio = brazo_derecho(retrato, l);
-    let x0 = medio.saturating_sub(ancho / 2).min(l.ancho - ancho);
-    let y0 = l.alto - alto;
+    let mut px = vec![None; ancho * alto * 2];
+    let mut enteros = vec![None; ancho * alto];
     for (x, y) in celdas {
-        let (dx, dy) = (x0 + x - izquierda, y0 + y - arriba);
+        let (dx, dy) = (x - izquierda, y - arriba);
         for mitad in 0..2 {
-            if let Some(color) = puesto.pintura[puesto.i(x, 2 * y + mitad)] {
-                l.pintar(dx, 2 * dy + mitad, color);
-            }
+            px[(2 * dy + mitad) * ancho + dx] = puesto.pintura[puesto.i(x, 2 * y + mitad)];
         }
-        if let Some(t) = puesto.textura[y * puesto.ancho + x] {
-            l.textura[dy * l.ancho + dx] = Some(t);
-        }
+        enteros[dy * ancho + dx] = puesto.textura[y * puesto.ancho + x];
     }
+    Some((ancho, alto * 2, px, enteros))
 }
 
 /// El color de la piel sacado del retrato: el más común en la cara y las
@@ -954,7 +1000,7 @@ pub fn vestir(
         pegar(&mut l, &d, x as i64, y);
     }
     if let Some(c) = puesto.casco_en_la_mano {
-        casco_en_la_mano(retrato, capas, &mut l, c, crin);
+        casco_en_la_mano(retrato, capas, &mut l, c, crin, dibujos);
     }
     // El arma en la mano derecha, levantada y delante de todo: la lanza o el
     // arma corta (usuario, 2026-12-29). Con ella, la mano que la agarra.

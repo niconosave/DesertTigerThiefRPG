@@ -234,6 +234,14 @@ la lanza. El usuario los puede cambiar.
   brazo de adelante. ~~Con el casco en la mano no se ve el arma *(agregado
   mío)*.~~ Al hablar están descansando: sin armas en la mano ni escudo en el
   brazo, con o sin casco (usuario, 2026-12-29).
+- **El casco genérico** (usuario, 2026-12-29): si el casco del personaje
+  tiene un agujero (el de Ashur, por el turbante), su recorte queda roto. Con
+  `casco_generico: true` en el retrato, el casco en la mano es un dibujo
+  editable, `cascoAbierto-mano` o `cascoCerrado-mano`, en vez del suyo
+  recortado. La crin va con dos colores de muestra: el rojo claro de la
+  terminal es la crin y el rojo, su parte oscura. Lo marca el diseñador: el
+  juego no intenta adivinar si hay un agujero. La primera versión de los dos
+  dibujos es el casco recortado de Nadin.
 - **Sin `D` marcada** (usuario, 2026-12-29), la lanza y el arma suponen el
   brazo de adelante a la izquierda del cuerpo: el medio del tercio izquierdo
   de lo dibujado en la última fila. ~~Sin grilla, a un cuarto del ancho.~~ Sin

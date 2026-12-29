@@ -240,6 +240,8 @@ pub struct RetratoActor {
     partes: Option<Vec<Option<ParteCuerpo>>>,
     /// El color de la piel escrito a mano, si lo hay.
     piel: Option<ColorRetrato>,
+    /// Con el casco en la mano usa el genérico.
+    casco_generico: bool,
 }
 
 impl RetratoActor {
@@ -276,6 +278,7 @@ impl RetratoActor {
             boca: None,
             partes: None,
             piel: None,
+            casco_generico: false,
         }
     }
 
@@ -358,6 +361,11 @@ impl RetratoActor {
     /// El color de la piel escrito a mano en el retrato, si lo hay.
     pub fn piel(&self) -> Option<ColorRetrato> {
         self.piel
+    }
+
+    /// Con el casco en la mano usa el genérico y no el suyo recortado.
+    pub fn casco_generico(&self) -> bool {
+        self.casco_generico
     }
 
     pub fn parte_del_cuerpo(&self, x: usize, y: usize) -> Option<ParteCuerpo> {
@@ -1328,6 +1336,10 @@ struct RetratoDto {
     /// calcula de la cara.
     #[serde(default)]
     piel: Option<String>,
+    /// Con el casco en la mano usa el genérico y no el suyo recortado: por
+    /// ejemplo, si el casco tiene un agujero para el turbante.
+    #[serde(default)]
+    casco_generico: bool,
 }
 
 #[derive(Deserialize)]
@@ -3443,6 +3455,7 @@ fn validar_retrato(
         boca,
         partes,
         piel,
+        casco_generico: dto.casco_generico,
     })
 }
 
@@ -4990,6 +5003,7 @@ mod pruebas {
             boca: None,
             partes_del_cuerpo: None,
             piel: None,
+            casco_generico: false,
         }
     }
 

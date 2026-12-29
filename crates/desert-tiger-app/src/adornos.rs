@@ -310,6 +310,8 @@ pub const DIBUJOS_EQUIPO: &[&str] = &[
     "hacha-retrato",
     "maza-retrato",
     "mano-retrato",
+    "cascoAbierto-mano",
+    "cascoCerrado-mano",
 ];
 
 impl CatalogoEquipo {
