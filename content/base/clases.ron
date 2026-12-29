@@ -1,6 +1,8 @@
 // Las clases de personaje: qué lleva cada una al pelear y con qué letra se
 // ve en el tablero (contrato 18, §3.4). Las claves son características: un
-// actor tiene su clase entre sus características, y como mucho una.
+// actor tiene su clase entre sus características, y como mucho una. El arma
+// a distancia va en `distancia`: cuchillosArrojadizos, jabalinas, arcoCorto o
+// arcoLargo (contrato 23, §11.2).
 (
     clases: [
         (

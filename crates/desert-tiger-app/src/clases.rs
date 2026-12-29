@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use desert_tiger_core::Caracteristica;
 use desert_tiger_core::encuentros::{
-    Arma, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes, ClasesPersonaje,
+    Arma, ArmaDistancia, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes, ClasesPersonaje,
     EntradasEspeciales, Equipo, Escudo, IdClasePersonaje, PiezaEquipo,
 };
 use serde::Deserialize;
@@ -18,10 +18,22 @@ struct PiezaDto {
     nombre: String,
 }
 
+/// Un arma a distancia: su nombre, el tiro con su artículo y la munición
+/// (contrato 23, §11.1).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DistanciaDto {
+    clave: String,
+    nombre: String,
+    proyectil: String,
+    municion: String,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EquipamientoDto {
     armas: Vec<PiezaDto>,
+    a_distancia: Vec<DistanciaDto>,
     escudos: Vec<PiezaDto>,
     cascos: Vec<PiezaDto>,
     armaduras: Vec<PiezaDto>,
@@ -39,6 +51,9 @@ struct ClaseDto {
     principal: Option<String>,
     #[serde(default)]
     secundaria: Option<String>,
+    /// El arma a distancia (contrato 23, §11.2).
+    #[serde(default)]
+    distancia: Option<String>,
     #[serde(default)]
     escudo: Option<String>,
     #[serde(default)]
@@ -96,6 +111,8 @@ pub(crate) struct CatalogoClases {
     pub(crate) nucleo: Arc<ClasesPersonaje>,
     pub(crate) presentacion: Vec<PresentacionClase>,
     nombres_piezas: Vec<(&'static str, String)>,
+    /// El tiro y la munición de cada arma a distancia, en palabras.
+    palabras_tiro: Vec<(ArmaDistancia, String, String)>,
 }
 
 impl Default for CatalogoClases {
@@ -130,6 +147,7 @@ impl Default for CatalogoClases {
                 letra: 'E',
             }],
             nombres_piezas: Vec::new(),
+            palabras_tiro: Vec::new(),
         }
     }
 }
@@ -138,7 +156,7 @@ impl CatalogoClases {
     /// Lee y valida los dos archivos (contrato 18, §3.4). El error dice qué
     /// archivo y qué clave.
     pub(crate) fn de_textos(equipamiento: &str, clases: &str) -> Result<Self, String> {
-        let nombres_piezas = nombres_de_piezas(equipamiento)?;
+        let (nombres_piezas, palabras_tiro) = nombres_de_piezas(equipamiento)?;
         let dto: ClasesDto = ron::Options::default()
             .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME)
             .from_str(clases)
@@ -173,7 +191,15 @@ impl CatalogoClases {
                         Arma::TODAS
                             .into_iter()
                             .find(|a| a.clave() == v)
-                            .ok_or_else(|| error(&format!("{lugar}: «{v}» no es un arma")))
+                            .ok_or_else(|| {
+                                if ArmaDistancia::TODAS.iter().any(|a| a.clave() == v) {
+                                    error(&format!(
+                                        "{lugar}: «{v}» es un arma a distancia: va en distancia"
+                                    ))
+                                } else {
+                                    error(&format!("{lugar}: «{v}» no es un arma"))
+                                }
+                            })
                     })
                     .transpose()
             };
@@ -182,6 +208,8 @@ impl CatalogoClases {
             if secundaria == Some(Arma::Lanza) {
                 return Err(error("la lanza no va de secundaria"));
             }
+            let distancia = buscar(&c.distancia, &ArmaDistancia::TODAS, ArmaDistancia::clave)
+                .map_err(|v| error(&format!("distancia: «{v}» no es un arma a distancia")))?;
             let escudo = buscar(&c.escudo, &Escudo::TODOS, Escudo::clave)
                 .map_err(|v| error(&format!("escudo: «{v}» no es un escudo")))?;
             let casco = buscar(&c.cabeza, &Casco::TODOS, Casco::clave)
@@ -191,7 +219,14 @@ impl CatalogoClases {
             let opcional = c
                 .opcional
                 .iter()
-                .map(|v| pieza(v).ok_or_else(|| error(&format!("opcional: «{v}» no es una pieza"))))
+                .map(|v| match pieza(v) {
+                    None => Err(error(&format!("opcional: «{v}» no es una pieza"))),
+                    // La reunión no las ofrece (contrato 23, §11.2).
+                    Some(PiezaEquipo::Distancia(_)) => Err(error(
+                        "opcional: las armas a distancia todavía no son opcionales",
+                    )),
+                    Some(p) => Ok(p),
+                })
                 .collect::<Result<Vec<_>, _>>()?;
             nucleo.push(ClasePersonaje {
                 opcional,
@@ -203,7 +238,7 @@ impl CatalogoClases {
                     casco,
                     armadura,
                     heridas_escudo: 0,
-                    distancia: None,
+                    distancia,
                     municion_gastada: 0,
                 },
             });
@@ -244,7 +279,22 @@ impl CatalogoClases {
             nucleo: Arc::new(nucleo),
             presentacion,
             nombres_piezas,
+            palabras_tiro,
         })
+    }
+    /// Lo que se tira, con su artículo: «una flecha». Sin archivo, la clave.
+    pub(crate) fn proyectil(&self, arma: ArmaDistancia) -> &str {
+        self.palabras_tiro
+            .iter()
+            .find(|(a, ..)| *a == arma)
+            .map_or(arma.clave(), |(_, p, _)| p.as_str())
+    }
+    /// La munición en palabras: «flechas». Sin archivo, la clave.
+    pub(crate) fn municion(&self, arma: ArmaDistancia) -> &str {
+        self.palabras_tiro
+            .iter()
+            .find(|(a, ..)| *a == arma)
+            .map_or(arma.clave(), |(.., m)| m.as_str())
     }
     /// El nombre de una pieza por su clave; sin archivo, la clave.
     pub(crate) fn nombre_pieza<'a>(&'a self, clave: &'a str) -> &'a str {
@@ -262,6 +312,12 @@ fn pieza(clave: &str) -> Option<PiezaEquipo> {
         .into_iter()
         .find(|p| de(p.clave()))
         .map(PiezaEquipo::Arma)
+        .or_else(|| {
+            ArmaDistancia::TODAS
+                .into_iter()
+                .find(|p| de(p.clave()))
+                .map(PiezaEquipo::Distancia)
+        })
         .or_else(|| {
             Escudo::TODOS
                 .into_iter()
@@ -313,11 +369,38 @@ fn letra_valida(texto: &str) -> Option<char> {
 }
 
 /// Cada pieza del código con su nombre, y ninguna clave de más.
-fn nombres_de_piezas(texto: &str) -> Result<Vec<(&'static str, String)>, String> {
+type PalabrasTiro = Vec<(ArmaDistancia, String, String)>;
+
+/// Cada pieza del código con su nombre, y ninguna clave de más; de las
+/// armas a distancia, además, el tiro y la munición.
+fn nombres_de_piezas(texto: &str) -> Result<(Vec<(&'static str, String)>, PalabrasTiro), String> {
     let dto: EquipamientoDto =
         ron::from_str(texto).map_err(|e| format!("equipamiento.ron: {e}"))?;
-    let grupos: [(&str, Vec<PiezaDto>, Vec<&'static str>); 4] = [
+    let mut palabras = Vec::new();
+    let mut a_distancia = Vec::new();
+    for d in dto.a_distancia {
+        let palabra = |valor: &str| {
+            crate::contenido::validar_texto_presentacion(valor, false, true)
+                .map_err(|e| format!("equipamiento.ron: {}: {e}", d.clave))
+        };
+        if let Some(arma) = ArmaDistancia::TODAS
+            .into_iter()
+            .find(|a| a.clave() == d.clave)
+        {
+            palabras.push((arma, palabra(&d.proyectil)?, palabra(&d.municion)?));
+        }
+        a_distancia.push(PiezaDto {
+            clave: d.clave,
+            nombre: d.nombre,
+        });
+    }
+    let grupos: [(&str, Vec<PiezaDto>, Vec<&'static str>); 5] = [
         ("armas", dto.armas, Arma::TODAS.map(Arma::clave).to_vec()),
+        (
+            "a_distancia",
+            a_distancia,
+            ArmaDistancia::TODAS.map(ArmaDistancia::clave).to_vec(),
+        ),
         (
             "escudos",
             dto.escudos,
@@ -357,7 +440,7 @@ fn nombres_de_piezas(texto: &str) -> Result<Vec<(&'static str, String)>, String>
             return Err(format!("equipamiento.ron: {grupo}: falta «{falta}»"));
         }
     }
-    Ok(nombres)
+    Ok((nombres, palabras))
 }
 
 #[cfg(test)]
@@ -384,6 +467,31 @@ mod pruebas {
         assert!(
             CatalogoClases::de_textos(&equipamiento.replace("\"hacha\"", "\"pico\""), &clases)
                 .is_err()
+        );
+        // Las armas a distancia (contrato 23, §11).
+        assert_eq!(c.proyectil(ArmaDistancia::ArcoCorto), "una flecha");
+        assert_eq!(c.municion(ArmaDistancia::Jabalinas), "jabalinas");
+        let maza = "secundaria: \"maza\"";
+        let con_arco = CatalogoClases::de_textos(
+            &equipamiento,
+            &clases.replacen(maza, "secundaria: \"maza\", distancia: \"arcoCorto\"", 1),
+        )
+        .unwrap();
+        assert!((0..8).any(|i| {
+            con_arco
+                .nucleo
+                .clase(IdClasePersonaje(i))
+                .is_some_and(|c| c.equipo.distancia == Some(ArmaDistancia::ArcoCorto))
+        }));
+        mal(maza, "secundaria: \"jabalinas\"");
+        mal(maza, "secundaria: \"maza\", distancia: \"espada\"");
+        mal("opcional: [", "opcional: [\"arcoLargo\", ");
+        assert!(
+            CatalogoClases::de_textos(
+                &equipamiento.replace("\"arcoLargo\"", "\"ballesta\""),
+                &clases
+            )
+            .is_err()
         );
     }
 }

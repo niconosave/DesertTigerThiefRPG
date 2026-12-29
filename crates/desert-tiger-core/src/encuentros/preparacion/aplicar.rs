@@ -42,6 +42,10 @@ impl Encuentro {
                 if matches!(q.escudo, Some(Escudo::Mediano | Escudo::Grande)) {
                     q.escudo = tiene(PiezaEquipo::Escudo(Escudo::Chico)).then_some(Escudo::Chico);
                 }
+                // El arco largo es grande, como la lanza (contrato 23, §2.4).
+                if q.distancia.is_some_and(|a| a.grande()) {
+                    q.distancia = None;
+                }
             }
             OpcionArmas::Grandes => {
                 if tiene(PiezaEquipo::Arma(Arma::Lanza)) && q.principal != Some(Arma::Lanza) {
