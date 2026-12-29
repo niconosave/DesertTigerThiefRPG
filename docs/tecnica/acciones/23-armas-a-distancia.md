@@ -883,8 +883,11 @@ o el §10 con lo que mostró la anterior, y el usuario los aprueba.
     regla.
 12. **Los combates de prueba dan las armas**, sin tocar las clases del
     contenido.
-13. **Las armas a distancia no van en el opcional, por ahora**, con un error
-    claro, en vez de ignorarlas sin decir nada.
+13. ~~**Las armas a distancia no van en el opcional, por ahora**, con un error
+    claro, en vez de ignorarlas sin decir nada.~~ **Cambiado (2026-12-29):**
+    van en el opcional, y la reunión ofrece la parte «A distancia»: «como
+    siempre» o «con armas a distancia». Con armas livianas, el arco largo
+    no.
 
 ## 17. Riesgos
 
@@ -905,6 +908,6 @@ o el §10 con lo que mostró la anterior, y el usuario los aprueba.
 
 Lo del diseño (§9): recoger munición o armas, tirar en silencio, la andanada
 desde la emboscada, la ventaja de tirar desde arriba y el sonido del tiro.
-Además, por las respuestas del usuario: darle la espalda al que tira, ofrecer
-las armas a distancia en la reunión, quién se arriesga a tirar a la pelea de
+Además, por las respuestas del usuario: darle la espalda al que tira, ~~ofrecer
+las armas a distancia en la reunión~~ (hecho el 2026-12-29), quién se arriesga a tirar a la pelea de
 los suyos y qué clases las llevan por defecto.

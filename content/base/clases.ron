@@ -2,7 +2,8 @@
 // ve en el tablero (contrato 18, §3.4). Las claves son características: un
 // actor tiene su clase entre sus características, y como mucho una. El arma
 // a distancia va en `distancia`: cuchillosArrojadizos, jabalinas, arcoCorto o
-// arcoLargo (contrato 23, §11.2).
+// arcoLargo (contrato 23, §11.2). También pueden ir en el opcional: la
+// reunión las ofrece «con armas a distancia».
 (
     clases: [
         (
@@ -14,7 +15,7 @@
             escudo: "escudoMediano",
             cabeza: "cascoAbierto",
             cuerpo: "gambesonMalla",
-            opcional: ["lanza", "maza", "hacha", "cascoCerrado", "malla", "coraza"],
+            opcional: ["lanza", "maza", "hacha", "cascoCerrado", "malla", "coraza", "arcoLargo"],
         ),
         (
             clave: "guerreroLigero",
@@ -26,7 +27,7 @@
             escudo: "escudoMediano",
             cabeza: "cascoAbierto",
             cuerpo: "coraza",
-            opcional: ["hacha"],
+            opcional: ["hacha", "jabalinas"],
         ),
         (
             clave: "guerreroPesado",
@@ -49,23 +50,25 @@
             escudo: "escudoChico",
             cabeza: "cascoAbierto",
             cuerpo: "coraza",
-            opcional: ["escudoGrande", "lanza", "maza"],
+            opcional: ["escudoGrande", "lanza", "maza", "arcoCorto"],
         ),
         (
             clave: "ladron",
             nombre: "Ladrón",
-            descripcion: "Pelea con espada y escudo chico.",
+            descripcion: "Pelea con espada y escudo chico, y tira cuchillos.",
             letra: "R",
             principal: "espada",
             escudo: "escudoChico",
+            distancia: "cuchillosArrojadizos",
             opcional: ["maza", "escudoMediano"],
         ),
         (
             clave: "hostigador",
             nombre: "Hostigador",
-            descripcion: "Pelea con espada, escudo chico y coraza. Sabe asaltar campamentos y fortalezas.",
+            descripcion: "Tira jabalinas y pelea con espada, escudo chico y coraza. Sabe asaltar campamentos y fortalezas.",
             letra: "H",
             principal: "espada",
+            distancia: "jabalinas",
             escudo: "escudoChico",
             cuerpo: "coraza",
             opcional: ["lanza"],
@@ -78,7 +81,25 @@
             principal: "espada",
             escudo: "escudoChico",
             cuerpo: "coraza",
-            opcional: ["hacha"],
+            opcional: ["hacha", "arcoCorto"],
+        ),
+        (
+            clave: "arquero",
+            nombre: "Arquero",
+            descripcion: "Tira con arco largo y pelea con espada y escudo chico.",
+            letra: "A",
+            principal: "espada",
+            escudo: "escudoChico",
+            distancia: "arcoLargo",
+            opcional: ["cascoAbierto", "coraza"],
+        ),
+        (
+            clave: "cazador",
+            nombre: "Cazador",
+            descripcion: "Gente de campo: tira con arco largo y pelea con espada.",
+            letra: "Z",
+            principal: "espada",
+            distancia: "arcoLargo",
         ),
         (
             clave: "persona",

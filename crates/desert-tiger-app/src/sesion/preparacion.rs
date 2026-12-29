@@ -7,8 +7,8 @@ use super::*;
 use crate::frases::{Quien, llenar};
 use desert_tiger_core::ExtremoRelacion;
 use desert_tiger_core::encuentros::preparacion::{
-    Como, Dato, Eleccion, NivelArmadura, OpcionArmadura, OpcionArmas, OpcionMazas, Opciones, Parte,
-    Reconocimiento,
+    Como, Dato, Eleccion, NivelArmadura, OpcionArmadura, OpcionArmas, OpcionDistancia, OpcionMazas,
+    Opciones, Parte, Reconocimiento,
 };
 use desert_tiger_core::encuentros::{Encuentro, Equipo, Ficha, IdFicha};
 
@@ -476,6 +476,7 @@ impl Partida {
             Parte::Armadura => v.opciones.armaduras.len(),
             Parte::Armas => v.opciones.armas.len(),
             Parte::Mazas => v.opciones.mazas.len(),
+            Parte::Distancia => v.opciones.distancia.len(),
         }
     }
 
@@ -490,6 +491,7 @@ impl Partida {
             Parte::Armadura => o.armaduras.iter().position(|x| *x == e.armadura),
             Parte::Armas => o.armas.iter().position(|x| *x == e.armas),
             Parte::Mazas => o.mazas.iter().position(|x| *x == e.mazas),
+            Parte::Distancia => o.distancia.iter().position(|x| *x == e.distancia),
         }
         .unwrap_or(0)
     }
@@ -502,6 +504,7 @@ impl Partida {
             Parte::Armadura => v.eleccion.armadura = o.armaduras[i],
             Parte::Armas => v.eleccion.armas = o.armas[i],
             Parte::Mazas => v.eleccion.mazas = o.mazas[i],
+            Parte::Distancia => v.eleccion.distancia = o.distancia[i],
         }
     }
 
@@ -586,6 +589,20 @@ impl Partida {
                             })
                             .collect(),
                     ),
+                    Parte::Distancia => (
+                        "A distancia",
+                        v.opciones
+                            .distancia
+                            .iter()
+                            .map(|d| {
+                                match d {
+                                    OpcionDistancia::ComoSiempre => "como siempre",
+                                    OpcionDistancia::Con => "con armas a distancia",
+                                }
+                                .to_owned()
+                            })
+                            .collect(),
+                    ),
                 };
                 VistaParteGlobo {
                     nombre: nombre.to_owned(),
@@ -638,6 +655,13 @@ impl Partida {
                     OpcionMazas::DeSiempre => None,
                     OpcionMazas::Mazas => Some("globo.mazas.mazas"),
                     OpcionMazas::Hachas => Some("globo.mazas.hachas"),
+                }
+                .map(primero),
+            );
+            pedazos.extend(
+                match e.distancia {
+                    OpcionDistancia::ComoSiempre => None,
+                    OpcionDistancia::Con => Some("globo.distancia.con"),
                 }
                 .map(primero),
             );

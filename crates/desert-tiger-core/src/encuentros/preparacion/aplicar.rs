@@ -66,6 +66,16 @@ impl Encuentro {
                 }
             }
         }
+        // Las armas a distancia opcionales, si no lleva una (contrato 23,
+        // §11.2). Con armas livianas, el arco largo no.
+        if e.distancia == OpcionDistancia::Con && q.distancia.is_none() {
+            q.distancia = opcional.iter().find_map(|p| match p {
+                PiezaEquipo::Distancia(a) if !(e.armas == OpcionArmas::Livianas && a.grande()) => {
+                    Some(*a)
+                }
+                _ => None,
+            });
+        }
         let arma = match e.mazas {
             OpcionMazas::DeSiempre => None,
             OpcionMazas::Mazas => Some(Arma::Maza),

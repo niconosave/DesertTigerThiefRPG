@@ -68,6 +68,7 @@
         (momento: "globo.armas.grandes", quien: "jugador", texto: "con lanzas y escudos grandes"),
         (momento: "globo.mazas.mazas", quien: "jugador", texto: "con mazas"),
         (momento: "globo.mazas.hachas", quien: "jugador", texto: "con hachas"),
+        (momento: "globo.distancia.con", quien: "jugador", texto: "con arcos y jabalinas"),
 
         (momento: "retirarse.pregunta", quien: "jugador", texto: "¿Seguros que nos vamos?"),
     ],

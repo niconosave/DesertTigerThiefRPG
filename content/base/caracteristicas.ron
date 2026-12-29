@@ -138,11 +138,6 @@
             descripcion: "El cansancio limita el avance según las reglas del desplazamiento. Acampar todavía no elimina este estado.",
         ),
         (
-            clave: "cazador",
-            nombre: "Cazador",
-            descripcion: "Tiene experiencia en la caza; las acciones aplican sus propias reglas para aprovecharla.",
-        ),
-        (
             clave: "conCamellos",
             nombre: "Con camellos",
             descripcion: "Dispone de camellos según el contenido que describe al personaje; no crea un inventario de monturas.",

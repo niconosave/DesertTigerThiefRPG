@@ -38,6 +38,15 @@ pub enum OpcionMazas {
     Hachas,
 }
 
+/// Llevar las armas a distancia que la clase tiene como opcionales
+/// (contrato 23, §11.2).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum OpcionDistancia {
+    #[default]
+    ComoSiempre,
+    Con,
+}
+
 /// Lo que eligió el jugador en el globo. Por defecto, todo como siempre.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Eleccion {
@@ -47,6 +56,7 @@ pub struct Eleccion {
     pub armadura: OpcionArmadura,
     pub armas: OpcionArmas,
     pub mazas: OpcionMazas,
+    pub distancia: OpcionDistancia,
 }
 
 /// Las partes del globo (§5.2).
@@ -57,6 +67,7 @@ pub enum Parte {
     Armadura,
     Armas,
     Mazas,
+    Distancia,
 }
 
 /// Lo que se le ofrece al jugador.
@@ -69,6 +80,7 @@ pub struct Opciones {
     pub armaduras: Vec<OpcionArmadura>,
     pub armas: Vec<OpcionArmas>,
     pub mazas: Vec<OpcionMazas>,
+    pub distancia: Vec<OpcionDistancia>,
     pub caminos: Vec<IdCamino>,
 }
 
@@ -100,6 +112,9 @@ impl Opciones {
         }
         if self.mazas.len() > 1 {
             v.push(Parte::Mazas);
+        }
+        if self.distancia.len() > 1 {
+            v.push(Parte::Distancia);
         }
         v
     }
@@ -174,12 +189,23 @@ impl Encuentro {
             m == OpcionMazas::DeSiempre || self.cambia_algo(&Eleccion { mazas: m, ..base })
         })
         .collect();
+        let distancia = [OpcionDistancia::ComoSiempre, OpcionDistancia::Con]
+            .into_iter()
+            .filter(|&d| {
+                d == OpcionDistancia::ComoSiempre
+                    || self.cambia_algo(&Eleccion {
+                        distancia: d,
+                        ..base
+                    })
+            })
+            .collect();
         Opciones {
             escondido,
             sin_plan,
             armaduras,
             armas,
             mazas,
+            distancia,
             caminos: self.caminos_conocidos().map(|c| c.id).collect(),
         }
     }

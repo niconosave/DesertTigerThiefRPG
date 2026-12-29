@@ -40,6 +40,7 @@ pub(crate) const MOMENTOS: &[&str] = &[
     "globo.armas.grandes",
     "globo.mazas.mazas",
     "globo.mazas.hachas",
+    "globo.distancia.con",
     "retirarse.pregunta",
 ];
 

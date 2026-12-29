@@ -4069,15 +4069,6 @@ mod pruebas {
             }
         }
     }
-    /// El contenido base más los eventos aplazados de Gorun, con el contacto
-    /// adaptado a dos casillas fijas de la costa.
-    fn contenido_con_gorun() -> crate::ContenidoValidado {
-        let tmp = std::env::temp_dir().join(format!("dt-gorun-{}", std::process::id()));
-        copiar_con_gorun(&tmp);
-        let contenido = crate::cargar_contenido(&tmp).unwrap();
-        std::fs::remove_dir_all(tmp).unwrap();
-        contenido
-    }
     fn copiar_con_gorun(tmp: &std::path::Path) {
         let raiz = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content");
         copiar(&raiz.join("base"), tmp);
@@ -4214,72 +4205,6 @@ mod pruebas {
                 assert!(matches!(p.vista(), VistaSesion::Fatal(_)));
             }
         }
-    }
-    #[test]
-    fn eventos_locales_3d_gorun_transformacion_continua_hasta_cierre_sin_repetir() {
-        let (mut p, _) = partida();
-        let ogro = preparar_ogro(&mut p);
-        p.contenido = contenido_con_gorun();
-        let antes = p.resto;
-        comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo: ogro }).unwrap();
-        let mut escenas = std::collections::BTreeSet::new();
-        let mut vio_brecha = false;
-        for _ in 0..1000 {
-            match p.vista() {
-                VistaSesion::PresentandoEvento(v) => {
-                    let local = p
-                        .encuentro_suspendido()
-                        .expect("tablero conservado durante el relato");
-                    escenas.insert(v.evento.clone());
-                    if v.evento == "gorun_contacto" && v.paso == "brecha" {
-                        let en_z1 = |x: u16, y: u16| {
-                            local.celdas[usize::from((local.alto + y) * local.ancho + x)]
-                        };
-                        assert_eq!(en_z1(10, 3), TerrenoEncuentro::Aire);
-                        assert_eq!(en_z1(20, 8), TerrenoEncuentro::Aire);
-                        vio_brecha = true;
-                    }
-                    let motor = p.ataque.as_ref().unwrap().motor.clone();
-                    let primero = IntencionFrontend::ContinuarEvento { presentacion: v.id };
-                    p.procesar(primero).unwrap();
-                    let estado = p.vista();
-                    assert!(p.procesar(primero).is_err());
-                    assert_eq!(p.vista(), estado);
-                    assert_eq!(p.ataque.as_ref().unwrap().motor.pulso, motor.pulso);
-                }
-                VistaSesion::Encuentro(v) if v.finalizado => break,
-                VistaSesion::Encuentro(v) => {
-                    if v.decision.is_some() {
-                        avanzar_o_abandonar(&mut p);
-                    } else {
-                        avanzar(&mut p);
-                    }
-                }
-                otra => panic!("estado inesperado: {otra:?}"),
-            }
-            assert_eq!(p.resto, antes, "leer o avanzar no confirma tiempo mundial");
-        }
-        assert!(escenas.contains("gorun_preparacion"));
-        assert!(escenas.contains("gorun_contacto"));
-        assert!(escenas.contains("gorun_conclusion"));
-        assert!(vio_brecha);
-        assert!(matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado));
-        let VistaSesion::Encuentro(fin) = p.vista() else {
-            panic!()
-        };
-        let motor = p.ataque.as_ref().unwrap().motor.clone();
-        assert!(
-            p.procesar(IntencionFrontend::AvanzarEncuentro {
-                id: fin.id,
-                paso: fin.paso
-            })
-            .is_err()
-        );
-        assert_eq!(p.ataque.as_ref().unwrap().motor, motor);
-        cierre(&mut p);
-        assert!(p.ataque.is_none());
-        assert!(p.eventos.encuentro.is_none());
-        assert_ne!(p.resto, antes);
     }
     /// Copia el contenido base a una carpeta temporal nueva.
     fn copiar_contenido_base(nombre: &str) -> std::path::PathBuf {

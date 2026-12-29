@@ -221,10 +221,6 @@ impl CatalogoClases {
                 .iter()
                 .map(|v| match pieza(v) {
                     None => Err(error(&format!("opcional: «{v}» no es una pieza"))),
-                    // La reunión no las ofrece (contrato 23, §11.2).
-                    Some(PiezaEquipo::Distancia(_)) => Err(error(
-                        "opcional: las armas a distancia todavía no son opcionales",
-                    )),
                     Some(p) => Ok(p),
                 })
                 .collect::<Result<Vec<_>, _>>()?;
@@ -453,7 +449,7 @@ mod pruebas {
         let equipamiento = std::fs::read_to_string(format!("{raiz}equipamiento.ron")).unwrap();
         let clases = std::fs::read_to_string(format!("{raiz}clases.ron")).unwrap();
         let c = CatalogoClases::de_textos(&equipamiento, &clases).unwrap();
-        assert_eq!(c.presentacion.len(), 8);
+        assert_eq!(c.presentacion.len(), 10);
         assert_eq!(c.nombre_pieza("gambesonMalla"), "Gambesón y malla");
         let mal = |de: &str, a: &str| {
             assert!(CatalogoClases::de_textos(&equipamiento, &clases.replacen(de, a, 1)).is_err());
@@ -485,7 +481,6 @@ mod pruebas {
         }));
         mal(maza, "secundaria: \"jabalinas\"");
         mal(maza, "secundaria: \"maza\", distancia: \"espada\"");
-        mal("opcional: [", "opcional: [\"arcoLargo\", ");
         assert!(
             CatalogoClases::de_textos(
                 &equipamiento.replace("\"arcoLargo\"", "\"ballesta\""),
