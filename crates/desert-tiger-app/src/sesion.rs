@@ -168,6 +168,8 @@ pub struct VistaMundo {
     pub acciones: Vec<AccionDisponible>,
     pub causa_indisponibilidad: Option<CausaIndisponibilidad>,
     pub resumen_npc_reciente: Option<ResumenNpc>,
+    /// Lo que lleva puesto cada uno del grupo al hablar (contrato 22).
+    pub equipo_al_hablar: Vec<(IdActor, crate::EquipoPuesto)>,
 }
 impl VistaMundo {
     /// Señal visual para los retratos del grupo; no modifica actores del Mundo.
@@ -1288,6 +1290,7 @@ fn proyectar_mundo(
             None
         },
         resumen_npc_reciente: resumen,
+        equipo_al_hablar: preparacion::equipo_al_hablar(m, c),
     })
 }
 

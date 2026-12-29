@@ -21,11 +21,25 @@ pub struct EquipoPuesto {
     /// El arma corta en la mano, si no lleva lanza: la principal. La otra
     /// va al cinturón y no se ve.
     pub en_mano: Option<Arma>,
+    /// El casco que se sacó para hablar y lleva en la mano derecha: se ve
+    /// su parte de arriba, delante del busto.
+    pub casco_en_la_mano: Option<Casco>,
 }
 
 impl EquipoPuesto {
     pub fn vacio(&self) -> bool {
         *self == Self::default()
+    }
+
+    /// Para hablar, el casco se saca y se lleva en la mano derecha, que deja
+    /// el arma *(agregado mío)*.
+    pub fn al_hablar(mut self) -> Self {
+        if let Some(c) = self.casco.take() {
+            self.casco_en_la_mano = Some(c);
+            self.lanza = false;
+            self.en_mano = None;
+        }
+        self
     }
 
     /// Se pone una pieza. Las armas llegan en orden: la lanza primero y
@@ -688,6 +702,74 @@ fn pegar(l: &mut Lienzo, dibujo: &Dibujo, x0: i64, y0: i64) {
     }
 }
 
+/// El casco que se sacó para hablar, en la mano derecha: su parte de
+/// arriba, hasta la visera (o hasta lo alto de la cabeza, si no tiene), se
+/// pone abajo delante del busto, a la altura del brazo de adelante.
+fn casco_en_la_mano(
+    retrato: &RetratoActor,
+    capas: &[Option<(PosicionRetrato, &GraficoRetrato)>],
+    l: &mut Lienzo,
+    c: Casco,
+    crin: ColorRetrato,
+) {
+    use ParteCuerpo as P;
+    // El casco puesto, aparte, para recortarlo.
+    let mut puesto = lienzo(retrato, capas);
+    casco(retrato, &mut puesto, c, crin);
+    let pintada = |x: usize, y: usize| {
+        puesto.textura[y * puesto.ancho + x].is_some()
+            || puesto.pintura[puesto.i(x, 2 * y)].is_some()
+            || puesto.pintura[puesto.i(x, 2 * y + 1)].is_some()
+    };
+    let filas_de = |partes: &[P]| -> Vec<usize> {
+        (0..puesto.alto)
+            .filter(|&y| {
+                (0..puesto.ancho).any(|x| {
+                    retrato
+                        .parte_del_cuerpo(x, y)
+                        .is_some_and(|p| partes.contains(&p))
+                })
+            })
+            .collect()
+    };
+    let Some(corte) = filas_de(&[P::Visera]).into_iter().max().or_else(|| {
+        filas_de(&[P::ArribaDeLaCabeza, P::ExtensionDeArriba])
+            .into_iter()
+            .max()
+    }) else {
+        return;
+    };
+    let celdas: Vec<(usize, usize)> = (0..=corte)
+        .flat_map(|y| (0..puesto.ancho).map(move |x| (x, y)))
+        .filter(|&(x, y)| pintada(x, y))
+        .collect();
+    let (Some(arriba), Some(izquierda), Some(derecha)) = (
+        celdas.iter().map(|c| c.1).min(),
+        celdas.iter().map(|c| c.0).min(),
+        celdas.iter().map(|c| c.0).max(),
+    ) else {
+        return;
+    };
+    let (ancho, alto) = (derecha - izquierda + 1, corte - arriba + 1);
+    if ancho > l.ancho || alto > l.alto {
+        return;
+    }
+    let medio = brazo_derecho(retrato, l);
+    let x0 = medio.saturating_sub(ancho / 2).min(l.ancho - ancho);
+    let y0 = l.alto - alto;
+    for (x, y) in celdas {
+        let (dx, dy) = (x0 + x - izquierda, y0 + y - arriba);
+        for mitad in 0..2 {
+            if let Some(color) = puesto.pintura[puesto.i(x, 2 * y + mitad)] {
+                l.pintar(dx, 2 * dy + mitad, color);
+            }
+        }
+        if let Some(t) = puesto.textura[y * puesto.ancho + x] {
+            l.textura[dy * l.ancho + dx] = Some(t);
+        }
+    }
+}
+
 /// El color de la piel sacado del retrato: el más común en la cara y las
 /// mejillas, sin contar el negro ni el fondo. Sin grilla, un tono de piel.
 fn piel_de_la_cara(retrato: &RetratoActor, l: &Lienzo) -> ColorRetrato {
@@ -812,6 +894,9 @@ pub fn vestir(
         let x = medio.min(l.ancho.saturating_sub(d.0));
         let y = (l.alto * 2) as i64 - d.1 as i64;
         pegar(&mut l, &d, x as i64, y);
+    }
+    if let Some(c) = puesto.casco_en_la_mano {
+        casco_en_la_mano(retrato, capas, &mut l, c, crin);
     }
     // La columna del mango del arma en la mano, para ponerle la mano.
     let mut en_la_mano = None;

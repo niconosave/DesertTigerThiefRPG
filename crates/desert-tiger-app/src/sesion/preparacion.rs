@@ -446,7 +446,11 @@ impl Partida {
 
     /// El nombre de la pieza y su dibujo; los cascos, para la cabeza de un
     /// tigre o la de un hombre.
-    fn pieza_vista(&self, pieza: desert_tiger_core::encuentros::PiezaEquipo, tigre: bool) -> PiezaVista {
+    fn pieza_vista(
+        &self,
+        pieza: desert_tiger_core::encuentros::PiezaEquipo,
+        tigre: bool,
+    ) -> PiezaVista {
         let clave = clave_pieza(pieza);
         let dibujo = if clave.starts_with("casco") {
             format!("{clave}-{}", if tigre { "tigre" } else { "hombre" })
@@ -858,6 +862,33 @@ fn clave_pieza(p: desert_tiger_core::encuentros::PiezaEquipo) -> &'static str {
         P::Casco(c) => c.clave(),
         P::Armadura(a) => a.clave(),
     }
+}
+
+/// Lo que lleva cada uno del grupo al hablar fuera de un lugar civilizado:
+/// el equipo de su clase, con el casco en la mano. En un lugar civilizado,
+/// nada (van de civil).
+pub(crate) fn equipo_al_hablar(
+    m: &desert_tiger_core::Mundo,
+    c: &crate::ContenidoValidado,
+) -> Vec<(IdActor, crate::EquipoPuesto)> {
+    let civilizado = m
+        .lugar(m.ubicacion_grupo())
+        .is_some_and(|l| l.caracteristicas().any(|c| c.como_str() == "civilizado"));
+    if civilizado {
+        return vec![];
+    }
+    let clases = &c.clases().nucleo;
+    std::iter::once(m.actor_jugador())
+        .chain(m.grupo().integrantes().iter().copied())
+        .filter_map(|id| {
+            let clase = clases.de_actor(m.actor(id)?.caracteristicas()).ok()?;
+            let mut puesto = crate::EquipoPuesto::default();
+            for pieza in piezas_de(&clases.equipo(clase)) {
+                puesto.poner(pieza);
+            }
+            Some((id, puesto.al_hablar()))
+        })
+        .collect()
 }
 
 /// Las piezas que lleva, en el orden en que se las pone: la armadura, el

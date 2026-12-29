@@ -69,6 +69,26 @@ fn pruebas() -> Vec<(&'static str, EquipoPuesto)> {
             ]),
         ),
         (
+            "Al hablar: caballero con el casco abierto en la mano",
+            con(&[
+                a(Armadura::GambesonMalla),
+                c(Casco::Abierto),
+                e(Escudo::Mediano),
+                PiezaEquipo::Arma(Arma::Espada),
+            ])
+            .al_hablar(),
+        ),
+        (
+            "Al hablar: pesado con el casco cerrado en la mano",
+            con(&[
+                a(Armadura::Coraza),
+                c(Casco::Cerrado),
+                e(Escudo::Grande),
+                lanza,
+            ])
+            .al_hablar(),
+        ),
+        (
             "Escamas, casco cerrado y lanza",
             con(&[a(Armadura::GambesonEscamas), c(Casco::Cerrado), lanza]),
         ),

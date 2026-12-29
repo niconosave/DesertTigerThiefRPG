@@ -213,6 +213,16 @@ la lanza. El usuario los puede cambiar.
   `piel: Some("amarilloClaro")`); si falta, el color más común de la cara y
   las mejillas, sin el negro. Sin grilla, un tono de piel. La sombra es el
   oscuro de los 16 de la terminal, o el RGB más oscuro *(agregado mío)*.
+- **Al hablar** (usuario, 2026-12-29): en el mapa, fuera de un lugar
+  civilizado, los del grupo llevan el equipo de su clase sobre el retrato. En
+  un lugar civilizado, nada: van de civil (sin dibujo propio todavía). La
+  vista del mundo lo trae en `equipo_al_hablar`.
+- **El casco en la mano** (usuario, 2026-12-29): para hablar se sacan el
+  casco, abierto o cerrado, y lo llevan en la mano derecha. Se ve su parte de
+  arriba, hasta la fila de la visera (sin visera, hasta lo alto de la
+  cabeza), con la crin si la tiene, abajo y delante del busto, centrada en el
+  brazo de adelante. Con el casco en la mano no se ve el arma *(agregado
+  mío)*.
 - **Sin `D` marcada** (usuario, 2026-12-29), la lanza y el arma suponen el
   brazo de adelante a la izquierda del cuerpo: el medio del tercio izquierdo
   de lo dibujado en la última fila. ~~Sin grilla, a un cuarto del ancho.~~ Sin

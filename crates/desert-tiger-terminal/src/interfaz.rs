@@ -1949,7 +1949,8 @@ impl Interfaz {
             self.reloj.paso_250_ms(),
             false,
             hablante,
-            &[],
+            // Fuera de un lugar civilizado, con el equipo de su clase.
+            &mundo.equipo_al_hablar,
         );
         if let Some((id, boca)) = hablante
             && !mundo
@@ -4874,6 +4875,8 @@ mod pruebas {
                 for lugar in &mut mundo.lugares {
                     lugar.coordenadas_rotulo.clear();
                 }
+                // Se miden los retratos sobre el terreno, sin el equipo.
+                mundo.equipo_al_hablar.clear();
                 let mut terminal = Terminal::new(TestBackend::new(ancho, 24)).unwrap();
                 terminal
                     .draw(|f| {
