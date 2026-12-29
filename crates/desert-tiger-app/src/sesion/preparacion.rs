@@ -30,6 +30,9 @@ pub struct VistaParteGlobo {
     pub nombre: String,
     pub opciones: Vec<String>,
     pub elegida: usize,
+    /// Su pedazo de la oración del globo, con la opción elegida: «✕» si la
+    /// opción no tiene texto.
+    pub texto: String,
 }
 
 /// Una pieza del equipo, como se ve: su nombre y la clave de su dibujo.
@@ -510,6 +513,7 @@ impl Partida {
 
     fn vista_globo(&self, v: &Vineta, motor: &Encuentro) -> MomentoPreparacion {
         let partes = self.partes_globo(v);
+        let pedazos = self.pedazos_globo(v, motor);
         let nombre_camino = |id| {
             motor
                 .camino(id)
@@ -518,7 +522,8 @@ impl Partida {
         };
         let vistas = partes
             .iter()
-            .map(|&p| {
+            .zip(pedazos)
+            .map(|(&p, pedazo)| {
                 let (nombre, opciones): (&str, Vec<String>) = match p {
                     Parte::Como => (
                         "Cómo",
@@ -608,6 +613,11 @@ impl Partida {
                     nombre: nombre.to_owned(),
                     opciones,
                     elegida: self.elegida(v, p),
+                    texto: if pedazo.is_empty() {
+                        "✕".to_owned()
+                    } else {
+                        pedazo
+                    },
                 }
             })
             .collect();
@@ -618,56 +628,56 @@ impl Partida {
         }
     }
 
-    /// El texto del globo: un pedazo por opción, unidos.
+    /// El texto del globo: los pedazos de las partes, unidos.
     fn texto_globo(&self, v: &Vineta, motor: &Encuentro) -> String {
-        let e = &v.eleccion;
-        let primero = |m: &str| self.texto_de(v, m);
-        let mut pedazos = vec![primero(match e.como {
-            Como::Basico => "globo.basico",
-            Como::Escondido => "globo.escondido",
-            Como::Retirarse => "globo.retirarse",
-        })];
-        if e.como != Como::Retirarse {
-            if e.como == Como::Escondido
-                && let Some(c) = e.camino.and_then(|id| motor.camino(id))
-            {
-                pedazos.push(llenar(&primero("globo.porDonde"), &[("camino", &c.nombre)]));
-            }
-            pedazos.extend(
-                match e.armadura {
-                    OpcionArmadura::ComoSiempre => None,
-                    OpcionArmadura::Pesada => Some("globo.armadura.pesada"),
-                    OpcionArmadura::Ligera => Some("globo.armadura.ligera"),
-                    OpcionArmadura::Ninguna => Some("globo.armadura.ninguna"),
-                }
-                .map(primero),
-            );
-            pedazos.extend(
-                match e.armas {
-                    OpcionArmas::ComoSiempre => None,
-                    OpcionArmas::Livianas => Some("globo.armas.livianas"),
-                    OpcionArmas::Grandes => Some("globo.armas.grandes"),
-                }
-                .map(primero),
-            );
-            pedazos.extend(
-                match e.mazas {
-                    OpcionMazas::DeSiempre => None,
-                    OpcionMazas::Mazas => Some("globo.mazas.mazas"),
-                    OpcionMazas::Hachas => Some("globo.mazas.hachas"),
-                }
-                .map(primero),
-            );
-            pedazos.extend(
-                match e.distancia {
-                    OpcionDistancia::ComoSiempre => None,
-                    OpcionDistancia::Con => Some("globo.distancia.con"),
-                }
-                .map(primero),
-            );
-        }
-        let pedazos: Vec<String> = pedazos.into_iter().filter(|p| !p.is_empty()).collect();
+        let pedazos: Vec<String> = self
+            .pedazos_globo(v, motor)
+            .into_iter()
+            .filter(|p| !p.is_empty())
+            .collect();
         format!("{}.", pedazos.join(", "))
+    }
+
+    /// El pedazo de la oración de cada parte del globo, en su orden, con la
+    /// opción elegida. Vacío si la opción no tiene texto.
+    fn pedazos_globo(&self, v: &Vineta, motor: &Encuentro) -> Vec<String> {
+        let e = &v.eleccion;
+        let frase = |m: &str| self.texto_de(v, m);
+        self.partes_globo(v)
+            .into_iter()
+            .map(|parte| match parte {
+                Parte::Como => frase(match e.como {
+                    Como::Basico => "globo.basico",
+                    Como::Escondido => "globo.escondido",
+                    Como::Retirarse => "globo.retirarse",
+                }),
+                Parte::PorDonde => e
+                    .camino
+                    .and_then(|id| motor.camino(id))
+                    .map(|c| llenar(&frase("globo.porDonde"), &[("camino", &c.nombre)]))
+                    .unwrap_or_default(),
+                Parte::Armadura => frase(match e.armadura {
+                    OpcionArmadura::ComoSiempre => "globo.armadura.comoSiempre",
+                    OpcionArmadura::Pesada => "globo.armadura.pesada",
+                    OpcionArmadura::Ligera => "globo.armadura.ligera",
+                    OpcionArmadura::Ninguna => "globo.armadura.ninguna",
+                }),
+                Parte::Armas => frase(match e.armas {
+                    OpcionArmas::ComoSiempre => "globo.armas.comoSiempre",
+                    OpcionArmas::Livianas => "globo.armas.livianas",
+                    OpcionArmas::Grandes => "globo.armas.grandes",
+                }),
+                Parte::Mazas => frase(match e.mazas {
+                    OpcionMazas::DeSiempre => "globo.mazas.deSiempre",
+                    OpcionMazas::Mazas => "globo.mazas.mazas",
+                    OpcionMazas::Hachas => "globo.mazas.hachas",
+                }),
+                Parte::Distancia => frase(match e.distancia {
+                    OpcionDistancia::ComoSiempre => "globo.distancia.comoSiempre",
+                    OpcionDistancia::Con => "globo.distancia.con",
+                }),
+            })
+            .collect()
     }
 
     /// Todas las piezas que lleva cada uno, en el orden en que se las pone

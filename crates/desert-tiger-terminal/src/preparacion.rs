@@ -146,10 +146,65 @@ pub(crate) fn dibujar_mesa(frame: &mut Frame<'_>, area: Rect, piezas: &[PiezaVis
     }
 }
 
-/// Una línea de texto del globo: lo que dice, y si va en negrita.
+/// Una línea de texto del globo: lo que dice, si va en negrita, y qué
+/// caracteres van en amarillo (desde, hasta sin contar).
 pub(crate) struct LineaGlobo {
     pub texto: String,
     pub negrita: bool,
+    pub resalte: Option<(usize, usize)>,
+}
+
+/// La oración del globo del plan, en líneas de hasta `ancho`: los pedazos
+/// unidos con comas y un punto al final, con el pedazo `actual` en
+/// amarillo.
+pub(crate) fn oracion_globo(pedazos: &[String], actual: usize, ancho: usize) -> Vec<LineaGlobo> {
+    // Las palabras, cada una con su pedazo.
+    let mut palabras: Vec<(String, usize)> = vec![];
+    for (i, p) in pedazos.iter().enumerate() {
+        let fin = if i + 1 == pedazos.len() { "." } else { "," };
+        let mut ws: Vec<String> = p.split_whitespace().map(str::to_owned).collect();
+        if let Some(u) = ws.last_mut() {
+            u.push_str(fin);
+        }
+        palabras.extend(ws.into_iter().map(|w| (w, i)));
+    }
+    let mut lineas: Vec<LineaGlobo> = vec![];
+    let mut texto = String::new();
+    let mut resalte: Option<(usize, usize)> = None;
+    for (w, i) in palabras {
+        let largo = texto.chars().count();
+        let w_largo = w.chars().count();
+        if largo > 0 && largo + 1 + w_largo > ancho {
+            lineas.push(LineaGlobo {
+                texto: std::mem::take(&mut texto),
+                negrita: false,
+                resalte: resalte.take(),
+            });
+        }
+        let desde = texto.chars().count() + usize::from(!texto.is_empty());
+        if !texto.is_empty() {
+            texto.push(' ');
+        }
+        texto.push_str(&w);
+        if i == actual {
+            let hasta = desde + w_largo;
+            // Sin la coma o el punto del final.
+            let hasta = if w.ends_with([',', '.']) {
+                hasta - 1
+            } else {
+                hasta
+            };
+            resalte = Some(resalte.map_or((desde, hasta), |(d, _)| (d, hasta)));
+        }
+    }
+    if !texto.is_empty() {
+        lineas.push(LineaGlobo {
+            texto,
+            negrita: false,
+            resalte,
+        });
+    }
+    lineas
 }
 
 /// El globo de pensamiento sobre el retrato del jugador: un recuadro de
@@ -197,7 +252,7 @@ pub(crate) fn dibujar_globo(
         }
     }
     for (i, l) in lineas.iter().enumerate() {
-        let estilo = if l.negrita {
+        let base = if l.negrita {
             interior
                 .add_modifier(Modifier::BOLD)
                 .fg(Color::Rgb(255, 230, 120))
@@ -205,7 +260,11 @@ pub(crate) fn dibujar_globo(
             interior
         };
         let mut x = x0 + 2;
-        for ch in l.texto.chars() {
+        for (k, ch) in l.texto.chars().enumerate() {
+            let estilo = match l.resalte {
+                Some((d, h)) if (d..h).contains(&k) => interior.fg(Color::Rgb(255, 220, 60)),
+                _ => base,
+            };
             let w = unicode_width::UnicodeWidthChar::width(ch).unwrap_or(0) as i64;
             if x + w > x0 + ancho - 2 {
                 break;

@@ -2194,7 +2194,7 @@ impl Interfaz {
                         " [S] Sí  [N] No  [Q] Salir".into()
                     }
                     desert_tiger_app::MomentoPreparacion::Globo { .. } => {
-                        " [↑/↓] Parte  [←/→] Opción  [Enter] Confirmar  [Q] Salir".into()
+                        " [↑/↓] Qué cambiar  [←/→] Cambiar  [Enter] Confirmar  [Q] Salir".into()
                     }
                     _ => " [Enter] Seguir  [Q] Salir".into(),
                 },
@@ -2448,7 +2448,9 @@ impl Interfaz {
         region: Rect,
         p: &desert_tiger_app::VistaPreparacion,
     ) {
-        use crate::preparacion::{LineaGlobo, dibujar_globo, dibujar_mesa, dibujar_subtitulo};
+        use crate::preparacion::{
+            LineaGlobo, dibujar_globo, dibujar_mesa, dibujar_subtitulo, oracion_globo,
+        };
         use desert_tiger_app::MomentoPreparacion as M;
         let exterior = self.area_retratos_mapa.get().unwrap_or(region);
         let mundo = &self.ultima_vista_mundo;
@@ -2498,6 +2500,7 @@ impl Interfaz {
                 .map(|texto| LineaGlobo {
                     texto,
                     negrita: false,
+                    resalte: None,
                 })
                 .collect()
         };
@@ -2524,43 +2527,19 @@ impl Interfaz {
                 l.push(LineaGlobo {
                     texto: String::new(),
                     negrita: false,
+                    resalte: None,
                 });
                 l.push(LineaGlobo {
                     texto: "[S] Sí    [N] No".into(),
                     negrita: true,
+                    resalte: None,
                 });
                 dibujar_globo(frame, region, cabeza, &l);
             }
-            M::Globo {
-                partes,
-                actual,
-                texto,
-            } => {
-                let mut l: Vec<LineaGlobo> = partes
-                    .iter()
-                    .enumerate()
-                    .map(|(i, parte)| {
-                        let opcion = parte
-                            .opciones
-                            .get(parte.elegida)
-                            .cloned()
-                            .unwrap_or_default();
-                        let flechas = parte.opciones.len() > 1 && i == *actual;
-                        LineaGlobo {
-                            texto: if flechas {
-                                format!("{}: ‹ {opcion} ›", parte.nombre)
-                            } else {
-                                format!("{}: {opcion}", parte.nombre)
-                            },
-                            negrita: i == *actual,
-                        }
-                    })
-                    .collect();
-                l.push(LineaGlobo {
-                    texto: String::new(),
-                    negrita: false,
-                });
-                l.extend(envolver(texto));
+            M::Globo { partes, actual, .. } => {
+                // Solo la oración: la parte que se elige, en amarillo.
+                let pedazos: Vec<String> = partes.iter().map(|p| p.texto.clone()).collect();
+                let l = oracion_globo(&pedazos, *actual, 50);
                 dibujar_globo(frame, region, cabeza, &l);
             }
             M::Montaje { .. } => {}
