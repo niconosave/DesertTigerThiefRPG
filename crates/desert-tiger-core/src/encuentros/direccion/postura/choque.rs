@@ -78,17 +78,45 @@ impl Combatiente {
             cobertura: Cobertura::Ninguna,
         };
         let armas: Vec<Arma> = self.lado.equipo.armas().collect();
-        let (forma, Some(costo)) = golpe::elegir(&encaro, &golpe::a_mano(&armas)) else {
+        self.milesimos(&encaro, &golpe::a_mano(&armas))
+    }
+    /// Heridas que espera hacerle un tiro a `otro`, cubierto por `cobertura`
+    /// (contrato 23, §10.8): la misma cuenta que el golpe, con su arma a
+    /// distancia. 0 si no tiene con qué tirar.
+    pub(super) fn hiere_tirando(&self, otro: &Self, cobertura: Cobertura) -> i64 {
+        let Some(arma) = self.lado.equipo.distancia else {
+            return 0;
+        };
+        let encaro = Encaro {
+            atacante: self.lado,
+            defensor: otro.lado,
+            companeros: 0,
+            desprevenido: false,
+            cobertura,
+        };
+        self.milesimos(&encaro, &[equipo::Medio::Tiro(arma)])
+    }
+    /// Lo que deja un intento con `medios`, en milésimos de herida.
+    fn milesimos(&self, encaro: &Encaro, medios: &[equipo::Medio]) -> i64 {
+        let (forma, Some(costo)) = golpe::elegir(encaro, medios) else {
             return 0;
         };
         // Lo que no salvan las piezas, en veinteavos por tirada.
         let (mut pasa, mut de) = (1i64, 1i64);
-        for caras in equipo::caras_salvacion(&encaro, forma.medio) {
+        for caras in equipo::caras_salvacion(encaro, forma.medio) {
             pasa *= 20 - i64::from(caras);
             de *= 20;
         }
         // vidas / (20 · num / den) · pasa / de, en milésimos.
         HERIDA * self.vidas() * costo.den as i64 * pasa / (20 * costo.num.max(1) as i64 * de)
+    }
+    /// Cuántos tiros le quedan.
+    pub(super) fn municion(&self) -> u8 {
+        self.lado.equipo.municion()
+    }
+    /// El alcance de su arma a distancia, si tiene una.
+    pub(super) fn alcance_tiro(&self) -> Option<u16> {
+        self.lado.equipo.distancia.map(ArmaDistancia::alcance)
     }
     /// El alcance de su golpe: 2 con lanza (contrato 18, §5).
     pub(super) fn alcance(&self) -> u8 {

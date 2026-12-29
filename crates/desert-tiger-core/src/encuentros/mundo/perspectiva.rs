@@ -465,6 +465,9 @@ pub(crate) struct Pizarra {
         Arc<GrafoPasos>,
         Arc<super::super::postura::EsqueletoEvaluador>,
     )>,
+    /// Lo que tapa y cubre cada casilla para los tiros, con la revisión de
+    /// geometría (contrato 23, §10.8).
+    pub(crate) lineas_de_tiro: Option<(u64, Arc<super::super::vigilancia::LineasDeTiro>)>,
     /// Último pulso en que se comprobó cada entrada (real, grupo).
     #[cfg(feature = "verificar_pizarra")]
     verificada: [Option<u64>; 2],

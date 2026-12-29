@@ -3,7 +3,7 @@
 //! mismas preguntas.
 use super::super::*;
 use crate::encuentros::equipo::{self, Encaro, Lado};
-use crate::encuentros::vigilancia::linea;
+use crate::encuentros::vigilancia::cobertura_con;
 
 impl Encuentro {
     /// La distancia de un tiro: la mayor diferencia en los tres ejes, como
@@ -72,13 +72,14 @@ impl Encuentro {
             .collect()
     }
 
-    /// Lo que cubre a quien está en `hasta` de un tiro desde `desde`: la
-    /// última casilla de la línea antes del blanco, a su altura (§5.3).
+    /// Lo que cubre a quien está en `hasta` de un tiro desde `desde` (§5.3).
     pub(in crate::encuentros) fn cobertura(&self, desde: Posicion, hasta: Posicion) -> Cobertura {
-        let Some(&q) = linea(desde, hasta).last() else {
-            return Cobertura::Ninguna;
-        };
-        let q = Posicion { z: hasta.z, ..q };
+        cobertura_con(desde, hasta, |q| self.cubre_en(q))
+    }
+
+    /// Lo que cubre una casilla puesta delante del blanco: la aspillera,
+    /// un mueble o un obstáculo bajo.
+    pub(in crate::encuentros) fn cubre_en(&self, q: Posicion) -> Cobertura {
         match self.adornos.get(&q) {
             Some(Adorno::Aspillera) => Cobertura::Aspillera,
             Some(a) if a.porte() == Porte::Mueble => Cobertura::Mueble,

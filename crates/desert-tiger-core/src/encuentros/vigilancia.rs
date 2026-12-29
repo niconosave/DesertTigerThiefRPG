@@ -286,6 +286,121 @@ pub(super) fn linea(a: Posicion, b: Posicion) -> Vec<Posicion> {
     v
 }
 
+/// La regla de la línea libre, con lo que tapa dado: `opaca` a cualquier
+/// altura, y `suelo` los pisos, que tapan entre alturas (contrato 20,
+/// §11.4). La usan la vista, el tiro y la lectura de los tiros de la IA
+/// (contrato 23, §10.8).
+pub(in crate::encuentros) fn linea_libre_con(
+    a: Posicion,
+    b: Posicion,
+    opaca: impl Fn(Posicion) -> bool,
+    suelo: impl Fn(Posicion) -> bool,
+) -> bool {
+    if a.z == b.z {
+        return linea(a, b).iter().all(|q| !opaca(*q));
+    }
+    // La línea entre dos alturas: en cada columna que cruza, las alturas
+    // por donde pasa. Además de lo que tapa a la misma altura, tapan los
+    // pisos: nadie ve a través de uno.
+    let mut columnas = vec![(a.x, a.y)];
+    columnas.extend(linea(a, b).iter().map(|q| (q.x, q.y)));
+    columnas.push((b.x, b.y));
+    let n = (columnas.len() - 1) as f32;
+    let (za, zb) = (f32::from(a.z), f32::from(b.z));
+    let altura = |t: f32| za + (zb - za) * t.clamp(0.0, 1.0);
+    let (bajo, alto) = (a.z.min(b.z), a.z.max(b.z));
+    columnas.iter().enumerate().all(|(k, &(x, y))| {
+        let (t0, t1) = ((k as f32 - 0.5) / n, (k as f32 + 0.5) / n);
+        let (h0, h1) = (altura(t0), altura(t1));
+        let desde = (h0.min(h1).round() as u16).clamp(bajo, alto);
+        let hasta = (h0.max(h1).round() as u16).clamp(bajo, alto);
+        (desde..=hasta).all(|z| {
+            let q = Posicion { x, y, z };
+            q == a || q == b || !(opaca(q) || suelo(q))
+        })
+    })
+}
+
+/// La regla de la cobertura, con lo que cubre cada casilla dado: la última
+/// casilla de la línea antes del blanco, a su altura. La usan el tiro y la
+/// lectura de los tiros de la IA (contrato 23, §10.8).
+pub(in crate::encuentros) fn cobertura_con(
+    desde: Posicion,
+    hasta: Posicion,
+    cubre: impl Fn(Posicion) -> super::equipo::Cobertura,
+) -> super::equipo::Cobertura {
+    let Some(&q) = linea(desde, hasta).last() else {
+        return super::equipo::Cobertura::Ninguna;
+    };
+    cubre(Posicion { z: hasta.z, ..q })
+}
+
+/// Lo que tapa y cubre cada casilla, copiado del encuentro, para mirar
+/// líneas de tiro con las mismas reglas sin el encuentro (contrato 23,
+/// §10.8). Se guarda en la pizarra mientras no cambie la geometría.
+pub(crate) struct LineasDeTiro {
+    dims: super::mundo::Dimensiones,
+    /// Por casilla del mundo: 1 si tapa a cualquier altura, 2 si es un piso.
+    tapa: Vec<u8>,
+    cubre: Vec<super::equipo::Cobertura>,
+}
+
+impl LineasDeTiro {
+    fn tapa(&self, p: Posicion, bit: u8) -> bool {
+        self.dims
+            .casilla(p)
+            .is_none_or(|c| self.tapa[c.indice()] & bit != 0)
+    }
+
+    /// Si la línea de `a` a `b` está libre, con la regla de la vista.
+    pub(crate) fn libre(&self, a: Posicion, b: Posicion) -> bool {
+        linea_libre_con(a, b, |q| self.tapa(q, 1), |q| self.tapa(q, 2))
+    }
+
+    /// Lo que cubre en `b` de un tiro desde `a`, con la regla del tiro.
+    pub(crate) fn cobertura(&self, a: Posicion, b: Posicion) -> super::equipo::Cobertura {
+        cobertura_con(a, b, |q| {
+            self.dims
+                .casilla(q)
+                .map_or(super::equipo::Cobertura::Ninguna, |c| {
+                    self.cubre[c.indice()]
+                })
+        })
+    }
+}
+
+impl Encuentro {
+    /// Las líneas de tiro del lugar, de la pizarra o calculadas.
+    pub(crate) fn lineas_de_tiro(&self) -> std::sync::Arc<LineasDeTiro> {
+        let revision = self.contexto.revision_geometria;
+        if let Some((r, l)) = &self.derivados.pizarra.borrow().lineas_de_tiro
+            && *r == revision
+        {
+            return std::sync::Arc::clone(l);
+        }
+        let _perfil = crate::perfil::medir("lineas_de_tiro");
+        let dims = self.indice_mundo().dims;
+        let mut tapa = vec![0u8; dims.total()];
+        let mut cubre = vec![super::equipo::Cobertura::Ninguna; dims.total()];
+        for z in 0..dims.altura {
+            for y in 0..dims.alto {
+                for x in 0..dims.ancho {
+                    let p = Posicion { x, y, z };
+                    let Some(c) = dims.casilla(p) else {
+                        continue;
+                    };
+                    tapa[c.indice()] = u8::from(self.opaca(p)) | (u8::from(self.es_piso(p)) << 1);
+                    cubre[c.indice()] = self.cubre_en(p);
+                }
+            }
+        }
+        let lineas = std::sync::Arc::new(LineasDeTiro { dims, tapa, cubre });
+        self.derivados.pizarra.borrow_mut().lineas_de_tiro =
+            Some((revision, std::sync::Arc::clone(&lineas)));
+        lineas
+    }
+}
+
 /// Media vuelta a la izquierda y a la derecha.
 fn girar(m: (i8, i8)) -> [(i8, i8); 2] {
     [(-m.1, m.0), (m.1, -m.0)]
@@ -787,7 +902,7 @@ impl Encuentro {
     }
 
     /// Una casilla tapa la vista: muro, sólido o puerta cerrada.
-    fn opaca(&self, p: Posicion) -> bool {
+    pub(in crate::encuentros) fn opaca(&self, p: Posicion) -> bool {
         matches!(self.terreno(p), Some(Celda::Muro | Celda::Solido(_)) | None)
             || self.puerta_cerrada_en(p).is_some()
             || self
@@ -798,35 +913,12 @@ impl Encuentro {
 
     /// Ninguna casilla entre `a` y `b` (sin contarlas) tapa la vista.
     pub(super) fn linea_libre(&self, a: Posicion, b: Posicion) -> bool {
-        if a.z == b.z {
-            return linea(a, b).iter().all(|q| !self.opaca(*q));
-        }
-        self.linea_libre_3d(a, b)
+        linea_libre_con(a, b, |q| self.opaca(q), |q| self.es_piso(q))
     }
 
-    /// La línea entre dos alturas (contrato 20, §11.4): en cada columna que
-    /// cruza, las alturas por donde pasa. Además de lo que tapa a la misma
-    /// altura, tapan los pisos: nadie ve a través de uno.
-    fn linea_libre_3d(&self, a: Posicion, b: Posicion) -> bool {
-        let mut columnas = vec![(a.x, a.y)];
-        columnas.extend(linea(a, b).iter().map(|q| (q.x, q.y)));
-        columnas.push((b.x, b.y));
-        let n = (columnas.len() - 1) as f32;
-        let (za, zb) = (f32::from(a.z), f32::from(b.z));
-        let altura = |t: f32| za + (zb - za) * t.clamp(0.0, 1.0);
-        let (bajo, alto) = (a.z.min(b.z), a.z.max(b.z));
-        columnas.iter().enumerate().all(|(k, &(x, y))| {
-            let (t0, t1) = ((k as f32 - 0.5) / n, (k as f32 + 0.5) / n);
-            let (h0, h1) = (altura(t0), altura(t1));
-            let desde = (h0.min(h1).round() as u16).clamp(bajo, alto);
-            let hasta = (h0.max(h1).round() as u16).clamp(bajo, alto);
-            (desde..=hasta).all(|z| {
-                let q = Posicion { x, y, z };
-                q == a
-                    || q == b
-                    || !(self.opaca(q) || matches!(self.terreno(q), Some(Celda::Suelo)))
-            })
-        })
+    /// Un piso: tapa la línea entre alturas.
+    pub(in crate::encuentros) fn es_piso(&self, q: Posicion) -> bool {
+        matches!(self.terreno(q), Some(Celda::Suelo))
     }
 
     /// Si desde `desde` se ve `q` mirando alrededor: al alcance de la vista
