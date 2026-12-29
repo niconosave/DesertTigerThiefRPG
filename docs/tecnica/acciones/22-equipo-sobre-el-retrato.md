@@ -201,6 +201,18 @@ la lanza. El usuario los puede cambiar.
   columna, el medio del brazo de adelante (`D`) en la última fila. Si se pasa
   del borde izquierdo, se corre a la derecha hasta entrar. Se dibuja delante
   de todo, no detrás del busto.
+- **La mano** (2026-12-29, idea del usuario, sobre su
+  `assets/ejemplo mano.ascii.ron`): el arma en la mano, lanza o corta, lleva
+  la mano que la agarra. Es un dibujo editable, `mano-retrato`, pintado con
+  dos colores de muestra: el magenta claro de la terminal es la piel y el
+  magenta, su sombra. Va abajo de todo, delante del arma, con el mango del
+  arma por su columna del medio. Si no entra por el borde izquierdo, el arma
+  se corre a la derecha. El arma vuelve a tener mango: la parte que tapa la
+  mano.
+- **El color de la piel**: `piel` en el retrato del actor (por ejemplo
+  `piel: Some("amarilloClaro")`); si falta, el color más común de la cara y
+  las mejillas, sin el negro. Sin grilla, un tono de piel. La sombra es el
+  oscuro de los 16 de la terminal, o el RGB más oscuro *(agregado mío)*.
 - **Sin `D` marcada** (usuario, 2026-12-29), la lanza y el arma suponen el
   brazo de adelante a la izquierda del cuerpo: el medio del tercio izquierdo
   de lo dibujado en la última fila. ~~Sin grilla, a un cuarto del ancho.~~ Sin

@@ -238,6 +238,8 @@ pub struct RetratoActor {
     boca: Option<BocaRetrato>,
     /// Qué parte del cuerpo es cada carácter de la base, fila por fila.
     partes: Option<Vec<Option<ParteCuerpo>>>,
+    /// El color de la piel escrito a mano, si lo hay.
+    piel: Option<ColorRetrato>,
 }
 
 impl RetratoActor {
@@ -273,6 +275,7 @@ impl RetratoActor {
             parpadeo: None,
             boca: None,
             partes: None,
+            piel: None,
         }
     }
 
@@ -352,6 +355,11 @@ impl RetratoActor {
 
     /// La parte del cuerpo de un carácter de la base, si el retrato las
     /// marca y ese carácter tiene una.
+    /// El color de la piel escrito a mano en el retrato, si lo hay.
+    pub fn piel(&self) -> Option<ColorRetrato> {
+        self.piel
+    }
+
     pub fn parte_del_cuerpo(&self, x: usize, y: usize) -> Option<ParteCuerpo> {
         let partes = self.partes.as_ref()?;
         if x >= self.base.ancho {
@@ -1316,6 +1324,10 @@ struct RetratoDto {
     /// cada carácter (`ParteCuerpo::LETRAS`), o `.` si no es ninguna.
     #[serde(default)]
     partes_del_cuerpo: Option<String>,
+    /// El color de la piel, para la mano que agarra el arma; si falta, se
+    /// calcula de la cara.
+    #[serde(default)]
+    piel: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -3418,12 +3430,19 @@ fn validar_retrato(
             Ok(partes)
         })
         .transpose()?;
+    let piel = match dto.piel {
+        Some(texto) => Some(
+            color_retrato(&texto).ok_or_else(|| error(format!("piel: color desconocido: {texto}")))?,
+        ),
+        None => None,
+    };
     Ok(RetratoActor {
         base,
         rostro,
         parpadeo,
         boca,
         partes,
+        piel,
     })
 }
 
@@ -4970,6 +4989,7 @@ mod pruebas {
             parpadeo: None,
             boca: None,
             partes_del_cuerpo: None,
+            piel: None,
         }
     }
 

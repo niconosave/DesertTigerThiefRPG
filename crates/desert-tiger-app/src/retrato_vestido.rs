@@ -592,7 +592,15 @@ fn color_equipo(texto: &str) -> Option<ColorRetrato> {
 type Dibujo = (usize, usize, Vec<Px>, Vec<Option<CeldaRetrato>>);
 
 fn dibujo_en_pixeles(dibujos: &CatalogoEquipo, clave: &str) -> Option<Dibujo> {
-    let filas = dibujos.dibujo(clave)?;
+    let mut filas = dibujos.dibujo(clave)?;
+    // Las filas vacías de abajo no cuentan: el dibujo se apoya en la última
+    // que tiene algo.
+    while let [resto @ .., ultima] = filas
+        && !resto.is_empty()
+        && ultima.iter().all(Option::is_none)
+    {
+        filas = resto;
+    }
     let ancho = filas.iter().map(Vec::len).max()?;
     let alto = filas.len() * 2;
     let mut px = vec![None; ancho * alto];
@@ -680,6 +688,64 @@ fn pegar(l: &mut Lienzo, dibujo: &Dibujo, x0: i64, y0: i64) {
     }
 }
 
+/// El color de la piel sacado del retrato: el más común en la cara y las
+/// mejillas, sin contar el negro ni el fondo. Sin grilla, un tono de piel.
+fn piel_de_la_cara(retrato: &RetratoActor, l: &Lienzo) -> ColorRetrato {
+    let mut cuentas: Vec<(ColorRetrato, usize)> = Vec::new();
+    for y in 0..l.alto * 2 {
+        for x in 0..l.ancho {
+            let parte = retrato.parte_del_cuerpo(x, y / 2);
+            if !matches!(parte, Some(ParteCuerpo::Cara | ParteCuerpo::Mejillas)) {
+                continue;
+            }
+            let Some(c) = l.base[l.i(x, y)] else {
+                continue;
+            };
+            if matches!(c, ColorRetrato::Reset | ColorRetrato::Negro) {
+                continue;
+            }
+            match cuentas.iter_mut().find(|(o, _)| *o == c) {
+                Some((_, n)) => *n += 1,
+                None => cuentas.push((c, 1)),
+            }
+        }
+    }
+    cuentas
+        .into_iter()
+        .rev()
+        .max_by_key(|(_, n)| *n)
+        .map_or(ColorRetrato::Rgb(200, 150, 110), |(c, _)| c)
+}
+
+/// La sombra de un color: el oscuro de los 16 de la terminal, o el RGB más
+/// oscuro.
+fn sombra(c: ColorRetrato) -> ColorRetrato {
+    use ColorRetrato as C;
+    let oscuro = |r: u8, g: u8, b: u8| {
+        let f = |v: u8| (u16::from(v) * 6 / 10) as u8;
+        C::Rgb(f(r), f(g), f(b))
+    };
+    match c {
+        C::RojoClaro => C::Rojo,
+        C::VerdeClaro => C::Verde,
+        C::AmarilloClaro => C::Amarillo,
+        C::AzulClaro => C::Azul,
+        C::MagentaClaro => C::Magenta,
+        C::CianClaro => C::Cian,
+        C::Blanco => C::Gris,
+        C::Gris => C::GrisOscuro,
+        C::GrisOscuro => C::GrisMuyOscuro,
+        C::Rojo => oscuro(128, 0, 0),
+        C::Verde => oscuro(0, 128, 0),
+        C::Amarillo => oscuro(128, 128, 0),
+        C::Azul => oscuro(0, 0, 128),
+        C::Magenta => oscuro(128, 0, 128),
+        C::Cian => oscuro(0, 128, 128),
+        C::Rgb(r, g, b) => oscuro(r, g, b),
+        otro => otro,
+    }
+}
+
 fn clave_arma(a: Arma) -> Option<&'static str> {
     match a {
         Arma::Espada => Some("espada-retrato"),
@@ -747,12 +813,21 @@ pub fn vestir(
         let y = (l.alto * 2) as i64 - d.1 as i64;
         pegar(&mut l, &d, x as i64, y);
     }
+    // La columna del mango del arma en la mano, para ponerle la mano.
+    let mut en_la_mano = None;
+    // La mano entera tiene que entrar: el mango no puede quedar más cerca del
+    // borde izquierdo que la mitad de la mano.
+    let mano = dibujos.and_then(|d| dibujo_en_pixeles(d, "mano-retrato"));
+    let margen = mano.as_ref().map_or(0, |d| d.0 / 2);
     // La lanza, en la mano derecha y delante de todo (usuario, 2026-12-29).
     if puesto.lanza
         && let Some(d) = dibujos.and_then(|d| dibujo_en_pixeles(d, "lanza-retrato"))
     {
-        let x = brazo_derecho(retrato, &l);
-        pegar(&mut l, &d, (x as i64 - (d.0 / 2) as i64).max(0), 0);
+        let x = brazo_derecho(retrato, &l).max(margen);
+        let x0 = (x as i64 - (d.0 / 2) as i64).max(0);
+        let y = (l.alto * 2) as i64 - d.1 as i64;
+        pegar(&mut l, &d, x0, y);
+        en_la_mano = Some(x0 + (d.0 / 2) as i64);
     }
     // El arma corta en la mano derecha, levantada y delante de todo: el
     // brazo de adelante. El mango, en el medio de `D` en la última fila.
@@ -769,10 +844,36 @@ pub fn vestir(
             .first()
             .zip(abajo.last())
             .map_or(d.0 / 2, |(a, b)| (a + b) / 2);
-        let x = brazo_derecho(retrato, &l);
+        let x = brazo_derecho(retrato, &l).max(margen);
         let y = (l.alto * 2) as i64 - d.1 as i64;
         // Si se pasa del borde izquierdo, se corre a la derecha hasta entrar.
-        pegar(&mut l, &d, (x as i64 - mango as i64).max(0), y);
+        let x0 = (x as i64 - mango as i64).max(0);
+        pegar(&mut l, &d, x0, y);
+        en_la_mano = Some(x0 + mango as i64);
+    }
+    // La mano que agarra el arma, abajo de todo y con el mango por su
+    // columna del medio. El dibujo se pinta con dos colores de muestra: el
+    // magenta claro es la piel y el magenta, su sombra.
+    if let Some(mango) = en_la_mano
+        && let Some(mut d) = mano
+    {
+        let piel = retrato
+            .piel()
+            .unwrap_or_else(|| piel_de_la_cara(retrato, &l));
+        let tono = |c: ColorRetrato| match c {
+            ColorRetrato::MagentaClaro => piel,
+            ColorRetrato::Magenta => sombra(piel),
+            otro => otro,
+        };
+        for p in d.2.iter_mut().flatten() {
+            *p = tono(*p);
+        }
+        for e in d.3.iter_mut().flatten().filter_map(|c| c.estilo.as_mut()) {
+            e.frente = tono(e.frente);
+            e.fondo = e.fondo.map(tono);
+        }
+        let y = (l.alto * 2) as i64 - d.1 as i64;
+        pegar(&mut l, &d, (mango - (d.0 / 2) as i64).max(0), y);
     }
     let mut celdas = vec![
         CeldaRetrato {
