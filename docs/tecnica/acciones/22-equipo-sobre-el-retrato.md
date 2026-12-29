@@ -73,7 +73,8 @@ En cada celda marcada con una parte que la pieza cubre:
 
 - **en el cuerpo** (`A`, `O`, `N`, `C`, `M`, `U`, `P`, `D`, `I`), si el retrato
   tiene pintada una sola mitad de la celda, porque ahí está el borde del dibujo,
-  la pieza pinta solo esa mitad. Así respeta la silueta que dibujó el usuario a
+  la pieza pinta solo esa mitad. Una mitad con fondo «reset» (el de la
+  terminal) cuenta como vacía: se ve vacía (2026-12-29, el hombro de Ashur). Así respeta la silueta que dibujó el usuario a
   medio carácter *(agregado mío)*. Si la celda está llena o vacía, la pinta
   entera;
 - **afuera del cuerpo** (`V`, `E`, `T`, `R`), la pinta entera: ahí la forma la

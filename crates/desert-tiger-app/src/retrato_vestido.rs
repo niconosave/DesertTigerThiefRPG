@@ -173,12 +173,14 @@ fn mascara(retrato: &RetratoActor, l: &Lienzo, partes: &[ParteCuerpo]) -> Vec<bo
                 continue;
             }
             let (arriba, abajo) = (l.i(x, 2 * y), l.i(x, 2 * y + 1));
-            let borde = en_el_cuerpo(p)
-                && !l.detalle[y * l.ancho + x]
-                && l.base[arriba].is_some() != l.base[abajo].is_some();
+            // Una mitad con el fondo de la terminal («reset») se ve vacía:
+            // también marca el borde de la silueta.
+            let lleno = |i: usize| l.base[i].is_some_and(|c| c != ColorRetrato::Reset);
+            let borde =
+                en_el_cuerpo(p) && !l.detalle[y * l.ancho + x] && lleno(arriba) != lleno(abajo);
             if borde {
-                m[arriba] = l.base[arriba].is_some();
-                m[abajo] = l.base[abajo].is_some();
+                m[arriba] = lleno(arriba);
+                m[abajo] = lleno(abajo);
             } else {
                 m[arriba] = true;
                 m[abajo] = true;
@@ -800,7 +802,8 @@ mod pruebas {
                 let (i, j) = (l.i(x, 2 * y), l.i(x, 2 * y + 1));
                 if m[i] != m[j] {
                     bordes += 1;
-                    assert_eq!((m[i], m[j]), (l.base[i].is_some(), l.base[j].is_some()));
+                    let lleno = |k: usize| l.base[k].is_some_and(|c| c != ColorRetrato::Reset);
+                    assert_eq!((m[i], m[j]), (lleno(i), lleno(j)));
                 }
             }
         }
