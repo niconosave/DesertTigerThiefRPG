@@ -601,12 +601,19 @@ struct Tiradores { cuantos: u8, arma: ArmaDistancia }
 el equipo de su clase. Así las pruebas no tocan las clases del contenido, que
 elige el usuario.
 
-El de la etapa 1, para verlo: **«Tiros: arcos cortos en el vacío, 4 contra
+~~El de la etapa 1, para verlo: **«Tiros: arcos cortos en el vacío, 4 contra
 4, en alerta, lejos»**. Va en el vacío grande, con dos de cada lado con arco
 corto, y todos con la clase de quien no tiene clase (persona), como los
 combates del vacío. Los bandos son iguales, para juzgar las decisiones y no
 el balance. Lejos, a 38 casillas, porque desde ahí el arco corto no llega: se
-ve cuándo empiezan a tirar. Los combates de las etapas 2 y 3 son los del
+ve cuándo empiezan a tirar.~~
+
+**Cambiado al probarlo (2026-12-29):** «Tiros: arcos cortos en el vacío, 4
+contra 4, en alerta, a tiro», a la distancia de siempre (16 columnas). Desde
+lejos, los dos bandos forman a 24 casillas, fuera del alcance del arco corto,
+y esperan: esperar todavía no cuesta nada, que es lo que arregla la etapa 3.
+Con cinco semillas se tira desde el primer pulso, entre 14 y 35 tiros por
+combate, a unos 3 ms por pulso. Los combates de las etapas 2 y 3 son los del
 diseño (§7) y van en sus planes.
 
 ## 13. El retrato

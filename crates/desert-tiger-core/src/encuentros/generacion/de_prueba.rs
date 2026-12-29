@@ -50,6 +50,18 @@ pub struct CombateDePrueba {
     /// quien no tiene otra (persona).
     clase_grupo: Option<&'static str>,
     clase_rivales: Option<&'static str>,
+    /// Quiénes de cada bando llevan un arma a distancia, sobre el equipo de
+    /// su clase: las pruebas no tocan las clases del contenido (contrato
+    /// 23, §12).
+    tiran_grupo: Option<Tiradores>,
+    tiran_rivales: Option<Tiradores>,
+}
+
+/// Los primeros `cuantos` que pelean de un bando, con `arma`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Tiradores {
+    cuantos: u8,
+    arma: ArmaDistancia,
 }
 
 const CHICO: Vacia = Vacia {
@@ -101,6 +113,8 @@ const fn combate(
         robo: false,
         clase_grupo: None,
         clase_rivales: None,
+        tiran_grupo: None,
+        tiran_rivales: None,
     }
 }
 
@@ -187,6 +201,8 @@ const COMBATES: &[CombateDePrueba] = &[
         robo: false,
         clase_grupo: None,
         clase_rivales: None,
+        tiran_grupo: None,
+        tiran_rivales: None,
     },
     CombateDePrueba {
         separacion: LEJOS,
@@ -230,6 +246,24 @@ const COMBATES: &[CombateDePrueba] = &[
         ..combate(
             "Clases: guardias de ciudad contra ladrones, 4 contra 4, en alerta",
             CHICO,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
+    },
+    CombateDePrueba {
+        tiran_grupo: Some(Tiradores {
+            cuantos: 2,
+            arma: ArmaDistancia::ArcoCorto,
+        }),
+        tiran_rivales: Some(Tiradores {
+            cuantos: 2,
+            arma: ArmaDistancia::ArcoCorto,
+        }),
+        ..combate(
+            "Tiros: arcos cortos en el vacío, 4 contra 4, en alerta, a tiro",
+            GRANDE,
             4,
             4,
             Inicio::Alerta,
@@ -358,10 +392,20 @@ impl CombateDePrueba {
                 .ok_or(ErrorEncuentro::from("clase de prueba inexistente")),
         };
         let (grupo, rivales) = (id(self.clase_grupo)?, id(self.clase_rivales)?);
+        let (mut tiran_grupo, mut tiran_rivales) = (0, 0);
         for f in e.fichas.iter_mut().filter(|f| f.clase_personaje.is_some()) {
             let clase = if f.aliado { grupo } else { rivales };
             f.clase_personaje = Some(clase);
             f.equipo = clases.equipo(clase);
+            let (tiradores, dados) = if f.aliado {
+                (self.tiran_grupo, &mut tiran_grupo)
+            } else {
+                (self.tiran_rivales, &mut tiran_rivales)
+            };
+            if let Some(t) = tiradores.filter(|t| *dados < t.cuantos) {
+                f.equipo.distancia = Some(t.arma);
+                *dados += 1;
+            }
         }
         Ok(())
     }
@@ -628,6 +672,8 @@ mod pruebas {
             robo: true,
             clase_grupo: None,
             clase_rivales: None,
+            tiran_grupo: None,
+            tiran_rivales: None,
         }
     }
 

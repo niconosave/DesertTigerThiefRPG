@@ -26,4 +26,4 @@ lugar con un arma a distancia, tira. Se ve en el tablero y en el retrato.
 4. [x] La IA mínima: quien se queda, tira.
 5. [ ] Lo que se ve: fichas, vuelo, frases, registro, terminal (dibujos propuestos antes).
 6. [ ] El retrato (dibujos propuestos antes) y el vestidor.
-7. [ ] El combate de prueba y la medición.
+7. [x] El combate de prueba y la medición.
