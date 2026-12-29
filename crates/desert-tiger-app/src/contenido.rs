@@ -457,14 +457,17 @@ pub enum ParteCuerpo {
     /// El de atrás, con el hombro, medio tapado por el pecho: a la derecha.
     BrazoIzquierdo,
     Visera,
+    /// La parte de atrás de la cabeza.
     Nuca,
+    /// Lo que sobresale hacia atrás desde la nuca, como en el casco romano.
+    SaleDeLaNuca,
     ExtensionDeArriba,
     Crin,
 }
 
 impl ParteCuerpo {
     /// La letra con que se marca cada parte; `.` es ninguna.
-    pub const LETRAS: [(char, ParteCuerpo); 12] = [
+    pub const LETRAS: [(char, ParteCuerpo); 13] = [
         ('A', Self::ArribaDeLaCabeza),
         ('O', Self::CostadoDeLaCabeza),
         ('C', Self::Cara),
@@ -475,6 +478,7 @@ impl ParteCuerpo {
         ('I', Self::BrazoIzquierdo),
         ('V', Self::Visera),
         ('N', Self::Nuca),
+        ('T', Self::SaleDeLaNuca),
         ('E', Self::ExtensionDeArriba),
         ('R', Self::Crin),
     ];
@@ -4749,6 +4753,13 @@ mod pruebas {
             .replace("Lugar(\"costa_ambar\")", "Lugar(\"vardanes\")");
         fs::write(&actor, texto).unwrap();
         assert!(cargar_contenido(&fixture.0).is_err());
+    }
+
+    #[test]
+    fn las_letras_del_mapa_del_cuerpo() {
+        assert_eq!(ParteCuerpo::desde_letra('T'), Some(ParteCuerpo::SaleDeLaNuca));
+        assert_eq!(ParteCuerpo::desde_letra('N'), Some(ParteCuerpo::Nuca));
+        assert_eq!(ParteCuerpo::desde_letra('Z'), None);
     }
 
     #[test]
