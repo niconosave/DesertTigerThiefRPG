@@ -1896,4 +1896,4 @@ Lo que el usuario me dejó: los números de los chequeos, las frases, el
 contenido, el grupo de prueba y las personalidades de los personajes. Va en el
 [contrato 21](../tecnica/acciones/21-preparacion-antes-del-combate.md) (§3, §9 y
 §12) y en el
-[PLAN-2026-103](../planes/pendientes/2026-12-28-103-preparacion-antes-del-combate.md).
+[PLAN-2026-103](../planes/completados/2026-12-28-103-preparacion-antes-del-combate.md).

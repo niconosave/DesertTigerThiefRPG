@@ -634,8 +634,12 @@ explorar solo va hacia las puertas. Podría pasar al lado sin usarlas nunca.~~
 
 **Decisión del usuario (2026-12-26):** «se van a conocer de la misma manera
 que cualquier información de contexto». Ver §4.1: el grupo conoce un camino
-cuando descubrió el espacio donde empieza, igual que una puerta, y los de
-ladrón solo si alguien del grupo es ladrón. La preocupación de la alternativa
+cuando descubrió el espacio donde empieza, igual que una puerta, ~~y los de
+ladrón solo si alguien del grupo es ladrón~~ y las entradas especiales solo si
+alguien del grupo conoce las de ese lugar (el ladrón en un lugar civilizado; el
+hostigador o el bandido en el campo; ver el
+[contrato 21, §4](./21-preparacion-antes-del-combate.md#4-lo-que-sabe-el-grupo)).
+La preocupación de la alternativa
 no aplica: el grupo descubre las calles y los alrededores del recinto
 mientras explora, y en cuanto conoce un camino va hacia él (§4.3).
 
@@ -758,7 +762,7 @@ plan, rutas y reglas.
 | Ladrón en el grupo | `generacion/mod.rs` y `colocacion.rs`, donde ya se lee la clase de cada personaje | **Cambia:** el encuentro guarda si alguien del grupo es de la clase Ladrón. El archivo de clases dice cuál es (`content/base/clases.ron`, `desert-tiger-app/src/clases.rs`, `equipo.rs`) |
 | Validación | `validar_geometria` | **Cambia:** rechaza los caminos con casillas donde nadie puede estar, con espacios que no existen o con pasos que las reglas no dan (§11.2) |
 | Contexto | `ContextoLocal` (junto a `pasos`) | **Cambia:** guarda el recinto (los espacios del asentamiento, que hoy se pierden al terminar de generar), las calles principales y los caminos de infiltración, cada uno con su recinto y para qué sirve |
-| Conocimiento | `conocimiento.rs` (`asomarse`, `espacios_descubiertos`) | **Queda:** un camino se conoce cuando está descubierto el espacio donde empieza (§5.3). Se suma el filtro de los de ladrón, el grupo sabe a qué recinto vino (§4.1 bis) y adónde lleva cada puerta (§11.3). `asomarse` sigue mirando a su propia altura (§5.1) |
+| Conocimiento | `conocimiento.rs` (`asomarse`, `espacios_descubiertos`) | **Queda:** un camino se conoce cuando está descubierto el espacio donde empieza (§5.3). Se suma el filtro de ~~los de ladrón~~ las entradas especiales (contrato 21, §4), el grupo sabe a qué recinto vino (§4.1 bis) y adónde lleva cada puerta (§11.3). `asomarse` sigue mirando a su propia altura (§5.1) |
 | Lo que recuerda el grupo | `mundo/perspectiva.rs` (las puertas recordadas) | **Cambia:** la cerradura va con la puerta recordada. Para las rutas del grupo, una puerta con la llave echada es una pared~~, salvo la del camino elegido~~ hasta que se abre (§11.7) |
 | Vista de los guardias | `vigilancia.rs` (`ve`, `a_la_vista`, `cono`, la previsión y la memoria de lo visto) | **Cambian:** regla de §5.1. Forma A: `ve` y `cono` miran en varios niveles, y todo lo que usa `ve` la toma sin cambios. Forma B, si la A pesa: el cono suma las columnas de pared y de agua a la altura de quien mira, y los que miran fichas pasan a `ve_ficha` (§11.4) |
 | Alarma | `vigilancia.rs` (`alarma_en`, `privada`) | **Cambia** ~~si se confirma §5.1 bis~~: colgado de una pared da la alarma también sobre la calle (§11.5) |

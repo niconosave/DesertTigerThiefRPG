@@ -250,10 +250,11 @@ impl Encuentro {
                 Ojos::Especial => {}
             }
         }
-        if !self.civilizado && tirar(Dato::Objetivo, 0)?.logrado {
-            if let Some(e) = self.lugar_del_objetivo().and_then(|p| self.espacio_en(p)) {
-                self.contar_de_oidas(e);
-            }
+        if !self.civilizado
+            && tirar(Dato::Objetivo, 0)?.logrado
+            && let Some(e) = self.lugar_del_objetivo().and_then(|p| self.espacio_en(p))
+        {
+            self.contar_de_oidas(e);
         }
         // Lo que se ve desde lo conocido: (guardia, dónde mira ahora, su
         // rutina, si es un puesto fijo afuera del recinto).

@@ -24,8 +24,8 @@ proyecto. La fuente principal de intención es el [diseño general](./diseno-gen
 | [`diseno/encuentros-evacuacion.md`](./diseno/encuentros-evacuacion.md) | Diseño propuesto: quién lleva a quién al salir, y cuándo volver por un compañero si los persiguen. |
 | [`diseno/combate-refactor-en-capas.md`](./diseno/combate-refactor-en-capas.md) | Diseño propuesto: el motor de encuentros en seis capas (mundo, reglas, contexto, mentes, pizarra y dirección) para que el combate sea rápido y pueda crecer. |
 | [`diseno/preparacion-antes-del-combate.md`](./diseno/preparacion-antes-del-combate.md) | ~~En discusión~~ Diseño completo (2026-12-28): la viñeta antes del combate donde el grupo espía, discute, elige el equipo y el jugador arma el plan. |
-| [`tecnica/acciones/21-preparacion-antes-del-combate.md`](./tecnica/acciones/21-preparacion-antes-del-combate.md) | Contrato técnico propuesto de la preparación antes del combate: el espía, lo que sabe el grupo, las opciones, el equipo y la pantalla. |
-| [`planes/pendientes/2026-12-28-103-preparacion-antes-del-combate.md`](./planes/pendientes/2026-12-28-103-preparacion-antes-del-combate.md) | Etapas de la preparación antes del combate (PLAN-2026-103). |
+| [`tecnica/acciones/21-preparacion-antes-del-combate.md`](./tecnica/acciones/21-preparacion-antes-del-combate.md) | Contrato técnico, implementado, de la preparación antes del combate: el espía, lo que sabe el grupo, las opciones, el equipo y la pantalla. |
+| [`planes/completados/2026-12-28-103-preparacion-antes-del-combate.md`](./planes/completados/2026-12-28-103-preparacion-antes-del-combate.md) | Etapas de la preparación antes del combate (PLAN-2026-103). |
 | [`tecnica/acciones/16-combate-refactor-en-capas.md`](./tecnica/acciones/16-combate-refactor-en-capas.md) | Contrato técnico propuesto del refactor en capas: índice por casilla, perspectivas sin copias, pizarra del pulso, fases y contexto táctico. |
 | [`metodologia-desarrollo.md`](./metodologia-desarrollo.md) | Define cómo se diseñan, implementan y verifican los incrementos. |
 | [`contenido/`](./contenido/) | Contiene briefs creativos del mundo sin duplicar los datos RON concretos. |

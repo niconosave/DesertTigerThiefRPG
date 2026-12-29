@@ -33,7 +33,18 @@ Revisión completa de la documentación: 2026-12-27.
   ~~**En diseño** desde el 2026-12-27:~~
   [preparación antes del combate](../diseno/preparacion-antes-del-combate.md).
   Diseño completo (2026-12-28); su desarrollo es el
-  [PLAN-2026-103](../planes/pendientes/2026-12-28-103-preparacion-antes-del-combate.md).
+  [PLAN-2026-103](../planes/completados/2026-12-28-103-preparacion-antes-del-combate.md),
+  **implementado** (2026-12-28). Quedan para después, del
+  [contrato 21, §14](../tecnica/acciones/21-preparacion-antes-del-combate.md#14-fuera-de-alcance):
+  - los otros roles, elegir la entrada de un asalto y los monstruos;
+  - dejar el equipo en el piso para trepar, y que con lanza no se trepe, con
+    armadura no se nade y la armadura haga ruido;
+  - ir sin armas a propósito;
+  - las armas a distancia;
+  - las ilustraciones sobre el mapa mientras se cuenta;
+  - el casco sobre la cabeza del retrato;
+  - el protector y las demás personalidades;
+  - los planes cuando el jugador va en el grupo de otro.
 - **Elegir la hora o esperar la hora indicada**, y la luz de noche (se ve
   menos lejos; faroles y fogatas). Detalle:
   [diseño de escenarios](../diseno/encuentros-generacion-de-escenarios.md), hora del día.

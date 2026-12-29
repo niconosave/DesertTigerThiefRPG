@@ -194,3 +194,6 @@ huellas idénticas en todas las etapas:
 - [PLAN-2026-098](./2026-12-24-98-nadar.md): nadar en encuentros (superficie
   de agua profunda, aristas tipadas, chapoteo sin pausa ni pisadas y
   escenario `Agua`), probado por el usuario el 2026-12-26.
+- [PLAN-2026-103](./2026-12-28-103-preparacion-antes-del-combate.md): la
+  preparación antes del combate; el espía, el relato, el globo del plan, el
+  equipo opcional y el montaje, probada por el usuario el 2026-12-28.

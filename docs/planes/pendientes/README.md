@@ -62,15 +62,6 @@ técnico, el [contrato 20](../../tecnica/acciones/20-caminos-de-infiltracion.md)
 ~~Espera el visto bueno del usuario a los cambios de la última versión.~~ Primera entrega en código (2026-12-27): etapas 0 a 6;
 falta la prueba jugable del usuario (paso 24).
 
-## Preparación antes del combate
-
-El [PLAN-2026-103](./2026-12-28-103-preparacion-antes-del-combate.md) arma la
-viñeta antes del combate: el espía, la discusión del grupo, el plan del
-jugador en un globo de pensamiento y el equipo de la mesa a los retratos. Su
-diseño es el de [preparación antes del combate](../../diseno/preparacion-antes-del-combate.md)
-y su diseño técnico, el [contrato 21](../../tecnica/acciones/21-preparacion-antes-del-combate.md).
-Espera el visto bueno del usuario.
-
 ## Rescatar personas
 
 [PLAN-2026-050](./2026-11-20-50-rescatar-personas.md) implementa la operación para

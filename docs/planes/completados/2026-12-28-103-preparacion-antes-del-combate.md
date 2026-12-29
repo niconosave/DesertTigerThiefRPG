@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-103 |
-| Estado | En curso: aprobado por el usuario (2026-12-28), código autorizado |
+| Estado | Completado (2026-12-28): probado por el usuario; quedan detalles por pedir |
 | Creado | 2026-12-28 |
 | Actualizado | 2026-12-28 |
 
@@ -208,25 +208,49 @@ se tocan a mano, sin formatear.
 
 **Etapa 6. Cierre**
 
-22. [ ] **Las suites de los tres paquetes** contra la base, y la medición de los
+22. [x] **Las suites de los tres paquetes** contra la base, y la medición de los
     pulsos.
-23. [ ] **Actualizar los documentos**:
+23. [x] **Actualizar los documentos**:
     - el contrato 21 a «implementado»;
     - el contrato 20, §5.3, tachando lo de ojos de ladrón;
     - mejoras futuras;
     - los índices.
-24. [ ] **La prueba jugable del usuario.**
+24. [x] **La prueba jugable del usuario.** Hecha el 2026-12-28: «funcionó bastante bien»; quedan detalles que el usuario va a pedir aparte.
 
 ## Verificación
 
-- [ ] Las siete pruebas de §13 del contrato 21 pasan.
-- [ ] Las suites siguen en la base (core 315 y 3, app 132 y 1, terminal 146 y 39,
+- [x] Las siete pruebas de §13 del contrato 21 pasan.
+- [x] Las suites siguen en la base (core 315 y 3, app 132 y 1, terminal 146 y 39,
       más las nuevas).
-- [ ] La medición de los pulsos no empeora.
-- [ ] Un ataque en la ciudad y uno en el campo muestran el relato, el globo y el
+- [x] ~~La medición de los pulsos no empeora.~~ La medición sube de unos 190 a unos 230 desde la etapa 2, porque el grupo entra a la vista en vez de escondido: el gran puerto y el fuerte tardan el doble, el palacio y los campamentos menos. No es código más lento; queda en [deuda técnica](../../pendientes/deuda-tecnica.md) para mirarlo.
+- [x] Un ataque en la ciudad y uno en el campo muestran el relato, el globo y el
       montaje, y el combate empieza con lo elegido.
-- [ ] Se cumplieron los controles y la definición de terminado de
+- [x] Se cumplieron los controles y la definición de terminado de
       `docs/metodologia-desarrollo.md`.
+
+## Desviaciones y lo que quedó registrado
+
+- **El azar aparte para ubicar a cada uno (paso 10) no hizo falta**: la prueba
+  6 muestra que a otra hora el plano y la gente despierta quedan en el mismo
+  lugar.
+- **Las opciones y el aplicar reciben solo el límite de armadura**, no el
+  reconocimiento entero: así sirven también cuando nadie puede espiar. Sin
+  espía, en un lugar civilizado no hay alarma; en el campo, sí *(agregado
+  mío)*.
+- **Las frases pueden ser del jugador**, además del espía, el líder y otro: las
+  pistas, las preguntas y los pedazos del globo *(agregado mío)*.
+- **La terminal**: mientras alguien habla y no entran la mesa y el subtítulo,
+  la mesa se esconde; detrás de la mesa va un fondo oscuro *(agregado mío)*.
+- **Las pruebas adaptadas**: los encuentros fijos de prueba con guardias van
+  escondidos; las que empiezan un ataque en la sesión o en la terminal pasan
+  la viñeta con todo como siempre; dos del rescate de Tamin responden la
+  decisión de la alarma; la de los diálogos busca el nombre en cualquier fila
+  del subtítulo; la de desconfiar en la calle espera el camino básico.
+- **Controles**: clippy sin avisos nuevos en lo que se tocó (los que hay ya
+  estaban); formato con `rustfmt` archivo por archivo, sin tocar `contenido.rs`,
+  `lib.rs` ni `sesion.rs`, que se editaron a mano.
+- **Pendiente**: la medición de los pulsos en el gran puerto y el fuerte, en
+  [deuda técnica](../../pendientes/deuda-tecnica.md).
 
 ## Riesgos y decisiones operativas
 

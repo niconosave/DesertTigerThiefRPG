@@ -2,11 +2,11 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado por el usuario (2026-12-28), con las dos decisiones de §8 resueltas |
+| Estado | ~~Aprobado por el usuario (2026-12-28), con las dos decisiones de §8 resueltas~~ Implementado (2026-12-28), probado por el usuario; quedan detalles por pedir |
 | Versión | 0.1 |
 | Fecha | 2026-12-28 |
 | Diseño | [Preparación antes del combate](../../diseno/preparacion-antes-del-combate.md), §1 a §25 |
-| Desarrollo | [PLAN-2026-103](../../planes/pendientes/2026-12-28-103-preparacion-antes-del-combate.md) |
+| Desarrollo | [PLAN-2026-103](../../planes/completados/2026-12-28-103-preparacion-antes-del-combate.md) |
 | Desarrolla | La reunión antes del combate ([caminos de infiltración, §12.1](../../diseno/caminos-de-infiltracion.md#121-la-reunión-antes-del-combate); mejoras futuras, «Antes del combate») |
 | Cambia | Quién conoce los caminos de infiltración ([contrato 20, §5.3](./20-caminos-de-infiltracion.md#53-quién-conoce-los-caminos-de-infiltración)); el plan inicial del grupo ([contrato 15](./15-generacion-de-escenarios-por-tipo.md), apostar); el equipo de las clases ([contrato 18](./18-equipamiento-de-combate.md)) |
 
