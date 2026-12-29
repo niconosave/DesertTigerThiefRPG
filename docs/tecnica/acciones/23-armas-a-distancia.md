@@ -549,9 +549,10 @@ bandos. Las cuentas que comparan disposiciones suman lo que se recibe y lo que
 se tira mientras se espera, por cada pulso hasta el choque, y como mucho
 hasta el horizonte de hoy, de 24 pulsos:
 
-- el intercambio de la guardia (`intercambio`);
+- ~~el intercambio de la guardia (`intercambio`);~~
 - la carga simulada contra una formación (`recibir_carga`);
-- el valor de una carga (`valor_en`).
+- ~~el valor de una carga (`valor_en`).~~
+- la carga simulada nuestra (`simular_carga`), según la revisión (§10.8).
 
 Hoy esas cuentas no cambian si todos se alejan juntos, porque el tiempo es
 relativo. Con tiros deja de ser así, a propósito.
@@ -592,6 +593,83 @@ tirar mientras pelea. Pesa por lo que deja de hacer, no por ser arquero
 Los milisegundos por pulso en `--combates`, antes y después. Ayudan el
 alcance de cada arma, que los que tiran son pocos y que se calcula por
 casilla pedida.
+
+### 10.8. Revisión antes de la etapa (2026-12-29)
+
+Con lo que mostraron las etapas 1 y 2 y el código revisado de nuevo.
+
+**Lo que se vio.** Desde lejos (38 columnas), los dos bandos forman la línea
+(`Juntos`) a unas 24 casillas uno del otro, fuera del alcance del arco corto
+(16), y se quedan ahí hasta que el juego le pregunta al jugador. El §10, tal
+como está, no lo arregla: cobra el tiempo que se pasa a tiro, y fuera de
+alcance no le tiran a nadie. Falta la otra mitad de «el tiempo cuesta»: lo
+que deja de tirar quien espera fuera de alcance.
+
+1. **La lectura (§10.1) queda**, pedida desde los dos bandos: lo que nos
+   pueden tirar en cada casilla, y lo que nuestros tiradores les pueden tirar
+   a ellos en la suya. Es el mismo `MapaTiros`, uno por bando, en `Mapas` y en
+   el `Evaluador`.
+2. **Una sola cuenta del tiempo**, en el `Evaluador`: dónde está cada uno, de
+   los dos bandos, en cada pulso → lo que recibimos menos lo que tiramos, en
+   milésimos de herida, como mucho 24 pulsos (`HORIZONTE_EXPOSICION`). Quien
+   está pegado a un rival no tira ni recibe tiros: lo dice la lectura. La
+   usan dos cuentas, que se suman al valor de su choque:
+   - **la carga simulada** (`simular_carga`), con los caminos que ya guarda
+     pulso por pulso (`CargaSimulada.caminos`), hasta el choque;
+   - **recibir la carga en formación** (`recibir_carga`), por los pulsos
+     hasta que llega la carga rival; si el rival no carga, los 24.
+
+   Cambia respecto del §10.2: el intercambio de la guardia (`intercambio`)
+   da otra unidad, golpes pesados por el valor de cada uno, y no milésimos;
+   los tiros le llegan a la guardia por su camino (punto 6). El valor del
+   choque (`valor_en`) es el choque sin camino: el tiempo ya lo cuentan las
+   dos de arriba.
+3. **Esperar o cargar (§10.3).** `CuentasCarga` queda como está: compara la
+   carga con esperar, y las dos cuentas ya traen los tiros. Esperar a tiro
+   cuesta; la carga paga lo que recibe mientras se arrima y corre.
+4. **Dónde formar (§10.3, cubrirse).** La formación (`formacion`) elige hoy
+   entre el lugar del grupo y los pasos angostos, con `recibir_carga`. Suma
+   dos clases de lugares, valorados con la misma cuenta:
+   - **a cubierto:** los lugares cercanos donde la lectura dice que no nos
+     pueden tirar;
+   - **a tiro** *(agregado mío)*: si tenemos quien tire, el lugar más
+     cercano desde el que nuestros tiradores alcanzan a los rivales, con
+     el mismo incentivo que la carga (`ARROJO`), porque sin él dos bandos
+     iguales tampoco se acercan nunca. Es lo que arregla lo de lejos: quien
+     tira forma a tiro, y entonces al rival le cuesta esperar y elige entre
+     cargar, cubrirse o contestar los tiros.
+5. **Resistir (§10.4).** Resistir forma en el mejor lugar que tiene, y con el
+   punto 4 ese lugar ya cuenta los tiros y la cobertura. No cambia el plan.
+   Si en los combates de prueba se queda recibiendo tiros sin moverse, el
+   cambio de plan se propone aparte.
+6. **Los caminos (§10.5).** `costo_de_exponerse` (`reparto.rs`), que ya
+   carga el costo de pararse donde llegan varios rivales a pegar, suma lo que
+   nos pueden tirar en cada casilla, con su propio peso. Lo usan las rutas de
+   `ir_tactico` y la guardia paso a paso.
+7. **Ir por el que tira (§10.6).** En la búsqueda de puestos de ataque, cada
+   rival que tira lleva lo que hiere por pulso tirando, con la misma cuenta
+   de `se_queda_tirando`. Si queda pegado a uno de los nuestros, deja de
+   tirar, y eso vale a favor del puesto.
+
+**Los combates de prueba** (diseño §7), con bandos iguales salvo las armas a
+distancia:
+
+- «Tiros: arcos cortos en el vacío, 4 contra 4, en alerta, lejos», el de la
+  etapa 1 a 38 columnas, para ver que se acercan;
+- una línea con dos arqueros detrás contra una línea sin arqueros;
+- una línea contra cuatro arqueros solos;
+- hostigadores con jabalinas contra guardias;
+- el «Fuerte en descampado» (forzado, como el palacio), con arqueros en la
+  galería de tiro y sus aspilleras.
+
+Se juzga lo del diseño (§7): que el bando sin arqueros no se quede esperando
+a tiro ni se vaya, y que busque llegar al que tira. Los pesos (cuánto vale un
+pulso de tiro frente a un paso de camino) se ajustan con estos combates.
+
+Pruebas: una de la lectura (no cuenta al que tiene un rival pegado ni la
+casilla pegada a uno de sus compañeros, y el muro tapa) y una de la cuenta
+del tiempo (esperar a tiro cuesta, fuera de alcance no). Se miden los
+milisegundos por pulso. Va en el PLAN-2026-108.
 
 ## 11. El contenido
 
