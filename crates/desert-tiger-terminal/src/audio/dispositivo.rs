@@ -177,7 +177,7 @@ impl SalidaAudio {
         })
     }
 
-    pub(super) fn sonar(&self, codigo: u8) {
+    pub(super) fn sonar(&self, codigo: u32) {
         if let Ok(mut cola) = self.comunicacion.sonidos.lock()
             && cola.len() < 32
         {

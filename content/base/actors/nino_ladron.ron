@@ -71,5 +71,6 @@ HH
             ),
         )),
     )),
+    voz: Some("nino"),
     politica: Ninguna,
 )

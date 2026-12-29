@@ -112,6 +112,16 @@ pub(crate) enum SonidoCombate {
     PuertaRota,
     /// El golpe fuerte y grave contra una puerta que aguanta.
     GolpeSordo,
+    /// Una sílaba de quien habla en un diálogo (PLAN-2026-104).
+    Habla(SilabaVoz),
+}
+
+/// Una sílaba: la voz de quien habla, cómo tiene la boca y si grita.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SilabaVoz {
+    pub(crate) voz: desert_tiger_app::VozActor,
+    pub(crate) forma: desert_tiger_app::FormaBoca,
+    pub(crate) grita: bool,
 }
 
 /// Garganta de quien se queja o hace fuerza.
@@ -124,9 +134,27 @@ pub(crate) enum Timbre {
 }
 
 impl SonidoCombate {
-    /// Clase en los bits bajos; el timbre, en el alto.
+    /// Clase en los bits bajos; el timbre, en el alto del primer byte. Una
+    /// sílaba lleva además su voz, su variación, la boca y el grito.
     #[cfg(feature = "audio")]
-    fn codigo(self) -> u8 {
+    fn codigo(self) -> u32 {
+        if let Self::Habla(s) = self {
+            use desert_tiger_app::{FormaBoca, VozBase};
+            let base = VozBase::TODAS
+                .iter()
+                .position(|(_, v)| *v == s.voz.base)
+                .unwrap_or(0) as u32;
+            let forma = match s.forma {
+                FormaBoca::Abierta => 0,
+                FormaBoca::Dientes => 1,
+                FormaBoca::U => 2,
+            };
+            return 19
+                | (base << 8)
+                | (u32::from(s.voz.variacion) << 16)
+                | (forma << 24)
+                | (u32::from(s.grita) << 26);
+        }
         let (clase, timbre) = match self {
             Self::Choque => (0, Timbre::Humano),
             Self::Herida(t) => (1, t),
@@ -147,11 +175,28 @@ impl SonidoCombate {
             Self::PuertaAbre => (16, Timbre::Humano),
             Self::PuertaRota => (17, Timbre::Humano),
             Self::GolpeSordo => (18, Timbre::Humano),
+            Self::Habla(_) => unreachable!(),
         };
         clase | if timbre == Timbre::Tigre { 0x80 } else { 0 }
     }
     #[cfg(feature = "audio")]
-    fn desde(codigo: u8) -> Option<Self> {
+    fn desde(codigo: u32) -> Option<Self> {
+        if codigo & 0x7f == 19 {
+            use desert_tiger_app::{FormaBoca, VozActor, VozBase};
+            return Some(Self::Habla(SilabaVoz {
+                voz: VozActor {
+                    base: VozBase::TODAS.get((codigo >> 8 & 0xff) as usize)?.1,
+                    variacion: (codigo >> 16 & 0xff) as u8,
+                },
+                forma: match codigo >> 24 & 0b11 {
+                    0 => FormaBoca::Abierta,
+                    1 => FormaBoca::Dientes,
+                    _ => FormaBoca::U,
+                },
+                grita: codigo >> 26 & 1 == 1,
+            }));
+        }
+        let codigo = codigo as u8;
         let t = if codigo & 0x80 != 0 {
             Timbre::Tigre
         } else {

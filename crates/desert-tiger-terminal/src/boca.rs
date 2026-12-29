@@ -17,9 +17,14 @@ pub(crate) fn duracion_ms(texto: &str) -> u64 {
     texto.chars().count() as u64 * MS_POR_LETRA
 }
 
+/// En qué dibujo va la boca: cambia cada `MS_POR_DIBUJO`.
+pub(crate) fn paso_de(ms: u64) -> u64 {
+    ms / MS_POR_DIBUJO
+}
+
 /// La boca a los `ms` de empezar la frase; `None` es la boca cerrada.
 pub(crate) fn forma_boca(texto: &str, ms: u64, semilla: u64) -> Option<FormaBoca> {
-    let paso = ms / MS_POR_DIBUJO;
+    let paso = paso_de(ms);
     let letras: Vec<char> = texto.chars().collect();
     let i = usize::try_from(paso * MS_POR_DIBUJO / MS_POR_LETRA).ok()?;
     let letra = sin_tilde(*letras.get(i)?);
@@ -51,7 +56,7 @@ fn elegir<const N: usize>(azar: u64, tramos: [(u64, FormaBoca); N]) -> FormaBoca
 }
 
 /// Alguien grita si la frase tiene «¡!» o está toda en mayúsculas.
-fn grita(texto: &str) -> bool {
+pub(crate) fn grita(texto: &str) -> bool {
     let mut letras = texto.chars().filter(|c| c.is_alphabetic()).peekable();
     texto.contains(['!', '¡']) || (letras.peek().is_some() && letras.all(char::is_uppercase))
 }

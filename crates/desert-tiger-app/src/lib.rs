@@ -40,7 +40,8 @@ pub use contenido::{
     ContenidoValidado, CoordenadaMapa, DiagnosticoContenido, ElementoDiagnosticoContenido,
     ErrorClaveTipoTile, ErrorContenido, EstiloCeldaRetrato, FormaBoca, GraficoRetrato,
     OrigenDiagnosticoContenido, ParpadeoRetrato, PosicionDiagnosticoContenido, PosicionRetrato,
-    RetratoActor, RostroRetrato, TipoElementoContenido, cargar_contenido, cargar_retrato,
+    RetratoActor, RostroRetrato, TipoElementoContenido, VozActor, VozBase, cargar_contenido,
+    cargar_retrato,
     validar_documento_actor,
 };
 pub use desert_tiger_core::acciones::{

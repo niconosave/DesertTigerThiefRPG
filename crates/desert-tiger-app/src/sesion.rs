@@ -222,6 +222,7 @@ pub struct VistaActor {
     pub retrato: RetratoActor,
     pub expresion: Option<String>,
     pub colores: crate::ColoresActor,
+    pub voz: crate::VozActor,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AccionDisponible {
@@ -1187,6 +1188,7 @@ fn proyectar_actor(contenido: &ContenidoValidado, id: IdActor) -> Result<VistaAc
         colores: actor
             .colores()
             .unwrap_or_else(|| retrato.colores_calculados()),
+        voz: actor.voz(),
         retrato,
         expresion: None,
     })

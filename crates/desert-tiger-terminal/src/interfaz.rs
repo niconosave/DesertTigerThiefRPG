@@ -70,6 +70,8 @@ pub(crate) struct Interfaz {
     /// La frase que se está diciendo: quién, una huella del texto y el
     /// instante en que empezó, para mover la boca (PLAN-2026-104).
     frase_hablada: Cell<Option<(IdActor, u64, u64)>>,
+    /// La última sílaba que sonó: la frase y el dibujo de la boca.
+    ultima_silaba: Option<(u64, u64)>,
     foco_evento: usize,
     pagina_antes_detalle: usize,
     reloj: RelojVisual,
@@ -145,6 +147,7 @@ impl Interfaz {
             area_dialogo: Cell::new(Rect::new(0, 0, 40, 8)),
             inicio_montaje: Cell::new(None),
             frase_hablada: Cell::new(None),
+            ultima_silaba: None,
             foco_evento: 0,
             pagina_antes_detalle: 0,
             reloj: RelojVisual::default(),
@@ -626,6 +629,9 @@ impl Interfaz {
     }
 
     pub(crate) fn tomar_sonidos_combate(&mut self) -> Vec<SonidoCombate> {
+        if let Some(silaba) = self.silaba_nueva() {
+            self.sonidos_combate.push(silaba);
+        }
         std::mem::take(&mut self.sonidos_combate)
     }
 
@@ -2321,9 +2327,10 @@ impl Interfaz {
         }
     }
 
-    /// Quién habla y cómo tiene la boca: recorre la frase desde que empezó.
-    /// Una frase nueva (otro texto u otra página) vuelve a empezar.
-    fn boca_actual(&self) -> Option<(IdActor, Option<FormaBoca>)> {
+    /// Quién habla, en qué dibujo va su boca y cuál es: recorre la frase
+    /// desde que empezó. Una frase nueva (otro texto u otra página) vuelve a
+    /// empezar.
+    fn estado_boca(&self) -> Option<(IdActor, u64, u64, Option<FormaBoca>, bool)> {
         let (id, texto) = self.frase_actual()?;
         let ahora = self.reloj.instante_ms();
         let mut huella = DefaultHasher::new();
@@ -2338,10 +2345,34 @@ impl Interfaz {
         };
         let mut semilla = DefaultHasher::new();
         (id, huella).hash(&mut semilla);
+        let ms = ahora.saturating_sub(inicio);
         Some((
             id,
-            crate::boca::forma_boca(&texto, ahora.saturating_sub(inicio), semilla.finish()),
+            huella,
+            crate::boca::paso_de(ms),
+            crate::boca::forma_boca(&texto, ms, semilla.finish()),
+            crate::boca::grita(&texto),
         ))
+    }
+
+    fn boca_actual(&self) -> Option<(IdActor, Option<FormaBoca>)> {
+        self.estado_boca().map(|(id, _, _, forma, _)| (id, forma))
+    }
+
+    /// Una sílaba por cada dibujo nuevo con la boca abierta, con la voz de
+    /// quien habla (PLAN-2026-104).
+    fn silaba_nueva(&mut self) -> Option<SonidoCombate> {
+        let (id, huella, paso, forma, grita) = self.estado_boca()?;
+        if self.ultima_silaba == Some((huella, paso)) {
+            return None;
+        }
+        self.ultima_silaba = Some((huella, paso));
+        let voz = self.vista_de(id)?.voz;
+        Some(SonidoCombate::Habla(crate::audio::SilabaVoz {
+            voz,
+            forma: forma?,
+            grita,
+        }))
     }
 
     /// Si alguien sigue diciendo su frase: la boca pide un pulso más corto.
@@ -2526,16 +2557,20 @@ impl Interfaz {
         }
     }
 
-    /// Los colores de quien habla: del grupo, o de su presentación.
-    fn colores_de(&self, id: IdActor) -> Option<desert_tiger_app::ColoresActor> {
+    /// Quien habla: del grupo, o de su presentación.
+    fn vista_de(&self, id: IdActor) -> Option<VistaActor> {
         let mundo = &self.ultima_vista_mundo;
         mundo
             .companeros
             .iter()
             .chain(std::iter::once(&mundo.jugador))
             .find(|a| a.id == id)
-            .map(|a| a.colores)
-            .or_else(|| self.actor_interlocutor(id).map(|a| a.colores))
+            .cloned()
+            .or_else(|| self.actor_interlocutor(id))
+    }
+
+    fn colores_de(&self, id: IdActor) -> Option<desert_tiger_app::ColoresActor> {
+        self.vista_de(id).map(|a| a.colores)
     }
 
     fn actor_interlocutor(&self, id: IdActor) -> Option<VistaActor> {
@@ -2545,6 +2580,7 @@ impl Interfaz {
                 nombre: self.partida.nombre_actor_dialogo(id),
                 id,
                 colores: retrato.colores_calculados(),
+                voz: desert_tiger_app::VozActor::default(),
                 retrato: retrato.clone(),
                 expresion: None,
             })

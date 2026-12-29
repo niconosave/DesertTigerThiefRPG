@@ -82,6 +82,22 @@ mucho, se hace así nomás.
   porque su ficha no lo dice *(agregado mío)*.
 - Suena solo con el sonido activado.
 
+Las voces de base que quedaron, con el nombre para escribir en el archivo:
+
+| Grupo | Voces |
+|---|---|
+| Hombre | `hombreGrave`, `hombreMedio`, `hombreAgudo` |
+| Mujer | `mujerGrave`, `mujerAguda` |
+| Gente tigre, hombre | `tigreGrave`, `tigreRonco` |
+| Gente tigre, mujer | `tigresaGrave`, `tigresaAguda` |
+| Ogro | `ogro` |
+| Niño (solo a mano) | `nino` |
+
+El Niño Ladrón tiene `voz: Some("nino")` escrita a mano, como ejemplo
+*(agregado mío)*. Para escucharlas todas hay una herramienta que graba una
+frase con cada voz: `DT_SONIDOS=carpeta cargo test --release -p
+desert-tiger-terminal grabar_voces -- --ignored`.
+
 **3. Los colores.** El color principal y el secundario de cada personaje se
 calculan contando los colores de su retrato: el principal es el que más se
 usa y el secundario el que le sigue. No se cuentan el negro, el blanco ni los
@@ -113,7 +129,7 @@ verde...) se muestran en su versión clara para que se lean *(agregado mío)*.
 
 1. [x] La boca: el formato en el retrato, el recorrido del texto y el dibujo.
 2. [x] Los colores: calculados o escritos a mano; texto y nombre del subtítulo en esos colores.
-3. [ ] La voz: las voces de base con nombre, la característica `mujer`, la elección sola o a mano y el ruidito al ritmo de la boca.
+3. [x] La voz: las voces de base con nombre, la característica `mujer`, la elección sola o a mano y el ruidito al ritmo de la boca.
 4. [ ] Cierre: pruebas críticas y documentos.
 
 ## Verificación

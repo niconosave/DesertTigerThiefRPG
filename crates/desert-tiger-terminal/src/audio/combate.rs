@@ -7,7 +7,7 @@
 //! y nunca se reserva memoria al sonar.
 
 use super::fuentes::Azar;
-use super::{PasoCombate, SonidoCombate, Timbre};
+use super::{PasoCombate, SilabaVoz, SonidoCombate, Timbre};
 use std::f32::consts::{PI, TAU};
 
 const VOCES: usize = 192;
@@ -286,6 +286,8 @@ const VOCAL_A: [f32; 3] = [750.0, 1150.0, 2500.0];
 const VOCAL_O: [f32; 3] = [500.0, 900.0, 2400.0];
 const VOCAL_U: [f32; 3] = [400.0, 850.0, 2300.0];
 const VOCAL_NEUTRA: [f32; 3] = [600.0, 1250.0, 2500.0];
+/// La boca con los dientes apretados suena a «e».
+const VOCAL_E: [f32; 3] = [530.0, 1850.0, 2500.0];
 
 /// Un hombre que camina o corre con su propio compás.
 #[derive(Clone, Copy, Default)]
@@ -385,6 +387,7 @@ impl GeneradorCombate {
 
     pub(super) fn sonar(&mut self, sonido: SonidoCombate) {
         match sonido {
+            SonidoCombate::Habla(s) => self.silaba(s),
             SonidoCombate::Choque => {
                 // Dos hojas que se encuentran, con un desfase mínimo.
                 let demora = self.azar.rango(0.0, 120.0);
@@ -869,6 +872,51 @@ impl GeneradorCombate {
         self.agregar(v);
     }
 
+    /// Un «bla» corto con la voz del que habla (PLAN-2026-104): la voz de
+    /// base da el tono y la garganta; la variación propia la corre un poco.
+    fn silaba(&mut self, s: SilabaVoz) {
+        use desert_tiger_app::{FormaBoca, VozBase as V};
+        // Tono en Hz, formantes, aspereza (gruñido) y aliento.
+        let (tono, formantes, aspereza, aliento) = match s.voz.base {
+            V::HombreGrave => (100.0, 0.92, 0.1, 0.1),
+            V::HombreMedio => (125.0, 1.0, 0.0, 0.1),
+            V::HombreAgudo => (160.0, 1.05, 0.0, 0.1),
+            V::MujerGrave => (185.0, 1.12, 0.0, 0.2),
+            V::MujerAguda => (235.0, 1.18, 0.0, 0.2),
+            V::TigreGrave => (80.0, 0.75, 0.6, 0.15),
+            V::TigreRonco => (95.0, 0.8, 0.85, 0.25),
+            V::TigresaGrave => (150.0, 0.9, 0.45, 0.2),
+            V::TigresaAguda => (190.0, 0.98, 0.35, 0.2),
+            V::Ogro => (65.0, 0.65, 0.6, 0.1),
+            V::Nino => (280.0, 1.25, 0.0, 0.15),
+        };
+        // Hasta un 12 % de tono y un 6 % de formantes, según el personaje.
+        let v = s.voz.variacion;
+        let corrimiento = |bits: u8| f32::from(bits) / 15.0 * 2.0 - 1.0;
+        let grito = if s.grita { 1.25 } else { 1.0 };
+        // Lo grave se oye menos: se compensa.
+        let fuerza = grito * (125.0_f32 / tono).sqrt().max(1.0);
+        let tono = tono * (1.0 + 0.12 * corrimiento(v & 0x0f)) * grito;
+        let l = Laringe {
+            tono: 1.0,
+            formantes: formantes * (1.0 + 0.06 * corrimiento(v >> 4)),
+            q: 6.0,
+            aspereza,
+            aliento,
+            largo: 1.0,
+            fuerza,
+        };
+        let vocal = match s.forma {
+            FormaBoca::Abierta => VOCAL_A,
+            FormaBoca::Dientes => VOCAL_E,
+            FormaBoca::U => VOCAL_U,
+        };
+        let desde = tono * self.azar.rango(0.94, 1.08);
+        let hasta = desde * self.azar.rango(0.9, 1.05);
+        let ms = self.azar.rango(60.0, 85.0);
+        self.garganta(0, ms, desde, hasta, 0.0, vocal, 0.5, l);
+    }
+
     /// El aire que sale entre los colmillos antes del gruñido; la gente sin
     /// colmillos no bufa.
     fn bufido(&mut self, espera: u32, timbre: Timbre, amplitud: f32) {
@@ -1116,7 +1164,23 @@ impl GeneradorCombate {
 mod pruebas {
     use super::*;
 
-    const TODOS: [SonidoCombate; 31] = [
+    const TODOS: [SonidoCombate; 33] = [
+        SonidoCombate::Habla(SilabaVoz {
+            voz: desert_tiger_app::VozActor {
+                base: desert_tiger_app::VozBase::HombreMedio,
+                variacion: 0,
+            },
+            forma: desert_tiger_app::FormaBoca::Abierta,
+            grita: false,
+        }),
+        SonidoCombate::Habla(SilabaVoz {
+            voz: desert_tiger_app::VozActor {
+                base: desert_tiger_app::VozBase::TigreRonco,
+                variacion: 0xff,
+            },
+            forma: desert_tiger_app::FormaBoca::U,
+            grita: true,
+        }),
         SonidoCombate::Ganzua,
         SonidoCombate::Esfuerzo(Timbre::Humano),
         SonidoCombate::Esfuerzo(Timbre::Tigre),
@@ -1230,27 +1294,64 @@ mod pruebas {
             tomas.push((format!("pasos-{nombre}"), m));
         }
         for (nombre, m) in tomas {
-            let mut wav = vec![];
-            let datos = (m.len() * 2) as u32;
-            wav.extend(b"RIFF");
-            wav.extend((36 + datos).to_le_bytes());
-            wav.extend(b"WAVEfmt ");
-            wav.extend(16u32.to_le_bytes());
-            wav.extend(1u16.to_le_bytes());
-            wav.extend(1u16.to_le_bytes());
-            wav.extend(frecuencia.to_le_bytes());
-            wav.extend((frecuencia * 2).to_le_bytes());
-            wav.extend(2u16.to_le_bytes());
-            wav.extend(16u16.to_le_bytes());
-            wav.extend(b"data");
-            wav.extend(datos.to_le_bytes());
-            for x in m {
-                let x = 0.8 * (x / 0.8).tanh();
-                wav.extend(((x * 32767.0) as i16).to_le_bytes());
+            escribir_wav(&carpeta, &nombre, frecuencia, m);
+        }
+    }
+
+    fn escribir_wav(carpeta: &std::path::Path, nombre: &str, frecuencia: u32, m: Vec<f32>) {
+        let mut wav = vec![];
+        let datos = (m.len() * 2) as u32;
+        wav.extend(b"RIFF");
+        wav.extend((36 + datos).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16u32.to_le_bytes());
+        wav.extend(1u16.to_le_bytes());
+        wav.extend(1u16.to_le_bytes());
+        wav.extend(frecuencia.to_le_bytes());
+        wav.extend((frecuencia * 2).to_le_bytes());
+        wav.extend(2u16.to_le_bytes());
+        wav.extend(16u16.to_le_bytes());
+        wav.extend(b"data");
+        wav.extend(datos.to_le_bytes());
+        for x in m {
+            let x = 0.8 * (x / 0.8).tanh();
+            wav.extend(((x * 32767.0) as i16).to_le_bytes());
+        }
+        let archivo = carpeta.join(format!("{nombre}.wav"));
+        std::fs::write(&archivo, wav).unwrap();
+        println!("{}", archivo.display());
+    }
+
+    /// Graba una frase con cada voz de base, con dos variaciones, para
+    /// escucharlas aparte (PLAN-2026-104):
+    /// `DT_SONIDOS=carpeta cargo test -p desert-tiger-terminal grabar_voces -- --ignored`
+    #[test]
+    #[ignore = "herramienta: escribe archivos de sonido"]
+    fn grabar_voces() {
+        let carpeta = std::env::var("DT_SONIDOS")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|_| std::env::temp_dir().join("dt-voces"));
+        std::fs::create_dir_all(&carpeta).unwrap();
+        let frecuencia = 48000;
+        let frase = "Esto no me gusta nada. ¡Vamos ahora!";
+        for (clave, base) in desert_tiger_app::VozBase::TODAS {
+            for variacion in [0x00, 0xff] {
+                let mut g = GeneradorCombate::nuevo(frecuencia, 3);
+                let mut m = vec![];
+                let mut ms = 0;
+                while ms < crate::boca::duracion_ms(frase) + 500 {
+                    if let Some(forma) = crate::boca::forma_boca(frase, ms, 1) {
+                        g.sonar(SonidoCombate::Habla(SilabaVoz {
+                            voz: desert_tiger_app::VozActor { base, variacion },
+                            forma,
+                            grita: false,
+                        }));
+                    }
+                    m.extend((0..frecuencia as usize / 10).map(|_| g.siguiente()));
+                    ms += 100;
+                }
+                escribir_wav(&carpeta, &format!("voz-{clave}-{variacion}"), frecuencia, m);
             }
-            let archivo = carpeta.join(format!("{nombre}.wav"));
-            std::fs::write(&archivo, wav).unwrap();
-            println!("{}", archivo.display());
         }
     }
 

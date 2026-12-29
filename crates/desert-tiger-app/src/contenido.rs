@@ -146,6 +146,85 @@ impl ColoresActor {
     };
 }
 
+/// Las voces de base (PLAN-2026-104), por género y raza. La clave es lo que
+/// se escribe en el archivo del personaje, `voz: Some("tigreGrave")`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum VozBase {
+    HombreGrave,
+    #[default]
+    HombreMedio,
+    HombreAgudo,
+    MujerGrave,
+    MujerAguda,
+    TigreGrave,
+    TigreRonco,
+    TigresaGrave,
+    TigresaAguda,
+    Ogro,
+    Nino,
+}
+
+impl VozBase {
+    pub const TODAS: [(&'static str, VozBase); 11] = [
+        ("hombreGrave", Self::HombreGrave),
+        ("hombreMedio", Self::HombreMedio),
+        ("hombreAgudo", Self::HombreAgudo),
+        ("mujerGrave", Self::MujerGrave),
+        ("mujerAguda", Self::MujerAguda),
+        ("tigreGrave", Self::TigreGrave),
+        ("tigreRonco", Self::TigreRonco),
+        ("tigresaGrave", Self::TigresaGrave),
+        ("tigresaAguda", Self::TigresaAguda),
+        ("ogro", Self::Ogro),
+        ("nino", Self::Nino),
+    ];
+
+    pub fn clave(self) -> &'static str {
+        Self::TODAS.iter().find(|(_, v)| *v == self).map_or("", |(c, _)| c)
+    }
+
+    fn desde_clave(clave: &str) -> Option<Self> {
+        Self::TODAS.iter().find(|(c, _)| *c == clave).map(|(_, v)| *v)
+    }
+}
+
+/// La voz de un personaje: su voz de base y un número propio, sacado de su
+/// clave, que la modifica para que cada uno suene distinto.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct VozActor {
+    pub base: VozBase,
+    pub variacion: u8,
+}
+
+impl VozActor {
+    /// La escrita a mano o, si no hay, una elegida por raza y género.
+    fn elegir(clave: &str, caracteristicas: &[String], escrita: Option<VozBase>) -> Self {
+        // FNV-1a: el mismo número en cada partida y en cada máquina.
+        let numero = clave.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+        });
+        let tiene = |c: &str| caracteristicas.iter().any(|x| x == c);
+        let mujer = tiene("mujer");
+        let grupo: &[VozBase] = if tiene("ogro") {
+            &[VozBase::Ogro]
+        } else if tiene("hombreTigre") {
+            if mujer {
+                &[VozBase::TigresaGrave, VozBase::TigresaAguda]
+            } else {
+                &[VozBase::TigreGrave, VozBase::TigreRonco]
+            }
+        } else if mujer {
+            &[VozBase::MujerGrave, VozBase::MujerAguda]
+        } else {
+            &[VozBase::HombreGrave, VozBase::HombreMedio, VozBase::HombreAgudo]
+        };
+        Self {
+            base: escrita.unwrap_or(grupo[(numero >> 8) as usize % grupo.len()]),
+            variacion: numero as u8,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RetratoActor {
     base: GraficoRetrato,
@@ -681,6 +760,7 @@ pub(crate) struct PresentacionActor {
     biografia: String,
     retrato: Option<RetratoActor>,
     colores: Option<ColoresActor>,
+    voz: VozActor,
 }
 
 impl CatalogoPresentacion {
@@ -769,6 +849,9 @@ impl PresentacionActor {
     /// Los colores escritos a mano en el archivo, si los hay.
     pub(crate) fn colores(&self) -> Option<ColoresActor> {
         self.colores
+    }
+    pub(crate) fn voz(&self) -> VozActor {
+        self.voz
     }
 }
 
@@ -1112,6 +1195,9 @@ struct ActorDto {
     /// Escritos a mano; si faltan se calculan del retrato (PLAN-2026-104).
     #[serde(default)]
     colores: Option<ColoresActorDto>,
+    /// Una de `VozBase::TODAS`; si falta, se elige sola (PLAN-2026-104).
+    #[serde(default)]
+    voz: Option<String>,
     politica: PoliticaDto,
 }
 
@@ -2678,6 +2764,23 @@ fn validar_actor(
             desert_tiger_core::UbicacionActor::EnLugar(id)
         }
     };
+    let escrita = dto
+        .voz
+        .as_deref()
+        .map(|voz| {
+            VozBase::desde_clave(voz).ok_or_else(|| {
+                error_archivo(
+                    ruta,
+                    TipoElementoContenido::Actor,
+                    Some(esperada),
+                    ClaseDiagnosticoContenido::ValorInvalido,
+                    None,
+                    format!("voz desconocida: {}", sanear(voz)),
+                )
+            })
+        })
+        .transpose()?;
+    let voz = VozActor::elegir(esperada, &dto.caracteristicas, escrita);
     let caracteristicas = validar_caracteristicas(
         dto.caracteristicas,
         ruta,
@@ -2756,6 +2859,7 @@ fn validar_actor(
             biografia,
             retrato,
             colores,
+            voz,
         },
         politica,
         relaciones,
