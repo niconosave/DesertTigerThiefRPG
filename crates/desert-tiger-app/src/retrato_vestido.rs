@@ -69,10 +69,16 @@ type Px = Option<ColorRetrato>;
 struct Lienzo {
     ancho: usize,
     alto: usize,
-    /// Lo que se ve del retrato.
+    /// Lo que se ve del retrato, con las capas de la cara de ese momento.
     base: Vec<Px>,
-    /// Las celdas con letras que no se parten (el ojo, las diagonales).
+    /// El retrato base solo, sin las capas de la cara: de acá sale la forma
+    /// de las piezas, que así no cambia al pestañear ni al hablar.
+    cuerpo: Vec<Px>,
+    /// Las celdas del retrato base con letras que no se parten (el ojo, las
+    /// diagonales).
     detalle: Vec<bool>,
+    /// El ojo está cerrado: el parpadeo está entre las capas.
+    parpadeando: bool,
     /// Lo que pintan las piezas encima.
     pintura: Vec<Option<ColorRetrato>>,
     /// Las celdas cubiertas enteras por un patrón de carácter (la malla y
@@ -175,19 +181,31 @@ fn lienzo(retrato: &RetratoActor, capas: &[Option<(PosicionRetrato, &GraficoRetr
             cara[(2 * y + 1) * ancho + x] |= b.is_some();
         }
     }
+    let mut cuerpo = vec![None; ancho * alto * 2];
     for y in 0..alto {
         for x in 0..ancho {
-            let (a, b, d) = mitades(&celdas[y * ancho + x]);
+            let (a, b, _) = mitades(&celdas[y * ancho + x]);
             px[(2 * y) * ancho + x] = a;
             px[(2 * y + 1) * ancho + x] = b;
+            let (a, b, d) = mitades(&base.celdas()[y * ancho + x]);
+            cuerpo[(2 * y) * ancho + x] = a;
+            cuerpo[(2 * y + 1) * ancho + x] = b;
             detalle[y * ancho + x] = d;
         }
     }
+    let parpadeando = retrato.parpadeo().is_some_and(|p| {
+        capas
+            .iter()
+            .flatten()
+            .any(|(_, g)| std::ptr::eq(*g, p.ojo_cerrado()))
+    });
     Lienzo {
         ancho,
         alto,
         base: px,
+        cuerpo,
         detalle,
+        parpadeando,
         pintura: vec![None; ancho * alto * 2],
         textura: vec![None; ancho * alto],
         cara,
@@ -225,7 +243,7 @@ fn mascara(retrato: &RetratoActor, l: &Lienzo, partes: &[ParteCuerpo]) -> Vec<bo
             let (arriba, abajo) = (l.i(x, 2 * y), l.i(x, 2 * y + 1));
             // Una mitad con el fondo de la terminal («reset») se ve vacía:
             // también marca el borde de la silueta.
-            let lleno = |i: usize| l.base[i].is_some_and(|c| c != ColorRetrato::Reset);
+            let lleno = |i: usize| l.cuerpo[i].is_some_and(|c| c != ColorRetrato::Reset);
             let borde =
                 en_el_cuerpo(p) && !l.detalle[y * l.ancho + x] && lleno(arriba) != lleno(abajo);
             if borde {
@@ -244,13 +262,13 @@ fn rgb(r: u8, g: u8, b: u8) -> ColorRetrato {
     ColorRetrato::Rgb(r, g, b)
 }
 
-/// Un color con nombre, como lo muestra más o menos una terminal.
 /// La parte oscura de la crin: la mitad del color.
 fn crin_oscura(crin: ColorRetrato) -> ColorRetrato {
     let (r, g, b) = a_rgb(crin);
     rgb(r / 2, g / 2, b / 2)
 }
 
+/// Un color con nombre, como lo muestra más o menos una terminal.
 fn a_rgb(c: ColorRetrato) -> (u8, u8, u8) {
     use ColorRetrato as C;
     match c {
@@ -599,7 +617,8 @@ fn casco(retrato: &RetratoActor, l: &mut Lienzo, c: Casco, crin: ColorRetrato) {
 }
 
 /// En las filas del ojo, la cara y las mejillas quedan negras y el ojo, sin
-/// pintar: se lo ve pestañear.
+/// pintar: se lo ve. Cerrado, la ranura queda toda negra: el ojo se apaga en
+/// la oscuridad del casco, sin mostrar el párpado (usuario, 2026-12-29).
 fn ranura(retrato: &RetratoActor, l: &mut Lienzo) {
     let Some(p) = retrato.parpadeo() else {
         return;
@@ -613,7 +632,7 @@ fn ranura(retrato: &RetratoActor, l: &mut Lienzo) {
             ) {
                 continue;
             }
-            let es_ojo = x >= o.x && x < o.x + ojo.ancho();
+            let es_ojo = x >= o.x && x < o.x + ojo.ancho() && !l.parpadeando;
             for py in [2 * y, 2 * y + 1] {
                 let i = l.i(x, py);
                 let c = if es_ojo {
@@ -636,12 +655,12 @@ fn color_equipo(texto: &str) -> Option<ColorRetrato> {
     )
 }
 
-/// Un dibujo del editor, en píxeles.
 /// Un dibujo del equipo: su ancho, su alto en píxeles, los píxeles y, por
 /// celda, los caracteres que no son de medio bloque (`░`, `▋`…), que se
 /// copian enteros.
 type Dibujo = (usize, usize, Vec<Px>, Vec<Option<CeldaRetrato>>);
 
+/// Un dibujo del editor, en píxeles.
 fn dibujo_en_pixeles(dibujos: &CatalogoEquipo, clave: &str) -> Option<Dibujo> {
     let mut filas = dibujos.dibujo(clave)?;
     // Las filas vacías de abajo no cuentan: el dibujo se apoya en la última
@@ -1164,7 +1183,7 @@ mod pruebas {
                 let (i, j) = (l.i(x, 2 * y), l.i(x, 2 * y + 1));
                 if m[i] != m[j] {
                     bordes += 1;
-                    let lleno = |k: usize| l.base[k].is_some_and(|c| c != ColorRetrato::Reset);
+                    let lleno = |k: usize| l.cuerpo[k].is_some_and(|c| c != ColorRetrato::Reset);
                     assert_eq!((m[i], m[j]), (lleno(i), lleno(j)));
                 }
             }

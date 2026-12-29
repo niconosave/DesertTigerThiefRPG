@@ -92,6 +92,11 @@ De atrás para adelante:
 6. **el arma en la mano** (2026-12-29), delante de todo: la lanza o el arma
    corta, en la mano derecha, la del brazo de adelante (usuario).
 
+La forma de las piezas sale del retrato base solo, sin las capas de la cara:
+así no cambia al pestañear ni al hablar (2026-12-29). En la ranura del casco
+cerrado, con el ojo cerrado, la ranura queda toda negra: el ojo se apaga en la
+oscuridad del casco, sin mostrar el párpado.
+
 Las capas de la cara (la expresión, el ojo cerrado y la boca que habla) van
 delante de la armadura: la quijada que baja sobre el cuello no queda tapada
 por la malla (usuario, 2026-12-29). El casco sí las tapa.
