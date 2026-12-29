@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | PLAN-2026-104 |
-| Estado | Propuesto, espera el visto bueno |
+| Estado | Aprobado, en marcha |
 | Creado | 2026-12-28 |
 | Actualizado | 2026-12-28 |
 
@@ -55,18 +55,45 @@ Cuando termina de recorrer el texto, la boca queda cerrada hasta la frase
 siguiente. Un retrato sin `boca` no se mueve, como uno sin `parpadeo` no
 pestañea.
 
-**2. La voz.** Cada vez que la boca se abre (cualquiera de los tres dibujos)
+~~**2. La voz.** Cada vez que la boca se abre (cualquiera de los tres dibujos)
 suena un ruidito corto, armado por código, sin grabaciones. Cada personaje
 tiene su voz: un tono (más grave o más agudo), un timbre (la forma del
 sonido) y un poco de variación entre ruidito y ruidito. La voz se calcula sola
 a partir del personaje, para que sea siempre la misma y distinta de las
-demás. Suena solo con el sonido activado.
+demás. Suena solo con el sonido activado.~~
+
+**2. La voz** (cambiada por el usuario). Cada vez que la boca se abre suena un
+ruidito corto, armado por código, sin grabaciones; la calidad no importa
+mucho, se hace así nomás.
+
+- Hay unas pocas voces de base con nombre, divididas por género y raza y,
+  dentro de eso, por estereotipos simples (grave, aguda...). El nombre es lo
+  que el diseñador escribe en el archivo del personaje, por ejemplo
+  `voz: "tigreGrave"`, en vez de un número.
+- Cada personaje modifica su voz de base con un número sacado de sus datos
+  (su clave), así que aunque haya pocas voces de base cada uno suena distinto,
+  y siempre igual.
+- Si el archivo del personaje no dice `voz`, se elige sola: según su raza
+  (gente tigre, ogro o humano) y su género, y entre las de ese grupo, con el
+  mismo número del personaje.
+- Los personajes no tenían anotado el género. Se suma la característica
+  `mujer` y se pone en las que lo son (Rima, Zulema, la madre del príncipe y
+  la abuela paterna); sin ella se toma como hombre. Neshra queda sin marcar
+  porque su ficha no lo dice *(agregado mío)*.
+- Suena solo con el sonido activado.
 
 **3. Los colores.** El color principal y el secundario de cada personaje se
 calculan contando los colores de su retrato: el principal es el que más se
 usa y el secundario el que le sigue. No se cuentan el negro, el blanco ni los
 grises, para que el resultado no sea siempre el pelo o el contorno. En el
 subtítulo, el texto de quien habla sale en su color principal.
+
+Agregado del usuario: en el archivo del personaje se pueden escribir a mano,
+`colores: (principal: "rojo", secundario: "azul")`, con los mismos nombres de
+color que la paleta de los retratos. Si están escritos, se usan esos y no se
+calculan; sirve, por ejemplo, cuando el color de la piel termina ganando. El
+nombre de quien habla sale en su color secundario; el secundario también
+servirá más adelante para los dibujos del personaje en el combate.
 
 ### No incluido
 
@@ -82,9 +109,9 @@ subtítulo, el texto de quien habla sale en su color principal.
 
 ## Pasos
 
-1. [ ] La boca: el formato en el retrato, el recorrido del texto y el dibujo.
-2. [ ] Los colores calculados y el texto del subtítulo en ese color.
-3. [ ] La voz: el ruidito por personaje, al ritmo de la boca.
+1. [x] La boca: el formato en el retrato, el recorrido del texto y el dibujo.
+2. [ ] Los colores: calculados o escritos a mano; texto y nombre del subtítulo en esos colores.
+3. [ ] La voz: las voces de base con nombre, la característica `mujer`, la elección sola o a mano y el ruidito al ritmo de la boca.
 4. [ ] Cierre: pruebas críticas y documentos.
 
 ## Verificación

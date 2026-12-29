@@ -224,5 +224,5 @@ El refactor del combate (etapas 0 a 6 y los planes 091, 092 y 093) está en
 ## Bocas, voces y colores de los personajes
 
 [PLAN-2026-104](./2026-12-28-104-bocas-voces-y-colores.md) propone que el que
-habla mueva la boca, tenga una voz propia y su color en el subtítulo. Espera el
-visto bueno del usuario.
+habla mueva la boca, tenga una voz propia y su color en el subtítulo. Aprobado con
+cambios el 2026-12-28, en marcha.

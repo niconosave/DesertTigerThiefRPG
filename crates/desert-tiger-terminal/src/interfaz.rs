@@ -1,4 +1,4 @@
-use desert_tiger_app::VisibilidadTile;
+use desert_tiger_app::{FormaBoca, VisibilidadTile};
 use std::cell::Cell;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeSet, HashMap};
@@ -67,6 +67,9 @@ pub(crate) struct Interfaz {
     /// El montaje de la viñeta: (id, paso) que se muestra y el paso del
     /// reloj en que empezó, para sacar las piezas de la mesa de a una.
     inicio_montaje: Cell<Option<(u64, u64, usize)>>,
+    /// La frase que se está diciendo: quién, una huella del texto y el
+    /// instante en que empezó, para mover la boca (PLAN-2026-104).
+    frase_hablada: Cell<Option<(IdActor, u64, u64)>>,
     foco_evento: usize,
     pagina_antes_detalle: usize,
     reloj: RelojVisual,
@@ -141,6 +144,7 @@ impl Interfaz {
             pagina: 0,
             area_dialogo: Cell::new(Rect::new(0, 0, 40, 8)),
             inicio_montaje: Cell::new(None),
+            frase_hablada: Cell::new(None),
             foco_evento: 0,
             pagina_antes_detalle: 0,
             reloj: RelojVisual::default(),
@@ -663,8 +667,9 @@ impl Interfaz {
                     .min(paso)
             };
         }
-        let intervalo = if self.campamento.is_some()
-            && (recursos.efecto_fogata.is_some() || self.musica.notas().is_some())
+        let intervalo = if self.boca_en_movimiento()
+            || self.campamento.is_some()
+                && (recursos.efecto_fogata.is_some() || self.musica.notas().is_some())
         {
             PASO_FOGATA
         } else {
@@ -1720,7 +1725,7 @@ impl Interfaz {
                 recursos,
                 self.reloj.paso_250_ms(),
                 false,
-                self.hablante_actual(),
+                self.boca_actual(),
             );
             return;
         }
@@ -1927,7 +1932,7 @@ impl Interfaz {
         {
             celda.set_style(Style::default().add_modifier(Modifier::REVERSED));
         }
-        let hablante = self.hablante_actual();
+        let hablante = self.boca_actual();
         dibujar_retratos_dialogo(
             frame,
             exterior,
@@ -1938,7 +1943,7 @@ impl Interfaz {
             false,
             hablante,
         );
-        if let Some(id) = hablante
+        if let Some((id, boca)) = hablante
             && !mundo
                 .companeros
                 .iter()
@@ -1953,6 +1958,7 @@ impl Interfaz {
                 .capas(
                     actor.expresion.as_deref(),
                     parpadeando(&actor, self.reloj.paso_250_ms()),
+                    boca,
                 )
                 .into_iter()
                 .flatten()
@@ -2293,6 +2299,59 @@ impl Interfaz {
     }
 
     /// Quién habla: en un evento o en la viñeta antes del combate.
+    /// Quién habla y la frase que se ve ahora (la página, en un evento).
+    fn frase_actual(&self) -> Option<(IdActor, String)> {
+        match &self.vista {
+            VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v)
+                if !self.mostrar_detalle =>
+            {
+                let id = v.hablante?;
+                let paginas = self.paginas_evento(v);
+                let pagina = self.pagina.min(paginas.len().saturating_sub(1));
+                Some((id, paginas.into_iter().nth(pagina)?))
+            }
+            VistaSesion::Preparacion(p) => match &p.momento {
+                desert_tiger_app::MomentoPreparacion::Dice { actor, texto, .. } => {
+                    Some((*actor, texto.clone()))
+                }
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Quién habla y cómo tiene la boca: recorre la frase desde que empezó.
+    /// Una frase nueva (otro texto u otra página) vuelve a empezar.
+    fn boca_actual(&self) -> Option<(IdActor, Option<FormaBoca>)> {
+        let (id, texto) = self.frase_actual()?;
+        let ahora = self.reloj.instante_ms();
+        let mut huella = DefaultHasher::new();
+        texto.hash(&mut huella);
+        let huella = huella.finish();
+        let inicio = match self.frase_hablada.get() {
+            Some((quien, h, inicio)) if quien == id && h == huella => inicio,
+            _ => {
+                self.frase_hablada.set(Some((id, huella, ahora)));
+                ahora
+            }
+        };
+        let mut semilla = DefaultHasher::new();
+        (id, huella).hash(&mut semilla);
+        Some((
+            id,
+            crate::boca::forma_boca(&texto, ahora.saturating_sub(inicio), semilla.finish()),
+        ))
+    }
+
+    /// Si alguien sigue diciendo su frase: la boca pide un pulso más corto.
+    fn boca_en_movimiento(&self) -> bool {
+        let Some((_, texto)) = self.frase_actual() else {
+            return false;
+        };
+        let inicio = self.frase_hablada.get().map_or(0, |f| f.2);
+        self.reloj.instante_ms().saturating_sub(inicio) < crate::boca::duracion_ms(&texto)
+    }
+
     fn hablante_actual(&self) -> Option<IdActor> {
         match &self.vista {
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
@@ -3008,20 +3067,25 @@ fn dibujar_retratos_dialogo(
     recursos: &RecursosVisuales,
     paso: usize,
     musica: bool,
-    hablante: Option<IdActor>,
+    hablante: Option<(IdActor, Option<FormaBoca>)>,
 ) -> i64 {
     let mut fin = i64::from(area.x);
     for (actor, x, inicio_y) in disposicion_retratos(mundo, area) {
         let retrato = &actor.retrato;
+        let boca = hablante.filter(|h| h.0 == actor.id).and_then(|h| h.1);
         for (origen, grafico) in retrato
-            .capas(expresion_retrato(actor, musica), parpadeando(actor, paso))
+            .capas(
+                expresion_retrato(actor, musica),
+                parpadeando(actor, paso),
+                boca,
+            )
             .into_iter()
             .flatten()
         {
             let px = x.saturating_add(i64::try_from(origen.x).unwrap_or(i64::MAX));
             let py = inicio_y.saturating_add(i64::try_from(origen.y).unwrap_or(i64::MAX));
             dibujar_grafico_retrato(frame, recorte, px, py, grafico, recursos);
-            if hablante.is_some_and(|id| id != actor.id) {
+            if hablante.is_some_and(|h| h.0 != actor.id) {
                 for (i, celda) in grafico.celdas().iter().enumerate() {
                     if celda.glifo == ' ' || grafico.ancho() == 0 {
                         continue;
@@ -4143,7 +4207,7 @@ mod pruebas {
                         &r,
                         0,
                         false,
-                        Some(mundo.jugador.id),
+                        Some((mundo.jugador.id, None)),
                     );
                 })
                 .unwrap();

@@ -135,6 +135,7 @@ pub struct RetratoActor {
     base: GraficoRetrato,
     rostro: Option<RostroRetrato>,
     parpadeo: Option<ParpadeoRetrato>,
+    boca: Option<BocaRetrato>,
 }
 
 impl RetratoActor {
@@ -168,6 +169,7 @@ impl RetratoActor {
             },
             rostro: None,
             parpadeo: None,
+            boca: None,
         }
     }
 
@@ -180,6 +182,11 @@ impl RetratoActor {
                     .flat_map(|rostro| rostro.expresiones.values()),
             )
             .chain(self.parpadeo.iter().map(|parpadeo| &parpadeo.ojo_cerrado))
+            .chain(
+                self.boca
+                    .iter()
+                    .flat_map(|boca| [&boca.abierta, &boca.dientes, &boca.u]),
+            )
     }
 
     pub fn base(&self) -> &GraficoRetrato {
@@ -194,11 +201,18 @@ impl RetratoActor {
         self.parpadeo.as_ref()
     }
 
+    pub fn boca(&self) -> Option<&BocaRetrato> {
+        self.boca.as_ref()
+    }
+
+    /// Las capas a dibujar en orden: la base, la expresión, el ojo cerrado y
+    /// la boca. Sin `boca` (o con `None`) queda la boca cerrada de la base.
     pub fn capas(
         &self,
         expresion: Option<&str>,
         parpadeando: bool,
-    ) -> [Option<(PosicionRetrato, &GraficoRetrato)>; 3] {
+        boca: Option<FormaBoca>,
+    ) -> [Option<(PosicionRetrato, &GraficoRetrato)>; 4] {
         let rostro = self.rostro.as_ref().and_then(|rostro| {
             expresion.and_then(|clave| {
                 rostro
@@ -211,10 +225,16 @@ impl RetratoActor {
             .as_ref()
             .filter(|_| parpadeando)
             .map(|parpadeo| (parpadeo.origen, &parpadeo.ojo_cerrado));
+        let boca = self
+            .boca
+            .as_ref()
+            .zip(boca)
+            .map(|(b, forma)| (b.origen, b.forma(forma)));
         [
             Some((PosicionRetrato { x: 0, y: 0 }, &self.base)),
             rostro,
             ojo,
+            boca,
         ]
     }
 }
@@ -264,6 +284,36 @@ impl ParpadeoRetrato {
 
     pub fn duracion_ms(&self) -> u64 {
         self.duracion_ms
+    }
+}
+
+/// Los dibujos de la boca al hablar; la cerrada es la de la base.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FormaBoca {
+    Abierta,
+    Dientes,
+    U,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BocaRetrato {
+    origen: PosicionRetrato,
+    abierta: GraficoRetrato,
+    dientes: GraficoRetrato,
+    u: GraficoRetrato,
+}
+
+impl BocaRetrato {
+    pub fn origen(&self) -> PosicionRetrato {
+        self.origen
+    }
+
+    pub fn forma(&self, forma: FormaBoca) -> &GraficoRetrato {
+        match forma {
+            FormaBoca::Abierta => &self.abierta,
+            FormaBoca::Dientes => &self.dientes,
+            FormaBoca::U => &self.u,
+        }
     }
 }
 
@@ -1025,6 +1075,8 @@ struct RetratoDto {
     rostro: Option<RostroRetratoDto>,
     #[serde(default)]
     parpadeo: Option<ParpadeoRetratoDto>,
+    #[serde(default)]
+    boca: Option<BocaRetratoDto>,
 }
 
 #[derive(Deserialize)]
@@ -1042,6 +1094,15 @@ struct ArteLugarDto {
 struct RostroRetratoDto {
     origen: CoordenadaDto,
     expresiones: ExpresionesRetratoDto,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BocaRetratoDto {
+    origen: CoordenadaDto,
+    abierta: GraficoRetratoDto,
+    dientes: GraficoRetratoDto,
+    u: GraficoRetratoDto,
 }
 
 #[derive(Deserialize)]
@@ -3035,10 +3096,28 @@ fn validar_retrato(
         validar_limites_capa(origen, &ojo_cerrado, &base, &error)?;
         Ok(ParpadeoRetrato { origen, ojo_cerrado, intervalo_ms: parpadeo.intervalo_ms, duracion_ms: parpadeo.duracion_ms })
     }).transpose()?;
+    let boca = dto
+        .boca
+        .map(|boca| {
+            let origen = validar_posicion_retrato(boca.origen, &base, &error)?;
+            let forma = |dto, nombre| {
+                let grafico = validar_grafico_retrato(dto, &paleta, &error, nombre)?;
+                validar_limites_capa(origen, &grafico, &base, &error)?;
+                Ok::<_, ErrorContenido>(grafico)
+            };
+            Ok(BocaRetrato {
+                abierta: forma(boca.abierta, "abierta")?,
+                dientes: forma(boca.dientes, "dientes")?,
+                u: forma(boca.u, "u")?,
+                origen,
+            })
+        })
+        .transpose()?;
     Ok(RetratoActor {
         base,
         rostro,
         parpadeo,
+        boca,
     })
 }
 
@@ -4576,6 +4655,7 @@ mod pruebas {
             },
             rostro: None,
             parpadeo: None,
+            boca: None,
         }
     }
 
@@ -4615,15 +4695,15 @@ mod pruebas {
             "prueba",
         )
         .unwrap();
-        let capas = retrato.capas(Some("enojado"), true);
+        let capas = retrato.capas(Some("enojado"), true, None);
         assert_eq!(capas[0].unwrap().1.celdas()[0].glifo, 'a');
         assert_eq!(capas[1].unwrap().1.celdas()[0].glifo, 'X');
         assert_eq!(capas[1].unwrap().1.celdas()[1].glifo, ' ');
         let (origen, ojo) = capas[2].unwrap();
         assert_eq!(origen, PosicionRetrato { x: 1, y: 0 });
         assert_eq!((ojo.ancho(), ojo.alto()), (3, 1));
-        assert!(retrato.capas(Some("desconocida"), false)[1].is_none());
-        assert!(retrato.capas(None, false)[2].is_none());
+        assert!(retrato.capas(Some("desconocida"), false, None)[1].is_none());
+        assert!(retrato.capas(None, false, None)[2].is_none());
     }
 
     #[test]

@@ -5,6 +5,7 @@ mod agua;
 mod animacion;
 mod arte_lugares;
 mod audio;
+mod boca;
 mod barcos;
 mod campamento;
 mod caravanas;

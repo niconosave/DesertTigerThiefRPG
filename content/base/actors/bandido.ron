@@ -32,6 +32,8 @@
         'C': (frente: "negro", fondo: None),
         'D': (frente: "negro", fondo: Some("blanco")),
         'E': (frente: "negro", fondo: Some("amarillo")),
+        'L': (frente: "gris", fondo: Some("rojo")),
+        'M': (frente: "gris", fondo: Some("blanco")),
     },
         base: (
             arte: r#"
@@ -116,6 +118,35 @@ DE
 "#,
                 estilos: Some(r#"
 HI
+"#),
+            ),
+        )),
+        // Boca de prueba del PLAN-2026-104, para ver la animación andar;
+        // queda para redibujar.
+        boca: Some((
+            origen: (x: 16, y: 10),
+            abierta: (
+                arte: r#"
+▀▀▀
+"#,
+                estilos: Some(r#"
+LLL
+"#),
+            ),
+            dientes: (
+                arte: r#"
+▀▀▀
+"#,
+                estilos: Some(r#"
+MMM
+"#),
+            ),
+            u: (
+                arte: r#"
+█▀█
+"#,
+                estilos: Some(r#"
+5L5
 "#),
             ),
         )),

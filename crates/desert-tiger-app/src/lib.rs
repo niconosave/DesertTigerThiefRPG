@@ -35,9 +35,9 @@ mod vision_mapa;
 pub use vision_mapa::VisibilidadTile;
 
 pub use contenido::{
-    ArteLugar, CeldaRetrato, ClaseDiagnosticoContenido, ClaveTipoTile, ColorRetrato,
+    ArteLugar, BocaRetrato, CeldaRetrato, ClaseDiagnosticoContenido, ClaveTipoTile, ColorRetrato,
     ContenidoValidado, CoordenadaMapa, DiagnosticoContenido, ElementoDiagnosticoContenido,
-    ErrorClaveTipoTile, ErrorContenido, EstiloCeldaRetrato, GraficoRetrato,
+    ErrorClaveTipoTile, ErrorContenido, EstiloCeldaRetrato, FormaBoca, GraficoRetrato,
     OrigenDiagnosticoContenido, ParpadeoRetrato, PosicionDiagnosticoContenido, PosicionRetrato,
     RetratoActor, RostroRetrato, TipoElementoContenido, cargar_contenido, cargar_retrato,
     validar_documento_actor,
