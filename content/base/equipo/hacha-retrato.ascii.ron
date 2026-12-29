@@ -1,14 +1,32 @@
 (
     version: 11,
-    ancho: 6,
+    ancho: 8,
     alto: 11,
     objetos: [],
     glifos_lienzo: {
-        (4, 0): (
-            glifo: '█',
+        (0, 1): (
+            glifo: '▃',
             tinta: (
                 terminal_frente: Some(Gris),
-                frente: Some((150, 98, 45)),
+                frente: Some((192, 192, 192)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 2): (
+            glifo: '░',
+            tinta: (
+                terminal_frente: Some(AzulClaro),
+                terminal_fondo: Some(Gris),
+                frente: Some((0, 0, 255)),
+                fondo: Some((192, 192, 192)),
+            ),
+        ),
+        (0, 3): (
+            glifo: '▀',
+            tinta: (
+                terminal_frente: Some(Azul),
+                frente: Some((0, 0, 128)),
                 fondo: None,
                 sin_fondo: true,
             ),
@@ -17,253 +35,245 @@
             glifo: '▄',
             tinta: (
                 terminal_frente: Some(Gris),
-                frente: Some((235, 238, 245)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (2, 1): (
-            glifo: '▀',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((120, 122, 132)),
-                fondo: Some((175, 178, 188)),
-                sin_fondo: false,
-            ),
-        ),
-        (3, 1): (
-            glifo: '▀',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((120, 122, 132)),
-                fondo: Some((175, 178, 188)),
-                sin_fondo: false,
-            ),
-        ),
-        (4, 1): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((150, 98, 45)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (5, 1): (
-            glifo: '▄',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((120, 122, 132)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (0, 2): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((235, 238, 245)),
+                frente: Some((192, 192, 192)),
                 fondo: None,
                 sin_fondo: true,
             ),
         ),
         (1, 2): (
+            glifo: '░',
+            tinta: (
+                terminal_frente: Some(AzulClaro),
+                terminal_fondo: Some(Gris),
+                frente: Some((0, 0, 255)),
+                fondo: Some((192, 192, 192)),
+            ),
+        ),
+        (1, 3): (
+            glifo: '▅',
+            tinta: (
+                terminal_frente: Some(Negro),
+                terminal_fondo: Some(Azul),
+                frente: Some((0, 0, 0)),
+                fondo: Some((0, 0, 128)),
+            ),
+        ),
+        (1, 4): (
             glifo: '█',
             tinta: (
+                terminal_frente: Some(Negro),
+                terminal_fondo: Some(Azul),
+                frente: Some((0, 0, 0)),
+                fondo: Some((0, 0, 128)),
+            ),
+        ),
+        (1, 5): (
+            glifo: '█',
+            tinta: (
+                terminal_frente: Some(Negro),
+                terminal_fondo: Some(Azul),
+                frente: Some((0, 0, 0)),
+                fondo: Some((0, 0, 128)),
+            ),
+        ),
+        (1, 6): (
+            glifo: '▋',
+            tinta: (
+                terminal_frente: Some(Negro),
+                frente: Some((0, 0, 0)),
+                fondo: Some((139, 96, 63)),
+            ),
+        ),
+        (1, 7): (
+            glifo: '▋',
+            tinta: (
+                terminal_frente: Some(Negro),
+                frente: Some((0, 0, 0)),
+                fondo: Some((139, 96, 63)),
+            ),
+        ),
+        (1, 8): (
+            glifo: '▋',
+            tinta: (
+                terminal_frente: Some(Negro),
+                frente: Some((0, 0, 0)),
+                fondo: Some((139, 96, 63)),
+            ),
+        ),
+        (1, 9): (
+            glifo: '▋',
+            tinta: (
+                terminal_frente: Some(Negro),
+                frente: Some((0, 0, 0)),
+                fondo: Some((139, 96, 63)),
+            ),
+        ),
+        (1, 10): (
+            glifo: '█',
+            tinta: (
+                frente: Some((73, 51, 33)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 1): (
+            glifo: '▅',
+            tinta: (
                 terminal_frente: Some(Gris),
-                frente: Some((235, 238, 245)),
+                frente: Some((192, 192, 192)),
                 fondo: None,
                 sin_fondo: true,
             ),
         ),
         (2, 2): (
+            glifo: '░',
+            tinta: (
+                terminal_frente: Some(AzulClaro),
+                terminal_fondo: Some(Gris),
+                frente: Some((0, 0, 255)),
+                fondo: Some((192, 192, 192)),
+            ),
+        ),
+        (2, 3): (
+            glifo: '▅',
+            tinta: (
+                terminal_fondo: Some(Azul),
+                frente: Some((139, 96, 63)),
+                fondo: Some((0, 0, 128)),
+            ),
+        ),
+        (2, 4): (
             glifo: '█',
             tinta: (
+                terminal_fondo: Some(Amarillo),
+                frente: Some((139, 96, 63)),
+                fondo: Some((128, 128, 0)),
+            ),
+        ),
+        (2, 5): (
+            glifo: '█',
+            tinta: (
+                terminal_fondo: Some(Amarillo),
+                frente: Some((139, 96, 63)),
+                fondo: Some((128, 128, 0)),
+            ),
+        ),
+        (2, 6): (
+            glifo: '▌',
+            tinta: (
+                frente: Some((139, 96, 63)),
+                fondo: Some((179, 167, 143)),
+            ),
+        ),
+        (2, 7): (
+            glifo: '▌',
+            tinta: (
+                frente: Some((139, 96, 63)),
+                fondo: Some((179, 167, 143)),
+            ),
+        ),
+        (2, 8): (
+            glifo: '▌',
+            tinta: (
+                frente: Some((139, 96, 63)),
+                fondo: Some((179, 167, 143)),
+            ),
+        ),
+        (2, 9): (
+            glifo: '▌',
+            tinta: (
+                frente: Some((139, 96, 63)),
+                fondo: Some((179, 167, 143)),
+            ),
+        ),
+        (2, 10): (
+            glifo: '▌',
+            tinta: (
+                frente: Some((139, 96, 63)),
+                fondo: Some((179, 167, 143)),
+            ),
+        ),
+        (3, 1): (
+            glifo: '▆',
+            tinta: (
                 terminal_frente: Some(Gris),
-                frente: Some((175, 178, 188)),
+                frente: Some((192, 192, 192)),
                 fondo: None,
                 sin_fondo: true,
             ),
         ),
         (3, 2): (
-            glifo: '█',
+            glifo: '░',
+            tinta: (
+                terminal_frente: Some(AzulClaro),
+                terminal_fondo: Some(Gris),
+                frente: Some((0, 0, 255)),
+                fondo: Some((192, 192, 192)),
+            ),
+        ),
+        (3, 3): (
+            glifo: '▀',
+            tinta: (
+                terminal_frente: Some(Azul),
+                frente: Some((0, 0, 128)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (4, 1): (
+            glifo: '▇',
             tinta: (
                 terminal_frente: Some(Gris),
-                frente: Some((175, 178, 188)),
+                frente: Some((192, 192, 192)),
                 fondo: None,
                 sin_fondo: true,
             ),
         ),
         (4, 2): (
-            glifo: '█',
+            glifo: '░',
             tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((150, 98, 45)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (5, 2): (
-            glifo: '▀',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((120, 122, 132)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (0, 3): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((235, 238, 245)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (1, 3): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((235, 238, 245)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (2, 3): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((175, 178, 188)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (3, 3): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((175, 178, 188)),
-                fondo: None,
-                sin_fondo: true,
+                terminal_frente: Some(AzulClaro),
+                terminal_fondo: Some(Gris),
+                frente: Some((0, 0, 255)),
+                fondo: Some((192, 192, 192)),
             ),
         ),
         (4, 3): (
-            glifo: '█',
+            glifo: '🭓',
             tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((150, 98, 45)),
+                terminal_frente: Some(Azul),
+                frente: Some((0, 0, 128)),
                 fondo: None,
                 sin_fondo: true,
+            ),
+        ),
+        (5, 1): (
+            glifo: '░',
+            tinta: (
+                terminal_frente: Some(CianClaro),
+                terminal_fondo: Some(AzulClaro),
+                frente: Some((0, 255, 255)),
+                fondo: Some((0, 0, 255)),
+            ),
+        ),
+        (5, 2): (
+            glifo: '░',
+            tinta: (
+                terminal_frente: Some(CianClaro),
+                terminal_fondo: Some(AzulClaro),
+                frente: Some((0, 255, 255)),
+                fondo: Some((0, 0, 255)),
             ),
         ),
         (5, 3): (
-            glifo: '▄',
+            glifo: '░',
             tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((120, 122, 132)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (1, 4): (
-            glifo: '▀',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((235, 238, 245)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (2, 4): (
-            glifo: '▀',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((175, 178, 188)),
-                fondo: Some((120, 122, 132)),
-                sin_fondo: false,
-            ),
-        ),
-        (3, 4): (
-            glifo: '▀',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((175, 178, 188)),
-                fondo: Some((120, 122, 132)),
-                sin_fondo: false,
-            ),
-        ),
-        (4, 4): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((150, 98, 45)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (5, 4): (
-            glifo: '▀',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((120, 122, 132)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 5): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((150, 98, 45)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 6): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((150, 98, 45)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 7): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((150, 98, 45)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 8): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((150, 98, 45)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 9): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((150, 98, 45)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 10): (
-            glifo: '█',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((150, 98, 45)),
-                fondo: None,
-                sin_fondo: true,
+                terminal_frente: Some(CianClaro),
+                terminal_fondo: Some(AzulClaro),
+                frente: Some((0, 255, 255)),
+                fondo: Some((0, 0, 255)),
             ),
         ),
     },
+    destino: Lugar,
 )

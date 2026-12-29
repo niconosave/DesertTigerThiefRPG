@@ -13,6 +13,19 @@
     ],
     retrato: Some((
     paleta: {
+            '/': (frente:"negro",fondo:Some("gris")),
+            '!': (frente:"amarillo",fondo:Some("gris")),
+            '#': (frente:"grisMuyOscuro",fondo:Some("gris")),
+            '$': (frente:"rojoClaro",fondo:Some("amarillo")),
+            '%': (frente:"gris",fondo:Some("negro")),
+            '&': (frente:"rojoClaro",fondo:Some("negro")),
+            '(': (frente:"amarillo",fondo:Some("negro")),
+            ')': (frente:"rojoClaro",fondo:Some("magenta")),
+            '*': (frente:"magenta",fondo:Some("azul")),
+            '+': (frente:"gris",fondo:Some("amarillo")),
+            ',': (frente:"grisOscuro",fondo:Some("azul")),
+            '-': (frente:"blanco",fondo:Some("blanco")),
+            '.': (frente:"negro",fondo:Some("azul")),
         '0': (frente: "gris", fondo: None),
         'H': (frente: "gris", fondo: Some("reset")),
         'I': (frente: "rojo", fondo: Some("reset")),
@@ -45,14 +58,14 @@
                         
           ██▄█          
         ▐███████▄▄      
-       ▐██████▏)████    
-       ▐████████████    
-       ▐█████████▀▀     
-       ▐█████████       
-     █████████████▄▄    
-   █████████████████    
-   █████████████████▌   
-   █████████████████▌   
+       ▐████▚█▏)████    
+       ▐███████▊████    
+       ▐█▚███████▀▀     
+       ▐█▜▅▛█▞███       
+   ▄▄▄▄██▚▚▚▚█▞███▄▄▄   
+ ▄█▚▜▅█▞███████████▞█▄  
+ ▐▅▃█▞█▞█████████████▄  
+ ██▞█▞███████████████▞  
 "#,
             estilos: Some(r#"
 000000000000000000000000
@@ -62,14 +75,14 @@
 000000001111111111000000
 000000111123221111000000
 000000112232344333300000
-00000012232354JK63320000
-000000023232555254450000
-000000022133222555550000
-000000011222335550000000
-000777888111133557770000
-000788888878888888777000
-000278887888888887777000
-000278887888888887777000
+000000122323!4JK63320000
+000000023232555/54450000
+000000022$33222555550000
+000000011EEE3!5550000000
+00021))**$$$$3!55*333000
+011$EE3+,**********+3(00
+0EEE3+0O,**********00(00
+0(3+0O--.,,*******,00+00
 "#),
         ),
         rostro: Some((
@@ -181,19 +194,22 @@ OD5
 ........................
 ........................
 ........................
-.......RRRRRRRR.........
-......RRRRRRRRRR........
-.....RRRAA..RRAAVV......
-.....RRRAAAAAAAAVV......
-...RRRTNNOOOOCCCCCCC....
-...RRTTNNOOOMMMCCCCC....
-..RRTTTNUUUUMMMCCCC.....
-.......UUUUUUUUUU.......
-.....DDDDUUUUUUUUIII....
-...DDDDDDDDPPPPPPPII....
-...DDDDDDPPPPPPPPIIII...
-...DDDDDDPPPPPPPPIIII...
+........................
+........RRRRR.RR........
+.....RRRRR..RRRRR.......
+.....RRRRTTTVVVVVV......
+...RRRRRTTMMMCCCCCCC....
+...RR.TTT...MMMCCCCC....
+............MMMCCCC.....
+........................
+.......PPUUUUUUUUP......
+........PPPPPPPPPPP.....
+.........PPPPPPPPPP.....
+.........PPPPPPPPPP.....
 "#),
+        // El color de la piel, para la mano que agarra el arma.
+        piel: Some("blanco"),
 )),
+    colores: Some((principal: "amarillo", secundario: "rojo")),
     politica: Ninguna,
 )
