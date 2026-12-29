@@ -135,6 +135,14 @@ Revisión completa de la documentación: 2026-12-27.
 - **Equipo propio del hostigador y el bandido** (2026-12-28): armas y
   armaduras nuevas para las dos clases. Detalle:
   [preparación antes del combate, §12.6](../diseno/preparacion-antes-del-combate.md).
+- **Cargar desde más lejos, frente a los que tiran** (2026-12-29). La carrera
+  dura 6 pulsos y el arco corto llega a 16 casillas: quien espera fuera de
+  tiro no alcanza a cargar desde ahí, y tiene que arrimarse bajo las
+  flechas. Pensar si la carga tiene que poder empezar desde más lejos, o si
+  está bien así: en un combate real a veces hay que formar a tiro, y para
+  eso están los escudos grandes, que la cuenta ya premia. Mirarlo con los
+  combates de prueba de la etapa 3. Detalle:
+  [contrato 23, §10.8](../tecnica/acciones/23-armas-a-distancia.md).
 
 ## Escenarios y personajes
 

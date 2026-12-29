@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (2026-12-29); etapa 1 en el PLAN-2026-106 |
+| Estado | Aprobado (2026-12-29); etapas 1 y 2 hechas (PLAN-2026-106 y 107); revisión de la etapa 3 aprobada (§10.8) |
 | Versión | 0.1 |
 | Fecha | 2026-12-29 |
 | Diseño | [Armas a distancia](../../diseno/armas-a-distancia.md), aprobado el 2026-12-29 (respuestas en su §11) |
