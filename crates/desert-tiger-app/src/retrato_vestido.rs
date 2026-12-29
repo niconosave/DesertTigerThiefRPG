@@ -241,20 +241,21 @@ fn marcado(m: &[bool], ancho: usize, x: i64, y: i64) -> bool {
             .unwrap_or(false)
 }
 
+/// El borde de media celda de la malla y las escamas, con los colores de
+/// sus baldosas.
 fn malla(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
     if (x + y) % 2 == 0 {
-        ColorRetrato::GrisOscuro
+        ColorRetrato::AzulClaro
     } else {
-        ColorRetrato::GrisMuyOscuro
+        ColorRetrato::Azul
     }
 }
 
 fn escamas(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
-    let corrida = (x + y / 2) % 2;
-    match (y % 2, corrida) {
-        (0, _) => rgb(215, 165, 70),
-        (_, 1) => rgb(110, 70, 30),
-        _ => rgb(170, 120, 50),
+    if (x + y) % 2 == 0 {
+        ColorRetrato::Cian
+    } else {
+        ColorRetrato::Azul
     }
 }
 
@@ -297,29 +298,97 @@ fn texturar(l: &mut Lienzo, m: &[bool], patron: impl Fn(usize, usize) -> CeldaRe
     }
 }
 
-/// La malla del usuario: una estrellita por carácter, en colores de la
-/// terminal que se van turnando.
-fn malla_patron(x: usize, y: usize) -> CeldaRetrato {
+/// La malla del usuario (`assets/patron.ascii.ron`): una baldosa que se
+/// repite, sobre fondo azul.
+const MALLA: [[(char, ColorRetrato); 9]; 3] = {
     use ColorRetrato as C;
-    let frente = [C::Blanco, C::Cian, C::Gris][(x + 2 * y) % 3];
-    CeldaRetrato {
-        glifo: '✳',
-        estilo: Some(EstiloCeldaRetrato {
-            frente,
-            fondo: Some(C::GrisMuyOscuro),
-        }),
-    }
-}
+    [
+        [
+            ('❢', C::CianClaro),
+            ('❣', C::AzulClaro),
+            ('❣', C::AzulClaro),
+            ('❣', C::Cian),
+            ('❣', C::AzulClaro),
+            ('❣', C::AzulClaro),
+            ('❣', C::Cian),
+            ('❢', C::CianClaro),
+            ('❣', C::AzulClaro),
+        ],
+        [
+            ('❣', C::AzulClaro),
+            ('❣', C::AzulClaro),
+            ('❣', C::Cian),
+            ('❣', C::Cian),
+            ('❣', C::AzulClaro),
+            ('❢', C::CianClaro),
+            ('❣', C::AzulClaro),
+            ('❣', C::Cian),
+            ('❣', C::Cian),
+        ],
+        [
+            ('❣', C::CianClaro),
+            ('❣', C::Cian),
+            ('❣', C::AzulClaro),
+            ('❣', C::AzulClaro),
+            ('❣', C::Cian),
+            ('❣', C::AzulClaro),
+            ('❣', C::Cian),
+            ('❢', C::CianClaro),
+            ('❣', C::AzulClaro),
+        ],
+    ]
+};
 
-/// Las escamas del usuario: un triangulito por carácter.
-fn escamas_patron(x: usize, y: usize) -> CeldaRetrato {
+/// Las escamas del usuario, igual.
+const ESCAMAS: [[(char, ColorRetrato); 10]; 3] = {
     use ColorRetrato as C;
-    let frente = [C::Gris, C::CianClaro, C::AzulClaro, C::MagentaClaro][(2 * x + y) % 4];
+    [
+        [
+            ('❡', C::AzulClaro),
+            ('❡', C::Cian),
+            ('❡', C::CianClaro),
+            ('❡', C::Cian),
+            ('❡', C::AzulClaro),
+            ('❡', C::Cian),
+            ('❡', C::AzulClaro),
+            ('❡', C::AzulClaro),
+            ('❡', C::CianClaro),
+            ('❡', C::Cian),
+        ],
+        [
+            ('❡', C::AzulClaro),
+            ('❡', C::CianClaro),
+            ('❡', C::Cian),
+            ('❡', C::AzulClaro),
+            ('❡', C::CianClaro),
+            ('❡', C::Cian),
+            ('❡', C::Cian),
+            ('❡', C::AzulClaro),
+            ('❡', C::Cian),
+            ('❡', C::AzulClaro),
+        ],
+        [
+            ('❡', C::AzulClaro),
+            ('❡', C::Cian),
+            ('❡', C::CianClaro),
+            ('❡', C::Cian),
+            ('❡', C::AzulClaro),
+            ('❡', C::CianClaro),
+            ('❡', C::Cian),
+            ('❡', C::AzulClaro),
+            ('❡', C::CianClaro),
+            ('❡', C::CianClaro),
+        ],
+    ]
+};
+
+fn baldosa<const N: usize>(b: &[[(char, ColorRetrato); N]; 3], x: usize, y: usize) -> CeldaRetrato {
+    let (glifo, frente) = b[y % 3][x % N];
     CeldaRetrato {
-        glifo: '◭',
+        glifo,
         estilo: Some(EstiloCeldaRetrato {
             frente,
-            fondo: Some(C::Azul),
+            fondo: Some(ColorRetrato::Azul),
         }),
     }
 }
@@ -339,14 +408,14 @@ fn armadura(retrato: &RetratoActor, l: &mut Lienzo, a: Armadura) {
         Armadura::Malla | Armadura::GambesonMalla => {
             let m = mascara(retrato, l, &todo);
             rellenar(l, &m, malla);
-            texturar(l, &m, malla_patron);
+            texturar(l, &m, |x, y| baldosa(&MALLA, x, y));
         }
         // Las escamas van también sobre la capucha del gambesón: cubren la
         // cabeza y el cuello como la malla.
         Armadura::GambesonEscamas => {
             let m = mascara(retrato, l, &todo);
             rellenar(l, &m, escamas);
-            texturar(l, &m, escamas_patron);
+            texturar(l, &m, |x, y| baldosa(&ESCAMAS, x, y));
         }
         Armadura::Coraza => {
             let m = mascara(retrato, l, &[P::Pecho]);
