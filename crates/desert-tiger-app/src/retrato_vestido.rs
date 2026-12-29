@@ -247,7 +247,7 @@ fn malla(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
     if (x + y) % 2 == 0 {
         ColorRetrato::Azul
     } else {
-        ColorRetrato::GrisMuyOscuro
+        ColorRetrato::Cian
     }
 }
 
@@ -305,33 +305,31 @@ fn texturar(l: &mut Lienzo, m: &[bool], patron: impl Fn(usize, usize) -> Option<
 type Baldosa = (char, ColorRetrato, Option<ColorRetrato>);
 
 /// Las baldosas del usuario (`assets/patron.ascii.ron`, 2026-12-29): se
-/// repiten sobre lo que cubre la pieza. La malla es la opción de la derecha.
-const MALLA: [[Baldosa; 6]; 3] = {
+/// repiten sobre lo que cubre la pieza. La malla es la opción de la izquierda,
+/// con `▞`.
+const MALLA: [[Baldosa; 5]; 3] = {
     use ColorRetrato as C;
     [
         [
-            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
-            ('∮', C::AzulClaro, Some(C::GrisMuyOscuro)),
-            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
-            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
-            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
-            ('∮', C::GrisOscuro, Some(C::GrisMuyOscuro)),
+            ('▞', C::Negro, Some(C::Azul)),
+            ('▞', C::Magenta, Some(C::Cian)),
+            ('▞', C::Negro, Some(C::Cian)),
+            ('▞', C::Magenta, Some(C::Azul)),
+            ('▞', C::Negro, Some(C::Azul)),
         ],
         [
-            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
-            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
-            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
-            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
-            ('∮', C::AzulClaro, Some(C::GrisMuyOscuro)),
-            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
+            ('▞', C::Negro, Some(C::Cian)),
+            ('▞', C::Magenta, Some(C::Azul)),
+            ('▞', C::Negro, Some(C::Azul)),
+            ('▞', C::AzulClaro, Some(C::Azul)),
+            ('▞', C::Cian, Some(C::Azul)),
         ],
         [
-            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
-            ('∮', C::GrisOscuro, Some(C::GrisMuyOscuro)),
-            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
-            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
-            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
-            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
+            ('▞', C::Negro, Some(C::Azul)),
+            ('▞', C::Negro, Some(C::Cian)),
+            ('▞', C::GrisOscuro, Some(C::Cian)),
+            ('▞', C::Negro, Some(C::Cian)),
+            ('▞', C::Magenta, Some(C::Azul)),
         ],
     ]
 };
@@ -494,29 +492,32 @@ fn casco(retrato: &RetratoActor, l: &mut Lienzo, c: Casco, crin: ColorRetrato) {
         let oscura = rgb(r / 2, g / 2, b / 2);
         let m = mascara(retrato, l, &[P::Crin]);
         rellenar(l, &m, |x, _, _, _| if x % 2 == 0 { crin } else { oscura });
-        // En el contorno, el pelo sin fondo y lleno abajo a la derecha, en
-        // diagonal arriba a la izquierda (usuario, 2026-12-29).
+        // Donde la crin toca el vacío (ni retrato ni otra pieza), pelo sin
+        // fondo en diagonal de abajo a la izquierda hacia arriba a la
+        // derecha, turnando glifos; adentro, el patrón (usuario, 2026-12-29).
         let (ancho, alto) = (l.ancho as i64, l.alto as i64);
-        let llena = |x: i64, y: i64| {
-            x >= 0
-                && y >= 0
-                && x < ancho
-                && y < alto
-                && m[(2 * y) as usize * l.ancho + x as usize]
-                && m[(2 * y + 1) as usize * l.ancho + x as usize]
+        let vacia = |x: i64, y: i64| {
+            if x < 0 || y < 0 || x >= ancho || y >= alto {
+                return true;
+            }
+            [2 * y, 2 * y + 1].iter().all(|&py| {
+                let i = py as usize * l.ancho + x as usize;
+                l.base[i].is_none() && l.pintura[i].is_none() && !m[i]
+            })
         };
         let contorno: Vec<bool> = (0..alto)
             .flat_map(|y| (0..ancho).map(move |x| (x, y)))
             .map(|(x, y)| {
                 [(1, 0), (-1, 0), (0, 1), (0, -1)]
                     .iter()
-                    .any(|(dx, dy)| !llena(x + dx, y + dy))
+                    .any(|(dx, dy)| vacia(x + dx, y + dy))
             })
             .collect();
+        const PELO: [char; 6] = ['🭃', '🭄', '🭆', '🭅', '🭂', '🭊'];
         texturar(l, &m, |x, y| {
             if contorno[y * ancho as usize + x] {
                 Some(CeldaRetrato {
-                    glifo: '◢',
+                    glifo: PELO[(x * 7 + y * 3) % PELO.len()],
                     estilo: Some(EstiloCeldaRetrato {
                         frente: crin,
                         fondo: None,

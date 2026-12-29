@@ -128,15 +128,18 @@ Los materiales, píxel por píxel:
 **Patrones de carácter** (usuario, 2026-12-29, tercera versión, de
 `assets/patron.ascii.ron`), repetidos como baldosas donde la pieza cubre la
 celda entera:
-- **malla**: `∮` en azul, azul claro, magenta y gris oscuro sobre ~~negro~~ gris muy oscuro (la
-  opción de la derecha; la otra, con `▞`, queda de reserva);
+- **malla**: ~~`∮` en azul, azul claro, magenta y gris oscuro sobre ~~negro~~ gris muy oscuro (la
+  opción de la derecha)~~ `▞`, la opción de la izquierda, con sus colores
+  (negro, magenta, azul claro y gris oscuro sobre azul y cian);
 - **escamas**: `⋏` ~~negro sobre azul~~ azul sobre cian, como de plata (para no confundirse con el azul de la ropa);
 - **crin**: diagonales de pelo que cae (`🭆`, `🭄`, `🭃`, `🭚`, `🭠`, `🭝`),
   algunas más grandes que la celda, como pelo despeinado. Va en el color de
   la crin: lo claro del dibujo en ese color, lo oscuro y los fondos a la
-  mitad. Los huecos de la baldosa quedan con el medio bloque. En el
-  contorno de la crin, `◢` en el color de la crin y sin fondo: lleno abajo a
-  la derecha, en diagonal arriba a la izquierda.
+  mitad. Los huecos de la baldosa quedan con el medio bloque. ~~En el
+  contorno de la crin, `◢`...~~ Donde la crin toca el vacío (no el casco ni
+  el retrato), van sin fondo y en el color de la crin glifos con la diagonal
+  de abajo a la izquierda hacia arriba a la derecha (`🭃`, `🭄`, `🭆`, `🭅`,
+  `🭂`, `🭊`), turnándose; en el resto, el patrón.
 
 En el borde del dibujo, donde la pieza cubre media celda, queda un medio
 bloque en azul y ~~negro~~ gris muy oscuro (malla) o cian (escamas).
