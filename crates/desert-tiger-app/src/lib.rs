@@ -5,8 +5,12 @@ mod clases;
 mod frases;
 mod gente;
 pub use adornos::{
-    CLAVES_PUERTAS, CatalogoAdornos, CatalogoEquipo, DibujoAdorno, GlifoAdorno,
+    CLAVES_PUERTAS, CatalogoAdornos, CatalogoEquipo, DibujoAdorno, GlifoAdorno, PREFIJO_TERMINAL,
 };
+/// Un color de retrato por su nombre (`azulClaro`, `#rrggbb`).
+pub fn color_retrato_por_nombre(texto: &str) -> Option<ColorRetrato> {
+    contenido::color_retrato(texto)
+}
 mod contenido;
 mod retrato_vestido;
 pub use retrato_vestido::{Armadura, Casco, EquipoPuesto, PiezaEquipo, vestir};

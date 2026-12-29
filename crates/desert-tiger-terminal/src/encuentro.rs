@@ -74,6 +74,13 @@ pub(crate) static CATALOGO: std::sync::OnceLock<desert_tiger_app::CatalogoAdorno
     std::sync::OnceLock::new();
 
 pub(crate) fn color_adorno(nombre: &str) -> Color {
+    // Uno de los 16 de la terminal, elegido en el editor: con el tema.
+    if let Some(color) = nombre
+        .strip_prefix(desert_tiger_app::PREFIJO_TERMINAL)
+        .and_then(desert_tiger_app::color_retrato_por_nombre)
+    {
+        return crate::dibujo_caracteres::color_retrato(color);
+    }
     if let Some(hex) = nombre.strip_prefix('#')
         && let Ok(n) = u32::from_str_radix(hex, 16)
     {

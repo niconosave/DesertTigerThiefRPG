@@ -576,12 +576,27 @@ fn ranura(retrato: &RetratoActor, l: &mut Lienzo) {
     }
 }
 
+/// Un color de un dibujo del equipo: de la terminal o RGB.
+fn color_equipo(texto: &str) -> Option<ColorRetrato> {
+    color_retrato(
+        texto
+            .strip_prefix(crate::adornos::PREFIJO_TERMINAL)
+            .unwrap_or(texto),
+    )
+}
+
 /// Un dibujo del editor, en píxeles.
-fn dibujo_en_pixeles(dibujos: &CatalogoEquipo, clave: &str) -> Option<(usize, usize, Vec<Px>)> {
+/// Un dibujo del equipo: su ancho, su alto en píxeles, los píxeles y, por
+/// celda, los caracteres que no son de medio bloque (`░`, `▋`…), que se
+/// copian enteros.
+type Dibujo = (usize, usize, Vec<Px>, Vec<Option<CeldaRetrato>>);
+
+fn dibujo_en_pixeles(dibujos: &CatalogoEquipo, clave: &str) -> Option<Dibujo> {
     let filas = dibujos.dibujo(clave)?;
     let ancho = filas.iter().map(Vec::len).max()?;
     let alto = filas.len() * 2;
     let mut px = vec![None; ancho * alto];
+    let mut enteros = vec![None; ancho * filas.len()];
     for (cy, fila) in filas.iter().enumerate() {
         for (x, g) in fila.iter().enumerate() {
             let Some(g) = g else {
@@ -589,17 +604,20 @@ fn dibujo_en_pixeles(dibujos: &CatalogoEquipo, clave: &str) -> Option<(usize, us
             };
             let celda = CeldaRetrato {
                 glifo: g.caracter.chars().next().unwrap_or(' '),
-                estilo: color_retrato(&g.color).map(|frente| EstiloCeldaRetrato {
+                estilo: color_equipo(&g.color).map(|frente| EstiloCeldaRetrato {
                     frente,
-                    fondo: g.fondo.as_deref().and_then(color_retrato),
+                    fondo: g.fondo.as_deref().and_then(color_equipo),
                 }),
             };
-            let (a, b, _) = mitades(&celda);
+            let (a, b, entero) = mitades(&celda);
             px[2 * cy * ancho + x] = a;
             px[(2 * cy + 1) * ancho + x] = b;
+            if entero {
+                enteros[cy * ancho + x] = Some(celda);
+            }
         }
     }
-    Some((ancho, alto, px))
+    Some((ancho, alto, px, enteros))
 }
 
 /// La columna del medio de lo marcado con estas partes en la última fila.
@@ -632,8 +650,8 @@ fn brazo_derecho(retrato: &RetratoActor, l: &Lienzo) -> usize {
     })
 }
 
-fn pegar(l: &mut Lienzo, dibujo: &(usize, usize, Vec<Px>), x0: i64, y0: i64) {
-    let (ancho, alto, px) = dibujo;
+fn pegar(l: &mut Lienzo, dibujo: &Dibujo, x0: i64, y0: i64) {
+    let (ancho, alto, px, enteros) = dibujo;
     for dy in 0..*alto {
         for dx in 0..*ancho {
             let Some(c) = px[dy * ancho + dx] else {
@@ -645,6 +663,19 @@ fn pegar(l: &mut Lienzo, dibujo: &(usize, usize, Vec<Px>), x0: i64, y0: i64) {
             }
             let i = l.i(x as usize, y as usize);
             l.poner(i, Some(c));
+        }
+    }
+    // Los caracteres enteros van como un patrón, sobre lo recién pintado.
+    if y0 % 2 != 0 {
+        return;
+    }
+    for (k, celda) in enteros.iter().enumerate() {
+        let Some(celda) = celda else {
+            continue;
+        };
+        let (x, y) = (x0 + (k % ancho) as i64, y0 / 2 + (k / ancho) as i64);
+        if l.dentro(x, 2 * y) {
+            l.textura[y as usize * l.ancho + x as usize] = Some(*celda);
         }
     }
 }
