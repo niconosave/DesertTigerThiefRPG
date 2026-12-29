@@ -40,7 +40,9 @@ Revisión completa de la documentación: 2026-12-27.
   - dejar el equipo en el piso para trepar, y que con lanza no se trepe, con
     armadura no se nade y la armadura haga ruido;
   - ir sin armas a propósito;
-  - las armas a distancia;
+  - las armas a distancia (diseño **aprobado** el 2026-12-29:
+    [armas a distancia](../diseno/armas-a-distancia.md); contrato técnico
+    propuesto: [contrato 23](../tecnica/acciones/23-armas-a-distancia.md));
   - las ilustraciones sobre el mapa mientras se cuenta;
   - ~~el casco sobre la cabeza del retrato~~ **hecho** el
     2026-12-29, con todo el equipo:
@@ -119,6 +121,8 @@ Revisión completa de la documentación: 2026-12-27.
 - **Armas a distancia** (2026-12-27): arco corto con flechas, arco largo y
   jabalinas; también tirar por una aspillera. Suma muchas variables al
   combate, así que va **después** de la preparación antes del combate.
+  **En diseño** desde el 2026-12-29, con los cuchillos arrojadizos de los
+  ladrones: [armas a distancia](../diseno/armas-a-distancia.md).
 - **Escenas chicas** para que el combate se sienta más ágil.
 - **Más planes como rol** (2026-12-28): la distracción, el que entra solo,
   atraerlos a la trampa, el golpe de noche, el disfraz, el soborno, el

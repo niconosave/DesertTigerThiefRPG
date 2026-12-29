@@ -365,7 +365,8 @@ las tablas quedan en el código, y en el contenido va lo que no es regla:
 
 ## 10. Lo que no entra
 
-- Arcos y flechas, y con ellos lo que distingue al escudo grande.
+- Arcos y flechas, y con ellos lo que distingue al escudo grande. Diseño
+  **aprobado** el 2026-12-29: [armas a distancia](./armas-a-distancia.md).
 - La lentitud de las armas de guerra y de las armaduras pesadas (§13.2).
 - La lucha cuerpo a cuerpo (§13.3).
 - Inventario, compras, recoger o cambiar de equipo durante el combate.

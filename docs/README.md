@@ -29,6 +29,8 @@ proyecto. La fuente principal de intención es el [diseño general](./diseno-gen
 | [`diseno/equipo-sobre-el-retrato.md`](./diseno/equipo-sobre-el-retrato.md) | Implementado (2026-12-29): el equipo puesto sobre el busto del retrato; el mapa del cuerpo que marca el usuario, la armadura, el casco, el escudo y la lanza. |
 | [`tecnica/acciones/22-equipo-sobre-el-retrato.md`](./tecnica/acciones/22-equipo-sobre-el-retrato.md) | Contrato técnico, implementado, del equipo sobre el retrato: píxeles de medio carácter, partes de cada pieza, materiales y montaje. |
 | [`planes/completados/2026-12-29-105-equipo-sobre-el-retrato.md`](./planes/completados/2026-12-29-105-equipo-sobre-el-retrato.md) | Etapas del equipo sobre el retrato (PLAN-2026-105). |
+| [`diseno/armas-a-distancia.md`](./diseno/armas-a-distancia.md) | Aprobado (2026-12-29), sin código: jabalinas, arcos y cuchillos arrojadizos, en tres etapas: tirar, la IA que tira y la IA frente a quien tira. |
+| [`tecnica/acciones/23-armas-a-distancia.md`](./tecnica/acciones/23-armas-a-distancia.md) | Contrato técnico, propuesto, de las armas a distancia: la cuenta, la regla y la resolución del tiro, la IA, lo que se ve y el retrato. |
 | [`tecnica/acciones/16-combate-refactor-en-capas.md`](./tecnica/acciones/16-combate-refactor-en-capas.md) | Contrato técnico propuesto del refactor en capas: índice por casilla, perspectivas sin copias, pizarra del pulso, fases y contexto táctico. |
 | [`metodologia-desarrollo.md`](./metodologia-desarrollo.md) | Define cómo se diseñan, implementan y verifican los incrementos. |
 | [`contenido/`](./contenido/) | Contiene briefs creativos del mundo sin duplicar los datos RON concretos. |
