@@ -598,6 +598,7 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
             }
         }
     }
+    let grupo = grupo_de_ataque(mundo);
     let fichas = m
         .fichas
         .iter()
@@ -658,6 +659,17 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
                     .filter(|_| !f.aliado && !f.cono_visible() && !f.dormido && !m.enterado(f.id))
                     .map(|v| v.mirada),
                 voz: voz(mundo, f.identidad),
+                colores: f
+                    .identidad
+                    .actor()
+                    .filter(|a| grupo.contains(a))
+                    .and_then(|a| c.presentacion().actor(a))
+                    .map(|a| {
+                        a.colores().unwrap_or_else(|| {
+                            a.retrato()
+                                .map_or(crate::ColoresActor::NEUTROS, |r| r.colores_calculados())
+                        })
+                    }),
             }
         })
         .collect();

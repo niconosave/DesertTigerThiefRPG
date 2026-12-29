@@ -79,6 +79,9 @@ pub struct FichaEncuentro {
     pub mira: Option<(i8, i8)>,
     /// Con qué voz se queja, gruñe o hace fuerza.
     pub voz: VozFicha,
+    /// Los colores propios de quien es del grupo del jugador: su letra va
+    /// en el secundario y el resto en el principal.
+    pub colores: Option<crate::ColoresActor>,
 }
 /// Garganta de quien está en la ficha: la gente tigre no suena como un hombre.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

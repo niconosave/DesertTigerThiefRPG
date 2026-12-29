@@ -366,6 +366,15 @@ fn a_la_izquierda(f: &FichaEncuentro) -> bool {
     f.hacia.is_some_and(|(dx, _)| dx < 0)
 }
 
+/// Los colores propios de quien es del grupo del jugador: la letra en el
+/// secundario y lo demás (piernas, armas, escudo) en el principal.
+fn colores_propios(f: &FichaEncuentro) -> Option<(Color, Color)> {
+    use crate::dibujo_caracteres::color_retrato;
+    f.colores
+        .filter(|_| f.aliado)
+        .map(|c| (color_retrato(c.secundario), color_retrato(c.principal)))
+}
+
 /// Intervalo de referencia del encuentro: a esa velocidad rigen las pausas base.
 pub(crate) const INTERVALO_BASE: Duration = Duration::from_millis(350);
 
@@ -1316,27 +1325,34 @@ pub(crate) fn dibujar_con(
                 } else {
                     letra_de(f)
                 };
-                let color = if (f.postura == PosturaFicha::Huye
+                let (color, color_lado) = if (f.postura == PosturaFicha::Huye
                     || f.postura == PosturaFicha::Derribado
                     || f.dormido)
                     && f.golpes < 2
                 {
-                    Color::Gray
+                    (Color::Gray, Color::Gray)
                 } else if f.golpes > 0 {
-                    Color::LightRed
+                    (Color::LightRed, Color::LightRed)
+                } else if let Some((letra, resto)) = colores_propios(f) {
+                    // Las piernas van en el principal, como lo de al lado.
+                    (if torso { letra } else { resto }, resto)
                 } else if f.aliado {
-                    Color::Cyan
+                    (Color::Cyan, Color::Cyan)
                 } else {
-                    Color::Yellow
+                    (Color::Yellow, Color::Yellow)
                 };
-                let (color, modificador) = match (foco_encuadre, foco_episodio) {
-                    (Some(foco), _) if foco.contains(&f.id) => (color, Modifier::BOLD),
-                    (Some(_), _) => (Color::DarkGray, Modifier::empty()),
-                    (None, Some(foco)) if !foco.contains(&f.id) => {
-                        (Color::DarkGray, Modifier::empty())
+                // Los personajes van en negrita para que no se vean
+                // transparentes; los que quedan fuera del foco, apagados.
+                let (color, color_lado, modificador) = match (foco_encuadre, foco_episodio) {
+                    (Some(foco), _) if !foco.contains(&f.id) => {
+                        (Color::DarkGray, Color::DarkGray, Modifier::empty())
                     }
-                    _ => (color, Modifier::empty()),
+                    (None, Some(foco)) if !foco.contains(&f.id) => {
+                        (Color::DarkGray, Color::DarkGray, Modifier::empty())
+                    }
+                    _ => (color, color_lado, Modifier::BOLD),
                 };
+                let negrita = Style::default().add_modifier(modificador);
                 let (columna_letra, columna_lado) = columnas(f);
                 propietarios.insert(
                     (izquierda + (f.x - ox) * 2 + columna_letra, fila as u16),
@@ -1350,7 +1366,8 @@ pub(crate) fn dibujar_con(
                     let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol(if acierto { "*" } else { "-" })
-                        .set_fg(color);
+                        .set_fg(color_lado)
+                        .set_style(negrita);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && f.postura == PosturaFicha::Derribado && f.golpes < 2 {
                     // Derribado en el piso (contrato 17).
@@ -1398,7 +1415,8 @@ pub(crate) fn dibujar_con(
                     let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol(pieza)
-                        .set_fg(color);
+                        .set_fg(color_lado)
+                        .set_style(negrita);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 }
             }
@@ -1441,7 +1459,16 @@ pub(crate) fn dibujar_con(
         if propietarios.get(&(sx, fila)) != Some(&(false, Some(f.id))) {
             continue;
         }
-        let color = frame.buffer_mut()[(sx, fila)].fg;
+        // Del color y la negrita de la letra; con colores propios, el
+        // principal.
+        let (color, modificador) = {
+            let letra = &frame.buffer_mut()[(sx, fila)];
+            (letra.fg, letra.modifier)
+        };
+        let color = match colores_propios(f) {
+            Some((letra, resto)) if color == letra => resto,
+            _ => color,
+        };
         let libre = |p: &std::collections::BTreeMap<(u16, u16), (bool, Option<usize>)>, x: i32| {
             x >= i32::from(izquierda)
                 && x < i32::from(tope)
@@ -1474,7 +1501,8 @@ pub(crate) fn dibujar_con(
         if libre(&propietarios, x) {
             frame.buffer_mut()[(x as u16, fila)]
                 .set_symbol(arma)
-                .set_fg(color);
+                .set_fg(color)
+                .set_style(Style::default().add_modifier(modificador));
             propietarios.insert((x as u16, fila), (false, Some(f.id)));
         }
     }
@@ -1505,7 +1533,11 @@ pub(crate) fn dibujar_con(
             frame.buffer_mut()[punto]
                 .set_char(letra)
                 .set_fg(Color::Rgb(0, 0, 0))
-                .set_bg(if f.aliado { Color::Cyan } else { Color::Yellow });
+                .set_bg(match colores_propios(f) {
+                    Some((letra, _)) => letra,
+                    None if f.aliado => Color::Cyan,
+                    None => Color::Yellow,
+                });
         }
     }
     // Casilla en pantalla de una posición del tablero, a la altura del torso.
@@ -1539,7 +1571,11 @@ pub(crate) fn dibujar_con(
                 && let Some(c) = frame.buffer_mut().cell_mut((x, y))
             {
                 c.set_char(letra_de(f))
-                    .set_fg(if f.aliado { Color::Cyan } else { Color::Yellow })
+                    .set_fg(match colores_propios(f) {
+                        Some((letra, _)) => letra,
+                        None if f.aliado => Color::Cyan,
+                        None => Color::Yellow,
+                    })
                     .set_style(Style::default().add_modifier(Modifier::BOLD));
                 propietarios.insert((x, y), (false, Some(id)));
             }
@@ -2292,6 +2328,7 @@ mod pruebas {
                 dormido: false,
                 mira: None,
                 voz: Default::default(),
+                colores: None,
             }],
             texto: "El grupo entra en combate.".into(),
             detalle: vec![],

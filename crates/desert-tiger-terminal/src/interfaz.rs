@@ -3368,6 +3368,7 @@ mod pruebas_pasos {
             dormido: false,
             mira: None,
             voz: Default::default(),
+            colores: None,
         }
     }
 
