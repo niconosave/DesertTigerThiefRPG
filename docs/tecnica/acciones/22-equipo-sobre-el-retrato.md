@@ -195,9 +195,15 @@ la lanza. El usuario los puede cambiar.
   del ancho. Se dibuja detrás del cuerpo (§3.4).
 - **El arma corta en la mano** (2026-12-29, pedido del usuario): la espada,
   el hacha o la maza, si es la principal y no lleva lanza. Va levantada, con
-  el mango en la última fila, en el medio del brazo de adelante (`D`); sin
-  grilla, a un cuarto del ancho. Se dibuja delante de todo, no detrás del
-  busto. Los dibujos: `espada-retrato`, `hacha-retrato` y `maza-retrato`. La
+  ~~el mango en la última fila~~ la mano por debajo de lo que se ve: se ve
+  solo la parte de arriba del arma, sin el mango (usuario, 2026-12-29). Su
+  columna, el medio del brazo de adelante (`D`) en la última fila. Si se pasa
+  del borde izquierdo, se corre a la derecha hasta entrar. Se dibuja delante
+  de todo, no detrás del busto.
+- **Sin `D` marcada** (usuario, 2026-12-29), la lanza y el arma suponen el
+  brazo de adelante a la izquierda del cuerpo: el medio del tercio izquierdo
+  de lo dibujado en la última fila. ~~Sin grilla, a un cuarto del ancho.~~ Sin
+  nada dibujado ahí, a un cuarto del ancho. Los dibujos: `espada-retrato`, `hacha-retrato` y `maza-retrato`. La
   primera versión es mía, para que el usuario la cambie *(agregado mío)*.
 
 ## 7. El montaje
