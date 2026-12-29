@@ -13,6 +13,9 @@ pub(super) struct Tiros {
     /// Los que pueden tirar, de los dos bandos: sus fichas y si son de los
     /// nuestros.
     tiradores: Vec<(IdFicha, bool)>,
+    /// `le_tiran` de las casillas ya preguntadas: las rutas preguntan
+    /// muchas veces por las mismas.
+    preguntadas: std::cell::RefCell<BTreeMap<usize, bool>>,
 }
 
 impl Tiros {
@@ -27,6 +30,7 @@ impl Tiros {
         (!tiradores.is_empty()).then(|| Self {
             lineas: enc.lineas_de_tiro(),
             tiradores,
+            preguntadas: Default::default(),
         })
     }
 }
@@ -134,6 +138,7 @@ impl Evaluador {
         let Some(tiros) = &self.tiros else {
             return 0;
         };
+        let _perfil = crate::perfil::medir("tiros_durante");
         let mut quedan: BTreeMap<IdFicha, u8> = tiros
             .tiradores
             .iter()
@@ -142,6 +147,113 @@ impl Evaluador {
         (0..pulsos.min(HORIZONTE_EXPOSICION))
             .map(|t| self.tiros_del_pulso(&donde(t), corren, &mut quedan))
             .sum()
+    }
+
+    /// Los rivales que hoy tienen a la casilla `c` en su alcance, desde donde
+    /// están, y si a alguno le queda la línea libre (contrato 23, §10.8,
+    /// punto 4): `(alguno en alcance, a alguno le llega)`.
+    fn tiros_a(&self, c: usize) -> (bool, bool) {
+        let Some(tiros) = &self.tiros else {
+            return (false, false);
+        };
+        let hasta = self.base.posiciones[c];
+        let mut en_alcance = false;
+        for (id, _) in tiros.tiradores.iter().filter(|(_, nuestro)| !nuestro) {
+            let Some((_, s)) = self.fuentes.iter().find(|(r, _)| r == id) else {
+                continue;
+            };
+            let Some(t) = self
+                .pelean
+                .get(id)
+                .filter(|t| t.atento() && t.municion() > 0)
+            else {
+                continue;
+            };
+            let desde = self.base.posiciones[*s];
+            if t.alcance_tiro()
+                .is_some_and(|a| Encuentro::distancia_tiro(desde, hasta) <= a)
+            {
+                en_alcance = true;
+                if tiros.lineas.libre(desde, hasta) {
+                    return (true, true);
+                }
+            }
+        }
+        (en_alcance, false)
+    }
+
+    /// Si a la casilla `c` le llega hoy el tiro de algún rival.
+    pub(super) fn le_tiran(&self, c: usize) -> bool {
+        let Some(tiros) = &self.tiros else {
+            return false;
+        };
+        if let Some(&r) = tiros.preguntadas.borrow().get(&c) {
+            return r;
+        }
+        let r = self.tiros_a(c).1;
+        tiros.preguntadas.borrow_mut().insert(c, r);
+        r
+    }
+
+    /// Si a la casilla `p` le llega hoy el tiro de algún rival: para el
+    /// costo de los caminos (contrato 23, §10.8, punto 6).
+    pub(in crate::encuentros) fn le_tiran_en(&self, p: Posicion) -> bool {
+        self.base.indice.get(&p).is_some_and(|c| self.le_tiran(*c))
+    }
+
+    /// Si la casilla `c` está a cubierto: algún rival la tiene en su alcance,
+    /// pero algo le tapa la línea. Estar fuera del alcance no es cubrirse.
+    pub(super) fn a_cubierto(&self, c: usize) -> bool {
+        self.tiros_a(c) == (true, false)
+    }
+
+    /// Lo antes que un tirador, nuestro o de ellos, puede tener a tiro a uno
+    /// del otro bando: los pasos que le faltan para que quede en su alcance,
+    /// con el nuestro y el rival (contrato 23, §10.8, punto 8). La línea no
+    /// se mira: el que tira se puede correr.
+    pub(super) fn tiro_mas_cercano(&self) -> Option<(u8, IdFicha, IdFicha)> {
+        let tiros = self.tiros.as_ref()?;
+        let (nuestros, rivales) = self.parados(&BTreeMap::new());
+        tiros
+            .tiradores
+            .iter()
+            .filter_map(|&(id, nuestro)| {
+                let t = self
+                    .pelean
+                    .get(&id)
+                    .filter(|t| t.atento() && t.municion() > 0)?;
+                let alcance = t.alcance_tiro()?;
+                let (suyos, blancos) = if nuestro {
+                    (&nuestros, &rivales)
+                } else {
+                    (&rivales, &nuestros)
+                };
+                let (_, c) = suyos.iter().find(|(s, _)| *s == id)?;
+                let desde = self.base.posiciones[*c];
+                blancos
+                    .iter()
+                    .map(|(b, cb)| {
+                        let d = Encuentro::distancia_tiro(desde, self.base.posiciones[*cb]);
+                        let pasos = u8::try_from(d.saturating_sub(alcance)).unwrap_or(u8::MAX);
+                        if nuestro {
+                            (pasos, id, *b)
+                        } else {
+                            (pasos, *b, id)
+                        }
+                    })
+                    .min()
+            })
+            .min()
+    }
+
+    /// El menor alcance de tiro de los `actores` que pueden tirar, si hay.
+    pub(super) fn alcance_de_tiro(&self, actores: &[IdFicha]) -> Option<u16> {
+        actores
+            .iter()
+            .filter_map(|id| self.pelean.get(id))
+            .filter(|t| t.municion() > 0)
+            .filter_map(|t| t.alcance_tiro())
+            .min()
     }
 
     /// Si en el encuentro alguien que pelea puede tirar.

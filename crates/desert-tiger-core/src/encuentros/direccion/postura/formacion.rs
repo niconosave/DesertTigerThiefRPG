@@ -318,6 +318,7 @@ impl Evaluador {
         frente: Frente,
         paso: Option<IdPaso>,
     ) -> Option<Formacion> {
+        let _perfil = crate::perfil::medir("formar");
         let Frente { ancla, rumbo } = frente;
         let ancho = self.fuentes.len() + 1;
         let casillas = self.filas(ancla, rumbo, actores.len(), ancho)?;
@@ -408,6 +409,7 @@ impl Evaluador {
         lider: Option<IdFicha>,
         pasos: &[PasoTactico],
     ) -> Option<(Formacion, i64)> {
+        let _perfil = crate::perfil::medir("formacion");
         let en_el_lugar = self.formacion_en_el_lugar(actores, lider)?;
         let contra_pasos = pasos.iter().filter_map(|paso| {
             let medio = paso.casillas[paso.casillas.len() / 2];
@@ -416,16 +418,89 @@ impl Evaluador {
             self.formar(actores, lider, Frente { ancla, rumbo }, Some(paso.id))
                 .filter(|f| f.margen >= 0 && f.llegada <= ALCANCE_DISPOSICION)
         });
+        // Con tiros, también a cubierto y a tiro (contrato 23, §10.8, punto
+        // 4); a tiro lleva el arrojo, como la carga.
+        let a_cubierto = self.formaciones_a_cubierto(actores, lider);
+        let a_tiro = self.formacion_a_tiro(actores, lider);
         // Gana la que mejor recibe la carga rival simulada (diseño 4.10,
         // punto 5); a igual valor, la que menos se deja rodear, la que se
         // forma antes y la del lugar.
         std::iter::once(en_el_lugar)
             .chain(contra_pasos)
-            .map(|f| {
-                let valor = self.recibir_carga(&f.casillas, Respuesta::Quieto);
+            .chain(a_cubierto)
+            .map(|f| (f, 0))
+            .chain(a_tiro.map(|f| (f, ARROJO)))
+            .map(|(f, arrojo)| {
+                let valor = self.recibir_carga(&f.casillas, Respuesta::Quieto) + arrojo;
                 (f, valor)
             })
             .min_by_key(|(f, valor)| (Reverse(*valor), f.flanco, f.llegada, f.paso.is_some()))
+    }
+
+    /// Formaciones en los lugares cercanos a cubierto de los tiros (detrás
+    /// de lo que tapa la línea), si donde estamos nos tiran: las tres que se
+    /// alcanzan antes.
+    fn formaciones_a_cubierto(
+        &self,
+        actores: &[IdFicha],
+        lider: Option<IdFicha>,
+    ) -> Vec<Formacion> {
+        let _perfil = crate::perfil::medir("formaciones_a_cubierto");
+        let Some(centro) = self
+            .centro(actores)
+            .and_then(|p| self.base.indice.get(&p).copied())
+        else {
+            return vec![];
+        };
+        if !self.hay_tiros() || !self.le_tiran(centro) {
+            return vec![];
+        }
+        let rivales: BTreeSet<usize> = self.fuentes.iter().map(|(_, s)| *s).collect();
+        let mut cerca: Vec<(u8, usize)> = self
+            .inundar(centro, &rivales, &BTreeSet::new(), ALCANCE_DISPOSICION)
+            .into_iter()
+            .enumerate()
+            .filter(|(_, t)| *t != SIN_LLEGADA)
+            .map(|(c, t)| (t, c))
+            .collect();
+        cerca.sort();
+        cerca
+            .into_iter()
+            .filter(|(_, c)| self.a_cubierto(*c))
+            .filter_map(|(_, c)| {
+                let ancla = self.base.posiciones[c];
+                let rumbo = self.rumbo_rival(ancla)?;
+                self.formar(actores, lider, Frente { ancla, rumbo }, None)
+                    .filter(|f| f.margen >= 0 && f.llegada <= ALCANCE_DISPOSICION)
+            })
+            .take(3)
+            .collect()
+    }
+
+    /// La formación más cercana desde la que nuestros tiradores alcanzan a
+    /// los rivales, si hoy no los alcanzan: hacia ellos, con la primera
+    /// fila dos casillas adentro del alcance.
+    fn formacion_a_tiro(&self, actores: &[IdFicha], lider: Option<IdFicha>) -> Option<Formacion> {
+        let _perfil = crate::perfil::medir("formacion_a_tiro");
+        let alcance = self.alcance_de_tiro(actores)?;
+        let centro = self.centro(actores)?;
+        let rumbo = self.rumbo_rival(centro)?;
+        let lejos = |p: Posicion| {
+            self.fuentes
+                .iter()
+                .map(|(_, s)| Encuentro::distancia_tiro(p, self.base.posiciones[*s]))
+                .min()
+        };
+        let d = lejos(centro)?;
+        if d <= alcance {
+            return None;
+        }
+        let k = i32::from(d - alcance) + 2;
+        (k..k + 3).find_map(|k| {
+            let ancla = self.base.posiciones[self.desplazar(centro, rumbo, k)?];
+            self.formar(actores, lider, Frente { ancla, rumbo }, None)
+                .filter(|f| f.margen >= 0)
+        })
     }
 }
 

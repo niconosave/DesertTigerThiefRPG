@@ -468,6 +468,13 @@ pub(crate) struct Pizarra {
     /// Lo que tapa y cubre cada casilla para los tiros, con la revisión de
     /// geometría (contrato 23, §10.8).
     pub(crate) lineas_de_tiro: Option<(u64, Arc<super::super::vigilancia::LineasDeTiro>)>,
+    /// Las formaciones para recibir al rival ya calculadas, con la foto del
+    /// encuentro con que se calcularon: en un mismo pulso varias maniobras
+    /// preguntan lo mismo.
+    pub(in crate::encuentros) formaciones: Vec<(
+        super::super::postura::ClaveFormacion,
+        Option<(super::super::postura::Formacion, i64)>,
+    )>,
     /// Último pulso en que se comprobó cada entrada (real, grupo).
     #[cfg(feature = "verificar_pizarra")]
     verificada: [Option<u64>; 2],

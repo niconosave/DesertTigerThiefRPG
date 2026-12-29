@@ -24,6 +24,21 @@ pub(in crate::encuentros) use choque::{CARRERA, Puesto};
 pub(in crate::encuentros) use formacion::{Formacion, rumbo};
 pub(in crate::encuentros) use simulacion::Respuesta;
 
+/// La foto del encuentro con que se calculó una formación
+/// (`recibir_en_formacion`): mientras no cambie, vale la misma.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::encuentros) struct ClaveFormacion {
+    pub pulso: u64,
+    pub aliado: bool,
+    pub disponibles: Vec<IdFicha>,
+    /// Dónde está cada ficha, sus heridas y su munición.
+    pub fichas: Vec<(Posicion, u8, u8)>,
+}
+
+/// Incentivo a favor de cargar (diseño 4.9), y de formar a tiro (contrato
+/// 23, §10.8), en milésimos de herida: un décimo de herida, menos que un
+/// paso de camino. Sin él, dos bandos parejos no se acercan nunca.
+pub(in crate::encuentros) const ARROJO: i64 = 100;
 /// Horizonte, en pulsos, de las llegadas rivales que se calculan para el
 /// intercambio.
 pub(in crate::encuentros) const HORIZONTE_EXPOSICION: u8 = 24;
@@ -600,7 +615,8 @@ impl Evaluador {
             .collect()
     }
 
-    /// Menor llegada de un enemigo a atacar a algún actor propio, y quién.
+    /// Menor llegada de un enemigo a atacar a algún actor propio, o de uno
+    /// de los dos bandos a tener al otro a tiro, y quiénes.
     pub(in crate::encuentros) fn amenaza_mas_cercana(&self) -> Option<(u8, IdFicha, IdFicha)> {
         let disposicion = self.actual();
         let llegadas = self.llegadas_rivales(&[], HORIZONTE_ALERTA);
@@ -623,7 +639,12 @@ impl Evaluador {
                 }
             }
         }
-        mejor
+        // Tirar también es atacar, para los dos bandos (contrato 23, §10.8,
+        // punto 8).
+        match (mejor, self.tiro_mas_cercano()) {
+            (_, Some(t)) if t.0 <= HORIZONTE_ALERTA && mejor.is_none_or(|m| t.0 < m.0) => Some(t),
+            _ => mejor,
+        }
     }
 
     /// Distancia en pasos desde cada casilla hasta el contacto con algún enemigo.

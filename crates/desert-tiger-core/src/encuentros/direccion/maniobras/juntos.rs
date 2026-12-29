@@ -1,6 +1,6 @@
 //! Juntos: formar una línea, o contracargar ante una carga.
 use super::*;
-use crate::encuentros::direccion::postura::Respuesta;
+use crate::encuentros::direccion::postura::{ClaveFormacion, Respuesta};
 
 impl Encuentro {
     pub(in crate::encuentros) fn conviene_juntos(
@@ -66,11 +66,37 @@ impl Encuentro {
         aliado: bool,
         disponibles: &[IdFicha],
     ) -> Option<(Formacion, i64)> {
-        Evaluador::nuevo(self, aliado).formacion(
+        // Varias maniobras preguntan lo mismo en un pulso: se guarda con la
+        // foto del encuentro.
+        let clave = ClaveFormacion {
+            pulso: self.pulso,
+            aliado,
+            disponibles: disponibles.to_vec(),
+            fichas: self
+                .fichas
+                .iter()
+                .map(|f| (f.posicion, f.golpes, f.equipo.municion()))
+                .collect(),
+        };
+        if let Some((_, f)) = self
+            .derivados
+            .pizarra
+            .borrow()
+            .formaciones
+            .iter()
+            .find(|(c, _)| *c == clave)
+        {
+            return f.clone();
+        }
+        let f = Evaluador::nuevo(self, aliado).formacion(
             disponibles,
             self.resguardado(aliado),
             &self.contexto.pasos,
-        )
+        );
+        let mut pizarra = self.derivados.pizarra.borrow_mut();
+        pizarra.formaciones.retain(|(c, _)| c.pulso == self.pulso);
+        pizarra.formaciones.push((clave, f.clone()));
+        f
     }
     /// Lo que vale salir al encuentro: las dos cargas simuladas, que se
     /// encuentran en el medio. Comparable con `recibir_en_formacion`.

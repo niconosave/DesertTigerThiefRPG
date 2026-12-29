@@ -208,6 +208,10 @@ const RESPALDO: u32 = 1 << 16;
 /// alcanzan varios (como un repliegue bajo amenaza).
 const PESO_EXPOSICION: u32 = RIESGO_REPLIEGUE;
 
+/// Lo que cuesta en un camino pasar por una casilla a la que le llega el
+/// tiro de un rival: menos que pararse donde lo alcanzan varios.
+const PESO_TIRO: u32 = 2;
+
 /// El peligro inmediato de un bando en el pulso (PLAN-2026-092, A): cuántos
 /// rivales pueden golpear cada casilla el próximo pulso, con las mismas
 /// llegadas del mapa de peligro (su primer pulso), y dónde están los compañeros que pelean.
@@ -751,7 +755,16 @@ impl Encuentro {
         let f = &self.fichas[i];
         let ev = &t.evaluador;
         let costo = self.costo_de_exponerse(i, mapas);
-        let exponerse: Exponerse = costo.as_ref().map(|c| c as &dyn Fn(Posicion) -> u32);
+        // Los caminos prefieren ir por donde no les tiran (contrato 23,
+        // §10.8, punto 6).
+        let con_tiros = |q: Posicion| {
+            costo.as_ref().map_or(0, |c| c(q)) + if ev.le_tiran_en(q) { PESO_TIRO } else { 0 }
+        };
+        let exponerse: Exponerse = if ev.hay_tiros() {
+            Some(&con_tiros)
+        } else {
+            costo.as_ref().map(|c| c as &dyn Fn(Posicion) -> u32)
+        };
         let ruta = |rodear: &BTreeSet<Posicion>| -> Option<Movimiento> {
             match destinos {
                 Destinos::Fijas { casillas, .. } => {

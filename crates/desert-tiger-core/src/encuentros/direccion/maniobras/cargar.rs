@@ -2,12 +2,7 @@
 //! carrera y el choque, en `direccion/carrera.rs`).
 use super::*;
 use crate::encuentros::direccion::planes::ATAQUES_MAXIMOS;
-use crate::encuentros::direccion::postura::Respuesta;
-
-/// Incentivo a favor de cargar (diseño 4.9), en milésimos de herida: un
-/// décimo de herida, menos que un paso de camino. Sin él, dos bandos parejos
-/// no cargan nunca.
-const ARROJO: i64 = 100;
+use crate::encuentros::direccion::postura::{ARROJO, Respuesta};
 
 /// Las cuentas de si cargar (diseño 4.9), para un bando.
 pub(in crate::encuentros) struct CuentasCarga {

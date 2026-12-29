@@ -130,6 +130,7 @@ impl Evaluador {
         lugares: &BTreeMap<IdFicha, Posicion>,
         respuesta: Respuesta,
     ) -> i64 {
+        let _perfil = crate::perfil::medir("recibir_carga");
         let reciben: Vec<(IdFicha, usize)> = self
             .actuales
             .iter()

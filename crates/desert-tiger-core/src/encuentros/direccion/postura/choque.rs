@@ -153,6 +153,8 @@ struct Busqueda<'a> {
     /// Los nuestros que no se mueven.
     fijos: Vec<Parado>,
     actores: Vec<Combatiente>,
+    /// Las fichas de `actores`, en el mismo orden: para los tiros.
+    ids: Vec<IdFicha>,
     /// Casillas desde las que alguien tiene que atacar.
     ataque: BTreeSet<usize>,
     /// Tiempos de la respuesta rival, para no pedir memoria en cada cuenta.
@@ -212,6 +214,7 @@ impl Evaluador {
                 .collect(),
             fijos: vec![],
             actores: vec![],
+            ids: vec![],
             ataque: BTreeSet::new(),
             tiempos: vec![SIN_LLEGADA; self.base.posiciones.len()],
         };
@@ -326,6 +329,11 @@ impl Evaluador {
             actores: candidatos
                 .iter()
                 .filter_map(|(id, ..)| self.pelean.get(id).copied())
+                .collect(),
+            ids: candidatos
+                .iter()
+                .map(|(id, ..)| *id)
+                .filter(|id| self.pelean.contains_key(id))
                 .collect(),
             ataque: casillas,
             tiempos: vec![SIN_LLEGADA; self.base.posiciones.len()],
@@ -560,7 +568,7 @@ impl Busqueda<'_> {
     }
 
     /// El puntaje de una ubicación, si supera `piso`: el valor del choque
-    /// menos el camino.
+    /// y de los tiros, menos el camino.
     fn puntaje(&mut self, ubicacion: &[Opcion], piso: i64) -> Option<i64> {
         if !self.ataca(ubicacion.iter().map(|o| o.0)) {
             return None;
@@ -573,12 +581,26 @@ impl Busqueda<'_> {
             .map(|((c, _), a)| (*c, *a))
             .chain(self.fijos.iter().copied())
             .collect();
-        let quietos = self.choque(&nuestros, &self.rivales) - costo;
+        // Lo que se tiran mientras pelean: el que tira con uno de los
+        // nuestros pegado deja de tirar (contrato 23, §10.8, punto 7).
+        let tiros = if self.ev.hay_tiros() {
+            let donde: BTreeMap<IdFicha, usize> = self
+                .ids
+                .iter()
+                .zip(ubicacion)
+                .map(|(id, (c, _))| (*id, *c))
+                .collect();
+            self.ev
+                .tiros_durante(RONDAS, &BTreeSet::new(), |_| donde.clone())
+        } else {
+            0
+        };
+        let quietos = self.choque(&nuestros, &self.rivales) - costo + tiros;
         if quietos <= piso {
             return None;
         }
         let vienen = self.vienen(&nuestros);
-        let puntaje = quietos.min(self.choque(&nuestros, &vienen) - costo);
+        let puntaje = quietos.min(self.choque(&nuestros, &vienen) - costo + tiros);
         (puntaje > piso).then_some(puntaje)
     }
 
