@@ -1,9 +1,9 @@
 # El equipo puesto sobre el retrato
 
-Estado: **propuesto** (2026-12-29). Decisiones en §9; falta el visto bueno a la 2.
+Estado: ~~**propuesto**~~ **implementado** (2026-12-29), con el [PLAN-2026-105](../planes/completados/2026-12-29-105-equipo-sobre-el-retrato.md).
 
 Contrato técnico: [22. El equipo puesto sobre el retrato](../tecnica/acciones/22-equipo-sobre-el-retrato.md).
-Desarrollo: [PLAN-2026-105](../planes/pendientes/2026-12-29-105-equipo-sobre-el-retrato.md).
+Desarrollo: [PLAN-2026-105](../planes/completados/2026-12-29-105-equipo-sobre-el-retrato.md).
 
 ## 1. Lo que dijo el usuario
 
@@ -183,7 +183,8 @@ sobresale de ella, y el torso tapado por la ropa sin marcar.
    puede no usar la extensión de arriba, que queda para uno pesado. Propuesta
    para los dos de hoy *(agregado mío)*:
    - abierto (ligero): arriba, costado, nuca, lo que sobresale, mejillas,
-     visera y crin; sin extensión de arriba;
+     visera ~~y crin~~; sin extensión de arriba ni crin (al implementar: la
+     crin quedaba flotando sin el cono);
    - cerrado (pesado): todo, también la extensión y la cara, con una ranura
      oscura a la altura del ojo, donde se ve el ojo y su parpadeo.
 

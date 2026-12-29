@@ -2,11 +2,11 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (2026-12-29); falta el visto bueno a la decisión 2 de §8 |
+| Estado | ~~Propuesto (2026-12-29)~~ Aprobado e implementado (2026-12-29); falta que el usuario lo mire en `--vestidor` |
 | Versión | 0.1 |
 | Fecha | 2026-12-29 |
 | Diseño | [El equipo puesto sobre el retrato](../../diseno/equipo-sobre-el-retrato.md), §1 a §10 |
-| Desarrollo | [PLAN-2026-105](../../planes/pendientes/2026-12-29-105-equipo-sobre-el-retrato.md) |
+| Desarrollo | [PLAN-2026-105](../../planes/completados/2026-12-29-105-equipo-sobre-el-retrato.md) |
 | Desarrolla | «El casco sobre la cabeza del retrato» ([contrato 21, §14](./21-preparacion-antes-del-combate.md#14-fuera-de-alcance); mejoras futuras, «Antes del combate») |
 | Cambia | El montaje de la viñeta ([contrato 21, §10](./21-preparacion-antes-del-combate.md#10-lo-que-se-ve)): las piezas quedan puestas sobre el retrato y dejan la mesa todas las que lleva cada uno |
 
@@ -131,7 +131,7 @@ Los colores van fijos en el código, como los de la mesa. Se ajustan mirándolos
 
 | Casco | Partes |
 |---|---|
-| Abierto (ligero) | `A`, `O`, `N`, `T`, `M`, `V`, `R` |
+| Abierto (ligero) | `A`, `O`, `N`, `T`, `M`, `V`, ~~`R`~~ |
 | Cerrado (pesado) | `A`, `O`, `N`, `T`, `M`, `V`, `R`, `E` y `C`, con la ranura |
 
 Es la decisión 2 de §8: la forma la da lo marcado de cada personaje, y cada
@@ -141,6 +141,9 @@ casco elige qué partes usa.
   que no tiene casco arriba es claro; el que no tiene casco abajo o atrás (a la
   izquierda) es oscuro; el resto, medio. Vale igual para arriba de la cabeza,
   la visera, la extensión y la nuca, así que cualquier forma queda con volumen.
+- **La crin va solo con el casco cerrado** (cambio al implementar, 2026-12-29):
+  en el abierto, que no usa la extensión de arriba, la crin marcada junto al
+  cono quedaba flotando en el aire.
 - **La crin**: pelo en columnas, una del color de la crin y otra más oscura.
   El color es el secundario del personaje.
 - **La ranura del casco cerrado**: en las filas del ojo (las que ocupa el

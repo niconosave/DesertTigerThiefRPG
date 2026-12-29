@@ -199,3 +199,6 @@ huellas idénticas en todas las etapas:
   equipo opcional y el montaje, probada por el usuario el 2026-12-28.
 - [PLAN-2026-104](./2026-12-28-104-bocas-voces-y-colores.md): el que habla
   mueve la boca, suena con su voz y su subtítulo sale en sus colores.
+
+- [PLAN-2026-105](./2026-12-29-105-equipo-sobre-el-retrato.md): el
+  equipo puesto sobre el busto de cada retrato en el montaje de la viñeta.
