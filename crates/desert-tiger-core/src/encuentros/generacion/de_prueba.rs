@@ -270,6 +270,73 @@ const COMBATES: &[CombateDePrueba] = &[
             false,
         )
     },
+    // Los de la etapa 3 (contrato 23, §10.8): bandos iguales salvo las
+    // armas a distancia.
+    CombateDePrueba {
+        separacion: LEJOS,
+        tiran_grupo: Some(Tiradores {
+            cuantos: 2,
+            arma: ArmaDistancia::ArcoCorto,
+        }),
+        tiran_rivales: Some(Tiradores {
+            cuantos: 2,
+            arma: ArmaDistancia::ArcoCorto,
+        }),
+        ..combate(
+            "Tiros: arcos cortos en el vacío, 4 contra 4, en alerta, lejos",
+            GRANDE,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
+    },
+    CombateDePrueba {
+        separacion: LEJOS,
+        tiran_grupo: Some(Tiradores {
+            cuantos: 2,
+            arma: ArmaDistancia::ArcoCorto,
+        }),
+        ..combate(
+            "Tiros: línea con dos arqueros contra una línea, 4 contra 4, en alerta, lejos",
+            GRANDE,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
+    },
+    CombateDePrueba {
+        separacion: LEJOS,
+        tiran_rivales: Some(Tiradores {
+            cuantos: 4,
+            arma: ArmaDistancia::ArcoCorto,
+        }),
+        ..combate(
+            "Tiros: una línea contra cuatro arqueros, 4 contra 4, en alerta, lejos",
+            GRANDE,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
+    },
+    CombateDePrueba {
+        clase_grupo: Some("hostigador"),
+        clase_rivales: Some("guardiaDeCiudad"),
+        tiran_grupo: Some(Tiradores {
+            cuantos: 4,
+            arma: ArmaDistancia::Jabalinas,
+        }),
+        ..combate(
+            "Tiros: hostigadores con jabalinas contra guardias, 4 contra 4, en alerta",
+            GRANDE,
+            4,
+            4,
+            Inicio::Alerta,
+            false,
+        )
+    },
 ];
 
 /// Los combates de prueba, en orden.
