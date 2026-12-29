@@ -130,8 +130,9 @@ No usan el mapa del cuerpo para su forma: son un dibujo por pieza.
 
 - **El escudo** asoma desde abajo, adelante del pecho, del lado hacia donde
   mira la cara.
-- **La lanza** va parada, atrás del cuerpo, y se ve por encima del hombro con
-  la punta arriba.
+- **La lanza** va parada, ~~atrás del cuerpo, y se ve por encima del hombro~~
+  adelante del cuerpo, en la mano derecha (usuario, 2026-12-29), con la punta
+  arriba.
 - **Los tres escudos van en la mano**, también el chico: se están preparando
   para pelear *(agregado mío)*.
 - **Los dibujos son nuevos**, del tamaño del retrato: los de la mesa son

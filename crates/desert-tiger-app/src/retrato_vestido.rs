@@ -632,7 +632,7 @@ fn brazo_derecho(retrato: &RetratoActor, l: &Lienzo) -> usize {
     })
 }
 
-fn pegar(l: &mut Lienzo, dibujo: &(usize, usize, Vec<Px>), x0: i64, y0: i64, detras: bool) {
+fn pegar(l: &mut Lienzo, dibujo: &(usize, usize, Vec<Px>), x0: i64, y0: i64) {
     let (ancho, alto, px) = dibujo;
     for dy in 0..*alto {
         for dx in 0..*ancho {
@@ -644,10 +644,6 @@ fn pegar(l: &mut Lienzo, dibujo: &(usize, usize, Vec<Px>), x0: i64, y0: i64, det
                 continue;
             }
             let i = l.i(x as usize, y as usize);
-            if detras && (l.base[i].is_some() || l.detalle[(y as usize / 2) * l.ancho + x as usize])
-            {
-                continue;
-            }
             l.poner(i, Some(c));
         }
     }
@@ -705,12 +701,6 @@ pub fn vestir(
 ) -> GraficoRetrato {
     let mut l = lienzo(retrato, capas);
     use ParteCuerpo as P;
-    if puesto.lanza
-        && let Some(d) = dibujos.and_then(|d| dibujo_en_pixeles(d, "lanza-retrato"))
-    {
-        let x = brazo_derecho(retrato, &l);
-        pegar(&mut l, &d, x as i64 - (d.0 / 2) as i64, 0, true);
-    }
     if let Some(a) = puesto.armadura {
         armadura(retrato, &mut l, a);
     }
@@ -724,7 +714,14 @@ pub fn vestir(
             .unwrap_or(l.ancho / 2);
         let x = medio.min(l.ancho.saturating_sub(d.0));
         let y = (l.alto * 2) as i64 - d.1 as i64;
-        pegar(&mut l, &d, x as i64, y, false);
+        pegar(&mut l, &d, x as i64, y);
+    }
+    // La lanza, en la mano derecha y delante de todo (usuario, 2026-12-29).
+    if puesto.lanza
+        && let Some(d) = dibujos.and_then(|d| dibujo_en_pixeles(d, "lanza-retrato"))
+    {
+        let x = brazo_derecho(retrato, &l);
+        pegar(&mut l, &d, (x as i64 - (d.0 / 2) as i64).max(0), 0);
     }
     // El arma corta en la mano derecha, levantada y delante de todo: el
     // brazo de adelante. El mango, en el medio de `D` en la última fila.
@@ -744,7 +741,7 @@ pub fn vestir(
         let x = brazo_derecho(retrato, &l);
         let y = (l.alto * 2) as i64 - d.1 as i64;
         // Si se pasa del borde izquierdo, se corre a la derecha hasta entrar.
-        pegar(&mut l, &d, (x as i64 - mango as i64).max(0), y, false);
+        pegar(&mut l, &d, (x as i64 - mango as i64).max(0), y);
     }
     let mut celdas = vec![
         CeldaRetrato {

@@ -84,13 +84,13 @@ En cada celda marcada con una parte que la pieza cubre:
 
 De atrás para adelante:
 
-1. **la lanza**, solo donde el retrato está vacío: queda detrás del cuerpo;
+1. ~~**la lanza**, solo donde el retrato está vacío: queda detrás del cuerpo;~~
 2. **el retrato**, con sus capas;
 3. **la armadura**;
 4. **el casco**, que tapa la capucha de la armadura donde se pisan;
 5. **el escudo**;
-6. **el arma corta en la mano** (2026-12-29), delante de todo: va en la mano
-   derecha, la del brazo de adelante.
+6. **el arma en la mano** (2026-12-29), delante de todo: la lanza o el arma
+   corta, en la mano derecha, la del brazo de adelante (usuario).
 
 ### 3.5. Volver a caracteres
 
@@ -192,7 +192,8 @@ la lanza. El usuario los puede cambiar.
   se corre a la izquierda hasta entrar. Sin grilla, el medio del retrato.
 - **La lanza**: parada, con la punta en la primera fila. Su columna, en el
   medio del brazo de adelante (`D`) en la última fila. Sin grilla, a un cuarto
-  del ancho. Se dibuja detrás del cuerpo (§3.4).
+  del ancho. ~~Se dibuja detrás del cuerpo (§3.4).~~ Se dibuja delante de todo,
+  en la mano derecha (usuario, 2026-12-29).
 - **El arma corta en la mano** (2026-12-29, pedido del usuario): la espada,
   el hacha o la maza, si es la principal y no lleva lanza. Va levantada, con
   ~~el mango en la última fila~~ la mano por debajo de lo que se ve: se ve
