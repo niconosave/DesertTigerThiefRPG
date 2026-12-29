@@ -239,14 +239,6 @@ fn malla(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
     }
 }
 
-fn gambeson(x: usize, _: usize, _: &[bool], _: usize) -> ColorRetrato {
-    if x % 3 == 2 {
-        rgb(150, 130, 95)
-    } else {
-        rgb(205, 185, 145)
-    }
-}
-
 fn escamas(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
     let corrida = (x + y / 2) % 2;
     match (y % 2, corrida) {
@@ -299,10 +291,10 @@ fn armadura(retrato: &RetratoActor, l: &mut Lienzo, a: Armadura) {
             let m = mascara(retrato, l, &todo);
             rellenar(l, &m, malla);
         }
+        // Las escamas van también sobre la capucha del gambesón: cubren la
+        // cabeza y el cuello como la malla.
         Armadura::GambesonEscamas => {
-            let m = mascara(retrato, l, &todo[..4]);
-            rellenar(l, &m, gambeson);
-            let m = mascara(retrato, l, &todo[4..]);
+            let m = mascara(retrato, l, &todo);
             rellenar(l, &m, escamas);
         }
         Armadura::Coraza => {

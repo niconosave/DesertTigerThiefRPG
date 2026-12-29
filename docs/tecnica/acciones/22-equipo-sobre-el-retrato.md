@@ -107,8 +107,7 @@ quedan como estaban.
 |---|---|---|
 | Malla | `A`, `O`, `N`, `U`, `P`, `D`, `I` | malla |
 | Gambesón y malla | `A`, `O`, `N`, `U`, `P`, `D`, `I` | malla |
-| Gambesón y escamas | `P`, `D`, `I` | escamas |
-| | `A`, `O`, `N`, `U` | gambesón |
+| Gambesón y escamas | `A`, `O`, `N`, `U`, `P`, `D`, `I` | escamas (~~`A`, `O`, `N`, `U` con gambesón~~: el usuario, 2026-12-29, las escamas van también sobre la capucha) |
 | Coraza | `P` | cuero |
 
 Los materiales, píxel por píxel:
@@ -116,7 +115,7 @@ Los materiales, píxel por píxel:
 - **Malla**: tablero de ajedrez, como el que dibujó el usuario en el cuello de
   Ashur. Gris oscuro donde la columna más la fila del píxel da par; gris muy
   oscuro donde da impar. Con esa regla sale el mismo dibujo que hizo él.
-- **Gambesón** *(agregado mío)*: tela acolchada, color lino, con una costura
+- ~~**Gambesón**~~ (ya no se ve: lo tapan las escamas) *(agregado mío)*: tela acolchada, color lino, con una costura
   más oscura cada tres columnas.
 - **Escamas** *(agregado mío)*: en bronce. Cada escama ocupa dos píxeles de
   ancho y dos de alto, clara arriba y oscura abajo, y cada fila está corrida un

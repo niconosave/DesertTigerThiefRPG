@@ -90,7 +90,7 @@ Qué partes cubre cada armadura del juego:
 |---|---|
 | Malla | pecho, brazos, cuello, costado y arriba de la cabeza (dicho por el usuario); la nuca *(agregado mío)* |
 | Gambesón y malla | lo mismo: la malla tapa al gambesón (dicho por el usuario) |
-| Gambesón y escamas | escamas en el pecho y los brazos; la capucha del gambesón en el cuello, la nuca, el costado y arriba de la cabeza *(agregado mío)* |
+| Gambesón y escamas | ~~escamas en el pecho y los brazos; la capucha del gambesón en el cuello, la nuca, el costado y arriba de la cabeza *(agregado mío)*~~ escamas en todo lo que cubre la malla: también van sobre la capucha del gambesón (usuario, 2026-12-29) |
 | Coraza | el pecho *(agregado mío)* |
 
 Cómo se ve cada material:
