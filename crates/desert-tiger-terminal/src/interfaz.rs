@@ -1681,25 +1681,49 @@ impl Interfaz {
         recursos: &RecursosVisuales,
     ) {
         // Los diálogos van como subtítulos (contrato 21, §10.1): flotan sobre
-        // la imagen, justo arriba de los retratos, sin achicar el mapa.
+        // la imagen, abajo, a la altura del pecho de los retratos.
         let exterior = area;
         if self.hablante_actual().is_some() && !self.mostrar_detalle {
-            let arriba_retratos = disposicion_retratos(mundo, exterior)
-                .map(|(_, _, y)| y)
-                .min()
-                .unwrap_or(i64::from(area.bottom()))
-                .clamp(i64::from(area.y), i64::from(area.bottom()))
-                as u16;
             let alto = 6.min((area.height / 3).max(1));
+            // El pecho: a tres cuartos del retrato más alto, desde arriba.
+            let pecho = disposicion_retratos(mundo, exterior)
+                .map(|(a, _, y)| y + (a.retrato.base().alto() as i64 * 3) / 4)
+                .min()
+                .unwrap_or(i64::from(area.bottom()));
+            let abajo = (pecho + 2).clamp(
+                i64::from(area.y) + i64::from(alto),
+                i64::from(area.bottom()),
+            ) as u16;
             let ancho = (area.width * 4 / 5).max(20).min(area.width);
             self.area_dialogo.set(Rect::new(
                 area.x + (area.width - ancho) / 2,
-                arriba_retratos.saturating_sub(alto).max(area.y),
+                abajo - alto,
                 ancho,
                 alto,
             ));
         }
         self.area_retratos_mapa.set(Some(exterior));
+        // En la viñeta antes del combate el fondo es negro: sin mapa, solo
+        // los retratos del grupo.
+        if matches!(self.vista, VistaSesion::Preparacion(_)) {
+            self.geometria_mapa.set(None);
+            frame.render_widget(
+                Block::default()
+                    .style(Style::reset().bg(recursos.paleta.fondo_pantalla(Some(Color::Black)))),
+                area,
+            );
+            dibujar_retratos_dialogo(
+                frame,
+                exterior,
+                exterior,
+                mundo,
+                recursos,
+                self.reloj.paso_250_ms(),
+                false,
+                self.hablante_actual(),
+            );
+            return;
+        }
         let area = if let Some(colectivo) = &mundo.colectivo {
             let grosor = 3
                 .min(area.width.saturating_sub(1) / 2)
