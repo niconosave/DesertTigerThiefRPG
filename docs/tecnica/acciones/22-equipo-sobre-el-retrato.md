@@ -205,8 +205,10 @@ la lanza. El usuario los puede cambiar.
   `assets/ejemplo mano.ascii.ron`): el arma en la mano, lanza o corta, lleva
   la mano que la agarra. Es un dibujo editable, `mano-retrato`, pintado con
   dos colores de muestra: el magenta claro de la terminal es la piel y el
-  magenta, su sombra. Va abajo de todo, delante del arma, con el mango del
-  arma por su columna del medio. Si no entra por el borde izquierdo, el arma
+  magenta, su sombra. Va abajo de todo, delante del arma, ~~con el mango del
+  arma por su columna del medio~~ con su columna del medio sobre la primera
+  columna del mango (la primera dibujada en la fila de abajo del arma), igual
+  para todas las armas (2026-12-29). Si no entra por el borde izquierdo, el arma
   se corre a la derecha. El arma vuelve a tener mango: la parte que tapa la
   mano.
 - **El color de la piel**: `piel` en el retrato del actor (por ejemplo

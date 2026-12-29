@@ -828,6 +828,15 @@ fn sombra(c: ColorRetrato) -> ColorRetrato {
     }
 }
 
+/// La columna del mango de un arma: la primera dibujada en la fila de abajo
+/// del dibujo. Ahí va la primera columna del hueco del mango en la mano, así
+/// que el borde de la derecha (un `▎`, por ejemplo) no la corre.
+fn mango(d: &Dibujo) -> usize {
+    (0..d.0)
+        .find(|&x| d.2[(d.1 - 1) * d.0 + x].is_some())
+        .unwrap_or(d.0 / 2)
+}
+
 fn clave_arma(a: Arma) -> Option<&'static str> {
     match a {
         Arma::Espada => Some("espada-retrato"),
@@ -908,11 +917,12 @@ pub fn vestir(
     if puesto.lanza
         && let Some(d) = dibujos.and_then(|d| dibujo_en_pixeles(d, "lanza-retrato"))
     {
+        let mango = mango(&d);
         let x = brazo_derecho(retrato, &l).max(margen);
-        let x0 = (x as i64 - (d.0 / 2) as i64).max(0);
+        let x0 = (x as i64 - mango as i64).max(0);
         let y = (l.alto * 2) as i64 - d.1 as i64;
         pegar(&mut l, &d, x0, y);
-        en_la_mano = Some(x0 + (d.0 / 2) as i64);
+        en_la_mano = Some(x0 + mango as i64);
     }
     // El arma corta en la mano derecha, levantada y delante de todo: el
     // brazo de adelante. El mango, en el medio de `D` en la última fila.
@@ -921,14 +931,7 @@ pub fn vestir(
         .and_then(clave_arma)
         .and_then(|clave| dibujos.and_then(|d| dibujo_en_pixeles(d, clave)))
     {
-        // El mango: el medio de lo dibujado en la fila de abajo del dibujo.
-        let abajo: Vec<usize> = (0..d.0)
-            .filter(|&x| d.2[(d.1 - 1) * d.0 + x].is_some())
-            .collect();
-        let mango = abajo
-            .first()
-            .zip(abajo.last())
-            .map_or(d.0 / 2, |(a, b)| (a + b) / 2);
+        let mango = mango(&d);
         let x = brazo_derecho(retrato, &l).max(margen);
         let y = (l.alto * 2) as i64 - d.1 as i64;
         // Si se pasa del borde izquierdo, se corre a la derecha hasta entrar.
