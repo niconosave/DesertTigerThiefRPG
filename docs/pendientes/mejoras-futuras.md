@@ -153,6 +153,23 @@ Revisión completa de la documentación: 2026-12-27.
   queda recibiendo flechas sin moverse; si pasa, proponer su cambio de
   plan (contrato 23, §10.8, punto 5).
 
+- **Estilos de pelea con armas a distancia** (2026-12-29), ideas del
+  usuario para más adelante:
+  - **Tirar mientras se mueve:** hay armas a distancia (dardos, jabalinas)
+    que no obligan a quedarse quieto. Hoy tirar y caminar son intentos
+    distintos del pulso (`Intento::Tirar` / `Mover`), y la regla no deja
+    tirar corriendo (`puede_tirar`): ahí es donde cambiaría, con un dato del
+    arma que diga si se tira en movimiento.
+  - **El hostigador:** con equipo liviano se acerca, tira para provocar y,
+    cuando lo van a buscar, se retira tirando para llevar al rival fuera de
+    posición, hacia sus compañeros más pesados. Evita a propósito el cuerpo
+    a cuerpo. Sería una maniobra propia, que usa la lectura de los tiros y
+    el mapa de peligro (contrato 23, §10.8).
+  - **Jabalinas en la carga, como los romanos:** las jabalinas en la mano y
+    la espada al cinturón; se tiran durante la carga y al llegar se saca la
+    espada. Hoy quien corre no tira, y el arma a distancia y la de mano no
+    se cambian de lugar en el pulso.
+
 ## Escenarios y personajes
 
 - **Una IA de la gente**: mirar, hacer justicia por mano propia, buscar a la
