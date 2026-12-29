@@ -247,7 +247,7 @@ fn malla(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
     if (x + y) % 2 == 0 {
         ColorRetrato::Azul
     } else {
-        ColorRetrato::Cian
+        ColorRetrato::GrisMuyOscuro
     }
 }
 
@@ -311,25 +311,25 @@ const MALLA: [[Baldosa; 5]; 3] = {
     use ColorRetrato as C;
     [
         [
-            ('▞', C::Negro, Some(C::Azul)),
-            ('▞', C::Magenta, Some(C::Cian)),
-            ('▞', C::Negro, Some(C::Cian)),
-            ('▞', C::Magenta, Some(C::Azul)),
-            ('▞', C::Negro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
         ],
         [
-            ('▞', C::Negro, Some(C::Cian)),
-            ('▞', C::Magenta, Some(C::Azul)),
-            ('▞', C::Negro, Some(C::Azul)),
-            ('▞', C::AzulClaro, Some(C::Azul)),
-            ('▞', C::Cian, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
         ],
         [
-            ('▞', C::Negro, Some(C::Azul)),
-            ('▞', C::Negro, Some(C::Cian)),
-            ('▞', C::GrisOscuro, Some(C::Cian)),
-            ('▞', C::Negro, Some(C::Cian)),
-            ('▞', C::Magenta, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
+            ('▞', C::GrisMuyOscuro, Some(C::Azul)),
         ],
     ]
 };

@@ -129,8 +129,9 @@ Los materiales, píxel por píxel:
 `assets/patron.ascii.ron`), repetidos como baldosas donde la pieza cubre la
 celda entera:
 - **malla**: ~~`∮` en azul, azul claro, magenta y gris oscuro sobre ~~negro~~ gris muy oscuro (la
-  opción de la derecha)~~ `▞`, la opción de la izquierda, con sus colores
-  (negro, magenta, azul claro y gris oscuro sobre azul y cian);
+  opción de la derecha)~~ `▞`, la opción de la izquierda, ~~con sus colores
+  (negro, magenta, azul claro y gris oscuro sobre azul y cian)~~ siempre gris
+  muy oscuro sobre azul: el color turnado molestaba;
 - **escamas**: `⋏` ~~negro sobre azul~~ azul sobre cian, como de plata (para no confundirse con el azul de la ropa);
 - **crin**: diagonales de pelo que cae (`🭆`, `🭄`, `🭃`, `🭚`, `🭠`, `🭝`),
   algunas más grandes que la celda, como pelo despeinado. Va en el color de
