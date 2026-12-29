@@ -309,4 +309,13 @@ mod pruebas {
         assert_eq!(e.fichas[b].posicion, antes[b].posicion);
         assert_eq!(e.fichas[a].equipo.municion(), 1);
     }
+
+    #[test]
+    fn la_ia_tira_pero_no_al_que_tiene_pegado_a_un_companero() {
+        let mut e = a_tiro();
+        let (a, b) = (indice(&e, 0), indice(&e, 3));
+        assert!(matches!(e.tiro_desde_el_lugar(a), Some(Intento::Tirar(j, _)) if j == b));
+        ubicar(&mut e, &[(1, 13, 8)]);
+        assert_eq!(e.tiro_desde_el_lugar(a), None);
+    }
 }

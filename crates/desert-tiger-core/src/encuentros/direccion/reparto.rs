@@ -555,7 +555,30 @@ impl Encuentro {
 
     /// El intento de la ficha `i` para su encargo, con lo ya repartido.
     #[allow(clippy::too_many_arguments)]
+    /// El intento de un encargo. Quien se queda en su lugar con un arma a
+    /// distancia, tira (contrato 23, §7): es lo que hace quedarse con ella.
     fn decidir(
+        &self,
+        i: usize,
+        encargo: Encargo,
+        r: &Reservas,
+        tactica: &mut Option<Tactica>,
+        mapas: &Mapas,
+        reparto: &mut Reparto,
+    ) -> (Intento, EstadoEncargo) {
+        let (intento, estado) = self.decidir_encargo(i, encargo, r, tactica, mapas, reparto);
+        let se_queda = match intento {
+            Intento::Esperar => true,
+            Intento::Mover(p) => p == self.fichas[i].posicion,
+            _ => false,
+        };
+        match self.tiro_desde_el_lugar(i).filter(|_| se_queda) {
+            Some(tiro) => (tiro, estado),
+            None => (intento, estado),
+        }
+    }
+
+    fn decidir_encargo(
         &self,
         i: usize,
         encargo: Encargo,

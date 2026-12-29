@@ -23,7 +23,7 @@ lugar con un arma a distancia, tira. Se ve en el tablero y en el retrato.
 1. [x] La cuenta: tipos, «con qué», tablas, cobertura, arco en las manos.
 2. [x] La regla y la resolución del tiro; sucesos y traza; devolver y lo que tocó la carga solo con golpes de mano.
 3. [x] El contenido y la app; la reunión con el arco largo.
-4. [ ] La IA mínima: quien se queda, tira.
+4. [x] La IA mínima: quien se queda, tira.
 5. [ ] Lo que se ve: fichas, vuelo, frases, registro, terminal (dibujos propuestos antes).
 6. [ ] El retrato (dibujos propuestos antes) y el vestidor.
 7. [ ] El combate de prueba y la medición.

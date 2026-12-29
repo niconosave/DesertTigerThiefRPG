@@ -158,6 +158,37 @@ impl Encuentro {
     pub(in crate::encuentros) fn atacar(&self, i: usize, j: usize) -> Intento {
         Intento::Atacar(j, self.como_golpear(&self.fichas, i, j))
     }
+
+    /// El tiro de quien se queda en su lugar (contrato 23, §7): al rival
+    /// que puede, sin un compañero pegado (el miedo a herirlo), al que menos
+    /// tiros cuesta dejar fuera de combate; en empate, el más herido.
+    pub(in crate::encuentros) fn tiro_desde_el_lugar(&self, i: usize) -> Option<Intento> {
+        let arma = self.fichas[i].equipo.distancia?;
+        let mut mejor: Option<(usize, FormaDeGolpe, Costo)> = None;
+        for j in 0..self.fichas.len() {
+            if !self.puede_tirar(&self.fichas, i, j)
+                || !self.companeros_pegados(&self.fichas, i, j).is_empty()
+            {
+                continue;
+            }
+            let mut encaro = self.encaro(&self.fichas, i, j);
+            encaro.cobertura = self.cobertura(self.fichas[i].posicion, self.fichas[j].posicion);
+            let (forma, Some(costo)) = elegir(&encaro, &[Medio::Tiro(arma)]) else {
+                continue;
+            };
+            let gana = match mejor {
+                None => true,
+                Some((k, _, c)) => {
+                    costo.menor(c)
+                        || (costo.igual(c) && self.fichas[j].golpes > self.fichas[k].golpes)
+                }
+            };
+            if gana {
+                mejor = Some((j, forma, costo));
+            }
+        }
+        mejor.map(|(j, forma, _)| Intento::Tirar(j, forma))
+    }
 }
 
 #[cfg(test)]
