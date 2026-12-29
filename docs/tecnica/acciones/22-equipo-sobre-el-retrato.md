@@ -124,11 +124,20 @@ Los materiales, píxel por píxel:
   borde de lo marcado y más claro en la primera fila de arriba.
 
 ~~**Patrones de carácter** (usuario, 2026-12-29): `✳` y `◭`...~~
-**Patrones de carácter** (usuario, 2026-12-29, segunda versión): donde la
-armadura cubre la celda entera, se repiten como baldosas las muestras del
-usuario en `assets/patron.ascii.ron`: la malla con `❣` y `❢`, las escamas con
-`❡`, en azul claro, cian y cian claro sobre azul. En el borde del dibujo, donde
-cubre media celda, queda un medio bloque en esos azules.
+~~**Patrones de carácter** (segunda versión): `❣`, `❢` y `❡`...~~
+**Patrones de carácter** (usuario, 2026-12-29, tercera versión, de
+`assets/patron.ascii.ron`), repetidos como baldosas donde la pieza cubre la
+celda entera:
+- **malla**: `∮` en azul, azul claro, magenta y gris oscuro sobre negro (la
+  opción de la derecha; la otra, con `▞`, queda de reserva);
+- **escamas**: `⋏` negro sobre azul;
+- **crin**: diagonales de pelo que cae (`🭆`, `🭄`, `🭃`, `🭚`, `🭠`, `🭝`),
+  algunas más grandes que la celda, como pelo despeinado. Va en el color de
+  la crin: lo claro del dibujo en ese color, lo oscuro y los fondos a la
+  mitad. Los huecos de la baldosa quedan con el medio bloque.
+
+En el borde del dibujo, donde la pieza cubre media celda, queda un medio
+bloque en azul y negro.
 
 Los colores van fijos en el código, como los de la mesa. Se ajustan mirándolos
 (§9).

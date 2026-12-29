@@ -245,17 +245,17 @@ fn marcado(m: &[bool], ancho: usize, x: i64, y: i64) -> bool {
 /// sus baldosas.
 fn malla(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
     if (x + y) % 2 == 0 {
-        ColorRetrato::AzulClaro
-    } else {
         ColorRetrato::Azul
+    } else {
+        ColorRetrato::Negro
     }
 }
 
 fn escamas(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
     if (x + y) % 2 == 0 {
-        ColorRetrato::Cian
-    } else {
         ColorRetrato::Azul
+    } else {
+        ColorRetrato::Negro
     }
 }
 
@@ -288,109 +288,157 @@ fn metal(x: usize, y: usize, m: &[bool], ancho: usize) -> ColorRetrato {
 
 /// Pone un carácter de patrón en cada celda que la máscara cubre entera;
 /// en el borde del dibujo queda el medio bloque ya pintado.
-fn texturar(l: &mut Lienzo, m: &[bool], patron: impl Fn(usize, usize) -> CeldaRetrato) {
+fn texturar(l: &mut Lienzo, m: &[bool], patron: impl Fn(usize, usize) -> Option<CeldaRetrato>) {
     for y in 0..l.alto {
         for x in 0..l.ancho {
-            if m[l.i(x, 2 * y)] && m[l.i(x, 2 * y + 1)] {
-                l.textura[y * l.ancho + x] = Some(patron(x, y));
+            if m[l.i(x, 2 * y)]
+                && m[l.i(x, 2 * y + 1)]
+                && let Some(c) = patron(x, y)
+            {
+                l.textura[y * l.ancho + x] = Some(c);
             }
         }
     }
 }
 
-/// La malla del usuario (`assets/patron.ascii.ron`): una baldosa que se
-/// repite, sobre fondo azul.
-const MALLA: [[(char, ColorRetrato); 9]; 3] = {
+/// Un carácter de baldosa: letra, color y fondo (sin fondo, transparente).
+type Baldosa = (char, ColorRetrato, Option<ColorRetrato>);
+
+/// Las baldosas del usuario (`assets/patron.ascii.ron`, 2026-12-29): se
+/// repiten sobre lo que cubre la pieza. La malla es la opción de la derecha.
+const MALLA: [[Baldosa; 6]; 3] = {
     use ColorRetrato as C;
     [
         [
-            ('❢', C::CianClaro),
-            ('❣', C::AzulClaro),
-            ('❣', C::AzulClaro),
-            ('❣', C::Cian),
-            ('❣', C::AzulClaro),
-            ('❣', C::AzulClaro),
-            ('❣', C::Cian),
-            ('❢', C::CianClaro),
-            ('❣', C::AzulClaro),
+            ('∮', C::Azul, Some(C::Negro)),
+            ('∮', C::AzulClaro, Some(C::Negro)),
+            ('∮', C::Magenta, Some(C::Negro)),
+            ('∮', C::Azul, Some(C::Negro)),
+            ('∮', C::Magenta, Some(C::Negro)),
+            ('∮', C::GrisOscuro, Some(C::Negro)),
         ],
         [
-            ('❣', C::AzulClaro),
-            ('❣', C::AzulClaro),
-            ('❣', C::Cian),
-            ('❣', C::Cian),
-            ('❣', C::AzulClaro),
-            ('❢', C::CianClaro),
-            ('❣', C::AzulClaro),
-            ('❣', C::Cian),
-            ('❣', C::Cian),
+            ('∮', C::Azul, Some(C::Negro)),
+            ('∮', C::Magenta, Some(C::Negro)),
+            ('∮', C::Azul, Some(C::Negro)),
+            ('∮', C::Magenta, Some(C::Negro)),
+            ('∮', C::AzulClaro, Some(C::Negro)),
+            ('∮', C::Azul, Some(C::Negro)),
         ],
         [
-            ('❣', C::CianClaro),
-            ('❣', C::Cian),
-            ('❣', C::AzulClaro),
-            ('❣', C::AzulClaro),
-            ('❣', C::Cian),
-            ('❣', C::AzulClaro),
-            ('❣', C::Cian),
-            ('❢', C::CianClaro),
-            ('❣', C::AzulClaro),
+            ('∮', C::Azul, Some(C::Negro)),
+            ('∮', C::GrisOscuro, Some(C::Negro)),
+            ('∮', C::Magenta, Some(C::Negro)),
+            ('∮', C::Azul, Some(C::Negro)),
+            ('∮', C::Magenta, Some(C::Negro)),
+            ('∮', C::Azul, Some(C::Negro)),
         ],
     ]
 };
 
-/// Las escamas del usuario, igual.
-const ESCAMAS: [[(char, ColorRetrato); 10]; 3] = {
+const ESCAMAS: [[Baldosa; 10]; 3] = {
     use ColorRetrato as C;
     [
         [
-            ('❡', C::AzulClaro),
-            ('❡', C::Cian),
-            ('❡', C::CianClaro),
-            ('❡', C::Cian),
-            ('❡', C::AzulClaro),
-            ('❡', C::Cian),
-            ('❡', C::AzulClaro),
-            ('❡', C::AzulClaro),
-            ('❡', C::CianClaro),
-            ('❡', C::Cian),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
         ],
         [
-            ('❡', C::AzulClaro),
-            ('❡', C::CianClaro),
-            ('❡', C::Cian),
-            ('❡', C::AzulClaro),
-            ('❡', C::CianClaro),
-            ('❡', C::Cian),
-            ('❡', C::Cian),
-            ('❡', C::AzulClaro),
-            ('❡', C::Cian),
-            ('❡', C::AzulClaro),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
         ],
         [
-            ('❡', C::AzulClaro),
-            ('❡', C::Cian),
-            ('❡', C::CianClaro),
-            ('❡', C::Cian),
-            ('❡', C::AzulClaro),
-            ('❡', C::CianClaro),
-            ('❡', C::Cian),
-            ('❡', C::AzulClaro),
-            ('❡', C::CianClaro),
-            ('❡', C::CianClaro),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Negro, Some(C::Azul)),
         ],
     ]
 };
 
-fn baldosa<const N: usize>(b: &[[(char, ColorRetrato); N]; 3], x: usize, y: usize) -> CeldaRetrato {
-    let (glifo, frente) = b[y % 3][x % N];
-    CeldaRetrato {
+/// La crin: diagonales de pelo que cae, algunas más grandes que la celda,
+/// como pelo despeinado. Los huecos quedan con el medio bloque.
+const CRIN: [[Option<Baldosa>; 6]; 3] = {
+    use ColorRetrato as C;
+    [
+        [
+            None,
+            None,
+            Some(('🭆', C::Rojo, None)),
+            Some(('🭄', C::RojoClaro, Some(C::Magenta))),
+            Some(('🭄', C::RojoClaro, Some(C::Magenta))),
+            Some(('🭚', C::RojoClaro, Some(C::Rojo))),
+        ],
+        [
+            Some(('🭆', C::Rojo, None)),
+            Some(('🭠', C::RojoClaro, Some(C::Magenta))),
+            Some(('🭃', C::RojoClaro, Some(C::Rojo))),
+            Some(('🭚', C::RojoClaro, Some(C::Rojo))),
+            Some(('🭃', C::RojoClaro, Some(C::Magenta))),
+            Some(('🭚', C::RojoClaro, None)),
+        ],
+        [
+            Some(('🭠', C::RojoClaro, Some(C::Magenta))),
+            Some(('🭝', C::RojoClaro, Some(C::Magenta))),
+            Some(('🭚', C::RojoClaro, Some(C::Rojo))),
+            Some(('🭚', C::RojoClaro, None)),
+            Some(('🭚', C::RojoClaro, Some(C::Rojo))),
+            None,
+        ],
+    ]
+};
+
+fn baldosa<const N: usize>(b: &[[Baldosa; N]; 3], x: usize, y: usize) -> Option<CeldaRetrato> {
+    let (glifo, frente, fondo) = b[y % 3][x % N];
+    Some(CeldaRetrato {
+        glifo,
+        estilo: Some(EstiloCeldaRetrato { frente, fondo }),
+    })
+}
+
+/// La crin del usuario, en el color de la crin: lo claro de su dibujo, en
+/// ese color; lo oscuro y los fondos, a la mitad.
+fn crin_patron(
+    x: usize,
+    y: usize,
+    crin: ColorRetrato,
+    oscura: ColorRetrato,
+) -> Option<CeldaRetrato> {
+    let (glifo, frente, fondo) = CRIN[y % 3][x % 6]?;
+    let frente = if frente == ColorRetrato::RojoClaro {
+        crin
+    } else {
+        oscura
+    };
+    Some(CeldaRetrato {
         glifo,
         estilo: Some(EstiloCeldaRetrato {
             frente,
-            fondo: Some(ColorRetrato::Azul),
+            fondo: fondo.map(|_| oscura),
         }),
-    }
+    })
 }
 
 fn armadura(retrato: &RetratoActor, l: &mut Lienzo, a: Armadura) {
@@ -446,6 +494,7 @@ fn casco(retrato: &RetratoActor, l: &mut Lienzo, c: Casco, crin: ColorRetrato) {
         let oscura = rgb(r / 2, g / 2, b / 2);
         let m = mascara(retrato, l, &[P::Crin]);
         rellenar(l, &m, |x, _, _, _| if x % 2 == 0 { crin } else { oscura });
+        texturar(l, &m, |x, y| crin_patron(x, y, crin, oscura));
     }
     if c == Casco::Cerrado {
         ranura(retrato, l);
