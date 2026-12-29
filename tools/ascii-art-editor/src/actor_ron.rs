@@ -207,8 +207,12 @@ fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
         let dimensiones = (anterior[0].len() as u16, anterior.len() as u16);
         let anteriores: Option<String> = retrato.base.estilos.map(leer_raw).transpose()?.flatten();
         let anteriores = anteriores.as_deref().map(filas);
-        let (base, nuevos) =
-            construir_grafico(escena, &paleta, dimensiones, anteriores.as_deref())?;
+        let (base, nuevos) = construir_grafico(
+            escena,
+            &paleta,
+            dimensiones,
+            anteriores.as_deref().map(|e| (anterior.as_slice(), e)),
+        )?;
         cambios.push((
             rango(documento, retrato.base.arte),
             bloque_grafico(&base.arte),
@@ -319,7 +323,7 @@ fn construir_grafico(
     escena: &Escena,
     paleta: &BTreeMap<char, Estilo>,
     minimo: (u16, u16),
-    anteriores: Option<&[Vec<char>]>,
+    anteriores: Option<(&[Vec<char>], &[Vec<char>])>,
 ) -> io::Result<(Grafico, BTreeMap<char, ColorRon>)> {
     let lienzo = escena.rasterizar();
     let mut claves = BTreeMap::new();
@@ -350,22 +354,33 @@ fn construir_grafico(
                     "Glifo no admitido en ({x}, {y}): {glifo:?}."
                 )));
             }
-            arte.push(glifo);
-            // Se conserva la letra de estilo que tenía el carácter si sigue
-            // valiendo: el mismo color, o un carácter vacío y sin fondo, que
-            // no se ve. Así el archivo no cambia sin motivo.
-            let vacio = glifo == ' ' && estilo.fondo.is_none();
-            let conservada = anteriores
-                .and_then(|a| a.get(y as usize)?.get(x as usize).copied())
-                .filter(|c| {
-                    paleta
-                        .get(c)
-                        .is_some_and(|e| *e == estilo || (vacio && e.fondo.is_none()))
-                });
-            if let Some(clave) = conservada {
-                estilos.push(clave);
-                continue;
+            // Si el carácter no cambió, se escribe como estaba: su letra y su
+            // estilo. Así el archivo no cambia sin motivo. No cambió si se ve
+            // igual (un espacio con fondo se guarda como un bloque lleno: es
+            // lo mismo) o si era y sigue siendo un espacio sin fondo.
+            let anterior = anteriores.and_then(|(glifos, letras)| {
+                let (y, x) = (y as usize, x as usize);
+                let letra = *letras.get(y)?.get(x)?;
+                Some((*glifos.get(y)?.get(x)?, letra, *paleta.get(&letra)?))
+            });
+            if let Some((glifo_anterior, letra, estilo_anterior)) = anterior {
+                let antes = crate::escena::Celda {
+                    glifo: glifo_anterior,
+                    estilo: estilo_anterior,
+                }
+                .para_arte();
+                let igual = antes.glifo == glifo && antes.estilo == estilo;
+                let vacio = glifo == ' '
+                    && estilo.fondo.is_none()
+                    && glifo_anterior == ' '
+                    && estilo_anterior.fondo.is_none();
+                if igual || vacio {
+                    arte.push(glifo_anterior);
+                    estilos.push(letra);
+                    continue;
+                }
             }
+            arte.push(glifo);
             let clave = match claves.entry(estilo) {
                 std::collections::btree_map::Entry::Occupied(entrada) => *entrada.get(),
                 std::collections::btree_map::Entry::Vacant(entrada) => {
