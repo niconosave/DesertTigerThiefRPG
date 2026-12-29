@@ -29,7 +29,7 @@
             'B': (frente: "magentaClaro", fondo: Some("grisMuyOscuro")),
             'C': (frente: "magentaClaro", fondo: Some("grisOscuro")),
             'D': (frente: "negro", fondo: Some("magenta")),
-            'E': (frente: "negro", fondo: Some("magentaClaro")),
+            'E': (frente: "#000000", fondo: Some("magentaClaro")),
             'F': (frente: "gris", fondo: Some("blanco")),
             'G': (frente: "blanco", fondo: Some("gris")),
             'K': (frente: "blanco", fondo:  Some("magentaClaro")),
@@ -71,7 +71,7 @@
 "#),
         ),
         rostro: Some((
-            origen: (x: 12, y: 7),
+            origen: (x: 12, y: 6),
             expresiones: {
                 "music": (
                     arte: r#"
@@ -132,7 +132,7 @@
             },
         )),
         parpadeo: Some((
-            origen: (x: 13, y: 8),
+            origen: (x: 13, y: 7),
             intervalo_ms: 5000,
             duracion_ms: 250,
             ojo_cerrado: (
@@ -145,7 +145,7 @@ HH
             ),
         )),
         boca: Some((
-            origen: (x: 12, y: 10),
+            origen: (x: 12, y: 9),
             abierta: (
                 arte: r#"
 ███▀
@@ -177,6 +177,40 @@ BCB6
 "#),
             ),
         )),
+        // Las partes del cuerpo: dónde puede ir el equipo (el casco y la
+        // armadura). Una letra por carácter de la base, como en estilos. Lo
+        // que no se marca no se dibuja.
+        //   .  ninguna
+        //   A  arriba de la cabeza
+        //   O  costado de la cabeza, donde está la oreja
+        //   C  cara
+        //   M  mejillas: las tapan los cascos con protección para los cachetes
+        //   U  cuello
+        //   P  pecho
+        //   D  brazo derecho, con el hombro: el de adelante, a la izquierda
+        //   I  brazo izquierdo, con el hombro: el de atrás, a la derecha,
+        //      medio tapado por el pecho
+        //   V  visera, arriba de los ojos
+        //   N  nuca: el metal que sobresale atrás de la cabeza
+        //   E  extensión de arriba: lo alto de los cascos cónicos o altos
+        //   R  crin
+        partes_del_cuerpo: Some(r#"
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+"#),
     )),
     politica: Ninguna,
 )

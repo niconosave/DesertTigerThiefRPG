@@ -28,7 +28,7 @@
             'B': (frente: "azul", fondo: None),
             'C': (frente: "magentaClaro", fondo: Some("grisMuyOscuro")),
             'D': (frente: "magentaClaro", fondo: Some("grisOscuro")),
-            'E': (frente: "negro", fondo: Some("magentaClaro")),
+            'E': (frente: "#000000", fondo: Some("magentaClaro")),
             'F': (frente: "blanco", fondo:  Some("magentaClaro")),
         },
         base: (
@@ -68,7 +68,7 @@ BBBBBBBBBBBBBBBB
 "#),
         ),
         rostro: Some((
-            origen: (x: 9, y: 7),
+            origen: (x: 9, y: 6),
             expresiones: {
                 "music": (
                     arte: r#"
@@ -129,7 +129,7 @@ AAEA00
             },
         )),
         parpadeo: Some((
-            origen: (x: 10, y: 8),
+            origen: (x: 10, y: 7),
             intervalo_ms: 5250,
             duracion_ms: 250,
             ojo_cerrado: (
@@ -142,7 +142,7 @@ HH
             ),
         )),
         boca: Some((
-            origen: (x: 9, y: 10),
+            origen: (x: 9, y: 9),
             abierta: (
                 arte: r#"
 ██▀█
@@ -174,6 +174,40 @@ CDCA
 "#),
             ),
         )),
+        // Las partes del cuerpo: dónde puede ir el equipo (el casco y la
+        // armadura). Una letra por carácter de la base, como en estilos. Lo
+        // que no se marca no se dibuja.
+        //   .  ninguna
+        //   A  arriba de la cabeza
+        //   O  costado de la cabeza, donde está la oreja
+        //   C  cara
+        //   M  mejillas: las tapan los cascos con protección para los cachetes
+        //   U  cuello
+        //   P  pecho
+        //   D  brazo derecho, con el hombro: el de adelante, a la izquierda
+        //   I  brazo izquierdo, con el hombro: el de atrás, a la derecha,
+        //      medio tapado por el pecho
+        //   V  visera, arriba de los ojos
+        //   N  nuca: el metal que sobresale atrás de la cabeza
+        //   E  extensión de arriba: lo alto de los cascos cónicos o altos
+        //   R  crin
+        partes_del_cuerpo: Some(r#"
+................
+................
+................
+................
+................
+................
+................
+................
+................
+................
+................
+................
+................
+................
+................
+"#),
     )),
     politica: Ninguna,
 )

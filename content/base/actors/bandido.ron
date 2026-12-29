@@ -30,7 +30,7 @@
         'A': (frente: "gris", fondo: Some("azul")),
         'B': (frente: "rojo", fondo: None),
         'C': (frente: "negro", fondo: None),
-        'D': (frente: "negro", fondo: Some("blanco")),
+        'D': (frente: "#000000", fondo: Some("blanco")),
         'E': (frente: "negro", fondo: Some("amarillo")),
         'L': (frente: "gris", fondo: Some("rojo")),
         'M': (frente: "gris", fondo: Some("grisOscuro")),
@@ -73,7 +73,7 @@
 "#),
         ),
         rostro: Some((
-            origen: (x: 14, y: 7),
+            origen: (x: 14, y: 6),
             expresiones: {
                 "music": (
                     arte: r#"
@@ -112,7 +112,7 @@ DE
             },
         )),
         parpadeo: Some((
-            origen: (x: 14, y: 8),
+            origen: (x: 14, y: 7),
             intervalo_ms: 4000,
             duracion_ms: 250,
             ojo_cerrado: (
@@ -127,7 +127,7 @@ HI
         // Boca de prueba del PLAN-2026-104, para ver la animación andar;
         // queda para redibujar.
         boca: Some((
-            origen: (x: 17, y: 9),
+            origen: (x: 17, y: 8),
             abierta: (
                 arte: r#"
 ███
@@ -159,6 +159,40 @@ OD5
 "#),
             ),
         )),
+        // Las partes del cuerpo: dónde puede ir el equipo (el casco y la
+        // armadura). Una letra por carácter de la base, como en estilos. Lo
+        // que no se marca no se dibuja.
+        //   .  ninguna
+        //   A  arriba de la cabeza
+        //   O  costado de la cabeza, donde está la oreja
+        //   C  cara
+        //   M  mejillas: las tapan los cascos con protección para los cachetes
+        //   U  cuello
+        //   P  pecho
+        //   D  brazo derecho, con el hombro: el de adelante, a la izquierda
+        //   I  brazo izquierdo, con el hombro: el de atrás, a la derecha,
+        //      medio tapado por el pecho
+        //   V  visera, arriba de los ojos
+        //   N  nuca: el metal que sobresale atrás de la cabeza
+        //   E  extensión de arriba: lo alto de los cascos cónicos o altos
+        //   R  crin
+        partes_del_cuerpo: Some(r#"
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+........................
+"#),
 )),
     politica: Ninguna,
 )

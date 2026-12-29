@@ -231,6 +231,8 @@ pub struct RetratoActor {
     rostro: Option<RostroRetrato>,
     parpadeo: Option<ParpadeoRetrato>,
     boca: Option<BocaRetrato>,
+    /// Qué parte del cuerpo es cada carácter de la base, fila por fila.
+    partes: Option<Vec<Option<ParteCuerpo>>>,
 }
 
 impl RetratoActor {
@@ -265,6 +267,7 @@ impl RetratoActor {
             rostro: None,
             parpadeo: None,
             boca: None,
+            partes: None,
         }
     }
 
@@ -340,6 +343,16 @@ impl RetratoActor {
                 secundario: *segundo,
             },
         }
+    }
+
+    /// La parte del cuerpo de un carácter de la base, si el retrato las
+    /// marca y ese carácter tiene una.
+    pub fn parte_del_cuerpo(&self, x: usize, y: usize) -> Option<ParteCuerpo> {
+        let partes = self.partes.as_ref()?;
+        if x >= self.base.ancho {
+            return None;
+        }
+        partes.get(y * self.base.ancho + x).copied().flatten()
     }
 
     pub fn boca(&self) -> Option<&BocaRetrato> {
@@ -425,6 +438,49 @@ impl ParpadeoRetrato {
 
     pub fn duracion_ms(&self) -> u64 {
         self.duracion_ms
+    }
+}
+
+/// Las partes del cuerpo que el dibujante marca en el retrato, carácter por
+/// carácter, para saber dónde puede ir el equipo (el casco y la armadura).
+/// Una parte que un retrato no marca, simplemente no se dibuja.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ParteCuerpo {
+    ArribaDeLaCabeza,
+    CostadoDeLaCabeza,
+    Cara,
+    Mejillas,
+    Cuello,
+    Pecho,
+    /// El de adelante, con el hombro: a la izquierda de la imagen.
+    BrazoDerecho,
+    /// El de atrás, con el hombro, medio tapado por el pecho: a la derecha.
+    BrazoIzquierdo,
+    Visera,
+    Nuca,
+    ExtensionDeArriba,
+    Crin,
+}
+
+impl ParteCuerpo {
+    /// La letra con que se marca cada parte; `.` es ninguna.
+    pub const LETRAS: [(char, ParteCuerpo); 12] = [
+        ('A', Self::ArribaDeLaCabeza),
+        ('O', Self::CostadoDeLaCabeza),
+        ('C', Self::Cara),
+        ('M', Self::Mejillas),
+        ('U', Self::Cuello),
+        ('P', Self::Pecho),
+        ('D', Self::BrazoDerecho),
+        ('I', Self::BrazoIzquierdo),
+        ('V', Self::Visera),
+        ('N', Self::Nuca),
+        ('E', Self::ExtensionDeArriba),
+        ('R', Self::Crin),
+    ];
+
+    fn desde_letra(letra: char) -> Option<Self> {
+        Self::LETRAS.iter().find(|(l, _)| *l == letra).map(|(_, p)| *p)
     }
 }
 
@@ -1240,6 +1296,10 @@ struct RetratoDto {
     parpadeo: Option<ParpadeoRetratoDto>,
     #[serde(default)]
     boca: Option<BocaRetratoDto>,
+    /// Una grilla del tamaño de la base: la letra de la parte del cuerpo de
+    /// cada carácter (`ParteCuerpo::LETRAS`), o `.` si no es ninguna.
+    #[serde(default)]
+    partes_del_cuerpo: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -3316,11 +3376,38 @@ fn validar_retrato(
             })
         })
         .transpose()?;
+    let partes = dto
+        .partes_del_cuerpo
+        .map(|texto| {
+            let fallo = |detalle: String| error(format!("partes_del_cuerpo: {detalle}"));
+            let cuerpo = normalizar_bloque(&texto).map_err(fallo)?;
+            let filas: Vec<Vec<char>> = cuerpo.lines().map(|f| f.chars().collect()).collect();
+            if filas.len() != base.alto || filas.iter().any(|f| f.len() != base.ancho) {
+                return Err(fallo("la grilla no coincide con el arte".to_owned()));
+            }
+            let mut partes = Vec::with_capacity(base.ancho * base.alto);
+            for (y, fila) in filas.into_iter().enumerate() {
+                for (x, letra) in fila.into_iter().enumerate() {
+                    partes.push(match letra {
+                        '.' => None,
+                        otra => Some(ParteCuerpo::desde_letra(otra).ok_or_else(|| {
+                            fallo(format!(
+                                "letra desconocida en ({x}, {y}): {}",
+                                otra.escape_default()
+                            ))
+                        })?),
+                    });
+                }
+            }
+            Ok(partes)
+        })
+        .transpose()?;
     Ok(RetratoActor {
         base,
         rostro,
         parpadeo,
         boca,
+        partes,
     })
 }
 
@@ -4859,6 +4946,7 @@ mod pruebas {
             rostro: None,
             parpadeo: None,
             boca: None,
+            partes_del_cuerpo: None,
         }
     }
 
