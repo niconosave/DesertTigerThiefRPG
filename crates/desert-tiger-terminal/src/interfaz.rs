@@ -1526,6 +1526,7 @@ impl Interfaz {
                         area,
                         Some(&titulo_paginado(&nombre, pagina, paginas.len())),
                         &lineas,
+                        self.colores_de(id),
                     );
                 } else {
                     self.dibujar_ventana(
@@ -2437,7 +2438,11 @@ impl Interfaz {
                 .collect()
         };
         match &p.momento {
-            M::Dice { nombre, texto, .. } => {
+            M::Dice {
+                actor,
+                nombre,
+                texto,
+            } => {
                 let area = self.area_dialogo.get();
                 let lineas: Vec<String> = paginar_con_medidas(
                     texto,
@@ -2447,7 +2452,7 @@ impl Interfaz {
                 .into_iter()
                 .flat_map(|pag| pag.lines().map(str::to_owned).collect::<Vec<_>>())
                 .collect();
-                dibujar_subtitulo(frame, area, Some(nombre), &lineas);
+                dibujar_subtitulo(frame, area, Some(nombre), &lineas, self.colores_de(*actor));
             }
             M::Pista { texto } => dibujar_globo(frame, region, cabeza, &envolver(texto)),
             M::Pregunta { texto } => {
@@ -2521,12 +2526,25 @@ impl Interfaz {
         }
     }
 
+    /// Los colores de quien habla: del grupo, o de su presentación.
+    fn colores_de(&self, id: IdActor) -> Option<desert_tiger_app::ColoresActor> {
+        let mundo = &self.ultima_vista_mundo;
+        mundo
+            .companeros
+            .iter()
+            .chain(std::iter::once(&mundo.jugador))
+            .find(|a| a.id == id)
+            .map(|a| a.colores)
+            .or_else(|| self.actor_interlocutor(id).map(|a| a.colores))
+    }
+
     fn actor_interlocutor(&self, id: IdActor) -> Option<VistaActor> {
         let alternativo = self.retratos.get(&id);
         let mut actor = self.partida.presentacion_actor(id).ok().or_else(|| {
             alternativo.map(|retrato| VistaActor {
                 nombre: self.partida.nombre_actor_dialogo(id),
                 id,
+                colores: retrato.colores_calculados(),
                 retrato: retrato.clone(),
                 expresion: None,
             })

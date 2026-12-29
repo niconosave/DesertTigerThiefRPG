@@ -36,6 +36,7 @@ pub use vision_mapa::VisibilidadTile;
 
 pub use contenido::{
     ArteLugar, BocaRetrato, CeldaRetrato, ClaseDiagnosticoContenido, ClaveTipoTile, ColorRetrato,
+    ColoresActor,
     ContenidoValidado, CoordenadaMapa, DiagnosticoContenido, ElementoDiagnosticoContenido,
     ErrorClaveTipoTile, ErrorContenido, EstiloCeldaRetrato, FormaBoca, GraficoRetrato,
     OrigenDiagnosticoContenido, ParpadeoRetrato, PosicionDiagnosticoContenido, PosicionRetrato,

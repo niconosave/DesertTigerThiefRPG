@@ -89,11 +89,13 @@ grises, para que el resultado no sea siempre el pelo o el contorno. En el
 subtítulo, el texto de quien habla sale en su color principal.
 
 Agregado del usuario: en el archivo del personaje se pueden escribir a mano,
-`colores: (principal: "rojo", secundario: "azul")`, con los mismos nombres de
+`colores: Some((principal: "rojo", secundario: "azul"))`, con los mismos nombres de
 color que la paleta de los retratos. Si están escritos, se usan esos y no se
 calculan; sirve, por ejemplo, cuando el color de la piel termina ganando. El
 nombre de quien habla sale en su color secundario; el secundario también
 servirá más adelante para los dibujos del personaje en el combate.
+Sobre el fondo negro del subtítulo, los colores oscuros (rojo, azul,
+verde...) se muestran en su versión clara para que se lean *(agregado mío)*.
 
 ### No incluido
 
@@ -110,7 +112,7 @@ servirá más adelante para los dibujos del personaje en el combate.
 ## Pasos
 
 1. [x] La boca: el formato en el retrato, el recorrido del texto y el dibujo.
-2. [ ] Los colores: calculados o escritos a mano; texto y nombre del subtítulo en esos colores.
+2. [x] Los colores: calculados o escritos a mano; texto y nombre del subtítulo en esos colores.
 3. [ ] La voz: las voces de base con nombre, la característica `mujer`, la elección sola o a mano y el ruidito al ritmo de la boca.
 4. [ ] Cierre: pruebas críticas y documentos.
 

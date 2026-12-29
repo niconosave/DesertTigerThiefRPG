@@ -130,6 +130,22 @@ pub enum ColorRetrato {
     Rgb(u8, u8, u8),
 }
 
+/// El color principal y el secundario de un personaje (PLAN-2026-104):
+/// escritos a mano en su archivo o calculados de su retrato.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ColoresActor {
+    pub principal: ColorRetrato,
+    pub secundario: ColorRetrato,
+}
+
+impl ColoresActor {
+    /// Sin colores propios: texto blanco y nombre cian, como antes.
+    pub const NEUTROS: Self = Self {
+        principal: ColorRetrato::Blanco,
+        secundario: ColorRetrato::Cian,
+    };
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RetratoActor {
     base: GraficoRetrato,
@@ -199,6 +215,52 @@ impl RetratoActor {
 
     pub fn parpadeo(&self) -> Option<&ParpadeoRetrato> {
         self.parpadeo.as_ref()
+    }
+
+    /// Los dos colores que más se usan en la base, sin contar el negro, el
+    /// blanco ni los grises. Con uno solo, es los dos; sin ninguno, neutros.
+    pub fn colores_calculados(&self) -> ColoresActor {
+        let mut cuentas: Vec<(ColorRetrato, usize)> = Vec::new();
+        let colores = self
+            .base
+            .celdas
+            .iter()
+            .filter(|celda| celda.glifo != ' ')
+            .filter_map(|celda| celda.estilo)
+            .flat_map(|estilo| [Some(estilo.frente), estilo.fondo])
+            .flatten();
+        for color in colores {
+            let neutro = match color {
+                ColorRetrato::Reset
+                | ColorRetrato::Negro
+                | ColorRetrato::Blanco
+                | ColorRetrato::Gris
+                | ColorRetrato::GrisOscuro
+                | ColorRetrato::GrisMuyOscuro => true,
+                ColorRetrato::Rgb(r, g, b) => r == g && g == b,
+                _ => false,
+            };
+            if neutro {
+                continue;
+            }
+            match cuentas.iter_mut().find(|(c, _)| *c == color) {
+                Some((_, n)) => *n += 1,
+                None => cuentas.push((color, 1)),
+            }
+        }
+        // De mayor a menor; a igual cuenta, el que apareció primero.
+        cuentas.sort_by(|a, b| b.1.cmp(&a.1));
+        match cuentas.as_slice() {
+            [] => ColoresActor::NEUTROS,
+            [(uno, _)] => ColoresActor {
+                principal: *uno,
+                secundario: *uno,
+            },
+            [(primero, _), (segundo, _), ..] => ColoresActor {
+                principal: *primero,
+                secundario: *segundo,
+            },
+        }
     }
 
     pub fn boca(&self) -> Option<&BocaRetrato> {
@@ -618,6 +680,7 @@ pub(crate) struct PresentacionActor {
     nombre: String,
     biografia: String,
     retrato: Option<RetratoActor>,
+    colores: Option<ColoresActor>,
 }
 
 impl CatalogoPresentacion {
@@ -702,6 +765,10 @@ impl PresentacionActor {
     }
     pub(crate) fn retrato(&self) -> Option<&RetratoActor> {
         self.retrato.as_ref()
+    }
+    /// Los colores escritos a mano en el archivo, si los hay.
+    pub(crate) fn colores(&self) -> Option<ColoresActor> {
+        self.colores
     }
 }
 
@@ -1042,7 +1109,17 @@ struct ActorDto {
     relaciones: Vec<DeclaracionRelacionDto>,
     #[serde(deserialize_with = "deserializar_opcion_requerida")]
     retrato: Option<RetratoDto>,
+    /// Escritos a mano; si faltan se calculan del retrato (PLAN-2026-104).
+    #[serde(default)]
+    colores: Option<ColoresActorDto>,
     politica: PoliticaDto,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ColoresActorDto {
+    principal: String,
+    secundario: String,
 }
 
 #[derive(Deserialize)]
@@ -2629,6 +2706,27 @@ fn validar_actor(
         }
         None => None,
     };
+    let colores = dto
+        .colores
+        .map(|colores| {
+            let color = |texto: &str| {
+                color_retrato(texto).ok_or_else(|| {
+                    error_archivo(
+                        ruta,
+                        TipoElementoContenido::Actor,
+                        Some(esperada),
+                        ClaseDiagnosticoContenido::ValorInvalido,
+                        None,
+                        format!("colores: color desconocido: {}", sanear(texto)),
+                    )
+                })
+            };
+            Ok::<_, ErrorContenido>(ColoresActor {
+                principal: color(&colores.principal)?,
+                secundario: color(&colores.secundario)?,
+            })
+        })
+        .transpose()?;
     let politica = match dto.politica {
         PoliticaDto::Ninguna => None,
         PoliticaDto::Lua(codigo) => Some(
@@ -2657,6 +2755,7 @@ fn validar_actor(
             nombre,
             biografia,
             retrato,
+            colores,
         },
         politica,
         relaciones,

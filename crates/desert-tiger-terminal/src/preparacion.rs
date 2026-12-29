@@ -271,6 +271,7 @@ pub(crate) fn dibujar_subtitulo(
     area: Rect,
     nombre: Option<&str>,
     lineas: &[String],
+    colores: Option<desert_tiger_app::ColoresActor>,
 ) {
     let todas: Vec<(String, bool)> = nombre
         .map(|n| (n.to_owned(), true))
@@ -282,13 +283,21 @@ pub(crate) fn dibujar_subtitulo(
     for (i, (texto, es_nombre)) in todas.iter().enumerate() {
         let w = UnicodeWidthStr::width(texto.as_str()) as u16 + 2;
         let x = area.x + area.width.saturating_sub(w) / 2;
+        // Con colores propios (PLAN-2026-104): el texto en el principal y el
+        // nombre en el secundario, aclarados para que se lean sobre negro.
+        let (texto_color, nombre_color) = match colores {
+            Some(c) if c != desert_tiger_app::ColoresActor::NEUTROS => {
+                (color_legible(c.principal), color_legible(c.secundario))
+            }
+            _ => (Color::Rgb(245, 245, 235), Color::Cyan),
+        };
         let estilo = if *es_nombre {
             Style::default()
-                .fg(Color::Cyan)
+                .fg(nombre_color)
                 .bg(NEGRO)
                 .add_modifier(Modifier::BOLD)
         } else {
-            Style::default().fg(Color::Rgb(245, 245, 235)).bg(NEGRO)
+            Style::default().fg(texto_color).bg(NEGRO)
         };
         let fila = Rect::new(x, y0 + i as u16, w.min(area.width), 1).intersection(area);
         frame.render_widget(
@@ -296,4 +305,19 @@ pub(crate) fn dibujar_subtitulo(
             fila,
         );
     }
+}
+
+/// Los colores oscuros pasan a su versión clara: sobre el fondo negro del
+/// subtítulo no se leerían.
+fn color_legible(color: desert_tiger_app::ColorRetrato) -> Color {
+    use desert_tiger_app::ColorRetrato as C;
+    crate::dibujo_caracteres::color_retrato(match color {
+        C::Rojo => C::RojoClaro,
+        C::Verde => C::VerdeClaro,
+        C::Amarillo => C::AmarilloClaro,
+        C::Azul => C::AzulClaro,
+        C::Magenta => C::MagentaClaro,
+        C::Cian => C::CianClaro,
+        otro => otro,
+    })
 }
