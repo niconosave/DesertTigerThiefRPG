@@ -33,7 +33,8 @@
         'D': (frente: "negro", fondo: Some("blanco")),
         'E': (frente: "negro", fondo: Some("amarillo")),
         'L': (frente: "gris", fondo: Some("rojo")),
-        'M': (frente: "gris", fondo: Some("blanco")),
+        'M': (frente: "gris", fondo: Some("grisOscuro")),
+        'O': (frente: "blanco", fondo: Some("gris")),
     },
         base: (
             arte: r#"
@@ -51,6 +52,7 @@
      █████████████▄▄    
    █████████████████    
    █████████████████▌   
+   █████████████████▌   
 "#,
             estilos: Some(r#"
 000000000000000000000000
@@ -67,10 +69,11 @@
 000777888111133557770000
 000788888878888888777000
 000278887888888887777000
+000278887888888887777000
 "#),
         ),
         rostro: Some((
-            origen: (x: 14, y: 6),
+            origen: (x: 14, y: 7),
             expresiones: {
                 "music": (
                     arte: r#"
@@ -109,7 +112,7 @@ DE
             },
         )),
         parpadeo: Some((
-            origen: (x: 14, y: 7),
+            origen: (x: 14, y: 8),
             intervalo_ms: 4000,
             duracion_ms: 250,
             ojo_cerrado: (
@@ -124,29 +127,35 @@ HI
         // Boca de prueba del PLAN-2026-104, para ver la animación andar;
         // queda para redibujar.
         boca: Some((
-            origen: (x: 16, y: 10),
+            origen: (x: 17, y: 9),
             abierta: (
                 arte: r#"
-▀▀▀
+███
+▄▄ 
 "#,
                 estilos: Some(r#"
-LLL
+445
+555
 "#),
             ),
             dientes: (
                 arte: r#"
-▀▀▀
+███
+🜈═ 
 "#,
                 estilos: Some(r#"
-MMM
+445
+OO5
 "#),
             ),
             u: (
                 arte: r#"
-█▀█
+███
+█⏺ 
 "#,
                 estilos: Some(r#"
-5L5
+445
+OD5
 "#),
             ),
         )),

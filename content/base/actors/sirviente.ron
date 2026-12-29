@@ -26,9 +26,10 @@
             '9': (frente: "grisOscuro", fondo: Some("grisMuyOscuro")),
             'A': (frente: "magentaClaro", fondo: None),
             'B': (frente: "azul", fondo: None),
-            'C': (frente: "cian", fondo: None),
-            'D': (frente: "grisOscuro", fondo: Some("gris")),
+            'C': (frente: "magentaClaro", fondo: Some("grisMuyOscuro")),
+            'D': (frente: "magentaClaro", fondo: Some("grisOscuro")),
             'E': (frente: "negro", fondo: Some("magentaClaro")),
+            'F': (frente: "blanco", fondo:  Some("magentaClaro")),
         },
         base: (
             arte: r#"
@@ -44,6 +45,7 @@
       ▄▀▄██-█   
       ▄▀▄▀▄▀    
 ▄▄███▀▄▀▄▀▄▀▄██ 
+████████████████
 ████████████████
 ████████████████
 "#,
@@ -62,10 +64,11 @@
 BBBB2999999992B0
 BBBB2222222222BB
 BBBBBBBBBBBBBBBB
+BBBBBBBBBBBBBBBB
 "#),
         ),
         rostro: Some((
-            origen: (x: 9, y: 6),
+            origen: (x: 9, y: 7),
             expresiones: {
                 "music": (
                     arte: r#"
@@ -126,7 +129,7 @@ AAEA00
             },
         )),
         parpadeo: Some((
-            origen: (x: 10, y: 7),
+            origen: (x: 10, y: 8),
             intervalo_ms: 5250,
             duracion_ms: 250,
             ojo_cerrado: (
@@ -135,6 +138,39 @@ AAEA00
 "#,
                 estilos: Some(r#"
 HH
+"#),
+            ),
+        )),
+        boca: Some((
+            origen: (x: 9, y: 10),
+            abierta: (
+                arte: r#"
+██▀█
+▀▀▀▀
+"#,
+                estilos: Some(r#"
+AAHA
+CDCA
+"#),
+            ),
+            dientes: (
+                arte: r#"
+██━█
+▀▄▀ 
+"#,
+                estilos: Some(r#"
+AAFA
+9990
+"#),
+            ),
+            u: (
+                arte: r#"
+██⏺█
+▀▀▀▀
+"#,
+                estilos: Some(r#"
+AAEA
+CDCA
 "#),
             ),
         )),

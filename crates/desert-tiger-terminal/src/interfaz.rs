@@ -1715,13 +1715,12 @@ impl Interfaz {
             ));
         }
         self.area_retratos_mapa.set(Some(exterior));
-        // En la viñeta antes del combate el fondo es negro: sin mapa, solo
-        // los retratos del grupo.
+        // En la viñeta antes del combate no se ve el mapa: el fondo de la
+        // terminal y los retratos del grupo.
         if matches!(self.vista, VistaSesion::Preparacion(_)) {
             self.geometria_mapa.set(None);
             frame.render_widget(
-                Block::default()
-                    .style(Style::reset().bg(recursos.paleta.fondo_pantalla(Some(Color::Black)))),
+                Block::default().style(Style::reset().bg(recursos.paleta.fondo_pantalla(None))),
                 area,
             );
             dibujar_retratos_dialogo(

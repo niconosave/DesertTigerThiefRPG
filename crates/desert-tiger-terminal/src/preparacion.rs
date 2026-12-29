@@ -109,13 +109,7 @@ pub(crate) fn dibujar_mesa(frame: &mut Frame<'_>, area: Rect, piezas: &[PiezaVis
     }
     let libre = (i64::from(area.height) - i64::from(reserva) - 1 - alto_mesa).max(0);
     let y_tablon = i64::from(area.y) + 1 + i64::from(alto_piezas) + libre / 2;
-    // Un fondo oscuro detrás, para que las piezas se lean sobre el mapa.
-    let fondo = Style::default().bg(NEGRO);
-    for y in (y_tablon - i64::from(alto_piezas) - 1)..=(y_tablon + 2) {
-        for x in (x0 - 1)..=(x0 + i64::from(ancho_mesa)) {
-            poner(frame, area, x, y, " ", fondo);
-        }
-    }
+    // Sin recuadro detrás: la viñeta ya no muestra el mapa.
     // El tablón y las patas.
     let madera = Style::default().fg(MADERA).bg(MADERA_OSCURA);
     for dx in 0..i64::from(ancho_mesa) {

@@ -4755,7 +4755,7 @@ mod pruebas {
         let retrato = contenido.presentacion().actores()[0]
             .retrato()
             .expect("el príncipe tiene retrato");
-        assert_eq!((retrato.base().ancho(), retrato.base().alto()), (24, 14));
+        assert_eq!((retrato.base().ancho(), retrato.base().alto()), (24, 15));
         let ojo = 7 * 24 + 14;
         assert_eq!(
             retrato.parpadeo().unwrap().ojo_cerrado().celdas()[1].glifo,
