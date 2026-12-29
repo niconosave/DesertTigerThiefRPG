@@ -247,7 +247,7 @@ fn malla(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
     if (x + y) % 2 == 0 {
         ColorRetrato::Azul
     } else {
-        ColorRetrato::Negro
+        ColorRetrato::GrisMuyOscuro
     }
 }
 
@@ -255,7 +255,7 @@ fn escamas(x: usize, y: usize, _: &[bool], _: usize) -> ColorRetrato {
     if (x + y) % 2 == 0 {
         ColorRetrato::Azul
     } else {
-        ColorRetrato::Negro
+        ColorRetrato::Cian
     }
 }
 
@@ -310,28 +310,28 @@ const MALLA: [[Baldosa; 6]; 3] = {
     use ColorRetrato as C;
     [
         [
-            ('∮', C::Azul, Some(C::Negro)),
-            ('∮', C::AzulClaro, Some(C::Negro)),
-            ('∮', C::Magenta, Some(C::Negro)),
-            ('∮', C::Azul, Some(C::Negro)),
-            ('∮', C::Magenta, Some(C::Negro)),
-            ('∮', C::GrisOscuro, Some(C::Negro)),
+            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
+            ('∮', C::AzulClaro, Some(C::GrisMuyOscuro)),
+            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
+            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
+            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
+            ('∮', C::GrisOscuro, Some(C::GrisMuyOscuro)),
         ],
         [
-            ('∮', C::Azul, Some(C::Negro)),
-            ('∮', C::Magenta, Some(C::Negro)),
-            ('∮', C::Azul, Some(C::Negro)),
-            ('∮', C::Magenta, Some(C::Negro)),
-            ('∮', C::AzulClaro, Some(C::Negro)),
-            ('∮', C::Azul, Some(C::Negro)),
+            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
+            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
+            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
+            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
+            ('∮', C::AzulClaro, Some(C::GrisMuyOscuro)),
+            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
         ],
         [
-            ('∮', C::Azul, Some(C::Negro)),
-            ('∮', C::GrisOscuro, Some(C::Negro)),
-            ('∮', C::Magenta, Some(C::Negro)),
-            ('∮', C::Azul, Some(C::Negro)),
-            ('∮', C::Magenta, Some(C::Negro)),
-            ('∮', C::Azul, Some(C::Negro)),
+            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
+            ('∮', C::GrisOscuro, Some(C::GrisMuyOscuro)),
+            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
+            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
+            ('∮', C::Magenta, Some(C::GrisMuyOscuro)),
+            ('∮', C::Azul, Some(C::GrisMuyOscuro)),
         ],
     ]
 };
@@ -340,40 +340,40 @@ const ESCAMAS: [[Baldosa; 10]; 3] = {
     use ColorRetrato as C;
     [
         [
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
         ],
         [
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
         ],
         [
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
-            ('⋏', C::Negro, Some(C::Azul)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
+            ('⋏', C::Azul, Some(C::Cian)),
         ],
     ]
 };
@@ -494,7 +494,38 @@ fn casco(retrato: &RetratoActor, l: &mut Lienzo, c: Casco, crin: ColorRetrato) {
         let oscura = rgb(r / 2, g / 2, b / 2);
         let m = mascara(retrato, l, &[P::Crin]);
         rellenar(l, &m, |x, _, _, _| if x % 2 == 0 { crin } else { oscura });
-        texturar(l, &m, |x, y| crin_patron(x, y, crin, oscura));
+        // En el contorno, el pelo sin fondo y lleno abajo a la derecha, en
+        // diagonal arriba a la izquierda (usuario, 2026-12-29).
+        let (ancho, alto) = (l.ancho as i64, l.alto as i64);
+        let llena = |x: i64, y: i64| {
+            x >= 0
+                && y >= 0
+                && x < ancho
+                && y < alto
+                && m[(2 * y) as usize * l.ancho + x as usize]
+                && m[(2 * y + 1) as usize * l.ancho + x as usize]
+        };
+        let contorno: Vec<bool> = (0..alto)
+            .flat_map(|y| (0..ancho).map(move |x| (x, y)))
+            .map(|(x, y)| {
+                [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                    .iter()
+                    .any(|(dx, dy)| !llena(x + dx, y + dy))
+            })
+            .collect();
+        texturar(l, &m, |x, y| {
+            if contorno[y * ancho as usize + x] {
+                Some(CeldaRetrato {
+                    glifo: '◢',
+                    estilo: Some(EstiloCeldaRetrato {
+                        frente: crin,
+                        fondo: None,
+                    }),
+                })
+            } else {
+                crin_patron(x, y, crin, oscura)
+            }
+        });
     }
     if c == Casco::Cerrado {
         ranura(retrato, l);
