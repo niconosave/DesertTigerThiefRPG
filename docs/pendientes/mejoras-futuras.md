@@ -143,6 +143,15 @@ Revisión completa de la documentación: 2026-12-27.
   eso están los escudos grandes, que la cuenta ya premia. Mirarlo con los
   combates de prueba de la etapa 3. Detalle:
   [contrato 23, §10.8](../tecnica/acciones/23-armas-a-distancia.md).
+  En la etapa 3, una línea sin escudos carga desde unas 18 casillas
+  contra cuatro arqueros y cae antes de llegar.
+- **El fuerte con arqueros en la galería** (2026-12-29): un combate de
+  prueba en un fuerte con varios guardias, para ver tirar desde las
+  aspilleras. El fuerte forzado de hoy tiene un solo guardia que pelea.
+  Detalle: [contrato 23, §10.9](../tecnica/acciones/23-armas-a-distancia.md).
+- **Resistir bajo los tiros** (2026-12-29): ver si el plan Resistir se
+  queda recibiendo flechas sin moverse; si pasa, proponer su cambio de
+  plan (contrato 23, §10.8, punto 5).
 
 ## Escenarios y personajes
 

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (2026-12-29); etapas 1 y 2 hechas (PLAN-2026-106 y 107); revisión de la etapa 3 aprobada (§10.8) |
+| Estado | Aprobado (2026-12-29); las tres etapas hechas (PLAN-2026-106, 107 y 108) |
 | Versión | 0.1 |
 | Fecha | 2026-12-29 |
 | Diseño | [Armas a distancia](../../diseno/armas-a-distancia.md), aprobado el 2026-12-29 (respuestas en su §11) |
@@ -670,6 +670,46 @@ Pruebas: una de la lectura (no cuenta al que tiene un rival pegado ni la
 casilla pegada a uno de sus compañeros, y el muro tapa) y una de la cuenta
 del tiempo (esperar a tiro cuesta, fuera de alcance no). Se miden los
 milisegundos por pulso. Va en el PLAN-2026-108.
+
+### 10.9. Lo que cambió al programarla (2026-12-29)
+
+- **La alerta** *(agregado al programar)*. Desde lejos ningún bando entraba
+  en combate: la alerta salía solo de que un rival pudiera llegar a pegar en
+  12 pulsos, y sin alerta no se decide ninguna maniobra. Ahora también pone
+  en alerta, a los dos bandos, que un tirador tenga a un rival a tiro en 12
+  pasos o menos (`amenaza_mas_cercana`, `tiro_mas_cercano`). Es el punto 8
+  de la revisión.
+- **A cubierto** es detrás de algo que tapa la línea: un rival tiene la
+  casilla en su alcance, pero no la ve. La primera versión tomaba también
+  las casillas fuera del alcance, y la línea se iba un paso para atrás en
+  vez de tirar.
+- **Los caminos** (punto 6): el costo de los tiros va en las rutas de
+  `ir_tactico`. ~~Y la guardia paso a paso.~~ La guardia tiene su propia
+  cuenta de exposición y no lo usa.
+- **La lectura** vive en `direccion/postura/tiros.rs`, dentro del
+  evaluador, y no en `Mapas`: los caminos la toman del evaluador del pulso.
+  Lo que tapa y cubre cada casilla se guarda en la pizarra
+  (`LineasDeTiro`), y la regla de la línea y la de la cobertura son las
+  mismas funciones para la vista, el tiro y la IA.
+- **La formación del pulso se guarda** (`ClaveFormacion`): esperar,
+  cargar y la contracarga preguntaban lo mismo hasta tres veces por pulso.
+- **El fuerte con arqueros** salió de los combates de prueba: el fuerte
+  forzado de las pruebas tiene un solo guardia que pelea. Queda en
+  pendientes.
+
+**Lo medido**, cinco semillas por combate:
+
+| Combate | Antes | Ahora |
+|---|---|---|
+| Arcos cortos, a tiro | tiran desde el primer pulso, ~3 ms | igual, 2 a 5 ms |
+| Arcos cortos, lejos | forman a 24 casillas y esperan | se acercan, tiran desde el pulso 20 y pelean, 3 a 6 ms |
+| Línea con dos arqueros contra una línea, lejos | — | el bando con arcos gana en cuatro de cinco, 4 ms |
+| Una línea contra cuatro arqueros, lejos | — | la línea no espera: carga y va por los arqueros, pero cae antes de llegar; 5 a 7,5 ms |
+
+La línea contra los cuatro arqueros pierde siempre: son cuatro arcos contra
+gente sin escudo ni armadura. Se juzga la decisión, y la decisión es la del
+diseño. Los hostigadores con jabalinas usan clases del contenido: se juegan
+en la serie de `--combates`, no en las pruebas del núcleo.
 
 ## 11. El contenido
 
