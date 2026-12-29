@@ -231,8 +231,9 @@ la lanza. El usuario los puede cambiar.
   casco, abierto o cerrado, y lo llevan en la mano derecha. Se ve su parte de
   arriba, hasta la fila de la visera (sin visera, hasta lo alto de la
   cabeza), con la crin si la tiene, abajo y delante del busto, centrada en el
-  brazo de adelante. Con el casco en la mano no se ve el arma *(agregado
-  mío)*.
+  brazo de adelante. ~~Con el casco en la mano no se ve el arma *(agregado
+  mío)*.~~ Al hablar están descansando: sin armas en la mano ni escudo en el
+  brazo, con o sin casco (usuario, 2026-12-29).
 - **Sin `D` marcada** (usuario, 2026-12-29), la lanza y el arma suponen el
   brazo de adelante a la izquierda del cuerpo: el medio del tercio izquierdo
   de lo dibujado en la última fila. ~~Sin grilla, a un cuarto del ancho.~~ Sin

@@ -69,7 +69,7 @@ fn pruebas() -> Vec<(&'static str, EquipoPuesto)> {
             ]),
         ),
         (
-            "Al hablar: caballero con el casco abierto en la mano",
+            "Al hablar: caballero, casco abierto en la mano, sin armas ni escudo",
             con(&[
                 a(Armadura::GambesonMalla),
                 c(Casco::Abierto),
@@ -79,7 +79,7 @@ fn pruebas() -> Vec<(&'static str, EquipoPuesto)> {
             .al_hablar(),
         ),
         (
-            "Al hablar: pesado con el casco cerrado en la mano",
+            "Al hablar: pesado, casco cerrado en la mano, sin armas ni escudo",
             con(&[
                 a(Armadura::Coraza),
                 c(Casco::Cerrado),

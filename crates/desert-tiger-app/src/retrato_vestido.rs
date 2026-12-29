@@ -31,14 +31,14 @@ impl EquipoPuesto {
         *self == Self::default()
     }
 
-    /// Para hablar, el casco se saca y se lleva en la mano derecha, que deja
-    /// el arma *(agregado mío)*.
+    /// Para hablar están descansando: sin armas en la mano ni escudo en el
+    /// brazo, y el casco se lo sacan y lo llevan en la mano derecha
+    /// (usuario, 2026-12-29).
     pub fn al_hablar(mut self) -> Self {
-        if let Some(c) = self.casco.take() {
-            self.casco_en_la_mano = Some(c);
-            self.lanza = false;
-            self.en_mano = None;
-        }
+        self.casco_en_la_mano = self.casco.take();
+        self.escudo = None;
+        self.lanza = false;
+        self.en_mano = None;
         self
     }
 
