@@ -488,10 +488,13 @@ impl Encuentro {
     /// vino a buscar, que se queda en su lugar, detrás de los que acometen.
     pub(in crate::encuentros) fn acometen(&self, aliado: bool, linea: &[IdFicha]) -> Vec<IdFicha> {
         let protegido = aliado.then(|| self.protegido()).flatten().map(|(f, _)| f);
+        // Quien rinde más tirando no corre: se queda y tira (contrato 23,
+        // §9.1).
         let acometen: Vec<IdFicha> = linea
             .iter()
             .copied()
             .filter(|f| Some(*f) != protegido)
+            .filter(|f| !self.indice_de(*f).is_some_and(|i| self.se_queda_tirando(i)))
             .collect();
         if acometen.is_empty() {
             linea.to_vec()

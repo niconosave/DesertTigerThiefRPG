@@ -473,6 +473,55 @@ hoy. No hay maniobra nueva ni papel nuevo.
 Lo que se ajusta al empezar la etapa: cuánto vale cada ronda de tiro frente a
 un paso de camino. Para medirlo, los combates de prueba del diseño (§7).
 
+### 9.1. Revisión antes de la etapa (2026-12-29)
+
+Con el código revisado de nuevo, cambia el punto 3: en vez de meter el tiro
+como una opción más dentro de la búsqueda de puestos, hay **una sola
+decisión antes**, por persona, que usan las dos puertas por donde hoy se
+decide quién ataca:
+
+- **`acometen`** (`direccion/combate.rs`): quién corre en una carga. La usan
+  la carga, la carrera y lo que la IA imagina del choque.
+- **`puestos_de_ataque`** (`maniobras/cargar.rs`): adónde va a atacar cada
+  uno. La usan pelear, ir por el jefe y la carga.
+
+La búsqueda de puestos simula el choque entero, y meterle una opción que no
+toca a nadie la desarmaba. Una decisión antes es más simple, se ve en el
+registro y no repite la cuenta.
+
+**`se_queda_tirando(i)`** (en `direccion/golpe.rs`, junto a
+`tiro_desde_el_lugar`) compara dos cosas en la misma ventana de pulsos, la de
+la carrera de hoy (`CARRERA`, 6):
+
+- **Tirar:** lo que hiere por pulso tirándole al mejor blanco que tiene
+  (la cuenta del tiro de la etapa 1, con la cobertura y las salvaciones, en
+  milésimos de herida como `Combatiente::hiere`), por los pulsos de la
+  ventana, y como mucho por la munición que le queda.
+- **Ir a pelear:** lo que hiere por pulso a mano a ese mismo blanco
+  (`Combatiente::hiere`), por los pulsos que le quedan de la ventana después
+  de llegar: la distancia en pasos.
+
+Se queda si tirar rinde igual o más. Sin blanco al que tirar sin miedo, o sin
+munición, va a pelear. Así salen solas las reglas del diseño:
+
+1. **Dónde se para.** En la formación (`asignar`), después del jefe, los que
+   se quedarían tirando eligen primero entre las casillas que quedan, de la
+   más segura a la menos. El largo de la línea no cambia.
+2. **No corre.** `acometen` deja afuera a quien se queda tirando; si todos
+   se quedarían, corren todos, como hoy cuando nadie queda. Su papel es
+   `Linea` en su casilla, y la regla de la etapa 1 lo hace tirar.
+3. **No va a buscar puesto.** `puestos_de_ataque` lo deja afuera: queda en su
+   lugar y tira. Cuando se le acaba la munición o el blanco queda pegado a
+   uno de los suyos, la decisión cambia y entra como cualquiera.
+4. **Las jabalinas** (8 casillas, 2 heridas y 3 tiros) casi siempre rinden
+   tirando mientras el rival se acerca, y después de los tres tiros van a
+   pelear. El arco, con 12 flechas, se queda más.
+
+Pruebas: una de `se_queda_tirando` (el arquero lejos se queda, el que tiene
+el rival a un paso va a pelear, sin munición va a pelear) y una de que el
+que se queda no figura entre los que corren. Se mide en `--combates
+"Tiros"`. Va en el PLAN-2026-107.
+
 ## 10. Etapa 3: la IA frente a quien tira
 
 ### 10.1. La lectura de los tiros

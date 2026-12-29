@@ -164,6 +164,9 @@ pub(in crate::encuentros) struct Evaluador {
     pelean: BTreeMap<IdFicha, choque::Combatiente>,
     /// Llegadas de cada ficha, calculadas una vez por evaluador.
     llegadas: std::cell::RefCell<BTreeMap<IdFicha, std::rc::Rc<BTreeMap<Posicion, u8>>>>,
+    /// Los propios que rinden más tirando desde su lugar (contrato 23,
+    /// §9.1): en la formación eligen después del jefe.
+    tiran: BTreeSet<IdFicha>,
 }
 
 /// Las casillas transitables del lugar conocido, con sus pasos y contactos.
@@ -390,6 +393,11 @@ impl Evaluador {
                 .map(|f| (f.id, choque::Combatiente::de(enc, f)))
                 .collect(),
             llegadas: Default::default(),
+            tiran: propios
+                .iter()
+                .filter(|f| enc.indice_de(f.id).is_some_and(|i| enc.se_queda_tirando(i)))
+                .map(|f| f.id)
+                .collect(),
         }
     }
 

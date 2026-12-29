@@ -318,4 +318,25 @@ mod pruebas {
         ubicar(&mut e, &[(1, 13, 8)]);
         assert_eq!(e.tiro_desde_el_lugar(a), None);
     }
+
+    #[test]
+    fn se_queda_tirando_si_rinde_mas_que_ir_a_pelear() {
+        let mut e = a_tiro();
+        let (a, b, c) = (indice(&e, 0), indice(&e, 3), indice(&e, 1));
+        // Con arco y el rival lejos, no llega a pelear: se queda tirando.
+        e.fichas[a].equipo.distancia = Some(ArmaDistancia::ArcoCorto);
+        ubicar(&mut e, &[(3, 20, 8)]);
+        assert!(e.se_queda_tirando(a));
+        // Y no corre en la carga.
+        let (ga, gc) = (e.fichas[a].id, e.fichas[c].id);
+        assert_eq!(e.acometen(true, &[ga, gc]), vec![gc]);
+        // Sin munición, va a pelear.
+        e.fichas[a].equipo.municion_gastada = 12;
+        assert!(!e.se_queda_tirando(a));
+        // Con tres cuchillos y el rival a dos pasos, rinde más pelear.
+        let mut e = a_tiro();
+        ubicar(&mut e, &[(3, 10, 8)]);
+        assert!(e.puede_tirar(&e.fichas, a, b));
+        assert!(!e.se_queda_tirando(a));
+    }
 }

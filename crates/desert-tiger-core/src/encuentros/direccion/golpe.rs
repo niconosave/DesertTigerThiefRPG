@@ -125,6 +125,18 @@ pub(in crate::encuentros) fn elegir(e: &Encaro, medios: &[Medio]) -> (FormaDeGol
     }
 }
 
+/// Cuánto de dejarlo fuera de combate hace cada intento, con lo que
+/// salvan sus piezas; 0 si no hay camino.
+fn rinde(e: &Encaro, medios: &[Medio]) -> f64 {
+    let (forma, Some(costo)) = elegir(e, medios) else {
+        return 0.0;
+    };
+    let pasa: f64 = equipo::caras_salvacion(e, forma.medio)
+        .map(|c| f64::from(20 - c) / 20.0)
+        .product();
+    costo.den as f64 / (20.0 * costo.num.max(1) as f64) * pasa
+}
+
 impl Encuentro {
     /// Cómo golpea `i` a `j` en `fichas`: con qué arma y adónde.
     pub(in crate::encuentros) fn como_golpear(
@@ -157,6 +169,28 @@ impl Encuentro {
     /// El intento de atacar a `j`, con la forma que elige la IA.
     pub(in crate::encuentros) fn atacar(&self, i: usize, j: usize) -> Intento {
         Intento::Atacar(j, self.como_golpear(&self.fichas, i, j))
+    }
+
+    /// Si a `i` le rinde más quedarse tirando que ir a pelear (contrato 23,
+    /// §9.1): lo que hiere al mejor blanco en la ventana de una carrera,
+    /// tirando o a mano después de llegar.
+    pub(in crate::encuentros) fn se_queda_tirando(&self, i: usize) -> bool {
+        let Some(Intento::Tirar(j, forma)) = self.tiro_desde_el_lugar(i) else {
+            return false;
+        };
+        let f = &self.fichas[i];
+        let ventana = u32::from(super::postura::CARRERA);
+        let mut encaro = self.encaro(&self.fichas, i, j);
+        encaro.cobertura = self.cobertura(f.posicion, self.fichas[j].posicion);
+        let tiros = ventana.min(u32::from(f.equipo.municion()));
+        let tirar = rinde(&encaro, &[forma.medio]) * f64::from(tiros);
+        let mano = self.encaro(&self.fichas, i, j);
+        let armas: Vec<Arma> = f.equipo.armas().collect();
+        let alcance = u32::from(Self::alcance_golpe(f));
+        let pasos =
+            u32::from(distancia(f.posicion, self.fichas[j].posicion)).saturating_sub(alcance);
+        let pelear = rinde(&mano, &a_mano(&armas)) * f64::from(ventana.saturating_sub(pasos));
+        tirar >= pelear
     }
 
     /// El tiro de quien se queda en su lugar (contrato 23, §7): al rival

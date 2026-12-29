@@ -233,9 +233,28 @@ impl Evaluador {
             libres.remove(&segura);
             reparto.push((jefe, segura));
         }
+        // Los que se quedan tirando eligen después del jefe, de la casilla
+        // más segura a la menos (contrato 23, §9.1).
+        let mut tiradores: Vec<IdFicha> = actores
+            .iter()
+            .copied()
+            .filter(|id| Some(*id) != lider && self.tiran.contains(id))
+            .collect();
+        tiradores.sort();
+        for id in &tiradores {
+            let segura = libres
+                .iter()
+                .copied()
+                .filter(|k| tiempo(*id, *k) != SIN_LLEGADA)
+                .min_by_key(|k| (exposicion[*k], Reverse(casillas[*k].1), *k));
+            if let Some(k) = segura {
+                libres.remove(&k);
+                reparto.push((*id, k));
+            }
+        }
         let mut pares: Vec<(u8, usize, IdFicha)> = actores
             .iter()
-            .filter(|id| Some(**id) != lider)
+            .filter(|id| Some(**id) != lider && !reparto.iter().any(|(r, _)| r == *id))
             .flat_map(|id| libres.iter().map(move |k| (*id, *k)))
             .map(|(id, k)| (tiempo(id, k), k, id))
             .collect();

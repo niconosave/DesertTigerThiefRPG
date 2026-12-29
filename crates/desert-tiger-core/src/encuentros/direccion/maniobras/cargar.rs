@@ -328,7 +328,14 @@ impl Encuentro {
         actores: &[IdFicha],
         foco: Option<IdFicha>,
     ) -> BTreeMap<IdFicha, Puesto> {
-        evaluador.ubicar_ataque(actores, foco, |f| {
+        // Quien se queda tirando no busca puesto: tira desde su lugar
+        // (contrato 23, §9.1).
+        let actores: Vec<IdFicha> = actores
+            .iter()
+            .copied()
+            .filter(|f| !self.indice_de(*f).is_some_and(|i| self.se_queda_tirando(i)))
+            .collect();
+        evaluador.ubicar_ataque(&actores, foco, |f| {
             self.direccion.movimientos.get(&f).map(|m| m.destino)
         })
     }
