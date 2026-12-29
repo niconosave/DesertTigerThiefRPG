@@ -203,7 +203,11 @@ fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
         let anterior = leer_arte(retrato.base.arte)?;
         // Mantener el tamaño anterior como mínimo conserva los anclajes de las capas.
         let dimensiones = (anterior[0].len() as u16, anterior.len() as u16);
-        let (base, nuevos) = construir_grafico(escena, &paleta, dimensiones)?;
+        let anteriores: Option<String> =
+            retrato.base.estilos.map(leer_raw).transpose()?.flatten();
+        let anteriores = anteriores.as_deref().map(filas);
+        let (base, nuevos) =
+            construir_grafico(escena, &paleta, dimensiones, anteriores.as_deref())?;
         cambios.push((
             rango(documento, retrato.base.arte),
             bloque_grafico(&base.arte),
@@ -233,7 +237,7 @@ fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
             cambios.push((inicio..inicio, entradas));
         }
     } else {
-        let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0))?;
+        let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0), None)?;
         let nuevo = format!("Some({})", retrato_nuevo(&base, &paleta)?);
         cambios.push((rango(documento, actor.retrato), nuevo));
     }
@@ -254,7 +258,7 @@ fn crear_actor(ruta: &Path, escena: &Escena) -> io::Result<String> {
         .ok_or_else(|| {
             invalido("Usá un nombre como guardia_del_puerto.ron para un actor nuevo.")
         })?;
-    let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0))?;
+    let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0), None)?;
     let actor = ActorNuevo {
         clave: nombre.to_owned(),
         nombre: nombre.replace('_', " "),
@@ -288,6 +292,7 @@ fn construir_grafico(
     escena: &Escena,
     paleta: &BTreeMap<char, Estilo>,
     minimo: (u16, u16),
+    anteriores: Option<&[Vec<char>]>,
 ) -> io::Result<(Grafico, BTreeMap<char, ColorRon>)> {
     let lienzo = escena.rasterizar();
     let mut claves = BTreeMap::new();
@@ -319,6 +324,21 @@ fn construir_grafico(
                 )));
             }
             arte.push(glifo);
+            // Se conserva la letra de estilo que tenía el carácter si sigue
+            // valiendo: el mismo color, o un carácter vacío y sin fondo, que
+            // no se ve. Así el archivo no cambia sin motivo.
+            let vacio = glifo == ' ' && estilo.fondo.is_none();
+            let conservada = anteriores
+                .and_then(|a| a.get(y as usize)?.get(x as usize).copied())
+                .filter(|c| {
+                    paleta
+                        .get(c)
+                        .is_some_and(|e| *e == estilo || (vacio && e.fondo.is_none()))
+                });
+            if let Some(clave) = conservada {
+                estilos.push(clave);
+                continue;
+            }
             let clave = match claves.entry(estilo) {
                 std::collections::btree_map::Entry::Occupied(entrada) => *entrada.get(),
                 std::collections::btree_map::Entry::Vacant(entrada) => {
@@ -442,6 +462,7 @@ fn leer_paleta(valor: &RawValue) -> io::Result<BTreeMap<char, Estilo>> {
             let terminal = |nombre: &str| {
                 crate::color::ColorTerminal::TODOS
                     .into_iter()
+                    .chain([crate::color::ColorTerminal::Reset])
                     .find(|c| c.nombre() == nombre)
             };
             Ok((
@@ -459,6 +480,7 @@ fn leer_paleta(valor: &RawValue) -> io::Result<BTreeMap<char, Estilo>> {
 fn leer_color(color: &str) -> io::Result<Rgb> {
     if let Some(c) = crate::color::ColorTerminal::TODOS
         .into_iter()
+        .chain([crate::color::ColorTerminal::Reset])
         .find(|c| c.nombre() == color)
     {
         return Ok(c.rgb());
@@ -496,6 +518,32 @@ mod pruebas {
     const PRINCIPE: &str = include_str!("../../../content/base/actors/principe_perdido.ron");
     const ZAHRIM: &str = include_str!("../../../content/base/actors/zahrim.ron");
     const LUGAR: &str = include_str!("../../../content/base/places/tazar.ron");
+
+    /// Los retratos del grupo se abren y se guardan sin cambios: se
+    /// conservan las caras, el parpadeo, la boca, las partes del cuerpo y el
+    /// color «reset».
+    #[test]
+    fn abre_y_guarda_los_retratos_del_grupo_sin_perder_nada() {
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base/actors");
+        let carpeta = std::env::temp_dir().join(format!("editor-grupo-{}", std::process::id()));
+        fs::create_dir_all(&carpeta).unwrap();
+        for nombre in ["bandido.ron", "sirviente.ron", "principe_perdido.ron"] {
+            let original = fs::read_to_string(raiz.join(nombre)).unwrap();
+            let escena = abrir(&raiz.join(nombre), original.clone()).unwrap();
+            let destino = carpeta.join(nombre);
+            fs::write(&destino, &original).unwrap();
+            let guardado = exportar(&escena, &destino).unwrap().documento;
+            for campo in ["partes_del_cuerpo", "parpadeo", "boca", "rostro", "\"reset\""] {
+                assert_eq!(
+                    guardado.contains(campo),
+                    original.contains(campo),
+                    "{nombre}: {campo}"
+                );
+            }
+            assert_eq!(guardado, original, "{nombre} cambió al guardarlo sin tocarlo");
+        }
+        let _ = fs::remove_dir_all(&carpeta);
+    }
 
     #[test]
     fn conserva_colores_de_terminal_y_rgb_como_estilos_distintos() {
