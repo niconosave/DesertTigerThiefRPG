@@ -42,7 +42,9 @@ Revisión completa de la documentación: 2026-12-27.
   - ir sin armas a propósito;
   - las armas a distancia;
   - las ilustraciones sobre el mapa mientras se cuenta;
-  - el casco sobre la cabeza del retrato;
+  - ~~el casco sobre la cabeza del retrato~~ **en diseño** desde el
+    2026-12-29, con todo el equipo:
+    [equipo sobre el retrato](../diseno/equipo-sobre-el-retrato.md);
   - el protector y las demás personalidades;
   - los planes cuando el jugador va en el grupo de otro.
 - **Elegir la hora o esperar la hora indicada**, y la luz de noche (se ve

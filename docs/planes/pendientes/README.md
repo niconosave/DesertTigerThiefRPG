@@ -62,6 +62,16 @@ técnico, el [contrato 20](../../tecnica/acciones/20-caminos-de-infiltracion.md)
 ~~Espera el visto bueno del usuario a los cambios de la última versión.~~ Primera entrega en código (2026-12-27): etapas 0 a 6;
 falta la prueba jugable del usuario (paso 24).
 
+## Antes del combate: el equipo sobre el retrato
+
+El [PLAN-2026-105](./2026-12-29-105-equipo-sobre-el-retrato.md) pone el equipo
+sobre el busto de cada retrato en el montaje de la viñeta: la armadura y el
+casco con la forma de cada personaje, sacada de su mapa del cuerpo, el escudo
+y la lanza. Su diseño es el del
+[equipo sobre el retrato](../../diseno/equipo-sobre-el-retrato.md) y su diseño
+técnico, el [contrato 22](../../tecnica/acciones/22-equipo-sobre-el-retrato.md).
+Espera el visto bueno del usuario.
+
 ## Rescatar personas
 
 [PLAN-2026-050](./2026-11-20-50-rescatar-personas.md) implementa la operación para
