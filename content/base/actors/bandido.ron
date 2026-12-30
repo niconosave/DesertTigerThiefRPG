@@ -13,6 +13,9 @@
     ],
     retrato: Some((
     paleta: {
+            '<': (frente:"amarillo",fondo:Some("magenta")),
+            ':': (frente:"gris",fondo:Some("blanco")),
+            ';': (frente:"blanco",fondo:Some("amarillo")),
             '/': (frente:"negro",fondo:Some("gris")),
             '!': (frente:"amarillo",fondo:Some("gris")),
             '#': (frente:"grisMuyOscuro",fondo:Some("gris")),
@@ -28,7 +31,7 @@
             '.': (frente:"negro",fondo:Some("azul")),
         '0': (frente: "gris", fondo: None),
         'H': (frente: "gris", fondo: Some("reset")),
-        'I': (frente: "rojo", fondo: Some("reset")),
+        'I': (frente: "negro", fondo: Some("reset")),
         'J': (frente: "negro", fondo: Some("reset")),
         'K': (frente: "amarilloClaro", fondo: Some("reset")),
         '1': (frente: "rojoClaro", fondo: None),
@@ -57,15 +60,15 @@
                         
                         
           ██▄█          
-        ▐███████▄▄      
-       ▐████▚█▏)████    
-       ▐███████▊████    
-       ▐█▚███████▀▀     
-       ▐█▜▅▛█▞███       
-   ▄▄▄▄██▚▚▚▚█▞███▄▄▄   
- ▄█▚▜▅█▞███████████▞█▄  
- ▐▅▃█▞█▞█████████████▄  
- ██▞█▞███████████████▞  
+        ▐█▒█░██░▄▄      
+       ▐█▓█▓▒▓▏)▒███    
+       ▐▓█▒█▒▒▓▊▓██▓    
+       ▐█▓▒░█████▀▀     
+       ▐▓▜▅▛▓░▓▒▓       
+   ▄▄▄▄██▓▒▒░▒░▓▓█▄▄▄   
+ ▄▓▒▜▅▒▓███████████░░▄  
+ ▐▅▃▒▓░░███████████▓░▄  
+ ░█▒▒░█████████████▓▒░  
 "#,
             estilos: Some(r#"
 000000000000000000000000
@@ -74,15 +77,15 @@
 000000000000000000000000
 000000001111111111000000
 000000111123221111000000
-000000112232344333300000
-000000122323!4JK63320000
-000000023232555/54450000
-000000022$33222555550000
-000000011EEE3!5550000000
-00021))**$$$$3!55*333000
-011$EE3+,**********+3(00
-0EEE3+0O,**********00(00
-0(3+0O--.,,*******,00+00
+0000001122$2$44$33300000
+000000122$2!::JKE3320000
+00000002$2$2:::/:44:0000
+000000022$$$222555550000
+00000001$EEE!!:::0000000
+00023<<**$$$$!!::*333000
+01$$EE;:,**********;;(00
+0EEE!:::,**********:;(00
+0$3!;:--.,,*******,::;00
 "#),
         ),
         rostro: Some((
@@ -172,24 +175,6 @@ OD5
 "#),
             ),
         )),
-        // Las partes del cuerpo: dónde puede ir el equipo (el casco y la
-        // armadura). Una letra por carácter de la base, como en estilos. Lo
-        // que no se marca no se dibuja.
-        //   .  ninguna
-        //   A  arriba de la cabeza
-        //   O  costado de la cabeza, donde está la oreja
-        //   C  cara
-        //   M  mejillas: las tapan los cascos con protección para los cachetes
-        //   U  cuello
-        //   P  pecho
-        //   D  brazo derecho, con el hombro: el de adelante, a la izquierda
-        //   I  brazo izquierdo, con el hombro: el de atrás, a la derecha,
-        //      medio tapado por el pecho
-        //   V  visera, arriba de los ojos
-        //   N  nuca: la parte de atrás de la cabeza
-        //   T  lo que sobresale hacia atrás desde la nuca (casco romano)
-        //   E  extensión de arriba: lo alto de los cascos cónicos o altos
-        //   R  crin
         partes_del_cuerpo: Some(r#"
 ........................
 ........................
@@ -198,9 +183,9 @@ OD5
 ........RRRRR.RR........
 .....RRRRR..RRRRR.......
 .....RRRRTTTVVVVVV......
-...RRRRRTTMMMCCCCCCC....
-...RR.TTT...MMMCCCCC....
-............MMMCCCC.....
+...RRRRRTTTTTMCCCCCC....
+...RR.TTT...MMMMMCCC....
+............MMMMCCC.....
 ........................
 .......PPUUUUUUUUP......
 ........PPPPPPPPPPP.....

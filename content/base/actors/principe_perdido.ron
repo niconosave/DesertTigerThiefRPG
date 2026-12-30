@@ -12,6 +12,9 @@
     ],
     retrato: Some((
         paleta: {
+            '!': (frente:"magenta",fondo:Some("magentaClaro")),
+            '#': (frente:"cian",fondo:Some("azul")),
+            '$': (frente:"amarillo",fondo:Some("azul")),
             '0': (frente: "gris", fondo: None),
             'H': (frente: "magentaClaro", fondo: Some("reset")),
             'I': (frente: "negro", fondo: Some("reset")),
@@ -40,34 +43,34 @@
                         
                         
                         
-        ▐████████▄      
-      ▐███████████      
-      ▐██████████▀      
-       ▀█████▏o█        
+        ▐██████▒▓▄      
+      ▐▓██████▒░▒▓      
+      ▐░▓▓▓▓▓▒▓▒█▀      
+       ▀░▓░█▓▏o░        
          ███████🭏       
          ███████        
          ██████         
- ▄▄▄▄█████████████▄▄    
-█████████████████████   
-█████████████████████   
-█████████████████████   
+ ▄▄▄▄░░║████████║░▄▄    
+██████░╚════════╝▒▒██   
+██████░▒▒▒▒▒▒▒▒▒▒▒▒██   
+██████░░░▒▒▒▒▒▒▒▒▒░██   
 "#,
             estilos: Some(r#"
 000000000000000000000000
 000000000000000000000000
 000000000000000000000000
 000000000000000000000000
-000000001G22222121000000
-0000001G222222F321000000
-00000031222GGF4413000000
-0000000311174IJ670000000
+000000001G22222GG1000000
+0000001G222222GGGG000000
+0000003GGGGGGG!!13000000
+00000003GGG7!IJ!70000000
 000000000777666666000000
 000000000777666600000000
 000000000777777100000000
-077558897777777798770000
-777777899999999998877000
-777777888888888888877000
-777777888888888888877000
+07755##$77777777$#770000
+777777#$$$$$$$$$$##77000
+777777#############77000
+777777#############77000
 "#),
         ),
         rostro: Some((
@@ -75,56 +78,56 @@
             expresiones: {
                 "music": (
                     arte: r#"
-████
-█▀▀█
+▓▒▓▒
+▓▀▀░
 ████
 ██-█
 "#,
                     estilos: Some(r#"
-1344
-4HH6
+GG!!
+!HH!
 6666
 66E6
 "#),
                 ),
                 "scared": (
                     arte: r#"
-██🯐██▀
-█(o█  
+▓▒🯐▒█▀
+▓(o░  
 ████🭏 
 ████  
 "#,
                     estilos: Some(r#"
-13D413
-4IJ670
+GGD!13
+!IJ!70
 666666
 666600
 "#),
                 ),
                 "angry": (
                     arte: r#"
-██𜰉██▀
-█(o█  
+▓▒𜰉▒█▀
+▓(o░  
 ████🭏 
 ██₤█  
 "#,
                     estilos: Some(r#"
-13D413
-4IJ670
+GGD!13
+!IJ!70
 666666
 66E600
 "#),
                 ),
                 "happy": (
                     arte: r#"
-█████▀
-█▏o█  
+▓▒▓▒█▀
+▓▏o░  
 ████🭏 
 ██◥█  
 "#,
                     estilos: Some(r#"
-134413
-4IJ670
+GG!!13
+!IJ!70
 666666
 66E600
 "#),
@@ -159,11 +162,9 @@ CCC6
             dientes: (
                 arte: r#"
 ███━
-███ 
 "#,
                 estilos: Some(r#"
 666K
-7770
 "#),
             ),
             u: (
@@ -177,31 +178,13 @@ CCC6
 "#),
             ),
         )),
-        // Las partes del cuerpo: dónde puede ir el equipo (el casco y la
-        // armadura). Una letra por carácter de la base, como en estilos. Lo
-        // que no se marca no se dibuja.
-        //   .  ninguna
-        //   A  arriba de la cabeza
-        //   O  costado de la cabeza, donde está la oreja
-        //   C  cara
-        //   M  mejillas: las tapan los cascos con protección para los cachetes
-        //   U  cuello
-        //   P  pecho
-        //   D  brazo derecho, con el hombro: el de adelante, a la izquierda
-        //   I  brazo izquierdo, con el hombro: el de atrás, a la derecha,
-        //      medio tapado por el pecho
-        //   V  visera, arriba de los ojos
-        //   N  nuca: la parte de atrás de la cabeza
-        //   T  lo que sobresale hacia atrás desde la nuca (casco romano)
-        //   E  extensión de arriba: lo alto de los cascos cónicos o altos
-        //   R  crin
         partes_del_cuerpo: Some(r#"
+..........RRRRR.........
+.............RRR........
+..............RR........
+...............E........
+...............E........
 ........................
-...........RR...........
-.........RRRE...........
-......RRRRREEE..........
-......RR................
-.....R..................
 ..............VVVV......
 ...........OMCCC........
 .......TTNOOMMCC........
@@ -212,6 +195,8 @@ DDDDDD.............II...
 DDDDDD.............II...
 DDDDDD.............II...
 "#),
+        // El casco deja un agujero para el turbante: en la mano, el genérico.
+        casco_generico: true,
     )),
     politica: Ninguna,
 )

@@ -5,51 +5,57 @@
     objetos: [],
     glifos_lienzo: {
         (0, 0): (
-            glifo: '▎',
+            glifo: '▙',
             tinta: (
-                frente: Some((190, 195, 205)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (1, 0): (
-            glifo: '▎',
-            tinta: (
-                frente: Some((190, 195, 205)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (2, 0): (
-            glifo: '▎',
-            tinta: (
-                frente: Some((190, 195, 205)),
+                terminal_frente: Some(Magenta),
+                frente: Some((128, 0, 128)),
                 fondo: None,
                 sin_fondo: true,
             ),
         ),
         (0, 1): (
-            glifo: '█',
+            glifo: '⇙',
             tinta: (
-                frente: Some((80, 45, 25)),
+                terminal_frente: Some(CianClaro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((0, 255, 255)),
+                fondo: Some((128, 0, 128)),
+            ),
+        ),
+        (1, 0): (
+            glifo: '▄',
+            tinta: (
+                terminal_frente: Some(Magenta),
+                frente: Some((128, 0, 128)),
                 fondo: None,
                 sin_fondo: true,
             ),
         ),
         (1, 1): (
-            glifo: '█',
+            glifo: '⇙',
             tinta: (
-                frente: Some((80, 45, 25)),
+                terminal_frente: Some(CianClaro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((0, 255, 255)),
+                fondo: Some((128, 0, 128)),
+            ),
+        ),
+        (2, 0): (
+            glifo: '▟',
+            tinta: (
+                terminal_frente: Some(Magenta),
+                frente: Some((128, 0, 128)),
                 fondo: None,
                 sin_fondo: true,
             ),
         ),
         (2, 1): (
-            glifo: '█',
+            glifo: '⇙',
             tinta: (
-                frente: Some((80, 45, 25)),
-                fondo: None,
-                sin_fondo: true,
+                terminal_frente: Some(CianClaro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((0, 255, 255)),
+                fondo: Some((128, 0, 128)),
             ),
         ),
     },
