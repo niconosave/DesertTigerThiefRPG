@@ -614,7 +614,7 @@ tratar al trepador como si ya estuviera en el piso superior.
 ### 6.5. Salto (decisiones 2026-12-24)
 
 1. **Tabla de dificultad por distancia elegida:** 2→3, 3→6, 4→9, 5→12 (d20
-   simple, sin modificadores; éxito 90/75/60/45 %). Distancia 1 es caminar.
+   simple, ~~sin modificadores~~ con la armadura de §6.6 como único modificador; éxito 90/75/60/45 %). Distancia 1 es caminar.
    Máximo común para todos: 5 casilleros de origen a aterrizaje.
 2. **Alcance por margen:** si la tirada no llega, el alcance es
    `distancia − (dificultad − tirada)`, mínimo 0. Si llega, aterriza en el
@@ -663,6 +663,21 @@ tratar al trepador como si ya estuviera en el piso superior.
    el paso se pueda dar (si no, la ficha espera).
 9. **Reacciones:** dejar el origen para saltar provoca las mismas reacciones
    que caminar o trepar, con el cubo de golpe del defensor.
+
+### 6.6. El equipo estorba (decisión 2026-12-30)
+
+1. **No trepa** quien lleva en la mano un arma de guerra (la lanza o el arco
+   largo) o un escudo grande: hacen falta las dos manos. Ni lo intenta ni lo
+   planea: esas fichas no tienen pasos de trepar en sus rutas, en el sigilo
+   ni al elegir un camino de infiltración (si alguien del grupo no trepa, el
+   grupo no elige un camino que se trepa). Saltar y nadar no cambian.
+2. **La armadura suma dificultad** a trepar y a saltar: la coraza (ligera)
+   +2, la malla y las escamas (pesadas) +5. Trepar con malla pide 8 en el
+   d20 en vez de 3; un salto de 2 casilleros, 8 en vez de 3. Los números son
+   una primera versión, para ajustar probando.
+3. **Después** (en [pendientes](../../pendientes/mejoras-futuras.md)): dejar
+   el equipo en el piso y levantarlo, y que la IA lo use, por ejemplo dejar
+   la lanza para trepar una pared.
 
 ## 7. Re-auditoría post-merge: qué cambió en el encaje
 

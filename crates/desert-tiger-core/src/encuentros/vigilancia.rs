@@ -1349,8 +1349,10 @@ impl Encuentro {
                                         | ClasePaso::Nadar
                                         | ClasePaso::Ventana
                                 );
-                                let sin_intentos = matches!(clase, ClasePaso::ConLlave(_))
-                                    && !ficha.abre_con_llave();
+                                let sin_intentos = (matches!(clase, ClasePaso::ConLlave(_))
+                                    && !ficha.abre_con_llave())
+                                    || (*clase == ClasePaso::Trepar
+                                        && !ficha.trepa_con_su_equipo());
                                 !bloqueadas.contains(b)
                                     && !sin_intentos
                                     && (!acrobacia || cadena.contains(&(a, *b)))

@@ -208,7 +208,8 @@ impl Encuentro {
                     if dist == 0 {
                         continue;
                     }
-                    let dificultad = dificultad_salto(dist as i16);
+                    let dificultad =
+                        dificultad_salto(dist as i16) + self.fichas[i].penalidad_acrobacia();
                     let dado = sortear(azar, 20)? as i16 + 1;
                     if dado >= dificultad {
                         aspirantes.push((i, destino_intentado));
@@ -286,11 +287,12 @@ impl Encuentro {
                     }
                     if self.cargando(self.fichas[i].id)
                         || self.fichas[i].fallos_trepando >= MAX_FALLOS
+                        || !self.fichas[i].trepa_con_su_equipo()
                     {
                         continue;
                     }
                     let dado = sortear(azar, 20)? as i16 + 1;
-                    if dado >= DIFICULTAD_TREPAR {
+                    if dado >= DIFICULTAD_TREPAR + self.fichas[i].penalidad_acrobacia() {
                         aspirantes.push((i, destino_intentado));
                         trepas.push((i, desde, destino_intentado));
                         continue;

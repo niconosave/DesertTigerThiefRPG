@@ -115,8 +115,9 @@ Revisión completa de la documentación: 2026-12-27.
   más lentas. Detalle: [equipamiento, §13.2](../diseno/equipamiento-de-combate.md).
 - **Que la IA busque a propósito la distancia de la lanza**.
 - **Pelear con alguien colgado de una pared**.
-- **Acotar las trepadas**: equipo que impide trepar y superficies que no se
-  trepan. También ahorra mucho tiempo. Detalle: PLAN-2026-101.
+- **Acotar las trepadas**: ~~equipo que impide trepar y~~ superficies que no se
+  trepan. También ahorra mucho tiempo. Detalle: PLAN-2026-101. El equipo que
+  impide trepar quedó hecho el 2026-12-30 (contrato 17, §6.6).
 - **Corriente y pelea en el agua**. Revisar la IA en agua baja.
 - **Armas a distancia** (2026-12-27): arco corto con flechas, arco largo y
   jabalinas; también tirar por una aspillera. Suma muchas variables al
@@ -218,6 +219,21 @@ que no van al cinturón. En la viñeta del equipo ya tienen prioridad: son las q
 quedan en la mano. Más adelante, la misma idea sirve para la regla de que no se
 trepa con lanza: no se trepa con armas de guerra, porque hacen falta las dos
 manos.
+
+Hecho el 2026-12-30: con lanza, arco largo o escudo grande no se trepa, y la
+armadura hace más difíciles las trepadas y los saltos
+([contrato 17, §6.6](../tecnica/acciones/17-acciones-acrobaticas.md)).
+
+## Dejar el equipo en el piso y levantarlo (2026-12-30)
+
+Idea del usuario, sigue de la regla de arriba. Dos partes que faltan:
+
+1. **Dejar y levantar.** Que cualquiera pueda poner su equipo en el piso
+   (la lanza, el arco largo, el escudo grande) y después levantarlo y
+   equipárselo. El equipo queda en la casilla y se puede volver a buscar.
+2. **Que la IA lo use.** Por ejemplo, en un aprieto: dejar la lanza para
+   trepar una pared. Para eso, al planear el camino tiene que saber que esa
+   trepada la puede hacer si deja el equipo.
 
 ## Marcas en los intercambios de comentarios (2026-12-29)
 

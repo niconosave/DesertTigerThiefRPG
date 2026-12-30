@@ -152,6 +152,25 @@ impl Ficha {
     pub(crate) fn abre_con_llave(&self) -> bool {
         (self.cerrajero && self.fallos_forzando < MAX_FALLOS) || self.fallos_derribando < MAX_FALLOS
     }
+    /// Si puede trepar con lo que lleva (contrato 17, §6.6): no con un arma
+    /// de guerra (la lanza o el arco largo) ni con el escudo grande, porque
+    /// hacen falta las dos manos.
+    pub(crate) fn trepa_con_su_equipo(&self) -> bool {
+        let e = &self.equipo;
+        !e.armas().any(|a| a == Arma::Lanza)
+            && e.distancia != Some(ArmaDistancia::ArcoLargo)
+            && e.escudo != Some(Escudo::Grande)
+    }
+    /// Cuánto le cuesta de más trepar y saltar por su armadura (contrato 17,
+    /// §6.6).
+    pub(crate) fn penalidad_acrobacia(&self) -> i16 {
+        use preparacion::NivelArmadura;
+        match NivelArmadura::de(self.equipo.armadura) {
+            NivelArmadura::Ninguna => 0,
+            NivelArmadura::Ligera => PENALIDAD_ARMADURA_LIGERA,
+            NivelArmadura::Pesada => PENALIDAD_ARMADURA_PESADA,
+        }
+    }
 }
 /// Qué puerta es, para cerrarla con llave mientras la gente duerme (diseño
 /// de las puertas de calle, §3.1). Se ven igual.
@@ -644,6 +663,10 @@ impl Identidad {
 /// Fallos seguidos que una ficha admite en cada acrobacia: al llegar a este
 /// tope ya no la intenta, hasta que logre moverse sin fallar (contrato 17).
 pub const MAX_FALLOS: u8 = 3;
+/// Lo que suma la armadura a la dificultad de trepar y saltar (contrato 17,
+/// §6.6): la coraza un poco, la malla y las escamas bastante más.
+pub const PENALIDAD_ARMADURA_LIGERA: i16 = 2;
+pub const PENALIDAD_ARMADURA_PESADA: i16 = 5;
 
 /// Un color de la personalidad (contrato 24, §2).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -105,8 +105,18 @@ impl Encuentro {
             .filter_map(|f| self.indice_de(f.id))
             .map(|i| self.mapa_rutas(i))
             .collect();
+        // Con alguien que no trepa con lo que lleva, no sirve un camino que
+        // se trepa (contrato 17, §6.6).
+        let no_trepan = afuera.iter().any(|f| !f.trepa_con_su_equipo());
         self.caminos_conocidos()
             .filter(|c| !descartados.contains(&c.id))
+            .filter(|c| {
+                !no_trepan
+                    || !c
+                        .casillas
+                        .windows(2)
+                        .any(|w| crate::encuentros::mundo::terreno::es_trepa(self, w[0], w[1]))
+            })
             .filter_map(|c| {
                 // El que eligió el jugador va primero (contrato 21, §6).
                 let elegido = self.camino_preferido != Some(c.id);

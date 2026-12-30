@@ -808,6 +808,30 @@ mod pruebas {
         assert_eq!(e.fichas[0].golpes, 0);
     }
 
+    #[test]
+    fn con_lanza_no_trepa_y_la_malla_lo_hace_mas_dificil() {
+        let desde = Posicion { x: 22, y: 19, z: 3 };
+        let hasta = Posicion { x: 22, y: 20, z: 4 };
+        let preparar = || {
+            let mut e = tres_encuentro();
+            e.fichas[1].posicion = Posicion { x: 22, y: 18, z: 3 };
+            e.fichas[2].posicion = Posicion { x: 24, y: 18, z: 3 };
+            e
+        };
+        // Con la lanza en la mano ni lo intenta: no tira ni suma fallos.
+        let mut e = preparar();
+        e.fichas[0].equipo.principal = Some(crate::encuentros::Arma::Lanza);
+        let (aspirantes, _) = resolver_trepada(&mut e, 0, desde, hasta, 19);
+        assert!(!aspirantes.iter().any(|(i, _)| *i == 0));
+        assert_eq!(e.fichas[0].fallos_trepando, 0);
+        // Con malla, el 3 que alcanzaba sin armadura ahora falla.
+        let mut e = preparar();
+        e.fichas[0].equipo.armadura = Some(crate::encuentros::Armadura::Malla);
+        let (aspirantes, _) = resolver_trepada(&mut e, 0, desde, hasta, 2);
+        assert!(!aspirantes.iter().any(|(i, _)| *i == 0));
+        assert_eq!(e.fichas[0].fallos_trepando, 1);
+    }
+
     /// Una pared de tres niveles plantada en el salón (x=23), para repetir
     /// las pruebas de resolver contra la geometría de TresTravesias.
     fn pared_local(e: &mut Encuentro) {

@@ -733,7 +733,10 @@ impl Encuentro {
             }
             for &(b, clase) in vista.pasos(a).iter() {
                 if (clase == terreno::ClasePaso::Trepar
-                    && (!con_trepadas || carga || ficha.fallos_trepando >= MAX_FALLOS))
+                    && (!con_trepadas
+                        || carga
+                        || ficha.fallos_trepando >= MAX_FALLOS
+                        || !ficha.trepa_con_su_equipo()))
                     || (matches!(clase, terreno::ClasePaso::Saltar(_))
                         && (!con_trepadas || carga || ficha.fallos_saltando >= MAX_FALLOS))
                     // El botín no flota: la ruta del portador no nada.
