@@ -198,7 +198,7 @@ Revisión completa de la documentación: 2026-12-27.
 
 ## Editor de arte
 
-- **Las partes del cuerpo desde las piezas** (2026-12-29). Que cada forma de
+- ~~**Las partes del cuerpo desde las piezas** (2026-12-29). Que cada forma de
   busto y de cabeza del editor traiga marcadas sus partes (pecho, cuello,
   brazos, cara, mejillas, costado, arriba de la cabeza) y que al guardar se
   arme sola la grilla `partes_del_cuerpo`. El sombrero tapa lo que queda
@@ -206,7 +206,8 @@ Revisión completa de la documentación: 2026-12-27.
   sale de la nuca) el editor solo las propone a partir de la cabeza; las
   termina el diseñador. No vale para los retratos de actor ya hechos: el
   editor los ve como una sola pieza. Detalle:
-  [equipo sobre el retrato](../diseno/equipo-sobre-el-retrato.md).
+  [equipo sobre el retrato](../diseno/equipo-sobre-el-retrato.md).~~ Hecho
+  el 2026-12-30: [partes del cuerpo](../../tools/ascii-art-editor/docs/partes-del-cuerpo.md).
 - **Editar las partes del cuerpo en el editor**: herramientas para marcarlas
   y corregirlas directamente, sin tocar el archivo a mano.
 

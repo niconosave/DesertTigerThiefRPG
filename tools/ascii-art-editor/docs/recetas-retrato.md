@@ -19,6 +19,10 @@ exportá una vista ANSI antes de modificar el actor. Los retratos base
 del juego están en `content/base/actors/`. Si la tarea es retratar a alguien
 que carece de retrato, buscá `retrato: None` y leé su ficha antes de componer.
 
+Al exportar al actor, el editor arma también sus partes del cuerpo con las
+marcas de cada busto y cada cabeza
+([partes del cuerpo](partes-del-cuerpo.md)).
+
 ## Campos
 
 - `ancho` y `alto` definen el lienzo, entre 1 y 200 celdas por eje.

@@ -12,8 +12,8 @@ use unicode_width::UnicodeWidthChar;
 use crate::{
     ansi::Arte,
     color::{Estilo, Rgb},
-    escena::{Destino, Escena, MAX_LADO, guardar_texto},
-    retrato::PiezaRetrato,
+    escena::{Destino, Escena, MAX_LADO, Objeto, guardar_texto},
+    retrato::{PiezaRetrato, Pincel},
 };
 
 const ESTILO_NEUTRO: Estilo = Estilo::nuevo(Rgb(182, 184, 184), None);
@@ -217,14 +217,42 @@ fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
             rango(documento, retrato.base.arte),
             bloque_grafico(&base.arte),
         ));
-        // Las partes del cuerpo las marca el diseñador: no se tocan. Solo si
-        // el dibujo creció (crece hacia la derecha y hacia abajo), la grilla
-        // se completa con «.» para seguir coincidiendo con el arte.
         let nuevas = (
             escena.ancho.max(dimensiones.0) as usize,
             escena.alto.max(dimensiones.1) as usize,
         );
-        if let Some(valor) = retrato.partes_del_cuerpo
+        // Con piezas que traen marcas, el editor arma las partes del cuerpo
+        // (docs/partes-del-cuerpo.md): reemplaza las que había o las agrega.
+        let de_las_piezas = partes_de_las_piezas(escena);
+        if let Some(grilla) = &de_las_piezas {
+            let bloque = format!("Some({})", bloque_grafico(&texto_partes(grilla, nuevas)));
+            if let Some(valor) = retrato.partes_del_cuerpo {
+                cambios.push((rango(documento, valor), bloque));
+            } else {
+                let todo = rango(documento, actor.retrato);
+                let cierre = documento[..todo.end]
+                    .strip_suffix("))")
+                    .map(str::len)
+                    .ok_or_else(|| invalido("El retrato del actor debe ser Some((...))."))?;
+                let antes = documento[..cierre].trim_end().len();
+                let coma = if documento[..antes].ends_with(',') {
+                    ""
+                } else {
+                    ","
+                };
+                cambios.push((
+                    antes..cierre,
+                    format!(
+                        "{coma}\n{COMENTARIO_PARTES}        partes_del_cuerpo: {bloque},\n    "
+                    ),
+                ));
+            }
+        }
+        // Si no, las partes las marcó el diseñador: no se tocan. Solo si el
+        // dibujo creció (crece hacia la derecha y hacia abajo), la grilla se
+        // completa con «.» para seguir coincidiendo con el arte.
+        if de_las_piezas.is_none()
+            && let Some(valor) = retrato.partes_del_cuerpo
             && nuevas != (dimensiones.0 as usize, dimensiones.1 as usize)
             && let Some(texto) = leer_raw::<Option<String>>(valor)?
         {
@@ -269,7 +297,7 @@ fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
         }
     } else {
         let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0), None)?;
-        let nuevo = format!("Some({})", retrato_nuevo(&base, &paleta)?);
+        let nuevo = format!("Some({})", retrato_nuevo(&base, &paleta, escena)?);
         cambios.push((rango(documento, actor.retrato), nuevo));
     }
     let mut salida = documento.to_owned();
@@ -298,7 +326,7 @@ fn crear_actor(ruta: &Path, escena: &Escena) -> io::Result<String> {
         caracteristicas: Vec::new(),
         relaciones: Vec::new(),
         retrato: Some(
-            RawValue::from_boxed_ron(retrato_nuevo(&base, &paleta)?.into_boxed_str())
+            RawValue::from_boxed_ron(retrato_nuevo(&base, &paleta, escena)?.into_boxed_str())
                 .map_err(invalido)?,
         ),
         politica: Politica::Ninguna,
@@ -318,6 +346,75 @@ fn clave_valida(clave: &str) -> bool {
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
         })
 }
+
+/// Las partes del cuerpo armadas con las marcas de las piezas, de atrás
+/// hacia adelante (docs/partes-del-cuerpo.md). `None` si ningún busto ni
+/// cabeza trae marcas.
+pub(crate) fn partes_de_las_piezas(escena: &Escena) -> Option<Vec<Vec<char>>> {
+    let (ancho, alto) = (escena.ancho, escena.alto);
+    let mut grilla = vec![vec!['.'; usize::from(ancho)]; usize::from(alto)];
+    let mut alguna = false;
+    for objeto in &escena.objetos {
+        let Objeto::Retrato(pieza) = objeto else {
+            continue;
+        };
+        match pieza.pincel {
+            Pincel::Busto | Pincel::Cabeza => {
+                let Some(partes) = pieza.partes() else {
+                    continue;
+                };
+                alguna = true;
+                // Donde dibuja sin marca, tapa lo de atrás.
+                let visibles = objeto.celdas_visibles(ancho, alto);
+                for y in 0..alto {
+                    for x in 0..ancho {
+                        let (ox, oy) = objeto.celda_original(x, y);
+                        let celda = &mut grilla[usize::from(y)][usize::from(x)];
+                        if let Some(letra) = partes.letra(ox, oy) {
+                            *celda = letra;
+                        } else if visibles.contains(&(x, y)) {
+                            *celda = '.';
+                        }
+                    }
+                }
+            }
+            // Lo que está encima del equipo no se marca.
+            Pincel::Sombrero => {
+                for (x, y) in objeto.celdas_visibles(ancho, alto) {
+                    grilla[usize::from(y)][usize::from(x)] = '.';
+                }
+            }
+            // El casco va encima del pelo; los ojos son parte de la cara.
+            Pincel::Pelo | Pincel::Ojos => {}
+        }
+    }
+    alguna.then_some(grilla)
+}
+
+/// La grilla como texto, del tamaño del arte: lo que sobra se completa con
+/// «.».
+fn texto_partes(grilla: &[Vec<char>], (ancho, alto): (usize, usize)) -> String {
+    (0..alto)
+        .map(|y| {
+            (0..ancho)
+                .map(|x| grilla.get(y).and_then(|f| f.get(x)).copied().unwrap_or('.'))
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// El comentario que explica las letras, como en los actores hechos a mano.
+const COMENTARIO_PARTES: &str =
+    "        // Las partes del cuerpo: dónde puede ir el equipo. Las arma el editor
+        // con las marcas de cada pieza (tools/ascii-art-editor/docs/
+        // partes-del-cuerpo.md); se pueden corregir a mano.
+        //   .  ninguna          A  arriba de la cabeza   O  costado de la cabeza
+        //   C  cara             M  mejillas              U  cuello
+        //   P  pecho            D  brazo derecho         I  brazo izquierdo
+        //   V  visera           N  nuca                  T  lo que sale de la nuca
+        //   E  extensión de arriba                       R  crin
+";
 
 fn construir_grafico(
     escena: &Escena,
@@ -437,7 +534,11 @@ fn bloque_estilos(base: &Grafico) -> String {
     )
 }
 
-fn retrato_nuevo(base: &Grafico, paleta: &BTreeMap<char, ColorRon>) -> io::Result<String> {
+fn retrato_nuevo(
+    base: &Grafico,
+    paleta: &BTreeMap<char, ColorRon>,
+    escena: &Escena,
+) -> io::Result<String> {
     let mut texto = String::from("(\n        paleta: {\n");
     for (clave, estilo) in paleta {
         let clave = ron::to_string(clave).map_err(invalido)?;
@@ -445,10 +546,18 @@ fn retrato_nuevo(base: &Grafico, paleta: &BTreeMap<char, ColorRon>) -> io::Resul
         texto.push_str(&format!("            {clave}: {estilo},\n"));
     }
     texto.push_str(&format!(
-        "        }},\n        base: (\n            arte: {},\n            estilos: {},\n        ),\n    )",
+        "        }},\n        base: (\n            arte: {},\n            estilos: {},\n        ),\n",
         bloque_grafico(&base.arte),
         bloque_estilos(base),
     ));
+    if let Some(grilla) = partes_de_las_piezas(escena) {
+        let medidas = (usize::from(escena.ancho), usize::from(escena.alto));
+        texto.push_str(&format!(
+            "{COMENTARIO_PARTES}        partes_del_cuerpo: Some({}),\n",
+            bloque_grafico(&texto_partes(&grilla, medidas))
+        ));
+    }
+    texto.push_str("    )");
     Ok(texto)
 }
 
@@ -794,5 +903,54 @@ mod pruebas {
                 assert_eq!(fs::read_to_string(&ruta).unwrap(), documento);
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod pruebas_partes {
+    use super::*;
+
+    fn grilla(piezas: &str) -> Option<Vec<Vec<char>>> {
+        let receta = format!(r#"{{"ancho":30,"alto":16,"piezas":[{piezas}]}}"#);
+        partes_de_las_piezas(&crate::receta::interpretar(&receta).unwrap())
+    }
+    fn cuantas(g: &[Vec<char>], letra: char) -> usize {
+        g.iter().flatten().filter(|c| **c == letra).count()
+    }
+
+    /// docs/partes-del-cuerpo.md: las marcas acompañan el tamaño de la
+    /// pieza; el sombrero borra lo que tapa y el pelo no; un retrato de
+    /// actor no trae marcas.
+    #[test]
+    fn las_partes_salen_de_las_piezas() {
+        let busto = r#"{"pincel":"Busto","forma":"capa-de-piel","x":3,"y":10}"#;
+        let cabeza = r#"{"pincel":"Cabeza","forma":"tigre","x":6,"y":5}"#;
+        let normal = grilla(&format!("{busto},{cabeza}")).unwrap();
+        assert!(cuantas(&normal, 'C') > 0 && cuantas(&normal, 'P') > 0);
+        let ancha = grilla(&format!(
+            r#"{busto},{{"pincel":"Cabeza","forma":"tigre","x":6,"y":5,"ancho":20}}"#
+        ))
+        .unwrap();
+        assert!(cuantas(&ancha, 'C') > cuantas(&normal, 'C'));
+        let con_pelo = grilla(&format!(
+            r#"{busto},{cabeza},{{"pincel":"Pelo","forma":"corto-suelto","x":7,"y":4}}"#
+        ))
+        .unwrap();
+        assert_eq!(con_pelo, normal);
+        let con_turbante = grilla(&format!(
+            r#"{busto},{cabeza},{{"pincel":"Sombrero","forma":"turbante","x":6,"y":4}}"#
+        ))
+        .unwrap();
+        assert!(cuantas(&con_turbante, 'A') < cuantas(&normal, 'A'));
+        let actor = abrir(
+            Path::new("x.ron"),
+            fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../content/base/actors/sirviente.ron"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(partes_de_las_piezas(&actor), None);
     }
 }

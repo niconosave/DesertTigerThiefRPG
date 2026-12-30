@@ -206,7 +206,7 @@ const PELO_LARGO: RecorteTocado = RecorteTocado {
 const MALLA_GRIS: Rgb = Rgb(124, 126, 129);
 const MALLA_OSCURA: Rgb = Rgb(66, 68, 72);
 use patrones::Forma;
-pub(crate) use patrones::cargar_catalogo;
+pub(crate) use patrones::{Partes, cargar_catalogo};
 
 impl Pincel {
     pub fn nombre(self) -> &'static str {
@@ -468,6 +468,15 @@ impl PiezaRetrato {
         } else {
             &self.forma().nombre
         }
+    }
+
+    /// Las partes del cuerpo de su forma; un arte importado o un retrato de
+    /// actor no tienen (docs/partes-del-cuerpo.md).
+    pub(crate) fn partes(&self) -> Option<&Partes> {
+        if self.es_arte_importado() || self.retrato_actor {
+            return None;
+        }
+        self.forma().partes.as_ref()
     }
 
     pub fn es_arte_importado(&self) -> bool {

@@ -21,12 +21,82 @@ pub(super) struct Forma {
     pub glifos: Vec<String>,
     pub tonos: Vec<Vec<u8>>,
     pub arte: Option<Arte>,
+    /// Las partes del cuerpo de la forma, del archivo `.partes` que va al
+    /// lado (docs/partes-del-cuerpo.md).
+    pub partes: Option<Partes>,
+}
+
+/// Las letras de las partes del cuerpo que entiende el juego.
+pub(crate) const LETRAS_PARTES: &str = ".AOCMUPDIVNTER";
+
+/// La grilla de partes de una forma: `origen` es dónde empieza la forma
+/// dentro de la grilla, que puede ser más grande para marcar lo que queda en
+/// el aire.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Partes {
+    pub origen: (i16, i16),
+    pub grilla: Vec<Vec<char>>,
+}
+
+impl Partes {
+    /// La letra de la celda `(x, y)` de la forma, que puede caer fuera de
+    /// ella; `None` si no hay marca.
+    pub(crate) fn letra(&self, x: i16, y: i16) -> Option<char> {
+        let (x, y) = (x + self.origen.0, y + self.origen.1);
+        let fila = self.grilla.get(usize::try_from(y).ok()?)?;
+        fila.get(usize::try_from(x).ok()?)
+            .copied()
+            .filter(|c| *c != '.')
+    }
+
+    pub(crate) fn leer(texto: &str) -> Result<Self, String> {
+        let mut lineas = texto.lines().peekable();
+        let mut origen = (0, 0);
+        if let Some(primera) = lineas.peek()
+            && let Some(resto) = primera.strip_prefix("origen ")
+        {
+            let numeros: Vec<i16> = resto
+                .split_whitespace()
+                .map(|n| n.parse().map_err(|_| format!("origen inválido: {resto}")))
+                .collect::<Result<_, _>>()?;
+            let [x, y] = numeros[..] else {
+                return Err(format!("origen inválido: {resto}"));
+            };
+            origen = (x, y);
+            lineas.next();
+        }
+        let grilla: Vec<Vec<char>> = lineas
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| l.chars().collect())
+            .collect();
+        if let Some(c) = grilla
+            .iter()
+            .flatten()
+            .find(|c| !LETRAS_PARTES.contains(**c))
+        {
+            return Err(format!("letra desconocida: {c}"));
+        }
+        Ok(Self { origen, grilla })
+    }
+
+    /// Las de la forma de `ruta`, si tiene su archivo `.partes`.
+    fn de_forma(ruta: &Path) -> io::Result<Option<Self>> {
+        let ruta = ruta.with_extension("partes");
+        match fs::read_to_string(&ruta) {
+            Ok(texto) => Self::leer(&texto)
+                .map(Some)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
 }
 
 impl Forma {
     fn desde_ansi(ruta: &Path, nombre: String, archivo: String) -> io::Result<Self> {
         let arte = Arte::leer(ruta)?;
         Ok(Self {
+            partes: Partes::de_forma(ruta)?,
             nombre,
             archivo,
             glifos: arte
@@ -606,6 +676,7 @@ fn cargar(ruta: &Path, entrada: &Entrada) -> io::Result<Forma> {
         glifos: fotograma.contents,
         tonos,
         arte: None,
+        partes: Partes::de_forma(ruta)?,
     })
 }
 

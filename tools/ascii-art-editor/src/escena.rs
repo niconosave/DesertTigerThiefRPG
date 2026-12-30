@@ -289,6 +289,24 @@ impl Objeto {
         }
     }
 
+    /// Las celdas donde la pieza se ve: con un glifo o con fondo.
+    pub fn celdas_visibles(&self, ancho: u16, alto: u16) -> BTreeSet<(u16, u16)> {
+        let mut lienzo = Lienzo::nuevo(ancho, alto);
+        self.dibujar(&mut lienzo);
+        lienzo
+            .celdas
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.glifo != ' ' || c.estilo.fondo.is_some())
+            .map(|(i, _)| {
+                (
+                    (i % usize::from(ancho)) as u16,
+                    (i / usize::from(ancho)) as u16,
+                )
+            })
+            .collect()
+    }
+
     pub fn celdas_dibujadas(&self, ancho: u16, alto: u16) -> BTreeSet<(u16, u16)> {
         let mut lienzo = Lienzo::nuevo(ancho, alto);
         lienzo.trazo = Some(BTreeMap::new());
