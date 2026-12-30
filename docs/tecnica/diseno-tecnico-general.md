@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Implementado; detalles históricos señalados en sus componentes |
-| Versión | 0.16 |
-| Fecha | 2026-10-24 |
+| Estado | Implementado; audio en verificación auditiva; detalles históricos señalados en sus componentes |
+| Versión | 0.24 |
+| Fecha | 2026-11-24 |
 
 > El [contrato implementado de Viajar](./acciones/06-implementacion-viajar.md)
 > sustituye sus contratos anteriores. Las cabeceras de los componentes delimitan
@@ -37,9 +37,16 @@ entre procesos.
 
 | Crate | Responsabilidad transversal |
 |---|---|
-| `desert-tiger-core` | Define `Mundo`, las reglas y el proyecto semántico transitorio de cada acción general. Es la única autoridad que valida y modifica el estado reglado. No conoce terminal, prosa visible, tiles, filesystem ni Lua. |
+| `desert-tiger-core` | Define `Mundo`, las reglas y el estado transitorio de las acciones, incluido el espacio físico local de encuentros. Es la autoridad del estado reglado. No conoce terminal, prosa visible, tiles visuales del mapa mundial, filesystem ni Lua. |
 | `desert-tiger-app` | Define y posee la `Partida`, coordina los componentes, redacta vistas narrativas desde registros semánticos neutrales y ofrece una fachada independiente del frontend. Contiene la única instancia concreta de `Mundo` y el estado actual del mapa. |
 | `desert-tiger-terminal` | Es el ejecutable inicial. Traduce entrada física a intenciones semánticas, posee el arte concreto de viñetas y representa vistas y resultados. No ejecuta reglas. |
+
+La [base original de encuentros](./acciones/10-encuentros-y-atacar.md)
+introdujo casillas y posiciones locales regladas en el núcleo.
+La [base espacial y de planes implementada](./acciones/12-base-espacial-y-planes-encuentros.md)
+la sustituye por el modelo tridimensional, con verificación técnica completada
+y revisión jugable del usuario pendiente. Esa geometría de juego es distinta de los
+tiles visuales del mapa mundial; glifos, colores y animaciones siguen en el frontend.
 
 `desert-tiger-terminal` dependerá de la fachada pública de
 `desert-tiger-app`, no directamente de `desert-tiger-core`. Esa fachada no
@@ -52,6 +59,26 @@ adaptador o FFI, pero no una segunda implementación del gameplay.
 
 La organización física, el toolchain y los controles de dependencias pertenecen
 a [Workspace, entorno y límites de código](./componentes/01-workspace-entorno.md).
+
+La ampliación de [audio procedural](./componentes/17-audio-procedural.md)
+pertenece exclusivamente al frontend. Conserva las tres crates y el mismo
+proceso: el callback de salida procesa sonido independientemente del bucle de
+entrada y dibujo, sin acceder a la Partida ni ejecutar reglas del juego.
+
+La ampliación implementada de [eventos narrativos](./componentes/23-eventos-narrativos.md)
+añade un coordinador en `desert-tiger-app`: conserva las ejecuciones suspendidas y
+aplica la autoría de eventos mediante operaciones del núcleo. El núcleo ofrece
+puntos semánticos de cesión y conserva la validación de las continuaciones; no
+interpreta Lua ni el contenido de un evento concreto. El frontend recibe las
+vistas resultantes con el mismo límite de dependencias.
+
+La [evolución común de eventos](./componentes/24-agenda-eventos-mundo.md) está
+diseñada y pendiente de implementación. Normaliza la autoría externa, la autoría
+incrustada en Actores y las políticas heredadas en un catálogo, un coordinador
+y un registro de ocurrencias por partida. Puntos, fechas y fase NPC seleccionan
+candidatos del mismo modelo. La referencia Lua `this` identifica al propietario
+del contenido, separada del personaje controlado. Las acciones solicitadas siguen
+usando el motor del núcleo; no se agrega un motor narrativo paralelo.
 
 ## 3. Vocabulario técnico
 
@@ -108,7 +135,9 @@ entrega rutas, bytes de arte ni una clave perteneciente a un frontend concreto.
 
 ## 4. Contratos transversales
 
-- El estado reglado tiene una sola fuente de verdad: la instancia de `Mundo`.
+- Los hechos persistentes tienen una sola fuente de verdad: la instancia de `Mundo`.
+  La geometría y dirección locales pertenecen al encuentro activo; sus consecuencias
+  mundiales y su estado se confirman coordinadamente, sin duplicar identidades.
 - La Partida contiene esa instancia; no existe otra copia dentro del núcleo.
 - El mapa es estado de presentación poseído por la aplicación. `Mundo` solo
   conserva su identidad opaca y nunca consulta tiles o coordenadas.
@@ -126,8 +155,10 @@ entrega rutas, bytes de arte ni una clave perteneciente a un frontend concreto.
 - Frontend y aplicación se comunican mediante intenciones, vistas y resultados
   con significado del juego, nunca mediante widgets o teclas.
 - Jugador y NPC atraviesan el mismo motor y las mismas validaciones de acciones.
-- Lua solo consulta un contexto autorizado y devuelve una solicitud declarativa;
-  no modifica el Mundo ni evita la validación del núcleo.
+- Lua consulta contextos autorizados y devuelve solicitudes declarativas; no
+  modifica directamente el Mundo ni evita la validación del núcleo. Las políticas
+  NPC solo solicitan acciones; los eventos narrativos podrán solicitar lotes de
+  efectos mediante su API separada, según el contrato 23.
 - Los archivos editables se validan antes de crear una Partida. Las definiciones
   validadas permanecen inmutables y dos Partidas evolucionan de forma
   independiente.
@@ -180,6 +211,10 @@ entrega rutas, bytes de arte ni una clave perteneciente a un frontend concreto.
 | Orden, límites, ejecución y resúmenes de NPC | [`07-fase-npc.md`](./componentes/07-fase-npc.md) |
 | Runtime, API, capacidades y errores Lua | [`08-integracion-lua.md`](./componentes/08-integracion-lua.md) |
 | Modos, entrada, layout, Ratatui y renderizado | [`09-frontend-terminal.md`](./componentes/09-frontend-terminal.md) |
+| Audio del frontend, dispositivo, activación y errores | [`17-audio-procedural.md`](./componentes/17-audio-procedural.md) |
+| Timbre y parámetros editables del crepitar de la fogata | [`18-crepitar-fogata.md`](./componentes/18-crepitar-fogata.md) |
+| Paisajes sonoros y selección por características y conexiones de Lugares | [`19-paisajes-sonoros.md`](./componentes/19-paisajes-sonoros.md) |
+| Música de los integrantes al acampar y notas animadas coordinadas | [`20-musica-campamento.md`](./componentes/20-musica-campamento.md) |
 | Relaciones, extremos, índices, consultas y semántica de `conectado` | [`10-relaciones.md`](./componentes/10-relaciones.md) |
 | Operaciones persistentes y lotes atómicos | [`11-operaciones-mundo.md`](./componentes/11-operaciones-mundo.md) |
 | Relación `Conoce` y proyección de hechos conocidos | [`12-conocimiento-lugares.md`](./componentes/12-conocimiento-lugares.md) |
@@ -204,7 +239,8 @@ La arquitectura se considerará respetada cuando:
 
 - el grafo interno mantenga únicamente `terminal → app → core`;
 - el núcleo pueda compilarse y probarse sin filesystem, Lua ni terminal;
-- ninguna regla reciba tiles, coordenadas, teclas o tipos gráficos;
+- ninguna regla dependa de tiles o coordenadas visuales del mapa mundial, teclas
+  o tipos gráficos; la geometría física local pertenece al núcleo de encuentros;
 - la alcanzabilidad y las rutas entre Lugares procedan exclusivamente de
   Relaciones resueltas e indexadas dentro del Mundo;
 - una prueba sin frontend pueda recorrer una acción, el avance temporal y la

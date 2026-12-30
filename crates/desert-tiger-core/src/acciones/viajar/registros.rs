@@ -17,6 +17,7 @@ pub enum ClaveTarjeta {
     Caballo,
     Camello,
     Navegar,
+    PasoMontanoso,
     Forrajeo,
     Sobrecarga,
     Llegada,
@@ -33,6 +34,7 @@ impl ClaveTarjeta {
             Self::Caballo => "VIA-DES-CAB",
             Self::Camello => "VIA-DES-CAM",
             Self::Navegar => "VIA-DES-NAV",
+            Self::PasoMontanoso => "VIA-DES-PAS",
             Self::Forrajeo => "VIA-APR-02",
             Self::Sobrecarga => "VIA-APR-06",
             Self::Llegada => "VIA-LLE-01",
@@ -82,10 +84,11 @@ pub struct MitadRecorrida {
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Desplazamiento {
+    pub pasaje: bool,
     pub medio: Medio,
     pub origen: IdLugar,
     pub destino: IdLugar,
-    pub chequeos: [ResultadoChequeo; 2],
+    pub chequeos: Vec<ResultadoChequeo>,
     pub mitades: Vec<MitadRecorrida>,
     pub incidente: Option<IncidenteResuelto>,
     pub viento: Option<(u8, u8, i16)>,
@@ -104,10 +107,7 @@ pub struct ConfiguracionVista {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ContenidoEscena {
     Plan {
-        proponente: Option<IdActor>,
-        habilitacion: Vec<&'static str>,
-        ruta: Option<Vec<IdLugar>>,
-        previsto: Option<TiempoAccion>,
+        propuestas: Vec<PropuestaRuta>,
     },
     Preparacion {
         chequeo: ResultadoChequeo,
@@ -118,6 +118,7 @@ pub enum ContenidoEscena {
         alternativa: ConfiguracionVista,
     },
     Desplazamiento(Desplazamiento),
+    PasoMontanoso(RegistroPasoMontanoso),
     Forrajeo {
         chequeos: Vec<ResultadoChequeo>,
         obtenido: ReservasViaje,
@@ -165,8 +166,8 @@ pub struct RegistroEscena {
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OpcionViaje {
-    AceptarPlan,
-    OtraRuta,
+    ElegirRuta(IdPropuestaRuta),
+    Improvisar,
     Cancelar,
     AceptarDemora,
     EvitarDemora,
@@ -186,6 +187,7 @@ pub struct SolicitudDecision {
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CierreViaje {
+    InterrumpidoPorEvento,
     Llegada,
     Cancelado,
     SinRecursos,
@@ -203,4 +205,55 @@ pub enum PasoAccion {
     Escena(RegistroEscena),
     Decision(SolicitudDecision),
     Finalizada(FinalizacionAccion),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub struct IdPropuestaRuta(pub(crate) u32);
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum PerfilRuta {
+    Rapida,
+    Conocidos,
+    Montana,
+    Caballo,
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RespaldoRuta {
+    pub actor: IdActor,
+    pub perfil: PerfilRuta,
+    pub caracteristicas_habilitantes: Vec<crate::Caracteristica>,
+    pub lugares_relevantes: Vec<IdLugar>,
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PropuestaRuta {
+    pub id: IdPropuestaRuta,
+    pub ruta: Vec<IdLugar>,
+    pub previsto: TiempoAccion,
+    pub respaldos: Vec<RespaldoRuta>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MomentoPaso {
+    Panorama,
+    CaminoDificil,
+    Cornisa,
+    Rodeos,
+    AbrirPaso,
+    Campamento,
+    OtraVertiente,
+    Interrupcion,
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RegistroPasoMontanoso {
+    pub momento: MomentoPaso,
+    pub origen: IdLugar,
+    pub destino: IdLugar,
+    pub cantidad_lugares: usize,
+    pub lugar_confirmado: IdLugar,
+    pub previsto: TiempoAccion,
+    pub traslado_acumulado: TiempoAccion,
+    pub otras_actividades: TiempoAccion,
+    pub chequeo: Option<ResultadoChequeo>,
+    pub demora: TiempoAccion,
+    pub animales_perdidos: u64,
+    pub comida_perdida: [u64; 4],
 }

@@ -3,9 +3,19 @@
 | Campo | Valor |
 |---|---|
 | Estado | Implementado; revisión estética conjunta pendiente |
-| Versión | 1.1 |
-| Fecha | 2026-10-24 |
+| Versión | 1.5 |
+| Fecha | 2026-11-03 |
 | Implementación | Motor único activo; verificaciones en el informe enlazado al final |
+
+> Ampliación implementada el 2026-11-03: el
+> [contrato de propuestas de caminos](./08-planificacion-rutas.md) define la
+> sustitución de la planificación binaria y su selección en el mapa. Su sección 1
+> delimita los apartados que reemplaza; el resto de este contrato se conserva.
+
+> Ampliación implementada el 2026-11-03: el [episodio montañoso](./09-cruce-pasos-montanosos.md)
+> sustituye las tarjetas de movimiento solo entre Lugares consecutivos con `paso`
+> y `montanoso`. Define sus momentos y contabilidad parcial; las tarjetas
+> ordinarias conservan sus reglas.
 
 ## 1. Alcance y autoridad
 
@@ -242,27 +252,15 @@ puede hacer que el consumo real difiera de esa previsión.
 
 ### 6.1. Ruta rápida
 
-Se recorre únicamente `Mundo::lugares_conectados`, utilizando Dijkstra con
-costes positivos en horas exactas. El coste de una conexión usa los medios
-presumidos y la duración conocida sin animales ni carga, conforme al reglamento.
-El evaluador puro `rutas::mitad` es compartido con la ejecución; no consulta las
-antiguas fichas de movimiento ni consume tiradas.
-
-Los vecinos se recorren por ID. Se conservan predecesores de coste mínimo y se
-sortea entre ellos al reconstruir desde destino; no se exige distribución
-uniforme entre todas las rutas completas. Los costes positivos impiden ciclos
-en esta reconstrucción. Las consultas de destinos no consumen azar: este
-desempate solo ocurre al iniciar la acción.
-
-Sin conexión topológica se rechaza `Viajar` antes de crear una escena o gastar
-tiempo. El Lugar actual no se ofrece como destino. La conectividad se valida
-de nuevo al iniciar, sin usar el catálogo visual como fuente de conexiones.
+El [contrato 08](./08-planificacion-rutas.md#3-algoritmo-de-propuestas) define
+el evaluador temporal común, rápida, perfiles y decisiones. Solo se recorre
+`Mundo::lugares_conectados`; la ruta directa evita las búsquedas. Se rechaza un
+destino inválido o sin conectividad antes de gastar tiempo.
 
 ### 6.2. Alternativa larga
 
-El algoritmo inicial construye rutas simples, sin repetir Lugares; no necesita
-introducir bucles para cumplir una longitud. La selección intenta el intervalo
-del reglamento, aceptando la excepción acordada de una ruta parecida o idéntica.
+La ruta improvisada conserva el constructor de rutas simples, sin repetir
+Lugares, con el intervalo y excepción definidos por el contrato 08.
 
 Se parte de la rápida y se buscan desvíos que sustituyan una conexión por un
 camino con Lugares nuevos. Para cada conexión, BFS excluye los demás Lugares de
@@ -278,7 +276,7 @@ Si no alcanza el intervalo, conserva la mejor ampliación encontrada; si no hay
 ninguna, conserva la rápida. No garantiza encontrar una alternativa dentro del
 intervalo aunque una búsqueda exhaustiva pudiera hallarla. Esta limitación
 computacional pertenece al algoritmo inicial y no elimina ninguna escena de la
-ruta finalmente adoptada. Ambas rutas y el proponente quedan fijados una vez.
+ruta finalmente adoptada. Las referencias y las propuestas quedan fijadas una vez.
 
 ### 6.3. Medios y tiempos por mitad
 
@@ -289,7 +287,30 @@ La muerte de montura solo cambia la referencia temporal del destino cuando
 su tarjeta lo indica. No crea una prueba de `Andar` ni aplica estados de andar
 en esa sustitución temporal.
 
-`rutas::mitad` calcula la duración reglada; las tarjetas conservan base, tamaño,
+`rutas::base_mitad` establece la referencia temporal por terreno.
+`paso` junto con `montanoso`
+usa 84 horas por mitad normal (7 días por Lugar completo), con cualquier medio
+y presencia de animales. Sin `paso`, `montanoso` prevalece sobre bosque y
+pantano: 108 horas por mitad normal (9 días por Lugar
+completo), o 120 horas (10 días) si hay monturas o animales de carga. Afecta a
+todos los medios, incluido caminar, sin convertir el medio ni la prueba. Basta
+una montura, aunque no alcance para todo el Grupo. Todavía no interviene un
+montaraz. La búsqueda rápida conserva su supuesto de medios presumidos, con
+monturas; la previsión y ejecución usan los animales reales del viaje.
+
+La característica `camino` descuenta 24 horas de la base de cada mitad
+(2 días por Lugar normal completo), con cualquier medio y después de aplicar
+el terreno y las limitaciones por animales. La base mínima es de 12 horas por
+mitad (1 día por Lugar normal completo). Solo afecta a los Lugares que declaran
+`camino`: los tiles `:` y las conexiones por sí solos no dan el descuento.
+Un `puente` sin `camino` conserva su tiempo ordinario.
+
+`rutas::mitad` aplica después el tamaño y los estados. La misma base se usa en
+previsión, carga y ejecución, y se publica en el desglose de Detalles. La pérdida
+de montura conserva las reglas temporales de su tarjeta: solo una pérdida en
+origen que obliga a seguir a pie cambia la referencia de destino.
+
+Las tarjetas conservan base, tamaño,
 restricción de terreno, limitante animal y estado en `MitadRecorrida`. La ejecución añade las horas de carga
 preasignadas, viento e incidente; no aplica el factor de carga a esperas,
 tormentas ni viento. No se rehace la ruta por pérdidas o nuevos estados.
@@ -521,7 +542,7 @@ La máquina contiene estas fases, con los datos propios de cada espera:
 
 | Fase | Salida y continuación |
 |---|---|
-| Planificar | Construye rutas y proponente; RUT-01 o decisión RUT-02. |
+| Planificar | Solo no adyacentes: decisión RUT-02 con propuestas, improvisar y cancelar; contrato 08. |
 | Preparar | Una tirada, configuración tentativa; decisión APR-05 si existe. |
 | ConfirmarPreparacion | Escena APR-01; después advertencia APR-03 si corresponde. |
 | IniciarConexion | Fija participantes, medio, responsable y dos chequeos. |
@@ -637,10 +658,19 @@ mitad del incidente, consecuencias y desglose temporal; un registro de carga
 conserva configuraciones y lote ofrecido. No se infiere gameplay desde texto.
 
 `desert-tiger-app::narracion_viaje` resuelve nombres y redacta por tarjeta.
-Los requisitos de segunda persona, causas, tono, cierre, cantidades y brevedad
-de llegada proceden del reglamento y se verifican por tarjeta. La aplicación
-puede variar frases manteniendo los hechos; no necesita otra fuente de azar
-para la prosa de este alcance.
+La jerarquía narrativa se rige por la [sección 7 del reglamento](./borradores/05-viajar-redisenio.md#presentacion).
+`narracion_viaje/resumen.rs` redacta el relato inicial a partir del mismo
+`RegistroEscena`; el módulo principal conserva el desarrollo completo en
+`TextoEscena::detalle`. No se acorta una cadena por cantidad de caracteres ni
+se omiten acontecimientos del motor para cumplir la brevedad. La selección del
+suceso principal usa hechos confirmados; ante una separación pendiente no
+afirma la llegada antes de recibir la respuesta. No consume azar para redactar.
+
+`VistaFragmento` y `VistaDecision` entregan `texto: String` para el relato y
+`detalle: Vec<String>` para el desarrollo consultable. La sesión transfiere ambos
+campos incluso al esperar una decisión; los detalles propios de opciones siguen
+siendo independientes y opcionales. Los consumidores no reconstruyen el
+desglose desde el texto narrativo ni interpretan prosa para ejecutar reglas.
 
 La aplicación redacta solo los campos permitidos y no entrega registros crudos
 al frontend. La vista pública contiene texto, opciones y progreso:
@@ -657,8 +687,13 @@ al frontend. La vista pública contiene texto, opciones y progreso:
 La cámara y el marcador siguen el Lugar del registro presentado. Los retratos
 usan sus participantes congelados y se actualizan al confirmar el cierre. El
 frontend recibe texto, opciones y progreso ya proyectados; conserva su arte,
-animación, controles y paginado. Enter confirma un paso solo al cerrar su última
-página; abrir detalles o cambiar tamaño no reanuda la ejecución.
+animación, controles y paginado. La lectura principal conserva la ilustración;
+Detalles la sustituye por el desglose paginado, sin repetir el resumen. La
+ventana reserva alto suficiente para texto e ilustración dentro del área
+disponible. Enter confirma un paso solo al cerrar su última página narrativa;
+en Detalles solo recorre sus páginas y se detiene en la última. Las opciones
+no responden mientras el desglose está abierto; cerrarlo restaura la página
+desde donde se consultó. Abrir detalles o cambiar tamaño no reanuda la ejecución.
 
 ## 12. Contenido y validaciones
 
@@ -750,7 +785,7 @@ etiquetadas; repetir una semilla reproduce decisiones y consumos.
 | Persistencia | Conoce idempotente e índices coherentes; separación más traslado atómicos; costas distintas; ninguna Relación nueva; fallo no deja cambios parciales. |
 | Secuencia | Preparación con/sin APR-05; APR-03 inicial y posterior; una APR-02 por intervalo; llegada antes de búsqueda; toda cancelación conserva tiempo; sin límite de escenas. |
 | Cancelación por separación | Buscar en origen conserva tiempo y consumo completos de la conexión; Grupo y compañero quedan en el Lugar del incidente; se conservan ambos chequeos y sus conocimientos aplicables; sin llegada, segunda tirada ni tiempo añadido por la búsqueda. |
-| Presentación | Sin ruta o necesidad oculta en texto, vistas o detalles; mismos tiempos y reservas que simulación; retratos del momento correcto; paginado sin ejecutar reglas. |
+| Presentación | Sin ruta o necesidad oculta en texto, vistas o detalles; mismos tiempos y reservas que simulación; relatos de una a tres oraciones; incidentes, ubicación y consecuencias esenciales visibles; desglose conservado en escenas y decisiones; retratos del momento correcto; paginado sin ejecutar reglas ni responder opciones. |
 | NPC | Cero, uno y varios; compañero recién separado; política ausente; error recuperable; decisiones automáticas; fecha y resto mundial intactos. |
 
 Una prueba de integración recorre archivos oficiales, preparación, varias
@@ -802,3 +837,66 @@ el 2026-10-24. El desarrollo fue solicitado y está integrado. El
 [informe de implementación y verificación](./verificacion-viajar-reglamento.md)
 registra pruebas, alcance manual, ajustes técnicos y la revisión estética
 conjunta pendiente; no equivale a una aprobación de jugabilidad del usuario.
+
+
+## Selección de destinos por conocimiento — 2026-10-29
+
+`acciones::destinos_seleccionables_jugador(&Mundo)` ofrece la intersección entre
+los destinos alcanzables y la unión de los vecinos `Conectado` del Lugar actual
+con los Lugares `Conoce` del jugador y sus compañeros actuales. El jugador se
+incluye explícitamente, aunque no figure como integrante de `Grupo`. Los actores
+externos al grupo no aportan conocimiento. Se elimina el Lugar actual y se
+mantiene orden canónico sin duplicados. Regiones y lugares aislados no se ofrecen
+por el solo hecho de conocerlos.
+
+La consulta se usa al proyectar las acciones disponibles de la sesión. Conserva
+los rechazos de `destinos_disponibles`, que sigue siendo la consulta de
+alcanzabilidad utilizada por el motor. No filtra el grafo ni cambia las rutas
+rápida, larga o conocida: un camino a un destino ofrecido puede atravesar lugares
+desconocidos. Tampoco restringe las solicitudes de los NPCs. Se verifica el
+aporte del jugador y compañeros, vecinos desconocidos, separación de compañeros,
+cambio de ubicación y rutas que atraviesan lugares no ofrecidos como destino.
+
+### Lugares ocultos a la selección — 2026-11-02
+
+Un Lugar con `oculto` no se ofrece al jugador como destino, aunque sea conocido
+o vecino. La vecindad seleccionable atraviesa cadenas de Lugares ocultos hasta
+los primeros Lugares visibles; no continúa a través de estos últimos. Así la
+entrada de un paso ofrece su salida aunque entre ambas exista un Lugar oculto.
+La consulta evita ciclos y conserva el orden canónico de resultados.
+
+La búsqueda de rutas y la ejecución conservan los Lugares ocultos con todos sus
+tiempos, características, descripciones y escenas. La solicitud explícita de
+Viajar del jugador hacia un Lugar oculto se rechaza con `DestinoInvalido`.
+La marca no restringe los destinos de los NPC ni su tránsito. `destinos_disponibles`
+sigue siendo una consulta de alcanzabilidad sin este filtro de presentación.
+
+Cuando el catálogo tiene un nombre vacío, el narrador usa la expresión genérica
+«un tramo del camino» para evitar frases incompletas en resúmenes, detalles y
+progreso; no muestra claves internas como nombres. El mapa no necesita una
+regla adicional para un Lugar sin símbolo y con rótulo vacío.
+
+## Descripción del paisaje durante el viaje — 2026-11-02
+
+La descripción visual opcional de cada Lugar se escribe en su RON, según
+[Contenido, descripción e ilustración](../componentes/03-contenido.md#descripción-e-ilustración-de-lugar--2026-11-02).
+Es un texto breve de autor en segunda persona que presenta lo que ve el jugador.
+
+El narrador antepone la descripción del origen al resumen de cada viñeta de
+Desplazamiento: primero sitúa al jugador en el paisaje y luego relata la partida,
+el recorrido y sus consecuencias. En la viñeta final de Llegada, antepone la
+descripción del lugar alcanzado. El detalle expandido conserva el mismo contexto.
+No se crean viñetas adicionales.
+
+Esta composición no consulta visitas anteriores, relaciones Conoce ni cambios de
+ubicación para decidir si un paisaje ya fue descrito. No mantiene contadores,
+conjuntos o memoria por viaje. Si una escena vuelve a usar un lugar, puede volver
+a mostrar su descripción. La referencia al comienzo del camino es una indicación
+narrativa, sin una mecánica de descubrimiento o de prevención de repeticiones.
+
+Sin descripción se conserva el relato existente. El contenido se carga al inicio
+de la partida y el narrador consulta el catálogo validado. La ilustración se
+compone sobre el mapa según [Arte de lugares](../componentes/21-arte-lugares.md),
+usando el mismo contexto narrativo; no se inserta dentro de la ventana de viñeta.
+Las pruebas recorren viajes de ida y vuelta y comprueban la presencia del paisaje
+del origen, los lugares intermedios y el destino, junto con el detalle expandido.

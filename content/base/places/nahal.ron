@@ -1,11 +1,20 @@
 (
     clave: "nahal",
     nombre: "Nahal",
-    caracteristicas: ["poblado", "mercado", "puerto", "muelle"],
-    relaciones: [],
-    coordenada_central: (x: 86, y: 26),
+    nombre_abreviado: "Nahal",
+    simbolo:"☗",
+    caracteristicas: ["civilizado", "poblado", "ciudadela", "costero", "fluvial", "mercado", "puerto", "muelle"],
+    relaciones: [
+        (tipo: Vende, destino: Lugar("ishkarun"), mercancia: "sal"),
+        (tipo: Compra, destino: Lugar("ishkarun"), mercancia: "herramientas"),
+        (tipo: Vende, destino: Lugar("sulun"), mercancia: "grano"),
+        (tipo: Vende, destino: Lugar("nalume"), mercancia: "cerámica"),
+        (tipo: Conectado, destino: Lugar("golfo_del_siroco")),
+        (tipo: Conectado, destino: Lugar("mar_de_levante")),
+    ],
+    coordenada_central: (x: 159, y: 55),
     coordenadas_rotulo: [
-        (x: 84, y: 25), (x: 85, y: 25), (x: 86, y: 25),
-        (x: 87, y: 25), (x: 88, y: 25),
+        (x: 157, y: 53), (x: 158, y: 53), (x: 159, y: 53),
+        (x: 160, y: 53), (x: 161, y: 53),
     ],
 )

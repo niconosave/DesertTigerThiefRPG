@@ -3,8 +3,25 @@
 | Campo | Valor |
 |---|---|
 | Estado | Implementado |
-| Versión | 0.2 |
-| Fecha | 2026-10-16 |
+| Versión | 0.6 |
+| Fecha | 2026-11-04 |
+
+> Ampliación implementada el 2026-11-11: el [contrato 25](./25-conceptos-relaciones-personales.md)
+> incorpora Conceptos, relaciones personales, índices, autoría RON, fichas y
+> consultas Lua. Gobierna esas extensiones respecto de los esquemas previos.
+
+> Ampliación diseñada, no implementada: el [contrato 24](./24-agenda-eventos-mundo.md)
+> incorpora el registro histórico de rescate y sus índices como operaciones
+> del modelo común de eventos. No crea categorías distintas de relaciones para
+> rutinas de actor y episodios externos.
+
+> Ampliación implementada el 2026-10-26. Filiación, MatadoPor e índices familiares: [contrato 14, secciones 4–5](./14-parentesco-actores-contexto.md#5-almacenamiento-índices-y-consultas-familiares).
+
+> Ampliación implementada el 2026-10-29. `OrigenDe`, `AfluenteDe` y `Bloquea`:
+> [sección 13](#13-nacimiento-afluentes-y-bloqueo--implementados-el-2026-10-29).
+
+> Ampliación implementada el 2026-11-04: comercio dirigido con mercancía y
+> lectura inversa, según la [sección 14](#14-comercio-dirigido-con-mercancía).
 
 ## Revisión implementada el 2026-10-24: Conoce adquirido durante el viaje
 
@@ -114,11 +131,21 @@ pub enum ExtremoRelacion {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum TipoRelacion {
+    Sirviente,
+    Conoce,
+    Padre,
+    Madre,
+    MatadoPor,
     Conectado,
+    Abarca,
+    OrigenDe,
+    AfluenteDe,
+    Bloquea,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RelacionInicial {
+    pub mercancia: Option<String>,
     pub tipo: TipoRelacion,
     pub origen: ExtremoRelacion,
     pub destino: ExtremoRelacion,
@@ -126,6 +153,7 @@ pub struct RelacionInicial {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Relacion {
+    mercancia: Option<String>,
     id: IdRelacion,
     tipo: TipoRelacion,
     origen: ExtremoRelacion,
@@ -152,6 +180,7 @@ La API de solo lectura es:
 
 ```rust
 impl Relacion {
+    pub fn mercancia(&self) -> Option<&str>;
     pub fn id(&self) -> IdRelacion;
     pub fn tipo(&self) -> TipoRelacion;
     pub fn origen(&self) -> ExtremoRelacion;
@@ -649,9 +678,9 @@ Ninguna para este alcance.
 
 Se diseñarán solamente cuando una mecánica aprobada las necesite:
 
-- nuevos tipos de Relación y sus combinaciones válidas de extremos;
-- Relaciones dirigidas y nombres distintos para su lectura inversa;
-- Relaciones que involucren Actores u otras categorías futuras de elemento;
+- tipos de Relación adicionales a los ya implementados en este contrato y sus
+  ampliaciones enlazadas;
+- Relaciones que involucren categorías futuras distintas de Actor y Lugar;
 - características, estado mutable, metadatos o identidad externa de una
   Relación;
 - operaciones para crear o retirar Relaciones durante una Partida;
@@ -662,3 +691,165 @@ Se diseñarán solamente cuando una mecánica aprobada las necesite:
 Agregar alguno de estos alcances exigirá actualizar este documento antes de
 ampliar enums, DTO, índices o API. No se reserva ahora una estructura genérica de
 propiedades ni un inventario para anticiparlos.
+
+## 11. Relación Sirviente — implementada el 2026-10-26
+
+`Sirviente` es dirigida Actor→Actor: el origen sirve al destino. Se declara en
+el RON de quien sirve, por ejemplo:
+
+```ron
+(tipo: Sirviente, destino: Actor("principe_perdido")),
+```
+
+La ficha del origen muestra «Sirviente de: {destino}» y la del destino,
+«Servido por: {origen}». Se indexa en ambos extremos como los demás vínculos
+registrados entre Actores, sin otra declaración inversa. Rechaza referencias
+inexistentes, extremos de Lugar, duplicados y autorreferencias. No impone una
+cardinalidad adicional ni modifica parentesco, pertenencia al Grupo o conducta.
+
+El contenido oficial declara este vínculo desde Bandido y Sirviente hacia el
+Príncipe Perdido. Las pruebas de fichas comprueban las dos lecturas y que no
+se deduzca hermandad a partir de esta relación.
+
+## 12. Regiones y Abarca — implementadas el 2026-10-28
+
+Una región es un Lugar con la Característica `region`. `Lugar::es_region()`
+consulta esa marca; no se introduce un subtipo ni un archivo de formato distinto.
+La Relación dirigida `Abarca` vincula una región de origen con un Lugar de destino:
+
+```ron
+// Dentro de un Lugar con caracteristicas: ["region"].
+relaciones: [
+    (tipo: Abarca, destino: Lugar("zona_arida")),
+],
+```
+
+Se declara una vez en el RON de la región. Se almacena como una única Relación y
+se indexa en `relaciones_por_lugar` para ambos extremos; nunca se incorpora a
+`conectados_por_lugar`. Las fichas muestran «Abarca: {destino}» desde la región
+y «Dentro de: {origen}» desde el Lugar incluido. Los enlaces pueden explorarse
+en el campamento mediante el mecanismo habitual.
+
+El núcleo y la carga rechazan extremos inexistentes o distintos de Lugar,
+autorreferencias, declaraciones duplicadas y un origen sin `region`.
+`Conectado` rechaza una región en cualquiera de sus extremos, aunque esa región
+no declare ninguna Relación Abarca. El diagnóstico identifica el Lugar afectado.
+
+Abarca expresa inclusión declarada, sin calcular polígonos a partir de los tiles,
+heredar Características, deducir otras Relaciones ni trasladar Actores.
+Un Lugar puede pertenecer a más de una región. No se calcula cierre transitivo;
+las consultas de fichas muestran exclusivamente los vínculos declarados.
+Los destinos y ambas búsquedas de ruta conservan el grafo exclusivo de Conectado,
+por lo que las regiones no ofrecen atajos ni pasan a integrar los viajes de NPC.
+
+Las pruebas del núcleo verifican índices en ambos extremos, destinos de jugador
+y NPC, conexiones prohibidas en ambos sentidos y validación de origen/duplicados.
+Las de contenido verifican el atlas completo y los diagnósticos; las de fichas,
+las dos lecturas navegables. La composición visual se especifica en el
+[frontend de terminal](./09-frontend-terminal.md).
+
+## 13. Nacimiento, afluentes y bloqueo — implementados el 2026-10-29
+
+Se incorporan tres tipos dirigidos entre Lugares. El archivo del origen declara
+el vínculo una sola vez; el texto inverso de la ficha no es otra relación.
+
+| Tipo RON y del núcleo | Sentido de autoría | Ficha del origen | Ficha del destino |
+|---|---|---|---|
+| `OrigenDe` | Montaña → río que nace en ella | Origen de: {destino} | Nace de: {origen} |
+| `AfluenteDe` | Río afluente → río que recibe sus aguas | Afluente de: {destino} | Recibe al afluente: {origen} |
+| `Bloquea` | Montaña → territorio con el que limita | Bloquea: {destino} | Bloqueado por: {origen} |
+
+Ejemplos de autoría en el RON de una montaña y en el de un río, respectivamente:
+
+```ron
+// Monte Tazir
+relaciones: [
+    (tipo: OrigenDe, destino: Lugar("rio_tazir")),
+    (tipo: Bloquea, destino: Lugar("valle_fertil")),
+],
+```
+
+```ron
+// Río Tazir
+relaciones: [
+    (tipo: AfluenteDe, destino: Lugar("rio_tamrut")),
+],
+```
+
+Cada declaración produce una única `Relacion`, indexada en ambos extremos por
+`relaciones_por_lugar`. Conserva su orientación al detectar duplicados; no se
+normaliza como una conexión simétrica. Las fichas permiten seguir el vínculo en
+ambos sentidos mediante las referencias habituales del campamento.
+
+La carga y el núcleo exigen extremos existentes de tipo Lugar, rechazan
+autorreferencias y duplicados del mismo tipo, origen y destino. Un Lugar con
+`region` también puede ser extremo de estos vínculos. No se exige una marca
+física concreta, ni se añaden restricciones de cardinalidad, ciclos fluviales o
+coordenadas: la correspondencia entre montañas y ríos es responsabilidad del
+contenido.
+
+Ninguno de estos tipos se incorpora a `conectados_por_lugar`. No habilitan
+viajes, no alteran costes ni eliminan conexiones existentes. `Bloquea` registra
+el límite geográfico; sus consecuencias futuras sobre el desplazamiento aún no
+están implementadas. Tampoco hay herencia a través de `Abarca`, propagación de
+caudal, cambios de audio ni nuevas líneas en el visor de conexiones.
+
+La verificación cubre la carga RON, la orientación e índices de las relaciones,
+las lecturas navegables en ambas fichas, las declaraciones inválidas y que los
+destinos de viaje continúen dependiendo exclusivamente de `Conectado`.
+
+## 14. Comercio dirigido con mercancía
+
+`Vende` y `Compra` son las dos lecturas de un intercambio habitual entre dos
+Lugares. El autor puede declarar cualquiera de ellas desde el archivo de una
+ciudad:
+
+```ron
+// En la ciudad vendedora:
+(tipo: Vende, destino: Lugar("esh_kadur"), mercancia: "grano"),
+// Alternativa equivalente, en la ciudad compradora (no declarar ambas):
+(tipo: Compra, destino: Lugar("tazar"), mercancia: "grano"),
+```
+
+La carga convierte `Compra` en `Vende` intercambiando origen y destino.
+El núcleo almacena una sola Relación cuyo origen es el vendedor y cuyo destino
+es el comprador. Ambos extremos se indexan como en las demás relaciones dirigidas;
+no se añade un vecino al grafo `Conectado`. El comercio no habilita rutas.
+
+`mercancia` es texto obligatorio, no vacío ni compuesto solo de espacios, de una
+línea y sin caracteres de control. Puede contener varias palabras, como
+`"pescado seco"`. La carga recorta espacios en sus extremos y conserva mayúsculas,
+acentos y espacios interiores; debe usarse la misma escritura para identificar
+una misma mercancía. El núcleo comprueba que el texto ya esté normalizado.
+No representa un objeto de inventario ni requiere un catálogo de productos.
+
+Este campo es específico del comercio: los demás tipos lo rechazan. La clave
+de duplicados incorpora mercancía, dirección y ambos extremos. Dos ciudades
+pueden comerciar varias mercancías y hacerlo en ambos sentidos. Declarar la misma
+venta y su compra inversa constituye un duplicado; las mercancías distintas no.
+Los autoenlaces y los extremos de Actor se rechazan.
+
+Las fichas muestran `Vende grano a: Esh Kadur` y `Compra grano a: Tazar`;
+Enter abre la ficha del otro Lugar, también si está fuera del mapa. Las fichas y
+los resúmenes de Lugar utilizan su descripción cuando está presente.
+
+Esta incorporación registra el contexto comercial del mundo. No transfiere
+existencias ni dinero, no calcula cantidades, precios, transporte o producción y
+no ejecuta compras durante el viaje. Las relaciones no comerciales conservan
+sus contratos sin mercancía ni otros atributos.
+
+## 15. Relación GuardiaDe — etapa 4 de la generación de escenarios (2026-12-09)
+
+`GuardiaDe` es dirigida Actor→Actor: el origen protege al destino. Se declara
+en el RON del guardia:
+
+```ron
+(tipo: GuardiaDe, destino: Actor("miraz")),
+```
+
+La ficha del origen muestra «Guardia de: {destino}» y la del destino,
+«Custodiado por: {origen}». Valida igual que `Sirviente`: dos Actores, sin
+duplicados ni autorreferencias. Su efecto está en la
+[generación de escenarios](../acciones/15-generacion-de-escenarios-por-tipo.md#47-participantes):
+quien es `GuardiaDe` del responsable de una misión, en el lugar, la defiende
+siempre.

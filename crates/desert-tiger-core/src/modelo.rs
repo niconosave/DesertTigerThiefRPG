@@ -23,18 +23,40 @@ macro_rules! identificador {
 }
 
 identificador!(IdActor);
+identificador!(IdObjeto);
+impl IdObjeto {
+    pub fn indice(self) -> Option<usize> {
+        usize::try_from(self.0).ok()
+    }
+}
 identificador!(IdLugar);
 identificador!(IdMapa);
+identificador!(IdConcepto);
+identificador!(IdColectivo);
+impl IdColectivo {
+    pub fn indice(self) -> Option<usize> {
+        usize::try_from(self.0).ok()
+    }
+}
+#[path = "colectivos.rs"]
+mod colectivos;
+pub use colectivos::{ActorColectivo, ColectivoInicial};
 identificador!(IdRelacion);
 
 impl IdActor {
-    fn indice(self) -> Option<usize> {
+    pub fn indice(self) -> Option<usize> {
         usize::try_from(self.0).ok()
     }
 }
 
 impl IdLugar {
-    pub(crate) fn indice(self) -> Option<usize> {
+    pub fn indice(self) -> Option<usize> {
+        usize::try_from(self.0).ok()
+    }
+}
+
+impl IdConcepto {
+    pub fn indice(self) -> Option<usize> {
         usize::try_from(self.0).ok()
     }
 }
@@ -234,24 +256,169 @@ pub struct LugarInicial {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ActorInicial {
     pub id: IdActor,
-    pub lugar: IdLugar,
+    pub ubicacion: UbicacionActor,
     pub caracteristicas: Vec<Caracteristica>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum UbicacionActor {
+    EnLugar(IdLugar),
+    EnColectivo(IdColectivo),
+    FueraDelEscenario,
+}
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Progenitores {
+    pub padre: Option<IdActor>,
+    pub madre: Option<IdActor>,
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HermanoDerivado {
+    pub actor: IdActor,
+    pub progenitores_compartidos: Vec<IdActor>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum ExtremoRelacion {
+    Objeto(IdObjeto),
+    Concepto(IdConcepto),
+    Colectivo(IdColectivo),
     Actor(IdActor),
     Lugar(IdLugar),
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum TipoRelacion {
+    GuardadoEn,
+    LlevadoPor,
+    Desea,
+    Debe,
+    Necesita,
+    EsLlamadoA,
+    Gobierna,
+    EnemigoDe,
+    PactoCon,
+    PrisioneroDe,
+    LiberadoDe,
+    SalvadoPor,
+    TratosCon,
+    ComerciaCon,
+    Sirviente,
+    /// Lo protege: un guardia de su señor.
+    GuardiaDe,
+    /// El objeto es de ese actor: su dueño (plan 068, la fortuna del jefe).
+    PerteneceA,
+    EsclavoDe,
+    Padre,
+    Madre,
+    MatadoPor,
     Conectado,
+    Abarca,
+    OrigenDe,
+    AfluenteDe,
+    Bloquea,
+    Vende,
     Conoce,
+    /// Se criaron juntos: el chico que la casa crió con su hijo (contrato
+    /// 24, §3).
+    HermanoDeLeche,
+    /// Le prometió ayuda, por su propio interés.
+    AyudaInteresada,
+    /// No confía en él.
+    DesconfiaDe,
+}
+
+impl TipoRelacion {
+    /// Cada tipo con su nombre, como se escribe en el contenido.
+    pub const NOMBRES: [(&'static str, TipoRelacion); 31] = [
+        ("GuardadoEn", Self::GuardadoEn),
+        ("LlevadoPor", Self::LlevadoPor),
+        ("Desea", Self::Desea),
+        ("Debe", Self::Debe),
+        ("Necesita", Self::Necesita),
+        ("EsLlamadoA", Self::EsLlamadoA),
+        ("Gobierna", Self::Gobierna),
+        ("EnemigoDe", Self::EnemigoDe),
+        ("PactoCon", Self::PactoCon),
+        ("PrisioneroDe", Self::PrisioneroDe),
+        ("LiberadoDe", Self::LiberadoDe),
+        ("SalvadoPor", Self::SalvadoPor),
+        ("TratosCon", Self::TratosCon),
+        ("ComerciaCon", Self::ComerciaCon),
+        ("Sirviente", Self::Sirviente),
+        ("GuardiaDe", Self::GuardiaDe),
+        ("PerteneceA", Self::PerteneceA),
+        ("EsclavoDe", Self::EsclavoDe),
+        ("Padre", Self::Padre),
+        ("Madre", Self::Madre),
+        ("MatadoPor", Self::MatadoPor),
+        ("Conectado", Self::Conectado),
+        ("Abarca", Self::Abarca),
+        ("OrigenDe", Self::OrigenDe),
+        ("AfluenteDe", Self::AfluenteDe),
+        ("Bloquea", Self::Bloquea),
+        ("Vende", Self::Vende),
+        ("Conoce", Self::Conoce),
+        ("HermanoDeLeche", Self::HermanoDeLeche),
+        ("AyudaInteresada", Self::AyudaInteresada),
+        ("DesconfiaDe", Self::DesconfiaDe),
+    ];
+    /// El tipo con ese nombre.
+    pub fn por_nombre(nombre: &str) -> Option<Self> {
+        Self::NOMBRES
+            .iter()
+            .find(|(n, _)| *n == nombre)
+            .map(|(_, t)| *t)
+    }
+    pub fn es_simetrica(self) -> bool {
+        matches!(
+            self,
+            Self::Conectado | Self::EnemigoDe | Self::PactoCon | Self::TratosCon
+        )
+    }
+
+    pub fn admite_extremos(self, origen: ExtremoRelacion, destino: ExtremoRelacion) -> bool {
+        use ExtremoRelacion::{Actor, Colectivo, Concepto, Lugar, Objeto};
+        match self {
+            Self::GuardadoEn => matches!(
+                (origen, destino),
+                (Actor(_) | Objeto(_), Lugar(_) | Colectivo(_))
+            ),
+            Self::LlevadoPor => matches!((origen, destino), (Actor(_) | Objeto(_), Actor(_))),
+            Self::PerteneceA => matches!((origen, destino), (Objeto(_), Actor(_))),
+            Self::Desea | Self::Debe | Self::Necesita | Self::EsLlamadoA => {
+                matches!((origen, destino), (Actor(_), Concepto(_) | Objeto(_)))
+            }
+            Self::Conoce | Self::Gobierna | Self::ComerciaCon => {
+                matches!((origen, destino), (Actor(_), Lugar(_)))
+            }
+            Self::Padre
+            | Self::Madre
+            | Self::MatadoPor
+            | Self::EsclavoDe
+            | Self::Sirviente
+            | Self::GuardiaDe
+            | Self::EnemigoDe
+            | Self::PactoCon
+            | Self::PrisioneroDe
+            | Self::LiberadoDe
+            | Self::SalvadoPor
+            | Self::TratosCon
+            | Self::HermanoDeLeche
+            | Self::AyudaInteresada
+            | Self::DesconfiaDe => matches!((origen, destino), (Actor(_), Actor(_))),
+            Self::Conectado
+            | Self::Abarca
+            | Self::OrigenDe
+            | Self::AfluenteDe
+            | Self::Bloquea
+            | Self::Vende => matches!((origen, destino), (Lugar(_), Lugar(_))),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RelacionInicial {
+    pub mercancia: Option<String>,
     pub tipo: TipoRelacion,
     pub origen: ExtremoRelacion,
     pub destino: ExtremoRelacion,
@@ -259,6 +426,7 @@ pub struct RelacionInicial {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Relacion {
+    mercancia: Option<String>,
     id: IdRelacion,
     tipo: TipoRelacion,
     origen: ExtremoRelacion,
@@ -266,6 +434,9 @@ pub struct Relacion {
 }
 
 impl Relacion {
+    pub fn mercancia(&self) -> Option<&str> {
+        self.mercancia.as_deref()
+    }
     pub fn id(&self) -> IdRelacion {
         self.id
     }
@@ -302,18 +473,37 @@ impl Relacion {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ObjetoInicial {
+    pub id: IdObjeto,
+    pub caracteristicas: Vec<Caracteristica>,
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Objeto {
+    id: IdObjeto,
+    caracteristicas: BTreeSet<Caracteristica>,
+}
+impl Objeto {
+    pub fn id(&self) -> IdObjeto {
+        self.id
+    }
+    pub fn caracteristicas(&self) -> impl ExactSizeIterator<Item = &Caracteristica> {
+        self.caracteristicas.iter()
+    }
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DatosInicialesMundo {
     pub mapa: IdMapa,
     pub fecha: Fecha,
     pub lugares: Vec<LugarInicial>,
     pub actores: Vec<ActorInicial>,
+    pub colectivos: Vec<ColectivoInicial>,
     pub actor_jugador: IdActor,
     pub companeros: Vec<IdActor>,
     pub variables_globales: Vec<VariableGlobalInicial>,
     pub relaciones: Vec<RelacionInicial>,
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Lugar {
     id: IdLugar,
     caracteristicas: BTreeSet<Caracteristica>,
@@ -322,6 +512,10 @@ pub struct Lugar {
 impl Lugar {
     pub fn id(&self) -> IdLugar {
         self.id
+    }
+
+    pub fn es_region(&self) -> bool {
+        self.caracteristicas().any(|c| c.como_str() == "region")
     }
 
     pub fn tiene_caracteristica(&self, caracteristica: &Caracteristica) -> bool {
@@ -336,7 +530,7 @@ impl Lugar {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Actor {
     id: IdActor,
-    lugar: IdLugar,
+    ubicacion: UbicacionActor,
     caracteristicas: BTreeSet<Caracteristica>,
 }
 
@@ -345,8 +539,14 @@ impl Actor {
         self.id
     }
 
-    pub fn lugar(&self) -> IdLugar {
-        self.lugar
+    pub fn ubicacion(&self) -> UbicacionActor {
+        self.ubicacion
+    }
+    pub fn lugar_directo(&self) -> Option<IdLugar> {
+        match self.ubicacion {
+            UbicacionActor::EnLugar(id) => Some(id),
+            UbicacionActor::FueraDelEscenario | UbicacionActor::EnColectivo(_) => None,
+        }
     }
 
     pub fn tiene_caracteristica(&self, caracteristica: &Caracteristica) -> bool {
@@ -373,24 +573,104 @@ impl Grupo {
     }
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Mundo {
+    objetos: Vec<Objeto>,
+    relaciones_por_objeto: Vec<Vec<IdRelacion>>,
+    relaciones_por_colectivo: Vec<Vec<IdRelacion>>,
+    ubicaciones: BTreeMap<ExtremoRelacion, ExtremoRelacion>,
     mapa: IdMapa,
     fecha: Fecha,
     lugares: Vec<Lugar>,
     actores: Vec<Actor>,
+    colectivos: Vec<ActorColectivo>,
+    miembros_por_colectivo: Vec<Vec<IdActor>>,
     actor_jugador: IdActor,
     grupo: Grupo,
     variables_globales: BTreeMap<ClaveVariableGlobal, ValorVariableGlobal>,
     relaciones: Vec<Relacion>,
     relaciones_por_lugar: Vec<Vec<IdRelacion>>,
     relaciones_por_actor: Vec<Vec<IdRelacion>>,
+    relaciones_por_concepto: Vec<Vec<IdRelacion>>,
     conectados_por_lugar: Vec<Vec<IdLugar>>,
+    pasajes_por_lugar: Vec<Vec<IdLugar>>,
+    recorridos_pasaje: BTreeMap<(IdLugar, IdLugar), Vec<IdLugar>>,
+    tramos_pasaje: BTreeSet<(IdLugar, IdLugar)>,
+    transitables_por_lugar: Vec<Vec<IdLugar>>,
     lugares_conocidos_por_actor: Vec<Vec<IdLugar>>,
+    progenitores_por_actor: Vec<Progenitores>,
+    hijos_por_actor: Vec<Vec<IdActor>>,
 }
 
 impl Mundo {
+    pub fn progenitores(&self, actor: IdActor) -> Option<Progenitores> {
+        self.actor(actor)?;
+        self.progenitores_por_actor.get(actor.indice()?).copied()
+    }
+
+    pub fn hijos_de(&self, actor: IdActor) -> Option<&[IdActor]> {
+        self.actor(actor)?;
+        self.hijos_por_actor.get(actor.indice()?).map(Vec::as_slice)
+    }
+
+    pub fn hermanos_de(&self, actor: IdActor) -> Option<Vec<HermanoDerivado>> {
+        let padres = self.progenitores(actor)?;
+        let mut encontrados: BTreeMap<IdActor, BTreeSet<IdActor>> = BTreeMap::new();
+        for progenitor in [padres.padre, padres.madre].into_iter().flatten() {
+            for &hijo in self.hijos_de(progenitor)? {
+                if hijo != actor {
+                    encontrados.entry(hijo).or_default().insert(progenitor);
+                }
+            }
+        }
+        Some(
+            encontrados
+                .into_iter()
+                .map(|(actor, compartidos)| HermanoDerivado {
+                    actor,
+                    progenitores_compartidos: compartidos.into_iter().collect(),
+                })
+                .collect(),
+        )
+    }
+
     pub fn nuevo(datos: DatosInicialesMundo) -> Result<Self, ErrorConstruirMundo> {
+        Self::nuevo_con_conceptos(datos, 0)
+    }
+
+    /// Los Conceptos son identidades pasivas; sus textos pertenecen al contenido.
+    pub fn nuevo_con_conceptos(
+        datos: DatosInicialesMundo,
+        cantidad: usize,
+    ) -> Result<Self, ErrorConstruirMundo> {
+        Self::nuevo_con_elementos(datos, cantidad, vec![])
+    }
+    pub fn nuevo_con_elementos(
+        datos: DatosInicialesMundo,
+        cantidad: usize,
+        iniciales: Vec<ObjetoInicial>,
+    ) -> Result<Self, ErrorConstruirMundo> {
+        let mut objetos = Vec::new();
+        for (posicion, o) in iniciales.into_iter().enumerate() {
+            if IdObjeto::desde_posicion(posicion).ok() != Some(o.id) {
+                return Err(ErrorConstruirMundo::ObjetoInvalido { posicion });
+            }
+            let caracteristicas = conjunto_caracteristicas(o.caracteristicas)
+                .map_err(|_| ErrorConstruirMundo::ObjetoInvalido { posicion })?;
+            objetos.push(Objeto {
+                id: o.id,
+                caracteristicas,
+            });
+        }
+        let mut relaciones_por_objeto = vec![vec![]; objetos.len()];
+        if cantidad > 0 {
+            IdConcepto::desde_posicion(cantidad - 1).map_err(|_| {
+                ErrorConstruirMundo::PosicionConceptoFueraDeRango {
+                    posicion: cantidad - 1,
+                }
+            })?;
+        }
+        let mut relaciones_por_concepto = vec![Vec::new(); cantidad];
         if datos.lugares.is_empty() {
             return Err(ErrorConstruirMundo::SinLugares);
         }
@@ -422,6 +702,7 @@ impl Mundo {
             });
         }
 
+        let colectivos = colectivos::construir(datos.colectivos, &lugares)?;
         let mut actores = Vec::with_capacity(datos.actores.len());
         for (posicion, inicial) in datos.actores.into_iter().enumerate() {
             let esperado = IdActor::desde_posicion(posicion)
@@ -433,10 +714,19 @@ impl Mundo {
                     encontrado: inicial.id,
                 });
             }
-            if resolver_lugar(&lugares, inicial.lugar).is_none() {
+            if let UbicacionActor::EnLugar(lugar) = inicial.ubicacion
+                && resolver_lugar(&lugares, lugar).is_none()
+            {
                 return Err(ErrorConstruirMundo::LugarDeActorDesconocido {
                     actor: inicial.id,
-                    lugar: inicial.lugar,
+                    lugar,
+                });
+            }
+            if let UbicacionActor::EnColectivo(id) = inicial.ubicacion
+                && !colectivos.iter().any(|c| c.id == id)
+            {
+                return Err(ErrorConstruirMundo::ColectivoInvalido {
+                    detalle: format!("colectivo desconocido: {id:?}"),
                 });
             }
             let caracteristicas =
@@ -448,17 +738,26 @@ impl Mundo {
                 })?;
             actores.push(Actor {
                 id: inicial.id,
-                lugar: inicial.lugar,
+                ubicacion: inicial.ubicacion,
                 caracteristicas,
             });
         }
 
+        colectivos::validar_lideres(&colectivos, &actores).map_err(|e| {
+            ErrorConstruirMundo::ColectivoInvalido {
+                detalle: e.to_string(),
+            }
+        })?;
         let jugador = resolver_actor(&actores, datos.actor_jugador).ok_or(
             ErrorConstruirMundo::ActorJugadorDesconocido {
                 actor: datos.actor_jugador,
             },
         )?;
-        let lugar_jugador = jugador.lugar;
+        let lugar_jugador = colectivos::ubicacion(jugador.ubicacion, &colectivos).ok_or(
+            ErrorConstruirMundo::JugadorFueraDelEscenario {
+                actor: datos.actor_jugador,
+            },
+        )?;
 
         if datos.companeros.is_empty() {
             return Err(ErrorConstruirMundo::GrupoVacio);
@@ -473,10 +772,13 @@ impl Mundo {
             }
             let actor = resolver_actor(&actores, integrante)
                 .ok_or(ErrorConstruirMundo::IntegranteGrupoDesconocido { actor: integrante })?;
-            if actor.lugar != lugar_jugador {
+            let lugar_actor = colectivos::ubicacion(actor.ubicacion, &colectivos).ok_or(
+                ErrorConstruirMundo::IntegranteGrupoFueraDelEscenario { actor: integrante },
+            )?;
+            if lugar_actor != lugar_jugador || actor.ubicacion != jugador.ubicacion {
                 return Err(ErrorConstruirMundo::IntegranteGrupoSeparado {
                     actor: integrante,
-                    lugar_actor: actor.lugar,
+                    lugar_actor,
                     lugar_jugador,
                 });
             }
@@ -492,10 +794,12 @@ impl Mundo {
             variables_globales.insert(variable.clave, variable.valor);
         }
 
+        let mut relaciones_por_colectivo = vec![vec![]; colectivos.len()];
         let mut relaciones = Vec::with_capacity(datos.relaciones.len());
         let mut relaciones_por_lugar = vec![Vec::new(); lugares.len()];
         let mut relaciones_por_actor = vec![Vec::new(); actores.len()];
         let mut conectados_por_lugar = vec![Vec::new(); lugares.len()];
+        let mut pasajes_por_lugar = vec![Vec::new(); lugares.len()];
         let mut lugares_conocidos_por_actor = vec![Vec::new(); actores.len()];
         let mut relaciones_vistas = BTreeMap::new();
         for (posicion, inicial) in datos.relaciones.into_iter().enumerate() {
@@ -503,8 +807,13 @@ impl Mundo {
                 .map_err(|_| ErrorConstruirMundo::PosicionRelacionFueraDeRango { posicion })?;
             for extremo in [inicial.origen, inicial.destino] {
                 let existe = match extremo {
+                    ExtremoRelacion::Objeto(id) => id
+                        .indice()
+                        .is_some_and(|i| objetos.get(i).is_some_and(|o| o.id == id)),
                     ExtremoRelacion::Actor(actor) => resolver_actor(&actores, actor).is_some(),
                     ExtremoRelacion::Lugar(lugar) => resolver_lugar(&lugares, lugar).is_some(),
+                    ExtremoRelacion::Concepto(id) => id.indice().is_some_and(|i| i < cantidad),
+                    ExtremoRelacion::Colectivo(id) => colectivos.iter().any(|c| c.id == id),
                 };
                 if !existe {
                     return Err(ErrorConstruirMundo::ExtremoRelacionDesconocido {
@@ -513,80 +822,98 @@ impl Mundo {
                     });
                 }
             }
-            let clave_duplicado = match (inicial.tipo, inicial.origen, inicial.destino) {
-                (
-                    TipoRelacion::Conectado,
-                    ExtremoRelacion::Lugar(origen),
-                    ExtremoRelacion::Lugar(destino),
-                ) => {
-                    if origen == destino {
-                        return Err(ErrorConstruirMundo::RelacionReflexiva {
-                            posicion,
-                            tipo: inicial.tipo,
-                            extremo: inicial.origen,
-                        });
-                    }
-                    if origen < destino {
-                        (
-                            inicial.tipo,
-                            ExtremoRelacion::Lugar(origen),
-                            ExtremoRelacion::Lugar(destino),
-                        )
-                    } else {
-                        (
-                            inicial.tipo,
-                            ExtremoRelacion::Lugar(destino),
-                            ExtremoRelacion::Lugar(origen),
-                        )
+            if inicial.origen == inicial.destino {
+                return Err(ErrorConstruirMundo::RelacionReflexiva {
+                    posicion,
+                    tipo: inicial.tipo,
+                    extremo: inicial.origen,
+                });
+            }
+            if inicial.tipo == TipoRelacion::Conectado {
+                for extremo in [inicial.origen, inicial.destino] {
+                    if let ExtremoRelacion::Lugar(lugar) = extremo
+                        && resolver_lugar(&lugares, lugar).is_some_and(Lugar::es_region)
+                    {
+                        return Err(ErrorConstruirMundo::ConexionConRegion { posicion, lugar });
                     }
                 }
-                (
-                    TipoRelacion::Conoce,
-                    ExtremoRelacion::Actor(origen),
-                    ExtremoRelacion::Lugar(destino),
-                ) => (
-                    inicial.tipo,
-                    ExtremoRelacion::Actor(origen),
-                    ExtremoRelacion::Lugar(destino),
-                ),
-                _ => {
-                    return Err(ErrorConstruirMundo::ExtremosRelacionIncompatibles {
-                        posicion,
-                        tipo: inicial.tipo,
-                        origen: inicial.origen,
-                        destino: inicial.destino,
-                    });
+            }
+            if inicial.tipo == TipoRelacion::Abarca
+                && let ExtremoRelacion::Lugar(lugar) = inicial.origen
+                && !resolver_lugar(&lugares, lugar).is_some_and(Lugar::es_region)
+            {
+                return Err(ErrorConstruirMundo::OrigenAbarcaNoEsRegion { posicion, lugar });
+            }
+            let mercancia_valida = match (inicial.tipo, inicial.mercancia.as_deref()) {
+                (TipoRelacion::Vende, Some(texto)) => {
+                    !texto.is_empty()
+                        && texto.trim() == texto
+                        && !texto.chars().any(char::is_control)
                 }
+                (TipoRelacion::Vende, None) | (_, Some(_)) => false,
+                (_, None) => true,
             };
+            if !mercancia_valida {
+                return Err(ErrorConstruirMundo::MercanciaRelacionInvalida { posicion });
+            }
+            if !inicial
+                .tipo
+                .admite_extremos(inicial.origen, inicial.destino)
+            {
+                return Err(ErrorConstruirMundo::ExtremosRelacionIncompatibles {
+                    posicion,
+                    tipo: inicial.tipo,
+                    origen: inicial.origen,
+                    destino: inicial.destino,
+                });
+            }
+            let (origen, destino) =
+                if inicial.tipo.es_simetrica() && inicial.origen > inicial.destino {
+                    (inicial.destino, inicial.origen)
+                } else {
+                    (inicial.origen, inicial.destino)
+                };
+            let clave_duplicado = (inicial.tipo, origen, destino);
+            let clave_duplicado = (clave_duplicado, inicial.mercancia.clone());
             if let Some(&primera) = relaciones_vistas.get(&clave_duplicado) {
                 return Err(ErrorConstruirMundo::RelacionDuplicada { posicion, primera });
             }
             relaciones_vistas.insert(clave_duplicado, id);
 
-            match (inicial.tipo, inicial.origen, inicial.destino) {
-                (
-                    TipoRelacion::Conectado,
-                    ExtremoRelacion::Lugar(origen),
-                    ExtremoRelacion::Lugar(destino),
-                ) => {
-                    relaciones_por_lugar[origen.indice().expect("Lugar validado")].push(id);
-                    relaciones_por_lugar[destino.indice().expect("Lugar validado")].push(id);
-                    conectados_por_lugar[origen.indice().expect("Lugar validado")].push(destino);
-                    conectados_por_lugar[destino.indice().expect("Lugar validado")].push(origen);
+            for extremo in [inicial.origen, inicial.destino] {
+                match extremo {
+                    ExtremoRelacion::Objeto(o) => {
+                        relaciones_por_objeto[o.indice().unwrap()].push(id)
+                    }
+                    ExtremoRelacion::Actor(a) => {
+                        relaciones_por_actor[a.indice().expect("Actor validado")].push(id)
+                    }
+                    ExtremoRelacion::Lugar(l) => {
+                        relaciones_por_lugar[l.indice().expect("Lugar validado")].push(id)
+                    }
+                    ExtremoRelacion::Colectivo(c) => {
+                        relaciones_por_colectivo[c.indice().unwrap()].push(id)
+                    }
+                    ExtremoRelacion::Concepto(c) => {
+                        relaciones_por_concepto[c.indice().expect("Concepto validado")].push(id)
+                    }
                 }
-                (
-                    TipoRelacion::Conoce,
-                    ExtremoRelacion::Actor(origen),
-                    ExtremoRelacion::Lugar(destino),
-                ) => {
-                    relaciones_por_actor[origen.indice().expect("Actor validado")].push(id);
-                    relaciones_por_lugar[destino.indice().expect("Lugar validado")].push(id);
-                    lugares_conocidos_por_actor[origen.indice().expect("Actor validado")]
-                        .push(destino);
-                }
-                _ => unreachable!("los extremos ya fueron validados"),
+            }
+            if let (ExtremoRelacion::Lugar(a), ExtremoRelacion::Lugar(b)) =
+                (inicial.origen, inicial.destino)
+                && inicial.tipo == TipoRelacion::Conectado
+            {
+                conectados_por_lugar[a.indice().expect("Lugar validado")].push(b);
+                conectados_por_lugar[b.indice().expect("Lugar validado")].push(a);
+            }
+            if let (ExtremoRelacion::Actor(a), ExtremoRelacion::Lugar(l)) =
+                (inicial.origen, inicial.destino)
+                && inicial.tipo == TipoRelacion::Conoce
+            {
+                lugares_conocidos_por_actor[a.indice().expect("Actor validado")].push(l);
             }
             relaciones.push(Relacion {
+                mercancia: inicial.mercancia,
                 id,
                 tipo: inicial.tipo,
                 origen: inicial.origen,
@@ -600,10 +927,98 @@ impl Mundo {
             conocidos.sort_unstable();
         }
 
-        Ok(Self {
+        let acuatico = |l: IdLugar| {
+            resolver_lugar(&lugares, l)
+                .is_some_and(|l| l.caracteristicas().any(|c| c.como_str() == "acuatico"))
+        };
+        let puerto = |l: IdLugar| {
+            resolver_lugar(&lugares, l).is_some_and(|l| {
+                !l.es_region()
+                    && l.caracteristicas().any(|c| c.como_str() == "puerto")
+                    && !l
+                        .caracteristicas()
+                        .any(|c| c.como_str() == "fuera_del_mapa")
+            })
+        };
+        let mut recorridos_pasaje = BTreeMap::new();
+        for relacion in &relaciones {
+            if relacion.tipo() != TipoRelacion::Vende {
+                continue;
+            }
+            let (ExtremoRelacion::Lugar(a), ExtremoRelacion::Lugar(b)) =
+                (relacion.origen(), relacion.destino())
+            else {
+                continue;
+            };
+            if !puerto(a) || !puerto(b) || recorridos_pasaje.contains_key(&(a, b)) {
+                continue;
+            }
+            let mut cola = std::collections::VecDeque::from([a]);
+            let mut padres = BTreeMap::from([(a, a)]);
+            while let Some(actual) = cola.pop_front() {
+                for &vecino in &conectados_por_lugar[actual.indice().expect("Lugar validado")] {
+                    if padres.contains_key(&vecino) || (vecino != b && !acuatico(vecino)) {
+                        continue;
+                    }
+                    // Un servicio debe pasar por al menos un Lugar marítimo.
+                    if actual == a && vecino == b {
+                        continue;
+                    }
+                    padres.insert(vecino, actual);
+                    cola.push_back(vecino);
+                }
+            }
+            if !padres.contains_key(&b) {
+                continue;
+            }
+            let mut ruta = vec![b];
+            while *ruta.last().unwrap() != a {
+                ruta.push(padres[ruta.last().unwrap()]);
+            }
+            ruta.reverse();
+            recorridos_pasaje.insert((a, b), ruta.clone());
+            ruta.reverse();
+            recorridos_pasaje.insert((b, a), ruta);
+            pasajes_por_lugar[a.indice().unwrap()].push(b);
+            pasajes_por_lugar[b.indice().unwrap()].push(a);
+        }
+        for v in &mut pasajes_por_lugar {
+            v.sort_unstable();
+            v.dedup();
+        }
+        let tramos_pasaje = recorridos_pasaje
+            .values()
+            .flat_map(|r| r.windows(2).map(|p| (p[0], p[1])))
+            .collect();
+        let transitables_por_lugar = conectados_por_lugar
+            .iter()
+            .enumerate()
+            .map(|(i, vecinos)| {
+                let a = IdLugar::desde_posicion(i).expect("Lugar validado");
+                vecinos
+                    .iter()
+                    .copied()
+                    .filter(|&b| !acuatico(a) && !acuatico(b))
+                    .chain(pasajes_por_lugar[i].iter().copied())
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect()
+            })
+            .collect();
+        let (progenitores_por_actor, hijos_por_actor) =
+            construir_parentesco(&actores, &relaciones)?;
+        let mut mundo = Self {
+            objetos,
+            relaciones_por_objeto,
+            relaciones_por_colectivo,
+            ubicaciones: BTreeMap::new(),
+            progenitores_por_actor,
+            hijos_por_actor,
             mapa: datos.mapa,
             fecha: datos.fecha,
             lugares,
+            miembros_por_colectivo: colectivos::indexar(&actores, colectivos.len()),
+            colectivos,
             actores,
             actor_jugador: datos.actor_jugador,
             grupo: Grupo {
@@ -613,9 +1028,18 @@ impl Mundo {
             relaciones,
             relaciones_por_lugar,
             relaciones_por_actor,
+            relaciones_por_concepto,
             conectados_por_lugar,
+            pasajes_por_lugar,
+            recorridos_pasaje,
+            tramos_pasaje,
+            transitables_por_lugar,
             lugares_conocidos_por_actor,
-        })
+        };
+        mundo
+            .actualizar_indices_ubicacion()
+            .map_err(|_| ErrorConstruirMundo::UbicacionElementoInvalida)?;
+        Ok(mundo)
     }
 
     pub fn id_mapa(&self) -> IdMapa {
@@ -631,10 +1055,8 @@ impl Mundo {
     }
 
     pub fn ubicacion_grupo(&self) -> IdLugar {
-        match self.actor(self.actor_jugador) {
-            Some(jugador) => jugador.lugar,
-            None => unreachable!("un Mundo válido siempre contiene a su jugador"),
-        }
+        self.ubicacion_actor(self.actor_jugador)
+            .expect("jugador local validado")
     }
 
     pub fn actor(&self, id: IdActor) -> Option<&Actor> {
@@ -646,7 +1068,103 @@ impl Mundo {
     }
 
     pub fn ubicacion_actor(&self, id: IdActor) -> Option<IdLugar> {
-        self.actor(id).map(Actor::lugar)
+        self.actor(id)?;
+        self.ubicacion_elemento(ExtremoRelacion::Actor(id))
+    }
+    pub fn objeto(&self, id: IdObjeto) -> Option<&Objeto> {
+        self.objetos.get(id.indice()?).filter(|o| o.id == id)
+    }
+    pub fn objetos(&self) -> &[Objeto] {
+        &self.objetos
+    }
+    pub fn ubicacion_objeto(&self, id: IdObjeto) -> Option<IdLugar> {
+        self.objeto(id)?;
+        self.ubicacion_elemento(ExtremoRelacion::Objeto(id))
+    }
+    pub fn destino_ubicacion(&self, e: ExtremoRelacion) -> Option<ExtremoRelacion> {
+        self.ubicaciones.get(&e).copied()
+    }
+    pub fn ubicacion_elemento(&self, e: ExtremoRelacion) -> Option<IdLugar> {
+        self.relaciones_de(e)?;
+        resolver_ubicacion(e, &self.ubicaciones, &self.actores, &self.colectivos)
+    }
+    fn actualizar_indices_ubicacion(&mut self) -> Result<(), ErrorOperacionMundo> {
+        let mut ubicaciones = BTreeMap::new();
+        for r in &self.relaciones {
+            if matches!(r.tipo, TipoRelacion::GuardadoEn | TipoRelacion::LlevadoPor)
+                && ubicaciones.insert(r.origen, r.destino).is_some()
+            {
+                return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+            }
+        }
+        self.ubicaciones = ubicaciones;
+        for o in &self.objetos {
+            if self.ubicacion_objeto(o.id).is_none() {
+                return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+            }
+        }
+        let posiciones = self
+            .actores
+            .iter()
+            .map(|a| {
+                if self.ubicaciones.contains_key(&ExtremoRelacion::Actor(a.id)) {
+                    let lugar = self
+                        .ubicacion_actor(a.id)
+                        .ok_or(ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+                    Ok(Some(lugar))
+                } else {
+                    Ok(None)
+                }
+            })
+            .collect::<Result<Vec<_>, ErrorOperacionMundo>>()?;
+        for (a, p) in self.actores.iter_mut().zip(posiciones) {
+            if let Some(l) = p {
+                match self.ubicaciones.get(&ExtremoRelacion::Actor(a.id)) {
+                    Some(ExtremoRelacion::Colectivo(c)) => {
+                        a.ubicacion = UbicacionActor::EnColectivo(*c)
+                    }
+                    _ => a.ubicacion = UbicacionActor::EnLugar(l),
+                }
+            }
+        }
+        self.relaciones_por_actor = vec![vec![]; self.actores.len()];
+        self.relaciones_por_lugar = vec![vec![]; self.lugares.len()];
+        self.relaciones_por_objeto = vec![vec![]; self.objetos.len()];
+        self.relaciones_por_colectivo = vec![vec![]; self.colectivos.len()];
+        for r in &self.relaciones {
+            for e in [r.origen, r.destino] {
+                match e {
+                    ExtremoRelacion::Actor(a) => {
+                        self.relaciones_por_actor[a.indice().unwrap()].push(r.id)
+                    }
+                    ExtremoRelacion::Lugar(a) => {
+                        self.relaciones_por_lugar[a.indice().unwrap()].push(r.id)
+                    }
+                    ExtremoRelacion::Objeto(a) => {
+                        self.relaciones_por_objeto[a.indice().unwrap()].push(r.id)
+                    }
+                    ExtremoRelacion::Colectivo(a) => {
+                        self.relaciones_por_colectivo[a.indice().unwrap()].push(r.id)
+                    }
+                    ExtremoRelacion::Concepto(_) => {}
+                }
+            }
+        }
+        if let Some(lugar) = self.ubicacion_actor(self.actor_jugador) {
+            if self
+                .grupo
+                .integrantes
+                .iter()
+                .any(|&a| self.ubicacion_actor(a) != Some(lugar))
+            {
+                return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+            }
+        } else {
+            return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+        }
+        colectivos::limpiar_lideres(&mut self.colectivos, &self.actores);
+        self.miembros_por_colectivo = colectivos::indexar(&self.actores, self.colectivos.len());
+        Ok(())
     }
 
     pub fn actores(&self) -> &[Actor] {
@@ -669,6 +1187,18 @@ impl Mundo {
 
     pub fn relaciones_de(&self, extremo: ExtremoRelacion) -> Option<&[IdRelacion]> {
         match extremo {
+            ExtremoRelacion::Objeto(id) => self
+                .relaciones_por_objeto
+                .get(id.indice()?)
+                .map(Vec::as_slice),
+            ExtremoRelacion::Colectivo(id) => self
+                .relaciones_por_colectivo
+                .get(id.indice()?)
+                .map(Vec::as_slice),
+            ExtremoRelacion::Concepto(id) => self
+                .relaciones_por_concepto
+                .get(id.indice()?)
+                .map(Vec::as_slice),
             ExtremoRelacion::Actor(actor) => {
                 self.actor(actor)?;
                 self.relaciones_por_actor
@@ -691,6 +1221,40 @@ impl Mundo {
             .map(Vec::as_slice)
     }
 
+    /// Grafo de viaje: tierra y servicios comerciales, sin navegación libre implícita.
+    pub fn lugares_transitables(&self, lugar: IdLugar) -> Option<&[IdLugar]> {
+        self.lugar(lugar)?;
+        self.transitables_por_lugar
+            .get(lugar.indice()?)
+            .map(Vec::as_slice)
+    }
+    pub fn destinos_pasaje(&self, lugar: IdLugar) -> Option<&[IdLugar]> {
+        self.lugar(lugar)?;
+        self.pasajes_por_lugar
+            .get(lugar.indice()?)
+            .map(Vec::as_slice)
+    }
+    pub fn ofrece_pasaje(&self, a: IdLugar, b: IdLugar) -> bool {
+        self.destinos_pasaje(a)
+            .is_some_and(|v| v.binary_search(&b).is_ok())
+    }
+    pub fn recorrido_pasaje(&self, a: IdLugar, b: IdLugar) -> Option<&[IdLugar]> {
+        self.recorridos_pasaje.get(&(a, b)).map(Vec::as_slice)
+    }
+    pub fn es_tramo_pasaje(&self, a: IdLugar, b: IdLugar) -> bool {
+        self.tramos_pasaje.contains(&(a, b))
+    }
+    pub fn expandir_pasajes(&self, ruta: &[IdLugar]) -> Vec<IdLugar> {
+        let mut salida = ruta.first().copied().into_iter().collect::<Vec<_>>();
+        for p in ruta.windows(2) {
+            if let Some(r) = self.recorrido_pasaje(p[0], p[1]) {
+                salida.extend_from_slice(&r[1..]);
+            } else {
+                salida.push(p[1]);
+            }
+        }
+        salida
+    }
     pub fn lugares_conocidos(&self, actor: IdActor) -> Option<&[IdLugar]> {
         self.actor(actor)?;
         self.lugares_conocidos_por_actor
@@ -733,7 +1297,7 @@ impl Mundo {
         Some(
             self.actores
                 .iter()
-                .filter(move |actor| actor.lugar == lugar),
+                .filter(move |actor| self.ubicacion_actor(actor.id) == Some(lugar)),
         )
     }
 
@@ -820,21 +1384,106 @@ impl Mundo {
         })
     }
 
+    pub fn preparar_operaciones(
+        &self,
+        operaciones: Vec<OperacionMundo>,
+    ) -> Result<MundoPreparado, ErrorOperacionMundo> {
+        let mut mundo = self.clone();
+        if !operaciones.is_empty() {
+            mundo.aplicar_lote(LoteOperaciones { operaciones })?;
+        }
+        Ok(MundoPreparado { mundo })
+    }
     pub fn aplicar_lote(
         &mut self,
         lote: LoteOperaciones,
     ) -> Result<CambiosConfirmados, ErrorOperacionMundo> {
+        let mut espacial = false;
         let mut actores_virtuales = self.actores.clone();
+        let mut colectivos_virtuales = self.colectivos.clone();
         let mut grupo_virtual = self.grupo.clone();
         let mut relaciones_virtuales = self.relaciones.clone();
         let mut por_actor = self.relaciones_por_actor.clone();
         let mut por_lugar = self.relaciones_por_lugar.clone();
         let mut conocidos = self.lugares_conocidos_por_actor.clone();
+        let mut globales = self.variables_globales.clone();
         let mut cambios = Vec::with_capacity(lote.operaciones.len());
 
         for operacion in lote.operaciones {
             match operacion {
+                OperacionMundo::IncorporarCompanero { actor } => {
+                    let nuevo = resolver_actor(&actores_virtuales, actor)
+                        .ok_or(ErrorOperacionMundo::ActorDesconocido { actor })?;
+                    let jugador = resolver_actor(&actores_virtuales, self.actor_jugador)
+                        .ok_or(ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+                    if actor == self.actor_jugador
+                        || nuevo.ubicacion != jugador.ubicacion
+                        || !matches!(nuevo.ubicacion, UbicacionActor::EnLugar(_))
+                        || nuevo.caracteristicas().any(|c| c.como_str() == "muerto")
+                    {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
+                    if !grupo_virtual.contiene(actor) {
+                        grupo_virtual.integrantes.push(actor);
+                        cambios.push(CambioConfirmado::CompaneroIncorporado { actor });
+                    }
+                }
+                OperacionMundo::EstablecerGlobal { clave, valor } => {
+                    if let Some(anterior) = globales.get(&clave)
+                        && std::mem::discriminant(anterior) != std::mem::discriminant(&valor)
+                    {
+                        return Err(ErrorOperacionMundo::TipoGlobalIncompatible);
+                    }
+                    globales.insert(clave.clone(), valor.clone());
+                    cambios.push(CambioConfirmado::GlobalEstablecida { clave, valor });
+                }
+                OperacionMundo::SituarElemento { elemento, destino } => {
+                    let tipo = match destino {
+                        ExtremoRelacion::Actor(_) => TipoRelacion::LlevadoPor,
+                        _ => TipoRelacion::GuardadoEn,
+                    };
+                    if !tipo.admite_extremos(elemento, destino)
+                        || elemento == destino
+                        || self.relaciones_de(elemento).is_none()
+                        || self.relaciones_de(destino).is_none()
+                    {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
+                    if let ExtremoRelacion::Actor(a) = elemento
+                        && (a == self.actor_jugador || grupo_virtual.contiene(a))
+                    {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
+                    situar_relacion(&mut relaciones_virtuales, elemento, destino)?;
+                    if let ExtremoRelacion::Actor(a) = elemento {
+                        let mapa = mapa_ubicaciones(&relaciones_virtuales);
+                        let lugar = resolver_ubicacion(
+                            elemento,
+                            &mapa,
+                            &actores_virtuales,
+                            &colectivos_virtuales,
+                        )
+                        .ok_or(ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+                        resolver_actor_mut(&mut actores_virtuales, a)
+                            .unwrap()
+                            .ubicacion = match destino {
+                            ExtremoRelacion::Colectivo(c) => UbicacionActor::EnColectivo(c),
+                            _ => UbicacionActor::EnLugar(lugar),
+                        };
+                    }
+                    espacial = true;
+                    cambios.push(CambioConfirmado::ElementoSituado { elemento, destino });
+                }
                 OperacionMundo::Trasladar { actor, destino } => {
+                    espacial = true;
+                    if actor != self.actor_jugador
+                        && relaciones_virtuales.iter().any(|r| {
+                            r.origen == ExtremoRelacion::Actor(actor)
+                                && r.tipo == TipoRelacion::LlevadoPor
+                        })
+                    {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
                     let traslado = trasladar_en_estado(
                         &mut actores_virtuales,
                         &self.lugares,
@@ -843,6 +1492,14 @@ impl Mundo {
                         actor,
                         destino,
                     )?;
+                    for a in &traslado.actores {
+                        if let Some(r) = relaciones_virtuales.iter_mut().find(|r| {
+                            r.origen == ExtremoRelacion::Actor(*a)
+                                && r.tipo == TipoRelacion::GuardadoEn
+                        }) {
+                            r.destino = ExtremoRelacion::Lugar(destino);
+                        }
+                    }
                     cambios.push(CambioConfirmado::ActoresTrasladados {
                         actores: traslado.actores,
                         origen: traslado.origen,
@@ -884,9 +1541,232 @@ impl Mundo {
                     }
                     let actual = resolver_actor_mut(&mut actores_virtuales, actor)
                         .ok_or(ErrorOperacionMundo::ActorDesconocido { actor })?;
-                    actual.lugar = lugar;
+                    if matches!(actual.ubicacion, UbicacionActor::EnColectivo(_)) {
+                        return Err(ErrorOperacionMundo::ActorIncorporado { actor });
+                    }
+                    actual.ubicacion = UbicacionActor::EnLugar(lugar);
                     grupo_virtual.integrantes.retain(|&id| id != actor);
                     cambios.push(CambioConfirmado::CompaneroSeparado { actor, lugar });
+                }
+                OperacionMundo::ConfirmarRescate {
+                    actor,
+                    captor,
+                    rescatador,
+                } => {
+                    for id in [actor, captor, rescatador] {
+                        if resolver_actor(&actores_virtuales, id).is_none() {
+                            return Err(ErrorOperacionMundo::ActorDesconocido { actor: id });
+                        }
+                    }
+                    if actor == captor
+                        || actor == rescatador
+                        || resolver_actor(&actores_virtuales, actor)
+                            .unwrap()
+                            .caracteristicas
+                            .iter()
+                            .any(|c| c.como_str() == "muerto")
+                    {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
+                    let origen = ExtremoRelacion::Actor(actor);
+                    let ubicaciones = mapa_ubicaciones(&relaciones_virtuales);
+                    let lugar = resolver_ubicacion(
+                        origen,
+                        &ubicaciones,
+                        &actores_virtuales,
+                        &colectivos_virtuales,
+                    )
+                    .ok_or(ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+                    situar_relacion(
+                        &mut relaciones_virtuales,
+                        origen,
+                        ExtremoRelacion::Lugar(lugar),
+                    )?;
+                    resolver_actor_mut(&mut actores_virtuales, actor)
+                        .unwrap()
+                        .ubicacion = UbicacionActor::EnLugar(lugar);
+                    espacial = true;
+                    let destino = ExtremoRelacion::Actor(captor);
+                    let ya = relaciones_virtuales.iter().any(|r| {
+                        r.tipo == TipoRelacion::LiberadoDe
+                            && r.origen == origen
+                            && r.destino == destino
+                    });
+                    // Se rescata a un prisionero o a un esclavo: los dos quedan
+                    // liberados de quien los tenía.
+                    let mut cambio = false;
+                    for r in &mut relaciones_virtuales {
+                        if matches!(r.tipo, TipoRelacion::PrisioneroDe | TipoRelacion::EsclavoDe)
+                            && r.origen == origen
+                            && r.destino == destino
+                        {
+                            r.tipo = TipoRelacion::LiberadoDe;
+                            cambio = true;
+                        }
+                    }
+                    if !cambio && !ya {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
+                    let destino = ExtremoRelacion::Actor(rescatador);
+                    if !relaciones_virtuales.iter().any(|r| {
+                        r.tipo == TipoRelacion::SalvadoPor
+                            && r.origen == origen
+                            && r.destino == destino
+                    }) {
+                        let id = IdRelacion::desde_posicion(relaciones_virtuales.len())
+                            .map_err(|_| ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+                        relaciones_virtuales.push(Relacion {
+                            id,
+                            tipo: TipoRelacion::SalvadoPor,
+                            origen,
+                            destino,
+                            mercancia: None,
+                        });
+                        por_actor[actor.indice().unwrap()].push(id);
+                        por_actor[rescatador.indice().unwrap()].push(id);
+                    }
+                    for (tipo, rasgo) in [
+                        (TipoRelacion::PrisioneroDe, "prisionero"),
+                        (TipoRelacion::EsclavoDe, "esclavo"),
+                    ] {
+                        if !relaciones_virtuales
+                            .iter()
+                            .any(|r| r.tipo == tipo && r.origen == origen)
+                        {
+                            resolver_actor_mut(&mut actores_virtuales, actor)
+                                .unwrap()
+                                .caracteristicas
+                                .retain(|c| c.como_str() != rasgo);
+                        }
+                    }
+                    if cambio {
+                        cambios.push(CambioConfirmado::RescateConfirmado {
+                            actor,
+                            captor,
+                            rescatador,
+                        });
+                    }
+                }
+                OperacionMundo::RegistrarCautiverio { actor, captor: amo } => {
+                    for id in [actor, amo] {
+                        let actual = resolver_actor(&actores_virtuales, id)
+                            .ok_or(ErrorOperacionMundo::ActorDesconocido { actor: id })?;
+                        if actual
+                            .caracteristicas
+                            .iter()
+                            .any(|c| c.como_str() == "muerto")
+                        {
+                            return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                        }
+                    }
+                    if actor == amo {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
+                    let origen_actor = ExtremoRelacion::Actor(actor);
+                    if !relaciones_virtuales.iter().any(|r| {
+                        r.origen == origen_actor
+                            && matches!(r.tipo, TipoRelacion::GuardadoEn | TipoRelacion::LlevadoPor)
+                    }) {
+                        let lugar = colectivos::ubicacion(
+                            resolver_actor(&actores_virtuales, actor).unwrap().ubicacion,
+                            &colectivos_virtuales,
+                        )
+                        .ok_or(ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+                        situar_relacion(
+                            &mut relaciones_virtuales,
+                            origen_actor,
+                            ExtremoRelacion::Lugar(lugar),
+                        )?;
+                        espacial = true;
+                    }
+                    let origen = ExtremoRelacion::Actor(actor);
+                    let destino = ExtremoRelacion::Actor(amo);
+                    if let Some(r) = relaciones_virtuales.iter_mut().find(|r| {
+                        r.tipo == TipoRelacion::LiberadoDe
+                            && r.origen == origen
+                            && r.destino == destino
+                    }) {
+                        r.tipo = TipoRelacion::PrisioneroDe;
+                        cambios.push(CambioConfirmado::CautiverioRegistrado { actor, captor: amo });
+                    }
+                    if !relaciones_virtuales.iter().any(|r| {
+                        r.tipo == TipoRelacion::PrisioneroDe
+                            && r.origen == origen
+                            && r.destino == destino
+                    }) {
+                        let id = IdRelacion::desde_posicion(relaciones_virtuales.len())
+                            .map_err(|_| ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+                        relaciones_virtuales.push(Relacion {
+                            id,
+                            tipo: TipoRelacion::PrisioneroDe,
+                            origen,
+                            destino,
+                            mercancia: None,
+                        });
+                        por_actor[actor.indice().unwrap()].push(id);
+                        por_actor[amo.indice().unwrap()].push(id);
+                        cambios.push(CambioConfirmado::CautiverioRegistrado { actor, captor: amo });
+                    }
+                }
+                OperacionMundo::RegistrarEsclavitud { actor, amo } => {
+                    for id in [actor, amo] {
+                        if resolver_actor(&actores_virtuales, id).is_none() {
+                            return Err(ErrorOperacionMundo::ActorDesconocido { actor: id });
+                        }
+                    }
+                    if actor == amo {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
+                    let origen = ExtremoRelacion::Actor(actor);
+                    let destino = ExtremoRelacion::Actor(amo);
+                    if !relaciones_virtuales.iter().any(|r| {
+                        r.tipo == TipoRelacion::EsclavoDe
+                            && r.origen == origen
+                            && r.destino == destino
+                    }) {
+                        let id = IdRelacion::desde_posicion(relaciones_virtuales.len())
+                            .map_err(|_| ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+                        relaciones_virtuales.push(Relacion {
+                            id,
+                            tipo: TipoRelacion::EsclavoDe,
+                            origen,
+                            destino,
+                            mercancia: None,
+                        });
+                        por_actor[actor.indice().unwrap()].push(id);
+                        por_actor[amo.indice().unwrap()].push(id);
+                        cambios.push(CambioConfirmado::EsclavitudRegistrada { actor, amo });
+                    }
+                }
+                OperacionMundo::RegistrarEnemistad { actor, enemigo } => {
+                    for id in [actor, enemigo] {
+                        if resolver_actor(&actores_virtuales, id).is_none() {
+                            return Err(ErrorOperacionMundo::ActorDesconocido { actor: id });
+                        }
+                    }
+                    if actor == enemigo {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
+                    let origen = ExtremoRelacion::Actor(actor);
+                    let destino = ExtremoRelacion::Actor(enemigo);
+                    if !relaciones_virtuales.iter().any(|r| {
+                        r.tipo == TipoRelacion::EnemigoDe
+                            && ((r.origen == origen && r.destino == destino)
+                                || (r.origen == destino && r.destino == origen))
+                    }) {
+                        let id = IdRelacion::desde_posicion(relaciones_virtuales.len())
+                            .map_err(|_| ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+                        relaciones_virtuales.push(Relacion {
+                            id,
+                            tipo: TipoRelacion::EnemigoDe,
+                            origen,
+                            destino,
+                            mercancia: None,
+                        });
+                        por_actor[actor.indice().unwrap()].push(id);
+                        por_actor[enemigo.indice().unwrap()].push(id);
+                        cambios.push(CambioConfirmado::EnemistadRegistrada { actor, enemigo });
+                    }
                 }
                 OperacionMundo::RegistrarConocimiento { actor, lugar } => {
                     let ai = actor
@@ -901,6 +1781,7 @@ impl Mundo {
                         let id = IdRelacion::desde_posicion(relaciones_virtuales.len())
                             .map_err(|_| ErrorOperacionMundo::EstadoGrupoInconsistente)?;
                         relaciones_virtuales.push(Relacion {
+                            mercancia: None,
                             id,
                             tipo: TipoRelacion::Conoce,
                             origen: ExtremoRelacion::Actor(actor),
@@ -913,16 +1794,68 @@ impl Mundo {
                         cambios.push(CambioConfirmado::ConocimientoRegistrado { actor, lugar });
                     }
                 }
+                colectiva => {
+                    espacial = true;
+                    colectivos::aplicar(
+                        colectiva,
+                        &mut actores_virtuales,
+                        &mut colectivos_virtuales,
+                        &self.lugares,
+                        self.actor_jugador,
+                        &grupo_virtual,
+                        &mut cambios,
+                    )?
+                }
+            }
+            colectivos::limpiar_lideres(&mut colectivos_virtuales, &actores_virtuales);
+        }
+        for (antes, despues) in self.actores.iter().zip(&actores_virtuales) {
+            if antes.ubicacion != despues.ubicacion
+                && let Some(r) = relaciones_virtuales.iter_mut().find(|r| {
+                    r.origen == ExtremoRelacion::Actor(despues.id)
+                        && r.tipo == TipoRelacion::GuardadoEn
+                })
+            {
+                match despues.ubicacion {
+                    UbicacionActor::EnLugar(l) => r.destino = ExtremoRelacion::Lugar(l),
+                    UbicacionActor::EnColectivo(c) => r.destino = ExtremoRelacion::Colectivo(c),
+                    UbicacionActor::FueraDelEscenario => {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
+                }
+                espacial = true;
             }
         }
+        let mut candidato = self.clone();
+        candidato.miembros_por_colectivo =
+            colectivos::indexar(&actores_virtuales, colectivos_virtuales.len());
+        candidato.colectivos = colectivos_virtuales;
 
-        self.actores = actores_virtuales;
-        self.grupo = grupo_virtual;
-        self.relaciones = relaciones_virtuales;
-        self.relaciones_por_actor = por_actor;
-        self.relaciones_por_lugar = por_lugar;
-        self.lugares_conocidos_por_actor = conocidos;
+        candidato.variables_globales = globales;
+        candidato.actores = actores_virtuales;
+        candidato.grupo = grupo_virtual;
+        candidato.relaciones = relaciones_virtuales;
+        candidato.relaciones_por_actor = por_actor;
+        candidato.relaciones_por_lugar = por_lugar;
+        candidato.lugares_conocidos_por_actor = conocidos;
+        if espacial {
+            candidato.actualizar_indices_ubicacion()?;
+        }
+        *self = candidato;
         Ok(CambiosConfirmados { cambios })
+    }
+}
+
+/// Provisional privado: se instala bajo la exclusión de la Partida, sin callbacks.
+pub struct MundoPreparado {
+    mundo: Mundo,
+}
+impl MundoPreparado {
+    pub fn mundo(&self) -> &Mundo {
+        &self.mundo
+    }
+    pub fn confirmar(self, mundo: &mut Mundo) {
+        *mundo = self.mundo;
     }
 }
 
@@ -935,9 +1868,62 @@ pub struct TrasladoConfirmado {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OperacionMundo {
+    SituarElemento {
+        elemento: ExtremoRelacion,
+        destino: ExtremoRelacion,
+    },
+
+    ConfirmarRescate {
+        actor: IdActor,
+        captor: IdActor,
+        rescatador: IdActor,
+    },
+    RegistrarCautiverio {
+        actor: IdActor,
+        captor: IdActor,
+    },
+    RegistrarEsclavitud {
+        actor: IdActor,
+        amo: IdActor,
+    },
+    IncorporarCompanero {
+        actor: IdActor,
+    },
+    IngresarActorEnColectivo {
+        actor: IdActor,
+        colectivo: IdColectivo,
+    },
+    IngresarGrupoEnColectivo {
+        colectivo: IdColectivo,
+    },
+    SalirActorDeColectivo {
+        actor: IdActor,
+        colectivo: IdColectivo,
+    },
+    SalirGrupoDeColectivo {
+        colectivo: IdColectivo,
+    },
+    TrasladarColectivo {
+        colectivo: IdColectivo,
+        destino: IdLugar,
+    },
+    EstablecerLiderColectivo {
+        colectivo: IdColectivo,
+        lider: Option<IdActor>,
+    },
+    EstablecerGlobal {
+        clave: ClaveVariableGlobal,
+        valor: ValorVariableGlobal,
+    },
     SepararCompanero {
         actor: IdActor,
         lugar: IdLugar,
+    },
+    /// El actor pasa a ser `EnemigoDe` el otro, si no lo era (contrato 15,
+    /// 4.18).
+    RegistrarEnemistad {
+        actor: IdActor,
+        enemigo: IdActor,
     },
     RegistrarConocimiento {
         actor: IdActor,
@@ -998,9 +1984,52 @@ impl CambiosConfirmados {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CambioConfirmado {
+    ElementoSituado {
+        elemento: ExtremoRelacion,
+        destino: ExtremoRelacion,
+    },
+
+    RescateConfirmado {
+        actor: IdActor,
+        captor: IdActor,
+        rescatador: IdActor,
+    },
+    CautiverioRegistrado {
+        actor: IdActor,
+        captor: IdActor,
+    },
+    CompaneroIncorporado {
+        actor: IdActor,
+    },
+    PertenenciaColectivaCambiada {
+        actores: Vec<IdActor>,
+        colectivo: IdColectivo,
+        ingreso: bool,
+    },
+    ColectivoTrasladado {
+        colectivo: IdColectivo,
+        origen: IdLugar,
+        destino: IdLugar,
+    },
+    LiderColectivoCambiado {
+        colectivo: IdColectivo,
+        lider: Option<IdActor>,
+    },
+    GlobalEstablecida {
+        clave: ClaveVariableGlobal,
+        valor: ValorVariableGlobal,
+    },
     CompaneroSeparado {
         actor: IdActor,
         lugar: IdLugar,
+    },
+    EsclavitudRegistrada {
+        actor: IdActor,
+        amo: IdActor,
+    },
+    EnemistadRegistrada {
+        actor: IdActor,
+        enemigo: IdActor,
     },
     ConocimientoRegistrado {
         actor: IdActor,
@@ -1023,6 +2052,13 @@ pub enum CambioConfirmado {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ErrorOperacionMundo {
+    ActorIncorporado { actor: IdActor },
+    ColectivoDesconocido { colectivo: IdColectivo },
+    PertenenciaIncompatible,
+    LugarColectivoInvalido,
+    LiderColectivoInvalido,
+    TipoGlobalIncompatible,
+    ActorFueraDelEscenario { actor: IdActor },
     LoteVacio,
     ActorDesconocido { actor: IdActor },
     DestinoDesconocido { destino: IdLugar },
@@ -1041,9 +2077,37 @@ impl Error for ErrorOperacionMundo {}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ErrorConstruirMundo {
+    ObjetoInvalido {
+        posicion: usize,
+    },
+    UbicacionElementoInvalida,
+
+    ColectivoInvalido {
+        detalle: String,
+    },
+    JugadorFueraDelEscenario {
+        actor: IdActor,
+    },
+    IntegranteGrupoFueraDelEscenario {
+        actor: IdActor,
+    },
+    ProgenitorMultiplicado {
+        actor: IdActor,
+        tipo: TipoRelacion,
+    },
+    ProgenitoresNoDistintos {
+        actor: IdActor,
+        progenitor: IdActor,
+    },
+    CicloAscendencia {
+        actores: Vec<IdActor>,
+    },
     SinLugares,
     SinActores,
     PosicionLugarFueraDeRango {
+        posicion: usize,
+    },
+    PosicionConceptoFueraDeRango {
         posicion: usize,
     },
     PosicionActorFueraDeRango {
@@ -1105,10 +2169,21 @@ pub enum ErrorConstruirMundo {
         origen: ExtremoRelacion,
         destino: ExtremoRelacion,
     },
+    ConexionConRegion {
+        posicion: usize,
+        lugar: IdLugar,
+    },
+    OrigenAbarcaNoEsRegion {
+        posicion: usize,
+        lugar: IdLugar,
+    },
     RelacionReflexiva {
         posicion: usize,
         tipo: TipoRelacion,
         extremo: ExtremoRelacion,
+    },
+    MercanciaRelacionInvalida {
+        posicion: usize,
     },
     RelacionDuplicada {
         posicion: usize,
@@ -1126,6 +2201,8 @@ impl Error for ErrorConstruirMundo {}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ErrorTraslado {
+    ActorIncorporado { actor: IdActor },
+    ActorFueraDelEscenario { actor: IdActor },
     ActorDesconocido { actor: IdActor },
     DestinoDesconocido { destino: IdLugar },
     DestinoEsLugarActual { lugar: IdLugar },
@@ -1154,6 +2231,88 @@ impl Display for ErrorTraslado {
 }
 
 impl Error for ErrorTraslado {}
+
+// Los Actores son canónicos y todos los extremos ya fueron resueltos por
+// Mundo::nuevo antes de construir estos índices. Sus índices son posiciones
+// válidas de los vectores siguientes; los expect expresan esa invariante interna.
+fn construir_parentesco(
+    actores: &[Actor],
+    relaciones: &[Relacion],
+) -> Result<(Vec<Progenitores>, Vec<Vec<IdActor>>), ErrorConstruirMundo> {
+    let mut padres = vec![Progenitores::default(); actores.len()];
+    let mut hijos = vec![Vec::new(); actores.len()];
+    for relacion in relaciones {
+        if !matches!(relacion.tipo, TipoRelacion::Padre | TipoRelacion::Madre) {
+            continue;
+        }
+        let (ExtremoRelacion::Actor(actor), ExtremoRelacion::Actor(progenitor)) =
+            relacion.extremos()
+        else {
+            unreachable!("los extremos parentales fueron validados");
+        };
+        let p = &mut padres[actor.indice().expect("Actor validado")];
+        let lugar = if relacion.tipo == TipoRelacion::Padre {
+            &mut p.padre
+        } else {
+            &mut p.madre
+        };
+        if lugar.replace(progenitor).is_some() {
+            return Err(ErrorConstruirMundo::ProgenitorMultiplicado {
+                actor,
+                tipo: relacion.tipo,
+            });
+        }
+        if p.padre.is_some() && p.padre == p.madre {
+            return Err(ErrorConstruirMundo::ProgenitoresNoDistintos { actor, progenitor });
+        }
+        hijos[progenitor.indice().expect("progenitor validado")].push(actor);
+    }
+    let mut colores = vec![0u8; actores.len()];
+    for raiz in 0..actores.len() {
+        if colores[raiz] != 0 {
+            continue;
+        }
+        colores[raiz] = 1;
+        let mut pila = vec![(raiz, 0usize)];
+        while let Some(&(nodo, siguiente)) = pila.last() {
+            if siguiente == 2 {
+                colores[nodo] = 2;
+                pila.pop();
+                continue;
+            }
+            if let Some(tope) = pila.last_mut() {
+                tope.1 += 1;
+            }
+            let Some(padre) = [padres[nodo].padre, padres[nodo].madre][siguiente] else {
+                continue;
+            };
+            let indice = padre.indice().expect("progenitor validado");
+            match colores[indice] {
+                0 => {
+                    colores[indice] = 1;
+                    pila.push((indice, 0));
+                }
+                1 => {
+                    let inicio = pila
+                        .iter()
+                        .position(|&(i, _)| i == indice)
+                        .expect("un nodo en curso está en la pila");
+                    let mut recorrido = pila[inicio..]
+                        .iter()
+                        .map(|&(i, _)| actores[i].id)
+                        .collect::<Vec<_>>();
+                    recorrido.push(padre);
+                    return Err(ErrorConstruirMundo::CicloAscendencia { actores: recorrido });
+                }
+                _ => {}
+            }
+        }
+    }
+    for lista in &mut hijos {
+        lista.sort_unstable();
+    }
+    Ok((padres, hijos))
+}
 
 fn es_lower_camel_case(valor: &str) -> bool {
     let mut bytes = valor.bytes();
@@ -1200,7 +2359,15 @@ fn trasladar_en_estado(
     if resolver_lugar(lugares, destino).is_none() {
         return Err(ErrorOperacionMundo::DestinoDesconocido { destino });
     }
-    let origen = actores_estado[indice_actor].lugar;
+    if matches!(
+        actores_estado[indice_actor].ubicacion,
+        UbicacionActor::EnColectivo(_)
+    ) {
+        return Err(ErrorOperacionMundo::ActorIncorporado { actor });
+    }
+    let origen = actores_estado[indice_actor]
+        .lugar_directo()
+        .ok_or(ErrorOperacionMundo::ActorFueraDelEscenario { actor })?;
     if resolver_lugar(lugares, origen).is_none() {
         return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
     }
@@ -1232,14 +2399,14 @@ fn trasladar_en_estado(
         let Some(actual) = actores_estado.get(indice) else {
             return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
         };
-        if actual.id != id || actual.lugar != origen {
+        if actual.id != id || actual.lugar_directo() != Some(origen) {
             return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
         }
         indices.push(indice);
     }
 
     for indice in indices {
-        actores_estado[indice].lugar = destino;
+        actores_estado[indice].ubicacion = UbicacionActor::EnLugar(destino);
     }
 
     Ok(TrasladoConfirmado {
@@ -1251,6 +2418,12 @@ fn trasladar_en_estado(
 
 fn error_operacion_como_traslado(error: ErrorOperacionMundo) -> ErrorTraslado {
     match error {
+        ErrorOperacionMundo::ActorIncorporado { actor } => {
+            ErrorTraslado::ActorIncorporado { actor }
+        }
+        ErrorOperacionMundo::ActorFueraDelEscenario { actor } => {
+            ErrorTraslado::ActorFueraDelEscenario { actor }
+        }
         ErrorOperacionMundo::ActorDesconocido { actor } => {
             ErrorTraslado::ActorDesconocido { actor }
         }
@@ -1263,9 +2436,10 @@ fn error_operacion_como_traslado(error: ErrorOperacionMundo) -> ErrorTraslado {
         ErrorOperacionMundo::IntegranteGrupoNoPuedeTrasladarseSolo { actor } => {
             ErrorTraslado::IntegranteGrupoNoPuedeTrasladarseSolo { actor }
         }
-        ErrorOperacionMundo::LoteVacio | ErrorOperacionMundo::EstadoGrupoInconsistente => {
-            ErrorTraslado::EstadoInconsistente
-        }
+        ErrorOperacionMundo::TipoGlobalIncompatible
+        | ErrorOperacionMundo::LoteVacio
+        | ErrorOperacionMundo::EstadoGrupoInconsistente => ErrorTraslado::EstadoInconsistente,
+        _ => ErrorTraslado::EstadoInconsistente,
     }
 }
 
@@ -1290,6 +2464,18 @@ mod pruebas {
     use super::*;
     use crate::Mes;
 
+    #[test]
+    fn pertenece_a_va_de_un_objeto_a_un_actor() {
+        let objeto = ExtremoRelacion::Objeto(IdObjeto::desde_posicion(0).unwrap());
+        let actor = ExtremoRelacion::Actor(id_actor(0));
+        let lugar = ExtremoRelacion::Lugar(id_lugar(0));
+        let admite = |o, d| TipoRelacion::PerteneceA.admite_extremos(o, d);
+        assert!(admite(objeto, actor));
+        assert!(!admite(actor, objeto));
+        assert!(!admite(actor, actor));
+        assert!(!admite(objeto, lugar));
+    }
+
     fn id_actor(posicion: usize) -> IdActor {
         IdActor::desde_posicion(posicion).expect("ID de prueba válido")
     }
@@ -1306,8 +2492,502 @@ mod pruebas {
         ClaveVariableGlobal::nueva(valor.to_owned()).expect("clave de prueba válida")
     }
 
+    fn datos_familia() -> DatosInicialesMundo {
+        let mut datos = datos_validos();
+        for i in 3..9 {
+            datos.actores.push(ActorInicial {
+                id: id_actor(i),
+                ubicacion: UbicacionActor::FueraDelEscenario,
+                caracteristicas: if i == 7 {
+                    vec![caracteristica("muerto")]
+                } else {
+                    vec![]
+                },
+            });
+        }
+        for (tipo, hijo, progenitor) in [
+            (TipoRelacion::Padre, 0, 3),
+            (TipoRelacion::Madre, 0, 4),
+            (TipoRelacion::Padre, 2, 3),
+            (TipoRelacion::Padre, 5, 3),
+            (TipoRelacion::Madre, 5, 4),
+            (TipoRelacion::MatadoPor, 7, 8),
+        ] {
+            datos.relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo,
+                origen: ExtremoRelacion::Actor(id_actor(hijo)),
+                destino: ExtremoRelacion::Actor(id_actor(progenitor)),
+            });
+        }
+        datos
+    }
+
+    fn mundo_con_objeto() -> (Mundo, IdObjeto) {
+        let mut d = datos_validos();
+        d.actores.push(ActorInicial {
+            id: id_actor(3),
+            ubicacion: UbicacionActor::EnLugar(id_lugar(1)),
+            caracteristicas: vec![],
+        });
+        let o = IdObjeto::desde_posicion(0).unwrap();
+        d.relaciones.push(RelacionInicial {
+            mercancia: None,
+            tipo: TipoRelacion::GuardadoEn,
+            origen: ExtremoRelacion::Objeto(o),
+            destino: ExtremoRelacion::Lugar(id_lugar(1)),
+        });
+        d.relaciones.push(RelacionInicial {
+            mercancia: None,
+            tipo: TipoRelacion::GuardadoEn,
+            origen: ExtremoRelacion::Actor(id_actor(2)),
+            destino: ExtremoRelacion::Lugar(id_lugar(1)),
+        });
+        d.relaciones.push(RelacionInicial {
+            mercancia: None,
+            tipo: TipoRelacion::PrisioneroDe,
+            origen: ExtremoRelacion::Actor(id_actor(2)),
+            destino: ExtremoRelacion::Actor(id_actor(0)),
+        });
+        (
+            Mundo::nuevo_con_elementos(
+                d,
+                0,
+                vec![ObjetoInicial {
+                    id: o,
+                    caracteristicas: vec![],
+                }],
+            )
+            .unwrap(),
+            o,
+        )
+    }
+    #[test]
+    fn objetos_ubicacion_sigue_al_colectivo_sin_mover_otro_cautivo() {
+        let mut d = datos_validos();
+        let objeto = IdObjeto::desde_posicion(0).unwrap();
+        let c = IdColectivo::desde_posicion(0).unwrap();
+        d.colectivos.push(ColectivoInicial {
+            id: c,
+            lugar: id_lugar(0),
+            lider: None,
+            caracteristicas: vec![],
+        });
+        d.relaciones.push(RelacionInicial {
+            mercancia: None,
+            tipo: TipoRelacion::GuardadoEn,
+            origen: ExtremoRelacion::Objeto(objeto),
+            destino: ExtremoRelacion::Colectivo(c),
+        });
+        d.relaciones.push(RelacionInicial {
+            mercancia: None,
+            tipo: TipoRelacion::GuardadoEn,
+            origen: ExtremoRelacion::Actor(id_actor(2)),
+            destino: ExtremoRelacion::Lugar(id_lugar(1)),
+        });
+        let mut m = Mundo::nuevo_con_elementos(
+            d,
+            0,
+            vec![ObjetoInicial {
+                id: objeto,
+                caracteristicas: vec![],
+            }],
+        )
+        .unwrap();
+        m.aplicar_lote(LoteOperaciones::uno(
+            OperacionMundo::IngresarGrupoEnColectivo { colectivo: c },
+        ))
+        .unwrap();
+        for destino in [id_lugar(1), id_lugar(0)] {
+            m.aplicar_lote(LoteOperaciones::uno(OperacionMundo::TrasladarColectivo {
+                colectivo: c,
+                destino,
+            }))
+            .unwrap();
+            assert_eq!(m.ubicacion_objeto(objeto), Some(destino));
+            assert_eq!(m.ubicacion_grupo(), destino);
+            assert_eq!(m.ubicacion_actor(id_actor(2)), Some(id_lugar(1)));
+        }
+    }
+    #[test]
+    fn objetos_ubicacion_compartida_y_separada_del_cautiverio() {
+        let (mut m, o) = mundo_con_objeto();
+        assert_eq!(m.ubicacion_objeto(o), Some(id_lugar(1)));
+        m.aplicar_lote(LoteOperaciones::uno(OperacionMundo::SituarElemento {
+            elemento: ExtremoRelacion::Objeto(o),
+            destino: ExtremoRelacion::Actor(id_actor(1)),
+        }))
+        .unwrap();
+        let id = m.relaciones_de(ExtremoRelacion::Objeto(o)).unwrap()[0];
+        assert_eq!(m.relacion(id).unwrap().tipo(), TipoRelacion::LlevadoPor);
+        assert_eq!(m.ubicacion_objeto(o), Some(id_lugar(0)));
+        for destino in [id_lugar(1), id_lugar(0)] {
+            m.aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
+                actor: id_actor(0),
+                destino,
+            }))
+            .unwrap();
+            assert_eq!(m.ubicacion_objeto(o), Some(destino));
+            assert_eq!(m.ubicacion_actor(id_actor(2)), Some(id_lugar(1)));
+        }
+        m.aplicar_lote(LoteOperaciones::uno(OperacionMundo::SituarElemento {
+            elemento: ExtremoRelacion::Actor(id_actor(2)),
+            destino: ExtremoRelacion::Actor(id_actor(1)),
+        }))
+        .unwrap();
+        m.aplicar_lote(LoteOperaciones::uno(OperacionMundo::Trasladar {
+            actor: id_actor(0),
+            destino: id_lugar(1),
+        }))
+        .unwrap();
+        assert_eq!(m.ubicacion_actor(id_actor(2)), m.ubicacion_objeto(o));
+        m.aplicar_lote(LoteOperaciones::uno(OperacionMundo::SituarElemento {
+            elemento: ExtremoRelacion::Objeto(o),
+            destino: ExtremoRelacion::Lugar(id_lugar(0)),
+        }))
+        .unwrap();
+        assert_eq!(m.relacion(id).unwrap().tipo(), TipoRelacion::GuardadoEn);
+        assert!(
+            !m.relaciones_de(ExtremoRelacion::Actor(id_actor(1)))
+                .unwrap()
+                .contains(&id)
+        );
+        assert!(
+            m.relaciones_de(ExtremoRelacion::Lugar(id_lugar(0)))
+                .unwrap()
+                .contains(&id)
+        );
+    }
+    #[test]
+    fn objetos_ciclos_y_ubicacion_ambigua_se_rechazan_atomicamente() {
+        let (mut m, o) = mundo_con_objeto();
+        let antes = m.clone();
+        let ops = vec![
+            OperacionMundo::SituarElemento {
+                elemento: ExtremoRelacion::Objeto(o),
+                destino: ExtremoRelacion::Actor(id_actor(2)),
+            },
+            OperacionMundo::SituarElemento {
+                elemento: ExtremoRelacion::Actor(id_actor(2)),
+                destino: ExtremoRelacion::Actor(id_actor(3)),
+            },
+            OperacionMundo::SituarElemento {
+                elemento: ExtremoRelacion::Actor(id_actor(3)),
+                destino: ExtremoRelacion::Actor(id_actor(2)),
+            },
+        ];
+        assert!(
+            m.aplicar_lote(LoteOperaciones::nuevo(ops).unwrap())
+                .is_err()
+        );
+        assert_eq!(m, antes);
+        let mut d = datos_validos();
+        assert!(
+            Mundo::nuevo_con_elementos(
+                d.clone(),
+                0,
+                vec![ObjetoInicial {
+                    id: o,
+                    caracteristicas: vec![]
+                }]
+            )
+            .is_err()
+        );
+        for destino in [
+            ExtremoRelacion::Lugar(id_lugar(0)),
+            ExtremoRelacion::Actor(id_actor(2)),
+        ] {
+            d.relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo: if matches!(destino, ExtremoRelacion::Actor(_)) {
+                    TipoRelacion::LlevadoPor
+                } else {
+                    TipoRelacion::GuardadoEn
+                },
+                origen: ExtremoRelacion::Objeto(o),
+                destino,
+            });
+        }
+        assert!(
+            Mundo::nuevo_con_elementos(
+                d,
+                0,
+                vec![ObjetoInicial {
+                    id: o,
+                    caracteristicas: vec![]
+                }]
+            )
+            .is_err()
+        );
+    }
+    #[test]
+    fn actores_externos_existen_sin_ocupar_lugares_y_no_pueden_ser_jugador_o_grupo() {
+        let datos = datos_familia();
+        let mundo = Mundo::nuevo(datos.clone()).unwrap();
+        assert_eq!(
+            mundo.actor(id_actor(3)).unwrap().ubicacion(),
+            UbicacionActor::FueraDelEscenario
+        );
+        assert_eq!(mundo.ubicacion_actor(id_actor(3)), None);
+        assert_eq!(mundo.ubicacion_actor(id_actor(99)), None);
+        assert!(mundo.actor(id_actor(3)).is_some());
+        assert!(mundo.actor(id_actor(99)).is_none());
+        assert_eq!(mundo.actores_en_lugar(id_lugar(0)).unwrap().count(), 2);
+        let mut erroneos = datos.clone();
+        erroneos.actores[0].ubicacion = UbicacionActor::FueraDelEscenario;
+        assert!(matches!(
+            Mundo::nuevo(erroneos),
+            Err(ErrorConstruirMundo::JugadorFueraDelEscenario { .. })
+        ));
+        let mut erroneos = datos;
+        erroneos.actores[1].ubicacion = UbicacionActor::FueraDelEscenario;
+        assert!(matches!(
+            Mundo::nuevo(erroneos),
+            Err(ErrorConstruirMundo::IntegranteGrupoFueraDelEscenario { .. })
+        ));
+    }
+
+    #[test]
+    fn actor_externo_vivo_rechaza_acciones_y_lotes_sin_azar_ni_cambios_parciales() {
+        use crate::{
+            FraccionDia, InstanteAccion, acciones,
+            azar::{ErrorFuenteAzar, FuenteAzar},
+        };
+        struct SinAzar;
+        impl FuenteAzar for SinAzar {
+            fn elegir_indice(
+                &mut self,
+                _: std::num::NonZeroUsize,
+            ) -> Result<usize, ErrorFuenteAzar> {
+                panic!("no debe sortear")
+            }
+        }
+        let mut mundo = Mundo::nuevo(datos_familia()).unwrap();
+        let antes = Mundo::nuevo(datos_familia()).unwrap();
+        let actor = id_actor(8);
+        assert_eq!(
+            acciones::destinos_disponibles(&mundo, actor),
+            Err(acciones::RechazoAccion::ActorFueraDelEscenario)
+        );
+        assert_eq!(
+            acciones::iniciar_acampada(&mundo, actor).unwrap_err(),
+            acciones::ErrorAcampada::ActorFueraDelEscenario
+        );
+        let contexto = acciones::ContextoAccion {
+            inicio: InstanteAccion {
+                fecha: mundo.fecha(),
+                fraccion: FraccionDia::CERO,
+            },
+            rumbos: &acciones::CatalogoRumbos::default(),
+        };
+        assert!(matches!(
+            acciones::iniciar(
+                &mut mundo,
+                acciones::SolicitudAccion::Viajar {
+                    actor,
+                    destino: id_lugar(1)
+                },
+                &contexto,
+                &mut SinAzar
+            ),
+            Err(acciones::ErrorMotor::Rechazo(
+                acciones::RechazoAccion::ActorFueraDelEscenario
+            ))
+        ));
+        assert_eq!(
+            mundo.trasladar(actor, id_lugar(1)),
+            Err(ErrorTraslado::ActorFueraDelEscenario { actor })
+        );
+        assert_eq!(
+            mundo.aplicar_lote(
+                LoteOperaciones::nuevo(vec![
+                    OperacionMundo::AnadirCaracteristicaActor {
+                        actor: id_actor(0),
+                        caracteristica: caracteristica("herido")
+                    },
+                    OperacionMundo::Trasladar {
+                        actor,
+                        destino: id_lugar(1)
+                    },
+                ])
+                .unwrap()
+            ),
+            Err(ErrorOperacionMundo::ActorFueraDelEscenario { actor })
+        );
+        assert_eq!(mundo, antes);
+    }
+
+    #[test]
+    fn hermanos_se_deducen_con_evidencia_sin_materializar_parejas() {
+        let mut mundo = Mundo::nuevo(datos_familia()).unwrap();
+        let antes = Mundo::nuevo(datos_familia()).unwrap();
+        assert_eq!(
+            mundo.progenitores(id_actor(0)),
+            Some(Progenitores {
+                padre: Some(id_actor(3)),
+                madre: Some(id_actor(4))
+            })
+        );
+        assert_eq!(
+            mundo.hijos_de(id_actor(3)),
+            Some([id_actor(0), id_actor(2), id_actor(5)].as_slice())
+        );
+        let esperado = vec![
+            HermanoDerivado {
+                actor: id_actor(2),
+                progenitores_compartidos: vec![id_actor(3)],
+            },
+            HermanoDerivado {
+                actor: id_actor(5),
+                progenitores_compartidos: vec![id_actor(3), id_actor(4)],
+            },
+        ];
+        assert_eq!(mundo.hermanos_de(id_actor(0)), Some(esperado.clone()));
+        assert_eq!(mundo.hermanos_de(id_actor(1)), Some(vec![]));
+        assert_eq!(mundo.hermanos_de(id_actor(99)), None);
+        assert_eq!(mundo, antes);
+        mundo
+            .aplicar_lote(LoteOperaciones::uno(
+                OperacionMundo::RegistrarConocimiento {
+                    actor: id_actor(0),
+                    lugar: id_lugar(1),
+                },
+            ))
+            .unwrap();
+        assert_eq!(mundo.hermanos_de(id_actor(0)), Some(esperado));
+        assert_eq!(mundo.relaciones().len(), antes.relaciones().len() + 1);
+        assert_eq!(
+            mundo
+                .relaciones_de(ExtremoRelacion::Actor(id_actor(3)))
+                .unwrap()
+                .len(),
+            3
+        );
+    }
+
+    #[test]
+    fn filiacion_rechaza_cardinalidad_igualdad_autorreferencias_y_extremos_invalidos() {
+        for tipo in [TipoRelacion::Padre, TipoRelacion::Madre] {
+            let mut datos = datos_validos();
+            for padre in [1, 2] {
+                datos.relaciones.push(RelacionInicial {
+                    mercancia: None,
+                    tipo,
+                    origen: ExtremoRelacion::Actor(id_actor(0)),
+                    destino: ExtremoRelacion::Actor(id_actor(padre)),
+                });
+            }
+            assert!(matches!(
+                Mundo::nuevo(datos),
+                Err(ErrorConstruirMundo::ProgenitorMultiplicado { .. })
+            ));
+        }
+        let mut datos = datos_validos();
+        for tipo in [TipoRelacion::Padre, TipoRelacion::Madre] {
+            datos.relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo,
+                origen: ExtremoRelacion::Actor(id_actor(0)),
+                destino: ExtremoRelacion::Actor(id_actor(2)),
+            });
+        }
+        assert!(matches!(
+            Mundo::nuevo(datos),
+            Err(ErrorConstruirMundo::ProgenitoresNoDistintos { .. })
+        ));
+        for tipo in [
+            TipoRelacion::Padre,
+            TipoRelacion::Madre,
+            TipoRelacion::MatadoPor,
+        ] {
+            let mut datos = datos_validos();
+            datos.relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo,
+                origen: ExtremoRelacion::Actor(id_actor(0)),
+                destino: ExtremoRelacion::Actor(id_actor(0)),
+            });
+            assert!(matches!(
+                Mundo::nuevo(datos),
+                Err(ErrorConstruirMundo::RelacionReflexiva { .. })
+            ));
+            let mut datos = datos_validos();
+            datos.relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo,
+                origen: ExtremoRelacion::Actor(id_actor(0)),
+                destino: ExtremoRelacion::Lugar(id_lugar(0)),
+            });
+            assert!(matches!(
+                Mundo::nuevo(datos),
+                Err(ErrorConstruirMundo::ExtremosRelacionIncompatibles { .. })
+            ));
+        }
+    }
+
+    #[test]
+    fn ascendencia_detecta_ciclos_mezclados_pero_no_prohibe_ciclos_historicos() {
+        let mut datos = datos_validos();
+        for (hijo, padre, tipo) in [
+            (0, 1, TipoRelacion::Padre),
+            (1, 2, TipoRelacion::Madre),
+            (2, 0, TipoRelacion::Padre),
+        ] {
+            datos.relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo,
+                origen: ExtremoRelacion::Actor(id_actor(hijo)),
+                destino: ExtremoRelacion::Actor(id_actor(padre)),
+            });
+        }
+        let Err(ErrorConstruirMundo::CicloAscendencia { actores }) = Mundo::nuevo(datos) else {
+            panic!("no detectó el ciclo")
+        };
+        assert_eq!(
+            actores,
+            vec![id_actor(0), id_actor(1), id_actor(2), id_actor(0)]
+        );
+        let mut datos = datos_validos();
+        for (a, b) in [(0, 2), (2, 0)] {
+            datos.relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo: TipoRelacion::MatadoPor,
+                origen: ExtremoRelacion::Actor(id_actor(a)),
+                destino: ExtremoRelacion::Actor(id_actor(b)),
+            });
+        }
+        assert!(Mundo::nuevo(datos).is_ok());
+    }
+
+    #[test]
+    fn genealogia_profunda_no_depende_de_la_pila_de_llamadas() {
+        let mut datos = datos_validos();
+        for i in 3..20_000 {
+            datos.actores.push(ActorInicial {
+                id: id_actor(i),
+                ubicacion: UbicacionActor::FueraDelEscenario,
+                caracteristicas: vec![],
+            });
+        }
+        for i in 2..19_999 {
+            datos.relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo: TipoRelacion::Padre,
+                origen: ExtremoRelacion::Actor(id_actor(i)),
+                destino: ExtremoRelacion::Actor(id_actor(i + 1)),
+            });
+        }
+        let mundo = Mundo::nuevo(datos).unwrap();
+        assert_eq!(
+            mundo.progenitores(id_actor(19_998)).unwrap().padre,
+            Some(id_actor(19_999))
+        );
+        assert_eq!(mundo.hermanos_de(id_actor(2)), Some(vec![]));
+    }
+
     fn datos_validos() -> DatosInicialesMundo {
         DatosInicialesMundo {
+            colectivos: vec![],
             mapa: IdMapa::desde_posicion(0).expect("ID de mapa válido"),
             fecha: Fecha::nueva(2025, Mes::Enero, 31).expect("fecha válida"),
             lugares: vec![
@@ -1323,17 +3003,17 @@ mod pruebas {
             actores: vec![
                 ActorInicial {
                     id: id_actor(0),
-                    lugar: id_lugar(0),
+                    ubicacion: crate::UbicacionActor::EnLugar(id_lugar(0)),
                     caracteristicas: vec![],
                 },
                 ActorInicial {
                     id: id_actor(1),
-                    lugar: id_lugar(0),
+                    ubicacion: crate::UbicacionActor::EnLugar(id_lugar(0)),
                     caracteristicas: vec![caracteristica("fuerte")],
                 },
                 ActorInicial {
                     id: id_actor(2),
-                    lugar: id_lugar(1),
+                    ubicacion: crate::UbicacionActor::EnLugar(id_lugar(1)),
                     caracteristicas: vec![],
                 },
             ],
@@ -1354,10 +3034,286 @@ mod pruebas {
                 },
             ],
             relaciones: vec![RelacionInicial {
+                mercancia: None,
                 tipo: TipoRelacion::Conectado,
                 origen: ExtremoRelacion::Lugar(id_lugar(0)),
                 destino: ExtremoRelacion::Lugar(id_lugar(1)),
             }],
+        }
+    }
+
+    #[test]
+    fn conceptos_tienen_indices_propios_y_no_son_lugares_transitables() {
+        let mut datos = datos_validos();
+        let c = ExtremoRelacion::Concepto(IdConcepto::desde_posicion(0).unwrap());
+        for (tipo, actor) in [(TipoRelacion::Desea, 0), (TipoRelacion::Necesita, 1)] {
+            datos.relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo,
+                origen: ExtremoRelacion::Actor(id_actor(actor)),
+                destino: c,
+            });
+        }
+        assert!(matches!(
+            Mundo::nuevo(datos.clone()),
+            Err(ErrorConstruirMundo::ExtremoRelacionDesconocido { .. })
+        ));
+        let mundo = Mundo::nuevo_con_conceptos(datos.clone(), 1).unwrap();
+        assert_eq!(mundo.relaciones_de(c).unwrap().len(), 2);
+        assert_eq!(
+            mundo.lugares_conectados(id_lugar(0)),
+            Some([id_lugar(1)].as_slice())
+        );
+        assert_eq!(mundo.actores().len(), 3);
+        assert!(
+            mundo
+                .relaciones_de(ExtremoRelacion::Concepto(
+                    IdConcepto::desde_posicion(1).unwrap()
+                ))
+                .is_none()
+        );
+        datos.relaciones[1].destino = ExtremoRelacion::Lugar(id_lugar(0));
+        assert!(matches!(
+            Mundo::nuevo_con_conceptos(datos, 1),
+            Err(ErrorConstruirMundo::ExtremosRelacionIncompatibles { .. })
+        ));
+    }
+
+    #[test]
+    fn enemistad_mutua_rechaza_declarar_dos_veces_el_mismo_hecho() {
+        let mut datos = datos_validos();
+        for (a, b) in [(0, 1), (1, 0)] {
+            datos.relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo: TipoRelacion::EnemigoDe,
+                origen: ExtremoRelacion::Actor(id_actor(a)),
+                destino: ExtremoRelacion::Actor(id_actor(b)),
+            });
+        }
+        assert!(matches!(
+            Mundo::nuevo(datos),
+            Err(ErrorConstruirMundo::RelacionDuplicada { .. })
+        ));
+    }
+
+    #[test]
+    fn abarcar_indexa_ambos_extremos_sin_crear_rutas_para_jugador_ni_npcs() {
+        let mut datos = datos_validos();
+        datos.lugares.push(LugarInicial {
+            id: id_lugar(2),
+            caracteristicas: vec![caracteristica("region")],
+        });
+        datos.relaciones.push(RelacionInicial {
+            mercancia: None,
+            tipo: TipoRelacion::Abarca,
+            origen: ExtremoRelacion::Lugar(id_lugar(2)),
+            destino: ExtremoRelacion::Lugar(id_lugar(0)),
+        });
+        let mundo = Mundo::nuevo(datos.clone()).unwrap();
+        let id = IdRelacion::desde_posicion(1).unwrap();
+        assert!(mundo.lugar(id_lugar(2)).unwrap().es_region());
+        assert_eq!(mundo.lugares_conectados(id_lugar(2)), Some([].as_slice()));
+        assert_eq!(
+            mundo.relaciones_de(ExtremoRelacion::Lugar(id_lugar(2))),
+            Some([id].as_slice())
+        );
+        assert!(
+            mundo
+                .relaciones_de(ExtremoRelacion::Lugar(id_lugar(0)))
+                .unwrap()
+                .contains(&id)
+        );
+        assert_eq!(
+            crate::acciones::destinos_disponibles(&mundo, id_actor(0)).unwrap(),
+            vec![id_lugar(1)]
+        );
+        assert_eq!(
+            crate::acciones::destinos_disponibles(&mundo, id_actor(2)).unwrap(),
+            vec![id_lugar(0)]
+        );
+        for (a, b) in [(0, 2), (2, 0)] {
+            let mut invalido = datos.clone();
+            invalido.relaciones.push(RelacionInicial {
+                mercancia: None,
+                tipo: TipoRelacion::Conectado,
+                origen: ExtremoRelacion::Lugar(id_lugar(a)),
+                destino: ExtremoRelacion::Lugar(id_lugar(b)),
+            });
+            assert!(matches!(
+                Mundo::nuevo(invalido),
+                Err(ErrorConstruirMundo::ConexionConRegion { .. })
+            ));
+        }
+        let mut invalido = datos.clone();
+        invalido.relaciones[1].origen = ExtremoRelacion::Lugar(id_lugar(1));
+        assert!(matches!(
+            Mundo::nuevo(invalido),
+            Err(ErrorConstruirMundo::OrigenAbarcaNoEsRegion { .. })
+        ));
+        datos.relaciones.push(datos.relaciones[1].clone());
+        assert!(matches!(
+            Mundo::nuevo(datos),
+            Err(ErrorConstruirMundo::RelacionDuplicada { .. })
+        ));
+    }
+
+    #[test]
+    fn comercio_indexa_mercancias_sin_crear_conectividad() {
+        let mut datos = datos_validos();
+        datos.relaciones = ["grano", "cerveza"]
+            .into_iter()
+            .map(|mercancia| RelacionInicial {
+                tipo: TipoRelacion::Vende,
+                origen: ExtremoRelacion::Lugar(id_lugar(0)),
+                destino: ExtremoRelacion::Lugar(id_lugar(1)),
+                mercancia: Some(mercancia.into()),
+            })
+            .collect();
+        let mundo = Mundo::nuevo(datos.clone()).unwrap();
+        assert_eq!(mundo.relaciones().len(), 2);
+        for id in [id_lugar(0), id_lugar(1)] {
+            assert_eq!(
+                mundo
+                    .relaciones_de(ExtremoRelacion::Lugar(id))
+                    .unwrap()
+                    .len(),
+                2
+            );
+            assert!(mundo.lugares_conectados(id).unwrap().is_empty());
+        }
+        assert_eq!(mundo.relaciones()[0].mercancia(), Some("grano"));
+        datos.relaciones.push(datos.relaciones[0].clone());
+        assert!(matches!(
+            Mundo::nuevo(datos),
+            Err(ErrorConstruirMundo::RelacionDuplicada { .. })
+        ));
+    }
+
+    #[test]
+    fn mercancia_es_obligatoria_y_exclusiva_del_comercio() {
+        for (tipo, mercancia) in [
+            (TipoRelacion::Vende, None),
+            (TipoRelacion::Vende, Some("")),
+            (TipoRelacion::Vende, Some("  ")),
+            (TipoRelacion::Vende, Some("grano\n")),
+            (TipoRelacion::Conectado, Some("grano")),
+        ] {
+            let mut datos = datos_validos();
+            datos.relaciones = vec![RelacionInicial {
+                tipo,
+                mercancia: mercancia.map(str::to_owned),
+                origen: ExtremoRelacion::Lugar(id_lugar(0)),
+                destino: ExtremoRelacion::Lugar(id_lugar(1)),
+            }];
+            assert!(matches!(
+                Mundo::nuevo(datos),
+                Err(ErrorConstruirMundo::MercanciaRelacionInvalida { .. })
+            ));
+        }
+    }
+
+    #[test]
+    fn relaciones_geograficas_son_dirigidas_y_no_alteran_los_caminos() {
+        for tipo in [
+            TipoRelacion::OrigenDe,
+            TipoRelacion::AfluenteDe,
+            TipoRelacion::Bloquea,
+        ] {
+            let mut datos = datos_validos();
+            datos.lugares.push(LugarInicial {
+                id: id_lugar(2),
+                caracteristicas: vec![caracteristica("region")],
+            });
+            // Una relación descriptiva puede coexistir con Conectado, y una
+            // región puede participar sin convertirse en destino transitable.
+            for (origen, destino) in [(0, 1), (0, 2), (2, 0)] {
+                datos.relaciones.push(RelacionInicial {
+                    mercancia: None,
+                    tipo,
+                    origen: ExtremoRelacion::Lugar(id_lugar(origen)),
+                    destino: ExtremoRelacion::Lugar(id_lugar(destino)),
+                });
+            }
+            let mundo = Mundo::nuevo(datos).unwrap();
+            let ids: Vec<_> = (0..4)
+                .map(|i| IdRelacion::desde_posicion(i).unwrap())
+                .collect();
+            assert_eq!(
+                mundo.relaciones_de(ExtremoRelacion::Lugar(id_lugar(0))),
+                Some(ids.as_slice())
+            );
+            assert_eq!(
+                mundo.relaciones_de(ExtremoRelacion::Lugar(id_lugar(2))),
+                Some(&ids[2..])
+            );
+            assert_eq!(
+                mundo.relacion(ids[2]).unwrap().extremos(),
+                (
+                    ExtremoRelacion::Lugar(id_lugar(0)),
+                    ExtremoRelacion::Lugar(id_lugar(2))
+                )
+            );
+            assert_eq!(
+                mundo.relacion(ids[3]).unwrap().extremos(),
+                (
+                    ExtremoRelacion::Lugar(id_lugar(2)),
+                    ExtremoRelacion::Lugar(id_lugar(0))
+                )
+            );
+            assert_eq!(mundo.lugares_conectados(id_lugar(2)), Some([].as_slice()));
+            assert_eq!(
+                crate::acciones::destinos_disponibles(&mundo, id_actor(0)).unwrap(),
+                vec![id_lugar(1)]
+            );
+            assert_eq!(
+                crate::acciones::destinos_disponibles(&mundo, id_actor(2)).unwrap(),
+                vec![id_lugar(0)]
+            );
+        }
+    }
+
+    #[test]
+    fn relaciones_geograficas_rechazan_extremos_invalidos_y_duplicados() {
+        for tipo in [
+            TipoRelacion::OrigenDe,
+            TipoRelacion::AfluenteDe,
+            TipoRelacion::Bloquea,
+        ] {
+            let mut datos = datos_validos();
+            datos.relaciones[0].tipo = tipo;
+
+            let mut desconocida = datos.clone();
+            desconocida.relaciones[0].destino = ExtremoRelacion::Lugar(id_lugar(9));
+            assert!(matches!(
+                Mundo::nuevo(desconocida),
+                Err(ErrorConstruirMundo::ExtremoRelacionDesconocido { posicion: 0, .. })
+            ));
+
+            for origen_actor in [false, true] {
+                let mut incompatible = datos.clone();
+                if origen_actor {
+                    incompatible.relaciones[0].origen = ExtremoRelacion::Actor(id_actor(0));
+                } else {
+                    incompatible.relaciones[0].destino = ExtremoRelacion::Actor(id_actor(0));
+                }
+                assert!(matches!(
+                    Mundo::nuevo(incompatible),
+                    Err(ErrorConstruirMundo::ExtremosRelacionIncompatibles { posicion: 0, .. })
+                ));
+            }
+
+            let mut reflexiva = datos.clone();
+            reflexiva.relaciones[0].destino = ExtremoRelacion::Lugar(id_lugar(0));
+            assert!(matches!(
+                Mundo::nuevo(reflexiva),
+                Err(ErrorConstruirMundo::RelacionReflexiva { posicion: 0, .. })
+            ));
+
+            datos.relaciones.push(datos.relaciones[0].clone());
+            assert!(matches!(
+                Mundo::nuevo(datos),
+                Err(ErrorConstruirMundo::RelacionDuplicada { posicion: 1, .. })
+            ));
         }
     }
 
@@ -1440,6 +3396,7 @@ mod pruebas {
 
         let mut duplicada = datos_validos();
         duplicada.relaciones.push(RelacionInicial {
+            mercancia: None,
             tipo: TipoRelacion::Conectado,
             origen: ExtremoRelacion::Lugar(id_lugar(1)),
             destino: ExtremoRelacion::Lugar(id_lugar(0)),
@@ -1498,7 +3455,7 @@ mod pruebas {
         ));
 
         let mut datos = datos_validos();
-        datos.actores[2].lugar = id_lugar(8);
+        datos.actores[2].ubicacion = UbicacionActor::EnLugar(id_lugar(8));
         assert!(matches!(
             Mundo::nuevo(datos),
             Err(ErrorConstruirMundo::LugarDeActorDesconocido { actor, .. })
@@ -1545,7 +3502,7 @@ mod pruebas {
         );
 
         let mut datos = datos_validos();
-        datos.actores[1].lugar = id_lugar(1);
+        datos.actores[1].ubicacion = UbicacionActor::EnLugar(id_lugar(1));
         assert!(matches!(
             Mundo::nuevo(datos),
             Err(ErrorConstruirMundo::IntegranteGrupoSeparado { actor, .. })
@@ -1663,10 +3620,18 @@ mod pruebas {
 
         for (actor, destino, esperado) in casos {
             let mut mundo = Mundo::nuevo(datos_validos()).expect("Mundo válido");
-            let antes = mundo.actores().iter().map(Actor::lugar).collect::<Vec<_>>();
+            let antes = mundo
+                .actores()
+                .iter()
+                .map(Actor::lugar_directo)
+                .collect::<Vec<_>>();
             assert_eq!(mundo.trasladar(actor, destino), Err(esperado));
             assert_eq!(
-                mundo.actores().iter().map(Actor::lugar).collect::<Vec<_>>(),
+                mundo
+                    .actores()
+                    .iter()
+                    .map(Actor::lugar_directo)
+                    .collect::<Vec<_>>(),
                 antes
             );
         }
@@ -1675,7 +3640,7 @@ mod pruebas {
     #[test]
     fn detecta_grupo_inconsistente_antes_de_escribir() {
         let mut mundo = Mundo::nuevo(datos_validos()).expect("Mundo válido");
-        mundo.actores[1].lugar = id_lugar(1);
+        mundo.actores[1].ubicacion = UbicacionActor::EnLugar(id_lugar(1));
         assert_eq!(
             mundo.trasladar(id_actor(0), id_lugar(1)),
             Err(ErrorTraslado::EstadoInconsistente)
@@ -1729,6 +3694,32 @@ mod pruebas {
         let actor = mundo.actor(id_actor(0)).expect("Actor existente");
         assert!(!actor.tiene_caracteristica(&fatigado));
         assert!(actor.tiene_caracteristica(&herido));
+    }
+
+    #[test]
+    fn registrar_enemistad_la_crea_una_sola_vez() {
+        let mut mundo = Mundo::nuevo(datos_validos()).expect("Mundo válido");
+        let enemistad = |a, b| OperacionMundo::RegistrarEnemistad {
+            actor: id_actor(a),
+            enemigo: id_actor(b),
+        };
+        let cambios = mundo
+            .aplicar_lote(LoteOperaciones::nuevo(vec![enemistad(0, 1)]).unwrap())
+            .expect("lote válido");
+        assert_eq!(cambios.como_slice().len(), 1);
+        // Ya son enemigos, en cualquier sentido: no se repite.
+        let cambios = mundo
+            .aplicar_lote(LoteOperaciones::nuevo(vec![enemistad(1, 0), enemistad(0, 1)]).unwrap())
+            .expect("lote válido");
+        assert!(cambios.como_slice().is_empty());
+        let enemistades = mundo
+            .relaciones_de(ExtremoRelacion::Actor(id_actor(0)))
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|id| mundo.relacion(*id))
+            .filter(|r| r.tipo() == TipoRelacion::EnemigoDe)
+            .count();
+        assert_eq!(enemistades, 1);
     }
 
     #[test]
@@ -1812,5 +3803,111 @@ mod pruebas {
             Err(ErrorCalendario::Desbordamiento)
         );
         assert_eq!(mundo.fecha(), limite);
+    }
+    #[test]
+    fn preparacion_globales_es_atomica_admite_vacio_y_no_escribe_antes_de_confirmar() {
+        let mut mundo = Mundo::nuevo(datos_validos()).unwrap();
+        let antes = mundo.clone();
+        mundo
+            .preparar_operaciones(vec![])
+            .unwrap()
+            .confirmar(&mut mundo);
+        assert_eq!(mundo, antes);
+        let operaciones = vec![
+            OperacionMundo::EstablecerGlobal {
+                clave: clave("nueva"),
+                valor: ValorVariableGlobal::Booleana(true),
+            },
+            OperacionMundo::AnadirCaracteristicaActor {
+                actor: id_actor(0),
+                caracteristica: caracteristica("herido"),
+            },
+        ];
+        let preparado = mundo.preparar_operaciones(operaciones.clone()).unwrap();
+        assert_eq!(mundo, antes);
+        assert_eq!(
+            preparado.mundo().variable_booleana(&clave("nueva")),
+            Ok(true)
+        );
+        let mut fallido = operaciones;
+        fallido.push(OperacionMundo::EstablecerGlobal {
+            clave: clave("contador"),
+            valor: ValorVariableGlobal::Texto("invalido".into()),
+        });
+        assert!(mundo.preparar_operaciones(fallido).is_err());
+        assert_eq!(mundo, antes);
+        preparado.confirmar(&mut mundo);
+        assert_eq!(mundo.variable_booleana(&clave("nueva")), Ok(true));
+        assert!(
+            mundo
+                .actor(id_actor(0))
+                .unwrap()
+                .tiene_caracteristica(&caracteristica("herido"))
+        );
+    }
+}
+
+fn mapa_ubicaciones(relaciones: &[Relacion]) -> BTreeMap<ExtremoRelacion, ExtremoRelacion> {
+    relaciones
+        .iter()
+        .filter(|r| matches!(r.tipo, TipoRelacion::GuardadoEn | TipoRelacion::LlevadoPor))
+        .map(|r| (r.origen, r.destino))
+        .collect()
+}
+fn situar_relacion(
+    relaciones: &mut Vec<Relacion>,
+    elemento: ExtremoRelacion,
+    destino: ExtremoRelacion,
+) -> Result<(), ErrorOperacionMundo> {
+    let tipo = if matches!(destino, ExtremoRelacion::Actor(_)) {
+        TipoRelacion::LlevadoPor
+    } else {
+        TipoRelacion::GuardadoEn
+    };
+    if let Some(r) = relaciones.iter_mut().find(|r| {
+        r.origen == elemento
+            && matches!(r.tipo, TipoRelacion::GuardadoEn | TipoRelacion::LlevadoPor)
+    }) {
+        r.tipo = tipo;
+        r.destino = destino;
+    } else {
+        let id = IdRelacion::desde_posicion(relaciones.len())
+            .map_err(|_| ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+        relaciones.push(Relacion {
+            id,
+            tipo,
+            origen: elemento,
+            destino,
+            mercancia: None,
+        });
+    }
+    Ok(())
+}
+fn resolver_ubicacion(
+    mut elemento: ExtremoRelacion,
+    ubicaciones: &BTreeMap<ExtremoRelacion, ExtremoRelacion>,
+    actores: &[Actor],
+    colectivos: &[ActorColectivo],
+) -> Option<IdLugar> {
+    let mut vistos = BTreeSet::new();
+    loop {
+        if !vistos.insert(elemento) {
+            return None;
+        }
+        if let Some(destino) = ubicaciones.get(&elemento) {
+            elemento = *destino;
+            continue;
+        }
+        return match elemento {
+            ExtremoRelacion::Lugar(l) => Some(l),
+            ExtremoRelacion::Colectivo(c) => colectivos
+                .get(c.indice()?)
+                .filter(|x| x.id() == c)
+                .map(|x| x.lugar()),
+            ExtremoRelacion::Actor(a) => {
+                colectivos::ubicacion(resolver_actor(actores, a)?.ubicacion, colectivos)
+            }
+            _ => None,
+        };
     }
 }

@@ -1,0 +1,26 @@
+(
+    clave: "monte_tazir",
+    nombre: "Monte Tazir",
+    nombre_abreviado: "M. Tazir",
+    caracteristicas: ["montanoso", "elevado", "empinado", "rocoso"],
+    relaciones: [
+        (tipo: Bloquea, destino: Lugar("valle_fertil")),
+        (tipo: OrigenDe, destino: Lugar("rio_tazir")),
+        (tipo: Conectado, destino: Lugar("espinazo_gris")),
+        (tipo: Conectado, destino: Lugar("pico_de_izir")),
+    ],
+    coordenada_central: (x: 102, y: 14),
+    coordenadas_rotulo: [
+        (x: 104, y: 13),
+        (x: 105, y: 13),
+        (x: 106, y: 13),
+        (x: 107, y: 13),
+        (x: 108, y: 13),
+        (x: 109, y: 13),
+        (x: 104, y: 16),
+        (x: 105, y: 16),
+        (x: 106, y: 16),
+        (x: 107, y: 16),
+        (x: 108, y: 16),
+    ],
+)

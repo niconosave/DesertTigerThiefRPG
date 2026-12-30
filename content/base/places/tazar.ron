@@ -1,11 +1,19 @@
 (
     clave: "tazar",
     nombre: "Tazar",
-    caracteristicas: ["poblado", "posada", "aguaDulce"],
-    relaciones: [],
-    coordenada_central: (x: 71, y: 10),
+    nombre_abreviado: "Tazar",
+    simbolo:"⏏",
+    caracteristicas: ["civilizado", "poblado", "ciudadela", "fluvial", "posada", "aguaDulce"],
+    relaciones: [
+        (tipo: Vende, destino: Lugar("esh_kadur"), mercancia: "grano"),
+        (tipo: Conectado, destino: Lugar("camino_de_tazar")),
+    ],
+    coordenada_central: (x: 126, y: 17),
     coordenadas_rotulo: [
-        (x: 69, y: 9), (x: 70, y: 9), (x: 71, y: 9),
-        (x: 72, y: 9), (x: 73, y: 9),
+        (x: 124, y: 16),
+        (x: 125, y: 16),
+        (x: 126, y: 16),
+        (x: 127, y: 16),
+        (x: 128, y: 16),
     ],
 )

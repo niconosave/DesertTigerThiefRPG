@@ -1,0 +1,10 @@
+(
+    clave: "tesoro_zahrim",
+    nombre: "Tesoro de Zahrim",
+    descripcion: "Oro, joyas y tributos de los comerciantes de Zarabad, guardados en el palacio de Zahrim. Con esa riqueza mantiene a su guardia y a sus sirvientes.",
+    caracteristicas: ["tesoro", "grande"],
+    relaciones: [
+        (tipo: GuardadoEn, destino: Lugar("zarabad")),
+        (tipo: PerteneceA, destino: Actor("zahrim")),
+    ],
+)

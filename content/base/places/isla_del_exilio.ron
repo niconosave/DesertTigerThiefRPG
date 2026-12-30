@@ -1,14 +1,15 @@
 (
     clave: "isla_del_exilio",
     nombre: "Isla del Exilio",
+    nombre_abreviado: "Isla Exilio",
     caracteristicas: ["insular", "arido", "costero", "muelle", "puerto"],
     relaciones: [],
-    coordenada_central: (x: 20, y: 28),
+    coordenada_central: (x: 37, y: 53),
     coordenadas_rotulo: [
-        (x: 13, y: 25), (x: 14, y: 25), (x: 15, y: 25),
-        (x: 16, y: 25), (x: 17, y: 25), (x: 18, y: 25),
-        (x: 19, y: 25), (x: 20, y: 25), (x: 21, y: 25),
-        (x: 22, y: 25), (x: 23, y: 25), (x: 24, y: 25),
-        (x: 25, y: 25), (x: 26, y: 25), (x: 27, y: 25),
+        (x: 30, y: 51), (x: 31, y: 51), (x: 32, y: 51),
+        (x: 33, y: 51), (x: 34, y: 51), (x: 35, y: 51),
+        (x: 36, y: 51), (x: 37, y: 51), (x: 38, y: 51),
+        (x: 39, y: 51), (x: 40, y: 51), (x: 41, y: 51),
+        (x: 42, y: 51), (x: 43, y: 51), (x: 44, y: 51),
     ],
 )

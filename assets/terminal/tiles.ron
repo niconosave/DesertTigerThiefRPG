@@ -1,15 +1,158 @@
 (
     reserva: (
         glifo: '?',
-        estilo: (frente: "blanco", fondo: Some("negro"), modificadores: ["invertido"]),
+        estilo: (frente: "blanco", fondo: None, modificadores: ["invertido"]),
     ),
     apariencias: {
-        "arena": (glifo: '.', estilo: (frente: "amarillo", fondo: Some("negro"), modificadores: [])),
-        "sueloArido": (glifo: '-', estilo: (frente: "rojo", fondo: Some("negro"), modificadores: ["tenue"])),
-        "montana": (glifo: '▲', estilo: (frente: "grisOscuro", fondo: Some("negro"), modificadores: ["negrita"])),
-        "vegetacion": (glifo: '∸', estilo: (frente: "verdeClaro", fondo: Some("negro"), modificadores: [])),
-        "bosque": (glifo: '♣', estilo: (frente: "verde", fondo: Some("negro"), modificadores: ["negrita"])),
-        "agua": (glifo: '∿', estilo: (frente: "azulOscuro", fondo: Some("negro"), modificadores: [])),
-        "bosqueQuemado": (glifo: '≁', estilo: (frente: "grisOscuro", fondo: Some("negro"), modificadores: ["tenue"])),
+        "caravanaDecorativa": (
+            glifo: '○',
+            estilo: (frente: "amarillo", fondo: None, modificadores: []),
+        ),
+        // Barcos ilustrativos sobre el mar; no es un terreno de la matriz.
+        "barcoDecorativo": (
+            glifo: '▲',
+            estilo: (frente: "blanco", fondo: None, modificadores: []),
+        ),
+        "camino": (
+            glifo: ':',
+            estilo: (frente: "amarillo", fondo: None, modificadores: []),
+        ),
+        // Cada bloque se repite desde (0, 0) del mapa, no de la pantalla.
+        // También se puede conservar un solo símbolo usando glifo: 'x'.
+        "arena": (
+            patron: r#"
+  ∵      ․
+ ․  ․  ⁚  
+  ․  ∵   ․
+․  ․  ․ ․ 
+  ․  ⁚ ∴  
+"#,
+            estilo: (frente: "amarillo", fondo: None, modificadores: []),
+        ),
+        "sueloArido": (
+            patron: r#"
+-  . ψ-    , .         .     .  
+   , .  .           .           
+   .  -    , .           , ¥   -
+.  ,    .           .,          
+                -           -   
+  .   - .  ,          -.     .  
+-            . ¥ ,        .     
+   , .  .          ,            
+            ,                  -
+.     -              ψ  .       
+    .    ¥      .          --   
+  .   ¥ . ¥,         .  -       
+"#,
+            estilo: (frente: "rojo", fondo: None, modificadores: ["tenue"]),
+        ),
+        "montana": (
+            patron: r#"
+🯐🯓🯐𜰉𜰉🮧𜰉🯓
+🯐🯓-🯐𜰉🯑🯒🯓
+🯚╱╲🯐🯓🯑🯒-
+🯐𜰉🮧𜰉🮢🯐🯓🯢
+"#,
+            estilo: (frente: "grisOscuro", fondo: None, modificadores: ["negrita"]),
+        ),
+        "vegetacion": (
+            duracion_fotograma_ms: 1250,
+            fotogramas: [
+r#"
+⁘*⌁⁙*.⁙⁙
+⌁⁙⁙⸗⁙'⁙*
+∴„*⁑∵‴⁙„
+∴*⁑⁙⁘*⌁∴
+"#,
+r#"
+⁘*⌁⁙*.⁙⁙
+⌁⁙⁙⸗∴'⁙*
+∴„*⁑∵‴⁙„
+∴*⁑⁙⁘*⌁⁙
+"#,
+r#"
+⁘*⌁⁙*.⁙⁙
+⌁⁙⁙⸗∴´⁙*
+∴„*⁑∵‴⁙„
+∴*⁑⁙⁘*⌁∴
+"#,
+            ],
+            estilo: (frente: "verdeClaro", fondo: None, modificadores: []),
+        ),
+        "bosque": (
+            patron: r#"
+⋎⋎⋎⋂ƞnv⋎⋂ƞn⋎ ⋎
+⋎ ⋎⋎⋎v⋎ ⋎vy ȹ⋎
+⋎vvny⋎ ȹ⋎⋎⋂ƞnv
+⋎⋂ƞn ⋎ ⋎vvn⋎⋎⋎
+⋎⋎⋎ Ǫ⋎⋎ v⋎⋎⋎⋎⋎
+"#,
+            estilo: (frente: "verdeOscuro", fondo: None, modificadores: ["negrita"]),
+        ),
+        "agua": (
+            // Añadí aquí más fotogramas del mismo ancho y alto para animar las olas.
+            duracion_fotograma_ms: 750,
+            fotogramas: [
+
+r#"
+◡◡ ◡◡◡◡ ◡◡◡◡◡◡◡◡◡◡◡◡◡◡
+◡◡◡  ◡◡◡◡ ◡◡◡◡◡◡ ◡◡◡◡◡
+◡◡◡◡ ◡◡◡◡◡◡◡◡◡◡◡◡◡ ◡◡◡
+◡◡ ◡◡◡◡◡ ◡◡◡◡◡◡  ◡◡ ◡◡
+◡◡◡◡◡ ◡◡◡ ◡◡◡◡◡◡◡◡◡◡◡ 
+◡◡ ◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡
+◡◡ ◡◡◡◡◡ ◡◡◡◡◡◡◡ ◡◡◡◡◡
+"#,
+r#"
+◡◡◡ ◡◡◡◡ ◡◡◡◡◡  ◡◡◡◡◡◡
+◡◡◡◡◡◡◡◡◡◡ ◡◡◡◡◡◡ ◡◡◡◡
+◡◡◡◡◡ ◡◡◡◡◡◡◡◡◡◡◡◡◡ ◡◡
+◡ ◡◡◡◡◡ ◡◡◡◡◡◡◡◡◡◡◡◡◡◡
+◡◡◡◡ ◡◡◡ ◡◡◡ ◡◡◡◡◡◡◡ ◡
+◡ ◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡
+◡ ◡◡◡◡◡◡◡◡◡◡◡◡◡ ◡◡◡◡◡◡
+"#,
+r#"
+◡◡ ◡◡◡◡ ◡◡◡◡◡◡◡◡◡◡◡◡◡◡
+◡◡◡◡◡◡◡◡◡ ◡◡◡◡◡◡ ◡◡◡◡◡
+◡◡◡◡ ◡◡◡◡◡◡  ◡◡◡◡◡ ◡◡◡
+◡◡ ◡◡◡◡◡ ◡◡◡◡◡◡◡◡◡◡◡◡◡
+◡◡◡◡◡ ◡◡◡ ◡◡◡◡◡◡◡◡◡◡◡ 
+◡◡ ◡◡ ◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡◡
+◡◡ ◡◡◡◡◡◡◡◡◡◡◡◡◡ ◡◡  ◡
+"#,
+            ],
+            estilo: (frente: "azul", fondo: None, modificadores: []),
+        ),
+        "aguaRio": (
+            duracion_fotograma_ms: 250,
+            fotogramas: [
+r#"
+∵∿∿
+∿∿∵
+∵∿∿
+"#,
+r#"
+∵∵∿
+∵∿∿
+∿∵∵
+"#,
+r#"
+∵∵∵
+∿∵∵
+∵∿∵
+"#,
+            ],
+            estilo: (frente: "cianClaro", fondo: None, modificadores: []),
+        ),
+        "bosqueQuemado": (
+            patron: r#"
+≁|..≁.:|
+.|≁.:≁|.
+≁..|:≁.|
+.|≁..|≁.
+"#,
+            estilo: (frente: "grisOscuro", fondo: None, modificadores: ["tenue"]),
+        ),
     },
 )

@@ -23,6 +23,8 @@ use rutas::Medio;
 use tiempo::HorasViaje;
 
 mod estado;
+mod pasos_montanosos;
+mod propuestas;
 use estado::{EfectosEscena, Fase, Preparacion};
 pub use estado::{EjecucionAccion, InicioAccion};
 pub fn iniciar(
@@ -36,7 +38,10 @@ pub fn iniciar(
     let lugar = mundo
         .ubicacion_actor(actor)
         .ok_or(ErrorMotor::Rechazo(RechazoAccion::ActorDesconocido))?;
-    if mundo.lugar(destino).is_none() || lugar == destino {
+    if mundo.lugar(destino).is_none()
+        || lugar == destino
+        || (actor == mundo.actor_jugador() && super::lugar_oculto(mundo, destino))
+    {
         return Err(ErrorMotor::Rechazo(RechazoAccion::DestinoInvalido));
     }
     if !destinos.contains(&destino) {
@@ -53,7 +58,7 @@ pub fn iniciar(
         {
             return Err(fallo("tamaño contradictorio"));
         }
-        for &vecino in mundo.lugares_conectados(l.id()).unwrap_or(&[]) {
+        for &vecino in mundo.lugares_transitables(l.id()).unwrap_or(&[]) {
             if rutas::lugar_tiene(mundo, l.id(), "acuatico")
                 || rutas::lugar_tiene(mundo, vecino, "acuatico")
             {
@@ -75,15 +80,24 @@ pub fn iniciar(
             }
         }
     }
-    let rapida = rutas::rapida(mundo, lugar, destino, azar)?;
-    let larga = rutas::larga(mundo, &rapida, azar)?;
+    let directo = mundo
+        .lugares_transitables(lugar)
+        .is_some_and(|v| v.contains(&destino));
+    let (ruta, larga, propuestas) = if directo {
+        (vec![lugar, destino], Vec::new(), Vec::new())
+    } else {
+        let rapida = rutas::rapida(mundo, lugar, destino, &viajeros, azar)?;
+        let larga = rutas::larga(mundo, &rapida, azar)?;
+        let propuestas = propuestas::generar(mundo, &viajeros, &rapida, &larga)?;
+        (rapida, larga, propuestas)
+    };
     let mut ejecucion = EjecucionAccion {
         dirigente: actor,
         viajeros,
         destino,
         lugar,
-        ruta: rapida.clone(),
-        rapida,
+        ruta,
+        propuestas,
         larga,
         posicion: 0,
         inicio: contexto.inicio,
@@ -97,10 +111,11 @@ pub fn iniciar(
         camellos: 0,
         animales: 0,
         demoras: Vec::new(),
-        visible: false,
-        fase: Fase::Plan,
+        visible: directo,
+        fase: if directo { Fase::Preparar } else { Fase::Plan },
         ordinal: 0,
         espera: None,
+        paso_montanoso: None,
     };
     let paso = ejecucion.producir(mundo, azar)?;
     Ok(InicioAccion { ejecucion, paso })
@@ -160,12 +175,19 @@ pub fn responder(
             if r.opcion == OpcionViaje::Cancelar {
                 s.fase = Fase::Terminar(CierreViaje::Cancelado);
             } else {
-                s.visible = r.opcion == OpcionViaje::AceptarPlan;
-                s.ruta = if s.visible {
-                    s.rapida.clone()
+                if let OpcionViaje::ElegirRuta(id) = r.opcion {
+                    s.ruta = s
+                        .propuestas
+                        .iter()
+                        .find(|p| p.id == id)
+                        .ok_or(ErrorMotor::Rechazo(RechazoAccion::OpcionNoVigente))?
+                        .ruta
+                        .clone();
+                    s.visible = true;
                 } else {
-                    s.larga.clone()
-                };
+                    s.ruta = s.larga.clone();
+                    s.visible = false;
+                }
                 s.fase = Fase::Preparar;
             }
         }
@@ -239,19 +261,38 @@ impl EjecucionAccion {
         efectos: EfectosEscena,
         azar: &mut dyn FuenteAzar,
     ) -> Resultado<RegistroEscena> {
-        let EfectosEscena {
-            participantes,
-            operaciones,
-        } = efectos;
+        let alimentacion_propia =
+            !matches!(&contenido, ContenidoEscena::Desplazamiento(d) if d.pasaje);
+        let consumo = self.contabilizar(
+            duracion,
+            efectos.participantes.len(),
+            alimentacion_propia,
+            azar,
+        )?;
+        self.publicar_contabilizado(mundo, tarjeta, contenido, duracion, consumo, efectos)
+    }
+
+    fn contabilizar(
+        &mut self,
+        duracion: HorasViaje,
+        participantes: usize,
+        alimentacion_propia: bool,
+        azar: &mut dyn FuenteAzar,
+    ) -> Resultado<RegistroConsumo> {
         let total = self.total.sumar(duracion)?;
-        let instante = proyectar_tiempo(self.inicio, total.tiempo()?)
+        proyectar_tiempo(self.inicio, total.tiempo()?)
             .map_err(|_| fallo("calendario desbordado"))?;
         let mut consumo = RegistroConsumo::default();
-        if let Some(reservas) = &mut self.reservas {
-            let (h, c) = reservas::consumir(reservas, self.h, duracion, participantes.len(), azar)?;
+        if alimentacion_propia && let Some(reservas) = &mut self.reservas {
+            let (h, c) = reservas::consumir(reservas, self.h, duracion, participantes, azar)?;
             self.h = h;
             consumo = c;
         }
+        self.total = total;
+        Ok(consumo)
+    }
+
+    fn acumular_carencias(&mut self, consumo: &RegistroConsumo) -> Resultado<()> {
         let partes = |t: crate::TiempoAccion| -> u128 {
             u128::from(t.duracion.dias()) * crate::calendario::PARTES_POR_DIA
                 + u128::from(t.fraccion.partes())
@@ -270,6 +311,26 @@ impl EjecucionAccion {
                     .sumar(HorasViaje(partes(t)))?,
             );
         }
+        Ok(())
+    }
+
+    fn publicar_contabilizado(
+        &mut self,
+        mundo: &mut Mundo,
+        tarjeta: ClaveTarjeta,
+        contenido: ContenidoEscena,
+        duracion: HorasViaje,
+        mut consumo: RegistroConsumo,
+        efectos: EfectosEscena,
+    ) -> Resultado<RegistroEscena> {
+        let EfectosEscena {
+            participantes,
+            operaciones,
+        } = efectos;
+        self.acumular_carencias(&consumo)?;
+        let total = self.total;
+        let instante = proyectar_tiempo(self.inicio, total.tiempo()?)
+            .map_err(|_| fallo("calendario desbordado"))?;
         if tarjeta == ClaveTarjeta::Llegada {
             // Some(0) distingue la ración que faltó justo al llegar del saldo
             // que llegó a cero después de pagar completa la última ración.
@@ -393,15 +454,41 @@ impl EjecucionAccion {
         )
     }
     fn restante(&self, mundo: &Mundo) -> Resultado<HorasViaje> {
+        if let Some(paso) = &self.paso_montanoso
+            && paso.conexion.is_some()
+        {
+            return paso.tiempo_pendiente(self, mundo);
+        }
         rutas::total(&self.tiempos_restantes(mundo)?)?.sumar(carga::suma_plan(
             self.demoras.get(self.posicion..).unwrap_or(&[]),
         )?)
     }
     fn necesarias(&self, mundo: &Mundo, horas_busqueda: u64) -> Resultado<u64> {
+        let tiempos = self.tiempos_restantes(mundo)?;
+        let mut cubierto_por_capitan = HorasViaje::CERO;
+        for (i, p) in self.ruta[self.posicion..].windows(2).enumerate() {
+            if !mundo.ofrece_pasaje(p[0], p[1]) && !mundo.es_tramo_pasaje(p[0], p[1]) {
+                continue;
+            }
+            for h in tiempos[i] {
+                cubierto_por_capitan = cubierto_por_capitan.sumar(HorasViaje::horas(h))?;
+            }
+            if let Some(d) = self.demoras.get(self.posicion + i) {
+                for &h in d {
+                    cubierto_por_capitan = cubierto_por_capitan.sumar(h)?;
+                }
+            }
+        }
+        let consumo_pendiente = HorasViaje(
+            self.restante(mundo)?
+                .0
+                .checked_sub(cubierto_por_capitan.0)
+                .ok_or_else(|| fallo("previsión de provisiones inconsistente"))?,
+        );
         u64::try_from(
             self.h
                 .sumar(HorasViaje::horas(horas_busqueda))?
-                .sumar(self.restante(mundo)?)?
+                .sumar(consumo_pendiente)?
                 .jornadas(),
         )
         .map_err(|_| fallo("necesidad fuera de rango"))
@@ -440,6 +527,7 @@ impl EjecucionAccion {
                     return self.proponer_ruta(mundo, azar);
                 }
                 Fase::Preparar => {
+                    self.ruta = mundo.expandir_pasajes(&self.ruta);
                     return self.preparar_viaje(mundo, azar);
                 }
                 Fase::ConfirmarPreparacion(chequeo, config) => {
@@ -449,6 +537,19 @@ impl EjecucionAccion {
                     return self.advertir_provisiones(mundo, azar, inicial);
                 }
                 Fase::Mover => {
+                    if self.paso_montanoso.is_some() {
+                        return self.producir_paso_montanoso(mundo, azar);
+                    }
+                    if self.lugar == self.destino {
+                        self.fase = Fase::Llegar;
+                        continue;
+                    }
+                    if let Some(segmento) =
+                        pasos_montanosos::reconocer(mundo, &self.ruta, self.posicion)
+                    {
+                        self.iniciar_paso_montanoso(mundo, segmento)?;
+                        return self.producir_paso_montanoso(mundo, azar);
+                    }
                     let destino = *self
                         .ruta
                         .get(self.posicion + 1)
@@ -545,8 +646,16 @@ impl EjecucionAccion {
                     )?));
                 }
                 Fase::Entre { revisar, busco } => {
-                    if self.lugar == self.destino {
+                    if self.lugar == self.destino && self.paso_montanoso.is_none() {
                         self.fase = Fase::Llegar;
+                        continue;
+                    }
+                    if self
+                        .ruta
+                        .get(self.posicion + 1)
+                        .is_some_and(|&siguiente| mundo.es_tramo_pasaje(self.lugar, siguiente))
+                    {
+                        self.fase = Fase::Mover;
                         continue;
                     }
                     if revisar {
@@ -588,5 +697,15 @@ impl EjecucionAccion {
                 _ => return Err(ErrorMotor::Rechazo(RechazoAccion::PasoNoVigente)),
             }
         }
+    }
+}
+
+impl EjecucionAccion {
+    pub(crate) fn validar_avance_intervenido(
+        &self,
+        paso: IdPaso,
+        c: &ContextoAccion<'_>,
+    ) -> Resultado<()> {
+        validar(self, paso, c, false)
     }
 }

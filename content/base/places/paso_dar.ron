@@ -1,0 +1,24 @@
+(
+    clave: "paso_dar",
+    nombre: "Monte Dar",
+    nombre_abreviado: "Monte Dar",
+    simbolo:"⇈",
+    caracteristicas: ["montanoso", "rocoso", "empinado", "muroNatural"],
+    relaciones: [
+        (tipo: Conectado, destino: Lugar("hamada_de_zahrun")),
+        (tipo: Conectado, destino: Lugar("zona_arida")),
+        (tipo: Conectado, destino: Lugar("espinazo_gris")),
+    ],
+    coordenada_central: (x: 98, y: 24),
+    coordenadas_rotulo: [
+        (x: 94, y: 23),
+        (x: 95, y: 23),
+        (x: 96, y: 23),
+        (x: 97, y: 23),
+        (x: 98, y: 23),
+        (x: 99, y: 23),
+        (x: 100, y: 23),
+        (x: 101, y: 23),
+        (x: 102, y: 23),
+    ],
+)

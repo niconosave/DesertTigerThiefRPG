@@ -3,13 +3,14 @@
 | Campo | Valor |
 |---|---|
 | Estado | Implementado |
-| Versión | 0.6 |
-| Fecha | 2026-10-20 |
+| Versión | 0.19 |
+| Fecha | 2026-10-29 |
 
 ## 1. Propósito
 
 Este documento conserva la colección implementada de Lugares basada en las formas de
-`assets/map.png` y en su traducción de `96 × 32` tiles. Su objetivo es dar una
+`assets/map.png` y en su traducción inicial de `96 × 32` tiles, ampliada al
+doble de ancho y alto (`192 × 64`) el 2026-10-25. Su objetivo es dar una
 geografía reconocible a los viajes y preparar contextos para futuras reglas sin
 convertir todavía cada idea en una mecánica.
 
@@ -17,6 +18,11 @@ Los nombres fueron aprobados como primera versión del atlas. Las claves,
 coordenadas exactas, Características y Relaciones tienen su única fuente
 ejecutable en `content/base/`; este documento conserva la intención geográfica
 y creativa sin duplicar esos datos.
+
+La ampliación duplica cada tile en ambas direcciones y escala los centros de
+los Lugares por el mismo factor. Cada rótulo se traslada hasta su nueva región
+conservando el recorrido compacto de sus letras, sin insertar espacios entre
+ellas. Se mantienen las formas geográficas y las Relaciones del atlas.
 
 ## 2. Lectura del mapa
 
@@ -65,9 +71,9 @@ poseen regla.
 | Nombre | Naturaleza y posición visual | Vocabulario editorial | Posibilidades futuras |
 |---|---|---|---|
 | Costa Ámbar | Costa arenosa del borde occidental. | `costero`, `arenoso`, `ventoso` | Exposición, restos arrastrados por el mar, embarque futuro. |
-| Llano del Viento | Llanura abierta del noroeste interior. | `arido`, `abierto`, `ventoso` | Orientación, persecuciones y falta de refugio. |
 | Mesa del Sol | Elevación árida del extremo norte. | `arido`, `elevado`, `expuesto` | Ascenso, observación y señales a distancia. |
 | Hamada Roja | Desierto rocoso del centro occidental; reemplaza visualmente a `Zona Árida`. | `arido`, `rocoso`, `expuesto` | Punto inicial, rastreo, calor y escasez de refugio. |
+| Hamada de Zahrun | Franja de territorio árido y rocoso entre la cordillera y Mar del Viento; reemplaza al antiguo Camino de los Mojones. | `arido`, `rocoso`, `abierto` | Desplazamientos por el piedemonte y reconocimiento del terreno. |
 | Cabo Errante | Península árida del sudoeste. | `costero`, `rocoso`, `ventoso` | Rodeos, campamentos expuestos y temporales. |
 | Playa Dorada | Franja de arena en la costa del golfo interior. | `costero`, `arenoso`, `resguardado` | Descanso, búsqueda y acceso marítimo futuro. |
 
@@ -77,14 +83,14 @@ poseen regla.
 |---|---|---|---|
 | Espinazo Gris | Cordillera principal, estrecha y alargada de norte a sur. | `montanoso`, `elevado`, `empinado` | Escalada, desprendimientos, visibilidad y clima. |
 | Paso Escarpado | Cruce estrecho entre la Hamada y el oriente fértil. | `empinado`, `estrecho` | Complicación ya diseñada para `Viajar`. |
-| Sierra Quebrada | Ramal montañoso diagonal que limita con el bosque. | `montanoso`, `quebrado`, `boscoso` | Elección entre roca y vegetación, emboscadas y extravío. |
+| Valle Gris | Valle con vegetación al pie de Alcázar Gris; reemplaza a Sierra Quebrada. | `fertil`, `resguardado` | Paso por el fondo del valle y refugio bajo las montañas. |
 
 ### Oriente fértil
 
 | Nombre | Naturaleza y posición visual | Vocabulario editorial | Posibilidades futuras |
 |---|---|---|---|
 | Valle del Drâa | Valle fértil del nordeste; reemplaza visualmente a `Valle Fértil`. | `fertil`, `fluvial`, `resguardado` | Descanso, ayuda, recursos y crecidas. |
-| Bosque de Tamrut | Gran bosque oriental atravesado por cursos de agua. | `boscoso`, `cerrado`, `humedo` | Orientación, caza, ocultamiento y encuentros. |
+| Bosque oscuro | Sector umbrío dentro de la región Bosque de Tamrut. | `boscoso`, `cerrado`, `humedo` | Orientación, caza, ocultamiento y encuentros. |
 | Marisma Verde | Tierras bajas y húmedas del sudeste. | `pantanoso`, `humedo`, `fluvial` | Demoras, vadeo, enfermedades y rastros difíciles. |
 
 ### Lugares civilizados
@@ -95,7 +101,7 @@ en este atlas y, cuando haga falta para una regla, en Características.
 | Nombre | Naturaleza y posición visual | Vocabulario editorial | Posibilidades futuras |
 |---|---|---|---|
 | Tazar | Pueblo del Valle del Drâa. | `civilizado`, `poblado`, `acogedor` | Descanso, reclutamiento, ayuda y rumores. |
-| Alcázar Gris | Fortaleza que controla el paso central. | `civilizado`, `fortificado`, `controlado` | Permisos, asilo, engaño y conflicto político. |
+| Alcázar Gris | Fortaleza en la elevación montañosa sobre Valle Gris. | `civilizado`, `fortificado`, `controlado` | Permisos, asilo, engaño y conflicto político. |
 | Nahal | Puerto pequeño en el borde de la marisma. | `civilizado`, `portuario`, `costero` | Comercio y punto de partida para navegación futura. |
 
 La colección contiene quince Lugares terrestres. Es una cantidad suficiente
@@ -119,16 +125,17 @@ todos continúan siendo Lugares ordinarios del mismo grafo.
 
 | Nombre | Naturaleza y posición visual | Vocabulario editorial | Posibilidades futuras |
 |---|---|---|---|
-| Mar de Poniente | Mar abierto al oeste de la masa árida. | `maritimo`, `abierto`, `ventoso` | Temporales, pérdida de rumbo y llegada a la isla. |
+| Mar del Viento | Entrada de mar al noroeste interior, reemplaza al antiguo Llano del Viento. | `maritimo`, `aguaSalada`, `viento` | Navegación entre Hamada Roja, Hamada de Zahrun, Costa Ámbar y Aguas de Ámbar. |
+| Aguas de Ámbar | Mar abierto al oeste de la masa árida. | `maritimo`, `abierto`, `ventoso` | Temporales, pérdida de rumbo y llegada a la isla. |
 | Mar Boreal | Aguas del borde norte del mapa. | `maritimo`, `abierto`, `profundo` | Corrientes, niebla y navegación costera. |
-| Mar de Levante | Mar que bordea el bosque y la marisma por el este. | `maritimo`, `abierto`, `humedo` | Tormentas, navegación junto a la costa y acceso a Nahal. |
+| Aguas de Tamrut | Mar que bordea el bosque y la marisma por el este. | `maritimo`, `abierto`, `humedo` | Tormentas, navegación junto a la costa y acceso a Nahal. |
 | Golfo del Siroco | Cuenca marítima situada al sur entre ambas masas terrestres. | `maritimo`, `costero`, `ventoso` | Navegación protegida o peligrosa según el viento, pesca y acceso a Playa Dorada. |
 | Isla del Exilio | Isla árida del sudoeste. | `insular`, `aislado`, `arido` | Exploración, rescate y refugios difíciles de alcanzar. |
 
 No se añade además un `Mar Austral`: el Golfo del Siroco ocupa la región
 meridional útil y otro rótulo saturaría esa parte del mapa. El río visible se
 considera por ahora contexto cartográfico y fluvial del Valle del Drâa, el
-Bosque de Tamrut y la Marisma Verde. Podrá convertirse en uno o varios Lugares
+Bosque oscuro y la Marisma Verde. Podrá convertirse en uno o varios Lugares
 cuando una acción diferencie vados, confluencias o navegación fluvial.
 
 ## 6. Estructura creativa de la red
@@ -148,21 +155,21 @@ Hamada Roja — Cabo Errante — Playa Dorada — Sierra Quebrada
       └────────────── Paso Escarpado ──────────────┘
 
 Circuito oriental:
-Paso Escarpado — Valle del Drâa — Bosque de Tamrut — Sierra Quebrada
+Paso Escarpado — Valle del Drâa — Bosque oscuro — Sierra Quebrada
                        │                 │
                      Tazar         Marisma Verde — Nahal
 
 Alcázar Gris se conecta con Paso Escarpado y Sierra Quebrada.
 
 Circuito marítimo:
-Mar de Poniente — Mar Boreal — Mar de Levante — Golfo del Siroco
+Aguas de Ámbar — Mar Boreal — Aguas de Tamrut — Golfo del Siroco
        │                                             │
        └────────────── Isla del Exilio ─────────────┘
 
 Accesos costeros:
-Costa Ámbar — Mar de Poniente
+Costa Ámbar — Aguas de Ámbar
 Mesa del Sol — Mar Boreal
-Nahal — Mar de Levante
+Nahal — Aguas de Tamrut
 Playa Dorada — Golfo del Siroco
 Cabo Errante — Golfo del Siroco
 ```
@@ -171,10 +178,16 @@ El corredor oriental implementado por el brief de
 [trayectos de viaje](./trayectos-viaje.md) es:
 
 ```text
-Hamada Roja → Camino de los Mojones → Paso Escarpado
+Hamada Roja → Hamada de Zahrun → Paso Escarpado
 → Descenso del Drâa → Valle del Drâa → Senda de Tamrut
-→ Bosque de Tamrut → Vado de Tamrut → Marisma Verde
-→ Calzada de Nahal → Nahal → Estuario de Nahal → Mar de Levante
+→ Bosque oscuro → Vado de Tamrut → Nahal → Aguas de Tamrut
+```
+
+La Calzada de Nahal fue retirada; Marisma Verde ya no enlaza con Nahal por
+ese corredor. El tramo marítimo continúa desde Nahal:
+
+```text
+Nahal → Estuario de Nahal → Marisma Verde → Bosque de Ilun → Valle de Azen
 ```
 
 Las conexiones concretas de toda la red y la orientación de autoría de cada
@@ -211,11 +224,18 @@ de aprobar un lote se comprobará visualmente en la terminal que el rótulo sigu
 la forma pretendida, continúa legible al enfocarlo y no queda oculto de manera
 problemática por los retratos.
 
-La composición marítima de trabajo reserva zonas distintas: `Mar de Poniente`
+La composición marítima de trabajo reserva zonas distintas: `Aguas de Ámbar`
 en el agua superior izquierda, `Mar Boreal` en la franja superior central,
-`Mar de Levante` mediante un recorrido principalmente vertical junto al borde
+`Aguas de Tamrut` mediante un recorrido principalmente vertical junto al borde
 oriental y `Golfo del Siroco` mediante una curva suave sobre la cuenca del sur.
 Así los nombres describen la forma del agua sin necesitar rotar sus letras.
+
+Para nombrar lugares marítimos se priorizan accidentes geográficos que encajen
+con su forma: bahía, ensenada, golfo, canal o estrecho. Cuando no corresponda
+uno de ellos, se usa «Aguas de…» con el nombre de la costa o región terrestre
+adyacente, como Ámbar o Tamrut. Se conserva el nombre propio Mar del Viento
+para la entrada de agua casi rodeada de tierra, y Golfo del Siroco para la
+amplia entrada meridional.
 
 ## 8. Historial de incorporación
 
@@ -243,3 +263,94 @@ Se aprobaron para esta primera versión:
 - la selección de quince Lugares continentales, cuatro marítimos y uno insular;
 - la posición narrativa de Tazar, Alcázar Gris y Nahal;
 - la legibilidad del conjunto completo de rótulos sobre el mapa.
+
+## 10. Regiones cartográficas
+
+Se mantienen trece regiones como Lugares sin conexiones transitables, con
+Relaciones Abarca hacia los Lugares existentes. Cubren las tierras áridas,
+ambas cordilleras, la cuenca fértil, el bosque, las tierras bajas,
+la isla y los cuatro sectores marítimos. El Descenso del Drâa pertenece tanto
+al conjunto montañoso como a la cuenca: estas agrupaciones pueden solaparse.
+
+Los nombres son provisionales y editables, escritos en mayúsculas. En las
+regiones grandes se separan las coordenadas de las letras para extender el
+rótulo sobre su territorio; en regiones pequeñas se conserva una composición
+compacta. El espaciado se edita en los RON, sin insertar letras o espacios
+adicionales en el nombre. Sus rótulos siguen recorridos
+horizontales, diagonales o verticales acordes a cada región y se presentan con
+menor intensidad que los Lugares transitables. Su autoría concreta —nombres,
+coordenadas y pertenencias— reside únicamente en `content/base/places/`.
+El [contrato de Regiones y Abarca](../tecnica/componentes/10-relaciones.md#12-regiones-y-abarca--implementadas-el-2026-10-28)
+define su significado. Se retiró Costas de Sahil: Costa Ámbar queda sin región,
+y Cabo Errante y Playa Dorada pertenecen a Península de Sahir. Las conexiones
+transitables vigentes se declaran únicamente en los RON.
+
+La región antes llamada Tierras de Tamrut se denomina ahora Bosque de Tamrut.
+Bosque oscuro identifica el Lugar transitable dentro de esa región.
+
+
+### Ampliación de Sahran y cabeceras fluviales
+
+Península de Sahir agrupa Cabo Errante, Playa Dorada y la nueva Punta de Namar.
+Tierras de Zahrun agrupa Hamada de Zahrun y Mesa del Sol. Los cuatro lugares
+preexistentes dejan de estar abarcados directamente por Tierras de Sahran.
+Lomas de Anir ocupa la tierra al noreste de Costa Ámbar y pertenece a Sahran.
+
+Monte Tazir, Pico de Izir y Risco de Adrar pertenecen a la Cordillera de Azrum;
+los tres se conectan con Espinazo Gris. Monte Tazir y Pico de Izir también se
+conectan entre sí; Risco de Adrar no tiene conexión directa con ellos. Punta de Namar conecta con
+Cabo Errante y Playa Dorada; Lomas de Anir conecta con Costa Ámbar.
+
+Río Tazir nace en Monte Tazir y Río Izir en Pico de Izir; ambos son afluentes de
+Río Tamrut, de mayor caudal, que atraviesa el bosque. Estos vínculos se declaran
+con `OrigenDe` y `AfluenteDe`. La característica `caudaloso` describe el tercer
+río; no añade reglas nuevas. Los tres ríos siguen sin conexiones de viaje.
+
+Los límites geográficos se expresan con `Bloquea`: Espinazo Gris frente a Hamada
+de Zahrun, Risco de Adrar frente a Hamada Roja, Alcázar Gris frente a Valle Gris
+y Monte Tazir frente a Valle del Drâa. Estos vínculos no modifican el tránsito
+actual; su contrato se define en
+[Relaciones, sección 13](../tecnica/componentes/10-relaciones.md#13-nacimiento-afluentes-y-bloqueo--implementados-el-2026-10-29).
+
+
+### Pasos de Azrum
+
+El Paso de Zunir se representa mediante dos accesos, antes llamados Paso Zek
+y Paso Nur, y un Lugar central. Ambos accesos muestran el mismo nombre y
+superponen su rótulo extendido entre sus centros. Conservan sus enlaces externos:
+el occidental conecta con Hamada de Zahrun, Mesa del Sol, Espinazo Gris y Pico
+de Izir, y el oriental con Pico de Izir. Se añade entre ambos el Lugar central
+con `paso`, `montanoso` y `oculto`, que reúne la descripción del paisaje y no
+se ofrece como destino del jugador. Las conexiones anteriores siguen disponibles,
+incluida la alternativa por el Pico de Izir; el recorrido por el centro es una
+posibilidad, no un cruce obligatorio.
+Monte Dar, antes Paso Dar, enlaza Hamada Roja y Hamada de Zahrun con Espinazo
+Gris. Es una montaña empinada con `muroNatural`: una pared alta de roca sólida.
+Paso Akr enlaza Espinazo Gris con Paso Escarpado y tiene `empinado`.
+Los lugares que siguen siendo pasos tienen `paso` y `montanoso`; estas
+características describen su geografía. Las reglas específicas de su travesía
+se desarrollarán en la acción de Viajar.
+
+Los accesos, el centro del paso, Monte Dar y Paso Akr pertenecen a la Cordillera
+de Azrum. La conexión directa entre
+Espinazo Gris y Paso Escarpado se sustituye por el recorrido a través de Paso
+Akr. Se retira también la conexión directa entre Paso Escarpado y Alcázar Gris.
+
+
+### Valles del Drâa y acceso oriental de Qadim
+
+Valle de Azen y Valle de Tirsa amplían la Cuenca del Drâa, y Bosque de Ilun
+amplía el Bosque de Tamrut. Valle de Tirsa queda sin conexiones de tránsito. Valle de Azen conecta con
+Bosque de Ilun, y este con Marisma Verde. Paso Mir pertenece a Montes de Qadim, conecta Alcázar Gris
+con Bosque oscuro y tiene la característica `riscoEstrecho`.
+
+Alcázar Gris y Valle Gris conservan únicamente la relación `Bloquea`, sin
+conexión transitable entre ambos. El acceso ordinario a Alcázar Gris desde
+Bosque oscuro pasa por Paso Mir.
+
+
+La red occidental incorpora enlaces de Mesa del Sol con Paso Zek y Mar del
+Viento, de Paso Dar con Hamada de Zahrun, y de Lomas de Anir con Mar del Viento,
+Aguas de Ámbar y Mar Boreal. En el este, Vado de Tamrut enlaza con Nahal en
+lugar de Marisma Verde; el acceso a Aguas de Tamrut parte directamente de Nahal,
+mientras que el Estuario enlaza Nahal con Marisma Verde.

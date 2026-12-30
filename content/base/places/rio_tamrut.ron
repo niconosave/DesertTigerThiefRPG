@@ -1,0 +1,20 @@
+(
+    clave: "rio_tamrut",
+    nombre: "Río Tamrut",
+    caracteristicas: ["acuatico", "fluvial", "aguaDulce", "corrienteRapida", "caudaloso"],
+    relaciones: [
+    ],
+    coordenada_central: (x: 150, y: 25),
+    coordenadas_rotulo: [
+        (x: 142, y: 24),
+        (x: 144, y: 24),
+        (x: 145, y: 24),
+        (x: 147, y: 24),
+        (x: 149, y: 25),
+        (x: 151, y: 25),
+        (x: 152, y: 25),
+        (x: 154, y: 25),
+        (x: 155, y: 25),
+        (x: 157, y: 25),
+    ],
+)

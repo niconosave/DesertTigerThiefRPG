@@ -10,3 +10,7 @@ workspace = true
 [lib]
 path = "src/lib.rs"
 
+
+[features]
+perfil = []
+verificar_pizarra = []

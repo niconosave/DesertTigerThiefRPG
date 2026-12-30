@@ -71,36 +71,56 @@ where
     let programa = argumentos
         .next()
         .unwrap_or_else(|| "importar-retrato-durdraw".to_owned());
-    let ruta = argumentos
-        .next()
-        .ok_or_else(|| ErrorImportacion(format!("uso: {programa} <archivo.dur>")))?;
+    let ruta = argumentos.next().ok_or_else(|| {
+        ErrorImportacion(format!("uso: {programa} <archivo.dur> [--fotograma N]"))
+    })?;
+    let numero = match argumentos.next().as_deref() {
+        None => 1,
+        Some("--fotograma") => argumentos
+            .next()
+            .and_then(|n| n.parse::<usize>().ok())
+            .filter(|&n| n > 0)
+            .ok_or_else(|| {
+                ErrorImportacion("--fotograma requiere un número positivo".to_owned())
+            })?,
+        _ => {
+            return Err(ErrorImportacion(format!(
+                "uso: {programa} <archivo.dur> [--fotograma N]"
+            )));
+        }
+    };
     if argumentos.next().is_some() {
-        return Err(ErrorImportacion(format!("uso: {programa} <archivo.dur>")));
+        return Err(ErrorImportacion(format!(
+            "uso: {programa} <archivo.dur> [--fotograma N]"
+        )));
     }
-    let salida = convertir_archivo(Path::new(&ruta))?;
+    let salida = convertir_archivo(Path::new(&ruta), numero)?;
     io::stdout()
         .lock()
         .write_all(salida.as_bytes())
         .map_err(|error| ErrorImportacion(format!("no se pudo escribir la salida: {error}")))
 }
 
-fn convertir_archivo(ruta: &Path) -> Result<String, ErrorImportacion> {
+fn convertir_archivo(ruta: &Path, numero: usize) -> Result<String, ErrorImportacion> {
     let bytes =
         fs::read(ruta).map_err(|error| ErrorImportacion(format!("{}: {error}", ruta.display())))?;
-    convertir_bytes(&bytes)
+    convertir_bytes(&bytes, numero)
 }
 
-fn convertir_bytes(bytes: &[u8]) -> Result<String, ErrorImportacion> {
+fn convertir_bytes(bytes: &[u8], numero: usize) -> Result<String, ErrorImportacion> {
     let mut json = String::new();
     GzDecoder::new(bytes)
         .read_to_string(&mut json)
         .map_err(|error| ErrorImportacion(format!("gzip o UTF-8 inválido: {error}")))?;
     let archivo: ArchivoDurdraw = serde_json::from_str(&json)
         .map_err(|error| ErrorImportacion(format!("JSON Durdraw inválido: {error}")))?;
-    convertir_pelicula(archivo.pelicula)
+    convertir_pelicula(archivo.pelicula, numero)
 }
 
-fn convertir_pelicula(pelicula: PeliculaDurdraw) -> Result<String, ErrorImportacion> {
+fn convertir_pelicula(
+    pelicula: PeliculaDurdraw,
+    numero: usize,
+) -> Result<String, ErrorImportacion> {
     if pelicula.version_formato != 8 {
         return Err(ErrorImportacion(format!(
             "versión Durdraw no admitida: {}; se requiere 8",
@@ -200,12 +220,21 @@ fn convertir_pelicula(pelicula: PeliculaDurdraw) -> Result<String, ErrorImportac
         fotogramas.push(FotogramaConvertido { arte, estilos });
     }
 
-    escribir_ron(&paleta, &fotogramas)
+    let elegido = numero
+        .checked_sub(1)
+        .and_then(|i| fotogramas.get(i))
+        .ok_or_else(|| {
+            ErrorImportacion(format!(
+                "fotograma {numero} inexistente; el archivo tiene {}",
+                fotogramas.len()
+            ))
+        })?;
+    escribir_ron(&paleta, elegido)
 }
 
 fn validar_par_color([frente, fondo]: [u8; 2]) -> Result<(), String> {
-    if !(1..=16).contains(&frente) {
-        return Err(format!("color frontal fuera de 1..=16: {frente}"));
+    if frente > 16 {
+        return Err(format!("color frontal fuera de 0..=16: {frente}"));
     }
     if fondo > 8 {
         return Err(format!("color de fondo fuera de 0..=8: {fondo}"));
@@ -215,7 +244,7 @@ fn validar_par_color([frente, fondo]: [u8; 2]) -> Result<(), String> {
 
 fn escribir_ron(
     paleta: &[[u8; 2]],
-    fotogramas: &[FotogramaConvertido],
+    grafico: &FotogramaConvertido,
 ) -> Result<String, ErrorImportacion> {
     let mut salida = String::from("(\n    paleta: {\n");
     for (indice, [frente, fondo]) in paleta.iter().copied().enumerate() {
@@ -240,15 +269,11 @@ fn escribir_ron(
             fondo
         ));
     }
-    salida.push_str("    },\n    fotogramas: [\n");
-    for fotograma in fotogramas {
-        salida.push_str("        (\n            arte: ");
-        salida.push_str(&literal_raw(&fotograma.arte));
-        salida.push_str(",\n            estilos: Some(");
-        salida.push_str(&literal_raw(&fotograma.estilos));
-        salida.push_str("),\n        ),\n");
-    }
-    salida.push_str("    ],\n)\n");
+    salida.push_str("    },\n    base: (\n        arte: ");
+    salida.push_str(&literal_raw(&grafico.arte));
+    salida.push_str(",\n        estilos: Some(");
+    salida.push_str(&literal_raw(&grafico.estilos));
+    salida.push_str("),\n    ),\n    rostro: None,\n    parpadeo: None,\n)\n");
     Ok(salida)
 }
 
@@ -263,7 +288,8 @@ fn literal_raw(contenido: &str) -> String {
 
 fn nombre_color_frontal_durdraw(indice: u8) -> Option<&'static str> {
     match indice {
-        1 => Some("negro"),
+        // Durdraw exporta negro con 0 o 1 en su paleta ANSI de 16 colores.
+        0 | 1 => Some("negro"),
         2 => Some("azul"),
         3 => Some("verde"),
         4 => Some("cian"),
@@ -301,23 +327,60 @@ fn nombre_fondo_durdraw(indice: u8) -> Option<Option<&'static str>> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    use flate2::{Compression, write::GzEncoder};
+
+    // Archivo mínimo propio de las pruebas: dos fotogramas y tres estilos.
+    fn durdraw_de_prueba() -> Vec<u8> {
+        let archivo = serde_json::json!({
+            "DurMovie": {
+                "formatVersion": 8,
+                "colorFormat": "16",
+                "encoding": "utf-8",
+                "columns": 3,
+                "lines": 2,
+                "frames": [
+                    {
+                        "frameNumber": 1, "delay": 0.0,
+                        "contents": ["█o ", " / "],
+                        "colorMap": [[[14, 0], [8, 8], [9, 7]], [[8, 8], [8, 8], [8, 8]]]
+                    },
+                    {
+                        "frameNumber": 2, "delay": 0.0,
+                        "contents": ["█- ", " / "],
+                        "colorMap": [[[14, 0], [8, 8], [9, 7]], [[8, 8], [8, 8], [8, 8]]]
+                    }
+                ]
+            }
+        });
+        let mut gzip = GzEncoder::new(Vec::new(), Compression::default());
+        gzip.write_all(&serde_json::to_vec(&archivo).unwrap())
+            .unwrap();
+        gzip.finish().unwrap()
+    }
 
     #[test]
-    fn convierte_el_retrato_oficial_de_forma_reproducible() {
-        let bytes = include_bytes!("../../../../assets/principe.dur");
-        let primera = convertir_bytes(bytes).expect("fixture Durdraw válido");
-        let segunda = convertir_bytes(bytes).expect("segunda conversión válida");
+    fn convierte_un_archivo_durdraw_minimo_de_forma_reproducible() {
+        let bytes = durdraw_de_prueba();
+        let primera = convertir_bytes(&bytes, 1).expect("fixture Durdraw válido");
+        let segunda = convertir_bytes(&bytes, 1).expect("segunda conversión válida");
 
         assert_eq!(primera, segunda);
-        assert_eq!(primera.matches("arte:").count(), 2);
-        assert!(primera.contains('█'));
+        assert_eq!(primera.matches("arte:").count(), 1);
+        assert!(primera.contains("base:"));
+        assert!(!primera.contains("fotogramas:"));
+        assert!(primera.contains("█o \n / "));
+        assert!(primera.contains("012\n111"));
         assert!(primera.contains("frente: \"magentaClaro\""));
         assert!(primera.contains("'1': (frente: \"gris\", fondo: None)"));
-        assert!(primera.contains("'7': (frente: \"grisOscuro\", fondo: Some(\"gris\"))"));
+        assert!(primera.contains("'2': (frente: \"grisOscuro\", fondo: Some(\"gris\"))"));
     }
 
     #[test]
     fn traduce_la_paleta_de_fondo_y_usa_negro_como_transparencia() {
+        assert_eq!(nombre_color_frontal_durdraw(0), Some("negro"));
+        assert_eq!(nombre_color_frontal_durdraw(1), Some("negro"));
+        assert!(validar_par_color([0, 8]).is_ok());
+        assert!(validar_par_color([17, 8]).is_err());
         assert_eq!(nombre_fondo_durdraw(0), Some(None));
         assert_eq!(nombre_fondo_durdraw(8), Some(None));
         assert_eq!(nombre_fondo_durdraw(1), Some(Some("azul")));
@@ -325,6 +388,19 @@ mod pruebas {
         assert_eq!(nombre_fondo_durdraw(7), Some(Some("gris")));
         assert_eq!(nombre_fondo_durdraw(9), None);
         assert!(validar_par_color([8, 9]).is_err());
+    }
+
+    #[test]
+    fn selecciona_un_grafico_base_sin_adivinar_el_parpadeo() {
+        let bytes = durdraw_de_prueba();
+        let primero = convertir_bytes(&bytes, 1).unwrap();
+        let segundo = convertir_bytes(&bytes, 2).unwrap();
+        assert_ne!(primero, segundo);
+        assert!(segundo.contains("█- \n / "));
+        assert_eq!(segundo.matches("arte:").count(), 1);
+        assert!(segundo.contains("parpadeo: None"));
+        assert!(convertir_bytes(&bytes, 0).is_err());
+        assert!(convertir_bytes(&bytes, 3).is_err());
     }
 
     #[test]
@@ -342,7 +418,7 @@ mod pruebas {
                 colores: vec![vec![[8, 0]]],
             }],
         };
-        assert!(convertir_pelicula(pelicula).is_err());
+        assert!(convertir_pelicula(pelicula, 1).is_err());
 
         let pelicula = PeliculaDurdraw {
             version_formato: 8,
@@ -357,6 +433,6 @@ mod pruebas {
                 colores: vec![vec![[8, 0]]],
             }],
         };
-        assert!(convertir_pelicula(pelicula).is_err());
+        assert!(convertir_pelicula(pelicula, 1).is_err());
     }
 }

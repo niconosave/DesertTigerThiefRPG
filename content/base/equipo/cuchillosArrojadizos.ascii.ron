@@ -1,0 +1,63 @@
+(
+    version: 11,
+    ancho: 3,
+    alto: 2,
+    objetos: [],
+    glifos_lienzo: {
+        (0, 0): (
+            glifo: '▙',
+            tinta: (
+                terminal_frente: Some(Magenta),
+                frente: Some((128, 0, 128)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 1): (
+            glifo: '⇙',
+            tinta: (
+                terminal_frente: Some(CianClaro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((0, 255, 255)),
+                fondo: Some((128, 0, 128)),
+            ),
+        ),
+        (1, 0): (
+            glifo: '▄',
+            tinta: (
+                terminal_frente: Some(Magenta),
+                frente: Some((128, 0, 128)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (1, 1): (
+            glifo: '⇙',
+            tinta: (
+                terminal_frente: Some(CianClaro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((0, 255, 255)),
+                fondo: Some((128, 0, 128)),
+            ),
+        ),
+        (2, 0): (
+            glifo: '▟',
+            tinta: (
+                terminal_frente: Some(Magenta),
+                frente: Some((128, 0, 128)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 1): (
+            glifo: '⇙',
+            tinta: (
+                terminal_frente: Some(CianClaro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((0, 255, 255)),
+                fondo: Some((128, 0, 128)),
+            ),
+        ),
+    },
+    destino: Lugar,
+)

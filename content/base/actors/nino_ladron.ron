@@ -1,0 +1,76 @@
+(
+    clave: "nino_ladron",
+    nombre: "Niño Ladrón",
+    biografia: "Un joven ladrón que busca abrirse camino.",
+    ubicacion_inicial: EnLugar("zona_arida"),
+    caracteristicas: [],
+    relaciones: [],
+    retrato: Some((
+        paleta: {
+            '0': (frente: "gris", fondo: None),
+            'H': (frente: "magentaClaro", fondo: Some("reset")),
+            'I': (frente: "grisOscuro", fondo: Some("reset")),
+            '1': (frente: "gris", fondo: None),
+            '2': (frente: "azul", fondo: None),
+            '3': (frente: "cian", fondo: None),
+            '4': (frente: "cian", fondo: Some("azul")),
+            '5': (frente: "magentaClaro", fondo: None),
+            '6': (frente: "amarillo", fondo: None),
+            '7': (frente: "magentaClaro", fondo: Some("amarillo")),
+            '8': (frente: "grisOscuro", fondo: None),
+        },
+        base: (
+            arte: r#"
+             
+             
+             
+             
+             
+   █████▄▄██▄
+  ███████████
+  ███████████
+   ████(0█▄  
+    ██████   
+     ███     
+▄███▀▀▀▀▀██▄ 
+████████████ 
+████████████ 
+"#,
+            estilos: Some(r#"
+0000000000000
+0000000000000
+0000000000000
+0000000000000
+0012222222220
+1122323324332
+1123233323223
+0123233355223
+0002555II5558
+0002255555001
+0002255521000
+1116777776110
+5511111111151
+5511111111151
+"#),
+        ),
+        rostro: Some((
+            origen: (x: 3, y: 7),
+            expresiones: {},
+        )),
+        parpadeo: Some((
+            origen: (x: 7, y: 8),
+            intervalo_ms: 4750,
+            duracion_ms: 250,
+            ojo_cerrado: (
+                arte: r#"
+▄▄
+"#,
+                estilos: Some(r#"
+HH
+"#),
+            ),
+        )),
+    )),
+    voz: Some("nino"),
+    politica: Ninguna,
+)

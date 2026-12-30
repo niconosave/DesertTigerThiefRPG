@@ -26,7 +26,9 @@ pub(crate) fn medio(
     caballos: u64,
     camellos: u64,
 ) -> Medio {
-    if [a, b].iter().any(|&l| lugar_tiene(mundo, l, "acuatico")) {
+    if (mundo.ofrece_pasaje(a, b) || mundo.es_tramo_pasaje(a, b))
+        || [a, b].iter().any(|&l| lugar_tiene(mundo, l, "acuatico"))
+    {
         return Medio::Barco;
     }
     if caballos >= actores as u64
@@ -53,17 +55,39 @@ pub(crate) fn estado_pie(mundo: &Mundo, actores: &[IdActor]) -> u64 {
         .max()
         .unwrap_or(0)
 }
-pub(crate) fn mitad(
+pub(crate) fn base_mitad(
     mundo: &Mundo,
     lugar: IdLugar,
     medio: Medio,
     animales: u64,
-    estado: u64,
-) -> Resultado<u64> {
-    if mundo.lugar(lugar).is_none() {
-        return Err(fallo("Lugar de mitad desconocido"));
+    con_monturas: bool,
+) -> u64 {
+    let base = base_mitad_sin_camino(mundo, lugar, medio, animales, con_monturas);
+    if lugar_tiene(mundo, lugar, "camino") {
+        // Dos días por Lugar completo; cada extremo aporta su propia mitad.
+        base.saturating_sub(24).max(12)
+    } else {
+        base
     }
-    let lento = ["montanoso", "pantanoso", "boscoso"]
+}
+fn base_mitad_sin_camino(
+    mundo: &Mundo,
+    lugar: IdLugar,
+    medio: Medio,
+    animales: u64,
+    con_monturas: bool,
+) -> u64 {
+    if lugar_tiene(mundo, lugar, "montanoso") {
+        if lugar_tiene(mundo, lugar, "paso") {
+            return 84;
+        }
+        return if animales > 0 || con_monturas {
+            120
+        } else {
+            108
+        };
+    }
+    let lento = ["pantanoso", "boscoso"]
         .iter()
         .any(|c| lugar_tiene(mundo, lugar, c));
     let base = match medio {
@@ -73,11 +97,24 @@ pub(crate) fn mitad(
         Medio::Barco => 24,
         _ => 84,
     };
-    let base = if animales > 0 && medio != Medio::Barco {
+    if animales > 0 && medio != Medio::Barco {
         base.max(60)
     } else {
         base
-    };
+    }
+}
+pub(crate) fn mitad(
+    mundo: &Mundo,
+    lugar: IdLugar,
+    medio: Medio,
+    animales: u64,
+    con_monturas: bool,
+    estado: u64,
+) -> Resultado<u64> {
+    if mundo.lugar(lugar).is_none() {
+        return Err(fallo("Lugar de mitad desconocido"));
+    }
+    let base = base_mitad(mundo, lugar, medio, animales, con_monturas);
     let pequeno = lugar_tiene(mundo, lugar, "pequeno");
     let vasto = lugar_tiene(mundo, lugar, "vasto");
     if pequeno && vasto {
@@ -92,6 +129,21 @@ pub(crate) fn mitad(
     };
     Ok(horas + if medio == Medio::Pie { estado } else { 0 })
 }
+pub(crate) fn mitad_pasaje(mundo: &Mundo, lugar: IdLugar) -> Resultado<u64> {
+    if mundo.lugar(lugar).is_none() {
+        return Err(fallo("Lugar de mitad desconocido"));
+    }
+    match (
+        lugar_tiene(mundo, lugar, "pequeno"),
+        lugar_tiene(mundo, lugar, "vasto"),
+    ) {
+        (true, true) => Err(fallo("tamaño contradictorio")),
+        (true, false) => Ok(12),
+        (false, true) => Ok(48),
+        (false, false) => Ok(24),
+    }
+}
+
 pub(crate) fn tiempos(
     mundo: &Mundo,
     ruta: &[IdLugar],
@@ -102,10 +154,34 @@ pub(crate) fn tiempos(
 ) -> Resultado<Vec<[u64; 2]>> {
     ruta.windows(2)
         .map(|p| {
+            if mundo.ofrece_pasaje(p[0], p[1]) {
+                let r = mundo.recorrido_pasaje(p[0], p[1]).unwrap();
+                let total = r.windows(2).try_fold(0u64, |n, q| -> Resultado<u64> {
+                    Ok(n + mitad_pasaje(mundo, q[0])? + mitad_pasaje(mundo, q[1])?)
+                })?;
+                return Ok([total / 2, total - total / 2]);
+            }
+            if mundo.es_tramo_pasaje(p[0], p[1]) {
+                return Ok([mitad_pasaje(mundo, p[0])?, mitad_pasaje(mundo, p[1])?]);
+            }
             let m = medio(mundo, p[0], p[1], actores.len(), caballos, camellos);
             Ok([
-                mitad(mundo, p[0], m, animales, estado_pie(mundo, actores))?,
-                mitad(mundo, p[1], m, animales, estado_pie(mundo, actores))?,
+                mitad(
+                    mundo,
+                    p[0],
+                    m,
+                    animales,
+                    caballos > 0 || camellos > 0,
+                    estado_pie(mundo, actores),
+                )?,
+                mitad(
+                    mundo,
+                    p[1],
+                    m,
+                    animales,
+                    caballos > 0 || camellos > 0,
+                    estado_pie(mundo, actores),
+                )?,
             ])
         })
         .collect()
@@ -120,6 +196,7 @@ pub(crate) fn rapida(
     mundo: &Mundo,
     origen: IdLugar,
     destino: IdLugar,
+    viajeros: &[IdActor],
     azar: &mut dyn FuenteAzar,
 ) -> Resultado<Vec<IdLugar>> {
     let mut dist = BTreeMap::from([(origen, 0_u64)]);
@@ -130,11 +207,23 @@ pub(crate) fn rapida(
             continue;
         }
         for &b in mundo
-            .lugares_conectados(a)
+            .lugares_transitables(a)
             .ok_or_else(|| fallo("índice de conexiones ausente"))?
         {
-            let m = medio(mundo, a, b, 1, 1, 1);
-            let costo = mitad(mundo, a, m, 0, 0)? + mitad(mundo, b, m, 0, 0)?;
+            let m = medio(
+                mundo,
+                a,
+                b,
+                viajeros.len(),
+                viajeros.len() as u64,
+                viajeros.len() as u64,
+            );
+            let costo = if mundo.ofrece_pasaje(a, b) {
+                sumar_horas(&tiempos(mundo, &[a, b], viajeros, 0, 0, 0)?)?
+            } else {
+                mitad(mundo, a, m, 0, true, estado_pie(mundo, viajeros))?
+                    + mitad(mundo, b, m, 0, true, estado_pie(mundo, viajeros))?
+            };
             let nd = d
                 .checked_add(costo)
                 .ok_or_else(|| fallo("ruta desbordada"))?;
@@ -186,7 +275,7 @@ pub(crate) fn larga(
             let mut vistos = BTreeSet::from([a]);
             let mut cola = VecDeque::from([a]);
             while let Some(x) = cola.pop_front() {
-                let mut vecinos = mundo.lugares_conectados(x).unwrap_or(&[]).to_vec();
+                let mut vecinos = mundo.lugares_transitables(x).unwrap_or(&[]).to_vec();
                 for j in (1..vecinos.len()).rev() {
                     let k = sortear(azar, j + 1)?;
                     vecinos.swap(j, k);

@@ -3,12 +3,40 @@
 | Campo | Valor |
 |---|---|
 | Estado | Implementado parcialmente; proyecto y ampliación causal aprobados para implementar |
-| Versión | 0.21 |
-| Fecha | 2026-10-20 |
+| Versión | 0.27 |
+| Fecha | 2026-10-29 |
+
+> Ampliación diseñada, no implementada: el [contrato 24](./24-agenda-eventos-mundo.md)
+> integra el cierre temporal y la actividad NPC mediante un único coordinador
+> y registro de ocurrencias. Fechas, puntos y fase NPC son activaciones de ese
+> modelo; la implementación de sesión actual todavía no realiza esa integración.
+
+> Ampliación implementada el 2026-11-02: la partida posee `VisionMapa` y proyecta
+> en `VistaMapa` una máscara `VisibilidadTile`. Las observaciones se actualizan
+> con traslados confirmados del jugador, conforme al
+> [contrato 22](./22-alturas-visibilidad-memoria.md).
+
+> Ampliación implementada el 2026-11-02: el progreso público incorpora
+> `lugar_paisaje: IdLugar`, independiente de la posición confirmada del grupo,
+> según [Arte de lugares, sección 3](./21-arte-lugares.md#3-qué-paisaje-se-muestra).
+> Se entrega tanto en fragmentos como en decisiones y no cambia el estado lógico.
+
+> Ampliación implementada el 2026-10-26: fichas, fase Acampando e
+> intenciones se definen en [Acampar](../acciones/07-acampar.md#5-proyección-de-fichas);
+> la finalización compartida con Viajar, en su sección 6.3.
+
+> La ampliación implementada de [eventos narrativos](./23-eventos-narrativos.md)
+> define el coordinador de la Partida, sus vistas y sus intenciones. Ese documento
+> es canónico para la suspensión y reanudación por eventos; la fachada incorpora
+> `PresentandoEvento`, `EsperandoDecisionEvento` y sus intenciones.
 
 ## Revisión implementada el 2026-10-24: Sesión y vistas del viaje activo
 
 Partida retiene EjecucionAccion e IdPaso en escenas y decisiones. La vista transmite tiempo_transcurrido como texto, fecha proyectada y participantes congelados. No publica pronosticos_viaje. Al finalizar confirma fecha y resto una vez y ejecuta una fase NPC.
+
+Desde el 2026-10-27 ambas vistas conservan también el relato breve y el detalle
+común por separado; sus tipos vigentes y la proyección se definen en la
+[sección 11 del contrato de Viajar](../acciones/06-implementacion-viajar.md#11-registros-semánticos-redacción-y-privacidad).
 
 La fuente vigente para estos cambios es el
 [contrato implementado de Viajar](../acciones/06-implementacion-viajar.md).
@@ -16,6 +44,10 @@ Los apartados del cuerpo original incompatibles con esta revisión se conservan
 como historial, no como especificación alternativa. Los demás contratos del
 componente mantienen su alcance. Las verificaciones están en el
 [informe del refactor](../acciones/verificacion-viajar-reglamento.md).
+
+> Ampliación implementada el 2026-10-28: `VistaLugar.simbolo: Option<char>`
+> conserva el símbolo opcional validado por el [contrato de contenido](./03-contenido.md).
+> Es presentación; el estado reglado de Lugar no cambia.
 
 ## 1. Propósito y autoridad
 
@@ -298,6 +330,8 @@ La API pública tendrá esta forma. `vista` y `procesar` son métodos inherentes
 ```rust
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum IntencionFrontend {
+    ComenzarCampamento,
+    AbandonarCampamento { campamento: IdCampamento },
     ComenzarViaje { destino: IdLugar },
     ResponderDecision {
         decision: IdDecisionVista,
@@ -422,12 +456,19 @@ publica una Partida parcial.
 
 ## 7. Vistas y salidas
 
+La ampliación del [contrato 19](./19-paisajes-sonoros.md#2-selección-del-paisaje)
+expone características actuales de cada Lugar y sus vecinos directos del índice
+`Conectado`, incluidas las conexiones declaradas desde el otro extremo. Son
+datos neutrales: la aplicación no selecciona sonidos ni introduce tipos de
+audio. Los IDs y el orden de Lugares se conservan en la proyección.
+
 La fachada devuelve un `VistaSesion` poseído y discriminado por variante, no una
 estructura con campos opcionales para todas las fases:
 
 ```rust
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum VistaSesion {
+    Acampando(VistaCampamento),
     Disponible(VistaMundo),
     PresentandoAccion(VistaFragmento),
     EsperandoDecision(VistaDecision),
@@ -475,8 +516,12 @@ pub struct VistaMapa {
 pub struct VistaLugar {
     pub id: IdLugar,
     pub nombre: String,
+    pub nombre_abreviado: String,
+    pub simbolo: Option<char>,
     pub coordenada_central: CoordenadaMapa,
     pub coordenadas_rotulo: Vec<CoordenadaMapa>,
+    pub caracteristicas: Vec<String>,
+    pub conectados: Vec<IdLugar>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -484,10 +529,12 @@ pub struct VistaActor {
     pub id: IdActor,
     pub nombre: String,
     pub retrato: RetratoActor,
+    pub expresion: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AccionDisponible {
+    Acampar,
     Viajar {
         destinos: Vec<IdLugar>,
     },
@@ -508,26 +555,30 @@ conservan el orden del Grupo. Solo esos Actores se proyectan porque son los
 sigue aplazada. El contenido garantiza que todos tienen nombre visible y
 retrato; la clave externa del Actor nunca se usa como reemplazo de su nombre.
 
-`RetratoActor` es un valor inmutable y neutral que contiene fotogramas de
-idénticas dimensiones. Cada `FotogramaRetrato` publica su ancho, alto y una
-secuencia plana de `CeldaRetrato` en orden de filas. Cada celda expone un
-`char` validado de una columna y un `Option<EstiloCeldaRetrato>`; el estilo
-contiene `ColorRetrato` frontal y fondo opcional mediante los diecisiete nombres
-del contrato de contenido. Ninguno de estos tipos depende de Ratatui ni incluye
-secuencias ANSI. El frontend decide cómo convertir el valor neutral o cómo
-representar un estilo ausente.
+`RetratoActor` contiene gráficos neutrales validados, sin dependencia de
+Ratatui ni secuencias ANSI. Su contrato está en
+[`13-retratos-por-capas.md`](./13-retratos-por-capas.md).
+`expresion` selecciona una clave del rostro para esta vista. La proyección
+normal entrega `None`; al publicar una viñeta se aplica la señal elegida por
+su narrador mediante `VistaMundo::mostrar_expresion_grupo`. Su ciclo de vida y
+reserva visual están definidos en el contrato 13. No representa un estado
+emocional del Mundo.
 
 La celda `(x, y)` de `VistaMapa` ocupa `y * ancho + x` y
 `celdas.len() == ancho * alto`. `tipos_declarados` incluye incluso las claves
 ausentes de la matriz y usa orden lexicográfico. La vista no contiene símbolos
 RON, glifos, estilos ni acceso al `EstadoMapa`.
 
-Si el jugador no tiene `muerto`, `acciones` contiene exactamente una variante
-`Viajar` y sus destinos son el resultado, posiblemente vacío, de
-`destinos_disponibles` en orden canónico. El Lugar actual, los Lugares
-sin ruta `Conectado` viable con los medios actuales ya están excluidos por el
-núcleo. Una lista vacía permite mostrar el control
-deshabilitado, pero no confirmar un destino. En ese caso
+Si el jugador no tiene `muerto`, `acciones` contiene `Viajar` y después
+`Acampar`. Los destinos de Viajar son el resultado, posiblemente vacío, de
+`destinos_seleccionables_jugador` en orden canónico. Ofrece únicamente los
+vecinos directos `Conectado` de la ubicación actual y los Lugares que conoce
+el jugador o cualquiera de sus compañeros actuales mediante `Conoce`.
+Se conserva el filtro de alcanzabilidad por `Conectado` y se excluye el Lugar
+actual. La lista se recalcula al proyectar el Mundo. El cálculo de las rutas
+puede atravesar Lugares desconocidos; esta restricción solo afecta a la oferta
+de destinos y no cambia las solicitudes de los NPCs ni el motor de rutas. Una lista vacía permite mostrar el control
+deshabilitado, pero no confirmar un destino; Acampar sigue disponible. En ese caso
 `causa_indisponibilidad` es `None`.
 
 Si el jugador tiene `muerto`, `acciones` queda vacía y

@@ -3,12 +3,59 @@
 | Campo | Valor |
 |---|---|
 | Estado | Implementado parcialmente; proyecto humano y ampliación causal aprobados para implementar |
-| Versión | 0.42 |
-| Fecha | 2026-10-20 |
+| Versión | 0.76 |
+| Fecha | 2026-11-02 |
+
+> Ampliación diseñada, no implementada: el [contrato 24](./24-agenda-eventos-mundo.md)
+> conserva las vistas existentes para el modelo común; añade fecha nominal
+> de suceso y observación local o silenciosa. La terminal no evalúa guiones ni
+> decide qué cambios deben ocurrir fuera de escena.
+
+> Audio integrado, con revisión auditiva pendiente: el [contrato 17](./17-audio-procedural.md)
+> define el audio opcional del frontend y su integración con el bucle. El
+> [contrato 18](./18-crepitar-fogata.md) define el primer efecto: el crepitar del
+> campamento, aceptado por el usuario. El [contrato 19](./19-paisajes-sonoros.md)
+> amplía el entorno sonoro del grupo, aceptado por el usuario; su alternativa
+> de riachuelo está en prueba.
+> No cambia las reglas de Acampar ni su avance de tiempo.
+
+> Los gráficos alternativos se rigen por la sección 15. La elección de recursos
+> es local al frontend y no instala ni selecciona una fuente en la terminal.
+
+> Música del campamento integrada según el [contrato 20](./20-musica-campamento.md):
+> agenda de presentación, músicos elegibles y notas que siguen la reproducción
+> confirmada. La geometría de retratos se comparte con esa superposición; el
+> motor no ejecuta acciones de RPG ni adelanta el tiempo al tocar.
+
+> La resolución de color, la consulta inicial y la opción `--color-scheme`
+> están implementadas según el [contrato 16](./16-paleta-terminal.md). Los
+> colores nominales de los recursos se conservan en modo terminal; el modo fijo
+> convierte el buffer completo a RGB después de componerlo.
+
+> El fondo general nativo y la opción `-B` se rigen por la
+> [sección 8 del contrato 16](./16-paleta-terminal.md#8-fondo-predeterminado-y-opción--b).
+
+> Ampliación implementada el 2026-10-26: focos, controles y vista de
+> campamento se definen en [Acampar, secciones 7–8](../acciones/07-acampar.md#7-estado-local-y-controles-de-terminal).
+
+> Ampliación implementada el 2026-10-26: el
+> [contrato 15](./15-fogata-procedural.md) define la fogata procedural y sustituye
+> la frecuencia de la sección 8 por un reloj con vencimientos de 50/250 ms.
+> Los pasos de tiles y retratos siguen representando 250 ms; sus formatos,
+> duraciones y pruebas de compatibilidad se conservan.
+
+> La ampliación implementada de [eventos narrativos, sección 11](./23-eventos-narrativos.md#11-vistas-y-recursos-gráficos)
+> define vistas narrativas propias y recursos opcionales `events.ron`. Reutiliza
+> las ventanas y paginación sin ejecutar condiciones o efectos al dibujar.
 
 ## Revisión implementada el 2026-10-24: Presentación por pasos
 
 El layout, arte, controles, transparencia y animación se conservan. La terminal recibe la proyección pública del paso actual; mundo_visible conserva sus participantes. Paginar, consultar detalle y redimensionar no ejecuta reglas. Se retiraron pronósticos previos al plan; el progreso usa el mismo tiempo exacto de la fecha final.
+
+Revisión del 2026-10-27: relato breve y desglose consultable en escenas y
+decisiones según la [sección 11 del contrato vigente](../acciones/06-implementacion-viajar.md#11-registros-semánticos-redacción-y-privacidad).
+La ventana crece para alojar la página y su ilustración; al consultar Detalles
+se omite la ilustración y se muestra únicamente el desarrollo paginado.
 
 La fuente vigente para estos cambios es el
 [contrato implementado de Viajar](../acciones/06-implementacion-viajar.md).
@@ -18,6 +65,13 @@ componente mantienen su alcance. Las verificaciones están en el
 [informe del refactor](../acciones/verificacion-viajar-reglamento.md).
 
 ## 1. Propósito
+
+La visibilidad, el relieve y el recuerdo de tiles se definen en el
+[contrato 22](./22-alturas-visibilidad-memoria.md). El frontend recibe la máscara
+de la partida: no explora terreno al mover la cámara o dibujar.
+
+La composición implementada de ilustraciones de lugares sobre el mapa se define
+en [Arte de lugares](./21-arte-lugares.md), que fija su contexto, anclaje y capas.
 
 Este documento es la fuente canónica del frontend inicial que presentará el
 juego dentro de una terminal de Linux. Desarrolla la sección de frontend del
@@ -162,8 +216,9 @@ para expresar el destino de un viaje.
 
 La aplicación ofrece posibilidades para construir la interfaz y vuelve a
 validar toda solicitud. En particular, `Viajar { destinos }` ya contiene
-exclusivamente los Lugares que el núcleo determinó alcanzables mediante
-Relaciones `conectado` y las demás reglas vigentes de transitabilidad. El
+exclusivamente los Lugares alcanzables por `Conectado` que además son vecinos
+directos de la ubicación actual o conocidos por el jugador o sus compañeros,
+según la [proyección de sesión](./04-sesion-aplicacion.md). El
 frontend conserva esa lista y su orden: no inspecciona Relaciones, no busca
 caminos, no agrega o elimina destinos y no interpreta por sí mismo
 Características del Mundo como `muerto`, `acuatico` o `muelle` para autorizar
@@ -200,8 +255,8 @@ El RON contiene exactamente dos partes conceptuales:
 - `reserva`: una apariencia obligatoria cuyo glifo es `?`; su estilo se declara
   directamente en `tiles.ron`, no referencia `ui.ron` y se decidirá con el
   setting;
-- `apariencias`: un mapa de `ClaveTipoTile` a una apariencia compuesta por un
-  glifo y un estilo terminal.
+- `apariencias`: un mapa de `ClaveTipoTile` a un glifo fijo, un mosaico de
+  glifos o una secuencia animada de mosaicos, con un estilo terminal compartido.
 
 La forma del archivo será esta; los valores concretos solo ilustran el esquema y
 no fijan todavía la paleta artística del juego:
@@ -226,7 +281,10 @@ no fijan todavía la paleta artística del juego:
             ),
         ),
         "bosque": (
-            glifo: 'T',
+            patron: r#"
+♣.♠
+.♣.
+"#,
             estilo: (
                 frente: "verde",
                 fondo: None,
@@ -237,6 +295,67 @@ no fijan todavía la paleta artística del juego:
 )
 ```
 
+Cada entrada de `apariencias` requiere exactamente uno de `glifo`, `patron` o
+`fotogramas`.
+El formato anterior `glifo: 'x'` sigue siendo válido y equivale a un patrón
+de una celda. `reserva` conserva su glifo fijo obligatorio `?`.
+
+`patron` es un bloque de texto no vacío y rectangular. Todas sus filas tienen
+el mismo número de columnas; los espacios cuentan y se dibujan con el estilo
+del terreno. Se normaliza CRLF a LF y se elimina como máximo un salto de línea
+inicial y uno final, como en las ilustraciones. No se recortan los márgenes.
+
+La carga convierte el mosaico a una matriz de caracteres. Durante el dibujo,
+`RecursosVisuales::tile(clave, x, y, paso_animacion)` elige la columna `x % ancho_patron` y la fila
+`y % alto_patron`. `x` e `y` son coordenadas globales del mapa, antes de su
+proyección a pantalla. El origen del mosaico es siempre `(0, 0)` del mapa;
+cada tipo de terreno puede tener un tamaño de patrón diferente.
+
+La posición dentro del mosaico no depende de cámara, ventana, semilla de
+partida ni fuente de azar del juego. Mover la cámara o redimensionar conserva
+la apariencia de una celda para un mismo instante de animación. Cambiar el tipo
+de terreno selecciona el patrón del nuevo tipo en esas mismas coordenadas.
+Los rótulos, marcadores y retratos
+siguen dibujándose por encima del terreno. No cambian los datos ni las reglas
+de `desert-tiger-core` o `desert-tiger-app`.
+
+Para animar un tipo se utiliza `fotogramas`, una lista no vacía de bloques con
+las mismas reglas que `patron`. Todos deben tener el mismo ancho y alto; se
+conservan los espacios. Un único fotograma es válido y mantiene el dibujo fijo.
+Ejemplo de autoría:
+
+```ron
+"agua": (
+    duracion_fotograma_ms: 500,
+    fotogramas: [
+        r#"
+∿≈∿
+≈∿≈
+"#,
+        r#"
+≈∿≈
+∿≈∿
+"#,
+    ],
+    estilo: (frente: "azul", fondo: Some("negro"), modificadores: []),
+),
+```
+
+`duracion_fotograma_ms` vale 500 si se omite y se aplica por igual a todos los
+fotogramas de ese tipo. Debe ser un múltiplo positivo de 250, la unidad
+conservada para tiles y retratos. Cada tipo puede tener su propia duración y cantidad de
+fotogramas. El estilo se comparte entre todos los fotogramas.
+
+La selección del fotograma es cíclica y usa el contador de animación de la
+terminal: `(paso_animacion * 250 / duracion_fotograma_ms) % cantidad_fotogramas`,
+con aritmética ampliada a `u128` antes del producto. Todas las celdas de un tipo
+usan el mismo fotograma en ese instante. La cámara y el redimensionado no
+reinician el ciclo. Las definiciones estáticas continúan siendo estáticas.
+
+Este reloj es el mismo que actualiza los retratos y se detiene durante la
+confirmación de salida. Es independiente de la fecha del Mundo, del consumo y
+de las acciones NPC; la animación no consulta ni modifica la simulación.
+
 Las claves siguen la gramática `lowerCamelCase` definida por contenido. Cada
 glifo es un único `char` que no es de control y cuyo ancho terminal, calculado
 con `unicode-width`, es exactamente una celda; esto admite tanto ASCII como
@@ -245,7 +364,7 @@ El estilo se declara directamente dentro de cada apariencia y no referencia
 otro nombre: `frente` es obligatorio, `fondo` es `None` o `Some(color)` y
 `modificadores` es una lista sin duplicados cuyo orden no cambia el resultado.
 
-Los únicos nombres admitidos son los diecisiete colores de la paleta inicial. La
+Los únicos nombres admitidos son los dieciocho colores de la paleta. La
 conversión normativa es:
 
 | Valor RON | `ratatui::style::Color` |
@@ -253,6 +372,7 @@ conversión normativa es:
 | `negro` | `Rgb(0, 0, 0)` |
 | `rojo` | `Red` |
 | `verde` | `Green` |
+| `verdeOscuro` | `Rgb(32, 96, 78)` |
 | `amarillo` | `Yellow` |
 | `azul` | `Blue` |
 | `azulOscuro` | `Rgb(0, 24, 64)` |
@@ -270,7 +390,7 @@ conversión normativa es:
 
 No se aceptan alias, traducciones alternativas ni diferencias de mayúsculas. En
 particular, `negro` es negro RGB puro y `azulOscuro` es el azul marino fijo
-`#001840`; ninguno depende de los equivalentes configurables del tema de la
+`#001840`; `verdeOscuro` es un viridiano oscuro fijo `#20604E`. Ninguno depende de los equivalentes configurables del tema de la
 terminal. `gris` representa el color ANSI base `Gray` y `blanco` el brillante
 `White`. `negrita` nunca se interpreta como una solicitud de color claro.
 
@@ -282,7 +402,7 @@ pueden aparecer juntas porque expresan intensidades contradictorias;
 ese fondo heredado. El RON no admite valores RGB o indexados arbitrarios,
 `Reset`, color de subrayado, parpadeo, texto oculto, cursiva, subrayado ni
 tachado en el primer incremento. Los RGB fijos asociados a `negro` y
-`azulOscuro` son decisiones del frontend y no permiten declarar valores RGB
+`azulOscuro` y `verdeOscuro` son decisiones del frontend y no permiten declarar valores RGB
 arbitrarios en el esquema editable.
 
 Estos datos nunca contienen secuencias ANSI o de control escritas libremente. Un
@@ -292,7 +412,9 @@ de interfaz pueden aplicar después su propio estilo y no se codifican como part
 del tile base.
 
 La carga rechaza claves duplicadas, claves con sintaxis inválida, una reserva
-ausente o cuyo glifo no sea `?`, glifos inválidos y estilos no reconocidos. Una
+ausente o cuyo glifo no sea `?`, glifos inválidos, patrones vacíos o no
+rectangulares, fotogramas de tamaños diferentes, duraciones inválidas, entradas
+sin una fuente de glifos o con varias a la vez, y estilos no reconocidos. Una
 entrada del catálogo que el contenido vigente no utilice es válida y varias
 claves pueden compartir la misma apariencia. La deserialización debe detectar
 una clave repetida antes de construir el mapa interno, sin permitir que la
@@ -315,14 +437,22 @@ resuelto respecto del directorio de trabajo y validado antes de activar el modo
 raw. No contiene apariencias de tiles ni ilustraciones y `--content` no lo
 reemplaza.
 
-El archivo declara una estructura fija con todos estos roles obligatorios y los
-valores aprobados:
+El archivo declara los siguientes roles. `region`, `lugar_geografico` y
+`lugar_civilizado` son opcionales para conservar compatibilidad con recursos
+anteriores. Sus valores predeterminados son respectivamente amarillo tenue,
+amarillo normal y blanco con negrita, todos sin fondo propio. Los demás roles
+son obligatorios:
 
 ```ron
 (
+    mapa_recordado: (
+        frente: "grisOscuro",
+        fondo: None,
+        modificadores: [],
+    ),
     pantalla: (
         frente: "gris",
-        fondo: Some("negro"),
+        fondo: None,
         modificadores: [],
     ),
     texto_normal: (
@@ -334,6 +464,21 @@ valores aprobados:
         frente: "blanco",
         fondo: None,
         modificadores: ["negrita"],
+    ),
+    lugar_geografico: (
+        frente: "amarillo",
+        fondo: None,
+        modificadores: [],
+    ),
+    lugar_civilizado: (
+        frente: "blanco",
+        fondo: None,
+        modificadores: ["negrita"],
+    ),
+    region: (
+        frente: "amarillo",
+        fondo: None,
+        modificadores: ["tenue"],
     ),
     secundario: (
         frente: "grisOscuro",
@@ -372,7 +517,7 @@ valores aprobados:
     ),
     barra_contextual: (
         frente: "blanco",
-        fondo: Some("negro"),
+        fondo: None,
         modificadores: [],
     ),
     barra_acciones: (
@@ -464,8 +609,10 @@ destino solo selecciona una ilustración: la conclusión ya fue resuelta por la
 aplicación. `scenes.ron` puede omitir cualquier entrada y, en ese caso, la
 viñeta se presenta solo con texto.
 
-`arte` es un bloque estático, rectangular, no vacío, de caracteres ASCII
-imprimibles y espacios. Los saltos de línea separan filas; no se permiten
+`arte` es un bloque estático, rectangular y no vacío, de glifos Unicode de una
+columna, incluidos ASCII y los bloques usados en los dibujos. Se valida cada
+carácter mediante `UnicodeWidthChar::width() == Some(1)` y se rechazan controles.
+Los saltos de línea separan filas; no se permiten
 tabulaciones, controles ni secuencias de escape. Todas las filas tienen el mismo
 ancho y los espacios finales cuentan. Para permitir la escritura multilínea
 cómoda, el cargador elimina como máximo un salto de línea inmediatamente después
@@ -587,7 +734,7 @@ ya fue aplicado. Cuando la aplicación vuelve a entregar `VistaMundo` después d
 la fase NPC, la instantánea anterior se descarta.
 
 La inmutabilidad anterior se refiere a los datos de Mundo recibidos de la
-aplicación. El frontend puede seleccionar otros fotogramas de los retratos y
+aplicación. El frontend puede actualizar el parpadeo de los retratos y
 usar el `ProgresoViaje` vigente, por lo que la animación y el seguimiento
 continúan detrás de una viñeta sin revelar consecuencias posteriores.
 
@@ -691,8 +838,9 @@ pasadas: primero prueba la ilustración y después produce el resultado definiti
 El arte concreto no procede de `desert-tiger-core`, `desert-tiger-app` ni
 `content/`. El catálogo del frontend no puede ejecutar reglas ni cambiar el
 significado de la clave; otro frontend es libre de usar otro medio visual o de
-ignorarla. Los retratos de Actor recibidos desde contenido son la única excepción
-de arte ASCII externo al crate de terminal.
+ignorarla. Los retratos de Actor y las ilustraciones de Lugar recibidos desde
+contenido son las excepciones de arte externo al crate de terminal. Las últimas
+se componen según el [contrato 21](./21-arte-lugares.md).
 
 Las ilustraciones de viñeta son estáticas en el primer incremento. No tienen
 reloj, fotogramas ni transiciones propias. Esta restricción no afecta la
@@ -707,7 +855,7 @@ relleno, y no inserta las opciones de una decisión dentro de estas regiones.
 La ilustración usa `destacado` y su texto narrativo usa `texto_normal`. Cada
 espacio del bloque de arte es transparente: conserva el fondo `pantalla` de la
 ventana y no escribe glifo ni estilo. Los demás caracteres sustituyen el glifo y
-aplican el frente blanco y `negrita` de `destacado`, manteniendo el fondo negro.
+aplican el frente blanco y `negrita` de `destacado`, manteniendo el fondo del lienzo.
 Cuando existe más de una página, su indicador usa `secundario`. Estos estilos
 pertenecen a la terminal y nunca se incorporan a `scenes.ron` ni a las vistas de
 aplicación.
@@ -746,8 +894,9 @@ En el primer vertical implementado, cada página visual de opciones contiene una
 sola opción completa. Es una subdivisión válida de los bloques lógicos de hasta
 24: prioriza que la etiqueta, los controles y su detalle sean legibles en
 `80 × 24`, y deja una optimización posterior agrupar varias opciones cuando el
-ancho disponible lo permita. La ventana conserva el texto común; al abrir `[D]`
-añade únicamente el desglose de la opción visible.
+ancho disponible lo permita. La ventana conserva la última página del relato;
+al abrir `[D]` la sustituye por el detalle común y, si existe, el desglose propio
+de la opción visible.
 
 Las opciones conservan el orden entregado por la aplicación. El frontend las
 parte primero en bloques lógicos contiguos de hasta 24, la cantidad de letras
@@ -779,21 +928,21 @@ bloques y páginas y no es un error.
 
 `D` queda reservada antes de asignar atajos dinámicos, igual que `Q`. En las
 páginas narrativas, `[D] Detalles` aparece únicamente si
-`VistaDecision::detalle` es `Some` y muestra sus líneas de contexto común. En la
+`VistaDecision::detalle` no está vacío y muestra sus líneas de contexto común. En la
 etapa de opciones aparece en todas sus páginas si existe ese detalle común o al
 menos un `VistaOpcionDecision::detalle` en la decisión. El panel expandido
 muestra primero el contexto común, si existe, y luego un bloque por cada opción
-de la página visible, en el mismo orden, encabezado por `[X] etiqueta`; un bloque
-sin detalle propio dice `Sin desglose adicional.`. Nunca muestra en esa página
+de la página visible que tenga detalle propio, en el mismo orden, encabezado por
+`[X] etiqueta`. Nunca muestra en esa página
 el detalle de opciones pertenecientes a otra página.
 
 El contenido expandido posee su propia paginación vertical. Mientras está
 abierto, `Enter` solo avanza esa paginación y se detiene en su última página;
 nunca avanza la narración ni elige una opción. `D` lo cierra. En la etapa de
-opciones, las flechas cambian la página visual y reinician el detalle en su
-primera página, manteniéndolo abierto; los atajos de las opciones visibles
-siguen activos porque el texto narrativo ya terminó. Antes de esa etapa no hay
-atajos de opción activos. Abrir, cerrar o paginar el detalle no llama a la
+opciones, las flechas recorren las páginas del desglose mientras permanece
+abierto y los atajos de opciones están inactivos. La barra ofrece lectura,
+cierre de Detalles y salida; al cerrar se restaura exactamente la página de
+opciones o de relato que se estaba leyendo. Abrir, cerrar o paginar el detalle no llama a la
 aplicación ni altera la partición, los IDs o los atajos.
 
 Todo detalle anterior a resolver muestra únicamente contexto, costes, ventajas,
@@ -816,15 +965,63 @@ ancho de una columna y no intenta normalizarlos, redistribuirlos ni permitir que
 un carácter ocupe una coordenada adicional. La posición exacta de un actor sobre
 el mapa es estética y nunca se devuelve a la aplicación.
 
-La composición no contiene una capa de rutas o conexiones. Durante la selección
-solo cambia el foco del rótulo y la cámara; los tiles situados entre el origen y
+Cada Lugar puede proyectar `simbolo: Option<char>`. Si es `Some`, la terminal
+lo dibuja en `coordenada_central`, después de los tiles y antes de las conexiones
+de desarrollo y los rótulos. Si es `None`, no escribe una celda adicional.
+Usa `estilo_lugar_mapa`, compartido con su nombre: respeta foco, clasificación
+geográfica/civilizada, color regional y eliminación de BOLD/DIM del terreno.
+Se recorta con la misma geometría de cámara. La `O` del modo de conexiones y el
+`@` del grupo conservan prioridad; el inspector resalta el carácter resultante
+sin sustituirlo, y los retratos permanecen encima. El dibujo no modifica tiles
+ni posición lógica. El formato y validación pertenecen al
+[contrato de contenido](./03-contenido.md).
+
+La composición habitual no muestra rutas ni conexiones; la herramienta de
+desarrollo descrita al final de esta sección permite inspeccionar Conectado.
+Durante la selección solo cambia el foco del rótulo y la cámara; los tiles situados entre el origen y
 el destino se dibujan igual que en la vista normal. Durante una expedición se
 dibuja un único marcador ilustrativo `@` sobre la coordenada central del Lugar
 confirmado por el progreso vigente y se resalta ese rótulo. El marcador no
 indica un tile de gameplay ni se devuelve a la aplicación.
 
-Los rótulos se recorren en el orden canónico recibido en `VistaMundo`. Solo se
-dibujan sus caracteres cuyas coordenadas caen dentro de la cámara; los restantes
+Primero se dibujan los rótulos de Lugares con `region`, usando el rol `ui.region`.
+El color de frente y los modificadores se consultan en las apariencias cargadas de `tiles.ron`,
+según la primera Característica aplicable en esta tabla; no se duplican colores
+en el código ni en los archivos de regiones:
+
+| Característica, en orden de prioridad | Tile del que toma color y modificadores |
+|---|---|
+| `acuatico` | `agua` |
+| `montanoso` | `montana` |
+| `boscoso` | `bosque` |
+| `arenoso` | `arena` |
+| `arido` | `sueloArido` |
+| `fertil` o `pantanoso` | `vegetacion` |
+| `fluvial` | `aguaRio` |
+
+Los modificadores del terreno reemplazan los del rol regional, sin acumular
+negrita, atenuación ni inversión de los tiles bajo las letras. Se conserva el
+fondo de `ui.region`; no se copia el fondo del terreno. Si falta la apariencia
+o ninguna marca coincide, se conserva `ui.region` completo. Los recursos se
+cargan al iniciar el juego: editar `tiles.ron` cambia el color y los modificadores
+de sus rótulos regionales en el siguiente inicio, sin recompilar ni editar regiones.
+Después se dibujan los demás Lugares. Los que declaran la Característica
+`civilizado` usan `ui.lugar_civilizado` (blanco); el resto usa
+`ui.lugar_geografico` (amarillo normal, el tono oscuro de la paleta, sin
+negrita ni atenuación). El foco de selección prevalece sobre esta clasificación.
+`RecursosVisuales::estilo_lugar` consulta la marca explícita, sin deducirla de
+servicios como puerto o muelle: una isla puede tenerlos y seguir siendo un Lugar
+geográfico. El contenido inicial marca Tazar, Nahal y Calzada de Nahal como
+civilizados. Alcázar Gris conserva su identificación geográfica como montaña.
+La descripción de `civilizado` pertenece al catálogo de Características.
+Estos roles afectan exclusivamente a los rótulos del mapa; `destacado` conserva
+su función en retratos, ventanas y demás componentes. Dentro de cada grupo se
+conserva el orden canónico de `VistaMundo`. Así, un nombre normal tiene prioridad
+sobre uno regional aunque la región esté al final de `world.ron`.
+`VistaLugar::es_region()` consulta la Característica proyectada. Cada rótulo fija
+sus modificadores de intensidad: elimina la negrita o atenuación heredadas del
+tile antes de aplicar su estilo, conservando el fondo cuando no especifica uno.
+Solo se dibujan sus caracteres cuyas coordenadas caen dentro de la cámara; los restantes
 se omiten sin mover, envolver ni abreviar el nombre. No se buscan colisiones entre
 rótulos ni se intenta resolverlas. Si dos caracteres ocupan la misma celda, el
 Lugar dibujado después reemplaza visualmente al anterior. Esto no invalida el
@@ -834,7 +1031,7 @@ o totalmente cubierto; la barra contextual siempre repite su nombre completo.
 
 Cada fotograma escribe el glifo y el estilo base completos de todas las celdas
 visibles después de que `pantalla` haya rellenado el búfer. Por ello,
-`fondo: None` no impone un fondo propio y conserva el fondo negro de `pantalla`;
+`fondo: None` no impone un fondo propio y conserva el lienzo de `pantalla`;
 nunca hereda el de otro tipo de tile o del fotograma previo. Un fondo explícito
 del tile sí lo reemplaza. Las capas posteriores pueden aplicar un estilo
 adicional sin modificar el catálogo.
@@ -877,8 +1074,8 @@ inmediatamente superior a la barra contextual y el primero comienza en el borde
 izquierdo; por ello se extienden hacia arriba y cubren visualmente una parte del
 mapa, pero nunca invaden ninguna de las dos barras.
 
-El frontend dibuja primero al jugador y después a los compañeros en el orden
-recibido de `VistaMundo`. Cada retrato posterior comienza más a la derecha que el
+El frontend dibuja primero a los compañeros en el orden recibido de `VistaMundo`
+y al final al jugador, que queda a la derecha del grupo. Cada retrato posterior comienza más a la derecha que el
 anterior, antes de que termine su ancho, y se dibuja después: en las celdas de
 intersección queda visualmente por delante.
 
@@ -891,10 +1088,10 @@ solapamiento = max(1, min(ancho_anterior, ancho_siguiente) / 4)
 x_siguiente = x_anterior + ancho_anterior - solapamiento
 ```
 
-Como todos los fotogramas de un mismo Actor tienen las mismas dimensiones, la
-posición no cambia durante su animación.
+El ancho y alto proceden siempre de la base: las capas no cambian la posición.
+La composición sigue el [contrato 13](./13-retratos-por-capas.md).
 
-Los espacios de un fotograma de retrato son transparentes. Conservan su posición
+Los espacios de cada capa de retrato son transparentes. Conservan su posición
 y cuentan para calcular el ancho, la alineación y el solapamiento, pero el
 renderizador omite esas celdas por completo: no reemplaza el glifo ni el estilo
 que ya aportaron el mapa, un rótulo u otro retrato. Cualquier carácter ASCII
@@ -904,7 +1101,8 @@ el rol `destacado` como reserva monocroma. Si contiene un estilo, la terminal
 convierte `ColorRetrato` a la variante equivalente de
 `ratatui::style::Color`, aplica el frente y aplica el fondo solamente cuando sea
 `Some`; no añade `negrita`, no interpreta secuencias ANSI y no consulta los
-recursos de tiles. En esa conversión, `Negro` produce `Rgb(0, 0, 0)` y
+recursos de tiles. En el frente, `Negro` produce `Black`; un fondo explícito
+`Some(Negro)` sigue produciendo `Rgb(0, 0, 0)`. Por su parte,
 `GrisMuyOscuro` produce `Rgb(32, 32, 32)`; los demás colores conservan su
 variante ANSI equivalente. Un fondo ausente conserva el fondo que ya aportó el
 mapa. El orden de capas mantiene la transparencia y permite que los bloques
@@ -920,8 +1118,9 @@ borde superior o derecho de la región. No escala, redistribuye, incrementa el
 solapamiento ni escribe sobre las barras; un retrato que quede completamente
 fuera puede no producir celdas visibles sin invalidar la Partida.
 
-El fotograma vigente pertenece al frontend y la lista ordenada de fotogramas
-procede del catálogo de presentación.
+Se dibuja base, expresión y ojo, en ese orden, antes de pasar al siguiente
+Actor. La expresión procede de `VistaActor.expresion`; el frontend calcula
+el parpadeo individual según el contrato 13.
 
 En selección de viaje, la cámara enfoca el lugar activo y su nombre usa el rol
 `foco`. La barra contextual comienza con `> Destino: ` y repite el nombre del
@@ -929,14 +1128,40 @@ Lugar, además de explicar que se está eligiendo adónde viajar. Cuando la
 aplicación aporta un pronóstico, añade su rango de días y describe por separado
 la exposición conocida y la incertidumbre. Solo puede decir `sin riesgos
 conocidos` cuando `exposicionConocida == 0`; esto no elimina ni oculta una
-incertidumbre positiva. En listas o menús
-futuros, la fila enfocada comenzará también con `>`. La lista de candidatos
+incertidumbre positiva. La lista de candidatos
 procede de la aplicación ya filtrada por conectividad y transitabilidad. Los
 lugares no disponibles siguen dibujados como parte del mundo, pero no reciben
 foco ni pueden confirmarse. El frontend no distingue si fueron excluidos por
-falta de ruta o por otra regla. El foco inicial y el orden de navegación usan la
-secuencia entregada por la aplicación; las flechas y el comportamiento en los
-extremos siguen el contrato de entrada de la sección 9.
+falta de ruta o por otra regla.
+
+Durante la selección, una lista con marco ocupa el costado derecho de la región
+mundial. Su ancho es el mayor nombre abreviado más cuatro columnas para prefijo
+y bordes, con mínimo de 18 y máximo igual al tercio del ancho limitado a 26–40.
+El mapa y los retratos se dibujan
+en el espacio restante a la izquierda; las dos barras inferiores conservan todo
+el ancho. Al cerrar el selector, el mapa recupera su región normal.
+
+El nombre del destino en foco se dibuja completo y resaltado sobre el mapa,
+aunque sus tiles estén fuera de visión o sin explorar. Se compone después de
+los demás rótulos; no descubre terreno ni altera la memoria de exploración.
+
+La lista contiene exactamente los destinos ofrecidos, ordenados por nombre abreviado sin
+distinguir mayúsculas; los empates se resuelven por ID. Cada fila muestra un
+`VistaLugar::nombre_abreviado`; la seleccionada usa `> ` y el estilo `foco`.
+La carga resuelve el valor predeterminado según el [contrato de contenido](./03-contenido.md).
+Las etiquetas que exceden el ancho máximo se recortan visualmente; la barra
+contextual conserva el nombre completo del destino. Mapa, viñetas y fichas siguen
+usando el nombre completo. El marco muestra la posición `i/n`. La ventana de filas se desplaza
+automáticamente para mantener visible el foco, procurando centrarlo y ajustando
+los extremos para aprovechar la altura disponible.
+
+El foco inicial sigue siendo el destino disponible cuyo centro está más cerca
+del centro del Lugar del jugador, con desempate por ID. `↑` y `↓` recorren la
+lista sin envolver sus extremos; `←` y `→` no cambian la selección. La cámara
+sigue el centro del Lugar seleccionado y su rótulo continúa resaltado en el mapa.
+Redimensionar recalcula la distribución y las filas visibles sin cambiar el
+Lugar enfocado. La cercanía inicial y el seguimiento son exclusivamente
+visuales: no modifican rutas ni disponibilidad de gameplay.
 
 Al terminar la fase NPC se vuelve a `Vista del mundo`, con la disponibilidad
 declarada por la nueva `VistaMundo`. El resumen se muestra como texto breve en
@@ -951,6 +1176,10 @@ Si `acciones` está vacía y `causa_indisponibilidad` es
 únicamente `[Q] Salir` y la vista no abre una pantalla de muerte. El frontend
 decide entre estas presentaciones solo mediante los campos de `VistaMundo`; no
 inspecciona Características.
+
+Si `acciones` incluye `Acampar`, la barra agrega `[A] Acampar`, incluso cuando
+Viajar no tiene destinos. Su pantalla, controles y coste de salida se definen
+en el [contrato de Acampar](../acciones/07-acampar.md#7-estado-local-y-controles-de-terminal).
 
 La barra contextual aplica esta prioridad:
 
@@ -982,18 +1211,20 @@ El primer incremento usará un bucle síncrono y monohilo:
 4. actualiza el estado de interfaz;
 5. solicita a Ratatui un nuevo renderizado cuando cambió algo visible.
 
-La cadencia inicial de los retratos será global y fija: un paso cada 250 ms. El
-RON no contiene duraciones. El bucle calcula el tiempo de espera hasta el próximo
-paso y permite que la entrada o un redimensionado lo interrumpan. Ratatui no
-reproduce la animación: solo dibuja el fotograma que el estado del frontend haya
-seleccionado.
+El reloj y los vencimientos se rigen por el
+[contrato 15, sección 3](./15-fogata-procedural.md#3-tiempo-visual): muestreo fino
+para la fogata y pasos derivados de 250 ms para tiles y retratos. Se conservan
+sus duraciones y el parpadeo del [contrato 13](./13-retratos-por-capas.md).
+La entrada y el resize interrumpen la espera; un vencimiento tardío presenta el
+estado actual sin reproducir cuadros atrasados. La confirmación congela el
+tiempo visual y conserva su fracción pendiente. Ese reloj nunca adelanta la
+fecha del Mundo ni consume el azar de la Partida. El bucle sigue siendo síncrono
+y monohilo.
 
-La temporización utiliza un reloj monotónico del frontend y nunca adelanta la
-fecha del Mundo. Si un vencimiento se atiende tarde, se calcula cuántos intervalos
-completos transcurrieron y se avanza esa cantidad módulo el número de fotogramas;
-no se reproducen en ráfaga los estados atrasados. Una lista de un solo fotograma
-permanece estática y no requiere vencimientos propios. No se incorporará un
-runtime asíncrono mientras este bucle resulte suficiente.
+En la ampliación de audio, esta condición corresponde a entrada, dibujo y
+simulación. El callback sonoro funciona independientemente, dentro del mismo
+proceso; su inicialización, actualización y cierre se rigen por el
+[contrato 17, secciones 4–6](./17-audio-procedural.md#4-fachada-y-ambiente-deseado).
 
 La inicialización y el cierre serán simétricos. Un guardián de ciclo de vida
 restaurará cursor, modo raw y pantalla principal tanto ante una salida normal
@@ -1008,7 +1239,7 @@ jugador conozca convenciones particulares de editores o roguelikes:
 | Modo | Tecla | Resultado |
 |---|---|---|
 | Vista del mundo | atajo `[X]` antepuesto a una acción activa | Activa esa acción; `[V] Viajar` abre la selección solamente si su lista de destinos no está vacía. |
-| Selección de destino | `←` / `→` | Mueve el foco al destino anterior o siguiente según el orden recibido. |
+| Selección de destino | `↑` / `↓` | Recorre la lista lateral de destinos por nombre; mantiene el foco visible y la cámara centrada en él. |
 | Selección de destino | `Enter` | Confirma el destino enfocado y solicita `Viajar`. |
 | Selección de destino | `Esc` | Cancela solamente la selección visual y vuelve a la vista del mundo. |
 | Presentación de acción, detalle cerrado | `Enter` | Avanza la página narrativa local o, en su final, solicita continuar la presentación. |
@@ -1043,8 +1274,8 @@ La barra de acciones escribe también los nombres de las teclas especiales:
 flechas, `Enter` y `Esc` no quedan como controles ocultos. `[Q] Salir` ocupa la
 última posición de toda barra normal y se separa del control anterior mediante
 dos espacios. En `Terminal insuficiente` aparece dentro del aviso que sustituye
-las barras. Si se intenta avanzar más allá de un extremo de la lista de destinos,
-el foco permanece en el mismo lugar; la navegación no da la vuelta. `Esc` deja de
+las barras. Al alcanzar el principio o el final de la lista, el foco permanece
+en ese extremo; la navegación no da la vuelta. `Esc` deja de
 cancelar una selección una vez que la aplicación acepta el destino, porque la
 cancelación de una acción ya iniciada queda fuera del primer incremento; esto no
 impide abrir y cancelar la confirmación de salida durante su presentación.
@@ -1196,7 +1427,9 @@ Pruebas automáticas:
 - los atajos `[X]` funcionan con mayúsculas y minúsculas y nunca identifican dos
   comandos visibles a la vez; `Q` y `D` nunca se asignan dinámicamente y `S` o
   `N` siguen disponibles fuera de la confirmación;
-- `←` y `→` recorren destinos sin envolver los extremos, `Enter` confirma y
+- la lista lateral ordena destinos por nombre; `↑` y `↓` mantienen visible el
+  seleccionado sin envolver los extremos; el mapa y las barras permanecen
+  visibles a 80 × 24 y al redimensionar; `Enter` confirma y
   `Esc` cancela la selección solamente antes de iniciar la acción;
 - `Enter` pagina localmente un fragmento y solo envía su confirmación después de
   mostrar la última página;
@@ -1309,7 +1542,7 @@ Pruebas automáticas:
   clasifica su emoción;
 - `scenes.ron` admite una lista vacía y rechaza claves desconocidas, duplicadas,
   alias, diferencias de mayúsculas, grafías `snake_case`, bloques vacíos, no
-  rectangulares, no ASCII o con controles;
+  rectangulares, con glifos de ancho distinto de una columna o con controles;
 - el arte multilínea conserva espacios y aplica exactamente la normalización de
   saltos inicial, final y CRLF definida por el catálogo;
 - ninguna vista de aplicación ni archivo bajo `content/` aporta bytes o rutas de
@@ -1317,7 +1550,7 @@ Pruebas automáticas:
 - cuando hay ilustración, aparece encima del texto; cuando no la hay, el texto
   ocupa toda la región interior disponible;
 - las ilustraciones de viñeta permanecen estáticas aunque los retratos del fondo
-  continúen usando sus fotogramas de animación;
+  continúen parpadeando;
 - el regreso desde la acción dibuja la vista actualizada del mundo y mantiene el
   resumen NPC limitado a la barra contextual;
 - las transiciones visuales no ejecutan reglas propias;
@@ -1331,7 +1564,7 @@ Pruebas automáticas:
   y cada glifo configurado ocupa exactamente una celda;
 - el catálogo admite entradas adicionales, pero rechaza duplicados, claves,
   glifos o estilos inválidos y una reserva ausente o distinta de `?`;
-- los diecisiete nombres de color se convierten a la variante exacta de Ratatui,
+- los dieciocho nombres de color se convierten a la variante exacta de Ratatui,
   incluidos `negro` como `Rgb(0, 0, 0)` y `azulOscuro` como
   `Rgb(0, 24, 64)`; `None` no sustituye el fondo de la capa existente y se
   rechazan `Reset`, valores RGB editables, índices, alias y nombres desconocidos;
@@ -1426,20 +1659,22 @@ Pruebas automáticas:
   cancelarla vuelve el modo original;
 - el mapa conserva toda la altura disponible sobre las barras y los retratos se
   dibujan como una capa, sin reducirla;
-- el retrato del jugador comienza en el borde izquierdo, todos los retratos se
+- el primer compañero comienza en el borde izquierdo y el jugador queda a la
+  derecha de los compañeros; si está solo, comienza en el borde izquierdo. Todos los retratos se
   apoyan en la fila inmediatamente superior a la barra contextual y ninguno
   invade las barras;
-- cada compañero se desplaza hacia la derecha y, en las celdas donde se cruza
+- cada retrato sucesivo se desplaza hacia la derecha y, en las celdas donde se cruza
   con el retrato anterior, el retrato dibujado después queda por delante;
 - retratos consecutivos de anchos iguales y diferentes aplican la fórmula del
   25 %, incluido su redondeo hacia abajo y el mínimo de una columna;
-- cambiar de fotograma no desplaza ningún retrato;
+- cambiar de expresión o parpadear no desplaza ningún retrato;
 - un espacio de retrato conserva exactamente el glifo y el estilo previamente
   dibujados en la celda; una celda visible sin estilo usa `destacado`, y una
   celda coloreada reemplaza glifo, frente y fondo explícito sin perder un fondo
   heredado cuando el suyo es `None`;
-- los dos fotogramas oficiales del Príncipe conservan dimensiones y colores,
-  alternan el ojo sin mover el retrato y dejan ver el mapa a través del padding;
+- la base y el ojo cerrado del Príncipe conservan su dibujo y colores;
+  las capas respetan transparencia, prioridad y fondo heredado, y los Actores
+  tienen fases de parpadeo independientes;
 - el conjunto de retratos del contenido oficial cabe completo en el tamaño
   mínimo admitido;
 - retratos modificados que exceden la región se recortan en sus bordes superior
@@ -1515,3 +1750,238 @@ Ninguna en este componente.
 - [`Modifier` de Ratatui](https://docs.rs/ratatui/latest/ratatui/style/struct.Modifier.html)
 - [`TestBackend` de Ratatui](https://docs.rs/ratatui/latest/ratatui/backend/struct.TestBackend.html)
 - [Eventos de Crossterm](https://docs.rs/crossterm/latest/crossterm/event/)
+
+
+## Herramientas de desarrollo — implementadas el 2026-10-28
+
+El módulo privado `desarrollo` de `desert-tiger-terminal` contiene el menú y la
+rasterización del grafo y el estado `InspectorCoordenadas`. `Interfaz` conserva
+el menú, su foco y ambas opciones, inicialmente desactivadas. Este estado no se
+serializa ni forma parte de la Partida.
+
+En `VistaSesion::Disponible`, tanto en modo normal como en selección, `D` abre
+el menú sobre el mapa, con foco inicial en conexiones. `↑/↓` eligen entre
+conexiones e inspección; `Enter` o `Espacio` alternan la opción enfocada.
+`C` e `I` enfocan y alternan sus respectivas opciones. `Esc` o `D` cierran el menú. Mientras está abierto consume las teclas para que no
+se confirme un destino ni comience otra acción. `Q` conserva la confirmación de
+salida habitual. Abrir, cerrar o alternar no envía intenciones al backend ni
+altera el foco de selección. En las viñetas, `D` sigue consultando detalles;
+el campamento conserva sus controles.
+
+La capa opcional se dibuja entre los tiles y los rótulos, también durante la
+selección y en el mapa de fondo de un viaje. Consulta exclusivamente
+`VistaLugar.conectados`, omite regiones y dibuja cada par simétrico una vez.
+Une los centros mediante líneas de puntos `.` con un color común que cambia
+cada 250 ms, usando el reloj visual existente. Recorre cíclicamente rojo,
+amarillo, verde, cian, azul y magenta en sus variantes claras. Todos los puntos
+comparten el color del instante, sin franjas de colores a lo largo de una línea.
+Después de trazar todas las conexiones, dibuja una `O` en cada centro de Lugar
+conectado, con el mismo color animado. Así, otra línea que cruce ese centro no
+lo reemplaza por un punto.
+No heredan negrita o atenuación de los tiles. Mover la cámara o redibujar en el
+mismo instante no reinicia el ciclo ni cambia su velocidad. Usa coordenadas globales y el mismo proyector de la
+cámara que los rótulos: recorta los puntos fuera de la vista, incluso si ambos
+extremos están fuera. Nombres, marcador del grupo, retratos y ventanas se
+superponen normalmente.
+
+Estas líneas muestran el grafo declarado, no una ruta elegida, un sendero sobre
+los tiles ni límites regionales. No interpretan Abarca, no leen archivos nuevos
+y no modifican mapa o reglas. La paleta fija procesa el arcoíris mediante el
+mismo mecanismo que los demás colores nominales.
+
+Las pruebas verifican líneas en todas las direcciones, recorte de conexiones que
+cruzan la cámara, exclusión de regiones, color independiente del tile y controles
+del menú con conservación del foco y del estado de la partida. Una prueba de
+renderizado comprueba el menú y el indicador de opción activada.
+
+
+### Inspector de coordenadas
+
+`InspectorCoordenadas` conserva activación, posición del puntero en pantalla y
+una coordenada global fijada opcional. Alternar su activación limpia puntero y
+fijación. `Interfaz::manejar_mouse` recibe eventos de Crossterm sin emitir
+intenciones al backend. El movimiento actualiza el puntero; un clic izquierdo
+válido fija o sustituye el punto y el derecho libera la fijación. Mientras esté
+fijado, mover el mouse no cambia la coordenada mostrada.
+
+`dibujar_mundo` conserva una `GeometriaMapa` del último mapa dibujado: rectángulo
+real, origen de cámara, márgenes de centrado y dimensiones del mapa. Su inversa
+traduce posiciones de pantalla a coordenadas RON de base cero, comprobando límites
+y márgenes. En selección usa el rectángulo reducido por la lista lateral.
+La coordenada bajo el puntero se recalcula al dibujar, por lo que sigue los
+cambios de cámara aun si el mouse no se mueve. Se excluyen los rectángulos de los
+retratos. Una fijación conserva su coordenada global al mover cámara o cambiar
+el tamaño de ventana, aunque temporalmente quede fuera de la vista.
+
+El tile seleccionado se resalta mediante `REVERSED`, conservando su carácter;
+la capa de retratos permanece encima. La barra contextual muestra
+`Mapa: X={x}, Y={y}` y añade «fijada» cuando corresponde. Sin un punto válido
+muestra instrucciones. Los avisos y errores conservan su prioridad habitual.
+El menú, las viñetas, el campamento y la confirmación de salida bloquean la
+inspección. Cambiar tamaño invalida la geometría y el puntero; el siguiente
+fotograma construye la geometría nueva antes de aceptar otro clic.
+
+`Interfaz::capturar_mouse` solicita captura solo con la opción activa y una
+vista Disponible, fuera de confirmación o salida. `GuardiaTerminal` sincroniza
+EnableMouseCapture/DisableMouseCapture únicamente al cambiar ese estado.
+Su Drop deshabilita siempre la captura antes de restaurar la terminal, incluso
+si se sale por un error. El bucle deriva Mouse hacia el inspector y Resize
+hacia su invalidación. La captura permanece suspendida durante acciones y
+campamento, sin perder el ajuste. No se añaden dependencias.
+
+Las pruebas comprueban ida y vuelta de coordenadas con cámara desplazada,
+márgenes y límites; seguimiento, fijación, sustitución y liberación; bloqueo de
+barras, retratos, menú y lista lateral; resaltado sin reemplazar el carácter;
+redimensionamiento y conservación del estado del backend. La verificación en
+PTY comprueba eventos SGR reales y activación/desactivación de la captura.
+
+## 15. Gráficos alternativos
+
+`--graphics default|custom-font|ascii` selecciona una única variante al iniciar.
+Omitirlo equivale a `default`. Se rechazan valores desconocidos, ausentes y
+opciones repetidas. Es independiente de `--content`, `--color-scheme`, `-B` y
+`--no-audio`. No se consulta ni instala la fuente: el usuario configura su
+terminal y editor para los caracteres privados.
+
+`graficos::ModoGraficos` resuelve, dentro de `assets/terminal`, la carpeta
+`alternativos/fuente` o `alternativos/ascii`. En `default` no se leen alternativas.
+Los archivos se cargan una vez antes de entrar en modo interactivo. Los recursos
+base continúan siendo válidos y necesarios como respaldo.
+
+- `tiles.ron`: puede declarar solo `apariencias` para los tipos a sustituir;
+  admite opcionalmente `reserva`, con el mismo formato del catálogo base. Se
+  reemplaza el patrón completo de cada tipo, con estilo y animación. Las claves
+  ausentes conservan el patrón base. Se rechazan claves duplicadas en el archivo.
+- `scenes.ron`: mismo formato `ilustraciones` del catálogo base; solo reemplaza
+  las escenas declaradas. Se rechazan escenas desconocidas o repetidas.
+- `ui.ron` y `campamento.ron`: reemplazo del archivo completo, con los esquemas
+  existentes. Omitirlos conserva sus recursos base, incluida la fogata procedural.
+- `actors/<clave-actor>.ron`: contiene un retrato completo, con `paleta`, `base`
+  y los opcionales `rostro`/`parpadeo`, sin envoltorio de Actor ni `Some` exterior.
+  Se busca por la clave estable de contenido, nunca por nombre visible o ID
+  numérico. Omitir el archivo conserva el retrato original. No se mezclan capas
+  entre variantes, pues pueden tener distintas dimensiones y coordenadas.
+
+Un archivo ausente activa el respaldo. Errores de acceso, RON inválido y datos
+inválidos en un archivo presente abortan la carga con su ruta y diagnóstico;
+no se ocultan usando el respaldo. Solo se leen archivos de actores que existan
+en el contenido seleccionado. La carpeta del otro modo no se consulta.
+
+Las alternativas conservan las validaciones existentes de rectángulos,
+coordenadas, colores, duraciones y glifos de una columna. Además, `ascii` exige
+ASCII imprimible en los dibujos alternativos, incluidos todos los fotogramas,
+expresiones y parpadeos. Esta restricción no alcanza comentarios, texto del juego
+ni recursos base usados como respaldo. Por ello un conjunto ASCII incompleto
+puede seguir mostrando Unicode; tampoco convierte marcos, notas musicales,
+símbolos de Lugar ni efectos generados por código.
+
+`RecursosVisuales::cargar_modo` compone los catálogos visuales.
+`graficos::cargar_retratos` obtiene `(IdActor, clave)` de
+`ContenidoValidado::claves_actores` y usa `cargar_retrato` de aplicación, que
+reutiliza el validador existente; `RetratoActor::graficos` permite examinar
+todas sus capas para validar ASCII. La aplicación no decide el modo ni la ruta
+de variantes, y el core no recibe estos ajustes.
+
+`Interfaz::con_retratos` conserva el catálogo alternativo y lo aplica a sus
+copias de `VistaMundo` al crearse y después de cada actualización. Así, dibujo,
+parpadeo, expresiones, disposición, mouse, altura de campamento y notas musicales
+leen el mismo retrato seleccionado. La `Partida` y sus vistas originales no
+se modifican, ni cambian el azar o las reglas del juego.
+
+Las pruebas cubren la CLI, respaldo con carpetas/archivos/entradas ausentes,
+reemplazos parciales, separación de modos, aceptación de PUA, rechazo de Unicode
+en dibujos ASCII, diagnósticos de alternativas inválidas y conservación de las
+variantes tras cambios de vista, incluyendo sus dimensiones y capas.
+
+## Planificación de rutas — 2026-11-03
+
+La decisión de planificación presenta primero una viñeta de deliberación y
+después la elección por barras y la previsualización del
+[contrato 08](../acciones/08-planificacion-rutas.md#5-selección-y-previsualización-terminal).
+Se confirma con Enter después de considerar una opción; sus controles sustituyen
+la paginación y atajos ordinarios únicamente mientras se compara el itinerario.
+
+## Tráfico marítimo decorativo
+
+`barcos::crear` prepara el tráfico marítimo exclusivamente en el frontend. Al crear la
+interfaz calcula recorridos sobre tiles de tipo `agua`, sin utilizar `aguaRio`
+ni cruzar tierra. Para cada Lugar con `puerto` busca el tile de mar más cercano
+hasta diez celdas de distancia Manhattan, enlaza los dos puertos accesibles más
+cercanos y el borde de mar accesible más próximo. Descarta pares repetidos.
+Son recorridos ilustrativos, independientes del grafo de viaje y del comercio:
+no pretenden reproducir una transacción concreta ni crear transporte disponible.
+
+Los recorridos se calculan una vez por sesión. Como el resto de animaciones,
+las posiciones se derivan del reloj visual: una celda por segundo, un máximo de
+cinco barcos y fases distintas. Entre recorridos hay una pausa de doce segundos;
+se alternan sentidos para ilustrar partidas y llegadas. Al alcanzar el final del
+recorrido el barco desaparece. Redibujar o mover la cámara no sortea posiciones,
+crea actores, avanza la fecha ni consume el azar de la simulación.
+
+La capa se dibuja después del terreno, las rutas, los símbolos y los nombres,
+para que los rótulos no oculten los barcos. Queda debajo de paisajes, retratos,
+marcadores del grupo y ventanas. Comprueba el recorte de cámara, la visibilidad
+actual y que el tile siga siendo mar: no muestra barcos en niebla o memoria ni
+los graba en la exploración. La opción de desarrollo para revelar todo el mapa
+los hace visibles igual que al resto de la capa actual.
+
+La apariencia `barcoDecorativo` se configura en `tiles.ron` y admite las mismas
+variantes parciales, patrones o fotogramas que otros gráficos de ese archivo.
+No es un tipo de terreno ni se declara en la matriz del mapa. La versión normal
+usa `◣`, la ASCII `^` y la de fuente especial puede sustituirlo por un glifo
+propio. Si un conjunto antiguo no define la apariencia, no se dibujan barcos.
+Las reglas de ancho de una celda y validación de recursos se conservan.
+
+## Tráfico terrestre decorativo
+
+Las caravanas pertenecen al frontend y comparten con los barcos el mecanismo de
+animación del módulo `trafico_decorativo`. Los recorridos se calculan una sola
+vez al crear la interfaz. Una búsqueda en anchura recorre únicamente tiles de
+tipo `camino`, con ocho vecinos: el dibujo existente contiene tramos diagonales
+que no forman una red continua con solo cuatro vecinos.
+
+Los extremos son Lugares que tengan a la vez `civilizado` y `poblado`. Cada
+poblado se ancla al tile de camino más cercano hasta dos celdas de distancia
+Chebyshev; si no hay ninguno, no participa del tráfico. Los Lugares que solo
+representan caminos o puentes pueden formar parte del recorrido, pero no son
+extremos. Desde cada poblado se eligen los dos poblados accesibles más cercanos
+por la red, y se descartan pares repetidos. Las caravanas no tienen recorridos
+hacia los bordes del mapa.
+
+El reloj visual determina hasta tres caravanas, cada una de tres animales.
+Avanzan una celda cada 1,5 segundos y los animales ocupan posiciones separadas
+por una celda del recorrido, con desplazamientos `0`, `2` y `4`. Entre recorridos
+hay una pausa de doce segundos. No se usa el generador de azar del juego ni se
+crean actores, inventarios, transacciones o estado de simulación. Redibujar o
+mover la cámara conserva la posición correspondiente al mismo instante visual.
+
+Cada animal se dibuja con la apariencia `caravanaDecorativa` de `tiles.ron`:
+`🬌` en los recursos normales y de fuente especial, y `h` en los ASCII. Se aplica
+el mismo sistema de variantes parciales y validación de glifos que para
+`barcoDecorativo`. El dibujo ocupa una celda por animal y su apariencia puede
+editarse sin cambiar el código.
+
+Las caravanas usan las mismas capas y restricciones de visibilidad que los
+barcos: quedan por encima de los nombres, debajo de paisajes, retratos y ventanas,
+y solo se dibujan sobre camino actualmente visible. No quedan animales estáticos
+en la memoria de exploración. El revelado de mapa para desarrollo utiliza la
+misma proyección visual que para los barcos.
+
+Interpretar el dibujo de los tiles aquí es una decisión estética del frontend.
+No crea ni deduce relaciones `Conectado`, no habilita viajes, no modifica sus
+tiempos y no intenta representar los vínculos `Vende` o `Compra`. El grafo y las
+reglas de Viajar siguen siendo independientes del dibujo de caminos.
+
+## 16. Combates de prueba — implementados el 2026-12-23
+
+`--combates [filtro]` reemplaza la partida por la serie de combates de prueba
+(PLAN-2026-094; [diseño](../../diseno/combates-de-prueba.md)). El filtro es el
+argumento siguiente si no empieza con `-`; vacío, se juegan todos. No puede
+repetirse y se combina con las demás opciones. La terminal crea la sesión con
+`Partida::combates_de_prueba`; un filtro sin combates es un error de inicio.
+
+Cada combate se presenta como `VistaSesion::Encuentro`, con los controles del
+encuentro de siempre. Al final llega `VistaSesion::ResultadosCombates`, con una
+`FilaCombatePrueba` por combate; la terminal la dibuja como ventana sobre el
+mapa, con una entrada por combate. `Enter` o `Q` salen. Los registros de cada
+combate se escriben en `target/registros-combate`, como en la partida.

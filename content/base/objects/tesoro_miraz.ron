@@ -1,0 +1,10 @@
+(
+    clave: "tesoro_miraz",
+    nombre: "Tesoro de Miraz",
+    descripcion: "Cofres de plata, telas finas y especias que Miraz acumuló con el comercio de Nuris. Con esa riqueza paga a su guardia y a la servidumbre de su palacio.",
+    caracteristicas: ["tesoro", "grande"],
+    relaciones: [
+        (tipo: GuardadoEn, destino: Lugar("nuris")),
+        (tipo: PerteneceA, destino: Actor("miraz")),
+    ],
+)

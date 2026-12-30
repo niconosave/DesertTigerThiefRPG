@@ -31,12 +31,13 @@ pub(super) struct EfectosEscena {
 }
 #[derive(Clone)]
 pub struct EjecucionAccion {
+    pub(super) paso_montanoso: Option<pasos_montanosos::EstadoPaso>,
     pub(super) dirigente: IdActor,
     pub(super) viajeros: Vec<IdActor>,
     pub(super) destino: IdLugar,
     pub(super) lugar: IdLugar,
     pub(super) ruta: Vec<IdLugar>,
-    pub(super) rapida: Vec<IdLugar>,
+    pub(super) propuestas: Vec<PropuestaRuta>,
     pub(super) larga: Vec<IdLugar>,
     pub(super) posicion: usize,
     pub(super) inicio: InstanteAccion,

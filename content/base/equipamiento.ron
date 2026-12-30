@@ -1,0 +1,33 @@
+// El nombre de cada pieza del equipo de combate. Las piezas y sus reglas son
+// las del juego; acá solo se les pone nombre (contrato 18, §3.4).
+(
+    armas: [
+        (clave: "espada", nombre: "Espada"),
+        (clave: "hacha", nombre: "Hacha"),
+        (clave: "maza", nombre: "Maza"),
+        (clave: "lanza", nombre: "Lanza"),
+    ],
+    // Las armas a distancia: lo que se tira, con su artículo, y la munición
+    // (contrato 23, §11.1).
+    a_distancia: [
+        (clave: "cuchillosArrojadizos", nombre: "Cuchillos arrojadizos", proyectil: "un cuchillo", municion: "cuchillos"),
+        (clave: "jabalinas", nombre: "Jabalinas", proyectil: "una jabalina", municion: "jabalinas"),
+        (clave: "arcoCorto", nombre: "Arco corto", proyectil: "una flecha", municion: "flechas"),
+        (clave: "arcoLargo", nombre: "Arco largo", proyectil: "una flecha", municion: "flechas"),
+    ],
+    escudos: [
+        (clave: "escudoChico", nombre: "Escudo chico"),
+        (clave: "escudoMediano", nombre: "Escudo mediano"),
+        (clave: "escudoGrande", nombre: "Escudo grande"),
+    ],
+    cascos: [
+        (clave: "cascoAbierto", nombre: "Casco abierto"),
+        (clave: "cascoCerrado", nombre: "Casco cerrado"),
+    ],
+    armaduras: [
+        (clave: "coraza", nombre: "Coraza"),
+        (clave: "malla", nombre: "Malla"),
+        (clave: "gambesonMalla", nombre: "Gambesón y malla"),
+        (clave: "gambesonEscamas", nombre: "Gambesón y escamas"),
+    ],
+)

@@ -3,8 +3,31 @@
 | Campo | Valor |
 |---|---|
 | Estado | Implementado; ampliación causal aprobada para implementar |
-| Versión | 0.23 |
-| Fecha | 2026-10-19 |
+| Versión | 0.33 |
+| Fecha | 2026-11-04 |
+
+> Ampliación implementada el 2026-11-11: el [contrato 25](./25-conceptos-relaciones-personales.md)
+> incorpora Conceptos, relaciones personales, índices, autoría RON, fichas y
+> consultas Lua. Gobierna esas extensiones respecto de los esquemas previos.
+
+> Ampliación diseñada, no implementada: el [contrato 24](./24-agenda-eventos-mundo.md)
+> normaliza los eventos externos v1, las definiciones incrustadas en Actores y
+> `politica` heredada en un catálogo común, con identidades por ámbito. No reserva
+> carpetas por tipo de activación. Los formatos implementados siguen vigentes.
+
+> Ampliación implementada el 2026-10-26. Esquema de ubicación y relaciones Actor→Actor: [contrato 14, sección 4](./14-parentesco-actores-contexto.md#4-autoría-ron-y-compatibilidad).
+
+> Ampliación implementada el 2026-10-26: nombres y biografías de
+> Actores, catálogo de características y consultas de presentación se definen
+> en [Acampar, sección 4](../acciones/07-acampar.md#4-contenido-y-compatibilidad).
+
+> Ampliación implementada el 2026-11-04: Lugares fuera del mapa y comercio
+> con mercancía. La [sección de lugares exteriores](#lugares-fuera-del-mapa)
+> define sus datos; el [contrato de comercio](./10-relaciones.md#14-comercio-dirigido-con-mercancía)
+> define `Vende`, `Compra` y su normalización.
+
+> La ampliación implementada de [eventos narrativos, sección 5](./23-eventos-narrativos.md#5-esquema-de-contenido)
+> carga `events/**/*.ron` opcionalmente, sin alterar los archivos existentes.
 
 ## Revisión implementada el 2026-10-24: Validación de contenido para Viajar
 
@@ -16,6 +39,16 @@ Los apartados del cuerpo original incompatibles con esta revisión se conservan
 como historial, no como especificación alternativa. Los demás contratos del
 componente mantienen su alcance. Las verificaciones están en el
 [informe del refactor](../acciones/verificacion-viajar-reglamento.md).
+
+> Ampliación implementada el 2026-10-28: los RON de Lugar admiten la marca
+> `region` y el tipo dirigido `Abarca`, según el [contrato 10, sección 12](./10-relaciones.md#12-regiones-y-abarca--implementadas-el-2026-10-28).
+> Se registran en `world.ron` como los demás Lugares y conservan el mismo formato.
+
+> Ampliación implementada el 2026-10-29: `relaciones` en los RON de Lugar admite
+> `OrigenDe`, `AfluenteDe` y `Bloquea`, con destino `Lugar("clave")`. Su autoría,
+> validación y lectura inversa se definen en el
+> [contrato 10, sección 13](./10-relaciones.md#13-nacimiento-afluentes-y-bloqueo--implementados-el-2026-10-29).
+> No requieren campos nuevos ni una declaración inversa en el destino.
 
 ## 1. Propósito y alcance
 
@@ -96,7 +129,7 @@ El conjunto de contenido del primer incremento aportará, como mínimo:
 - actores, con nombre visible, características y lugar inicial;
 - una lista obligatoria de Relaciones dentro de cada archivo de Lugar y Actor,
   vacía cuando el elemento no declara ninguna;
-- una lista ordenada de fotogramas de celdas, incorporada en el mismo archivo
+- un retrato base con capas opcionales, incorporado en el mismo archivo
   RON del Actor, obligatoria para el jugador y para cualquier compañero inicial;
   puede incluir glifos Unicode de una columna y una paleta ANSI de presentación;
   otros actores podrán declarar explícitamente que no tienen retrato;
@@ -367,39 +400,18 @@ pub struct CoordenadaMapa {
     pub y: usize,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct FotogramaRetrato {
-    ancho: usize,
-    filas: Vec<String>,
-}
-
-impl FotogramaRetrato {
-    pub fn ancho(&self) -> usize;
-    pub fn alto(&self) -> usize;
-
-    pub fn filas(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &str> + '_;
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct RetratoActor {
-    fotogramas: Vec<FotogramaRetrato>,
-}
-
-impl RetratoActor {
-    pub fn fotogramas(&self) -> &[FotogramaRetrato];
-}
+// API de retratos: véase 13-retratos-por-capas.md.
+// GraficoRetrato: ancho(), alto(), celdas().
+// RetratoActor: base(), rostro(), parpadeo(), capas().
 ```
 
 `ClaveTipoTile::nueva` usa la gramática y límite definidos en la sección 3.
 Es pública porque la terminal debe validar las claves de su catálogo de
 apariencias. `ErrorClaveTipoTile` implementa `Display` y `Error`.
 
-Los constructores de `FotogramaRetrato` y `RetratoActor` son privados: el
-frontend solo recibe arte ya normalizado y validado. `alto()` coincide con la
-cantidad de filas, cada fila contiene `ancho()` caracteres ASCII y
-`fotogramas()` nunca está vacío.
+Los constructores de los retratos son privados: el frontend recibe arte
+normalizado y validado. El contrato está en
+[`13-retratos-por-capas.md`](./13-retratos-por-capas.md).
 
 ### Catálogo de presentación y mapa de la Partida
 
@@ -410,6 +422,7 @@ pub(crate) struct CatalogoPresentacion {
     mapa: PlantillaMapa,
     lugares: Vec<PresentacionLugar>,
     actores: Vec<PresentacionActor>,
+    caracteristicas: BTreeMap<String, DescripcionCaracteristica>,
 }
 
 struct PlantillaMapa {
@@ -423,6 +436,8 @@ struct PlantillaMapa {
 pub(crate) struct PresentacionLugar {
     id: IdLugar,
     nombre: String,
+    nombre_abreviado: String,
+    simbolo: Option<char>,
     coordenada_central: CoordenadaMapa,
     coordenadas_rotulo: Vec<CoordenadaMapa>,
 }
@@ -430,6 +445,7 @@ pub(crate) struct PresentacionLugar {
 pub(crate) struct PresentacionActor {
     id: IdActor,
     nombre: String,
+    biografia: String,
     retrato: Option<RetratoActor>,
 }
 
@@ -451,6 +467,8 @@ impl CatalogoPresentacion {
 impl PresentacionLugar {
     pub(crate) fn id(&self) -> IdLugar;
     pub(crate) fn nombre(&self) -> &str;
+    pub(crate) fn nombre_abreviado(&self) -> &str;
+    pub(crate) fn simbolo(&self) -> Option<char>;
     pub(crate) fn coordenada_central(&self) -> CoordenadaMapa;
     pub(crate) fn coordenadas_rotulo(
         &self,
@@ -464,9 +482,8 @@ impl PresentacionActor {
 }
 ```
 
-Los vectores conservan el orden canónico. Las búsquedas por ID son lineales en
-el primer incremento; no se mantiene un segundo índice sin una necesidad
-medida. `PresentacionActor` conserva el nombre validado del mismo archivo RON que
+Los vectores conservan el orden canónico. Las búsquedas por ID usan su índice
+comprobado y verifican la identidad, según el contrato de Acampar, sección 4.3. `PresentacionActor` conserva el nombre validado del mismo archivo RON que
 define al Actor. Ese nombre permite que la aplicación resuelva los participantes
 de una traza causal sin exponer la clave técnica ni pedirle al frontend que la
 transforme.
@@ -562,7 +579,7 @@ toleran por esa razón; no forman parte del esquema ni deben usarse en el
 contenido oficial. El cargador no realiza un análisis léxico adicional para
 rechazarlos.
 
-Las cadenas raw son la forma recomendada para escribir matrices, fotogramas y
+Las cadenas raw son la forma recomendada para escribir matrices, gráficos y
 código Lua, porque conservan el contenido de manera legible. Después de
 deserializar, Rust recibe un `String` y ya no puede distinguir si fue escrito con
 sintaxis raw o escapada: ambas formas son válidas si producen exactamente el
@@ -691,6 +708,8 @@ coordenadas oficiales se fijarán en `content/base/` después de dibujar el mapa
 (
     clave: "zona_arida",
     nombre: "Zona Árida",
+    nombre_abreviado: "Z. Árida",
+    simbolo: "",
     caracteristicas: [],
     relaciones: [
         (
@@ -717,7 +736,90 @@ coordenadas oficiales se fijarán en `content/base/` después de dibujar el mapa
 )
 ```
 
-Todos sus campos son obligatorios. `nombre` no puede estar vacío.
+Salvo `nombre_abreviado`, `simbolo`, `descripcion` y `arte`, sus campos son obligatorios.
+`nombre` puede ser vacío únicamente si el Lugar tiene la característica `oculto`.
+En ese caso también pueden quedar vacíos `nombre_abreviado` y `coordenadas_rotulo`:
+no se dibuja un rótulo. La coordenada central sigue siendo obligatoria y válida.
+`oculto` excluye al Lugar de la selección de destino del jugador, conservándolo
+en el grafo de rutas. Un nombre repetido y un rótulo idéntico entre dos Lugares
+son válidos: las claves continúan identificándolos por separado.
+`nombre_abreviado` es un `String` opcional para etiquetas compactas de interfaz.
+Si se omite o es `""`, la carga usa el nombre completo. Si tiene contenido,
+debe ser una sola línea no compuesta únicamente por espacios, sin controles y
+con caracteres de una columna; no se exige unicidad ni una longitud menor al
+nombre completo. Este campo no requiere coordenadas de rótulo propias.
+`PresentacionLugar` conserva la abreviatura resuelta y la sesión la transmite
+como `VistaLugar::nombre_abreviado: String`. El nombre completo y las coordenadas
+del mapa conservan su significado; las abreviaturas no son identificadores.
+`simbolo` es una cadena opcional de presentación, por ejemplo `simbolo: "⌂"`.
+Omitirla o escribir `simbolo: ""` produce ausencia. Si tiene contenido debe
+contener exactamente un carácter Unicode visible, sin controles ni espacios,
+de ancho terminal uno según `unicode-width`. Se rechazan cadenas de varios
+caracteres, combinaciones de ancho cero y glifos de ancho dos con un diagnóstico
+`ValorInvalido` que identifica el archivo y el campo `simbolo`.
+Se convierte a `Option<char>` en `PresentacionLugar` y se proyecta sin cambios a
+`VistaLugar.simbolo`. No se añade a `LugarInicial` ni a sus Características;
+no afecta reglas, conexiones o coordenadas, y no modifica la matriz del mapa.
+La [terminal](./09-frontend-terminal.md) define su color y orden de dibujo.
+
+### Descripción e ilustración de Lugar — 2026-11-02
+
+Cada RON de Lugar admite estos campos opcionales de presentación:
+
+```ron
+descripcion: "Ante vos se alza una pared de roca rojiza. Su borde corta el cielo muy por encima del camino.",
+arte: Some((
+    paleta: {
+        'r': (frente: "rojo", fondo: None),
+    },
+    base: (
+        arte: r#"
+ /\
+/__
+"#,
+        estilos: Some(r#"
+rrr
+rrr
+"#),
+    ),
+)),
+```
+
+`descripcion` es una cadena UTF-8; omitirla o escribir `""` equivale a no
+tener descripción. Se normalizan CRLF y espacios en los extremos, se permiten
+saltos de línea y se rechazan controles de terminal. Su autor escribe una o
+dos oraciones visuales en segunda persona. Esta extensión y persona gramatical
+son criterios editoriales, no restricciones del parser. El texto no interpreta
+variables ni código. Su uso narrativo se define en
+[Viajar, descripción del paisaje](../acciones/06-implementacion-viajar.md#descripción-del-paisaje-durante-el-viaje--2026-11-02).
+
+`arte` omitido o `None` equivale a ausencia. `Some` contiene `base`, con
+`arte` y `estilos`, y una `paleta` opcional (vacía por defecto). La ilustración
+es estática; no tiene rostro ni parpadeo. Reutiliza las reglas de los gráficos
+de retrato: bloque rectangular no vacío, glifos de una columna, espacios
+transparentes y una matriz de estilos opcional del mismo tamaño. Las claves de
+estilo y los colores siguen el [contrato 13](./13-retratos-por-capas.md).
+Con `estilos: None` no hace falta definir una paleta. Se admiten dibujos mayores
+que el mapa o que una ventana particular: su recorte será tarea del frontend.
+
+Ambos datos se conservan en `PresentacionLugar`, con accesores `descripcion()`
+y `arte()`, y se exponen en `VistaLugar.descripcion: String` y
+`VistaLugar.arte: Option<ArteLugar>`. `ArteLugar` publica `ancho()`, `alto()` y
+`celdas()`; comparte `CeldaRetrato` y `EstiloCeldaRetrato` para conservar la
+paleta y el fondo. Su validación informa archivo, clave y tipo Lugar.
+No se agregan a `LugarInicial` ni alteran reglas o relaciones.
+
+La composición implementada se define en
+[Arte de lugares sobre el mapa](./21-arte-lugares.md): la ilustración se apoya
+encima de las barras y queda detrás de actores y ventanas. Las variantes
+gráficas de lugares siguen aplazadas.
+
+Las pruebas cubren compatibilidad sin campos, normalización y controles del
+texto, paletas y matrices inválidas, glifos, origen de diagnósticos y
+proyección completa del arte sin alterar el estado lógico del Lugar.
+
+### Características, relaciones y coordenadas
+
 `caracteristicas` y `relaciones` son listas obligatorias que pueden estar vacías;
 las primeras no admiten duplicados y las segundas siguen el esquema y la
 normalización de [`10-relaciones.md`](./10-relaciones.md#41-esquema-normativo).
@@ -728,14 +830,15 @@ distintas dentro del mismo Lugar. Lugares diferentes sí pueden superponer sus
 rótulos, porque esa composición es responsabilidad del diseño del contenido.
 
 El siguiente ejemplo muestra todos los campos normativos de un archivo de Actor
-mediante `principe_perdido`. El fotograma solo ilustra el formato; los datos
+mediante `principe_perdido`. El gráfico solo ilustra el formato; los datos
 oficiales concretos permanecen en `content/base/`:
 
 ```ron
 (
     clave: "principe_perdido",
     nombre: "Príncipe Perdido",
-    lugar_inicial: "zona_arida",
+    biografia: "Un príncipe perdido que viaja junto a sus compañeros.",
+    ubicacion_inicial: EnLugar("zona_arida"),
     caracteristicas: [],
     relaciones: [],
     retrato: Some((
@@ -743,88 +846,54 @@ oficiales concretos permanecen en `content/base/`:
             '0': (frente: "amarillo", fondo: Some("gris")),
             '1': (frente: "negro", fondo: Some("gris")),
         },
-        fotogramas: [
-            (
-                arte: r#"
+        base: (
+            arte: r#"
  █ 
 <o>
 "#,
-                estilos: Some(r#"
+            estilos: Some(r#"
 000
 010
 "#),
-            ),
-        ],
+        ),
+        rostro: None,
+        parpadeo: None,
     )),
     politica: Ninguna,
 )
 ```
 
-Todos sus campos son obligatorios. `nombre` es presentación y no puede estar
+Salvo `biografia`, que es opcional según el contrato de Acampar, sus campos
+son obligatorios. `nombre` es presentación y no puede estar
 vacío; admite texto Unicode, pero rechaza controles C0/C1 y secuencias de escape
 conforme a la regla general de texto visible. No exige caracteres de una sola
 columna porque no se escribe sobre una matriz de tiles. La carga no lo normaliza,
 no lo usa para resolver referencias y no exige que sea único: la identidad estable
 sigue siendo `clave`. `caracteristicas` y `relaciones` pueden estar vacías; las
-primeras no admiten duplicados. Durante este incremento la lista de Relaciones de
-todo Actor debe estar vacía porque `Conectado` solo admite Lugares.
-`lugar_inicial` es una clave de Lugar incluida en la lista canónica de
-`world.ron`.
+primeras no admiten duplicados. Las relaciones de Actor admitidas se definen
+por sus tipos; la filiación y MatadoPor siguen el contrato 14.
+`ubicacion_inicial` usa EnLugar(clave de Lugar) o FueraDelEscenario, según
+el mismo contrato. El jugador y sus compañeros requieren ubicación local.
 
-`retrato` usa exactamente `None` o
-`Some((paleta: {...}, fotogramas: [...] ))`. Aunque se
-represente como una opción RON, el campo no puede omitirse. El DTO usa
-`#[serde(deserialize_with = "deserializar_opcion_requerida")]` sobre
-`Option<RetratoDto>`; esa función delega en `Option::<RetratoDto>::deserialize`
-sin declarar `default`. Así el campo ausente es un error, mientras `None` sigue
-siendo un valor explícito válido según el rol. El jugador y cada compañero
-inicial requieren `Some`; los demás Actores admiten cualquiera de los dos
-valores. `fotogramas` es una lista ordenada y no vacía, sin duración individual.
-Un solo elemento representa un retrato estático.
-
-`paleta` relaciona claves ASCII visibles de una celda con un estilo neutral. Las
-claves no se repiten y no pueden ser espacios, controles, comillas ni barra
-invertida. `frente` es obligatorio y `fondo` usa `None` o `Some(color)`. Los
-colores admitidos son exactamente `negro`, `rojo`, `verde`, `amarillo`, `azul`,
-`magenta`, `cian`, `gris`, `grisOscuro`, `grisMuyOscuro`, `rojoClaro`,
-`verdeClaro`, `amarilloClaro`, `azulClaro`, `magentaClaro`, `cianClaro` y
-`blanco`. Estos valores son presentación neutral: `desert-tiger-app` no
-construye un `Style` ni depende de Ratatui.
-
-Cada entrada de `fotogramas` contiene `arte` y `estilos`. La carga convierte
-CRLF a LF, rechaza cualquier `CR` aislado y retira como máximo un LF inicial y
-uno final de cada bloque. No recorta espacios ni ningún otro carácter. `arte`
-debe contener al menos una fila y una columna y cada `char` debe ser imprimible y
-ocupar exactamente una columna según `UnicodeWidthChar::width(c) == Some(1)`.
-Esto admite los bloques `█`, `▐`, `▌`, `▄` y `▀`, pero rechaza controles,
-marcas combinantes, emojis anchos y glifos de ancho ambiguo que la biblioteca no
-clasifique como una columna. Todas las filas y todos los fotogramas del Actor
-tienen idénticos ancho y alto medidos en columnas, no en bytes UTF-8. Los
-espacios finales cuentan para el ancho.
-
-`estilos: None` aplica a cada celda visible el estilo predeterminado del
-frontend y permite retratos monocromos sencillos. `estilos: Some(bloque)` exige
-una matriz rectangular con las mismas dimensiones que `arte`; cada carácter de
-esa matriz debe ser una clave declarada en `paleta`. El estilo de una celda cuyo
-glifo sea un espacio se valida pero no elimina su transparencia. Una paleta
-vacía es válida cuando ningún fotograma la referencia; una clave declarada y no
-usada también es válida para facilitar iteraciones artísticas. Actores distintos
-pueden tener dimensiones y paletas distintas; su distribución pertenece al
-frontend.
+`retrato` es obligatorio: `None` o `Some((...))`. El jugador y cada compañero
+inicial requieren `Some`; los demás Actores admiten ambos valores. La paleta,
+los gráficos, las capas y sus validaciones se definen en
+[`13-retratos-por-capas.md`](./13-retratos-por-capas.md).
 
 El formato `.dur` no se carga durante una Partida. El binario de autoría
 `importar-retrato-durdraw` de `desert-tiger-terminal` acepta archivos Durdraw de
 versión 8, comprimidos con gzip, con codificación UTF-8 y paleta de 16 colores.
 Valida dimensiones, secuencia de fotogramas, glifos, `colorMap` y demoras nulas,
-y escribe de forma determinista un fragmento RON `RetratoDto` por la salida
-estándar. La frecuencia global del archivo es informativa y no se copia porque
+y escribe un fragmento RON con una sola `base` por la salida estándar.
+Selecciona el primer fotograma salvo que se indique `--fotograma N` (desde uno);
+`rostro` y `parpadeo` quedan en `None`. No infiere ojos ni expresiones. La frecuencia global del archivo es informativa y no se copia porque
 la cadencia pertenece al frontend. El importador nunca modifica el Actor: el
 diseñador revisa e incorpora el fragmento al único RON canónico del elemento.
 `flate2` y `serde_json` se justifican exclusivamente por la lectura segura de
 gzip y JSON en esa herramienta de autoría.
 
-En el modo admitido, los índices frontales `1..=16` siguen la paleta de frente
-de Durdraw. Los índices de fondo tienen una tabla diferente: `1..=7` se
+En el modo admitido, los índices frontales `0..=16` siguen la paleta de frente
+de Durdraw; `0` y `1` representan negro. Los índices de fondo tienen una tabla diferente: `1..=7` se
 convierten respectivamente en azul, verde, cian, rojo, magenta, amarillo y gris.
 El fondo `0` es el predeterminado y `8` es el negro del modo normal; el
 importador convierte deliberadamente ambos en `None`: para retratos
@@ -836,7 +905,7 @@ importar.
 Desde la raíz del repositorio, la conversión se ejecuta así:
 
 ```sh
-cargo run -p desert-tiger-terminal --bin importar-retrato-durdraw -- assets/principe.dur
+cargo run -p desert-tiger-terminal --bin importar-retrato-durdraw -- assets/principe.dur --fotograma 2
 ```
 
 La salida se muestra en la terminal para poder revisarla y copiarla en el campo
@@ -874,13 +943,29 @@ de Lugar anterior:
 ..BQB...
 ........
 "#,
+    alturas: (
+        leyenda: { '.': 1, ':': 2 },
+        matriz: r#"
+........
+..:::...
+..:::...
+........
+"#,
+    ),
+    vision: (radio: 32, altura_observador: 1),
 )
 ```
 
-Los tres campos son obligatorios y la leyenda no puede estar vacía. `clave` debe
+`clave`, `leyenda`, `matriz` y `alturas` son obligatorios; `vision` es opcional.
+La leyenda de terreno no puede estar vacía. `clave` debe
 coincidir con el nombre del archivo y con la referencia `mapa` de `world.ron`.
 Como existe un solo Mapa en este alcance, la carga le asigna
 `IdMapa::desde_posicion(0)`.
+
+El [contrato 22](./22-alturas-visibilidad-memoria.md#2-autoría-del-relieve) define
+la segunda matriz de caracteres, sus símbolos de altura y los parámetros de
+visión. Ambas matrices deben tener idénticas dimensiones. La carga conserva
+las alturas validadas en la plantilla y en `EstadoMapa`, sin entregarlas al core.
 
 Cada clave de `leyenda` es un símbolo de autoría que ocupa exactamente un byte
 ASCII visible. Para mantener segura y sencilla tanto la cadena raw como la clave
@@ -1174,7 +1259,7 @@ campo produce `FormatoRonInvalido`:
 (
     clave: "cazador",
     nombre: "Cazador",
-    lugar_inicial: "valle_fertil",
+    ubicacion_inicial: EnLugar("valle_fertil"),
     caracteristicas: [],
     relaciones: [],
     politica: Ninguna,
@@ -1189,7 +1274,7 @@ Este Actor incluye el campo desconocido `titulo` y también produce
     clave: "cazador",
     nombre: "Cazador",
     titulo: "Guardián del valle",
-    lugar_inicial: "valle_fertil",
+    ubicacion_inicial: EnLugar("valle_fertil"),
     caracteristicas: [],
     relaciones: [],
     retrato: None,
@@ -1213,13 +1298,13 @@ variables_globales: (
 ```
 
 Finalmente, este archivo es RON válido pero su referencia no resuelve y produce
-`ReferenciaInvalida` sobre `lugar_inicial`:
+`ReferenciaInvalida` sobre `ubicacion_inicial`:
 
 ```ron
 (
     clave: "cazador",
     nombre: "Cazador",
-    lugar_inicial: "lugar_que_no_existe",
+    ubicacion_inicial: EnLugar("lugar_que_no_existe"),
     caracteristicas: [],
     relaciones: [],
     retrato: None,
@@ -1318,12 +1403,12 @@ Las pruebas automáticas cubrirán:
 - aceptación de ASCII, espacios y letras acentuadas de ancho uno, y rechazo de
   caracteres de ancho cero o doble y de secuencias con marcas combinantes;
 - validación conjunta de todo el contenido oficial;
-- aceptación de un retrato con un fotograma y rechazo de una lista vacía, un
-  bloque no rectangular o dimensiones distintas entre fotogramas del mismo
-  Actor;
+- aceptación de retratos estáticos o por capas; rechazo de bloques no
+  rectangulares, capas fuera de la base, expresiones duplicadas y tiempos
+  inválidos según el contrato 13;
 - exigencia del campo `retrato`, aceptación explícita de `None` para un NPC y
   rechazo de `None` para el jugador o un compañero inicial;
-- normalización CRLF de fotogramas, rechazo de `CR` aislado y tratamiento exacto
+- normalización CRLF de gráficos, rechazo de `CR` aislado y tratamiento exacto
   del único LF inicial y final;
 - exigencia del campo `politica` y aceptación de sus variantes `Ninguna` y
   `Lua(String)`;
@@ -1360,3 +1445,34 @@ catálogo ni otra instancia.
 
 - [RON y su integración con Serde](https://docs.rs/ron/latest/ron/)
 - [Gramática de RON y cadenas raw multilínea](https://docs.rs/crate/ron/latest/source/docs/grammar.md)
+
+## Lugares fuera del mapa
+
+Una ciudad exterior se registra en `world.ron` y en `places/<clave>.ron`, igual
+que cualquier otro Lugar. Declara `fuera_del_mapa: true` y omite coordenadas,
+rótulo, símbolo y arte:
+
+```ron
+(
+    clave: "ciudad_exterior",
+    nombre: "Ciudad exterior",
+    descripcion: "Una ciudad de otro continente, al oeste de la isla.",
+    fuera_del_mapa: true,
+    caracteristicas: ["civilizado", "poblado", "mercado", "puerto"],
+    relaciones: [],
+)
+```
+
+`fuera_del_mapa` vale `false` por defecto. Los Lugares cartografiados conservan
+el formato `coordenada_central: (x: ..., y: ...)`, obligatorio para ellos. Los
+exteriores carecen de centro: la aplicación almacena `None`, sin inventar una
+posición fuera de límites o en `(0,0)`. No aparecen en `VistaMundo.lugares`, que
+es la proyección del mapa; sí están en el núcleo y en el catálogo de presentación
+para abrir sus fichas y seguir referencias desde el campamento.
+
+La carga rechaza coordenadas, rótulos no vacíos, símbolo, arte o cualquier relación
+`Conectado` que involucre un Lugar exterior, y también actores inicialmente
+situados en él. Los actores exteriores siguen usando `FueraDelEscenario`.
+Se conservan los vínculos comerciales y las demás relaciones descriptivas.
+Como no tienen conexiones de tránsito, no se ofrecen como destinos ni forman
+parte de los caminos de Viajar. No afectan la visión, la memoria ni la cámara.

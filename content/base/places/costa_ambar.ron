@@ -1,16 +1,17 @@
 (
     clave: "costa_ambar",
     nombre: "Costa Ámbar",
+    nombre_abreviado: "C. Ámbar",
     caracteristicas: ["costero", "arenoso", "abierto", "viento"],
     relaciones: [
-        (tipo: Conectado, destino: Lugar("llano_del_viento")),
+        (tipo: Conectado, destino: Lugar("mar_del_viento")),
         (tipo: Conectado, destino: Lugar("mar_de_poniente")),
     ],
-    coordenada_central: (x: 11, y: 12),
+    coordenada_central: (x: 28, y: 24),
     coordenadas_rotulo: [
-        (x: 9, y: 7), (x: 9, y: 8), (x: 8, y: 9),
-        (x: 8, y: 10), (x: 9, y: 11), (x: 9, y: 12),
-        (x: 10, y: 13), (x: 10, y: 14), (x: 10, y: 15),
-        (x: 9, y: 16), (x: 9, y: 17),
+        (x: 27, y: 19), (x: 27, y: 20), (x: 26, y: 21),
+        (x: 26, y: 22), (x: 27, y: 23), (x: 27, y: 24),
+        (x: 28, y: 25), (x: 28, y: 26), (x: 28, y: 27),
+        (x: 27, y: 28), (x: 27, y: 29),
     ],
 )

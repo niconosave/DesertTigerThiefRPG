@@ -1,0 +1,110 @@
+(
+    clave: "ogro_gorun",
+    nombre: "Gorun el Tragahuesos",
+    biografia: "Un ogro solitario acecha los senderos de la costa de Ámbar. Se lleva a los viajeros aislados para devorarlos entre las rocas; Samir ha encontrado restos de sus víctimas cerca de las barcas. No pertenece a ninguna de las ciudades.",
+    ubicacion_inicial: EnLugar("costa_ambar"),
+    caracteristicas: ["ogro", "fuerte", "impulsivo"],
+    relaciones: [
+        (tipo: EnemigoDe, destino: Actor("samir")),
+    ],
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#2e2827",fondo:None),
+            '$': (frente:"#2e2827",fondo:Some("#473d3c")),
+            '%': (frente:"#2e2827",fondo:Some("#787170")),
+            '&': (frente:"#787170",fondo:Some("#473d3c")),
+            '(': (frente:"#473d3c",fondo:Some("#2e2827")),
+            ')': (frente:"#473d3c",fondo:None),
+            '*': (frente:"#787170",fondo:None),
+            '+': (frente:"#473d3c",fondo:Some("#787170")),
+            ',': (frente:"#888f76",fondo:Some("#595e4d")),
+            '-': (frente:"#a8ad9a",fondo:None),
+            '.': (frente:"#888f76",fondo:None),
+            '/': (frente:"#888f76",fondo:Some("#a8ad9a")),
+            '0': (frente:"#000000",fondo:Some("#000000")),
+            '1': (frente:"#5ad9df",fondo:Some("#000000")),
+            '2': (frente:"#888f76",fondo:Some("#1f201b")),
+            '3': (frente:"#595e4d",fondo:None),
+            '4': (frente:"#595e4d",fondo:Some("#888f76")),
+            '5': (frente:"#1f201b",fondo:None),
+            '6': (frente:"#1f201b",fondo:Some("#e6d9af")),
+            '7': (frente:"#e6d9af",fondo:None),
+            '8': (frente:"#a8ad9a",fondo:Some("#888f76")),
+            '9': (frente:"#e6d9af",fondo:Some("#a8ad9a")),
+            ':': (frente:"#4e4333",fondo:None),
+            ';': (frente:"#4e4333",fondo:Some("#888f76")),
+            '<': (frente:"#888f76",fondo:Some("#4e4333")),
+            '=': (frente:"#88836e",fondo:None),
+            '>': (frente:"#88836e",fondo:Some("#4e4333")),
+            '?': (frente:"#4e4333",fondo:Some("#88836e")),
+            '@': (frente:"#88836e",fondo:Some("#888f76")),
+            'A': (frente:"#4e4333",fondo:Some("#6b5a44")),
+            'B': (frente:"#6b5a44",fondo:None),
+            'C': (frente:"#6b5a44",fondo:Some("#4e4333")),
+            'D': (frente:"#888f76",fondo:Some("#88836e")),
+            'E': (frente:"#6b5a44",fondo:Some("#998d7b")),
+            'F': (frente:"#998d7b",fondo:Some("#4e4333")),
+            'G': (frente:"#6b5a44",fondo:Some("#888f76")),
+        },
+        base: (
+            arte: r#"
+                        
+        ▄▀▀▀▀█▄▄▀▄      
+       █████████▀▀      
+      ██████▀▀█▀▄       
+     █▀▀▀▀▀▀▀██▀▀▄      
+     ██████▀██o▀▀█      
+     ██████▄▀██▀█       
+     ███████▀▀█▀▀▀      
+      █████████▀▀       
+    ▄▀▀█▀█▀█████▀▀▀▄    
+   ▀▀███████▀▀█▀▀██▀█   
+   ███████▀▀█▀██▀████   
+   █▀█▀▀▀▀▀▀██▀▀▀████   
+   ██▀▀▀▀██▀█▀▀▀██▀██   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!#$%&()))()!!!!!!
+!!!!!!!#)*)#))###)!!!!!!
+!!!!!!#)*)#))#)()!!!!!!!
+!!!!!#$+&($),-.#$.!!!!!!
+!!!!!#)*)#)/.012#3!!!!!!
+!!!!!#)*)#)#45567!!!!!!!
+!!!!!#)*)#).48.89,!!!!!!
+!!!!!!#)*)#....,3!!!!!!!
+!!!!:;<#)#).=.=.><?=!!!!
+!!!;<:==.=.=@<:A;.=@.!!!
+!!!:.==.=.><:ABBC....!!!
+!!!:;=D@><AABBEFA...:!!!
+!!!::<<AABBEBFAG..<::!!!
+"#),
+        ),
+        // Las partes del cuerpo: dónde puede ir el equipo. Las arma el editor
+        // con las marcas de cada pieza (tools/ascii-art-editor/docs/
+        // partes-del-cuerpo.md); se pueden corregir a mano.
+        //   .  ninguna          A  arriba de la cabeza   O  costado de la cabeza
+        //   C  cara             M  mejillas              U  cuello
+        //   P  pecho            D  brazo derecho         I  brazo izquierdo
+        //   V  visera           N  nuca                  T  lo que sale de la nuca
+        //   E  extensión de arriba                       R  crin
+        partes_del_cuerpo: Some(r#"
+......RRR.EE............
+.....RRRAAAAAAA.........
+........AAAAAAA.........
+......NNNAAAAVVVVV......
+......NNNOOO..CCCC......
+....TTNNNOOO..CCCC......
+....TTNNNOOOMMCCCC......
+....TTNNN...MMCCCC......
+......DDD...MMCCCC......
+....DDDDDPPPPUPUPIII....
+...DDDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+"#),
+    )),
+    politica: Ninguna,
+)

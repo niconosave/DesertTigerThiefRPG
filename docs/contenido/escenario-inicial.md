@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado para implementar |
-| Versión | 0.5 |
-| Fecha | 2026-10-17 |
+| Estado | Implementado |
+| Versión | 1.1 |
+| Fecha | 2026-10-25 |
 
 ## 1. Propósito y autoridad
 
@@ -39,7 +39,7 @@ pero la acción `Acampar` o `Descansar` todavía no forma parte del incremento.
 
 | Nombre inicial | Función inicial | Presencias al comenzar |
 |---|---|---|
-| Hamada Roja | Punto de inicio del jugador; entorno difícil desde el que se desea partir. | Príncipe Perdido y Bandido. |
+| Hamada Roja | Punto de inicio del jugador; entorno difícil desde el que se desea partir. | Príncipe Perdido y sus cuatro compañeros. |
 | Paso Escarpado | Paso geográfico entre ambos ambientes; introduce la primera complicación contextual de `Viajar`. | Ninguna. |
 | Valle del Drâa | Primer destino; refugio visual y lugar apropiado para descansar en el futuro. | Cazador. |
 
@@ -53,13 +53,15 @@ de `Viajar`: el recorrido existe por sus Relaciones declaradas.
 | Actor de trabajo | Papel inicial | Lugar inicial |
 |---|---|---|
 | Príncipe Perdido | Actor jugador. | Hamada Roja. |
-| Bandido | Único compañero inicial del príncipe e integrante del Grupo. | Hamada Roja. |
+| Bandido | Compañero inicial del príncipe e integrante del Grupo. | Hamada Roja. |
 | Cazador | NPC independiente y amistoso que contiene la única política Lua evaluable. | Valle del Drâa. |
+| Sirviente | Compañero del príncipe e integrante del Grupo. | Hamada Roja. |
+| Mercader | Compañero del príncipe e integrante del Grupo. | Hamada Roja. |
+| Niño ladrón | Compañero del príncipe e integrante del Grupo. | Hamada Roja. |
 
-El Grupo inicial contiene solamente al Bandido. El Príncipe Perdido, como actor
-jugador, no pertenece a esa colección, y el Cazador permanece independiente.
-Esto ejercita el traslado conjunto y el solapamiento de retratos ya incluidos en
-el alcance; no agrega una mecánica nueva.
+El Grupo inicial contiene al Bandido, al Sirviente, al Mercader y al Niño ladrón.
+El Príncipe Perdido, como actor jugador, no pertenece a esa colección, y el
+Cazador permanece independiente.
 
 La relación concreta que llevó al Bandido a viajar con el príncipe permanece
 aplazada: para este incremento basta con que sea su compañero. `amistoso`

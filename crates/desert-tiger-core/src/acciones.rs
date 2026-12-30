@@ -6,7 +6,12 @@ use std::{
     fmt,
     num::NonZeroUsize,
 };
+mod acampar;
+pub mod intervenciones;
 mod particulares;
+pub use acampar::{
+    Acampada, ErrorAcampada, ResultadoAcampada, finalizar_acampada, iniciar_acampada,
+};
 mod viajar;
 pub use particulares::chequeos::{
     AccionParticular, ModificadorAplicado, ResultadoChequeo, evaluar_capacidad, resolver_chequeo,
@@ -23,6 +28,8 @@ pub enum SolicitudAccion {
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RechazoAccion {
+    ActorIncorporado,
+    ActorFueraDelEscenario,
     ActorDesconocido,
     JugadorMuerto,
     DestinoInvalido,
@@ -84,17 +91,66 @@ pub fn destinos_disponibles(mundo: &Mundo, actor: IdActor) -> Result<Vec<IdLugar
     if actor != mundo.actor_jugador() && mundo.grupo().contiene(actor) {
         return Err(RechazoAccion::IntegranteDelGrupo);
     }
-    let mut vistos = BTreeSet::from([actual.lugar()]);
-    let mut cola = VecDeque::from([actual.lugar()]);
+    if matches!(actual.ubicacion(), crate::UbicacionActor::EnColectivo(_)) {
+        return Err(RechazoAccion::ActorIncorporado);
+    }
+    let lugar = mundo
+        .ubicacion_actor(actor)
+        .ok_or(RechazoAccion::ActorFueraDelEscenario)?;
+    let mut vistos = BTreeSet::from([lugar]);
+    let mut cola = VecDeque::from([lugar]);
     while let Some(l) = cola.pop_front() {
-        for &vecino in mundo.lugares_conectados(l).unwrap_or(&[]) {
+        for &vecino in mundo.lugares_transitables(l).unwrap_or(&[]) {
             if vistos.insert(vecino) {
                 cola.push_back(vecino);
             }
         }
     }
-    vistos.remove(&actual.lugar());
+    vistos.remove(&lugar);
     Ok(vistos.into_iter().collect())
+}
+
+/// Destinos ofrecidos al jugador; el grafo usado para construir rutas no se filtra.
+pub fn destinos_seleccionables_jugador(mundo: &Mundo) -> Result<Vec<IdLugar>, RechazoAccion> {
+    let actor = mundo.actor_jugador();
+    let alcanzables = destinos_disponibles(mundo, actor)?;
+    let mut permitidos = BTreeSet::new();
+    // Los lugares ocultos forman parte del recorrido, pero no interrumpen
+    // la vecindad visible: se puede elegir la salida al otro lado del paso.
+    let origen = mundo.ubicacion_grupo();
+    let mut vistos = BTreeSet::from([origen]);
+    let mut pendientes = VecDeque::from([origen]);
+    while let Some(actual) = pendientes.pop_front() {
+        for &vecino in mundo.lugares_transitables(actual).unwrap_or(&[]) {
+            if !vistos.insert(vecino) {
+                continue;
+            }
+            if lugar_oculto(mundo, vecino) {
+                pendientes.push_back(vecino);
+            } else {
+                permitidos.insert(vecino);
+            }
+        }
+    }
+    for viajero in std::iter::once(actor).chain(mundo.grupo().integrantes().iter().copied()) {
+        permitidos.extend(
+            mundo
+                .lugares_conocidos(viajero)
+                .unwrap_or(&[])
+                .iter()
+                .copied(),
+        );
+    }
+    Ok(alcanzables
+        .into_iter()
+        .filter(|lugar| permitidos.contains(lugar) && !lugar_oculto(mundo, *lugar))
+        .collect())
+}
+
+fn lugar_oculto(mundo: &Mundo, id: IdLugar) -> bool {
+    mundo
+        .lugar(id)
+        .is_some_and(|l| l.caracteristicas().any(|c| c.como_str() == "oculto"))
 }
 
 // Claves de presentación neutrales que el frontend ya asocia a su arte local.

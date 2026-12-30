@@ -1,46 +1,163 @@
 (
     clave: "mapa_inicial",
     leyenda: {
+        ':': "camino",
         '.': "arena",
         '-': "sueloArido",
         '^': "montana",
         ',': "vegetacion",
         'u': "bosque",
         'A': "agua",
+        'R': "aguaRio",
         'Q': "bosqueQuemado",
     },
     matriz: r#"
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,AA,----,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-AAAAAAAAAAAAAAAAAAAAAAAAAAA------------------^^^^^^^^^^^^^^AAAAAAA,,,AAAAAAAAAAAAAAAAAAAAAAAAAAA
-AAAAAAAAAAAAAAAAAAA,AAAAAAA------------------^^^u^^^^^^^A^^^,,,,,,,,,,,,AAAAAAAAAAAAAAAAAAAAAAAA
-AAAAAAAAAAAAAAAA,-----AAAAAA,-----------------^^^^^^^^^^,AAAAAAAA,,,,,,,,,AAAAAAAAAAAAAAAAAAAAAA
-AAAAAAAAAAAAA----------,AAAAAAAA,,AAAAA--------^^^^^^,,,,,,,,,,,,AA,,,,,,,,,,,,,,,,,AAAAAAAAAAAA
-AAAAAAAAAAA---------------AAAAAAAAAAAAAA,-------^^^^^^,,,,,,,,,,,,A,,,,,,,,,,,,,,,,,,,AAAAAAAAAA
-AAAAAAAAAA----------------,AAAAAAAAAAAAAAA-------^^^^^AAAAAAAAAAAAAA,,,,,,,,,,,,,,,,,,AAAAAAAAAA
-AAAAAAAAA,..--------------,AAAAAAAAAAAAAAA-------,^^^^^,,,,,,,,,,,,,A,,,,,,,,,,,,,,,AAAAAAAAAAAA
-AAAAAAAAAA...--------------AAAAAAAAAAAAAA--------^^^^^^,,,,,,,,,,,,,A,,,,,,^^^,,,,,AAAAAAAAAAAAA
-AAAAAAAAAAA,...--------------,AAAA,--------------^^^^^^,,,,,,,,,,,,,,A,^uuuuuuuuuu^AAAAAAAAAAAAA
-AAAAAAAAAAAAA...---------------------------------^^^^^^,,,,,,,,,,,,^u^A^uuuuuuuuuuuuu^AAAAAAAAAA
-AAAAAAAAAAAAA-..---------------------------------^^^u^,--,,,,,,,,,uuuuuAAAAAAAAuuuuuuuuu^AAAAAAA
-AAAAAAAAAAAA-...------------------------------,^^^u^^^-----^^^^^^uuuuuuuuuuuuu^Auuuuuuuuuuu^AAAA
-AAAAAAAAAAA...-----------------------------^^^^^u^u^------^^^uu^^uuuuuuuuuuuuuuAuuuuuuuuuuuuAAAA
-AAAAAAAAAA,..------------------------------^^^u^u^^-----^^^^^uu^uuuuuuuuuuuuuuuA^uuuuuuuuu^AAAAA
-AAAAAAAAAAA-..-----------------------------^^^uu^-----^^^^u^^u^^uuuuuuuuuuuuuuuAAuuuuuuuuAAAAAAA
-AAAAAAAAAA....-----------------------------^^^uu^----^^^^^uu^^^^^uuuuuuuuAAAAAA^uuuuuuu^AAAAAAAA
-AAAAAAAA-..--------------------------------,^^uu^----^^^^^^uu^uu^^^uuuuu^Auuuuuuuuuuuuu^AAAAAAAA
-AAAAAAAA...---------------------------------^^^^^.....-,,^^^^uu^^^^^uuuuuAAA^uuuuuuuuuu,AAAAAAAA
-AAAAAAAAA-----,,A,--------------------------.-^^-..........-^^^^^uu^^uuuuuuuAAA^uuuuuu,,,AAAAAAA
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAA---------------.....,AA,--......^^^^^^^uuuuuuuuuuuA^uuu^,,,,AAAAAAA
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAA,-------------.....-AAAAAAAA,...^^^^^^uuuuuuuuuuuu^Au^,,,,,,,AAAAAA
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA-----------.......AAAAAAAAAAA,^^^^^uuuuuuuuuuuuuu,A,,,,,,,,,,AAAAA
-AAAAAAAAAAAAAA,,,----,AAAAAAAAA----------.....-AAAAAAAAAAAAAA^^A^^^^^^AA,,,,,,,A,,,,,,,,,,AAAAAA
-AAAAAAAAAAAAA---------,AAAA,-------------....-AAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,A,,,,,,,,AAAAAAA
-AAAAAAAAAAAAAA,-------AAAAA---------------..-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,A,,,,,,,AAAAAAAA
-AAAAAAAAAAAAAAA,-------AAAAAAA,-------------AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,A,,,,,,,AAAAAAAA
-AAAAAAAAAAAAAA,------AAAAAAAAAA--------AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,AAAAAAAAAA
-AAAAAAAAAAAAAA---,AAAAAAAAAAAAA----,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,,AAAA,,--------,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,,AAAA,,--------,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA------------------------------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^AAAAAAAAAAAAAA,,,,,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA------------------------------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^AAAAAAAAAAAAAA,,,,,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,AAAAAAAAAAAAAA------------------------------------^^^^^^uu^^^^^^^^^^^^^^RR^^^^^^,,,,,,,,,,,,,,,,,,,,,,,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,AAAAAAAAAAAAAA------------------------------------^^^^^^uu^^^^^^^^^^^^^^RR^^^^^^,,,,,,,,,,,,,,,,,,,,,,,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,----------AAAAAAAAAAAA,,----------------------------------^^^^^^^^^^^^^^^^^^^^,,RRRRRRRRRRRRRRRR,,,,,,,,,,,,,,:,,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,----------AAAAAAAAAAAA,,----------------------------------^^^^^^^^^^^^^^^^^^^^,,RRRRRRRRRRRRRRRR,,,,,,,,,,,,,,:,,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAA--------------------,,AAAAAAAAAAAAAAAA,,,,AAAAAAAAAA----------------^^^^^^^^^^^^,,,,,,,,,,,,,,,,,,,,,,,,RRRR,,,,,,,,,,:,,,,,,,,,,,,,,,,,,,,,,,AAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAA--------------------,,AAAAAAAAAAAAAAAA,,,,AAAAAAAAAA----------------^^^^^^^^^^^^,,,,,,,,,,,,,,,,,,,,,,,,RRRR,,,,,,,,,,:,,,,,,,,,,,,,,,,,,,,,,,AAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAA------------------------------AAAAAAAAAAAAAAAAAAAAAAAAAAAA,,--------------^^^^^^^^^^^^,,,,,,,,,,,,,,,,,,,,,,,,RR,,,,,,,,,,:,,,,,,,,,,,,,,,,,,,,,,,,,,,AAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAA------------------------------AAAAAAAAAAAAAAAAAAAAAAAAAAAA,,--------------^^^^^^^^^^^^,,,,,,,,,,,,,,,,,,,,,,,:RR,,,,,,,,,,:,,,,,,,,,,,,,,,,,,,,,,,,,,,AAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAA--------------------------------,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA--------------^^^^^^^^^^RRRRRRRRRRRRRRRRRRRRRRR:RRRR,,,,,,,:::::::::::::::::::::::::::::AAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAA--------------------------------,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA--------------^^^^^^^^^^RRRRRRRRRRRRRRRRRRRRRR:RRRRR,,,,,::,,,,,,,,,,,,,,,,,,,,,,,,,,,,,AAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAA,,....----------------------------,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA--------------,,^^^^^^^^^^,,,,,,,,,,,,,,,,,,,,:,,,,,RR,::,,,,,,,,,,,,,,,,,,,,,,,,,,,AAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAA,,....----------------------------,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA--------------,,^^^^^^^^^^,,,,,,,,,,,,,,,,:::::::::::::,,,,,,,,,,,,,,,,,,,,,,,,,,,,,AAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAA......----------------------------AAAAAAAAAAAAAAAAAAAAAAAAAAAA---------------^^^^^^^^^^^^^,,,,,,,,,,,,,,::,,,,,,,,,,RR,,,,,,,,,,,,^^^^^^,,,,,,,,,,AAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAA......----------------------------AAAAAAAAAAAAAAAAAAAAAAAAAAAA----------------^^^^^^^^^^^^,,,,,,,,,,,,,:,,,,,,,,,,,,RR,,,,,,,,,,,,^^^^^^,,,,,,,,,,AAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAA,,......----------------------------,,AAAAAAAA,,---------------------------^^^^^^^^^^^^^,,,,,,,,,,,::,,,,,,,,,,,,,,,RR,,^^uuuuuuuuuuuuuuuuuuuu^^AAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAA,,......----------------------------,,AAAAAAAA,,---------------------------^^^^^^^^^^^^^,,,,,,,,,::,,,,,,,,,,,,,,,,,RR,,^^uuuuuuuuuuuuuuuuuuuu^^AAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAA......------------------------------------------------------------------^^^^^^^^^^^^,,,,,,,,:,,,,,,,,,,,,,,,^^uu^^RR^^uuuuuuuuuuuuuuuuuuuuuuuuuu^^AAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAA......------------------------------------------------------------------^^^^^^^^^^^^,,,,,,::,,,,,,,,,,,,,,,,^^uu^^RR^^uuuuuuuuuuuuuuuuuuuuuuuuuu^^AAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAA--....------------------------------------------------------------------^^^^^^uu^^,,----,:,,,,,,,,,,,,,,,,uuuuuuuuuuRRRRRRRRRRRRRRRRuuuuuuuuuuuuuuuuuu^^AAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAA--....------------------------------------------------------------------^^^^^^uu^^,,---::,,,,,,,,,,,,,,,,,uuuuuuuuuuRRRRRRRRRRRRRRRRRuuuuuuuuuuuuuuuuu^^AAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAA--......------------------------------------------------------------,,^^^^^^uu^^^^^^----:-----^^^^^^^^^^^^uuuuuuuuuuuuuuuuuuuuuuuuuu^^RRuuuuuuuuuuuuuuuuuuuuuu^^AAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAA--......------------------------------------------------------------,,^^^^^^uu^^^^^^---:------^^^^^^^^^^^^uuuuuuuuuuuuuuuuuuuuuuuuuu^^RRuuuuuuuuuuuuuuuuuuuuuu^^AAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAA......----------------------------------------------------------^^^^^^^^^^uu^^uu^^-----::-----^^^^^^uuuu^^^^uuuuuuuuuuuuuuuuuuuuuuuuuuuuRRuuuuuuuuuuuuuuuuuuuuuuuuAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAA......----------------------------------------------------------^^^^^^^^^^uu^^uu^^----:-------^^^^^^uuuu^^^^uuuuuuuuuuuuuuuuuuuuuuuuuuuuRRuuuuuuuuuuuuuuuuuuuuuuuuAAAAAAAA
+AAAAAAAAAAAAAAAAAAAA,,....----------------------------------------------------------^^^^^^^^uu^^uu^^^^-----:----^^^^^^^^^^uuuu^^uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuRR^^uuuuuuuuuuuuuuuuuu^^AAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAA,,....-----------------------------------------------------------^^^^^^^uu^^uu^^^^---::-----^^^^^^^^^^uuuu^^uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuRR^^uuuuuuuuuuuuuuuuuu^^AAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAA--....----------------------------------------------------------^^^^^^uuuu^^------:---^^^^^^^^uu^^^^uu^^^^uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuRRuuuuuuuuuuuuuuuuuAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAA--....---------------------------------------------------------^^^^^^^uuuu^^-----:----^^^^^^^^uu^^^^uu^^^^uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuRRuuuuuuuuuuuuuuuuuuAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAA........---------------------------------------------------------^^^^^^^uuuu^^----:---^^^^^^^^^^uuuu^^^^^^^^^^uuuuuuuuuuuuuuuuuRRRRRRRRRRR^^uuuuuuuuuuuuuu^^AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAA........----------------------------------------------------------^^^^^^uuuu^^---:----^^^^^^^^^^uuuu^^^^^^^^^^uuuuuuuuuuuuuuuuRRRRRRRRRRRR^^uuuuuuuuuuuuuu^^AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA--....----------------------------------------------------------------,,^^^^uuuu^^--:-----^^^^^^^^^^^^uuuu^^uuuu^^^^^^uuuuuuuuuu^^RRuuuuuuuuuuuuuuuuuuuuuuuuuu^^AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA--....----------------------------------------------------------------,,^^^^uuuu^^--:-----^^^^^^^^^^^^uuuu^^uuuu^^^^^^uuuuuuuuuu^^RRuuuuuuuuuuuuuuuuuuuuuuuuuu^^AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA......------------------------------------------------------------------^^^^^^^^^^..:.......--,,,,^^^^^^^^uuuu^^^^^^^^^^uuuuuuuuuuRRRRRu^^uuuuuuuuuuuuuuuuuuuu,,AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAA......------------------------------------------------------------------^^^^^^^^^^.:........,,,,,,^^^^^^^^uuuu^^^^^^^^^^uuuuuuuuuuuRRRRR^^uuuuuuuuuuuuuuuuuuuu,,AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAA----------,,,,AA,,----------------------------------------------------.:::::::::::::......,,,,,.....--^^^^^^^^^^uuuu^^^^uuuuuuuuuuuuuRRRRRRu^^uuuuuuuuuuuu,,,,,,AAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAA----------,,,,AA,,-------------------------------------------------::::.--^^^^--....::::.,,,,,,,....--^^^^^^^^^^uuuu^^^^uuuuuuuuuuuuuuRRRRRR^^uuuuuuuuuuuu,,,,,,AAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA------------------------:::---..........,,AAAA,,:::,,,,.........^^^^^^^^^^^^^^uuuuuuuuuuuuuuuuuuuuuRRR^^uuuuuu^^,,,,,,,,AAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA----------------------::------..........,,AAAA,,--,::,,.........^^^^^^^^^^^^^^uuuuuuuuuuuuuuuuuuuuuuRRR^uuuuuu^^,,,,,,,,AAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,--------------------:-----..........--AAAAAAAAAAAAAAAA,,......^^^^^^^^^^^^uuuuuuuuuuuuuuuuuuuuuuuu^^RRuu^^,,,,,,,,,,,,,,AAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:::------------------:------..........--AAAAAAAAAAAAAAAA,,......^^^^^^^^^^^^uuuuuuuuuuuuuuuuuuuuuuuu^^RRuu^^,,,,,,,,,,,,,,AAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA-:::::::::::::::::::--..............AAAAAAAAAAAAAAAAAAAAAA,,^^^^^^^^^^uuuuuuuuuuuuuuuuuuuuuuuuuuuu,,RR,,,,,,,,,,,,,,,,,,,,AAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA--:---------------:---..............AAAAAAAAAAAAAAAAAAAAAA,,^^^^^^^^^^uuuuuuuuuuuuuuuuuuuuuuuuuuuu,,RR,,,,,,,,,,,,,,,,,,,,AAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,,--------,,AAAAAAAAAAAAAAAAAA:--------------:----..........--AAAAAAAAAAAAAAAAAAAAAAAAAAAA^^^^AA^^^^^^^^^^^^AAAA,,,,,,,,,,,,,,RRR,,,,,,,,,,,,,,,,,,,AAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,,--------,,AAAAAAAAAAAAAAAAAA:-------------:-----..........--AAAAAAAAAAAAAAAAAAAAAAAAAAAA^^^^AA^^^^^^^^^^^^AAAA,,,,,,,,,,,,,,RR,,,,,,,,,,,,,,,,,,,,AAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAA------------------,,AAAAAAAA,,------:-------------:-----........--AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,,,,,RRR,,,,,,,,,,,,,,,,AAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAA------------------,,AAAAAAAA,,-----:--------------:-----........--AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,,,,,,RR,,,,,,,,,,,,,,,,AAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAA,,--------------AAAAAAAAAA------:-----:::::::::::-------....--AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,,,,RR,,,,,,,,,,,,,,AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAA,,--------------AAAAAAAAAA--::::::::::-----------:------....--AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,,,,RR,,,,,,,,,,,,,,AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,--------------AAAAAAAAAAAAAA,:----------------:---------AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,RR,,,,,,,,,,,,,,AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,--------------AAAAAAAAAAAAAA,,:----------------::::::---AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,RR,,,,,,,,,,,,,,AAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAA,,------------AAAAAAAAAAAAAAAAAAAA:---------------AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,,,,,,AAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAA,,------------AAAAAAAAAAAAAAAAAAAA:---------------AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,,,,,,,AAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAA------,,AAAAAAAAAAAAAAAAAAAAAAAAAA:-------,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAA------,,AAAAAAAAAAAAAAAAAAAAAAAAAA--------,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,,,,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 "#,
+    // Alturas visuales independientes del tipo de terreno. Sin dígitos por tile.
+    alturas: (
+        leyenda: {
+            '~': 0,
+            '.': 1,
+            ':': 2,
+            ';': 3,
+            'o': 4,
+            'O': 5,
+            '^': 6,
+            'M': 7,
+            'N': 8,
+            'A': 9,
+            'H': 10,
+        },
+        matriz: r#"
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~......~~~~............~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~......~~~~............~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~...................................:oooooooooooooooO^MNAAANM^Ooo~~~~~~~~~~~~~~......~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~...................................:oOOOOOooOOOOOOOO^MNAHANM^OOo~~~~~~~~~~~~~~......~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..~~~~~~~~~~~~~~...................................:oO^^Oo::oO^^^^^^^MNAAA~~^OOOoo:.......................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..~~~~~~~~~~~~~~...................................:ooO^Oo::oO^MMMMM^MNNNN~~^Ooooo:.......................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~............~~~~~~~~~~~~..................................::oO^OooO^MNNNM^O^MMMM:.~~~~~~~~~~~~~~~~..................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~............~~~~~~~~~~~~...................................:ooO^OO^MNANM^OOO^^^^:.~~~~~~~~~~~~~~~~..................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~......................~~~~~~~~~~~~~~~~....~~~~~~~~~~..............::oO^^MNANM^Oo::::::..................~~~~..................................~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~......................~~~~~~~~~~~~~~~~....~~~~~~~~~~...............:ooO^MNANM^^O::......................~~~~..................................~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~..............................~~~~~~~~~~~~~~~~~~~~~~~~~~~~..............::oO^MNANMM^Oo:.......................~~......................................~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~..............................~~~~~~~~~~~~~~~~~~~~~~~~~~~~...............:ooO^MNANM^Oo:.......................~~......................................~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~..................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~............::O^MNANM^Oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~....................................~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~..................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~.............:O^MNNNM^Oo~~~~~~~~~~~~~~~~~~~~~~~~~~~~....................................~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~....................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..............::MMMMNM^Ooo:.........................~~..............................~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~....................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~.............:::^^^MNNM^Oo:.........................~~............::::::............~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~..................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~..............:O^^^^MNANM^Oo:.........................~~...........:oooooo:.........~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~..................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~...............:^MMMNANNM^Oo:.........................~~....::.....:oooooo:.......::~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~......................................~~~~~~~~............................:O^MNNANMMM^Oo:...........................~~.:oo:.....::::::.......:oo~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~......................................~~~~~~~~............................:O^MMNNM^^M^Oo:.......................::..~~.:oo:..................:oo~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~.......................................................................:^^^MM^OO^^Oo:......................:oo::oo~~oo:...................::...:oo~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~.......................................................................:OO^^^OooOOoo:......................:oo::oo~~oo:........................:oo~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~.......................................................................:oOOOOo::oo::........................::..::..~~~~~~~~~~~~~~~~............::...:oo~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~....................................................................::::oOooOo::oo:.........::::::::::::............~~~~~~~~~~~~~~~~~................:oo~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~.....................................................................:ooooOo::oOooOo:........:oooooooooooo:........................:oo~~................::...:oo~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~..............................................................::::::::oOooOo::oOoooo:.......::oOOOooooOOOo:........................:oo~~.....................:oo~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~...............................................................:ooooooooOo::oo::oo::::.......:ooO^Oo::::oOOo:.........................::~~......................::~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~..............................................................::oOOOOOooOo::oo::oo:.......::::oO^^Oo:..:oOoo:...........................~~::..................::..~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~...............................................................:ooO^^^^^::oo::oOoo::.......:ooooOO^^Oo:..:oo::............................~~oo:................:oo~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~................................................................:oO^MMM^::oo::oooo:.....::::oOOOooO^Oo:.::oo:.............................~~oo:................:oo~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~...............................................................:O^MNM^:.::oo::::.....:ooooO^Oo::oOOo::ooOo:..............................~~:................~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~..............................................................:oO^MMM^:..:oo:.......::oOOO^^Oo::ooOo::oOOo::............................~~..............::..~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~................................................................:oO^^^^^:..:oo:......:ooO^^^M^Oo:.::oOooOOOOoo:................~~~~~~~~~~~oo:............:oo~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~.................................................................:oOO^OO:..:oo:......:oO^^^^^^Oo::.:OoOOooooOo::::..........::~~~~~~~~~~~~oo:............:oo~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~......................................................................::oOOo:..:oo:......:oOOOOOOO^O^^:.::oo::::oOoooo:........:oo~~..........::.............:oo~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~.......................................................................:oOOo::::oo:......:ooooooooO^^M::::oo:.::oOOOOo::.......:oo~~....::...................:oo~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~.......................................................................:oOOOooooOo:.......::::::::oO^MNM^O::.:ooO^OOOOoo:.......::~~~~~:oo:...................::~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~.......................................................................:ooooOOOOoo:..............:oO^MMM^O::::oO^OooooOo::.........~~~~~oo:...::................~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~..............~~......................................................::::oOOo::................::::::^OooooO^Oo::::oOoo:............~~~~~~:oo:.................~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~..............~~.........................................................:oooo:......................:OoOOOO^^Oo::::oOoo:.............~~~~~~oo::......::........~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..................................::::....~~~~................::oO^^MM^OooooOo::...................~~~oo:....:oo:.......~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..........................................~~~~.................:oO^MNNM^OOOOoo:.....................~~~o:.::.:oo:.......~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~........................................~~~~~~~~~~~~~~~~.......:oO^MMMM^OOOo::.....................:oo~~.:oo:.::..........~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~........................................~~~~~~~~~~~~~~~~......::oO^M^^^Ooooo:......................:oo~~.:oo:.............~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~....................................~~~~~~~~~~~~~~~~~~~~~~.:ooO^M^OOOo::::........................::~~..::................~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~....................................~~~~~~~~~~~~~~~~~~~~~~.:ooO^^OooOo::::::::::....................~~....................~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~................~~~~~~~~~~~~~~~~~~................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~oOOo~~oOoooooooooo~~~~..............~~~...................~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~................~~~~~~~~~~~~~~~~~~................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~oooo~~oooooooooooo~~~~..............~~....................~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~....................~~~~~~~~......................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~.........~~~................~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~....................~~~~~~~~......................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..........~~................~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~................~~~~~~~~~~....................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~........~~..............~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~................~~~~~~~~~~....................................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~........~~..............~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~................~~~~~~~~~~~~~~............................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..~~..............~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~................~~~~~~~~~~~~~~............................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..~~..............~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~..............~~~~~~~~~~~~~~~~~~~~................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..........~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~..............~~~~~~~~~~~~~~~~~~~~................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..........~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~........~~~~~~~~~~~~~~~~~~~~~~~~~~..........~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~........~~~~~~~~~~~~~~~~~~~~~~~~~~..........~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~....~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~....~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+"#,
+    ),
+    vision: (radio: 32, altura_observador: 1),
 )

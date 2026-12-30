@@ -3,11 +3,54 @@ use crate::tiempo::formatear;
 use desert_tiger_core::acciones::*;
 use desert_tiger_core::{IdActor, IdLugar, TiempoAccion};
 
+mod pasos_montanosos;
+mod resumen;
+
+pub(crate) fn lugar_paisaje(registro: &RegistroEscena) -> IdLugar {
+    match &registro.contenido {
+        ContenidoEscena::Desplazamiento(d) => d.origen,
+        _ => registro.lugar,
+    }
+}
+
 pub(crate) struct Narrador<'a>(pub &'a ContenidoValidado);
 pub(crate) struct TextoEscena {
     pub titulo: String,
     pub texto: String,
     pub detalle: Vec<String>,
+    pub expresion: Option<&'static str>,
+}
+
+// Dirección dramática de Viajar: se decide aquí, junto al relato, no en los
+// chequeos reutilizables ni a partir del texto que termina leyendo el jugador.
+fn expresion_escena(contenido: &ContenidoEscena) -> Option<&'static str> {
+    match contenido {
+        ContenidoEscena::Llegada { .. } => Some("happy"),
+        ContenidoEscena::PasoMontanoso(p) => match p.momento {
+            MomentoPaso::Campamento | MomentoPaso::OtraVertiente => Some("happy"),
+            _ if p.chequeo.as_ref().is_some_and(|c| !c.exito) => Some("scared"),
+            _ => None,
+        },
+        ContenidoEscena::Desplazamiento(d) => {
+            if d.incidente.is_some() || d.chequeos.iter().any(|c| !c.exito) {
+                Some("scared")
+            } else {
+                Some("happy")
+            }
+        }
+        ContenidoEscena::Preparacion { chequeo, .. } => {
+            Some(if chequeo.exito { "happy" } else { "scared" })
+        }
+        ContenidoEscena::Forrajeo { chequeos, .. } => Some(if chequeos.iter().any(|c| c.exito) {
+            "happy"
+        } else {
+            "scared"
+        }),
+        ContenidoEscena::Incompleto { .. } => Some("scared"),
+        ContenidoEscena::Plan { .. }
+        | ContenidoEscena::CargaInicial { .. }
+        | ContenidoEscena::Sobrecarga { .. } => None,
+    }
 }
 fn litros(ml: u64) -> String {
     if ml.is_multiple_of(1000) {
@@ -30,18 +73,22 @@ pub(crate) fn reservas(r: &ReservasViaje) -> String {
 impl Narrador<'_> {
     pub fn actor(&self, id: IdActor) -> String {
         self.0
-            .claves()
-            .clave_actor(id)
-            .unwrap_or("viajero")
-            .split('_')
-            .collect::<Vec<_>>()
-            .join(" ")
+            .presentacion()
+            .actor(id)
+            .map(|a| a.nombre().to_owned())
+            .unwrap_or_else(|| "Viajero desconocido".into())
     }
     pub fn lugar(&self, id: IdLugar) -> String {
         self.0
             .presentacion()
             .lugar(id)
-            .map(|l| l.nombre().to_owned())
+            .map(|l| {
+                if l.nombre().is_empty() {
+                    "un tramo del camino".to_owned()
+                } else {
+                    l.nombre().to_owned()
+                }
+            })
             .unwrap_or_else(|| "Lugar desconocido".into())
     }
     fn chequeo(&self, c: &ResultadoChequeo) -> String {
@@ -83,18 +130,142 @@ impl Narrador<'_> {
             reservas(&c.suplemento)
         )
     }
+    fn deliberacion(&self, r: &RegistroEscena, propuestas: &[PropuestaRuta]) -> String {
+        let companeros = r
+            .participantes
+            .iter()
+            .skip(1)
+            .map(|&a| self.actor(a))
+            .collect::<Vec<_>>();
+        let mut partes = vec![if companeros.is_empty() {
+            format!(
+                "Te detenés en {} a pensar cómo alcanzar {}. Repasás las distancias y buscás en tu memoria un camino que puedas seguir.",
+                self.lugar(r.lugar),
+                self.lugar(r.destino_final)
+            )
+        } else {
+            format!(
+                "Te detenés en {} y discutís con {} cómo alcanzar {}. Entre recuerdos del territorio y dudas sobre lo que les espera, sopesan por dónde abrirse camino.",
+                self.lugar(r.lugar),
+                companeros.join(" y "),
+                self.lugar(r.destino_final)
+            )
+        }];
+        if propuestas.is_empty() {
+            partes.push(if companeros.is_empty() {
+                "No conocés lo bastante la ruta para idear un itinerario fiable; si partís, tendrás que orientarte sobre la marcha.".into()
+            } else {
+                "Nadie logra idear un itinerario fiable: los recuerdos no bastan para enlazar el camino. Si deciden partir, tendrán que orientarse sobre la marcha.".into()
+            });
+        }
+        for p in propuestas {
+            let mut actores = std::collections::BTreeMap::<IdActor, Vec<PerfilRuta>>::new();
+            for respaldo in &p.respaldos {
+                let perfiles = actores.entry(respaldo.actor).or_default();
+                if !perfiles.contains(&respaldo.perfil) {
+                    perfiles.push(respaldo.perfil);
+                }
+            }
+            for (actor, perfiles) in actores {
+                let motivos = perfiles
+                    .iter()
+                    .map(|perfil| match perfil {
+                        PerfilRuta::Rapida => "seguir el recorrido que parece más rápido",
+                        PerfilRuta::Conocidos => "enlazar los parajes conocidos",
+                        PerfilRuta::Montana => "cruzar las montañas",
+                        PerfilRuta::Caballo => {
+                            "aprovechar el terreno donde los caballos pueden avanzar mejor"
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" y ");
+                let sujeto = if Some(&actor) == r.participantes.first() {
+                    "Vos proponés".into()
+                } else {
+                    format!("{} propone", self.actor(actor))
+                };
+                let referencia = p
+                    .ruta
+                    .iter()
+                    .skip(1)
+                    .find(|&&l| l != r.destino_final)
+                    .map(|&l| format!(", pasando por {}", self.lugar(l)))
+                    .unwrap_or_default();
+                partes.push(format!("{sujeto} {motivos}{referencia}."));
+            }
+        }
+        partes.push("Te tomás el día para valorar las posibilidades antes de decidir si emprender el viaje.".into());
+        partes.join(" ")
+    }
+    pub(crate) fn describir_propuesta(&self, p: &PropuestaRuta) -> (String, String, Vec<String>) {
+        let nombre = |perfil| match perfil {
+            PerfilRuta::Rapida => "Ruta rápida",
+            PerfilRuta::Conocidos => "Por lugares conocidos",
+            PerfilRuta::Montana => "Por las montañas",
+            PerfilRuta::Caballo => "Favorable al caballo",
+        };
+        let respaldos: Vec<_> = p
+            .respaldos
+            .iter()
+            .map(|r| {
+                let lugares = r
+                    .lugares_relevantes
+                    .iter()
+                    .map(|&l| self.lugar(l))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let rasgos = r
+                    .caracteristicas_habilitantes
+                    .iter()
+                    .map(|c| c.como_str())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!(
+                    "{}: {}{}{}",
+                    self.actor(r.actor),
+                    nombre(r.perfil),
+                    if rasgos.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" ({rasgos})")
+                    },
+                    if lugares.is_empty() {
+                        String::new()
+                    } else {
+                        format!("; reconoce {lugares}")
+                    }
+                )
+            })
+            .collect();
+        let titulo = format!(
+            "{} - {}",
+            p.respaldos
+                .first()
+                .map_or("Camino propuesto", |r| nombre(r.perfil)),
+            formatear(p.previsto)
+        );
+        let detalle = format!(
+            "Tiempo de traslado previsto, sin carga ni imprevistos: {}.\nRecorrido: {}.\n{}",
+            formatear(p.previsto),
+            p.ruta
+                .iter()
+                .map(|&l| self.lugar(l))
+                .collect::<Vec<_>>()
+                .join(" → "),
+            respaldos.join("\n")
+        );
+        (titulo, detalle, respaldos)
+    }
     pub fn redactar(&self, r: &RegistroEscena) -> TextoEscena {
         let mut detalle = Vec::new();
         let mut texto=match &r.contenido {
-            ContenidoEscena::Plan{proponente:Some(id),habilitacion,ruta,previsto}=>{
-                let lugares=ruta.as_ref().map(|v|v.iter().map(|&id|self.lugar(id)).collect::<Vec<_>>().join(" → ")).unwrap_or_default();
-                format!("Querés alcanzar {}. {} aporta su experiencia ({}) y propone este recorrido: {lugares}.\nLa previsión sin demora es {}. El camino real podrá exigir más tiempo. Decidir cómo partir ocupa un día, incluso si cancelás.",self.lugar(r.destino_final),self.actor(*id),habilitacion.join(", "),previsto.map(formatear).unwrap_or_default())
-            }
-            ContenidoEscena::Plan{..}=>format!("Querés alcanzar {}, pero nadie del grupo conoce un recorrido fiable. Dedicás un día a reconocer la dirección general; tendrán que orientarse sobre la marcha.",self.lugar(r.destino_final)),
+            ContenidoEscena::Plan{propuestas}=>self.deliberacion(r,propuestas),
             ContenidoEscena::Preparacion{chequeo,configuracion}=>format!("Antes de partir de {}, {} calcula y reúne comida, agua y suministros.\n{}\nConsiguen {} animales de carga, {} caballos y {} camellos para el recorrido previsto.\n{}",self.lugar(r.lugar),self.actor(chequeo.responsable),self.chequeo(chequeo),configuracion.animales,r.caballos,r.camellos,reservas(&configuracion.reservas)),
             ContenidoEscena::CargaInicial{base,alternativa}=>format!("Durante la preparación, {} evalúan cómo llevar las provisiones. El peso obliga a decidir.\nEvitar la demora:\n{}\nLlevar un animal menos:\n{}",r.participantes.iter().map(|&id|self.actor(id)).collect::<Vec<_>>().join(", "),self.configuracion(base,r.plan_visible),self.configuracion(alternativa,r.plan_visible)),
             ContenidoEscena::Incompleto{inicial:true,..}=>"Conseguís menos provisiones de las que habían calculado. No sabés si alcanzarán. Podés partir con lo reunido o cancelar y devolver los suministros.".into(),
             ContenidoEscena::Incompleto{falta_comida,falta_agua,..}=>format!("En {} queda una ración diaria para todos, pero la previsión restante señala insuficiencia de {}{}. Debés decidir si seguir o detener el viaje.",self.lugar(r.lugar),if *falta_comida{"alimento "}else{""},if *falta_agua{"agua"}else{""}),
+            ContenidoEscena::PasoMontanoso(p)=>self.detalle_paso(r,p),
+            ContenidoEscena::Desplazamiento(d) if d.pasaje=>format!("Pasaje contratado: {} → {}. La tripulación del carguero conduce este tramo del recorrido contratado.",self.lugar(d.origen),self.lugar(d.destino)),
             ContenidoEscena::Desplazamiento(d)=>{
                 let lider=self.actor(d.chequeos[0].responsable);let viajeros=r.participantes.iter().map(|&id|self.actor(id)).collect::<Vec<_>>().join(", ");
                 let inicio=match d.medio {
@@ -108,14 +279,10 @@ impl Narrador<'_> {
                     t.push_str(&format!("\n{} comienza este tramo con {}.",self.actor(*actor),estados.join(" y ")));
                 }
                 for (i,m) in d.mitades.iter().enumerate(){
-                    t.push_str(&format!("\nEn {}, la mitad {} requiere {}: base {} horas{},{}{}{}; carga añadida {}.",self.lugar(m.lugar),if i==0{"de salida"}else{"de llegada"},formatear(m.duracion),m.horas_base,if m.pequena{"; Pequeño divide esa base por dos"}else if m.vasta{"; Vasto duplica esa base"}else{"; tamaño normal"},if m.terreno_lento{" el terreno obliga a la montura a medir sus apoyos y usar el paso a pie;"}else{""},if m.animal_limitante{" el animal de carga limita la velocidad;"}else{""},if m.estado_horas>0{format!(" los estados limitantes añaden {} horas;",m.estado_horas)}else{String::new()},formatear(m.demora_carga)));
+                    t.push_str(&format!("\nEn {}, la mitad {} requiere {}: base {} horas{},{}{}{}; carga añadida {}.",self.lugar(m.lugar),if i==0{"de salida"}else{"de llegada"},formatear(m.duracion),m.horas_base,if m.pequena{"; Pequeño divide esa base por dos"}else if m.vasta{"; Vasto duplica esa base"}else{"; tamaño normal"},if m.terreno_lento{" el terreno exige un avance lento y cuidadoso;"}else{""},if m.animal_limitante{" los animales ralentizan el avance;"}else{""},if m.estado_horas>0{format!(" los estados limitantes añaden {} horas;",m.estado_horas)}else{String::new()},formatear(m.demora_carga)));
                     t.push_str(&format!("\n{}",self.chequeo(&d.chequeos[i])));
                     if m.medio==Medio::Pie && d.medio!=Medio::Pie {
                         t.push_str("\nAl faltar una montura, un integrante continúa a pie y el grupo acompaña ese paso. Se conserva el chequeo de Cabalgar ya realizado.");
-                    }
-                    if m.terreno_lento {
-                        let referencia=if m.pequena{m.horas_base/2}else if m.vasta{m.horas_base*2}else{m.horas_base};
-                        t.push_str(&format!("\nSin la restricción del terreno, esa mitad habría requerido {referencia} horas antes de carga y otras demoras."));
                     }
                     if let Some(inc)=&d.incidente && inc.lugar==m.lugar {t.push_str(&format!("\n{}",self.incidente(d.medio,inc)));}
                 }
@@ -184,6 +351,9 @@ impl Narrador<'_> {
         if let Some(cierre) = r.cierre {
             let razon = match cierre {
                 CierreViaje::Llegada => None,
+                CierreViaje::InterrumpidoPorEvento => {
+                    Some("Los acontecimientos ponen fin al viaje.")
+                }
                 CierreViaje::SinRecursos => Some(
                     "No reunís una ración diaria de ambos recursos para todos. El viaje termina aquí.",
                 ),
@@ -197,12 +367,36 @@ impl Narrador<'_> {
                 texto.push_str(&format!("\n{razon}"));
             }
         }
-        // El detalle comparte la misma proyección pública; nunca incluye el estado privado.
-        detalle.push(texto.clone());
+        // El desglose conserva el desarrollo completo, pero la lectura inicial
+        // prioriza lo ocurrido y sus consecuencias. Ambos respetan la privacidad.
+        let lugar_descrito = matches!(
+            &r.contenido,
+            ContenidoEscena::Desplazamiento(_) | ContenidoEscena::Llegada { .. }
+        )
+        .then(|| lugar_paisaje(r));
+        let descripcion = lugar_descrito
+            .and_then(|id| self.0.presentacion().lugar(id))
+            .map(|l| l.descripcion())
+            .filter(|d| !d.is_empty());
+        let resumen = self.resumen(r);
+        // El paisaje sitúa al jugador antes de narrar el desplazamiento.
+        // Es composición del relato, sin memoria de lugares ya descritos.
+        let resumen = if let Some(descripcion) = descripcion {
+            texto = format!("{descripcion}\n\n{texto}");
+            format!("{descripcion}\n\n{resumen}")
+        } else {
+            resumen
+        };
+        detalle.push(texto);
         TextoEscena {
-            titulo: titulo(r.tarjeta).into(),
-            texto,
+            titulo: match &r.contenido {
+                ContenidoEscena::PasoMontanoso(p) => pasos_montanosos::titulo_momento(p.momento),
+                _ => titulo(r.tarjeta),
+            }
+            .into(),
+            texto: resumen,
             detalle,
+            expresion: expresion_escena(&r.contenido),
         }
     }
     fn incidente(&self, medio: Medio, i: &IncidenteResuelto) -> String {
@@ -250,6 +444,7 @@ fn titulo(t: ClaveTarjeta) -> &'static str {
         ClaveTarjeta::Caballo => "Al ritmo de los caballos",
         ClaveTarjeta::Camello => "Sobre el paso de los camellos",
         ClaveTarjeta::Navegar => "Una travesía en barco",
+        ClaveTarjeta::PasoMontanoso => "Cruzar el paso montañoso",
         ClaveTarjeta::Forrajeo => "Buscar alimento y agua",
         ClaveTarjeta::Sobrecarga => "Una carga difícil de llevar",
         ClaveTarjeta::Llegada => "Llegada",
@@ -257,8 +452,8 @@ fn titulo(t: ClaveTarjeta) -> &'static str {
 }
 pub(crate) fn opcion(o: OpcionViaje) -> &'static str {
     match o {
-        OpcionViaje::AceptarPlan => "Aceptar el plan",
-        OpcionViaje::OtraRuta => "Partir por otro camino",
+        OpcionViaje::ElegirRuta(_) => "Elegir este camino",
+        OpcionViaje::Improvisar => "Improvisar el camino",
         OpcionViaje::Cancelar => "Cancelar el viaje",
         OpcionViaje::AceptarDemora => "Aceptar la demora",
         OpcionViaje::EvitarDemora => "Evitar la demora por carga",
@@ -276,17 +471,17 @@ mod pruebas {
     use super::*;
     use desert_tiger_core::{FraccionDia, InstanteAccion};
 
-    #[test]
-    fn sobrecarga_oculta_prevision_y_monturas_conservan_relato_propio() {
-        struct Cero;
-        impl desert_tiger_core::azar::FuenteAzar for Cero {
-            fn elegir_indice(
-                &mut self,
-                _: std::num::NonZeroUsize,
-            ) -> Result<usize, desert_tiger_core::azar::ErrorFuenteAzar> {
-                Ok(0)
-            }
+    pub(super) struct Cero;
+    impl desert_tiger_core::azar::FuenteAzar for Cero {
+        fn elegir_indice(
+            &mut self,
+            _: std::num::NonZeroUsize,
+        ) -> Result<usize, desert_tiger_core::azar::ErrorFuenteAzar> {
+            Ok(0)
         }
+    }
+
+    pub(super) fn escenario() -> (ContenidoValidado, desert_tiger_core::Mundo, RegistroEscena) {
         let contenido = crate::cargar_contenido(
             &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
         )
@@ -309,11 +504,81 @@ mod pruebas {
             &mut Cero,
         )
         .unwrap();
-        let mut registro = match inicio.paso {
+        let registro = match inicio.paso {
             PasoAccion::Escena(r) => r,
             PasoAccion::Decision(d) => d.escena,
             _ => panic!(),
         };
+        (contenido, mundo, registro)
+    }
+
+    #[test]
+    fn deliberacion_distingue_companeros_soledad_y_propuestas() {
+        let (contenido, mut mundo, mut registro) = escenario();
+        let narrador = Narrador(&contenido);
+        let sin_plan = narrador.deliberacion(&registro, &[]);
+        assert!(sin_plan.contains("discutís con"));
+        assert!(sin_plan.contains("Nadie logra idear"));
+        registro.participantes.truncate(1);
+        let solo = narrador.deliberacion(&registro, &[]);
+        assert!(!solo.contains("discutís con") && !solo.contains("Nadie"));
+        assert!(solo.contains("No conocés lo bastante"));
+        let actor = mundo.actor_jugador();
+        mundo
+            .aplicar_lote(desert_tiger_core::LoteOperaciones::uno(
+                desert_tiger_core::OperacionMundo::AnadirCaracteristicaActor {
+                    actor,
+                    caracteristica: desert_tiger_core::Caracteristica::nueva("viajero".into())
+                        .unwrap(),
+                },
+            ))
+            .unwrap();
+        let origen = mundo.ubicacion_grupo();
+        let destino = destinos_disponibles(&mundo, actor)
+            .unwrap()
+            .into_iter()
+            .find(|l| !mundo.lugares_conectados(origen).unwrap().contains(l))
+            .unwrap();
+        let rumbos = crate::contexto_viaje::construir(&mundo, contenido.presentacion()).unwrap();
+        let contexto = ContextoAccion {
+            inicio: InstanteAccion {
+                fecha: mundo.fecha(),
+                fraccion: FraccionDia::CERO,
+            },
+            rumbos: &rumbos,
+        };
+        let inicio = iniciar(
+            &mut mundo,
+            SolicitudAccion::Viajar { actor, destino },
+            &contexto,
+            &mut Cero,
+        )
+        .unwrap();
+        let PasoAccion::Decision(d) = inicio.paso else {
+            panic!()
+        };
+        let ContenidoEscena::Plan { ref propuestas } = d.escena.contenido else {
+            panic!()
+        };
+        assert!(!propuestas.is_empty());
+        let texto = narrador.deliberacion(&d.escena, propuestas);
+        assert!(texto.contains("Vos proponés"));
+        assert!(texto.contains("recorrido que parece más rápido"));
+        assert!(!texto.contains("Nadie logra idear"));
+        for respaldo in propuestas
+            .iter()
+            .flat_map(|p| &p.respaldos)
+            .filter(|r| r.actor != actor)
+        {
+            assert!(texto.contains(&narrador.actor(respaldo.actor)));
+        }
+    }
+
+    #[test]
+    fn sobrecarga_oculta_prevision_y_monturas_conservan_relato_propio() {
+        let (contenido, mundo, mut registro) = escenario();
+        let actor = mundo.actor_jugador();
+        let destino = destinos_disponibles(&mundo, actor).unwrap()[0];
         registro.plan_visible = false;
         registro.tarjeta = ClaveTarjeta::Sobrecarga;
         registro.contenido = ContenidoEscena::Sobrecarga {
@@ -340,14 +605,21 @@ mod pruebas {
         assert!(!texto.texto.contains("123 días"));
         assert!(!texto.detalle.join(" ").contains("Tiempo total previsto"));
         registro.plan_visible = true;
-        assert!(narrador.redactar(&registro).texto.contains("123 días"));
+        assert!(
+            narrador
+                .redactar(&registro)
+                .detalle
+                .join(" ")
+                .contains("123 días")
+        );
         let chequeo =
             resolver_chequeo(&mundo, actor, AccionParticular::Cabalgar, 15, &mut Cero).unwrap();
         let desplazamiento = Desplazamiento {
+            pasaje: false,
             medio: Medio::Caballo,
             origen: registro.lugar,
             destino,
-            chequeos: [chequeo.clone(), chequeo],
+            chequeos: vec![chequeo.clone(), chequeo],
             mitades: vec![],
             incidente: None,
             viento: None,
@@ -357,6 +629,7 @@ mod pruebas {
         let caballo = narrador.redactar(&registro);
         registro.tarjeta = ClaveTarjeta::Camello;
         registro.contenido = ContenidoEscena::Desplazamiento(Desplazamiento {
+            pasaje: false,
             medio: Medio::Camello,
             ..desplazamiento
         });
@@ -364,5 +637,22 @@ mod pruebas {
         assert_ne!(caballo.titulo, camello.titulo);
         assert!(caballo.texto.contains("cascos"));
         assert!(camello.texto.contains("balance de los camellos"));
+        assert_eq!(camello.expresion, Some("scared"));
+        if let ContenidoEscena::Desplazamiento(d) = &mut registro.contenido {
+            for chequeo in &mut d.chequeos {
+                chequeo.exito = true;
+            }
+        }
+        assert_eq!(narrador.redactar(&registro).expresion, Some("happy"));
+        registro.contenido = ContenidoEscena::Incompleto {
+            inicial: false,
+            falta_comida: true,
+            falta_agua: false,
+        };
+        assert_eq!(narrador.redactar(&registro).expresion, Some("scared"));
+        registro.contenido = ContenidoEscena::Llegada { lugares: 2 };
+        assert_eq!(narrador.redactar(&registro).expresion, Some("happy"));
+        registro.contenido = ContenidoEscena::Plan { propuestas: vec![] };
+        assert_eq!(narrador.redactar(&registro).expresion, None);
     }
 }

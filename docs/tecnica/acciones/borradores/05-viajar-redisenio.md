@@ -1,7 +1,7 @@
 # Reglamento de la acción general `Viajar`
 
 > Estado: implementado; revisión estética conjunta pendiente.
-> Versión: 1.1. Fecha: 2026-10-24.
+> Versión: 1.2. Fecha: 2026-10-27.
 > [Pendientes](#pendientes) indica el cierre actual; no deben añadirse reglas
 > por analogía con versiones anteriores.
 
@@ -63,7 +63,7 @@ cada tarjeta. Las monturas y los animales de carga no son intercambiables.
 | Momento | Resolución |
 |---|---|
 | Destino | El jugador declara el Lugar al que quiere llevar al Grupo. |
-| Planificación | Se determinan las rutas rápida y larga y se busca un proponente válido. Sin él, se usa [`VIA-RUT-01`](#via-rut-01); con él, [`VIA-RUT-02`](#via-rut-02). |
+| Planificación | Vecinos: preparación directa. Otros destinos: propuestas, improvisación o cancelación mediante [`VIA-RUT-02`](#via-rut-02). |
 | Preparación | [`VIA-APR-01`](#via-apr-01) calcula y reúne provisiones. Se evalúan las configuraciones de carga y, si corresponde, [`VIA-APR-05`](#via-apr-05); se obtienen automáticamente los animales fijados. Si `CalcularProvisiones` fracasó, sigue [`VIA-APR-03`](#via-apr-03). |
 | Desplazamiento | Antes de cada conexión se elige el medio con los contadores actuales. Se presenta exactamente una tarjeta: [`VIA-DES-NAV`](#via-des-navegar), [`VIA-DES-CAB`](#via-des-cabalgar), [`VIA-DES-CAM`](#via-des-camello) o [`VIA-DES-AND`](#via-des-andar). |
 | Cierre de escena | Se aplican tiempo, consumo y consecuencias de cada escena. En un desplazamiento, salvo terminación expresa, el Grupo completa la conexión y el Lugar de destino de esa conexión pasa a ser el Lugar actual. |
@@ -85,42 +85,9 @@ por el mero hecho de interrumpir el viaje.
 
 ### 3.1. Construcción y elección de ruta
 
-La **ruta rápida** es la ruta válida con menor tiempo previsto sin demora,
-calculado con las reglas de tiempo. Se comparan días, no cantidad de conexiones;
-si varias empatan, se elige una al azar. El algoritmo para encontrarlas pertenece
-al diseño técnico.
-
-La **ruta larga** alcanza el mismo destino por otro camino y contiene más Lugares.
-Representa el recorrido de un Grupo sin conocimientos suficientes para planificar.
-Si `C` cuenta los Lugares de la rápida, incluidos origen y destino, añade un entero
-`E` que cumple:
-
-```text
-C ÷ 4 < E < C
-mínimo de E = parte entera(C ÷ 4) + 1
-máximo de E = C − 1
-Lugares de la ruta larga = C + E
-```
-
-Cualquier técnica puede construirla si produce una ruta válida con esos extremos
-y ese intervalo. Su duración se calcula con las mismas reglas que la rápida.
-
-Si el procedimiento no consigue una alternativa dentro del intervalo, se
-acepta una ruta con una cantidad de Lugares más parecida a la rápida, o incluso
-la propia ruta rápida. La falta de una alternativa larga no impide emprender el
-viaje. Si no existe ninguna ruta conectada hasta el destino, no se puede iniciar
-`Viajar`. La técnica inicial construye rutas sin repetir Lugares y se especifica
-en el contrato técnico; no introduce vueltas para alcanzar el intervalo.
-
-Puede proponer la ruta rápida cualquier Actor que cumpla al menos una condición:
-
-- Posee `Viajero`.
-- Posee `Explorador`.
-- Tiene una Relación `Conoce` con al menos `redondear hacia arriba(C ÷ 2)` Lugares
-  de la ruta rápida, contando ambos extremos. No necesitan ser consecutivos.
-
-No hay chequeo ni grados de aptitud entre candidatos; si hay varios, se sortea
-el proponente. La tarjeta de ruta determina la elección y la información visible.
+La planificación vigente se define en las [reglas de propuestas de caminos](../08-planificacion-rutas.md#2-reglas-del-juego).
+Incluye vecinos directos sin deliberación, propuestas de todos los viajeros,
+ruta improvisada y comparación temporal. Su sección 3 fija los algoritmos.
 
 ### 3.2. Medio de cada conexión
 
@@ -184,9 +151,20 @@ Un Lugar con `Pequeño` y `Vasto` a la vez es un error de diseño: no tiene fact
 definido. En una ruta, cada Lugar intermedio aporta una mitad de llegada y otra
 de salida; los extremos solo aportan una.
 
-Caballos y camellos usan la base de `Andar` en cada mitad `Montañoso`,
-`Pantanoso` o `Boscoso`, antes de aplicar tamaño. Basta una de esas Características:
-no acumulan efectos. El camello puede atravesar `Desierto` `Vasto` con su base
+En un Lugar con `paso` y `montanoso`, la base es **7 días por Lugar normal
+completo (84 horas por mitad)**, con cualquier medio y aunque haya animales.
+La regla rige planificación y ejecución antes de tamaño y demoras.
+
+En terreno `Montañoso` sin `paso`, todos los medios usan una base de **9 días** por
+Lugar normal completo (**108 horas por mitad**). Si el Grupo lleva alguna
+montura o animal de carga, incluso sin monturas suficientes para todos, la base
+es **10 días** (**120 horas por mitad**). Se aplica antes del tamaño y de las
+demoras adicionales, también al caminar; no cambia la acción particular ni su
+tabla de incidentes. No hay todavía una excepción por llevar un montaraz.
+
+En `Pantanoso` o `Boscoso`, caballos y camellos siguen usando la base de `Andar`,
+salvo que el Lugar sea también `Montañoso`: en ese caso prevalece la regla
+montañosa y no se acumulan efectos. El camello puede atravesar `Desierto` `Vasto` con su base
 propia, salvo que también tenga alguno de esos terrenos lentos. Sustituir la
 referencia temporal no cambia la tarjeta, su acción particular ni su tabla.
 
@@ -194,7 +172,8 @@ No se anota una velocidad numérica individual en cada Actor: el paso parte de
 las bases universales y solo cambia mediante reglas expresas.
 El Grupo acompaña al elemento limitante más lento. Un animal de carga limita el
 paso terrestre solo si su referencia es más lenta que la del Grupo; varios
-animales no vuelven a reducirlo y no limitan una conexión navegada. Ninguna otra
+animales no vuelven a reducirlo. Fuera de terreno `Montañoso`, no limitan una
+conexión navegada. Ninguna otra
 Característica altera las bases salvo regla expresa de este documento.
 
 El **tiempo previsto sin demora** suma las duraciones con medios, tamaños y
@@ -473,7 +452,8 @@ acciones diferentes pueden tener responsables diferentes.
 
 Cuando una regla necesita un Actor afectado sin otro criterio, se sortea entre
 los elegibles después de aplicar exclusiones; si queda uno, se lo elige.
-Este sorteo no reemplaza la selección del responsable ni la del proponente.
+Este sorteo no reemplaza la selección del responsable. Los proponentes se
+conservan según el contrato de planificación, sin sortear uno solo.
 
 | Acción | Capacidad evaluada | Modificadores propios | Uso en `Viajar` |
 |---|---|---|---|
@@ -514,10 +494,25 @@ su propio orden, tono y forma de presentar la información; puede adaptarlos
 sin modificar las demás. Las cantidades visibles proceden siempre de las
 cuentas del viaje y las unidades alimenticias permanecen ocultas.
 
-Cada viñeta explica qué ocurrió y por qué mediante la ficción y los datos útiles.
-Identifica circunstancias relevantes, responsable, intento, causas de facilidad
-o dificultad, tiempo, consumo y consecuencias. Evita valoraciones vagas cuando
-puede explicar la causa concreta.
+La deliberación previa tiene su párrafo compuesto y paginación según el
+[contrato de planificación](../08-planificacion-rutas.md#43-vista-pública-y-narración).
+Para las demás viñetas se conservan los siguientes niveles de lectura:
+
+- **Relato principal:** entre una y tres oraciones en segunda persona, como un
+  narrador que te cuenta lo que vivís. Sitúa el intento, cuenta el acontecimiento
+  principal con su causa conocida y comunica el resultado o la decisión pendiente.
+  Mantiene el tono dramático del medio y las circunstancias, sin enumerar cuentas.
+- **Detalles, a petición del jugador:** desarrollo del recorrido, responsables,
+  tiradas, Características, tiempos, carga, consumo y reservas concretas. Conserva
+  la información revelable exigida por las tarjetas, organizada para consultar
+  cómo se produjo el resultado.
+
+El relato principal siempre comunica las consecuencias que cambian la situación:
+una separación y a quién afecta, una montura perdida, un naufragio, hambre, sed,
+reservas agotadas y el Lugar alcanzado o donde se interrumpe el viaje. Ante una
+decisión explica el problema y el sentido de las alternativas; las cantidades
+exactas y sus desgloses quedan en Detalles. Una tirada fallida no se narra como
+una llegada fallida si las reglas permitieron completar la conexión.
 
 Hace visibles la composición del Grupo y cualquier efecto de su cantidad de
 integrantes, las Características y la carga cuando alteren el resultado.
@@ -529,16 +524,15 @@ integrantes, las Características y la carga cuando alteren el resultado.
 | Carga | Peso soportado por Actores, límite conjunto, exceso en kg y horas añadidas; hacer visible el efecto de un animal limitante. |
 | Provisiones | Cantidades concretas de carne seca, panes, queso, pescado, botas y litros. Nunca unidades alimenticias. |
 | Chequeos | Cada tarjeta decide si revela dificultad, cara, bonos y total; siempre relaciona causas y resultado. Navegación exige el detalle indicado en su tarjeta. |
-| Incertidumbre inicial | Sin proponente no se revela la ruta ni su previsión. `VIA-APR-01` muestra responsable, capacidades y cantidades obtenidas, pero no la necesidad base ni si alcanzarán. |
+| Incertidumbre inicial | Al improvisar no se revela la ruta ni su previsión. `VIA-APR-01` muestra responsable, capacidades y cantidades obtenidas, pero no la necesidad base ni si alcanzarán. |
 
-El criterio actual para los desplazamientos es narrarlos en segunda persona,
-desde el jugador, como un relato integrado y cronológico del recorrido,
-descubrimientos e incidentes. Estos se narran en el Lugar donde suceden.
-No se separa una descripción genérica de un informe numérico.
-Identifican a quienes viajaron y su cierre declara qué Lugar alcanzó el Grupo
-o dónde y por qué terminó el viaje.
+Los desplazamientos sitúan el incidente en el Lugar donde sucede y distinguen
+la elección pendiente del movimiento confirmado. El relato breve prioriza el
+suceso relevante; Detalles conserva el orden de las mitades, sus descubrimientos,
+participantes y todas las causas y consecuencias registradas. Esta jerarquía no
+elimina escenas, chequeos ni pasos de la simulación.
 
-El cierre reúne todo el consumo de la viñeta: enumera cada comida realmente
+En Detalles, el cierre reúne todo el consumo de la viñeta: enumera cada comida realmente
 consumida y el agua bebida, aclara que se consumieron durante el recorrido y
 muestra reservas finales. No interrumpe la narración en cada frontera de 24 horas.
 Indica cuántos períodos de consumo completó la viñeta; si no se completó ninguno,
@@ -563,31 +557,20 @@ disparadores, resultados, decisiones y requisitos propios.
 
 ### 8.1. Planificación
 
-<a id="via-rut-01"></a>
-#### VIA-RUT-01 — Partir sin un plan
+Las reglas vigentes y el protocolo están en el [contrato de propuestas](../08-planificacion-rutas.md).
 
-**Resolución; 24 horas, antes de crear reservas.** Ocurre si no hay proponente
-válido. Adopta la ruta larga y la mantiene oculta. Explica que el Grupo conoce
-la dirección general, pero carece de un recorrido fiable y se orientará sobre
-la marcha. No muestra duración, provisiones ni dificultades y no permite cancelar.
-Sigue `VIA-APR-01`; el día transcurrido no consume reservas todavía inexistentes.
+<a id="via-rut-01"></a>
+#### VIA-RUT-01 — Histórico
+
+Ya no se emite la partida automática sin plan: incluso sin propuestas se puede
+improvisar o cancelar. Los vecinos pasan directamente a la preparación.
 
 <a id="via-rut-02"></a>
-#### VIA-RUT-02 — Propuesta de ruta
+#### VIA-RUT-02 — Propuestas de caminos
 
-**Decisión; 24 horas, antes de crear reservas.** Identifica al proponente y el
-conocimiento que lo habilita; describe principales Lugares, medios, dificultades
-conocidas y tiempo previsto sin demora, sin garantizar duración real.
-
-| Opción | Consecuencia |
-|---|---|
-| Aceptar el plan | Adopta la ruta rápida y sigue `VIA-APR-01`. |
-| Rechazarlo y partir por otro camino | Adopta la ruta larga y sigue `VIA-APR-01`. |
-| Cancelar | Termina `Viajar` antes de partir. |
-
-No hay chequeo: `Viajar` calcula la ruta y sus estimaciones. El día pasa
-cualquiera sea la elección, sin consumo de reservas. No revela estimaciones
-de alimento o agua, necesidad base ni el cálculo posterior de aprovisionamiento.
+La [sección 2 del contrato 08](../08-planificacion-rutas.md#2-reglas-del-juego)
+define candidatos, elecciones, duración y resultado; las secciones 4 y 5 definen
+el protocolo y la previsualización, sin cambiar las tarjetas de desplazamiento.
 
 <a id="via-desplazamiento"></a>
 ### 8.2. Desplazamientos
@@ -704,7 +687,7 @@ camellos si hay suficientes antes de recurrir a pie.
 
 **Presentación y cierre.** Transmite rapidez, amplitud y grandes vistas,
 sin presuponer un paisaje. En terreno lento mantiene al Grupo montado y explica
-la causa: pendientes que obligan a medir apoyos en `Montañoso`, suelo incierto
+la causa: pendientes que ralentizan el avance en `Montañoso`, suelo incierto
 en `Pantanoso` u obstáculos y paso estrecho en `Boscoso`. Informa duración
 de la mitad afectada y cuánto habría tomado sin la restricción.
 
