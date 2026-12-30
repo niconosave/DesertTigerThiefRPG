@@ -591,9 +591,13 @@ Los objetos ya existen en el mundo, con sus características y relaciones (el
 cofre de Darun, la Copa de las Dos Mareas). El hilo de Ariadna cabe ahí.
 
 **Lo que falta, revisando el código:**
-- **un evento no puede dar ni quitar un objeto**, ni crear o quitar una
+- ~~**un evento no puede dar ni quitar un objeto**, ni crear o quitar una
   relación (salvo esclavizar). Sí puede dar y quitar características. Hacer
-  gobernador al jugador o darle el hilo no se puede escribir hoy;
+  gobernador al jugador o darle el hilo no se puede escribir hoy;~~ Corregido
+  en [fichas que valen](./fichas-que-valen.md), §2.3: un evento sí puede darle
+  un objeto a alguien. No puede cambiar el dueño, ni crear o quitar relaciones
+  salvo esclavizar y conocer, ni cambiar las características de un lugar.
+  Hacer gobernador al jugador no se puede escribir hoy;
 - **el grupo para todos** (§2.5);
 - **reglas que respalden lo que las fichas dicen:** hoy «preso» no retiene a
   nadie.
