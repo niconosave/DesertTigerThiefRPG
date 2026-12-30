@@ -2,8 +2,8 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesto (2026-12-29), para aprobar |
-| Versión | 0.1 |
+| Estado | Aprobado (2026-12-30) |
+| Versión | 0.2 |
 | Fecha | 2026-12-29 |
 | Diseño | [Los comentarios de los personajes](../../diseno/comentarios-de-los-personajes.md), §1 a §10 |
 | Desarrolla | Más personalidades ([mejoras futuras](../../pendientes/mejoras-futuras.md)); los comentarios entre oficios ([preparación, §27.7](../../diseno/preparacion-antes-del-combate.md)) |
@@ -42,7 +42,7 @@ característica (su nombre y su descripción para el jugador siguen en
         (clave: "recto", colores: [Blanco]),
         (clave: "impulsivo", colores: [Rojo]),
         (clave: "valiente", colores: [Rojo, Blanco]),
-        (clave: "astuto", colores: [Azul, Negro]),
+        (clave: "cauto", colores: [Azul, Negro]),
     ],
 )
 ```
@@ -75,21 +75,26 @@ Solo las que tiene alguien. Las demás se crean cuando alguien las necesite.
 | recto | blanco | ordenado | Ashur, Dahran, Zulema |
 | impulsivo | rojo | agresivo | Samir, Gorun |
 | valiente | rojo y blanco | agresivo (Nadin) | Nadin |
-| astuto | azul y negro | cauto | Rashak, Hazek, el cazador, Kazir, Miraz, Neshra, Sahmun, Zahrim |
+| ~~astuto~~ cauto | azul y negro | ~~cauto~~ (sigue) | Rashak, Hazek, el cazador, Kazir, Miraz, Neshra, Sahmun, Zahrim |
 
-Agresivo, cauto y ordenado **desaparecen** de `caracteristicas.ron`. Cauto pasa
+~~Agresivo, cauto y ordenado **desaparecen** de `caracteristicas.ron`. Cauto pasa
 entero a astuto porque su descripción ya era azul y negro: «sopesa los
-riesgos» (azul), «busca oportunidades» (negro) *(agregado mío)*. Orgulloso no
-es una personalidad y queda como está.
+riesgos» (azul), «busca oportunidades» (negro) *(agregado mío)*.~~
+Agresivo y ordenado **desaparecen** de `caracteristicas.ron`. **Cauto queda**,
+con azul y negro (usuario): no quiere correr riesgos, y menos sin buena
+información; no tiene por qué ser inteligente. **Astuto es otra cosa**: el
+inteligente, que entiende lo complicado y ve los detalles que a otros se les
+pasan. Es **azul solo**, y se crea cuando alguien lo tenga. Orgulloso no es
+una personalidad y queda como está.
 
-Las descripciones *(agregado mío; el usuario las cambia)*:
+Las descripciones *(agregado mío; el usuario las cambia)*. La de cauto cambia para que diga lo que dijo el usuario:
 
 | Clave | Descripción |
 |---|---|
 | recto | Hace lo que es correcto y cumple su deber; quiere un plan y que cada uno haga su parte. |
 | impulsivo | Hace lo que siente en el momento: es directo y no le gustan las vueltas. |
 | valiente | Va al frente con ganas, pero su deber lo frena; no deja solos a los suyos. |
-| astuto | Piensa antes de actuar, busca su oportunidad y prefiere que no lo vean venir. |
+| cauto | No corre riesgos sin necesidad, ni sin saber bien dónde se mete. |
 
 ### 2.4. Lo que hace cada color en la reunión
 
@@ -267,15 +272,27 @@ Para todo el juego (usuario). Va en la partida, no en la viñeta.
 
 - **La cuenta**: cuántas líneas de comentarios escuchó el jugador hace poco.
 - **Sube 1 por línea** de comentario dicha.
-- **Baja 2 por minuto real**.
-- **Un comentario sale solo si**, sumando sus líneas, la cuenta **no pasa de
-  4**. Si pasaría, no sale, aunque se cumplan sus condiciones.
+- **Baja 2 por minuto real**, hasta cero.
+- ~~**Un comentario sale solo si**, sumando sus líneas, la cuenta **no pasa de
+  4**. Si pasaría, no sale, aunque se cumplan sus condiciones.~~
+- **Un límite alto, para que se acumule** (usuario): hay ratos de mucha charla
+  y ratos de poca.
+- **Pasado el límite, un chequeo al azar** (usuario): cuanto más se pasa, más
+  difícil. Así los personajes se van callando de a poco, y no de golpe.
 - Las frases de la reunión (el espía, las propuestas, las preguntas) **no
   suman** y salen siempre.
 
-Los números son míos y se ajustan jugando: con la cuenta vacía entran dos
-intercambios seguidos; después, un comentario de una línea cada medio minuto,
-o un intercambio de dos cada minuto.
+Cómo se calcula *(números míos; se ajustan jugando)*:
+
+- **Límite: 8 líneas.** Si con las líneas del comentario la cuenta no pasa de
+  8, sale.
+- Si pasa, **el exceso** es cuántas líneas pasa. Sale con probabilidad
+  **(8 − exceso) / 8**: pasarse por 1 es 7 de 8; por 4, la mitad; por 8 o más,
+  nunca.
+- Si no sale, la cuenta no cambia.
+
+Con la cuenta vacía entran cuatro intercambios de dos seguidos; de ahí en más
+cuesta cada vez más, y en cuatro minutos callados la cuenta vuelve a cero.
 
 **El reloj** es el real. En las pruebas, un reloj fijo, para que den siempre
 lo mismo.
@@ -311,7 +328,7 @@ la armadura del grupo, y no la sumo para un solo comentario.
 
 | Pieza | Dónde | Qué pasa |
 |---|---|---|
-| Las personalidades | `content/base/caracteristicas.ron`, `personalidades.ron` | **Cambian:** salen agresivo, cauto y ordenado; entran recto, impulsivo, valiente y astuto, con su tabla de colores (nueva) |
+| Las personalidades | `content/base/caracteristicas.ron`, `personalidades.ron` | **Cambian:** salen agresivo, cauto y ordenado; entran recto, impulsivo y valiente; cauto queda; con su tabla de colores (nueva) |
 | Los actores | `content/base/actors/*.ron` | **Cambian:** las personalidades nuevas (§2.3) y las relaciones nuevas (§3) |
 | La personalidad de la ficha | `encuentros/mod.rs` (`Personalidad`), `generacion/colocacion.rs`, `generacion/vocabulario.rs` | **Cambian:** un conjunto de colores |
 | La tabla en el núcleo | `encuentros/equipo.rs` (`ClasesPersonaje`), `desert-tiger-app/src/clases.rs` | **Cambian:** llevan la tabla de personalidades |
@@ -341,8 +358,8 @@ Solo las que protegen algo importante:
 
 1. **A rajatabla:** una entrada con una condición que no se cumple nunca sale.
 2. **La más precisa:** entre dos que se cumplen, sale la de más condiciones.
-3. **La economía:** con el reloj fijo, después de cuatro líneas no sale otro
-   comentario; con dos minutos más, sí.
+3. **La economía:** con el reloj fijo, hasta el límite sale siempre;
+   pasándose por 8, nunca; y con cuatro minutos más, vuelve a salir.
 4. **El contenido se revisa:** dos personalidades con los mismos colores, un
    actor que repite un color y una condición con un nombre que no existe dan
    error.

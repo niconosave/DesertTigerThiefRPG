@@ -579,3 +579,15 @@ varios archivos RON, y el diseñador puede agregar más cosas.
   Pero rojo y blanco sí se parece a valiente, y queda para Nadin. Agresivo,
   que era el rojo solo, pasa a **impulsivo**.
 - Se sigue discutiendo mientras se trabaja.
+
+## 11. Respuestas (2026-12-30)
+
+- **Economía**: un máximo más alto, para que se acumule y haya ratos de mucha
+  y de poca charla. Pasado el límite, un chequeo al azar, más difícil cuanto
+  más se pasa, para que los comentarios bajen de a poco y no de golpe
+  ([contrato 24, §7](../tecnica/acciones/24-comentarios-de-los-personajes.md)).
+- **Cauto no es astuto.** Cauto no quiere correr riesgos, y menos sin buena
+  información; no tiene por qué ser inteligente: **azul y negro**, y sigue
+  llamándose cauto. Astuto es el inteligente, que entiende lo complicado y ve
+  los detalles que a otros se les pasan: **azul solo**.
+- Se trabaja en la rama del ataque y el rescate.
