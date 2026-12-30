@@ -2112,7 +2112,7 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
     };
     // Las clases de personaje (contrato 18, §3.4); sin `clases.ron`, todos
     // son personas con espada. Con él, `equipamiento.ron` es obligatorio.
-    let clases = match fs::read_to_string(raiz_canonica.join("clases.ron")) {
+    let mut clases = match fs::read_to_string(raiz_canonica.join("clases.ron")) {
         Ok(texto) => {
             let equipamiento = fs::read_to_string(raiz_canonica.join("equipamiento.ron"))
                 .map_err(|e| {
@@ -2150,6 +2150,26 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
                 format!("clave en clases.ron y en caracteristicas.ron: {}", c.clave),
             ));
         }
+    }
+    // Las personalidades y sus colores (contrato 24, §2): cada una es una
+    // característica, las frases nombran solo las que hay, y ningún actor
+    // repite colores.
+    if let Ok(texto) = fs::read_to_string(raiz_canonica.join("personalidades.ron")) {
+        clases
+            .con_personalidades(&texto)
+            .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?;
+    }
+    if let Some(t) = clases.nucleo.personalidades().iter().find(|t| !caracteristicas.contains_key(t.clave.como_str())) {
+        return Err(error_mundo(ClaseDiagnosticoContenido::ValorInvalido, format!("personalidades.ron: {} no está en caracteristicas.ron", t.clave.como_str())));
+    }
+    frases
+        .revisar_personalidades(|p| clases.nucleo.personalidades().iter().any(|t| t.clave.como_str() == p))
+        .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?;
+    for actor in &datos.actores {
+        clases
+            .nucleo
+            .personalidad_de(actor.caracteristicas.iter())
+            .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, format!("actor {:?}: {e}", actor.id)))?;
     }
     // Un actor no tiene dos clases.
     for actor in &datos.actores {

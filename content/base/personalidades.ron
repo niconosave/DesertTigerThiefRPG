@@ -1,0 +1,13 @@
+// Las personalidades y sus colores (contrato 24, §2). Cada clave es una
+// característica de caracteristicas.ron. Dos personalidades no tienen los
+// mismos colores. Un personaje puede tener varias, sin repetir colores; si
+// la combinación entera tiene su propio nombre, se usa ese.
+// Colores: Blanco, Azul, Negro, Rojo, Verde.
+(
+    personalidades: [
+        (clave: "recto", colores: [Blanco]),
+        (clave: "impulsivo", colores: [Rojo]),
+        (clave: "valiente", colores: [Rojo, Blanco]),
+        (clave: "cauto", colores: [Azul, Negro]),
+    ],
+)

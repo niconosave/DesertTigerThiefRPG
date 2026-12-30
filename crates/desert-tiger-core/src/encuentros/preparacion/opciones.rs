@@ -152,12 +152,12 @@ impl Encuentro {
         let pasó = sin_alarma.is_some();
         let escondido = self
             .integrantes()
-            .find(|f| f.personalidad.cauto || self.conoce_el_lugar(f))
+            .find(|f| f.quiere_saber_antes() || self.conoce_el_lugar(f))
             .filter(|_| pasó)
             .map(|f| f.id);
         let sin_plan = self
             .integrantes()
-            .find(|f| f.personalidad.agresivo)
+            .find(|f| f.personalidad.tiene(Color::Rojo))
             .map(|f| f.id);
         let carga = self
             .integrantes()

@@ -3,7 +3,7 @@
     nombre: "Zulema",
     biografia: "Organiza los contratos de escolta de Nuris al servicio de Miraz. Empezó llevando cuentas de comerciantes y se ganó una posición cumpliendo lo acordado. Necesita guerreros para defender los convoyes; ofrece trabajo con obligaciones concretas, no promesas gratuitas.",
     ubicacion_inicial: EnLugar("nuris"),
-    caracteristicas: ["hombreTigre", "mujer", "administrador", "ordenado"],
+    caracteristicas: ["hombreTigre", "mujer", "administrador", "recto"],
     relaciones: [
         (tipo: Sirviente, destino: Actor("miraz")),
         (tipo: Debe, destino: Concepto("cumplir_acuerdos_escolta")),

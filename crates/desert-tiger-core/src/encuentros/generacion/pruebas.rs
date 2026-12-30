@@ -2887,7 +2887,7 @@ fn el_espia_conoce_el_lugar_y_cuenta_de_oidas() {
         let ultimo = e.fichas.iter().rposition(|f| f.aliado).unwrap();
         e.fichas[ultimo].clase_personaje = Some(IdClasePersonaje(clase));
         // A alguien se le tiene que ocurrir espiar (§15.1).
-        e.fichas[ultimo].personalidad.cauto = true;
+        e.fichas[ultimo].personalidad = Personalidad::de(&[Color::Azul, Color::Negro]);
         e.conoce_especiales = e.calcular_conoce_especiales();
         (e.fichas[ultimo].id, e)
     };
@@ -2948,7 +2948,7 @@ fn aplicar_la_preparacion() {
     .unwrap();
     base.civilizado = true;
     let primero = base.fichas.iter().position(|f| f.aliado).unwrap();
-    base.fichas[primero].personalidad.cauto = true;
+    base.fichas[primero].personalidad = Personalidad::de(&[Color::Azul, Color::Negro]);
     let r = base.clone().reconocer(&mut Lcg(7)).unwrap().unwrap();
     let plan = |e: &Encuentro| {
         e.direccion
@@ -3003,7 +3003,7 @@ fn aplicar_la_preparacion() {
     assert_eq!(e.alarma, llegada.unwrap().con_alarma());
     // Nadie cauto ni que conozca el lugar: no hay espía.
     let mut e = base.clone();
-    e.fichas[primero].personalidad.cauto = false;
+    e.fichas[primero].personalidad = Personalidad::default();
     assert_eq!(e.reconocer(&mut Lcg(7)).unwrap(), None);
 }
 
@@ -3240,7 +3240,7 @@ fn con_otra_hora_el_mismo_plano_y_la_misma_gente() {
             // A alguien se le tiene que ocurrir espiar (contrato 21, §15.1).
             for e in [&mut tarde, &mut noche] {
                 let primero = e.fichas.iter().position(|f| f.aliado).unwrap();
-                e.fichas[primero].personalidad.cauto = true;
+                e.fichas[primero].personalidad = Personalidad::de(&[Color::Azul, Color::Negro]);
             }
             let caso = format!("{nombre} {s}");
             // El segundo reconocimiento conserva las formas de entrar y no

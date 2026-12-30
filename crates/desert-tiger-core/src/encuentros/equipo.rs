@@ -294,6 +294,15 @@ pub struct ClasesPersonaje {
     /// Las que vigilan bien y las que tienen honor (contrato 21, §15).
     vigias: Vec<IdClasePersonaje>,
     honor: Vec<IdClasePersonaje>,
+    /// Las personalidades con sus colores (contrato 24, §2.1).
+    personalidades: Vec<TipoPersonalidad>,
+}
+
+/// Una personalidad del contenido: la característica y sus colores.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TipoPersonalidad {
+    pub clave: Caracteristica,
+    pub colores: Personalidad,
 }
 
 /// Qué clase usa cada participante sin nombre que pelea.
@@ -348,6 +357,7 @@ impl ClasesPersonaje {
             especiales,
             vigias: vec![],
             honor: vec![],
+            personalidades: vec![],
         })
     }
     /// Suma las clases que vigilan bien y las que tienen honor (contrato
@@ -367,6 +377,61 @@ impl ClasesPersonaje {
         self.vigias = vigias;
         self.honor = honor;
         Ok(self)
+    }
+    /// Suma las personalidades (contrato 24, §2.1): sin colores repetidos
+    /// entre dos, y ninguna sin colores.
+    pub fn con_personalidades(mut self, tipos: Vec<TipoPersonalidad>) -> Result<Self, String> {
+        for (i, t) in tipos.iter().enumerate() {
+            let nombre = t.clave.como_str();
+            if t.colores.vacia() {
+                return Err(format!("personalidad {nombre} sin colores"));
+            }
+            if let Some(otra) = tipos[..i]
+                .iter()
+                .find(|o| o.colores == t.colores || o.clave == t.clave)
+            {
+                return Err(format!(
+                    "personalidades {} y {nombre} repetidas",
+                    otra.clave.como_str()
+                ));
+            }
+        }
+        self.personalidades = tipos;
+        Ok(self)
+    }
+    pub fn personalidades(&self) -> &[TipoPersonalidad] {
+        &self.personalidades
+    }
+    /// Los colores de las personalidades de un actor (contrato 24, §2.2):
+    /// error si dos repiten un color, o si la combinación entera tiene su
+    /// propio nombre y no se usa ese.
+    pub fn personalidad_de<'c>(
+        &self,
+        caracteristicas: impl Iterator<Item = &'c Caracteristica>,
+    ) -> Result<Personalidad, String> {
+        let mut colores = Personalidad::default();
+        let mut cuantas = 0;
+        for c in caracteristicas {
+            if let Some(t) = self.personalidades.iter().find(|t| t.clave == *c) {
+                if colores.se_cruza(t.colores) {
+                    return Err(format!(
+                        "personalidades que repiten un color: {}",
+                        c.como_str()
+                    ));
+                }
+                colores = colores.junto(t.colores);
+                cuantas += 1;
+            }
+        }
+        if cuantas > 1
+            && let Some(t) = self.personalidades.iter().find(|t| t.colores == colores)
+        {
+            return Err(format!(
+                "esas personalidades juntas son {}",
+                t.clave.como_str()
+            ));
+        }
+        Ok(colores)
     }
     /// Si la clase vigila bien.
     pub fn vigila_bien(&self, id: IdClasePersonaje) -> bool {
@@ -950,5 +1015,46 @@ mod pruebas {
         e.defensor.equipo.escudo = Some(Escudo::Chico);
         assert_eq!(salvaciones(&e, flecha).count(), 0);
         assert_eq!(salvaciones(&e, ESPADA).count(), 1);
+    }
+}
+
+#[cfg(test)]
+mod pruebas_personalidades {
+    use super::*;
+
+    /// Contrato 24, §2: los colores no se repiten entre personalidades ni
+    /// en un actor, y una combinación con nombre usa ese nombre.
+    #[test]
+    fn las_personalidades_no_se_repiten() {
+        let c = |k: &str| Caracteristica::nueva(k.into()).unwrap();
+        let tipo = |k: &str, colores: &[Color]| TipoPersonalidad {
+            clave: c(k),
+            colores: Personalidad::de(colores),
+        };
+        let base = || (*ClasesPersonaje::de_prueba()).clone();
+        assert!(
+            base()
+                .con_personalidades(vec![
+                    tipo("cauto", &[Color::Azul, Color::Negro]),
+                    tipo("otro", &[Color::Negro, Color::Azul]),
+                ])
+                .is_err()
+        );
+        let clases = base()
+            .con_personalidades(vec![
+                tipo("recto", &[Color::Blanco]),
+                tipo("impulsivo", &[Color::Rojo]),
+                tipo("valiente", &[Color::Rojo, Color::Blanco]),
+                tipo("cauto", &[Color::Azul, Color::Negro]),
+            ])
+            .unwrap();
+        let de = |claves: &[&str]| {
+            let v: Vec<_> = claves.iter().map(|k| c(k)).collect();
+            clases.personalidad_de(v.iter())
+        };
+        assert!(de(&["valiente", "recto"]).is_err());
+        assert!(de(&["impulsivo", "recto"]).is_err());
+        let p = de(&["impulsivo", "cauto", "fuerte"]).unwrap();
+        assert!(p.tiene(Color::Rojo) && p.tiene(Color::Azul) && !p.tiene(Color::Blanco));
     }
 }

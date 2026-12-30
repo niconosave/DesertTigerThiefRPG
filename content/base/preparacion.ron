@@ -2,8 +2,9 @@
 //
 // momento: cuándo se dice. quien: espia, lider, otro (ni el espía ni el
 // líder), jugador (el globo y las pistas) u honor (alguien con honor que no
-// es el jugador). clase y personalidad (agresivo,
-// cauto, ordenado) son opcionales: quien la dice tiene que tenerlas. Entre
+// es el jugador). clase y personalidad (de personalidades.ron) son
+// opcionales: quien la dice tiene que tenerlas; con la personalidad alcanza
+// con tener sus colores (valiente tiene el rojo de impulsivo). Entre
 // las que se pueden decir, se elige una al azar.
 //
 // Huecos: {espia} el nombre del espía, {mision} a qué vinieron, {lugar} el
@@ -41,8 +42,8 @@
         // Los comentarios: piden clase y personalidad, para que salgan pocas veces.
         (momento: "comentario.entradaEspecial", quien: "otro", clase: "ladron", personalidad: "cauto", texto: "Por ahí no nos ve nadie."),
         (momento: "comentario.entradaEspecial", quien: "otro", clase: "bandido", personalidad: "cauto", texto: "Conozco ese paso. Es bueno."),
-        (momento: "comentario.guardias", quien: "otro", clase: "caballero", personalidad: "agresivo", texto: "Que sean los que quieran."),
-        (momento: "comentario.guardias", quien: "otro", clase: "guerreroPesado", personalidad: "agresivo", texto: "Mejor. Más para repartir."),
+        (momento: "comentario.guardias", quien: "otro", clase: "caballero", personalidad: "impulsivo", texto: "Que sean los que quieran."),
+        (momento: "comentario.guardias", quien: "otro", clase: "guerreroPesado", personalidad: "impulsivo", texto: "Mejor. Más para repartir."),
 
         // Las pistas, en el globo del jugador.
         (momento: "pista.requisito", quien: "jugador", texto: "Si vamos muy cargados, nos van a ver."),
@@ -58,8 +59,8 @@
         (momento: "carga", quien: "honor", texto: "Que nos vean llegar. Vamos a la carga."),
 
         // Mandarse sin plan.
-        (momento: "sinPlan", quien: "otro", personalidad: "agresivo", texto: "¿Para qué tanto plan? Entremos y listo."),
-        (momento: "sinPlan", quien: "lider", personalidad: "agresivo", texto: "Basta de vueltas. Entremos y listo."),
+        (momento: "sinPlan", quien: "otro", personalidad: "impulsivo", texto: "¿Para qué tanto plan? Entremos y listo."),
+        (momento: "sinPlan", quien: "lider", personalidad: "impulsivo", texto: "Basta de vueltas. Entremos y listo."),
         (momento: "sinPlan.pregunta", quien: "jugador", texto: "¿Nos mandamos sin plan?"),
 
         // Los pedazos del globo: se unen en lo que dice el jugador.

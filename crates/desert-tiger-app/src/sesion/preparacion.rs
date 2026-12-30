@@ -156,10 +156,14 @@ fn quien_dice<'a>(
             })
         })
         .filter(|f| {
-            frase.personalidad.as_deref().is_none_or(|p| match p {
-                "agresivo" => f.personalidad.agresivo,
-                "cauto" => f.personalidad.cauto,
-                _ => f.personalidad.ordenado,
+            // Que tenga los colores de esa personalidad (contrato 24, §2).
+            frase.personalidad.as_deref().is_none_or(|p| {
+                motor
+                    .clases()
+                    .personalidades()
+                    .iter()
+                    .find(|t| t.clave.como_str() == p)
+                    .is_some_and(|t| f.personalidad.contiene(t.colores))
             })
         })
         .collect()

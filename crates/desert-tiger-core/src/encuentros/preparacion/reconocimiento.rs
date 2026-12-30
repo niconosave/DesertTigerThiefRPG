@@ -133,11 +133,11 @@ impl Encuentro {
     pub fn sin_alarma_a_ciegas(&self) -> Option<NivelArmadura> {
         self.civilizado.then_some(NivelArmadura::Pesada)
     }
-    /// A quién se le ocurre espiar: alguien cauto o que conoce el lugar
-    /// (contrato 21, §15.1).
+    /// A quién se le ocurre espiar: alguien azul o negro, o que conoce el
+    /// lugar (contrato 21, §15.1; contrato 24, §2.4).
     pub fn idea_de_espiar(&self) -> Option<IdFicha> {
         self.grupo_que_espia()
-            .find(|f| f.personalidad.cauto || self.conoce_el_lugar(f))
+            .find(|f| f.quiere_saber_antes() || self.conoce_el_lugar(f))
             .map(|f| f.id)
     }
     /// El bono de una ficha para vigilar, en el campo.

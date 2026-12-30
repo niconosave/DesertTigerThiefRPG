@@ -4,9 +4,6 @@ use super::participantes::Fortuna;
 use super::tipo::{Ambiente, Terreno};
 
 /// Las personalidades y el explorador (contrato 21, §12).
-pub(super) const AGRESIVO: &str = "agresivo";
-pub(super) const CAUTO: &str = "cauto";
-pub(super) const ORDENADO: &str = "ordenado";
 pub(super) const EXPLORADOR: &str = "explorador";
 
 /// El lugar civilizado; sin ella, es del campo (contrato 21, §3.1).
@@ -95,6 +92,6 @@ pub fn claves_de_caracteristicas() -> impl Iterator<Item = &'static str> {
             &FORTALEZA,
             &CIVILIZADO,
         ])
-        .chain([&AGRESIVO, &CAUTO, &ORDENADO, &EXPLORADOR])
+        .chain([&EXPLORADOR])
         .copied()
 }

@@ -4,7 +4,7 @@
 //! cautivo va al lugar resguardado (`ajustar_a_la_mision`). Nadie toca el
 //! terreno: cada uno va a una casilla libre donde se pueda parar.
 use super::super::*;
-use super::vocabulario::{AGRESIVO, CAUTO, DISCIPLINADO, EXPLORADOR, ORDENADO};
+use super::vocabulario::{DISCIPLINADO, EXPLORADOR};
 use std::collections::VecDeque;
 
 /// Las fichas del grupo, del objetivo, de los defensores y de los presentes,
@@ -132,11 +132,7 @@ fn ficha_de_actor(
         fuerte: tiene("fuerte"),
         fallos_forzando: 0,
         fallos_derribando: 0,
-        personalidad: Personalidad {
-            agresivo: tiene(AGRESIVO),
-            cauto: tiene(CAUTO),
-            ordenado: tiene(ORDENADO),
-        },
+        personalidad: clases.personalidad_de(a.caracteristicas())?,
         explorador: tiene(EXPLORADOR),
         equipo: clases.equipo(clase),
         clase_personaje: Some(clase),

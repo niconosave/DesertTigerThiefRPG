@@ -13,9 +13,9 @@ pub use lectura::{Lectura, Observado};
 mod elementos;
 mod equipo;
 pub use equipo::{
-    Arma, ArmaDistancia, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes,
-    ClasesPersonaje, Cobertura, EntradasEspeciales, Equipo, Escudo, FormaDeGolpe,
-    IdClasePersonaje, Medio, Pieza, PiezaEquipo,
+    Arma, ArmaDistancia, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes, ClasesPersonaje,
+    Cobertura, EntradasEspeciales, Equipo, Escudo, FormaDeGolpe, IdClasePersonaje, Medio, Pieza,
+    PiezaEquipo, TipoPersonalidad,
 };
 mod error;
 mod espacio;
@@ -645,12 +645,55 @@ impl Identidad {
 /// tope ya no la intenta, hasta que logre moverse sin fallar (contrato 17).
 pub const MAX_FALLOS: u8 = 3;
 
-/// Las personalidades que cuentan al prepararse (contrato 21, §12).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct Personalidad {
-    pub agresivo: bool,
-    pub cauto: bool,
-    pub ordenado: bool,
+/// Un color de la personalidad (contrato 24, §2).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Color {
+    Blanco,
+    Azul,
+    Negro,
+    Rojo,
+    Verde,
+}
+
+impl Color {
+    pub const TODOS: [Color; 5] = [
+        Color::Blanco,
+        Color::Azul,
+        Color::Negro,
+        Color::Rojo,
+        Color::Verde,
+    ];
+    fn bit(self) -> u8 {
+        1 << self as u8
+    }
+}
+
+/// Los colores de la personalidad de alguien: los de todas sus
+/// personalidades juntas (contrato 24, §2.2).
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub struct Personalidad(u8);
+
+impl Personalidad {
+    pub fn de(colores: &[Color]) -> Self {
+        Self(colores.iter().fold(0, |b, c| b | c.bit()))
+    }
+    pub fn tiene(self, color: Color) -> bool {
+        self.0 & color.bit() != 0
+    }
+    pub fn vacia(self) -> bool {
+        self.0 == 0
+    }
+    /// Si comparte algún color con la otra.
+    pub fn se_cruza(self, otra: Self) -> bool {
+        self.0 & otra.0 != 0
+    }
+    /// Si tiene todos los colores de la otra.
+    pub fn contiene(self, otra: Self) -> bool {
+        self.0 & otra.0 == otra.0
+    }
+    pub fn junto(self, otra: Self) -> Self {
+        Self(self.0 | otra.0)
+    }
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Ficha {
@@ -704,6 +747,11 @@ pub struct Ficha {
     pub clase_personaje: Option<IdClasePersonaje>,
 }
 impl Ficha {
+    /// Azul o negro: quiere saber dónde se mete antes de entrar (contrato
+    /// 24, §2.4).
+    pub fn quiere_saber_antes(&self) -> bool {
+        self.personalidad.tiene(Color::Azul) || self.personalidad.tiene(Color::Negro)
+    }
     /// El actor del mundo, si no es un genérico.
     pub fn actor(&self) -> Option<IdActor> {
         self.identidad.actor()

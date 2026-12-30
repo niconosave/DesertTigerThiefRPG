@@ -115,12 +115,6 @@ impl CatalogoFrases {
                 "honor" => Quien::Honor,
                 _ => return Err(error("quien es espia, lider, otro, jugador u honor")),
             };
-            if f.personalidad
-                .as_deref()
-                .is_some_and(|p| !["agresivo", "cauto", "ordenado"].contains(&p))
-            {
-                return Err(error("personalidad desconocida"));
-            }
             let texto = crate::contenido::validar_texto_presentacion(&f.texto, false, true)
                 .map_err(|e| error(&e))?;
             frases.push(Frase {
@@ -132,6 +126,23 @@ impl CatalogoFrases {
             });
         }
         Ok(Self { frases })
+    }
+    /// Que cada personalidad nombrada esté en la tabla (contrato 24, §2.1).
+    pub(crate) fn revisar_personalidades(
+        &self,
+        existe: impl Fn(&str) -> bool,
+    ) -> Result<(), String> {
+        match self
+            .frases
+            .iter()
+            .find(|f| f.personalidad.as_deref().is_some_and(|p| !existe(p)))
+        {
+            Some(f) => Err(format!(
+                "preparacion.ron: frase {:?}: personalidad desconocida",
+                f.texto
+            )),
+            None => Ok(()),
+        }
     }
     /// Las frases de un momento.
     pub(crate) fn de(&self, momento: &str) -> impl Iterator<Item = &Frase> {

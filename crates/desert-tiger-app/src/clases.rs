@@ -6,7 +6,8 @@ use std::sync::Arc;
 use desert_tiger_core::Caracteristica;
 use desert_tiger_core::encuentros::{
     Arma, ArmaDistancia, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes, ClasesPersonaje,
-    EntradasEspeciales, Equipo, Escudo, IdClasePersonaje, PiezaEquipo,
+    Color, EntradasEspeciales, Equipo, Escudo, IdClasePersonaje, Personalidad, PiezaEquipo,
+    TipoPersonalidad,
 };
 use serde::Deserialize;
 use unicode_width::UnicodeWidthChar;
@@ -97,6 +98,28 @@ struct ClasesDto {
     vigias: Vec<String>,
     #[serde(default)]
     honor: Vec<String>,
+}
+
+#[derive(Deserialize)]
+enum ColorDto {
+    Blanco,
+    Azul,
+    Negro,
+    Rojo,
+    Verde,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PersonalidadDto {
+    clave: String,
+    colores: Vec<ColorDto>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PersonalidadesDto {
+    personalidades: Vec<PersonalidadDto>,
 }
 
 /// Lo que la presentación sabe de una clase; se busca por su
@@ -285,6 +308,39 @@ impl CatalogoClases {
             nombres_piezas,
             palabras_tiro,
         })
+    }
+    /// Suma las personalidades de `personalidades.ron` (contrato 24, §2.1).
+    pub(crate) fn con_personalidades(&mut self, texto: &str) -> Result<(), String> {
+        let error = |e: String| format!("personalidades.ron: {e}");
+        let dto: PersonalidadesDto = ron::from_str(texto).map_err(|e| error(e.to_string()))?;
+        let tipos = dto
+            .personalidades
+            .into_iter()
+            .map(|p| {
+                let colores: Vec<Color> = p
+                    .colores
+                    .iter()
+                    .map(|c| match c {
+                        ColorDto::Blanco => Color::Blanco,
+                        ColorDto::Azul => Color::Azul,
+                        ColorDto::Negro => Color::Negro,
+                        ColorDto::Rojo => Color::Rojo,
+                        ColorDto::Verde => Color::Verde,
+                    })
+                    .collect();
+                Ok(TipoPersonalidad {
+                    clave: Caracteristica::nueva(p.clave).map_err(|e| e.to_string())?,
+                    colores: Personalidad::de(&colores),
+                })
+            })
+            .collect::<Result<Vec<_>, String>>()
+            .map_err(error)?;
+        let nucleo = (*self.nucleo)
+            .clone()
+            .con_personalidades(tipos)
+            .map_err(error)?;
+        self.nucleo = Arc::new(nucleo);
+        Ok(())
     }
     /// Lo que se tira, con su artículo: «una flecha». Sin archivo, la clave.
     pub(crate) fn proyectil(&self, arma: ArmaDistancia) -> &str {

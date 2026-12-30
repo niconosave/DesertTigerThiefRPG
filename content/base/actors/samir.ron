@@ -3,7 +3,7 @@
     nombre: "Samir",
     biografia: "Pescador de la costa de Ámbar, hijo de Bahir y hermano de Farid. Salvó al capitán Dahran de un naufragio anterior. Ahora busca liberar a Farid, que está en poder de ese mismo capitán, mientras intenta conservar su sustento en la costa.",
     ubicacion_inicial: EnLugar("costa_ambar"),
-    caracteristicas: ["hombreTigre", "pescador", "navegante", "agresivo"],
+    caracteristicas: ["hombreTigre", "pescador", "navegante", "impulsivo"],
     relaciones: [
         (tipo: Padre, destino: Actor("bahir")),
         (tipo: Desea, destino: Concepto("liberar_a_farid")),
