@@ -10,6 +10,78 @@
         (tipo: Desea, destino: Concepto("conocer_llegadas_por_mar")),
         (tipo: Conoce, destino: Lugar("zarabad")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#f7d670",fondo:None),
+            '$': (frente:"#f7d670",fondo:Some("#f4c739")),
+            '%': (frente:"#f4c739",fondo:Some("#cd8425")),
+            '&': (frente:"#f4c739",fondo:None),
+            '(': (frente:"#cd8425",fondo:None),
+            ')': (frente:"#f7d670",fondo:Some("#a88927")),
+            '*': (frente:"#131213",fondo:None),
+            '+': (frente:"#a88927",fondo:None),
+            ',': (frente:"#f4c739",fondo:Some("#a88927")),
+            '-': (frente:"#c8993b",fondo:None),
+            '.': (frente:"#aaaba6",fondo:None),
+            '/': (frente:"#000000",fondo:Some("#000000")),
+            '0': (frente:"#f6d668",fondo:Some("#000000")),
+            '1': (frente:"#a3372d",fondo:None),
+            '2': (frente:"#ebe9dc",fondo:None),
+            '3': (frente:"#222c4d",fondo:None),
+            '4': (frente:"#d75c45",fondo:None),
+            '5': (frente:"#222c4d",fondo:Some("#354477")),
+            '6': (frente:"#354477",fondo:Some("#5b6790")),
+            '7': (frente:"#222c4d",fondo:Some("#977c49")),
+            '8': (frente:"#354477",fondo:Some("#222c4d")),
+            '9': (frente:"#354477",fondo:None),
+            ':': (frente:"#5b6790",fondo:None),
+            ';': (frente:"#dbcb9d",fondo:Some("#354477")),
+            '<': (frente:"#222c4d",fondo:Some("#5b6790")),
+            '=': (frente:"#5b6790",fondo:Some("#354477")),
+            '>': (frente:"#977c49",fondo:Some("#0e1220")),
+            '?': (frente:"#977c49",fondo:Some("#222c4d")),
+            '@': (frente:"#354477",fondo:Some("#977c49")),
+            'A': (frente:"#354477",fondo:Some("#dbcb9d")),
+            'B': (frente:"#5b6790",fondo:Some("#977c49")),
+            'C': (frente:"#222c4d",fondo:Some("#dbcb9d")),
+            'D': (frente:"#0e1220",fondo:None),
+            'E': (frente:"#222c4d",fondo:Some("#0e1220")),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+               ▄▀       
+             ▄▀▀        
+      ▄     ██▀▀        
+      ▀▀▀▄▄▄███▄        
+        ▐▀▀▀▀▀▀██▀▀     
+       ▐███████)████    
+       ▐████████████    
+      ▄▐█████████▀▀     
+     ▀▀▐█████████▀█▄    
+    ▀▀████▀▀▀██▀▀▀▀▀▀   
+   █▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀   
+   ██▀▀▀█████▀██████▀   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!#$!!!!!!!
+!!!!!!!!!!!!!#$%!!!!!!!!
+!!!!!!#!!!!!#&%(!!!!!!!!
+!!!!!!&)$&&#&&(#!!!!!!!!
+!!!!!!!!*+&,,%%&&$)!!!!!
+!!!!!!!**-*-.*/01--*!!!!
+!!!!!!!*-*-*...*.22.!!!!
+!!!!!!3**4--***....!!!!!
+!!!!!5644***--...533!!!!
+!!!!789:93;;699<=8857!!!
+!!!3>;?>@A@B@B@7C@>;?!!!
+!!!D3588393D38393933E!!!
+"#),
+        ),
+    )),
     politica: Ninguna,
 )

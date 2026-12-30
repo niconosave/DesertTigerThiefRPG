@@ -9,6 +9,66 @@
         (tipo: Madre, destino: Actor("abuela_paterna")),
         (tipo: MatadoPor, destino: Actor("hermano_del_rey")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#a3a098",fondo:None),
+            '$': (frente:"#e9e5da",fondo:None),
+            '%': (frente:"#64625d",fondo:None),
+            '&': (frente:"#957087",fondo:None),
+            '(': (frente:"#19181b",fondo:None),
+            ')': (frente:"#c9a189",fondo:None),
+            '*': (frente:"#c9a189",fondo:Some("#7e6d62")),
+            '+': (frente:"#000000",fondo:Some("#000000")),
+            ',': (frente:"#5ad9df",fondo:Some("#000000")),
+            '-': (frente:"#ddd2b8",fondo:None),
+            '.': (frente:"#e3ddcf",fondo:None),
+            '/': (frente:"#e3ddcf",fondo:Some("#ddd2b8")),
+            '0': (frente:"#621618",fondo:Some("#a48d76")),
+            '1': (frente:"#a48d76",fondo:Some("#621618")),
+            '2': (frente:"#ddd2b8",fondo:Some("#a48d76")),
+            '3': (frente:"#ddd2b8",fondo:Some("#ae271c")),
+            '4': (frente:"#a48d76",fondo:Some("#ae271c")),
+            '5': (frente:"#ae271c",fondo:Some("#621618")),
+            '6': (frente:"#ae271c",fondo:None),
+            '7': (frente:"#a48d76",fondo:None),
+            '8': (frente:"#a48d76",fondo:Some("#ddd2b8")),
+            '9': (frente:"#ae271c",fondo:Some("#a48d76")),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+        ██████████      
+      ▐███████████      
+      ▐███████████      
+       ███████▄█        
+         █████o█        
+          ██████▀       
+          ██████▄▄      
+       ▄▄▀██▀▀█▀█▀█▄    
+     ▄███▀▀▀▀█▀▀▀██▀▄   
+   ▄█▀███▀██▀████▀██▄   
+   ▀███▀▀██▀██████▀▀█   
+   ▀███▀▀▀██▀██▀█▀██▀   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!#$$$$$$#$#!!!!!!
+!!!!!!#$$$$$$$#%$#!!!!!!
+!!!!!!%#$$$##%&&#%!!!!!!
+!!!!!!!%###())*)!!!!!!!!
+!!!!!!!!!))))+,)!!!!!!!!
+!!!!!!!!!!)))))))!!!!!!!
+!!!!!!!!!!))))))--!!!!!!
+!!!!!!!.-/--01-2-/.-!!!!
+!!!!!-.--23456542--/7!!!
+!!!.-/--78-6567--/--7!!!
+!!!/--728-60667---2/-!!!
+!!!2--72886697-2-8--2!!!
+"#),
+        ),
+    )),
     politica: Ninguna,
 )

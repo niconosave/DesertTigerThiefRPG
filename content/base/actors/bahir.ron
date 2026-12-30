@@ -9,6 +9,57 @@
         (tipo: Necesita, destino: Concepto("restablecer_madera_nuris")),
         (tipo: Conoce, destino: Lugar("nuris")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#131213",fondo:None),
+            '$': (frente:"#c8993b",fondo:None),
+            '%': (frente:"#ebe9dc",fondo:None),
+            '&': (frente:"#aaaba6",fondo:None),
+            '(': (frente:"#000000",fondo:Some("#000000")),
+            ')': (frente:"#f6d668",fondo:Some("#000000")),
+            '*': (frente:"#a3372d",fondo:None),
+            '+': (frente:"#d75c45",fondo:None),
+            ',': (frente:"#e9dcac",fondo:None),
+            '-': (frente:"#403624",fondo:None),
+            '.': (frente:"#863b3c",fondo:None),
+            '/': (frente:"#e9dcac",fondo:Some("#403624")),
+            '0': (frente:"#dcb43f",fondo:None),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+                        
+                        
+                        
+          ██▄█          
+        ▐███████▄▄      
+       ▐███████)████    
+       ▐████████████    
+       ▐█████████▀▀     
+     ▄█▐█████████▄      
+    ▄███▄██████▄███▄    
+   ▄██▀██▀█▄█▄███▀██▄   
+   █████▀██▀█▀█▀█████   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!#$##!!!!!!!!!!
+!!!!!!!!##$#$%%$$$!!!!!!
+!!!!!!!##$#$&#()*$$#!!!!
+!!!!!!!#$#$#&&&#&%%&!!!!
+!!!!!!!##+$$###&&&&!!!!!
+!!!!!,,++###$$&&&,!!!!!!
+!!!!,,,,,-....-,,,,,!!!!
+!!!,,-/,,/-000-,,/-,,!!!
+!!!-----/--000-/-----!!!
+"#),
+        ),
+    )),
     politica: Ninguna,
 )
