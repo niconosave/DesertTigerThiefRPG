@@ -109,11 +109,16 @@ impl Encuentro {
         }
     }
 
-    /// Aplica lo elegido, en el orden de §6. Retirarse no se aplica: lo
-    /// resuelve la sesión.
-    pub fn aplicar_preparacion(&mut self, sin_alarma: Option<NivelArmadura>, e: &Eleccion) {
+    /// Aplica lo elegido, en el orden de §6, y dice por qué empieza con la
+    /// alarma o sin ella. Retirarse no se aplica: lo resuelve la sesión.
+    pub fn aplicar_preparacion(
+        &mut self,
+        azar: &mut dyn FuenteAzar,
+        sin_alarma: Option<NivelArmadura>,
+        e: &Eleccion,
+    ) -> Result<Option<Llegada>, ErrorEncuentro> {
         if e.como == Como::Retirarse {
-            return;
+            return Ok(None);
         }
         // 1. El equipo.
         let nuevos: Vec<(usize, Equipo)> = self
@@ -126,16 +131,30 @@ impl Encuentro {
         for (i, q) in nuevos {
             self.fichas[i].equipo = q;
         }
-        // 2. La alarma: si el espía no pasó o la armadura no cumple.
+        // 2. La alarma (§15.2): la carga, la ciudad, el bono del espía o el
+        // vigía.
         let cumple = sin_alarma.is_some_and(|n| self.nivel_armadura(&Eleccion::default()) <= n);
-        if !cumple {
+        let llegada = if e.como == Como::Carga {
+            Llegada::Carga
+        } else if self.civilizado {
+            Llegada::Ciudad
+        } else if cumple {
+            Llegada::ConElEspia
+        } else {
+            match self.chequeo_del_vigia(azar)? {
+                Some(v) => Llegada::Vigia(v),
+                None => Llegada::SinVigias,
+            }
+        };
+        if llegada.con_alarma() {
             self.abrir_combate();
-            return;
+            return Ok(Some(llegada));
         }
         // 3 y 4. El plan y el camino elegido.
         if e.como == Como::Escondido {
             self.ir_escondido();
             self.camino_preferido = e.camino;
         }
+        Ok(Some(llegada))
     }
 }

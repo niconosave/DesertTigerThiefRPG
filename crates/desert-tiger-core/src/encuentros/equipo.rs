@@ -291,6 +291,9 @@ pub struct ClasesPersonaje {
     guardia_ciudad: IdClasePersonaje,
     soldado: IdClasePersonaje,
     especiales: EntradasEspeciales,
+    /// Las que vigilan bien y las que tienen honor (contrato 21, §15).
+    vigias: Vec<IdClasePersonaje>,
+    honor: Vec<IdClasePersonaje>,
 }
 
 /// Qué clase usa cada participante sin nombre que pelea.
@@ -343,7 +346,35 @@ impl ClasesPersonaje {
             guardia_ciudad,
             soldado,
             especiales,
+            vigias: vec![],
+            honor: vec![],
         })
+    }
+    /// Suma las clases que vigilan bien y las que tienen honor (contrato
+    /// 21, §15.2 y §15.4).
+    pub fn con_vigias_y_honor(
+        mut self,
+        vigias: Vec<IdClasePersonaje>,
+        honor: Vec<IdClasePersonaje>,
+    ) -> Result<Self, String> {
+        if vigias
+            .iter()
+            .chain(honor.iter())
+            .any(|id| usize::from(id.0) >= self.clases.len())
+        {
+            return Err("clase de personaje inexistente".into());
+        }
+        self.vigias = vigias;
+        self.honor = honor;
+        Ok(self)
+    }
+    /// Si la clase vigila bien.
+    pub fn vigila_bien(&self, id: IdClasePersonaje) -> bool {
+        self.vigias.contains(&id)
+    }
+    /// Si la clase tiene un honor que la lleva a mostrarse al enemigo.
+    pub fn tiene_honor(&self, id: IdClasePersonaje) -> bool {
+        self.honor.contains(&id)
     }
     /// Para las pruebas del núcleo: una sola clase, persona (espada y nada
     /// más), para todos. Así el golpe es el de siempre.

@@ -115,6 +115,10 @@
         civilizados: ["ladron"],
         campo: ["hostigador", "bandido"],
     ),
+    // Quién vigila bien, en el campo, y quién tiene un honor que lo lleva a
+    // ir a la carga (contrato 21, §15.2 y §15.4).
+    vigias: ["bandido", "hostigador", "guerreroLigero", "guerreroPesado", "cazador"],
+    honor: ["caballero", "guerreroLigero", "guerreroPesado"],
     participantes: (
         guardia: "guardiaDeCiudad",
         guardiaCiudad: "guardiaDeCiudad",

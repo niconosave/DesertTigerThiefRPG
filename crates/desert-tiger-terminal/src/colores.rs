@@ -91,6 +91,29 @@ impl PaletaColores {
         }
     }
 
+    /// Oscurece todo lo dibujado: `luz` 1 es como está, 0 es la pantalla
+    /// apagada (la transición a la noche, contrato 21, §15.5). El fondo de
+    /// la terminal queda como está.
+    pub(crate) fn oscurecer(&self, buffer: &mut Buffer, luz: f32) {
+        let luz = luz.clamp(0.0, 1.0);
+        if luz >= 1.0 {
+            return;
+        }
+        let escalar = |[r, g, b]: [u8; 3]| {
+            let f = |c: u8| (f32::from(c) * luz).round() as u8;
+            Color::Rgb(f(r), f(g), f(b))
+        };
+        for celda in &mut buffer.content {
+            if luz < 0.08 {
+                celda.set_symbol(" ");
+            }
+            celda.fg = escalar(self.para_iluminar(celda.fg).unwrap_or([200, 200, 200]));
+            if let Some(c) = self.para_iluminar(celda.bg) {
+                celda.bg = escalar(c);
+            }
+        }
+    }
+
     fn fijar(&self, color: Color, reserva: [u8; 3]) -> Color {
         let [r, g, b] = self.para_iluminar(color).unwrap_or(reserva);
         Color::Rgb(r, g, b)

@@ -191,9 +191,9 @@ Ver la decisión abierta de §8: qué pasa hoy con el grupo que va escondido sol
 
 | Parte | Opciones | Cuándo aparece |
 |---|---|---|
-| **Cómo** | el camino básico, ir escondido si se ofrece, retirarse | Siempre |
+| **Cómo** | el camino básico, ir escondido si se ofrece, ir a la carga si se ofrece (§15.4), retirarse | Siempre |
 | **Por dónde** | los caminos conocidos | Si van escondidos y conocen más de uno |
-| **Armadura** | como siempre, pesada, ligera, ninguna | Si alguien del grupo puede cambiar algo. Con requisito, solo las que lo cumplen |
+| **Armadura** | como siempre, pesada, ligera, ninguna | Si alguien del grupo puede cambiar algo. ~~Con requisito, solo las que lo cumplen~~ Todas (§15.3) |
 | **Armas** | como siempre, livianas, grandes | Si alguien del grupo puede cambiar algo |
 | **Mazas o hachas** | las de siempre, mazas, hachas | Si alguien del grupo tiene alguna entre sus opcionales |
 
@@ -210,8 +210,9 @@ muro»). Los pedazos van en el contenido (§9).
 En este orden, sobre el encuentro ya generado:
 
 1. **El equipo** de cada integrante, según las reglas de §6.1.
-2. **La alarma**: con la alarma dada si el espía falló, o si la armadura no
-   cumple el requisito (§3.5). Es lo que ya hace `abrir_combate`.
+2. **La alarma**: ~~con la alarma dada si el espía falló, o si la armadura no
+   cumple el requisito (§3.5)~~ la decide el vigía (§15.2). Es lo que ya hace
+   `abrir_combate`.
 3. **El plan del grupo**: `Asaltar` para el camino básico; `Infiltrarse` o
    `Emboscar` para ir escondido, según el propósito, como hoy decide `apostar`.
 4. **El camino elegido**, si van escondidos: va primero en `elegir_camino`
@@ -436,3 +437,74 @@ los pulsos. Se mide igual al terminar, contra la base de hoy.
 - El casco sobre la cabeza del retrato (§10).
 - El protector y las demás personalidades (mejoras futuras).
 - Los planes cuando el jugador va en el grupo de otro.
+
+## 15. Quién propone, el espía y el vigía (2026-12-29)
+
+Del [diseño, §27](../../diseno/preparacion-antes-del-combate.md#27-quién-propone-el-espía-y-el-vigía-2026-12-29).
+Aprobado por el usuario para programar sin plan de trabajo aparte. Cambia
+§3.5, §5 y §6 donde dice abajo.
+
+### 15.1. La idea de espiar
+
+- El espía va **solo si a alguien se le ocurre**: alguien del grupo cauto o que
+  conoce el lugar (§3.4). Puede ser el personaje del jugador.
+- El que va sigue siendo **el de más bono** (§3.1), aunque no sea el que tuvo
+  la idea.
+- Sin la idea, no hay reconocimiento: ni relato ni requisito.
+
+### 15.2. El vigía
+
+Al aplicar lo elegido (§6, paso 2), en vez de «con la alarma si el espía
+falló»:
+
+1. **La carga** da la alarma siempre.
+2. **En un lugar civilizado** nadie vigila: el chequeo falla solo (diseño,
+   §27.9).
+3. **Con el bono del espía** (pasó el chequeo de meter al grupo y la armadura
+   cumple el requisito), el vigía falla solo.
+4. **Si no**, tira el mejor vigía del bando atacado: d20 más su bono, contra 16
+   (§3.2). Si sale bien, los vieron venir y se empieza con la alarma.
+
+| A favor del vigía | Bono |
+|---|---|
+| Hay vigías (siempre, en el campo) | +4 |
+| Su clase vigila bien: bandido, hostigador, guerrero ligero, guerrero pesado, cazador | +3 |
+| Cada integrante del grupo además del primero | +1 |
+| La armadura más ruidosa del grupo: pesada, ligera, ninguna | +4, +1, 0 |
+| De noche | −4 |
+
+Las mismas cuentas que el espía (§3.5), al revés. Con un grupo de cuatro con
+coraza, un vigía sin oficio los ve 13 de cada 20 veces; uno con oficio, 16.
+Vigila cualquiera del bando atacado que pueda actuar, sin importar de qué bando
+es el jugador. Las clases que vigilan bien van en `clases.ron`, en `vigias`.
+
+### 15.3. La armadura en el globo
+
+Con el vigía, ir más cargado que el requisito ya no es la alarma segura: se
+pierde el bono del espía. El globo **ofrece todas las armaduras**; ~~con
+requisito, solo las que lo cumplen~~ (§5.2). La pista «si vamos muy cargados,
+nos van a ver» queda.
+
+### 15.4. La carga
+
+- Una opción más de **Cómo** en el globo: **ir a la carga**. Aparece si en el
+  grupo hay alguien con honor: hoy el caballero, el guerrero ligero y el
+  guerrero pesado (`clases.ron`, `honor`).
+- Da la alarma siempre; el plan del grupo queda como el camino básico.
+- **La frase** (`carga`, `quien: "honor"`): la dice alguien del grupo con honor
+  que no es el jugador, al terminar el relato (o después del planteo, sin
+  espía). Si el único con honor es el personaje del jugador, nadie la dice y la
+  opción aparece igual.
+
+### 15.5. La escena
+
+- **Con espía**, el líder abre con el espía ya de vuelta (`espiaVolvio`):
+  «{espia}, volviste. ¿Qué viste?». Reemplaza a `espiaVa`.
+- **Sin espía**, el planteo y el globo. `aCiegas` se borra.
+- **La noche**: después de proponerla (`hora`), el espía avisa que va a tener
+  que mirar de nuevo (`hora.aviso`).
+- **La transición**: si el líder elige la noche, un momento nuevo,
+  `Anochece`. La terminal oscurece la pantalla y la vuelve a aclarar en tres
+  segundos; con Enter se sigue.
+- Los comentarios entre oficios (diseño, §27.7) quedan para después: el
+  usuario tiene ideas.

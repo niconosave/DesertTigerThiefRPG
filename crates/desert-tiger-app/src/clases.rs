@@ -92,6 +92,11 @@ struct ClasesDto {
     #[serde(default)]
     entradas_especiales: EspecialesDto,
     participantes: ParticipantesDto,
+    /// Las clases que vigilan bien y las que tienen honor (contrato 21, §15).
+    #[serde(default)]
+    vigias: Vec<String>,
+    #[serde(default)]
+    honor: Vec<String>,
 }
 
 /// Lo que la presentación sabe de una clase; se busca por su
@@ -269,7 +274,10 @@ impl CatalogoClases {
             civilizados: lista(&dto.entradas_especiales.civilizados, "civilizados")?,
             campo: lista(&dto.entradas_especiales.campo, "campo")?,
         };
+        let vigias = lista(&dto.vigias, "vigias")?;
+        let honor = lista(&dto.honor, "honor")?;
         let nucleo = ClasesPersonaje::nuevas(nucleo, participantes, especiales)
+            .and_then(|c| c.con_vigias_y_honor(vigias, honor))
             .map_err(|e| format!("clases.ron: {e}"))?;
         Ok(Self {
             nucleo: Arc::new(nucleo),

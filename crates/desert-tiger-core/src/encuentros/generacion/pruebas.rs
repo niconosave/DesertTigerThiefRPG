@@ -2886,6 +2886,8 @@ fn el_espia_conoce_el_lugar_y_cuenta_de_oidas() {
         e.civilizado = true;
         let ultimo = e.fichas.iter().rposition(|f| f.aliado).unwrap();
         e.fichas[ultimo].clase_personaje = Some(IdClasePersonaje(clase));
+        // A alguien se le tiene que ocurrir espiar (§15.1).
+        e.fichas[ultimo].personalidad.cauto = true;
         e.conoce_especiales = e.calcular_conoce_especiales();
         (e.fichas[ultimo].id, e)
     };
@@ -2945,6 +2947,8 @@ fn aplicar_la_preparacion() {
     )
     .unwrap();
     base.civilizado = true;
+    let primero = base.fichas.iter().position(|f| f.aliado).unwrap();
+    base.fichas[primero].personalidad.cauto = true;
     let r = base.clone().reconocer(&mut Lcg(7)).unwrap().unwrap();
     let plan = |e: &Encuentro| {
         e.direccion
@@ -2955,7 +2959,8 @@ fn aplicar_la_preparacion() {
             .tipo
     };
     let mut e = base.clone();
-    e.aplicar_preparacion(r.sin_alarma, &Eleccion::default());
+    e.aplicar_preparacion(&mut Lcg(3), r.sin_alarma, &Eleccion::default())
+        .unwrap();
     assert!(!e.alarma);
     assert_eq!(
         plan(&e),
@@ -2967,12 +2972,39 @@ fn aplicar_la_preparacion() {
         como: Como::Escondido,
         ..Eleccion::default()
     };
-    e.aplicar_preparacion(r.sin_alarma, &escondido);
+    e.aplicar_preparacion(&mut Lcg(3), r.sin_alarma, &escondido)
+        .unwrap();
     assert!(!e.alarma);
     assert_eq!(plan(&e), TipoPlan::Infiltrarse);
+    // En la ciudad nadie vigila, aunque el espía no haya pasado (§15.2).
     let mut e = base.clone();
-    e.aplicar_preparacion(None, &escondido);
-    assert!(e.alarma, "si el espía no pasó, con la alarma dada");
+    e.aplicar_preparacion(&mut Lcg(3), None, &escondido)
+        .unwrap();
+    assert!(!e.alarma, "en la ciudad nadie vigila");
+    // La carga da la alarma siempre (§15.4).
+    let mut e = base.clone();
+    let carga = Eleccion {
+        como: Como::Carga,
+        ..Eleccion::default()
+    };
+    e.aplicar_preparacion(&mut Lcg(3), r.sin_alarma, &carga)
+        .unwrap();
+    assert!(e.alarma, "la carga da la alarma");
+    // En el campo, sin el bono del espía, tira el vigía.
+    let mut e = base.clone();
+    e.civilizado = false;
+    let llegada = e
+        .aplicar_preparacion(&mut Lcg(3), None, &Eleccion::default())
+        .unwrap();
+    assert!(matches!(
+        llegada,
+        Some(crate::encuentros::preparacion::Llegada::Vigia(_))
+    ));
+    assert_eq!(e.alarma, llegada.unwrap().con_alarma());
+    // Nadie cauto ni que conozca el lugar: no hay espía.
+    let mut e = base.clone();
+    e.fichas[primero].personalidad.cauto = false;
+    assert_eq!(e.reconocer(&mut Lcg(7)).unwrap(), None);
 }
 
 /// Cada opción del globo en el caballero y en el ladrón (contrato 21, §13, 5).
@@ -3204,7 +3236,12 @@ fn con_otra_hora_el_mismo_plano_y_la_misma_gente() {
                 sit.hora = hora;
                 Encuentro::generar(m, &ClasesPersonaje::de_prueba(), &sit, s, &mut Lcg(s)).unwrap()
             };
-            let (tarde, noche) = (con(crate::encuentros::HORA_DE_LLEGADA), con(2));
+            let (mut tarde, mut noche) = (con(crate::encuentros::HORA_DE_LLEGADA), con(2));
+            // A alguien se le tiene que ocurrir espiar (contrato 21, §15.1).
+            for e in [&mut tarde, &mut noche] {
+                let primero = e.fichas.iter().position(|f| f.aliado).unwrap();
+                e.fichas[primero].personalidad.cauto = true;
+            }
             let caso = format!("{nombre} {s}");
             // El segundo reconocimiento conserva las formas de entrar y no
             // propone otra hora.

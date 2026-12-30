@@ -10,6 +10,10 @@ pub const HORA_DE_NOCHE: u8 = 2;
 const BONO_CONOCE: i16 = 7;
 const BONO_OFICIO: i16 = 3;
 const BONO_EXPLORADOR: i16 = 2;
+/// El vigía (contrato 21, §15.2): hay vigías, su oficio y la noche.
+const VIGIA_BASE: i16 = 4;
+const VIGIA_OFICIO: i16 = 3;
+const VIGIA_NOCHE: i16 = -4;
 
 /// Cuánta armadura lleva el grupo, de la más liviana a la más pesada
 /// (§3.5): la coraza es ligera; las demás, pesadas.
@@ -70,6 +74,40 @@ pub struct Tirada {
     pub logrado: bool,
 }
 
+/// El chequeo del vigía (contrato 21, §15.2).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Vigia {
+    pub vigia: IdFicha,
+    pub dado: i16,
+    pub bono: i16,
+    pub vieron: bool,
+}
+
+/// Por qué el combate empieza con la alarma o sin ella.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Llegada {
+    /// Fueron a la carga: con la alarma.
+    Carga,
+    /// En la ciudad nadie vigila: sin alarma.
+    Ciudad,
+    /// El espía los llevó por donde nadie mira: sin alarma.
+    ConElEspia,
+    /// No quedaba nadie para vigilar: sin alarma.
+    SinVigias,
+    /// Tiró el vigía.
+    Vigia(Vigia),
+}
+
+impl Llegada {
+    pub fn con_alarma(self) -> bool {
+        match self {
+            Self::Carga => true,
+            Self::Vigia(v) => v.vieron,
+            _ => false,
+        }
+    }
+}
+
 /// Lo que volvió contando el espía.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Reconocimiento {
@@ -94,6 +132,61 @@ impl Encuentro {
     /// campo, sí.
     pub fn sin_alarma_a_ciegas(&self) -> Option<NivelArmadura> {
         self.civilizado.then_some(NivelArmadura::Pesada)
+    }
+    /// A quién se le ocurre espiar: alguien cauto o que conoce el lugar
+    /// (contrato 21, §15.1).
+    pub fn idea_de_espiar(&self) -> Option<IdFicha> {
+        self.grupo_que_espia()
+            .find(|f| f.personalidad.cauto || self.conoce_el_lugar(f))
+            .map(|f| f.id)
+    }
+    /// El bono de una ficha para vigilar, en el campo.
+    fn bono_vigia(&self, f: &Ficha) -> i16 {
+        VIGIA_BASE
+            + if f
+                .clase_personaje
+                .is_some_and(|c| self.clases.vigila_bien(c))
+            {
+                VIGIA_OFICIO
+            } else {
+                0
+            }
+    }
+    /// El chequeo del mejor vigía del bando atacado contra el grupo como va
+    /// ahora (contrato 21, §15.2). `None` si no queda nadie que vigile.
+    pub fn chequeo_del_vigia(
+        &self,
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<Option<Vigia>, ErrorEncuentro> {
+        let mut mejor: Option<(&Ficha, i16)> = None;
+        for f in self
+            .fichas
+            .iter()
+            .filter(|f| !f.aliado && !f.cautivo && f.puede_actuar())
+        {
+            let b = self.bono_vigia(f);
+            if mejor.is_none_or(|(_, m)| b > m) {
+                mejor = Some((f, b));
+            }
+        }
+        let Some((f, oficio)) = mejor else {
+            return Ok(None);
+        };
+        let integrantes = self.grupo_que_espia().count();
+        let armadura = self.nivel_armadura(&Eleccion::default());
+        let noche = if Franja::de_hora(self.hora) == Franja::Noche {
+            VIGIA_NOCHE
+        } else {
+            0
+        };
+        let bono = oficio + integrantes.saturating_sub(1) as i16 + armadura.penalidad() + noche;
+        let dado = (sortear(azar, 20)? + 1) as i16;
+        Ok(Some(Vigia {
+            vigia: f.id,
+            dado,
+            bono,
+            vieron: dado + bono >= DIFICULTAD,
+        }))
     }
     fn grupo_que_espia(&self) -> impl Iterator<Item = &Ficha> {
         self.fichas
@@ -198,6 +291,9 @@ impl Encuentro {
         azar: &mut dyn FuenteAzar,
         previas: Option<&[Tirada]>,
     ) -> Result<Option<Reconocimiento>, ErrorEncuentro> {
+        if self.idea_de_espiar().is_none() {
+            return Ok(None);
+        }
         let Some(espia) = self.elegir_espia() else {
             return Ok(None);
         };

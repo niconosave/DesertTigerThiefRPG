@@ -814,6 +814,7 @@ pub(super) fn pulso(
 pub(super) fn preparacion(
     r: Option<&desert_tiger_core::encuentros::preparacion::Reconocimiento>,
     eleccion: &desert_tiger_core::encuentros::preparacion::Eleccion,
+    llegada: Option<desert_tiger_core::encuentros::preparacion::Llegada>,
 ) -> String {
     let mut s = String::from("Preparación:\n");
     match r {
@@ -838,5 +839,16 @@ pub(super) fn preparacion(
         }
     }
     let _ = writeln!(s, "  elegido: {eleccion:?}");
+    if let Some(l) = llegada {
+        let _ = writeln!(
+            s,
+            "  llegada: {l:?} · {}",
+            if l.con_alarma() {
+                "con alarma"
+            } else {
+                "sin alarma"
+            }
+        );
+    }
     s
 }

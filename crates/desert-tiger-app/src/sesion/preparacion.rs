@@ -65,6 +65,8 @@ pub enum MomentoPreparacion {
     },
     /// Las piezas que cambian, por dueño, en el orden en que dejan la mesa.
     Montaje { piezas: Vec<(IdActor, PiezaVista)> },
+    /// Pasa el tiempo hasta la noche: la pantalla se oscurece y se aclara.
+    Anochece,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -140,6 +142,11 @@ fn quien_dice<'a>(
             Quien::Lider => Some(f.id) == lider,
             Quien::Jugador => f.actor() == Some(jugador),
             Quien::Otro => Some(f.id) != espia && Some(f.id) != lider,
+            Quien::Honor => {
+                f.actor() != Some(jugador)
+                    && f.clase_personaje
+                        .is_some_and(|k| motor.clases().tiene_honor(k))
+            }
         })
         .filter(|f| {
             frase.clase.as_deref().is_none_or(|c| {
@@ -274,12 +281,11 @@ impl Partida {
             .frase(v, "planteo", &[("mision", &mision), ("lugar", &lugar)])
             .into_iter()
             .collect();
-        let sigue = if v.reconocimiento.is_some() {
-            "espiaVa"
-        } else {
-            "aCiegas"
-        };
-        m.extend(self.frase(v, sigue, &[]));
+        // El espía ya fue y volvió (contrato 21, §15.5); sin espía, nadie
+        // lo nota.
+        if v.reconocimiento.is_some() {
+            m.extend(self.frase(v, "espiaVolvio", &[]));
+        }
         m
     }
 
@@ -364,6 +370,7 @@ impl Partida {
         // La hora.
         if con_hora && r.hora_propuesta.is_some() {
             m.extend(self.frase(v, "hora", &[]));
+            m.extend(self.frase(v, "hora.aviso", &[]));
             m.push(Momento::Preguntar(
                 Pregunta::Hora,
                 self.texto_de(v, "hora.pregunta"),
@@ -375,6 +382,11 @@ impl Partida {
     /// Mandarse sin plan, o el globo.
     fn despues_del_relato(&self, v: &mut Vineta) -> Vec<Momento> {
         let mut m = vec![];
+        // Alguien con honor propone ir a la carga; si es solo el jugador,
+        // nadie lo dice (§15.4).
+        if v.opciones.carga.is_some() {
+            m.extend(self.frase(v, "carga", &[]));
+        }
         if v.opciones.sin_plan.is_some()
             && let Some(f) = self.frase(v, "sinPlan", &[])
         {
@@ -534,6 +546,7 @@ impl Partida {
                                 match c {
                                     Como::Basico => "directo",
                                     Como::Escondido => "escondidos",
+                                    Como::Carga => "a la carga",
                                     Como::Retirarse => "retirarse",
                                 }
                                 .to_owned()
@@ -649,6 +662,7 @@ impl Partida {
                 Parte::Como => frase(match e.como {
                     Como::Basico => "globo.basico",
                     Como::Escondido => "globo.escondido",
+                    Como::Carga => "globo.carga",
                     Como::Retirarse => "globo.retirarse",
                 }),
                 Parte::PorDonde => e
@@ -726,7 +740,7 @@ impl Partida {
                 self.mostrar_preparacion();
             }
             Ok(Fin::Combate) => {
-                if let Err(e) = self.empezar_tras_preparacion(&v) {
+                if let Err(e) = self.empezar_tras_preparacion(&mut v) {
                     self.fatal(CodigoFatalSesion::EventoNarrativo, e);
                 }
             }
@@ -832,7 +846,9 @@ impl Partida {
                 v.opciones = a.motor.opciones(sin_alarma);
                 v.id = self.ordinal;
                 v.paso = 0;
-                let mut m = self.relato(v, false);
+                // Pasa el tiempo: la pantalla se oscurece y se aclara (§15.5).
+                let mut m = vec![Momento::Ver(MomentoPreparacion::Anochece)];
+                m.extend(self.relato(v, false));
                 m.extend(self.despues_del_relato(v));
                 v.siguientes = m.into();
                 self.siguiente(v)
@@ -856,13 +872,17 @@ impl Partida {
 
     /// Aplica lo elegido, abre la frontera «preparación» y muestra el
     /// tablero.
-    fn empezar_tras_preparacion(&mut self, v: &Vineta) -> Result<(), String> {
+    fn empezar_tras_preparacion(&mut self, v: &mut Vineta) -> Result<(), String> {
         let a = self.ataque.as_mut().ok_or("ataque ausente")?;
         let sin_alarma = v.sin_alarma(&a.motor);
-        a.motor.aplicar_preparacion(sin_alarma, &v.eleccion);
+        let llegada = a
+            .motor
+            .aplicar_preparacion(&mut v.azar, sin_alarma, &v.eleccion)
+            .map_err(|e| format!("{e:?}"))?;
         a.registro.push_str(&super::registro_combate::preparacion(
             v.reconocimiento.as_ref(),
             &v.eleccion,
+            llegada,
         ));
         self.vista = VistaSesion::Encuentro(ataque::vista(a, &self.contenido, &self.mundo));
         self.publicar_frontera_encuentro()?;

@@ -1,7 +1,8 @@
 // Las frases de la preparación antes del combate (contrato 21, §9).
 //
 // momento: cuándo se dice. quien: espia, lider, otro (ni el espía ni el
-// líder) o jugador (el globo y las pistas). clase y personalidad (agresivo,
+// líder), jugador (el globo y las pistas) u honor (alguien con honor que no
+// es el jugador). clase y personalidad (agresivo,
 // cauto, ordenado) son opcionales: quien la dice tiene que tenerlas. Entre
 // las que se pueden decir, se elige una al azar.
 //
@@ -12,15 +13,15 @@
         // El líder plantea.
         (momento: "planteo", quien: "lider", texto: "Vinimos a {mision}. Habría que entrar sin que nos vean."),
         (momento: "planteo", quien: "lider", texto: "Estamos en {lugar}. Vinimos a {mision}, y no va a ser fácil."),
-        (momento: "aCiegas", quien: "lider", texto: "Nadie puede acercarse a mirar. Vamos a ciegas."),
-        (momento: "espiaVa", quien: "lider", texto: "{espia}, andá a ver qué hay."),
-        (momento: "espiaVa", quien: "lider", texto: "{espia}, fijate cómo se puede entrar."),
+        // El espía ya fue y volvió: le cuenta al líder.
+        (momento: "espiaVolvio", quien: "lider", texto: "{espia}, volviste. ¿Qué viste?"),
+        (momento: "espiaVolvio", quien: "lider", texto: "{espia}, ya estás de vuelta. Contá."),
 
         // El relato del espía: los alrededores.
         (momento: "vigias.si", quien: "espia", texto: "Afuera hay vigías. Ya sé hacia dónde miran."),
         (momento: "vigias.no", quien: "espia", texto: "No pude ver si hay vigías afuera."),
         (momento: "meterAlGrupo.si", quien: "espia", texto: "Encontré cómo llegar sin que nos vean."),
-        (momento: "meterAlGrupo.no", quien: "espia", texto: "No hay forma de llegar sin que nos vean. Van a estar esperándonos."),
+        (momento: "meterAlGrupo.no", quien: "espia", texto: "No encontré cómo llegar sin que nos vean. Nos van a ver venir."),
 
         // Las entradas.
         (momento: "formaDeEntrar.si", quien: "espia", texto: "Se puede entrar por {camino}."),
@@ -49,7 +50,12 @@
 
         // La hora.
         (momento: "hora", quien: "espia", texto: "Si volvemos de noche, la mitad va a estar durmiendo."),
+        (momento: "hora.aviso", quien: "espia", texto: "Pero de noche no sé quién va a estar dónde. Voy a tener que volver a mirar, y capaz perdemos la oportunidad."),
         (momento: "hora.pregunta", quien: "jugador", texto: "¿Esperamos a la noche?"),
+
+        // Ir a la carga: lo propone alguien con honor (contrato 21, §15.4).
+        (momento: "carga", quien: "honor", texto: "No vinimos a escondernos. Vamos de frente."),
+        (momento: "carga", quien: "honor", texto: "Que nos vean llegar. Vamos a la carga."),
 
         // Mandarse sin plan.
         (momento: "sinPlan", quien: "otro", personalidad: "agresivo", texto: "¿Para qué tanto plan? Entremos y listo."),
@@ -58,6 +64,7 @@
 
         // Los pedazos del globo: se unen en lo que dice el jugador.
         (momento: "globo.basico", quien: "jugador", texto: "Vamos directo"),
+        (momento: "globo.carga", quien: "jugador", texto: "Vamos a la carga"),
         (momento: "globo.escondido", quien: "jugador", texto: "Vamos escondidos"),
         (momento: "globo.retirarse", quien: "jugador", texto: "Mejor nos vamos"),
         (momento: "globo.porDonde", quien: "jugador", texto: "por {camino}"),

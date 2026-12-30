@@ -10,6 +10,8 @@ pub enum Como {
     Basico,
     /// Ir escondido: como ladrón, o como asesino si vinieron a matar.
     Escondido,
+    /// Ir a la carga, a la vista y con la alarma dada (contrato 21, §15.4).
+    Carga,
     Retirarse,
 }
 
@@ -77,6 +79,8 @@ pub struct Opciones {
     pub escondido: Option<IdFicha>,
     /// Quién propone mandarse sin plan, si alguien lo propone.
     pub sin_plan: Option<IdFicha>,
+    /// Alguien con honor, que propone ir a la carga.
+    pub carga: Option<IdFicha>,
     pub armaduras: Vec<OpcionArmadura>,
     pub armas: Vec<OpcionArmas>,
     pub mazas: Vec<OpcionMazas>,
@@ -90,6 +94,9 @@ impl Opciones {
         let mut v = vec![Como::Basico];
         if self.escondido.is_some() {
             v.push(Como::Escondido);
+        }
+        if self.carga.is_some() {
+            v.push(Como::Carga);
         }
         v.push(Como::Retirarse);
         v
@@ -139,8 +146,8 @@ impl Encuentro {
             .unwrap_or(NivelArmadura::Ninguna)
     }
     /// Lo que se ofrece después del reconocimiento (§5), con la armadura
-    /// más pesada con la que el grupo llega sin que lo vean (`None`: con la
-    /// alarma dada).
+    /// más pesada con la que el espía lleva al grupo sin que lo vean
+    /// (`None`: el espía no encontró la forma, o no fue).
     pub fn opciones(&self, sin_alarma: Option<NivelArmadura>) -> Opciones {
         let pasó = sin_alarma.is_some();
         let escondido = self
@@ -152,8 +159,14 @@ impl Encuentro {
             .integrantes()
             .find(|f| f.personalidad.agresivo)
             .map(|f| f.id);
+        let carga = self
+            .integrantes()
+            .find(|f| {
+                f.clase_personaje
+                    .is_some_and(|c| self.clases.tiene_honor(c))
+            })
+            .map(|f| f.id);
         let base = Eleccion::default();
-        let cumple = |e: &Eleccion| sin_alarma.is_none_or(|n| self.nivel_armadura(e) <= n);
         let armaduras = [
             OpcionArmadura::ComoSiempre,
             OpcionArmadura::Pesada,
@@ -166,7 +179,7 @@ impl Encuentro {
                 armadura: a,
                 ..base
             };
-            cumple(&e) && (a == OpcionArmadura::ComoSiempre || self.cambia_algo(&e))
+            a == OpcionArmadura::ComoSiempre || self.cambia_algo(&e)
         })
         .collect::<Vec<_>>();
         let armas = [
@@ -202,6 +215,7 @@ impl Encuentro {
         Opciones {
             escondido,
             sin_plan,
+            carga,
             armaduras,
             armas,
             mazas,

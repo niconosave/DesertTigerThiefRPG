@@ -6,8 +6,7 @@ use serde::Deserialize;
 /// contenido.
 pub(crate) const MOMENTOS: &[&str] = &[
     "planteo",
-    "aCiegas",
-    "espiaVa",
+    "espiaVolvio",
     "vigias.si",
     "vigias.no",
     "meterAlGrupo.si",
@@ -26,11 +25,14 @@ pub(crate) const MOMENTOS: &[&str] = &[
     "pista.requisito",
     "pista.puertaConLlave",
     "hora",
+    "hora.aviso",
     "hora.pregunta",
+    "carga",
     "sinPlan",
     "sinPlan.pregunta",
     "globo.basico",
     "globo.escondido",
+    "globo.carga",
     "globo.retirarse",
     "globo.porDonde",
     "globo.armadura.comoSiempre",
@@ -57,6 +59,8 @@ pub(crate) enum Quien {
     Otro,
     /// El personaje del jugador: los pedazos del globo y las pistas.
     Jugador,
+    /// Alguien del grupo con honor que no es el jugador (contrato 21, §15.4).
+    Honor,
 }
 
 #[derive(Deserialize)]
@@ -108,7 +112,8 @@ impl CatalogoFrases {
                 "lider" => Quien::Lider,
                 "otro" => Quien::Otro,
                 "jugador" => Quien::Jugador,
-                _ => return Err(error("quien es espia, lider, otro o jugador")),
+                "honor" => Quien::Honor,
+                _ => return Err(error("quien es espia, lider, otro, jugador u honor")),
             };
             if f.personalidad
                 .as_deref()

@@ -1908,11 +1908,14 @@ Estado: **propuesta, sin código**.
 
 ### 27.1. Lo que encontró el usuario
 
-Eligió «vamos directo» y el grupo fue escondido. Revisé el código: el **asalto
+Eligió «vamos directo» y el grupo fue escondido. ~~Revisé el código: el **asalto
 sin alarma** (§21.3, §22.4, §25.2) **nunca se programó**. Al armar el lugar, si
 hay guardias en su puesto, el plan del grupo pasa de asaltar a colarse o a
 emboscar, y el camino básico no lo vuelve a asaltar. Mandarse sin plan da lo
-mismo, porque va con el camino básico.
+mismo, porque va con el camino básico.~~ Me equivoqué: el usuario aclaró que eso
+estaba bien. El espía pasó y el combate empezó sin alarma, que es el asalto sin
+alarma; cómo se mueve el grupo en el tablero no cambia. Lo que faltaba es que
+alguien proponga cada cosa, el vigía y poder elegir la carga.
 
 ### 27.2. La regla: alguien lo tiene que proponer
 
@@ -2020,6 +2023,8 @@ vigila y el chequeo falla solo (§27.9).
   encadenan las frases. Lo reviso con el orden nuevo de la escena.
 
 ### 27.7. Los comentarios entre oficios
+
+**Para después** (2026-12-29): el usuario tiene ideas para estos comentarios.
 
 De lo hablado en §10 y §19 («el batidor, el ladrón y el bandido saben de
 esto, pero distinto, y se critican entre ellos»; cada frase pide una clase y

@@ -67,6 +67,8 @@ pub(crate) struct Interfaz {
     /// El montaje de la viñeta: (id, paso) que se muestra y el paso del
     /// reloj en que empezó, para sacar las piezas de la mesa de a una.
     inicio_montaje: Cell<Option<(u64, u64, usize)>>,
+    /// Cuándo empezó a anochecer en la viñeta: (id, paso, ms).
+    inicio_anochece: Cell<Option<(u64, u64, u64)>>,
     /// La frase que se está diciendo: quién, una huella del texto y el
     /// instante en que empezó, para mover la boca (PLAN-2026-104).
     frase_hablada: Cell<Option<(IdActor, u64, u64)>>,
@@ -146,6 +148,7 @@ impl Interfaz {
             pagina: 0,
             area_dialogo: Cell::new(Rect::new(0, 0, 40, 8)),
             inicio_montaje: Cell::new(None),
+            inicio_anochece: Cell::new(None),
             frase_hablada: Cell::new(None),
             ultima_silaba: None,
             foco_evento: 0,
@@ -676,6 +679,7 @@ impl Interfaz {
             };
         }
         let intervalo = if self.boca_en_movimiento()
+            || self.luz_anochece().is_some()
             || self.campamento.is_some()
                 && (recursos.efecto_fogata.is_some() || self.musica.notas().is_some())
         {
@@ -1371,6 +1375,42 @@ impl Interfaz {
             );
         }
         recursos.paleta.aplicar(frame.buffer_mut());
+        if let Some(luz) = self.luz_anochece() {
+            recursos.paleta.oscurecer(frame.buffer_mut(), luz);
+        }
+    }
+
+    /// La luz mientras anochece en la viñeta: baja, queda apagada un rato y
+    /// vuelve (contrato 21, §15.5). `None` si no está anocheciendo.
+    fn luz_anochece(&self) -> Option<f32> {
+        const BAJA: u64 = 1200;
+        const APAGADA: u64 = 600;
+        const SUBE: u64 = 1200;
+        let VistaSesion::Preparacion(p) = &self.vista else {
+            return None;
+        };
+        if !matches!(p.momento, desert_tiger_app::MomentoPreparacion::Anochece) {
+            return None;
+        }
+        let ahora = self.reloj.instante_ms();
+        let inicio = match self.inicio_anochece.get() {
+            Some((id, paso, inicio)) if id == p.id && paso == p.paso => inicio,
+            _ => {
+                self.inicio_anochece.set(Some((p.id, p.paso, ahora)));
+                ahora
+            }
+        };
+        let t = ahora.saturating_sub(inicio);
+        let luz = if t < BAJA {
+            1.0 - t as f32 / BAJA as f32
+        } else if t < BAJA + APAGADA {
+            0.0
+        } else if t < BAJA + APAGADA + SUBE {
+            (t - BAJA - APAGADA) as f32 / SUBE as f32
+        } else {
+            return None;
+        };
+        Some(luz)
     }
 
     fn preparar_vista_encuentro(&self, v: &desert_tiger_app::VistaEncuentro) {
@@ -2542,7 +2582,7 @@ impl Interfaz {
                 let l = oracion_globo(&pedazos, *actual, 50);
                 dibujar_globo(frame, region, cabeza, &l);
             }
-            M::Montaje { .. } => {}
+            M::Montaje { .. } | M::Anochece => {}
         }
     }
 
