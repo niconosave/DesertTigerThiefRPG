@@ -85,6 +85,10 @@ pub enum ColorTerminal {
     MagentaClaro,
     CianClaro,
     Blanco,
+    /// El fondo de la terminal («reset» en los retratos del juego). No está
+    /// en `TODOS`: no se elige en la paleta, pero se conserva al abrir y
+    /// guardar un actor.
+    Reset,
 }
 impl ColorTerminal {
     pub const TODOS: [Self; 16] = [
@@ -106,6 +110,9 @@ impl ColorTerminal {
         Self::Blanco,
     ];
     pub fn nombre(self) -> &'static str {
+        if self == Self::Reset {
+            return "reset";
+        }
         [
             "negro",
             "rojo",
@@ -126,10 +133,16 @@ impl ColorTerminal {
         ][self as usize]
     }
     pub fn rgb(self) -> Rgb {
+        if self == Self::Reset {
+            return Rgb(0, 0, 0);
+        }
         crate::ansi::color_indexado(self as u8)
     }
     pub fn color(self) -> ratatui::style::Color {
         use ratatui::style::Color::*;
+        if self == Self::Reset {
+            return Reset;
+        }
         [
             Black,
             Red,

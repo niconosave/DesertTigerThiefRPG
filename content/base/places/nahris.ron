@@ -4,7 +4,7 @@
     nombre_abreviado: "Nahris",
     simbolo: "⏏",
     descripcion: "Ves casas de adobe alrededor de un pozo y corrales ceñidos por cercas bajas. Entre los patios descansan las recuas que recorren la península.",
-    caracteristicas: ["civilizado", "poblado", "arido"],
+    caracteristicas: ["civilizado", "poblado", "pueblo", "arido"],
     relaciones: [
         (tipo: Conectado, destino: Lugar("qasar")),
     ],

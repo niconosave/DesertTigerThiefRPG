@@ -1,0 +1,92 @@
+(
+    clave: "bandido_nazur",
+    nombre: "Nazur",
+    biografia: "Vigila los accesos al escondite de Kazir y participa en sus asaltos.",
+    ubicacion_inicial: EnLugar("lomas_de_anir"),
+    caracteristicas: ["hombreTigre", "bandido"],
+    relaciones: [
+        (tipo: GuardiaDe, destino: Actor("jefe_bandido_kazir")),
+    ],
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#440000",fondo:None),
+            '$': (frente:"#8a2f2f",fondo:None),
+            '%': (frente:"#050000",fondo:None),
+            '&': (frente:"#360000",fondo:None),
+            '(': (frente:"#000000",fondo:None),
+            ')': (frente:"#f7eae6",fondo:None),
+            '*': (frente:"#d49a45",fondo:None),
+            '+': (frente:"#1f131d",fondo:None),
+            ',': (frente:"#b6acb0",fondo:None),
+            '-': (frente:"#000000",fondo:Some("#000000")),
+            '.': (frente:"#f6d668",fondo:Some("#000000")),
+            '/': (frente:"#af3837",fondo:None),
+            '0': (frente:"#e35d4f",fondo:None),
+            '1': (frente:"#6e5640",fondo:None),
+            '2': (frente:"#311700",fondo:None),
+            '3': (frente:"#bb8061",fondo:None),
+            '4': (frente:"#d83100",fondo:None),
+            '5': (frente:"#ffb300",fondo:None),
+        },
+        base: (
+            arte: r#"
+                        
+        ██████████      
+      ▐███████████      
+      ▐███████████      
+       ████████▄▄       
+      ▐███████)████     
+      ▐████████████     
+      ▐█████████▀▀      
+      ▐█████████        
+         ▄▄███▄▄        
+    ▄▄▄█▄██▄██▐█▄▄▄▄    
+   ▄████████▀▀██████▄   
+   ███▀█▀███▄█████▀██   
+   █████████▀████████   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!#$$$$$$#$#!!!!!!
+!!!!!!#$$$$$$$#%$#!!!!!!
+!!!!!!%#$$$##%&&#%!!!!!!
+!!!!!!!%###())***!!!!!!!
+!!!!!!++*+*,+-./**+!!!!!
+!!!!!!+*+*+,,,+,)),!!!!!
+!!!!!!++0**+++,,,,!!!!!!
+!!!!!!00+++**,,,!!!!!!!!
+!!!!!!!!!1233321!!!!!!!!
+!!!!2144412333211112!!!!
+!!!211244412332111122!!!
+!!!233324444412112332!!!
+!!!555321144444121355!!!
+"#),
+        ),
+        // Las partes del cuerpo: dónde puede ir el equipo. Las arma el editor
+        // con las marcas de cada pieza (tools/ascii-art-editor/docs/
+        // partes-del-cuerpo.md); se pueden corregir a mano.
+        //   .  ninguna          A  arriba de la cabeza   O  costado de la cabeza
+        //   C  cara             M  mejillas              U  cuello
+        //   P  pecho            D  brazo derecho         I  brazo izquierdo
+        //   V  visera           N  nuca                  T  lo que sale de la nuca
+        //   E  extensión de arriba                       R  crin
+        partes_del_cuerpo: Some(r#"
+.......RRREE............
+......RR................
+.....R..................
+........................
+......N.....AAVVVVV.....
+......NNOOOOOCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNMMMMMCCCCCC.....
+.........PPUUUPP........
+....DDDDDPPUUUPPPIII....
+...DDDDDDPPPUUPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+"#),
+    )),
+    politica: Ninguna,
+)

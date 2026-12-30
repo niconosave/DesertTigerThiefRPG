@@ -3,6 +3,7 @@ use crate::{
     lua::{INTERVALO_HOOK_LUA, LIMITE_INSTRUCCIONES_LUA, crear_maquina, proxy_solo_lectura},
 };
 use desert_tiger_core::acciones::intervenciones::ContextoIntervencion;
+use desert_tiger_core::encuentros::{Celda, ComandoEncuentro, Encuentro, Posicion};
 use desert_tiger_core::{
     Caracteristica, ClaveVariableGlobal, ExtremoRelacion, Fecha, IdActor, IdColectivo, IdLugar,
     Mundo, OperacionMundo, TipoRelacion, ValorVariableGlobal,
@@ -32,6 +33,9 @@ impl<'de> Deserialize<'de> for Programa {
 #[derive(Clone)]
 struct Operacion(OperacionMundo);
 impl UserData for Operacion {}
+#[derive(Clone)]
+struct ComandoLocal(ComandoEncuentro);
+impl UserData for ComandoLocal {}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Momento {
     pub actor: Option<IdActor>,
@@ -44,6 +48,7 @@ pub struct Presentacion {
     pub detalle: Option<String>,
 }
 pub struct Efectos {
+    pub encuentro: Vec<ComandoEncuentro>,
     pub acciones_colectivas: Vec<IdColectivo>,
     pub operaciones: Vec<OperacionMundo>,
     pub siguiente: String,
@@ -132,6 +137,13 @@ fn valor(lua: &Lua, v: &ValorVariableGlobal) -> mlua::Result<Value> {
         ValorVariableGlobal::Texto(s) => Value::String(lua.create_string(s)?),
     })
 }
+fn posicion_visible(lua: &Lua, p: Posicion) -> mlua::Result<Value> {
+    let t = lua.create_table()?;
+    t.set("x", p.x)?;
+    t.set("y", p.y)?;
+    t.set("z", p.z)?;
+    Ok(Value::Table(proxy_solo_lectura(lua, t)?))
+}
 fn texto(lua: &Lua, s: Option<&str>) -> mlua::Result<Value> {
     s.map(|s| lua.create_string(s).map(Value::String))
         .unwrap_or(Ok(Value::Nil))
@@ -184,6 +196,7 @@ impl Programa {
     ) -> Result<Respuesta, String> {
         self.ejecutar_con_agenda(tipo, mundo, c, ctx, (None, &[], None, true))
     }
+    #[cfg(test)]
     pub fn ejecutar_con_agenda(
         &self,
         tipo: TipoPrograma,
@@ -191,6 +204,17 @@ impl Programa {
         c: &CatalogoClaves,
         ctx: &ContextoIntervencion,
         agenda: (Option<Fecha>, &[IdColectivo], Option<IdLugar>, bool),
+    ) -> Result<Respuesta, String> {
+        self.ejecutar_en_encuentro(tipo, mundo, c, ctx, agenda, None)
+    }
+    pub fn ejecutar_en_encuentro(
+        &self,
+        tipo: TipoPrograma,
+        mundo: &Mundo,
+        c: &CatalogoClaves,
+        ctx: &ContextoIntervencion,
+        agenda: (Option<Fecha>, &[IdColectivo], Option<IdLugar>, bool),
+        local: Option<&(Encuentro, String)>,
     ) -> Result<Respuesta, String> {
         let (fecha_suceso, futuras, sede, presente) = agenda;
         let run = || -> mlua::Result<Respuesta> {
@@ -255,6 +279,10 @@ impl Programa {
                     };
                     let t = lua.create_table()?;
                     match o {
+                        ExtremoRelacion::Objeto(id) => {
+                            t.set("tipo", "Objeto")?;
+                            t.set("clave", c.clave_objeto(id))?;
+                        }
                         ExtremoRelacion::Colectivo(id) => {
                             t.set("tipo", "Colectivo")?;
                             t.set("clave", c.clave_colectivo(id))?;
@@ -474,37 +502,13 @@ impl Programa {
                     true,
                     move |_, v| {
                         let tipo = string(&v[0])?;
-                        let tipos = [
-                            ("Desea", TipoRelacion::Desea),
-                            ("Debe", TipoRelacion::Debe),
-                            ("Necesita", TipoRelacion::Necesita),
-                            ("EsLlamadoA", TipoRelacion::EsLlamadoA),
-                            ("Gobierna", TipoRelacion::Gobierna),
-                            ("EnemigoDe", TipoRelacion::EnemigoDe),
-                            ("PactoCon", TipoRelacion::PactoCon),
-                            ("PrisioneroDe", TipoRelacion::PrisioneroDe),
-                            ("SalvadoPor", TipoRelacion::SalvadoPor),
-                            ("TratosCon", TipoRelacion::TratosCon),
-                            ("ComerciaCon", TipoRelacion::ComerciaCon),
-                            ("Padre", TipoRelacion::Padre),
-                            ("Madre", TipoRelacion::Madre),
-                            ("EsclavoDe", TipoRelacion::EsclavoDe),
-                            ("Sirviente", TipoRelacion::Sirviente),
-                            ("MatadoPor", TipoRelacion::MatadoPor),
-                            ("Conoce", TipoRelacion::Conoce),
-                            ("Conectado", TipoRelacion::Conectado),
-                            ("Abarca", TipoRelacion::Abarca),
-                            ("OrigenDe", TipoRelacion::OrigenDe),
-                            ("AfluenteDe", TipoRelacion::AfluenteDe),
-                            ("Bloquea", TipoRelacion::Bloquea),
-                            ("Vende", TipoRelacion::Vende),
-                            ("Compra", TipoRelacion::Vende),
-                        ];
-                        let tipo_r = tipos
-                            .into_iter()
-                            .find(|(n, _)| *n == tipo)
-                            .ok_or_else(|| err("tipo de relación desconocido"))?
-                            .1;
+                        // «Compra» es la otra punta de «Vende».
+                        let tipo_r = if tipo == "Compra" {
+                            TipoRelacion::Vende
+                        } else {
+                            TipoRelacion::por_nombre(&tipo)
+                                .ok_or_else(|| err("tipo de relación desconocido"))?
+                        };
                         let extremo = |v: &Value| -> mlua::Result<ExtremoRelacion> {
                             let Value::Table(t) = v else {
                                 return Err(err("extremo requiere tabla"));
@@ -512,6 +516,10 @@ impl Programa {
                             campos(t, &["tipo", "clave"])?;
                             let k = t.get::<Value>("clave")?;
                             match campo(t, "tipo")?.as_str() {
+                                "Objeto" => c
+                                    .objeto_por_clave(&string(&k)?)
+                                    .map(ExtremoRelacion::Objeto)
+                                    .ok_or_else(|| err("objeto desconocido")),
                                 "Concepto" => c
                                     .concepto_por_clave(&string(&k)?)
                                     .map(ExtremoRelacion::Concepto)
@@ -571,10 +579,174 @@ impl Programa {
                     })?;
                     env.set("ui", proxy_solo_lectura(&lua, ui)?)?;
                 }
+                funcion(
+                    scope,
+                    &consultas,
+                    "ubicacion_objeto",
+                    1,
+                    1,
+                    true,
+                    move |lua, v| {
+                        let id = c
+                            .objeto_por_clave(&string(&v[0])?)
+                            .ok_or_else(|| err("objeto inexistente"))?;
+                        texto(
+                            lua,
+                            mundo.ubicacion_objeto(id).and_then(|l| c.clave_lugar(l)),
+                        )
+                    },
+                )?;
                 env.set("ctx", proxy_solo_lectura(&lua, contexto)?)?;
                 env.set("mundo", proxy_solo_lectura(&lua, consultas)?)?;
+                if let Some((tablero, momento)) = local {
+                    let consultas_locales = lua.create_table()?;
+                    funcion(
+                        scope,
+                        &consultas_locales,
+                        "momento",
+                        0,
+                        0,
+                        true,
+                        move |lua, _| Ok(Value::String(lua.create_string(momento)?)),
+                    )?;
+                    funcion(
+                        scope,
+                        &consultas_locales,
+                        "ronda",
+                        0,
+                        0,
+                        true,
+                        move |_, _| Ok(Value::Integer(tablero.pulso as i64)),
+                    )?;
+                    funcion(
+                        scope,
+                        &consultas_locales,
+                        "posicion",
+                        1,
+                        1,
+                        true,
+                        move |lua, v| {
+                            let id = actor(c, &v[0])?;
+                            let Some(f) = tablero.fichas.iter().find(|f| f.actor() == Some(id))
+                            else {
+                                return Ok(Value::Nil);
+                            };
+                            posicion_visible(lua, f.posicion)
+                        },
+                    )?;
+                    funcion(
+                        scope,
+                        &consultas_locales,
+                        "referencia",
+                        1,
+                        1,
+                        true,
+                        move |lua, v| match tablero.referencias.get(&string(&v[0])?) {
+                            Some(p) => posicion_visible(lua, *p),
+                            None => Ok(Value::Nil),
+                        },
+                    )?;
+                    env.set("encuentro", proxy_solo_lectura(&lua, consultas_locales)?)?;
+                    if matches!(tipo, TipoPrograma::Efectos) {
+                        let ops_locales = lua.create_table()?;
+                        let posicion =
+                            |x: &Value, y: &Value, z: &Value| -> mlua::Result<Posicion> {
+                                Ok(Posicion {
+                                    x: u16::try_from(entero(x)?).map_err(err)?,
+                                    y: u16::try_from(entero(y)?).map_err(err)?,
+                                    z: u16::try_from(entero(z)?).map_err(err)?,
+                                })
+                            };
+                        funcion(scope, &ops_locales, "voxel", 4, 4, false, move |lua, v| {
+                            let terreno = match string(&v[3])?.as_str() {
+                                "aire" => Celda::Aire,
+                                "piedra" => Celda::Solido(
+                                    desert_tiger_core::encuentros::MaterialLocal::Piedra,
+                                ),
+                                "madera" => Celda::Solido(
+                                    desert_tiger_core::encuentros::MaterialLocal::Madera,
+                                ),
+                                "metal" => Celda::Solido(
+                                    desert_tiger_core::encuentros::MaterialLocal::Metal,
+                                ),
+                                _ => return Err(err("tipo de vóxel desconocido")),
+                            };
+                            Ok(Value::UserData(lua.create_userdata(ComandoLocal(
+                                ComandoEncuentro::Voxel {
+                                    posicion: posicion(&v[0], &v[1], &v[2])?,
+                                    terreno,
+                                },
+                            ))?))
+                        })?;
+                        funcion(
+                            scope,
+                            &ops_locales,
+                            "despejar",
+                            4,
+                            4,
+                            false,
+                            move |lua, v| {
+                                Ok(Value::UserData(lua.create_userdata(ComandoLocal(
+                                    ComandoEncuentro::Despejar {
+                                        posicion: posicion(&v[0], &v[1], &v[2])?,
+                                        alto: u16::try_from(entero(&v[3])?).map_err(err)?,
+                                    },
+                                ))?))
+                            },
+                        )?;
+                        funcion(
+                            scope,
+                            &ops_locales,
+                            "reubicar",
+                            4,
+                            4,
+                            false,
+                            move |lua, v| {
+                                Ok(Value::UserData(lua.create_userdata(ComandoLocal(
+                                    ComandoEncuentro::Reubicar {
+                                        actor: actor(c, &v[0])?,
+                                        posicion: posicion(&v[1], &v[2], &v[3])?,
+                                    },
+                                ))?))
+                            },
+                        )?;
+                        env.set("op_encuentro", proxy_solo_lectura(&lua, ops_locales)?)?;
+                    }
+                }
                 if matches!(tipo, TipoPrograma::Efectos) {
                     let ops = lua.create_table()?;
+                    funcion(
+                        scope,
+                        &ops,
+                        "situar_elemento",
+                        4,
+                        4,
+                        false,
+                        move |lua, v| {
+                            let resolver =
+                                |tipo: &Value, clave: &Value| -> mlua::Result<ExtremoRelacion> {
+                                    match string(tipo)?.as_str() {
+                                        "Actor" => Ok(ExtremoRelacion::Actor(actor(c, clave)?)),
+                                        "Lugar" => Ok(ExtremoRelacion::Lugar(lugar(c, clave)?)),
+                                        "Colectivo" => {
+                                            Ok(ExtremoRelacion::Colectivo(colectivo(c, clave)?))
+                                        }
+                                        "Objeto" => c
+                                            .objeto_por_clave(&string(clave)?)
+                                            .map(ExtremoRelacion::Objeto)
+                                            .ok_or_else(|| err("objeto inexistente")),
+                                        _ => Err(err("tipo de elemento inválido")),
+                                    }
+                                };
+                            Ok(Value::UserData(lua.create_userdata(Operacion(
+                                OperacionMundo::SituarElemento {
+                                    elemento: resolver(&v[0], &v[1])?,
+                                    destino: resolver(&v[2], &v[3])?,
+                                },
+                            ))?))
+                        },
+                    )?;
+
                     funcion(scope, &ops, "esclavizar", 2, 2, false, move |lua, v| {
                         Ok(Value::UserData(lua.create_userdata(Operacion(
                             OperacionMundo::RegistrarEsclavitud {
@@ -822,6 +994,7 @@ impl Programa {
                             &t,
                             &[
                                 "operaciones",
+                                "encuentro",
                                 "siguiente",
                                 "solicitar",
                                 "acciones_colectivas",
@@ -834,6 +1007,19 @@ impl Programa {
                             };
                             operaciones.push(u.borrow::<Operacion>()?.0.clone());
                         }
+                        let encuentro = match t.get::<Value>("encuentro")? {
+                            Value::Nil => vec![],
+                            Value::Table(t) if local.is_some() && t.raw_len() <= 256 => lista(t)?
+                                .into_iter()
+                                .map(|v| {
+                                    let Value::UserData(u) = v else {
+                                        return Err(err("comando local no autorizado"));
+                                    };
+                                    Ok(u.borrow::<ComandoLocal>()?.0.clone())
+                                })
+                                .collect::<mlua::Result<Vec<_>>>()?,
+                            _ => return Err(err("comandos locales requieren encuentro activo")),
+                        };
                         let solicitar = match t.get::<Value>("solicitar")? {
                             Value::Nil => vec![],
                             Value::Table(t) => lista(t)?
@@ -851,6 +1037,7 @@ impl Programa {
                             _ => return Err(err("acciones_colectivas requiere lista")),
                         };
                         Ok(Respuesta::Efectos(Efectos {
+                            encuentro,
                             acciones_colectivas,
                             operaciones,
                             siguiente: campo(&t, "siguiente")?,

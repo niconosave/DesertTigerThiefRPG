@@ -320,13 +320,13 @@ mod pruebas {
         )
         .unwrap();
         let (mut mundo, _) = c.instanciar_estado().unwrap();
-        let bandido = IdActor::desde_posicion(1).unwrap();
+        let sirviente = IdActor::desde_posicion(3).unwrap();
         let cazador = IdActor::desde_posicion(2).unwrap();
-        let lugar = mundo.ubicacion_actor(bandido).unwrap();
+        let lugar = mundo.ubicacion_actor(sirviente).unwrap();
         mundo
             .aplicar_lote(desert_tiger_core::LoteOperaciones::uno(
                 desert_tiger_core::OperacionMundo::SepararCompanero {
-                    actor: bandido,
+                    actor: sirviente,
                     lugar,
                 },
             ))
@@ -344,9 +344,9 @@ mod pruebas {
         );
         let politicas = vec![
             crate::lua::validar_politica(
-                bandido,
-                "bandido".into(),
-                "actors/bandido.ron".into(),
+                sirviente,
+                "sirviente".into(),
+                "actors/sirviente.ron".into(),
                 "return acciones.viajar('valle_fertil')".into(),
             )
             .unwrap(),

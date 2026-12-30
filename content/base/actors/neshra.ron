@@ -3,8 +3,9 @@
     nombre: "Neshra",
     biografia: "Comerciante de Shahraz. Mantiene negocios en Zarabad y Nuris y conoce al Bandido por tratos anteriores. Intenta conservar ambas salidas para sus mercancías pese a la guerra y las presiones de los dos puertos.",
     ubicacion_inicial: EnLugar("shahraz"),
-    caracteristicas: ["hombreTigre", "administrador", "calculador"],
+    caracteristicas: ["hombreTigre", "administrador", "cauto"],
     relaciones: [
+        (tipo: Desea, destino: Objeto("copa_dos_mareas")),
         (tipo: ComerciaCon, destino: Lugar("zarabad")),
         (tipo: ComerciaCon, destino: Lugar("nuris")),
         (tipo: Desea, destino: Concepto("conservar_intercambios_dos_puertos")),

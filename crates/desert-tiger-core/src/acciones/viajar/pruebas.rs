@@ -1286,7 +1286,7 @@ fn escenario_caminos(montana_vasta: bool) -> Mundo {
             &[],
             &[],
         ],
-        &[&["viajero", "jinete", "montaraz"], &["explorador"]],
+        &[&["viajero", "jinete", "explorador"], &["explorador"]],
     );
     let mut relaciones: Vec<_> = [(0, 1), (1, 5), (0, 2), (2, 4), (4, 5), (0, 3), (3, 5)]
         .into_iter()
@@ -1546,7 +1546,7 @@ fn elegir_copia_la_propuesta_y_un_oculto_intermedio_no_es_viaje_directo() {
 
 #[test]
 fn especialidad_no_elude_la_habilitacion_de_la_ruta_optima() {
-    for rasgos in [&["jinete"][..], &["montaraz"][..]] {
+    for rasgos in [&["jinete"][..]] {
         let m = escenario(&[&[], &["montanoso"], &[]], &[rasgos, &[]]);
         let ruta = [id(0), id(1), id(2)];
         assert!(

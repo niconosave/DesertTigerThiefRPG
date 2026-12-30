@@ -1,4 +1,4 @@
-use desert_tiger_app::VisibilidadTile;
+use desert_tiger_app::{FormaBoca, VisibilidadTile};
 use std::cell::Cell;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeSet, HashMap};
@@ -6,7 +6,7 @@ use std::hash::{Hash, Hasher};
 use std::time::Duration;
 
 use crate::animacion::{PASO_ANIMACION, PASO_FOGATA, RelojVisual};
-use crate::audio::{AmbienteSonoro, AvisoAudio};
+use crate::audio::{AmbienteSonoro, AvisoAudio, PasoCombate, SonidoCombate, Timbre};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, MouseButton, MouseEvent, MouseEventKind};
 use desert_tiger_app::{
@@ -23,6 +23,7 @@ use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use unicode_width::UnicodeWidthChar;
 
 use crate::recursos::RecursosVisuales;
+
 #[cfg(test)]
 use crate::{dibujo_caracteres::color_retrato, recursos::NEGRO_PURO};
 #[cfg(test)]
@@ -63,13 +64,55 @@ pub(crate) struct Interfaz {
     mostrar_detalle: bool,
     pagina: usize,
     area_dialogo: Cell<Rect>,
+    /// El montaje de la viñeta: (id, paso) que se muestra y el paso del
+    /// reloj en que empezó, para sacar las piezas de la mesa de a una.
+    inicio_montaje: Cell<Option<(u64, u64, usize)>>,
+    /// Cuándo empezó a anochecer en la viñeta: (id, paso, ms).
+    inicio_anochece: Cell<Option<(u64, u64, u64)>>,
+    /// La frase que se está diciendo: quién, una huella del texto y el
+    /// instante en que empezó, para mover la boca (PLAN-2026-104).
+    frase_hablada: Cell<Option<(IdActor, u64, u64)>>,
+    /// La última sílaba que sonó: la frase y el dibujo de la boca.
+    ultima_silaba: Option<(u64, u64)>,
     foco_evento: usize,
     pagina_antes_detalle: usize,
     reloj: RelojVisual,
+    /// Mueve el agua del combate; se detiene con la pausa del jugador.
+    reloj_agua: RelojVisual,
     trafico_maritimo: crate::trafico_decorativo::TraficoDecorativo,
     trafico_terrestre: crate::trafico_decorativo::TraficoDecorativo,
     campamento: Option<crate::campamento::EstadoCampamento>,
     musica: crate::musica_campamento::MusicaCampamento,
+    seleccion_objeto: bool,
+    seleccion_rescate: bool,
+    objetivos_ataque: Option<(Vec<crate::encuentro::ObjetivoSeleccion>, usize)>,
+    pausa_encuentro: bool,
+    omitir_encuentro: bool,
+    reloj_encuentro: Duration,
+    intervalo_encuentro: Duration,
+    /// Pausa del encuadre del último pulso, ya escalada por la velocidad.
+    pausa_encuadre: Duration,
+    capa_peligro: bool,
+    /// Sonidos del combate aún no entregados al audio.
+    sonidos_combate: Vec<SonidoCombate>,
+    /// Pasos que se oyen ahora en el combate.
+    paso_combate: PasoCombate,
+    /// Vista y momento del pulso ya sonados: (encuentro, paso, anunciado) y
+    /// la etapa (0 el anuncio, k+1 el efecto k, `usize::MAX` el resto).
+    sonado: Option<((u64, u64, bool), Option<usize>)>,
+    /// Cómo se movía cada bando (grupo, banda) en la vista anterior.
+    pasos_bandos: [desert_tiger_app::PasoVisible; 2],
+    /// Dónde estaba cada ficha en la vista anterior, para oír a quien se movió.
+    posiciones: Vec<(usize, (u16, u16, u16))>,
+    /// Quienes llegaron caminando o corriendo a la vista actual.
+    andan: PasoCombate,
+    /// Carpeta del registro de desarrollo de encuentros; `None` lo desactiva.
+    carpeta_registros: Option<std::path::PathBuf>,
+    archivos_registro: HashMap<u64, std::path::PathBuf>,
+    altura_corte: Cell<u16>,
+    encuentro_vista_id: Cell<Option<u64>>,
+    camara_encuentro: Cell<Option<(u16, u16)>>,
+    corte_manual: Cell<bool>,
     aviso_audio: Option<AvisoAudio>,
     aviso_audio_mostrado: Cell<bool>,
 }
@@ -104,13 +147,39 @@ impl Interfaz {
             mostrar_detalle: false,
             pagina: 0,
             area_dialogo: Cell::new(Rect::new(0, 0, 40, 8)),
+            inicio_montaje: Cell::new(None),
+            inicio_anochece: Cell::new(None),
+            frase_hablada: Cell::new(None),
+            ultima_silaba: None,
             foco_evento: 0,
             pagina_antes_detalle: 0,
             reloj: RelojVisual::default(),
+            reloj_agua: RelojVisual::default(),
             trafico_maritimo,
             trafico_terrestre,
             campamento: None,
             musica: crate::musica_campamento::MusicaCampamento::default(),
+            objetivos_ataque: None,
+            seleccion_objeto: false,
+            seleccion_rescate: false,
+            pausa_encuentro: true,
+            omitir_encuentro: false,
+            reloj_encuentro: Duration::ZERO,
+            intervalo_encuentro: crate::encuentro::INTERVALO_BASE,
+            pausa_encuadre: Duration::ZERO,
+            capa_peligro: false,
+            sonidos_combate: vec![],
+            paso_combate: PasoCombate::default(),
+            sonado: None,
+            pasos_bandos: Default::default(),
+            posiciones: Vec::new(),
+            andan: PasoCombate::default(),
+            carpeta_registros: None,
+            archivos_registro: HashMap::new(),
+            altura_corte: Cell::new(2),
+            encuentro_vista_id: Cell::new(None),
+            camara_encuentro: Cell::new(None),
+            corte_manual: Cell::new(false),
             aviso_audio: None,
             aviso_audio_mostrado: Cell::new(false),
         })
@@ -339,7 +408,51 @@ impl Interfaz {
             _ => {}
         }
     }
+    /// Lo que dura un pulso: los de una carrera pasan al doble de rápido.
+    fn intervalo_pulso(&self, v: &desert_tiger_app::VistaEncuentro) -> Duration {
+        if v.ritmo == desert_tiger_app::RitmoPulso::Carrera {
+            self.intervalo_encuentro / 2
+        } else {
+            self.intervalo_encuentro
+        }
+    }
     pub(crate) fn avanzar_animacion(&mut self, transcurrido: Duration) {
+        if !(matches!(self.vista, VistaSesion::Encuentro(_)) && self.pausa_encuentro) {
+            self.reloj_agua.avanzar(transcurrido);
+        }
+        if let VistaSesion::Encuentro(v) = self.vista.clone()
+            && self.tamano_terminal.get().0 >= 20
+            && self.tamano_terminal.get().1 >= 8
+            && !self.confirmar_salida
+            && !self.pausa_encuentro
+            && !self.mostrar_detalle
+            && !v.finalizado
+        {
+            // Una decisión espera a que se vea el pulso que la trajo (la
+            // alarma, el golpe): el reloj sigue hasta el final de la
+            // presentación y no pide otro pulso. Omitir se corta: hay que
+            // mirar.
+            if v.decision.is_some() {
+                self.omitir_encuentro = false;
+                self.reloj_encuentro += transcurrido;
+                self.marcar_sonidos();
+                if !self.confirmar_salida {
+                    self.reloj.avanzar(transcurrido);
+                }
+                return;
+            }
+            self.reloj_encuentro += transcurrido;
+            // La pausa del encuadre demora el próximo pulso sin consumir ninguno.
+            if self.omitir_encuentro
+                || self.reloj_encuentro >= self.intervalo_pulso(&v) + self.pausa_encuadre
+            {
+                self.reloj_encuentro = Duration::ZERO;
+                self.enviar(IntencionFrontend::AvanzarEncuentro {
+                    id: v.id,
+                    paso: v.paso,
+                });
+            }
+        }
         if matches!(self.vista, VistaSesion::EsperandoOrdenes(_))
             && !self.confirmar_salida
             && !self.menu_desarrollo
@@ -351,14 +464,224 @@ impl Interfaz {
         if !self.confirmar_salida {
             self.reloj.avanzar(transcurrido);
         }
+        self.marcar_sonidos();
+    }
+
+    /// Sonidos del combate, cada uno al entrar en su momento: el equipo de
+    /// los que acometen con el anuncio, las hojas que chocan sin herir al
+    /// terminar el anuncio, y cada efecto en su foco. Los pasos se oyen solo
+    /// mientras el tablero se mueve.
+    fn marcar_sonidos(&mut self) {
+        use crate::encuentro::Momento;
+        use desert_tiger_app::{ClaseEfecto, GravedadHerida, PasoVisible};
+        let VistaSesion::Encuentro(v) = &self.vista else {
+            self.paso_combate = PasoCombate::default();
+            self.sonado = None;
+            self.pasos_bandos = Default::default();
+            self.posiciones.clear();
+            return;
+        };
+        let detenido = self.pausa_encuentro
+            || self.mostrar_detalle
+            || self.confirmar_salida
+            || v.finalizado
+            || self.decision_a_la_vista(v);
+        if self.omitir_encuentro {
+            self.paso_combate = PasoCombate::default();
+            return;
+        }
+        let clave = (v.id, v.paso, v.anunciado);
+        if self.sonado.map(|(c, _)| c) != Some(clave) {
+            if self.sonado.is_some_and(|((id, ..), _)| id != v.id) {
+                self.posiciones.clear();
+            }
+            self.sonado = Some((clave, None));
+            for (k, aliado) in [true, false].into_iter().enumerate() {
+                let paso = v
+                    .comportamientos
+                    .iter()
+                    .find(|c| c.aliado == aliado)
+                    .map_or(PasoVisible::Quieto, |c| c.paso);
+                if paso == PasoVisible::Carrera && self.pasos_bandos[k] != PasoVisible::Carrera {
+                    self.sonidos_combate.push(SonidoCombate::Acometida);
+                }
+                self.pasos_bandos[k] = paso;
+            }
+            // El chapoteo y el raspón de quien trepa suenan al llegar la vista
+            // del pulso: nadar y trepar no son focos, así que no hay etapa de
+            // efectos que los dispare. Suenan una vez por pulso, aunque sean
+            // varios.
+            let mut nadan = false;
+            let mut trepa = None;
+            // Quien nada, trepa o salta no da pasos: tiene su propio sonido.
+            let mut sin_pasos = Vec::new();
+            for e in &v.efectos {
+                match e.clase {
+                    ClaseEfecto::Nado { nadador, .. } => {
+                        nadan = true;
+                        sin_pasos.push(nadador);
+                    }
+                    ClaseEfecto::Trepa { trepador, .. } => {
+                        trepa.get_or_insert(trepador);
+                        sin_pasos.push(trepador);
+                    }
+                    ClaseEfecto::Salto { saltador, .. } => sin_pasos.push(saltador),
+                    _ => {}
+                }
+            }
+            if nadan {
+                self.sonidos_combate.push(SonidoCombate::Nado);
+            }
+            if let Some(id) = trepa {
+                self.sonidos_combate
+                    .push(SonidoCombate::Trepa(timbre_de(v, id)));
+            }
+            self.andan = andan(&v.fichas, &self.posiciones, self.pasos_bandos, &sin_pasos);
+            self.posiciones = v.fichas.iter().map(|f| (f.id, (f.x, f.y, f.z))).collect();
+        }
+        let momento = crate::encuentro::momento(v, self.reloj_encuentro, self.intervalo_encuentro);
+        let etapa = match momento {
+            Momento::Encuadre => 0,
+            Momento::Efecto { hasta, .. } => hasta,
+            Momento::Resto => usize::MAX,
+        };
+        let anterior = self.sonado.and_then(|(_, e)| e);
+        if anterior != Some(etapa) {
+            if etapa > 0 && anterior.is_none_or(|e| e == 0) {
+                let fallos = v.fichas.iter().filter(|f| f.impacto == Some(false)).count();
+                for _ in 0..fallos.min(3) {
+                    self.sonidos_combate.push(SonidoCombate::Choque);
+                }
+            }
+            let enfocados = match momento {
+                Momento::Efecto { desde, hasta, .. } => v.efectos.get(desde..hasta),
+                _ => None,
+            };
+            for e in enfocados.unwrap_or_default() {
+                // Suena la garganta de quien se queja o hace la fuerza.
+                let timbre = |id: usize| timbre_de(v, id);
+                let sonido = match e.clase {
+                    // La chispa del choque todavía no suena (etapa de sonidos).
+                    ClaseEfecto::Choque { .. } => None,
+                    ClaseEfecto::Herida {
+                        herido, gravedad, ..
+                    } => Some(match gravedad {
+                        GravedadHerida::Herida => SonidoCombate::Herida(timbre(herido)),
+                        GravedadHerida::Caida => SonidoCombate::Caida(timbre(herido)),
+                        GravedadHerida::Muerte => SonidoCombate::Muerte(timbre(herido)),
+                    }),
+                    ClaseEfecto::Salto {
+                        saltador, al_agua, ..
+                    } => Some(if al_agua {
+                        SonidoCombate::SaltoAlAgua(timbre(saltador))
+                    } else {
+                        SonidoCombate::Salto(timbre(saltador))
+                    }),
+                    // Nadar y trepar no son focos: ya sonaron al llegar la
+                    // vista del pulso.
+                    ClaseEfecto::Nado { .. } | ClaseEfecto::Trepa { .. } => None,
+                    ClaseEfecto::Empuje { por, .. } => Some(SonidoCombate::Empuje(timbre(por))),
+                    ClaseEfecto::Levanta { por, .. } => Some(SonidoCombate::Levanta(timbre(por))),
+                    ClaseEfecto::Libera { liberado, .. } => {
+                        Some(SonidoCombate::Libera(timbre(liberado)))
+                    }
+                    ClaseEfecto::Oye { guardia, .. } => Some(SonidoCombate::Oye(timbre(guardia))),
+                    ClaseEfecto::Alarma { guardia, .. } | ClaseEfecto::Grito { guardia, .. } => {
+                        Some(SonidoCombate::Alarma(timbre(guardia)))
+                    }
+                    // El paso en silencio no suena; si lo oye, se sobresalta.
+                    ClaseEfecto::Sigilo { .. } => None,
+                    ClaseEfecto::Pisada { guardia, oida, .. } => {
+                        oida.then(|| SonidoCombate::Oye(timbre(guardia)))
+                    }
+                    // El escudo y la salvación todavía no suenan (contrato 18, §7).
+                    ClaseEfecto::Escudo { .. } | ClaseEfecto::Salvado { .. } => None,
+                    // El tiro todavía no suena (contrato 23, §8).
+                    ClaseEfecto::Tiro { .. } => None,
+                    // La puerta con llave: la ganzúa o el esfuerzo mientras
+                    // no se sabe; después, lo que se abre, se rompe o aguanta.
+                    // La cerradura que no cede no suena.
+                    ClaseEfecto::IntentoPuerta { ficha, accion, .. } => Some(match accion {
+                        desert_tiger_app::AccionPuerta::Ganzua => SonidoCombate::Ganzua,
+                        desert_tiger_app::AccionPuerta::Golpe => {
+                            SonidoCombate::Esfuerzo(timbre(ficha))
+                        }
+                    }),
+                    ClaseEfecto::PuertaCede {
+                        accion, abierta, ..
+                    } => match (accion, abierta) {
+                        (desert_tiger_app::AccionPuerta::Ganzua, true) => {
+                            Some(SonidoCombate::PuertaAbre)
+                        }
+                        (desert_tiger_app::AccionPuerta::Ganzua, false) => None,
+                        (desert_tiger_app::AccionPuerta::Golpe, true) => {
+                            Some(SonidoCombate::PuertaRota)
+                        }
+                        (desert_tiger_app::AccionPuerta::Golpe, false) => {
+                            Some(SonidoCombate::GolpeSordo)
+                        }
+                    },
+                };
+                self.sonidos_combate.extend(sonido);
+            }
+            self.sonado = Some((clave, Some(etapa)));
+        }
+        self.paso_combate = if detenido || momento != Momento::Resto {
+            PasoCombate::default()
+        } else {
+            self.andan
+        };
+    }
+
+    pub(crate) fn tomar_sonidos_combate(&mut self) -> Vec<SonidoCombate> {
+        if let Some(silaba) = self.silaba_nueva() {
+            self.sonidos_combate.push(silaba);
+        }
+        std::mem::take(&mut self.sonidos_combate)
+    }
+
+    pub(crate) fn paso_combate(&self) -> PasoCombate {
+        self.paso_combate
     }
 
     pub(crate) fn espera_animacion(&self, recursos: &RecursosVisuales) -> Duration {
         if self.confirmar_salida {
             return PASO_ANIMACION;
         }
-        let intervalo = if self.campamento.is_some()
-            && (recursos.efecto_fogata.is_some() || self.musica.notas().is_some())
+        if let VistaSesion::Encuentro(v) = &self.vista
+            && !self.pausa_encuentro
+        {
+            // Mientras se animan los efectos, cada fotograma se dibuja a tiempo.
+            let paso = match crate::encuentro::momento(
+                v,
+                self.reloj_encuentro,
+                self.intervalo_encuentro,
+            ) {
+                crate::encuentro::Momento::Efecto { .. } => {
+                    crate::encuentro::paso_efecto(self.intervalo_encuentro)
+                }
+                _ => PASO_ANIMACION,
+            };
+            return if v.decision.is_some() {
+                // Con una decisión no se pide otro pulso: se espera al final
+                // de la presentación y después, a la tecla. Nunca cero: con
+                // espera cero no se lee el teclado.
+                match self.pausa_encuadre.saturating_sub(self.reloj_encuentro) {
+                    Duration::ZERO => PASO_ANIMACION,
+                    resta => resta.min(paso),
+                }
+            } else if self.omitir_encuentro {
+                Duration::from_millis(1)
+            } else {
+                (self.intervalo_encuentro + self.pausa_encuadre)
+                    .saturating_sub(self.reloj_encuentro)
+                    .min(paso)
+            };
+        }
+        let intervalo = if self.boca_en_movimiento()
+            || self.luz_anochece().is_some()
+            || self.campamento.is_some()
+                && (recursos.efecto_fogata.is_some() || self.musica.notas().is_some())
         {
             PASO_FOGATA
         } else {
@@ -396,6 +719,36 @@ impl Interfaz {
         {
             self.enviar(IntencionFrontend::CancelarEspera { espera });
             return;
+        }
+        if matches!(evento.code, KeyCode::Char('[' | ']' | 'c' | 'C')) {
+            let encuentro = match &self.vista {
+                VistaSesion::Encuentro(v) => Some(v.clone()),
+                _ => self.partida.encuentro_suspendido(),
+            };
+            if let Some(v) = encuentro {
+                self.preparar_vista_encuentro(&v);
+                match evento.code {
+                    KeyCode::Char('[') => {
+                        self.altura_corte
+                            .set(self.altura_corte.get().saturating_sub(1));
+                        self.corte_manual.set(true);
+                    }
+                    KeyCode::Char(']') => {
+                        self.altura_corte.set(
+                            self.altura_corte
+                                .get()
+                                .saturating_add(1)
+                                .min(v.altura.saturating_sub(1)),
+                        );
+                        self.corte_manual.set(true);
+                    }
+                    _ => {
+                        self.corte_manual.set(false);
+                        self.preparar_vista_encuentro(&v);
+                    }
+                }
+                return;
+            }
         }
         if let Some(v) = self.evento().cloned() {
             let paginas = self.paginas_evento(&v);
@@ -436,12 +789,27 @@ impl Interfaz {
                         self.mostrar_conexiones = !self.mostrar_conexiones;
                     } else if self.foco_desarrollo == 1 {
                         self.inspector.alternar();
-                    } else {
+                    } else if self.foco_desarrollo == 2 {
                         self.mostrar_mapa_completo = !self.mostrar_mapa_completo;
+                    } else if self.foco_desarrollo == 3 {
+                        self.partida.alternar_invulnerables();
+                    } else if self.foco_desarrollo == 4 {
+                        self.partida.cambiar_escenario_forzado(false);
+                    } else {
+                        self.partida.cambiar_franja_forzada(false);
+                    }
+                }
+                KeyCode::Left | KeyCode::Right => {
+                    let atras = evento.code == KeyCode::Left;
+                    if self.foco_desarrollo == 5 {
+                        self.partida.cambiar_franja_forzada(atras);
+                    } else {
+                        self.foco_desarrollo = 4;
+                        self.partida.cambiar_escenario_forzado(atras);
                     }
                 }
                 KeyCode::Up => self.foco_desarrollo = self.foco_desarrollo.saturating_sub(1),
-                KeyCode::Down => self.foco_desarrollo = (self.foco_desarrollo + 1).min(2),
+                KeyCode::Down => self.foco_desarrollo = (self.foco_desarrollo + 1).min(5),
                 KeyCode::Esc => self.menu_desarrollo = false,
                 _ => match normalizar_letra(evento.code) {
                     Some('c') => {
@@ -455,6 +823,18 @@ impl Interfaz {
                     Some('m') => {
                         self.foco_desarrollo = 2;
                         self.mostrar_mapa_completo = !self.mostrar_mapa_completo;
+                    }
+                    Some('g') => {
+                        self.foco_desarrollo = 3;
+                        self.partida.alternar_invulnerables();
+                    }
+                    Some('e') => {
+                        self.foco_desarrollo = 4;
+                        self.partida.cambiar_escenario_forzado(false);
+                    }
+                    Some('h') => {
+                        self.foco_desarrollo = 5;
+                        self.partida.cambiar_franja_forzada(false);
                     }
                     Some('d') => self.menu_desarrollo = false,
                     _ => {}
@@ -471,6 +851,145 @@ impl Interfaz {
             self.menu_desarrollo = true;
             self.foco_desarrollo = 0;
             self.inspector.puntero = None;
+            return;
+        }
+        if let VistaSesion::Encuentro(v) = self.vista.clone() {
+            match evento.code {
+                KeyCode::Enter if v.finalizado => self.enviar(IntencionFrontend::CerrarEncuentro {
+                    id: v.id,
+                    paso: v.paso,
+                }),
+                // Las decisiones las ofrece el plan: Enter toma la opción por
+                // defecto y los dígitos eligen por número.
+                // Antes de que termine de verse el pulso, Enter lo adelanta
+                // hasta la decisión.
+                KeyCode::Enter if v.decision.is_some() && !self.decision_a_la_vista(&v) => {
+                    self.reloj_encuentro = self.pausa_encuadre;
+                    self.pausa_encuentro = false;
+                }
+                KeyCode::Enter if v.decision.is_some() => {
+                    let opcion = v.decision.as_ref().map_or(0, |d| d.por_defecto);
+                    self.enviar(IntencionFrontend::ElegirEncuentro {
+                        id: v.id,
+                        paso: v.paso,
+                        opcion,
+                    });
+                    self.pausa_encuentro = false;
+                }
+                KeyCode::Char(c @ '1'..='9')
+                    if self.decision_a_la_vista(&v)
+                        && v.decision
+                            .as_ref()
+                            .is_some_and(|d| (c as usize - '1' as usize) < d.opciones.len()) =>
+                {
+                    self.enviar(IntencionFrontend::ElegirEncuentro {
+                        id: v.id,
+                        paso: v.paso,
+                        opcion: c as usize - '1' as usize,
+                    });
+                    self.pausa_encuentro = false;
+                }
+                KeyCode::Enter | KeyCode::Char(' ') => self.pausa_encuentro = !self.pausa_encuentro,
+                KeyCode::Char('d' | 'D') => {
+                    self.mostrar_detalle = !self.mostrar_detalle;
+                    self.pausa_encuentro = true;
+                }
+                KeyCode::Char('s' | 'S') => {
+                    self.omitir_encuentro = true;
+                    self.pausa_encuentro = false;
+                    self.mostrar_detalle = false;
+                }
+                KeyCode::Char('+') => {
+                    self.intervalo_encuentro = self
+                        .intervalo_encuentro
+                        .div_f32(2.0)
+                        .max(Duration::from_millis(40));
+                    self.pausa_encuadre =
+                        crate::encuentro::pausa_encuadre(&v, self.intervalo_encuentro);
+                }
+                KeyCode::Char('-') => {
+                    self.intervalo_encuentro =
+                        (self.intervalo_encuentro * 2).min(Duration::from_secs(2));
+                    self.pausa_encuadre =
+                        crate::encuentro::pausa_encuadre(&v, self.intervalo_encuentro);
+                }
+                KeyCode::Char('t' | 'T') => self.capa_peligro = !self.capa_peligro,
+                _ => {}
+            }
+            return;
+        }
+        if let Some((opciones, foco)) = &mut self.objetivos_ataque {
+            match evento.code {
+                KeyCode::Esc => self.objetivos_ataque = None,
+                KeyCode::Up => *foco = foco.saturating_sub(1),
+                KeyCode::Down => *foco = (*foco + 1).min(opciones.len().saturating_sub(1)),
+                KeyCode::Enter => {
+                    if let Some(o) = opciones.get(*foco) {
+                        let elegido = o.clone();
+                        self.objetivos_ataque = None;
+                        self.pausa_encuentro = true;
+                        self.omitir_encuentro = false;
+                        self.reloj_encuentro = Duration::ZERO;
+                        let intencion = match elegido {
+                            crate::encuentro::ObjetivoSeleccion::Objeto(o) => {
+                                IntencionFrontend::ComenzarRecuperacion { objetivo: o.objeto }
+                            }
+                            crate::encuentro::ObjetivoSeleccion::Actor(a)
+                                if self.seleccion_rescate =>
+                            {
+                                IntencionFrontend::ComenzarRescate { objetivo: a.actor }
+                            }
+                            crate::encuentro::ObjetivoSeleccion::Actor(a) => {
+                                IntencionFrontend::ComenzarAtaque { objetivo: a.actor }
+                            }
+                        };
+                        self.enviar(intencion);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+        if matches!(normalizar_letra(evento.code), Some('t' | 'r'))
+            && matches!(self.vista, VistaSesion::Disponible(_))
+        {
+            self.seleccion_rescate = normalizar_letra(evento.code) == Some('r');
+            let mut opciones = Vec::new();
+            for accion in &self.ultima_vista_mundo.acciones {
+                match accion {
+                    AccionDisponible::Atacar { objetivos } if !self.seleccion_rescate => {
+                        opciones.extend(
+                            objetivos
+                                .iter()
+                                .cloned()
+                                .map(crate::encuentro::ObjetivoSeleccion::Actor),
+                        );
+                    }
+                    AccionDisponible::Rescatar { objetivos } if self.seleccion_rescate => {
+                        opciones.extend(
+                            objetivos
+                                .iter()
+                                .cloned()
+                                .map(crate::encuentro::ObjetivoSeleccion::Actor),
+                        );
+                    }
+                    AccionDisponible::Recuperar { objetivos } if self.seleccion_rescate => {
+                        opciones.extend(
+                            objetivos
+                                .iter()
+                                .cloned()
+                                .map(crate::encuentro::ObjetivoSeleccion::Objeto),
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            self.seleccion_objeto = opciones
+                .iter()
+                .any(|o| matches!(o, crate::encuentro::ObjetivoSeleccion::Objeto(_)));
+            if !opciones.is_empty() {
+                self.objetivos_ataque = Some((opciones, 0));
+            }
             return;
         }
         if let Some(campamento) = &mut self.campamento {
@@ -621,6 +1140,17 @@ impl Interfaz {
     }
 
     fn manejar_modo_semantico(&mut self, tecla: KeyCode) {
+        // En la viñeta antes del combate, las flechas mueven el globo.
+        if let VistaSesion::Preparacion(p) = &self.vista {
+            if let Some(accion) = accion_preparacion(&p.momento, tecla) {
+                self.enviar(IntencionFrontend::Preparar {
+                    id: p.id,
+                    paso: p.paso,
+                    accion,
+                });
+            }
+            return;
+        }
         if matches!(tecla, KeyCode::Left | KeyCode::PageUp) {
             self.pagina = self.pagina.saturating_sub(1);
             return;
@@ -638,6 +1168,8 @@ impl Interfaz {
             return;
         }
         match &self.vista {
+            VistaSesion::Encuentro(_) => {}
+            VistaSesion::Preparacion(_) => {}
             VistaSesion::Disponible(mundo)
                 if normalizar_letra(tecla) == Some('a')
                     && mundo
@@ -708,6 +1240,8 @@ impl Interfaz {
                 }
             }
             VistaSesion::EsperandoOrdenes(_) | VistaSesion::ProcesandoCierre { .. } => {}
+            VistaSesion::ResultadosCombates(_) if tecla == KeyCode::Enter => self.salir = true,
+            VistaSesion::ResultadosCombates(_) => {}
             VistaSesion::PresentandoEvento(_)
             | VistaSesion::EsperandoDecisionEvento(_)
             | VistaSesion::Acampando(_)
@@ -717,10 +1251,58 @@ impl Interfaz {
         }
     }
 
+    /// Activa el registro de desarrollo de encuentros en `carpeta`.
+    pub(crate) fn registrar_encuentros_en(&mut self, carpeta: std::path::PathBuf) {
+        self.carpeta_registros = Some(carpeta);
+    }
+    /// Agrega al archivo del encuentro el texto pendiente de su registro. Los
+    /// errores de escritura no interrumpen la partida.
+    fn volcar_registro(&mut self) {
+        let Some((id, texto)) = self.partida.tomar_registro_encuentro() else {
+            return;
+        };
+        let Some(carpeta) = &self.carpeta_registros else {
+            return;
+        };
+        let archivo = self
+            .archivos_registro
+            .entry(id)
+            .or_insert_with(|| {
+                let segundos = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                carpeta.join(format!("encuentro-{segundos}-{id}.log"))
+            })
+            .clone();
+        let _ = std::fs::create_dir_all(carpeta);
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(archivo)
+        {
+            use std::io::Write;
+            let _ = f.write_all(texto.as_bytes());
+        }
+    }
+    /// Si la decisión pendiente ya se ofrece: terminó de verse el pulso.
+    fn decision_a_la_vista(&self, v: &desert_tiger_app::VistaEncuentro) -> bool {
+        v.decision.is_some()
+            && crate::encuentro::momento(v, self.reloj_encuentro, self.intervalo_encuentro)
+                == crate::encuentro::Momento::Resto
+    }
     fn enviar(&mut self, intencion: IntencionFrontend) {
-        match self.partida.procesar(intencion) {
+        let resultado = self.partida.procesar(intencion);
+        self.volcar_registro();
+        match resultado {
             Ok(vista) => {
                 self.vista = vista;
+                self.pausa_encuadre = match &self.vista {
+                    VistaSesion::Encuentro(v) => {
+                        crate::encuentro::pausa_encuadre(v, self.intervalo_encuentro)
+                    }
+                    _ => Duration::ZERO,
+                };
                 self.planificacion = crate::planificacion_rutas::EstadoPlanificacion::default();
                 if !matches!(
                     self.vista,
@@ -775,10 +1357,119 @@ impl Interfaz {
 
     pub(crate) fn dibujar(&self, frame: &mut Frame<'_>, recursos: &RecursosVisuales) {
         self.dibujar_contenido(frame, recursos);
+        if let Some((opciones, foco)) = &self.objetivos_ataque {
+            crate::encuentro::objetivos(
+                frame,
+                opciones,
+                *foco,
+                recursos,
+                if self.seleccion_rescate {
+                    match nombre_recuperacion(&self.ultima_vista_mundo.acciones) {
+                        Some("[R] Robar") => "robar",
+                        Some("[R] Rescatar") => "rescatar",
+                        _ => "recuperar",
+                    }
+                } else {
+                    "atacar"
+                },
+            );
+        }
         recursos.paleta.aplicar(frame.buffer_mut());
+        if let Some(luz) = self.luz_anochece() {
+            recursos.paleta.oscurecer(frame.buffer_mut(), luz);
+        }
+    }
+
+    /// La luz mientras anochece en la viñeta: baja, queda apagada un rato y
+    /// vuelve (contrato 21, §15.5). `None` si no está anocheciendo.
+    fn luz_anochece(&self) -> Option<f32> {
+        const BAJA: u64 = 1200;
+        const APAGADA: u64 = 600;
+        const SUBE: u64 = 1200;
+        let VistaSesion::Preparacion(p) = &self.vista else {
+            return None;
+        };
+        if !matches!(p.momento, desert_tiger_app::MomentoPreparacion::Anochece) {
+            return None;
+        }
+        let ahora = self.reloj.instante_ms();
+        let inicio = match self.inicio_anochece.get() {
+            Some((id, paso, inicio)) if id == p.id && paso == p.paso => inicio,
+            _ => {
+                self.inicio_anochece.set(Some((p.id, p.paso, ahora)));
+                ahora
+            }
+        };
+        let t = ahora.saturating_sub(inicio);
+        let luz = if t < BAJA {
+            1.0 - t as f32 / BAJA as f32
+        } else if t < BAJA + APAGADA {
+            0.0
+        } else if t < BAJA + APAGADA + SUBE {
+            (t - BAJA - APAGADA) as f32 / SUBE as f32
+        } else {
+            return None;
+        };
+        Some(luz)
+    }
+
+    fn preparar_vista_encuentro(&self, v: &desert_tiger_app::VistaEncuentro) {
+        if self.encuentro_vista_id.get() != Some(v.id) {
+            self.encuentro_vista_id.set(Some(v.id));
+            self.corte_manual.set(false);
+            self.altura_corte.set(2.min(v.altura.saturating_sub(1)));
+            self.camara_encuentro.set(None);
+        }
+        if let Some(f) = crate::encuentro::foco(v) {
+            self.camara_encuentro.set(Some((f.x, f.y)));
+            if !self.corte_manual.get() {
+                self.altura_corte.set(f.z.saturating_add(1));
+            }
+        }
+        self.altura_corte
+            .set(self.altura_corte.get().min(v.altura.saturating_sub(1)));
     }
 
     fn dibujar_contenido(&self, frame: &mut Frame<'_>, recursos: &RecursosVisuales) {
+        self.tamano_terminal
+            .set((frame.area().width, frame.area().height));
+        if let VistaSesion::Encuentro(v) = &self.vista {
+            self.preparar_vista_encuentro(v);
+            let momento =
+                crate::encuentro::momento(v, self.reloj_encuentro, self.intervalo_encuentro);
+            crate::encuentro::dibujar_con(
+                frame,
+                v,
+                recursos,
+                self.pausa_encuentro,
+                self.mostrar_detalle,
+                crate::encuentro::CamaraEncuentro {
+                    corte: self.altura_corte.get(),
+                    manual: self.corte_manual.get(),
+                    centro: self.camara_encuentro.get(),
+                },
+                crate::encuentro::PresentacionEncuentro {
+                    foco: momento == crate::encuentro::Momento::Encuadre
+                        || (self.pausa_encuentro
+                            && !matches!(momento, crate::encuentro::Momento::Efecto { .. })),
+                    episodio: true,
+                    peligro: self.capa_peligro,
+                    momento,
+                    paso: self.reloj_agua.paso_250_ms(),
+                },
+            );
+            if self.confirmar_salida {
+                self.dibujar_ventana(
+                    frame,
+                    frame.area(),
+                    "Salir",
+                    "¿Salir de la partida? S / N",
+                    None,
+                    recursos,
+                );
+            }
+            return;
+        }
         self.geometria_mapa.set(None);
         let area = frame.area();
         self.tamano_terminal.set((area.width, area.height));
@@ -802,7 +1493,21 @@ impl Interfaz {
         });
         let mundo = mundo_revelado.as_ref().unwrap_or(&self.ultima_vista_mundo);
         let region_mundo = Rect::new(area.x, area.y, area.width, area.height - 2);
-        if self.decision_planificacion().is_some() {
+        if let Some(encuentro) = self.partida.encuentro_suspendido() {
+            self.preparar_vista_encuentro(&encuentro);
+            crate::encuentro::dibujar(
+                frame,
+                &encuentro,
+                recursos,
+                true,
+                false,
+                crate::encuentro::CamaraEncuentro {
+                    corte: self.altura_corte.get(),
+                    manual: self.corte_manual.get(),
+                    centro: self.camara_encuentro.get(),
+                },
+            );
+        } else if self.decision_planificacion().is_some() {
             self.dibujar_mundo(frame, region_mundo, mundo, recursos);
         } else if let Some(campamento) = &self.campamento {
             campamento.dibujar(frame, region_mundo, mundo, recursos, &self.reloj);
@@ -847,13 +1552,13 @@ impl Interfaz {
             acciones,
         );
         match &self.vista {
+            VistaSesion::Encuentro(_) => {}
+            VistaSesion::Preparacion(p) => self.dibujar_preparacion(frame, region_mundo, p),
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
                 let paginas = self.paginas_evento(v);
                 let pagina = self.pagina.min(paginas.len().saturating_sub(1));
                 if let Some(id) = v.hablante.filter(|_| !self.mostrar_detalle) {
                     let area = self.area_dialogo.get();
-                    frame.render_widget(ratatui::widgets::Clear, area);
-                    frame.render_widget(Paragraph::new("").style(recursos.ui.pantalla), area);
                     let nombre = self
                         .ultima_vista_mundo
                         .companeros
@@ -863,19 +1568,13 @@ impl Interfaz {
                         .map(|a| a.nombre.clone())
                         .or_else(|| self.partida.presentacion_actor(id).ok().map(|a| a.nombre))
                         .unwrap_or_else(|| self.partida.nombre_actor_dialogo(id));
-                    frame.render_widget(
-                        Paragraph::new(titulo_paginado(&nombre, pagina, paginas.len()))
-                            .style(recursos.ui.texto_normal.fg(Color::Cyan)),
-                        Rect::new(area.x, area.y, area.width, area.height.min(1)),
-                    );
-                    frame.render_widget(
-                        Paragraph::new(paginas[pagina].as_str()).style(recursos.ui.texto_normal),
-                        Rect::new(
-                            area.x,
-                            area.y.saturating_add(u16::from(area.height > 1)),
-                            area.width,
-                            area.height.saturating_sub(u16::from(area.height > 1)),
-                        ),
+                    let lineas: Vec<String> = paginas[pagina].lines().map(str::to_owned).collect();
+                    crate::preparacion::dibujar_subtitulo(
+                        frame,
+                        area,
+                        Some(&titulo_paginado(&nombre, pagina, paginas.len())),
+                        &lineas,
+                        self.colores_de(id),
                     );
                 } else {
                     self.dibujar_ventana(
@@ -949,6 +1648,14 @@ impl Interfaz {
             VistaSesion::Fatal(fatal) => {
                 self.dibujar_ventana(frame, region_mundo, "Error", &fatal.mensaje, None, recursos)
             }
+            VistaSesion::ResultadosCombates(filas) => self.dibujar_ventana(
+                frame,
+                region_mundo,
+                "Combates de prueba",
+                &tabla_combates(filas),
+                None,
+                recursos,
+            ),
             VistaSesion::Disponible(_)
             | VistaSesion::Acampando(_)
             | VistaSesion::EsperandoOrdenes(_)
@@ -958,9 +1665,14 @@ impl Interfaz {
             crate::desarrollo::dibujar_menu(
                 frame,
                 region_mundo,
-                self.mostrar_conexiones,
-                self.inspector.activo,
-                self.mostrar_mapa_completo,
+                crate::desarrollo::OpcionesMenu {
+                    conexiones: self.mostrar_conexiones,
+                    coordenadas: self.inspector.activo,
+                    mapa_completo: self.mostrar_mapa_completo,
+                    invulnerables: self.partida.invulnerables(),
+                    escenario: self.partida.escenario_forzado(),
+                    franja: self.partida.franja_forzada(),
+                },
                 self.foco_desarrollo,
                 recursos,
             );
@@ -1022,20 +1734,50 @@ impl Interfaz {
         mundo: &VistaMundo,
         recursos: &RecursosVisuales,
     ) {
-        let exterior =
-            if self.evento().is_some_and(|v| v.hablante.is_some()) && !self.mostrar_detalle {
-                let alto = 8.min((area.height / 3).max(1));
-                self.area_dialogo.set(Rect::new(
-                    area.x,
-                    area.bottom().saturating_sub(alto),
-                    area.width,
-                    alto,
-                ));
-                Rect::new(area.x, area.y, area.width, area.height.saturating_sub(alto))
-            } else {
-                area
-            };
+        // Los diálogos van como subtítulos (contrato 21, §10.1): flotan sobre
+        // la imagen, abajo, a la altura del pecho de los retratos.
+        let exterior = area;
+        if self.hablante_actual().is_some() && !self.mostrar_detalle {
+            let alto = 6.min((area.height / 3).max(1));
+            // El pecho: a tres cuartos del retrato más alto, desde arriba.
+            let pecho = disposicion_retratos(mundo, exterior)
+                .map(|(a, _, y)| y + (a.retrato.base().alto() as i64 * 3) / 4)
+                .min()
+                .unwrap_or(i64::from(area.bottom()));
+            let abajo = (pecho + 3).clamp(
+                i64::from(area.y) + i64::from(alto),
+                i64::from(area.bottom()),
+            ) as u16;
+            let ancho = (area.width * 4 / 5).max(20).min(area.width);
+            self.area_dialogo.set(Rect::new(
+                area.x + (area.width - ancho) / 2,
+                abajo - alto,
+                ancho,
+                alto,
+            ));
+        }
         self.area_retratos_mapa.set(Some(exterior));
+        // En la viñeta antes del combate no se ve el mapa: el fondo de la
+        // terminal y los retratos del grupo.
+        if matches!(self.vista, VistaSesion::Preparacion(_)) {
+            self.geometria_mapa.set(None);
+            frame.render_widget(
+                Block::default().style(Style::reset().bg(recursos.paleta.fondo_pantalla(None))),
+                area,
+            );
+            dibujar_retratos_dialogo(
+                frame,
+                exterior,
+                exterior,
+                mundo,
+                recursos,
+                self.reloj.paso_250_ms(),
+                false,
+                self.boca_actual(),
+                &self.equipo_puesto(),
+            );
+            return;
+        }
         let area = if let Some(colectivo) = &mundo.colectivo {
             let grosor = 3
                 .min(area.width.saturating_sub(1) / 2)
@@ -1239,7 +1981,7 @@ impl Interfaz {
         {
             celda.set_style(Style::default().add_modifier(Modifier::REVERSED));
         }
-        let hablante = self.evento().and_then(|v| v.hablante);
+        let hablante = self.boca_actual();
         dibujar_retratos_dialogo(
             frame,
             exterior,
@@ -1249,8 +1991,10 @@ impl Interfaz {
             self.reloj.paso_250_ms(),
             false,
             hablante,
+            // Fuera de un lugar civilizado, con el equipo de su clase.
+            &mundo.equipo_al_hablar,
         );
-        if let Some(id) = hablante
+        if let Some((id, boca)) = hablante
             && !mundo
                 .companeros
                 .iter()
@@ -1265,6 +2009,7 @@ impl Interfaz {
                 .capas(
                     actor.expresion.as_deref(),
                     parpadeando(&actor, self.reloj.paso_250_ms()),
+                    boca,
                 )
                 .into_iter()
                 .flatten()
@@ -1289,21 +2034,34 @@ impl Interfaz {
         {
             return None;
         }
+        let arte_en = |id| {
+            self.ultima_vista_mundo
+                .lugares
+                .iter()
+                .find(|lugar| lugar.id == id)?
+                .arte
+                .as_ref()
+        };
         let id = match &self.vista {
+            VistaSesion::Encuentro(_) => return None,
+            VistaSesion::Preparacion(p) => p.mundo.lugar_jugador,
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => v.lugar,
             VistaSesion::Disponible(_)
             | VistaSesion::EsperandoOrdenes(_)
             | VistaSesion::ProcesandoCierre { .. } => self.ultima_vista_mundo.lugar_jugador,
-            VistaSesion::PresentandoAccion(v) => v.progreso.lugar_paisaje,
-            VistaSesion::EsperandoDecision(v) => v.progreso.lugar_paisaje,
-            VistaSesion::Acampando(_) | VistaSesion::Fatal(_) => return None,
+            VistaSesion::PresentandoAccion(v) => {
+                return arte_en(v.progreso.lugar_confirmado)
+                    .or_else(|| arte_en(v.progreso.lugar_paisaje));
+            }
+            VistaSesion::EsperandoDecision(v) => {
+                return arte_en(v.progreso.lugar_confirmado)
+                    .or_else(|| arte_en(v.progreso.lugar_paisaje));
+            }
+            VistaSesion::Acampando(_)
+            | VistaSesion::Fatal(_)
+            | VistaSesion::ResultadosCombates(_) => return None,
         };
-        self.ultima_vista_mundo
-            .lugares
-            .iter()
-            .find(|l| l.id == id)?
-            .arte
-            .as_ref()
+        arte_en(id)
     }
 
     fn objetivo_camara(&self, mundo: &VistaMundo) -> desert_tiger_app::CoordenadaMapa {
@@ -1384,6 +2142,8 @@ impl Interfaz {
             }
         }
         match &self.vista {
+            VistaSesion::Encuentro(v) => v.texto.clone(),
+            VistaSesion::Preparacion(_) => "Antes del combate".to_owned(),
             VistaSesion::EsperandoOrdenes(_) | VistaSesion::ProcesandoCierre { .. } => {
                 let f = self.partida.fecha_actual();
                 format!(
@@ -1406,6 +2166,7 @@ impl Interfaz {
                 .map(|c| c.contexto())
                 .unwrap_or_default(),
             VistaSesion::Fatal(_) => "La sesión encontró un error fatal.".to_owned(),
+            VistaSesion::ResultadosCombates(_) => "Combates de prueba: resultados".to_owned(),
             VistaSesion::Disponible(mundo) => contexto_mundo(mundo),
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
                 let opcion = v
@@ -1452,7 +2213,7 @@ impl Interfaz {
             };
         }
         if self.menu_desarrollo && !self.confirmar_salida {
-            return " [↑/↓] Opción  [Enter/Espacio] Alternar  [C/I/M] Atajos  [Esc/D] Cerrar"
+            return " [↑/↓] Opción  [Enter/Espacio] Alternar  [←/→] Escenario  [C/I/M/G/E] Atajos  [Esc/D] Cerrar"
                 .into();
         }
         if self.campamento.is_some() && !self.confirmar_salida {
@@ -1467,6 +2228,17 @@ impl Interfaz {
                     .to_owned()
             }
             ModoLocal::Normal => match &self.vista {
+                VistaSesion::Encuentro(_) => String::new(),
+                VistaSesion::Preparacion(p) => match p.momento {
+                    desert_tiger_app::MomentoPreparacion::Pregunta { .. } => {
+                        " [S] Sí  [N] No  [Q] Salir".into()
+                    }
+                    desert_tiger_app::MomentoPreparacion::Globo { .. } => {
+                        " [↑/↓] Qué cambiar  [←/→] Cambiar  [Enter] Confirmar  [Q] Salir".into()
+                    }
+                    _ => " [Enter] Seguir  [Q] Salir".into(),
+                },
+                VistaSesion::ResultadosCombates(_) => " [Enter] Salir  [Q] Salir".into(),
                 VistaSesion::EsperandoOrdenes(_) => {
                     " [Esc] Volver al campamento  [D] Desarrollo  [Q] Salir".into()
                 }
@@ -1476,16 +2248,32 @@ impl Interfaz {
                     " [Q] Salir"
                 }
                 .into(),
-                VistaSesion::Disponible(mundo) => match destinos_viaje(mundo) {
-                    Some([]) => {
-                        " Viajar (no disponible)  [A] Acampar  [D] Desarrollo  [Q] Salir".to_owned()
+                VistaSesion::Disponible(mundo) => {
+                    let mut opciones = Vec::new();
+                    if let Some(destinos) = destinos_viaje(mundo) {
+                        opciones.push(if destinos.is_empty() {
+                            "Viajar (no disponible)"
+                        } else {
+                            "[V] Viajar"
+                        });
                     }
-                    Some(_) => " [V] Viajar  [A] Acampar  [D] Desarrollo  [Q] Salir".to_owned(),
-                    None if mundo.acciones.contains(&AccionDisponible::Acampar) => {
-                        " [A] Acampar  [D] Desarrollo  [Q] Salir".into()
+                    if mundo.acciones.contains(&AccionDisponible::Acampar) {
+                        opciones.push("[A] Acampar");
                     }
-                    None => " [D] Desarrollo  [Q] Salir".to_owned(),
-                },
+                    for accion in &mundo.acciones {
+                        match accion {
+                            AccionDisponible::Atacar { objetivos } if !objetivos.is_empty() => {
+                                opciones.push("[T] Atacar")
+                            }
+                            _ => {}
+                        }
+                    }
+                    if let Some(nombre) = nombre_recuperacion(&mundo.acciones) {
+                        opciones.push(nombre);
+                    }
+                    opciones.extend(["[D] Desarrollo", "[Q] Salir"]);
+                    format!(" {}", opciones.join(" "))
+                }
                 VistaSesion::PresentandoAccion(fragmento) => {
                     let detalle = if fragmento.detalle.is_empty() {
                         ""
@@ -1561,6 +2349,243 @@ impl Interfaz {
         }
     }
 
+    /// Quién habla: en un evento o en la viñeta antes del combate.
+    /// Quién habla y la frase que se ve ahora (la página, en un evento).
+    fn frase_actual(&self) -> Option<(IdActor, String)> {
+        match &self.vista {
+            VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v)
+                if !self.mostrar_detalle =>
+            {
+                let id = v.hablante?;
+                let paginas = self.paginas_evento(v);
+                let pagina = self.pagina.min(paginas.len().saturating_sub(1));
+                Some((id, paginas.into_iter().nth(pagina)?))
+            }
+            VistaSesion::Preparacion(p) => match &p.momento {
+                desert_tiger_app::MomentoPreparacion::Dice { actor, texto, .. } => {
+                    Some((*actor, texto.clone()))
+                }
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Quién habla, en qué dibujo va su boca y cuál es: recorre la frase
+    /// desde que empezó. Una frase nueva (otro texto u otra página) vuelve a
+    /// empezar.
+    fn estado_boca(&self) -> Option<(IdActor, u64, u64, Option<FormaBoca>, bool)> {
+        let (id, texto) = self.frase_actual()?;
+        let ahora = self.reloj.instante_ms();
+        let mut huella = DefaultHasher::new();
+        texto.hash(&mut huella);
+        let huella = huella.finish();
+        let inicio = match self.frase_hablada.get() {
+            Some((quien, h, inicio)) if quien == id && h == huella => inicio,
+            _ => {
+                self.frase_hablada.set(Some((id, huella, ahora)));
+                ahora
+            }
+        };
+        let mut semilla = DefaultHasher::new();
+        (id, huella).hash(&mut semilla);
+        let ms = ahora.saturating_sub(inicio);
+        Some((
+            id,
+            huella,
+            crate::boca::paso_de(ms),
+            crate::boca::forma_boca(&texto, ms, semilla.finish()),
+            crate::boca::grita(&texto),
+        ))
+    }
+
+    fn boca_actual(&self) -> Option<(IdActor, Option<FormaBoca>)> {
+        self.estado_boca().map(|(id, _, _, forma, _)| (id, forma))
+    }
+
+    /// Una sílaba por cada dibujo nuevo con la boca abierta, con la voz de
+    /// quien habla (PLAN-2026-104).
+    fn silaba_nueva(&mut self) -> Option<SonidoCombate> {
+        let (id, huella, paso, forma, grita) = self.estado_boca()?;
+        if self.ultima_silaba == Some((huella, paso)) {
+            return None;
+        }
+        self.ultima_silaba = Some((huella, paso));
+        let voz = self.vista_de(id)?.voz;
+        Some(SonidoCombate::Habla(crate::audio::SilabaVoz {
+            voz,
+            forma: forma?,
+            grita,
+        }))
+    }
+
+    /// Si alguien sigue diciendo su frase: la boca pide un pulso más corto.
+    fn boca_en_movimiento(&self) -> bool {
+        let Some((_, texto)) = self.frase_actual() else {
+            return false;
+        };
+        let inicio = self.frase_hablada.get().map_or(0, |f| f.2);
+        self.reloj.instante_ms().saturating_sub(inicio) < crate::boca::duracion_ms(&texto)
+    }
+
+    fn hablante_actual(&self) -> Option<IdActor> {
+        match &self.vista {
+            VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
+                v.hablante
+            }
+            VistaSesion::Preparacion(p) => match &p.momento {
+                desert_tiger_app::MomentoPreparacion::Dice { actor, .. } => Some(*actor),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Cuántas piezas del montaje ya dejaron la mesa: una cada medio
+    /// segundo. Lo usan la mesa y los retratos.
+    fn piezas_movidas(&self, p: &desert_tiger_app::VistaPreparacion) -> usize {
+        let desert_tiger_app::MomentoPreparacion::Montaje { piezas } = &p.momento else {
+            return 0;
+        };
+        let ahora = self.reloj.paso_250_ms();
+        let inicio = match self.inicio_montaje.get() {
+            Some((id, paso, inicio)) if id == p.id && paso == p.paso => inicio,
+            _ => {
+                self.inicio_montaje.set(Some((p.id, p.paso, ahora)));
+                ahora
+            }
+        };
+        (ahora.saturating_sub(inicio) / 2).min(piezas.len())
+    }
+
+    /// Lo que ya tiene puesto cada uno en la viñeta (contrato 22, §7).
+    fn equipo_puesto(&self) -> Vec<(IdActor, desert_tiger_app::EquipoPuesto)> {
+        let VistaSesion::Preparacion(p) = &self.vista else {
+            return vec![];
+        };
+        let desert_tiger_app::MomentoPreparacion::Montaje { piezas } = &p.momento else {
+            return vec![];
+        };
+        let mut puestos: Vec<(IdActor, desert_tiger_app::EquipoPuesto)> = vec![];
+        for (actor, pieza) in &piezas[..self.piezas_movidas(p)] {
+            match puestos.iter_mut().find(|(a, _)| a == actor) {
+                Some((_, e)) => e.poner(pieza.pieza),
+                None => {
+                    let mut e = desert_tiger_app::EquipoPuesto::default();
+                    e.poner(pieza.pieza);
+                    puestos.push((*actor, e));
+                }
+            }
+        }
+        puestos
+    }
+
+    /// La viñeta antes del combate (contrato 21, §10), sobre el mapa con
+    /// los retratos.
+    fn dibujar_preparacion(
+        &self,
+        frame: &mut Frame<'_>,
+        region: Rect,
+        p: &desert_tiger_app::VistaPreparacion,
+    ) {
+        use crate::preparacion::{
+            LineaGlobo, dibujar_globo, dibujar_mesa, dibujar_subtitulo, oracion_globo,
+        };
+        use desert_tiger_app::MomentoPreparacion as M;
+        let exterior = self.area_retratos_mapa.get().unwrap_or(region);
+        let mundo = &self.ultima_vista_mundo;
+        let retratos: Vec<(IdActor, i64, i64, i64)> = disposicion_retratos(mundo, exterior)
+            .map(|(a, x, y)| (a.id, x, a.retrato.base().ancho() as i64, y))
+            .collect();
+        let arriba_retratos = retratos
+            .iter()
+            .map(|r| r.3)
+            .min()
+            .unwrap_or(i64::from(region.bottom()));
+        let escena = Rect::new(
+            region.x,
+            region.y,
+            region.width,
+            (arriba_retratos - i64::from(region.y)).clamp(0, i64::from(region.height)) as u16,
+        );
+        // El montaje: las piezas dejan la mesa de a una, cada medio segundo.
+        let mut mesa = p.mesa.clone();
+        if let M::Montaje { piezas } = &p.momento {
+            for (_, pieza) in &piezas[..self.piezas_movidas(p)] {
+                if let Some(i) = mesa.iter().position(|m| m.nombre == pieza.nombre) {
+                    mesa.remove(i);
+                }
+            }
+        }
+        // Mientras alguien habla, abajo queda lugar para el subtítulo.
+        let reserva = if matches!(p.momento, M::Dice { .. }) {
+            region
+                .bottom()
+                .saturating_sub(self.area_dialogo.get().y)
+                .saturating_sub(region.bottom().saturating_sub(escena.bottom()))
+        } else {
+            0
+        };
+        dibujar_mesa(frame, escena, &mesa, reserva);
+        let jugador = mundo.jugador.id;
+        let cabeza = retratos
+            .iter()
+            .find(|r| r.0 == jugador)
+            .map(|&(_, x, ancho, y)| (x + ancho / 2, y))
+            .unwrap_or((i64::from(region.x) + 4, i64::from(region.bottom())));
+        let envolver = |t: &str| -> Vec<LineaGlobo> {
+            paginar_con_medidas(t, 50, 100)
+                .into_iter()
+                .flat_map(|pag| pag.lines().map(str::to_owned).collect::<Vec<_>>())
+                .map(|texto| LineaGlobo {
+                    texto,
+                    negrita: false,
+                    resalte: None,
+                })
+                .collect()
+        };
+        match &p.momento {
+            M::Dice {
+                actor,
+                nombre,
+                texto,
+            } => {
+                let area = self.area_dialogo.get();
+                let lineas: Vec<String> = paginar_con_medidas(
+                    texto,
+                    usize::from(area.width.saturating_sub(4)).max(1),
+                    100,
+                )
+                .into_iter()
+                .flat_map(|pag| pag.lines().map(str::to_owned).collect::<Vec<_>>())
+                .collect();
+                dibujar_subtitulo(frame, area, Some(nombre), &lineas, self.colores_de(*actor));
+            }
+            M::Pista { texto } => dibujar_globo(frame, region, cabeza, &envolver(texto)),
+            M::Pregunta { texto } => {
+                let mut l = envolver(texto);
+                l.push(LineaGlobo {
+                    texto: String::new(),
+                    negrita: false,
+                    resalte: None,
+                });
+                l.push(LineaGlobo {
+                    texto: "[S] Sí    [N] No".into(),
+                    negrita: true,
+                    resalte: None,
+                });
+                dibujar_globo(frame, region, cabeza, &l);
+            }
+            M::Globo { partes, actual, .. } => {
+                // Solo la oración: la parte que se elige, en amarillo.
+                let pedazos: Vec<String> = partes.iter().map(|p| p.texto.clone()).collect();
+                let l = oracion_globo(&pedazos, *actual, 50);
+                dibujar_globo(frame, region, cabeza, &l);
+            }
+            M::Montaje { .. } | M::Anochece => {}
+        }
+    }
+
     fn evento(&self) -> Option<&desert_tiger_app::VistaEvento> {
         match &self.vista {
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => Some(v),
@@ -1584,12 +2609,30 @@ impl Interfaz {
         }
     }
 
+    /// Quien habla: del grupo, o de su presentación.
+    fn vista_de(&self, id: IdActor) -> Option<VistaActor> {
+        let mundo = &self.ultima_vista_mundo;
+        mundo
+            .companeros
+            .iter()
+            .chain(std::iter::once(&mundo.jugador))
+            .find(|a| a.id == id)
+            .cloned()
+            .or_else(|| self.actor_interlocutor(id))
+    }
+
+    fn colores_de(&self, id: IdActor) -> Option<desert_tiger_app::ColoresActor> {
+        self.vista_de(id).map(|a| a.colores)
+    }
+
     fn actor_interlocutor(&self, id: IdActor) -> Option<VistaActor> {
         let alternativo = self.retratos.get(&id);
         let mut actor = self.partida.presentacion_actor(id).ok().or_else(|| {
             alternativo.map(|retrato| VistaActor {
                 nombre: self.partida.nombre_actor_dialogo(id),
                 id,
+                colores: retrato.colores_calculados(),
+                voz: desert_tiger_app::VozActor::default(),
                 retrato: retrato.clone(),
                 expresion: None,
             })
@@ -1750,7 +2793,10 @@ fn foco_mas_cercano(
 fn destinos_viaje(mundo: &VistaMundo) -> Option<&[IdLugar]> {
     mundo.acciones.iter().find_map(|a| match a {
         AccionDisponible::Viajar { destinos } => Some(destinos.as_slice()),
-        AccionDisponible::Acampar => None,
+        AccionDisponible::Acampar
+        | AccionDisponible::Atacar { .. }
+        | AccionDisponible::Rescatar { .. }
+        | AccionDisponible::Recuperar { .. } => None,
     })
 }
 
@@ -1844,7 +2890,7 @@ fn paginar_texto(texto: &str) -> Vec<String> {
     paginar_con_medidas(texto, ANCHO_TEXTO_VINETA, LINEAS_POR_PAGINA)
 }
 
-fn paginar_con_medidas(texto: &str, ancho: usize, alto: usize) -> Vec<String> {
+pub(crate) fn paginar_con_medidas(texto: &str, ancho: usize, alto: usize) -> Vec<String> {
     let mut lineas = Vec::new();
     for parrafo in texto.split('\n') {
         if parrafo.is_empty() {
@@ -2041,6 +3087,21 @@ impl GeometriaMapa {
     }
 }
 
+fn nombre_recuperacion(acciones: &[AccionDisponible]) -> Option<&'static str> {
+    let personas = acciones
+        .iter()
+        .any(|a| matches!(a, AccionDisponible::Rescatar { objetivos } if !objetivos.is_empty()));
+    let objetos = acciones
+        .iter()
+        .any(|a| matches!(a, AccionDisponible::Recuperar { objetivos } if !objetivos.is_empty()));
+    match (personas, objetos) {
+        (true, true) => Some("[R] Recuperar"),
+        (true, false) => Some("[R] Rescatar"),
+        (false, true) => Some("[R] Robar"),
+        (false, false) => None,
+    }
+}
+
 fn origen_eje(mapa: usize, vista: usize, objetivo: usize) -> (usize, usize) {
     if mapa <= vista {
         (0, (vista - mapa) / 2)
@@ -2101,10 +3162,13 @@ pub(crate) fn dibujar_retratos(
     paso: usize,
     musica: bool,
 ) -> i64 {
-    dibujar_retratos_dialogo(frame, area, recorte, mundo, recursos, paso, musica, None)
+    dibujar_retratos_dialogo(frame, area, recorte, mundo, recursos, paso, musica, None, &[])
 }
 
-fn dibujar_retratos_dialogo(
+/// Dibuja los retratos del grupo; `vestidos` es lo que lleva puesto cada
+/// uno (contrato 22): va encima, como la última capa.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn dibujar_retratos_dialogo(
     frame: &mut Frame<'_>,
     area: Rect,
     recorte: Rect,
@@ -2112,20 +3176,40 @@ fn dibujar_retratos_dialogo(
     recursos: &RecursosVisuales,
     paso: usize,
     musica: bool,
-    hablante: Option<IdActor>,
+    hablante: Option<(IdActor, Option<FormaBoca>)>,
+    vestidos: &[(IdActor, desert_tiger_app::EquipoPuesto)],
 ) -> i64 {
     let mut fin = i64::from(area.x);
     for (actor, x, inicio_y) in disposicion_retratos(mundo, area) {
         let retrato = &actor.retrato;
-        for (origen, grafico) in retrato
-            .capas(expresion_retrato(actor, musica), parpadeando(actor, paso))
+        let boca = hablante.filter(|h| h.0 == actor.id).and_then(|h| h.1);
+        let capas = retrato.capas(
+            expresion_retrato(actor, musica),
+            parpadeando(actor, paso),
+            boca,
+        );
+        let equipo = vestidos
+            .iter()
+            .find(|(id, p)| *id == actor.id && !p.vacio())
+            .map(|(_, puesto)| {
+                desert_tiger_app::vestir(
+                    retrato,
+                    &capas,
+                    puesto,
+                    actor.colores.secundario,
+                    crate::preparacion::CATALOGO_EQUIPO.get(),
+                )
+            });
+        let origen_equipo = desert_tiger_app::PosicionRetrato { x: 0, y: 0 };
+        for (origen, grafico) in capas
             .into_iter()
             .flatten()
+            .chain(equipo.as_ref().map(|g| (origen_equipo, g)))
         {
             let px = x.saturating_add(i64::try_from(origen.x).unwrap_or(i64::MAX));
             let py = inicio_y.saturating_add(i64::try_from(origen.y).unwrap_or(i64::MAX));
             dibujar_grafico_retrato(frame, recorte, px, py, grafico, recursos);
-            if hablante.is_some_and(|id| id != actor.id) {
+            if hablante.is_some_and(|h| h.0 != actor.id) {
                 for (i, celda) in grafico.celdas().iter().enumerate() {
                     if celda.glifo == ' ' || grafico.ancho() == 0 {
                         continue;
@@ -2230,14 +3314,823 @@ fn poner_celda(frame: &mut Frame<'_>, x: u16, y: u16, caracter: char, estilo: St
     }
 }
 
+/// Quienes cambiaron de casilla desde la vista anterior. Corre quien huye,
+/// quien va en un bando que acomete o persigue, y quien avanzó más de una
+/// casilla; el resto camina. Al que llevan en brazos no se lo oye: se oye a
+/// quien lo carga. Quien nada tampoco pisa nada: suena el chapoteo.
+/// Garganta de la ficha `id`: la gente tigre gruñe y bufa.
+fn timbre_de(v: &desert_tiger_app::VistaEncuentro, id: usize) -> Timbre {
+    match v.fichas.iter().find(|f| f.id == id).map(|f| f.voz) {
+        Some(desert_tiger_app::VozFicha::Tigre) => Timbre::Tigre,
+        _ => Timbre::Humano,
+    }
+}
+
+fn andan(
+    fichas: &[desert_tiger_app::FichaEncuentro],
+    antes: &[(usize, (u16, u16, u16))],
+    bandos: [desert_tiger_app::PasoVisible; 2],
+    sin_pasos: &[usize],
+) -> PasoCombate {
+    use desert_tiger_app::{PasoVisible, PosturaFicha};
+    let mut paso = PasoCombate::default();
+    for f in fichas
+        .iter()
+        .filter(|f| !f.transportado && !f.salio && !sin_pasos.contains(&f.id))
+    {
+        let Some(&(_, (x, y, z))) = antes.iter().find(|(id, _)| *id == f.id) else {
+            continue;
+        };
+        let distancia = x.abs_diff(f.x).max(y.abs_diff(f.y)).max(z.abs_diff(f.z));
+        if distancia == 0 {
+            continue;
+        }
+        let bando = bandos[usize::from(!f.aliado)];
+        let corre =
+            distancia > 1 || f.postura == PosturaFicha::Huye || bando == PasoVisible::Carrera;
+        let cuenta = if corre {
+            &mut paso.corren
+        } else {
+            &mut paso.marchan
+        };
+        *cuenta = cuenta.saturating_add(1);
+    }
+    paso
+}
+
+#[cfg(test)]
+mod pruebas_pasos {
+    use super::*;
+    use desert_tiger_app::{FichaEncuentro, PasoVisible, PosturaFicha};
+
+    fn ficha(id: usize, x: u16, aliado: bool) -> FichaEncuentro {
+        FichaEncuentro {
+            cautivo: false,
+            rescatado: false,
+            id,
+            impacto: None,
+            nombre: String::new(),
+            x,
+            y: 0,
+            z: 0,
+            aliado,
+            golpes: 0,
+            salio: false,
+            transportado: false,
+            postura: PosturaFicha::Firme,
+            distraido: false,
+            presente: false,
+            gente: false,
+            letra: 'E',
+            lanza: false,
+            corta: None,
+            escudo: None,
+            tiro: None,
+            guardia: Default::default(),
+            hacia: None,
+            dormido: false,
+            mira: None,
+            voz: Default::default(),
+            colores: None,
+        }
+    }
+
+    #[test]
+    fn se_oye_a_cada_uno_que_cambio_de_casilla() {
+        let antes = [
+            (0, (0, 0, 0)),
+            (1, (5, 0, 0)),
+            (2, (9, 0, 0)),
+            (3, (3, 0, 0)),
+        ];
+        let mut huye = ficha(2, 10, false);
+        huye.postura = PosturaFicha::Huye;
+        let mut cargado = ficha(3, 4, true);
+        cargado.transportado = true;
+        let fichas = [
+            ficha(0, 1, true),  // camina una casilla
+            ficha(1, 5, true),  // quieto
+            huye,               // corre: huye
+            cargado,            // lo llevan: se oye a quien lo carga
+            ficha(4, 2, false), // recién aparece: sin posición anterior
+        ];
+        let quietos = [PasoVisible::Quieto; 2];
+        assert_eq!(
+            andan(&fichas, &antes, quietos, &[]),
+            PasoCombate {
+                marchan: 1,
+                corren: 1
+            }
+        );
+        // El bando que acomete corre aunque avance una casilla.
+        let acometen = [PasoVisible::Carrera, PasoVisible::Quieto];
+        assert_eq!(
+            andan(&fichas, &antes, acometen, &[]),
+            PasoCombate {
+                marchan: 0,
+                corren: 2
+            }
+        );
+        assert!(andan(&fichas, &[], quietos, &[]).quieto());
+        // Quien nada cambió de casilla, pero no se le oyen los pasos.
+        assert_eq!(
+            andan(&fichas, &antes, acometen, &[0]),
+            PasoCombate {
+                marchan: 0,
+                corren: 1
+            }
+        );
+        assert!(andan(&fichas, &antes, quietos, &[0, 2]).quieto());
+    }
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    /// Pasa la viñeta antes del combate con las teclas, con todo como
+    /// siempre (contrato 21, §5.1).
+    fn pasar_vineta(i: &mut Interfaz) {
+        let tecla = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        for _ in 0..200 {
+            let VistaSesion::Preparacion(p) = &i.vista else {
+                return;
+            };
+            match p.momento {
+                desert_tiger_app::MomentoPreparacion::Pregunta { .. } => {
+                    i.manejar_tecla(tecla(KeyCode::Char('n')))
+                }
+                _ => i.manejar_tecla(tecla(KeyCode::Enter)),
+            }
+        }
+        panic!("la viñeta no termina");
+    }
     use crossterm::event::KeyModifiers;
     use desert_tiger_app::{ConfiguracionPartida, cargar_contenido};
     use ratatui::Terminal;
     use ratatui::backend::TestBackend;
     use std::path::PathBuf;
+
+    /// La tecla con que el jugador responde una decisión en las pruebas:
+    /// el número de la carga o del abandono, o Enter para la opción por
+    /// defecto.
+    fn tecla_decision(v: &desert_tiger_app::VistaEncuentro) -> KeyCode {
+        let d = v.decision.as_ref().unwrap();
+        ["¡A la carga!", "Irse sin ellos"]
+            .iter()
+            .find_map(|r| d.opciones.iter().position(|o| o == r))
+            .map_or(KeyCode::Enter, |n| {
+                KeyCode::Char(char::from(b'1' + n as u8))
+            })
+    }
+
+    #[test]
+    fn objetos_terminal_robar_copa_y_verla_en_la_ficha_del_portador() {
+        fn copiar(a: &std::path::Path, b: &std::path::Path) {
+            std::fs::create_dir_all(b).unwrap();
+            for e in std::fs::read_dir(a).unwrap() {
+                let e = e.unwrap();
+                let destino = b.join(e.file_name());
+                if e.path().is_dir() {
+                    copiar(&e.path(), &destino);
+                } else {
+                    std::fs::copy(e.path(), destino).unwrap();
+                }
+            }
+        }
+        let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let tmp = std::env::temp_dir().join(format!("dt-objeto-ui-{}", std::process::id()));
+        copiar(&raiz.join("content/base"), &tmp);
+        let ruta = tmp.join("objects/copa_dos_mareas.ron");
+        let texto = std::fs::read_to_string(&ruta)
+            .unwrap()
+            .replace("Lugar(\"nuris\")", "Lugar(\"costa_ambar\")");
+        std::fs::write(ruta, texto).unwrap();
+        // Este caso comprueba el glifo visible desde el inicio: en la costa,
+        // sin nadie que gobierne el lugar, se pelea en campo abierto y se ve
+        // todo. El palacio lo oculta hasta descubrir la habitación, cubierto
+        // por las pruebas de sesión.
+        let c = cargar_contenido(&tmp).unwrap();
+        std::fs::remove_dir_all(tmp).unwrap();
+        let mut i = Interfaz::nueva(
+            Partida::nueva(&c, ConfiguracionPartida { semilla: Some(42) }).unwrap(),
+        )
+        .unwrap();
+        for _ in 0..100 {
+            match i.vista.clone() {
+                VistaSesion::Disponible(_) => break,
+                VistaSesion::PresentandoEvento(v) => {
+                    i.enviar(IntencionFrontend::ContinuarEvento { presentacion: v.id })
+                }
+                VistaSesion::EsperandoDecisionEvento(v) => {
+                    i.enviar(IntencionFrontend::ResponderEvento {
+                        presentacion: v.id,
+                        opcion: v.opciones[0].id,
+                    })
+                }
+                VistaSesion::ProcesandoCierre { token } => {
+                    i.enviar(IntencionFrontend::ContinuarCierre { token })
+                }
+                otra => panic!("prólogo: {otra:?}"),
+            }
+        }
+        let tecla = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        assert_eq!(
+            nombre_recuperacion(&i.ultima_vista_mundo.acciones),
+            Some("[R] Robar")
+        );
+        let acciones = i.ultima_vista_mundo.acciones.clone();
+        i.ultima_vista_mundo
+            .acciones
+            .push(AccionDisponible::Rescatar {
+                objetivos: vec![desert_tiger_app::ObjetivoAtaque {
+                    actor: desert_tiger_app::IdActor::desde_posicion(0).unwrap(),
+                    nombre: "Persona de prueba".into(),
+                }],
+            });
+        assert_eq!(
+            nombre_recuperacion(&i.ultima_vista_mundo.acciones),
+            Some("[R] Recuperar")
+        );
+        i.manejar_tecla(tecla(KeyCode::Char('r')));
+        assert_eq!(i.objetivos_ataque.as_ref().unwrap().0.len(), 2);
+        i.manejar_tecla(tecla(KeyCode::Esc));
+        i.ultima_vista_mundo.acciones = acciones;
+        i.manejar_tecla(tecla(KeyCode::Char('r')));
+        assert!(i.seleccion_objeto);
+        assert_eq!(
+            i.objetivos_ataque.as_ref().unwrap().0[0].nombre(),
+            "Copa de las Dos Mareas"
+        );
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
+        assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.recuperacion));
+        let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
+        let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        let mut pantalla = |i: &Interfaz| {
+            t.draw(|f| i.dibujar(f, &recursos)).unwrap();
+            t.backend()
+                .buffer()
+                .content
+                .iter()
+                .map(|c| c.symbol())
+                .collect::<String>()
+        };
+        assert!(pantalla(&i).contains("RECUPERAR"));
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        // La copa está guardada al fondo del salón: se dibuja cuando la ven.
+        let mut vio_la_copa = false;
+        for _ in 0..500 {
+            if matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado) {
+                break;
+            }
+            if !vio_la_copa
+                && matches!(&i.vista, VistaSesion::Encuentro(v) if v.objeto.as_ref().is_some_and(|o| !o.recogido))
+            {
+                assert!(pantalla(&i).contains("$"));
+                vio_la_copa = true;
+            }
+            i.avanzar_animacion(Duration::from_secs(1));
+        }
+        assert!(vio_la_copa);
+        assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado));
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        for _ in 0..100 {
+            if matches!(i.vista, VistaSesion::Disponible(_)) {
+                break;
+            }
+            i.avanzar_espera();
+        }
+        assert!(matches!(i.vista, VistaSesion::Disponible(_)));
+        assert!(!i.texto_acciones().contains("[R] Robar"));
+    }
+    #[test]
+    fn rescate_terminal_selector_y_extraccion_de_tamin() {
+        fn copiar(a: &std::path::Path, b: &std::path::Path) {
+            std::fs::create_dir_all(b).unwrap();
+            for e in std::fs::read_dir(a).unwrap() {
+                let e = e.unwrap();
+                let destino = b.join(e.file_name());
+                if e.path().is_dir() {
+                    copiar(&e.path(), &destino);
+                } else {
+                    std::fs::copy(e.path(), destino).unwrap();
+                }
+            }
+        }
+        let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let temporal = std::env::temp_dir().join(format!("dt-rescate-ui-{}", std::process::id()));
+        copiar(&raiz.join("content/base"), &temporal);
+        let archivo = temporal.join("actors/tamin.ron");
+        let texto = std::fs::read_to_string(&archivo)
+            .unwrap()
+            .replace("Lugar(\"lomas_de_anir\")", "Lugar(\"costa_ambar\")");
+        std::fs::write(archivo, texto).unwrap();
+        let c = cargar_contenido(&temporal).unwrap();
+        std::fs::remove_dir_all(temporal).unwrap();
+        let mut i = Interfaz::nueva(
+            Partida::nueva(&c, ConfiguracionPartida { semilla: Some(42) }).unwrap(),
+        )
+        .unwrap();
+        for _ in 0..100 {
+            match i.vista.clone() {
+                VistaSesion::Disponible(_) => break,
+                VistaSesion::PresentandoEvento(v) => {
+                    i.enviar(IntencionFrontend::ContinuarEvento { presentacion: v.id })
+                }
+                VistaSesion::EsperandoDecisionEvento(v) => {
+                    i.enviar(IntencionFrontend::ResponderEvento {
+                        presentacion: v.id,
+                        opcion: v.opciones[0].id,
+                    })
+                }
+                VistaSesion::ProcesandoCierre { token } => {
+                    i.enviar(IntencionFrontend::ContinuarCierre { token })
+                }
+                otra => panic!("prólogo: {otra:?}"),
+            }
+        }
+        let tecla = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        i.manejar_tecla(tecla(KeyCode::Char('r')));
+        assert!(i.seleccion_rescate);
+        assert_eq!(i.objetivos_ataque.as_ref().unwrap().0[0].nombre(), "Tamin");
+        i.manejar_tecla(tecla(KeyCode::Esc));
+        assert!(i.objetivos_ataque.is_none());
+        i.manejar_tecla(tecla(KeyCode::Char('r')));
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
+        assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.rescate));
+        let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
+        let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        let mut pantalla = |i: &Interfaz| {
+            t.draw(|f| i.dibujar(f, &recursos)).unwrap();
+            t.backend()
+                .buffer()
+                .content
+                .iter()
+                .map(|c| c.symbol())
+                .collect::<String>()
+        };
+        assert!(pantalla(&i).contains("RESCATE"));
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        // Tamin espera en el lugar resguardado: se marca con @ cuando lo ven.
+        let mut vio_a_tamin = false;
+        // Las alturas (escalera y plataforma) vuelven a probarse con la galería
+        // elevada del palacio, en la etapa 5 de la generación por tipo.
+        for _ in 0..1000 {
+            if matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado) {
+                break;
+            }
+            if !vio_a_tamin
+                && matches!(&i.vista, VistaSesion::Encuentro(v) if v.fichas.iter().any(|f| f.rescatado && !f.salio))
+            {
+                assert!(pantalla(&i).contains("@"));
+                vio_a_tamin = true;
+            }
+            // Si el espía no los metió sin ser vistos, la alarma ya sonó y
+            // el plan pregunta (contrato 21, §6): Enter elige por defecto.
+            if matches!(&i.vista, VistaSesion::Encuentro(v) if v.decision.is_some()) {
+                i.manejar_tecla(tecla(KeyCode::Enter));
+            }
+            i.avanzar_animacion(Duration::from_secs(1));
+        }
+        assert!(vio_a_tamin);
+        assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado));
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        for _ in 0..100 {
+            if matches!(i.vista, VistaSesion::Disponible(_)) {
+                break;
+            }
+            i.avanzar_espera();
+        }
+        assert!(matches!(i.vista, VistaSesion::Disponible(_)));
+        assert!(
+            i.ultima_vista_mundo
+                .companeros
+                .iter()
+                .any(|a| a.nombre == "Tamin")
+        );
+    }
+
+    /// El contenido base más los eventos aplazados de Gorun, con el contacto
+    /// adaptado a dos rocas de la costa, donde hoy pelea.
+    fn contenido_con_gorun(
+        raiz: &std::path::Path,
+        prueba: &str,
+    ) -> desert_tiger_app::ContenidoValidado {
+        fn copiar(a: &std::path::Path, b: &std::path::Path) {
+            std::fs::create_dir_all(b).unwrap();
+            for e in std::fs::read_dir(a).unwrap() {
+                let e = e.unwrap();
+                let destino = b.join(e.file_name());
+                if e.path().is_dir() {
+                    copiar(&e.path(), &destino);
+                } else {
+                    std::fs::copy(e.path(), destino).unwrap();
+                }
+            }
+        }
+        let tmp = std::env::temp_dir().join(format!("dt-gorun-ui-{prueba}-{}", std::process::id()));
+        copiar(&raiz.join("content/base"), &tmp);
+        copiar(
+            &raiz.join("content/demos/gorun/events/encuentros"),
+            &tmp.join("events/encuentros"),
+        );
+        let contacto = tmp.join("events/encuentros/gorun_contacto.ron");
+        let fuente = std::fs::read_to_string(&contacto)
+            .unwrap()
+            .replace(
+                "encuentro:referencia('brecha_norte')",
+                "{x = 10, y = 3, z = 1}",
+            )
+            .replace(
+                "encuentro:referencia('brecha_sur')",
+                "{x = 20, y = 8, z = 1}",
+            );
+        std::fs::write(&contacto, fuente).unwrap();
+        let c = cargar_contenido(&tmp).unwrap();
+        std::fs::remove_dir_all(tmp).unwrap();
+        c
+    }
+
+    #[test]
+    fn corte_altura_controles_en_encuentro_suspendido_no_avanzan_evento() {
+        let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let c = contenido_con_gorun(&raiz, "corte");
+        let mut i = Interfaz::nueva(
+            Partida::nueva(&c, ConfiguracionPartida { semilla: Some(42) }).unwrap(),
+        )
+        .unwrap();
+        for _ in 0..100 {
+            match i.vista.clone() {
+                VistaSesion::Disponible(_) => break,
+                VistaSesion::PresentandoEvento(v) => {
+                    i.enviar(IntencionFrontend::ContinuarEvento { presentacion: v.id })
+                }
+                VistaSesion::EsperandoDecisionEvento(v) => {
+                    i.enviar(IntencionFrontend::ResponderEvento {
+                        presentacion: v.id,
+                        opcion: v.opciones[0].id,
+                    })
+                }
+                VistaSesion::ProcesandoCierre { token } => {
+                    i.enviar(IntencionFrontend::ContinuarCierre { token })
+                }
+                otra => panic!("prólogo inesperado: {otra:?}"),
+            }
+        }
+        let tecla = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        i.manejar_tecla(tecla(KeyCode::Char('t')));
+        let (opciones, foco) = i.objetivos_ataque.as_mut().unwrap();
+        *foco = opciones
+            .iter()
+            .position(|o| o.nombre() == "Gorun el Tragahuesos")
+            .unwrap();
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
+        let suspendido = i
+            .partida
+            .encuentro_suspendido()
+            .expect("preparación narrativa");
+        let evento = i.vista.clone();
+        // La altura depende del terreno (la arena sube con el agua honda):
+        // lo que se prueba es que el corte no avanza el evento.
+        let antes = i.altura_corte.get();
+        i.manejar_tecla(tecla(KeyCode::Char(']')));
+        let corte = i.altura_corte.get();
+        assert!(corte >= antes);
+        assert_eq!(i.vista, evento);
+        assert_eq!(i.partida.encuentro_suspendido(), Some(suspendido.clone()));
+        let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 24)).unwrap();
+        terminal.draw(|f| i.dibujar(f, &recursos)).unwrap();
+        assert_eq!(i.altura_corte.get(), corte);
+        i.manejar_tecla(tecla(KeyCode::Char('c')));
+        assert_eq!(i.altura_corte.get(), corte - 1);
+        assert!(!i.corte_manual.get());
+        assert_eq!(i.partida.encuentro_suspendido(), Some(suspendido));
+    }
+
+    #[test]
+    fn integracion_encuentros_3d_selector_pausa_omision_y_tamano() {
+        fn copiar(a: &std::path::Path, b: &std::path::Path) {
+            std::fs::create_dir_all(b).unwrap();
+            for e in std::fs::read_dir(a).unwrap() {
+                let e = e.unwrap();
+                let destino = b.join(e.file_name());
+                if e.path().is_dir() {
+                    copiar(&e.path(), &destino);
+                } else {
+                    std::fs::copy(e.path(), destino).unwrap();
+                }
+            }
+        }
+        let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let carpeta = std::env::temp_dir().join(format!("dt-encuentro-ui-{}", std::process::id()));
+        copiar(&raiz.join("content/base"), &carpeta);
+        let archivo = carpeta.join("actors/miraz.ron");
+        let fuente = std::fs::read_to_string(&archivo)
+            .unwrap()
+            .replace("EnLugar(\"nuris\")", "EnLugar(\"costa_ambar\")")
+            .replace("Lugar(\"nuris\")", "Lugar(\"costa_ambar\")");
+        std::fs::write(archivo, fuente).unwrap();
+        // El palacio sale del tipo: Miraz gobierna la costa y la costa es una ciudad.
+        let costa = carpeta.join("places/costa_ambar.ron");
+        let fuente = std::fs::read_to_string(&costa)
+            .unwrap()
+            .replace("[\"costero\",", "[\"civilizado\", \"costero\",");
+        std::fs::write(costa, fuente).unwrap();
+        let c = cargar_contenido(&carpeta).unwrap();
+        std::fs::remove_dir_all(carpeta).unwrap();
+        let mut i = Interfaz::nueva(
+            Partida::nueva(&c, ConfiguracionPartida { semilla: Some(42) }).unwrap(),
+        )
+        .unwrap();
+        for _ in 0..100 {
+            match i.vista.clone() {
+                VistaSesion::Disponible(_) => break,
+                VistaSesion::PresentandoEvento(v) => {
+                    i.enviar(IntencionFrontend::ContinuarEvento { presentacion: v.id })
+                }
+                VistaSesion::EsperandoDecisionEvento(v) => {
+                    i.enviar(IntencionFrontend::ResponderEvento {
+                        presentacion: v.id,
+                        opcion: v.opciones[0].id,
+                    })
+                }
+                VistaSesion::ProcesandoCierre { token } => {
+                    i.enviar(IntencionFrontend::ContinuarCierre { token })
+                }
+                otra => panic!("prólogo inesperado: {otra:?}"),
+            }
+        }
+        let tecla = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        i.manejar_tecla(tecla(KeyCode::Char('t')));
+        assert!(i.objetivos_ataque.is_some());
+        let (opciones, foco) = i.objetivos_ataque.as_mut().unwrap();
+        *foco = opciones.iter().position(|o| o.nombre() == "Miraz").unwrap();
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
+        let VistaSesion::Encuentro(inicial) = i.vista.clone() else {
+            panic!("{:?}", i.vista)
+        };
+        // Miraz gobierna una costa civilizada: calles con palacio.
+        assert_eq!(
+            (inicial.tipo.terreno, inicial.tipo.asentamiento),
+            (
+                desert_tiger_app::Terreno::Calles,
+                desert_tiger_app::Asentamiento::Palacio
+            )
+        );
+        // El corte sigue a la ficha en foco: un nivel sobre su torso.
+        let piso = crate::encuentro::foco(&inicial).unwrap().z;
+        let tope = inicial.altura - 1;
+        i.manejar_tecla(tecla(KeyCode::Char(']')));
+        assert!(i.corte_manual.get());
+        assert_eq!(i.altura_corte.get(), (piso + 2).min(tope));
+        assert_eq!(i.vista, VistaSesion::Encuentro(inicial.clone()));
+        i.manejar_tecla(tecla(KeyCode::Char('c')));
+        assert!(!i.corte_manual.get());
+        assert_eq!(i.altura_corte.get(), (piso + 1).min(tope));
+        let mut superior = inicial.clone();
+        superior.fichas[0].z = 4;
+        i.preparar_vista_encuentro(&superior);
+        assert_eq!(i.altura_corte.get(), 5);
+        i.corte_manual.set(true);
+        i.altura_corte.set(1);
+        i.preparar_vista_encuentro(&superior);
+        assert_eq!(i.altura_corte.get(), 1);
+        superior.id += 100;
+        i.preparar_vista_encuentro(&superior);
+        assert!(!i.corte_manual.get());
+        assert_eq!(i.altura_corte.get(), 5);
+        i.preparar_vista_encuentro(&inicial);
+        i.avanzar_animacion(Duration::from_secs(1));
+        assert_eq!(i.vista, VistaSesion::Encuentro(inicial.clone()));
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        i.avanzar_animacion(Duration::from_secs(1));
+        assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.paso>inicial.paso));
+        let r = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
+        let mut t = Terminal::new(TestBackend::new(12, 5)).unwrap();
+        t.draw(|f| i.dibujar(f, &r)).unwrap();
+        let antes = i.vista.clone();
+        i.avanzar_animacion(Duration::from_secs(1));
+        assert_eq!(i.vista, antes);
+        t.backend_mut().resize(80, 24);
+        t.resize(ratatui::layout::Rect::new(0, 0, 80, 24)).unwrap();
+        t.draw(|f| i.dibujar(f, &r)).unwrap();
+        i.manejar_tecla(tecla(KeyCode::Char('s')));
+        let mut vio_puerta_abierta = false;
+        for _ in 0..3000 {
+            if let VistaSesion::Encuentro(v) = &i.vista {
+                vio_puerta_abierta |= v
+                    .celdas
+                    .contains(&desert_tiger_app::TerrenoEncuentro::PuertaAbierta);
+            }
+            if matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado) {
+                break;
+            }
+            // Omitir no decide por el jugador: cada decisión pausa y corta la
+            // omisión. Respondida, se vuelve a omitir.
+            if matches!(&i.vista,VistaSesion::Encuentro(v) if v.decision.is_some()) {
+                i.manejar_tecla(tecla(KeyCode::Enter));
+                i.manejar_tecla(tecla(KeyCode::Char('s')));
+            }
+            i.avanzar_animacion(Duration::from_millis(1));
+        }
+        assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.finalizado));
+
+        assert!(vio_puerta_abierta, "se abre la puerta durante el recorrido");
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        for _ in 0..100 {
+            if matches!(i.vista, VistaSesion::Disponible(_)) {
+                break;
+            }
+            i.avanzar_espera();
+        }
+        assert!(matches!(i.vista, VistaSesion::Disponible(_)));
+    }
+
+    #[test]
+    fn encuadre_pausa_por_importancia_omision_y_capa_de_peligro() {
+        fn copiar(a: &std::path::Path, b: &std::path::Path) {
+            std::fs::create_dir_all(b).unwrap();
+            for e in std::fs::read_dir(a).unwrap() {
+                let e = e.unwrap();
+                let destino = b.join(e.file_name());
+                if e.path().is_dir() {
+                    copiar(&e.path(), &destino);
+                } else {
+                    std::fs::copy(e.path(), destino).unwrap();
+                }
+            }
+        }
+        let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let carpeta = std::env::temp_dir().join(format!("dt-encuadre-ui-{}", std::process::id()));
+        copiar(&raiz.join("content/base"), &carpeta);
+        // La banda de Kazir acampa junto al punto de partida.
+        for actor in [
+            "jefe_bandido_kazir",
+            "bandido_nazur",
+            "bandido_hazek",
+            "bandido_sufan",
+        ] {
+            let archivo = carpeta.join(format!("actors/{actor}.ron"));
+            let fuente = std::fs::read_to_string(&archivo)
+                .unwrap()
+                .replace("EnLugar(\"lomas_de_anir\")", "EnLugar(\"costa_ambar\")");
+            std::fs::write(archivo, fuente).unwrap();
+        }
+        let c = cargar_contenido(&carpeta).unwrap();
+        std::fs::remove_dir_all(carpeta).unwrap();
+        let mut i = Interfaz::nueva(
+            Partida::nueva(&c, ConfiguracionPartida { semilla: Some(42) }).unwrap(),
+        )
+        .unwrap();
+        for _ in 0..100 {
+            match i.vista.clone() {
+                VistaSesion::Disponible(_) => break,
+                VistaSesion::PresentandoEvento(v) => {
+                    i.enviar(IntencionFrontend::ContinuarEvento { presentacion: v.id })
+                }
+                VistaSesion::EsperandoDecisionEvento(v) => {
+                    i.enviar(IntencionFrontend::ResponderEvento {
+                        presentacion: v.id,
+                        opcion: v.opciones[0].id,
+                    })
+                }
+                VistaSesion::ProcesandoCierre { token } => {
+                    i.enviar(IntencionFrontend::ContinuarCierre { token })
+                }
+                otra => panic!("prólogo inesperado: {otra:?}"),
+            }
+        }
+        let tecla = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        i.manejar_tecla(tecla(KeyCode::Char('t')));
+        let (opciones, foco) = i.objetivos_ataque.as_mut().unwrap();
+        *foco = opciones.iter().position(|o| o.nombre() == "Kazir").unwrap();
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
+        assert!(matches!(&i.vista, VistaSesion::Encuentro(v)
+            if v.tipo.asentamiento == desert_tiger_app::Asentamiento::Campamento));
+        i.manejar_tecla(tecla(KeyCode::Enter));
+        assert!(!i.pausa_encuentro);
+        let paso = |i: &Interfaz| match &i.vista {
+            VistaSesion::Encuentro(v) => v.paso,
+            _ => u64::MAX,
+        };
+        // Avanza hasta el primer encuadre con pausa.
+        let mut encuadre = None;
+        for _ in 0..400 {
+            if let VistaSesion::Encuentro(v) = &i.vista
+                && let Some(e) = &v.encuadre
+                && e.importancia >= desert_tiger_app::ImportanciaEncuadre::Media
+            {
+                encuadre = Some(e.clone());
+                break;
+            }
+            i.avanzar_animacion(i.intervalo_encuentro);
+        }
+        let encuadre = encuadre.expect("ningún encuadre con pausa");
+        let pausa = i.pausa_encuadre;
+        assert!(pausa >= Duration::from_millis(900), "{encuadre:?}");
+        // Pasado el intervalo, la pausa sigue demorando el próximo pulso.
+        let antes = paso(&i);
+        i.avanzar_animacion(i.intervalo_encuentro);
+        assert_eq!(paso(&i), antes);
+        let r = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
+        let mut t = Terminal::new(TestBackend::new(100, 30)).unwrap();
+        t.draw(|f| i.dibujar(f, &r)).unwrap();
+        let pantalla: String = t
+            .backend()
+            .buffer()
+            .content()
+            .iter()
+            .map(|c| c.symbol())
+            .collect();
+        assert!(pantalla.contains(encuadre.texto().split(' ').next().unwrap()));
+        // Cumplida la pausa, avanza.
+        i.avanzar_animacion(pausa);
+        assert!(paso(&i) > antes);
+        // `+` acorta las pausas como el intervalo.
+        i.manejar_tecla(tecla(KeyCode::Char('+')));
+        if let VistaSesion::Encuentro(v) = &i.vista {
+            assert_eq!(
+                i.pausa_encuadre,
+                crate::encuentro::pausa_encuadre(v, i.intervalo_encuentro)
+            );
+            assert!(i.intervalo_encuentro < crate::encuentro::INTERVALO_BASE);
+        }
+        // `T` alterna la capa de peligro sin pedir pulsos.
+        let antes = paso(&i);
+        i.manejar_tecla(tecla(KeyCode::Char('t')));
+        assert!(i.capa_peligro);
+        t.draw(|f| i.dibujar(f, &r)).unwrap();
+        assert_eq!(paso(&i), antes);
+        i.manejar_tecla(tecla(KeyCode::Char('T')));
+        assert!(!i.capa_peligro);
+        // Jugando, suenan los golpes cada uno en su foco, y se oyen pasos
+        // mientras el tablero se mueve.
+        i.tomar_sonidos_combate();
+        let mut sonidos = vec![];
+        let mut pasos = BTreeSet::new();
+        for _ in 0..6000 {
+            match &i.vista {
+                VistaSesion::Encuentro(v) if v.finalizado => break,
+                VistaSesion::Encuentro(v) if v.decision.is_some() => {
+                    // Con una decisión pendiente se sigue leyendo el teclado:
+                    // una espera cero no lo lee nunca.
+                    let recursos = RecursosVisuales::cargar(
+                        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/terminal"),
+                    )
+                    .unwrap();
+                    let decidir = tecla(tecla_decision(v));
+                    i.avanzar_animacion(Duration::from_secs(60));
+                    assert!(!i.espera_animacion(&recursos).is_zero());
+                    i.manejar_tecla(decidir);
+                }
+                _ => {}
+            }
+            i.avanzar_animacion(Duration::from_millis(50));
+            sonidos.extend(i.tomar_sonidos_combate());
+            pasos.insert(format!("{:?}", i.paso_combate()));
+            if sonidos.iter().any(|s| {
+                matches!(
+                    s,
+                    SonidoCombate::Herida(_) | SonidoCombate::Caida(_) | SonidoCombate::Muerte(_)
+                )
+            }) && pasos.len() > 1
+            {
+                break;
+            }
+        }
+        assert!(
+            sonidos.iter().any(|s| matches!(
+                s,
+                SonidoCombate::Herida(_) | SonidoCombate::Caida(_) | SonidoCombate::Muerte(_)
+            )),
+            "{sonidos:?}"
+        );
+        assert!(pasos.len() > 1, "nunca se oyeron pasos: {pasos:?}");
+        // `S` omite las pausas hasta el final, en silencio.
+        i.manejar_tecla(tecla(KeyCode::Char('s')));
+        for _ in 0..2000 {
+            match &i.vista {
+                VistaSesion::Encuentro(v) if v.finalizado => break,
+                // Una decisión espera al jugador: carga si se ofrece y deja
+                // atrás a los que no se pueden evacuar. Si queda un cuadro
+                // por mostrar, la elección espera a que se muestre.
+                VistaSesion::Encuentro(v) if v.decision.is_some() => {
+                    i.manejar_tecla(tecla(tecla_decision(v)));
+                    i.avanzar_animacion(Duration::from_millis(1));
+                }
+                _ => i.avanzar_animacion(Duration::from_millis(1)),
+            }
+        }
+        assert!(matches!(&i.vista, VistaSesion::Encuentro(v) if v.finalizado));
+        assert!(i.tomar_sonidos_combate().is_empty());
+        assert_eq!(i.paso_combate(), PasoCombate::default());
+    }
 
     #[test]
     fn dialogos_banda_inferior_paginas_y_actor_externo() {
@@ -2284,8 +4177,11 @@ mod pruebas {
         let antes = i.partida.fecha_actual();
         terminal.draw(|f| i.dibujar(f, &r)).unwrap();
         let area = i.area_dialogo.get();
-        let fila = (0..80)
-            .map(|x| terminal.backend().buffer()[(x, area.y)].symbol())
+        // Los diálogos van como subtítulos (contrato 21, §10.1): el nombre,
+        // en alguna fila del área.
+        let fila = (area.y..area.bottom())
+            .flat_map(|y| (0..80).map(move |x| (x, y)))
+            .map(|p| terminal.backend().buffer()[p].symbol())
             .collect::<String>();
         assert!(
             fila.contains("Nadin"),
@@ -2305,8 +4201,11 @@ mod pruebas {
         }
         i.manejar_tecla(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         terminal.draw(|f| i.dibujar(f, &r)).unwrap();
-        let fila = (0..80)
-            .map(|x| terminal.backend().buffer()[(x, area.y)].symbol())
+        // Los diálogos van como subtítulos (contrato 21, §10.1): el nombre,
+        // en alguna fila del área.
+        let fila = (area.y..area.bottom())
+            .flat_map(|y| (0..80).map(move |x| (x, y)))
+            .map(|p| terminal.backend().buffer()[p].symbol())
             .collect::<String>();
         assert!(fila.contains("Zahrim"));
         assert_eq!(i.partida.fecha_actual(), antes);
@@ -2360,7 +4259,8 @@ mod pruebas {
                         &r,
                         0,
                         false,
-                        Some(mundo.jugador.id),
+                        Some((mundo.jugador.id, None)),
+                        &[],
                     );
                 })
                 .unwrap();
@@ -2923,6 +4823,8 @@ mod pruebas {
                 for lugar in &mut mundo.lugares {
                     lugar.coordenadas_rotulo.clear();
                 }
+                // Se miden los retratos sobre el terreno, sin el equipo.
+                mundo.equipo_al_hablar.clear();
                 let mut terminal = Terminal::new(TestBackend::new(ancho, 24)).unwrap();
                 terminal
                     .draw(|f| {
@@ -3521,6 +5423,18 @@ mod pruebas {
         )"#,
         )
         .unwrap();
+        for nombre in ["bandido", "sirviente"] {
+            let ruta = destino.join("actors").join(format!("{nombre}.ron"));
+            let original = fs::read_to_string(&ruta).unwrap();
+            fs::write(
+                ruta,
+                original.replace(
+                    "ubicacion_inicial: EnLugar(\"costa_ambar\")",
+                    "ubicacion_inicial: EnLugar(\"zona_arida\")",
+                ),
+            )
+            .unwrap();
+        }
         if let Some(arte) = arte {
             let ruta = destino.join("places/zona_arida.ron");
             let original = fs::read_to_string(&ruta).unwrap();
@@ -3675,6 +5589,15 @@ mod pruebas {
             .arte = None;
         assert!(i.arte_lugar_visible().is_none());
         assert!(render(&i, 80, 24).content.iter().all(|c| c.symbol() != "#"));
+
+        i.ultima_vista_mundo
+            .lugares
+            .iter_mut()
+            .find(|l| l.id == destino)
+            .unwrap()
+            .arte = Some(arte.clone());
+        assert_eq!(i.arte_lugar_visible(), Some(&arte));
+        assert!(render(&i, 80, 24).content.iter().any(|c| c.symbol() == "#"));
 
         let oculto = i
             .ultima_vista_mundo
@@ -4114,7 +6037,12 @@ mod pruebas {
                     interfaz.enviar(IntencionFrontend::ContinuarCierre { token })
                 }
                 VistaSesion::EsperandoOrdenes(_) => panic!("espera inesperada"),
-                VistaSesion::Acampando(_) => panic!("campamento inesperado durante Viajar"),
+                VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
+                    panic!("vista inesperada durante Viajar")
+                }
+                VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                 VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
             }
         }
@@ -4662,7 +6590,10 @@ mod pruebas {
                 .iter()
                 .find_map(|a| match a {
                     AccionDisponible::Viajar { destinos } => destinos.first().copied(),
-                    AccionDisponible::Acampar => None,
+                    AccionDisponible::Acampar
+                    | AccionDisponible::Atacar { .. }
+                    | AccionDisponible::Rescatar { .. }
+                    | AccionDisponible::Recuperar { .. } => None,
                 })
                 .unwrap();
             i.enviar(IntencionFrontend::ComenzarViaje { destino });
@@ -4948,5 +6879,84 @@ mod pruebas {
         assert_eq!(i.foco_evento, 1);
         i.manejar_tecla(tecla(KeyCode::Enter));
         assert!(matches!(i.partida.vista(), VistaSesion::Disponible(_)));
+    }
+}
+
+/// La pantalla final de los combates de prueba: una fila por combate
+/// (diseño de los combates de prueba, 3.5). Cada combate deja su registro en
+/// `target/registros-combate`.
+fn tabla_combates(filas: &[desert_tiger_app::FilaCombatePrueba]) -> String {
+    let mut texto = String::new();
+    for f in filas {
+        let nada = |n: u32, uno: &str, varios: &str| match n {
+            0 => String::new(),
+            1 => format!("1 {uno}"),
+            n => format!("{n} {varios}"),
+        };
+        let cargas = [
+            nada(f.cargas, "carga", "cargas"),
+            nada(f.choques, "choque", "choques"),
+        ]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
+        texto.push_str(&format!(
+            "{}\n  {} en {} pulsos · caídos {} / {} · {} · persecuciones: {} · trabas: {}\n\n",
+            f.nombre,
+            f.resultado,
+            f.pulsos,
+            f.caidos_grupo,
+            f.caidos_rivales,
+            if cargas.is_empty() {
+                "sin cargas".into()
+            } else {
+                cargas
+            },
+            f.persecuciones,
+            if f.trabas.is_empty() {
+                "—"
+            } else {
+                &f.trabas
+            },
+        ));
+    }
+    texto.push_str("Los registros de cada combate quedaron en target/registros-combate.");
+    texto
+}
+
+/// La tecla, en la viñeta antes del combate (contrato 21, §2).
+fn accion_preparacion(
+    momento: &desert_tiger_app::MomentoPreparacion,
+    tecla: KeyCode,
+) -> Option<desert_tiger_app::AccionPreparacion> {
+    use desert_tiger_app::{AccionPreparacion as A, MomentoPreparacion as M};
+    match momento {
+        M::Pregunta { .. } => match normalizar_letra(tecla) {
+            Some('s') => Some(A::Responder(true)),
+            Some('n') => Some(A::Responder(false)),
+            _ => None,
+        },
+        M::Globo { .. } => match tecla {
+            KeyCode::Up => Some(A::Mover {
+                parte: -1,
+                opcion: 0,
+            }),
+            KeyCode::Down => Some(A::Mover {
+                parte: 1,
+                opcion: 0,
+            }),
+            KeyCode::Left => Some(A::Mover {
+                parte: 0,
+                opcion: -1,
+            }),
+            KeyCode::Right => Some(A::Mover {
+                parte: 0,
+                opcion: 1,
+            }),
+            KeyCode::Enter => Some(A::Avanzar),
+            _ => None,
+        },
+        _ => (tecla == KeyCode::Enter).then_some(A::Avanzar),
     }
 }

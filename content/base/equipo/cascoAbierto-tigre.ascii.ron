@@ -1,0 +1,56 @@
+(
+    version: 11,
+    ancho: 4,
+    alto: 2,
+    objetos: [],
+    glifos_lienzo: {
+        (0, 0): (
+            glifo: '▲',
+            tinta: (
+                frente: Some((190, 190, 200)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (1, 0): (
+            glifo: '▄',
+            tinta: (
+                frente: Some((190, 190, 200)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (2, 0): (
+            glifo: '▄',
+            tinta: (
+                frente: Some((190, 190, 200)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (3, 0): (
+            glifo: '▲',
+            tinta: (
+                frente: Some((190, 190, 200)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 1): (
+            glifo: '█',
+            tinta: (
+                frente: Some((190, 190, 200)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (3, 1): (
+            glifo: '█',
+            tinta: (
+                frente: Some((190, 190, 200)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+    },
+)

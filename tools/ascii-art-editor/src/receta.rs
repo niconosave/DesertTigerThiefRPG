@@ -61,7 +61,7 @@ pub fn componer(entrada: &Path, salida: &Path) -> io::Result<()> {
     interpretar(&receta)?.guardar(salida)
 }
 
-fn interpretar(texto: &str) -> io::Result<Escena> {
+pub(crate) fn interpretar(texto: &str) -> io::Result<Escena> {
     let receta: Receta =
         serde_json::from_str(texto).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     let mut escena = Escena::nueva(receta.ancho, receta.alto, Destino::Retrato)?;

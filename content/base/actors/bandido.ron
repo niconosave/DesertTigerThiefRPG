@@ -3,17 +3,38 @@
     nombre: "Rashak",
     biografia: "Pirata, ladrón y buscafortunas de las costas occidentales. Frecuenta Zarabad y conoce a su rey y a comerciantes de Shahraz. Ve en la llegada del príncipe una oportunidad de negocio; su ayuda no implica una fidelidad permanente.",
     ubicacion_inicial: EnLugar("costa_ambar"),
-    caracteristicas: ["hombreTigre", "fuerte", "guia", "camellero", "jinete", "conoceDesiertos", "conCamellos"],
+    caracteristicas: ["hombreTigre", "fuerte", "ladron", "cauto", "cerrajero", "guia", "camellero", "jinete", "conoceDesiertos", "conCamellos"],
     relaciones: [
         (tipo: TratosCon, destino: Actor("zahrim")),
         (tipo: TratosCon, destino: Actor("neshra")),
         (tipo: Desea, destino: Concepto("hacer_fortuna")),
+        (tipo: AyudaInteresada, destino: Actor("principe_perdido")),
         (tipo: Conoce, destino: Lugar("zarabad")),
         (tipo: Conoce, destino: Lugar("shahraz")),
     ],
     retrato: Some((
     paleta: {
+            '<': (frente:"amarillo",fondo:Some("magenta")),
+            ':': (frente:"gris",fondo:Some("blanco")),
+            ';': (frente:"blanco",fondo:Some("amarillo")),
+            '/': (frente:"negro",fondo:Some("gris")),
+            '!': (frente:"amarillo",fondo:Some("gris")),
+            '#': (frente:"grisMuyOscuro",fondo:Some("gris")),
+            '$': (frente:"rojoClaro",fondo:Some("amarillo")),
+            '%': (frente:"gris",fondo:Some("negro")),
+            '&': (frente:"rojoClaro",fondo:Some("negro")),
+            '(': (frente:"amarillo",fondo:Some("negro")),
+            ')': (frente:"rojoClaro",fondo:Some("magenta")),
+            '*': (frente:"magenta",fondo:Some("azul")),
+            '+': (frente:"gris",fondo:Some("amarillo")),
+            ',': (frente:"grisOscuro",fondo:Some("azul")),
+            '-': (frente:"blanco",fondo:Some("blanco")),
+            '.': (frente:"negro",fondo:Some("azul")),
         '0': (frente: "gris", fondo: None),
+        'H': (frente: "gris", fondo: Some("reset")),
+        'I': (frente: "negro", fondo: Some("reset")),
+        'J': (frente: "negro", fondo: Some("reset")),
+        'K': (frente: "amarilloClaro", fondo: Some("reset")),
         '1': (frente: "rojoClaro", fondo: None),
         '2': (frente: "negro", fondo: None),
         '3': (frente: "amarillo", fondo: None),
@@ -26,8 +47,11 @@
         'A': (frente: "gris", fondo: Some("azul")),
         'B': (frente: "rojo", fondo: None),
         'C': (frente: "negro", fondo: None),
-        'D': (frente: "negro", fondo: Some("blanco")),
+        'D': (frente: "#000000", fondo: Some("blanco")),
         'E': (frente: "negro", fondo: Some("amarillo")),
+        'L': (frente: "gris", fondo: Some("rojo")),
+        'M': (frente: "gris", fondo: Some("grisOscuro")),
+        'O': (frente: "blanco", fondo: Some("gris")),
     },
         base: (
             arte: r#"
@@ -37,14 +61,15 @@
                         
                         
           ██▄█          
-        ▐███████▄▄      
-       ▐██████▏)████    
-       ▐████████████    
-       ▐█████████▀▀     
-       ▐█████████       
-     █████████████▄▄    
-   █████████████████    
-   █████████████████▌   
+        ▐█▒█░██░▄▄      
+       ▐█▓█▓▒▓▏)▒███    
+       ▐▓█▒█▒▒▓▊▓██▓    
+       ▐█▓▒░█████▀▀     
+       ▐▓▜▅▛▓░▓▒▓       
+   ▄▄▄▄██▓▒▒░▒░▓▓█▄▄▄   
+ ▄▓▒▜▅▒▓███████████░░▄  
+ ▐▅▃▒▓░░███████████▓░▄  
+ ░█▒▒░█████████████▓▒░  
 "#,
             estilos: Some(r#"
 000000000000000000000000
@@ -53,14 +78,15 @@
 000000000000000000000000
 000000001111111111000000
 000000111123221111000000
-000000112232344333300000
-00000012232354C963320000
-000000023232555254450000
-000000022133222555550000
-000000011222335550000000
-000777888111133557770000
-000788888878888888777000
-000278887888888887777000
+0000001122$2$44$33300000
+000000122$2!::JKE3320000
+00000002$2$2:::/:44:0000
+000000022$$$222555550000
+00000001$EEE!!:::0000000
+00023<<**$$$$!!::*333000
+01$$EE;:,**********;;(00
+0EEE!:::,**********:;(00
+0$3!;:--.,,*******,::;00
 "#),
         ),
         rostro: Some((
@@ -73,7 +99,7 @@
 "#,
                     estilos: Some(r#"
 DE
-5B
+HI
 "#),
                 ),
                 "scared": (
@@ -111,10 +137,65 @@ DE
 ▄▄
 "#,
                 estilos: Some(r#"
-5B
+HI
 "#),
             ),
         )),
+        // Boca de prueba del PLAN-2026-104, para ver la animación andar;
+        // queda para redibujar.
+        boca: Some((
+            origen: (x: 17, y: 8),
+            abierta: (
+                arte: r#"
+███
+▄▄ 
+"#,
+                estilos: Some(r#"
+445
+555
+"#),
+            ),
+            dientes: (
+                arte: r#"
+███
+🜈═ 
+"#,
+                estilos: Some(r#"
+445
+OO5
+"#),
+            ),
+            u: (
+                arte: r#"
+███
+█⏺ 
+"#,
+                estilos: Some(r#"
+445
+OD5
+"#),
+            ),
+        )),
+        partes_del_cuerpo: Some(r#"
+........................
+........................
+........................
+........................
+........RRRRR.RR........
+.....RRRRR..RRRRR.......
+.....RRRRTTTVVVVVV......
+...RRRRRTTTTTMCCCCCC....
+...RR.TTT...MMMMMCCC....
+............MMMMCCC.....
+........................
+.......PPUUUUUUUUP......
+........PPPPPPPPPPP.....
+.........PPPPPPPPPP.....
+.........PPPPPPPPPP.....
+"#),
+        // El color de la piel, para la mano que agarra el arma.
+        piel: Some("blanco"),
 )),
+    colores: Some((principal: "amarillo", secundario: "rojo")),
     politica: Ninguna,
 )

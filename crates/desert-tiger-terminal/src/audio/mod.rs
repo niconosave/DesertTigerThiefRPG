@@ -1,5 +1,7 @@
 #[cfg(feature = "audio")]
 mod ambientes;
+#[cfg(feature = "audio")]
+mod combate;
 mod configuracion;
 #[cfg(feature = "audio")]
 mod dispositivo;
@@ -62,6 +64,196 @@ impl AmbienteSonoro {
             | (u8::from(self.rio) << 3)
             | (u8::from(self.mar) << 4)
             | (u8::from(self.bosque) << 5)
+    }
+}
+
+/// Sonido breve del combate, disparado en su momento de foco. Los que llevan
+/// voz dicen con qué garganta suenan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SonidoCombate {
+    /// Dos hojas que chocan sin herir.
+    Choque,
+    /// Un corte y el quejido del herido.
+    Herida(Timbre),
+    /// Un corte, el gemido y el cuerpo que cae.
+    Caida(Timbre),
+    /// Un corte, el último aliento y el cuerpo que cae.
+    Muerte(Timbre),
+    /// Escudos que chocan, el gruñido de quien empuja y los pies que se
+    /// arrastran.
+    Empuje(Timbre),
+    /// El esfuerzo de quien levanta a un caído.
+    Levanta(Timbre),
+    /// Cuero y metal: el equipo de muchos que se lanzan a la vez.
+    Acometida,
+    /// Una hoja que sierra las ataduras, el chasquido de la cuerda y el
+    /// alivio del liberado.
+    Libera(Timbre),
+    /// Chapoteo breve de una ficha que nada, con burbujas.
+    Nado,
+    /// El impulso, el aire que corta quien salta y el golpe al caer.
+    Salto(Timbre),
+    /// El mismo salto, pero termina en un chapuzón.
+    SaltoAlAgua(Timbre),
+    /// Manos que se agarran a la pared y el esfuerzo de subir.
+    Trepa(Timbre),
+    /// El murmullo de un guardia que oyó algo y se pregunta qué fue.
+    Oye(Timbre),
+    /// El grito del guardia que descubre a un intruso, y el eco de otro.
+    Alarma(Timbre),
+    /// Las piezas de metal de la ganzúa que tantean y golpean el cerrojo.
+    Ganzua,
+    /// El aire que se junta y el gruñido de quien se prepara para un golpe
+    /// pesado.
+    Esfuerzo(Timbre),
+    /// El pestillo que se suelta y las bisagras de la puerta que se abre.
+    PuertaAbre,
+    /// La madera que se parte y los pedazos que caen al piso.
+    PuertaRota,
+    /// El golpe fuerte y grave contra una puerta que aguanta.
+    GolpeSordo,
+    /// Una sílaba de quien habla en un diálogo (PLAN-2026-104).
+    Habla(SilabaVoz),
+}
+
+/// Una sílaba: la voz de quien habla, cómo tiene la boca y si grita.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SilabaVoz {
+    pub(crate) voz: desert_tiger_app::VozActor,
+    pub(crate) forma: desert_tiger_app::FormaBoca,
+    pub(crate) grita: bool,
+}
+
+/// Garganta de quien se queja o hace fuerza.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Timbre {
+    #[default]
+    Humano,
+    /// Gente tigre: gruñe y bufa.
+    Tigre,
+}
+
+impl SonidoCombate {
+    /// Clase en los bits bajos; el timbre, en el alto del primer byte. Una
+    /// sílaba lleva además su voz, su variación, la boca y el grito.
+    #[cfg(feature = "audio")]
+    fn codigo(self) -> u32 {
+        if let Self::Habla(s) = self {
+            use desert_tiger_app::{FormaBoca, VozBase};
+            let base = VozBase::TODAS
+                .iter()
+                .position(|(_, v)| *v == s.voz.base)
+                .unwrap_or(0) as u32;
+            let forma = match s.forma {
+                FormaBoca::Abierta => 0,
+                FormaBoca::Dientes => 1,
+                FormaBoca::U => 2,
+            };
+            return 19
+                | (base << 8)
+                | (u32::from(s.voz.variacion) << 16)
+                | (forma << 24)
+                | (u32::from(s.grita) << 26);
+        }
+        let (clase, timbre) = match self {
+            Self::Choque => (0, Timbre::Humano),
+            Self::Herida(t) => (1, t),
+            Self::Caida(t) => (2, t),
+            Self::Muerte(t) => (3, t),
+            Self::Empuje(t) => (4, t),
+            Self::Levanta(t) => (5, t),
+            Self::Acometida => (6, Timbre::Humano),
+            Self::Libera(t) => (7, t),
+            Self::Oye(t) => (8, t),
+            Self::Alarma(t) => (9, t),
+            Self::Nado => (10, Timbre::Humano),
+            Self::Salto(t) => (11, t),
+            Self::SaltoAlAgua(t) => (12, t),
+            Self::Trepa(t) => (13, t),
+            Self::Ganzua => (14, Timbre::Humano),
+            Self::Esfuerzo(t) => (15, t),
+            Self::PuertaAbre => (16, Timbre::Humano),
+            Self::PuertaRota => (17, Timbre::Humano),
+            Self::GolpeSordo => (18, Timbre::Humano),
+            Self::Habla(_) => unreachable!(),
+        };
+        clase | if timbre == Timbre::Tigre { 0x80 } else { 0 }
+    }
+    #[cfg(feature = "audio")]
+    fn desde(codigo: u32) -> Option<Self> {
+        if codigo & 0x7f == 19 {
+            use desert_tiger_app::{FormaBoca, VozActor, VozBase};
+            return Some(Self::Habla(SilabaVoz {
+                voz: VozActor {
+                    base: VozBase::TODAS.get((codigo >> 8 & 0xff) as usize)?.1,
+                    variacion: (codigo >> 16 & 0xff) as u8,
+                },
+                forma: match codigo >> 24 & 0b11 {
+                    0 => FormaBoca::Abierta,
+                    1 => FormaBoca::Dientes,
+                    _ => FormaBoca::U,
+                },
+                grita: codigo >> 26 & 1 == 1,
+            }));
+        }
+        let codigo = codigo as u8;
+        let t = if codigo & 0x80 != 0 {
+            Timbre::Tigre
+        } else {
+            Timbre::Humano
+        };
+        Some(match codigo & 0x7f {
+            0 => Self::Choque,
+            1 => Self::Herida(t),
+            2 => Self::Caida(t),
+            3 => Self::Muerte(t),
+            4 => Self::Empuje(t),
+            5 => Self::Levanta(t),
+            6 => Self::Acometida,
+            7 => Self::Libera(t),
+            8 => Self::Oye(t),
+            9 => Self::Alarma(t),
+            10 => Self::Nado,
+            11 => Self::Salto(t),
+            12 => Self::SaltoAlAgua(t),
+            13 => Self::Trepa(t),
+            14 => Self::Ganzua,
+            15 => Self::Esfuerzo(t),
+            16 => Self::PuertaAbre,
+            17 => Self::PuertaRota,
+            18 => Self::GolpeSordo,
+            _ => return None,
+        })
+    }
+}
+
+/// Cuántos se mueven en el tablero, caminando o corriendo.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PasoCombate {
+    pub(crate) marchan: u8,
+    pub(crate) corren: u8,
+}
+
+impl PasoCombate {
+    /// Tope de lo que se transmite: más que esto ya suena a tropa.
+    const TOPE: u8 = 7;
+
+    #[cfg_attr(not(feature = "audio"), allow(dead_code))]
+    pub(crate) fn quieto(self) -> bool {
+        self.marchan == 0 && self.corren == 0
+    }
+
+    #[cfg_attr(not(feature = "audio"), allow(dead_code))]
+    fn codigo(self) -> u8 {
+        self.marchan.min(Self::TOPE) | (self.corren.min(Self::TOPE) << 3)
+    }
+
+    #[cfg_attr(not(feature = "audio"), allow(dead_code))]
+    fn desde(codigo: u8) -> Self {
+        Self {
+            marchan: codigo & Self::TOPE,
+            corren: (codigo >> 3) & Self::TOPE,
+        }
     }
 }
 
@@ -206,6 +398,24 @@ impl ControlAudio {
         }
         #[cfg(not(feature = "audio"))]
         let _ = evento;
+    }
+
+    pub(crate) fn sonar(&self, sonido: SonidoCombate) {
+        #[cfg(feature = "audio")]
+        if let Some(salida) = &self.salida {
+            salida.sonar(sonido.codigo());
+        }
+        #[cfg(not(feature = "audio"))]
+        let _ = sonido;
+    }
+
+    pub(crate) fn pasos(&self, paso: PasoCombate) {
+        #[cfg(feature = "audio")]
+        if let Some(salida) = &self.salida {
+            salida.pasos(paso.codigo());
+        }
+        #[cfg(not(feature = "audio"))]
+        let _ = paso;
     }
 
     pub(crate) fn estado_musica(&self) -> Option<crate::musica_campamento::ProgresoMusica> {

@@ -9,9 +9,34 @@ proyecto. La fuente principal de intención es el [diseño general](./diseno-gen
 |---|---|
 | [`diseno-general.md`](./diseno-general.md) | Define qué juego se quiere construir, sus conceptos y sus restricciones. |
 | [`diseno/acampar.md`](./diseno/acampar.md) | Diseño revisado de Acampar: fichas, características, relaciones y navegación. |
+| [`diseno/ficha-por-categorias.md`](./diseno/ficha-por-categorias.md) | Diseño propuesto: la ficha del campamento como carpetas temáticas desplegables, con estética por categoría. |
+| [`diseno/encuentros-y-atacar.md`](./diseno/encuentros-y-atacar.md) | Mecánicas implementadas de encuentros, Atacar, Rescatar y recuperación de tesoros; historial y ampliaciones. |
+| [`diseno/encuentros-espacio-planes-y-sistemas.md`](./diseno/encuentros-espacio-planes-y-sistemas.md) | Nuevo diseño de mecánicas: volumen, corte visual, elementos, contexto, planes y cierre causal; alcance inicial y sistemas futuros. |
+| [`tecnica/acciones/10-encuentros-y-atacar.md`](./tecnica/acciones/10-encuentros-y-atacar.md) | Diseño técnico del subsistema de encuentros y Atacar, con contratos de integración y reglas mecánicas pendientes. |
+| [`tecnica/acciones/12-base-espacial-y-planes-encuentros.md`](./tecnica/acciones/12-base-espacial-y-planes-encuentros.md) | Base implementada de encuentros: espacio 3D, planes, eventos adaptados y corte; revisión jugable pendiente. |
+| [`diseno/combate-comportamientos-peligro-y-temple.md`](./diseno/combate-comportamientos-peligro-y-temple.md) | Diseño propuesto: comportamientos como unidad de decisión; combate con mapa de peligro, notas tácticas, temple y encuadres. |
+| [`tecnica/acciones/13-combate-comportamientos-peligro-y-temple.md`](./tecnica/acciones/13-combate-comportamientos-peligro-y-temple.md) | Contrato técnico propuesto: nuevo modelo de comportamientos y combate en el campamento. |
+| [`planes/pendientes/2026-12-05-58-combate-comportamientos-peligro-y-temple.md`](./planes/pendientes/2026-12-05-58-combate-comportamientos-peligro-y-temple.md) | Bloques y verificación de los comportamientos y el combate. |
+| [`planes/base-espacial-y-planes-encuentros.md`](./planes/base-espacial-y-planes-encuentros.md) | Bloques 052 a 057 de sustitución directa y revisión jugable integrada. |
+| [`diseno/encuentros-generacion-de-escenarios.md`](./diseno/encuentros-generacion-de-escenarios.md) | Diseño acordado: escenarios por tipo deducidos del mundo, semilla por lugar, vigilancia sacada del terreno y participantes por relaciones. |
+| [`tecnica/acciones/15-generacion-de-escenarios-por-tipo.md`](./tecnica/acciones/15-generacion-de-escenarios-por-tipo.md) | Contrato técnico aprobado de la generación por tipo. |
+| [`planes/generacion-de-escenarios.md`](./planes/generacion-de-escenarios.md) | Hoja de ruta en seis etapas de la generación por tipo. |
+| [`diseno/combate-carga-y-formacion.md`](./diseno/combate-carga-y-formacion.md) | Diseño propuesto: el bono por compañeros al lado, una sola forma de elegir casilla y la carga como carrera y choque. |
+| [`diseno/encuentros-evacuacion.md`](./diseno/encuentros-evacuacion.md) | Diseño propuesto: quién lleva a quién al salir, y cuándo volver por un compañero si los persiguen. |
+| [`diseno/combate-refactor-en-capas.md`](./diseno/combate-refactor-en-capas.md) | Diseño propuesto: el motor de encuentros en seis capas (mundo, reglas, contexto, mentes, pizarra y dirección) para que el combate sea rápido y pueda crecer. |
+| [`diseno/preparacion-antes-del-combate.md`](./diseno/preparacion-antes-del-combate.md) | ~~En discusión~~ Diseño completo (2026-12-28): la viñeta antes del combate donde el grupo espía, discute, elige el equipo y el jugador arma el plan. |
+| [`tecnica/acciones/21-preparacion-antes-del-combate.md`](./tecnica/acciones/21-preparacion-antes-del-combate.md) | Contrato técnico, implementado, de la preparación antes del combate: el espía, lo que sabe el grupo, las opciones, el equipo y la pantalla. |
+| [`planes/completados/2026-12-28-103-preparacion-antes-del-combate.md`](./planes/completados/2026-12-28-103-preparacion-antes-del-combate.md) | Etapas de la preparación antes del combate (PLAN-2026-103). |
+| [`diseno/equipo-sobre-el-retrato.md`](./diseno/equipo-sobre-el-retrato.md) | Implementado (2026-12-29): el equipo puesto sobre el busto del retrato; el mapa del cuerpo que marca el usuario, la armadura, el casco, el escudo y la lanza. |
+| [`tecnica/acciones/22-equipo-sobre-el-retrato.md`](./tecnica/acciones/22-equipo-sobre-el-retrato.md) | Contrato técnico, implementado, del equipo sobre el retrato: píxeles de medio carácter, partes de cada pieza, materiales y montaje. |
+| [`planes/completados/2026-12-29-105-equipo-sobre-el-retrato.md`](./planes/completados/2026-12-29-105-equipo-sobre-el-retrato.md) | Etapas del equipo sobre el retrato (PLAN-2026-105). |
+| [`diseno/armas-a-distancia.md`](./diseno/armas-a-distancia.md) | Aprobado (2026-12-29), sin código: jabalinas, arcos y cuchillos arrojadizos, en tres etapas: tirar, la IA que tira y la IA frente a quien tira. |
+| [`tecnica/acciones/23-armas-a-distancia.md`](./tecnica/acciones/23-armas-a-distancia.md) | Contrato técnico, propuesto, de las armas a distancia: la cuenta, la regla y la resolución del tiro, la IA, lo que se ve y el retrato. |
+| [`tecnica/acciones/16-combate-refactor-en-capas.md`](./tecnica/acciones/16-combate-refactor-en-capas.md) | Contrato técnico propuesto del refactor en capas: índice por casilla, perspectivas sin copias, pizarra del pulso, fases y contexto táctico. |
 | [`metodologia-desarrollo.md`](./metodologia-desarrollo.md) | Define cómo se diseñan, implementan y verifican los incrementos. |
 | [`contenido/`](./contenido/) | Contiene briefs creativos del mundo sin duplicar los datos RON concretos. |
 | [`tecnica/`](./tecnica/) | Contiene la arquitectura general y los diseños técnicos específicos. |
+| [`pendientes/`](./pendientes/) | Lo anotado para después, en dos listas: deuda técnica y mejoras futuras. |
 | [`planes/pendientes/`](./planes/pendientes/) | Contiene planes de implementación todavía no terminados. |
 | [`planes/completados/`](./planes/completados/) | Conserva los planes ya implementados y su resultado real. |
 | [`planes/PLANTILLA.md`](./planes/PLANTILLA.md) | Punto de partida obligatorio para un nuevo plan. |
@@ -50,15 +75,21 @@ borrador separado, sin fijarlas todavía como contenido canónico.
 
 Desde el mapa o la selección de destino, `D` abre el menú de desarrollo.
 Usá `↑/↓` para elegir una opción y `Enter` o `Espacio` para alternarla.
-`C` alterna directamente las conexiones, `I` el inspector de coordenadas y
-`M` la vista del mapa completo.
-`Esc` o `D` cierran el menú. Las tres opciones comienzan apagadas.
+`C` alterna directamente las conexiones, `I` el inspector de coordenadas,
+`M` la vista del mapa completo y `G` el grupo invulnerable.
+`Esc` o `D` cierran el menú. Las cuatro opciones comienzan apagadas.
 
 - **Mostrar mapa completo:** muestra el terreno actual y sus rótulos sin niebla.
   No cambia la exploración, los conocimientos ni los destinos disponibles; al
   desactivarlo vuelve la visibilidad real y la memoria anterior. No cambia el zoom.
 - **Mostrar conexiones de lugares:** une los centros con puntos que recorren el
   arcoíris cada 250 ms, marca los centros con `O` y excluye las relaciones Abarca.
+- **Grupo invulnerable en los encuentros:** los golpes no hieren a los
+  integrantes del grupo. Un acierto contra ellos solo los hace ceder, también
+  cuando están acorralados; a los rivales se los sigue hiriendo. Sirve para
+  probar escenarios difíciles sin perder cada pelea. Vale para el encuentro en
+  curso y los siguientes, y no se guarda con la partida. El menú se abre desde
+  el mapa, así que conviene activarla antes de atacar.
 - **Inspeccionar coordenadas:** al pasar el mouse sobre el mapa, resalta el tile
   y muestra `Mapa: X=…, Y=…` en la barra contextual. Son las coordenadas de los
   RON: comienzan en cero, X aumenta hacia la derecha e Y hacia abajo.
@@ -70,6 +101,24 @@ lista de destinos. La captura del mouse se activa únicamente con el inspector
 encendido y el mapa disponible; se suspende al viajar, acampar o confirmar la
 salida. Se restaura al regresar al mapa. Durante las viñetas, `D` sigue mostrando
 detalles. Estos ajustes no se guardan entre ejecuciones.
+
+### Combates de prueba
+
+Para mirar cómo pelea la IA sin buscar la situación en la partida:
+
+```sh
+cargo run --release --bin desert-tiger-terminal -- --combates          # los diez, en orden
+cargo run --release --bin desert-tiger-terminal -- --combates escalera # solo los que digan «escalera»
+```
+
+Arranca directo en el primer combate, sin pasar por el mapa. Cada combate se
+juega con la pantalla del encuentro de siempre; al cerrarlo sigue el siguiente.
+Al final, una ventana con lo que pasó en cada uno: resultado, pulsos, caídos de
+cada lado, cargas, choques, persecuciones y trabas. `Enter` o `Q` salen. Cada
+combate deja su registro en `target/registros-combate`. Los combates no tocan la
+partida ni se guardan. El filtro no distingue mayúsculas; si no coincide con
+ninguno, el programa avisa y no arranca. El
+[diseño](./diseno/combates-de-prueba.md) cuenta qué mira cada combate.
 
 ## Símbolos de lugares
 

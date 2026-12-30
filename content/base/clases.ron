@@ -1,0 +1,127 @@
+// Las clases de personaje: qué lleva cada una al pelear y con qué letra se
+// ve en el tablero (contrato 18, §3.4). Las claves son características: un
+// actor tiene su clase entre sus características, y como mucho una. El arma
+// a distancia va en `distancia`: cuchillosArrojadizos, jabalinas, arcoCorto o
+// arcoLargo (contrato 23, §11.2). También pueden ir en el opcional: la
+// reunión las ofrece «con armas a distancia».
+(
+    clases: [
+        (
+            clave: "caballero",
+            nombre: "Caballero",
+            descripcion: "Pelea con espada, escudo mediano, casco abierto, gambesón y malla.",
+            letra: "C",
+            principal: "espada",
+            escudo: "escudoMediano",
+            cabeza: "cascoAbierto",
+            cuerpo: "gambesonMalla",
+            opcional: ["lanza", "maza", "hacha", "cascoCerrado", "malla", "coraza", "arcoLargo"],
+        ),
+        (
+            clave: "guerreroLigero",
+            nombre: "Guerrero ligero",
+            descripcion: "Pelea con lanza y espada, escudo mediano, casco abierto y coraza.",
+            letra: "L",
+            principal: "lanza",
+            secundaria: "espada",
+            escudo: "escudoMediano",
+            cabeza: "cascoAbierto",
+            cuerpo: "coraza",
+            opcional: ["hacha", "jabalinas"],
+        ),
+        (
+            clave: "guerreroPesado",
+            nombre: "Guerrero pesado",
+            descripcion: "Pelea con lanza y maza, escudo grande, casco abierto y coraza.",
+            letra: "P",
+            principal: "lanza",
+            secundaria: "maza",
+            escudo: "escudoGrande",
+            cabeza: "cascoAbierto",
+            cuerpo: "coraza",
+            opcional: ["hacha", "escudoMediano"],
+        ),
+        (
+            clave: "guardiaDeCiudad",
+            nombre: "Guardia de ciudad",
+            descripcion: "Pelea con espada, escudo chico, casco abierto y coraza.",
+            letra: "G",
+            principal: "espada",
+            escudo: "escudoChico",
+            cabeza: "cascoAbierto",
+            cuerpo: "coraza",
+            opcional: ["escudoGrande", "lanza", "maza", "arcoCorto"],
+        ),
+        (
+            clave: "ladron",
+            nombre: "Ladrón",
+            descripcion: "Pelea con espada y escudo chico, y tira cuchillos.",
+            letra: "R",
+            principal: "espada",
+            escudo: "escudoChico",
+            distancia: "cuchillosArrojadizos",
+            opcional: ["maza", "escudoMediano"],
+        ),
+        (
+            clave: "hostigador",
+            nombre: "Hostigador",
+            descripcion: "Tira jabalinas y pelea con espada, escudo chico y coraza. Sabe asaltar campamentos y fortalezas.",
+            letra: "H",
+            principal: "espada",
+            distancia: "jabalinas",
+            escudo: "escudoChico",
+            cuerpo: "coraza",
+            opcional: ["lanza"],
+        ),
+        (
+            clave: "bandido",
+            nombre: "Bandido",
+            descripcion: "Pelea con espada, escudo chico y coraza. Conoce los asaltos en el campo.",
+            letra: "B",
+            principal: "espada",
+            escudo: "escudoChico",
+            cuerpo: "coraza",
+            opcional: ["hacha", "arcoCorto"],
+        ),
+        (
+            clave: "arquero",
+            nombre: "Arquero",
+            descripcion: "Tira con arco largo y pelea con espada y escudo chico.",
+            letra: "A",
+            principal: "espada",
+            escudo: "escudoChico",
+            distancia: "arcoLargo",
+            opcional: ["cascoAbierto", "coraza"],
+        ),
+        (
+            clave: "cazador",
+            nombre: "Cazador",
+            descripcion: "Gente de campo: tira con arco largo y pelea con espada.",
+            letra: "Z",
+            principal: "espada",
+            distancia: "arcoLargo",
+        ),
+        (
+            clave: "persona",
+            nombre: "Persona",
+            descripcion: "Pelea con espada y nada más.",
+            letra: "E",
+            principal: "espada",
+        ),
+    ],
+    sin_clase: "persona",
+    // Quién conoce las entradas especiales de cada lugar (contrato 21, §3.4).
+    entradas_especiales: (
+        civilizados: ["ladron"],
+        campo: ["hostigador", "bandido"],
+    ),
+    // Quién vigila bien, en el campo, y quién tiene un honor que lo lleva a
+    // ir a la carga (contrato 21, §15.2 y §15.4).
+    vigias: ["bandido", "hostigador", "guerreroLigero", "guerreroPesado", "cazador"],
+    honor: ["caballero", "guerreroLigero", "guerreroPesado"],
+    participantes: (
+        guardia: "guardiaDeCiudad",
+        guardiaCiudad: "guardiaDeCiudad",
+        soldado: "guerreroPesado",
+    ),
+)

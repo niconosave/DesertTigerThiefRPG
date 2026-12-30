@@ -5,7 +5,7 @@
     nombre_abreviado: "Debaret",
     simbolo: "☗",
     descripcion: "Ves casas de piedra oscura dispuestas en terrazas y un recinto de altos pilares sobre el valle. Entre los muros, las puertas talladas dan a patios donde descansan las caravanas.",
-    caracteristicas: ["civilizado", "poblado", "mercado", "posada"],
+    caracteristicas: ["civilizado", "poblado", "ciudadela", "costero", "mercado", "posada"],
     relaciones: [
         (tipo: Vende, destino: Lugar("mehrabad"), mercancia: "piedra tallada"),
         (tipo: Conectado, destino: Lugar("valle_gris")),

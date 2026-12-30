@@ -91,6 +91,10 @@ completa ni obliga a abrirla.
 La consulta expone las relaciones del elemento que se está viendo. No se añade
 un sistema de secretos o restricciones de conocimiento en este incremento.
 
+La presentación de esa lista plana como árbol de carpetas temáticas,
+desplegables, con estética por categoría, está diseñada en
+[Ficha por categorías](./ficha-por-categorias.md).
+
 ## 4. Los dos focos de navegación
 
 ### Selección horizontal: integrantes y salida

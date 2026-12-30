@@ -6,6 +6,12 @@ use crate::{ExtremoRelacion, TiempoAccion};
 pub enum ClasePunto {
     Disponible,
     ViajarInicio,
+    AtacarInicio,
+    RescatarInicio,
+    RecuperarInicio,
+    EncuentroAntesVineta,
+    EncuentroMomento,
+    EncuentroAntesCierre,
     EntreLugares,
     RelatoLlegada,
     AcamparInicio,
@@ -17,6 +23,12 @@ impl ClasePunto {
         match self {
             Self::Disponible => "partida.disponible",
             Self::ViajarInicio => "viajar.inicio",
+            Self::AtacarInicio => "atacar.inicio",
+            Self::RescatarInicio => "rescatar.inicio",
+            Self::RecuperarInicio => "recuperar.inicio",
+            Self::EncuentroAntesVineta => "encuentro.antes_vineta",
+            Self::EncuentroMomento => "encuentro.momento",
+            Self::EncuentroAntesCierre => "encuentro.antes_cierre",
             Self::EntreLugares => "viajar.entre_lugares",
             Self::RelatoLlegada => "viajar.relato_llegada",
             Self::AcamparInicio => "acampar.inicio",
@@ -28,6 +40,12 @@ impl ClasePunto {
         [
             Self::Disponible,
             Self::ViajarInicio,
+            Self::AtacarInicio,
+            Self::RescatarInicio,
+            Self::RecuperarInicio,
+            Self::EncuentroAntesVineta,
+            Self::EncuentroMomento,
+            Self::EncuentroAntesCierre,
             Self::EntreLugares,
             Self::RelatoLlegada,
             Self::AcamparInicio,
@@ -38,7 +56,14 @@ impl ClasePunto {
         .find(|p| p.clave() == s)
     }
     pub fn permite_interrumpir(self) -> bool {
-        matches!(self, Self::ViajarInicio | Self::EntreLugares)
+        matches!(
+            self,
+            Self::ViajarInicio
+                | Self::EntreLugares
+                | Self::AtacarInicio
+                | Self::RescatarInicio
+                | Self::RecuperarInicio
+        )
     }
 }
 #[derive(Clone, Debug)]

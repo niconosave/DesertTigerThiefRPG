@@ -1,8 +1,11 @@
+mod encuentro;
 #[cfg(test)]
 use desert_tiger_app::VistaSesion;
+mod agua;
 mod animacion;
 mod arte_lugares;
 mod audio;
+mod boca;
 mod barcos;
 mod campamento;
 mod caravanas;
@@ -15,9 +18,11 @@ mod graficos;
 mod interfaz;
 mod musica_campamento;
 mod planificacion_rutas;
+mod preparacion;
 mod recursos;
 mod trafico_decorativo;
 mod trazado;
+mod vestidor;
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -65,7 +70,10 @@ where
     I: IntoIterator<Item = S>,
     S: Into<String>,
 {
-    let opciones = analizar_argumentos(argumentos)?;
+    // `--vestidor`: la vista de prueba del equipo puesto (contrato 22, §9).
+    let argumentos: Vec<String> = argumentos.into_iter().map(Into::into).collect();
+    let vestidor = argumentos.iter().any(|a| a == "--vestidor");
+    let opciones = analizar_argumentos(argumentos.into_iter().filter(|a| a != "--vestidor"))?;
     let raiz_visual = Path::new("assets/terminal");
     let recursos = RecursosVisuales::cargar_modo(raiz_visual, opciones.graficos)
         .map_err(|error| ErrorTerminal(format!("recursos visuales: {error}")))?;
@@ -77,10 +85,24 @@ where
             .unwrap_or("sin diagnóstico");
         ErrorTerminal(format!("contenido: {detalle}"))
     })?;
+    let catalogo = desert_tiger_app::CatalogoAdornos::cargar(&opciones.contenido)
+        .map_err(|error| ErrorTerminal(format!("adornos: {error}")))?;
+    let _ = encuentro::CATALOGO.set(catalogo);
+    let equipo = desert_tiger_app::CatalogoEquipo::cargar(&opciones.contenido)
+        .map_err(|error| ErrorTerminal(format!("equipo: {error}")))?;
+    let _ = preparacion::CATALOGO_EQUIPO.set(equipo);
     let retratos = graficos::cargar_retratos(raiz_visual, opciones.graficos, &contenido)
         .map_err(|error| ErrorTerminal(format!("retratos alternativos: {error}")))?;
-    let partida = Partida::nueva(&contenido, ConfiguracionPartida { semilla: None })
-        .map_err(|error| ErrorTerminal(format!("partida: {error}")))?;
+    let configuracion = ConfiguracionPartida { semilla: None };
+    let partida = match &opciones.combates {
+        Some(filtro) => Partida::combates_de_prueba(
+            &contenido,
+            configuracion,
+            Some(filtro.as_str()).filter(|f| !f.is_empty()),
+        ),
+        None => Partida::nueva(&contenido, configuracion),
+    }
+    .map_err(|error| ErrorTerminal(format!("partida: {error}")))?;
     if let Some(faltante) = partida
         .mundo_visible()
         .mapa
@@ -92,6 +114,14 @@ where
             "recursos visuales: falta una apariencia oficial para {}",
             faltante.como_str()
         )));
+    }
+    if vestidor {
+        return vestidor::ejecutar(
+            vestidor::con_todos(partida.mundo_visible().clone(), &contenido),
+            recursos,
+            opciones.esquema,
+            opciones.fondo_negro,
+        );
     }
     let audio = audio::preparar(!opciones.sin_audio, Path::new("assets/audio"))
         .map_err(|error| ErrorTerminal(format!("recursos sonoros: {error}")))?;
@@ -112,6 +142,10 @@ struct Opciones {
     graficos: ModoGraficos,
     fondo_negro: bool,
     sin_audio: bool,
+    /// `--combates [filtro]`: la serie de combates de prueba en vez de la
+    /// partida; el filtro vacío los juega todos. Con filtro también se
+    /// encuentran los combates extra (p. ej. `--combates "Tres travesías"`).
+    combates: Option<String>,
 }
 
 fn analizar_argumentos<I, S>(argumentos: I) -> Result<Opciones, ErrorTerminal>
@@ -126,7 +160,20 @@ where
     let mut graficos = None;
     let mut fondo_negro = false;
     let mut sin_audio = false;
+    let mut combates = None;
+    let mut iterador = iterador.peekable();
     while let Some(argumento) = iterador.next() {
+        if argumento == "--combates" {
+            if combates.is_some() {
+                return Err(ErrorTerminal("--combates no puede repetirse".into()));
+            }
+            combates = Some(
+                iterador
+                    .next_if(|s| !s.starts_with('-'))
+                    .unwrap_or_default(),
+            );
+            continue;
+        }
         if argumento == "--no-audio" {
             if sin_audio {
                 return Err(ErrorTerminal("--no-audio no puede repetirse".into()));
@@ -188,6 +235,7 @@ where
         graficos: graficos.unwrap_or_default(),
         fondo_negro,
         sin_audio,
+        combates,
     })
 }
 
@@ -209,6 +257,7 @@ fn ejecutar_interactivo(
     let mut interfaz = Interfaz::nueva(partida)
         .map_err(ErrorTerminal)?
         .con_retratos(retratos);
+    interfaz.registrar_encuentros_en(PathBuf::from("target/registros-combate"));
     // El mapa ya es visible cuando se abre audio y empieza la síntesis diferida.
     terminal
         .draw(|frame| interfaz.dibujar(frame, &recursos))
@@ -266,6 +315,10 @@ fn sincronizar_audio(
         audio.ajustes_musica(),
     );
     audio.solicitar_musica(interfaz.solicitud_musica());
+    for sonido in interfaz.tomar_sonidos_combate() {
+        audio.sonar(sonido);
+    }
+    audio.pasos(interfaz.paso_combate());
     if let Some(aviso) = audio.tomar_aviso() {
         interfaz.recibir_aviso_audio(aviso);
     }
@@ -330,6 +383,7 @@ mod pruebas {
                 graficos: ModoGraficos::Predeterminado,
                 fondo_negro: false,
                 sin_audio: false,
+                combates: None,
             }
         );
         assert!(analizar_argumentos(["juego", "--content"]).is_err());
@@ -488,10 +542,15 @@ mod pruebas {
                         .procesar(desert_tiger_app::IntencionFrontend::ContinuarCierre { token })
                         .unwrap(),
                     VistaSesion::EsperandoOrdenes(_) => panic!("espera inesperada"),
-                    VistaSesion::Acampando(_) => panic!("campamento inesperado durante Viajar"),
+                    VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
+                        panic!("vista inesperada durante Viajar")
+                    }
                     VistaSesion::PresentandoEvento(_) | VistaSesion::EsperandoDecisionEvento(_) => {
                         panic!("catálogo vacío inesperado")
                     }
+                    VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                     VistaSesion::Fatal(fatal) => panic!("sesión fatal: {}", fatal.mensaje),
                 };
             }
@@ -531,6 +590,7 @@ mod pruebas {
                 graficos: ModoGraficos::Predeterminado,
                 fondo_negro: false,
                 sin_audio: false,
+                combates: None,
             }
         );
         assert_eq!(

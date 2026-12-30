@@ -2,7 +2,7 @@
     clave: "alcazar_gris",
     nombre: "Alcázar Gris",
     nombre_abreviado: "Alc. Gris",
-    caracteristicas: ["poblado", "fortificado", "elevado", "montanoso", "rocoso"],
+    caracteristicas: ["poblado", "ciudadela", "fortificado", "elevado", "montanoso", "rocoso"],
     relaciones: [
         (tipo: Bloquea, destino: Lugar("valle_gris")),
     ],

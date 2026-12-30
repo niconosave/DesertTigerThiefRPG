@@ -26,3 +26,10 @@ combates, recompensas o victorias contra Nuris en este episodio.
 
 Los eventos corresponden al príncipe como protagonista. Otras futuras aperturas
 podrán establecer sus propios encuentros y conflictos.
+
+
+## Encuentro de Gorun
+
+Los eventos del encuentro con Gorun están aplazados en
+[`content/demos/gorun/`](../../demos/gorun/README.md): piden puntos de un
+escenario fijo que el juego ya no genera.

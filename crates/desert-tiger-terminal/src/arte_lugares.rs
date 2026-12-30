@@ -18,6 +18,7 @@ pub(crate) fn dibujar(
     arte: &ArteLugar,
     recursos: &RecursosVisuales,
 ) {
+    let arte = arte.grafico_para_ancho(usize::from(area.width));
     if let Some((x, y)) = origen_arte(area, arte.ancho(), arte.alto()) {
         dibujar_celdas(frame, area, x, y, arte.ancho(), arte.celdas(), recursos);
     }

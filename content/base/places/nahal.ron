@@ -3,7 +3,7 @@
     nombre: "Nahal",
     nombre_abreviado: "Nahal",
     simbolo:"☗",
-    caracteristicas: ["civilizado", "poblado", "mercado", "puerto", "muelle"],
+    caracteristicas: ["civilizado", "poblado", "ciudadela", "costero", "fluvial", "mercado", "puerto", "muelle"],
     relaciones: [
         (tipo: Vende, destino: Lugar("ishkarun"), mercancia: "sal"),
         (tipo: Compra, destino: Lugar("ishkarun"), mercancia: "herramientas"),

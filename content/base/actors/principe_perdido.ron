@@ -3,7 +3,7 @@
     nombre: "Ashur",
     biografia: "Heredero del reino del Drâa, huye después de que su tío matara a su padre y usurpara el trono. Un naufragio lo arroja a Costa Ámbar junto a su sirviente.",
     ubicacion_inicial: EnLugar("costa_ambar"),
-    caracteristicas: [],
+    caracteristicas: ["caballero", "recto"],
     relaciones: [
         (tipo: Conoce, destino: Lugar("ur_eshan")),
         (tipo: Desea, destino: Concepto("recuperar_trono_del_draa")),
@@ -12,23 +12,30 @@
     ],
     retrato: Some((
         paleta: {
+            '!': (frente:"magenta",fondo:Some("magentaClaro")),
+            '#': (frente:"cian",fondo:Some("azul")),
+            '$': (frente:"amarillo",fondo:Some("azul")),
             '0': (frente: "gris", fondo: None),
+            'H': (frente: "magentaClaro", fondo: Some("reset")),
+            'I': (frente: "negro", fondo: Some("reset")),
+            'J': (frente: "cian", fondo: Some("reset")),
             '1': (frente: "gris", fondo: None),
             '2': (frente: "blanco", fondo: None),
             '3': (frente: "grisOscuro", fondo: None),
             '4': (frente: "magenta", fondo: None),
-            '5': (frente: "negro", fondo: None),
+            '5': (frente: "negro", fondo: Some("azul")),
             '6': (frente: "magentaClaro", fondo: None),
-            '7': (frente: "grisOscuro", fondo: Some("grisMuyOscuro")),
+            '7': (frente: "negro", fondo: None),
             '8': (frente: "azul", fondo: None),
             '9': (frente: "amarillo", fondo: None),
             'A': (frente: "negro", fondo: None),
-            'B': (frente: "magentaClaro", fondo: None),
-            'C': (frente: "cian", fondo: None),
+            'B': (frente: "magentaClaro", fondo: Some("grisMuyOscuro")),
+            'C': (frente: "negro", fondo: Some("magentaClaro")),
             'D': (frente: "negro", fondo: Some("magenta")),
-            'E': (frente: "negro", fondo: Some("magentaClaro")),
+            'E': (frente: "#000000", fondo: Some("magentaClaro")),
             'F': (frente: "gris", fondo: Some("blanco")),
             'G': (frente: "blanco", fondo: Some("gris")),
+            'K': (frente: "blanco", fondo:  Some("magentaClaro")),
         },
         base: (
             arte: r#"
@@ -36,32 +43,34 @@
                         
                         
                         
-        ▐████████▄      
-      ▐███████████      
-      ▐██████████▀      
-       ▀█████▏o█        
-         ▄▀▄████🭏       
-         ▄▀▄████        
-         ▄▀▄▀▄▀         
-   ▄▄███▀▄▀▄▀▄▀▄██      
-   ████████████████     
-   ████████████████     
+        ▐██████▒▓▄      
+      ▐▓██████▒░▒▓      
+      ▐░▓▓▓▓▓▒▓▒█▀      
+       ▀░▓░█▓▏o░        
+         ███████🭏       
+         ███████        
+         ██████         
+ ▄▄▄▄░░║████████║░▄▄    
+██████░╚════════╝▒▒██   
+██████░▒▒▒▒▒▒▒▒▒▒▒▒██   
+██████░░░▒▒▒▒▒▒▒▒▒░██   
 "#,
             estilos: Some(r#"
 000000000000000000000000
 000000000000000000000000
 000000000000000000000000
 000000000000000000000000
-000000001G22222121000000
-0000001G222222F321000000
-00000031222GGF4413000000
-00000003111745C650000000
+000000001G22222GG1000000
+0000001G222222GGGG000000
+0000003GGGGGGG!!13000000
+00000003GGG7!IJ!70000000
 000000000777666666000000
 000000000777666600000000
 000000000777777100000000
-000888897777777798000000
-000888899999999998800000
-000888888888888888800000
+07755##$77777777$#770000
+777777#$$$$$$$$$$##77000
+777777#############77000
+777777#############77000
 "#),
         ),
         rostro: Some((
@@ -69,56 +78,56 @@
             expresiones: {
                 "music": (
                     arte: r#"
-████
-█▀▀█
+▓▒▓▒
+▓▀▀░
 ████
 ██-█
 "#,
                     estilos: Some(r#"
-1344
-4BB6
+GG!!
+!HH!
 6666
 66E6
 "#),
                 ),
                 "scared": (
                     arte: r#"
-██🯐██▀
-█(o█  
+▓▒🯐▒█▀
+▓(o░  
 ████🭏 
 ████  
 "#,
                     estilos: Some(r#"
-13D413
-4AC650
+GGD!13
+!IJ!70
 666666
 666600
 "#),
                 ),
                 "angry": (
                     arte: r#"
-██𜰉██▀
-█(o█  
+▓▒𜰉▒█▀
+▓(o░  
 ████🭏 
 ██₤█  
 "#,
                     estilos: Some(r#"
-13D413
-4AC650
+GGD!13
+!IJ!70
 666666
 66E600
 "#),
                 ),
                 "happy": (
                     arte: r#"
-█████▀
-█▏o█  
+▓▒▓▒█▀
+▓▏o░  
 ████🭏 
 ██◥█  
 "#,
                     estilos: Some(r#"
-134413
-4AC650
+GG!!13
+!IJ!70
 666666
 66E600
 "#),
@@ -134,10 +143,60 @@
 ▀▀
 "#,
                 estilos: Some(r#"
-BB
+HH
 "#),
             ),
         )),
+        boca: Some((
+            origen: (x: 12, y: 9),
+            abierta: (
+                arte: r#"
+███▀
+▄▄▄▀
+"#,
+                estilos: Some(r#"
+666H
+CCC6
+"#),
+            ),
+            dientes: (
+                arte: r#"
+███━
+"#,
+                estilos: Some(r#"
+666K
+"#),
+            ),
+            u: (
+                arte: r#"
+███⏺
+▄▄▄▀
+"#,
+                estilos: Some(r#"
+666E
+CCC6
+"#),
+            ),
+        )),
+        partes_del_cuerpo: Some(r#"
+..........RRRRR.........
+.............RRR........
+..............RR........
+...............E........
+...............E........
+........................
+..............VVVV......
+...........OMCCC........
+.......TTNOOMMCC........
+......TTTNUUMMCC........
+.........UUUUUU.........
+.DDDD...PUUUUUUP..II....
+DDDDDD.............II...
+DDDDDD.............II...
+DDDDDD.............II...
+"#),
+        // El casco deja un agujero para el turbante: en la mano, el genérico.
+        casco_generico: true,
     )),
     politica: Ninguna,
 )

@@ -837,3 +837,19 @@ Esta incorporación registra el contexto comercial del mundo. No transfiere
 existencias ni dinero, no calcula cantidades, precios, transporte o producción y
 no ejecuta compras durante el viaje. Las relaciones no comerciales conservan
 sus contratos sin mercancía ni otros atributos.
+
+## 15. Relación GuardiaDe — etapa 4 de la generación de escenarios (2026-12-09)
+
+`GuardiaDe` es dirigida Actor→Actor: el origen protege al destino. Se declara
+en el RON del guardia:
+
+```ron
+(tipo: GuardiaDe, destino: Actor("miraz")),
+```
+
+La ficha del origen muestra «Guardia de: {destino}» y la del destino,
+«Custodiado por: {origen}». Valida igual que `Sirviente`: dos Actores, sin
+duplicados ni autorreferencias. Su efecto está en la
+[generación de escenarios](../acciones/15-generacion-de-escenarios-por-tipo.md#47-participantes):
+quien es `GuardiaDe` del responsable de una misión, en el lugar, la defiende
+siempre.

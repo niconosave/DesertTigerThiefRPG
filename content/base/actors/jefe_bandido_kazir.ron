@@ -1,0 +1,89 @@
+(
+    clave: "jefe_bandido_kazir",
+    nombre: "Kazir",
+    biografia: "Jefe de una pequeña banda que asalta mercaderes en las Lomas de Anir. Retiene a Tamin, hijo del carpintero Bahir, esperando cobrar un rescate. Sus tres compañeros lo siguen por la parte del botín que les promete.",
+    ubicacion_inicial: EnLugar("lomas_de_anir"),
+    caracteristicas: ["hombreTigre", "cauto", "bandido"],
+    relaciones: [
+        (tipo: EnemigoDe, destino: Actor("bahir")),
+    ],
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#000002",fondo:None),
+            '$': (frente:"#d8b04a",fondo:None),
+            '%': (frente:"#cbb9cb",fondo:None),
+            '&': (frente:"#a8692a",fondo:None),
+            '(': (frente:"#8a7b95",fondo:None),
+            ')': (frente:"#000000",fondo:Some("#000000")),
+            '*': (frente:"#f6d668",fondo:Some("#000000")),
+            '+': (frente:"#83071c",fondo:None),
+            ',': (frente:"#b72c34",fondo:None),
+            '-': (frente:"#006d00",fondo:None),
+            '.': (frente:"#7a1f24",fondo:None),
+            '/': (frente:"#b76537",fondo:None),
+            '0': (frente:"#2e0600",fondo:None),
+            '1': (frente:"#006d00",fondo:Some("#2e0600")),
+            '2': (frente:"#93a500",fondo:None),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+                        
+         █▐▄█   ▄       
+       ▐█▄█▄███▀▀       
+      ▐███▀███)████     
+      ▐████████████     
+      ▐█████████▀▀      
+      ▐█████████        
+     ▄▄    ███   ▄▄     
+    ▄██▄█▄████▄█▄██▄    
+    ██████▀▀█▀██████    
+    █████████████████   
+   ███████▄███▄██████   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!#$##!!!$!!!!!!!
+!!!!!!!##$$$%%&$$!!!!!!!
+!!!!!!##&#$(#)*+&&#!!!!!
+!!!!!!#&#&#(((#(%%(!!!!!
+!!!!!!##,&&###((((!!!!!!
+!!!!!!,,###&&(((!!!!!!!!
+!!!!!-.!!!!///!!!.-!!!!!
+!!!!-..0.-////-.0..-!!!!
+!!!!-.0...11/1...0.-!!!!
+!!!!/-.00..0220.00.-/!!!
+!!!/2/--..-///-..-/2/!!!
+"#),
+        ),
+        // Las partes del cuerpo: dónde puede ir el equipo. Las arma el editor
+        // con las marcas de cada pieza (tools/ascii-art-editor/docs/
+        // partes-del-cuerpo.md); se pueden corregir a mano.
+        //   .  ninguna          A  arriba de la cabeza   O  costado de la cabeza
+        //   C  cara             M  mejillas              U  cuello
+        //   P  pecho            D  brazo derecho         I  brazo izquierdo
+        //   V  visera           N  nuca                  T  lo que sale de la nuca
+        //   E  extensión de arriba                       R  crin
+        partes_del_cuerpo: Some(r#"
+.......RRREE............
+......RRR.EE............
+.....RRRAAAAAA..........
+.......AAA.AAA..........
+......NNA...AAV..VV.....
+......NNOO.OOCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNMMMMMCCCCCC.....
+.....DD....UUU...II.....
+....DDDDDPUUUUPPPIII....
+....DDDDDPPPUPPPPIII....
+....DDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+"#),
+    )),
+    politica: Ninguna,
+)

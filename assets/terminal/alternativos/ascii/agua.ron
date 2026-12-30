@@ -1,0 +1,5 @@
+// Segundos patrones del agua en modo ASCII (ver ../../agua.ron).
+(
+    olas: (periodo: 5, pasos_por_casilla: 3, cresta: "^^", rompiente: ".:"),
+    corriente: (periodo: 7, pasos_por_casilla: 1, carriles: 2, trazo: ["==", "=-", "--", "- "]),
+)

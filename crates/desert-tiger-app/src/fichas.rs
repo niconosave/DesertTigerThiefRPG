@@ -83,6 +83,17 @@ fn datos<'a>(
     let falta =
         || ErrorConsultaFicha::EstadoInconsistente("falta la presentación del elemento".into());
     let mut resultado = match elemento {
+        ExtremoRelacion::Objeto(id) => {
+            let o = mundo
+                .objeto(id)
+                .ok_or(ErrorConsultaFicha::ElementoInexistente)?;
+            let p = contenido.presentacion().objeto(id).ok_or_else(falta)?;
+            (
+                p.nombre(),
+                Some(p.descripcion()),
+                o.caracteristicas().map(|c| c.como_str()).collect(),
+            )
+        }
         ExtremoRelacion::Colectivo(id) => {
             let c = mundo
                 .colectivo(id)
@@ -198,7 +209,7 @@ pub(crate) fn proyectar(
                     .map(|d| d.nombre.as_str())
                     .unwrap_or(clave)
                     .into(),
-                descripcion: descripcion.map(|d| d.descripcion.clone()),
+                descripcion: descripcion.and_then(|d| d.descripcion.clone()),
             }
         })
         .collect::<Vec<_>>();
@@ -215,6 +226,19 @@ pub(crate) fn proyectar(
         let otro = relacion.otro_extremo(elemento).ok_or_else(error)?;
         let referencia = resumen(mundo, contenido, otro)?;
         let (sentido, prefijo) = match relacion.tipo() {
+            TipoRelacion::GuardadoEn if relacion.origen() == elemento => (
+                SentidoRelacionFicha::Saliente,
+                if matches!(elemento, ExtremoRelacion::Actor(_)) {
+                    "Se encuentra en:"
+                } else {
+                    "Guardado en:"
+                },
+            ),
+            TipoRelacion::GuardadoEn => (SentidoRelacionFicha::Entrante, "Contiene:"),
+            TipoRelacion::LlevadoPor if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Llevado por:")
+            }
+            TipoRelacion::LlevadoPor => (SentidoRelacionFicha::Entrante, "Lleva consigo:"),
             TipoRelacion::Desea if relacion.origen() == elemento => {
                 (SentidoRelacionFicha::Saliente, "Desea:")
             }
@@ -239,6 +263,10 @@ pub(crate) fn proyectar(
                 (SentidoRelacionFicha::Saliente, "Prisionero de:")
             }
             TipoRelacion::PrisioneroDe => (SentidoRelacionFicha::Entrante, "Tiene prisionero a:"),
+            TipoRelacion::LiberadoDe if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Liberado de:")
+            }
+            TipoRelacion::LiberadoDe => (SentidoRelacionFicha::Entrante, "Antiguo cautivo:"),
             TipoRelacion::SalvadoPor if relacion.origen() == elemento => {
                 (SentidoRelacionFicha::Saliente, "Fue salvado por:")
             }
@@ -250,6 +278,22 @@ pub(crate) fn proyectar(
             TipoRelacion::EnemigoDe => (SentidoRelacionFicha::Simetrica, "Enemigo de:"),
             TipoRelacion::PactoCon => (SentidoRelacionFicha::Simetrica, "Tiene un pacto con:"),
             TipoRelacion::TratosCon => (SentidoRelacionFicha::Simetrica, "Tiene tratos con:"),
+            TipoRelacion::HermanoDeLeche if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Hermano de leche de:")
+            }
+            TipoRelacion::HermanoDeLeche => {
+                (SentidoRelacionFicha::Entrante, "Su hermano de leche:")
+            }
+            TipoRelacion::AyudaInteresada if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Ayuda, por interés, a:")
+            }
+            TipoRelacion::AyudaInteresada => {
+                (SentidoRelacionFicha::Entrante, "Lo ayuda por interés:")
+            }
+            TipoRelacion::DesconfiaDe if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Desconfía de:")
+            }
+            TipoRelacion::DesconfiaDe => (SentidoRelacionFicha::Entrante, "Desconfían de él:"),
 
             TipoRelacion::EsclavoDe if relacion.origen() == elemento => {
                 (SentidoRelacionFicha::Saliente, "Esclavo de:")
@@ -259,6 +303,14 @@ pub(crate) fn proyectar(
                 (SentidoRelacionFicha::Saliente, "Sirviente de:")
             }
             TipoRelacion::Sirviente => (SentidoRelacionFicha::Entrante, "Servido por:"),
+            TipoRelacion::GuardiaDe if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Guardia de:")
+            }
+            TipoRelacion::GuardiaDe => (SentidoRelacionFicha::Entrante, "Custodiado por:"),
+            TipoRelacion::PerteneceA if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Pertenece a:")
+            }
+            TipoRelacion::PerteneceA => (SentidoRelacionFicha::Entrante, "Posee:"),
             TipoRelacion::Conectado => (SentidoRelacionFicha::Simetrica, "Conectado con"),
             TipoRelacion::Abarca if relacion.origen() == elemento => {
                 (SentidoRelacionFicha::Saliente, "Abarca:")
@@ -416,9 +468,22 @@ pub(crate) fn proyectar(
                     .into(),
             },
         })
+    } else if let ExtremoRelacion::Objeto(id) = elemento {
+        mundo
+            .ubicacion_objeto(id)
+            .map(|lugar| VistaUbicacionActor::EnLugar {
+                lugar,
+                nombre: contenido
+                    .presentacion()
+                    .lugar(lugar)
+                    .map(|p| p.nombre())
+                    .unwrap_or("Lugar")
+                    .into(),
+            })
     } else {
         None
     };
+
     Ok(VistaFicha {
         ubicacion,
         elemento,
@@ -476,8 +541,8 @@ mod pruebas {
         )
         .unwrap();
         let (mundo, _) = c.instanciar_estado().unwrap();
-        let hamada = ExtremoRelacion::Lugar(IdLugar::desde_posicion(0).unwrap());
-        let region = ExtremoRelacion::Lugar(IdLugar::desde_posicion(25).unwrap());
+        let hamada = ExtremoRelacion::Lugar(IdLugar::desde_posicion(1).unwrap());
+        let region = ExtremoRelacion::Lugar(IdLugar::desde_posicion(26).unwrap());
         let ficha_region = proyectar(&mundo, &c, region).unwrap();
         assert!(ficha_region.entradas.iter().any(|e| matches!(e, EntradaFicha::Relacion(r) if r.etiqueta == "Abarca: Hamada Roja" && r.referencia.elemento == hamada)));
         let ficha_hamada = proyectar(&mundo, &c, hamada).unwrap();
@@ -638,7 +703,7 @@ mod pruebas {
             libertad
         );
         let compartido = proyectar(&mundo, &c, libertad).unwrap();
-        assert_eq!(compartido.entradas.len(), 2);
+        assert_eq!(compartido.entradas.len(), 3);
         assert!(
             mundo
                 .hermanos_de(actor("farid"))
@@ -650,7 +715,9 @@ mod pruebas {
             relacion(&ficha("farid"), "Prisionero de: Dahran"),
             capitan.elemento
         );
-        assert!(!ficha("bandido").entradas.iter().any(|e| matches!(e, EntradaFicha::Relacion(r) if r.etiqueta == "Sirviente de: Príncipe Perdido")));
+        assert!(!ficha("bandido").entradas.iter().any(
+            |e| matches!(e, EntradaFicha::Relacion(r) if r.etiqueta == "Sirviente de: Ashur")
+        ));
     }
 
     #[test]
@@ -663,12 +730,12 @@ mod pruebas {
         let (antes, _) = c.instanciar_estado().unwrap();
         let id = |i| IdActor::desde_posicion(i).unwrap();
         let ficha = |i| proyectar(&mundo, &c, ExtremoRelacion::Actor(id(i))).unwrap();
-        assert_eq!(mundo.actores().len(), 21);
+        assert_eq!(mundo.actores().len(), 30);
         {
             let actor = 3;
             let sirviente = ficha(actor);
             assert!(sirviente.entradas.iter().any(|e| matches!(e,
-                EntradaFicha::Relacion(r) if r.etiqueta == "Sirviente de: Príncipe Perdido"
+                EntradaFicha::Relacion(r) if r.etiqueta == "Sirviente de: Ashur"
                 && r.referencia.elemento == ExtremoRelacion::Actor(id(0))
                 && matches!(r.vinculo, VinculoFicha::Registrado { tipo: TipoRelacion::Sirviente, sentido: SentidoRelacionFicha::Saliente, .. }))));
             assert!(ficha(0).entradas.iter().any(|e| matches!(e,
@@ -677,7 +744,7 @@ mod pruebas {
                 && matches!(r.vinculo, VinculoFicha::Registrado { tipo: TipoRelacion::Sirviente, sentido: SentidoRelacionFicha::Entrante, .. }))));
             assert!(mundo.hermanos_de(id(actor)).unwrap().is_empty());
         }
-        assert!(ficha(0).biografia.unwrap().contains("exiliado"));
+        assert!(ficha(0).biografia.unwrap().contains("huye"));
         assert!(
             !mundo
                 .actor(id(0))
@@ -723,8 +790,16 @@ mod pruebas {
             assert!(
                 explicacion.contains("Abuelo paterno") && explicacion.contains("Abuela paterna")
             );
-            assert!(rey.entradas.iter().any(|e|matches!(e,EntradaFicha::Relacion(r) if r.etiqueta=="Padre de: Príncipe Perdido")));
-            assert!(ficha(7).entradas.iter().any(|e|matches!(e,EntradaFicha::Relacion(r) if r.etiqueta=="Madre de: Príncipe Perdido")));
+            assert!(
+                rey.entradas.iter().any(
+                    |e| matches!(e,EntradaFicha::Relacion(r) if r.etiqueta=="Padre de: Ashur")
+                )
+            );
+            assert!(
+                ficha(7).entradas.iter().any(
+                    |e| matches!(e,EntradaFicha::Relacion(r) if r.etiqueta=="Madre de: Ashur")
+                )
+            );
             let hermano = ficha(8);
             assert!(
                 hermano
@@ -734,6 +809,35 @@ mod pruebas {
             );
         }
         assert_eq!(mundo, antes);
-        assert_eq!(mundo.relaciones().len(), 266);
+        assert_eq!(mundo.relaciones().len(), 293);
+    }
+
+    #[test]
+    fn el_tesoro_pertenece_a_su_jefe_en_ambas_fichas() {
+        let c = crate::cargar_contenido(
+            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
+        )
+        .unwrap();
+        let (mundo, _) = c.instanciar_estado().unwrap();
+        let miraz = c.claves().actor_por_clave("miraz").unwrap();
+        let tesoro = c.claves().objeto_por_clave("tesoro_miraz").unwrap();
+        let relacion = |de, etiqueta: &str, otro, sentido| {
+            proyectar(&mundo, &c, de).unwrap().entradas.iter().any(|e| matches!(e,
+                EntradaFicha::Relacion(r) if r.etiqueta == etiqueta
+                && r.referencia.elemento == otro
+                && matches!(r.vinculo, VinculoFicha::Registrado { tipo: TipoRelacion::PerteneceA, sentido: s, .. } if s == sentido)))
+        };
+        assert!(relacion(
+            ExtremoRelacion::Objeto(tesoro),
+            "Pertenece a: Miraz",
+            ExtremoRelacion::Actor(miraz),
+            SentidoRelacionFicha::Saliente,
+        ));
+        assert!(relacion(
+            ExtremoRelacion::Actor(miraz),
+            "Posee: Tesoro de Miraz",
+            ExtremoRelacion::Objeto(tesoro),
+            SentidoRelacionFicha::Entrante,
+        ));
     }
 }

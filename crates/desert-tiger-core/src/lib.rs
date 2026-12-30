@@ -3,7 +3,9 @@
 pub mod acciones;
 pub mod azar;
 mod calendario;
+pub mod encuentros;
 mod modelo;
+pub mod perfil;
 
 pub use calendario::{
     Duracion, ErrorCalendario, Fecha, FraccionDia, InstanteAccion, Mes, TiempoAccion,
@@ -23,3 +25,5 @@ pub use modelo::{
 pub use modelo::{HermanoDerivado, Progenitores, UbicacionActor};
 
 pub use modelo::{ActorColectivo, ColectivoInicial, IdColectivo};
+
+pub use modelo::{IdObjeto, Objeto, ObjetoInicial};

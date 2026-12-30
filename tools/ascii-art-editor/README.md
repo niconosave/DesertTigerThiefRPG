@@ -44,7 +44,7 @@ Para componer un busto de perfil, colocá **Busto** con **3** y **Cabeza** con *
 | **Ctrl+Z / Ctrl+Shift+Z** | Deshace o rehace cambios en el proyecto abierto. Cada arrastre cuenta como un solo cambio. |
 | **Q / Supr** | Elimina la pieza seleccionada. |
 | **Ctrl+G** | Abre el diálogo para guardar el proyecto editable. |
-| **Ctrl+E** | Exporta el dibujo. Si abriste un actor, propone actualizar su retrato base. |
+| **Ctrl+E** | Exporta el dibujo. Si abriste un actor, propone actualizar su retrato base. Con bustos y cabezas, arma también sus partes del cuerpo ([detalle](docs/partes-del-cuerpo.md)). |
 | **Ctrl+Mayús+E** | Exporta un retrato a un archivo de actor RON nuevo o existente. |
 | **Esc** | Sale. Pide confirmación si hay cambios sin guardar o un historial de edición. |
 

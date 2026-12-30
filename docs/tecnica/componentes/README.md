@@ -34,6 +34,7 @@ Todos desarrollan el
 | [`25-conceptos-relaciones-personales.md`](./25-conceptos-relaciones-personales.md) | Implementado: Conceptos pasivos, relaciones de motivación y vínculos sociales, RON, fichas y consultas Lua. |
 | [`26-actores-colectivos-y-espera.md`](./26-actores-colectivos-y-espera.md) | Implementado: colectivos físicos, entrada y salida, ubicación efectiva, modo reclutado, marco del mapa y espera continua cancelable con eventos fechados. |
 | [`27-pasajes-maritimos.md`](./27-pasajes-maritimos.md) | Implementado: pasajes derivados del comercio, recorrido marítimo, pago narrativo y rutas combinadas. |
+| [`30-objetos-y-ubicaciones-compartidas.md`](./30-objetos-y-ubicaciones-compartidas.md) | Implementado: objetos únicos, ubicación compartida con personas, portadores y recuperación de tesoros. |
 | [`28-dialogos-eventos-narrativos.md`](./28-dialogos-eventos-narrativos.md) | Implementado: secuencias de narración y diálogo desde Lua, foco de hablante y retratos en gris. |
 
 Las reglas concretas de cada acción viven en
@@ -45,3 +46,25 @@ Cada documento permanece en estado `Borrador` mientras tenga decisiones
 pendientes que afecten su alcance actual. Las extensiones expresamente aplazadas
 no bloquean su aprobación. Antes de crear un plan para un alcance, su
 documentación aplicable deberá estar aprobada para implementar.
+
+
+## Escenarios volumétricos futuros
+
+[29 — Escenarios volumétricos modulares y contexto táctico](./29-escenarios-volumetricos-modulares.md)
+registra el diseño futuro de volumen físico, composición adaptable de puentes,
+casas y accesos, y datos compartidos para IA. No está implementado ni sustituye
+el reglamento actual de encuentros.
+
+## Base espacial y planes de encuentros
+
+El [contrato de la próxima base](../acciones/12-base-espacial-y-planes-encuentros.md)
+reúne volumen y consultas locales, elementos, contexto, planes y representación
+por corte. Sustituye el modelo de encuentros actual sin mantener otro motor y se
+implementa mediante los bloques 052 a 057. La generación modular compleja del
+componente 29 queda para después.
+
+## Vista oblicua de encuentros
+
+[31-vista-oblicua-encuentros.md](./31-vista-oblicua-encuentros.md) prepara
+la proyección por altura, paredes, torso/piernas y escaleras. Pendiente de
+implementación; conserva corte y conocimiento filtrado del contrato 12.

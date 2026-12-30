@@ -5,7 +5,7 @@
     nombre_abreviado: "Mehrabad",
     simbolo: "☗",
     descripcion: "Ves una ciudad pequeña ceñida por muros rojizos, con un palacio que parece demasiado grande para sus calles. Los patios están llenos de sogas, ánforas y mercancías del litoral.",
-    caracteristicas: ["civilizado", "poblado", "mercado", "posada"],
+    caracteristicas: ["civilizado", "poblado", "ciudadela", "costero", "mercado", "posada"],
     relaciones: [
         (tipo: Vende, destino: Lugar("debaret"), mercancia: "telas teñidas"),
         (tipo: Vende, destino: Lugar("zafirat"), mercancia: "cerveza"),

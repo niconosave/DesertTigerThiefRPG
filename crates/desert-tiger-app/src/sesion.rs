@@ -1,11 +1,20 @@
 #[cfg(test)]
 mod apertura_pruebas;
+mod ataque;
+mod encuadre;
 mod espera;
 mod eventos_partida;
 #[cfg(test)]
 mod eventos_pruebas;
 #[cfg(test)]
 mod pasajes_pruebas;
+mod preparacion;
+mod registro_combate;
+mod serie_prueba;
+pub use preparacion::{
+    AccionPreparacion, MomentoPreparacion, PiezaVista, VistaParteGlobo, VistaPreparacion,
+};
+pub use serie_prueba::FilaCombatePrueba;
 use crate::contenido::{
     ArteLugar, ClaveTipoTile, ContenidoValidado, CoordenadaMapa, EstadoMapa, RetratoActor,
 };
@@ -56,6 +65,30 @@ pub struct IdDecisionVista(u64);
 pub struct IdOpcionVista(u32);
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum IntencionFrontend {
+    ComenzarRecuperacion {
+        objetivo: crate::IdObjeto,
+    },
+    ComenzarRescate {
+        objetivo: IdActor,
+    },
+    ComenzarAtaque {
+        objetivo: IdActor,
+    },
+    AvanzarEncuentro {
+        id: u64,
+        paso: u64,
+    },
+    /// Responde la decisión que el encuentro ofrece: `opcion` es el índice
+    /// en `VistaEncuentro::decision`.
+    ElegirEncuentro {
+        id: u64,
+        paso: u64,
+        opcion: usize,
+    },
+    CerrarEncuentro {
+        id: u64,
+        paso: u64,
+    },
     EsperarOrdenes {
         campamento: IdCampamento,
     },
@@ -90,6 +123,12 @@ pub enum IntencionFrontend {
     ContinuarPresentacion {
         fragmento: IdFragmento,
     },
+    /// En la viñeta de la preparación antes del combate (contrato 21).
+    Preparar {
+        id: u64,
+        paso: u64,
+        accion: AccionPreparacion,
+    },
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ErrorIntencion {
@@ -103,6 +142,7 @@ pub enum ErrorIntencion {
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum VistaSesion {
+    Encuentro(crate::VistaEncuentro),
     EsperandoOrdenes(VistaEsperaOrdenes),
     ProcesandoCierre { token: IdContinuacionCierre },
     PresentandoEvento(VistaEvento),
@@ -112,6 +152,10 @@ pub enum VistaSesion {
     PresentandoAccion(VistaFragmento),
     EsperandoDecision(VistaDecision),
     Fatal(VistaFatal),
+    /// Al final de los combates de prueba: una fila por combate.
+    ResultadosCombates(Vec<FilaCombatePrueba>),
+    /// La viñeta antes del combate (contrato 21).
+    Preparacion(Box<VistaPreparacion>),
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VistaMundo {
@@ -124,6 +168,8 @@ pub struct VistaMundo {
     pub acciones: Vec<AccionDisponible>,
     pub causa_indisponibilidad: Option<CausaIndisponibilidad>,
     pub resumen_npc_reciente: Option<ResumenNpc>,
+    /// Lo que lleva puesto cada uno del grupo al hablar (contrato 22).
+    pub equipo_al_hablar: Vec<(IdActor, crate::EquipoPuesto)>,
 }
 impl VistaMundo {
     /// Señal visual para los retratos del grupo; no modifica actores del Mundo.
@@ -177,11 +223,24 @@ pub struct VistaActor {
     pub id: IdActor,
     pub retrato: RetratoActor,
     pub expresion: Option<String>,
+    pub colores: crate::ColoresActor,
+    pub voz: crate::VozActor,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AccionDisponible {
+    Recuperar {
+        objetivos: Vec<crate::ObjetivoObjeto>,
+    },
+    Rescatar {
+        objetivos: Vec<crate::ObjetivoAtaque>,
+    },
+    Atacar {
+        objetivos: Vec<crate::ObjetivoAtaque>,
+    },
     Acampar,
-    Viajar { destinos: Vec<IdLugar> },
+    Viajar {
+        destinos: Vec<IdLugar>,
+    },
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CausaIndisponibilidad {
@@ -261,6 +320,7 @@ pub struct VistaFatal {
     pub mensaje: String,
 }
 
+#[derive(Clone, Debug)]
 struct AzarChaCha(ChaCha12Rng);
 impl FuenteAzar for AzarChaCha {
     fn elegir_indice(&mut self, n: NonZeroUsize) -> Result<usize, ErrorFuenteAzar> {
@@ -269,6 +329,13 @@ impl FuenteAzar for AzarChaCha {
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub struct IdCampamento(u64);
+
+impl IdCampamento {
+    /// El campamento con ese ordinal en la sesión (0 es el primero).
+    pub const fn desde_ordinal(ordinal: u64) -> Self {
+        Self(ordinal)
+    }
+}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IntegranteCampamento {
     pub actor: IdActor,
@@ -304,6 +371,7 @@ impl FalloCierreAccion {
     }
 }
 pub struct Partida {
+    ataque: Option<ataque::AtaqueActivo>,
     espera: Option<espera::EsperaOrdenes>,
     cierre: Option<IdCierre>,
     eventos: crate::eventos::coordinador::Coordinador,
@@ -316,6 +384,8 @@ pub struct Partida {
     vista: VistaSesion,
     mundo_visible: VistaMundo,
     azar: Box<dyn FuenteAzar>,
+    /// Semilla de la partida: de ella sale la de cada lugar.
+    semilla: u64,
     ejecucion: Option<EjecucionIntervenida>,
     paso: Option<IdPaso>,
     opciones: Vec<OpcionViaje>,
@@ -323,6 +393,19 @@ pub struct Partida {
     inicio: InstanteAccion,
     resto: FraccionDia,
     ordinal: u64,
+    /// Opción de desarrollo: el grupo no puede ser herido en los encuentros.
+    invulnerables: bool,
+    /// Opción de desarrollo: el escenario de los próximos ataques, por su
+    /// lugar en `escenarios_de_desarrollo`; sin él, el que sale del mundo.
+    escenario_forzado: Option<usize>,
+    /// Opción de desarrollo: la franja del día de los próximos ataques.
+    franja_forzada: Option<desert_tiger_core::encuentros::Franja>,
+    /// Los combates de prueba, si la partida es solo eso.
+    serie: Option<serie_prueba::Serie>,
+    /// La viñeta antes del combate, mientras dura.
+    vineta: Option<preparacion::Vineta>,
+    /// Cuánto hablaron los personajes hace poco (contrato 24, §7).
+    comentarios: crate::comentarios::Economia,
 }
 fn error_crear(detalle: String) -> ErrorCrearPartida {
     ErrorCrearPartida {
@@ -345,11 +428,13 @@ impl Partida {
         Self::con_azar(
             contenido,
             Box::new(AzarChaCha(ChaCha12Rng::seed_from_u64(semilla))),
+            semilla,
         )
     }
     fn con_azar(
         contenido: &ContenidoValidado,
         azar: Box<dyn FuenteAzar>,
+        semilla: u64,
     ) -> Result<Self, ErrorCrearPartida> {
         let (mundo, mapa) = contenido
             .instanciar_estado()
@@ -372,6 +457,7 @@ impl Partida {
         let mut partida = Self {
             espera: None,
             cierre: None,
+            ataque: None,
             eventos: Default::default(),
             continuacion_evento: None,
             acampada: None,
@@ -382,6 +468,7 @@ impl Partida {
             vista: VistaSesion::Disponible(base.clone()),
             mundo_visible: base,
             azar,
+            semilla,
             ejecucion: None,
             paso: None,
             opciones: Vec::new(),
@@ -389,6 +476,12 @@ impl Partida {
             inicio,
             resto: FraccionDia::CERO,
             ordinal: 0,
+            invulnerables: false,
+            escenario_forzado: None,
+            franja_forzada: None,
+            serie: None,
+            vineta: None,
+            comentarios: Default::default(),
         };
         if let Err(e) = partida.abrir_fechas(inicio, true, eventos_partida::Continuacion::Inicial) {
             partida.fatal(CodigoFatalSesion::EventoNarrativo, e);
@@ -404,6 +497,62 @@ impl Partida {
     pub fn mundo_visible(&self) -> VistaMundo {
         self.mundo_visible.clone()
     }
+    /// Opción de desarrollo: si el grupo puede ser herido en los encuentros.
+    /// Vale para el encuentro en curso y los siguientes.
+    pub fn invulnerables(&self) -> bool {
+        self.invulnerables
+    }
+    pub fn alternar_invulnerables(&mut self) {
+        self.invulnerables = !self.invulnerables;
+        if let Some(a) = &mut self.ataque {
+            a.motor.invulnerables = self.invulnerables;
+        }
+    }
+    /// Opción de desarrollo: el nombre del escenario forzado, o `None` si
+    /// los ataques usan el que sale del mundo.
+    pub fn escenario_forzado(&self) -> Option<&'static str> {
+        self.escenario_forzado
+            .map(|i| desert_tiger_core::encuentros::escenarios_de_desarrollo()[i].nombre)
+    }
+    /// Pasa al escenario forzado siguiente (o al anterior, con `atras`); después
+    /// del último vuelve al escenario del mundo.
+    pub fn cambiar_escenario_forzado(&mut self, atras: bool) {
+        let n = desert_tiger_core::encuentros::escenarios_de_desarrollo().len();
+        // 0 es el escenario del mundo; i + 1, el forzado i.
+        let actual = self.escenario_forzado.map_or(0, |i| i + 1);
+        let siguiente = if atras {
+            (actual + n) % (n + 1)
+        } else {
+            (actual + 1) % (n + 1)
+        };
+        self.escenario_forzado = siguiente.checked_sub(1);
+    }
+    /// Opción de desarrollo: la franja de los próximos ataques, o `None` si
+    /// llegan a la hora de siempre (contrato 15, 4.17).
+    pub fn franja_forzada(&self) -> Option<&'static str> {
+        self.franja_forzada.map(|f| f.nombre())
+    }
+    /// Pasa a la franja siguiente (o a la anterior, con `atras`); después de
+    /// la última vuelve a la hora de siempre.
+    pub fn cambiar_franja_forzada(&mut self, atras: bool) {
+        use desert_tiger_core::encuentros::Franja;
+        let n = Franja::TODAS.len();
+        let actual = self
+            .franja_forzada
+            .and_then(|f| Franja::TODAS.iter().position(|t| *t == f))
+            .map_or(0, |i| i + 1);
+        let siguiente = if atras {
+            (actual + n) % (n + 1)
+        } else {
+            (actual + 1) % (n + 1)
+        };
+        self.franja_forzada = siguiente.checked_sub(1).map(|i| Franja::TODAS[i]);
+    }
+    /// La hora de los próximos ataques.
+    pub(crate) fn hora_del_ataque(&self) -> u8 {
+        self.franja_forzada
+            .map_or(desert_tiger_core::encuentros::HORA_DE_LLEGADA, |f| f.hora())
+    }
     /// Proyección de depuración: revela el terreno actual sin alterar la exploración.
     pub fn mapa_completo_para_desarrollo(&self) -> VistaMapa {
         VistaMapa {
@@ -418,6 +567,20 @@ impl Partida {
         &mut self,
         intencion: IntencionFrontend,
     ) -> Result<VistaSesion, ErrorIntencion> {
+        if matches!(
+            intencion,
+            IntencionFrontend::ComenzarAtaque { .. }
+                | IntencionFrontend::ComenzarRescate { .. }
+                | IntencionFrontend::ComenzarRecuperacion { .. }
+                | IntencionFrontend::AvanzarEncuentro { .. }
+                | IntencionFrontend::ElegirEncuentro { .. }
+                | IntencionFrontend::CerrarEncuentro { .. }
+        ) {
+            return self.procesar_ataque(intencion);
+        }
+        if let IntencionFrontend::Preparar { id, paso, accion } = intencion {
+            return self.procesar_preparacion(id, paso, accion);
+        }
         if matches!(
             intencion,
             IntencionFrontend::EsperarOrdenes { .. }
@@ -457,6 +620,15 @@ impl Partida {
             return Ok(self.vista());
         }
         match intencion {
+            IntencionFrontend::ComenzarAtaque { .. }
+            | IntencionFrontend::ComenzarRescate { .. }
+            | IntencionFrontend::ComenzarRecuperacion { .. }
+            | IntencionFrontend::AvanzarEncuentro { .. }
+            | IntencionFrontend::ElegirEncuentro { .. }
+            | IntencionFrontend::CerrarEncuentro { .. }
+            | IntencionFrontend::Preparar { .. } => {
+                return Err(ErrorIntencion::FaseIncompatible);
+            }
             IntencionFrontend::EsperarOrdenes { .. }
             | IntencionFrontend::AvanzarEspera { .. }
             | IntencionFrontend::CancelarEspera { .. }
@@ -542,6 +714,46 @@ impl Partida {
                     return Ok(self.vista());
                 };
                 let resultado = acciones::finalizar_acampada(acampada);
+                if resultado.tiempo.duracion.dias() > 0 {
+                    let mut curas = Vec::new();
+                    for id in std::iter::once(self.mundo.actor_jugador())
+                        .chain(self.mundo.grupo().integrantes().iter().copied())
+                    {
+                        let Some(actor) = self.mundo.actor(id) else {
+                            continue;
+                        };
+                        let tiene = |s: &str| actor.caracteristicas().any(|c| c.como_str() == s);
+                        if tiene("muerto") {
+                            continue;
+                        }
+                        let tag = if tiene("incapacitado") {
+                            Some("incapacitado")
+                        } else if tiene("herido") {
+                            Some("herido")
+                        } else {
+                            None
+                        };
+                        if let Some(tag) = tag {
+                            curas.push(
+                                desert_tiger_core::OperacionMundo::QuitarCaracteristicaActor {
+                                    actor: id,
+                                    caracteristica: desert_tiger_core::Caracteristica::nueva(
+                                        tag.into(),
+                                    )
+                                    .map_err(|_| ErrorIntencion::FaseIncompatible)?,
+                                },
+                            );
+                        }
+                    }
+                    if !curas.is_empty() {
+                        let preparado = self
+                            .mundo
+                            .preparar_operaciones(curas)
+                            .map_err(|_| ErrorIntencion::FaseIncompatible)?;
+                        preparado.confirmar(&mut self.mundo);
+                    }
+                }
+
                 if resultado.tiempo.duracion == Duracion::desde_dias(0)
                     && resultado.tiempo.fraccion == FraccionDia::CERO
                 {
@@ -564,6 +776,15 @@ impl Partida {
             | IntencionFrontend::ResponderDecision { .. } => {}
         }
         let resultado = match intencion {
+            IntencionFrontend::ComenzarAtaque { .. }
+            | IntencionFrontend::ComenzarRescate { .. }
+            | IntencionFrontend::ComenzarRecuperacion { .. }
+            | IntencionFrontend::AvanzarEncuentro { .. }
+            | IntencionFrontend::ElegirEncuentro { .. }
+            | IntencionFrontend::CerrarEncuentro { .. }
+            | IntencionFrontend::Preparar { .. } => {
+                return Err(ErrorIntencion::FaseIncompatible);
+            }
             IntencionFrontend::EsperarOrdenes { .. }
             | IntencionFrontend::AvanzarEspera { .. }
             | IntencionFrontend::CancelarEspera { .. }
@@ -575,6 +796,17 @@ impl Partida {
                 return Err(ErrorIntencion::FaseIncompatible);
             }
             IntencionFrontend::ComenzarViaje { destino } => {
+                if ataque::cautivo(&self.mundo, self.mundo.actor_jugador())
+                    || self
+                        .mundo
+                        .actor(self.mundo.actor_jugador())
+                        .is_none_or(|a| {
+                            a.caracteristicas()
+                                .any(|c| matches!(c.como_str(), "incapacitado" | "muerto"))
+                        })
+                {
+                    return Err(ErrorIntencion::FaseIncompatible);
+                }
                 if !matches!(self.vista, VistaSesion::Disponible(_)) {
                     return Err(ErrorIntencion::FaseIncompatible);
                 }
@@ -700,6 +932,17 @@ impl Partida {
             c.accion = Some("esperarOrdenes");
             c.objetivo = Some(crate::ExtremoRelacion::Colectivo(espera.colectivo));
             c
+        } else if let Some(a) = &self.ataque {
+            let mut c = self.contexto_sesion(ClasePunto::AccionTerminada);
+            c.accion = Some(if a.motor.botin.is_some() {
+                "recuperar"
+            } else if a.motor.rescate {
+                "rescatar"
+            } else {
+                "atacar"
+            });
+            c.objetivo = Some(a.motor.objetivo_mundo());
+            c
         } else if let Some(e) = &self.ejecucion {
             e.contexto(ClasePunto::AccionTerminada)
         } else {
@@ -717,6 +960,7 @@ impl Partida {
         &mut self,
         tiempo: desert_tiger_core::TiempoAccion,
     ) -> Result<(), FalloCierreAccion> {
+        self.ataque = None;
         self.ejecucion = None;
         self.paso = None;
         self.opciones.clear();
@@ -953,6 +1197,10 @@ fn proyectar_actor(contenido: &ContenidoValidado, id: IdActor) -> Result<VistaAc
     Ok(VistaActor {
         nombre: actor.nombre().to_owned(),
         id,
+        colores: actor
+            .colores()
+            .unwrap_or_else(|| retrato.colores_calculados()),
+        voz: actor.voz(),
         retrato,
         expresion: None,
     })
@@ -973,7 +1221,11 @@ fn proyectar_mundo(
     let colectivo = proyectar_colectivo(m, c)?;
     let acciones = if muerto {
         Vec::new()
-    } else if colectivo.is_some() {
+    } else if colectivo.is_some()
+        || ataque::cautivo(m, m.actor_jugador())
+        || m.actor(m.actor_jugador())
+            .is_some_and(|a| a.caracteristicas().any(|c| c.como_str() == "incapacitado"))
+    {
         vec![AccionDisponible::Acampar]
     } else {
         vec![
@@ -982,6 +1234,15 @@ fn proyectar_mundo(
                     .map_err(|e| e.to_string())?,
             },
             AccionDisponible::Acampar,
+            AccionDisponible::Atacar {
+                objetivos: ataque::objetivos(m, c),
+            },
+            AccionDisponible::Rescatar {
+                objetivos: ataque::objetivos_rescate(m, c),
+            },
+            AccionDisponible::Recuperar {
+                objetivos: ataque::objetivos_objeto(m, c),
+            },
         ]
     };
     let (celdas, visibilidad) = vision.proyectar(mapa);
@@ -1039,6 +1300,7 @@ fn proyectar_mundo(
             None
         },
         resumen_npc_reciente: resumen,
+        equipo_al_hablar: preparacion::equipo_al_hablar(m, c),
     })
 }
 
@@ -1114,7 +1376,7 @@ mod pruebas {
         };
         let inicial = lista(&mundo);
         assert!(inicial.contains(&id("Costa Ámbar"))); // vecino desconocido
-        assert!(inicial.contains(&id("Paso Escarpado"))); // conocido por Bandido
+        assert!(inicial.contains(&id("Shahraz de las Siete Puertas"))); // conocido por Rashak
         assert!(!inicial.contains(&id("Valle del Drâa"))); // conocido por Cazador, fuera del grupo
         assert!(!inicial.contains(&mundo.ubicacion_grupo()));
         for nombre in ["Valle del Drâa", "Río Izir", "CORDILLERA DE AZRUM"] {
@@ -1143,7 +1405,7 @@ mod pruebas {
             }
         }
         let c = contenido();
-        let mut p = Partida::con_azar(&c, Box::new(SinAzar)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(SinAzar), 0).unwrap();
         let jugador = p.mundo.actor_jugador();
         let lugar = p.mundo.ubicacion_actor(jugador).unwrap();
         p.mundo
@@ -1169,7 +1431,7 @@ mod pruebas {
         let ficha = p
             .consultar_ficha(v.id, ExtremoRelacion::Actor(jugador))
             .unwrap();
-        assert_eq!(ficha.nombre, "Príncipe Perdido");
+        assert_eq!(ficha.nombre, "Ashur");
         assert!(ficha.entradas.iter().any(|e| matches!(e, EntradaFicha::Caracteristica { clave, descripcion: None, .. } if clave == "rasgoNuevo")));
         assert!(ficha.entradas.iter().any(|e| matches!(e, EntradaFicha::Relacion(r) if matches!(&r.vinculo, crate::VinculoFicha::Registrado { sentido: SentidoRelacionFicha::Saliente, .. }))));
         let cazador = IdActor::desde_posicion(2).unwrap();
@@ -1219,7 +1481,7 @@ mod pruebas {
             }
         }
         let cuenta = Rc::new(Cell::new(0));
-        let mut p = Partida::con_azar(&contenido(), Box::new(Contado(cuenta.clone()))).unwrap();
+        let mut p = Partida::con_azar(&contenido(), Box::new(Contado(cuenta.clone())), 0).unwrap();
         p.resto = FraccionDia::nueva(300_000_000).unwrap();
         let fecha = p.mundo.fecha();
         let lugar = p.mundo.ubicacion_actor(p.mundo.actor_jugador());
@@ -1276,7 +1538,7 @@ mod pruebas {
 
     #[test]
     fn acampar_rechaza_muerto_y_calendario_no_desborda_parcialmente() {
-        let mut p = Partida::con_azar(&contenido(), Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&contenido(), Box::new(AzarFavorable), 0).unwrap();
         let fecha = p.mundo.fecha();
         let limite = Fecha::nueva(9999, desert_tiger_core::Mes::Diciembre, 31).unwrap();
         let meses = (9999 - u32::from(fecha.anio())) * 12 + 11;
@@ -1296,7 +1558,7 @@ mod pruebas {
         ));
         assert_eq!(p.mundo.fecha(), limite);
         assert_eq!(p.resto.partes(), 123);
-        let mut p = Partida::con_azar(&contenido(), Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&contenido(), Box::new(AzarFavorable), 0).unwrap();
         p.mundo
             .aplicar_lote(
                 LoteOperaciones::nuevo(vec![OperacionMundo::AnadirCaracteristicaActor {
@@ -1317,7 +1579,7 @@ mod pruebas {
     #[test]
     fn campamento_sin_companeros_admite_ficha_vacia_y_cierre() {
         let c = contenido();
-        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let lugar = p.mundo.ubicacion_actor(p.mundo.actor_jugador()).unwrap();
         let operaciones = p
             .mundo
@@ -1371,11 +1633,13 @@ mod pruebas {
     #[test]
     fn vision_observa_traslados_confirmados_en_orden_y_no_los_npc() {
         let c = contenido();
-        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let jugador = p.mundo.actor_jugador();
         let origen = p.mundo.ubicacion_grupo();
         let oeste = c.claves().lugar_por_clave("mar_de_poniente").unwrap();
         let este = c.claves().lugar_por_clave("mar_de_levante").unwrap();
+        // El viaje real solo provee una escena; los traslados se fabrican.
+        let vecino = c.claves().lugar_por_clave("costa_ambar").unwrap();
         let contexto = ContextoAccion {
             inicio: p.inicio,
             rumbos: &p.rumbos,
@@ -1384,7 +1648,7 @@ mod pruebas {
             &mut p.mundo,
             acciones::SolicitudAccion::Viajar {
                 actor: jugador,
-                destino: oeste,
+                destino: vecino,
             },
             &contexto,
             p.azar.as_mut(),
@@ -1434,11 +1698,19 @@ mod pruebas {
         assert_eq!(p.vista(), publico);
         assert_eq!(p.vision.proyectar(&p.mapa).1, vision);
     }
+    /// Contenido oficial con la partida clásica, sin la apertura de campaña.
     fn contenido() -> ContenidoValidado {
-        crate::cargar_contenido(
-            &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
-        )
-        .unwrap()
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NUMERO: AtomicUsize = AtomicUsize::new(0);
+        let raiz = std::env::temp_dir().join(format!(
+            "desert-tiger-sesion-{}-{}",
+            std::process::id(),
+            NUMERO.fetch_add(1, Ordering::Relaxed)
+        ));
+        super::eventos_pruebas::preparar_contenido_clasico(&raiz);
+        let contenido = crate::cargar_contenido(&raiz).unwrap();
+        let _ = std::fs::remove_dir_all(&raiz);
+        contenido
     }
 
     struct ContenidoDescriptivo(std::path::PathBuf);
@@ -1452,26 +1724,27 @@ mod pruebas {
                 std::process::id(),
                 NUMERO.fetch_add(1, Ordering::Relaxed)
             ));
-            fn copiar(origen: &std::path::Path, destino: &std::path::Path) {
-                std::fs::create_dir(destino).unwrap();
-                for entrada in std::fs::read_dir(origen).unwrap() {
-                    let entrada = entrada.unwrap();
-                    let destino = destino.join(entrada.file_name());
-                    if entrada.file_type().unwrap().is_dir() {
-                        copiar(&entrada.path(), &destino);
-                    } else {
-                        std::fs::copy(entrada.path(), destino).unwrap();
-                    }
-                }
-            }
-            copiar(
-                &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
-                &raiz,
-            );
+            super::eventos_pruebas::preparar_contenido_clasico(&raiz);
             for entrada in std::fs::read_dir(raiz.join("places")).unwrap() {
                 let ruta = entrada.unwrap().path();
                 let clave = ruta.file_stem().unwrap().to_str().unwrap();
-                let texto = std::fs::read_to_string(&ruta).unwrap();
+                // Solo la Hamada Roja conserva arte: se quita el arte oficial.
+                let mut dentro_del_arte = false;
+                let texto = std::fs::read_to_string(&ruta)
+                    .unwrap()
+                    .lines()
+                    .filter(|l| {
+                        if l.starts_with("    arte: Some((") {
+                            dentro_del_arte = true;
+                        }
+                        let conservar = !dentro_del_arte;
+                        if dentro_del_arte && *l == "    ))," {
+                            dentro_del_arte = false;
+                        }
+                        conservar
+                    })
+                    .map(|l| format!("{l}\n"))
+                    .collect::<String>();
                 let descripcion = if texto
                     .lines()
                     .any(|l| l.trim_start().starts_with("descripcion:"))
@@ -1509,7 +1782,7 @@ mod pruebas {
     fn descripcion_y_arte_del_lugar_se_proyectan_sin_modificar_el_mundo() {
         let fixture = ContenidoDescriptivo::nuevo();
         let c = fixture.cargar();
-        let p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let zona = c.claves().lugar_por_clave("zona_arida").unwrap();
         let vista = p.mundo_visible();
         let lugar = vista.lugares.iter().find(|l| l.id == zona).unwrap();
@@ -1606,7 +1879,7 @@ mod pruebas {
         let c = fixture.cargar();
         let destino = c.claves().lugar_por_clave("valle_fertil").unwrap();
         let origen = c.claves().lugar_por_clave("zona_arida").unwrap();
-        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let primera = recorrer_con_descripciones(&mut p, destino);
         assert!(
             primera.len() > 1,
@@ -1625,7 +1898,7 @@ mod pruebas {
     #[test]
     fn mapa_de_desarrollo_muestra_terreno_actual_sin_cambiar_memoria() {
         let c = contenido();
-        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let origen = CoordenadaMapa { x: 0, y: 0 };
         p.vision.observar(&p.mapa, origen);
         p.vision.observar(
@@ -1658,7 +1931,7 @@ mod pruebas {
     #[test]
     fn expresiones_de_vineta_llegan_al_grupo_y_se_limpian_al_final() {
         let c = contenido();
-        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+        let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
         let mut vista = p.mundo_visible();
         let antes = p.mundo_visible();
         vista.mostrar_expresion_grupo(Some("angry"));
@@ -1708,7 +1981,12 @@ mod pruebas {
                     .procesar(IntencionFrontend::ContinuarCierre { token })
                     .unwrap(),
                 VistaSesion::EsperandoOrdenes(_) => panic!("espera inesperada"),
-                VistaSesion::Acampando(_) => panic!("campamento inesperado durante Viajar"),
+                VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
+                    panic!("vista inesperada durante Viajar")
+                }
+                VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                 VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
             };
         }
@@ -1782,7 +2060,12 @@ mod pruebas {
                             .procesar(IntencionFrontend::ContinuarCierre { token })
                             .unwrap(),
                         VistaSesion::EsperandoOrdenes(_) => panic!("espera inesperada"),
-                        VistaSesion::Acampando(_) => panic!("campamento inesperado durante Viajar"),
+                        VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
+                            panic!("vista inesperada durante Viajar")
+                        }
+                        VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                         VistaSesion::Fatal(f) => {
                             panic!("destino {destino:?}, semilla {semilla}: {}", f.mensaje)
                         }
@@ -1792,7 +2075,7 @@ mod pruebas {
             }
             // Se comprueba además la alcanzabilidad sin incidentes. Las semillas
             // ordinarias pueden terminar válidamente sin alcanzar el destino.
-            let mut p = Partida::con_azar(&c, Box::new(AzarFavorable)).unwrap();
+            let mut p = Partida::con_azar(&c, Box::new(AzarFavorable), 0).unwrap();
             let mut v = p
                 .procesar(IntencionFrontend::ComenzarViaje { destino })
                 .unwrap();
@@ -1822,7 +2105,12 @@ mod pruebas {
                         .procesar(IntencionFrontend::ContinuarCierre { token })
                         .unwrap(),
                     VistaSesion::EsperandoOrdenes(_) => panic!("espera inesperada"),
-                    VistaSesion::Acampando(_) => panic!("campamento inesperado durante Viajar"),
+                    VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
+                        panic!("vista inesperada durante Viajar")
+                    }
+                    VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                     VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
                 };
             }

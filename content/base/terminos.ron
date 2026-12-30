@@ -1,0 +1,16 @@
+// Cómo se tratan los personajes (contrato 24, §5). Los papeles son habla (el
+// que habla) y a (a quién). Las condiciones son las de preparacion.ron, sin
+// DeUsted. Sale el de más condiciones.
+//
+// tratos: cómo lo llama; si ninguno se cumple, por su nombre.
+// registros: si le habla de usted; si ninguno se cumple, de vos.
+(
+    tratos: [
+        (si: [Relacion("habla", "Sirviente", "a")], texto: "señor"),
+        (si: [Relacion("habla", "AyudaInteresada", "a")], texto: "príncipe"),
+    ],
+    registros: [
+        (si: [Relacion("habla", "Sirviente", "a")], usted: true),
+        (si: [Relacion("habla", "AyudaInteresada", "a")], usted: true),
+    ],
+)

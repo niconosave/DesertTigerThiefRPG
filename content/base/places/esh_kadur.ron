@@ -5,7 +5,7 @@
     nombre_abreviado: "Esh Kadur",
     simbolo: "☗",
     descripcion: "Ante vos se extiende una ciudad de puertas monumentales y patios sombreados. Los carros cargados de grano avanzan entre acequias y largas hileras de almacenes de ladrillo.",
-    caracteristicas: ["civilizado", "poblado", "mercado", "posada", "fertil", "aguaDulce"],
+    caracteristicas: ["civilizado", "poblado", "ciudad", "fluvial", "mercado", "posada", "fertil", "aguaDulce"],
     relaciones: [
         (tipo: Vende, destino: Lugar("til_azur"), mercancia: "cerveza"),
         (tipo: Vende, destino: Lugar("tazar"), mercancia: "cerveza"),
