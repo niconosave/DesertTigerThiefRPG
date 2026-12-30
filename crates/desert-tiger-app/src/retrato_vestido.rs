@@ -987,8 +987,11 @@ fn clave_espalda(a: ArmaDistancia) -> &'static str {
 }
 
 /// Pega un dibujo detrás del busto: solo donde el retrato no tiene nada.
+/// Los caracteres enteros (`░`, `│`…) van solo en las celdas donde el
+/// retrato no tiene nada en ninguna de sus dos mitades.
 fn pegar_detras(l: &mut Lienzo, dibujo: &Dibujo, x0: i64, y0: i64) {
-    let (ancho, alto, px, _) = dibujo;
+    let (ancho, alto, px, enteros) = dibujo;
+    let libre = |l: &Lienzo, i: usize| l.base[i].is_none_or(|b| b == ColorRetrato::Reset);
     for dy in 0..*alto {
         for dx in 0..*ancho {
             let Some(c) = px[dy * ancho + dx] else {
@@ -1003,6 +1006,25 @@ fn pegar_detras(l: &mut Lienzo, dibujo: &Dibujo, x0: i64, y0: i64) {
                 continue;
             }
             l.poner(i, Some(c));
+        }
+    }
+    // Los caracteres enteros, sobre lo recién pintado.
+    if y0 % 2 == 0 {
+        for (k, celda) in enteros.iter().enumerate() {
+            let Some(celda) = celda else {
+                continue;
+            };
+            let (x, y) = (x0 + (k % ancho) as i64, y0 / 2 + (k / ancho) as i64);
+            if !l.dentro(x, 2 * y) {
+                continue;
+            }
+            let (arriba, abajo) = (
+                l.i(x as usize, 2 * y as usize),
+                l.i(x as usize, 2 * y as usize + 1),
+            );
+            if libre(l, arriba) && libre(l, abajo) {
+                l.textura[y as usize * l.ancho + x as usize] = Some(*celda);
+            }
         }
     }
 }
@@ -1060,6 +1082,8 @@ pub fn vestir(
             .unwrap_or(l.ancho * 2 / 3)
             .min(l.ancho.saturating_sub(d.0));
         let y = (l.alto * 2) as i64 - d.1 as i64 - (l.alto as i64) / 2;
+        // En una fila par, para que entren los caracteres enteros.
+        let y = y - y.rem_euclid(2);
         pegar_detras(&mut l, &d, x as i64, y);
     }
     if let Some(a) = puesto.armadura {
