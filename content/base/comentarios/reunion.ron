@@ -53,9 +53,9 @@
             ("espia", "Le dije que conmigo no le iba a faltar nada, {trato:jugador}. Después hablamos de lo mío."),
         ]),
 
-        // Los colores. El blanco que no es valiente: el valiente también es
-        // rojo, y es el que propone mandarse sin plan.
-        (momento: "sinPlan", si: [Color("uno", Blanco), NoTiene("uno", "valiente")], lineas: [
+        // Los colores. El blanco sin rojo: el que también es rojo es el que
+        // propone mandarse sin plan.
+        (momento: "sinPlan", si: [Color("uno", Blanco), SinColor("uno", Rojo)], lineas: [
             ("uno", "Sin plan, cada uno va a hacer lo que quiera."),
         ]),
         (momento: "objetivo.no", si: [Color("uno", Azul)], lineas: [

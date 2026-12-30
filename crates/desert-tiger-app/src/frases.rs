@@ -98,6 +98,8 @@ pub(crate) enum Condicion {
     Tiene(Papel, String),
     NoTiene(Papel, String),
     Color(Papel, Color),
+    /// Que su personalidad no tenga ese color.
+    SinColor(Papel, Color),
     Relacion(Papel, TipoRelacion, Papel),
     ConHonor(Papel),
     DeUsted(Papel, Papel),
@@ -108,7 +110,11 @@ pub(crate) enum Condicion {
 impl Condicion {
     fn papeles(&self) -> Vec<Papel> {
         match self {
-            Self::Tiene(p, _) | Self::NoTiene(p, _) | Self::Color(p, _) | Self::ConHonor(p) => {
+            Self::Tiene(p, _)
+            | Self::NoTiene(p, _)
+            | Self::Color(p, _)
+            | Self::SinColor(p, _)
+            | Self::ConHonor(p) => {
                 vec![*p]
             }
             Self::Relacion(a, _, b) | Self::DeUsted(a, b) => vec![*a, *b],
@@ -143,6 +149,7 @@ enum CondicionDto {
     Tiene(String, String),
     NoTiene(String, String),
     Color(String, ColorDto),
+    SinColor(String, ColorDto),
     Relacion(String, String, String),
     ConHonor(String),
     DeUsted(String, String),
@@ -157,6 +164,7 @@ impl CondicionDto {
             Self::Tiene(a, c) => Condicion::Tiene(p(&a)?, c),
             Self::NoTiene(a, c) => Condicion::NoTiene(p(&a)?, c),
             Self::Color(a, c) => Condicion::Color(p(&a)?, c.color()),
+            Self::SinColor(a, c) => Condicion::SinColor(p(&a)?, c.color()),
             Self::Relacion(a, t, b) => Condicion::Relacion(
                 p(&a)?,
                 TipoRelacion::por_nombre(&t).ok_or(format!("relación «{t}» desconocida"))?,
@@ -420,6 +428,7 @@ impl CatalogoFrases {
                 Condicion::Tiene(p, k) => de(p).is_some_and(|a| h.tiene(a, k)),
                 Condicion::NoTiene(p, k) => de(p).is_some_and(|a| !h.tiene(a, k)),
                 Condicion::Color(p, color) => de(p).is_some_and(|a| h.colores(a).tiene(*color)),
+                Condicion::SinColor(p, color) => de(p).is_some_and(|a| !h.colores(a).tiene(*color)),
                 Condicion::Relacion(p, t, q) => match (de(p), de(q)) {
                     (Some(a), Some(b)) => h.relacion(a, *t, b),
                     _ => false,
@@ -623,6 +632,12 @@ mod pruebas {
                (momento: "planteo", si: [Color("espia", Rojo)], lineas: [("espia", "a medias")])"#,
         );
         assert_eq!(dicho(&c).as_deref(), Some("precisa"));
+        // Sin ese color: el espía es rojo, así que no la dice.
+        let c = catalogo(
+            r#"(momento: "planteo", lineas: [("lider", "cualquiera")]),
+               (momento: "planteo", si: [SinColor("espia", Rojo)], lineas: [("espia", "nunca")])"#,
+        );
+        assert_eq!(dicho(&c).as_deref(), Some("cualquiera"));
         // Uno y otro son personas distintas: con un solo libre, no sale.
         let c = catalogo(r#"(momento: "planteo", lineas: [("uno", "a"), ("otro", "b")])"#);
         assert_eq!(dicho(&c), None);

@@ -14,6 +14,8 @@
 //   NoTiene("uno", "hombreTigre")  que no la tenga
 //   Color("uno", Rojo)             un color de su personalidad: Blanco, Azul,
 //                                  Negro, Rojo, Verde
+//   SinColor("uno", Azul)          que su personalidad no tenga ese color: un
+//                                  comentario medio tonto no lo dice un azul
 //   Relacion("uno", "Sirviente", "lider")  una relación entre dos
 //   ConHonor("uno")                su clase tiene honor (clases.ron)
 //   DeUsted("uno", "lider")        uno le habla de usted al líder

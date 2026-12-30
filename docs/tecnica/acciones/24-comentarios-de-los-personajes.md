@@ -184,6 +184,7 @@ sale.
 | `Tiene(papel, "clave")` | que tenga esa característica: clase, personalidad, raza (`hombreTigre`), oficio |
 | `NoTiene(papel, "clave")` | que no la tenga (por ejemplo, que sea humano) |
 | `Color(papel, Rojo)` | que su personalidad tenga ese color |
+| `SinColor(papel, Azul)` | que no lo tenga (agregado el 2026-12-30, usuario): algunas cosas no van con ciertas combinaciones; un comentario medio tonto pide blanco y sin azul |
 | `Relacion(papel, "Tipo", papel)` | que el primero tenga esa relación con el segundo |
 | `ConHonor(papel)` | que su clase tenga honor (`clases.ron`) |
 | `DeUsted(papel, papel)` | que el primero le hable de usted al segundo (§5.2) |
@@ -395,8 +396,8 @@ Un commit por etapa:
   valiente las siga diciendo.
 - **El comentario del blanco** en `sinPlan` pide además que no sea valiente:
   si no, el valiente, que también es rojo, propone mandarse sin plan y se
-  contesta a sí mismo. Falta una condición «sin ese color»; por ahora
-  alcanza con `NoTiene`.
+  contesta a sí mismo. ~~Falta una condición «sin ese color»; por ahora
+  alcanza con `NoTiene`.~~ Ahora pide `SinColor("uno", Rojo)`.
 - **El jugador en un comentario** contesta en voz alta; en las frases de la
   reunión, sus líneas siguen yendo a su globo.
 - **Los comentarios tienen su propio azar**: dependen de la hora real, y así
