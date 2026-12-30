@@ -1470,6 +1470,9 @@ enum TipoRelacionDto {
     SalvadoPor,
     TratosCon,
     ComerciaCon,
+    HermanoDeLeche,
+    AyudaInteresada,
+    DesconfiaDe,
     Sirviente,
     GuardiaDe,
     PerteneceA,
@@ -3011,6 +3014,9 @@ fn validar_relaciones(
             TipoRelacionDto::SalvadoPor => TipoRelacion::SalvadoPor,
             TipoRelacionDto::TratosCon => TipoRelacion::TratosCon,
             TipoRelacionDto::ComerciaCon => TipoRelacion::ComerciaCon,
+            TipoRelacionDto::HermanoDeLeche => TipoRelacion::HermanoDeLeche,
+            TipoRelacionDto::AyudaInteresada => TipoRelacion::AyudaInteresada,
+            TipoRelacionDto::DesconfiaDe => TipoRelacion::DesconfiaDe,
 
             TipoRelacionDto::EsclavoDe => TipoRelacion::EsclavoDe,
             TipoRelacionDto::Sirviente => TipoRelacion::Sirviente,
@@ -3192,7 +3198,10 @@ fn validar_relaciones(
                 | TipoRelacion::PrisioneroDe
                 | TipoRelacion::LiberadoDe
                 | TipoRelacion::SalvadoPor
-                | TipoRelacion::TratosCon => "esta relación exige dos Actores",
+                | TipoRelacion::TratosCon
+                | TipoRelacion::HermanoDeLeche
+                | TipoRelacion::AyudaInteresada
+                | TipoRelacion::DesconfiaDe => "esta relación exige dos Actores",
 
                 TipoRelacion::Padre
                 | TipoRelacion::Madre
@@ -4849,7 +4858,7 @@ mod pruebas {
             mundo.grupo().integrantes(),
             contenido.interno.plantilla_mundo.companeros.as_slice()
         );
-        assert_eq!(mundo.relaciones().len(), 290);
+        assert_eq!(mundo.relaciones().len(), 293);
         assert_eq!(
             mundo.lugares_conectados(IdLugar::desde_posicion(2).expect("ID válido")),
             Some(

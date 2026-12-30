@@ -278,6 +278,22 @@ pub(crate) fn proyectar(
             TipoRelacion::EnemigoDe => (SentidoRelacionFicha::Simetrica, "Enemigo de:"),
             TipoRelacion::PactoCon => (SentidoRelacionFicha::Simetrica, "Tiene un pacto con:"),
             TipoRelacion::TratosCon => (SentidoRelacionFicha::Simetrica, "Tiene tratos con:"),
+            TipoRelacion::HermanoDeLeche if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Hermano de leche de:")
+            }
+            TipoRelacion::HermanoDeLeche => {
+                (SentidoRelacionFicha::Entrante, "Su hermano de leche:")
+            }
+            TipoRelacion::AyudaInteresada if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Ayuda, por interés, a:")
+            }
+            TipoRelacion::AyudaInteresada => {
+                (SentidoRelacionFicha::Entrante, "Lo ayuda por interés:")
+            }
+            TipoRelacion::DesconfiaDe if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Desconfía de:")
+            }
+            TipoRelacion::DesconfiaDe => (SentidoRelacionFicha::Entrante, "Desconfían de él:"),
 
             TipoRelacion::EsclavoDe if relacion.origen() == elemento => {
                 (SentidoRelacionFicha::Saliente, "Esclavo de:")
@@ -793,7 +809,7 @@ mod pruebas {
             );
         }
         assert_eq!(mundo, antes);
-        assert_eq!(mundo.relaciones().len(), 290);
+        assert_eq!(mundo.relaciones().len(), 293);
     }
 
     #[test]

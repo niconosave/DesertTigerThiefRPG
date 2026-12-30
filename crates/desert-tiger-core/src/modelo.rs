@@ -318,6 +318,13 @@ pub enum TipoRelacion {
     Bloquea,
     Vende,
     Conoce,
+    /// Se criaron juntos: el chico que la casa crió con su hijo (contrato
+    /// 24, §3).
+    HermanoDeLeche,
+    /// Le prometió ayuda, por su propio interés.
+    AyudaInteresada,
+    /// No confía en él.
+    DesconfiaDe,
 }
 
 impl TipoRelacion {
@@ -354,7 +361,10 @@ impl TipoRelacion {
             | Self::PrisioneroDe
             | Self::LiberadoDe
             | Self::SalvadoPor
-            | Self::TratosCon => matches!((origen, destino), (Actor(_), Actor(_))),
+            | Self::TratosCon
+            | Self::HermanoDeLeche
+            | Self::AyudaInteresada
+            | Self::DesconfiaDe => matches!((origen, destino), (Actor(_), Actor(_))),
             Self::Conectado
             | Self::Abarca
             | Self::OrigenDe

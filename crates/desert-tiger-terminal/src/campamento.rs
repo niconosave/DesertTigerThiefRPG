@@ -456,8 +456,12 @@ fn ruta_relacion(r: &VistaRelacionFicha) -> Ruta {
     let directo = |g: Grupo| vec![g];
     match &r.vinculo {
         VinculoFicha::Registrado { tipo, .. } => match tipo {
-            TipoRelacion::Padre | TipoRelacion::Madre => directo(Grupo::Familia),
-            TipoRelacion::EnemigoDe | TipoRelacion::MatadoPor => directo(Grupo::Enemigos),
+            TipoRelacion::Padre | TipoRelacion::Madre | TipoRelacion::HermanoDeLeche => {
+                directo(Grupo::Familia)
+            }
+            TipoRelacion::EnemigoDe | TipoRelacion::MatadoPor | TipoRelacion::DesconfiaDe => {
+                directo(Grupo::Enemigos)
+            }
             TipoRelacion::PrisioneroDe | TipoRelacion::LiberadoDe | TipoRelacion::SalvadoPor => {
                 directo(Grupo::Cautiverio)
             }
@@ -466,6 +470,7 @@ fn ruta_relacion(r: &VistaRelacionFicha) -> Ruta {
             }
             TipoRelacion::PactoCon
             | TipoRelacion::TratosCon
+            | TipoRelacion::AyudaInteresada
             | TipoRelacion::ComerciaCon
             | TipoRelacion::Vende => directo(Grupo::Trato),
             TipoRelacion::Gobierna | TipoRelacion::Abarca => directo(Grupo::Gobierno),

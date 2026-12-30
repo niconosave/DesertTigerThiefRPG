@@ -8,6 +8,7 @@
         (tipo: TratosCon, destino: Actor("zahrim")),
         (tipo: TratosCon, destino: Actor("neshra")),
         (tipo: Desea, destino: Concepto("hacer_fortuna")),
+        (tipo: AyudaInteresada, destino: Actor("principe_perdido")),
         (tipo: Conoce, destino: Lugar("zarabad")),
         (tipo: Conoce, destino: Lugar("shahraz")),
     ],
