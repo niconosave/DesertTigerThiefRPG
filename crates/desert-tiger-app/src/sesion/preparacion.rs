@@ -949,16 +949,17 @@ pub(crate) fn equipo_al_hablar(
 /// Las piezas que lleva, en el orden en que se las pone: la armadura, el
 /// casco, el escudo, la lanza y las armas del cinturón.
 fn piezas_de(e: &Equipo) -> Vec<desert_tiger_core::encuentros::PiezaEquipo> {
-    use desert_tiger_core::encuentros::{Arma, PiezaEquipo as P};
-    let mut armas: Vec<Arma> = e.armas().collect();
-    armas.sort_by_key(|a| *a != Arma::Lanza);
+    use desert_tiger_core::encuentros::PiezaEquipo as P;
+    // Las armas: la secundaria, la de distancia y la principal. Cada una
+    // toma la mano, salvo que haya un arma de guerra (`EquipoPuesto::poner`).
     e.armadura
         .map(P::Armadura)
         .into_iter()
         .chain(e.casco.map(P::Casco))
         .chain(e.escudo.map(P::Escudo))
+        .chain(e.secundaria.map(P::Arma))
         .chain(e.distancia.map(P::Distancia))
-        .chain(armas.into_iter().map(P::Arma))
+        .chain(e.principal.map(P::Arma))
         .collect()
 }
 

@@ -57,32 +57,39 @@ impl EquipoPuesto {
     /// Se pone una pieza. Las armas llegan en orden: la lanza primero y
     /// después la principal. La lanza siempre va en la mano; sin lanza, la
     /// primera arma corta. Las del cinturón no se ven en el busto.
+    /// Lo nuevo reemplaza lo que hay en la mano, salvo un arma de guerra:
+    /// la lanza y el arco largo, tan grandes que no van al cinturón. Esas
+    /// quedan, y entre las dos, la lanza (usuario, 2026-12-29).
+    fn tomar(&mut self, nueva: EnLaMano) {
+        let guerra = |m: EnLaMano| match m {
+            EnLaMano::Lanza => 2,
+            EnLaMano::ArcoLargo => 1,
+            _ => 0,
+        };
+        if self.en_la_mano.is_none_or(|m| guerra(nueva) >= guerra(m)) {
+            self.en_la_mano = Some(nueva);
+        }
+    }
+
     pub fn poner(&mut self, pieza: PiezaEquipo) {
         match pieza {
             PiezaEquipo::Armadura(a) => self.armadura = Some(a),
             PiezaEquipo::Casco(c) => self.casco = Some(c),
             PiezaEquipo::Escudo(e) => self.escudo = Some(e),
-            PiezaEquipo::Arma(Arma::Lanza) => self.en_la_mano = Some(EnLaMano::Lanza),
-            PiezaEquipo::Arma(a) => {
-                if self.en_la_mano.is_none() {
-                    self.en_la_mano = Some(EnLaMano::Corta(a));
-                }
-            }
-            // Los cuchillos no se ven. Los arcos y las jabalinas van en la
-            // mano si no hay lanza; si no, no se ven. Los arcos, con su
-            // carcaj en la espalda (usuario, 2026-12-29).
+            PiezaEquipo::Arma(Arma::Lanza) => self.tomar(EnLaMano::Lanza),
+            PiezaEquipo::Arma(a) => self.tomar(EnLaMano::Corta(a)),
+            // Los cuchillos no se ven. Los arcos, con su carcaj en la
+            // espalda (usuario, 2026-12-29).
             PiezaEquipo::Distancia(ArmaDistancia::Cuchillos) => {}
             PiezaEquipo::Distancia(a) => {
                 if a != ArmaDistancia::Jabalinas {
                     self.espalda = Some(a);
                 }
-                if !matches!(self.en_la_mano, Some(EnLaMano::Lanza)) {
-                    self.en_la_mano = Some(match a {
-                        ArmaDistancia::ArcoCorto => EnLaMano::ArcoCorto,
-                        ArmaDistancia::Jabalinas => EnLaMano::Jabalinas,
-                        _ => EnLaMano::ArcoLargo,
-                    });
-                }
+                self.tomar(match a {
+                    ArmaDistancia::ArcoCorto => EnLaMano::ArcoCorto,
+                    ArmaDistancia::Jabalinas => EnLaMano::Jabalinas,
+                    _ => EnLaMano::ArcoLargo,
+                });
             }
         }
     }
@@ -978,7 +985,7 @@ fn hueco(d: &Dibujo) -> (usize, usize) {
 
 /// Cuánto más a la derecha va la mano con el arma que el brazo de
 /// adelante: deja ver el hombro y lo que cuelga de él (usuario, 2026-12-29).
-const CORRIDA_MANO: usize = 4;
+const CORRIDA_MANO: usize = 5;
 
 fn clave_arma(a: Arma) -> Option<&'static str> {
     match a {
@@ -1087,8 +1094,10 @@ pub fn vestir(
         .espalda
         .and_then(|a| dibujos.and_then(|d| dibujo_en_pixeles(d, clave_espalda(a))))
     {
-        let x = brazo_derecho(retrato, &l).saturating_sub(d.0 / 2);
-        let y = (l.alto * 2) as i64 - d.1 as i64 - (l.alto as i64) / 2;
+        // Un renglón más abajo y una columna a la derecha del brazo, para
+        // que se apoye en el hombro (usuario, 2026-12-29).
+        let x = (brazo_derecho(retrato, &l) + 1).saturating_sub(d.0 / 2);
+        let y = (l.alto * 2) as i64 - d.1 as i64 - (l.alto as i64) / 2 + 2;
         // En una fila par, para que entren los caracteres enteros.
         let y = y - y.rem_euclid(2);
         pegar_detras(&mut l, &d, x as i64, y);
@@ -1317,8 +1326,9 @@ mod pruebas_en_mano {
             con(&[Arma::Lanza, Arma::Espada]).en_la_mano,
             Some(EnLaMano::Lanza)
         );
+        // Primero la secundaria y después la principal, que queda.
         assert_eq!(
-            con(&[Arma::Hacha, Arma::Espada]).en_la_mano,
+            con(&[Arma::Espada, Arma::Hacha]).en_la_mano,
             Some(EnLaMano::Corta(Arma::Hacha))
         );
         // El arco largo, antes que la espada y después de la lanza; al

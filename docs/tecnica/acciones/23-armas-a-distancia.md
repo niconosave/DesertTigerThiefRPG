@@ -813,9 +813,14 @@ struct EquipoPuesto {
 - **`al_hablar`.** Saca lo de la mano y el escudo, y se lleva el casco en la
   mano, como hoy. Lo de la espalda queda, porque va colgado (diseño §4.10).
 - **`vestir`.** Lo de la espalda se pinta primero y solo donde el busto no
-  tiene nada: queda detrás. El carcaj va a la izquierda de la imagen,
-  centrado en el brazo de adelante, y la mano con el arma, cuatro columnas
-  más a la derecha, para que se vea el hombro (usuario, 2026-12-29). Después, todo lo de hoy. El arco largo en la mano
+  tiene nada: queda detrás. El carcaj va a la izquierda de la imagen, apoyado
+  en el hombro del brazo de adelante, y la mano con el arma, ~~cuatro~~ cinco
+  columnas más a la derecha, para que se vea el hombro (usuario,
+  2026-12-29).
+- **Las armas de guerra** (usuario, 2026-12-29): la lanza y el arco largo, tan
+  grandes que no van al cinturón. Al ponerse el equipo van la secundaria, el
+  arma a distancia y la principal, y cada una toma la mano, salvo un arma de
+  guerra: esa queda, y entre las dos, la lanza. Después, todo lo de hoy. El arco largo en la mano
   se pinta como la lanza, con la mano en el mango.
 - **Los dibujos nuevos** (`content/base/equipo/`, y en `DIBUJOS_EQUIPO`):
   `arcoCorto-retrato` (el arco con su carcaj), `jabalinas-retrato`,

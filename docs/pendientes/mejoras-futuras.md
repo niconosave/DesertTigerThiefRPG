@@ -206,3 +206,11 @@ Revisión completa de la documentación: 2026-12-27.
   [equipo sobre el retrato](../diseno/equipo-sobre-el-retrato.md).
 - **Editar las partes del cuerpo en el editor**: herramientas para marcarlas
   y corregirlas directamente, sin tocar el archivo a mano.
+
+## Trepar sin armas de guerra (2026-12-29)
+
+Idea del usuario: la lanza y el arco largo son **armas de guerra**, tan grandes
+que no van al cinturón. En la viñeta del equipo ya tienen prioridad: son las que
+quedan en la mano. Más adelante, la misma idea sirve para la regla de que no se
+trepa con lanza: no se trepa con armas de guerra, porque hacen falta las dos
+manos.
