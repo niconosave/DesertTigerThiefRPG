@@ -2131,11 +2131,17 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
     };
     // Las frases de la preparación (contrato 21, §9); sin el archivo, nadie
     // dice nada.
-    let frases = match fs::read_to_string(raiz_canonica.join("preparacion.ron")) {
+    let mut frases = match fs::read_to_string(raiz_canonica.join("preparacion.ron")) {
         Ok(texto) => crate::frases::CatalogoFrases::de_texto(&texto)
             .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?,
         Err(_) => crate::frases::CatalogoFrases::default(),
     };
+    // Cómo se tratan los personajes (contrato 24, §5).
+    if let Ok(texto) = fs::read_to_string(raiz_canonica.join("terminos.ron")) {
+        frases
+            .con_terminos(&texto)
+            .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?;
+    }
     // Un solo catálogo de características: las clases se suman, sin repetir
     // claves.
     let mut caracteristicas = cargar_catalogo_caracteristicas(&raiz_canonica)?;
@@ -2155,8 +2161,8 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
         }
     }
     // Las personalidades y sus colores (contrato 24, §2): cada una es una
-    // característica, las frases nombran solo las que hay, y ningún actor
-    // repite colores.
+    // característica, las frases nombran solo características que hay, y
+    // ningún actor repite colores.
     if let Ok(texto) = fs::read_to_string(raiz_canonica.join("personalidades.ron")) {
         clases
             .con_personalidades(&texto)
@@ -2166,7 +2172,7 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
         return Err(error_mundo(ClaseDiagnosticoContenido::ValorInvalido, format!("personalidades.ron: {} no está en caracteristicas.ron", t.clave.como_str())));
     }
     frases
-        .revisar_personalidades(|p| clases.nucleo.personalidades().iter().any(|t| t.clave.como_str() == p))
+        .revisar_claves(|k| caracteristicas.contains_key(k))
         .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?;
     for actor in &datos.actores {
         clases

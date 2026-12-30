@@ -502,44 +502,13 @@ impl Programa {
                     true,
                     move |_, v| {
                         let tipo = string(&v[0])?;
-                        let tipos = [
-                            ("GuardadoEn", TipoRelacion::GuardadoEn),
-                            ("LlevadoPor", TipoRelacion::LlevadoPor),
-                            ("Desea", TipoRelacion::Desea),
-                            ("Debe", TipoRelacion::Debe),
-                            ("Necesita", TipoRelacion::Necesita),
-                            ("EsLlamadoA", TipoRelacion::EsLlamadoA),
-                            ("Gobierna", TipoRelacion::Gobierna),
-                            ("EnemigoDe", TipoRelacion::EnemigoDe),
-                            ("PactoCon", TipoRelacion::PactoCon),
-                            ("PrisioneroDe", TipoRelacion::PrisioneroDe),
-                            ("SalvadoPor", TipoRelacion::SalvadoPor),
-                            ("TratosCon", TipoRelacion::TratosCon),
-                            ("HermanoDeLeche", TipoRelacion::HermanoDeLeche),
-                            ("AyudaInteresada", TipoRelacion::AyudaInteresada),
-                            ("DesconfiaDe", TipoRelacion::DesconfiaDe),
-                            ("ComerciaCon", TipoRelacion::ComerciaCon),
-                            ("Padre", TipoRelacion::Padre),
-                            ("Madre", TipoRelacion::Madre),
-                            ("EsclavoDe", TipoRelacion::EsclavoDe),
-                            ("Sirviente", TipoRelacion::Sirviente),
-                            ("GuardiaDe", TipoRelacion::GuardiaDe),
-                            ("PerteneceA", TipoRelacion::PerteneceA),
-                            ("MatadoPor", TipoRelacion::MatadoPor),
-                            ("Conoce", TipoRelacion::Conoce),
-                            ("Conectado", TipoRelacion::Conectado),
-                            ("Abarca", TipoRelacion::Abarca),
-                            ("OrigenDe", TipoRelacion::OrigenDe),
-                            ("AfluenteDe", TipoRelacion::AfluenteDe),
-                            ("Bloquea", TipoRelacion::Bloquea),
-                            ("Vende", TipoRelacion::Vende),
-                            ("Compra", TipoRelacion::Vende),
-                        ];
-                        let tipo_r = tipos
-                            .into_iter()
-                            .find(|(n, _)| *n == tipo)
-                            .ok_or_else(|| err("tipo de relación desconocido"))?
-                            .1;
+                        // «Compra» es la otra punta de «Vende».
+                        let tipo_r = if tipo == "Compra" {
+                            TipoRelacion::Vende
+                        } else {
+                            TipoRelacion::por_nombre(&tipo)
+                                .ok_or_else(|| err("tipo de relación desconocido"))?
+                        };
                         let extremo = |v: &Value| -> mlua::Result<ExtremoRelacion> {
                             let Value::Table(t) = v else {
                                 return Err(err("extremo requiere tabla"));

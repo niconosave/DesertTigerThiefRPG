@@ -328,6 +328,47 @@ pub enum TipoRelacion {
 }
 
 impl TipoRelacion {
+    /// Cada tipo con su nombre, como se escribe en el contenido.
+    pub const NOMBRES: [(&'static str, TipoRelacion); 31] = [
+        ("GuardadoEn", Self::GuardadoEn),
+        ("LlevadoPor", Self::LlevadoPor),
+        ("Desea", Self::Desea),
+        ("Debe", Self::Debe),
+        ("Necesita", Self::Necesita),
+        ("EsLlamadoA", Self::EsLlamadoA),
+        ("Gobierna", Self::Gobierna),
+        ("EnemigoDe", Self::EnemigoDe),
+        ("PactoCon", Self::PactoCon),
+        ("PrisioneroDe", Self::PrisioneroDe),
+        ("LiberadoDe", Self::LiberadoDe),
+        ("SalvadoPor", Self::SalvadoPor),
+        ("TratosCon", Self::TratosCon),
+        ("ComerciaCon", Self::ComerciaCon),
+        ("Sirviente", Self::Sirviente),
+        ("GuardiaDe", Self::GuardiaDe),
+        ("PerteneceA", Self::PerteneceA),
+        ("EsclavoDe", Self::EsclavoDe),
+        ("Padre", Self::Padre),
+        ("Madre", Self::Madre),
+        ("MatadoPor", Self::MatadoPor),
+        ("Conectado", Self::Conectado),
+        ("Abarca", Self::Abarca),
+        ("OrigenDe", Self::OrigenDe),
+        ("AfluenteDe", Self::AfluenteDe),
+        ("Bloquea", Self::Bloquea),
+        ("Vende", Self::Vende),
+        ("Conoce", Self::Conoce),
+        ("HermanoDeLeche", Self::HermanoDeLeche),
+        ("AyudaInteresada", Self::AyudaInteresada),
+        ("DesconfiaDe", Self::DesconfiaDe),
+    ];
+    /// El tipo con ese nombre.
+    pub fn por_nombre(nombre: &str) -> Option<Self> {
+        Self::NOMBRES
+            .iter()
+            .find(|(n, _)| *n == nombre)
+            .map(|(_, t)| *t)
+    }
     pub fn es_simetrica(self) -> bool {
         matches!(
             self,

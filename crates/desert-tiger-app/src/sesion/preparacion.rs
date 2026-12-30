@@ -4,13 +4,14 @@
 use std::collections::VecDeque;
 
 use super::*;
-use crate::frases::{Quien, llenar};
-use desert_tiger_core::ExtremoRelacion;
+use crate::frases::{Elenco, Papel, llenar};
+use desert_tiger_core::encuentros::Personalidad;
 use desert_tiger_core::encuentros::preparacion::{
     Como, Dato, Eleccion, NivelArmadura, OpcionArmadura, OpcionArmas, OpcionDistancia, OpcionMazas,
     Opciones, Parte, Reconocimiento,
 };
 use desert_tiger_core::encuentros::{Encuentro, Equipo, Ficha, IdFicha};
+use desert_tiger_core::{ExtremoRelacion, TipoRelacion};
 
 /// Lo que el jugador hace en la viñeta.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -124,49 +125,65 @@ impl Vineta {
     }
 }
 
-/// Quién puede decir una frase y quién la dice: el primero que cumple, entre
-/// los candidatos que pide.
-fn quien_dice<'a>(
+/// Lo que las condiciones de las frases preguntan, en esta escena
+/// (contrato 24, §4.3).
+struct HechosEscena<'a> {
     motor: &'a Encuentro,
-    espia: Option<IdFicha>,
-    jugador: IdActor,
-    frase: &crate::frases::Frase,
-) -> Vec<&'a Ficha> {
-    let lider = lider_del_grupo(motor, jugador);
-    motor
+    mundo: &'a desert_tiger_core::Mundo,
+}
+
+impl HechosEscena<'_> {
+    fn ficha(&self, a: IdActor) -> Option<&Ficha> {
+        self.motor.fichas.iter().find(|f| f.actor() == Some(a))
+    }
+}
+
+impl crate::frases::Hechos for HechosEscena<'_> {
+    fn tiene(&self, a: IdActor, clave: &str) -> bool {
+        self.mundo
+            .actor(a)
+            .is_some_and(|x| x.caracteristicas().any(|c| c.como_str() == clave))
+    }
+    fn colores(&self, a: IdActor) -> Personalidad {
+        self.ficha(a).map(|f| f.personalidad).unwrap_or_default()
+    }
+    fn relacion(&self, de: IdActor, tipo: TipoRelacion, a: IdActor) -> bool {
+        let (x, y) = (ExtremoRelacion::Actor(de), ExtremoRelacion::Actor(a));
+        self.mundo.relaciones().iter().any(|r| {
+            r.tipo() == tipo
+                && ((r.origen() == x && r.destino() == y)
+                    || (tipo.es_simetrica() && r.origen() == y && r.destino() == x))
+        })
+    }
+    fn honor(&self, a: IdActor) -> bool {
+        self.ficha(a)
+            .and_then(|f| f.clase_personaje)
+            .is_some_and(|k| self.motor.clases().tiene_honor(k))
+    }
+    fn en_la_ciudad(&self) -> bool {
+        self.motor.civilizado
+    }
+}
+
+/// Quién es quién en la reunión: el espía, el líder, el jugador y los demás
+/// del grupo.
+fn elenco(motor: &Encuentro, espia: Option<IdFicha>, jugador: IdActor) -> Elenco {
+    let actor = |id: Option<IdFicha>| id.and_then(|i| motor.ficha(i)).and_then(|f| f.actor());
+    let espia = actor(espia);
+    let lider = actor(lider_del_grupo(motor, jugador));
+    let libres = motor
         .fichas
         .iter()
-        .filter(|f| f.aliado && !f.cautivo && f.actor().is_some())
-        .filter(|f| match frase.quien {
-            Quien::Espia => Some(f.id) == espia,
-            Quien::Lider => Some(f.id) == lider,
-            Quien::Jugador => f.actor() == Some(jugador),
-            Quien::Otro => Some(f.id) != espia && Some(f.id) != lider,
-            Quien::Honor => {
-                f.actor() != Some(jugador)
-                    && f.clase_personaje
-                        .is_some_and(|k| motor.clases().tiene_honor(k))
-            }
-        })
-        .filter(|f| {
-            frase.clase.as_deref().is_none_or(|c| {
-                f.clase_personaje
-                    .and_then(|k| motor.clases().clase(k))
-                    .is_some_and(|k| k.clave.como_str() == c)
-            })
-        })
-        .filter(|f| {
-            // Que tenga los colores de esa personalidad (contrato 24, §2).
-            frase.personalidad.as_deref().is_none_or(|p| {
-                motor
-                    .clases()
-                    .personalidades()
-                    .iter()
-                    .find(|t| t.clave.como_str() == p)
-                    .is_some_and(|t| f.personalidad.contiene(t.colores))
-            })
-        })
-        .collect()
+        .filter(|f| f.aliado && !f.cautivo)
+        .filter_map(|f| f.actor())
+        .filter(|a| Some(*a) != espia && Some(*a) != lider && *a != jugador)
+        .collect();
+    Elenco {
+        espia,
+        lider,
+        jugador,
+        libres,
+    }
 }
 
 fn lider_del_grupo(motor: &Encuentro, jugador: IdActor) -> Option<IdFicha> {
@@ -218,45 +235,77 @@ impl Partida {
         Ok(())
     }
 
-    /// Una frase del momento, si alguien puede decirla.
-    fn frase(&self, v: &mut Vineta, momento: &str, huecos: &[(&str, &str)]) -> Option<Momento> {
-        let a = self.ataque.as_ref()?;
+    /// Las líneas de la entrada del momento que se dice, si alguna se
+    /// cumple (contrato 24, §4.4).
+    fn frase(&self, v: &mut Vineta, momento: &str, huecos: &[(&str, &str)]) -> Vec<Momento> {
+        let Some(a) = self.ataque.as_ref() else {
+            return vec![];
+        };
         let jugador = self.mundo.actor_jugador();
         let espia = v.reconocimiento.as_ref().map(|r| r.espia);
-        let posibles: Vec<(&crate::frases::Frase, IdActor)> = self
-            .contenido
-            .frases()
-            .de(momento)
-            .flat_map(|f| {
-                quien_dice(&a.motor, espia, jugador, f)
-                    .into_iter()
-                    .take(1)
-                    .filter_map(move |q| q.actor().map(|id| (f, id)))
-            })
-            .collect();
-        if posibles.is_empty() {
-            return None;
-        }
-        let i = v
-            .azar
-            .elegir_indice(NonZeroUsize::new(posibles.len())?)
-            .ok()?;
-        let (f, actor) = posibles[i];
+        let elenco = elenco(&a.motor, espia, jugador);
+        let hechos = HechosEscena {
+            motor: &a.motor,
+            mundo: &self.mundo,
+        };
+        let frases = self.contenido.frases();
+        let azar = &mut v.azar;
+        let Some((entrada, reparto)) = frases.elegir(momento, &elenco, &hechos, |n| {
+            azar.elegir_indice(NonZeroUsize::new(n)?).ok()
+        }) else {
+            return vec![];
+        };
         let mut huecos = huecos.to_vec();
-        let espia_nombre = espia
-            .and_then(|e| a.motor.ficha(e))
-            .map(|f| ataque::nombre_de(&self.contenido, f.identidad))
+        let espia_nombre = elenco
+            .espia
+            .map(|e| self.nombre_actor_dialogo(e))
             .unwrap_or_default();
         huecos.push(("espia", &espia_nombre));
-        let texto = llenar(&f.texto, &huecos);
-        Some(match f.quien {
-            Quien::Jugador => Momento::Ver(MomentoPreparacion::Pista { texto }),
-            _ => Momento::Ver(MomentoPreparacion::Dice {
-                actor,
-                nombre: self.nombre_actor_dialogo(actor),
-                texto,
-            }),
-        })
+        let papeles = [
+            ("espia", Papel::Espia),
+            ("lider", Papel::Lider),
+            ("jugador", Papel::Jugador),
+            ("uno", Papel::Uno),
+            ("otro", Papel::Otro),
+        ];
+        let nombres: Vec<(String, String)> = papeles
+            .iter()
+            .filter_map(|(k, p)| {
+                reparto
+                    .de(*p)
+                    .map(|id| (format!("nombre:{k}"), self.nombre_actor_dialogo(id)))
+            })
+            .collect();
+        huecos.extend(nombres.iter().map(|(k, n)| (k.as_str(), n.as_str())));
+        let mut m = vec![];
+        for linea in &entrada.lineas {
+            let Some(quien) = reparto.de(linea.quien) else {
+                continue;
+            };
+            // Cómo llama el que habla a cada uno: el trato, o el nombre.
+            let tratos: Vec<(String, String)> = papeles
+                .iter()
+                .filter_map(|(k, p)| {
+                    let id = reparto.de(*p)?;
+                    let t = frases
+                        .trato(quien, id, &hechos)
+                        .map_or_else(|| self.nombre_actor_dialogo(id), str::to_owned);
+                    Some((format!("trato:{k}"), t))
+                })
+                .collect();
+            let mut todos = huecos.clone();
+            todos.extend(tratos.iter().map(|(k, t)| (k.as_str(), t.as_str())));
+            let texto = llenar(&linea.texto, &todos);
+            m.push(match linea.quien {
+                Papel::Jugador => Momento::Ver(MomentoPreparacion::Pista { texto }),
+                _ => Momento::Ver(MomentoPreparacion::Dice {
+                    actor: quien,
+                    nombre: self.nombre_actor_dialogo(quien),
+                    texto,
+                }),
+            });
+        }
+        m
     }
 
     fn planteo(&self, v: &mut Vineta) -> Vec<Momento> {
@@ -281,10 +330,7 @@ impl Partida {
             .find(|l| l.id == self.mundo_visible.lugar_jugador)
             .map(|l| l.nombre.clone())
             .unwrap_or_default();
-        let mut m: Vec<Momento> = self
-            .frase(v, "planteo", &[("mision", &mision), ("lugar", &lugar)])
-            .into_iter()
-            .collect();
+        let mut m = self.frase(v, "planteo", &[("mision", &mision), ("lugar", &lugar)]);
         // El espía ya fue y volvió (contrato 21, §15.5); sin espía, nadie
         // lo nota.
         if v.reconocimiento.is_some() {
@@ -391,10 +437,13 @@ impl Partida {
         if v.opciones.carga.is_some() {
             m.extend(self.frase(v, "carga", &[]));
         }
-        if v.opciones.sin_plan.is_some()
-            && let Some(f) = self.frase(v, "sinPlan", &[])
-        {
-            m.push(f);
+        let sin_plan = if v.opciones.sin_plan.is_some() {
+            self.frase(v, "sinPlan", &[])
+        } else {
+            vec![]
+        };
+        if !sin_plan.is_empty() {
+            m.extend(sin_plan);
             m.push(Momento::Preguntar(
                 Pregunta::SinPlan,
                 self.texto_de(v, "sinPlan.pregunta"),
@@ -409,10 +458,9 @@ impl Partida {
     fn texto_de(&self, _v: &Vineta, momento: &str) -> String {
         self.contenido
             .frases()
-            .de(momento)
-            .next()
-            .map(|f| f.texto.clone())
+            .texto_de(momento)
             .unwrap_or_default()
+            .to_owned()
     }
 
     fn mostrar_preparacion(&mut self) {

@@ -1,87 +1,105 @@
-// Las frases de la preparación antes del combate (contrato 21, §9).
+// Las frases de la preparación antes del combate (contrato 21, §9; contrato
+// 24, §4).
 //
-// momento: cuándo se dice. quien: espia, lider, otro (ni el espía ni el
-// líder), jugador (el globo y las pistas) u honor (alguien con honor que no
-// es el jugador). clase y personalidad (de personalidades.ron) son
-// opcionales: quien la dice tiene que tenerlas; con la personalidad alcanza
-// con tener sus colores (valiente tiene el rojo de impulsivo). Entre
-// las que se pueden decir, se elige una al azar.
+// Cada entrada: momento (cuándo se dice), si (condiciones, opcional) y
+// lineas, cada una con quién la dice y qué dice. Se dicen en orden.
+//
+// Quién: espia, lider, jugador (va en su globo), uno y otro (alguien del
+// grupo que no es el espía, ni el líder, ni el jugador; uno y otro son
+// siempre personas distintas).
+//
+// Condiciones, todas a rajatabla:
+//   Tiene("uno", "ladron")         una característica: clase, personalidad,
+//                                  raza (hombreTigre), oficio
+//   NoTiene("uno", "hombreTigre")  que no la tenga
+//   Color("uno", Rojo)             un color de su personalidad: Blanco, Azul,
+//                                  Negro, Rojo, Verde
+//   Relacion("uno", "Sirviente", "lider")  una relación entre dos
+//   ConHonor("uno")                su clase tiene honor (clases.ron)
+//   DeUsted("uno", "lider")        uno le habla de usted al líder
+//                                  (terminos.ron)
+//   EnLaCiudad, EnElCampo          dónde es el ataque
+//
+// Entre las que se cumplen, salen las de más condiciones; entre esas, una al
+// azar.
 //
 // Huecos: {espia} el nombre del espía, {mision} a qué vinieron, {lugar} el
-// lugar, {camino} el nombre de un camino, {cuantos} cuántos guardias.
+// lugar, {camino} el nombre de un camino, {cuantos} cuántos guardias,
+// {nombre:uno} el nombre de quien tenga ese papel, {trato:uno} cómo lo llama
+// el que habla (terminos.ron; si no, su nombre).
 (
     frases: [
         // El líder plantea.
-        (momento: "planteo", quien: "lider", texto: "Vinimos a {mision}. Habría que entrar sin que nos vean."),
-        (momento: "planteo", quien: "lider", texto: "Estamos en {lugar}. Vinimos a {mision}, y no va a ser fácil."),
+        (momento: "planteo", lineas: [("lider", "Vinimos a {mision}. Habría que entrar sin que nos vean.")]),
+        (momento: "planteo", lineas: [("lider", "Estamos en {lugar}. Vinimos a {mision}, y no va a ser fácil.")]),
         // El espía ya fue y volvió: le cuenta al líder.
-        (momento: "espiaVolvio", quien: "lider", texto: "{espia}, volviste. ¿Qué viste?"),
-        (momento: "espiaVolvio", quien: "lider", texto: "{espia}, ya estás de vuelta. Contá."),
+        (momento: "espiaVolvio", lineas: [("lider", "{espia}, volviste. ¿Qué viste?")]),
+        (momento: "espiaVolvio", lineas: [("lider", "{espia}, ya estás de vuelta. Contá.")]),
 
         // El relato del espía: los alrededores.
-        (momento: "vigias.si", quien: "espia", texto: "Afuera hay vigías. Ya sé hacia dónde miran."),
-        (momento: "vigias.no", quien: "espia", texto: "No pude ver si hay vigías afuera."),
-        (momento: "meterAlGrupo.si", quien: "espia", texto: "Encontré cómo llegar sin que nos vean."),
-        (momento: "meterAlGrupo.no", quien: "espia", texto: "No encontré cómo llegar sin que nos vean. Nos van a ver venir."),
+        (momento: "vigias.si", lineas: [("espia", "Afuera hay vigías. Ya sé hacia dónde miran.")]),
+        (momento: "vigias.no", lineas: [("espia", "No pude ver si hay vigías afuera.")]),
+        (momento: "meterAlGrupo.si", lineas: [("espia", "Encontré cómo llegar sin que nos vean.")]),
+        (momento: "meterAlGrupo.no", lineas: [("espia", "No encontré cómo llegar sin que nos vean. Nos van a ver venir.")]),
 
         // Las entradas.
-        (momento: "formaDeEntrar.si", quien: "espia", texto: "Se puede entrar por {camino}."),
-        (momento: "entradas.no", quien: "espia", texto: "No encontré otra forma de entrar."),
-        (momento: "entradaEspecial.si", quien: "espia", texto: "Hay {camino}. Por ahí no entra cualquiera."),
+        (momento: "formaDeEntrar.si", lineas: [("espia", "Se puede entrar por {camino}.")]),
+        (momento: "entradas.no", lineas: [("espia", "No encontré otra forma de entrar.")]),
+        (momento: "entradaEspecial.si", lineas: [("espia", "Hay {camino}. Por ahí no entra cualquiera.")]),
 
         // Los enemigos.
-        (momento: "guardias.si", quien: "espia", texto: "Conté {cuantos} guardias."),
-        (momento: "guardias.no", quien: "espia", texto: "No pude contar a los guardias."),
-        (momento: "rondas.si", quien: "espia", texto: "Y sé por dónde hacen la ronda."),
-        (momento: "puertaConLlave.si", quien: "espia", texto: "Una de las puertas tiene la llave echada."),
+        (momento: "guardias.si", lineas: [("espia", "Conté {cuantos} guardias.")]),
+        (momento: "guardias.no", lineas: [("espia", "No pude contar a los guardias.")]),
+        (momento: "rondas.si", lineas: [("espia", "Y sé por dónde hacen la ronda.")]),
+        (momento: "puertaConLlave.si", lineas: [("espia", "Una de las puertas tiene la llave echada.")]),
 
         // El objetivo.
-        (momento: "objetivo.si", quien: "espia", texto: "Ya sé dónde está lo que buscamos."),
-        (momento: "objetivo.no", quien: "espia", texto: "No sé dónde está lo que buscamos."),
+        (momento: "objetivo.si", lineas: [("espia", "Ya sé dónde está lo que buscamos.")]),
+        (momento: "objetivo.no", lineas: [("espia", "No sé dónde está lo que buscamos.")]),
 
         // Los comentarios: piden clase y personalidad, para que salgan pocas veces.
-        (momento: "comentario.entradaEspecial", quien: "otro", clase: "ladron", personalidad: "cauto", texto: "Por ahí no nos ve nadie."),
-        (momento: "comentario.entradaEspecial", quien: "otro", clase: "bandido", personalidad: "cauto", texto: "Conozco ese paso. Es bueno."),
-        (momento: "comentario.guardias", quien: "otro", clase: "caballero", personalidad: "impulsivo", texto: "Que sean los que quieran."),
-        (momento: "comentario.guardias", quien: "otro", clase: "guerreroPesado", personalidad: "impulsivo", texto: "Mejor. Más para repartir."),
+        (momento: "comentario.entradaEspecial", si: [Tiene("uno", "ladron"), Tiene("uno", "cauto")], lineas: [("uno", "Por ahí no nos ve nadie.")]),
+        (momento: "comentario.entradaEspecial", si: [Tiene("uno", "bandido"), Tiene("uno", "cauto")], lineas: [("uno", "Conozco ese paso. Es bueno.")]),
+        (momento: "comentario.guardias", si: [Tiene("uno", "caballero"), Color("uno", Rojo)], lineas: [("uno", "Que sean los que quieran.")]),
+        (momento: "comentario.guardias", si: [Tiene("uno", "guerreroPesado"), Color("uno", Rojo)], lineas: [("uno", "Mejor. Más para repartir.")]),
 
         // Las pistas, en el globo del jugador.
-        (momento: "pista.requisito", quien: "jugador", texto: "Si vamos muy cargados, nos van a ver."),
-        (momento: "pista.puertaConLlave", quien: "jugador", texto: "Esa puerta va a hacer ruido si la tiramos abajo."),
+        (momento: "pista.requisito", lineas: [("jugador", "Si vamos muy cargados, nos van a ver.")]),
+        (momento: "pista.puertaConLlave", lineas: [("jugador", "Esa puerta va a hacer ruido si la tiramos abajo.")]),
 
         // La hora.
-        (momento: "hora", quien: "espia", texto: "Si volvemos de noche, la mitad va a estar durmiendo."),
-        (momento: "hora.aviso", quien: "espia", texto: "Pero de noche no sé quién va a estar dónde. Voy a tener que volver a mirar, y capaz perdemos la oportunidad."),
-        (momento: "hora.pregunta", quien: "jugador", texto: "¿Esperamos a la noche?"),
+        (momento: "hora", lineas: [("espia", "Si volvemos de noche, la mitad va a estar durmiendo.")]),
+        (momento: "hora.aviso", lineas: [("espia", "Pero de noche no sé quién va a estar dónde. Voy a tener que volver a mirar, y capaz perdemos la oportunidad.")]),
+        (momento: "hora.pregunta", lineas: [("jugador", "¿Esperamos a la noche?")]),
 
         // Ir a la carga: lo propone alguien con honor (contrato 21, §15.4).
-        (momento: "carga", quien: "honor", texto: "No vinimos a escondernos. Vamos de frente."),
-        (momento: "carga", quien: "honor", texto: "Que nos vean llegar. Vamos a la carga."),
+        (momento: "carga", si: [ConHonor("uno")], lineas: [("uno", "No vinimos a escondernos. Vamos de frente.")]),
+        (momento: "carga", si: [ConHonor("uno")], lineas: [("uno", "Que nos vean llegar. Vamos a la carga.")]),
 
         // Mandarse sin plan.
-        (momento: "sinPlan", quien: "otro", personalidad: "impulsivo", texto: "¿Para qué tanto plan? Entremos y listo."),
-        (momento: "sinPlan", quien: "lider", personalidad: "impulsivo", texto: "Basta de vueltas. Entremos y listo."),
-        (momento: "sinPlan.pregunta", quien: "jugador", texto: "¿Nos mandamos sin plan?"),
+        (momento: "sinPlan", si: [Color("uno", Rojo)], lineas: [("uno", "¿Para qué tanto plan? Entremos y listo.")]),
+        (momento: "sinPlan", si: [Color("lider", Rojo)], lineas: [("lider", "Basta de vueltas. Entremos y listo.")]),
+        (momento: "sinPlan.pregunta", lineas: [("jugador", "¿Nos mandamos sin plan?")]),
 
         // Los pedazos del globo: se unen en lo que dice el jugador.
-        (momento: "globo.basico", quien: "jugador", texto: "Vamos directo"),
-        (momento: "globo.carga", quien: "jugador", texto: "Vamos a la carga"),
-        (momento: "globo.escondido", quien: "jugador", texto: "Vamos escondidos"),
-        (momento: "globo.retirarse", quien: "jugador", texto: "Mejor nos vamos"),
-        (momento: "globo.porDonde", quien: "jugador", texto: "por {camino}"),
-        (momento: "globo.armadura.comoSiempre", quien: "jugador", texto: "con la armadura de siempre"),
-        (momento: "globo.armadura.pesada", quien: "jugador", texto: "con la armadura más pesada"),
-        (momento: "globo.armadura.ligera", quien: "jugador", texto: "con armadura liviana"),
-        (momento: "globo.armadura.ninguna", quien: "jugador", texto: "sin armadura"),
-        (momento: "globo.armas.comoSiempre", quien: "jugador", texto: "con las armas de siempre"),
-        (momento: "globo.armas.livianas", quien: "jugador", texto: "con las armas livianas"),
-        (momento: "globo.armas.grandes", quien: "jugador", texto: "con lanzas y escudos grandes"),
-        (momento: "globo.mazas.deSiempre", quien: "jugador", texto: "sin cambiar las espadas"),
-        (momento: "globo.mazas.mazas", quien: "jugador", texto: "con mazas"),
-        (momento: "globo.mazas.hachas", quien: "jugador", texto: "con hachas"),
-        (momento: "globo.distancia.comoSiempre", quien: "jugador", texto: "sin sumar arcos ni jabalinas"),
-        (momento: "globo.distancia.con", quien: "jugador", texto: "con arcos y jabalinas"),
+        (momento: "globo.basico", lineas: [("jugador", "Vamos directo")]),
+        (momento: "globo.carga", lineas: [("jugador", "Vamos a la carga")]),
+        (momento: "globo.escondido", lineas: [("jugador", "Vamos escondidos")]),
+        (momento: "globo.retirarse", lineas: [("jugador", "Mejor nos vamos")]),
+        (momento: "globo.porDonde", lineas: [("jugador", "por {camino}")]),
+        (momento: "globo.armadura.comoSiempre", lineas: [("jugador", "con la armadura de siempre")]),
+        (momento: "globo.armadura.pesada", lineas: [("jugador", "con la armadura más pesada")]),
+        (momento: "globo.armadura.ligera", lineas: [("jugador", "con armadura liviana")]),
+        (momento: "globo.armadura.ninguna", lineas: [("jugador", "sin armadura")]),
+        (momento: "globo.armas.comoSiempre", lineas: [("jugador", "con las armas de siempre")]),
+        (momento: "globo.armas.livianas", lineas: [("jugador", "con las armas livianas")]),
+        (momento: "globo.armas.grandes", lineas: [("jugador", "con lanzas y escudos grandes")]),
+        (momento: "globo.mazas.deSiempre", lineas: [("jugador", "sin cambiar las espadas")]),
+        (momento: "globo.mazas.mazas", lineas: [("jugador", "con mazas")]),
+        (momento: "globo.mazas.hachas", lineas: [("jugador", "con hachas")]),
+        (momento: "globo.distancia.comoSiempre", lineas: [("jugador", "sin sumar arcos ni jabalinas")]),
+        (momento: "globo.distancia.con", lineas: [("jugador", "con arcos y jabalinas")]),
 
-        (momento: "retirarse.pregunta", quien: "jugador", texto: "¿Seguros que nos vamos?"),
+        (momento: "retirarse.pregunta", lineas: [("jugador", "¿Seguros que nos vamos?")]),
     ],
 )

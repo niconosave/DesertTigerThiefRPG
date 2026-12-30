@@ -101,19 +101,10 @@ struct ClasesDto {
 }
 
 #[derive(Deserialize)]
-enum ColorDto {
-    Blanco,
-    Azul,
-    Negro,
-    Rojo,
-    Verde,
-}
-
-#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PersonalidadDto {
     clave: String,
-    colores: Vec<ColorDto>,
+    colores: Vec<crate::frases::ColorDto>,
 }
 
 #[derive(Deserialize)]
@@ -317,17 +308,7 @@ impl CatalogoClases {
             .personalidades
             .into_iter()
             .map(|p| {
-                let colores: Vec<Color> = p
-                    .colores
-                    .iter()
-                    .map(|c| match c {
-                        ColorDto::Blanco => Color::Blanco,
-                        ColorDto::Azul => Color::Azul,
-                        ColorDto::Negro => Color::Negro,
-                        ColorDto::Rojo => Color::Rojo,
-                        ColorDto::Verde => Color::Verde,
-                    })
-                    .collect();
+                let colores: Vec<Color> = p.colores.iter().map(|c| c.color()).collect();
                 Ok(TipoPersonalidad {
                     clave: Caracteristica::nueva(p.clave).map_err(|e| e.to_string())?,
                     colores: Personalidad::de(&colores),
