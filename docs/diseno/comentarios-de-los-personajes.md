@@ -1,6 +1,7 @@
 # Los comentarios de los personajes
 
-Estado: **en discusión** (2026-12-29). Sin código.
+Estado: **en discusión** (2026-12-29). Sin código. Respuestas del usuario en
+§9.
 
 ## 1. Lo que pidió el usuario
 
@@ -108,9 +109,13 @@ Una frase puede pedir cualquiera de estas cosas:
 | La clase de un papel | el que habla es bandido y el espía es ladrón |
 | La raza de un papel | el que habla es un tigre y el líder es humano |
 | Una relación entre dos papeles | el que habla es sirviente del líder |
-| Lo que ya se dijo en la escena | a este espía ya lo criticaron (§3.4) |
+| ~~Lo que ya se dijo en la escena~~ | ~~a este espía ya lo criticaron (§3.4)~~ |
 
 ### 3.3. Gana la más precisa
+
+**Una frase sale solo si se cumplen todas sus condiciones**, a rajatabla, como
+un `if` (aclaración del usuario, §9.1). Lo que sigue es solo para elegir entre
+las que se cumplen todas.
 
 Entre las frases que se pueden decir, **gana la que pide más condiciones**.
 Entre las que piden lo mismo, se elige al azar. Así las tablas crecen sin
@@ -126,18 +131,26 @@ aguanta miles de frases sin que se pisen.
 
 ### 3.4. Las respuestas
 
-Una frase puede **dejar una marca**: «criticó al espía». Otra frase puede
+~~Una frase puede **dejar una marca**: «criticó al espía». Otra frase puede
 pedir esa marca, y así se arma un **intercambio**: el bandido critica, el
-ladrón le contesta. Dos o tres líneas, nada más.
+ladrón le contesta.~~ Las marcas quedan para después (§9.2).
+
+**El intercambio se escribe junto** *(agregado mío)*: un comentario y su
+respuesta van en la misma entrada, cada línea con quién la dice, y las
+condiciones son de toda la entrada. El bandido critica y el ladrón le
+contesta. Dos o tres líneas, nada más.
 
 ### 3.5. Cuánto se habla
 
 Si todos comentan todo, la escena se hace larga. Para que no pase:
 
-- los comentarios **pueden no salir**: cada oportunidad tiene una chance;
-- como mucho **tres intercambios** por escena (el número se ajusta jugando);
-- cada personaje dice **un comentario propio** como mucho, más las respuestas;
+- ~~los comentarios **pueden no salir**: cada oportunidad tiene una chance;~~
+- ~~como mucho **tres intercambios** por escena (el número se ajusta jugando);~~
+- ~~cada personaje dice **un comentario propio** como mucho, más las respuestas;~~
 - una frase que salió **no se repite** en la reunión siguiente.
+
+Las tres primeras las reemplaza la economía de comentarios del usuario (§3.9),
+que vale para todo el juego.
 
 ### 3.6. Las tablas de términos
 
@@ -175,6 +188,27 @@ En la reunión, sin tocar el orden de lo importante:
 
 Lo que hoy es `quien: "honor"` pasa a ser una condición más: «el que habla
 tiene una clase con honor».
+
+### 3.9. La economía de comentarios
+
+Idea del usuario (§9.3). Los comentarios son **un género de todo el juego**:
+los personajes van a comentar en muchos lugares, no solo antes del combate.
+Para que el juego no se haga lento de tanto que hablan:
+
+- Hay **una sola cuenta para todo el juego**: cuántos comentarios escuchó el
+  jugador hace poco.
+- Cada comentario la **sube**, y con el tiempo **baja**. Se piensa en
+  **comentarios por minuto**.
+- Si la cuenta está alta, el comentario **no se dice**, aunque se cumplan sus
+  condiciones.
+
+*(Agregado mío:)*
+
+- **Solo cuentan los comentarios.** Lo que el jugador necesita saber (lo que
+  cuenta el espía, las propuestas, las preguntas) se dice siempre y no suma.
+- **Cada línea suma**: un intercambio de dos líneas cuenta dos.
+- **Los minutos son reales**: si el jugador se queda leyendo, la cuenta baja
+  igual. Cuántos por minuto se ajusta jugando.
 
 ## 4. Las personalidades: los colores
 
@@ -225,7 +259,7 @@ el principio. Para empezar, el contenido usa uno o dos.
 Los nombres de las combinaciones (las cofradías y los clanes de *Magic*) son de
 *Magic*. Los usamos en el diseño como referencia, pero **en el juego van
 palabras nuestras**, como pide la regla de palabras y no números *(agregado
-mío)*.
+mío)*. Confirmado por el usuario: términos coloquiales (§4.8).
 
 ### 4.5. Lo que cambia
 
@@ -242,6 +276,91 @@ Para los tres del grupo *(agregado mío; el usuario decide)*:
 | Ashur | ordenado, caballero | blanco | el heredero que quiere recuperar el trono: orden y deber |
 | Nadin | agresivo, caballero | rojo y blanco | le gusta pelear (rojo) y es leal (blanco). Son opuestos: quiere decir lo que siente y se contiene, como pide la relación con Ashur |
 | Rashak | cauto, ladrón | azul y negro | el par de los espías: piensa antes de actuar (azul) y busca su propio interés (negro) |
+
+### 4.6. La rueda del usuario
+
+El usuario reinterpretó la rueda con términos que le parece que funcionan
+mejor (§9.5). Los leí de su imagen; si algo quedó mal ubicado, se corrige.
+
+| Color | En la rueda |
+|---|---|
+| Blanco | Ethos |
+| Azul | Logos |
+| Negro | Ego |
+| Rojo | Pathos |
+| Verde | Eros |
+
+Los aliados, por el borde de la rueda:
+
+| Par | En la rueda |
+|---|---|
+| Ethos y Logos (blanco y azul) | orden |
+| Logos y Ego (azul y negro) | dominación |
+| Ego y Pathos (negro y rojo) | independencia |
+| Pathos y Eros (rojo y verde) | libertad |
+| Eros y Ethos (verde y blanco) | jerarquía |
+
+Los opuestos, por adentro: cada uno tira para su lado.
+
+| Opuestos | Uno quiere | El otro quiere |
+|---|---|---|
+| Ethos y Pathos (blanco y rojo) | seguridad | libertad |
+| Ethos y Ego (blanco y negro) | el grupo; lo moral | el individuo; lo amoral |
+| Eros y Logos (verde y azul) | instinto | lógica |
+| Logos y Pathos (azul y rojo) | estudio | acción |
+| Eros y Ego (verde y negro) | armonía | supremacía |
+
+La rueda está dentro de un círculo marcado «cosmos / individuo». Para los
+términos valen estos; la tabla de §4.2 queda como referencia de *Magic*.
+
+### 4.7. Lo que sirve del artículo
+
+El usuario pasó el artículo de Duncan Sabien, *The MTG Color Wheel*. Le parece
+que en algunas categorías está equivocado (§9.5). Para escribir las frases
+sirve esto *(agregado mío)*:
+
+| Color | La pregunta que se hace | Cuando se pone difícil |
+|---|---|---|
+| Blanco | ¿Qué es lo correcto? | se aferra más a las reglas |
+| Azul | ¿Qué tiene más sentido? | se traba en los detalles |
+| Negro | ¿Qué me conviene a mí? | todo es un trato; no soporta deberle nada a nadie |
+| Rojo | ¿Qué tengo ganas de hacer? | se desespera o explota |
+| Verde | ¿Cómo se hace esto normalmente? | se entrega |
+
+### 4.8. Los nombres para el jugador
+
+Por dentro, colores; al jugador, **términos coloquiales** (usuario, §9.5).
+Propuesta *(agregado mío)*: cada personalidad (cada combinación) tiene su
+nombre. Se nombran a medida que se les asignan a los personajes, no todas de
+una vez. Mientras una no tiene nombre, se muestra con las palabras de sus
+colores («recto e impulsivo»).
+
+| Personalidad | Nombre *(agregado mío)* |
+|---|---|
+| Blanco (Ashur) | recto |
+| Azul | reflexivo |
+| Negro | ambicioso |
+| Rojo | impulsivo |
+| Verde | instintivo |
+| Rojo y blanco (Nadin) | valiente |
+| Azul y negro (Rashak) | astuto |
+
+### 4.9. Para qué sirven los colores *(agregado mío)*
+
+Pregunta del usuario (§9.6):
+
+- **Que se note en lo que dicen.** Las frases piden colores, y se escriben
+  desde la pregunta de cada color (§4.7).
+- **Las tensiones de los opuestos.** Un personaje con colores opuestos se
+  contradice o se contiene: Nadin quiere festejar la pelea (libertad) y se
+  frena por su lugar de sirviente (seguridad, el deber).
+- **Quién propone qué en la reunión**, como hoy, pero con colores: la idea de
+  espiar, el azul o el negro; mandarse sin plan, el rojo; criticar la
+  improvisación, el blanco.
+- **Más adelante**: el campamento, los eventos y la moralidad (qué no soporta
+  cada uno del líder). Nada de esto va ahora.
+- **El combate no cambia.** Las personalidades de hoy tampoco lo tocan; solo
+  orgulloso, que no es una personalidad (§9.6).
 
 ## 5. Lo que se agrega al mundo *(agregado mío)*
 
@@ -348,6 +467,8 @@ Las tres primeras son la idea del usuario; las palabras, mías.
 
 ## 8. Dudas
 
+Respondidas en §9.6.
+
 1. **Orgulloso**: hoy va aparte y sirve en el combate. ¿Queda así, o pasa a
    salir de los colores?
 2. **Los nombres de las relaciones nuevas**: hermano de leche, ayuda interesada
@@ -357,3 +478,75 @@ Las tres primeras son la idea del usuario; las palabras, mías.
    después la clase y después las relaciones. Mi propuesta es programar de una
    vez el sistema de §3, que sirve para las tres, y llenar las frases en ese
    orden.
+
+## 9. Respuestas (2026-12-29)
+
+### 9.1. Las condiciones, a rajatabla
+
+Aclaración del usuario: si una frase tiene condiciones, se tienen que cumplir
+a rajatabla, como un `if`. No puede pasar que una frase pida que el que habla
+sea amigo del otro, le haya salvado la vida y sea astuto, y que la diga alguien
+que es amigo y astuto pero no le salvó la vida.
+
+Así está pensado (§3.3): una frase sale solo si se cumplen **todas** sus
+condiciones. «La más precisa» es solo para elegir entre las que se cumplen
+todas.
+
+**¿Hace falta un sistema, o alcanza con un `if` en el código?** *(respuesta
+mía)* Cada condición es un `if`. La diferencia es dónde se escribe:
+
+- **En el código**: cada frase nueva es un cambio en el código, y las frases
+  quedan lejos de sus condiciones.
+- **En el archivo de las frases**, al lado de cada frase, como hoy la clase y
+  la personalidad en `preparacion.ron`: el código tiene un `if` por cada tipo
+  de condición (la clase, la relación, la raza…), no uno por frase. Agregar
+  una frase es escribirla con sus condiciones, sin tocar el código.
+
+Para que las tablas crezcan con las relaciones, conviene lo segundo. Es poco
+más que lo que ya hay: se suman tipos de condición a los dos que existen.
+
+### 9.2. Las marcas, para después
+
+Las marcas de los intercambios (§3.4) no hacen falta por ahora. Quedan como
+mejora futura. Los intercambios se escriben juntos.
+
+### 9.3. La economía de comentarios
+
+Idea del usuario: los comentarios son un género de todo el juego, y hay una
+economía global, con una cantidad de comentarios por minuto. Se lleva un
+número de cuántos comentarios escuchó el jugador hace poco, para que, aunque se
+den las condiciones, los personajes no le tiren comentarios todo el tiempo.
+Es global porque van a comentar en muchos lugares. Va en §3.9.
+
+### 9.4. Sabor, no mecánica
+
+Los comentarios son para darle sabor al juego; no tienen por qué ser una
+mecánica.
+
+### 9.5. Las personalidades
+
+- Se usan los colores de *Magic*, pero al jugador se le muestran **términos
+  coloquiales** que entienda. Va a encontrar distintas personalidades (§4.8).
+- Las personalidades que propuse para cada color son las que el usuario había
+  pensado.
+- **El artículo** (Duncan Sabien, *The MTG Color Wheel*): al usuario le parece
+  que en algunas categorías está equivocado, y que intenta explicar varias
+  cosas para hacerlo más entendible. Según el usuario, los colores vienen de la
+  alquimia china: es un sistema coherente por dentro, que clasifica las cosas
+  del mundo a partir de la relación entre cinco elementos, y de ahí explica
+  todo lo demás.
+- **La rueda del usuario**, con sus términos: §4.6.
+
+### 9.6. Las dudas de §8
+
+1. **Orgulloso.** El usuario no lo recordaba como personalidad. Está en el
+   juego como característica desde antes de la reunión: «da importancia a su
+   posición y al reconocimiento que recibe», y en el combate aguanta un poco
+   más el miedo (Zahrim, Miraz y Darun). En la preparación (§23.2) quedó fuera
+   de la viñeta. **No es una personalidad ni un color**: queda como está
+   *(agregado mío)*.
+2. **Los nombres de las relaciones nuevas**: aprobados.
+3. **Los colores de Ashur, Nadin y Rashak**: aprobados. Para qué sirven:
+   §4.9.
+4. **Programar de una vez el sistema de §3**: le resulta agradable; quería
+   saber más de las condiciones (§9.1).

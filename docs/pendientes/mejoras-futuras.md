@@ -217,3 +217,11 @@ que no van al cinturón. En la viñeta del equipo ya tienen prioridad: son las q
 quedan en la mano. Más adelante, la misma idea sirve para la regla de que no se
 trepa con lanza: no se trepa con armas de guerra, porque hacen falta las dos
 manos.
+
+## Marcas en los intercambios de comentarios (2026-12-29)
+
+Que un comentario deje una marca («criticó al espía») y otro la pida, para
+armar intercambios más largos o que alguien se acuerde de lo que le dijeron.
+Por ahora los intercambios se escriben juntos. Detalle:
+[comentarios de los personajes](../diseno/comentarios-de-los-personajes.md),
+§3.4 y §9.2.
