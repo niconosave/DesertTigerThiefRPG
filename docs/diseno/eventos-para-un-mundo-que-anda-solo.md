@@ -374,7 +374,8 @@ importante funcionando de punta a punta. Cada etapa con su plan y su commit. Los
 ajustes marcados *(ajuste propuesto)* salen de §8; el usuario los aprobó, salvo el
 de la riqueza (§9).
 
-1. **Que las fichas valgan:**
+1. **Que las fichas valgan** — **hecha** (2026-12-30,
+   [fichas que valen](./fichas-que-valen.md)):
    - grupos para todos;
    - el prisionero queda retenido de verdad;
    - ~~la riqueza en palabras~~ ~~la riqueza como una característica más

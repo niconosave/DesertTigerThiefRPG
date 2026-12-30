@@ -376,6 +376,46 @@ impl TipoRelacion {
         )
     }
 
+    /// Si un evento puede crearla o quitarla con el efecto general. Las demás
+    /// van por su propio efecto (dónde está algo, el cautiverio, conocer un
+    /// lugar) o no cambian (la familia, la geografía y las rutas de comercio),
+    /// porque otras reglas dependen de ellas (diseño «fichas que valen», §3.3).
+    pub fn cambia_por_evento(self) -> bool {
+        match self {
+            Self::Desea
+            | Self::Debe
+            | Self::Necesita
+            | Self::EsLlamadoA
+            | Self::Gobierna
+            | Self::EnemigoDe
+            | Self::PactoCon
+            | Self::TratosCon
+            | Self::ComerciaCon
+            | Self::Sirviente
+            | Self::GuardiaDe
+            | Self::PerteneceA
+            | Self::MatadoPor
+            | Self::HermanoDeLeche
+            | Self::AyudaInteresada
+            | Self::DesconfiaDe => true,
+            Self::GuardadoEn
+            | Self::LlevadoPor
+            | Self::PrisioneroDe
+            | Self::EsclavoDe
+            | Self::LiberadoDe
+            | Self::SalvadoPor
+            | Self::Conoce
+            | Self::Padre
+            | Self::Madre
+            | Self::Conectado
+            | Self::Abarca
+            | Self::OrigenDe
+            | Self::AfluenteDe
+            | Self::Bloquea
+            | Self::Vende => false,
+        }
+    }
+
     pub fn admite_extremos(self, origen: ExtremoRelacion, destino: ExtremoRelacion) -> bool {
         use ExtremoRelacion::{Actor, Colectivo, Concepto, Lugar, Objeto};
         match self {
@@ -434,6 +474,13 @@ pub struct Relacion {
 }
 
 impl Relacion {
+    /// Si es de ese tipo y une esos extremos; en las simétricas, en cualquier
+    /// orden.
+    fn une(&self, tipo: TipoRelacion, origen: ExtremoRelacion, destino: ExtremoRelacion) -> bool {
+        self.tipo == tipo
+            && ((self.origen == origen && self.destino == destino)
+                || (tipo.es_simetrica() && self.origen == destino && self.destino == origen))
+    }
     pub fn mercancia(&self) -> Option<&str> {
         self.mercancia.as_deref()
     }
@@ -1162,6 +1209,7 @@ impl Mundo {
         self.relaciones_por_lugar = vec![vec![]; self.lugares.len()];
         self.relaciones_por_objeto = vec![vec![]; self.objetos.len()];
         self.relaciones_por_colectivo = vec![vec![]; self.colectivos.len()];
+        self.relaciones_por_concepto.iter_mut().for_each(Vec::clear);
         for r in &self.relaciones {
             for e in [r.origen, r.destino] {
                 match e {
@@ -1177,7 +1225,9 @@ impl Mundo {
                     ExtremoRelacion::Colectivo(a) => {
                         self.relaciones_por_colectivo[a.indice().unwrap()].push(r.id)
                     }
-                    ExtremoRelacion::Concepto(_) => {}
+                    ExtremoRelacion::Concepto(c) => {
+                        self.relaciones_por_concepto[c.indice().unwrap()].push(r.id)
+                    }
                 }
             }
         }
@@ -1417,6 +1467,31 @@ impl Mundo {
         })
     }
 
+    fn validar_relacion_de_evento(
+        &self,
+        tipo: TipoRelacion,
+        origen: ExtremoRelacion,
+        destino: ExtremoRelacion,
+    ) -> Result<(), ErrorOperacionMundo> {
+        if !tipo.cambia_por_evento() {
+            return Err(ErrorOperacionMundo::RelacionConReglasPropias { tipo });
+        }
+        if origen == destino || !tipo.admite_extremos(origen, destino) {
+            return Err(ErrorOperacionMundo::ExtremosIncompatibles { tipo });
+        }
+        for elemento in [origen, destino] {
+            if self.relaciones_de(elemento).is_none() {
+                return Err(ErrorOperacionMundo::ElementoDesconocido { elemento });
+            }
+        }
+        Ok(())
+    }
+
+    /// Si es prisionero de alguien.
+    pub fn preso(&self, actor: IdActor) -> bool {
+        preso_en(&self.relaciones, actor)
+    }
+
     pub fn preparar_operaciones(
         &self,
         operaciones: Vec<OperacionMundo>,
@@ -1440,34 +1515,35 @@ impl Mundo {
         let mut por_lugar = self.relaciones_por_lugar.clone();
         let mut conocidos = self.lugares_conocidos_por_actor.clone();
         let mut globales = self.variables_globales.clone();
+        let mut lugares_virtuales = self.lugares.clone();
+        let mut objetos_virtuales = self.objetos.clone();
         let mut cambios = Vec::with_capacity(lote.operaciones.len());
 
         for operacion in lote.operaciones {
             match operacion {
                 OperacionMundo::IncorporarCompanero { actor, lider } => {
+                    // Sumarse a alguien que va con otro es sumarse al grupo en
+                    // el que va.
+                    let pedido = lider;
+                    let lider = lider_en(&grupos_virtuales, lider).unwrap_or(lider);
+                    if actor == lider && pedido != actor {
+                        continue;
+                    }
                     let nuevo = resolver_actor(&actores_virtuales, actor)
                         .ok_or(ErrorOperacionMundo::ActorDesconocido { actor })?;
                     let jefe = resolver_actor(&actores_virtuales, lider)
                         .ok_or(ErrorOperacionMundo::ActorDesconocido { actor: lider })?;
                     let muerto = |a: &Actor| a.caracteristicas().any(|c| c.como_str() == "muerto");
-                    let preso = |a: IdActor| {
-                        relaciones_virtuales.iter().any(|r| {
-                            r.tipo == TipoRelacion::PrisioneroDe
-                                && r.origen == ExtremoRelacion::Actor(a)
-                        })
-                    };
                     // Se suma alguien vivo y libre, en el mismo lugar, que no
-                    // va con otro ni encabeza a nadie; el que encabeza no va
-                    // en otro grupo.
+                    // va con otro ni encabeza a nadie.
                     if actor == lider
                         || nuevo.ubicacion != jefe.ubicacion
                         || !matches!(nuevo.ubicacion, UbicacionActor::EnLugar(_))
                         || muerto(nuevo)
                         || muerto(jefe)
-                        || preso(actor)
-                        || preso(lider)
+                        || preso_en(&relaciones_virtuales, actor)
+                        || preso_en(&relaciones_virtuales, lider)
                         || grupos_virtuales.contains_key(&actor)
-                        || lider_en(&grupos_virtuales, lider).is_some()
                         || lider_en(&grupos_virtuales, actor).is_some_and(|l| l != lider)
                     {
                         return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
@@ -1530,6 +1606,10 @@ impl Mundo {
                 }
                 OperacionMundo::Trasladar { actor, destino } => {
                     espacial = true;
+                    // Un preso no viaja: lo libera, o lo mueve, quien lo tiene.
+                    if preso_en(&relaciones_virtuales, actor) {
+                        return Err(ErrorOperacionMundo::ActorPreso { actor });
+                    }
                     if actor != self.actor_jugador
                         && relaciones_virtuales.iter().any(|r| {
                             r.origen == ExtremoRelacion::Actor(actor)
@@ -1683,20 +1763,6 @@ impl Mundo {
                         por_actor[actor.indice().unwrap()].push(id);
                         por_actor[rescatador.indice().unwrap()].push(id);
                     }
-                    for (tipo, rasgo) in [
-                        (TipoRelacion::PrisioneroDe, "prisionero"),
-                        (TipoRelacion::EsclavoDe, "esclavo"),
-                    ] {
-                        if !relaciones_virtuales
-                            .iter()
-                            .any(|r| r.tipo == tipo && r.origen == origen)
-                        {
-                            resolver_actor_mut(&mut actores_virtuales, actor)
-                                .unwrap()
-                                .caracteristicas
-                                .retain(|c| c.como_str() != rasgo);
-                        }
-                    }
                     if cambio {
                         cambios.push(CambioConfirmado::RescateConfirmado {
                             actor,
@@ -1739,6 +1805,14 @@ impl Mundo {
                     }
                     let origen = ExtremoRelacion::Actor(actor);
                     let destino = ExtremoRelacion::Actor(amo);
+                    // Un preso lo es de una sola persona: cambia de captor.
+                    if quitar_relaciones(&mut relaciones_virtuales, |r| {
+                        r.tipo == TipoRelacion::PrisioneroDe
+                            && r.origen == origen
+                            && r.destino != destino
+                    }) {
+                        espacial = true;
+                    }
                     if let Some(r) = relaciones_virtuales.iter_mut().find(|r| {
                         r.tipo == TipoRelacion::LiberadoDe
                             && r.origen == origen
@@ -1794,6 +1868,146 @@ impl Mundo {
                         por_actor[actor.indice().unwrap()].push(id);
                         por_actor[amo.indice().unwrap()].push(id);
                         cambios.push(CambioConfirmado::EsclavitudRegistrada { actor, amo });
+                    }
+                }
+                OperacionMundo::Liberar { actor } => {
+                    if resolver_actor(&actores_virtuales, actor).is_none() {
+                        return Err(ErrorOperacionMundo::ActorDesconocido { actor });
+                    }
+                    let origen = ExtremoRelacion::Actor(actor);
+                    let duenos: Vec<_> = relaciones_virtuales
+                        .iter()
+                        .filter(|r| {
+                            r.origen == origen
+                                && matches!(
+                                    r.tipo,
+                                    TipoRelacion::PrisioneroDe | TipoRelacion::EsclavoDe
+                                )
+                        })
+                        .map(|r| r.destino)
+                        .collect();
+                    if !duenos.is_empty() {
+                        // Si alguien lo llevaba, queda donde estaba.
+                        let lugar = resolver_ubicacion(
+                            origen,
+                            &mapa_ubicaciones(&relaciones_virtuales),
+                            &actores_virtuales,
+                            &colectivos_virtuales,
+                        );
+                        if let Some(lugar) = lugar
+                            && relaciones_virtuales
+                                .iter()
+                                .any(|r| r.origen == origen && r.tipo == TipoRelacion::LlevadoPor)
+                        {
+                            situar_relacion(
+                                &mut relaciones_virtuales,
+                                origen,
+                                ExtremoRelacion::Lugar(lugar),
+                            )?;
+                            resolver_actor_mut(&mut actores_virtuales, actor)
+                                .ok_or(ErrorOperacionMundo::ActorDesconocido { actor })?
+                                .ubicacion = UbicacionActor::EnLugar(lugar);
+                        }
+                        quitar_relaciones(&mut relaciones_virtuales, |r| {
+                            r.origen == origen
+                                && matches!(
+                                    r.tipo,
+                                    TipoRelacion::PrisioneroDe | TipoRelacion::EsclavoDe
+                                )
+                        });
+                        for dueno in duenos {
+                            crear_relacion(
+                                &mut relaciones_virtuales,
+                                TipoRelacion::LiberadoDe,
+                                origen,
+                                dueno,
+                            )?;
+                        }
+                        espacial = true;
+                        cambios.push(CambioConfirmado::ActorLiberado { actor });
+                    }
+                }
+                OperacionMundo::CrearRelacion {
+                    tipo,
+                    origen,
+                    destino,
+                } => {
+                    self.validar_relacion_de_evento(tipo, origen, destino)?;
+                    // Un objeto tiene un solo dueño: crear la relación lo
+                    // cambia.
+                    if tipo == TipoRelacion::PerteneceA
+                        && quitar_relaciones(&mut relaciones_virtuales, |r| {
+                            r.tipo == tipo && r.origen == origen && r.destino != destino
+                        })
+                    {
+                        espacial = true;
+                    }
+                    if crear_relacion(&mut relaciones_virtuales, tipo, origen, destino)? {
+                        espacial = true;
+                        cambios.push(CambioConfirmado::RelacionCreada {
+                            tipo,
+                            origen,
+                            destino,
+                        });
+                    }
+                }
+                OperacionMundo::QuitarRelacion {
+                    tipo,
+                    origen,
+                    destino,
+                } => {
+                    self.validar_relacion_de_evento(tipo, origen, destino)?;
+                    if quitar_relaciones(&mut relaciones_virtuales, |r| {
+                        r.une(tipo, origen, destino)
+                    }) {
+                        espacial = true;
+                        cambios.push(CambioConfirmado::RelacionQuitada {
+                            tipo,
+                            origen,
+                            destino,
+                        });
+                    }
+                }
+                OperacionMundo::CambiarCaracteristicaElemento {
+                    elemento,
+                    caracteristica,
+                    presente,
+                } => {
+                    // Las rutas y la geografía se calculan una sola vez, al
+                    // empezar la partida, a partir de estas.
+                    if matches!(
+                        caracteristica.como_str(),
+                        "region" | "acuatico" | "puerto" | "fuera_del_mapa"
+                    ) {
+                        return Err(ErrorOperacionMundo::CaracteristicaFija);
+                    }
+                    let conjunto = match elemento {
+                        ExtremoRelacion::Lugar(id) => id
+                            .indice()
+                            .and_then(|i| lugares_virtuales.get_mut(i))
+                            .map(|l| &mut l.caracteristicas),
+                        ExtremoRelacion::Objeto(id) => id
+                            .indice()
+                            .and_then(|i| objetos_virtuales.get_mut(i))
+                            .map(|o| &mut o.caracteristicas),
+                        ExtremoRelacion::Actor(id) => {
+                            resolver_actor_mut(&mut actores_virtuales, id)
+                                .map(|a| &mut a.caracteristicas)
+                        }
+                        ExtremoRelacion::Colectivo(_) | ExtremoRelacion::Concepto(_) => None,
+                    }
+                    .ok_or(ErrorOperacionMundo::ElementoDesconocido { elemento })?;
+                    let cambio = if presente {
+                        conjunto.insert(caracteristica.clone())
+                    } else {
+                        conjunto.remove(&caracteristica)
+                    };
+                    if cambio {
+                        cambios.push(CambioConfirmado::CaracteristicaElementoCambiada {
+                            elemento,
+                            caracteristica,
+                            presente,
+                        });
                     }
                 }
                 OperacionMundo::RegistrarEnemistad { actor, enemigo } => {
@@ -1886,16 +2100,19 @@ impl Mundo {
                 espacial = true;
             }
         }
+        // Un preso no va con nadie.
+        for grupo in grupos_virtuales.values_mut() {
+            grupo
+                .integrantes
+                .retain(|&a| !preso_en(&relaciones_virtuales, a));
+        }
         // Si el que encabeza muere o cae preso, el grupo se deshace: cada uno
         // queda donde está (diseño «fichas que valen», §3.1).
         grupos_virtuales.retain(|&lider, grupo| {
             let sigue = !grupo.integrantes.is_empty()
                 && resolver_actor(&actores_virtuales, lider)
                     .is_some_and(|a| !a.caracteristicas().any(|c| c.como_str() == "muerto"))
-                && !relaciones_virtuales.iter().any(|r| {
-                    r.tipo == TipoRelacion::PrisioneroDe
-                        && r.origen == ExtremoRelacion::Actor(lider)
-                });
+                && !preso_en(&relaciones_virtuales, lider);
             if !sigue && !grupo.integrantes.is_empty() {
                 cambios.push(CambioConfirmado::GrupoDeshecho { lider });
             }
@@ -1909,6 +2126,8 @@ impl Mundo {
         candidato.variables_globales = globales;
         candidato.actores = actores_virtuales;
         candidato.grupos = grupos_virtuales;
+        candidato.lugares = lugares_virtuales;
+        candidato.objetos = objetos_virtuales;
         candidato.relaciones = relaciones_virtuales;
         candidato.relaciones_por_actor = por_actor;
         candidato.relaciones_por_lugar = por_lugar;
@@ -1961,7 +2180,29 @@ pub enum OperacionMundo {
         actor: IdActor,
         amo: IdActor,
     },
-    /// `actor` pasa a ir en el grupo que encabeza `lider`.
+    /// Deja de ser prisionero o esclavo de quien sea.
+    Liberar {
+        actor: IdActor,
+    },
+    /// Solo las relaciones que [`TipoRelacion::cambia_por_evento`] permite.
+    CrearRelacion {
+        tipo: TipoRelacion,
+        origen: ExtremoRelacion,
+        destino: ExtremoRelacion,
+    },
+    QuitarRelacion {
+        tipo: TipoRelacion,
+        origen: ExtremoRelacion,
+        destino: ExtremoRelacion,
+    },
+    /// Da o quita una característica a un actor, un lugar o un objeto.
+    CambiarCaracteristicaElemento {
+        elemento: ExtremoRelacion,
+        caracteristica: Caracteristica,
+        presente: bool,
+    },
+    /// `actor` pasa a ir en el grupo que encabeza `lider`, o en el que va
+    /// `lider` si va con otro.
     IncorporarCompanero {
         actor: IdActor,
         lider: IdActor,
@@ -2079,6 +2320,24 @@ pub enum CambioConfirmado {
         actor: IdActor,
         lider: IdActor,
     },
+    ActorLiberado {
+        actor: IdActor,
+    },
+    RelacionCreada {
+        tipo: TipoRelacion,
+        origen: ExtremoRelacion,
+        destino: ExtremoRelacion,
+    },
+    RelacionQuitada {
+        tipo: TipoRelacion,
+        origen: ExtremoRelacion,
+        destino: ExtremoRelacion,
+    },
+    CaracteristicaElementoCambiada {
+        elemento: ExtremoRelacion,
+        caracteristica: Caracteristica,
+        presente: bool,
+    },
     /// El que encabezaba murió o cayó preso; cada integrante quedó donde
     /// estaba.
     GrupoDeshecho {
@@ -2135,18 +2394,47 @@ pub enum CambioConfirmado {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ErrorOperacionMundo {
-    ActorIncorporado { actor: IdActor },
-    ColectivoDesconocido { colectivo: IdColectivo },
+    ActorIncorporado {
+        actor: IdActor,
+    },
+    ColectivoDesconocido {
+        colectivo: IdColectivo,
+    },
     PertenenciaIncompatible,
     LugarColectivoInvalido,
     LiderColectivoInvalido,
     TipoGlobalIncompatible,
-    ActorFueraDelEscenario { actor: IdActor },
+    ActorFueraDelEscenario {
+        actor: IdActor,
+    },
     LoteVacio,
-    ActorDesconocido { actor: IdActor },
-    DestinoDesconocido { destino: IdLugar },
-    DestinoEsLugarActual { lugar: IdLugar },
-    IntegranteGrupoNoPuedeTrasladarseSolo { actor: IdActor },
+    ActorDesconocido {
+        actor: IdActor,
+    },
+    DestinoDesconocido {
+        destino: IdLugar,
+    },
+    DestinoEsLugarActual {
+        lugar: IdLugar,
+    },
+    IntegranteGrupoNoPuedeTrasladarseSolo {
+        actor: IdActor,
+    },
+    ActorPreso {
+        actor: IdActor,
+    },
+    /// Tiene su propio efecto, o no cambia durante la partida.
+    RelacionConReglasPropias {
+        tipo: TipoRelacion,
+    },
+    ExtremosIncompatibles {
+        tipo: TipoRelacion,
+    },
+    ElementoDesconocido {
+        elemento: ExtremoRelacion,
+    },
+    /// De ella dependen las rutas, que se calculan al empezar.
+    CaracteristicaFija,
     EstadoGrupoInconsistente,
 }
 
@@ -3724,6 +4012,136 @@ mod pruebas {
     }
 
     #[test]
+    fn sumarse_al_jugador_que_va_con_otro_es_sumarse_a_ese_grupo() {
+        let mut datos = datos_validos();
+        datos.actores.push(ActorInicial {
+            id: id_actor(3),
+            ubicacion: crate::UbicacionActor::EnLugar(id_lugar(0)),
+            caracteristicas: vec![],
+        });
+        let mut mundo = Mundo::nuevo(datos).unwrap();
+        let unir = |actor, lider| OperacionMundo::IncorporarCompanero {
+            actor: id_actor(actor),
+            lider: id_actor(lider),
+        };
+        mundo
+            .aplicar_lote(
+                LoteOperaciones::nuevo(vec![
+                    OperacionMundo::SepararCompanero {
+                        actor: id_actor(1),
+                        lugar: id_lugar(0),
+                    },
+                    unir(0, 3),
+                    unir(1, 0),
+                    // Ya van juntos: no cambia nada.
+                    unir(3, 0),
+                ])
+                .unwrap(),
+            )
+            .unwrap();
+        assert_eq!(mundo.lider_de(id_actor(0)), Some(id_actor(3)));
+        assert_eq!(mundo.lider_de(id_actor(1)), Some(id_actor(3)));
+        assert!(mundo.grupo().integrantes().is_empty());
+    }
+
+    #[test]
+    fn un_preso_no_viaja_ni_va_con_nadie_hasta_que_lo_liberan() {
+        let mut mundo = Mundo::nuevo(datos_validos()).unwrap();
+        let uno = LoteOperaciones::uno;
+        let apresar = |captor| OperacionMundo::RegistrarCautiverio {
+            actor: id_actor(1),
+            captor: id_actor(captor),
+        };
+        let tiene = |m: &Mundo, tipo, captor| {
+            m.relaciones_de(ExtremoRelacion::Actor(id_actor(captor)))
+                .unwrap()
+                .iter()
+                .filter_map(|&id| m.relacion(id))
+                .any(|r| r.tipo() == tipo && r.origen() == ExtremoRelacion::Actor(id_actor(1)))
+        };
+        mundo.aplicar_lote(uno(apresar(0))).unwrap();
+        assert!(mundo.preso(id_actor(1)));
+        assert!(mundo.grupo().integrantes().is_empty());
+        assert!(mundo.trasladar(id_actor(1), id_lugar(1)).is_err());
+        let unir = OperacionMundo::IncorporarCompanero {
+            actor: id_actor(1),
+            lider: id_actor(0),
+        };
+        assert!(mundo.aplicar_lote(uno(unir.clone())).is_err());
+        // Cambia de captor: uno solo por vez.
+        mundo.aplicar_lote(uno(apresar(2))).unwrap();
+        assert!(!tiene(&mundo, TipoRelacion::PrisioneroDe, 0));
+        assert!(tiene(&mundo, TipoRelacion::PrisioneroDe, 2));
+        mundo
+            .aplicar_lote(uno(OperacionMundo::Liberar { actor: id_actor(1) }))
+            .unwrap();
+        assert!(!mundo.preso(id_actor(1)));
+        assert!(tiene(&mundo, TipoRelacion::LiberadoDe, 2));
+        mundo.aplicar_lote(uno(unir)).unwrap();
+        mundo.trasladar(id_actor(0), id_lugar(1)).unwrap();
+        assert_eq!(mundo.ubicacion_actor(id_actor(1)), Some(id_lugar(1)));
+    }
+
+    #[test]
+    fn los_eventos_cambian_lugares_y_relaciones_sin_reglas_propias() {
+        let mut mundo = Mundo::nuevo(datos_validos()).unwrap();
+        let uno = LoteOperaciones::uno;
+        let lugar = ExtremoRelacion::Lugar(id_lugar(0));
+        let marcar = |clave: &str| OperacionMundo::CambiarCaracteristicaElemento {
+            elemento: lugar,
+            caracteristica: caracteristica(clave),
+            presente: true,
+        };
+        mundo.aplicar_lote(uno(marcar("incendiada"))).unwrap();
+        assert!(
+            mundo
+                .lugar(id_lugar(0))
+                .unwrap()
+                .tiene_caracteristica(&caracteristica("incendiada"))
+        );
+        assert!(mundo.aplicar_lote(uno(marcar("acuatico"))).is_err());
+
+        let gobierna = |quien| {
+            (
+                TipoRelacion::Gobierna,
+                ExtremoRelacion::Actor(id_actor(quien)),
+            )
+        };
+        let crear = |(tipo, origen)| OperacionMundo::CrearRelacion {
+            tipo,
+            origen,
+            destino: lugar,
+        };
+        let quitar = |(tipo, origen)| OperacionMundo::QuitarRelacion {
+            tipo,
+            origen,
+            destino: lugar,
+        };
+        let gobernantes = |m: &Mundo| {
+            m.relaciones_de(lugar)
+                .unwrap()
+                .iter()
+                .filter_map(|&id| m.relacion(id))
+                .filter(|r| r.tipo() == TipoRelacion::Gobierna)
+                .map(Relacion::origen)
+                .collect::<Vec<_>>()
+        };
+        mundo.aplicar_lote(uno(crear(gobierna(2)))).unwrap();
+        // Un golpe: sale uno y entra otro, en el mismo lote.
+        mundo
+            .aplicar_lote(
+                LoteOperaciones::nuevo(vec![quitar(gobierna(2)), crear(gobierna(0))]).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(gobernantes(&mundo), vec![gobierna(0).1]);
+        // Las que tienen reglas propias no pasan por acá.
+        assert!(matches!(
+            mundo.aplicar_lote(uno(crear((TipoRelacion::Conoce, gobierna(0).1)))),
+            Err(ErrorOperacionMundo::RelacionConReglasPropias { .. })
+        ));
+    }
+
+    #[test]
     fn rechazos_de_traslado_no_cambian_el_mundo() {
         let casos = [
             (
@@ -3986,6 +4404,48 @@ fn mapa_ubicaciones(relaciones: &[Relacion]) -> BTreeMap<ExtremoRelacion, Extrem
         .map(|r| (r.origen, r.destino))
         .collect()
 }
+fn preso_en(relaciones: &[Relacion], actor: IdActor) -> bool {
+    relaciones
+        .iter()
+        .any(|r| r.tipo == TipoRelacion::PrisioneroDe && r.origen == ExtremoRelacion::Actor(actor))
+}
+
+/// Agrega la relación si no estaba; devuelve si la agregó.
+fn crear_relacion(
+    relaciones: &mut Vec<Relacion>,
+    tipo: TipoRelacion,
+    origen: ExtremoRelacion,
+    destino: ExtremoRelacion,
+) -> Result<bool, ErrorOperacionMundo> {
+    if relaciones.iter().any(|r| r.une(tipo, origen, destino)) {
+        return Ok(false);
+    }
+    let id = IdRelacion::desde_posicion(relaciones.len())
+        .map_err(|_| ErrorOperacionMundo::EstadoGrupoInconsistente)?;
+    relaciones.push(Relacion {
+        id,
+        tipo,
+        origen,
+        destino,
+        mercancia: None,
+    });
+    Ok(true)
+}
+
+/// Quita las que cumplen y renumera el resto: el id de una relación es su
+/// posición. Quien la llama tiene que rehacer los índices.
+fn quitar_relaciones(relaciones: &mut Vec<Relacion>, quitar: impl Fn(&Relacion) -> bool) -> bool {
+    let antes = relaciones.len();
+    relaciones.retain(|r| !quitar(r));
+    if relaciones.len() == antes {
+        return false;
+    }
+    for (posicion, r) in relaciones.iter_mut().enumerate() {
+        r.id = IdRelacion::desde_posicion(posicion).expect("posición menor que una ya válida");
+    }
+    true
+}
+
 fn situar_relacion(
     relaciones: &mut Vec<Relacion>,
     elemento: ExtremoRelacion,

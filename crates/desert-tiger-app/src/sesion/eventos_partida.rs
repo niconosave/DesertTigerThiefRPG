@@ -78,6 +78,12 @@ impl Partida {
                     return Err("el evento cambia el grupo de un viaje pendiente".into());
                 }
                 if activa
+                    && !interrumpir
+                    && (m.lider_de(m.actor_jugador()).is_some() || m.preso(m.actor_jugador()))
+                {
+                    return Err("el evento retiene al jugador en un viaje pendiente".into());
+                }
+                if activa
                     && m.actor(m.actor_jugador())
                         .is_none_or(|a| a.ubicacion() != ubicacion_directa)
                 {

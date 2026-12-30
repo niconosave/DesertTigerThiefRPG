@@ -467,7 +467,9 @@ eventos: [(
 )],
 ```
 
-Evento externo fechado, con los actores referenciados explícitamente:
+Evento externo fechado, con los actores referenciados explícitamente. (Desde el
+2026-12-30 la característica `prisionero` no existe: se pregunta por la relación
+`PrisioneroDe` y se libera con `op.liberar`, antes de trasladar.)
 
 ```ron
 (

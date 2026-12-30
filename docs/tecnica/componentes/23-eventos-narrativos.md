@@ -441,7 +441,7 @@ Consultas iniciales (validación estricta de cantidad y tipos de argumentos):
 | `mundo:actor_tiene(actor, caracteristica)` | Booleano. |
 | `mundo:lugar_tiene(lugar, caracteristica)` | Booleano. |
 | `mundo:ubicacion_actor(actor)` | Clave de Lugar o `nil` si está fuera del escenario. |
-| `mundo:en_grupo(actor)` | Compañero del Grupo; el jugador no pertenece a esa lista. |
+| `mundo:en_grupo(actor)` | Va con el jugador: en el grupo que encabeza, o en el mismo en el que va. Para el propio jugador es falso. |
 | `mundo:lider_de(actor)` | Clave de quien encabeza el grupo en el que va el actor, o `nil`. Cualquier personaje puede encabezar uno, también un NPC (diseño «fichas que valen», 2026-12-30). |
 | `mundo:hay_relacion(tipo, origen, destino, mercancia?)` | Booleano; extremos `{tipo,clave}`. |
 | `mundo:booleana(clave, defecto)` | Booleano; defecto solo si la variable no existe. |
@@ -692,13 +692,26 @@ distinto del jugador, en el mismo Lugar directo y fuera de un colectivo.~~ Desde
 el 2026-12-30 (diseño «fichas que valen», §3.1) la incorporación acepta un
 segundo argumento, `op.incorporar_companero(actor, lider)`; sin él, el líder es
 el jugador. Exige que los dos estén vivos, libres y en el mismo Lugar directo,
-fuera de un colectivo; que el actor no vaya con otro ni encabece a nadie, y que
-el líder no vaya en otro grupo. El jugador puede sumarse al grupo de un NPC:
+fuera de un colectivo, y que el actor no vaya con otro ni encabece a nadie. Si el
+líder va en otro grupo, el actor se suma a ese. El jugador puede sumarse al grupo de un NPC:
 entonces solo acampa y espera órdenes hasta que el líder lo lleve a otro lugar.
 La separación vale para cualquier grupo, también para el jugador que va en el de
 otro. Si el líder muere o cae preso, el grupo se deshace. Es idempotente y se
 confirma con el resto del lote, conservando su atomicidad.
 La composición no puede cambiar en un Viajar que después vaya a continuar.
+
+### Efectos sobre las fichas (2026-12-30)
+
+Diseño «fichas que valen», §3.3. Un elemento se escribe
+`{tipo="Lugar", clave="zarabad"}`; los tipos son `Actor`, `Lugar`, `Objeto`,
+`Concepto` y `Colectivo`.
+
+| Efecto | Qué hace |
+|---|---|
+| `op.anadir_caracteristica(quien, clave)`, `op.quitar_caracteristica(quien, clave)` | `quien` es la clave de un actor, o un elemento: actor, lugar u objeto. Rechaza `region`, `acuatico`, `puerto` y `fuera_del_mapa` cuando es un elemento. |
+| `op.crear_relacion(tipo, origen, destino)`, `op.quitar_relacion(tipo, origen, destino)` | Relaciones sin reglas propias, entre dos elementos. Crear una que ya está, o quitar una que no está, no hace nada. `PerteneceA` reemplaza al dueño anterior. |
+| `op.apresar(actor, captor)` | Queda prisionero de una sola persona y sale del grupo en el que iba. |
+| `op.liberar(actor)` | Deja de ser prisionero o esclavo de quien sea, y queda `LiberadoDe`. |
 
 `ctx:ahora().dia_absoluto` expone el ordinal del calendario, comenzando en cero
 el 1 de enero del año 1. Sirve para plazos relativos entre fechas reales, sin

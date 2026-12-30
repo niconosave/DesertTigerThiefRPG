@@ -1,5 +1,7 @@
 use super::*;
-use desert_tiger_core::{Caracteristica, ExtremoRelacion, LoteOperaciones, OperacionMundo};
+use desert_tiger_core::{
+    Caracteristica, ExtremoRelacion, LoteOperaciones, OperacionMundo, TipoRelacion,
+};
 
 fn fixture(incorporado: bool) -> Fixture {
     let f = Fixture::nuevo();
@@ -600,4 +602,49 @@ fn en_el_grupo_de_un_npc_el_jugador_acampa_y_espera_que_lo_lleve() {
         .unwrap();
     assert_eq!(p.mundo.ubicacion_grupo(), destino);
     assert_eq!(p.mundo.lider_de(jugador), Some(bandido));
+}
+#[test]
+fn un_evento_cambia_lugares_relaciones_y_cautiverio() {
+    let f = fixture(false);
+    f.escribir("golpe",&cita("golpe",1,"return true",r#"return {operaciones={
+        op.anadir_caracteristica({tipo="Lugar",clave="valle_fertil"},"incendiada"),
+        op.crear_relacion("Gobierna",{tipo="Actor",clave="cazador"},{tipo="Lugar",clave="valle_fertil"}),
+        op.apresar("dahran","cazador"),
+        op.liberar("dahran"),
+        op.apresar("sirviente","cazador")
+    },siguiente="fin"}"#,false));
+    let mut p = f.partida();
+    let claves = p.contenido.claves();
+    let valle = claves.lugar_por_clave("valle_fertil").unwrap();
+    let [cazador, dahran, sirviente] =
+        ["cazador", "dahran", "sirviente"].map(|k| claves.actor_por_clave(k).unwrap());
+    p.procesar(IntencionFrontend::ComenzarCampamento).unwrap();
+    let VistaSesion::Acampando(v) = p.vista() else {
+        panic!()
+    };
+    p.procesar(IntencionFrontend::AbandonarCampamento { campamento: v.id })
+        .unwrap();
+    estabilizar(&mut p);
+    let hay = |tipo, a, b| {
+        p.mundo
+            .relaciones()
+            .iter()
+            .any(|r| r.tipo() == tipo && r.origen() == a && r.destino() == b)
+    };
+    let actor = ExtremoRelacion::Actor;
+    assert!(
+        p.mundo
+            .lugar(valle)
+            .unwrap()
+            .tiene_caracteristica(&Caracteristica::nueva("incendiada".into()).unwrap())
+    );
+    assert!(hay(
+        TipoRelacion::Gobierna,
+        actor(cazador),
+        ExtremoRelacion::Lugar(valle)
+    ));
+    assert!(hay(TipoRelacion::LiberadoDe, actor(dahran), actor(cazador)));
+    assert!(!p.mundo.preso(dahran));
+    assert!(p.mundo.preso(sirviente));
+    assert!(!p.mundo.grupo().contiene(sirviente));
 }

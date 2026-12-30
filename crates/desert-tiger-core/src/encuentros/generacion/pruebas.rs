@@ -2177,6 +2177,44 @@ fn un_generico_que_captura_captura_en_nombre_del_jefe() {
 }
 
 #[test]
+fn sin_nadie_con_nombre_vivo_el_capturado_se_da_por_muerto() {
+    let m = palacio().bien(2, &["tesoro"]).mundo();
+    let e = Encuentro::generar(
+        &m,
+        &ClasesPersonaje::de_prueba(),
+        &situacion(Mision::Matar(actor(2))),
+        0,
+        &mut Fija(0),
+    )
+    .unwrap();
+    // El grupo cae entero, con un guardia sin nombre al lado.
+    let caer = |jefe_vivo: bool| {
+        let mut e = e.clone();
+        for f in e.fichas.iter_mut() {
+            if f.aliado {
+                f.golpes = 2;
+            } else if f.actor().is_some() && !jefe_vivo {
+                f.golpes = 3;
+            }
+        }
+        e.evaluar_conclusion().unwrap();
+        e
+    };
+    let con_jefe = caer(true);
+    assert!(!con_jefe.capturas.is_empty());
+    let sin_jefe = caer(false);
+    assert!(sin_jefe.capturas.is_empty());
+    for id in con_jefe.capturas.keys() {
+        assert!(sin_jefe.ficha(*id).unwrap().muerto());
+        assert_eq!(
+            sin_jefe.resultado.as_ref().unwrap().fichas[id],
+            ResultadoFicha::Muerto
+        );
+    }
+    assert_eq!(sin_jefe.desenlace, Some(Desenlace::Derrota));
+}
+
+#[test]
 fn el_campamento_sin_estratega_esta_sobre_una_loma() {
     for semilla in 0..12 {
         let p = recetas::Receta::Campamento(Terreno::Descampado, Defensa::Elevada)

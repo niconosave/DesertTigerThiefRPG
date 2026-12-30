@@ -1,6 +1,6 @@
 # Fichas que valen
 
-Estado: **aprobado** (2026-12-30), con los cambios de §7. Código autorizado. Es la etapa 1 de
+Estado: **implementado** (2026-12-30), con los cambios de §7 y los detalles de §8. Es la etapa 1 de
 [eventos para un mundo que anda solo](./eventos-para-un-mundo-que-anda-solo.md),
 §4. Lo marcado *(agregado mío)* es propuesta del asistente.
 
@@ -202,7 +202,8 @@ Cada una con su commit:
 
 1. **Grupos para todos** (§3.1), con la ficha (§3.4). **Hecha** (2026-12-30).
 2. **El prisionero de verdad** (§3.2), con el texto del final del combate.
-3. **Los efectos nuevos** (§3.3).
+   **Hecha** (2026-12-30).
+3. **Los efectos nuevos** (§3.3). **Hecha** (2026-12-30).
 
 ## 6. ~~Preguntas abiertas~~ Respondidas en §7
 
@@ -261,3 +262,29 @@ Ideas del proyecto anterior del usuario, que no estaban escritas en este:
    relación.
 4. **Visto bueno** para las tres partes.
 
+## 8. Cómo quedó (2026-12-30)
+
+- **Sumarse a alguien que va con otro es sumarse a ese grupo.** Pregunta del
+  usuario: ¿qué pasa si un evento suma a un NPC al grupo del jugador, y el
+  jugador va en el grupo de otro? El NPC entra al grupo en el que va el jugador,
+  que encabeza el otro. Si el NPC es justo el que lo encabeza, no cambia nada:
+  ya van juntos.
+- **Queda sin resolver** *(agregado mío)*: quien ya encabeza un grupo no puede
+  sumarse a otro, y el juego lo rechaza. Falta decidir si los suyos van con él y
+  si los recupera al irse. Mientras tanto, el evento tiene que separarlos antes.
+- **Un preso** no viaja, no va en ningún grupo y tiene un solo captor: si lo
+  apresa otro, cambia de manos. Un evento no puede apresar al jugador ni
+  sumarlo al grupo de otro en medio de un viaje, salvo que lo interrumpa.
+- **Un gobernante muerto en el combate ya no puede quedarse con los
+  capturados.** Antes se lo elegía igual.
+- **Características de lugares.** Un evento no puede dar ni quitar «puerto»,
+  «acuático», «región» ni «fuera del mapa»: las rutas se calculan una sola vez,
+  al empezar la partida. El proceso que destruya un puerto va a necesitar que se
+  puedan recalcular.
+- **«Vende» no la cambia un evento**, por lo mismo: de ella salen los pasajes en
+  barco. En §3.3 figuraba entre las libres. «Matado por» sí se puede crear.
+- **Los errores salen al jugar, no al cargar.** Mientras los efectos se pidan
+  desde Lua, el juego no puede revisarlos antes. Eso llega con el formato de la
+  etapa 2.
+- **Los efectos son procesos chicos.** Todavía no hay ninguno grande, como
+  destruir una ciudad.

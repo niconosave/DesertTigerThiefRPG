@@ -65,7 +65,7 @@ raíz y en el modo salir, retroceso no hace nada. `Enter` sigue alternando
 desplegar/colapsar desde cualquier encabezado, como estaba definido.
 
 Orden de las categorías en la ficha: `Salud`, los rasgos del elemento
-(`Naturaleza`, `Personalidad`, `Capacidades`, `Condición`, o en su lugar
+(`Naturaleza`, `Personalidad`, `Capacidades`, o en su lugar
 `Terreno y ambiente`, `Asentamiento`, `Obras y paso`, `Valor`), después las
 categorías de relaciones en el orden de §4, y al final `Otras`.
 
@@ -104,10 +104,13 @@ Es la rama que más crece (un explorador llega a 6), así que se subdivide:
 - **Cuerpo:** `fuerte`, `agil`.
 - **Disposición:** `conCamellos`.
 
-### Condición
+### ~~Condición~~
 
-`prisionero`, `esclavo`. (Son condición jurídica, no salud: el rescate se
-decide por la relación `PrisioneroDe`, no por esta etiqueta.)
+Quitada el 2026-12-30: «prisionero» y «esclavo» son solo relaciones
+([fichas que valen](./fichas-que-valen.md), §3.2).
+
+~~`prisionero`, `esclavo`. (Son condición jurídica, no salud: el rescate se
+decide por la relación `PrisioneroDe`, no por esta etiqueta.)~~
 
 ### Terreno y ambiente — solo lugares, con nivel 2
 

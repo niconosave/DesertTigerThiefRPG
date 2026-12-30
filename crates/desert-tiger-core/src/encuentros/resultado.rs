@@ -212,6 +212,23 @@ impl Encuentro {
             }
         }
         self.capturas = self.capturas_posibles();
+        // Sin nadie con nombre vivo que se lo lleve, el capturado se da por
+        // muerto (diseño «fichas que valen», §7.2).
+        let sin_captor: Vec<_> = self
+            .capturas
+            .iter()
+            .filter(|(_, captor)| {
+                self.ficha(**captor)
+                    .is_none_or(|c| self.captor_en_el_mundo(c).is_none())
+            })
+            .map(|(&f, _)| f)
+            .collect();
+        for id in sin_captor {
+            self.capturas.remove(&id);
+            if let Some(f) = self.fichas.iter_mut().find(|f| f.id == id) {
+                f.golpes = 3;
+            }
+        }
         let salieron = self
             .fichas
             .iter()
@@ -306,7 +323,13 @@ impl Encuentro {
         // cautiverio.
         let vivo = |f: &Ficha| (!f.muerto()).then(|| f.actor()).flatten();
         vivo(captor)
-            .or(self.gobernante.filter(|_| captor.de_la_ciudad()))
+            .or(self.gobernante.filter(|&g| {
+                captor.de_la_ciudad()
+                    && !self
+                        .fichas
+                        .iter()
+                        .any(|f| f.actor() == Some(g) && f.muerto())
+            }))
             .or_else(|| {
                 self.lider_defensores
                     .and_then(|l| self.ficha(l))

@@ -29,7 +29,6 @@ enum Grupo {
     Saberes,
     Cuerpo,
     Disposicion,
-    Condicion,
     TerrenoAmbiente,
     Relieve,
     AguaAmbiente,
@@ -63,7 +62,6 @@ impl Grupo {
             Grupo::Saberes => "Saberes y oficios",
             Grupo::Cuerpo => "Cuerpo",
             Grupo::Disposicion => "Disposición",
-            Grupo::Condicion => "Condición",
             Grupo::TerrenoAmbiente => "Terreno y ambiente",
             Grupo::Relieve => "Relieve",
             Grupo::AguaAmbiente => "Agua",
@@ -94,7 +92,6 @@ impl Grupo {
                 Grupo::Naturaleza => "N",
                 Grupo::Personalidad => "P",
                 Grupo::Capacidades | Grupo::Saberes | Grupo::Cuerpo | Grupo::Disposicion => "C",
-                Grupo::Condicion => "!",
                 Grupo::TerrenoAmbiente | Grupo::Relieve | Grupo::AguaAmbiente | Grupo::Recursos => {
                     "T"
                 }
@@ -120,7 +117,6 @@ impl Grupo {
             Grupo::Naturaleza => "♣",
             Grupo::Personalidad => "✦",
             Grupo::Capacidades | Grupo::Saberes | Grupo::Cuerpo | Grupo::Disposicion => "⚒",
-            Grupo::Condicion => "⛓",
             Grupo::TerrenoAmbiente | Grupo::Relieve | Grupo::AguaAmbiente | Grupo::Recursos => "▲",
             Grupo::Obras => "═",
             Grupo::Asentamiento => "⌂",
@@ -147,7 +143,6 @@ impl Grupo {
             Grupo::Capacidades | Grupo::Saberes | Grupo::Cuerpo | Grupo::Disposicion => {
                 Color::Yellow
             }
-            Grupo::Condicion => Color::Rgb(170, 60, 50),
             Grupo::TerrenoAmbiente | Grupo::Relieve | Grupo::AguaAmbiente | Grupo::Recursos => {
                 Color::Rgb(64, 160, 140)
             }
@@ -175,7 +170,6 @@ impl Grupo {
         match self {
             Grupo::Salud
             | Grupo::Personalidad
-            | Grupo::Condicion
             | Grupo::Enemigos
             | Grupo::Gobierno
             | Grupo::Valor
@@ -197,7 +191,6 @@ fn es_categoria_caracteristica(grupo: Grupo) -> bool {
             | Grupo::Naturaleza
             | Grupo::Personalidad
             | Grupo::Capacidades
-            | Grupo::Condicion
             | Grupo::TerrenoAmbiente
             | Grupo::Obras
             | Grupo::Asentamiento
@@ -420,7 +413,6 @@ fn ruta_caracteristica(clave: &str) -> Ruta {
     let directo = |g: Grupo| vec![g];
     match clave {
         "herido" | "incapacitado" | "muerto" | "cansado" | "esguince" => directo(Grupo::Salud),
-        "prisionero" | "esclavo" => directo(Grupo::Condicion),
         "hombreTigre" | "ogro" => directo(Grupo::Naturaleza),
         "orgulloso" | "calculador" | "severo" | "astuto" | "riguroso" => {
             directo(Grupo::Personalidad)

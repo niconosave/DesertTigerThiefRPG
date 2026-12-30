@@ -130,6 +130,28 @@ fn lugar(c: &CatalogoClaves, s: &Value) -> mlua::Result<IdLugar> {
     c.lugar_por_clave(&s)
         .ok_or_else(|| err(format!("Lugar inexistente {s}")))
 }
+/// Un elemento del mundo, escrito `{tipo="Lugar", clave="zarabad"}`.
+fn extremo(c: &CatalogoClaves, v: &Value) -> mlua::Result<ExtremoRelacion> {
+    let Value::Table(t) = v else {
+        return Err(err("extremo requiere tabla"));
+    };
+    campos(t, &["tipo", "clave"])?;
+    let k = t.get::<Value>("clave")?;
+    match campo(t, "tipo")?.as_str() {
+        "Objeto" => c
+            .objeto_por_clave(&string(&k)?)
+            .map(ExtremoRelacion::Objeto)
+            .ok_or_else(|| err("objeto desconocido")),
+        "Concepto" => c
+            .concepto_por_clave(&string(&k)?)
+            .map(ExtremoRelacion::Concepto)
+            .ok_or_else(|| err("concepto desconocido")),
+        "Colectivo" => Ok(ExtremoRelacion::Colectivo(colectivo(c, &k)?)),
+        "Actor" => Ok(ExtremoRelacion::Actor(actor(c, &k)?)),
+        "Lugar" => Ok(ExtremoRelacion::Lugar(lugar(c, &k)?)),
+        _ => Err(err("extremo inválido")),
+    }
+}
 fn valor(lua: &Lua, v: &ValorVariableGlobal) -> mlua::Result<Value> {
     Ok(match v {
         ValorVariableGlobal::Booleana(b) => Value::Boolean(*b),
@@ -476,7 +498,15 @@ impl Programa {
                     },
                 )?;
                 funcion(scope, &consultas, "en_grupo", 1, 1, true, move |_, v| {
-                    Ok(Value::Boolean(mundo.grupo().contiene(actor(c, &v[0])?)))
+                    // Va con el jugador: en su grupo, o en el mismo en el que
+                    // va él.
+                    let actor = actor(c, &v[0])?;
+                    let jugador = mundo.actor_jugador();
+                    let lider = mundo.lider_de(jugador).unwrap_or(jugador);
+                    Ok(Value::Boolean(
+                        actor != jugador
+                            && (actor == lider || mundo.grupo_de(lider).contiene(actor)),
+                    ))
                 })?;
                 // Quién encabeza el grupo en el que va alguien, o nil.
                 funcion(scope, &consultas, "lider_de", 1, 1, true, move |lua, v| {
@@ -518,29 +548,8 @@ impl Programa {
                             TipoRelacion::por_nombre(&tipo)
                                 .ok_or_else(|| err("tipo de relación desconocido"))?
                         };
-                        let extremo = |v: &Value| -> mlua::Result<ExtremoRelacion> {
-                            let Value::Table(t) = v else {
-                                return Err(err("extremo requiere tabla"));
-                            };
-                            campos(t, &["tipo", "clave"])?;
-                            let k = t.get::<Value>("clave")?;
-                            match campo(t, "tipo")?.as_str() {
-                                "Objeto" => c
-                                    .objeto_por_clave(&string(&k)?)
-                                    .map(ExtremoRelacion::Objeto)
-                                    .ok_or_else(|| err("objeto desconocido")),
-                                "Concepto" => c
-                                    .concepto_por_clave(&string(&k)?)
-                                    .map(ExtremoRelacion::Concepto)
-                                    .ok_or_else(|| err("concepto desconocido")),
-                                "Colectivo" => Ok(ExtremoRelacion::Colectivo(colectivo(c, &k)?)),
-                                "Actor" => Ok(ExtremoRelacion::Actor(actor(c, &k)?)),
-                                "Lugar" => Ok(ExtremoRelacion::Lugar(lugar(c, &k)?)),
-                                _ => Err(err("extremo inválido")),
-                            }
-                        };
-                        let mut a = extremo(&v[1])?;
-                        let mut b = extremo(&v[2])?;
+                        let mut a = extremo(c, &v[1])?;
+                        let mut b = extremo(c, &v[2])?;
                         if tipo == "Compra" {
                             std::mem::swap(&mut a, &mut b);
                         }
@@ -756,6 +765,59 @@ impl Programa {
                         },
                     )?;
 
+                    for (nombre, crear) in [("crear_relacion", true), ("quitar_relacion", false)] {
+                        funcion(scope, &ops, nombre, 3, 3, false, move |lua, v| {
+                            let nombre_tipo = string(&v[0])?;
+                            let tipo = TipoRelacion::por_nombre(&nombre_tipo)
+                                .ok_or_else(|| err("tipo de relación desconocido"))?;
+                            if !tipo.cambia_por_evento() {
+                                return Err(err(format!(
+                                    "{nombre_tipo} tiene reglas propias: {}",
+                                    match tipo {
+                                        TipoRelacion::GuardadoEn | TipoRelacion::LlevadoPor =>
+                                            "usá op.situar_elemento",
+                                        TipoRelacion::PrisioneroDe
+                                        | TipoRelacion::EsclavoDe
+                                        | TipoRelacion::LiberadoDe
+                                        | TipoRelacion::SalvadoPor =>
+                                            "usá op.apresar, op.esclavizar u op.liberar",
+                                        TipoRelacion::Conoce => "usá op.registrar_conocimiento",
+                                        _ => "no cambia durante la partida",
+                                    }
+                                )));
+                            }
+                            let (origen, destino) = (extremo(c, &v[1])?, extremo(c, &v[2])?);
+                            let op = if crear {
+                                OperacionMundo::CrearRelacion {
+                                    tipo,
+                                    origen,
+                                    destino,
+                                }
+                            } else {
+                                OperacionMundo::QuitarRelacion {
+                                    tipo,
+                                    origen,
+                                    destino,
+                                }
+                            };
+                            Ok(Value::UserData(lua.create_userdata(Operacion(op))?))
+                        })?;
+                    }
+                    funcion(scope, &ops, "apresar", 2, 2, false, move |lua, v| {
+                        Ok(Value::UserData(lua.create_userdata(Operacion(
+                            OperacionMundo::RegistrarCautiverio {
+                                actor: actor(c, &v[0])?,
+                                captor: actor(c, &v[1])?,
+                            },
+                        ))?))
+                    })?;
+                    funcion(scope, &ops, "liberar", 1, 1, false, move |lua, v| {
+                        Ok(Value::UserData(lua.create_userdata(Operacion(
+                            OperacionMundo::Liberar {
+                                actor: actor(c, &v[0])?,
+                            },
+                        ))?))
+                    })?;
                     funcion(scope, &ops, "esclavizar", 2, 2, false, move |lua, v| {
                         Ok(Value::UserData(lua.create_userdata(Operacion(
                             OperacionMundo::RegistrarEsclavitud {
@@ -769,9 +831,20 @@ impl Programa {
                         ("quitar_caracteristica", true),
                     ] {
                         funcion(scope, &ops, nombre, 2, 2, false, move |lua, v| {
-                            let actor = actor(c, &v[0])?;
                             let caracteristica =
                                 Caracteristica::nueva(string(&v[1])?).map_err(err)?;
+                            // Una clave sola es un actor; una tabla, cualquier
+                            // elemento.
+                            if matches!(v[0], Value::Table(_)) {
+                                return Ok(Value::UserData(lua.create_userdata(Operacion(
+                                    OperacionMundo::CambiarCaracteristicaElemento {
+                                        elemento: extremo(c, &v[0])?,
+                                        caracteristica,
+                                        presente: !quitar,
+                                    },
+                                ))?));
+                            }
+                            let actor = actor(c, &v[0])?;
                             let op = if quitar {
                                 OperacionMundo::QuitarCaracteristicaActor {
                                     actor,
