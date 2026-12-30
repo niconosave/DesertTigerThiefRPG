@@ -1,7 +1,8 @@
 # La preparación antes del combate
 
 Estado: **en discusión** (2026-12-27). Propuesta en §4–§6, corregida en §8 a §12;
-lo que queda abierto, en §9.
+lo que queda abierto, en §9. Quién propone, el espía y el vigía: propuesta en
+§27 (2026-12-29).
 
 ## 1. Lo que dijo el usuario
 
@@ -1411,7 +1412,8 @@ se empieza sin alarma (§26.2).
 
 Va con lo que pensaba el usuario. Ajustado con §21.2 *(agregado mío)*:
 
-- **Si el espía no pasó**, la carga.
+- ~~**Si el espía no pasó**, la carga.~~ Cambiado en §27.4: decide el
+  chequeo del vigía.
 - **Si pasó**, ~~el de hoy: asaltar, o escondido si alguno desconfía del grupo o
   si lo que buscan está en lo privado~~ asaltar sin alarma (§25.2, para
   confirmar).
@@ -1814,9 +1816,11 @@ armadura ligera, el caballero va sin armadura (§21.7).
 
 Regla del usuario:
 
-- **El camino básico no se elige.** Sale del espía: si pasó el chequeo, es el
+- **El camino básico no se elige.** ~~Sale del espía: si pasó el chequeo, es el
   **asalto sin alarma**; si no, el **ataque con la alarma dada**. La carga no es
-  una opción para el jugador.
+  una opción para el jugador.~~ Cambiado en §27: es el asalto sin alarma, y el
+  chequeo del vigía decide si los ven venir; la carga es una opción si alguien
+  con honor la propone.
 - **Los caminos especiales o distintos necesitan que alguien los proponga.** Si
   nadie propone nada, el grupo toma el camino básico. Son los personajes los
   que proponen el plan.
@@ -1897,3 +1901,154 @@ contenido, el grupo de prueba y las personalidades de los personajes. Va en el
 [contrato 21](../tecnica/acciones/21-preparacion-antes-del-combate.md) (§3, §9 y
 §12) y en el
 [PLAN-2026-103](../planes/completados/2026-12-28-103-preparacion-antes-del-combate.md).
+
+## 27. Quién propone, el espía y el vigía (2026-12-29)
+
+Estado: **propuesta, sin código**.
+
+### 27.1. Lo que encontró el usuario
+
+Eligió «vamos directo» y el grupo fue escondido. Revisé el código: el **asalto
+sin alarma** (§21.3, §22.4, §25.2) **nunca se programó**. Al armar el lugar, si
+hay guardias en su puesto, el plan del grupo pasa de asaltar a colarse o a
+emboscar, y el camino básico no lo vuelve a asaltar. Mandarse sin plan da lo
+mismo, porque va con el camino básico.
+
+### 27.2. La regla: alguien lo tiene que proponer
+
+Regla del usuario: **no alcanza con que algo sea posible; alguien lo tiene que
+proponer.** Es un juego de rol. El jugador sabe cosas que vienen de todo tipo de
+lugares, pero los personajes trabajan con lo que saben ellos.
+
+- **El combate por defecto es el asalto sin dar la alarma.** Es lo que hacen los
+  personajes si nadie propone otra cosa: no espían, no se esconden y no dan la
+  alarma. Van derecho y a la vista (§26.2).
+- **El personaje del jugador cuenta** para proponer, como en §25.2.
+- **El agresivo es impaciente**, nada más: no tiene nada que ver con
+  esconderse o no. Propone mandarse sin plan (§24.2), y eso solo quiere decir
+  que no hay globo: van con el combate por defecto y el equipo de siempre.
+- **Mostrarse al enemigo pide una razón de honor**, no una personalidad: una
+  razón cultural para avanzar al ataque a la vista. Hoy sale de la clase: el
+  caballero, el guerrero ligero y el guerrero pesado, que tienen un honor que
+  mantener. Más adelante también de ciertas culturas.
+
+| Qué | Quién lo propone | Cómo aparece |
+|---|---|---|
+| El combate por defecto | Nadie: es lo que hacen | Siempre |
+| Espiar | Alguien cauto (§24.3: el astuto) o alguien que conoce el lugar | Sin pregunta: el espía va solo (§27.3) |
+| Ir a la carga | Un caballero o un guerrero, ligero o pesado | Una opción del globo (§27.5) |
+| Ir escondido | Alguien cauto o que conoce el lugar, y el espía encontró la forma | Una opción del globo, como hoy |
+| Mandarse sin plan | Alguien agresivo | La pregunta antes del globo, como hoy |
+| Retirarse | Nadie | Siempre |
+
+### 27.3. El espía
+
+- **La idea y el que va son cosas distintas.** Ser cauto o conocer el lugar es
+  la condición para que **a alguien se le ocurra** espiar. El que va es **el más
+  capaz**, aunque no sea a quien se le ocurrió. Un bandido agresivo puede ser
+  el mejor espía del grupo, pero si nadie tiene la idea, no va.
+- **La capacidad viene del oficio, no de la personalidad.** Ser cauto no hace a
+  nadie mejor espía. Hoy ya es así: el bono sale de la clase (§22.5) y de ser
+  explorador.
+- **Si nadie tiene la idea, no se espía.** No hay relato del espía: el grupo va
+  con lo que sabe.
+- **Si el espía encuentra cómo llevar a todos**, le da al grupo un bono contra
+  el vigía (§27.4). El bono vale solo si el grupo va con la armadura que pidió
+  el espía o con una más liviana. Si van más cargados, lo pierden.
+- **Si no encuentra la forma**, no hay bono. Ya no es la alarma segura, como
+  decía §21.3: decide el vigía.
+
+### 27.4. El vigía
+
+Una acción nueva: **vigilar**. La hace el bando atacado.
+
+- **Cuándo**: al empezar el ataque, se tira el chequeo del vigía. Si sale bien,
+  vieron venir al grupo y el combate empieza con la alarma dada. Si sale mal,
+  es el asalto sin alarma.
+- **Con el bono del espía, el vigía falla solo**, sin tirar.
+- **Sin el bono**, tira normal. Un grupo que no espió, o cuyo espía no encontró
+  la forma, todavía puede llegar sin que lo vean si los vigías están
+  distraídos. Pero lo más probable es que los vean.
+- **Cualquiera puede vigilar**, como cualquiera puede espiar. Algunos tienen
+  más bono, y **por la clase, no por la personalidad**: el bandido, el guerrero
+  ligero, el guerrero pesado y el cazador.
+- **Tira el mejor vigía** del bando atacado, como el espía es el mejor del
+  grupo *(agregado mío, aprobado)*.
+- **Lo que le hace más fácil ver al grupo** son las mismas cosas que le hacen
+  más difícil al espía: que el grupo sea grande y que vaya con armadura pesada.
+  **De noche le cuesta más** *(agregado mío, aprobado)*.
+- **La regla no depende de qué bando es el del jugador.** Más adelante el grupo
+  del jugador puede ser el que defiende: el vigía va a ser uno de los suyos, y
+  el espía, uno del rival.
+- Los números los improviso yo en el contrato, como los del espía (§25.4).
+
+Lo que reemplaza: hoy, en el campo, sin espía o con un espía que no encontró la
+forma, la alarma es segura. En la ciudad no hay alarma nunca (§26.2). Con esta
+regla, en el campo todo pasa por el chequeo del vigía. Para la ciudad, ver la
+duda de §27.8.
+
+### 27.5. La carga
+
+- **Una opción del globo**, que aparece si en el grupo hay un caballero o un
+  guerrero, ligero o pesado. Puede ser el personaje del jugador.
+- **Da la alarma siempre**: los defensores saben desde el principio. El
+  combate por defecto, en cambio, depende del vigía.
+- **Quién lo dice**: si el que tiene honor no es el personaje del jugador, lo
+  dice durante el relato («no, mejor de frente», §19). Si el único con honor
+  es el personaje del jugador, nadie lo dice, pero la opción aparece igual.
+
+### 27.6. La escena
+
+- **Empieza con el espía ya de vuelta.** Antes hubo una conversación que no se
+  ve: al cauto se le ocurrió mandar a alguien a mirar, el líder le pidió al
+  más capaz que fuera, y el espía fue y volvió. Cuando el jugador ve la escena
+  ya pasó un rato, y el espía le cuenta al líder lo que vio. La primera frase
+  la dice el líder y deja entender eso *(agregado mío)*: «{espia}, volviste.
+  ¿Qué viste?». Reemplaza a «{espia}, andá a ver qué hay».
+- **Sin espía**, la escena es el planteo del líder y el globo. «Nadie puede
+  acercarse a mirar. Vamos a ciegas.» ~~queda~~ se borra *(agregado mío)*: si a
+  nadie se le ocurrió espiar, nadie lo nota.
+- **La noche.** Cuando el espía propone volver de noche, aclara que va a tener
+  que ir a mirar de nuevo, porque de noche no sabe quién va a estar dónde, y
+  que pueden perder la oportunidad. Así el jugador entiende que elegir la
+  noche es repetir todo y que puede salir peor. El juego ya lo hace (de noche
+  se espía de nuevo); falta que el espía lo diga.
+- **La transición a la noche.** Si el líder elige la noche, la pantalla se
+  oscurece y se vuelve a aclarar, para que se entienda que pasó el tiempo.
+  Después el espía cuenta de nuevo.
+- **El orden de los diálogos**: al usuario a veces le suena raro cómo se
+  encadenan las frases. Lo reviso con el orden nuevo de la escena.
+
+### 27.7. Los comentarios entre oficios
+
+De lo hablado en §10 y §19 («el batidor, el ladrón y el bandido saben de
+esto, pero distinto, y se critican entre ellos»; cada frase pide una clase y
+una personalidad para que salga de vez en cuando) entró muy poco: cuatro
+comentarios, dos de las entradas especiales y dos de los guardias.
+
+La propuesta es sumar comentarios después de cada cosa que cuenta el espía:
+uno del oficio (el ladrón, el bandido o el hostigador que no espió, desde lo
+suyo) y uno de personalidad. El que tiene honor también comenta cuando el
+espía encontró cómo llevar a todos (§27.5). Algunos ejemplos *(agregado mío;
+la primera tanda de frases la improviso yo, §25.4, y el usuario la cambia)*:
+
+| Después de | Quién | Ejemplo |
+|---|---|---|
+| El ladrón cuenta cómo llegar sin que los vean | Un bandido | «Mucha pared y mucho techo. Yo prefiero el monte.» |
+| El bandido cuenta los vigías | Un ladrón | «¿Y las puertas? Nadie miró las puertas.» |
+| El espía cuenta los guardias | Un hostigador | «Desde lejos se cuentan mejor.» |
+| El espía encontró cómo llevar a todos | Un caballero o un guerrero | «No vinimos a escondernos. Mejor de frente.» |
+
+### 27.8. Lo que queda tachado y las dudas
+
+- §21.3: «si el espía no pasó, la carga» se cambia por el chequeo del vigía.
+- §25.2: el camino básico ya no sale solo del espía, también del vigía.
+
+Dudas *(agregado mío)*:
+
+1. **La ciudad.** El usuario dijo que en la ciudad no hay vigías, porque va
+   gente caminando por la calle y no se sabe quién es enemigo, y también que
+   cualquiera puede vigilar. ¿En la ciudad nadie tira y se empieza siempre sin
+   alarma (§26.2 queda), o tira el vigía con un castigo grande?
+2. **El hostigador.** Espía bien en el campo (§22.5). ¿También es buen vigía, o
+   solo el bandido, los guerreros y el cazador?
