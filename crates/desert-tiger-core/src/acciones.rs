@@ -88,7 +88,8 @@ pub fn destinos_disponibles(mundo: &Mundo, actor: IdActor) -> Result<Vec<IdLugar
     if actual.caracteristicas().any(|c| c.como_str() == "muerto") {
         return Err(RechazoAccion::JugadorMuerto);
     }
-    if actor != mundo.actor_jugador() && mundo.grupo().contiene(actor) {
+    // Quien va en el grupo de otro no elige adónde ir, tampoco el jugador.
+    if mundo.lider_de(actor).is_some() {
         return Err(RechazoAccion::IntegranteDelGrupo);
     }
     if matches!(actual.ubicacion(), crate::UbicacionActor::EnColectivo(_)) {

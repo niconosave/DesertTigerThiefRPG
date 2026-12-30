@@ -409,6 +409,9 @@ No se reescriben archivos ni se omiten invariantes estructurales de Rust.
 `op.trasladar_npc(actor, lugar)` solicita `TrasladarNpcNarrativo`. Exige NPC
 independiente con ubicación local, destino local válido distinto del origen;
 rechaza jugador, compañeros y externos. No busca rutas ni añade costes o RNG.
+Desde el 2026-12-30 rechaza a quien va en cualquier grupo, y un NPC que encabeza
+un grupo lo lleva entero, aunque en él vaya el jugador (diseño «fichas que
+valen», §3.1).
 No se expone la operación genérica que también puede mover al grupo.
 
 `op.registrar_rescate(rescatado, rescatador)` solicita RegistrarRescate e incorpora

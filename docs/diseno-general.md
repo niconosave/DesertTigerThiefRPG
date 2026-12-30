@@ -200,8 +200,15 @@ equivale por sí sola a la condición de esclavo, prisionero o servidor de otra 
 
 ### Grupo
 
-El grupo representa exclusivamente a los compañeros del actor jugador. El actor
-jugador no es un integrante del grupo, aunque siempre permanece junto a él. La
+~~El grupo representa exclusivamente a los compañeros del actor jugador. El actor
+jugador no es un integrante del grupo, aunque siempre permanece junto a él.~~
+Desde el 2026-12-30 ([fichas que valen](./diseno/fichas-que-valen.md), §3.1)
+cualquier personaje puede encabezar un grupo, y cada personaje va a lo sumo en
+uno. El que encabeza no es integrante y lleva a su grupo cuando viaja. El grupo
+del jugador es el que encabeza su personaje; el jugador también puede ir en el
+grupo de un NPC, y entonces acampa y espera órdenes, como en un colectivo. No es
+una relación, aunque puede ir junto con una. Si el que encabeza muere o cae
+preso, el grupo se deshace. La
 primera versión comenzará con al menos un compañero; su identidad se elegirá al
 diseñar el setting.
 

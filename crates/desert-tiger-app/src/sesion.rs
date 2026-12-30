@@ -160,6 +160,8 @@ pub enum VistaSesion {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VistaMundo {
     pub colectivo: Option<Box<VistaColectivo>>,
+    /// Quien encabeza el grupo en el que va el jugador, si va en el de otro.
+    pub va_con: Option<IdActor>,
     pub mapa: VistaMapa,
     pub lugares: Vec<VistaLugar>,
     pub lugar_jugador: IdLugar,
@@ -682,7 +684,7 @@ impl Partida {
                 self.vista = VistaSesion::Acampando(VistaCampamento {
                     descanso_cubierto: false,
                     colectivo: mundo.colectivo.clone(),
-                    puede_esperar_ordenes: mundo.colectivo.is_some(),
+                    puede_esperar_ordenes: mundo.colectivo.is_some() || mundo.va_con.is_some(),
                     id: IdCampamento(ordinal),
                     lugar: mundo.lugar_jugador,
                     integrantes,
@@ -930,7 +932,10 @@ impl Partida {
         let mut ctx = if let Some(espera) = &self.espera {
             let mut c = self.contexto_sesion(ClasePunto::AccionTerminada);
             c.accion = Some("esperarOrdenes");
-            c.objetivo = Some(crate::ExtremoRelacion::Colectivo(espera.colectivo));
+            c.objetivo = Some(match espera.quien {
+                espera::QuienOrdena::Colectivo(id) => crate::ExtremoRelacion::Colectivo(id),
+                espera::QuienOrdena::Grupo(lider) => crate::ExtremoRelacion::Actor(lider),
+            });
             c
         } else if let Some(a) = &self.ataque {
             let mut c = self.contexto_sesion(ClasePunto::AccionTerminada);
@@ -1219,9 +1224,13 @@ fn proyectar_mundo(
         .caracteristicas()
         .any(|c| c.como_str() == "muerto");
     let colectivo = proyectar_colectivo(m, c)?;
+    // En el grupo de otro, el jugador acampa y espera órdenes, como en un
+    // colectivo (diseño «fichas que valen», §3.1).
+    let va_con = m.lider_de(m.actor_jugador());
     let acciones = if muerto {
         Vec::new()
     } else if colectivo.is_some()
+        || va_con.is_some()
         || ataque::cautivo(m, m.actor_jugador())
         || m.actor(m.actor_jugador())
             .is_some_and(|a| a.caracteristicas().any(|c| c.como_str() == "incapacitado"))
@@ -1248,6 +1257,7 @@ fn proyectar_mundo(
     let (celdas, visibilidad) = vision.proyectar(mapa);
     Ok(VistaMundo {
         colectivo,
+        va_con,
         mapa: VistaMapa {
             ancho: mapa.ancho(),
             alto: mapa.alto(),
@@ -1287,11 +1297,13 @@ fn proyectar_mundo(
             .ubicacion_actor(m.actor_jugador())
             .ok_or("jugador sin Lugar")?,
         jugador,
-        companeros: m
-            .grupo()
-            .integrantes()
-            .iter()
-            .map(|&id| proyectar_actor(c, id))
+        // Los que viajan con el jugador: su grupo, o el que encabeza el grupo
+        // en el que va y el resto de sus integrantes.
+        companeros: va_con
+            .into_iter()
+            .chain(va_con.map_or(m.grupo(), |l| m.grupo_de(l)).integrantes().iter().copied())
+            .filter(|&id| id != m.actor_jugador())
+            .map(|id| proyectar_actor(c, id))
             .collect::<Result<_, _>>()?,
         acciones,
         causa_indisponibilidad: if muerto {

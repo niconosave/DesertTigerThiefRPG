@@ -183,9 +183,13 @@ fn apertura_pruebas_reclutamiento_revierte_el_lote_y_no_duplica_companeros() {
         p.mundo
             .aplicar_lote(
                 LoteOperaciones::nuevo(vec![
-                    OperacionMundo::IncorporarCompanero { actor: bandido },
                     OperacionMundo::IncorporarCompanero {
-                        actor: desert_tiger_core::IdActor::desde_posicion(999).unwrap()
+                        actor: bandido,
+                        lider: p.mundo.actor_jugador()
+                    },
+                    OperacionMundo::IncorporarCompanero {
+                        actor: desert_tiger_core::IdActor::desde_posicion(999).unwrap(),
+                        lider: p.mundo.actor_jugador()
                     }
                 ])
                 .unwrap()
@@ -197,6 +201,7 @@ fn apertura_pruebas_reclutamiento_revierte_el_lote_y_no_duplica_companeros() {
         p.mundo
             .aplicar_lote(LoteOperaciones::uno(OperacionMundo::IncorporarCompanero {
                 actor: bandido,
+                lider: p.mundo.actor_jugador(),
             }))
             .unwrap();
     }

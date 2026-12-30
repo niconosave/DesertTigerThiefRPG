@@ -553,3 +553,51 @@ fn traslados_sin_relato_recuerdan_cada_posicion_confirmada_del_grupo() {
     estabilizar(&mut p);
     assert_eq!(p.vision.proyectar(&p.mapa), esperada.proyectar(&p.mapa));
 }
+#[test]
+fn en_el_grupo_de_un_npc_el_jugador_acampa_y_espera_que_lo_lleve() {
+    let f = fixture(false);
+    f.escribir(
+        "partir",
+        &cita(
+            "partir",
+            1,
+            "return true",
+            r#"return {operaciones={op.trasladar_npc("bandido","valle_fertil")},siguiente="fin"}"#,
+            false,
+        ),
+    );
+    let mut p = f.partida();
+    let jugador = p.mundo.actor_jugador();
+    let bandido = p.contenido.claves().actor_por_clave("bandido").unwrap();
+    let lugar = p.mundo.ubicacion_grupo();
+    let mut ops: Vec<_> = p
+        .mundo
+        .grupo()
+        .integrantes()
+        .iter()
+        .map(|&actor| OperacionMundo::SepararCompanero { actor, lugar })
+        .collect();
+    ops.push(OperacionMundo::IncorporarCompanero {
+        actor: jugador,
+        lider: bandido,
+    });
+    p.mundo
+        .aplicar_lote(LoteOperaciones::nuevo(ops).unwrap())
+        .unwrap();
+    p.mundo_visible = proyectar_mundo(&p.mundo, &p.mapa, &p.contenido, &p.vision, None).unwrap();
+    p.vista = VistaSesion::Disponible(p.mundo_visible.clone());
+    let m = p.mundo_visible();
+    assert_eq!(m.va_con, Some(bandido));
+    assert_eq!(m.acciones, vec![AccionDisponible::Acampar]);
+    assert!(m.companeros.iter().any(|a| a.id == bandido));
+    abrir_espera(&mut p);
+    avanzar(&mut p);
+    assert!(matches!(p.vista(), VistaSesion::Disponible(_)));
+    let destino = p
+        .contenido
+        .claves()
+        .lugar_por_clave("valle_fertil")
+        .unwrap();
+    assert_eq!(p.mundo.ubicacion_grupo(), destino);
+    assert_eq!(p.mundo.lider_de(jugador), Some(bandido));
+}

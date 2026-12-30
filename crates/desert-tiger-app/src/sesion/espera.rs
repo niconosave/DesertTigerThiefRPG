@@ -1,10 +1,28 @@
 use super::*;
 
+/// De quién espera órdenes el jugador.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum QuienOrdena {
+    Colectivo(IdColectivo),
+    /// El que encabeza el grupo en el que va el jugador.
+    Grupo(IdActor),
+}
 pub(super) struct EsperaOrdenes {
     pub id: IdEspera,
-    pub colectivo: IdColectivo,
+    pub quien: QuienOrdena,
+    /// Dónde estaba el jugador al empezar el último intervalo.
+    pub lugar: IdLugar,
     pub intervalo: u64,
     pub cancelar: bool,
+}
+impl Partida {
+    fn quien_ordena(&self) -> Option<QuienOrdena> {
+        let jugador = self.mundo.actor_jugador();
+        self.mundo
+            .colectivo_de(jugador)
+            .map(QuienOrdena::Colectivo)
+            .or(self.mundo.lider_de(jugador).map(QuienOrdena::Grupo))
+    }
 }
 impl Partida {
     pub(super) fn procesar_espera(
@@ -22,9 +40,8 @@ impl Partida {
                 if !camp.puede_esperar_ordenes || self.acampada.is_none() {
                     return Err(ErrorIntencion::FaseIncompatible);
                 }
-                let colectivo = self
-                    .mundo
-                    .colectivo_de(self.mundo.actor_jugador())
+                let quien = self
+                    .quien_ordena()
                     .ok_or(ErrorIntencion::FaseIncompatible)?;
                 if self.mundo_visible.causa_indisponibilidad.is_some() {
                     return Err(ErrorIntencion::FaseIncompatible);
@@ -35,7 +52,8 @@ impl Partida {
                     .ok_or(ErrorIntencion::FaseIncompatible)?;
                 self.espera = Some(EsperaOrdenes {
                     id: IdEspera(self.ordinal),
-                    colectivo,
+                    quien,
+                    lugar: self.mundo.ubicacion_grupo(),
                     intervalo: 0,
                     cancelar: false,
                 });
@@ -46,11 +64,13 @@ impl Partida {
                 if !matches!(self.vista, VistaSesion::EsperandoOrdenes(_)) {
                     return Err(ErrorIntencion::FaseIncompatible);
                 }
+                let lugar = self.mundo.ubicacion_grupo();
                 let e = self
                     .espera
                     .as_mut()
                     .filter(|e| e.id == espera && e.intervalo == intervalo && !e.cancelar)
                     .ok_or(ErrorIntencion::FaseIncompatible)?;
+                e.lugar = lugar;
                 e.intervalo = e
                     .intervalo
                     .checked_add(1)
@@ -114,7 +134,8 @@ impl Partida {
                 .is_some_and(|a| a.descanso_cubierto()),
             lugar: m.lugar_jugador,
             colectivo: m.colectivo.clone(),
-            puede_esperar_ordenes: m.colectivo.is_some() && m.causa_indisponibilidad.is_none(),
+            puede_esperar_ordenes: (m.colectivo.is_some() || m.va_con.is_some())
+                && m.causa_indisponibilidad.is_none(),
             integrantes: m
                 .companeros
                 .iter()
@@ -130,16 +151,21 @@ impl Partida {
     pub(super) fn terminar_cierre(&mut self) -> Result<(), String> {
         self.cierre = None;
         if let Some(e) = self.espera.as_ref() {
-            let compatible = self.mundo.colectivo_de(self.mundo.actor_jugador())
-                == Some(e.colectivo)
+            let compatible = self.quien_ordena() == Some(e.quien)
                 && self.mundo_visible.causa_indisponibilidad.is_none();
+            // El colectivo actúa cuando un evento lo mueve o lo usa; el que
+            // encabeza, cuando se lleva al grupo a otro lugar.
+            let actuo = match e.quien {
+                QuienOrdena::Colectivo(c) => self.eventos.actividades.contains(&c),
+                QuienOrdena::Grupo(_) => self.mundo.ubicacion_grupo() != e.lugar,
+            };
             if compatible && e.cancelar {
                 self.espera = None;
                 self.ordinal = self.ordinal.checked_add(1).ok_or("IDs agotados")?;
                 self.reconstruir_campamento(IdCampamento(self.ordinal))?;
                 return Ok(());
             }
-            if compatible && !self.eventos.actividades.contains(&e.colectivo) {
+            if compatible && !actuo {
                 self.publicar_espera();
                 return Ok(());
             }

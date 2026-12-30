@@ -558,9 +558,24 @@ impl Actor {
     }
 }
 
+/// Los que van con alguien que los encabeza. El que encabeza no es
+/// integrante. Cualquier personaje puede encabezar uno, y cada personaje va a
+/// lo sumo en uno (diseño «fichas que valen», §3.1).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Grupo {
     integrantes: Vec<IdActor>,
+}
+
+static GRUPO_VACIO: Grupo = Grupo {
+    integrantes: Vec::new(),
+};
+
+/// Quién encabeza el grupo en el que va `actor`, si va en alguno.
+fn lider_en(grupos: &BTreeMap<IdActor, Grupo>, actor: IdActor) -> Option<IdActor> {
+    grupos
+        .iter()
+        .find(|(_, g)| g.contiene(actor))
+        .map(|(&lider, _)| lider)
 }
 
 impl Grupo {
@@ -586,7 +601,8 @@ pub struct Mundo {
     colectivos: Vec<ActorColectivo>,
     miembros_por_colectivo: Vec<Vec<IdActor>>,
     actor_jugador: IdActor,
-    grupo: Grupo,
+    /// Por quien encabeza; sin grupos vacíos.
+    grupos: BTreeMap<IdActor, Grupo>,
     variables_globales: BTreeMap<ClaveVariableGlobal, ValorVariableGlobal>,
     relaciones: Vec<Relacion>,
     relaciones_por_lugar: Vec<Vec<IdRelacion>>,
@@ -1021,9 +1037,12 @@ impl Mundo {
             colectivos,
             actores,
             actor_jugador: datos.actor_jugador,
-            grupo: Grupo {
-                integrantes: datos.companeros,
-            },
+            grupos: BTreeMap::from([(
+                datos.actor_jugador,
+                Grupo {
+                    integrantes: datos.companeros,
+                },
+            )]),
             variables_globales,
             relaciones,
             relaciones_por_lugar,
@@ -1050,8 +1069,20 @@ impl Mundo {
         self.actor_jugador
     }
 
+    /// El grupo que encabeza el personaje del jugador; vacío si va en el de
+    /// otro.
     pub fn grupo(&self) -> &Grupo {
-        &self.grupo
+        self.grupo_de(self.actor_jugador)
+    }
+
+    /// El grupo que encabeza `lider`; vacío si no encabeza ninguno.
+    pub fn grupo_de(&self, lider: IdActor) -> &Grupo {
+        self.grupos.get(&lider).unwrap_or(&GRUPO_VACIO)
+    }
+
+    /// Quién encabeza el grupo en el que va `actor`, si va en alguno.
+    pub fn lider_de(&self, actor: IdActor) -> Option<IdActor> {
+        lider_en(&self.grupos, actor)
     }
 
     pub fn ubicacion_grupo(&self) -> IdLugar {
@@ -1150,17 +1181,19 @@ impl Mundo {
                 }
             }
         }
-        if let Some(lugar) = self.ubicacion_actor(self.actor_jugador) {
-            if self
-                .grupo
-                .integrantes
-                .iter()
-                .any(|&a| self.ubicacion_actor(a) != Some(lugar))
+        if self.ubicacion_actor(self.actor_jugador).is_none() {
+            return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+        }
+        for (&lider, grupo) in &self.grupos {
+            let lugar = self.ubicacion_actor(lider);
+            if lugar.is_none()
+                || grupo
+                    .integrantes
+                    .iter()
+                    .any(|&a| self.ubicacion_actor(a) != lugar)
             {
                 return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
             }
-        } else {
-            return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
         }
         colectivos::limpiar_lideres(&mut self.colectivos, &self.actores);
         self.miembros_por_colectivo = colectivos::indexar(&self.actores, self.colectivos.len());
@@ -1401,7 +1434,7 @@ impl Mundo {
         let mut espacial = false;
         let mut actores_virtuales = self.actores.clone();
         let mut colectivos_virtuales = self.colectivos.clone();
-        let mut grupo_virtual = self.grupo.clone();
+        let mut grupos_virtuales = self.grupos.clone();
         let mut relaciones_virtuales = self.relaciones.clone();
         let mut por_actor = self.relaciones_por_actor.clone();
         let mut por_lugar = self.relaciones_por_lugar.clone();
@@ -1411,21 +1444,40 @@ impl Mundo {
 
         for operacion in lote.operaciones {
             match operacion {
-                OperacionMundo::IncorporarCompanero { actor } => {
+                OperacionMundo::IncorporarCompanero { actor, lider } => {
                     let nuevo = resolver_actor(&actores_virtuales, actor)
                         .ok_or(ErrorOperacionMundo::ActorDesconocido { actor })?;
-                    let jugador = resolver_actor(&actores_virtuales, self.actor_jugador)
-                        .ok_or(ErrorOperacionMundo::EstadoGrupoInconsistente)?;
-                    if actor == self.actor_jugador
-                        || nuevo.ubicacion != jugador.ubicacion
+                    let jefe = resolver_actor(&actores_virtuales, lider)
+                        .ok_or(ErrorOperacionMundo::ActorDesconocido { actor: lider })?;
+                    let muerto = |a: &Actor| a.caracteristicas().any(|c| c.como_str() == "muerto");
+                    let preso = |a: IdActor| {
+                        relaciones_virtuales.iter().any(|r| {
+                            r.tipo == TipoRelacion::PrisioneroDe
+                                && r.origen == ExtremoRelacion::Actor(a)
+                        })
+                    };
+                    // Se suma alguien vivo y libre, en el mismo lugar, que no
+                    // va con otro ni encabeza a nadie; el que encabeza no va
+                    // en otro grupo.
+                    if actor == lider
+                        || nuevo.ubicacion != jefe.ubicacion
                         || !matches!(nuevo.ubicacion, UbicacionActor::EnLugar(_))
-                        || nuevo.caracteristicas().any(|c| c.como_str() == "muerto")
+                        || muerto(nuevo)
+                        || muerto(jefe)
+                        || preso(actor)
+                        || preso(lider)
+                        || grupos_virtuales.contains_key(&actor)
+                        || lider_en(&grupos_virtuales, lider).is_some()
+                        || lider_en(&grupos_virtuales, actor).is_some_and(|l| l != lider)
                     {
                         return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
                     }
-                    if !grupo_virtual.contiene(actor) {
-                        grupo_virtual.integrantes.push(actor);
-                        cambios.push(CambioConfirmado::CompaneroIncorporado { actor });
+                    let grupo = grupos_virtuales.entry(lider).or_insert_with(|| Grupo {
+                        integrantes: Vec::new(),
+                    });
+                    if !grupo.contiene(actor) {
+                        grupo.integrantes.push(actor);
+                        cambios.push(CambioConfirmado::CompaneroIncorporado { actor, lider });
                     }
                 }
                 OperacionMundo::EstablecerGlobal { clave, valor } => {
@@ -1450,7 +1502,9 @@ impl Mundo {
                         return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
                     }
                     if let ExtremoRelacion::Actor(a) = elemento
-                        && (a == self.actor_jugador || grupo_virtual.contiene(a))
+                        && (a == self.actor_jugador
+                            || grupos_virtuales.contains_key(&a)
+                            || lider_en(&grupos_virtuales, a).is_some())
                     {
                         return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
                     }
@@ -1487,8 +1541,7 @@ impl Mundo {
                     let traslado = trasladar_en_estado(
                         &mut actores_virtuales,
                         &self.lugares,
-                        self.actor_jugador,
-                        &grupo_virtual,
+                        &grupos_virtuales,
                         actor,
                         destino,
                     )?;
@@ -1533,9 +1586,9 @@ impl Mundo {
                     }
                 }
                 OperacionMundo::SepararCompanero { actor, lugar } => {
-                    if actor == self.actor_jugador || !grupo_virtual.contiene(actor) {
+                    let Some(lider) = lider_en(&grupos_virtuales, actor) else {
                         return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
-                    }
+                    };
                     if resolver_lugar(&self.lugares, lugar).is_none() {
                         return Err(ErrorOperacionMundo::DestinoDesconocido { destino: lugar });
                     }
@@ -1545,7 +1598,12 @@ impl Mundo {
                         return Err(ErrorOperacionMundo::ActorIncorporado { actor });
                     }
                     actual.ubicacion = UbicacionActor::EnLugar(lugar);
-                    grupo_virtual.integrantes.retain(|&id| id != actor);
+                    if let Some(grupo) = grupos_virtuales.get_mut(&lider) {
+                        grupo.integrantes.retain(|&id| id != actor);
+                        if grupo.integrantes.is_empty() {
+                            grupos_virtuales.remove(&lider);
+                        }
+                    }
                     cambios.push(CambioConfirmado::CompaneroSeparado { actor, lugar });
                 }
                 OperacionMundo::ConfirmarRescate {
@@ -1802,7 +1860,9 @@ impl Mundo {
                         &mut colectivos_virtuales,
                         &self.lugares,
                         self.actor_jugador,
-                        &grupo_virtual,
+                        grupos_virtuales
+                            .get(&self.actor_jugador)
+                            .unwrap_or(&GRUPO_VACIO),
                         &mut cambios,
                     )?
                 }
@@ -1826,6 +1886,21 @@ impl Mundo {
                 espacial = true;
             }
         }
+        // Si el que encabeza muere o cae preso, el grupo se deshace: cada uno
+        // queda donde está (diseño «fichas que valen», §3.1).
+        grupos_virtuales.retain(|&lider, grupo| {
+            let sigue = !grupo.integrantes.is_empty()
+                && resolver_actor(&actores_virtuales, lider)
+                    .is_some_and(|a| !a.caracteristicas().any(|c| c.como_str() == "muerto"))
+                && !relaciones_virtuales.iter().any(|r| {
+                    r.tipo == TipoRelacion::PrisioneroDe
+                        && r.origen == ExtremoRelacion::Actor(lider)
+                });
+            if !sigue && !grupo.integrantes.is_empty() {
+                cambios.push(CambioConfirmado::GrupoDeshecho { lider });
+            }
+            sigue
+        });
         let mut candidato = self.clone();
         candidato.miembros_por_colectivo =
             colectivos::indexar(&actores_virtuales, colectivos_virtuales.len());
@@ -1833,7 +1908,7 @@ impl Mundo {
 
         candidato.variables_globales = globales;
         candidato.actores = actores_virtuales;
-        candidato.grupo = grupo_virtual;
+        candidato.grupos = grupos_virtuales;
         candidato.relaciones = relaciones_virtuales;
         candidato.relaciones_por_actor = por_actor;
         candidato.relaciones_por_lugar = por_lugar;
@@ -1886,8 +1961,10 @@ pub enum OperacionMundo {
         actor: IdActor,
         amo: IdActor,
     },
+    /// `actor` pasa a ir en el grupo que encabeza `lider`.
     IncorporarCompanero {
         actor: IdActor,
+        lider: IdActor,
     },
     IngresarActorEnColectivo {
         actor: IdActor,
@@ -2000,6 +2077,12 @@ pub enum CambioConfirmado {
     },
     CompaneroIncorporado {
         actor: IdActor,
+        lider: IdActor,
+    },
+    /// El que encabezaba murió o cayó preso; cada integrante quedó donde
+    /// estaba.
+    GrupoDeshecho {
+        lider: IdActor,
     },
     PertenenciaColectivaCambiada {
         actores: Vec<IdActor>,
@@ -2343,8 +2426,7 @@ fn resolver_actor_mut(actores: &mut [Actor], id: IdActor) -> Option<&mut Actor> 
 fn trasladar_en_estado(
     actores_estado: &mut [Actor],
     lugares: &[Lugar],
-    actor_jugador: IdActor,
-    grupo: &Grupo,
+    grupos: &BTreeMap<IdActor, Grupo>,
     actor: IdActor,
     destino: IdLugar,
 ) -> Result<TrasladoConfirmado, ErrorOperacionMundo> {
@@ -2374,18 +2456,15 @@ fn trasladar_en_estado(
     if destino == origen {
         return Err(ErrorOperacionMundo::DestinoEsLugarActual { lugar: origen });
     }
-    if actor != actor_jugador && grupo.contiene(actor) {
+    if lider_en(grupos, actor).is_some() {
         return Err(ErrorOperacionMundo::IntegranteGrupoNoPuedeTrasladarseSolo { actor });
     }
 
-    let actores = if actor == actor_jugador {
-        let mut actores = Vec::with_capacity(grupo.integrantes.len() + 1);
-        actores.push(actor);
-        actores.extend(grupo.integrantes.iter().copied());
-        actores
-    } else {
-        vec![actor]
-    };
+    // El que encabeza lleva a su grupo, sea el jugador o un NPC.
+    let integrantes = grupos.get(&actor).map_or(&[][..], |g| &g.integrantes[..]);
+    let mut actores = Vec::with_capacity(integrantes.len() + 1);
+    actores.push(actor);
+    actores.extend(integrantes.iter().copied());
 
     let mut indices = Vec::with_capacity(actores.len());
     let mut vistos = BTreeSet::new();
@@ -3589,6 +3668,59 @@ mod pruebas {
         assert_eq!(grupo.actores, vec![id_actor(0), id_actor(1)]);
         assert_eq!(mundo.ubicacion_actor(id_actor(0)), Some(id_lugar(1)));
         assert_eq!(mundo.ubicacion_actor(id_actor(1)), Some(id_lugar(1)));
+    }
+
+    #[test]
+    fn un_npc_encabeza_su_grupo_y_el_jugador_puede_ir_en_el() {
+        let mut datos = datos_validos();
+        datos.actores.push(ActorInicial {
+            id: id_actor(3),
+            ubicacion: crate::UbicacionActor::EnLugar(id_lugar(1)),
+            caracteristicas: vec![],
+        });
+        let mut mundo = Mundo::nuevo(datos).expect("Mundo válido");
+        let unir = |actor, lider| {
+            LoteOperaciones::uno(OperacionMundo::IncorporarCompanero {
+                actor: id_actor(actor),
+                lider: id_actor(lider),
+            })
+        };
+        mundo.aplicar_lote(unir(3, 2)).expect("se suma al NPC");
+        assert_eq!(mundo.lider_de(id_actor(3)), Some(id_actor(2)));
+        // El que encabeza lleva a su grupo; el integrante no viaja solo.
+        let viaje = mundo.trasladar(id_actor(2), id_lugar(0)).unwrap();
+        assert_eq!(viaje.actores, vec![id_actor(2), id_actor(3)]);
+        assert!(mundo.trasladar(id_actor(3), id_lugar(1)).is_err());
+        // Quien va con otro, o encabeza a alguien, no se suma a un grupo.
+        assert!(mundo.aplicar_lote(unir(1, 2)).is_err());
+        assert!(mundo.aplicar_lote(unir(0, 2)).is_err());
+        mundo
+            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::SepararCompanero {
+                actor: id_actor(1),
+                lugar: id_lugar(0),
+            }))
+            .unwrap();
+        mundo.aplicar_lote(unir(0, 2)).expect("el jugador se suma");
+        assert!(mundo.grupo().integrantes().is_empty());
+        assert!(mundo.trasladar(id_actor(0), id_lugar(1)).is_err());
+        let viaje = mundo.trasladar(id_actor(2), id_lugar(1)).unwrap();
+        assert_eq!(viaje.actores, vec![id_actor(2), id_actor(3), id_actor(0)]);
+        assert_eq!(mundo.ubicacion_grupo(), id_lugar(1));
+        // Si el que encabeza cae preso, el grupo se deshace.
+        let cambios = mundo
+            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::RegistrarCautiverio {
+                actor: id_actor(2),
+                captor: id_actor(1),
+            }))
+            .unwrap();
+        assert!(
+            cambios
+                .como_slice()
+                .contains(&CambioConfirmado::GrupoDeshecho { lider: id_actor(2) })
+        );
+        assert_eq!(mundo.lider_de(id_actor(0)), None);
+        assert_eq!(mundo.lider_de(id_actor(3)), None);
+        assert_eq!(mundo.ubicacion_actor(id_actor(3)), Some(id_lugar(1)));
     }
 
     #[test]

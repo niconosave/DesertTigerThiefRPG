@@ -200,7 +200,7 @@ solo con el formato.
 
 Cada una con su commit:
 
-1. **Grupos para todos** (§3.1), con la ficha (§3.4).
+1. **Grupos para todos** (§3.1), con la ficha (§3.4). **Hecha** (2026-12-30).
 2. **El prisionero de verdad** (§3.2), con el texto del final del combate.
 3. **Los efectos nuevos** (§3.3).
 

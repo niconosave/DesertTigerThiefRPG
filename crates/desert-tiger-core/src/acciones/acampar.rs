@@ -37,7 +37,7 @@ pub fn iniciar_acampada(mundo: &Mundo, actor: IdActor) -> Result<Acampada, Error
     if actual.caracteristicas().any(|c| c.como_str() == "muerto") {
         return Err(ErrorAcampada::ActorMuerto);
     }
-    if actor != mundo.actor_jugador() && mundo.grupo().contiene(actor) {
+    if actor != mundo.actor_jugador() && mundo.lider_de(actor).is_some() {
         return Err(ErrorAcampada::IntegranteDelGrupo);
     }
     if mundo.ubicacion_actor(actor).is_none() {

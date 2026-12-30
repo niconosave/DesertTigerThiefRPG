@@ -442,6 +442,7 @@ Consultas iniciales (validación estricta de cantidad y tipos de argumentos):
 | `mundo:lugar_tiene(lugar, caracteristica)` | Booleano. |
 | `mundo:ubicacion_actor(actor)` | Clave de Lugar o `nil` si está fuera del escenario. |
 | `mundo:en_grupo(actor)` | Compañero del Grupo; el jugador no pertenece a esa lista. |
+| `mundo:lider_de(actor)` | Clave de quien encabeza el grupo en el que va el actor, o `nil`. Cualquier personaje puede encabezar uno, también un NPC (diseño «fichas que valen», 2026-12-30). |
 | `mundo:hay_relacion(tipo, origen, destino, mercancia?)` | Booleano; extremos `{tipo,clave}`. |
 | `mundo:booleana(clave, defecto)` | Booleano; defecto solo si la variable no existe. |
 | `mundo:entera(clave, defecto)` | Entero `i64`, con la misma regla. |
@@ -686,9 +687,17 @@ diseñarán en sus documentos específicos.
 
 La campaña en `content/base/events/apertura/` utiliza dos constructores nuevos
 de Efectos: `op.incorporar_companero(actor)` y
-`op.separar_companero(actor, lugar)`. La incorporación exige un Actor vivo,
-distinto del jugador, en el mismo Lugar directo y fuera de un colectivo. Es
-idempotente y se confirma con el resto del lote, conservando su atomicidad.
+`op.separar_companero(actor, lugar)`. ~~La incorporación exige un Actor vivo,
+distinto del jugador, en el mismo Lugar directo y fuera de un colectivo.~~ Desde
+el 2026-12-30 (diseño «fichas que valen», §3.1) la incorporación acepta un
+segundo argumento, `op.incorporar_companero(actor, lider)`; sin él, el líder es
+el jugador. Exige que los dos estén vivos, libres y en el mismo Lugar directo,
+fuera de un colectivo; que el actor no vaya con otro ni encabece a nadie, y que
+el líder no vaya en otro grupo. El jugador puede sumarse al grupo de un NPC:
+entonces solo acampa y espera órdenes hasta que el líder lo lleve a otro lugar.
+La separación vale para cualquier grupo, también para el jugador que va en el de
+otro. Si el líder muere o cae preso, el grupo se deshace. Es idempotente y se
+confirma con el resto del lote, conservando su atomicidad.
 La composición no puede cambiar en un Viajar que después vaya a continuar.
 
 `ctx:ahora().dia_absoluto` expone el ordinal del calendario, comenzando en cero

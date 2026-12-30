@@ -1389,7 +1389,10 @@ impl Partida {
                     .ok_or(ErrorIntencion::FaseIncompatible)?,
                 rescatador: self.mundo.actor_jugador(),
             });
-            operaciones.push(OperacionMundo::IncorporarCompanero { actor });
+            operaciones.push(OperacionMundo::IncorporarCompanero {
+                actor,
+                lider: self.mundo.actor_jugador(),
+            });
             nuevo.rescate_confirmado = true;
         }
         // Los genéricos no están en el mundo: sus heridas quedan en el

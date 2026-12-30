@@ -388,6 +388,17 @@ pub(crate) fn proyectar(
                     "Incorporado a",
                 )?;
             }
+            // Con quién va (diseño «fichas que valen», §3.4).
+            if let Some(l) = mundo.lider_de(id) {
+                enlace(ExtremoRelacion::Actor(l), VinculoFicha::Liderazgo, "Va con")?;
+            }
+            for &a in mundo.grupo_de(id).integrantes() {
+                enlace(
+                    ExtremoRelacion::Actor(a),
+                    VinculoFicha::Integrante,
+                    "Lo acompaña",
+                )?;
+            }
         }
         ExtremoRelacion::Colectivo(id) => {
             let c = mundo

@@ -478,6 +478,15 @@ impl Programa {
                 funcion(scope, &consultas, "en_grupo", 1, 1, true, move |_, v| {
                     Ok(Value::Boolean(mundo.grupo().contiene(actor(c, &v[0])?)))
                 })?;
+                // Quién encabeza el grupo en el que va alguien, o nil.
+                funcion(scope, &consultas, "lider_de", 1, 1, true, move |lua, v| {
+                    texto(
+                        lua,
+                        mundo
+                            .lider_de(actor(c, &v[0])?)
+                            .and_then(|a| c.clave_actor(a)),
+                    )
+                })?;
                 for (nombre, tipo) in [("booleana", 0), ("entera", 1), ("texto", 2)] {
                     funcion(scope, &consultas, nombre, 2, 2, true, move |lua, v| {
                         let k = ClaveVariableGlobal::nueva(string(&v[0])?).map_err(err)?;
@@ -877,8 +886,12 @@ impl Programa {
                     )?;
                     funcion(scope, &ops, "trasladar_npc", 2, 2, false, move |lua, v| {
                         let actor = actor(c, &v[0])?;
-                        if actor == mundo.actor_jugador() || mundo.grupo().contiene(actor) {
-                            return Err(err("trasladar_npc no acepta al Grupo del jugador"));
+                        // Un NPC que encabeza lleva a su grupo, aunque vaya el
+                        // jugador; quien va en un grupo no viaja solo.
+                        if actor == mundo.actor_jugador() || mundo.lider_de(actor).is_some() {
+                            return Err(err(
+                                "trasladar_npc no acepta al jugador ni a quien va en un grupo",
+                            ));
                         }
                         Ok(Value::UserData(lua.create_userdata(Operacion(
                             OperacionMundo::Trasladar {
@@ -892,12 +905,18 @@ impl Programa {
                         &ops,
                         "incorporar_companero",
                         1,
-                        1,
+                        2,
                         false,
                         move |lua, v| {
+                            // Sin segundo argumento, al grupo del jugador.
+                            let lider = match v.get(1) {
+                                Some(clave) => actor(c, clave)?,
+                                None => mundo.actor_jugador(),
+                            };
                             Ok(Value::UserData(lua.create_userdata(Operacion(
                                 OperacionMundo::IncorporarCompanero {
                                     actor: actor(c, &v[0])?,
+                                    lider,
                                 },
                             ))?))
                         },
