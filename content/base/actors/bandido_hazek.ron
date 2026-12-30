@@ -7,6 +7,97 @@
     relaciones: [
         (tipo: Sirviente, destino: Actor("jefe_bandido_kazir")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#000002",fondo:None),
+            '$': (frente:"#8a5a2a",fondo:None),
+            '%': (frente:"#adaacb",fondo:None),
+            '&': (frente:"#6c6c95",fondo:None),
+            '(': (frente:"#000000",fondo:Some("#000000")),
+            ')': (frente:"#f6d668",fondo:Some("#000000")),
+            '*': (frente:"#65001c",fondo:None),
+            '+': (frente:"#991d34",fondo:None),
+            ',': (frente:"#371d00",fondo:None),
+            '-': (frente:"#371d00",fondo:Some("#4a3526")),
+            '.': (frente:"#4a3526",fondo:Some("#70583f")),
+            '/': (frente:"#4a3526",fondo:None),
+            '0': (frente:"#371d00",fondo:Some("#f0bc4c")),
+            '1': (frente:"#f0bc4c",fondo:None),
+            '2': (frente:"#4a3526",fondo:Some("#230300")),
+            '3': (frente:"#371d00",fondo:Some("#70583f")),
+            '4': (frente:"#70583f",fondo:Some("#371d00")),
+            '5': (frente:"#230300",fondo:None),
+            '6': (frente:"#f0bc4c",fondo:Some("#4a3526")),
+            '7': (frente:"#70583f",fondo:Some("#4a3526")),
+            '8': (frente:"#371d00",fondo:Some("#ac6d00")),
+            '9': (frente:"#4a3526",fondo:Some("#371d00")),
+            ':': (frente:"#70583f",fondo:None),
+            ';': (frente:"#ac6d00",fondo:Some("#230300")),
+            '<': (frente:"#ac6d00",fondo:Some("#371d00")),
+            '=': (frente:"#4a3526",fondo:Some("#ac6d00")),
+            '>': (frente:"#4a3526",fondo:Some("#f0bc4c")),
+            '?': (frente:"#70583f",fondo:Some("#ac6d00")),
+            '@': (frente:"#371d00",fondo:Some("#230300")),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+                        
+         ██▄█           
+       ▐███████▄▄       
+      ▐███████)████     
+      ▐████████████     
+      ▐█████████▀▀      
+      ▐█████████        
+      ▄▀▀█▀█▀██▀▄▄      
+     ▀▀█▀███▀█▀▀▀▀█▄    
+    ▀▀████▀▀▀██▀▀▀▀▀▀   
+   █▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀   
+   ██▀▀▀█████▀██████▀   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!#$##!!!!!!!!!!!
+!!!!!!!##$#$%%$$$!!!!!!!
+!!!!!!##$#$&#()*$$#!!!!!
+!!!!!!#$#$#&&&#&%%&!!!!!
+!!!!!!##+$$###&&&&!!!!!!
+!!!!!!++###$$&&&!!!!!!!!
+!!!!!!,-./012//3/,!!!!!!
+!!!!!-./41156/.7.-,,!!!!
+!!!!89/:/,66.//3799-8!!!
+!!!,;6<;=>=?=?=80=;6<!!!
+!!!5,-99,/,5,9,/,/,,@!!!
+"#),
+        ),
+        // Las partes del cuerpo: dónde puede ir el equipo. Las arma el editor
+        // con las marcas de cada pieza (tools/ascii-art-editor/docs/
+        // partes-del-cuerpo.md); se pueden corregir a mano.
+        //   .  ninguna          A  arriba de la cabeza   O  costado de la cabeza
+        //   C  cara             M  mejillas              U  cuello
+        //   P  pecho            D  brazo derecho         I  brazo izquierdo
+        //   V  visera           N  nuca                  T  lo que sale de la nuca
+        //   E  extensión de arriba                       R  crin
+        partes_del_cuerpo: Some(r#"
+.......RRREE............
+......RRR.EE............
+.....RRRAAAAAA..........
+.......AAAAAAA..........
+......NNAAAAAAVVVVV.....
+......NNOOOOOCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNMMMMMCCCCCC.....
+......DDDPPPPPPPPI......
+.....DDDDPPPPPPPPIII....
+....DDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+"#),
+    )),
     politica: Ninguna,
 )

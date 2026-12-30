@@ -8,6 +8,92 @@
         (tipo: Gobierna, destino: Lugar("azravan")),
         (tipo: Conoce, destino: Lugar("azravan")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#967c32",fondo:None),
+            '$': (frente:"#d8b04a",fondo:None),
+            '%': (frente:"#f4edcf",fondo:None),
+            '&': (frente:"#242127",fondo:None),
+            '(': (frente:"#d9a84f",fondo:None),
+            ')': (frente:"#fcf8f0",fondo:None),
+            '*': (frente:"#bbbaba",fondo:None),
+            '+': (frente:"#000000",fondo:Some("#000000")),
+            ',': (frente:"#f6d668",fondo:Some("#000000")),
+            '-': (frente:"#b44641",fondo:None),
+            '.': (frente:"#e86b59",fondo:None),
+            '/': (frente:"#e6d8b4",fondo:None),
+            '0': (frente:"#ece3cb",fondo:None),
+            '1': (frente:"#ece3cb",fondo:Some("#e6d8b4")),
+            '2': (frente:"#6b1c14",fondo:Some("#ad9372")),
+            '3': (frente:"#ad9372",fondo:Some("#6b1c14")),
+            '4': (frente:"#e6d8b4",fondo:Some("#ad9372")),
+            '5': (frente:"#e6d8b4",fondo:Some("#b72d18")),
+            '6': (frente:"#ad9372",fondo:Some("#b72d18")),
+            '7': (frente:"#b72d18",fondo:Some("#6b1c14")),
+            '8': (frente:"#b72d18",fondo:None),
+            '9': (frente:"#ad9372",fondo:None),
+            ':': (frente:"#ad9372",fondo:Some("#e6d8b4")),
+            ';': (frente:"#b72d18",fondo:Some("#ad9372")),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+        █▄█▄█▄█         
+         ██▄█           
+       ▐███████▄▄       
+      ▐███████)████     
+      ▐████████████     
+      ▐█████████▀▀      
+      ▐█████████▄▄      
+       ▄▄▀██▀▀█▀█▀█▄    
+     ▄███▀▀▀▀█▀▀▀██▀▄   
+   ▄█▀███▀██▀████▀██▄   
+   ▀███▀▀██▀██████▀▀█   
+   ▀███▀▀▀██▀██▀█▀██▀   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!#$$$$$%!!!!!!!!!
+!!!!!!!!!&(&&!!!!!!!!!!!
+!!!!!!!&&(&())(((!!!!!!!
+!!!!!!&&(&(*&+,-((&!!!!!
+!!!!!!&(&(&***&*))*!!!!!
+!!!!!!&&.((&&&****!!!!!!
+!!!!!!..&&&((***//!!!!!!
+!!!!!!!0/1//23/4/10/!!!!
+!!!!!/0//45678764//19!!!
+!!!0/1//9:/8789//1//9!!!
+!!!1//94:/82889///41/!!!
+!!!4//94::88;9/4/://4!!!
+"#),
+        ),
+        // Las partes del cuerpo: dónde puede ir el equipo. Las arma el editor
+        // con las marcas de cada pieza (tools/ascii-art-editor/docs/
+        // partes-del-cuerpo.md); se pueden corregir a mano.
+        //   .  ninguna          A  arriba de la cabeza   O  costado de la cabeza
+        //   C  cara             M  mejillas              U  cuello
+        //   P  pecho            D  brazo derecho         I  brazo izquierdo
+        //   V  visera           N  nuca                  T  lo que sale de la nuca
+        //   E  extensión de arriba                       R  crin
+        partes_del_cuerpo: Some(r#"
+.......RRREE............
+......RRR.EE............
+.....RRR................
+.......AAAAAAA..........
+......NNAAAAAAVVVVV.....
+......NNOOOOOCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNMMMMMCCCCCC.....
+.......DDPPPPPPPPIII....
+.....DDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+"#),
+    )),
     politica: Ninguna,
 )

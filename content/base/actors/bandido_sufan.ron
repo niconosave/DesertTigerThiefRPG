@@ -7,6 +7,86 @@
     relaciones: [
         (tipo: Sirviente, destino: Actor("jefe_bandido_kazir")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#0b0002",fondo:None),
+            '$': (frente:"#c0602a",fondo:None),
+            '%': (frente:"#e3b0cb",fondo:None),
+            '&': (frente:"#a27295",fondo:None),
+            '(': (frente:"#000000",fondo:Some("#000000")),
+            ')': (frente:"#f6d668",fondo:Some("#000000")),
+            '*': (frente:"#9b001c",fondo:None),
+            '+': (frente:"#cf2334",fondo:None),
+            ',': (frente:"#4d5a3a",fondo:None),
+            '-': (frente:"#85835c",fondo:None),
+            '.': (frente:"#3c3811",fondo:None),
+            '/': (frente:"#4d5a3a",fondo:Some("#85835c")),
+            '0': (frente:"#3c3811",fondo:Some("#4d5a3a")),
+            '1': (frente:"#85835c",fondo:Some("#3c3811")),
+            '2': (frente:"#85835c",fondo:Some("#4d5a3a")),
+            '3': (frente:"#4d5a3a",fondo:Some("#3c3811")),
+            '4': (frente:"#281000",fondo:Some("#3c3811")),
+            '5': (frente:"#3c3811",fondo:Some("#281000")),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+                        
+         ██▄█           
+       ▐███████▄▄       
+      ▐███████)████     
+      ▐████████████     
+      ▐█████████▀▀      
+      ▐██████████▄▄     
+      ▀▀██▀█▀▀██▀▀▀     
+        ▀▀█▀▀▀▀▀        
+       ▄▀█▀▀██▀▀▄▄      
+     ▄▀██▀█████▀█▀▀     
+   ▄▀███▀█▀▀▀▀█▀█▀▀▀▄   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!#$##!!!!!!!!!!!
+!!!!!!!##$#$%%$$$!!!!!!!
+!!!!!!##$#$&#()*$$#!!!!!
+!!!!!!#$#$#&&&#&%%&!!!!!
+!!!!!!##+$$###&&&&!!!!!!
+!!!!!!++###$$&&&,-.!!!!!
+!!!!!!-/,,0.0/,,1,.!!!!!
+!!!!!!!!-/,/233.!!!!!!!!
+!!!!!!!-2,23.,00..!!!!!!
+!!!!!-2,,1.,,.-0,30!!!!!
+!!!-2,,.3,0453,2,/00.!!!
+"#),
+        ),
+        // Las partes del cuerpo: dónde puede ir el equipo. Las arma el editor
+        // con las marcas de cada pieza (tools/ascii-art-editor/docs/
+        // partes-del-cuerpo.md); se pueden corregir a mano.
+        //   .  ninguna          A  arriba de la cabeza   O  costado de la cabeza
+        //   C  cara             M  mejillas              U  cuello
+        //   P  pecho            D  brazo derecho         I  brazo izquierdo
+        //   V  visera           N  nuca                  T  lo que sale de la nuca
+        //   E  extensión de arriba                       R  crin
+        partes_del_cuerpo: Some(r#"
+.......RRREE............
+......RRR.EE............
+.....RRRAAAAAA..........
+.......AAAAAAA..........
+......NNAAAAAAVVVVV.....
+......NNOOOOOCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNMMMMMCCCCCC.....
+......DDDPPPPPPPPII.....
+........DPPPPPPP........
+.......DDPPPPPPPPI......
+.....DDDDPPPPPPPPII.....
+...DDDDDDPPPPPPPPIIII...
+"#),
+    )),
     politica: Ninguna,
 )
