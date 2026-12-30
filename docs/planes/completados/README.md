@@ -188,3 +188,17 @@ huellas idénticas en todas las etapas:
 - [PLAN-2026-094](./2026-12-23-94-combates-de-prueba.md): los combates de
   prueba, diez combates armados de antemano que se juegan desde la terminal
   con `--combates`.
+- [PLAN-2026-096](./2026-12-24-96-equipamiento-de-combate.md): el
+  equipamiento de combate; armas, escudos, cascos y armaduras de cada clase,
+  editables en el contenido.
+- [PLAN-2026-098](./2026-12-24-98-nadar.md): nadar en encuentros (superficie
+  de agua profunda, aristas tipadas, chapoteo sin pausa ni pisadas y
+  escenario `Agua`), probado por el usuario el 2026-12-26.
+- [PLAN-2026-103](./2026-12-28-103-preparacion-antes-del-combate.md): la
+  preparación antes del combate; el espía, el relato, el globo del plan, el
+  equipo opcional y el montaje, probada por el usuario el 2026-12-28.
+- [PLAN-2026-104](./2026-12-28-104-bocas-voces-y-colores.md): el que habla
+  mueve la boca, suena con su voz y su subtítulo sale en sus colores.
+
+- [PLAN-2026-105](./2026-12-29-105-equipo-sobre-el-retrato.md): el
+  equipo puesto sobre el busto de cada retrato en el montaje de la viñeta.

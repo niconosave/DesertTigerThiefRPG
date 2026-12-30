@@ -264,23 +264,23 @@ pub(crate) fn construir(
         "vestíbulo",
         Zona::nueva(x0 + 1, pc0 - 1, xa - 1, pc1 + 1),
         NIVEL,
-        todo,
+        TECHO,
     );
     let patio = p.espacio_entre(
         "patio",
         Zona::nueva(xa, pc0 - 1, xb + 1, pc1 + 1),
         NIVEL,
-        todo,
+        TECHO,
     );
     let honor = p.espacio_entre(
         "sala de honor",
         Zona::nueva(xb + 2, y0 + 1, x1, y1 - 1),
         NIVEL,
-        todo,
+        TECHO,
     );
     let ala = |p: &mut Plano, lado: Lado| {
         let (f0, f1) = m.interior_ala(lado);
-        let tope = if lado == lado_alto { DINTEL } else { todo };
+        let tope = if lado == lado_alto { DINTEL } else { TECHO };
         let nombre = |n: &str| match lado {
             Lado::Norte => format!("{n} del ala norte"),
             Lado::Sur => format!("{n} del ala sur"),
@@ -319,13 +319,20 @@ pub(crate) fn construir(
     };
     let norte = ala(&mut p, Lado::Norte);
     let sur = ala(&mut p, Lado::Sur);
+    // Encima del techo, aparte del palacio: quien sube ahí no está adentro.
+    let techo = p.espacio_entre(
+        "techo del palacio",
+        Zona::nueva(x0 + 1, y0 + 1, x1, y1 - 1),
+        TECHO + 1,
+        todo,
+    );
     let de = |lado: Lado| if lado == Lado::Norte { &norte } else { &sur };
     let (fa0, fa1) = m.interior_ala(lado_alto);
     let alto_ala = p.espacio_entre(
         "aposentos del señor",
         Zona::nueva(x0 + 1, fa0, xb + 1, fa1),
         ALTO,
-        todo,
+        TECHO,
     );
 
     // Las calles se tocan en la avenida.
@@ -348,7 +355,7 @@ pub(crate) fn construir(
     else {
         unreachable!("un hueco, una conexión");
     };
-    p.puerta(puerta)?;
+    p.puerta_de(puerta, TipoPuerta::Calle)?;
     let servicio_sala = if camara == Some(lado_servicio) || sortear(azar, 2)? == 0 {
         (de(lado_servicio).primera, division - 1)
     } else {
@@ -367,7 +374,7 @@ pub(crate) fn construir(
     )[..] else {
         unreachable!("un hueco, una conexión");
     };
-    p.puerta(puerta)?;
+    p.puerta_de(puerta, TipoPuerta::Calle)?;
 
     // Alas: el muro de la galería con una puerta por sala, salvo la cámara;
     // la división entre salas, con paso salvo a la cámara; y la puerta del
@@ -441,11 +448,24 @@ pub(crate) fn construir(
     p.excavar(Zona::nueva(x0 + 1, y0 - 2, x0 + 7, y0 - 1), 0);
     p.excavar(Zona::casilla(x0 + 2, y0), 0);
     let reja = p.conexion(alcantarilla, subsuelo, vec![en(x0 + 2, y0, 1)]);
-    p.puerta(reja)?;
+    let reja = p.puerta(reja)?;
+    p.cerradura(reja, TipoCerradura::DeGuardas)?;
 
     // Primer piso sobre un ala.
     let (i0, i1) = m.interior_ala(lado_alto);
     p.plataforma(Zona::nueva(x0 + 1, i0, xb, i1), ALTO, &[]);
+
+    // El techo: una losa sobre los muros, como la terraza de las casas, que
+    // tapa todo salvo el patio, abierto entre las columnas de las galerías.
+    // Quien trepa hasta arriba de un muro queda parado encima.
+    let abierto = Zona::nueva(xa, pc0 + 2, xb, pc1 - 2);
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            if !abierto.contiene(x, y) {
+                p.poner(en(x, y, TECHO + 1), Celda::Suelo);
+            }
+        }
+    }
 
     // Escaleras: de la calle a la alcantarilla, del calabozo a la planta
     // baja, y dos al primer piso (desde la primera sala y hasta la sala de
@@ -469,6 +489,59 @@ pub(crate) fn construir(
         (0..4).map(|k| en(xb + k, fila, ALTO + 1 - k)).collect(),
         (alto_ala, honor),
     );
+
+    // Caminos de infiltración (contrato 20, §11.12). La alcantarilla, de
+    // ladrón: la escalera desde la calle norte, el canal, la reja y el
+    // calabozo.
+    let mut cadena: Vec<_> = (0..4).map(|k| en(x0 + 4 + k, y0 - 2, BAJA - k)).collect();
+    // Debajo de la escalera no se pasa: el canal va por la otra fila.
+    cadena.extend((2..=7).rev().map(|k| en(x0 + k, y0 - 1, 1)));
+    cadena.extend([en(x0 + 2, y0, 1), en(x0 + 2, y0 + 1, 1)]);
+    p.contexto.caminos.push(CaminoDeInfiltracion {
+        id: IdCamino(0),
+        nombre: "alcantarilla".into(),
+        casillas: cadena,
+        desde: calle_norte,
+        hacia: subsuelo,
+        para: ParaQue::Entrar,
+        ojos: Ojos::Especial,
+        vigilancia: Vigilancia::CasiNunca,
+    });
+    // De una a tres ventanas en la fachada del primer piso, lejos de las dos
+    // escaleras. Cada una es un camino de aventurero: se trepa desde la calle
+    // y se pasa a los aposentos.
+    let (fachada, afuera, calle_alta) = match lado_alto {
+        Lado::Norte => (y0, y0 - 1, calle_norte),
+        Lado::Sur => (y1, y1 + 1, calle_sur),
+    };
+    let adentro = m.fila(lado_alto, 1);
+    let mut libres: Vec<u16> = (x0 + 6..=xb - 2).collect();
+    let cuantas = entre(azar, (1, 3))?;
+    for _ in 0..cuantas {
+        if libres.is_empty() {
+            break;
+        }
+        let x = libres[sortear(azar, libres.len())?];
+        libres.retain(|&o| o.abs_diff(x) > 1);
+        p.ventana(en(x, fachada, ALTO + 1));
+        let cerca_del_servicio = lado_servicio == lado_alto && x.abs_diff(servicio_sala.1) <= 3;
+        let mut cadena: Vec<_> = (BAJA..=ALTO + 1).map(|z| en(x, afuera, z)).collect();
+        cadena.push(en(x, adentro, ALTO + 1));
+        p.contexto.caminos.push(CaminoDeInfiltracion {
+            id: IdCamino(p.contexto.caminos.len() as u16),
+            nombre: "ventana de los aposentos".into(),
+            casillas: cadena,
+            desde: calle_alta,
+            hacia: alto_ala,
+            para: ParaQue::Entrar,
+            ojos: Ojos::Aventurero,
+            vigilancia: if cerca_del_servicio {
+                Vigilancia::AVeces
+            } else {
+                Vigilancia::Poco
+            },
+        });
+    }
 
     // Lugares con significado.
     let lugar_honor = en(x1 - 2, m.medio, BAJA);
@@ -500,11 +573,12 @@ pub(crate) fn construir(
     // El palacio es todo lo que no es calle, alcantarilla ni casa del barrio.
     p.asentamiento = (0..p.contexto.espacios.len() as u16)
         .map(IdEspacio)
-        .filter(|e| ![calle, calle_norte, calle_sur, alcantarilla].contains(e))
+        .filter(|e| ![calle, calle_norte, calle_sur, alcantarilla, techo].contains(e))
         .filter(|e| !del_barrio.contains(&usize::from(e.0)))
         .collect();
     for calle in [calle, calle_norte, calle_sur] {
         p.uso(calle, Uso::Calle);
+        p.contexto.calles_principales.insert(calle);
     }
     for sala in [vestibulo, honor] {
         p.uso(sala, Uso::Salon);

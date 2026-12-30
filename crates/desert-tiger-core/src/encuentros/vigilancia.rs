@@ -162,8 +162,7 @@ impl Vigia {
     pub fn distraido(&self) -> bool {
         self.distraccion.is_some()
     }
-    #[cfg(test)]
-    pub(super) fn rutina(&self) -> &[PasoVigia] {
+    pub(in crate::encuentros) fn rutina(&self) -> &[PasoVigia] {
         &self.rutina
     }
     pub fn de_ronda(&self) -> bool {
@@ -285,6 +284,121 @@ pub(super) fn linea(a: Posicion, b: Posicion) -> Vec<Posicion> {
         }
     }
     v
+}
+
+/// La regla de la línea libre, con lo que tapa dado: `opaca` a cualquier
+/// altura, y `suelo` los pisos, que tapan entre alturas (contrato 20,
+/// §11.4). La usan la vista, el tiro y la lectura de los tiros de la IA
+/// (contrato 23, §10.8).
+pub(in crate::encuentros) fn linea_libre_con(
+    a: Posicion,
+    b: Posicion,
+    opaca: impl Fn(Posicion) -> bool,
+    suelo: impl Fn(Posicion) -> bool,
+) -> bool {
+    if a.z == b.z {
+        return linea(a, b).iter().all(|q| !opaca(*q));
+    }
+    // La línea entre dos alturas: en cada columna que cruza, las alturas
+    // por donde pasa. Además de lo que tapa a la misma altura, tapan los
+    // pisos: nadie ve a través de uno.
+    let mut columnas = vec![(a.x, a.y)];
+    columnas.extend(linea(a, b).iter().map(|q| (q.x, q.y)));
+    columnas.push((b.x, b.y));
+    let n = (columnas.len() - 1) as f32;
+    let (za, zb) = (f32::from(a.z), f32::from(b.z));
+    let altura = |t: f32| za + (zb - za) * t.clamp(0.0, 1.0);
+    let (bajo, alto) = (a.z.min(b.z), a.z.max(b.z));
+    columnas.iter().enumerate().all(|(k, &(x, y))| {
+        let (t0, t1) = ((k as f32 - 0.5) / n, (k as f32 + 0.5) / n);
+        let (h0, h1) = (altura(t0), altura(t1));
+        let desde = (h0.min(h1).round() as u16).clamp(bajo, alto);
+        let hasta = (h0.max(h1).round() as u16).clamp(bajo, alto);
+        (desde..=hasta).all(|z| {
+            let q = Posicion { x, y, z };
+            q == a || q == b || !(opaca(q) || suelo(q))
+        })
+    })
+}
+
+/// La regla de la cobertura, con lo que cubre cada casilla dado: la última
+/// casilla de la línea antes del blanco, a su altura. La usan el tiro y la
+/// lectura de los tiros de la IA (contrato 23, §10.8).
+pub(in crate::encuentros) fn cobertura_con(
+    desde: Posicion,
+    hasta: Posicion,
+    cubre: impl Fn(Posicion) -> super::equipo::Cobertura,
+) -> super::equipo::Cobertura {
+    let Some(&q) = linea(desde, hasta).last() else {
+        return super::equipo::Cobertura::Ninguna;
+    };
+    cubre(Posicion { z: hasta.z, ..q })
+}
+
+/// Lo que tapa y cubre cada casilla, copiado del encuentro, para mirar
+/// líneas de tiro con las mismas reglas sin el encuentro (contrato 23,
+/// §10.8). Se guarda en la pizarra mientras no cambie la geometría.
+pub(crate) struct LineasDeTiro {
+    dims: super::mundo::Dimensiones,
+    /// Por casilla del mundo: 1 si tapa a cualquier altura, 2 si es un piso.
+    tapa: Vec<u8>,
+    cubre: Vec<super::equipo::Cobertura>,
+}
+
+impl LineasDeTiro {
+    fn tapa(&self, p: Posicion, bit: u8) -> bool {
+        self.dims
+            .casilla(p)
+            .is_none_or(|c| self.tapa[c.indice()] & bit != 0)
+    }
+
+    /// Si la línea de `a` a `b` está libre, con la regla de la vista.
+    pub(crate) fn libre(&self, a: Posicion, b: Posicion) -> bool {
+        linea_libre_con(a, b, |q| self.tapa(q, 1), |q| self.tapa(q, 2))
+    }
+
+    /// Lo que cubre en `b` de un tiro desde `a`, con la regla del tiro.
+    pub(crate) fn cobertura(&self, a: Posicion, b: Posicion) -> super::equipo::Cobertura {
+        cobertura_con(a, b, |q| {
+            self.dims
+                .casilla(q)
+                .map_or(super::equipo::Cobertura::Ninguna, |c| {
+                    self.cubre[c.indice()]
+                })
+        })
+    }
+}
+
+impl Encuentro {
+    /// Las líneas de tiro del lugar, de la pizarra o calculadas.
+    pub(crate) fn lineas_de_tiro(&self) -> std::sync::Arc<LineasDeTiro> {
+        let revision = self.contexto.revision_geometria;
+        if let Some((r, l)) = &self.derivados.pizarra.borrow().lineas_de_tiro
+            && *r == revision
+        {
+            return std::sync::Arc::clone(l);
+        }
+        let _perfil = crate::perfil::medir("lineas_de_tiro");
+        let dims = self.indice_mundo().dims;
+        let mut tapa = vec![0u8; dims.total()];
+        let mut cubre = vec![super::equipo::Cobertura::Ninguna; dims.total()];
+        for z in 0..dims.altura {
+            for y in 0..dims.alto {
+                for x in 0..dims.ancho {
+                    let p = Posicion { x, y, z };
+                    let Some(c) = dims.casilla(p) else {
+                        continue;
+                    };
+                    tapa[c.indice()] = u8::from(self.opaca(p)) | (u8::from(self.es_piso(p)) << 1);
+                    cubre[c.indice()] = self.cubre_en(p);
+                }
+            }
+        }
+        let lineas = std::sync::Arc::new(LineasDeTiro { dims, tapa, cubre });
+        self.derivados.pizarra.borrow_mut().lineas_de_tiro =
+            Some((revision, std::sync::Arc::clone(&lineas)));
+        lineas
+    }
 }
 
 /// Media vuelta a la izquierda y a la derecha.
@@ -560,21 +674,10 @@ impl Encuentro {
         if self.vigias.is_empty() {
             return;
         }
-        // El grupo se esconde si alguno desconfía de él o si lo que busca
-        // está en lo privado (contrato 15, 4.16.2).
-        let lo_buscado = [self.lider_defensores, self.objetivo]
-            .into_iter()
-            .flatten()
-            .filter_map(|id| self.ficha(id))
-            .map(|f| f.posicion)
-            .chain(self.botin.as_ref().map(|b| b.posicion));
-        let esconderse = self.vigias.keys().any(|id| self.desconfian.contains(id))
-            || lo_buscado.into_iter().any(|p| self.privada(p));
+        // El grupo ya no se esconde solo: ir escondido lo propone alguien en
+        // la preparación (contrato 21, §8.1).
         for plan in &mut self.direccion.planes {
             plan.tipo = match plan.tipo {
-                TipoPlan::Asaltar if !esconderse => TipoPlan::Asaltar,
-                TipoPlan::Asaltar if plan.proposito == PropositoPlan::Atacar => TipoPlan::Emboscar,
-                TipoPlan::Asaltar => TipoPlan::Infiltrarse,
                 TipoPlan::Defender => TipoPlan::Vigilar,
                 otro => otro,
             };
@@ -799,7 +902,7 @@ impl Encuentro {
     }
 
     /// Una casilla tapa la vista: muro, sólido o puerta cerrada.
-    fn opaca(&self, p: Posicion) -> bool {
+    pub(in crate::encuentros) fn opaca(&self, p: Posicion) -> bool {
         matches!(self.terreno(p), Some(Celda::Muro | Celda::Solido(_)) | None)
             || self.puerta_cerrada_en(p).is_some()
             || self
@@ -810,7 +913,12 @@ impl Encuentro {
 
     /// Ninguna casilla entre `a` y `b` (sin contarlas) tapa la vista.
     pub(super) fn linea_libre(&self, a: Posicion, b: Posicion) -> bool {
-        linea(a, b).iter().all(|q| !self.opaca(*q))
+        linea_libre_con(a, b, |q| self.opaca(q), |q| self.es_piso(q))
+    }
+
+    /// Un piso: tapa la línea entre alturas.
+    pub(in crate::encuentros) fn es_piso(&self, q: Posicion) -> bool {
+        matches!(self.terreno(q), Some(Celda::Suelo))
     }
 
     /// Si desde `desde` se ve `q` mirando alrededor: al alcance de la vista
@@ -823,11 +931,16 @@ impl Encuentro {
     /// su cono y sin nada en el medio. Lo que tiene a la espalda no lo ve,
     /// aunque esté al lado.
     pub fn ve(&self, desde: Posicion, mirada: (i8, i8), q: Posicion) -> bool {
-        if q.z != desde.z || q == desde {
+        // En varios niveles (contrato 20, §11.4): hacia arriba o hacia abajo,
+        // hasta donde ve de lado.
+        if q == desde || q.z.abs_diff(desde.z) > ALCANCE_VISTA {
             return false;
         }
         let d = distancia(desde, q);
-        if d <= 1 && !self.contacto(desde, q) {
+        if q.z == desde.z && d <= 1 && !self.contacto(desde, q) {
+            return false;
+        }
+        if q.x == desde.x && q.y == desde.y {
             return false;
         }
         d <= ALCANCE_VISTA
@@ -840,17 +953,33 @@ impl Encuentro {
     }
 
     /// Casillas que ve quien está en `desde` mirando hacia `mirada`.
-    fn cono(&self, desde: Posicion, mirada: (i8, i8)) -> Vec<Posicion> {
+    pub(in crate::encuentros) fn cono(&self, desde: Posicion, mirada: (i8, i8)) -> Vec<Posicion> {
         let mut v = vec![];
         let (x0, y0) = (
             desde.x.saturating_sub(ALCANCE_VISTA),
             desde.y.saturating_sub(ALCANCE_VISTA),
         );
+        // Las alturas donde alguien puede estar: parado, colgado o nadando.
+        let z0 = desde.z.saturating_sub(ALCANCE_VISTA);
+        let z1 = (desde.z + ALCANCE_VISTA).min(self.altura.saturating_sub(1));
         for y in y0..=(desde.y + ALCANCE_VISTA).min(self.alto.saturating_sub(1)) {
             for x in x0..=(desde.x + ALCANCE_VISTA).min(self.ancho.saturating_sub(1)) {
-                let q = Posicion { x, y, z: desde.z };
-                if self.suelo(q) && self.ve(desde, mirada, q) {
-                    v.push(q);
+                if !en_cono(
+                    mirada,
+                    i32::from(x) - i32::from(desde.x),
+                    i32::from(y) - i32::from(desde.y),
+                ) {
+                    continue;
+                }
+                for z in z0..=z1 {
+                    let q = Posicion { x, y, z };
+                    let puede_estar = self.suelo(q)
+                        || (z != desde.z
+                            && (mundo::terreno::en_pared(self, q)
+                                || mundo::terreno::en_superficie(self, q)));
+                    if puede_estar && self.ve(desde, mirada, q) {
+                        v.push(q);
+                    }
                 }
             }
         }
@@ -1174,6 +1303,18 @@ impl Encuentro {
             })
             .map(|f| f.posicion)
             .collect();
+        // Trepar, saltar, nadar y pasar por una ventana, solo entre dos
+        // casillas seguidas del camino de infiltración en uso, en los dos
+        // sentidos (contrato 20, §4.3).
+        let cadena: BTreeSet<(Posicion, Posicion)> = self
+            .camino_en_uso(ficha.id)
+            .map(|c| {
+                c.casillas
+                    .windows(2)
+                    .flat_map(|par| [(par[0], par[1]), (par[1], par[0])])
+                    .collect()
+            })
+            .unwrap_or_default();
         // Pasos desde cada casilla, con sus pulsos y su costo, calculados una
         // sola vez.
         let mut pasos: Vec<Option<Vec<(Posicion, u8, u32, bool)>>> = vec![None; celdas];
@@ -1199,23 +1340,39 @@ impl Encuentro {
                         vista
                             .pasos(a)
                             .iter()
-                            .filter(|(b, _)| !bloqueadas.contains(b))
-                            .map(|&(b, pulsos)| {
+                            .filter(|(b, clase)| {
+                                use super::mundo::terreno::ClasePaso;
+                                let acrobacia = matches!(
+                                    clase,
+                                    ClasePaso::Trepar
+                                        | ClasePaso::Saltar(_)
+                                        | ClasePaso::Nadar
+                                        | ClasePaso::Ventana
+                                );
+                                let sin_intentos = matches!(clase, ClasePaso::ConLlave(_))
+                                    && !ficha.abre_con_llave();
+                                !bloqueadas.contains(b)
+                                    && !sin_intentos
+                                    && (!acrobacia || cadena.contains(&(a, *b)))
+                            })
+                            .map(|&(b, clase)| {
+                                let pulsos = clase.pulsos();
                                 // Abrir una puerta que un guardia oiría es
                                 // como quedar a su vista: viene a mirar.
-                                match super::mundo::terreno::clase_paso(vista, b) {
+                                match clase {
                                     super::mundo::terreno::ClasePaso::Puerta(p)
+                                    | super::mundo::terreno::ClasePaso::ConLlave(p)
                                         if self.puertas_oidas.contains(&p) =>
                                     {
                                         let c = u32::from(pulsos) + COSTO_PUERTA_SIGILO;
                                         (b, pulsos, c + COSTO_VISTO, true)
                                     }
-                                    super::mundo::terreno::ClasePaso::Puerta(_) => {
+                                    super::mundo::terreno::ClasePaso::Puerta(_)
+                                    | super::mundo::terreno::ClasePaso::ConLlave(_) => {
                                         (b, pulsos, u32::from(pulsos) + COSTO_PUERTA_SIGILO, false)
                                     }
-                                    super::mundo::terreno::ClasePaso::Libre => {
-                                        (b, pulsos, 1, false)
-                                    }
+                                    // Caminar, o un paso del camino en uso.
+                                    _ => (b, pulsos, 1, false),
                                 }
                             }),
                     )
@@ -1278,7 +1435,11 @@ impl Encuentro {
     /// quién es el grupo, en cualquier casilla; si no, solo en lo privado
     /// (contrato 15, 4.16.2).
     pub(super) fn alarma_en(&self, f: &Ficha, p: Posicion) -> bool {
-        self.desconfian.contains(&f.id) || self.privada(p)
+        // Colgado de una pared da la alarma en cualquier lado: nadie trepa
+        // un muro de la ciudad sin motivo (contrato 20, §11.5).
+        self.desconfian.contains(&f.id)
+            || self.privada(p)
+            || (!self.suelo(p) && mundo::terreno::en_pared(self, p))
     }
 
     /// Lo que hace un guardia mientras no sabe del grupo: seguir su rutina
@@ -1833,7 +1994,8 @@ impl Encuentro {
                 gritan.push(*id);
             }
         }
-        let ruidos: Vec<(Posicion, u32)> = self
+        // Cada ruido, con su alcance y hasta dónde despierta a quien duerme.
+        let ruidos: Vec<(Posicion, u32, u32)> = self
             .sucesos
             .iter()
             .filter_map(|s| match *s {
@@ -1841,14 +2003,21 @@ impl Encuentro {
                     .elementos
                     .iter()
                     .find(|e| e.id == elemento)
-                    .map(|e| (e.posicion, RUIDO_PUERTA)),
-                Suceso::Liberado { ficha, .. } => {
-                    self.ficha(ficha).map(|f| (f.posicion, RUIDO_LIBERAR))
-                }
+                    .map(|e| (e.posicion, RUIDO_PUERTA, RUIDO_DESPIERTA)),
+                Suceso::Liberado { ficha, .. } => self
+                    .ficha(ficha)
+                    .map(|f| (f.posicion, RUIDO_LIBERAR, RUIDO_DESPIERTA)),
+                // El golpe a una puerta llega como el grito, y como el grito
+                // despierta (contrato 20, §5.4).
+                Suceso::GolpeAPuerta { elemento, .. } => self
+                    .elementos
+                    .iter()
+                    .find(|e| e.id == elemento)
+                    .map(|e| (e.posicion, ALCANCE_GRITO, ALCANCE_GRITO)),
                 _ => None,
             })
             .collect();
-        for (origen, alcance) in ruidos {
+        for (origen, alcance, despierta) in ruidos {
             let oido = self.propagar_ruido(origen, alcance);
             for id in &ids {
                 if !self.enterado(*id)
@@ -1857,7 +2026,7 @@ impl Encuentro {
                             && f.lugar_de_gente().is_none()
                             && oido
                                 .get(&f.posicion)
-                                .is_some_and(|c| !f.dormido || *c <= RUIDO_DESPIERTA)
+                                .is_some_and(|c| !f.dormido || *c <= despierta)
                     })
                 {
                     self.oir(*id, origen);
@@ -2088,8 +2257,9 @@ pub(super) mod pruebas {
         e.sucesos.push(Suceso::Golpe {
             atacante: e.fichas[0].id,
             blanco,
-            acierto: true,
             reaccion: false,
+            forma: FormaDeGolpe::principal(&Equipo::default()),
+            resultado: ResultadoGolpe::Acierto,
         });
         e.hubo_acto |= !e.actos().is_empty();
         e.vigilar(&mut Semilla(0)).unwrap();
@@ -2341,8 +2511,9 @@ pub(super) mod pruebas {
         e.sucesos.push(Suceso::Golpe {
             atacante: e.fichas[0].id,
             blanco: g,
-            acierto: false,
             reaccion: false,
+            forma: FormaDeGolpe::principal(&Equipo::default()),
+            resultado: ResultadoGolpe::Fallo,
         });
         e.vigilar(&mut Semilla(0)).unwrap();
         assert!(e.alarma);

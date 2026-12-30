@@ -30,6 +30,11 @@ impl Encuentro {
         disponibles: &[IdFicha],
         reservados: &mut BTreeSet<IdFicha>,
     ) -> Decision {
+        if !plan.tiene(Consigna::Arrimarse)
+            && let Some(entrando) = self.entrar_por_un_camino(plan, disponibles, reservados)
+        {
+            return entrando;
+        }
         // Hasta ver al objetivo no hay mirador que buscar: exploran. Una vez
         // elegido el mirador, saben dónde está aunque lo pierdan de vista.
         if plan.puesto.is_none() && !plan.tiene(Consigna::Escabullirse) && !self.objetivo_conocido()
@@ -58,6 +63,29 @@ impl Encuentro {
             inicio: None,
             efectos,
         }
+    }
+
+    /// Si el objetivo está en el recinto y hay un camino de infiltración
+    /// para entrar, mientras entran deciden como al infiltrarse (contrato 20,
+    /// §11.10): los de afuera van al camino y los que ya entraron siguen
+    /// adentro, sin volver a salir hacia un mirador ni quedarse en la
+    /// salida de la cadena. Con todos adentro, o el objetivo afuera, la
+    /// emboscada sigue como siempre.
+    fn entrar_por_un_camino(
+        &self,
+        plan: &PlanLocal,
+        disponibles: &[IdFicha],
+        reservados: &mut BTreeSet<IdFicha>,
+    ) -> Option<Decision> {
+        let afuera = self
+            .objetivo
+            .and_then(|id| self.ficha(id))
+            .is_some_and(|o| !self.en_el_recinto(o.posicion));
+        if afuera || self.ingreso_actualizado(plan).elegido.is_none() {
+            return None;
+        }
+        let decision = self.decidir_generico(plan, disponibles, reservados);
+        Some(self.con_ingreso(plan, decision))
     }
 
     /// Escabulléndose: todos hacia el objetivo, por donde no los vean, para

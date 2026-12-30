@@ -208,6 +208,10 @@ const RESPALDO: u32 = 1 << 16;
 /// alcanzan varios (como un repliegue bajo amenaza).
 const PESO_EXPOSICION: u32 = RIESGO_REPLIEGUE;
 
+/// Lo que cuesta en un camino pasar por una casilla a la que le llega el
+/// tiro de un rival: menos que pararse donde lo alcanzan varios.
+const PESO_TIRO: u32 = 2;
+
 /// El peligro inmediato de un bando en el pulso (PLAN-2026-092, A): cuántos
 /// rivales pueden golpear cada casilla el próximo pulso, con las mismas
 /// llegadas del mapa de peligro (su primer pulso), y dónde están los compañeros que pelean.
@@ -508,14 +512,26 @@ impl Encuentro {
                     .iter()
                     .copied()
                     .filter(|i| {
-                        matches!(reparto.intentos.get(i), Some(Intento::Mover(q)) if r.quietos.contains(q))
+                        matches!(
+                            reparto.intentos.get(i),
+                            Some(Intento::Mover(q))
+                            | Some(Intento::Trepar(q))
+                            | Some(Intento::Nadar(q))
+                            | Some(Intento::Ventana(q)) if r.quietos.contains(q)
+                        )
                     })
                     .collect();
                 if chocan.is_empty() {
                     break;
                 }
                 for i in chocan {
-                    if let Some(Intento::Mover(q)) = reparto.intentos.get(&i).copied() {
+                    if let Some(
+                        Intento::Mover(q)
+                        | Intento::Trepar(q)
+                        | Intento::Nadar(q)
+                        | Intento::Ventana(q),
+                    ) = reparto.intentos.get(&i).copied()
+                    {
                         r.reservadas.remove(&q);
                         r.pasos.remove(&self.fichas[i].posicion);
                     }
@@ -543,7 +559,30 @@ impl Encuentro {
 
     /// El intento de la ficha `i` para su encargo, con lo ya repartido.
     #[allow(clippy::too_many_arguments)]
+    /// El intento de un encargo. Quien se queda en su lugar con un arma a
+    /// distancia, tira (contrato 23, §7): es lo que hace quedarse con ella.
     fn decidir(
+        &self,
+        i: usize,
+        encargo: Encargo,
+        r: &Reservas,
+        tactica: &mut Option<Tactica>,
+        mapas: &Mapas,
+        reparto: &mut Reparto,
+    ) -> (Intento, EstadoEncargo) {
+        let (intento, estado) = self.decidir_encargo(i, encargo, r, tactica, mapas, reparto);
+        let se_queda = match intento {
+            Intento::Esperar => true,
+            Intento::Mover(p) => p == self.fichas[i].posicion,
+            _ => false,
+        };
+        match self.tiro_desde_el_lugar(i).filter(|_| se_queda) {
+            Some(tiro) => (tiro, estado),
+            None => (intento, estado),
+        }
+    }
+
+    fn decidir_encargo(
         &self,
         i: usize,
         encargo: Encargo,
@@ -587,10 +626,13 @@ impl Encuentro {
                 };
                 // De los libres, el que menos lo expone y, a igualdad, el
                 // preferido; quedarse también es una opción: si todos lo
-                // exponen más que donde está, no da el paso.
+                // exponen más que donde está, no da el paso. Colgado de una
+                // pared no: ahí no se espera (contrato 20, §8).
                 let costo = self.costo_de_exponerse(i, mapas).filter(|_| !rutina);
                 let expone = |q: Posicion| costo.as_ref().map_or(0, |c| c(q));
                 let aqui = expone(f.posicion);
+                let colgado =
+                    !self.suelo(f.posicion) && super::mundo::terreno::en_pared(self, f.posicion);
                 match opciones
                     .iter()
                     .enumerate()
@@ -598,16 +640,16 @@ impl Encuentro {
                     .map(|(k, &q)| ((expone(q), k), q))
                     .min()
                 {
-                    Some(((e, _), q)) if e == 0 || e < aqui => {
-                        (Intento::Mover(q), EstadoEncargo::Asignado)
+                    Some(((e, _), q)) if e == 0 || e < aqui || colgado => {
+                        (self.intento_hacia_ficha(i, q), EstadoEncargo::Asignado)
                     }
                     _ => (respaldo, EstadoEncargo::EnEspera),
                 }
             }
             Encargo::Paso(m) => {
                 let intento = self
-                    .atacar_en_contacto(i)
-                    .or_else(|| m.siguiente().map(Intento::Mover))
+                    .atacar_al_alcance(i)
+                    .or_else(|| m.siguiente().map(|q| self.intento_hacia_ficha(i, q)))
                     .unwrap_or(Intento::Esperar);
                 reparto.movimientos.insert(f.id, m);
                 (intento, EstadoEncargo::Asignado)
@@ -671,7 +713,7 @@ impl Encuentro {
     ) {
         let f = &self.fichas[i];
         let destino = match intento {
-            Intento::Mover(q) => {
+            Intento::Mover(q) | Intento::Trepar(q) | Intento::Nadar(q) | Intento::Ventana(q) => {
                 r.pasos.insert(f.posicion, q);
                 r.reservadas.insert(q);
                 q
@@ -713,7 +755,16 @@ impl Encuentro {
         let f = &self.fichas[i];
         let ev = &t.evaluador;
         let costo = self.costo_de_exponerse(i, mapas);
-        let exponerse: Exponerse = costo.as_ref().map(|c| c as &dyn Fn(Posicion) -> u32);
+        // Los caminos prefieren ir por donde no les tiran (contrato 23,
+        // §10.8, punto 6).
+        let con_tiros = |q: Posicion| {
+            costo.as_ref().map_or(0, |c| c(q)) + if ev.le_tiran_en(q) { PESO_TIRO } else { 0 }
+        };
+        let exponerse: Exponerse = if ev.hay_tiros() {
+            Some(&con_tiros)
+        } else {
+            costo.as_ref().map(|c| c as &dyn Fn(Posicion) -> u32)
+        };
         let ruta = |rodear: &BTreeSet<Posicion>| -> Option<Movimiento> {
             match destinos {
                 Destinos::Fijas { casillas, .. } => {
@@ -754,7 +805,7 @@ impl Encuentro {
                     .any(|o| o.id != f.id && o.puede_actuar() && !o.presente && o.posicion == q)
         };
         let intento = match m.siguiente() {
-            Some(q) if !ocupada(q) => Intento::Mover(q),
+            Some(q) if !ocupada(q) => self.intento_hacia_ficha(i, q),
             Some(_) => return (Some(m), Intento::Esperar, EstadoEncargo::EnEspera),
             None => Intento::Esperar,
         };
@@ -891,7 +942,7 @@ impl Encuentro {
                 let intento = if q == f.posicion {
                     Intento::Esperar
                 } else {
-                    Intento::Mover(q)
+                    self.intento_hacia_ficha(i, q)
                 };
                 (intento, EstadoEncargo::Asignado)
             }
@@ -950,7 +1001,7 @@ impl Encuentro {
         if tipo.is_some_and(TipoComportamiento::es_combate)
             && papel != Some(Papel::Evacuado)
             && self.direccion.por_devolver.contains(&f.id)
-            && let Some(golpe) = self.atacar_en_contacto(i)
+            && let Some(golpe) = self.atacar_al_alcance(i)
         {
             return Encargo::Accion(golpe);
         }
@@ -962,6 +1013,7 @@ impl Encuentro {
             }
             (Some(TipoComportamiento::Escoltar), _) => self.encargo_evacuar(i, mapas),
             _ if evacua && f.aliado => self.encargo_evacuar(i, mapas),
+            (_, Some(Papel::Ingreso(camino))) => self.encargo_camino(i, plan, camino),
             (_, Some(Papel::Espera)) => Encargo::Accion(Intento::Esperar),
             (_, Some(Papel::Vigia)) => self.encargo_rutina(i),
             (_, Some(Papel::Huida)) => self.encargo_huida(i, mapas),
@@ -988,8 +1040,8 @@ impl Encuentro {
                     return Encargo::Accion(Intento::Esperar);
                 };
                 let b = self.fichas[j].posicion;
-                if self.contacto(f.posicion, b) {
-                    return Encargo::Accion(Intento::Atacar(j));
+                if self.alcanza(&self.fichas, i, j) {
+                    return Encargo::Accion(self.atacar(i, j));
                 }
                 Encargo::Ir {
                     clase: Clase::Acometer,
@@ -1025,7 +1077,7 @@ impl Encuentro {
         mapas: &Mapas,
     ) -> Encargo {
         let f = &self.fichas[i];
-        let en_contacto = self.atacar_en_contacto(i);
+        let en_contacto = self.atacar_al_alcance(i);
         let combate = self
             .direccion(f.id)
             .and_then(|d| self.comportamiento(d.id))
@@ -1084,8 +1136,8 @@ impl Encuentro {
                 let Some(j) = self.indice_de(jefe).filter(|&j| self.fichas[j].pelea()) else {
                     return self.encargo_combatir(i, mapas);
                 };
-                if self.contacto(f.posicion, self.fichas[j].posicion) && en_contacto.is_some() {
-                    return Encargo::Accion(Intento::Atacar(j));
+                if self.alcanza(&self.fichas, i, j) && en_contacto.is_some() {
+                    return Encargo::Accion(self.atacar(i, j));
                 }
                 con_golpe(
                     tactico(Clase::Acometer, Destinos::Ataque, 0, Some(Intento::Esperar)),
@@ -1156,7 +1208,7 @@ impl Encuentro {
         if self.borde(f.posicion) {
             return Encargo::Accion(Intento::Huir);
         }
-        let en_contacto = self.atacar_en_contacto(i).unwrap_or(Intento::Esperar);
+        let en_contacto = self.atacar_al_alcance(i).unwrap_or(Intento::Esperar);
         let mapa = mapas.de(f.aliado);
         let mut opciones: Vec<Posicion> = vec![];
         if let Some(campo) = self.campo_salida(f.id)
@@ -1193,7 +1245,7 @@ impl Encuentro {
             // Tapado: hacia el borde libre más cercano.
             return Encargo::Accion(
                 self.ruta_hacia(i, |p| self.borde(p) && libre(p))
-                    .map(|(_, _, primero)| Intento::Mover(primero))
+                    .map(|(_, _, primero)| self.intento_hacia_ficha(i, primero))
                     .unwrap_or(en_contacto),
             );
         }
@@ -1252,7 +1304,7 @@ impl Encuentro {
                 Intento::Liberar
             });
         }
-        if let Some(golpe) = self.atacar_en_contacto(i) {
+        if let Some(golpe) = self.atacar_al_alcance(i) {
             return Encargo::Accion(golpe);
         }
         Encargo::Ir {
@@ -1270,15 +1322,17 @@ impl Encuentro {
         let Some(lugar) = self.lugar_del_objetivo() else {
             return Encargo::Accion(Intento::Esperar);
         };
-        if self.contacto(f.posicion, lugar) {
+        // A quien vinieron a matar, lo golpean primero, en cuanto le llegan;
+        // tomar y liberar siguen pidiendo el contacto.
+        if self.mision_de_matar() {
+            if let Some(j) = self.indice_objetivo()
+                && self.alcanza(&self.fichas, i, j)
+            {
+                return Encargo::Accion(self.atacar(i, j));
+            }
+        } else if self.contacto(f.posicion, lugar) {
             return Encargo::Accion(if self.botin.is_some() {
                 Intento::TomarObjeto
-            } else if self.mision_de_matar() {
-                // A quien vinieron a matar, lo golpean primero.
-                match self.indice_objetivo() {
-                    Some(j) => Intento::Atacar(j),
-                    None => Intento::Esperar,
-                }
             } else {
                 Intento::Liberar
             });
@@ -1303,8 +1357,8 @@ impl Encuentro {
                 .unwrap_or(Encargo::Accion(Intento::Esperar));
         };
         let blanco = self.fichas[j].posicion;
-        if self.contacto(f.posicion, blanco) {
-            return Encargo::Accion(Intento::Atacar(j));
+        if self.alcanza(&self.fichas, i, j) {
+            return Encargo::Accion(self.atacar(i, j));
         }
         Encargo::Ir {
             clase: Clase::Acometer,
@@ -1316,9 +1370,63 @@ impl Encuentro {
     /// Evacuar: recoger al caído que le dio el reparto de manos, o ir a la
     /// salida y salir. Quien no tiene a quién llevar mientras otro va por un
     /// caído espera junto a la salida, sin ocuparla.
+    /// Por el camino de infiltración elegido (contrato 20, §11.10): cada uno
+    /// a la casilla más adelantada de la cadena a la que llega. Si cruza una
+    /// puerta con llave, el que abre va al pie y la fuerza o la derriba; los
+    /// demás esperan detrás, porque para ellos la puerta es una pared.
+    fn encargo_camino(&self, i: usize, plan: IdPlan, camino: IdCamino) -> Encargo {
+        let f = &self.fichas[i];
+        let Some(c) = self.camino(camino) else {
+            return Encargo::Accion(Intento::Esperar);
+        };
+        let abre = self
+            .direccion
+            .planes
+            .iter()
+            .find(|p| p.id == plan)
+            .and_then(|p| p.ingreso.abre);
+        // La puerta con llave de la cadena y su pie, la casilla de antes.
+        let cerrada = self.con_llave(c).and_then(|puerta| {
+            let en = self.posicion_recordada(puerta)?;
+            let k = c
+                .casillas
+                .iter()
+                .position(|q| q.x == en.x && q.y == en.y && q.z.abs_diff(en.z) < 2)?;
+            Some((puerta, en, k.saturating_sub(1)))
+        });
+        if let Some((puerta, en, pie)) = cerrada {
+            if abre == Some(f.id) {
+                if self.contacto(f.posicion, en) {
+                    return Encargo::Accion(if f.cerrajero && f.fallos_forzando < MAX_FALLOS {
+                        Intento::Forzar(puerta)
+                    } else {
+                        Intento::Derribar(puerta)
+                    });
+                }
+                return Encargo::Ir {
+                    clase: Clase::Buscar,
+                    casillas: BTreeMap::from([(c.casillas[pie], 0)]),
+                    respaldo: Intento::Esperar,
+                };
+            }
+        }
+        // Los demás, hasta antes del pie mientras la puerta siga cerrada: el
+        // pie es del que abre.
+        let hasta = cerrada.map_or(c.casillas.len(), |(.., pie)| pie);
+        Encargo::Ir {
+            clase: Clase::Buscar,
+            casillas: c.casillas[..hasta]
+                .iter()
+                .enumerate()
+                .map(|(k, q)| (*q, (hasta - k) as u32))
+                .collect(),
+            respaldo: Intento::Esperar,
+        }
+    }
+
     fn encargo_evacuar(&self, i: usize, mapas: &Mapas) -> Encargo {
         let f = &self.fichas[i];
-        let respaldo = self.atacar_en_contacto(i).unwrap_or(Intento::Esperar);
+        let respaldo = self.atacar_al_alcance(i).unwrap_or(Intento::Esperar);
         // Un caído al que no se llega sin pararse donde alcanzan varios
         // rivales se deja: quien evacúa sale. El camino no pisa ninguna
         // casilla así.
@@ -1420,7 +1528,7 @@ impl Encuentro {
         if r.salio || protegido.salio {
             return self.encargo_evacuar(i, mapas);
         }
-        let respaldo = self.atacar_en_contacto(i).unwrap_or(Intento::Esperar);
+        let respaldo = self.atacar_al_alcance(i).unwrap_or(Intento::Esperar);
         let mapa = mapas.de(f.aliado);
         // El protegido ya reservó su paso; si no, se toma el de sus rutas.
         let destino = hechos.get(&protegido.id).copied().unwrap_or_else(|| {

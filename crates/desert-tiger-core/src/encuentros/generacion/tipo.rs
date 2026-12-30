@@ -86,6 +86,11 @@ fn tiene(mundo: &Mundo, lugar: IdLugar, claves: &[&str]) -> bool {
         .is_some_and(|l| l.caracteristicas().any(|c| claves.contains(&c.como_str())))
 }
 
+/// Si el lugar es civilizado (contrato 21, §3.1).
+pub(crate) fn civilizado(mundo: &Mundo, lugar: IdLugar) -> bool {
+    tiene(mundo, lugar, &[vocabulario::CIVILIZADO])
+}
+
 pub(crate) fn deducir_terreno(mundo: &Mundo, lugar: IdLugar) -> Terreno {
     vocabulario::TERRENOS
         .iter()

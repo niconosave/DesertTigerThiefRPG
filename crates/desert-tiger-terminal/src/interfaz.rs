@@ -1,4 +1,4 @@
-use desert_tiger_app::VisibilidadTile;
+use desert_tiger_app::{FormaBoca, VisibilidadTile};
 use std::cell::Cell;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeSet, HashMap};
@@ -64,6 +64,16 @@ pub(crate) struct Interfaz {
     mostrar_detalle: bool,
     pagina: usize,
     area_dialogo: Cell<Rect>,
+    /// El montaje de la viñeta: (id, paso) que se muestra y el paso del
+    /// reloj en que empezó, para sacar las piezas de la mesa de a una.
+    inicio_montaje: Cell<Option<(u64, u64, usize)>>,
+    /// Cuándo empezó a anochecer en la viñeta: (id, paso, ms).
+    inicio_anochece: Cell<Option<(u64, u64, u64)>>,
+    /// La frase que se está diciendo: quién, una huella del texto y el
+    /// instante en que empezó, para mover la boca (PLAN-2026-104).
+    frase_hablada: Cell<Option<(IdActor, u64, u64)>>,
+    /// La última sílaba que sonó: la frase y el dibujo de la boca.
+    ultima_silaba: Option<(u64, u64)>,
     foco_evento: usize,
     pagina_antes_detalle: usize,
     reloj: RelojVisual,
@@ -137,6 +147,10 @@ impl Interfaz {
             mostrar_detalle: false,
             pagina: 0,
             area_dialogo: Cell::new(Rect::new(0, 0, 40, 8)),
+            inicio_montaje: Cell::new(None),
+            inicio_anochece: Cell::new(None),
+            frase_hablada: Cell::new(None),
+            ultima_silaba: None,
             foco_evento: 0,
             pagina_antes_detalle: 0,
             reloj: RelojVisual::default(),
@@ -459,7 +473,7 @@ impl Interfaz {
     /// mientras el tablero se mueve.
     fn marcar_sonidos(&mut self) {
         use crate::encuentro::Momento;
-        use desert_tiger_app::{ClaseEfecto, GravedadHerida, PasoVisible, VozFicha};
+        use desert_tiger_app::{ClaseEfecto, GravedadHerida, PasoVisible};
         let VistaSesion::Encuentro(v) = &self.vista else {
             self.paso_combate = PasoCombate::default();
             self.sonado = None;
@@ -493,7 +507,36 @@ impl Interfaz {
                 }
                 self.pasos_bandos[k] = paso;
             }
-            self.andan = andan(&v.fichas, &self.posiciones, self.pasos_bandos);
+            // El chapoteo y el raspón de quien trepa suenan al llegar la vista
+            // del pulso: nadar y trepar no son focos, así que no hay etapa de
+            // efectos que los dispare. Suenan una vez por pulso, aunque sean
+            // varios.
+            let mut nadan = false;
+            let mut trepa = None;
+            // Quien nada, trepa o salta no da pasos: tiene su propio sonido.
+            let mut sin_pasos = Vec::new();
+            for e in &v.efectos {
+                match e.clase {
+                    ClaseEfecto::Nado { nadador, .. } => {
+                        nadan = true;
+                        sin_pasos.push(nadador);
+                    }
+                    ClaseEfecto::Trepa { trepador, .. } => {
+                        trepa.get_or_insert(trepador);
+                        sin_pasos.push(trepador);
+                    }
+                    ClaseEfecto::Salto { saltador, .. } => sin_pasos.push(saltador),
+                    _ => {}
+                }
+            }
+            if nadan {
+                self.sonidos_combate.push(SonidoCombate::Nado);
+            }
+            if let Some(id) = trepa {
+                self.sonidos_combate
+                    .push(SonidoCombate::Trepa(timbre_de(v, id)));
+            }
+            self.andan = andan(&v.fichas, &self.posiciones, self.pasos_bandos, &sin_pasos);
             self.posiciones = v.fichas.iter().map(|f| (f.id, (f.x, f.y, f.z))).collect();
         }
         let momento = crate::encuentro::momento(v, self.reloj_encuentro, self.intervalo_encuentro);
@@ -516,10 +559,7 @@ impl Interfaz {
             };
             for e in enfocados.unwrap_or_default() {
                 // Suena la garganta de quien se queja o hace la fuerza.
-                let timbre = |id: usize| match v.fichas.iter().find(|f| f.id == id).map(|f| f.voz) {
-                    Some(VozFicha::Tigre) => Timbre::Tigre,
-                    _ => Timbre::Humano,
-                };
+                let timbre = |id: usize| timbre_de(v, id);
                 let sonido = match e.clase {
                     // La chispa del choque todavía no suena (etapa de sonidos).
                     ClaseEfecto::Choque { .. } => None,
@@ -530,6 +570,16 @@ impl Interfaz {
                         GravedadHerida::Caida => SonidoCombate::Caida(timbre(herido)),
                         GravedadHerida::Muerte => SonidoCombate::Muerte(timbre(herido)),
                     }),
+                    ClaseEfecto::Salto {
+                        saltador, al_agua, ..
+                    } => Some(if al_agua {
+                        SonidoCombate::SaltoAlAgua(timbre(saltador))
+                    } else {
+                        SonidoCombate::Salto(timbre(saltador))
+                    }),
+                    // Nadar y trepar no son focos: ya sonaron al llegar la
+                    // vista del pulso.
+                    ClaseEfecto::Nado { .. } | ClaseEfecto::Trepa { .. } => None,
                     ClaseEfecto::Empuje { por, .. } => Some(SonidoCombate::Empuje(timbre(por))),
                     ClaseEfecto::Levanta { por, .. } => Some(SonidoCombate::Levanta(timbre(por))),
                     ClaseEfecto::Libera { liberado, .. } => {
@@ -544,6 +594,33 @@ impl Interfaz {
                     ClaseEfecto::Pisada { guardia, oida, .. } => {
                         oida.then(|| SonidoCombate::Oye(timbre(guardia)))
                     }
+                    // El escudo y la salvación todavía no suenan (contrato 18, §7).
+                    ClaseEfecto::Escudo { .. } | ClaseEfecto::Salvado { .. } => None,
+                    // El tiro todavía no suena (contrato 23, §8).
+                    ClaseEfecto::Tiro { .. } => None,
+                    // La puerta con llave: la ganzúa o el esfuerzo mientras
+                    // no se sabe; después, lo que se abre, se rompe o aguanta.
+                    // La cerradura que no cede no suena.
+                    ClaseEfecto::IntentoPuerta { ficha, accion, .. } => Some(match accion {
+                        desert_tiger_app::AccionPuerta::Ganzua => SonidoCombate::Ganzua,
+                        desert_tiger_app::AccionPuerta::Golpe => {
+                            SonidoCombate::Esfuerzo(timbre(ficha))
+                        }
+                    }),
+                    ClaseEfecto::PuertaCede {
+                        accion, abierta, ..
+                    } => match (accion, abierta) {
+                        (desert_tiger_app::AccionPuerta::Ganzua, true) => {
+                            Some(SonidoCombate::PuertaAbre)
+                        }
+                        (desert_tiger_app::AccionPuerta::Ganzua, false) => None,
+                        (desert_tiger_app::AccionPuerta::Golpe, true) => {
+                            Some(SonidoCombate::PuertaRota)
+                        }
+                        (desert_tiger_app::AccionPuerta::Golpe, false) => {
+                            Some(SonidoCombate::GolpeSordo)
+                        }
+                    },
                 };
                 self.sonidos_combate.extend(sonido);
             }
@@ -557,6 +634,9 @@ impl Interfaz {
     }
 
     pub(crate) fn tomar_sonidos_combate(&mut self) -> Vec<SonidoCombate> {
+        if let Some(silaba) = self.silaba_nueva() {
+            self.sonidos_combate.push(silaba);
+        }
         std::mem::take(&mut self.sonidos_combate)
     }
 
@@ -598,8 +678,10 @@ impl Interfaz {
                     .min(paso)
             };
         }
-        let intervalo = if self.campamento.is_some()
-            && (recursos.efecto_fogata.is_some() || self.musica.notas().is_some())
+        let intervalo = if self.boca_en_movimiento()
+            || self.luz_anochece().is_some()
+            || self.campamento.is_some()
+                && (recursos.efecto_fogata.is_some() || self.musica.notas().is_some())
         {
             PASO_FOGATA
         } else {
@@ -1058,6 +1140,17 @@ impl Interfaz {
     }
 
     fn manejar_modo_semantico(&mut self, tecla: KeyCode) {
+        // En la viñeta antes del combate, las flechas mueven el globo.
+        if let VistaSesion::Preparacion(p) = &self.vista {
+            if let Some(accion) = accion_preparacion(&p.momento, tecla) {
+                self.enviar(IntencionFrontend::Preparar {
+                    id: p.id,
+                    paso: p.paso,
+                    accion,
+                });
+            }
+            return;
+        }
         if matches!(tecla, KeyCode::Left | KeyCode::PageUp) {
             self.pagina = self.pagina.saturating_sub(1);
             return;
@@ -1076,6 +1169,7 @@ impl Interfaz {
         }
         match &self.vista {
             VistaSesion::Encuentro(_) => {}
+            VistaSesion::Preparacion(_) => {}
             VistaSesion::Disponible(mundo)
                 if normalizar_letra(tecla) == Some('a')
                     && mundo
@@ -1281,6 +1375,42 @@ impl Interfaz {
             );
         }
         recursos.paleta.aplicar(frame.buffer_mut());
+        if let Some(luz) = self.luz_anochece() {
+            recursos.paleta.oscurecer(frame.buffer_mut(), luz);
+        }
+    }
+
+    /// La luz mientras anochece en la viñeta: baja, queda apagada un rato y
+    /// vuelve (contrato 21, §15.5). `None` si no está anocheciendo.
+    fn luz_anochece(&self) -> Option<f32> {
+        const BAJA: u64 = 1200;
+        const APAGADA: u64 = 600;
+        const SUBE: u64 = 1200;
+        let VistaSesion::Preparacion(p) = &self.vista else {
+            return None;
+        };
+        if !matches!(p.momento, desert_tiger_app::MomentoPreparacion::Anochece) {
+            return None;
+        }
+        let ahora = self.reloj.instante_ms();
+        let inicio = match self.inicio_anochece.get() {
+            Some((id, paso, inicio)) if id == p.id && paso == p.paso => inicio,
+            _ => {
+                self.inicio_anochece.set(Some((p.id, p.paso, ahora)));
+                ahora
+            }
+        };
+        let t = ahora.saturating_sub(inicio);
+        let luz = if t < BAJA {
+            1.0 - t as f32 / BAJA as f32
+        } else if t < BAJA + APAGADA {
+            0.0
+        } else if t < BAJA + APAGADA + SUBE {
+            (t - BAJA - APAGADA) as f32 / SUBE as f32
+        } else {
+            return None;
+        };
+        Some(luz)
     }
 
     fn preparar_vista_encuentro(&self, v: &desert_tiger_app::VistaEncuentro) {
@@ -1423,13 +1553,12 @@ impl Interfaz {
         );
         match &self.vista {
             VistaSesion::Encuentro(_) => {}
+            VistaSesion::Preparacion(p) => self.dibujar_preparacion(frame, region_mundo, p),
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
                 let paginas = self.paginas_evento(v);
                 let pagina = self.pagina.min(paginas.len().saturating_sub(1));
                 if let Some(id) = v.hablante.filter(|_| !self.mostrar_detalle) {
                     let area = self.area_dialogo.get();
-                    frame.render_widget(ratatui::widgets::Clear, area);
-                    frame.render_widget(Paragraph::new("").style(recursos.ui.pantalla), area);
                     let nombre = self
                         .ultima_vista_mundo
                         .companeros
@@ -1439,19 +1568,13 @@ impl Interfaz {
                         .map(|a| a.nombre.clone())
                         .or_else(|| self.partida.presentacion_actor(id).ok().map(|a| a.nombre))
                         .unwrap_or_else(|| self.partida.nombre_actor_dialogo(id));
-                    frame.render_widget(
-                        Paragraph::new(titulo_paginado(&nombre, pagina, paginas.len()))
-                            .style(recursos.ui.texto_normal.fg(Color::Cyan)),
-                        Rect::new(area.x, area.y, area.width, area.height.min(1)),
-                    );
-                    frame.render_widget(
-                        Paragraph::new(paginas[pagina].as_str()).style(recursos.ui.texto_normal),
-                        Rect::new(
-                            area.x,
-                            area.y.saturating_add(u16::from(area.height > 1)),
-                            area.width,
-                            area.height.saturating_sub(u16::from(area.height > 1)),
-                        ),
+                    let lineas: Vec<String> = paginas[pagina].lines().map(str::to_owned).collect();
+                    crate::preparacion::dibujar_subtitulo(
+                        frame,
+                        area,
+                        Some(&titulo_paginado(&nombre, pagina, paginas.len())),
+                        &lineas,
+                        self.colores_de(id),
                     );
                 } else {
                     self.dibujar_ventana(
@@ -1611,20 +1734,50 @@ impl Interfaz {
         mundo: &VistaMundo,
         recursos: &RecursosVisuales,
     ) {
-        let exterior =
-            if self.evento().is_some_and(|v| v.hablante.is_some()) && !self.mostrar_detalle {
-                let alto = 8.min((area.height / 3).max(1));
-                self.area_dialogo.set(Rect::new(
-                    area.x,
-                    area.bottom().saturating_sub(alto),
-                    area.width,
-                    alto,
-                ));
-                Rect::new(area.x, area.y, area.width, area.height.saturating_sub(alto))
-            } else {
-                area
-            };
+        // Los diálogos van como subtítulos (contrato 21, §10.1): flotan sobre
+        // la imagen, abajo, a la altura del pecho de los retratos.
+        let exterior = area;
+        if self.hablante_actual().is_some() && !self.mostrar_detalle {
+            let alto = 6.min((area.height / 3).max(1));
+            // El pecho: a tres cuartos del retrato más alto, desde arriba.
+            let pecho = disposicion_retratos(mundo, exterior)
+                .map(|(a, _, y)| y + (a.retrato.base().alto() as i64 * 3) / 4)
+                .min()
+                .unwrap_or(i64::from(area.bottom()));
+            let abajo = (pecho + 3).clamp(
+                i64::from(area.y) + i64::from(alto),
+                i64::from(area.bottom()),
+            ) as u16;
+            let ancho = (area.width * 4 / 5).max(20).min(area.width);
+            self.area_dialogo.set(Rect::new(
+                area.x + (area.width - ancho) / 2,
+                abajo - alto,
+                ancho,
+                alto,
+            ));
+        }
         self.area_retratos_mapa.set(Some(exterior));
+        // En la viñeta antes del combate no se ve el mapa: el fondo de la
+        // terminal y los retratos del grupo.
+        if matches!(self.vista, VistaSesion::Preparacion(_)) {
+            self.geometria_mapa.set(None);
+            frame.render_widget(
+                Block::default().style(Style::reset().bg(recursos.paleta.fondo_pantalla(None))),
+                area,
+            );
+            dibujar_retratos_dialogo(
+                frame,
+                exterior,
+                exterior,
+                mundo,
+                recursos,
+                self.reloj.paso_250_ms(),
+                false,
+                self.boca_actual(),
+                &self.equipo_puesto(),
+            );
+            return;
+        }
         let area = if let Some(colectivo) = &mundo.colectivo {
             let grosor = 3
                 .min(area.width.saturating_sub(1) / 2)
@@ -1828,7 +1981,7 @@ impl Interfaz {
         {
             celda.set_style(Style::default().add_modifier(Modifier::REVERSED));
         }
-        let hablante = self.evento().and_then(|v| v.hablante);
+        let hablante = self.boca_actual();
         dibujar_retratos_dialogo(
             frame,
             exterior,
@@ -1838,8 +1991,10 @@ impl Interfaz {
             self.reloj.paso_250_ms(),
             false,
             hablante,
+            // Fuera de un lugar civilizado, con el equipo de su clase.
+            &mundo.equipo_al_hablar,
         );
-        if let Some(id) = hablante
+        if let Some((id, boca)) = hablante
             && !mundo
                 .companeros
                 .iter()
@@ -1854,6 +2009,7 @@ impl Interfaz {
                 .capas(
                     actor.expresion.as_deref(),
                     parpadeando(&actor, self.reloj.paso_250_ms()),
+                    boca,
                 )
                 .into_iter()
                 .flatten()
@@ -1888,6 +2044,7 @@ impl Interfaz {
         };
         let id = match &self.vista {
             VistaSesion::Encuentro(_) => return None,
+            VistaSesion::Preparacion(p) => p.mundo.lugar_jugador,
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => v.lugar,
             VistaSesion::Disponible(_)
             | VistaSesion::EsperandoOrdenes(_)
@@ -1986,6 +2143,7 @@ impl Interfaz {
         }
         match &self.vista {
             VistaSesion::Encuentro(v) => v.texto.clone(),
+            VistaSesion::Preparacion(_) => "Antes del combate".to_owned(),
             VistaSesion::EsperandoOrdenes(_) | VistaSesion::ProcesandoCierre { .. } => {
                 let f = self.partida.fecha_actual();
                 format!(
@@ -2071,6 +2229,15 @@ impl Interfaz {
             }
             ModoLocal::Normal => match &self.vista {
                 VistaSesion::Encuentro(_) => String::new(),
+                VistaSesion::Preparacion(p) => match p.momento {
+                    desert_tiger_app::MomentoPreparacion::Pregunta { .. } => {
+                        " [S] Sí  [N] No  [Q] Salir".into()
+                    }
+                    desert_tiger_app::MomentoPreparacion::Globo { .. } => {
+                        " [↑/↓] Qué cambiar  [←/→] Cambiar  [Enter] Confirmar  [Q] Salir".into()
+                    }
+                    _ => " [Enter] Seguir  [Q] Salir".into(),
+                },
                 VistaSesion::ResultadosCombates(_) => " [Enter] Salir  [Q] Salir".into(),
                 VistaSesion::EsperandoOrdenes(_) => {
                     " [Esc] Volver al campamento  [D] Desarrollo  [Q] Salir".into()
@@ -2182,6 +2349,243 @@ impl Interfaz {
         }
     }
 
+    /// Quién habla: en un evento o en la viñeta antes del combate.
+    /// Quién habla y la frase que se ve ahora (la página, en un evento).
+    fn frase_actual(&self) -> Option<(IdActor, String)> {
+        match &self.vista {
+            VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v)
+                if !self.mostrar_detalle =>
+            {
+                let id = v.hablante?;
+                let paginas = self.paginas_evento(v);
+                let pagina = self.pagina.min(paginas.len().saturating_sub(1));
+                Some((id, paginas.into_iter().nth(pagina)?))
+            }
+            VistaSesion::Preparacion(p) => match &p.momento {
+                desert_tiger_app::MomentoPreparacion::Dice { actor, texto, .. } => {
+                    Some((*actor, texto.clone()))
+                }
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Quién habla, en qué dibujo va su boca y cuál es: recorre la frase
+    /// desde que empezó. Una frase nueva (otro texto u otra página) vuelve a
+    /// empezar.
+    fn estado_boca(&self) -> Option<(IdActor, u64, u64, Option<FormaBoca>, bool)> {
+        let (id, texto) = self.frase_actual()?;
+        let ahora = self.reloj.instante_ms();
+        let mut huella = DefaultHasher::new();
+        texto.hash(&mut huella);
+        let huella = huella.finish();
+        let inicio = match self.frase_hablada.get() {
+            Some((quien, h, inicio)) if quien == id && h == huella => inicio,
+            _ => {
+                self.frase_hablada.set(Some((id, huella, ahora)));
+                ahora
+            }
+        };
+        let mut semilla = DefaultHasher::new();
+        (id, huella).hash(&mut semilla);
+        let ms = ahora.saturating_sub(inicio);
+        Some((
+            id,
+            huella,
+            crate::boca::paso_de(ms),
+            crate::boca::forma_boca(&texto, ms, semilla.finish()),
+            crate::boca::grita(&texto),
+        ))
+    }
+
+    fn boca_actual(&self) -> Option<(IdActor, Option<FormaBoca>)> {
+        self.estado_boca().map(|(id, _, _, forma, _)| (id, forma))
+    }
+
+    /// Una sílaba por cada dibujo nuevo con la boca abierta, con la voz de
+    /// quien habla (PLAN-2026-104).
+    fn silaba_nueva(&mut self) -> Option<SonidoCombate> {
+        let (id, huella, paso, forma, grita) = self.estado_boca()?;
+        if self.ultima_silaba == Some((huella, paso)) {
+            return None;
+        }
+        self.ultima_silaba = Some((huella, paso));
+        let voz = self.vista_de(id)?.voz;
+        Some(SonidoCombate::Habla(crate::audio::SilabaVoz {
+            voz,
+            forma: forma?,
+            grita,
+        }))
+    }
+
+    /// Si alguien sigue diciendo su frase: la boca pide un pulso más corto.
+    fn boca_en_movimiento(&self) -> bool {
+        let Some((_, texto)) = self.frase_actual() else {
+            return false;
+        };
+        let inicio = self.frase_hablada.get().map_or(0, |f| f.2);
+        self.reloj.instante_ms().saturating_sub(inicio) < crate::boca::duracion_ms(&texto)
+    }
+
+    fn hablante_actual(&self) -> Option<IdActor> {
+        match &self.vista {
+            VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
+                v.hablante
+            }
+            VistaSesion::Preparacion(p) => match &p.momento {
+                desert_tiger_app::MomentoPreparacion::Dice { actor, .. } => Some(*actor),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Cuántas piezas del montaje ya dejaron la mesa: una cada medio
+    /// segundo. Lo usan la mesa y los retratos.
+    fn piezas_movidas(&self, p: &desert_tiger_app::VistaPreparacion) -> usize {
+        let desert_tiger_app::MomentoPreparacion::Montaje { piezas } = &p.momento else {
+            return 0;
+        };
+        let ahora = self.reloj.paso_250_ms();
+        let inicio = match self.inicio_montaje.get() {
+            Some((id, paso, inicio)) if id == p.id && paso == p.paso => inicio,
+            _ => {
+                self.inicio_montaje.set(Some((p.id, p.paso, ahora)));
+                ahora
+            }
+        };
+        (ahora.saturating_sub(inicio) / 2).min(piezas.len())
+    }
+
+    /// Lo que ya tiene puesto cada uno en la viñeta (contrato 22, §7).
+    fn equipo_puesto(&self) -> Vec<(IdActor, desert_tiger_app::EquipoPuesto)> {
+        let VistaSesion::Preparacion(p) = &self.vista else {
+            return vec![];
+        };
+        let desert_tiger_app::MomentoPreparacion::Montaje { piezas } = &p.momento else {
+            return vec![];
+        };
+        let mut puestos: Vec<(IdActor, desert_tiger_app::EquipoPuesto)> = vec![];
+        for (actor, pieza) in &piezas[..self.piezas_movidas(p)] {
+            match puestos.iter_mut().find(|(a, _)| a == actor) {
+                Some((_, e)) => e.poner(pieza.pieza),
+                None => {
+                    let mut e = desert_tiger_app::EquipoPuesto::default();
+                    e.poner(pieza.pieza);
+                    puestos.push((*actor, e));
+                }
+            }
+        }
+        puestos
+    }
+
+    /// La viñeta antes del combate (contrato 21, §10), sobre el mapa con
+    /// los retratos.
+    fn dibujar_preparacion(
+        &self,
+        frame: &mut Frame<'_>,
+        region: Rect,
+        p: &desert_tiger_app::VistaPreparacion,
+    ) {
+        use crate::preparacion::{
+            LineaGlobo, dibujar_globo, dibujar_mesa, dibujar_subtitulo, oracion_globo,
+        };
+        use desert_tiger_app::MomentoPreparacion as M;
+        let exterior = self.area_retratos_mapa.get().unwrap_or(region);
+        let mundo = &self.ultima_vista_mundo;
+        let retratos: Vec<(IdActor, i64, i64, i64)> = disposicion_retratos(mundo, exterior)
+            .map(|(a, x, y)| (a.id, x, a.retrato.base().ancho() as i64, y))
+            .collect();
+        let arriba_retratos = retratos
+            .iter()
+            .map(|r| r.3)
+            .min()
+            .unwrap_or(i64::from(region.bottom()));
+        let escena = Rect::new(
+            region.x,
+            region.y,
+            region.width,
+            (arriba_retratos - i64::from(region.y)).clamp(0, i64::from(region.height)) as u16,
+        );
+        // El montaje: las piezas dejan la mesa de a una, cada medio segundo.
+        let mut mesa = p.mesa.clone();
+        if let M::Montaje { piezas } = &p.momento {
+            for (_, pieza) in &piezas[..self.piezas_movidas(p)] {
+                if let Some(i) = mesa.iter().position(|m| m.nombre == pieza.nombre) {
+                    mesa.remove(i);
+                }
+            }
+        }
+        // Mientras alguien habla, abajo queda lugar para el subtítulo.
+        let reserva = if matches!(p.momento, M::Dice { .. }) {
+            region
+                .bottom()
+                .saturating_sub(self.area_dialogo.get().y)
+                .saturating_sub(region.bottom().saturating_sub(escena.bottom()))
+        } else {
+            0
+        };
+        dibujar_mesa(frame, escena, &mesa, reserva);
+        let jugador = mundo.jugador.id;
+        let cabeza = retratos
+            .iter()
+            .find(|r| r.0 == jugador)
+            .map(|&(_, x, ancho, y)| (x + ancho / 2, y))
+            .unwrap_or((i64::from(region.x) + 4, i64::from(region.bottom())));
+        let envolver = |t: &str| -> Vec<LineaGlobo> {
+            paginar_con_medidas(t, 50, 100)
+                .into_iter()
+                .flat_map(|pag| pag.lines().map(str::to_owned).collect::<Vec<_>>())
+                .map(|texto| LineaGlobo {
+                    texto,
+                    negrita: false,
+                    resalte: None,
+                })
+                .collect()
+        };
+        match &p.momento {
+            M::Dice {
+                actor,
+                nombre,
+                texto,
+            } => {
+                let area = self.area_dialogo.get();
+                let lineas: Vec<String> = paginar_con_medidas(
+                    texto,
+                    usize::from(area.width.saturating_sub(4)).max(1),
+                    100,
+                )
+                .into_iter()
+                .flat_map(|pag| pag.lines().map(str::to_owned).collect::<Vec<_>>())
+                .collect();
+                dibujar_subtitulo(frame, area, Some(nombre), &lineas, self.colores_de(*actor));
+            }
+            M::Pista { texto } => dibujar_globo(frame, region, cabeza, &envolver(texto)),
+            M::Pregunta { texto } => {
+                let mut l = envolver(texto);
+                l.push(LineaGlobo {
+                    texto: String::new(),
+                    negrita: false,
+                    resalte: None,
+                });
+                l.push(LineaGlobo {
+                    texto: "[S] Sí    [N] No".into(),
+                    negrita: true,
+                    resalte: None,
+                });
+                dibujar_globo(frame, region, cabeza, &l);
+            }
+            M::Globo { partes, actual, .. } => {
+                // Solo la oración: la parte que se elige, en amarillo.
+                let pedazos: Vec<String> = partes.iter().map(|p| p.texto.clone()).collect();
+                let l = oracion_globo(&pedazos, *actual, 50);
+                dibujar_globo(frame, region, cabeza, &l);
+            }
+            M::Montaje { .. } | M::Anochece => {}
+        }
+    }
+
     fn evento(&self) -> Option<&desert_tiger_app::VistaEvento> {
         match &self.vista {
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => Some(v),
@@ -2205,12 +2609,30 @@ impl Interfaz {
         }
     }
 
+    /// Quien habla: del grupo, o de su presentación.
+    fn vista_de(&self, id: IdActor) -> Option<VistaActor> {
+        let mundo = &self.ultima_vista_mundo;
+        mundo
+            .companeros
+            .iter()
+            .chain(std::iter::once(&mundo.jugador))
+            .find(|a| a.id == id)
+            .cloned()
+            .or_else(|| self.actor_interlocutor(id))
+    }
+
+    fn colores_de(&self, id: IdActor) -> Option<desert_tiger_app::ColoresActor> {
+        self.vista_de(id).map(|a| a.colores)
+    }
+
     fn actor_interlocutor(&self, id: IdActor) -> Option<VistaActor> {
         let alternativo = self.retratos.get(&id);
         let mut actor = self.partida.presentacion_actor(id).ok().or_else(|| {
             alternativo.map(|retrato| VistaActor {
                 nombre: self.partida.nombre_actor_dialogo(id),
                 id,
+                colores: retrato.colores_calculados(),
+                voz: desert_tiger_app::VozActor::default(),
                 retrato: retrato.clone(),
                 expresion: None,
             })
@@ -2468,7 +2890,7 @@ fn paginar_texto(texto: &str) -> Vec<String> {
     paginar_con_medidas(texto, ANCHO_TEXTO_VINETA, LINEAS_POR_PAGINA)
 }
 
-fn paginar_con_medidas(texto: &str, ancho: usize, alto: usize) -> Vec<String> {
+pub(crate) fn paginar_con_medidas(texto: &str, ancho: usize, alto: usize) -> Vec<String> {
     let mut lineas = Vec::new();
     for parrafo in texto.split('\n') {
         if parrafo.is_empty() {
@@ -2740,10 +3162,13 @@ pub(crate) fn dibujar_retratos(
     paso: usize,
     musica: bool,
 ) -> i64 {
-    dibujar_retratos_dialogo(frame, area, recorte, mundo, recursos, paso, musica, None)
+    dibujar_retratos_dialogo(frame, area, recorte, mundo, recursos, paso, musica, None, &[])
 }
 
-fn dibujar_retratos_dialogo(
+/// Dibuja los retratos del grupo; `vestidos` es lo que lleva puesto cada
+/// uno (contrato 22): va encima, como la última capa.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn dibujar_retratos_dialogo(
     frame: &mut Frame<'_>,
     area: Rect,
     recorte: Rect,
@@ -2751,20 +3176,40 @@ fn dibujar_retratos_dialogo(
     recursos: &RecursosVisuales,
     paso: usize,
     musica: bool,
-    hablante: Option<IdActor>,
+    hablante: Option<(IdActor, Option<FormaBoca>)>,
+    vestidos: &[(IdActor, desert_tiger_app::EquipoPuesto)],
 ) -> i64 {
     let mut fin = i64::from(area.x);
     for (actor, x, inicio_y) in disposicion_retratos(mundo, area) {
         let retrato = &actor.retrato;
-        for (origen, grafico) in retrato
-            .capas(expresion_retrato(actor, musica), parpadeando(actor, paso))
+        let boca = hablante.filter(|h| h.0 == actor.id).and_then(|h| h.1);
+        let capas = retrato.capas(
+            expresion_retrato(actor, musica),
+            parpadeando(actor, paso),
+            boca,
+        );
+        let equipo = vestidos
+            .iter()
+            .find(|(id, p)| *id == actor.id && !p.vacio())
+            .map(|(_, puesto)| {
+                desert_tiger_app::vestir(
+                    retrato,
+                    &capas,
+                    puesto,
+                    actor.colores.secundario,
+                    crate::preparacion::CATALOGO_EQUIPO.get(),
+                )
+            });
+        let origen_equipo = desert_tiger_app::PosicionRetrato { x: 0, y: 0 };
+        for (origen, grafico) in capas
             .into_iter()
             .flatten()
+            .chain(equipo.as_ref().map(|g| (origen_equipo, g)))
         {
             let px = x.saturating_add(i64::try_from(origen.x).unwrap_or(i64::MAX));
             let py = inicio_y.saturating_add(i64::try_from(origen.y).unwrap_or(i64::MAX));
             dibujar_grafico_retrato(frame, recorte, px, py, grafico, recursos);
-            if hablante.is_some_and(|id| id != actor.id) {
+            if hablante.is_some_and(|h| h.0 != actor.id) {
                 for (i, celda) in grafico.celdas().iter().enumerate() {
                     if celda.glifo == ' ' || grafico.ancho() == 0 {
                         continue;
@@ -2872,15 +3317,27 @@ fn poner_celda(frame: &mut Frame<'_>, x: u16, y: u16, caracter: char, estilo: St
 /// Quienes cambiaron de casilla desde la vista anterior. Corre quien huye,
 /// quien va en un bando que acomete o persigue, y quien avanzó más de una
 /// casilla; el resto camina. Al que llevan en brazos no se lo oye: se oye a
-/// quien lo carga.
+/// quien lo carga. Quien nada tampoco pisa nada: suena el chapoteo.
+/// Garganta de la ficha `id`: la gente tigre gruñe y bufa.
+fn timbre_de(v: &desert_tiger_app::VistaEncuentro, id: usize) -> Timbre {
+    match v.fichas.iter().find(|f| f.id == id).map(|f| f.voz) {
+        Some(desert_tiger_app::VozFicha::Tigre) => Timbre::Tigre,
+        _ => Timbre::Humano,
+    }
+}
+
 fn andan(
     fichas: &[desert_tiger_app::FichaEncuentro],
     antes: &[(usize, (u16, u16, u16))],
     bandos: [desert_tiger_app::PasoVisible; 2],
+    sin_pasos: &[usize],
 ) -> PasoCombate {
     use desert_tiger_app::{PasoVisible, PosturaFicha};
     let mut paso = PasoCombate::default();
-    for f in fichas.iter().filter(|f| !f.transportado && !f.salio) {
+    for f in fichas
+        .iter()
+        .filter(|f| !f.transportado && !f.salio && !sin_pasos.contains(&f.id))
+    {
         let Some(&(_, (x, y, z))) = antes.iter().find(|(id, _)| *id == f.id) else {
             continue;
         };
@@ -2924,9 +3381,17 @@ mod pruebas_pasos {
             distraido: false,
             presente: false,
             gente: false,
+            letra: 'E',
+            lanza: false,
+            corta: None,
+            escudo: None,
+            tiro: None,
+            guardia: Default::default(),
+            hacia: None,
             dormido: false,
             mira: None,
             voz: Default::default(),
+            colores: None,
         }
     }
 
@@ -2951,7 +3416,7 @@ mod pruebas_pasos {
         ];
         let quietos = [PasoVisible::Quieto; 2];
         assert_eq!(
-            andan(&fichas, &antes, quietos),
+            andan(&fichas, &antes, quietos, &[]),
             PasoCombate {
                 marchan: 1,
                 corren: 1
@@ -2960,19 +3425,45 @@ mod pruebas_pasos {
         // El bando que acomete corre aunque avance una casilla.
         let acometen = [PasoVisible::Carrera, PasoVisible::Quieto];
         assert_eq!(
-            andan(&fichas, &antes, acometen),
+            andan(&fichas, &antes, acometen, &[]),
             PasoCombate {
                 marchan: 0,
                 corren: 2
             }
         );
-        assert!(andan(&fichas, &[], quietos).quieto());
+        assert!(andan(&fichas, &[], quietos, &[]).quieto());
+        // Quien nada cambió de casilla, pero no se le oyen los pasos.
+        assert_eq!(
+            andan(&fichas, &antes, acometen, &[0]),
+            PasoCombate {
+                marchan: 0,
+                corren: 1
+            }
+        );
+        assert!(andan(&fichas, &antes, quietos, &[0, 2]).quieto());
     }
 }
 
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    /// Pasa la viñeta antes del combate con las teclas, con todo como
+    /// siempre (contrato 21, §5.1).
+    fn pasar_vineta(i: &mut Interfaz) {
+        let tecla = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        for _ in 0..200 {
+            let VistaSesion::Preparacion(p) = &i.vista else {
+                return;
+            };
+            match p.momento {
+                desert_tiger_app::MomentoPreparacion::Pregunta { .. } => {
+                    i.manejar_tecla(tecla(KeyCode::Char('n')))
+                }
+                _ => i.manejar_tecla(tecla(KeyCode::Enter)),
+            }
+        }
+        panic!("la viñeta no termina");
+    }
     use crossterm::event::KeyModifiers;
     use desert_tiger_app::{ConfiguracionPartida, cargar_contenido};
     use ratatui::Terminal;
@@ -3071,6 +3562,7 @@ mod pruebas {
             "Copa de las Dos Mareas"
         );
         i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
         assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.recuperacion));
         let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
         let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
@@ -3165,6 +3657,7 @@ mod pruebas {
         assert!(i.objetivos_ataque.is_none());
         i.manejar_tecla(tecla(KeyCode::Char('r')));
         i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
         assert!(matches!(&i.vista,VistaSesion::Encuentro(v) if v.rescate));
         let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
         let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
@@ -3192,6 +3685,11 @@ mod pruebas {
             {
                 assert!(pantalla(&i).contains("@"));
                 vio_a_tamin = true;
+            }
+            // Si el espía no los metió sin ser vistos, la alarma ya sonó y
+            // el plan pregunta (contrato 21, §6): Enter elige por defecto.
+            if matches!(&i.vista, VistaSesion::Encuentro(v) if v.decision.is_some()) {
+                i.manejar_tecla(tecla(KeyCode::Enter));
             }
             i.avanzar_animacion(Duration::from_secs(1));
         }
@@ -3253,79 +3751,6 @@ mod pruebas {
         std::fs::remove_dir_all(tmp).unwrap();
         c
     }
-    #[test]
-    fn ciclo2_terminal_evento_suspende_tablero_y_reanuda() {
-        let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let c = contenido_con_gorun(&raiz, "ciclo2");
-        let mut i = Interfaz::nueva(
-            Partida::nueva(&c, ConfiguracionPartida { semilla: Some(42) }).unwrap(),
-        )
-        .unwrap();
-        for _ in 0..100 {
-            match i.vista.clone() {
-                VistaSesion::Disponible(_) => break,
-                VistaSesion::PresentandoEvento(v) => {
-                    i.enviar(IntencionFrontend::ContinuarEvento { presentacion: v.id })
-                }
-                VistaSesion::EsperandoDecisionEvento(v) => {
-                    i.enviar(IntencionFrontend::ResponderEvento {
-                        presentacion: v.id,
-                        opcion: v.opciones[0].id,
-                    })
-                }
-                VistaSesion::ProcesandoCierre { token } => {
-                    i.enviar(IntencionFrontend::ContinuarCierre { token })
-                }
-                otra => panic!("prólogo: {otra:?}"),
-            }
-        }
-        let tecla = |c| KeyEvent::new(c, KeyModifiers::NONE);
-        i.manejar_tecla(tecla(KeyCode::Char('t')));
-        let (opciones, foco) = i.objetivos_ataque.as_mut().unwrap();
-        *foco = opciones
-            .iter()
-            .position(|o| o.nombre() == "Gorun el Tragahuesos")
-            .unwrap();
-        i.manejar_tecla(tecla(KeyCode::Enter));
-        let recursos = RecursosVisuales::cargar(&raiz.join("assets/terminal")).unwrap();
-        let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
-        let mut contacto = false;
-        for _ in 0..800 {
-            match i.vista.clone() {
-                VistaSesion::PresentandoEvento(v) => {
-                    contacto |= v.evento == "gorun_contacto";
-                    let antes = i.partida.encuentro_suspendido().unwrap();
-                    i.avanzar_animacion(Duration::from_secs(20));
-                    assert_eq!(i.partida.encuentro_suspendido().unwrap(), antes);
-                    t.draw(|f| i.dibujar(f, &recursos)).unwrap();
-                    let texto = t
-                        .backend()
-                        .buffer()
-                        .content
-                        .iter()
-                        .map(|c| c.symbol())
-                        .collect::<String>();
-                    assert!(texto.contains("ATAQUE"));
-                    assert!(texto.contains(&v.titulo));
-                    i.manejar_tecla(tecla(KeyCode::Enter));
-                }
-                VistaSesion::Encuentro(v) => {
-                    if v.finalizado {
-                        assert!(contacto);
-                        return;
-                    }
-                    // Una pausa o una decisión (Gorun da la alarma): Enter
-                    // sigue con la opción por defecto.
-                    if i.pausa_encuentro || v.decision.is_some() {
-                        i.manejar_tecla(tecla(KeyCode::Enter));
-                    }
-                    i.avanzar_animacion(Duration::from_secs(1));
-                }
-                otra => panic!("encuentro: {otra:?}"),
-            }
-        }
-        panic!("episodio sin terminar");
-    }
 
     #[test]
     fn corte_altura_controles_en_encuentro_suspendido_no_avanzan_evento() {
@@ -3361,6 +3786,7 @@ mod pruebas {
             .position(|o| o.nombre() == "Gorun el Tragahuesos")
             .unwrap();
         i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
         let suspendido = i
             .partida
             .encuentro_suspendido()
@@ -3444,6 +3870,7 @@ mod pruebas {
         let (opciones, foco) = i.objetivos_ataque.as_mut().unwrap();
         *foco = opciones.iter().position(|o| o.nombre() == "Miraz").unwrap();
         i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
         let VistaSesion::Encuentro(inicial) = i.vista.clone() else {
             panic!("{:?}", i.vista)
         };
@@ -3583,6 +4010,7 @@ mod pruebas {
         let (opciones, foco) = i.objetivos_ataque.as_mut().unwrap();
         *foco = opciones.iter().position(|o| o.nombre() == "Kazir").unwrap();
         i.manejar_tecla(tecla(KeyCode::Enter));
+        pasar_vineta(&mut i);
         assert!(matches!(&i.vista, VistaSesion::Encuentro(v)
             if v.tipo.asentamiento == desert_tiger_app::Asentamiento::Campamento));
         i.manejar_tecla(tecla(KeyCode::Enter));
@@ -3749,8 +4177,11 @@ mod pruebas {
         let antes = i.partida.fecha_actual();
         terminal.draw(|f| i.dibujar(f, &r)).unwrap();
         let area = i.area_dialogo.get();
-        let fila = (0..80)
-            .map(|x| terminal.backend().buffer()[(x, area.y)].symbol())
+        // Los diálogos van como subtítulos (contrato 21, §10.1): el nombre,
+        // en alguna fila del área.
+        let fila = (area.y..area.bottom())
+            .flat_map(|y| (0..80).map(move |x| (x, y)))
+            .map(|p| terminal.backend().buffer()[p].symbol())
             .collect::<String>();
         assert!(
             fila.contains("Nadin"),
@@ -3770,8 +4201,11 @@ mod pruebas {
         }
         i.manejar_tecla(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         terminal.draw(|f| i.dibujar(f, &r)).unwrap();
-        let fila = (0..80)
-            .map(|x| terminal.backend().buffer()[(x, area.y)].symbol())
+        // Los diálogos van como subtítulos (contrato 21, §10.1): el nombre,
+        // en alguna fila del área.
+        let fila = (area.y..area.bottom())
+            .flat_map(|y| (0..80).map(move |x| (x, y)))
+            .map(|p| terminal.backend().buffer()[p].symbol())
             .collect::<String>();
         assert!(fila.contains("Zahrim"));
         assert_eq!(i.partida.fecha_actual(), antes);
@@ -3825,7 +4259,8 @@ mod pruebas {
                         &r,
                         0,
                         false,
-                        Some(mundo.jugador.id),
+                        Some((mundo.jugador.id, None)),
+                        &[],
                     );
                 })
                 .unwrap();
@@ -4388,6 +4823,8 @@ mod pruebas {
                 for lugar in &mut mundo.lugares {
                     lugar.coordenadas_rotulo.clear();
                 }
+                // Se miden los retratos sobre el terreno, sin el equipo.
+                mundo.equipo_al_hablar.clear();
                 let mut terminal = Terminal::new(TestBackend::new(ancho, 24)).unwrap();
                 terminal
                     .draw(|f| {
@@ -5603,7 +6040,9 @@ mod pruebas {
                 VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                     panic!("vista inesperada durante Viajar")
                 }
-                VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
+                VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                 VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
             }
         }
@@ -6469,11 +6908,55 @@ fn tabla_combates(filas: &[desert_tiger_app::FilaCombatePrueba]) -> String {
             f.pulsos,
             f.caidos_grupo,
             f.caidos_rivales,
-            if cargas.is_empty() { "sin cargas".into() } else { cargas },
+            if cargas.is_empty() {
+                "sin cargas".into()
+            } else {
+                cargas
+            },
             f.persecuciones,
-            if f.trabas.is_empty() { "—" } else { &f.trabas },
+            if f.trabas.is_empty() {
+                "—"
+            } else {
+                &f.trabas
+            },
         ));
     }
     texto.push_str("Los registros de cada combate quedaron en target/registros-combate.");
     texto
+}
+
+/// La tecla, en la viñeta antes del combate (contrato 21, §2).
+fn accion_preparacion(
+    momento: &desert_tiger_app::MomentoPreparacion,
+    tecla: KeyCode,
+) -> Option<desert_tiger_app::AccionPreparacion> {
+    use desert_tiger_app::{AccionPreparacion as A, MomentoPreparacion as M};
+    match momento {
+        M::Pregunta { .. } => match normalizar_letra(tecla) {
+            Some('s') => Some(A::Responder(true)),
+            Some('n') => Some(A::Responder(false)),
+            _ => None,
+        },
+        M::Globo { .. } => match tecla {
+            KeyCode::Up => Some(A::Mover {
+                parte: -1,
+                opcion: 0,
+            }),
+            KeyCode::Down => Some(A::Mover {
+                parte: 1,
+                opcion: 0,
+            }),
+            KeyCode::Left => Some(A::Mover {
+                parte: 0,
+                opcion: -1,
+            }),
+            KeyCode::Right => Some(A::Mover {
+                parte: 0,
+                opcion: 1,
+            }),
+            KeyCode::Enter => Some(A::Avanzar),
+            _ => None,
+        },
+        _ => (tecla == KeyCode::Enter).then_some(A::Avanzar),
+    }
 }

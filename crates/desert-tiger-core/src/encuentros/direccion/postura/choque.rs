@@ -20,6 +20,8 @@
 //! cambia por algo que rinda más que `MEJORA_MINIMA`, para no ir y venir entre
 //! lugares parecidos.
 use super::*;
+use crate::encuentros::direccion::golpe;
+use crate::encuentros::equipo::{self, Encaro, Lado};
 
 /// Las cuentas son en milésimos de herida.
 const HERIDA: i64 = 1000;
@@ -42,10 +44,11 @@ const VUELTAS: u8 = 4;
 /// Lo que pesa de alguien en la cuenta de los golpes.
 #[derive(Clone, Copy)]
 pub(super) struct Combatiente {
-    /// Con la penalidad de sus heridas.
-    ataque: i64,
-    defensa: i64,
-    golpes: u8,
+    /// Sus valores para el golpe: rasgos, heridas y equipo (contrato 18,
+    /// §6). La IA puede leer el equipo del rival.
+    lado: Lado,
+    /// El alcance de su golpe, anotado al armarse (contrato 18, §6.2).
+    alcance: u8,
     /// Si ya pelea; un guardia desprevenido no golpea en el choque ni viene.
     atento: bool,
     /// Si llega corriendo al choque: su primera herida también empuja.
@@ -55,20 +58,69 @@ pub(super) struct Combatiente {
 impl Combatiente {
     pub(super) fn de(enc: &Encuentro, f: &Ficha) -> Self {
         Self {
-            ataque: i64::from(f.ataque) - if f.golpes > 0 { 2 } else { 0 },
-            defensa: i64::from(f.defensa),
-            golpes: f.golpes,
+            lado: Lado::de(f),
+            alcance: Encuentro::alcance_golpe(f),
             atento: enc.peleando(f),
             impulso: false,
         }
     }
     /// Heridas que espera hacerle un golpe a `otro`, con `companeros` al lado
-    /// (ver `resolver_golpes`: hiere con 5 de margen; el 20 hiere siempre y
-    /// el 1 nunca).
+    /// (contrato 18, §6): lo que aguanta dividido por los intentos del camino
+    /// que elegiría, con todas sus armas porque en el choque todos quedan en
+    /// contacto, y contando las salvaciones. Con espada y sin armadura da lo
+    /// de siempre: las caras de herida sobre 20.
     fn hiere(&self, otro: &Self, companeros: usize) -> i64 {
-        let bono = companeros.min(BONO_JUNTOS_MAXIMO) as i64;
-        let necesita = 15 + otro.defensa + bono - self.ataque;
-        (21 - necesita).clamp(1, 19) * HERIDA / 20
+        let encaro = Encaro {
+            atacante: self.lado,
+            defensor: otro.lado,
+            companeros: companeros.min(BONO_JUNTOS_MAXIMO) as i16,
+            desprevenido: false,
+            cobertura: Cobertura::Ninguna,
+        };
+        let armas: Vec<Arma> = self.lado.equipo.armas().collect();
+        self.milesimos(&encaro, &golpe::a_mano(&armas))
+    }
+    /// Heridas que espera hacerle un tiro a `otro`, cubierto por `cobertura`
+    /// (contrato 23, §10.8): la misma cuenta que el golpe, con su arma a
+    /// distancia. 0 si no tiene con qué tirar.
+    pub(super) fn hiere_tirando(&self, otro: &Self, cobertura: Cobertura) -> i64 {
+        let Some(arma) = self.lado.equipo.distancia else {
+            return 0;
+        };
+        let encaro = Encaro {
+            atacante: self.lado,
+            defensor: otro.lado,
+            companeros: 0,
+            desprevenido: false,
+            cobertura,
+        };
+        self.milesimos(&encaro, &[equipo::Medio::Tiro(arma)])
+    }
+    /// Lo que deja un intento con `medios`, en milésimos de herida.
+    fn milesimos(&self, encaro: &Encaro, medios: &[equipo::Medio]) -> i64 {
+        let (forma, Some(costo)) = golpe::elegir(encaro, medios) else {
+            return 0;
+        };
+        // Lo que no salvan las piezas, en veinteavos por tirada.
+        let (mut pasa, mut de) = (1i64, 1i64);
+        for caras in equipo::caras_salvacion(encaro, forma.medio) {
+            pasa *= 20 - i64::from(caras);
+            de *= 20;
+        }
+        // vidas / (20 · num / den) · pasa / de, en milésimos.
+        HERIDA * self.vidas() * costo.den as i64 * pasa / (20 * costo.num.max(1) as i64 * de)
+    }
+    /// Cuántos tiros le quedan.
+    pub(super) fn municion(&self) -> u8 {
+        self.lado.equipo.municion()
+    }
+    /// El alcance de su arma a distancia, si tiene una.
+    pub(super) fn alcance_tiro(&self) -> Option<u16> {
+        self.lado.equipo.distancia.map(ArmaDistancia::alcance)
+    }
+    /// El alcance de su golpe: 2 con lanza (contrato 18, §5).
+    pub(super) fn alcance(&self) -> u8 {
+        self.alcance
     }
     /// Si ya pelea: puede cargar o salir al encuentro.
     pub(super) fn atento(&self) -> bool {
@@ -76,7 +128,7 @@ impl Combatiente {
     }
     /// Heridas que aguanta en pie.
     fn vidas(&self) -> i64 {
-        i64::from(2u8.saturating_sub(self.golpes).max(1))
+        i64::from(2u8.saturating_sub(self.lado.golpes).max(1))
     }
 }
 
@@ -101,6 +153,8 @@ struct Busqueda<'a> {
     /// Los nuestros que no se mueven.
     fijos: Vec<Parado>,
     actores: Vec<Combatiente>,
+    /// Las fichas de `actores`, en el mismo orden: para los tiros.
+    ids: Vec<IdFicha>,
     /// Casillas desde las que alguien tiene que atacar.
     ataque: BTreeSet<usize>,
     /// Tiempos de la respuesta rival, para no pedir memoria en cada cuenta.
@@ -160,6 +214,7 @@ impl Evaluador {
                 .collect(),
             fijos: vec![],
             actores: vec![],
+            ids: vec![],
             ataque: BTreeSet::new(),
             tiempos: vec![SIN_LLEGADA; self.base.posiciones.len()],
         };
@@ -275,6 +330,11 @@ impl Evaluador {
                 .iter()
                 .filter_map(|(id, ..)| self.pelean.get(id).copied())
                 .collect(),
+            ids: candidatos
+                .iter()
+                .map(|(id, ..)| *id)
+                .filter(|id| self.pelean.contains_key(id))
+                .collect(),
             ataque: casillas,
             tiempos: vec![SIN_LLEGADA; self.base.posiciones.len()],
         };
@@ -325,7 +385,7 @@ impl Evaluador {
     /// ahí (el más herido), o el más cercano si no toca a ninguno.
     fn anotar(&self, resultado: &mut BTreeMap<IdFicha, Puesto>, id: IdFicha, c: usize) {
         let casilla = self.base.posiciones[c];
-        let golpes = |r: &IdFicha| self.pelean.get(r).map_or(0, |p| p.golpes);
+        let golpes = |r: &IdFicha| self.pelean.get(r).map_or(0, |p| p.lado.golpes);
         let blanco = self
             .fuentes
             .iter()
@@ -508,7 +568,7 @@ impl Busqueda<'_> {
     }
 
     /// El puntaje de una ubicación, si supera `piso`: el valor del choque
-    /// menos el camino.
+    /// y de los tiros, menos el camino.
     fn puntaje(&mut self, ubicacion: &[Opcion], piso: i64) -> Option<i64> {
         if !self.ataca(ubicacion.iter().map(|o| o.0)) {
             return None;
@@ -521,12 +581,26 @@ impl Busqueda<'_> {
             .map(|((c, _), a)| (*c, *a))
             .chain(self.fijos.iter().copied())
             .collect();
-        let quietos = self.choque(&nuestros, &self.rivales) - costo;
+        // Lo que se tiran mientras pelean: el que tira con uno de los
+        // nuestros pegado deja de tirar (contrato 23, §10.8, punto 7).
+        let tiros = if self.ev.hay_tiros() {
+            let donde: BTreeMap<IdFicha, usize> = self
+                .ids
+                .iter()
+                .zip(ubicacion)
+                .map(|(id, (c, _))| (*id, *c))
+                .collect();
+            self.ev
+                .tiros_durante(RONDAS, &BTreeSet::new(), |_| donde.clone())
+        } else {
+            0
+        };
+        let quietos = self.choque(&nuestros, &self.rivales) - costo + tiros;
         if quietos <= piso {
             return None;
         }
         let vienen = self.vienen(&nuestros);
-        let puntaje = quietos.min(self.choque(&nuestros, &vienen) - costo);
+        let puntaje = quietos.min(self.choque(&nuestros, &vienen) - costo + tiros);
         (puntaje > piso).then_some(puntaje)
     }
 
@@ -556,8 +630,8 @@ impl Busqueda<'_> {
                     pares.push((self.tiempos[a], j, a));
                     continue;
                 }
-                for &(b, n) in &base.pasos[a] {
-                    let t = self.tiempos[a].saturating_add(n + self.ev.civil(b));
+                for &(b, clase) in &base.pasos[a] {
+                    let t = self.tiempos[a].saturating_add(clase.pulsos() + self.ev.civil(b));
                     if t > PASOS_DE_RESPUESTA || self.tiempos[b] <= t || ocupadas.contains(&b) {
                         continue;
                     }
@@ -587,6 +661,12 @@ impl Busqueda<'_> {
     /// `EMPUJE` más.
     fn choque(&self, nuestros: &[Parado], rivales: &[Parado]) -> i64 {
         let toca = |a: &Parado, b: &Parado| self.ev.base.contactos[a.0].contains(&b.0);
+        // A quién le llega el golpe: en contacto o, con lanza, a dos
+        // (contrato 18, §6.1). Los compañeros de al lado siguen siendo los
+        // pegados.
+        let pega = |a: &Parado, b: &Parado| {
+            toca(a, b) || (a.1.alcance() >= 2 && self.ev.base.a_dos(a.0).contains(&b.0))
+        };
         let al_lado = |lista: &[Parado], k: usize| {
             lista
                 .iter()
@@ -600,14 +680,20 @@ impl Busqueda<'_> {
             let lados: Vec<usize> = (0..otros.len()).map(|j| al_lado(otros, j)).collect();
             let encima: Vec<usize> = otros
                 .iter()
-                .map(|o| quienes.iter().filter(|q| toca(q, o)).count())
+                .map(|o| quienes.iter().filter(|q| pega(q, o)).count())
                 .collect();
             quienes
                 .iter()
                 .map(|q| {
                     (0..otros.len())
-                        .filter(|&j| toca(q, &otros[j]))
-                        .min_by_key(|&j| (Reverse(otros[j].1.golpes), Reverse(encima[j]), lados[j]))
+                        .filter(|&j| pega(q, &otros[j]))
+                        .min_by_key(|&j| {
+                            (
+                                Reverse(otros[j].1.lado.golpes),
+                                Reverse(encima[j]),
+                                lados[j],
+                            )
+                        })
                         .map(|j| (j, q.1.hiere(&otros[j].1, lados[j])))
                 })
                 .collect()
@@ -651,5 +737,44 @@ impl Busqueda<'_> {
             }
         }
         valor
+    }
+}
+
+#[cfg(test)]
+mod pruebas_equipo {
+    use super::*;
+
+    /// Con espada y sin armadura, la carga estima lo de siempre: las caras
+    /// de `15 + defensa + compañeros − ataque` sobre 20.
+    #[test]
+    fn con_espada_y_sin_armadura_estima_lo_de_siempre() {
+        let espada = Equipo {
+            principal: Some(Arma::Espada),
+            ..Equipo::default()
+        };
+        let c = |ataque, defensa, golpes| Combatiente {
+            lado: Lado {
+                ataque,
+                defensa,
+                golpes,
+                equipo: espada,
+                con_el_arco: false,
+            },
+            alcance: 1,
+            atento: true,
+            impulso: false,
+        };
+        for (ataque, defensa) in [(0, 0), (2, 0), (0, 2), (2, 2)] {
+            for golpes in [0, 1] {
+                for companeros in 0..=3 {
+                    let (yo, otro) = (c(ataque, 0, golpes), c(0, defensa, golpes));
+                    let bono = companeros.min(BONO_JUNTOS_MAXIMO) as i64;
+                    let penalidad = if golpes > 0 { 2 } else { 0 };
+                    let necesita = 15 + i64::from(defensa) + bono - (i64::from(ataque) - penalidad);
+                    let antes = (21 - necesita).clamp(1, 19) * HERIDA / 20;
+                    assert_eq!(yo.hiere(&otro, companeros), antes);
+                }
+            }
+        }
     }
 }

@@ -54,6 +54,9 @@ impl TipoComportamiento {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Papel {
     Explorador,
+    /// Infiltrándose, hacia el camino elegido y por él (contrato 20,
+    /// §11.10).
+    Ingreso(IdCamino),
     Combatiente,
     Recuperador,
     Portador(IdFicha),
@@ -118,6 +121,9 @@ pub enum Papel {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ClaseAccion {
     Moverse,
+    Trepar,
+    Saltar,
+    Nadar,
     Atacar,
     ActuarSobreObjetivo,
     Recoger,
@@ -128,12 +134,17 @@ pub enum ClaseAccion {
 impl ClaseAccion {
     pub(in crate::encuentros) fn de(intento: &Intento) -> Self {
         match intento {
-            Intento::Mover(_) => Self::Moverse,
-            Intento::Atacar(_) => Self::Atacar,
+            Intento::Mover(_) | Intento::Ventana(_) => Self::Moverse,
+            Intento::Trepar(_) => Self::Trepar,
+            Intento::Saltar(_) => Self::Saltar,
+            Intento::Nadar(_) => Self::Nadar,
+            Intento::Atacar(..) | Intento::Tirar(..) => Self::Atacar,
             Intento::Liberar | Intento::TomarObjeto => Self::ActuarSobreObjetivo,
             Intento::Recoger(_) | Intento::Soltar => Self::Recoger,
             Intento::Salir | Intento::Huir => Self::Salir,
-            Intento::Abrir(_) | Intento::Cerrar(_) => Self::Puerta,
+            Intento::Abrir(_) | Intento::Cerrar(_) | Intento::Forzar(_) | Intento::Derribar(_) => {
+                Self::Puerta
+            }
             Intento::Esperar => Self::Esperar,
         }
     }
@@ -249,17 +260,58 @@ impl Encuentro {
     pub(in crate::encuentros) fn cargando(&self, id: IdFicha) -> bool {
         self.fichas.iter().any(|c| c.transportado_por == Some(id))
     }
-    /// Ataca al primer rival capaz en contacto, si existe. Quien carga a
-    /// alguien no puede atacar, y quien todavía no pelea no busca pelea.
-    pub(in crate::encuentros) fn atacar_en_contacto(&self, i: usize) -> Option<Intento> {
+    /// Ataca al primer rival capaz que tenga al alcance (contrato 18, §5),
+    /// si existe. Quien carga a alguien no puede atacar, y quien todavía no
+    /// pelea no busca pelea.
+    pub(in crate::encuentros) fn atacar_al_alcance(&self, i: usize) -> Option<Intento> {
         let f = &self.fichas[i];
         if self.cargando(f.id) || !f.pelea() || !self.peleando(f) {
             return None;
         }
         self.fichas.iter().enumerate().find_map(|(j, e)| {
-            (e.aliado != f.aliado && e.pelea() && self.contacto(f.posicion, e.posicion))
-                .then_some(Intento::Atacar(j))
+            (e.aliado != f.aliado && (e.pelea() || e.derribado) && self.alcanza(&self.fichas, i, j))
+                .then(|| self.atacar(i, j))
         })
+    }
+    /// En qué orden se explora un espacio (contrato 20, §11.9): con recinto,
+    /// los lugares privados que no son de él quedan afuera; desde afuera
+    /// van primero las calles principales y desde adentro, el recinto. Sin
+    /// recinto, todo igual.
+    fn rango_exploracion(&self, espacio: IdEspacio, adentro: bool) -> Option<u8> {
+        if self.contexto.recinto.is_empty() {
+            return Some(0);
+        }
+        match (self.adonde_lleva(espacio), adentro) {
+            (AdondeLleva::Privado, _) => None,
+            (AdondeLleva::CallePrincipal, false) | (AdondeLleva::Recinto, true) => Some(0),
+            (AdondeLleva::Recinto, false) | (AdondeLleva::CallePrincipal, true) => Some(1),
+            (AdondeLleva::Publico, _) => Some(2),
+        }
+    }
+    /// Si el grupo recuerda la puerta de la conexión con la llave echada:
+    /// explorar por ahí es forzarla o derribarla, así que va después de lo
+    /// que se explora sin abrir nada (diseño de las puertas de calle, §3.4).
+    fn entrada_con_llave(&self, conexion: IdConexion) -> bool {
+        self.contexto
+            .conexiones
+            .get(usize::from(conexion.0))
+            .and_then(|c| c.control)
+            .and_then(|id| self.memoria_elementos.get(&id))
+            .is_some_and(|e| {
+                matches!(
+                    e.clase,
+                    ClaseElemento::PuertaManual {
+                        estado: EstadoPuerta::Cerrada,
+                        cerradura: Some(Cerradura { echada: true, .. }),
+                        ..
+                    }
+                )
+            })
+    }
+    /// Si la casilla es de un espacio del recinto.
+    pub(in crate::encuentros) fn en_el_recinto(&self, p: Posicion) -> bool {
+        self.espacio_en(p)
+            .is_some_and(|e| self.contexto.recinto.contains(&e))
     }
     pub(in crate::encuentros) fn frontera_exploracion(&self, i: usize) -> Option<Posicion> {
         let f = &self.fichas[i];
@@ -288,6 +340,7 @@ impl Encuentro {
         {
             return Some(p);
         }
+        let adentro = self.en_el_recinto(f.posicion);
         self.frontera()
             .into_iter()
             .filter(|&(_, p)| {
@@ -297,9 +350,12 @@ impl Encuentro {
                         .iter()
                         .any(|otra| otra.puede_actuar() && otra.posicion == p)
             })
-            .filter_map(|(id, p)| Some((rutas.get(&p)?.0, id, p)))
-            .min_by_key(|&(coste, id, p)| (coste, id, p))
-            .map(|(_, _, p)| p)
+            .filter_map(|(id, p)| {
+                let rango = self.rango_exploracion(self.espacio_en(p)?, adentro)?;
+                Some((rango, self.entrada_con_llave(id), rutas.get(&p)?.0, id, p))
+            })
+            .min()
+            .map(|(.., p)| p)
     }
     /// La búsqueda que arma el plan: a cada explorador, las casillas de
     /// frontera por donde su equipo entra a la zona que le toca. Una zona es
@@ -330,6 +386,7 @@ impl Encuentro {
         for (c, p) in self.frontera() {
             if !ocupada(p)
                 && let Some(e) = self.espacio_en(p)
+                && self.rango_exploracion(e, false).is_some()
             {
                 zonas.entry(e).or_default().entry(c).or_default().push(p);
             }
@@ -388,13 +445,25 @@ impl Encuentro {
                     let e = self.espacio_en(*d)?;
                     (!tomadas.contains(&e) && cercania_zona(zonas.get(&e)?).is_some()).then_some(e)
                 });
+                // El orden de §11.9 del contrato 20: primero el rango, según
+                // si el primero del equipo está en el recinto.
+                let adentro = self.en_el_recinto(origen);
                 let mas_cercana = |libre: bool| {
                     zonas
                         .iter()
                         .filter(|(e, _)| !libre || !tomadas.contains(*e))
-                        .filter_map(|(e, c)| Some((cercania_zona(c)?, *e)))
+                        .filter_map(|(e, c)| {
+                            // Con llave, si todas sus entradas la tienen.
+                            let con_llave = c.keys().all(|&id| self.entrada_con_llave(id));
+                            Some((
+                                self.rango_exploracion(*e, adentro)?,
+                                con_llave,
+                                cercania_zona(c)?,
+                                *e,
+                            ))
+                        })
                         .min()
-                        .map(|(_, e)| e)
+                        .map(|(.., e)| e)
                 };
                 let Some(zona) = previa
                     .or_else(|| mas_cercana(true))
@@ -405,9 +474,14 @@ impl Encuentro {
                 tomadas.insert(zona);
                 // Las entradas, preferidas por cercanía al equipo: todos
                 // van a la misma y, si está tomada, a la siguiente.
-                let casillas: BTreeMap<Posicion, u32> = zonas[&zona]
-                    .values()
-                    .flatten()
+                // Si la zona tiene alguna entrada sin llave, se entra por
+                // ahí: forzar una puerta no acorta el camino.
+                let entradas = &zonas[&zona];
+                let abierta = entradas.keys().any(|&id| !self.entrada_con_llave(id));
+                let casillas: BTreeMap<Posicion, u32> = entradas
+                    .iter()
+                    .filter(|(id, _)| !abierta || !self.entrada_con_llave(**id))
+                    .flat_map(|(_, c)| c)
                     .filter_map(|p| Some((*p, llegada(p)?)))
                     .collect();
                 for j in equipo {
@@ -470,7 +544,11 @@ impl Encuentro {
     fn destino_propuesto(&self, i: usize, papel: Papel, intento: &Intento) -> Option<Posicion> {
         let f = &self.fichas[i];
         match intento {
-            Intento::Mover(p) => match papel {
+            Intento::Mover(p)
+            | Intento::Trepar(p)
+            | Intento::Saltar(p)
+            | Intento::Nadar(p)
+            | Intento::Ventana(p) => match papel {
                 Papel::Evacuado => Some(self.entrada),
                 Papel::Portador(id) => self.ficha(id).map(|h| h.posicion),
                 Papel::Linea(p) => Some(p),
@@ -499,7 +577,9 @@ impl Encuentro {
                     })
                     .or_else(|| self.frontera_exploracion(i)),
             },
-            Intento::Atacar(j) | Intento::Recoger(j) => Some(self.fichas[*j].posicion),
+            Intento::Atacar(j, _) | Intento::Tirar(j, _) | Intento::Recoger(j) => {
+                Some(self.fichas[*j].posicion)
+            }
             Intento::Salir => Some(self.entrada),
             _ => None,
         }
@@ -521,7 +601,9 @@ impl Encuentro {
             let objetivo = self.objetivo;
             let fichas_j = |j: usize| self.fichas[j].id;
             let referencias = match intento {
-                Intento::Atacar(j) | Intento::Recoger(j) => Some(vec![fichas_j(*j)]),
+                Intento::Atacar(j, _) | Intento::Tirar(j, _) | Intento::Recoger(j) => {
+                    Some(vec![fichas_j(*j)])
+                }
                 Intento::Liberar => Some(objetivo.into_iter().collect()),
                 Intento::Esperar | Intento::Abrir(_) | Intento::Cerrar(_) => None,
                 _ => Some(vec![]),
@@ -539,7 +621,12 @@ impl Encuentro {
             {
                 match destino {
                     // El destino de exploración se pierde al pasar a otra clase de acción.
-                    Some(p) if clase == ClaseAccion::Moverse => {
+                    Some(p)
+                        if clase == ClaseAccion::Moverse
+                            || clase == ClaseAccion::Trepar
+                            || clase == ClaseAccion::Saltar
+                            || clase == ClaseAccion::Nadar =>
+                    {
                         b.destinos.insert(ficha, p);
                     }
                     Some(p) if b.tipo != TipoComportamiento::Explorar => {

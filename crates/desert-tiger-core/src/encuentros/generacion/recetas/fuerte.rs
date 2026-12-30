@@ -325,7 +325,7 @@ pub(crate) fn construir(
         hueco(&mut p, x, cy);
     }
     let afuera_puerta = p.conexion(afuera, pasillo, vec![en(x0 - SALIENTE, cy, b)]);
-    p.puerta(afuera_puerta)?;
+    p.puerta_de(afuera_puerta, TipoPuerta::Reforzada)?;
     let adentro_puerta = p.conexion(pasillo, patio, vec![en(x0 + 1, cy, b)]);
     p.puerta(adentro_puerta)?;
 
@@ -333,7 +333,7 @@ pub(crate) fn construir(
     hueco(&mut p, x1, poterna);
     hueco(&mut p, x1 - 1, poterna);
     let fuera = p.conexion(afuera, poterna_id, vec![en(x1, poterna, b)]);
-    p.puerta(fuera)?;
+    p.puerta_de(fuera, TipoPuerta::Reforzada)?;
     p.conexion(poterna_id, patio, vec![en(x1 - 1, poterna, b)]);
 
     // El calabozo, en la base de una torre del norte: se entra por la
@@ -413,7 +413,7 @@ pub(crate) fn construir(
     cavar(&mut p, k(kx0 + 2, ky0 + 3, kx0 + 3, ky1 - 4), 1);
     cavar(&mut p, Zona::casilla(kx0 + 4, ky0 + 3), 1);
     for y in ky0 + 3..=ky1 - 4 {
-        p.ventana(en(kx0 + 2, y, p1));
+        p.aspillera(en(kx0 + 2, y, p1));
     }
     let portal = p.conexion(acceso, zaguan, vec![en(kx0, ky0 + 2, p1)]);
     p.puerta(portal)?;
@@ -499,6 +499,53 @@ pub(crate) fn construir(
         (0..4).map(|i| en(kx0 + 9 + i, ky0 + 1, p1 + i)).collect(),
         (escondida, aposentos),
     );
+
+    // Caminos de infiltración (contrato 20, §11.12). La poterna, de ladrón:
+    // del glacis al patio, por su pasillo.
+    p.contexto.caminos.push(CaminoDeInfiltracion {
+        id: IdCamino(0),
+        nombre: "poterna".into(),
+        casillas: (x1 - 2..=x1 + 1).rev().map(|x| en(x, poterna, b)).collect(),
+        desde: afuera,
+        hacia: patio,
+        para: ParaQue::Entrar,
+        ojos: Ojos::Especial,
+        vigilancia: Vigilancia::CasiNunca,
+    });
+    // El tramo de muralla, de aventurero: se trepa la cara de afuera, lejos
+    // de las torres y de la puerta, y se entra al camino de ronda por el
+    // hueco entre dos almenas.
+    let al_norte = sortear(azar, 2)? == 0;
+    let (cara, afuera_fila, adentro_fila) = if al_norte {
+        (y0, y0 - 1, y0 + 1)
+    } else {
+        (y1, y1 + 1, y1 - 1)
+    };
+    let lejos = |x: u16| {
+        torres
+            .iter()
+            .filter(|t| (t.y0..=t.y1).contains(&cara))
+            .all(|t| x + 3 <= t.x0 || x >= t.x1 + 3)
+    };
+    let tramos: Vec<u16> = (x0 + 4..=x1 - 4)
+        .filter(|x| (x - x0) % 2 == 1 && lejos(*x))
+        .collect();
+    if !tramos.is_empty() {
+        let x = tramos[sortear(azar, tramos.len())?];
+        let mut cadena: Vec<Posicion> = (b..=ronda).map(|z| en(x, afuera_fila, z)).collect();
+        cadena.push(en(x, cara, ronda + 1));
+        cadena.push(en(x, adentro_fila, ronda + 1));
+        p.contexto.caminos.push(CaminoDeInfiltracion {
+            id: IdCamino(1),
+            nombre: "tramo de muralla".into(),
+            casillas: cadena,
+            desde: afuera,
+            hacia: camino,
+            para: ParaQue::Entrar,
+            ojos: Ojos::Aventurero,
+            vigilancia: Vigilancia::AVeces,
+        });
+    }
 
     // Lugares con significado.
     salida(&mut p, afuera, entrada);

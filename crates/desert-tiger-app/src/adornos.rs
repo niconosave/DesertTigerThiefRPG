@@ -43,6 +43,10 @@ type Rgb = (u8, u8, u8);
 #[derive(Debug, Deserialize)]
 struct Tinta {
     #[serde(default)]
+    terminal_frente: Option<ColorTerminal>,
+    #[serde(default)]
+    terminal_fondo: Option<ColorTerminal>,
+    #[serde(default)]
     frente: Option<Rgb>,
     #[serde(default)]
     fondo: Option<Rgb>,
@@ -52,6 +56,82 @@ struct Tinta {
 
 fn hex((r, g, b): Rgb) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+/// Los 16 colores de la terminal, como los guarda el editor. Se ven con los
+/// colores del tema de la terminal, no con un RGB fijo.
+#[derive(Clone, Copy, Debug, Deserialize)]
+enum ColorTerminal {
+    Negro,
+    Rojo,
+    Verde,
+    Amarillo,
+    Azul,
+    Magenta,
+    Cian,
+    Gris,
+    GrisOscuro,
+    RojoClaro,
+    VerdeClaro,
+    AmarilloClaro,
+    AzulClaro,
+    MagentaClaro,
+    CianClaro,
+    Blanco,
+    Reset,
+}
+
+impl ColorTerminal {
+    /// El nombre del juego y el RGB que el editor guarda junto al nombre.
+    fn nombre_y_rgb(self) -> (&'static str, Rgb) {
+        use ColorTerminal as C;
+        match self {
+            C::Negro => ("negro", (0, 0, 0)),
+            C::Rojo => ("rojo", (128, 0, 0)),
+            C::Verde => ("verde", (0, 128, 0)),
+            C::Amarillo => ("amarillo", (128, 128, 0)),
+            C::Azul => ("azul", (0, 0, 128)),
+            C::Magenta => ("magenta", (128, 0, 128)),
+            C::Cian => ("cian", (0, 128, 128)),
+            C::Gris => ("gris", (192, 192, 192)),
+            C::GrisOscuro => ("grisOscuro", (128, 128, 128)),
+            C::RojoClaro => ("rojoClaro", (255, 0, 0)),
+            C::VerdeClaro => ("verdeClaro", (0, 255, 0)),
+            C::AmarilloClaro => ("amarilloClaro", (255, 255, 0)),
+            C::AzulClaro => ("azulClaro", (0, 0, 255)),
+            C::MagentaClaro => ("magentaClaro", (255, 0, 255)),
+            C::CianClaro => ("cianClaro", (0, 255, 255)),
+            C::Blanco => ("blanco", (255, 255, 255)),
+            C::Reset => ("reset", (0, 0, 0)),
+        }
+    }
+}
+
+/// Delante del nombre de un color de la terminal: los adornos tienen sus
+/// propios nombres («azul» es otro azul).
+pub const PREFIJO_TERMINAL: &str = "terminal:";
+
+/// El color de un carácter como lo muestra el editor: si se eligió uno de
+/// los 16 de la terminal (el nombre y su RGB coinciden), ese, con el color
+/// del tema; si no, el RGB.
+fn color_de(terminal: Option<ColorTerminal>, rgb: Rgb) -> String {
+    match terminal.map(ColorTerminal::nombre_y_rgb) {
+        Some((nombre, propio)) if propio == rgb => format!("{PREFIJO_TERMINAL}{nombre}"),
+        _ => hex(rgb),
+    }
+}
+
+impl Tinta {
+    fn frente(&self) -> String {
+        self.frente
+            .map(|rgb| color_de(self.terminal_frente, rgb))
+            .unwrap_or_else(|| "blanco".into())
+    }
+    fn fondo(&self) -> Option<String> {
+        self.fondo
+            .filter(|_| !self.sin_fondo)
+            .map(|rgb| color_de(self.terminal_fondo, rgb))
+    }
 }
 
 /// Un carácter de un dibujo: su color (un nombre como `marron` o
@@ -182,8 +262,8 @@ fn leer_dibujo(ruta: &Path) -> Result<DibujoAdorno, String> {
         }
         filas[lienzo.alto - 1 - y][x] = Some(GlifoAdorno {
             caracter: g.glifo.into(),
-            color: g.tinta.frente.map(hex).unwrap_or_else(|| "blanco".into()),
-            fondo: g.tinta.fondo.filter(|_| !g.tinta.sin_fondo).map(hex),
+            color: g.tinta.frente(),
+            fondo: g.tinta.fondo(),
         });
     }
     // Las filas vacías de arriba no cuentan.
@@ -194,6 +274,85 @@ fn leer_dibujo(ruta: &Path) -> Result<DibujoAdorno, String> {
         filas,
         ancla: lienzo.ancho / 2,
     })
+}
+
+/// Los dibujos del equipo para la mesa y el montaje de la preparación antes
+/// del combate (contrato 21, §10): uno por archivo en `equipo/`, con el
+/// nombre de la clave de la pieza. Los cascos tienen dos: `-hombre` y
+/// `-tigre`. Las filas van de arriba hacia abajo.
+#[derive(Clone, Debug, Default)]
+pub struct CatalogoEquipo {
+    dibujos: BTreeMap<String, Vec<Vec<Option<GlifoAdorno>>>>,
+}
+
+/// Los dibujos que el juego usa.
+pub const DIBUJOS_EQUIPO: &[&str] = &[
+    "espada",
+    "hacha",
+    "maza",
+    "lanza",
+    "escudoChico",
+    "escudoMediano",
+    "escudoGrande",
+    "cascoAbierto-hombre",
+    "cascoAbierto-tigre",
+    "cascoCerrado-hombre",
+    "cascoCerrado-tigre",
+    "coraza",
+    "malla",
+    "gambesonMalla",
+    "gambesonEscamas",
+    "escudoChico-retrato",
+    "escudoMediano-retrato",
+    "escudoGrande-retrato",
+    "lanza-retrato",
+    "espada-retrato",
+    "hacha-retrato",
+    "maza-retrato",
+    "mano-retrato",
+    "arcoCorto",
+    "arcoLargo",
+    "jabalinas",
+    "cuchillosArrojadizos",
+    "arcoCorto-retrato",
+    "jabalinas-retrato",
+    "carcaj-retrato",
+    "arcoLargo-retrato",
+    "cascoAbierto-mano",
+    "cascoCerrado-mano",
+];
+
+impl CatalogoEquipo {
+    pub fn cargar(raiz: &Path) -> Result<Self, String> {
+        let mut dibujos = BTreeMap::new();
+        for clave in DIBUJOS_EQUIPO {
+            let ruta = raiz.join("equipo").join(format!("{clave}.ascii.ron"));
+            dibujos.insert((*clave).to_owned(), leer_filas(&ruta)?);
+        }
+        Ok(Self { dibujos })
+    }
+    pub fn dibujo(&self, clave: &str) -> Option<&[Vec<Option<GlifoAdorno>>]> {
+        self.dibujos.get(clave).map(Vec::as_slice)
+    }
+}
+
+/// Lee un dibujo del editor, con las filas de arriba hacia abajo.
+fn leer_filas(ruta: &Path) -> Result<Vec<Vec<Option<GlifoAdorno>>>, String> {
+    let error = |e: &dyn std::fmt::Display| format!("{}: {e}", ruta.display());
+    let texto = std::fs::read_to_string(ruta).map_err(|e| error(&e))?;
+    let lienzo: Lienzo = ron::from_str(&texto).map_err(|e| error(&e))?;
+    let mut filas = vec![vec![None; lienzo.ancho]; lienzo.alto];
+    for ((x, y), g) in lienzo.glifos_lienzo {
+        if x >= lienzo.ancho || y >= lienzo.alto {
+            continue;
+        }
+        filas[y][x] = Some(GlifoAdorno {
+            caracter: g.glifo.into(),
+            color: g.tinta.frente(),
+            fondo: g.tinta.fondo(),
+        });
+    }
+    Ok(filas)
 }
 
 #[cfg(test)]
@@ -208,5 +367,8 @@ mod pruebas {
         assert_eq!(catalogo.faltantes(), Vec::<&str>::new());
         let mastil = catalogo.dibujo("mastil").unwrap();
         assert_eq!((mastil.filas.len(), mastil.ancla), (7, 3));
+        // Los dibujos del equipo de la preparación (contrato 21, §10).
+        let equipo = CatalogoEquipo::cargar(&raiz).unwrap();
+        assert_eq!(equipo.dibujo("lanza").unwrap().len(), 5);
     }
 }

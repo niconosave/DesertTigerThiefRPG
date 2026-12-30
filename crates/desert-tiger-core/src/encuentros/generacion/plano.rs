@@ -325,6 +325,50 @@ impl Plano {
         self.adorno(posicion, Adorno::Ventana);
     }
 
+    /// Una aspillera: como la ventana, pero no se pasa (contrato 20, §5.2).
+    pub(crate) fn aspillera(&mut self, posicion: Posicion) {
+        self.ventana(posicion);
+        self.adorno(posicion, Adorno::Aspillera);
+    }
+
+    /// Le pone a una puerta una cerradura de este tipo, con la llave echada
+    /// (contrato 20, §11.1).
+    pub(crate) fn cerradura(
+        &mut self,
+        puerta: IdElementoLocal,
+        tipo: TipoCerradura,
+    ) -> Result<(), ErrorEncuentro> {
+        match self.elementos.iter_mut().find(|e| e.id == puerta) {
+            Some(ElementoLocal {
+                clase: ClaseElemento::PuertaManual { cerradura, .. },
+                ..
+            }) => {
+                *cerradura = Some(Cerradura { tipo, echada: true });
+                Ok(())
+            }
+            _ => Err("cerradura sin puerta".into()),
+        }
+    }
+
+    /// Mientras la gente duerme, las puertas de calle y las reforzadas
+    /// tienen la llave echada (diseño de las puertas de calle, §3.2). Las
+    /// que ya tenían cerradura la conservan.
+    pub(crate) fn echar_llaves(&mut self) {
+        for e in &mut self.elementos {
+            if let ClaseElemento::PuertaManual {
+                tipo: TipoPuerta::Calle | TipoPuerta::Reforzada,
+                cerradura: cerradura @ None,
+                ..
+            } = &mut e.clase
+            {
+                *cerradura = Some(Cerradura {
+                    tipo: TipoCerradura::DeGuardas,
+                    echada: true,
+                });
+            }
+        }
+    }
+
     /// Registra una conexión con el número siguiente.
     pub(crate) fn conexion(
         &mut self,
@@ -414,6 +458,15 @@ impl Plano {
         &mut self,
         conexion: IdConexion,
     ) -> Result<IdElementoLocal, ErrorEncuentro> {
+        self.puerta_de(conexion, TipoPuerta::Adentro)
+    }
+
+    /// Una puerta de este tipo (diseño de las puertas de calle, §3.1).
+    pub(crate) fn puerta_de(
+        &mut self,
+        conexion: IdConexion,
+        tipo: TipoPuerta,
+    ) -> Result<IdElementoLocal, ErrorEncuentro> {
         let c = self
             .contexto
             .conexiones
@@ -428,7 +481,10 @@ impl Plano {
             id,
             clase: ClaseElemento::PuertaManual {
                 conexion,
+                tipo,
                 estado: EstadoPuerta::Cerrada,
+                cerradura: None,
+                derribada: false,
             },
             posicion,
             alto: 2,
@@ -497,6 +553,11 @@ impl Plano {
         }
         for c in &mut self.contexto.conexiones {
             for q in &mut c.recorrido {
+                *q = mover(*q);
+            }
+        }
+        for c in &mut self.contexto.caminos {
+            for q in &mut c.casillas {
                 *q = mover(*q);
             }
         }
@@ -830,8 +891,22 @@ mod pruebas {
         p.conexion(a, b, vec![Posicion { x: 3, y: 2, z: 1 }]);
         p.punto(Punto::Honor, Posicion { x: 5, y: 3, z: 1 });
         p.entrada = Posicion { x: 0, y: 2, z: 1 };
+        p.contexto.caminos.push(CaminoDeInfiltracion {
+            id: IdCamino(0),
+            nombre: "prueba".into(),
+            casillas: vec![Posicion { x: 0, y: 2, z: 1 }, Posicion { x: 3, y: 2, z: 1 }],
+            desde: a,
+            hacia: b,
+            para: ParaQue::Entrar,
+            ojos: Ojos::Aventurero,
+            vigilancia: Vigilancia::Poco,
+        });
         let original = p.clone();
         p.girar();
+        assert_eq!(
+            p.contexto.caminos[0].casillas,
+            vec![Posicion { x: 1, y: 0, z: 1 }, Posicion { x: 1, y: 3, z: 1 }]
+        );
         assert_eq!((p.ancho, p.alto), (4, 6));
         // El oeste queda al norte: la entrada en el borde de arriba.
         assert_eq!(p.entrada, Posicion { x: 1, y: 0, z: 1 });
@@ -852,5 +927,88 @@ mod pruebas {
             (p.entrada, p.puntos.clone()),
             (original.entrada, original.puntos)
         );
+    }
+}
+
+/// El plano visto con las reglas del terreno: así la receta arma un camino
+/// de infiltración con los mismos pasos que después valida el encuentro
+/// (contrato 20, §11.2). Lo que todavía no está, como los muebles, no
+/// cuenta: `amueblar` respeta las casillas de los caminos.
+impl mundo::terreno::Terreno for Plano {
+    fn dimensiones(&self) -> mundo::Dimensiones {
+        mundo::Dimensiones {
+            ancho: self.ancho,
+            alto: self.alto,
+            altura: self.altura,
+        }
+    }
+    fn celda(&self, p: Posicion) -> Option<Celda> {
+        Plano::celda(self, p)
+    }
+    fn obstaculo_en(&self, _p: Posicion) -> Option<IdElementoLocal> {
+        None
+    }
+    fn puerta_cerrada_en(&self, p: Posicion) -> Option<IdElementoLocal> {
+        self.elementos
+            .iter()
+            .find(|e| {
+                e.posicion == p
+                    && matches!(
+                        e.clase,
+                        ClaseElemento::PuertaManual {
+                            estado: EstadoPuerta::Cerrada,
+                            ..
+                        }
+                    )
+            })
+            .map(|e| e.id)
+    }
+    fn conexiones_en(&self, p: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)> {
+        self.contexto
+            .conexiones
+            .iter()
+            .filter_map(move |c| c.recorrido.iter().position(|q| *q == p).map(|k| (c, k)))
+    }
+    fn ventana_en(&self, p: Posicion) -> bool {
+        self.adornos
+            .iter()
+            .any(|(q, a)| *q == p && *a == Adorno::Ventana)
+    }
+}
+
+impl Plano {
+    /// El camino más corto, con los pasos de las reglas, de `desde` a una
+    /// casilla donde se puede estar parado que cumple `meta`, sin salir de
+    /// las casillas que cumplen `dentro`. Para las cadenas de los caminos de
+    /// infiltración que trepan o nadan.
+    pub(crate) fn cadena(
+        &self,
+        desde: Posicion,
+        meta: impl Fn(Posicion) -> bool,
+        dentro: impl Fn(Posicion) -> bool,
+    ) -> Option<Vec<Posicion>> {
+        use mundo::terreno;
+        if !terreno::suelo(self, desde) {
+            return None;
+        }
+        let mut previa: BTreeMap<Posicion, Option<Posicion>> = BTreeMap::from([(desde, None)]);
+        let mut cola = std::collections::VecDeque::from([desde]);
+        while let Some(a) = cola.pop_front() {
+            if a != desde && meta(a) && terreno::suelo(self, a) {
+                let mut camino = vec![a];
+                while let Some(Some(b)) = previa.get(camino.last()?) {
+                    camino.push(*b);
+                }
+                camino.reverse();
+                return Some(camino);
+            }
+            for (b, _) in terreno::pasos(self, a).iter() {
+                if dentro(*b) && !previa.contains_key(b) {
+                    previa.insert(*b, Some(a));
+                    cola.push_back(*b);
+                }
+            }
+        }
+        None
     }
 }

@@ -1,9 +1,10 @@
 //! Reproducción local de estados ya resueltos; no contiene reglas de combate.
 use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{
-    Agua, Asentamiento, ClaseEfecto, ClaseIndicacion, EfectoVisible, FichaEncuentro, FraseVisible,
-    GravedadHerida, IndicacionVisible, ObjetivoAtaque, PosturaFicha, RitmoPulso, Terreno,
-    TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro,
+    AccionPuerta, Agua, Arma, ArmaDistancia, Asentamiento, ClaseEfecto, ClaseIndicacion,
+    EfectoVisible, Escudo, FichaEncuentro, FraseVisible, GravedadHerida, GuardiaFicha,
+    IndicacionVisible, ObjetivoAtaque, PosturaFicha, RitmoPulso, Terreno, TerrenoEncuentro,
+    TipoEncuadre, TipoEscenario, VistaEncuentro,
 };
 use ratatui::{
     Frame,
@@ -72,7 +73,14 @@ fn suelo_en_sombra(v: &VistaEncuentro, x: u16, y: u16, z: u16) -> bool {
 pub(crate) static CATALOGO: std::sync::OnceLock<desert_tiger_app::CatalogoAdornos> =
     std::sync::OnceLock::new();
 
-fn color_adorno(nombre: &str) -> Color {
+pub(crate) fn color_adorno(nombre: &str) -> Color {
+    // Uno de los 16 de la terminal, elegido en el editor: con el tema.
+    if let Some(color) = nombre
+        .strip_prefix(desert_tiger_app::PREFIJO_TERMINAL)
+        .and_then(desert_tiger_app::color_retrato_por_nombre)
+    {
+        return crate::dibujo_caracteres::color_retrato(color);
+    }
     if let Some(hex) = nombre.strip_prefix('#')
         && let Ok(n) = u32::from_str_radix(hex, 16)
     {
@@ -298,12 +306,115 @@ fn flecha((dx, dy): (i8, i8), ascii: bool) -> &'static str {
     }
 }
 
+/// Lo que se ve al lado de una ficha en pie cuando no hace nada que
+/// mostrar. Tranquilo: la lanza parada (punta arriba, vara abajo); el escudo
+/// va del otro lado de la letra, en la casilla vecina. En alerta: la lanza en diagonal y el escudo abajo. Listo para
+/// pelear: el escudo sube al lado de la letra, del lado del rival (o, sin
+/// escudo, ahí va el arma); el arma que va más allá del escudo se dibuja
+/// después, si la casilla vecina está libre.
+fn pieza_al_lado(f: &FichaEncuentro, torso: bool, ascii: bool) -> Option<&'static str> {
+    // El derribado no está en guardia: solo su letra y la `v`.
+    if f.golpes >= 2 || f.postura == PosturaFicha::Derribado {
+        return None;
+    }
+    // El pulso en que tira, el arma a distancia hacia el blanco (contrato
+    // 23, §8.1).
+    if let (true, Some((arma, hacia))) = (torso, f.tiro) {
+        return Some(glifo_tirador(arma, hacia, ascii));
+    }
+    let escudo = f.escudo.map(|e| glifo_escudo(e, ascii));
+    let vara = if ascii { "|" } else { "|" };
+    match (f.guardia, torso) {
+        (GuardiaFicha::Tranquilo, true) => f.lanza.then_some(if ascii { "|" } else { "ᛏ" }),
+        (GuardiaFicha::Tranquilo, false) => f.lanza.then_some(vara),
+        (GuardiaFicha::Alerta, true) => f.lanza.then_some(if ascii { "/" } else { "↗" }),
+        (GuardiaFicha::Alerta, false) => escudo,
+        (GuardiaFicha::Pelea, true) => escudo.or(arma_lista(f, ascii)),
+        (_, false) => None,
+    }
+}
+
+/// Quien tira: el arco abierto hacia el blanco, la jabalina o el cuchillo.
+fn glifo_tirador(arma: ArmaDistancia, (dx, _): (i8, i8), ascii: bool) -> &'static str {
+    match (arma, ascii) {
+        (ArmaDistancia::ArcoCorto | ArmaDistancia::ArcoLargo, _) if dx < 0 => "(",
+        (ArmaDistancia::ArcoCorto | ArmaDistancia::ArcoLargo, _) => ")",
+        (ArmaDistancia::Jabalinas, _) => "/",
+        (ArmaDistancia::Cuchillos, false) => "†",
+        (ArmaDistancia::Cuchillos, true) => "'",
+    }
+}
+
+/// Lo que vuela: la flecha apunta hacia donde va.
+fn glifo_vuelo(arma: ArmaDistancia, hacia: (i8, i8), ascii: bool) -> &'static str {
+    match (arma, ascii) {
+        (ArmaDistancia::ArcoCorto | ArmaDistancia::ArcoLargo, _) => flecha(hacia, ascii),
+        (ArmaDistancia::Jabalinas, false) => "—",
+        (ArmaDistancia::Jabalinas, true) => "=",
+        (ArmaDistancia::Cuchillos, false) => "·",
+        (ArmaDistancia::Cuchillos, true) => "'",
+    }
+}
+
+fn glifo_escudo(e: Escudo, ascii: bool) -> &'static str {
+    match (e, ascii) {
+        (Escudo::Chico, false) => "ၜ",
+        (Escudo::Mediano, false) => "𐐅",
+        (Escudo::Grande, false) => "႐",
+        (Escudo::Chico, true) => "°",
+        (Escudo::Mediano, true) => "O",
+        (Escudo::Grande, true) => "0",
+    }
+}
+
+/// El arma con que pelea, lista: la lanza apunta al rival; sin lanza, el
+/// arma corta.
+fn arma_lista(f: &FichaEncuentro, ascii: bool) -> Option<&'static str> {
+    if f.lanza {
+        return Some(flecha(f.hacia.unwrap_or((1, 0)), ascii));
+    }
+    f.corta.and_then(|a| match (a, ascii) {
+        (Arma::Espada, false) => Some("⸸"),
+        (Arma::Hacha, false) => Some("⅂"),
+        (Arma::Maza, false) => Some("⚲"),
+        (Arma::Espada, true) => Some("+"),
+        (Arma::Hacha, true) => Some("7"),
+        (Arma::Maza, true) => Some("*"),
+        (Arma::Lanza, _) => None,
+    })
+}
+
+/// Las columnas de la letra y de lo que va a su lado dentro de la casilla.
+/// Con el rival a la izquierda, la ficha se da vuelta (salvo en alerta): la
+/// letra a la derecha y lo que lleva a su izquierda.
+fn columnas(f: &FichaEncuentro) -> (u16, u16) {
+    if a_la_izquierda(f) && f.guardia != GuardiaFicha::Alerta {
+        (1, 0)
+    } else {
+        (0, 1)
+    }
+}
+
+/// El rival más cercano está a la izquierda: escudo y lanza van de ese lado.
+fn a_la_izquierda(f: &FichaEncuentro) -> bool {
+    f.hacia.is_some_and(|(dx, _)| dx < 0)
+}
+
+/// Los colores propios de quien es del grupo del jugador: la letra en el
+/// secundario y lo demás (piernas, armas, escudo) en el principal.
+fn colores_propios(f: &FichaEncuentro) -> Option<(Color, Color)> {
+    use crate::dibujo_caracteres::color_retrato;
+    f.colores
+        .filter(|_| f.aliado)
+        .map(|c| (color_retrato(c.secundario), color_retrato(c.principal)))
+}
+
 /// Intervalo de referencia del encuentro: a esa velocidad rigen las pausas base.
 pub(crate) const INTERVALO_BASE: Duration = Duration::from_millis(350);
 
 /// La letra de una ficha en pie: cada uno del grupo con la suya; de los
-/// otros, `E` quien pelea, `g` la gente de la calle y `s` quien solo estaba
-/// ahí (un sirviente).
+/// otros, quien pelea con la letra de su clase (`E` sin clase), `g` la gente
+/// de la calle y `s` quien solo estaba ahí (un sirviente).
 fn letra_de(f: &FichaEncuentro) -> char {
     if f.aliado {
         (b'A' + (f.id % 26) as u8) as char
@@ -312,7 +423,7 @@ fn letra_de(f: &FichaEncuentro) -> char {
     } else if f.presente {
         's'
     } else {
-        'E'
+        f.letra
     }
 }
 
@@ -347,17 +458,46 @@ fn grupos(v: &VistaEncuentro) -> Vec<(std::ops::Range<usize>, u64)> {
     if v.ritmo == RitmoPulso::Choque {
         let ms = v.efectos[desde..]
             .iter()
+            .filter(|e| es_foco(e))
             .map(foco_efecto)
             .max()
             .unwrap_or(0);
-        return vec![(desde..v.efectos.len(), ms)];
+        return if ms == 0 {
+            vec![]
+        } else {
+            vec![(desde..v.efectos.len(), ms)]
+        };
     }
-    v.efectos
-        .iter()
-        .enumerate()
-        .skip(desde)
-        .map(|(k, e)| (k..k + 1, foco_efecto(e)))
-        .collect()
+    // Nadar y trepar no son focos: solo suenan y se ven en la ficha. Cada
+    // casilla nadada o trepada no debe detener el pulso ni mostrar un cartel.
+    // Los tiros de un pulso vuelan juntos, en un solo foco (contrato 23,
+    // §8.2): diez arqueros no hacen esperar diez veces.
+    let mut grupos: Vec<(std::ops::Range<usize>, u64)> = vec![];
+    for (k, e) in v.efectos.iter().enumerate().skip(desde) {
+        if !es_foco(e) {
+            continue;
+        }
+        let tiro = matches!(e.clase, ClaseEfecto::Tiro { .. });
+        if let Some((r, ms)) = grupos.last_mut()
+            && tiro
+            && r.end == k
+            && matches!(v.efectos[r.start].clase, ClaseEfecto::Tiro { .. })
+        {
+            r.end = k + 1;
+            *ms = (*ms).max(foco_efecto(e));
+            continue;
+        }
+        grupos.push((k..k + 1, foco_efecto(e)));
+    }
+    grupos
+}
+
+/// Nadar y trepar se oyen al llegar el pulso, sin detenerlo: no son focos.
+fn es_foco(e: &EfectoVisible) -> bool {
+    !matches!(
+        e.clase,
+        ClaseEfecto::Nado { .. } | ClaseEfecto::Trepa { .. }
+    )
 }
 
 /// Lo que dura la chispa del choque de una carga (diseño de la carga, 4.13).
@@ -504,7 +644,7 @@ fn color_chispa(color: Color, brillo: f32) -> (Color, Color) {
     (tono(brillo), tono((brillo + 0.25).min(1.0)))
 }
 
-/// Animación de un efecto, en tres fotogramas, a velocidad normal.
+/// Duración de la animación de un efecto, a velocidad normal.
 const ANIMACION_EFECTO: u64 = 900;
 
 /// Foco de cada efecto: su animación y un momento para mirarlo.
@@ -513,6 +653,10 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         // Un instante para ver dónde chocaron.
         ClaseEfecto::Choque { .. } => 300,
         ClaseEfecto::Herida { .. } => 500,
+        ClaseEfecto::Salto { .. } => 400,
+        // El nado solo necesita un destello sonoro y visual; no debe detener
+        // el pulso como un salto o una herida.
+        ClaseEfecto::Nado { .. } | ClaseEfecto::Trepa { .. } => 100,
         ClaseEfecto::Empuje { .. } | ClaseEfecto::Levanta { .. } => 200,
         // Soltar a quien vinieron a buscar merece mirarlo un poco más.
         ClaseEfecto::Libera { .. } => 600,
@@ -523,8 +667,89 @@ fn foco_efecto(e: &EfectoVisible) -> u64 {
         // Una pausa para leer el paso en silencio antes de saber si lo oyó.
         ClaseEfecto::Sigilo { .. } => 700,
         ClaseEfecto::Pisada { .. } => 600,
+        // Lo que paró el escudo o salvó una pieza: casi una herida.
+        ClaseEfecto::Escudo { .. } | ClaseEfecto::Salvado { .. } => 400,
+        // Lo que se tira vuela hasta el blanco.
+        ClaseEfecto::Tiro { .. } => 400,
+        // La espera antes de saber si la puerta cede: lo que suena la
+        // ganzúa trabajando, o el esfuerzo de quien junta fuerzas.
+        ClaseEfecto::IntentoPuerta {
+            accion: AccionPuerta::Ganzua,
+            ..
+        } => 900,
+        ClaseEfecto::IntentoPuerta {
+            accion: AccionPuerta::Golpe,
+            ..
+        } => 600,
+        // Y lo que se abre, se rompe o aguanta.
+        ClaseEfecto::PuertaCede { .. } => 700,
     };
     ANIMACION_EFECTO + mirar + lectura(&e.frase.texto)
+}
+
+/// Las puertas que se abren en este pulso y todavía tienen que verse
+/// cerradas: hasta que llega el foco de su resultado (`PuertaCede`), el
+/// jugador no sabe si cedieron.
+fn puertas_por_abrir(v: &VistaEncuentro, momento: Momento) -> Vec<(u16, u16, u16)> {
+    v.efectos
+        .iter()
+        .enumerate()
+        .filter_map(|(k, e)| match e.clase {
+            ClaseEfecto::PuertaCede {
+                en, abierta: true, ..
+            } => Some((k, en)),
+            _ => None,
+        })
+        .filter(|(k, _)| match momento {
+            Momento::Encuadre => true,
+            Momento::Efecto { hasta, .. } => hasta <= *k,
+            Momento::Resto => false,
+        })
+        .map(|(_, en)| en)
+        .collect()
+}
+
+/// El salto que está en foco y su avance. Se calcula antes de dibujar las
+/// fichas para ocultar la posición final mientras el personaje está en el
+/// aire; de lo contrario el efecto se vería como un símbolo sobre un personaje
+/// que ya apareció en el destino.
+fn salto_activo(
+    v: &VistaEncuentro,
+    momento: Momento,
+) -> Option<(usize, (u16, u16, u16), (u16, u16, u16), f32)> {
+    let Momento::Efecto {
+        desde: indice,
+        hasta,
+        avance,
+    } = momento
+    else {
+        return None;
+    };
+    if hasta != indice + 1 {
+        return None;
+    }
+    let e = v.efectos.get(indice)?;
+    let ClaseEfecto::Salto {
+        saltador,
+        desde,
+        hasta,
+        ..
+    } = e.clase
+    else {
+        return None;
+    };
+    Some((saltador, desde, hasta, avance.clamp(0.0, 1.0)))
+}
+
+/// Punto visible de una ficha durante el salto. La parábola levanta la ficha
+/// dos filas en el centro y la interpolación horizontal aprovecha todos los
+/// redibujos de la animación, no solo tres posiciones discretas.
+fn punto_salto(desde: (u16, u16), hasta: (u16, u16), avance: f32) -> (u16, u16) {
+    let t = avance.clamp(0.0, 1.0);
+    let x = (f32::from(desde.0) + (f32::from(hasta.0) - f32::from(desde.0)) * t).round() as u16;
+    let base = (f32::from(desde.1) + (f32::from(hasta.1) - f32::from(desde.1)) * t).round() as u16;
+    let arco = (4.0 * t * (1.0 - t)).round() as u16;
+    (x, base.saturating_sub(arco))
 }
 
 /// Momento del pulso tras `transcurrido` desde que llegó la vista.
@@ -741,6 +966,15 @@ pub(crate) fn dibujar_con(
     camara: CamaraEncuentro,
     presentacion: PresentacionEncuentro,
 ) {
+    let salto_activo = salto_activo(v, presentacion.momento);
+    let por_abrir = puertas_por_abrir(v, presentacion.momento);
+    // La parte baja de una ficha que ocupa la superficie del agua queda
+    // sumergida. El torso se sigue dibujando en la fila superior.
+    let nadando = |f: &FichaEncuentro| {
+        v.celdas
+            .get(usize::from((f.z * v.alto + f.y) * v.ancho + f.x))
+            .is_some_and(|t| matches!(t, TerrenoEncuentro::Agua(_)))
+    };
     // La decisión se ofrece cuando terminó de verse el pulso que la trajo.
     let decision = v
         .decision
@@ -860,7 +1094,12 @@ pub(crate) fn dibujar_con(
             for x in ox..ox + ancho {
                 let fila = 2 + i32::from(y) - oy - i32::from(z);
                 let sx = izquierda + (x - ox) * 2;
-                let t = v.celdas[usize::from((z * v.alto + y) * v.ancho + x)];
+                let t = match v.celdas[usize::from((z * v.alto + y) * v.ancho + x)] {
+                    TerrenoEncuentro::PuertaAbierta if por_abrir.contains(&(x, y, z)) => {
+                        TerrenoEncuentro::PuertaCerrada
+                    }
+                    t => t,
+                };
                 let color = if z % 2 == 0 { Color::Cyan } else { Color::Blue };
                 // Adornos y puertas: su carácter del catálogo sobre el piso,
                 // en el orden de atrás hacia adelante, así lo de adelante los
@@ -1105,7 +1344,14 @@ pub(crate) fn dibujar_con(
             let mut fichas: Vec<_> = v.fichas.iter().collect();
             fichas.sort_by_key(|f| std::cmp::Reverse(f.id));
             for f in fichas {
-                if f.salio || f.transportado || f.y != y || f.x < ox || f.x >= ox + ancho {
+                if salto_activo.is_some_and(|(id, ..)| id == f.id)
+                    || f.salio
+                    || f.transportado
+                    || (z == f.z && nadando(f))
+                    || f.y != y
+                    || f.x < ox
+                    || f.x >= ox + ancho
+                {
                     continue;
                 }
                 let torso = f.golpes < 2 && z == f.z + 1;
@@ -1121,46 +1367,67 @@ pub(crate) fn dibujar_con(
                 } else if f.golpes == 2 {
                     'x'
                 } else if !torso {
-                    '^'
+                    // Las piernas: dos trazos de alto completo.
+                    if r.ascii { '^' } else { 'Λ' }
                 } else if f.rescatado {
                     '@'
                 } else {
                     letra_de(f)
                 };
-                let color = if (f.postura == PosturaFicha::Huye || f.dormido) && f.golpes < 2 {
-                    Color::Gray
+                let (color, color_lado) = if (f.postura == PosturaFicha::Huye
+                    || f.postura == PosturaFicha::Derribado
+                    || f.dormido)
+                    && f.golpes < 2
+                {
+                    (Color::Gray, Color::Gray)
                 } else if f.golpes > 0 {
-                    Color::LightRed
+                    (Color::LightRed, Color::LightRed)
+                } else if let Some((letra, resto)) = colores_propios(f) {
+                    // Las piernas van en el principal, como lo de al lado.
+                    (if torso { letra } else { resto }, resto)
                 } else if f.aliado {
-                    Color::Cyan
+                    (Color::Cyan, Color::Cyan)
                 } else {
-                    Color::Yellow
+                    (Color::Yellow, Color::Yellow)
                 };
-                let (color, modificador) = match (foco_encuadre, foco_episodio) {
-                    (Some(foco), _) if foco.contains(&f.id) => (color, Modifier::BOLD),
-                    (Some(_), _) => (Color::DarkGray, Modifier::empty()),
-                    (None, Some(foco)) if !foco.contains(&f.id) => {
-                        (Color::DarkGray, Modifier::empty())
+                // Los personajes van en negrita para que no se vean
+                // transparentes; los que quedan fuera del foco, apagados.
+                let (color, color_lado, modificador) = match (foco_encuadre, foco_episodio) {
+                    (Some(foco), _) if !foco.contains(&f.id) => {
+                        (Color::DarkGray, Color::DarkGray, Modifier::empty())
                     }
-                    _ => (color, Modifier::empty()),
+                    (None, Some(foco)) if !foco.contains(&f.id) => {
+                        (Color::DarkGray, Color::DarkGray, Modifier::empty())
+                    }
+                    _ => (color, color_lado, Modifier::BOLD),
                 };
+                let negrita = Style::default().add_modifier(modificador);
+                let (columna_letra, columna_lado) = columnas(f);
                 propietarios.insert(
-                    (izquierda + (f.x - ox) * 2, fila as u16),
+                    (izquierda + (f.x - ox) * 2 + columna_letra, fila as u16),
                     (false, Some(f.id)),
                 );
-                frame.buffer_mut()[(izquierda + (f.x - ox) * 2, fila as u16)]
+                frame.buffer_mut()[(izquierda + (f.x - ox) * 2 + columna_letra, fila as u16)]
                     .set_char(glifo)
                     .set_fg(color)
                     .set_style(Style::default().add_modifier(modificador));
                 if torso && let Some(acierto) = f.impacto {
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol(if acierto { "*" } else { "-" })
-                        .set_fg(color);
+                        .set_fg(color_lado)
+                        .set_style(negrita);
+                    propietarios.insert((sx, fila as u16), (false, Some(f.id)));
+                } else if torso && f.postura == PosturaFicha::Derribado && f.golpes < 2 {
+                    // Derribado en el piso (contrato 17).
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
+                    frame.buffer_mut()[(sx, fila as u16)]
+                        .set_symbol("v")
+                        .set_fg(Color::Gray);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && f.postura == PosturaFicha::Busca && f.golpes < 2 {
                     // Busca a los rivales que todavía no ubicó.
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol("?")
                         .set_fg(Color::LightYellow)
@@ -1168,7 +1435,7 @@ pub(crate) fn dibujar_con(
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && f.dormido && f.golpes < 2 {
                     // Duerme en su cama (contrato 15, 4.17).
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol(if (presentacion.paso / 4) % 2 == 0 {
                             "Z"
@@ -1179,17 +1446,26 @@ pub(crate) fn dibujar_con(
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && let Some(m) = f.mira.filter(|_| f.golpes < 2) {
                     // Hacia dónde mira quien vigila sin cono (4.17).
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol(flecha(m, r.ascii))
                         .set_fg(Color::Yellow);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 } else if torso && f.distraido && f.golpes < 2 {
                     // Un guardia distraído: mira a otro lado o se apartó.
-                    let sx = izquierda + (f.x - ox) * 2 + 1;
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
                     frame.buffer_mut()[(sx, fila as u16)]
                         .set_symbol("~")
                         .set_fg(Color::LightCyan);
+                    propietarios.insert((sx, fila as u16), (false, Some(f.id)));
+                } else if let Some(pieza) = pieza_al_lado(f, torso, r.ascii) {
+                    // Sin acción que mostrar, lo peligroso que lleva: la
+                    // lanza arriba y abajo, el escudo abajo.
+                    let sx = izquierda + (f.x - ox) * 2 + columna_lado;
+                    frame.buffer_mut()[(sx, fila as u16)]
+                        .set_symbol(pieza)
+                        .set_fg(color_lado)
+                        .set_style(negrita);
                     propietarios.insert((sx, fila as u16), (false, Some(f.id)));
                 }
             }
@@ -1210,8 +1486,83 @@ pub(crate) fn dibujar_con(
             }
         }
     }
+    // Lo que va en la casilla vecina, si está libre; si no, no se ve.
+    // Tranquila, el escudo del lado opuesto a la lanza, como brazos a los
+    // costados. Lista para pelear, el arma más allá del escudo, hacia el
+    // rival. En alerta el escudo va abajo y no hay nada en la vecina.
+    let tope = izquierda + ancho * 2;
+    for f in v.fichas.iter().filter(|f| {
+        f.golpes < 2
+            && f.escudo.is_some()
+            && f.guardia != GuardiaFicha::Alerta
+            && f.postura != PosturaFicha::Derribado
+    }) {
+        if f.x < ox || f.x >= ox + ancho || f.z + 1 > corte {
+            continue;
+        }
+        let fila = 2 + i32::from(f.y) - oy - i32::from(f.z + 1);
+        if fila < 2 || fila >= i32::from(2 + alto) {
+            continue;
+        }
+        let (sx, fila) = (izquierda + (f.x - ox) * 2 + columnas(f).0, fila as u16);
+        if propietarios.get(&(sx, fila)) != Some(&(false, Some(f.id))) {
+            continue;
+        }
+        // Del color y la negrita de la letra; con colores propios, el
+        // principal.
+        let (color, modificador) = {
+            let letra = &frame.buffer_mut()[(sx, fila)];
+            (letra.fg, letra.modifier)
+        };
+        let color = match colores_propios(f) {
+            Some((letra, resto)) if color == letra => resto,
+            _ => color,
+        };
+        let libre = |p: &std::collections::BTreeMap<(u16, u16), (bool, Option<usize>)>, x: i32| {
+            x >= i32::from(izquierda)
+                && x < i32::from(tope)
+                && !matches!(p.get(&(x as u16, fila)), Some((_, Some(_))))
+        };
+        let izquierda_rival = a_la_izquierda(f);
+        let (arma, x) = if f.guardia == GuardiaFicha::Pelea {
+            let Some(arma) = arma_lista(f, r.ascii) else {
+                continue;
+            };
+            (
+                arma,
+                if izquierda_rival {
+                    i32::from(sx) - 2
+                } else {
+                    i32::from(sx) + 2
+                },
+            )
+        } else {
+            let Some(e) = f.escudo else { continue };
+            (
+                glifo_escudo(e, r.ascii),
+                if izquierda_rival {
+                    i32::from(sx) + 1
+                } else {
+                    i32::from(sx) - 1
+                },
+            )
+        };
+        if libre(&propietarios, x) {
+            frame.buffer_mut()[(x as u16, fila)]
+                .set_symbol(arma)
+                .set_fg(color)
+                .set_style(Style::default().add_modifier(modificador));
+            propietarios.insert((x as u16, fila), (false, Some(f.id)));
+        }
+    }
     for f in &v.fichas {
-        if f.salio || f.transportado || f.z > corte || f.x < ox || f.x >= ox + ancho {
+        if salto_activo.is_some_and(|(id, ..)| id == f.id)
+            || f.salio
+            || f.transportado
+            || f.z > corte
+            || f.x < ox
+            || f.x >= ox + ancho
+        {
             continue;
         }
         let z = (f.z + u16::from(f.golpes < 2)).min(corte);
@@ -1219,7 +1570,7 @@ pub(crate) fn dibujar_con(
         if fila < 2 || fila >= i32::from(2 + alto) {
             continue;
         }
-        let punto = (izquierda + (f.x - ox) * 2, fila as u16);
+        let punto = (izquierda + (f.x - ox) * 2 + columnas(f).0, fila as u16);
         if propietarios.get(&punto) == Some(&(false, None)) && !desconocidos.contains(&punto) {
             let letra = if f.golpes >= 3 {
                 '%'
@@ -1231,7 +1582,11 @@ pub(crate) fn dibujar_con(
             frame.buffer_mut()[punto]
                 .set_char(letra)
                 .set_fg(Color::Rgb(0, 0, 0))
-                .set_bg(if f.aliado { Color::Cyan } else { Color::Yellow });
+                .set_bg(match colores_propios(f) {
+                    Some((letra, _)) => letra,
+                    None if f.aliado => Color::Cyan,
+                    None => Color::Yellow,
+                });
         }
     }
     // Casilla en pantalla de una posición del tablero, a la altura del torso.
@@ -1253,6 +1608,28 @@ pub(crate) fn dibujar_con(
             .then(|| (izquierda + (x - ox) * 2 + 1, fila as u16))
             .filter(|p| !desconocidos.contains(p))
     };
+    if let Some((id, desde, hasta, avance)) = salto_activo
+        && let Some(f) = v.fichas.iter().find(|f| f.id == id)
+    {
+        if let (Some((sx0, sy0)), Some((sx1, sy1))) = (
+            en_pantalla(desde.0, desde.1, desde.2),
+            en_pantalla(hasta.0, hasta.1, hasta.2),
+        ) {
+            let (x, y) = punto_salto((sx0, sy0), (sx1, sy1), avance);
+            if !desconocidos.contains(&(x, y))
+                && let Some(c) = frame.buffer_mut().cell_mut((x, y))
+            {
+                c.set_char(letra_de(f))
+                    .set_fg(match colores_propios(f) {
+                        Some((letra, _)) => letra,
+                        None if f.aliado => Color::Cyan,
+                        None => Color::Yellow,
+                    })
+                    .set_style(Style::default().add_modifier(Modifier::BOLD));
+                propietarios.insert((x, y), (false, Some(id)));
+            }
+        }
+    }
     // Qué efectos ya pasaron, cuál está en foco y en qué fotograma: el
     // golpe, lo que vuela y lo que queda.
     let (pasados, en_curso) = match presentacion.momento {
@@ -1380,6 +1757,31 @@ pub(crate) fn dibujar_con(
                 }
             }
             ClaseEfecto::Choque { .. } => {}
+            // El vuelo, de una punta a la otra de la línea.
+            ClaseEfecto::Tiro {
+                desde, hasta, arma, ..
+            } if avance < 1.0 => {
+                let (dx, dy) = (
+                    i32::from(hasta.0) - i32::from(desde.0),
+                    i32::from(hasta.1) - i32::from(desde.1),
+                );
+                let t = f64::from(avance.clamp(0.0, 1.0));
+                let x = (f64::from(desde.0) + f64::from(dx) * t).round() as u16;
+                let y = (f64::from(desde.1) + f64::from(dy) * t).round() as u16;
+                let z = if t < 0.5 { desde.2 } else { hasta.2 };
+                let hacia = (dx.signum() as i8, dy.signum() as i8);
+                if let Some(p) = en_pantalla(x, y, z)
+                    && !matches!(propietarios.get(&p), Some((_, Some(_))))
+                    && let Some(c) = frame.buffer_mut().cell_mut(p)
+                {
+                    c.set_symbol(glifo_vuelo(arma, hacia, r.ascii)).set_style(
+                        Style::default()
+                            .fg(Color::White)
+                            .add_modifier(Modifier::BOLD),
+                    );
+                }
+            }
+            ClaseEfecto::Tiro { .. } => {}
             ClaseEfecto::Herida { en, sangre, .. } => match fotograma {
                 0 => {
                     if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
@@ -1415,6 +1817,24 @@ pub(crate) fn dibujar_con(
                 }
                 _ => {}
             },
+            // La ficha animada ya se dibujó en su posición interpolada antes
+            // de los efectos, para que no aparezca de golpe en el destino.
+            ClaseEfecto::Salto { .. } => {}
+            // Quien trepa se ve en su casilla de la pared; no hay más dibujo.
+            ClaseEfecto::Trepa { .. } => {}
+            ClaseEfecto::Nado { desde, hasta, .. } => {
+                let punto = if fotograma == 0 { desde } else { hasta };
+                if let Some((sx, sy)) = en_pantalla(punto.0, punto.1, punto.2)
+                    && !matches!(propietarios.get(&(sx, sy)), Some((_, Some(_))))
+                    && let Some(c) = frame.buffer_mut().cell_mut((sx, sy))
+                {
+                    c.set_symbol(if r.ascii { "~" } else { "≈" }).set_style(
+                        Style::default()
+                            .fg(Color::LightCyan)
+                            .add_modifier(Modifier::BOLD),
+                    );
+                }
+            }
             ClaseEfecto::Empuje { desde, hasta, .. } => {
                 if let Some((sx, sy)) = en_pantalla(desde.0, desde.1, desde.2) {
                     let paso = (
@@ -1516,6 +1936,43 @@ pub(crate) fn dibujar_con(
                     } else {
                         carteles.push(((sx, sy), "Nada", Color::Gray));
                     }
+                }
+            }
+            // En la primera versión, solo el cartel; la marca del golpe ya
+            // está en la ficha (contrato 18, §7).
+            ClaseEfecto::Escudo { en, roto, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    if roto {
+                        carteles.push(((sx, sy), "¡Se rompe!", Color::LightYellow));
+                    } else {
+                        carteles.push(((sx, sy), "¡Bloquea!", Color::White));
+                    }
+                }
+            }
+            ClaseEfecto::Salvado { en, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    carteles.push(((sx, sy), "¡Salvado!", Color::LightCyan));
+                }
+            }
+            ClaseEfecto::IntentoPuerta { en, .. } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    carteles.push(((sx, sy), "…", Color::Gray));
+                }
+            }
+            ClaseEfecto::PuertaCede {
+                en,
+                accion,
+                abierta,
+                ..
+            } => {
+                if let Some((sx, sy)) = en_pantalla(en.0, en.1, en.2) {
+                    let (texto, color) = match (accion, abierta) {
+                        (AccionPuerta::Ganzua, true) => ("¡Clic!", Color::LightGreen),
+                        (AccionPuerta::Ganzua, false) => ("No cede", Color::Gray),
+                        (AccionPuerta::Golpe, true) => ("¡Crac!", Color::LightYellow),
+                        (AccionPuerta::Golpe, false) => ("¡Pum!", Color::White),
+                    };
+                    carteles.push(((sx, sy), texto, color));
                 }
             }
         }
@@ -1883,6 +2340,11 @@ mod pruebas {
             ..grupo.clone()
         };
         assert_eq!(letra_de(&guardia), 'E');
+        let caballero = FichaEncuentro {
+            letra: 'C',
+            ..guardia.clone()
+        };
+        assert_eq!(letra_de(&caballero), 'C');
         let sirviente = FichaEncuentro {
             presente: true,
             gente: false,
@@ -1931,9 +2393,17 @@ mod pruebas {
                 distraido: false,
                 presente: false,
                 gente: false,
+                letra: 'E',
+                lanza: false,
+                corta: None,
+                escudo: None,
+                tiro: None,
+                guardia: Default::default(),
+                hacia: None,
                 dormido: false,
                 mira: None,
                 voz: Default::default(),
+                colores: None,
             }],
             texto: "El grupo entra en combate.".into(),
             detalle: vec![],
@@ -2221,6 +2691,20 @@ mod pruebas {
         );
     }
     #[test]
+    fn el_nado_no_detiene_el_pulso() {
+        let mut v = fixture();
+        v.efectos = vec![EfectoVisible {
+            clase: ClaseEfecto::Nado {
+                nadador: 0,
+                desde: (4, 4, 1),
+                hasta: (5, 4, 3),
+            },
+            frase: frase(Some(true), "Prueba nada."),
+        }];
+        assert_eq!(pausa_encuadre(&v, INTERVALO_BASE), Duration::ZERO);
+        assert_eq!(momento(&v, Duration::ZERO, INTERVALO_BASE), Momento::Resto);
+    }
+    #[test]
     fn primero_el_anuncio_y_despues_cada_efecto_en_su_foco() {
         use desert_tiger_app::{EncuadreEncuentro, ImportanciaEncuadre, RotuloVisible};
         let mut v = herida();
@@ -2320,6 +2804,38 @@ mod pruebas {
         );
         assert_eq!(contar(&empuje, &|c| c.0 == ","), 1);
         assert_eq!(contar(&empuje, &|c| c.2 == Color::Red), 0);
+    }
+    #[test]
+    fn el_salto_se_dibuja_en_arco() {
+        let mut v = herida();
+        v.efectos = vec![EfectoVisible {
+            clase: ClaseEfecto::Salto {
+                saltador: 0,
+                desde: (4, 4, 1),
+                hasta: (7, 4, 1),
+                al_agua: false,
+            },
+            frase: frase(Some(true), "Kazir salta sobre el hueco."),
+        }];
+        // La posición se interpola, no salta entre solo tres casillas.
+        assert_ne!(
+            punto_salto((0, 10), (12, 10), 0.25),
+            punto_salto((0, 10), (12, 10), 0.5)
+        );
+        // A mitad de la animación, el arco marca el medio levantado.
+        let medio = pantalla_con(
+            &v,
+            Momento::Efecto {
+                desde: 0,
+                hasta: 1,
+                avance: 0.5,
+            },
+        );
+        assert_eq!(
+            contar(&medio, &|c| c.0 == "A" && c.1 == Color::Cyan),
+            1,
+            "sin ficha animada en el arco de salto"
+        );
     }
     #[test]
     fn liberar_al_cautivo_tiene_su_momento() {
@@ -2496,7 +3012,7 @@ mod pruebas {
             "coronamiento alto sin recorte"
         );
         assert_eq!(buffer[(49, 6)].symbol(), "A");
-        assert_eq!(buffer[(49, 7)].symbol(), "^");
+        assert_eq!(buffer[(49, 7)].symbol(), "Λ");
         assert_eq!(
             buffer[(41, 16)].bg,
             Color::DarkGray,
@@ -2774,7 +3290,7 @@ mod pruebas {
                 .unwrap_or_else(|| panic!("símbolo ausente: {signo}"))
         };
         let torso = buscar(&cuerpo, "A");
-        let piernas = buscar(&cuerpo, "^");
+        let piernas = buscar(&cuerpo, "Λ");
         assert_eq!(piernas, torso + 80);
         assert_eq!(cuerpo.content[torso].bg, Color::Rgb(25, 35, 46));
         assert_eq!(cuerpo.content[piernas].bg, Color::Rgb(18, 26, 36));
@@ -2785,7 +3301,7 @@ mod pruebas {
             v.celdas[(z * 9 + 3) * 9 + 4] = TerrenoEncuentro::Muro;
         }
         dibujar_vista(&mut terminal, &v, 2);
-        assert_eq!(terminal.backend().buffer().content[piernas].symbol(), "^");
+        assert_eq!(terminal.backend().buffer().content[piernas].symbol(), "Λ");
         assert_eq!(
             terminal.backend().buffer().content[piernas].bg,
             Color::Rgb(9, 13, 18)
@@ -2807,7 +3323,7 @@ mod pruebas {
         assert_ne!(terminal.backend().buffer().content[torso].symbol(), "A");
 
         dibujar_vista(&mut terminal, &v, 1);
-        assert_eq!(buscar(terminal.backend().buffer(), "^"), piernas);
+        assert_eq!(buscar(terminal.backend().buffer(), "Λ"), piernas);
         assert!(
             !terminal
                 .backend()

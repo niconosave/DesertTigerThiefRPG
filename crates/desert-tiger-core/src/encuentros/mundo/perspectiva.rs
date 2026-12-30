@@ -67,6 +67,15 @@ impl<'a> Perspectiva<'a> {
         self.fichas.iter().find(|f| f.id == id)
     }
 
+    /// Si esa ficha lleva el botín en el encuentro real (el botín no flota:
+    /// sus rutas no pueden incluir aristas de nado).
+    pub(crate) fn es_portador(&self, id: IdFicha) -> bool {
+        self.enc
+            .botin
+            .as_ref()
+            .is_some_and(|b| b.portador == Some(id))
+    }
+
     /// Cambia la posición de las fichas nombradas: la hipótesis de
     /// `MapaPeligro::calcular`.
     pub(crate) fn con_posiciones(mut self, hipotesis: &BTreeMap<IdFicha, Posicion>) -> Self {
@@ -96,14 +105,20 @@ impl<'a> Perspectiva<'a> {
             .contactos(p)
             .unwrap_or_else(|| terreno::contactos(self, p))
     }
+    /// Las casillas a dos a las que llega una lanza: la regla directa, porque
+    /// se pregunta por pocas casillas (contrato 18, §6.3).
+    pub(crate) fn a_dos(&self, p: Posicion) -> Vecinos {
+        terreno::a_dos(self, p)
+    }
     pub(crate) fn contacto(&self, a: Posicion, b: Posicion) -> bool {
         terreno::contacto(self, a, b)
     }
     /// Vecinas con los pulsos del paso (`ClasePaso::pulsos`).
-    pub(crate) fn pasos(&self, p: Posicion) -> terreno::Pasos {
-        self.grafo
-            .pasos(p)
-            .unwrap_or_else(|| terreno::pasos(self, p))
+    pub(crate) fn pasos(&self, p: Posicion) -> PasosVista<'_> {
+        match self.grafo.pasos(p) {
+            Some(l) => PasosVista::Prestados(l),
+            None => PasosVista::Propios(terreno::pasos(self, p)),
+        }
     }
     pub(crate) fn transitable_abriendo(&self, p: Posicion) -> bool {
         self.grafo.transitable_abriendo(p)
@@ -140,6 +155,17 @@ impl<'a> Perspectiva<'a> {
     }
 }
 
+fn con_llave_echada(e: &ElementoLocal) -> bool {
+    matches!(
+        e.clase,
+        ClaseElemento::PuertaManual {
+            estado: EstadoPuerta::Cerrada,
+            cerradura: Some(crate::encuentros::Cerradura { echada: true, .. }),
+            ..
+        }
+    )
+}
+
 impl Terreno for Perspectiva<'_> {
     fn dimensiones(&self) -> Dimensiones {
         self.dims
@@ -166,7 +192,14 @@ impl Terreno for Perspectiva<'_> {
     fn obstaculo_en(&self, p: Posicion) -> Option<IdElementoLocal> {
         match &self.vista {
             None => self.enc.obstaculo_en(p),
-            Some(v) => self.recordado_en(v, p, |e| matches!(e.clase, ClaseElemento::Obstaculo)),
+            // Para el grupo, una puerta con la llave echada es una puerta
+            // más mientras alguien pueda forzarla o derribarla: ir hacia ella
+            // es intentarlo (diseño de las puertas de calle, §3.4). Sin
+            // nadie, es una pared.
+            Some(v) => self.recordado_en(v, p, |e| {
+                matches!(e.clase, ClaseElemento::Obstaculo)
+                    || (con_llave_echada(e) && !self.enc.grupo_la_abre(e.id))
+            }),
         }
     }
 
@@ -180,7 +213,7 @@ impl Terreno for Perspectiva<'_> {
                         estado: EstadoPuerta::Cerrada,
                         ..
                     }
-                )
+                ) && (!con_llave_echada(e) || self.enc.grupo_la_abre(e.id))
             }),
         }
     }
@@ -188,6 +221,33 @@ impl Terreno for Perspectiva<'_> {
     fn conexiones_en(&self, p: Posicion) -> impl Iterator<Item = (&ConexionLocal, usize)> {
         Terreno::conexiones_en(self.enc, p)
     }
+    fn ventana_en(&self, p: Posicion) -> bool {
+        Terreno::ventana_en(self.enc, p)
+    }
+    fn con_llave_en(&self, p: Posicion) -> bool {
+        match &self.vista {
+            None => false,
+            Some(v) => self.recordado_en(v, p, con_llave_echada).is_some(),
+        }
+    }
+}
+
+/// El grafo para `t`, rearmado desde `previo` si lo hay: el mismo objeto si
+/// nada cambió, así lo guardado con él en la pizarra sigue valiendo.
+fn rearmado(previo: Option<&Arc<GrafoPasos>>, t: &impl Terreno) -> Arc<GrafoPasos> {
+    let Some(previo) = previo else {
+        return Arc::new(GrafoPasos::construir(t));
+    };
+    let grafo = match previo.rearmar(t) {
+        super::grafo::Rearmado::Igual => Arc::clone(previo),
+        super::grafo::Rearmado::Nuevo(g) => Arc::new(g),
+    };
+    #[cfg(feature = "verificar_pizarra")]
+    assert!(
+        *grafo == GrafoPasos::construir(t),
+        "pizarra: el rearmado parcial no da el armado entero"
+    );
+    grafo
 }
 
 impl Encuentro {
@@ -236,6 +296,17 @@ impl Encuentro {
         })
     }
 
+    /// El grafo con que busca el participante, sin armar su perspectiva
+    /// entera: el del grupo para los suyos, el real para los demás.
+    pub(crate) fn grafo_de(&self, participante: IdFicha) -> Option<Arc<GrafoPasos>> {
+        let ficha = self.ficha(participante)?;
+        Some(if ficha.aliado {
+            self.mente_del_grupo().1
+        } else {
+            self.grafo_real()
+        })
+    }
+
     /// La vista y el grafo del grupo, de la pizarra o recién calculados.
     fn mente_del_grupo(&self) -> (Arc<VistaTerreno>, Arc<GrafoPasos>) {
         let clave = (
@@ -244,25 +315,35 @@ impl Encuentro {
             self.version_memoria,
         );
         let guardada = self.derivados.pizarra.borrow().grupo.clone();
-        if let Some((k, vista, grafo)) = guardada
-            && k == clave
+        if let Some((k, vista, grafo)) = &guardada
+            && *k == clave
         {
             #[cfg(feature = "verificar_pizarra")]
             if self.verificar_una_vez_por_pulso(1) {
                 let (v2, g2) = self.calcular_mente_del_grupo();
-                assert!(*vista == *v2, "pizarra: vista del grupo vieja");
-                assert!(*grafo == *g2, "pizarra: grafo del grupo viejo");
+                assert!(**vista == *v2, "pizarra: vista del grupo vieja");
+                assert!(**grafo == *g2, "pizarra: grafo del grupo viejo");
             }
-            return (vista, grafo);
+            return (Arc::clone(vista), Arc::clone(grafo));
         }
-        // Nunca se calcula con el préstamo tomado (contrato 16, 4.4.2).
-        let (vista, grafo) = self.calcular_mente_del_grupo();
+        // Nunca se calcula con el préstamo tomado (contrato 16, 4.4.2). El
+        // grafo se rearma desde el anterior: solo la zona que cambió.
+        let previo = guardada.map(|(_, _, g)| g);
+        let (vista, grafo) = self.calcular_mente_del_grupo_desde(previo.as_ref());
         self.derivados.pizarra.borrow_mut().grupo =
             Some((clave, Arc::clone(&vista), Arc::clone(&grafo)));
         (vista, grafo)
     }
 
+    #[cfg(feature = "verificar_pizarra")]
     fn calcular_mente_del_grupo(&self) -> (Arc<VistaTerreno>, Arc<GrafoPasos>) {
+        self.calcular_mente_del_grupo_desde(None)
+    }
+
+    fn calcular_mente_del_grupo_desde(
+        &self,
+        previo: Option<&Arc<GrafoPasos>>,
+    ) -> (Arc<VistaTerreno>, Arc<GrafoPasos>) {
         let dims = self.indice_mundo().dims;
         let vista = Arc::new(self.vista_del_grupo(dims));
         let provisoria = Perspectiva {
@@ -272,7 +353,7 @@ impl Encuentro {
             grafo: Arc::new(GrafoPasos::vacio(dims)),
             fichas: Vec::new(),
         };
-        let grafo = Arc::new(GrafoPasos::construir(&provisoria));
+        let grafo = rearmado(previo, &provisoria);
         (vista, grafo)
     }
 
@@ -290,19 +371,19 @@ impl Encuentro {
     pub(crate) fn grafo_real(&self) -> Arc<GrafoPasos> {
         let clave = self.contexto.revision_geometria;
         let guardado = self.derivados.pizarra.borrow().real.clone();
-        if let Some((k, grafo)) = guardado
-            && k == clave
+        if let Some((k, grafo)) = &guardado
+            && *k == clave
         {
             #[cfg(feature = "verificar_pizarra")]
             if self.verificar_una_vez_por_pulso(0) {
                 assert!(
-                    *grafo == GrafoPasos::construir(self),
+                    **grafo == GrafoPasos::construir(self),
                     "pizarra: grafo real viejo"
                 );
             }
-            return grafo;
+            return Arc::clone(grafo);
         }
-        let grafo = Arc::new(GrafoPasos::construir(self));
+        let grafo = rearmado(guardado.map(|(_, g)| g).as_ref(), self);
         self.derivados.pizarra.borrow_mut().real = Some((clave, Arc::clone(&grafo)));
         grafo
     }
@@ -384,7 +465,34 @@ pub(crate) struct Pizarra {
         Arc<GrafoPasos>,
         Arc<super::super::postura::EsqueletoEvaluador>,
     )>,
+    /// Lo que tapa y cubre cada casilla para los tiros, con la revisión de
+    /// geometría (contrato 23, §10.8).
+    pub(crate) lineas_de_tiro: Option<(u64, Arc<super::super::vigilancia::LineasDeTiro>)>,
+    /// Las formaciones para recibir al rival ya calculadas, con la foto del
+    /// encuentro con que se calcularon: en un mismo pulso varias maniobras
+    /// preguntan lo mismo.
+    pub(in crate::encuentros) formaciones: Vec<(
+        super::super::postura::ClaveFormacion,
+        Option<(super::super::postura::Formacion, i64)>,
+    )>,
     /// Último pulso en que se comprobó cada entrada (real, grupo).
     #[cfg(feature = "verificar_pizarra")]
     verificada: [Option<u64>; 2],
+}
+
+/// Los pasos de una casilla: prestados del grafo, o calculados con las reglas
+/// si la casilla no está en él (contrato 19, paso 4).
+pub(crate) enum PasosVista<'a> {
+    Prestados(&'a [(Posicion, terreno::ClasePaso)]),
+    Propios(terreno::Pasos),
+}
+
+impl std::ops::Deref for PasosVista<'_> {
+    type Target = [(Posicion, terreno::ClasePaso)];
+    fn deref(&self) -> &Self::Target {
+        match self {
+            PasosVista::Prestados(l) => l,
+            PasosVista::Propios(p) => p,
+        }
+    }
 }

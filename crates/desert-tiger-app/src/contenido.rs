@@ -93,6 +93,11 @@ impl GraficoRetrato {
     pub fn celdas(&self) -> &[CeldaRetrato] {
         &self.celdas
     }
+    /// Un gráfico armado en el juego (el equipo puesto, contrato 22).
+    pub(crate) fn desde_celdas(ancho: usize, celdas: Vec<CeldaRetrato>) -> Self {
+        let alto = if ancho == 0 { 0 } else { celdas.len() / ancho };
+        Self { ancho, alto, celdas }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -130,11 +135,113 @@ pub enum ColorRetrato {
     Rgb(u8, u8, u8),
 }
 
+/// El color principal y el secundario de un personaje (PLAN-2026-104):
+/// escritos a mano en su archivo o calculados de su retrato.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ColoresActor {
+    pub principal: ColorRetrato,
+    pub secundario: ColorRetrato,
+}
+
+impl ColoresActor {
+    /// Sin colores propios: texto blanco y nombre cian, como antes.
+    pub const NEUTROS: Self = Self {
+        principal: ColorRetrato::Blanco,
+        secundario: ColorRetrato::Cian,
+    };
+}
+
+/// Las voces de base (PLAN-2026-104), por género y raza. La clave es lo que
+/// se escribe en el archivo del personaje, `voz: Some("tigreGrave")`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum VozBase {
+    HombreGrave,
+    #[default]
+    HombreMedio,
+    HombreAgudo,
+    MujerGrave,
+    MujerAguda,
+    TigreGrave,
+    TigreRonco,
+    TigresaGrave,
+    TigresaAguda,
+    Ogro,
+    Nino,
+}
+
+impl VozBase {
+    pub const TODAS: [(&'static str, VozBase); 11] = [
+        ("hombreGrave", Self::HombreGrave),
+        ("hombreMedio", Self::HombreMedio),
+        ("hombreAgudo", Self::HombreAgudo),
+        ("mujerGrave", Self::MujerGrave),
+        ("mujerAguda", Self::MujerAguda),
+        ("tigreGrave", Self::TigreGrave),
+        ("tigreRonco", Self::TigreRonco),
+        ("tigresaGrave", Self::TigresaGrave),
+        ("tigresaAguda", Self::TigresaAguda),
+        ("ogro", Self::Ogro),
+        ("nino", Self::Nino),
+    ];
+
+    pub fn clave(self) -> &'static str {
+        Self::TODAS.iter().find(|(_, v)| *v == self).map_or("", |(c, _)| c)
+    }
+
+    fn desde_clave(clave: &str) -> Option<Self> {
+        Self::TODAS.iter().find(|(c, _)| *c == clave).map(|(_, v)| *v)
+    }
+}
+
+/// La voz de un personaje: su voz de base y un número propio, sacado de su
+/// clave, que la modifica para que cada uno suene distinto.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct VozActor {
+    pub base: VozBase,
+    pub variacion: u8,
+}
+
+impl VozActor {
+    /// La escrita a mano o, si no hay, una elegida por raza y género.
+    fn elegir(clave: &str, caracteristicas: &[String], escrita: Option<VozBase>) -> Self {
+        // FNV-1a: el mismo número en cada partida y en cada máquina.
+        let numero = clave.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+        });
+        let tiene = |c: &str| caracteristicas.iter().any(|x| x == c);
+        let mujer = tiene("mujer");
+        let grupo: &[VozBase] = if tiene("ogro") {
+            &[VozBase::Ogro]
+        } else if tiene("hombreTigre") {
+            if mujer {
+                &[VozBase::TigresaGrave, VozBase::TigresaAguda]
+            } else {
+                &[VozBase::TigreGrave, VozBase::TigreRonco]
+            }
+        } else if mujer {
+            &[VozBase::MujerGrave, VozBase::MujerAguda]
+        } else {
+            &[VozBase::HombreGrave, VozBase::HombreMedio, VozBase::HombreAgudo]
+        };
+        Self {
+            base: escrita.unwrap_or(grupo[(numero >> 8) as usize % grupo.len()]),
+            variacion: numero as u8,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RetratoActor {
     base: GraficoRetrato,
     rostro: Option<RostroRetrato>,
     parpadeo: Option<ParpadeoRetrato>,
+    boca: Option<BocaRetrato>,
+    /// Qué parte del cuerpo es cada carácter de la base, fila por fila.
+    partes: Option<Vec<Option<ParteCuerpo>>>,
+    /// El color de la piel escrito a mano, si lo hay.
+    piel: Option<ColorRetrato>,
+    /// Con el casco en la mano usa el genérico.
+    casco_generico: bool,
 }
 
 impl RetratoActor {
@@ -168,6 +275,10 @@ impl RetratoActor {
             },
             rostro: None,
             parpadeo: None,
+            boca: None,
+            partes: None,
+            piel: None,
+            casco_generico: false,
         }
     }
 
@@ -180,6 +291,11 @@ impl RetratoActor {
                     .flat_map(|rostro| rostro.expresiones.values()),
             )
             .chain(self.parpadeo.iter().map(|parpadeo| &parpadeo.ojo_cerrado))
+            .chain(
+                self.boca
+                    .iter()
+                    .flat_map(|boca| [&boca.abierta, &boca.dientes, &boca.u]),
+            )
     }
 
     pub fn base(&self) -> &GraficoRetrato {
@@ -194,11 +310,84 @@ impl RetratoActor {
         self.parpadeo.as_ref()
     }
 
+    /// Los dos colores que más se usan en la base, sin contar el negro, el
+    /// blanco ni los grises. Con uno solo, es los dos; sin ninguno, neutros.
+    pub fn colores_calculados(&self) -> ColoresActor {
+        let mut cuentas: Vec<(ColorRetrato, usize)> = Vec::new();
+        let colores = self
+            .base
+            .celdas
+            .iter()
+            .filter(|celda| celda.glifo != ' ')
+            .filter_map(|celda| celda.estilo)
+            .flat_map(|estilo| [Some(estilo.frente), estilo.fondo])
+            .flatten();
+        for color in colores {
+            let neutro = match color {
+                ColorRetrato::Reset
+                | ColorRetrato::Negro
+                | ColorRetrato::Blanco
+                | ColorRetrato::Gris
+                | ColorRetrato::GrisOscuro
+                | ColorRetrato::GrisMuyOscuro => true,
+                ColorRetrato::Rgb(r, g, b) => r == g && g == b,
+                _ => false,
+            };
+            if neutro {
+                continue;
+            }
+            match cuentas.iter_mut().find(|(c, _)| *c == color) {
+                Some((_, n)) => *n += 1,
+                None => cuentas.push((color, 1)),
+            }
+        }
+        // De mayor a menor; a igual cuenta, el que apareció primero.
+        cuentas.sort_by(|a, b| b.1.cmp(&a.1));
+        match cuentas.as_slice() {
+            [] => ColoresActor::NEUTROS,
+            [(uno, _)] => ColoresActor {
+                principal: *uno,
+                secundario: *uno,
+            },
+            [(primero, _), (segundo, _), ..] => ColoresActor {
+                principal: *primero,
+                secundario: *segundo,
+            },
+        }
+    }
+
+    /// La parte del cuerpo de un carácter de la base, si el retrato las
+    /// marca y ese carácter tiene una.
+    /// El color de la piel escrito a mano en el retrato, si lo hay.
+    pub fn piel(&self) -> Option<ColorRetrato> {
+        self.piel
+    }
+
+    /// Con el casco en la mano usa el genérico y no el suyo recortado.
+    pub fn casco_generico(&self) -> bool {
+        self.casco_generico
+    }
+
+    pub fn parte_del_cuerpo(&self, x: usize, y: usize) -> Option<ParteCuerpo> {
+        let partes = self.partes.as_ref()?;
+        if x >= self.base.ancho {
+            return None;
+        }
+        partes.get(y * self.base.ancho + x).copied().flatten()
+    }
+
+    pub fn boca(&self) -> Option<&BocaRetrato> {
+        self.boca.as_ref()
+    }
+
+    /// Las capas a dibujar en orden: la base, la expresión, el ojo cerrado y
+    /// la boca. Sin `boca` (o con `None`) queda la boca cerrada de la base.
     pub fn capas(
         &self,
         expresion: Option<&str>,
         parpadeando: bool,
-    ) -> [Option<(PosicionRetrato, &GraficoRetrato)>; 3] {
+        boca: Option<FormaBoca>,
+    ) -> [Option<(PosicionRetrato, &GraficoRetrato)>; 4] {
         let rostro = self.rostro.as_ref().and_then(|rostro| {
             expresion.and_then(|clave| {
                 rostro
@@ -211,10 +400,16 @@ impl RetratoActor {
             .as_ref()
             .filter(|_| parpadeando)
             .map(|parpadeo| (parpadeo.origen, &parpadeo.ojo_cerrado));
+        let boca = self
+            .boca
+            .as_ref()
+            .zip(boca)
+            .map(|(b, forma)| (b.origen, b.forma(forma)));
         [
             Some((PosicionRetrato { x: 0, y: 0 }, &self.base)),
             rostro,
             ojo,
+            boca,
         ]
     }
 }
@@ -264,6 +459,83 @@ impl ParpadeoRetrato {
 
     pub fn duracion_ms(&self) -> u64 {
         self.duracion_ms
+    }
+}
+
+/// Las partes del cuerpo que el dibujante marca en el retrato, carácter por
+/// carácter, para saber dónde puede ir el equipo (el casco y la armadura).
+/// Una parte que un retrato no marca, simplemente no se dibuja.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ParteCuerpo {
+    ArribaDeLaCabeza,
+    CostadoDeLaCabeza,
+    Cara,
+    Mejillas,
+    Cuello,
+    Pecho,
+    /// El de adelante, con el hombro: a la izquierda de la imagen.
+    BrazoDerecho,
+    /// El de atrás, con el hombro, medio tapado por el pecho: a la derecha.
+    BrazoIzquierdo,
+    Visera,
+    /// La parte de atrás de la cabeza.
+    Nuca,
+    /// Lo que sobresale hacia atrás desde la nuca, como en el casco romano.
+    SaleDeLaNuca,
+    ExtensionDeArriba,
+    Crin,
+}
+
+impl ParteCuerpo {
+    /// La letra con que se marca cada parte; `.` es ninguna.
+    pub const LETRAS: [(char, ParteCuerpo); 13] = [
+        ('A', Self::ArribaDeLaCabeza),
+        ('O', Self::CostadoDeLaCabeza),
+        ('C', Self::Cara),
+        ('M', Self::Mejillas),
+        ('U', Self::Cuello),
+        ('P', Self::Pecho),
+        ('D', Self::BrazoDerecho),
+        ('I', Self::BrazoIzquierdo),
+        ('V', Self::Visera),
+        ('N', Self::Nuca),
+        ('T', Self::SaleDeLaNuca),
+        ('E', Self::ExtensionDeArriba),
+        ('R', Self::Crin),
+    ];
+
+    fn desde_letra(letra: char) -> Option<Self> {
+        Self::LETRAS.iter().find(|(l, _)| *l == letra).map(|(_, p)| *p)
+    }
+}
+
+/// Los dibujos de la boca al hablar; la cerrada es la de la base.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FormaBoca {
+    Abierta,
+    Dientes,
+    U,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BocaRetrato {
+    origen: PosicionRetrato,
+    abierta: GraficoRetrato,
+    dientes: GraficoRetrato,
+    u: GraficoRetrato,
+}
+
+impl BocaRetrato {
+    pub fn origen(&self) -> PosicionRetrato {
+        self.origen
+    }
+
+    pub fn forma(&self, forma: FormaBoca) -> &GraficoRetrato {
+        match forma {
+            FormaBoca::Abierta => &self.abierta,
+            FormaBoca::Dientes => &self.dientes,
+            FormaBoca::U => &self.u,
+        }
     }
 }
 
@@ -378,6 +650,8 @@ struct ContenidoValidadoInterno {
     politicas: Vec<PoliticaLuaValidada>,
     eventos: crate::eventos::contenido::Catalogo,
     gente: crate::gente::CatalogoGente,
+    clases: crate::clases::CatalogoClases,
+    frases: crate::frases::CatalogoFrases,
 }
 
 impl ContenidoValidado {
@@ -387,6 +661,20 @@ impl ContenidoValidado {
     /// Los oficios de la gente de la calle (contrato 15, 4.16).
     pub(crate) fn gente(&self) -> &crate::gente::CatalogoGente {
         &self.interno.gente
+    }
+    pub(crate) fn clases(&self) -> &crate::clases::CatalogoClases {
+        &self.interno.clases
+    }
+    /// Las frases de la preparación antes del combate (contrato 21, §9).
+    pub(crate) fn frases(&self) -> &crate::frases::CatalogoFrases {
+        &self.interno.frases
+    }
+    /// El retrato de un Actor y sus colores (la vista de prueba del equipo).
+    pub fn retrato_y_colores(&self, id: IdActor) -> Option<(RetratoActor, ColoresActor)> {
+        let actor = self.presentacion().actor(id)?;
+        let retrato = actor.retrato()?.clone();
+        let colores = actor.colores().unwrap_or_else(|| retrato.colores_calculados());
+        Some((retrato, colores))
     }
     /// Identifica los Actores por sus claves estables de contenido.
     pub fn claves_actores(&self) -> impl Iterator<Item = (IdActor, &str)> {
@@ -559,6 +847,8 @@ pub(crate) struct PresentacionActor {
     nombre: String,
     biografia: String,
     retrato: Option<RetratoActor>,
+    colores: Option<ColoresActor>,
+    voz: VozActor,
 }
 
 impl CatalogoPresentacion {
@@ -643,6 +933,13 @@ impl PresentacionActor {
     }
     pub(crate) fn retrato(&self) -> Option<&RetratoActor> {
         self.retrato.as_ref()
+    }
+    /// Los colores escritos a mano en el archivo, si los hay.
+    pub(crate) fn colores(&self) -> Option<ColoresActor> {
+        self.colores
+    }
+    pub(crate) fn voz(&self) -> VozActor {
+        self.voz
     }
 }
 
@@ -983,7 +1280,20 @@ struct ActorDto {
     relaciones: Vec<DeclaracionRelacionDto>,
     #[serde(deserialize_with = "deserializar_opcion_requerida")]
     retrato: Option<RetratoDto>,
+    /// Escritos a mano; si faltan se calculan del retrato (PLAN-2026-104).
+    #[serde(default)]
+    colores: Option<ColoresActorDto>,
+    /// Una de `VozBase::TODAS`; si falta, se elige sola (PLAN-2026-104).
+    #[serde(default)]
+    voz: Option<String>,
     politica: PoliticaDto,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ColoresActorDto {
+    principal: String,
+    secundario: String,
 }
 
 #[derive(Deserialize)]
@@ -1016,6 +1326,20 @@ struct RetratoDto {
     rostro: Option<RostroRetratoDto>,
     #[serde(default)]
     parpadeo: Option<ParpadeoRetratoDto>,
+    #[serde(default)]
+    boca: Option<BocaRetratoDto>,
+    /// Una grilla del tamaño de la base: la letra de la parte del cuerpo de
+    /// cada carácter (`ParteCuerpo::LETRAS`), o `.` si no es ninguna.
+    #[serde(default)]
+    partes_del_cuerpo: Option<String>,
+    /// El color de la piel, para la mano que agarra el arma; si falta, se
+    /// calcula de la cara.
+    #[serde(default)]
+    piel: Option<String>,
+    /// Con el casco en la mano usa el genérico y no el suyo recortado: por
+    /// ejemplo, si el casco tiene un agujero para el turbante.
+    #[serde(default)]
+    casco_generico: bool,
 }
 
 #[derive(Deserialize)]
@@ -1033,6 +1357,15 @@ struct ArteLugarDto {
 struct RostroRetratoDto {
     origen: CoordenadaDto,
     expresiones: ExpresionesRetratoDto,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BocaRetratoDto {
+    origen: CoordenadaDto,
+    abierta: GraficoRetratoDto,
+    dientes: GraficoRetratoDto,
+    u: GraficoRetratoDto,
 }
 
 #[derive(Deserialize)]
@@ -1230,11 +1563,19 @@ struct CatalogoCaracteristicasDto {
 struct DescripcionCaracteristicaDto {
     clave: String,
     nombre: String,
-    descripcion: String,
+    #[serde(default, deserialize_with = "texto_optativo")]
+    descripcion: Option<String>,
+}
+/// Un texto que puede faltar: presente, se escribe suelto, sin `Some`.
+pub(crate) fn texto_optativo<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<String>, D::Error> {
+    <String as Deserialize>::deserialize(d).map(Some)
 }
 pub(crate) struct DescripcionCaracteristica {
     pub(crate) nombre: String,
-    pub(crate) descripcion: String,
+    /// Optativa: sin ella, la ficha dice «Sin descripción disponible».
+    pub(crate) descripcion: Option<String>,
 }
 
 pub(crate) fn validar_texto_presentacion(
@@ -1303,8 +1644,12 @@ fn validar_catalogo_caracteristicas(
         };
         Caracteristica::nueva(entrada.clave.clone()).map_err(|e| error(e.to_string()))?;
         let nombre = validar_texto_presentacion(&entrada.nombre, false, true).map_err(error)?;
-        let descripcion =
-            validar_texto_presentacion(&entrada.descripcion, true, true).map_err(error)?;
+        let descripcion = entrada
+            .descripcion
+            .as_deref()
+            .map(|d| validar_texto_presentacion(d, true, true))
+            .transpose()
+            .map_err(error)?;
         let clave = entrada.clave.clone();
         if resultado
             .insert(
@@ -1765,16 +2110,66 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
             .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?,
         Err(_) => crate::gente::CatalogoGente::default(),
     };
+    // Las clases de personaje (contrato 18, §3.4); sin `clases.ron`, todos
+    // son personas con espada. Con él, `equipamiento.ron` es obligatorio.
+    let clases = match fs::read_to_string(raiz_canonica.join("clases.ron")) {
+        Ok(texto) => {
+            let equipamiento = fs::read_to_string(raiz_canonica.join("equipamiento.ron"))
+                .map_err(|e| {
+                    error_mundo(
+                        ClaseDiagnosticoContenido::AccesoFilesystem,
+                        format!("equipamiento.ron: {e}"),
+                    )
+                })?;
+            crate::clases::CatalogoClases::de_textos(&equipamiento, &texto)
+                .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?
+        }
+        Err(_) => crate::clases::CatalogoClases::default(),
+    };
+    // Las frases de la preparación (contrato 21, §9); sin el archivo, nadie
+    // dice nada.
+    let frases = match fs::read_to_string(raiz_canonica.join("preparacion.ron")) {
+        Ok(texto) => crate::frases::CatalogoFrases::de_texto(&texto)
+            .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?,
+        Err(_) => crate::frases::CatalogoFrases::default(),
+    };
+    // Un solo catálogo de características: las clases se suman, sin repetir
+    // claves.
+    let mut caracteristicas = cargar_catalogo_caracteristicas(&raiz_canonica)?;
+    for c in &clases.presentacion {
+        let previa = caracteristicas.insert(
+            c.clave.clone(),
+            DescripcionCaracteristica {
+                nombre: c.nombre.clone(),
+                descripcion: c.descripcion.clone(),
+            },
+        );
+        if previa.is_some() {
+            return Err(error_mundo(
+                ClaseDiagnosticoContenido::ValorInvalido,
+                format!("clave en clases.ron y en caracteristicas.ron: {}", c.clave),
+            ));
+        }
+    }
+    // Un actor no tiene dos clases.
+    for actor in &datos.actores {
+        clases
+            .nucleo
+            .de_actor(actor.caracteristicas.iter())
+            .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, format!("actor {:?}: {e}", actor.id)))?;
+    }
     let contenido = ContenidoValidado {
         interno: Arc::new(ContenidoValidadoInterno {
             gente,
+            clases,
+            frases,
             plantilla_mundo: datos,
             objetos,
             presentacion: CatalogoPresentacion {
                 objetos: presentacion_objetos,
                 colectivos: presentacion_colectivos,
                 conceptos,
-                caracteristicas: cargar_catalogo_caracteristicas(&raiz_canonica)?,
+                caracteristicas,
                 mapa: mapa.plantilla,
                 lugares: lugares
                     .into_iter()
@@ -2469,6 +2864,23 @@ fn validar_actor(
             desert_tiger_core::UbicacionActor::EnLugar(id)
         }
     };
+    let escrita = dto
+        .voz
+        .as_deref()
+        .map(|voz| {
+            VozBase::desde_clave(voz).ok_or_else(|| {
+                error_archivo(
+                    ruta,
+                    TipoElementoContenido::Actor,
+                    Some(esperada),
+                    ClaseDiagnosticoContenido::ValorInvalido,
+                    None,
+                    format!("voz desconocida: {}", sanear(voz)),
+                )
+            })
+        })
+        .transpose()?;
+    let voz = VozActor::elegir(esperada, &dto.caracteristicas, escrita);
     let caracteristicas = validar_caracteristicas(
         dto.caracteristicas,
         ruta,
@@ -2497,6 +2909,27 @@ fn validar_actor(
         }
         None => None,
     };
+    let colores = dto
+        .colores
+        .map(|colores| {
+            let color = |texto: &str| {
+                color_retrato(texto).ok_or_else(|| {
+                    error_archivo(
+                        ruta,
+                        TipoElementoContenido::Actor,
+                        Some(esperada),
+                        ClaseDiagnosticoContenido::ValorInvalido,
+                        None,
+                        format!("colores: color desconocido: {}", sanear(texto)),
+                    )
+                })
+            };
+            Ok::<_, ErrorContenido>(ColoresActor {
+                principal: color(&colores.principal)?,
+                secundario: color(&colores.secundario)?,
+            })
+        })
+        .transpose()?;
     let politica = match dto.politica {
         PoliticaDto::Ninguna => None,
         PoliticaDto::Lua(codigo) => Some(
@@ -2525,6 +2958,8 @@ fn validar_actor(
             nombre,
             biografia,
             retrato,
+            colores,
+            voz,
         },
         politica,
         relaciones,
@@ -2964,10 +3399,63 @@ fn validar_retrato(
         validar_limites_capa(origen, &ojo_cerrado, &base, &error)?;
         Ok(ParpadeoRetrato { origen, ojo_cerrado, intervalo_ms: parpadeo.intervalo_ms, duracion_ms: parpadeo.duracion_ms })
     }).transpose()?;
+    let boca = dto
+        .boca
+        .map(|boca| {
+            let origen = validar_posicion_retrato(boca.origen, &base, &error)?;
+            let forma = |dto, nombre| {
+                let grafico = validar_grafico_retrato(dto, &paleta, &error, nombre)?;
+                validar_limites_capa(origen, &grafico, &base, &error)?;
+                Ok::<_, ErrorContenido>(grafico)
+            };
+            Ok(BocaRetrato {
+                abierta: forma(boca.abierta, "abierta")?,
+                dientes: forma(boca.dientes, "dientes")?,
+                u: forma(boca.u, "u")?,
+                origen,
+            })
+        })
+        .transpose()?;
+    let partes = dto
+        .partes_del_cuerpo
+        .map(|texto| {
+            let fallo = |detalle: String| error(format!("partes_del_cuerpo: {detalle}"));
+            let cuerpo = normalizar_bloque(&texto).map_err(fallo)?;
+            let filas: Vec<Vec<char>> = cuerpo.lines().map(|f| f.chars().collect()).collect();
+            if filas.len() != base.alto || filas.iter().any(|f| f.len() != base.ancho) {
+                return Err(fallo("la grilla no coincide con el arte".to_owned()));
+            }
+            let mut partes = Vec::with_capacity(base.ancho * base.alto);
+            for (y, fila) in filas.into_iter().enumerate() {
+                for (x, letra) in fila.into_iter().enumerate() {
+                    partes.push(match letra {
+                        '.' => None,
+                        otra => Some(ParteCuerpo::desde_letra(otra).ok_or_else(|| {
+                            fallo(format!(
+                                "letra desconocida en ({x}, {y}): {}",
+                                otra.escape_default()
+                            ))
+                        })?),
+                    });
+                }
+            }
+            Ok(partes)
+        })
+        .transpose()?;
+    let piel = match dto.piel {
+        Some(texto) => Some(
+            color_retrato(&texto).ok_or_else(|| error(format!("piel: color desconocido: {texto}")))?,
+        ),
+        None => None,
+    };
     Ok(RetratoActor {
         base,
         rostro,
         parpadeo,
+        boca,
+        partes,
+        piel,
+        casco_generico: dto.casco_generico,
     })
 }
 
@@ -3074,7 +3562,7 @@ fn validar_grafico_retrato(
     })
 }
 
-fn color_retrato(texto: &str) -> Option<ColorRetrato> {
+pub(crate) fn color_retrato(texto: &str) -> Option<ColorRetrato> {
     if let Some(hex) = texto.strip_prefix('#') {
         if hex.len() != 6 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return None;
@@ -4082,7 +4570,7 @@ mod pruebas {
         let entrada = || DescripcionCaracteristicaDto {
             clave: "fuerte".into(),
             nombre: "Fuerte".into(),
-            descripcion: "Una descripción".into(),
+            descripcion: Some("Una descripción".into()),
         };
         let duplicado = validar_catalogo_caracteristicas(CatalogoCaracteristicasDto {
             entradas: vec![entrada(), entrada()],
@@ -4102,7 +4590,7 @@ mod pruebas {
                     entradas: vec![DescripcionCaracteristicaDto {
                         clave: clave.into(),
                         nombre: nombre.into(),
-                        descripcion: descripcion.into()
+                        descripcion: Some(descripcion.into())
                     }]
                 })
                 .is_err()
@@ -4312,6 +4800,13 @@ mod pruebas {
     }
 
     #[test]
+    fn las_letras_del_mapa_del_cuerpo() {
+        assert_eq!(ParteCuerpo::desde_letra('T'), Some(ParteCuerpo::SaleDeLaNuca));
+        assert_eq!(ParteCuerpo::desde_letra('N'), Some(ParteCuerpo::Nuca));
+        assert_eq!(ParteCuerpo::desde_letra('Z'), None);
+    }
+
+    #[test]
     fn carga_e_instancia_el_fixture_oficial() {
         assert_eq!(
             color_retrato("grisMuyOscuro"),
@@ -4402,7 +4897,7 @@ mod pruebas {
         let retrato = contenido.presentacion().actores()[0]
             .retrato()
             .expect("el príncipe tiene retrato");
-        assert_eq!((retrato.base().ancho(), retrato.base().alto()), (24, 14));
+        assert_eq!((retrato.base().ancho(), retrato.base().alto()), (24, 15));
         let ojo = 7 * 24 + 14;
         assert_eq!(
             retrato.parpadeo().unwrap().ojo_cerrado().celdas()[1].glifo,
@@ -4505,6 +5000,10 @@ mod pruebas {
             },
             rostro: None,
             parpadeo: None,
+            boca: None,
+            partes_del_cuerpo: None,
+            piel: None,
+            casco_generico: false,
         }
     }
 
@@ -4544,15 +5043,15 @@ mod pruebas {
             "prueba",
         )
         .unwrap();
-        let capas = retrato.capas(Some("enojado"), true);
+        let capas = retrato.capas(Some("enojado"), true, None);
         assert_eq!(capas[0].unwrap().1.celdas()[0].glifo, 'a');
         assert_eq!(capas[1].unwrap().1.celdas()[0].glifo, 'X');
         assert_eq!(capas[1].unwrap().1.celdas()[1].glifo, ' ');
         let (origen, ojo) = capas[2].unwrap();
         assert_eq!(origen, PosicionRetrato { x: 1, y: 0 });
         assert_eq!((ojo.ancho(), ojo.alto()), (3, 1));
-        assert!(retrato.capas(Some("desconocida"), false)[1].is_none());
-        assert!(retrato.capas(None, false)[2].is_none());
+        assert!(retrato.capas(Some("desconocida"), false, None)[1].is_none());
+        assert!(retrato.capas(None, false, None)[2].is_none());
     }
 
     #[test]

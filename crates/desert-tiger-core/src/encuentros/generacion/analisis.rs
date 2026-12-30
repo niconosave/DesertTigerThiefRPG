@@ -188,6 +188,26 @@ impl Encuentro {
         d
     }
 
+    /// Como `distancias_desde`, pero por las aristas tipadas (incluye trepar):
+    /// solo se usa de respaldo cuando el blanco no tiene dónde guardar lo
+    /// valioso caminando, para que un acceso solo por trepada sea válido.
+    fn distancias_trepando(&self, origen: Posicion) -> BTreeMap<Posicion, u32> {
+        let vista = self.perspectiva_real();
+        let mut d = BTreeMap::from([(origen, 0)]);
+        let mut cola = VecDeque::from([origen]);
+        while let Some(a) = cola.pop_front() {
+            let siguiente = d[&a] + 1;
+            for (b, _) in vista.pasos(a).iter() {
+                let b = *b;
+                if let std::collections::btree_map::Entry::Vacant(e) = d.entry(b) {
+                    e.insert(siguiente);
+                    cola.push_back(b);
+                }
+            }
+        }
+        d
+    }
+
     /// Distancia de cada espacio al del blanco en el grafo de conexiones,
     /// sin contar la salida.
     fn distancias_al_blanco(&self, blanco: IdEspacio) -> BTreeMap<IdEspacio, u32> {
@@ -338,9 +358,15 @@ impl Encuentro {
         del_blanco.sort_by_key(|p| (std::cmp::Reverse(lejos(p)), *p));
         let lugar_jefe = match marcas.puntos.get(&Punto::Honor) {
             Some(&h) if self.espacio_en(h) == Some(espacio_blanco) && self.pisable(h) => h,
-            _ => *del_blanco
-                .first()
-                .ok_or("el blanco no tiene dónde pararse")?,
+            _ => match del_blanco.first() {
+                Some(&h) => h,
+                None => *self
+                    .distancias_trepando(self.entrada)
+                    .keys()
+                    .filter(|p| self.espacio_en(**p) == Some(espacio_blanco) && self.pisable(**p))
+                    .max_by_key(|p| (*p,))
+                    .ok_or("el blanco no tiene dónde pararse")?,
+            },
         };
         let pasos = self.pasos_tacticos(marcas.espacio_entrada, &cercania, &caminado, &casillas);
 
@@ -359,9 +385,19 @@ impl Encuentro {
 
         let mut ocupadas = BTreeSet::from([lugar_jefe]);
         let mut roles = vec![];
+        // Nadie queda fijo en el cruce de un camino de ladrón, salvo el
+        // carcelero, que cuida todo el calabozo (contrato 20, §11.2).
+        let cruces = self.cruces_de_ladron();
+        let ninguno = BTreeSet::new();
         if !marcas.asentamiento.is_empty() {
-            let puestos =
-                self.puestos_de_entradas(marcas, lugar_jefe, &caminado, &casillas, &mut ocupadas);
+            let puestos = self.puestos_de_entradas(
+                marcas,
+                lugar_jefe,
+                &caminado,
+                &casillas,
+                &cruces,
+                &mut ocupadas,
+            );
             if !puestos.is_empty() {
                 roles.push(Rol {
                     clase: ClaseRol::Entradas,
@@ -372,7 +408,13 @@ impl Encuentro {
         // Los guardaespaldas que sobran se paran junto al jefe al apostarse.
         roles.push(Rol {
             clase: ClaseRol::Guardaespaldas,
-            puestos: self.puestos_de_accesos(espacio_blanco, &caminado, &casillas, &mut ocupadas),
+            puestos: self.puestos_de_accesos(
+                espacio_blanco,
+                &caminado,
+                &casillas,
+                &cruces,
+                &mut ocupadas,
+            ),
         });
         for (clase, punto, activo) in [
             (ClaseRol::Tesoro, Punto::Tesoro, custodia.tesoro),
@@ -381,10 +423,21 @@ impl Encuentro {
             let Some(espacio) = marcas.puntos.get(&punto).and_then(|p| self.espacio_en(*p)) else {
                 continue;
             };
+            let evitar = if clase == ClaseRol::Calabozo {
+                &ninguno
+            } else {
+                &cruces
+            };
             if activo {
                 roles.push(Rol {
                     clase,
-                    puestos: self.puestos_de_accesos(espacio, &caminado, &casillas, &mut ocupadas),
+                    puestos: self.puestos_de_accesos(
+                        espacio,
+                        &caminado,
+                        &casillas,
+                        evitar,
+                        &mut ocupadas,
+                    ),
                 });
             }
         }
@@ -405,6 +458,17 @@ impl Encuentro {
             .filter(|p| lejos(p).is_some() && libre(p))
             .or_else(|| self.junto_al_jefe(lugar_jefe, &del_blanco, &libre, &lejos))
             .or_else(|| del_blanco.iter().copied().find(libre))
+            .or_else(|| {
+                // Respaldo para un blanco solo alcanzable trepando: lo que se
+                // guarda puede ir a cualquier casilla de su espacio a la que
+                // se llega por una arista tipada.
+                let trepando = self.distancias_trepando(self.entrada);
+                trepando
+                    .keys()
+                    .filter(|p| self.espacio_en(**p) == Some(espacio_blanco) && libre(p))
+                    .min_by_key(|p| (*p,))
+                    .copied()
+            })
             .ok_or("el blanco no tiene dónde guardar")?;
         ocupadas.extend(
             roles
@@ -548,18 +612,40 @@ impl Encuentro {
         self.accesos(espacio, &cercania, caminado, casillas(espacio))
     }
 
+    /// Las casillas donde un camino de ladrón pasa de afuera al recinto
+    /// (contrato 20, §11.2): el par seguido de la cadena que cruza.
+    fn cruces_de_ladron(&self) -> BTreeSet<Posicion> {
+        let recinto = |p: Posicion| {
+            self.espacio_en(p)
+                .is_some_and(|e| self.contexto.recinto.contains(&e))
+        };
+        self.contexto
+            .caminos
+            .iter()
+            .filter(|c| c.ojos == Ojos::Especial)
+            .flat_map(|c| c.casillas.windows(2))
+            .filter(|par| !recinto(par[0]) && recinto(par[1]))
+            .flat_map(|par| [par[0], par[1]])
+            .collect()
+    }
+
     /// Un puesto por acceso de `espacio`: un centinela si es angosto, una
     /// ronda entre las puntas si es ancho. Las casillas tomadas por otro
-    /// puesto se saltean.
+    /// puesto se saltean, y también los accesos que tocan `evitar`.
     fn puestos_de_accesos<'c>(
         &self,
         espacio: IdEspacio,
         caminado: &BTreeMap<Posicion, u32>,
         casillas: &impl Fn(IdEspacio) -> &'c [Posicion],
+        evitar: &BTreeSet<Posicion>,
         ocupadas: &mut BTreeSet<Posicion>,
     ) -> Vec<Puesto> {
         let mut puestos = vec![];
-        for acceso in self.accesos_de(espacio, caminado, casillas) {
+        for acceso in self
+            .accesos_de(espacio, caminado, casillas)
+            .into_iter()
+            .filter(|a| !a.casillas.iter().any(|c| evitar.contains(c)))
+        {
             let afuera = acceso.afuera_mirada();
             if acceso.angosto() {
                 let p = self.hacia_adentro(acceso.centro(), acceso.adentro, PASOS_CENTINELA);
@@ -830,6 +916,7 @@ impl Encuentro {
         lugar_jefe: Posicion,
         caminado: &BTreeMap<Posicion, u32>,
         casillas: &impl Fn(IdEspacio) -> &'c [Posicion],
+        cruces: &BTreeSet<Posicion>,
         ocupadas: &mut BTreeSet<Posicion>,
     ) -> Vec<Puesto> {
         let asentamiento = marcas.asentamiento;
@@ -847,7 +934,11 @@ impl Encuentro {
         let mut de_paso = vec![];
         for &espacio in asentamiento {
             let accesos = self.accesos_de(espacio, caminado, casillas);
-            for acceso in accesos.iter().filter(|a| !asentamiento.contains(&a.hacia)) {
+            for acceso in accesos
+                .iter()
+                .filter(|a| !asentamiento.contains(&a.hacia))
+                .filter(|a| !a.casillas.iter().any(|c| cruces.contains(c)))
+            {
                 let p = self.hacia_adentro(acceso.centro(), acceso.adentro, PASOS_CENTINELA);
                 entradas.push((
                     cerca_de(&desde_jefe, &acceso.casillas),

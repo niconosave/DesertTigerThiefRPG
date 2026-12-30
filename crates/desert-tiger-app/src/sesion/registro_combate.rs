@@ -2,11 +2,11 @@
 //! el tablero completo y las razones de cada decisión. Es omnisciente: sirve
 //! para analizar combates, no para el jugador.
 use crate::encuentro::{EncuadreEncuentro, IndicacionVisible};
-use desert_tiger_core::encuentros::Identidad;
 use desert_tiger_core::encuentros::{
-    Celda, ClaseDistraccion, Encuentro, FaseComportamiento, Ficha, IdFicha, MotivoComportamiento,
-    Papel, Posicion, Suceso, Traza,
+    Celda, ClaseDistraccion, ClaseElemento, Encuentro, FaseComportamiento, Ficha, IdElementoLocal,
+    IdFicha, MAX_FALLOS, MotivoComportamiento, Papel, Posicion, Suceso, Traza,
 };
+use desert_tiger_core::encuentros::{Identidad, Pieza, ResultadoGolpe};
 use std::fmt::Write;
 
 type Nombre<'a> = &'a dyn Fn(Identidad) -> String;
@@ -190,6 +190,20 @@ fn motivo(m: &Encuentro, mo: MotivoComportamiento, nombre: Nombre) -> String {
     }
 }
 
+/// El tipo de cerradura de la puerta, para el registro.
+fn cerradura(m: &Encuentro, elemento: IdElementoLocal) -> String {
+    m.elementos
+        .iter()
+        .find(|el| el.id == elemento)
+        .and_then(|el| match &el.clase {
+            ClaseElemento::PuertaManual {
+                cerradura: Some(c), ..
+            } => Some(format!(" ({})", c.tipo.nombre())),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
 fn bando(aliado: bool) -> &'static str {
     if aliado { "Grupo" } else { "Banda" }
 }
@@ -352,20 +366,62 @@ pub(super) fn pulso(
                 companeros,
                 reaccion,
                 desprevenido,
+                forma,
+                proteccion,
+                salvaciones,
+                distancia,
+                cobertura,
                 resultado,
             } => {
                 let _ = writeln!(
                     s,
-                    "Golpe {} → {}{}{}: d20 {dado}, margen {margen:+}{} · {resultado}",
+                    "{} {} → {}{}{} con {}{}{}: d20 {dado}, margen {margen:+}{}{}{}{} · {resultado}",
+                    if distancia.is_some() { "Tiro" } else { "Golpe" },
                     e(*atacante),
                     e(*blanco),
                     if *reaccion { " (reacción)" } else { "" },
                     if *desprevenido { " (desprevenido)" } else { "" },
+                    forma.medio.clave().unwrap_or("las manos"),
+                    distancia.map_or(String::new(), |d| format!(" a {d} casillas")),
+                    if forma.al_escudo { ", al escudo" } else { "" },
+                    match cobertura {
+                        desert_tiger_core::encuentros::Cobertura::Ninguna => "",
+                        desert_tiger_core::encuentros::Cobertura::Mueble =>
+                            ", cubierto por un mueble +3",
+                        desert_tiger_core::encuentros::Cobertura::Aspillera =>
+                            ", cubierto por la aspillera +6",
+                    },
                     if *companeros > 0 {
                         format!(", con compañeros al lado +{companeros}")
                     } else {
                         String::new()
+                    },
+                    if *proteccion > 0 {
+                        format!(", armadura +{proteccion}")
+                    } else {
+                        String::new()
+                    },
+                    if *salvaciones > 0 {
+                        format!(", {salvaciones} salvación(es)")
+                    } else {
+                        String::new()
                     }
+                );
+            }
+            Traza::Desvio {
+                tirador,
+                blanco,
+                companero,
+                dado,
+                hiere,
+            } => {
+                let _ = writeln!(
+                    s,
+                    "Desvío {} → {} (desde {}): d20 {dado} · {}",
+                    e(*tirador),
+                    e(*companero),
+                    e(*blanco),
+                    if *hiere { "hiere" } else { "no hiere" }
                 );
             }
             Traza::Temple {
@@ -444,6 +500,40 @@ pub(super) fn pulso(
             Suceso::Herida { atacante, blanco } => {
                 Some(format!("{} hiere a {}", e(*atacante), e(*blanco)))
             }
+            Suceso::Golpe {
+                atacante,
+                blanco,
+                resultado: resultado @ (ResultadoGolpe::EscudoDanado | ResultadoGolpe::EscudoRoto),
+                ..
+            } => Some(format!(
+                "{} {} el escudo de {}",
+                e(*atacante),
+                if *resultado == ResultadoGolpe::EscudoRoto {
+                    "rompe"
+                } else {
+                    "daña"
+                },
+                e(*blanco)
+            )),
+            Suceso::Salvado {
+                ficha,
+                por,
+                pieza,
+                medio,
+            } => Some(format!(
+                "{} se salva del {} de {} por {}",
+                e(*ficha),
+                if matches!(medio, desert_tiger_core::encuentros::Medio::Tiro(_)) {
+                    "tiro"
+                } else {
+                    "golpe"
+                },
+                e(*por),
+                match pieza {
+                    Pieza::Casco(c) => c.clave(),
+                    Pieza::Escudo(x) => x.clave(),
+                }
+            )),
             Suceso::Duda { ficha } => Some(format!("{} duda", e(*ficha))),
             Suceso::Quiebre { aliado } => Some(format!("QUIEBRE {}", bando(*aliado))),
             Suceso::Alerta {
@@ -457,6 +547,64 @@ pub(super) fn pulso(
                 e(*rival)
             )),
             Suceso::Huyo { ficha } => Some(format!("{} huye del tablero", e(*ficha))),
+            Suceso::Trepa {
+                ficha,
+                desde,
+                hasta,
+            } => Some(format!(
+                "{} trepa ({},{},{}) → ({},{},{})",
+                e(*ficha),
+                desde.x,
+                desde.y,
+                desde.z,
+                hasta.x,
+                hasta.y,
+                hasta.z
+            )),
+            Suceso::Salto {
+                ficha,
+                desde,
+                hasta,
+            } => Some(format!(
+                "{} salta ({},{},{}) → ({},{},{})",
+                e(*ficha),
+                desde.x,
+                desde.y,
+                desde.z,
+                hasta.x,
+                hasta.y,
+                hasta.z
+            )),
+            Suceso::Agarrado { ficha, en } => Some(format!(
+                "{} se agarra de la pared en ({},{},{})",
+                e(*ficha),
+                en.x,
+                en.y,
+                en.z
+            )),
+            Suceso::Caida {
+                ficha,
+                desde,
+                hasta,
+                dano,
+            } => Some(format!(
+                "{} se cae ({},{},{}) → ({},{},{}){}",
+                e(*ficha),
+                desde.x,
+                desde.y,
+                desde.z,
+                hasta.x,
+                hasta.y,
+                hasta.z,
+                if *dano { " y se hiere" } else { "" }
+            )),
+            Suceso::Derribado { ficha, en } => Some(format!(
+                "{} queda derribado en ({},{},{})",
+                e(*ficha),
+                en.x,
+                en.y,
+                en.z
+            )),
             Suceso::Recogido { ficha, por } => Some(format!("{} recoge a {}", e(*por), e(*ficha))),
             Suceso::Soltado { ficha, por } => {
                 Some(format!("{} deja en el suelo a {}", e(*por), e(*ficha)))
@@ -466,6 +614,49 @@ pub(super) fn pulso(
             Suceso::PuertaCambiada { por, estado, .. } => {
                 Some(format!("{} deja la puerta {estado:?}", e(*por)))
             }
+            // Los caminos de infiltración (contrato 20, §11.11).
+            Suceso::Ventana {
+                ficha,
+                desde,
+                hasta,
+            } => Some(format!(
+                "{} pasa por la ventana ({},{},{}) → ({},{},{})",
+                e(*ficha),
+                desde.x,
+                desde.y,
+                desde.z,
+                hasta.x,
+                hasta.y,
+                hasta.z
+            )),
+            Suceso::CerraduraForzada { ficha, elemento } => Some(format!(
+                "{} forzó la puerta{}",
+                e(*ficha),
+                cerradura(m, *elemento)
+            )),
+            Suceso::CerraduraResiste { ficha, elemento } => Some(format!(
+                "{} fuerza la puerta{}: no cede, {} de {MAX_FALLOS}",
+                e(*ficha),
+                cerradura(m, *elemento),
+                m.ficha(*ficha).map_or(0, |f| f.fallos_forzando)
+            )),
+            Suceso::GolpeAPuerta {
+                ficha,
+                elemento,
+                derribada: true,
+            } => Some(format!(
+                "{} derribó la puerta{}",
+                e(*ficha),
+                cerradura(m, *elemento)
+            )),
+            Suceso::GolpeAPuerta {
+                ficha, elemento, ..
+            } => Some(format!(
+                "{} golpea la puerta{}: no cede, {} de {MAX_FALLOS}",
+                e(*ficha),
+                cerradura(m, *elemento),
+                m.ficha(*ficha).map_or(0, |f| f.fallos_derribando)
+            )),
             Suceso::Oye { guardia, ruido } => Some(format!(
                 "{} oye algo en ({},{}) y va a mirar",
                 e(*guardia),
@@ -581,6 +772,30 @@ pub(super) fn pulso(
         })
     };
     let _ = writeln!(s, "Planes: Grupo {} · Banda {}", plan(true), plan(false));
+    // El camino de infiltración del plan: el elegido, con su palabra, y los
+    // descartados.
+    if let Some(p) = m.plan_activo(true)
+        && (p.ingreso.elegido.is_some() || !p.ingreso.descartados.is_empty())
+    {
+        let nombre_camino = |id| m.camino(id).map_or("?".to_owned(), |c| c.nombre.clone());
+        let mut linea = match p.ingreso.elegido.and_then(|id| m.camino(id)) {
+            Some(c) => format!("Camino: va a {} ({})", c.nombre, c.vigilancia.palabra()),
+            None => "Camino: ninguno".to_owned(),
+        };
+        if let Some(a) = p.ingreso.abre {
+            linea.push_str(&format!(" · abre {}", e(a)));
+        }
+        if !p.ingreso.descartados.is_empty() {
+            let d: Vec<String> = p
+                .ingreso
+                .descartados
+                .iter()
+                .map(|id| nombre_camino(*id))
+                .collect();
+            linea.push_str(&format!(" · descartados: {}", d.join(", ")));
+        }
+        let _ = writeln!(s, "{linea}");
+    }
     if let Some(o) = m.oportunidad() {
         let _ = writeln!(
             s,
@@ -590,6 +805,50 @@ pub(super) fn pulso(
     }
     if let Some(d) = m.desenlace {
         let _ = writeln!(s, "FIN: {d:?} · rival disperso {}", m.rival_disperso);
+    }
+    s
+}
+
+/// La preparación antes del combate, después de la cabecera (contrato 21):
+/// las tiradas del espía y lo elegido.
+pub(super) fn preparacion(
+    r: Option<&desert_tiger_core::encuentros::preparacion::Reconocimiento>,
+    eleccion: &desert_tiger_core::encuentros::preparacion::Eleccion,
+    llegada: Option<desert_tiger_core::encuentros::preparacion::Llegada>,
+) -> String {
+    let mut s = String::from("Preparación:\n");
+    match r {
+        None => s.push_str("  sin espía\n"),
+        Some(r) => {
+            let _ = writeln!(s, "  espía #{}", r.espia.0);
+            for t in &r.tiradas {
+                let _ = writeln!(
+                    s,
+                    "  {:?}: {} + {} {}",
+                    t.dato,
+                    t.dado,
+                    t.bono,
+                    if t.logrado { "logrado" } else { "fallado" }
+                );
+            }
+            let _ = writeln!(
+                s,
+                "  sin alarma con: {:?}; hora propuesta: {:?}",
+                r.sin_alarma, r.hora_propuesta
+            );
+        }
+    }
+    let _ = writeln!(s, "  elegido: {eleccion:?}");
+    if let Some(l) = llegada {
+        let _ = writeln!(
+            s,
+            "  llegada: {l:?} · {}",
+            if l.con_alarma() {
+                "con alarma"
+            } else {
+                "sin alarma"
+            }
+        );
     }
     s
 }

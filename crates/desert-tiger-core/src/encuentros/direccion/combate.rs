@@ -208,6 +208,8 @@ pub(in crate::encuentros) enum Efecto {
     Arrime(IdPlan, Option<Arrime>),
     /// Quién va por el objetivo («Por el objetivo»).
     Ida(IdPlan, Ida),
+    /// El camino de infiltración del plan (contrato 20, §11.10).
+    Ingreso(IdPlan, Ingreso),
 }
 
 impl Encuentro {
@@ -486,10 +488,13 @@ impl Encuentro {
     /// vino a buscar, que se queda en su lugar, detrás de los que acometen.
     pub(in crate::encuentros) fn acometen(&self, aliado: bool, linea: &[IdFicha]) -> Vec<IdFicha> {
         let protegido = aliado.then(|| self.protegido()).flatten().map(|(f, _)| f);
+        // Quien rinde más tirando no corre: se queda y tira (contrato 23,
+        // §9.1).
         let acometen: Vec<IdFicha> = linea
             .iter()
             .copied()
             .filter(|f| Some(*f) != protegido)
+            .filter(|f| !self.indice_de(*f).is_some_and(|i| self.se_queda_tirando(i)))
             .collect();
         if acometen.is_empty() {
             linea.to_vec()
@@ -728,31 +733,29 @@ impl Encuentro {
         // Quien combate devuelve el golpe que recibió sin devolver: es una
         // reacción suya, cualquiera sea su papel el pulso que viene (al que
         // le toca cargar a un caído, también).
+        // Solo los golpes de mano: un tiro de lejos no se devuelve al que está
+        // al lado (contrato 23, §2.3).
         let mut por_devolver: Vec<(IdFicha, bool)> = vec![];
         if b.tipo.es_combate() {
             for id in papeles.keys() {
-                let golpeado = self
-                    .sucesos
-                    .iter()
-                    .any(|s| matches!(s, Suceso::Golpe { blanco, .. } if blanco == id));
-                let golpeo = self
-                    .sucesos
-                    .iter()
-                    .any(|s| matches!(s, Suceso::Golpe { atacante, .. } if atacante == id));
+                let golpeado = self.sucesos.iter().any(
+                    |s| matches!(s, Suceso::Golpe { blanco, forma, .. } if blanco == id && !forma.es_tiro()),
+                );
+                let golpeo = self.sucesos.iter().any(
+                    |s| matches!(s, Suceso::Golpe { atacante, forma, .. } if atacante == id && !forma.es_tiro()),
+                );
                 por_devolver.push((*id, golpeado && !golpeo));
             }
         }
         for (id, papel) in papeles.iter_mut() {
             if let Papel::Escolta { devolver } = papel {
                 // También la reacción de quien lo retuvo al despegarse.
-                let golpeado = self
-                    .sucesos
-                    .iter()
-                    .any(|s| matches!(s, Suceso::Golpe { blanco, .. } if blanco == id));
-                let golpeo = self
-                    .sucesos
-                    .iter()
-                    .any(|s| matches!(s, Suceso::Golpe { atacante, .. } if atacante == id));
+                let golpeado = self.sucesos.iter().any(
+                    |s| matches!(s, Suceso::Golpe { blanco, forma, .. } if blanco == id && !forma.es_tiro()),
+                );
+                let golpeo = self.sucesos.iter().any(
+                    |s| matches!(s, Suceso::Golpe { atacante, forma, .. } if atacante == id && !forma.es_tiro()),
+                );
                 *devolver = golpeado && !golpeo;
             }
         }
@@ -1034,18 +1037,25 @@ impl Encuentro {
         if corriendo {
             return None;
         }
-        // Los enemigos que tocaron: a quienes golpearon o los golpearon.
+        // Los enemigos que tocaron: a quienes golpearon o los golpearon, a
+        // mano; un tiro de lejos no es la carga tocándolos.
         let tocados: BTreeSet<IdFicha> = b
             .resultados
             .iter()
             .chain(&self.sucesos)
             .filter_map(|s| match *s {
                 Suceso::Golpe {
-                    atacante, blanco, ..
-                } if corrieron.contains(&atacante) => Some(blanco),
+                    atacante,
+                    blanco,
+                    forma,
+                    ..
+                } if !forma.es_tiro() && corrieron.contains(&atacante) => Some(blanco),
                 Suceso::Golpe {
-                    atacante, blanco, ..
-                } if corrieron.contains(&blanco) => Some(atacante),
+                    atacante,
+                    blanco,
+                    forma,
+                    ..
+                } if !forma.es_tiro() && corrieron.contains(&blanco) => Some(atacante),
                 _ => None,
             })
             .collect();
@@ -1788,7 +1798,7 @@ pub(in crate::encuentros) mod pruebas {
         e.fichas[jefe].transportado_por = Some(IdFicha(4));
         ubicar(&mut e, &[(4, 10, 8), (3, 10, 8), (0, 11, 8)]);
         // Con un rival al lado, quien carga no tiene ataque posible.
-        assert!(e.atacar_en_contacto(portador).is_none());
+        assert!(e.atacar_al_alcance(portador).is_none());
         e.direccion.alerta.extend([true, false]);
         coordinar(&mut e);
         assert!(!matches!(
@@ -2383,7 +2393,11 @@ pub(in crate::encuentros) mod pruebas {
                 let antes = e.fichas.clone();
                 e.resolver_golpes(
                     &antes,
-                    BTreeMap::from([((i, j), reaccion)]),
+                    crate::encuentros::reglas::golpear::con_principal(
+                        &antes,
+                        BTreeMap::from([((i, j), reaccion)]),
+                    ),
+                    &BTreeSet::new(),
                     &mut Secuencia::nueva(&[usize::try_from(dado - 1).unwrap()], 0),
                 )
                 .unwrap();
@@ -2662,12 +2676,153 @@ pub(in crate::encuentros) mod pruebas {
         dado: usize,
     ) -> (BTreeSet<usize>, BTreeSet<usize>) {
         let antes = e.fichas.clone();
-        let golpes = BTreeMap::from([((indice(e, 0), indice(e, 3)), reaccion)]);
+        let golpes = crate::encuentros::reglas::golpear::con_principal(
+            &antes,
+            BTreeMap::from([((indice(e, 0), indice(e, 3)), reaccion)]),
+        );
         e.sucesos.clear();
         let (detenidos, cedidos, _) = e
-            .resolver_golpes(&antes, golpes, &mut Secuencia::nueva(&[dado], 0))
+            .resolver_golpes(&antes, golpes, &BTreeSet::new(), &mut Secuencia::nueva(&[dado], 0))
             .unwrap();
         (detenidos, cedidos)
+    }
+    /// Un golpe de A0 a B3 con `forma` y esta tira de dados (el d20 menos
+    /// uno, como `Secuencia`); el resto sale 1.
+    fn golpear_con(
+        e: &mut Encuentro,
+        forma: FormaDeGolpe,
+        reaccion: bool,
+        dados: &[usize],
+    ) -> (BTreeSet<usize>, BTreeSet<usize>) {
+        let antes = e.fichas.clone();
+        let golpes = BTreeMap::from([((indice(e, 0), indice(e, 3)), (reaccion, forma))]);
+        e.sucesos.clear();
+        let (detenidos, cedidos, _) = e
+            .resolver_golpes(&antes, golpes, &BTreeSet::new(), &mut Secuencia::nueva(dados, 0))
+            .unwrap();
+        (detenidos, cedidos)
+    }
+    /// El duelo sin rasgos: los números son los del diseño.
+    fn duelo_parejo() -> Encuentro {
+        let mut e = duelo();
+        for f in &mut e.fichas {
+            f.ataque = 0;
+            f.defensa = 0;
+        }
+        e
+    }
+    fn con(arma: Arma) -> FormaDeGolpe {
+        FormaDeGolpe {
+            medio: Medio::Arma(arma),
+            al_escudo: false,
+        }
+    }
+    #[test]
+    fn golpe_con_equipo_a_la_persona() {
+        let b = |e: &Encuentro| indice(e, 3);
+        // Espada contra malla: solo el 20 hiere.
+        let mut e = duelo_parejo();
+        let j = b(&e);
+        e.fichas[j].equipo.armadura = Some(Armadura::Malla);
+        golpear_con(&mut e, con(Arma::Espada), false, &[18]);
+        assert_eq!(e.fichas[j].golpes, 0);
+        golpear_con(&mut e, con(Arma::Espada), false, &[19]);
+        assert_eq!(e.fichas[j].golpes, 1);
+        // Un arma de guerra deja fuera de combate a un sano.
+        let mut e = duelo_parejo();
+        golpear_con(&mut e, con(Arma::Maza), false, &[19]);
+        assert_eq!(e.fichas[j].golpes, 2);
+        // El casco salva el golpe entero.
+        let mut e = duelo_parejo();
+        e.fichas[j].equipo.casco = Some(Casco::Abierto);
+        golpear_con(&mut e, con(Arma::Maza), false, &[19, 14]);
+        assert_eq!(e.fichas[j].golpes, 0);
+        assert!(hay(&e, |s| matches!(s, Suceso::Salvado { .. })));
+        // El incapacitado: +10 al que pega (un 5 hiere), se salva con el
+        // casco pero no con el escudo chico.
+        let mut e = duelo_parejo();
+        e.fichas[j].golpes = 2;
+        e.fichas[j].equipo.casco = Some(Casco::Abierto);
+        e.fichas[j].equipo.escudo = Some(Escudo::Chico);
+        golpear_con(&mut e, con(Arma::Espada), false, &[4, 0, 19]);
+        assert_eq!(e.fichas[j].golpes, 3);
+    }
+    #[test]
+    fn la_lanza_llega_a_dos_por_encima_de_una_persona_y_no_de_una_pared() {
+        let mut e = duelo_parejo();
+        let (a, b) = (indice(&e, 0), indice(&e, 3));
+        e.fichas[a].equipo = Equipo {
+            principal: Some(Arma::Lanza),
+            secundaria: Some(Arma::Espada),
+            ..Equipo::default()
+        };
+        ubicar(&mut e, &[(3, 10, 8), (1, 9, 8)]);
+        let celda = |e: &Encuentro, x: u16, y: u16| usize::from((e.alto + y) * e.ancho + x);
+        // Por encima de una persona, sí; y con la lanza, no con la espada.
+        assert!(e.alcanza(&e.fichas, a, b));
+        assert_eq!(e.como_golpear(&e.fichas, a, b).medio, Medio::Arma(Arma::Lanza));
+        e.fichas[a].equipo.principal = None;
+        assert!(!e.alcanza(&e.fichas, a, b));
+        e.fichas[a].equipo.principal = Some(Arma::Lanza);
+        // Por encima de una pared, no.
+        ubicar(&mut e, &[(1, 2, 14)]);
+        let i = celda(&e, 9, 8);
+        e.celdas[i] = Celda::Muro;
+        assert!(!e.alcanza(&e.fichas, a, b));
+        e.celdas[i] = Celda::Aire;
+        // Ni rodeándola: a (10, 9) pasa por (9, 8) y (9, 9).
+        ubicar(&mut e, &[(3, 10, 9)]);
+        assert!(e.alcanza(&e.fichas, a, b));
+        let i = celda(&e, 9, 9);
+        e.celdas[i] = Celda::Muro;
+        assert!(!e.alcanza(&e.fichas, a, b));
+        e.celdas[i] = Celda::Aire;
+        // La reacción del lancero frena a quien se mueve a dos casillas.
+        ubicar(&mut e, &[(3, 10, 8)]);
+        e.direccion.alerta.extend([true, true]);
+        let antes = e.fichas.clone();
+        let mut intentos = vec![Intento::Esperar; antes.len()];
+        intentos[b] = Intento::Mover(p(11, 8));
+        let (detenidos, _, _) = e
+            .fase_golpes(&antes, &intentos, &mut Secuencia::nueva(&[19], 0))
+            .unwrap();
+        assert!(detenidos.contains(&b));
+    }
+    #[test]
+    fn golpe_al_escudo() {
+        let al_escudo = |arma| FormaDeGolpe {
+            medio: Medio::Arma(arma),
+            al_escudo: true,
+        };
+        let armar = || {
+            let mut e = duelo_parejo();
+            let j = indice(&e, 3);
+            e.fichas[j].equipo.escudo = Some(Escudo::Mediano);
+            (e, j)
+        };
+        // El hachazo rompe un escudo mediano de una vez, sin empujar y sin
+        // pasar a la persona.
+        let (mut e, j) = armar();
+        let (_, cedidos) = golpear_con(&mut e, al_escudo(Arma::Hacha), false, &[19]);
+        assert_eq!(e.fichas[j].equipo.heridas_escudo, 2);
+        assert_eq!(e.fichas[j].golpes, 0);
+        assert!(cedidos.is_empty());
+        assert!(hay(&e, |s| matches!(
+            s,
+            Suceso::Golpe {
+                resultado: ResultadoGolpe::EscudoRoto,
+                ..
+            }
+        )));
+        // La reacción que daña el escudo frena.
+        let (mut e, j) = armar();
+        let (detenidos, _) = golpear_con(&mut e, al_escudo(Arma::Lanza), true, &[17]);
+        assert!(detenidos.contains(&j));
+        assert_eq!(e.fichas[j].equipo.heridas_escudo, 1);
+        // Roto, ya no es blanco: el golpe va a la persona.
+        e.fichas[j].equipo.heridas_escudo = 2;
+        golpear_con(&mut e, al_escudo(Arma::Lanza), false, &[19]);
+        assert_eq!(e.fichas[j].golpes, 2);
     }
     #[test]
     fn golpe_perfil_acierto_justo_hace_ceder() {
@@ -2706,7 +2861,13 @@ pub(in crate::encuentros) mod pruebas {
         let mut intentos = vec![Intento::Esperar; antes.len()];
         intentos[indice(&e, 0)] = Intento::Mover(p(9, 8));
         e.sucesos.clear();
-        e.fase_movimiento(&antes, &intentos, &Default::default());
+        e.fase_movimiento(
+            &antes,
+            &intentos,
+            &Default::default(),
+            &mut Secuencia::nueva(&[], 19),
+        )
+        .unwrap();
         assert_eq!(e.fichas[indice(&e, 0)].posicion, p(9, 8));
         assert_eq!(e.fichas[civil].posicion, p(8, 8));
         assert!(hay(&e, |s| matches!(
@@ -2739,7 +2900,10 @@ pub(in crate::encuentros) mod pruebas {
         assert_eq!(e.fichas[indice(&e, 3)].golpes, 0);
         assert!(hay(&e, |s| matches!(
             s,
-            Suceso::Golpe { acierto: false, .. }
+            Suceso::Golpe {
+                resultado: ResultadoGolpe::Fallo,
+                ..
+            }
         )));
     }
     #[test]
@@ -2804,16 +2968,22 @@ pub(in crate::encuentros) mod pruebas {
         e.invulnerables = true;
         // Un 20 natural de B3 contra G0 haría una herida: solo lo hace ceder.
         let antes = e.fichas.clone();
-        let golpes = BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]);
-        e.resolver_golpes(&antes, golpes, &mut Secuencia::nueva(&[19], 0))
+        let golpes = crate::encuentros::reglas::golpear::con_principal(
+            &antes,
+            BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]),
+        );
+        e.resolver_golpes(&antes, golpes, &BTreeSet::new(), &mut Secuencia::nueva(&[19], 0))
             .unwrap();
         assert_eq!(e.fichas[indice(&e, 0)].golpes, 0);
         assert!(!hay(&e, |s| matches!(s, Suceso::Herida { .. })));
         // Acorralado tampoco: sin lugar para ceder, el golpe no hiere.
         ubicar(&mut e, &[(0, 0, 0), (3, 1, 1), (1, 1, 0), (2, 0, 1)]);
         let antes = e.fichas.clone();
-        let golpes = BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]);
-        e.resolver_golpes(&antes, golpes, &mut Secuencia::nueva(&[8], 0))
+        let golpes = crate::encuentros::reglas::golpear::con_principal(
+            &antes,
+            BTreeMap::from([((indice(&e, 3), indice(&e, 0)), false)]),
+        );
+        e.resolver_golpes(&antes, golpes, &BTreeSet::new(), &mut Secuencia::nueva(&[8], 0))
             .unwrap();
         assert_eq!(e.fichas[indice(&e, 0)].golpes, 0);
         // Los rivales sí siguen recibiendo heridas.

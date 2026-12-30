@@ -14,25 +14,50 @@ pub(crate) type MapaRutas = BTreeMap<Posicion, (u32, Posicion)>;
 #[derive(Clone)]
 pub(crate) struct ClaveRutas {
     grafo: std::sync::Arc<mundo::grafo::GrafoPasos>,
-    desde: (Posicion, bool),
-    /// Fichas en pie: identidad, posición, bando y si es un civil.
-    fichas: Vec<(IdFicha, Posicion, bool, bool)>,
+    /// Posición, bando, si lleva el botín, si carga a alguien y si todavía
+    /// puede abrir una puerta con llave.
+    desde: (Posicion, bool, bool, bool, bool),
+    /// Fichas en pie: identidad, posición, bando, si es un civil y cuántos
+    /// fallos trepando/saltando lleva (al llegar a `MAX_FALLOS`, sus rutas
+    /// pierden esa acrobacia).
+    fichas: Vec<(IdFicha, Posicion, bool, bool, u8, u8)>,
     /// Las sigilosas dependen de la previsión de los guardias, que se hace
-    /// una vez por pulso: valen solo en el pulso en que se buscaron.
-    sigilo: Option<u64>,
+    /// una vez por pulso: valen solo en el pulso en que se buscaron. Y del
+    /// camino de infiltración en uso, que deja sus acrobacias.
+    sigilo: Option<(u64, Option<IdCamino>)>,
 }
 
 impl ClaveRutas {
-    fn de(vista: &Perspectiva, desde: usize, sigilo: Option<u64>) -> Self {
+    fn de(vista: &Perspectiva, desde: usize, sigilo: Option<(u64, Option<IdCamino>)>) -> Self {
         let f = &vista.fichas()[desde];
         Self {
             grafo: std::sync::Arc::clone(vista.grafo()),
-            desde: (f.posicion, f.aliado),
+            // Llevar el botín cambia las rutas: ninguna arista de nado.
+            // Cargar a alguien también: no trepa ni salta.
+            desde: (
+                f.posicion,
+                f.aliado,
+                vista.es_portador(f.id),
+                vista
+                    .fichas()
+                    .iter()
+                    .any(|c| c.transportado_por == Some(f.id)),
+                f.abre_con_llave(),
+            ),
             fichas: vista
                 .fichas()
                 .iter()
                 .filter(|f| f.puede_actuar())
-                .map(|f| (f.id, f.posicion, f.aliado, f.presente))
+                .map(|f| {
+                    (
+                        f.id,
+                        f.posicion,
+                        f.aliado,
+                        f.presente,
+                        f.fallos_trepando,
+                        f.fallos_saltando,
+                    )
+                })
                 .collect(),
             sigilo,
         }
@@ -96,7 +121,7 @@ impl Encuentro {
             if f.salio || f.transportado_por.is_some() {
                 continue;
             }
-            if !self.suelo(f.posicion) {
+            if !terreno::apoyado(self, f.posicion) {
                 return Err(PerfilNoCabe(f.posicion));
             }
             if f.puede_actuar() {
@@ -192,7 +217,8 @@ impl Encuentro {
         {
             return Err(ReferenciaInvalida);
         }
-        self.validar_pasos()
+        self.validar_pasos()?;
+        self.validar_caminos()
     }
 
     pub(super) fn suelo(&self, p: Posicion) -> bool {
@@ -307,8 +333,67 @@ impl Encuentro {
         })
     }
 
+    /// Si un arma en `a` llega a `b`: en contacto (también por una escalera)
+    /// o en el cubo de golpe de una casilla, que suma un nivel arriba o abajo
+    /// (contrato 17, §6.1.3); o a dos casillas en el mismo nivel la lanza
+    /// (contrato 18, §5). Desarmado, como la espada.
+    pub(super) fn llega(&self, a: Posicion, b: Posicion, arma: Option<Arma>) -> bool {
+        self.contacto(a, b)
+            || self.a_alcance(a, b)
+            || (arma.is_some_and(|a| equipo::alcance(a) >= 2) && terreno::alcance_dos(self, a, b))
+    }
+
+    /// El cubo de golpe de la ficha (contrato 17): el mayor alcance entre sus
+    /// armas.
+    pub(super) fn alcance_golpe(f: &Ficha) -> u8 {
+        f.equipo.armas().map(equipo::alcance).max().unwrap_or(1)
+    }
+
     pub(super) fn transicion_vertical(&self, a: Posicion, b: Posicion) -> bool {
         terreno::transicion_vertical(self, a, b)
+    }
+
+    /// Si desde `a` se llega a `b` con el cubo de golpe de una casilla.
+    pub(super) fn a_alcance(&self, a: Posicion, b: Posicion) -> bool {
+        terreno::a_alcance_golpe(self, a, b, 1)
+    }
+
+    /// La intención para dar el primer paso de una ruta: la clase del paso
+    /// sale del grafo con que se buscó, que tiene uno solo por par de
+    /// casillas (decisión 5 del PLAN-2026-101). Si el paso no está, caminar:
+    /// las reglas lo revisan en el mapa real (`validar_intentos`).
+    pub(super) fn intento_hacia(
+        grafo: &mundo::grafo::GrafoPasos,
+        desde: Posicion,
+        primero: Posicion,
+    ) -> Intento {
+        match grafo.clase(desde, primero) {
+            Some(terreno::ClasePaso::Trepar) => Intento::Trepar(primero),
+            Some(terreno::ClasePaso::Saltar(_)) => Intento::Saltar(primero),
+            Some(terreno::ClasePaso::Nadar) => Intento::Nadar(primero),
+            Some(terreno::ClasePaso::Ventana) => Intento::Ventana(primero),
+            _ => Intento::Mover(primero),
+        }
+    }
+
+    /// Primer paso de una ficha concreta, con su grafo. El botín no flota:
+    /// quien lo lleva no nada.
+    pub(super) fn intento_hacia_ficha(&self, i: usize, primero: Posicion) -> Intento {
+        let f = &self.fichas[i];
+        let intento = match self.grafo_de(f.id) {
+            Some(g) => Self::intento_hacia(&g, f.posicion, primero),
+            None => Intento::Mover(primero),
+        };
+        if matches!(intento, Intento::Nadar(_))
+            && self
+                .botin
+                .as_ref()
+                .is_some_and(|b| b.portador == Some(f.id))
+        {
+            Intento::Esperar
+        } else {
+            intento
+        }
     }
 
     pub(super) fn vecinos(&self, p: Posicion) -> terreno::Vecinos {
@@ -365,11 +450,17 @@ impl Encuentro {
         {
             return Err("elemento fuera de alcance".into());
         }
-        let ClaseElemento::PuertaManual { estado, .. } = &mut elemento.clase else {
+        let ClaseElemento::PuertaManual {
+            estado, derribada, ..
+        } = &mut elemento.clase
+        else {
             return Err("elemento no es puerta".into());
         };
         if *estado == estado_nuevo {
             return Err("sin cambio".into());
+        }
+        if *derribada {
+            return Err("puerta derribada".into());
         }
         if estado_nuevo == EstadoPuerta::Cerrada
             && self.fichas.iter().any(|f| {
@@ -403,7 +494,8 @@ impl Encuentro {
         // saliendo sin que nadie sepa de él), sus rutas evitan lo que
         // vigilarán los guardias: dependen de la previsión del pulso.
         let sigilo = self.sigilo_de(desde);
-        let clave = ClaveRutas::de(&vista, desde, sigilo);
+        let camino = sigilo.and_then(|_| self.camino_en_uso(id)).map(|c| c.id);
+        let clave = ClaveRutas::de(&vista, desde, sigilo.map(|s| (s, camino)));
         if let Some(r) = self.rutas_guardadas(id, &clave) {
             return r;
         }
@@ -473,7 +565,7 @@ impl Encuentro {
         let guardadas = if sigilo.is_some() {
             Some(self.mapa_rutas(desde))
         } else {
-            self.rutas_guardadas(id, &ClaveRutas::de(&vista, desde, sigilo))
+            self.rutas_guardadas(id, &ClaveRutas::de(&vista, desde, None))
         };
         if let Some(rutas) = guardadas {
             let mut orden: Vec<_> = rutas.iter().map(|(p, &(c, q))| (c, *p, q)).collect();
@@ -486,7 +578,7 @@ impl Encuentro {
             return;
         }
         let _perfil = crate::perfil::medir("recorrer_rutas");
-        self.recorrer_fisicas(&vista, desde, |_| Some(0), visitar);
+        self.recorrer_fisicas(&vista, desde, true, |_| Some(0), visitar);
     }
 
     /// Como `recorrer_rutas`, pero cada casilla cuesta además lo que diga
@@ -506,7 +598,7 @@ impl Encuentro {
             return;
         };
         let _perfil = crate::perfil::medir("rutas_con_peligro");
-        self.recorrer_fisicas(&vista, desde, extra, visitar);
+        self.recorrer_fisicas(&vista, desde, true, extra, visitar);
     }
 
     /// Como `ruta_hacia`, con el costo `extra` de `recorrer_rutas_con`.
@@ -546,6 +638,28 @@ impl Encuentro {
         self.recorrer_fisicas(
             vista,
             desde,
+            true,
+            |_| Some(0),
+            |p, coste, primero| {
+                mapa.insert(p, (coste, primero));
+                false
+            },
+        );
+        mapa
+    }
+
+    /// Como `rutas_fisicas`, pero sin usar ninguna trepada en ningún tramo:
+    /// la usan las capturas al cerrar (contrato 17, §6.1.6).
+    pub(super) fn rutas_sin_trepar(
+        &self,
+        vista: &Perspectiva,
+        desde: usize,
+    ) -> BTreeMap<Posicion, (u32, Posicion)> {
+        let mut mapa = BTreeMap::new();
+        self.recorrer_fisicas(
+            vista,
+            desde,
+            false,
             |_| Some(0),
             |p, coste, primero| {
                 mapa.insert(p, (coste, primero));
@@ -563,6 +677,7 @@ impl Encuentro {
         &self,
         vista: &Perspectiva,
         desde: usize,
+        con_trepadas: bool,
         extra: impl Fn(Posicion) -> Option<u32>,
         mut visitar: impl FnMut(Posicion, u32, Posicion) -> bool,
     ) {
@@ -600,6 +715,12 @@ impl Encuentro {
         costo[c0.indice()] = 0;
         primero[c0.indice()] = Some(origen);
         let mut cola = BinaryHeap::from([Reverse((0u32, origen))]);
+        // Los saltos del grafo ya son solo entre sectores (contrato 17
+        // §6.5.4): la búsqueda no tiene control propio (decisión 7 del
+        // PLAN-2026-101). Quedan los de la ficha: fallos, botín y a quién
+        // carga. Las reglas no dejan trepar ni saltar a quien carga a
+        // alguien, ni colgarse para pasar una ventana: su ruta tampoco.
+        let carga = fichas.iter().any(|c| c.transportado_por == Some(ficha.id));
         while let Some(Reverse((coste, a))) = cola.pop() {
             let ia = dims.casilla(a).map_or(usize::MAX, |c| c.indice());
             if costo[ia] != coste {
@@ -610,7 +731,24 @@ impl Encuentro {
             {
                 return;
             }
-            for &(b, n) in vista.pasos(a).iter() {
+            for &(b, clase) in vista.pasos(a).iter() {
+                if (clase == terreno::ClasePaso::Trepar
+                    && (!con_trepadas || carga || ficha.fallos_trepando >= MAX_FALLOS))
+                    || (matches!(clase, terreno::ClasePaso::Saltar(_))
+                        && (!con_trepadas || carga || ficha.fallos_saltando >= MAX_FALLOS))
+                    // El botín no flota: la ruta del portador no nada.
+                    || (clase == terreno::ClasePaso::Nadar && vista.es_portador(ficha.id))
+                    // Sin intentos para la puerta con llave, no pasa por ahí:
+                    // la abre otro.
+                    || (matches!(clase, terreno::ClasePaso::ConLlave(_))
+                        && !ficha.abre_con_llave())
+                    // La ventana no es caminar.
+                    || (clase == terreno::ClasePaso::Ventana
+                        && (!con_trepadas
+                            || (carga && !(terreno::suelo(vista, a) && terreno::suelo(vista, b)))))
+                {
+                    continue;
+                }
                 if bloqueadas.contains(&b) {
                     continue;
                 }
@@ -620,7 +758,7 @@ impl Encuentro {
                 let Some(mas) = extra(b) else {
                     continue;
                 };
-                let nuevo = coste + u32::from(n) + mas + u32::from(civiles.contains(&b));
+                let nuevo = coste + clase.costo_ruta() + mas + u32::from(civiles.contains(&b));
                 if costo[ib] <= nuevo {
                     continue;
                 }
@@ -656,6 +794,9 @@ impl Terreno for Encuentro {
         en_casilla
             .iter()
             .map(|&(i, k)| (&self.contexto.conexiones[usize::from(i)], usize::from(k)))
+    }
+    fn ventana_en(&self, p: Posicion) -> bool {
+        self.adornos.get(&p) == Some(&Adorno::Ventana)
     }
 }
 

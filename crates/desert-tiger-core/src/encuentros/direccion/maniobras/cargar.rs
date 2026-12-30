@@ -2,12 +2,7 @@
 //! carrera y el choque, en `direccion/carrera.rs`).
 use super::*;
 use crate::encuentros::direccion::planes::ATAQUES_MAXIMOS;
-use crate::encuentros::direccion::postura::Respuesta;
-
-/// Incentivo a favor de cargar (diseño 4.9), en milésimos de herida: un
-/// décimo de herida, menos que un paso de camino. Sin él, dos bandos parejos
-/// no cargan nunca.
-const ARROJO: i64 = 100;
+use crate::encuentros::direccion::postura::{ARROJO, Respuesta};
 
 /// Las cuentas de si cargar (diseño 4.9), para un bando.
 pub(in crate::encuentros) struct CuentasCarga {
@@ -328,7 +323,14 @@ impl Encuentro {
         actores: &[IdFicha],
         foco: Option<IdFicha>,
     ) -> BTreeMap<IdFicha, Puesto> {
-        evaluador.ubicar_ataque(actores, foco, |f| {
+        // Quien se queda tirando no busca puesto: tira desde su lugar
+        // (contrato 23, §9.1).
+        let actores: Vec<IdFicha> = actores
+            .iter()
+            .copied()
+            .filter(|f| !self.indice_de(*f).is_some_and(|i| self.se_queda_tirando(i)))
+            .collect();
+        evaluador.ubicar_ataque(&actores, foco, |f| {
             self.direccion.movimientos.get(&f).map(|m| m.destino)
         })
     }

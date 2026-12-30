@@ -397,8 +397,8 @@ pub(in crate::encuentros) fn distancias_por_camino(
         if d.get(&a).is_some_and(|&v| v < c) {
             continue;
         }
-        for &(b, n) in escena.pasos(a).iter() {
-            let nuevo = c + u32::from(n);
+        for &(b, clase) in escena.pasos(a).iter() {
+            let nuevo = c + clase.costo_ruta();
             if d.get(&b).is_none_or(|&v| v > nuevo) {
                 d.insert(b, nuevo);
                 cola.push(Reverse((nuevo, b)));

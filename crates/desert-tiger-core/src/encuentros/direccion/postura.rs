@@ -19,10 +19,26 @@ use std::collections::BinaryHeap;
 mod choque;
 mod formacion;
 mod simulacion;
+mod tiros;
 pub(in crate::encuentros) use choque::{CARRERA, Puesto};
 pub(in crate::encuentros) use formacion::{Formacion, rumbo};
 pub(in crate::encuentros) use simulacion::Respuesta;
 
+/// La foto del encuentro con que se calculó una formación
+/// (`recibir_en_formacion`): mientras no cambie, vale la misma.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::encuentros) struct ClaveFormacion {
+    pub pulso: u64,
+    pub aliado: bool,
+    pub disponibles: Vec<IdFicha>,
+    /// Dónde está cada ficha, sus heridas y su munición.
+    pub fichas: Vec<(Posicion, u8, u8)>,
+}
+
+/// Incentivo a favor de cargar (diseño 4.9), y de formar a tiro (contrato
+/// 23, §10.8), en milésimos de herida: un décimo de herida, menos que un
+/// paso de camino. Sin él, dos bandos parejos no se acercan nunca.
+pub(in crate::encuentros) const ARROJO: i64 = 100;
 /// Horizonte, en pulsos, de las llegadas rivales que se calculan para el
 /// intercambio.
 pub(in crate::encuentros) const HORIZONTE_EXPOSICION: u8 = 24;
@@ -151,6 +167,9 @@ pub(in crate::encuentros) struct Evaluador {
     base: std::sync::Arc<EsqueletoEvaluador>,
     /// Posiciones de los enemigos capaces y observados.
     fuentes: Vec<(IdFicha, usize)>,
+    /// El alcance del golpe de cada uno de `fuentes`, en el mismo orden
+    /// (contrato 18, §6.2).
+    alcance_fuentes: Vec<u8>,
     /// Actores propios: identidad, peso y si pueden moverse.
     miembros: Vec<(IdFicha, u32, bool)>,
     /// Casillas con gente en pie que no pelea (la calle, sirvientes): no
@@ -161,20 +180,65 @@ pub(in crate::encuentros) struct Evaluador {
     pelean: BTreeMap<IdFicha, choque::Combatiente>,
     /// Llegadas de cada ficha, calculadas una vez por evaluador.
     llegadas: std::cell::RefCell<BTreeMap<IdFicha, std::rc::Rc<BTreeMap<Posicion, u8>>>>,
+    /// Los que rinden más tirando desde su lugar (contrato 23, §9.1), de
+    /// los dos bandos: los nuestros eligen en la formación después del
+    /// jefe, y los rivales no corren en la carga que imaginamos.
+    tiran: BTreeSet<IdFicha>,
+    /// La lectura de los tiros (contrato 23, §10.8), si alguien puede tirar.
+    tiros: Option<tiros::Tiros>,
 }
 
 /// Las casillas transitables del lugar conocido, con sus pasos y contactos.
 pub(crate) struct EsqueletoEvaluador {
     posiciones: Vec<Posicion>,
     indice: IndicePosiciones,
-    /// Casillas a las que se puede dar un paso, con sus pulsos
-    /// (`ClasePaso::pulsos`).
-    pasos: Vec<Vec<(usize, u8)>>,
+    /// Casillas a las que se puede dar un paso, con la clase del paso (de ahí
+    /// salen sus pulsos y su costo de ruta).
+    pasos: Vec<Vec<(usize, super::mundo::terreno::ClasePaso)>>,
     /// Casillas en contacto cuerpo a cuerpo.
     contactos: Vec<Vec<usize>>,
+    /// Casillas a dos a las que llega una lanza (contrato 18, §6.3). Vacías
+    /// si en el encuentro nadie que pelea lleva lanza.
+    a_dos: Vec<Vec<usize>>,
 }
 
 impl EsqueletoEvaluador {
+    /// Las casillas a dos de `c`; ninguna si nadie lleva lanza.
+    fn a_dos(&self, c: usize) -> &[usize] {
+        self.a_dos.get(c).map_or(&[], Vec::as_slice)
+    }
+
+    /// Las casillas a dos de cada casilla, con la regla. Si una casilla deja
+    /// pasar el golpe se le pregunta al terreno una sola vez.
+    fn armar_a_dos(
+        escena: &super::mundo::perspectiva::Perspectiva,
+        posiciones: &[Posicion],
+        indice: &IndicePosiciones,
+    ) -> Vec<Vec<usize>> {
+        let dims = super::mundo::terreno::Terreno::dimensiones(escena);
+        // Por casilla: 0 sin preguntar, 1 corta el golpe, 2 lo deja pasar.
+        let mut marcas = vec![0u8; dims.total()];
+        posiciones
+            .iter()
+            .map(|p| {
+                let pasa = |m: Posicion| {
+                    let Some(c) = dims.casilla(m) else {
+                        return false;
+                    };
+                    let marca = &mut marcas[c.indice()];
+                    if *marca == 0 {
+                        *marca = 1 + u8::from(super::mundo::terreno::deja_pasar_golpe(escena, m));
+                    }
+                    *marca == 2
+                };
+                super::mundo::terreno::a_dos_con(escena, *p, pasa, |q| indice.get(&q).is_some())
+                    .into_iter()
+                    .filter_map(|q| indice.get(&q).copied())
+                    .collect()
+            })
+            .collect()
+    }
+
     fn de(
         enc: &Encuentro,
         escena: &super::mundo::perspectiva::Perspectiva,
@@ -191,6 +255,9 @@ impl EsqueletoEvaluador {
             return std::sync::Arc::clone(e);
         }
         let _perfil = crate::perfil::medir("EsqueletoEvaluador");
+        // Solo suelo firme: la postura de formación no trepa ni salta en esta
+        // entrega; quien cruza por acrobacia se mueve por las rutas de
+        // decisión (contrato 17 §6.3).
         let posiciones: Vec<Posicion> = escena
             .voxeles()
             .filter(|p| escena.transitable_abriendo(*p))
@@ -202,7 +269,19 @@ impl EsqueletoEvaluador {
                 escena
                     .pasos(*p)
                     .iter()
-                    .filter_map(|(q, n)| indice.get(q).map(|&i| (i, *n)))
+                    .filter_map(|(q, clase)| {
+                        if matches!(
+                            clase,
+                            super::mundo::terreno::ClasePaso::Trepar
+                                | super::mundo::terreno::ClasePaso::Saltar(_)
+                                | super::mundo::terreno::ClasePaso::Nadar
+                                | super::mundo::terreno::ClasePaso::Ventana
+                        ) {
+                            None
+                        } else {
+                            indice.get(q).map(|&i| (i, *clase))
+                        }
+                    })
                     .collect()
             })
             .collect();
@@ -216,11 +295,22 @@ impl EsqueletoEvaluador {
                     .collect()
             })
             .collect();
+        // Solo con lanceros: el equipo se reparte al empezar el encuentro.
+        let con_lanza = enc
+            .fichas
+            .iter()
+            .any(|f| f.pelea() && Encuentro::alcance_golpe(f) >= 2);
+        let a_dos = if con_lanza {
+            Self::armar_a_dos(escena, &posiciones, &indice)
+        } else {
+            Vec::new()
+        };
         let e = std::sync::Arc::new(Self {
             posiciones,
             indice,
             pasos,
             contactos,
+            a_dos,
         });
         let mut pizarra = enc.derivados.pizarra.borrow_mut();
         // Uno por bando alcanza; se descartan los de grafos viejos.
@@ -249,7 +339,7 @@ impl Evaluador {
         // Los rivales a la vista, donde están. El grupo, además, los que
         // vio hace poco (su lectura no es desconocida), donde los vio por
         // última vez: si uno sale un momento de la vista, no se lo olvida.
-        let fuentes = enc
+        let fuentes: Vec<(IdFicha, usize)> = enc
             .fichas
             .iter()
             .filter(|r| r.aliado != aliado && r.pelea())
@@ -276,6 +366,10 @@ impl Evaluador {
                 };
                 indice.get(&posicion).map(|i| (r.id, *i))
             })
+            .collect();
+        let alcance_fuentes = fuentes
+            .iter()
+            .map(|(id, _)| enc.ficha(*id).map_or(1, Encuentro::alcance_golpe))
             .collect();
         let lider = enc.lider(aliado);
         let miembros = enc
@@ -308,6 +402,7 @@ impl Evaluador {
             estorbos,
             base,
             fuentes,
+            alcance_fuentes,
             miembros,
             actuales,
             pelean: enc
@@ -317,6 +412,14 @@ impl Evaluador {
                 .map(|f| (f.id, choque::Combatiente::de(enc, f)))
                 .collect(),
             llegadas: Default::default(),
+            tiran: enc
+                .fichas
+                .iter()
+                .enumerate()
+                .filter(|(i, f)| f.pelea() && enc.se_queda_tirando(*i))
+                .map(|(_, f)| f.id)
+                .collect(),
+            tiros: tiros::Tiros::de(enc, aliado),
         }
     }
 
@@ -341,8 +444,8 @@ impl Evaluador {
             if t != tiempos[a] || t >= limite || freno.contains(&a) {
                 continue;
             }
-            for &(b, n) in &self.base.pasos[a] {
-                let tb = t.saturating_add(n + self.civil(b));
+            for &(b, clase) in &self.base.pasos[a] {
+                let tb = t.saturating_add(clase.pulsos() + self.civil(b));
                 if tb > limite || tiempos[b] <= tb || bloqueadas.contains(&b) {
                     continue;
                 }
@@ -369,6 +472,22 @@ impl Evaluador {
             .iter()
             .map(|(_, s)| self.inundar(*s, &bloqueadas, &freno, limite))
             .collect()
+    }
+
+    /// El alcance del golpe de `id`, de los que pelean.
+    fn alcance(&self, id: IdFicha) -> u8 {
+        self.pelean.get(&id).map_or(1, |c| c.alcance())
+    }
+
+    /// Las casillas en las que pega alguien con `alcance` parado en `c`: en
+    /// contacto y, con lanza, a dos (contrato 18, §6.2).
+    pub(super) fn golpea(&self, alcance: u8, c: usize) -> impl Iterator<Item = usize> + '_ {
+        let a_dos: &[usize] = if alcance >= 2 {
+            self.base.a_dos(c)
+        } else {
+            &[]
+        };
+        self.base.contactos[c].iter().chain(a_dos).copied()
     }
 
     fn movil(&self, id: IdFicha) -> bool {
@@ -405,33 +524,43 @@ impl Evaluador {
             .filter(|(_, _, movil)| *movil)
             .map(|(_, i, _)| *i)
             .collect();
-        // Lugares de ataque: casillas libres que tocan a alguno de los nuestros.
-        let mut lugares: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        // Lugares de ataque: casillas libres desde las que se le pega a
+        // alguno de los nuestros, con la distancia: 1 en contacto, 2 con
+        // lanza (contrato 18, §6.2). Los de 2, solo si algún rival llega.
+        let con_lanza = self.alcance_fuentes.iter().any(|a| *a >= 2);
+        let mut lugares: BTreeMap<usize, Vec<(usize, u8)>> = BTreeMap::new();
         for (k, (_, i, _)) in nuestros.iter().enumerate() {
-            for &c in &self.base.contactos[*i] {
+            let a_dos: &[usize] = if con_lanza { self.base.a_dos(*i) } else { &[] };
+            let casillas = self.base.contactos[*i]
+                .iter()
+                .map(|c| (*c, 1))
+                .chain(a_dos.iter().map(|c| (*c, 2)));
+            for (c, d) in casillas {
                 if !ocupadas.contains(&c) {
-                    lugares.entry(c).or_default().push(k);
+                    lugares.entry(c).or_default().push((k, d));
                 }
             }
         }
         let mut pares: Vec<(u8, usize, usize)> = vec![];
         for (r, t) in llegadas.iter().enumerate() {
-            for &c in lugares.keys() {
-                if t[c] <= HORIZONTE_EXPOSICION {
+            let alcance = self.alcance_fuentes[r];
+            for (&c, lista) in &lugares {
+                if t[c] <= HORIZONTE_EXPOSICION && lista.iter().any(|(_, d)| *d <= alcance) {
                     pares.push((t[c], r, c));
                 }
             }
         }
         pares.sort();
         let mut puestos = BTreeSet::new();
-        let mut atacados: BTreeMap<usize, u8> = BTreeMap::new();
+        // Casilla atacada: cuándo y qué rival.
+        let mut atacados: BTreeMap<usize, (u8, usize)> = BTreeMap::new();
         for (t, r, c) in pares {
             if !puestos.contains(&r) && !atacados.contains_key(&c) {
                 puestos.insert(r);
-                atacados.insert(c, t);
+                atacados.insert(c, (t, r));
             }
         }
-        let Some(choque) = atacados.values().copied().min() else {
+        let Some(choque) = atacados.values().map(|(t, _)| *t).min() else {
             return 0;
         };
         // Lo que espera recibir cada uno de los nuestros de un golpe.
@@ -446,20 +575,27 @@ impl Evaluador {
             })
             .collect();
         let mut recibido: i64 = 0;
-        for (&c, &t) in &atacados {
-            let golpe = lugares[&c].iter().map(|k| expuesto[*k]).max().unwrap_or(0);
+        for (&c, &(t, r)) in &atacados {
+            let alcance = self.alcance_fuentes[r];
+            let golpe = lugares[&c]
+                .iter()
+                .filter(|(_, d)| *d <= alcance)
+                .map(|(k, _)| expuesto[*k])
+                .max()
+                .unwrap_or(0);
             recibido += valor_choque(t - choque) * golpe;
         }
         let mut devuelto: i64 = 0;
-        for (_, i, movil) in &nuestros {
+        for (id, i, movil) in &nuestros {
             if !movil {
                 continue;
             }
-            devuelto += self.base.contactos[*i]
-                .iter()
+            // Los nuestros devuelven el golpe donde les llega su arma.
+            devuelto += self
+                .golpea(self.alcance(*id), *i)
                 .filter_map(|c| {
-                    let t = *atacados.get(c)?;
-                    let al_lado = self.base.contactos[*c]
+                    let (t, _) = *atacados.get(&c)?;
+                    let al_lado = self.base.contactos[c]
                         .iter()
                         .filter(|q| atacados.contains_key(q))
                         .count();
@@ -479,7 +615,8 @@ impl Evaluador {
             .collect()
     }
 
-    /// Menor llegada de un enemigo a atacar a algún actor propio, y quién.
+    /// Menor llegada de un enemigo a atacar a algún actor propio, o de uno
+    /// de los dos bandos a tener al otro a tiro, y quiénes.
     pub(in crate::encuentros) fn amenaza_mas_cercana(&self) -> Option<(u8, IdFicha, IdFicha)> {
         let disposicion = self.actual();
         let llegadas = self.llegadas_rivales(&[], HORIZONTE_ALERTA);
@@ -493,7 +630,7 @@ impl Evaluador {
             };
             for (k, t) in llegadas.iter().enumerate() {
                 let llegada = std::iter::once(i)
-                    .chain(self.base.contactos[i].iter().copied())
+                    .chain(self.golpea(self.alcance_fuentes[k], i))
                     .map(|c| t[c])
                     .min()
                     .unwrap_or(SIN_LLEGADA);
@@ -502,7 +639,12 @@ impl Evaluador {
                 }
             }
         }
-        mejor
+        // Tirar también es atacar, para los dos bandos (contrato 23, §10.8,
+        // punto 8).
+        match (mejor, self.tiro_mas_cercano()) {
+            (_, Some(t)) if t.0 <= HORIZONTE_ALERTA && mejor.is_none_or(|m| t.0 < m.0) => Some(t),
+            _ => mejor,
+        }
     }
 
     /// Distancia en pasos desde cada casilla hasta el contacto con algún enemigo.
@@ -521,8 +663,8 @@ impl Evaluador {
             if t != tiempos[a] {
                 continue;
             }
-            for &(b, n) in &self.base.pasos[a] {
-                let tb = t.saturating_add(n);
+            for &(b, clase) in &self.base.pasos[a] {
+                let tb = t.saturating_add(clase.pulsos());
                 if tiempos[b] <= tb || ocupadas.contains(&b) {
                     continue;
                 }
@@ -646,9 +788,14 @@ impl Evaluador {
         let llegadas = self.llegadas_rivales(&self.actual(), SIN_LLEGADA - 1);
         (0..self.base.posiciones.len())
             .map(|c| {
-                std::iter::once(c)
-                    .chain(self.base.contactos[c].iter().copied())
-                    .flat_map(|q| llegadas.iter().map(move |t| t[q]))
+                llegadas
+                    .iter()
+                    .zip(&self.alcance_fuentes)
+                    .flat_map(|(t, alcance)| {
+                        std::iter::once(c)
+                            .chain(self.golpea(*alcance, c))
+                            .map(|q| t[q])
+                    })
                     .min()
                     .unwrap_or(SIN_LLEGADA)
             })
@@ -694,11 +841,20 @@ impl Evaluador {
             .filter_map(|(_, p)| self.base.indice.get(p).copied())
             .filter(|c| *c != origen)
             .collect();
+        // Reacciona cada rival que le llega a la casilla de partida: pegado o,
+        // con lanza, a dos.
         let reacciones = u32::try_from(
-            self.base.contactos[origen]
+            self.fuentes
                 .iter()
-                .filter(|c| rivales.contains(c))
-                .count(),
+                .zip(&self.alcance_fuentes)
+                .filter(|((_, s), alcance)| {
+                    *s != origen && self.golpea(**alcance, *s).any(|c| c == origen)
+                })
+                .count()
+                + self.base.contactos[origen]
+                    .iter()
+                    .filter(|c| rivales.contains(c) && !self.fuentes.iter().any(|(_, s)| s == *c))
+                    .count(),
         )
         .unwrap_or(u32::MAX);
         let mut nodos = vec![SIN_NODO; self.base.posiciones.len()];
@@ -718,7 +874,8 @@ impl Evaluador {
             if nodos[a].tiempo >= limite {
                 continue;
             }
-            for &(b, n) in &self.base.pasos[a] {
+            for &(b, clase) in &self.base.pasos[a] {
+                let n = clase.pulsos();
                 let tiempo = nodos[a].tiempo.saturating_add(n + self.civil(b));
                 if rivales.contains(&b) {
                     continue;
@@ -729,7 +886,8 @@ impl Evaluador {
                     0
                 };
                 let costo_b = costo
-                    + u32::from(n + self.civil(b))
+                    + clase.costo_ruta()
+                    + u32::from(self.civil(b))
                     + salida
                     + if amenaza[b] <= tiempo { riesgo } else { 0 }
                     + if aliados.contains(&b) {

@@ -153,7 +153,7 @@ pub(super) fn generar(
         ] {
             let rasgos: &[&str] = match perfil {
                 PerfilRuta::Rapida => &["viajero", "explorador"],
-                PerfilRuta::Montana => &["montaraz"],
+                PerfilRuta::Montana => &["explorador"],
                 PerfilRuta::Caballo => &["jinete"],
                 PerfilRuta::Conocidos => &[],
             };

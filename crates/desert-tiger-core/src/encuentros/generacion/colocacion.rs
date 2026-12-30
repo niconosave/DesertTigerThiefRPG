@@ -4,7 +4,7 @@
 //! cautivo va al lugar resguardado (`ajustar_a_la_mision`). Nadie toca el
 //! terreno: cada uno va a una casilla libre donde se pueda parar.
 use super::super::*;
-use super::vocabulario::DISCIPLINADO;
+use super::vocabulario::{AGRESIVO, CAUTO, DISCIPLINADO, EXPLORADOR, ORDENADO};
 use std::collections::VecDeque;
 
 /// Las fichas del grupo, del objetivo, de los defensores y de los presentes,
@@ -16,6 +16,7 @@ pub(super) fn fichas(
     objetivo: Option<IdActor>,
     defensores: &[Identidad],
     presentes: &[Identidad],
+    clases: &ClasesPersonaje,
     disciplina: bool,
     en: Posicion,
 ) -> Result<Vec<Ficha>, ErrorEncuentro> {
@@ -40,28 +41,45 @@ pub(super) fn fichas(
         fichas.push(match identidad {
             Identidad::Actor(actor) => Ficha {
                 presente,
-                ..ficha_de_actor(mundo, actor, id, aliado, en)?
+                ..ficha_de_actor(mundo, clases, actor, id, aliado, en)?
             },
-            Identidad::Generico { clase, .. } => Ficha {
-                id,
-                cautivo: false,
-                identidad,
-                posicion: en,
-                aliado,
-                golpes: 0,
-                ataque: 0,
-                defensa: 0,
-                orgulloso: false,
-                disciplinado: (disciplina && clase == ClaseGenerico::Guardia)
-                    || clase == ClaseGenerico::GuardiaCiudad,
-                salio: false,
-                transportado_por: None,
-                // La guardia de la ciudad y los soldados, hasta que se
-                // enteran (4.16).
-                presente: presente
-                    || matches!(clase, ClaseGenerico::GuardiaCiudad | ClaseGenerico::Soldado),
-                dormido: false,
-            },
+            Identidad::Generico { clase, .. } => {
+                // El que no pelea no tiene clase ni equipo (contrato 18).
+                let clase_personaje = clases.de_generico(clase);
+                Ficha {
+                    id,
+                    cautivo: false,
+                    identidad,
+                    posicion: en,
+                    aliado,
+                    golpes: 0,
+                    ataque: 0,
+                    defensa: 0,
+                    orgulloso: false,
+                    disciplinado: (disciplina && clase == ClaseGenerico::Guardia)
+                        || clase == ClaseGenerico::GuardiaCiudad,
+                    salio: false,
+                    transportado_por: None,
+                    // La guardia de la ciudad y los soldados, hasta que se
+                    // enteran (4.16).
+                    presente: presente
+                        || matches!(clase, ClaseGenerico::GuardiaCiudad | ClaseGenerico::Soldado),
+                    dormido: false,
+                    derribado: false,
+                    fallos_trepando: 0,
+                    fallos_saltando: 0,
+                    cerrajero: false,
+                    fuerte: false,
+                    fallos_forzando: 0,
+                    fallos_derribando: 0,
+                    personalidad: Personalidad::default(),
+                    explorador: false,
+                    equipo: clase_personaje
+                        .map(|c| clases.equipo(c))
+                        .unwrap_or_default(),
+                    clase_personaje,
+                }
+            }
         });
     }
     Ok(fichas)
@@ -70,6 +88,7 @@ pub(super) fn fichas(
 /// La ficha de un actor del lugar, con sus heridas y sus características.
 fn ficha_de_actor(
     mundo: &Mundo,
+    clases: &ClasesPersonaje,
     actor: IdActor,
     id: IdFicha,
     aliado: bool,
@@ -83,6 +102,8 @@ fn ficha_de_actor(
     if tiene("muerto") {
         return Err("participante muerto".into());
     }
+    // La clase de sus características, o la de quien no tiene otra.
+    let clase = clases.de_actor(a.caracteristicas())?;
     Ok(Ficha {
         id,
         cautivo: false,
@@ -104,6 +125,21 @@ fn ficha_de_actor(
         transportado_por: None,
         presente: false,
         dormido: false,
+        derribado: false,
+        fallos_trepando: 0,
+        fallos_saltando: 0,
+        cerrajero: tiene("cerrajero"),
+        fuerte: tiene("fuerte"),
+        fallos_forzando: 0,
+        fallos_derribando: 0,
+        personalidad: Personalidad {
+            agresivo: tiene(AGRESIVO),
+            cauto: tiene(CAUTO),
+            ordenado: tiene(ORDENADO),
+        },
+        explorador: tiene(EXPLORADOR),
+        equipo: clases.equipo(clase),
+        clase_personaje: Some(clase),
     })
 }
 

@@ -32,6 +32,36 @@ implementados y verificados técnicamente. La
 [revisión jugable del usuario](../revision-jugable-base-encuentros.md) está
 pendiente. Los seis planes se archivan juntos después de registrar esa respuesta.
 
+## Acciones acrobáticas
+
+El [PLAN-2026-095](./2026-12-23-95-trepar.md) (trepar),
+el [PLAN-2026-097](./2026-12-24-97-saltar.md) (saltar) y
+el [PLAN-2026-098](../completados/2026-12-24-98-nadar.md) (nadar) están
+implementados y verificados en el juego, con sus escenarios extra
+reemplazados por un solo escenario combinado, el palacio de las tres
+travesías del [PLAN-2026-099](./2026-12-26-99-palacio-tres-travesias.md),
+seleccionable con `--combates "Tres travesías"`. El
+[PLAN-2026-100](./2026-12-26-100-integrar-acrobacias-y-equipamiento.md) junta
+las acrobacias con el equipamiento de combate. El
+[PLAN-2026-101](./2026-12-26-101-lentitud-de-las-acrobacias.md) baja la
+lentitud que trajeron las acrobacias y deja un solo criterio para los pasos
+(implementado; falta la prueba jugable);
+su diseño técnico es el
+[contrato 19](../../tecnica/acciones/19-grafo-de-pasos-velocidad-y-criterio.md).
+
+## Infiltración: caminos de infiltración
+
+El [PLAN-2026-102](./2026-12-26-102-caminos-de-infiltracion.md) deja entrar a
+una infiltración trepando y por ventanas, nadando o por la alcantarilla,
+forzando su reja con un cerrajero o derribándola, con lo que el grupo sabe
+del lugar: el
+recinto, las calles principales y los caminos que conoce, para ojos de
+aventurero o de ladrón. Su diseño es el de
+[caminos de infiltración](../../diseno/caminos-de-infiltracion.md) y su diseño
+técnico, el [contrato 20](../../tecnica/acciones/20-caminos-de-infiltracion.md).
+~~Espera el visto bueno del usuario a los cambios de la última versión.~~ Primera entrega en código (2026-12-27): etapas 0 a 6;
+falta la prueba jugable del usuario (paso 24).
+
 ## Rescatar personas
 
 [PLAN-2026-050](./2026-11-20-50-rescatar-personas.md) implementa la operación para

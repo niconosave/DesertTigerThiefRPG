@@ -130,6 +130,7 @@ impl Evaluador {
         lugares: &BTreeMap<IdFicha, Posicion>,
         respuesta: Respuesta,
     ) -> i64 {
+        let _perfil = crate::perfil::medir("recibir_carga");
         let reciben: Vec<(IdFicha, usize)> = self
             .actuales
             .iter()
@@ -139,23 +140,34 @@ impl Evaluador {
                 Some((*id, *self.base.indice.get(p)?))
             })
             .collect();
-        let cargan: Vec<(IdFicha, usize)> = self
+        let atentos: Vec<(IdFicha, usize)> = self
             .fuentes
             .iter()
             .filter(|(id, _)| self.pelean.get(id).is_some_and(|c| c.atento()))
             .copied()
             .collect();
-        self.simular_carga(&cargan, &reciben, false, respuesta, None)
-            .map_or_else(
-                || {
-                    self.valor_en(
-                        &reciben.into_iter().collect(),
-                        &BTreeMap::new(),
-                        &BTreeSet::new(),
-                    )
-                },
-                |s| s.valor,
-            )
+        // Quien rinde más tirando no corre, como en `acometen`; si todos se
+        // quedarían, corren todos (contrato 23, §9.1).
+        let corren: Vec<(IdFicha, usize)> = atentos
+            .iter()
+            .copied()
+            .filter(|(id, _)| !self.tiran.contains(id))
+            .collect();
+        let cargan = if corren.is_empty() { atentos } else { corren };
+        // Sin carga, todos quietos: el choque donde están y los tiros de la
+        // espera, hasta el horizonte (contrato 23, §10.8, punto 2).
+        let quietos = || {
+            let donde: BTreeMap<IdFicha, usize> = reciben.iter().copied().collect();
+            self.valor_en(&donde, &BTreeMap::new(), &BTreeSet::new())
+                + self.tiros_durante(HORIZONTE_EXPOSICION, &BTreeSet::new(), |_| donde.clone())
+        };
+        match self.simular_carga(&cargan, &reciben, false, respuesta, None) {
+            None => quietos(),
+            // Con tiros, el rival también puede quedarse tirando: vale lo
+            // peor para nosotros.
+            Some(s) if self.hay_tiros() => s.valor.min(quietos()),
+            Some(s) => s.valor,
+        }
     }
 
     /// La carga de `cargan` contra `reciben` (cada uno con su casilla), con
@@ -292,11 +304,25 @@ impl Evaluador {
         // Llegan con impulso los que corrieron: en una contracarga, los dos
         // bandos.
         let corrieron: BTreeSet<IdFicha> = marchas.iter().map(|m| m.id).collect();
-        let valor = if cargan_nuestros {
+        let choque = if cargan_nuestros {
             self.valor_en(&de_a, &de_b, &corrieron)
         } else {
             self.valor_en(&de_b, &de_a, &corrieron)
         };
+        // Los tiros mientras corren, pulso por pulso, hasta el choque; los
+        // que corren no tiran (contrato 23, §10.8, punto 2).
+        let partida: BTreeMap<IdFicha, usize> = cargan.iter().chain(reciben).copied().collect();
+        let tiros = self.tiros_durante(u8::try_from(pulsos).unwrap_or(u8::MAX), &corrieron, |t| {
+            let mut donde = partida.clone();
+            for (id, camino) in &caminos {
+                let p = camino.get(usize::from(t)).or(camino.last());
+                if let Some(c) = p.and_then(|p| self.base.indice.get(p)) {
+                    donde.insert(*id, *c);
+                }
+            }
+            donde
+        });
+        let valor = choque + tiros;
         let finales = de_a
             .iter()
             .chain(&de_b)
@@ -466,7 +492,7 @@ impl Evaluador {
             let n = self.base.pasos[m.casilla]
                 .iter()
                 .find(|(q, _)| *q == b)
-                .map_or(1, |(_, n)| *n)
+                .map_or(1, |(_, clase)| clase.pulsos())
                 + self.civil(b);
             let x = &mut marchas[i];
             x.casilla = b;
@@ -535,12 +561,20 @@ impl Evaluador {
                 .filter(|q| distancia(aqui, self.base.posiciones[*q]) <= ALCANCE_FINAL)
                 .min_by_key(|q| (distancia(aqui, self.base.posiciones[*q]), *q));
             if let Some(q) = mejor {
+                let camino = caminos.entry(marchas[i].id).or_default();
+                // A dos casillas, el camino pasa por una intermedia libre:
+                // cada posición del camino es un paso que se puede dar.
+                if distancia(aqui, self.base.posiciones[q]) > 1
+                    && let Some(&(m, _)) = self.base.pasos[marchas[i].casilla]
+                        .iter()
+                        .filter(|(m, _)| !tomadas.contains(m))
+                        .find(|(m, _)| self.base.pasos[*m].iter().any(|(r, _)| *r == q))
+                {
+                    camino.push(self.base.posiciones[m]);
+                }
                 marchas[i].casilla = q;
                 marchas[i].plantado = true;
-                caminos
-                    .entry(marchas[i].id)
-                    .or_default()
-                    .push(self.base.posiciones[q]);
+                camino.push(self.base.posiciones[q]);
             }
         }
     }
@@ -554,7 +588,7 @@ impl Evaluador {
                 self.base.pasos[a]
                     .iter()
                     .find(|(q, _)| *q == b)
-                    .map_or(1, |(_, n)| *n)
+                    .map_or(1, |(_, clase)| clase.pulsos())
                     + self.civil(b),
             );
             a = b;
@@ -614,8 +648,8 @@ impl Evaluador {
             if t != tiempos[a] {
                 continue;
             }
-            for &(b, k) in &self.base.pasos[a] {
-                let tb = t.saturating_add(k + self.civil(b));
+            for &(b, clase) in &self.base.pasos[a] {
+                let tb = t.saturating_add(clase.pulsos() + self.civil(b));
                 if tb >= SIN_LLEGADA || tiempos[b] <= tb || bloqueadas.contains(&b) {
                     continue;
                 }

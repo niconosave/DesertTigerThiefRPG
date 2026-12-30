@@ -89,7 +89,8 @@ pub(super) struct Punta {
 pub(super) struct MapaPeligro<'a> {
     escena: Perspectiva<'a>,
     /// Llegada de cada rival para pararse en cada casilla de su vía.
-    alcance_rival: Vec<(IdFicha, Tiempos)>,
+    /// Con el alcance de su golpe (contrato 18, §6.2).
+    alcance_rival: Vec<(IdFicha, Tiempos, u8)>,
     /// Llegada de cada ficha propia para pararse en cada casilla.
     alcance_propio: Vec<(IdFicha, Tiempos)>,
     /// Las puntas de las vías de ataque.
@@ -154,7 +155,8 @@ impl<'a> MapaPeligro<'a> {
                     casilla,
                     llegada,
                 }));
-            mapa.alcance_rival.push((s, tiempos));
+            let alcance = enc.ficha(s).map_or(1, Encuentro::alcance_golpe);
+            mapa.alcance_rival.push((s, tiempos, alcance));
         }
         for &id in &propios {
             let (tiempos, _) = mapa.inundar(id, &rival, true);
@@ -194,20 +196,18 @@ impl<'a> MapaPeligro<'a> {
             let Some(inicio) = escena.ficha(r.id).map(|f| f.posicion) else {
                 continue;
             };
-            // `puede_ocupar` de `inundar`: el terreno y la primera ficha
-            // capaz (no la fuente) que ocupa la columna.
+            // `puede_ocupar` de `inundar`: el terreno lo garantiza el grafo
+            // (también pared y agua, como en `inundar`); queda la primera
+            // ficha capaz (no la fuente) que ocupa la columna.
             let libre = |b: Posicion| {
-                escena.transitable_abriendo(b)
-                    && escena
-                        .fichas()
-                        .iter()
-                        .filter(|f| f.id != r.id && f.puede_actuar())
-                        .find(|f| {
-                            f.posicion.x == b.x
-                                && f.posicion.y == b.y
-                                && f.posicion.z.abs_diff(b.z) < 2
-                        })
-                        .is_none_or(|f| f.aliado == r.aliado)
+                escena
+                    .fichas()
+                    .iter()
+                    .filter(|f| f.id != r.id && f.puede_actuar())
+                    .find(|f| {
+                        f.posicion.x == b.x && f.posicion.y == b.y && f.posicion.z.abs_diff(b.z) < 2
+                    })
+                    .is_none_or(|f| f.aliado == r.aliado)
             };
             // Como en `inundar`, quien ya está en el control del bando (pegado
             // a uno de los suyos) queda trabado: golpea desde donde está.
@@ -222,10 +222,21 @@ impl<'a> MapaPeligro<'a> {
                 pasos
                     .iter()
                     .filter(|_| !trabado)
-                    .filter(|&&(b, pulsos)| pulsos <= ALCANCE_INMEDIATO && libre(b))
+                    .filter(|&&(b, clase)| clase.pulsos() <= ALCANCE_INMEDIATO && libre(b))
                     .map(|&(b, _)| b),
             );
-            let golpea: BTreeSet<Posicion> = paradas.flat_map(|a| escena.contactos(a)).collect();
+            // Desde cada parada pega en contacto o, con lanza, a dos.
+            let lancero = Encuentro::alcance_golpe(r) >= 2;
+            let golpea: BTreeSet<Posicion> = paradas
+                .flat_map(|a| {
+                    let a_dos = if lancero {
+                        escena.a_dos(a)
+                    } else {
+                        mundo::terreno::Vecinos::nuevo()
+                    };
+                    escena.contactos(a).into_iter().chain(a_dos)
+                })
+                .collect();
             for q in golpea {
                 let n = capa.entry(q).or_insert(0);
                 *n = n.saturating_add(1);
@@ -295,16 +306,15 @@ impl<'a> MapaPeligro<'a> {
                     }
                     continue;
                 }
-                for &(b, pulsos) in self.escena.pasos(a).iter() {
+                for &(b, clase) in self.escena.pasos(a).iter() {
+                    let pulsos = clase.pulsos();
                     if tiempos.contains_key(&b) {
                         continue;
                     }
-                    // `puede_ocupar`: el terreno (transitable, abriendo) y la
-                    // primera ficha que ocupa la columna. Los compañeros de la
-                    // fuente se mueven: no la detienen.
-                    if !self.escena.transitable_abriendo(b) {
-                        continue;
-                    }
+                    // `puede_ocupar`: el terreno ya lo garantiza el grafo (todo
+                    // destino es transitable abriendo o apoyado transitable);
+                    // queda la primera ficha que ocupa la columna. Los
+                    // compañeros de la fuente se mueven: no la detienen.
                     let ocupante = columnas
                         .get(usize::from(b.y) * ancho + usize::from(b.x))
                         .and_then(|c| c.iter().find(|f| f.posicion.z.abs_diff(b.z) < 2));
@@ -326,19 +336,38 @@ impl<'a> MapaPeligro<'a> {
 
     // Consultas.
 
-    /// Lo que tarda el rival `s` en poder atacar `p`: en pararse en una
-    /// casilla en contacto con ella.
-    fn ataque(&self, tiempos: &Tiempos, p: Posicion) -> Option<u8> {
-        self.escena
-            .contactos(p)
-            .into_iter()
-            .filter_map(|q| tiempos.tiempo(&q))
-            .min()
+    /// Lo que tarda un rival con `alcance` en poder pegar en `p`: en pararse en una
+    /// casilla desde la que le llega: en el cubo de golpe (también un nivel
+    /// arriba o abajo, trepe una ficha o no) o, con lanza, a dos.
+    fn ataque(&self, alcance: u8, tiempos: &Tiempos, p: Posicion) -> Option<u8> {
+        let a_dos = if alcance >= 2 {
+            self.escena.a_dos(p)
+        } else {
+            mundo::terreno::Vecinos::nuevo()
+        };
+        let mut mejor: Option<u8> = a_dos.into_iter().filter_map(|q| tiempos.tiempo(&q)).min();
+        for dz in -1i32..=1 {
+            for dy in -1i32..=1 {
+                for dx in -1i32..=1 {
+                    let q = Posicion {
+                        x: (i32::from(p.x) + dx) as u16,
+                        y: (i32::from(p.y) + dy) as u16,
+                        z: (i32::from(p.z) + dz) as u16,
+                    };
+                    if mundo::terreno::a_alcance_golpe(&self.escena, q, p, 1)
+                        && let Some(t) = tiempos.tiempo(&q)
+                    {
+                        mejor = Some(mejor.map_or(t, |m: u8| m.min(t)));
+                    }
+                }
+            }
+        }
+        mejor
     }
     pub(super) fn llegada_rival(&self, p: Posicion) -> Option<u8> {
         self.alcance_rival
             .iter()
-            .filter_map(|(_, t)| self.ataque(t, p))
+            .filter_map(|(_, t, alcance)| self.ataque(*alcance, t, p))
             .min()
     }
     /// Llegada a `p` de los rivales que `cuenta`.
@@ -349,16 +378,16 @@ impl<'a> MapaPeligro<'a> {
     ) -> Option<u8> {
         self.alcance_rival
             .iter()
-            .filter(|(id, _)| cuenta(*id))
-            .filter_map(|(_, t)| self.ataque(t, p))
+            .filter(|(id, _, _)| cuenta(*id))
+            .filter_map(|(_, t, alcance)| self.ataque(*alcance, t, p))
             .min()
     }
     /// Llegada rival sin contar a `excluir`.
     pub(super) fn llegada_rival_sin(&self, p: Posicion, excluir: IdFicha) -> Option<u8> {
         self.alcance_rival
             .iter()
-            .filter(|(id, _)| *id != excluir)
-            .filter_map(|(_, t)| self.ataque(t, p))
+            .filter(|(id, _, _)| *id != excluir)
+            .filter_map(|(_, t, alcance)| self.ataque(*alcance, t, p))
             .min()
     }
     /// Llegada de una ficha propia para pararse en `p`.
@@ -508,29 +537,30 @@ mod pruebas {
     }
 
     #[test]
-    fn peligro_freno_pasillo_de_ancho_uno() {
-        // 1 atacante, objetivo y 1 defensor.
+    fn peligro_la_trepada_rodea_el_pasillo() {
+        // 1 atacante, objetivo y 1 defensor. Antes de trepar, el defensor
+        // detrás del hueco frenaba al atacante y nada de lo que estaba detrás
+        // de él se alcanzaba. Con el contrato 17 la pared baja se trepa: el
+        // atacante bordea la cara del muro junto al hueco y sale al este.
         let mut e = campo(1, 2);
         pared_con_hueco(&mut e, 8..=8);
         ubicar(&mut e, 0, 2, 8);
         ubicar(&mut e, 1, 28, 2); // objetivo, lejos
         ubicar(&mut e, 2, 11, 8); // defensor detrás del hueco
         let m = mapa_defensores(&e);
-        for y in 0..e.alto {
-            for x in 12..e.ancho {
-                let alcanzada = m
-                    .alcance_rival
-                    .iter()
-                    .any(|(_, t)| t.contains_key(&p(x, y)));
-                assert!(!alcanzada, "({x},{y}) no debería alcanzarse");
-            }
-        }
         // El hueco se alcanza y desde él se ataca al defensor: es la punta.
         assert_eq!(m.llegada_rival(p(11, 8)), Some(8));
         assert!(
             m.frente()
                 .iter()
                 .any(|q| q.casilla == p(10, 8) && q.llegada == 8)
+        );
+        // Y trepando junto al hueco llega al este del muro.
+        assert!(
+            m.alcance_rival
+                .iter()
+                .any(|(_, t, _)| t.contains_key(&p(12, 8))),
+            "el este del muro debería alcanzarse trepando"
         );
     }
 
@@ -560,7 +590,7 @@ mod pruebas {
         let m = mapa_defensores(&e);
         // Toca el control del defensor a los 7 pulsos; mira 5 más y para.
         assert_eq!(m.frente().iter().map(|q| q.llegada).min(), Some(7));
-        let (_, t) = &m.alcance_rival[0];
+        let (_, t, _) = &m.alcance_rival[0];
         assert!(t.iter().all(|(_, u)| u <= 7 + MARGEN_AMENAZA));
         assert!(!t.contains_key(&p(28, 15)));
     }
@@ -579,8 +609,8 @@ mod pruebas {
             assert_eq!(
                 m.alcance_rival
                     .iter()
-                    .find(|(id, _)| *id == atacante)
-                    .and_then(|(_, t)| t.get(q))
+                    .find(|(id, _, _)| *id == atacante)
+                    .and_then(|(_, t, _)| t.get(q))
                     .map(|t| u32::from(*t)),
                 Some(*coste),
                 "{q:?}"

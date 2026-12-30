@@ -18,7 +18,7 @@ mod vocabulario;
 use super::*;
 use crate::azar::{AzarDerivado, mezclar};
 pub(crate) use amueblar::Uso;
-pub use de_prueba::{CombateDePrueba, Inicio, combates_de_prueba};
+pub use de_prueba::{CombateDePrueba, Inicio, combates_de_prueba, combates_extra_de_prueba};
 pub use forzado::{EscenarioForzado, escenarios_de_desarrollo};
 pub use mision::{
     Franja, HORA_DE_LLEGADA, Mision, SituacionMision, misiones_posibles, responsable,
@@ -31,6 +31,7 @@ pub(crate) use recetas::barrio::Barrio;
 pub(crate) use recetas::calles::Frente;
 #[cfg(test)]
 pub(crate) use recetas::{MapaPrueba, Receta as RecetaDePrueba};
+use std::sync::Arc;
 pub use tipo::{Ambiente, Asentamiento, Terreno, TipoEscenario, ambientacion, deducir_tipo};
 pub use vocabulario::claves_de_caracteristicas;
 
@@ -40,6 +41,8 @@ const INTENTOS_GENERACION: u8 = 8;
 /// Todo lo que la cadena necesita saber antes de construir.
 struct Pedido<'a> {
     mundo: &'a Mundo,
+    /// Las clases de personaje: dan el equipo de cada uno.
+    clases: &'a Arc<ClasesPersonaje>,
     grupo: &'a [IdActor],
     mision: Mision,
     /// Quien manda a los defensores, si está.
@@ -137,11 +140,12 @@ impl Encuentro {
     /// `azar`.
     pub fn generar(
         mundo: &Mundo,
+        clases: &Arc<ClasesPersonaje>,
         situacion: &SituacionMision,
         semilla_lugar: u64,
         azar: &mut dyn FuenteAzar,
     ) -> Result<Self, ErrorEncuentro> {
-        Self::generar_forzado(mundo, situacion, semilla_lugar, None, azar)
+        Self::generar_forzado(mundo, clases, situacion, semilla_lugar, None, azar)
     }
 
     /// Como `generar`, pero con el escenario elegido en el menú de
@@ -149,6 +153,7 @@ impl Encuentro {
     /// el terreno cambia en cada ataque.
     pub fn generar_forzado(
         mundo: &Mundo,
+        clases: &Arc<ClasesPersonaje>,
         situacion: &SituacionMision,
         semilla_lugar: u64,
         forzado: Option<&EscenarioForzado>,
@@ -214,6 +219,7 @@ impl Encuentro {
             .collect();
         let pedido = Pedido {
             mundo,
+            clases,
             grupo: &situacion.grupo,
             mision: situacion.mision,
             jefe,
@@ -244,6 +250,7 @@ impl Encuentro {
     ) -> Result<Self, ErrorEncuentro> {
         let pedido = Pedido {
             mundo,
+            clases: &ClasesPersonaje::de_prueba(),
             grupo,
             mision,
             jefe,
@@ -256,7 +263,13 @@ impl Encuentro {
             receta,
             hora: mision::HORA_DE_LLEGADA,
         };
-        Self::construir(&pedido, azar, None)
+        // Con guardias apostados, las pruebas fijas van escondidas, como
+        // antes de la preparación (contrato 21, §8.1).
+        let mut e = Self::construir(&pedido, azar, None)?;
+        if !e.vigias.is_empty() {
+            e.ir_escondido();
+        }
+        Ok(e)
     }
     /// Combate abierto en el recinto, para las pruebas de las mecánicas del
     /// combate: los guardias se apostan como en cualquier encuentro, pero la
@@ -406,6 +419,9 @@ impl Encuentro {
             &pedido.ambiente,
             &mut azar_adornos,
         )?;
+        if horario::duerme_la_gente(Franja::de_hora(pedido.hora)) {
+            plano.echar_llaves();
+        }
         let disciplina = pedido.tipo.asentamiento == Asentamiento::Palacio;
         let fichas = colocacion::fichas(
             mundo,
@@ -413,6 +429,7 @@ impl Encuentro {
             objetivo,
             defensores,
             &pedido.presentes,
+            pedido.clases,
             disciplina,
             plano.entrada,
         )?;
@@ -485,6 +502,7 @@ impl Encuentro {
             prioridad,
             objetivo,
             pedido.tipo,
+            Arc::clone(pedido.clases),
         );
         let marcas = analisis::Marcas {
             espacio_entrada,
@@ -509,6 +527,8 @@ impl Encuentro {
         encuentro.hora = pedido.hora;
         encuentro.desconfian = desconfian(&encuentro, pedido, &gobernantes);
         encuentro.publicos = publicos;
+        encuentro.civilizado = tipo::civilizado(mundo, mundo.ubicacion_grupo());
+        encuentro.conoce_especiales = encuentro.calcular_conoce_especiales();
         encuentro.colocar_por_papel(espacio_entrada, analisis.lugar_jefe)?;
         encuentro.recordar_terreno();
         encuentro.registrar_direccion(false);
@@ -585,6 +605,7 @@ impl Encuentro {
         prioridad: Vec<usize>,
         objetivo: Option<IdFicha>,
         tipo: TipoEscenario,
+        clases: Arc<ClasesPersonaje>,
     ) -> Self {
         let proposito = if objetivo.is_some() {
             PropositoPlan::Atacar
@@ -640,9 +661,12 @@ impl Encuentro {
             objetivo,
             // Al atacar a alguien, él manda a los suyos.
             lider_defensores: objetivo,
+            clases,
             gobernante: None,
             hora: mision::HORA_DE_LLEGADA,
             publicos: BTreeSet::new(),
+            conoce_especiales: false,
+            civilizado: false,
             desconfian: BTreeSet::new(),
             fichas,
             entrada: plano.entrada,
@@ -651,6 +675,9 @@ impl Encuentro {
             // Al llegar, el grupo conoce solo donde entra; lo demás lo ve
             // al asomarse.
             espacios_descubiertos: BTreeSet::from([plano.espacio_entrada]),
+            espacios_de_oidas: BTreeSet::new(),
+            caminos_adelantados: BTreeSet::new(),
+            camino_preferido: None,
             memoria_terreno: Vec::new(),
             version_memoria: 0,
             memoria_elementos: BTreeMap::new(),
@@ -696,6 +723,7 @@ impl Encuentro {
                 destinos: BTreeMap::new(),
                 previas: BTreeMap::new(),
                 decision_evacuacion: Vec::new(),
+                puertas_descartadas: BTreeSet::new(),
                 oportunidad: None,
                 temple: BTreeMap::from([
                     (true, EstadoTemple::default()),
@@ -722,6 +750,7 @@ impl Encuentro {
             vec![],
             None,
             MapaPrueba::Recinto.tipo(),
+            ClasesPersonaje::de_prueba(),
         )
     }
 }

@@ -617,3 +617,21 @@ revisión. La 4 y la 5 son contenido nuevo apoyado en esta base.
     En el palacio, el grupo que robaba la copa quedaba encerrado en la
     cámara: la única salida pasaba por la vista de un guardia, y la ruta
     sigilosa esperaba para siempre.
+
+## 9. Errores registrados para mirar después
+
+- **El grupo se traba en la ciudad antes de llegar al recinto (registrado el
+  2026-12-26).** Al usuario le pasó varias veces; no es grave.
+  - En el robo del palacio del 2026-12-26 (registro
+    `encuentro-1798325915-16.log`), el grupo entró por el este de la ciudad.
+    Recorrió casas y un callejón cerca de (36,11–14), y esperó entre los
+    pulsos 13 y 20, a unas 16 columnas del palacio. En el pulso 20 llegó
+    «sin paso oculto» y el jugador tuvo que decidir.
+  - La hipótesis del usuario: «simplemente no encontraron un buen camino y se
+    hartaron de esperar. Entonces me pidieron que decida».
+  - Lo que se vio en el registro: cerca había un vecino que caminaba hacia
+    ellos, y gente en los techos. No está confirmado que sea la causa.
+  - Por dónde empezar: en la calle, verlos no da la alarma, salvo que los
+    guardias desconfíen del grupo (`alarma_en`). Hay que ver si en esa
+    partida desconfiaban, o si las rutas sigilosas igual evitan las miradas
+    en la calle.

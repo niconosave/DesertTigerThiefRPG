@@ -81,6 +81,13 @@ impl Encuentro {
         })
     }
     /// Si la ficha participa de una carrera que todavía corre.
+    /// Si corre en una carga: el que corre no tira (contrato 23, §5.1).
+    pub(in crate::encuentros) fn corriendo(&self, id: IdFicha) -> bool {
+        self.direccion
+            .carrera
+            .as_ref()
+            .is_some_and(|c| !c.choque && c.corren.contains(&id))
+    }
     pub(in crate::encuentros) fn en_carrera(&self, id: IdFicha) -> bool {
         self.direccion
             .carrera

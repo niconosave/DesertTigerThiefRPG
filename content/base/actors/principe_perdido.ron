@@ -3,7 +3,7 @@
     nombre: "Ashur",
     biografia: "Heredero del reino del Drâa, huye después de que su tío matara a su padre y usurpara el trono. Un naufragio lo arroja a Costa Ámbar junto a su sirviente.",
     ubicacion_inicial: EnLugar("costa_ambar"),
-    caracteristicas: [],
+    caracteristicas: ["caballero", "ordenado"],
     relaciones: [
         (tipo: Conoce, destino: Lugar("ur_eshan")),
         (tipo: Desea, destino: Concepto("recuperar_trono_del_draa")),
@@ -20,18 +20,19 @@
             '2': (frente: "blanco", fondo: None),
             '3': (frente: "grisOscuro", fondo: None),
             '4': (frente: "magenta", fondo: None),
-            '5': (frente: "negro", fondo: None),
+            '5': (frente: "negro", fondo: Some("azul")),
             '6': (frente: "magentaClaro", fondo: None),
-            '7': (frente: "grisOscuro", fondo: Some("grisMuyOscuro")),
+            '7': (frente: "negro", fondo: None),
             '8': (frente: "azul", fondo: None),
             '9': (frente: "amarillo", fondo: None),
             'A': (frente: "negro", fondo: None),
-            'B': (frente: "magentaClaro", fondo: None),
-            'C': (frente: "cian", fondo: None),
+            'B': (frente: "magentaClaro", fondo: Some("grisMuyOscuro")),
+            'C': (frente: "negro", fondo: Some("magentaClaro")),
             'D': (frente: "negro", fondo: Some("magenta")),
-            'E': (frente: "negro", fondo: Some("magentaClaro")),
+            'E': (frente: "#000000", fondo: Some("magentaClaro")),
             'F': (frente: "gris", fondo: Some("blanco")),
             'G': (frente: "blanco", fondo: Some("gris")),
+            'K': (frente: "blanco", fondo:  Some("magentaClaro")),
         },
         base: (
             arte: r#"
@@ -43,12 +44,13 @@
       ▐███████████      
       ▐██████████▀      
        ▀█████▏o█        
-         ▄▀▄████🭏       
-         ▄▀▄████        
-         ▄▀▄▀▄▀         
-   ▄▄███▀▄▀▄▀▄▀▄██      
-   ████████████████     
-   ████████████████     
+         ███████🭏       
+         ███████        
+         ██████         
+ ▄▄▄▄█████████████▄▄    
+█████████████████████   
+█████████████████████   
+█████████████████████   
 "#,
             estilos: Some(r#"
 000000000000000000000000
@@ -58,13 +60,14 @@
 000000001G22222121000000
 0000001G222222F321000000
 00000031222GGF4413000000
-0000000311174IJ650000000
+0000000311174IJ670000000
 000000000777666666000000
 000000000777666600000000
 000000000777777100000000
-000888897777777798000000
-000888899999999998800000
-000888888888888888800000
+077558897777777798770000
+777777899999999998877000
+777777888888888888877000
+777777888888888888877000
 "#),
         ),
         rostro: Some((
@@ -93,7 +96,7 @@
 "#,
                     estilos: Some(r#"
 13D413
-4IJ650
+4IJ670
 666666
 666600
 "#),
@@ -107,7 +110,7 @@
 "#,
                     estilos: Some(r#"
 13D413
-4IJ650
+4IJ670
 666666
 66E600
 "#),
@@ -121,7 +124,7 @@
 "#,
                     estilos: Some(r#"
 134413
-4IJ650
+4IJ670
 666666
 66E600
 "#),
@@ -141,6 +144,74 @@ HH
 "#),
             ),
         )),
+        boca: Some((
+            origen: (x: 12, y: 9),
+            abierta: (
+                arte: r#"
+███▀
+▄▄▄▀
+"#,
+                estilos: Some(r#"
+666H
+CCC6
+"#),
+            ),
+            dientes: (
+                arte: r#"
+███━
+███ 
+"#,
+                estilos: Some(r#"
+666K
+7770
+"#),
+            ),
+            u: (
+                arte: r#"
+███⏺
+▄▄▄▀
+"#,
+                estilos: Some(r#"
+666E
+CCC6
+"#),
+            ),
+        )),
+        // Las partes del cuerpo: dónde puede ir el equipo (el casco y la
+        // armadura). Una letra por carácter de la base, como en estilos. Lo
+        // que no se marca no se dibuja.
+        //   .  ninguna
+        //   A  arriba de la cabeza
+        //   O  costado de la cabeza, donde está la oreja
+        //   C  cara
+        //   M  mejillas: las tapan los cascos con protección para los cachetes
+        //   U  cuello
+        //   P  pecho
+        //   D  brazo derecho, con el hombro: el de adelante, a la izquierda
+        //   I  brazo izquierdo, con el hombro: el de atrás, a la derecha,
+        //      medio tapado por el pecho
+        //   V  visera, arriba de los ojos
+        //   N  nuca: la parte de atrás de la cabeza
+        //   T  lo que sobresale hacia atrás desde la nuca (casco romano)
+        //   E  extensión de arriba: lo alto de los cascos cónicos o altos
+        //   R  crin
+        partes_del_cuerpo: Some(r#"
+........................
+...........RR...........
+.........RRRE...........
+......RRRRREEE..........
+......RR................
+.....R..................
+..............VVVV......
+...........OMCCC........
+.......TTNOOMMCC........
+......TTTNUUMMCC........
+.........UUUUUU.........
+.DDDD...PUUUUUUP..II....
+DDDDDD.............II...
+DDDDDD.............II...
+DDDDDD.............II...
+"#),
     )),
     politica: Ninguna,
 )

@@ -24,10 +24,19 @@ proyecto. La fuente principal de intención es el [diseño general](./diseno-gen
 | [`diseno/combate-carga-y-formacion.md`](./diseno/combate-carga-y-formacion.md) | Diseño propuesto: el bono por compañeros al lado, una sola forma de elegir casilla y la carga como carrera y choque. |
 | [`diseno/encuentros-evacuacion.md`](./diseno/encuentros-evacuacion.md) | Diseño propuesto: quién lleva a quién al salir, y cuándo volver por un compañero si los persiguen. |
 | [`diseno/combate-refactor-en-capas.md`](./diseno/combate-refactor-en-capas.md) | Diseño propuesto: el motor de encuentros en seis capas (mundo, reglas, contexto, mentes, pizarra y dirección) para que el combate sea rápido y pueda crecer. |
+| [`diseno/preparacion-antes-del-combate.md`](./diseno/preparacion-antes-del-combate.md) | ~~En discusión~~ Diseño completo (2026-12-28): la viñeta antes del combate donde el grupo espía, discute, elige el equipo y el jugador arma el plan. |
+| [`tecnica/acciones/21-preparacion-antes-del-combate.md`](./tecnica/acciones/21-preparacion-antes-del-combate.md) | Contrato técnico, implementado, de la preparación antes del combate: el espía, lo que sabe el grupo, las opciones, el equipo y la pantalla. |
+| [`planes/completados/2026-12-28-103-preparacion-antes-del-combate.md`](./planes/completados/2026-12-28-103-preparacion-antes-del-combate.md) | Etapas de la preparación antes del combate (PLAN-2026-103). |
+| [`diseno/equipo-sobre-el-retrato.md`](./diseno/equipo-sobre-el-retrato.md) | Implementado (2026-12-29): el equipo puesto sobre el busto del retrato; el mapa del cuerpo que marca el usuario, la armadura, el casco, el escudo y la lanza. |
+| [`tecnica/acciones/22-equipo-sobre-el-retrato.md`](./tecnica/acciones/22-equipo-sobre-el-retrato.md) | Contrato técnico, implementado, del equipo sobre el retrato: píxeles de medio carácter, partes de cada pieza, materiales y montaje. |
+| [`planes/completados/2026-12-29-105-equipo-sobre-el-retrato.md`](./planes/completados/2026-12-29-105-equipo-sobre-el-retrato.md) | Etapas del equipo sobre el retrato (PLAN-2026-105). |
+| [`diseno/armas-a-distancia.md`](./diseno/armas-a-distancia.md) | Aprobado (2026-12-29), sin código: jabalinas, arcos y cuchillos arrojadizos, en tres etapas: tirar, la IA que tira y la IA frente a quien tira. |
+| [`tecnica/acciones/23-armas-a-distancia.md`](./tecnica/acciones/23-armas-a-distancia.md) | Contrato técnico, propuesto, de las armas a distancia: la cuenta, la regla y la resolución del tiro, la IA, lo que se ve y el retrato. |
 | [`tecnica/acciones/16-combate-refactor-en-capas.md`](./tecnica/acciones/16-combate-refactor-en-capas.md) | Contrato técnico propuesto del refactor en capas: índice por casilla, perspectivas sin copias, pizarra del pulso, fases y contexto táctico. |
 | [`metodologia-desarrollo.md`](./metodologia-desarrollo.md) | Define cómo se diseñan, implementan y verifican los incrementos. |
 | [`contenido/`](./contenido/) | Contiene briefs creativos del mundo sin duplicar los datos RON concretos. |
 | [`tecnica/`](./tecnica/) | Contiene la arquitectura general y los diseños técnicos específicos. |
+| [`pendientes/`](./pendientes/) | Lo anotado para después, en dos listas: deuda técnica y mejoras futuras. |
 | [`planes/pendientes/`](./planes/pendientes/) | Contiene planes de implementación todavía no terminados. |
 | [`planes/completados/`](./planes/completados/) | Conserva los planes ya implementados y su resultado real. |
 | [`planes/PLANTILLA.md`](./planes/PLANTILLA.md) | Punto de partida obligatorio para un nuevo plan. |

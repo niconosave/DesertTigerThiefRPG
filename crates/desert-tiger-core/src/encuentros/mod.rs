@@ -11,12 +11,19 @@ mod memoria_vigilancia;
 use lectura::LecturaRivales;
 pub use lectura::{Lectura, Observado};
 mod elementos;
+mod equipo;
+pub use equipo::{
+    Arma, ArmaDistancia, Armadura, Casco, ClasePersonaje, ClasesDeParticipantes,
+    ClasesPersonaje, Cobertura, EntradasEspeciales, Equipo, Escudo, FormaDeGolpe,
+    IdClasePersonaje, Medio, Pieza, PiezaEquipo,
+};
 mod error;
 mod espacio;
 pub use error::ErrorEncuentro;
 mod generacion;
+pub mod preparacion;
 mod pulso;
-mod reglas;
+pub(crate) mod reglas;
 use pulso::ResultadoGolpes;
 #[cfg(test)]
 use reglas::mover::{movimientos_permitidos, repartir_destinos};
@@ -26,7 +33,9 @@ pub use generacion::{
     Terreno, TipoEscenario, ambientacion, claves_de_caracteristicas, deducir_tipo,
     escenarios_de_desarrollo, misiones_posibles, responsable,
 };
-pub use generacion::{CombateDePrueba, Inicio as InicioDePrueba, combates_de_prueba};
+pub use generacion::{
+    CombateDePrueba, Inicio as InicioDePrueba, combates_de_prueba, combates_extra_de_prueba,
+};
 #[cfg(test)]
 pub(crate) use generacion::{MapaPrueba, RecetaDePrueba};
 mod notas;
@@ -39,8 +48,9 @@ mod ubicacion;
 mod vigilancia;
 pub use combate::{DesenlaceComportamiento, EtapaCarga, MotivoComportamiento};
 pub use comportamientos::{ClaseAccion, Papel, TipoComportamiento};
+pub use conocimiento::AdondeLleva;
 pub use elementos::{AparienciaLocal, EnvolventeLocal};
-pub use notas::{IdPaso, PasoTactico};
+pub use notas::{CaminoDeInfiltracion, IdCamino, IdPaso, Ojos, ParaQue, PasoTactico, Vigilancia};
 pub use planes::{DireccionFicha, MotivoBloqueo};
 pub use resultado::{CausaFin, ResultadoBien, ResultadoEncuentro, ResultadoFicha};
 pub use seguimiento::{
@@ -102,11 +112,71 @@ pub enum EstadoPuerta {
     Abierta,
     Cerrada,
 }
+/// El tipo de una cerradura: da su nombre y qué tan difícil es de forzar
+/// (contrato 20, §5.4). Por ahora hay uno solo; los demás, y lo que sabe el
+/// ladrón para enfrentarlos, quedan para después.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TipoCerradura {
+    DeGuardas,
+}
+impl TipoCerradura {
+    pub fn nombre(self) -> &'static str {
+        match self {
+            TipoCerradura::DeGuardas => "cerradura de guardas",
+        }
+    }
+    /// Con el dado de 20, sale si da esto o más.
+    pub(crate) fn umbral(self) -> usize {
+        match self {
+            TipoCerradura::DeGuardas => 11,
+        }
+    }
+}
+/// La cerradura de una puerta. Los del lugar tienen la llave: solo frena al
+/// grupo.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Cerradura {
+    pub tipo: TipoCerradura,
+    pub echada: bool,
+}
+/// Derribar una puerta: sale si el dado de 20, con los bonos, da esto o más
+/// (contrato 20, §5.4).
+pub(crate) const UMBRAL_DERRIBAR: usize = 17;
+/// Derribar una puerta reforzada cuesta más (puertas de calle, §3.3).
+pub(crate) const UMBRAL_DERRIBAR_REFORZADA: usize = 19;
+
+impl Ficha {
+    /// Le quedan intentos para abrir una puerta con llave: forzarla, si es
+    /// cerrajero, o derribarla. Sin ellos, como quien falló trepando, sus
+    /// rutas no pasan por ahí.
+    pub(crate) fn abre_con_llave(&self) -> bool {
+        (self.cerrajero && self.fallos_forzando < MAX_FALLOS) || self.fallos_derribando < MAX_FALLOS
+    }
+}
+/// Qué puerta es, para cerrarla con llave mientras la gente duerme (diseño
+/// de las puertas de calle, §3.1). Se ven igual.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TipoPuerta {
+    /// Entre dos lugares de adentro.
+    #[default]
+    Adentro,
+    /// Da de afuera hacia adentro: la de una casa a la calle.
+    Calle,
+    /// La de la muralla de un fuerte: cuesta más derribarla.
+    Reforzada,
+}
+/// Lo que suma ser fuerte, y lo que suma llevar una maza, al derribar.
+pub(crate) const BONO_DERRIBAR: usize = 4;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ClaseElemento {
     PuertaManual {
         conexion: IdConexion,
+        tipo: TipoPuerta,
         estado: EstadoPuerta,
+        /// Sin cerradura, o forzada, es una puerta como cualquiera.
+        cerradura: Option<Cerradura>,
+        /// La derribaron: queda abierta para siempre.
+        derribada: bool,
     },
     Obstaculo,
     PresenciaProbable,
@@ -143,6 +213,13 @@ pub struct ContextoLocal {
     pub revision_conocimiento: u64,
     /// Notas tácticas del escenario.
     pub pasos: Vec<PasoTactico>,
+    /// Los espacios del asentamiento: adonde se viene (contrato 20, §4.1
+    /// bis).
+    pub recinto: BTreeSet<IdEspacio>,
+    /// Las calles por donde se llega al recinto.
+    pub calles_principales: BTreeSet<IdEspacio>,
+    /// Los caminos de infiltración que anotó la receta.
+    pub caminos: Vec<CaminoDeInfiltracion>,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PropositoPlan {
@@ -193,6 +270,11 @@ pub enum TipoPlan {
     Huir,
 }
 impl TipoPlan {
+    /// Los planes que entran por un camino de infiltración (contrato 20,
+    /// §11.10).
+    pub fn usa_caminos(self) -> bool {
+        matches!(self, TipoPlan::Infiltrarse | TipoPlan::Emboscar)
+    }
     /// Si el plan es del grupo del jugador.
     pub fn del_grupo(self) -> bool {
         matches!(
@@ -249,6 +331,18 @@ pub struct PlanLocal {
     pub avance: Avance,
     /// Oportunidades que el jugador ya respondió en este plan.
     pub respondidas: BTreeSet<Situacion>,
+    /// Infiltrándose: el camino de infiltración elegido, quién abre su
+    /// puerta con llave y los que ya se descartaron (contrato 20, §11.10).
+    pub ingreso: Ingreso,
+}
+/// El camino por el que el plan entra al recinto. Se elige una vez y no se
+/// cambia en el camino: si no sale, se descarta y se elige otro.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Ingreso {
+    pub elegido: Option<IdCamino>,
+    /// Quien fuerza o derriba la puerta con llave del elegido.
+    pub abre: Option<IdFicha>,
+    pub descartados: BTreeSet<IdCamino>,
 }
 /// El arrime de un bando antes de cargar: contra quién, quién guía, dónde
 /// queda el líder (el borde de la carrera) y la casilla de cada uno.
@@ -374,13 +468,26 @@ pub enum Situacion {
     SinAvance,
     /// Hay caídos que no se pudieron sacar.
     EvacuacionIncompleta { caidos: Vec<IdFicha> },
+    /// La puerta con llave resistió todos los intentos de `ficha`, y hay
+    /// otro camino sin pasar por ella (puertas de calle, §9).
+    PuertaResiste {
+        puerta: IdElementoLocal,
+        ficha: IdFicha,
+    },
+    /// `ficha` agotó sus intentos de trepar (o de saltar, con `salto`), y
+    /// hay otro camino sin trepadas ni saltos (puertas de calle, §10).
+    NoLograTrepar { ficha: IdFicha, salto: bool },
 }
 impl Situacion {
     /// Si puede volver a ofrecerse en el mismo plan después de respondida.
     pub fn repetible(&self) -> bool {
         matches!(
             self,
-            Self::Inactividad | Self::SinAvance | Self::EvacuacionIncompleta { .. }
+            Self::Inactividad
+                | Self::SinAvance
+                | Self::EvacuacionIncompleta { .. }
+                | Self::PuertaResiste { .. }
+                | Self::NoLograTrepar { .. }
         )
     }
 }
@@ -404,6 +511,10 @@ pub enum Opcion {
     Reintentar,
     Auxiliar,
     Abandonar,
+    /// Volver a intentar con la puerta que resistió.
+    SeguirIntentando,
+    /// Dejar la puerta y buscar otro camino.
+    OtroCamino,
 }
 /// Decisión que un plan le ofrece al jugador. Mientras está pendiente el
 /// encuentro no avanza.
@@ -423,6 +534,7 @@ impl Oportunidad {
             Opcion::Esperar,
             Opcion::Reintentar,
             Opcion::Auxiliar,
+            Opcion::OtroCamino,
         ]
         .into_iter()
         .find(|o| self.opciones.contains(o))
@@ -529,6 +641,17 @@ impl Identidad {
     }
 }
 
+/// Fallos seguidos que una ficha admite en cada acrobacia: al llegar a este
+/// tope ya no la intenta, hasta que logre moverse sin fallar (contrato 17).
+pub const MAX_FALLOS: u8 = 3;
+
+/// Las personalidades que cuentan al prepararse (contrato 21, §12).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Personalidad {
+    pub agresivo: bool,
+    pub cauto: bool,
+    pub ordenado: bool,
+}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Ficha {
     pub id: IdFicha,
@@ -551,6 +674,34 @@ pub struct Ficha {
     /// Duerme en una cama: no ve hasta que lo despiertan (contrato 15,
     /// 4.17).
     pub dormido: bool,
+    /// Cayó sobre una casilla ocupada sin hueco para empujar: está en el piso
+    /// sin ocupar su casilla (contrato 17). No es una herida.
+    pub derribado: bool,
+    /// Chequeos de trepada tirados y fallados seguidos. Al llegar a
+    /// `MAX_FALLOS`, esta ficha ya no trepa; vuelve a cero al moverse sin
+    /// fallar (contrato 17).
+    pub fallos_trepando: u8,
+    /// Chequeos de salto tirados y fallados seguidos, con su propia cuenta
+    /// separada de la trepada (contrato 17 §6.5).
+    pub fallos_saltando: u8,
+    /// Sabe forzar cerraduras (característica «cerrajero», contrato 20).
+    pub cerrajero: bool,
+    /// Característica «fuerte»: suma al derribar una puerta (contrato 20).
+    pub fuerte: bool,
+    /// Intentos de forzar una cerradura fallados seguidos, con su tope
+    /// `MAX_FALLOS`, como al trepar (contrato 20).
+    pub fallos_forzando: u8,
+    /// Golpes a una puerta fallados seguidos, con el mismo tope.
+    pub fallos_derribando: u8,
+    /// Su personalidad, para la preparación antes del combate (contrato 21,
+    /// §12).
+    pub personalidad: Personalidad,
+    /// Característica «explorador»: suma al espiar (contrato 21, §3.1).
+    pub explorador: bool,
+    /// Lo que lleva en este encuentro (contrato 18, §3).
+    pub equipo: Equipo,
+    /// Su clase de personaje; sin clase, quien no pelea.
+    pub clase_personaje: Option<IdClasePersonaje>,
 }
 impl Ficha {
     /// El actor del mundo, si no es un genérico.
@@ -622,7 +773,16 @@ impl Ficha {
         Some((lugar, quieto))
     }
     pub fn puede_actuar(&self) -> bool {
-        !self.cautivo && self.golpes < 2 && !self.salio && self.transportado_por.is_none()
+        !self.cautivo
+            && !self.derribado
+            && self.golpes < 2
+            && !self.salio
+            && self.transportado_por.is_none()
+    }
+    /// Sigue en el encuentro a los fines del cierre, aunque este pulso no
+    /// pueda actuar por estar derribado (contrato 17): todavía se levanta.
+    pub fn sigue_en_pie(&self) -> bool {
+        !self.muerto() && !self.salio && !self.cautivo && (self.puede_actuar() || self.derribado)
     }
     pub fn muerto(&self) -> bool {
         self.golpes >= 3
@@ -634,6 +794,15 @@ pub enum Desenlace {
     Retirada,
     Captura { captor: IdActor },
     Derrota,
+}
+/// Qué hizo un golpe (contrato 18, §7). Sin la persona ni el escudo, falla.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ResultadoGolpe {
+    Fallo,
+    /// Le llegó a la persona: la hiera o no.
+    Acierto,
+    EscudoDanado,
+    EscudoRoto,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Suceso {
@@ -648,6 +817,23 @@ pub enum Suceso {
         por: IdFicha,
         estado: EstadoPuerta,
     },
+    /// Forzó la cerradura: la puerta se abre (contrato 20, §5.4).
+    CerraduraForzada {
+        ficha: IdFicha,
+        elemento: IdElementoLocal,
+    },
+    /// La cerradura no cedió.
+    CerraduraResiste {
+        ficha: IdFicha,
+        elemento: IdElementoLocal,
+    },
+    /// Golpeó la puerta, y si la derribó. Cada golpe se oye hasta el alcance
+    /// del grito.
+    GolpeAPuerta {
+        ficha: IdFicha,
+        elemento: IdElementoLocal,
+        derribada: bool,
+    },
     ObjetoRecogido {
         por: IdFicha,
     },
@@ -660,11 +846,71 @@ pub enum Suceso {
         desde: Posicion,
         hasta: Posicion,
     },
+    /// Subió un nivel pegado a la pared (contrato 17).
+    Trepa {
+        ficha: IdFicha,
+        desde: Posicion,
+        hasta: Posicion,
+    },
+    /// Saltó sobre un hueco y aterrizó en el destino elegido (contrato 17).
+    Salto {
+        ficha: IdFicha,
+        desde: Posicion,
+        hasta: Posicion,
+    },
+    /// Entró, avanzó o salió nadando por la superficie del agua.
+    Nado {
+        ficha: IdFicha,
+        desde: Posicion,
+        hasta: Posicion,
+    },
+    /// Pasó por una ventana (contrato 20, §5.2).
+    Ventana {
+        ficha: IdFicha,
+        desde: Posicion,
+        hasta: Posicion,
+    },
+    /// El salto quedó corto junto a una pared y quedó agarrado de ella, sin
+    /// caer: ocupa esa casilla apoyada (contrato 17 §6.5).
+    Agarrado {
+        ficha: IdFicha,
+        en: Posicion,
+    },
+    /// Cayó al fallar una trepada (o al quedar incapacitado en la pared).
+    /// `dano` dice si la altura le aplicó un golpe común.
+    Caida {
+        ficha: IdFicha,
+        desde: Posicion,
+        hasta: Posicion,
+        dano: bool,
+    },
+    /// La caída no encontró hueco para empujar a quien estaba debajo: quedó
+    /// en el piso sin ocupar su casilla hasta levantarse (contrato 17).
+    Derribado {
+        ficha: IdFicha,
+        en: Posicion,
+    },
     Golpe {
         atacante: IdFicha,
         blanco: IdFicha,
-        acierto: bool,
         reaccion: bool,
+        forma: FormaDeGolpe,
+        resultado: ResultadoGolpe,
+    },
+    /// Una pieza le salvó una herida (contrato 18, §4.2).
+    Salvado {
+        ficha: IdFicha,
+        por: IdFicha,
+        pieza: Pieza,
+        /// De qué se salvó: un golpe o un tiro.
+        medio: Medio,
+    },
+    /// Un tiro que no acertó al blanco hirió a un compañero del que tiró,
+    /// pegado al blanco (contrato 23, §6.3). Lo sigue su `Herida`.
+    Desvio {
+        tirador: IdFicha,
+        blanco: IdFicha,
+        companero: IdFicha,
     },
     Recogido {
         ficha: IdFicha,
@@ -785,7 +1031,8 @@ pub enum Suceso {
 impl Suceso {
     pub fn es_progreso(&self) -> bool {
         match self {
-            Self::Golpe { acierto, .. } => *acierto,
+            // Dañar el escudo también es progreso.
+            Self::Golpe { resultado, .. } => *resultado != ResultadoGolpe::Fallo,
             Self::InteraccionPuerta { resultado, .. } => matches!(
                 resultado,
                 ResultadoPuerta::Cambiada | ResultadoPuerta::Concurrente { .. }
@@ -799,7 +1046,10 @@ impl Suceso {
             | Self::Quiebre { .. }
             | Self::Alerta { .. }
             | Self::CambioPlan { .. }
-            | Self::Eleccion { .. } => false,
+            | Self::Eleccion { .. }
+            | Self::Caida { .. }
+            | Self::Agarrado { .. }
+            | Self::Derribado { .. } => false,
             _ => true,
         }
     }
@@ -860,6 +1110,8 @@ pub struct Encuentro {
     /// Datos derivados (contrato 16, 4.1.6): no son parte de la identidad.
     derivados: Derivados,
     pub fichas: Vec<Ficha>,
+    /// Las clases de personaje del contenido (contrato 18, §3.1).
+    clases: std::sync::Arc<ClasesPersonaje>,
     pub objetivo: Option<IdFicha>,
     /// Quien manda a los defensores, si alguien lo hace: no siempre es el
     /// objetivo (en un rescate, el objetivo es el cautivo y manda su captor).
@@ -872,6 +1124,11 @@ pub struct Encuentro {
     /// Los espacios públicos: calles, plazas y amarre fuera del
     /// asentamiento. Lo demás es privado (contrato 15, 4.16.2).
     publicos: BTreeSet<IdEspacio>,
+    /// Alguien del grupo conoce las entradas especiales del lugar. Se
+    /// calcula al generar (contrato 21, §3.4).
+    conoce_especiales: bool,
+    /// El lugar es civilizado; si no, es del campo (contrato 21, §3.1).
+    pub civilizado: bool,
     /// Los vigías con razón para desconfiar del grupo por quién es: dan la
     /// alarma al verlo en cualquier casilla (contrato 15, 4.16.2).
     desconfian: BTreeSet<IdFicha>,
@@ -879,6 +1136,13 @@ pub struct Encuentro {
     pub pulso: u64,
     pub descubierta: bool,
     espacios_descubiertos: BTreeSet<IdEspacio>,
+    /// Los descubiertos que solo contó el espía: el grupo todavía no los vio
+    /// (contrato 21, §4).
+    espacios_de_oidas: BTreeSet<IdEspacio>,
+    /// Las entradas especiales que el espía adelantó con su chequeo.
+    caminos_adelantados: BTreeSet<IdCamino>,
+    /// El camino que eligió el jugador para ir escondido.
+    camino_preferido: Option<IdCamino>,
     /// Terreno que recuerda el grupo, por casilla (orden de `celdas`);
     /// `None` = nunca visto. Vacío hasta el primer recuerdo.
     memoria_terreno: Vec<Option<Celda>>,
@@ -945,7 +1209,25 @@ pub struct Encuentro {
 enum Intento {
     Esperar,
     Mover(Posicion),
-    Atacar(usize),
+    /// Un nivel pegado a la pared (contrato 17). El chequeo se resuelve en la
+    /// fase de movimiento, no al proponer.
+    Trepar(Posicion),
+    /// Un salto sobre un hueco al destino elegido (contrato 17 §6.5). El
+    /// chequeo único se resuelve en la fase de movimiento; si falla, el
+    /// destino real lo fija el margen.
+    Saltar(Posicion),
+    /// Entrar, cruzar o salir de agua profunda; no consume chequeo.
+    Nadar(Posicion),
+    /// Pasar por una ventana; no consume chequeo (contrato 20, §5.2).
+    Ventana(Posicion),
+    /// Forzar la cerradura de una puerta: solo un cerrajero (contrato 20).
+    Forzar(IdElementoLocal),
+    /// Golpear una puerta con la llave echada para derribarla.
+    Derribar(IdElementoLocal),
+    /// A quién y cómo (contrato 18, §4.1).
+    Atacar(usize, FormaDeGolpe),
+    /// Tirarle a alguien con el arma a distancia (contrato 23, §6).
+    Tirar(usize, FormaDeGolpe),
     Recoger(usize),
     /// Dejar en el suelo a quien se carga.
     Soltar,
@@ -968,6 +1250,10 @@ fn distancia(a: Posicion, b: Posicion) -> u16 {
 /// Fichas detenidas, fichas que cedieron y casillas reservadas por los ceses.
 type GolpesResueltos = (BTreeSet<usize>, BTreeSet<usize>, BTreeSet<Posicion>);
 impl Encuentro {
+    /// Las clases de personaje del contenido (contrato 18, §3.1).
+    pub fn clases(&self) -> &std::sync::Arc<ClasesPersonaje> {
+        &self.clases
+    }
     /// Huella del estado tras un pulso (FNV-1a de 64 bits): sirve para
     /// comprobar que un refactor no cambia el comportamiento (contrato 16).
     pub fn huella_pulso(&self) -> u64 {
@@ -1117,6 +1403,9 @@ impl Encuentro {
             .filter(|&id| self.espacio_observable(id))
             .collect();
         self.recordar_espacios(&observables);
+        // Al empezar y en cada pulso: los caminos que conoce el grupo
+        // cambian con lo que descubre, no solo cuando descubre algo nuevo.
+        self.recordar_caminos();
         // Lo que está pegado a alguien del grupo también se ve, aunque sea
         // de un espacio todavía sin descubrir (la puerta del umbral).
         let presentes: Vec<Posicion> = self
@@ -1146,6 +1435,41 @@ impl Encuentro {
 
     /// Guarda en la memoria del grupo el terreno de esos espacios, como
     /// está ahora.
+    /// Quien conoce un camino de infiltración sabe por dónde pasa: recuerda
+    /// sus casillas y las de al lado, la pared que se trepa incluida, aunque
+    /// sean de un espacio que no descubrió (contrato 20, §4.3).
+    pub(super) fn recordar_caminos(&mut self) {
+        if self.memoria_terreno.len() != self.celdas.len() {
+            self.memoria_terreno.resize(self.celdas.len(), None);
+        }
+        let dims = self.indice_mundo().dims;
+        let casillas: BTreeSet<Posicion> = self
+            .caminos_conocidos()
+            .flat_map(|c| c.casillas.iter().copied())
+            .collect();
+        for q in casillas {
+            for dz in -1i32..=1 {
+                for dy in -1i32..=1 {
+                    for dx in -1i32..=1 {
+                        let v = Posicion {
+                            x: (i32::from(q.x) + dx).max(0) as u16,
+                            y: (i32::from(q.y) + dy).max(0) as u16,
+                            z: (i32::from(q.z) + dz).max(0) as u16,
+                        };
+                        let Some(c) = dims.casilla(v) else {
+                            continue;
+                        };
+                        let nueva = Some(self.celdas[c.indice()]);
+                        if self.memoria_terreno[c.indice()] != nueva {
+                            self.memoria_terreno[c.indice()] = nueva;
+                            self.version_memoria += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     pub(super) fn recordar_espacios(&mut self, espacios: &BTreeSet<IdEspacio>) {
         let _perfil = crate::perfil::medir("recordar_espacios");
         if espacios.is_empty() {
@@ -1363,7 +1687,12 @@ impl Encuentro {
             if mundo.ubicacion_actor(actor) != Some(mundo.ubicacion_grupo())
                 || golpes != f.golpes
                 || f.ataque != if tiene("fuerte") { 2 } else { 0 }
+                || f.fuerte != tiene("fuerte")
+                || f.cerrajero != tiene("cerrajero")
                 || f.defensa != if tiene("agil") { 2 } else { 0 }
+                // Un evento no le cambia la clase en medio del encuentro
+                // (contrato 18, §3.3).
+                || candidato.clases.de_actor(a.caracteristicas()).ok() != f.clase_personaje
             {
                 return Err("el evento desincroniza el actor y su ficha".into());
             }
@@ -2634,6 +2963,19 @@ mod pruebas {
         );
         assert_eq!(e, inicial);
     }
+    /// La ficha guarda la clase que le da el mundo; si no coincide, el
+    /// evento desincroniza (contrato 18, §3.3).
+    #[test]
+    fn la_clase_de_la_ficha_sigue_al_actor() {
+        let m = mundo(3, 2);
+        let mut e =
+            Encuentro::nuevo_de_prueba(&m, &[actor(0), actor(1)], actor(2), &[], &mut Dado(19))
+                .unwrap();
+        assert_eq!(e.fichas[0].clase_personaje, Some(e.clases().sin_clase()));
+        assert!(e.aplicar_comandos(&[], &m).is_ok());
+        e.fichas[0].clase_personaje = None;
+        assert!(e.aplicar_comandos(&[], &m).is_err());
+    }
     #[test]
     fn companeros_rodean_al_aliado_que_ya_combate() {
         let m = mundo(4, 3);
@@ -2773,7 +3115,15 @@ mod pruebas {
         assert_eq!(
             e.sucesos
                 .iter()
-                .filter(|s| matches!(s, Suceso::Golpe { acierto: true, .. }))
+                .filter(|s| {
+                    matches!(
+                        s,
+                        Suceso::Golpe {
+                            resultado: ResultadoGolpe::Acierto,
+                            ..
+                        }
+                    )
+                })
                 .count(),
             2
         );
@@ -3365,6 +3715,130 @@ mod pruebas {
                 ..
             }
         )));
+    }
+
+    #[test]
+    fn la_vista_llega_a_otras_alturas_pero_no_atraviesa_un_piso() {
+        let e = Encuentro::fijo_matar(
+            &mundo(2, 1),
+            &[actor(0)],
+            actor(1),
+            &[],
+            &mut Dado(0),
+            RecetaDePrueba::Prueba(MapaPrueba::DosAlturas),
+        )
+        .unwrap();
+        let en = |x, y, z| Posicion { x, y, z };
+        // Desde el borde de la plataforma se ve la planta baja.
+        assert!(e.suelo(en(13, 11, 1)));
+        assert!(e.ve(en(18, 9, 4), (-1, 0), en(13, 11, 1)));
+        // Desde abajo no se ve a quien está arriba, a través del piso.
+        assert!(e.suelo(en(24, 8, 4)));
+        assert!(!e.ve(en(22, 8, 1), (1, 0), en(24, 8, 4)));
+        // A la misma altura, como siempre.
+        assert!(e.ve(en(20, 8, 4), (1, 0), en(24, 8, 4)));
+    }
+
+    #[test]
+    fn verlo_colgado_de_una_pared_da_la_alarma_tambien_en_la_calle() {
+        let mut e = Encuentro::fijo_matar(
+            &mundo(2, 1),
+            &[actor(0)],
+            actor(1),
+            &[],
+            &mut Dado(0),
+            RecetaDePrueba::Prueba(MapaPrueba::DosAlturas),
+        )
+        .unwrap();
+        let en = |x, y, z| Posicion { x, y, z };
+        let calle = e.espacio_en(en(3, 5, 1)).unwrap();
+        e.publicos.insert(calle);
+        let guardia = e.fichas[1].clone();
+        // Colgado del muro del borde, sobre la calle.
+        let colgado = en(1, 5, 2);
+        assert!(!e.suelo(colgado) && mundo::terreno::en_pared(&e, colgado));
+        assert!(!e.alarma_en(&guardia, en(3, 5, 1)));
+        assert!(!e.privada(colgado), "la pared da a la calle");
+        assert!(e.alarma_en(&guardia, colgado));
+    }
+
+    #[test]
+    fn puerta_con_llave_se_fuerza_o_se_derriba_y_el_golpe_se_oye_lejos() {
+        let armar = || {
+            let mut e = Encuentro::fijo_matar(
+                &mundo(2, 1),
+                &[actor(0)],
+                actor(1),
+                &[],
+                &mut Dado(0),
+                RecetaDePrueba::Prueba(MapaPrueba::Palacio),
+            )
+            .unwrap();
+            if let ClaseElemento::PuertaManual { cerradura, .. } = &mut e.elementos[0].clase {
+                *cerradura = Some(Cerradura {
+                    tipo: TipoCerradura::DeGuardas,
+                    echada: true,
+                });
+            }
+            e.fichas[0].posicion = Posicion { x: 10, y: 8, z: 1 };
+            e.fichas[1].posicion = Posicion { x: 18, y: 8, z: 1 };
+            e.sucesos.clear();
+            e
+        };
+        let puerta = IdElementoLocal(0);
+        let abierta = |e: &Encuentro| {
+            matches!(
+                e.elementos[0].clase,
+                ClaseElemento::PuertaManual {
+                    estado: EstadoPuerta::Abierta,
+                    ..
+                }
+            )
+        };
+        let mut intentos = vec![Intento::Esperar; 2];
+        // El grupo no la abre como cualquier puerta.
+        let mut e = armar();
+        intentos[0] = Intento::Abrir(puerta);
+        let antes = e.fichas.clone();
+        e.abrir(0, &antes, &intentos);
+        assert!(!abierta(&e));
+        // Forzar: solo un cerrajero, contra la cerradura de guardas (11).
+        intentos[0] = Intento::Forzar(puerta);
+        e.forzar(0, &antes, &intentos, &mut Dado(10)).unwrap();
+        assert!(!abierta(&e), "sin ser cerrajero no la fuerza");
+        e.fichas[0].cerrajero = true;
+        let antes = e.fichas.clone();
+        e.forzar(0, &antes, &intentos, &mut Dado(9)).unwrap();
+        assert!(!abierta(&e));
+        assert_eq!(e.fichas[0].fallos_forzando, 1);
+        e.forzar(0, &antes, &intentos, &mut Dado(10)).unwrap();
+        assert!(abierta(&e));
+        assert!(
+            e.sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::CerraduraForzada { .. }))
+        );
+        // Derribar: cualquiera, contra 17, con 4 por ser fuerte.
+        let mut e = armar();
+        intentos[0] = Intento::Derribar(puerta);
+        let antes = e.fichas.clone();
+        e.derribar(0, &antes, &intentos, &mut Dado(15)).unwrap();
+        assert!(!abierta(&e));
+        assert_eq!(e.fichas[0].fallos_derribando, 1);
+        // Cada golpe se oye hasta el alcance del grito: el guardia, a siete
+        // pasos, va a mirar sin enterarse.
+        e.vigilar(&mut Dado(0)).unwrap();
+        assert!(
+            e.sucesos
+                .iter()
+                .any(|s| matches!(s, Suceso::Oye { guardia, .. } if *guardia == e.fichas[1].id))
+        );
+        assert!(!e.enterado(e.fichas[1].id));
+        e.fichas[0].fuerte = true;
+        let antes = e.fichas.clone();
+        e.derribar(0, &antes, &intentos, &mut Dado(12)).unwrap();
+        assert!(abierta(&e));
+        assert!(e.cambiar_puerta(puerta, EstadoPuerta::Cerrada, 0).is_err());
     }
 
     #[test]

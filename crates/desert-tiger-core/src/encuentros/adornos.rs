@@ -88,8 +88,12 @@ adornos! {
     Cana => "cana", Mueble;
     Papiro => "papiro", Mueble;
     Tronco => "tronco", Mueble;
-    // La ventana deja ver y tirar, no pasar (contrato 15, 4.15).
+    // La ventana deja ver y pasar sin tirada, no caminar (contrato 20,
+    // §5.2).
     Ventana => "ventana", Mueble;
+    // La aspillera deja ver y tirar, pero es muy angosta para pasar
+    // (contrato 20, §5.2).
+    Aspillera => "aspillera", Mueble;
     // Altos.
     Estanteria => "estanteria", Alto;
     Armero => "armero", Alto;

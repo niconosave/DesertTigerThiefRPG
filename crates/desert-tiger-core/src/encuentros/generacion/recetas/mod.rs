@@ -107,7 +107,7 @@ impl Receta {
         ambiente: &BTreeSet<Ambiente>,
         azar: &mut dyn FuenteAzar,
     ) -> Result<Plano, ErrorEncuentro> {
-        match self {
+        let mut plano = match self {
             #[cfg(test)]
             Self::Prueba(mapa) => mapa.construir(),
             Self::Descampado => descampado::construir(ambiente, azar),
@@ -124,7 +124,11 @@ impl Receta {
             }
             Self::Fuerte(terreno) => fuerte::construir(terreno, ambiente, azar),
             Self::Vacia(vacia) => vacia.construir(),
-        }
+        }?;
+        // El recinto es información de contexto: sigue después de generar
+        // (contrato 20, §4.1 bis).
+        plano.contexto.recinto = plano.asentamiento.clone();
+        Ok(plano)
     }
 
     /// El tipo que dibuja la receta, para las pruebas y el escenario forzado

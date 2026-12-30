@@ -26,7 +26,7 @@ pub(super) struct Comunicacion {
     pub orden_musica: Arc<AtomicU32>,
     pub estado_musica: Arc<AtomicU64>,
     /// Sonidos de combate pendientes; el hilo de audio los toma sin esperar.
-    pub sonidos: Arc<Mutex<Vec<u8>>>,
+    pub sonidos: Arc<Mutex<Vec<u32>>>,
     pub pasos: Arc<AtomicU8>,
 }
 impl Comunicacion {
@@ -125,7 +125,7 @@ impl MotorAudio {
                 .ordenar(if self.orden & FOGATA != 0 { id } else { 0 });
         }
     }
-    pub(super) fn sonar(&mut self, codigo: u8) {
+    pub(super) fn sonar(&mut self, codigo: u32) {
         if self.orden != CERRAR
             && let Some(sonido) = SonidoCombate::desde(codigo)
         {

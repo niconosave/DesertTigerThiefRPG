@@ -5,6 +5,7 @@ mod agua;
 mod animacion;
 mod arte_lugares;
 mod audio;
+mod boca;
 mod barcos;
 mod campamento;
 mod caravanas;
@@ -17,9 +18,11 @@ mod graficos;
 mod interfaz;
 mod musica_campamento;
 mod planificacion_rutas;
+mod preparacion;
 mod recursos;
 mod trafico_decorativo;
 mod trazado;
+mod vestidor;
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -67,7 +70,10 @@ where
     I: IntoIterator<Item = S>,
     S: Into<String>,
 {
-    let opciones = analizar_argumentos(argumentos)?;
+    // `--vestidor`: la vista de prueba del equipo puesto (contrato 22, §9).
+    let argumentos: Vec<String> = argumentos.into_iter().map(Into::into).collect();
+    let vestidor = argumentos.iter().any(|a| a == "--vestidor");
+    let opciones = analizar_argumentos(argumentos.into_iter().filter(|a| a != "--vestidor"))?;
     let raiz_visual = Path::new("assets/terminal");
     let recursos = RecursosVisuales::cargar_modo(raiz_visual, opciones.graficos)
         .map_err(|error| ErrorTerminal(format!("recursos visuales: {error}")))?;
@@ -82,6 +88,9 @@ where
     let catalogo = desert_tiger_app::CatalogoAdornos::cargar(&opciones.contenido)
         .map_err(|error| ErrorTerminal(format!("adornos: {error}")))?;
     let _ = encuentro::CATALOGO.set(catalogo);
+    let equipo = desert_tiger_app::CatalogoEquipo::cargar(&opciones.contenido)
+        .map_err(|error| ErrorTerminal(format!("equipo: {error}")))?;
+    let _ = preparacion::CATALOGO_EQUIPO.set(equipo);
     let retratos = graficos::cargar_retratos(raiz_visual, opciones.graficos, &contenido)
         .map_err(|error| ErrorTerminal(format!("retratos alternativos: {error}")))?;
     let configuracion = ConfiguracionPartida { semilla: None };
@@ -106,6 +115,14 @@ where
             faltante.como_str()
         )));
     }
+    if vestidor {
+        return vestidor::ejecutar(
+            vestidor::con_todos(partida.mundo_visible().clone(), &contenido),
+            recursos,
+            opciones.esquema,
+            opciones.fondo_negro,
+        );
+    }
     let audio = audio::preparar(!opciones.sin_audio, Path::new("assets/audio"))
         .map_err(|error| ErrorTerminal(format!("recursos sonoros: {error}")))?;
     ejecutar_interactivo(
@@ -126,7 +143,8 @@ struct Opciones {
     fondo_negro: bool,
     sin_audio: bool,
     /// `--combates [filtro]`: la serie de combates de prueba en vez de la
-    /// partida; el filtro vacío los juega todos.
+    /// partida; el filtro vacío los juega todos. Con filtro también se
+    /// encuentran los combates extra (p. ej. `--combates "Tres travesías"`).
     combates: Option<String>,
 }
 
@@ -530,7 +548,9 @@ mod pruebas {
                     VistaSesion::PresentandoEvento(_) | VistaSesion::EsperandoDecisionEvento(_) => {
                         panic!("catálogo vacío inesperado")
                     }
-                    VistaSesion::ResultadosCombates(_) => panic!("resultados inesperados"),
+                    VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    panic!("resultados inesperados")
+                }
                     VistaSesion::Fatal(fatal) => panic!("sesión fatal: {}", fatal.mensaje),
                 };
             }

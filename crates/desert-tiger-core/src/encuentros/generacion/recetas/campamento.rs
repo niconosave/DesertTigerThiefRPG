@@ -39,6 +39,8 @@ const ALTO_RECINTO: (u16, u16) = (15, 16);
 const BORDE: u16 = 2;
 /// Ancho de la barrera: lo que mide cada puente o abertura.
 const BARRANCO: u16 = 2;
+/// Cuántos niveles baja el zanjón: se cruza bajando y trepando.
+const HONDO: u16 = 2;
 /// Pasos hacia afuera del recinto hasta donde sigue el terreno: la barrera
 /// y las dos casillas de la rampa que puede seguir al puente.
 const ALREDEDOR: u16 = BARRANCO + 2;
@@ -46,7 +48,7 @@ const ALREDEDOR: u16 = BARRANCO + 2;
 const CLARO: u16 = 3;
 
 /// Un lado del recinto.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Lado {
     Oeste,
     Este,
@@ -180,7 +182,7 @@ pub(crate) fn construir(
         .ok_or("recinto sobre un hueco")?;
     trazado.despejar(ocupado);
     match barrera {
-        Barrera::Barranco => trazado.poner(barranco, Casilla::Hueco),
+        Barrera::Barranco => trazado.poner(barranco, Casilla::Hueco { piso, hondo: HONDO }),
         Barrera::Foso => {
             trazado.poner(
                 barranco,
@@ -233,6 +235,7 @@ pub(crate) fn construir(
     );
     tiendas(&mut p, &recinto, azar)?;
 
+    let lugares_de_paso: Vec<(Lado, u16)> = pasos.clone();
     for (lado, u) in pasos {
         puente(
             &mut p,
@@ -245,6 +248,15 @@ pub(crate) fn construir(
             (id_ladera, id_recinto),
         );
     }
+
+    caminos(
+        &mut p,
+        &recinto,
+        barrera,
+        &lugares_de_paso,
+        (id_ladera, id_recinto, id_corral),
+        azar,
+    )?;
 
     salida(&mut p, id_ladera, entrada);
     let honor = en((fogata.0, cy + 1));
@@ -487,6 +499,124 @@ fn puente(
     if barrera != Barrera::Loma {
         p.conexion(separa.0, separa.1, recorrido);
     }
+}
+
+/// La casilla más alta de la columna donde se puede estar parado.
+fn pie(p: &Plano, (x, y): (u16, u16)) -> Option<Posicion> {
+    (0..p.altura)
+        .rev()
+        .map(|z| Posicion { x, y, z })
+        .find(|q| mundo::terreno::suelo(p, *q))
+}
+
+/// Un camino de infiltración en línea recta del terreno de afuera hasta
+/// `hasta`, por la fila o la columna de `u` en `lado`: la cadena la arman las
+/// reglas del terreno dentro de esa línea. Si no hay, no se pone.
+#[allow(clippy::too_many_arguments)]
+fn en_linea(
+    p: &mut Plano,
+    r: &Recinto,
+    lado: Lado,
+    u: u16,
+    hasta: (u16, u16),
+    nombre: &str,
+    (desde, hacia): (IdEspacio, IdEspacio),
+    ojos: Ojos,
+    vigilancia: Vigilancia,
+) {
+    let inicio = r.afuera(lado, u, ALREDEDOR);
+    let linea = |q: Posicion| match lado {
+        Lado::Oeste | Lado::Este => q.y == u,
+        Lado::Norte | Lado::Sur => q.x == u,
+    };
+    let Some(desde_pie) = pie(p, inicio) else {
+        return;
+    };
+    let Some(casillas) = p.cadena(desde_pie, |q| (q.x, q.y) == hasta, linea) else {
+        return;
+    };
+    let id = IdCamino(p.contexto.caminos.len() as u16);
+    p.contexto.caminos.push(CaminoDeInfiltracion {
+        id,
+        nombre: nombre.into(),
+        casillas,
+        desde,
+        hacia,
+        para: ParaQue::Entrar,
+        ojos,
+        vigilancia,
+    });
+}
+
+/// Los caminos de infiltración del campamento (contrato 20, §11.12): con el
+/// foso, nadarlo; con la loma, trepar la barranca, los dos lejos de los
+/// pasos; con el zanjón, bajar y trepar del otro lado, también lejos; y por
+/// detrás del corral, si ningún paso lo ve, salvo con el zanjón.
+fn caminos(
+    p: &mut Plano,
+    r: &Recinto,
+    barrera: Barrera,
+    pasos: &[(Lado, u16)],
+    (afuera, campamento, corral): (IdEspacio, IdEspacio, IdEspacio),
+    azar: &mut dyn FuenteAzar,
+) -> Result<(), ErrorEncuentro> {
+    // Lejos de los pasos: en otro lado, o a más de cuatro casillas.
+    let mut lugares = vec![];
+    for lado in [Lado::Oeste, Lado::Este, Lado::Norte, Lado::Sur] {
+        let (a, b) = r.largo(lado);
+        for u in a + 2..=b - 2 {
+            if pasos
+                .iter()
+                .all(|&(l, pu)| l != lado || u.abs_diff(pu) > 4 + BARRANCO)
+            {
+                lugares.push((lado, u));
+            }
+        }
+    }
+    if !lugares.is_empty() {
+        let (lado, u) = lugares[sortear(azar, lugares.len())?];
+        let (nombre, hasta) = match barrera {
+            Barrera::Foso => ("foso", r.afuera(lado, u, 0)),
+            Barrera::Barranco => ("zanjón", r.afuera(lado, u, 0)),
+            _ => ("loma", r.afuera(lado, u, 0)),
+        };
+        en_linea(
+            p,
+            r,
+            lado,
+            u,
+            hasta,
+            nombre,
+            (afuera, campamento),
+            Ojos::Aventurero,
+            Vigilancia::Poco,
+        );
+    }
+    // Por detrás del corral (ejemplo del usuario): el corral está contra la
+    // barrera; se la cruza frente al cerco y se trepa el cerco por atrás.
+    let lado = if r.reflejado { Lado::Este } else { Lado::Oeste };
+    let cruce = r.afuera(lado, r.cy, 1);
+    // Con el zanjón no (contrato 20, §11.12).
+    let ve_un_paso = barrera == Barrera::Barranco
+        || pasos.iter().any(|&(l, u)| {
+            let q = r.afuera(l, u, 1);
+            q.0.abs_diff(cruce.0).max(q.1.abs_diff(cruce.1)) <= vigilancia::ALCANCE_VISTA
+        });
+    if !ve_un_paso {
+        let adentro = (r.x(r.zona.x0 + BORDE + 1), r.cy);
+        en_linea(
+            p,
+            r,
+            lado,
+            r.cy,
+            adentro,
+            "por detrás del corral",
+            (afuera, corral),
+            Ojos::Especial,
+            Vigilancia::CasiNunca,
+        );
+    }
+    Ok(())
 }
 
 /// El nombre del terreno de afuera.

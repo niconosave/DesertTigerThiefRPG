@@ -38,6 +38,8 @@ struct Retrato<'a> {
     paleta: &'a RawValue,
     #[serde(borrow)]
     base: Base<'a>,
+    #[serde(borrow, default, deserialize_with = "campo_presente")]
+    partes_del_cuerpo: Option<&'a RawValue>,
 }
 
 #[derive(Deserialize)]
@@ -203,11 +205,44 @@ fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
         let anterior = leer_arte(retrato.base.arte)?;
         // Mantener el tamaño anterior como mínimo conserva los anclajes de las capas.
         let dimensiones = (anterior[0].len() as u16, anterior.len() as u16);
-        let (base, nuevos) = construir_grafico(escena, &paleta, dimensiones)?;
+        let anteriores: Option<String> = retrato.base.estilos.map(leer_raw).transpose()?.flatten();
+        let anteriores = anteriores.as_deref().map(filas);
+        let (base, nuevos) = construir_grafico(
+            escena,
+            &paleta,
+            dimensiones,
+            anteriores.as_deref().map(|e| (anterior.as_slice(), e)),
+        )?;
         cambios.push((
             rango(documento, retrato.base.arte),
             bloque_grafico(&base.arte),
         ));
+        // Las partes del cuerpo las marca el diseñador: no se tocan. Solo si
+        // el dibujo creció (crece hacia la derecha y hacia abajo), la grilla
+        // se completa con «.» para seguir coincidiendo con el arte.
+        let nuevas = (
+            escena.ancho.max(dimensiones.0) as usize,
+            escena.alto.max(dimensiones.1) as usize,
+        );
+        if let Some(valor) = retrato.partes_del_cuerpo
+            && nuevas != (dimensiones.0 as usize, dimensiones.1 as usize)
+            && let Some(texto) = leer_raw::<Option<String>>(valor)?
+        {
+            let mut grilla = filas(&texto);
+            grilla.resize(nuevas.1, Vec::new());
+            let texto = grilla
+                .into_iter()
+                .map(|mut fila| {
+                    fila.resize(nuevas.0, '.');
+                    fila.into_iter().collect::<String>()
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            cambios.push((
+                rango(documento, valor),
+                format!("Some({})", bloque_grafico(&texto)),
+            ));
+        }
         let estilos = bloque_estilos(&base);
         if let Some(original) = retrato.base.estilos {
             cambios.push((rango(documento, original), estilos));
@@ -233,7 +268,7 @@ fn actualizar(documento: &str, escena: &Escena) -> io::Result<String> {
             cambios.push((inicio..inicio, entradas));
         }
     } else {
-        let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0))?;
+        let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0), None)?;
         let nuevo = format!("Some({})", retrato_nuevo(&base, &paleta)?);
         cambios.push((rango(documento, actor.retrato), nuevo));
     }
@@ -254,7 +289,7 @@ fn crear_actor(ruta: &Path, escena: &Escena) -> io::Result<String> {
         .ok_or_else(|| {
             invalido("Usá un nombre como guardia_del_puerto.ron para un actor nuevo.")
         })?;
-    let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0))?;
+    let (base, paleta) = construir_grafico(escena, &BTreeMap::new(), (0, 0), None)?;
     let actor = ActorNuevo {
         clave: nombre.to_owned(),
         nombre: nombre.replace('_', " "),
@@ -288,6 +323,7 @@ fn construir_grafico(
     escena: &Escena,
     paleta: &BTreeMap<char, Estilo>,
     minimo: (u16, u16),
+    anteriores: Option<(&[Vec<char>], &[Vec<char>])>,
 ) -> io::Result<(Grafico, BTreeMap<char, ColorRon>)> {
     let lienzo = escena.rasterizar();
     let mut claves = BTreeMap::new();
@@ -317,6 +353,32 @@ fn construir_grafico(
                 return Err(invalido(format!(
                     "Glifo no admitido en ({x}, {y}): {glifo:?}."
                 )));
+            }
+            // Si el carácter no cambió, se escribe como estaba: su letra y su
+            // estilo. Así el archivo no cambia sin motivo. No cambió si se ve
+            // igual (un espacio con fondo se guarda como un bloque lleno: es
+            // lo mismo) o si era y sigue siendo un espacio sin fondo.
+            let anterior = anteriores.and_then(|(glifos, letras)| {
+                let (y, x) = (y as usize, x as usize);
+                let letra = *letras.get(y)?.get(x)?;
+                Some((*glifos.get(y)?.get(x)?, letra, *paleta.get(&letra)?))
+            });
+            if let Some((glifo_anterior, letra, estilo_anterior)) = anterior {
+                let antes = crate::escena::Celda {
+                    glifo: glifo_anterior,
+                    estilo: estilo_anterior,
+                }
+                .para_arte();
+                let igual = antes.glifo == glifo && antes.estilo == estilo;
+                let vacio = glifo == ' '
+                    && estilo.fondo.is_none()
+                    && glifo_anterior == ' '
+                    && estilo_anterior.fondo.is_none();
+                if igual || vacio {
+                    arte.push(glifo_anterior);
+                    estilos.push(letra);
+                    continue;
+                }
             }
             arte.push(glifo);
             let clave = match claves.entry(estilo) {
@@ -442,6 +504,7 @@ fn leer_paleta(valor: &RawValue) -> io::Result<BTreeMap<char, Estilo>> {
             let terminal = |nombre: &str| {
                 crate::color::ColorTerminal::TODOS
                     .into_iter()
+                    .chain([crate::color::ColorTerminal::Reset])
                     .find(|c| c.nombre() == nombre)
             };
             Ok((
@@ -459,6 +522,7 @@ fn leer_paleta(valor: &RawValue) -> io::Result<BTreeMap<char, Estilo>> {
 fn leer_color(color: &str) -> io::Result<Rgb> {
     if let Some(c) = crate::color::ColorTerminal::TODOS
         .into_iter()
+        .chain([crate::color::ColorTerminal::Reset])
         .find(|c| c.nombre() == color)
     {
         return Ok(c.rgb());
@@ -496,6 +560,72 @@ mod pruebas {
     const PRINCIPE: &str = include_str!("../../../content/base/actors/principe_perdido.ron");
     const ZAHRIM: &str = include_str!("../../../content/base/actors/zahrim.ron");
     const LUGAR: &str = include_str!("../../../content/base/places/tazar.ron");
+
+    /// Los retratos del grupo se abren y se guardan sin cambios: se
+    /// conservan las caras, el parpadeo, la boca, las partes del cuerpo y el
+    /// color «reset».
+    #[test]
+    fn abre_y_guarda_los_retratos_del_grupo_sin_perder_nada() {
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base/actors");
+        let carpeta = std::env::temp_dir().join(format!("editor-grupo-{}", std::process::id()));
+        fs::create_dir_all(&carpeta).unwrap();
+        for nombre in ["bandido.ron", "sirviente.ron", "principe_perdido.ron"] {
+            let original = fs::read_to_string(raiz.join(nombre)).unwrap();
+            let escena = abrir(&raiz.join(nombre), original.clone()).unwrap();
+            let destino = carpeta.join(nombre);
+            fs::write(&destino, &original).unwrap();
+            let guardado = exportar(&escena, &destino).unwrap().documento;
+            for campo in [
+                "partes_del_cuerpo",
+                "parpadeo",
+                "boca",
+                "rostro",
+                "\"reset\"",
+            ] {
+                assert_eq!(
+                    guardado.contains(campo),
+                    original.contains(campo),
+                    "{nombre}: {campo}"
+                );
+            }
+            assert_eq!(
+                guardado, original,
+                "{nombre} cambió al guardarlo sin tocarlo"
+            );
+        }
+        let _ = fs::remove_dir_all(&carpeta);
+    }
+
+    /// Si el dibujo crece, las partes del cuerpo marcadas quedan como
+    /// estaban y la grilla se completa con «.».
+    #[test]
+    fn las_partes_del_cuerpo_quedan_si_el_dibujo_crece() {
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base/actors");
+        let original = fs::read_to_string(raiz.join("bandido.ron")).unwrap();
+        let mut escena = abrir(&raiz.join("bandido.ron"), original.clone()).unwrap();
+        escena.ancho += 2;
+        escena.alto += 1;
+        let carpeta = std::env::temp_dir().join(format!("editor-crece-{}", std::process::id()));
+        fs::create_dir_all(&carpeta).unwrap();
+        let destino = carpeta.join("bandido.ron");
+        fs::write(&destino, &original).unwrap();
+        let guardado = exportar(&escena, &destino).unwrap().documento;
+        let _ = fs::remove_dir_all(&carpeta);
+        let grilla = |texto: &str| {
+            let inicio = texto.find("partes_del_cuerpo: Some(r#\"\n").unwrap() + 28;
+            let fin = inicio + texto[inicio..].find("\n\"#").unwrap();
+            texto[inicio..fin]
+                .lines()
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        };
+        let (antes, despues) = (grilla(&original), grilla(&guardado));
+        assert_eq!(despues.len(), antes.len() + 1);
+        for (fila, nueva) in antes.iter().zip(&despues) {
+            assert_eq!(*nueva, format!("{fila}.."));
+        }
+        assert_eq!(despues.last().unwrap(), &".".repeat(antes[0].len() + 2));
+    }
 
     #[test]
     fn conserva_colores_de_terminal_y_rgb_como_estilos_distintos() {

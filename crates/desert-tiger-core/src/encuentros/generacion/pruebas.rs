@@ -438,7 +438,14 @@ fn a_lo_sumo_32_fichas_descartando_primero_a_los_posibles() {
         ps.last().map(|p| p.identidad),
         Some(Identidad::Actor(actor(31)))
     );
-    let e = Encuentro::generar(&m, &situacion(Mision::Matar(actor(2))), 0, &mut Fija(0)).unwrap();
+    let e = Encuentro::generar(
+        &m,
+        &ClasesPersonaje::de_prueba(),
+        &situacion(Mision::Matar(actor(2))),
+        0,
+        &mut Fija(0),
+    )
+    .unwrap();
     assert_eq!(e.fichas.len(), 32);
 }
 
@@ -583,8 +590,14 @@ fn los_guardias_genericos_pelean_y_los_sirvientes_no() {
             )
             .bien(2, &["tesoro"])
             .mundo();
-        let e =
-            Encuentro::generar(&m, &situacion(Mision::Matar(actor(2))), 0, &mut Fija(0)).unwrap();
+        let e = Encuentro::generar(
+            &m,
+            &ClasesPersonaje::de_prueba(),
+            &situacion(Mision::Matar(actor(2))),
+            0,
+            &mut Fija(0),
+        )
+        .unwrap();
         let (sirvientes, guardias): (Vec<_>, Vec<_>) = e
             .fichas
             .iter()
@@ -640,6 +653,7 @@ fn la_guardia_personal_esta_junto_al_jefe_aunque_falten_centinelas() {
     for semilla in 0..4 {
         let e = Encuentro::generar(
             &m,
+            &ClasesPersonaje::de_prueba(),
             &situacion(Mision::Matar(actor(2))),
             semilla,
             &mut Fija(0),
@@ -666,6 +680,7 @@ fn el_calabozo_se_vigila_solo_si_hay_prisioneros() {
         for semilla in 0..4 {
             let e = Encuentro::generar(
                 &m,
+                &ClasesPersonaje::de_prueba(),
                 &situacion(Mision::Matar(actor(2))),
                 semilla,
                 &mut Fija(0),
@@ -673,7 +688,15 @@ fn el_calabozo_se_vigila_solo_si_hay_prisioneros() {
             .unwrap();
             let en_el_calabozo = espacios_de_los_defensores(&e)
                 .iter()
-                .filter(|(i, n)| matches!(i, Identidad::Generico { .. }) && n == "calabozo")
+                .filter(|(i, n)| {
+                    matches!(
+                        i,
+                        Identidad::Generico {
+                            clase: ClaseGenerico::Guardia,
+                            ..
+                        }
+                    ) && n == "calabozo"
+                })
                 .count();
             assert_eq!(en_el_calabozo, usize::from(prisionero), "semilla {semilla}");
         }
@@ -690,11 +713,29 @@ fn el_reparto_no_depende_de_la_mision() {
         .mundo();
     for semilla in 0..3 {
         let puestos = |mision| {
-            let e = Encuentro::generar(&m, &situacion(mision), semilla, &mut Fija(0)).unwrap();
+            let e = Encuentro::generar(
+                &m,
+                &ClasesPersonaje::de_prueba(),
+                &situacion(mision),
+                semilla,
+                &mut Fija(0),
+            )
+            .unwrap();
             let mut ps: Vec<(Identidad, Posicion)> = e
                 .fichas
                 .iter()
                 .filter(|f| !f.aliado && !f.cautivo)
+                // Los sirvientes no: donde empieza a trabajar uno le deja
+                // lugar a lo que se guarda, y eso sí depende de la misión.
+                .filter(|f| {
+                    !matches!(
+                        f.identidad,
+                        Identidad::Generico {
+                            clase: ClaseGenerico::Sirviente,
+                            ..
+                        }
+                    )
+                })
                 .filter_map(|f| Some((f.identidad, e.vigia(f.id)?.rutina()[0].en)))
                 .collect();
             ps.sort();
@@ -716,7 +757,15 @@ fn generar_valida_la_mision() {
     f.fuera = vec![2];
     f.muertos = vec![3];
     let m = f.mundo();
-    let generar = |mision| Encuentro::generar(&m, &situacion(mision), 1, &mut Lcg(0));
+    let generar = |mision| {
+        Encuentro::generar(
+            &m,
+            &ClasesPersonaje::de_prueba(),
+            &situacion(mision),
+            1,
+            &mut Lcg(0),
+        )
+    };
     let detalle = |r: Result<Encuentro, ErrorEncuentro>| match r {
         Err(ErrorEncuentro::ReferenciaInvalida { detalle, .. }) => detalle,
         otro => panic!("{otro:?}"),
@@ -731,7 +780,13 @@ fn generar_valida_la_mision() {
         "blanco del grupo"
     );
     let m = Ficticio::nuevo(&[], 2).mundo();
-    let r = Encuentro::generar(&m, &situacion(Mision::Rescatar(actor(2))), 1, &mut Lcg(0));
+    let r = Encuentro::generar(
+        &m,
+        &ClasesPersonaje::de_prueba(),
+        &situacion(Mision::Rescatar(actor(2))),
+        1,
+        &mut Lcg(0),
+    );
     assert_eq!(detalle(r), "cautivo sin captor");
 }
 
@@ -748,8 +803,10 @@ fn el_mismo_lugar_da_el_mismo_terreno() {
             .con(TipoRelacion::GuardiaDe, a(4), a(2))
             .mundo();
         let s = situacion(Mision::Matar(actor(2)));
-        let uno = Encuentro::generar(&m, &s, 77, &mut Lcg(1)).unwrap();
-        let otro = Encuentro::generar(&m, &s, 77, &mut Lcg(9)).unwrap();
+        let uno =
+            Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 77, &mut Lcg(1)).unwrap();
+        let otro =
+            Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 77, &mut Lcg(9)).unwrap();
         assert_eq!(uno.celdas, otro.celdas, "{rasgos:?}");
         assert_eq!(uno.contexto, otro.contexto, "{rasgos:?}");
         assert_eq!(uno.tipo, tipo::deducir_tipo(&m, &s));
@@ -757,9 +814,11 @@ fn el_mismo_lugar_da_el_mismo_terreno() {
     // En el descampado, otra semilla de lugar da otra disposición.
     let m = Ficticio::nuevo(&[], 1).mundo();
     let s = situacion(Mision::Matar(actor(2)));
-    let primero = Encuentro::generar(&m, &s, 0, &mut Lcg(0)).unwrap().celdas;
+    let primero = Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 0, &mut Lcg(0))
+        .unwrap()
+        .celdas;
     assert!((1..8).any(|semilla| {
-        Encuentro::generar(&m, &s, semilla, &mut Lcg(0))
+        Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, semilla, &mut Lcg(0))
             .unwrap()
             .celdas
             != primero
@@ -780,8 +839,14 @@ fn el_descampado_se_genera_con_cualquier_semilla() {
                 Mision::Rescatar(actor(2)),
                 Mision::Robar(objeto()),
             ] {
-                let e = Encuentro::generar(&m, &situacion(mision), semilla, &mut Lcg(semilla))
-                    .unwrap_or_else(|e| panic!("{rasgos:?} {semilla} {mision:?}: {e:?}"));
+                let e = Encuentro::generar(
+                    &m,
+                    &ClasesPersonaje::de_prueba(),
+                    &situacion(mision),
+                    semilla,
+                    &mut Lcg(semilla),
+                )
+                .unwrap_or_else(|e| panic!("{rasgos:?} {semilla} {mision:?}: {e:?}"));
                 assert_eq!(e.tipo.terreno, Terreno::Descampado);
                 assert_eq!(e.tipo.asentamiento, Asentamiento::Ninguno);
                 assert_eq!(e.validar_geometria(), Ok(()));
@@ -960,10 +1025,16 @@ fn un_puesto_por_acceso_del_blanco() {
                         Mision::Robar(objeto()),
                     ] {
                         let s = situacion(mision);
-                        let e = Encuentro::generar(&m, &s, semilla, &mut Lcg(semilla))
-                            .unwrap_or_else(|e| {
-                                panic!("{rasgos:?} {gobierna} {semilla} {n} {mision:?}: {e:?}")
-                            });
+                        let e = Encuentro::generar(
+                            &m,
+                            &ClasesPersonaje::de_prueba(),
+                            &s,
+                            semilla,
+                            &mut Lcg(semilla),
+                        )
+                        .unwrap_or_else(|e| {
+                            panic!("{rasgos:?} {gobierna} {semilla} {n} {mision:?}: {e:?}")
+                        });
                         let guardias = e
                             .fichas
                             .iter()
@@ -1576,6 +1647,323 @@ fn los_terrenos_y_sus_campamentos_se_generan_con_cualquier_semilla() {
     }
 }
 
+/// Los caminos de infiltración del palacio (contrato 20, §11.12): ventanas
+/// en la fachada, la alcantarilla de ladrón con su reja con llave, y nadie
+/// fijo en la reja salvo el carcelero en un rescate (§11.2).
+#[test]
+fn el_palacio_tiene_ventanas_y_una_alcantarilla_de_ladron() {
+    // Sin prisionero no hay carcelero (contrato 20, §1).
+    let mundo = |prisionero: bool| {
+        let mut f = Ficticio::nuevo(&["civilizado"], 8)
+            .con(
+                TipoRelacion::Gobierna,
+                a(2),
+                ExtremoRelacion::Lugar(lugar(0)),
+            )
+            .con(
+                TipoRelacion::LlevadoPor,
+                ExtremoRelacion::Objeto(objeto()),
+                a(2),
+            );
+        if prisionero {
+            f = f.con(TipoRelacion::PrisioneroDe, a(7), a(2));
+        }
+        for g in 3..6 {
+            f = f.con(TipoRelacion::GuardiaDe, a(g), a(2));
+        }
+        f.bien(2, &["tesoro", "grande"]).mundo()
+    };
+    for mision in [Mision::Robar(objeto()), Mision::Rescatar(actor(7))] {
+        let m = mundo(matches!(mision, Mision::Rescatar(_)));
+        for s in 0..6u64 {
+            let e = Encuentro::generar(
+                &m,
+                &ClasesPersonaje::de_prueba(),
+                &situacion(mision),
+                s,
+                &mut Lcg(s),
+            )
+            .unwrap();
+            let caso = format!("{mision:?} {s}");
+            let caminos = &e.contexto.caminos;
+            assert!(
+                caminos
+                    .iter()
+                    .any(|c| c.nombre == "ventana de los aposentos"),
+                "{caso}: al menos una ventana"
+            );
+            let cloaca = caminos
+                .iter()
+                .find(|c| c.nombre == "alcantarilla")
+                .unwrap_or_else(|| panic!("{caso}: sin alcantarilla"));
+            assert_eq!(cloaca.ojos, Ojos::Especial, "{caso}");
+            assert!(
+                e.elementos.iter().any(|el| matches!(
+                    el.clase,
+                    ClaseElemento::PuertaManual {
+                        cerradura: Some(Cerradura { echada: true, .. }),
+                        ..
+                    }
+                )),
+                "{caso}: la reja tiene llave"
+            );
+            // La reja es la casilla donde la cadena entra al recinto.
+            let reja = cloaca.casillas[cloaca.casillas.len() - 2];
+            let junto_a_la_reja = e
+                .fichas
+                .iter()
+                .filter_map(|f| e.vigia(f.id))
+                .filter(|v| {
+                    let p = v.rutina()[0].en;
+                    !v.de_ronda()
+                        && p.z.abs_diff(reja.z) <= 1
+                        && p.x.abs_diff(reja.x).max(p.y.abs_diff(reja.y)) <= 3
+                })
+                .count();
+            if matches!(mision, Mision::Robar(_)) {
+                assert_eq!(junto_a_la_reja, 0, "{caso}: nadie fijo junto a la reja");
+            }
+        }
+    }
+}
+
+/// Sabiendo a qué recinto vino, el grupo no explora las casas y va primero
+/// a las calles principales (contrato 20, §11.9).
+#[test]
+fn explorar_el_palacio_no_entra_a_las_casas() {
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    for s in 0..6u64 {
+        let mut e = Encuentro::generar(
+            &m,
+            &ClasesPersonaje::de_prueba(),
+            &situacion(Mision::Matar(actor(2))),
+            s,
+            &mut Lcg(s),
+        )
+        .unwrap();
+        assert!(!e.contexto.recinto.is_empty());
+        let i = e.fichas.iter().position(|f| f.aliado).unwrap();
+        // Con todo lo de afuera a la vista, también las casas.
+        let afuera: Vec<IdEspacio> = e
+            .contexto
+            .espacios
+            .iter()
+            .map(|x| x.id)
+            .filter(|x| !e.contexto.recinto.contains(x))
+            .collect();
+        let casas = afuera
+            .iter()
+            .filter(|x| e.adonde_lleva(**x) == AdondeLleva::Privado)
+            .count();
+        assert!(casas > 0, "semilla {s}: hay casas");
+        let p = e.frontera_exploracion(i).expect("algo para explorar");
+        let lleva = e.adonde_lleva(e.espacio_en(p).unwrap());
+        assert_eq!(lleva, AdondeLleva::CallePrincipal, "semilla {s}");
+        // Descubiertas las calles principales, sigue por el recinto.
+        e.espacios_descubiertos
+            .extend(e.contexto.calles_principales.clone());
+        if let Some(p) = e.frontera_exploracion(i) {
+            let lleva = e.adonde_lleva(e.espacio_en(p).unwrap());
+            assert_ne!(lleva, AdondeLleva::Privado, "semilla {s}");
+        }
+    }
+}
+
+/// Juega una infiltración en el palacio hasta que alguien del grupo entra
+/// al recinto, o hasta que algo la corta. Devuelve el encuentro, el pulso y
+/// si había alarma al entrar.
+fn infiltrar_palacio(
+    s: u64,
+    preparar: impl Fn(&mut Encuentro),
+) -> (Encuentro, Option<(u64, bool)>, Vec<Suceso>) {
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    let mut e = Encuentro::generar(
+        &m,
+        &ClasesPersonaje::de_prueba(),
+        &situacion(Mision::Robar(objeto())),
+        s,
+        &mut Lcg(s),
+    )
+    .unwrap();
+    e.ir_escondido();
+    preparar(&mut e);
+    let mut azar = Lcg(s ^ 0x9e37);
+    let mut sucesos = vec![];
+    while e.pulso < 400 && e.desenlace.is_none() && !e.bloqueado {
+        if e.direccion.oportunidad.is_some() || !e.direccion.decision_evacuacion.is_empty() {
+            break;
+        }
+        e.avanzar(&mut azar).unwrap();
+        sucesos.extend(e.sucesos.iter().cloned());
+        if e.fichas
+            .iter()
+            .any(|f| f.aliado && !f.cautivo && e.en_el_recinto(f.posicion))
+        {
+            let alarma = e.alarma;
+            return (e.clone(), Some((e.pulso, alarma)), sucesos);
+        }
+    }
+    (e, None, sucesos)
+}
+
+/// Con una semilla fija, el grupo entra al palacio por un camino de
+/// infiltración, sin alarma hasta estar adentro (contrato 20, §4.3).
+#[test]
+fn infiltrarse_en_el_palacio_entra_por_la_ventana() {
+    let (e, entro, sucesos) = infiltrar_palacio(0, |_| {});
+    let (_, alarma) = entro.expect("entra al recinto");
+    assert!(!alarma, "sin alarma hasta estar adentro");
+    assert!(
+        sucesos.iter().any(|s| matches!(s, Suceso::Ventana { .. })),
+        "pasó por la ventana"
+    );
+    let plan = e.plan_activo(true).unwrap();
+    assert!(plan.ingreso.descartados.is_empty());
+}
+
+/// Sin ladrón no va a los caminos de ladrón; con ladrón y cerrajero, la
+/// alcantarilla va primero; con ladrón y sin cerrajero, uno que se pasa en
+/// silencio va antes que la reja que hay que derribar (contrato 20, §11.10).
+#[test]
+fn el_plan_elige_el_camino_segun_quien_va() {
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    let mut e = Encuentro::generar(
+        &m,
+        &ClasesPersonaje::de_prueba(),
+        &situacion(Mision::Robar(objeto())),
+        1,
+        &mut Lcg(1),
+    )
+    .unwrap();
+    e.espacios_descubiertos
+        .extend(e.contexto.calles_principales.clone());
+    e.recordar_espacios(&e.contexto.calles_principales.clone());
+    let nombre = |e: &Encuentro, cerrajero: bool| {
+        let mut e = e.clone();
+        for f in e.fichas.iter_mut().filter(|f| f.aliado) {
+            f.cerrajero = cerrajero;
+        }
+        let afuera: Vec<Ficha> = e.fichas.iter().filter(|f| f.aliado).cloned().collect();
+        let afuera: Vec<&Ficha> = afuera.iter().collect();
+        let id = e.elegir_camino(&afuera, &BTreeSet::new()).unwrap();
+        e.camino(id).unwrap().nombre.clone()
+    };
+    assert!(e.caminos_conocidos().all(|c| c.ojos == Ojos::Aventurero));
+    assert_eq!(nombre(&e, true), "ventana de los aposentos");
+    e.conoce_especiales = true;
+    assert!(e.caminos_conocidos().any(|c| c.ojos == Ojos::Especial));
+    assert_eq!(nombre(&e, true), "alcantarilla");
+    // La cerradura cuenta cuando el grupo vio la reja (§11.3).
+    assert_eq!(nombre(&e, false), "alcantarilla");
+    let reja = e
+        .elementos
+        .iter()
+        .find(|el| {
+            matches!(
+                el.clase,
+                ClaseElemento::PuertaManual {
+                    cerradura: Some(_),
+                    ..
+                }
+            )
+        })
+        .cloned()
+        .unwrap();
+    e.memoria_elementos.insert(reja.id, reja);
+    assert_eq!(nombre(&e, true), "alcantarilla");
+    assert_eq!(nombre(&e, false), "ventana de los aposentos");
+}
+
+/// Con un ladrón cerrajero, el grupo va por la alcantarilla y fuerza la
+/// reja; sin ventanas a mano y sin cerrajero, la derriba (contrato 20, §5.4).
+#[test]
+fn por_la_alcantarilla_se_fuerza_o_se_derriba_la_reja() {
+    for cerrajero in [true, false] {
+        let (_, _, sucesos) = infiltrar_palacio(1, |e| {
+            e.conoce_especiales = true;
+            for f in e.fichas.iter_mut().filter(|f| f.aliado) {
+                f.cerrajero = cerrajero;
+            }
+            // Sin ventanas: queda la reja.
+            if !cerrajero {
+                e.contexto.caminos.retain(|c| c.ojos == Ojos::Especial);
+            }
+        });
+        // Forzar puede salir bien o no: lo que importa es que lo intenta.
+        let forzo = sucesos.iter().any(|s| {
+            matches!(
+                s,
+                Suceso::CerraduraForzada { .. } | Suceso::CerraduraResiste { .. }
+            )
+        });
+        let golpeo = sucesos
+            .iter()
+            .any(|s| matches!(s, Suceso::GolpeAPuerta { .. }));
+        assert_eq!(
+            (forzo, golpeo),
+            (cerrajero, !cerrajero),
+            "cerrajero {cerrajero}"
+        );
+    }
+}
+
+/// Los caminos de infiltración del puerto, el fuerte y el campamento
+/// (contrato 20, §11.12): se generan válidos y aparecen los de cada receta;
+/// con el zanjón, el campamento no tiene el del corral.
+#[test]
+fn las_demas_recetas_tienen_sus_caminos() {
+    use super::recetas::gran_puerto::Puesto;
+    let fluvial = BTreeSet::from([Ambiente::Fluvial]);
+    let nada = BTreeSet::new();
+    let casos: [(recetas::Receta, &BTreeSet<Ambiente>, &[&str]); 5] = [
+        (
+            recetas::Receta::GranPuerto(Puesto::Aduana),
+            &nada,
+            &["alcantarilla", "muro del depósito", "muro de la terraza"],
+        ),
+        (
+            recetas::Receta::Fuerte(Terreno::Descampado),
+            &nada,
+            &["poterna", "tramo de muralla"],
+        ),
+        (
+            recetas::Receta::Campamento(Terreno::Ribera, Defensa::Cavada),
+            &fluvial,
+            &["foso", "por detrás del corral"],
+        ),
+        (
+            recetas::Receta::Campamento(Terreno::Descampado, Defensa::Elevada),
+            &nada,
+            &["loma", "por detrás del corral"],
+        ),
+        (
+            recetas::Receta::Campamento(Terreno::Descampado, Defensa::Cavada),
+            &nada,
+            &["zanjón"],
+        ),
+    ];
+    for (receta, ambiente, esperados) in casos {
+        let mut vistos: BTreeMap<String, u32> = BTreeMap::new();
+        for s in 0..16u64 {
+            let p = receta
+                .construir(ambiente, &mut Lcg(s))
+                .unwrap_or_else(|e| panic!("{receta:?} {s}: {e:?}"));
+            for c in &p.contexto.caminos {
+                *vistos.entry(c.nombre.clone()).or_default() += 1;
+            }
+            let e = Encuentro::desde_plano_de_prueba(p);
+            assert_eq!(e.validar_geometria(), Ok(()), "{receta:?} {s}");
+        }
+        println!("{receta:?}: {vistos:?}");
+        let nombres: BTreeSet<&str> = vistos.keys().map(String::as_str).collect();
+        assert_eq!(
+            nombres,
+            esperados.iter().copied().collect(),
+            "{receta:?}: {vistos:?}"
+        );
+    }
+}
+
 /// Cómo terminan los ataques al palacio nuevo, por misión y respuesta, y por
 /// dónde pasó el grupo.
 #[test]
@@ -1629,7 +2017,14 @@ fn barrido(m: &Mundo) {
     ] {
         for opcion in [Opcion::Cargar, Opcion::PorElObjetivo, Opcion::Defenderse] {
             for s in 0..8u64 {
-                let mut e = Encuentro::generar(m, &situacion(mision), s, &mut Lcg(s)).unwrap();
+                let mut e = Encuentro::generar(
+                    m,
+                    &ClasesPersonaje::de_prueba(),
+                    &situacion(mision),
+                    s,
+                    &mut Lcg(s),
+                )
+                .unwrap();
                 let mut azar = Lcg(s ^ 0x9e37);
                 let mut niveles = BTreeSet::new();
                 while e.pulso < 600 && e.desenlace.is_none() && !e.bloqueado {
@@ -1701,7 +2096,7 @@ fn un_sirviente_que_ve_al_grupo_da_la_alarma_no_pelea_y_huye() {
         hora: 19,
         ..situacion(Mision::Matar(actor(2)))
     };
-    let mut e = Encuentro::generar(&m, &s, 0, &mut Fija(0)).unwrap();
+    let mut e = Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 0, &mut Fija(0)).unwrap();
     let sirviente = e.fichas.iter().find(|f| f.presente).unwrap().id;
     assert!(
         e.vigia(sirviente).is_some(),
@@ -1758,7 +2153,14 @@ fn un_sirviente_que_ve_al_grupo_da_la_alarma_no_pelea_y_huye() {
 #[test]
 fn un_generico_que_captura_captura_en_nombre_del_jefe() {
     let m = palacio().bien(2, &["tesoro"]).mundo();
-    let e = Encuentro::generar(&m, &situacion(Mision::Matar(actor(2))), 0, &mut Fija(0)).unwrap();
+    let e = Encuentro::generar(
+        &m,
+        &ClasesPersonaje::de_prueba(),
+        &situacion(Mision::Matar(actor(2))),
+        0,
+        &mut Fija(0),
+    )
+    .unwrap();
     let guardia = e
         .fichas
         .iter()
@@ -1930,12 +2332,26 @@ fn la_gente_sale_en_las_calles_y_la_guardia_solo_con_gobernante() {
     };
     let mut con_guardia = false;
     for semilla in 0..6 {
-        let e = Encuentro::generar(&calles_gobernadas(true), &s, 0, &mut Lcg(semilla)).unwrap();
+        let e = Encuentro::generar(
+            &calles_gobernadas(true),
+            &ClasesPersonaje::de_prueba(),
+            &s,
+            0,
+            &mut Lcg(semilla),
+        )
+        .unwrap();
         let (gente, guardia) = cuenta_de_la_calle(&e);
         assert!((4..=6).contains(&gente), "barrio viejo: {gente}");
         assert!(guardia == 0 || guardia == 2, "de a dos: {guardia}");
         con_guardia |= guardia == 2;
-        let e = Encuentro::generar(&calles_gobernadas(false), &s, 0, &mut Lcg(semilla)).unwrap();
+        let e = Encuentro::generar(
+            &calles_gobernadas(false),
+            &ClasesPersonaje::de_prueba(),
+            &s,
+            0,
+            &mut Lcg(semilla),
+        )
+        .unwrap();
         assert_eq!(cuenta_de_la_calle(&e).1, 0, "sin gobernante no hay guardia");
     }
     assert!(con_guardia);
@@ -1946,7 +2362,9 @@ fn la_gente_no_alarma_al_ver_y_si_al_ver_un_golpe_y_la_guardia_acude() {
     let s = situacion(Mision::Matar(actor(2)));
     let m = calles_gobernadas(true);
     let mut e = (0..20)
-        .map(|semilla| Encuentro::generar(&m, &s, 0, &mut Lcg(semilla)).unwrap())
+        .map(|semilla| {
+            Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 0, &mut Lcg(semilla)).unwrap()
+        })
         .find(|e| cuenta_de_la_calle(e).1 > 0)
         .expect("alguna semilla con guardia de la ciudad");
     let g = e
@@ -1990,8 +2408,9 @@ fn la_gente_no_alarma_al_ver_y_si_al_ver_un_golpe_y_la_guardia_acude() {
     e.sucesos.push(Suceso::Golpe {
         atacante: intruso,
         blanco: e.objetivo.unwrap(),
-        acierto: true,
         reaccion: false,
+        forma: FormaDeGolpe::principal(&Equipo::default()),
+        resultado: ResultadoGolpe::Acierto,
     });
     e.vigilar(&mut azar).unwrap();
     assert!(e.enterado(g.id), "ver un golpe alarma");
@@ -2012,12 +2431,16 @@ fn en_la_calle_solo_desconfia_quien_tiene_razon() {
         if enemigo {
             f = f.con(TipoRelacion::EnemigoDe, a(0), a(2));
         }
-        let mut e = Encuentro::generar(&f.mundo(), &s, 0, &mut Lcg(1)).unwrap();
-        let esperado = if enemigo {
-            TipoPlan::Emboscar
-        } else {
-            TipoPlan::Asaltar
-        };
+        let mut e = Encuentro::generar(
+            &f.mundo(),
+            &ClasesPersonaje::de_prueba(),
+            &s,
+            0,
+            &mut Lcg(1),
+        )
+        .unwrap();
+        // El grupo ya no se esconde solo (contrato 21, §8.1).
+        let esperado = TipoPlan::Asaltar;
         assert!(
             e.direccion.planes.iter().any(|p| p.tipo == esperado),
             "{enemigo}"
@@ -2076,7 +2499,7 @@ fn trabajan_en_el_puerto_y_en_el_fuerte_y_ven_al_grupo() {
     let m = Ficticio::nuevo(&["civilizado", "granPuerto"], 3)
         .rasgo(2, "estibador")
         .mundo();
-    let mut e = Encuentro::generar(&m, &s, 0, &mut Lcg(1)).unwrap();
+    let mut e = Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 0, &mut Lcg(1)).unwrap();
     let trabajadores: Vec<IdFicha> = e
         .fichas
         .iter()
@@ -2112,7 +2535,7 @@ fn trabajan_en_el_puerto_y_en_el_fuerte_y_ven_al_grupo() {
             ExtremoRelacion::Lugar(lugar(0)),
         )
         .mundo();
-    let mut e = Encuentro::generar(&m, &s, 0, &mut Lcg(1)).unwrap();
+    let mut e = Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 0, &mut Lcg(1)).unwrap();
     let soldados: Vec<IdFicha> = e
         .fichas
         .iter()
@@ -2138,7 +2561,7 @@ fn en_las_calles_la_gente_va_y_viene_y_de_noche_duerme_en_casa() {
             hora,
             ..situacion(Mision::Matar(actor(2)))
         };
-        Encuentro::generar(&m, &s, 0, &mut Lcg(1)).unwrap()
+        Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 0, &mut Lcg(1)).unwrap()
     };
     let gente = |e: &Encuentro| {
         e.fichas
@@ -2171,7 +2594,7 @@ fn de_noche_el_sirviente_duerme_no_ve_y_lo_despierta_un_grito() {
         hora: 1,
         ..situacion(Mision::Matar(actor(2)))
     };
-    let mut e = Encuentro::generar(&m, &s, 0, &mut Fija(0)).unwrap();
+    let mut e = Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 0, &mut Fija(0)).unwrap();
     // Siempre queda algún guardia despierto.
     let despierto = e
         .fichas
@@ -2216,4 +2639,664 @@ fn de_noche_el_sirviente_duerme_no_ve_y_lo_despierta_un_grito() {
     e.enterados.insert(despierto);
     e.vigilar(&mut Fija(0)).unwrap();
     assert!(!e.ficha(s.id).unwrap().dormido && e.enterado(s.id));
+}
+
+/// Emboscar en el fuerte, sin ladrón: elige el tramo de muralla, lo trepa
+/// y entra sin alarma. Quien conoce el camino recuerda la pared que trepa
+/// (contrato 20, §4.3 y §11.10).
+#[test]
+fn emboscar_en_el_fuerte_trepa_el_tramo_de_muralla() {
+    let m = Ficticio::nuevo(&["fortaleza"], 3)
+        .con(
+            TipoRelacion::Gobierna,
+            a(2),
+            ExtremoRelacion::Lugar(lugar(0)),
+        )
+        .mundo();
+    let s = situacion(Mision::Matar(actor(2)));
+    let mut e = Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &s, 0, &mut Lcg(0)).unwrap();
+    e.ir_escondido();
+    let mut azar = Lcg(0x9e37);
+    let mut trepo = false;
+    while e.pulso < 120 && e.desenlace.is_none() && !e.bloqueado {
+        e.avanzar(&mut azar).unwrap();
+        assert_eq!(
+            e.plan_activo(true).map(|p| p.tipo),
+            Some(TipoPlan::Emboscar)
+        );
+        trepo |= e.sucesos.iter().any(|x| matches!(x, Suceso::Trepa { .. }));
+        if let Some(f) = e
+            .fichas
+            .iter()
+            .find(|f| f.aliado && e.en_el_recinto(f.posicion))
+        {
+            assert!(trepo && !e.alarma, "entra trepando y sin alarma");
+            let espacio = e.espacio_en(f.posicion).unwrap();
+            assert_eq!(
+                e.contexto.espacios[usize::from(espacio.0)].nombre,
+                "camino de ronda"
+            );
+            return;
+        }
+    }
+    panic!("no entró");
+}
+
+/// Emboscar en el campamento elevado en ladera: el grupo entra por la loma
+/// sin descartarla. Conoce las casillas del camino desde el principio,
+/// aunque no descubra nada nuevo, y quien ya subió no vuelve a bajar hacia
+/// el mirador (contrato 20, §11.10).
+#[test]
+fn emboscar_en_el_campamento_sube_por_la_loma() {
+    let m = Ficticio::nuevo(&["fortaleza"], 3)
+        .con(
+            TipoRelacion::Gobierna,
+            a(2),
+            ExtremoRelacion::Lugar(lugar(0)),
+        )
+        .mundo();
+    let s = situacion(Mision::Matar(actor(2)));
+    let esc = super::escenarios_de_desarrollo()
+        .iter()
+        .find(|e| e.nombre == "Campamento elevado en ladera")
+        .unwrap();
+    let mut e = Encuentro::generar_forzado(
+        &m,
+        &ClasesPersonaje::de_prueba(),
+        &s,
+        1,
+        Some(esc),
+        &mut Lcg(1),
+    )
+    .unwrap();
+    e.ir_escondido();
+    let mut azar = Lcg(1 ^ 0x9e37);
+    while e.pulso < 60 && e.desenlace.is_none() && !e.bloqueado {
+        e.avanzar(&mut azar).unwrap();
+        let plan = e.plan_activo(true).unwrap();
+        assert_eq!(plan.tipo, TipoPlan::Emboscar);
+        assert!(plan.ingreso.descartados.is_empty(), "no descarta la loma");
+        if e.fichas
+            .iter()
+            .filter(|f| f.aliado && !f.cautivo)
+            .all(|f| e.en_el_recinto(f.posicion))
+        {
+            assert!(!e.alarma);
+            return;
+        }
+    }
+    panic!("no entraron todos");
+}
+
+/// Mientras la gente duerme, las puertas de calle tienen la llave echada y
+/// las de adentro no; de día, ninguna. El grupo, para llegar al blanco,
+/// fuerza o derriba la de su casa (diseño de las puertas de calle, §3.2 y
+/// §3.4).
+#[test]
+fn de_noche_las_puertas_de_calle_tienen_llave_y_el_grupo_las_abre() {
+    let m = calles_gobernadas(false);
+    let a_la = |hora: u8, s: u64| {
+        let sit = SituacionMision {
+            hora,
+            ..situacion(Mision::Matar(actor(2)))
+        };
+        Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &sit, s, &mut Lcg(s)).unwrap()
+    };
+    let con_llave = |e: &Encuentro, tipo: TipoPuerta| {
+        e.elementos
+            .iter()
+            .filter(|el| {
+                matches!(
+                    el.clase,
+                    ClaseElemento::PuertaManual {
+                        tipo: t,
+                        cerradura: Some(Cerradura { echada: true, .. }),
+                        ..
+                    } if t == tipo
+                )
+            })
+            .count()
+    };
+    let de_dia = a_la(HORA_DE_LLEGADA, 1);
+    assert_eq!(
+        con_llave(&de_dia, TipoPuerta::Calle),
+        0,
+        "de día, sin llave"
+    );
+    let mut intentos = 0;
+    for s in 1..=4 {
+        let mut e = a_la(1, s);
+        assert!(con_llave(&e, TipoPuerta::Calle) > 0, "de noche, con llave");
+        assert_eq!(con_llave(&e, TipoPuerta::Adentro), 0, "las de adentro, no");
+        let mut azar = Lcg(s ^ 0x9e37);
+        while e.pulso < 300 && e.desenlace.is_none() && !e.bloqueado {
+            if e.direccion.oportunidad.is_some() || !e.direccion.decision_evacuacion.is_empty() {
+                break;
+            }
+            e.avanzar(&mut azar).unwrap();
+            if e.sucesos.iter().any(|x| {
+                matches!(
+                    x,
+                    Suceso::CerraduraForzada { .. }
+                        | Suceso::CerraduraResiste { .. }
+                        | Suceso::GolpeAPuerta { .. }
+                )
+            }) {
+                intentos += 1;
+                break;
+            }
+        }
+    }
+    assert!(intentos > 0, "el grupo abre una puerta con llave");
+}
+
+/// Si la puerta con llave resiste todos los intentos de uno y hay otro
+/// camino, el jugador elige; con «buscar otro camino», nadie vuelve a
+/// intentar con esa puerta (diseño de las puertas de calle, §9).
+#[test]
+fn la_puerta_que_resiste_se_le_pregunta_al_jugador_si_hay_otro_camino() {
+    let m = calles_gobernadas(false);
+    let mut preguntas = 0;
+    for s in 1..=8 {
+        let sit = SituacionMision {
+            hora: 1,
+            ..situacion(Mision::Matar(actor(2)))
+        };
+        let mut e =
+            Encuentro::generar(&m, &ClasesPersonaje::de_prueba(), &sit, s, &mut Lcg(s)).unwrap();
+        // Nadie es cerrajero ni puede derribar más de una vez: el primer
+        // golpe que no la derriba agota los intentos.
+        for f in e.fichas.iter_mut().filter(|f| f.aliado) {
+            f.cerrajero = false;
+            f.fallos_derribando = MAX_FALLOS - 1;
+        }
+        let mut azar = Lcg(s ^ 0x9e37);
+        while e.pulso < 200 && e.desenlace.is_none() && !e.bloqueado {
+            if let Some(o) = e.direccion.oportunidad.clone() {
+                let Situacion::PuertaResiste { puerta, .. } = o.situacion else {
+                    break;
+                };
+                preguntas += 1;
+                e.elegir(Opcion::OtroCamino).unwrap();
+                for _ in 0..20 {
+                    e.avanzar(&mut azar).unwrap();
+                    assert!(
+                        !e.sucesos.iter().any(|x| matches!(
+                            x,
+                            Suceso::GolpeAPuerta { elemento, .. } if *elemento == puerta
+                        )),
+                        "nadie vuelve a esa puerta"
+                    );
+                    if e.direccion.oportunidad.is_some() || e.desenlace.is_some() {
+                        break;
+                    }
+                }
+                break;
+            }
+            e.avanzar(&mut azar).unwrap();
+        }
+    }
+    assert!(preguntas > 0, "alguna vez se pregunta");
+}
+
+/// Clases de prueba para el espía: una persona, un ladrón (conoce las
+/// entradas de la ciudad) y un hostigador (las del campo).
+fn clases_del_espia() -> std::sync::Arc<ClasesPersonaje> {
+    let clase = |clave: &str| ClasePersonaje {
+        clave: Caracteristica::nueva(clave.into()).unwrap(),
+        equipo: Equipo::default(),
+        opcional: vec![],
+    };
+    let id = IdClasePersonaje(0);
+    std::sync::Arc::new(
+        ClasesPersonaje::nuevas(
+            vec![clase("persona"), clase("ladron"), clase("hostigador")],
+            ClasesDeParticipantes {
+                sin_clase: id,
+                guardia: id,
+                guardia_ciudad: id,
+                soldado: id,
+            },
+            EntradasEspeciales {
+                civilizados: vec![IdClasePersonaje(1)],
+                campo: vec![IdClasePersonaje(2)],
+            },
+        )
+        .unwrap(),
+    )
+}
+
+/// El espía es quien conoce el lugar; con la misma semilla averigua lo mismo;
+/// el ladrón conoce la alcantarilla del palacio y el hostigador no, y lo que
+/// cuenta queda de oídas hasta que el grupo lo ve (contrato 21, §13, 1 y 3).
+#[test]
+fn el_espia_conoce_el_lugar_y_cuenta_de_oidas() {
+    use crate::encuentros::preparacion::{NivelArmadura, alcanza};
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    let base = Encuentro::generar(
+        &m,
+        &clases_del_espia(),
+        &situacion(Mision::Robar(objeto())),
+        1,
+        &mut Lcg(1),
+    )
+    .unwrap();
+    let con = |clase: u8| {
+        let mut e = base.clone();
+        e.civilizado = true;
+        let ultimo = e.fichas.iter().rposition(|f| f.aliado).unwrap();
+        e.fichas[ultimo].clase_personaje = Some(IdClasePersonaje(clase));
+        // A alguien se le tiene que ocurrir espiar (§15.1).
+        e.fichas[ultimo].personalidad.cauto = true;
+        e.conoce_especiales = e.calcular_conoce_especiales();
+        (e.fichas[ultimo].id, e)
+    };
+    let (ladron, mut e) = con(1);
+    assert_eq!(e.elegir_espia(), Some(ladron));
+    assert!(e.conoce_especiales());
+    let r = e.reconocer(&mut Lcg(7)).unwrap().unwrap();
+    let (_, mut otra) = con(1);
+    assert_eq!(otra.reconocer(&mut Lcg(7)).unwrap(), Some(r.clone()));
+    assert_eq!(
+        r.sin_alarma,
+        Some(NivelArmadura::Pesada),
+        "en la ciudad no hay alarma"
+    );
+    let cloaca = e
+        .contexto
+        .caminos
+        .iter()
+        .find(|c| c.nombre == "alcantarilla")
+        .unwrap()
+        .clone();
+    if e.caminos_adelantados.contains(&cloaca.id) {
+        assert!(e.caminos_conocidos().any(|c| c.id == cloaca.id));
+    } else if e.espacios_de_oidas.contains(&cloaca.desde) {
+        assert!(
+            e.caminos_conocidos().all(|c| c.id != cloaca.id),
+            "de oídas no alcanza"
+        );
+    }
+    // El hostigador no conoce las entradas de la ciudad: no las tira.
+    let (_, mut h) = con(2);
+    assert!(!h.conoce_especiales());
+    let r = h.reconocer(&mut Lcg(7)).unwrap().unwrap();
+    assert!(!r.tiradas.iter().any(|t| matches!(
+        t.dato,
+        crate::encuentros::preparacion::Dato::EntradaEspecial(_)
+    )));
+    // El requisito (§3.5): con el mismo dado, alcanza o no según la armadura.
+    assert!(alcanza(15, 7, 4, NivelArmadura::Ninguna));
+    assert!(alcanza(15, 7, 4, NivelArmadura::Ligera));
+    assert!(!alcanza(15, 7, 4, NivelArmadura::Pesada));
+    assert!(!alcanza(5, 7, 4, NivelArmadura::Ninguna));
+}
+
+/// Aplicar lo elegido: en la ciudad, sin alarma; escondidos, con el plan que
+/// corresponde; si el espía no pasó, con la alarma dada (contrato 21, §13, 4).
+#[test]
+fn aplicar_la_preparacion() {
+    use crate::encuentros::preparacion::{Como, Eleccion};
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    let mut base = Encuentro::generar(
+        &m,
+        &clases_del_espia(),
+        &situacion(Mision::Robar(objeto())),
+        1,
+        &mut Lcg(1),
+    )
+    .unwrap();
+    base.civilizado = true;
+    let primero = base.fichas.iter().position(|f| f.aliado).unwrap();
+    base.fichas[primero].personalidad.cauto = true;
+    let r = base.clone().reconocer(&mut Lcg(7)).unwrap().unwrap();
+    let plan = |e: &Encuentro| {
+        e.direccion
+            .planes
+            .iter()
+            .find(|p| p.tipo.del_grupo())
+            .unwrap()
+            .tipo
+    };
+    let mut e = base.clone();
+    e.aplicar_preparacion(&mut Lcg(3), r.sin_alarma, &Eleccion::default())
+        .unwrap();
+    assert!(!e.alarma);
+    assert_eq!(
+        plan(&e),
+        TipoPlan::Asaltar,
+        "el camino básico entra a la vista"
+    );
+    let mut e = base.clone();
+    let escondido = Eleccion {
+        como: Como::Escondido,
+        ..Eleccion::default()
+    };
+    e.aplicar_preparacion(&mut Lcg(3), r.sin_alarma, &escondido)
+        .unwrap();
+    assert!(!e.alarma);
+    assert_eq!(plan(&e), TipoPlan::Infiltrarse);
+    // En la ciudad nadie vigila, aunque el espía no haya pasado (§15.2).
+    let mut e = base.clone();
+    e.aplicar_preparacion(&mut Lcg(3), None, &escondido)
+        .unwrap();
+    assert!(!e.alarma, "en la ciudad nadie vigila");
+    // La carga da la alarma siempre (§15.4).
+    let mut e = base.clone();
+    let carga = Eleccion {
+        como: Como::Carga,
+        ..Eleccion::default()
+    };
+    e.aplicar_preparacion(&mut Lcg(3), r.sin_alarma, &carga)
+        .unwrap();
+    assert!(e.alarma, "la carga da la alarma");
+    // En el campo, sin el bono del espía, tira el vigía.
+    let mut e = base.clone();
+    e.civilizado = false;
+    let llegada = e
+        .aplicar_preparacion(&mut Lcg(3), None, &Eleccion::default())
+        .unwrap();
+    assert!(matches!(
+        llegada,
+        Some(crate::encuentros::preparacion::Llegada::Vigia(_))
+    ));
+    assert_eq!(e.alarma, llegada.unwrap().con_alarma());
+    // Nadie cauto ni que conozca el lugar: no hay espía.
+    let mut e = base.clone();
+    e.fichas[primero].personalidad.cauto = false;
+    assert_eq!(e.reconocer(&mut Lcg(7)).unwrap(), None);
+}
+
+/// Cada opción del globo en el caballero y en el ladrón (contrato 21, §13, 5).
+#[test]
+fn el_equipo_de_cada_opcion() {
+    use crate::encuentros::preparacion::{
+        Eleccion, OpcionArmadura as A, OpcionArmas as W, OpcionMazas as M,
+    };
+    use Arma::*;
+    let clase = |clave: &str, equipo: Equipo, opcional: Vec<PiezaEquipo>| ClasePersonaje {
+        clave: Caracteristica::nueva(clave.into()).unwrap(),
+        equipo,
+        opcional,
+    };
+    let caballero = Equipo {
+        principal: Some(Espada),
+        escudo: Some(Escudo::Mediano),
+        casco: Some(Casco::Abierto),
+        armadura: Some(Armadura::GambesonMalla),
+        ..Equipo::default()
+    };
+    let ladron = Equipo {
+        principal: Some(Espada),
+        escudo: Some(Escudo::Chico),
+        ..Equipo::default()
+    };
+    let id = IdClasePersonaje(0);
+    let clases = std::sync::Arc::new(
+        ClasesPersonaje::nuevas(
+            vec![
+                clase("persona", Equipo::default(), vec![]),
+                clase(
+                    "caballero",
+                    caballero,
+                    vec![
+                        PiezaEquipo::Arma(Lanza),
+                        PiezaEquipo::Arma(Maza),
+                        PiezaEquipo::Arma(Hacha),
+                        PiezaEquipo::Casco(Casco::Cerrado),
+                        PiezaEquipo::Armadura(Armadura::Malla),
+                        PiezaEquipo::Armadura(Armadura::Coraza),
+                    ],
+                ),
+                clase(
+                    "ladron",
+                    ladron,
+                    vec![
+                        PiezaEquipo::Arma(Maza),
+                        PiezaEquipo::Escudo(Escudo::Mediano),
+                    ],
+                ),
+            ],
+            ClasesDeParticipantes {
+                sin_clase: id,
+                guardia: id,
+                guardia_ciudad: id,
+                soldado: id,
+            },
+            EntradasEspeciales::default(),
+        )
+        .unwrap(),
+    );
+    let m = palacio().bien(2, &["tesoro", "grande"]).mundo();
+    let e = Encuentro::generar(
+        &m,
+        &clases,
+        &situacion(Mision::Robar(objeto())),
+        1,
+        &mut Lcg(1),
+    )
+    .unwrap();
+    let mut f = e.fichas.iter().find(|f| f.aliado).unwrap().clone();
+    let q = |p: Option<Arma>, s: Option<Arma>, esc, casco, arm| Equipo {
+        principal: p,
+        secundaria: s,
+        escudo: esc,
+        casco,
+        armadura: arm,
+        ..Equipo::default()
+    };
+    let (med, chico, abierto) = (
+        Some(Escudo::Mediano),
+        Some(Escudo::Chico),
+        Some(Casco::Abierto),
+    );
+    let gm = Some(Armadura::GambesonMalla);
+    let base = Eleccion::default();
+    let tabla = [
+        (
+            1,
+            Eleccion {
+                armadura: A::Pesada,
+                ..base
+            },
+            q(Some(Espada), None, med, Some(Casco::Cerrado), gm),
+        ),
+        (
+            1,
+            Eleccion {
+                armadura: A::Ligera,
+                ..base
+            },
+            q(Some(Espada), None, med, abierto, Some(Armadura::Coraza)),
+        ),
+        (
+            1,
+            Eleccion {
+                armadura: A::Ninguna,
+                ..base
+            },
+            q(Some(Espada), None, med, abierto, None),
+        ),
+        (
+            1,
+            Eleccion {
+                armas: W::Livianas,
+                ..base
+            },
+            q(Some(Espada), None, None, abierto, gm),
+        ),
+        (
+            1,
+            Eleccion {
+                armas: W::Grandes,
+                ..base
+            },
+            q(Some(Lanza), Some(Espada), med, abierto, gm),
+        ),
+        (
+            1,
+            Eleccion {
+                mazas: M::Mazas,
+                ..base
+            },
+            q(Some(Espada), Some(Maza), med, abierto, gm),
+        ),
+        (
+            1,
+            Eleccion {
+                mazas: M::Hachas,
+                ..base
+            },
+            q(Some(Espada), Some(Hacha), med, abierto, gm),
+        ),
+        (
+            2,
+            Eleccion {
+                armadura: A::Pesada,
+                ..base
+            },
+            ladron,
+        ),
+        (
+            2,
+            Eleccion {
+                armadura: A::Ligera,
+                ..base
+            },
+            ladron,
+        ),
+        (
+            2,
+            Eleccion {
+                armas: W::Livianas,
+                ..base
+            },
+            ladron,
+        ),
+        (
+            2,
+            Eleccion {
+                armas: W::Grandes,
+                ..base
+            },
+            q(Some(Espada), None, med, None, None),
+        ),
+        (
+            2,
+            Eleccion {
+                mazas: M::Mazas,
+                ..base
+            },
+            q(Some(Espada), Some(Maza), chico, None, None),
+        ),
+        (
+            2,
+            Eleccion {
+                mazas: M::Hachas,
+                ..base
+            },
+            ladron,
+        ),
+    ];
+    for (k, (c, eleccion, esperado)) in tabla.into_iter().enumerate() {
+        f.clase_personaje = Some(IdClasePersonaje(c));
+        f.equipo = if c == 1 { caballero } else { ladron };
+        assert_eq!(e.equipo_elegido(&f, &eleccion), esperado, "fila {k}");
+    }
+}
+
+/// Con otra hora, el mismo plano y la misma gente en su lugar: solo cambian
+/// los que a esa hora no están o duermen (contrato 21, §13, 6).
+#[test]
+fn con_otra_hora_el_mismo_plano_y_la_misma_gente() {
+    let mundos = [
+        ("palacio", palacio().bien(2, &["tesoro", "grande"]).mundo()),
+        ("calle", Ficticio::nuevo(&["civilizado"], 4).mundo()),
+        (
+            "fuerte",
+            Ficticio::nuevo(&["fortaleza"], 3)
+                .con(
+                    TipoRelacion::Gobierna,
+                    a(2),
+                    ExtremoRelacion::Lugar(lugar(0)),
+                )
+                .mundo(),
+        ),
+    ];
+    let mut con_menos = 0;
+    for (nombre, m) in &mundos {
+        let mision = if *nombre == "palacio" {
+            Mision::Robar(objeto())
+        } else {
+            Mision::Matar(actor(2))
+        };
+        for s in 0..4u64 {
+            let con = |hora: u8| {
+                let mut sit = situacion(mision);
+                sit.hora = hora;
+                Encuentro::generar(m, &ClasesPersonaje::de_prueba(), &sit, s, &mut Lcg(s)).unwrap()
+            };
+            let (mut tarde, mut noche) = (con(crate::encuentros::HORA_DE_LLEGADA), con(2));
+            // A alguien se le tiene que ocurrir espiar (contrato 21, §15.1).
+            for e in [&mut tarde, &mut noche] {
+                let primero = e.fichas.iter().position(|f| f.aliado).unwrap();
+                e.fichas[primero].personalidad.cauto = true;
+            }
+            let caso = format!("{nombre} {s}");
+            // El segundo reconocimiento conserva las formas de entrar y no
+            // propone otra hora.
+            {
+                use crate::encuentros::preparacion::Dato;
+                let de_entrar = |r: &crate::encuentros::preparacion::Reconocimiento| {
+                    r.tiradas
+                        .iter()
+                        .filter(|t| {
+                            matches!(t.dato, Dato::FormaDeEntrar(_) | Dato::EntradaEspecial(_))
+                        })
+                        .copied()
+                        .collect::<Vec<_>>()
+                };
+                let r1 = tarde.clone().reconocer(&mut Lcg(s)).unwrap().unwrap();
+                let r2 = noche
+                    .clone()
+                    .reconocer_de_nuevo(&mut Lcg(s + 99), &r1)
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(de_entrar(&r1), de_entrar(&r2), "{caso}");
+                assert!(r2.hora_propuesta.is_none(), "{caso}");
+            }
+            assert_eq!(
+                tarde.contexto.espacios.len(),
+                noche.contexto.espacios.len(),
+                "{caso}"
+            );
+            assert_eq!(
+                tarde
+                    .contexto
+                    .caminos
+                    .iter()
+                    .map(|c| &c.casillas)
+                    .collect::<Vec<_>>(),
+                noche
+                    .contexto
+                    .caminos
+                    .iter()
+                    .map(|c| &c.casillas)
+                    .collect::<Vec<_>>(),
+                "{caso}: el mismo plano"
+            );
+            let despiertos = |e: &Encuentro| e.fichas.iter().filter(|f| !f.dormido).count();
+            con_menos += usize::from(despiertos(&noche) < despiertos(&tarde));
+            for f in tarde.fichas.iter().filter(|f| !f.dormido) {
+                if let Some(g) = noche
+                    .fichas
+                    .iter()
+                    .find(|g| g.identidad == f.identidad && !g.dormido)
+                {
+                    assert_eq!(f.posicion, g.posicion, "{caso}: {:?}", f.identidad);
+                }
+            }
+        }
+    }
+    assert!(con_menos > 0, "de noche hay menos gente despierta");
 }

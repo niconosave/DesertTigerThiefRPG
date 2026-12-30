@@ -1,15 +1,17 @@
 //! Encuadres del combate táctico: de los sucesos del pulso se elige un solo
 //! momento, el más importante, y se redacta con los nombres de los Actores.
 use crate::encuentro::{
-    ClaseEfecto, ClaseIndicacion, ComportamientoVisible, EfectoVisible, EncuadreEncuentro,
-    FraseVisible, GravedadHerida, ImportanciaEncuadre, IndicacionVisible, ManchaVisible,
-    PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
+    AccionPuerta, ClaseEfecto, ClaseIndicacion, ComportamientoVisible, EfectoVisible,
+    EncuadreEncuentro, FraseVisible, GravedadHerida, GuardiaFicha, ImportanciaEncuadre,
+    IndicacionVisible, ManchaVisible, PasoVisible, PosturaFicha, RotuloVisible, TipoEncuadre,
 };
 use desert_tiger_core::encuentros::Identidad;
 use desert_tiger_core::encuentros::{
-    ComportamientoActivo, DesenlaceComportamiento, Encuentro, EtapaCarga, FaseComportamiento,
-    Ficha, IdFicha, MotivoComportamiento, Papel, Posicion, Suceso, TipoComportamiento,
+    Celda, ComportamientoActivo, DesenlaceComportamiento, Encuentro, EtapaCarga,
+    FaseComportamiento, Ficha, IdFicha, MotivoComportamiento, Papel, Posicion, Suceso,
+    TipoComportamiento,
 };
+use desert_tiger_core::encuentros::{Pieza, ResultadoGolpe};
 
 /// Efectos del último pulso sobre el tablero. `antes` es la instantánea
 /// previa: los golpes se ven donde estaban al darse.
@@ -19,12 +21,17 @@ use desert_tiger_core::encuentros::{
 /// - Quien cede terreno deja la marca del empuje.
 /// - Quien levanta a un compañero caído o libera al cautivo lo muestra.
 ///
+/// - Quien recibe el golpe en el escudo, o se salva por una pieza del
+///   equipo, lo muestra (contrato 18, §7).
+///
 /// Cada uno lleva la frase que lo cuenta, con los nombres: así se sabe quién
-/// es cada letra.
+/// es cada letra. `pieza` da el nombre de una pieza por su clave, dentro de
+/// una frase.
 pub(super) fn efectos(
     m: &Encuentro,
     antes: &[Ficha],
     nombre: &dyn Fn(Identidad) -> String,
+    pieza: &dyn Fn(&'static str) -> String,
 ) -> Vec<EfectoVisible> {
     let r = Redactor { m, nombre };
     let previa = |id: IdFicha| antes.iter().find(|f| f.id == id);
@@ -56,6 +63,48 @@ pub(super) fn efectos(
             }
         }
     }
+    // Los tiros, después del choque y antes de las heridas: vuelan juntos
+    // (contrato 23, §8.2).
+    for s in &m.sucesos {
+        let Suceso::Golpe {
+            atacante,
+            blanco,
+            forma,
+            ..
+        } = s
+        else {
+            continue;
+        };
+        let Some(arma) = forma.medio.tiro() else {
+            continue;
+        };
+        if !r.observable(*atacante) && !r.observable(*blanco) {
+            continue;
+        }
+        let (Some(t), Some(b)) = (previa(*atacante), previa(*blanco)) else {
+            continue;
+        };
+        let (x, y) = (r.nombre_de(*blanco), r.nombre_de(*atacante));
+        let frase = r.frase(
+            m.ficha(*atacante).map(|f| f.aliado),
+            v.len(),
+            &[
+                format!("{y} le tira a {x}."),
+                format!("{y} tira hacia {x}."),
+                format!("{y} apunta a {x} y tira."),
+            ],
+        );
+        v.push(EfectoVisible {
+            clase: ClaseEfecto::Tiro {
+                tirador: usize::from(atacante.0),
+                blanco: usize::from(blanco.0),
+                desde: coordenadas(t.posicion),
+                hasta: coordenadas(b.posicion),
+                arma,
+            },
+            frase,
+        });
+    }
     for f in &m.fichas {
         let Some(a) = previa(f.id) else { continue };
         if f.golpes <= a.golpes || !m.ficha_observable(f) {
@@ -70,9 +119,13 @@ pub(super) fn efectos(
             Suceso::Golpe {
                 atacante,
                 blanco,
-                acierto: true,
+                resultado: ResultadoGolpe::Acierto,
                 ..
             } if *blanco == f.id => previa(*atacante),
+            // La sangre del desvío salta desde el que tiró.
+            Suceso::Desvio {
+                tirador, companero, ..
+            } if *companero == f.id => previa(*tirador),
             _ => None,
         });
         let en = a.posicion;
@@ -105,6 +158,75 @@ pub(super) fn efectos(
     }
     for s in &m.sucesos {
         match s {
+            Suceso::Golpe {
+                atacante,
+                blanco,
+                resultado: resultado @ (ResultadoGolpe::EscudoDanado | ResultadoGolpe::EscudoRoto),
+                ..
+            } if r.observable(*blanco) => {
+                let (Some(b), Some(en)) = (m.ficha(*blanco), previa(*blanco)) else {
+                    continue;
+                };
+                let (x, y) = (r.nombre_de(*blanco), r.nombre_de(*atacante));
+                let e = b
+                    .equipo
+                    .escudo
+                    .map_or("escudo".into(), |e| pieza(e.clave()));
+                let roto = *resultado == ResultadoGolpe::EscudoRoto;
+                let variantes = if roto {
+                    vec![
+                        format!("{y} le rompe a {x} su {e}."),
+                        format!("{y} le parte a {x} su {e}."),
+                        format!("{x} se queda sin su {e}: {y} se lo rompió."),
+                    ]
+                } else {
+                    vec![
+                        format!("{x} frena con su {e} el golpe de {y}."),
+                        format!("{y} le da a {x} en su {e}."),
+                        format!("{x} aguanta el golpe de {y} con su {e}."),
+                    ]
+                };
+                let frase = r.frase(m.ficha(*atacante).map(|f| f.aliado), v.len(), &variantes);
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Escudo {
+                        ficha: usize::from(blanco.0),
+                        por: usize::from(atacante.0),
+                        en: coordenadas(en.posicion),
+                        roto,
+                    },
+                    frase,
+                });
+            }
+            Suceso::Salvado {
+                ficha,
+                por,
+                pieza: p,
+                ..
+            } if r.observable(*ficha) => {
+                let Some(en) = previa(*ficha) else { continue };
+                let (x, y) = (r.nombre_de(*ficha), r.nombre_de(*por));
+                let n = pieza(match p {
+                    Pieza::Casco(c) => c.clave(),
+                    Pieza::Escudo(e) => e.clave(),
+                });
+                let frase = r.frase(
+                    m.ficha(*por).map(|f| f.aliado),
+                    v.len(),
+                    &[
+                        format!("{x} se salva gracias a su {n}."),
+                        format!("Su {n} salva a {x} del golpe de {y}."),
+                        format!("{y} le acierta a {x}, pero su {n} aguanta."),
+                    ],
+                );
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Salvado {
+                        ficha: usize::from(ficha.0),
+                        por: usize::from(por.0),
+                        en: coordenadas(en.posicion),
+                    },
+                    frase,
+                });
+            }
             Suceso::Cede {
                 ficha,
                 por,
@@ -125,6 +247,105 @@ pub(super) fn efectos(
                     clase: ClaseEfecto::Empuje {
                         empujado: usize::from(ficha.0),
                         por: usize::from(por.0),
+                        desde: coordenadas(*desde),
+                        hasta: coordenadas(*hasta),
+                    },
+                    frase,
+                });
+            }
+            Suceso::Salto {
+                ficha,
+                desde,
+                hasta,
+            } if m.ficha(*ficha).is_some_and(|f| m.ficha_observable(f)) => {
+                let x = r.nombre_de(*ficha);
+                let frase = r.frase(
+                    m.ficha(*ficha).map(|f| f.aliado),
+                    v.len(),
+                    &[
+                        format!("{x} salta sobre el hueco."),
+                        format!("{x} salta por encima del vacío."),
+                        format!("{x} se lanza sobre el hueco."),
+                    ],
+                );
+                // Cae al agua si aterriza en la superficie: la casilla o la
+                // de abajo son agua.
+                let agua = |p: Posicion| matches!(m.terreno_recordado(p), Some(Celda::Agua(_)));
+                let al_agua = agua(*hasta)
+                    || (hasta.z > 0
+                        && agua(Posicion {
+                            z: hasta.z - 1,
+                            ..*hasta
+                        }));
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Salto {
+                        saltador: usize::from(ficha.0),
+                        desde: coordenadas(*desde),
+                        hasta: coordenadas(*hasta),
+                        al_agua,
+                    },
+                    frase,
+                });
+            }
+            Suceso::Trepa {
+                ficha,
+                desde,
+                hasta,
+            } if m.ficha(*ficha).is_some_and(|f| m.ficha_observable(f)) => {
+                let x = r.nombre_de(*ficha);
+                let variantes: Vec<String> = if hasta.z < desde.z {
+                    vec![
+                        format!("{x} baja por la pared."),
+                        format!("{x} se descuelga por la pared."),
+                    ]
+                } else {
+                    vec![
+                        format!("{x} trepa por la pared."),
+                        format!("{x} sigue trepando."),
+                    ]
+                };
+                let frase = r.frase(m.ficha(*ficha).map(|f| f.aliado), v.len(), &variantes);
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Trepa {
+                        trepador: usize::from(ficha.0),
+                        desde: coordenadas(*desde),
+                        hasta: coordenadas(*hasta),
+                    },
+                    frase,
+                });
+            }
+            Suceso::Nado {
+                ficha,
+                desde,
+                hasta,
+            } if m.ficha(*ficha).is_some_and(|f| m.ficha_observable(f)) => {
+                let x = r.nombre_de(*ficha);
+                // Nadando de verdad: la celda es agua y la de abajo también
+                // (no hay suelo bajo los pies). Así la frase dice lo que pasó
+                // en esta transición, no una variante al azar.
+                let nadando = |p: Posicion| {
+                    p.z > 0
+                        && matches!(m.terreno_recordado(p), Some(Celda::Agua(_)))
+                        && matches!(
+                            m.terreno_recordado(Posicion { z: p.z - 1, ..p }),
+                            Some(Celda::Agua(_))
+                        )
+                };
+                let variantes: Vec<String> = match (nadando(*desde), nadando(*hasta)) {
+                    (false, true) => vec![
+                        format!("{x} entra en el agua."),
+                        format!("{x} se mete en el agua."),
+                    ],
+                    (true, false) => vec![
+                        format!("{x} sale del agua."),
+                        format!("{x} llega a la orilla."),
+                    ],
+                    _ => vec![format!("{x} nada."), format!("{x} sigue nadando.")],
+                };
+                let frase = r.frase(m.ficha(*ficha).map(|f| f.aliado), v.len(), &variantes);
+                v.push(EfectoVisible {
+                    clase: ClaseEfecto::Nado {
+                        nadador: usize::from(ficha.0),
                         desde: coordenadas(*desde),
                         hasta: coordenadas(*hasta),
                     },
@@ -280,6 +501,77 @@ pub(super) fn efectos(
                             guardia: usize::from(guardia.0),
                             en: coordenadas(g.posicion),
                             oida: *oida,
+                        },
+                        frase,
+                    });
+                }
+            }
+            // Forzar o derribar una puerta con llave se cuenta en dos
+            // tiempos, como la pisada: primero el intento, sin saber si
+            // cede; después, si se abrió.
+            Suceso::CerraduraForzada { ficha, elemento }
+            | Suceso::CerraduraResiste { ficha, elemento }
+            | Suceso::GolpeAPuerta {
+                ficha, elemento, ..
+            } => {
+                let puerta = m.elementos.iter().find(|e| e.id == *elemento);
+                if let (Some(f), Some(p)) =
+                    (m.ficha(*ficha).filter(|f| m.ficha_observable(f)), puerta)
+                {
+                    let x = r.nombre_de(*ficha);
+                    let (accion, abierta) = match s {
+                        Suceso::CerraduraForzada { .. } => (AccionPuerta::Ganzua, true),
+                        Suceso::CerraduraResiste { .. } => (AccionPuerta::Ganzua, false),
+                        Suceso::GolpeAPuerta { derribada, .. } => (AccionPuerta::Golpe, *derribada),
+                        _ => unreachable!(),
+                    };
+                    let intento = match accion {
+                        AccionPuerta::Ganzua => [
+                            format!("{x} mete la ganzúa en la cerradura…"),
+                            format!("{x} se agacha frente a la cerradura y tantea con la ganzúa…"),
+                            format!("{x} trabaja la cerradura, pieza por pieza…"),
+                        ],
+                        AccionPuerta::Golpe => [
+                            format!("{x} toma impulso frente a la puerta…"),
+                            format!("{x} junta fuerzas y carga el hombro contra la puerta…"),
+                            format!("{x} retrocede un paso y se prepara para el golpe…"),
+                        ],
+                    };
+                    let frase = r.frase(Some(f.aliado), v.len(), &intento);
+                    let en = coordenadas(p.posicion);
+                    v.push(EfectoVisible {
+                        clase: ClaseEfecto::IntentoPuerta {
+                            ficha: usize::from(ficha.0),
+                            en,
+                            accion,
+                        },
+                        frase,
+                    });
+                    let resultado = match (accion, abierta) {
+                        (AccionPuerta::Ganzua, true) => vec![
+                            "¡Clic! La cerradura cede y la puerta se abre.".to_string(),
+                            format!("La cerradura cede: {x} abre la puerta."),
+                        ],
+                        (AccionPuerta::Ganzua, false) => vec![
+                            "La cerradura no cede.".to_string(),
+                            format!("{x} no logra mover el pestillo."),
+                        ],
+                        (AccionPuerta::Golpe, true) => vec![
+                            "¡Crac! La puerta se hace pedazos.".to_string(),
+                            format!("¡{x} derriba la puerta!"),
+                        ],
+                        (AccionPuerta::Golpe, false) => vec![
+                            "¡Pum! La puerta aguanta el golpe.".to_string(),
+                            "La puerta tiembla, pero resiste.".to_string(),
+                        ],
+                    };
+                    let frase = r.frase(Some(f.aliado), v.len(), &resultado);
+                    v.push(EfectoVisible {
+                        clase: ClaseEfecto::PuertaCede {
+                            ficha: usize::from(ficha.0),
+                            en,
+                            accion,
+                            abierta,
                         },
                         frase,
                     });
@@ -580,7 +872,9 @@ fn rotulo_comportamiento(tipo: TipoComportamiento) -> &'static str {
 }
 
 pub(super) fn postura(m: &Encuentro, f: &Ficha) -> PosturaFicha {
-    if m.huyendo(f.id) {
+    if f.derribado {
+        PosturaFicha::Derribado
+    } else if m.huyendo(f.id) {
         PosturaFicha::Huye
     } else if m
         .sucesos
@@ -591,6 +885,49 @@ pub(super) fn postura(m: &Encuentro, f: &Ficha) -> PosturaFicha {
     } else {
         PosturaFicha::Firme
     }
+}
+
+/// Cómo lleva las armas y hacia qué rival. Listo para pelear: su bando
+/// carga, persigue, asalta, pelea o escolta, o tiene un rival a dos casillas
+/// o menos. En alerta: su bando ya está en combate (por ejemplo, formando).
+/// Tranquilo: sin combate, huyendo o caído.
+pub(super) fn guardia(m: &Encuentro, f: &Ficha) -> (GuardiaFicha, Option<(i8, i8)>) {
+    let cerca = m
+        .fichas
+        .iter()
+        .filter(|r| r.aliado != f.aliado && r.golpes < 2 && !r.salio && m.ficha_observable(r))
+        .map(|r| {
+            let (dx, dy) = (
+                i32::from(r.posicion.x) - i32::from(f.posicion.x),
+                i32::from(r.posicion.y) - i32::from(f.posicion.y),
+            );
+            // También el nivel: el rival arriba en la pared no está a mano.
+            let dz = i32::from(r.posicion.z) - i32::from(f.posicion.z);
+            (
+                dx.abs().max(dy.abs()).max(dz.abs()),
+                (dx.signum() as i8, dy.signum() as i8),
+            )
+        })
+        .min_by_key(|(d, _)| *d);
+    if f.golpes >= 2 || m.huyendo(f.id) {
+        return (GuardiaFicha::Tranquilo, None);
+    }
+    let combate = m
+        .combate_vigente(f.aliado)
+        .filter(|b| b.participantes.contains(&f.id));
+    let guardia = match combate.map(|b| b.tipo) {
+        _ if cerca.is_some_and(|(d, _)| d <= 2) => GuardiaFicha::Pelea,
+        Some(
+            TipoComportamiento::Cargar
+            | TipoComportamiento::Perseguir
+            | TipoComportamiento::PorElJefe
+            | TipoComportamiento::Pelear
+            | TipoComportamiento::Escoltar,
+        ) => GuardiaFicha::Pelea,
+        Some(_) => GuardiaFicha::Alerta,
+        None => GuardiaFicha::Tranquilo,
+    };
+    (guardia, cerca.map(|(_, h)| h))
 }
 
 struct Redactor<'a> {
