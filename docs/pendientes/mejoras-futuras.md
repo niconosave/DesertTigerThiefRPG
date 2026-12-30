@@ -190,6 +190,9 @@ Revisión completa de la documentación: 2026-12-27.
   **protector**, el que cuida a los suyos (pide ir bien protegidos; en el
   combate ayuda al caído y lo saca). Detalle:
   [preparación antes del combate](../diseno/preparacion-antes-del-combate.md), §24.3.
+  En discusión (2026-12-29): pasar a los colores de *Magic*, con los
+  comentarios entre personajes:
+  [comentarios de los personajes](../diseno/comentarios-de-los-personajes.md).
 - **Asignar planes desde eventos narrativos**. Detalle:
   [espacio, planes y sistemas](../diseno/encuentros-espacio-planes-y-sistemas.md).
 
