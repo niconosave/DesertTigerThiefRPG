@@ -1,7 +1,8 @@
 # Los comentarios de los personajes
 
 Estado: **en discusión** (2026-12-29). Sin código. Respuestas del usuario en
-§9.
+§9 y §10. Contrato técnico propuesto:
+[contrato 24](../tecnica/acciones/24-comentarios-de-los-personajes.md).
 
 ## 1. Lo que pidió el usuario
 
@@ -332,8 +333,9 @@ sirve esto *(agregado mío)*:
 Por dentro, colores; al jugador, **términos coloquiales** (usuario, §9.5).
 Propuesta *(agregado mío)*: cada personalidad (cada combinación) tiene su
 nombre. Se nombran a medida que se les asignan a los personajes, no todas de
-una vez. Mientras una no tiene nombre, se muestra con las palabras de sus
-colores («recto e impulsivo»).
+una vez. ~~Mientras una no tiene nombre, se muestra con las palabras de sus
+colores («recto e impulsivo»).~~ Cambiado en §10.2: un personaje puede tener
+más de una personalidad.
 
 | Personalidad | Nombre *(agregado mío)* |
 |---|---|
@@ -550,3 +552,30 @@ mecánica.
    §4.9.
 4. **Programar de una vez el sistema de §3**: le resulta agradable; quería
    saber más de las condiciones (§9.1).
+
+## 10. Respuestas (2026-12-29, segunda vuelta)
+
+### 10.1. Las condiciones, en los archivos
+
+Aprobado: las condiciones van en los archivos del contenido. Pueden ser uno o
+varios archivos RON, y el diseñador puede agregar más cosas.
+
+### 10.2. Los nombres de las personalidades
+
+- **Ordenado pasa a llamarse recto**: le gusta el nombre. Las personalidades no
+  se repiten: cualquier otro personaje que sea solo blanco tiene la
+  característica recto.
+- **Una aclaración mía**: en §4.8, reflexivo, ambicioso, impulsivo e instintivo
+  no son de Ashur. Son los nombres de los otros colores solos, por si alguien
+  los tiene. Ashur es solo recto. Se crean solo las personalidades que tiene
+  alguien.
+- **Nombrar todas las combinaciones es difícil** (¿cómo se llama rojo, verde y
+  azul?). Idea del usuario: combinar personalidades, para que una persona
+  tenga todos los colores que le queremos poner. Queda así: un personaje
+  tiene una o más personalidades, sin repetir colores, y si la combinación
+  entera tiene nombre, se usa ese
+  ([contrato 24, §2.2](../tecnica/acciones/24-comentarios-de-los-personajes.md)).
+- **Valiente no es agresivo**: alguien puede ser valiente y muy indirecto.
+  Pero rojo y blanco sí se parece a valiente, y queda para Nadin. Agresivo,
+  que era el rojo solo, pasa a **impulsivo**.
+- Se sigue discutiendo mientras se trabaja.
