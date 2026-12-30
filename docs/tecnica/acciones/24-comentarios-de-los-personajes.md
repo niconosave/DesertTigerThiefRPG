@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobado (2026-12-30) |
+| Estado | Implementado (2026-12-30): las cuatro etapas |
 | Versión | 0.2 |
 | Fecha | 2026-12-29 |
 | Diseño | [Los comentarios de los personajes](../../diseno/comentarios-de-los-personajes.md), §1 a §10 |
@@ -386,3 +386,21 @@ Un commit por etapa:
   economía ya queda lista para ellos.
 - Que la venta en Zarabad cambie las relaciones con Rashak.
 - Condiciones sobre el equipo, la hora o el estado de los personajes.
+
+## 14. Cómo quedó (2026-12-30)
+
+- **La carga** (`plan.carga`) la propone `uno` con honor: ya no el líder ni el
+  espía (antes, cualquiera con honor que no fuera el jugador).
+- **Las frases que pedían impulsivo** piden el color rojo, para que el
+  valiente las siga diciendo.
+- **El comentario del blanco** en `sinPlan` pide además que no sea valiente:
+  si no, el valiente, que también es rojo, propone mandarse sin plan y se
+  contesta a sí mismo. Falta una condición «sin ese color»; por ahora
+  alcanza con `NoTiene`.
+- **El jugador en un comentario** contesta en voz alta; en las frases de la
+  reunión, sus líneas siguen yendo a su globo.
+- **Los comentarios tienen su propio azar**: dependen de la hora real, y así
+  no cambian el resto de la reunión ni el chequeo del vigía.
+- **Los cuatro comentarios de antes** pasaron a `comentarios/reunion.ron`, con
+  los momentos de las frases que comentan (`entradaEspecial.si`,
+  `guardias.si`).

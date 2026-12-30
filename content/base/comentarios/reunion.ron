@@ -1,0 +1,77 @@
+// Los comentarios de la reunión antes del combate (contrato 24, §6 y §8).
+//
+// Se escriben como las frases de preparacion.ron: momento, si y lineas.
+// Pueden ir en cualquier archivo .ron de esta carpeta.
+//
+// Momentos: después de cada frase de la reunión, con el momento de esa
+// frase (planteo, meterAlGrupo.si, guardias.si, sinPlan...). Y además:
+// plan.directo, plan.escondido y plan.carga, cuando el jugador dice el plan;
+// anochece, después de que se hace de noche.
+//
+// La economía (contrato 24, §7): cada línea suma. Si los personajes ya
+// hablaron mucho hace poco, un comentario puede no salir aunque se cumpla.
+// Un comentario dicho no se repite hasta que pasen otros veinte.
+(
+    frases: [
+        // Los oficios.
+        (momento: "meterAlGrupo.si", si: [Tiene("espia", "ladron"), Tiene("uno", "bandido"), EnLaCiudad], lineas: [
+            ("uno", "Tanta vuelta para mirar una pared. En el campo ya estaríamos adentro."),
+            ("espia", "En el campo no hay paredes. Por eso no sabés mirarlas."),
+        ]),
+        (momento: "meterAlGrupo.si", si: [Tiene("espia", "bandido"), Tiene("uno", "ladron"), EnElCampo], lineas: [
+            ("uno", "Con tanto ruido, me extraña que hayas visto algo."),
+            ("espia", "Vi lo que hacía falta. El resto lo veo con la espada."),
+        ]),
+        (momento: "guardias.si", si: [Tiene("espia", "ladron"), Tiene("uno", "hostigador"), EnLaCiudad], lineas: [
+            ("uno", "Sabés cómo es la puerta. Lo de adentro te lo estás imaginando."),
+            ("espia", "Me lo imagino bien. Por eso sigo vivo."),
+        ]),
+        (momento: "entradaEspecial.si", si: [Tiene("espia", "ladron"), Tiene("uno", "caballero"), EnLaCiudad], lineas: [
+            ("uno", "¿Por las cloacas? ¿Como las ratas?"),
+            ("espia", "Las ratas siempre salen vivas."),
+        ]),
+
+        // El plan.
+        (momento: "plan.escondido", si: [ConHonor("uno")], lineas: [
+            ("uno", "Escondidos. Como ladrones."),
+        ]),
+        (momento: "plan.escondido", si: [ConHonor("uno"), Tiene("otro", "ladron")], lineas: [
+            ("uno", "Escondidos. Como ladrones."),
+            ("otro", "Como ladrones que vuelven vivos."),
+        ]),
+
+        // Las relaciones.
+        (momento: "plan.carga", si: [Relacion("uno", "HermanoDeLeche", "jugador"), Relacion("uno", "Sirviente", "jugador")], lineas: [
+            ("uno", "¡No hay nada como un día de batalla! ¿No es cierto, {nombre:jugador}...? Señor."),
+            ("jugador", "Como siempre, {nombre:uno}."),
+        ]),
+        (momento: "meterAlGrupo.si", si: [Relacion("uno", "DesconfiaDe", "espia"), DeUsted("uno", "lider")], lineas: [
+            ("uno", "Si {nombre:espia} dice que es seguro, yo miraría dos veces, {trato:lider}."),
+            ("espia", "Mirá todas las veces que quieras. Igual vas a entrar por donde te digo."),
+        ]),
+        (momento: "meterAlGrupo.si", si: [Relacion("espia", "AyudaInteresada", "jugador")], lineas: [
+            ("espia", "Le dije que conmigo no le iba a faltar nada, {trato:jugador}. Después hablamos de lo mío."),
+        ]),
+
+        // Los colores. El blanco que no es valiente: el valiente también es
+        // rojo, y es el que propone mandarse sin plan.
+        (momento: "sinPlan", si: [Color("uno", Blanco), NoTiene("uno", "valiente")], lineas: [
+            ("uno", "Sin plan, cada uno va a hacer lo que quiera."),
+        ]),
+        (momento: "objetivo.no", si: [Color("uno", Azul)], lineas: [
+            ("uno", "¿Y no viste nada más? Así vamos medio a ciegas."),
+        ]),
+        (momento: "objetivo.si", si: [Color("uno", Negro)], lineas: [
+            ("uno", "¿Y qué más hay para llevarse?"),
+        ]),
+        (momento: "planteo", si: [Color("uno", Rojo)], lineas: [
+            ("uno", "¿Para qué tanta charla? Ya quiero que empiece."),
+        ]),
+
+        // Los de antes.
+        (momento: "entradaEspecial.si", si: [Tiene("uno", "ladron"), Tiene("uno", "cauto")], lineas: [("uno", "Por ahí no nos ve nadie.")]),
+        (momento: "entradaEspecial.si", si: [Tiene("uno", "bandido"), Tiene("uno", "cauto")], lineas: [("uno", "Conozco ese paso. Es bueno.")]),
+        (momento: "guardias.si", si: [Tiene("uno", "caballero"), Color("uno", Rojo)], lineas: [("uno", "Que sean los que quieran.")]),
+        (momento: "guardias.si", si: [Tiene("uno", "guerreroPesado"), Color("uno", Rojo)], lineas: [("uno", "Mejor. Más para repartir.")]),
+    ],
+)

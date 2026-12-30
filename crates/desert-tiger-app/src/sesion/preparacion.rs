@@ -95,6 +95,9 @@ enum Momento {
     Preguntar(Pregunta, String),
     Globo,
     Montaje,
+    /// La oportunidad de un comentario de ese momento: se elige al llegar,
+    /// para que la economía use la hora real (contrato 24, §6).
+    Comentar(String),
 }
 
 #[derive(Clone, Debug)]
@@ -111,10 +114,14 @@ pub(super) struct Vineta {
     actual: Momento,
     siguientes: VecDeque<Momento>,
     azar: AzarChaCha,
+    /// Los comentarios tienen su propio azar: dependen de la hora real, y
+    /// así no cambian el resto de la viñeta.
+    azar_comentarios: AzarChaCha,
 }
 
 /// Un azar propio de la viñeta, para no cambiar el del combate.
 const SAL_VINETA: u64 = 0x7072_6570_6172;
+const SAL_COMENTARIOS: u64 = 0x636f_6d65_6e74;
 
 impl Vineta {
     fn sin_alarma(&self, motor: &Encuentro) -> Option<NivelArmadura> {
@@ -224,12 +231,13 @@ impl Partida {
             actual: Momento::Montaje,
             siguientes: VecDeque::new(),
             azar,
+            azar_comentarios: AzarChaCha(ChaCha12Rng::seed_from_u64(semilla ^ SAL_COMENTARIOS)),
         };
         let mut momentos = self.planteo(&mut v);
         momentos.extend(self.relato(&mut v, true));
         momentos.extend(self.despues_del_relato(&mut v));
         v.siguientes = momentos.into();
-        v.actual = v.siguientes.pop_front().unwrap_or(Momento::Montaje);
+        self.siguiente(&mut v).map_err(|e| format!("{e:?}"))?;
         self.vineta = Some(v);
         self.mostrar_preparacion();
         Ok(())
@@ -255,6 +263,55 @@ impl Partida {
         }) else {
             return vec![];
         };
+        let mut m = self.lineas(entrada, &reparto, &elenco, &hechos, huecos);
+        // Después de cada frase, la oportunidad de un comentario (§6).
+        m.push(Momento::Comentar(momento.to_owned()));
+        m
+    }
+
+    /// Un comentario del momento, si alguno se cumple y la economía lo deja
+    /// salir (contrato 24, §7).
+    fn comentario(&mut self, v: &mut Vineta, momento: &str) -> Vec<Momento> {
+        let Some(a) = self.ataque.as_ref() else {
+            return vec![];
+        };
+        let jugador = self.mundo.actor_jugador();
+        let espia = v.reconocimiento.as_ref().map(|r| r.espia);
+        let elenco = elenco(&a.motor, espia, jugador);
+        let hechos = HechosEscena {
+            motor: &a.motor,
+            mundo: &self.mundo,
+        };
+        let frases = self.contenido.frases();
+        let azar = &mut v.azar_comentarios;
+        let Some((i, entrada, reparto)) = frases.elegir_comentario(
+            momento,
+            &elenco,
+            &hechos,
+            self.comentarios.recientes(),
+            |n| azar.elegir_indice(NonZeroUsize::new(n)?).ok(),
+        ) else {
+            return vec![];
+        };
+        let m = self.lineas(entrada, &reparto, &elenco, &hechos, &[]);
+        let ahora = self.comentarios.ahora();
+        let azar = &mut v.azar_comentarios;
+        let sale = self.comentarios.hablar(i, m.len(), ahora, |n| {
+            azar.elegir_indice(NonZeroUsize::new(n)?).ok()
+        });
+        if sale { m } else { vec![] }
+    }
+
+    /// Las líneas de una entrada, con los huecos llenos.
+    fn lineas(
+        &self,
+        entrada: &crate::frases::Entrada,
+        reparto: &crate::frases::Reparto,
+        elenco: &Elenco,
+        hechos: &HechosEscena<'_>,
+        huecos: &[(&str, &str)],
+    ) -> Vec<Momento> {
+        let frases = self.contenido.frases();
         let mut huecos = huecos.to_vec();
         let espia_nombre = elenco
             .espia
@@ -288,7 +345,7 @@ impl Partida {
                 .filter_map(|(k, p)| {
                     let id = reparto.de(*p)?;
                     let t = frases
-                        .trato(quien, id, &hechos)
+                        .trato(quien, id, hechos)
                         .map_or_else(|| self.nombre_actor_dialogo(id), str::to_owned);
                     Some((format!("trato:{k}"), t))
                 })
@@ -296,8 +353,11 @@ impl Partida {
             let mut todos = huecos.clone();
             todos.extend(tratos.iter().map(|(k, t)| (k.as_str(), t.as_str())));
             let texto = llenar(&linea.texto, &todos);
+            // El jugador piensa en su globo; en un comentario, contesta.
             m.push(match linea.quien {
-                Papel::Jugador => Momento::Ver(MomentoPreparacion::Pista { texto }),
+                Papel::Jugador if !entrada.comentario => {
+                    Momento::Ver(MomentoPreparacion::Pista { texto })
+                }
                 _ => Momento::Ver(MomentoPreparacion::Dice {
                     actor: quien,
                     nombre: self.nombre_actor_dialogo(quien),
@@ -376,9 +436,6 @@ impl Partida {
                 .map(|c| c.nombre.clone())
                 .unwrap_or_default();
             m.extend(self.frase(v, momento, &[("camino", &nombre)]));
-            if momento == "entradaEspecial.si" {
-                m.extend(self.frase(v, "comentario.entradaEspecial", &[]));
-            }
         }
         if !alguna {
             m.extend(self.frase(v, "entradas.no", &[]));
@@ -393,7 +450,6 @@ impl Partida {
         match logro(|d| matches!(d, Dato::Guardias)) {
             Some(true) => {
                 m.extend(self.frase(v, "guardias.si", &[("cuantos", &cuantos)]));
-                m.extend(self.frase(v, "comentario.guardias", &[]));
             }
             Some(false) => m.extend(self.frase(v, "guardias.no", &[])),
             None => {}
@@ -476,6 +532,8 @@ impl Partida {
             Momento::Montaje => MomentoPreparacion::Montaje {
                 piezas: self.piezas_del_montaje(v, &a.motor),
             },
+            // Nunca es el actual: `siguiente` lo resuelve antes.
+            Momento::Comentar(_) => return,
         };
         self.vista = VistaSesion::Preparacion(Box::new(VistaPreparacion {
             id: v.id,
@@ -852,7 +910,14 @@ impl Partida {
                     .as_ref()
                     .map(|a| self.texto_globo(v, &a.motor))
                     .unwrap_or_default();
+                // Los comentarios sobre el plan (§6).
+                let plan = match v.eleccion.como {
+                    Como::Escondido => "plan.escondido",
+                    Como::Carga => "plan.carga",
+                    Como::Basico | Como::Retirarse => "plan.directo",
+                };
                 v.siguientes.clear();
+                v.siguientes.push_back(Momento::Comentar(plan.into()));
                 v.siguientes.push_back(Momento::Montaje);
                 v.actual = Momento::Ver(MomentoPreparacion::Dice {
                     actor: jugador,
@@ -866,9 +931,22 @@ impl Partida {
         }
     }
 
+    /// Pasa al momento siguiente; una oportunidad de comentario se
+    /// reemplaza por sus líneas, o por nada.
     fn siguiente(&mut self, v: &mut Vineta) -> Result<Fin, ErrorIntencion> {
-        v.actual = v.siguientes.pop_front().unwrap_or(Momento::Montaje);
-        Ok(Fin::Sigue)
+        loop {
+            match v.siguientes.pop_front().unwrap_or(Momento::Montaje) {
+                Momento::Comentar(momento) => {
+                    for m in self.comentario(v, &momento).into_iter().rev() {
+                        v.siguientes.push_front(m);
+                    }
+                }
+                m => {
+                    v.actual = m;
+                    return Ok(Fin::Sigue);
+                }
+            }
+        }
     }
 
     fn responder(&mut self, v: &mut Vineta, p: Pregunta, si: bool) -> Result<Fin, ErrorIntencion> {
@@ -899,7 +977,10 @@ impl Partida {
                 v.id = self.ordinal;
                 v.paso = 0;
                 // Pasa el tiempo: la pantalla se oscurece y se aclara (§15.5).
-                let mut m = vec![Momento::Ver(MomentoPreparacion::Anochece)];
+                let mut m = vec![
+                    Momento::Ver(MomentoPreparacion::Anochece),
+                    Momento::Comentar("anochece".into()),
+                ];
                 m.extend(self.relato(v, false));
                 m.extend(self.despues_del_relato(v));
                 v.siguientes = m.into();

@@ -2,6 +2,7 @@
 
 mod adornos;
 mod clases;
+mod comentarios;
 mod frases;
 mod gente;
 pub use adornos::{

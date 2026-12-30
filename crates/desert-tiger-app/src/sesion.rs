@@ -404,6 +404,8 @@ pub struct Partida {
     serie: Option<serie_prueba::Serie>,
     /// La viñeta antes del combate, mientras dura.
     vineta: Option<preparacion::Vineta>,
+    /// Cuánto hablaron los personajes hace poco (contrato 24, §7).
+    comentarios: crate::comentarios::Economia,
 }
 fn error_crear(detalle: String) -> ErrorCrearPartida {
     ErrorCrearPartida {
@@ -479,6 +481,7 @@ impl Partida {
             franja_forzada: None,
             serie: None,
             vineta: None,
+            comentarios: Default::default(),
         };
         if let Err(e) = partida.abrir_fechas(inicio, true, eventos_partida::Continuacion::Inicial) {
             partida.fatal(CodigoFatalSesion::EventoNarrativo, e);

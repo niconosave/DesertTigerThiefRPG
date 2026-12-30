@@ -57,12 +57,6 @@
         (momento: "objetivo.si", lineas: [("espia", "Ya sé dónde está lo que buscamos.")]),
         (momento: "objetivo.no", lineas: [("espia", "No sé dónde está lo que buscamos.")]),
 
-        // Los comentarios: piden clase y personalidad, para que salgan pocas veces.
-        (momento: "comentario.entradaEspecial", si: [Tiene("uno", "ladron"), Tiene("uno", "cauto")], lineas: [("uno", "Por ahí no nos ve nadie.")]),
-        (momento: "comentario.entradaEspecial", si: [Tiene("uno", "bandido"), Tiene("uno", "cauto")], lineas: [("uno", "Conozco ese paso. Es bueno.")]),
-        (momento: "comentario.guardias", si: [Tiene("uno", "caballero"), Color("uno", Rojo)], lineas: [("uno", "Que sean los que quieran.")]),
-        (momento: "comentario.guardias", si: [Tiene("uno", "guerreroPesado"), Color("uno", Rojo)], lineas: [("uno", "Mejor. Más para repartir.")]),
-
         // Las pistas, en el globo del jugador.
         (momento: "pista.requisito", lineas: [("jugador", "Si vamos muy cargados, nos van a ver.")]),
         (momento: "pista.puertaConLlave", lineas: [("jugador", "Esa puerta va a hacer ruido si la tiramos abajo.")]),

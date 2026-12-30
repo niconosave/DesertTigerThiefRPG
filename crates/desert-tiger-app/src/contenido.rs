@@ -2142,6 +2142,24 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
             .con_terminos(&texto)
             .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?;
     }
+    // Los comentarios: todos los archivos de la carpeta, en orden de nombre
+    // (contrato 24, §4.6).
+    if let Ok(carpeta) = fs::read_dir(raiz_canonica.join("comentarios")) {
+        let mut archivos: Vec<_> = carpeta
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "ron"))
+            .collect();
+        archivos.sort();
+        for ruta in archivos {
+            let nombre = ruta.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let texto = fs::read_to_string(&ruta)
+                .map_err(|e| error_mundo(ClaseDiagnosticoContenido::AccesoFilesystem, format!("comentarios/{nombre}: {e}")))?;
+            frases
+                .con_comentarios(&nombre, &texto)
+                .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?;
+        }
+    }
     // Un solo catálogo de características: las clases se suman, sin repetir
     // claves.
     let mut caracteristicas = cargar_catalogo_caracteristicas(&raiz_canonica)?;

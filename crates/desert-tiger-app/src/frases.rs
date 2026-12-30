@@ -25,8 +25,6 @@ pub(crate) const MOMENTOS: &[&str] = &[
     "puertaConLlave.si",
     "objetivo.si",
     "objetivo.no",
-    "comentario.entradaEspecial",
-    "comentario.guardias",
     "pista.requisito",
     "pista.puertaConLlave",
     "hora",
@@ -54,6 +52,11 @@ pub(crate) const MOMENTOS: &[&str] = &[
     "globo.distancia.con",
     "retirarse.pregunta",
 ];
+
+/// Los momentos que solo tienen comentarios (contrato 24, §6): después de
+/// que el jugador dice el plan, y después de que anochece.
+pub(crate) const MOMENTOS_DE_COMENTARIOS: &[&str] =
+    &["plan.directo", "plan.escondido", "plan.carga", "anochece"];
 
 /// Un papel: quién dice una línea o de quién habla una condición.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -225,6 +228,9 @@ pub(crate) struct Linea {
 #[derive(Clone, Debug)]
 pub(crate) struct Entrada {
     pub momento: String,
+    /// Un comentario (de la carpeta `comentarios/`), no una frase de la
+    /// reunión: cuenta en la economía.
+    pub comentario: bool,
     pub si: Vec<Condicion>,
     pub lineas: Vec<Linea>,
 }
@@ -311,15 +317,30 @@ fn huecos_con_papel(texto: &str) -> Vec<(&str, &str)> {
 
 impl CatalogoFrases {
     pub(crate) fn de_texto(texto: &str) -> Result<Self, String> {
+        Ok(Self {
+            entradas: Self::leer("preparacion.ron", texto, false)?,
+            ..Self::default()
+        })
+    }
+    /// Suma los comentarios de un archivo de `comentarios/` (contrato 24,
+    /// §4.6).
+    pub(crate) fn con_comentarios(&mut self, archivo: &str, texto: &str) -> Result<(), String> {
+        let nuevas = Self::leer(&format!("comentarios/{archivo}"), texto, true)?;
+        self.entradas.extend(nuevas);
+        Ok(())
+    }
+    fn leer(archivo: &str, texto: &str, comentario: bool) -> Result<Vec<Entrada>, String> {
         let dto: FrasesDto = ron::Options::default()
             .with_default_extension(ron::extensions::Extensions::IMPLICIT_SOME)
             .from_str(texto)
-            .map_err(|e| format!("preparacion.ron: {e}"))?;
+            .map_err(|e| format!("{archivo}: {e}"))?;
         let mut entradas = Vec::with_capacity(dto.frases.len());
         for f in dto.frases {
             let primera = f.lineas.first().map(|l| l.1.clone()).unwrap_or_default();
-            let error = |d: &str| format!("preparacion.ron: frase {primera:?}: {d}");
-            if !MOMENTOS.contains(&f.momento.as_str()) {
+            let error = |d: &str| format!("{archivo}: frase {primera:?}: {d}");
+            let momento_valido = MOMENTOS.contains(&f.momento.as_str())
+                || (comentario && MOMENTOS_DE_COMENTARIOS.contains(&f.momento.as_str()));
+            if !momento_valido {
                 return Err(error("momento desconocido"));
             }
             if f.lineas.is_empty() {
@@ -341,14 +362,12 @@ impl CatalogoFrases {
             }
             entradas.push(Entrada {
                 momento: f.momento,
+                comentario,
                 si,
                 lineas,
             });
         }
-        Ok(Self {
-            entradas,
-            ..Self::default()
-        })
+        Ok(entradas)
     }
     /// Suma los tratos y los registros de `terminos.ron` (contrato 24, §5).
     pub(crate) fn con_terminos(&mut self, texto: &str) -> Result<(), String> {
@@ -390,7 +409,7 @@ impl CatalogoFrases {
     pub(crate) fn texto_de(&self, momento: &str) -> Option<&str> {
         self.entradas
             .iter()
-            .find(|e| e.momento == momento)
+            .find(|e| e.momento == momento && !e.comentario)
             .map(|e| e.lineas[0].texto.as_str())
     }
     /// Si se cumplen todas, a rajatabla.
@@ -447,16 +466,46 @@ impl CatalogoFrases {
         h: &impl Hechos,
         azar: impl FnOnce(usize) -> Option<usize>,
     ) -> Option<(&Entrada, Reparto)> {
-        let posibles: Vec<(&Entrada, Reparto)> = self
+        self.elegir_entre(momento, elenco, h, |_, e| !e.comentario, azar)
+            .map(|(_, e, r)| (e, r))
+    }
+    /// Lo mismo, entre los comentarios no dichos hace poco (§4.4); con el
+    /// número de la entrada, para recordarla.
+    pub(crate) fn elegir_comentario(
+        &self,
+        momento: &str,
+        elenco: &Elenco,
+        h: &impl Hechos,
+        recientes: &std::collections::VecDeque<usize>,
+        azar: impl FnOnce(usize) -> Option<usize>,
+    ) -> Option<(usize, &Entrada, Reparto)> {
+        self.elegir_entre(
+            momento,
+            elenco,
+            h,
+            |i, e| e.comentario && !recientes.contains(&i),
+            azar,
+        )
+    }
+    fn elegir_entre(
+        &self,
+        momento: &str,
+        elenco: &Elenco,
+        h: &impl Hechos,
+        cuales: impl Fn(usize, &Entrada) -> bool,
+        azar: impl FnOnce(usize) -> Option<usize>,
+    ) -> Option<(usize, &Entrada, Reparto)> {
+        let posibles: Vec<(usize, &Entrada, Reparto)> = self
             .entradas
             .iter()
-            .filter(|e| e.momento == momento)
-            .filter_map(|e| self.reparto(e, elenco, h).map(|r| (e, r)))
+            .enumerate()
+            .filter(|(i, e)| e.momento == momento && cuales(*i, e))
+            .filter_map(|(i, e)| self.reparto(e, elenco, h).map(|r| (i, e, r)))
             .collect();
-        let mas = posibles.iter().map(|(e, _)| e.si.len()).max()?;
+        let mas = posibles.iter().map(|(_, e, _)| e.si.len()).max()?;
         let mejores: Vec<_> = posibles
             .into_iter()
-            .filter(|(e, _)| e.si.len() == mas)
+            .filter(|(_, e, _)| e.si.len() == mas)
             .collect();
         let i = azar(mejores.len())?;
         mejores.get(i).copied()
