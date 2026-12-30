@@ -1971,7 +1971,7 @@ Una acción nueva: **vigilar**. La hace el bando atacado.
   distraídos. Pero lo más probable es que los vean.
 - **Cualquiera puede vigilar**, como cualquiera puede espiar. Algunos tienen
   más bono, y **por la clase, no por la personalidad**: el bandido, el guerrero
-  ligero, el guerrero pesado y el cazador.
+  ligero, el guerrero pesado y el cazador; y el hostigador (§27.9).
 - **Tira el mejor vigía** del bando atacado, como el espía es el mejor del
   grupo *(agregado mío, aprobado)*.
 - **Lo que le hace más fácil ver al grupo** son las mismas cosas que le hacen
@@ -1984,8 +1984,8 @@ Una acción nueva: **vigilar**. La hace el bando atacado.
 
 Lo que reemplaza: hoy, en el campo, sin espía o con un espía que no encontró la
 forma, la alarma es segura. En la ciudad no hay alarma nunca (§26.2). Con esta
-regla, en el campo todo pasa por el chequeo del vigía. Para la ciudad, ver la
-duda de §27.8.
+regla, en el campo todo pasa por el chequeo del vigía. En la ciudad nadie
+vigila y el chequeo falla solo (§27.9).
 
 ### 27.5. La carga
 
@@ -2044,11 +2044,23 @@ la primera tanda de frases la improviso yo, §25.4, y el usuario la cambia)*:
 - §21.3: «si el espía no pasó, la carga» se cambia por el chequeo del vigía.
 - §25.2: el camino básico ya no sale solo del espía, también del vigía.
 
-Dudas *(agregado mío)*:
+~~Dudas *(agregado mío)*:~~ Respondidas en §27.9.
 
-1. **La ciudad.** El usuario dijo que en la ciudad no hay vigías, porque va
+1. ~~**La ciudad.** El usuario dijo que en la ciudad no hay vigías, porque va
    gente caminando por la calle y no se sabe quién es enemigo, y también que
    cualquiera puede vigilar. ¿En la ciudad nadie tira y se empieza siempre sin
-   alarma (§26.2 queda), o tira el vigía con un castigo grande?
-2. **El hostigador.** Espía bien en el campo (§22.5). ¿También es buen vigía, o
-   solo el bandido, los guerreros y el cazador?
+   alarma (§26.2 queda), o tira el vigía con un castigo grande?~~
+2. ~~**El hostigador.** Espía bien en el campo (§22.5). ¿También es buen vigía, o
+   solo el bandido, los guerreros y el cazador?~~
+
+### 27.9. Respuestas (2026-12-29)
+
+- **En la ciudad vigilar es imposible.** La gente camina por la calle y no hay
+  forma de saber si alguien viene a atacar, y menos desde lejos. El usuario me
+  dejó elegir cómo ponerlo en el código: que nadie tire y el chequeo falle
+  solo, o que tire alguien con un castigo enorme. Elijo **que nadie tire y
+  falle solo** *(agregado mío)*: es lo mismo que pasa hoy (§26.2 queda) y no
+  hace falta inventar un número que casi nunca sale.
+- **El hostigador** es buen vigía y buen espía **en el campo**. Los que vigilan
+  con bono, en el campo: el bandido, el hostigador, el guerrero ligero, el
+  guerrero pesado y el cazador.
