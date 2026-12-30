@@ -802,15 +802,20 @@ struct EquipoPuesto {
 
 - **`poner`.** La lanza siempre va en la mano. El arco largo va en la mano si
   no hay lanza, y su carcaj en la espalda. Con lanza y arco largo, del arco se
-  ve solo el carcaj. El arco corto, con su carcaj, y las jabalinas van en la
-  espalda. Los cuchillos no se dibujan. El arma corta va en la mano si
-  todavía no hay nada.
+  ve solo el carcaj. ~~El arco corto, con su carcaj, y las jabalinas van en la
+  espalda.~~ Cambiado por el usuario (2026-12-29): en la espalda quedaban
+  flotando. El arco corto y las jabalinas van en la mano como el arco largo,
+  si no hay lanza; si no, no se ven. Los dos arcos llevan el carcaj en la
+  espalda; las jabalinas, nada. Los cuchillos no se dibujan. El arma corta va
+  en la mano si todavía no hay nada.
 - **El orden en que se las pone** (`piezas_de`): la armadura, el casco, el
   escudo, el arma a distancia, la lanza y las del cinturón.
 - **`al_hablar`.** Saca lo de la mano y el escudo, y se lleva el casco en la
   mano, como hoy. Lo de la espalda queda, porque va colgado (diseño §4.10).
 - **`vestir`.** Lo de la espalda se pinta primero y solo donde el busto no
-  tiene nada: queda detrás. Después, todo lo de hoy. El arco largo en la mano
+  tiene nada: queda detrás. El carcaj va a la izquierda de la imagen,
+  centrado en el brazo de adelante, y la mano con el arma, cuatro columnas
+  más a la derecha, para que se vea el hombro (usuario, 2026-12-29). Después, todo lo de hoy. El arco largo en la mano
   se pinta como la lanza, con la mano en el mango.
 - **Los dibujos nuevos** (`content/base/equipo/`, y en `DIBUJOS_EQUIPO`):
   `arcoCorto-retrato` (el arco con su carcaj), `jabalinas-retrato`,

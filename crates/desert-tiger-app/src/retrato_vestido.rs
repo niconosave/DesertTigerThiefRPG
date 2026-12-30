@@ -18,10 +18,10 @@ pub struct EquipoPuesto {
     pub casco: Option<Casco>,
     pub escudo: Option<Escudo>,
     /// Una sola cosa en la mano (contrato 23, §13): la lanza, si no el
-    /// arco largo, si no la principal. La otra va al cinturón y no se ve.
+    /// arma a distancia, si no la principal. La otra va al cinturón y no se
+    /// ve.
     pub en_la_mano: Option<EnLaMano>,
-    /// Lo que cuelga detrás del busto: el arco corto con su carcaj, las
-    /// jabalinas o el carcaj del arco largo.
+    /// El arco cuyo carcaj cuelga detrás del busto, a la izquierda.
     pub espalda: Option<ArmaDistancia>,
     /// El casco que se sacó para hablar y lleva en la mano derecha: se ve
     /// su parte de arriba, delante del busto.
@@ -33,6 +33,8 @@ pub struct EquipoPuesto {
 pub enum EnLaMano {
     Lanza,
     ArcoLargo,
+    ArcoCorto,
+    Jabalinas,
     Corta(Arma),
 }
 
@@ -66,15 +68,20 @@ impl EquipoPuesto {
                     self.en_la_mano = Some(EnLaMano::Corta(a));
                 }
             }
-            // Los cuchillos no se ven; el arco largo, en la mano si no hay
-            // lanza, con su carcaj en la espalda.
+            // Los cuchillos no se ven. Los arcos y las jabalinas van en la
+            // mano si no hay lanza; si no, no se ven. Los arcos, con su
+            // carcaj en la espalda (usuario, 2026-12-29).
             PiezaEquipo::Distancia(ArmaDistancia::Cuchillos) => {}
             PiezaEquipo::Distancia(a) => {
-                self.espalda = Some(a);
-                if a == ArmaDistancia::ArcoLargo
-                    && !matches!(self.en_la_mano, Some(EnLaMano::Lanza))
-                {
-                    self.en_la_mano = Some(EnLaMano::ArcoLargo);
+                if a != ArmaDistancia::Jabalinas {
+                    self.espalda = Some(a);
+                }
+                if !matches!(self.en_la_mano, Some(EnLaMano::Lanza)) {
+                    self.en_la_mano = Some(match a {
+                        ArmaDistancia::ArcoCorto => EnLaMano::ArcoCorto,
+                        ArmaDistancia::Jabalinas => EnLaMano::Jabalinas,
+                        _ => EnLaMano::ArcoLargo,
+                    });
                 }
             }
         }
@@ -969,6 +976,10 @@ fn hueco(d: &Dibujo) -> (usize, usize) {
     (d.0 / 2, d.0 / 2)
 }
 
+/// Cuánto más a la derecha va la mano con el arma que el brazo de
+/// adelante: deja ver el hombro y lo que cuelga de él (usuario, 2026-12-29).
+const CORRIDA_MANO: usize = 4;
+
 fn clave_arma(a: Arma) -> Option<&'static str> {
     match a {
         Arma::Espada => Some("espada-retrato"),
@@ -978,12 +989,9 @@ fn clave_arma(a: Arma) -> Option<&'static str> {
     }
 }
 
-fn clave_espalda(a: ArmaDistancia) -> &'static str {
-    match a {
-        ArmaDistancia::ArcoCorto => "arcoCorto-retrato",
-        ArmaDistancia::Jabalinas => "jabalinas-retrato",
-        ArmaDistancia::ArcoLargo | ArmaDistancia::Cuchillos => "carcaj-retrato",
-    }
+/// Lo que cuelga en la espalda: el carcaj de los arcos.
+fn clave_espalda(_: ArmaDistancia) -> &'static str {
+    "carcaj-retrato"
 }
 
 /// Pega un dibujo detrás del busto: solo donde el retrato no tiene nada.
@@ -1073,14 +1081,13 @@ pub fn vestir(
     let mut l = lienzo(retrato, capas);
     use ParteCuerpo as P;
     // Lo de la espalda va primero y solo donde no está el busto: queda
-    // detrás, asomando sobre el hombro izquierdo (contrato 23, §13).
+    // detrás, asomando a la izquierda de la imagen, sobre el hombro del
+    // brazo de adelante (usuario, 2026-12-29).
     if let Some(d) = puesto
         .espalda
         .and_then(|a| dibujos.and_then(|d| dibujo_en_pixeles(d, clave_espalda(a))))
     {
-        let x = medio_abajo(retrato, &l, &[P::BrazoIzquierdo])
-            .unwrap_or(l.ancho * 2 / 3)
-            .min(l.ancho.saturating_sub(d.0));
+        let x = brazo_derecho(retrato, &l).saturating_sub(d.0 / 2);
         let y = (l.alto * 2) as i64 - d.1 as i64 - (l.alto as i64) / 2;
         // En una fila par, para que entren los caracteres enteros.
         let y = y - y.rem_euclid(2);
@@ -1109,6 +1116,8 @@ pub fn vestir(
     let arma = match puesto.en_la_mano {
         Some(EnLaMano::Lanza) => Some("lanza-retrato"),
         Some(EnLaMano::ArcoLargo) => Some("arcoLargo-retrato"),
+        Some(EnLaMano::ArcoCorto) => Some("arcoCorto-retrato"),
+        Some(EnLaMano::Jabalinas) => Some("jabalinas-retrato"),
         Some(EnLaMano::Corta(a)) => clave_arma(a),
         None => None,
     };
@@ -1117,7 +1126,7 @@ pub fn vestir(
         // Las cuentas van en medias columnas, para centrar un mango de
         // cualquier ancho en el hueco de la mano.
         let (a, b) = mango(&d);
-        let x = brazo_derecho(retrato, &l) as i64;
+        let x = (brazo_derecho(retrato, &l) + CORRIDA_MANO) as i64;
         // El medio del mango, en el medio de la columna del brazo.
         let mut x_arma = x - (a + b) as i64 / 2;
         // El medio del hueco de la mano, en el medio del mango.
@@ -1323,5 +1332,14 @@ mod pruebas_en_mano {
         q.poner(PiezaEquipo::Distancia(ArmaDistancia::ArcoLargo));
         assert_eq!(q.en_la_mano, Some(EnLaMano::Lanza));
         assert_eq!(q.al_hablar().espalda, Some(ArmaDistancia::ArcoLargo));
+        // El arco corto y las jabalinas, en la mano como el arco largo; con
+        // lanza no se ven. Las jabalinas no cuelgan en la espalda.
+        let mut j = EquipoPuesto::default();
+        j.poner(PiezaEquipo::Distancia(ArmaDistancia::Jabalinas));
+        assert_eq!((j.en_la_mano, j.espalda), (Some(EnLaMano::Jabalinas), None));
+        let mut c = EquipoPuesto::default();
+        c.poner(PiezaEquipo::Arma(Arma::Lanza));
+        c.poner(PiezaEquipo::Distancia(ArmaDistancia::ArcoCorto));
+        assert_eq!(c.en_la_mano, Some(EnLaMano::Lanza));
     }
 }
