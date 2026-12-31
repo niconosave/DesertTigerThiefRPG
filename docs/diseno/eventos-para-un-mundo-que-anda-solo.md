@@ -560,7 +560,9 @@ Pueden quedar abiertas para descubrirlas probando.
   elegir. ~~Un asedio que dura semanas mientras el mundo sigue andando es otra
   cosa: queda para después.~~ El usuario ya lo resolvió así para el viaje (§9):
   se anota la fecha de comienzo y la de final, y al terminar se revisan los
-  eventos de todo ese tiempo. Un asedio de semanas funciona igual.
+  eventos de todo ese tiempo. ~~Un asedio de semanas funciona igual.~~
+  Desde el 2026-12-31 un asedio avanza por tramos
+  ([eventos en el mundo](./eventos-en-el-mundo.md), §2.3).
 - *(agregado mío)* Para eso el bloque tiene que saber cuánto tiempo pasa: lo
   declara el bloque entero, o cada escena suma el suyo.
 

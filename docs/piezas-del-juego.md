@@ -1,0 +1,119 @@
+# Las piezas del juego
+
+Estado: **primera versión, para revisar** (2026-12-31). La pidió el usuario para tener
+una memoria sólida de lo que forma el juego, y no buscar atajos en el código cuando ya
+hay una pieza para eso. Lo marcado *(agregado mío)* es propuesta del asistente.
+
+Es un resumen corto. El detalle de cada pieza está en el
+[diseño general](./diseno-general.md) y en los documentos enlazados. Si una definición
+cambia, se cambia en los dos lados.
+
+## 1. La regla
+
+**Antes de agregar algo, se busca qué pieza de esta lista lo hace.**
+
+1. Si la pieza existe, se usa.
+2. Si existe pero le falta algo, se le agrega a la pieza.
+3. Si no hay ninguna, se habla antes de inventar otra.
+4. Si por apuro se toma un atajo, se anota en §6 con la pieza que lo va a reemplazar.
+
+El ejemplo del usuario: para que un NPC cambie de lugar está la acción general de viajar.
+Moverlo a mano, como si se teletransportara, es un atajo.
+
+## 2. Lo que existe en el mundo: los elementos
+
+Un elemento tiene nombre propio, sigue existiendo mientras pasa el tiempo y **puede tener
+relaciones**. Si algo no necesita esas tres cosas, no es un elemento.
+
+| Elemento | Qué es | Ejemplo |
+|---|---|---|
+| **Lugar** | Un sitio del mundo donde se puede estar. | Nuris, el Mar del Viento |
+| **Actor** (individual) | Una persona o criatura. Siempre está en un lugar. | Ashur, Miraz |
+| **Actor colectivo** | Muchos juntos con una identidad: un ejército, una caravana, una jauría. Puede tener líder y llevar actores adentro. | La Compañía de Dahran |
+| **Objeto** | Una cosa que se puede tener, guardar, robar o dar. La riqueza es un objeto. | El tesoro de Miraz |
+| **Concepto** | Una idea que a alguien le importa. No está en ningún lugar, no cambia ni termina. | Recuperar el trono |
+| **Evento en el mundo** | Algo que ocurre y dura: empieza, avanza y termina. Lo crea el juego durante la partida y queda para siempre. **Nuevo, sin hacer** ([diseño](./diseno/eventos-en-el-mundo.md)). | La guerra, el sitio de Nuris |
+
+Dos piezas acompañan a los elementos:
+
+- **Característica.** Una palabra que dice cómo es algo: `fuerte`, `herido`, `incendiado`.
+- **Relación.** Une dos elementos y dice qué tiene que ver uno con otro: Zahrim *gobierna*
+  Zarabad, Qasim *es guardia de* Miraz, Zahrim *desea* controlar la salida al mar.
+
+El **grupo** no es un elemento ni una relación: es quién viaja con quién. Cualquier actor
+puede encabezar uno.
+
+## 3. Lo que hace que algo cambie
+
+| Pieza | Quién la provoca | Qué es | Ejemplo |
+|---|---|---|---|
+| **Acción general** | Un actor que quiere algo, sea del jugador o no | Un proyecto humano completo. Las reglas son las mismas para todos. | Viajar, atacar, rescatar, asediar |
+| **Acción particular** | Una acción general | Un esfuerzo concreto, que puede salir bien o mal. | Navegar, buscar comida, trepar |
+| **Proceso** | Una acción general o un evento narrativo | Todos los cambios que algo implica, hechos juntos y de una vez. Lo armamos nosotros. | Que una ciudad cambie de manos, que llegue el invierno |
+| **Simulación** | Nadie: se repite sola con el tiempo | Muchas cosas chicas resumidas en una tabla y un dado. | El comercio, los rumores |
+
+Cómo distinguirlas:
+
+- ¿Alguien lo decidió? Es una **acción general**.
+- ¿Es un paso dentro de lo que alguien está haciendo? Es una **acción particular**.
+- ¿Son las consecuencias, sin importar quién las causó? Es un **proceso**. La ciudad
+  destruida es la misma si fue un asedio o un dragón.
+- ¿Pasa todo el tiempo y no hace falta saber quién? Es una **simulación**.
+
+## 4. Lo que cuenta la historia
+
+- **Evento narrativo.** Un momento escrito por una persona: textos, diálogos, decisiones.
+  Tiene condiciones para aparecer. Puede ser para cualquiera o para un solo personaje.
+- **Motivo.** Un evento narrativo que da ganas de actuar. A un NPC lo pone en marcha; al
+  jugador le llega como un mensaje, una pista de lo que podría hacer. *(Agregado mío: que
+  sea una variante del evento narrativo y no un elemento; la razón está en el
+  [diseño](./diseno/eventos-en-el-mundo.md), §3.)*
+
+**Evento narrativo** y **evento en el mundo** no son lo mismo, y conviene escribir siempre
+el nombre completo. El primero es un texto que se le muestra al jugador. El segundo es algo
+que está pasando, lo vea alguien o no.
+
+## 5. Las reglas que las unen
+
+1. **Lo que dice un texto tiene que ser cierto en el mundo.** El texto puede sumar color,
+   nunca inventar una consecuencia.
+2. **Los NPC juegan con las mismas acciones generales que el jugador.** No hacen trampa.
+3. **Nada importante ocurre porque sí:** alguien lo decidió. La excepción son las
+   simulaciones y los procesos de la naturaleza, como el invierno.
+4. **Los cambios grandes pasan por un proceso**, así se hacen enteros y una sola vez.
+5. **La cadena es motivo → acción → hecho → reacción.** El hecho es lo que quedó cuando la
+   acción terminó. La reacción es un evento narrativo que responde al hecho, sin importar
+   quién lo hizo.
+
+## 6. Cómo está hoy
+
+Revisado en el código el 2026-12-31.
+
+### 6.1. Las piezas
+
+| Pieza | Estado |
+|---|---|
+| Lugares, actores, colectivos, objetos, conceptos, relaciones, características, grupo | Hechos. |
+| Acciones generales | Hechas: viajar, acampar, atacar, rescatar y robar un tesoro. **Un NPC solo puede viajar.** Asediar, conquistar e incendiar no existen. |
+| Acciones de un colectivo | No existen: la Compañía de Dahran no puede viajar por su cuenta. |
+| Acciones particulares | Hechas para el viaje y para los encuentros. |
+| Procesos | Solo los más chicos: cada frase con `>` de un evento narrativo. Ninguno grande. |
+| Simulaciones | Ninguna. |
+| Eventos narrativos | Hechos. |
+| Motivos | No existen. Lo más parecido es la conducta del Cazador, el único NPC que viaja por decisión propia. |
+| Hechos a los que se reacciona | Tres: alguien queda herido, cae preso o muere. |
+| Eventos en el mundo | No existen. |
+
+### 6.2. Los atajos que hay que reemplazar
+
+| Atajo | Dónde | Lo reemplaza |
+|---|---|---|
+| Personas y barcos que se mueven con `> … aparece en …` | 26 veces, en 10 eventos de la apertura y de la guerra | La acción general de viajar, también para colectivos |
+| El NPC que viaja llega en el acto, sin que pasen los días | La conducta del Cazador | Que su viaje tome el tiempo que toma |
+| Nuris cambia de gobernante con frases sueltas, repetidas en dos eventos | «La caída de Nuris» y «El asalto desde los barcos» | El asedio y un proceso para cuando una ciudad cambia de manos |
+| El sitio de Nuris existe solo como «ya pasó Los barcos frente a Nuris» | Los eventos de la guerra | Un evento en el mundo |
+| Miraz incendia Zarabad con una frase | «El fuego en los muelles» | La acción general de incendiar |
+| Si el jugador fuera Zahrim o Dahran, la guerra la hace el evento por él | Los eventos de la guerra | Los motivos |
+
+`aparece en` puede seguir sirviendo para acomodar a alguien dentro de una escena. Deja de
+servir para cruzar el mapa. *(Agregado mío.)*

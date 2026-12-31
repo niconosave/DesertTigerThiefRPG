@@ -8,6 +8,8 @@ proyecto. La fuente principal de intención es el [diseño general](./diseno-gen
 | Ruta | Propósito |
 |---|---|
 | [`diseno-general.md`](./diseno-general.md) | Define qué juego se quiere construir, sus conceptos y sus restricciones. |
+| [`piezas-del-juego.md`](./piezas-del-juego.md) | **Leer antes de diseñar o programar una mecánica.** Resumen corto de las piezas del juego (elementos, acciones, procesos, simulaciones, eventos), las reglas que las unen y los atajos que hay que reemplazar. |
+| [`diseno/eventos-en-el-mundo.md`](./diseno/eventos-en-el-mundo.md) | En discusión (2026-12-31), sin código: el evento en el mundo como elemento (la guerra, un asedio), los motivos de los NPC y el sitio de Nuris visto por cinco personajes. |
 | [`diseno/acampar.md`](./diseno/acampar.md) | Diseño revisado de Acampar: fichas, características, relaciones y navegación. |
 | [`diseno/ficha-por-categorias.md`](./diseno/ficha-por-categorias.md) | Diseño propuesto: la ficha del campamento como carpetas temáticas desplegables, con estética por categoría. |
 | [`diseno/encuentros-y-atacar.md`](./diseno/encuentros-y-atacar.md) | Mecánicas implementadas de encuentros, Atacar, Rescatar y recuperación de tesoros; historial y ampliaciones. |

@@ -295,7 +295,9 @@ Ideas para cuando se diseñe *(propuesta, sin confirmar)*:
 - La lectura sola no alcanza para todo: completarla jugando partidas al azar, como ya
   hacen `--caminos` y `--cronica`.
 
-## Que el asedio exista en el juego, aparte de sus textos (2026-12-31)
+## ~~Que el asedio exista en el juego, aparte de sus textos~~ (2026-12-31)
+
+Sigue en su propio diseño: [eventos en el mundo](../diseno/eventos-en-el-mundo.md).
 
 Idea del usuario: hoy solo existen los eventos narrativos. «El sitio de Nuris» lo
 entendemos nosotros, pero para el juego son varios archivos sueltos que cambian las

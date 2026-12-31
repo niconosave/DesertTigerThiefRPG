@@ -48,6 +48,9 @@ los resultados azarosos y el comportamiento de los NPC.
 
 ## 3. Elementos fundamentales
 
+El resumen corto de todas las piezas, con las reglas que las unen y lo que falta, está en
+[las piezas del juego](./piezas-del-juego.md).
+
 ### Partida
 
 Es la ejecución de una instancia del mundo, creada al cargar los archivos de
