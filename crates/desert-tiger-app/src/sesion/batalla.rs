@@ -272,6 +272,113 @@ mod pruebas {
         }
         panic!("no termina")
     }
+    /// El sitio de Nuris desde los barcos: Ashur sirve, se queda en la flota
+    /// al bajar los demás y espera hasta que llega la guerra.
+    fn asaltar_nuris(semilla: u64) -> bool {
+        let c = crate::cargar_contenido(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
+        )
+        .unwrap();
+        let semilla = Some(semilla);
+        let mut p = Partida::nueva(&c, ConfiguracionPartida { semilla }).unwrap();
+        let actor = |k| c.claves().actor_por_clave(k).unwrap();
+        let (miraz, zahrim) = (actor("miraz"), actor("zahrim"));
+        // Sin Farid preso no hay batalla en el mar.
+        p.mundo
+            .aplicar_lote(desert_tiger_core::LoteOperaciones::uno(
+                desert_tiger_core::OperacionMundo::Liberar {
+                    actor: actor("farid"),
+                    escapa: true,
+                },
+            ))
+            .unwrap();
+        let zarabad = c.claves().lugar_por_clave("zarabad").unwrap();
+        let (mut gano, mut llego, mut trabada) = (None, false, false);
+        for _ in 0..200_000 {
+            let i = match p.vista() {
+                VistaSesion::PresentandoEvento(v) => {
+                    IntencionFrontend::ContinuarEvento { presentacion: v.id }
+                }
+                VistaSesion::EsperandoDecisionEvento(v) => IntencionFrontend::ResponderEvento {
+                    presentacion: v.id,
+                    opcion: v
+                        .opciones
+                        .iter()
+                        .find(|o| o.texto.contains("Quedarte en la flota"))
+                        .unwrap_or(&v.opciones[0])
+                        .id,
+                },
+                VistaSesion::ProcesandoCierre { token } => {
+                    IntencionFrontend::ContinuarCierre { token }
+                }
+                VistaSesion::Encuentro(v) => {
+                    let (id, paso) = (v.id, v.paso);
+                    if v.finalizado {
+                        let motor = &p.ataque.as_ref().unwrap().motor;
+                        assert!(motor.batalla.is_some());
+                        gano = Some(motor.desenlace == Some(Desenlace::Exito));
+                        IntencionFrontend::CerrarEncuentro { id, paso }
+                    } else if let Some(d) = v.decision {
+                        IntencionFrontend::ElegirEncuentro {
+                            id,
+                            paso,
+                            opcion: match d.opciones.iter().position(|o| o == "Retirarse") {
+                                Some(i) if std::mem::replace(&mut trabada, true) => i,
+                                _ => d.por_defecto,
+                            },
+                        }
+                    } else {
+                        IntencionFrontend::AvanzarEncuentro { id, paso }
+                    }
+                }
+                _ if gano.is_some() => {
+                    let gano = gano.unwrap();
+                    let jugador = p.mundo.actor_jugador();
+                    let es = |tipo, a, b| {
+                        p.mundo.relaciones().iter().any(|r| {
+                            r.tipo() == tipo
+                                && r.extremos()
+                                    == (ExtremoRelacion::Actor(a), ExtremoRelacion::Actor(b))
+                        })
+                    };
+                    assert_eq!(es(TipoRelacion::PrisioneroDe, miraz, zahrim), gano);
+                    if gano {
+                        assert!(!es(TipoRelacion::EsclavoDe, jugador, zahrim));
+                        assert_eq!(p.mundo.colectivo_de(jugador), None);
+                    }
+                    return gano;
+                }
+                VistaSesion::Acampando(v) => {
+                    assert!(p.mundo.fecha() < Fecha::nueva(2025, Mes::Octubre, 1).unwrap());
+                    IntencionFrontend::EsperarOrdenes { campamento: v.id }
+                }
+                VistaSesion::EsperandoOrdenes(v) => IntencionFrontend::AvanzarEspera {
+                    espera: v.id,
+                    intervalo: v.intervalo,
+                },
+                VistaSesion::Disponible(_) => {
+                    if !std::mem::replace(&mut llego, true) {
+                        p.mundo.trasladar(p.mundo.actor_jugador(), zarabad).unwrap();
+                    }
+                    IntencionFrontend::ComenzarCampamento
+                }
+                otra => panic!("{otra:?}"),
+            };
+            p.procesar(i).unwrap();
+        }
+        panic!("no termina")
+    }
+    #[test]
+    fn asaltar_nuris_desde_los_barcos_da_la_libertad() {
+        let ganadas = (0..12)
+            .filter(|&s| {
+                let g = asaltar_nuris(s);
+                println!("{s}: ganó {g}");
+                g
+            })
+            .count();
+        assert!((1..12).contains(&ganadas), "{ganadas} de 12");
+    }
     #[test]
     fn el_ahogado_mata_a_ashur_y_despues_puede_matar_a_nadin() {
         let vive = (0..20).filter(|&s| servir_a_zahrim(s)).count();

@@ -100,6 +100,16 @@ Sira: ¡Farid! ¿Dónde lo tienen?
     La lanza te entra por el costado. Te empuja con el pie, de vuelta a tu barco, y sus
     hombres saltan atrás tuyo.
     -> El agua sube
+* Pelear espalda con espalda, con Nadin
+  Si: Nadin está vivo y no está herido
+  Porque: {Nadin} saltó atrás tuyo
+  Prueba: pelear mano a mano con Sira
+  La hace: el mejor del grupo
+  Sale bien: Uno le tapa la lanza y el otro entra por abajo. No hizo falta hablarlo.
+    -> El héroe de Zarabad
+  Sale mal: > Sira hiere a Nadin
+    La lanza era para vos. Nadin llegó antes. Los empujan a los dos de vuelta a su barco.
+    -> El agua sube
 * Bajar el arma y contestarle
   -> El cambio
 
@@ -283,11 +293,25 @@ El primero que salta es enorme, y no viene por vos. Viene por Dahran.
 * Cruzarte en el camino
   Prueba: pelear mano a mano con Anwar
   Sale bien: > Ashur hiere a Anwar
-    Cae de rodillas, buscando todavía a Dahran con los ojos.
+    Cae de rodillas, buscando todavía a Dahran con los ojos. Queda libre el paso hasta
+    el otro barco.
+    -> La capitana sola
   Sale mal: > Anwar hiere a Ashur
     Te saca de encima como a una cortina.
   -> El agua sube
 * Dejarlo pasar
+  -> El agua sube
+
+== La capitana sola ==
+Del otro lado, la capitana de Nuris se quedó sin su segundo. Todavía tiene la lanza.
+
+* Saltar a su barco
+  Prueba: pelear mano a mano con Sira
+  Sale bien -> El héroe de Zarabad
+  Sale mal: > Sira hiere a Ashur
+    Te devuelve a tu barco con un golpe de lanza.
+    -> El agua sube
+* Quedarte en el tuyo, que hace agua
   -> El agua sube
 
 == El agua sube ==
@@ -401,20 +425,21 @@ No cede. El agua le llega al cuello, y ya no se oye nada arriba.
 
 == El héroe de Zarabad ==
 Equipo: como siempre
-> hacer: Libres
 > hacer: Vuelven los barcos
 > Dahran tiene presa a Sira
-> Ashur aparece en Zarabad
+> Dahran es amigo de Ashur
+> anotar en el mundo: Dahran confía en Ashur
 
-Los de Nuris se rinden. En el muelle de Zarabad la gente grita. Dahran habla con
-Zahrim a puertas cerradas, y sale con un papel: están libres.
+Los de Nuris se rinden. En el muelle de Zarabad la gente grita, y algunos gritan tu
+nombre sin saber de quién es. Sira pasa al lado tuyo, atada. No te insulta.
 
-Sira pasa al lado tuyo, atada. No te insulta.
+Yazid baja con la llave y les abre los grilletes a los dos. No los vuelve a cerrar.
+
+Dahran: Siguen siendo de Zahrim. Eso no lo puedo cambiar. Pero en mi barco nadie los
+encadena más.
 
 - Si: Kesha es amiga de Ashur
-  > Kesha sale de la Compañía de Dahran
-  > Kesha se suma al grupo de Ashur
-  Kesha: Tampoco me pagó esta vez. Voy con ustedes.
+  Kesha: Arriba hay lugar para dormir. Y se ve el mar, por fin.
 -> Fin
 
 == La deuda pagada ==

@@ -1,0 +1,18 @@
+# En el sitio
+
+// Deja el mundo como si Ashur y Nadin hubieran seguido en la flota hasta el sitio de
+// Nuris. No es parte del juego: se usa con
+//   cargo run --release --bin desert-tiger-terminal -- --caminos en_el_sitio el_asalto_desde_los_barcos 2000
+
+Cuando: termina el turno de los demás
+Protagonista: Ashur
+
+== Los barcos frente a Nuris ==
+> Nadin se suma al grupo de Ashur
+> Ashur aparece en Zarabad
+> Ashur pasa a ser esclavo de Zahrim
+> Nadin pasa a ser esclavo de Zahrim
+> Marut es amigo de Ashur
+> el grupo de Ashur entra en la Compañía de Dahran
+> la Compañía de Dahran aparece en Nuris
+-> Fin

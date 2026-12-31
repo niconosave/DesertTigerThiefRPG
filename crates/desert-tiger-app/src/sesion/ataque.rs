@@ -1524,6 +1524,23 @@ impl Partida {
                 .motor
                 .validar_conclusion(resultado)
                 .map_err(|_| ErrorIntencion::FaseIncompatible)?;
+            // Si alguno del grupo queda atrás, el grupo deja la compañía con la
+            // que viajaba: nadie se separa del grupo adentro de una.
+            let se_separa = |ficha: &_, estado: &_| {
+                matches!(
+                    estado,
+                    ResultadoFicha::Permanece(_) | ResultadoFicha::Capturado(_)
+                ) && nuevo
+                    .motor
+                    .ficha(*ficha)
+                    .and_then(|f| f.actor())
+                    .is_some_and(|a| self.mundo.grupo().contiene(a))
+            };
+            if let Some(colectivo) = self.mundo.colectivo_de(self.mundo.actor_jugador())
+                && resultado.fichas.iter().any(|(f, e)| se_separa(f, e))
+            {
+                operaciones.push(OperacionMundo::SalirGrupoDeColectivo { colectivo });
+            }
             for (&ficha, estado) in &resultado.fichas {
                 let f = nuevo
                     .motor

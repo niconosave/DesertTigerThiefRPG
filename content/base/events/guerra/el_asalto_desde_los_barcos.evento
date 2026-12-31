@@ -1,0 +1,139 @@
+# El asalto desde los barcos
+
+// El mismo sitio de «El héroe de Nuris», del otro lado: para el jugador que sigue
+// en la flota de Zarabad como esclavo. Va antes del 1 de octubre, así que si se gana
+// ya no ocurre «La caída de Nuris», y si se pierde puede ocurrir igual.
+
+Cuando: pasa el tiempo
+Protagonista: el jugador
+Primero: sí
+Si: pasaron 3 días desde Los barcos frente a Nuris
+Si: Miraz está vivo y está libre y gobierna Nuris y está en Nuris
+Si: Zahrim está vivo y está libre
+Si: Dahran está vivo y está libre y sirve a Zahrim y está en la Compañía de Dahran
+Si: la Compañía de Dahran está en Nuris
+Si: el jugador está en la Compañía de Dahran y es esclavo de Zahrim
+Si: el jugador está vivo y no está incapacitado
+
+== La noche antes de Nuris ==
+Fondo: mar
+> anotar en el mundo: supo del sitio
+
+Nuris está ahí enfrente, sin una luz. Los barcos esperan con las velas bajas. Yazid
+reparte armas, y esta vez les da a ustedes las buenas.
+
+Dahran: A Miraz lo quiero vivo. Zahrim también. El que se lo lleve va a poder pedirle
+algo.
+
+* Saltar con los primeros
+  -> El muelle de Nuris
+* «¿Qué se le puede pedir?»
+  Dahran: Una sola cosa. Yo ya gasté la mía. Ustedes todavía son esclavos: no la gasten
+  en otra.
+  -> El muelle de Nuris
+* Nadar hasta el muelle y avisarles
+  -> Del otro lado
+
+== El muelle de Nuris ==
+Fondo: rojo
+Equipo: pesado
+// Saltan del barco: el que caiga queda en Nuris.
+> el grupo del protagonista sale de la Compañía de Dahran
+
+Con la primera luz se tocan las maderas. En el muelle hay carros cruzados, y atrás de
+los carros, hombres que viven ahí.
+
+Dahran: ¡Ahora!
+
+Combate: contra Idris, Qasim y 6 soldados
+Aliados: Dahran, Yazid, Kesha, Bakri y 4 guardias
+Se gana -> La puerta del palacio
+Se pierde -> El muelle se cierra
+
+== El muelle se cierra ==
+Equipo: como siempre
+Los de Nuris no se movieron un paso. Los barcos retroceden, y el agua queda llena de
+maderas.
+
+- Si: el protagonista está vivo y está libre
+  > el grupo del protagonista entra en la Compañía de Dahran
+  Una mano te agarra del cuello y te sube a bordo antes de que se vayan.
+- Si: Dahran está vivo y está libre
+  Dahran: Otra vez. En unos días, otra vez.
+- Si no:
+  > la Compañía de Dahran aparece en Zarabad
+  Sin Dahran, nadie da la orden de quedarse. Los barcos vuelven a Zarabad.
+-> Fin
+
+== La puerta del palacio ==
+Fondo: negro
+> Miraz ya no gobierna Nuris
+> Zahrim gobierna Nuris
+> Miraz queda preso de Zahrim
+> anotar en el mundo: supo de Nuris
+- Si: Idris está vivo
+  > Idris pasa a ser enemigo de Zahrim
+
+La puerta del palacio está abierta. Adentro hay un solo hombre, sentado, con las manos
+sobre las rodillas.
+
+Miraz: Pensé que iba a venir Dahran.
+
+Te mira el tobillo, donde estaba el grillete.
+
+Miraz: Mandó a los que no pueden decirle que no.
+
+Le atás las manos adelante. No aprieta los puños.
+-> La palabra del rey
+
+== La palabra del rey ==
+Fondo: ninguno
+Equipo: como siempre
+> la Compañía de Dahran aparece en Zarabad
+> Miraz aparece en Zarabad
+> el protagonista aparece en Zarabad
+
+En Zarabad hay gente hasta en los techos. Zahrim mira a Miraz un rato largo, y después
+te mira a vos.
+
+Zahrim: Dahran dice que lo trajiste vos. Pedí.
+
+* Tu libertad y la de los tuyos
+  -> Un papel con sello
+* Tu libertad, y también la de Marut
+  Si: Marut está vivo y es esclavo de Zahrim y es amigo del protagonista
+  Porque: {Marut} sigue en el último banco
+  Prueba: convencer a Zahrim
+  Sale bien: > anotar: Marut también
+    Zahrim: ¿El viejo? Llevátelo. Come más de lo que rema.
+  Sale mal: Zahrim: Una cosa. Dije una.
+  -> Un papel con sello
+
+== Un papel con sello ==
+> el protagonista queda libre
+- Para cada persona que va en el grupo del protagonista y es esclava de Zahrim:
+  > esa persona queda libre
+
+- Si: anotado que Marut también
+  > Marut queda libre
+  > Marut sale de la Compañía de Dahran
+  > Marut se suma al grupo del protagonista
+
+El tesorero escribe, Zahrim aprieta el anillo en la cera, y nadie dice nada más. Es un
+papel chico. Lo leés tres veces.
+
+- Si: Nadin está vivo y va en el grupo del protagonista
+  Nadin: ¿Y ahora adónde, señor?
+-> Fin
+
+== Del otro lado ==
+Fondo: negro
+> el grupo del protagonista sale de la Compañía de Dahran
+> el protagonista ya no es esclavo de Zahrim
+- Para cada persona que va en el grupo del protagonista y es esclava de Zahrim:
+  > esa persona ya no es esclava de Zahrim
+> Zahrim es enemigo del protagonista
+
+El agua está negra y tranquila. En el muelle les apuntan con flechas hasta que oyen lo
+que traen: por dónde entran, cuántos son, a qué hora.
+-> Fin

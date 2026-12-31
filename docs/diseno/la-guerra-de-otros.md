@@ -231,7 +231,7 @@ distinta.
 
 | Final | Cómo queda el mundo |
 |---|---|
-| **El héroe de Zarabad** | Dahran pide tu libertad. Kesha o Yazid pueden irse con vos. Sira presa en Zarabad. |
+| **El héroe de Zarabad** | ~~Dahran pide tu libertad. Kesha o Yazid pueden irse con vos.~~ Siguen siendo esclavos, sin cadenas y con la confianza de Dahran. Sira presa en Zarabad. Sigue en el sitio de Nuris (sección 7.1). |
 | **La deuda pagada** | Le salvaste la vida a Dahran. Te baja de noche en Costa Ámbar: «Se ahogaron. Así lo voy a contar». Libres, y Zahrim los cree muertos. |
 | **El cambio** | Farid vuelve a Nuris y la familia de Bahir te lo debe. Dahran deja de servir con gusto a Zahrim. |
 | **El barco es nuestro** | El motín ganó. Encabezás una compañía, y Zahrim es tu enemigo. Marut puede volver a su casa, o no. |
@@ -244,6 +244,20 @@ distinta.
 
 **La guerra lo siente.** Si Dahran muere o cae preso, no puede sitiar Nuris en
 septiembre: esos eventos ya preguntan por él.
+
+### 7.1. El sitio de Nuris, desde los barcos (2026-12-31)
+
+Pedido del usuario: seguir la guerra del lado de Zarabad y ganar la libertad.
+
+- A los catorce días Dahran da permiso para bajar, y el jugador elige: bajar por su
+  cuenta o **quedarse en la flota**. Vale también después de «Un barco menos».
+- `guerra/el_asalto_desde_los_barcos.evento` ocurre tres días después de que empieza el
+  sitio (1 de septiembre), si el jugador está en la Compañía de Dahran, es esclavo de
+  Zahrim, y Dahran, Miraz y Zahrim están vivos y libres.
+- Si se gana, Miraz queda preso, Nuris es de Zahrim, y Zahrim les da la libertad. Ya no
+  ocurre «La caída de Nuris». Si se pierde, el sitio sigue mientras Dahran esté libre.
+- La noche antes puede pasarse de bando: queda libre en Nuris, enemigo de Zahrim, y le
+  toca defender la ciudad en «El héroe de Nuris».
 
 ## 8. Con la historia grande
 
