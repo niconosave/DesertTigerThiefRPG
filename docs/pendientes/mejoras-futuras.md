@@ -135,6 +135,9 @@ Revisión completa de la documentación: 2026-12-27.
   [preparación antes del combate, §13.2](../diseno/preparacion-antes-del-combate.md).
 - **Elegir por qué entrada cargar o asaltar** (2026-12-28). Detalle: §13.5 del
   mismo diseño.
+- **Barcos que flotan** (usuario, 2026-12-31): que no sean algo quieto en las
+  casillas. Simular cómo flotan y se mueven con las olas, con los personajes parados
+  sobre la cubierta, moviéndose con el barco. Es muy pronto.
 - **Monstruos y sus guaridas** (2026-12-28): la cueva de un trol o un dragón,
   con los mismos roles. Detalle: §13.6 del mismo diseño.
 - **Equipo propio del hostigador y el bandido** (2026-12-28): armas y
