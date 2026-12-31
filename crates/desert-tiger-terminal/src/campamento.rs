@@ -558,32 +558,40 @@ pub(crate) struct EstadoCampamento {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum AccionCampamento {
-    Abandonar,
     EsperarOrdenes,
+    VerPersonajes,
     Musica,
+    Abandonar,
 }
+/// El color de la opción que deja pasar el tiempo: se distingue sin gritar.
+const COLOR_TIEMPO: ratatui::style::Color = ratatui::style::Color::Rgb(206, 170, 122);
 impl AccionCampamento {
     fn intencion(self, campamento: desert_tiger_app::IdCampamento) -> Option<IntencionFrontend> {
         match self {
             Self::Abandonar => Some(IntencionFrontend::AbandonarCampamento { campamento }),
             Self::EsperarOrdenes => Some(IntencionFrontend::EsperarOrdenes { campamento }),
-            Self::Musica => None,
+            Self::Musica | Self::VerPersonajes => None,
         }
     }
     fn nombre(self) -> &'static str {
         match self {
             Self::Musica => "Música",
+            Self::VerPersonajes => "Ver a los personajes",
             Self::Abandonar => "Abandonar campamento",
             Self::EsperarOrdenes => "Esperar órdenes",
         }
     }
 }
 fn acciones_campamento(puede_esperar: bool) -> Vec<AccionCampamento> {
-    let mut acciones = vec![AccionCampamento::Abandonar];
+    let mut acciones = vec![];
     if puede_esperar {
         acciones.push(AccionCampamento::EsperarOrdenes);
     }
-    acciones.push(AccionCampamento::Musica);
+    acciones.extend([
+        AccionCampamento::VerPersonajes,
+        AccionCampamento::Musica,
+        AccionCampamento::Abandonar,
+    ]);
     acciones
 }
 impl EstadoCampamento {
@@ -603,7 +611,9 @@ impl EstadoCampamento {
             modo_musica: Default::default(),
             musica: None,
         };
+        // La ficha queda lista, pero lo primero que se ve es el menú.
         estado.seleccionar(horizontal, partida);
+        estado.seleccionar(estado.vista.integrantes.len(), partida);
         estado
     }
 
@@ -900,9 +910,17 @@ impl EstadoCampamento {
                 (self.horizontal + 1) % (self.vista.integrantes.len() + 1),
                 partida,
             ),
-            KeyCode::Esc => {
-                self.accion = 0;
-                self.seleccionar(self.vista.integrantes.len(), partida);
+            // De una ficha se vuelve al menú; en el menú, a la salida.
+            KeyCode::Esc if self.saliendo() => {
+                self.accion = self.acciones().len() - 1;
+            }
+            KeyCode::Esc => self.seleccionar(self.vista.integrantes.len(), partida),
+            KeyCode::Enter
+                if self.saliendo()
+                    && self.acciones().get(self.accion)
+                        == Some(&AccionCampamento::VerPersonajes) =>
+            {
+                self.seleccionar(self.vista.integrantes.len().saturating_sub(1), partida);
             }
             KeyCode::Enter
                 if self.saliendo()
@@ -1077,6 +1095,11 @@ impl EstadoCampamento {
         if self.saliendo() && self.acciones().get(self.accion) == Some(&AccionCampamento::Musica) {
             return "Enter: cambiar entre A gusto, Todo el tiempo y No tocar. Requiere un músico en el grupo.".into();
         }
+        if self.saliendo()
+            && self.acciones().get(self.accion) == Some(&AccionCampamento::VerPersonajes)
+        {
+            return "Cómo es y a quién conoce cada uno del grupo. Enter: ver; Esc vuelve a este menú.".into();
+        }
         if self.esperando() && self.vista.libre {
             return "Dejar pasar los días en este lugar. Enter confirma; Esc cancela durante la espera.".into();
         }
@@ -1186,28 +1209,37 @@ impl EstadoCampamento {
             }
         }
         if self.saliendo() {
-            let mut lineas = vec!["Acciones del campamento".to_owned(), String::new()];
+            let normal = recursos.ui.texto_normal.fg(ratatui::style::Color::Cyan);
+            let mut lineas = vec![
+                Line::styled("Acciones del campamento", normal),
+                Line::default(),
+            ];
             for (i, accion) in self.acciones().iter().enumerate() {
-                lineas.push(format!(
-                    "{} {}",
-                    if i == self.accion { ">" } else { " " },
-                    if *accion == AccionCampamento::Musica {
-                        format!("Música: {} (Enter para cambiar)", self.modo_musica.nombre())
-                    } else if (self.vista.preso || self.vista.libre)
-                        && *accion == AccionCampamento::EsperarOrdenes {
-                        "Dejar pasar el tiempo".to_owned()
-                    } else {
-                        accion.nombre().to_owned()
-                    }
-                ));
+                let tiempo = *accion == AccionCampamento::EsperarOrdenes;
+                let texto = if *accion == AccionCampamento::Musica {
+                    format!("Música: {} (Enter para cambiar)", self.modo_musica.nombre())
+                } else if (self.vista.preso || self.vista.libre) && tiempo {
+                    "Dejar pasar el tiempo".to_owned()
+                } else {
+                    accion.nombre().to_owned()
+                };
+                let estilo = if tiempo { normal.fg(COLOR_TIEMPO) } else { normal };
+                lineas.push(if i == self.accion {
+                    Line::styled(format!("> {texto}"), estilo.add_modifier(Modifier::BOLD))
+                } else {
+                    Line::styled(format!("  {texto}"), estilo)
+                });
             }
-            lineas.push(String::new());
-            lineas.push(self.estado_musica.clone());
-            lineas.push(self.contexto());
-            lineas.push("↑/↓: elegir acción · Enter: confirmar · ←/→: cambiar sección".into());
+            lineas.push(Line::default());
+            for texto in [
+                self.estado_musica.clone(),
+                self.contexto(),
+                "↑/↓: elegir acción · Enter: confirmar · ←/→: cambiar sección".to_owned(),
+            ] {
+                lineas.push(Line::styled(texto, normal));
+            }
             frame.render_widget(
-                Paragraph::new(lineas.join("\n"))
-                    .style(recursos.ui.texto_normal.fg(ratatui::style::Color::Cyan)),
+                Paragraph::new(lineas),
                 Rect::new(area.x, area.y, area.width, ficha_alto),
             );
             return;
@@ -1344,7 +1376,15 @@ mod pruebas {
         else {
             panic!()
         };
-        let estado = EstadoCampamento::nuevo(vista, &partida);
+        let mut estado = EstadoCampamento::nuevo(vista, &partida);
+        // Lo primero es el menú; las pruebas miran las fichas.
+        assert!(estado.saliendo());
+        estado.accion = estado
+            .acciones()
+            .iter()
+            .position(|a| *a == AccionCampamento::VerPersonajes)
+            .unwrap();
+        estado.manejar(KeyCode::Enter, &partida);
         (
             partida,
             estado,
@@ -1517,6 +1557,7 @@ mod pruebas {
         assert_eq!(e.ficha, ficha);
         assert_eq!(e.fila, indice);
         assert_eq!(e.horizontal, horizontal);
+        e.manejar(KeyCode::Esc, &p);
         e.manejar(KeyCode::Esc, &p);
         assert!(matches!(
             e.manejar(KeyCode::Enter, &p),
@@ -2080,17 +2121,14 @@ mod pruebas_acciones_campamento {
     use super::*;
     #[test]
     fn acciones_contextuales_comparten_una_lista() {
+        use AccionCampamento as A;
         assert_eq!(
             acciones_campamento(false),
-            vec![AccionCampamento::Abandonar, AccionCampamento::Musica]
+            vec![A::VerPersonajes, A::Musica, A::Abandonar]
         );
         assert_eq!(
             acciones_campamento(true),
-            vec![
-                AccionCampamento::Abandonar,
-                AccionCampamento::EsperarOrdenes,
-                AccionCampamento::Musica
-            ]
+            vec![A::EsperarOrdenes, A::VerPersonajes, A::Musica, A::Abandonar]
         );
     }
 }

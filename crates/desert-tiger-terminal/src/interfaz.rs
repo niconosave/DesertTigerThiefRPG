@@ -20,7 +20,7 @@ use ratatui::style::Color;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
-use unicode_width::UnicodeWidthChar;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::recursos::RecursosVisuales;
 
@@ -761,8 +761,11 @@ impl Interfaz {
                 KeyCode::Right => {
                     self.pagina = (self.pagina + 1).min(paginas.len().saturating_sub(1))
                 }
-                KeyCode::Up => self.foco_evento = self.foco_evento.saturating_sub(1),
-                KeyCode::Down => {
+                // Las opciones se ven, y se recorren, en la última página.
+                KeyCode::Up if self.eligiendo_evento(&v) => {
+                    self.foco_evento = self.foco_evento.saturating_sub(1)
+                }
+                KeyCode::Down if self.eligiendo_evento(&v) => {
                     self.foco_evento =
                         (self.foco_evento + 1).min(v.opciones.len().saturating_sub(1))
                 }
@@ -1592,13 +1595,17 @@ impl Interfaz {
                         &lineas,
                         self.colores_de(id),
                     );
+                    // Encima de lo que se dijo.
+                    let techo = area.bottom().saturating_sub(lineas.len() as u16 + 1);
+                    self.dibujar_opciones_dialogo(frame, region_mundo, techo, v, recursos);
                 } else {
-                    self.dibujar_ventana(
+                    self.dibujar_ventana_con(
                         frame,
                         region_mundo,
                         &titulo_paginado(&v.titulo, pagina, paginas.len()),
                         &paginas[pagina],
                         None,
+                        &self.lineas_opciones(v, 70, recursos),
                         recursos,
                     );
                 }
@@ -2199,13 +2206,8 @@ impl Interfaz {
             VistaSesion::Fin(fin) => format!("Fin de la partida — {}", fin.titulo),
             VistaSesion::Disponible(mundo) => contexto_mundo(mundo),
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
-                let opcion = v
-                    .opciones
-                    .get(self.foco_evento)
-                    .map(|o| format!(" — {}", o.texto))
-                    .unwrap_or_default();
                 format!(
-                    "{} — {:02}/{:02}/{}{opcion}",
+                    "{} — {:02}/{:02}/{}",
                     v.titulo,
                     v.fecha.dia(),
                     v.fecha.mes().numero(),
@@ -2367,15 +2369,15 @@ impl Interfaz {
                 VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
                     format!(
                         " [Enter] {}  [←/→] Página  {}[D] Detalles  [Q] Salir",
-                        if v.opciones.is_empty() {
-                            "Continuar"
-                        } else {
+                        if self.eligiendo_evento(v) {
                             "Elegir"
-                        },
-                        if v.opciones.is_empty() {
-                            ""
                         } else {
+                            "Continuar"
+                        },
+                        if self.eligiendo_evento(v) {
                             "[↑/↓] Opción  "
+                        } else {
+                            ""
                         }
                     )
                 }
@@ -2727,6 +2729,81 @@ impl Interfaz {
         }
     }
 
+    /// Si el evento espera que elija: hay opciones y ya leyó todo.
+    fn eligiendo_evento(&self, v: &desert_tiger_app::VistaEvento) -> bool {
+        !v.opciones.is_empty()
+            && !self.mostrar_detalle
+            && self.pagina + 1 >= self.paginas_evento(v).len()
+    }
+
+    /// Las opciones, una debajo de la otra, con la elegida resaltada entera.
+    fn lineas_opciones(
+        &self,
+        v: &desert_tiger_app::VistaEvento,
+        ancho: usize,
+        recursos: &RecursosVisuales,
+    ) -> Vec<Line<'static>> {
+        if !self.eligiendo_evento(v) {
+            return vec![];
+        }
+        let mut lineas = vec![];
+        for (i, o) in v.opciones.iter().enumerate() {
+            let elegida = i == self.foco_evento;
+            let estilo = if elegida {
+                recursos.ui.foco
+            } else {
+                recursos.ui.texto_normal
+            };
+            let renglones = paginar_con_medidas(&o.texto, ancho.saturating_sub(4).max(1), 1);
+            for (j, r) in renglones.iter().enumerate() {
+                let marca = if elegida && j == 0 { " > " } else { "   " };
+                let mut texto = format!("{marca}{r}");
+                let falta = ancho.saturating_sub(UnicodeWidthStr::width(texto.as_str()));
+                texto.push_str(&" ".repeat(falta));
+                lineas.push(Line::styled(texto, estilo));
+            }
+        }
+        lineas
+    }
+
+    /// Las opciones cuando alguien habla: un recuadro con el borde de abajo
+    /// en `techo`, donde empieza lo que dice.
+    fn dibujar_opciones_dialogo(
+        &self,
+        frame: &mut Frame<'_>,
+        region: Rect,
+        techo: u16,
+        v: &desert_tiger_app::VistaEvento,
+        recursos: &RecursosVisuales,
+    ) {
+        let maximo = usize::from(region.width.saturating_sub(4)).min(70);
+        let ancho = v
+            .opciones
+            .iter()
+            .map(|o| UnicodeWidthStr::width(o.texto.as_str()) + 4)
+            .max()
+            .unwrap_or(0)
+            .clamp(24.min(maximo), maximo);
+        let lineas = self.lineas_opciones(v, ancho, recursos);
+        if lineas.is_empty() {
+            return;
+        }
+        let alto = (lineas.len() as u16 + 2).min(region.height);
+        let y = techo.saturating_sub(alto).max(region.y);
+        let ancho = ancho as u16 + 2;
+        let recuadro = Rect::new(region.x + (region.width - ancho) / 2, y, ancho, alto);
+        frame.render_widget(Clear, recuadro);
+        frame.render_widget(
+            Paragraph::new(lineas).block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(Span::styled("Qué hacer", recursos.ui.titulo))
+                    .style(recursos.ui.marco),
+            ),
+            recuadro,
+        );
+    }
+
     fn dibujar_ventana(
         &self,
         frame: &mut Frame<'_>,
@@ -2734,6 +2811,21 @@ impl Interfaz {
         titulo: &str,
         texto: &str,
         escena: Option<desert_tiger_app::ClaveEscena>,
+        recursos: &RecursosVisuales,
+    ) {
+        self.dibujar_ventana_con(frame, area, titulo, texto, escena, &[], recursos);
+    }
+
+    /// La ventana, con las opciones de un evento debajo del texto.
+    #[allow(clippy::too_many_arguments)]
+    fn dibujar_ventana_con(
+        &self,
+        frame: &mut Frame<'_>,
+        area: Rect,
+        titulo: &str,
+        texto: &str,
+        escena: Option<desert_tiger_app::ClaveEscena>,
+        opciones: &[Line<'static>],
         recursos: &RecursosVisuales,
     ) {
         let ancho = 72.min(area.width.saturating_sub(4)).max(40);
@@ -2747,7 +2839,8 @@ impl Interfaz {
         });
         let arte = arte.map(|a| &a[..a.len().min(usize::from(area.height.saturating_sub(14)))]);
         let filas_arte = arte.map_or(0, |filas| filas.len() + 1);
-        let alto = (filas_arte + texto.lines().count() + 2)
+        let filas_opciones = opciones.len() + usize::from(!opciones.is_empty());
+        let alto = (filas_arte + texto.lines().count() + filas_opciones + 2)
             .max(12)
             .min(usize::from(area.height.saturating_sub(2)))
             .max(7) as u16;
@@ -2777,6 +2870,13 @@ impl Interfaz {
                 .lines()
                 .map(|linea| Line::styled(linea.to_owned(), recursos.ui.texto_normal)),
         );
+        if !opciones.is_empty() {
+            lineas.push(Line::default());
+            lineas.extend(opciones.iter().cloned());
+            // Si no entra todo, se va lo de arriba: las opciones se ven siempre.
+            let sobran = lineas.len().saturating_sub(usize::from(interior.height));
+            lineas.drain(..sobran);
+        }
         frame.render_widget(
             Paragraph::new(lineas).wrap(ratatui::widgets::Wrap { trim: false }),
             interior,
@@ -5008,7 +5108,7 @@ mod pruebas {
             pausa: (20, 180),
         });
         i.actualizar_musica(Duration::ZERO, None, true, None);
-        for code in [KeyCode::Esc, KeyCode::Down, KeyCode::Down, KeyCode::Enter] {
+        for code in [KeyCode::Esc, KeyCode::Up, KeyCode::Enter] {
             i.manejar_tecla(KeyEvent::new(code, KeyModifiers::NONE));
         }
         i.actualizar_musica(Duration::ZERO, None, true, None);
@@ -6972,6 +7072,18 @@ mod pruebas {
         }
         i.manejar_tecla(tecla(KeyCode::Down));
         assert_eq!(i.foco_evento, 1);
+        // Las dos opciones se ven, y la elegida, resaltada.
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        terminal.draw(|f| i.dibujar(f, &recursos)).unwrap();
+        let b = terminal.backend().buffer();
+        let fila = |t: &str| {
+            (0..b.area.height)
+                .map(|y| (0..80).map(|x| b[(x, y)].symbol()).collect::<String>())
+                .position(|f| f.contains(t))
+                .unwrap() as u16
+        };
+        assert_eq!(b[(10, fila("> Otra opción"))].style().bg, recursos.ui.foco.bg);
+        assert_ne!(b[(10, fila("  Seguir"))].style().bg, recursos.ui.foco.bg);
         i.manejar_tecla(tecla(KeyCode::Enter));
         assert!(matches!(i.partida.vista(), VistaSesion::Disponible(_)));
     }

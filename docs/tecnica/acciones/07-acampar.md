@@ -588,3 +588,13 @@ fogata, PageDown, Q cancelado, retorno horizontal a Sirviente, Esc + Enter para
 abandonar y apertura posterior del selector de Viajar. La salida del programa
 restauró la terminal y terminó con código cero. El acabado artístico queda
 abierto a refinamientos posteriores, sin cambiar los contratos de esta versión.
+
+## 13. El menú primero (2026-12-31)
+
+- Al acampar el foco empieza en el menú de acciones, no en una ficha. ~~Empezaba en
+  la ficha del último del grupo.~~
+- El orden es: dejar pasar el tiempo (o esperar órdenes), ver a los personajes,
+  música y abandonar. Solo la primera tiene un color propio, arena suave.
+- «Ver a los personajes» abre la ficha que antes se veía primero. Las flechas a los
+  costados siguen pasando de una sección a otra.
+- Esc en una ficha vuelve al menú; en el menú, lleva a «Abandonar campamento».

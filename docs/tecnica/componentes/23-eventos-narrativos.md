@@ -775,3 +775,12 @@ contar meses artificialmente ni incrementar contadores por cada consulta.
   alguien puede intentarla.
 - El equipo sale de la clase del personaje. Los presos y los esclavos no llevan nada.
 - `AmigoDe` es simétrica, entre dos Actores, y la cambian los eventos.
+
+### Las opciones a la vista (2026-12-31)
+
+- En la última página del texto las opciones se ven todas, una debajo de la otra, con
+  la elegida resaltada entera: dentro de la ventana si es narración, o en un recuadro
+  «Qué hacer» encima de lo dicho si alguien habla. ~~La elegida se leía en la barra
+  contextual.~~
+- Antes de la última página no se puede mover el foco de las opciones.
+- Si no entra todo en la ventana, se recorta el texto desde arriba, nunca las opciones.
