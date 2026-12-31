@@ -289,6 +289,9 @@ pub enum ExtremoRelacion {
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum TipoRelacion {
     GuardadoEn,
+    /// Donde está encerrado un prisionero. Ocupa el lugar de `GuardadoEn`
+    /// mientras está preso; si se lo lleva alguien, es `LlevadoPor`.
+    ApresadoEn,
     LlevadoPor,
     Desea,
     Debe,
@@ -329,8 +332,9 @@ pub enum TipoRelacion {
 
 impl TipoRelacion {
     /// Cada tipo con su nombre, como se escribe en el contenido.
-    pub const NOMBRES: [(&'static str, TipoRelacion); 31] = [
+    pub const NOMBRES: [(&'static str, TipoRelacion); 32] = [
         ("GuardadoEn", Self::GuardadoEn),
+        ("ApresadoEn", Self::ApresadoEn),
         ("LlevadoPor", Self::LlevadoPor),
         ("Desea", Self::Desea),
         ("Debe", Self::Debe),
@@ -376,10 +380,15 @@ impl TipoRelacion {
         )
     }
 
+    /// Si dice dónde está algo. Cada elemento tiene a lo sumo una.
+    pub fn ubica(self) -> bool {
+        matches!(self, Self::GuardadoEn | Self::ApresadoEn | Self::LlevadoPor)
+    }
+
     /// Si un evento puede crearla o quitarla con el efecto general. Las demás
     /// van por su propio efecto (dónde está algo, el cautiverio, conocer un
-    /// lugar) o no cambian (la familia, la geografía y las rutas de comercio),
-    /// porque otras reglas dependen de ellas (diseño «fichas que valen», §3.3).
+    /// lugar) o no cambian nunca (los padres) (diseño «fichas que valen»,
+    /// §3.3).
     pub fn cambia_por_evento(self) -> bool {
         match self {
             Self::Desea
@@ -397,8 +406,15 @@ impl TipoRelacion {
             | Self::MatadoPor
             | Self::HermanoDeLeche
             | Self::AyudaInteresada
-            | Self::DesconfiaDe => true,
+            | Self::DesconfiaDe
+            | Self::Conectado
+            | Self::Abarca
+            | Self::OrigenDe
+            | Self::AfluenteDe
+            | Self::Bloquea
+            | Self::Vende => true,
             Self::GuardadoEn
+            | Self::ApresadoEn
             | Self::LlevadoPor
             | Self::PrisioneroDe
             | Self::EsclavoDe
@@ -406,13 +422,7 @@ impl TipoRelacion {
             | Self::SalvadoPor
             | Self::Conoce
             | Self::Padre
-            | Self::Madre
-            | Self::Conectado
-            | Self::Abarca
-            | Self::OrigenDe
-            | Self::AfluenteDe
-            | Self::Bloquea
-            | Self::Vende => false,
+            | Self::Madre => false,
         }
     }
 
@@ -423,6 +433,9 @@ impl TipoRelacion {
                 (origen, destino),
                 (Actor(_) | Objeto(_), Lugar(_) | Colectivo(_))
             ),
+            Self::ApresadoEn => {
+                matches!((origen, destino), (Actor(_), Lugar(_) | Colectivo(_)))
+            }
             Self::LlevadoPor => matches!((origen, destino), (Actor(_) | Objeto(_), Actor(_))),
             Self::PerteneceA => matches!((origen, destino), (Objeto(_), Actor(_))),
             Self::Desea | Self::Debe | Self::Necesita | Self::EsLlamadoA => {
@@ -655,14 +668,124 @@ pub struct Mundo {
     relaciones_por_lugar: Vec<Vec<IdRelacion>>,
     relaciones_por_actor: Vec<Vec<IdRelacion>>,
     relaciones_por_concepto: Vec<Vec<IdRelacion>>,
+    rutas: Rutas,
+    lugares_conocidos_por_actor: Vec<Vec<IdLugar>>,
+    progenitores_por_actor: Vec<Progenitores>,
+    hijos_por_actor: Vec<Vec<IdActor>>,
+}
+
+/// Por dónde se puede ir: sale de los lugares, sus conexiones y lo que se
+/// venden. Se vuelve a calcular cuando algo de eso cambia.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct Rutas {
     conectados_por_lugar: Vec<Vec<IdLugar>>,
     pasajes_por_lugar: Vec<Vec<IdLugar>>,
     recorridos_pasaje: BTreeMap<(IdLugar, IdLugar), Vec<IdLugar>>,
     tramos_pasaje: BTreeSet<(IdLugar, IdLugar)>,
     transitables_por_lugar: Vec<Vec<IdLugar>>,
-    lugares_conocidos_por_actor: Vec<Vec<IdLugar>>,
-    progenitores_por_actor: Vec<Progenitores>,
-    hijos_por_actor: Vec<Vec<IdActor>>,
+}
+
+impl Rutas {
+    fn calcular(lugares: &[Lugar], relaciones: &[Relacion]) -> Self {
+        let mut conectados_por_lugar = vec![Vec::new(); lugares.len()];
+        let mut pasajes_por_lugar = vec![Vec::new(); lugares.len()];
+        for r in relaciones {
+            if let (TipoRelacion::Conectado, ExtremoRelacion::Lugar(a), ExtremoRelacion::Lugar(b)) =
+                (r.tipo, r.origen, r.destino)
+            {
+                conectados_por_lugar[a.indice().expect("Lugar validado")].push(b);
+                conectados_por_lugar[b.indice().expect("Lugar validado")].push(a);
+            }
+        }
+        for vecinos in &mut conectados_por_lugar {
+            vecinos.sort_unstable();
+        }
+        let acuatico = |l: IdLugar| {
+            resolver_lugar(lugares, l)
+                .is_some_and(|l| l.caracteristicas().any(|c| c.como_str() == "acuatico"))
+        };
+        let puerto = |l: IdLugar| {
+            resolver_lugar(lugares, l).is_some_and(|l| {
+                !l.es_region()
+                    && l.caracteristicas().any(|c| c.como_str() == "puerto")
+                    && !l
+                        .caracteristicas()
+                        .any(|c| c.como_str() == "fuera_del_mapa")
+            })
+        };
+        let mut recorridos_pasaje = BTreeMap::new();
+        for relacion in relaciones {
+            if relacion.tipo() != TipoRelacion::Vende {
+                continue;
+            }
+            let (ExtremoRelacion::Lugar(a), ExtremoRelacion::Lugar(b)) =
+                (relacion.origen(), relacion.destino())
+            else {
+                continue;
+            };
+            if !puerto(a) || !puerto(b) || recorridos_pasaje.contains_key(&(a, b)) {
+                continue;
+            }
+            let mut cola = std::collections::VecDeque::from([a]);
+            let mut padres = BTreeMap::from([(a, a)]);
+            while let Some(actual) = cola.pop_front() {
+                for &vecino in &conectados_por_lugar[actual.indice().expect("Lugar validado")] {
+                    if padres.contains_key(&vecino) || (vecino != b && !acuatico(vecino)) {
+                        continue;
+                    }
+                    // Un servicio debe pasar por al menos un Lugar marítimo.
+                    if actual == a && vecino == b {
+                        continue;
+                    }
+                    padres.insert(vecino, actual);
+                    cola.push_back(vecino);
+                }
+            }
+            if !padres.contains_key(&b) {
+                continue;
+            }
+            let mut ruta = vec![b];
+            while *ruta.last().unwrap() != a {
+                ruta.push(padres[ruta.last().unwrap()]);
+            }
+            ruta.reverse();
+            recorridos_pasaje.insert((a, b), ruta.clone());
+            ruta.reverse();
+            recorridos_pasaje.insert((b, a), ruta);
+            pasajes_por_lugar[a.indice().unwrap()].push(b);
+            pasajes_por_lugar[b.indice().unwrap()].push(a);
+        }
+        for v in &mut pasajes_por_lugar {
+            v.sort_unstable();
+            v.dedup();
+        }
+        let tramos_pasaje = recorridos_pasaje
+            .values()
+            .flat_map(|r| r.windows(2).map(|p| (p[0], p[1])))
+            .collect();
+        let transitables_por_lugar = conectados_por_lugar
+            .iter()
+            .enumerate()
+            .map(|(i, vecinos)| {
+                let a = IdLugar::desde_posicion(i).expect("Lugar validado");
+                vecinos
+                    .iter()
+                    .copied()
+                    .filter(|&b| !acuatico(a) && !acuatico(b))
+                    .chain(pasajes_por_lugar[i].iter().copied())
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect()
+            })
+            .collect();
+        Self {
+            conectados_por_lugar,
+            pasajes_por_lugar,
+            recorridos_pasaje,
+            tramos_pasaje,
+            transitables_por_lugar,
+        }
+    }
 }
 
 impl Mundo {
@@ -861,8 +984,6 @@ impl Mundo {
         let mut relaciones = Vec::with_capacity(datos.relaciones.len());
         let mut relaciones_por_lugar = vec![Vec::new(); lugares.len()];
         let mut relaciones_por_actor = vec![Vec::new(); actores.len()];
-        let mut conectados_por_lugar = vec![Vec::new(); lugares.len()];
-        let mut pasajes_por_lugar = vec![Vec::new(); lugares.len()];
         let mut lugares_conocidos_por_actor = vec![Vec::new(); actores.len()];
         let mut relaciones_vistas = BTreeMap::new();
         for (posicion, inicial) in datos.relaciones.into_iter().enumerate() {
@@ -962,13 +1083,6 @@ impl Mundo {
                     }
                 }
             }
-            if let (ExtremoRelacion::Lugar(a), ExtremoRelacion::Lugar(b)) =
-                (inicial.origen, inicial.destino)
-                && inicial.tipo == TipoRelacion::Conectado
-            {
-                conectados_por_lugar[a.indice().expect("Lugar validado")].push(b);
-                conectados_por_lugar[b.indice().expect("Lugar validado")].push(a);
-            }
             if let (ExtremoRelacion::Actor(a), ExtremoRelacion::Lugar(l)) =
                 (inicial.origen, inicial.destino)
                 && inicial.tipo == TipoRelacion::Conoce
@@ -983,91 +1097,12 @@ impl Mundo {
                 destino: inicial.destino,
             });
         }
-        for vecinos in &mut conectados_por_lugar {
-            vecinos.sort_unstable();
-        }
         for conocidos in &mut lugares_conocidos_por_actor {
             conocidos.sort_unstable();
         }
 
-        let acuatico = |l: IdLugar| {
-            resolver_lugar(&lugares, l)
-                .is_some_and(|l| l.caracteristicas().any(|c| c.como_str() == "acuatico"))
-        };
-        let puerto = |l: IdLugar| {
-            resolver_lugar(&lugares, l).is_some_and(|l| {
-                !l.es_region()
-                    && l.caracteristicas().any(|c| c.como_str() == "puerto")
-                    && !l
-                        .caracteristicas()
-                        .any(|c| c.como_str() == "fuera_del_mapa")
-            })
-        };
-        let mut recorridos_pasaje = BTreeMap::new();
-        for relacion in &relaciones {
-            if relacion.tipo() != TipoRelacion::Vende {
-                continue;
-            }
-            let (ExtremoRelacion::Lugar(a), ExtremoRelacion::Lugar(b)) =
-                (relacion.origen(), relacion.destino())
-            else {
-                continue;
-            };
-            if !puerto(a) || !puerto(b) || recorridos_pasaje.contains_key(&(a, b)) {
-                continue;
-            }
-            let mut cola = std::collections::VecDeque::from([a]);
-            let mut padres = BTreeMap::from([(a, a)]);
-            while let Some(actual) = cola.pop_front() {
-                for &vecino in &conectados_por_lugar[actual.indice().expect("Lugar validado")] {
-                    if padres.contains_key(&vecino) || (vecino != b && !acuatico(vecino)) {
-                        continue;
-                    }
-                    // Un servicio debe pasar por al menos un Lugar marítimo.
-                    if actual == a && vecino == b {
-                        continue;
-                    }
-                    padres.insert(vecino, actual);
-                    cola.push_back(vecino);
-                }
-            }
-            if !padres.contains_key(&b) {
-                continue;
-            }
-            let mut ruta = vec![b];
-            while *ruta.last().unwrap() != a {
-                ruta.push(padres[ruta.last().unwrap()]);
-            }
-            ruta.reverse();
-            recorridos_pasaje.insert((a, b), ruta.clone());
-            ruta.reverse();
-            recorridos_pasaje.insert((b, a), ruta);
-            pasajes_por_lugar[a.indice().unwrap()].push(b);
-            pasajes_por_lugar[b.indice().unwrap()].push(a);
-        }
-        for v in &mut pasajes_por_lugar {
-            v.sort_unstable();
-            v.dedup();
-        }
-        let tramos_pasaje = recorridos_pasaje
-            .values()
-            .flat_map(|r| r.windows(2).map(|p| (p[0], p[1])))
-            .collect();
-        let transitables_por_lugar = conectados_por_lugar
-            .iter()
-            .enumerate()
-            .map(|(i, vecinos)| {
-                let a = IdLugar::desde_posicion(i).expect("Lugar validado");
-                vecinos
-                    .iter()
-                    .copied()
-                    .filter(|&b| !acuatico(a) && !acuatico(b))
-                    .chain(pasajes_por_lugar[i].iter().copied())
-                    .collect::<BTreeSet<_>>()
-                    .into_iter()
-                    .collect()
-            })
-            .collect();
+        let rutas = Rutas::calcular(&lugares, &relaciones);
+        ajustar_encierros(&mut relaciones);
         let (progenitores_por_actor, hijos_por_actor) =
             construir_parentesco(&actores, &relaciones)?;
         let mut mundo = Self {
@@ -1095,11 +1130,7 @@ impl Mundo {
             relaciones_por_lugar,
             relaciones_por_actor,
             relaciones_por_concepto,
-            conectados_por_lugar,
-            pasajes_por_lugar,
-            recorridos_pasaje,
-            tramos_pasaje,
-            transitables_por_lugar,
+            rutas,
             lugares_conocidos_por_actor,
         };
         mundo
@@ -1169,9 +1200,7 @@ impl Mundo {
     fn actualizar_indices_ubicacion(&mut self) -> Result<(), ErrorOperacionMundo> {
         let mut ubicaciones = BTreeMap::new();
         for r in &self.relaciones {
-            if matches!(r.tipo, TipoRelacion::GuardadoEn | TipoRelacion::LlevadoPor)
-                && ubicaciones.insert(r.origen, r.destino).is_some()
-            {
+            if r.tipo.ubica() && ubicaciones.insert(r.origen, r.destino).is_some() {
                 return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
             }
         }
@@ -1299,7 +1328,8 @@ impl Mundo {
 
     pub fn lugares_conectados(&self, lugar: IdLugar) -> Option<&[IdLugar]> {
         self.lugar(lugar)?;
-        self.conectados_por_lugar
+        self.rutas
+            .conectados_por_lugar
             .get(lugar.indice()?)
             .map(Vec::as_slice)
     }
@@ -1307,13 +1337,15 @@ impl Mundo {
     /// Grafo de viaje: tierra y servicios comerciales, sin navegación libre implícita.
     pub fn lugares_transitables(&self, lugar: IdLugar) -> Option<&[IdLugar]> {
         self.lugar(lugar)?;
-        self.transitables_por_lugar
+        self.rutas
+            .transitables_por_lugar
             .get(lugar.indice()?)
             .map(Vec::as_slice)
     }
     pub fn destinos_pasaje(&self, lugar: IdLugar) -> Option<&[IdLugar]> {
         self.lugar(lugar)?;
-        self.pasajes_por_lugar
+        self.rutas
+            .pasajes_por_lugar
             .get(lugar.indice()?)
             .map(Vec::as_slice)
     }
@@ -1322,10 +1354,10 @@ impl Mundo {
             .is_some_and(|v| v.binary_search(&b).is_ok())
     }
     pub fn recorrido_pasaje(&self, a: IdLugar, b: IdLugar) -> Option<&[IdLugar]> {
-        self.recorridos_pasaje.get(&(a, b)).map(Vec::as_slice)
+        self.rutas.recorridos_pasaje.get(&(a, b)).map(Vec::as_slice)
     }
     pub fn es_tramo_pasaje(&self, a: IdLugar, b: IdLugar) -> bool {
-        self.tramos_pasaje.contains(&(a, b))
+        self.rutas.tramos_pasaje.contains(&(a, b))
     }
     pub fn expandir_pasajes(&self, ruta: &[IdLugar]) -> Vec<IdLugar> {
         let mut salida = ruta.first().copied().into_iter().collect::<Vec<_>>();
@@ -1534,8 +1566,7 @@ impl Mundo {
                     let jefe = resolver_actor(&actores_virtuales, lider)
                         .ok_or(ErrorOperacionMundo::ActorDesconocido { actor: lider })?;
                     let muerto = |a: &Actor| a.caracteristicas().any(|c| c.como_str() == "muerto");
-                    // Se suma alguien vivo y libre, en el mismo lugar, que no
-                    // va con otro ni encabeza a nadie.
+                    // Se suma alguien vivo y libre, en el mismo lugar.
                     if actor == lider
                         || nuevo.ubicacion != jefe.ubicacion
                         || !matches!(nuevo.ubicacion, UbicacionActor::EnLugar(_))
@@ -1543,15 +1574,27 @@ impl Mundo {
                         || muerto(jefe)
                         || preso_en(&relaciones_virtuales, actor)
                         || preso_en(&relaciones_virtuales, lider)
-                        || grupos_virtuales.contains_key(&actor)
-                        || lider_en(&grupos_virtuales, actor).is_some_and(|l| l != lider)
                     {
                         return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
                     }
+                    let anterior = lider_en(&grupos_virtuales, actor);
+                    if anterior == Some(lider) {
+                        continue;
+                    }
+                    // Deja el grupo en el que iba; si encabezaba uno, los
+                    // suyos van con él.
+                    if let Some(anterior) = anterior
+                        && let Some(grupo) = grupos_virtuales.get_mut(&anterior)
+                    {
+                        grupo.integrantes.retain(|&a| a != actor);
+                    }
+                    let suyos = grupos_virtuales
+                        .remove(&actor)
+                        .map_or_else(Vec::new, |g| g.integrantes);
                     let grupo = grupos_virtuales.entry(lider).or_insert_with(|| Grupo {
                         integrantes: Vec::new(),
                     });
-                    if !grupo.contiene(actor) {
+                    for actor in std::iter::once(actor).chain(suyos) {
                         grupo.integrantes.push(actor);
                         cambios.push(CambioConfirmado::CompaneroIncorporado { actor, lider });
                     }
@@ -1577,7 +1620,9 @@ impl Mundo {
                     {
                         return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
                     }
+                    // A un preso, aunque sea el jugador, lo mueven otros.
                     if let ExtremoRelacion::Actor(a) = elemento
+                        && !preso_en(&relaciones_virtuales, a)
                         && (a == self.actor_jugador
                             || grupos_virtuales.contains_key(&a)
                             || lider_en(&grupos_virtuales, a).is_some())
@@ -1628,7 +1673,10 @@ impl Mundo {
                     for a in &traslado.actores {
                         if let Some(r) = relaciones_virtuales.iter_mut().find(|r| {
                             r.origen == ExtremoRelacion::Actor(*a)
-                                && r.tipo == TipoRelacion::GuardadoEn
+                                && matches!(
+                                    r.tipo,
+                                    TipoRelacion::GuardadoEn | TipoRelacion::ApresadoEn
+                                )
                         }) {
                             r.destino = ExtremoRelacion::Lugar(destino);
                         }
@@ -1787,10 +1835,10 @@ impl Mundo {
                         return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
                     }
                     let origen_actor = ExtremoRelacion::Actor(actor);
-                    if !relaciones_virtuales.iter().any(|r| {
-                        r.origen == origen_actor
-                            && matches!(r.tipo, TipoRelacion::GuardadoEn | TipoRelacion::LlevadoPor)
-                    }) {
+                    if !relaciones_virtuales
+                        .iter()
+                        .any(|r| r.origen == origen_actor && r.tipo.ubica())
+                    {
                         let lugar = colectivos::ubicacion(
                             resolver_actor(&actores_virtuales, actor).unwrap().ubicacion,
                             &colectivos_virtuales,
@@ -1921,6 +1969,7 @@ impl Mundo {
                                 TipoRelacion::LiberadoDe,
                                 origen,
                                 dueno,
+                                None,
                             )?;
                         }
                         espacial = true;
@@ -1931,8 +1980,24 @@ impl Mundo {
                     tipo,
                     origen,
                     destino,
+                    mercancia,
                 } => {
                     self.validar_relacion_de_evento(tipo, origen, destino)?;
+                    let region = |e| {
+                        matches!(e, ExtremoRelacion::Lugar(l)
+                            if resolver_lugar(&lugares_virtuales, l).is_some_and(Lugar::es_region))
+                    };
+                    let valida = match tipo {
+                        TipoRelacion::Vende => mercancia
+                            .as_deref()
+                            .is_some_and(|m| !m.is_empty() && m.trim() == m),
+                        TipoRelacion::Conectado => !region(origen) && !region(destino),
+                        TipoRelacion::Abarca => region(origen),
+                        _ => true,
+                    };
+                    if !valida || (mercancia.is_some() && tipo != TipoRelacion::Vende) {
+                        return Err(ErrorOperacionMundo::ExtremosIncompatibles { tipo });
+                    }
                     // Un objeto tiene un solo dueño: crear la relación lo
                     // cambia.
                     if tipo == TipoRelacion::PerteneceA
@@ -1942,7 +2007,8 @@ impl Mundo {
                     {
                         espacial = true;
                     }
-                    if crear_relacion(&mut relaciones_virtuales, tipo, origen, destino)? {
+                    if crear_relacion(&mut relaciones_virtuales, tipo, origen, destino, mercancia)?
+                    {
                         espacial = true;
                         cambios.push(CambioConfirmado::RelacionCreada {
                             tipo,
@@ -1955,10 +2021,12 @@ impl Mundo {
                     tipo,
                     origen,
                     destino,
+                    mercancia,
                 } => {
                     self.validar_relacion_de_evento(tipo, origen, destino)?;
                     if quitar_relaciones(&mut relaciones_virtuales, |r| {
                         r.une(tipo, origen, destino)
+                            && (mercancia.is_none() || r.mercancia == mercancia)
                     }) {
                         espacial = true;
                         cambios.push(CambioConfirmado::RelacionQuitada {
@@ -1973,14 +2041,6 @@ impl Mundo {
                     caracteristica,
                     presente,
                 } => {
-                    // Las rutas y la geografía se calculan una sola vez, al
-                    // empezar la partida, a partir de estas.
-                    if matches!(
-                        caracteristica.como_str(),
-                        "region" | "acuatico" | "puerto" | "fuera_del_mapa"
-                    ) {
-                        return Err(ErrorOperacionMundo::CaracteristicaFija);
-                    }
                     let conjunto = match elemento {
                         ExtremoRelacion::Lugar(id) => id
                             .indice()
@@ -2087,7 +2147,7 @@ impl Mundo {
             if antes.ubicacion != despues.ubicacion
                 && let Some(r) = relaciones_virtuales.iter_mut().find(|r| {
                     r.origen == ExtremoRelacion::Actor(despues.id)
-                        && r.tipo == TipoRelacion::GuardadoEn
+                        && matches!(r.tipo, TipoRelacion::GuardadoEn | TipoRelacion::ApresadoEn)
                 })
             {
                 match despues.ubicacion {
@@ -2099,6 +2159,9 @@ impl Mundo {
                 }
                 espacial = true;
             }
+        }
+        if ajustar_encierros(&mut relaciones_virtuales) {
+            espacial = true;
         }
         // Un preso no va con nadie.
         for grupo in grupos_virtuales.values_mut() {
@@ -2129,6 +2192,20 @@ impl Mundo {
         candidato.lugares = lugares_virtuales;
         candidato.objetos = objetos_virtuales;
         candidato.relaciones = relaciones_virtuales;
+        let cambian_rutas = cambios.iter().any(|c| match c {
+            CambioConfirmado::RelacionCreada { tipo, .. }
+            | CambioConfirmado::RelacionQuitada { tipo, .. } => {
+                matches!(tipo, TipoRelacion::Conectado | TipoRelacion::Vende)
+            }
+            CambioConfirmado::CaracteristicaElementoCambiada {
+                elemento: ExtremoRelacion::Lugar(_),
+                ..
+            } => true,
+            _ => false,
+        });
+        if cambian_rutas {
+            candidato.rutas = Rutas::calcular(&candidato.lugares, &candidato.relaciones);
+        }
         candidato.relaciones_por_actor = por_actor;
         candidato.relaciones_por_lugar = por_lugar;
         candidato.lugares_conocidos_por_actor = conocidos;
@@ -2185,15 +2262,19 @@ pub enum OperacionMundo {
         actor: IdActor,
     },
     /// Solo las relaciones que [`TipoRelacion::cambia_por_evento`] permite.
+    /// `mercancia`, solo para lo que un lugar le vende a otro.
     CrearRelacion {
         tipo: TipoRelacion,
         origen: ExtremoRelacion,
         destino: ExtremoRelacion,
+        mercancia: Option<String>,
     },
+    /// Sin `mercancia`, quita todas las ventas entre esos dos lugares.
     QuitarRelacion {
         tipo: TipoRelacion,
         origen: ExtremoRelacion,
         destino: ExtremoRelacion,
+        mercancia: Option<String>,
     },
     /// Da o quita una característica a un actor, un lugar o un objeto.
     CambiarCaracteristicaElemento {
@@ -2433,8 +2514,6 @@ pub enum ErrorOperacionMundo {
     ElementoDesconocido {
         elemento: ExtremoRelacion,
     },
-    /// De ella dependen las rutas, que se calculan al empezar.
-    CaracteristicaFija,
     EstadoGrupoInconsistente,
 }
 
@@ -3979,20 +4058,16 @@ mod pruebas {
         let viaje = mundo.trasladar(id_actor(2), id_lugar(0)).unwrap();
         assert_eq!(viaje.actores, vec![id_actor(2), id_actor(3)]);
         assert!(mundo.trasladar(id_actor(3), id_lugar(1)).is_err());
-        // Quien va con otro, o encabeza a alguien, no se suma a un grupo.
-        assert!(mundo.aplicar_lote(unir(1, 2)).is_err());
-        assert!(mundo.aplicar_lote(unir(0, 2)).is_err());
-        mundo
-            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::SepararCompanero {
-                actor: id_actor(1),
-                lugar: id_lugar(0),
-            }))
-            .unwrap();
+        // El jugador se suma, y los suyos van con él.
         mundo.aplicar_lote(unir(0, 2)).expect("el jugador se suma");
+        assert_eq!(mundo.lider_de(id_actor(1)), Some(id_actor(2)));
         assert!(mundo.grupo().integrantes().is_empty());
         assert!(mundo.trasladar(id_actor(0), id_lugar(1)).is_err());
         let viaje = mundo.trasladar(id_actor(2), id_lugar(1)).unwrap();
-        assert_eq!(viaje.actores, vec![id_actor(2), id_actor(3), id_actor(0)]);
+        assert_eq!(
+            viaje.actores,
+            vec![id_actor(2), id_actor(3), id_actor(0), id_actor(1)]
+        );
         assert_eq!(mundo.ubicacion_grupo(), id_lugar(1));
         // Si el que encabeza cae preso, el grupo se deshace.
         let cambios = mundo
@@ -4059,6 +4134,13 @@ mod pruebas {
                 .filter_map(|&id| m.relacion(id))
                 .any(|r| r.tipo() == tipo && r.origen() == ExtremoRelacion::Actor(id_actor(1)))
         };
+        let tiene_en = |m: &Mundo, tipo, lugar| {
+            m.relaciones().iter().any(|r| {
+                r.tipo() == tipo
+                    && r.origen() == ExtremoRelacion::Actor(id_actor(1))
+                    && r.destino() == ExtremoRelacion::Lugar(lugar)
+            })
+        };
         mundo.aplicar_lote(uno(apresar(0))).unwrap();
         assert!(mundo.preso(id_actor(1)));
         assert!(mundo.grupo().integrantes().is_empty());
@@ -4068,6 +4150,22 @@ mod pruebas {
             lider: id_actor(0),
         };
         assert!(mundo.aplicar_lote(uno(unir.clone())).is_err());
+        // Encerrado donde lo apresaron; su captor se lo puede llevar.
+        assert!(tiene_en(&mundo, TipoRelacion::ApresadoEn, id_lugar(0)));
+        let situar = |destino| OperacionMundo::SituarElemento {
+            elemento: ExtremoRelacion::Actor(id_actor(1)),
+            destino,
+        };
+        mundo
+            .aplicar_lote(uno(situar(ExtremoRelacion::Actor(id_actor(0)))))
+            .unwrap();
+        mundo.trasladar(id_actor(0), id_lugar(1)).unwrap();
+        assert_eq!(mundo.ubicacion_actor(id_actor(1)), Some(id_lugar(1)));
+        mundo
+            .aplicar_lote(uno(situar(ExtremoRelacion::Lugar(id_lugar(0)))))
+            .unwrap();
+        mundo.trasladar(id_actor(0), id_lugar(0)).unwrap();
+        assert!(tiene_en(&mundo, TipoRelacion::ApresadoEn, id_lugar(0)));
         // Cambia de captor: uno solo por vez.
         mundo.aplicar_lote(uno(apresar(2))).unwrap();
         assert!(!tiene(&mundo, TipoRelacion::PrisioneroDe, 0));
@@ -4077,6 +4175,7 @@ mod pruebas {
             .unwrap();
         assert!(!mundo.preso(id_actor(1)));
         assert!(tiene(&mundo, TipoRelacion::LiberadoDe, 2));
+        assert!(tiene_en(&mundo, TipoRelacion::GuardadoEn, id_lugar(0)));
         mundo.aplicar_lote(uno(unir)).unwrap();
         mundo.trasladar(id_actor(0), id_lugar(1)).unwrap();
         assert_eq!(mundo.ubicacion_actor(id_actor(1)), Some(id_lugar(1)));
@@ -4099,7 +4198,13 @@ mod pruebas {
                 .unwrap()
                 .tiene_caracteristica(&caracteristica("incendiada"))
         );
-        assert!(mundo.aplicar_lote(uno(marcar("acuatico"))).is_err());
+        // Las rutas siguen a los lugares: hundido, ya no se llega a pie.
+        assert_eq!(
+            mundo.lugares_transitables(id_lugar(1)).unwrap(),
+            &[id_lugar(0)]
+        );
+        mundo.aplicar_lote(uno(marcar("acuatico"))).unwrap();
+        assert!(mundo.lugares_transitables(id_lugar(1)).unwrap().is_empty());
 
         let gobierna = |quien| {
             (
@@ -4111,11 +4216,13 @@ mod pruebas {
             tipo,
             origen,
             destino: lugar,
+            mercancia: None,
         };
         let quitar = |(tipo, origen)| OperacionMundo::QuitarRelacion {
             tipo,
             origen,
             destino: lugar,
+            mercancia: None,
         };
         let gobernantes = |m: &Mundo| {
             m.relaciones_de(lugar)
@@ -4400,10 +4507,31 @@ mod pruebas {
 fn mapa_ubicaciones(relaciones: &[Relacion]) -> BTreeMap<ExtremoRelacion, ExtremoRelacion> {
     relaciones
         .iter()
-        .filter(|r| matches!(r.tipo, TipoRelacion::GuardadoEn | TipoRelacion::LlevadoPor))
+        .filter(|r| r.tipo.ubica())
         .map(|r| (r.origen, r.destino))
         .collect()
 }
+/// Un preso está `ApresadoEn` un lugar y quien no lo es, `GuardadoEn`.
+/// Devuelve si cambió algo.
+fn ajustar_encierros(relaciones: &mut [Relacion]) -> bool {
+    let presos: BTreeSet<_> = relaciones
+        .iter()
+        .filter(|r| r.tipo == TipoRelacion::PrisioneroDe)
+        .map(|r| r.origen)
+        .collect();
+    let mut cambio = false;
+    for r in relaciones {
+        let debe = match r.tipo {
+            TipoRelacion::GuardadoEn if presos.contains(&r.origen) => TipoRelacion::ApresadoEn,
+            TipoRelacion::ApresadoEn if !presos.contains(&r.origen) => TipoRelacion::GuardadoEn,
+            _ => continue,
+        };
+        r.tipo = debe;
+        cambio = true;
+    }
+    cambio
+}
+
 fn preso_en(relaciones: &[Relacion], actor: IdActor) -> bool {
     relaciones
         .iter()
@@ -4416,8 +4544,12 @@ fn crear_relacion(
     tipo: TipoRelacion,
     origen: ExtremoRelacion,
     destino: ExtremoRelacion,
+    mercancia: Option<String>,
 ) -> Result<bool, ErrorOperacionMundo> {
-    if relaciones.iter().any(|r| r.une(tipo, origen, destino)) {
+    if relaciones
+        .iter()
+        .any(|r| r.une(tipo, origen, destino) && r.mercancia == mercancia)
+    {
         return Ok(false);
     }
     let id = IdRelacion::desde_posicion(relaciones.len())
@@ -4427,7 +4559,7 @@ fn crear_relacion(
         tipo,
         origen,
         destino,
-        mercancia: None,
+        mercancia,
     });
     Ok(true)
 }
@@ -4456,10 +4588,10 @@ fn situar_relacion(
     } else {
         TipoRelacion::GuardadoEn
     };
-    if let Some(r) = relaciones.iter_mut().find(|r| {
-        r.origen == elemento
-            && matches!(r.tipo, TipoRelacion::GuardadoEn | TipoRelacion::LlevadoPor)
-    }) {
+    if let Some(r) = relaciones
+        .iter_mut()
+        .find(|r| r.origen == elemento && r.tipo.ubica())
+    {
         r.tipo = tipo;
         r.destino = destino;
     } else {

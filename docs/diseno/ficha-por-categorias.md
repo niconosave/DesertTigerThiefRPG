@@ -150,7 +150,7 @@ tema aunque sus destinos sean distintos; el nivel 2 se decide por rama:
 |---|---|---|
 | **Familia** | `Padre`, `Madre`, Hermandad (derivada) | Ninguno: son pocas y se leen juntas |
 | **Enemigos y violencia** | `EnemigoDe`, `MatadoPor` | Ninguno |
-| **Cautiverio y rescate** | `PrisioneroDe`, `LiberadoDe`, `SalvadoPor` | Ninguno |
+| **Cautiverio y rescate** | `PrisioneroDe`, `ApresadoEn`, `LiberadoDe`, `SalvadoPor` | Ninguno |
 | **Servicio y sometimiento** | `Sirviente`, `GuardiaDe`, `EsclavoDe` | Ninguno |
 | **Trato, pactos y comercio** | `PactoCon`, `TratosCon`, `ComerciaCon`, `Vende` | Ninguno: la etiqueta ya trae la mercancía y el orden alfabético la agrupa |
 | **Gobierno y territorio** | `Gobierna`, `Abarca` | Ninguno |

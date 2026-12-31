@@ -14,6 +14,7 @@ munición o dinero. Equipamiento y efectos de equipo quedan para otro desarrollo
 | Relación | Origen | Destino | Significado |
 |---|---|---|---|
 | GuardadoEn | Actor u Objeto | Lugar o Colectivo | Ubicación física. |
+| ApresadoEn | Actor | Lugar o Colectivo | Ubicación física de un prisionero: ocupa el lugar de GuardadoEn mientras exista PrisioneroDe. El mundo ajusta una u otra solo. |
 | LlevadoPor | Actor u Objeto | Actor | Acompaña físicamente al portador. |
 | PrisioneroDe | Actor | Actor | Cautiverio independiente de la ubicación. |
 
@@ -26,7 +27,7 @@ Estas relaciones no declaran propiedad legal.
 Los actores antiguos conservan compatibilidad con `ubicacion_inicial`. Si existe
 una relación espacial, esta tiene prioridad. Puede omitirse ese campo al declarar
 la ubicación mediante relaciones; la carga deriva la posición inicial. Tamin y
-Farid usan GuardadoEn, manteniendo separado su vínculo de cautiverio.
+Farid usan ~~GuardadoEn~~ ApresadoEn (2026-12-30), manteniendo separado su vínculo de cautiverio.
 
 `Mundo` mantiene objetos con `IdObjeto`, extremos tipados y un índice espacial.
 Las consultas `ubicacion_elemento`, `ubicacion_actor` y `ubicacion_objeto`
@@ -45,7 +46,7 @@ a un archivo `objects/<clave>.ron`, por ejemplo:
     descripcion: "Una pieza reconocible por su historia.",
     caracteristicas: ["tesoro"],
     relaciones: [
-        (tipo: GuardadoEn, destino: Lugar("lomas_de_anir")),
+        (tipo: ApresadoEn, destino: Lugar("lomas_de_anir")),
     ],
 )
 ```

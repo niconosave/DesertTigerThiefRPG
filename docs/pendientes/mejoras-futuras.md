@@ -242,3 +242,18 @@ armar intercambios más largos o que alguien se acuerde de lo que le dijeron.
 Por ahora los intercambios se escriben juntos. Detalle:
 [comentarios de los personajes](../diseno/comentarios-de-los-personajes.md),
 §3.4 y §9.2.
+
+## Un mundo que cambia de forma (2026-12-30)
+
+Pedido del usuario, a largo plazo. Que durante la partida puedan pasar cosas
+como estas:
+
+- ciudades nuevas y ciudades destruidas;
+- personas que aparecen y desaparecen;
+- islas que se hunden y continentes que se parten;
+- países que aparecen y desaparecen.
+
+Hoy un evento ya cambia las características de un lugar, sus conexiones y su
+comercio, y las rutas se calculan de nuevo. Falta poder crear y borrar lugares y
+personas, y cambiar el dibujo del mapa. Detalle:
+[fichas que valen](../diseno/fichas-que-valen.md), §9.

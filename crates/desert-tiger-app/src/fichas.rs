@@ -226,6 +226,10 @@ pub(crate) fn proyectar(
         let otro = relacion.otro_extremo(elemento).ok_or_else(error)?;
         let referencia = resumen(mundo, contenido, otro)?;
         let (sentido, prefijo) = match relacion.tipo() {
+            TipoRelacion::ApresadoEn if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Apresado en:")
+            }
+            TipoRelacion::ApresadoEn => (SentidoRelacionFicha::Entrante, "Encierra a:"),
             TipoRelacion::GuardadoEn if relacion.origen() == elemento => (
                 SentidoRelacionFicha::Saliente,
                 if matches!(elemento, ExtremoRelacion::Actor(_)) {

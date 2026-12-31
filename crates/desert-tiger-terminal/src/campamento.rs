@@ -454,9 +454,10 @@ fn ruta_relacion(r: &VistaRelacionFicha) -> Ruta {
             TipoRelacion::EnemigoDe | TipoRelacion::MatadoPor | TipoRelacion::DesconfiaDe => {
                 directo(Grupo::Enemigos)
             }
-            TipoRelacion::PrisioneroDe | TipoRelacion::LiberadoDe | TipoRelacion::SalvadoPor => {
-                directo(Grupo::Cautiverio)
-            }
+            TipoRelacion::PrisioneroDe
+            | TipoRelacion::ApresadoEn
+            | TipoRelacion::LiberadoDe
+            | TipoRelacion::SalvadoPor => directo(Grupo::Cautiverio),
             TipoRelacion::Sirviente | TipoRelacion::GuardiaDe | TipoRelacion::EsclavoDe => {
                 directo(Grupo::Servicio)
             }

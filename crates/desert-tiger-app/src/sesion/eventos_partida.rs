@@ -69,11 +69,15 @@ impl Partida {
         let activa = matches!(self.continuacion_evento, Some(Continuacion::Motor(_)));
         let local = matches!(self.continuacion_evento, Some(Continuacion::Encuentro));
         let camp = matches!(self.continuacion_evento,Some(Continuacion::Restaurar(ref v)) if matches!(**v,VistaSesion::Acampando(_)));
+        let presentacion = self.contenido.presentacion();
+        let rumbos = std::cell::RefCell::new(None);
         let salida = self.eventos.conducir(
             &mut self.mundo,
             self.contenido.claves(),
             self.contenido.eventos(),
             |m, interrumpir| {
+                // Un evento puede cambiar los lugares y sus conexiones.
+                *rumbos.borrow_mut() = Some(crate::contexto_viaje::construir(m, presentacion)?);
                 if activa && !interrumpir && m.grupo().integrantes() != integrantes_antes {
                     return Err("el evento cambia el grupo de un viaje pendiente".into());
                 }
@@ -115,6 +119,9 @@ impl Partida {
                 Ok(())
             },
         )?;
+        if let Some(rumbos) = rumbos.into_inner() {
+            self.rumbos = rumbos;
+        }
         for lugar in std::mem::take(&mut self.eventos.posiciones_observadas) {
             let centro = self
                 .contenido

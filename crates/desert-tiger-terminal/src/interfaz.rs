@@ -1347,10 +1347,19 @@ impl Interfaz {
     }
 
     fn actualizar_mundo(&mut self) {
-        self.ultima_vista_mundo = self.partida.mundo_visible();
+        let anterior = std::mem::replace(
+            &mut self.ultima_vista_mundo,
+            self.partida.mundo_visible(),
+        );
         if let VistaSesion::Disponible(mundo) = &self.vista {
             self.ultima_vista_mundo = mundo.clone();
             self.modo = ModoLocal::Normal;
+        }
+        // Si cambió algún lugar, los barcos y las caravanas buscan sus caminos
+        // de nuevo.
+        if anterior.lugares != self.ultima_vista_mundo.lugares {
+            self.trafico_maritimo = crate::barcos::crear(&self.ultima_vista_mundo);
+            self.trafico_terrestre = crate::caravanas::crear(&self.ultima_vista_mundo);
         }
         self.aplicar_retratos();
     }

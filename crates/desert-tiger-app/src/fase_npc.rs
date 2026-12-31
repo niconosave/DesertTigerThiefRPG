@@ -100,6 +100,7 @@ pub(crate) fn ejecutar_fase_npc(
         let actor = politica.actor();
         if actor == mundo.actor_jugador()
             || mundo.lider_de(actor).is_some()
+            || mundo.preso(actor)
             || mundo.actor(actor).is_none_or(|a| {
                 !matches!(a.ubicacion(), desert_tiger_core::UbicacionActor::EnLugar(_))
                     || a.caracteristicas().any(|c| c.como_str() == "muerto")

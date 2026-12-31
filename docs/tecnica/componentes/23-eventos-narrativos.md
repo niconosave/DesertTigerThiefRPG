@@ -692,8 +692,10 @@ distinto del jugador, en el mismo Lugar directo y fuera de un colectivo.~~ Desde
 el 2026-12-30 (diseño «fichas que valen», §3.1) la incorporación acepta un
 segundo argumento, `op.incorporar_companero(actor, lider)`; sin él, el líder es
 el jugador. Exige que los dos estén vivos, libres y en el mismo Lugar directo,
-fuera de un colectivo, y que el actor no vaya con otro ni encabece a nadie. Si el
-líder va en otro grupo, el actor se suma a ese. El jugador puede sumarse al grupo de un NPC:
+fuera de un colectivo~~, y que el actor no vaya con otro ni encabece a nadie~~.
+Si el actor iba con otro, deja ese grupo; si encabezaba uno, los suyos van con
+él y quedan en el grupo nuevo. Si el líder va en otro grupo, el actor se suma a
+ese. El jugador puede sumarse al grupo de un NPC:
 entonces solo acampa y espera órdenes hasta que el líder lo lleve a otro lugar.
 La separación vale para cualquier grupo, también para el jugador que va en el de
 otro. Si el líder muere o cae preso, el grupo se deshace. Es idempotente y se
@@ -708,9 +710,10 @@ Diseño «fichas que valen», §3.3. Un elemento se escribe
 
 | Efecto | Qué hace |
 |---|---|
-| `op.anadir_caracteristica(quien, clave)`, `op.quitar_caracteristica(quien, clave)` | `quien` es la clave de un actor, o un elemento: actor, lugar u objeto. Rechaza `region`, `acuatico`, `puerto` y `fuera_del_mapa` cuando es un elemento. |
-| `op.crear_relacion(tipo, origen, destino)`, `op.quitar_relacion(tipo, origen, destino)` | Relaciones sin reglas propias, entre dos elementos. Crear una que ya está, o quitar una que no está, no hace nada. `PerteneceA` reemplaza al dueño anterior. |
-| `op.apresar(actor, captor)` | Queda prisionero de una sola persona y sale del grupo en el que iba. |
+| `op.anadir_caracteristica(quien, clave)`, `op.quitar_caracteristica(quien, clave)` | `quien` es la clave de un actor, o un elemento: actor, lugar u objeto. ~~Rechaza `region`, `acuatico`, `puerto` y `fuera_del_mapa` cuando es un elemento.~~ Si cambia un lugar, las rutas se calculan de nuevo. |
+| `op.crear_relacion(tipo, origen, destino[, mercancia])`, `op.quitar_relacion(tipo, origen, destino[, mercancia])` | Relaciones sin reglas propias, entre dos elementos. Crear una que ya está, o quitar una que no está, no hace nada. `PerteneceA` reemplaza al dueño anterior. `Vende` exige la mercancía al crearla; al quitarla sin mercancía se van todas las ventas entre esos dos lugares. `Vende` y `Conectado` vuelven a calcular las rutas. |
+| `op.apresar(actor, captor)` | Queda prisionero de una sola persona, sale del grupo en el que iba y queda `ApresadoEn` donde estaba. |
+| `op.situar_elemento(preso, destino)` | Mueve a un preso, también al jugador: a un lugar (`ApresadoEn`) o con alguien (`LlevadoPor`). |
 | `op.liberar(actor)` | Deja de ser prisionero o esclavo de quien sea, y queda `LiberadoDe`. |
 
 `ctx:ahora().dia_absoluto` expone el ordinal del calendario, comenzando en cero

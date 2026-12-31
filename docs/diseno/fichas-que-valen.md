@@ -269,22 +269,50 @@ Ideas del proyecto anterior del usuario, que no estaban escritas en este:
   jugador va en el grupo de otro? El NPC entra al grupo en el que va el jugador,
   que encabeza el otro. Si el NPC es justo el que lo encabeza, no cambia nada:
   ya van juntos.
-- **Queda sin resolver** *(agregado mío)*: quien ya encabeza un grupo no puede
+- ~~**Queda sin resolver** *(agregado mío)*: quien ya encabeza un grupo no puede
   sumarse a otro, y el juego lo rechaza. Falta decidir si los suyos van con él y
-  si los recupera al irse. Mientras tanto, el evento tiene que separarlos antes.
+  si los recupera al irse. Mientras tanto, el evento tiene que separarlos antes.~~
+  Resuelto en §9.
 - **Un preso** no viaja, no va en ningún grupo y tiene un solo captor: si lo
   apresa otro, cambia de manos. Un evento no puede apresar al jugador ni
   sumarlo al grupo de otro en medio de un viaje, salvo que lo interrumpa.
 - **Un gobernante muerto en el combate ya no puede quedarse con los
   capturados.** Antes se lo elegía igual.
-- **Características de lugares.** Un evento no puede dar ni quitar «puerto»,
+- ~~**Características de lugares.** Un evento no puede dar ni quitar «puerto»,
   «acuático», «región» ni «fuera del mapa»: las rutas se calculan una sola vez,
   al empezar la partida. El proceso que destruya un puerto va a necesitar que se
-  puedan recalcular.
-- **«Vende» no la cambia un evento**, por lo mismo: de ella salen los pasajes en
-  barco. En §3.3 figuraba entre las libres. «Matado por» sí se puede crear.
+  puedan recalcular.~~
+- ~~**«Vende» no la cambia un evento**, por lo mismo: de ella salen los pasajes en
+  barco. En §3.3 figuraba entre las libres.~~ Sin esos límites desde §9.
+  «Matado por» sí se puede crear.
 - **Los errores salen al jugar, no al cargar.** Mientras los efectos se pidan
   desde Lua, el juego no puede revisarlos antes. Eso llega con el formato de la
   etapa 2.
 - **Los efectos son procesos chicos.** Todavía no hay ninguno grande, como
   destruir una ciudad.
+
+## 9. Segunda respuesta del usuario (2026-12-30), implementada
+
+- **Apresado en.** Un prisionero puede ir con su captor o estar en una prisión:
+  ser prisionero de alguien no quiere decir que esa persona lo lleve consigo.
+  Alcanza con una relación nueva, «apresado en». Ocupa el lugar de «guardado en»
+  mientras está preso. Al apresarlo queda donde estaba; un evento lo muda a otro
+  lugar o hace que alguien se lo lleve; al liberarlo, vuelve a ser «guardado
+  en».
+- **Relaciones y mecánicas.** Para un NPC preso alcanza con las relaciones, porque
+  no tiene iniciativa. El único peligro es un evento que lo mueva o que dé por
+  hecho que puede actuar. Las mecánicas (no poder viajar) importan solo para el
+  jugador.
+- **Quien va con los suyos y se suma a otro grupo los lleva con él.** No debería
+  pasar normalmente, pero negarlo dejaría a los personajes donde el diseñador
+  no espera. Quien iba en el grupo de otro lo deja.
+  - *(agregado mío)* Quedan todos en el grupo nuevo: si después él se va, los
+    suyos no lo siguen solos, el evento tiene que separarlos también.
+- **Sin límites sobre las rutas.** Los puertos, las conexiones y lo que las
+  ciudades venden pueden cambiar por un evento. Cuando cambian, se calculan de
+  nuevo las rutas y los barcos y caravanas que decoran el mapa.
+  - *(agregado mío)* Lo único que se sigue rechazando es lo que dejaría el mapa
+    sin sentido, por ejemplo conectar por mar un lugar que no tiene posición en
+    el mapa.
+- **A largo plazo**, el mundo entero puede cambiar: anotado en
+  [mejoras futuras](../pendientes/mejoras-futuras.md).

@@ -766,7 +766,7 @@ impl Programa {
                     )?;
 
                     for (nombre, crear) in [("crear_relacion", true), ("quitar_relacion", false)] {
-                        funcion(scope, &ops, nombre, 3, 3, false, move |lua, v| {
+                        funcion(scope, &ops, nombre, 3, 4, false, move |lua, v| {
                             let nombre_tipo = string(&v[0])?;
                             let tipo = TipoRelacion::por_nombre(&nombre_tipo)
                                 .ok_or_else(|| err("tipo de relación desconocido"))?;
@@ -774,8 +774,7 @@ impl Programa {
                                 return Err(err(format!(
                                     "{nombre_tipo} tiene reglas propias: {}",
                                     match tipo {
-                                        TipoRelacion::GuardadoEn | TipoRelacion::LlevadoPor =>
-                                            "usá op.situar_elemento",
+                                        t if t.ubica() => "usá op.situar_elemento",
                                         TipoRelacion::PrisioneroDe
                                         | TipoRelacion::EsclavoDe
                                         | TipoRelacion::LiberadoDe
@@ -787,17 +786,20 @@ impl Programa {
                                 )));
                             }
                             let (origen, destino) = (extremo(c, &v[1])?, extremo(c, &v[2])?);
+                            let mercancia = v.get(3).map(string).transpose()?;
                             let op = if crear {
                                 OperacionMundo::CrearRelacion {
                                     tipo,
                                     origen,
                                     destino,
+                                    mercancia,
                                 }
                             } else {
                                 OperacionMundo::QuitarRelacion {
                                     tipo,
                                     origen,
                                     destino,
+                                    mercancia,
                                 }
                             };
                             Ok(Value::UserData(lua.create_userdata(Operacion(op))?))

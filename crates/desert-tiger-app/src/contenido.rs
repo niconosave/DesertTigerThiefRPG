@@ -1457,6 +1457,7 @@ enum PoliticaDto {
 #[derive(Deserialize)]
 enum TipoRelacionDto {
     GuardadoEn,
+    ApresadoEn,
     LlevadoPor,
     Desea,
     Debe,
@@ -2850,7 +2851,7 @@ fn validar_actor(
         .ubicacion_inicial
         .or_else(|| {
             dto.relaciones.iter().find_map(|r| {
-                if matches!(r.tipo, TipoRelacionDto::GuardadoEn) {
+                if matches!(r.tipo, TipoRelacionDto::GuardadoEn | TipoRelacionDto::ApresadoEn) {
                     match &r.destino {
                         DestinoRelacionDto::Lugar(k) => {
                             Some(UbicacionInicialDto::EnLugar(k.clone()))
@@ -3025,6 +3026,7 @@ fn validar_relaciones(
     for (posicion, declaracion) in declaraciones.into_iter().enumerate() {
         let tipo = match declaracion.tipo {
             TipoRelacionDto::GuardadoEn => TipoRelacion::GuardadoEn,
+            TipoRelacionDto::ApresadoEn => TipoRelacion::ApresadoEn,
             TipoRelacionDto::LlevadoPor => TipoRelacion::LlevadoPor,
             TipoRelacionDto::Desea => TipoRelacion::Desea,
             TipoRelacionDto::Debe => TipoRelacion::Debe,
@@ -3207,6 +3209,7 @@ fn validar_relaciones(
         if !extremos_validos {
             let requisito = match tipo {
                 TipoRelacion::GuardadoEn => "Actor u Objeto hacia Lugar o Colectivo",
+                TipoRelacion::ApresadoEn => "Actor hacia Lugar o Colectivo",
                 TipoRelacion::LlevadoPor => "Actor u Objeto hacia Actor",
                 TipoRelacion::Desea
                 | TipoRelacion::Debe
