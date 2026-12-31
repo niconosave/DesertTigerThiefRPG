@@ -1,77 +1,21 @@
 (
     version: 11,
-    ancho: 3,
-    alto: 4,
+    ancho: 1,
+    alto: 2,
     objetos: [],
     glifos_lienzo: {
         (0, 0): (
-            glifo: '🬀',
+            glifo: '▍',
             tinta: (
-                terminal_frente: None,
-                frente: Some((73, 51, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (2, 0): (
-            glifo: '🬀',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((73, 51, 33)),
+                frente: Some((118, 139, 154)),
                 fondo: None,
                 sin_fondo: true,
             ),
         ),
         (0, 1): (
-            glifo: '▌',
+            glifo: '▍',
             tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (2, 1): (
-            glifo: '▌',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((73, 51, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (0, 2): (
-            glifo: '◉',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((206, 151, 41)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (2, 2): (
-            glifo: '▌',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((73, 51, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (0, 3): (
-            glifo: '▙',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((73, 51, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (2, 3): (
-            glifo: '▟',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((73, 51, 33)),
+                frente: Some((118, 139, 154)),
                 fondo: None,
                 sin_fondo: true,
             ),
