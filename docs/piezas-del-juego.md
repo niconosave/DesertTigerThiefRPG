@@ -32,7 +32,7 @@ relaciones**. Si algo no necesita esas tres cosas, no es un elemento.
 | **Actor colectivo** | Muchos juntos con una identidad: un ejército, una caravana, una jauría. Puede tener líder y llevar actores adentro. | La Compañía de Dahran |
 | **Objeto** | Una cosa que se puede tener, guardar, robar o dar. La riqueza es un objeto. | El tesoro de Miraz |
 | **Concepto** | Una idea que a alguien le importa. No está en ningún lugar, no cambia ni termina. | Recuperar el trono |
-| **Evento en el mundo** | Algo que ocurre y dura: empieza, avanza y termina. Lo crea el juego durante la partida y queda para siempre. **Nuevo, sin hacer** ([diseño](./diseno/eventos-en-el-mundo.md)). | La guerra, el sitio de Nuris |
+| **Evento en el mundo** | Algo que ocurre y dura: empieza, avanza y termina. Lo crea el juego durante la partida y queda para siempre. La lista es corta: un ataque o un robo no crean ninguno. **Nuevo, sin hacer** ([diseño](./diseno/eventos-en-el-mundo.md)). | La guerra, el sitio de Nuris |
 
 Dos piezas acompañan a los elementos:
 
@@ -83,9 +83,9 @@ que está pasando, lo vea alguien o no.
 4. **Los cambios grandes pasan por un proceso**, así se hacen enteros y una sola vez.
 5. **Un evento narrativo se agarra de una acción, como una garrapata.** La acción trae las
    consecuencias generales. El evento narrativo les suma otras o se pone en su lugar.
-6. **La cadena es motivo → acción → hecho → reacción.** El hecho es lo que quedó cuando la
-   acción terminó. La reacción es un evento narrativo que responde al hecho, sin importar
-   quién lo hizo.
+6. **La cadena es motivo → acción → reacción.** La reacción es un evento narrativo que se
+   agarra de la acción, sin importar quién la hizo. No hay «hechos» guardados: lo que queda
+   lo recuerdan las relaciones.
 
 ## 6. Cómo está hoy
 
@@ -103,7 +103,7 @@ Revisado en el código el 2026-12-31.
 | Simulaciones | Ninguna. |
 | Eventos narrativos | Hechos. Se agarran solo de las acciones del jugador, y pueden sumar cambios pero no ponerse en lugar de los de la acción. |
 | Motivos | No existen. Lo más parecido es la conducta del Cazador, el único NPC que viaja por decisión propia. |
-| Hechos a los que se reacciona | Tres: alguien queda herido, cae preso o muere. El juego los deduce comparando cómo estaba el mundo; no sabe en qué ocasión pasaron. |
+| Reaccionar a lo que hizo un NPC | Casi no se puede. Solo si alguien queda herido, cae preso o muere. El juego los deduce comparando cómo estaba el mundo; no sabe en qué ocasión pasaron. |
 | Eventos en el mundo | No existen. |
 
 ### 6.2. Los atajos que hay que reemplazar

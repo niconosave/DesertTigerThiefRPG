@@ -1,27 +1,29 @@
 # Eventos en el mundo, motivos y asedios
 
-Estado: **en discusión** (2026-12-31). Sin código. Reúne lo que se habló a partir del
-sitio de Nuris. Lo marcado *(agregado mío)* es propuesta del asistente. Las definiciones de
-cada pieza están en [las piezas del juego](../piezas-del-juego.md).
+Estado: **en discusión** (2026-12-31). Sin código. Es el diseño de cómo la guerra entre
+Zarabad y Nuris ocurre sola, y de cómo la vive el jugador sea quien sea. Lo marcado
+*(agregado mío)* es propuesta del asistente. Las definiciones de cada pieza están en
+[las piezas del juego](../piezas-del-juego.md).
 
-## 1. De dónde salió
+## 1. Para qué es
 
 Al agregar el asalto a Nuris desde los barcos aparecieron dos eventos narrativos que
-cambiaban lo mismo. Para que no se pisaran hubo que ponerlos en días distintos. El usuario
-vio el problema de fondo: **el sitio de Nuris no existe para el juego.** Solo existen los
+cambiaban lo mismo. Hubo que ponerlos en días distintos para que no se pisaran. El usuario
+vio el problema de fondo: **el sitio de Nuris no existe para el juego**, solo existen los
 textos que lo cuentan.
 
-De ahí salieron otras preguntas suyas:
+**La guerra tiene que funcionar en todos estos casos:**
 
-- ¿Cómo se resuelve el asedio si el jugador está en la otra punta del mapa?
-- ¿Qué pasa si el jugador es quien tendría que asediar, y no se le ocurre?
-- ¿Qué evento narrativo le salta a un extranjero que justo está en Nuris?
-- Si un evento narrativo reacciona a la acción del personaje, ¿cómo puede ser también lo
-  que lo hace actuar cuando es un NPC?
+1. El jugador no participa: está lejos o no le interesa.
+2. Está del lado de Zarabad.
+3. Está del lado de Nuris.
+4. Es el gobernante de Zarabad.
+5. Es el gobernante de Nuris.
+6. Es alguien de afuera que justo estaba ahí.
 
 ## 2. Lo que quedó establecido
 
-El usuario lo aceptó por ahora; puede cambiar al probarlo.
+Decisiones del usuario. Las aceptó por ahora; pueden cambiar al probarlas.
 
 ### 2.1. El evento en el mundo
 
@@ -32,74 +34,49 @@ El usuario lo aceptó por ahora; puede cambiar al probarlo.
 3. **Puede tener relaciones**, como cualquier elemento. Por ejemplo, que un personaje
    *luchó en* tal guerra.
 4. **Se puede interactuar con él:** el jugador puede llegar mientras ocurre y meterse.
-5. **Sirve para más que el asedio:** la guerra, talar un bosque.
-6. El nombre lo eligió el usuario, en lugar de «campaña».
+5. **La lista es corta.** Es para lo que dura: una guerra, un asedio, talar un bosque. Un
+   ataque o un robo pasan rápido y no crean ninguno.
 
-### 2.2. La cadena: motivo, acción, hecho y reacción
+### 2.2. La cadena: motivo, acción y reacción
 
 - **Motivo:** hace que alguien actúe.
 - **Acción:** la acción general.
-- **Hecho:** lo que quedó al terminar.
-- **Reacción:** el evento narrativo que responde, sin importar quién hizo la acción.
+- **Reacción:** un evento narrativo que se agarra de la acción, sin importar quién la hizo.
 
-Así ningún evento narrativo ordena y reacciona a la vez, que era la contradicción.
-
-- **Si el personaje es un NPC,** el motivo lo pone a actuar.
-- **Si es el del jugador,** ve el motivo como un mensaje. Lo puede motivar o darle una
-  pista de qué hacer. La acción la decide él.
+Si el personaje es un NPC, el motivo lo pone a actuar. Si es el del jugador, lo ve como un
+mensaje: lo puede motivar o darle una pista. La acción la decide él.
 
 Los motivos los escribimos nosotros. Pueden dar solo el primer paso o cada paso importante.
 
-### 2.3. El asedio
+**No hay «hechos».** Los eventos narrativos reaccionan a la acción, y lo que queda para
+después lo recuerdan las relaciones, como hasta ahora (`matado por`, `salvado por`).
 
-1. **Asediar es una acción general** que puede tomar cualquiera, sea del jugador o no.
-2. **La acción empieza el asedio; lo que dura es un evento en el mundo.**
-3. **Avanza por tramos,** igual para el jugador y para un NPC: pasa un tiempo, el mundo se
-   mueve, y se vuelve a decidir. Reemplaza la idea de resolverlo de una sentada y calcular
-   el tiempo al final.
-4. **En cada tramo deciden los que participan.** No hay un resultado por defecto.
-5. **Los eventos narrativos son maneras de verlo.** Muestran el asedio según el papel que
-   tiene el jugador en él.
-6. ~~**Los cambios los hace el asedio, una sola vez.** Todo puede pasar el mismo día.~~
-   El asedio hace los cambios generales, una sola vez. Un evento narrativo puede sumarle
-   otros o ponerse en su lugar (§2.5). Todo puede pasar el mismo día.
-7. **Si muere el que lo lleva, el asedio fracasa.** Más adelante se agregan otras
-   posibilidades.
-8. **La primera versión es simple y se hace rápido:** para el jugador, un menú con
-   información y alguna decisión. No se repite lo del combate. Más adelante la reemplaza un
-   sistema robusto.
+### 2.3. El evento narrativo se agarra de la acción, como una garrapata
 
-Por qué por tramos: hoy, al terminar una acción larga, los eventos con fecha se revisan con
-el mundo como quedó al final. En un asedio de un mes, Zahrim podría morir el día 10 y el
-juego enterarse cuando Nuris ya cayó.
+Así fue pensado desde el principio. Las acciones generales tienen consecuencias generales.
+Cuando la historia pide algo que escapa a esa lógica, un evento narrativo:
 
-### 2.4. Los viajes
-
-Los NPC viajan con el mismo sistema que el jugador. Nadie se teletransporta. Hace falta
-también una acción de viajar para los actores colectivos, simple como el asedio.
-
-### 2.5. El evento narrativo se agarra de la acción, como una garrapata
-
-Lo recordó el usuario: así fue pensado desde el principio. Las acciones generales tienen
-consecuencias generales. Cuando la historia pide algo más complejo, que escapa a esa lógica,
-un evento narrativo se agarra de la acción y:
-
-- **suma** cambios a lo que la acción hace; o
+- **suma** cambios a los que la acción hace; o
 - **se pone en su lugar**, y la acción no hace los suyos.
 
-Vale para la acción de cualquiera, no solo para las del jugador.
+### 2.4. El asedio
 
-### 2.6. Dar órdenes
+1. **Es una acción general** que puede tomar cualquiera, sea del jugador o no.
+2. **La acción lo empieza; lo que dura es un evento en el mundo.**
+3. **Avanza por tramos,** igual para el jugador y para un NPC.
+4. **En cada tramo deciden los que participan.** No hay un resultado por defecto.
+5. **Si muere el que lo lleva, fracasa.** Más adelante se agregan otras posibilidades.
+6. **La primera versión es simple y se hace rápido:** un menú con información y alguna
+   decisión. Más adelante la reemplaza un sistema robusto.
 
-- **Es una acción general.** Zahrim la usa para mandar a Dahran a asediar Nuris. Alguien la
-  hace, así que un evento narrativo se le puede agarrar.
-- **Quien recibe la orden, la obedece.** Si es un NPC, desobedece solo cuando un evento
-  narrativo complica las cosas.
+### 2.5. Viajar, dar órdenes y pelear
 
-### 2.7. Los NPC que atacan, rescatan y roban
-
-Hace falta, pero no es urgente. No se simula el combate entero: una cuenta abstracta decide
-el resultado.
+- **Los NPC viajan con el mismo sistema que el jugador.** Hace falta también una acción de
+  viajar para los actores colectivos, simple.
+- **Dar una orden es una acción general.** Quien la recibe la obedece, salvo que un evento
+  narrativo lo complique.
+- **Los NPC también van a atacar, rescatar y robar.** Pronto, no urgente. Una cuenta
+  abstracta decide el resultado, sin simular el combate.
 
 ## 3. ¿El motivo es un elemento? *(agregado mío)*
 
@@ -137,8 +114,7 @@ termina: el jugador verá qué hace.
 
 - **Nombre:** «El sitio de Nuris».
 - **Cuándo empezó y cuándo terminó,** o que sigue.
-- **En qué momento va,** en palabras: el puerto cerrado, el asalto, terminado.
-- **Cómo terminó,** en palabras.
+- **En qué momento va y cómo terminó,** en palabras.
 
 Todo lo demás son relaciones:
 
@@ -147,129 +123,233 @@ Todo lo demás son relaciones:
 | ocurre en | el sitio ocurre en Nuris; la guerra no tiene un lugar solo |
 | es parte de | el sitio es parte de la guerra |
 | lo ordenó | Zahrim |
-| lo lleva adelante | Dahran |
-| se defiende de | Miraz |
+| lo lleva | Dahran |
+| se defiende | Miraz |
 | luchó en | Ashur, Yazid, Idris |
 
 Con eso, un evento narrativo puede preguntar «hay un sitio en Nuris» o «Ashur luchó en la
-guerra», y al final de la partida la crónica puede contarlo.
+guerra», y la crónica del final puede contarlo.
 
-~~**Cuándo se crea uno:** cuando dura, o cuando más adelante alguien podría recordarlo. Un robo
-común no lo necesita.~~ Ver §8.
+## 5. Asediar, en su versión simple *(agregado mío)*
 
-## 5. El sitio de Nuris, visto por cinco personajes *(agregado mío)*
+**Quién puede:** el que lleva una compañía y está en un lugar que gobierna un enemigo suyo,
+o de aquel a quien sirve.
 
-La guerra ya existe: empezó cuando Zahrim cerró el mar. Llega septiembre.
+### 5.1. Los tramos
 
-| El jugador es | Qué vive |
+Cada tramo dura unos diez días. Cada bando elige una cosa:
+
+| El que ataca | El que defiende |
 |---|---|
-| **Zahrim** | Dahran le dice que los barcos están listos. Si no ordena nada, no hay sitio. |
-| **Dahran** | Le llega la orden. Si la cumple, viaja a Nuris y empieza el sitio. En cada tramo elige: asaltar, esperar o irse. |
-| **Miraz** | Ve llegar los barcos. En cada tramo elige: resistir, rendirse o salir a pelear. |
-| **Ashur, esclavo en la flota** | Las escenas de los barcos, escritas para alguien en su situación, hasta la recompensa. |
-| **Un extranjero que estaba en Nuris** | Las escenas de cualquiera que quedó encerrado: ayudar, esconderse o tratar de salir. Miraz no le deja la corona, como podría pasar hoy. |
-| **Alguien lejos** | Nada. Zahrim, Dahran y Miraz deciden solos, y un dado inclinado por lo que tiene cada bando dice cómo sale. Después le llega la noticia. |
+| Esperar | Resistir |
+| Asaltar | Salir a pelear |
+| Irse | Rendirse |
 
-**Cómo se elige la escena:** primero una escrita para ese personaje; si no hay, una para su
-papel; si tampoco hay, un resumen corto.
+- **Si los dos esperan,** la ciudad se gasta: *provista*, después *con hambre*, después
+  *agotada*.
+- **Si alguno ataca,** hay pelea (§5.2).
+- **Si el que ataca se va o el que defiende se rinde,** el asedio termina.
 
-**Consecuencia:** Nuris puede salvarse sin que el jugador haga nada. Hoy, si nadie
-interviene, cae siempre el 1 de octubre. El evento de diciembre ya contempla los dos casos.
+Por qué por tramos y no de una vez: hoy, al terminar una acción larga, los eventos con fecha
+se revisan con el mundo como quedó al final. En un asedio de un mes, Zahrim podría morir el
+día 10 y el juego enterarse cuando Nuris ya cayó.
 
-## 6. Lo que falta decidir
+### 5.2. La pelea
 
-1. ~~**Mandar a otro.** ¿Ordenar es una acción general aparte?~~ Sí (§2.6).
-2. ~~**Si muere quien lo lleva adelante.**~~ El asedio fracasa (§2.3).
-3. **Cuánto pesa el jugador.** *(Agregado mío: si pelea en el asalto, su combate decide cómo
-   termina, aunque sea menos realista.)*
-4. **Qué puede hacer quien llega a un evento en el mundo ajeno,** además de lo que le ofrezca
-   un evento narrativo: sumarse, ayudar, estorbar.
-5. **Cómo viaja un NPC día a día.** *(Agregado mío: lugar por lugar, con su fecha en cada uno.
-   Así siempre está en algún lugar y se lo puede cruzar.)*
-6. **Qué es un hecho.** Propuesta en §8.
-7. **Si el jugador es quien recibe la orden.** *(Agregado mío: le llega como un mensaje y él
+- **Si el jugador no está peleando,** se tira el mismo dado de los eventos: *seguro*,
+  *parejo*, *arriesgado* o *desesperado*. Empieza parejo y cada cosa lo mueve un paso:
+  - la ciudad con hambre o agotada, a favor del que ataca;
+  - quién está de cada lado: un jefe fuerte, los guardias con nombre;
+  - lo que pasó antes: si ardieron los muelles de Zarabad, hay menos barcos.
+- **Si el jugador está peleando,** su combate decide cómo termina.
+
+### 5.3. Cómo puede terminar, y sus consecuencias generales
+
+| Final | Qué cambia |
+|---|---|
+| **La ciudad cayó** o **se rindió** | Gobierna quien ordenó el asedio. El gobernante anterior, si está ahí, queda preso. |
+| **Resistió** | Los que atacaban vuelven a su puerto. Nada cambia de manos. |
+| **Fracasó:** murió el que lo llevaba | Igual que si resistió. |
+
+Que la ciudad cambie de manos es **un proceso**: está escrito en un solo lugar y sirve para
+cualquier ciudad y cualquier causa. Lo particular lo agrega un evento narrativo: que Qasim
+muera en la puerta, que Idris jure vengarse, la recompensa de Ashur.
+
+## 6. La guerra, paso a paso, sin el jugador *(agregado mío)*
+
+Los pasos son los de hoy. Cambia que cada uno lo hace alguien.
+
+| | Motivo | Acción | Qué queda | Hoy |
+|---|---|---|---|---|
+| 1 | **Zahrim** quiere controlar la salida del Mar del Viento, y Miraz le contesta que el mar no es de nadie | Declarar la guerra | Empieza **la guerra**, un evento en el mundo | «El mar cerrado» |
+| 2 | **Miraz** necesita que los barcos de Nuris pasen | Le ordena a Sira quemar los muelles; la Escolta de Nuris viaja e incendia | Zarabad queda incendiada | «El fuego en los muelles» |
+| 3 | **Zahrim** encuentra las cartas de Sahmun | Ninguna: es solo un evento narrativo | Sahmun queda preso | «El consejero» |
+| 4 | **Zahrim:** los barcos están listos | Le ordena a Dahran asediar Nuris; la Compañía viaja por las Aguas de Nuris | Empieza **el sitio**, parte de la guerra | «Los barcos frente a Nuris» |
+| 5 | En cada tramo deciden **Dahran** y **Miraz** | Esperar, asaltar, resistir, rendirse | El sitio termina de alguna de las formas de §5.3 | «El asalto a Nuris» |
+| 6 | **Los dos,** según cómo terminó el sitio | Zahrim hace matar a Miraz, o los dos firman la paz | Termina **la guerra** | «El último invierno» |
+
+**Lo que se gana:** cada paso depende del anterior. Si Sira muere antes, no arden los
+muelles. Si Zarabad no ardió, Dahran llega con más barcos. Si Dahran desobedece, no hay
+sitio. Nuris puede salvarse sin que el jugador haga nada; hoy, si nadie interviene, cae
+siempre el 1 de octubre.
+
+**Si alguien falta:** hoy ya hay eventos para Zarabad sin rey y Nuris sin gobernante. Siguen
+sirviendo: el que hereda el gobierno hereda la guerra, y decide con sus propios motivos.
+
+## 7. La misma guerra, según quién es el jugador *(agregado mío)*
+
+La cadena de §6 no cambia. **Solo cambia quién decide un paso y qué se ve.**
+
+### 7.1. No participa
+
+- **Decide:** nadie nuevo. La guerra ocurre como en §6.
+- **Ve:** las noticias cuando llega a un lugar con gente, y los cambios al llegar: los
+  muelles quemados, otro gobernante.
+- **Puede meterse** en cualquier momento, yendo a donde pasa algo.
+
+### 7.2. Zahrim, gobernante de Zarabad
+
+- **Le llega:** la carta de Miraz; las cartas de Sahmun; Dahran, que le dice que los barcos
+  están listos.
+- **Decide:** declarar la guerra, ordenar el sitio, y cuándo. También firmar la paz.
+- **Si no hace nada:** no hay sitio. Miraz sigue con sus propios motivos: puede quemarle los
+  muelles o proponerle la paz.
+- **Durante el sitio** está en Zarabad y le llegan noticias de Dahran. Puede ordenarle que
+  asalte o que vuelva, o ir él.
+
+### 7.3. Dahran, el capitán
+
+- **Le llega:** la orden de Zahrim.
+- **Decide:** si la cumple. En el sitio, qué hacer en cada tramo.
+- **Si no la cumple:** no hay sitio, y Zahrim lo va a notar. Lo que haga es un evento
+  narrativo.
+
+### 7.4. Ashur, u otro que va en la flota de Zarabad
+
+- **Le llega:** nada que decidir sobre la guerra. Viaja con la Compañía y espera órdenes.
+- **Ve:** en cada momento del sitio, una escena desde los barcos. Las que ya están escritas
+  se agarran de ahí: la víspera, el asalto, la recompensa de Zahrim.
+- **Decide:** en el asalto, pelear, cuidarse o cambiar de bando. Si pelea, su combate decide.
+
+### 7.5. Miraz, gobernante de Nuris
+
+- **Le llega:** que cerraron el mar; que Sira espera órdenes; que llegan los barcos.
+- **Decide:** quemar los muelles o no. En el sitio, qué hacer en cada tramo. Aceptar o no la
+  paz.
+- **Si no hace nada:** resiste, y la ciudad se va gastando.
+
+### 7.6. Alguien que defiende Nuris
+
+Un guardia como Idris, o Ashur si vino a ayudar.
+
+- **Le llega:** el pedido de Miraz, cuando empieza el sitio.
+- **Ve:** cada momento desde el muelle.
+- **Decide:** pelear o no. Si pelea, su combate decide.
+- **La corona de Miraz** queda para quien tenga motivos para recibirla. Hoy se la da a
+  cualquiera que gane.
+
+### 7.7. Alguien de afuera que quedó encerrado
+
+- **Le llega:** que nadie puede salir por el puerto.
+- **Decide:** ayudar a la ciudad, esconderse, escapar o pasarse al otro lado.
+- **Ve:** escenas generales, para cualquiera en esa situación.
+
+### 7.8. Cómo se elige lo que ve
+
+En cada momento del asedio, el juego busca en este orden y muestra lo primero que encuentra:
+
+1. una escena escrita para ese personaje;
+2. una escena para su papel: el que ordena, el que lleva el asedio, el que gobierna la
+   ciudad, el que pelea de un lado o del otro, el que quedó encerrado;
+3. el menú simple del asedio, si tiene algo que decidir;
+4. nada, si no está ahí.
+
+**Por qué no se pisan:** hay un solo asedio, los momentos son suyos y en cada uno se muestra
+una sola escena principal. Todo puede pasar el mismo día. Otros eventos narrativos pueden
+sumar cambios, pero uno solo puede ponerse en lugar de lo que el asedio iba a hacer.
+
+## 8. Los momentos: ¿es robusto lo que hay?
+
+El usuario dudaba del código que hace que un evento narrativo suceda en distintos momentos.
+Se revisó el 2026-12-31, leyéndolo y con una prueba temporal.
+
+**Lo que está bien**
+- Los momentos de un viaje saltan y en el orden correcto: empieza, entre dos lugares, llega,
+  termina la acción, pasa el tiempo.
+- Los cambios de cada paso se hacen enteros o no se hacen.
+- Pasan las 44 pruebas de eventos.
+
+**Lo que no alcanza**
+
+| Problema | Consecuencia |
+|---|---|
+| El evento no sabe de qué acción se agarró | «Termina una acción» no dice cuál, ni quién la hizo, ni a quién, ni cómo salió. No se puede escribir «cuando alguien rescata a Tamin». |
+| Solo se abren con las acciones del jugador | Un NPC puede viajar y ningún evento se entera. |
+| Se puede sumar, pero no reemplazar | Lo que la acción iba a hacer, lo hace igual. |
+| Al terminar un viaje, la fecha todavía es la de salida | En la prueba, llegó el 5 de febrero y el evento creía que era 31 de enero. |
+| Un evento que cambia el grupo en medio de un viaje **termina el juego con un error** | Debería avisar al cargar el archivo, no cortar la partida. |
+
+**Conclusión:** la base sirve y no hay que rehacerla, pero todavía no soporta este diseño.
+Reaccionar a la acción depende de los dos primeros puntos.
+
+### 8.1. Lo que hace falta *(agregado mío)*
+
+Que cada momento diga siempre lo mismo: **qué acción, quién la hace, sobre quién o dónde, en
+qué punto va y cómo salió.** Igual para el jugador y para un NPC. Entonces se podría
+escribir, con la forma solo para ilustrar:
+
+```
+Cuando: alguien rescata a Tamin
+Cuando: empieza un asedio en Nuris
+Cuando: está por caer Nuris
+En lugar de: lo que haría el asedio
+```
+
+Los puntos de cada acción serían cuatro: antes de empezar, mientras dura, al terminar pero
+antes de los cambios, y después. El tercero es el que permite reemplazar.
+
+## 9. Lo que falta decidir
+
+1. **Declarar la guerra y firmar la paz.** *(Agregado mío: serían acciones generales, muy
+   simples, para quien gobierna. Así la guerra la empieza alguien.)*
+2. **Cuánto pesa el jugador.** *(Agregado mío: si pelea, su combate decide, aunque sea menos
+   realista.)*
+3. **Si el jugador es quien recibe la orden.** *(Agregado mío: le llega como un mensaje y él
    decide, igual que un motivo.)*
+4. **Cómo viaja un NPC día a día.** *(Agregado mío: lugar por lugar, con su fecha en cada uno.
+   Así siempre está en algún lugar y se lo puede cruzar.)*
+5. **Qué puede hacer cualquiera que llega a un asedio ajeno.** *(Agregado mío: para empezar,
+   sumarse a un bando o tratar de pasar.)*
 
-## 7. Un orden posible *(agregado mío)*
+## 10. El orden
 
-~~Los viajes de los NPC y de los colectivos, el evento en el mundo, los motivos, asediar.~~
-El usuario pidió empezar por lo más básico, de lo que depende lo demás (2026-12-31):
+El usuario pidió empezar por lo más básico, de lo que depende lo demás. El detalle es
+*(agregado mío)*:
 
-| | Qué | De qué depende |
+| | Qué | Por qué en ese lugar |
 |---|---|---|
-| 1 | **El evento en el mundo** como elemento (§9) | De nada |
-| 2 | **Viajar,** para los NPC y los colectivos, con sus días | De nada |
-| 3 | **Asediar,** simple, con los momentos de los que se agarran los eventos narrativos | 1 y 2 |
-| 4 | **Dar órdenes** | 2 y 3: tiene que haber algo que ordenar |
-| 5 | **Los motivos** | 3 y 4 |
-| 6 | **Nuris rehecho** con todo lo anterior, en lugar de las fechas y las frases de hoy | 1 a 5 |
+| 1 | **Los momentos** (§8) | Todo lo que reacciona a una acción depende de esto. |
+| 2 | **El evento en el mundo** (§4), probado con la guerra | El asedio va a ser uno, y las relaciones apuntan a él. |
+| 3 | **Viajar,** para los NPC y los colectivos, con sus días | La flota tiene que poder llegar. |
+| 4 | **Asediar** (§5), con el proceso de la ciudad que cambia de manos | Usa los tres anteriores. |
+| 5 | **Dar órdenes** | Tiene que haber algo que ordenar. |
+| 6 | **Los motivos** | Tiene que haber acciones que pedir. |
+| 7 | **La guerra rehecha** (§6 y §7), en lugar de las fechas y las frases de hoy | Usa todo. |
 
-**Después:** los NPC que atacan, rescatan y roban (§2.7), y el
+**Después:** los NPC que atacan, rescatan y roban, y el
 [revisor de choques entre eventos](../pendientes/mejoras-futuras.md).
 
-## 8. ¿El hecho es un elemento? *(agregado mío)*
+**Cómo se prueba:** la crónica que juega sola, una vez por cada caso de §7. En todos: ningún
+error, Nuris y Zarabad con un solo gobernante cada una, y la guerra termina.
 
-**Sí, pero no uno nuevo: un hecho es un evento en el mundo que ya terminó.** El sitio de
-Nuris dura un mes, el rescate de Tamin dura una noche. Los dos ocurrieron en un lugar y una
-fecha, con ciertas personas, y terminaron de alguna manera.
+## 11. Descartado
 
-### 8.1. Cómo es hoy
+Propuestas del asistente que el usuario no quiso, o que se reemplazaron.
 
-**El juego no sabe qué pasó: lo adivina.** Compara cómo está el mundo con cómo estaba. Así
-funcionan la crónica y los tres hechos a los que se puede reaccionar (herido, preso, muerto).
-Ve que Ashur está herido, pero no que lo hirieron en el sitio de Nuris.
-
-Lo que se recuerda está en dos lugares, y a los dos les falta algo:
-
-- **Las relaciones,** como `matado por`, `herido por` o `salvado por`. Dicen quién y a quién,
-  pero no cuándo, dónde ni en qué ocasión.
-- **`ya pasó …`,** que recuerda qué escena se leyó, no qué ocurrió.
-
-### 8.2. Cómo sería
-
-Cada acción general dice si deja un evento en el mundo:
-
-| Deja uno | Cuándo aparece |
-|---|---|
-| Asedio, guerra | Al empezar, y cambia mientras dura |
-| Ataque, rescate, robo, incendio | Al terminar, ya cerrado |
-| Viajar, acampar | No dejan ninguno: nadie los recuerda |
-
-Las relaciones de siempre quedan. `Samir mató a Kazir` sigue siendo cierto; se suma que los
-dos estuvieron en la misma batalla.
-
-La cadena queda **motivo → acción → evento en el mundo → reacción**, sin una pieza de más.
-
-### 8.3. De qué se agarra un evento narrativo
-
-| Momento | Para qué |
-|---|---|
-| Antes de que la acción empiece | Complicarla o impedirla |
-| Mientras dura | Mostrar el asedio, dar decisiones |
-| Al terminar, antes de los cambios | Sumar cambios o ponerse en su lugar (§2.5) |
-| Después | Reaccionar a lo que pasó, incluso meses más tarde |
-
-Hoy un evento narrativo ya puede agarrarse al empezar un viaje, un ataque, un rescate o un
-robo, y al terminar una acción. Faltan dos cosas: que valga también para las acciones de los
-NPC, y que pueda ponerse en lugar de lo que la acción iba a hacer.
-
-## 9. El primer paso: el evento en el mundo *(agregado mío)*
-
-Lo mínimo para que exista y se pueda usar:
-
-1. **El elemento,** con lo de §4: nombre, qué es (guerra, batalla, rescate, robo), cuándo
-   empezó, cuándo terminó, en qué momento va y cómo terminó.
-2. **Sus relaciones,** las indispensables: ocurre en, es parte de, lo empezó, participó en.
-   «Luchó en» es participar en una guerra o una batalla.
-3. **Quién lo crea:**
-   - atacar, rescatar y robar, al terminar;
-   - un evento narrativo, con una frase. Sirve para que la guerra exista desde ya: la
-     empieza «El mar cerrado» y la termina «El último invierno».
-4. **Qué pueden preguntar los eventos narrativos:** si está ocurriendo, si terminó y cómo, y
-   quién participó.
-5. **Dónde se ve:** en las fichas del campamento, como los conceptos, siguiendo las
-   relaciones de un personaje; y en la crónica del final.
-
-**Se da por hecho cuando** el jugador roba un tesoro, encuentra ese robo en su ficha, y un
-evento narrativo puede mencionarlo; y cuando la guerra empieza, dura y termina sin que el
-jugador haga nada.
+- ~~**El hecho como elemento:** un hecho sería un evento en el mundo ya terminado, y también
+  lo dejarían los ataques, los rescates y los robos.~~ El usuario prefiere no tener hechos,
+  mantener corta la lista de eventos en el mundo y que los eventos narrativos reaccionen a la
+  acción (2026-12-31). Lo aprobaría si algún día fuera necesario. Si llegara a serlo, el
+  problema que resolvía es este: el juego compara cómo está el mundo con cómo estaba, así que
+  ve que Ashur está herido, pero no en qué ocasión lo hirieron.
+- ~~**Primer paso:** el evento en el mundo.~~ Va segundo: antes van los momentos (§10).

@@ -42,6 +42,17 @@ Revisión completa de la documentación: 2026-12-27.
   termina el evento. ~~El que espera órdenes de otro sigue esperando.~~ También al que
   espera órdenes: detrás del capítulo «El banco» pasaban doce días en tres segundos.
 
+## Momentos de los eventos narrativos
+
+Encontrados el 2026-12-31. Los demás límites de los momentos están en
+[eventos en el mundo, §8](../diseno/eventos-en-el-mundo.md).
+
+- **Un evento que cambia el grupo en medio de un viaje termina el juego con un error.** Se
+  ve con `Cuando: viaja entre dos lugares` y `> Nadin deja el grupo`. Tendría que avisar al
+  cargar el archivo. Ningún evento de hoy lo hace.
+- **En «termina una acción», la fecha del mundo todavía es la del comienzo.** Un viaje del 31
+  de enero al 5 de febrero mira sus condiciones de fecha con el 31 de enero.
+
 ## Combate
 
 - **Los defensores no salen a buscar al grupo** (2026-12-23). En los pasos
