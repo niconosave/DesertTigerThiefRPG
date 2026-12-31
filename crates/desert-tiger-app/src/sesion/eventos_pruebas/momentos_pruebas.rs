@@ -771,6 +771,15 @@ fn el_jugador_lleva_su_compania_y_asedia() {
     p.jugar_como(dahran).unwrap();
     let nuris = lugar(&p, "nuris");
     let flota = p.mundo.colectivo_de(dahran).unwrap();
+    // Su ficha lo dice: no es uno más de los que van.
+    let ficha = crate::fichas::proyectar(
+        &p.mundo,
+        &p.contenido,
+        desert_tiger_core::ExtremoRelacion::Actor(dahran),
+    );
+    let ficha = format!("{:?}", ficha.unwrap());
+    assert!(ficha.contains("Encabeza: Compañía de Dahran"), "{ficha}");
+    assert!(!ficha.contains("Incorporado a"));
     let sale = p.mundo.fecha();
     ir(&mut p, "nuris");
     assert_eq!(p.mundo.colectivo(flota).unwrap().lugar(), nuris);

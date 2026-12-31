@@ -52,6 +52,7 @@ nadie.
 // ---- La caza
 
 == La caza ==
+Fondo: mar al atardecer
 Los de Nuris dan la vuelta y escapan. Dahran pide más velocidad.
 
 * Remar hasta reventar
@@ -166,6 +167,7 @@ Dahran cierra los ojos.
     -> El golpe
 
 == El cambio ==
+Fondo: mar
 Equipo: pesado
 De borda a borda, Dahran y la capitana de Nuris se miran. Ella tiene la lanza baja. A
 su segundo le tiembla la mano sobre la espada.
@@ -210,6 +212,7 @@ Lo ponen de rodillas y te miran a vos.
   -> El capitán, solo
 
 == El capitán, solo ==
+Fondo: mar al atardecer
 Equipo: de combate
 Arriba, los soldados ya tiraron las armas. Queda Dahran, de espaldas al mástil.
 
@@ -303,6 +306,7 @@ El primero que salta es enorme, y no viene por vos. Viene por Dahran.
   -> El agua sube
 
 == La capitana sola ==
+Fondo: mar al atardecer
 Del otro lado, la capitana de Nuris se quedó sin su segundo. Todavía tiene la lanza.
 
 * Saltar a su barco
@@ -424,6 +428,7 @@ No cede. El agua le llega al cuello, y ya no se oye nada arriba.
   > Sira tiene preso a Nadin
 
 == El héroe de Zarabad ==
+Fondo: mar de día
 Equipo: como siempre
 > hacer: Vuelven los barcos
 > Dahran tiene presa a Sira

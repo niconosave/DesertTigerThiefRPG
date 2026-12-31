@@ -448,11 +448,12 @@ pub(crate) fn proyectar(
     match elemento {
         ExtremoRelacion::Actor(id) => {
             if let Some(c) = mundo.colectivo_de(id) {
-                enlace(
-                    ExtremoRelacion::Colectivo(c),
-                    VinculoFicha::Incorporacion,
-                    "Incorporado a",
-                )?;
+                let (vinculo, etiqueta) = if mundo.compania_que_lleva(id) == Some(c) {
+                    (VinculoFicha::Liderazgo, "Encabeza")
+                } else {
+                    (VinculoFicha::Incorporacion, "Incorporado a")
+                };
+                enlace(ExtremoRelacion::Colectivo(c), vinculo, etiqueta)?;
             }
             // Con quién va (diseño «fichas que valen», §3.4).
             if let Some(l) = mundo.lider_de(id) {
