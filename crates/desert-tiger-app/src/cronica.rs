@@ -226,12 +226,16 @@ impl Cronica {
             frases.push((a, frase));
         }
         for &(de, a, que, cuando) in &ahora.ordenes {
-            if !antes.ordenes.contains(&(de, a, que, cuando)) {
-                let (de, a) = (E::Actor(de), E::Actor(a));
-                frases.push((
-                    de,
-                    format!("{} le ordena a {} {}.", n(de), n(a), nombres.encargo(que)),
-                ));
+            // Si se manda solo a viajar, ya se cuenta que sale.
+            let sale = de == a && matches!(que, desert_tiger_core::Encargo::Viajar(_));
+            if !sale && !antes.ordenes.contains(&(de, a, que, cuando)) {
+                let (quien, que) = (E::Actor(de), nombres.encargo(que));
+                let frase = if de == a {
+                    format!("{} decide {que}.", n(quien))
+                } else {
+                    format!("{} le ordena a {} {que}.", n(quien), n(E::Actor(a)))
+                };
+                frases.push((quien, frase));
             }
         }
         for &(c, l) in &ahora.salidas {

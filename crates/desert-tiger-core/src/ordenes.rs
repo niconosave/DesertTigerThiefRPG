@@ -95,13 +95,15 @@ impl Mundo {
         todos.sort_unstable();
         todos
     }
-    fn compania_que_lleva(&self, a: IdActor) -> Option<IdColectivo> {
+    /// La compañía que encabeza.
+    pub fn compania_que_lleva(&self, a: IdActor) -> Option<IdColectivo> {
         self.colectivos()
             .iter()
             .find(|c| c.lider() == Some(a))
             .map(|c| c.id())
     }
-    /// Si ahora le puede encargar algo: los dos vivos y libres, y el otro sin
+    /// Si ahora le puede encargar algo. El que encabeza una compañía también
+    /// se la manda a sí mismo. Si no: los dos vivos y libres, y el otro sin
     /// estar metido en una compañía ajena.
     pub fn puede_ordenar(&self, de: IdActor, a: IdActor) -> bool {
         self.en_condiciones(de)
@@ -110,7 +112,7 @@ impl Mundo {
             && self
                 .colectivo_de(a)
                 .is_none_or(|c| self.compania_que_lleva(a) == Some(c))
-            && self.a_su_servicio(de).contains(&a)
+            && (de == a && self.puede_asediar(a) || self.a_su_servicio(de).contains(&a))
     }
     /// Para asediar hace falta encabezar una compañía.
     pub fn puede_asediar(&self, a: IdActor) -> bool {
@@ -126,7 +128,7 @@ impl Mundo {
         let sirve = match encargo {
             Encargo::Asediar(..) | Encargo::Incendiar(_) => self.puede_asediar(a),
             Encargo::Viajar(l) => self.lugar(l).is_some_and(|l| !l.es_region()),
-            Encargo::Volver => true,
+            Encargo::Volver => de != a,
         };
         if !sirve || !self.puede_ordenar(de, a) {
             return Err(ErrorOperacionMundo::OrdenImposible { de, a });
@@ -136,7 +138,12 @@ impl Mundo {
             a,
             encargo,
             desde,
-            estado: Estado::Recibida,
+            // Lo que decide él mismo no se lo tiene que decir nadie.
+            estado: if de == a {
+                Estado::Aceptada
+            } else {
+                Estado::Recibida
+            },
         })
     }
     /// Decide cumplirla.
@@ -201,7 +208,8 @@ impl Mundo {
                         return Ok(PasoOrden::Fin(false));
                     }
                     // Mientras viajaba, la ciudad pudo cambiar de dueño.
-                    let ordena = Some(o.de);
+                    // Por su cuenta, lo hace para aquel a quien sirve.
+                    let ordena = Some(o.de).filter(|de| *de != a);
                     let empieza =
                         self.aplicar_lote(LoteOperaciones::uno(OperacionMundo::Asediar {
                             quien: a,

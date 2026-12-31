@@ -2217,10 +2217,10 @@ impl Interfaz {
                 let f = self.partida.fecha_actual();
                 format!(
                     "{} — {:02}/{:02}/{}",
-                    if matches!(self.vista, VistaSesion::EsperandoOrdenes(_)) {
-                        "Esperando órdenes"
-                    } else {
-                        "Resolviendo sucesos"
+                    match &self.vista {
+                        VistaSesion::EsperandoOrdenes(v) if v.libre => "Pasan los días",
+                        VistaSesion::EsperandoOrdenes(_) => "Esperando órdenes",
+                        _ => "Resolviendo sucesos",
                     },
                     f.dia(),
                     f.mes().numero(),

@@ -1118,7 +1118,7 @@ impl EstadoCampamento {
         if self.saliendo()
             && self.acciones().get(self.accion) == Some(&AccionCampamento::DarOrdenes)
         {
-            return "Encargarle algo a quien está a tu servicio. Enter: elegir a quién.".into();
+            return "Mandar a tu compañía, si encabezás una, o a quien está a tu servicio. Enter: elegir a quién.".into();
         }
         if self.esperando() && self.vista.libre {
             return "Dejar pasar los días en este lugar. Enter confirma; Esc cancela durante la espera.".into();

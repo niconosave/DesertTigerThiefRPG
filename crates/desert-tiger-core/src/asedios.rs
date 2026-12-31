@@ -131,7 +131,7 @@ impl Mundo {
     pub(super) fn en_condiciones(&self, a: IdActor) -> bool {
         self.vive(a) && !self.preso(a)
     }
-    fn hay_pacto(&self, a: IdActor, b: IdActor) -> bool {
+    pub fn hay_pacto(&self, a: IdActor, b: IdActor) -> bool {
         self.relaciones().iter().any(|r| {
             let (o, d) = r.extremos();
             r.tipo() == TipoRelacion::PactoCon

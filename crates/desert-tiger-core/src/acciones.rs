@@ -112,6 +112,56 @@ pub fn destinos_disponibles(mundo: &Mundo, actor: IdActor) -> Result<Vec<IdLugar
     Ok(vistos.into_iter().collect())
 }
 
+/// Adonde puede ir una compañía: en sus barcos, a cualquier costa; a pie, a los
+/// lugares vecinos y a los que conoce quien la lleva.
+pub fn destinos_de_compania(mundo: &Mundo, c: crate::IdColectivo) -> Vec<IdLugar> {
+    let Some(compania) = mundo.colectivo(c) else {
+        return vec![];
+    };
+    let origen = compania.lugar();
+    let agua = |l: IdLugar| {
+        mundo
+            .lugar(l)
+            .is_some_and(|l| l.caracteristicas().any(|c| c.como_str() == "acuatico"))
+    };
+    let recorrer = |por_agua: bool| {
+        let mut vistos = BTreeSet::from([origen]);
+        let mut cola = VecDeque::from([origen]);
+        while let Some(l) = cola.pop_front() {
+            // En la costa se baja: no sigue por tierra con los barcos.
+            if por_agua && l != origen && !agua(l) {
+                continue;
+            }
+            let vecinos = if por_agua {
+                mundo.lugares_conectados(l)
+            } else {
+                mundo.lugares_transitables(l)
+            };
+            for &v in vecinos.unwrap_or(&[]) {
+                if (!por_agua || agua(l) || agua(v)) && vistos.insert(v) {
+                    cola.push_back(v);
+                }
+            }
+        }
+        vistos
+    };
+    let conocidos = compania
+        .lider()
+        .and_then(|a| mundo.lugares_conocidos(a))
+        .unwrap_or(&[]);
+    let vecinos = mundo.lugares_transitables(origen).unwrap_or(&[]);
+    let mut destinos = recorrer(true);
+    destinos.extend(
+        recorrer(false)
+            .into_iter()
+            .filter(|l| conocidos.contains(l) || vecinos.contains(l)),
+    );
+    destinos.retain(|&l| {
+        l != origen && !lugar_oculto(mundo, l) && mundo.lugar(l).is_some_and(|l| !l.es_region())
+    });
+    destinos.into_iter().collect()
+}
+
 /// Destinos ofrecidos al jugador; el grafo usado para construir rutas no se filtra.
 pub fn destinos_seleccionables_jugador(mundo: &Mundo) -> Result<Vec<IdLugar>, RechazoAccion> {
     let actor = mundo.actor_jugador();

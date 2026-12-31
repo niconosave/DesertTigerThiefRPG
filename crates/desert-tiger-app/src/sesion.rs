@@ -4,6 +4,7 @@ mod ataque;
 mod batalla;
 mod encuadre;
 mod espera;
+mod elegir;
 mod eventos_partida;
 mod fin;
 mod ordenar;
@@ -405,6 +406,8 @@ pub struct Partida {
     hubo_batalla: bool,
     /// Lo que se le pregunta al jugador mientras da una orden.
     ordenando: Option<ordenar::Ordenando>,
+    /// Todavía no se eligió con quién jugar.
+    eligiendo: bool,
     acampada: Option<acciones::Acampada>,
     mundo: Mundo,
     mapa: EstadoMapa,
@@ -447,20 +450,40 @@ impl Partida {
         contenido: &ContenidoValidado,
         config: ConfiguracionPartida,
     ) -> Result<Self, ErrorCrearPartida> {
-        let semilla = match config.semilla {
-            Some(s) => s,
-            None => SysRng.try_next_u64().map_err(|e| ErrorCrearPartida {
-                codigo: CodigoErrorCrearPartida::EntropiaNoDisponible,
-                detalle: e.to_string(),
-            })?,
-        };
+        let semilla = Self::semilla_de(config)?;
         Self::con_azar(
             contenido,
             Box::new(AzarChaCha(ChaCha12Rng::seed_from_u64(semilla))),
             semilla,
         )
     }
+    fn semilla_de(config: ConfiguracionPartida) -> Result<u64, ErrorCrearPartida> {
+        config.semilla.map_or_else(
+            || {
+                SysRng.try_next_u64().map_err(|e| ErrorCrearPartida {
+                    codigo: CodigoErrorCrearPartida::EntropiaNoDisponible,
+                    detalle: e.to_string(),
+                })
+            },
+            Ok,
+        )
+    }
     fn con_azar(
+        contenido: &ContenidoValidado,
+        azar: Box<dyn FuenteAzar>,
+        semilla: u64,
+    ) -> Result<Self, ErrorCrearPartida> {
+        let mut partida = Self::sin_empezar(contenido, azar, semilla)?;
+        partida.empezar();
+        Ok(partida)
+    }
+    fn empezar(&mut self) {
+        let hoy = self.mundo.fecha();
+        if let Err(e) = self.abrir_fecha(hoy, eventos_partida::Continuacion::Inicial) {
+            self.fatal(CodigoFatalSesion::EventoNarrativo, e);
+        }
+    }
+    fn sin_empezar(
         contenido: &ContenidoValidado,
         azar: Box<dyn FuenteAzar>,
         semilla: u64,
@@ -483,7 +506,7 @@ impl Partida {
             .ok_or_else(|| error_crear("lugar inicial fuera del mapa".into()))?;
         vision.observar(&mapa, origen);
         let base = proyectar_mundo(&mundo, &mapa, contenido, &vision, None).map_err(error_crear)?;
-        let mut partida = Self {
+        Ok(Self {
             espera: None,
             cierre: None,
             ataque: None,
@@ -492,6 +515,7 @@ impl Partida {
             turno_npc: Default::default(),
             hubo_batalla: false,
             ordenando: None,
+            eligiendo: false,
             acampada: None,
             mundo,
             mapa,
@@ -514,11 +538,7 @@ impl Partida {
             serie: None,
             vineta: None,
             comentarios: Default::default(),
-        };
-        if let Err(e) = partida.abrir_fecha(inicio.fecha, eventos_partida::Continuacion::Inicial) {
-            partida.fatal(CodigoFatalSesion::EventoNarrativo, e);
-        }
-        Ok(partida)
+        })
     }
     pub fn fecha_actual(&self) -> Fecha {
         self.mundo.fecha()
@@ -692,6 +712,9 @@ impl Partida {
             {
                 return Err(ErrorIntencion::DecisionNoVigente);
             }
+            if self.eligiendo {
+                return self.responder_personaje(opcion.numero());
+            }
             if self.ordenando.is_some() {
                 return self.responder_orden(opcion.numero());
             }
@@ -770,7 +793,7 @@ impl Partida {
                     puede_esperar_ordenes: self.quien_ordena().is_some(),
                     puede_ordenar: self.puede_ordenar_algo(),
                     preso: self.mundo.preso(self.mundo.actor_jugador()),
-                    libre: self.quien_ordena() == Some(espera::QuienOrdena::Nadie),
+                    libre: self.decide_solo(),
                     id: IdCampamento(ordinal),
                     lugar: mundo.lugar_jugador,
                     integrantes,
@@ -858,6 +881,9 @@ impl Partida {
                 }
                 if !matches!(self.vista, VistaSesion::Disponible(_)) {
                     return Err(ErrorIntencion::FaseIncompatible);
+                }
+                if compania_del_jugador(&self.mundo).is_some() {
+                    return self.viajar_con_compania(destino);
                 }
                 self.inicio = InstanteAccion {
                     fecha: self.mundo.fecha(),
@@ -1256,6 +1282,16 @@ fn proyectar_actor(contenido: &ContenidoValidado, id: IdActor) -> Result<VistaAc
         expresion: None,
     })
 }
+/// La que encabeza el jugador, si va en ella y puede mandar.
+fn compania_del_jugador(m: &Mundo) -> Option<IdColectivo> {
+    let jugador = m.actor_jugador();
+    m.compania_que_lleva(jugador).filter(|&c| {
+        m.colectivo_de(jugador) == Some(c)
+            && m.puede_ordenar(jugador, jugador)
+            && m.actor(jugador)
+                .is_some_and(|a| !a.caracteristicas().any(|c| c.como_str() == "incapacitado"))
+    })
+}
 fn proyectar_mundo(
     m: &Mundo,
     mapa: &EstadoMapa,
@@ -1275,6 +1311,14 @@ fn proyectar_mundo(
     let va_con = m.lider_de(m.actor_jugador());
     let acciones = if muerto {
         Vec::new()
+    } else if let Some(c) = compania_del_jugador(m) {
+        // El que encabeza una compañía decide adónde va.
+        vec![
+            AccionDisponible::Viajar {
+                destinos: acciones::destinos_de_compania(m, c),
+            },
+            AccionDisponible::Acampar,
+        ]
     } else if colectivo.is_some()
         || va_con.is_some()
         || ataque::cautivo(m, m.actor_jugador())
@@ -1372,6 +1416,8 @@ pub struct IdContinuacionCierre(u64);
 pub struct VistaEsperaOrdenes {
     pub id: IdEspera,
     pub intervalo: u64,
+    /// No espera a nadie: es el jugador el que decide.
+    pub libre: bool,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VistaColectivo {

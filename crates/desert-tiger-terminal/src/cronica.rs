@@ -1,4 +1,4 @@
-//! `--cronica [semilla]`: juega una partida entera eligiendo al azar, sin
+//! `--cronica [semilla] [personaje]`: juega una partida entera eligiendo al azar, sin
 //! pantalla, y escribe lo que pasó. Sirve para leer qué historias salen.
 use crate::ErrorTerminal;
 use desert_tiger_app::{
@@ -20,7 +20,7 @@ impl Dado {
         ((x ^ (x >> 31)) % caras.max(1) as u64) as usize
     }
 }
-pub(crate) fn ejecutar(semilla: Option<&str>) -> Result<(), ErrorTerminal> {
+pub(crate) fn ejecutar(semilla: Option<&str>, quien: Option<&str>) -> Result<(), ErrorTerminal> {
     let semilla = match semilla {
         Some(s) => s
             .parse()
@@ -31,7 +31,7 @@ pub(crate) fn ejecutar(semilla: Option<&str>) -> Result<(), ErrorTerminal> {
     };
     let contenido = desert_tiger_app::cargar_contenido(std::path::Path::new("content/base"))
         .map_err(|e| ErrorTerminal(format!("contenido: {e}")))?;
-    let partida = jugar_sola(&contenido, semilla)?;
+    let partida = jugar_sola(&contenido, semilla, quien)?;
     println!("Partida {semilla}\n");
     println!("{}\n", escribir_cronica(&partida.cronica()));
     match partida.vista() {
@@ -43,13 +43,22 @@ pub(crate) fn ejecutar(semilla: Option<&str>) -> Result<(), ErrorTerminal> {
 fn jugar_sola(
     contenido: &desert_tiger_app::ContenidoValidado,
     semilla: u64,
+    quien: Option<&str>,
 ) -> Result<Partida, ErrorTerminal> {
-    let mut p = Partida::nueva(
-        contenido,
-        ConfiguracionPartida {
-            semilla: Some(semilla),
-        },
-    )
+    let config = ConfiguracionPartida {
+        semilla: Some(semilla),
+    };
+    let mut p = match quien {
+        Some(k) => {
+            let actor = contenido
+                .claves_actores()
+                .find(|(_, clave)| *clave == k)
+                .map(|(a, _)| a)
+                .ok_or_else(|| ErrorTerminal(format!("no hay un personaje «{k}»")))?;
+            Partida::nueva_como(contenido, config, actor)
+        }
+        None => Partida::nueva(contenido, config),
+    }
     .map_err(|e| ErrorTerminal(format!("partida: {e}")))?;
     let mut dado = Dado(semilla);
     let limite = p.fecha_actual().anio() + ANIOS;
@@ -123,8 +132,10 @@ fn jugar_sola(
                 }
             }
             V::Disponible(m) => {
-                espera = None;
-                elegir_accion(&m.acciones, &mut dado)
+                let accion = elegir_accion(&m.acciones, &mut dado);
+                // El que lleva una compañía espera hasta que llega.
+                espera = matches!(accion, I::ComenzarViaje { .. }).then_some(40);
+                accion
             }
             V::ResultadosCombates(_) => return Ok(p),
         };
@@ -180,9 +191,9 @@ mod pruebas {
         let contenido = desert_tiger_app::cargar_contenido(&raiz).unwrap();
         // En la 9 y la 16 un rescate no terminaba: quedaban atrapados arriba.
         for semilla in [9, 16] {
-            jugar_sola(&contenido, semilla).unwrap();
+            jugar_sola(&contenido, semilla, None).unwrap();
         }
-        let p = jugar_sola(&contenido, 38).unwrap();
+        let p = jugar_sola(&contenido, 38, None).unwrap();
         let c = p.cronica();
         assert!(c.len() > 5);
         assert!(c.windows(2).all(|e| e[0].fecha <= e[1].fecha));

@@ -96,7 +96,7 @@ Revisado en el código el 2026-12-31.
 | Pieza | Estado |
 |---|---|
 | Lugares, actores, colectivos, objetos, conceptos, relaciones, características, grupo | Hechos. |
-| Acciones generales | Hechas: viajar, acampar, atacar, rescatar, robar un tesoro, asediar, incendiar y dar órdenes. Incendiar solo se hace por orden de otro. **Un NPC solo puede viajar, asediar y cumplir órdenes,** y las órdenes de los NPC salen de un motivo o de un evento narrativo. |
+| Acciones generales | Hechas: viajar, acampar, atacar, rescatar, robar un tesoro, asediar, incendiar y dar órdenes. ~~Incendiar solo se hace por orden de otro.~~ El jugador que encabeza una compañía la lleva él: viaja, asedia e incendia con la misma orden, dada a sí mismo (2026-12-31). **Un NPC solo puede viajar, asediar y cumplir órdenes,** y las órdenes de los NPC salen de un motivo o de un evento narrativo. |
 | Acciones de un colectivo | Hecha una: viajar, en versión simple. Va lugar por lugar, con sus días y sin incidentes. |
 | Acciones particulares | Hechas para el viaje y para los encuentros. |
 | Procesos | Uno grande: la ciudad que cambia de manos. Los demás son chicos: cada frase con `>` de un evento narrativo. |
@@ -118,6 +118,7 @@ Revisado en el código el 2026-12-31.
 | ~~El asedio lo empieza un evento de la guerra~~ | Reemplazado (2026-12-31) | La orden de Zahrim |
 | ~~La orden de Zahrim sale en una fecha fija~~ | Reemplazado (2026-12-31) | Su motivo, que igual espera a septiembre |
 | Zarabad indefensa es que la flota no esté, haya perdido o no tenga a Dahran | «Zarabad sin barcos» | Mirar qué barcos y qué gente la defienden |
+| Los guardias no apresan a su propio gobernante, pero igual lo pueden atacar | Jugar como Zahrim o Miraz y pelear en su ciudad | Que lo reconozcan y no peleen |
 | Quien cumple una orden viaja sin incidentes ni gasto de comida | El viaje de una orden | El viaje completo, cuando un NPC sepa decidir en el camino |
 | ~~Miraz incendia Zarabad con una frase~~ | Reemplazado (2026-12-31) | La orden de incendiar |
 | Declarar la guerra y firmar la tregua son frases de una escena | Los motivos de la guerra | Acciones de quien gobierna, si hacen falta en un menú |

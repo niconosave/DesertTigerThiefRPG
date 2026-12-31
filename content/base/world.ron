@@ -148,6 +148,13 @@
 
     ],
     actor_jugador: "principe_perdido",
+    jugables: [
+        ("principe_perdido", "Ashur, el príncipe perdido"),
+        ("dahran", "Dahran, capitán de la flota de Zarabad"),
+        ("zahrim", "Zahrim, que gobierna Zarabad"),
+        ("miraz", "Miraz, que gobierna Nuris"),
+        ("sira", "Sira, capitana de los barcos de Nuris"),
+    ],
     companeros_iniciales: [
         "sirviente",
     ],

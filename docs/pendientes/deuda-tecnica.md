@@ -167,3 +167,11 @@ Encontrados el 2026-12-31. Los demás límites de los momentos están en
 - **Los criminales por lugar son descartables**. Es una versión simple para
   tirar cuando haya moralidades según culturas y reinos. Detalle:
   [PLAN-2026-079](../planes/completados/2026-12-15-79-criminales-por-lugar.md).
+
+## Jugar como otro personaje
+
+- **Los finales y la apertura están escritos para Ashur** (2026-12-31). Se puede empezar
+  como Dahran, Zahrim, Miraz o Sira, pero no tienen historia propia: en las 80 partidas
+  de prueba con Dahran, ninguna llegó a un final en tres años.
+- **La orden de asediar Nuris espera a septiembre** y a que la flota esté en Zarabad. Si
+  Dahran es el jugador y se va antes, Zahrim no lo manda a llamar.

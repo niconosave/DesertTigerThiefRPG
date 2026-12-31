@@ -652,9 +652,14 @@ struct ContenidoValidadoInterno {
     gente: crate::gente::CatalogoGente,
     clases: crate::clases::CatalogoClases,
     frases: crate::frases::CatalogoFrases,
+    jugables: Vec<(IdActor, String)>,
 }
 
 impl ContenidoValidado {
+    /// Con quiénes se puede jugar, y cómo se los presenta.
+    pub(crate) fn jugables(&self) -> &[(IdActor, String)] {
+        &self.interno.jugables
+    }
     pub(crate) fn eventos(&self) -> &crate::eventos::contenido::Catalogo {
         &self.interno.eventos
     }
@@ -1105,6 +1110,9 @@ struct MundoDto {
     actores: Vec<String>,
     actor_jugador: String,
     companeros_iniciales: Vec<String>,
+    /// Con quiénes se puede jugar, y cómo se los presenta.
+    #[serde(default)]
+    jugables: Vec<(String, String)>,
     fecha_inicial: FechaDto,
     variables_globales: VariablesGlobalesDto,
 }
@@ -1918,6 +1926,11 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
             )
         })?;
     let companeros = resolver_actores(&mundo.companeros_iniciales, &claves)?;
+    let (quienes, dichos): (Vec<_>, Vec<_>) = mundo.jugables.iter().cloned().unzip();
+    let jugables = resolver_actores(&quienes, &claves)?
+        .into_iter()
+        .zip(dichos)
+        .collect();
     if companeros.contains(&jugador) {
         return Err(error_mundo(
             ClaseDiagnosticoContenido::ReferenciaInvalida,
@@ -2252,6 +2265,7 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
             gente,
             clases,
             frases,
+            jugables,
             plantilla_mundo: datos,
             objetos,
             presentacion: CatalogoPresentacion {

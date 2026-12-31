@@ -35,6 +35,9 @@ impl Partida {
         let jugador = self.mundo.actor_jugador();
         let mut todos = self.mundo.a_su_servicio(jugador);
         todos.retain(|&a| self.mundo.puede_ordenar(jugador, a));
+        if compania_del_jugador(&self.mundo).is_some() {
+            todos.insert(0, jugador);
+        }
         todos
     }
     pub(super) fn puede_ordenar_algo(&self) -> bool {
@@ -130,23 +133,36 @@ impl Partida {
         for quien in [jugador, a] {
             lugares.extend(self.mundo.lugares_conocidos(quien).unwrap_or_default());
         }
+        if let Some(c) = self.mundo.compania_que_lleva(a) {
+            lugares.extend(acciones::destinos_de_compania(&self.mundo, c));
+        }
+        lugares.extend(aca);
         lugares.sort_unstable();
         lugares.dedup();
+        // Ni la ciudad propia ni la de aquel a quien sirve.
+        let mut mios: Vec<_> = (self.mundo.actores().iter())
+            .map(|g| g.id())
+            .filter(|&g| self.mundo.a_su_servicio(g).contains(&jugador))
+            .collect();
+        mios.push(jugador);
         lugares
             .into_iter()
             .filter_map(|l| {
                 let lugar = self.mundo.lugar(l).filter(|l| !l.es_region())?;
-                let ajeno = || self.mundo.gobernantes(l).any(|g| g != jugador);
+                let ajeno = || self.mundo.gobernantes(l).any(|g| !mios.contains(&g));
+                // Con un pacto de por medio, el asedio no empezaría.
+                let pacto = || {
+                    self.mundo
+                        .gobernantes(l)
+                        .any(|g| mios.iter().any(|&m| self.mundo.hay_pacto(g, m)))
+                };
                 let encargo = if para == Pregunta::QueIncendia {
                     let ardio = lugar
                         .caracteristicas()
                         .any(|c| c.como_str() == "incendiado");
                     (!ardio && ajeno()).then_some(Encargo::Incendiar(l))?
                 } else if para == Pregunta::QueAsedia {
-                    self.mundo
-                        .gobernantes(l)
-                        .any(|g| g != jugador)
-                        .then(|| nombres.encargo_de_asediar(l))??
+                    (ajeno() && !pacto()).then(|| nombres.encargo_de_asediar(l))??
                 } else if aca == Some(lugar.id()) {
                     return None;
                 } else {
@@ -164,7 +180,13 @@ impl Partida {
         let id = self.eventos.nueva_presentacion()?;
         let o = self.ordenando.as_ref().ok_or("no se está ordenando nada")?;
         let nombres = &self.contenido.eventos().nombres;
-        let nombre = |a| nombres.nombre(ExtremoRelacion::Actor(a)).to_owned();
+        let jugador = self.mundo.actor_jugador();
+        let nombre = |a| {
+            if a == jugador {
+                return "tu compañía".to_owned();
+            }
+            nombres.nombre(ExtremoRelacion::Actor(a)).to_owned()
+        };
         let a = o.a.unwrap_or(self.mundo.actor_jugador());
         let volver = |p| ("Otra cosa".to_owned(), Eleccion::Preguntar(p));
         let salir = |s: &str| (s.to_owned(), Eleccion::Salir);

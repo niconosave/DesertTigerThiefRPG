@@ -554,53 +554,54 @@ fn el_jugador_decide_si_cumple_una_orden() {
         assert_eq!(p.mundo.asedios().next().is_some(), cumple, "{dicho:?}");
     }
 }
+/// Acampa, da una orden y levanta el campamento.
+fn elegir(p: &mut Partida, elecciones: &[&str]) {
+    let camp = match p.vista() {
+        VistaSesion::Acampando(v) => v,
+        _ => match p.procesar(IntencionFrontend::ComenzarCampamento).unwrap() {
+            VistaSesion::Acampando(v) => v,
+            v => panic!("{v:?}"),
+        },
+    };
+    assert!(camp.puede_ordenar);
+    p.procesar(IntencionFrontend::DarOrdenes {
+        campamento: camp.id,
+    })
+    .unwrap();
+    for e in elecciones {
+        // Puede estar en otra página.
+        for _ in 0..20 {
+            let VistaSesion::EsperandoDecisionEvento(v) = p.vista() else {
+                panic!("{:?}", p.vista())
+            };
+            let hay = |que: &str| v.opciones.iter().find(|o| o.texto.contains(que));
+            let esta = hay(e);
+            let opcion = esta
+                .or_else(|| hay("Ver más"))
+                .unwrap_or_else(|| panic!("{e}: {:?}", v.opciones));
+            p.procesar(IntencionFrontend::ResponderEvento {
+                presentacion: v.id,
+                opcion: opcion.id,
+            })
+            .unwrap();
+            if esta.is_some() {
+                break;
+            }
+        }
+    }
+    let VistaSesion::Acampando(v) = p.vista() else {
+        panic!("{:?}", p.vista())
+    };
+    p.procesar(IntencionFrontend::AbandonarCampamento { campamento: v.id })
+        .unwrap();
+    contar(p);
+}
 /// Desde el campamento: a quién, qué y dónde. El que estaba en el grupo se va,
 /// cumple, y al volver se suma otra vez.
 #[test]
 fn el_jugador_da_ordenes_desde_el_campamento() {
     let (_f, mut p) = con_eventos(&[], con_companias);
     let nadin = p.contenido.claves().actor_por_clave("sirviente").unwrap();
-    let elegir = |p: &mut Partida, elecciones: &[&str]| {
-        let camp = match p.vista() {
-            VistaSesion::Acampando(v) => v,
-            _ => match p.procesar(IntencionFrontend::ComenzarCampamento).unwrap() {
-                VistaSesion::Acampando(v) => v,
-                v => panic!("{v:?}"),
-            },
-        };
-        assert!(camp.puede_ordenar);
-        p.procesar(IntencionFrontend::DarOrdenes {
-            campamento: camp.id,
-        })
-        .unwrap();
-        for e in elecciones {
-            // Puede estar en otra página.
-            for _ in 0..20 {
-                let VistaSesion::EsperandoDecisionEvento(v) = p.vista() else {
-                    panic!("{:?}", p.vista())
-                };
-                let hay = |que: &str| v.opciones.iter().find(|o| o.texto.contains(que));
-                let esta = hay(e);
-                let opcion = esta
-                    .or_else(|| hay("Ver más"))
-                    .unwrap_or_else(|| panic!("{e}: {:?}", v.opciones));
-                p.procesar(IntencionFrontend::ResponderEvento {
-                    presentacion: v.id,
-                    opcion: opcion.id,
-                })
-                .unwrap();
-                if esta.is_some() {
-                    break;
-                }
-            }
-        }
-        let VistaSesion::Acampando(v) = p.vista() else {
-            panic!("{:?}", p.vista())
-        };
-        p.procesar(IntencionFrontend::AbandonarCampamento { campamento: v.id })
-            .unwrap();
-        contar(p);
-    };
     elegir(&mut p, &["A nadie"]);
     let destino = lugar(&p, "azravan");
     let nombre = p
@@ -759,4 +760,51 @@ fn un_motivo_es_de_quien_gobierna_y_puede_preguntar() {
                 && r.extremos().1 == desert_tiger_core::ExtremoRelacion::Actor(zulema)
         }));
     }
+}
+/// El que encabeza una compañía la lleva: navega con sus días, y asedia en
+/// nombre de aquel a quien sirve.
+#[test]
+fn el_jugador_lleva_su_compania_y_asedia() {
+    let (_f, mut p) = con_eventos(&[], con_companias);
+    let actor = |p: &Partida, k: &str| p.contenido.claves().actor_por_clave(k).unwrap();
+    let (dahran, zahrim) = (actor(&p, "dahran"), actor(&p, "zahrim"));
+    p.jugar_como(dahran).unwrap();
+    let nuris = lugar(&p, "nuris");
+    let flota = p.mundo.colectivo_de(dahran).unwrap();
+    let sale = p.mundo.fecha();
+    ir(&mut p, "nuris");
+    assert_eq!(p.mundo.colectivo(flota).unwrap().lugar(), nuris);
+    assert_eq!(p.mundo.ubicacion_actor(dahran), Some(nuris));
+    assert!(p.mundo.fecha() > sale);
+    let nombre = p
+        .contenido
+        .eventos()
+        .nombres
+        .nombre(desert_tiger_core::ExtremoRelacion::Lugar(nuris))
+        .to_owned();
+    elegir(&mut p, &["tu compañía", "Asediar", &nombre, "Seguir"]);
+    pasar(&mut p, 2, |_| {});
+    let asedio = p.mundo.asedios().next().unwrap();
+    assert_eq!((asedio.lugar(), asedio.ordena()), (nuris, zahrim));
+    assert!(esta_sitiada(&p));
+}
+/// Se pregunta quién ser antes de empezar, y la partida arranca con ese.
+#[test]
+fn se_elige_con_quien_jugar() {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base");
+    let contenido = crate::cargar_contenido(&base).unwrap();
+    let config = ConfiguracionPartida { semilla: Some(1) };
+    let mut p = Partida::nueva_eligiendo(&contenido, config).unwrap();
+    let VistaSesion::EsperandoDecisionEvento(v) = p.vista() else {
+        panic!("{:?}", p.vista())
+    };
+    let opcion = v.opciones.iter().find(|o| o.texto.contains("Dahran"));
+    p.procesar(IntencionFrontend::ResponderEvento {
+        presentacion: v.id,
+        opcion: opcion.unwrap().id,
+    })
+    .unwrap();
+    let dahran = p.contenido.claves().actor_por_clave("dahran").unwrap();
+    assert_eq!(p.mundo.actor_jugador(), dahran);
+    contar(&mut p);
 }

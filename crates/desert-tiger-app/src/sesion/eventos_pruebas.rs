@@ -116,6 +116,12 @@ fn seguir(p: &mut Partida, opcion: usize) -> VistaSesion {
                 opcion: v.opciones[0].id,
             })
             .unwrap(),
+        VistaSesion::EsperandoOrdenes(v) => p
+            .procesar(IntencionFrontend::AvanzarEspera {
+                espera: v.id,
+                intervalo: v.intervalo,
+            })
+            .unwrap(),
         VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
         v => v,
     }

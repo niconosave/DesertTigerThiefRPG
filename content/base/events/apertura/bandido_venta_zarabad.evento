@@ -3,6 +3,7 @@
 Cuando: el jugador puede elegir qué hacer
 Protagonista: Ashur
 Primero: sí
+Si: Ashur es el jugador
 Si: Ashur está en Zarabad
 Si: Rashak va en el grupo de Ashur
 Si: Ashur no está en la Compañía de Dahran

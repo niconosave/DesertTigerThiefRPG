@@ -1566,7 +1566,15 @@ impl Partida {
                         .motor
                         .ficha(*captor)
                         .ok_or(ErrorIntencion::FaseIncompatible)?;
-                    if let Some(captor) = nuevo.motor.captor_en_el_mundo(captor) {
+                    // Los guardias no le entregan a un gobernante su propia
+                    // persona, ni a los que van con él.
+                    if let Some(captor) = nuevo
+                        .motor
+                        .captor_en_el_mundo(captor)
+                        .filter(|&c| {
+                            c != self.mundo.actor_jugador() && !self.mundo.grupo().contiene(c)
+                        })
+                    {
                         operaciones.push(OperacionMundo::RegistrarCautiverio { actor, captor });
                     }
                 }

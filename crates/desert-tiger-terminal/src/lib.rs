@@ -103,7 +103,8 @@ where
     let vestidor = argumentos.iter().any(|a| a == "--vestidor");
     // `--cronica [semilla]`: juega una partida sola y escribe su crónica.
     if let Some(i) = argumentos.iter().position(|a| a == "--cronica") {
-        return cronica::ejecutar(argumentos.get(i + 1).map(String::as_str));
+        let argumento = |n| argumentos.get(i + n).map(String::as_str);
+        return cronica::ejecutar(argumento(1), argumento(2));
     }
     // `--caminos preparación evento… [veces]`: prueba los caminos de un evento.
     if let Some(i) = argumentos.iter().position(|a| a == "--caminos") {
@@ -136,7 +137,7 @@ where
             configuracion,
             Some(filtro.as_str()).filter(|f| !f.is_empty()),
         ),
-        None => Partida::nueva(&contenido, configuracion),
+        None => Partida::nueva_eligiendo(&contenido, configuracion),
     }
     .map_err(|error| ErrorTerminal(format!("partida: {error}")))?;
     if let Some(faltante) = partida

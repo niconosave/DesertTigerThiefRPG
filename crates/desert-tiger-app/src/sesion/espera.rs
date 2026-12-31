@@ -31,6 +31,11 @@ impl Partida {
             .or(self.mundo.captor_de(jugador).map(QuienOrdena::Captor))
             .or(Some(QuienOrdena::Nadie))
     }
+    /// Está libre, o encabeza la compañía en la que va.
+    pub(super) fn decide_solo(&self) -> bool {
+        self.quien_ordena() == Some(QuienOrdena::Nadie)
+            || compania_del_jugador(&self.mundo).is_some()
+    }
 }
 impl Partida {
     pub(super) fn procesar_espera(
@@ -126,6 +131,45 @@ impl Partida {
         }
         Ok(self.vista())
     }
+    /// El jugador lleva a su compañía: se la manda, y el tiempo pasa hasta que
+    /// llega o hasta que algo lo corta.
+    pub(super) fn viajar_con_compania(
+        &mut self,
+        destino: IdLugar,
+    ) -> Result<VistaSesion, ErrorIntencion> {
+        use desert_tiger_core::{Encargo, LoteOperaciones, OperacionMundo};
+        let jugador = self.mundo.actor_jugador();
+        let quien = self
+            .quien_ordena()
+            .ok_or(ErrorIntencion::FaseIncompatible)?;
+        let id = self
+            .ordinal
+            .checked_add(1)
+            .ok_or(ErrorIntencion::FaseIncompatible)?;
+        let acampada = acciones::iniciar_acampada(&self.mundo, jugador)
+            .map_err(ErrorIntencion::AcampadaRechazada)?;
+        self.mundo
+            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Ordenar {
+                de: jugador,
+                a: jugador,
+                encargo: Encargo::Viajar(destino),
+                desde: self.mundo.fecha(),
+            }))
+            .map_err(|_| ErrorIntencion::FaseIncompatible)?;
+        self.ordinal = id;
+        self.acampada = Some(acampada);
+        self.espera = Some(EsperaOrdenes {
+            id: IdEspera(id),
+            quien,
+            lugar: self.mundo.ubicacion_grupo(),
+            intervalo: 0,
+            cancelar: false,
+            hubo_evento: false,
+        });
+        self.eventos.actividades.clear();
+        self.publicar_espera();
+        Ok(self.vista())
+    }
     pub fn espera_activa(&self) -> Option<IdEspera> {
         self.espera.as_ref().map(|e| e.id)
     }
@@ -134,6 +178,7 @@ impl Partida {
         self.vista = VistaSesion::EsperandoOrdenes(VistaEsperaOrdenes {
             id: e.id,
             intervalo: e.intervalo,
+            libre: self.decide_solo(),
         });
     }
     pub(super) fn reconstruir_campamento(&mut self, id: IdCampamento) -> Result<(), String> {
@@ -153,7 +198,7 @@ impl Partida {
                 && m.causa_indisponibilidad.is_none(),
             puede_ordenar: self.puede_ordenar_algo(),
             preso: self.mundo.preso(self.mundo.actor_jugador()),
-            libre: self.quien_ordena() == Some(QuienOrdena::Nadie),
+            libre: self.decide_solo(),
             integrantes: m
                 .companeros
                 .iter()
