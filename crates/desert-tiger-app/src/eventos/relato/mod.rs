@@ -53,7 +53,7 @@ pub(super) enum Condicion {
     /// Con `true`, la relación va del otro hacia este.
     Relacion(Ref, Vec<(TipoRelacion, bool)>, Otro),
     Hermano(Ref, Ref),
-    En(Ref, Ref),
+    En(Ref, Otro),
     Grupo(Ref, Ref),
     Encabeza(Ref),
     Preso(Ref),

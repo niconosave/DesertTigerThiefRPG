@@ -1,0 +1,22 @@
+# El consejero
+
+Cuando: el 1 de julio de 2025
+Protagonista: Zahrim
+Si: Zahrim está vivo y está libre
+Si: Sahmun está vivo y está libre y tiene un pacto con Miraz
+
+== Las cartas de Sahmun ==
+> Sahmun ya no sirve a Zahrim
+> Sahmun ya no tiene un pacto con Miraz
+> Sahmun queda preso de Zahrim
+
+Te traen un paquete de cartas atadas con hilo. Conocés la letra: es la de Sahmun.
+Conocés también el nombre al que van dirigidas: Miraz.
+
+Zahrim: Que no salga de esta casa.
+
+Se ve: Los guardias cruzan el patio con Sahmun en el medio. Dicen que le escribía a Miraz.
+
+- Si: el jugador está en Zarabad
+  > anotar en el mundo: supo del traidor
+-> Fin

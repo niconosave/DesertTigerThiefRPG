@@ -394,7 +394,7 @@ de la riqueza (§9).
      (decisión del usuario, §9);
    - varias escenas conectadas en un bloque, con sus propias marcas (§8.1)
      *(ajuste propuesto)*.
-3. **El reloj de la guerra:**
+3. **El reloj de la guerra** — **primera versión hecha** (2026-12-30, §10):
    - ~~eventos con fecha y tablas para los dos gobernantes~~ eventos que pasan
      sí o sí en ciertas fechas, y así la guerra avanza como la escribimos
      (decisión del usuario, §7);
@@ -628,3 +628,25 @@ ciudad arde, quién muere), y eso es el punto de §8.3.
   esas fechas. Así no hizo falta simular en tiempo real.
 - **Todo lo demás le parece bien**: los otros ajustes de §4 y guardar los
   documentos en un commit.
+
+## 10. El reloj de la guerra, primera versión (2026-12-30)
+
+Es provisoria: el usuario pidió algo simple, para ver que las cosas funcionan y
+usar los cambios de relaciones y características. Está en
+`content/base/events/guerra/`, sin nada escrito en el código. Todo es de 2025
+*(las fechas y los sucesos son propuesta del asistente)*:
+
+| Fecha | Qué pasa | Qué cambia |
+|---|---|---|
+| 1 de marzo | Zahrim cierra el mar | Miraz es enemigo de Zahrim |
+| 15 de abril | Arden los muelles de Zarabad | incendiado por Miraz, deja de ser puerto; Rima se escapa a Shahraz |
+| 1 de julio | Descubren a Sahmun | pierde el pacto con Miraz, preso de Zahrim |
+| 1 de septiembre | Cae Nuris | la gobierna Zahrim; Miraz preso; Dahran mata a Qasim |
+| 1 de diciembre | Termina la guerra | si Miraz está preso, Zahrim lo mata; si está libre y son enemigos, hay tregua |
+
+- **Depende de quién queda.** Si falta alguien de esa fecha, no ocurre: sin Dahran,
+  Nuris no cae y la guerra termina en tregua.
+- **Reaccionan a una muerte:** si muere Zahrim, Dahran toma Zarabad; si muere quien
+  gobierna Nuris, sigue Zulema.
+- **Las noticias.** Lo que el jugador no vio se lo cuentan en cualquier lugar
+  civilizado. Por ahora llegan el mismo día, sin importar la distancia.

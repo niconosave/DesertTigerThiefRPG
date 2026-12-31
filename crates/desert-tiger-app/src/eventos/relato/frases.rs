@@ -196,7 +196,16 @@ impl Lengua<'_> {
     pub fn condicion(&mut self, s: &str, sujeto: Option<Ref>) -> R<Condicion> {
         let s = normalizar(s);
         // Entera primero: un nombre puede llevar una «y» adentro.
+        let escenas = self.escenas.len();
         let error = match self.simple(&s, sujeto) {
+            // «ya pasó La venta y Nadin es ladrón»: la escena termina antes, si
+            // lo que sigue se entiende solo.
+            Ok(Some(Condicion::YaPaso(_) | Condicion::Pasaron(..)))
+                if self.sigue_otra(&s, sujeto) =>
+            {
+                self.escenas.truncate(escenas);
+                None
+            }
             Ok(Some(c)) => return Ok(c),
             Ok(None) => None,
             Err(e) => Some(e),
@@ -241,6 +250,18 @@ impl Lengua<'_> {
         } else {
             Condicion::Todas(condiciones)
         })
+    }
+    fn sigue_otra(&mut self, s: &str, sujeto: Option<Ref>) -> bool {
+        let escenas = self.escenas.len();
+        let sigue = ["y", "o"].into_iter().any(|corte| {
+            let partes = cortar(s, corte);
+            partes.len() > 1
+                && partes[1..]
+                    .iter()
+                    .all(|p| matches!(self.simple(p, sujeto), Ok(Some(_))))
+        });
+        self.escenas.truncate(escenas);
+        sigue
     }
     fn verbo(s: &str) -> Option<&'static str> {
         let s = s.strip_prefix("no ").unwrap_or(s);
@@ -352,7 +373,11 @@ impl Lengua<'_> {
             return Ok(Some(Condicion::Hermano(a, self.exigir(r)?)));
         }
         if let Some(r) = tras(s, "esta en") {
-            return Ok(Some(Condicion::En(a, self.exigir(r)?)));
+            // «en un lugar civilizado»: cualquiera que sea así.
+            if let Some(c) = tras(r, "un lugar").and_then(|r| self.caracteristicas(r)) {
+                return Ok(Some(Condicion::En(a, Otro::Alguno(c))));
+            }
+            return Ok(Some(Condicion::En(a, Otro::Uno(self.exigir(r)?))));
         }
         for v in ["es", "esta"] {
             if let Some(r) = tras(s, v) {

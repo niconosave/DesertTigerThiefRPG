@@ -1,0 +1,25 @@
+# Nuris sin gobernante
+
+// Reacción: ocurre si muere quien gobierna Nuris, sea Miraz o el que la tomó.
+
+Cuando: termina una acción
+Protagonista: Zulema
+Papeles:
+  difunto: quien gobierna Nuris
+Si: Zulema está viva y está libre
+Si: el difunto está muerto
+
+== Las cuentas de Zulema ==
+> el difunto ya no gobierna Nuris
+> Zulema gobierna Nuris
+- Para cada persona que mató al difunto y no es Zulema:
+  - Si: el difunto es Miraz
+    > Zulema pasa a ser enemiga de esa persona
+
+{difunto} está muerto. Abrís el libro de cuentas, como todas las mañanas. Al
+mediodía ya te están preguntando qué hacer.
+
+Se ve: Con {difunto} muerto, los capitanes de Nuris empiezan a preguntarle todo a Zulema. A los pocos días ya nadie discute quién manda.
+- Si: el jugador está en Nuris
+  > anotar en el mundo: supo de Zulema
+-> Fin

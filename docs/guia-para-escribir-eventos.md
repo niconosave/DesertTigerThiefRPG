@@ -160,7 +160,8 @@ aceptan «no».
   `caracteristicas.ron`.
 - **Vida y libertad:** `está vivo`, `está muerto`, `está preso`, `está libre`.
 - **Quién es:** `es el jugador`, `es Miraz`.
-- **Dónde está:** `está en Zarabad`. Sirve con una región o una compañía.
+- **Dónde está:** `está en Zarabad`. Sirve con una región o una compañía. También
+  `está en un lugar civilizado`, con cualquier característica.
 - **El grupo:** `va en el grupo` (el del protagonista), `va en el grupo de Ashur`,
   `encabeza un grupo`.
 - **Familia:** `es hijo de`, `es padre de`, `es madre de`, `es hermano de`,

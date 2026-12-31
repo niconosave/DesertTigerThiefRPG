@@ -1,0 +1,22 @@
+# Zarabad sin rey
+
+// Reacción: ocurre si alguien mata a Zahrim, sea quien sea y cuando sea.
+
+Cuando: termina una acción
+Protagonista: Dahran
+Si: Dahran está vivo y está libre
+Si: Zahrim está muerto y gobierna Zarabad
+
+== El capitán en el trono ==
+> Zahrim ya no gobierna Zarabad
+> Dahran gobierna Zarabad
+- Para cada persona que mató a Zahrim y no es Dahran:
+  > Dahran pasa a ser enemigo de esa persona
+
+Zahrim está muerto. Alguien tiene que sentarse en su lugar, y todos te miran a
+vos.
+
+Se ve: Zahrim está muerto. Esa misma noche, Dahran entra al palacio y nadie se anima a decirle que salga.
+- Si: el jugador está en Zarabad
+  > anotar en el mundo: supo de Dahran
+-> Fin

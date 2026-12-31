@@ -1,0 +1,42 @@
+# El último invierno
+
+// El final de la guerra depende de cómo llegaron los dos.
+
+Cuando: el 1 de diciembre de 2025
+Protagonista: Zahrim
+Si: Zahrim está vivo y está libre
+Si: Miraz está vivo
+
+== Cómo termina ==
+- Si: Miraz es prisionero de Zahrim
+  -> Un solo puerto
+- Si: Miraz es enemigo de Zahrim y está libre
+  -> La tregua
+-> Fin
+
+== Un solo puerto ==
+> Zahrim mata a Miraz
+
+Mandás traer a Miraz a la plaza. No pide nada. Vos tampoco le ofrecés nada.
+
+Se ve: En la plaza de Zarabad, Zahrim hace matar a Miraz delante de todos. Nadie aplaude.
+
+- Si: Zulema está viva
+  > Zulema pasa a ser enemiga de Zahrim
+- Si: el jugador está en Zarabad
+  > anotar en el mundo: supo del final
+-> Fin
+
+== La tregua ==
+> Miraz ya no es enemigo de Zahrim
+> Zahrim ya no es enemigo de Miraz
+> Zahrim tiene un pacto con Miraz
+
+Los barcos no alcanzan, el dinero tampoco. Firmás la tregua con Miraz sin
+levantar la vista del papel.
+
+Se ve: Zahrim firma la tregua con Miraz. El Mar del Viento vuelve a abrirse para los dos puertos.
+
+- Si: el jugador está en Zarabad
+  > anotar en el mundo: supo del final
+-> Fin

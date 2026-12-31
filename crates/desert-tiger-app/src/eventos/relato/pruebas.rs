@@ -465,6 +465,14 @@ fn los_dados_las_tablas_y_lo_que_eligen_los_demas() {
             }
         }
     };
+    // El nombre de la escena termina donde empieza otra condición.
+    let paso = "- Si: ya pasó Uno y Nadin está vivo
+  Las dos.
+- Si: ya pasó Uno y Nadin está en un lugar civilizado
+  Tampoco.
+-> Fin
+";
+    assert_eq!(probar(paso, vec![], ""), "Las dos.");
     let tabla = "Tabla: dado de 6
   Resta 2 si: Nadin está vivo
   1 a 3: Bajo.

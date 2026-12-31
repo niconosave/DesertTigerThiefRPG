@@ -1,0 +1,33 @@
+# El fuego en los muelles
+
+Cuando: el 15 de abril de 2025
+Protagonista: Zahrim
+Si: Zahrim está vivo y gobierna Zarabad
+Si: Miraz está vivo y está libre y es enemigo de Zahrim
+
+== Arde Zarabad ==
+> Miraz incendia Zarabad
+> Zarabad deja de ser puerto
+
+Te despiertan de noche. No hace falta que te digan nada: el techo del cuarto está
+rojo. Nuris entró por el agua y prendió fuego a los muelles.
+
+Se ve: De noche entran barcas sin luces, y al rato los muelles arden de punta a punta. Alguien reconoce a la gente de Nuris.
+
+- Si: Rima es esclava de Zahrim y está viva
+  -> El humo
+-> Las cenizas
+
+== El humo ==
+> Rima se escapa
+> Rima aparece en Shahraz
+
+A la mañana falta Rima. Nadie la vio irse.
+
+Se ve: En la confusión, una sirvienta del palacio cruza las puertas y no mira atrás.
+-> Las cenizas
+
+== Las cenizas ==
+- Si: el jugador está en Zarabad
+  > anotar en el mundo: supo del fuego
+-> Fin

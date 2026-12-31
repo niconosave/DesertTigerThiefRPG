@@ -250,6 +250,13 @@ impl Mirada<'_> {
                 }
             })
     }
+    fn donde(&self, a: E) -> Option<IdLugar> {
+        match a {
+            E::Colectivo(c) => self.mundo.colectivo(c).map(|c| c.lugar()),
+            E::Lugar(l) => Some(l),
+            a => self.mundo.ubicacion_elemento(a),
+        }
+    }
     /// En ese lugar, o en uno que esa región abarca.
     fn dentro(&self, donde: IdLugar, region: IdLugar) -> bool {
         let mut pendientes = vec![E::Lugar(region)];
@@ -295,18 +302,25 @@ impl Mirada<'_> {
                 .zip(self.persona(*b))
                 .and_then(|(a, b)| Some(self.mundo.hermanos_de(a)?.iter().any(|h| h.actor == b)))
                 .unwrap_or(false),
-            Condicion::En(a, b) => match (self.quien(*a), self.quien(*b)) {
-                (Some(E::Actor(a)), Some(E::Colectivo(c))) => self.mundo.colectivo_de(a) == Some(c),
-                (Some(a), Some(E::Lugar(l))) => {
-                    let donde = match a {
-                        E::Colectivo(c) => self.mundo.colectivo(c).map(|c| c.lugar()),
-                        E::Lugar(l) => Some(l),
-                        a => self.mundo.ubicacion_elemento(a),
-                    };
-                    donde.is_some_and(|d| self.dentro(d, l))
+            Condicion::En(a, b) => {
+                let Some(a) = self.quien(*a) else {
+                    return false;
+                };
+                let b = match b {
+                    Otro::Uno(r) => self.quien(*r),
+                    // «en un lugar civilizado»
+                    Otro::Alguno(c) => {
+                        return self
+                            .donde(a)
+                            .is_some_and(|l| c.iter().all(|c| self.tiene(E::Lugar(l), c)));
+                    }
+                };
+                match (a, b) {
+                    (E::Actor(a), Some(E::Colectivo(c))) => self.mundo.colectivo_de(a) == Some(c),
+                    (a, Some(E::Lugar(l))) => self.donde(a).is_some_and(|d| self.dentro(d, l)),
+                    _ => false,
                 }
-                _ => false,
-            },
+            }
             Condicion::Grupo(a, b) => {
                 let Some((a, b)) = self.persona(*a).zip(self.persona(*b)) else {
                     return false;

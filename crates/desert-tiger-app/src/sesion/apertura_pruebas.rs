@@ -361,3 +361,79 @@ fn apertura_pruebas_se_puede_jugar_con_otro() {
         assert!(p.mundo.fecha().ordinal() >= c.instanciar_estado().unwrap().0.fecha().ordinal() + 60);
     }
 }
+/// Deja pasar el año acampando y junta lo que se vio.
+fn pasar_el_anio(p: &mut Partida) -> Vec<String> {
+    let mut visto = vec![];
+    for _ in 0..200_000 {
+        let i = match p.vista() {
+            VistaSesion::PresentandoEvento(v) => {
+                visto.push(format!("{:?} {}", v.fecha, v.texto));
+                IntencionFrontend::ContinuarEvento { presentacion: v.id }
+            }
+            VistaSesion::EsperandoDecisionEvento(v) => IntencionFrontend::ResponderEvento {
+                presentacion: v.id,
+                opcion: v.opciones[0].id,
+            },
+            VistaSesion::ProcesandoCierre { token } => IntencionFrontend::ContinuarCierre { token },
+            VistaSesion::Acampando(v) => {
+                IntencionFrontend::AbandonarCampamento { campamento: v.id }
+            }
+            VistaSesion::Disponible(_) if p.mundo.fecha().anio() > 2025 => return visto,
+            VistaSesion::Disponible(_) => IntencionFrontend::ComenzarCampamento,
+            otra => panic!("{otra:?}"),
+        };
+        p.procesar(i).unwrap();
+    }
+    panic!("el año no termina")
+}
+/// La guerra pasa sola en sus fechas, y cambia si alguien falta.
+#[test]
+fn la_guerra_avanza_sola_y_depende_de_quien_vive() {
+    use desert_tiger_core::{ExtremoRelacion as E, TipoRelacion as T};
+    let relacion = |p: &Partida, a: E, t: T, b: E| {
+        p.mundo
+            .relaciones()
+            .iter()
+            .any(|r| r.tipo() == t && r.extremos() == (a, b))
+    };
+    for (muere, donde) in [
+        (Some("dahran"), "shahraz"),
+        (Some("zahrim"), "shahraz"),
+        (None, "zarabad"),
+    ] {
+        let mut p = nueva();
+        relatos(&mut p, 0);
+        let contenido = p.contenido.clone();
+        let claves = contenido.claves();
+        let actor = |k: &str| E::Actor(claves.actor_por_clave(k).unwrap());
+        let lugar = |k: &str| E::Lugar(claves.lugar_por_clave(k).unwrap());
+        if let Some(k) = muere {
+            p.mundo
+                .aplicar_lote(LoteOperaciones::uno(
+                    OperacionMundo::AnadirCaracteristicaActor {
+                        actor: claves.actor_por_clave(k).unwrap(),
+                        caracteristica: desert_tiger_core::Caracteristica::nueva("muerto".into())
+                            .unwrap(),
+                    },
+                ))
+                .unwrap();
+        }
+        // En Shahraz se entera por las noticias; en Zarabad, además, lo ve.
+        p.mundo
+            .trasladar(
+                p.mundo.actor_jugador(),
+                claves.lugar_por_clave(donde).unwrap(),
+            )
+            .unwrap();
+        let visto = pasar_el_anio(&mut p);
+        assert!(visto.len() >= 2 || muere == Some("zahrim"));
+        let gobierna = |a, l| relacion(&p, actor(a), T::Gobierna, lugar(l));
+        let ardio = relacion(&p, lugar("zarabad"), T::IncendiadoPor, actor("miraz"));
+        let mato = relacion(&p, actor("miraz"), T::MatadoPor, actor("zahrim"));
+        assert_eq!(ardio, matches!(muere, None | Some("dahran")));
+        assert!(!mato || muere.is_none());
+        assert_eq!(gobierna("zahrim", "nuris"), muere.is_none());
+        assert_eq!(gobierna("dahran", "zarabad"), muere == Some("zahrim"));
+        assert_eq!(gobierna("zulema", "nuris"), muere == Some("miraz"));
+    }
+}

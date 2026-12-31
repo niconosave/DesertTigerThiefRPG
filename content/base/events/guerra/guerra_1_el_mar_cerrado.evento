@@ -1,0 +1,22 @@
+# El mar cerrado
+
+// La guerra entre Zarabad y Nuris. Provisoria: sirve para probar que el mundo
+// avanza solo. Cada archivo es una fecha; si falta alguien, esa fecha no ocurre.
+
+Cuando: el 1 de marzo de 2025
+Protagonista: Zahrim
+Si: Zahrim está vivo y está libre y gobierna Zarabad
+Si: Miraz está vivo y gobierna Nuris
+
+== La carta de Miraz ==
+> Miraz pasa a ser enemigo de Zahrim
+
+Miraz contesta tu última exigencia con una sola línea: el mar no es de nadie. La
+hacés leer dos veces delante de todos. Después mandás cerrar el paso a los barcos
+de Nuris.
+
+Se ve: En las puertas del palacio leen un bando: ningún barco de Nuris va a pasar por el Mar del Viento. La guerra es abierta.
+
+- Si: el jugador está en Zarabad
+  > anotar en el mundo: supo de la guerra
+-> Fin
