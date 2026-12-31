@@ -246,14 +246,16 @@ impl CatalogoAdornos {
     }
 }
 
-/// Lee un dibujo del editor. El ancho es impar y se apoya en el carácter
-/// del medio de la fila de abajo.
+/// Lee un dibujo del editor. Con ancho impar se apoya en el carácter del
+/// medio de la fila de abajo; con ancho par, sus dos glifos centrales caen
+/// en las dos columnas de la casilla del adorno, así el dibujo queda
+/// centrado sobre ella y crece de a dos (una casilla son dos columnas).
 fn leer_dibujo(ruta: &Path) -> Result<DibujoAdorno, String> {
     let error = |e: &dyn std::fmt::Display| format!("{}: {e}", ruta.display());
     let texto = std::fs::read_to_string(ruta).map_err(|e| error(&e))?;
     let lienzo: Lienzo = ron::from_str(&texto).map_err(|e| error(&e))?;
-    if lienzo.ancho % 2 == 0 || lienzo.alto == 0 {
-        return Err(error(&"el ancho tiene que ser impar"));
+    if lienzo.ancho == 0 || lienzo.alto == 0 {
+        return Err(error(&"el lienzo no puede ser vacío"));
     }
     let mut filas = vec![vec![None; lienzo.ancho]; lienzo.alto];
     for ((x, y), g) in lienzo.glifos_lienzo {
@@ -366,7 +368,7 @@ mod pruebas {
         let catalogo = CatalogoAdornos::cargar(&raiz).unwrap();
         assert_eq!(catalogo.faltantes(), Vec::<&str>::new());
         let mastil = catalogo.dibujo("mastil").unwrap();
-        assert_eq!((mastil.filas.len(), mastil.ancla), (7, 3));
+        assert_eq!((mastil.filas.len(), mastil.ancla), (7, 4));
         // Los dibujos del equipo de la preparación (contrato 21, §10).
         let equipo = CatalogoEquipo::cargar(&raiz).unwrap();
         assert_eq!(equipo.dibujo("lanza").unwrap().len(), 5);

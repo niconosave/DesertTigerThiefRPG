@@ -1,0 +1,25 @@
+(
+    version: 11,
+    ancho: 2,
+    alto: 1,
+    objetos: [],
+    glifos_lienzo: {
+        (0, 0): (
+            glifo: '▂',
+            tinta: (
+                terminal_fondo: Some(Gris),
+                frente: Some((106, 73, 48)),
+                fondo: Some((192, 192, 192)),
+            ),
+        ),
+        (1, 0): (
+            glifo: '▂',
+            tinta: (
+                terminal_fondo: Some(Gris),
+                frente: Some((106, 73, 48)),
+                fondo: Some((192, 192, 192)),
+            ),
+        ),
+    },
+    destino: Retrato,
+)

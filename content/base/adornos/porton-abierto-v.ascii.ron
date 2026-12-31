@@ -1,0 +1,45 @@
+(
+    version: 11,
+    ancho: 2,
+    alto: 2,
+    objetos: [],
+    glifos_lienzo: {
+        (0, 0): (
+            glifo: '╳',
+            tinta: (
+                terminal_frente: Some(GrisOscuro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((128, 128, 128)),
+                fondo: Some((128, 0, 128)),
+            ),
+        ),
+        (0, 1): (
+            glifo: '╳',
+            tinta: (
+                terminal_frente: Some(GrisOscuro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((128, 128, 128)),
+                fondo: Some((128, 0, 128)),
+            ),
+        ),
+        (1, 0): (
+            glifo: '╳',
+            tinta: (
+                terminal_frente: Some(GrisOscuro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((128, 128, 128)),
+                fondo: Some((128, 0, 128)),
+            ),
+        ),
+        (1, 1): (
+            glifo: '╳',
+            tinta: (
+                terminal_frente: Some(GrisOscuro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((128, 128, 128)),
+                fondo: Some((128, 0, 128)),
+            ),
+        ),
+    },
+    destino: Retrato,
+)

@@ -1,0 +1,27 @@
+(
+    version: 11,
+    ancho: 2,
+    alto: 2,
+    objetos: [],
+    glifos_lienzo: {
+        (1, 0): (
+            glifo: '╳',
+            tinta: (
+                terminal_frente: Some(MagentaClaro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((255, 0, 255)),
+                fondo: Some((128, 0, 128)),
+            ),
+        ),
+        (1, 1): (
+            glifo: '╳',
+            tinta: (
+                terminal_frente: Some(MagentaClaro),
+                terminal_fondo: Some(Magenta),
+                frente: Some((255, 0, 255)),
+                fondo: Some((128, 0, 128)),
+            ),
+        ),
+    },
+    destino: Retrato,
+)

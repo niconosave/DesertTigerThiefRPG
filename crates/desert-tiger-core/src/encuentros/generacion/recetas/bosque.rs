@@ -8,14 +8,12 @@ use super::calles::entre;
 use super::fondo::{self, ALTO, ANCHO, Fondo};
 use super::ribera;
 
-/// Troncos cada cien casillas; más si el bosque es sombreado.
-const TRONCOS: usize = 12;
-const TRONCOS_SOMBREADO: usize = 20;
+/// Densidad de lo que `amueblar` siembra después (frutales y acacias entran
+/// por la tabla de plantas del bioma).
 const CLAROS: (u16, u16) = (2, 4);
 const RADIO_CLARO: (u16, u16) = (2, 4);
 
-/// Troncos, claros y sendas en un bosque de `ancho × alto`. Nada toca
-/// `evitar`.
+/// Claros y sendas en un bosque de `ancho × alto`. Nada toca `evitar`.
 pub(crate) fn trazar(
     ancho: u16,
     alto: u16,
@@ -31,7 +29,7 @@ pub(crate) fn trazar(
         BTreeSet::new()
     };
     let mut libres: BTreeSet<(u16, u16)> = BTreeSet::new();
-    // Los claros: círculos sin troncos.
+    // Los claros: círculos sin árboles.
     for _ in 0..entre(azar, CLAROS)? {
         let (cx, cy) = (entre(azar, (4, ancho - 5))?, entre(azar, (3, alto - 4))?);
         let r = entre(azar, RADIO_CLARO)?;
@@ -57,18 +55,9 @@ pub(crate) fn trazar(
             y = (i32::from(y) + sortear(azar, 3)? as i32 - 1).clamp(1, i32::from(alto) - 3) as u16;
         }
     }
-    let densidad = if ambiente.contains(&Ambiente::Sombreado) {
-        TRONCOS_SOMBREADO
-    } else {
-        TRONCOS
-    };
-    let respetar: Vec<Zona> = libres
-        .iter()
-        .map(|&(x, y)| Zona::casilla(x, y))
-        .chain(ribera::frente_al_vado(&vado))
-        .chain(evitar)
-        .collect();
-    fondo.sembrar(densidad, &respetar, azar)?;
+    // Sin pilares sólidos: los árboles los pone `amueblar` como adornos con
+    // dibujo, respetando claros, sendas y el vado (ver `plantas`).
+    let _ = (&libres, &vado, evitar);
     Ok(fondo)
 }
 

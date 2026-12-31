@@ -1,0 +1,45 @@
+(
+    version: 11,
+    ancho: 2,
+    alto: 2,
+    objetos: [],
+    glifos_lienzo: {
+        (0, 0): (
+            glifo: '╓',
+            tinta: (
+                terminal_frente: Some(AzulClaro),
+                frente: Some((0, 0, 255)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 1): (
+            glifo: '╙',
+            tinta: (
+                terminal_frente: Some(AzulClaro),
+                frente: Some((0, 0, 255)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (1, 0): (
+            glifo: '╖',
+            tinta: (
+                terminal_frente: Some(AzulClaro),
+                frente: Some((0, 0, 255)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (1, 1): (
+            glifo: '╜',
+            tinta: (
+                terminal_frente: Some(AzulClaro),
+                frente: Some((0, 0, 255)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+    },
+    destino: Retrato,
+)
