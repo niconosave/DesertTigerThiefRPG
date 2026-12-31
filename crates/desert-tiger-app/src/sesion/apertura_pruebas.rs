@@ -441,7 +441,9 @@ fn la_guerra_avanza_sola_y_depende_de_quien_vive() {
         let gobierna = |a, l| relacion(&p, actor(a), T::Gobierna, lugar(l));
         let ardio = relacion(&p, lugar("zarabad"), T::IncendiadoPor, actor("miraz"));
         let mato = relacion(&p, actor("miraz"), T::MatadoPor, actor("zahrim"));
-        assert_eq!(ardio, matches!(muere, None | Some("dahran")));
+        // Sin Dahran, Miraz no espera más: toma Zarabad, y no hace falta el fuego.
+        assert_eq!(gobierna("miraz", "zarabad"), muere == Some("dahran"));
+        assert_eq!(ardio, muere.is_none());
         assert!(!mato || muere.is_none());
         assert_eq!(gobierna("zahrim", "nuris"), muere.is_none());
         assert_eq!(gobierna("dahran", "zarabad"), muere == Some("zahrim"));

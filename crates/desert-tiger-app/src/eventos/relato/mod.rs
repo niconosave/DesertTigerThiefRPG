@@ -254,6 +254,8 @@ pub(crate) enum Cuando {
     Fecha(Fecha),
     Hecho(Hecho),
     Accion(DeAccion),
+    /// Es un motivo: cuando se suelta la traba.
+    Motivo,
 }
 /// La acción que un evento espera, la haga quien la haga. El protagonista es el
 /// que la hace.
@@ -331,6 +333,22 @@ pub(super) const GANAS: [(&str, usize); 4] = [
     ("a veces", 4),
     ("casi siempre", 16),
 ];
+/// Lo que alguien quiere hacer. Las condiciones del bloque lo tienen frenado;
+/// cuando se cumplen, un NPC lo hace, y al jugador solo se le dice.
+#[derive(Clone, Debug)]
+pub(crate) struct Motivo {
+    pub(super) hace: Cambio,
+    /// Con cuántas ganas, y lo que las mueve un paso.
+    pub(super) ganas: usize,
+    pub(super) mas: Vec<Condicion>,
+    pub(super) menos: Vec<Condicion>,
+    /// Los días en que una condición de fecha puede soltarlo.
+    pub dias: Vec<Fecha>,
+}
+/// Cuántas veces de cada cien se anima, según sus ganas. Si no, lo vuelve a
+/// pensar a los días.
+pub(super) const ANIMO: [usize; 4] = [0, 15, 50, 90];
+pub(super) const DIAS_PARA_PENSAR: u32 = 10;
 #[derive(Clone, Debug)]
 pub(crate) struct Bloque {
     pub titulo: String,
@@ -338,6 +356,7 @@ pub(crate) struct Bloque {
     pub cuando: Cuando,
     pub primero: bool,
     pub se_repite: bool,
+    pub motivo: Option<Motivo>,
     pub(super) papeles: Vec<Busqueda>,
     /// Los papeles y los huecos de «para cada».
     pub(super) huecos: usize,

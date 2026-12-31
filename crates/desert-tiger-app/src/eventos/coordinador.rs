@@ -199,6 +199,22 @@ impl Coordinador {
         self.interrumpir = false;
         Ok(())
     }
+    /// Si ese día algún motivo está suelto. Sin ninguno, no hace falta abrir
+    /// el momento.
+    pub fn hay_motivos(&mut self, cat: &Catalogo, mundo: &Mundo, dia: Fecha) -> bool {
+        self.memoria.dia = Some(dia);
+        let hay = cat.indice.get(&ClasePunto::Motivos).is_some_and(|ids| {
+            ids.iter().any(|k| {
+                !self.terminados.contains(k)
+                    && cat.eventos[k]
+                        .relato
+                        .as_ref()
+                        .is_some_and(|b| b.soltar(k, mundo, &self.memoria, &cat.nombres).is_some())
+            })
+        });
+        self.memoria.dia = None;
+        hay
+    }
     /// Si algún evento espera lo que otros hacen en ese momento.
     pub fn escucha(cat: &Catalogo, clase: ClasePunto) -> bool {
         cat.indice.get(&clase).is_some_and(|ids| {
@@ -713,7 +729,16 @@ impl Coordinador {
                 return Ok(None);
             }
             if let Some(bloque) = &e.relato {
-                self.relato = if de_accion(bloque) {
+                self.relato = if bloque.motivo.is_some() {
+                    self.memoria.dia = Some(ctx.instante.fecha);
+                    let suelto = bloque.soltar(&k, mundo, &self.memoria, &cat.nombres);
+                    let anima = match &suelto {
+                        Some(e) => bloque.se_anima(&k, e, mundo, &mut self.memoria, azar)?,
+                        None => false,
+                    };
+                    self.memoria.dia = None;
+                    suelto.filter(|_| anima)
+                } else if de_accion(bloque) {
                     bloque.empezar_en(ctx, mundo, &self.memoria)
                 } else {
                     bloque.empezar(&k, mundo, &mut self.memoria)

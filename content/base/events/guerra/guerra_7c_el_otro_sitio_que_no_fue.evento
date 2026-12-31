@@ -1,0 +1,14 @@
+# El otro sitio que no fue
+
+// Mientras Sira navegaba terminó la guerra.
+
+Cuando: Sira está por asediar Zarabad
+Si: Sira no es el jugador
+Si: Sira tiene orden de asediar Zarabad
+Si: Miraz está vivo y está libre
+Si: la guerra del Mar del Viento no sigue
+
+== Los barcos de Nuris se vuelven ==
+> la acción no ocurre
+> Miraz le ordena a Sira volver
+-> Fin

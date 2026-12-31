@@ -110,6 +110,33 @@ Un NPC lo hace: casi siempre
 Si Zahrim es un NPC, casi siempre asedia. Si es el del jugador, Dahran le habla y ahí
 termina: el jugador verá qué hace.
 
+### 3.1. El motivo es un resorte con una traba
+
+Idea del usuario (2026-12-31). El personaje ya quiere algo, desde el principio, y hay
+condiciones que lo frenan. Cuando se cumplen, el resorte se suelta y el NPC se mueve.
+
+- **Su ejemplo:** si la flota de Zarabad se hunde, Nuris tiene que atacar Zarabad enseguida.
+  ¿Y por qué no lo hizo antes? Porque Miraz no se animaba mientras la flota la cuidaba.
+- **Para qué sirve:** en las partidas moría alguien importante y la guerra se quedaba sin
+  seguir. Con motivos bien ubicados, esa muerte suelta otra cosa.
+
+### 3.2. Lo que se hizo (2026-12-31)
+
+El usuario aprobó la propuesta. Se escribe con `Motivo de:`, `Si:`, `Espera:` y `Hace:`; está en
+la [guía](../guia-para-escribir-eventos.md). Por ahora un motivo lleva a viajar, asediar o dar
+una orden. Se mira cada día en que algo cambia, en orden de fecha.
+
+- **Zahrim quiere Nuris.** Espera que sea septiembre y que Dahran esté con su Compañía.
+- **Miraz quiere Zarabad.** Espera que Dahran muera o caiga preso. Si Sira la toma, gana la guerra.
+- **Si el jugador es Zahrim o Miraz,** le llega el mensaje y decide él, con «Dar órdenes».
+
+**Falta:**
+
+- Una flota no se puede hundir: que Zarabad quede sin defensa es que falte Dahran.
+- Miraz no sabe si Zarabad tiene otros que la defiendan, ni compara fuerzas.
+- El resto de la guerra (declararla, el fuego en los muelles, la paz) sigue con fechas: es el
+  paso 7.
+
 ## 4. Qué guarda un evento en el mundo *(agregado mío)*
 
 - **Nombre:** «El sitio de Nuris».
@@ -399,7 +426,7 @@ El usuario pidió empezar por lo más básico, de lo que depende lo demás. El d
 | 3 | ~~**Viajar,** para los NPC y los colectivos, con sus días~~ Hecho (§10.1) | La flota tiene que poder llegar. |
 | 4 | ~~**Asediar** (§5), con el proceso de la ciudad que cambia de manos~~ Hecho (§5.4) | Usa los tres anteriores. |
 | 5 | ~~**Dar órdenes**~~ Hecho (§10.2) | Tiene que haber algo que ordenar. |
-| 6 | **Los motivos** | Tiene que haber acciones que pedir. |
+| 6 | ~~**Los motivos**~~ Hecho (§3.2) | Tiene que haber acciones que pedir. |
 | 7 | **La guerra rehecha** (§6 y §7), en lugar de las fechas y las frases de hoy | Usa todo. |
 
 **Después:** los NPC que atacan, rescatan y roban, y el
@@ -444,7 +471,8 @@ evento lo complique; el jugador decide si la cumple; llega en el acto, aunque es
 
 - El jugador no se entera de cómo salió lo que ordenó, salvo que un evento lo cuente.
 - No cumplir una orden no tiene consecuencias.
-- Si el jugador es Zahrim, la orden de septiembre la da el evento por él: es el paso 7.
+- ~~Si el jugador es Zahrim, la orden de septiembre la da el evento por él.~~ Hecho: es un motivo
+  (§3.2).
 
 ## 11. Descartado
 

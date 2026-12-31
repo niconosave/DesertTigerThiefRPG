@@ -23,6 +23,8 @@ pub enum ClasePunto {
     TomarInicio,
     /// Le llegó una orden y todavía no la cumple.
     OrdenRecibida,
+    /// Alguien puede soltarse a hacer lo que quería.
+    Motivos,
     AccionTerminada,
     FaseNpcTerminada,
 }
@@ -44,6 +46,7 @@ impl ClasePunto {
             Self::AsediarTramo => "asediar.tramo",
             Self::TomarInicio => "tomar.inicio",
             Self::OrdenRecibida => "orden.recibida",
+            Self::Motivos => "motivos",
             Self::AccionTerminada => "accion.terminada",
             Self::FaseNpcTerminada => "fase_npc.terminada",
         }
@@ -65,6 +68,7 @@ impl ClasePunto {
             Self::AsediarTramo,
             Self::TomarInicio,
             Self::OrdenRecibida,
+            Self::Motivos,
             Self::AccionTerminada,
             Self::FaseNpcTerminada,
         ]

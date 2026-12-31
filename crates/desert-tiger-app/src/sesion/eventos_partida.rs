@@ -23,6 +23,8 @@ pub(super) struct TurnoNpc {
     dia: Option<Fecha>,
     /// La conducta que sigue.
     sigue: usize,
+    /// Hasta qué día ya se miraron los motivos.
+    motivos: Option<Fecha>,
 }
 /// Qué pasó al mirar los asedios o las órdenes.
 enum Paso {
@@ -141,12 +143,31 @@ impl Partida {
         if desde >= hasta {
             return None;
         }
-        self.contenido
-            .eventos()
-            .fechas
-            .range((Excluded(desde), Included(hasta)))
-            .next()
-            .map(|(f, _)| *f)
+        let eventos = self.contenido.eventos();
+        let entre = (Excluded(desde), Included(hasta));
+        let cita = eventos.fechas.range(entre).next().map(|(f, _)| *f);
+        // El día en que se puede soltar un motivo también se mira.
+        cita.into_iter()
+            .chain(eventos.dias.range(entre).next().copied())
+            .min()
+    }
+    /// Los que ese día se sueltan a hacer lo que querían, una vez por día.
+    fn seguir_motivos(&mut self) -> Result<Paso, String> {
+        let dia = self.dia_del_turno();
+        if self.turno_npc.motivos == Some(dia) {
+            return Ok(Paso::Nada);
+        }
+        self.turno_npc.motivos = Some(dia);
+        if !self
+            .eventos
+            .hay_motivos(self.contenido.eventos(), &self.mundo, dia)
+        {
+            return Ok(Paso::Nada);
+        }
+        let mut ctx = self.contexto_sesion(ClasePunto::Motivos);
+        ctx.instante = self.a_primera_hora(dia);
+        self.abrir_eventos(ctx, Continuacion::NpcHizo)?;
+        Ok(Paso::Evento)
     }
     /// Hasta cuándo pueden viajar los demás: una cita ocurre a primera hora, y
     /// nadie llega después de ella antes de que ocurra.
@@ -358,6 +379,7 @@ impl Partida {
     /// Terminó la acción del jugador: lo que pasó mientras tanto.
     pub(super) fn empezar_turno_npc(&mut self) -> Result<(), String> {
         self.turno_npc.citas = Some(self.inicio.fecha);
+        self.turno_npc.dia = Some(self.inicio.fecha);
         self.seguir_turno_npc()
     }
     /// El turno de los demás, en orden de fecha: los viajes que terminaron, los
@@ -409,6 +431,11 @@ impl Partida {
                 Paso::Cambio => continue,
                 Paso::Nada => {}
             }
+            match self.seguir_motivos()? {
+                Paso::Evento => return Ok(()),
+                Paso::Cambio => continue,
+                Paso::Nada => {}
+            }
             self.avanzar_viajes(self.limite_viajes());
             if !self.turno_npc.terminados.is_empty() {
                 continue;
@@ -433,6 +460,11 @@ impl Partida {
             }
             // Ya se vio todo lo que tenía fecha.
             self.turno_npc.dia = None;
+            match self.seguir_motivos()? {
+                Paso::Evento => return Ok(()),
+                Paso::Cambio => continue,
+                Paso::Nada => {}
+            }
             let politicas = fase_npc::en_orden(self.contenido.politicas());
             let Some(politica) = politicas.get(self.turno_npc.sigue) else {
                 break;

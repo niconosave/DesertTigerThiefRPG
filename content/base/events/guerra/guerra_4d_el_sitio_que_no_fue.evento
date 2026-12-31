@@ -4,7 +4,8 @@
 
 Cuando: Dahran está por asediar Nuris
 Si: Dahran no es el jugador
-Si: ya pasó Los barcos están listos
+Si: Dahran tiene orden de asediar Nuris
+Si: Zahrim está vivo y está libre
 
 == Los barcos se vuelven ==
 - Si: la guerra del Mar del Viento no sigue

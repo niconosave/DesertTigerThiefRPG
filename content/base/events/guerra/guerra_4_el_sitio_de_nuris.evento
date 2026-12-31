@@ -1,20 +1,18 @@
 # El sitio de Nuris
 
-// Zahrim le ordena a Dahran sitiar Nuris. Lo demás lo hace Dahran: sale, tarda lo que tarda
-// el mar, y al llegar empieza el asedio. Si murió, está preso o ya no sirve a Zahrim, nadie
-// ataca Nuris.
+// Zahrim quiere Nuris, y espera que los barcos estén listos y que Dahran pueda llevarlos.
+// Lo demás lo hace Dahran: sale, tarda lo que tarda el mar, y al llegar empieza el asedio.
 
-Cuando: el 1 de septiembre de 2025
-Protagonista: Zahrim
+Motivo de: Zahrim
 Si: Zahrim está vivo y está libre
-Si: Dahran está vivo y está libre y sirve a Zahrim y está en la Compañía de Dahran
-Si: Miraz está vivo y está libre y gobierna Nuris
 Si: la guerra del Mar del Viento sigue
+Si: Miraz está vivo y está libre y gobierna Nuris
+Espera: es después del 31 de agosto de 2025
+Espera: Dahran está en la Compañía de Dahran
+Hace: le ordena a Dahran asediar Nuris
 
 == Los barcos están listos ==
-> Zahrim le ordena a Dahran asediar Nuris
-
-Los barcos están listos. Le mandás decir a Dahran una sola palabra: Nuris.
+Dahran: Los barcos están listos. Falta que digas adónde.
 
 Se ve: Zahrim mira los barcos desde la ventana, y le manda decir a Dahran una sola palabra: Nuris.
 -> Fin

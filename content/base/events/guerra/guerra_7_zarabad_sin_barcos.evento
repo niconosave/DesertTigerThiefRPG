@@ -1,0 +1,19 @@
+# Zarabad sin barcos
+
+// Miraz quiere terminar con Zahrim desde que empezó la guerra, pero no se anima: Dahran
+// cuida Zarabad. Si Dahran muere o cae preso, se anima.
+
+Motivo de: Miraz
+Si: Miraz está vivo y está libre y gobierna Nuris
+Si: la guerra del Mar del Viento sigue
+Si: Zahrim está vivo y gobierna Zarabad
+Espera: Dahran está muerto o está preso
+Hace: le ordena a Sira asediar Zarabad
+Un NPC lo hace: casi siempre
+
+== Nadie cuida Zarabad ==
+Te lo cuentan dos veces, porque la primera no lo creés: Dahran ya no está. En Zarabad no
+queda nadie que sepa mandar los barcos.
+
+Se ve: A Miraz le cuentan que Dahran ya no está. No sonríe. Manda llamar a Sira.
+-> Fin

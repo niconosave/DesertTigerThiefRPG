@@ -435,6 +435,40 @@ ellos. La orden llega en el acto, aunque estén lejos.
   [la orden](../content/base/events/generales/la_orden.evento), que se puede editar.
 - **Si el jugador tiene a alguien a su servicio,** al acampar aparece «Dar órdenes».
 
+## Un motivo
+
+Es lo que alguien ya quiere hacer, y todavía no hace porque algo lo frena. Funciona como un
+resorte con una traba: el motivo está ahí desde el principio, y se suelta solo cuando se cumple
+lo que espera.
+
+```
+# Zarabad sin barcos
+
+Motivo de: Miraz
+Si: la guerra del Mar del Viento sigue
+Espera: Dahran está muerto o está preso
+Hace: le ordena a Sira asediar Zarabad
+Un NPC lo hace: casi siempre
+
+== Nadie cuida Zarabad ==
+Te lo cuentan dos veces: Dahran ya no está.
+
+Se ve: Miraz manda llamar a Sira.
+-> Fin
+```
+
+- **`Motivo de:`** quién lo quiere. Reemplaza a `Cuando:` y a `Protagonista:`.
+- **`Si:`** lo que hace que lo quiera. **`Espera:`** lo que lo frena. Puede haber varias de cada
+  una, y se tienen que cumplir todas. El juego las mira igual; están separadas para que se
+  entienda leyendo.
+- **`Hace:`** la acción, sin repetir quién: `viaja a Nuris`, `asedia Nuris` o
+  `le ordena a Dahran volver`. Mientras no pueda hacerla, sigue esperando: si Dahran está muerto,
+  Zahrim no le ordena nada.
+- **`Un NPC lo hace:`** nunca, raro, a veces o casi siempre, con `Más:` y `Menos:` como en las
+  opciones. Sin esto, casi siempre. Si no se anima, lo vuelve a pensar a los diez días.
+- **Si es del jugador,** ve el texto de la escena y nada más. Lo que hace lo decide él.
+- Se suelta una sola vez, salvo que diga `Se repite: sí`.
+
 ## Todavía no se puede
 
 Cuánto dura una escena (`Dura:`) y pedazos de Lua. Están diseñados en [formato de los eventos](./diseno/formato-de-los-eventos.md).

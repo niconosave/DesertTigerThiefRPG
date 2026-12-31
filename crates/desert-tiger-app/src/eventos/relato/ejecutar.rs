@@ -2,8 +2,9 @@
 //! algo que mostrar.
 use super::nombres::{Nombres, normalizar};
 use super::{
-    Bloque, Busqueda, Cambio, Clase, Comparacion, Condicion, Cuando, Filtro, GANAS, Hecho,
-    Instruccion as I, Intento, Mandado, Marcha, Otro, Parte, Quien, RIESGOS, Ref, Texto, Unidad,
+    ANIMO, Bloque, Busqueda, Cambio, Clase, Comparacion, Condicion, Cuando, DIAS_PARA_PENSAR,
+    Filtro, GANAS, Hecho, Instruccion as I, Intento, Mandado, Marcha, Otro, Parte, Quien, RIESGOS,
+    Ref, Texto, Unidad,
 };
 use super::{ParteAccion, Verbo};
 use crate::eventos::Decorado;
@@ -11,8 +12,8 @@ use crate::eventos::lua::Momento;
 use desert_tiger_core::acciones::intervenciones::{ClasePunto, ContextoIntervencion};
 use desert_tiger_core::azar::FuenteAzar;
 use desert_tiger_core::{
-    Caracteristica, Encargo, ExtremoRelacion as E, Fecha, IdActor, IdColectivo, IdLugar, Mundo,
-    OperacionMundo as Op, TipoRelacion as T, cambiar_de_manos,
+    Caracteristica, Duracion, Encargo, ExtremoRelacion as E, Fecha, IdActor, IdColectivo, IdLugar,
+    Mundo, OperacionMundo as Op, TipoRelacion as T, cambiar_de_manos,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::num::NonZeroUsize;
@@ -38,6 +39,10 @@ pub(crate) struct Memoria {
     pub desenlace: Option<Desenlace>,
     /// Qué evento ya atendió qué hecho.
     atendidos: BTreeSet<(String, Hecho, IdActor)>,
+    /// Hasta cuándo no se vuelve a pensar en cada motivo.
+    pensados: BTreeMap<String, Fecha>,
+    /// El día que se está mirando, si el turno viene atrasado.
+    pub dia: Option<Fecha>,
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Desenlace {
@@ -414,8 +419,8 @@ impl Mirada<'_> {
                 .get(e)
                 .is_some_and(|desde| pasaron(*desde, self.mundo.fecha(), *n, *unidad)),
             Condicion::Puede(i) => self.quien_la_hace(i).is_some(),
-            Condicion::Antes(f) => self.mundo.fecha() < *f,
-            Condicion::Despues(f) => self.mundo.fecha() > *f,
+            Condicion::Antes(f) => self.memoria.dia.unwrap_or(self.mundo.fecha()) < *f,
+            Condicion::Despues(f) => self.memoria.dia.unwrap_or(self.mundo.fecha()) > *f,
             Condicion::Evento(n, m) => {
                 self.mundo
                     .evento_llamado(*n)
@@ -849,6 +854,66 @@ impl Bloque {
             }
         }
         None
+    }
+    /// Un motivo suelto: se cumple todo lo que esperaba, y lo puede hacer.
+    pub fn soltar(
+        &self,
+        clave: &str,
+        mundo: &Mundo,
+        memoria: &Memoria,
+        nombres: &Nombres,
+    ) -> Option<Estado> {
+        let motivo = self.motivo.as_ref()?;
+        let dia = memoria.dia.unwrap_or(mundo.fecha());
+        if memoria.pensados.get(clave).is_some_and(|f| dia < *f) {
+            return None;
+        }
+        let e = self.empezar_con(None, None, mundo, memoria)?;
+        let mirada = Mirada {
+            mundo,
+            memoria,
+            notas: &e.notas,
+            papeles: &e.papeles,
+        };
+        // El jugador viaja por su cuenta: a él no se le mira el camino.
+        let solo = matches!(motivo.hace, Cambio::Viajar(..) | Cambio::Asediar(..));
+        let puede = (solo && e.papeles[0] == Some(E::Actor(mundo.actor_jugador())))
+            || mirada
+                .operaciones(&motivo.hace, nombres)
+                .is_ok_and(|ops| !ops.is_empty() && mundo.preparar_operaciones(ops).is_ok());
+        puede.then_some(e)
+    }
+    /// Si se anima. El jugador siempre se entera; lo que hace lo decide él.
+    pub fn se_anima(
+        &self,
+        clave: &str,
+        e: &Estado,
+        mundo: &Mundo,
+        memoria: &mut Memoria,
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<bool, String> {
+        let motivo = self.motivo.as_ref().ok_or("no es un motivo")?;
+        let dia = memoria.dia.unwrap_or(mundo.fecha());
+        let mirada = Mirada {
+            mundo,
+            memoria,
+            notas: &e.notas,
+            papeles: &e.papeles,
+        };
+        let se_anima = if e.papeles[0] == Some(E::Actor(mundo.actor_jugador())) {
+            true
+        } else {
+            let cuantos = |c: &[Condicion]| c.iter().filter(|c| mirada.cumple(c)).count();
+            let ganas = (motivo.ganas + cuantos(&motivo.mas))
+                .saturating_sub(cuantos(&motivo.menos))
+                .min(ANIMO.len() - 1);
+            tirar(azar, 100)? >= 100 - ANIMO[ganas]
+        };
+        let hasta = dia
+            .sumar(Duracion::desde_dias(DIAS_PARA_PENSAR))
+            .map_err(|e| e.to_string())?;
+        memoria.pensados.insert(clave.to_owned(), hasta);
+        Ok(se_anima)
     }
     /// Si espera la acción de ese momento, sobre eso y con ese resultado.
     pub fn empezar_en(

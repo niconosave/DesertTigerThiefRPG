@@ -50,6 +50,15 @@ Si: el jugador está en un lugar civilizado y está libre y está vivo
   > anotar en el mundo: supo del final
 
   Zahrim hizo matar a Miraz en la plaza. Dicen que la guerra terminó.
+- Si: el sitio de Zarabad sigue y no anotado que supo del otro sitio
+  > anotar en el mundo: supo del otro sitio
+
+  Los barcos de Nuris rodean Zarabad. Dicen que Miraz esperó a que no quedara nadie
+  para defenderla.
+- Si: la guerra del Mar del Viento terminó con la victoria de Miraz y no anotado que supo del final
+  > anotar en el mundo: supo del final
+
+  Zarabad es de Miraz. La guerra terminó al revés de como todos pensaban.
 - Si: la guerra del Mar del Viento terminó con una tregua y no anotado que supo del final
   > anotar en el mundo: supo del final
 

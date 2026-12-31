@@ -617,3 +617,83 @@ fn el_jugador_da_ordenes_desde_el_campamento() {
     pasar(&mut p, 120, |_| {});
     assert_eq!(p.mundo.lider_de(nadin), Some(p.mundo.actor_jugador()));
 }
+fn motivo(de: &str, espera: &str, hace: &str, mas: &str) -> String {
+    format!(
+        "# M\nMotivo de: {de}\nEspera: {espera}\nHace: {hace}\n{mas}\n\n== Suelto ==\nYa podés.\n-> Fin\n"
+    )
+}
+/// La traba se suelta sola: ese día, o cuando pasa lo que esperaba. Antes no
+/// hace nada, y después lo hace una sola vez.
+#[test]
+fn un_motivo_espera_y_se_suelta() {
+    let quiere = |espera| motivo("Miraz", espera, "le ordena a Sira asediar Zarabad", "");
+    let muere = evento("el 5 de marzo de 2025", "> Nadin mata a Dahran");
+    for (espera, dia) in [
+        ("Dahran está muerto", Some((3, 5))),
+        ("es después del 9 de marzo de 2025", Some((3, 10))),
+        ("Zahrim está muerto", None),
+    ] {
+        let orden = evento(
+            "Sira recibe una orden de Miraz",
+            "> sumar 1 en el mundo a ordenes",
+        );
+        let (_f, mut p) = con_eventos(&[&quiere(espera), &muere, &orden], con_companias);
+        pasar(&mut p, 70, |_| {});
+        let sitio = p.mundo.asedios().next();
+        assert_eq!(sitio.is_some(), dia.is_some(), "{espera}");
+        let Some((mes, dia)) = dia else { continue };
+        // Sale ese día, y llega antes de que pase un mes.
+        let desde = sitio.unwrap().desde();
+        let salida = Fecha::nueva(2025, desert_tiger_core::Mes::Marzo, dia).unwrap();
+        assert_eq!(mes, 3);
+        assert!(desde > salida, "{espera}: {desde:?}");
+        assert!(desde < salida.sumar(Duracion::desde_dias(30)).unwrap());
+        assert_eq!(p.mundo.eventos().len(), 1);
+    }
+}
+/// Si el motivo es del jugador, se lo dicen y nada más.
+#[test]
+fn el_motivo_del_jugador_es_solo_un_mensaje() {
+    let quiere = motivo(
+        "Zahrim",
+        "es después del 9 de marzo de 2025",
+        "le ordena a Dahran asediar Nuris",
+        "",
+    );
+    for (quien, dice) in [("zahrim", vec!["Ya podés."]), ("miraz", vec![])] {
+        let (_f, mut p) = con_eventos(&[&quiere], con_companias);
+        jugar_como(&mut p, quien);
+        assert_eq!(pasar(&mut p, 70, |_| {}), dice);
+        assert_eq!(p.mundo.asedios().next().is_none(), quien == "zahrim");
+    }
+}
+/// Cuántas ganas tiene cambia lo que hace; y no se intenta lo que no se puede.
+#[test]
+fn un_motivo_sin_ganas_o_imposible_no_ocurre() {
+    let espera = "es después del 9 de marzo de 2025";
+    let orden = "le ordena a Dahran asediar Nuris";
+    for (quiere, ocurre) in [
+        (
+            motivo("Zahrim", espera, orden, "Un NPC lo hace: nunca"),
+            false,
+        ),
+        (
+            motivo(
+                "Zahrim",
+                espera,
+                orden,
+                "Un NPC lo hace: nunca\nMás: Zahrim está vivo\nMás: Miraz está vivo\nMás: Dahran está vivo",
+            ),
+            true,
+        ),
+        // Dahran no sirve a Miraz.
+        (motivo("Miraz", espera, orden, ""), false),
+    ] {
+        let (_f, mut p) = con_eventos(&[&quiere], con_companias);
+        pasar(&mut p, 9, |_| {});
+        for _ in 0..12 {
+            pasar(&mut p, 10, |_| {});
+        }
+        assert_eq!(!p.mundo.eventos().is_empty(), ocurre, "{quiere}");
+    }
+}

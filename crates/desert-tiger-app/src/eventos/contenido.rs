@@ -212,6 +212,8 @@ pub struct Catalogo {
     pub eventos: BTreeMap<String, Definicion>,
     pub indice: BTreeMap<ClasePunto, Vec<String>>,
     pub fechas: BTreeMap<Fecha, Vec<String>>,
+    /// Los días en que se puede soltar un motivo.
+    pub dias: BTreeSet<Fecha>,
     pub(crate) nombres: Nombres,
 }
 fn clave(s: &str) -> Result<(), String> {
@@ -476,11 +478,12 @@ pub(crate) fn cargar(
                 .to_vec(),
                 Cuando::Hecho(_) => vec![ClasePunto::AccionTerminada.clave().to_owned()],
                 Cuando::Accion(a) => vec![a.punto().clave().to_owned()],
+                Cuando::Motivo => vec![ClasePunto::Motivos.clave().to_owned()],
                 Cuando::Fecha(_) => vec![],
             },
             fecha: match relato.cuando {
                 Cuando::Fecha(f) => Some(f),
-                Cuando::Punto(_) | Cuando::Hecho(_) | Cuando::Accion(_) => None,
+                _ => None,
             },
             relato: Some(relato),
             ..Definicion::default()
@@ -506,6 +509,9 @@ pub(crate) fn cargar(
         }
         if let Some(fecha) = e.fecha {
             c.fechas.entry(fecha).or_default().push(k.clone());
+        }
+        if let Some(m) = e.relato.as_ref().and_then(|b| b.motivo.as_ref()) {
+            c.dias.extend(&m.dias);
         }
         for p in &e.puntos {
             c.indice

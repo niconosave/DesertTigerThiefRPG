@@ -4,11 +4,12 @@ use super::frases::{Lengua, fecha, suma, tiempo};
 use super::nombres::{Nombres, normalizar, parecida};
 use super::{
     Bandos, Bloque, Busqueda, Clase, Condicion, Cuando, GANAS, Hecho, Instruccion as I, Intento,
-    Opcion, Parte, Quien, RIESGOS, Ref, Texto,
+    Motivo, Opcion, Parte, Quien, RIESGOS, Ref, Texto,
 };
 use super::{Cambio, DeAccion, ParteAccion, Verbo};
 use crate::eventos::decorado::{FONDOS, VESTUARIOS, Vestuario};
 use desert_tiger_core::acciones::intervenciones::ClasePunto;
+use desert_tiger_core::{Duracion, Fecha};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// El error y su línea.
@@ -919,11 +920,7 @@ impl Lector<'_> {
             let (mut ganas, mut porque) = (2, None);
             for h in &n.hijos {
                 if let Some(g) = campo(&h.texto, "un npc lo elige") {
-                    let g = normalizar(g);
-                    ganas = GANAS.iter().position(|(k, _)| *k == g).ok_or((
-                        h.linea,
-                        format!("puede ser: {}", GANAS.map(|(g, _)| g).join(", ")),
-                    ))?;
+                    ganas = ganas_de(h.linea, g)?;
                     continue;
                 }
                 if let Some(c) = campo(&h.texto, "mas") {
@@ -1035,6 +1032,25 @@ impl Lector<'_> {
     }
 }
 
+fn ganas_de(linea: usize, g: &str) -> R<usize> {
+    let g = normalizar(g);
+    GANAS.iter().position(|(k, _)| *k == g).ok_or((
+        linea,
+        format!("puede ser: {}", GANAS.map(|(g, _)| g).join(", ")),
+    ))
+}
+/// El primer día en que una condición de fecha puede empezar a cumplirse.
+fn dias_de(c: &Condicion, dias: &mut Vec<Fecha>) {
+    match c {
+        Condicion::Todas(c) | Condicion::Alguna(c) => c.iter().for_each(|c| dias_de(c, dias)),
+        Condicion::No(c) => match &**c {
+            Condicion::Antes(f) => dias.push(*f),
+            c => dias_de(c, dias),
+        },
+        Condicion::Despues(f) => dias.extend(f.sumar(Duracion::desde_dias(1)).ok()),
+        _ => {}
+    }
+}
 struct Leido {
     clave: String,
     bloque: Bloque,
@@ -1084,6 +1100,9 @@ fn leer(
     let mut papeles = vec![Busqueda::Fija(Ref::Jugador)];
     let mut condiciones = Vec::new();
     let mut mientras = Vec::new();
+    let mut esperas = Vec::new();
+    let mut hace = None;
+    let (mut ganas, mut mas, mut menos) = (None, vec![], vec![]);
     for n in cabecera {
         let v = |k: &str| campo(&n.texto, k);
         let si_o_no = |v: &str| match normalizar(v).as_str() {
@@ -1122,6 +1141,40 @@ fn leer(
                     ),
                 ));
             });
+        } else if let Some(p) = v("motivo de") {
+            if cuando.is_some() {
+                return Err((
+                    n.linea,
+                    "un motivo no lleva «Cuando:»: lleva «Espera:»".into(),
+                ));
+            }
+            cuando = Some(Cuando::Motivo);
+            papeles[0] = l.lengua.busqueda(p, 0).map_err(|e| (n.linea, e))?;
+            hay_protagonista = true;
+        } else if let Some(c) = v("espera") {
+            esperas.push(n.linea);
+            condiciones.push(l.condicion(n.linea, c)?);
+        } else if let Some(c) = v("hace") {
+            let cambio = l
+                .lengua
+                .cambio(&format!("el protagonista {c}"))
+                .map_err(|e| (n.linea, e))?;
+            if !matches!(
+                cambio,
+                Cambio::Viajar(..) | Cambio::Asediar(..) | Cambio::Ordenar(..)
+            ) {
+                return Err((
+                    n.linea,
+                    "un motivo lleva a viajar, asediar o dar una orden: «Hace: viaja a Nuris», «Hace: le ordena a Dahran volver»".into(),
+                ));
+            }
+            hace = Some((cambio, n.linea));
+        } else if let Some(g) = v("un npc lo hace") {
+            ganas = Some((ganas_de(n.linea, g)?, n.linea));
+        } else if let Some(c) = v("mas") {
+            mas.push(l.condicion(n.linea, c)?);
+        } else if let Some(c) = v("menos") {
+            menos.push(l.condicion(n.linea, c)?);
         } else if let Some(p) = v("protagonista") {
             papeles[0] = l.lengua.busqueda(p, 0).map_err(|e| (n.linea, e))?;
             hay_protagonista = true;
@@ -1171,7 +1224,7 @@ fn leer(
             return Err((
                 n.linea,
                 format!(
-                    "no entiendo «{}». Antes de la primera escena van Cuando, Protagonista, Papeles, Si, Mientras, Primero y Se repite",
+                    "no entiendo «{}». Antes de la primera escena van Cuando, Protagonista, Papeles, Si, Mientras, Primero y Se repite; en un motivo, Motivo de, Espera, Hace, Un NPC lo hace, Más y Menos",
                     n.texto
                 ),
             ));
@@ -1180,6 +1233,35 @@ fn leer(
             .extend(l.lengua.escenas.drain(..).map(|e| (n.linea, e)));
     }
     let mut cuando = cuando.ok_or((1, "falta «Cuando: …»".to_owned()))?;
+    let motivo = if matches!(cuando, Cuando::Motivo) {
+        let (cambio, linea) = hace.ok_or((
+            1,
+            "falta qué quiere hacer: «Hace: viaja a Nuris»".to_owned(),
+        ))?;
+        // El NPC lo hace antes de que se cuente; al jugador solo se le cuenta.
+        let npc = Condicion::No(Box::new(Condicion::EsJugador(Ref::Papel(0))));
+        l.codigo.push(I::SiNo(npc, 2));
+        l.codigo.push(I::Cambio(cambio.clone(), linea));
+        let mut dias = vec![];
+        condiciones.iter().for_each(|c| dias_de(c, &mut dias));
+        Some(Motivo {
+            hace: cambio,
+            ganas: ganas.map_or(GANAS.len() - 1, |g| g.0),
+            mas,
+            menos,
+            dias,
+        })
+    } else {
+        let suelta = esperas
+            .first()
+            .copied()
+            .or(hace.map(|h| h.1))
+            .or(ganas.map(|g| g.1));
+        if let Some(linea) = suelta {
+            return Err((linea, "eso va en un motivo: «Motivo de: Zahrim»".into()));
+        }
+        None
+    };
     // Con los dos, uno la hace y al otro le pasa.
     if let (Some(quien), Cuando::Accion(a)) = (nombrado, &mut cuando) {
         if hay_protagonista {
@@ -1190,7 +1272,7 @@ fn leer(
     }
     // Un viaje o un ataque a medio hacer no se pueden cortar con una batalla.
     l.combate = match cuando {
-        Cuando::Fecha(_) | Cuando::Hecho(_) => true,
+        Cuando::Fecha(_) | Cuando::Hecho(_) | Cuando::Motivo => true,
         Cuando::Accion(DeAccion { parte, .. }) => parte != ParteAccion::PorHacer,
         Cuando::Punto(p) => matches!(
             p,
@@ -1312,6 +1394,7 @@ fn leer(
             cuando,
             primero,
             se_repite,
+            motivo,
             papeles,
             huecos: l.huecos,
             si: Condicion::Todas(condiciones),
