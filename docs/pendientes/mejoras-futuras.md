@@ -294,3 +294,21 @@ Ideas para cuando se diseñe *(propuesta, sin confirmar)*:
 - Que corra con las pruebas, así un choque nuevo se ve enseguida.
 - La lectura sola no alcanza para todo: completarla jugando partidas al azar, como ya
   hacen `--caminos` y `--cronica`.
+
+## Que el asedio exista en el juego, aparte de sus textos (2026-12-31)
+
+Idea del usuario: hoy solo existen los eventos narrativos. «El sitio de Nuris» lo
+entendemos nosotros, pero para el juego son varios archivos sueltos que cambian las
+mismas cosas. Si el asedio existiera por su cuenta, los eventos narrativos lo
+nombrarían, no habría desfase entre ellos, y podrían ocurrir todos el mismo día.
+
+Continúa sus «procesos» (`docs/diseno/fichas-que-valen.md`, §7.1). Falta diseñarlo.
+
+Propuesta, sin confirmar:
+
+- El asedio sabe quién ataca, a quién, dónde, y si empezó o terminó.
+- Los eventos narrativos muestran el asedio desde un punto de vista. El asedio elige uno
+  solo; si no hay ninguno para el jugador, se resuelve sin él.
+- El evento devuelve cómo salió, y los cambios los hace el asedio, una sola vez.
+- El revisor de choques sigue haciendo falta entre cosas distintas, pero con mucho menos
+  para mirar.
