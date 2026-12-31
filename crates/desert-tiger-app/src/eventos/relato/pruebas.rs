@@ -2,6 +2,21 @@ use super::ejecutar::{Memoria, Parada};
 use super::*;
 use desert_tiger_core::{Mundo, OperacionMundo};
 
+/// Saca los números en orden, y después siempre el más bajo.
+struct Dados(Vec<usize>);
+impl desert_tiger_core::azar::FuenteAzar for Dados {
+    fn elegir_indice(
+        &mut self,
+        n: std::num::NonZeroUsize,
+    ) -> Result<usize, desert_tiger_core::azar::ErrorFuenteAzar> {
+        let x = if self.0.is_empty() {
+            0
+        } else {
+            self.0.remove(0)
+        };
+        Ok(x.min(n.get() - 1))
+    }
+}
 fn base() -> (crate::ContenidoValidado, Mundo) {
     let c = crate::cargar_contenido(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
@@ -28,14 +43,22 @@ fn cambiar(m: &mut Mundo, o: Vec<OperacionMundo>) -> Result<(), String> {
 fn recorrer(c: &crate::ContenidoValidado, m: &mut Mundo, texto: &str, elige: &str) -> Vec<String> {
     let b = leer(c, texto).unwrap();
     let mut memoria = Memoria::default();
-    let mut e = b.empezar(m, &memoria).expect("ocurre");
+    let mut azar = Dados(vec![]);
+    let mut e = b.empezar("prueba", m, &mut memoria).expect("ocurre");
     let mut dicho = vec![];
     for _ in 0..50 {
         match b
-            .seguir(&mut e, m, &mut memoria, &c.eventos().nombres, cambiar)
+            .seguir(
+                &mut e,
+                m,
+                &mut memoria,
+                &c.eventos().nombres,
+                &mut azar,
+                cambiar,
+            )
             .unwrap()
         {
-            Parada::Fin => return dicho,
+            Parada::Fin | Parada::Esperar(..) => return dicho,
             Parada::Mostrar {
                 momentos, opciones, ..
             } => {
@@ -198,7 +221,15 @@ fn los_errores_dicen_donde_y_que() {
             "al menos una sin «Si:»",
         ),
         ("> Nadin queda herrido\n-> Fin", "¿Quisiste decir «herido»?"),
-        ("Tabla: dado de 6\n-> Fin", "todavía no está"),
+        ("Dura: un día\n-> Fin", "todavía no está"),
+        (
+            "Tabla: dado de 6\n  1 a 2: Uno.\n  4 a 6: Dos.\n-> Fin",
+            "acá sigue el 3",
+        ),
+        (
+            "Tabla: dado de 6\n  1 a 5: Uno.\n-> Fin",
+            "justo hasta el 6",
+        ),
     ] {
         let e = leer(&c, &format!("{cabeza}{cuerpo}\n")).unwrap_err();
         assert!(e.starts_with("prueba.evento, línea "), "{e}");
@@ -265,4 +296,236 @@ fn la_guia_solo_tiene_frases_que_el_juego_entiende() {
         leidas += 1;
     }
     assert!(leidas > 40, "{leidas}");
+}
+
+/// Recorre un evento del juego con esos dados, dejando pasar el tiempo que pida,
+/// y devuelve lo que se vio.
+fn vivir(c: &crate::ContenidoValidado, m: &mut Mundo, k: &str, dados: Vec<usize>) -> Vec<String> {
+    let b = c.eventos().eventos[k].relato.as_ref().unwrap();
+    let mut memoria = Memoria::default();
+    let mut azar = Dados(dados);
+    let mut dicho = vec![];
+    let antes = c.instanciar_estado().unwrap().0;
+    memoria.mirar_hechos(&antes);
+    memoria.mirar_hechos(m);
+    let Some(mut e) = b.empezar(k, m, &mut memoria) else {
+        return dicho;
+    };
+    for _ in 0..200 {
+        match b
+            .seguir(
+                &mut e,
+                m,
+                &mut memoria,
+                &c.eventos().nombres,
+                &mut azar,
+                cambiar,
+            )
+            .unwrap_or_else(|e| panic!("{k}: {e}"))
+        {
+            Parada::Fin => return dicho,
+            Parada::Esperar(n, unidad) => {
+                memoria.esperar(k.into(), e, m.fecha(), n, unidad);
+                e = (0..26 * 12)
+                    .find_map(|_| {
+                        m.avanzar_fecha(desert_tiger_core::Duracion::desde_dias(30))
+                            .unwrap();
+                        memoria.despertar(m, |_| Some(b))
+                    })
+                    .expect("el evento se despierta")
+                    .1;
+            }
+            Parada::Mostrar { momentos, .. } => dicho.extend(momentos.into_iter().map(|m| m.texto)),
+        }
+    }
+    panic!("no termina")
+}
+fn es(m: &Mundo, a: desert_tiger_core::IdActor, que: &str) -> bool {
+    m.actor(a)
+        .unwrap()
+        .caracteristicas()
+        .any(|c| c.como_str() == que)
+}
+
+/// A cualquiera que caiga, con cualquier resultado, le pasa algo que termina y
+/// que deja el mundo entero.
+#[test]
+fn la_herida_y_el_cautiverio_le_pasan_a_cualquiera() {
+    let (c, base) = base();
+    let captor = c.claves().actor_por_clave("miraz").unwrap();
+    let otro = c.claves().actor_por_clave("zahrim").unwrap();
+    let con = |m: &mut Mundo, actor, que: &str| {
+        cambiar(
+            m,
+            vec![OperacionMundo::AnadirCaracteristicaActor {
+                actor,
+                caracteristica: desert_tiger_core::Caracteristica::nueva(que.into()).unwrap(),
+            }],
+        )
+        .unwrap();
+    };
+    for a in base.actores().iter().map(|a| a.id()) {
+        if es(&base, a, "muerto") || base.ubicacion_actor(a).is_none() {
+            continue;
+        }
+        let culpable = if a == captor { otro } else { captor };
+        for dado in 0..20 {
+            for marca in 0..if dado == 8 { 12 } else { 1 } {
+                let mut m = base.clone();
+                con(&mut m, a, "herido");
+                con(&mut m, a, "incapacitado");
+                cambiar(
+                    &mut m,
+                    vec![OperacionMundo::CrearRelacion {
+                        tipo: desert_tiger_core::TipoRelacion::HeridoPor,
+                        origen: desert_tiger_core::ExtremoRelacion::Actor(a),
+                        destino: desert_tiger_core::ExtremoRelacion::Actor(culpable),
+                        mercancia: None,
+                    }],
+                )
+                .unwrap();
+                let dados = vec![dado, if dado == 8 { marca } else { 19 }];
+                let dicho = vivir(&c, &mut m, "la_herida", dados);
+                let mal = es(&m, a, "herido") || es(&m, a, "incapacitado");
+                assert!(es(&m, a, "muerto") || !mal, "{dado}");
+                assert_eq!(es(&m, a, "muerto"), dado <= 3, "{dado}");
+                assert!(a != base.actor_jugador() || !dicho.is_empty());
+            }
+            if base.preso(a) {
+                continue;
+            }
+            let mut m = base.clone();
+            cambiar(
+                &mut m,
+                vec![OperacionMundo::RegistrarCautiverio {
+                    actor: a,
+                    captor: culpable,
+                }],
+            )
+            .unwrap();
+            vivir(&c, &mut m, "el_cautiverio", vec![dado]);
+            assert!(!m.preso(a) || es(&m, a, "muerto"), "{dado}");
+        }
+    }
+}
+
+#[test]
+fn nadin_encuentra_a_ashur() {
+    let (c, mut m) = base();
+    let ashur = c.claves().actor_por_clave("principe_perdido").unwrap();
+    let nadin = c.claves().actor_por_clave("sirviente").unwrap();
+    let captor = c.claves().actor_por_clave("miraz").unwrap();
+    cambiar(
+        &mut m,
+        vec![OperacionMundo::RegistrarCautiverio {
+            actor: ashur,
+            captor,
+        }],
+    )
+    .unwrap();
+    let dicho = vivir(&c, &mut m, "nadin_no_dejo_de_buscar", vec![]);
+    assert_eq!(dicho.len(), 5, "{dicho:?}");
+    assert!(!m.preso(ashur));
+    assert_eq!(m.lider_de(nadin), Some(ashur));
+}
+
+#[test]
+fn los_dados_las_tablas_y_lo_que_eligen_los_demas() {
+    let (c, _) = base();
+    let probar = |cuerpo: &str, dados: Vec<usize>, elige: &str| {
+        let (_, mut m) = base();
+        let texto = format!("# Prueba\nCuando: termina una acción\n\n== Uno ==\n{cuerpo}");
+        let b = leer(&c, &texto).unwrap();
+        let mut memoria = Memoria::default();
+        let mut azar = Dados(dados);
+        let mut e = b.empezar("prueba", &m, &mut memoria).unwrap();
+        let mut dicho = vec![];
+        loop {
+            match b
+                .seguir(
+                    &mut e,
+                    &mut m,
+                    &mut memoria,
+                    &c.eventos().nombres,
+                    &mut azar,
+                    cambiar,
+                )
+                .unwrap()
+            {
+                Parada::Mostrar {
+                    momentos, opciones, ..
+                } => {
+                    dicho.extend(momentos.into_iter().map(|m| m.texto));
+                    dicho.extend(opciones.iter().map(|(_, t)| format!("* {t}")));
+                    if let Some((i, _)) = opciones.iter().find(|(_, t)| t.starts_with(elige)) {
+                        b.elegir(&mut e, *i).unwrap();
+                    }
+                }
+                _ => return dicho.join("|"),
+            }
+        }
+    };
+    let tabla = "Tabla: dado de 6
+  Resta 2 si: Nadin está vivo
+  1 a 3: Bajo.
+  4: Medio.
+  5 a 6: Alto.
+-> Fin
+";
+    assert_eq!(probar(tabla, vec![0], ""), "Bajo.");
+    assert_eq!(probar(tabla, vec![4], ""), "Bajo.");
+    assert_eq!(probar(tabla, vec![5], ""), "Medio.");
+    let dado = "Dado: parejo
+Ayuda: Nadin está vivo
+Sale bien:
+  Bien.
+Sale mal:
+  Mal.
+-> Fin
+";
+    assert_eq!(probar(dado, vec![89], ""), "Bien.");
+    assert_eq!(probar(dado, vec![90], ""), "Mal.");
+    let npc = "Elige: Nadin
+* Irse
+  Un NPC lo elige: nunca
+  Se fue.
+* Quedarse
+  Se quedó.
+-> Fin
+";
+    assert_eq!(probar(npc, vec![0], ""), "Se quedó.");
+    let porque = "¿Y?
+* Abrir la cerradura
+  Si: Nadin va en el grupo
+  Te ayuda.
+* Nada
+  Seguís.
+-> Fin
+";
+    assert_eq!(
+        probar(porque, vec![], "Nada"),
+        "¿Y?|* Abrir la cerradura (Nadin)|* Nada|Seguís."
+    );
+}
+
+/// El jugador se entera de la fiebre de los suyos, no de la de sus enemigos.
+#[test]
+fn la_fiebre_se_ve_solo_en_el_grupo() {
+    let (c, base) = base();
+    for (k, visible) in [("sirviente", true), ("samir", false)] {
+        let mut m = base.clone();
+        let actor = c.claves().actor_por_clave(k).unwrap();
+        cambiar(
+            &mut m,
+            vec![OperacionMundo::AnadirCaracteristicaActor {
+                actor,
+                caracteristica: desert_tiger_core::Caracteristica::nueva("herido".into()).unwrap(),
+            }],
+        )
+        .unwrap();
+        assert_eq!(
+            !vivir(&c, &mut m, "la_herida", vec![12]).is_empty(),
+            visible
+        );
+    }
 }

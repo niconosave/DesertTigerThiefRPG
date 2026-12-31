@@ -352,6 +352,18 @@ pub(crate) fn proyectar(
                 (SentidoRelacionFicha::Saliente, "Matado por:")
             }
             TipoRelacion::MatadoPor => (SentidoRelacionFicha::Entrante, "Mató a:"),
+            TipoRelacion::HeridoPor if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Herido por:")
+            }
+            TipoRelacion::HeridoPor => (SentidoRelacionFicha::Entrante, "Hirió a:"),
+            TipoRelacion::IncendiadoPor if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Incendiado por:")
+            }
+            TipoRelacion::IncendiadoPor => (SentidoRelacionFicha::Entrante, "Incendió:"),
+            TipoRelacion::LeTemeA if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Le teme a:")
+            }
+            TipoRelacion::LeTemeA => (SentidoRelacionFicha::Entrante, "Temido por:"),
         };
         entradas.push(EntradaFicha::Relacion(VistaRelacionFicha {
             vinculo: VinculoFicha::Registrado {

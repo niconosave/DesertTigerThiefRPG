@@ -1,8 +1,11 @@
 //! Lee un archivo `.evento`: arma el árbol por el margen de cada línea y lo
 //! convierte en instrucciones.
-use super::frases::{Lengua, fecha, suma};
+use super::frases::{Lengua, fecha, suma, tiempo};
 use super::nombres::{Nombres, normalizar, parecida};
-use super::{Bloque, Busqueda, Clase, Condicion, Cuando, Instruccion as I, Opcion, Ref};
+use super::{
+    Bloque, Busqueda, Clase, Condicion, Cuando, GANAS, Hecho, Instruccion as I, Opcion, Parte,
+    RIESGOS, Ref, Texto,
+};
 use desert_tiger_core::acciones::intervenciones::ClasePunto;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -35,16 +38,10 @@ const PUNTOS: [(&str, ClasePunto); 11] = [
     ("pasa el tiempo", ClasePunto::FaseNpcTerminada),
 ];
 /// Lo que el formato va a tener y el juego todavía no sabe hacer.
-const FUTURO: [&str; 9] = [
-    "dado:",
-    "tabla:",
-    "elige:",
-    "dura:",
-    "se ve:",
-    "un npc lo elige:",
-    "ayuda:",
-    "complica:",
-    "porque:",
+const FUTURO: [&str; 1] = ["dura:"];
+const HECHOS: [(&str, Hecho); 2] = [
+    ("alguien queda herido", Hecho::QuedaHerido),
+    ("alguien cae preso", Hecho::CaePreso),
 ];
 
 fn arbol(lineas: Vec<Nodo>) -> Vec<Nodo> {
@@ -124,6 +121,8 @@ struct Lector<'a> {
     /// Los saltos, con la escena que nombran.
     usadas: BTreeSet<usize>,
     llamadas: BTreeSet<usize>,
+    /// Quién elige en las próximas opciones.
+    elige: Option<Ref>,
     /// La línea de cada «ya pasó».
     pasadas: Vec<(usize, String)>,
 }
@@ -249,7 +248,43 @@ impl Lector<'_> {
                 return Err((linea, "eso todavía no está en el juego".into()));
             }
             i += 1;
-            if let Some(d) = n.texto.strip_prefix("->") {
+            if self.elige.is_some() && !n.texto.starts_with('*') {
+                return Err((linea, "después de «Elige:» van las opciones".into()));
+            }
+            if let Some(quien) = campo(&n.texto, "elige") {
+                self.sin_hijos(n)?;
+                let quien_es = self
+                    .lengua
+                    .referencia(&normalizar(quien))
+                    .map_err(|e| (linea, e))?;
+                self.elige = Some(quien_es.ok_or((linea, self.lengua.desconocido(quien)))?);
+            } else if let Some(t) = campo(&n.texto, "se ve") {
+                self.sin_hijos(n)?;
+                let mut texto = t.to_owned();
+                self.parrafo(nodos, &mut i, &mut texto)?;
+                let texto = self.lengua.texto(&texto).map_err(|e| (linea, e))?;
+                self.codigo.push(I::SeVe(texto));
+            } else if let Some(caras) = plano.strip_prefix("tabla: dado de ") {
+                sigue = self.tabla(n, caras)?;
+            } else if let Some(riesgo) = campo(&n.texto, "dado") {
+                self.sin_hijos(n)?;
+                sigue = self.dado(linea, riesgo, nodos, &mut i)?;
+            } else if let Some((d, cuanto)) = n
+                .texto
+                .strip_prefix("->")
+                .and_then(|d| d.rsplit_once(", después de "))
+            {
+                self.sin_hijos(n)?;
+                let e = self.escena(linea, d.trim())?;
+                self.usadas.insert(e);
+                let cuanto = normalizar(cuanto);
+                let (n, unidad) = cuanto
+                    .split_once(' ')
+                    .ok_or((linea, "falta decir cuánto tiempo".to_owned()))?;
+                let (n, unidad) = tiempo(n, unidad).map_err(|e| (linea, e))?;
+                self.codigo.push(I::Despues(e, n, unidad));
+                sigue = false;
+            } else if let Some(d) = n.texto.strip_prefix("->") {
                 self.sin_hijos(n)?;
                 if normalizar(d) == "fin" {
                     self.codigo.push(I::Fin);
@@ -303,20 +338,7 @@ impl Lector<'_> {
                     None => (None, n.texto.clone()),
                 };
                 // El párrafo sigue hasta una línea en blanco.
-                while let Some(o) = nodos.get(i).filter(|o| {
-                    !o.aparte
-                        && !["->", ">", "*", "- "]
-                            .iter()
-                            .any(|p| o.texto.starts_with(p))
-                }) {
-                    if self.hablante(o)?.is_some() {
-                        break;
-                    }
-                    self.sin_hijos(o)?;
-                    texto.push(' ');
-                    texto.push_str(&o.texto);
-                    i += 1;
-                }
+                self.parrafo(nodos, &mut i, &mut texto)?;
                 if texto.trim().is_empty() {
                     return Err((linea, "falta lo que dice".into()));
                 }
@@ -325,6 +347,172 @@ impl Lector<'_> {
             }
         }
         Ok(sigue)
+    }
+    fn parrafo(&self, nodos: &[&Nodo], i: &mut usize, texto: &mut String) -> R<()> {
+        const CLAVES: [&str; 5] = ["se ve", "tabla", "dado", "elige", "dura"];
+        while let Some(o) = nodos.get(*i).filter(|o| {
+            !o.aparte
+                && !["->", ">", "*", "- "]
+                    .iter()
+                    .any(|p| o.texto.starts_with(p))
+                && !CLAVES.iter().any(|k| campo(&o.texto, k).is_some())
+        }) {
+            if self.hablante(o)?.is_some() {
+                break;
+            }
+            self.sin_hijos(o)?;
+            texto.push(' ');
+            texto.push_str(&o.texto);
+            *i += 1;
+        }
+        Ok(())
+    }
+    /// Lo que pasa después de los dos puntos: en la misma línea o debajo.
+    fn resultado(&mut self, n: &Nodo, resto: &str) -> R<bool> {
+        let junto = Nodo {
+            linea: n.linea,
+            margen: n.margen,
+            texto: resto.trim().to_owned(),
+            aparte: true,
+            hijos: vec![],
+        };
+        let mut cuerpo: Vec<&Nodo> = n.hijos.iter().collect();
+        if !junto.texto.is_empty() {
+            cuerpo.insert(0, &junto);
+        }
+        if cuerpo.is_empty() {
+            return Err((n.linea, "falta decir qué pasa en este caso".into()));
+        }
+        self.cuerpo(&cuerpo)
+    }
+    fn tabla(&mut self, n: &Nodo, caras: &str) -> R<bool> {
+        let caras: i64 = caras
+            .parse()
+            .ok()
+            .filter(|c| (2..=1000).contains(c))
+            .ok_or((n.linea, "se escribe «Tabla: dado de 20»".to_owned()))?;
+        let lugar = self.codigo.len();
+        self.codigo.push(I::Fin);
+        let (mut ajustes, mut filas, mut finales) = (vec![], vec![], vec![]);
+        let mut proximo = 1;
+        for h in &n.hijos {
+            let (clave, resto) = h.texto.split_once(':').ok_or((
+                h.linea,
+                "en una tabla van «Suma 2 si: …», «Resta 2 si: …» y las filas: «1 a 3: …»"
+                    .to_owned(),
+            ))?;
+            let clave = normalizar(clave);
+            let palabras: Vec<&str> = clave.split(' ').collect();
+            let numero = |s: &str| {
+                s.parse::<i64>()
+                    .map_err(|_| (h.linea, format!("«{s}» no es un número")))
+            };
+            let (desde, hasta) = match palabras[..] {
+                [signo @ ("suma" | "resta"), cuanto, "si"] => {
+                    let cuanto = numero(cuanto)?;
+                    let c = self.condicion(h.linea, resto)?;
+                    ajustes.push((if signo == "suma" { cuanto } else { -cuanto }, c));
+                    continue;
+                }
+                [desde, "a", hasta] => (numero(desde)?, numero(hasta)?),
+                [uno] => (numero(uno)?, numero(uno)?),
+                _ => return Err((h.linea, format!("no entiendo «{}»", h.texto))),
+            };
+            if desde != proximo || hasta < desde {
+                return Err((
+                    h.linea,
+                    format!("los números van en orden y sin saltear: acá sigue el {proximo}"),
+                ));
+            }
+            proximo = hasta + 1;
+            filas.push((hasta, self.codigo.len()));
+            if self.resultado(h, resto)? {
+                finales.push(self.codigo.len());
+                self.codigo.push(I::Saltar(0));
+            }
+        }
+        if proximo != caras + 1 {
+            return Err((
+                n.linea,
+                format!("la tabla tiene que llegar justo hasta el {caras}"),
+            ));
+        }
+        self.codigo[lugar] = I::Tabla(caras, ajustes, filas);
+        self.cerrar(&finales);
+        Ok(!finales.is_empty())
+    }
+    /// `Dado: parejo`, con lo que ayuda, lo que complica y los dos finales en
+    /// las líneas que siguen.
+    fn dado(&mut self, linea: usize, riesgo: &str, nodos: &[&Nodo], i: &mut usize) -> R<bool> {
+        let riesgo = normalizar(riesgo);
+        let riesgo = RIESGOS.iter().position(|(r, _)| *r == riesgo).ok_or((
+            linea,
+            format!(
+                "el riesgo puede ser: {}",
+                RIESGOS.map(|(r, _)| r).join(", ")
+            ),
+        ))?;
+        let (mut ayuda, mut complica, mut bien, mut mal) = (vec![], vec![], None, None);
+        while let Some(n) = nodos.get(*i) {
+            let plano = normalizar(&n.texto);
+            if let Some(c) = campo(&n.texto, "ayuda") {
+                ayuda.push(self.condicion(n.linea, c)?);
+            } else if let Some(c) = campo(&n.texto, "complica") {
+                complica.push(self.condicion(n.linea, c)?);
+            } else if plano.starts_with("sale bien") {
+                bien = Some(*n);
+            } else if plano.starts_with("sale mal") {
+                mal = Some(*n);
+            } else {
+                break;
+            }
+            *i += 1;
+        }
+        let (Some(bien), Some(mal)) = (bien, mal) else {
+            return Err((linea, "faltan «Sale bien» y «Sale mal»".into()));
+        };
+        fn resto(n: &Nodo) -> &str {
+            let r = n.texto.splitn(3, ' ').nth(2).unwrap_or_default();
+            r.strip_prefix(':').unwrap_or(r)
+        }
+        let lugar = self.codigo.len();
+        self.codigo.push(I::Fin);
+        let mut finales = vec![];
+        for (k, n) in [bien, mal].into_iter().enumerate() {
+            if k == 1 {
+                let aqui = self.codigo.len();
+                self.codigo[lugar] = I::Dado(
+                    riesgo,
+                    std::mem::take(&mut ayuda),
+                    std::mem::take(&mut complica),
+                    aqui,
+                );
+            }
+            if self.resultado(n, resto(n))? {
+                finales.push(self.codigo.len());
+                self.codigo.push(I::Saltar(0));
+            }
+        }
+        self.cerrar(&finales);
+        Ok(!finales.is_empty())
+    }
+    /// «(porque sos ladrón)», «(Nadin)»: sale del primer requisito.
+    fn razon(&self, c: &Condicion) -> Option<Texto> {
+        match c {
+            Condicion::Todas(c) => c.iter().find_map(|c| self.razon(c)),
+            Condicion::Es(Ref::Papel(0) | Ref::Jugador, c) => {
+                let verbo = match c.como_str() {
+                    "herido" | "incapacitado" | "cansado" | "debilitado" => "estás",
+                    _ => "sos",
+                };
+                Some(vec![Parte::Fija(format!(
+                    "porque {verbo} {}",
+                    self.lengua.nombres.rasgo(c)
+                ))])
+            }
+            Condicion::Grupo(a, _) => Some(vec![Parte::Nombre(*a)]),
+            _ => None,
+        }
     }
     fn sin_hijos(&self, n: &Nodo) -> R<()> {
         match n.hijos.first() {
@@ -393,7 +581,8 @@ impl Lector<'_> {
     }
     fn opciones(&mut self, nodos: &[&Nodo]) -> R<bool> {
         let lugar = self.codigo.len();
-        self.codigo.push(I::Opciones(vec![]));
+        self.codigo.push(I::Fin);
+        let quien = self.elige.take();
         let (mut opciones, mut finales, mut libre) = (Vec::new(), Vec::new(), false);
         for n in nodos {
             let texto = n.texto.trim_start_matches('*').trim();
@@ -402,7 +591,33 @@ impl Lector<'_> {
             }
             let mut si = Vec::new();
             let mut cuerpo = Vec::new();
+            let (mut mas, mut menos) = (vec![], vec![]);
+            let (mut ganas, mut porque) = (2, None);
             for h in &n.hijos {
+                if let Some(g) = campo(&h.texto, "un npc lo elige") {
+                    let g = normalizar(g);
+                    ganas = GANAS.iter().position(|(k, _)| *k == g).ok_or((
+                        h.linea,
+                        format!("puede ser: {}", GANAS.map(|(g, _)| g).join(", ")),
+                    ))?;
+                    continue;
+                }
+                if let Some(c) = campo(&h.texto, "mas") {
+                    mas.push(self.condicion(h.linea, c)?);
+                    continue;
+                }
+                if let Some(c) = campo(&h.texto, "menos") {
+                    menos.push(self.condicion(h.linea, c)?);
+                    continue;
+                }
+                if let Some(p) = campo(&h.texto, "porque") {
+                    porque = Some(if normalizar(p) == "nada" {
+                        vec![]
+                    } else {
+                        self.lengua.texto(p).map_err(|e| (h.linea, e))?
+                    });
+                    continue;
+                }
                 match self.si(h, &h.texto)? {
                     Some((_, resto)) if !resto.is_empty() => {
                         return Err((
@@ -418,9 +633,17 @@ impl Lector<'_> {
                 return Err((n.linea, "falta decir qué pasa al elegir esta opción".into()));
             }
             libre |= si.is_empty();
+            let si = (!si.is_empty()).then_some(Condicion::Todas(si));
+            let porque = porque
+                .or_else(|| si.as_ref().and_then(|c| self.razon(c)))
+                .filter(|p| !p.is_empty());
             opciones.push(Opcion {
                 texto: self.lengua.texto(texto).map_err(|e| (n.linea, e))?,
-                si: (!si.is_empty()).then_some(Condicion::Todas(si)),
+                si,
+                porque,
+                ganas,
+                mas,
+                menos,
                 inicio: self.codigo.len(),
             });
             if self.cuerpo(&cuerpo)? {
@@ -434,7 +657,7 @@ impl Lector<'_> {
                 "todas las opciones tienen requisitos; hace falta al menos una sin «Si:»".into(),
             ));
         }
-        self.codigo[lugar] = I::Opciones(opciones);
+        self.codigo[lugar] = I::Opciones(quien, opciones);
         self.cerrar(&finales);
         Ok(!finales.is_empty())
     }
@@ -518,12 +741,15 @@ fn leer(
         huecos: 0,
         usadas: BTreeSet::new(),
         llamadas: BTreeSet::new(),
+        elige: None,
         pasadas: vec![],
     };
     // La cabecera.
     let (mut cuando, mut primero, mut se_repite) = (None, false, false);
+    let mut hay_protagonista = false;
     let mut papeles = vec![Busqueda::Fija(Ref::Jugador)];
     let mut condiciones = Vec::new();
+    let mut mientras = Vec::new();
     for n in cabecera {
         let v = |k: &str| campo(&n.texto, k);
         let si_o_no = |v: &str| match normalizar(v).as_str() {
@@ -531,24 +757,30 @@ fn leer(
             "no" => Ok(false),
             _ => Err((n.linea, "acá va «sí» o «no»".to_owned())),
         };
-        if let Some(c) = v("cuando") {
+        if let Some(c) = v("mientras") {
+            mientras.push(l.condicion(n.linea, c)?);
+        } else if let Some(c) = v("cuando") {
             let c = normalizar(c);
             let c = c.strip_prefix("el jugador ").unwrap_or(&c);
             cuando = Some(if let Some(f) = fecha(c) {
                 Cuando::Fecha(f)
+            } else if let Some((_, h)) = HECHOS.iter().find(|(k, _)| *k == c) {
+                Cuando::Hecho(*h)
             } else if let Some((_, p)) = PUNTOS.iter().find(|(k, _)| *k == c) {
                 Cuando::Punto(*p)
             } else {
                 return Err((
                     n.linea,
                     format!(
-                        "no conozco ese momento. Puede ser una fecha («el 31 de enero de 2025») o uno de estos: {}",
+                        "no conozco ese momento. Puede ser una fecha («el 31 de enero de 2025») o uno de estos: {}, {}",
+                        HECHOS.map(|(k, _)| k).join(", "),
                         PUNTOS.map(|(k, _)| k).join(", ")
                     ),
                 ));
             });
         } else if let Some(p) = v("protagonista") {
             papeles[0] = l.lengua.busqueda(p, 0).map_err(|e| (n.linea, e))?;
+            hay_protagonista = true;
         } else if v("papeles").is_some() {
             for h in &n.hijos {
                 let (nombre, quien) = h
@@ -595,7 +827,7 @@ fn leer(
             return Err((
                 n.linea,
                 format!(
-                    "no entiendo «{}». Antes de la primera escena van Cuando, Protagonista, Papeles, Si, Primero y Se repite",
+                    "no entiendo «{}». Antes de la primera escena van Cuando, Protagonista, Papeles, Si, Mientras, Primero y Se repite",
                     n.texto
                 ),
             ));
@@ -604,6 +836,15 @@ fn leer(
             .extend(l.lengua.escenas.drain(..).map(|e| (n.linea, e)));
     }
     let cuando = cuando.ok_or((1, "falta «Cuando: …»".to_owned()))?;
+    if matches!(cuando, Cuando::Hecho(_)) && !hay_protagonista {
+        // A quien le pasó, sea quien sea.
+        papeles[0] = Busqueda::Que(super::Filtro {
+            clase: Clase::Persona,
+            papel: 0,
+            condicion: Condicion::Todas(vec![]),
+            vivos: true,
+        });
+    }
     l.huecos = papeles.len();
 
     // Las escenas: primero los nombres, para poder saltar hacia adelante.
@@ -656,7 +897,7 @@ fn leer(
         ));
     }
     for ins in &mut l.codigo {
-        if let I::IrA(e) | I::Hacer(e) = ins {
+        if let I::IrA(e) | I::Hacer(e) | I::Despues(e, ..) = ins {
             *e = inicios[*e];
         }
     }
@@ -670,6 +911,7 @@ fn leer(
             papeles,
             huecos: l.huecos,
             si: Condicion::Todas(condiciones),
+            mientras: Condicion::Todas(mientras),
             escenas: l.escenas,
             codigo: l.codigo,
         },

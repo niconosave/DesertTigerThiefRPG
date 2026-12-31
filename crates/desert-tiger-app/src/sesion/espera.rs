@@ -6,6 +6,8 @@ pub(super) enum QuienOrdena {
     Colectivo(IdColectivo),
     /// El que encabeza el grupo en el que va el jugador.
     Grupo(IdActor),
+    /// El que lo tiene preso: nadie le da órdenes, solo pasa el tiempo.
+    Captor(IdActor),
 }
 pub(super) struct EsperaOrdenes {
     pub id: IdEspera,
@@ -16,12 +18,13 @@ pub(super) struct EsperaOrdenes {
     pub cancelar: bool,
 }
 impl Partida {
-    fn quien_ordena(&self) -> Option<QuienOrdena> {
+    pub(super) fn quien_ordena(&self) -> Option<QuienOrdena> {
         let jugador = self.mundo.actor_jugador();
         self.mundo
             .colectivo_de(jugador)
             .map(QuienOrdena::Colectivo)
             .or(self.mundo.lider_de(jugador).map(QuienOrdena::Grupo))
+            .or(self.mundo.captor_de(jugador).map(QuienOrdena::Captor))
     }
 }
 impl Partida {
@@ -71,6 +74,12 @@ impl Partida {
                     .filter(|e| e.id == espera && e.intervalo == intervalo && !e.cancelar)
                     .ok_or(ErrorIntencion::FaseIncompatible)?;
                 e.lugar = lugar;
+                // En la prisión pasa un mes por vez: pueden ser años.
+                let dias = if matches!(e.quien, QuienOrdena::Captor(_)) {
+                    30
+                } else {
+                    1
+                };
                 e.intervalo = e
                     .intervalo
                     .checked_add(1)
@@ -80,7 +89,7 @@ impl Partida {
                     fraccion: self.resto,
                 };
                 let tiempo = desert_tiger_core::TiempoAccion {
-                    duracion: Duracion::desde_dias(1),
+                    duracion: Duracion::desde_dias(dias),
                     fraccion: FraccionDia::CERO,
                 };
                 if let Err(error) = self.concluir_accion(tiempo) {
@@ -134,8 +143,9 @@ impl Partida {
                 .is_some_and(|a| a.descanso_cubierto()),
             lugar: m.lugar_jugador,
             colectivo: m.colectivo.clone(),
-            puede_esperar_ordenes: (m.colectivo.is_some() || m.va_con.is_some())
+            puede_esperar_ordenes: self.quien_ordena().is_some()
                 && m.causa_indisponibilidad.is_none(),
+            preso: self.mundo.preso(self.mundo.actor_jugador()),
             integrantes: m
                 .companeros
                 .iter()
@@ -157,6 +167,7 @@ impl Partida {
             // encabeza, cuando se lleva al grupo a otro lugar.
             let actuo = match e.quien {
                 QuienOrdena::Colectivo(c) => self.eventos.actividades.contains(&c),
+                QuienOrdena::Captor(_) => false,
                 QuienOrdena::Grupo(_) => self.mundo.ubicacion_grupo() != e.lugar,
             };
             if compatible && e.cancelar {

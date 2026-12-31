@@ -50,11 +50,15 @@ mensajero: Me dijeron que se la diera a usted y a nadie más.
 | `Si:` | Qué tiene que cumplirse. Puede haber varias; se cumplen todas. |
 | `Primero: sí` | Va antes que los otros eventos del mismo momento. |
 | `Se repite: sí` | Puede ocurrir más de una vez. |
+| `Mientras:` | Si el evento espera un tiempo (abajo) y esto deja de cumplirse, se olvida. |
 
 **Momentos:** puede elegir qué hacer · empieza un viaje · empieza un ataque ·
 empieza un rescate · empieza un robo · viaja entre dos lugares · llega a destino ·
 acampa · termina una acción · termina el turno de los demás · pasa el tiempo (es lo
-mismo que el anterior).
+mismo que el anterior) · alguien queda herido · alguien cae preso.
+
+Con los dos últimos, el protagonista es quien cayó, sea el jugador o no. Si querés
+que sea solo para uno, poné su nombre en `Protagonista:`.
 
 **Papeles y protagonista** se llenan así:
 - con un nombre: `Zulema`. Si dos se llaman igual, o si el nombre puede cambiar,
@@ -97,6 +101,56 @@ grupo`. Para mezclar «y» con «o» se usa una lista, más corrida que lo que p
 
 También hay `Si alguna:` y `Si ninguna:`.
 
+## Dados, tablas y tiempo
+
+**Una tabla.** Los números los ve quien escribe, nunca el jugador. Tienen que estar
+todos, del 1 al último.
+
+```
+Tabla: dado de 20
+  Suma 2 si: el protagonista es curtido
+  Resta 3 si: el protagonista está debilitado
+  1: -> No despierta
+  2 a 10:
+    La fiebre no baja.
+  11 a 20: -> Cicatriza
+```
+
+**Un dado,** para lo que sale bien o mal. El riesgo es `seguro`, `parejo`,
+`arriesgado` o `desesperado`: sale bien 90, 50, 30 o 10 veces de cada 100. Cada
+`Ayuda:` que se cumple lo mejora un paso, y cada `Complica:` lo empeora uno. Las
+líneas van una debajo de la otra, sin correr.
+
+```
+* Aflojar la soga despacio, cuando todos duerman.
+  Dado: parejo
+  Ayuda: el protagonista es ladrón
+  Complica: el protagonista está herido
+  Sale bien -> La soga cede
+  Sale mal -> Te oyen
+```
+
+**Esperar.** `-> Un año, después de 7 meses` sigue en esa escena cuando pase ese
+tiempo. Mientras tanto el juego continúa. Sirven días, semanas, meses y años.
+
+## Cuando no le pasa al jugador
+
+El evento ocurre igual, sin mostrarse.
+
+- **`Se ve: …`** es lo que ve el jugador si está en el mismo lugar. Va contado
+  desde afuera: `Se ve: {protagonista} se pone de pie.`
+- **`Elige: captor`**, al empezar la escena, dice quién decide. Si falta, decide el
+  protagonista.
+- **`Un NPC lo elige:`**, debajo de una opción: `nunca`, `raro`, `a veces` o
+  `casi siempre`. Si falta, es `a veces`. `Más: …` y `Menos: …` llevan una condición
+  y lo mueven un paso.
+
+## Por qué aparece una opción
+
+Si la opción tiene un `Si:` sobre cómo es el protagonista o sobre quién va en el
+grupo, el juego agrega solo «(porque sos ladrón)» o «(Nadin)». `Porque: …` pone otra
+razón, y `Porque: nada` no muestra ninguna.
+
 ## Lo que se puede preguntar
 
 Con el nombre de una persona, un lugar, un objeto o un papel adelante. Todas
@@ -112,10 +166,11 @@ aceptan «no».
 - **Familia:** `es hijo de`, `es padre de`, `es madre de`, `es hermano de`,
   `es hermano de leche de`.
 - **Trato:** `es enemigo de`, `tiene un pacto con`, `tiene tratos con`, `sirve a`,
-  `es guardia de`, `desconfía de`, `ayuda por interés a`.
+  `es guardia de`, `desconfía de`, `ayuda por interés a`, `le teme a`.
 - **Cautiverio:** `es prisionero de`, `tiene preso a`, `es esclavo de`,
   `es amo de`, `fue liberado de`, `fue salvado por`, `salvó a`.
-- **Muerte:** `mató a`, `fue matado por`.
+- **Muerte y daño:** `mató a`, `fue matado por`, `hirió a`, `fue herido por`,
+  `incendió`, `fue incendiado por`. También valen para lugares y cosas incendiadas.
 - **Lugares y cosas:** `gobierna`, `conoce`, `comercia con`, `es dueño de`,
   `pertenece a`, `lleva a`, `es dueño de un tesoro`.
 - **Entre lugares:** `le vende a`, `está conectado con`, `abarca`, `bloquea`,
@@ -137,9 +192,11 @@ Sin nadie adelante:
 - **Relaciones:** `> Ashur pasa a ser enemigo de Zahrim`,
   `> Darun ya no gobierna Azraván`, `> Zarabad le vende cerveza a Nuris`.
 - **Cautiverio:** `> Nadin queda preso de Zahrim`,
-  `> Nadin pasa a ser esclavo de Zahrim`, `> Nadin queda libre`.
-- **Muerte:** `> Samir mata a Kazir`.
-- **Mover:** `> Tamin aparece en Nuris`, `> Zahrim se lleva a Tamin`,
+  `> Nadin pasa a ser esclavo de Zahrim`, `> Nadin queda libre`,
+  `> Ashur se escapa`, `> Nadin rescata a Ashur`.
+- **Muerte y daño:** `> Samir mata a Kazir`, `> Samir hiere a Kazir`,
+  `> Miraz incendia Zarabad`. Queda anotado quién fue.
+- **Mover:** `> Tamin aparece en Nuris`, `> Nadin aparece junto a Ashur`, `> Zahrim se lleva a Tamin`,
   `> Ashur se lleva Copa de las Dos Mareas`.
 - **Grupo:** `> Rashak se suma al grupo de Ashur`, `> Rashak deja el grupo`.
 - **Compañías:** `> el grupo de Ashur entra en la Compañía de Dahran`, `sale de`,
@@ -152,5 +209,4 @@ Sin nadie adelante:
 
 ## Todavía no se puede
 
-Dados, tablas, que un NPC elija, cuánto dura una escena y pedazos de Lua. Están
-diseñados en [formato de los eventos](./diseno/formato-de-los-eventos.md).
+Cuánto dura una escena (`Dura:`) y pedazos de Lua. Están diseñados en [formato de los eventos](./diseno/formato-de-los-eventos.md).

@@ -465,11 +465,12 @@ pub(crate) fn cargar(
             prioridad: if relato.primero { 100 } else { 0 },
             puntos: match relato.cuando {
                 Cuando::Punto(p) => vec![p.clave().to_owned()],
+                Cuando::Hecho(_) => vec![ClasePunto::AccionTerminada.clave().to_owned()],
                 Cuando::Fecha(_) => vec![],
             },
             fecha: match relato.cuando {
                 Cuando::Fecha(f) => Some(f),
-                Cuando::Punto(_) => None,
+                Cuando::Punto(_) | Cuando::Hecho(_) => None,
             },
             relato: Some(relato),
             ..Definicion::default()

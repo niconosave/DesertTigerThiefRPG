@@ -36,7 +36,7 @@ pub(super) enum Comparacion {
     OMenos,
 }
 #[derive(Clone, Copy, Debug)]
-pub(super) enum Unidad {
+pub(crate) enum Unidad {
     Dias,
     Semanas,
     Meses,
@@ -88,17 +88,27 @@ pub(super) enum Busqueda {
 }
 #[derive(Clone, Debug)]
 pub(super) enum Cambio {
-    Anotar { mundo: bool, nota: String },
+    Anotar {
+        mundo: bool,
+        nota: String,
+    },
     Borrar(String),
-    Sumar { mundo: bool, nota: String, n: i64 },
+    Sumar {
+        mundo: bool,
+        nota: String,
+        n: i64,
+    },
     Caracteristica(Ref, Caracteristica, bool),
+    /// Alguien le hace algo a otro: queda así, y queda quién fue.
+    Hacer(Ref, Ref, &'static str, TipoRelacion),
     Relacion(TipoRelacion, Ref, Ref, Option<String>, bool),
     Apresar(Ref, Ref),
     Esclavizar(Ref, Ref),
-    Liberar(Ref),
+    /// Con `true`, se escapó: nadie lo liberó.
+    Liberar(Ref, bool),
+    Rescatar(Ref, Ref),
     Conocer(Ref, Ref),
     Llevar(Ref, Ref),
-    Matar(Ref, Ref),
     Unir(Ref, Ref),
     DejarGrupo(Ref),
     Aparecer(Ref, Ref),
@@ -118,6 +128,12 @@ pub(super) type Texto = Vec<Parte>;
 pub(super) struct Opcion {
     pub texto: Texto,
     pub si: Option<Condicion>,
+    /// Por qué aparece, si tiene un requisito.
+    pub porque: Option<Texto>,
+    /// Con cuántas ganas la elige un NPC, y lo que las mueve un paso.
+    pub ganas: usize,
+    pub mas: Vec<Condicion>,
+    pub menos: Vec<Condicion>,
     pub inicio: usize,
 }
 /// El bloque es una lista de instrucciones con saltos.
@@ -131,7 +147,16 @@ pub(super) enum Instruccion {
     Saltar(usize),
     /// Salta a otra escena: abandona las repeticiones en curso.
     IrA(usize),
-    Opciones(Vec<Opcion>),
+    /// Quién elige, si no es el protagonista.
+    Opciones(Option<Ref>, Vec<Opcion>),
+    /// Lo que ve el jugador si está ahí y le pasa a otro.
+    SeVe(Texto),
+    /// Las caras, lo que suma o resta, y hasta qué número llega cada fila.
+    Tabla(i64, Vec<(i64, Condicion)>, Vec<(i64, usize)>),
+    /// El riesgo, lo que ayuda, lo que complica y a dónde va si sale mal.
+    Dado(usize, Vec<Condicion>, Vec<Condicion>, usize),
+    /// Sigue en esa escena cuando pase ese tiempo.
+    Despues(usize, i64, Unidad),
     ParaCada(Filtro),
     Siguiente(usize),
     Hacer(usize),
@@ -142,7 +167,29 @@ pub(super) enum Instruccion {
 pub(crate) enum Cuando {
     Punto(ClasePunto),
     Fecha(Fecha),
+    Hecho(Hecho),
 }
+/// Lo que le pasa a alguien y un evento puede esperar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Hecho {
+    QuedaHerido,
+    CaePreso,
+}
+/// De mejor a peor, con las veces de cada cien que sale bien. El jugador no ve
+/// ni la palabra ni el número.
+pub(super) const RIESGOS: [(&str, usize); 4] = [
+    ("seguro", 90),
+    ("parejo", 50),
+    ("arriesgado", 30),
+    ("desesperado", 10),
+];
+/// Con cuántas ganas elige un NPC.
+pub(super) const GANAS: [(&str, usize); 4] = [
+    ("nunca", 0),
+    ("raro", 1),
+    ("a veces", 4),
+    ("casi siempre", 16),
+];
 #[derive(Clone, Debug)]
 pub(crate) struct Bloque {
     pub titulo: String,
@@ -154,6 +201,8 @@ pub(crate) struct Bloque {
     /// Los papeles y los huecos de «para cada».
     pub(super) huecos: usize,
     pub(super) si: Condicion,
+    /// Lo que espera un tiempo se olvida si esto deja de cumplirse.
+    pub(super) mientras: Condicion,
     pub(super) escenas: Vec<String>,
     pub(super) codigo: Vec<Instruccion>,
 }

@@ -2,15 +2,17 @@
 //! algo que mostrar.
 use super::nombres::{Nombres, normalizar};
 use super::{
-    Bloque, Busqueda, Cambio, Clase, Comparacion, Condicion, Filtro, Instruccion as I, Otro, Parte,
-    Ref, Texto, Unidad,
+    Bloque, Busqueda, Cambio, Clase, Comparacion, Condicion, Cuando, Filtro, GANAS, Hecho,
+    Instruccion as I, Otro, Parte, RIESGOS, Ref, Texto, Unidad,
 };
 use crate::eventos::lua::Momento;
+use desert_tiger_core::azar::FuenteAzar;
 use desert_tiger_core::{
     Caracteristica, ExtremoRelacion as E, Fecha, IdActor, IdColectivo, IdLugar, Mundo,
     OperacionMundo as Op, TipoRelacion as T,
 };
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::num::NonZeroUsize;
 
 /// Un bloque que da más vueltas que esto sin mostrar nada está mal escrito.
 const MAXIMO_PASOS: usize = 100_000;
@@ -21,6 +23,124 @@ pub(crate) struct Memoria {
     notas: BTreeMap<String, i64>,
     /// La última vez que pasó cada escena.
     escenas: BTreeMap<String, Fecha>,
+    /// Los que esperan que pase un tiempo para seguir.
+    esperas: Vec<Espera>,
+    /// Cómo estaba cada uno la última vez que se miró, y lo que pasó desde
+    /// entonces.
+    antes: Option<(BTreeMap<IdActor, u8>, BTreeSet<IdActor>)>,
+    hechos: Vec<(Hecho, IdActor)>,
+    /// Qué evento ya atendió qué hecho.
+    atendidos: BTreeSet<(String, Hecho, IdActor)>,
+}
+#[derive(Clone, Debug)]
+struct Espera {
+    evento: String,
+    estado: Estado,
+    desde: Fecha,
+    n: i64,
+    unidad: Unidad,
+}
+/// Cuán herido está, sin contar a los muertos.
+fn heridas(mundo: &Mundo) -> BTreeMap<IdActor, u8> {
+    mundo
+        .actores()
+        .iter()
+        .filter_map(|a| {
+            let tiene = |t: &str| a.caracteristicas().any(|c| c.como_str() == t);
+            let grado = if tiene("muerto") {
+                0
+            } else if tiene("incapacitado") {
+                2
+            } else {
+                u8::from(tiene("herido"))
+            };
+            (grado > 0).then_some((a.id(), grado))
+        })
+        .collect()
+}
+fn presos(mundo: &Mundo) -> BTreeSet<IdActor> {
+    mundo
+        .actores()
+        .iter()
+        .map(|a| a.id())
+        .filter(|&a| mundo.preso(a))
+        .collect()
+}
+impl Memoria {
+    /// Anota quién quedó peor desde la última vez.
+    pub fn mirar_hechos(&mut self, mundo: &Mundo) {
+        let (h, p) = (heridas(mundo), presos(mundo));
+        if let Some((heridas, presos)) = &self.antes {
+            self.hechos = h
+                .iter()
+                .filter(|(a, g)| heridas.get(a).is_none_or(|x| x < *g))
+                .map(|(&a, _)| (Hecho::QuedaHerido, a))
+                .chain(p.difference(presos).map(|&a| (Hecho::CaePreso, a)))
+                .collect();
+        }
+        self.atendidos.clear();
+        self.antes = Some((h, p));
+    }
+    /// El que se curó o quedó libre puede volver a caer. Al empezar la partida,
+    /// anota cómo está cada uno.
+    pub fn olvidar_curados(&mut self, mundo: &Mundo) {
+        let (h, p) = (heridas(mundo), presos(mundo));
+        let Some((heridas, presos)) = &mut self.antes else {
+            self.antes = Some((h, p));
+            return;
+        };
+        heridas.retain(|a, _| h.contains_key(a));
+        for (a, g) in heridas {
+            *g = (*g).min(h[a]);
+        }
+        presos.retain(|a| p.contains(a));
+    }
+    /// Algún evento que esperaba y al que le llegó el momento. Los que ya no
+    /// tienen sentido se olvidan.
+    pub fn despertar<'c>(
+        &mut self,
+        mundo: &Mundo,
+        bloque: impl Fn(&str) -> Option<&'c Bloque>,
+    ) -> Option<(String, Estado)> {
+        let esperas = std::mem::take(&mut self.esperas);
+        let vigentes: Vec<_> = esperas
+            .into_iter()
+            .filter(|e| {
+                bloque(&e.evento).is_some_and(|b| {
+                    Mirada {
+                        mundo,
+                        memoria: self,
+                        notas: &e.estado.notas,
+                        papeles: &e.estado.papeles,
+                    }
+                    .cumple(&b.mientras)
+                })
+            })
+            .collect();
+        self.esperas = vigentes;
+        let i = self
+            .esperas
+            .iter()
+            .position(|e| pasaron(e.desde, mundo.fecha(), e.n, e.unidad))?;
+        let e = self.esperas.remove(i);
+        Some((e.evento, e.estado))
+    }
+    pub fn esperar(
+        &mut self,
+        evento: String,
+        estado: Estado,
+        desde: Fecha,
+        n: i64,
+        unidad: Unidad,
+    ) {
+        self.esperas.push(Espera {
+            evento,
+            estado,
+            desde,
+            n,
+            unidad,
+        });
+    }
 }
 #[derive(Clone, Debug)]
 struct Vuelta {
@@ -34,8 +154,9 @@ pub(crate) struct Estado {
     notas: BTreeMap<String, i64>,
     donde: usize,
     escena: usize,
-    /// A dónde vuelve cada «hacer», y cuántas repeticiones había abiertas.
-    llamadas: Vec<(usize, usize)>,
+    /// A dónde vuelve cada «hacer», cuántas repeticiones había abiertas y en qué
+    /// escena estaba.
+    llamadas: Vec<(usize, usize, usize)>,
     vueltas: Vec<Vuelta>,
     momentos: Vec<Momento>,
     ultimo: Option<Momento>,
@@ -49,6 +170,8 @@ pub(crate) enum Parada {
         /// El número de cada opción en el bloque, y su texto.
         opciones: Vec<(usize, String)>,
     },
+    /// Sigue cuando pase ese tiempo.
+    Esperar(i64, Unidad),
     Fin,
 }
 pub(super) fn claves_de_escena(bloque: &str, escena: &str) -> [String; 2] {
@@ -314,11 +437,37 @@ impl Mirada<'_> {
                 actor: persona(a)?,
                 captor: persona(b)?,
             }],
-            Cambio::Esclavizar(a, b) => vec![Op::RegistrarEsclavitud {
+            Cambio::Esclavizar(a, b) => {
+                let actor = persona(a)?;
+                let mut ops = vec![];
+                // El que compran deja de ser prisionero del que lo vendió.
+                if self.mundo.preso(actor) {
+                    ops.push(Op::Liberar {
+                        actor,
+                        escapa: true,
+                    });
+                }
+                ops.push(Op::RegistrarEsclavitud {
+                    actor,
+                    amo: persona(b)?,
+                });
+                ops
+            }
+            Cambio::Liberar(a, escapa) => vec![Op::Liberar {
                 actor: persona(a)?,
-                amo: persona(b)?,
+                escapa: *escapa,
             }],
-            Cambio::Liberar(a) => vec![Op::Liberar { actor: persona(a)? }],
+            Cambio::Rescatar(a, b) => {
+                let actor = persona(b)?;
+                vec![Op::ConfirmarRescate {
+                    actor,
+                    captor: self
+                        .mundo
+                        .captor_de(actor)
+                        .ok_or("nadie tiene presa a esa persona")?,
+                    rescatador: persona(a)?,
+                }]
+            }
             Cambio::Conocer(a, b) => vec![Op::RegistrarConocimiento {
                 actor: persona(a)?,
                 lugar: self.exigir(*b).and_then(lugar)?,
@@ -327,15 +476,15 @@ impl Mirada<'_> {
                 elemento: self.exigir(*b)?,
                 destino: E::Actor(persona(a)?),
             }],
-            Cambio::Matar(a, b) => vec![
+            Cambio::Hacer(a, b, queda, tipo) => vec![
                 Op::CambiarCaracteristicaElemento {
-                    elemento: E::Actor(persona(b)?),
-                    caracteristica: Caracteristica::nueva("muerto".into())
+                    elemento: self.exigir(*b)?,
+                    caracteristica: Caracteristica::nueva((*queda).into())
                         .map_err(|e| e.to_string())?,
                     presente: true,
                 },
                 Op::CrearRelacion {
-                    tipo: T::MatadoPor,
+                    tipo: *tipo,
                     origen: self.exigir(*b)?,
                     destino: E::Actor(persona(a)?),
                     mercancia: None,
@@ -357,8 +506,19 @@ impl Mirada<'_> {
                 }]
             }
             Cambio::Aparecer(a, b) => {
-                let destino = self.exigir(*b)?;
-                match self.exigir(*a)? {
+                // «Junto a» alguien: donde esté.
+                let destino = match self.exigir(*b)? {
+                    E::Actor(b) => E::Lugar(donde(b)?),
+                    b => b,
+                };
+                let quien = self.exigir(*a)?;
+                // El que ya está ahí no se mueve.
+                if let E::Actor(a) = quien
+                    && self.mundo.ubicacion_actor(a).map(E::Lugar) == Some(destino)
+                {
+                    return Ok(vec![]);
+                }
+                match quien {
                     E::Colectivo(colectivo) => vec![Op::TrasladarColectivo {
                         colectivo,
                         destino: lugar(destino)?,
@@ -407,6 +567,10 @@ impl Mirada<'_> {
         })
     }
 }
+fn tirar(azar: &mut dyn FuenteAzar, caras: usize) -> Result<usize, String> {
+    let caras = NonZeroUsize::new(caras).ok_or("un dado sin caras")?;
+    azar.elegir_indice(caras).map_err(|e| e.to_string())
+}
 fn pasaron(desde: Fecha, hoy: Fecha, n: i64, unidad: Unidad) -> bool {
     let dias = hoy.ordinal() as i64 - desde.ordinal() as i64;
     let meses = || {
@@ -422,10 +586,69 @@ fn pasaron(desde: Fecha, hoy: Fecha, n: i64, unidad: Unidad) -> bool {
 }
 impl Bloque {
     /// Si ahora ocurre, con quién: llena los papeles y mira las condiciones.
-    pub fn empezar(&self, mundo: &Mundo, memoria: &Memoria) -> Option<Estado> {
+    pub fn empezar(&self, clave: &str, mundo: &Mundo, memoria: &mut Memoria) -> Option<Estado> {
+        let Cuando::Hecho(hecho) = self.cuando else {
+            return self.empezar_con(None, mundo, memoria);
+        };
+        // Cada hecho pasa una vez por cada evento que lo espera.
+        for (h, quien) in memoria.hechos.clone() {
+            let vigente = match h {
+                Hecho::QuedaHerido => heridas(mundo).contains_key(&quien),
+                Hecho::CaePreso => mundo.preso(quien),
+            };
+            if h == hecho
+                && vigente
+                && !memoria.atendidos.contains(&(clave.to_owned(), h, quien))
+                && let Some(e) = self.empezar_con(Some(quien), mundo, memoria)
+            {
+                memoria.atendidos.insert((clave.to_owned(), h, quien));
+                // Lo que esperaba por la vez anterior ya no cuenta.
+                memoria
+                    .esperas
+                    .retain(|x| x.evento != clave || x.estado.papeles[0] != Some(E::Actor(quien)));
+                return Some(e);
+            }
+        }
+        None
+    }
+    fn empezar_con(
+        &self,
+        quien: Option<IdActor>,
+        mundo: &Mundo,
+        memoria: &Memoria,
+    ) -> Option<Estado> {
         let mut papeles = vec![None; self.huecos];
         let notas = BTreeMap::new();
         for (i, b) in self.papeles.iter().enumerate() {
+            if i == 0
+                && let Some(quien) = quien
+            {
+                let sirve = match b {
+                    Busqueda::Que(f) => Mirada {
+                        mundo,
+                        memoria,
+                        notas: &notas,
+                        papeles: &papeles,
+                    }
+                    .todos(f)
+                    .contains(&E::Actor(quien)),
+                    b => {
+                        Mirada {
+                            mundo,
+                            memoria,
+                            notas: &notas,
+                            papeles: &papeles,
+                        }
+                        .buscar(b)
+                            == Some(E::Actor(quien))
+                    }
+                };
+                if !sirve {
+                    return None;
+                }
+                papeles[0] = Some(E::Actor(quien));
+                continue;
+            }
             papeles[i] = Some(
                 Mirada {
                     mundo,
@@ -445,11 +668,13 @@ impl Bloque {
         if !mirada.cumple(&self.si) {
             return None;
         }
-        let visible = papeles[0] == Some(E::Actor(mundo.actor_jugador()));
-        // Falta el dado con el que elige un NPC.
-        if !visible && self.codigo.iter().any(|i| matches!(i, I::Opciones(_))) {
-            return None;
-        }
+        // Lo ve si le pasa a él, o si en algún momento le toca elegir.
+        let jugador = Some(E::Actor(mundo.actor_jugador()));
+        let visible = papeles[0] == jugador
+            || self
+                .codigo
+                .iter()
+                .any(|i| matches!(i, I::Opciones(Some(r), _) if mirada.quien(*r) == jugador));
         Some(Estado {
             papeles,
             notas,
@@ -470,6 +695,7 @@ impl Bloque {
         mundo: &mut Mundo,
         memoria: &mut Memoria,
         nombres: &Nombres,
+        azar: &mut dyn FuenteAzar,
         mut cambiar: impl FnMut(&mut Mundo, Vec<Op>) -> Result<(), String>,
     ) -> Result<Parada, String> {
         for _ in 0..MAXIMO_PASOS {
@@ -553,12 +779,91 @@ impl Bloque {
                     e.donde = *d;
                     continue;
                 }
-                I::Opciones(o) => {
-                    let opciones = o
+                I::SeVe(texto) => {
+                    let jugador = mundo.actor_jugador();
+                    let cerca = !e.visible
+                        && mirada.persona(Ref::Papel(0)).is_some_and(|p| {
+                            mundo.ubicacion_actor(p) == mundo.ubicacion_actor(jugador)
+                        });
+                    if cerca {
+                        e.momentos.push(Momento {
+                            actor: None,
+                            texto: mirada.escribir(texto, nombres),
+                        });
+                    }
+                }
+                I::Tabla(caras, ajustes, filas) => {
+                    let suma: i64 = ajustes
+                        .iter()
+                        .filter(|(_, c)| mirada.cumple(c))
+                        .map(|(n, _)| n)
+                        .sum();
+                    let salio = (tirar(azar, *caras as usize)? as i64 + 1 + suma).clamp(1, *caras);
+                    e.donde = filas
+                        .iter()
+                        .find(|(hasta, _)| salio <= *hasta)
+                        .ok_or("la tabla no tiene esa fila")?
+                        .1;
+                    continue;
+                }
+                I::Dado(riesgo, ayuda, complica, mal) => {
+                    let cuantos = |c: &[Condicion]| c.iter().filter(|c| mirada.cumple(c)).count();
+                    let riesgo = (riesgo + cuantos(complica))
+                        .saturating_sub(cuantos(ayuda))
+                        .min(RIESGOS.len() - 1);
+                    if tirar(azar, 100)? >= RIESGOS[riesgo].1 {
+                        e.donde = *mal;
+                        continue;
+                    }
+                }
+                I::Despues(donde, n, unidad) => {
+                    if !e.momentos.is_empty() {
+                        return Ok(mostrar(e, vec![]));
+                    }
+                    e.vueltas.clear();
+                    e.llamadas.clear();
+                    e.donde = *donde;
+                    return Ok(Parada::Esperar(*n, *unidad));
+                }
+                I::Opciones(quien, o) => {
+                    let posibles = o
                         .iter()
                         .enumerate()
-                        .filter(|(_, o)| o.si.as_ref().is_none_or(|c| mirada.cumple(c)))
-                        .map(|(i, o)| (i, mirada.escribir(&o.texto, nombres)))
+                        .filter(|(_, o)| o.si.as_ref().is_none_or(|c| mirada.cumple(c)));
+                    let elige = mirada.persona(quien.unwrap_or(Ref::Papel(0)));
+                    if elige != Some(mundo.actor_jugador()) {
+                        // Un NPC: cada opción pesa según sus ganas.
+                        let pesos: Vec<(usize, usize)> = posibles
+                            .map(|(_, o)| {
+                                let cuantos =
+                                    |c: &[Condicion]| c.iter().filter(|c| mirada.cumple(c)).count();
+                                let ganas = (o.ganas + cuantos(&o.mas))
+                                    .saturating_sub(cuantos(&o.menos))
+                                    .min(GANAS.len() - 1);
+                                (GANAS[ganas].1, o.inicio)
+                            })
+                            .collect();
+                        let total: usize = pesos.iter().map(|(p, _)| p).sum();
+                        let mut salio = if total == 0 { 0 } else { tirar(azar, total)? };
+                        e.donde = pesos
+                            .iter()
+                            .find(|(p, _)| {
+                                let es = total == 0 || salio < *p;
+                                salio = salio.saturating_sub(*p);
+                                es
+                            })
+                            .ok_or("no hay nada que elegir")?
+                            .1;
+                        continue;
+                    }
+                    let opciones = posibles
+                        .map(|(i, o)| {
+                            let mut texto = mirada.escribir(&o.texto, nombres);
+                            if let Some(p) = &o.porque {
+                                texto.push_str(&format!(" ({})", mirada.escribir(p, nombres)));
+                            }
+                            (i, texto)
+                        })
                         .collect();
                     if e.momentos.is_empty() {
                         e.momentos.extend(e.ultimo.clone());
@@ -586,14 +891,18 @@ impl Bloque {
                     if e.llamadas.len() >= 64 {
                         return Err(format!("{}: «hacer» se llama a sí misma", self.archivo));
                     }
-                    e.llamadas.push((e.donde + 1, e.vueltas.len()));
+                    e.llamadas.push((e.donde + 1, e.vueltas.len(), e.escena));
                     e.donde = *d;
                     continue;
                 }
                 I::FinEscena => {
-                    let Some((vuelta, vueltas)) = e.llamadas.pop() else {
+                    if !e.momentos.is_empty() {
+                        return Ok(mostrar(e, vec![]));
+                    }
+                    let Some((vuelta, vueltas, escena)) = e.llamadas.pop() else {
                         return Err("la escena no dice cómo sigue".into());
                     };
+                    e.escena = escena;
                     e.vueltas.truncate(vueltas);
                     e.donde = vuelta;
                     continue;
@@ -614,7 +923,7 @@ impl Bloque {
     }
     /// El jugador eligió la opción con ese número.
     pub fn elegir(&self, e: &mut Estado, opcion: usize) -> Result<(), String> {
-        let Some(I::Opciones(o)) = self.codigo.get(e.donde) else {
+        let Some(I::Opciones(_, o)) = self.codigo.get(e.donde) else {
             return Err("no hay nada que elegir".into());
         };
         e.donde = o.get(opcion).ok_or("opción de evento inválida")?.inicio;

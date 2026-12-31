@@ -1,0 +1,65 @@
+# El cautiverio
+
+// Se tira una sola vez, al caer preso, y el jugador no ve el resultado: solo ve
+// pasar el tiempo. Si antes lo rescatan o lo liberan, esto se olvida.
+
+Cuando: alguien cae preso
+Se repite: sí
+Mientras: el protagonista está preso y está vivo
+Papeles:
+  captor: quien tiene preso al protagonista
+
+== La primera noche ==
+Te empujan adentro y la puerta se cierra. Es una puerta gruesa. Del otro lado,
+{captor} da una orden que no llegás a entender, y después no hay más voces.
+
+Tabla: dado de 20
+  1 a 3: -> Los inviernos, después de 25 años
+  4 a 7: -> La puerta abierta, después de 10 años
+  8 a 10: -> Un precio, después de 2 meses
+  11 a 14: -> El guardia dormido, después de 3 años
+  15 a 18: -> El guardia dormido, después de 8 meses
+  19 a 20: -> El nudo flojo, después de 2 días
+
+== El nudo flojo ==
+> el protagonista se escapa
+
+Al que te ató le faltó práctica. Trabajás la soga dos noches enteras, y a la
+tercera ya estás corriendo.
+-> Fin
+
+== El guardia dormido ==
+> el protagonista se escapa
+
+Una noche el guardia se duerme con las llaves en la mano. Esperaste tanto ese
+momento que te cuesta creerlo. Caminás hasta la puerta sin respirar, y la puerta
+se abre.
+-> Fin
+
+== Un precio ==
+- Para cada persona que es dueña de un tesoro y está viva y está libre y no es el protagonista y no tiene preso al protagonista:
+  - Si: no anotado que hubo comprador
+    > anotar: hubo comprador
+    > el protagonista pasa a ser esclavo de esa persona
+    > el protagonista aparece junto a esa persona
+
+    {captor} se cansó de darte de comer. Te sacan a la luz, alguien te mira los
+    dientes, y unas monedas cambian de mano. Ahora sos de {esa persona}.
+- Si: no anotado que hubo comprador
+  -> El guardia dormido, después de 3 años
+-> Fin
+
+== La puerta abierta ==
+> el protagonista queda libre
+
+Pasaron diez años. Un día abren la puerta y no la cierran. Nadie te explica nada:
+ya nadie se acuerda de por qué estabas ahí. Afuera hay demasiada luz.
+-> Fin
+
+== Los inviernos ==
+Dejaste de contar los inviernos hace mucho. Los guardias que te trajeron ya no
+están, y los nuevos te hablan con paciencia, como a un viejo. Una noche soñás con
+el mar, y no volvés del sueño.
+
+> el protagonista queda muerto
+-> Fin

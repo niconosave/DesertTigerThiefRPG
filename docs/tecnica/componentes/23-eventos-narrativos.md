@@ -695,6 +695,19 @@ juntos o no se confirma ninguno. Lo anotado y las escenas que ya pasaron viven e
 el Coordinador, no en las variables globales. La apertura ya usa este formato; lo
 que sigue describe los constructores Lua, que quedan para los RON.
 
+**Dados, esperas y hechos (2026-12-30, parte 2).**
+
+- `conducir` recibe la fuente de azar de la partida. La usan `Tabla`, `Dado` y las
+  opciones que elige un NPC (pesos 0, 1, 4 y 16).
+- `-> Escena, después de N` guarda el estado del bloque en `Memoria`. Al abrirse
+  `FaseNpcTerminada` se descartan las esperas que ya no cumplen `Mientras:` y sigue
+  la primera a la que le llegó el momento.
+- «Alguien queda herido» y «alguien cae preso» salen de comparar, en
+  `AccionTerminada`, cómo está cada actor con la última vez. Cada hecho pasa una vez
+  por cada bloque que lo espera. Un hecho nuevo reemplaza la espera anterior de ese
+  mismo bloque para esa persona.
+- La espera de un preso avanza 30 días por intervalo (`QuienOrdena::Captor`).
+
 ## Ampliación de la apertura del príncipe
 
 La campaña en `content/base/events/apertura/` utiliza dos constructores nuevos

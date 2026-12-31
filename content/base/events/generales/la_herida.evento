@@ -1,0 +1,175 @@
+# La herida
+
+// Lo que pasa con cada uno que sale herido de un combate, sea del jugador o no.
+// La tabla decide; lo que deja queda en su ficha. El jugador se entera solo de
+// los que van con él.
+
+Cuando: alguien queda herido
+Se repite: sí
+Mientras: el protagonista está herido y está vivo
+
+== La fiebre ==
+Tabla: dado de 20
+  // El que cayó fuera de combate la tiene peor.
+  Resta 3 si: el protagonista está incapacitado
+  Resta 3 si: el protagonista está debilitado
+  Suma 2 si: el protagonista es curtido
+  1: -> No despierta
+  2 a 4: -> No cierra
+  5 a 10: -> Lo que queda
+  11 a 18: -> Cicatriza
+  19 a 20: -> Más duro que antes
+
+== Cicatriza ==
+> hacer: Se levanta
+
+La fiebre te suelta una mañana. La herida cerró bien; con el tiempo ni vas a
+acordarte de qué lado era.
+
+- Si: el protagonista va en el grupo del jugador
+  Se ve: A {protagonista} le baja la fiebre. La herida cerró bien.
+-> Fin
+
+== Más duro que antes ==
+> hacer: Se levanta
+> el protagonista pasa a ser curtido
+
+Todos los que te vieron caer ya te daban por muerto. Te levantás antes de lo que
+nadie esperaba, y algo en vos dejó de asustarse.
+
+- Si: el protagonista va en el grupo del jugador
+  Se ve: {protagonista} se levanta antes de lo que nadie esperaba.
+-> Fin
+
+== No cierra ==
+> el protagonista ya no está incapacitado
+
+Podés ponerte de pie, pero la herida sigue abierta. Cada tanto la venda amanece
+húmeda.
+
+- Si: el protagonista va en el grupo del jugador
+  Se ve: {protagonista} se pone de pie, pero la herida sigue abierta.
+-> La fiebre, después de 20 días
+
+== No despierta ==
+Oís voces, primero cerca y después lejos. Alguien te sostiene la mano. No llegás
+a ver quién es.
+
+- Si: el protagonista va en el grupo del jugador
+  Se ve: {protagonista} no despierta. Nadie dice nada por un rato largo.
+
+> el protagonista deja el grupo
+> el protagonista queda muerto
+-> Fin
+
+== Lo que queda ==
+// Si la marca ya la tenía, esta vez cicatriza bien.
+Tabla: dado de 12
+  1 a 2: -> La pierna
+  3: -> El ojo
+  4 a 5: -> La mano
+  6 a 7: -> La cicatriz
+  8 a 9: -> Débil
+  10: -> El miedo
+  11 a 12: -> El rencor
+
+== La pierna ==
+- Si: el protagonista es rengo
+  -> Cicatriza
+> hacer: Se levanta
+> el protagonista queda rengo
+
+La herida cierra, pero la pierna no vuelve a ser la misma. Aprendés a caminar de
+nuevo, de otra manera.
+
+- Si: el protagonista va en el grupo del jugador
+  Se ve: {protagonista} vuelve a caminar, pero no como antes: le quedó una renguera.
+-> Fin
+
+== El ojo ==
+- Si: el protagonista es tuerto
+  -> Cicatriza
+> hacer: Se levanta
+> el protagonista queda tuerto
+
+Cuando te sacan la venda, la mitad del mundo sigue a oscuras.
+
+- Si: el protagonista va en el grupo del jugador
+  Se ve: Le sacan la venda a {protagonista}. De ese ojo no va a volver a ver.
+-> Fin
+
+== La mano ==
+- Si: el protagonista es mano torpe
+  -> Cicatriza
+> hacer: Se levanta
+> el protagonista queda mano torpe
+
+La herida cerró. Los dedos, en cambio, ya no te obedecen del todo.
+
+- Si: el protagonista va en el grupo del jugador
+  Se ve: {protagonista} abre y cierra la mano, y los dedos no le responden del todo.
+-> Fin
+
+== La cicatriz ==
+- Si: el protagonista es cicatriz temible
+  -> Cicatriza
+> hacer: Se levanta
+> el protagonista queda cicatriz temible
+
+La marca te cruza la piel de lado a lado. La gente la mira, y después mira para
+otra parte.
+
+- Si: el protagonista va en el grupo del jugador
+  Se ve: A {protagonista} le quedó una marca que da miedo mirar.
+-> Fin
+
+== Débil ==
+- Si: el protagonista es debilitado
+  -> Cicatriza
+> hacer: Se levanta
+> el protagonista queda debilitado
+
+Te levantás, pero algo quedó mal curado ahí adentro. Una escalera alcanza para
+dejarte sin aire.
+
+- Si: el protagonista va en el grupo del jugador
+  Se ve: {protagonista} se levanta, pero se cansa enseguida. Algo quedó mal curado.
+-> Fin
+
+== El miedo ==
+- Para cada persona que hirió al protagonista y está viva:
+  - Si: no anotado que hubo alguien
+    - Si: el protagonista no le teme a esa persona
+      > anotar: hubo alguien
+      > hacer: Se levanta
+      > el protagonista le teme a esa persona
+
+      La herida cierra. Lo que no se va es la cara de {esa persona}: vuelve todas
+      las noches.
+
+      - Si: el protagonista va en el grupo del jugador
+        Se ve: {protagonista} ya está de pie, pero se sobresalta cuando alguien nombra a {esa persona}.
+- Si: no anotado que hubo alguien
+  -> Cicatriza
+-> Fin
+
+== El rencor ==
+- Para cada persona que hirió al protagonista y está viva:
+  - Si: no anotado que hubo alguien
+    - Si: el protagonista no es enemigo de esa persona
+      > anotar: hubo alguien
+      > hacer: Se levanta
+      > el protagonista pasa a ser enemigo de esa persona
+
+      Contás los días en la cama repitiendo un nombre: {esa persona}. Cuando te
+      levantás, ya no hace falta repetirlo.
+
+      - Si: el protagonista va en el grupo del jugador
+        Se ve: {protagonista} se levanta con un solo nombre en la boca: {esa persona}.
+- Si: no anotado que hubo alguien
+  -> Cicatriza
+-> Fin
+
+== Se levanta ==
+> el protagonista ya no está incapacitado
+> el protagonista ya no está herido

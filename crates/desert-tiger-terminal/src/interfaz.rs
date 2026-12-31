@@ -3955,6 +3955,10 @@ mod pruebas {
             if matches!(i.vista, VistaSesion::Disponible(_)) {
                 break;
             }
+            // Lo que dejó el combate: heridas o prisión.
+            if let VistaSesion::PresentandoEvento(v) = i.vista.clone() {
+                i.enviar(IntencionFrontend::ContinuarEvento { presentacion: v.id });
+            }
             i.avanzar_espera();
         }
         assert!(matches!(i.vista, VistaSesion::Disponible(_)));

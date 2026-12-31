@@ -1,0 +1,30 @@
+# Los años en la celda
+
+// Lo que el jugador ve mientras espera. No resuelve nada.
+
+Cuando: alguien cae preso
+Protagonista: el jugador
+Se repite: sí
+Mientras: el protagonista está preso y está vivo
+
+== Nada ==
+-> El primer frío, después de 5 meses
+
+== El primer frío ==
+Llega el frío. Te dan una manta que ya fue de otro. En una punta tiene un nudo,
+y pasás una tarde entera pensando quién lo habrá hecho.
+-> Un año, después de 7 meses
+
+== Un año ==
+Hace un año que estás acá. Al principio repasabas los nombres de los que iban a
+venir a buscarte. Hoy te das cuenta de que hace semanas que no lo hacés.
+-> Tres años, después de 2 años
+
+== Tres años ==
+El guardia nuevo te pregunta quién sos. Se lo decís. Se encoge de hombros: no le
+suena.
+-> Seis años, después de 3 años
+
+== Seis años ==
+Ves tu cara en el agua del balde y tardás un momento en saludarla.
+-> Fin

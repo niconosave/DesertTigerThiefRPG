@@ -209,7 +209,8 @@ del jugador es el que encabeza su personaje; el jugador también puede ir en el
 grupo de un NPC, y entonces acampa y espera órdenes, como en un colectivo. No es
 una relación, aunque puede ir junto con una. Si el que encabeza muere o cae
 preso, el grupo se deshace. La
-primera versión comenzará con al menos un compañero; su identidad se elegirá al
+primera versión comenzará con ~~al menos un compañero~~ los que diga el
+contenido, o ninguno (2026-12-30); su identidad se elegirá al
 diseñar el setting.
 
 En la primera versión:

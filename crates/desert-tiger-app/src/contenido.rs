@@ -1481,6 +1481,9 @@ enum TipoRelacionDto {
     Padre,
     Madre,
     MatadoPor,
+    HeridoPor,
+    IncendiadoPor,
+    LeTemeA,
     Conectado,
     Abarca,
     OrigenDe,
@@ -1755,11 +1758,14 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
     if !mundo.conceptos.is_empty() {
         validar_lista_claves(&mundo.conceptos, "conceptos", &raiz_canonica)?;
     }
-    validar_lista_claves(
-        &mundo.companeros_iniciales,
-        "companeros_iniciales",
-        &raiz_canonica,
-    )?;
+    // Se puede empezar solo.
+    if !mundo.companeros_iniciales.is_empty() {
+        validar_lista_claves(
+            &mundo.companeros_iniciales,
+            "companeros_iniciales",
+            &raiz_canonica,
+        )?;
+    }
     validar_clave_externa(&mundo.mapa)
         .map_err(|detalle| error_mundo(ClaseDiagnosticoContenido::ClaveInvalida, detalle))?;
 
@@ -1909,12 +1915,6 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
                 ),
             )
         })?;
-    if mundo.companeros_iniciales.is_empty() {
-        return Err(error_mundo(
-            ClaseDiagnosticoContenido::ValorInvalido,
-            "companeros_iniciales no puede estar vacío".to_owned(),
-        ));
-    }
     let companeros = resolver_actores(&mundo.companeros_iniciales, &claves)?;
     if companeros.contains(&jugador) {
         return Err(error_mundo(
@@ -3073,6 +3073,9 @@ fn validar_relaciones(
             TipoRelacionDto::Padre => TipoRelacion::Padre,
             TipoRelacionDto::Madre => TipoRelacion::Madre,
             TipoRelacionDto::MatadoPor => TipoRelacion::MatadoPor,
+            TipoRelacionDto::HeridoPor => TipoRelacion::HeridoPor,
+            TipoRelacionDto::IncendiadoPor => TipoRelacion::IncendiadoPor,
+            TipoRelacionDto::LeTemeA => TipoRelacion::LeTemeA,
             TipoRelacionDto::Conectado => TipoRelacion::Conectado,
             TipoRelacionDto::Abarca => TipoRelacion::Abarca,
             TipoRelacionDto::OrigenDe => TipoRelacion::OrigenDe,
@@ -3255,9 +3258,12 @@ fn validar_relaciones(
                 TipoRelacion::Padre
                 | TipoRelacion::Madre
                 | TipoRelacion::MatadoPor
+                | TipoRelacion::HeridoPor
+                | TipoRelacion::LeTemeA
                 | TipoRelacion::EsclavoDe
                 | TipoRelacion::Sirviente
                 | TipoRelacion::GuardiaDe => "esta relación exige dos Actores",
+                TipoRelacion::IncendiadoPor => "esta relación exige un Lugar u Objeto y un Actor",
                 TipoRelacion::PerteneceA => "esta relación exige un Objeto y un Actor",
                 TipoRelacion::Conectado => "Conectado exige dos Lugares",
                 TipoRelacion::OrigenDe => "OrigenDe exige dos Lugares",

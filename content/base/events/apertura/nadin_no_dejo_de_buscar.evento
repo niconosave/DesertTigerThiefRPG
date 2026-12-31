@@ -1,0 +1,34 @@
+# Nadin no dejó de buscar
+
+// Escrito para Ashur: le gana a la tabla del cautiverio si llega antes.
+
+Cuando: alguien cae preso
+Protagonista: Ashur
+Mientras: Ashur está preso y está vivo
+Si: Nadin está vivo y no es el jugador
+
+== Nada ==
+-> Alguien en la puerta, después de 4 años
+
+== Alguien en la puerta ==
+- Si alguna:
+    Nadin está muerto
+    Nadin está preso
+  // Nadie viene. Sigue lo que diga la tabla.
+  -> Fin
+
+> Nadin aparece junto a Ashur
+> Nadin rescata a Ashur
+> Nadin se suma al grupo de Ashur
+
+Hay un ruido en la cerradura, a una hora en que nunca viene nadie. Tardás en
+reconocer a quien entra. Nadin no tarda nada.
+
+Nadin: Señor.
+
+Nadin: Cuatro años. Pregunté en todos los puertos. En todos.
+
+Querés decirle algo, y no te sale la voz. Hace mucho que no la usás.
+
+Nadin: No hable. Apóyese en mí. Es de noche, y vamos a ir despacio.
+-> Fin

@@ -187,8 +187,8 @@ duplican dentro de `Lugar` o `Actor`.
 ### `Grupo`
 
 Registra únicamente a los compañeros del actor jugador, sin duplicados. El actor
-jugador no es integrante del Grupo. En el primer incremento, el Grupo contiene
-al menos un compañero. Su orden canónico es exactamente el orden recibido en
+jugador no es integrante del Grupo. ~~En el primer incremento, el Grupo contiene
+al menos un compañero.~~ Puede empezar vacío (2026-12-30). Su orden canónico es exactamente el orden recibido en
 `DatosInicialesMundo::companeros`; el constructor lo conserva y no lo ordena.
 
 El Grupo no posee ubicación propia: todos sus integrantes deben referenciar el
@@ -597,7 +597,8 @@ Un Mundo válido cumple siempre que:
 
 - existe exactamente un actor jugador y no pertenece al Grupo;
 - todo Actor referencia exactamente un Lugar existente;
-- el Grupo contiene al menos un compañero;
+- ~~el Grupo contiene al menos un compañero~~ el Grupo puede empezar vacío
+  (2026-12-30);
 - todos los integrantes del Grupo están en el mismo Lugar que el actor jugador;
 - un Actor aparece como máximo una vez en el Grupo;
 - todos los identificadores son únicos dentro de su clase;

@@ -561,10 +561,14 @@ incapacitado o muerto; su casilla no bloquea. Los enemigos no rematan compañero
 caídos: combaten a quienes siguen activos. Los atacantes sí rematan al objetivo.
 El equipamiento todavía no modifica este reglamento.
 
-Las características se conservan en los actores del Mundo. Acampar durante un día
+Las características se conservan en los actores del Mundo. ~~Acampar durante un día
 permite recuperar un grado a los integrantes vivos: incapacitado pasa a herido;
-otro descanso diario quita herido. La muerte no se revierte y descansar no libera
-a un prisionero. El tiempo de descanso cubierto por otra actividad no cura otra vez.
+otro descanso diario quita herido.~~ La muerte no se revierte y descansar no libera
+a un prisionero. ~~El tiempo de descanso cubierto por otra actividad no cura otra
+vez.~~ Desde el 2026-12-30 descansar no cura: lo que pasa con una herida lo decide
+un evento (`la_herida.evento`,
+[formato de los eventos, §21](./formato-de-los-eventos.md)). El combate anota además
+quién hirió o mató a quién, si tiene nombre.
 
 ### Episodio, información y retirada
 

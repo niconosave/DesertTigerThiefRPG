@@ -412,7 +412,8 @@ fn linea_entrada(
 fn ruta_caracteristica(clave: &str) -> Ruta {
     let directo = |g: Grupo| vec![g];
     match clave {
-        "herido" | "incapacitado" | "muerto" | "cansado" | "esguince" => directo(Grupo::Salud),
+        "herido" | "incapacitado" | "muerto" | "cansado" | "esguince" | "rengo" | "tuerto"
+        | "manoTorpe" | "debilitado" | "curtido" => directo(Grupo::Salud),
         "hombreTigre" | "ogro" => directo(Grupo::Naturaleza),
         "orgulloso" | "calculador" | "severo" | "astuto" | "riguroso" => {
             directo(Grupo::Personalidad)
@@ -451,9 +452,12 @@ fn ruta_relacion(r: &VistaRelacionFicha) -> Ruta {
             TipoRelacion::Padre | TipoRelacion::Madre | TipoRelacion::HermanoDeLeche => {
                 directo(Grupo::Familia)
             }
-            TipoRelacion::EnemigoDe | TipoRelacion::MatadoPor | TipoRelacion::DesconfiaDe => {
-                directo(Grupo::Enemigos)
-            }
+            TipoRelacion::EnemigoDe
+            | TipoRelacion::MatadoPor
+            | TipoRelacion::HeridoPor
+            | TipoRelacion::IncendiadoPor
+            | TipoRelacion::LeTemeA
+            | TipoRelacion::DesconfiaDe => directo(Grupo::Enemigos),
             TipoRelacion::PrisioneroDe
             | TipoRelacion::ApresadoEn
             | TipoRelacion::LiberadoDe
@@ -1071,6 +1075,9 @@ impl EstadoCampamento {
         if self.saliendo() && self.acciones().get(self.accion) == Some(&AccionCampamento::Musica) {
             return "Enter: cambiar entre A gusto, Todo el tiempo y No tocar. Requiere un músico en el grupo.".into();
         }
+        if self.esperando() && self.vista.preso {
+            return "Dejar pasar el tiempo, un mes por vez. Enter confirma; Esc cancela durante la espera.".into();
+        }
         if self.esperando() {
             return "Esperar órdenes: ver el mapa y dejar pasar el tiempo. Enter confirma; Esc cancela durante la espera.".into();
         }
@@ -1181,6 +1188,8 @@ impl EstadoCampamento {
                     if i == self.accion { ">" } else { " " },
                     if *accion == AccionCampamento::Musica {
                         format!("Música: {} (Enter para cambiar)", self.modo_musica.nombre())
+                    } else if self.vista.preso && *accion == AccionCampamento::EsperarOrdenes {
+                        "Dejar pasar el tiempo".to_owned()
                     } else {
                         accion.nombre().to_owned()
                     }
@@ -1609,6 +1618,7 @@ mod pruebas {
                 descanso_cubierto: false,
                 colectivo: None,
                 puede_esperar_ordenes: false,
+                preso: false,
                 id: IdCampamento::desde_ordinal(0),
                 lugar: IdLugar::desde_posicion(0).unwrap(),
                 integrantes: vec![],

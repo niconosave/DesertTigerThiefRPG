@@ -136,6 +136,9 @@ pub enum TipoRelacion {
     Padre,
     Madre,
     MatadoPor,
+    HeridoPor,      // 2026-12-30
+    IncendiadoPor,  // de un Lugar u Objeto a un Actor
+    LeTemeA,
     Conectado,
     Abarca,
     OrigenDe,

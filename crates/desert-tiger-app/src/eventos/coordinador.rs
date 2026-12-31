@@ -1,10 +1,11 @@
 use super::{
     contenido::{Catalogo, Control, Definicion, Modo, Observacion, Paso},
     lua::{Respuesta, TipoPrograma},
-    relato::{Bloque, Estado, Memoria, Parada},
+    relato::{Bloque, Cuando, Estado, Memoria, Parada},
 };
 use crate::contenido::CatalogoClaves;
-use desert_tiger_core::acciones::intervenciones::ContextoIntervencion;
+use desert_tiger_core::acciones::intervenciones::{ClasePunto, ContextoIntervencion};
+use desert_tiger_core::azar::FuenteAzar;
 use desert_tiger_core::{Fecha, IdColectivo, IdLugar, InstanteAccion, Mundo};
 use std::collections::{BTreeSet, VecDeque};
 
@@ -63,6 +64,8 @@ pub struct Coordinador {
     relato: Option<Estado>,
     /// Los que se repiten, una sola vez por momento.
     repetidos: BTreeSet<String>,
+    /// Si en este momento ya se miró quién cayó herido o preso.
+    mirado: bool,
 }
 pub enum Salida {
     Pendiente,
@@ -135,6 +138,7 @@ impl Coordinador {
         self.agenda = false;
         self.indice_punto = 0;
         self.repetidos.clear();
+        self.mirado = false;
         self.sustituir = false;
         self.interrumpir = false;
         Ok(())
@@ -324,6 +328,7 @@ impl Coordinador {
         mundo: &mut Mundo,
         c: &CatalogoClaves,
         cat: &Catalogo,
+        azar: &mut dyn FuenteAzar,
         validar: impl Fn(&Mundo, bool) -> Result<(), String>,
     ) -> Result<Salida, String> {
         self.futuras = self.futuras(
@@ -335,7 +340,7 @@ impl Coordinador {
             // Cada paso confirma conjuntamente reserva, cola y efectos. Un fallo
             // posterior conserva los pasos ya confirmados, nunca medio paso.
             let mut siguiente = self.clone();
-            let salida = siguiente.paso(mundo, c, cat, &validar)?;
+            let salida = siguiente.paso(mundo, c, cat, azar, &validar)?;
             *self = siguiente;
             if let Some(salida) = salida {
                 return Ok(salida);
@@ -348,14 +353,15 @@ impl Coordinador {
         mundo: &mut Mundo,
         c: &CatalogoClaves,
         cat: &Catalogo,
+        azar: &mut dyn FuenteAzar,
         validar: &impl Fn(&Mundo, bool) -> Result<(), String>,
     ) -> Result<Option<Salida>, String> {
         if self.encuentro.is_none() {
-            return self.paso_interno(mundo, c, cat, validar);
+            return self.paso_interno(mundo, c, cat, azar, validar);
         }
         let mut candidato = self.clone();
         let mut mundo_candidato = mundo.clone();
-        let salida = candidato.paso_interno(&mut mundo_candidato, c, cat, validar)?;
+        let salida = candidato.paso_interno(&mut mundo_candidato, c, cat, azar, validar)?;
         *self = candidato;
         *mundo = mundo_candidato;
         Ok(salida)
@@ -369,6 +375,7 @@ impl Coordinador {
         bloque: &Bloque,
         mundo: &mut Mundo,
         cat: &Catalogo,
+        azar: &mut dyn FuenteAzar,
         validar: &impl Fn(&Mundo, bool) -> Result<(), String>,
     ) -> Result<(), String> {
         let mut estado = self.relato.take().ok_or("relato ausente")?;
@@ -380,6 +387,7 @@ impl Coordinador {
             &mut candidato,
             &mut self.memoria,
             &cat.nombres,
+            azar,
             |m, operaciones| {
                 for op in &operaciones {
                     if let desert_tiger_core::OperacionMundo::TrasladarColectivo {
@@ -459,9 +467,16 @@ impl Coordinador {
                 });
                 self.relato = Some(estado);
             }
-            Parada::Fin => {
+            Parada::Esperar(..) | Parada::Fin => {
+                if let Parada::Esperar(n, unidad) = parada {
+                    self.memoria
+                        .esperar(k.clone(), estado, mundo.fecha(), n, unidad);
+                }
                 if bloque.se_repite {
-                    self.repetidos.insert(k);
+                    // Lo que le pasa a alguien puede pasarle también a otro.
+                    if !matches!(bloque.cuando, Cuando::Hecho(_)) {
+                        self.repetidos.insert(k);
+                    }
                 } else {
                     self.terminados.insert(k);
                 }
@@ -479,12 +494,32 @@ impl Coordinador {
         mundo: &mut Mundo,
         c: &CatalogoClaves,
         cat: &Catalogo,
+        azar: &mut dyn FuenteAzar,
         validar: &impl Fn(&Mundo, bool) -> Result<(), String>,
     ) -> Result<Option<Salida>, String> {
         if let Some(v) = &self.vista {
             return Ok(Some(Salida::Vista(Box::new(v.clone()))));
         }
         let ctx = self.contexto.as_ref().ok_or("sin punto narrativo")?;
+        if self.activo.is_none() && !self.agenda {
+            match ctx.clase {
+                ClasePunto::AccionTerminada if !self.mirado => {
+                    self.memoria.mirar_hechos(mundo);
+                    self.mirado = true;
+                }
+                // Los eventos que esperaban que pasara un tiempo.
+                ClasePunto::FaseNpcTerminada => {
+                    let bloque = |k: &str| cat.eventos.get(k)?.relato.as_ref();
+                    if let Some((k, estado)) = self.memoria.despertar(mundo, bloque) {
+                        self.fecha_suceso = None;
+                        self.relato = Some(estado);
+                        self.activo = Some((k, String::new()));
+                        return Ok(None);
+                    }
+                }
+                _ => {}
+            }
+        }
         if self.activo.is_none() {
             let solicitado = !self.agenda && !self.cola.is_empty();
             let candidato = if self.agenda {
@@ -501,6 +536,7 @@ impl Coordinador {
                 k
             };
             let Some(k) = candidato else {
+                self.memoria.olvidar_curados(mundo);
                 let salida = Salida::Fin {
                     omitir: self.sustituir,
                     interrumpir: self.interrumpir,
@@ -521,7 +557,7 @@ impl Coordinador {
             }
             self.fecha_suceso = e.fecha;
             if let Some(bloque) = &e.relato {
-                self.relato = bloque.empezar(mundo, &self.memoria);
+                self.relato = bloque.empezar(&k, mundo, &mut self.memoria);
                 if self.relato.is_some() {
                     self.activo = Some((k, String::new()));
                 } else if self.agenda {
@@ -561,7 +597,7 @@ impl Coordinador {
         let (k, p) = self.activo.clone().ok_or("evento ausente")?;
         let e = &cat.eventos[&k];
         if let Some(bloque) = &e.relato {
-            self.seguir_relato(k, bloque, mundo, cat, validar)?;
+            self.seguir_relato(k, bloque, mundo, cat, azar, validar)?;
             return Ok(None);
         }
         match e.paso(&p)? {

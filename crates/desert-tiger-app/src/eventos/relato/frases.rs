@@ -34,6 +34,12 @@ const RELACIONES: &[(&str, &[(T, bool)])] = &[
     ("es madre de", &[(T::Madre, true)]),
     ("fue matad@ por", &[(T::MatadoPor, false)]),
     ("mato a", &[(T::MatadoPor, true)]),
+    ("fue herid@ por", &[(T::HeridoPor, false)]),
+    ("hirio a", &[(T::HeridoPor, true)]),
+    ("fue incendiad@ por", &[(T::IncendiadoPor, false)]),
+    ("incendio a", &[(T::IncendiadoPor, true)]),
+    ("incendio", &[(T::IncendiadoPor, true)]),
+    ("le teme a", &[(T::LeTemeA, false)]),
     ("esta conectad@ con", &[(T::Conectado, false)]),
     ("abarca", &[(T::Abarca, false)]),
     ("es el origen de", &[(T::OrigenDe, false)]),
@@ -259,18 +265,7 @@ impl Lengua<'_> {
             && let Some((cuanto, e)) = r.split_once(" desde ")
             && let Some((n, unidad)) = cuanto.split_once(' ')
         {
-            let n = if matches!(n, "un" | "una") {
-                1
-            } else {
-                n.parse().map_err(|_| format!("«{n}» no es un número"))?
-            };
-            let unidad = match unidad {
-                "dia" | "dias" => Unidad::Dias,
-                "semana" | "semanas" => Unidad::Semanas,
-                "mes" | "meses" => Unidad::Meses,
-                "año" | "años" => Unidad::Anios,
-                _ => return Err(format!("«{unidad}» no es una medida de tiempo")),
-            };
+            let (n, unidad) = tiempo(n, unidad)?;
             self.escenas.push(e.to_owned());
             return Ok(Some(Condicion::Pasaron(n, unidad, e.to_owned())));
         }
@@ -501,9 +496,25 @@ impl Lengua<'_> {
         let s = s.as_str();
         if matches!(s, "esta libre") && crear || matches!(s, "esta preso" | "esta presa") && !crear
         {
-            return Ok(Some(Cambio::Liberar(a)));
+            return Ok(Some(Cambio::Liberar(a, false)));
         }
         if crear {
+            if s == "se escapa" {
+                return Ok(Some(Cambio::Liberar(a, true)));
+            }
+            for (frase, queda, tipo) in [
+                ("mata a", "muerto", T::MatadoPor),
+                ("hiere a", "herido", T::HeridoPor),
+                ("incendia a", "incendiado", T::IncendiadoPor),
+                ("incendia", "incendiado", T::IncendiadoPor),
+            ] {
+                if let Some(b) = tras(s, frase) {
+                    return Ok(Some(Cambio::Hacer(a, self.exigir(b)?, queda, tipo)));
+                }
+            }
+            if let Some(b) = tras(s, "rescata a") {
+                return Ok(Some(Cambio::Rescatar(a, self.exigir(b)?)));
+            }
             if s == "deja el grupo" {
                 return Ok(Some(Cambio::DejarGrupo(a)));
             }
@@ -513,11 +524,8 @@ impl Lengua<'_> {
             if s == "se suma a el grupo" {
                 return Ok(Some(Cambio::Unir(a, Ref::Papel(0))));
             }
-            if let Some(b) = tras(s, "aparece en") {
+            if let Some(b) = tras(s, "aparece en").or_else(|| tras(s, "aparece junto a")) {
                 return Ok(Some(Cambio::Aparecer(a, self.exigir(b)?)));
-            }
-            if let Some(b) = tras(s, "mata a") {
-                return Ok(Some(Cambio::Matar(a, self.exigir(b)?)));
             }
             if let Some(b) = tras(s, "se lleva a").or_else(|| tras(s, "se lleva")) {
                 return Ok(Some(Cambio::Llevar(a, self.exigir(b)?)));
@@ -557,7 +565,7 @@ impl Lengua<'_> {
             return Ok(Some(match (tipo, crear) {
                 (T::PrisioneroDe, true) => Cambio::Apresar(o, d),
                 (T::EsclavoDe, true) => Cambio::Esclavizar(o, d),
-                (T::PrisioneroDe | T::EsclavoDe, false) => Cambio::Liberar(o),
+                (T::PrisioneroDe | T::EsclavoDe, false) => Cambio::Liberar(o, false),
                 (T::Conoce, true) => Cambio::Conocer(o, d),
                 (T::LlevadoPor, true) => Cambio::Llevar(d, o),
                 (T::Vende, true) => {
@@ -594,6 +602,22 @@ impl Lengua<'_> {
         }
         Ok(partes)
     }
+}
+/// «20 días», «un mes».
+pub(super) fn tiempo(n: &str, unidad: &str) -> R<(i64, Unidad)> {
+    let n = if matches!(n, "un" | "una") {
+        1
+    } else {
+        n.parse().map_err(|_| format!("«{n}» no es un número"))?
+    };
+    let unidad = match unidad {
+        "dia" | "dias" => Unidad::Dias,
+        "semana" | "semanas" => Unidad::Semanas,
+        "mes" | "meses" => Unidad::Meses,
+        "año" | "años" => Unidad::Anios,
+        _ => return Err(format!("«{unidad}» no es una medida de tiempo")),
+    };
+    Ok((n, unidad))
 }
 /// `sumar 1 a sospecha`, `restar 2 en el mundo a sospecha`.
 pub(super) fn suma(s: &str) -> R<Option<(bool, String, i64)>> {

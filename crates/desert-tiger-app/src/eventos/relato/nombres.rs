@@ -7,6 +7,8 @@ pub(crate) struct Nombres {
     por_nombre: BTreeMap<String, BTreeSet<ExtremoRelacion>>,
     nombres: BTreeMap<ExtremoRelacion, String>,
     caracteristicas: BTreeMap<String, String>,
+    /// El nombre de cada característica, por su clave.
+    rasgos: BTreeMap<String, String>,
 }
 /// Minúsculas, sin acentos, con un solo espacio y sin «al» ni «del».
 pub(super) fn normalizar(s: &str) -> String {
@@ -80,10 +82,16 @@ impl Nombres {
         self.nombres.insert(id, nombre.to_owned());
     }
     pub fn agregar_caracteristica(&mut self, clave: &str, nombre: &str) {
+        self.rasgos.insert(clave.to_owned(), nombre.to_lowercase());
         for k in [clave, nombre] {
             self.caracteristicas
                 .insert(normalizar(k).replace(' ', ""), clave.to_owned());
         }
+    }
+    pub fn rasgo<'a>(&'a self, c: &'a Caracteristica) -> &'a str {
+        self.rasgos
+            .get(c.como_str())
+            .map_or(c.como_str(), String::as_str)
     }
     pub fn nombre(&self, id: ExtremoRelacion) -> &str {
         self.nombres.get(&id).map_or("alguien", String::as_str)

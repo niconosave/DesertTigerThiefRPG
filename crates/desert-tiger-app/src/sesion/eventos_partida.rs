@@ -75,6 +75,7 @@ impl Partida {
             &mut self.mundo,
             self.contenido.claves(),
             self.contenido.eventos(),
+            self.azar.as_mut(),
             |m, interrumpir| {
                 // Un evento puede cambiar los lugares y sus conexiones.
                 *rumbos.borrow_mut() = Some(crate::contexto_viaje::construir(m, presentacion)?);

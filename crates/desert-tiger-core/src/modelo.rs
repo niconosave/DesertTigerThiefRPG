@@ -314,6 +314,11 @@ pub enum TipoRelacion {
     Padre,
     Madre,
     MatadoPor,
+    HeridoPor,
+    /// Un lugar o un objeto, y quien le prendió fuego.
+    IncendiadoPor,
+    /// Le tiene miedo.
+    LeTemeA,
     Conectado,
     Abarca,
     OrigenDe,
@@ -332,7 +337,7 @@ pub enum TipoRelacion {
 
 impl TipoRelacion {
     /// Cada tipo con su nombre, como se escribe en el contenido.
-    pub const NOMBRES: [(&'static str, TipoRelacion); 32] = [
+    pub const NOMBRES: [(&'static str, TipoRelacion); 35] = [
         ("GuardadoEn", Self::GuardadoEn),
         ("ApresadoEn", Self::ApresadoEn),
         ("LlevadoPor", Self::LlevadoPor),
@@ -355,6 +360,9 @@ impl TipoRelacion {
         ("Padre", Self::Padre),
         ("Madre", Self::Madre),
         ("MatadoPor", Self::MatadoPor),
+        ("HeridoPor", Self::HeridoPor),
+        ("IncendiadoPor", Self::IncendiadoPor),
+        ("LeTemeA", Self::LeTemeA),
         ("Conectado", Self::Conectado),
         ("Abarca", Self::Abarca),
         ("OrigenDe", Self::OrigenDe),
@@ -404,6 +412,9 @@ impl TipoRelacion {
             | Self::GuardiaDe
             | Self::PerteneceA
             | Self::MatadoPor
+            | Self::HeridoPor
+            | Self::IncendiadoPor
+            | Self::LeTemeA
             | Self::HermanoDeLeche
             | Self::AyudaInteresada
             | Self::DesconfiaDe
@@ -438,6 +449,9 @@ impl TipoRelacion {
             }
             Self::LlevadoPor => matches!((origen, destino), (Actor(_) | Objeto(_), Actor(_))),
             Self::PerteneceA => matches!((origen, destino), (Objeto(_), Actor(_))),
+            Self::IncendiadoPor => {
+                matches!((origen, destino), (Lugar(_) | Objeto(_), Actor(_)))
+            }
             Self::Desea | Self::Debe | Self::Necesita | Self::EsLlamadoA => {
                 matches!((origen, destino), (Actor(_), Concepto(_) | Objeto(_)))
             }
@@ -447,6 +461,8 @@ impl TipoRelacion {
             Self::Padre
             | Self::Madre
             | Self::MatadoPor
+            | Self::HeridoPor
+            | Self::LeTemeA
             | Self::EsclavoDe
             | Self::Sirviente
             | Self::GuardiaDe
@@ -945,9 +961,6 @@ impl Mundo {
             },
         )?;
 
-        if datos.companeros.is_empty() {
-            return Err(ErrorConstruirMundo::GrupoVacio);
-        }
         let mut vistos = BTreeSet::new();
         for &integrante in &datos.companeros {
             if integrante == datos.actor_jugador {
@@ -1519,6 +1532,19 @@ impl Mundo {
         Ok(())
     }
 
+    /// Quien lo tiene preso.
+    pub fn captor_de(&self, actor: IdActor) -> Option<IdActor> {
+        self.relaciones
+            .iter()
+            .find(|r| {
+                r.tipo == TipoRelacion::PrisioneroDe && r.origen == ExtremoRelacion::Actor(actor)
+            })
+            .and_then(|r| match r.destino {
+                ExtremoRelacion::Actor(a) => Some(a),
+                _ => None,
+            })
+    }
+
     /// Si es prisionero de alguien.
     pub fn preso(&self, actor: IdActor) -> bool {
         preso_en(&self.relaciones, actor)
@@ -1918,7 +1944,7 @@ impl Mundo {
                         cambios.push(CambioConfirmado::EsclavitudRegistrada { actor, amo });
                     }
                 }
-                OperacionMundo::Liberar { actor } => {
+                OperacionMundo::Liberar { actor, escapa } => {
                     if resolver_actor(&actores_virtuales, actor).is_none() {
                         return Err(ErrorOperacionMundo::ActorDesconocido { actor });
                     }
@@ -1963,7 +1989,8 @@ impl Mundo {
                                     TipoRelacion::PrisioneroDe | TipoRelacion::EsclavoDe
                                 )
                         });
-                        for dueno in duenos {
+                        let queda = duenos.iter().filter(|_| !escapa).copied();
+                        for dueno in queda {
                             crear_relacion(
                                 &mut relaciones_virtuales,
                                 TipoRelacion::LiberadoDe,
@@ -2257,9 +2284,11 @@ pub enum OperacionMundo {
         actor: IdActor,
         amo: IdActor,
     },
-    /// Deja de ser prisionero o esclavo de quien sea.
+    /// Deja de ser prisionero o esclavo de quien sea. El que escapa no queda
+    /// `LiberadoDe` nadie.
     Liberar {
         actor: IdActor,
+        escapa: bool,
     },
     /// Solo las relaciones que [`TipoRelacion::cambia_por_evento`] permite.
     /// `mercancia`, solo para lo que un lugar le vende a otro.
@@ -2588,7 +2617,6 @@ pub enum ErrorConstruirMundo {
     ActorJugadorDesconocido {
         actor: IdActor,
     },
-    GrupoVacio,
     JugadorIncluidoEnGrupo {
         actor: IdActor,
     },
@@ -3924,7 +3952,8 @@ mod pruebas {
 
         let mut datos = datos_validos();
         datos.companeros = vec![];
-        assert_eq!(Mundo::nuevo(datos), Err(ErrorConstruirMundo::GrupoVacio));
+        // Se puede empezar solo.
+        assert!(Mundo::nuevo(datos).is_ok());
 
         let mut datos = datos_validos();
         datos.companeros = vec![id_actor(0)];
@@ -4171,7 +4200,10 @@ mod pruebas {
         assert!(!tiene(&mundo, TipoRelacion::PrisioneroDe, 0));
         assert!(tiene(&mundo, TipoRelacion::PrisioneroDe, 2));
         mundo
-            .aplicar_lote(uno(OperacionMundo::Liberar { actor: id_actor(1) }))
+            .aplicar_lote(uno(OperacionMundo::Liberar {
+                actor: id_actor(1),
+                escapa: false,
+            }))
             .unwrap();
         assert!(!mundo.preso(id_actor(1)));
         assert!(tiene(&mundo, TipoRelacion::LiberadoDe, 2));

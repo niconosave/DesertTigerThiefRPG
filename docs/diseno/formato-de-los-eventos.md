@@ -555,7 +555,9 @@ Cada una con su commit:
    - Si el protagonista no es el jugador, los eventos sin opciones ya ocurren sin
      mostrarse; los que tienen opciones esperan el dado de la parte 2.
 2. **El dado, las tablas, las opciones especiales con su porqué y los NPC que
-   eligen.** La apertura funciona con otro protagonista.
+   eligen.** La apertura funciona con otro protagonista. **Hecha** (2026-12-30).
+   - Quedó afuera: `Dura:` (§7). Para que pase tiempo entre escenas está
+     «después de».
 3. **Esperar y los eventos por papel** (§16), con unos pocos de muestra: el
    rescate de la madre, uno por papel para el preso, uno para las heridas y el
    final en la prisión.
@@ -620,7 +622,7 @@ Para muchos a la vez, `Para cada`:
   Fafnir» funciona porque la muerte deja la relación «matado por». «Quien incendió
   Zarabad» necesita que el incendio deje algo parecido.
 
-## 20. La tabla de las heridas y del cautiverio *(propuesta, espera visto bueno)*
+## 20. La tabla de las heridas y del cautiverio *(aprobada y hecha, 2026-12-30: §21)*
 
 Tomo la segunda idea del usuario, y resuelve también la primera.
 
@@ -644,8 +646,8 @@ que quedó incapacitado tira con desventaja. De mejor a peor:
 ### 20.3. Por qué no le quita importancia
 
 - **Cada tirada puede salir muy mal**, así que ser herido nunca es barato.
-- **No es infinito.** Cada secuela que ya tiene empeora la próxima tirada. El que
-  sobrevivió a cinco combates es único, y está cerca del final.
+- ~~**No es infinito.** Cada secuela que ya tiene empeora la próxima tirada. El que
+  sobrevivió a cinco combates es único, y está cerca del final.~~ (§21)
 - **La secuela es lo que le da el significado.** Es una característica de la ficha,
   así que los eventos la pueden usar: al rengo se le cierran unas opciones y se le
   abren otras, y alguien puede reconocer la cicatriz. La tabla es mecánica; lo que
@@ -663,9 +665,38 @@ pasar los días.
 - no sale nunca.
 
 Mientras espera puede llegar un evento escrito para él, como el de la madre de
-Ashur, y ese gana sobre la tabla. Cada captura empeora la siguiente.
+Ashur, y ese gana sobre la tabla. ~~Cada captura empeora la siguiente.~~
 
 ### 20.5. Los genéricos
 
 Los de §16.4 quedan como algunas filas de estas tablas («alguien vino»), y cada
 uno puede salir una sola vez por partida.
+
+## 21. Tercera respuesta del usuario (2026-12-30) y lo que se hizo
+
+- **«Quién incendió Zarabad» es una relación,** como «matado por»: se mira la
+  ciudad y se encuentra a quién. Existen «incendiado por» y «herido por», y el
+  combate ya anota quién hirió o mató a quién, si tiene nombre.
+- **La tabla está bien, pero no toda secuela empeora la próxima tirada.** «Puede
+  que la empeore, puede que no.»
+- **Visto bueno** a las dos tablas y a que acampar no cure.
+
+**Las heridas** (`events/generales/la_herida.evento`). Dado de 20: muere (1), la
+herida no cierra y se vuelve a tirar a los 20 días (2 a 4), deja una marca (5 a 10),
+cicatriza (11 a 18), sale más duro (19 y 20). Al que cayó fuera de combate se le
+resta 3. De las marcas, solo «debilitado» empeora la próxima tirada; las otras son
+rengo, tuerto, mano torpe, cicatriz temible, miedo a quien lo hirió y enemistad con
+quien lo hirió. «Curtido» la mejora.
+
+**El cautiverio** (`events/generales/el_cautiverio.evento`). Se tira una vez: se
+escapa a los 2 días, a los 8 meses o a los 3 años; a los 2 meses lo venden; a los 10
+años lo sueltan; a los 25 muere en la celda. El jugador no ve el resultado. En la
+prisión, «Dejar pasar el tiempo» avanza de a un mes, y
+`los_anios_en_la_celda.evento` cuenta algunos momentos.
+
+**El rescate escrito para Ashur** (`events/apertura/nadin_no_dejo_de_buscar.evento`).
+A los 4 años lo encuentra Nadin, si está vivo y libre. No es la madre, como decía
+§16.3, porque hoy ella no está en el mapa.
+
+**Todavía no:** las marcas no cambian el combate, solo sirven para los eventos. Y
+faltan los eventos genéricos de §20.5.

@@ -348,6 +348,8 @@ pub struct VistaCampamento {
     pub descanso_cubierto: bool,
     pub colectivo: Option<Box<VistaColectivo>>,
     pub puede_esperar_ordenes: bool,
+    /// Está preso: no espera órdenes, deja pasar el tiempo.
+    pub preso: bool,
     pub id: IdCampamento,
     pub lugar: IdLugar,
     pub integrantes: Vec<IntegranteCampamento>,
@@ -684,7 +686,8 @@ impl Partida {
                 self.vista = VistaSesion::Acampando(VistaCampamento {
                     descanso_cubierto: false,
                     colectivo: mundo.colectivo.clone(),
-                    puede_esperar_ordenes: mundo.colectivo.is_some() || mundo.va_con.is_some(),
+                    puede_esperar_ordenes: self.quien_ordena().is_some(),
+                    preso: self.mundo.preso(self.mundo.actor_jugador()),
                     id: IdCampamento(ordinal),
                     lugar: mundo.lugar_jugador,
                     integrantes,
@@ -716,46 +719,6 @@ impl Partida {
                     return Ok(self.vista());
                 };
                 let resultado = acciones::finalizar_acampada(acampada);
-                if resultado.tiempo.duracion.dias() > 0 {
-                    let mut curas = Vec::new();
-                    for id in std::iter::once(self.mundo.actor_jugador())
-                        .chain(self.mundo.grupo().integrantes().iter().copied())
-                    {
-                        let Some(actor) = self.mundo.actor(id) else {
-                            continue;
-                        };
-                        let tiene = |s: &str| actor.caracteristicas().any(|c| c.como_str() == s);
-                        if tiene("muerto") {
-                            continue;
-                        }
-                        let tag = if tiene("incapacitado") {
-                            Some("incapacitado")
-                        } else if tiene("herido") {
-                            Some("herido")
-                        } else {
-                            None
-                        };
-                        if let Some(tag) = tag {
-                            curas.push(
-                                desert_tiger_core::OperacionMundo::QuitarCaracteristicaActor {
-                                    actor: id,
-                                    caracteristica: desert_tiger_core::Caracteristica::nueva(
-                                        tag.into(),
-                                    )
-                                    .map_err(|_| ErrorIntencion::FaseIncompatible)?,
-                                },
-                            );
-                        }
-                    }
-                    if !curas.is_empty() {
-                        let preparado = self
-                            .mundo
-                            .preparar_operaciones(curas)
-                            .map_err(|_| ErrorIntencion::FaseIncompatible)?;
-                        preparado.confirmar(&mut self.mundo);
-                    }
-                }
-
                 if resultado.tiempo.duracion == Duracion::desde_dias(0)
                     && resultado.tiempo.fraccion == FraccionDia::CERO
                 {
@@ -934,7 +897,9 @@ impl Partida {
             c.accion = Some("esperarOrdenes");
             c.objetivo = Some(match espera.quien {
                 espera::QuienOrdena::Colectivo(id) => crate::ExtremoRelacion::Colectivo(id),
-                espera::QuienOrdena::Grupo(lider) => crate::ExtremoRelacion::Actor(lider),
+                espera::QuienOrdena::Grupo(quien) | espera::QuienOrdena::Captor(quien) => {
+                    crate::ExtremoRelacion::Actor(quien)
+                }
             });
             c
         } else if let Some(a) = &self.ataque {

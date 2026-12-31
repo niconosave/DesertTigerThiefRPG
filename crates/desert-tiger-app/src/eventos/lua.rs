@@ -817,6 +817,7 @@ impl Programa {
                         Ok(Value::UserData(lua.create_userdata(Operacion(
                             OperacionMundo::Liberar {
                                 actor: actor(c, &v[0])?,
+                                escapa: false,
                             },
                         ))?))
                     })?;

@@ -978,6 +978,37 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
         },
     }
 }
+fn golpes_antes(
+    antes: &[desert_tiger_core::encuentros::Ficha],
+    id: desert_tiger_core::encuentros::IdFicha,
+) -> u8 {
+    antes.iter().find(|f| f.id == id).map_or(0, |f| f.golpes)
+}
+/// Quién le dio el último golpe de este pulso, si es alguien del mundo.
+fn autor_del_golpe(
+    motor: &desert_tiger_core::encuentros::Encuentro,
+    herido: desert_tiger_core::encuentros::IdFicha,
+) -> Option<IdActor> {
+    use desert_tiger_core::encuentros::{ResultadoGolpe, Suceso};
+    motor
+        .sucesos
+        .iter()
+        .rev()
+        .find_map(|s| match s {
+            Suceso::Golpe {
+                atacante,
+                blanco,
+                resultado: ResultadoGolpe::Acierto,
+                ..
+            } if *blanco == herido => Some(*atacante),
+            Suceso::Desvio {
+                tirador, companero, ..
+            } if *companero == herido => Some(*tirador),
+            _ => None,
+        })
+        .and_then(|id| motor.ficha(id)?.actor())
+}
+
 impl Partida {
     /// Entrega el texto pendiente del registro de desarrollo del encuentro en
     /// curso, con la identidad del encuentro. Cada llamada vacía lo pendiente.
@@ -1418,6 +1449,25 @@ impl Partida {
                         actor,
                         caracteristica: Caracteristica::nueva(tag.into())
                             .map_err(|_| ErrorIntencion::FaseIncompatible)?,
+                    });
+                }
+                // Quién lo hirió o lo mató queda en el mundo, si tiene nombre.
+                let empeora = f.golpes > golpes_antes(&antes, f.id);
+                if activa
+                    && empeora
+                    && let Some(autor) = autor_del_golpe(&nuevo.motor, f.id)
+                    && let Some(tipo) = match tag {
+                        "herido" => Some(TipoRelacion::HeridoPor),
+                        "muerto" => Some(TipoRelacion::MatadoPor),
+                        _ => None,
+                    }
+                    && autor != actor
+                {
+                    operaciones.push(OperacionMundo::CrearRelacion {
+                        tipo,
+                        origen: ExtremoRelacion::Actor(actor),
+                        destino: ExtremoRelacion::Actor(autor),
+                        mercancia: None,
                     });
                 }
                 if !activa && tiene {
@@ -4579,7 +4629,13 @@ mod pruebas {
         // El combate se juega de verdad: ganar o perder depende del azar y
         // del balance, que va a seguir cambiando. Lo que se exige es que
         // avance sin trabarse, termine y el cierre devuelva la partida.
+        let autores = |p: &Partida| {
+            let por = |t| matches!(t, TipoRelacion::HeridoPor | TipoRelacion::MatadoPor);
+            let relaciones = p.mundo.relaciones();
+            relaciones.iter().filter(|r| por(r.tipo())).count()
+        };
         let (mut p, objetivo) = partida();
+        let antes = autores(&p);
         comenzar(&mut p, IntencionFrontend::ComenzarAtaque { objetivo }).unwrap();
         for _ in 0..800 {
             if matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado) {
@@ -4592,6 +4648,8 @@ mod pruebas {
         }
         assert!(matches!(p.vista(),VistaSesion::Encuentro(v) if v.finalizado));
         assert!(p.ataque.as_ref().unwrap().motor.desenlace.is_some());
+        // Si cayó alguien con nombre, queda en el mundo quién fue.
+        assert!(autores(&p) > antes);
         cierre(&mut p);
         assert!(!matches!(p.vista(), VistaSesion::Encuentro(_)));
     }
@@ -4620,21 +4678,13 @@ mod pruebas {
         );
     }
     #[test]
-    fn ataque_sesion_descanso_recupera_sin_revivir_ni_liberar() {
+    fn ataque_sesion_el_descanso_no_revive_ni_libera() {
         let (mut p, captor) = partida();
         let actor = p.mundo.actor_jugador();
         let companero = p.mundo.grupo().integrantes()[0];
         p.mundo
             .aplicar_lote(
                 LoteOperaciones::nuevo(vec![
-                    OperacionMundo::AnadirCaracteristicaActor {
-                        actor,
-                        caracteristica: Caracteristica::nueva("herido".into()).unwrap(),
-                    },
-                    OperacionMundo::AnadirCaracteristicaActor {
-                        actor,
-                        caracteristica: Caracteristica::nueva("incapacitado".into()).unwrap(),
-                    },
                     OperacionMundo::AnadirCaracteristicaActor {
                         actor: companero,
                         caracteristica: Caracteristica::nueva("muerto".into()).unwrap(),
@@ -4666,18 +4716,13 @@ mod pruebas {
                     p.procesar(IntencionFrontend::ContinuarCierre { token })
                         .unwrap();
                 }
+                VistaSesion::PresentandoEvento(v) => {
+                    p.procesar(IntencionFrontend::ContinuarEvento { presentacion: v.id })
+                        .unwrap();
+                }
                 otra => panic!("descanso inesperado: {otra:?}"),
             }
         }
-        let caracteristicas = p
-            .mundo
-            .actor(actor)
-            .unwrap()
-            .caracteristicas()
-            .map(|c| c.como_str())
-            .collect::<Vec<_>>();
-        assert!(caracteristicas.contains(&"herido"));
-        assert!(!caracteristicas.contains(&"incapacitado"));
         assert!(cautivo(&p.mundo, actor));
         assert!(
             p.mundo
@@ -4685,6 +4730,64 @@ mod pruebas {
                 .unwrap()
                 .caracteristicas()
                 .any(|c| c.como_str() == "muerto")
+        );
+    }
+    /// El preso deja pasar el tiempo hasta que algo cambia: nadie queda trabado
+    /// en la celda.
+    #[test]
+    fn ataque_sesion_la_prision_siempre_termina() {
+        let (mut p, captor) = partida();
+        let actor = p.mundo.actor_jugador();
+        let desde = p.mundo.fecha();
+        p.mundo
+            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::RegistrarCautiverio {
+                actor,
+                captor,
+            }))
+            .unwrap();
+        p.vista = VistaSesion::Disponible(
+            proyectar_mundo(&p.mundo, &p.mapa, &p.contenido, &p.vision, None).unwrap(),
+        );
+        let VistaSesion::Acampando(v) = p.procesar(IntencionFrontend::ComenzarCampamento).unwrap()
+        else {
+            panic!()
+        };
+        assert!(v.puede_esperar_ordenes);
+        p.procesar(IntencionFrontend::EsperarOrdenes { campamento: v.id })
+            .unwrap();
+        let mut escenas = 0;
+        for _ in 0..5000 {
+            match p.vista() {
+                VistaSesion::Disponible(_) => break,
+                VistaSesion::EsperandoOrdenes(v) => {
+                    p.procesar(IntencionFrontend::AvanzarEspera {
+                        espera: v.id,
+                        intervalo: v.intervalo,
+                    })
+                    .unwrap();
+                }
+                VistaSesion::ProcesandoCierre { token } => {
+                    p.procesar(IntencionFrontend::ContinuarCierre { token })
+                        .unwrap();
+                }
+                VistaSesion::PresentandoEvento(v) => {
+                    escenas += 1;
+                    p.procesar(IntencionFrontend::ContinuarEvento { presentacion: v.id })
+                        .unwrap();
+                }
+                otra => panic!("espera inesperada: {otra:?}"),
+            }
+        }
+        assert!(matches!(p.vista(), VistaSesion::Disponible(_)));
+        assert!(escenas >= 2);
+        assert!(p.mundo.fecha() > desde);
+        assert!(
+            !cautivo(&p.mundo, actor)
+                || p.mundo
+                    .actor(actor)
+                    .unwrap()
+                    .caracteristicas()
+                    .any(|c| c.como_str() == "muerto")
         );
     }
     #[test]

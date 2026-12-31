@@ -37,7 +37,7 @@ pub(super) fn preparar_contenido_clasico(p: &Path) {
     );
     std::fs::write(ruta, texto).unwrap();
 }
-fn copiar(a: &Path, b: &Path) {
+pub(super) fn copiar(a: &Path, b: &Path) {
     std::fs::create_dir_all(b).unwrap();
     for e in std::fs::read_dir(a).unwrap() {
         let e = e.unwrap();

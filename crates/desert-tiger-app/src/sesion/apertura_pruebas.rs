@@ -315,3 +315,49 @@ fn dialogos_encadenan_momentos_y_rechazan_confirmaciones_vencidas() {
     relatos(&mut p, 0);
     assert!(!es_esclavo(&p, p.mundo.actor_jugador()));
 }
+/// La apertura es de Ashur; si el jugador es otro, le pasa a Ashur igual y la
+/// partida sigue andando.
+#[test]
+fn apertura_pruebas_se_puede_jugar_con_otro() {
+    for (n, k) in ["sirviente", "bandido", "samir", "zulema", "zahrim", "cazador"]
+        .into_iter()
+        .enumerate()
+    {
+        let dir = std::env::temp_dir().join(format!("dt-otro-{}-{k}", std::process::id()));
+        eventos_pruebas::copiar(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
+            &dir,
+        );
+        let world = dir.join("world.ron");
+        let texto = std::fs::read_to_string(&world).unwrap().replace(
+            "actor_jugador: \"principe_perdido\"",
+            &format!("actor_jugador: \"{k}\""),
+        );
+        let i = texto.find("companeros_iniciales: [").unwrap() + 23;
+        let f = i + texto[i..].find(']').unwrap();
+        std::fs::write(&world, format!("{}{}", &texto[..i], &texto[f..])).unwrap();
+        let c = crate::cargar_contenido(&dir).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        let semilla = Some(8 + n as u64);
+        let mut p = Partida::nueva(&c, ConfiguracionPartida { semilla }).unwrap();
+        let ashur = c.claves().actor_por_clave("principe_perdido").unwrap();
+        assert_ne!(p.mundo.actor_jugador(), ashur);
+        relatos(&mut p, 0);
+        for _ in 0..60 {
+            if !matches!(p.vista(), VistaSesion::Disponible(_)) {
+                break;
+            }
+            if p.procesar(IntencionFrontend::ComenzarCampamento).is_err() {
+                break;
+            }
+            relatos(&mut p, 0);
+            if let VistaSesion::Acampando(v) = p.vista() {
+                p.procesar(IntencionFrontend::AbandonarCampamento { campamento: v.id })
+                    .unwrap();
+            }
+            relatos(&mut p, 0);
+        }
+        assert!(matches!(p.vista(), VistaSesion::Disponible(_)), "{k}");
+        assert!(p.mundo.fecha().ordinal() >= c.instanciar_estado().unwrap().0.fecha().ordinal() + 60);
+    }
+}
