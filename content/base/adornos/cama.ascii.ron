@@ -1,6 +1,6 @@
 (
     version: 11,
-    ancho: 5,
+    ancho: 3,
     alto: 3,
     objetos: [],
     glifos_lienzo: {
@@ -23,24 +23,6 @@
             ),
         ),
         (2, 0): (
-            glifo: '▄',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((192, 192, 192)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (3, 0): (
-            glifo: '▄',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((192, 192, 192)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 0): (
             glifo: '▄',
             tinta: (
                 terminal_frente: Some(Gris),
@@ -76,24 +58,6 @@
                 sin_fondo: true,
             ),
         ),
-        (3, 1): (
-            glifo: '▔',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((192, 192, 192)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 1): (
-            glifo: '▔',
-            tinta: (
-                terminal_frente: Some(Gris),
-                frente: Some((192, 192, 192)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
         (0, 2): (
             glifo: '▙',
             tinta: (
@@ -113,24 +77,6 @@
             ),
         ),
         (2, 2): (
-            glifo: '▔',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (3, 2): (
-            glifo: '▔',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 2): (
             glifo: '▔',
             tinta: (
                 terminal_frente: None,

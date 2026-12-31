@@ -1,34 +1,21 @@
 (
     version: 11,
     ancho: 1,
-    alto: 3,
+    alto: 2,
     objetos: [],
     glifos_lienzo: {
         (0, 0): (
-            glifo: '🬀',
+            glifo: '▆',
             tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
+                frente: Some((73, 51, 33)),
+                fondo: Some((118, 139, 154)),
             ),
         ),
         (0, 1): (
-            glifo: '▌',
+            glifo: '╸',
             tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (0, 2): (
-            glifo: '▔',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
+                frente: Some((206, 151, 41)),
+                fondo: Some((73, 51, 33)),
             ),
         ),
     },

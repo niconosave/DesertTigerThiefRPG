@@ -1,6 +1,6 @@
 (
     version: 11,
-    ancho: 5,
+    ancho: 3,
     alto: 4,
     objetos: [],
     glifos_lienzo: {
@@ -31,24 +31,6 @@
                 sin_fondo: true,
             ),
         ),
-        (3, 0): (
-            glifo: '🬀',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 0): (
-            glifo: '🬀',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
         (0, 1): (
             glifo: '▌',
             tinta: (
@@ -68,24 +50,6 @@
             ),
         ),
         (2, 1): (
-            glifo: '╣',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (3, 1): (
-            glifo: '┊',
-            tinta: (
-                terminal_frente: Some(Cian),
-                frente: Some((0, 128, 128)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 1): (
             glifo: '▐',
             tinta: (
                 terminal_frente: None,
@@ -113,24 +77,6 @@
             ),
         ),
         (2, 2): (
-            glifo: '╣',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (3, 2): (
-            glifo: '┊',
-            tinta: (
-                terminal_frente: Some(Cian),
-                frente: Some((0, 128, 128)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 2): (
             glifo: '▐',
             tinta: (
                 terminal_frente: None,
@@ -158,24 +104,6 @@
             ),
         ),
         (2, 3): (
-            glifo: '🬃',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (3, 3): (
-            glifo: '🬃',
-            tinta: (
-                terminal_frente: None,
-                frente: Some((101, 67, 33)),
-                fondo: None,
-                sin_fondo: true,
-            ),
-        ),
-        (4, 3): (
             glifo: '🬃',
             tinta: (
                 terminal_frente: None,
