@@ -69,7 +69,7 @@
     (clave: "puertaAbiertaH", nombre: "Puerta abierta en pared horizontal", dibujo: "puerta-abierta-h.ascii.ron"),
     (clave: "puertaAbiertaV", nombre: "Puerta abierta en pared vertical", dibujo: "puerta-abierta-v.ascii.ron"),
     (clave: "portonCerradoH", nombre: "Portón cerrado en pared horizontal", dibujo: "porton-cerrado-h.ascii.ron"),
-    (clave: "portonCerradoV", nombre: "Portón cerrado en pared vertical", caracter: "┇", color: "marronOscuro", fondo: "marronOscuro"),
+    (clave: "portonCerradoV", nombre: "Portón cerrado en pared vertical", dibujo: "porton-cerrado-v.ascii.ron"),
     (clave: "portonAbiertoH", nombre: "Portón abierto en pared horizontal", dibujo: "porton-abierto-h.ascii.ron"),
     (clave: "portonAbiertoV", nombre: "Portón abierto en pared vertical", dibujo: "porton-abierto-v.ascii.ron"),
     (clave: "fogataTitila", nombre: "Fogata, segundo carácter de la llama", caracter: "ѱ", color: "amarillo"),

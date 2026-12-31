@@ -7,15 +7,33 @@
         (0, 0): (
             glifo: '▆',
             tinta: (
-                frente: Some((73, 51, 33)),
-                fondo: Some((118, 139, 154)),
+                terminal_fondo: Some(Gris),
+                frente: Some((106, 73, 48)),
+                fondo: Some((192, 192, 192)),
             ),
         ),
         (0, 1): (
-            glifo: '╸',
+            glifo: '█',
             tinta: (
-                frente: Some((206, 151, 41)),
-                fondo: Some((73, 51, 33)),
+                frente: Some((106, 73, 48)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (1, 0): (
+            glifo: '▆',
+            tinta: (
+                terminal_fondo: Some(Gris),
+                frente: Some((106, 73, 48)),
+                fondo: Some((192, 192, 192)),
+            ),
+        ),
+        (1, 1): (
+            glifo: '╺',
+            tinta: (
+                terminal_frente: Some(Amarillo),
+                frente: Some((128, 128, 0)),
+                fondo: Some((106, 73, 48)),
             ),
         ),
     },
