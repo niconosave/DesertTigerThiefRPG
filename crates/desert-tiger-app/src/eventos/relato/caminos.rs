@@ -159,7 +159,11 @@ pub(crate) fn recorrer(
                 }
             }
         }
-        // Cómo queda, antes de que pase más tiempo.
+        // Lo que quedó esperando, para que también se vea.
+        for _ in 0..ESPERA {
+            pasar_un_dia(c, &mut m, &mut memoria, &mut azar).map_err(error)?;
+        }
+        // Cómo queda.
         for n in memoria.notas_puestas() {
             *quedo.entry(n.to_owned()).or_default() += 1;
         }
@@ -186,10 +190,6 @@ pub(crate) fn recorrer(
                 let quien = nombres.nombre(ExtremoRelacion::Actor(a.id()));
                 *quedo.entry(format!("murió {quien}")).or_default() += 1;
             }
-        }
-        // Lo que quedó esperando, para que también se vea.
-        for _ in 0..ESPERA {
-            pasar_un_dia(c, &mut m, &mut memoria, &mut azar).map_err(error)?;
         }
         for (i, (_, b)) in bloques.iter().enumerate() {
             for (j, e) in b.escenas.iter().enumerate() {

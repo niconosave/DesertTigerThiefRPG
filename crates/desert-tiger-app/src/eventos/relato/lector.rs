@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// El error y su línea.
 type R<A> = Result<A, (usize, String)>;
 
+#[derive(Clone)]
 struct Nodo {
     linea: usize,
     margen: usize,
@@ -36,6 +37,10 @@ const PUNTOS: [(&str, ClasePunto); 11] = [
     ),
     // El mismo momento, dicho de otra manera.
     ("pasa el tiempo", ClasePunto::FaseNpcTerminada),
+];
+/// Con lo que empieza una línea que no es parte de un párrafo.
+const CLAVES: [&str; 7] = [
+    "se ve", "tabla", "dado", "prueba", "combate", "elige", "dura",
 ];
 /// Lo que el formato va a tener y el juego todavía no sabe hacer.
 const FUTURO: [&str; 1] = ["dura:"];
@@ -358,9 +363,6 @@ impl Lector<'_> {
         Ok(sigue)
     }
     fn parrafo(&self, nodos: &[&Nodo], i: &mut usize, texto: &mut String) -> R<()> {
-        const CLAVES: [&str; 7] = [
-            "se ve", "tabla", "dado", "prueba", "combate", "elige", "dura",
-        ];
         while let Some(o) = nodos.get(*i).filter(|o| {
             !o.aparte
                 && !["->", ">", "*", "- "]
@@ -471,9 +473,9 @@ impl Lector<'_> {
             } else if let Some(c) = campo(&n.texto, "complica") {
                 complica.push(self.condicion(n.linea, c)?);
             } else if plano.starts_with("sale bien") {
-                bien = Some(*n);
+                bien = Some(self.un_final(nodos, i)?);
             } else if plano.starts_with("sale mal") {
-                mal = Some(*n);
+                mal = Some(self.un_final(nodos, i)?);
             } else {
                 break;
             }
@@ -482,7 +484,7 @@ impl Lector<'_> {
         let (Some(bien), Some(mal)) = (bien, mal) else {
             return Err((linea, "faltan «Sale bien» y «Sale mal»".into()));
         };
-        self.dos_finales(bien, mal, |mal| I::Dado(riesgo, ayuda, complica, mal))
+        self.dos_finales(&bien, &mal, |mal| I::Dado(riesgo, ayuda, complica, mal))
     }
     /// Qué prueba es, quién la hace y contra quién. `sigue` es la línea de
     /// abajo, que puede decir «La hace: Nadin».
@@ -575,9 +577,9 @@ impl Lector<'_> {
         while let Some(n) = nodos.get(*i) {
             let plano = normalizar(&n.texto);
             if plano.starts_with("sale bien") {
-                bien = Some(*n);
+                bien = Some(self.un_final(nodos, i)?);
             } else if plano.starts_with("sale mal") {
-                mal = Some(*n);
+                mal = Some(self.un_final(nodos, i)?);
             } else {
                 break;
             }
@@ -587,9 +589,38 @@ impl Lector<'_> {
             return Err((linea, "faltan «Sale bien» y «Sale mal»".into()));
         };
         self.lengua.abiertos.push(("quien la hizo", intento.hueco));
-        let sigue = self.dos_finales(bien, mal, |mal| I::Prueba(intento, mal));
+        let sigue = self.dos_finales(&bien, &mal, |mal| I::Prueba(intento, mal));
         self.lengua.abiertos.pop();
         sigue
+    }
+    /// La línea de un final. Si dice algo ahí mismo, el párrafo sigue en las
+    /// líneas de abajo, hasta una en blanco.
+    fn un_final(&self, nodos: &[&Nodo], i: &mut usize) -> R<Nodo> {
+        let mut n = nodos[*i].clone();
+        let dicho = n.texto.split_once(": ").map_or("", |(_, r)| r).to_owned();
+        if dicho.is_empty() || !n.hijos.is_empty() || dicho.starts_with(['>', '*', '-']) {
+            return Ok(n);
+        }
+        while let Some(o) = nodos.get(*i + 1).filter(|o| {
+            let plano = normalizar(&o.texto);
+            !o.aparte
+                && o.hijos.is_empty()
+                && !["->", ">", "*", "- "]
+                    .iter()
+                    .any(|p| o.texto.starts_with(p))
+                && !["sale ", "se gana", "se pierde"]
+                    .iter()
+                    .any(|p| plano.starts_with(p))
+                && !CLAVES.iter().any(|k| campo(&o.texto, k).is_some())
+        }) {
+            if self.hablante(o)?.is_some() {
+                break;
+            }
+            n.texto.push(' ');
+            n.texto.push_str(&o.texto);
+            *i += 1;
+        }
+        Ok(n)
     }
     /// Lo que se decide en `instruccion`: si sale bien sigue de largo; si no,
     /// salta a donde empieza el otro final.
@@ -679,9 +710,9 @@ impl Lector<'_> {
                     _ => return Err((n.linea, "acá va «sí» o «no»".into())),
                 };
             } else if plano.starts_with("se gana") {
-                bien = Some(*n);
+                bien = Some(self.un_final(nodos, i)?);
             } else if plano.starts_with("se pierde") {
-                mal = Some(*n);
+                mal = Some(self.un_final(nodos, i)?);
             } else {
                 break;
             }
@@ -697,7 +728,7 @@ impl Lector<'_> {
             guardias,
             a_muerte,
         };
-        self.dos_finales(bien, mal, |mal| I::Combate(bandos, mal))
+        self.dos_finales(&bien, &mal, |mal| I::Combate(bandos, mal))
     }
     /// «(porque sos ladrón)», «(Nadin)»: sale del primer requisito.
     fn razon(&self, c: &Condicion) -> Option<Texto> {

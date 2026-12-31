@@ -281,9 +281,11 @@ situación, nunca el texto. *The Sea-Hawk* es de dominio público en Estados Uni
 2. ~~**La relación «es amigo de».**~~ Hecho.
 3. ~~**Los seis personajes y la Escolta de Nuris.** Sin retrato, hasta que se dibujen.~~
    Hecho.
-4. **El probador de caminos** (hecho: `--caminos a_bordo el_banco 2000`)**:** juega la miniserie miles de veces y dice a qué escenas no
+4. **El probador de caminos** (hecho: `--caminos a_bordo el_banco la_cubierta 2000`)**:** juega la miniserie miles de veces y dice a qué escenas no
    se llega nunca, cuántas veces sale cada final y dónde se traba.
 5. **Las escenas**, un capítulo por vez, para poder jugarlo a medida que se escribe.
    - ~~Capítulo 1, El banco.~~ Hecho: `apertura/el_banco.evento`.
+   - ~~Capítulo 2, La cubierta.~~ Hecho: `apertura/la_cubierta.evento`. En dos partes, los
+     días 5 y 7 a bordo.
 
 Los barcos que flotan quedan anotados para el futuro.

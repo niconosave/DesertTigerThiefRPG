@@ -1,0 +1,556 @@
+# La cubierta
+
+// La guerra de otros, capítulo 2. Dos partes, con dos días en el medio.
+//
+// Lo que queda para los capítulos que siguen, en el mundo:
+//   relaciones: amistad o desconfianza de Kesha, Marut y Bakri; pacto con Bakri.
+//   características: Ashur o Nadin pueden aprender a navegar.
+//   notas: Ashur pelea en cubierta, Nadin pelea en cubierta, los bancos te odian,
+//   a bordo saben quién es Ashur, Marut sabe quién es Ashur,
+//   Dahran sabe quién es Ashur, Dahran duda por Farid,
+//   Dahran te tiene por buen soldado, Ashur guarda el secreto de Bakri,
+//   Bakri está en el cepo.
+
+Cuando: pasa el tiempo
+Protagonista: Ashur
+Primero: sí
+Si: pasaron 3 días desde Dos cadenas
+Si todas:
+  Ashur es esclavo de Zahrim
+  Ashur está en la Compañía de Dahran
+  Nadin está en la Compañía de Dahran
+  Nadin va en el grupo de Ashur
+  Yazid está en la Compañía de Dahran
+  Marut está en la Compañía de Dahran
+  Bakri está en la Compañía de Dahran
+  Kesha está en la Compañía de Dahran
+  Dahran está en la Compañía de Dahran
+Mientras: Ashur está en la Compañía de Dahran y Nadin está en la Compañía de Dahran
+
+== La lanza o el remo ==
+Hace tres días que no ven otra vela. A media mañana Yazid baja, abre los grilletes de
+cinco y los hace subir. Entre los cinco están vos y Nadin.
+
+El sol te deja ciego un momento. Dahran espera al lado del mástil, con los brazos
+cruzados.
+
+Dahran: Me faltan manos para pelear. Remeros tengo. El que sepa usar un arma duerme
+arriba, come con los soldados y no toca un remo. El que me mienta vuelve al banco sin
+cenar.
+
+Le tira un palo largo a una mujer tigre que está sentada en la borda, limpiando una
+flecha.
+
+Kesha: ¿Con cuál empiezo?
+
+Dahran te señala a vos.
+
+* Pelear en serio
+  Prueba: pelear mano a mano con Kesha
+  Sale bien -> Kesha en el suelo
+  Sale mal -> El cielo desde abajo
+* Dejarte ganar
+  -> Un golpe demasiado lento
+* Decirle a Dahran que el que sabe pelear es Nadin
+  -> El que sabe pelear
+
+== Kesha en el suelo ==
+> anotar en el mundo: Ashur pelea en cubierta
+
+Ella es más rápida. Pero pelea como una arquera: cuida la distancia. Le comés la
+distancia, le trabás el palo con el tuyo y le barrés el pie. El ruido que hace al caer
+calla a toda la cubierta.
+
+Kesha se queda mirando el cielo, sin aire. Nadie se ríe. Todos esperan a ver qué
+hacés.
+
+* Darle la mano para que se levante
+  > Kesha es amiga de Ashur
+  Mira la mano. Mira a los que miran. La agarra.
+
+  Kesha: Si le contás a alguien que fue tan fácil, te tiro al agua.
+  -> Un lugar arriba
+* Pedir a otro, el que siga
+  > Kesha desconfía de Ashur
+  Los soldados festejan. Kesha se levanta sola y se limpia la sangre del labio. Te
+  sostiene la mirada más tiempo del necesario.
+
+  Kesha: Disfrutalo. En un barco todos duermen.
+  -> Un lugar arriba
+
+== Un lugar arriba ==
+Dahran: Ese duerme arriba.
+
+Yazid te saca el grillete del tobillo. Hay un anillo de piel en carne viva donde estaba.
+
+- Si: anotado que los bancos te quieren
+  Cuando bajás a buscar tu manta, los bancos te despiden golpeando los remos contra el
+  piso. Alguien dice: «Acordate de cuando estabas acá».
+- Si: anotado que los bancos te odian
+  Cuando bajás a buscar tu manta, no te mira nadie. Al subir, oís que alguien escupe.
+
+Nadin: Vaya, señor. Yo estoy bien acá. El remo es más fácil que usted.
+
+Lo dice sonriendo. Vuelve a sentarse, y Yazid le cierra la cadena.
+
+-> El viejo sabe
+
+== El cielo desde abajo ==
+Bloqueás el primero. El segundo te entra por las costillas. El tercero no lo ves: ves
+el cielo, muy azul, y un pájaro.
+
+Kesha: Sabés. Pero estás flaco y hace mucho que no lo hacés.
+
+- Si: Ashur está azotado
+  Te da la mano para levantarte, y al tirar te ve la espalda por el cuello de la
+  camisa. Deja de sonreír.
+
+  Kesha: ¿Y lo hacen pelear así?
+
+  Se lo pregunta a Yazid. Yazid no contesta.
+  > Kesha es amiga de Ashur
+- Si no:
+  Te da la mano para levantarte. No es amable, pero es una mano.
+Dahran: Al banco. Prueben con el que sigue.
+
+-> El viejo sabe
+
+== Un golpe demasiado lento ==
+> anotar en el mundo: Kesha sabe que te dejaste ganar
+> Kesha desconfía de Ashur
+
+Bajás la guardia un instante antes de que llegue el golpe, y te caés un poco después.
+Dahran ya está mirando a otro.
+
+Kesha no. Se agacha al lado tuyo, como para ayudarte.
+
+Kesha: Vi cómo parabas los pies antes de empezar. Esos pies los enseña alguien caro.
+
+Te levanta de un tirón.
+
+Kesha: No sé qué escondés. Pero no me vuelvas a regalar nada.
+
+-> El viejo sabe
+
+== El que sabe pelear ==
+Ashur: Él. Yo apenas sé sostenerla.
+
+Nadin te mira como si lo hubieras empujado al agua.
+
+Nadin: Señor, yo no...
+
+Ashur: Adelante, Nadin.
+
+Kesha le tira el otro palo. Nadin lo agarra sin mirarlo, en el aire, y con eso ya se
+delató.
+
+* Ver cómo pelea
+  Prueba: pelear mano a mano con Kesha
+  La hace: Nadin
+  Sale bien -> Nadin arriba
+  Sale mal: Dura más de lo que esperaban todos. Después Kesha lo sienta de un golpe en
+  el pecho.
+
+  Kesha: Este sirve para cantar.
+
+  Los mandan de vuelta al banco a los dos. Nadin no te habla hasta la noche.
+  -> El viejo sabe
+
+== Nadin arriba ==
+> anotar en el mundo: Nadin pelea en cubierta
+
+Nadin no pelea lindo. Pelea como alguien que tuvo que hacerlo para que otro llegara
+vivo a algún lado. Kesha termina de espaldas contra el mástil, con el palo en la
+garganta. Nadin pide perdón y se lo saca.
+
+Dahran: Ese.
+
+Nadin: Sin mi señor no...
+
+Dahran: No te pregunté.
+
+Le sacan el grillete a él. A vos te bajan. Desde el primer escalón lo ves parado al
+sol, con las manos vacías, sin saber dónde ponerse.
+
+-> El viejo sabe
+
+== El viejo sabe ==
+- Si: anotado que Ashur pelea en cubierta
+  Esa noche no podés dormir arriba, entre desconocidos. Bajás a la bodega. En los
+  bancos duermen todos menos Marut.
+- Si no:
+  Esa noche no podés dormir. Unos bancos más allá, Marut también tiene los ojos
+  abiertos.
+
+- Si: Marut desconfía de Ashur
+  Se toma su tiempo para hablarte, como si lo hubiera discutido con él mismo y hubiera
+  perdido.
+- Si: Marut es amigo de Ashur
+  Corre los pies para hacerte lugar.
+Marut: Desde acá se ve un pedazo de la cubierta. Hoy te vi ahí parado. El pie de atrás
+un poco abierto. La cabeza baja, como quien escucha.
+
+Mira hacia la escalera y baja la voz.
+
+Marut: Tu padre se paraba igual.
+
+* Admitirlo
+  -> El hijo del rey
+* Decirle que se confunde, que tu padre vendía sal
+  Si: no anotado que a bordo saben quién es Ashur
+  Porque: nada
+  Prueba: mentir a Marut
+  Sale bien -> Un vendedor de sal
+  Sale mal -> Lo que calla Marut
+* Preguntarle cómo era
+  -> El rey en el banco
+
+== El hijo del rey ==
+> anotar en el mundo: Marut sabe quién es Ashur
+> Marut es amigo de Ashur
+> Marut ya no desconfía de Ashur
+
+Ashur: Sí. Era mi padre.
+
+Es la primera vez que lo decís en voz baja, y no para que alguien te tema o te ayude.
+
+Marut: Era.
+
+No lo pregunta. Se queda un rato con esa palabra.
+
+Marut: Yo remé en su barca, muchacho. Antes de que me vendieran. Los que nacemos en el
+Drâa contamos los años por reyes. El mío era él.
+
+- Si: no anotado que a bordo saben quién es Ashur
+  -> ¿Hay alguien en la escalera?
+- Si no:
+  Marut: Lo gritaste el primer día, y se rieron. Mejor. Que se sigan riendo.
+  -> Dos días
+
+== ¿Hay alguien en la escalera? ==
+Cruje un escalón. Marut se queda quieto.
+
+* Callarte y escuchar
+  Prueba: darse cuenta
+  La hace: el protagonista
+  Sale bien: Le tapás la boca a Marut con la mano. Los pasos se detienen, esperan, y
+  vuelven a subir. No llegó a oír nada.
+  Sale mal: > anotar en el mundo: a bordo saben quién es Ashur
+    Decidís que fue la madera. A la mañana, un marinero que nunca te había hablado te
+    hace una reverencia, y los que están con él se ahogan de risa.
+  -> Dos días
+* Seguir hablando, pero en la lengua del Drâa
+  Marut tarda en contestarte. Hace veinte años que no la usa y se le mezclan las
+  palabras. Se ríe solo, en silencio, cuando encuentra una que había perdido.
+
+  El que estaba en la escalera se aburre y se va.
+  -> Dos días
+
+== Un vendedor de sal ==
+Marut te mira un poco más. Después asiente, despacio.
+
+Marut: Sería mucha casualidad.
+
+Se da vuelta para dormir. Tendrías que sentir alivio. Lo que sentís es otra cosa.
+
+-> Dos días
+
+== Lo que calla Marut ==
+> Marut ya no es amigo de Ashur
+> Marut desconfía de Ashur
+> anotar en el mundo: Marut sabe quién es Ashur
+
+Marut: Vendía sal.
+
+Ashur: Sí.
+
+Marut: Está bien.
+
+No te cree, y no te va a delatar. Pero le mentiste a la única persona en ese barco que
+conoció a tu padre, y los dos lo saben.
+
+-> Dos días
+
+== El rey en el banco ==
+> anotar en el mundo: Marut sabe quién es Ashur
+> Marut es amigo de Ashur
+> Marut ya no desconfía de Ashur
+
+Ashur: ¿Cómo era?
+
+No decís quién era para vos. Marut no te lo hace decir.
+
+Marut: Terco. Una vez se nos murió el viento a mitad del río, de noche. Llevábamos a
+tu... llevábamos a la reina, que estaba por parir. Él bajó. Se sentó al lado mío y
+agarró el remo. No sabía remar. Nos molestó toda la noche.
+
+Se ríe por la nariz.
+
+Marut: A la mañana tenía las manos como las tuyas. Llegamos a tiempo. Eras vos el que
+estaba apurado.
+
+Nunca nadie te había contado eso. En el palacio decían que habías nacido en una cama
+de cedro, con música.
+
+Marut: Con él iba siempre el hermano. Ese no bajó. Se quedó arriba, sentado, mirando
+el lugar que había dejado vacío el rey.
+
+El agua corre contra la madera. Ninguno de los dos agrega nada.
+
+-> Dos días
+
+== Dos días ==
+Te dormís cuando ya está aclarando.
+
+-> El timón, después de 2 días
+
+== El timón ==
+El mar está liso como un plato. El timonel tiene fiebre, y Dahran busca quién lo
+reemplace.
+
+- Si: anotado que Nadin pelea en cubierta
+  Nadin está en la proa, con una lanza prestada. Todas las noches baja con la mitad de
+  su cena envuelta en un trapo y jura que ya comió.
+- Si no, pero: anotado que Ashur pelea en cubierta
+  Desde arriba no se ven los bancos. Se oye el ruido, nada más. A cada golpe de remo
+  pensás cuál de todos es el de Nadin.
+- Si no:
+  A Nadin y a vos los hacen subir a baldear la cubierta, que es lo más parecido a un
+  descanso que hay en este barco.
+
+- Si: Marut es amigo de Ashur
+  Llama a Marut, que conoce estas aguas de memoria. El viejo sube parpadeando, y te
+  hace una seña con la cabeza para que vayas con él.
+  -> La mano en la caña
+- Si no, pero: Bakri es amigo de Ashur
+  Bakri ya está subido a la popa antes de que terminen de preguntar. Te llama a los
+  gritos.
+  -> La mano en la caña
+- Si no:
+  Alguien se ofrece, alguien discute, y el día pasa como todos los otros.
+  -> La deuda del capitán
+
+== La mano en la caña ==
+- Si: Marut es amigo de Ashur
+  Marut: No mires el agua. Mirá dónde el agua cambia de color. Ahí abajo hay piedras.
+- Si no:
+  Bakri: ¿Ves las gaviotas, que no se meten ahí? Hay fondo bajo. Las gaviotas saben
+  más que el capitán. No le digas.
+La caña del timón tiembla como un animal. Hay lugar para que aprenda uno solo antes de
+que Dahran se canse de mirar.
+
+* Agarrarla vos
+  > Ashur es navegante
+  Al principio el barco te lleva a vos. A media tarde ya no sabés cuál de los dos
+  lleva al otro. Aprendés a leer los bajos, y a oír en la vela cuándo el viento está
+  por cambiar de idea.
+  -> La deuda del capitán
+* Llamar a Nadin
+  > Nadin es navegante
+  Ashur: Que aprenda él. Tiene mejor oído.
+
+  Dahran se encoge de hombros: que venga.
+
+  Era un chiste, pero es verdad: Nadin entiende el viento como entiende una canción. A
+  media tarde ya canta por lo bajo, y el barco va derecho.
+  -> La deuda del capitán
+
+== La deuda del capitán ==
+- Si: Farid es prisionero de Dahran y Dahran fue salvado por Samir
+  Es de noche. Te mandan a llevarle agua al capitán. Lo encontrás sentado en la popa,
+  despierto, con las botas puestas.
+
+  Dahran: Dejala ahí.
+
+  No te dice que te vayas. Pasa un rato.
+
+  Dahran: Una vez se me hundió un barco. Un pescador me sacó del agua. Samir. Me tuvo
+  tres días en su casa y me dio la comida de él. No me preguntó para quién peleaba.
+
+  Mira la oscuridad, hacia donde quedó Zarabad.
+
+  Dahran: Después tomé un barco de Nuris. Entre los prisioneros había uno con la misma
+  cara. Es el hermano. Farid. Lo tengo encerrado.
+  -> Lo que se le dice a un capitán
+- Si no:
+  Es de noche. Le llevás agua al capitán. Está sentado en la popa, despierto. La agarra
+  sin decir nada, y te hace seña de que te vayas.
+  -> El nudo
+
+== Lo que se le dice a un capitán ==
+No te pidió un consejo. Pero dejó de hablar justo donde va uno.
+
+* «Entonces soltalo»
+  -> Entonces soltalo
+* «Estás cumpliendo órdenes»
+  > anotar en el mundo: Dahran te tiene por buen soldado
+  Dahran asiente. Se le aflojan los hombros, como al que le dicen que la herida no es
+  grave.
+
+  Dahran: Sí. Eso es lo que hago.
+
+  Toma el agua de un trago. Le dijiste lo que quería oír. Al irte no estás seguro de
+  haberle hecho un favor.
+  -> El nudo
+* Contarle quién sos
+  -> Tu secreto en sus manos
+
+== Entonces soltalo ==
+> anotar en el mundo: Dahran duda por Farid
+
+Ashur: Entonces soltalo.
+
+Te mira. Es muy grande, y nadie le habla así.
+
+Dahran: Es del rey. Todo lo que tomo es del rey. Vos también.
+
+Ashur: No te pregunté de quién era.
+
+Se hace un silencio largo. Podría hacerte azotar, y los dos lo están pensando.
+
+Dahran: Andá a dormir.
+
+Desde la escalera lo ves todavía sentado, con el agua sin tocar.
+
+-> El nudo
+
+== Tu secreto en sus manos ==
+> anotar en el mundo: Dahran sabe quién es Ashur
+
+- Si: anotado que a bordo saben quién es Ashur
+  Ashur: Lo que dicen de mí abajo es cierto.
+
+  Dahran: Ya lo sé. Un remero que miente pide pan. Vos no pediste nada.
+- Si no:
+  Ashur: Yo tampoco soy lo que dice el recibo de Zahrim. Mi padre era el rey del Drâa.
+  Mi tío lo mató y se quedó con todo.
+
+  Dahran no se ríe. Te mira los pies, las manos, la cara, en ese orden.
+Dahran: ¿Por qué me lo contás a mí?
+
+Ashur: Porque vos tampoco podés dormir.
+
+Tarda en contestar.
+
+Dahran: No lo repitas. Zahrim compró un esclavo. Si se entera de que compró un
+príncipe, va a buscarle precio.
+
+Es un consejo. También es la primera vez que le esconde algo a su rey.
+
+-> El nudo
+
+== El nudo ==
+A la vuelta te cruzás con Bakri. Está de guardia, arreglando una red a la luz de un
+farol. No oye que llegás.
+
+- Si: anotado que Bakri esconde algo
+  Hace un nudo raro, de dos vueltas, con una lazada escondida. Te ve, y lo deshace tan
+  rápido que se quema los dedos. Ya sabías que escondía algo. Ahora entendés qué.
+  -> Un nudo de Nuris
+- Si no:
+  Prueba: darse cuenta
+  La hace: el protagonista
+  Sale bien: Hace un nudo raro, de dos vueltas, con una lazada escondida. En este barco
+    nadie ata así. Te ve, y lo deshace tan rápido que se quema los dedos.
+    -> Un nudo de Nuris
+  Sale mal: Bakri: ¡Ah! Casi me matás del susto.
+
+    Guarda la red, silbando. Hay algo que te molesta, y no sabés qué es. Se te olvida
+    antes de dormirte.
+    -> Una vela
+
+== Un nudo de Nuris ==
+> anotar en el mundo: Bakri esconde algo
+
+- Si: Bakri desconfía de Ashur
+  Se para, con la espalda contra la borda, midiendo cuánto hay hasta el agua.
+- Si no:
+  Por una vez, no se le ocurre nada para decir.
+Bakri: Es un nudo de Nuris. Lo ata mi madre. Vive ahí. Yo nací ahí.
+
+Mira hacia el mástil, donde está Yazid.
+
+Bakri: Me agarraron de chico, y dije que era de otro lado. Después lo seguí diciendo.
+Si Yazid se entera, soy un espía. No importa que no lo sea.
+
+* «No vi ningún nudo»
+  > Bakri es amigo de Ashur
+  > Bakri ya no desconfía de Ashur
+  > anotar en el mundo: Ashur guarda el secreto de Bakri
+  Bakri se ríe, y la risa se le quiebra por la mitad. Te agarra el brazo un segundo,
+  fuerte.
+
+  Bakri: Gracias. Te debo una. Te debo como cinco.
+  -> Una vela
+* Pedirle que los saque de este barco
+  Prueba: convencer a Bakri
+  Sale bien -> La seña
+  Sale mal: Ashur: Si aparece un barco de Nuris, vos podrías hacer que nos lleven.
+
+    Bakri: ¿Me estás amenazando?
+
+    Decís que no. Pero dudaste al decirlo, y Bakri lo oyó.
+    > Bakri ya no es amigo de Ashur
+    > Bakri desconfía de Ashur
+    -> Una vela
+* Contárselo a Yazid
+  -> El cepo
+
+== La seña ==
+> Bakri tiene un pacto con Ashur
+> Bakri ya no desconfía de Ashur
+> anotar en el mundo: Ashur guarda el secreto de Bakri
+
+Bakri mastica la idea. Se nota que ya la había pensado solo, muchas noches.
+
+Bakri: Hay una seña. Un trapo atado así, colgado de la popa. En Nuris quiere decir
+«acá hay gente nuestra». Si aparece una vela de allá, yo la cuelgo.
+
+Te mira, serio, y parece mayor.
+
+Bakri: Vos, Nadin y yo. Pero si sale mal, no nos conocemos.
+
+-> Una vela
+
+== El cepo ==
+> anotar en el mundo: Bakri está en el cepo
+> anotar en el mundo: Yazid te respeta
+> anotar en el mundo: los bancos te odian
+> borrar: los bancos te quieren
+> Bakri ya no es amigo de Ashur
+> Bakri es enemigo de Ashur
+> Yazid ya no desconfía de Ashur
+
+Yazid te escucha sin interrumpir. Cuando terminás, mira la borda, donde Bakri vuelve a
+silbar.
+
+Yazid: Ese chico me hace reír desde hace cuatro años.
+
+No parece contento con vos, ni con nadie. Va y lo agarra él mismo del cuello.
+
+Lo ponen en el cepo, al pie del mástil, para que lo vean todos. Bakri no grita ni
+insulta. Te busca con la mirada, y cuando te encuentra no la saca más.
+
+- Si: Marut es amigo de Ashur y anotado que Marut sabe quién es Ashur
+  Marut pasa al lado tuyo con un balde.
+
+  Marut: Tu padre habría hecho otra cosa.
+  > Marut ya no es amigo de Ashur
+-> Una vela
+
+== Una vela ==
+Al amanecer el vigía grita, y corren todos a la borda. Es una nube. Se ríen, y se nota
+que tenían miedo.
+
+- Si: anotado que Bakri está en el cepo
+  Bakri es el único que no miró. Desde el cepo no se ve el mar.
+- Si: Bakri tiene un pacto con Ashur
+  Bakri guarda un trapo en la manga. Vuelve a su red sin mirarte.
+- Si: Kesha es amiga de Ashur
+  Kesha: Zahrim me debe un año de paga. ¿Sabés qué es lo peor? Que si hoy aparecen los
+  de Nuris, igual voy a tirar.
+- Si: anotado que Dahran duda por Farid
+  Dahran se queda mirando la nube cuando los demás ya se fueron.
+En algún lugar de ese mar, los de Nuris también están buscando.
+
+-> Fin

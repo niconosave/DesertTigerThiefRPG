@@ -137,6 +137,8 @@ porque cuesta lo mismo en todos los eventos. La lista, con sus números, está e
   maza, ser amigo del otro.
 - La hace el protagonista o el mejor del grupo, según la prueba. Con `La hace:`
   se cambia; también puede ser `el mejor del grupo`.
+- Lo que se dice en `Sale bien:` o `Sale mal:` puede seguir en la línea de abajo. Lo que
+  va después de una línea en blanco pasa en los dos casos.
 - Si lo primero que pasa al elegir una opción es una prueba que nadie puede hacer
   (forzar una cerradura sin un cerrajero), la opción no aparece.
 - A un preso o a un esclavo no le suma ni le resta lo que llevaba encima.

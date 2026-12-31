@@ -81,8 +81,11 @@ fn caminos(argumentos: &[String]) -> Result<(), ErrorTerminal> {
     let ruta = format!("content/caminos/{preparacion}.evento");
     let texto = std::fs::read_to_string(&ruta)
         .map_err(|e| ErrorTerminal(format!("{ruta}: {e}")))?;
-    let contenido = cargar_contenido(Path::new("content/base"))
-        .map_err(|e| ErrorTerminal(format!("contenido: {e}")))?;
+    // Con el detalle: así se ve en qué línea está el error de un evento.
+    let contenido = cargar_contenido(Path::new("content/base")).map_err(|e| {
+        let detalle = e.diagnosticos().first().map_or("", |d| d.detalle());
+        ErrorTerminal(format!("contenido: {detalle}"))
+    })?;
     let cuenta = desert_tiger_app::recorrer_eventos(&contenido, &texto, eventos, veces)
         .map_err(ErrorTerminal)?;
     println!("{cuenta}");

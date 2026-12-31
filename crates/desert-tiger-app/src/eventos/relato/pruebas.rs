@@ -719,7 +719,19 @@ fn se_llega_a_todas_las_escenas_de_la_guerra_de_otros() {
             .join("../../content/caminos/a_bordo.evento"),
     )
     .unwrap();
-    let cuenta = caminos::recorrer(&c, &preparacion, &["el_banco"], 1000).unwrap();
-    assert!(cuenta.contains("empieza en 100.0 %"), "{cuenta}");
+    let cuenta = caminos::recorrer(&c, &preparacion, &["el_banco", "la_cubierta"], 3000).unwrap();
+    assert_eq!(cuenta.matches("empieza en 100.0 %").count(), 2, "{cuenta}");
     assert!(!cuenta.contains("No se llegó nunca"), "{cuenta}");
+}
+
+#[test]
+fn lo_que_se_dice_en_un_final_no_se_parte() {
+    let (c, mut m) = base();
+    let dicho = recorrer(
+        &c,
+        &mut m,
+        "# Prueba\nCuando: termina una acción\nProtagonista: Ashur\n\n== Uno ==\nPrueba: trepar\nSale bien -> Dos\nSale mal: Te caés desde\nmuy arriba.\n-> Dos\n\n== Dos ==\nFin.\n-> Fin\n",
+        "",
+    );
+    assert_eq!(dicho, ["Te caés desde muy arriba.", "Fin."]);
 }
