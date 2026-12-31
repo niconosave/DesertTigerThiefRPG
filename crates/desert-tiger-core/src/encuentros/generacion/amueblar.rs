@@ -142,6 +142,8 @@ fn plantas(terreno: Terreno, ambiente: &BTreeSet<Ambiente>) -> Vec<Pieza> {
             (Helecho, 20, false),
             (Arbusto, 50, false),
             (Tronco, 80, false),
+            (Frutal, 120, false),
+            (Acacia, 200, false),
         ],
         Terreno::Pantano => vec![(Junco, 20, false), (Cana, 30, false)],
         Terreno::Ribera => vec![(Junco, 30, false), (Papiro, 40, false), (Cana, 60, false)],

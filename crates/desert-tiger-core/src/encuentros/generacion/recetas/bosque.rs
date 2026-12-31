@@ -24,6 +24,9 @@ pub(crate) fn trazar(
     azar: &mut dyn FuenteAzar,
 ) -> Result<Fondo, ErrorEncuentro> {
     let mut fondo = Fondo::llano(ancho, alto, ambiente);
+    // Los troncos sembrados son pilares de un nivel con su dibujo encima, no
+    // columnas sólidas de 12 de alto: el bosque se lee por sus árboles.
+    fondo.obstaculos_bajos = true;
     // Con un río, el de la ribera; los troncos dejan libre el vado.
     let vado = if ambiente.contains(&Ambiente::Fluvial) {
         ribera::rio(&mut fondo, ambiente, evitar, azar)?
