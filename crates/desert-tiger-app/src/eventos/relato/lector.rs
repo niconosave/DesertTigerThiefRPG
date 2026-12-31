@@ -319,7 +319,7 @@ impl Lector<'_> {
             } else if let Some(f) = campo(&n.texto, "fondo") {
                 self.sin_hijos(n)?;
                 let f = normalizar(f);
-                let fondo = FONDOS.iter().find(|(k, _)| *k == f).ok_or((
+                let fondo = FONDOS.iter().find(|(k, _)| normalizar(k) == f).ok_or((
                     linea,
                     format!("el fondo puede ser: {}", FONDOS.map(|(k, _)| k).join(", ")),
                 ))?;

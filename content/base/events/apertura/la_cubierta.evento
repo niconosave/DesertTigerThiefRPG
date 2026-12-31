@@ -96,7 +96,7 @@ Lo dice sonriendo. Vuelve a sentarse, y Yazid le cierra la cadena.
 -> El viejo sabe
 
 == El cielo desde abajo ==
-Fondo: mar
+Fondo: mar de día
 Bloqueás el primero. El segundo te entra por las costillas. El tercero no lo ves: ves
 el cielo, muy azul, y un pájaro.
 
@@ -311,7 +311,7 @@ Te dormís cuando ya está aclarando.
 -> El timón, después de 2 días
 
 == El timón ==
-Fondo: mar
+Fondo: mar de día
 El mar está liso como un plato. El timonel tiene fiebre, y Dahran busca quién lo
 reemplace.
 
@@ -338,7 +338,7 @@ reemplace.
   -> La deuda del capitán
 
 == La mano en la caña ==
-Fondo: mar
+Fondo: mar de día
 - Si: Marut es amigo de Ashur
   Marut: No mires el agua. Mirá dónde el agua cambia de color. Ahí abajo hay piedras.
 - Si no:
@@ -364,7 +364,7 @@ que Dahran se canse de mirar.
   -> La deuda del capitán
 
 == La deuda del capitán ==
-Fondo: noche
+Fondo: mar de noche
 - Si: Farid es prisionero de Dahran y Dahran fue salvado por Samir
   Es de noche. Te mandan a llevarle agua al capitán. Lo encontrás sentado en la popa,
   despierto, con las botas puestas.
@@ -387,7 +387,7 @@ Fondo: noche
   -> El nudo
 
 == Lo que se le dice a un capitán ==
-Fondo: noche
+Fondo: mar de noche
 No te pidió un consejo. Pero dejó de hablar justo donde va uno.
 
 * «Entonces soltalo»
@@ -406,7 +406,7 @@ No te pidió un consejo. Pero dejó de hablar justo donde va uno.
   -> Tu secreto en sus manos
 
 == Entonces soltalo ==
-Fondo: noche
+Fondo: mar de noche
 > anotar en el mundo: Dahran duda por Farid
 
 Ashur: Entonces soltalo.
@@ -426,7 +426,7 @@ Desde la escalera lo ves todavía sentado, con el agua sin tocar.
 -> El nudo
 
 == Tu secreto en sus manos ==
-Fondo: noche
+Fondo: mar de noche
 > anotar en el mundo: Dahran sabe quién es Ashur
 
 - Si: anotado que a bordo saben quién es Ashur
@@ -452,7 +452,7 @@ Es un consejo. También es la primera vez que le esconde algo a su rey.
 -> El nudo
 
 == El nudo ==
-Fondo: noche
+Fondo: mar de noche
 A la vuelta te cruzás con Bakri. Está de guardia, arreglando una red a la luz de un
 farol. No oye que llegás.
 
@@ -473,7 +473,7 @@ farol. No oye que llegás.
     -> Una vela
 
 == Un nudo de Nuris ==
-Fondo: noche
+Fondo: mar de noche
 > anotar en el mundo: Bakri esconde algo
 
 - Si: Bakri desconfía de Ashur
@@ -554,7 +554,7 @@ insulta. Te busca con la mirada, y cuando te encuentra no la saca más.
 -> Una vela
 
 == Una vela ==
-Fondo: amanecer
+Fondo: mar al amanecer
 Al amanecer el vigía grita, y corren todos a la borda. Es una nube. Se ríen, y se nota
 que tenían miedo.
 

@@ -136,7 +136,10 @@ Sin esa línea se ve el mapa.
 | `negro` | Que cada uno se lo imagine. |
 | `rojo` | Peligro, sangre. |
 | `amanecer`, `atardecer`, `noche` | La hora del día, en un color suave. |
-| `mar` | Negro, con el mar en una sola fila, como el horizonte. |
+| `mar` | Oscuro, con el mar en una sola fila, como el horizonte. |
+| `mar de día` | Una franja celeste sobre el horizonte, alguna nube y el sol arriba. |
+| `mar al amanecer`, `mar al atardecer` | El sol en el horizonte; la luz se apaga al alejarse. |
+| `mar de noche` | La luna y las estrellas, con su reflejo en el agua. |
 | `ninguno` | Vuelve el mapa. |
 
 **El equipo** es lo que llevan puesto los bustos: `Equipo: pesado`. Vale para el grupo

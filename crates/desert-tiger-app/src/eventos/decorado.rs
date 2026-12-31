@@ -18,6 +18,11 @@ pub enum FondoEvento {
     Noche,
     /// Negro, con el mar en una sola fila, como el horizonte.
     Mar,
+    /// El mismo mar, con la luz de esa hora en el cielo.
+    MarDeDia,
+    MarAmanecer,
+    MarAtardecer,
+    MarDeNoche,
 }
 /// Cómo va vestido alguien.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,13 +34,17 @@ pub(crate) enum Vestuario {
     Nada,
     Piezas(EquipoPuesto),
 }
-pub(crate) const FONDOS: [(&str, Option<FondoEvento>); 7] = [
+pub(crate) const FONDOS: [(&str, Option<FondoEvento>); 11] = [
     ("negro", Some(FondoEvento::Negro)),
     ("rojo", Some(FondoEvento::Rojo)),
     ("amanecer", Some(FondoEvento::Amanecer)),
     ("atardecer", Some(FondoEvento::Atardecer)),
     ("noche", Some(FondoEvento::Noche)),
     ("mar", Some(FondoEvento::Mar)),
+    ("mar de día", Some(FondoEvento::MarDeDia)),
+    ("mar al amanecer", Some(FondoEvento::MarAmanecer)),
+    ("mar al atardecer", Some(FondoEvento::MarAtardecer)),
+    ("mar de noche", Some(FondoEvento::MarDeNoche)),
     ("ninguno", None),
 ];
 pub(crate) const VESTUARIOS: [(&str, Option<Vestuario>); 5] = [

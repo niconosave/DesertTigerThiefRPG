@@ -23,7 +23,7 @@ Si todas:
   Farid es prisionero de Dahran
 
 == Tres velas ==
-Fondo: mar
+Fondo: mar al atardecer
 > la Escolta de Nuris aparece en el Mar del Viento
 
 Las ves antes que el vigía: tres velas de Nuris, contra el sol. Todavía no gritó
@@ -240,7 +240,7 @@ Se te viene encima.
     -> Un barco menos
 
 == El barco es nuestro ==
-Fondo: amanecer
+Fondo: mar al amanecer
 Equipo: como siempre
 > hacer: Libres
 > Zahrim es enemigo de Ashur
@@ -443,7 +443,7 @@ encadena más.
 -> Fin
 
 == La deuda pagada ==
-Fondo: noche
+Fondo: mar de noche
 Equipo: como siempre
 > hacer: Libres
 > hacer: Vuelven los barcos
@@ -460,7 +460,7 @@ Dahran: Se ahogaron. Así lo voy a contar.
 -> Fin
 
 == Farid vuelve a casa ==
-Fondo: noche
+Fondo: mar de noche
 Equipo: como siempre
 > hacer: Libres
 > hacer: Vuelven los barcos
@@ -477,7 +477,7 @@ Dahran: Llevate a esos dos también. A Zahrim le voy a decir que se los tragó e
 -> Fin
 
 == Los guerreros de Zulema ==
-Fondo: atardecer
+Fondo: mar al atardecer
 Equipo: como siempre
 > hacer: Libres
 > hacer: Vuelven los barcos
@@ -508,7 +508,7 @@ a algo que vale lo mismo que otra cosa.
 -> Fin
 
 == Náufragos ==
-Fondo: amanecer
+Fondo: mar al amanecer
 Equipo: nada
 > hacer: Lo que no elegiste
 - Si: Ashur está herido
@@ -547,7 +547,7 @@ A la mañana, el mar deja en la Costa Ámbar lo que no quiso.
 -> Fin
 
 == Un barco menos ==
-Fondo: noche
+Fondo: mar de noche
 Equipo: como siempre
 > la Escolta de Nuris aparece en Nuris
 
