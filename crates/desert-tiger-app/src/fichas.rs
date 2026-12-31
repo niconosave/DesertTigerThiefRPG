@@ -1,4 +1,7 @@
+use std::borrow::Cow;
+
 use crate::contenido::ContenidoValidado;
+use crate::cronica::escribir_fecha;
 use desert_tiger_core::{ExtremoRelacion, IdActor, IdLugar, IdRelacion, Mundo, TipoRelacion};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -79,7 +82,7 @@ fn datos<'a>(
     mundo: &'a Mundo,
     contenido: &'a ContenidoValidado,
     elemento: ExtremoRelacion,
-) -> Result<(&'a str, Option<&'a str>, Vec<&'a str>), ErrorConsultaFicha> {
+) -> Result<(&'a str, Option<Cow<'a, str>>, Vec<&'a str>), ErrorConsultaFicha> {
     let falta =
         || ErrorConsultaFicha::EstadoInconsistente("falta la presentación del elemento".into());
     let mut resultado = match elemento {
@@ -90,7 +93,7 @@ fn datos<'a>(
             let p = contenido.presentacion().objeto(id).ok_or_else(falta)?;
             (
                 p.nombre(),
-                Some(p.descripcion()),
+                Some(p.descripcion().into()),
                 o.caracteristicas().map(|c| c.como_str()).collect(),
             )
         }
@@ -101,7 +104,7 @@ fn datos<'a>(
             let p = contenido.presentacion().colectivo(id).ok_or_else(falta)?;
             (
                 p.nombre(),
-                Some(p.descripcion()),
+                Some(p.descripcion().into()),
                 c.caracteristicas().map(|c| c.como_str()).collect(),
             )
         }
@@ -110,7 +113,27 @@ fn datos<'a>(
                 .relaciones_de(elemento)
                 .ok_or(ErrorConsultaFicha::ElementoInexistente)?;
             let p = contenido.presentacion().concepto(id).ok_or_else(falta)?;
-            (p.nombre(), Some(p.descripcion()), Vec::new())
+            (p.nombre(), Some(p.descripcion().into()), Vec::new())
+        }
+        ExtremoRelacion::Evento(id) => {
+            let e = mundo
+                .evento(id)
+                .ok_or(ErrorConsultaFicha::ElementoInexistente)?;
+            let fin = match e.fin() {
+                None => "Todavía sigue.".to_owned(),
+                Some(f) => format!(
+                    "Terminó el {}{}.",
+                    escribir_fecha(f.fecha),
+                    f.como
+                        .as_ref()
+                        .map_or_else(String::new, |c| format!(", {c}"))
+                ),
+            };
+            (
+                contenido.eventos().nombres.nombre_evento(e.nombre()),
+                Some(format!("Empezó el {}. {fin}", escribir_fecha(e.inicio())).into()),
+                Vec::new(),
+            )
         }
 
         ExtremoRelacion::Actor(id) => {
@@ -120,7 +143,7 @@ fn datos<'a>(
             let p = contenido.presentacion().actor(id).ok_or_else(falta)?;
             (
                 p.nombre(),
-                Some(p.biografia()),
+                Some(p.biografia().into()),
                 actor
                     .caracteristicas()
                     .map(|c| c.como_str())
@@ -134,7 +157,7 @@ fn datos<'a>(
             let p = contenido.presentacion().lugar(id).ok_or_else(falta)?;
             (
                 p.nombre(),
-                (!p.descripcion().is_empty()).then(|| p.descripcion()),
+                (!p.descripcion().is_empty()).then(|| p.descripcion().into()),
                 lugar
                     .caracteristicas()
                     .map(|c| c.como_str())
@@ -299,6 +322,18 @@ pub(crate) fn proyectar(
                 (SentidoRelacionFicha::Saliente, "Desconfía de:")
             }
             TipoRelacion::DesconfiaDe => (SentidoRelacionFicha::Entrante, "Desconfían de él:"),
+            TipoRelacion::LuchoEn if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Luchó en:")
+            }
+            TipoRelacion::LuchoEn => (SentidoRelacionFicha::Entrante, "Luchó:"),
+            TipoRelacion::OcurreEn if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Ocurre en:")
+            }
+            TipoRelacion::OcurreEn => (SentidoRelacionFicha::Entrante, "Ocurre acá:"),
+            TipoRelacion::ParteDe if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Es parte de:")
+            }
+            TipoRelacion::ParteDe => (SentidoRelacionFicha::Entrante, "Incluye:"),
 
             TipoRelacion::EsclavoDe if relacion.origen() == elemento => {
                 (SentidoRelacionFicha::Saliente, "Esclavo de:")
@@ -518,7 +553,7 @@ pub(crate) fn proyectar(
         ubicacion,
         elemento,
         nombre: nombre.into(),
-        biografia: bio.map(str::to_owned),
+        biografia: bio.map(Cow::into_owned),
         entradas,
     })
 }

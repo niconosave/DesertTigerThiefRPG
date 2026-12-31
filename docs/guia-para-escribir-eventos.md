@@ -322,6 +322,24 @@ un escudo», «lleva armadura pesada».
   la partida: `> anotar en el mundo: mintió`, `> sumar 1 en el mundo a fama`.
 - **Reusar:** `> hacer: Otra escena` pasa por esa escena y vuelve.
 
+## Lo que ocurre en el mundo y dura: una guerra, un sitio
+
+Es un **evento en el mundo**: existe aunque el jugador no lo vea. Se crea con el nombre que
+le pongas, y desde ahí cualquier evento puede nombrarlo.
+
+- **Empezarlo:** `> la guerra del Mar del Viento empieza`. Si ya está ocurriendo, no hace nada.
+- **Terminarlo:** `> la guerra del Mar del Viento termina`, o diciendo cómo:
+  `> la guerra del Mar del Viento termina con una tregua`.
+- **Preguntar:** «la guerra del Mar del Viento empezó», «sigue», «terminó» o «terminó con una
+  tregua». El final tiene que estar escrito igual en algún evento; si no, avisa al cargar.
+- **Quién estuvo:** `> Dahran luchó en la guerra del Mar del Viento`. También hay `ocurre en`,
+  con un lugar, y `es parte de`, con otro evento en el mundo. Solo se puede si ya empezó: en
+  un evento que puede ocurrir antes, preguntalo primero.
+- **En un texto:** `{la guerra del Mar del Viento}`.
+
+La crónica anota cuándo empieza y cuándo termina, y tiene su ficha. La lista es corta: solo
+para lo que dura. Un ataque o un robo no llevan uno.
+
 ## Terminar la partida, o seguir con otro
 
 Lo decide quien escribe:

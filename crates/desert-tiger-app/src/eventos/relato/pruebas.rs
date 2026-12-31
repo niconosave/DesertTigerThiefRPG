@@ -807,3 +807,60 @@ fn el_fondo_dura_una_escena_y_el_equipo_todo_el_evento() {
         assert!(leer(&c, &texto).is_err(), "{malo}");
     }
 }
+
+#[test]
+fn un_evento_en_el_mundo_empieza_termina_y_queda() {
+    let (c, mut m) = base();
+    let dicho = recorrer(
+        &c,
+        &mut m,
+        "# Prueba
+Cuando: termina una acción
+Si: la guerra del Mar del Viento no empezó
+
+== Uno ==
+> la guerra del Mar del Viento empieza
+// Otra vez no hace nada: ya está ocurriendo.
+> la guerra del Mar del Viento empieza
+> Zahrim luchó en la guerra del Mar del Viento
+- Si: la guerra del Mar del Viento sigue y Zahrim luchó en la guerra del Mar del Viento
+  Sigue {la guerra del Mar del Viento}.
+> La guerra del Mar del Viento termina con una tregua
+- Si: la guerra del Mar del Viento terminó con la victoria de Zahrim
+  Ganó Zahrim.
+- Si: la guerra del Mar del Viento terminó con una tregua y no sigue
+  Hay tregua.
+- Si: Zahrim luchó en la guerra del Mar del Viento
+  Zahrim estuvo.
+-> Fin
+",
+        "",
+    );
+    assert_eq!(
+        dicho,
+        [
+            "Sigue la guerra del Mar del Viento.",
+            "Hay tregua.",
+            "Zahrim estuvo."
+        ]
+    );
+    let [guerra] = m.eventos() else {
+        panic!("{:?}", m.eventos())
+    };
+    let ficha = crate::fichas::proyectar(&m, &c, ExtremoRelacion::Evento(guerra.id())).unwrap();
+    assert_eq!(ficha.nombre, "La guerra del Mar del Viento");
+    assert!(ficha.biografia.unwrap().ends_with(", con una tregua."));
+    assert_eq!(ficha.entradas.len(), 1);
+    // Lo mal escrito se avisa al cargar.
+    for (mal, aviso) in [
+        ("terminó con una tregwa", "«con una tregua»"),
+        ("está vivo y arde", "no entiendo"),
+    ] {
+        let e = leer(
+            &c,
+            &format!("# P\nCuando: termina una acción\nSi: la guerra del Mar del Viento {mal}\n\n== Uno ==\nHola.\n-> Fin\n"),
+        )
+        .unwrap_err();
+        assert!(e.contains(aviso), "{e}");
+    }
+}

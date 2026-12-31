@@ -478,6 +478,9 @@ fn ruta_relacion(r: &VistaRelacionFicha) -> Ruta {
             | TipoRelacion::AfluenteDe
             | TipoRelacion::OrigenDe => directo(Grupo::Geografia),
             TipoRelacion::Conoce => directo(Grupo::LugaresConocidos),
+            TipoRelacion::LuchoEn | TipoRelacion::OcurreEn | TipoRelacion::ParteDe => {
+                directo(Grupo::Otras)
+            }
             TipoRelacion::Desea
             | TipoRelacion::Debe
             | TipoRelacion::Necesita
@@ -1065,6 +1068,7 @@ impl EstadoCampamento {
                 ExtremoRelacion::Objeto(_)
                 | ExtremoRelacion::Lugar(_)
                 | ExtremoRelacion::Concepto(_)
+                | ExtremoRelacion::Evento(_)
                 | ExtremoRelacion::Colectivo(_) => "Descripción",
             };
             texto.push_str(&format!(
@@ -1255,6 +1259,7 @@ impl EstadoCampamento {
                         ExtremoRelacion::Objeto(_) => "Objeto",
                         ExtremoRelacion::Lugar(_) => "Lugar",
                         ExtremoRelacion::Concepto(_) => "Concepto",
+                        ExtremoRelacion::Evento(_) => "Evento",
                         ExtremoRelacion::Colectivo(_) => "Colectivo",
                     },
                     f.nombre

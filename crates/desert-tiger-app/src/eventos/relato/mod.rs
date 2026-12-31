@@ -12,12 +12,12 @@ mod pruebas;
 
 pub(crate) use caminos::recorrer;
 pub(crate) use ejecutar::{Desenlace, Estado, Memoria, Parada, Pelea};
-pub(crate) use lector::leer_todos;
+pub(crate) use lector::{agregar_eventos, leer_todos};
 pub(crate) use nombres::Nombres;
 
 use super::decorado::{FondoEvento, Vestuario};
 use desert_tiger_core::acciones::intervenciones::ClasePunto;
-use desert_tiger_core::{Caracteristica, ExtremoRelacion, Fecha, TipoRelacion};
+use desert_tiger_core::{Caracteristica, ExtremoRelacion, Fecha, IdNombreEvento, TipoRelacion};
 
 /// A quién o a qué se refiere una frase.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,6 +26,16 @@ pub(super) enum Ref {
     /// Un papel del bloque; el 0 es el protagonista.
     Papel(usize),
     Jugador,
+    /// Un evento en el mundo, por su nombre: puede no haber empezado.
+    Evento(IdNombreEvento),
+}
+/// En qué anda un evento en el mundo.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Marcha {
+    Empezo,
+    Sigue,
+    /// Con el final normalizado, solo si terminó así.
+    Termino(Option<String>),
 }
 /// El otro lado de una relación: alguien, o cualquiera que sea así.
 #[derive(Clone, Debug)]
@@ -70,6 +80,7 @@ pub(super) enum Condicion {
     Puede(Box<Intento>),
     Antes(Fecha),
     Despues(Fecha),
+    Evento(IdNombreEvento, Marcha),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Clase {
@@ -123,6 +134,9 @@ pub(super) enum Cambio {
     Entrar(Ref, Ref),
     Salir(Ref, Ref),
     Encabezar(Ref, Ref),
+    /// Un evento en el mundo.
+    EmpezarEvento(IdNombreEvento),
+    TerminarEvento(IdNombreEvento, Option<String>),
     /// La partida sigue con otro personaje.
     Seguir(Ref),
     /// La acción que estaba por empezar no ocurre.

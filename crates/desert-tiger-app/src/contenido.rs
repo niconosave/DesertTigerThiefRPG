@@ -3282,6 +3282,9 @@ fn validar_relaciones(
                 | TipoRelacion::Sirviente
                 | TipoRelacion::GuardiaDe => "esta relación exige dos Actores",
                 TipoRelacion::IncendiadoPor => "esta relación exige un Lugar u Objeto y un Actor",
+                TipoRelacion::LuchoEn | TipoRelacion::OcurreEn | TipoRelacion::ParteDe => {
+                    "esta relación exige un evento en el mundo"
+                }
                 TipoRelacion::PerteneceA => "esta relación exige un Objeto y un Actor",
                 TipoRelacion::Conectado => "Conectado exige dos Lugares",
                 TipoRelacion::OrigenDe => "OrigenDe exige dos Lugares",

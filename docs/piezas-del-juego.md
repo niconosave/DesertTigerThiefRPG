@@ -32,7 +32,7 @@ relaciones**. Si algo no necesita esas tres cosas, no es un elemento.
 | **Actor colectivo** | Muchos juntos con una identidad: un ejército, una caravana, una jauría. Puede tener líder y llevar actores adentro. | La Compañía de Dahran |
 | **Objeto** | Una cosa que se puede tener, guardar, robar o dar. La riqueza es un objeto. | El tesoro de Miraz |
 | **Concepto** | Una idea que a alguien le importa. No está en ningún lugar, no cambia ni termina. | Recuperar el trono |
-| **Evento en el mundo** | Algo que ocurre y dura: empieza, avanza y termina. Lo crea el juego durante la partida y queda para siempre. La lista es corta: un ataque o un robo no crean ninguno. **Nuevo, sin hacer** ([diseño](./diseno/eventos-en-el-mundo.md)). | La guerra, el sitio de Nuris |
+| **Evento en el mundo** | Algo que ocurre y dura: empieza, avanza y termina. Lo crea el juego durante la partida y queda para siempre. La lista es corta: un ataque o un robo no crean ninguno. ([diseño](./diseno/eventos-en-el-mundo.md)). | La guerra, el sitio de Nuris |
 
 Dos piezas acompañan a los elementos:
 
@@ -103,7 +103,7 @@ Revisado en el código el 2026-12-31.
 | Simulaciones | Ninguna. |
 | Eventos narrativos | Hechos. Se agarran de las acciones de cualquiera. Pueden sumar cambios o impedir la acción antes de que empiece. |
 | Motivos | No existen. Lo más parecido es la conducta del Cazador, el único NPC que viaja por decisión propia. |
-| Eventos en el mundo | No existen. |
+| Eventos en el mundo | Hechos. El único por ahora es la guerra entre Zarabad y Nuris; lo empieza y lo termina un evento narrativo. |
 
 ### 6.2. Los atajos que hay que reemplazar
 

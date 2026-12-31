@@ -277,7 +277,7 @@ fn archivos(dir: &Path, salida: &mut Vec<PathBuf>) -> Result<(), String> {
 pub(crate) fn cargar(
     raiz: &Path,
     claves: &CatalogoClaves,
-    nombres: Nombres,
+    mut nombres: Nombres,
 ) -> Result<Catalogo, String> {
     let dir = raiz.join("events");
     if !dir.exists() {
@@ -459,6 +459,7 @@ pub(crate) fn cargar(
             return Err("clave de evento repetida".into());
         }
     }
+    relato::agregar_eventos(&relatos, &mut nombres);
     for (k, relato) in relato::leer_todos(&relatos, &nombres)? {
         let e = Definicion {
             clave: k.clone(),

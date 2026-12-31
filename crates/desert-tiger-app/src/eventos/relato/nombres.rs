@@ -1,6 +1,6 @@
 use super::prueba::Prueba;
 use desert_tiger_core::encuentros::PiezaEquipo;
-use desert_tiger_core::{Caracteristica, ExtremoRelacion};
+use desert_tiger_core::{Caracteristica, ExtremoRelacion, IdNombreEvento, Mundo};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -17,6 +17,23 @@ pub(crate) struct Nombres {
     /// Las piezas del equipo, por su nombre.
     piezas: BTreeMap<String, PiezaEquipo>,
     pub(super) pruebas: Vec<Arc<Prueba>>,
+    /// Los eventos en el mundo que alguien puede empezar.
+    eventos: Vec<NombreEvento>,
+}
+#[derive(Debug)]
+struct NombreEvento {
+    /// Normalizado y sin artículo.
+    clave: String,
+    /// Para un título: «La guerra del Mar del Viento».
+    nombre: String,
+    /// Para el medio de una frase: «la guerra del Mar del Viento».
+    en_frase: String,
+    /// Cómo puede terminar: normalizado, y como está escrito.
+    finales: BTreeMap<String, String>,
+}
+fn con_inicial(s: &str, f: impl Fn(char) -> String) -> String {
+    let mut c = s.chars();
+    c.next().map_or_else(String::new, |i| f(i) + c.as_str())
 }
 /// Minúsculas, sin acentos, con un solo espacio y sin «al» ni «del».
 pub(super) fn normalizar(s: &str) -> String {
@@ -122,6 +139,57 @@ impl Nombres {
         self.pruebas = super::prueba::leer(texto, self)?;
         Ok(())
     }
+    /// Un evento en el mundo, con el nombre que le puso quien lo empieza.
+    pub fn agregar_evento(&mut self, nombre: &str) {
+        let normal = normalizar(nombre);
+        if self.evento(&normal).is_some() {
+            return;
+        }
+        let con_articulo = sin_articulo(&normal) != normal;
+        self.eventos.push(NombreEvento {
+            clave: sin_articulo(&normal).to_owned(),
+            nombre: con_inicial(nombre, |c| c.to_uppercase().to_string()),
+            en_frase: if con_articulo {
+                con_inicial(nombre, |c| c.to_lowercase().to_string())
+            } else {
+                nombre.to_owned()
+            },
+            finales: BTreeMap::new(),
+        });
+    }
+    /// Una forma en que ese evento puede terminar: «con una tregua».
+    pub fn agregar_final(&mut self, evento: IdNombreEvento, como: &str) {
+        if let Some(e) = evento.indice().and_then(|i| self.eventos.get_mut(i)) {
+            e.finales.insert(normalizar(como), como.to_owned());
+        }
+    }
+    /// `s`, ya normalizada.
+    pub fn evento(&self, s: &str) -> Option<IdNombreEvento> {
+        let s = sin_articulo(s);
+        let i = self.eventos.iter().position(|e| e.clave == s)?;
+        IdNombreEvento::desde_posicion(i).ok()
+    }
+    fn datos_evento(&self, id: IdNombreEvento) -> Option<&NombreEvento> {
+        self.eventos.get(id.indice()?)
+    }
+    pub(super) fn finales(&self, id: IdNombreEvento) -> impl Iterator<Item = (&String, &String)> {
+        self.datos_evento(id).into_iter().flat_map(|e| &e.finales)
+    }
+    pub fn nombre_evento(&self, id: IdNombreEvento) -> &str {
+        self.datos_evento(id).map_or("algo", |e| &e.nombre)
+    }
+    pub fn evento_en_frase(&self, id: IdNombreEvento) -> &str {
+        self.datos_evento(id).map_or("algo", |e| &e.en_frase)
+    }
+    /// Como `nombre`, también para un evento en el mundo que ya empezó.
+    pub fn nombre_en<'a>(&'a self, mundo: &Mundo, id: ExtremoRelacion) -> &'a str {
+        match id {
+            ExtremoRelacion::Evento(e) => mundo
+                .evento(e)
+                .map_or("algo", |e| self.evento_en_frase(e.nombre())),
+            id => self.nombre(id),
+        }
+    }
     pub fn rasgo<'a>(&'a self, c: &'a Caracteristica) -> &'a str {
         self.rasgos
             .get(c.como_str())
@@ -131,7 +199,9 @@ impl Nombres {
         self.nombres.get(&id).map_or("alguien", String::as_str)
     }
     pub fn todos(&self) -> impl Iterator<Item = &String> {
-        self.nombres.values()
+        self.nombres
+            .values()
+            .chain(self.eventos.iter().map(|e| &e.nombre))
     }
     pub fn todas_las_caracteristicas(&self) -> impl Iterator<Item = &String> {
         self.caracteristicas.keys()

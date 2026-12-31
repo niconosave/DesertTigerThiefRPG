@@ -315,6 +315,8 @@ impl Programa {
                             t.set("clave", c.clave_concepto(id))?;
                         }
 
+                        // Los eventos en Lua no los conocen.
+                        ExtremoRelacion::Evento(_) => return Ok(Value::Nil),
                         ExtremoRelacion::Actor(a) => {
                             t.set("tipo", "Actor")?;
                             t.set("clave", c.clave_actor(a))?;

@@ -6,16 +6,18 @@ Cuando: el 1 de diciembre de 2025
 Protagonista: Zahrim
 Si: Zahrim está vivo y está libre
 Si: Miraz está vivo
+Si: la guerra del Mar del Viento sigue
 
 == Cómo termina ==
 - Si: Miraz es prisionero de Zahrim
   -> Un solo puerto
-- Si: Miraz es enemigo de Zahrim y está libre
+- Si: Miraz está libre
   -> La tregua
 -> Fin
 
 == Un solo puerto ==
 > Zahrim mata a Miraz
+> la guerra del Mar del Viento termina con la victoria de Zahrim
 
 Mandás traer a Miraz a la plaza. No pide nada. Vos tampoco le ofrecés nada.
 
@@ -31,6 +33,7 @@ Se ve: En la plaza de Zarabad, Zahrim hace matar a Miraz delante de todos. Nadie
 > Miraz ya no es enemigo de Zahrim
 > Zahrim ya no es enemigo de Miraz
 > Zahrim tiene un pacto con Miraz
+> la guerra del Mar del Viento termina con una tregua
 - Si: Dahran está en Nuris
   > la Compañía de Dahran aparece en Zarabad
 

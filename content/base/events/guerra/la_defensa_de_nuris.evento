@@ -6,6 +6,7 @@
 Cuando: el jugador puede elegir qué hacer
 Protagonista: el jugador
 Si: ya pasó Los barcos frente a Nuris
+Si: la guerra del Mar del Viento sigue
 Si: Miraz está vivo y está libre y gobierna Nuris y está en Nuris
 Si: Dahran está vivo y está libre y sirve a Zahrim y está en Nuris
 Si: el jugador está en Nuris y está vivo y está libre y no está incapacitado
@@ -31,6 +32,9 @@ Miraz no insiste. Ya está mirando a otro.
 -> Fin
 
 == La batalla ==
+> el protagonista luchó en la guerra del Mar del Viento
+> Dahran luchó en la guerra del Mar del Viento
+
 Los guardias te hacen lugar en la fila.
 
 Combate: contra Dahran y 8 soldados

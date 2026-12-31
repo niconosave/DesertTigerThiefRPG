@@ -32,6 +32,8 @@ impl IdObjeto {
 identificador!(IdLugar);
 identificador!(IdMapa);
 identificador!(IdConcepto);
+identificador!(IdEvento);
+identificador!(IdNombreEvento);
 identificador!(IdColectivo);
 impl IdColectivo {
     pub fn indice(self) -> Option<usize> {
@@ -40,6 +42,9 @@ impl IdColectivo {
 }
 #[path = "colectivos.rs"]
 mod colectivos;
+#[path = "eventos_mundo.rs"]
+mod eventos_mundo;
+pub use eventos_mundo::{EventoMundo, FinEvento};
 pub use colectivos::{ActorColectivo, ColectivoInicial};
 identificador!(IdRelacion);
 
@@ -284,6 +289,8 @@ pub enum ExtremoRelacion {
     Colectivo(IdColectivo),
     Actor(IdActor),
     Lugar(IdLugar),
+    /// Un evento en el mundo: algo que ocurre y dura.
+    Evento(IdEvento),
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -338,11 +345,17 @@ pub enum TipoRelacion {
     AyudaInteresada,
     /// No confía en él.
     DesconfiaDe,
+    /// Peleó en ese evento en el mundo.
+    LuchoEn,
+    /// Dónde ocurre un evento en el mundo.
+    OcurreEn,
+    /// Un evento en el mundo dentro de otro: el sitio, de la guerra.
+    ParteDe,
 }
 
 impl TipoRelacion {
     /// Cada tipo con su nombre, como se escribe en el contenido.
-    pub const NOMBRES: [(&'static str, TipoRelacion); 37] = [
+    pub const NOMBRES: [(&'static str, TipoRelacion); 40] = [
         ("GuardadoEn", Self::GuardadoEn),
         ("ApresadoEn", Self::ApresadoEn),
         ("LlevadoPor", Self::LlevadoPor),
@@ -380,6 +393,9 @@ impl TipoRelacion {
         ("HermanoDeLeche", Self::HermanoDeLeche),
         ("AyudaInteresada", Self::AyudaInteresada),
         ("DesconfiaDe", Self::DesconfiaDe),
+        ("LuchoEn", Self::LuchoEn),
+        ("OcurreEn", Self::OcurreEn),
+        ("ParteDe", Self::ParteDe),
     ];
     /// El tipo con ese nombre.
     pub fn por_nombre(nombre: &str) -> Option<Self> {
@@ -431,6 +447,9 @@ impl TipoRelacion {
             | Self::HermanoDeLeche
             | Self::AyudaInteresada
             | Self::DesconfiaDe
+            | Self::LuchoEn
+            | Self::OcurreEn
+            | Self::ParteDe
             | Self::Conectado
             | Self::Abarca
             | Self::OrigenDe
@@ -451,7 +470,7 @@ impl TipoRelacion {
     }
 
     pub fn admite_extremos(self, origen: ExtremoRelacion, destino: ExtremoRelacion) -> bool {
-        use ExtremoRelacion::{Actor, Colectivo, Concepto, Lugar, Objeto};
+        use ExtremoRelacion::{Actor, Colectivo, Concepto, Evento, Lugar, Objeto};
         match self {
             Self::GuardadoEn => matches!(
                 (origen, destino),
@@ -468,6 +487,9 @@ impl TipoRelacion {
             Self::Desea | Self::Debe | Self::Necesita | Self::EsLlamadoA => {
                 matches!((origen, destino), (Actor(_), Concepto(_) | Objeto(_)))
             }
+            Self::LuchoEn => matches!((origen, destino), (Actor(_), Evento(_))),
+            Self::OcurreEn => matches!((origen, destino), (Evento(_), Lugar(_))),
+            Self::ParteDe => matches!((origen, destino), (Evento(_), Evento(_))),
             Self::Conoce | Self::Gobierna | Self::ComerciaCon => {
                 matches!((origen, destino), (Actor(_), Lugar(_)))
             }
@@ -699,6 +721,9 @@ pub struct Mundo {
     relaciones_por_lugar: Vec<Vec<IdRelacion>>,
     relaciones_por_actor: Vec<Vec<IdRelacion>>,
     relaciones_por_concepto: Vec<Vec<IdRelacion>>,
+    /// Los eventos en el mundo, en el orden en que empezaron. Ninguno se borra.
+    eventos: Vec<EventoMundo>,
+    relaciones_por_evento: Vec<Vec<IdRelacion>>,
     rutas: Rutas,
     lugares_conocidos_por_actor: Vec<Vec<IdLugar>>,
     progenitores_por_actor: Vec<Progenitores>,
@@ -1026,6 +1051,8 @@ impl Mundo {
                     ExtremoRelacion::Lugar(lugar) => resolver_lugar(&lugares, lugar).is_some(),
                     ExtremoRelacion::Concepto(id) => id.indice().is_some_and(|i| i < cantidad),
                     ExtremoRelacion::Colectivo(id) => colectivos.iter().any(|c| c.id == id),
+                    // Se crean durante la partida.
+                    ExtremoRelacion::Evento(_) => false,
                 };
                 if !existe {
                     return Err(ErrorConstruirMundo::ExtremoRelacionDesconocido {
@@ -1109,6 +1136,7 @@ impl Mundo {
                     ExtremoRelacion::Concepto(c) => {
                         relaciones_por_concepto[c.indice().expect("Concepto validado")].push(id)
                     }
+                    ExtremoRelacion::Evento(_) => {}
                 }
             }
             if let (ExtremoRelacion::Actor(a), ExtremoRelacion::Lugar(l)) =
@@ -1158,6 +1186,8 @@ impl Mundo {
             relaciones_por_lugar,
             relaciones_por_actor,
             relaciones_por_concepto,
+            eventos: vec![],
+            relaciones_por_evento: vec![],
             rutas,
             lugares_conocidos_por_actor,
         };
@@ -1267,6 +1297,7 @@ impl Mundo {
         self.relaciones_por_objeto = vec![vec![]; self.objetos.len()];
         self.relaciones_por_colectivo = vec![vec![]; self.colectivos.len()];
         self.relaciones_por_concepto.iter_mut().for_each(Vec::clear);
+        self.relaciones_por_evento = vec![vec![]; self.eventos.len()];
         for r in &self.relaciones {
             for e in [r.origen, r.destino] {
                 match e {
@@ -1284,6 +1315,9 @@ impl Mundo {
                     }
                     ExtremoRelacion::Concepto(c) => {
                         self.relaciones_por_concepto[c.indice().unwrap()].push(r.id)
+                    }
+                    ExtremoRelacion::Evento(e) => {
+                        self.relaciones_por_evento[e.indice().unwrap()].push(r.id)
                     }
                 }
             }
@@ -1337,6 +1371,10 @@ impl Mundo {
                 .map(Vec::as_slice),
             ExtremoRelacion::Concepto(id) => self
                 .relaciones_por_concepto
+                .get(id.indice()?)
+                .map(Vec::as_slice),
+            ExtremoRelacion::Evento(id) => self
+                .relaciones_por_evento
                 .get(id.indice()?)
                 .map(Vec::as_slice),
             ExtremoRelacion::Actor(actor) => {
@@ -1591,6 +1629,7 @@ impl Mundo {
         let mut globales = self.variables_globales.clone();
         let mut lugares_virtuales = self.lugares.clone();
         let mut objetos_virtuales = self.objetos.clone();
+        let mut eventos = self.eventos.clone();
         let mut cambios = Vec::with_capacity(lote.operaciones.len());
 
         for operacion in lote.operaciones {
@@ -1639,6 +1678,18 @@ impl Mundo {
                     for actor in std::iter::once(actor).chain(suyos) {
                         grupo.integrantes.push(actor);
                         cambios.push(CambioConfirmado::CompaneroIncorporado { actor, lider });
+                    }
+                }
+                OperacionMundo::EmpezarEvento { nombre } => {
+                    if let Some(evento) = eventos_mundo::empezar(&mut eventos, nombre, self.fecha)? {
+                        cambios.push(CambioConfirmado::EventoEmpezado { evento });
+                    }
+                }
+                OperacionMundo::TerminarEvento { nombre, como } => {
+                    if let Some(evento) =
+                        eventos_mundo::terminar(&mut eventos, nombre, self.fecha, como)
+                    {
+                        cambios.push(CambioConfirmado::EventoTerminado { evento });
                     }
                 }
                 OperacionMundo::EstablecerGlobal { clave, valor } => {
@@ -2110,7 +2161,9 @@ impl Mundo {
                             resolver_actor_mut(&mut actores_virtuales, id)
                                 .map(|a| &mut a.caracteristicas)
                         }
-                        ExtremoRelacion::Colectivo(_) | ExtremoRelacion::Concepto(_) => None,
+                        ExtremoRelacion::Colectivo(_)
+                        | ExtremoRelacion::Concepto(_)
+                        | ExtremoRelacion::Evento(_) => None,
                     }
                     .ok_or(ErrorOperacionMundo::ElementoDesconocido { elemento })?;
                     let cambio = if presente {
@@ -2263,6 +2316,10 @@ impl Mundo {
         if cambian_rutas {
             candidato.rutas = Rutas::calcular(&candidato.lugares, &candidato.relaciones);
         }
+        candidato
+            .relaciones_por_evento
+            .resize_with(eventos.len(), Vec::new);
+        candidato.eventos = eventos;
         candidato.relaciones_por_actor = por_actor;
         candidato.relaciones_por_lugar = por_lugar;
         candidato.lugares_conocidos_por_actor = conocidos;
@@ -2296,6 +2353,15 @@ pub struct TrasladoConfirmado {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OperacionMundo {
+    /// Empieza un evento en el mundo. Si ya está ocurriendo, no hace nada.
+    EmpezarEvento {
+        nombre: IdNombreEvento,
+    },
+    /// Termina el que está ocurriendo con ese nombre, si hay uno.
+    TerminarEvento {
+        nombre: IdNombreEvento,
+        como: Option<String>,
+    },
     /// La partida sigue con otro personaje, vivo y en el mapa.
     CambiarJugador {
         actor: IdActor,
@@ -2446,6 +2512,12 @@ impl CambiosConfirmados {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CambioConfirmado {
+    EventoEmpezado {
+        evento: IdEvento,
+    },
+    EventoTerminado {
+        evento: IdEvento,
+    },
     ElementoSituado {
         elemento: ExtremoRelacion,
         destino: ExtremoRelacion,
@@ -4245,6 +4317,50 @@ mod pruebas {
         mundo.aplicar_lote(uno(unir)).unwrap();
         mundo.trasladar(id_actor(0), id_lugar(1)).unwrap();
         assert_eq!(mundo.ubicacion_actor(id_actor(1)), Some(id_lugar(1)));
+    }
+
+    #[test]
+    fn un_sitio_es_parte_de_una_guerra_y_puede_repetirse() {
+        let mut mundo = Mundo::nuevo(datos_validos()).unwrap();
+        let nombre = |i| IdNombreEvento::desde_posicion(i).unwrap();
+        let (guerra, sitio) = (nombre(0), nombre(1));
+        let empezar = |m: &mut Mundo, nombre| {
+            m.aplicar_lote(LoteOperaciones::uno(OperacionMundo::EmpezarEvento { nombre }))
+                .unwrap()
+                .en_vec()
+                .len()
+        };
+        assert_eq!(empezar(&mut mundo, guerra), 1);
+        assert_eq!(empezar(&mut mundo, sitio), 1);
+        // Ya está ocurriendo.
+        assert_eq!(empezar(&mut mundo, sitio), 0);
+        let id = |m: &Mundo, n| ExtremoRelacion::Evento(m.evento_llamado(n).unwrap().id());
+        let primero = id(&mundo, sitio);
+        for (tipo, destino) in [
+            (TipoRelacion::ParteDe, id(&mundo, guerra)),
+            (TipoRelacion::OcurreEn, ExtremoRelacion::Lugar(id_lugar(0))),
+        ] {
+            mundo
+                .aplicar_lote(LoteOperaciones::uno(OperacionMundo::CrearRelacion {
+                    tipo,
+                    origen: primero,
+                    destino,
+                    mercancia: None,
+                }))
+                .unwrap();
+        }
+        mundo
+            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::TerminarEvento {
+                nombre: sitio,
+                como: None,
+            }))
+            .unwrap();
+        // Otro sitio con el mismo nombre es otro: el primero queda.
+        assert_eq!(empezar(&mut mundo, sitio), 1);
+        assert_ne!(id(&mundo, sitio), primero);
+        assert_eq!(mundo.eventos().len(), 3);
+        assert_eq!(mundo.relaciones_de(primero).unwrap().len(), 2);
+        assert!(mundo.relaciones_de(id(&mundo, sitio)).unwrap().is_empty());
     }
 
     #[test]

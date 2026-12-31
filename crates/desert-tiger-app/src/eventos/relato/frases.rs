@@ -1,10 +1,13 @@
 //! La lista cerrada de frases: condiciones, cambios y búsquedas.
 use super::nombres::{Nombres, normalizar, parecida};
 use super::{
-    Busqueda, Cambio, Clase, Comparacion, Condicion, Filtro, Otro, Parte, Ref, Texto, Unidad,
+    Busqueda, Cambio, Clase, Comparacion, Condicion, Filtro, Marcha, Otro, Parte, Ref, Texto,
+    Unidad,
 };
 use super::{DeAccion, Verbo};
-use desert_tiger_core::{Caracteristica, ExtremoRelacion, Fecha, Mes, TipoRelacion as T};
+use desert_tiger_core::{
+    Caracteristica, ExtremoRelacion, Fecha, IdNombreEvento, Mes, TipoRelacion as T,
+};
 use std::collections::BTreeSet;
 
 /// Cada relación con su frase. `@` es «o» u «a»; con `true` se lee al revés.
@@ -53,6 +56,9 @@ const RELACIONES: &[(&str, &[(T, bool)])] = &[
     ("es herman@ de leche de", &[(T::HermanoDeLeche, false)]),
     ("ayuda por interes a", &[(T::AyudaInteresada, false)]),
     ("desconfia de", &[(T::DesconfiaDe, false)]),
+    ("lucho en", &[(T::LuchoEn, false)]),
+    ("ocurre en", &[(T::OcurreEn, false)]),
+    ("es parte de", &[(T::ParteDe, false)]),
     ("lleva a", &[(T::LlevadoPor, true)]),
     ("lleva", &[(T::LlevadoPor, true)]),
 ];
@@ -149,6 +155,9 @@ impl Lengua<'_> {
         }
         if sin == "jugador" {
             return Ok(Some(Ref::Jugador));
+        }
+        if let Some(e) = self.nombres.evento(s) {
+            return Ok(Some(Ref::Evento(e)));
         }
         Ok(self.nombres.buscar(s)?.map(Ref::Fijo))
     }
@@ -354,9 +363,41 @@ impl Lengua<'_> {
             None => Ok(None),
         }
     }
+    /// «empezó», «sigue», «terminó», «terminó con una tregua».
+    fn marcha(&self, e: IdNombreEvento, s: &str) -> R<Option<Marcha>> {
+        Ok(Some(match s {
+            "empezo" => Marcha::Empezo,
+            "sigue" => Marcha::Sigue,
+            "termino" => Marcha::Termino(None),
+            s => {
+                let Some(como) = tras(s, "termino") else {
+                    return Ok(None);
+                };
+                if self.nombres.finales(e).all(|(k, _)| k != como) {
+                    // Puede ser «terminó y Miraz está vivo»: se corta afuera.
+                    if cortar(como, "y").len() > 1 || como.starts_with(['y', 'o']) {
+                        return Ok(None);
+                    }
+                    let nombre = self.nombres.evento_en_frase(e);
+                    return Err(match parecida(como, self.nombres.finales(e).map(|f| f.1)) {
+                        Some(p) => {
+                            format!("{nombre} nunca termina «{como}». ¿Quisiste decir «{p}»?")
+                        }
+                        None => format!("{nombre} nunca termina «{como}»"),
+                    });
+                }
+                Marcha::Termino(Some(como.to_owned()))
+            }
+        }))
+    }
     fn predicado(&self, a: Ref, s: &str) -> R<Option<Condicion>> {
         if let Some(r) = tras(s, "no") {
             return Ok(self.predicado(a, r)?.map(|c| Condicion::No(Box::new(c))));
+        }
+        if let Ref::Evento(e) = a
+            && let Some(m) = self.marcha(e, s)?
+        {
+            return Ok(Some(Condicion::Evento(e, m)));
         }
         let muerto = || {
             Caracteristica::nueva("muerto".into())
@@ -523,6 +564,7 @@ impl Lengua<'_> {
                     }
                     (Verbo::Robar, Some(Ref::Fijo(o))) => matches!(o, ExtremoRelacion::Objeto(_)),
                     (Verbo::Robar | Verbo::Viajar | Verbo::Acampar, Some(_)) => false,
+                    (_, Some(Ref::Evento(_))) => false,
                     (_, Some(Ref::Fijo(o))) => matches!(o, ExtremoRelacion::Actor(_)),
                     _ => true,
                 };
@@ -602,6 +644,15 @@ impl Lengua<'_> {
         }
     }
     fn cambio_de(&self, a: Ref, s: &str) -> R<Option<Cambio>> {
+        if let Ref::Evento(e) = a {
+            if s == "empieza" {
+                return Ok(Some(Cambio::EmpezarEvento(e)));
+            }
+            if let Some(como) = tras(s, "termina") {
+                let como = self.nombres.finales(e).find(|(k, _)| *k == como);
+                return Ok(Some(Cambio::TerminarEvento(e, como.map(|c| c.1.clone()))));
+            }
+        }
         // «ya no es», «deja de ser», «pasa a ser» y «queda» dicen lo mismo que
         // la condición, con el cambio.
         let (s, crear) = if let Some(r) = tras(s, "ya no") {

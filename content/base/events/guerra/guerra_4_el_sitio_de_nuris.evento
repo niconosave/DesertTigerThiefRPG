@@ -7,7 +7,8 @@ Cuando: el 1 de septiembre de 2025
 Protagonista: Dahran
 Si: Dahran está vivo y está libre y sirve a Zahrim
 Si: Zahrim está vivo y está libre
-Si: Miraz está vivo y está libre y gobierna Nuris y es enemigo de Zahrim
+Si: Miraz está vivo y está libre y gobierna Nuris
+Si: la guerra del Mar del Viento sigue
 
 == Los barcos frente a Nuris ==
 > la Compañía de Dahran aparece en Nuris

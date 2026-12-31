@@ -8,6 +8,7 @@ Cuando: pasa el tiempo
 Protagonista: el jugador
 Primero: sí
 Si: pasaron 3 días desde Los barcos frente a Nuris
+Si: la guerra del Mar del Viento sigue
 Si: Miraz está vivo y está libre y gobierna Nuris y está en Nuris
 Si: Zahrim está vivo y está libre
 Si: Dahran está vivo y está libre y sirve a Zahrim y está en la Compañía de Dahran
@@ -44,6 +45,9 @@ Con la primera luz se tocan las maderas. En el muelle hay carros cruzados, y atr
 los carros, hombres que viven ahí.
 
 Dahran: ¡Ahora!
+
+> el protagonista luchó en la guerra del Mar del Viento
+> Dahran luchó en la guerra del Mar del Viento
 
 Combate: contra Idris, Qasim y 6 soldados
 Aliados: Dahran, Yazid, Kesha, Bakri y 4 guardias

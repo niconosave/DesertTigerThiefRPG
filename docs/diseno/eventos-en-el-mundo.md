@@ -1,6 +1,6 @@
 # Eventos en el mundo, motivos y asedios
 
-Estado: **en curso** (2026-12-31). Hecho el paso 1 de §10, los momentos. Es el diseño de cómo la guerra entre
+Estado: **en curso** (2026-12-31). Hechos los pasos 1 y 2 de §10: los momentos y el evento en el mundo. Es el diseño de cómo la guerra entre
 Zarabad y Nuris ocurre sola, y de cómo la vive el jugador sea quien sea. Lo marcado
 *(agregado mío)* es propuesta del asistente. Las definiciones de cada pieza están en
 [las piezas del juego](../piezas-del-juego.md).
@@ -129,6 +129,20 @@ Todo lo demás son relaciones:
 
 Con eso, un evento narrativo puede preguntar «hay un sitio en Nuris» o «Ashur luchó en la
 guerra», y la crónica del final puede contarlo.
+
+### 4.1. Lo que se hizo (2026-12-31)
+
+- **La guerra del Mar del Viento existe.** Empieza el 1 de marzo con «El mar cerrado» y
+  termina el 1 de diciembre, con la victoria de Zahrim o con una tregua.
+- **Los eventos le preguntan a la guerra** si empezó, si sigue y cómo terminó. Antes miraban
+  si ya había pasado cierta escena, o si Miraz y Zahrim eran enemigos.
+- **Relaciones hechas:** *luchó en*, *ocurre en* y *es parte de*. El jugador, Dahran y
+  Qasim quedan con *luchó en* si pelean por Nuris. Las de quién ordena, quién lleva y quién defiende van con el asedio.
+- **Se ve** en la crónica del final y en las fichas.
+
+**Falta, para los pasos siguientes:** en qué momento va, que se agrega con el asedio. Y si
+Zahrim o Miraz mueren antes de diciembre, hoy nadie termina la guerra: queda abierta. Se
+arregla en el paso 7, cuando quien hereda el gobierno herede también la guerra.
 
 ## 5. Asediar, en su versión simple *(agregado mío)*
 
@@ -347,7 +361,7 @@ El usuario pidió empezar por lo más básico, de lo que depende lo demás. El d
 | | Qué | Por qué en ese lugar |
 |---|---|---|
 | 1 | ~~**Los momentos** (§8)~~ Hecho (§8.2) | Todo lo que reacciona a una acción depende de esto. |
-| 2 | **El evento en el mundo** (§4), probado con la guerra | El asedio va a ser uno, y las relaciones apuntan a él. |
+| 2 | ~~**El evento en el mundo** (§4), probado con la guerra~~ Hecho (§4.1) | El asedio va a ser uno, y las relaciones apuntan a él. |
 | 3 | **Viajar,** para los NPC y los colectivos, con sus días | La flota tiene que poder llegar. |
 | 4 | **Asediar** (§5), con el proceso de la ciudad que cambia de manos | Usa los tres anteriores. |
 | 5 | **Dar órdenes** | Tiene que haber algo que ordenar. |

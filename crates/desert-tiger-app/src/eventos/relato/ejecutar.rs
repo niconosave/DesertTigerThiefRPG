@@ -3,7 +3,7 @@
 use super::nombres::{Nombres, normalizar};
 use super::{
     Bloque, Busqueda, Cambio, Clase, Comparacion, Condicion, Cuando, Filtro, GANAS, Hecho,
-    Instruccion as I, Intento, Otro, Parte, Quien, RIESGOS, Ref, Texto, Unidad,
+    Instruccion as I, Intento, Marcha, Otro, Parte, Quien, RIESGOS, Ref, Texto, Unidad,
 };
 use super::{ParteAccion, Verbo};
 use crate::eventos::Decorado;
@@ -258,6 +258,7 @@ impl Mirada<'_> {
             Ref::Fijo(e) => Some(e),
             Ref::Papel(i) => self.papeles.get(i).copied().flatten(),
             Ref::Jugador => Some(E::Actor(self.mundo.actor_jugador())),
+            Ref::Evento(n) => self.mundo.evento_llamado(n).map(|e| E::Evento(e.id())),
         }
     }
     fn persona(&self, r: Ref) -> Option<IdActor> {
@@ -277,7 +278,7 @@ impl Mirada<'_> {
                 .mundo
                 .objeto(o)
                 .is_some_and(|o| o.caracteristicas().any(|x| x == c)),
-            E::Concepto(_) | E::Colectivo(_) => false,
+            E::Concepto(_) | E::Colectivo(_) | E::Evento(_) => false,
         }
     }
     /// Los que tienen esa relación con `a`.
@@ -397,6 +398,19 @@ impl Mirada<'_> {
             Condicion::Puede(i) => self.quien_la_hace(i).is_some(),
             Condicion::Antes(f) => self.mundo.fecha() < *f,
             Condicion::Despues(f) => self.mundo.fecha() > *f,
+            Condicion::Evento(n, m) => {
+                self.mundo
+                    .evento_llamado(*n)
+                    .is_some_and(|e| match (m, e.fin()) {
+                        (Marcha::Empezo, _) => true,
+                        (Marcha::Sigue, fin) => fin.is_none(),
+                        (Marcha::Termino(_), None) => false,
+                        (Marcha::Termino(None), Some(_)) => true,
+                        (Marcha::Termino(Some(como)), Some(f)) => {
+                            f.como.as_deref().is_some_and(|c| normalizar(c) == *como)
+                        }
+                    })
+            }
         }
     }
     /// Quién intenta la prueba y cuánto suma, si alguien puede.
@@ -500,12 +514,18 @@ impl Mirada<'_> {
         t.iter()
             .map(|p| match p {
                 Parte::Fija(s) => s.as_str(),
-                Parte::Nombre(r) => self.quien(*r).map_or("alguien", |e| nombres.nombre(e)),
+                Parte::Nombre(Ref::Evento(n)) => nombres.evento_en_frase(*n),
+                Parte::Nombre(r) => self
+                    .quien(*r)
+                    .map_or("alguien", |e| nombres.nombre_en(self.mundo, e)),
             })
             .collect()
     }
     fn exigir(&self, r: Ref) -> Result<E, String> {
-        self.quien(r).ok_or_else(|| "un papel quedó vacío".into())
+        self.quien(r).ok_or_else(|| match r {
+            Ref::Evento(_) => "ese evento en el mundo todavía no empezó".into(),
+            _ => "un papel quedó vacío".into(),
+        })
     }
     /// Lo que hay que hacerle al mundo.
     fn operaciones(&self, c: &Cambio) -> Result<Vec<Op>, String> {
@@ -672,6 +692,11 @@ impl Mirada<'_> {
             Cambio::Salir(a, c) => vec![Op::SalirActorDeColectivo {
                 actor: persona(a)?,
                 colectivo: self.exigir(*c).and_then(compania)?,
+            }],
+            Cambio::EmpezarEvento(nombre) => vec![Op::EmpezarEvento { nombre: *nombre }],
+            Cambio::TerminarEvento(nombre, como) => vec![Op::TerminarEvento {
+                nombre: *nombre,
+                como: como.clone(),
             }],
             Cambio::Encabezar(a, c) => vec![Op::EstablecerLiderColectivo {
                 lider: Some(persona(a)?),

@@ -7,10 +7,12 @@ Protagonista: Dahran
 Si: ya pasó Los barcos frente a Nuris
 Si: Dahran está vivo y está libre y sirve a Zahrim
 Si: Zahrim está vivo y está libre
-Si: Miraz está vivo y está libre y gobierna Nuris y es enemigo de Zahrim
+Si: Miraz está vivo y está libre y gobierna Nuris
+Si: la guerra del Mar del Viento sigue
 
 == El asalto a Nuris ==
 > la Compañía de Dahran aparece en Nuris
+> Dahran luchó en la guerra del Mar del Viento
 > Miraz ya no gobierna Nuris
 > Zahrim gobierna Nuris
 > Miraz queda preso de Zahrim
@@ -22,6 +24,7 @@ sí.
 Se ve: Con la primera luz, los hombres de Dahran saltan al muelle de Nuris. Al mediodía bajan los estandartes de Miraz y a él se lo llevan atado, rumbo a Zarabad.
 
 - Si: Qasim está vivo y es guardia de Miraz y está libre y está en Nuris
+  > Qasim luchó en la guerra del Mar del Viento
   > Dahran mata a Qasim
 
   Qasim no suelta la puerta. Lo matás ahí mismo.

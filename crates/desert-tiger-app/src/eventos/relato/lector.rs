@@ -115,12 +115,7 @@ fn titulo_escena(s: &str) -> Option<&str> {
 fn notas(texto: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     let (mut propias, mut mundo) = (BTreeSet::new(), BTreeSet::new());
     for l in texto.lines() {
-        // También «Sale mal: > anotar: …», en la misma línea.
-        let l = l.trim();
-        let Some(c) = l
-            .strip_prefix('>')
-            .or_else(|| l.split_once(": >").map(|(_, c)| c))
-        else {
+        let Some(c) = cambio_escrito(l) else {
             continue;
         };
         let c = normalizar(c);
@@ -133,6 +128,38 @@ fn notas(texto: &str) -> (BTreeSet<String>, BTreeSet<String>) {
         }
     }
     (propias, mundo)
+}
+/// Los eventos en el mundo que los archivos empiezan, y cómo los terminan.
+pub(crate) fn agregar_eventos(archivos: &[(String, String, String)], nombres: &mut Nombres) {
+    let cambios = || {
+        archivos
+            .iter()
+            .flat_map(|(_, _, t)| t.lines())
+            .filter_map(cambio_escrito)
+            .map(|c| c.trim().trim_end_matches('.'))
+    };
+    for c in cambios() {
+        // Con el nombre de otra cosa no se confunde: «empieza» no es un cambio
+        // que le pueda pasar.
+        if let Some(n) = c.strip_suffix(" empieza")
+            && matches!(nombres.buscar(&normalizar(n)), Ok(None))
+        {
+            nombres.agregar_evento(n);
+        }
+    }
+    for c in cambios() {
+        if let Some((n, como)) = c.split_once(" termina ")
+            && let Some(e) = nombres.evento(&normalizar(n))
+        {
+            nombres.agregar_final(e, como.trim());
+        }
+    }
+}
+/// Lo que va después de `>`; también en «Sale mal: > anotar: …».
+fn cambio_escrito(l: &str) -> Option<&str> {
+    let l = l.trim();
+    l.strip_prefix('>')
+        .or_else(|| l.split_once(": >").map(|(_, c)| c))
 }
 
 struct Lector<'a> {

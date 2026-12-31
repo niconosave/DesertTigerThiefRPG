@@ -1,7 +1,9 @@
 //! La crónica: lo que pasó en la partida, en orden. No la escribe nadie: sale de
 //! comparar cómo está el mundo con cómo estaba. Se muestra al terminar.
 use crate::eventos::relato::Nombres;
-use desert_tiger_core::{ExtremoRelacion as E, Fecha, IdActor, IdLugar, Mundo, TipoRelacion as T};
+use desert_tiger_core::{
+    EventoMundo, ExtremoRelacion as E, Fecha, IdActor, IdLugar, Mundo, TipoRelacion as T,
+};
 use std::collections::BTreeSet;
 
 /// Algo que pasó.
@@ -20,6 +22,7 @@ struct Foto {
     relaciones: BTreeSet<(T, E, E)>,
     muertos: BTreeSet<IdActor>,
     companias: Vec<(E, IdLugar)>,
+    eventos: Vec<EventoMundo>,
 }
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Cronica {
@@ -31,6 +34,7 @@ fn foto(m: &Mundo) -> Foto {
     let jugador = m.actor_jugador();
     Foto {
         jugador,
+        eventos: m.eventos().to_vec(),
         grupo: m.grupo().integrantes().iter().copied().collect(),
         relaciones: m
             .relaciones()
@@ -150,6 +154,23 @@ impl Cronica {
                 .any(|(t, x, _)| matches!(t, T::PrisioneroDe | T::EsclavoDe) && *x == a)
         };
         let mut frases: Vec<(E, String)> = vec![];
+        for (i, e) in ahora.eventos.iter().enumerate() {
+            let (de, nombre) = (E::Evento(e.id()), nombres.evento_en_frase(e.nombre()));
+            if antes.eventos.get(i).is_none() {
+                frases.push((de, format!("Empieza {nombre}.")));
+            }
+            if let Some(fin) = e.fin()
+                && antes.eventos.get(i).is_none_or(|a| a.fin().is_none())
+            {
+                frases.push((
+                    de,
+                    match &fin.como {
+                        Some(como) => format!("Termina {nombre}, {como}."),
+                        None => format!("Termina {nombre}."),
+                    },
+                ));
+            }
+        }
         // Primero las muertes, que explican lo demás.
         for &a in ahora.muertos.difference(&antes.muertos) {
             let a = E::Actor(a);
@@ -238,6 +259,10 @@ impl Cronica {
         for (de, frase) in frases {
             let lugar = match de {
                 E::Lugar(l) => Some(l),
+                E::Evento(_) => m.relaciones().iter().find_map(|r| match r.extremos() {
+                    (e, E::Lugar(l)) if e == de && r.tipo() == T::OcurreEn => Some(l),
+                    _ => None,
+                }),
                 e => m.ubicacion_elemento(e),
             };
             self.anotar(fecha, lugar, frase);
@@ -258,6 +283,11 @@ const MESES: [&str; 12] = [
     "noviembre",
     "diciembre",
 ];
+/// «1 de marzo de 2025».
+pub(crate) fn escribir_fecha(f: Fecha) -> String {
+    let mes = MESES[usize::from(f.mes().numero()) - 1];
+    format!("{} de {mes} de {}", f.dia(), f.anio())
+}
 /// La crónica para leer: cada día, con lo que pasó debajo.
 pub fn escribir_cronica(entradas: &[EntradaCronica]) -> String {
     let mut lineas: Vec<String> = vec![];
@@ -268,12 +298,7 @@ pub fn escribir_cronica(entradas: &[EntradaCronica]) -> String {
                 lineas.push(String::new());
             }
             dia = Some(e.fecha);
-            lineas.push(format!(
-                "{} de {} de {}",
-                e.fecha.dia(),
-                MESES[usize::from(e.fecha.mes().numero()) - 1],
-                e.fecha.anio()
-            ));
+            lineas.push(escribir_fecha(e.fecha));
         }
         lineas.push(e.texto.clone());
     }
