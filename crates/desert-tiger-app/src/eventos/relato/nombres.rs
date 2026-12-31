@@ -1,6 +1,8 @@
 use super::prueba::Prueba;
 use desert_tiger_core::encuentros::PiezaEquipo;
-use desert_tiger_core::{Caracteristica, ExtremoRelacion, IdNombreEvento, Mundo};
+use desert_tiger_core::{
+    Caracteristica, ExtremoRelacion, FinAsedio, IdLugar, IdNombreEvento, Mundo,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -19,6 +21,8 @@ pub(crate) struct Nombres {
     pub(super) pruebas: Vec<Arc<Prueba>>,
     /// Los eventos en el mundo que alguien puede empezar.
     eventos: Vec<NombreEvento>,
+    /// Cómo se llama el asedio de cada lugar.
+    sitios: BTreeMap<IdLugar, IdNombreEvento>,
 }
 #[derive(Debug)]
 struct NombreEvento {
@@ -156,6 +160,21 @@ impl Nombres {
             },
             finales: BTreeMap::new(),
         });
+    }
+    /// El asedio de ese lugar: «El sitio de Nuris».
+    pub fn agregar_sitio(&mut self, lugar: IdLugar, nombre: &str) {
+        let nombre = format!("El sitio de {nombre}");
+        self.agregar_evento(&nombre);
+        let Some(id) = self.evento(&normalizar(&nombre)) else {
+            return;
+        };
+        for fin in FinAsedio::TODOS {
+            self.agregar_final(id, fin.como());
+        }
+        self.sitios.insert(lugar, id);
+    }
+    pub(super) fn sitio(&self, lugar: IdLugar) -> Option<IdNombreEvento> {
+        self.sitios.get(&lugar).copied()
     }
     /// Una forma en que ese evento puede terminar: «con una tregua».
     pub fn agregar_final(&mut self, evento: IdNombreEvento, como: &str) {

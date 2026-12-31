@@ -4,11 +4,17 @@ use super::*;
 
 /// Una partida con esos eventos, y lo que se mostró al ir a un lugar.
 fn contar(p: &mut Partida) -> Vec<String> {
+    contar_mirando(p, |_| {})
+}
+fn contar_mirando(p: &mut Partida, opcion: impl Fn(&str)) -> Vec<String> {
     let mut dicho = vec![];
     for _ in 0..500 {
         match p.vista() {
             VistaSesion::Disponible(_) => return dicho,
             VistaSesion::PresentandoEvento(v) => dicho.push(v.texto),
+            VistaSesion::EsperandoDecisionEvento(v) => {
+                v.opciones.iter().for_each(|o| opcion(&o.texto));
+            }
             _ => {}
         }
         seguir(p, 0);
@@ -322,6 +328,36 @@ fn en_un_salto_largo_las_citas_y_los_viajes_van_en_orden() {
         ],
         con_companias,
     );
+    assert_eq!(pasar(&mut p, 90, |_| {}), ["Ya está."]);
+}
+/// La Compañía de Dahran llega a Nuris y la asedia, con las reglas de siempre.
+fn asediar(mas: &[&str], prepara: impl Fn(&mut Partida)) -> (Fixture, Partida, Vec<String>) {
+    asediar_mirando(mas, prepara, |_| {})
+}
+/// También mira las opciones que le dan al jugador.
+fn asediar_mirando(
+    mas: &[&str],
+    prepara: impl Fn(&mut Partida),
+    opcion: impl Fn(&str),
+) -> (Fixture, Partida, Vec<String>) {
+    let reglas = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../content/base/events/generales/el_asedio.evento"),
+    )
+    .unwrap();
+    let orden = evento(
+        "el 1 de marzo de 2025",
+        "> la Compañía de Dahran aparece en Nuris\n> Dahran asedia Nuris",
+    );
+    let mut eventos = vec![reglas.as_str(), orden.as_str()];
+    eventos.extend(mas);
+    let (f, mut p) = con_eventos(&eventos, con_companias);
+    prepara(&mut p);
+    let dicho = pasar(&mut p, 60, opcion);
+    (f, p, dicho)
+}
+/// Pasan los días de una vez.
+fn pasar(p: &mut Partida, dias: u32, opcion: impl Fn(&str)) -> Vec<String> {
     p.inicio = InstanteAccion {
         fecha: p.mundo.fecha(),
         fraccion: p.resto,
@@ -330,11 +366,102 @@ fn en_un_salto_largo_las_citas_y_los_viajes_van_en_orden() {
         &mut p.mundo,
         &mut p.resto,
         desert_tiger_core::TiempoAccion {
-            duracion: Duracion::desde_dias(90),
+            duracion: Duracion::desde_dias(dias),
             fraccion: FraccionDia::CERO,
         },
     )
     .unwrap();
     p.empezar_turno_npc().unwrap();
-    assert_eq!(contar(&mut p), ["Ya está."]);
+    contar_mirando(p, opcion)
+}
+fn sitio(p: &Partida) -> desert_tiger_core::EventoMundo {
+    let e = p.mundo.eventos();
+    assert_eq!(e.len(), 1);
+    e[0].clone()
+}
+fn gobernante(p: &Partida) -> Vec<IdActor> {
+    p.mundo.gobernantes(lugar(p, "nuris")).collect()
+}
+fn jugar_como(p: &mut Partida, k: &str) {
+    let actor = p.contenido.claves().actor_por_clave(k).unwrap();
+    p.mundo
+        .aplicar_lote(desert_tiger_core::LoteOperaciones::uno(
+            desert_tiger_core::OperacionMundo::CambiarJugador { actor },
+        ))
+        .unwrap();
+}
+fn esta_sitiada(p: &Partida) -> bool {
+    p.mundo
+        .lugar(lugar(p, "nuris"))
+        .unwrap()
+        .caracteristicas()
+        .any(|c| matches!(c.como_str(), "sitiado" | "hambriento" | "agotado"))
+}
+/// Cae: la ciudad cambia de manos entera, una sola vez, y los eventos se enteran.
+#[test]
+fn un_asedio_que_cae_cambia_la_ciudad_de_manos() {
+    let cae = evento(
+        "alguien sigue asediando Nuris",
+        "> la acción no ocurre\n> Nuris cae",
+    )
+    .replace("Cuando:", "Primero: sí\nCuando:");
+    let toma = evento("Dahran toma Nuris", "> Nadin queda herido");
+    let (_f, p, _) = asediar(&[&cae, &toma], |_| {});
+    let actor = |k: &str| p.contenido.claves().actor_por_clave(k).unwrap();
+    assert_eq!(gobernante(&p), [actor("zahrim")]);
+    assert_eq!(p.mundo.captor_de(actor("miraz")), Some(actor("zahrim")));
+    let fin = sitio(&p).fin().unwrap().clone();
+    assert_eq!(fin.como.as_deref(), Some("con la caída de la ciudad"));
+    // A los diez días, aunque se mire después.
+    assert_eq!((fin.fecha.mes().numero(), fin.fecha.dia()), (3, 11));
+    assert!(!esta_sitiada(&p));
+    assert!(p.mundo.asedios().next().is_none());
+    let nadin = p.mundo.actor(actor("sirviente")).unwrap();
+    assert!(nadin.caracteristicas().any(|c| c.como_str() == "herido"));
+}
+/// Un evento se pone en el lugar de la caída, y la muerte del que lo lleva lo
+/// termina: en los dos casos Nuris no cambia de manos.
+#[test]
+fn un_asedio_fracasa_si_falta_quien_lo_lleva_o_si_un_evento_lo_impide() {
+    let cae = evento(
+        "alguien sigue asediando Nuris",
+        "> la acción no ocurre\n> Nuris cae",
+    )
+    .replace("Cuando:", "Primero: sí\nCuando:");
+    let impide = evento("alguien está por tomar Nuris", "> la acción no ocurre");
+    let muere = evento("el 5 de marzo de 2025", "> Nadin mata a Dahran");
+    for mas in [vec![cae.as_str(), &impide], vec![muere.as_str()]] {
+        let (_f, p, _) = asediar(&mas, |_| {});
+        let miraz = p.contenido.claves().actor_por_clave("miraz").unwrap();
+        assert_eq!(gobernante(&p), [miraz]);
+        assert!(!p.mundo.preso(miraz));
+        let sitio = sitio(&p);
+        assert_eq!(
+            sitio.fin().unwrap().como.as_deref(),
+            Some("sin tomar la ciudad")
+        );
+        assert!(!esta_sitiada(&p));
+    }
+}
+/// El que lleva el asedio, o el que gobierna la ciudad, puede ser el jugador:
+/// las mismas reglas le preguntan a él.
+#[test]
+fn el_jugador_decide_en_un_asedio_de_los_dos_lados() {
+    for (quien, suya, ajena) in [
+        ("dahran", "Asaltar la ciudad", "Rendir la ciudad"),
+        ("miraz", "Rendir la ciudad", "Asaltar la ciudad"),
+    ] {
+        let opciones = std::cell::RefCell::new(vec![]);
+        let (_f, _p, dicho) = asediar_mirando(
+            &[],
+            |p| jugar_como(p, quien),
+            |o| opciones.borrow_mut().push(o.to_owned()),
+        );
+        let opciones = opciones.into_inner();
+        assert!(opciones.iter().any(|o| o == suya), "{quien}: {dicho:?}");
+        assert!(opciones.iter().all(|o| o != ajena), "{quien}: {opciones:?}");
+    }
+    // Lejos, no se entera de nada.
+    let (_f, _p, dicho) = asediar(&[], |_| {});
+    assert!(dicho.is_empty(), "{dicho:?}");
 }

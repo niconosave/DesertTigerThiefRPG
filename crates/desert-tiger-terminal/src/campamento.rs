@@ -478,7 +478,12 @@ fn ruta_relacion(r: &VistaRelacionFicha) -> Ruta {
             | TipoRelacion::AfluenteDe
             | TipoRelacion::OrigenDe => directo(Grupo::Geografia),
             TipoRelacion::Conoce => directo(Grupo::LugaresConocidos),
-            TipoRelacion::LuchoEn | TipoRelacion::OcurreEn | TipoRelacion::ParteDe => {
+            TipoRelacion::LuchoEn
+            | TipoRelacion::OcurreEn
+            | TipoRelacion::ParteDe
+            | TipoRelacion::OrdenadoPor
+            | TipoRelacion::ConducidoPor
+            | TipoRelacion::DefendidoPor => {
                 directo(Grupo::Otras)
             }
             TipoRelacion::Desea

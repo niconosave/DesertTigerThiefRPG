@@ -8,11 +8,11 @@ use super::{
 use super::{ParteAccion, Verbo};
 use crate::eventos::Decorado;
 use crate::eventos::lua::Momento;
-use desert_tiger_core::acciones::intervenciones::ContextoIntervencion;
+use desert_tiger_core::acciones::intervenciones::{ClasePunto, ContextoIntervencion};
 use desert_tiger_core::azar::FuenteAzar;
 use desert_tiger_core::{
     Caracteristica, ExtremoRelacion as E, Fecha, IdActor, IdColectivo, IdLugar, Mundo,
-    OperacionMundo as Op, TipoRelacion as T,
+    OperacionMundo as Op, TipoRelacion as T, cambiar_de_manos,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::num::NonZeroUsize;
@@ -534,7 +534,7 @@ impl Mirada<'_> {
         })
     }
     /// Lo que hay que hacerle al mundo.
-    fn operaciones(&self, c: &Cambio) -> Result<Vec<Op>, String> {
+    fn operaciones(&self, c: &Cambio, nombres: &Nombres) -> Result<Vec<Op>, String> {
         let persona = |r: &Ref| self.exigir(*r).and_then(actor);
         let donde = |a: IdActor| {
             self.mundo
@@ -662,6 +662,22 @@ impl Mirada<'_> {
                     destino,
                     desde: self.mundo.fecha(),
                 }]
+            }
+            Cambio::Asediar(a, b) => {
+                let (quien, lugar) = (persona(a)?, self.exigir(*b).and_then(lugar)?);
+                vec![Op::Asediar {
+                    quien,
+                    lugar,
+                    nombre: nombres.sitio(lugar).ok_or("eso no se puede asediar")?,
+                    desde: self.mundo.fecha(),
+                }]
+            }
+            Cambio::DecidirAsedio(a, fin) => vec![Op::DecidirAsedio {
+                de: self.exigir(*a)?,
+                fin: *fin,
+            }],
+            Cambio::CambiarDeManos(a, b) => {
+                cambiar_de_manos(self.mundo, self.exigir(*a).and_then(lugar)?, persona(b)?)
             }
             Cambio::Aparecer(a, b) => {
                 // «Junto a» alguien: donde esté.
@@ -810,9 +826,12 @@ impl Bloque {
             "rescatar" => Verbo::Rescatar,
             "recuperar" => Verbo::Robar,
             "acampar" => Verbo::Acampar,
+            "asediar" => Verbo::Asediar,
+            "tomar" => Verbo::Tomar,
             _ => return None,
         };
         let parte = match ctx.logrado {
+            None if ctx.clase == ClasePunto::AsediarTramo => ParteAccion::EnCurso,
             None => ParteAccion::PorHacer,
             Some(true) => ParteAccion::Lograda,
             Some(false) => ParteAccion::Fallida,
@@ -829,7 +848,14 @@ impl Bloque {
             return None;
         }
         let sobre = (a.papel, ctx.objetivo?);
-        self.empezar_con(Some(ctx.actor), Some(sobre), mundo, memoria)
+        // El protagonista es quien la hace, salvo que el evento diga otro.
+        let quien = match a.quien {
+            Some(Ref::Fijo(q)) if q != E::Actor(ctx.actor) => return None,
+            Some(Ref::Jugador) if mundo.actor_jugador() != ctx.actor => return None,
+            Some(_) => None,
+            None => Some(ctx.actor),
+        };
+        self.empezar_con(quien, Some(sobre), mundo, memoria)
     }
     fn empezar_con(
         &self,
@@ -971,7 +997,7 @@ impl Bloque {
                 },
                 I::Cambio(c, linea) => {
                     let error = |m: String| format!("{}, línea {linea}: {m}", self.archivo);
-                    let operaciones = mirada.operaciones(c).map_err(error)?;
+                    let operaciones = mirada.operaciones(c, nombres).map_err(error)?;
                     match c {
                         Cambio::Anotar { mundo, nota } => {
                             if *mundo {

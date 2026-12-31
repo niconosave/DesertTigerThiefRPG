@@ -2212,6 +2212,11 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
     for l in &lugares {
         let id = l.presentacion.id;
         nombres.agregar(ExtremoRelacion::Lugar(id), claves.clave_lugar(id), &l.presentacion.nombre);
+        let corto = match l.presentacion.nombre_abreviado.as_str() {
+            "" => &l.presentacion.nombre,
+            corto => corto,
+        };
+        nombres.agregar_sitio(id, corto);
     }
     for o in &presentacion_objetos {
         nombres.agregar(ExtremoRelacion::Objeto(o.id), claves.clave_objeto(o.id), &o.nombre);
@@ -3282,7 +3287,7 @@ fn validar_relaciones(
                 | TipoRelacion::Sirviente
                 | TipoRelacion::GuardiaDe => "esta relación exige dos Actores",
                 TipoRelacion::IncendiadoPor => "esta relación exige un Lugar u Objeto y un Actor",
-                TipoRelacion::LuchoEn | TipoRelacion::OcurreEn | TipoRelacion::ParteDe => {
+                TipoRelacion::LuchoEn | TipoRelacion::OcurreEn | TipoRelacion::ParteDe | TipoRelacion::OrdenadoPor | TipoRelacion::ConducidoPor | TipoRelacion::DefendidoPor => {
                     "esta relación exige un evento en el mundo"
                 }
                 TipoRelacion::PerteneceA => "esta relación exige un Objeto y un Actor",

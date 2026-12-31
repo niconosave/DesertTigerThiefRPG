@@ -6,7 +6,7 @@ use super::{
 };
 use super::{DeAccion, Verbo};
 use desert_tiger_core::{
-    Caracteristica, ExtremoRelacion, Fecha, IdNombreEvento, Mes, TipoRelacion as T,
+    Caracteristica, ExtremoRelacion, Fecha, FinAsedio, IdNombreEvento, Mes, TipoRelacion as T,
 };
 use std::collections::BTreeSet;
 
@@ -59,6 +59,9 @@ const RELACIONES: &[(&str, &[(T, bool)])] = &[
     ("lucho en", &[(T::LuchoEn, false)]),
     ("ocurre en", &[(T::OcurreEn, false)]),
     ("es parte de", &[(T::ParteDe, false)]),
+    ("fue ordenad@ por", &[(T::OrdenadoPor, false)]),
+    ("fue llevad@ por", &[(T::ConducidoPor, false)]),
+    ("fue defendid@ por", &[(T::DefendidoPor, false)]),
     ("lleva a", &[(T::LlevadoPor, true)]),
     ("lleva", &[(T::LlevadoPor, true)]),
 ];
@@ -533,7 +536,7 @@ impl Lengua<'_> {
     /// logra robar Cofre de Darun». Devuelve quién, si dice alguien en
     /// particular, y qué hace. `papel` es dónde queda sobre quién fue.
     pub fn accion(&self, s: &str, papel: usize) -> R<Option<(Option<Ref>, DeAccion)>> {
-        use super::ParteAccion::{Fallida, Lograda, PorHacer};
+        use super::ParteAccion::{EnCurso, Fallida, Lograda, PorHacer};
         for (hecho, infinitivo, verbo) in [
             ("viaja a", "viajar a", Verbo::Viajar),
             ("llega a", "llegar a", Verbo::Viajar),
@@ -545,12 +548,20 @@ impl Lengua<'_> {
             ("roba", "robar", Verbo::Robar),
             ("acampa en", "acampar en", Verbo::Acampar),
             ("acampa", "acampar", Verbo::Acampar),
+            ("asedia", "asediar", Verbo::Asediar),
+            ("toma", "tomar", Verbo::Tomar),
         ] {
             for (frase, parte) in [
                 (format!(" esta por {infinitivo}"), PorHacer),
                 (format!(" no logra {infinitivo}"), Fallida),
+                (" sigue asediando".to_owned(), EnCurso),
                 (format!(" {hecho}"), Lograda),
             ] {
+                if (verbo == Verbo::Asediar && parte == Fallida)
+                    || (verbo != Verbo::Asediar && parte == EnCurso)
+                {
+                    continue;
+                }
                 let Some(i) = s.find(&frase) else {
                     continue;
                 };
@@ -567,11 +578,21 @@ impl Lengua<'_> {
                     r => Some(self.exigir(r)?),
                 };
                 let sirve = match (verbo, objetivo) {
-                    (Verbo::Viajar | Verbo::Acampar, Some(Ref::Fijo(o))) => {
+                    (
+                        Verbo::Viajar | Verbo::Acampar | Verbo::Asediar | Verbo::Tomar,
+                        Some(Ref::Fijo(o)),
+                    ) => {
                         matches!(o, ExtremoRelacion::Lugar(_))
                     }
                     (Verbo::Robar, Some(Ref::Fijo(o))) => matches!(o, ExtremoRelacion::Objeto(_)),
-                    (Verbo::Robar | Verbo::Viajar | Verbo::Acampar, Some(_)) => false,
+                    (
+                        Verbo::Robar
+                        | Verbo::Viajar
+                        | Verbo::Acampar
+                        | Verbo::Asediar
+                        | Verbo::Tomar,
+                        Some(_),
+                    ) => false,
                     (_, Some(Ref::Evento(_))) => false,
                     (_, Some(Ref::Fijo(o))) => matches!(o, ExtremoRelacion::Actor(_)),
                     _ => true,
@@ -585,6 +606,7 @@ impl Lengua<'_> {
                         verbo,
                         parte,
                         objetivo,
+                        quien: None,
                         papel,
                     },
                 )));
@@ -724,6 +746,21 @@ impl Lengua<'_> {
                     ));
                 }
                 return Ok(Some(Cambio::Viajar(a, destino)));
+            }
+            if let Some(b) = tras(s, "asedia") {
+                return Ok(Some(Cambio::Asediar(a, self.exigir(b)?)));
+            }
+            if let Some(b) = tras(s, "cae en manos de") {
+                return Ok(Some(Cambio::CambiarDeManos(a, self.exigir(b)?)));
+            }
+            for (frase, fin) in [
+                ("cae", FinAsedio::Tomada),
+                ("se rinde", FinAsedio::Rendida),
+                ("levanta el asedio", FinAsedio::Resiste),
+            ] {
+                if s == frase {
+                    return Ok(Some(Cambio::DecidirAsedio(a, fin)));
+                }
             }
             if let Some(b) = tras(s, "aparece en").or_else(|| tras(s, "aparece junto a")) {
                 return Ok(Some(Cambio::Aparecer(a, self.exigir(b)?)));

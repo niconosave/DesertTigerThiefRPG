@@ -1080,7 +1080,7 @@ fn leer(
     let (mut cuando, mut primero, mut se_repite) = (None, false, false);
     let mut hay_protagonista = false;
     // El «Cuando:» ya dice quién hace la acción.
-    let mut nombrado = false;
+    let mut nombrado = None;
     let mut papeles = vec![Busqueda::Fija(Ref::Jugador)];
     let mut condiciones = Vec::new();
     let mut mientras = Vec::new();
@@ -1108,10 +1108,7 @@ fn leer(
                 .accion(&entera, papeles.len())
                 .map_err(|e| (n.linea, e))?
             {
-                if let Some(quien) = quien {
-                    papeles[0] = Busqueda::Fija(quien);
-                    nombrado = true;
-                }
+                nombrado = quien;
                 papeles.push(Busqueda::Fija(Ref::Jugador));
                 l.lengua.papeles.push("objetivo".into());
                 Cuando::Accion(a)
@@ -1182,12 +1179,14 @@ fn leer(
         l.pasadas
             .extend(l.lengua.escenas.drain(..).map(|e| (n.linea, e)));
     }
-    let cuando = cuando.ok_or((1, "falta «Cuando: …»".to_owned()))?;
-    if nombrado && hay_protagonista {
-        return Err((
-            1,
-            "el «Cuando:» ya dice quién es el protagonista: sobra la línea «Protagonista:»".into(),
-        ));
+    let mut cuando = cuando.ok_or((1, "falta «Cuando: …»".to_owned()))?;
+    // Con los dos, uno la hace y al otro le pasa.
+    if let (Some(quien), Cuando::Accion(a)) = (nombrado, &mut cuando) {
+        if hay_protagonista {
+            a.quien = Some(quien);
+        } else {
+            papeles[0] = Busqueda::Fija(quien);
+        }
     }
     // Un viaje o un ataque a medio hacer no se pueden cortar con una batalla.
     l.combate = match cuando {
@@ -1198,7 +1197,10 @@ fn leer(
             ClasePunto::Disponible | ClasePunto::AccionTerminada | ClasePunto::FaseNpcTerminada
         ),
     };
-    if matches!(cuando, Cuando::Hecho(_) | Cuando::Accion(_)) && !hay_protagonista && !nombrado {
+    if matches!(cuando, Cuando::Hecho(_) | Cuando::Accion(_))
+        && !hay_protagonista
+        && nombrado.is_none()
+    {
         // A quien le pasó, sea quien sea.
         papeles[0] = Busqueda::Que(super::Filtro {
             clase: Clase::Persona,
@@ -1259,7 +1261,10 @@ fn leer(
         ));
     }
     let por_hacer = match cuando {
-        Cuando::Accion(a) => a.parte == ParteAccion::PorHacer && a.verbo != Verbo::Acampar,
+        Cuando::Accion(a) => {
+            a.parte == ParteAccion::EnCurso
+                || a.parte == ParteAccion::PorHacer && a.verbo != Verbo::Acampar
+        }
         Cuando::Punto(p) => p.permite_interrumpir(),
         _ => false,
     };

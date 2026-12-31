@@ -96,14 +96,14 @@ Revisado en el código el 2026-12-31.
 | Pieza | Estado |
 |---|---|
 | Lugares, actores, colectivos, objetos, conceptos, relaciones, características, grupo | Hechos. |
-| Acciones generales | Hechas: viajar, acampar, atacar, rescatar y robar un tesoro. **Un NPC solo puede viajar.** Asediar, conquistar, incendiar y dar órdenes no existen. |
+| Acciones generales | Hechas: viajar, acampar, atacar, rescatar, robar un tesoro y asediar. **Un NPC solo puede viajar y asediar,** y por ahora asediar solo lo empieza un evento narrativo. Incendiar y dar órdenes no existen. |
 | Acciones de un colectivo | Hecha una: viajar, en versión simple. Va lugar por lugar, con sus días y sin incidentes. |
 | Acciones particulares | Hechas para el viaje y para los encuentros. |
-| Procesos | Solo los más chicos: cada frase con `>` de un evento narrativo. Ninguno grande. |
+| Procesos | Uno grande: la ciudad que cambia de manos. Los demás son chicos: cada frase con `>` de un evento narrativo. |
 | Simulaciones | Ninguna. |
 | Eventos narrativos | Hechos. Se agarran de las acciones de cualquiera. Pueden sumar cambios o impedir la acción antes de que empiece. |
 | Motivos | No existen. Lo más parecido es la conducta del Cazador, el único NPC que viaja por decisión propia. |
-| Eventos en el mundo | Hechos. El único por ahora es la guerra entre Zarabad y Nuris; lo empieza y lo termina un evento narrativo. |
+| Eventos en el mundo | Hechos. La guerra entre Zarabad y Nuris, que la empieza y la termina un evento narrativo, y los asedios, que los lleva el juego. |
 
 ### 6.2. Los atajos que hay que reemplazar
 
@@ -113,8 +113,9 @@ Revisado en el código el 2026-12-31.
 | ~~El NPC que viaja llega en el acto, sin que pasen los días~~ | Reemplazado (2026-12-31) | Va lugar por lugar, con su fecha en cada uno |
 | El viaje de una compañía no tiene incidentes, ni gasta comida | El viaje simple de los colectivos | El viaje completo, cuando haga falta |
 | El jugador que encabeza un viaje ordenado por un evento llega en el acto | `> … viaja a …` con el jugador | Que lo haga él, con su propio viaje |
-| Nuris cambia de gobernante con frases sueltas, repetidas en dos eventos | «La caída de Nuris» y «El asalto desde los barcos» | El asedio y un proceso para cuando una ciudad cambia de manos |
-| El sitio de Nuris existe solo como «ya pasó Los barcos frente a Nuris» | Los eventos de la guerra | Un evento en el mundo |
+| ~~Nuris cambia de gobernante con frases sueltas, repetidas en dos eventos~~ | Reemplazado (2026-12-31) | El proceso de la ciudad que cambia de manos |
+| ~~El sitio de Nuris existe solo como «ya pasó Los barcos frente a Nuris»~~ | Reemplazado (2026-12-31) | El asedio |
+| El asedio lo empieza un evento de la guerra | «La orden de sitiar» | Dar órdenes, y la acción para el jugador |
 | Miraz incendia Zarabad con una frase | «El fuego en los muelles» | La acción general de incendiar |
 | Un combate entre NPC se decide a cara o cruz, sin mirar quién pelea | Los combates de los eventos narrativos | Una cuenta abstracta que mire lo que tiene cada bando |
 | Si el jugador fuera Zahrim o Dahran, la guerra la hace el evento por él | Los eventos de la guerra | Los motivos |

@@ -68,12 +68,12 @@ que sea solo para uno, poné su nombre en `Protagonista:`.
 | alguien viaja a Nuris | Cuando llegó, aunque haya salido semanas antes. |
 | alguien no logra viajar a Nuris | Cuando el viaje terminó en otro lado. |
 
-- Sirven `viajar a`, `atacar a`, `rescatar a`, `robar` y `acampar en`. Por ahora los NPC
-  solo viajan.
+- Sirven `viajar a`, `atacar a`, `rescatar a`, `robar`, `acampar en` y los del asedio, más
+  abajo. Por ahora los NPC solo viajan y asedian.
 - Cuando viaja una compañía, quien hace la acción es el que la encabeza: la flota de Dahran
   llega a Nuris con `Cuando: Dahran viaja a Nuris`.
 - El protagonista es quien hace la acción. En lugar de «alguien» podés poner un nombre, o
-  «el jugador».
+  «el jugador». Si nombrás a quien la hace, con `Protagonista:` podés decir que le pasa a otro.
 - Si no importa sobre quién o dónde: `alguien roba algo`, `alguien viaja a algún lugar`,
   `alguien rescata a alguien`.
 - Sobre quién o dónde fue se llama `el objetivo`: `{objetivo}`, `Si: el objetivo es ladrón`.
@@ -381,6 +381,32 @@ cargo run --release --bin desert-tiger-terminal -- --caminos a_bordo el_banco 20
 `a_bordo` es un archivo de [content/caminos](../content/caminos): un evento que solo
 deja el mundo listo para empezar. Detrás van los eventos, en orden, por el nombre de su
 archivo. Los combates se definen a suerte.
+
+## Un asedio
+
+El que encabeza una compañía asedia la ciudad donde está: `> Dahran asedia Nuris`. Lo hace en
+nombre de aquel a quien sirve. Desde ahí avanza solo, cada diez días, con las reglas de
+[el asedio](../content/base/events/generales/el_asedio.evento), que se pueden editar.
+
+| `Cuando:` | Ocurre |
+|---|---|
+| Dahran está por asediar Nuris | Antes de que empiece. |
+| Dahran asedia Nuris | Cuando empezó. |
+| Dahran sigue asediando Nuris | Cada diez días, cuando hay que decidir. |
+| Dahran está por tomar Nuris | La ciudad está por cambiar de manos. |
+| Dahran toma Nuris | Cayó o se rindió. |
+| Dahran no logra tomar Nuris | Terminó sin tomarla. |
+
+- **Ponerse en su lugar:** `> la acción no ocurre`, en los que dicen «está por» y en «sigue
+  asediando». Para llegar antes que las reglas generales, el evento lleva `Primero: sí`.
+- **Cómo termina:** `> Nuris cae`, `> Nuris se rinde`, `> Dahran levanta el asedio`. Los cambios
+  vienen después, cuando termina el evento.
+- **Una ciudad que cambia de manos en el acto,** haya asedio o no: `> Nuris cae en manos de
+  Zahrim`. El que gobernaba queda preso si está ahí.
+- **Se llama** «el sitio de Nuris», y se le pregunta como a la guerra: «el sitio de Nuris
+  sigue», «terminó con la caída de la ciudad», «con la rendición de la ciudad» o «sin tomar la
+  ciudad».
+- **Cómo está la ciudad:** `Nuris está sitiado`, `hambriento`, `agotado`.
 
 ## Todavía no se puede
 

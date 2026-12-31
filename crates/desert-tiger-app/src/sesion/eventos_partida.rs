@@ -5,7 +5,9 @@ use desert_tiger_core::acciones::intervenciones::{
     self as motor, ClasePunto, ContextoIntervencion, IdIntervencion, ResolucionPunto, SalidaMotor,
 };
 use desert_tiger_core::acciones::{self, SolicitudAccion};
-use desert_tiger_core::{ExtremoRelacion, LoteOperaciones, OperacionMundo};
+use desert_tiger_core::{
+    Asedio, ExtremoRelacion, FinAsedio, IdColectivo, LoteOperaciones, OperacionMundo, PasoViaje,
+};
 use std::collections::VecDeque;
 
 /// Lo que van haciendo los NPC en su turno.
@@ -13,11 +15,20 @@ use std::collections::VecDeque;
 pub(super) struct TurnoNpc {
     resumen: ResumenNpc,
     /// Los viajes que terminaron y todavía no se contaron, y si llegaron.
-    terminados: VecDeque<(ExtremoRelacion, IdLugar, bool)>,
+    terminados: VecDeque<PasoViaje>,
     /// Hasta qué fecha ya se vieron las citas; `None`, no queda ninguna.
     citas: Option<Fecha>,
+    /// En qué día va: lo que pasa ahora puede haber pasado hace semanas.
+    dia: Option<Fecha>,
     /// La conducta que sigue.
     sigue: usize,
+}
+/// Qué pasó al mirar los asedios.
+enum Asedios {
+    /// Se abrió un evento: el turno sigue cuando termine.
+    Evento,
+    Cambio,
+    Nada,
 }
 pub(super) enum Continuacion {
     IniciarRecuperacion(crate::IdObjeto),
@@ -33,6 +44,10 @@ pub(super) enum Continuacion {
     NpcPorHacer(ExtremoRelacion),
     /// Terminó el suyo.
     NpcHizo,
+    /// Está por empezar un asedio.
+    AsedioPorEmpezar(IdColectivo),
+    /// La ciudad está por caer.
+    AsedioPorCaer(IdColectivo, FinAsedio),
     DespuesNpc,
     Disponible,
 }
@@ -60,6 +75,7 @@ impl Partida {
         &mut self,
         (clase, logrado): (ClasePunto, Option<bool>),
         (viajero, destino): (ExtremoRelacion, IdLugar),
+        cuando: InstanteAccion,
         continuar: Continuacion,
     ) -> Result<bool, String> {
         let Some(actor) = self
@@ -70,6 +86,7 @@ impl Partida {
             return Ok(false);
         };
         let mut ctx = self.contexto_sesion(clase);
+        ctx.instante = cuando;
         ctx.actor = actor;
         ctx.accion = Some("viajar");
         ctx.objetivo = Some(ExtremoRelacion::Lugar(destino));
@@ -106,13 +123,11 @@ impl Partida {
                 p.cuando.fecha,
                 false,
             );
-            if let Some(llego) = p.fin {
+            if p.fin.is_some() {
                 if let ExtremoRelacion::Colectivo(c) = p.viajero {
                     self.eventos.actividades.insert(c);
                 }
-                self.turno_npc
-                    .terminados
-                    .push_back((p.viajero, p.destino, llego));
+                self.turno_npc.terminados.push_back(p);
             }
         }
     }
@@ -133,13 +148,146 @@ impl Partida {
     /// Hasta cuándo pueden viajar los demás: una cita ocurre a primera hora, y
     /// nadie llega después de ella antes de que ocurra.
     fn limite_viajes(&self) -> InstanteAccion {
-        self.proxima_cita().map_or_else(
+        let (cita, tramo) = (self.proxima_cita(), self.proximo_tramo().map(|t| t.0));
+        cita.into_iter().chain(tramo).min().map_or_else(
             || self.ahora(),
             |fecha| InstanteAccion {
                 fecha,
                 fraccion: FraccionDia::CERO,
             },
         )
+    }
+    /// Ese día, sin pasarse de ahora.
+    fn a_primera_hora(&self, fecha: Fecha) -> InstanteAccion {
+        let ahora = self.ahora();
+        if fecha < ahora.fecha {
+            InstanteAccion {
+                fecha,
+                fraccion: FraccionDia::CERO,
+            }
+        } else {
+            ahora
+        }
+    }
+    /// El próximo tramo de un asedio que ya llegó, y de cuál.
+    fn proximo_tramo(&self) -> Option<(Fecha, IdColectivo)> {
+        self.mundo
+            .asedios()
+            .filter_map(|a| Some((a.proximo()?, a.colectivo())))
+            .filter(|(f, _)| *f <= self.mundo.fecha())
+            .min()
+    }
+    /// Abre un momento de un asedio. Con `false`, ningún evento espera nada ahí.
+    fn momento_asedio(
+        &mut self,
+        (clase, accion, logrado): (ClasePunto, &'static str, Option<bool>),
+        a: &Asedio,
+        continuar: Continuacion,
+    ) -> Result<bool, String> {
+        if !Coordinador::escucha(self.contenido.eventos(), clase) {
+            return Ok(false);
+        }
+        let mut ctx = self.contexto_sesion(clase);
+        ctx.instante = self.a_primera_hora(self.dia_del_turno());
+        ctx.actor = a.quien();
+        ctx.accion = Some(accion);
+        ctx.objetivo = Some(ExtremoRelacion::Lugar(a.lugar()));
+        ctx.lugar = a.lugar();
+        ctx.participantes = self
+            .mundo
+            .miembros_colectivo(a.colectivo())
+            .unwrap_or(&[])
+            .to_vec();
+        ctx.logrado = logrado;
+        self.eventos.ajena = true;
+        self.abrir_eventos(ctx, continuar)?;
+        Ok(true)
+    }
+    /// En qué día va el turno, que puede venir atrasado.
+    fn dia_del_turno(&self) -> Fecha {
+        self.turno_npc.dia.unwrap_or(self.mundo.fecha())
+    }
+    /// Los asedios que empiezan y los que terminan.
+    fn seguir_asedios(&mut self) -> Result<Asedios, String> {
+        let asedios: Vec<_> = self.mundo.asedios().cloned().collect();
+        for a in asedios {
+            let c = a.colectivo();
+            let fin = self.mundo.fin_de_asedio(c);
+            if !a.empezo() && fin.is_none() {
+                self.turno_npc.dia = Some(a.desde());
+                if self.momento_asedio(
+                    (ClasePunto::AsediarInicio, "asediar", None),
+                    &a,
+                    Continuacion::AsedioPorEmpezar(c),
+                )? {
+                    return Ok(Asedios::Evento);
+                }
+                return self.empezar_asedio(c);
+            }
+            let Some(fin) = fin else {
+                continue;
+            };
+            // Un evento ya pudo cambiarla de manos.
+            let falta = a.empezo()
+                && fin != FinAsedio::Resiste
+                && self.mundo.gobernantes(a.lugar()).all(|g| g != a.ordena());
+            if falta
+                && self.momento_asedio(
+                    (ClasePunto::TomarInicio, "tomar", None),
+                    &a,
+                    Continuacion::AsedioPorCaer(c, fin),
+                )?
+            {
+                return Ok(Asedios::Evento);
+            }
+            return self.terminar_asedio(c, fin);
+        }
+        Ok(Asedios::Nada)
+    }
+    fn empezar_asedio(&mut self, c: IdColectivo) -> Result<Asedios, String> {
+        self.mundo.empezar_asedio(c).map_err(|e| e.to_string())?;
+        let Some(a) = self.mundo.asedio(c).cloned() else {
+            return Ok(Asedios::Cambio);
+        };
+        self.anotar_en(self.dia_del_turno());
+        self.reaccion_asedio((ClasePunto::AccionTerminada, "asediar", Some(true)), &a)
+    }
+    fn terminar_asedio(&mut self, c: IdColectivo, fin: FinAsedio) -> Result<Asedios, String> {
+        let dia = self.dia_del_turno();
+        let Some(a) = self.mundo.asedio(c).cloned() else {
+            return Ok(Asedios::Cambio);
+        };
+        self.mundo
+            .terminar_asedio(c, fin, dia)
+            .map_err(|e| e.to_string())?;
+        self.anotar_en(dia);
+        if !a.empezo() {
+            return Ok(Asedios::Cambio);
+        }
+        let logrado = Some(fin != FinAsedio::Resiste);
+        self.reaccion_asedio((ClasePunto::AccionTerminada, "tomar", logrado), &a)
+    }
+    fn reaccion_asedio(
+        &mut self,
+        momento: (ClasePunto, &'static str, Option<bool>),
+        a: &Asedio,
+    ) -> Result<Asedios, String> {
+        Ok(if self.momento_asedio(momento, a, Continuacion::NpcHizo)? {
+            Asedios::Evento
+        } else {
+            Asedios::Cambio
+        })
+    }
+    fn despues_de_asedio(&mut self, paso: Asedios) -> Result<(), String> {
+        match paso {
+            Asedios::Evento => Ok(()),
+            _ => self.seguir_turno_npc(),
+        }
+    }
+    fn anotar_en(&mut self, dia: Fecha) {
+        self.eventos
+            .cronica
+            .observar(&self.mundo, &self.contenido.eventos().nombres, dia, false);
     }
     /// Terminó la acción del jugador: lo que pasó mientras tanto.
     pub(super) fn empezar_turno_npc(&mut self) -> Result<(), String> {
@@ -150,7 +298,9 @@ impl Partida {
     /// que salen y las citas. Al final, lo que decide cada conducta.
     fn seguir_turno_npc(&mut self) -> Result<(), String> {
         loop {
-            if let Some((viajero, destino, llego)) = self.turno_npc.terminados.pop_front() {
+            if let Some(p) = self.turno_npc.terminados.pop_front() {
+                let (viajero, destino, llego) = (p.viajero, p.destino, p.fin == Some(true));
+                self.turno_npc.dia = Some(p.cuando.fecha);
                 if let ExtremoRelacion::Actor(a) = viajero {
                     self.turno_npc
                         .resumen
@@ -159,6 +309,7 @@ impl Partida {
                 if self.abrir_ajeno(
                     (ClasePunto::AccionTerminada, Some(llego)),
                     (viajero, destino),
+                    p.cuando,
                     Continuacion::NpcHizo,
                 )? {
                     return Ok(());
@@ -169,11 +320,12 @@ impl Partida {
                 .mundo
                 .viajes()
                 .find(|v| !v.partio())
-                .map(|v| (v.viajero(), v.destino()));
-            if let Some(viaje) = sale {
+                .map(|v| ((v.viajero(), v.destino()), v.desde()));
+            if let Some((viaje, desde)) = sale {
                 if self.abrir_ajeno(
                     (ClasePunto::ViajarInicio, None),
                     viaje,
+                    self.a_primera_hora(desde),
                     Continuacion::NpcPorHacer(viaje.0),
                 )? {
                     return Ok(());
@@ -181,16 +333,35 @@ impl Partida {
                 self.partir(viaje.0)?;
                 continue;
             }
-            if self.turno_npc.citas.is_some() {
-                self.avanzar_viajes(self.limite_viajes());
-                if !self.turno_npc.terminados.is_empty() {
-                    continue;
-                }
-                self.turno_npc.citas = self.proxima_cita();
-                if let Some(dia) = self.turno_npc.citas {
-                    return self.abrir_fecha(dia, Continuacion::AntesNpc);
-                }
+            match self.seguir_asedios()? {
+                Asedios::Evento => return Ok(()),
+                Asedios::Cambio => continue,
+                Asedios::Nada => {}
             }
+            self.avanzar_viajes(self.limite_viajes());
+            if !self.turno_npc.terminados.is_empty() {
+                continue;
+            }
+            let (cita, tramo) = (self.proxima_cita(), self.proximo_tramo());
+            // El mismo día, primero la cita.
+            if let Some(dia) = cita.filter(|c| tramo.is_none_or(|(t, _)| *c <= t)) {
+                self.turno_npc.citas = cita;
+                self.turno_npc.dia = cita;
+                return self.abrir_fecha(dia, Continuacion::AntesNpc);
+            }
+            if let Some((dia, c)) = tramo {
+                self.turno_npc.dia = Some(dia);
+                self.mundo.pasar_tramo(c).map_err(|e| e.to_string())?;
+                if let Some(a) = self.mundo.asedio(c).cloned()
+                    && let Asedios::Evento =
+                        self.reaccion_asedio((ClasePunto::AsediarTramo, "asediar", None), &a)?
+                {
+                    return Ok(());
+                }
+                continue;
+            }
+            // Ya se vio todo lo que tenía fecha.
+            self.turno_npc.dia = None;
             let politicas = fase_npc::en_orden(self.contenido.politicas());
             let Some(politica) = politicas.get(self.turno_npc.sigue) else {
                 break;
@@ -227,13 +398,7 @@ impl Partida {
             return Ok(());
         };
         let destino = v.destino();
-        let mut inicio = self.ahora();
-        if v.desde() < inicio.fecha {
-            inicio = InstanteAccion {
-                fecha: v.desde(),
-                fraccion: FraccionDia::CERO,
-            };
-        }
+        let inicio = self.a_primera_hora(v.desde());
         let etapas = match viajero {
             ExtremoRelacion::Actor(actor) => fase_npc::planear(
                 &self.mundo,
@@ -460,6 +625,25 @@ impl Partida {
                     Continuacion::NpcHizo => {
                         self.eventos.ajena = false;
                         self.seguir_turno_npc()
+                    }
+                    Continuacion::AsedioPorEmpezar(c) => {
+                        self.eventos.ajena = false;
+                        let paso = if interrumpir {
+                            let dia = self.dia_del_turno();
+                            self.mundo
+                                .terminar_asedio(c, FinAsedio::Resiste, dia)
+                                .map_err(|e| e.to_string())?;
+                            Asedios::Cambio
+                        } else {
+                            self.empezar_asedio(c)?
+                        };
+                        self.despues_de_asedio(paso)
+                    }
+                    Continuacion::AsedioPorCaer(c, fin) => {
+                        self.eventos.ajena = false;
+                        let fin = if interrumpir { FinAsedio::Resiste } else { fin };
+                        let paso = self.terminar_asedio(c, fin)?;
+                        self.despues_de_asedio(paso)
                     }
                     Continuacion::Motor(id) => {
                         let e = self.ejecucion.as_mut().ok_or("viaje suspendido ausente")?;

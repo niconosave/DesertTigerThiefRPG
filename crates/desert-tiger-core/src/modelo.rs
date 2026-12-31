@@ -48,6 +48,9 @@ pub use eventos_mundo::{EventoMundo, FinEvento};
 #[path = "viajes.rs"]
 mod viajes;
 pub use viajes::{EtapaViaje, PasoViaje, Viaje};
+#[path = "asedios.rs"]
+mod asedios;
+pub use asedios::{Asedio, FinAsedio, cambiar_de_manos};
 pub use colectivos::{ActorColectivo, ColectivoInicial};
 identificador!(IdRelacion);
 
@@ -354,11 +357,15 @@ pub enum TipoRelacion {
     OcurreEn,
     /// Un evento en el mundo dentro de otro: el sitio, de la guerra.
     ParteDe,
+    /// Quién ordenó, quién lleva y quién defiende un asedio.
+    OrdenadoPor,
+    ConducidoPor,
+    DefendidoPor,
 }
 
 impl TipoRelacion {
     /// Cada tipo con su nombre, como se escribe en el contenido.
-    pub const NOMBRES: [(&'static str, TipoRelacion); 40] = [
+    pub const NOMBRES: [(&'static str, TipoRelacion); 43] = [
         ("GuardadoEn", Self::GuardadoEn),
         ("ApresadoEn", Self::ApresadoEn),
         ("LlevadoPor", Self::LlevadoPor),
@@ -399,6 +406,9 @@ impl TipoRelacion {
         ("LuchoEn", Self::LuchoEn),
         ("OcurreEn", Self::OcurreEn),
         ("ParteDe", Self::ParteDe),
+        ("OrdenadoPor", Self::OrdenadoPor),
+        ("ConducidoPor", Self::ConducidoPor),
+        ("DefendidoPor", Self::DefendidoPor),
     ];
     /// El tipo con ese nombre.
     pub fn por_nombre(nombre: &str) -> Option<Self> {
@@ -453,6 +463,9 @@ impl TipoRelacion {
             | Self::LuchoEn
             | Self::OcurreEn
             | Self::ParteDe
+            | Self::OrdenadoPor
+            | Self::ConducidoPor
+            | Self::DefendidoPor
             | Self::Conectado
             | Self::Abarca
             | Self::OrigenDe
@@ -493,6 +506,9 @@ impl TipoRelacion {
             Self::LuchoEn => matches!((origen, destino), (Actor(_), Evento(_))),
             Self::OcurreEn => matches!((origen, destino), (Evento(_), Lugar(_))),
             Self::ParteDe => matches!((origen, destino), (Evento(_), Evento(_))),
+            Self::OrdenadoPor | Self::ConducidoPor | Self::DefendidoPor => {
+                matches!((origen, destino), (Evento(_), Actor(_)))
+            }
             Self::Conoce | Self::Gobierna | Self::ComerciaCon => {
                 matches!((origen, destino), (Actor(_), Lugar(_)))
             }
@@ -729,6 +745,8 @@ pub struct Mundo {
     relaciones_por_evento: Vec<Vec<IdRelacion>>,
     /// Los viajes en curso, uno por viajero.
     viajes: BTreeMap<ExtremoRelacion, Viaje>,
+    /// Los asedios en curso, por la compañía que asedia.
+    asedios: BTreeMap<IdColectivo, Asedio>,
     rutas: Rutas,
     lugares_conocidos_por_actor: Vec<Vec<IdLugar>>,
     progenitores_por_actor: Vec<Progenitores>,
@@ -1194,6 +1212,7 @@ impl Mundo {
             eventos: vec![],
             relaciones_por_evento: vec![],
             viajes: BTreeMap::new(),
+            asedios: BTreeMap::new(),
             rutas,
             lugares_conocidos_por_actor,
         };
@@ -1637,6 +1656,7 @@ impl Mundo {
         let mut objetos_virtuales = self.objetos.clone();
         let mut eventos = self.eventos.clone();
         let mut viajes = self.viajes.clone();
+        let mut asedios = self.asedios.clone();
         let mut cambios = Vec::with_capacity(lote.operaciones.len());
 
         for operacion in lote.operaciones {
@@ -1699,6 +1719,23 @@ impl Mundo {
                 }
                 OperacionMundo::SuspenderViaje { viajero } => {
                     viajes.remove(&viajero);
+                }
+                OperacionMundo::Asediar {
+                    quien,
+                    lugar,
+                    nombre,
+                    desde,
+                } => {
+                    let a = self.asedio_nuevo(quien, lugar, nombre, desde)?;
+                    asedios.entry(a.colectivo()).or_insert(a);
+                }
+                OperacionMundo::DecidirAsedio { de, fin } => {
+                    // Sin asedio no hay nada que decidir.
+                    if let Some(c) = self.asedio_de(de).map(|a| a.colectivo())
+                        && let Some(a) = asedios.get_mut(&c)
+                    {
+                        a.decidir(fin);
+                    }
                 }
                 OperacionMundo::EmpezarEvento { nombre } => {
                     if let Some(evento) = eventos_mundo::empezar(&mut eventos, nombre, self.fecha)? {
@@ -2341,6 +2378,7 @@ impl Mundo {
             .resize_with(eventos.len(), Vec::new);
         candidato.eventos = eventos;
         candidato.viajes = viajes;
+        candidato.asedios = asedios;
         candidato.relaciones_por_actor = por_actor;
         candidato.relaciones_por_lugar = por_lugar;
         candidato.lugares_conocidos_por_actor = conocidos;
@@ -2384,6 +2422,19 @@ pub enum OperacionMundo {
     /// Se queda donde está.
     SuspenderViaje {
         viajero: ExtremoRelacion,
+    },
+    /// El que encabeza una compañía asedia la ciudad donde está. Empieza con
+    /// [`Mundo::empezar_asedio`]; si ya la asedia, no hace nada.
+    Asediar {
+        quien: IdActor,
+        lugar: IdLugar,
+        nombre: IdNombreEvento,
+        desde: Fecha,
+    },
+    /// Cómo termina el asedio que lleva esa persona o que sufre ese lugar.
+    DecidirAsedio {
+        de: ExtremoRelacion,
+        fin: FinAsedio,
     },
     /// Empieza un evento en el mundo. Si ya está ocurriendo, no hace nada.
     EmpezarEvento {
@@ -2654,6 +2705,12 @@ pub enum ErrorOperacionMundo {
     TipoGlobalIncompatible,
     ActorFueraDelEscenario {
         actor: IdActor,
+    },
+    /// Hace falta encabezar una compañía que esté ahí, y que la ciudad sea de
+    /// otro.
+    AsedioImposible {
+        quien: IdActor,
+        lugar: IdLugar,
     },
     LoteVacio,
     ActorDesconocido {

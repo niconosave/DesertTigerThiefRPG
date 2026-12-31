@@ -1,30 +1,25 @@
 # La caída de Nuris
 
-// Termina el sitio. No ocurre si alguien venció a Dahran, o si falta alguno.
+// Lo que esta guerra le suma a la caída de la ciudad. Quién gobierna y quién queda preso
+// ya lo hizo el asedio. Si entró el jugador con la flota, lo cuenta su propio evento.
 
-Cuando: el 1 de octubre de 2025
-Protagonista: Dahran
-Si: ya pasó Los barcos frente a Nuris
-Si: Dahran está vivo y está libre y sirve a Zahrim
-Si: la Compañía de Dahran está en Nuris
-Si: Zahrim está vivo y está libre
-Si: Miraz está vivo y está libre y gobierna Nuris
-Si: la guerra del Mar del Viento sigue
+Cuando: Dahran toma Nuris
+Si: todavía no pasó La puerta del palacio
+Si: Miraz es prisionero de Zahrim
 
 == El asalto a Nuris ==
-> Dahran luchó en la guerra del Mar del Viento
-> Miraz ya no gobierna Nuris
-> Zahrim gobierna Nuris
-> Miraz queda preso de Zahrim
-> Miraz aparece en Zarabad
+- Si: la guerra del Mar del Viento sigue
+  > Dahran luchó en la guerra del Mar del Viento
+> Miraz aparece en la Compañía de Dahran
+> la Compañía de Dahran viaja a Zarabad
 
-Un mes frente a Nuris. Entrás con la primera luz. En el muelle casi no hay pelea. En el palacio,
-sí.
+Nuris es de Zahrim. En el palacio, Miraz te espera sentado.
 
-Se ve: Con la primera luz, los hombres de Dahran saltan al muelle de Nuris. Al mediodía bajan los estandartes de Miraz y a él se lo llevan atado, rumbo a Zarabad.
+Se ve: Bajan los estandartes de Miraz, y a él se lo llevan atado, rumbo a Zarabad.
 
-- Si: Qasim está vivo y es guardia de Miraz y está libre y está en Nuris
-  > Qasim luchó en la guerra del Mar del Viento
+- Si: el sitio de Nuris terminó con la caída de la ciudad y Qasim está vivo y es guardia de Miraz y está libre y está en Nuris
+  - Si: la guerra del Mar del Viento sigue
+    > Qasim luchó en la guerra del Mar del Viento
   > Dahran mata a Qasim
 
   Qasim no suelta la puerta. Lo matás ahí mismo.

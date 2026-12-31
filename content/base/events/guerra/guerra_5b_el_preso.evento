@@ -1,0 +1,14 @@
+# El preso
+
+// La flota vuelve con Miraz: baja en Zarabad.
+
+Cuando: Dahran viaja a Zarabad
+Si: Miraz es prisionero de Zahrim y está en la Compañía de Dahran
+
+== Miraz en Zarabad ==
+> Miraz aparece en Zarabad
+
+Miraz baja solo por la tabla. No deja que nadie lo empuje.
+
+Se ve: De los barcos de Dahran baja Miraz, con las manos atadas. Camina derecho.
+-> Fin

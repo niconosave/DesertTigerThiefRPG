@@ -15,6 +15,12 @@ pub enum ClasePunto {
     EntreLugares,
     RelatoLlegada,
     AcamparInicio,
+    /// Está por empezar un asedio.
+    AsediarInicio,
+    /// Pasó un tramo del asedio: hay que decidir.
+    AsediarTramo,
+    /// La ciudad está por caer.
+    TomarInicio,
     AccionTerminada,
     FaseNpcTerminada,
 }
@@ -32,6 +38,9 @@ impl ClasePunto {
             Self::EntreLugares => "viajar.entre_lugares",
             Self::RelatoLlegada => "viajar.relato_llegada",
             Self::AcamparInicio => "acampar.inicio",
+            Self::AsediarInicio => "asediar.inicio",
+            Self::AsediarTramo => "asediar.tramo",
+            Self::TomarInicio => "tomar.inicio",
             Self::AccionTerminada => "accion.terminada",
             Self::FaseNpcTerminada => "fase_npc.terminada",
         }
@@ -49,6 +58,9 @@ impl ClasePunto {
             Self::EntreLugares,
             Self::RelatoLlegada,
             Self::AcamparInicio,
+            Self::AsediarInicio,
+            Self::AsediarTramo,
+            Self::TomarInicio,
             Self::AccionTerminada,
             Self::FaseNpcTerminada,
         ]
@@ -63,6 +75,9 @@ impl ClasePunto {
                 | Self::AtacarInicio
                 | Self::RescatarInicio
                 | Self::RecuperarInicio
+                | Self::AsediarInicio
+                | Self::AsediarTramo
+                | Self::TomarInicio
         )
     }
 }

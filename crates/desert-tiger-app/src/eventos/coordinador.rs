@@ -444,7 +444,13 @@ impl Coordinador {
         let mut estado = self.relato.take().ok_or("relato ausente")?;
         let mut candidato = mundo.clone();
         let (mut posiciones, mut actividades) = (vec![], vec![]);
-        let cita = self.fecha_suceso.filter(|_| self.agenda);
+        let hoy = self
+            .contexto
+            .as_ref()
+            .ok_or("contexto ausente")?
+            .instante
+            .fecha;
+        let dia = self.fecha_suceso.filter(|_| self.agenda).unwrap_or(hoy);
         let mut cambio = false;
         let parada = bloque.seguir(
             &mut estado,
@@ -454,11 +460,11 @@ impl Coordinador {
             azar,
             |m, mut operaciones| {
                 for op in &mut operaciones {
-                    // El que sale en una cita sale ese día, aunque se mire después.
-                    if let desert_tiger_core::OperacionMundo::EmprenderViaje { desde, .. } = op
-                        && let Some(f) = cita
+                    // Lo que empieza, empieza ese día, aunque se mire después.
+                    if let desert_tiger_core::OperacionMundo::EmprenderViaje { desde, .. }
+                    | desert_tiger_core::OperacionMundo::Asediar { desde, .. } = op
                     {
-                        *desde = f;
+                        *desde = dia;
                     }
                     if let desert_tiger_core::OperacionMundo::TrasladarColectivo {
                         colectivo,

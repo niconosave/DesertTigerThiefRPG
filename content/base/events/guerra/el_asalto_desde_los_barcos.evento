@@ -1,23 +1,22 @@
 # El asalto desde los barcos
 
 // El mismo sitio de «El héroe de Nuris», del otro lado: para el jugador que sigue
-// en la flota de Zarabad como esclavo. Va antes del 1 de octubre, así que si se gana
-// ya no ocurre «La caída de Nuris», y si se pierde puede ocurrir igual.
+// en la flota de Zarabad como esclavo. Se pone en lugar de lo que Dahran iba a decidir
+// a los diez días. Si se pierde, el sitio sigue.
 
-Cuando: pasa el tiempo
+Cuando: Dahran sigue asediando Nuris
 Protagonista: el jugador
 Primero: sí
-Si: pasaron 3 días desde Los barcos frente a Nuris
 Si: la guerra del Mar del Viento sigue
 Si: Miraz está vivo y está libre y gobierna Nuris y está en Nuris
 Si: Zahrim está vivo y está libre
-Si: Dahran está vivo y está libre y sirve a Zahrim y está en la Compañía de Dahran
-Si: la Compañía de Dahran está en Nuris
+Si: Dahran sirve a Zahrim
 Si: el jugador está en la Compañía de Dahran y es esclavo de Zahrim
 Si: el jugador está vivo y no está incapacitado
 
 == La noche antes de Nuris ==
 Fondo: mar
+> la acción no ocurre
 > anotar en el mundo: supo del sitio
 
 Nuris está ahí enfrente, sin una luz. Los barcos esperan con las velas bajas. Yazid
@@ -65,15 +64,12 @@ maderas.
 - Si: Dahran está vivo y está libre
   Dahran: Otra vez. En unos días, otra vez.
 - Si no:
-  > la Compañía de Dahran viaja a Zarabad
   Sin Dahran, nadie da la orden de quedarse. Los barcos vuelven a Zarabad.
 -> Fin
 
 == La puerta del palacio ==
 Fondo: negro
-> Miraz ya no gobierna Nuris
-> Zahrim gobierna Nuris
-> Miraz queda preso de Zahrim
+> Nuris cae en manos de Zahrim
 > anotar en el mundo: supo de Nuris
 - Si: Idris está vivo
   > Idris pasa a ser enemigo de Zahrim

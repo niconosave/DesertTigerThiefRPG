@@ -189,6 +189,40 @@ Que la ciudad cambie de manos es **un proceso**: está escrito en un solo lugar 
 cualquier ciudad y cualquier causa. Lo particular lo agrega un evento narrativo: que Qasim
 muera en la puerta, que Idris jure vengarse, la recompensa de Ashur.
 
+### 5.4. Lo que se hizo (2026-12-31)
+
+El usuario aprobó esta sección. Quedó en dos partes:
+
+- **En el código,** lo que vale para cualquier asedio: quién puede empezarlo, los tramos de
+  diez días, el gasto de la ciudad, cuándo termina y el proceso de la ciudad que cambia de
+  manos. Al terminar sin éxito, los que asediaban se vuelven, viajando.
+- **En un evento general que se puede editar,**
+  [el asedio](../../content/base/events/generales/el_asedio.evento): qué puede elegir cada
+  bando, con cuántas ganas lo elige un NPC, y el dado de la pelea. Si el que asedia o el que
+  gobierna es el jugador, ese mismo evento le pregunta a él.
+
+**Cambió respecto de la propuesta:**
+
+- La ciudad se gasta por el tiempo que pasa, no solo cuando los dos esperan: *hambriento* a
+  los 20 días y *agotado* a los 40. Son características del lugar, junto con *sitiado*.
+- Si un asalto falla, el que asedia puede cansarse e irse.
+- También termina si los dos gobernantes hacen un pacto.
+
+**Los eventos se agarran** de que empieza, de cada tramo, de que la ciudad está por caer y de
+cómo terminó. En los tres primeros pueden ponerse en su lugar. «El asalto desde los barcos»
+reemplaza así lo que Dahran iba a decidir en ese tramo.
+
+**La guerra lo usa:** Dahran llega y asedia Nuris. Nuris ya no cae siempre el 1 de octubre:
+puede caer antes o después, rendirse o resistir. A Miraz preso lo lleva la flota a Zarabad.
+
+**Falta:**
+
+- La orden la da un evento de la guerra y no Zahrim: es el paso 5.
+- El jugador todavía no puede decidir un asedio por su cuenta desde el menú: solo si un
+  evento lo empieza.
+- En la pelea no cuenta quién está de cada lado, ni caen heridos o muertos con nombre.
+- El que está adentro puede salir de la ciudad como si nada (§7.7).
+
 ## 6. La guerra, paso a paso, sin el jugador *(agregado mío)*
 
 Los pasos son los de hoy. Cambia que cada uno lo hace alguien.
@@ -363,7 +397,7 @@ El usuario pidió empezar por lo más básico, de lo que depende lo demás. El d
 | 1 | ~~**Los momentos** (§8)~~ Hecho (§8.2) | Todo lo que reacciona a una acción depende de esto. |
 | 2 | ~~**El evento en el mundo** (§4), probado con la guerra~~ Hecho (§4.1) | El asedio va a ser uno, y las relaciones apuntan a él. |
 | 3 | ~~**Viajar,** para los NPC y los colectivos, con sus días~~ Hecho (§10.1) | La flota tiene que poder llegar. |
-| 4 | **Asediar** (§5), con el proceso de la ciudad que cambia de manos | Usa los tres anteriores. |
+| 4 | ~~**Asediar** (§5), con el proceso de la ciudad que cambia de manos~~ Hecho (§5.4) | Usa los tres anteriores. |
 | 5 | **Dar órdenes** | Tiene que haber algo que ordenar. |
 | 6 | **Los motivos** | Tiene que haber acciones que pedir. |
 | 7 | **La guerra rehecha** (§6 y §7), en lugar de las fechas y las frases de hoy | Usa todo. |

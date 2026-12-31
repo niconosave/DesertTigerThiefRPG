@@ -334,6 +334,18 @@ pub(crate) fn proyectar(
                 (SentidoRelacionFicha::Saliente, "Es parte de:")
             }
             TipoRelacion::ParteDe => (SentidoRelacionFicha::Entrante, "Incluye:"),
+            TipoRelacion::OrdenadoPor if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Lo ordenó:")
+            }
+            TipoRelacion::OrdenadoPor => (SentidoRelacionFicha::Entrante, "Ordenó:"),
+            TipoRelacion::ConducidoPor if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Lo llevó:")
+            }
+            TipoRelacion::ConducidoPor => (SentidoRelacionFicha::Entrante, "Llevó:"),
+            TipoRelacion::DefendidoPor if relacion.origen() == elemento => {
+                (SentidoRelacionFicha::Saliente, "Se defendió:")
+            }
+            TipoRelacion::DefendidoPor => (SentidoRelacionFicha::Entrante, "Se defendió en:"),
 
             TipoRelacion::EsclavoDe if relacion.origen() == elemento => {
                 (SentidoRelacionFicha::Saliente, "Esclavo de:")

@@ -3,6 +3,7 @@
 use super::ejecutar::{Memoria, Parada};
 use super::{Bloque, leer_todos};
 use crate::ContenidoValidado;
+use desert_tiger_core::acciones::intervenciones::{ClasePunto, ContextoIntervencion};
 use desert_tiger_core::acciones::planear_viaje_simple;
 use desert_tiger_core::azar::{ErrorFuenteAzar, FuenteAzar};
 use desert_tiger_core::{
@@ -56,6 +57,7 @@ fn pasar_un_dia(
         m.partir(quien, etapas);
     }
     while m.avanzar_viajes(hoy(m.fecha())).is_some() {}
+    seguir_asedios(m)?;
     let eventos = &c.eventos().eventos;
     let bloque = |k: &str| eventos.get(k).and_then(|e| e.relato.as_ref());
     while let Some((k, e)) = memoria.despertar(m, bloque) {
@@ -63,6 +65,46 @@ fn pasar_un_dia(
         jugar(c, b, &k, e, m, memoria, azar)?;
     }
     Ok(())
+}
+/// Los asedios avanzan solos: acá nadie decide por ellos.
+fn seguir_asedios(m: &mut Mundo) -> Result<(), String> {
+    let asedios: Vec<_> = m.asedios().cloned().collect();
+    for a in asedios {
+        let c = a.colectivo();
+        if let Some(fin) = m.fin_de_asedio(c) {
+            m.terminar_asedio(c, fin, m.fecha())
+        } else if !a.empezo() {
+            m.empezar_asedio(c)
+        } else if a.proximo().is_some_and(|f| f <= m.fecha()) {
+            m.pasar_tramo(c)
+        } else {
+            Ok(())
+        }
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+/// Si el evento espera un asedio, los momentos de los que hay.
+fn empezar(b: &Bloque, clave: &str, m: &Mundo, memoria: &mut Memoria) -> Option<super::Estado> {
+    m.asedios()
+        .filter(|a| a.empezo())
+        .find_map(|a| {
+            let ctx = ContextoIntervencion {
+                clase: ClasePunto::AsediarTramo,
+                actor: a.quien(),
+                accion: Some("asediar"),
+                objetivo: Some(ExtremoRelacion::Lugar(a.lugar())),
+                lugar: a.lugar(),
+                participantes: vec![],
+                instante: InstanteAccion {
+                    fecha: m.fecha(),
+                    fraccion: FraccionDia::CERO,
+                },
+                logrado: None,
+            };
+            b.empezar_en(&ctx, m, memoria)
+        })
+        .or_else(|| b.empezar(clave, m, memoria))
 }
 fn jugar(
     c: &ContenidoValidado,
@@ -172,7 +214,7 @@ pub(crate) fn recorrer(
         for (i, (k, b)) in bloques.iter().enumerate() {
             for _ in 0..ESPERA {
                 pasar_un_dia(c, &mut m, &mut memoria, &mut azar).map_err(error)?;
-                if let Some(e) = b.empezar(k, &m, &mut memoria) {
+                if let Some(e) = empezar(b, k, &m, &mut memoria) {
                     empezo[i] += 1;
                     jugar(c, b, k, e, &mut m, &mut memoria, &mut azar).map_err(error)?;
                     break;

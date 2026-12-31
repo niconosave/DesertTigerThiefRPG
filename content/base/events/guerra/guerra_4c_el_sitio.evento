@@ -1,0 +1,18 @@
+# Los barcos
+
+// Empezó el sitio. Mientras dure, el jugador puede ir a ayudar.
+
+Cuando: Dahran asedia Nuris
+
+== Los barcos frente a Nuris ==
+- Si: la guerra del Mar del Viento sigue
+  > el sitio de Nuris es parte de la guerra del Mar del Viento
+
+Tus barcos cierran la boca del puerto. En los muelles de Nuris ya apilan maderas
+para frenarte.
+
+Se ve: Los barcos de Dahran cierran la boca del puerto. En los muelles de Nuris, los guardias apilan maderas, cajas, lo que haya.
+
+- Si: el jugador está en Nuris
+  > anotar en el mundo: supo del sitio
+-> Fin

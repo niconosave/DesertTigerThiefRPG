@@ -1,0 +1,112 @@
+# El asedio
+
+// Las reglas de cualquier asedio: qué decide cada bando cada diez días, y cómo sale la
+// pelea. Vale para cualquier ciudad y para el jugador, si es uno de los dos. Un evento
+// con «Primero: sí» y «> la acción no ocurre» se pone en su lugar.
+
+Cuando: alguien sigue asediando algún lugar
+Se repite: sí
+Papeles:
+  gobernante: quien gobierna el objetivo
+
+== Otros diez días ==
+- Si: el objetivo es agotado
+  En {objetivo} ya no queda qué comer. En la muralla hay menos gente que ayer.
+- Si no, pero: el objetivo es hambriento
+  En {objetivo} se come una vez al día. Afuera también empiezan a contar los sacos.
+- Si no:
+  {objetivo} tiene las puertas cerradas. Todavía hay comida, y nadie se mueve.
+-> La ciudad decide
+
+== La ciudad decide ==
+- Si: el gobernante es el jugador
+  Desde la muralla se ven los fuegos de los que esperan.
+
+Elige: gobernante
+* Resistir detrás de los muros
+  Un NPC lo elige: casi siempre
+  -> Los de afuera deciden
+* Salir a pelear
+  Un NPC lo elige: raro
+  Más: el gobernante es impulsivo
+  Menos: el gobernante es cauto
+  -> Afuera de los muros
+* Rendir la ciudad
+  Un NPC lo elige: nunca
+  Más: el objetivo es hambriento
+  Más: el objetivo es agotado
+  -> Las puertas abiertas
+
+== Los de afuera deciden ==
+- Si: el protagonista es el jugador
+  Recorrés el campamento. Todos esperan que digas algo.
+
+* Esperar
+  Un NPC lo elige: a veces
+  Menos: el objetivo es agotado
+  Pasan los días.
+  -> Fin
+* Asaltar la ciudad
+  Un NPC lo elige: raro
+  Más: el objetivo es hambriento
+  Más: el objetivo es agotado
+  Más: el protagonista es impulsivo
+  Menos: el protagonista es cauto
+  -> El asalto
+* Levantar el asedio
+  Un NPC lo elige: nunca
+  Más: el protagonista está herido
+  > el protagonista levanta el asedio
+  Se van de noche, sin apagar los fuegos.
+  Se ve: A la mañana los fuegos siguen prendidos, pero ya no hay nadie al lado.
+  -> Fin
+
+== El asalto ==
+Dado: parejo
+Ayuda: el objetivo es hambriento
+Ayuda: el objetivo es agotado
+// Con los muelles quemados, la flota de Zarabad tiene menos barcos.
+Complica: el protagonista sirve a Zahrim y Zarabad es incendiado
+Sale bien -> La ciudad cae
+Sale mal -> Los rechazan
+
+== La ciudad cae ==
+> el objetivo cae
+Entran con la primera luz. Al mediodía ya no se oye pelear.
+
+Se ve: {protagonista} y los suyos entran con la primera luz. Al mediodía ya no se oye pelear.
+-> Fin
+
+== Los rechazan ==
+Los de {objetivo} no se mueven un paso. Hay que juntar a los heridos y volver atrás.
+
+Se ve: {protagonista} y los suyos atacan {objetivo}, y no pueden entrar.
+Dado: seguro
+Complica: el protagonista está herido
+Sale bien:
+  Al otro día siguen ahí.
+Sale mal:
+  > el protagonista levanta el asedio
+  Nadie quiere intentarlo otra vez. Se van.
+-> Fin
+
+== Afuera de los muros ==
+Se abren las puertas de {objetivo}, y salen todos juntos.
+
+Se ve: Se abren las puertas de {objetivo}, y salen todos juntos.
+Dado: parejo
+Ayuda: el objetivo es hambriento
+Ayuda: el objetivo es agotado
+Sale bien:
+  Dura poco. Los de adentro vuelven a cerrar las puertas, y son menos que antes.
+Sale mal:
+  > el protagonista levanta el asedio
+  {protagonista} no los esperaba. Se va con los que puede juntar.
+-> Fin
+
+== Las puertas abiertas ==
+> el objetivo se rinde
+Las puertas de {objetivo} se abren despacio, y nadie sale a pelear.
+
+Se ve: Las puertas de {objetivo} se abren despacio. Nadie pelea.
+-> Fin

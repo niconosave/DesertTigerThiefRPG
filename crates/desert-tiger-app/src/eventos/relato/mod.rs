@@ -17,7 +17,9 @@ pub(crate) use nombres::Nombres;
 
 use super::decorado::{FondoEvento, Vestuario};
 use desert_tiger_core::acciones::intervenciones::ClasePunto;
-use desert_tiger_core::{Caracteristica, ExtremoRelacion, Fecha, IdNombreEvento, TipoRelacion};
+use desert_tiger_core::{
+    Caracteristica, ExtremoRelacion, Fecha, FinAsedio, IdNombreEvento, TipoRelacion,
+};
 
 /// A quién o a qué se refiere una frase.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,6 +135,12 @@ pub(super) enum Cambio {
     Aparecer(Ref, Ref),
     /// Empieza un viaje, con sus días.
     Viajar(Ref, Ref),
+    /// Empieza un asedio.
+    Asediar(Ref, Ref),
+    /// Cómo termina el que lleva esa persona, o el que sufre ese lugar.
+    DecidirAsedio(Ref, FinAsedio),
+    /// Un lugar cambia de manos, con todo lo que implica.
+    CambiarDeManos(Ref, Ref),
     GrupoEntra(Ref, Ref),
     GrupoSale(Ref, Ref),
     Entrar(Ref, Ref),
@@ -242,6 +250,8 @@ pub(crate) struct DeAccion {
     pub(super) parte: ParteAccion,
     /// Sobre quién, qué cosa o en qué lugar; sin él, cualquiera.
     pub(super) objetivo: Option<Ref>,
+    /// Quién la hace, si el protagonista es otro.
+    pub(super) quien: Option<Ref>,
     /// El papel que guarda sobre quién fue.
     pub(super) papel: usize,
 }
@@ -252,18 +262,25 @@ pub(crate) enum Verbo {
     Rescatar,
     Robar,
     Acampar,
+    Asediar,
+    /// La ciudad cae: el final de un asedio.
+    Tomar,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ParteAccion {
     /// Todavía no empezó: se puede impedir.
     PorHacer,
+    /// Dura, y hay que decidir cómo sigue: solo un asedio.
+    EnCurso,
     Lograda,
     Fallida,
 }
 impl DeAccion {
     pub fn punto(&self) -> ClasePunto {
-        if self.parte != ParteAccion::PorHacer {
-            return ClasePunto::AccionTerminada;
+        match self.parte {
+            ParteAccion::PorHacer => {}
+            ParteAccion::EnCurso => return ClasePunto::AsediarTramo,
+            ParteAccion::Lograda | ParteAccion::Fallida => return ClasePunto::AccionTerminada,
         }
         match self.verbo {
             Verbo::Viajar => ClasePunto::ViajarInicio,
@@ -271,6 +288,8 @@ impl DeAccion {
             Verbo::Rescatar => ClasePunto::RescatarInicio,
             Verbo::Robar => ClasePunto::RecuperarInicio,
             Verbo::Acampar => ClasePunto::AcamparInicio,
+            Verbo::Asediar => ClasePunto::AsediarInicio,
+            Verbo::Tomar => ClasePunto::TomarInicio,
         }
     }
 }
