@@ -1116,13 +1116,11 @@ pub(crate) fn dibujar_con(
                         }
                     }),
                 };
-                // El bloqueo de un adorno (un obstáculo encima o debajo) no se
-                // dibuja como bloque sólido: lo muestra el dibujo del adorno.
-                // El adorno va en la casilla de arriba (sobre el obstáculo
-                // bajo) o en la de abajo (tronco sembrado con el adorno encima).
+                // El bloqueo de un adorno alto (un obstáculo encima) no se
+                // dibuja: lo muestra el dibujo del adorno.
                 if t == TerrenoEncuentro::Obstaculo
-                    && ((z > 0 && v.adornos.contains_key(&(x, y, z - 1)))
-                        || v.adornos.contains_key(&(x, y, z)))
+                    && z > 0
+                    && v.adornos.contains_key(&(x, y, z - 1))
                 {
                     continue;
                 }
