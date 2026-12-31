@@ -270,3 +270,27 @@ personas, y cambiar el dibujo del mapa. Detalle:
 Hoy los fondos de los eventos son un color liso, negro, o el mar en una fila. El usuario
 quiere más adelante fondos con dibujos, y algunos hechos por código. Se agregan en
 `fondos.rs` de la terminal y en `decorado.rs` de la aplicación.
+
+## Revisor de choques entre eventos (2026-12-31)
+
+Pedido del usuario: tener la seguridad de que los eventos no se pisan. Más adelante va a
+haber miles, y hoy nada lo garantiza: depende de que quien escribe ponga bien las
+condiciones. Ejemplo: defender Nuris, asaltarla y su caída del 1 de octubre cambian las
+mismas cosas, y no se repiten solo porque los tres piden que Miraz gobierne Nuris.
+
+Lo pedido:
+
+- Que revise a rajatabla todos los eventos.
+- Que lo muestre de manera gráfica, para el usuario.
+- Que lo muestre por escrito, para Claude.
+
+Ideas para cuando se diseñe *(propuesta, sin confirmar)*:
+
+- De cada evento, sacar solo del archivo cuándo ocurre, qué pide y qué cambia.
+- Avisar cuando dos eventos cambian lo mismo y sus condiciones no se excluyen; cuando
+  uno deshace lo que hizo otro; y cuando un evento no puede ocurrir nunca.
+- Que quien escribe pueda marcar un choque como hecho a propósito, para que no vuelva a
+  avisar.
+- Que corra con las pruebas, así un choque nuevo se ve enseguida.
+- La lectura sola no alcanza para todo: completarla jugando partidas al azar, como ya
+  hacen `--caminos` y `--cronica`.
