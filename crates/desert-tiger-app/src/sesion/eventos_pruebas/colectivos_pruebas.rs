@@ -374,7 +374,8 @@ fn demo_completa_permite_cancelar_y_termina_servicio() {
         .unwrap();
     abrir_espera(&mut p);
     assert_eq!(avanzar(&mut p), vec!["demo_jornada_a_bordo"]);
-    assert!(matches!(p.vista(), VistaSesion::EsperandoOrdenes(_)));
+    assert!(matches!(p.vista(), VistaSesion::Acampando(_)));
+    abrir_espera(&mut p);
     assert_eq!(avanzar(&mut p), vec!["demo_licencia"]);
     assert!(p.mundo_visible().colectivo.is_none());
     assert!(matches!(p.vista(), VistaSesion::Disponible(_)));

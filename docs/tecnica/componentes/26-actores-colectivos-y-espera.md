@@ -583,3 +583,8 @@ Pedido del usuario: no tenía cómo hacer pasar el tiempo sin emprender un viaje
 Acampando, un jugador que no está preso ni sigue a nadie puede elegir «Dejar pasar el
 tiempo». Pasa un día por vez, con sus eventos y con las acciones de los demás, hasta
 que elija volver o hasta que ocurra algo que lo detenga. Es la misma espera de §7.
+
+**Una escena corta la espera** (usuario, 2026-12-31). Si en un intervalo se mostró un
+evento, al terminar se vuelve al campamento y decide el jugador. Vale para el que espera
+libre, preso o a las órdenes de otro. Si en ese intervalo el que manda ya actuó, la
+espera termina como dice §7.

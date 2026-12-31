@@ -182,11 +182,10 @@ impl Partida {
                 QuienOrdena::Captor(_) | QuienOrdena::Nadie => false,
                 QuienOrdena::Grupo(_) => self.mundo.ubicacion_grupo() != e.lugar,
             };
-            // Con quien manda, la espera sigue hasta que actúe; el que espera
-            // por su cuenta la corta cuando le pasa algo.
-            let cortada = e.hubo_evento
-                && matches!(e.quien, QuienOrdena::Captor(_) | QuienOrdena::Nadie);
-            if compatible && (e.cancelar || cortada) {
+            // Lo que se mostró corta la espera: el tiempo no sigue solo detrás
+            // de una escena. Si el que manda ya actuó, no hay campamento al
+            // que volver.
+            if compatible && (e.cancelar || (e.hubo_evento && !actuo)) {
                 self.espera = None;
                 self.ordinal = self.ordinal.checked_add(1).ok_or("IDs agotados")?;
                 self.reconstruir_campamento(IdCampamento(self.ordinal))?;

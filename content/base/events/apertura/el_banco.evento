@@ -605,6 +605,8 @@ Vuelve el viento, y esa noche no se rema.
   Unos bancos más allá, el viejo no duerme. Mira las estrellas por el agujero del remo,
   como si fueran las de otro lado.
 
+Quedan doce días de mar.
+
 - Si: Ashur está azotado o Nadin está azotado o Bakri está azotado
   -> Las marcas, después de 10 días
 - Si no:

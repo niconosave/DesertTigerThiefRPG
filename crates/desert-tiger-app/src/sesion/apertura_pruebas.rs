@@ -39,9 +39,9 @@ fn esperar_dia(p: &mut Partida) {
     if matches!(p.vista(), VistaSesion::Disponible(_)) {
         p.procesar(IntencionFrontend::ComenzarCampamento).unwrap();
         relatos(p, 0);
-        let VistaSesion::Acampando(c) = p.vista() else {
-            panic!()
-        };
+    }
+    // Después de una escena se vuelve al campamento.
+    if let VistaSesion::Acampando(c) = p.vista() {
         p.procesar(IntencionFrontend::EsperarOrdenes { campamento: c.id })
             .unwrap();
     }
@@ -123,8 +123,10 @@ fn apertura_pruebas_venta_servicio_y_permiso_de_tierra_sin_declarar_libertad() {
             p.contenido.claves().actor_por_clave(k).unwrap()
         ));
     }
-    for _ in 0..14 {
+    for dia in 1..=14 {
         esperar_dia(&mut p);
+        // El segundo día es «El banco»: al terminar, el tiempo no sigue solo.
+        assert!(dia != 2 || matches!(p.vista(), VistaSesion::Acampando(_)));
     }
     assert!(matches!(p.vista(), VistaSesion::Disponible(_)));
     assert!(p.mundo_visible.colectivo.is_none());

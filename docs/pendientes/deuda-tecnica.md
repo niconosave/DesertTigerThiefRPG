@@ -39,7 +39,8 @@ Revisión completa de la documentación: 2026-12-27.
 
 - ~~**Dejar pasar los días no se corta con un evento** (usuario, 2026-12-31)~~.
   Resuelto el mismo día: al que espera libre, o preso, le vuelve el control cuando
-  termina el evento. El que espera órdenes de otro sigue esperando.
+  termina el evento. ~~El que espera órdenes de otro sigue esperando.~~ También al que
+  espera órdenes: detrás del capítulo «El banco» pasaban doce días en tres segundos.
 
 ## Combate
 
