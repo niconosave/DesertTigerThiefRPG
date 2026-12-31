@@ -138,6 +138,7 @@ pub enum TipoRelacion {
     MatadoPor,
     HeridoPor,      // 2026-12-30
     IncendiadoPor,  // de un Lugar u Objeto a un Actor
+    SigueLaHistoriaDe, // de Actor a Actor; no se muestra en la ficha
     LeTemeA,
     Conectado,
     Abarca,

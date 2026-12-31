@@ -40,6 +40,7 @@ const RELACIONES: &[(&str, &[(T, bool)])] = &[
     ("incendio a", &[(T::IncendiadoPor, true)]),
     ("incendio", &[(T::IncendiadoPor, true)]),
     ("le teme a", &[(T::LeTemeA, false)]),
+    ("sigue la historia de", &[(T::SigueLaHistoriaDe, false)]),
     ("esta conectad@ con", &[(T::Conectado, false)]),
     ("abarca", &[(T::Abarca, false)]),
     ("es el origen de", &[(T::OrigenDe, false)]),

@@ -360,6 +360,8 @@ pub struct VistaCampamento {
     pub puede_esperar_ordenes: bool,
     /// Está preso: no espera órdenes, deja pasar el tiempo.
     pub preso: bool,
+    /// No va con nadie que le dé órdenes: deja pasar los días.
+    pub libre: bool,
     pub id: IdCampamento,
     pub lugar: IdLugar,
     pub integrantes: Vec<IntegranteCampamento>,
@@ -698,6 +700,7 @@ impl Partida {
                     colectivo: mundo.colectivo.clone(),
                     puede_esperar_ordenes: self.quien_ordena().is_some(),
                     preso: self.mundo.preso(self.mundo.actor_jugador()),
+                    libre: self.quien_ordena() == Some(espera::QuienOrdena::Nadie),
                     id: IdCampamento(ordinal),
                     lugar: mundo.lugar_jugador,
                     integrantes,
@@ -905,12 +908,13 @@ impl Partida {
         let mut ctx = if let Some(espera) = &self.espera {
             let mut c = self.contexto_sesion(ClasePunto::AccionTerminada);
             c.accion = Some("esperarOrdenes");
-            c.objetivo = Some(match espera.quien {
-                espera::QuienOrdena::Colectivo(id) => crate::ExtremoRelacion::Colectivo(id),
+            c.objetivo = match espera.quien {
+                espera::QuienOrdena::Nadie => None,
+                espera::QuienOrdena::Colectivo(id) => Some(crate::ExtremoRelacion::Colectivo(id)),
                 espera::QuienOrdena::Grupo(quien) | espera::QuienOrdena::Captor(quien) => {
-                    crate::ExtremoRelacion::Actor(quien)
+                    Some(crate::ExtremoRelacion::Actor(quien))
                 }
-            });
+            };
             c
         } else if let Some(a) = &self.ataque {
             let mut c = self.contexto_sesion(ClasePunto::AccionTerminada);

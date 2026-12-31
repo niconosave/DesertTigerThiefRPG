@@ -364,6 +364,8 @@ pub(crate) fn proyectar(
                 (SentidoRelacionFicha::Saliente, "Le teme a:")
             }
             TipoRelacion::LeTemeA => (SentidoRelacionFicha::Entrante, "Temido por:"),
+            // Es para quien escribe el contenido: el jugador no la ve.
+            TipoRelacion::SigueLaHistoriaDe => continue,
         };
         entradas.push(EntradaFicha::Relacion(VistaRelacionFicha {
             vinculo: VinculoFicha::Registrado {
@@ -836,7 +838,7 @@ mod pruebas {
             );
         }
         assert_eq!(mundo, antes);
-        assert_eq!(mundo.relaciones().len(), 293);
+        assert_eq!(mundo.relaciones().len(), 294);
     }
 
     #[test]

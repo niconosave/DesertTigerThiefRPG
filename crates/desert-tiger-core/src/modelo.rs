@@ -319,6 +319,9 @@ pub enum TipoRelacion {
     IncendiadoPor,
     /// Le tiene miedo.
     LeTemeA,
+    /// De un Actor a otro: si el otro muere siendo el jugador, la partida puede
+    /// seguir con este. La pone a mano quien escribe el contenido; provisoria.
+    SigueLaHistoriaDe,
     Conectado,
     Abarca,
     OrigenDe,
@@ -337,7 +340,7 @@ pub enum TipoRelacion {
 
 impl TipoRelacion {
     /// Cada tipo con su nombre, como se escribe en el contenido.
-    pub const NOMBRES: [(&'static str, TipoRelacion); 35] = [
+    pub const NOMBRES: [(&'static str, TipoRelacion); 36] = [
         ("GuardadoEn", Self::GuardadoEn),
         ("ApresadoEn", Self::ApresadoEn),
         ("LlevadoPor", Self::LlevadoPor),
@@ -363,6 +366,7 @@ impl TipoRelacion {
         ("HeridoPor", Self::HeridoPor),
         ("IncendiadoPor", Self::IncendiadoPor),
         ("LeTemeA", Self::LeTemeA),
+        ("SigueLaHistoriaDe", Self::SigueLaHistoriaDe),
         ("Conectado", Self::Conectado),
         ("Abarca", Self::Abarca),
         ("OrigenDe", Self::OrigenDe),
@@ -415,6 +419,7 @@ impl TipoRelacion {
             | Self::HeridoPor
             | Self::IncendiadoPor
             | Self::LeTemeA
+            | Self::SigueLaHistoriaDe
             | Self::HermanoDeLeche
             | Self::AyudaInteresada
             | Self::DesconfiaDe
@@ -463,6 +468,7 @@ impl TipoRelacion {
             | Self::MatadoPor
             | Self::HeridoPor
             | Self::LeTemeA
+            | Self::SigueLaHistoriaDe
             | Self::EsclavoDe
             | Self::Sirviente
             | Self::GuardiaDe

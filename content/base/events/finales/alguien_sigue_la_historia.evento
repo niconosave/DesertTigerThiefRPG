@@ -1,0 +1,31 @@
+# Alguien sigue la historia
+
+// Cuando muere el personaje del jugador, sea quien sea. Quién puede seguirlo lo
+// dice la relación «SigueLaHistoriaDe», en la ficha de esa persona. Si no hay
+// nadie, este evento no ocurre y la partida termina.
+
+Cuando: alguien muere
+Protagonista: el jugador
+Primero: sí
+Se repite: sí
+Papeles:
+  sucesor: alguien que sigue la historia del protagonista
+
+== Lo que queda ==
+{protagonista} murió. De todos los que quedan, {sucesor} es quien mejor sabe lo que
+quería.
+
+* Seguir la historia con {sucesor}
+  -> El que queda
+* Dejar que la historia termine acá
+  > la historia termina
+  -> Fin
+
+== El que queda ==
+> la historia sigue con el sucesor
+- Para cada persona que mató al protagonista y no es el sucesor:
+  > el sucesor pasa a ser enemigo de esa persona
+
+Nadie te lo pidió. Pero mientras vos recuerdes el nombre de {protagonista}, no
+terminó todo.
+-> Fin

@@ -574,3 +574,10 @@ Los controles de formato, compilación, clippy, pruebas, carga de contenido y
 compilación optimizada siguen la metodología vigente. La demo se prepara con
 `python3 tools/preparar-demo-colectivos.py /tmp/desert-tiger-colectivos-demo`;
 su README explica el recorrido y el comando completo del binario terminal.
+
+## Dejar pasar el tiempo estando libre (2026-12-30)
+
+Pedido del usuario: no tenía cómo hacer pasar el tiempo sin emprender un viaje largo.
+Acampando, un jugador que no está preso ni sigue a nadie puede elegir «Dejar pasar el
+tiempo». Pasa un día por vez, con sus eventos y con las acciones de los demás, hasta
+que elija volver o hasta que ocurra algo que lo detenga. Es la misma espera de §7.

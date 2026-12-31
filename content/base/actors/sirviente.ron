@@ -9,6 +9,7 @@
         (tipo: Debe, destino: Concepto("proteger_al_principe")),
         (tipo: Sirviente, destino: Actor("principe_perdido")),
         (tipo: HermanoDeLeche, destino: Actor("principe_perdido")),
+        (tipo: SigueLaHistoriaDe, destino: Actor("principe_perdido")),
         (tipo: DesconfiaDe, destino: Actor("bandido")),
     ],
     retrato: Some((

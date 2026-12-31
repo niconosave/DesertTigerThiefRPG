@@ -172,6 +172,7 @@ aceptan «no».
   `es amo de`, `fue liberado de`, `fue salvado por`, `salvó a`.
 - **Muerte y daño:** `mató a`, `fue matado por`, `hirió a`, `fue herido por`,
   `incendió`, `fue incendiado por`. También valen para lugares y cosas incendiadas.
+- **Quién queda:** `sigue la historia de`.
 - **Lugares y cosas:** `gobierna`, `conoce`, `comercia con`, `es dueño de`,
   `pertenece a`, `lleva a`, `es dueño de un tesoro`.
 - **Entre lugares:** `le vende a`, `está conectado con`, `abarca`, `bloquea`,
@@ -222,9 +223,11 @@ antes, y después viene el epílogo, que el juego arma solo con lo que pasó: qu
 de cada uno y quién gobierna cada ciudad.
 
 Si el personaje del jugador muere y ningún evento hace seguir la historia, la
-partida termina. Para designar quién puede seguir a alguien se escribe un evento con
-`Cuando: alguien muere`, como
-[la muerte de Ashur](../content/base/events/finales/la_muerte_de_ashur.evento).
+partida termina. Quién puede seguirlo lo dice una relación, en la ficha de esa
+persona o en un evento: `> Nadin sigue la historia de Ashur`,
+`> Nadin ya no sigue la historia de Ashur`. No se ve en la ficha del juego. El evento que la usa es
+[alguien sigue la historia](../content/base/events/finales/alguien_sigue_la_historia.evento),
+y no nombra a nadie.
 
 ## Todavía no se puede
 

@@ -660,7 +660,9 @@ Decisión del usuario:
   que otra persona, encontrada por sus relaciones, siga la misma historia. El
   criterio no está pensado.
 - **Mientras tanto, los sucesores se designan a mano:** al príncipe lo puede seguir
-  Nadin, o más adelante su hermana, que todavía no existe en el juego.
+  Nadin, o más adelante su hermana, que todavía no existe en el juego. Se marca con
+  una relación, «sigue la historia de», y no nombrando a alguien en un evento. Más
+  adelante se puede quitar y hacer un sistema más robusto.
 - **Ganar no depende de la guerra.** Lo dicen ciertos eventos: varios en los que el
   príncipe recupera el trono, y otros que son un final aunque no lo recupere, como
   vencer a su tío. Es una decisión arbitraria del diseñador, como la de un director
@@ -668,8 +670,9 @@ Decisión del usuario:
 
 Lo que se hizo: un evento puede decir «el jugador gana», «la historia termina» o «la
 historia sigue con Nadin», y hay un epílogo con lo que fue de cada uno. En
-`content/base/events/finales/` está la muerte de Ashur, con la opción de seguir como
-Nadin, y tres finales de muestra. Esos tres todavía no se alcanzan jugando: ningún
+`content/base/events/finales/` está ~~la muerte de Ashur, con la opción de seguir como
+Nadin,~~ el evento que ofrece seguir con quien tenga esa relación con el muerto, sea
+quien sea, y tres finales de muestra. Esos tres todavía no se alcanzan jugando: ningún
 evento le da Ur Eshan a Ashur y el tío no está en el mapa.
 
 **Para después** (usuario): que el príncipe, cuando es parte de la tripulación de

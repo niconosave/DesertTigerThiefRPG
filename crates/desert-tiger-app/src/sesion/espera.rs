@@ -8,6 +8,8 @@ pub(super) enum QuienOrdena {
     Grupo(IdActor),
     /// El que lo tiene preso: nadie le da órdenes, solo pasa el tiempo.
     Captor(IdActor),
+    /// Nadie: está libre y deja pasar los días.
+    Nadie,
 }
 pub(super) struct EsperaOrdenes {
     pub id: IdEspera,
@@ -25,6 +27,7 @@ impl Partida {
             .map(QuienOrdena::Colectivo)
             .or(self.mundo.lider_de(jugador).map(QuienOrdena::Grupo))
             .or(self.mundo.captor_de(jugador).map(QuienOrdena::Captor))
+            .or(Some(QuienOrdena::Nadie))
     }
 }
 impl Partida {
@@ -146,6 +149,7 @@ impl Partida {
             puede_esperar_ordenes: self.quien_ordena().is_some()
                 && m.causa_indisponibilidad.is_none(),
             preso: self.mundo.preso(self.mundo.actor_jugador()),
+            libre: self.quien_ordena() == Some(QuienOrdena::Nadie),
             integrantes: m
                 .companeros
                 .iter()
@@ -172,7 +176,7 @@ impl Partida {
             // encabeza, cuando se lleva al grupo a otro lugar.
             let actuo = match e.quien {
                 QuienOrdena::Colectivo(c) => self.eventos.actividades.contains(&c),
-                QuienOrdena::Captor(_) => false,
+                QuienOrdena::Captor(_) | QuienOrdena::Nadie => false,
                 QuienOrdena::Grupo(_) => self.mundo.ubicacion_grupo() != e.lugar,
             };
             if compatible && e.cancelar {

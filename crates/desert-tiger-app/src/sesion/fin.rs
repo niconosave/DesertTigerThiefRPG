@@ -7,9 +7,12 @@ impl Partida {
     /// jugador y nadie sigue su historia.
     pub(super) fn terminar_partida(&mut self) {
         let jugador = self.mundo.actor_jugador();
+        let murio = self.mundo.actor(jugador).is_some_and(|a| {
+            a.caracteristicas().any(|c| c.como_str() == "muerto")
+        });
         let (titulo, gana) = match self.eventos.desenlace() {
-            Some(d) => (d.titulo.clone(), d.gana),
-            None => (
+            Some(d) if d.gana || !murio => (d.titulo.clone(), d.gana),
+            _ => (
                 format!("La muerte de {}", self.nombrar(E::Actor(jugador))),
                 false,
             ),

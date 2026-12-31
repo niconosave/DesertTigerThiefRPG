@@ -457,6 +457,7 @@ fn ruta_relacion(r: &VistaRelacionFicha) -> Ruta {
             | TipoRelacion::HeridoPor
             | TipoRelacion::IncendiadoPor
             | TipoRelacion::LeTemeA
+            | TipoRelacion::SigueLaHistoriaDe
             | TipoRelacion::DesconfiaDe => directo(Grupo::Enemigos),
             TipoRelacion::PrisioneroDe
             | TipoRelacion::ApresadoEn
@@ -1075,6 +1076,9 @@ impl EstadoCampamento {
         if self.saliendo() && self.acciones().get(self.accion) == Some(&AccionCampamento::Musica) {
             return "Enter: cambiar entre A gusto, Todo el tiempo y No tocar. Requiere un músico en el grupo.".into();
         }
+        if self.esperando() && self.vista.libre {
+            return "Dejar pasar los días en este lugar. Enter confirma; Esc cancela durante la espera.".into();
+        }
         if self.esperando() && self.vista.preso {
             return "Dejar pasar el tiempo, un mes por vez. Enter confirma; Esc cancela durante la espera.".into();
         }
@@ -1188,7 +1192,8 @@ impl EstadoCampamento {
                     if i == self.accion { ">" } else { " " },
                     if *accion == AccionCampamento::Musica {
                         format!("Música: {} (Enter para cambiar)", self.modo_musica.nombre())
-                    } else if self.vista.preso && *accion == AccionCampamento::EsperarOrdenes {
+                    } else if (self.vista.preso || self.vista.libre)
+                        && *accion == AccionCampamento::EsperarOrdenes {
                         "Dejar pasar el tiempo".to_owned()
                     } else {
                         accion.nombre().to_owned()
@@ -1619,6 +1624,7 @@ mod pruebas {
                 colectivo: None,
                 puede_esperar_ordenes: false,
                 preso: false,
+                libre: false,
                 id: IdCampamento::desde_ordinal(0),
                 lugar: IdLugar::desde_posicion(0).unwrap(),
                 integrantes: vec![],

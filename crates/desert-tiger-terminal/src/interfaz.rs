@@ -397,7 +397,7 @@ impl Interfaz {
                 self.enviar(IntencionFrontend::ContinuarCierre { token })
             }
             VistaSesion::EsperandoOrdenes(v)
-                if self.transcurrido_espera >= Duration::from_millis(500) =>
+                if self.transcurrido_espera >= Duration::from_millis(250) =>
             {
                 self.transcurrido_espera = Duration::ZERO;
                 self.enviar(IntencionFrontend::AvanzarEspera {
@@ -4987,7 +4987,7 @@ mod pruebas {
             pausa: (20, 180),
         });
         i.actualizar_musica(Duration::ZERO, None, true, None);
-        for code in [KeyCode::Esc, KeyCode::Down, KeyCode::Enter] {
+        for code in [KeyCode::Esc, KeyCode::Down, KeyCode::Down, KeyCode::Enter] {
             i.manejar_tecla(KeyEvent::new(code, KeyModifiers::NONE));
         }
         i.actualizar_musica(Duration::ZERO, None, true, None);
