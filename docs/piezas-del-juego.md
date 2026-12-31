@@ -47,7 +47,7 @@ puede encabezar uno.
 
 | Pieza | Quién la provoca | Qué es | Ejemplo |
 |---|---|---|---|
-| **Acción general** | Un actor que quiere algo, sea del jugador o no | Un proyecto humano completo. Las reglas son las mismas para todos. | Viajar, atacar, rescatar, asediar |
+| **Acción general** | Un actor que quiere algo, sea del jugador o no | Un proyecto humano completo. Las reglas son las mismas para todos. | Viajar, atacar, rescatar, asediar, dar una orden |
 | **Acción particular** | Una acción general | Un esfuerzo concreto, que puede salir bien o mal. | Navegar, buscar comida, trepar |
 | **Proceso** | Una acción general o un evento narrativo | Todos los cambios que algo implica, hechos juntos y de una vez. Lo armamos nosotros. | Que una ciudad cambie de manos, que llegue el invierno |
 | **Simulación** | Nadie: se repite sola con el tiempo | Muchas cosas chicas resumidas en una tabla y un dado. | El comercio, los rumores |
@@ -81,7 +81,9 @@ que está pasando, lo vea alguien o no.
 3. **Nada importante ocurre porque sí:** alguien lo decidió. La excepción son las
    simulaciones y los procesos de la naturaleza, como el invierno.
 4. **Los cambios grandes pasan por un proceso**, así se hacen enteros y una sola vez.
-5. **La cadena es motivo → acción → hecho → reacción.** El hecho es lo que quedó cuando la
+5. **Un evento narrativo se agarra de una acción, como una garrapata.** La acción trae las
+   consecuencias generales. El evento narrativo les suma otras o se pone en su lugar.
+6. **La cadena es motivo → acción → hecho → reacción.** El hecho es lo que quedó cuando la
    acción terminó. La reacción es un evento narrativo que responde al hecho, sin importar
    quién lo hizo.
 
@@ -94,14 +96,14 @@ Revisado en el código el 2026-12-31.
 | Pieza | Estado |
 |---|---|
 | Lugares, actores, colectivos, objetos, conceptos, relaciones, características, grupo | Hechos. |
-| Acciones generales | Hechas: viajar, acampar, atacar, rescatar y robar un tesoro. **Un NPC solo puede viajar.** Asediar, conquistar e incendiar no existen. |
+| Acciones generales | Hechas: viajar, acampar, atacar, rescatar y robar un tesoro. **Un NPC solo puede viajar.** Asediar, conquistar, incendiar y dar órdenes no existen. |
 | Acciones de un colectivo | No existen: la Compañía de Dahran no puede viajar por su cuenta. |
 | Acciones particulares | Hechas para el viaje y para los encuentros. |
 | Procesos | Solo los más chicos: cada frase con `>` de un evento narrativo. Ninguno grande. |
 | Simulaciones | Ninguna. |
-| Eventos narrativos | Hechos. |
+| Eventos narrativos | Hechos. Se agarran solo de las acciones del jugador, y pueden sumar cambios pero no ponerse en lugar de los de la acción. |
 | Motivos | No existen. Lo más parecido es la conducta del Cazador, el único NPC que viaja por decisión propia. |
-| Hechos a los que se reacciona | Tres: alguien queda herido, cae preso o muere. |
+| Hechos a los que se reacciona | Tres: alguien queda herido, cae preso o muere. El juego los deduce comparando cómo estaba el mundo; no sabe en qué ocasión pasaron. |
 | Eventos en el mundo | No existen. |
 
 ### 6.2. Los atajos que hay que reemplazar
@@ -113,6 +115,7 @@ Revisado en el código el 2026-12-31.
 | Nuris cambia de gobernante con frases sueltas, repetidas en dos eventos | «La caída de Nuris» y «El asalto desde los barcos» | El asedio y un proceso para cuando una ciudad cambia de manos |
 | El sitio de Nuris existe solo como «ya pasó Los barcos frente a Nuris» | Los eventos de la guerra | Un evento en el mundo |
 | Miraz incendia Zarabad con una frase | «El fuego en los muelles» | La acción general de incendiar |
+| Un combate entre NPC se decide a cara o cruz, sin mirar quién pelea | Los combates de los eventos narrativos | Una cuenta abstracta que mire lo que tiene cada bando |
 | Si el jugador fuera Zahrim o Dahran, la guerra la hace el evento por él | Los eventos de la guerra | Los motivos |
 
 `aparece en` puede seguir sirviendo para acomodar a alguien dentro de una escena. Deja de
