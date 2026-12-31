@@ -1,18 +1,25 @@
 # El sitio de Nuris
 
-// Zahrim quiere Nuris, y espera que los barcos estén listos y que Dahran pueda llevarlos.
-// Lo demás lo hace Dahran: sale, tarda lo que tarda el mar, y al llegar empieza el asedio.
+// Quien gobierne Zarabad quiere Nuris, y espera que los barcos estén listos y que haya
+// quien los lleve. Lo demás lo hace el capitán: sale, y al llegar empieza el asedio.
 
-Motivo de: Zahrim
-Si: Zahrim está vivo y está libre
+Motivo de: quien gobierna Zarabad
+Papeles:
+  rival: quien gobierna Nuris
+  capitan: quien encabeza la Compañía de Dahran
+Si: el protagonista está vivo y está libre y no gobierna Nuris
+Si: el rival está vivo y está libre
 Si: la guerra del Mar del Viento sigue
-Si: Miraz está vivo y está libre y gobierna Nuris
+// Si ya lo intentó y no pudo, no lo intenta otra vez.
+Si: el sitio de Nuris no empezó
 Espera: es después del 31 de agosto de 2025
-Espera: Dahran está en la Compañía de Dahran
-Hace: le ordena a Dahran asediar Nuris
+Espera: la Compañía de Dahran está en Zarabad
+Espera: el capitan no tiene una orden
+Hace: le ordena al capitan asediar Nuris
+Se repite: sí
 
 == Los barcos están listos ==
-Dahran: Los barcos están listos. Falta que digas adónde.
+capitan: Los barcos están listos. Falta que digas adónde.
 
-Se ve: Zahrim mira los barcos desde la ventana, y le manda decir a Dahran una sola palabra: Nuris.
+Se ve: {protagonista} mira los barcos desde la ventana, y le manda decir a {capitan} una sola palabra: Nuris.
 -> Fin

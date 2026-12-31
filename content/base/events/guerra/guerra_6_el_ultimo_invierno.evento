@@ -1,47 +1,44 @@
-# El último invierno
+# Un solo puerto
 
-// El final de la guerra depende de cómo llegaron los dos.
+// Quien gobierna las dos ciudades quiere que no quede nadie que las reclame. Espera a
+// tener a Miraz adelante.
 
-Cuando: el 1 de diciembre de 2025
-Protagonista: Zahrim
-Si: Zahrim está vivo y está libre
-Si: Miraz está vivo
+Motivo de: quien gobierna Nuris
+Si: el protagonista está vivo y está libre y gobierna Zarabad y no es Miraz
 Si: la guerra del Mar del Viento sigue
+Espera: Miraz es prisionero del protagonista y está en Zarabad
 
-== Cómo termina ==
-- Si: Miraz es prisionero de Zahrim
-  -> Un solo puerto
-- Si: Miraz está libre
-  -> La tregua
--> Fin
+== La plaza ==
+Mandás traer a Miraz a la plaza. No pide nada.
 
-== Un solo puerto ==
-> Zahrim mata a Miraz
-> la guerra del Mar del Viento termina con la victoria de Zahrim
+* Matarlo
+  Un NPC lo elige: casi siempre
+  Menos: el protagonista es recto
+  -> Delante de todos
+* Dejarlo encerrado
+  Un NPC lo elige: raro
+  Más: el protagonista es recto
+  -> Una puerta cerrada
 
-Mandás traer a Miraz a la plaza. No pide nada. Vos tampoco le ofrecés nada.
+== Delante de todos ==
+> el protagonista mata a Miraz
 
-Se ve: En la plaza de Zarabad, Zahrim hace matar a Miraz delante de todos. Nadie aplaude.
+Vos tampoco le ofrecés nada.
+
+Se ve: En la plaza de Zarabad, {protagonista} hace matar a Miraz delante de todos. Nadie aplaude.
 
 - Si: Zulema está viva
-  > Zulema pasa a ser enemiga de Zahrim
-- Si: el jugador está en Zarabad
-  > anotar en el mundo: supo del final
--> Fin
+  > Zulema pasa a ser enemiga del protagonista
+-> El mar cerrado del todo
 
-== La tregua ==
-> Miraz ya no es enemigo de Zahrim
-> Zahrim ya no es enemigo de Miraz
-> Zahrim tiene un pacto con Miraz
-> la guerra del Mar del Viento termina con una tregua
-- Si: Dahran está en Nuris y sirve a Zahrim y está vivo y está libre
-  > Zahrim le ordena a Dahran volver
+== Una puerta cerrada ==
+Lo hacés llevar de vuelta. No mira a nadie.
 
-Los barcos no alcanzan, el dinero tampoco. Firmás la tregua con Miraz sin
-levantar la vista del papel.
+Se ve: En la plaza de Zarabad, {protagonista} mira a Miraz un rato largo. Después lo mandan de vuelta a la celda.
+-> El mar cerrado del todo
 
-Se ve: Zahrim firma la tregua con Miraz. El Mar del Viento vuelve a abrirse para los dos puertos.
-
+== El mar cerrado del todo ==
+> la guerra del Mar del Viento termina con la victoria de Zarabad
 - Si: el jugador está en Zarabad
   > anotar en el mundo: supo del final
 -> Fin

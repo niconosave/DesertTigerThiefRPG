@@ -9,6 +9,8 @@ pub enum Encargo {
     Viajar(IdLugar),
     /// Con el nombre que va a tener el asedio.
     Asediar(IdLugar, IdNombreEvento),
+    /// Prenderle fuego.
+    Incendiar(IdLugar),
     /// A donde esté el que ordena.
     Volver,
 }
@@ -29,6 +31,9 @@ enum Estado {
     EnCamino(IdLugar),
     /// Ya se plantó frente a la ciudad: si no hay asedio, algo lo impidió.
     Asediando,
+    /// Está ahí, por prender el fuego.
+    PorIncendiar,
+    Incendio,
 }
 impl Orden {
     pub fn de(&self) -> IdActor {
@@ -52,6 +57,8 @@ pub enum PasoOrden {
     /// Hay que esperar.
     Nada,
     Cambio,
+    /// Está por incendiar ese lugar.
+    PorIncendiar(IdLugar),
     /// Terminó: si la cumplió.
     Fin(bool),
 }
@@ -117,7 +124,7 @@ impl Mundo {
         desde: Fecha,
     ) -> Result<Orden, ErrorOperacionMundo> {
         let sirve = match encargo {
-            Encargo::Asediar(..) => self.puede_asediar(a),
+            Encargo::Asediar(..) | Encargo::Incendiar(_) => self.puede_asediar(a),
             Encargo::Viajar(l) => self.lugar(l).is_some_and(|l| !l.es_region()),
             Encargo::Volver => true,
         };
@@ -160,7 +167,8 @@ impl Mundo {
         let compania = self.compania_que_lleva(a);
         let viajero = compania.map_or(ExtremoRelacion::Actor(a), ExtremoRelacion::Colectivo);
         let destino = match (o.encargo, o.estado) {
-            (Encargo::Viajar(l) | Encargo::Asediar(l, _), _) | (_, Estado::EnCamino(l)) => l,
+            (Encargo::Viajar(l) | Encargo::Asediar(l, _) | Encargo::Incendiar(l), _)
+            | (_, Estado::EnCamino(l)) => l,
             _ => match self.ubicacion_actor(o.de) {
                 Some(l) => l,
                 None => return Ok(PasoOrden::Fin(false)),
@@ -169,6 +177,14 @@ impl Mundo {
         if self.ubicacion_actor(a) == Some(destino) && self.viaje(viajero).is_none() {
             return match o.encargo {
                 Encargo::Viajar(_) => Ok(PasoOrden::Fin(true)),
+                Encargo::Incendiar(l) => Ok(match o.estado {
+                    Estado::Incendio => PasoOrden::Fin(true),
+                    _ if self.ardio(l) => PasoOrden::Fin(false),
+                    _ => {
+                        self.anotar_paso(a, Estado::PorIncendiar);
+                        PasoOrden::PorIncendiar(l)
+                    }
+                }),
                 Encargo::Volver => {
                     self.reunir(a, o.de);
                     Ok(PasoOrden::Fin(true))
@@ -228,6 +244,29 @@ impl Mundo {
         }))?;
         self.anotar_paso(a, Estado::EnCamino(destino));
         Ok(PasoOrden::Cambio)
+    }
+    fn ardio(&self, l: IdLugar) -> bool {
+        self.lugar(l)
+            .is_none_or(|l| l.caracteristicas().any(|c| c.como_str() == "incendiado"))
+    }
+    /// El que tiene la orden prende el fuego, en nombre del que la dio.
+    pub fn incendiar(&mut self, a: IdActor, lugar: IdLugar) -> Result<(), ErrorOperacionMundo> {
+        let Some(de) = self.ordenes.get(&a).map(|o| o.de) else {
+            return Ok(());
+        };
+        self.aplicar_lote(LoteOperaciones {
+            operaciones: vec![
+                asedios::marca(lugar, "incendiado", true)?,
+                OperacionMundo::CrearRelacion {
+                    tipo: TipoRelacion::IncendiadoPor,
+                    origen: ExtremoRelacion::Lugar(lugar),
+                    destino: ExtremoRelacion::Actor(de),
+                    mercancia: None,
+                },
+            ],
+        })?;
+        self.anotar_paso(a, Estado::Incendio);
+        Ok(())
     }
     fn anotar_paso(&mut self, a: IdActor, estado: Estado) {
         if let Some(o) = self.ordenes.get_mut(&a) {

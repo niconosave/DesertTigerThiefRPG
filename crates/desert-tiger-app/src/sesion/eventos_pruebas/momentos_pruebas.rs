@@ -697,3 +697,66 @@ fn un_motivo_sin_ganas_o_imposible_no_ocurre() {
         assert_eq!(!p.mundo.eventos().is_empty(), ocurre, "{quiere}");
     }
 }
+/// El fuego es una orden más: llega, lo prende en nombre del que mandó, y un
+/// evento puede impedirlo. Una orden que no se puede dar no hace nada.
+#[test]
+fn incendiar_es_una_orden_que_se_puede_impedir() {
+    let manda = evento(
+        "el 1 de marzo de 2025",
+        "> Miraz le ordena a Sira incendiar Zarabad\n> Miraz le ordena a Dahran volver",
+    );
+    let vuelve = evento(
+        "Sira incendia Zarabad",
+        "> Nadin queda herido\n> Miraz le ordena a Sira volver",
+    );
+    let impide = evento(
+        "alguien está por incendiar Zarabad",
+        "> la acción no ocurre",
+    );
+    for impedido in [false, true] {
+        let mut eventos = vec![manda.as_str(), &vuelve];
+        if impedido {
+            eventos.push(&impide);
+        }
+        let (_f, mut p) = con_eventos(&eventos, con_companias);
+        pasar(&mut p, 120, |_| {});
+        let actor = |k: &str| p.contenido.claves().actor_por_clave(k).unwrap();
+        let ardio = p.mundo.relaciones().iter().any(|r| {
+            r.tipo() == desert_tiger_core::TipoRelacion::IncendiadoPor
+                && r.extremos().1 == desert_tiger_core::ExtremoRelacion::Actor(actor("miraz"))
+        });
+        assert_eq!(ardio, !impedido);
+        let nadin = p.mundo.actor(actor("sirviente")).unwrap();
+        assert_eq!(
+            nadin.caracteristicas().any(|c| c.como_str() == "herido"),
+            !impedido
+        );
+        assert!(p.mundo.ordenes().next().is_none());
+        let sira = p.mundo.ubicacion_actor(actor("sira")).unwrap();
+        assert_eq!(sira == lugar(&p, "nuris"), !impedido);
+    }
+}
+/// El motivo es de quien gobierna: si gobierna otro, es suyo. Sin «Hace:», lo
+/// que pasa está en la escena, y al jugador se lo pregunta.
+#[test]
+fn un_motivo_es_de_quien_gobierna_y_puede_preguntar() {
+    let quiere = "# M\nMotivo de: quien gobierna Nuris\nSi: el protagonista está vivo\nEspera alguna:\n  es después del 9 de marzo de 2025\n  Zahrim está muerto\n\n== Una ==\nHola, {protagonista}.\n\n* Sí\n  Un NPC lo elige: casi siempre\n  > el protagonista hiere a Nadin\n  -> Fin\n* No\n  Un NPC lo elige: nunca\n  > el protagonista hiere a Zahrim\n  -> Fin\n";
+    let muere = evento(
+        "el 1 de marzo de 2025",
+        "> Zahrim mata a Miraz\n> Miraz ya no gobierna Nuris\n> Zulema gobierna Nuris",
+    );
+    for jugador in [false, true] {
+        let (_f, mut p) = con_eventos(&[quiere, &muere], con_companias);
+        if jugador {
+            jugar_como(&mut p, "zulema");
+        }
+        let vistas = std::cell::RefCell::new(vec![]);
+        pasar(&mut p, 60, |o| vistas.borrow_mut().push(o.to_owned()));
+        assert_eq!(vistas.into_inner().is_empty(), !jugador);
+        let zulema = p.contenido.claves().actor_por_clave("zulema").unwrap();
+        assert!(p.mundo.relaciones().iter().any(|r| {
+            r.tipo() == desert_tiger_core::TipoRelacion::HeridoPor
+                && r.extremos().1 == desert_tiger_core::ExtremoRelacion::Actor(zulema)
+        }));
+    }
+}

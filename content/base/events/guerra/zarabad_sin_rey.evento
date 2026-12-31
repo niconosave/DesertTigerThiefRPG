@@ -10,6 +10,9 @@ Si: Zahrim está muerto y gobierna Zarabad
 == El capitán en el trono ==
 > Zahrim ya no gobierna Zarabad
 > Dahran gobierna Zarabad
+// Los barcos los lleva otro.
+- Si: Yazid está vivo y está libre y está en la Compañía de Dahran
+  > Yazid encabeza la Compañía de Dahran
 // Si estaba sitiando Nuris, se vuelve.
 - Si: Dahran está en Nuris
   > la Compañía de Dahran viaja a Zarabad

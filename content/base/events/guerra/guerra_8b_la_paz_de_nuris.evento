@@ -1,0 +1,57 @@
+# La paz de Nuris
+
+// Quien gobierna Nuris la ofrece si murió el que empezó la guerra, o si llega el invierno.
+
+Motivo de: quien gobierna Nuris
+Papeles:
+  rival: quien gobierna Zarabad
+Si: el protagonista está vivo y está libre y no gobierna Zarabad
+Si: el rival está vivo y está libre
+Si: la guerra del Mar del Viento sigue
+Espera alguna:
+  Zahrim está muerto
+  es después del 30 de noviembre de 2025
+Se repite: sí
+Un NPC lo hace: a veces
+
+== Otra carta de Nuris ==
+- Si: el protagonista es el jugador
+  -> Escribir la carta
+-> La respuesta
+
+== Escribir la carta ==
+La guerra cuesta más de lo que queda. {rival} debe estar contando lo mismo.
+
+* Ofrecer una tregua
+  -> La respuesta
+* Seguir peleando
+  Todavía no.
+  -> Fin
+
+== La respuesta ==
+{protagonista} ofrece una tregua. Hay que contestarle.
+
+Elige: rival
+* Firmar
+  Un NPC lo elige: casi siempre
+  -> La tregua
+* Romper la carta
+  Un NPC lo elige: raro
+  Más: el rival es impulsivo
+  Menos: el rival es cauto
+  La carta vuelve en pedazos.
+  -> Fin
+
+== La tregua ==
+> el rival ya no es enemigo del protagonista
+> el protagonista ya no es enemigo del rival
+> el protagonista tiene un pacto con el rival
+> la guerra del Mar del Viento termina con una tregua
+
+Los barcos no alcanzan, el dinero tampoco. Firman sin levantar la vista del papel.
+
+Se ve: {protagonista} firma la tregua con {rival}. El Mar del Viento vuelve a abrirse para los dos puertos.
+
+- Si: el jugador está en Zarabad
+  > anotar en el mundo: supo del final
+-> Fin

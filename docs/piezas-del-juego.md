@@ -96,13 +96,13 @@ Revisado en el código el 2026-12-31.
 | Pieza | Estado |
 |---|---|
 | Lugares, actores, colectivos, objetos, conceptos, relaciones, características, grupo | Hechos. |
-| Acciones generales | Hechas: viajar, acampar, atacar, rescatar, robar un tesoro, asediar y dar órdenes. **Un NPC solo puede viajar, asediar y cumplir órdenes,** y las órdenes de los NPC salen de un motivo o de un evento narrativo. Incendiar no existe. |
+| Acciones generales | Hechas: viajar, acampar, atacar, rescatar, robar un tesoro, asediar, incendiar y dar órdenes. Incendiar solo se hace por orden de otro. **Un NPC solo puede viajar, asediar y cumplir órdenes,** y las órdenes de los NPC salen de un motivo o de un evento narrativo. |
 | Acciones de un colectivo | Hecha una: viajar, en versión simple. Va lugar por lugar, con sus días y sin incidentes. |
 | Acciones particulares | Hechas para el viaje y para los encuentros. |
 | Procesos | Uno grande: la ciudad que cambia de manos. Los demás son chicos: cada frase con `>` de un evento narrativo. |
 | Simulaciones | Ninguna. |
 | Eventos narrativos | Hechos. Se agarran de las acciones de cualquiera. Pueden sumar cambios o impedir la acción antes de que empiece. |
-| Motivos | Hechos, para viajar, asediar y dar órdenes. Hay dos: el de Zahrim por Nuris y el de Miraz por Zarabad. La conducta del Cazador sigue aparte. |
+| Motivos | Hechos, para viajar, asediar, dar órdenes o lo que cuente una escena. Los siete de la guerra son de quien gobierne cada ciudad. La conducta del Cazador sigue aparte. |
 | Eventos en el mundo | Hechos. La guerra entre Zarabad y Nuris, que la empieza y la termina un evento narrativo, y los asedios, que los lleva el juego. |
 
 ### 6.2. Los atajos que hay que reemplazar
@@ -117,11 +117,12 @@ Revisado en el código el 2026-12-31.
 | ~~El sitio de Nuris existe solo como «ya pasó Los barcos frente a Nuris»~~ | Reemplazado (2026-12-31) | El asedio |
 | ~~El asedio lo empieza un evento de la guerra~~ | Reemplazado (2026-12-31) | La orden de Zahrim |
 | ~~La orden de Zahrim sale en una fecha fija~~ | Reemplazado (2026-12-31) | Su motivo, que igual espera a septiembre |
-| Zarabad indefensa es solo que falte Dahran | «Zarabad sin barcos» | Mirar qué barcos y qué gente la defienden |
+| Zarabad indefensa es que la flota no esté, haya perdido o no tenga a Dahran | «Zarabad sin barcos» | Mirar qué barcos y qué gente la defienden |
 | Quien cumple una orden viaja sin incidentes ni gasto de comida | El viaje de una orden | El viaje completo, cuando un NPC sepa decidir en el camino |
-| Miraz incendia Zarabad con una frase | «El fuego en los muelles» | La acción general de incendiar |
+| ~~Miraz incendia Zarabad con una frase~~ | Reemplazado (2026-12-31) | La orden de incendiar |
+| Declarar la guerra y firmar la tregua son frases de una escena | Los motivos de la guerra | Acciones de quien gobierna, si hacen falta en un menú |
 | Un combate entre NPC se decide a cara o cruz, sin mirar quién pelea | Los combates de los eventos narrativos | Una cuenta abstracta que mire lo que tiene cada bando |
-| Si el jugador fuera Zahrim o Dahran, la guerra la hace el evento por él | Los eventos de la guerra | Los motivos |
+| ~~Si el jugador fuera Zahrim o Dahran, la guerra la hace el evento por él~~ | Reemplazado (2026-12-31) | Los motivos |
 
 `aparece en` puede seguir sirviendo para acomodar a alguien dentro de una escena. Deja de
 servir para cruzar el mapa. *(Agregado mío.)*

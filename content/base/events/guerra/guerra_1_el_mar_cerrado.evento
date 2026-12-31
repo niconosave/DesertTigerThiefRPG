@@ -1,20 +1,40 @@
 # El mar cerrado
 
-// La guerra entre Zarabad y Nuris. Provisoria: sirve para probar que el mundo
-// avanza solo. Cada archivo es una fecha; si falta alguien, esa fecha no ocurre.
+// La guerra entre Zarabad y Nuris. La declara quien gobierne Zarabad, sea quien sea.
+// Cada archivo de la guerra es un motivo de alguien, o lo que pasa cuando alguien actúa.
 
-Cuando: el 1 de marzo de 2025
-Protagonista: Zahrim
-Si: Zahrim está vivo y está libre y gobierna Zarabad
-Si: Miraz está vivo y gobierna Nuris
+Motivo de: quien gobierna Zarabad
+Papeles:
+  rival: quien gobierna Nuris
+Si: el protagonista está vivo y está libre y no gobierna Nuris
+Si: el rival está vivo
+Si: la guerra del Mar del Viento no empezó
+Si: el protagonista no tiene un pacto con el rival
+// Lo que tarda en llegar la respuesta de Nuris.
+Espera: es después del 28 de febrero de 2025
 
-== La carta de Miraz ==
+== La carta de Nuris ==
+{rival} contesta tu última exigencia con una sola línea: el mar no es de nadie.
+
+- Si: el protagonista es el jugador
+  -> Qué contestar
+-> La guerra abierta
+
+== Qué contestar ==
+En la sala esperan que digas algo.
+
+* Cerrar el mar a los barcos de Nuris
+  -> La guerra abierta
+* Dejarlos pasar
+  Doblás la carta. Nadie se anima a preguntar por qué.
+  -> Fin
+
+== La guerra abierta ==
 > la guerra del Mar del Viento empieza
-> Miraz pasa a ser enemigo de Zahrim
+> el rival pasa a ser enemigo del protagonista
 
-Miraz contesta tu última exigencia con una sola línea: el mar no es de nadie. La
-hacés leer dos veces delante de todos. Después mandás cerrar el paso a los barcos
-de Nuris.
+Hacés leer la carta dos veces delante de todos. Después mandás cerrar el paso a los
+barcos de Nuris.
 
 Se ve: En las puertas del palacio leen un bando: ningún barco de Nuris va a pasar por el Mar del Viento. La guerra es abierta.
 

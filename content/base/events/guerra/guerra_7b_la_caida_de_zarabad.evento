@@ -2,14 +2,15 @@
 
 // Quién gobierna y quién queda preso ya lo hizo el asedio.
 
-Cuando: Sira toma Zarabad
+Cuando: alguien toma Zarabad
+Papeles:
+  jefe: quien gobierna Zarabad
 Si: la guerra del Mar del Viento sigue
-Si: Miraz está vivo
 
 == Los barcos de Nuris ==
-> la guerra del Mar del Viento termina con la victoria de Miraz
+> la guerra del Mar del Viento termina con la victoria de Nuris
 
-Zarabad es de Miraz. En el puerto, nadie sabe a quién hay que pagarle ahora.
+Zarabad es de {jefe}. En el puerto, nadie sabe a quién hay que pagarle ahora.
 
 Se ve: Los barcos de Nuris entran despacio en el puerto de Zarabad. Nadie les tira nada.
 - Si: el jugador está en Zarabad

@@ -11,12 +11,12 @@ Si: el jugador está en un lugar civilizado y está libre y está vivo
 - Si: la guerra del Mar del Viento empezó y no anotado que supo de la guerra
   > anotar en el mundo: supo de la guerra
 
-  No se habla de otra cosa: Zahrim cerró el Mar del Viento a los barcos de Nuris.
+  No se habla de otra cosa: Zarabad cerró el Mar del Viento a los barcos de Nuris.
   Es la guerra.
 - Si: ya pasó Arde Zarabad y no anotado que supo del fuego
   > anotar en el mundo: supo del fuego
 
-  Dicen que ardieron los muelles de Zarabad, y que el fuego lo mandó Miraz.
+  Dicen que ardieron los muelles de Zarabad, y que el fuego lo mandaron desde Nuris.
 - Si: ya pasó Las cartas de Sahmun y no anotado que supo del traidor
   > anotar en el mundo: supo del traidor
 
@@ -25,7 +25,7 @@ Si: el jugador está en un lugar civilizado y está libre y está vivo
 - Si: el sitio de Nuris sigue y no anotado que supo del sitio
   > anotar en el mundo: supo del sitio
 
-  Los barcos de Dahran sitian Nuris. Miraz busca a cualquiera que sepa pelear.
+  Los barcos de Zarabad sitian Nuris. Allá buscan a cualquiera que sepa pelear.
 - Si: el sitio de Nuris terminó con la caída de la ciudad y no anotado que supo de Nuris
   > anotar en el mundo: supo de Nuris
 
@@ -46,22 +46,22 @@ Si: el jugador está en un lugar civilizado y está libre y está vivo
   > anotar en el mundo: supo de Zulema
 
   En Nuris ahora manda Zulema, la que llevaba las cuentas.
-- Si: la guerra del Mar del Viento terminó con la victoria de Zahrim y no anotado que supo del final
+- Si: la guerra del Mar del Viento terminó con la victoria de Zarabad y no anotado que supo del final
   > anotar en el mundo: supo del final
 
-  Zahrim hizo matar a Miraz en la plaza. Dicen que la guerra terminó.
+  Nuris ya no se gobierna sola: ahora manda Zarabad en los dos puertos. La guerra terminó.
 - Si: el sitio de Zarabad sigue y no anotado que supo del otro sitio
   > anotar en el mundo: supo del otro sitio
 
-  Los barcos de Nuris rodean Zarabad. Dicen que Miraz esperó a que no quedara nadie
+  Los barcos de Nuris rodean Zarabad. Dicen que esperaron a que no quedara nadie
   para defenderla.
-- Si: la guerra del Mar del Viento terminó con la victoria de Miraz y no anotado que supo del final
+- Si: la guerra del Mar del Viento terminó con la victoria de Nuris y no anotado que supo del final
   > anotar en el mundo: supo del final
 
-  Zarabad es de Miraz. La guerra terminó al revés de como todos pensaban.
+  Zarabad cayó, y ahora manda Nuris. La guerra terminó al revés de como todos pensaban.
 - Si: la guerra del Mar del Viento terminó con una tregua y no anotado que supo del final
   > anotar en el mundo: supo del final
 
-  Zahrim y Miraz firmaron una tregua. Los barcos vuelven a cruzar el Mar del
+  Zarabad y Nuris firmaron una tregua. Los barcos vuelven a cruzar el Mar del
   Viento.
 -> Fin

@@ -185,6 +185,7 @@ impl Nombres {
         match e {
             Encargo::Viajar(l) => format!("viajar a {}", lugar(l)),
             Encargo::Asediar(l, _) => format!("asediar {}", lugar(l)),
+            Encargo::Incendiar(l) => format!("incendiar {}", lugar(l)),
             Encargo::Volver => "volver".into(),
         }
     }

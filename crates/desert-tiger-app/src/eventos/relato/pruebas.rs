@@ -826,7 +826,7 @@ Si: la guerra del Mar del Viento no empezó
 - Si: la guerra del Mar del Viento sigue y Zahrim luchó en la guerra del Mar del Viento
   Sigue {la guerra del Mar del Viento}.
 > La guerra del Mar del Viento termina con una tregua
-- Si: la guerra del Mar del Viento terminó con la victoria de Zahrim
+- Si: la guerra del Mar del Viento terminó con la victoria de Zarabad
   Ganó Zahrim.
 - Si: la guerra del Mar del Viento terminó con una tregua y no sigue
   Hay tregua.

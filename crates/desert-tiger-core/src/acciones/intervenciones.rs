@@ -21,6 +21,8 @@ pub enum ClasePunto {
     AsediarTramo,
     /// La ciudad está por caer.
     TomarInicio,
+    /// Está por incendiar un lugar.
+    IncendiarInicio,
     /// Le llegó una orden y todavía no la cumple.
     OrdenRecibida,
     /// Alguien puede soltarse a hacer lo que quería.
@@ -45,6 +47,7 @@ impl ClasePunto {
             Self::AsediarInicio => "asediar.inicio",
             Self::AsediarTramo => "asediar.tramo",
             Self::TomarInicio => "tomar.inicio",
+            Self::IncendiarInicio => "incendiar.inicio",
             Self::OrdenRecibida => "orden.recibida",
             Self::Motivos => "motivos",
             Self::AccionTerminada => "accion.terminada",
@@ -67,6 +70,7 @@ impl ClasePunto {
             Self::AsediarInicio,
             Self::AsediarTramo,
             Self::TomarInicio,
+            Self::IncendiarInicio,
             Self::OrdenRecibida,
             Self::Motivos,
             Self::AccionTerminada,
@@ -86,6 +90,7 @@ impl ClasePunto {
                 | Self::AsediarInicio
                 | Self::AsediarTramo
                 | Self::TomarInicio
+                | Self::IncendiarInicio
                 | Self::OrdenRecibida
         )
     }

@@ -19,6 +19,7 @@ enum Pregunta {
     Que,
     AdondeViaja,
     QueAsedia,
+    QueIncendia,
     Dicho,
 }
 #[derive(Clone, Copy)]
@@ -112,7 +113,7 @@ impl Partida {
     }
     /// Adonde el jugador podría ir, o que conoce alguno de los dos, si hay
     /// por dónde.
-    fn adonde_mandar(&self, a: IdActor, asediar: bool) -> Vec<(String, Eleccion)> {
+    fn adonde_mandar(&self, a: IdActor, para: Pregunta) -> Vec<(String, Eleccion)> {
         let jugador = self.mundo.actor_jugador();
         let nombres = &self.contenido.eventos().nombres;
         let aca = self.mundo.ubicacion_actor(a);
@@ -135,7 +136,13 @@ impl Partida {
             .into_iter()
             .filter_map(|l| {
                 let lugar = self.mundo.lugar(l).filter(|l| !l.es_region())?;
-                let encargo = if asediar {
+                let ajeno = || self.mundo.gobernantes(l).any(|g| g != jugador);
+                let encargo = if para == Pregunta::QueIncendia {
+                    let ardio = lugar
+                        .caracteristicas()
+                        .any(|c| c.como_str() == "incendiado");
+                    (!ardio && ajeno()).then_some(Encargo::Incendiar(l))?
+                } else if para == Pregunta::QueAsedia {
                     self.mundo
                         .gobernantes(l)
                         .any(|g| g != jugador)
@@ -175,11 +182,13 @@ impl Partida {
                     "Viajar".to_owned(),
                     Eleccion::Preguntar(Pregunta::AdondeViaja),
                 )];
-                if self.mundo.puede_asediar(a) && !self.adonde_mandar(a, true).is_empty() {
-                    que.push((
-                        "Asediar una ciudad".to_owned(),
-                        Eleccion::Preguntar(Pregunta::QueAsedia),
-                    ));
+                for (texto, p) in [
+                    ("Asediar una ciudad", Pregunta::QueAsedia),
+                    ("Incendiar una ciudad", Pregunta::QueIncendia),
+                ] {
+                    if self.mundo.puede_asediar(a) && !self.adonde_mandar(a, p).is_empty() {
+                        que.push((texto.to_owned(), Eleccion::Preguntar(p)));
+                    }
                 }
                 if self.mundo.ubicacion_actor(a) != Some(self.mundo.ubicacion_grupo()) {
                     que.push((
@@ -199,12 +208,17 @@ impl Partida {
             }
             Pregunta::AdondeViaja => (
                 format!("¿Adónde va {}?", nombre(a)),
-                self.adonde_mandar(a, false),
+                self.adonde_mandar(a, Pregunta::AdondeViaja),
                 volver(Pregunta::Que),
             ),
             Pregunta::QueAsedia => (
                 format!("¿Qué ciudad asedia {}?", nombre(a)),
-                self.adonde_mandar(a, true),
+                self.adonde_mandar(a, Pregunta::QueAsedia),
+                volver(Pregunta::Que),
+            ),
+            Pregunta::QueIncendia => (
+                format!("¿Qué ciudad incendia {}?", nombre(a)),
+                self.adonde_mandar(a, Pregunta::QueIncendia),
                 volver(Pregunta::Que),
             ),
             Pregunta::Dicho => (

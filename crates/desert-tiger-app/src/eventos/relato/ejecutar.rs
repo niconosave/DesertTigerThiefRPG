@@ -386,6 +386,11 @@ impl Mirada<'_> {
             Condicion::Encabeza(a) => self
                 .persona(*a)
                 .is_some_and(|a| !self.mundo.grupo_de(a).integrantes().is_empty()),
+            Condicion::Lleva(a, c) => self.persona(*a).is_some_and(|a| {
+                self.quien(*c).is_some_and(|c| {
+                    matches!(c, E::Colectivo(c) if self.mundo.colectivo(c).is_some_and(|c| c.lider() == Some(a)))
+                })
+            }),
             Condicion::Preso(a) => self.persona(*a).is_some_and(|a| self.mundo.preso(a)),
             Condicion::EnCamino(a, a_donde) => self
                 .quien(*a)
@@ -401,7 +406,8 @@ impl Mirada<'_> {
                     match (que, o.encargo()) {
                         (None, _) | (Some(Mandado::Volver), Encargo::Volver) => true,
                         (Some(Mandado::Viajar(r)), Encargo::Viajar(l))
-                        | (Some(Mandado::Asediar(r)), Encargo::Asediar(l, _)) => es(r, l),
+                        | (Some(Mandado::Asediar(r)), Encargo::Asediar(l, _))
+                        | (Some(Mandado::Incendiar(r)), Encargo::Incendiar(l)) => es(r, l),
                         _ => false,
                     }
                 }),
@@ -687,7 +693,7 @@ impl Mirada<'_> {
             }
             Cambio::Ordenar(de, a, que) => {
                 let lugar = |r: &Ref| self.exigir(*r).and_then(lugar);
-                vec![Op::Ordenar {
+                let op = Op::Ordenar {
                     de: persona(de)?,
                     a: persona(a)?,
                     encargo: match que {
@@ -695,10 +701,16 @@ impl Mirada<'_> {
                         Mandado::Asediar(l) => nombres
                             .encargo_de_asediar(lugar(l)?)
                             .ok_or("eso no se puede asediar")?,
+                        Mandado::Incendiar(l) => Encargo::Incendiar(lugar(l)?),
                         Mandado::Volver => Encargo::Volver,
                     },
                     desde: self.mundo.fecha(),
-                }]
+                };
+                // Si no lo sirve o no está en condiciones, no hay orden.
+                match self.mundo.preparar_operaciones(vec![op.clone()]) {
+                    Ok(_) => vec![op],
+                    Err(_) => vec![],
+                }
             }
             Cambio::Asediar(a, b) => {
                 let (quien, lugar) = (persona(a)?, self.exigir(*b).and_then(lugar)?);
@@ -869,6 +881,9 @@ impl Bloque {
             return None;
         }
         let e = self.empezar_con(None, None, mundo, memoria)?;
+        let Some(hace) = &motivo.hace else {
+            return Some(e);
+        };
         let mirada = Mirada {
             mundo,
             memoria,
@@ -876,10 +891,10 @@ impl Bloque {
             papeles: &e.papeles,
         };
         // El jugador viaja por su cuenta: a él no se le mira el camino.
-        let solo = matches!(motivo.hace, Cambio::Viajar(..) | Cambio::Asediar(..));
+        let solo = matches!(hace, Cambio::Viajar(..) | Cambio::Asediar(..));
         let puede = (solo && e.papeles[0] == Some(E::Actor(mundo.actor_jugador())))
             || mirada
-                .operaciones(&motivo.hace, nombres)
+                .operaciones(hace, nombres)
                 .is_ok_and(|ops| !ops.is_empty() && mundo.preparar_operaciones(ops).is_ok());
         puede.then_some(e)
     }
@@ -933,6 +948,7 @@ impl Bloque {
             "acampar" => Verbo::Acampar,
             "asediar" => Verbo::Asediar,
             "tomar" => Verbo::Tomar,
+            "incendiar" => Verbo::Incendiar,
             "cumplir" => Verbo::Cumplir,
             _ => return None,
         };

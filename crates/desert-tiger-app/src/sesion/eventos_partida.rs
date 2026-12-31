@@ -51,6 +51,8 @@ pub(super) enum Continuacion {
     AsedioPorEmpezar(IdColectivo),
     /// Le llegó una orden.
     OrdenRecibida(IdActor),
+    /// Está por prender el fuego.
+    PorIncendiar(IdActor, IdLugar),
     /// La ciudad está por caer.
     AsedioPorCaer(IdColectivo, FinAsedio),
     DespuesNpc,
@@ -288,10 +290,55 @@ impl Partida {
             match paso {
                 PasoOrden::Nada => {}
                 PasoOrden::Cambio => return Ok(Paso::Cambio),
+                PasoOrden::PorIncendiar(l) => {
+                    let continuar = Continuacion::PorIncendiar(o.a(), l);
+                    if self.momento_fuego(o.a(), l, None, continuar)? {
+                        return Ok(Paso::Evento);
+                    }
+                    return self.incendiar(o.a(), l);
+                }
                 PasoOrden::Fin(cumplida) => return self.terminar_orden(&o, cumplida),
             }
         }
         Ok(Paso::Nada)
+    }
+    fn incendiar(&mut self, a: IdActor, l: IdLugar) -> Result<Paso, String> {
+        self.mundo.incendiar(a, l).map_err(|e| e.to_string())?;
+        self.anotar_en(self.dia_del_turno());
+        Ok(
+            if self.momento_fuego(a, l, Some(true), Continuacion::NpcHizo)? {
+                Paso::Evento
+            } else {
+                Paso::Cambio
+            },
+        )
+    }
+    /// Alguien está por incendiar un lugar, o ya lo hizo.
+    fn momento_fuego(
+        &mut self,
+        a: IdActor,
+        l: IdLugar,
+        logrado: Option<bool>,
+        continuar: Continuacion,
+    ) -> Result<bool, String> {
+        let clase = match logrado {
+            None => ClasePunto::IncendiarInicio,
+            Some(_) => ClasePunto::AccionTerminada,
+        };
+        if !Coordinador::escucha(self.contenido.eventos(), clase) {
+            return Ok(false);
+        }
+        let mut ctx = self.contexto_sesion(clase);
+        ctx.instante = self.a_primera_hora(self.dia_del_turno());
+        ctx.actor = a;
+        ctx.accion = Some("incendiar");
+        ctx.objetivo = Some(ExtremoRelacion::Lugar(l));
+        ctx.lugar = l;
+        ctx.participantes = vec![a];
+        ctx.logrado = logrado;
+        self.eventos.ajena = true;
+        self.abrir_eventos(ctx, continuar)?;
+        Ok(true)
     }
     fn terminar_orden(&mut self, o: &Orden, cumplida: bool) -> Result<Paso, String> {
         self.mundo.olvidar_orden(o.a());
@@ -753,6 +800,15 @@ impl Partida {
                                 self.mundo.aceptar_orden(a);
                                 Paso::Cambio
                             }
+                        };
+                        self.seguir_despues(paso)
+                    }
+                    Continuacion::PorIncendiar(a, l) => {
+                        self.eventos.ajena = false;
+                        let paso = match self.mundo.orden_de(a).cloned() {
+                            Some(o) if interrumpir => self.terminar_orden(&o, false)?,
+                            Some(_) => self.incendiar(a, l)?,
+                            None => Paso::Cambio,
                         };
                         self.seguir_despues(paso)
                     }

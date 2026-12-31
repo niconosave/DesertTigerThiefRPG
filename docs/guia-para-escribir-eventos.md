@@ -276,6 +276,7 @@ aceptan «no».
   `está en un lugar civilizado`, con cualquier característica.
 - **Si está viajando:** `está en camino`, `está en camino a Nuris`. Con el jugador, solo
   si va en una compañía que viaja.
+- **Las compañías:** `encabeza la Compañía de Dahran`.
 - **El grupo:** `va en el grupo` (el del protagonista), `va en el grupo de Ashur`,
   `encabeza un grupo`.
 - **Familia:** `es hijo de`, `es padre de`, `es madre de`, `es hermano de`,
@@ -417,11 +418,11 @@ ellos. La orden llega en el acto, aunque estén lejos.
 |---|---|
 | `> Zahrim le ordena a Dahran viajar a Nuris` | Va hasta ahí. |
 | `> Zahrim le ordena a Dahran asediar Nuris` | Va, y al llegar empieza el asedio en nombre de Zahrim. Tiene que encabezar una compañía. |
+| `> Miraz le ordena a Sira incendiar Zarabad` | Va, y le prende fuego en nombre de Miraz. También tiene que encabezar una compañía. |
 | `> Zahrim le ordena a Dahran volver` | Va adonde está Zahrim. Si estaba asediando, el asedio termina. |
 
 - **Una sola por persona:** la nueva reemplaza a la anterior.
-- **Si no se puede dar,** el juego se corta con un error. Antes de ordenar, el evento pregunta si
-  el otro está vivo, está libre y lo sirve.
+- **Si no se puede dar,** no pasa nada: el otro no lo sirve, murió, está preso o no tiene con qué.
 
 | Cuando | En qué momento |
 |---|---|
@@ -429,6 +430,8 @@ ellos. La orden llega en el acto, aunque estén lejos.
 | Dahran cumple una orden de Zahrim | Terminó. |
 | Dahran no cumple una orden de Zahrim | No quiso, o algo se lo impidió. |
 
+- Un fuego tiene sus momentos: `alguien está por incendiar Zarabad`, que se puede impedir, y
+  `alguien incendia Zarabad`.
 - Se pregunta con `Dahran tiene una orden` y `Dahran tiene orden de asediar Nuris`.
 - En el texto, `{la orden}` dice lo que le mandaron: «Te manda {la orden}.»
 - **Si le ordenan algo al jugador,** decide él: lo pregunta el evento general
@@ -457,12 +460,15 @@ Se ve: Miraz manda llamar a Sira.
 -> Fin
 ```
 
-- **`Motivo de:`** quién lo quiere. Reemplaza a `Cuando:` y a `Protagonista:`.
+- **`Motivo de:`** quién lo quiere. Reemplaza a `Cuando:` y a `Protagonista:`. Conviene que sea de
+  un puesto y no de una persona: `Motivo de: quien gobierna Nuris`. Si gobierna otro, lo hereda.
 - **`Si:`** lo que hace que lo quiera. **`Espera:`** lo que lo frena. Puede haber varias de cada
-  una, y se tienen que cumplir todas. El juego las mira igual; están separadas para que se
+  una, y se tienen que cumplir todas. Con `Espera alguna:` y una lista debajo, alcanza con una.
+  El juego las mira igual; están separadas para que se
   entienda leyendo.
 - **`Hace:`** la acción, sin repetir quién: `viaja a Nuris`, `asedia Nuris` o
-  `le ordena a Dahran volver`. Mientras no pueda hacerla, sigue esperando: si Dahran está muerto,
+  `le ordena a Dahran volver`. Para otra cosa, como declarar una guerra, no lleva `Hace:`: los
+  cambios van en la escena, y si el jugador tiene que elegir, con opciones. Mientras no pueda hacerla, sigue esperando: si Dahran está muerto,
   Zahrim no le ordena nada.
 - **`Un NPC lo hace:`** nunca, raro, a veces o casi siempre, con `Más:` y `Menos:` como en las
   opciones. Sin esto, casi siempre. Si no se anima, lo vuelve a pensar a los diez días.

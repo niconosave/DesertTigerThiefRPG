@@ -269,7 +269,7 @@ impl Mundo {
             .colectivo(c)
             .is_some_and(|c| c.lugar() == a.lugar && c.lider() == Some(a.quien))
             && self.en_condiciones(a.quien)
-            && self.vive(a.ordena)
+            && self.en_condiciones(a.ordena)
             && self.viaje(ExtremoRelacion::Colectivo(c)).is_none()
             && !self
                 .gobernantes(a.lugar)
@@ -315,7 +315,7 @@ impl Mundo {
         Ok(())
     }
 }
-fn marca(
+pub(super) fn marca(
     lugar: IdLugar,
     clave: &str,
     presente: bool,

@@ -1,0 +1,18 @@
+# Nadie reclama Nuris
+
+// Si Miraz murió, o no lo tiene quien ganó, no hay a quién esperar.
+
+Motivo de: quien gobierna Nuris
+Si: el protagonista está vivo y está libre y gobierna Zarabad y no es Miraz
+Si: la guerra del Mar del Viento sigue
+Espera: Miraz está muerto o no es prisionero del protagonista
+
+== Las dos ciudades ==
+> la guerra del Mar del Viento termina con la victoria de Zarabad
+
+Las dos ciudades son tuyas. Nadie viene a discutirlo.
+
+Se ve: En Zarabad cuelgan el estandarte de Nuris al lado del suyo, un poco más abajo.
+- Si: el jugador está en Zarabad
+  > anotar en el mundo: supo del final
+-> Fin

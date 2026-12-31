@@ -1,0 +1,13 @@
+# La guerra que ya terminó
+
+// Mientras los barcos navegaban, terminó la guerra: no asedian a nadie.
+
+Cuando: alguien está por asediar algún lugar
+Se repite: sí
+Si: el protagonista no es el jugador
+Si: el objetivo es Nuris o el objetivo es Zarabad
+Si: la guerra del Mar del Viento terminó
+
+== Los barcos se vuelven ==
+> la acción no ocurre
+-> Fin

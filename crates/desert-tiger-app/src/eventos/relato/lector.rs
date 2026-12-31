@@ -1104,6 +1104,16 @@ fn leer(
     let mut hace = None;
     let (mut ganas, mut mas, mut menos) = (None, vec![], vec![]);
     for n in cabecera {
+        // «Espera alguna:» es una lista como la de «Si alguna:».
+        let lista = normalizar(&n.texto)
+            .strip_prefix("espera ")
+            .filter(|r| r.ends_with(':'))
+            .map(|r| format!("si {r}"));
+        let espera = lista.map(|texto| Nodo { texto, ..n.clone() });
+        if espera.is_some() {
+            esperas.push(n.linea);
+        }
+        let n = espera.as_ref().unwrap_or(n);
         let v = |k: &str| campo(&n.texto, k);
         let si_o_no = |v: &str| match normalizar(v).as_str() {
             "si" => Ok(true),
@@ -1234,18 +1244,16 @@ fn leer(
     }
     let mut cuando = cuando.ok_or((1, "falta «Cuando: …»".to_owned()))?;
     let motivo = if matches!(cuando, Cuando::Motivo) {
-        let (cambio, linea) = hace.ok_or((
-            1,
-            "falta qué quiere hacer: «Hace: viaja a Nuris»".to_owned(),
-        ))?;
-        // El NPC lo hace antes de que se cuente; al jugador solo se le cuenta.
-        let npc = Condicion::No(Box::new(Condicion::EsJugador(Ref::Papel(0))));
-        l.codigo.push(I::SiNo(npc, 2));
-        l.codigo.push(I::Cambio(cambio.clone(), linea));
+        if let Some((cambio, linea)) = &hace {
+            // El NPC lo hace antes de que se cuente; al jugador solo se le cuenta.
+            let npc = Condicion::No(Box::new(Condicion::EsJugador(Ref::Papel(0))));
+            l.codigo.push(I::SiNo(npc, 2));
+            l.codigo.push(I::Cambio(cambio.clone(), *linea));
+        }
         let mut dias = vec![];
         condiciones.iter().for_each(|c| dias_de(c, &mut dias));
         Some(Motivo {
-            hace: cambio,
+            hace: hace.map(|h| h.0),
             ganas: ganas.map_or(GANAS.len() - 1, |g| g.0),
             mas,
             menos,

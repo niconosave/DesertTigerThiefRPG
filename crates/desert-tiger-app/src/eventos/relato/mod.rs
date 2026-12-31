@@ -36,6 +36,7 @@ pub(super) enum Ref {
 pub(super) enum Mandado {
     Viajar(Ref),
     Asediar(Ref),
+    Incendiar(Ref),
     Volver,
 }
 /// En qué anda un evento en el mundo.
@@ -79,6 +80,8 @@ pub(super) enum Condicion {
     En(Ref, Otro),
     Grupo(Ref, Ref),
     Encabeza(Ref),
+    /// Lleva esa compañía.
+    Lleva(Ref, Ref),
     Preso(Ref),
     /// Está haciendo un viaje; con el lugar, hacia ahí.
     EnCamino(Ref, Option<Ref>),
@@ -280,6 +283,7 @@ pub(crate) enum Verbo {
     Asediar,
     /// La ciudad cae: el final de un asedio.
     Tomar,
+    Incendiar,
     /// Cumplir una orden.
     Cumplir,
 }
@@ -307,6 +311,7 @@ impl DeAccion {
             Verbo::Acampar => ClasePunto::AcamparInicio,
             Verbo::Asediar => ClasePunto::AsediarInicio,
             Verbo::Tomar => ClasePunto::TomarInicio,
+            Verbo::Incendiar => ClasePunto::IncendiarInicio,
             Verbo::Cumplir => ClasePunto::OrdenRecibida,
         }
     }
@@ -337,7 +342,8 @@ pub(super) const GANAS: [(&str, usize); 4] = [
 /// cuando se cumplen, un NPC lo hace, y al jugador solo se le dice.
 #[derive(Clone, Debug)]
 pub(crate) struct Motivo {
-    pub(super) hace: Cambio,
+    /// Sin esto, lo cuenta la escena, que también le pregunta al jugador.
+    pub(super) hace: Option<Cambio>,
     /// Con cuántas ganas, y lo que las mueve un paso.
     pub(super) ganas: usize,
     pub(super) mas: Vec<Condicion>,

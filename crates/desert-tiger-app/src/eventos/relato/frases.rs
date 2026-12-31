@@ -416,6 +416,10 @@ impl Lengua<'_> {
             }
             "es el jugador" | "es la jugadora" => return Ok(Some(Condicion::EsJugador(a))),
             "va en el grupo" => return Ok(Some(Condicion::Grupo(a, Ref::Papel(0)))),
+            _ if s.starts_with("encabeza la ") => {
+                let c = self.compania(&s["encabeza ".len()..])?;
+                return Ok(Some(Condicion::Lleva(a, c)));
+            }
             "encabeza un grupo" => return Ok(Some(Condicion::Encabeza(a))),
             _ => {}
         }
@@ -587,6 +591,7 @@ impl Lengua<'_> {
             ("acampa", "acampar", Verbo::Acampar),
             ("asedia", "asediar", Verbo::Asediar),
             ("toma", "tomar", Verbo::Tomar),
+            ("incendia", "incendiar", Verbo::Incendiar),
         ] {
             for (frase, parte) in [
                 (format!(" esta por {infinitivo}"), PorHacer),
@@ -616,7 +621,11 @@ impl Lengua<'_> {
                 };
                 let sirve = match (verbo, objetivo) {
                     (
-                        Verbo::Viajar | Verbo::Acampar | Verbo::Asediar | Verbo::Tomar,
+                        Verbo::Viajar
+                        | Verbo::Acampar
+                        | Verbo::Asediar
+                        | Verbo::Tomar
+                        | Verbo::Incendiar,
                         Some(Ref::Fijo(o)),
                     ) => {
                         matches!(o, ExtremoRelacion::Lugar(_))
@@ -627,7 +636,8 @@ impl Lengua<'_> {
                         | Verbo::Viajar
                         | Verbo::Acampar
                         | Verbo::Asediar
-                        | Verbo::Tomar,
+                        | Verbo::Tomar
+                        | Verbo::Incendiar,
                         Some(_),
                     ) => false,
                     (_, Some(Ref::Evento(_))) => false,
@@ -713,6 +723,7 @@ impl Lengua<'_> {
             ("viajar a", Mandado::Viajar as fn(Ref) -> Mandado),
             ("asediar a", Mandado::Asediar),
             ("asediar", Mandado::Asediar),
+            ("incendiar", Mandado::Incendiar),
         ] {
             if let Some(l) = tras(s, frase) {
                 let r = self.exigir(l)?;
@@ -805,14 +816,16 @@ impl Lengua<'_> {
                 return Ok(Some(Cambio::Viajar(a, destino)));
             }
             if let Some(r) = tras(s, "le ordena a") {
-                for corte in [" viajar a ", " asediar ", " volver"] {
+                for corte in [" viajar a ", " asediar ", " incendiar ", " volver"] {
                     if let Some(i) = r.find(corte)
                         && let Some(m) = self.mandado(&r[i + 1..])?
                     {
                         return Ok(Some(Cambio::Ordenar(a, self.exigir(&r[..i])?, m)));
                     }
                 }
-                return Err("se puede ordenar «viajar a …», «asediar …» o «volver»".into());
+                return Err(
+                    "se puede ordenar «viajar a …», «asediar …», «incendiar …» o «volver»".into(),
+                );
             }
             if let Some(b) = tras(s, "asedia") {
                 return Ok(Some(Cambio::Asediar(a, self.exigir(b)?)));

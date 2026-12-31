@@ -3,30 +3,33 @@
 // Lo que esta guerra le suma a la caída de la ciudad. Quién gobierna y quién queda preso
 // ya lo hizo el asedio. Si entró el jugador con la flota, lo cuenta su propio evento.
 
-Cuando: Dahran toma Nuris
+Cuando: alguien toma Nuris
+Papeles:
+  jefe: quien gobierna Nuris
 Si: todavía no pasó La puerta del palacio
-Si: Miraz es prisionero de Zahrim
+Si: el protagonista encabeza la Compañía de Dahran
+Si: Miraz es prisionero del jefe y está en Nuris
 
 == El asalto a Nuris ==
 - Si: la guerra del Mar del Viento sigue
-  > Dahran luchó en la guerra del Mar del Viento
+  > el protagonista luchó en la guerra del Mar del Viento
 > Miraz aparece en la Compañía de Dahran
 > la Compañía de Dahran viaja a Zarabad
 
-Nuris es de Zahrim. En el palacio, Miraz te espera sentado.
+Nuris es de {jefe}. En el palacio, Miraz te espera sentado.
 
 Se ve: Bajan los estandartes de Miraz, y a él se lo llevan atado, rumbo a Zarabad.
 
 - Si: el sitio de Nuris terminó con la caída de la ciudad y Qasim está vivo y es guardia de Miraz y está libre y está en Nuris
   - Si: la guerra del Mar del Viento sigue
     > Qasim luchó en la guerra del Mar del Viento
-  > Dahran mata a Qasim
+  > el protagonista mata a Qasim
 
   Qasim no suelta la puerta. Lo matás ahí mismo.
 
   Se ve: En la puerta del palacio queda tirado Qasim, el guardia.
 - Si: Idris está vivo
-  > Idris pasa a ser enemigo de Zahrim
+  > Idris pasa a ser enemigo del jefe
 - Si: el jugador está en Nuris
   > anotar en el mundo: supo de Nuris
 -> Fin

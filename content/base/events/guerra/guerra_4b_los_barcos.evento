@@ -1,12 +1,12 @@
 # La flota
 
-// Dahran cumple la orden de Zahrim. El viaje lo hace la Compañía.
+// El capitán cumple la orden. El viaje lo hace la Compañía.
 
-Cuando: Dahran está por viajar a Nuris
-Si: Dahran tiene orden de asediar Nuris
+Cuando: alguien está por viajar a Nuris
+Si: el protagonista tiene orden de asediar Nuris
 
 == La flota sale ==
 Das la orden, y se levantan todos los remos a la vez.
 
-Se ve: Dahran da la orden, y se levantan todos los remos a la vez. Esta vez van todos los barcos, y van a Nuris.
+Se ve: {protagonista} da la orden, y se levantan todos los remos a la vez. Esta vez van todos los barcos, y van a Nuris.
 -> Fin

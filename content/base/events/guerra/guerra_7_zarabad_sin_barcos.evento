@@ -1,19 +1,36 @@
 # Zarabad sin barcos
 
-// Miraz quiere terminar con Zahrim desde que empezó la guerra, pero no se anima: Dahran
-// cuida Zarabad. Si Dahran muere o cae preso, se anima.
+// Quien gobierne Nuris quiere terminar con Zarabad desde que empezó la guerra, pero no se
+// anima: la flota la cuida. Cuanto más sola queda, más se anima.
 
-Motivo de: Miraz
-Si: Miraz está vivo y está libre y gobierna Nuris
+Motivo de: quien gobierna Nuris
+Papeles:
+  rival: quien gobierna Zarabad
+  capitana: quien encabeza la Escolta de Nuris
+Si: el protagonista está vivo y está libre y no gobierna Zarabad
+Si: el rival está vivo
 Si: la guerra del Mar del Viento sigue
-Si: Zahrim está vivo y gobierna Zarabad
-Espera: Dahran está muerto o está preso
-Hace: le ordena a Sira asediar Zarabad
-Un NPC lo hace: casi siempre
+Si: el sitio de Zarabad no empezó
+Espera alguna:
+  la Compañía de Dahran no está en Zarabad
+  el sitio de Nuris terminó sin tomar la ciudad
+  Dahran está muerto
+  Dahran está preso
+Espera: la capitana no tiene una orden
+Hace: le ordena a la capitana asediar Zarabad
+Un NPC lo hace: raro
+// Sin su capitán, la flota no sale a pelear.
+Más: Dahran está muerto o está preso
+Más: Dahran está muerto o está preso
+Más: Dahran está muerto o está preso
+Más: el sitio de Nuris terminó sin tomar la ciudad
+Menos: el protagonista es cauto
+Menos: el sitio de Nuris sigue
+Se repite: sí
 
 == Nadie cuida Zarabad ==
-Te lo cuentan dos veces, porque la primera no lo creés: Dahran ya no está. En Zarabad no
-queda nadie que sepa mandar los barcos.
+Te lo cuentan dos veces, porque la primera no lo creés: en Zarabad no queda quien cuide
+el puerto.
 
-Se ve: A Miraz le cuentan que Dahran ya no está. No sonríe. Manda llamar a Sira.
+Se ve: A {protagonista} le cuentan que nadie cuida Zarabad. No sonríe. Manda llamar a {capitana}.
 -> Fin

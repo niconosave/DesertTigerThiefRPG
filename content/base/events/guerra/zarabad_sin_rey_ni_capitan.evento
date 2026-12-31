@@ -1,0 +1,20 @@
+# Zarabad sin rey ni capitán
+
+// Si tampoco está Dahran, se sienta Yazid.
+
+Cuando: termina una acción
+Protagonista: Yazid
+Si: Yazid está vivo y está libre
+Si: Zahrim está muerto y gobierna Zarabad
+Si: Dahran está muerto o está preso
+
+== El segundo en el trono ==
+> Zahrim ya no gobierna Zarabad
+> Yazid gobierna Zarabad
+- Para cada persona que mató a Zahrim y no es Yazid:
+  > Yazid pasa a ser enemigo de esa persona
+
+No queda nadie por encima tuyo. Tardás un rato en darte cuenta.
+
+Se ve: Sin Zahrim y sin Dahran, los del puerto van a preguntarle a Yazid. Él mira para atrás, a ver a quién le hablan.
+-> Fin

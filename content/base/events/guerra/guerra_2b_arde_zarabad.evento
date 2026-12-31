@@ -1,0 +1,35 @@
+# Arde Zarabad
+
+// El fuego ya está prendido: esto es lo que trae.
+
+Cuando: Sira incendia Zarabad
+Protagonista: quien gobierna Zarabad
+Papeles:
+  jefe: quien gobierna Nuris
+
+== Arde Zarabad ==
+> Zarabad deja de ser puerto
+> el jefe le ordena a Sira volver
+
+Te despiertan de noche. No hace falta que te digan nada: el techo del cuarto está
+rojo. Nuris entró por el agua y prendió fuego a los muelles.
+
+Se ve: De noche entran barcas sin luces, y al rato los muelles arden de punta a punta. Alguien reconoce a la gente de Nuris.
+
+- Si: Rima es esclava del protagonista y está viva y está en Zarabad
+  -> El humo
+-> Las cenizas
+
+== El humo ==
+> Rima se escapa
+> Rima viaja a Shahraz
+
+A la mañana falta Rima. Nadie la vio irse.
+
+Se ve: En la confusión, una sirvienta del palacio cruza las puertas y no mira atrás.
+-> Las cenizas
+
+== Las cenizas ==
+- Si: el jugador está en Zarabad
+  > anotar en el mundo: supo del fuego
+-> Fin

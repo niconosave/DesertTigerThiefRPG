@@ -133,9 +133,8 @@ una orden. Se mira cada día en que algo cambia, en orden de fecha.
 **Falta:**
 
 - Una flota no se puede hundir: que Zarabad quede sin defensa es que falte Dahran.
-- Miraz no sabe si Zarabad tiene otros que la defiendan, ni compara fuerzas.
-- El resto de la guerra (declararla, el fuego en los muelles, la paz) sigue con fechas: es el
-  paso 7.
+- Quien ataca no compara fuerzas: mira si la flota está, si perdió y si tiene capitán.
+- ~~El resto de la guerra sigue con fechas.~~ Hecho (§6.1).
 
 ## 4. Qué guarda un evento en el mundo *(agregado mío)*
 
@@ -270,6 +269,30 @@ siempre el 1 de octubre.
 
 **Si alguien falta:** hoy ya hay eventos para Zarabad sin rey y Nuris sin gobernante. Siguen
 sirviendo: el que hereda el gobierno hereda la guerra, y decide con sus propios motivos.
+
+### 6.1. Lo que se hizo (2026-12-31)
+
+El usuario aprobó rehacerla con motivos. Son de quien gobierne cada ciudad, no de una persona.
+
+| Quién | Quiere | Qué lo frena |
+|---|---|---|
+| Zarabad | Declarar la guerra | La respuesta de Nuris, a fines de febrero |
+| Nuris | Quemar los muelles | Que las barcas estén listas |
+| Zarabad | Tomar Nuris | Septiembre, y que la flota esté en el puerto con quien la lleve |
+| Nuris | Tomar Zarabad | Que la flota no esté, haya perdido o se quede sin Dahran |
+| Zarabad | Una tregua | Haber perdido el sitio, o el invierno |
+| Nuris | Una tregua | Que Zahrim haya muerto, o el invierno |
+| Quien tenga las dos | Terminar la guerra | Tener a Miraz adelante, o que no quede nadie |
+
+- **Incendiar es una orden más:** Sira viaja, prende el fuego y vuelve.
+- **La tregua la contesta el otro,** que puede romper la carta.
+- **Si el jugador gobierna,** declarar la guerra, ofrecer la tregua, contestarla y matar a Miraz se
+  le preguntan. El sitio y el fuego los manda él con «Dar órdenes».
+- **Si mueren Zahrim y Dahran,** gobierna Yazid.
+
+**Falta:** las esperas que son una fecha (la respuesta, las barcas, los barcos) todavía no dependen
+de nada que pase en el mundo; «El consejero» sigue con fecha; un gobernante preso no tiene quien
+lo reemplace; y no se jugó cada caso de §7 a mano.
 
 ## 7. La misma guerra, según quién es el jugador *(agregado mío)*
 
@@ -427,7 +450,7 @@ El usuario pidió empezar por lo más básico, de lo que depende lo demás. El d
 | 4 | ~~**Asediar** (§5), con el proceso de la ciudad que cambia de manos~~ Hecho (§5.4) | Usa los tres anteriores. |
 | 5 | ~~**Dar órdenes**~~ Hecho (§10.2) | Tiene que haber algo que ordenar. |
 | 6 | ~~**Los motivos**~~ Hecho (§3.2) | Tiene que haber acciones que pedir. |
-| 7 | **La guerra rehecha** (§6 y §7), en lugar de las fechas y las frases de hoy | Usa todo. |
+| 7 | ~~**La guerra rehecha** (§6 y §7), en lugar de las fechas y las frases de hoy~~ Hecho (§6.1) | Usa todo. |
 
 **Después:** los NPC que atacan, rescatan y roban, y el
 [revisor de choques entre eventos](../pendientes/mejoras-futuras.md).

@@ -74,8 +74,10 @@ fn seguir_asedios(m: &mut Mundo) -> Result<(), String> {
             m.aceptar_orden(a);
         }
         let hoy = m.fecha();
-        if let PasoOrden::Fin(_) = m.seguir_orden(a, hoy).map_err(|e| e.to_string())? {
-            m.olvidar_orden(a);
+        match m.seguir_orden(a, hoy).map_err(|e| e.to_string())? {
+            PasoOrden::Fin(_) => m.olvidar_orden(a),
+            PasoOrden::PorIncendiar(l) => m.incendiar(a, l).map_err(|e| e.to_string())?,
+            PasoOrden::Cambio | PasoOrden::Nada => {}
         }
     }
     let asedios: Vec<_> = m.asedios().cloned().collect();
