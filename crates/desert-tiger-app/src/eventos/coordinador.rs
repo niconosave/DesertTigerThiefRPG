@@ -164,23 +164,21 @@ impl Coordinador {
             })
         })
     }
-    pub fn abrir_fechas(
+    /// Las citas de un día.
+    pub fn abrir_fecha(
         &mut self,
         ctx: ContextoIntervencion,
-        inicio: InstanteAccion,
-        inclusiva: bool,
+        dia: Fecha,
         cat: &Catalogo,
     ) -> Result<(), String> {
-        self.abrir(ctx.clone())?;
+        self.abrir(ctx)?;
         self.agenda = true;
         self.candidatos = cat
             .fechas
-            .range(inicio.fecha..=ctx.instante.fecha)
-            .filter(|(f, _)| inclusiva || **f > inicio.fecha)
-            .flat_map(|(_, ids)| ids.iter().cloned())
+            .get(&dia)
+            .into_iter()
+            .flat_map(|ids| ids.iter().cloned())
             .collect();
-        // Las citas ocurren a fracción cero; ninguna de la fecha inicial vuelve
-        // a pertenecer a un intervalo abierto por la izquierda.
         self.candidatos.retain(|k| !self.terminados.contains(k));
         Ok(())
     }
@@ -446,6 +444,7 @@ impl Coordinador {
         let mut estado = self.relato.take().ok_or("relato ausente")?;
         let mut candidato = mundo.clone();
         let (mut posiciones, mut actividades) = (vec![], vec![]);
+        let cita = self.fecha_suceso.filter(|_| self.agenda);
         let mut cambio = false;
         let parada = bloque.seguir(
             &mut estado,
@@ -453,8 +452,14 @@ impl Coordinador {
             &mut self.memoria,
             &cat.nombres,
             azar,
-            |m, operaciones| {
-                for op in &operaciones {
+            |m, mut operaciones| {
+                for op in &mut operaciones {
+                    // El que sale en una cita sale ese día, aunque se mire después.
+                    if let desert_tiger_core::OperacionMundo::EmprenderViaje { desde, .. } = op
+                        && let Some(f) = cita
+                    {
+                        *desde = f;
+                    }
                     if let desert_tiger_core::OperacionMundo::TrasladarColectivo {
                         colectivo,
                         destino,

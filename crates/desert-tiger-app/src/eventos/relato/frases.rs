@@ -440,6 +440,14 @@ impl Lengua<'_> {
         if let Some(r) = tras_variante(s, "es herman@ de") {
             return Ok(Some(Condicion::Hermano(a, self.exigir(r)?)));
         }
+        if let Some(r) = tras(s, "esta en camino") {
+            let a_donde = match tras(r, "a") {
+                Some(l) => Some(self.exigir(l)?),
+                None if r.is_empty() => None,
+                None => return Ok(None),
+            };
+            return Ok(Some(Condicion::EnCamino(a, a_donde)));
+        }
         if let Some(r) = tras(s, "esta en") {
             // «en un lugar civilizado»: cualquiera que sea así.
             if let Some(c) = tras(r, "un lugar").and_then(|r| self.caracteristicas(r)) {
@@ -698,6 +706,24 @@ impl Lengua<'_> {
             }
             if s == "se suma a el grupo" {
                 return Ok(Some(Cambio::Unir(a, Ref::Papel(0))));
+            }
+            if let Some(b) = tras(s, "viaja a") {
+                let destino = self.exigir(b)?;
+                let sirve = matches!(
+                    destino,
+                    Ref::Fijo(ExtremoRelacion::Lugar(_)) | Ref::Papel(_)
+                ) && matches!(
+                    a,
+                    Ref::Fijo(ExtremoRelacion::Actor(_) | ExtremoRelacion::Colectivo(_))
+                        | Ref::Papel(_)
+                );
+                if !sirve {
+                    return Err(format!(
+                        "«{s}»: viaja una persona o una compañía, a un lugar; el viaje del \
+                         jugador lo decide él"
+                    ));
+                }
+                return Ok(Some(Cambio::Viajar(a, destino)));
             }
             if let Some(b) = tras(s, "aparece en").or_else(|| tras(s, "aparece junto a")) {
                 return Ok(Some(Cambio::Aparecer(a, self.exigir(b)?)));

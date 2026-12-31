@@ -1,0 +1,21 @@
+# Los barcos
+
+// La flota llegó. El sitio dura hasta el 1 de octubre: en ese tiempo el jugador puede
+// ir a ayudar.
+
+Cuando: Dahran viaja a Nuris
+Si: ya pasó La flota sale
+Si: Dahran sirve a Zahrim y está en la Compañía de Dahran
+Si: Zahrim está vivo y está libre
+Si: Miraz está vivo y está libre y gobierna Nuris
+Si: la guerra del Mar del Viento sigue
+
+== Los barcos frente a Nuris ==
+Tus barcos cierran la boca del puerto. En los muelles de Nuris ya apilan maderas
+para frenarte.
+
+Se ve: Los barcos de Dahran cierran la boca del puerto. En los muelles de Nuris, los guardias apilan maderas, cajas, lo que haya.
+
+- Si: el jugador está en Nuris
+  > anotar en el mundo: supo del sitio
+-> Fin

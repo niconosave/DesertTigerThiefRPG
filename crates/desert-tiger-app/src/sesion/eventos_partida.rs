@@ -1,15 +1,23 @@
 use super::*;
 use crate::eventos::coordinador::{Coordinador, Salida};
 use crate::fase_npc;
-use desert_tiger_core::acciones::SolicitudAccion;
 use desert_tiger_core::acciones::intervenciones::{
     self as motor, ClasePunto, ContextoIntervencion, IdIntervencion, ResolucionPunto, SalidaMotor,
 };
+use desert_tiger_core::acciones::{self, SolicitudAccion};
+use desert_tiger_core::{ExtremoRelacion, LoteOperaciones, OperacionMundo};
+use std::collections::VecDeque;
 
 /// Lo que van haciendo los NPC en su turno.
 #[derive(Default)]
 pub(super) struct TurnoNpc {
     resumen: ResumenNpc,
+    /// Los viajes que terminaron y todavía no se contaron, y si llegaron.
+    terminados: VecDeque<(ExtremoRelacion, IdLugar, bool)>,
+    /// Hasta qué fecha ya se vieron las citas; `None`, no queda ninguna.
+    citas: Option<Fecha>,
+    /// La conducta que sigue.
+    sigue: usize,
 }
 pub(super) enum Continuacion {
     IniciarRecuperacion(crate::IdObjeto),
@@ -21,10 +29,10 @@ pub(super) enum Continuacion {
     Motor(IdIntervencion),
     Restaurar(Box<VistaSesion>),
     Cerrar,
-    /// Un NPC está por hacer algo: el índice de su conducta y qué.
-    NpcPorHacer(usize, SolicitudAccion),
-    /// Ya lo hizo.
-    NpcHizo(usize),
+    /// Alguien está por salir de viaje.
+    NpcPorHacer(ExtremoRelacion),
+    /// Terminó el suyo.
+    NpcHizo,
     DespuesNpc,
     Disponible,
 }
@@ -46,48 +54,163 @@ impl Partida {
             logrado: None,
         }
     }
-    /// Abre un momento de la acción de un NPC. Si ningún evento espera nada
-    /// ahí, sigue de largo.
+    /// Abre un momento del viaje de otro. Con `false`, ningún evento espera
+    /// nada ahí, o no lo lleva nadie.
     fn abrir_ajeno(
         &mut self,
         (clase, logrado): (ClasePunto, Option<bool>),
-        SolicitudAccion::Viajar { actor, destino }: SolicitudAccion,
+        (viajero, destino): (ExtremoRelacion, IdLugar),
         continuar: Continuacion,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
+        let Some(actor) = self
+            .mundo
+            .quien_viaja(viajero)
+            .filter(|_| Coordinador::escucha(self.contenido.eventos(), clase))
+        else {
+            return Ok(false);
+        };
         let mut ctx = self.contexto_sesion(clase);
         ctx.actor = actor;
         ctx.accion = Some("viajar");
-        ctx.objetivo = Some(desert_tiger_core::ExtremoRelacion::Lugar(destino));
+        ctx.objetivo = Some(ExtremoRelacion::Lugar(destino));
         ctx.lugar = self.mundo.ubicacion_actor(actor).ok_or("NPC sin lugar")?;
-        ctx.participantes = std::iter::once(actor)
-            .chain(self.mundo.grupo_de(actor).integrantes().iter().copied())
-            .collect();
+        ctx.participantes = match viajero {
+            ExtremoRelacion::Colectivo(c) => {
+                self.mundo.miembros_colectivo(c).unwrap_or(&[]).to_vec()
+            }
+            _ => std::iter::once(actor)
+                .chain(self.mundo.grupo_de(actor).integrantes().iter().copied())
+                .collect(),
+        };
         ctx.logrado = logrado;
         self.eventos.ajena = true;
-        self.abrir_eventos(ctx, continuar)
+        self.abrir_eventos(ctx, continuar)?;
+        Ok(true)
     }
-    /// Sigue el turno de los NPC desde la conducta con ese número.
-    fn seguir_turno_npc(&mut self, desde: usize) -> Result<(), String> {
-        for i in desde..self.contenido.politicas().len() {
-            let Some(solicitud) = fase_npc::decidir(
+    fn ahora(&self) -> InstanteAccion {
+        InstanteAccion {
+            fecha: self.mundo.fecha(),
+            fraccion: self.resto,
+        }
+    }
+    /// Los demás siguen viajando hasta ese momento.
+    pub(super) fn avanzar_viajes(&mut self, hasta: InstanteAccion) {
+        // Lo que pasó antes se anota antes.
+        if self.mundo.viajes().next().is_some() {
+            self.anotar_cronica();
+        }
+        while let Some(p) = self.mundo.avanzar_viajes(hasta) {
+            self.eventos.cronica.observar(
                 &self.mundo,
-                fase_npc::en_orden(self.contenido.politicas())[i],
+                &self.contenido.eventos().nombres,
+                p.cuando.fecha,
+                false,
+            );
+            if let Some(llego) = p.fin {
+                if let ExtremoRelacion::Colectivo(c) = p.viajero {
+                    self.eventos.actividades.insert(c);
+                }
+                self.turno_npc
+                    .terminados
+                    .push_back((p.viajero, p.destino, llego));
+            }
+        }
+    }
+    /// La próxima cita que cae dentro de lo que duró la acción.
+    fn proxima_cita(&self) -> Option<Fecha> {
+        use std::ops::Bound::{Excluded, Included};
+        let (desde, hasta) = (self.turno_npc.citas?, self.mundo.fecha());
+        if desde >= hasta {
+            return None;
+        }
+        self.contenido
+            .eventos()
+            .fechas
+            .range((Excluded(desde), Included(hasta)))
+            .next()
+            .map(|(f, _)| *f)
+    }
+    /// Hasta cuándo pueden viajar los demás: una cita ocurre a primera hora, y
+    /// nadie llega después de ella antes de que ocurra.
+    fn limite_viajes(&self) -> InstanteAccion {
+        self.proxima_cita().map_or_else(
+            || self.ahora(),
+            |fecha| InstanteAccion {
+                fecha,
+                fraccion: FraccionDia::CERO,
+            },
+        )
+    }
+    /// Terminó la acción del jugador: lo que pasó mientras tanto.
+    pub(super) fn empezar_turno_npc(&mut self) -> Result<(), String> {
+        self.turno_npc.citas = Some(self.inicio.fecha);
+        self.seguir_turno_npc()
+    }
+    /// El turno de los demás, en orden de fecha: los viajes que terminaron, los
+    /// que salen y las citas. Al final, lo que decide cada conducta.
+    fn seguir_turno_npc(&mut self) -> Result<(), String> {
+        loop {
+            if let Some((viajero, destino, llego)) = self.turno_npc.terminados.pop_front() {
+                if let ExtremoRelacion::Actor(a) = viajero {
+                    self.turno_npc
+                        .resumen
+                        .termino(&self.mundo, a, destino, llego);
+                }
+                if self.abrir_ajeno(
+                    (ClasePunto::AccionTerminada, Some(llego)),
+                    (viajero, destino),
+                    Continuacion::NpcHizo,
+                )? {
+                    return Ok(());
+                }
+                continue;
+            }
+            let sale = self
+                .mundo
+                .viajes()
+                .find(|v| !v.partio())
+                .map(|v| (v.viajero(), v.destino()));
+            if let Some(viaje) = sale {
+                if self.abrir_ajeno(
+                    (ClasePunto::ViajarInicio, None),
+                    viaje,
+                    Continuacion::NpcPorHacer(viaje.0),
+                )? {
+                    return Ok(());
+                }
+                self.partir(viaje.0)?;
+                continue;
+            }
+            if self.turno_npc.citas.is_some() {
+                self.avanzar_viajes(self.limite_viajes());
+                if !self.turno_npc.terminados.is_empty() {
+                    continue;
+                }
+                self.turno_npc.citas = self.proxima_cita();
+                if let Some(dia) = self.turno_npc.citas {
+                    return self.abrir_fecha(dia, Continuacion::AntesNpc);
+                }
+            }
+            let politicas = fase_npc::en_orden(self.contenido.politicas());
+            let Some(politica) = politicas.get(self.turno_npc.sigue) else {
+                break;
+            };
+            self.turno_npc.sigue += 1;
+            let decide = fase_npc::decidir(
+                &self.mundo,
+                politica,
                 self.contenido.claves(),
                 &mut self.turno_npc.resumen,
             )
-            .map_err(|e| e.0)?
-            else {
-                continue;
-            };
-            if Coordinador::escucha(self.contenido.eventos(), ClasePunto::ViajarInicio) {
-                return self.abrir_ajeno(
-                    (ClasePunto::ViajarInicio, None),
-                    solicitud,
-                    Continuacion::NpcPorHacer(i, solicitud),
-                );
-            }
-            if self.actuar_npc(i, solicitud)? {
-                return Ok(());
+            .map_err(|e| e.0)?;
+            if let Some(SolicitudAccion::Viajar { actor, destino }) = decide {
+                self.mundo
+                    .aplicar_lote(LoteOperaciones::uno(OperacionMundo::EmprenderViaje {
+                        viajero: ExtremoRelacion::Actor(actor),
+                        destino,
+                        desde: self.mundo.fecha(),
+                    }))
+                    .map_err(|e| e.to_string())?;
             }
         }
         let resumen = std::mem::take(&mut self.turno_npc).resumen;
@@ -98,34 +221,52 @@ impl Partida {
             Continuacion::DespuesNpc,
         )
     }
-    /// El NPC hace lo que decidió. Con `true`, se abrió un evento que sigue el
-    /// turno cuando termine.
-    fn actuar_npc(&mut self, i: usize, solicitud: SolicitudAccion) -> Result<bool, String> {
-        let inicio = InstanteAccion {
-            fecha: self.mundo.fecha(),
-            fraccion: self.resto,
+    /// Sale: se resuelve el viaje entero, y cada etapa espera su día.
+    fn partir(&mut self, viajero: ExtremoRelacion) -> Result<(), String> {
+        let Some(v) = self.mundo.viaje(viajero) else {
+            return Ok(());
         };
-        let logrado = fase_npc::realizar(
-            &mut self.mundo,
-            solicitud,
-            &self.rumbos,
-            inicio,
-            self.azar.as_mut(),
-            &mut self.turno_npc.resumen,
-        )
-        .map_err(|e| e.0)?;
-        let Some(logrado) = logrado else {
-            return Ok(false);
-        };
-        if !Coordinador::escucha(self.contenido.eventos(), ClasePunto::AccionTerminada) {
-            return Ok(false);
+        let destino = v.destino();
+        let mut inicio = self.ahora();
+        if v.desde() < inicio.fecha {
+            inicio = InstanteAccion {
+                fecha: v.desde(),
+                fraccion: FraccionDia::CERO,
+            };
         }
-        self.abrir_ajeno(
-            (ClasePunto::AccionTerminada, Some(logrado)),
-            solicitud,
-            Continuacion::NpcHizo(i),
-        )?;
-        Ok(true)
+        let etapas = match viajero {
+            ExtremoRelacion::Actor(actor) => fase_npc::planear(
+                &self.mundo,
+                SolicitudAccion::Viajar { actor, destino },
+                &self.rumbos,
+                inicio,
+                self.azar.as_mut(),
+                &mut self.turno_npc.resumen,
+            )
+            .map_err(|e| e.0)?,
+            _ => acciones::planear_viaje_simple(&self.mundo, viajero, destino, inicio),
+        };
+        let Some(etapas) = etapas else {
+            // No hay por dónde: se queda.
+            return self.suspender(viajero);
+        };
+        self.mundo.partir(viajero, etapas);
+        self.eventos.cronica.observar(
+            &self.mundo,
+            &self.contenido.eventos().nombres,
+            inicio.fecha,
+            false,
+        );
+        self.avanzar_viajes(self.limite_viajes());
+        Ok(())
+    }
+    fn suspender(&mut self, viajero: ExtremoRelacion) -> Result<(), String> {
+        self.mundo
+            .aplicar_lote(LoteOperaciones::uno(OperacionMundo::SuspenderViaje {
+                viajero,
+            }))
+            .map_err(|e| e.to_string())?;
+        Ok(())
     }
     pub(super) fn abrir_eventos(
         &mut self,
@@ -136,16 +277,14 @@ impl Partida {
         self.continuacion_evento = Some(continuar);
         self.conducir_eventos()
     }
-    pub(super) fn abrir_fechas(
+    pub(super) fn abrir_fecha(
         &mut self,
-        inicio: InstanteAccion,
-        inclusiva: bool,
+        dia: Fecha,
         continuar: Continuacion,
     ) -> Result<(), String> {
-        self.eventos.abrir_fechas(
+        self.eventos.abrir_fecha(
             self.contexto_sesion(ClasePunto::Disponible),
-            inicio,
-            inclusiva,
+            dia,
             self.contenido.eventos(),
         )?;
         self.continuacion_evento = Some(continuar);
@@ -308,25 +447,19 @@ impl Partida {
                         self.contexto_sesion(ClasePunto::Disponible),
                         Continuacion::Disponible,
                     ),
-                    Continuacion::AntesNpc => {
-                        self.turno_npc = TurnoNpc::default();
-                        self.seguir_turno_npc(0)
-                    }
-                    Continuacion::NpcPorHacer(i, solicitud) => {
+                    Continuacion::AntesNpc => self.seguir_turno_npc(),
+                    Continuacion::NpcPorHacer(viajero) => {
                         self.eventos.ajena = false;
-                        // El evento pudo matarlo, apresarlo o darle otro lugar.
-                        let puede = !interrumpir && {
-                            let SolicitudAccion::Viajar { actor, .. } = solicitud;
-                            fase_npc::puede_actuar(&self.mundo, actor)
-                        };
-                        if puede && self.actuar_npc(i, solicitud)? {
-                            return Ok(());
+                        if interrumpir {
+                            self.suspender(viajero)?;
+                        } else {
+                            self.partir(viajero)?;
                         }
-                        self.seguir_turno_npc(i + 1)
+                        self.seguir_turno_npc()
                     }
-                    Continuacion::NpcHizo(i) => {
+                    Continuacion::NpcHizo => {
                         self.eventos.ajena = false;
-                        self.seguir_turno_npc(i + 1)
+                        self.seguir_turno_npc()
                     }
                     Continuacion::Motor(id) => {
                         let e = self.ejecucion.as_mut().ok_or("viaje suspendido ausente")?;
@@ -361,7 +494,7 @@ impl Partida {
                     }
                     Continuacion::Cerrar => {
                         self.limpiar_accion();
-                        self.abrir_fechas(self.inicio, false, Continuacion::AntesNpc)
+                        self.empezar_turno_npc()
                     }
                     Continuacion::DespuesNpc => self.abrir_eventos(
                         self.contexto_sesion(ClasePunto::Disponible),
@@ -380,6 +513,17 @@ impl Partida {
         }
     }
     pub(super) fn publicar(&mut self, salida: SalidaMotor) -> Result<(), String> {
+        let hasta = match &salida {
+            SalidaMotor::Punto(p) => Some(p.contexto.instante),
+            SalidaMotor::Paso(p) => match &**p {
+                PasoAccion::Escena(r) => Some(r.instante),
+                PasoAccion::Decision(d) => Some(d.escena.instante),
+                PasoAccion::Finalizada(_) => None,
+            },
+        };
+        if let Some(hasta) = hasta {
+            self.avanzar_viajes(hasta);
+        }
         match salida {
             SalidaMotor::Punto(p) => self.abrir_eventos(p.contexto, Continuacion::Motor(p.id)),
             SalidaMotor::Paso(paso) => self.publicar_generico(*paso),

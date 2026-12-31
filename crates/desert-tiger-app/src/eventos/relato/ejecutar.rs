@@ -382,6 +382,12 @@ impl Mirada<'_> {
                 .persona(*a)
                 .is_some_and(|a| !self.mundo.grupo_de(a).integrantes().is_empty()),
             Condicion::Preso(a) => self.persona(*a).is_some_and(|a| self.mundo.preso(a)),
+            Condicion::EnCamino(a, a_donde) => self
+                .quien(*a)
+                .and_then(|a| self.mundo.viaje_en_que_va(a))
+                .is_some_and(|v| {
+                    a_donde.is_none_or(|l| self.quien(l) == Some(E::Lugar(v.destino())))
+                }),
             Condicion::EsJugador(a) => self.persona(*a) == Some(self.mundo.actor_jugador()),
             Condicion::Anotado(n) => self.nota(n) != 0,
             Condicion::Contador(n, c, v) => match c {
@@ -638,6 +644,25 @@ impl Mirada<'_> {
                     lugar: donde(actor)?,
                 }]
             }
+            Cambio::Viajar(a, b) => {
+                let (viajero, destino) = (self.exigir(*a)?, self.exigir(*b).and_then(lugar)?);
+                let jugador = E::Actor(self.mundo.actor_jugador());
+                // El jugador lleva su propio viaje: si le toca este papel, llega.
+                if viajero == jugador {
+                    if self.mundo.ubicacion_grupo() == destino {
+                        return Ok(vec![]);
+                    }
+                    return Ok(vec![Op::Trasladar {
+                        actor: self.mundo.actor_jugador(),
+                        destino,
+                    }]);
+                }
+                vec![Op::EmprenderViaje {
+                    viajero,
+                    destino,
+                    desde: self.mundo.fecha(),
+                }]
+            }
             Cambio::Aparecer(a, b) => {
                 // «Junto a» alguien: donde esté.
                 let destino = match self.exigir(*b)? {
@@ -651,17 +676,22 @@ impl Mirada<'_> {
                 {
                     return Ok(vec![]);
                 }
-                match quien {
-                    E::Colectivo(colectivo) => vec![Op::TrasladarColectivo {
+                let mut ops = vec![];
+                if self.mundo.viaje(quien).is_some() {
+                    ops.push(Op::SuspenderViaje { viajero: quien });
+                }
+                ops.push(match quien {
+                    E::Colectivo(colectivo) => Op::TrasladarColectivo {
                         colectivo,
                         destino: lugar(destino)?,
-                    }],
-                    E::Actor(actor) if !self.mundo.preso(actor) => vec![Op::Trasladar {
+                    },
+                    E::Actor(actor) if !self.mundo.preso(actor) => Op::Trasladar {
                         actor,
                         destino: lugar(destino)?,
-                    }],
-                    elemento => vec![Op::SituarElemento { elemento, destino }],
-                }
+                    },
+                    elemento => Op::SituarElemento { elemento, destino },
+                });
+                ops
             }
             Cambio::GrupoEntra(a, b) | Cambio::GrupoSale(a, b) => {
                 let (a, colectivo) = (persona(a)?, self.exigir(*b).and_then(compania)?);

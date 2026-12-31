@@ -173,7 +173,17 @@ fn un_evento_se_agarra_de_lo_que_hace_un_npc() {
         };
         let mut p = Partida::con_azar(&f.contenido(), azar, 0).unwrap();
         contar(&mut p);
+        // Sale, y llega días después.
+        let salida = esta(&p);
         acampar(&mut p);
+        assert_eq!(esta(&p), salida);
+        assert!(!herido(&p, "cazador"));
+        for _ in 0..40 {
+            if herido(&p, "cazador") {
+                break;
+            }
+            acampar(&mut p);
+        }
         assert_eq!(esta(&p) == lugar(&p, "zona_arida"), llega);
         assert!(herido(&p, "cazador") && !herido(&p, "sirviente"));
     }
@@ -209,4 +219,122 @@ fn los_errores_de_los_momentos_se_dicen_al_cargar() {
         let e = format!("{:?}", crate::cargar_contenido(&f.0).err().expect(cuando));
         assert!(e.contains(dice), "{cuando}: {e}");
     }
+}
+/// Con las compañías, que las pruebas clásicas sacan.
+fn con_companias(p: &Path) {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base");
+    copiar(&base.join("collectives"), &p.join("collectives"));
+    for e in std::fs::read_dir(base.join("actors")).unwrap() {
+        let ruta = e.unwrap().path();
+        let texto = std::fs::read_to_string(&ruta).unwrap();
+        if texto.contains("EnColectivo(") {
+            let destino = p.join("actors").join(ruta.file_name().unwrap());
+            std::fs::write(destino, texto).unwrap();
+        }
+    }
+    let mundo = p.join("world.ron");
+    let texto = std::fs::read_to_string(&mundo).unwrap().replacen(
+        "(",
+        "(colectivos: [\"compania_dahran\", \"escolta_nuris\"],",
+        1,
+    );
+    std::fs::write(mundo, texto).unwrap();
+}
+/// La Compañía de Dahran sale hacia Nuris. Si `muere`, Dahran muere en el mar.
+fn viaje_de_la_compania(muere: bool) {
+    let (_f, mut p) = con_eventos(
+        &[
+            &evento("acampa", "> la Compañía de Dahran viaja a Nuris"),
+            &evento(
+                "termina el turno de los demás",
+                "- Si: Dahran está en camino a Nuris\n  Va en camino.\n- Si no:\n  No salió.",
+            ),
+            &evento("Dahran viaja a Nuris", "> Nadin queda herido"),
+        ],
+        con_companias,
+    );
+    let compania = |p: &Partida| {
+        let c = p.contenido.claves().colectivo_por_clave("compania_dahran");
+        p.mundo.colectivo(c.unwrap()).unwrap().lugar()
+    };
+    let mut lugares = vec![compania(&p)];
+    let mut dias = 0;
+    let mut dicho = vec![];
+    while compania(&p) != lugar(&p, "nuris") && dias < 60 {
+        dicho.extend(acampar(&mut p));
+        dias += 1;
+        if lugares.last() != Some(&compania(&p)) {
+            lugares.push(compania(&p));
+            if muere && lugares.len() == 2 {
+                let actor = p.contenido.claves().actor_por_clave("dahran").unwrap();
+                let caracteristica =
+                    desert_tiger_core::Caracteristica::nueva("muerto".into()).unwrap();
+                p.mundo
+                    .aplicar_lote(desert_tiger_core::LoteOperaciones::uno(
+                        desert_tiger_core::OperacionMundo::AnadirCaracteristicaActor {
+                            actor,
+                            caracteristica,
+                        },
+                    ))
+                    .unwrap();
+            }
+        }
+    }
+    let c = p.contenido.claves().colectivo_por_clave("compania_dahran");
+    let c = desert_tiger_core::ExtremoRelacion::Colectivo(c.unwrap());
+    assert!(p.mundo.viaje(c).is_none());
+    if muere {
+        assert_eq!(lugares, ["zarabad", "aguas_de_nuris"].map(|k| lugar(&p, k)));
+        return;
+    }
+    assert_eq!(
+        lugares,
+        ["zarabad", "aguas_de_nuris", "nuris"].map(|k| lugar(&p, k))
+    );
+    assert!((3..12).contains(&dias), "{dias}");
+    assert!(dicho.iter().any(|t| t == "Va en camino."), "{dicho:?}");
+    // La reacción a la llegada.
+    let nadin = p.contenido.claves().actor_por_clave("sirviente").unwrap();
+    let nadin = p.mundo.actor(nadin).unwrap();
+    assert!(nadin.caracteristicas().any(|c| c.como_str() == "herido"));
+}
+/// Una compañía va por el mar, lugar por lugar, y tarda días.
+#[test]
+fn una_compania_viaja_con_sus_dias_y_no_sigue_sin_quien_la_lleve() {
+    viaje_de_la_compania(false);
+    viaje_de_la_compania(true);
+}
+/// Una acción larga no desordena lo que pasa mientras tanto: sale en una cita,
+/// llega, y la cita siguiente ya la encuentra ahí.
+#[test]
+fn en_un_salto_largo_las_citas_y_los_viajes_van_en_orden() {
+    let (_f, mut p) = con_eventos(
+        &[
+            &evento(
+                "el 1 de marzo de 2025",
+                "> la Compañía de Dahran viaja a Nuris",
+            ),
+            &evento("Dahran viaja a Nuris", "> Nadin queda herido"),
+            &evento(
+                "el 10 de marzo de 2025",
+                "- Si: la Compañía de Dahran está en Nuris y Nadin está herido\n  Ya está.\n- Si no:\n  Mal: todavía no llegó.",
+            ),
+        ],
+        con_companias,
+    );
+    p.inicio = InstanteAccion {
+        fecha: p.mundo.fecha(),
+        fraccion: p.resto,
+    };
+    crate::tiempo::confirmar(
+        &mut p.mundo,
+        &mut p.resto,
+        desert_tiger_core::TiempoAccion {
+            duracion: Duracion::desde_dias(90),
+            fraccion: FraccionDia::CERO,
+        },
+    )
+    .unwrap();
+    p.empezar_turno_npc().unwrap();
+    assert_eq!(contar(&mut p), ["Ya está."]);
 }

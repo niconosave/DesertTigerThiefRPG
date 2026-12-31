@@ -45,6 +45,9 @@ mod colectivos;
 #[path = "eventos_mundo.rs"]
 mod eventos_mundo;
 pub use eventos_mundo::{EventoMundo, FinEvento};
+#[path = "viajes.rs"]
+mod viajes;
+pub use viajes::{EtapaViaje, PasoViaje, Viaje};
 pub use colectivos::{ActorColectivo, ColectivoInicial};
 identificador!(IdRelacion);
 
@@ -724,6 +727,8 @@ pub struct Mundo {
     /// Los eventos en el mundo, en el orden en que empezaron. Ninguno se borra.
     eventos: Vec<EventoMundo>,
     relaciones_por_evento: Vec<Vec<IdRelacion>>,
+    /// Los viajes en curso, uno por viajero.
+    viajes: BTreeMap<ExtremoRelacion, Viaje>,
     rutas: Rutas,
     lugares_conocidos_por_actor: Vec<Vec<IdLugar>>,
     progenitores_por_actor: Vec<Progenitores>,
@@ -1188,6 +1193,7 @@ impl Mundo {
             relaciones_por_concepto,
             eventos: vec![],
             relaciones_por_evento: vec![],
+            viajes: BTreeMap::new(),
             rutas,
             lugares_conocidos_por_actor,
         };
@@ -1630,6 +1636,7 @@ impl Mundo {
         let mut lugares_virtuales = self.lugares.clone();
         let mut objetos_virtuales = self.objetos.clone();
         let mut eventos = self.eventos.clone();
+        let mut viajes = self.viajes.clone();
         let mut cambios = Vec::with_capacity(lote.operaciones.len());
 
         for operacion in lote.operaciones {
@@ -1679,6 +1686,19 @@ impl Mundo {
                         grupo.integrantes.push(actor);
                         cambios.push(CambioConfirmado::CompaneroIncorporado { actor, lider });
                     }
+                }
+                OperacionMundo::EmprenderViaje {
+                    viajero,
+                    destino,
+                    desde,
+                } => {
+                    viajes.remove(&viajero);
+                    if let Some(v) = self.viaje_nuevo(viajero, destino, desde)? {
+                        viajes.insert(viajero, v);
+                    }
+                }
+                OperacionMundo::SuspenderViaje { viajero } => {
+                    viajes.remove(&viajero);
                 }
                 OperacionMundo::EmpezarEvento { nombre } => {
                     if let Some(evento) = eventos_mundo::empezar(&mut eventos, nombre, self.fecha)? {
@@ -2320,6 +2340,7 @@ impl Mundo {
             .relaciones_por_evento
             .resize_with(eventos.len(), Vec::new);
         candidato.eventos = eventos;
+        candidato.viajes = viajes;
         candidato.relaciones_por_actor = por_actor;
         candidato.relaciones_por_lugar = por_lugar;
         candidato.lugares_conocidos_por_actor = conocidos;
@@ -2353,6 +2374,17 @@ pub struct TrasladoConfirmado {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OperacionMundo {
+    /// Un NPC o un colectivo decide viajar. Deja el viaje que estaba haciendo;
+    /// si ya está en ese lugar, se queda. Parte con [`Mundo::partir`].
+    EmprenderViaje {
+        viajero: ExtremoRelacion,
+        destino: IdLugar,
+        desde: Fecha,
+    },
+    /// Se queda donde está.
+    SuspenderViaje {
+        viajero: ExtremoRelacion,
+    },
     /// Empieza un evento en el mundo. Si ya está ocurriendo, no hace nada.
     EmpezarEvento {
         nombre: IdNombreEvento,

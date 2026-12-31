@@ -348,8 +348,8 @@ Cómo se escribe: [guía para escribir eventos](../guia-para-escribir-eventos.md
    realista.)*
 3. **Si el jugador es quien recibe la orden.** *(Agregado mío: le llega como un mensaje y él
    decide, igual que un motivo.)*
-4. **Cómo viaja un NPC día a día.** *(Agregado mío: lugar por lugar, con su fecha en cada uno.
-   Así siempre está en algún lugar y se lo puede cruzar.)*
+4. ~~**Cómo viaja un NPC día a día.**~~ Decidido (2026-12-31): lugar por lugar, con su fecha en
+   cada uno. Así siempre está en algún lugar y se lo puede cruzar.
 5. **Qué puede hacer cualquiera que llega a un asedio ajeno.** *(Agregado mío: para empezar,
    sumarse a un bando o tratar de pasar.)*
 
@@ -362,7 +362,7 @@ El usuario pidió empezar por lo más básico, de lo que depende lo demás. El d
 |---|---|---|
 | 1 | ~~**Los momentos** (§8)~~ Hecho (§8.2) | Todo lo que reacciona a una acción depende de esto. |
 | 2 | ~~**El evento en el mundo** (§4), probado con la guerra~~ Hecho (§4.1) | El asedio va a ser uno, y las relaciones apuntan a él. |
-| 3 | **Viajar,** para los NPC y los colectivos, con sus días | La flota tiene que poder llegar. |
+| 3 | ~~**Viajar,** para los NPC y los colectivos, con sus días~~ Hecho (§10.1) | La flota tiene que poder llegar. |
 | 4 | **Asediar** (§5), con el proceso de la ciudad que cambia de manos | Usa los tres anteriores. |
 | 5 | **Dar órdenes** | Tiene que haber algo que ordenar. |
 | 6 | **Los motivos** | Tiene que haber acciones que pedir. |
@@ -373,6 +373,24 @@ El usuario pidió empezar por lo más básico, de lo que depende lo demás. El d
 
 **Cómo se prueba:** la crónica que juega sola, una vez por cada caso de §7. En todos: ningún
 error, Nuris y Zarabad con un solo gobernante cada una, y la guerra termina.
+
+### 10.1. Viajar: lo que se hizo (2026-12-31)
+
+- **Los NPC y las compañías van lugar por lugar,** y cada tramo tiene su fecha. El NPC solo usa
+  el mismo viaje que el jugador, con sus dados. La compañía usa uno más simple: por mar si
+  puede, y sin incidentes en el camino.
+- **La flota sale el 1 de septiembre, pasa por las Aguas de Nuris y llega el 5.** «Los barcos
+  frente a Nuris» ocurre al llegar, no en una fecha fija. «El asalto a Nuris» necesita que la
+  flota esté ahí: ya no la pone el evento.
+- **El viaje se corta** si muere quien lo lleva, o si un evento lo apresa o lo mueve.
+- **Todo ocurre en orden de fecha.** Si una acción del jugador dura dos meses, en ese tiempo la
+  flota sale, llega y ataca, cada cosa después de la otra.
+- **Los eventos** pueden mandar a alguien de viaje, preguntar si está en camino y agarrarse de
+  su llegada.
+
+**Falta, para los pasos siguientes:** cruzarse con alguien en el camino todavía no tiene nada
+propio; a quien va por mar solo se lo cruza quien también navega. Quedan frases con `aparece en`
+en las escenas del jugador a bordo y en el traslado de Miraz preso: las reemplaza el asedio.
 
 ## 11. Descartado
 

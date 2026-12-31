@@ -71,6 +71,8 @@ pub(super) enum Condicion {
     Grupo(Ref, Ref),
     Encabeza(Ref),
     Preso(Ref),
+    /// Está haciendo un viaje; con el lugar, hacia ahí.
+    EnCamino(Ref, Option<Ref>),
     EsJugador(Ref),
     Anotado(String),
     Contador(String, Comparacion, i64),
@@ -129,6 +131,8 @@ pub(super) enum Cambio {
     Unir(Ref, Ref),
     DejarGrupo(Ref),
     Aparecer(Ref, Ref),
+    /// Empieza un viaje, con sus días.
+    Viajar(Ref, Ref),
     GrupoEntra(Ref, Ref),
     GrupoSale(Ref, Ref),
     Entrar(Ref, Ref),

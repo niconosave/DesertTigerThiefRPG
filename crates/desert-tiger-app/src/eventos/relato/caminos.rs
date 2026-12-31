@@ -3,8 +3,12 @@
 use super::ejecutar::{Memoria, Parada};
 use super::{Bloque, leer_todos};
 use crate::ContenidoValidado;
+use desert_tiger_core::acciones::planear_viaje_simple;
 use desert_tiger_core::azar::{ErrorFuenteAzar, FuenteAzar};
-use desert_tiger_core::{Duracion, ExtremoRelacion, Mundo, OperacionMundo, TipoRelacion as T};
+use desert_tiger_core::{
+    Duracion, ExtremoRelacion, FraccionDia, InstanteAccion, Mundo, OperacionMundo,
+    TipoRelacion as T,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 
@@ -36,6 +40,22 @@ fn pasar_un_dia(
 ) -> Result<(), String> {
     m.avanzar_fecha(Duracion::desde_dias(1))
         .map_err(|e| e.to_string())?;
+    // Acá nadie pelea ni se pierde: todos viajan por el camino corto.
+    let hoy = |fecha| InstanteAccion {
+        fecha,
+        fraccion: FraccionDia::CERO,
+    };
+    let salen: Vec<_> = m
+        .viajes()
+        .filter(|v| !v.partio())
+        .map(|v| (v.viajero(), v.destino(), v.desde()))
+        .collect();
+    for (quien, destino, desde) in salen {
+        let etapas = planear_viaje_simple(m, quien, destino, hoy(desde))
+            .ok_or("alguien viaja a un lugar sin camino")?;
+        m.partir(quien, etapas);
+    }
+    while m.avanzar_viajes(hoy(m.fecha())).is_some() {}
     let eventos = &c.eventos().eventos;
     let bloque = |k: &str| eventos.get(k).and_then(|e| e.relato.as_ref());
     while let Some((k, e)) = memoria.despertar(m, bloque) {

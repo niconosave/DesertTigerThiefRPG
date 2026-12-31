@@ -65,11 +65,13 @@ que sea solo para uno, poné su nombre en `Protagonista:`.
 | `Cuando:` | Ocurre |
 |---|---|
 | alguien está por viajar a Nuris | Antes de que empiece. |
-| alguien viaja a Nuris | Cuando llegó. |
+| alguien viaja a Nuris | Cuando llegó, aunque haya salido semanas antes. |
 | alguien no logra viajar a Nuris | Cuando el viaje terminó en otro lado. |
 
 - Sirven `viajar a`, `atacar a`, `rescatar a`, `robar` y `acampar en`. Por ahora los NPC
   solo viajan.
+- Cuando viaja una compañía, quien hace la acción es el que la encabeza: la flota de Dahran
+  llega a Nuris con `Cuando: Dahran viaja a Nuris`.
 - El protagonista es quien hace la acción. En lugar de «alguien» podés poner un nombre, o
   «el jugador».
 - Si no importa sobre quién o dónde: `alguien roba algo`, `alguien viaja a algún lugar`,
@@ -272,6 +274,8 @@ aceptan «no».
 - **Quién es:** `es el jugador`, `es Miraz`.
 - **Dónde está:** `está en Zarabad`. Sirve con una región o una compañía. También
   `está en un lugar civilizado`, con cualquier característica.
+- **Si está viajando:** `está en camino`, `está en camino a Nuris`. Con el jugador, solo
+  si va en una compañía que viaja.
 - **El grupo:** `va en el grupo` (el del protagonista), `va en el grupo de Ashur`,
   `encabeza un grupo`.
 - **Familia:** `es hijo de`, `es padre de`, `es madre de`, `es hermano de`,
@@ -311,7 +315,12 @@ un escudo», «lleva armadura pesada».
   `> Ashur se escapa`, `> Nadin rescata a Ashur`.
 - **Muerte y daño:** `> Samir mata a Kazir`, `> Samir hiere a Kazir`,
   `> Miraz incendia Zarabad`. Queda anotado quién fue.
-- **Mover:** `> Tamin aparece en Nuris`, `> Nadin aparece junto a Ashur`, `> Zahrim se lleva a Tamin`,
+- **Viajar:** `> la Compañía de Dahran viaja a Nuris`, `> Rima viaja a Shahraz`. Sale ese día y va
+  lugar por lugar, con lo que tarda; lo que pasa al llegar va en otro evento. Una compañía va
+  por mar si hay agua hasta ahí. Si muere quien la lleva, o si a quien viaja lo apresan o lo
+  mueven, el viaje se corta donde esté. Si es el jugador, llega en el acto.
+- **Mover en el acto:** para acomodar a alguien dentro de una escena, no para cruzar el mapa.
+  `> Tamin aparece en Nuris`, `> Nadin aparece junto a Ashur`, `> Zahrim se lleva a Tamin`,
   `> Ashur se lleva Copa de las Dos Mareas`.
 - **Grupo:** `> Rashak se suma al grupo de Ashur`, `> Rashak deja el grupo`.
 - **Compañías:** `> el grupo de Ashur entra en la Compañía de Dahran`, `sale de`,

@@ -28,4 +28,6 @@ pub use modelo::{ActorColectivo, ColectivoInicial, IdColectivo};
 
 pub use modelo::{IdObjeto, Objeto, ObjetoInicial};
 
+pub use modelo::{EtapaViaje, PasoViaje, Viaje};
+
 pub use modelo::{EventoMundo, FinEvento, IdEvento, IdNombreEvento};

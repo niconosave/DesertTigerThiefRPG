@@ -505,7 +505,7 @@ impl Partida {
             vineta: None,
             comentarios: Default::default(),
         };
-        if let Err(e) = partida.abrir_fechas(inicio, true, eventos_partida::Continuacion::Inicial) {
+        if let Err(e) = partida.abrir_fecha(inicio.fecha, eventos_partida::Continuacion::Inicial) {
             partida.fatal(CodigoFatalSesion::EventoNarrativo, e);
         }
         Ok(partida)
@@ -994,6 +994,7 @@ impl Partida {
         // Los eventos ven el mundo con el tiempo ya pasado.
         crate::tiempo::confirmar(&mut self.mundo, &mut self.resto, tiempo)
             .map_err(FalloCierreAccion::Calendario)?;
+        self.avanzar_viajes(ctx.instante);
         self.abrir_eventos(ctx, eventos_partida::Continuacion::Cerrar)
             .map_err(FalloCierreAccion::Proyeccion)
     }

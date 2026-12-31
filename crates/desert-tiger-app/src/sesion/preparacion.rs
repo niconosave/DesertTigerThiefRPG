@@ -1031,7 +1031,7 @@ impl Partida {
         };
         self.limpiar_accion();
         crate::tiempo::confirmar(&mut self.mundo, &mut self.resto, un_dia)?;
-        self.abrir_fechas(self.inicio, false, eventos_partida::Continuacion::AntesNpc)
+        self.empezar_turno_npc()
     }
 }
 

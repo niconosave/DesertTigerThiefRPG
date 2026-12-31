@@ -97,7 +97,7 @@ Revisado en el código el 2026-12-31.
 |---|---|
 | Lugares, actores, colectivos, objetos, conceptos, relaciones, características, grupo | Hechos. |
 | Acciones generales | Hechas: viajar, acampar, atacar, rescatar y robar un tesoro. **Un NPC solo puede viajar.** Asediar, conquistar, incendiar y dar órdenes no existen. |
-| Acciones de un colectivo | No existen: la Compañía de Dahran no puede viajar por su cuenta. |
+| Acciones de un colectivo | Hecha una: viajar, en versión simple. Va lugar por lugar, con sus días y sin incidentes. |
 | Acciones particulares | Hechas para el viaje y para los encuentros. |
 | Procesos | Solo los más chicos: cada frase con `>` de un evento narrativo. Ninguno grande. |
 | Simulaciones | Ninguna. |
@@ -109,8 +109,10 @@ Revisado en el código el 2026-12-31.
 
 | Atajo | Dónde | Lo reemplaza |
 |---|---|---|
-| Personas y barcos que se mueven con `> … aparece en …` | 26 veces, en 10 eventos de la apertura y de la guerra | La acción general de viajar, también para colectivos |
-| El NPC que viaja llega en el acto, sin que pasen los días | La conducta del Cazador | Que su viaje tome el tiempo que toma |
+| Personas y barcos que se mueven con `> … aparece en …` | 19 veces, en 5 eventos: la apertura, el asalto y el traslado de presos | `> … viaja a …`, que ya existe, y el asedio |
+| ~~El NPC que viaja llega en el acto, sin que pasen los días~~ | Reemplazado (2026-12-31) | Va lugar por lugar, con su fecha en cada uno |
+| El viaje de una compañía no tiene incidentes, ni gasta comida | El viaje simple de los colectivos | El viaje completo, cuando haga falta |
+| El jugador que encabeza un viaje ordenado por un evento llega en el acto | `> … viaja a …` con el jugador | Que lo haga él, con su propio viaje |
 | Nuris cambia de gobernante con frases sueltas, repetidas en dos eventos | «La caída de Nuris» y «El asalto desde los barcos» | El asedio y un proceso para cuando una ciudad cambia de manos |
 | El sitio de Nuris existe solo como «ya pasó Los barcos frente a Nuris» | Los eventos de la guerra | Un evento en el mundo |
 | Miraz incendia Zarabad con una frase | «El fuego en los muelles» | La acción general de incendiar |

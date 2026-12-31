@@ -19,6 +19,7 @@ pub use particulares::chequeos::{
 pub use viajar::registros::*;
 pub use viajar::reservas::{RegistroConsumo, ReservasViaje};
 pub use viajar::rutas::Medio;
+pub use viajar::simple::planear_viaje_simple;
 pub use viajar::{EjecucionAccion, InicioAccion, avanzar, iniciar, responder};
 
 pub type Resultado<T> = Result<T, ErrorMotor>;

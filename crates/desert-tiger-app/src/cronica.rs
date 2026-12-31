@@ -21,7 +21,10 @@ struct Foto {
     grupo: BTreeSet<IdActor>,
     relaciones: BTreeSet<(T, E, E)>,
     muertos: BTreeSet<IdActor>,
+    /// Dónde están las que no están viajando.
     companias: Vec<(E, IdLugar)>,
+    /// Las que van hacia un lugar.
+    salidas: Vec<(E, IdLugar)>,
     eventos: Vec<EventoMundo>,
 }
 #[derive(Clone, Debug, Default)]
@@ -68,6 +71,12 @@ fn foto(m: &Mundo) -> Foto {
             .colectivos()
             .iter()
             .map(|c| (E::Colectivo(c.id()), c.lugar()))
+            .filter(|(c, _)| m.viaje(*c).is_none_or(|v| !v.partio()))
+            .collect(),
+        salidas: m
+            .viajes()
+            .filter(|v| v.partio() && matches!(v.viajero(), E::Colectivo(_)))
+            .map(|v| (v.viajero(), v.destino()))
             .collect(),
         muertos: m
             .actores()
@@ -125,7 +134,9 @@ impl Cronica {
         let ahora = foto(m);
         let donde = m.ubicacion_actor(ahora.jugador);
         let jugador = n(E::Actor(ahora.jugador));
-        if llego && donde != self.lugar {
+        // En un barco que está de paso, todavía no llegó.
+        let de_paso = m.viaje_en_que_va(E::Actor(ahora.jugador)).is_some();
+        if llego && !de_paso && donde != self.lugar {
             if let Some(l) = donde.filter(|_| self.lugar.is_some()) {
                 let con: Vec<_> = ahora.grupo.iter().map(|&a| n(E::Actor(a))).collect();
                 let con = match con.is_empty() {
@@ -207,6 +218,11 @@ impl Cronica {
                 _ => continue,
             };
             frases.push((a, frase));
+        }
+        for &(c, l) in &ahora.salidas {
+            if !antes.salidas.contains(&(c, l)) {
+                frases.push((c, format!("La {} sale hacia {}.", n(c), n(E::Lugar(l)))));
+            }
         }
         for &(c, l) in &ahora.companias {
             if !antes.companias.contains(&(c, l)) {

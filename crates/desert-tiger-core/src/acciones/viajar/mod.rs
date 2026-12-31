@@ -4,6 +4,7 @@ mod pruebas;
 pub(crate) mod registros;
 pub(crate) mod reservas;
 pub(crate) mod rutas;
+pub(crate) mod simple;
 mod tarjetas;
 pub(crate) mod tiempo;
 
