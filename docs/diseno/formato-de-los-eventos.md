@@ -4,7 +4,8 @@ Estado: **propuesta, sin código** (2026-12-30). Espera el visto bueno del
 usuario. Es la etapa 2 de
 [eventos para un mundo que anda solo](./eventos-para-un-mundo-que-anda-solo.md)
 (§4). La forma de escribir es toda propuesta del asistente; lo que ya decidió el
-usuario está en §1.
+usuario está en §1 y en §14. Le gusta la sintaxis, con dudas sobre la lógica
+compleja: la respuesta está en §15.
 
 ## 1. Lo que ya está decidido
 
@@ -20,11 +21,14 @@ usuario está en §1.
   alguien del grupo.
 - Un bloque pasa de una sentada, como el viaje.
 - Los cambios del mundo pasan por procesos armados por nosotros.
-- El primer bloque es el del cautiverio: hoy un jugador preso no tiene salida.
+- ~~El primer bloque es el del cautiverio: hoy un jugador preso no tiene salida.~~
+  Cambia en §14 y §16.
 
 ## 2. Cómo se ve
 
-Un pedazo del bloque del cautiverio. Los textos son de muestra.
+Un pedazo del bloque del cautiverio. Los textos son de muestra. **Sirve solo para
+ver la forma de escribir:** como contenido quedó descartado (§14), porque
+escaparse con un dado la primera noche es justo lo que el usuario no quiere.
 
 ```
 # El cautiverio
@@ -115,8 +119,8 @@ Dura: una semana
 -> Fin
 ```
 
-Es de muestra, no el bloque definitivo: falta, por ejemplo, que alguien del
-grupo venga a buscarlo.
+~~Es de muestra, no el bloque definitivo: falta, por ejemplo, que alguien del
+grupo venga a buscarlo.~~
 
 ## 3. Las reglas de la escritura
 
@@ -155,8 +159,9 @@ agregar una característica nueva ya se puede usar en los eventos.
 Varias líneas `Si:` seguidas tienen que cumplirse todas. Para «una cosa o la
 otra» se escribe `Si alguna:`.
 
-**Lo anotado** nace y muere con el bloque. Lo que tenga que durar más es una
-característica, una relación o un objeto, y así se ve en las fichas.
+**Lo anotado** nace y muere con el bloque. ~~Lo que tenga que durar más es una
+característica, una relación o un objeto, y así se ve en las fichas.~~ También se
+puede anotar en el mundo (§15.4).
 
 ## 5. El dado
 
@@ -281,13 +286,13 @@ costa. Eso llega con la etapa 3.
 | Quién lo ve (observación) | Se declara aparte. | **Cambia:** sale del protagonista y de `Se ve:`. |
 | Prioridad | Ordena los que saltan juntos. | **Queda,** en palabras: `Primero: sí`. |
 | Una vez por partida | Ningún evento se repite. | **Cambia:** sigue siendo lo normal, y `Se repite: sí` lo permite. |
-| Variables del mundo | Marcas que comparten todos los eventos. | **Desaparece** de los eventos comunes (§4). |
+| Variables del mundo | Marcas que comparten todos los eventos. | ~~**Desaparece** de los eventos comunes (§4).~~ **Queda** (§15.4). |
 | La pantalla de los eventos | Retratos, texto y opciones. | **Queda** igual. |
-| Lua en los eventos | Escribe el texto, las condiciones y los cambios. | **Queda** para las demostraciones y lo muy raro. Los eventos nuevos no lo usan. |
+| Lua en los eventos | Escribe el texto, las condiciones y los cambios. | **Queda** para las demostraciones y lo muy raro. ~~Los eventos nuevos no lo usan.~~ Un evento nuevo puede tener un pedazo en Lua (§15.6). |
 
 ## 12. Las partes
 
-Cada una con su commit:
+~~Cada una con su commit:~~ Reemplazadas por las de §17.
 
 1. **Leer el formato**, revisar los errores y reescribir la apertura. Si el
    jugador es Ashur, tiene que verse igual que hoy.
@@ -296,7 +301,7 @@ Cada una con su commit:
 3. **Los bloques:** lo anotado, los caminos que se eligen solos, el tiempo, los
    que se repiten y escaparse. Con eso se escribe el cautiverio entero.
 
-## 13. Para decidir
+## 13. ~~Para decidir~~ Respondido en §14
 
 1. **¿El riesgo se muestra?** Propongo que no (§5), como dijiste. Si al probar
    resulta injusto, mostrar la palabra es un cambio chico.
@@ -306,3 +311,238 @@ Cada una con su commit:
 3. **¿Qué salidas tiene el cautiverio?** En la muestra hay dos, escaparse y pagar.
    Propongo sumar que alguien del grupo venga a buscarlo y que el captor lo
    venda como esclavo.
+
+## 14. Respuesta del usuario (2026-12-30)
+
+- **El riesgo no se muestra** por ahora. Más adelante el jugador va a tener
+  ciertas pistas.
+- **Decir por qué aparece una opción especial:** sí, si se puede hacer.
+- **El cautiverio no es una mecánica.** Escapar tiene que ser un evento
+  significativo. Quien fue tomado prisionero, por ejemplo, no tendría dinero para
+  pagar. Lo que el usuario prefiere:
+  - el jugador queda varado en la prisión, y eso es un suceso importante de la
+    historia;
+  - quizás pasan los años, el personaje pierde la esperanza y ve cómo el mundo
+    sigue sin él, sin poder jugar;
+  - en tal año, tal personaje, familiar o amigo del príncipe, lo va a rescatar.
+    Eso emociona por todo lo que hubo que esperar.
+- **Con las heridas pasa lo mismo.** Duran, y a propósito nunca hubo forma de
+  sanarlas: sanar tenía que ser un suceso dramático.
+- **Regla: lo que es mecánico carece de significado.** No hay nada dramático en
+  apretar un botón y tomar una poción.
+- **El problema abierto.** No se pueden prever con eventos todas las situaciones,
+  así que alguna forma mecánica va a hacer falta. Pero no puede estar fácilmente
+  disponible ni llegar enseguida. El usuario todavía no sabe cómo hacerlo.
+- **El formato:** le gusta la sintaxis. Su duda es que no ve cómo escribir una
+  lógica más compleja: una tabla de posibilidades en vez de «sale bien o sale
+  mal», y muchos si, si no, y, o. Por eso había pedido Lua. Su plan era usar los
+  eventos como los de *RPG Maker*, que se arman con pseudocódigo.
+
+## 15. La lógica completa *(agregado mío)*
+
+La duda era justa: la primera versión solo mostraba lo simple. Los atajos de §3
+a §5 quedan para lo común, y debajo hay una lógica como la de *RPG Maker*.
+
+### 15.1. Si, si no
+
+Un `Si:` puede ir en cualquier parte de una escena. Lo que va corrido debajo es lo
+que pasa si se cumple: texto, cambios, opciones, saltos y otros `Si:`, sin límite
+de profundidad.
+
+```
+- Si: Zahrim gobierna Zarabad
+  - Si: el protagonista es enemigo de Zahrim
+    Los guardias cruzan las lanzas.
+    -> La puerta cerrada
+  - Si no, pero: Nadin va en el grupo
+    Nadin: Déjeme hablar a mí, señor.
+    > anotar: habló Nadin
+  - Si no:
+    Nadie te mira dos veces.
+- Si no:
+  La puerta está abierta y no hay nadie que la cuide.
+```
+
+### 15.2. Y, o, no
+
+Dentro de una línea se usan «y», «o» y «no»:
+
+```
+- Si: el protagonista es ladrón o cerrajero
+- Si: Nadin va en el grupo y no está herido
+```
+
+«Y» y «o» no se mezclan en una misma línea, porque al leerla no se sabe cuál va
+primero. Para mezclarlos se hace una lista, y una lista puede ir adentro de otra:
+
+```
+- Si todas:
+    el protagonista no está herido
+    alguna:
+      el protagonista es ladrón
+      Rashak va en el grupo
+      ya pasó La noche de las llaves
+  La cerradura no te dura nada.
+```
+
+### 15.3. Tablas
+
+Como las de los manuales de *Dungeons & Dragons*. Cada fila puede llevar texto,
+cambios, un `Si:`, otra tabla o un salto.
+
+```
+Tabla: dado de 10
+  Suma 2 si: Nadin va en el grupo
+  Resta 3 si: el protagonista está herido
+  1 a 2:
+    La fiebre no baja.
+    -> La peor noche
+  3 a 6:
+    Pasa la noche. Nada más que eso.
+  7 a 9:
+    Alguien dejó agua junto a la puerta.
+    > anotar: alguien ayuda
+  10:
+    -> La visita
+```
+
+- Un resultado por debajo de la tabla cuenta como la primera fila, y uno por
+  encima, como la última.
+- Si a la tabla le falta un número o lo repite, el juego lo avisa al empezar.
+- Acá sí hay números: los ve quien escribe, nunca el jugador.
+- `Dado: parejo` con «sale bien» y «sale mal» es un atajo para una tabla de dos
+  filas.
+
+### 15.4. Anotar y contar
+
+- `> anotar: habló Nadin` es una marca del bloque.
+- `> sumar 1 a sospecha`, y después `Si: sospecha es 3 o más`, es un contador del
+  bloque.
+- `> anotar en el mundo: …` y `> sumar 1 en el mundo a …` valen para todos los
+  eventos y duran toda la partida.
+
+En §4 había sacado las marcas del mundo, y era un límite de más. Cuando algo pueda
+ser una característica o una relación, conviene eso, porque se ve en las fichas.
+
+### 15.5. Repetir y reusar
+
+- **Repetir:** se salta con `->` a una escena anterior.
+- **Reusar:** `> hacer: La guardia revisa` pasa por esa escena y vuelve. Puede
+  estar en otro archivo, y así muchos eventos comparten el mismo pedazo.
+
+### 15.6. Lua, para lo que no entre
+
+Donde va un `Si:` o un cambio se puede poner un pedazo de Lua. El resto del
+evento sigue en el formato común. El juego no puede revisar lo que hay adentro, y
+el archivo queda marcado para que se sepa.
+
+### 15.7. Comparado con *RPG Maker*
+
+| *RPG Maker* | Acá |
+|---|---|
+| Mostrar texto | Texto común, o `Nadin: …` |
+| Mostrar opciones | `* …` |
+| Condición y «si no» (*Conditional Branch*) | `- Si:`, `- Si no, pero:`, `- Si no:` |
+| Interruptores (*Switches*) | `> anotar en el mundo: …` |
+| Interruptores propios del evento (*Self Switches*) | `> anotar: …` |
+| Variables | `> sumar 1 a …` |
+| Variable al azar con varias condiciones | `Tabla:` |
+| Etiqueta y salto (*Label*, *Jump to Label*) | `== Escena ==`, `-> Escena` |
+| Evento común (*Common Event*) | `> hacer: …` |
+| Páginas del evento, cada una con su condición | Varios archivos con su `Cuando:` y su `Si:`, o un `Si:` al principio |
+| Mover, sumar al grupo, dar un objeto | `> …` |
+| Script | Un pedazo de Lua |
+
+### 15.8. Por qué aparece una opción
+
+Se puede hacer. Cada condición de la lista tiene una segunda forma, corta: «el
+protagonista es ladrón» se muestra «(porque sos ladrón)»; «Nadin va en el grupo»,
+«(Nadin)». El juego la pone sola. Si hay varias condiciones o la frase queda mal,
+el autor escribe la suya con `Porque:`, y con `Porque: nada` no se muestra.
+
+## 16. El cautiverio y las heridas *(agregado mío)*
+
+### 16.1. Lo que hay hoy
+
+- **Preso:** el jugador solo puede acampar, un día por vez. No hay nada que lo
+  saque de ahí.
+- **Herido:** entra a cada combate con un golpe ya recibido, para siempre.
+- **Incapacitado** (dos golpes): solo puede acampar, igual que el preso, y tampoco
+  hay nada que lo recupere. **También queda trabado.**
+
+### 16.2. Esperar
+
+El preso no recibe opciones para escapar: **espera**. Ya existe la pantalla de
+esperar órdenes, donde los días pasan solos, los eventos saltan en su fecha y el
+jugador puede cortar cuando quiera. Se usa la misma, más rápida para que un año no
+sea eterno. Así ve pasar el mundo desde la celda.
+
+En el camino saltan escenas cortas que no resuelven nada: el primer invierno, una
+noticia de la guerra, un guardia nuevo que no sabe quién es.
+
+### 16.3. El rescate escrito para alguien
+
+Es el que imaginó el usuario. Nadie más que Ashur lo recibe:
+
+```
+# La que no dejó de buscar
+
+Cuando: pasaron 4 años desde que Ashur cayó preso
+Protagonista: Ashur
+Papeles:
+  madre: la madre de Ashur
+Si: madre está viva
+```
+
+### 16.4. Para lo que no se puede prever: eventos escritos por papel
+
+Es mi respuesta al problema abierto. En vez de un botón, **una red de eventos que
+no nombran a nadie**: dicen «alguien que lo quiere», y el juego busca quién hay.
+
+```
+# Alguien vino
+
+Cuando: pasaron 6 años desde que el protagonista cayó preso
+Protagonista: alguien preso
+Papeles:
+  visitante: el primero que haya, vivo y libre, entre
+    un familiar del protagonista
+    alguien que iba en su grupo
+    alguien que le debe algo
+```
+
+- **No es un botón.** El jugador no puede pedirlo ni saber cuándo llega.
+- **Tarda.** Los eventos escritos para alguien van primero. Estos llegan años
+  después, solo si no hubo otro.
+- **Significa algo distinto cada vez**, porque depende de a quién ayudó el jugador
+  y a quién perdió. Si viene alguien a quien liberó hace años, la historia la
+  armó él.
+- **Cuesta algo:** los años perdidos, una deuda con el que vino, o su vida.
+- **Si no queda nadie que lo quiera, no viene nadie.** Muere en la prisión, y es
+  uno de los finales. Así nunca queda trabado.
+
+Unos pocos eventos así cubren todos los casos.
+
+**Las heridas, igual.** Cada tanto, si alguien lleva mucho tiempo herido, salta un
+evento por papel: uno del grupo que es herbalista, alguien que lo hospeda, un
+enemigo que se compadece. No hay lugar ni objeto que cure a pedido. Para el
+incapacitado conviene que tarde menos, porque mientras tanto no puede hacer nada.
+
+### 16.5. Lo que hace falta en el juego
+
+- recordar desde cuándo alguien está preso, herido o incapacitado: hoy no se
+  guarda;
+- papeles que se llenan buscando entre varios, en orden;
+- que el preso y el incapacitado puedan esperar en la pantalla que ya existe.
+
+## 17. Las partes, de nuevo
+
+Cada una con su commit:
+
+1. **Leer el formato con toda su lógica** (§15), revisar los errores y reescribir
+   la apertura. Si el jugador es Ashur, se ve igual que hoy.
+2. **El dado, las tablas, las opciones especiales con su porqué y los NPC que
+   eligen.** La apertura funciona con otro protagonista.
+3. **Esperar y los eventos por papel** (§16), con unos pocos de muestra: el
+   rescate de la madre, uno por papel para el preso, uno para las heridas y el
+   final en la prisión.
