@@ -93,5 +93,6 @@
 ...DDDDDDPPPPPPPPIIII...
 "#),
     )),
+    colores: Some((principal: "#a0d0c4", secundario: "#58b078")),
     politica: Ninguna,
 )

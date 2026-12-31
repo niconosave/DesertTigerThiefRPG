@@ -3,8 +3,9 @@ use crate::recursos::RecursosVisuales;
 use desert_tiger_app::{ClaveTipoTile, FondoEvento};
 use ratatui::{Frame, layout::Rect, style::Color, style::Style};
 
-/// A qué altura va el horizonte, de cada cien filas.
-const HORIZONTE: u16 = 30;
+/// Cuántas filas arriba del borde de abajo va el horizonte: a la altura de la
+/// boca de los bustos, que se apoyan en ese borde.
+const HORIZONTE: u16 = 6;
 
 fn color(fondo: FondoEvento) -> Color {
     match fondo {
@@ -37,7 +38,7 @@ pub(crate) fn dibujar(
     }
     // El patrón del mar del mapa, en una sola fila.
     let clave = ClaveTipoTile::nueva("agua".to_owned()).expect("clave de agua válida");
-    let y = area.y + area.height * HORIZONTE / 100;
+    let y = area.bottom().saturating_sub(HORIZONTE).max(area.y);
     for x in area.x..area.right() {
         let agua = recursos.tile(&clave, usize::from(x), 0, paso);
         if let Some(c) = frame.buffer_mut().cell_mut((x, y)) {
