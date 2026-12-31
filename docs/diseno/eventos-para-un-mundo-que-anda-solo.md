@@ -684,7 +684,7 @@ hirieron de muerte. Como no tiene herederos, le deja la corona al que salvó la
 ciudad. Si pierde, el sitio sigue y Nuris cae el 1 de octubre.
 
 **Un camino para perder** (pedido del usuario, 2026-12-31). Si Ashur acepta servir a
-Zahrim, un mes después su tío le manda un espíritu maligno, el Ahogado, que lo mata.
+Zahrim y a bordo se enteran de quién es, un mes después su tío le manda un espíritu maligno, el Ahogado, que lo mata.
 El jugador puede seguir con Nadin, que jura venganza. A los tres días el Ahogado
 vuelve por Nadin y hay una pelea a muerte: Nadin muere en unas 17 de cada 20. Si
 muere, termina la partida. También puede correr, y el Ahogado vuelve a los diez días.

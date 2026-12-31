@@ -1,0 +1,13 @@
+(
+    clave: "sira",
+    nombre: "Sira",
+    biografia: "Capitana de la escolta de Nuris. Lleva los convoyes que contrata Zulema y conoce cada bajo del Mar del Viento.",
+    ubicacion_inicial: EnColectivo("escolta_nuris"),
+    caracteristicas: ["hombreTigre", "mujer", "guerreroLigero", "navegante", "valiente"],
+    relaciones: [
+        (tipo: Sirviente, destino: Actor("zulema")),
+        (tipo: Conoce, destino: Lugar("nuris")),
+    ],
+    retrato: None,
+    politica: Ninguna,
+)

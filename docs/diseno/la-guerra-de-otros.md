@@ -1,7 +1,8 @@
 # La guerra de otros
 
 La primera escena larga del juego: Ashur y Nadin, esclavos guerreros en el barco de
-Dahran. Pedido del usuario, 2026-12-31. **Es una propuesta: falta su visto bueno.**
+Dahran. Pedido del usuario, 2026-12-31. ~~**Es una propuesta: falta su visto bueno.**~~
+**Aprobada el mismo día. Está hecho el capítulo 1; el resto va de a un capítulo.**
 Los personajes nuevos, las escenas y los números son *(agregado del asistente)*,
 salvo donde dice lo contrario.
 
@@ -246,7 +247,7 @@ septiembre: esos eventos ya preguntan por él.
 
 ## 8. Con la historia grande
 
-- **Tu nombre cruza el mar.** Hoy el Ahogado llega al mes, siempre. Propongo que llegue
+- **Tu nombre cruza el mar.** *(Hecho, 2026-12-31.)* Antes el Ahogado llega al mes, siempre. Propongo que llegue
   **solo si alguien supo quién sos**. Así, decirlo en el banco tiene un precio que el
   jugador descubre mucho después.
 - **Marut** es el primero que cuenta algo del padre de Ashur y del tío. Es una pista
@@ -275,11 +276,14 @@ situación, nunca el texto. *The Sea-Hawk* es de dominio público en Estados Uni
 
 ## 10. Lo que hay que programar
 
-1. **Las pruebas** del §4, con su archivo, usando los mismos números que el tablero.
-2. **La relación «es amigo de».**
-3. **Los seis personajes y la Escolta de Nuris.** Sin retrato, hasta que se dibujen.
-4. **El probador de caminos:** juega la miniserie miles de veces y dice a qué escenas no
+1. ~~**Las pruebas** del §4, con su archivo, usando los mismos números que el tablero.~~
+   Hecho: [pruebas.txt](../../content/base/pruebas.txt).
+2. ~~**La relación «es amigo de».**~~ Hecho.
+3. ~~**Los seis personajes y la Escolta de Nuris.** Sin retrato, hasta que se dibujen.~~
+   Hecho.
+4. **El probador de caminos** (hecho: `--caminos a_bordo el_banco 2000`)**:** juega la miniserie miles de veces y dice a qué escenas no
    se llega nunca, cuántas veces sale cada final y dónde se traba.
 5. **Las escenas**, un capítulo por vez, para poder jugarlo a medida que se escribe.
+   - ~~Capítulo 1, El banco.~~ Hecho: `apertura/el_banco.evento`.
 
 Los barcos que flotan quedan anotados para el futuro.

@@ -8,6 +8,7 @@
         (clave: "espiritu", nombre: "Espíritu", descripcion: "No es una persona: usa el cuerpo de un muerto."),
         (clave: "incapacitado", nombre: "Fuera de combate", descripcion: "No puede combatir ni amenazar casillas. Puede ser transportado por un compañero."),
         (clave: "herido", nombre: "Herido", descripcion: "Sufre un golpe y no está en condiciones plenas."),
+        (clave: "azotado", nombre: "Azotado", descripcion: "Tiene la espalda abierta por el látigo. Le cuesta cualquier esfuerzo hasta que cierre."),
         (clave: "rengo", nombre: "Rengo", descripcion: "Una herida vieja le dejó una pierna mala. Nunca volvió a caminar igual."),
         (clave: "tuerto", nombre: "Tuerto", descripcion: "Perdió un ojo y aprendió a mirar dos veces con el otro."),
         (clave: "manoTorpe", nombre: "Mano torpe", descripcion: "Los dedos no le cierran del todo desde que lo hirieron."),

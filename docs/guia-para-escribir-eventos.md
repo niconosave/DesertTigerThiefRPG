@@ -288,6 +288,19 @@ persona o en un evento: `> Nadin sigue la historia de Ashur`,
 [alguien sigue la historia](../content/base/events/finales/alguien_sigue_la_historia.evento),
 y no nombra a nadie.
 
+## Probar los caminos
+
+Un evento con muchas ramas se puede jugar miles de veces al azar, para ver a qué
+escenas se llega, cuáles casi no salen y cómo queda el mundo:
+
+```
+cargo run --release --bin desert-tiger-terminal -- --caminos a_bordo el_banco 2000
+```
+
+`a_bordo` es un archivo de [content/caminos](../content/caminos): un evento que solo
+deja el mundo listo para empezar. Detrás van los eventos, en orden, por el nombre de su
+archivo. Los combates se definen a suerte.
+
 ## Todavía no se puede
 
 Cuánto dura una escena (`Dura:`) y pedazos de Lua. Están diseñados en [formato de los eventos](./diseno/formato-de-los-eventos.md).

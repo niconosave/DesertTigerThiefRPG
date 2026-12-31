@@ -1,0 +1,14 @@
+(
+    clave: "anwar",
+    nombre: "Anwar",
+    biografia: "Segundo de Sira en la escolta de Nuris. Dahran hundió el barco de su hermano, y no se lo perdona.",
+    ubicacion_inicial: EnColectivo("escolta_nuris"),
+    caracteristicas: ["hombreTigre", "guerreroPesado", "impulsivo"],
+    relaciones: [
+        (tipo: Sirviente, destino: Actor("sira")),
+        (tipo: EnemigoDe, destino: Actor("dahran")),
+        (tipo: Conoce, destino: Lugar("nuris")),
+    ],
+    retrato: None,
+    politica: Ninguna,
+)

@@ -52,6 +52,9 @@ Revisión completa de la documentación: 2026-12-27.
   una de 37 batallas de prueba, y en una de las 20 de Nadin contra el Ahogado. El
   jugador puede retirarse; si no tiene por dónde, pierde (2026-12-31). En un combate
   común, si el grupo se retira y queda encerrado, la única opción es «Reintentar».
+  También pasa en un rescate con la retirada ya pedida, y ahí el jugador no tiene
+  salida (2026-12-31): `--cronica 53`. Nadin está en el suelo, en la misma casilla que
+  Dahran, y nadie hace nada más.
 - **La batalla se corta de golpe** (usuario, 2026-12-31): termina apenas cae el que
   manda enfrente. Le falta un cierre. Por ahora no importa.
 - ~~**Un rescate que no termina nunca** (2026-12-31): el grupo se retira, queda

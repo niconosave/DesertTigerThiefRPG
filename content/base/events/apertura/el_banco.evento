@@ -1,0 +1,621 @@
+# El banco
+
+// La guerra de otros, capítulo 1. Al otro día de zarpar con Dahran.
+//
+// Lo que queda para los capítulos que siguen, en el mundo:
+//   amigos: Marut, Bakri. Desconfían: Yazid, Bakri, Marut.
+//   notas: a bordo saben quién es Ashur, Marut sospecha quién es Ashur,
+//   los bancos te quieren, los bancos te odian, Yazid te respeta,
+//   Nadin canta para los bancos, Bakri robó el pan, Bakri esconde algo,
+//   Ashur delató a Bakri, murió el remero enfermo.
+
+Cuando: pasa el tiempo
+Protagonista: Ashur
+Primero: sí
+Si: pasó un día desde Las órdenes de Dahran
+Si todas:
+  Ashur es esclavo de Zahrim
+  Ashur está en la Compañía de Dahran
+  Nadin está en la Compañía de Dahran
+  Nadin va en el grupo de Ashur
+  Yazid está en la Compañía de Dahran
+  Marut está en la Compañía de Dahran
+  Bakri está en la Compañía de Dahran
+
+== Dos cadenas ==
+El segundo día se acaba el viento. Dahran mira la vela muerta, y después mira hacia
+abajo, donde están los remos.
+
+Un hombre tigre ancho como una puerta baja con un manojo de llaves. No grita. En los
+bancos se callan igual.
+
+Yazid: Soy Yazid. Ahí arriba manda el capitán. Acá abajo mando yo. El que rema,
+come. El que no rema, estorba.
+
+Le cierra un grillete a Nadin en el tobillo y lo empuja hacia la proa. A vos te
+señala la popa. Entre un banco y el otro hay veinte hombres.
+
+Nadin: Señor...
+
+Es la primera vez que los separan desde el naufragio.
+
+* Sentarte donde te dicen
+  Nadin te sigue con la mirada hasta que lo tapan las espaldas. Bajás la cabeza y
+  caminás.
+  -> El viejo que no habla
+* Pedirle que los deje en el mismo banco
+  Prueba: convencer a Yazid
+  Sale bien -> El mismo banco
+  Sale mal -> El que pide, pide dos veces
+* «No sabés con quién estás hablando»
+  -> Con quién está hablando
+* Hacerle una seña a Nadin para que cante
+  Si: Nadin es músico
+  Porque: Nadin es músico
+  Prueba: animar con música
+  La hace: Nadin
+  Sale bien -> La canción del río
+  Sale mal -> La voz seca
+
+== El mismo banco ==
+> anotar: juntos
+
+Ashur: Rema mejor el que no está mirando a otro lado. Él va a mirar para acá todo el
+día, y yo para allá.
+
+Yazid te estudia como a un remo que no sabe si está rajado.
+
+Yazid: Eso es verdad. No es una razón linda, pero es verdad.
+
+Abre el grillete de Nadin y lo vuelve a cerrar al lado tuyo.
+
+Yazid: Si uno se atrasa, el golpe es para el otro. A ver si les dura la amistad.
+
+-> El que no para de hablar
+
+== El que pide, pide dos veces ==
+> Yazid desconfía de Ashur
+
+Yazid ni siquiera deja de caminar.
+
+Yazid: El primer día piden estar juntos. El segundo, un poco más de agua. El tercero
+me explican cómo se lleva un barco. A la popa. Al último banco, donde entra el mar.
+
+Alguien se ríe adelante. Nadin tira de la cadena, y la cadena no cede.
+
+-> El que no para de hablar
+
+== Con quién está hablando ==
+Lo decís antes de pensarlo. Se paran los remos que ya se movían. Yazid se da vuelta,
+despacio, con curiosidad.
+
+Yazid: No. No sé. Contame.
+
+Desde la proa, Nadin te mira y mueve apenas la cabeza: no.
+
+* «Soy Ashur, hijo del rey del Drâa»
+  -> El rey de acá abajo
+* «Con nadie. Con un remero»
+  -> Con nadie
+* Decirle que fuiste capitán de otro barco
+  Prueba: mentir a Yazid
+  Sale bien -> Un capitán sin barco
+  Sale mal: Te pregunta con cuántos remos navegaba ese barco. Tardás en contestar.
+  -> El que pide, pide dos veces
+
+== El rey de acá abajo ==
+> anotar en el mundo: a bordo saben quién es Ashur
+> Yazid desconfía de Ashur
+
+Hay un silencio. Después se ríe el primero, y después se ríen todos. Un príncipe en
+el banco de popa: hacía meses que no pasaba nada tan bueno.
+
+Yazid no se ríe.
+
+Yazid: Yo una vez fui dueño de una barca. El de allá tenía una casa con un limonero.
+Acá abajo todos fueron algo, príncipe. Ahora son un remo.
+
+Uno solo no se rió: un viejo, en el último banco. Soltó el remo cuando dijiste
+«Drâa», y se te quedó mirando la cara.
+
+-> El viejo que no habla
+
+== Con nadie ==
+> anotar en el mundo: Marut sospecha quién es Ashur
+
+Ashur: Con nadie. Con un remero.
+
+Yazid espera un poco más, por si hay algo atrás de eso. Se encoge de hombros.
+
+Yazid: Bien. Aprendés rápido.
+
+Nadin suelta el aire. Pero en el último banco hay un viejo que no volvió a remar. Te
+mira las manos, y cómo te parás, como si estuviera haciendo una cuenta.
+
+-> El viejo que no habla
+
+== Un capitán sin barco ==
+> anotar en el mundo: Yazid te respeta
+
+Le hablás de una tormenta, del ruido que hace un mástil antes de partirse, de los
+hombres que no pudiste subir. Es casi todo cierto. Solo que el barco no era tuyo.
+
+Yazid: Entonces sabés lo que cuesta.
+
+No te saca la cadena. Te sienta donde el remo es más corto, y no dice por qué.
+
+-> El que no para de hablar
+
+== La voz seca ==
+Nadin abre la boca y le sale un hilo de voz. Tragó mucho mar hace poco. Lo intenta
+otra vez, y es peor.
+
+Yazid: Cuando quiera un gato, lo compro.
+
+Los bancos se ríen. Nadin se pone colorado y se sienta donde le dicen. A vos te
+mandan a la otra punta.
+
+-> El viejo que no habla
+
+== El viejo que no habla ==
+Te toca el último banco, al lado de un viejo que tiene los brazos como sogas. Un
+marinero lo llama Marut. Él no contesta.
+
+El remo pesa como otro hombre. A la primera hora se te abren las manos. A la segunda
+dejás de sentirlas. Marut no te mira, pero cada vez que te atrasás tira por los dos.
+
+* Callarte y copiar lo que hace
+  Prueba: remar hasta el límite
+  Sale bien -> El pie contra la tabla
+  Sale mal -> El remo que salta
+* Darle tu ración de agua
+  -> El agua de Marut
+* Preguntarle de dónde es
+  -> Una sola palabra
+
+== El pie contra la tabla ==
+> Marut es amigo de Ashur
+
+Mirás cómo apoya el talón, cómo empuja con las piernas y descansa mientras el remo
+vuelve. Lo hacés igual. Al rato, los dos remos hacen un solo ruido.
+
+Marut se arranca una tira de la camisa y te la deja sobre la rodilla, para las manos.
+No dice nada. Es lo más parecido a una bienvenida que hubo en ese barco.
+
+-> La primera noche
+
+== El remo que salta ==
+Perdés el ritmo. El mango se te escapa y le pega a Marut en las costillas. El remo de
+adelante choca con el tuyo, y el de más adelante también. Todo el costado se para.
+
+Yazid baja. El golpe del látigo pasa por al lado de tu oreja y suena contra la
+madera.
+
+Yazid: El que sigue va a la espalda.
+
+Marut se frota el costado. No te lo reprocha. Eso es casi peor.
+
+-> La primera noche
+
+== El agua de Marut ==
+> Marut es amigo de Ashur
+
+Pasan con el balde. Es medio cucharón por hombre. Le acercás el tuyo.
+
+El viejo mira el agua, y te mira a vos, buscando la trampa. Toma la mitad. Te
+devuelve la otra mitad con las dos manos, como se le da algo a un invitado.
+
+Marut: No lo hagas de nuevo. Mañana lo vas a necesitar.
+
+Es la primera vez que le oís la voz. Tiene un acento que conocés desde chico, y no te
+acordás de dónde.
+
+-> La primera noche
+
+== Una sola palabra ==
+Pasan tantas remadas que creés que no te oyó.
+
+Marut: Del río.
+
+No dice de cuál.
+
+- Si: anotado que a bordo saben quién es Ashur o anotado que Marut sospecha quién es Ashur
+  > Marut es amigo de Ashur
+  Después de un rato agrega algo más, sin mover los labios.
+
+  Marut: Hablá menos, muchacho. En este barco hay orejas que cobran.
+- Si no:
+  Se le endurece la mandíbula y tira más fuerte. Tocaste algo, y no sabés qué.
+-> La primera noche
+
+== El que no para de hablar ==
+- Si: anotado que juntos
+  Nadin rema a tu lado. En el banco de adelante, un marinero joven se da vuelta cada
+  dos remadas.
+- Si no:
+  El último banco está mojado de verdad. Lo compartís con un marinero joven, castigado
+  por dormirse en la guardia.
+
+Bakri: Soy Bakri. No soy remero, eh, esto es por hoy. ¿Ustedes son los del naufragio?
+Dicen que los vendió un amigo. ¿Es cierto que los vendió un amigo?
+
+Habla sin perder el ritmo, sin cansarse y sin esperar respuesta. Te cuenta quién
+ronca, quién roba y a quién no hay que mirar cuando pierde a los dados.
+
+* Contarle del naufragio
+  > Bakri es amigo de Ashur
+  -> Uno que escucha
+* Pedirle que se calle
+  > Bakri desconfía de Ashur
+  -> Uno que se calla
+* Preguntarle por qué pelean con Nuris
+  Prueba: darse cuenta
+  La hace: el protagonista
+  Sale bien -> Algo atrás de la risa
+  Sale mal -> Lo que se dice de Nuris
+
+== Uno que escucha ==
+Le contás lo de los maderos, lo de Nadin sacándote del agua. Bakri se da vuelta del
+todo, y por una vez no dice nada.
+
+Bakri: A mi viejo también se lo llevó el mar. Bueno. Eso cuentan.
+
+Saca de la manga medio higo seco y lo parte en dos con los dientes.
+
+Bakri: Tomá. No preguntes.
+
+-> La primera noche
+
+== Uno que se calla ==
+Ashur: Guardá el aire para remar.
+
+Se le borra la sonrisa. Se da vuelta y rema. En las horas que siguen descubrís que
+con el ruido de su voz el tiempo pasaba más rápido.
+
+-> La primera noche
+
+== Algo atrás de la risa ==
+> anotar en el mundo: Bakri esconde algo
+
+Bakri: ¿Con Nuris? Por el mar. Los de allá dicen que es de ellos, y los de acá dicen
+que es nuestro. El mar no dice nada.
+
+Se ríe, pero se ríe un momento tarde. Y dijo «los de allá» como quien pisa con
+cuidado.
+
+Bakri: ¿Por qué? ¿Qué les dijeron de Nuris?
+
+Es la primera pregunta que hace esperando la respuesta.
+
+-> La primera noche
+
+== Lo que se dice de Nuris ==
+Bakri: Porque son unos ladrones. Y porque cobran por pasar. Y porque a Zahrim le
+molesta que el otro tenga el palacio más grande. Elegí la que te guste.
+
+Los de adelante se ríen. Bakri también, más que nadie.
+
+-> La primera noche
+
+== La canción del río ==
+> anotar en el mundo: Nadin canta para los bancos
+
+Nadin entiende la seña. Al principio canta bajo, casi para él. Es una canción que en
+el Drâa cantan las mujeres que lavan en la orilla. Tiene un golpe cada cuatro pasos,
+y el golpe cae justo donde entra el remo.
+
+Primero lo sigue un banco. Después otro. En un rato, los veinte remos entran al agua
+juntos por primera vez en el día, y el barco se despega del agua quieta.
+
+Yazid tiene el látigo en la mano. Lo mira como si se hubiera olvidado para qué
+servía. Lo cuelga.
+
+Yazid: Que siga.
+
+En el último banco hay un viejo con la cara mojada. Rema igual que los demás. Nadie
+lo ve, salvo vos.
+
+* Correrte, para taparlo de Yazid
+  > Marut es amigo de Ashur
+  Apoyás el hombro entre él y la escalera. Al viejo le lleva tres estrofas
+  recomponerse.
+
+  Marut: Mi madre la cantaba más lento.
+
+  No dice nada más. No hace falta: esa canción no se canta en ningún otro lado.
+  -> El pan que falta
+* Preguntarle si conoce la canción
+  Marut: No.
+
+  Lo dice demasiado rápido, y en la palabra más corta se le nota el acento del Drâa.
+  > anotar en el mundo: Marut sospecha quién es Ashur
+  -> El pan que falta
+* Hacer como que no viste nada
+  Mirás el remo. Todo el mundo tiene derecho a una cosa que sea solo suya, y acá
+  abajo es más difícil que en cualquier lado.
+  -> El pan que falta
+
+== La primera noche ==
+Oscurece y sigue sin haber viento. Yazid manda levantar los remos. Alguien reza,
+alguien tose, alguien pregunta la hora aunque no haya nada que hacer con ella.
+
+- Si: anotado que juntos
+  Nadin se mira las palmas y las esconde para que no se las veas.
+- Si no:
+  No ves a Nadin, pero oís su cadena, allá adelante. Tira dos veces, espera, y tira
+  una. Lo hacía cuando eras chico, golpeando la pared, para decir que estaba ahí.
+
+* Pedirle que cante algo
+  Si: Nadin es músico
+  Porque: Nadin es músico
+  Prueba: animar con música
+  La hace: Nadin
+  Sale bien -> La canción del río, de noche
+  Sale mal: Nadin empieza, y se le quiebra la voz en el segundo verso. Nadie se ríe.
+  Alguien le dice que mañana, que está bien, que mañana.
+  -> El pan que falta
+* Contestarle el saludo con la cadena
+  Si: no anotado que juntos
+  Porque: nada
+  Tirás dos veces, esperás, y tirás una. Del otro lado, la cadena se queda quieta un
+  momento. Después oís que se acuesta.
+  -> El pan que falta
+* Cerrar los ojos
+  Te dormís sentado, con la frente sobre el remo.
+  -> El pan que falta
+
+== La canción del río, de noche ==
+> anotar en el mundo: Nadin canta para los bancos
+
+Canta sin levantar la voz. Es una canción de lavanderas del Drâa, de las que se oían
+desde tu ventana. Uno por uno, los bancos dejan de toser.
+
+Arriba, en cubierta, los pasos de la guardia se paran. Nadie manda callar.
+
+- Si: Marut es amigo de Ashur
+  Marut está de espaldas. Le tiemblan los hombros. Cuando termina la canción, dice
+  algo en voz muy baja, y lo dice en la lengua del Drâa.
+
+  Marut: Otra.
+- Si no:
+  En la oscuridad, alguien llora tratando de que no se note. No alcanzás a ver quién
+  es.
+-> El pan que falta
+
+== El pan que falta ==
+A la mañana hay viento, y Yazid baja con el canasto del pan. Lo da vuelta. Está
+vacío.
+
+Yazid: Anoche había doce panes. El barco no tiene ratas de ese tamaño.
+
+Nadie mira a nadie.
+
+Yazid: No quiero al que tenía hambre. Todos tienen hambre. Quiero al que dejó sin
+comer a los demás. Mientras no aparezca, no come nadie.
+
+En la proa hay un remero acostado contra las tablas, con fiebre. Es el único que no
+levantó la cabeza.
+
+-> ¿Quién fue?
+
+== ¿Quién fue? ==
+Yazid espera, con el canasto en la mano.
+
+* Mirar bien a los demás antes de hablar
+  Si: no anotado que ya miraste
+  Porque: nada
+  > anotar: ya miraste
+  Prueba: darse cuenta
+  La hace: el protagonista
+  Sale bien -> Las migas
+  Sale mal: Mirás caras, manos, bolsillos. Todos parecen culpables. Vos también, para
+  los que te están mirando.
+  -> ¿Quién fue?
+* Decirle a Yazid que con hambre se queda sin remeros
+  Si: no anotado que ya discutiste
+  Porque: nada
+  > anotar: ya discutiste
+  Prueba: convencer a Yazid
+  Sale bien -> Doce panes menos
+  Sale mal: Ashur: Si no comen, mañana no rema nadie.
+
+  Yazid: Mañana. Yo estoy hablando de hoy.
+  -> ¿Quién fue?
+* Señalar a Bakri
+  Si: anotado que fue Bakri
+  Porque: viste las migas
+  -> El dedo
+* Hablarle al oído a Bakri
+  Si: anotado que fue Bakri
+  Porque: viste las migas
+  Prueba: convencer a Bakri
+  Sale bien -> El que da el paso
+  Sale mal: Bakri te oye. Se le va el color de la cara, y no se mueve.
+  -> El silencio
+* Decir que fuiste vos
+  -> Doce panes
+* Quedarte callado
+  -> El silencio
+
+== Las migas ==
+> anotar: fue Bakri
+> anotar en el mundo: Bakri robó el pan
+
+Dejás de mirar las caras. Mirás el piso.
+
+Hay migas. No están donde duerme nadie: van hasta la proa, hasta el remero enfermo.
+Tiene pan mojado en la comisura de la boca. Y el que lo está tapando con el cuerpo,
+con las manos atrás, es Bakri. Hoy todavía no dijo una palabra.
+
+No robó para él.
+
+-> ¿Quién fue?
+
+== El dedo ==
+> anotar en el mundo: Ashur delató a Bakri
+> anotar en el mundo: los bancos te odian
+> anotar en el mundo: Yazid te respeta
+> anotar en el mundo: murió el remero enfermo
+> Bakri deja de ser amigo de Ashur
+> Bakri desconfía de Ashur
+> Bakri está azotado
+
+Levantás la mano y lo señalás. Bakri te mira como si no entendiera el gesto.
+
+Son diez golpes. Cuenta en voz alta, porque así se hace, hasta que no puede contar
+más. Después Yazid reparte el pan que queda en la bodega, y te da el tuyo en la mano.
+
+Yazid: Es feo. Ya sé que es feo. Pero ahora comen todos.
+
+Nadie se sienta cerca tuyo. Al remero enfermo no le vuelve a llevar pan nadie. A la
+noche deja de toser.
+
+- Si: Nadin va en el grupo
+  Nadin: Era lo correcto, señor.
+
+  Nadin lo dice mirando el agua.
+-> La segunda noche
+
+== El que da el paso ==
+> anotar en el mundo: Yazid te respeta
+> Bakri es amigo de Ashur
+> Bakri ya no desconfía de Ashur
+> Bakri está azotado
+
+Ashur: Si lo encuentra él, son veinte. Si se lo decís vos, es otra cosa. Yo me quedo
+acá al lado.
+
+Bakri respira hondo. Da un paso.
+
+Bakri: Fui yo. Era para él. No iba a llegar a la noche.
+
+Yazid mira al enfermo un rato largo. Todos esperan el grito, y el grito no viene.
+
+Yazid: Cinco. Por robar. No por lo otro.
+
+Son cinco. Después, sin que nadie se lo pida, Yazid baja él mismo con un cuenco de
+caldo, lo deja al lado del enfermo y se va sin mirar a nadie.
+
+-> La segunda noche
+
+== Doce panes ==
+> Ashur está azotado
+> anotar en el mundo: los bancos te quieren
+
+Ashur: Fui yo.
+
+Yazid: ¿Doce panes?
+
+Ashur: Tenía hambre.
+
+Yazid sabe que mentís. Lo ves en cómo junta las cejas. Pero pidió un nombre delante
+de todos, y alguien se lo dio.
+
+Son diez golpes. Al cuarto ya no sabés cuántos van. Alguien los está contando por
+vos, en voz baja, y después lo cuenta otro banco, y después todos.
+
+- Si: anotado que fue Bakri
+  > Bakri es amigo de Ashur
+  > Bakri ya no desconfía de Ashur
+  Cuando te bajan, el que te sostiene es Bakri. No puede ni hablar. Bakri, que no se
+  calla nunca.
+- Si no:
+  > Bakri es amigo de Ashur
+  > Bakri ya no desconfía de Ashur
+  > anotar en el mundo: Bakri robó el pan
+  Cuando te bajan, el que te sostiene es Bakri.
+
+  Bakri: Fui yo. ¿Por qué hiciste eso? Fui yo.
+-> La segunda noche
+
+== El silencio ==
+> Nadin está azotado
+
+Pasa un minuto. Se oye el agua contra las tablas. Yazid empieza a mirar uno por uno, y
+la mirada llega a tu banco, y se queda en vos.
+
+Nadin: Fui yo.
+
+Se para antes de que puedas agarrarlo. No te mira: si te mira, se nota.
+
+Nadin: Fui yo. Estaba solo. Mi señor no sabía nada.
+
+* Decir que miente, que fuiste vos
+  > Ashur está azotado
+  > anotar en el mundo: los bancos te quieren
+  Yazid mira a uno y al otro. Se le escapa algo que casi es una risa.
+
+  Yazid: Entonces la mitad para cada uno. Hay para los dos.
+
+  Son cinco y cinco. Los atan espalda con espalda, y durante todo ese tiempo Nadin te
+  tiene agarrada la mano.
+  -> La segunda noche
+* Dejar que lo haga
+  > anotar en el mundo: Nadin pagó por vos
+  Son diez. Nadin no grita. Vos contás los golpes, porque es lo único que podés hacer
+  por él, y porque te parece que te los merecés.
+  -> La segunda noche
+
+== Doce panes menos ==
+> anotar en el mundo: los bancos te quieren
+> anotar en el mundo: Yazid te respeta
+> Yazid ya no desconfía de Ashur
+
+Ashur: Hoy les sacás el pan, y mañana te faltan cuatro remos. Pasado, ocho. ¿Quién le
+explica eso al capitán, si aparece una vela de Nuris?
+
+Yazid da un paso hacia vos. Los bancos contienen el aire.
+
+Yazid: Yo remé seis años ahí donde estás sentado. ¿Sabés cuántas veces alguien le dijo
+eso al que tenía el látigo?
+
+Mira el canasto vacío.
+
+Yazid: Ninguna.
+
+Sube la escalera y vuelve con otro canasto. Hay pan para todos. También para el
+enfermo de la proa, que se lo come con los ojos cerrados.
+
+-> La segunda noche
+
+== La segunda noche ==
+Vuelve el viento, y esa noche no se rema.
+
+- Si: Nadin está azotado
+  Nadin duerme boca abajo. Cada tanto se despierta y pregunta si estás ahí.
+
+  Ashur: Estoy acá. Dormí.
+- Si: Ashur está azotado
+  La camisa se te pegó a la espalda. Alguien, no sabés quién, te dejó un trapo mojado
+  al alcance de la mano.
+- Si: anotado que los bancos te odian
+  Cuando te acostás, los de al lado se corren. Queda un hueco alrededor tuyo del
+  tamaño de un hombre.
+- Si: anotado que los bancos te quieren
+  Te pasan el agua antes que a los demás. Nadie lo decidió. Va pasando de mano en mano
+  y llega.
+- Si: Bakri es amigo de Ashur
+  Bakri habla dormido. Dice un nombre, y una calle, y se ríe.
+- Si: anotado que a bordo saben quién es Ashur
+  Más allá, dos marineros hablan en voz baja. Les llega una palabra que ya conocés:
+  «príncipe». Uno de los dos dice que en el puerto hay gente que paga por cosas así.
+- Si: Marut es amigo de Ashur
+  Marut: Dormí, muchacho. Este mar es largo.
+- Si no:
+  Unos bancos más allá, el viejo no duerme. Mira las estrellas por el agujero del remo,
+  como si fueran las de otro lado.
+
+- Si: Ashur está azotado o Nadin está azotado o Bakri está azotado
+  -> Las marcas, después de 10 días
+- Si no:
+  -> Fin
+
+== Las marcas ==
+> Ashur ya no está azotado
+> Nadin ya no está azotado
+> Bakri ya no está azotado
+
+Las marcas del látigo ya cerraron. Quedan unas líneas claras en la espalda, y la
+costumbre de no apoyarse en ningún lado.
+
+-> Fin

@@ -117,6 +117,17 @@ impl Memoria {
     }
     /// Algún evento que esperaba y al que le llegó el momento. Los que ya no
     /// tienen sentido se olvidan.
+    /// Las notas del mundo que están puestas.
+    pub(super) fn notas_puestas(&self) -> impl Iterator<Item = &str> {
+        self.notas
+            .iter()
+            .filter(|(_, n)| **n != 0)
+            .map(|(k, _)| k.as_str())
+    }
+    pub(super) fn vio(&self, bloque: &str, escena: &str) -> bool {
+        self.escenas
+            .contains_key(&claves_de_escena(bloque, escena)[0])
+    }
     pub fn despertar<'c>(
         &mut self,
         mundo: &Mundo,

@@ -1,0 +1,13 @@
+(
+    clave: "bakri",
+    nombre: "Bakri",
+    biografia: "Marinero joven del barco de Dahran. Habla hasta dormido, se sube a cualquier palo y se hace querer.",
+    ubicacion_inicial: EnColectivo("compania_dahran"),
+    caracteristicas: ["hombreTigre", "navegante", "agil", "impulsivo"],
+    relaciones: [
+        (tipo: Sirviente, destino: Actor("dahran")),
+        (tipo: Conoce, destino: Lugar("zarabad")),
+    ],
+    retrato: None,
+    politica: Ninguna,
+)

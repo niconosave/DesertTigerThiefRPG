@@ -1,0 +1,7 @@
+(
+    clave: "escolta_nuris",
+    nombre: "Escolta de Nuris",
+    descripcion: "Los barcos que cuidan el comercio de Nuris, al mando de la capitana Sira. Los paga Zulema.",
+    ubicacion_inicial: EnLugar("nuris"),
+    lider: Some("sira"),
+)

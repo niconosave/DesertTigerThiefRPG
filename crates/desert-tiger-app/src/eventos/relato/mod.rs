@@ -1,6 +1,7 @@
 //! Los eventos escritos como un cuento: archivos `.evento` (diseño «formato de
 //! los eventos»). `lector` arma el bloque, `frases` entiende las condiciones y
 //! los cambios, y `ejecutar` lo recorre.
+mod caminos;
 mod ejecutar;
 mod frases;
 mod lector;
@@ -9,6 +10,7 @@ mod prueba;
 #[cfg(test)]
 mod pruebas;
 
+pub(crate) use caminos::recorrer;
 pub(crate) use ejecutar::{Desenlace, Estado, Memoria, Parada, Pelea};
 pub(crate) use lector::leer_todos;
 pub(crate) use nombres::Nombres;

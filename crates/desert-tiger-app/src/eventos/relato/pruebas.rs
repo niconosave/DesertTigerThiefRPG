@@ -397,7 +397,8 @@ fn la_herida_y_el_cautiverio_le_pasan_a_cualquiera() {
         .unwrap();
     };
     for a in base.actores().iter().map(|a| a.id()) {
-        if es(&base, a, "muerto") || base.ubicacion_actor(a).is_none() {
+        // El curtido suma en la tabla: los números de abajo son los de los demás.
+        if es(&base, a, "muerto") || es(&base, a, "curtido") || base.ubicacion_actor(a).is_none() {
             continue;
         }
         let culpable = if a == captor { otro } else { captor };
@@ -706,4 +707,19 @@ fn las_pruebas_miran_a_quien_las_hace() {
         let e = leer(&c, &evento(prueba)).unwrap_err();
         assert!(e.contains(dice), "{e}");
     }
+}
+
+/// Los capítulos de «La guerra de otros»: se llega a todas las escenas, y
+/// ninguna partida se traba.
+#[test]
+fn se_llega_a_todas_las_escenas_de_la_guerra_de_otros() {
+    let (c, _) = base();
+    let preparacion = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../content/caminos/a_bordo.evento"),
+    )
+    .unwrap();
+    let cuenta = caminos::recorrer(&c, &preparacion, &["el_banco"], 1000).unwrap();
+    assert!(cuenta.contains("empieza en 100.0 %"), "{cuenta}");
+    assert!(!cuenta.contains("No se llegó nunca"), "{cuenta}");
 }

@@ -76,6 +76,7 @@ La hace: el protagonista
 Suma 4 si: es fuerte
 Suma 2 si: es curtido
 Resta 4 si: está herido
+Resta 2 si: está azotado
 
 # Nadar en mar abierto
 Dificultad: 11
@@ -84,6 +85,7 @@ Suma 4 si: es pescador
 Suma 2 si: es ágil
 Resta 5 si: lleva armadura ligera o lleva armadura pesada
 Resta 4 si: está herido
+Resta 2 si: está azotado
 
 # Pelear mano a mano
 Dificultad: 11
@@ -92,6 +94,7 @@ Se le hace a: otro
 Suma 4 si: es guerrero o caballero o guerrero ligero o guerrero pesado o guardia de ciudad o hostigador o bandido
 Suma 2 si: lleva un escudo
 Resta 4 si: está herido
+Resta 2 si: está azotado
 Resta 4 si: el otro es fuerte
 
 # Tirar al blanco

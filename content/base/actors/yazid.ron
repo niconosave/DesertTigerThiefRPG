@@ -1,0 +1,13 @@
+(
+    clave: "yazid",
+    nombre: "Yazid",
+    biografia: "Contramaestre de Dahran. Manda a los remeros y no levanta la voz dos veces. Antes de llevar el látigo remó en ese mismo banco.",
+    ubicacion_inicial: EnColectivo("compania_dahran"),
+    caracteristicas: ["hombreTigre", "guerreroPesado", "fuerte", "disciplinado", "orgulloso"],
+    relaciones: [
+        (tipo: Sirviente, destino: Actor("dahran")),
+        (tipo: Conoce, destino: Lugar("zarabad")),
+    ],
+    retrato: None,
+    politica: Ninguna,
+)

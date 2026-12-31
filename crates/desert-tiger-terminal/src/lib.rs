@@ -66,6 +66,29 @@ pub fn previsualizar_melodia(entrada: &Path, salida: &Path) -> Result<f64, Error
     audio::previsualizar(entrada, salida).map_err(ErrorTerminal)
 }
 
+fn caminos(argumentos: &[String]) -> Result<(), ErrorTerminal> {
+    let (mut nombres, mut veces) = (vec![], 2000);
+    for a in argumentos {
+        match a.parse() {
+            Ok(n) => veces = n,
+            Err(_) => nombres.push(a.as_str()),
+        }
+    }
+    let (preparacion, eventos) = nombres
+        .split_first()
+        .filter(|(_, e)| !e.is_empty())
+        .ok_or_else(|| ErrorTerminal("se escribe «--caminos preparación evento 2000»".into()))?;
+    let ruta = format!("content/caminos/{preparacion}.evento");
+    let texto = std::fs::read_to_string(&ruta)
+        .map_err(|e| ErrorTerminal(format!("{ruta}: {e}")))?;
+    let contenido = cargar_contenido(Path::new("content/base"))
+        .map_err(|e| ErrorTerminal(format!("contenido: {e}")))?;
+    let cuenta = desert_tiger_app::recorrer_eventos(&contenido, &texto, eventos, veces)
+        .map_err(ErrorTerminal)?;
+    println!("{cuenta}");
+    Ok(())
+}
+
 pub fn ejecutar<I, S>(argumentos: I) -> Result<(), ErrorTerminal>
 where
     I: IntoIterator<Item = S>,
@@ -77,6 +100,10 @@ where
     // `--cronica [semilla]`: juega una partida sola y escribe su crónica.
     if let Some(i) = argumentos.iter().position(|a| a == "--cronica") {
         return cronica::ejecutar(argumentos.get(i + 1).map(String::as_str));
+    }
+    // `--caminos preparación evento… [veces]`: prueba los caminos de un evento.
+    if let Some(i) = argumentos.iter().position(|a| a == "--caminos") {
+        return caminos(&argumentos[i + 1..]);
     }
     let opciones = analizar_argumentos(argumentos.into_iter().filter(|a| a != "--vestidor"))?;
     let raiz_visual = Path::new("assets/terminal");

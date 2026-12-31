@@ -193,7 +193,13 @@ mod pruebas {
                 }
                 VistaSesion::EsperandoDecisionEvento(v) => IntencionFrontend::ResponderEvento {
                     presentacion: v.id,
-                    opcion: v.opciones[0].id,
+                    // Decir quién es: así se entera el tío.
+                    opcion: v
+                        .opciones
+                        .iter()
+                        .find(|o| o.texto.contains("No sabés") || o.texto.contains("Soy Ashur"))
+                        .unwrap_or(&v.opciones[0])
+                        .id,
                 },
                 VistaSesion::ProcesandoCierre { token } => {
                     IntencionFrontend::ContinuarCierre { token }

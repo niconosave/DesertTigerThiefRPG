@@ -1,0 +1,20 @@
+# A bordo
+
+// Deja el mundo como al zarpar con Dahran, para probar los caminos de «La guerra
+// de otros». No es parte del juego: se usa con
+//   cargo run --release --bin desert-tiger-terminal -- --caminos a_bordo el_banco 2000
+
+Cuando: termina el turno de los demás
+Protagonista: Ashur
+
+== Al servicio de Zahrim ==
+> Nadin se suma al grupo de Ashur
+> Ashur aparece en Zarabad
+> Ashur pasa a ser esclavo de Zahrim
+> Nadin pasa a ser esclavo de Zahrim
+> el grupo de Ashur entra en la Compañía de Dahran
+-> Las órdenes de Dahran
+
+== Las órdenes de Dahran ==
+> la Compañía de Dahran aparece en el Mar del Viento
+-> Fin

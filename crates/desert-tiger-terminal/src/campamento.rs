@@ -412,7 +412,7 @@ fn linea_entrada(
 fn ruta_caracteristica(clave: &str) -> Ruta {
     let directo = |g: Grupo| vec![g];
     match clave {
-        "herido" | "incapacitado" | "muerto" | "cansado" | "esguince" | "rengo" | "tuerto"
+        "herido" | "azotado" | "incapacitado" | "muerto" | "cansado" | "esguince" | "rengo" | "tuerto"
         | "manoTorpe" | "debilitado" | "curtido" => directo(Grupo::Salud),
         "hombreTigre" | "ogro" => directo(Grupo::Naturaleza),
         "orgulloso" | "calculador" | "severo" | "astuto" | "riguroso" => {

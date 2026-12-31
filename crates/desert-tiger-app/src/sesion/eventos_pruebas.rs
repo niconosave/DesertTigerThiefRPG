@@ -16,7 +16,7 @@ pub(super) fn preparar_contenido_clasico(p: &Path) {
     let world = p.join("world.ron");
     let texto = std::fs::read_to_string(&world)
         .unwrap()
-        .replace("colectivos: [\"compania_dahran\"],", "")
+        .replace("colectivos: [\"compania_dahran\", \"escolta_nuris\"],", "")
         .replace(
             "companeros_iniciales: [",
             "companeros_iniciales: [\"bandido\",",
@@ -30,12 +30,21 @@ pub(super) fn preparar_contenido_clasico(p: &Path) {
         );
         std::fs::write(ruta, texto).unwrap();
     }
-    let ruta = p.join("actors/dahran.ron");
-    let texto = std::fs::read_to_string(&ruta).unwrap().replace(
-        "ubicacion_inicial: EnColectivo(\"compania_dahran\")",
-        "ubicacion_inicial: EnLugar(\"zarabad\")",
-    );
-    std::fs::write(ruta, texto).unwrap();
+    // Sin compañías, los que van en una quedan en tierra.
+    for e in std::fs::read_dir(p.join("actors")).unwrap() {
+        let ruta = e.unwrap().path();
+        let texto = std::fs::read_to_string(&ruta)
+            .unwrap()
+            .replace(
+                "ubicacion_inicial: EnColectivo(\"compania_dahran\")",
+                "ubicacion_inicial: EnLugar(\"zarabad\")",
+            )
+            .replace(
+                "ubicacion_inicial: EnColectivo(\"escolta_nuris\")",
+                "ubicacion_inicial: EnLugar(\"nuris\")",
+            );
+        std::fs::write(ruta, texto).unwrap();
+    }
 }
 pub(super) fn copiar(a: &Path, b: &Path) {
     std::fs::create_dir_all(b).unwrap();

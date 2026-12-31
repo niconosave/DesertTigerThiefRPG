@@ -5,6 +5,15 @@ mod clases;
 mod comentarios;
 mod cronica;
 pub use cronica::{EntradaCronica, escribir_cronica};
+/// Juega esos eventos muchas veces, al azar, y cuenta por dónde pasó.
+pub fn recorrer_eventos(
+    contenido: &ContenidoValidado,
+    preparacion: &str,
+    claves: &[&str],
+    veces: u32,
+) -> Result<String, String> {
+    eventos::relato::recorrer(contenido, preparacion, claves, veces)
+}
 mod frases;
 mod gente;
 pub use adornos::{

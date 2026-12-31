@@ -1,6 +1,6 @@
 (
     objetos: ["copa_dos_mareas", "tesoro_miraz", "tesoro_zahrim", "cofre_de_darun"],
-    colectivos: ["compania_dahran"],
+    colectivos: ["compania_dahran", "escolta_nuris"],
     mapa: "mapa_inicial",
     lugares: [
         "aguas_de_nuris",
@@ -130,6 +130,12 @@
         "neshra",
         "ogro_gorun",
         "el_ahogado",
+        "yazid",
+        "marut",
+        "bakri",
+        "kesha",
+        "sira",
+        "anwar",
         "jefe_bandido_kazir",
         "bandido_nazur",
         "bandido_hazek",

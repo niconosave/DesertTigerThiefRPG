@@ -1,0 +1,13 @@
+(
+    clave: "marut",
+    nombre: "Marut",
+    biografia: "El remero más viejo del barco de Dahran. Lleva veinte años en el banco y habla poco. Nadie a bordo sabe de dónde vino.",
+    ubicacion_inicial: EnColectivo("compania_dahran"),
+    caracteristicas: ["navegante", "curtido"],
+    relaciones: [
+        (tipo: EsclavoDe, destino: Actor("zahrim")),
+        (tipo: Conoce, destino: Lugar("zarabad")),
+    ],
+    retrato: None,
+    politica: Ninguna,
+)

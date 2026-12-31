@@ -1,0 +1,13 @@
+(
+    clave: "kesha",
+    nombre: "Kesha",
+    biografia: "Arquera a sueldo en el barco de Dahran. No es esclava de nadie, y lo recuerda seguido. Hace un año que Zahrim no le paga.",
+    ubicacion_inicial: EnColectivo("compania_dahran"),
+    caracteristicas: ["hombreTigre", "mujer", "arquero", "orgulloso"],
+    relaciones: [
+        (tipo: TratosCon, destino: Actor("zahrim")),
+        (tipo: Conoce, destino: Lugar("zarabad")),
+    ],
+    retrato: None,
+    politica: Ninguna,
+)
