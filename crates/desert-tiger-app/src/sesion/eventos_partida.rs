@@ -158,6 +158,9 @@ impl Partida {
                 Ok(())
             }
             Salida::Vista(v) => {
+                if let Some(e) = &mut self.espera {
+                    e.hubo_evento = true;
+                }
                 self.mundo_visible
                     .mostrar_expresion_grupo(v.expresion.as_deref());
                 self.vista = if v.opciones.is_empty() {

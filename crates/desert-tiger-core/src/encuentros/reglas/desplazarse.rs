@@ -286,7 +286,8 @@ impl Encuentro {
                         continue;
                     }
                     if self.cargando(self.fichas[i].id)
-                        || self.fichas[i].fallos_trepando >= MAX_FALLOS
+                        || (self.fichas[i].fallos_trepando >= MAX_FALLOS
+                            && destino_intentado.z >= desde.z)
                         || !self.fichas[i].trepa_con_su_equipo()
                     {
                         continue;

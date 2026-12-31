@@ -213,7 +213,9 @@ después del tercer fallo seguido ya no trepa (tres en vez de cinco desde que la
 cuenta es de fallos seguidos, decidido con el usuario el 2026-12-26). La cuenta vuelve a cero cuando la ficha logra moverse
 sin fallar: caminar, nadar, trepar o saltar bien (decidido con el usuario el
 2026-12-26: con la cuenta de todo el encuentro, una ficha quedó atrapada en
-lo alto de un muro del que solo se bajaba trepando). El
+lo alto de un muro del que solo se bajaba trepando). **Para bajar no hay tope**
+*(agregado del asistente, 2026-12-31)*: aun así quedaban atrapados arriba, y si
+fallan al bajar, caen. El
 tope es aparte para cada acrobacia: saltar tendrá el suyo, y agotar uno no
 gasta el otro. No depende de la pared ni del lugar: es un límite duro para
 que nadie se quede trepando y cayendo, o saltando, decenas de veces. Es lo

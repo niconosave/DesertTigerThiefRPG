@@ -531,3 +531,45 @@ fn la_partida_termina_o_sigue_con_otro() {
     relatos(&mut p, 0);
     assert!(fin(&p).gana);
 }
+/// Un evento corta la espera de quien deja pasar los días por su cuenta: al
+/// terminar, decide el jugador.
+#[test]
+fn un_evento_corta_la_espera() {
+    let mut p = nueva();
+    relatos(&mut p, 0);
+    let shahraz = p.contenido.claves().lugar_por_clave("shahraz").unwrap();
+    p.mundo
+        .trasladar(p.mundo.actor_jugador(), shahraz)
+        .unwrap();
+    p.procesar(IntencionFrontend::ComenzarCampamento).unwrap();
+    relatos(&mut p, 0);
+    let VistaSesion::Acampando(c) = p.vista() else {
+        panic!()
+    };
+    p.procesar(IntencionFrontend::EsperarOrdenes { campamento: c.id })
+        .unwrap();
+    let mut mostro = false;
+    for _ in 0..2_000 {
+        let i = match p.vista() {
+            VistaSesion::EsperandoOrdenes(e) => {
+                assert!(!mostro, "la espera siguió después del evento");
+                IntencionFrontend::AvanzarEspera {
+                    espera: e.id,
+                    intervalo: e.intervalo,
+                }
+            }
+            VistaSesion::ProcesandoCierre { token } => IntencionFrontend::ContinuarCierre { token },
+            VistaSesion::PresentandoEvento(v) => {
+                mostro = true;
+                IntencionFrontend::ContinuarEvento { presentacion: v.id }
+            }
+            VistaSesion::Acampando(_) => {
+                assert!(mostro);
+                return;
+            }
+            otra => panic!("{otra:?}"),
+        };
+        p.procesar(i).unwrap();
+    }
+    panic!("no pasó ningún evento");
+}

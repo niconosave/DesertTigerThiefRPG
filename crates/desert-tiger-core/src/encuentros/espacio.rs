@@ -735,7 +735,9 @@ impl Encuentro {
                 if (clase == terreno::ClasePaso::Trepar
                     && (!con_trepadas
                         || carga
-                        || ficha.fallos_trepando >= MAX_FALLOS
+                        // Para bajar siempre queda otro intento: si falla,
+                        // cae, y nadie queda atrapado arriba.
+                        || (ficha.fallos_trepando >= MAX_FALLOS && b.z >= a.z)
                         || !ficha.trepa_con_su_equipo()))
                     || (matches!(clase, terreno::ClasePaso::Saltar(_))
                         && (!con_trepadas || carga || ficha.fallos_saltando >= MAX_FALLOS))

@@ -209,6 +209,28 @@ impl Encuentro {
             && !progreso
             && self.grupo_sin_direccion_practicable();
         self.bloqueado = self.sin_progreso >= 8 || estancado;
+        if self.bloqueado
+            && self.desenlace.is_none()
+            && self.retirandose()
+            && self.grupo_en_silencio()
+            && (0..self.fichas.len()).any(|i| {
+                let f = &self.fichas[i];
+                f.aliado
+                    && f.puede_actuar()
+                    && f.posicion != self.entrada
+                    && !self.mapa_rutas(i).contains_key(&self.entrada)
+                    && self.mapa_rutas_fisicas(i).contains_key(&self.entrada)
+            })
+        {
+            // Se retiran escondidos y no hay por dónde: se van sin esconderse.
+            if let Some(id) = self.plan_activo(true).map(|p| p.id)
+                && let Some(p) = self.direccion.planes.iter_mut().find(|p| p.id == id)
+            {
+                p.consignas.push(Consigna::ALaCarrera);
+            }
+            self.sin_progreso = 0;
+            self.bloqueado = false;
+        }
         if self.bloqueado && self.batalla.is_some() && self.desenlace.is_none() {
             // En una batalla, no tener por dónde retirarse es perder.
             self.evaluar_conclusion()?;

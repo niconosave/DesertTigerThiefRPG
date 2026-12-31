@@ -18,6 +18,8 @@ pub(super) struct EsperaOrdenes {
     pub lugar: IdLugar,
     pub intervalo: u64,
     pub cancelar: bool,
+    /// En este intervalo se mostró un evento: al terminar, decide el jugador.
+    pub hubo_evento: bool,
 }
 impl Partida {
     pub(super) fn quien_ordena(&self) -> Option<QuienOrdena> {
@@ -62,6 +64,7 @@ impl Partida {
                     lugar: self.mundo.ubicacion_grupo(),
                     intervalo: 0,
                     cancelar: false,
+                    hubo_evento: false,
                 });
                 self.eventos.actividades.clear();
                 self.publicar_espera();
@@ -179,7 +182,11 @@ impl Partida {
                 QuienOrdena::Captor(_) | QuienOrdena::Nadie => false,
                 QuienOrdena::Grupo(_) => self.mundo.ubicacion_grupo() != e.lugar,
             };
-            if compatible && e.cancelar {
+            // Con quien manda, la espera sigue hasta que actúe; el que espera
+            // por su cuenta la corta cuando le pasa algo.
+            let cortada = e.hubo_evento
+                && matches!(e.quien, QuienOrdena::Captor(_) | QuienOrdena::Nadie);
+            if compatible && (e.cancelar || cortada) {
                 self.espera = None;
                 self.ordinal = self.ordinal.checked_add(1).ok_or("IDs agotados")?;
                 self.reconstruir_campamento(IdCampamento(self.ordinal))?;

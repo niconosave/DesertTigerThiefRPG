@@ -4813,6 +4813,11 @@ mod pruebas {
                     p.procesar(IntencionFrontend::ContinuarEvento { presentacion: v.id })
                         .unwrap();
                 }
+                // Cada evento corta la espera: vuelve a dejar pasar el tiempo.
+                VistaSesion::Acampando(v) => {
+                    p.procesar(IntencionFrontend::EsperarOrdenes { campamento: v.id })
+                        .unwrap();
+                }
                 otra => panic!("espera inesperada: {otra:?}"),
             }
         }

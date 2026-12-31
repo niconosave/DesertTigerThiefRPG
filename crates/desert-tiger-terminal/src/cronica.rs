@@ -175,6 +175,10 @@ mod pruebas {
     fn una_partida_sola_deja_su_cronica() {
         let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base");
         let contenido = desert_tiger_app::cargar_contenido(&raiz).unwrap();
+        // En la 9 y la 16 un rescate no terminaba: quedaban atrapados arriba.
+        for semilla in [9, 16] {
+            jugar_sola(&contenido, semilla).unwrap();
+        }
         let p = jugar_sola(&contenido, 38).unwrap();
         let c = p.cronica();
         assert!(c.len() > 5);

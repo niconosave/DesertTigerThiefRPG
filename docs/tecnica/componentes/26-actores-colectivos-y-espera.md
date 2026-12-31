@@ -218,6 +218,8 @@ confirmación por cada jornada ni se vuelve al campamento al terminar cada una.
 
 La espera continúa hasta que:
 
+- Se muestra un evento, si el jugador espera libre o preso, sin nadie que le dé
+  órdenes (2026-12-31).
 - El colectivo esperado realiza una acción confirmada: se muestran sus relatos
   y se vuelve al mapa, con el avance automático detenido.
 - El jugador pulsa **Esc**: se detiene el avance y se vuelve a Acampar.
