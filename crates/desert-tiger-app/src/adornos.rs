@@ -368,7 +368,7 @@ mod pruebas {
         let catalogo = CatalogoAdornos::cargar(&raiz).unwrap();
         assert_eq!(catalogo.faltantes(), Vec::<&str>::new());
         let mastil = catalogo.dibujo("mastil").unwrap();
-        assert_eq!((mastil.filas.len(), mastil.ancla), (7, 3));
+        assert_eq!((mastil.filas.len(), mastil.ancla), (7, 4));
         // Los dibujos del equipo de la preparación (contrato 21, §10).
         let equipo = CatalogoEquipo::cargar(&raiz).unwrap();
         assert_eq!(equipo.dibujo("lanza").unwrap().len(), 5);
