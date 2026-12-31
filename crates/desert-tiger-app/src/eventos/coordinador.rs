@@ -62,6 +62,7 @@ pub struct Coordinador {
     /// que está abierto.
     memoria: Memoria,
     relato: Option<Estado>,
+    pub cronica: crate::cronica::Cronica,
     /// El combate que el relato espera.
     pelea: Option<Pelea>,
     /// Los que se repiten, una sola vez por momento.
@@ -360,12 +361,37 @@ impl Coordinador {
             c,
             self.contexto.as_ref().ok_or("sin contexto")?.instante,
         );
+        // La crónica no se copia en cada paso.
+        let mut cronica = std::mem::take(&mut self.cronica);
+        let salida = self.conducir_anotando(&mut cronica, mundo, c, cat, azar, validar);
+        self.cronica = cronica;
+        salida
+    }
+    fn conducir_anotando(
+        &mut self,
+        cronica: &mut crate::cronica::Cronica,
+        mundo: &mut Mundo,
+        c: &CatalogoClaves,
+        cat: &Catalogo,
+        azar: &mut dyn FuenteAzar,
+        validar: impl Fn(&Mundo, bool) -> Result<(), String>,
+    ) -> Result<Salida, String> {
+        let ctx = self.contexto.as_ref().ok_or("sin contexto")?;
+        let hoy = ctx.instante.fecha;
+        let llego = matches!(
+            ctx.clase,
+            ClasePunto::AccionTerminada | ClasePunto::FaseNpcTerminada | ClasePunto::Disponible
+        );
+        cronica.observar(mundo, &cat.nombres, hoy, llego);
         for _ in 0..64 {
             // Cada paso confirma conjuntamente reserva, cola y efectos. Un fallo
             // posterior conserva los pasos ya confirmados, nunca medio paso.
             let mut siguiente = self.clone();
             let salida = siguiente.paso(mundo, c, cat, azar, &validar)?;
             *self = siguiente;
+            // Una cita de la agenda pasó en su fecha, aunque se mire después.
+            let fecha = self.fecha_suceso.filter(|_| self.agenda).unwrap_or(hoy);
+            cronica.observar(mundo, &cat.nombres, fecha, llego);
             if let Some(salida) = salida {
                 return Ok(salida);
             }

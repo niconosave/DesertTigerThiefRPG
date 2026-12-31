@@ -204,12 +204,13 @@ impl Encuentro {
             .iter()
             .find(|p| p.jefe)
             .and_then(|p| p.identidad.actor());
+        // También si es alguien que no pelea: un sirviente, por ejemplo.
+        let es_el_objetivo = |p: &participantes::Participante| {
+            matches!(situacion.mision, Mision::Matar(a) if Identidad::Actor(a) == p.identidad)
+        };
         let defensores: Vec<Identidad> = participantes
             .iter()
-            .filter(|p| p.papel == participantes::Papel::Defensor)
-            .filter(|p| {
-                !matches!(situacion.mision, Mision::Matar(a) if Identidad::Actor(a) == p.identidad)
-            })
+            .filter(|p| p.papel == participantes::Papel::Defensor && !es_el_objetivo(p))
             .map(|p| p.identidad)
             .collect();
         let escoltas = participantes
@@ -219,7 +220,7 @@ impl Encuentro {
             .collect();
         let presentes = participantes
             .iter()
-            .filter(|p| p.papel == participantes::Papel::Presente)
+            .filter(|p| p.papel == participantes::Papel::Presente && !es_el_objetivo(p))
             .map(|p| p.identidad)
             .collect();
         let pedido = Pedido {

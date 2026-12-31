@@ -1194,8 +1194,19 @@ impl Partida {
         )
         .map_err(|_| ErrorIntencion::AccionRechazada(RechazoAccion::DestinoInvalido))?;
         motor.invulnerables = self.invulnerables;
+        // Lo libera de quien lo tiene, que puede no ser el que manda en el lugar.
         let captor_rescate = if rescate {
-            responsable(&self.mundo, &situacion)
+            self.mundo
+                .relaciones()
+                .iter()
+                .find_map(|r| match (r.tipo(), r.destino()) {
+                    (
+                        TipoRelacion::PrisioneroDe | TipoRelacion::EsclavoDe,
+                        ExtremoRelacion::Actor(captor),
+                    ) if r.origen() == objetivo => Some(captor),
+                    _ => None,
+                })
+                .or_else(|| responsable(&self.mundo, &situacion))
         } else {
             None
         };

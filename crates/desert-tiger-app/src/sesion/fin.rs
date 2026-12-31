@@ -18,7 +18,9 @@ impl Partida {
                 false,
             ),
         };
+        self.anotar_cronica();
         self.vista = VistaSesion::Fin(VistaFin {
+            cronica: crate::escribir_cronica(&self.cronica()),
             titulo,
             gana,
             texto: self.epilogo(gana),

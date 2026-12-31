@@ -11,6 +11,7 @@ mod campamento;
 mod caravanas;
 mod colores;
 mod consulta_paleta;
+mod cronica;
 mod desarrollo;
 mod dibujo_caracteres;
 mod fogata;
@@ -73,6 +74,10 @@ where
     // `--vestidor`: la vista de prueba del equipo puesto (contrato 22, §9).
     let argumentos: Vec<String> = argumentos.into_iter().map(Into::into).collect();
     let vestidor = argumentos.iter().any(|a| a == "--vestidor");
+    // `--cronica [semilla]`: juega una partida sola y escribe su crónica.
+    if let Some(i) = argumentos.iter().position(|a| a == "--cronica") {
+        return cronica::ejecutar(argumentos.get(i + 1).map(String::as_str));
+    }
     let opciones = analizar_argumentos(argumentos.into_iter().filter(|a| a != "--vestidor"))?;
     let raiz_visual = Path::new("assets/terminal");
     let recursos = RecursosVisuales::cargar_modo(raiz_visual, opciones.graficos)

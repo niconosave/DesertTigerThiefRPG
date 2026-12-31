@@ -3,6 +3,8 @@
 mod adornos;
 mod clases;
 mod comentarios;
+mod cronica;
+pub use cronica::{EntradaCronica, escribir_cronica};
 mod frases;
 mod gente;
 pub use adornos::{

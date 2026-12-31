@@ -1240,6 +1240,11 @@ impl Interfaz {
                 }
             }
             VistaSesion::EsperandoOrdenes(_) | VistaSesion::ProcesandoCierre { .. } => {}
+            VistaSesion::Fin(_)
+                if tecla == KeyCode::Enter && self.pagina + 1 < self.paginas_vigentes() =>
+            {
+                self.pagina += 1;
+            }
             VistaSesion::ResultadosCombates(_) | VistaSesion::Fin(_) if tecla == KeyCode::Enter => {
                 self.salir = true
             }
@@ -1659,14 +1664,18 @@ impl Interfaz {
             VistaSesion::Fatal(fatal) => {
                 self.dibujar_ventana(frame, region_mundo, "Error", &fatal.mensaje, None, recursos)
             }
-            VistaSesion::Fin(fin) => self.dibujar_ventana(
-                frame,
-                region_mundo,
-                &fin.titulo,
-                &fin.texto,
-                None,
-                recursos,
-            ),
+            VistaSesion::Fin(fin) => {
+                let paginas = paginas_fin(fin);
+                let pagina = self.pagina.min(paginas.len().saturating_sub(1));
+                self.dibujar_ventana(
+                    frame,
+                    region_mundo,
+                    if pagina == 0 { &fin.titulo } else { "Crónica" },
+                    &paginas[pagina],
+                    None,
+                    recursos,
+                )
+            }
             VistaSesion::ResultadosCombates(filas) => self.dibujar_ventana(
                 frame,
                 region_mundo,
@@ -2259,6 +2268,9 @@ impl Interfaz {
                     }
                     _ => " [Enter] Seguir  [Q] Salir".into(),
                 },
+                VistaSesion::Fin(_) if self.pagina + 1 < self.paginas_vigentes() => {
+                    " [Enter] Seguir  [←/→] Página  [Q] Salir".into()
+                }
                 VistaSesion::ResultadosCombates(_) | VistaSesion::Fin(_) => {
                     " [Enter] Salir  [Q] Salir".into()
                 }
@@ -2710,6 +2722,7 @@ impl Interfaz {
                     paginas_decision(decision).len()
                 }
             }
+            VistaSesion::Fin(fin) => paginas_fin(fin).len(),
             _ => 1,
         }
     }
@@ -2909,6 +2922,14 @@ fn titulo_paginado(titulo: &str, pagina: usize, total: usize) -> String {
     }
 }
 
+/// El epílogo y, después, la crónica.
+fn paginas_fin(fin: &desert_tiger_app::VistaFin) -> Vec<String> {
+    let mut paginas = vec![fin.texto.clone()];
+    if !fin.cronica.is_empty() {
+        paginas.extend(paginar_con_medidas(&fin.cronica, ANCHO_TEXTO_VINETA, 14));
+    }
+    paginas
+}
 fn paginar_texto(texto: &str) -> Vec<String> {
     paginar_con_medidas(texto, ANCHO_TEXTO_VINETA, LINEAS_POR_PAGINA)
 }
@@ -5662,12 +5683,13 @@ mod pruebas {
     }
 
     #[test]
-    fn el_final_muestra_el_epilogo_y_enter_sale() {
+    fn el_final_muestra_el_epilogo_y_la_cronica_y_enter_sale() {
         let (mut i, recursos, mut terminal) = preparar_inspector();
         i.vista = VistaSesion::Fin(desert_tiger_app::VistaFin {
             titulo: "La muerte de Ashur".into(),
             gana: false,
             texto: "Pasaron 40 días.\n\nAshur murió a manos de Zahrim.\nNadin vive.\n\nEn Nuris gobierna Miraz.".into(),
+            cronica: "3 de marzo de 2025\nZahrim mata a Ashur.".into(),
         });
         terminal.draw(|f| i.dibujar(f, &recursos)).unwrap();
         let ancho = terminal.backend().buffer().area.width as usize;
@@ -5679,6 +5701,17 @@ mod pruebas {
         for texto in ["La muerte de Ashur", "Nadin vive.", "En Nuris gobierna Miraz."] {
             assert!(pantalla.iter().any(|f| f.contains(texto)), "{texto}");
         }
+        i.manejar_tecla(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(!i.salir);
+        terminal.draw(|f| i.dibujar(f, &recursos)).unwrap();
+        let pantalla: String = terminal
+            .backend()
+            .buffer()
+            .content
+            .iter()
+            .map(|c| c.symbol())
+            .collect();
+        assert!(pantalla.contains("Zahrim mata a Ashur."));
         i.manejar_tecla(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         assert!(i.salir);
     }

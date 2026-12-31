@@ -45,6 +45,10 @@ Revisión completa de la documentación: 2026-12-27.
   grupo prepara la carga una y otra vez y no carga, y enfrente nadie sale. Pasó en
   una de 37 batallas de prueba. El jugador puede retirarse. Y en un combate común,
   si el grupo se retira y queda encerrado, la única opción es «Reintentar».
+- **Un rescate que no termina nunca** (2026-12-31): el grupo se retira, queda
+  parado en un lugar alto y no baja; la única opción es «Reintentar». Pasó en 2 de
+  las primeras 18 partidas de `--cronica` (la 9, rescatando a Farid, y la 16,
+  rescatando a Tamin). Es la más grave: el jugador no puede salir.
 - **Una carga bien formada se arruinó a mitad de camino** (2026-12-23); quizá
   se quedaron sin distancia. Detalle: PLAN-2026-094, 4.3.
 - **La retirada que no termina** (2026-12-23). En «8 contra 8, sin alerta»,

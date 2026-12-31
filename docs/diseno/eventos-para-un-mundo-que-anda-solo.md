@@ -685,3 +685,21 @@ ciudad. Si pierde, el sitio sigue y Nuris cae el 1 de octubre.
 
 **Para después** (usuario): que el príncipe, cuando es parte de la tripulación de
 Dahran, participe de los eventos de la guerra.
+
+## 12. La crónica (2026-12-31)
+
+Idea del usuario: que al terminar la partida se muestre lo que pasó, casi como una
+película, para grabar videos y subirlos a internet. Por ahora, algo simple.
+
+- **Qué hay:** una lista por día, después del epílogo. Cuenta a dónde llega el
+  jugador, qué decide en los eventos, quién se le suma o lo deja, y lo que cambia en
+  el mundo: muertes, gobiernos, prisioneros, incendios, enemistades, pactos y los
+  viajes de las compañías.
+- **No se escribe en los eventos.** Sale de comparar el mundo con cómo estaba, así
+  que todo lo que dice pasó de verdad.
+- **Cada línea guarda la fecha y el lugar,** para poder mostrarla más adelante sobre
+  el mapa.
+- **Para leer crónicas sin jugar** *(agregado del asistente)*: el juego con
+  `--cronica 38` juega solo una partida de tres años, eligiendo al azar, y la
+  escribe. El número es la partida: el mismo número da siempre la misma. También
+  sirve para encontrar fallas.

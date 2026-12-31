@@ -167,6 +167,8 @@ pub struct VistaFin {
     pub titulo: String,
     pub gana: bool,
     pub texto: String,
+    /// Todo lo que pasó, por día.
+    pub cronica: String,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VistaMundo {
@@ -584,6 +586,52 @@ impl Partida {
         }
     }
     pub fn procesar(
+        &mut self,
+        intencion: IntencionFrontend,
+    ) -> Result<VistaSesion, ErrorIntencion> {
+        // Lo que el jugador decide en un evento es parte de la crónica.
+        let decide = match (&intencion, &self.vista) {
+            (
+                IntencionFrontend::ResponderEvento { opcion, .. },
+                VistaSesion::EsperandoDecisionEvento(v),
+            ) => v
+                .opciones
+                .iter()
+                .find(|o| o.id == *opcion)
+                .map(|o| (v.fecha, o.texto.clone())),
+            _ => None,
+        };
+        if let Some((fecha, opcion)) = decide {
+            self.eventos.cronica.decidir(
+                &self.mundo,
+                &self.contenido.eventos().nombres,
+                fecha,
+                &opcion,
+            );
+        }
+        let vista = self.procesar_intencion(intencion)?;
+        self.anotar_cronica();
+        Ok(vista)
+    }
+    /// Lo que cambió fuera de los eventos: los golpes de un combate, un viaje.
+    pub(crate) fn anotar_cronica(&mut self) {
+        let fecha = match &self.vista {
+            VistaSesion::PresentandoAccion(v) => v.progreso.fecha_proyectada,
+            _ => self.mundo.fecha(),
+        };
+        let llego = self.ejecucion.is_none() && self.continuacion_evento.is_none();
+        self.eventos.cronica.observar(
+            &self.mundo,
+            &self.contenido.eventos().nombres,
+            fecha,
+            llego,
+        );
+    }
+    /// Lo que pasó en la partida hasta ahora, por fecha.
+    pub fn cronica(&self) -> Vec<crate::EntradaCronica> {
+        self.eventos.cronica.entradas()
+    }
+    fn procesar_intencion(
         &mut self,
         intencion: IntencionFrontend,
     ) -> Result<VistaSesion, ErrorIntencion> {
