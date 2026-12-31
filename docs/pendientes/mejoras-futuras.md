@@ -308,7 +308,21 @@ Propuesta, sin confirmar:
 
 - El asedio sabe quién ataca, a quién, dónde, y si empezó o terminó.
 - Los eventos narrativos muestran el asedio desde un punto de vista. El asedio elige uno
-  solo; si no hay ninguno para el jugador, se resuelve sin él.
+  solo; ~~si no hay ninguno para el jugador, se resuelve sin él~~ (el usuario marcó que
+  así faltaba lo principal, ver abajo).
 - El evento devuelve cómo salió, y los cambios los hace el asedio, una sola vez.
 - El revisor de choques sigue haciendo falta entre cosas distintas, pero con mucho menos
   para mirar.
+
+Lo que sumó el usuario el mismo día, para pensar con detenimiento:
+
+- **Asediar es una acción general**, que puede tomar cualquiera, sea del jugador o no. El
+  sitio de Nuris sería alguien usando esa acción.
+- **Nada ocurre porque sí:** siempre hay alguien que actúa y decide. Un resultado fijo
+  para cuando el jugador no está sería vago.
+- **¿Cómo se resuelve si el jugador está en la otra punta del mapa?**
+- **¿Qué pasa si el jugador es quien tendría que asediar** (Zahrim, Dahran) y no se le
+  ocurre? ¿Y si es Miraz?
+- **¿Qué evento salta si es alguien de afuera** que justo está en Nuris? Los de hoy dan por
+  sentadas cosas del príncipe. Puede haber eventos para cualquiera y eventos para un solo
+  personaje.
