@@ -741,3 +741,58 @@ fn lo_que_se_dice_en_un_final_no_se_parte() {
     );
     assert_eq!(dicho, ["Te caés desde muy arriba.", "Fin."]);
 }
+
+/// El fondo dura una escena y el equipo sigue; lo pedido para uno manda sobre
+/// lo pedido para todos.
+#[test]
+fn el_fondo_dura_una_escena_y_el_equipo_todo_el_evento() {
+    use crate::eventos::FondoEvento;
+    use crate::eventos::decorado::Vestuario;
+    let (c, mut m) = base();
+    let b = leer(
+        &c,
+        "# P\nCuando: termina una acción\nProtagonista: Ashur\n\n== Uno ==\nFondo: rojo\nEquipo: pesado\nEquipo de Nadin: malla, casco abierto y hacha\nHola.\n-> Dos\n\n== Dos ==\nChau.\nEquipo: como siempre\n\nOtra vez.\n-> Fin\n",
+    )
+    .unwrap();
+    let mut memoria = Memoria::default();
+    let mut e = b.empezar("p", &m, &mut memoria).unwrap();
+    let mut vistos = vec![];
+    while let Parada::Mostrar { momentos, .. } = b
+        .seguir(
+            &mut e,
+            &mut m,
+            &mut memoria,
+            &c.eventos().nombres,
+            &mut Dados(vec![]),
+            |_, _| Ok(()),
+        )
+        .unwrap()
+    {
+        vistos.extend(momentos.into_iter().map(|m| m.decorado));
+    }
+    assert_eq!(vistos.len(), 3);
+    assert_eq!(vistos[0].fondo, Some(FondoEvento::Rojo));
+    assert_eq!(vistos[1].fondo, None);
+    let nadin = c.claves().actor_por_clave("sirviente").unwrap();
+    let ashur = m.actor_jugador();
+    let nada = crate::EquipoPuesto::default();
+    for d in &vistos[..2] {
+        assert_eq!(d.equipo, Some(Vestuario::Pesado));
+        let puesto = d.puesto(nadin, nada, true).unwrap();
+        assert_eq!(puesto.armadura, Some(crate::Armadura::Malla));
+        let puesto = d.puesto(ashur, nada, true).unwrap();
+        assert!(puesto.casco.is_some() && puesto.escudo.is_some() && puesto.en_la_mano.is_some());
+        // El preso que no es del grupo no se arma.
+        assert_eq!(d.puesto(ashur, nada, false), None);
+    }
+    assert_eq!(vistos[2].puesto(nadin, nada, true), None);
+    for malo in [
+        "Fondo: verde",
+        "Equipo: pesadísimo",
+        "Equipo de Nadie: nada",
+    ] {
+        let texto =
+            format!("# P\nCuando: termina una acción\n\n== Uno ==\n{malo}\nHola.\n-> Fin\n");
+        assert!(leer(&c, &texto).is_err(), "{malo}");
+    }
+}

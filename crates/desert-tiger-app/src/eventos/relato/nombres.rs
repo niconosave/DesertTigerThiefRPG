@@ -1,4 +1,5 @@
 use super::prueba::Prueba;
+use desert_tiger_core::encuentros::PiezaEquipo;
 use desert_tiger_core::{Caracteristica, ExtremoRelacion};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -13,6 +14,8 @@ pub(crate) struct Nombres {
     rasgos: BTreeMap<String, String>,
     /// Las clases que llevan cada pieza del equipo.
     equipo: BTreeMap<String, Vec<Caracteristica>>,
+    /// Las piezas del equipo, por su nombre.
+    piezas: BTreeMap<String, PiezaEquipo>,
     pub(super) pruebas: Vec<Arc<Prueba>>,
 }
 /// Minúsculas, sin acentos, con un solo espacio y sin «al» ni «del».
@@ -96,6 +99,15 @@ impl Nombres {
     /// `nombre` es el de la pieza: «Escudo grande».
     pub fn agregar_equipo(&mut self, nombre: &str, clases: Vec<Caracteristica>) {
         self.equipo.insert(normalizar(nombre), clases);
+    }
+    pub fn agregar_pieza(&mut self, nombre: &str, pieza: PiezaEquipo) {
+        self.piezas.insert(normalizar(nombre), pieza);
+    }
+    pub(super) fn pieza(&self, s: &str) -> Option<PiezaEquipo> {
+        self.piezas.get(s).copied()
+    }
+    pub(super) fn piezas(&self) -> impl Iterator<Item = &str> {
+        self.piezas.keys().map(String::as_str)
     }
     /// «una maza», «cuchillos arrojadizos»: quiénes lo llevan.
     pub(super) fn con_equipo(&self, s: &str) -> Option<&Vec<Caracteristica>> {

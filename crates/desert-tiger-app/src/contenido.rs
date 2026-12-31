@@ -2225,6 +2225,9 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
     for (pieza, quienes) in clases.quienes_llevan() {
         nombres.agregar_equipo(&pieza, quienes);
     }
+    for (nombre, pieza) in clases.piezas() {
+        nombres.agregar_pieza(nombre, pieza);
+    }
     // Las pruebas de los eventos; sin el archivo, no hay ninguna.
     if let Ok(texto) = fs::read_to_string(raiz_canonica.join("pruebas.txt")) {
         nombres

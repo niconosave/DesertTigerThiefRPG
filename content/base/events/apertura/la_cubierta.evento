@@ -96,6 +96,7 @@ Lo dice sonriendo. Vuelve a sentarse, y Yazid le cierra la cadena.
 -> El viejo sabe
 
 == El cielo desde abajo ==
+Fondo: mar
 Bloqueás el primero. El segundo te entra por las costillas. El tercero no lo ves: ves
 el cielo, muy azul, y un pájaro.
 
@@ -175,6 +176,7 @@ sol, con las manos vacías, sin saber dónde ponerse.
 -> El viejo sabe
 
 == El viejo sabe ==
+Fondo: noche
 - Si: anotado que Ashur pelea en cubierta
   Esa noche no podés dormir arriba, entre desconocidos. Bajás a la bodega. En los
   bancos duermen todos menos Marut.
@@ -206,6 +208,7 @@ Marut: Tu padre se paraba igual.
   -> El rey en el banco
 
 == El hijo del rey ==
+Fondo: negro
 > anotar en el mundo: Marut sabe quién es Ashur
 > Marut es amigo de Ashur
 > Marut ya no desconfía de Ashur
@@ -228,6 +231,7 @@ Drâa contamos los años por reyes. El mío era él.
   -> Dos días
 
 == ¿Hay alguien en la escalera? ==
+Fondo: negro
 Cruje un escalón. Marut se queda quieto.
 
 * Callarte y escuchar
@@ -256,6 +260,7 @@ Se da vuelta para dormir. Tendrías que sentir alivio. Lo que sentís es otra co
 -> Dos días
 
 == Lo que calla Marut ==
+Fondo: negro
 > Marut ya no es amigo de Ashur
 > Marut desconfía de Ashur
 > anotar en el mundo: Marut sabe quién es Ashur
@@ -272,6 +277,7 @@ conoció a tu padre, y los dos lo saben.
 -> Dos días
 
 == El rey en el banco ==
+Fondo: negro
 > anotar en el mundo: Marut sabe quién es Ashur
 > Marut es amigo de Ashur
 > Marut ya no desconfía de Ashur
@@ -305,6 +311,7 @@ Te dormís cuando ya está aclarando.
 -> El timón, después de 2 días
 
 == El timón ==
+Fondo: mar
 El mar está liso como un plato. El timonel tiene fiebre, y Dahran busca quién lo
 reemplace.
 
@@ -331,6 +338,7 @@ reemplace.
   -> La deuda del capitán
 
 == La mano en la caña ==
+Fondo: mar
 - Si: Marut es amigo de Ashur
   Marut: No mires el agua. Mirá dónde el agua cambia de color. Ahí abajo hay piedras.
 - Si no:
@@ -356,6 +364,7 @@ que Dahran se canse de mirar.
   -> La deuda del capitán
 
 == La deuda del capitán ==
+Fondo: noche
 - Si: Farid es prisionero de Dahran y Dahran fue salvado por Samir
   Es de noche. Te mandan a llevarle agua al capitán. Lo encontrás sentado en la popa,
   despierto, con las botas puestas.
@@ -378,6 +387,7 @@ que Dahran se canse de mirar.
   -> El nudo
 
 == Lo que se le dice a un capitán ==
+Fondo: noche
 No te pidió un consejo. Pero dejó de hablar justo donde va uno.
 
 * «Entonces soltalo»
@@ -396,6 +406,7 @@ No te pidió un consejo. Pero dejó de hablar justo donde va uno.
   -> Tu secreto en sus manos
 
 == Entonces soltalo ==
+Fondo: noche
 > anotar en el mundo: Dahran duda por Farid
 
 Ashur: Entonces soltalo.
@@ -415,6 +426,7 @@ Desde la escalera lo ves todavía sentado, con el agua sin tocar.
 -> El nudo
 
 == Tu secreto en sus manos ==
+Fondo: noche
 > anotar en el mundo: Dahran sabe quién es Ashur
 
 - Si: anotado que a bordo saben quién es Ashur
@@ -440,6 +452,7 @@ Es un consejo. También es la primera vez que le esconde algo a su rey.
 -> El nudo
 
 == El nudo ==
+Fondo: noche
 A la vuelta te cruzás con Bakri. Está de guardia, arreglando una red a la luz de un
 farol. No oye que llegás.
 
@@ -460,6 +473,7 @@ farol. No oye que llegás.
     -> Una vela
 
 == Un nudo de Nuris ==
+Fondo: noche
 > anotar en el mundo: Bakri esconde algo
 
 - Si: Bakri desconfía de Ashur
@@ -513,6 +527,7 @@ Bakri: Vos, Nadin y yo. Pero si sale mal, no nos conocemos.
 -> Una vela
 
 == El cepo ==
+Fondo: rojo
 > anotar en el mundo: Bakri está en el cepo
 > anotar en el mundo: Yazid te respeta
 > anotar en el mundo: los bancos te odian
@@ -539,6 +554,7 @@ insulta. Te busca con la mirada, y cuando te encuentra no la saca más.
 -> Una vela
 
 == Una vela ==
+Fondo: amanecer
 Al amanecer el vigía grita, y corren todos a la borda. Es una nube. Se ríen, y se nota
 que tenían miedo.
 

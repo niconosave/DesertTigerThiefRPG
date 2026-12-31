@@ -23,6 +23,7 @@ Si todas:
   Farid es prisionero de Dahran
 
 == Tres velas ==
+Fondo: mar
 > la Escolta de Nuris aparece en el Mar del Viento
 
 Las ves antes que el vigía: tres velas de Nuris, contra el sol. Todavía no gritó
@@ -74,6 +75,7 @@ Los de Nuris dan la vuelta y escapan. Dahran pide más velocidad.
     -> El golpe
 
 == El remero que no se levanta ==
+Fondo: negro
 > Marut está muerto
 
 Marut deja de tirar. Pensás que descansa. Sigue agarrado al remo, con los ojos
@@ -84,6 +86,8 @@ Sin él, el barco se dobla. Los de Nuris ven el hueco y dan la vuelta.
 -> El golpe
 
 == Al abordaje ==
+Fondo: rojo
+Equipo: pesado
 Los barcos se tocan. Sos de los primeros en saltar, y del otro lado te espera la
 capitana, con una lanza.
 
@@ -100,6 +104,7 @@ Sira: ¡Farid! ¿Dónde lo tienen?
   -> El cambio
 
 == Encallados ==
+Equipo: pesado
 La quilla se clava en la arena. El primer barco de Nuris, que venía atrás, también.
 Quedan los dos ahí, a un tiro de flecha, sin poder moverse.
 
@@ -121,6 +126,7 @@ Quedan los dos ahí, a un tiro de flecha, sin poder moverse.
 // ---- La niebla
 
 == La niebla ==
+Fondo: noche
 Dahran te hace caso. Esperan quietos, sin una luz, y la niebla los tapa. Los de Nuris
 pasan tan cerca que se los oye hablar: buscan a un tal Farid.
 
@@ -150,6 +156,7 @@ Dahran cierra los ojos.
     -> El golpe
 
 == El cambio ==
+Equipo: pesado
 De borda a borda, Dahran y la capitana de Nuris se miran. Ella tiene la lanza baja. A
 su segundo le tiembla la mano sobre la espada.
 
@@ -175,6 +182,7 @@ Dahran: Está en Zarabad. Vas a tener que creerme.
 // ---- El motín
 
 == El motín ==
+Fondo: negro
 Un remo cae, y después cuarenta. El barco se queda quieto en el medio del mar. Yazid
 baja con el látigo y lo encuentra esperándolo todo el mundo.
 
@@ -192,6 +200,7 @@ Lo ponen de rodillas y te miran a vos.
   -> El capitán, solo
 
 == El capitán, solo ==
+Equipo: de combate
 Arriba, los soldados ya tiraron las armas. Queda Dahran, de espaldas al mástil.
 
 * Pelear con él
@@ -209,6 +218,8 @@ Arriba, los soldados ya tiraron las armas. Queda Dahran, de espaldas al mástil.
     -> Contra el mástil
 
 == Contra el mástil ==
+Fondo: rojo
+Equipo: de combate
 Se te viene encima.
 
 * Aguantar
@@ -219,6 +230,8 @@ Se te viene encima.
     -> Un barco menos
 
 == El barco es nuestro ==
+Fondo: amanecer
+Equipo: como siempre
 > hacer: Libres
 > Zahrim es enemigo de Ashur
 > hacer: Vuelven los barcos
@@ -245,6 +258,8 @@ dónde.
 // ---- El golpe
 
 == El golpe ==
+Fondo: rojo
+Equipo: pesado
 Cuando gritan, ya los tienen encima. El primer barco de Nuris les entra por el costado,
 y los remos se rompen como ramas.
 
@@ -262,6 +277,7 @@ y los remos se rompen como ramas.
   -> El agua sube
 
 == Anwar ==
+Fondo: rojo
 El primero que salta es enorme, y no viene por vos. Viene por Dahran.
 
 * Cruzarte en el camino
@@ -275,12 +291,14 @@ El primero que salta es enorme, y no viene por vos. Viene por Dahran.
   -> El agua sube
 
 == El agua sube ==
+Fondo: rojo
 Hay fuego adelante y agua atrás. El barco se va a hundir, y te alcanza el tiempo para
 una sola cosa.
 
 - Si: anotado que Nadin pelea en cubierta
   Nadin pelea cerca del mástil, y todavía está en pie.
 - Si no:
+  Equipo de Nadin: nada
   Nadin está abajo, encadenado. Oís la cadena: dos tirones, una pausa, uno.
 
 * Bajar a buscar a Nadin
@@ -313,6 +331,7 @@ una sola cosa.
   -> Náufragos
 
 == La cadena ==
+Fondo: negro
 El agua le llega a la cintura. Nadin tira del grillete con las dos manos.
 
 Nadin: Váyase, señor.
@@ -331,6 +350,7 @@ Nadin: Váyase, señor.
   Sale mal -> Hasta el cuello
 
 == Hasta el cuello ==
+Fondo: negro
 No cede. El agua le llega al cuello, y ya no se oye nada arriba.
 
 * Quedarte tirando
@@ -380,6 +400,7 @@ No cede. El agua le llega al cuello, y ya no se oye nada arriba.
   > Sira tiene preso a Nadin
 
 == El héroe de Zarabad ==
+Equipo: como siempre
 > hacer: Libres
 > hacer: Vuelven los barcos
 > Dahran tiene presa a Sira
@@ -397,6 +418,8 @@ Sira pasa al lado tuyo, atada. No te insulta.
 -> Fin
 
 == La deuda pagada ==
+Fondo: noche
+Equipo: como siempre
 > hacer: Libres
 > hacer: Vuelven los barcos
 > Dahran es amigo de Ashur
@@ -412,6 +435,8 @@ Dahran: Se ahogaron. Así lo voy a contar.
 -> Fin
 
 == Farid vuelve a casa ==
+Fondo: noche
+Equipo: como siempre
 > hacer: Libres
 > hacer: Vuelven los barcos
 > Farid está libre
@@ -427,6 +452,8 @@ Dahran: Llevate a esos dos también. A Zahrim le voy a decir que se los tragó e
 -> Fin
 
 == Los guerreros de Zulema ==
+Fondo: atardecer
+Equipo: como siempre
 > hacer: Libres
 > hacer: Vuelven los barcos
 > Zahrim es enemigo de Ashur
@@ -439,6 +466,8 @@ Sira: Zulema busca gente que sepa pelear. Y ustedes ya saben contra quién.
 -> Fin
 
 == Moneda de cambio ==
+Fondo: negro
+Equipo: como siempre
 > el grupo de Ashur sale de la Compañía de Dahran
 > hacer: Vuelven los barcos
 > Ashur aparece en Nuris
@@ -454,6 +483,8 @@ a algo que vale lo mismo que otra cosa.
 -> Fin
 
 == Náufragos ==
+Fondo: amanecer
+Equipo: nada
 > hacer: Lo que no elegiste
 - Si: Ashur está herido
   Prueba: nadar en mar abierto
@@ -476,6 +507,8 @@ Otra vez la arena húmeda, otra vez los maderos. Es la misma costa.
 -> Fin
 
 == El que no volvió ==
+Fondo: negro
+Equipo: nada
 > hacer: Libres
 > hacer: Vuelven los barcos
 > Ashur aparece en la Costa Ámbar
@@ -489,6 +522,8 @@ A la mañana, el mar deja en la Costa Ámbar lo que no quiso.
 -> Fin
 
 == Un barco menos ==
+Fondo: noche
+Equipo: como siempre
 > la Escolta de Nuris aparece en Nuris
 
 No ganó nadie. Los de Nuris se van y ustedes también, con menos gente de la que había.

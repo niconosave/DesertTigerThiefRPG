@@ -15,6 +15,7 @@ mod cronica;
 mod desarrollo;
 mod dibujo_caracteres;
 mod fogata;
+mod fondos;
 mod graficos;
 mod interfaz;
 mod musica_campamento;

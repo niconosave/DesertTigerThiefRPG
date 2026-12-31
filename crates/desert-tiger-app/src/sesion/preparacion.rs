@@ -1079,6 +1079,33 @@ pub(crate) fn equipo_al_hablar(
         .collect()
 }
 
+/// Lo que lleva cada uno mientras se ve un evento: el grupo, y quien habla.
+/// Lo que el evento pide va primero; si no pide nada, queda lo de `siempre`.
+pub(crate) fn equipo_en_evento(
+    m: &desert_tiger_core::Mundo,
+    c: &crate::ContenidoValidado,
+    grupo: &[IdActor],
+    siempre: &[(IdActor, crate::EquipoPuesto)],
+    v: &crate::VistaEvento,
+) -> Vec<(IdActor, crate::EquipoPuesto)> {
+    let clases = &c.clases().nucleo;
+    let mut salida = siempre.to_vec();
+    for id in grupo.iter().copied().chain(v.hablante) {
+        let Some(actor) = m.actor(id) else { continue };
+        let mut clase = crate::EquipoPuesto::default();
+        if let Ok(k) = clases.de_actor(actor.caracteristicas()) {
+            piezas_de(&clases.equipo(k)).into_iter().for_each(|p| clase.poner(p));
+        }
+        // El que está preso, fuera del grupo, no lleva armas.
+        let armado = grupo.contains(&id) || !m.preso(id);
+        if let Some(puesto) = v.decorado.puesto(id, clase, armado) {
+            salida.retain(|(a, _)| *a != id);
+            salida.push((id, puesto));
+        }
+    }
+    salida
+}
+
 /// Las piezas que lleva, en el orden en que se las pone: la armadura, el
 /// casco, el escudo, la lanza y las armas del cinturón.
 fn piezas_de(e: &Equipo) -> Vec<desert_tiger_core::encuentros::PiezaEquipo> {

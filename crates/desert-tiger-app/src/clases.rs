@@ -371,6 +371,12 @@ impl CatalogoClases {
         }
         salida
     }
+    /// Las piezas del equipo, con su nombre.
+    pub(crate) fn piezas(&self) -> impl Iterator<Item = (&str, PiezaEquipo)> {
+        self.nombres_piezas
+            .iter()
+            .filter_map(|(clave, nombre)| Some((nombre.as_str(), pieza(clave)?)))
+    }
     /// El nombre de una pieza por su clave; sin archivo, la clave.
     pub(crate) fn nombre_pieza<'a>(&'a self, clave: &'a str) -> &'a str {
         self.nombres_piezas

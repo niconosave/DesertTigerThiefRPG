@@ -6,6 +6,7 @@ use super::{
     Bandos, Bloque, Busqueda, Clase, Condicion, Cuando, GANAS, Hecho, Instruccion as I, Intento,
     Opcion, Parte, Quien, RIESGOS, Ref, Texto,
 };
+use crate::eventos::decorado::{FONDOS, VESTUARIOS, Vestuario};
 use desert_tiger_core::acciones::intervenciones::ClasePunto;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -39,9 +40,18 @@ const PUNTOS: [(&str, ClasePunto); 11] = [
     ("pasa el tiempo", ClasePunto::FaseNpcTerminada),
 ];
 /// Con lo que empieza una línea que no es parte de un párrafo.
-const CLAVES: [&str; 7] = [
-    "se ve", "tabla", "dado", "prueba", "combate", "elige", "dura",
+const CLAVES: [&str; 9] = [
+    "se ve", "tabla", "dado", "prueba", "combate", "elige", "dura", "fondo", "equipo",
 ];
+fn es_clave(s: &str) -> bool {
+    CLAVES.iter().any(|k| campo(s, k).is_some()) || equipo_de(s).is_some()
+}
+/// `Equipo de Nadin: malla, hacha`: de quién, y qué.
+fn equipo_de(s: &str) -> Option<(String, &str)> {
+    let (k, v) = s.split_once(':')?;
+    let quien = normalizar(k).strip_prefix("equipo de ")?.to_owned();
+    Some((quien, v.trim()))
+}
 /// Lo que el formato va a tener y el juego todavía no sabe hacer.
 const FUTURO: [&str; 1] = ["dura:"];
 const HECHOS: [(&str, Hecho); 3] = [
@@ -277,6 +287,27 @@ impl Lector<'_> {
                 self.parrafo(nodos, &mut i, &mut texto)?;
                 let texto = self.lengua.texto(&texto).map_err(|e| (linea, e))?;
                 self.codigo.push(I::SeVe(texto));
+            } else if let Some(f) = campo(&n.texto, "fondo") {
+                self.sin_hijos(n)?;
+                let f = normalizar(f);
+                let fondo = FONDOS.iter().find(|(k, _)| *k == f).ok_or((
+                    linea,
+                    format!("el fondo puede ser: {}", FONDOS.map(|(k, _)| k).join(", ")),
+                ))?;
+                self.codigo.push(I::Fondo(fondo.1));
+            } else if let Some(como) = campo(&n.texto, "equipo") {
+                self.sin_hijos(n)?;
+                let como = self.vestuario(linea, como)?;
+                self.codigo.push(I::Equipo(None, como));
+            } else if let Some((quien, como)) = equipo_de(&n.texto) {
+                self.sin_hijos(n)?;
+                let quien = self
+                    .lengua
+                    .referencia(&quien)
+                    .map_err(|e| (linea, e))?
+                    .ok_or_else(|| (linea, self.lengua.desconocido(&quien)))?;
+                let como = self.vestuario(linea, como)?;
+                self.codigo.push(I::Equipo(Some(quien), como));
             } else if let Some(caras) = plano.strip_prefix("tabla: dado de ") {
                 sigue = self.tabla(n, caras)?;
             } else if let Some(riesgo) = campo(&n.texto, "dado") {
@@ -373,7 +404,7 @@ impl Lector<'_> {
                 && !["->", ">", "*", "- "]
                     .iter()
                     .any(|p| o.texto.starts_with(p))
-                && !CLAVES.iter().any(|k| campo(&o.texto, k).is_some())
+                && !es_clave(&o.texto)
         }) {
             if self.hablante(o)?.is_some() {
                 break;
@@ -384,6 +415,28 @@ impl Lector<'_> {
             *i += 1;
         }
         Ok(())
+    }
+    /// «pesado», o las piezas una por una: «malla, casco abierto, hacha».
+    fn vestuario(&self, linea: usize, s: &str) -> R<Option<Vestuario>> {
+        let plano = normalizar(s);
+        if let Some((_, v)) = VESTUARIOS.iter().find(|(k, _)| *k == plano) {
+            return Ok(*v);
+        }
+        let nombres = self.lengua.nombres;
+        let mut puesto = crate::EquipoPuesto::default();
+        for p in plano.replace(" y ", ", ").split(',').map(str::trim) {
+            puesto.poner(nombres.pieza(p).ok_or_else(|| {
+                (
+                    linea,
+                    format!(
+                        "no entiendo «{p}». El equipo puede ser {}, o piezas: {}",
+                        VESTUARIOS.map(|(k, _)| k).join(", "),
+                        nombres.piezas().collect::<Vec<_>>().join(", ")
+                    ),
+                )
+            })?);
+        }
+        Ok(Some(Vestuario::Piezas(puesto)))
     }
     /// Lo que pasa después de los dos puntos: en la misma línea o debajo.
     fn resultado(&mut self, n: &Nodo, resto: &str) -> R<bool> {
@@ -615,7 +668,7 @@ impl Lector<'_> {
                 && !["sale ", "se gana", "se pierde"]
                     .iter()
                     .any(|p| plano.starts_with(p))
-                && !CLAVES.iter().any(|k| campo(&o.texto, k).is_some())
+                && !es_clave(&o.texto)
         }) {
             if self.hablante(o)?.is_some() {
                 break;

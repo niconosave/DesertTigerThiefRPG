@@ -1211,6 +1211,15 @@ impl Partida {
             .map(|a| a.nombre().to_owned())
             .unwrap_or_else(|| "Actor desconocido".into())
     }
+    /// Lo que se les ve puesto a los que están en pantalla en ese evento.
+    pub fn equipo_en_evento(
+        &self,
+        grupo: &[IdActor],
+        siempre: &[(IdActor, crate::EquipoPuesto)],
+        v: &VistaEvento,
+    ) -> Vec<(IdActor, crate::EquipoPuesto)> {
+        preparacion::equipo_en_evento(&self.mundo, &self.contenido, grupo, siempre, v)
+    }
     pub fn presentacion_actor(&self, id: IdActor) -> Result<VistaActor, String> {
         if self.mundo.actor(id).is_none() {
             return Err("Actor desconocido".into());

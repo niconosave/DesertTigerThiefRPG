@@ -5,6 +5,7 @@ use super::{
     Bloque, Busqueda, Cambio, Clase, Comparacion, Condicion, Cuando, Filtro, GANAS, Hecho,
     Instruccion as I, Intento, Otro, Parte, Quien, RIESGOS, Ref, Texto, Unidad,
 };
+use crate::eventos::Decorado;
 use crate::eventos::lua::Momento;
 use desert_tiger_core::azar::FuenteAzar;
 use desert_tiger_core::{
@@ -191,6 +192,7 @@ pub(crate) struct Estado {
     vueltas: Vec<Vuelta>,
     momentos: Vec<Momento>,
     ultimo: Option<Momento>,
+    decorado: Decorado,
     /// Si el jugador lo ve.
     pub visible: bool,
 }
@@ -802,6 +804,7 @@ impl Bloque {
             vueltas: vec![],
             momentos: vec![],
             ultimo: None,
+            decorado: Decorado::default(),
             visible,
         })
     }
@@ -845,11 +848,21 @@ impl Bloque {
                         let m = Momento {
                             actor: quien.and_then(|r| mirada.persona(r)),
                             texto: mirada.escribir(texto, nombres),
+                            decorado: e.decorado.clone(),
                         };
                         e.ultimo = Some(m.clone());
                         e.momentos.push(m);
                     }
                 }
+                I::Fondo(f) => e.decorado.fondo = *f,
+                I::Equipo(quien, como) => match quien {
+                    None => e.decorado.vestir(None, *como),
+                    Some(r) => {
+                        if let Some(a) = mirada.persona(*r) {
+                            e.decorado.vestir(Some(a), *como);
+                        }
+                    }
+                },
                 I::Cambio(c, linea) => {
                     let error = |m: String| format!("{}, línea {linea}: {m}", self.archivo);
                     let operaciones = mirada.operaciones(c).map_err(error)?;
@@ -901,6 +914,7 @@ impl Bloque {
                 I::IrA(d) => {
                     e.vueltas.truncate(e.llamadas.last().map_or(0, |l| l.1));
                     e.donde = *d;
+                    e.decorado.fondo = None;
                     continue;
                 }
                 I::SeVe(texto) => {
@@ -913,6 +927,7 @@ impl Bloque {
                         e.momentos.push(Momento {
                             actor: None,
                             texto: mirada.escribir(texto, nombres),
+                            decorado: Decorado::default(),
                         });
                     }
                 }
@@ -1006,6 +1021,7 @@ impl Bloque {
                     e.vueltas.clear();
                     e.llamadas.clear();
                     e.donde = *donde;
+                    e.decorado = Decorado::default();
                     return Ok(Parada::Esperar(*n, *unidad));
                 }
                 I::Opciones(quien, o) => {
@@ -1049,7 +1065,11 @@ impl Bloque {
                         })
                         .collect();
                     if e.momentos.is_empty() {
-                        e.momentos.extend(e.ultimo.clone());
+                        // Se repite lo último, como se ve ahora.
+                        e.momentos.extend(e.ultimo.clone().map(|m| Momento {
+                            decorado: e.decorado.clone(),
+                            ..m
+                        }));
                     }
                     return Ok(mostrar(e, opciones));
                 }

@@ -40,6 +40,7 @@ impl UserData for ComandoLocal {}
 pub(crate) struct Momento {
     pub actor: Option<IdActor>,
     pub texto: String,
+    pub decorado: super::Decorado,
 }
 impl UserData for Momento {}
 pub struct Presentacion {
@@ -583,9 +584,11 @@ impl Programa {
                     funcion(scope, &ui, "narrar", 1, 1, false, move |lua, v| {
                         let texto = validar_texto_presentacion(&string(&v[0])?, true, false)
                             .map_err(err)?;
-                        Ok(Value::UserData(
-                            lua.create_userdata(Momento { actor: None, texto })?,
-                        ))
+                        Ok(Value::UserData(lua.create_userdata(Momento {
+                            actor: None,
+                            texto,
+                            decorado: Default::default(),
+                        })?))
                     })?;
                     funcion(scope, &ui, "decir", 2, 2, false, move |lua, v| {
                         let texto = validar_texto_presentacion(&string(&v[1])?, true, false)
@@ -593,6 +596,7 @@ impl Programa {
                         Ok(Value::UserData(lua.create_userdata(Momento {
                             actor: Some(actor(c, &v[0])?),
                             texto,
+                            decorado: Default::default(),
                         })?))
                     })?;
                     env.set("ui", proxy_solo_lectura(&lua, ui)?)?;
@@ -1064,6 +1068,7 @@ impl Programa {
                                 actor: None,
                                 texto: validar_texto_presentacion(&string(&v)?, true, true)
                                     .map_err(err)?,
+                                decorado: Default::default(),
                             }],
                             _ => {
                                 return Err(err(

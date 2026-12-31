@@ -101,6 +101,37 @@ grupo`. Para mezclar «y» con «o» se usa una lista, más corrida que lo que p
 
 También hay `Si alguna:` y `Si ninguna:`.
 
+## Cómo se ve: el fondo y el equipo
+
+Son dos indicaciones para la pantalla. No cambian nada del mundo.
+
+**El fondo** tapa el mapa detrás de los personajes: `Fondo: negro`. Va en una línea,
+debajo del nombre de la escena o entre dos textos, y dura hasta que cambia la escena.
+Sin esa línea se ve el mapa.
+
+| Fondo | Para qué |
+|---|---|
+| `negro` | Que cada uno se lo imagine. |
+| `rojo` | Peligro, sangre. |
+| `amanecer`, `atardecer`, `noche` | La hora del día, en un color suave. |
+| `mar` | Negro, con el mar en una sola fila, como el horizonte. |
+| `ninguno` | Vuelve el mapa. |
+
+**El equipo** es lo que llevan puesto los bustos: `Equipo: pesado`. Vale para el grupo
+y para cualquiera que hable, menos los presos que no son del grupo. Dura hasta que se
+cambie o termine el evento.
+
+| Equipo | Cómo se ven |
+|---|---|
+| `pesado` | Armadura pesada, casco, escudo y un arma grande. El juego elige, distinto para cada uno. |
+| `ligero` | Coraza, escudo chico y un arma corta. |
+| `de combate` | Con lo que lleva su clase, listo para pelear. |
+| `nada` | Sin nada puesto. |
+| `como siempre` | Como si el evento no pidiera nada. |
+
+Para alguien en especial se dice de quién: `Equipo de Nadin: nada`. También se pueden
+nombrar las piezas: `Equipo de Nadin: malla, casco abierto y hacha`.
+
 ## Dados, tablas y tiempo
 
 **Una tabla.** Los números los ve quien escribe, nunca el jugador. Tienen que estar

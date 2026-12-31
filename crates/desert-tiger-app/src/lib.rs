@@ -35,7 +35,9 @@ pub use encuentro::{
     Terreno, TerrenoEncuentro, TipoEncuadre, TipoEscenario, VistaEncuentro, VozFicha,
 };
 mod eventos;
-pub use eventos::{IdOpcionEvento, IdPresentacionEvento, OpcionEvento, VistaEvento};
+pub use eventos::{
+    Decorado, FondoEvento, IdOpcionEvento, IdPresentacionEvento, OpcionEvento, VistaEvento,
+};
 mod contexto_viaje;
 mod fase_npc;
 mod fichas;

@@ -31,6 +31,8 @@ pub struct VistaEvento {
     pub paso: String,
     pub titulo: String,
     pub texto: String,
+    /// El fondo y la ropa de este momento.
+    pub decorado: super::Decorado,
     pub detalle: Option<String>,
     pub ilustracion: Option<String>,
     pub expresion: Option<String>,
@@ -214,6 +216,7 @@ impl Coordinador {
             vista.momento += 1;
             vista.hablante = momento.actor;
             vista.texto = momento.texto;
+            vista.decorado = momento.decorado;
             if vista.pendientes.is_empty() {
                 vista.opciones = std::mem::take(&mut vista.opciones_finales);
             }
@@ -323,6 +326,7 @@ impl Coordinador {
             paso: paso.into(),
             titulo: p.titulo,
             texto: primero.texto,
+            decorado: primero.decorado,
             detalle: p.detalle,
             ilustracion: ilustracion.clone(),
             expresion: expresion.clone(),
@@ -502,6 +506,7 @@ impl Coordinador {
                     paso: titulo.clone(),
                     titulo,
                     texto: primero.texto,
+                    decorado: primero.decorado,
                     detalle: None,
                     ilustracion: None,
                     expresion: None,

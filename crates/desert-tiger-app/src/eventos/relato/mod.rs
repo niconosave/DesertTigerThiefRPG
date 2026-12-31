@@ -15,6 +15,7 @@ pub(crate) use ejecutar::{Desenlace, Estado, Memoria, Parada, Pelea};
 pub(crate) use lector::leer_todos;
 pub(crate) use nombres::Nombres;
 
+use super::decorado::{FondoEvento, Vestuario};
 use desert_tiger_core::acciones::intervenciones::ClasePunto;
 use desert_tiger_core::{Caracteristica, ExtremoRelacion, Fecha, TipoRelacion};
 
@@ -176,6 +177,10 @@ pub(super) struct Intento {
 pub(super) enum Instruccion {
     Escena(usize),
     Decir(Option<Ref>, Texto),
+    /// Hasta que cambie la escena.
+    Fondo(Option<FondoEvento>),
+    /// De quién, o de todos; hasta que cambie o termine el evento.
+    Equipo(Option<Ref>, Option<Vestuario>),
     /// La línea, para que el error diga dónde.
     Cambio(Cambio, usize),
     SiNo(Condicion, usize),

@@ -784,3 +784,15 @@ contar meses artificialmente ni incrementar contadores por cada consulta.
   contextual.~~
 - Antes de la última página no se puede mover el foco de las opciones.
 - Si no entra todo en la ventana, se recorta el texto desde arriba, nunca las opciones.
+
+### Fondo y equipo de una escena (2026-12-31)
+
+- `Fondo:` y `Equipo:` (o `Equipo de X:`) son instrucciones del bloque. Cada momento
+  sale con su `Decorado`, y `VistaEvento.decorado` es el del momento que se ve.
+- El fondo se borra al pasar a otra escena con `->`; una escena llamada con `hacer`
+  hereda el de quien la llamó. El equipo dura todo el evento, y los dos se olvidan
+  cuando el evento espera un tiempo.
+- `Partida::equipo_en_evento` arma lo que lleva cada uno. `pesado` y `ligero` parten del
+  equipo de la clase y completan lo que falta según la persona: siempre igual para la
+  misma. Es solo dibujo: «lleva una maza» sigue saliendo de la clase.
+- La terminal pinta el fondo en `fondos.rs`, en lugar del mapa. Los colores están ahí.

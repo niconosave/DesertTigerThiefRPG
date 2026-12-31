@@ -1813,6 +1813,13 @@ impl Interfaz {
             );
             return;
         }
+        // Un evento puede tapar el mapa con un fondo.
+        if let Some(fondo) = self.evento().and_then(|v| v.decorado.fondo) {
+            self.geometria_mapa.set(None);
+            crate::fondos::dibujar(frame, area, fondo, recursos, self.reloj.paso_250_ms());
+            self.dibujar_personas(frame, exterior, mundo, recursos);
+            return;
+        }
         let area = if let Some(colectivo) = &mundo.colectivo {
             let grosor = 3
                 .min(area.width.saturating_sub(1) / 2)
@@ -2016,7 +2023,32 @@ impl Interfaz {
         {
             celda.set_style(Style::default().add_modifier(Modifier::REVERSED));
         }
+        self.dibujar_personas(frame, exterior, mundo, recursos);
+    }
+
+    /// Los bustos del grupo y el de quien habla, con lo que llevan puesto.
+    fn dibujar_personas(
+        &self,
+        frame: &mut Frame<'_>,
+        exterior: Rect,
+        mundo: &VistaMundo,
+        recursos: &RecursosVisuales,
+    ) {
         let hablante = self.boca_actual();
+        // Fuera de un lugar civilizado, con el equipo de su clase; en un
+        // evento, con lo que el evento pida.
+        let vestidos = match self.evento() {
+            Some(v) => {
+                let grupo: Vec<_> = mundo
+                    .companeros
+                    .iter()
+                    .chain(std::iter::once(&mundo.jugador))
+                    .map(|a| a.id)
+                    .collect();
+                self.partida.equipo_en_evento(&grupo, &mundo.equipo_al_hablar, v)
+            }
+            None => mundo.equipo_al_hablar.clone(),
+        };
         dibujar_retratos_dialogo(
             frame,
             exterior,
@@ -2026,8 +2058,7 @@ impl Interfaz {
             self.reloj.paso_250_ms(),
             false,
             hablante,
-            // Fuera de un lugar civilizado, con el equipo de su clase.
-            &mundo.equipo_al_hablar,
+            &vestidos,
         );
         if let Some((id, boca)) = hablante
             && !mundo
@@ -2039,15 +2070,17 @@ impl Interfaz {
         {
             let x = i64::from(exterior.right()).saturating_sub(actor.retrato.base().ancho() as i64);
             let y = i64::from(exterior.bottom()).saturating_sub(actor.retrato.base().alto() as i64);
-            for (origen, grafico) in actor
-                .retrato
-                .capas(
-                    actor.expresion.as_deref(),
-                    parpadeando(&actor, self.reloj.paso_250_ms()),
-                    boca,
-                )
+            let capas = actor.retrato.capas(
+                actor.expresion.as_deref(),
+                parpadeando(&actor, self.reloj.paso_250_ms()),
+                boca,
+            );
+            let equipo = vestido(&actor, &capas, &vestidos);
+            let origen_equipo = desert_tiger_app::PosicionRetrato { x: 0, y: 0 };
+            for (origen, grafico) in capas
                 .into_iter()
                 .flatten()
+                .chain(equipo.as_ref().map(|g| (origen_equipo, g)))
             {
                 dibujar_grafico_retrato(
                     frame,
@@ -3332,18 +3365,7 @@ pub(crate) fn dibujar_retratos_dialogo(
             parpadeando(actor, paso),
             boca,
         );
-        let equipo = vestidos
-            .iter()
-            .find(|(id, p)| *id == actor.id && !p.vacio())
-            .map(|(_, puesto)| {
-                desert_tiger_app::vestir(
-                    retrato,
-                    &capas,
-                    puesto,
-                    actor.colores.secundario,
-                    crate::preparacion::CATALOGO_EQUIPO.get(),
-                )
-            });
+        let equipo = vestido(actor, &capas, vestidos);
         let origen_equipo = desert_tiger_app::PosicionRetrato { x: 0, y: 0 };
         for (origen, grafico) in capas
             .into_iter()
@@ -3375,6 +3397,24 @@ pub(crate) fn dibujar_retratos_dialogo(
         fin = x.saturating_add(i64::try_from(retrato.base().ancho()).unwrap_or(i64::MAX));
     }
     fin
+}
+
+/// El equipo de `actor` sobre su retrato, si lleva algo.
+fn vestido(
+    actor: &VistaActor,
+    capas: &[Option<(desert_tiger_app::PosicionRetrato, &GraficoRetrato)>],
+    vestidos: &[(IdActor, desert_tiger_app::EquipoPuesto)],
+) -> Option<GraficoRetrato> {
+    let (_, puesto) = vestidos
+        .iter()
+        .find(|(id, p)| *id == actor.id && !p.vacio())?;
+    Some(desert_tiger_app::vestir(
+        &actor.retrato,
+        capas,
+        puesto,
+        actor.colores.secundario,
+        crate::preparacion::CATALOGO_EQUIPO.get(),
+    ))
 }
 
 fn gris_dialogo(color: Color) -> Color {
