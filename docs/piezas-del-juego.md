@@ -101,9 +101,8 @@ Revisado en el código el 2026-12-31.
 | Acciones particulares | Hechas para el viaje y para los encuentros. |
 | Procesos | Solo los más chicos: cada frase con `>` de un evento narrativo. Ninguno grande. |
 | Simulaciones | Ninguna. |
-| Eventos narrativos | Hechos. Se agarran solo de las acciones del jugador, y pueden sumar cambios pero no ponerse en lugar de los de la acción. |
+| Eventos narrativos | Hechos. Se agarran de las acciones de cualquiera. Pueden sumar cambios o impedir la acción antes de que empiece. |
 | Motivos | No existen. Lo más parecido es la conducta del Cazador, el único NPC que viaja por decisión propia. |
-| Reaccionar a lo que hizo un NPC | Casi no se puede. Solo si alguien queda herido, cae preso o muere. El juego los deduce comparando cómo estaba el mundo; no sabe en qué ocasión pasaron. |
 | Eventos en el mundo | No existen. |
 
 ### 6.2. Los atajos que hay que reemplazar

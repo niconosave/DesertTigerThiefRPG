@@ -21,7 +21,7 @@ use crate::contenido::{
     ArteLugar, ClaveTipoTile, ContenidoValidado, CoordenadaMapa, EstadoMapa, RetratoActor,
 };
 use crate::eventos::{IdOpcionEvento, IdPresentacionEvento, VistaEvento};
-use crate::fase_npc::{ResumenNpc, ejecutar_fase_npc};
+use crate::fase_npc::ResumenNpc;
 use crate::vision_mapa::{VisibilidadTile, VisionMapa};
 use desert_tiger_core::acciones::intervenciones::{
     self as motor_eventos, ClasePunto, EjecucionIntervenida,
@@ -372,20 +372,18 @@ pub struct VistaCampamento {
 #[derive(Debug)]
 enum FalloCierreAccion {
     Calendario(String),
-    Npc(String),
     Proyeccion(String),
 }
 impl FalloCierreAccion {
     fn codigo(&self) -> CodigoFatalSesion {
         match self {
             Self::Calendario(_) => CodigoFatalSesion::Calendario,
-            Self::Npc(_) => CodigoFatalSesion::IntegracionNpc,
             Self::Proyeccion(_) => CodigoFatalSesion::EstadoInconsistente,
         }
     }
     fn detalle(self) -> String {
         match self {
-            Self::Calendario(s) | Self::Npc(s) | Self::Proyeccion(s) => s,
+            Self::Calendario(s) | Self::Proyeccion(s) => s,
         }
     }
 }
@@ -395,6 +393,7 @@ pub struct Partida {
     cierre: Option<IdCierre>,
     eventos: crate::eventos::coordinador::Coordinador,
     continuacion_evento: Option<eventos_partida::Continuacion>,
+    turno_npc: eventos_partida::TurnoNpc,
     /// Hubo una batalla dentro de un evento y falta mirar lo que dejó.
     hubo_batalla: bool,
     acampada: Option<acciones::Acampada>,
@@ -481,6 +480,7 @@ impl Partida {
             ataque: None,
             eventos: Default::default(),
             continuacion_evento: None,
+            turno_npc: Default::default(),
             hubo_batalla: false,
             acampada: None,
             mundo,
@@ -978,6 +978,7 @@ impl Partida {
                 "atacar"
             });
             c.objetivo = Some(a.motor.objetivo_mundo());
+            c.logrado = Some(a.logrado());
             c
         } else if let Some(e) = &self.ejecucion {
             e.contexto(ClasePunto::AccionTerminada)
@@ -985,17 +986,18 @@ impl Partida {
             let mut c = self.contexto_sesion(ClasePunto::AccionTerminada);
             c.accion = Some("acampar");
             c.objetivo = Some(crate::ExtremoRelacion::Lugar(c.lugar));
+            c.logrado = Some(true);
             c
         };
         ctx.instante = desert_tiger_core::proyectar_tiempo(self.inicio, tiempo)
             .map_err(|e| FalloCierreAccion::Calendario(e.to_string()))?;
-        self.abrir_eventos(ctx, eventos_partida::Continuacion::Cerrar(tiempo))
+        // Los eventos ven el mundo con el tiempo ya pasado.
+        crate::tiempo::confirmar(&mut self.mundo, &mut self.resto, tiempo)
+            .map_err(FalloCierreAccion::Calendario)?;
+        self.abrir_eventos(ctx, eventos_partida::Continuacion::Cerrar)
             .map_err(FalloCierreAccion::Proyeccion)
     }
-    fn concluir_accion_directa(
-        &mut self,
-        tiempo: desert_tiger_core::TiempoAccion,
-    ) -> Result<(), FalloCierreAccion> {
+    fn limpiar_accion(&mut self) {
         self.ataque = None;
         self.ejecucion = None;
         self.paso = None;
@@ -1003,27 +1005,11 @@ impl Partida {
         if self.espera.is_none() {
             self.acampada = None;
         }
-        crate::tiempo::confirmar(&mut self.mundo, &mut self.resto, tiempo)
-            .map_err(FalloCierreAccion::Calendario)?;
         if let Some(camp) = self.acampada.as_mut().filter(|_| self.espera.is_some()) {
             camp.cubrir_descanso_por_espera();
         }
-        Ok(())
     }
-    fn ejecutar_npc_cierre(&mut self) -> Result<(), FalloCierreAccion> {
-        let inicio = InstanteAccion {
-            fecha: self.mundo.fecha(),
-            fraccion: self.resto,
-        };
-        let resumen = ejecutar_fase_npc(
-            &mut self.mundo,
-            self.contenido.politicas(),
-            self.contenido.claves(),
-            &self.rumbos,
-            inicio,
-            self.azar.as_mut(),
-        )
-        .map_err(|e| FalloCierreAccion::Npc(e.0))?;
+    fn publicar_turno_npc(&mut self, resumen: Option<ResumenNpc>) -> Result<(), FalloCierreAccion> {
         self.mundo_visible = proyectar_mundo(
             &self.mundo,
             &self.mapa,

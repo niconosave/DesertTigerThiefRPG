@@ -1029,8 +1029,8 @@ impl Partida {
             duracion: Duracion::desde_dias(1),
             fraccion: FraccionDia::CERO,
         };
-        self.concluir_accion_directa(un_dia)
-            .map_err(|e| e.detalle())?;
+        self.limpiar_accion();
+        crate::tiempo::confirmar(&mut self.mundo, &mut self.resto, un_dia)?;
         self.abrir_fechas(self.inicio, false, eventos_partida::Continuacion::AntesNpc)
     }
 }

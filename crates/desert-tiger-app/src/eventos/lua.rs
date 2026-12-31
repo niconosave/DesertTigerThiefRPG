@@ -1175,6 +1175,7 @@ mod pruebas_relaciones_personales {
                 fecha: mundo.fecha(),
                 fraccion: FraccionDia::CERO,
             },
+            logrado: None,
         };
         for (fuente, valido) in [
             (
@@ -1228,6 +1229,7 @@ mod pruebas_relaciones_personales {
                 fecha: mundo.fecha(),
                 fraccion: FraccionDia::CERO,
             },
+            logrado: None,
         };
         for (fuente, esperado) in [
             (

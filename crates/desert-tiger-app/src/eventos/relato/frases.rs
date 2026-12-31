@@ -3,6 +3,7 @@ use super::nombres::{Nombres, normalizar, parecida};
 use super::{
     Busqueda, Cambio, Clase, Comparacion, Condicion, Filtro, Otro, Parte, Ref, Texto, Unidad,
 };
+use super::{DeAccion, Verbo};
 use desert_tiger_core::{Caracteristica, ExtremoRelacion, Fecha, Mes, TipoRelacion as T};
 use std::collections::BTreeSet;
 
@@ -479,6 +480,69 @@ impl Lengua<'_> {
         })
     }
 
+    /// «alguien rescata a Tamin», «Miraz está por viajar a Zarabad», «alguien no
+    /// logra robar Cofre de Darun». Devuelve quién, si dice alguien en
+    /// particular, y qué hace. `papel` es dónde queda sobre quién fue.
+    pub fn accion(&self, s: &str, papel: usize) -> R<Option<(Option<Ref>, DeAccion)>> {
+        use super::ParteAccion::{Fallida, Lograda, PorHacer};
+        for (hecho, infinitivo, verbo) in [
+            ("viaja a", "viajar a", Verbo::Viajar),
+            ("llega a", "llegar a", Verbo::Viajar),
+            ("viaja", "viajar", Verbo::Viajar),
+            ("ataca a", "atacar a", Verbo::Atacar),
+            ("ataca", "atacar", Verbo::Atacar),
+            ("rescata a", "rescatar a", Verbo::Rescatar),
+            ("rescata", "rescatar", Verbo::Rescatar),
+            ("roba", "robar", Verbo::Robar),
+            ("acampa en", "acampar en", Verbo::Acampar),
+            ("acampa", "acampar", Verbo::Acampar),
+        ] {
+            for (frase, parte) in [
+                (format!(" esta por {infinitivo}"), PorHacer),
+                (format!(" no logra {infinitivo}"), Fallida),
+                (format!(" {hecho}"), Lograda),
+            ] {
+                let Some(i) = s.find(&frase) else {
+                    continue;
+                };
+                let (quien, resto) = (&s[..i], &s[i + frase.len()..]);
+                if !resto.is_empty() && !resto.starts_with(' ') {
+                    continue;
+                }
+                let quien = match quien {
+                    "alguien" => None,
+                    q => Some(self.exigir(q)?),
+                };
+                let objetivo = match resto.trim() {
+                    "" | "alguien" | "algo" | "algun lugar" => None,
+                    r => Some(self.exigir(r)?),
+                };
+                let sirve = match (verbo, objetivo) {
+                    (Verbo::Viajar | Verbo::Acampar, Some(Ref::Fijo(o))) => {
+                        matches!(o, ExtremoRelacion::Lugar(_))
+                    }
+                    (Verbo::Robar, Some(Ref::Fijo(o))) => matches!(o, ExtremoRelacion::Objeto(_)),
+                    (Verbo::Robar | Verbo::Viajar | Verbo::Acampar, Some(_)) => false,
+                    (_, Some(Ref::Fijo(o))) => matches!(o, ExtremoRelacion::Actor(_)),
+                    _ => true,
+                };
+                if !sirve {
+                    return Err(format!("«{}»: eso no se puede {infinitivo}", resto.trim()));
+                }
+                return Ok(Some((
+                    quien,
+                    DeAccion {
+                        verbo,
+                        parte,
+                        objetivo,
+                        papel,
+                    },
+                )));
+            }
+        }
+        Ok(None)
+    }
+
     /// Lo que va después de `>`.
     pub fn cambio(&mut self, original: &str) -> R<Cambio> {
         let s = normalizar(original);
@@ -500,6 +564,7 @@ impl Lengua<'_> {
             return Ok(Cambio::Sumar { mundo, nota, n });
         }
         match s.as_str() {
+            "la accion no ocurre" => return Ok(Cambio::Impedir),
             "la historia termina" => return Ok(Cambio::Terminar(false)),
             "el jugador gana" | "el jugador gano" => return Ok(Cambio::Terminar(true)),
             _ => {}

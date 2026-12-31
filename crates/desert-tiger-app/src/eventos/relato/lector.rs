@@ -6,6 +6,7 @@ use super::{
     Bandos, Bloque, Busqueda, Clase, Condicion, Cuando, GANAS, Hecho, Instruccion as I, Intento,
     Opcion, Parte, Quien, RIESGOS, Ref, Texto,
 };
+use super::{Cambio, DeAccion, ParteAccion, Verbo};
 use crate::eventos::decorado::{FONDOS, VESTUARIOS, Vestuario};
 use desert_tiger_core::acciones::intervenciones::ClasePunto;
 use std::collections::{BTreeMap, BTreeSet};
@@ -1051,6 +1052,8 @@ fn leer(
     // La cabecera.
     let (mut cuando, mut primero, mut se_repite) = (None, false, false);
     let mut hay_protagonista = false;
+    // El «Cuando:» ya dice quién hace la acción.
+    let mut nombrado = false;
     let mut papeles = vec![Busqueda::Fija(Ref::Jugador)];
     let mut condiciones = Vec::new();
     let mut mientras = Vec::new();
@@ -1064,7 +1067,8 @@ fn leer(
         if let Some(c) = v("mientras") {
             mientras.push(l.condicion(n.linea, c)?);
         } else if let Some(c) = v("cuando") {
-            let c = normalizar(c);
+            let entera = normalizar(c);
+            let c = entera.clone();
             let c = c.strip_prefix("el jugador ").unwrap_or(&c);
             cuando = Some(if let Some(f) = fecha(c) {
                 Cuando::Fecha(f)
@@ -1072,11 +1076,23 @@ fn leer(
                 Cuando::Hecho(*h)
             } else if let Some((_, p)) = PUNTOS.iter().find(|(k, _)| *k == c) {
                 Cuando::Punto(*p)
+            } else if let Some((quien, a)) = l
+                .lengua
+                .accion(&entera, papeles.len())
+                .map_err(|e| (n.linea, e))?
+            {
+                if let Some(quien) = quien {
+                    papeles[0] = Busqueda::Fija(quien);
+                    nombrado = true;
+                }
+                papeles.push(Busqueda::Fija(Ref::Jugador));
+                l.lengua.papeles.push("objetivo".into());
+                Cuando::Accion(a)
             } else {
                 return Err((
                     n.linea,
                     format!(
-                        "no conozco ese momento. Puede ser una fecha («el 31 de enero de 2025») o uno de estos: {}, {}",
+                        "no conozco ese momento. Puede ser una fecha («el 31 de enero de 2025»), una acción («alguien rescata a Tamin», «alguien está por viajar a Nuris») o uno de estos: {}, {}",
                         HECHOS.map(|(k, _)| k).join(", "),
                         PUNTOS.map(|(k, _)| k).join(", ")
                     ),
@@ -1140,15 +1156,22 @@ fn leer(
             .extend(l.lengua.escenas.drain(..).map(|e| (n.linea, e)));
     }
     let cuando = cuando.ok_or((1, "falta «Cuando: …»".to_owned()))?;
+    if nombrado && hay_protagonista {
+        return Err((
+            1,
+            "el «Cuando:» ya dice quién es el protagonista: sobra la línea «Protagonista:»".into(),
+        ));
+    }
     // Un viaje o un ataque a medio hacer no se pueden cortar con una batalla.
     l.combate = match cuando {
         Cuando::Fecha(_) | Cuando::Hecho(_) => true,
+        Cuando::Accion(DeAccion { parte, .. }) => parte != ParteAccion::PorHacer,
         Cuando::Punto(p) => matches!(
             p,
             ClasePunto::Disponible | ClasePunto::AccionTerminada | ClasePunto::FaseNpcTerminada
         ),
     };
-    if matches!(cuando, Cuando::Hecho(_)) && !hay_protagonista {
+    if matches!(cuando, Cuando::Hecho(_) | Cuando::Accion(_)) && !hay_protagonista && !nombrado {
         // A quien le pasó, sea quien sea.
         papeles[0] = Busqueda::Que(super::Filtro {
             clase: Clase::Persona,
@@ -1207,6 +1230,43 @@ fn leer(
                 l.escenas[i]
             ),
         ));
+    }
+    let por_hacer = match cuando {
+        Cuando::Accion(a) => a.parte == ParteAccion::PorHacer && a.verbo != Verbo::Acampar,
+        Cuando::Punto(p) => p.permite_interrumpir(),
+        _ => false,
+    };
+    for ins in &l.codigo {
+        let I::Cambio(c, linea) = ins else {
+            continue;
+        };
+        if matches!(c, Cambio::Impedir) && !por_hacer {
+            return Err((
+                *linea,
+                "acá no hay ninguna acción por empezar: sirve con «alguien está por…»".into(),
+            ));
+        }
+        if matches!(cuando, Cuando::Punto(ClasePunto::RelatoLlegada))
+            && matches!(
+                c,
+                Cambio::Unir(..)
+                    | Cambio::DejarGrupo(_)
+                    | Cambio::GrupoEntra(..)
+                    | Cambio::GrupoSale(..)
+                    | Cambio::Entrar(..)
+                    | Cambio::Salir(..)
+                    | Cambio::Apresar(..)
+                    | Cambio::Esclavizar(..)
+                    | Cambio::Rescatar(..)
+                    | Cambio::Llevar(..)
+                    | Cambio::Seguir(_)
+            )
+        {
+            return Err((
+                *linea,
+                "mientras llega, el viaje no terminó y el grupo no puede cambiar. Usá «Cuando: termina una acción» o «Cuando: el jugador viaja a …»".into(),
+            ));
+        }
     }
     for ins in &mut l.codigo {
         if let I::IrA(e) | I::Hacer(e) | I::Despues(e, ..) = ins {

@@ -75,6 +75,8 @@ pub struct ContextoIntervencion {
     pub lugar: IdLugar,
     pub participantes: Vec<IdActor>,
     pub instante: InstanteAccion,
+    /// Si la acción logró lo que buscaba, cuando ya terminó.
+    pub logrado: Option<bool>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IdIntervencion(u64);
@@ -150,6 +152,11 @@ impl EjecucionIntervenida {
                 .as_ref()
                 .map(|r| r.instante)
                 .unwrap_or(self.contexto.inicio),
+            logrado: (clase == ClasePunto::AccionTerminada).then(|| {
+                self.ultimo
+                    .as_ref()
+                    .is_some_and(|r| r.tarjeta == ClaveTarjeta::Llegada)
+            }),
         }
     }
     pub fn validar_continuacion(&self, mundo: &Mundo) -> Resultado<()> {

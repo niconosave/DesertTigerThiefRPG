@@ -69,6 +69,8 @@ pub struct Coordinador {
     pelea: Option<Pelea>,
     /// Los que se repiten, una sola vez por momento.
     repetidos: BTreeSet<String>,
+    /// La acción la hace otro: solo cuentan los eventos que esperan una acción.
+    pub ajena: bool,
     /// Si en este momento ya se miró quién cayó herido o preso.
     mirado: bool,
 }
@@ -152,6 +154,15 @@ impl Coordinador {
         self.sustituir = false;
         self.interrumpir = false;
         Ok(())
+    }
+    /// Si algún evento espera lo que otros hacen en ese momento.
+    pub fn escucha(cat: &Catalogo, clase: ClasePunto) -> bool {
+        cat.indice.get(&clase).is_some_and(|ids| {
+            ids.iter().any(|k| {
+                let e = &cat.eventos[k];
+                matches!(&e.relato, Some(b) if matches!(b.cuando, Cuando::Accion(_)))
+            })
+        })
     }
     pub fn abrir_fechas(
         &mut self,
@@ -466,7 +477,17 @@ impl Coordinador {
                 Ok(())
             },
         )?;
+        self.interrumpir |= estado.impide;
         if cambio {
+            // Lo que deja sin sentido un viaje a medio hacer, lo corta.
+            let clase = self.contexto.as_ref().ok_or("contexto ausente")?.clase;
+            if !self.interrumpir
+                && !self.agenda
+                && clase.permite_interrumpir()
+                && validar(&candidato, false).is_err()
+            {
+                self.interrumpir = true;
+            }
             validar(&candidato, self.interrumpir)?;
             *mundo = candidato;
         }
@@ -573,7 +594,7 @@ impl Coordinador {
         }
         if self.activo.is_none() && !self.agenda {
             match ctx.clase {
-                ClasePunto::AccionTerminada if !self.mirado => {
+                ClasePunto::AccionTerminada if !self.mirado && !self.ajena => {
                     self.memoria.mirar_hechos(mundo);
                     self.mirado = true;
                 }
@@ -626,8 +647,16 @@ impl Coordinador {
                 return Err("control incompatible".into());
             }
             self.fecha_suceso = e.fecha;
+            let de_accion = |b: &Bloque| matches!(b.cuando, Cuando::Accion(_));
+            if self.ajena && !e.relato.as_ref().is_some_and(de_accion) {
+                return Ok(None);
+            }
             if let Some(bloque) = &e.relato {
-                self.relato = bloque.empezar(&k, mundo, &mut self.memoria);
+                self.relato = if de_accion(bloque) {
+                    bloque.empezar_en(ctx, mundo, &self.memoria)
+                } else {
+                    bloque.empezar(&k, mundo, &mut self.memoria)
+                };
                 if self.relato.is_some() {
                     self.activo = Some((k, String::new()));
                 } else if self.agenda {

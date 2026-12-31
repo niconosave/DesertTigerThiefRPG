@@ -105,6 +105,16 @@ pub(super) struct AtaqueActivo {
     pub(super) registro: String,
 }
 impl AtaqueActivo {
+    /// Si consiguió lo que vino a buscar.
+    pub(super) fn logrado(&self) -> bool {
+        if self.motor.botin.is_some() {
+            self.botin_confirmado
+        } else if self.motor.rescate {
+            self.rescate_confirmado
+        } else {
+            self.motor.desenlace == Some(Desenlace::Exito)
+        }
+    }
     /// Un ataque que empieza, con la cabecera de su registro.
     pub(super) fn nuevo(
         id: u64,
@@ -1712,6 +1722,35 @@ mod pruebas {
     fn partida() -> (Partida, IdActor) {
         partida_con_semilla(42)
     }
+    /// La partida de siempre, con un evento que hiere a Rima cuando pasa eso y
+    /// a Zulema cuando no se logra.
+    fn partida_que_espera(si: &str, no: &str) -> Partida {
+        let raiz = std::env::temp_dir().join(format!(
+            "dt-accion-{}-{}",
+            std::process::id(),
+            si.replace(' ', "-")
+        ));
+        super::super::eventos_pruebas::copiar(&contenido_base(), &raiz);
+        for (i, (cuando, quien)) in [(si, "Rima"), (no, "Zulema")].iter().enumerate() {
+            let texto = format!(
+                "# Espera {i}\nCuando: {cuando}\n\n== Pasó {i} ==\n> {quien} queda herido\n-> Fin\n"
+            );
+            std::fs::write(raiz.join(format!("events/espera_{i}.evento")), texto).unwrap();
+        }
+        let (p, _) = partida_desde(&raiz, 42);
+        std::fs::remove_dir_all(raiz).unwrap();
+        p
+    }
+    /// Solo reaccionó el que esperaba que se lograra.
+    fn se_entero(p: &Partida) -> bool {
+        let herido = |k: &str| {
+            let a = p.contenido.claves().actor_por_clave(k).unwrap();
+            let a = p.mundo.actor(a).unwrap();
+            a.caracteristicas().any(|c| c.como_str() == "herido")
+        };
+        assert!(!herido("zulema"));
+        herido("rima")
+    }
     fn contenido_base() -> std::path::PathBuf {
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../content/base")
     }
@@ -2172,7 +2211,10 @@ mod pruebas {
     }
     #[test]
     fn consecuencias_locales_recuperar_copa_y_entregarla_al_lider() {
-        let (mut p, _) = partida();
+        let mut p = partida_que_espera(
+            "alguien roba Copa de las Dos Mareas",
+            "alguien no logra robar algo",
+        );
         preparar_tesoro(&mut p, true);
         let objeto = p
             .contenido
@@ -2230,6 +2272,7 @@ mod pruebas {
                 .unwrap();
         assert!(ficha.entradas.iter().any(|e|matches!(e,crate::EntradaFicha::Relacion(r) if r.referencia.elemento==ExtremoRelacion::Objeto(objeto))));
         cierre(&mut p);
+        assert!(se_entero(&p));
         assert!(
             comenzar(
                 &mut p,
@@ -2335,7 +2378,8 @@ mod pruebas {
     }
     #[test]
     fn rescate_sesion_tamin_sin_guardias_confirma_y_no_se_repite() {
-        let (mut p, _) = partida();
+        let mut p =
+            partida_que_espera("alguien rescata a Tamin", "alguien no logra rescatar a Tamin");
         let objetivo = preparar_rescate(&mut p, true);
         assert!(
             objetivos_rescate(&p.mundo, &p.contenido)
@@ -2393,7 +2437,9 @@ mod pruebas {
         );
         assert!(objetivos_rescate(&p.mundo, &p.contenido).is_empty());
         assert_eq!(p.resto, antes);
+        assert!(!se_entero(&p));
         cierre(&mut p);
+        assert!(se_entero(&p));
         assert_ne!(p.resto, antes);
         assert!(comenzar(&mut p, IntencionFrontend::ComenzarRescate { objetivo }).is_err());
     }

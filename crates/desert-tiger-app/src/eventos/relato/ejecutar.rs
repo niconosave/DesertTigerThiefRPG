@@ -5,8 +5,10 @@ use super::{
     Bloque, Busqueda, Cambio, Clase, Comparacion, Condicion, Cuando, Filtro, GANAS, Hecho,
     Instruccion as I, Intento, Otro, Parte, Quien, RIESGOS, Ref, Texto, Unidad,
 };
+use super::{ParteAccion, Verbo};
 use crate::eventos::Decorado;
 use crate::eventos::lua::Momento;
+use desert_tiger_core::acciones::intervenciones::ContextoIntervencion;
 use desert_tiger_core::azar::FuenteAzar;
 use desert_tiger_core::{
     Caracteristica, ExtremoRelacion as E, Fecha, IdActor, IdColectivo, IdLugar, Mundo,
@@ -195,6 +197,8 @@ pub(crate) struct Estado {
     decorado: Decorado,
     /// Si el jugador lo ve.
     pub visible: bool,
+    /// Se puso en lugar de la acción: no ocurre.
+    pub impide: bool,
 }
 pub(crate) enum Parada {
     Mostrar {
@@ -515,6 +519,7 @@ impl Mirada<'_> {
             Cambio::Anotar { .. }
             | Cambio::Borrar(_)
             | Cambio::Sumar { .. }
+            | Cambio::Impedir
             | Cambio::Terminar(_) => vec![],
             Cambio::Seguir(a) => vec![Op::CambiarJugador { actor: persona(a)? }],
             Cambio::Caracteristica(a, c, presente) => vec![Op::CambiarCaracteristicaElemento {
@@ -696,7 +701,10 @@ impl Bloque {
     /// Si ahora ocurre, con quién: llena los papeles y mira las condiciones.
     pub fn empezar(&self, clave: &str, mundo: &Mundo, memoria: &mut Memoria) -> Option<Estado> {
         let Cuando::Hecho(hecho) = self.cuando else {
-            return self.empezar_con(None, mundo, memoria);
+            return match self.cuando {
+                Cuando::Accion(_) => None,
+                _ => self.empezar_con(None, None, mundo, memoria),
+            };
         };
         if hecho == Hecho::Muere {
             // Se mira en el momento: la muerte puede venir de otro evento.
@@ -706,7 +714,7 @@ impl Bloque {
                 memoria
                     .atendidos
                     .insert((clave.to_owned(), hecho, quien))
-                    .then(|| self.empezar_con(Some(quien), mundo, memoria))?
+                    .then(|| self.empezar_con(Some(quien), None, mundo, memoria))?
             });
         }
         // Cada hecho pasa una vez por cada evento que lo espera.
@@ -719,7 +727,7 @@ impl Bloque {
             if h == hecho
                 && vigente
                 && !memoria.atendidos.contains(&(clave.to_owned(), h, quien))
-                && let Some(e) = self.empezar_con(Some(quien), mundo, memoria)
+                && let Some(e) = self.empezar_con(Some(quien), None, mundo, memoria)
             {
                 memoria.atendidos.insert((clave.to_owned(), h, quien));
                 // Lo que esperaba por la vez anterior ya no cuenta.
@@ -731,15 +739,57 @@ impl Bloque {
         }
         None
     }
+    /// Si espera la acción de ese momento, sobre eso y con ese resultado.
+    pub fn empezar_en(
+        &self,
+        ctx: &ContextoIntervencion,
+        mundo: &Mundo,
+        memoria: &Memoria,
+    ) -> Option<Estado> {
+        let Cuando::Accion(a) = self.cuando else {
+            return None;
+        };
+        let verbo = match ctx.accion? {
+            "viajar" => Verbo::Viajar,
+            "atacar" => Verbo::Atacar,
+            "rescatar" => Verbo::Rescatar,
+            "recuperar" => Verbo::Robar,
+            "acampar" => Verbo::Acampar,
+            _ => return None,
+        };
+        let parte = match ctx.logrado {
+            None => ParteAccion::PorHacer,
+            Some(true) => ParteAccion::Lograda,
+            Some(false) => ParteAccion::Fallida,
+        };
+        if a.verbo != verbo || a.parte != parte || a.punto() != ctx.clase {
+            return None;
+        }
+        let objetivo = match a.objetivo {
+            Some(Ref::Fijo(o)) => Some(o),
+            Some(Ref::Jugador) => Some(E::Actor(mundo.actor_jugador())),
+            _ => None,
+        };
+        if objetivo.is_some() && objetivo != ctx.objetivo {
+            return None;
+        }
+        let sobre = (a.papel, ctx.objetivo?);
+        self.empezar_con(Some(ctx.actor), Some(sobre), mundo, memoria)
+    }
     fn empezar_con(
         &self,
         quien: Option<IdActor>,
+        sobre: Option<(usize, E)>,
         mundo: &Mundo,
         memoria: &Memoria,
     ) -> Option<Estado> {
         let mut papeles = vec![None; self.huecos];
         let notas = BTreeMap::new();
         for (i, b) in self.papeles.iter().enumerate() {
+            if let Some((_, o)) = sobre.filter(|(papel, _)| *papel == i) {
+                papeles[i] = Some(o);
+                continue;
+            }
             if i == 0
                 && let Some(quien) = quien
             {
@@ -806,6 +856,7 @@ impl Bloque {
             ultimo: None,
             decorado: Decorado::default(),
             visible,
+            impide: false,
         })
     }
     /// Sigue hasta que haya algo para mostrar o se termine. `cambiar` aplica
@@ -875,6 +926,7 @@ impl Bloque {
                             }
                             .insert(nota.clone(), 1);
                         }
+                        Cambio::Impedir => e.impide = true,
                         Cambio::Terminar(gana) => {
                             memoria.desenlace = Some(Desenlace {
                                 titulo: self.titulo.clone(),

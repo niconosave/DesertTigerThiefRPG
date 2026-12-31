@@ -5,7 +5,7 @@ use crate::lua::{
 };
 use desert_tiger_core::acciones::{
     self, CatalogoRumbos, CierreViaje, ContextoAccion, ErrorMotor, PasoAccion, RechazoAccion,
-    RespuestaDecision,
+    RespuestaDecision, SolicitudAccion,
 };
 use desert_tiger_core::azar::FuenteAzar;
 use desert_tiger_core::{IdActor, IdLugar, InstanteAccion, Mundo, TiempoAccion};
@@ -85,132 +85,141 @@ pub struct DiagnosticoPoliticaNpc {
 #[derive(Debug)]
 pub(crate) struct FalloFaseNpc(pub String);
 
-pub(crate) fn ejecutar_fase_npc(
-    mundo: &mut Mundo,
-    politicas: &[PoliticaLuaValidada],
+/// Las conductas, en el orden en que actúan.
+pub(crate) fn en_orden(politicas: &[PoliticaLuaValidada]) -> Vec<&PoliticaLuaValidada> {
+    let mut politicas: Vec<_> = politicas.iter().collect();
+    politicas.sort_by_key(|p| p.actor());
+    politicas
+}
+/// Si es un NPC que decide por su cuenta: vivo, libre, en un lugar y sin ir con
+/// otro.
+pub(crate) fn puede_actuar(mundo: &Mundo, actor: IdActor) -> bool {
+    actor != mundo.actor_jugador()
+        && mundo.lider_de(actor).is_none()
+        && !mundo.preso(actor)
+        && mundo.actor(actor).is_some_and(|a| {
+            matches!(a.ubicacion(), desert_tiger_core::UbicacionActor::EnLugar(_))
+                && !a.caracteristicas().any(|c| c.como_str() == "muerto")
+        })
+}
+/// Qué quiere hacer, si puede hacer algo.
+pub(crate) fn decidir(
+    mundo: &Mundo,
+    politica: &PoliticaLuaValidada,
     claves: &CatalogoClaves,
+    resumen: &mut ResumenNpc,
+) -> Result<Option<SolicitudAccion>, FalloFaseNpc> {
+    if !puede_actuar(mundo, politica.actor()) {
+        return Ok(None);
+    }
+    match evaluar_politica(politica, mundo, claves) {
+        Ok(ResultadoPoliticaLua::Ninguna) => Ok(None),
+        Ok(ResultadoPoliticaLua::Solicitud(s)) => Ok(Some(s)),
+        Err(e)
+            if e.etapa != EtapaLua::Validacion
+                && !matches!(
+                    e.clase,
+                    ClaseErrorLua::Sintaxis | ClaseErrorLua::Infraestructura
+                ) =>
+        {
+            resumen.entradas.push(EntradaResumenNpc::ErrorPolitica {
+                diagnostico: diagnostico(e),
+            });
+            Ok(None)
+        }
+        Err(e) => Err(FalloFaseNpc(format!("política Lua inválida: {e:?}"))),
+    }
+}
+/// Lo hace, con las mismas reglas que el jugador. Dice si lo logró, o nada si no
+/// pudo ni empezar.
+pub(crate) fn realizar(
+    mundo: &mut Mundo,
+    solicitud: SolicitudAccion,
     rumbos: &CatalogoRumbos,
     inicio: InstanteAccion,
     azar: &mut dyn FuenteAzar,
-) -> Result<Option<ResumenNpc>, FalloFaseNpc> {
-    let mut politicas: Vec<_> = politicas.iter().collect();
-    politicas.sort_by_key(|p| p.actor());
-    let mut resumen = ResumenNpc::default();
-    for politica in politicas {
-        let actor = politica.actor();
-        if actor == mundo.actor_jugador()
-            || mundo.lider_de(actor).is_some()
-            || mundo.preso(actor)
-            || mundo.actor(actor).is_none_or(|a| {
-                !matches!(a.ubicacion(), desert_tiger_core::UbicacionActor::EnLugar(_))
-                    || a.caracteristicas().any(|c| c.como_str() == "muerto")
-            })
-        {
-            continue;
-        }
-        let solicitud = match evaluar_politica(politica, mundo, claves) {
-            Ok(ResultadoPoliticaLua::Ninguna) => continue,
-            Ok(ResultadoPoliticaLua::Solicitud(s)) => s,
-            Err(e)
-                if e.etapa != EtapaLua::Validacion
-                    && !matches!(
-                        e.clase,
-                        ClaseErrorLua::Sintaxis | ClaseErrorLua::Infraestructura
-                    ) =>
-            {
-                resumen.entradas.push(EntradaResumenNpc::ErrorPolitica {
-                    diagnostico: diagnostico(e),
-                });
-                continue;
-            }
-            Err(e) => return Err(FalloFaseNpc(format!("política Lua inválida: {e:?}"))),
-        };
-        let acciones::SolicitudAccion::Viajar { destino, .. } = solicitud;
-        let origen = mundo
-            .ubicacion_actor(actor)
-            .ok_or_else(|| FalloFaseNpc("NPC sin Lugar".into()))?;
-        let contexto = ContextoAccion { inicio, rumbos };
-        let iniciado = match acciones::iniciar(mundo, solicitud, &contexto, azar) {
-            Ok(v) => v,
-            Err(ErrorMotor::Rechazo(causa)) => {
-                resumen
-                    .entradas
-                    .push(EntradaResumenNpc::SolicitudViajeRechazada {
-                        actor,
-                        destino,
-                        causa,
-                    });
-                continue;
-            }
-            Err(e) => return Err(FalloFaseNpc(e.to_string())),
-        };
-        let mut ejecucion = iniciado.ejecucion;
-        let mut paso = iniciado.paso;
-        let mut escenas = 0;
-        let mut decisiones = 0;
-        let fin = loop {
-            paso = match paso {
-                PasoAccion::Escena(r) => {
-                    escenas += 1;
-                    acciones::avanzar(mundo, &mut ejecucion, r.id, &contexto, azar)
-                        .map_err(|e| FalloFaseNpc(e.to_string()))?
-                }
-                PasoAccion::Decision(d) => {
-                    decisiones += 1;
-                    let n = NonZeroUsize::new(d.opciones.len())
-                        .ok_or_else(|| FalloFaseNpc("decisión vacía".into()))?;
-                    let i = azar
-                        .elegir_indice(n)
-                        .map_err(|_| FalloFaseNpc("azar NPC fallido".into()))?;
-                    let opcion = *d
-                        .opciones
-                        .get(i)
-                        .ok_or_else(|| FalloFaseNpc("índice NPC inválido".into()))?;
-                    acciones::responder(
-                        mundo,
-                        &mut ejecucion,
-                        RespuestaDecision {
-                            paso: d.escena.id,
-                            opcion,
-                        },
-                        &contexto,
-                        azar,
-                    )
-                    .map_err(|e| FalloFaseNpc(e.to_string()))?
-                }
-                PasoAccion::Finalizada(f) => break f,
-            };
-        };
-        if mundo.fecha() != inicio.fecha {
-            return Err(FalloFaseNpc("un NPC modificó la fecha".into()));
-        }
-        resumen
-            .entradas
-            .push(if fin.cierre == CierreViaje::Llegada {
-                EntradaResumenNpc::ViajeCompletado {
+    resumen: &mut ResumenNpc,
+) -> Result<Option<bool>, FalloFaseNpc> {
+    let SolicitudAccion::Viajar { actor, destino } = solicitud;
+    let origen = mundo
+        .ubicacion_actor(actor)
+        .ok_or_else(|| FalloFaseNpc("NPC sin Lugar".into()))?;
+    let contexto = ContextoAccion { inicio, rumbos };
+    let iniciado = match acciones::iniciar(mundo, solicitud, &contexto, azar) {
+        Ok(v) => v,
+        Err(ErrorMotor::Rechazo(causa)) => {
+            resumen
+                .entradas
+                .push(EntradaResumenNpc::SolicitudViajeRechazada {
                     actor,
-                    origen,
                     destino,
-                }
-            } else {
-                EntradaResumenNpc::ViajeInterrumpido {
-                    actor,
-                    lugar: fin.lugar,
-                }
-            });
-        resumen.cronologias.push(CronologiaNpc {
-            actor,
-            escenas,
-            decisiones_automaticas: decisiones,
-            tiempo: fin.tiempo,
-            tiempo_visible: crate::tiempo::formatear(fin.tiempo),
-        });
+                    causa,
+                });
+            return Ok(None);
+        }
+        Err(e) => return Err(FalloFaseNpc(e.to_string())),
+    };
+    let mut ejecucion = iniciado.ejecucion;
+    let mut paso = iniciado.paso;
+    let mut escenas = 0;
+    let mut decisiones = 0;
+    let fin = loop {
+        paso = match paso {
+            PasoAccion::Escena(r) => {
+                escenas += 1;
+                acciones::avanzar(mundo, &mut ejecucion, r.id, &contexto, azar)
+                    .map_err(|e| FalloFaseNpc(e.to_string()))?
+            }
+            PasoAccion::Decision(d) => {
+                decisiones += 1;
+                let n = NonZeroUsize::new(d.opciones.len())
+                    .ok_or_else(|| FalloFaseNpc("decisión vacía".into()))?;
+                let i = azar
+                    .elegir_indice(n)
+                    .map_err(|_| FalloFaseNpc("azar NPC fallido".into()))?;
+                let opcion = *d
+                    .opciones
+                    .get(i)
+                    .ok_or_else(|| FalloFaseNpc("índice NPC inválido".into()))?;
+                acciones::responder(
+                    mundo,
+                    &mut ejecucion,
+                    RespuestaDecision {
+                        paso: d.escena.id,
+                        opcion,
+                    },
+                    &contexto,
+                    azar,
+                )
+                .map_err(|e| FalloFaseNpc(e.to_string()))?
+            }
+            PasoAccion::Finalizada(f) => break f,
+        };
+    };
+    if mundo.fecha() != inicio.fecha {
+        return Err(FalloFaseNpc("un NPC modificó la fecha".into()));
     }
-    Ok(if resumen.entradas.is_empty() {
-        None
+    let llego = fin.cierre == CierreViaje::Llegada;
+    resumen.entradas.push(if llego {
+        EntradaResumenNpc::ViajeCompletado {
+            actor,
+            origen,
+            destino,
+        }
     } else {
-        Some(resumen)
-    })
+        EntradaResumenNpc::ViajeInterrumpido {
+            actor,
+            lugar: fin.lugar,
+        }
+    });
+    resumen.cronologias.push(CronologiaNpc {
+        actor,
+        escenas,
+        decisiones_automaticas: decisiones,
+        tiempo: fin.tiempo,
+        tiempo_visible: crate::tiempo::formatear(fin.tiempo),
+    });
+    Ok(Some(llego))
 }
 fn diagnostico(e: ErrorPoliticaLua) -> DiagnosticoPoliticaNpc {
     let etapa = match e.etapa {
@@ -251,6 +260,23 @@ fn diagnostico(e: ErrorPoliticaLua) -> DiagnosticoPoliticaNpc {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    /// El turno entero, sin eventos.
+    fn ejecutar_fase_npc(
+        mundo: &mut Mundo,
+        politicas: &[PoliticaLuaValidada],
+        claves: &CatalogoClaves,
+        rumbos: &CatalogoRumbos,
+        inicio: InstanteAccion,
+        azar: &mut dyn FuenteAzar,
+    ) -> Result<Option<ResumenNpc>, FalloFaseNpc> {
+        let mut resumen = ResumenNpc::default();
+        for p in en_orden(politicas) {
+            if let Some(s) = decidir(mundo, p, claves, &mut resumen)? {
+                realizar(mundo, s, rumbos, inicio, azar, &mut resumen)?;
+            }
+        }
+        Ok((!resumen.entradas.is_empty()).then_some(resumen))
+    }
     #[test]
     fn actor_externo_vivo_omite_lua_incluso_en_una_llamada_directa() {
         struct SinAzar;

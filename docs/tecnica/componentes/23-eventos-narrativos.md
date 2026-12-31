@@ -147,7 +147,7 @@ reservada para una ampliación se rechaza en carga.
 | `viajar.entre_lugares` | Tras completar una conexión, sus incidentes, traslados y contabilización; antes de comenzar la unidad siguiente. | No | Sí |
 | `viajar.relato_llegada` | Destino y consecuencias de llegada confirmados, antes de publicar su relato genérico. | Sí | No |
 | `acampar.inicio` | Acampada válida preparada, antes de mostrar las fichas. | No | No |
-| `accion.terminada` | Resultado raíz calculado, antes de confirmar calendario y fase NPC. | No | No |
+| `accion.terminada` | ~~Resultado raíz calculado, antes de confirmar calendario y fase NPC.~~ Desde el 2026-12-31, con el calendario ya confirmado y antes de las citas y la fase NPC. | No | No |
 | `fase_npc.terminada` | Tras completar una única fase NPC y antes de volver a disponible. | No | No |
 
 Una conexión de Viajar sigue resolviendo sus dos mitades según las reglas

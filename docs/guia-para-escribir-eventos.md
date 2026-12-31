@@ -44,7 +44,7 @@ mensajero: Me dijeron que se la diera a usted y a nadie más.
 | Línea | Qué dice |
 |---|---|
 | `# Título` | El nombre del evento. Siempre es la primera línea. |
-| `Cuando:` | Una fecha (`el 31 de enero de 2025`) o un momento (abajo). Obligatoria. |
+| `Cuando:` | Una fecha (`el 31 de enero de 2025`), un momento o lo que alguien hace (abajo). Obligatoria. |
 | `Protagonista:` | A quién le pasa. Si falta, es el jugador. |
 | `Papeles:` | Quién más participa, uno por línea y corridos. |
 | `Si:` | Qué tiene que cumplirse. Puede haber varias; se cumplen todas. |
@@ -59,6 +59,26 @@ mismo que el anterior) · alguien queda herido · alguien cae preso · alguien m
 
 Con los tres últimos, el protagonista es quien cayó, sea el jugador o no. Si querés
 que sea solo para uno, poné su nombre en `Protagonista:`.
+
+**Lo que alguien hace.** El evento se agarra de una acción, la haga el jugador o un NPC:
+
+| `Cuando:` | Ocurre |
+|---|---|
+| alguien está por viajar a Nuris | Antes de que empiece. |
+| alguien viaja a Nuris | Cuando llegó. |
+| alguien no logra viajar a Nuris | Cuando el viaje terminó en otro lado. |
+
+- Sirven `viajar a`, `atacar a`, `rescatar a`, `robar` y `acampar en`. Por ahora los NPC
+  solo viajan.
+- El protagonista es quien hace la acción. En lugar de «alguien» podés poner un nombre, o
+  «el jugador».
+- Si no importa sobre quién o dónde: `alguien roba algo`, `alguien viaja a algún lugar`,
+  `alguien rescata a alguien`.
+- Sobre quién o dónde fue se llama `el objetivo`: `{objetivo}`, `Si: el objetivo es ladrón`.
+- **`> la acción no ocurre`** pone el evento en su lugar. Sirve con «está por», salvo al
+  acampar. Puede ir en una sola opción, y la otra deja que la acción siga.
+- Si en medio de un viaje un evento cambia el grupo, apresa o mueve al jugador, el viaje se
+  corta ahí.
 
 **Papeles y protagonista** se llenan así:
 - con un nombre: `Zulema`. Si dos se llaman igual, o si el nombre puede cambiar,

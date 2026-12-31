@@ -125,6 +125,8 @@ pub(super) enum Cambio {
     Encabezar(Ref, Ref),
     /// La partida sigue con otro personaje.
     Seguir(Ref),
+    /// La acción que estaba por empezar no ocurre.
+    Impedir,
     /// La partida termina; con `true`, el jugador ganó.
     Terminar(bool),
 }
@@ -212,6 +214,47 @@ pub(crate) enum Cuando {
     Punto(ClasePunto),
     Fecha(Fecha),
     Hecho(Hecho),
+    Accion(DeAccion),
+}
+/// La acción que un evento espera, la haga quien la haga. El protagonista es el
+/// que la hace.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DeAccion {
+    pub(super) verbo: Verbo,
+    pub(super) parte: ParteAccion,
+    /// Sobre quién, qué cosa o en qué lugar; sin él, cualquiera.
+    pub(super) objetivo: Option<Ref>,
+    /// El papel que guarda sobre quién fue.
+    pub(super) papel: usize,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Verbo {
+    Viajar,
+    Atacar,
+    Rescatar,
+    Robar,
+    Acampar,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ParteAccion {
+    /// Todavía no empezó: se puede impedir.
+    PorHacer,
+    Lograda,
+    Fallida,
+}
+impl DeAccion {
+    pub fn punto(&self) -> ClasePunto {
+        if self.parte != ParteAccion::PorHacer {
+            return ClasePunto::AccionTerminada;
+        }
+        match self.verbo {
+            Verbo::Viajar => ClasePunto::ViajarInicio,
+            Verbo::Atacar => ClasePunto::AtacarInicio,
+            Verbo::Rescatar => ClasePunto::RescatarInicio,
+            Verbo::Robar => ClasePunto::RecuperarInicio,
+            Verbo::Acampar => ClasePunto::AcamparInicio,
+        }
+    }
 }
 /// Lo que le pasa a alguien y un evento puede esperar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

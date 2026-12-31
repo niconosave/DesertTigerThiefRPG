@@ -295,10 +295,21 @@ fn la_guia_solo_tiene_frases_que_el_juego_entiende() {
         } else {
             texto.replace("\n\n== Otra escena ==\nHola.\n-> Fin", "")
         };
+        let texto = if f == "la acción no ocurre" {
+            texto.replace("termina una acción", "alguien está por viajar a Nuris")
+        } else {
+            texto
+        };
         leer(&c, &texto).unwrap_or_else(|e| panic!("{f}: {e}"));
         cambios += 1;
     }
     assert!(cambios > 20);
+    // Las filas de lo que alguien hace.
+    let filas = guia.lines().filter_map(|l| l.strip_prefix("| alguien "));
+    for f in filas.filter_map(|l| l.split(" |").next()) {
+        let texto = format!("# P\nCuando: alguien {f}\n\n== Uno ==\n{{objetivo}}.\n-> Fin\n");
+        leer(&c, &texto).unwrap_or_else(|e| panic!("{f}: {e}"));
+    }
     // Las preguntas, con alguien adelante y con lo que les falta detrás.
     let preguntas = guia
         .split("## Lo que se puede preguntar")

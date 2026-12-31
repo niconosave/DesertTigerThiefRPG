@@ -1,6 +1,6 @@
 # Eventos en el mundo, motivos y asedios
 
-Estado: **en discusión** (2026-12-31). Sin código. Es el diseño de cómo la guerra entre
+Estado: **en curso** (2026-12-31). Hecho el paso 1 de §10, los momentos. Es el diseño de cómo la guerra entre
 Zarabad y Nuris ocurre sola, y de cómo la vive el jugador sea quien sea. Lo marcado
 *(agregado mío)* es propuesta del asistente. Las definiciones de cada pieza están en
 [las piezas del juego](../piezas-del-juego.md).
@@ -289,6 +289,8 @@ Se revisó el 2026-12-31, leyéndolo y con una prueba temporal.
 | Al terminar un viaje, la fecha todavía es la de salida | En la prueba, llegó el 5 de febrero y el evento creía que era 31 de enero. |
 | Un evento que cambia el grupo en medio de un viaje **termina el juego con un error** | Debería avisar al cargar el archivo, no cortar la partida. |
 
+**Arreglado el mismo día,** menos una parte: ver §8.2.
+
 **Conclusión:** la base sirve y no hay que rehacerla, pero todavía no soporta este diseño.
 Reaccionar a la acción depende de los dos primeros puntos.
 
@@ -307,6 +309,22 @@ En lugar de: lo que haría el asedio
 
 Los puntos de cada acción serían cuatro: antes de empezar, mientras dura, al terminar pero
 antes de los cambios, y después. El tercero es el que permite reemplazar.
+
+### 8.2. Lo que se hizo (2026-12-31)
+
+- **El evento sabe qué acción fue, quién la hizo, sobre quién o dónde, y si se logró.** Se
+  escribe `Cuando: alguien rescata a Tamin`, `alguien está por viajar a Nuris` o `alguien no
+  logra robar algo`. Sirve para viajar, atacar, rescatar, robar y acampar.
+- **Vale para los NPC.** Por ahora solo viajan.
+- **Se pone en lugar de la acción** con `> la acción no ocurre`, antes de que empiece.
+- **La fecha** ya es la del final cuando la acción termina.
+- **Cambiar el grupo en medio de un viaje** lo corta ahí, sin error.
+
+**Queda para el asedio:** ponerse en lugar de los cambios *al terminar*. En las acciones de
+hoy los cambios ocurren durante el combate mismo, así que al final ya no hay nada que
+reemplazar. El asedio se arma con ese momento desde el principio.
+
+Cómo se escribe: [guía para escribir eventos](../guia-para-escribir-eventos.md).
 
 ## 9. Lo que falta decidir
 
@@ -328,7 +346,7 @@ El usuario pidió empezar por lo más básico, de lo que depende lo demás. El d
 
 | | Qué | Por qué en ese lugar |
 |---|---|---|
-| 1 | **Los momentos** (§8) | Todo lo que reacciona a una acción depende de esto. |
+| 1 | ~~**Los momentos** (§8)~~ Hecho (§8.2) | Todo lo que reacciona a una acción depende de esto. |
 | 2 | **El evento en el mundo** (§4), probado con la guerra | El asedio va a ser uno, y las relaciones apuntan a él. |
 | 3 | **Viajar,** para los NPC y los colectivos, con sus días | La flota tiene que poder llegar. |
 | 4 | **Asediar** (§5), con el proceso de la ciudad que cambia de manos | Usa los tres anteriores. |

@@ -474,11 +474,12 @@ pub(crate) fn cargar(
                 .map(|p| p.clave().to_owned())
                 .to_vec(),
                 Cuando::Hecho(_) => vec![ClasePunto::AccionTerminada.clave().to_owned()],
+                Cuando::Accion(a) => vec![a.punto().clave().to_owned()],
                 Cuando::Fecha(_) => vec![],
             },
             fecha: match relato.cuando {
                 Cuando::Fecha(f) => Some(f),
-                Cuando::Punto(_) | Cuando::Hecho(_) => None,
+                Cuando::Punto(_) | Cuando::Hecho(_) | Cuando::Accion(_) => None,
             },
             relato: Some(relato),
             ..Definicion::default()

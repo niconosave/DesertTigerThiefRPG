@@ -560,14 +560,16 @@ fn acampar_y_cierre_ofrecen_sus_puntos_sin_repetir_el_dia() {
     p.procesar(IntencionFrontend::AbandonarCampamento { campamento: v.id })
         .unwrap();
     assert!(matches!(p.vista(),VistaSesion::PresentandoEvento(v) if v.evento=="cierre"));
-    assert_eq!(p.mundo.fecha(), inicial);
-    seguir(&mut p, 0);
-    assert!(matches!(p.vista(),VistaSesion::PresentandoEvento(v) if v.evento=="npc"));
+    // El día ya pasó cuando se cuenta cómo terminó.
     let finalizada = p.mundo.fecha();
     assert_ne!(finalizada, inicial);
+    seguir(&mut p, 0);
+    assert!(matches!(p.vista(),VistaSesion::PresentandoEvento(v) if v.evento=="npc"));
+    assert_eq!(p.mundo.fecha(), finalizada);
     seguir(&mut p, 0);
     assert!(matches!(p.vista(), VistaSesion::Disponible(_)));
     assert_eq!(p.mundo.fecha(), finalizada);
 }
 
 mod colectivos_pruebas;
+mod momentos_pruebas;

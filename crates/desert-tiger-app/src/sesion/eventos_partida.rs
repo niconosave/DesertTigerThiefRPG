@@ -1,9 +1,16 @@
 use super::*;
-use crate::eventos::coordinador::Salida;
+use crate::eventos::coordinador::{Coordinador, Salida};
+use crate::fase_npc;
+use desert_tiger_core::acciones::SolicitudAccion;
 use desert_tiger_core::acciones::intervenciones::{
     self as motor, ClasePunto, ContextoIntervencion, IdIntervencion, ResolucionPunto, SalidaMotor,
 };
 
+/// Lo que van haciendo los NPC en su turno.
+#[derive(Default)]
+pub(super) struct TurnoNpc {
+    resumen: ResumenNpc,
+}
 pub(super) enum Continuacion {
     IniciarRecuperacion(crate::IdObjeto),
     IniciarRescate(IdActor),
@@ -13,7 +20,11 @@ pub(super) enum Continuacion {
     AntesNpc,
     Motor(IdIntervencion),
     Restaurar(Box<VistaSesion>),
-    Cerrar(desert_tiger_core::TiempoAccion),
+    Cerrar,
+    /// Un NPC está por hacer algo: el índice de su conducta y qué.
+    NpcPorHacer(usize, SolicitudAccion),
+    /// Ya lo hizo.
+    NpcHizo(usize),
     DespuesNpc,
     Disponible,
 }
@@ -32,7 +43,89 @@ impl Partida {
                 fecha: self.mundo.fecha(),
                 fraccion: self.resto,
             },
+            logrado: None,
         }
+    }
+    /// Abre un momento de la acción de un NPC. Si ningún evento espera nada
+    /// ahí, sigue de largo.
+    fn abrir_ajeno(
+        &mut self,
+        (clase, logrado): (ClasePunto, Option<bool>),
+        SolicitudAccion::Viajar { actor, destino }: SolicitudAccion,
+        continuar: Continuacion,
+    ) -> Result<(), String> {
+        let mut ctx = self.contexto_sesion(clase);
+        ctx.actor = actor;
+        ctx.accion = Some("viajar");
+        ctx.objetivo = Some(desert_tiger_core::ExtremoRelacion::Lugar(destino));
+        ctx.lugar = self.mundo.ubicacion_actor(actor).ok_or("NPC sin lugar")?;
+        ctx.participantes = std::iter::once(actor)
+            .chain(self.mundo.grupo_de(actor).integrantes().iter().copied())
+            .collect();
+        ctx.logrado = logrado;
+        self.eventos.ajena = true;
+        self.abrir_eventos(ctx, continuar)
+    }
+    /// Sigue el turno de los NPC desde la conducta con ese número.
+    fn seguir_turno_npc(&mut self, desde: usize) -> Result<(), String> {
+        for i in desde..self.contenido.politicas().len() {
+            let Some(solicitud) = fase_npc::decidir(
+                &self.mundo,
+                fase_npc::en_orden(self.contenido.politicas())[i],
+                self.contenido.claves(),
+                &mut self.turno_npc.resumen,
+            )
+            .map_err(|e| e.0)?
+            else {
+                continue;
+            };
+            if Coordinador::escucha(self.contenido.eventos(), ClasePunto::ViajarInicio) {
+                return self.abrir_ajeno(
+                    (ClasePunto::ViajarInicio, None),
+                    solicitud,
+                    Continuacion::NpcPorHacer(i, solicitud),
+                );
+            }
+            if self.actuar_npc(i, solicitud)? {
+                return Ok(());
+            }
+        }
+        let resumen = std::mem::take(&mut self.turno_npc).resumen;
+        self.publicar_turno_npc((!resumen.entradas().is_empty()).then_some(resumen))
+            .map_err(FalloCierreAccion::detalle)?;
+        self.abrir_eventos(
+            self.contexto_sesion(ClasePunto::FaseNpcTerminada),
+            Continuacion::DespuesNpc,
+        )
+    }
+    /// El NPC hace lo que decidió. Con `true`, se abrió un evento que sigue el
+    /// turno cuando termine.
+    fn actuar_npc(&mut self, i: usize, solicitud: SolicitudAccion) -> Result<bool, String> {
+        let inicio = InstanteAccion {
+            fecha: self.mundo.fecha(),
+            fraccion: self.resto,
+        };
+        let logrado = fase_npc::realizar(
+            &mut self.mundo,
+            solicitud,
+            &self.rumbos,
+            inicio,
+            self.azar.as_mut(),
+            &mut self.turno_npc.resumen,
+        )
+        .map_err(|e| e.0)?;
+        let Some(logrado) = logrado else {
+            return Ok(false);
+        };
+        if !Coordinador::escucha(self.contenido.eventos(), ClasePunto::AccionTerminada) {
+            return Ok(false);
+        }
+        self.abrir_ajeno(
+            (ClasePunto::AccionTerminada, Some(logrado)),
+            solicitud,
+            Continuacion::NpcHizo(i),
+        )?;
+        Ok(true)
     }
     pub(super) fn abrir_eventos(
         &mut self,
@@ -89,6 +182,7 @@ impl Partida {
                     return Err("el evento retiene al jugador en un viaje pendiente".into());
                 }
                 if activa
+                    && !interrumpir
                     && m.actor(m.actor_jugador())
                         .is_none_or(|a| a.ubicacion() != ubicacion_directa)
                 {
@@ -215,12 +309,24 @@ impl Partida {
                         Continuacion::Disponible,
                     ),
                     Continuacion::AntesNpc => {
-                        self.ejecutar_npc_cierre()
-                            .map_err(FalloCierreAccion::detalle)?;
-                        self.abrir_eventos(
-                            self.contexto_sesion(ClasePunto::FaseNpcTerminada),
-                            Continuacion::DespuesNpc,
-                        )
+                        self.turno_npc = TurnoNpc::default();
+                        self.seguir_turno_npc(0)
+                    }
+                    Continuacion::NpcPorHacer(i, solicitud) => {
+                        self.eventos.ajena = false;
+                        // El evento pudo matarlo, apresarlo o darle otro lugar.
+                        let puede = !interrumpir && {
+                            let SolicitudAccion::Viajar { actor, .. } = solicitud;
+                            fase_npc::puede_actuar(&self.mundo, actor)
+                        };
+                        if puede && self.actuar_npc(i, solicitud)? {
+                            return Ok(());
+                        }
+                        self.seguir_turno_npc(i + 1)
+                    }
+                    Continuacion::NpcHizo(i) => {
+                        self.eventos.ajena = false;
+                        self.seguir_turno_npc(i + 1)
                     }
                     Continuacion::Motor(id) => {
                         let e = self.ejecucion.as_mut().ok_or("viaje suspendido ausente")?;
@@ -253,9 +359,8 @@ impl Partida {
                             Ok(())
                         }
                     }
-                    Continuacion::Cerrar(t) => {
-                        self.concluir_accion_directa(t)
-                            .map_err(FalloCierreAccion::detalle)?;
+                    Continuacion::Cerrar => {
+                        self.limpiar_accion();
                         self.abrir_fechas(self.inicio, false, Continuacion::AntesNpc)
                     }
                     Continuacion::DespuesNpc => self.abrir_eventos(
