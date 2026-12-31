@@ -1,7 +1,8 @@
 # Eventos que se leen como un cuento
 
-Estado: **propuesta, sin código** (2026-12-30). Espera el visto bueno del
-usuario. Es la etapa 2 de
+Estado: ~~propuesta, sin código~~ **el formato tiene el visto bueno**
+(2026-12-30) y se está programando (§17). La tabla de las heridas y el cautiverio
+(§20) es una propuesta y lo espera. Es la etapa 2 de
 [eventos para un mundo que anda solo](./eventos-para-un-mundo-que-anda-solo.md)
 (§4). La forma de escribir es toda propuesta del asistente; lo que ya decidió el
 usuario está en §1 y en §14. Le gusta la sintaxis, con dudas sobre la lógica
@@ -546,3 +547,113 @@ Cada una con su commit:
 3. **Esperar y los eventos por papel** (§16), con unos pocos de muestra: el
    rescate de la madre, uno por papel para el preso, uno para las heridas y el
    final en la prisión.
+
+## 18. Segunda respuesta del usuario (2026-12-30)
+
+- **El formato:** está contento con lo que vio, y para lo que no vio confía en el
+  criterio del asistente.
+- **Papeles que el juego tiene que encontrar.** Muchas veces el que escribe no sabe
+  quién va a estar. El evento usa un papel y el juego busca quién lo ocupa. También
+  puede hacer falta:
+  - **una referencia que nadie conoce de antemano:** «la persona que mató al
+    dragón Fafnir»;
+  - **cambiar muchas cosas sin nombrarlas:** «todas las personas en la ciudad de
+    Nuris son apresadas».
+  Hacen falta en el juego muchas funciones que encuentren información y
+  referencias para que los eventos las usen.
+- **Los eventos genéricos** le gustan pero no lo convencen: un evento genérico
+  tiene un significado genérico. No se opone, porque un poco es mejor que nada.
+- **El gran problema:** lo que se repite necesita soluciones que se repitan, y eso
+  le quita importancia. Si estar herido o preso se resuelve fácil, no pesa.
+- **Por qué el juego es corto y sin vuelta atrás.** Se termina en unas pocas
+  horas, y así las cosas pueden salir muy mal: el jugador solo perdió un par de
+  horas.
+- **Dos ideas para resolverlo:**
+  1. los eventos genéricos no son infinitos. Llega un momento en que ser herido o
+     capturado ya no tiene arreglo;
+  2. una **tabla como la de *Mordheim***. Ahí la banda es la misma entre combates.
+     Al que cae se le tira después en una tabla, con dos dados de 6 leídos como un
+     número de dos cifras: puede recuperarse, quedar con una secuela (rengo, ciego)
+     o, en los peores casos, morir. Lo mismo para el prisionero: puede escaparse, o
+     pueden pasar 10 años.
+- **Lo mejor de esa tabla:** los personajes juntaban secuelas y se volvían únicos.
+  A veces una secuela era beneficiosa.
+
+## 19. Encontrar a quién *(agregado mío)*
+
+Un papel se llena con una **búsqueda**, y una búsqueda se puede usar en cualquier
+lugar donde va un nombre.
+
+```
+Papeles:
+  matador: quien mató a Fafnir
+  carcelero: quien tiene preso al protagonista
+  viejo amigo: alguien que está en Nuris y es navegante
+```
+
+Para muchos a la vez, `Para cada`:
+
+```
+- Para cada persona que está en Nuris y no es guerrero:
+  > esa persona queda presa de Zahrim
+```
+
+- Las búsquedas salen de lo mismo que las condiciones: cómo es, dónde está y con
+  quién tiene una relación. No hay una función por pregunta: toda relación se
+  puede preguntar de los dos lados.
+- **Si no hay nadie** para un papel, el evento no salta.
+- **Si hay varios,** va el primero que cumple, siempre en el mismo orden; cuando
+  exista el dado de los eventos (parte 2) se podrá pedir uno al azar.
+- **El límite:** solo se encuentra lo que quedó en el mundo. «Quien mató a
+  Fafnir» funciona porque la muerte deja la relación «matado por». «Quien incendió
+  Zarabad» necesita que el incendio deje algo parecido.
+
+## 20. La tabla de las heridas y del cautiverio *(propuesta, espera visto bueno)*
+
+Tomo la segunda idea del usuario, y resuelve también la primera.
+
+### 20.1. Es un evento más
+
+La tabla se escribe en un archivo con el formato de siempre. No hace falta otro
+sistema, y cada fila puede llevar a una escena, no solo a un resultado.
+
+### 20.2. Las heridas
+
+Después del combate, cada uno que terminó herido tira, sea del jugador o NPC. El
+que quedó incapacitado tira con desventaja. De mejor a peor:
+
+- **se recupera** y no queda nada;
+- **se endurece:** sale mejor de lo que estaba;
+- **una secuela:** rengo, tuerto, mano torpe, una cicatriz que asusta, miedo al que
+  lo hirió, odio por el que lo hirió;
+- **la herida no cierra:** sigue herido y vuelve a tirar más adelante;
+- **muere.**
+
+### 20.3. Por qué no le quita importancia
+
+- **Cada tirada puede salir muy mal**, así que ser herido nunca es barato.
+- **No es infinito.** Cada secuela que ya tiene empeora la próxima tirada. El que
+  sobrevivió a cinco combates es único, y está cerca del final.
+- **La secuela es lo que le da el significado.** Es una característica de la ficha,
+  así que los eventos la pueden usar: al rengo se le cierran unas opciones y se le
+  abren otras, y alguien puede reconocer la cicatriz. La tabla es mecánica; lo que
+  deja se vuelve historia.
+
+### 20.4. El cautiverio
+
+Se tira **una sola vez**, al caer preso, y el jugador no ve el resultado: solo ve
+pasar los días.
+
+- se escapa enseguida;
+- se escapa después de meses o años;
+- lo venden como esclavo;
+- pasan diez años;
+- no sale nunca.
+
+Mientras espera puede llegar un evento escrito para él, como el de la madre de
+Ashur, y ese gana sobre la tabla. Cada captura empeora la siguiente.
+
+### 20.5. Los genéricos
+
+Los de §16.4 quedan como algunas filas de estas tablas («alguien vino»), y cada
+uno puede salir una sola vez por partida.
