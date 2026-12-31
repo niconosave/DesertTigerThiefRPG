@@ -63,7 +63,7 @@ pub use fase_npc::{
 pub use sesion::{
     AccionDisponible, CausaIndisponibilidad, CodigoErrorCrearPartida, CodigoFatalSesion,
     ConfiguracionPartida, ErrorCrearPartida, FilaCombatePrueba, ErrorIntencion, IdDecisionVista, IdFragmento,
-    IdOpcionVista, IntencionFrontend, Partida, VistaActor, VistaDecision, VistaFatal,
+    IdOpcionVista, IntencionFrontend, Partida, VistaActor, VistaDecision, VistaFatal, VistaFin,
     VistaFragmento, VistaLugar, VistaMapa, VistaMundo, VistaOpcionDecision, VistaProgresoViaje,
     VistaSesion,
 };

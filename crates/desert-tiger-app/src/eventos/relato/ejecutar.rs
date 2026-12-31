@@ -29,8 +29,17 @@ pub(crate) struct Memoria {
     /// entonces.
     antes: Option<(BTreeMap<IdActor, u8>, BTreeSet<IdActor>)>,
     hechos: Vec<(Hecho, IdActor)>,
+    /// Los que ya estaban muertos al empezar.
+    muertos: Option<BTreeSet<IdActor>>,
+    /// Cómo terminó la partida, si un evento la terminó.
+    pub desenlace: Option<Desenlace>,
     /// Qué evento ya atendió qué hecho.
     atendidos: BTreeSet<(String, Hecho, IdActor)>,
+}
+#[derive(Clone, Debug)]
+pub(crate) struct Desenlace {
+    pub titulo: String,
+    pub gana: bool,
 }
 #[derive(Clone, Debug)]
 struct Espera {
@@ -58,6 +67,14 @@ fn heridas(mundo: &Mundo) -> BTreeMap<IdActor, u8> {
         })
         .collect()
 }
+fn muertos(mundo: &Mundo) -> BTreeSet<IdActor> {
+    mundo
+        .actores()
+        .iter()
+        .filter(|a| a.caracteristicas().any(|c| c.como_str() == "muerto"))
+        .map(|a| a.id())
+        .collect()
+}
 fn presos(mundo: &Mundo) -> BTreeSet<IdActor> {
     mundo
         .actores()
@@ -78,13 +95,16 @@ impl Memoria {
                 .chain(p.difference(presos).map(|&a| (Hecho::CaePreso, a)))
                 .collect();
         }
-        self.atendidos.clear();
+        self.muertos.get_or_insert_with(|| muertos(mundo));
+        // Una muerte pasa una sola vez en la partida.
+        self.atendidos.retain(|(_, h, _)| *h == Hecho::Muere);
         self.antes = Some((h, p));
     }
     /// El que se curó o quedó libre puede volver a caer. Al empezar la partida,
     /// anota cómo está cada uno.
     pub fn olvidar_curados(&mut self, mundo: &Mundo) {
         let (h, p) = (heridas(mundo), presos(mundo));
+        self.muertos.get_or_insert_with(|| muertos(mundo));
         let Some((heridas, presos)) = &mut self.antes else {
             self.antes = Some((h, p));
             return;
@@ -422,7 +442,11 @@ impl Mirada<'_> {
                 .ok_or_else(|| "esa persona no está en ningún lugar".to_owned())
         };
         Ok(match c {
-            Cambio::Anotar { .. } | Cambio::Borrar(_) | Cambio::Sumar { .. } => vec![],
+            Cambio::Anotar { .. }
+            | Cambio::Borrar(_)
+            | Cambio::Sumar { .. }
+            | Cambio::Terminar(_) => vec![],
+            Cambio::Seguir(a) => vec![Op::CambiarJugador { actor: persona(a)? }],
             Cambio::Caracteristica(a, c, presente) => vec![Op::CambiarCaracteristicaElemento {
                 elemento: self.exigir(*a)?,
                 caracteristica: c.clone(),
@@ -604,11 +628,23 @@ impl Bloque {
         let Cuando::Hecho(hecho) = self.cuando else {
             return self.empezar_con(None, mundo, memoria);
         };
+        if hecho == Hecho::Muere {
+            // Se mira en el momento: la muerte puede venir de otro evento.
+            let antes = memoria.muertos.get_or_insert_with(|| muertos(mundo));
+            let nuevos: Vec<_> = muertos(mundo).difference(antes).copied().collect();
+            return nuevos.into_iter().find_map(|quien| {
+                memoria
+                    .atendidos
+                    .insert((clave.to_owned(), hecho, quien))
+                    .then(|| self.empezar_con(Some(quien), mundo, memoria))?
+            });
+        }
         // Cada hecho pasa una vez por cada evento que lo espera.
         for (h, quien) in memoria.hechos.clone() {
             let vigente = match h {
                 Hecho::QuedaHerido => heridas(mundo).contains_key(&quien),
                 Hecho::CaePreso => mundo.preso(quien),
+                Hecho::Muere => false,
             };
             if h == hecho
                 && vigente
@@ -757,6 +793,12 @@ impl Bloque {
                                 &mut e.notas
                             }
                             .insert(nota.clone(), 1);
+                        }
+                        Cambio::Terminar(gana) => {
+                            memoria.desenlace = Some(Desenlace {
+                                titulo: self.titulo.clone(),
+                                gana: *gana,
+                            });
                         }
                         Cambio::Borrar(nota) => {
                             e.notas.remove(nota);

@@ -55,9 +55,9 @@ mensajero: Me dijeron que se la diera a usted y a nadie más.
 **Momentos:** puede elegir qué hacer · empieza un viaje · empieza un ataque ·
 empieza un rescate · empieza un robo · viaja entre dos lugares · llega a destino ·
 acampa · termina una acción · termina el turno de los demás · pasa el tiempo (es lo
-mismo que el anterior) · alguien queda herido · alguien cae preso.
+mismo que el anterior) · alguien queda herido · alguien cae preso · alguien muere.
 
-Con los dos últimos, el protagonista es quien cayó, sea el jugador o no. Si querés
+Con los tres últimos, el protagonista es quien cayó, sea el jugador o no. Si querés
 que sea solo para uno, poné su nombre en `Protagonista:`.
 
 **Papeles y protagonista** se llenan así:
@@ -207,6 +207,24 @@ Sin nadie adelante:
   `> borrar: mintió`. Se olvida al terminar el evento. Con `en el mundo` dura toda
   la partida: `> anotar en el mundo: mintió`, `> sumar 1 en el mundo a fama`.
 - **Reusar:** `> hacer: Otra escena` pasa por esa escena y vuelve.
+
+## Terminar la partida, o seguir con otro
+
+Lo decide quien escribe:
+
+- `> el jugador gana` termina la partida ganada.
+- `> la historia termina` la termina sin ganar.
+- `> la historia sigue con Nadin` hace que el jugador pase a ser Nadin. Tiene que
+  estar vivo y en el mapa.
+
+El título del evento es el título del final. Lo que falte de la escena se muestra
+antes, y después viene el epílogo, que el juego arma solo con lo que pasó: qué fue
+de cada uno y quién gobierna cada ciudad.
+
+Si el personaje del jugador muere y ningún evento hace seguir la historia, la
+partida termina. Para designar quién puede seguir a alguien se escribe un evento con
+`Cuando: alguien muere`, como
+[la muerte de Ashur](../content/base/events/finales/la_muerte_de_ashur.evento).
 
 ## Todavía no se puede
 

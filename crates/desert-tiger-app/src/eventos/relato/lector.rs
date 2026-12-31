@@ -39,9 +39,10 @@ const PUNTOS: [(&str, ClasePunto); 11] = [
 ];
 /// Lo que el formato va a tener y el juego todavía no sabe hacer.
 const FUTURO: [&str; 1] = ["dura:"];
-const HECHOS: [(&str, Hecho); 2] = [
+const HECHOS: [(&str, Hecho); 3] = [
     ("alguien queda herido", Hecho::QuedaHerido),
     ("alguien cae preso", Hecho::CaePreso),
+    ("alguien muere", Hecho::Muere),
 ];
 
 fn arbol(lineas: Vec<Nodo>) -> Vec<Nodo> {
@@ -842,7 +843,7 @@ fn leer(
             clase: Clase::Persona,
             papel: 0,
             condicion: Condicion::Todas(vec![]),
-            vivos: true,
+            vivos: !matches!(cuando, Cuando::Hecho(Hecho::Muere)),
         });
     }
     l.huecos = papeles.len();

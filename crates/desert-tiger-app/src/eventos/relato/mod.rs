@@ -8,7 +8,7 @@ mod nombres;
 #[cfg(test)]
 mod pruebas;
 
-pub(crate) use ejecutar::{Estado, Memoria, Parada};
+pub(crate) use ejecutar::{Desenlace, Estado, Memoria, Parada};
 pub(crate) use lector::leer_todos;
 pub(crate) use nombres::Nombres;
 
@@ -117,6 +117,10 @@ pub(super) enum Cambio {
     Entrar(Ref, Ref),
     Salir(Ref, Ref),
     Encabezar(Ref, Ref),
+    /// La partida sigue con otro personaje.
+    Seguir(Ref),
+    /// La partida termina; con `true`, el jugador ganó.
+    Terminar(bool),
 }
 #[derive(Clone, Debug)]
 pub(super) enum Parte {
@@ -174,6 +178,7 @@ pub(crate) enum Cuando {
 pub(crate) enum Hecho {
     QuedaHerido,
     CaePreso,
+    Muere,
 }
 /// De mejor a peor, con las veces de cada cien que sale bien. El jugador no ve
 /// ni la palabra ni el número.

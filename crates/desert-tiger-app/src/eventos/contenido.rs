@@ -465,6 +465,14 @@ pub(crate) fn cargar(
             prioridad: if relato.primero { 100 } else { 0 },
             puntos: match relato.cuando {
                 Cuando::Punto(p) => vec![p.clave().to_owned()],
+                // La muerte puede venir de cualquier evento: se mira en los tres.
+                Cuando::Hecho(relato::Hecho::Muere) => [
+                    ClasePunto::AccionTerminada,
+                    ClasePunto::FaseNpcTerminada,
+                    ClasePunto::Disponible,
+                ]
+                .map(|p| p.clave().to_owned())
+                .to_vec(),
                 Cuando::Hecho(_) => vec![ClasePunto::AccionTerminada.clave().to_owned()],
                 Cuando::Fecha(_) => vec![],
             },

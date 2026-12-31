@@ -4,6 +4,7 @@ mod ataque;
 mod encuadre;
 mod espera;
 mod eventos_partida;
+mod fin;
 #[cfg(test)]
 mod eventos_pruebas;
 #[cfg(test)]
@@ -154,8 +155,17 @@ pub enum VistaSesion {
     Fatal(VistaFatal),
     /// Al final de los combates de prueba: una fila por combate.
     ResultadosCombates(Vec<FilaCombatePrueba>),
+    /// La partida terminó.
+    Fin(VistaFin),
     /// La viñeta antes del combate (contrato 21).
     Preparacion(Box<VistaPreparacion>),
+}
+/// El epílogo: cómo terminó y qué fue de cada uno.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VistaFin {
+    pub titulo: String,
+    pub gana: bool,
+    pub texto: String,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VistaMundo {
@@ -1961,7 +1971,7 @@ mod pruebas {
                 VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                     panic!("vista inesperada durante Viajar")
                 }
-                VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                VistaSesion::ResultadosCombates(_) | VistaSesion::Fin(_) | VistaSesion::Preparacion(_) => {
                     panic!("resultados inesperados")
                 }
                 VistaSesion::Fatal(f) => panic!("{}", f.mensaje),
@@ -2040,7 +2050,7 @@ mod pruebas {
                         VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                             panic!("vista inesperada durante Viajar")
                         }
-                        VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                        VistaSesion::ResultadosCombates(_) | VistaSesion::Fin(_) | VistaSesion::Preparacion(_) => {
                     panic!("resultados inesperados")
                 }
                         VistaSesion::Fatal(f) => {
@@ -2085,7 +2095,7 @@ mod pruebas {
                     VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                         panic!("vista inesperada durante Viajar")
                     }
-                    VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                    VistaSesion::ResultadosCombates(_) | VistaSesion::Fin(_) | VistaSesion::Preparacion(_) => {
                     panic!("resultados inesperados")
                 }
                     VistaSesion::Fatal(f) => panic!("{}", f.mensaje),

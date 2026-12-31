@@ -160,6 +160,11 @@ impl Partida {
     }
     pub(super) fn terminar_cierre(&mut self) -> Result<(), String> {
         self.cierre = None;
+        // Nadie sigue la historia del que murió.
+        if self.mundo_visible.causa_indisponibilidad == Some(CausaIndisponibilidad::JugadorMuerto) {
+            self.terminar_partida();
+            return Ok(());
+        }
         if let Some(e) = self.espera.as_ref() {
             let compatible = self.quien_ordena() == Some(e.quien)
                 && self.mundo_visible.causa_indisponibilidad.is_none();

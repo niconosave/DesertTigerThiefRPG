@@ -1,0 +1,29 @@
+# La muerte de Ashur
+
+// Quién puede seguir la historia de quién lo decide el que escribe, a mano. Si
+// nadie la sigue, la partida termina. Para sumar a otra persona, otra opción.
+
+Cuando: alguien muere
+Protagonista: Ashur
+Primero: sí
+Si: Ashur es el jugador
+Si: Nadin está vivo
+
+== Lo que queda de Ashur ==
+Ashur murió sin volver a su trono. De todos los que dejó, Nadin es quien mejor
+sabe lo que quería.
+
+* Seguir la historia con Nadin
+  -> El que queda
+* Dejar que la historia termine acá
+  > la historia termina
+  -> Fin
+
+== El que queda ==
+> la historia sigue con Nadin
+- Para cada persona que mató a Ashur y no es Nadin:
+  > Nadin pasa a ser enemigo de esa persona
+
+Nadie te lo pidió. Pero mientras vos recuerdes el nombre de Ashur, su tío no
+terminó de ganar.
+-> Fin

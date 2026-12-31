@@ -1,0 +1,15 @@
+# El trono del Drâa
+
+// Final: Ashur recupera el trono. Provisorio: todavía ningún evento le da Ur
+// Eshan.
+
+Cuando: termina una acción
+Protagonista: Ashur
+Si: Ashur es el jugador y está vivo y gobierna Ur Eshan
+
+== El trono ==
+> el jugador gana
+
+Te sentás donde se sentaba tu padre. La sala está llena y nadie habla: esperan que
+digas algo.
+-> Fin

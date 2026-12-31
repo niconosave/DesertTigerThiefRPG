@@ -399,7 +399,8 @@ de la riqueza (§9).
      sí o sí en ciertas fechas, y así la guerra avanza como la escribimos
      (decisión del usuario, §7);
    - que las acciones disparen eventos.
-4. **El criterio de fin y el epílogo.**
+4. **El criterio de fin y el epílogo** — **primera versión hecha** (2026-12-30,
+   §11).
 5. **La crónica sin pantalla**, para probar.
 6. **Escribir muchos eventos simples para la zona, y jugar.** Entre ellos, un
    asedio y un diálogo largo, para probar los bloques *(ajuste propuesto)*.
@@ -650,3 +651,26 @@ usar los cambios de relaciones y características. Está en
   gobierna Nuris, sigue Zulema.
 - **Las noticias.** Lo que el jugador no vio se lo cuentan en cualquier lugar
   civilizado. Por ahora llegan el mismo día, sin importar la distancia.
+
+## 11. El fin de la partida (2026-12-30)
+
+Decisión del usuario:
+
+- **La partida termina cuando muere el personaje,** por ahora. La idea de fondo es
+  que otra persona, encontrada por sus relaciones, siga la misma historia. El
+  criterio no está pensado.
+- **Mientras tanto, los sucesores se designan a mano:** al príncipe lo puede seguir
+  Nadin, o más adelante su hermana, que todavía no existe en el juego.
+- **Ganar no depende de la guerra.** Lo dicen ciertos eventos: varios en los que el
+  príncipe recupera el trono, y otros que son un final aunque no lo recupere, como
+  vencer a su tío. Es una decisión arbitraria del diseñador, como la de un director
+  de cine.
+
+Lo que se hizo: un evento puede decir «el jugador gana», «la historia termina» o «la
+historia sigue con Nadin», y hay un epílogo con lo que fue de cada uno. En
+`content/base/events/finales/` está la muerte de Ashur, con la opción de seguir como
+Nadin, y tres finales de muestra. Esos tres todavía no se alcanzan jugando: ningún
+evento le da Ur Eshan a Ashur y el tío no está en el mapa.
+
+**Para después** (usuario): que el príncipe, cuando es parte de la tripulación de
+Dahran, participe de los eventos de la guerra.

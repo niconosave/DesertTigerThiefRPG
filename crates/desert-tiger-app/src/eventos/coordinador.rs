@@ -323,6 +323,10 @@ impl Coordinador {
             fecha_suceso: self.fecha_suceso,
         }))
     }
+    /// Cómo terminó la partida, si un evento la terminó.
+    pub fn desenlace(&self) -> Option<&super::relato::Desenlace> {
+        self.memoria.desenlace.as_ref()
+    }
     pub fn conducir(
         &mut self,
         mundo: &mut Mundo,
@@ -501,6 +505,14 @@ impl Coordinador {
             return Ok(Some(Salida::Vista(Box::new(v.clone()))));
         }
         let ctx = self.contexto.as_ref().ok_or("sin punto narrativo")?;
+        if self.activo.is_none() && self.memoria.desenlace.is_some() {
+            // La partida terminó: no pasa nada más.
+            self.contexto = None;
+            return Ok(Some(Salida::Fin {
+                omitir: false,
+                interrumpir: false,
+            }));
+        }
         if self.activo.is_none() && !self.agenda {
             match ctx.clase {
                 ClasePunto::AccionTerminada if !self.mirado => {

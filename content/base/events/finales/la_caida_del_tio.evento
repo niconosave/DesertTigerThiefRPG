@@ -1,0 +1,16 @@
+# La caída del tío
+
+// Final sin trono: el tío muere y Ashur sigue vivo. Provisorio: hoy el tío no
+// está en el mapa.
+
+Cuando: termina una acción
+Protagonista: Ashur
+Si: Ashur es el jugador y está vivo y no gobierna Ur Eshan
+Si: Hermano del rey está muerto
+
+== Sin corona ==
+> el jugador gana
+
+Tu tío está muerto. El trono quedó para otro, y te sorprende lo poco que te
+importa.
+-> Fin

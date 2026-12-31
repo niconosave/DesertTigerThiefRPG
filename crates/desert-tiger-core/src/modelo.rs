@@ -1568,6 +1568,7 @@ impl Mundo {
         let mut actores_virtuales = self.actores.clone();
         let mut colectivos_virtuales = self.colectivos.clone();
         let mut grupos_virtuales = self.grupos.clone();
+        let mut jugador = self.actor_jugador;
         let mut relaciones_virtuales = self.relaciones.clone();
         let mut por_actor = self.relaciones_por_actor.clone();
         let mut por_lugar = self.relaciones_por_lugar.clone();
@@ -1738,6 +1739,19 @@ impl Mundo {
                             caracteristica,
                         });
                     }
+                }
+                OperacionMundo::CambiarJugador { actor } => {
+                    let actual = resolver_actor(&actores_virtuales, actor)
+                        .ok_or(ErrorOperacionMundo::ActorDesconocido { actor })?;
+                    if actual.ubicacion == UbicacionActor::FueraDelEscenario
+                        || actual
+                            .caracteristicas
+                            .iter()
+                            .any(|c| c.como_str() == "muerto")
+                    {
+                        return Err(ErrorOperacionMundo::EstadoGrupoInconsistente);
+                    }
+                    jugador = actor;
                 }
                 OperacionMundo::SepararCompanero { actor, lugar } => {
                     let Some(lider) = lider_en(&grupos_virtuales, actor) else {
@@ -2209,6 +2223,7 @@ impl Mundo {
             sigue
         });
         let mut candidato = self.clone();
+        candidato.actor_jugador = jugador;
         candidato.miembros_por_colectivo =
             colectivos::indexar(&actores_virtuales, colectivos_virtuales.len());
         candidato.colectivos = colectivos_virtuales;
@@ -2266,6 +2281,10 @@ pub struct TrasladoConfirmado {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OperacionMundo {
+    /// La partida sigue con otro personaje, vivo y en el mapa.
+    CambiarJugador {
+        actor: IdActor,
+    },
     SituarElemento {
         elemento: ExtremoRelacion,
         destino: ExtremoRelacion,

@@ -175,6 +175,10 @@ impl Partida {
                     .continuacion_evento
                     .take()
                     .ok_or("continuación narrativa ausente")?;
+                if self.eventos.desenlace().is_some() {
+                    self.terminar_partida();
+                    return Ok(());
+                }
                 match continuar {
                     Continuacion::Encuentro => self.restaurar_encuentro(),
                     Continuacion::IniciarRecuperacion(objetivo) => {

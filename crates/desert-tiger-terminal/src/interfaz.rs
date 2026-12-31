@@ -1240,8 +1240,10 @@ impl Interfaz {
                 }
             }
             VistaSesion::EsperandoOrdenes(_) | VistaSesion::ProcesandoCierre { .. } => {}
-            VistaSesion::ResultadosCombates(_) if tecla == KeyCode::Enter => self.salir = true,
-            VistaSesion::ResultadosCombates(_) => {}
+            VistaSesion::ResultadosCombates(_) | VistaSesion::Fin(_) if tecla == KeyCode::Enter => {
+                self.salir = true
+            }
+            VistaSesion::ResultadosCombates(_) | VistaSesion::Fin(_) => {}
             VistaSesion::PresentandoEvento(_)
             | VistaSesion::EsperandoDecisionEvento(_)
             | VistaSesion::Acampando(_)
@@ -1657,6 +1659,14 @@ impl Interfaz {
             VistaSesion::Fatal(fatal) => {
                 self.dibujar_ventana(frame, region_mundo, "Error", &fatal.mensaje, None, recursos)
             }
+            VistaSesion::Fin(fin) => self.dibujar_ventana(
+                frame,
+                region_mundo,
+                &fin.titulo,
+                &fin.texto,
+                None,
+                recursos,
+            ),
             VistaSesion::ResultadosCombates(filas) => self.dibujar_ventana(
                 frame,
                 region_mundo,
@@ -2068,6 +2078,7 @@ impl Interfaz {
             }
             VistaSesion::Acampando(_)
             | VistaSesion::Fatal(_)
+            | VistaSesion::Fin(_)
             | VistaSesion::ResultadosCombates(_) => return None,
         };
         arte_en(id)
@@ -2176,6 +2187,7 @@ impl Interfaz {
                 .unwrap_or_default(),
             VistaSesion::Fatal(_) => "La sesión encontró un error fatal.".to_owned(),
             VistaSesion::ResultadosCombates(_) => "Combates de prueba: resultados".to_owned(),
+            VistaSesion::Fin(fin) => format!("Fin de la partida — {}", fin.titulo),
             VistaSesion::Disponible(mundo) => contexto_mundo(mundo),
             VistaSesion::PresentandoEvento(v) | VistaSesion::EsperandoDecisionEvento(v) => {
                 let opcion = v
@@ -2247,7 +2259,9 @@ impl Interfaz {
                     }
                     _ => " [Enter] Seguir  [Q] Salir".into(),
                 },
-                VistaSesion::ResultadosCombates(_) => " [Enter] Salir  [Q] Salir".into(),
+                VistaSesion::ResultadosCombates(_) | VistaSesion::Fin(_) => {
+                    " [Enter] Salir  [Q] Salir".into()
+                }
                 VistaSesion::EsperandoOrdenes(_) => {
                     " [Esc] Volver al campamento  [D] Desarrollo  [Q] Salir".into()
                 }
@@ -5648,6 +5662,28 @@ mod pruebas {
     }
 
     #[test]
+    fn el_final_muestra_el_epilogo_y_enter_sale() {
+        let (mut i, recursos, mut terminal) = preparar_inspector();
+        i.vista = VistaSesion::Fin(desert_tiger_app::VistaFin {
+            titulo: "La muerte de Ashur".into(),
+            gana: false,
+            texto: "Pasaron 40 días.\n\nAshur murió a manos de Zahrim.\nNadin vive.\n\nEn Nuris gobierna Miraz.".into(),
+        });
+        terminal.draw(|f| i.dibujar(f, &recursos)).unwrap();
+        let ancho = terminal.backend().buffer().area.width as usize;
+        let celdas = &terminal.backend().buffer().content;
+        let pantalla: Vec<String> = celdas
+            .chunks(ancho)
+            .map(|f| f.iter().map(|c| c.symbol()).collect())
+            .collect();
+        for texto in ["La muerte de Ashur", "Nadin vive.", "En Nuris gobierna Miraz."] {
+            assert!(pantalla.iter().any(|f| f.contains(texto)), "{texto}");
+        }
+        i.manejar_tecla(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert!(i.salir);
+    }
+
+    #[test]
     fn retratos_alternativos_se_proyectan_en_campamento_y_cada_vista_sin_modificar_partida() {
         let (interfaz, recursos, mut terminal) = preparar_inspector();
         let original = interfaz.partida.mundo_visible();
@@ -6064,7 +6100,9 @@ mod pruebas {
                 VistaSesion::Acampando(_) | VistaSesion::Encuentro(_) => {
                     panic!("vista inesperada durante Viajar")
                 }
-                VistaSesion::ResultadosCombates(_) | VistaSesion::Preparacion(_) => {
+                VistaSesion::ResultadosCombates(_)
+                | VistaSesion::Fin(_)
+                | VistaSesion::Preparacion(_) => {
                     panic!("resultados inesperados")
                 }
                 VistaSesion::Fatal(f) => panic!("{}", f.mensaje),

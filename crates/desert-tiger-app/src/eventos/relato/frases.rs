@@ -473,6 +473,14 @@ impl Lengua<'_> {
         if let Some((mundo, nota, n)) = suma(&s)? {
             return Ok(Cambio::Sumar { mundo, nota, n });
         }
+        match s.as_str() {
+            "la historia termina" => return Ok(Cambio::Terminar(false)),
+            "el jugador gana" | "el jugador gano" => return Ok(Cambio::Terminar(true)),
+            _ => {}
+        }
+        if let Some(r) = tras(&s, "la historia sigue con") {
+            return Ok(Cambio::Seguir(self.exigir(r)?));
+        }
         if let Some(r) = tras(&s, "el grupo de") {
             for (medio, entra) in [(" entra en ", true), (" sale de ", false)] {
                 if let Some((a, b)) = r.split_once(medio) {

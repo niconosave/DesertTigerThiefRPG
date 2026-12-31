@@ -437,3 +437,96 @@ fn la_guerra_avanza_sola_y_depende_de_quien_vive() {
         assert_eq!(gobierna("zulema", "nuris"), muere == Some("miraz"));
     }
 }
+/// La partida termina cuando muere el jugador, salvo que alguien siga su
+/// historia; y termina ganada cuando lo dice un evento.
+#[test]
+fn la_partida_termina_o_sigue_con_otro() {
+    let muere = |p: &mut Partida, k: &str| {
+        let claves = p.contenido.claves();
+        let actor = claves.actor_por_clave(k).unwrap();
+        let captor = claves.actor_por_clave("zahrim").unwrap();
+        p.mundo
+            .aplicar_lote(
+                LoteOperaciones::nuevo(vec![
+                    OperacionMundo::AnadirCaracteristicaActor {
+                        actor,
+                        caracteristica: desert_tiger_core::Caracteristica::nueva("muerto".into())
+                            .unwrap(),
+                    },
+                    OperacionMundo::CrearRelacion {
+                        tipo: desert_tiger_core::TipoRelacion::MatadoPor,
+                        origen: desert_tiger_core::ExtremoRelacion::Actor(actor),
+                        destino: desert_tiger_core::ExtremoRelacion::Actor(captor),
+                        mercancia: None,
+                    },
+                ])
+                .unwrap(),
+            )
+            .unwrap();
+        p.abrir_eventos(
+            p.contexto_sesion(ClasePunto::AccionTerminada),
+            eventos_partida::Continuacion::Disponible,
+        )
+        .unwrap();
+    };
+    let fin = |p: &Partida| match p.vista() {
+        VistaSesion::Fin(f) => f,
+        otra => panic!("{otra:?}"),
+    };
+    // Sigue con Nadin, y después muere también: ahí termina.
+    let mut p = nueva();
+    relatos(&mut p, 0);
+    let nadin = p.contenido.claves().actor_por_clave("sirviente").unwrap();
+    let zahrim = p.contenido.claves().actor_por_clave("zahrim").unwrap();
+    muere(&mut p, "principe_perdido");
+    relatos(&mut p, 0);
+    assert_eq!(p.mundo.actor_jugador(), nadin);
+    assert!(matches!(p.vista(), VistaSesion::Disponible(_)));
+    assert!(p.mundo.relaciones().iter().any(|r| {
+        r.tipo() == desert_tiger_core::TipoRelacion::EnemigoDe
+            && r.extremos()
+                == (
+                    desert_tiger_core::ExtremoRelacion::Actor(nadin),
+                    desert_tiger_core::ExtremoRelacion::Actor(zahrim),
+                )
+    }));
+    let dia = p.mundo.fecha();
+    p.procesar(IntencionFrontend::ComenzarCampamento).unwrap();
+    let VistaSesion::Acampando(v) = p.vista() else {
+        panic!()
+    };
+    p.procesar(IntencionFrontend::AbandonarCampamento { campamento: v.id })
+        .unwrap();
+    relatos(&mut p, 0);
+    assert!(p.mundo.fecha() > dia);
+    muere(&mut p, "sirviente");
+    relatos(&mut p, 0);
+    assert!(!fin(&p).gana);
+    assert!(p.procesar(IntencionFrontend::ComenzarCampamento).is_err());
+    // El jugador deja que termine.
+    let mut p = nueva();
+    relatos(&mut p, 0);
+    muere(&mut p, "principe_perdido");
+    relatos(&mut p, 1);
+    assert_eq!(fin(&p).titulo, "La muerte de Ashur");
+    // Nadie sigue la historia.
+    let mut p = nueva();
+    relatos(&mut p, 0);
+    p.mundo
+        .aplicar_lote(LoteOperaciones::uno(
+            OperacionMundo::AnadirCaracteristicaActor {
+                actor: nadin,
+                caracteristica: desert_tiger_core::Caracteristica::nueva("muerto".into()).unwrap(),
+            },
+        ))
+        .unwrap();
+    muere(&mut p, "principe_perdido");
+    relatos(&mut p, 0);
+    assert!(!fin(&p).gana);
+    // Ganar: el tío muere.
+    let mut p = nueva();
+    relatos(&mut p, 0);
+    muere(&mut p, "hermano_del_rey");
+    relatos(&mut p, 0);
+    assert!(fin(&p).gana);
+}

@@ -1,0 +1,15 @@
+# La promesa de Nadin
+
+// Final para quien siguió la historia de Ashur. Provisorio, como el anterior.
+
+Cuando: termina una acción
+Protagonista: Nadin
+Si: Nadin es el jugador y está vivo
+Si: Ashur está muerto
+Si: Hermano del rey está muerto
+
+== Por Ashur ==
+> el jugador gana
+
+El tío de Ashur está muerto. Decís el nombre de Ashur en voz alta, una sola vez.
+-> Fin
