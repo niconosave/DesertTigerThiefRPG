@@ -1489,7 +1489,11 @@ impl Partida {
                 let empeora = f.golpes > golpes_antes(&antes, f.id);
                 if activa
                     && empeora
-                    && let Some(autor) = autor_del_golpe(&nuevo.motor, f.id)
+                    && let Some(autor) = autor_del_golpe(&nuevo.motor, f.id).or_else(|| {
+                        // En una batalla a muerte lo remata el que manda.
+                        let remata = nuevo.motor.a_muerte && f.aliado && tag == "muerto";
+                        remata.then(|| nuevo.motor.objetivo_actor()).flatten()
+                    })
                     && let Some(tipo) = match tag {
                         "herido" => Some(TipoRelacion::HeridoPor),
                         "muerto" => Some(TipoRelacion::MatadoPor),

@@ -5,6 +5,7 @@
         (clave: "grande", nombre: "Grande", descripcion: "Un tesoro de gran valor: sostiene una guardia y una servidumbre numerosas."),
         (clave: "enorme", nombre: "Enorme", descripcion: "Una fortuna enorme, digna de un señor poderoso y de su corte."),
         (clave: "ogro", nombre: "Ogro", descripcion: "Criatura corpulenta de aspecto humanoide, distinta de los hombres y de la gente tigre."),
+        (clave: "espiritu", nombre: "Espíritu", descripcion: "No es una persona: usa el cuerpo de un muerto."),
         (clave: "incapacitado", nombre: "Fuera de combate", descripcion: "No puede combatir ni amenazar casillas. Puede ser transportado por un compañero."),
         (clave: "herido", nombre: "Herido", descripcion: "Sufre un golpe y no está en condiciones plenas."),
         (clave: "rengo", nombre: "Rengo", descripcion: "Una herida vieja le dejó una pierna mala. Nunca volvió a caminar igual."),

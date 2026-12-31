@@ -1,0 +1,12 @@
+(
+    clave: "el_ahogado",
+    nombre: "El Ahogado",
+    biografia: "Un espíritu maligno al servicio del tío de Ashur. No tiene cuerpo propio: se mete en el de los que mueren en el mar.",
+    ubicacion_inicial: EnLugar("ur_eshan"),
+    caracteristicas: ["espiritu", "guerreroPesado", "fuerte", "agil"],
+    relaciones: [
+        (tipo: Sirviente, destino: Actor("hermano_del_rey")),
+    ],
+    retrato: None,
+    politica: Ninguna,
+)

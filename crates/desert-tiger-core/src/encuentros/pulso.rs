@@ -209,6 +209,11 @@ impl Encuentro {
             && !progreso
             && self.grupo_sin_direccion_practicable();
         self.bloqueado = self.sin_progreso >= 8 || estancado;
+        if self.bloqueado && self.batalla.is_some() && self.desenlace.is_none() {
+            // En una batalla, no tener por dónde retirarse es perder.
+            self.evaluar_conclusion()?;
+            self.bloqueado = self.desenlace.is_none();
+        }
         if self.desenlace.is_none()
             && self.direccion.carrera.is_none()
             && self.bloqueado

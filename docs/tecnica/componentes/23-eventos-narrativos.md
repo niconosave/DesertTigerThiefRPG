@@ -753,6 +753,10 @@ contar meses artificialmente ni incrementar contadores por cada consulta.
 - `Encuentro::batalla` guarda cuántas de las primeras fichas son del grupo del
   jugador. Arranca en combate abierto, sin gobernante ofendido. Los guardias de la
   ciudad pelean del lado del grupo.
+- `A muerte: sí` pasa a `Encuentro::a_muerte`: si se pierde, los del lado del grupo
+  que no salieron mueren, y los mata el que manda enfrente. Sin eso, quedan presos.
+- En una batalla, retirarse y quedar trabado es perder: se evalúa en el mismo pulso
+  en que se detecta la traba.
 - Durante la batalla no se publican los momentos del encuentro
   (`encuentro.momento` y los demás), porque ya hay un evento abierto.
 - Al terminar la cadena de eventos se abre una vez más `accion.terminada`, para que

@@ -43,8 +43,11 @@ Revisión completa de la documentación: 2026-12-27.
   [PLAN-2026-094](../planes/completados/2026-12-23-94-combates-de-prueba.md), 4.3 y 6.
 - **En una batalla, los dos bandos pueden quedarse esperando** (2026-12-30): el
   grupo prepara la carga una y otra vez y no carga, y enfrente nadie sale. Pasó en
-  una de 37 batallas de prueba. El jugador puede retirarse. Y en un combate común,
-  si el grupo se retira y queda encerrado, la única opción es «Reintentar».
+  una de 37 batallas de prueba, y en una de las 20 de Nadin contra el Ahogado. El
+  jugador puede retirarse; si no tiene por dónde, pierde (2026-12-31). En un combate
+  común, si el grupo se retira y queda encerrado, la única opción es «Reintentar».
+- **La batalla se corta de golpe** (usuario, 2026-12-31): termina apenas cae el que
+  manda enfrente. Le falta un cierre. Por ahora no importa.
 - **Un rescate que no termina nunca** (2026-12-31): el grupo se retira, queda
   parado en un lugar alto y no baja; la única opción es «Reintentar». Pasó en 2 de
   las primeras 18 partidas de `--cronica` (la 9, rescatando a Farid, y la 16,

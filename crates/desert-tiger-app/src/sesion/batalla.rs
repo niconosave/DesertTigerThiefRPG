@@ -29,6 +29,7 @@ impl Partida {
                 jefe: pelea.jefe,
                 otros: pelea.otros.clone(),
                 soldados: pelea.soldados,
+                a_muerte: pelea.a_muerte,
                 hora: self.hora_del_ataque(),
             },
             mezclar(self.semilla, huella(clave)),
@@ -167,5 +168,98 @@ mod pruebas {
             }
         }
         panic!("siempre lo mismo: {ganadas} ganadas, {perdidas} perdidas");
+    }
+    /// Perder: el Ahogado mata a Ashur, la historia sigue con Nadin, y si
+    /// Nadin pierde la pelea a muerte, la partida termina.
+    fn servir_a_zahrim(semilla: u64) -> bool {
+        let c = crate::cargar_contenido(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
+        )
+        .unwrap();
+        let semilla = Some(semilla);
+        let mut p = Partida::nueva(&c, ConfiguracionPartida { semilla }).unwrap();
+        let actor = |k| c.claves().actor_por_clave(k).unwrap();
+        let (ashur, nadin) = (actor("principe_perdido"), actor("sirviente"));
+        let tiene = |p: &Partida, a, que| {
+            let a = p.mundo.actor(a).unwrap();
+            a.caracteristicas().any(|c| c.como_str() == que)
+        };
+        let zarabad = c.claves().lugar_por_clave("zarabad").unwrap();
+        let (mut gano, mut llego, mut trabada) = (None, false, false);
+        for _ in 0..200_000 {
+            let i = match p.vista() {
+                VistaSesion::PresentandoEvento(v) => {
+                    IntencionFrontend::ContinuarEvento { presentacion: v.id }
+                }
+                VistaSesion::EsperandoDecisionEvento(v) => IntencionFrontend::ResponderEvento {
+                    presentacion: v.id,
+                    opcion: v.opciones[0].id,
+                },
+                VistaSesion::ProcesandoCierre { token } => {
+                    IntencionFrontend::ContinuarCierre { token }
+                }
+                VistaSesion::Acampando(v)
+                    if gano.is_some() || v.libre && semilla.unwrap() % 2 == 0 =>
+                {
+                    IntencionFrontend::AbandonarCampamento { campamento: v.id }
+                }
+                VistaSesion::Acampando(v) => IntencionFrontend::EsperarOrdenes { campamento: v.id },
+                VistaSesion::EsperandoOrdenes(v) if gano.is_some() => {
+                    IntencionFrontend::CancelarEspera { espera: v.id }
+                }
+                VistaSesion::EsperandoOrdenes(v) => IntencionFrontend::AvanzarEspera {
+                    espera: v.id,
+                    intervalo: v.intervalo,
+                },
+                VistaSesion::Encuentro(v) => {
+                    let (id, paso) = (v.id, v.paso);
+                    if v.finalizado {
+                        assert_eq!(p.mundo.actor_jugador(), nadin);
+                        let motor = &p.ataque.as_ref().unwrap().motor;
+                        gano = Some(motor.desenlace == Some(Desenlace::Exito));
+                        IntencionFrontend::CerrarEncuentro { id, paso }
+                    } else if let Some(d) = v.decision {
+                        IntencionFrontend::ElegirEncuentro {
+                            id,
+                            paso,
+                            // Si se quedan esperándose, Nadin se retira.
+                            opcion: match d.opciones.iter().position(|o| o == "Retirarse") {
+                                Some(i) if std::mem::replace(&mut trabada, true) => i,
+                                _ => d.por_defecto,
+                            },
+                        }
+                    } else {
+                        IntencionFrontend::AvanzarEncuentro { id, paso }
+                    }
+                }
+                VistaSesion::Fin(f) => {
+                    assert!(!f.gana && tiene(&p, ashur, "muerto") && tiene(&p, nadin, "muerto"));
+                    assert_eq!(gano, Some(false));
+                    return false;
+                }
+                VistaSesion::Disponible(_) if gano.is_some() => {
+                    let gano = gano.unwrap();
+                    assert_eq!(gano, tiene(&p, actor("el_ahogado"), "muerto"));
+                    assert!(!tiene(&p, nadin, "muerto"));
+                    return true;
+                }
+                VistaSesion::Disponible(_) => {
+                    if !std::mem::replace(&mut llego, true) {
+                        p.mundo.trasladar(p.mundo.actor_jugador(), zarabad).unwrap();
+                    }
+                    assert!(p.mundo.fecha() < Fecha::nueva(2025, Mes::Junio, 1).unwrap());
+                    IntencionFrontend::ComenzarCampamento
+                }
+                otra => panic!("{otra:?}"),
+            };
+            p.procesar(i).unwrap();
+        }
+        panic!("no termina")
+    }
+    #[test]
+    fn el_ahogado_mata_a_ashur_y_despues_puede_matar_a_nadin() {
+        let vive = (0..20).filter(|&s| servir_a_zahrim(s)).count();
+        println!("Nadin sigue con vida en {vive} de 20");
+        assert!(vive < 10);
     }
 }

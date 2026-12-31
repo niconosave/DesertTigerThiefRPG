@@ -148,6 +148,8 @@ pub(super) struct Bandos {
     pub soldados: u8,
     pub aliados: Vec<Ref>,
     pub guardias: u8,
+    /// Los que caen, si se pierde, mueren.
+    pub a_muerte: bool,
 }
 /// El bloque es una lista de instrucciones con saltos.
 #[derive(Clone, Debug)]

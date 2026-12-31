@@ -710,6 +710,7 @@ impl Encuentro {
             bloqueado: false,
             invulnerables: false,
             batalla: None,
+            a_muerte: false,
             rival_disperso: false,
             vigias: BTreeMap::new(),
             alarma: false,

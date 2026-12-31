@@ -232,6 +232,11 @@ impl Encuentro {
                 return Ok(());
             }
         }
+        if self.a_muerte && !self.batalla_ganada() {
+            for f in self.fichas.iter_mut().filter(|f| f.aliado && !f.salio) {
+                f.golpes = 3;
+            }
+        }
         self.capturas = self.capturas_posibles();
         // Sin nadie con nombre vivo que se lo lleve, el capturado se da por
         // muerto (diseño «fichas que valen», §7.2).

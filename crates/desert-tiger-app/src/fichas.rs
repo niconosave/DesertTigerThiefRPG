@@ -759,7 +759,7 @@ mod pruebas {
         let (antes, _) = c.instanciar_estado().unwrap();
         let id = |i| IdActor::desde_posicion(i).unwrap();
         let ficha = |i| proyectar(&mundo, &c, ExtremoRelacion::Actor(id(i))).unwrap();
-        assert_eq!(mundo.actores().len(), 30);
+        assert_eq!(mundo.actores().len(), 31);
         {
             let actor = 3;
             let sirviente = ficha(actor);
@@ -838,7 +838,7 @@ mod pruebas {
             );
         }
         assert_eq!(mundo, antes);
-        assert_eq!(mundo.relaciones().len(), 294);
+        assert_eq!(mundo.relaciones().len(), 295);
     }
 
     #[test]

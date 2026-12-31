@@ -1,0 +1,20 @@
+# El juramento de Nadin
+
+// Sigue a «Lo que mandó el tío», si el jugador eligió seguir con Nadin.
+
+Cuando: pasa el tiempo
+Protagonista: Nadin
+Primero: sí
+Si: ya pasó El agua
+Si: Nadin es el jugador y está vivo
+
+== Agua de mar ==
+> Nadin pasa a ser enemigo de Hermano del rey
+> Nadin pasa a ser enemigo de El Ahogado
+
+Ashur se ahogó acostado, lejos del agua. Llegaste cuando ya no respiraba, pero la
+voz la oíste entera: lo mandó el tío.
+
+Nadin: Lo voy a matar. A lo que vino, y al que lo mandó. Lo juro por la leche que
+tomamos los dos.
+-> Fin

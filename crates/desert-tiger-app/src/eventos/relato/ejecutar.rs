@@ -204,6 +204,7 @@ pub(crate) struct Pelea {
     pub soldados: u8,
     pub aliados: Vec<IdActor>,
     pub guardias: u8,
+    pub a_muerte: bool,
 }
 pub(super) fn claves_de_escena(bloque: &str, escena: &str) -> [String; 2] {
     let e = normalizar(escena);
@@ -924,6 +925,7 @@ impl Bloque {
                             soldados: bandos.soldados,
                             aliados,
                             guardias: bandos.guardias,
+                            a_muerte: bandos.a_muerte,
                         }));
                     }
                 }

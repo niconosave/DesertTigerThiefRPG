@@ -683,6 +683,13 @@ ciudad de su lado, contra Dahran y sus soldados. Si gana, le avisan que a Miraz 
 hirieron de muerte. Como no tiene herederos, le deja la corona al que salvó la
 ciudad. Si pierde, el sitio sigue y Nuris cae el 1 de octubre.
 
+**Un camino para perder** (pedido del usuario, 2026-12-31). Si Ashur acepta servir a
+Zahrim, un mes después su tío le manda un espíritu maligno, el Ahogado, que lo mata.
+El jugador puede seguir con Nadin, que jura venganza. A los tres días el Ahogado
+vuelve por Nadin y hay una pelea a muerte: Nadin muere en unas 17 de cada 20. Si
+muere, termina la partida. También puede correr, y el Ahogado vuelve a los diez días.
+El monstruo, los plazos y los textos son *(agregado del asistente)* y provisorios.
+
 **Para después** (usuario): que el príncipe, cuando es parte de la tripulación de
 Dahran, participe de los eventos de la guerra.
 

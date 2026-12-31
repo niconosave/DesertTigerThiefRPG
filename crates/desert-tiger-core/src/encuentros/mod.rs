@@ -1246,6 +1246,8 @@ pub struct Encuentro {
     /// las primeras fichas son del grupo del jugador; las demás de su lado son
     /// aliados.
     pub batalla: Option<usize>,
+    /// Enfrente no toman prisioneros: los que caen, si se pierde, mueren.
+    pub a_muerte: bool,
     /// Marca de cierre: todos los defensores huyeron.
     pub rival_disperso: bool,
     /// Rutina y estado de cada guardia mientras el grupo se infiltra.

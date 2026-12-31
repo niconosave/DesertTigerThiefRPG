@@ -149,6 +149,8 @@ Se pierde -> El muelle perdido
 - Se pierde si cae todo el grupo del jugador, si se retira, o si no tiene por dónde
   escapar.
 - `Aliados:` es opcional. Al grupo del jugador no hace falta nombrarlo.
+- `A muerte: sí` es opcional: enfrente no toman prisioneros. Si se pierde, mueren
+  todos los que no llegaron a escapar.
 - Solo pelean los que están en ese lugar, vivos, libres y en pie. Si no hay nadie
   contra quien pelear, se gana.
 - Los soldados y los guardias no tienen nombre: hasta 10 de cada lado.
@@ -158,7 +160,9 @@ Se pierde -> El muelle perdido
 - No sirve en un evento que ocurre en medio de un viaje, ni al empezar una acción.
 
 Hay uno entero en
-[la defensa de Nuris](../content/base/events/guerra/la_defensa_de_nuris.evento).
+[la defensa de Nuris](../content/base/events/guerra/la_defensa_de_nuris.evento), y uno
+a muerte en
+[lo que vuelve del agua](../content/base/events/finales/lo_que_vuelve_del_agua.evento).
 
 ## Cuando no le pasa al jugador
 

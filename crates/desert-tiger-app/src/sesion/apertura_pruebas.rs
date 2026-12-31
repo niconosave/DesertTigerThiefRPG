@@ -407,7 +407,8 @@ fn la_guerra_avanza_sola_y_depende_de_quien_vive() {
         let claves = contenido.claves();
         let actor = |k: &str| E::Actor(claves.actor_por_clave(k).unwrap());
         let lugar = |k: &str| E::Lugar(claves.lugar_por_clave(k).unwrap());
-        if let Some(k) = muere {
+        // El Ahogado no viene: acá solo importa la guerra.
+        for k in muere.into_iter().chain(["el_ahogado"]) {
             p.mundo
                 .aplicar_lote(LoteOperaciones::uno(
                     OperacionMundo::AnadirCaracteristicaActor {

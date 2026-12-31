@@ -555,10 +555,17 @@ impl Lector<'_> {
             return Err((linea, "falta quién manda del otro lado, con nombre".into()));
         }
         let (mut aliados, mut guardias, mut bien, mut mal) = (vec![], 0, None, None);
+        let mut a_muerte = false;
         while let Some(n) = nodos.get(*i) {
             let plano = normalizar(&n.texto);
             if let Some(a) = campo(&n.texto, "aliados") {
                 (aliados, guardias) = self.bando(n.linea, a, ["guardia", "guardias"])?;
+            } else if let Some(m) = campo(&n.texto, "a muerte") {
+                a_muerte = match normalizar(m).as_str() {
+                    "si" => true,
+                    "no" => false,
+                    _ => return Err((n.linea, "acá va «sí» o «no»".into())),
+                };
             } else if plano.starts_with("se gana") {
                 bien = Some(*n);
             } else if plano.starts_with("se pierde") {
@@ -576,6 +583,7 @@ impl Lector<'_> {
             soldados,
             aliados,
             guardias,
+            a_muerte,
         };
         self.dos_finales(bien, mal, |mal| I::Combate(bandos, mal))
     }

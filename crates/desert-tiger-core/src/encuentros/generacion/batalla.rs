@@ -23,6 +23,8 @@ pub struct Batalla {
     /// Los que pelean con él y tienen nombre.
     pub otros: Vec<IdActor>,
     pub soldados: u8,
+    /// Los que caen, si se pierde, mueren.
+    pub a_muerte: bool,
     pub hora: u8,
 }
 
@@ -73,6 +75,7 @@ impl Encuentro {
         e.gobernante = None;
         e.desconfian.clear();
         e.batalla = Some(batalla.grupo.len());
+        e.a_muerte = batalla.a_muerte;
         e.abrir_combate();
         e.recordar_terreno();
         e.registrar_direccion(false);

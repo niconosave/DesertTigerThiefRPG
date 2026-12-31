@@ -1,0 +1,59 @@
+# Lo que vuelve del agua
+
+// Una pelea difícil y a muerte: si Nadin pierde, muere. Si se va, el Ahogado
+// vuelve a los diez días. Provisorio.
+
+Cuando: pasa el tiempo
+Protagonista: Nadin
+Se repite: sí
+Si: pasaron 3 días desde Agua de mar
+Si: Nadin es el jugador y está vivo y está libre y no está incapacitado
+Si: El Ahogado está vivo y está libre
+Si alguna:
+  todavía no pasó Lejos del goteo
+  pasaron 10 días desde Lejos del goteo
+Si alguna:
+  todavía no pasó La pelea
+  pasaron 10 días desde La pelea
+
+== El goteo ==
+> El Ahogado aparece junto a Nadin
+
+De noche oís un goteo. Es él. Esta vez se puso el cuerpo de un soldado, con la
+armadura y todo. Le sale agua por las juntas.
+
+El Ahogado: Faltabas vos.
+
+* Pelear por Ashur
+  -> La pelea
+* Correr
+  -> Lejos del goteo
+
+== Lejos del goteo ==
+Corrés hasta que dejás de oír el goteo. Sabés que va a volver.
+-> Fin
+
+== La pelea ==
+El Ahogado levanta la lanza. No respira.
+
+Combate: contra El Ahogado
+A muerte: sí
+Se gana -> El cuerpo vacío
+Se pierde -> El fondo
+
+== El cuerpo vacío ==
+- Si: El Ahogado está vivo
+  > Nadin mata a El Ahogado
+
+El cuerpo cae y sale agua, mucha más de la que entra en un hombre. Después no se
+mueve más.
+
+Nadin: Uno.
+-> Fin
+
+== El fondo ==
+- Si: Nadin está muerto
+  Lo último que oye Nadin es el goteo.
+- Si no:
+  Corrés hasta que dejás de oír el goteo. Ashur sigue muerto, y eso sigue suelto.
+-> Fin

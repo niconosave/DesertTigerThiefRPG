@@ -1,0 +1,32 @@
+# Lo que mandó el tío
+
+// Un camino para perder. Ocurre si Ashur aceptó servir a Zahrim y un mes después
+// todavía le pertenece. Provisorio.
+
+Cuando: pasa el tiempo
+Protagonista: Ashur
+Si: Ashur está vivo y es esclavo de Zahrim
+Si: pasaron 30 días desde Al servicio de Zahrim
+Si: El Ahogado está vivo y está libre
+
+== Alguien moja el piso ==
+> El Ahogado aparece junto a Ashur
+
+Un mes al servicio de Zahrim alcanzó para que tu nombre cruzara el mar. Del otro
+lado, tu tío lo escuchó.
+
+Te despierta un goteo. Hay un hombre parado al lado tuyo. Tiene la ropa podrida y la
+piel de los que pasaron semanas en el agua.
+
+El Ahogado: Príncipe. Tu tío te creía en el fondo, conmigo.
+
+-> El agua
+
+== El agua ==
+> El Ahogado mata a Ashur
+
+Te apoya una mano en el pecho. No aprieta. Querés gritar, y lo que te sale de la
+boca es agua de mar.
+
+Cuando deja de sostenerte, queda un charco en el piso, y nadie más.
+-> Fin
