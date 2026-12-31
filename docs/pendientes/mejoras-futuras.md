@@ -94,6 +94,10 @@ Revisión completa de la documentación: 2026-12-27.
 - **La formación como recurso**: pelear junto a los suyos, en cualquier plan.
   Que el líder elija formaciones (línea, L). Detalle:
   [carga y formación, 4.10](../diseno/combate-carga-y-formacion.md).
+- **Morir o caer preso depende del enemigo** (usuario, 2026-12-31). Un personaje
+  debería poder morir en cualquier combate, según si los de enfrente lo quieren
+  capturar o no. Reemplazaría la línea `A muerte: sí` de los eventos, que hoy lo
+  decide a mano. Por ahora no molesta.
 - **Combates con giros inesperados**: idas y vueltas sin heridas, y heridas
   raras que dan vuelta todo, como en Platea. Detalle:
   [comportamientos, §15](../diseno/combate-comportamientos-peligro-y-temple.md).

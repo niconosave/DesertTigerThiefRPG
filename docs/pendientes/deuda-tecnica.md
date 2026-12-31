@@ -35,6 +35,12 @@ Revisión completa de la documentación: 2026-12-27.
   solución obvia; el usuario lo va a pensar. Detalle:
   [puertas de calle, §8](../diseno/puertas-de-calle-de-noche.md).
 
+## Tiempo
+
+- **Dejar pasar los días no se corta con un evento** (usuario, 2026-12-31). Al
+  terminar el evento, los días siguen corriendo solos y el siguiente aparece
+  enseguida, sin dejar elegir. Le pasa al que espera libre y al preso.
+
 ## Combate
 
 - **Los defensores no salen a buscar al grupo** (2026-12-23). En los pasos
