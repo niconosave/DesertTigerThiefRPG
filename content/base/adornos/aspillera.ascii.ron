@@ -1,6 +1,6 @@
 (
     version: 11,
-    ancho: 3,
+    ancho: 4,
     alto: 3,
     objetos: [],
     glifos_lienzo: {

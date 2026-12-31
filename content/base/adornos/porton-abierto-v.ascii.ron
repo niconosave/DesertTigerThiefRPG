@@ -1,0 +1,36 @@
+(
+    version: 11,
+    ancho: 2,
+    alto: 3,
+    objetos: [],
+    glifos_lienzo: {
+        (0, 0): (
+            glifo: '▌',
+            tinta: (
+                terminal_frente: None,
+                frente: Some((45, 30, 18)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 1): (
+            glifo: '▌',
+            tinta: (
+                terminal_frente: None,
+                frente: Some((45, 30, 18)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+        (0, 2): (
+            glifo: '▌',
+            tinta: (
+                terminal_frente: None,
+                frente: Some((45, 30, 18)),
+                fondo: None,
+                sin_fondo: true,
+            ),
+        ),
+    },
+    destino: Retrato,
+)
