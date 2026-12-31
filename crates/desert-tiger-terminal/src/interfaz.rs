@@ -1831,7 +1831,7 @@ impl Interfaz {
                 area.height.saturating_sub(grosor * 2),
             );
             let estilo = Style::reset()
-                .bg(recursos.paleta.fondo_pantalla(Some(Color::Black)))
+                .bg(recursos.paleta.fondo_pantalla(None))
                 .fg(Color::White);
             for y in area.y..area.bottom() {
                 for x in area.x..area.right() {
@@ -4500,7 +4500,7 @@ mod pruebas {
             .map(|x| con_marco[(x, 0)].symbol())
             .collect::<String>();
         assert!(fila.contains("Dentro de: Compañía de prueba"));
-        assert_eq!(con_marco[(0, 4)].bg, Color::Black);
+        assert_eq!(con_marco[(0, 4)].bg, Color::Reset);
         let colectivo = i.ultima_vista_mundo.colectivo.take();
         terminal.draw(|f| i.dibujar(f, &recursos)).unwrap();
         let sin_marco = terminal.backend().buffer();
