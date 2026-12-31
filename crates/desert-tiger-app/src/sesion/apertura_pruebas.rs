@@ -113,6 +113,14 @@ fn apertura_pruebas_naufragio_introduce_y_recluta_bandido_una_sola_vez() {
 fn apertura_pruebas_venta_servicio_y_permiso_de_tierra_sin_declarar_libertad() {
     let mut p = nueva();
     relatos(&mut p, 0);
+    // Sin Farid preso no hay batalla en el mar: el servicio llega al final.
+    let farid = p.contenido.claves().actor_por_clave("farid").unwrap();
+    p.mundo
+        .aplicar_lote(LoteOperaciones::uno(OperacionMundo::Liberar {
+            actor: farid,
+            escapa: true,
+        }))
+        .unwrap();
     llegada(&mut p, 0);
     assert!(p.mundo_visible.colectivo.is_some());
     assert_eq!(p.mundo_visible.acciones, vec![AccionDisponible::Acampar]);

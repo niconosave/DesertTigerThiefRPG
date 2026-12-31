@@ -104,7 +104,12 @@ fn titulo_escena(s: &str) -> Option<&str> {
 fn notas(texto: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     let (mut propias, mut mundo) = (BTreeSet::new(), BTreeSet::new());
     for l in texto.lines() {
-        let Some(c) = l.trim().strip_prefix('>') else {
+        // También «Sale mal: > anotar: …», en la misma línea.
+        let l = l.trim();
+        let Some(c) = l
+            .strip_prefix('>')
+            .or_else(|| l.split_once(": >").map(|(_, c)| c))
+        else {
             continue;
         };
         let c = normalizar(c);
@@ -604,7 +609,6 @@ impl Lector<'_> {
         while let Some(o) = nodos.get(*i + 1).filter(|o| {
             let plano = normalizar(&o.texto);
             !o.aparte
-                && o.hijos.is_empty()
                 && !["->", ">", "*", "- "]
                     .iter()
                     .any(|p| o.texto.starts_with(p))
@@ -619,6 +623,11 @@ impl Lector<'_> {
             n.texto.push(' ');
             n.texto.push_str(&o.texto);
             *i += 1;
+            if !o.hijos.is_empty() {
+                // Lo que va corrido debajo es de todo el párrafo.
+                n.hijos = o.hijos.clone();
+                break;
+            }
         }
         Ok(n)
     }

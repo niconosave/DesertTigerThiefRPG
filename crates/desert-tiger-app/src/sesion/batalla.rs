@@ -180,6 +180,16 @@ mod pruebas {
         let mut p = Partida::nueva(&c, ConfiguracionPartida { semilla }).unwrap();
         let actor = |k| c.claves().actor_por_clave(k).unwrap();
         let (ashur, nadin) = (actor("principe_perdido"), actor("sirviente"));
+        // Sin Farid preso no hay batalla en el mar: el servicio llega al final.
+        let farid = c.claves().actor_por_clave("farid").unwrap();
+        p.mundo
+            .aplicar_lote(desert_tiger_core::LoteOperaciones::uno(
+                desert_tiger_core::OperacionMundo::Liberar {
+                    actor: farid,
+                    escapa: true,
+                },
+            ))
+            .unwrap();
         let tiene = |p: &Partida, a, que| {
             let a = p.mundo.actor(a).unwrap();
             a.caracteristicas().any(|c| c.como_str() == que)

@@ -1,11 +1,11 @@
 # Lo que mandó el tío
 
-// Un camino para perder. Ocurre si Ashur aceptó servir a Zahrim y un mes después
-// todavía le pertenece, y alguien a bordo se enteró de quién es. Provisorio.
+// Un camino para perder. Ocurre un mes después de que Ashur aceptó servir a Zahrim,
+// si alguien a bordo se enteró de quién es. No importa si ya se escapó. Provisorio.
 
 Cuando: pasa el tiempo
 Protagonista: Ashur
-Si: Ashur está vivo y es esclavo de Zahrim
+Si: Ashur está vivo
 Si: pasaron 30 días desde Al servicio de Zahrim
 Si: anotado que a bordo saben quién es Ashur
 Si: El Ahogado está vivo y está libre

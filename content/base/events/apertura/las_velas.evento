@@ -1,0 +1,497 @@
+# Las velas
+
+// La guerra de otros, capítulos 3 y 4 juntos: la batalla. Provisorio.
+// Hay cuatro caminos (la caza, la niebla, el motín, el golpe) y en cada partida
+// se ve uno. Cada final deja a Ashur y a Nadin en otro lugar del mundo.
+
+Cuando: pasa el tiempo
+Protagonista: Ashur
+Primero: sí
+Si: pasaron 2 días desde El timón
+Si todas:
+  Ashur es esclavo de Zahrim
+  Ashur está en la Compañía de Dahran
+  Nadin está en la Compañía de Dahran
+  Nadin va en el grupo de Ashur
+  Dahran está en la Compañía de Dahran
+  Yazid está en la Compañía de Dahran
+  Marut está en la Compañía de Dahran
+  Bakri está en la Compañía de Dahran
+  Kesha está en la Compañía de Dahran
+  Sira está en la Escolta de Nuris
+  Anwar está en la Escolta de Nuris
+  Farid es prisionero de Dahran
+
+== Tres velas ==
+> la Escolta de Nuris aparece en el Mar del Viento
+
+Las ves antes que el vigía: tres velas de Nuris, contra el sol. Todavía no gritó
+nadie.
+
+* Dar el aviso
+  -> La caza
+* Decirle a Dahran que es una trampa
+  Prueba: darse cuenta
+  Sale bien -> La niebla
+  Sale mal: No sabés explicar por qué. Dahran manda perseguirlas igual.
+  -> La caza
+* No decir nada
+  -> El golpe
+* Hacerle una seña a Bakri
+  Si: Bakri tiene un pacto con Ashur
+  Porque: {Bakri} tiene un trapo en la manga
+  > anotar: Sira sabe que hay amigos a bordo
+  Bakri cuelga el trapo en la popa y se va silbando.
+  -> El golpe
+* Soltar los remos, todos a la vez
+  Si: anotado que los bancos te quieren
+  Porque: los bancos te quieren
+  -> El motín
+
+// ---- La caza
+
+== La caza ==
+Los de Nuris dan la vuelta y escapan. Dahran pide más velocidad.
+
+* Remar hasta reventar
+  Prueba: remar hasta el límite
+  Sale bien -> Al abordaje
+  Sale mal -> El remero que no se levanta
+* Cortar camino por los bajos
+  Si: Ashur es navegante o Nadin es navegante
+  Porque: alguno de los dos sabe navegar
+  Prueba: navegar
+  Sale bien: {quien la hizo} encuentra el canal entre las piedras. Salen delante de los
+  de Nuris, que no lo pueden creer.
+    -> Al abordaje
+  Sale mal -> Encallados
+* Remar de menos sin que se note
+  Prueba: mentir a Yazid
+  Sale bien: Las velas se achican hasta desaparecer. Yazid te mira, y no dice nada.
+    -> Un barco menos
+  Sale mal: Yazid lo nota. El látigo te alcanza justo cuando las velas dan la vuelta.
+    > Ashur está azotado
+    -> El golpe
+
+== El remero que no se levanta ==
+> Marut está muerto
+
+Marut deja de tirar. Pensás que descansa. Sigue agarrado al remo, con los ojos
+abiertos, mirando para el lado del Drâa.
+
+Sin él, el barco se dobla. Los de Nuris ven el hueco y dan la vuelta.
+
+-> El golpe
+
+== Al abordaje ==
+Los barcos se tocan. Sos de los primeros en saltar, y del otro lado te espera la
+capitana, con una lanza.
+
+Sira: ¡Farid! ¿Dónde lo tienen?
+
+* Pelear
+  Prueba: pelear mano a mano con Sira
+  Sale bien -> El héroe de Zarabad
+  Sale mal: > Sira hiere a Ashur
+    La lanza te entra por el costado. Te empuja con el pie, de vuelta a tu barco, y sus
+    hombres saltan atrás tuyo.
+    -> El agua sube
+* Bajar el arma y contestarle
+  -> El cambio
+
+== Encallados ==
+La quilla se clava en la arena. El primer barco de Nuris, que venía atrás, también.
+Quedan los dos ahí, a un tiro de flecha, sin poder moverse.
+
+* Que Kesha le tire a la capitana
+  Prueba: tirar al blanco
+  La hace: Kesha
+  Sale bien: > Kesha hiere a Sira
+    La capitana cae sobre la borda. Los de Nuris bajan las armas.
+    -> El héroe de Zarabad
+  Sale mal: La flecha pega en el mástil. Se quedan insultándose hasta que sube la marea.
+    -> Un barco menos
+* Ir caminando por el agua, con las manos en alto
+  Prueba: convencer a Sira
+  Sale bien -> El cambio
+  Sale mal: Te vuelven con una flecha entre los pies. Cuando sube la marea, cada uno se
+  va por su lado.
+    -> Un barco menos
+
+// ---- La niebla
+
+== La niebla ==
+Dahran te hace caso. Esperan quietos, sin una luz, y la niebla los tapa. Los de Nuris
+pasan tan cerca que se los oye hablar: buscan a un tal Farid.
+
+Dahran cierra los ojos.
+
+* «Devolvéselo»
+  Si: anotado que Dahran duda por Farid
+  Porque: ya se lo dijiste una vez
+  Dahran no contesta. Se para en la borda y grita un nombre en la niebla: el suyo.
+  -> El cambio
+* Pedirle que hable con ellos
+  Si: no anotado que Dahran duda por Farid
+  Porque: nada
+  Prueba: convencer a Dahran
+  Sale bien -> El cambio
+  Sale mal: Dahran levanta la mano, y la baja. Atacan.
+    -> Al abordaje
+* Quedarse quietos hasta que pasen
+  Las voces se alejan, todavía llamando a Farid.
+  -> Un barco menos
+* Nadar hasta ellos, con Nadin
+  Si: anotado que Nadin pelea en cubierta
+  Porque: {Nadin} está arriba, sin cadenas
+  Prueba: nadar en mar abierto
+  Sale bien -> Los guerreros de Zulema
+  Sale mal: El frío te gana, y Nadin te arrastra de vuelta. El ruido los delata.
+    -> El golpe
+
+== El cambio ==
+De borda a borda, Dahran y la capitana de Nuris se miran. Ella tiene la lanza baja. A
+su segundo le tiembla la mano sobre la espada.
+
+Sira: Dame a Farid, y me voy.
+
+Dahran: Está en Zarabad. Vas a tener que creerme.
+
+* Ofrecerte como rehén hasta que vuelva Farid
+  -> Moneda de cambio
+* Que hable Bakri, que es de Nuris
+  Si: Bakri es amigo de Ashur y anotado que Bakri esconde algo
+  Porque: {Bakri} es tu amigo
+  Bakri se saca la gorra y habla con el acento que escondió toda la vida.
+  -> Farid vuelve a casa
+* Pedirle a Sira que le crea
+  Prueba: convencer a Sira
+  Sale bien -> Farid vuelve a casa
+  Sale mal: Anwar: ¡Mentira! ¡Ese hundió a mi hermano!
+
+    Salta antes de que ella pueda pararlo.
+    -> Anwar
+
+// ---- El motín
+
+== El motín ==
+Un remo cae, y después cuarenta. El barco se queda quieto en el medio del mar. Yazid
+baja con el látigo y lo encuentra esperándolo todo el mundo.
+
+Lo ponen de rodillas y te miran a vos.
+
+* Perdonarlo
+  > Yazid es amigo de Ashur
+  > Yazid ya no desconfía de Ashur
+  Lo atan al último banco, donde entra el mar. No dice nada. Se acomoda, como quien
+  vuelve.
+  -> El capitán, solo
+* Dejar que decidan los bancos
+  > Yazid está muerto
+  No mirás. Se oye igual.
+  -> El capitán, solo
+
+== El capitán, solo ==
+Arriba, los soldados ya tiraron las armas. Queda Dahran, de espaldas al mástil.
+
+* Pelear con él
+  Prueba: pelear mano a mano con Dahran
+  Sale bien -> El barco es nuestro
+  Sale mal: > Dahran hiere a Ashur
+    Es más fuerte que vos, y que casi todos. Los bancos te ven caer y vuelven a
+    sentarse, uno por uno.
+    -> Un barco menos
+* Pedirle que baje la espada
+  Prueba: convencer a Dahran
+  Sale bien: Mira la espada un rato, como si pesara más que antes. La deja en el piso.
+    -> El barco es nuestro
+  Sale mal: Dahran: No sé hacer eso.
+    -> Contra el mástil
+
+== Contra el mástil ==
+Se te viene encima.
+
+* Aguantar
+  Prueba: pelear mano a mano con Dahran
+  Sale bien -> El barco es nuestro
+  Sale mal: > Dahran hiere a Ashur
+    Caés. Los bancos vuelven a sentarse, uno por uno.
+    -> Un barco menos
+
+== El barco es nuestro ==
+> hacer: Libres
+> Zahrim es enemigo de Ashur
+> hacer: Vuelven los barcos
+
+Ponen a Dahran en un bote, con agua y un remo. Cuarenta hombres te preguntan para
+dónde.
+
+* A la Costa Ámbar
+  > Ashur aparece en la Costa Ámbar
+  Dejan el barco en la misma playa donde empezó todo.
+  - Si: Marut está vivo y es amigo de Ashur
+    > Marut ya no es esclavo de Zahrim
+    > Marut sale de la Compañía de Dahran
+    > Marut aparece junto a Ashur
+    > Marut se suma al grupo de Ashur
+    Marut se baja último, y se queda con ustedes.
+  -> Fin
+* A Nuris, a venderles el barco
+  > Ashur aparece en Nuris
+  Entran al puerto con las manos a la vista. Es la primera vez que en Nuris festejan
+  un barco de Zarabad.
+  -> Fin
+
+// ---- El golpe
+
+== El golpe ==
+Cuando gritan, ya los tienen encima. El primer barco de Nuris les entra por el costado,
+y los remos se rompen como ramas.
+
+- Si: anotado que Ashur pelea en cubierta
+  -> Anwar
+- Si no, pero: Marut está vivo y es amigo de Ashur
+  Marut te tira al piso un instante antes. El remo pasa por donde estaba tu cabeza.
+  -> El agua sube
+- Si no:
+  Prueba: darse cuenta
+  La hace: el protagonista
+  Sale bien: Te agachás. El remo pasa por donde estaba tu cabeza.
+  Sale mal: > Ashur está herido
+    El remo te levanta del banco y te tira contra las tablas.
+  -> El agua sube
+
+== Anwar ==
+El primero que salta es enorme, y no viene por vos. Viene por Dahran.
+
+* Cruzarte en el camino
+  Prueba: pelear mano a mano con Anwar
+  Sale bien: > Ashur hiere a Anwar
+    Cae de rodillas, buscando todavía a Dahran con los ojos.
+  Sale mal: > Anwar hiere a Ashur
+    Te saca de encima como a una cortina.
+  -> El agua sube
+* Dejarlo pasar
+  -> El agua sube
+
+== El agua sube ==
+Hay fuego adelante y agua atrás. El barco se va a hundir, y te alcanza el tiempo para
+una sola cosa.
+
+- Si: anotado que Nadin pelea en cubierta
+  Nadin pelea cerca del mástil, y todavía está en pie.
+- Si no:
+  Nadin está abajo, encadenado. Oís la cadena: dos tirones, una pausa, uno.
+
+* Bajar a buscar a Nadin
+  Si: no anotado que Nadin pelea en cubierta
+  Porque: nada
+  > anotar: buscaste a Nadin
+  -> La cadena
+* Cubrirle la espalda a Dahran
+  > anotar: cubriste a Dahran
+  Prueba: pelear mano a mano con Anwar
+  Sale bien -> La deuda pagada
+  Sale mal: > Anwar mata a Dahran
+    Te aparta de un golpe. Dahran lo ve venir, y no levanta la espada.
+    -> Moneda de cambio
+* Romper todas las cadenas de los bancos
+  > anotar: soltaste los bancos
+  > anotar en el mundo: los bancos te quieren
+  Prueba: derribar una puerta
+  Sale bien: {quien la hizo} arranca la barra que las une a todas. Salen de a diez.
+    > anotar: buscaste a Nadin
+  Sale mal: Alcanzás a soltar la mitad. A la otra mitad la tapa el agua.
+  -> Náufragos
+* Pasarte al barco de Nuris
+  Si: anotado que Sira sabe que hay amigos a bordo
+  Porque: vieron la seña de {Bakri}
+  Sira: ¡A esos no! ¡Esos vienen con nosotros!
+  > anotar: buscaste a Nadin
+  -> Los guerreros de Zulema
+* Saltar al mar
+  -> Náufragos
+
+== La cadena ==
+El agua le llega a la cintura. Nadin tira del grillete con las dos manos.
+
+Nadin: Váyase, señor.
+
+* Buscar a Yazid, que tiene la llave
+  Si: anotado que Yazid te respeta y Yazid está vivo
+  Porque: {Yazid} te respeta
+  Yazid te la tira desde la escalera sin decir una palabra.
+  -> Náufragos
+* Arrancar el grillete
+  Prueba: derribar una puerta
+  La hace: el protagonista
+  Sale bien: La madera cede antes que el hierro. Salen los dos con un pedazo de banco
+  colgando.
+    -> Náufragos
+  Sale mal -> Hasta el cuello
+
+== Hasta el cuello ==
+No cede. El agua le llega al cuello, y ya no se oye nada arriba.
+
+* Quedarte tirando
+  Prueba: nadar en mar abierto
+  Sale bien: Tomás aire por los dos, bajás, y al tercer intento la cadena sale.
+    -> Náufragos
+  Sale mal -> El que no volvió
+* Soltarle la mano
+  > Nadin está muerto
+  Él te la suelta primero. Está cantando.
+  -> Náufragos
+
+// ---- Los finales
+
+== Libres ==
+> el grupo de Ashur sale de la Compañía de Dahran
+> Ashur ya no es esclavo de Zahrim
+- Si: Nadin está vivo y va en el grupo de Ashur
+  > Nadin ya no es esclavo de Zahrim
+
+== Vuelven los barcos ==
+> la Escolta de Nuris aparece en Nuris
+> la Compañía de Dahran aparece en Zarabad
+- Si: Dahran está muerto y Yazid está vivo
+  > Yazid encabeza la Compañía de Dahran
+
+== Lo que no elegiste ==
+- Si: no anotado que cubriste a Dahran y Dahran está vivo
+  Tabla: dado de 6
+    1 a 3: > Anwar mata a Dahran
+      Desde el agua ves caer a Dahran, con Anwar encima.
+    4 a 6: Lo último que ves es a Dahran, solo en la popa, sin rendirse.
+- Si: no anotado que buscaste a Nadin y no anotado que Nadin pelea en cubierta
+  Tabla: dado de 6
+    1 a 2: > Nadin está muerto
+      La cadena sonó un rato más. Dos tirones, una pausa. El último no llegó.
+    3 a 4: > anotar: a Nadin lo sacaron los de Nuris
+      Los de Nuris sacan gente del agua. Uno de los que suben a su barco es Nadin.
+    5 a 6: Una mano te agarra del cuello de la camisa. Es Nadin, con la cadena
+      colgando del tobillo.
+
+      Nadin: No me esperó, señor.
+
+== En la otra orilla ==
+- Si: anotado que a Nadin lo sacaron los de Nuris
+  > Nadin deja el grupo
+  > Sira tiene preso a Nadin
+
+== El héroe de Zarabad ==
+> hacer: Libres
+> hacer: Vuelven los barcos
+> Dahran tiene presa a Sira
+> Ashur aparece en Zarabad
+
+Los de Nuris se rinden. En el muelle de Zarabad la gente grita. Dahran habla con
+Zahrim a puertas cerradas, y sale con un papel: están libres.
+
+Sira pasa al lado tuyo, atada. No te insulta.
+
+- Si: Kesha es amiga de Ashur
+  > Kesha sale de la Compañía de Dahran
+  > Kesha se suma al grupo de Ashur
+  Kesha: Tampoco me pagó esta vez. Voy con ustedes.
+-> Fin
+
+== La deuda pagada ==
+> hacer: Libres
+> hacer: Vuelven los barcos
+> Dahran es amigo de Ashur
+> Ashur aparece en la Costa Ámbar
+
+Anwar se queda sin fuerzas antes que vos, y su gente se lo lleva. El barco no se hunde,
+por poco.
+
+Esa noche Dahran los baja en una playa, en un bote, él solo.
+
+Dahran: Se ahogaron. Así lo voy a contar.
+
+-> Fin
+
+== Farid vuelve a casa ==
+> hacer: Libres
+> hacer: Vuelven los barcos
+> Farid está libre
+> Farid aparece en Nuris
+> anotar en el mundo: Dahran devolvió a Farid
+> Ashur aparece en Nuris
+
+Dahran cumple: esa misma noche manda por él. Farid sube al barco
+de Sira, y ella no sabe qué hacer con las manos.
+
+Dahran: Llevate a esos dos también. A Zahrim le voy a decir que se los tragó el mar.
+
+-> Fin
+
+== Los guerreros de Zulema ==
+> hacer: Libres
+> hacer: Vuelven los barcos
+> Zahrim es enemigo de Ashur
+> Ashur aparece en Nuris
+
+Les tiran una soga. Arriba, la capitana de Nuris les mira los tobillos.
+
+Sira: Zulema busca gente que sepa pelear. Y ustedes ya saben contra quién.
+
+-> Fin
+
+== Moneda de cambio ==
+> el grupo de Ashur sale de la Compañía de Dahran
+> hacer: Vuelven los barcos
+> Ashur aparece en Nuris
+> Sira tiene preso a Ashur
+
+Sira te lleva ella misma, con las manos atadas adelante. No te trata mal. Te trata como
+a algo que vale lo mismo que otra cosa.
+
+- Si: Nadin está vivo
+  A Nadin nadie lo quiso de rehén. Se queda en el muelle de Nuris, suelto, mirando
+  para dónde te llevan.
+
+-> Fin
+
+== Náufragos ==
+> hacer: Lo que no elegiste
+- Si: Ashur está herido
+  Prueba: nadar en mar abierto
+  La hace: el protagonista
+  Sale bien: Con un brazo solo, pero llegás a una madera.
+  Sale mal -> El que no volvió
+> hacer: Libres
+> hacer: Vuelven los barcos
+> Ashur aparece en la Costa Ámbar
+> hacer: En la otra orilla
+
+Otra vez la arena húmeda, otra vez los maderos. Es la misma costa.
+
+- Si: anotado que a Nadin lo sacaron los de Nuris
+  Vos en una orilla y él en la otra. Vas a tener que ir a buscarlo a Nuris.
+- Si no, pero: Nadin está muerto
+  Esta vez no hay nadie arrodillado al lado tuyo.
+- Si no:
+  Nadin: La próxima, señor, vamos caminando.
+-> Fin
+
+== El que no volvió ==
+> hacer: Libres
+> hacer: Vuelven los barcos
+> Ashur aparece en la Costa Ámbar
+> hacer: En la otra orilla
+> Ashur está muerto
+
+El agua está fría, y después no. Hay una luz arriba, cada vez más chica.
+
+A la mañana, el mar deja en la Costa Ámbar lo que no quiso.
+
+-> Fin
+
+== Un barco menos ==
+> la Escolta de Nuris aparece en Nuris
+
+No ganó nadie. Los de Nuris se van y ustedes también, con menos gente de la que había.
+A la noche nadie habla de eso.
+
+-> Fin
