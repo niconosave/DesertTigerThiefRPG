@@ -1,0 +1,19 @@
+# La orden
+
+// Al jugador le ordenan algo: le llega como un mensaje, y decide si lo cumple. Los demás
+// obedecen siempre, salvo que un evento con «> la acción no ocurre» lo complique.
+
+Cuando: alguien recibe una orden de alguien
+Se repite: sí
+Si: el protagonista es el jugador
+
+== El mensaje ==
+Llega un mensaje de {objetivo}. Te manda {la orden}.
+
+* Obedecer
+  Se hará.
+  -> Fin
+* No hacer caso
+  > la acción no ocurre
+  Doblás el mensaje y seguís con lo tuyo.
+  -> Fin

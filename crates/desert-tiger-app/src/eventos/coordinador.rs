@@ -41,6 +41,50 @@ pub struct VistaEvento {
     pub fecha: Fecha,
     pub fecha_suceso: Option<Fecha>,
 }
+impl VistaEvento {
+    /// Una pregunta del juego, que no sale de ningún archivo.
+    pub(crate) fn pregunta(
+        id: IdPresentacionEvento,
+        titulo: &str,
+        texto: String,
+        opciones: Vec<String>,
+        (lugar, fecha): (IdLugar, Fecha),
+    ) -> Self {
+        Self {
+            hablante: None,
+            momento: 0,
+            total_momentos: 1,
+            pendientes: VecDeque::new(),
+            opciones_finales: vec![],
+            id,
+            evento: String::new(),
+            paso: titulo.to_owned(),
+            titulo: titulo.to_owned(),
+            texto,
+            decorado: super::Decorado::default(),
+            detalle: None,
+            ilustracion: None,
+            expresion: None,
+            opciones: opciones
+                .into_iter()
+                .enumerate()
+                .map(|(i, texto)| OpcionEvento {
+                    id: IdOpcionEvento(i),
+                    clave: i.to_string(),
+                    texto,
+                })
+                .collect(),
+            lugar,
+            fecha,
+            fecha_suceso: None,
+        }
+    }
+}
+impl IdOpcionEvento {
+    pub(crate) fn numero(self) -> usize {
+        self.0
+    }
+}
 #[derive(Clone, Default)]
 pub struct Coordinador {
     pub encuentro: Option<(desert_tiger_core::encuentros::Encuentro, String)>,
@@ -344,6 +388,11 @@ impl Coordinador {
             fecha_suceso: self.fecha_suceso,
         }))
     }
+    /// El número de una presentación nueva.
+    pub(crate) fn nueva_presentacion(&mut self) -> Result<IdPresentacionEvento, String> {
+        self.ordinal = self.ordinal.checked_add(1).ok_or("IDs agotados")?;
+        Ok(IdPresentacionEvento(self.ordinal))
+    }
     /// Cómo terminó la partida, si un evento la terminó.
     pub fn desenlace(&self) -> Option<&super::relato::Desenlace> {
         self.memoria.desenlace.as_ref()
@@ -462,7 +511,8 @@ impl Coordinador {
                 for op in &mut operaciones {
                     // Lo que empieza, empieza ese día, aunque se mire después.
                     if let desert_tiger_core::OperacionMundo::EmprenderViaje { desde, .. }
-                    | desert_tiger_core::OperacionMundo::Asediar { desde, .. } = op
+                    | desert_tiger_core::OperacionMundo::Asediar { desde, .. }
+                    | desert_tiger_core::OperacionMundo::Ordenar { desde, .. } = op
                     {
                         *desde = dia;
                     }

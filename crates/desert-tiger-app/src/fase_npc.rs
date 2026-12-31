@@ -4,8 +4,8 @@ use crate::lua::{
     evaluar_politica,
 };
 use desert_tiger_core::acciones::{
-    self, CatalogoRumbos, ContextoAccion, ErrorMotor, PasoAccion, RechazoAccion,
-    RespuestaDecision, SolicitudAccion, SolicitudDecision,
+    self, CatalogoRumbos, ContextoAccion, ErrorMotor, PasoAccion, RechazoAccion, RespuestaDecision,
+    SolicitudAccion, SolicitudDecision,
 };
 use desert_tiger_core::azar::FuenteAzar;
 use desert_tiger_core::{
@@ -100,6 +100,7 @@ pub(crate) fn puede_actuar(mundo: &Mundo, actor: IdActor) -> bool {
         && mundo.lider_de(actor).is_none()
         && !mundo.preso(actor)
         && mundo.viaje(ExtremoRelacion::Actor(actor)).is_none()
+        && mundo.orden_de(actor).is_none()
         && mundo.actor(actor).is_some_and(|a| {
             matches!(a.ubicacion(), desert_tiger_core::UbicacionActor::EnLugar(_))
                 && !a.caracteristicas().any(|c| c.como_str() == "muerto")
@@ -166,8 +167,8 @@ pub(crate) fn planear(
     let mut escenas = 0;
     let mut decisiones = 0;
     let fin = loop {
-        if let PasoAccion::Escena(r)
-        | PasoAccion::Decision(SolicitudDecision { escena: r, .. }) = &paso
+        if let PasoAccion::Escena(r) | PasoAccion::Decision(SolicitudDecision { escena: r, .. }) =
+            &paso
             && !r.cambios.is_empty()
         {
             etapas.push(EtapaViaje {

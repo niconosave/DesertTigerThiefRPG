@@ -51,6 +51,9 @@ pub use viajes::{EtapaViaje, PasoViaje, Viaje};
 #[path = "asedios.rs"]
 mod asedios;
 pub use asedios::{Asedio, FinAsedio, cambiar_de_manos};
+#[path = "ordenes.rs"]
+mod ordenes;
+pub use ordenes::{Encargo, Orden, PasoOrden};
 pub use colectivos::{ActorColectivo, ColectivoInicial};
 identificador!(IdRelacion);
 
@@ -747,6 +750,8 @@ pub struct Mundo {
     viajes: BTreeMap<ExtremoRelacion, Viaje>,
     /// Los asedios en curso, por la compañía que asedia.
     asedios: BTreeMap<IdColectivo, Asedio>,
+    /// Las órdenes sin cumplir, por quien las recibió: una por persona.
+    ordenes: BTreeMap<IdActor, Orden>,
     rutas: Rutas,
     lugares_conocidos_por_actor: Vec<Vec<IdLugar>>,
     progenitores_por_actor: Vec<Progenitores>,
@@ -1213,6 +1218,7 @@ impl Mundo {
             relaciones_por_evento: vec![],
             viajes: BTreeMap::new(),
             asedios: BTreeMap::new(),
+            ordenes: BTreeMap::new(),
             rutas,
             lugares_conocidos_por_actor,
         };
@@ -1657,6 +1663,7 @@ impl Mundo {
         let mut eventos = self.eventos.clone();
         let mut viajes = self.viajes.clone();
         let mut asedios = self.asedios.clone();
+        let mut ordenes = self.ordenes.clone();
         let mut cambios = Vec::with_capacity(lote.operaciones.len());
 
         for operacion in lote.operaciones {
@@ -1724,10 +1731,19 @@ impl Mundo {
                     quien,
                     lugar,
                     nombre,
+                    ordena,
                     desde,
                 } => {
-                    let a = self.asedio_nuevo(quien, lugar, nombre, desde)?;
+                    let a = self.asedio_nuevo(quien, lugar, nombre, ordena, desde)?;
                     asedios.entry(a.colectivo()).or_insert(a);
+                }
+                OperacionMundo::Ordenar {
+                    de,
+                    a,
+                    encargo,
+                    desde,
+                } => {
+                    ordenes.insert(a, self.orden_nueva(de, a, encargo, desde)?);
                 }
                 OperacionMundo::DecidirAsedio { de, fin } => {
                     // Sin asedio no hay nada que decidir.
@@ -2379,6 +2395,7 @@ impl Mundo {
         candidato.eventos = eventos;
         candidato.viajes = viajes;
         candidato.asedios = asedios;
+        candidato.ordenes = ordenes;
         candidato.relaciones_por_actor = por_actor;
         candidato.relaciones_por_lugar = por_lugar;
         candidato.lugares_conocidos_por_actor = conocidos;
@@ -2429,6 +2446,16 @@ pub enum OperacionMundo {
         quien: IdActor,
         lugar: IdLugar,
         nombre: IdNombreEvento,
+        /// Para quién; sin él, para aquel a quien sirve.
+        ordena: Option<IdActor>,
+        desde: Fecha,
+    },
+    /// Alguien le da una orden a quien está a su servicio. Reemplaza la que
+    /// estaba cumpliendo.
+    Ordenar {
+        de: IdActor,
+        a: IdActor,
+        encargo: Encargo,
         desde: Fecha,
     },
     /// Cómo termina el asedio que lleva esa persona o que sufre ese lugar.
@@ -2711,6 +2738,11 @@ pub enum ErrorOperacionMundo {
     AsedioImposible {
         quien: IdActor,
         lugar: IdLugar,
+    },
+    /// No está a su servicio, no está en condiciones, o no tiene con qué.
+    OrdenImposible {
+        de: IdActor,
+        a: IdActor,
     },
     LoteVacio,
     ActorDesconocido {

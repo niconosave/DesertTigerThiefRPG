@@ -1,0 +1,16 @@
+# El sitio que no fue
+
+// Mientras la flota navegaba terminó la guerra, o en Nuris ya no gobierna Miraz.
+
+Cuando: Dahran está por asediar Nuris
+Si: Dahran no es el jugador
+Si: ya pasó Los barcos están listos
+
+== Los barcos se vuelven ==
+- Si: la guerra del Mar del Viento no sigue
+  > la acción no ocurre
+  > Zahrim le ordena a Dahran volver
+- Si no, pero: Miraz no gobierna Nuris
+  > la acción no ocurre
+  > Zahrim le ordena a Dahran volver
+-> Fin

@@ -69,7 +69,7 @@ que sea solo para uno, poné su nombre en `Protagonista:`.
 | alguien no logra viajar a Nuris | Cuando el viaje terminó en otro lado. |
 
 - Sirven `viajar a`, `atacar a`, `rescatar a`, `robar`, `acampar en` y los del asedio, más
-  abajo. Por ahora los NPC solo viajan y asedian.
+  abajo. Por ahora los NPC solo viajan, asedian y cumplen órdenes.
 - Cuando viaja una compañía, quien hace la acción es el que la encabeza: la flota de Dahran
   llega a Nuris con `Cuando: Dahran viaja a Nuris`.
 - El protagonista es quien hace la acción. En lugar de «alguien» podés poner un nombre, o
@@ -401,12 +401,39 @@ nombre de aquel a quien sirve. Desde ahí avanza solo, cada diez días, con las 
   asediando». Para llegar antes que las reglas generales, el evento lleva `Primero: sí`.
 - **Cómo termina:** `> Nuris cae`, `> Nuris se rinde`, `> Dahran levanta el asedio`. Los cambios
   vienen después, cuando termina el evento.
-- **Una ciudad que cambia de manos en el acto,** haya asedio o no: `> Nuris cae en manos de
-  Zahrim`. El que gobernaba queda preso si está ahí.
+- **Una ciudad que cambia de manos en el acto,** haya asedio o no:
+  `> Nuris cae en manos de Zahrim`. El que gobernaba queda preso si está ahí.
 - **Se llama** «el sitio de Nuris», y se le pregunta como a la guerra: «el sitio de Nuris
   sigue», «terminó con la caída de la ciudad», «con la rendición de la ciudad» o «sin tomar la
   ciudad».
 - **Cómo está la ciudad:** `Nuris está sitiado`, `hambriento`, `agotado`.
+
+## Una orden
+
+Alguien le encarga algo a quien está a su servicio: su criado, su guardia, su esclavo, y los de
+ellos. La orden llega en el acto, aunque estén lejos.
+
+| Se escribe | Qué hace el que la recibe |
+|---|---|
+| `> Zahrim le ordena a Dahran viajar a Nuris` | Va hasta ahí. |
+| `> Zahrim le ordena a Dahran asediar Nuris` | Va, y al llegar empieza el asedio en nombre de Zahrim. Tiene que encabezar una compañía. |
+| `> Zahrim le ordena a Dahran volver` | Va adonde está Zahrim. Si estaba asediando, el asedio termina. |
+
+- **Una sola por persona:** la nueva reemplaza a la anterior.
+- **Si no se puede dar,** el juego se corta con un error. Antes de ordenar, el evento pregunta si
+  el otro está vivo, está libre y lo sirve.
+
+| Cuando | En qué momento |
+|---|---|
+| Dahran recibe una orden de Zahrim | Le llegó y todavía no hizo nada. Con `> la acción no ocurre`, no la cumple. |
+| Dahran cumple una orden de Zahrim | Terminó. |
+| Dahran no cumple una orden de Zahrim | No quiso, o algo se lo impidió. |
+
+- Se pregunta con `Dahran tiene una orden` y `Dahran tiene orden de asediar Nuris`.
+- En el texto, `{la orden}` dice lo que le mandaron: «Te manda {la orden}.»
+- **Si le ordenan algo al jugador,** decide él: lo pregunta el evento general
+  [la orden](../content/base/events/generales/la_orden.evento), que se puede editar.
+- **Si el jugador tiene a alguien a su servicio,** al acampar aparece «Dar órdenes».
 
 ## Todavía no se puede
 

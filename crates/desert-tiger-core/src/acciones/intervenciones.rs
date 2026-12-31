@@ -21,6 +21,8 @@ pub enum ClasePunto {
     AsediarTramo,
     /// La ciudad está por caer.
     TomarInicio,
+    /// Le llegó una orden y todavía no la cumple.
+    OrdenRecibida,
     AccionTerminada,
     FaseNpcTerminada,
 }
@@ -41,6 +43,7 @@ impl ClasePunto {
             Self::AsediarInicio => "asediar.inicio",
             Self::AsediarTramo => "asediar.tramo",
             Self::TomarInicio => "tomar.inicio",
+            Self::OrdenRecibida => "orden.recibida",
             Self::AccionTerminada => "accion.terminada",
             Self::FaseNpcTerminada => "fase_npc.terminada",
         }
@@ -61,6 +64,7 @@ impl ClasePunto {
             Self::AsediarInicio,
             Self::AsediarTramo,
             Self::TomarInicio,
+            Self::OrdenRecibida,
             Self::AccionTerminada,
             Self::FaseNpcTerminada,
         ]
@@ -78,6 +82,7 @@ impl ClasePunto {
                 | Self::AsediarInicio
                 | Self::AsediarTramo
                 | Self::TomarInicio
+                | Self::OrdenRecibida
         )
     }
 }

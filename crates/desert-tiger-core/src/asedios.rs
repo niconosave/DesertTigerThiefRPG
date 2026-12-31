@@ -124,11 +124,11 @@ impl Mundo {
                 _ => None,
             })
     }
-    fn vive(&self, a: IdActor) -> bool {
+    pub(super) fn vive(&self, a: IdActor) -> bool {
         self.actor(a)
             .is_some_and(|a| !a.caracteristicas().any(|c| c.como_str() == "muerto"))
     }
-    fn en_condiciones(&self, a: IdActor) -> bool {
+    pub(super) fn en_condiciones(&self, a: IdActor) -> bool {
         self.vive(a) && !self.preso(a)
     }
     fn hay_pacto(&self, a: IdActor, b: IdActor) -> bool {
@@ -158,6 +158,7 @@ impl Mundo {
         quien: IdActor,
         lugar: IdLugar,
         nombre: IdNombreEvento,
+        ordena: Option<IdActor>,
         desde: Fecha,
     ) -> Result<Asedio, ErrorOperacionMundo> {
         let imposible = ErrorOperacionMundo::AsedioImposible { quien, lugar };
@@ -169,18 +170,19 @@ impl Mundo {
             return Err(imposible);
         };
         // El que sirve a alguien lo hace en su nombre.
-        let ordena = self
-            .relaciones()
-            .iter()
-            .find_map(|r| match (r.tipo(), r.extremos()) {
-                (TipoRelacion::Sirviente, (o, ExtremoRelacion::Actor(d)))
-                    if o == ExtremoRelacion::Actor(quien) =>
-                {
-                    Some(d)
-                }
-                _ => None,
-            })
-            .unwrap_or(quien);
+        let sirve_a = || {
+            self.relaciones()
+                .iter()
+                .find_map(|r| match (r.tipo(), r.extremos()) {
+                    (TipoRelacion::Sirviente, (o, ExtremoRelacion::Actor(d)))
+                        if o == ExtremoRelacion::Actor(quien) =>
+                    {
+                        Some(d)
+                    }
+                    _ => None,
+                })
+        };
+        let ordena = ordena.or_else(sirve_a).unwrap_or(quien);
         let de_otro = self.gobernantes(lugar).any(|g| g != ordena);
         if !de_otro || !self.en_condiciones(quien) {
             return Err(imposible);

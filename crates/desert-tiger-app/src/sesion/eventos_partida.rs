@@ -6,7 +6,8 @@ use desert_tiger_core::acciones::intervenciones::{
 };
 use desert_tiger_core::acciones::{self, SolicitudAccion};
 use desert_tiger_core::{
-    Asedio, ExtremoRelacion, FinAsedio, IdColectivo, LoteOperaciones, OperacionMundo, PasoViaje,
+    Asedio, ExtremoRelacion, FinAsedio, IdColectivo, LoteOperaciones, OperacionMundo, Orden,
+    PasoOrden, PasoViaje,
 };
 use std::collections::VecDeque;
 
@@ -23,8 +24,8 @@ pub(super) struct TurnoNpc {
     /// La conducta que sigue.
     sigue: usize,
 }
-/// Qué pasó al mirar los asedios.
-enum Asedios {
+/// Qué pasó al mirar los asedios o las órdenes.
+enum Paso {
     /// Se abrió un evento: el turno sigue cuando termine.
     Evento,
     Cambio,
@@ -46,6 +47,8 @@ pub(super) enum Continuacion {
     NpcHizo,
     /// Está por empezar un asedio.
     AsedioPorEmpezar(IdColectivo),
+    /// Le llegó una orden.
+    OrdenRecibida(IdActor),
     /// La ciudad está por caer.
     AsedioPorCaer(IdColectivo, FinAsedio),
     DespuesNpc,
@@ -208,7 +211,7 @@ impl Partida {
         self.turno_npc.dia.unwrap_or(self.mundo.fecha())
     }
     /// Los asedios que empiezan y los que terminan.
-    fn seguir_asedios(&mut self) -> Result<Asedios, String> {
+    fn seguir_asedios(&mut self) -> Result<Paso, String> {
         let asedios: Vec<_> = self.mundo.asedios().cloned().collect();
         for a in asedios {
             let c = a.colectivo();
@@ -220,7 +223,7 @@ impl Partida {
                     &a,
                     Continuacion::AsedioPorEmpezar(c),
                 )? {
-                    return Ok(Asedios::Evento);
+                    return Ok(Paso::Evento);
                 }
                 return self.empezar_asedio(c);
             }
@@ -238,31 +241,94 @@ impl Partida {
                     Continuacion::AsedioPorCaer(c, fin),
                 )?
             {
-                return Ok(Asedios::Evento);
+                return Ok(Paso::Evento);
             }
             return self.terminar_asedio(c, fin);
         }
-        Ok(Asedios::Nada)
+        Ok(Paso::Nada)
     }
-    fn empezar_asedio(&mut self, c: IdColectivo) -> Result<Asedios, String> {
+    /// Las órdenes que llegan, y lo próximo que hace cada uno para cumplir la
+    /// suya.
+    fn seguir_ordenes(&mut self) -> Result<Paso, String> {
+        let ordenes: Vec<_> = self.mundo.ordenes().cloned().collect();
+        for o in ordenes {
+            if o.recibida() {
+                self.turno_npc.dia = Some(o.desde());
+                if self.momento_orden(&o, None)? {
+                    return Ok(Paso::Evento);
+                }
+                self.mundo.aceptar_orden(o.a());
+                return Ok(Paso::Cambio);
+            }
+            let paso = self
+                .mundo
+                .seguir_orden(o.a(), self.dia_del_turno())
+                .map_err(|e| e.to_string())?;
+            match paso {
+                PasoOrden::Nada => {}
+                PasoOrden::Cambio => return Ok(Paso::Cambio),
+                PasoOrden::Fin(cumplida) => return self.terminar_orden(&o, cumplida),
+            }
+        }
+        Ok(Paso::Nada)
+    }
+    fn terminar_orden(&mut self, o: &Orden, cumplida: bool) -> Result<Paso, String> {
+        self.mundo.olvidar_orden(o.a());
+        Ok(if self.momento_orden(o, Some(cumplida))? {
+            Paso::Evento
+        } else {
+            Paso::Cambio
+        })
+    }
+    /// Le llega una orden, o terminó con ella. Con `false`, ningún evento
+    /// espera nada ahí.
+    fn momento_orden(&mut self, o: &Orden, cumplida: Option<bool>) -> Result<bool, String> {
+        let clase = match cumplida {
+            None => ClasePunto::OrdenRecibida,
+            Some(_) => ClasePunto::AccionTerminada,
+        };
+        let Some(lugar) = self
+            .mundo
+            .ubicacion_actor(o.a())
+            .filter(|_| Coordinador::escucha(self.contenido.eventos(), clase))
+        else {
+            return Ok(false);
+        };
+        let mut ctx = self.contexto_sesion(clase);
+        ctx.instante = self.a_primera_hora(self.dia_del_turno());
+        ctx.actor = o.a();
+        ctx.accion = Some("cumplir");
+        ctx.objetivo = Some(ExtremoRelacion::Actor(o.de()));
+        ctx.lugar = lugar;
+        ctx.participantes = vec![o.a()];
+        ctx.logrado = cumplida;
+        self.eventos.ajena = true;
+        let continuar = match cumplida {
+            None => Continuacion::OrdenRecibida(o.a()),
+            Some(_) => Continuacion::NpcHizo,
+        };
+        self.abrir_eventos(ctx, continuar)?;
+        Ok(true)
+    }
+    fn empezar_asedio(&mut self, c: IdColectivo) -> Result<Paso, String> {
         self.mundo.empezar_asedio(c).map_err(|e| e.to_string())?;
         let Some(a) = self.mundo.asedio(c).cloned() else {
-            return Ok(Asedios::Cambio);
+            return Ok(Paso::Cambio);
         };
         self.anotar_en(self.dia_del_turno());
         self.reaccion_asedio((ClasePunto::AccionTerminada, "asediar", Some(true)), &a)
     }
-    fn terminar_asedio(&mut self, c: IdColectivo, fin: FinAsedio) -> Result<Asedios, String> {
+    fn terminar_asedio(&mut self, c: IdColectivo, fin: FinAsedio) -> Result<Paso, String> {
         let dia = self.dia_del_turno();
         let Some(a) = self.mundo.asedio(c).cloned() else {
-            return Ok(Asedios::Cambio);
+            return Ok(Paso::Cambio);
         };
         self.mundo
             .terminar_asedio(c, fin, dia)
             .map_err(|e| e.to_string())?;
         self.anotar_en(dia);
         if !a.empezo() {
-            return Ok(Asedios::Cambio);
+            return Ok(Paso::Cambio);
         }
         let logrado = Some(fin != FinAsedio::Resiste);
         self.reaccion_asedio((ClasePunto::AccionTerminada, "tomar", logrado), &a)
@@ -271,16 +337,16 @@ impl Partida {
         &mut self,
         momento: (ClasePunto, &'static str, Option<bool>),
         a: &Asedio,
-    ) -> Result<Asedios, String> {
+    ) -> Result<Paso, String> {
         Ok(if self.momento_asedio(momento, a, Continuacion::NpcHizo)? {
-            Asedios::Evento
+            Paso::Evento
         } else {
-            Asedios::Cambio
+            Paso::Cambio
         })
     }
-    fn despues_de_asedio(&mut self, paso: Asedios) -> Result<(), String> {
+    fn seguir_despues(&mut self, paso: Paso) -> Result<(), String> {
         match paso {
-            Asedios::Evento => Ok(()),
+            Paso::Evento => Ok(()),
             _ => self.seguir_turno_npc(),
         }
     }
@@ -333,10 +399,15 @@ impl Partida {
                 self.partir(viaje.0)?;
                 continue;
             }
+            match self.seguir_ordenes()? {
+                Paso::Evento => return Ok(()),
+                Paso::Cambio => continue,
+                Paso::Nada => {}
+            }
             match self.seguir_asedios()? {
-                Asedios::Evento => return Ok(()),
-                Asedios::Cambio => continue,
-                Asedios::Nada => {}
+                Paso::Evento => return Ok(()),
+                Paso::Cambio => continue,
+                Paso::Nada => {}
             }
             self.avanzar_viajes(self.limite_viajes());
             if !self.turno_npc.terminados.is_empty() {
@@ -353,7 +424,7 @@ impl Partida {
                 self.turno_npc.dia = Some(dia);
                 self.mundo.pasar_tramo(c).map_err(|e| e.to_string())?;
                 if let Some(a) = self.mundo.asedio(c).cloned()
-                    && let Asedios::Evento =
+                    && let Paso::Evento =
                         self.reaccion_asedio((ClasePunto::AsediarTramo, "asediar", None), &a)?
                 {
                     return Ok(());
@@ -400,15 +471,18 @@ impl Partida {
         let destino = v.destino();
         let inicio = self.a_primera_hora(v.desde());
         let etapas = match viajero {
-            ExtremoRelacion::Actor(actor) => fase_npc::planear(
-                &self.mundo,
-                SolicitudAccion::Viajar { actor, destino },
-                &self.rumbos,
-                inicio,
-                self.azar.as_mut(),
-                &mut self.turno_npc.resumen,
-            )
-            .map_err(|e| e.0)?,
+            // El que cumple una orden va, sin arrepentirse en el camino.
+            ExtremoRelacion::Actor(actor) if self.mundo.orden_de(actor).is_none() => {
+                fase_npc::planear(
+                    &self.mundo,
+                    SolicitudAccion::Viajar { actor, destino },
+                    &self.rumbos,
+                    inicio,
+                    self.azar.as_mut(),
+                    &mut self.turno_npc.resumen,
+                )
+                .map_err(|e| e.0)?
+            }
             _ => acciones::planear_viaje_simple(&self.mundo, viajero, destino, inicio),
         };
         let Some(etapas) = etapas else {
@@ -633,17 +707,28 @@ impl Partida {
                             self.mundo
                                 .terminar_asedio(c, FinAsedio::Resiste, dia)
                                 .map_err(|e| e.to_string())?;
-                            Asedios::Cambio
+                            Paso::Cambio
                         } else {
                             self.empezar_asedio(c)?
                         };
-                        self.despues_de_asedio(paso)
+                        self.seguir_despues(paso)
+                    }
+                    Continuacion::OrdenRecibida(a) => {
+                        self.eventos.ajena = false;
+                        let paso = match self.mundo.orden_de(a).cloned() {
+                            Some(o) if interrumpir => self.terminar_orden(&o, false)?,
+                            _ => {
+                                self.mundo.aceptar_orden(a);
+                                Paso::Cambio
+                            }
+                        };
+                        self.seguir_despues(paso)
                     }
                     Continuacion::AsedioPorCaer(c, fin) => {
                         self.eventos.ajena = false;
                         let fin = if interrumpir { FinAsedio::Resiste } else { fin };
                         let paso = self.terminar_asedio(c, fin)?;
-                        self.despues_de_asedio(paso)
+                        self.seguir_despues(paso)
                     }
                     Continuacion::Motor(id) => {
                         let e = self.ejecucion.as_mut().ok_or("viaje suspendido ausente")?;

@@ -567,6 +567,7 @@ pub(crate) struct EstadoCampamento {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum AccionCampamento {
     EsperarOrdenes,
+    DarOrdenes,
     VerPersonajes,
     Musica,
     Abandonar,
@@ -578,6 +579,7 @@ impl AccionCampamento {
         match self {
             Self::Abandonar => Some(IntencionFrontend::AbandonarCampamento { campamento }),
             Self::EsperarOrdenes => Some(IntencionFrontend::EsperarOrdenes { campamento }),
+            Self::DarOrdenes => Some(IntencionFrontend::DarOrdenes { campamento }),
             Self::Musica | Self::VerPersonajes => None,
         }
     }
@@ -587,13 +589,17 @@ impl AccionCampamento {
             Self::VerPersonajes => "Ver a los personajes",
             Self::Abandonar => "Abandonar campamento",
             Self::EsperarOrdenes => "Esperar órdenes",
+            Self::DarOrdenes => "Dar órdenes",
         }
     }
 }
-fn acciones_campamento(puede_esperar: bool) -> Vec<AccionCampamento> {
+fn acciones_campamento(puede_esperar: bool, puede_ordenar: bool) -> Vec<AccionCampamento> {
     let mut acciones = vec![];
     if puede_esperar {
         acciones.push(AccionCampamento::EsperarOrdenes);
+    }
+    if puede_ordenar {
+        acciones.push(AccionCampamento::DarOrdenes);
     }
     acciones.extend([
         AccionCampamento::VerPersonajes,
@@ -666,7 +672,7 @@ impl EstadoCampamento {
         self
     }
     fn acciones(&self) -> Vec<AccionCampamento> {
-        acciones_campamento(self.vista.puede_esperar_ordenes)
+        acciones_campamento(self.vista.puede_esperar_ordenes, self.vista.puede_ordenar)
     }
     fn esperando(&self) -> bool {
         self.saliendo()
@@ -1108,6 +1114,11 @@ impl EstadoCampamento {
             && self.acciones().get(self.accion) == Some(&AccionCampamento::VerPersonajes)
         {
             return "Cómo es y a quién conoce cada uno del grupo. Enter: ver; Esc vuelve a este menú.".into();
+        }
+        if self.saliendo()
+            && self.acciones().get(self.accion) == Some(&AccionCampamento::DarOrdenes)
+        {
+            return "Encargarle algo a quien está a tu servicio. Enter: elegir a quién.".into();
         }
         if self.esperando() && self.vista.libre {
             return "Dejar pasar los días en este lugar. Enter confirma; Esc cancela durante la espera.".into();
@@ -1675,6 +1686,7 @@ mod pruebas {
                 descanso_cubierto: false,
                 colectivo: None,
                 puede_esperar_ordenes: false,
+                puede_ordenar: false,
                 preso: false,
                 libre: false,
                 id: IdCampamento::desde_ordinal(0),
@@ -2133,12 +2145,18 @@ mod pruebas_acciones_campamento {
     fn acciones_contextuales_comparten_una_lista() {
         use AccionCampamento as A;
         assert_eq!(
-            acciones_campamento(false),
+            acciones_campamento(false, false),
             vec![A::VerPersonajes, A::Musica, A::Abandonar]
         );
         assert_eq!(
-            acciones_campamento(true),
-            vec![A::EsperarOrdenes, A::VerPersonajes, A::Musica, A::Abandonar]
+            acciones_campamento(true, true),
+            vec![
+                A::EsperarOrdenes,
+                A::DarOrdenes,
+                A::VerPersonajes,
+                A::Musica,
+                A::Abandonar
+            ]
         );
     }
 }

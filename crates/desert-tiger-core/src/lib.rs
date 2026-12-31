@@ -29,6 +29,7 @@ pub use modelo::{ActorColectivo, ColectivoInicial, IdColectivo};
 pub use modelo::{IdObjeto, Objeto, ObjetoInicial};
 
 pub use modelo::{Asedio, FinAsedio, cambiar_de_manos};
+pub use modelo::{Encargo, Orden, PasoOrden};
 pub use modelo::{EtapaViaje, PasoViaje, Viaje};
 
 pub use modelo::{EventoMundo, FinEvento, IdEvento, IdNombreEvento};

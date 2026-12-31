@@ -6,6 +6,7 @@ mod encuadre;
 mod espera;
 mod eventos_partida;
 mod fin;
+mod ordenar;
 #[cfg(test)]
 mod eventos_pruebas;
 #[cfg(test)]
@@ -92,6 +93,10 @@ pub enum IntencionFrontend {
         paso: u64,
     },
     EsperarOrdenes {
+        campamento: IdCampamento,
+    },
+    /// Encargarle algo a quien está al servicio del jugador.
+    DarOrdenes {
         campamento: IdCampamento,
     },
     AvanzarEspera {
@@ -361,6 +366,8 @@ pub struct VistaCampamento {
     pub descanso_cubierto: bool,
     pub colectivo: Option<Box<VistaColectivo>>,
     pub puede_esperar_ordenes: bool,
+    /// Alguien está a su servicio y puede recibir una orden.
+    pub puede_ordenar: bool,
     /// Está preso: no espera órdenes, deja pasar el tiempo.
     pub preso: bool,
     /// No va con nadie que le dé órdenes: deja pasar los días.
@@ -396,6 +403,8 @@ pub struct Partida {
     turno_npc: eventos_partida::TurnoNpc,
     /// Hubo una batalla dentro de un evento y falta mirar lo que dejó.
     hubo_batalla: bool,
+    /// Lo que se le pregunta al jugador mientras da una orden.
+    ordenando: Option<ordenar::Ordenando>,
     acampada: Option<acciones::Acampada>,
     mundo: Mundo,
     mapa: EstadoMapa,
@@ -482,6 +491,7 @@ impl Partida {
             continuacion_evento: None,
             turno_npc: Default::default(),
             hubo_batalla: false,
+            ordenando: None,
             acampada: None,
             mundo,
             mapa,
@@ -658,6 +668,9 @@ impl Partida {
         ) {
             return self.procesar_espera(intencion);
         }
+        if let IntencionFrontend::DarOrdenes { campamento } = intencion {
+            return self.comenzar_orden(campamento);
+        }
         if let IntencionFrontend::ContinuarEvento { presentacion } = intencion {
             if !matches!(&self.vista,VistaSesion::PresentandoEvento(v) if v.id==presentacion) {
                 return Err(ErrorIntencion::FragmentoNoVigente);
@@ -678,6 +691,9 @@ impl Partida {
             if !matches!(&self.vista,VistaSesion::EsperandoDecisionEvento(v) if v.id==presentacion)
             {
                 return Err(ErrorIntencion::DecisionNoVigente);
+            }
+            if self.ordenando.is_some() {
+                return self.responder_orden(opcion.numero());
             }
             self.eventos
                 .responder(presentacion, Some(opcion), self.contenido.eventos())
@@ -700,7 +716,8 @@ impl Partida {
             IntencionFrontend::EsperarOrdenes { .. }
             | IntencionFrontend::AvanzarEspera { .. }
             | IntencionFrontend::CancelarEspera { .. }
-            | IntencionFrontend::ContinuarCierre { .. } => unreachable!("tratadas antes"),
+            | IntencionFrontend::ContinuarCierre { .. }
+            | IntencionFrontend::DarOrdenes { .. } => unreachable!("tratadas antes"),
             IntencionFrontend::ContinuarEvento { .. }
             | IntencionFrontend::ResponderEvento { .. } => {
                 return Err(ErrorIntencion::FaseIncompatible);
@@ -751,6 +768,7 @@ impl Partida {
                     descanso_cubierto: false,
                     colectivo: mundo.colectivo.clone(),
                     puede_esperar_ordenes: self.quien_ordena().is_some(),
+                    puede_ordenar: self.puede_ordenar_algo(),
                     preso: self.mundo.preso(self.mundo.actor_jugador()),
                     libre: self.quien_ordena() == Some(espera::QuienOrdena::Nadie),
                     id: IdCampamento(ordinal),
@@ -818,7 +836,8 @@ impl Partida {
             IntencionFrontend::EsperarOrdenes { .. }
             | IntencionFrontend::AvanzarEspera { .. }
             | IntencionFrontend::CancelarEspera { .. }
-            | IntencionFrontend::ContinuarCierre { .. } => unreachable!("tratadas antes"),
+            | IntencionFrontend::ContinuarCierre { .. }
+            | IntencionFrontend::DarOrdenes { .. } => unreachable!("tratadas antes"),
             IntencionFrontend::ContinuarEvento { .. }
             | IntencionFrontend::ResponderEvento { .. }
             | IntencionFrontend::ComenzarCampamento

@@ -217,7 +217,7 @@ puede caer antes o después, rendirse o resistir. A Miraz preso lo lleva la flot
 
 **Falta:**
 
-- La orden la da un evento de la guerra y no Zahrim: es el paso 5.
+- ~~La orden la da un evento de la guerra y no Zahrim: es el paso 5.~~ Hecho (§10.2).
 - El jugador todavía no puede decidir un asedio por su cuenta desde el menú: solo si un
   evento lo empieza.
 - En la pelea no cuenta quién está de cada lado, ni caen heridos o muertos con nombre.
@@ -380,8 +380,8 @@ Cómo se escribe: [guía para escribir eventos](../guia-para-escribir-eventos.md
    simples, para quien gobierna. Así la guerra la empieza alguien.)*
 2. **Cuánto pesa el jugador.** *(Agregado mío: si pelea, su combate decide, aunque sea menos
    realista.)*
-3. **Si el jugador es quien recibe la orden.** *(Agregado mío: le llega como un mensaje y él
-   decide, igual que un motivo.)*
+3. ~~**Si el jugador es quien recibe la orden.**~~ Decidido (2026-12-31): le llega como un mensaje
+   y él decide.
 4. ~~**Cómo viaja un NPC día a día.**~~ Decidido (2026-12-31): lugar por lugar, con su fecha en
    cada uno. Así siempre está en algún lugar y se lo puede cruzar.
 5. **Qué puede hacer cualquiera que llega a un asedio ajeno.** *(Agregado mío: para empezar,
@@ -398,7 +398,7 @@ El usuario pidió empezar por lo más básico, de lo que depende lo demás. El d
 | 2 | ~~**El evento en el mundo** (§4), probado con la guerra~~ Hecho (§4.1) | El asedio va a ser uno, y las relaciones apuntan a él. |
 | 3 | ~~**Viajar,** para los NPC y los colectivos, con sus días~~ Hecho (§10.1) | La flota tiene que poder llegar. |
 | 4 | ~~**Asediar** (§5), con el proceso de la ciudad que cambia de manos~~ Hecho (§5.4) | Usa los tres anteriores. |
-| 5 | **Dar órdenes** | Tiene que haber algo que ordenar. |
+| 5 | ~~**Dar órdenes**~~ Hecho (§10.2) | Tiene que haber algo que ordenar. |
 | 6 | **Los motivos** | Tiene que haber acciones que pedir. |
 | 7 | **La guerra rehecha** (§6 y §7), en lugar de las fechas y las frases de hoy | Usa todo. |
 
@@ -425,6 +425,26 @@ error, Nuris y Zarabad con un solo gobernante cada una, y la guerra termina.
 **Falta, para los pasos siguientes:** cruzarse con alguien en el camino todavía no tiene nada
 propio; a quien va por mar solo se lo cruza quien también navega. Quedan frases con `aparece en`
 en las escenas del jugador a bordo y en el traslado de Miraz preso: las reemplaza el asedio.
+
+### 10.2. Dar órdenes: lo que se hizo (2026-12-31)
+
+El usuario aprobó la propuesta: viajar, asediar y volver; quien la recibe obedece, salvo que un
+evento lo complique; el jugador decide si la cumple; llega en el acto, aunque estén lejos.
+
+- **Le puede ordenar algo** a otro quien lo tiene a su servicio: criado, guardia, esclavo, y los de
+  ellos. Los dos tienen que estar vivos y libres.
+- **La cumple con las acciones de siempre:** viaja con sus días y asedia con sus reglas. El
+  asedio es en nombre del que ordenó.
+- **El jugador también ordena:** «Dar órdenes», al acampar. Elige a quién, qué y dónde. Si el otro
+  iba en su grupo, se va; cuando vuelve, se suma otra vez.
+- **La guerra lo usa:** el 1 de septiembre, Zahrim le ordena a Dahran asediar Nuris. Con la tregua
+  le ordena volver.
+
+**Falta:**
+
+- El jugador no se entera de cómo salió lo que ordenó, salvo que un evento lo cuente.
+- No cumplir una orden no tiene consecuencias.
+- Si el jugador es Zahrim, la orden de septiembre la da el evento por él: es el paso 7.
 
 ## 11. Descartado
 

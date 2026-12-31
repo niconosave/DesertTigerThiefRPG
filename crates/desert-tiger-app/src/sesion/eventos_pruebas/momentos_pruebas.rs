@@ -465,3 +465,155 @@ fn el_jugador_decide_en_un_asedio_de_los_dos_lados() {
     let (_f, _p, dicho) = asediar(&[], |_| {});
     assert!(dicho.is_empty(), "{dicho:?}");
 }
+/// Zahrim le ordena a Dahran asediar Nuris, con las reglas de siempre.
+fn ordenar(
+    mas: &[&str],
+    prepara: impl Fn(&mut Partida),
+    dias: u32,
+) -> (Fixture, Partida, Vec<String>) {
+    let orden = evento(
+        "el 1 de marzo de 2025",
+        "> Zahrim le ordena a Dahran asediar Nuris",
+    );
+    let mut eventos = vec![orden.as_str()];
+    eventos.extend(mas);
+    let (f, mut p) = con_eventos(&eventos, con_companias);
+    prepara(&mut p);
+    let dicho = pasar(&mut p, dias, |_| {});
+    (f, p, dicho)
+}
+/// Quien la recibe viaja, asedia en nombre del que ordena, y vuelve si se lo
+/// mandan. Una sola vez cada cosa.
+#[test]
+fn una_orden_se_cumple_con_las_acciones_de_siempre() {
+    let (_f, p, _) = ordenar(&[], |_| {}, 80);
+    let actor = |k: &str| p.contenido.claves().actor_por_clave(k).unwrap();
+    let asedio = p.mundo.asedios().next().expect("asedia");
+    assert_eq!(asedio.quien(), actor("dahran"));
+    assert_eq!(asedio.ordena(), actor("zahrim"));
+    assert!(p.mundo.orden_de(actor("dahran")).is_none());
+
+    let cumple = evento("Dahran cumple una orden de Zahrim", "> Nadin queda herido");
+    let vuelve = evento(
+        "el 1 de abril de 2025",
+        "> Zahrim le ordena a Dahran volver",
+    );
+    let (_f, p, _) = ordenar(&[&cumple, &vuelve], |_| {}, 120);
+    let actor = |k: &str| p.contenido.claves().actor_por_clave(k).unwrap();
+    assert!(p.mundo.asedios().next().is_none());
+    assert_eq!(
+        sitio(&p).fin().unwrap().como.as_deref(),
+        Some("sin tomar la ciudad")
+    );
+    assert_eq!(
+        p.mundo.ubicacion_actor(actor("dahran")),
+        p.mundo.ubicacion_actor(actor("zahrim"))
+    );
+    let nadin = p.mundo.actor(actor("sirviente")).unwrap();
+    assert!(nadin.caracteristicas().any(|c| c.como_str() == "herido"));
+}
+/// Un evento hace que no la cumpla, o que el asedio no empiece: la orden se
+/// termina y nadie se queda insistiendo.
+#[test]
+fn una_orden_no_se_cumple_si_un_evento_lo_impide() {
+    for cuando in [
+        "Dahran recibe una orden de Zahrim",
+        "Dahran está por asediar Nuris",
+    ] {
+        let impide = evento(cuando, "> la acción no ocurre");
+        let no = evento(
+            "Dahran no cumple una orden de Zahrim",
+            "> Nadin queda herido",
+        );
+        let (_f, p, _) = ordenar(&[&impide, &no], |_| {}, 80);
+        let actor = |k: &str| p.contenido.claves().actor_por_clave(k).unwrap();
+        assert!(p.mundo.eventos().is_empty(), "{cuando}");
+        assert!(p.mundo.ordenes().next().is_none(), "{cuando}");
+        let nadin = p.mundo.actor(actor("sirviente")).unwrap();
+        assert!(
+            nadin.caracteristicas().any(|c| c.como_str() == "herido"),
+            "{cuando}"
+        );
+    }
+}
+/// Al jugador le llega como un mensaje, y la compañía sale solo si acepta.
+#[test]
+fn el_jugador_decide_si_cumple_una_orden() {
+    let regla = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../content/base/events/generales/la_orden.evento"),
+    )
+    .unwrap();
+    let rechaza = regla.replace(
+        "* Obedecer",
+        "* Después\n  > la acción no ocurre\n  -> Fin\n* Obedecer",
+    );
+    for (regla, cumple) in [(&regla, true), (&rechaza, false)] {
+        let (_f, p, dicho) = ordenar(&[regla], |p| jugar_como(p, "dahran"), 80);
+        assert!(dicho.iter().any(|d| d == "Se hará.") == cumple, "{dicho:?}");
+        assert_eq!(p.mundo.asedios().next().is_some(), cumple, "{dicho:?}");
+    }
+}
+/// Desde el campamento: a quién, qué y dónde. El que estaba en el grupo se va,
+/// cumple, y al volver se suma otra vez.
+#[test]
+fn el_jugador_da_ordenes_desde_el_campamento() {
+    let (_f, mut p) = con_eventos(&[], con_companias);
+    let nadin = p.contenido.claves().actor_por_clave("sirviente").unwrap();
+    let elegir = |p: &mut Partida, elecciones: &[&str]| {
+        let camp = match p.vista() {
+            VistaSesion::Acampando(v) => v,
+            _ => match p.procesar(IntencionFrontend::ComenzarCampamento).unwrap() {
+                VistaSesion::Acampando(v) => v,
+                v => panic!("{v:?}"),
+            },
+        };
+        assert!(camp.puede_ordenar);
+        p.procesar(IntencionFrontend::DarOrdenes {
+            campamento: camp.id,
+        })
+        .unwrap();
+        for e in elecciones {
+            // Puede estar en otra página.
+            for _ in 0..20 {
+                let VistaSesion::EsperandoDecisionEvento(v) = p.vista() else {
+                    panic!("{:?}", p.vista())
+                };
+                let hay = |que: &str| v.opciones.iter().find(|o| o.texto.contains(que));
+                let esta = hay(e);
+                let opcion = esta
+                    .or_else(|| hay("Ver más"))
+                    .unwrap_or_else(|| panic!("{e}: {:?}", v.opciones));
+                p.procesar(IntencionFrontend::ResponderEvento {
+                    presentacion: v.id,
+                    opcion: opcion.id,
+                })
+                .unwrap();
+                if esta.is_some() {
+                    break;
+                }
+            }
+        }
+        let VistaSesion::Acampando(v) = p.vista() else {
+            panic!("{:?}", p.vista())
+        };
+        p.procesar(IntencionFrontend::AbandonarCampamento { campamento: v.id })
+            .unwrap();
+        contar(p);
+    };
+    elegir(&mut p, &["A nadie"]);
+    let destino = lugar(&p, "azravan");
+    let nombre = p
+        .contenido
+        .eventos()
+        .nombres
+        .nombre(desert_tiger_core::ExtremoRelacion::Lugar(destino))
+        .to_owned();
+    elegir(&mut p, &["Nadin", "Viajar", &nombre, "Seguir"]);
+    assert!(p.mundo.lider_de(nadin).is_none());
+    pasar(&mut p, 120, |_| {});
+    assert_eq!(p.mundo.ubicacion_actor(nadin), Some(destino));
+    elegir(&mut p, &["Nadin", "Volver", "Seguir"]);
+    pasar(&mut p, 120, |_| {});
+    assert_eq!(p.mundo.lider_de(nadin), Some(p.mundo.actor_jugador()));
+}

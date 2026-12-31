@@ -1,8 +1,8 @@
 //! La lista cerrada de frases: condiciones, cambios y búsquedas.
 use super::nombres::{Nombres, normalizar, parecida};
 use super::{
-    Busqueda, Cambio, Clase, Comparacion, Condicion, Filtro, Marcha, Otro, Parte, Ref, Texto,
-    Unidad,
+    Busqueda, Cambio, Clase, Comparacion, Condicion, Filtro, Mandado, Marcha, Otro, Parte, Ref,
+    Texto, Unidad,
 };
 use super::{DeAccion, Verbo};
 use desert_tiger_core::{
@@ -443,6 +443,12 @@ impl Lengua<'_> {
         if let Some(r) = tras_variante(s, "es herman@ de") {
             return Ok(Some(Condicion::Hermano(a, self.exigir(r)?)));
         }
+        if s == "tiene una orden" {
+            return Ok(Some(Condicion::ConOrden(a, None)));
+        }
+        if let Some(r) = tras(s, "tiene orden de") {
+            return Ok(self.mandado(r)?.map(|m| Condicion::ConOrden(a, Some(m))));
+        }
         if let Some(r) = tras(s, "esta en camino") {
             let a_donde = match tras(r, "a") {
                 Some(l) => Some(self.exigir(l)?),
@@ -537,6 +543,37 @@ impl Lengua<'_> {
     /// particular, y qué hace. `papel` es dónde queda sobre quién fue.
     pub fn accion(&self, s: &str, papel: usize) -> R<Option<(Option<Ref>, DeAccion)>> {
         use super::ParteAccion::{EnCurso, Fallida, Lograda, PorHacer};
+        // «no cumple» primero: la otra está adentro.
+        for (frase, parte) in [
+            (" recibe una orden", PorHacer),
+            (" no cumple una orden", Fallida),
+            (" cumple una orden", Lograda),
+        ] {
+            let Some((quien, resto)) = s.split_once(frase) else {
+                continue;
+            };
+            let objetivo = match resto {
+                "" | " de alguien" => None,
+                r => Some(
+                    self.exigir(tras(r.trim(), "de").ok_or("se escribe «recibe una orden de …»")?)?,
+                ),
+            };
+            let quien = match quien {
+                "alguien" => None,
+                q => Some(self.exigir(q)?),
+            };
+            let verbo = Verbo::Cumplir;
+            return Ok(Some((
+                quien,
+                DeAccion {
+                    verbo,
+                    parte,
+                    objetivo,
+                    quien: None,
+                    papel,
+                },
+            )));
+        }
         for (hecho, infinitivo, verbo) in [
             ("viaja a", "viajar a", Verbo::Viajar),
             ("llega a", "llegar a", Verbo::Viajar),
@@ -667,6 +704,26 @@ impl Lengua<'_> {
                 }
             })
     }
+    /// «viajar a Nuris», «asediar Nuris», «volver».
+    fn mandado(&self, s: &str) -> R<Option<Mandado>> {
+        if s == "volver" {
+            return Ok(Some(Mandado::Volver));
+        }
+        for (frase, crear) in [
+            ("viajar a", Mandado::Viajar as fn(Ref) -> Mandado),
+            ("asediar a", Mandado::Asediar),
+            ("asediar", Mandado::Asediar),
+        ] {
+            if let Some(l) = tras(s, frase) {
+                let r = self.exigir(l)?;
+                if !matches!(r, Ref::Fijo(ExtremoRelacion::Lugar(_)) | Ref::Papel(_)) {
+                    return Err(format!("«{l}» no es un lugar"));
+                }
+                return Ok(Some(crear(r)));
+            }
+        }
+        Ok(None)
+    }
     fn compania(&self, s: &str) -> R<Ref> {
         match self.exigir(s)? {
             r @ (Ref::Fijo(ExtremoRelacion::Colectivo(_)) | Ref::Papel(_)) => Ok(r),
@@ -746,6 +803,16 @@ impl Lengua<'_> {
                     ));
                 }
                 return Ok(Some(Cambio::Viajar(a, destino)));
+            }
+            if let Some(r) = tras(s, "le ordena a") {
+                for corte in [" viajar a ", " asediar ", " volver"] {
+                    if let Some(i) = r.find(corte)
+                        && let Some(m) = self.mandado(&r[i + 1..])?
+                    {
+                        return Ok(Some(Cambio::Ordenar(a, self.exigir(&r[..i])?, m)));
+                    }
+                }
+                return Err("se puede ordenar «viajar a …», «asediar …» o «volver»".into());
             }
             if let Some(b) = tras(s, "asedia") {
                 return Ok(Some(Cambio::Asediar(a, self.exigir(b)?)));
@@ -832,7 +899,10 @@ impl Lengua<'_> {
             if i > 0 {
                 partes.push(Parte::Fija(resto[..i].to_owned()));
             }
-            partes.push(Parte::Nombre(self.exigir(&normalizar(&resto[i + 1..fin]))?));
+            partes.push(match normalizar(&resto[i + 1..fin]).as_str() {
+                "la orden" => Parte::Orden,
+                nombre => Parte::Nombre(self.exigir(nombre)?),
+            });
             resto = &resto[fin + 1..];
         }
         if !resto.is_empty() {

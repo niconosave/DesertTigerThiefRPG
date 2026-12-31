@@ -69,7 +69,7 @@ Encontrados el 2026-12-31. Los demás límites de los momentos están en
   jugador puede retirarse; si no tiene por dónde, pierde (2026-12-31). En un combate
   común, si el grupo se retira y queda encerrado, la única opción es «Reintentar».
   También pasa en un rescate con la retirada ya pedida, y ahí el jugador no tiene
-  salida (2026-12-31): `--cronica 53` y `101`, dos de 120 partidas. Después del asedio, el mismo día: 50, 73, 101 y 111 de las primeras 120; la 50, la 101 y la 111 ya se trababan justo antes de agregarlo, y la 53 ya no. En la 53, Nadin está en el suelo, en la misma casilla que
+  salida (2026-12-31): `--cronica 53` y `101`, dos de 120 partidas. Después del asedio, el mismo día: 50, 73, 101 y 111 de las primeras 120; la 50, la 101 y la 111 ya se trababan justo antes de agregarlo, y la 53 ya no. Después de las órdenes, solo la 101. En la 53, Nadin está en el suelo, en la misma casilla que
   Dahran, y nadie hace nada más.
 - **La batalla se corta de golpe** (usuario, 2026-12-31): termina apenas cae el que
   manda enfrente. Le falta un cierre. Por ahora no importa.

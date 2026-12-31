@@ -96,7 +96,7 @@ Revisado en el código el 2026-12-31.
 | Pieza | Estado |
 |---|---|
 | Lugares, actores, colectivos, objetos, conceptos, relaciones, características, grupo | Hechos. |
-| Acciones generales | Hechas: viajar, acampar, atacar, rescatar, robar un tesoro y asediar. **Un NPC solo puede viajar y asediar,** y por ahora asediar solo lo empieza un evento narrativo. Incendiar y dar órdenes no existen. |
+| Acciones generales | Hechas: viajar, acampar, atacar, rescatar, robar un tesoro, asediar y dar órdenes. **Un NPC solo puede viajar, asediar y cumplir órdenes,** y las órdenes de los NPC las da un evento narrativo. Incendiar no existe. |
 | Acciones de un colectivo | Hecha una: viajar, en versión simple. Va lugar por lugar, con sus días y sin incidentes. |
 | Acciones particulares | Hechas para el viaje y para los encuentros. |
 | Procesos | Uno grande: la ciudad que cambia de manos. Los demás son chicos: cada frase con `>` de un evento narrativo. |
@@ -115,7 +115,9 @@ Revisado en el código el 2026-12-31.
 | El jugador que encabeza un viaje ordenado por un evento llega en el acto | `> … viaja a …` con el jugador | Que lo haga él, con su propio viaje |
 | ~~Nuris cambia de gobernante con frases sueltas, repetidas en dos eventos~~ | Reemplazado (2026-12-31) | El proceso de la ciudad que cambia de manos |
 | ~~El sitio de Nuris existe solo como «ya pasó Los barcos frente a Nuris»~~ | Reemplazado (2026-12-31) | El asedio |
-| El asedio lo empieza un evento de la guerra | «La orden de sitiar» | Dar órdenes, y la acción para el jugador |
+| ~~El asedio lo empieza un evento de la guerra~~ | Reemplazado (2026-12-31) | La orden de Zahrim |
+| La orden de Zahrim sale en una fecha fija | «Los barcos están listos» | Los motivos |
+| Quien cumple una orden viaja sin incidentes ni gasto de comida | El viaje de una orden | El viaje completo, cuando un NPC sepa decidir en el camino |
 | Miraz incendia Zarabad con una frase | «El fuego en los muelles» | La acción general de incendiar |
 | Un combate entre NPC se decide a cara o cruz, sin mirar quién pelea | Los combates de los eventos narrativos | Una cuenta abstracta que mire lo que tiene cada bando |
 | Si el jugador fuera Zahrim o Dahran, la guerra la hace el evento por él | Los eventos de la guerra | Los motivos |

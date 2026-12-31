@@ -2,7 +2,7 @@
 //! comparar cómo está el mundo con cómo estaba. Se muestra al terminar.
 use crate::eventos::relato::Nombres;
 use desert_tiger_core::{
-    EventoMundo, ExtremoRelacion as E, Fecha, IdActor, IdLugar, Mundo, TipoRelacion as T,
+    Encargo, EventoMundo, ExtremoRelacion as E, Fecha, IdActor, IdLugar, Mundo, TipoRelacion as T,
 };
 use std::collections::BTreeSet;
 
@@ -26,6 +26,8 @@ struct Foto {
     /// Las que van hacia un lugar.
     salidas: Vec<(E, IdLugar)>,
     eventos: Vec<EventoMundo>,
+    /// Quién le ordenó qué a quién, y cuándo.
+    ordenes: Vec<(IdActor, IdActor, Encargo, Fecha)>,
 }
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Cronica {
@@ -38,6 +40,10 @@ fn foto(m: &Mundo) -> Foto {
     Foto {
         jugador,
         eventos: m.eventos().to_vec(),
+        ordenes: m
+            .ordenes()
+            .map(|o| (o.de(), o.a(), o.encargo(), o.desde()))
+            .collect(),
         grupo: m.grupo().integrantes().iter().copied().collect(),
         relaciones: m
             .relaciones()
@@ -218,6 +224,15 @@ impl Cronica {
                 _ => continue,
             };
             frases.push((a, frase));
+        }
+        for &(de, a, que, cuando) in &ahora.ordenes {
+            if !antes.ordenes.contains(&(de, a, que, cuando)) {
+                let (de, a) = (E::Actor(de), E::Actor(a));
+                frases.push((
+                    de,
+                    format!("{} le ordena a {} {}.", n(de), n(a), nombres.encargo(que)),
+                ));
+            }
         }
         for &(c, l) in &ahora.salidas {
             if !antes.salidas.contains(&(c, l)) {

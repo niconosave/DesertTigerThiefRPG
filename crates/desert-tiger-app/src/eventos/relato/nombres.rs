@@ -1,7 +1,7 @@
 use super::prueba::Prueba;
 use desert_tiger_core::encuentros::PiezaEquipo;
 use desert_tiger_core::{
-    Caracteristica, ExtremoRelacion, FinAsedio, IdLugar, IdNombreEvento, Mundo,
+    Caracteristica, Encargo, ExtremoRelacion, FinAsedio, IdLugar, IdNombreEvento, Mundo,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -175,6 +175,18 @@ impl Nombres {
     }
     pub(super) fn sitio(&self, lugar: IdLugar) -> Option<IdNombreEvento> {
         self.sitios.get(&lugar).copied()
+    }
+    pub fn encargo_de_asediar(&self, lugar: IdLugar) -> Option<Encargo> {
+        Some(Encargo::Asediar(lugar, self.sitio(lugar)?))
+    }
+    /// «asediar Nuris».
+    pub fn encargo(&self, e: Encargo) -> String {
+        let lugar = |l| self.nombre(ExtremoRelacion::Lugar(l));
+        match e {
+            Encargo::Viajar(l) => format!("viajar a {}", lugar(l)),
+            Encargo::Asediar(l, _) => format!("asediar {}", lugar(l)),
+            Encargo::Volver => "volver".into(),
+        }
     }
     /// Una forma en que ese evento puede terminar: «con una tregua».
     pub fn agregar_final(&mut self, evento: IdNombreEvento, como: &str) {

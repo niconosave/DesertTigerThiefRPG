@@ -1,15 +1,12 @@
-# La orden de sitiar
+# La flota
 
-// La flota llegó: Dahran asedia Nuris en nombre de Zahrim. Lo que sigue lo llevan las
-// reglas del asedio (generales/el_asedio) y los eventos que se agarran de él.
+// Dahran cumple la orden de Zahrim. El viaje lo hace la Compañía.
 
-Cuando: Dahran viaja a Nuris
-Si: ya pasó La flota sale
-Si: Dahran sirve a Zahrim y está en la Compañía de Dahran
-Si: Zahrim está vivo y está libre
-Si: Miraz está vivo y está libre y gobierna Nuris
-Si: la guerra del Mar del Viento sigue
+Cuando: Dahran está por viajar a Nuris
+Si: Dahran tiene orden de asediar Nuris
 
-== Frente al puerto ==
-> Dahran asedia Nuris
+== La flota sale ==
+Das la orden, y se levantan todos los remos a la vez.
+
+Se ve: Dahran da la orden, y se levantan todos los remos a la vez. Esta vez van todos los barcos, y van a Nuris.
 -> Fin

@@ -3,7 +3,7 @@
 use super::nombres::{Nombres, normalizar};
 use super::{
     Bloque, Busqueda, Cambio, Clase, Comparacion, Condicion, Cuando, Filtro, GANAS, Hecho,
-    Instruccion as I, Intento, Marcha, Otro, Parte, Quien, RIESGOS, Ref, Texto, Unidad,
+    Instruccion as I, Intento, Mandado, Marcha, Otro, Parte, Quien, RIESGOS, Ref, Texto, Unidad,
 };
 use super::{ParteAccion, Verbo};
 use crate::eventos::Decorado;
@@ -11,7 +11,7 @@ use crate::eventos::lua::Momento;
 use desert_tiger_core::acciones::intervenciones::{ClasePunto, ContextoIntervencion};
 use desert_tiger_core::azar::FuenteAzar;
 use desert_tiger_core::{
-    Caracteristica, ExtremoRelacion as E, Fecha, IdActor, IdColectivo, IdLugar, Mundo,
+    Caracteristica, Encargo, ExtremoRelacion as E, Fecha, IdActor, IdColectivo, IdLugar, Mundo,
     OperacionMundo as Op, TipoRelacion as T, cambiar_de_manos,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -388,6 +388,18 @@ impl Mirada<'_> {
                 .is_some_and(|v| {
                     a_donde.is_none_or(|l| self.quien(l) == Some(E::Lugar(v.destino())))
                 }),
+            Condicion::ConOrden(a, que) => self
+                .persona(*a)
+                .and_then(|a| self.mundo.orden_de(a))
+                .is_some_and(|o| {
+                    let es = |r: &Ref, l| self.quien(*r) == Some(E::Lugar(l));
+                    match (que, o.encargo()) {
+                        (None, _) | (Some(Mandado::Volver), Encargo::Volver) => true,
+                        (Some(Mandado::Viajar(r)), Encargo::Viajar(l))
+                        | (Some(Mandado::Asediar(r)), Encargo::Asediar(l, _)) => es(r, l),
+                        _ => false,
+                    }
+                }),
             Condicion::EsJugador(a) => self.persona(*a) == Some(self.mundo.actor_jugador()),
             Condicion::Anotado(n) => self.nota(n) != 0,
             Condicion::Contador(n, c, v) => match c {
@@ -519,11 +531,16 @@ impl Mirada<'_> {
     fn escribir(&self, t: &Texto, nombres: &Nombres) -> String {
         t.iter()
             .map(|p| match p {
-                Parte::Fija(s) => s.as_str(),
-                Parte::Nombre(Ref::Evento(n)) => nombres.evento_en_frase(*n),
+                Parte::Fija(s) => s.clone(),
+                Parte::Nombre(Ref::Evento(n)) => nombres.evento_en_frase(*n).to_owned(),
                 Parte::Nombre(r) => self
                     .quien(*r)
-                    .map_or("alguien", |e| nombres.nombre_en(self.mundo, e)),
+                    .map_or("alguien", |e| nombres.nombre_en(self.mundo, e))
+                    .to_owned(),
+                Parte::Orden => self
+                    .persona(Ref::Papel(0))
+                    .and_then(|a| self.mundo.orden_de(a))
+                    .map_or("nada".to_owned(), |o| nombres.encargo(o.encargo())),
             })
             .collect()
     }
@@ -663,12 +680,28 @@ impl Mirada<'_> {
                     desde: self.mundo.fecha(),
                 }]
             }
+            Cambio::Ordenar(de, a, que) => {
+                let lugar = |r: &Ref| self.exigir(*r).and_then(lugar);
+                vec![Op::Ordenar {
+                    de: persona(de)?,
+                    a: persona(a)?,
+                    encargo: match que {
+                        Mandado::Viajar(l) => Encargo::Viajar(lugar(l)?),
+                        Mandado::Asediar(l) => nombres
+                            .encargo_de_asediar(lugar(l)?)
+                            .ok_or("eso no se puede asediar")?,
+                        Mandado::Volver => Encargo::Volver,
+                    },
+                    desde: self.mundo.fecha(),
+                }]
+            }
             Cambio::Asediar(a, b) => {
                 let (quien, lugar) = (persona(a)?, self.exigir(*b).and_then(lugar)?);
                 vec![Op::Asediar {
                     quien,
                     lugar,
                     nombre: nombres.sitio(lugar).ok_or("eso no se puede asediar")?,
+                    ordena: None,
                     desde: self.mundo.fecha(),
                 }]
             }
@@ -695,6 +728,13 @@ impl Mirada<'_> {
                 let mut ops = vec![];
                 if self.mundo.viaje(quien).is_some() {
                     ops.push(Op::SuspenderViaje { viajero: quien });
+                }
+                // El que iba con una compañía, sin ser su preso, la deja.
+                if let E::Actor(actor) = quien
+                    && !self.mundo.preso(actor)
+                    && let Some(colectivo) = self.mundo.colectivo_de(actor)
+                {
+                    ops.push(Op::SalirActorDeColectivo { actor, colectivo });
                 }
                 ops.push(match quien {
                     E::Colectivo(colectivo) => Op::TrasladarColectivo {
@@ -828,6 +868,7 @@ impl Bloque {
             "acampar" => Verbo::Acampar,
             "asediar" => Verbo::Asediar,
             "tomar" => Verbo::Tomar,
+            "cumplir" => Verbo::Cumplir,
             _ => return None,
         };
         let parte = match ctx.logrado {

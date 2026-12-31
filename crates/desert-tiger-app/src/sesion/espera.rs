@@ -151,6 +151,7 @@ impl Partida {
             colectivo: m.colectivo.clone(),
             puede_esperar_ordenes: self.quien_ordena().is_some()
                 && m.causa_indisponibilidad.is_none(),
+            puede_ordenar: self.puede_ordenar_algo(),
             preso: self.mundo.preso(self.mundo.actor_jugador()),
             libre: self.quien_ordena() == Some(QuienOrdena::Nadie),
             integrantes: m

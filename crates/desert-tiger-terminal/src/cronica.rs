@@ -104,6 +104,9 @@ fn jugar_sola(
             V::Acampando(_) | V::Disponible(_) if p.fecha_actual().anio() >= limite => {
                 return Ok(p);
             }
+            V::Acampando(v) if v.puede_ordenar && dado.tirar(8) == 0 => {
+                I::DarOrdenes { campamento: v.id }
+            }
             V::Acampando(v) if v.puede_esperar_ordenes && espera.is_none() => {
                 espera = Some(5 + dado.tirar(25));
                 I::EsperarOrdenes { campamento: v.id }

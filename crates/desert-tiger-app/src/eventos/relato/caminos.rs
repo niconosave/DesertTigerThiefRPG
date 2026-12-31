@@ -7,7 +7,7 @@ use desert_tiger_core::acciones::intervenciones::{ClasePunto, ContextoIntervenci
 use desert_tiger_core::acciones::planear_viaje_simple;
 use desert_tiger_core::azar::{ErrorFuenteAzar, FuenteAzar};
 use desert_tiger_core::{
-    Duracion, ExtremoRelacion, FraccionDia, InstanteAccion, Mundo, OperacionMundo,
+    Duracion, ExtremoRelacion, FraccionDia, InstanteAccion, Mundo, OperacionMundo, PasoOrden,
     TipoRelacion as T,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -68,6 +68,16 @@ fn pasar_un_dia(
 }
 /// Los asedios avanzan solos: acá nadie decide por ellos.
 fn seguir_asedios(m: &mut Mundo) -> Result<(), String> {
+    let ordenes: Vec<_> = m.ordenes().map(|o| (o.a(), o.recibida())).collect();
+    for (a, recibida) in ordenes {
+        if recibida {
+            m.aceptar_orden(a);
+        }
+        let hoy = m.fecha();
+        if let PasoOrden::Fin(_) = m.seguir_orden(a, hoy).map_err(|e| e.to_string())? {
+            m.olvidar_orden(a);
+        }
+    }
     let asedios: Vec<_> = m.asedios().cloned().collect();
     for a in asedios {
         let c = a.colectivo();

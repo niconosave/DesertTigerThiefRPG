@@ -31,6 +31,13 @@ pub(super) enum Ref {
     /// Un evento en el mundo, por su nombre: puede no haber empezado.
     Evento(IdNombreEvento),
 }
+/// Lo que se puede ordenar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Mandado {
+    Viajar(Ref),
+    Asediar(Ref),
+    Volver,
+}
 /// En qué anda un evento en el mundo.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Marcha {
@@ -75,6 +82,8 @@ pub(super) enum Condicion {
     Preso(Ref),
     /// Está haciendo un viaje; con el lugar, hacia ahí.
     EnCamino(Ref, Option<Ref>),
+    /// Le ordenaron algo y no terminó de cumplirlo.
+    ConOrden(Ref, Option<Mandado>),
     EsJugador(Ref),
     Anotado(String),
     Contador(String, Comparacion, i64),
@@ -135,6 +144,8 @@ pub(super) enum Cambio {
     Aparecer(Ref, Ref),
     /// Empieza un viaje, con sus días.
     Viajar(Ref, Ref),
+    /// Una orden: de quién, a quién y qué.
+    Ordenar(Ref, Ref, Mandado),
     /// Empieza un asedio.
     Asediar(Ref, Ref),
     /// Cómo termina el que lleva esa persona, o el que sufre ese lugar.
@@ -160,6 +171,8 @@ pub(super) enum Cambio {
 pub(super) enum Parte {
     Fija(String),
     Nombre(Ref),
+    /// Lo que le ordenaron al protagonista: «asediar Nuris».
+    Orden,
 }
 pub(super) type Texto = Vec<Parte>;
 #[derive(Clone, Debug)]
@@ -265,6 +278,8 @@ pub(crate) enum Verbo {
     Asediar,
     /// La ciudad cae: el final de un asedio.
     Tomar,
+    /// Cumplir una orden.
+    Cumplir,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ParteAccion {
@@ -290,6 +305,7 @@ impl DeAccion {
             Verbo::Acampar => ClasePunto::AcamparInicio,
             Verbo::Asediar => ClasePunto::AsediarInicio,
             Verbo::Tomar => ClasePunto::TomarInicio,
+            Verbo::Cumplir => ClasePunto::OrdenRecibida,
         }
     }
 }
