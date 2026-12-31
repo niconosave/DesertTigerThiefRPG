@@ -3,8 +3,8 @@
 use super::frases::{Lengua, fecha, suma, tiempo};
 use super::nombres::{Nombres, normalizar, parecida};
 use super::{
-    Bandos, Bloque, Busqueda, Clase, Condicion, Cuando, GANAS, Hecho, Instruccion as I, Opcion,
-    Parte, RIESGOS, Ref, Texto,
+    Bandos, Bloque, Busqueda, Clase, Condicion, Cuando, GANAS, Hecho, Instruccion as I, Intento,
+    Opcion, Parte, Quien, RIESGOS, Ref, Texto,
 };
 use desert_tiger_core::acciones::intervenciones::ClasePunto;
 use std::collections::{BTreeMap, BTreeSet};
@@ -272,6 +272,9 @@ impl Lector<'_> {
             } else if let Some(riesgo) = campo(&n.texto, "dado") {
                 self.sin_hijos(n)?;
                 sigue = self.dado(linea, riesgo, nodos, &mut i)?;
+            } else if let Some(cual) = campo(&n.texto, "prueba") {
+                self.sin_hijos(n)?;
+                sigue = self.prueba(linea, cual, nodos, &mut i)?;
             } else if let Some(contra) = campo(&n.texto, "combate") {
                 self.sin_hijos(n)?;
                 sigue = self.combate(linea, contra, nodos, &mut i)?;
@@ -355,7 +358,9 @@ impl Lector<'_> {
         Ok(sigue)
     }
     fn parrafo(&self, nodos: &[&Nodo], i: &mut usize, texto: &mut String) -> R<()> {
-        const CLAVES: [&str; 6] = ["se ve", "tabla", "dado", "combate", "elige", "dura"];
+        const CLAVES: [&str; 7] = [
+            "se ve", "tabla", "dado", "prueba", "combate", "elige", "dura",
+        ];
         while let Some(o) = nodos.get(*i).filter(|o| {
             !o.aparte
                 && !["->", ">", "*", "- "]
@@ -478,6 +483,113 @@ impl Lector<'_> {
             return Err((linea, "faltan «Sale bien» y «Sale mal»".into()));
         };
         self.dos_finales(bien, mal, |mal| I::Dado(riesgo, ayuda, complica, mal))
+    }
+    /// Qué prueba es, quién la hace y contra quién. `sigue` es la línea de
+    /// abajo, que puede decir «La hace: Nadin».
+    fn intento(&mut self, linea: usize, cual: &str, sigue: Option<&Nodo>) -> R<(Intento, bool)> {
+        let plano = normalizar(cual);
+        let pruebas = &self.lengua.nombres.pruebas;
+        let (prueba, resto) = pruebas
+            .iter()
+            .filter_map(|p| Some((p, plano.strip_prefix(&p.nombre)?)))
+            .filter(|(_, r)| r.is_empty() || r.starts_with(' '))
+            .min_by_key(|(_, r)| r.len())
+            .ok_or_else(|| {
+                let nombres: Vec<_> = pruebas.iter().map(|p| p.nombre.clone()).collect();
+                (
+                    linea,
+                    match parecida(cual, &nombres) {
+                        Some(p) => {
+                            format!("no hay una prueba «{cual}». ¿Quisiste decir «{p}»?")
+                        }
+                        None => format!(
+                            "no hay una prueba «{cual}». Están en pruebas.txt: {}",
+                            nombres.join(", ")
+                        ),
+                    },
+                )
+            })?;
+        let resto = resto.trim();
+        let otro = if resto.is_empty() {
+            None
+        } else {
+            let nombre = ["a ", "con ", "contra "]
+                .iter()
+                .find_map(|p| resto.strip_prefix(p))
+                .ok_or((linea, format!("no entiendo «{resto}»")))?;
+            Some(
+                self.lengua
+                    .referencia(nombre)
+                    .map_err(|e| (linea, e))?
+                    .ok_or_else(|| (linea, self.lengua.desconocido(nombre)))?,
+            )
+        };
+        if otro.is_some() != prueba.contra_otro {
+            return Err((
+                linea,
+                if prueba.contra_otro {
+                    format!("falta con quién: «{} … a Nadin»", prueba.nombre)
+                } else {
+                    format!("«{}» no se le hace a nadie", prueba.nombre)
+                },
+            ));
+        }
+        let mut quien = if prueba.el_mejor {
+            Quien::ElMejor
+        } else {
+            Quien::Uno(Ref::Papel(0))
+        };
+        let dicho = sigue.and_then(|n| Some((n, campo(&n.texto, "la hace")?)));
+        if let Some((n, r)) = dicho {
+            self.sin_hijos(n)?;
+            let r = normalizar(r);
+            quien = if r == "el mejor de el grupo" {
+                Quien::ElMejor
+            } else {
+                Quien::Uno(
+                    self.lengua
+                        .referencia(&r)
+                        .map_err(|e| (n.linea, e))?
+                        .ok_or_else(|| (n.linea, self.lengua.desconocido(&r)))?,
+                )
+            };
+        }
+        Ok((
+            Intento {
+                prueba: prueba.clone(),
+                quien,
+                otro,
+                hueco: 0,
+            },
+            dicho.is_some(),
+        ))
+    }
+    /// `Prueba: derribar una puerta`, y los dos finales en las líneas que
+    /// siguen. En ellos, «quien la hizo» es quien la intentó.
+    fn prueba(&mut self, linea: usize, cual: &str, nodos: &[&Nodo], i: &mut usize) -> R<bool> {
+        let (mut intento, dicho) = self.intento(linea, cual, nodos.get(*i).copied())?;
+        *i += usize::from(dicho);
+        intento.hueco = self.huecos;
+        self.huecos += 1;
+        let (mut bien, mut mal) = (None, None);
+        while let Some(n) = nodos.get(*i) {
+            let plano = normalizar(&n.texto);
+            if plano.starts_with("sale bien") {
+                bien = Some(*n);
+            } else if plano.starts_with("sale mal") {
+                mal = Some(*n);
+            } else {
+                break;
+            }
+            *i += 1;
+        }
+        let (Some(bien), Some(mal)) = (bien, mal) else {
+            return Err((linea, "faltan «Sale bien» y «Sale mal»".into()));
+        };
+        self.lengua.abiertos.push(("quien la hizo", intento.hueco));
+        let sigue = self.dos_finales(bien, mal, |mal| I::Prueba(intento, mal));
+        self.lengua.abiertos.pop();
+        sigue
     }
     /// Lo que se decide en `instruccion`: si sale bien sigue de largo; si no,
     /// salta a donde empieza el otro final.
@@ -722,6 +834,13 @@ impl Lector<'_> {
             }
             if cuerpo.is_empty() {
                 return Err((n.linea, "falta decir qué pasa al elegir esta opción".into()));
+            }
+            // Una prueba que nadie puede hacer no se ofrece.
+            if let Some(cual) = campo(&cuerpo[0].texto, "prueba") {
+                let (intento, _) = self.intento(cuerpo[0].linea, cual, cuerpo.get(1).copied())?;
+                if intento.prueba.solo.is_some() {
+                    si.push(Condicion::Puede(Box::new(intento)));
+                }
             }
             libre |= si.is_empty();
             let si = (!si.is_empty()).then_some(Condicion::Todas(si));

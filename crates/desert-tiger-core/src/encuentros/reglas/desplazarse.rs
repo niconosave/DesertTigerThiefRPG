@@ -13,9 +13,9 @@ use super::super::*;
 use std::collections::BTreeSet;
 
 /// Dificultad del chequeo de trepada por nivel (d20, sin modificadores).
-const DIFICULTAD_TREPAR: i16 = 3;
+pub(in crate::encuentros) const DIFICULTAD_TREPAR: i16 = 3;
 /// Dificultad del salto según la distancia elegida (contrato 17 §6.5).
-fn dificultad_salto(distancia: i16) -> i16 {
+pub(in crate::encuentros) fn dificultad_salto(distancia: i16) -> i16 {
     match distancia {
         2 => 3,
         3 => 6,

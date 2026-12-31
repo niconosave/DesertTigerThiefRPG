@@ -5,6 +5,7 @@ mod ejecutar;
 mod frases;
 mod lector;
 mod nombres;
+mod prueba;
 #[cfg(test)]
 mod pruebas;
 
@@ -62,6 +63,8 @@ pub(super) enum Condicion {
     Contador(String, Comparacion, i64),
     YaPaso(String),
     Pasaron(i64, Unidad, String),
+    /// Hay quien pueda intentar esa prueba.
+    Puede(Box<Intento>),
     Antes(Fecha),
     Despues(Fecha),
 }
@@ -151,6 +154,21 @@ pub(super) struct Bandos {
     /// Los que caen, si se pierde, mueren.
     pub a_muerte: bool,
 }
+/// Quién intenta una prueba.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Quien {
+    /// El que mejor la hace, entre los que van en el grupo del protagonista.
+    ElMejor,
+    Uno(Ref),
+}
+#[derive(Clone, Debug)]
+pub(super) struct Intento {
+    pub prueba: std::sync::Arc<prueba::Prueba>,
+    pub quien: Quien,
+    pub otro: Option<Ref>,
+    /// Dónde queda anotado quién la hizo.
+    pub hueco: usize,
+}
 /// El bloque es una lista de instrucciones con saltos.
 #[derive(Clone, Debug)]
 pub(super) enum Instruccion {
@@ -170,6 +188,8 @@ pub(super) enum Instruccion {
     Tabla(i64, Vec<(i64, Condicion)>, Vec<(i64, usize)>),
     /// El riesgo, lo que ayuda, lo que complica y a dónde va si sale mal.
     Dado(usize, Vec<Condicion>, Vec<Condicion>, usize),
+    /// La misma prueba en todos los eventos, y a dónde va si sale mal.
+    Prueba(Intento, usize),
     /// Los dos bandos, y a dónde va si se pierde.
     Combate(Bandos, usize),
     /// Sigue en esa escena cuando pase ese tiempo.

@@ -1,0 +1,129 @@
+// Las pruebas: lo que puede salir bien o mal según quién lo intenta.
+//
+// En un evento se escribe «Prueba: derribar una puerta», y los números salen de
+// acá, para que la misma cosa cueste siempre lo mismo. Se tira un dado de 20 y
+// se le suma y resta lo que corresponda: sale bien si da la dificultad o más.
+//
+// Dificultad: 3 es casi seguro, 11 es la mitad de las veces, 17 es una de cada
+//   cinco.
+// La hace: «el protagonista» o «el mejor del grupo». Un evento puede decir otra
+//   cosa, con «La hace: Nadin» debajo de la prueba.
+// Se le hace a: otro. Para las que son contra alguien: «convencer a Yazid».
+//   Entonces «el otro» es Yazid, y «quien la hace» es quien lo intenta.
+// Solo si: sin eso no se puede ni intentar, y la opción no aparece.
+
+// ---- Las del tablero. Los números son los mismos que en los combates; si
+// ---- cambian allá, hay que cambiarlos acá (una prueba del juego avisa).
+
+# Derribar una puerta
+Dificultad: 17
+La hace: el mejor del grupo
+Suma 4 si: es fuerte
+Suma 4 si: lleva una maza
+
+# Derribar una puerta reforzada
+Dificultad: 19
+La hace: el mejor del grupo
+Suma 4 si: es fuerte
+Suma 4 si: lleva una maza
+
+# Forzar una cerradura
+Dificultad: 11
+La hace: el mejor del grupo
+Solo si: es cerrajero
+
+# Trepar
+Dificultad: 3
+La hace: el protagonista
+Solo si: no lleva una lanza y no lleva un arco largo y no lleva un escudo grande
+Resta 2 si: lleva armadura ligera
+Resta 5 si: lleva armadura pesada
+
+# Dar un salto corto
+Dificultad: 3
+La hace: el protagonista
+Resta 2 si: lleva armadura ligera
+Resta 5 si: lleva armadura pesada
+
+# Dar un salto
+Dificultad: 6
+La hace: el protagonista
+Resta 2 si: lleva armadura ligera
+Resta 5 si: lleva armadura pesada
+
+# Dar un salto largo
+Dificultad: 9
+La hace: el protagonista
+Resta 2 si: lleva armadura ligera
+Resta 5 si: lleva armadura pesada
+
+# Dar un salto muy largo
+Dificultad: 12
+La hace: el protagonista
+Resta 2 si: lleva armadura ligera
+Resta 5 si: lleva armadura pesada
+
+# Navegar
+Dificultad: 14
+La hace: el mejor del grupo
+Suma 4 si: es navegante
+
+// ---- Las del cuerpo.
+
+# Remar hasta el límite
+Dificultad: 11
+La hace: el protagonista
+Suma 4 si: es fuerte
+Suma 2 si: es curtido
+Resta 4 si: está herido
+
+# Nadar en mar abierto
+Dificultad: 11
+La hace: el protagonista
+Suma 4 si: es pescador
+Suma 2 si: es ágil
+Resta 5 si: lleva armadura ligera o lleva armadura pesada
+Resta 4 si: está herido
+
+# Pelear mano a mano
+Dificultad: 11
+La hace: el protagonista
+Se le hace a: otro
+Suma 4 si: es guerrero o caballero o guerrero ligero o guerrero pesado o guardia de ciudad o hostigador o bandido
+Suma 2 si: lleva un escudo
+Resta 4 si: está herido
+Resta 4 si: el otro es fuerte
+
+# Tirar al blanco
+Dificultad: 14
+La hace: el mejor del grupo
+Solo si: lleva un arco o lleva jabalinas o es arquero o cazador
+Suma 4 si: es arquero o cazador
+
+// ---- Las de la palabra y la cabeza.
+
+# Convencer
+Dificultad: 11
+La hace: el protagonista
+Se le hace a: otro
+Suma 4 si: es amigo del otro o salvó al otro
+Resta 4 si: el otro desconfía de quien la hace
+Resta 8 si: es enemigo del otro
+
+# Mentir
+Dificultad: 14
+La hace: el protagonista
+Se le hace a: otro
+Suma 4 si: es ladrón
+Resta 4 si: es recto
+Resta 4 si: el otro desconfía de quien la hace
+
+# Darse cuenta
+Dificultad: 11
+La hace: el mejor del grupo
+Suma 4 si: es cauto o explorador
+
+# Animar con música
+Dificultad: 8
+La hace: el mejor del grupo
+Solo si: es músico

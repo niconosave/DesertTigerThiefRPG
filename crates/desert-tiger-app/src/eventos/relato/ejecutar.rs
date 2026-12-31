@@ -3,7 +3,7 @@
 use super::nombres::{Nombres, normalizar};
 use super::{
     Bloque, Busqueda, Cambio, Clase, Comparacion, Condicion, Cuando, Filtro, GANAS, Hecho,
-    Instruccion as I, Otro, Parte, RIESGOS, Ref, Texto, Unidad,
+    Instruccion as I, Intento, Otro, Parte, Quien, RIESGOS, Ref, Texto, Unidad,
 };
 use crate::eventos::lua::Momento;
 use desert_tiger_core::azar::FuenteAzar;
@@ -377,9 +377,54 @@ impl Mirada<'_> {
                 .escenas
                 .get(e)
                 .is_some_and(|desde| pasaron(*desde, self.mundo.fecha(), *n, *unidad)),
+            Condicion::Puede(i) => self.quien_la_hace(i).is_some(),
             Condicion::Antes(f) => self.mundo.fecha() < *f,
             Condicion::Despues(f) => self.mundo.fecha() > *f,
         }
+    }
+    /// Quién intenta la prueba y cuánto suma, si alguien puede.
+    fn quien_la_hace(&self, i: &Intento) -> Option<(IdActor, i64)> {
+        let candidatos = match i.quien {
+            Quien::Uno(r) => vec![self.persona(r)?],
+            Quien::ElMejor => {
+                let uno = self.persona(Ref::Papel(0))?;
+                let lider = self.mundo.lider_de(uno).unwrap_or(uno);
+                std::iter::once(uno)
+                    .chain([lider])
+                    .chain(self.mundo.grupo_de(lider).integrantes().iter().copied())
+                    .filter(|&a| self.mundo.ubicacion_actor(a) == self.mundo.ubicacion_actor(uno))
+                    .collect()
+            }
+        };
+        let otro = i.otro.and_then(|r| self.quien(r));
+        let mut mejor = None;
+        for a in candidatos {
+            let papeles = [Some(E::Actor(a)), otro];
+            let mirada = Mirada {
+                papeles: &papeles,
+                ..*self
+            };
+            let puede = !["muerto", "incapacitado"].iter().any(|k| {
+                self.mundo
+                    .actor(a)
+                    .is_none_or(|a| a.caracteristicas().any(|c| c.como_str() == *k))
+            }) && i.prueba.solo.as_ref().is_none_or(|c| mirada.cumple(c));
+            if !puede {
+                continue;
+            }
+            let bono = i
+                .prueba
+                .ajustes
+                .iter()
+                .filter(|(_, c)| mirada.cumple(c))
+                .map(|(n, _)| n)
+                .sum();
+            // A igual bono, el primero: el protagonista.
+            if mejor.is_none_or(|(_, b)| bono > b) {
+                mejor = Some((a, bono));
+            }
+        }
+        mejor
     }
     /// Los que pasan el filtro, siempre en el mismo orden; el jugador, primero.
     fn todos(&self, f: &Filtro) -> Vec<E> {
@@ -880,6 +925,20 @@ impl Bloque {
                         .saturating_sub(cuantos(ayuda))
                         .min(RIESGOS.len() - 1);
                     if tirar(azar, 100)? >= RIESGOS[riesgo].1 {
+                        e.donde = *mal;
+                        continue;
+                    }
+                }
+                I::Prueba(i, mal) => {
+                    let quien = mirada.quien_la_hace(i);
+                    let sale = match quien {
+                        Some((_, bono)) => {
+                            tirar(azar, 20)? as i64 + 1 + bono >= i.prueba.dificultad
+                        }
+                        None => false,
+                    };
+                    e.papeles[i.hueco] = quien.map(|(a, _)| E::Actor(a)).or(e.papeles[0]);
+                    if !sale {
                         e.donde = *mal;
                         continue;
                     }

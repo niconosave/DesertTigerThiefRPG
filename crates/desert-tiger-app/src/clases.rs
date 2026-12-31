@@ -337,6 +337,40 @@ impl CatalogoClases {
             .find(|(a, ..)| *a == arma)
             .map_or(arma.clave(), |(.., m)| m.as_str())
     }
+    /// Qué clases llevan cada pieza, por su nombre, para los eventos: «lleva
+    /// una maza». También los grupos: un escudo, un arco, armadura ligera o
+    /// pesada.
+    pub(crate) fn quienes_llevan(&self) -> Vec<(String, Vec<Caracteristica>)> {
+        use desert_tiger_core::encuentros::preparacion::NivelArmadura;
+        let clases = |lleva: &dyn Fn(&Equipo) -> bool| {
+            (0..)
+                .map_while(|i| self.nucleo.clase(IdClasePersonaje(i)))
+                .filter(|c| lleva(&c.equipo))
+                .map(|c| c.clave.clone())
+                .collect::<Vec<_>>()
+        };
+        let mut salida: Vec<_> = self
+            .nombres_piezas
+            .iter()
+            .filter_map(|(clave, nombre)| {
+                let p = pieza(clave)?;
+                Some((nombre.clone(), clases(&|e| lleva(e, p))))
+            })
+            .collect();
+        let arco = |e: &Equipo| e.distancia.is_some_and(|d| d.dos_manos());
+        salida.push(("escudo".into(), clases(&|e| e.escudo.is_some())));
+        salida.push(("arco".into(), clases(&arco)));
+        for (nombre, nivel) in [
+            ("armadura ligera", NivelArmadura::Ligera),
+            ("armadura pesada", NivelArmadura::Pesada),
+        ] {
+            salida.push((
+                nombre.into(),
+                clases(&|e| NivelArmadura::de(e.armadura) == nivel),
+            ));
+        }
+        salida
+    }
     /// El nombre de una pieza por su clave; sin archivo, la clave.
     pub(crate) fn nombre_pieza<'a>(&'a self, clave: &'a str) -> &'a str {
         self.nombres_piezas
@@ -346,6 +380,15 @@ impl CatalogoClases {
     }
 }
 
+fn lleva(e: &Equipo, p: PiezaEquipo) -> bool {
+    match p {
+        PiezaEquipo::Arma(a) => e.armas().any(|x| x == a),
+        PiezaEquipo::Distancia(d) => e.distancia == Some(d),
+        PiezaEquipo::Escudo(x) => e.escudo == Some(x),
+        PiezaEquipo::Casco(x) => e.casco == Some(x),
+        PiezaEquipo::Armadura(x) => e.armadura == Some(x),
+    }
+}
 /// Una pieza de cualquier tipo por su clave.
 fn pieza(clave: &str) -> Option<PiezaEquipo> {
     let de = |c: &str| c == clave;

@@ -569,3 +569,141 @@ fn la_fiebre_se_ve_solo_en_el_grupo() {
         );
     }
 }
+
+#[test]
+fn una_prueba_cuesta_lo_mismo_en_un_evento_que_en_el_tablero() {
+    let (c, _) = base();
+    let pruebas = &c.eventos().nombres.pruebas;
+    for (nombre, dificultad) in desert_tiger_core::encuentros::dificultades_del_tablero() {
+        let p = pruebas.iter().find(|p| p.nombre == nombre).expect(nombre);
+        assert_eq!(p.dificultad, dificultad, "{nombre}");
+    }
+}
+#[test]
+fn las_pruebas_miran_a_quien_las_hace() {
+    let (c, mut m) = base();
+    let evento = |prueba: &str| {
+        format!(
+            "# Prueba\nCuando: termina una acción\nProtagonista: Ashur\n\n== Uno ==\nHola.\n\n* Probar\n  Prueba: {prueba}\n  Sale bien: Bien, {{quien la hizo}}.\n  Sale mal: Mal, {{quien la hizo}}.\n  -> Fin\n* Nada\n  -> Fin\n"
+        )
+    };
+    let actor = |k: &str| c.claves().actor_por_clave(k).unwrap();
+    let (ashur, nadin) = (actor("principe_perdido"), actor("sirviente"));
+    let nombre = |a| {
+        c.eventos()
+            .nombres
+            .nombre(ExtremoRelacion::Actor(a))
+            .to_owned()
+    };
+    // El dado más bajo que alcanza.
+    let hace_falta = |m: &Mundo, prueba: &str| {
+        let b = leer(&c, &evento(prueba)).unwrap();
+        for dado in 0..20 {
+            let mut m = m.clone();
+            let mut memoria = Memoria::default();
+            let mut azar = Dados(vec![dado]);
+            let mut e = b.empezar("prueba", &m, &mut memoria).unwrap();
+            loop {
+                match b
+                    .seguir(
+                        &mut e,
+                        &mut m,
+                        &mut memoria,
+                        &c.eventos().nombres,
+                        &mut azar,
+                        cambiar,
+                    )
+                    .unwrap()
+                {
+                    Parada::Mostrar {
+                        momentos, opciones, ..
+                    } => {
+                        if let Some((_, quien)) =
+                            momentos.iter().find_map(|m| m.texto.split_once("Bien, "))
+                        {
+                            return Some((dado + 1, quien.trim_end_matches('.').to_owned()));
+                        }
+                        if let Some((i, _)) = opciones.first() {
+                            if opciones.len() == 1 {
+                                return None;
+                            }
+                            b.elegir(&mut e, *i).unwrap();
+                        }
+                    }
+                    _ => break,
+                }
+            }
+        }
+        None
+    };
+    let poner = |m: &mut Mundo, a, que: &str| {
+        cambiar(
+            m,
+            vec![OperacionMundo::AnadirCaracteristicaActor {
+                actor: a,
+                caracteristica: Caracteristica::nueva(que.into()).unwrap(),
+            }],
+        )
+        .unwrap();
+    };
+    assert_eq!(
+        hace_falta(&m, "derribar una puerta"),
+        Some((17, nombre(ashur)))
+    );
+    // Nadin es músico, y nadie es cerrajero: esa opción no aparece.
+    assert_eq!(
+        hace_falta(&m, "animar con música"),
+        Some((8, nombre(nadin)))
+    );
+    assert_eq!(hace_falta(&m, "forzar una cerradura"), None);
+    poner(&mut m, nadin, "fuerte");
+    assert_eq!(
+        hace_falta(&m, "derribar una puerta"),
+        Some((13, nombre(nadin)))
+    );
+    // Ashur es caballero, con escudo; Dahran es fuerte.
+    assert_eq!(
+        hace_falta(&m, "pelear mano a mano con Dahran"),
+        Some((9, nombre(ashur)))
+    );
+    // A un esclavo le sacaron el escudo.
+    let mut esclavo = m.clone();
+    cambiar(
+        &mut esclavo,
+        vec![OperacionMundo::RegistrarEsclavitud {
+            actor: ashur,
+            amo: actor("zahrim"),
+        }],
+    )
+    .unwrap();
+    assert_eq!(
+        hace_falta(&esclavo, "pelear mano a mano con Dahran"),
+        Some((11, nombre(ashur)))
+    );
+    assert_eq!(
+        hace_falta(&m, "convencer a Dahran"),
+        Some((11, nombre(ashur)))
+    );
+    cambiar(
+        &mut m,
+        vec![OperacionMundo::CrearRelacion {
+            tipo: TipoRelacion::AmigoDe,
+            origen: ExtremoRelacion::Actor(actor("dahran")),
+            destino: ExtremoRelacion::Actor(ashur),
+            mercancia: None,
+        }],
+    )
+    .unwrap();
+    assert_eq!(
+        hace_falta(&m, "convencer a Dahran"),
+        Some((7, nombre(ashur)))
+    );
+    for (prueba, dice) in [
+        ("derribar una puert", "derribar una puerta"),
+        ("convencer", "falta con quién"),
+        ("trepar a Dahran", "no se le hace a nadie"),
+    ] {
+        let e = leer(&c, &evento(prueba)).unwrap_err();
+        assert!(e.contains(dice), "{e}");
+    }
+}

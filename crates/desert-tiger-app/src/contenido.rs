@@ -1466,6 +1466,7 @@ enum TipoRelacionDto {
     Gobierna,
     EnemigoDe,
     PactoCon,
+    AmigoDe,
     PrisioneroDe,
     LiberadoDe,
     SalvadoPor,
@@ -2220,6 +2221,15 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
     }
     for c in &conceptos {
         nombres.agregar(ExtremoRelacion::Concepto(c.id), claves.clave_concepto(c.id), &c.nombre);
+    }
+    for (pieza, quienes) in clases.quienes_llevan() {
+        nombres.agregar_equipo(&pieza, quienes);
+    }
+    // Las pruebas de los eventos; sin el archivo, no hay ninguna.
+    if let Ok(texto) = fs::read_to_string(raiz_canonica.join("pruebas.txt")) {
+        nombres
+            .agregar_pruebas(&texto)
+            .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?;
     }
     let eventos = crate::eventos::contenido::cargar(&raiz_canonica, &claves, nombres)
         .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?;
@@ -3058,6 +3068,7 @@ fn validar_relaciones(
             TipoRelacionDto::Gobierna => TipoRelacion::Gobierna,
             TipoRelacionDto::EnemigoDe => TipoRelacion::EnemigoDe,
             TipoRelacionDto::PactoCon => TipoRelacion::PactoCon,
+            TipoRelacionDto::AmigoDe => TipoRelacion::AmigoDe,
             TipoRelacionDto::PrisioneroDe => TipoRelacion::PrisioneroDe,
             TipoRelacionDto::LiberadoDe => TipoRelacion::LiberadoDe,
             TipoRelacionDto::SalvadoPor => TipoRelacion::SalvadoPor,
@@ -3249,6 +3260,7 @@ fn validar_relaciones(
                 }
                 TipoRelacion::EnemigoDe
                 | TipoRelacion::PactoCon
+                | TipoRelacion::AmigoDe
                 | TipoRelacion::PrisioneroDe
                 | TipoRelacion::LiberadoDe
                 | TipoRelacion::SalvadoPor

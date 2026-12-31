@@ -1,5 +1,7 @@
+use super::prueba::Prueba;
 use desert_tiger_core::{Caracteristica, ExtremoRelacion};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// Cómo se llama cada cosa del mundo, para leer y para escribir.
 #[derive(Debug, Default)]
@@ -9,6 +11,9 @@ pub(crate) struct Nombres {
     caracteristicas: BTreeMap<String, String>,
     /// El nombre de cada característica, por su clave.
     rasgos: BTreeMap<String, String>,
+    /// Las clases que llevan cada pieza del equipo.
+    equipo: BTreeMap<String, Vec<Caracteristica>>,
+    pub(super) pruebas: Vec<Arc<Prueba>>,
 }
 /// Minúsculas, sin acentos, con un solo espacio y sin «al» ni «del».
 pub(super) fn normalizar(s: &str) -> String {
@@ -87,6 +92,23 @@ impl Nombres {
             self.caracteristicas
                 .insert(normalizar(k).replace(' ', ""), clave.to_owned());
         }
+    }
+    /// `nombre` es el de la pieza: «Escudo grande».
+    pub fn agregar_equipo(&mut self, nombre: &str, clases: Vec<Caracteristica>) {
+        self.equipo.insert(normalizar(nombre), clases);
+    }
+    /// «una maza», «cuchillos arrojadizos»: quiénes lo llevan.
+    pub(super) fn con_equipo(&self, s: &str) -> Option<&Vec<Caracteristica>> {
+        let s = s
+            .strip_prefix("un ")
+            .or_else(|| s.strip_prefix("una "))
+            .unwrap_or(s);
+        self.equipo.get(s)
+    }
+    /// Las pruebas de `pruebas.txt`. Va al final: nombran todo lo demás.
+    pub fn agregar_pruebas(&mut self, texto: &str) -> Result<(), String> {
+        self.pruebas = super::prueba::leer(texto, self)?;
+        Ok(())
     }
     pub fn rasgo<'a>(&'a self, c: &'a Caracteristica) -> &'a str {
         self.rasgos

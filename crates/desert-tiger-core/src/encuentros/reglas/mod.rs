@@ -1,6 +1,7 @@
 //! Capa 2: las reglas del pulso, una pieza por acción (contrato 16, 4.5).
 mod abrir;
 mod desplazarse;
+pub(super) use desplazarse::{DIFICULTAD_TREPAR, dificultad_salto};
 mod forzar;
 pub(crate) mod golpear;
 mod liberar;

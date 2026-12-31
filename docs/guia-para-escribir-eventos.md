@@ -116,7 +116,32 @@ Tabla: dado de 20
   11 a 20: -> Cicatriza
 ```
 
-**Un dado,** para lo que sale bien o mal. El riesgo es `seguro`, `parejo`,
+**Una prueba,** para lo que depende de quién lo intenta: derribar una puerta,
+convencer a alguien, nadar en mar abierto. Es la que conviene usar casi siempre,
+porque cuesta lo mismo en todos los eventos. La lista, con sus números, está en
+[pruebas.txt](../content/base/pruebas.txt) y se puede editar.
+
+```
+* Romper el cepo de Nadin.
+  Prueba: derribar una puerta
+  Sale bien: {quien la hizo} lo arranca de la madera.
+  Sale mal -> El agua sube
+* Hablar con el contramaestre.
+  Prueba: convencer a Dahran
+  La hace: Nadin
+  Sale bien -> Juntos
+  Sale mal -> Separados
+```
+
+- Se tira un dado de 20 y se suma lo que diga la lista: ser fuerte, llevar una
+  maza, ser amigo del otro.
+- La hace el protagonista o el mejor del grupo, según la prueba. Con `La hace:`
+  se cambia; también puede ser `el mejor del grupo`.
+- Si lo primero que pasa al elegir una opción es una prueba que nadie puede hacer
+  (forzar una cerradura sin un cerrajero), la opción no aparece.
+- A un preso o a un esclavo no le suma ni le resta lo que llevaba encima.
+
+**Un dado,** para lo que es pura suerte. El riesgo es `seguro`, `parejo`,
 `arriesgado` o `desesperado`: sale bien 90, 50, 30 o 10 veces de cada 100. Cada
 `Ayuda:` que se cumple lo mejora un paso, y cada `Complica:` lo empeora uno. Las
 líneas van una debajo de la otra, sin correr.
@@ -197,7 +222,7 @@ aceptan «no».
   `encabeza un grupo`.
 - **Familia:** `es hijo de`, `es padre de`, `es madre de`, `es hermano de`,
   `es hermano de leche de`.
-- **Trato:** `es enemigo de`, `tiene un pacto con`, `tiene tratos con`, `sirve a`,
+- **Trato:** `es amigo de`, `es enemigo de`, `tiene un pacto con`, `tiene tratos con`, `sirve a`,
   `es guardia de`, `desconfía de`, `ayuda por interés a`, `le teme a`.
 - **Cautiverio:** `es prisionero de`, `tiene preso a`, `es esclavo de`,
   `es amo de`, `fue liberado de`, `fue salvado por`, `salvó a`.
@@ -217,6 +242,9 @@ Sin nadie adelante:
   `Bloque / La venta`.
 - `es antes del 3 de marzo de 2025`, `es después del 3 de marzo de 2025`.
 - `anotado que mintió`, `sospecha es 3 o más`, `sospecha es 2 o menos`.
+
+También se pregunta por el equipo: «Nadin lleva una maza», «el protagonista lleva
+un escudo», «lleva armadura pesada».
 
 ## Lo que se puede cambiar
 

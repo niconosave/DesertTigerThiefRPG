@@ -137,6 +137,7 @@ pub enum TipoRelacion {
     Madre,
     MatadoPor,
     HeridoPor,      // 2026-12-30
+    AmigoDe,        // simétrica, entre dos Actores
     IncendiadoPor,  // de un Lugar u Objeto a un Actor
     SigueLaHistoriaDe, // de Actor a Actor; no se muestra en la ficha
     LeTemeA,
@@ -857,3 +858,9 @@ duplicados ni autorreferencias. Su efecto está en la
 [generación de escenarios](../acciones/15-generacion-de-escenarios-por-tipo.md#47-participantes):
 quien es `GuardiaDe` del responsable de una misión, en el lugar, la defiende
 siempre.
+
+## 16. Relación AmigoDe (2026-12-31)
+
+`AmigoDe` une dos Actores y es simétrica: se declara en uno solo. La crean y la quitan
+los eventos («Marut es amigo de Ashur»), y suma en algunas pruebas, como convencer. La
+ficha de los dos muestra «Amigo de:».

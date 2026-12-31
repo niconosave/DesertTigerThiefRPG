@@ -300,6 +300,8 @@ pub enum TipoRelacion {
     Gobierna,
     EnemigoDe,
     PactoCon,
+    /// Se quieren bien: vale igual para los dos.
+    AmigoDe,
     PrisioneroDe,
     LiberadoDe,
     SalvadoPor,
@@ -340,7 +342,7 @@ pub enum TipoRelacion {
 
 impl TipoRelacion {
     /// Cada tipo con su nombre, como se escribe en el contenido.
-    pub const NOMBRES: [(&'static str, TipoRelacion); 36] = [
+    pub const NOMBRES: [(&'static str, TipoRelacion); 37] = [
         ("GuardadoEn", Self::GuardadoEn),
         ("ApresadoEn", Self::ApresadoEn),
         ("LlevadoPor", Self::LlevadoPor),
@@ -351,6 +353,7 @@ impl TipoRelacion {
         ("Gobierna", Self::Gobierna),
         ("EnemigoDe", Self::EnemigoDe),
         ("PactoCon", Self::PactoCon),
+        ("AmigoDe", Self::AmigoDe),
         ("PrisioneroDe", Self::PrisioneroDe),
         ("LiberadoDe", Self::LiberadoDe),
         ("SalvadoPor", Self::SalvadoPor),
@@ -388,7 +391,11 @@ impl TipoRelacion {
     pub fn es_simetrica(self) -> bool {
         matches!(
             self,
-            Self::Conectado | Self::EnemigoDe | Self::PactoCon | Self::TratosCon
+            Self::Conectado
+                | Self::EnemigoDe
+                | Self::AmigoDe
+                | Self::PactoCon
+                | Self::TratosCon
         )
     }
 
@@ -409,6 +416,7 @@ impl TipoRelacion {
             | Self::EsLlamadoA
             | Self::Gobierna
             | Self::EnemigoDe
+            | Self::AmigoDe
             | Self::PactoCon
             | Self::TratosCon
             | Self::ComerciaCon
@@ -473,6 +481,7 @@ impl TipoRelacion {
             | Self::Sirviente
             | Self::GuardiaDe
             | Self::EnemigoDe
+            | Self::AmigoDe
             | Self::PactoCon
             | Self::PrisioneroDe
             | Self::LiberadoDe

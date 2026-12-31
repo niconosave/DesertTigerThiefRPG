@@ -280,6 +280,7 @@ pub(crate) fn proyectar(
             }
             TipoRelacion::ComerciaCon => (SentidoRelacionFicha::Entrante, "Recibe comercio de:"),
             TipoRelacion::EnemigoDe => (SentidoRelacionFicha::Simetrica, "Enemigo de:"),
+            TipoRelacion::AmigoDe => (SentidoRelacionFicha::Simetrica, "Amigo de:"),
             TipoRelacion::PactoCon => (SentidoRelacionFicha::Simetrica, "Tiene un pacto con:"),
             TipoRelacion::TratosCon => (SentidoRelacionFicha::Simetrica, "Tiene tratos con:"),
             TipoRelacion::HermanoDeLeche if relacion.origen() == elemento => {

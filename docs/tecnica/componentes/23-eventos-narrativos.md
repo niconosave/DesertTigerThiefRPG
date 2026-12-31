@@ -763,3 +763,15 @@ contar meses artificialmente ni incrementar contadores por cada consulta.
   la batalla tenga sus consecuencias.
 - La lectura rechaza un combate en los momentos de un viaje, del comienzo de una
   acción o de acampar.
+
+### Pruebas (2026-12-31)
+
+- `Prueba: …` ejecuta una entrada de `content/base/pruebas.txt`, que se lee al final
+  de la carga, después de nombres, características y equipo. Es un dado de 20 más
+  los ajustes que se cumplen; sale bien con la dificultad o más.
+- Las que también existen en el tablero tienen que valer lo mismo:
+  `dificultades_del_tablero` las publica el núcleo y una prueba las compara.
+- Una opción cuya primera instrucción es una prueba con `Solo si:` se ofrece solo si
+  alguien puede intentarla.
+- El equipo sale de la clase del personaje. Los presos y los esclavos no llevan nada.
+- `AmigoDe` es simétrica, entre dos Actores, y la cambian los eventos.

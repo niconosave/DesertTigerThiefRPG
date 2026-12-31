@@ -173,6 +173,27 @@ impl Ficha {
         }
     }
 }
+/// Lo que cuesta cada cosa en el tablero, con el nombre que tiene en las
+/// pruebas de los eventos: tiene que ser lo mismo en los dos lados.
+pub fn dificultades_del_tablero() -> [(&'static str, i64); 8] {
+    let salto = |n| i64::from(reglas::dificultad_salto(n));
+    [
+        ("derribar una puerta", UMBRAL_DERRIBAR as i64),
+        (
+            "derribar una puerta reforzada",
+            UMBRAL_DERRIBAR_REFORZADA as i64,
+        ),
+        (
+            "forzar una cerradura",
+            TipoCerradura::DeGuardas.umbral() as i64,
+        ),
+        ("trepar", i64::from(reglas::DIFICULTAD_TREPAR)),
+        ("dar un salto corto", salto(2)),
+        ("dar un salto", salto(3)),
+        ("dar un salto largo", salto(4)),
+        ("dar un salto muy largo", salto(5)),
+    ]
+}
 /// Qué puerta es, para cerrarla con llave mientras la gente duerme (diseño
 /// de las puertas de calle, §3.1). Se ven igual.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

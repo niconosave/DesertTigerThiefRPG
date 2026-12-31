@@ -467,6 +467,7 @@ fn ruta_relacion(r: &VistaRelacionFicha) -> Ruta {
                 directo(Grupo::Servicio)
             }
             TipoRelacion::PactoCon
+            | TipoRelacion::AmigoDe
             | TipoRelacion::TratosCon
             | TipoRelacion::AyudaInteresada
             | TipoRelacion::ComerciaCon

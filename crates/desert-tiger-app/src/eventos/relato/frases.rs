@@ -14,6 +14,7 @@ const RELACIONES: &[(&str, &[(T, bool)])] = &[
     ("es llamad@ a", &[(T::EsLlamadoA, false)]),
     ("gobierna", &[(T::Gobierna, false)]),
     ("es enemig@ de", &[(T::EnemigoDe, false)]),
+    ("es amig@ de", &[(T::AmigoDe, false)]),
     ("tiene un pacto con", &[(T::PactoCon, false)]),
     ("es prisioner@ de", &[(T::PrisioneroDe, false)]),
     ("esta pres@ de", &[(T::PrisioneroDe, false)]),
@@ -375,6 +376,21 @@ impl Lengua<'_> {
         }
         if let Some(r) = tras(s, "va en el grupo de").or_else(|| tras(s, "va con")) {
             return Ok(Some(Condicion::Grupo(a, self.exigir(r)?)));
+        }
+        if let Some(clases) = tras(s, "lleva").and_then(|r| self.nombres.con_equipo(r)) {
+            // A un preso y a un esclavo les sacaron lo que llevaban.
+            let sin_nada = Condicion::Alguna(vec![
+                Condicion::Preso(a),
+                Condicion::Relacion(a, vec![(T::EsclavoDe, false)], Otro::Alguno(vec![])),
+            ]);
+            return Ok(Some(Condicion::Todas(vec![
+                Condicion::No(Box::new(sin_nada)),
+                Condicion::Alguna(clases.iter().map(|c| Condicion::Es(a, c.clone())).collect()),
+            ])));
+        }
+        // «es guardia de ciudad» es una clase, no una relación.
+        if let Some(c) = tras(s, "es").and_then(|r| self.nombres.caracteristica(r)) {
+            return Ok(Some(Condicion::Es(a, c)));
         }
         if let Some((tipos, r)) = relacion(s) {
             return Ok(Some(Condicion::Relacion(a, tipos.to_vec(), self.otro(r)?)));

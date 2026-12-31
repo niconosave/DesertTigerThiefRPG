@@ -46,6 +46,7 @@ fn foto(m: &Mundo) -> Foto {
                         | T::EsclavoDe
                         | T::EnemigoDe
                         | T::PactoCon
+                        | T::AmigoDe
                 )
             })
             .map(|r| {
@@ -206,6 +207,7 @@ impl Cronica {
                 T::PrisioneroDe => format!("{} cae en manos de {}.", n(a), n(b)),
                 T::EsclavoDe => format!("{} pierde la libertad: ahora es de {}.", n(a), n(b)),
                 T::PactoCon => format!("{} {} hacen un pacto.", n(a), y(n(b))),
+                T::AmigoDe => format!("{} {} se hacen amigos.", n(a), y(n(b))),
                 T::EnemigoDe if vivo(a) && vivo(b) => {
                     format!("{} {} quedan enemistados.", n(a), y(n(b)))
                 }
