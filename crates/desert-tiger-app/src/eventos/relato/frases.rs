@@ -1,0 +1,615 @@
+//! La lista cerrada de frases: condiciones, cambios y búsquedas.
+use super::nombres::{Nombres, normalizar, parecida};
+use super::{
+    Busqueda, Cambio, Clase, Comparacion, Condicion, Filtro, Otro, Parte, Ref, Texto, Unidad,
+};
+use desert_tiger_core::{Caracteristica, ExtremoRelacion, Fecha, Mes, TipoRelacion as T};
+use std::collections::BTreeSet;
+
+/// Cada relación con su frase. `@` es «o» u «a»; con `true` se lee al revés.
+const RELACIONES: &[(&str, &[(T, bool)])] = &[
+    ("desea", &[(T::Desea, false)]),
+    ("debe", &[(T::Debe, false)]),
+    ("necesita", &[(T::Necesita, false)]),
+    ("es llamad@ a", &[(T::EsLlamadoA, false)]),
+    ("gobierna", &[(T::Gobierna, false)]),
+    ("es enemig@ de", &[(T::EnemigoDe, false)]),
+    ("tiene un pacto con", &[(T::PactoCon, false)]),
+    ("es prisioner@ de", &[(T::PrisioneroDe, false)]),
+    ("esta pres@ de", &[(T::PrisioneroDe, false)]),
+    ("tiene pres@ a", &[(T::PrisioneroDe, true)]),
+    ("fue liberad@ de", &[(T::LiberadoDe, false)]),
+    ("fue salvad@ por", &[(T::SalvadoPor, false)]),
+    ("salvo a", &[(T::SalvadoPor, true)]),
+    ("tiene tratos con", &[(T::TratosCon, false)]),
+    ("comercia con", &[(T::ComerciaCon, false)]),
+    ("sirve a", &[(T::Sirviente, false)]),
+    ("es guardia de", &[(T::GuardiaDe, false)]),
+    ("pertenece a", &[(T::PerteneceA, false)]),
+    ("es dueñ@ de", &[(T::PerteneceA, true)]),
+    ("es esclav@ de", &[(T::EsclavoDe, false)]),
+    ("es am@ de", &[(T::EsclavoDe, true)]),
+    ("es hij@ de", &[(T::Padre, false), (T::Madre, false)]),
+    ("es padre de", &[(T::Padre, true)]),
+    ("es madre de", &[(T::Madre, true)]),
+    ("fue matad@ por", &[(T::MatadoPor, false)]),
+    ("mato a", &[(T::MatadoPor, true)]),
+    ("esta conectad@ con", &[(T::Conectado, false)]),
+    ("abarca", &[(T::Abarca, false)]),
+    ("es el origen de", &[(T::OrigenDe, false)]),
+    ("es afluente de", &[(T::AfluenteDe, false)]),
+    ("bloquea", &[(T::Bloquea, false)]),
+    ("le vende a", &[(T::Vende, false)]),
+    ("conoce", &[(T::Conoce, false)]),
+    ("es herman@ de leche de", &[(T::HermanoDeLeche, false)]),
+    ("ayuda por interes a", &[(T::AyudaInteresada, false)]),
+    ("desconfia de", &[(T::DesconfiaDe, false)]),
+    ("lleva a", &[(T::LlevadoPor, true)]),
+    ("lleva", &[(T::LlevadoPor, true)]),
+];
+
+pub(super) type R<A> = Result<A, String>;
+
+/// Lo que hay que saber para entender una frase.
+pub(super) struct Lengua<'a> {
+    pub nombres: &'a Nombres,
+    /// El nombre normalizado de cada papel, sin artículo; el 0 es el
+    /// protagonista.
+    pub papeles: Vec<String>,
+    /// Los «para cada» abiertos: «esa persona» y el hueco que ocupa.
+    pub abiertos: Vec<(&'static str, usize)>,
+    /// Las notas que este bloque puede leer: las suyas y las del mundo.
+    pub notas: &'a BTreeSet<String>,
+    /// Las escenas nombradas por «ya pasó»; se revisan al final.
+    pub escenas: Vec<String>,
+}
+/// Lo que queda después de la frase, si empieza con ella.
+fn tras<'a>(s: &'a str, frase: &str) -> Option<&'a str> {
+    let resto = s.strip_prefix(frase)?;
+    if resto.is_empty() {
+        Some(resto)
+    } else {
+        resto.strip_prefix(' ')
+    }
+}
+fn tras_variante<'a>(s: &'a str, frase: &str) -> Option<&'a str> {
+    tras(s, &frase.replace('@', "o")).or_else(|| tras(s, &frase.replace('@', "a")))
+}
+fn relacion(s: &str) -> Option<(&'static [(T, bool)], &str)> {
+    RELACIONES
+        .iter()
+        .filter_map(|(f, t)| tras_variante(s, f).map(|r| (*t, r)))
+        .filter(|(_, r)| !r.is_empty())
+        .min_by_key(|(_, r)| r.len())
+}
+/// Corta por esa palabra; «o más» y «o menos» no cuentan.
+fn cortar(s: &str, palabra: &str) -> Vec<String> {
+    let mut partes = vec![String::new()];
+    let palabras: Vec<&str> = s.split(' ').collect();
+    for (i, p) in palabras.iter().enumerate() {
+        let suelta = matches!(palabras.get(i + 1), Some(&"mas" | &"menos"));
+        if *p == palabra && !suelta && !partes[partes.len() - 1].is_empty() {
+            partes.push(String::new());
+        } else if let Some(u) = partes.last_mut() {
+            if !u.is_empty() {
+                u.push(' ');
+            }
+            u.push_str(p);
+        }
+    }
+    partes
+}
+pub(super) fn fecha(s: &str) -> Option<Fecha> {
+    const MESES: [&str; 12] = [
+        "enero",
+        "febrero",
+        "marzo",
+        "abril",
+        "mayo",
+        "junio",
+        "julio",
+        "agosto",
+        "septiembre",
+        "octubre",
+        "noviembre",
+        "diciembre",
+    ];
+    let partes: Vec<&str> = s.strip_prefix("el ").unwrap_or(s).split(' ').collect();
+    let [dia, "de", mes, "de", anio] = partes[..] else {
+        return None;
+    };
+    let mes = MESES.iter().position(|m| *m == mes)? + 1;
+    Fecha::nueva(
+        anio.parse().ok()?,
+        Mes::desde_numero(u8::try_from(mes).ok()?).ok()?,
+        dia.parse().ok()?,
+    )
+    .ok()
+}
+impl Lengua<'_> {
+    pub fn referencia(&self, s: &str) -> R<Option<Ref>> {
+        let sin = s
+            .strip_prefix("el ")
+            .or_else(|| s.strip_prefix("la "))
+            .unwrap_or(s);
+        if let Some((_, i)) = self.abiertos.iter().rev().find(|(n, _)| *n == s) {
+            return Ok(Some(Ref::Papel(*i)));
+        }
+        if let Some(i) = self.papeles.iter().position(|p| p == sin) {
+            return Ok(Some(Ref::Papel(i)));
+        }
+        if sin == "jugador" {
+            return Ok(Some(Ref::Jugador));
+        }
+        Ok(self.nombres.buscar(s)?.map(Ref::Fijo))
+    }
+    fn exigir(&self, s: &str) -> R<Ref> {
+        self.referencia(s)?.ok_or_else(|| self.desconocido(s))
+    }
+    pub fn desconocido(&self, s: &str) -> String {
+        match parecida(s, self.nombres.todos().chain(&self.papeles)) {
+            Some(p) => format!("no conozco a «{s}». ¿Quisiste decir «{p}»?"),
+            None => format!("no conozco a «{s}»"),
+        }
+    }
+    fn sujeto<A>(&self, s: &str, f: impl Fn(Ref, &str) -> R<Option<A>>) -> R<Option<A>> {
+        // El nombre más largo que sirva: «Compañía de Dahran» antes que
+        // «Compañía».
+        for (i, _) in s.rmatch_indices(' ') {
+            if let Some(r) = self.referencia(&s[..i])?
+                && let Some(a) = f(r, &s[i + 1..])?
+            {
+                return Ok(Some(a));
+            }
+        }
+        Ok(None)
+    }
+    fn caracteristicas(&self, s: &str) -> Option<Vec<Caracteristica>> {
+        if let Some(c) = self.nombres.caracteristica(s) {
+            return Some(vec![c]);
+        }
+        s.split(' ')
+            .map(|p| self.nombres.caracteristica(p))
+            .collect()
+    }
+    fn otro(&self, s: &str) -> R<Otro> {
+        if let Some(r) = self.referencia(s)? {
+            return Ok(Otro::Uno(r));
+        }
+        if let Some(c) = tras(s, "un")
+            .or_else(|| tras(s, "una"))
+            .and_then(|r| self.caracteristicas(r))
+        {
+            return Ok(Otro::Alguno(c));
+        }
+        Err(self.desconocido(s))
+    }
+
+    /// Una condición escrita en una línea. `sujeto`, para las búsquedas:
+    /// «alguien que está en Nuris».
+    pub fn condicion(&mut self, s: &str, sujeto: Option<Ref>) -> R<Condicion> {
+        let s = normalizar(s);
+        // Entera primero: un nombre puede llevar una «y» adentro.
+        let error = match self.simple(&s, sujeto) {
+            Ok(Some(c)) => return Ok(c),
+            Ok(None) => None,
+            Err(e) => Some(e),
+        };
+        let (o, y) = (cortar(&s, "o"), cortar(&s, "y"));
+        if o.len() > 1 && y.len() > 1 {
+            return Err(format!(
+                "«{s}» mezcla «y» con «o»; separalas en una lista, con «Si todas:» y «alguna:»"
+            ));
+        }
+        let (partes, alguna) = if o.len() > 1 { (o, true) } else { (y, false) };
+        if partes.len() == 1 {
+            return Err(error.unwrap_or_else(|| self.no_entiendo(&s)));
+        }
+        let mut condiciones = Vec::new();
+        let mut actual = sujeto;
+        let mut verbo = None;
+        for p in partes {
+            // Lo que no se repite viene de la parte anterior: «es ladrón o
+            // cerrajero».
+            let mut c = self.simple(&p, actual)?;
+            if c.is_none()
+                && let Some(v) = verbo
+            {
+                c = self.simple(&format!("{v} {p}"), actual)?;
+            }
+            condiciones.push(c.ok_or_else(|| self.no_entiendo(&p))?);
+            if let Some((r, resto)) = self.sujeto(&p, |r, resto| {
+                Ok(self
+                    .predicado(r, resto)?
+                    .is_some()
+                    .then(|| (r, resto.to_owned())))
+            })? {
+                actual = Some(r);
+                verbo = Self::verbo(&resto);
+            } else {
+                verbo = Self::verbo(&p).or(verbo);
+            }
+        }
+        Ok(if alguna {
+            Condicion::Alguna(condiciones)
+        } else {
+            Condicion::Todas(condiciones)
+        })
+    }
+    fn verbo(s: &str) -> Option<&'static str> {
+        let s = s.strip_prefix("no ").unwrap_or(s);
+        ["es", "esta"].into_iter().find(|v| tras(s, v).is_some())
+    }
+    fn no_entiendo(&self, s: &str) -> String {
+        // ¿Está bien el nombre y mal lo demás?
+        let ultima = s.rsplit(' ').next().unwrap_or(s);
+        match parecida(ultima, self.nombres.todas_las_caracteristicas()) {
+            Some(p) if self.nombres.caracteristica(ultima).is_none() => {
+                format!("no entiendo «{s}». ¿Quisiste decir «{p}»?")
+            }
+            _ => format!("no entiendo «{s}»"),
+        }
+    }
+    fn simple(&mut self, s: &str, heredado: Option<Ref>) -> R<Option<Condicion>> {
+        if let Some(e) = tras(s, "ya paso") {
+            self.escenas.push(e.to_owned());
+            return Ok(Some(Condicion::YaPaso(e.to_owned())));
+        }
+        if let Some(r) = tras(s, "pasaron").or_else(|| tras(s, "paso"))
+            && let Some((cuanto, e)) = r.split_once(" desde ")
+            && let Some((n, unidad)) = cuanto.split_once(' ')
+        {
+            let n = if matches!(n, "un" | "una") {
+                1
+            } else {
+                n.parse().map_err(|_| format!("«{n}» no es un número"))?
+            };
+            let unidad = match unidad {
+                "dia" | "dias" => Unidad::Dias,
+                "semana" | "semanas" => Unidad::Semanas,
+                "mes" | "meses" => Unidad::Meses,
+                "año" | "años" => Unidad::Anios,
+                _ => return Err(format!("«{unidad}» no es una medida de tiempo")),
+            };
+            self.escenas.push(e.to_owned());
+            return Ok(Some(Condicion::Pasaron(n, unidad, e.to_owned())));
+        }
+        for (negada, r) in [(false, tras(s, "anotado")), (true, tras(s, "no anotado"))] {
+            if let Some(r) = r {
+                let nota = tras(r, "que").unwrap_or(r);
+                if !self.notas.contains(nota) {
+                    // Puede ser «anotado que X y Z»: se corta afuera.
+                    if cortar(nota, "y").len() > 1 || cortar(nota, "o").len() > 1 {
+                        return Ok(None);
+                    }
+                    return Err(match parecida(nota, self.notas) {
+                        Some(p) => {
+                            format!("nadie anota «{nota}». ¿Quisiste decir «{p}»?")
+                        }
+                        None => format!("nadie anota «{nota}»"),
+                    });
+                }
+                let c = Condicion::Anotado(nota.to_owned());
+                return Ok(Some(if negada {
+                    Condicion::No(Box::new(c))
+                } else {
+                    c
+                }));
+            }
+        }
+        if let Some(f) = tras(s, "es antes de").and_then(fecha) {
+            return Ok(Some(Condicion::Antes(f)));
+        }
+        if let Some(f) = tras(s, "es despues de").and_then(fecha) {
+            return Ok(Some(Condicion::Despues(f)));
+        }
+        if let Some((nota, n)) = s.rsplit_once(" es ") {
+            let (n, comparacion) = if let Some(n) = n.strip_suffix(" o mas") {
+                (n, Comparacion::OMas)
+            } else if let Some(n) = n.strip_suffix(" o menos") {
+                (n, Comparacion::OMenos)
+            } else {
+                (n, Comparacion::Igual)
+            };
+            if let Ok(n) = n.parse() {
+                if !self.notas.contains(nota) {
+                    return Err(format!("nadie le suma nada a «{nota}»"));
+                }
+                return Ok(Some(Condicion::Contador(nota.to_owned(), comparacion, n)));
+            }
+        }
+        if let Some(c) = self.sujeto(s, |r, resto| self.predicado(r, resto))? {
+            return Ok(Some(c));
+        }
+        match heredado {
+            Some(r) => self.predicado(r, s),
+            None => Ok(None),
+        }
+    }
+    fn predicado(&self, a: Ref, s: &str) -> R<Option<Condicion>> {
+        if let Some(r) = tras(s, "no") {
+            return Ok(self.predicado(a, r)?.map(|c| Condicion::No(Box::new(c))));
+        }
+        let muerto = || {
+            Caracteristica::nueva("muerto".into())
+                .map(|c| Condicion::Es(a, c))
+                .map_err(|e| e.to_string())
+        };
+        match s {
+            "esta vivo" | "esta viva" => return Ok(Some(Condicion::No(Box::new(muerto()?)))),
+            "esta muerto" | "esta muerta" => return Ok(Some(muerto()?)),
+            "esta preso" | "esta presa" => return Ok(Some(Condicion::Preso(a))),
+            "esta libre" => {
+                return Ok(Some(Condicion::No(Box::new(Condicion::Preso(a)))));
+            }
+            "es el jugador" | "es la jugadora" => return Ok(Some(Condicion::EsJugador(a))),
+            "va en el grupo" => return Ok(Some(Condicion::Grupo(a, Ref::Papel(0)))),
+            "encabeza un grupo" => return Ok(Some(Condicion::Encabeza(a))),
+            _ => {}
+        }
+        if let Some(r) = tras(s, "va en el grupo de").or_else(|| tras(s, "va con")) {
+            return Ok(Some(Condicion::Grupo(a, self.exigir(r)?)));
+        }
+        if let Some((tipos, r)) = relacion(s) {
+            return Ok(Some(Condicion::Relacion(a, tipos.to_vec(), self.otro(r)?)));
+        }
+        if let Some(r) = tras_variante(s, "es herman@ de") {
+            return Ok(Some(Condicion::Hermano(a, self.exigir(r)?)));
+        }
+        if let Some(r) = tras(s, "esta en") {
+            return Ok(Some(Condicion::En(a, self.exigir(r)?)));
+        }
+        for v in ["es", "esta"] {
+            if let Some(r) = tras(s, v) {
+                let r = tras(r, "un").or_else(|| tras(r, "una")).unwrap_or(r);
+                if let Some(c) = self.caracteristicas(r) {
+                    let mut c: Vec<_> = c.into_iter().map(|c| Condicion::Es(a, c)).collect();
+                    return Ok(if c.len() == 1 {
+                        c.pop()
+                    } else {
+                        Some(Condicion::Todas(c))
+                    });
+                }
+            }
+        }
+        if let Some(b) = tras(s, "es") {
+            return Ok(self.referencia(b)?.map(|b| Condicion::Mismo(a, b)));
+        }
+        Ok(None)
+    }
+
+    /// «Zulema», «quien mató a Fafnir», «alguien que está en Nuris».
+    pub fn busqueda(&mut self, s: &str, papel: usize) -> R<Busqueda> {
+        let s = normalizar(s);
+        if let Some(r) = self.referencia(&s)? {
+            if r == Ref::Papel(papel) {
+                return Err("un papel no puede buscarse a sí mismo".into());
+            }
+            return Ok(Busqueda::Fija(r));
+        }
+        for (frase, clase, vivos) in [
+            ("alguien que", Clase::Persona, true),
+            ("quien", Clase::Persona, false),
+            ("el que", Clase::Persona, false),
+            ("la que", Clase::Persona, false),
+            ("un lugar que", Clase::Lugar, false),
+            ("el lugar que", Clase::Lugar, false),
+            ("un objeto que", Clase::Objeto, false),
+            ("el objeto que", Clase::Objeto, false),
+        ] {
+            if let Some(r) = tras(&s, frase) {
+                return self.filtro(r, clase, vivos, papel).map(Busqueda::Que);
+            }
+        }
+        if let Some(r) = tras(&s, "alguien") {
+            return self
+                .filtro(&format!("esta {r}"), Clase::Persona, true, papel)
+                .map(Busqueda::Que);
+        }
+        for (frase, predicado) in [
+            ("el padre de", "es padre de"),
+            ("la madre de", "es madre de"),
+            ("el dueño de", "es dueño de"),
+            ("la dueña de", "es dueña de"),
+        ] {
+            if let Some(r) = tras(&s, frase) {
+                return self
+                    .filtro(&format!("{predicado} {r}"), Clase::Persona, false, papel)
+                    .map(Busqueda::Que);
+            }
+        }
+        Err(self.desconocido(&s))
+    }
+    pub fn filtro(&mut self, s: &str, clase: Clase, vivos: bool, papel: usize) -> R<Filtro> {
+        let condicion = self.condicion(s, Some(Ref::Papel(papel)))?;
+        let menciona = s
+            .split(' ')
+            .any(|p| matches!(p, "muerto" | "muerta" | "matado" | "matada"));
+        Ok(Filtro {
+            clase,
+            papel,
+            condicion,
+            vivos: vivos && !menciona,
+        })
+    }
+
+    /// Lo que va después de `>`.
+    pub fn cambio(&mut self, original: &str) -> R<Cambio> {
+        let s = normalizar(original);
+        for (frase, mundo) in [("anotar:", false), ("anotar en el mundo:", true)] {
+            if let Some(nota) = tras(&s, frase) {
+                return Ok(Cambio::Anotar {
+                    mundo,
+                    nota: nota.to_owned(),
+                });
+            }
+        }
+        if let Some(nota) = tras(&s, "borrar:") {
+            if !self.notas.contains(nota) {
+                return Err(format!("nadie anota «{nota}»"));
+            }
+            return Ok(Cambio::Borrar(nota.to_owned()));
+        }
+        if let Some((mundo, nota, n)) = suma(&s)? {
+            return Ok(Cambio::Sumar { mundo, nota, n });
+        }
+        if let Some(r) = tras(&s, "el grupo de") {
+            for (medio, entra) in [(" entra en ", true), (" sale de ", false)] {
+                if let Some((a, b)) = r.split_once(medio) {
+                    let (a, b) = (self.exigir(a)?, self.compania(b)?);
+                    return Ok(if entra {
+                        Cambio::GrupoEntra(a, b)
+                    } else {
+                        Cambio::GrupoSale(a, b)
+                    });
+                }
+            }
+        }
+        self.sujeto(&s, |a, resto| self.cambio_de(a, resto))?
+            .ok_or_else(|| {
+                let primera = s.split(' ').next().unwrap_or(&s);
+                match self.referencia(primera) {
+                    Ok(None) if parecida(primera, self.nombres.todos()).is_some() => {
+                        self.desconocido(primera)
+                    }
+                    _ => self.no_entiendo(&s),
+                }
+            })
+    }
+    fn compania(&self, s: &str) -> R<Ref> {
+        match self.exigir(s)? {
+            r @ (Ref::Fijo(ExtremoRelacion::Colectivo(_)) | Ref::Papel(_)) => Ok(r),
+            _ => Err(format!("«{s}» no es una compañía")),
+        }
+    }
+    fn cambio_de(&self, a: Ref, s: &str) -> R<Option<Cambio>> {
+        // «ya no es», «deja de ser», «pasa a ser» y «queda» dicen lo mismo que
+        // la condición, con el cambio.
+        let (s, crear) = if let Some(r) = tras(s, "ya no") {
+            (r.to_owned(), false)
+        } else if let Some(r) = tras(s, "deja de ser") {
+            (format!("es {r}"), false)
+        } else if let Some(r) = tras(s, "deja de estar") {
+            (format!("esta {r}"), false)
+        } else if let Some(r) = tras(s, "pasa a ser") {
+            (format!("es {r}"), true)
+        } else if let Some(r) = tras(s, "queda") {
+            (format!("esta {r}"), true)
+        } else {
+            (s.to_owned(), true)
+        };
+        let s = s.as_str();
+        if matches!(s, "esta libre") && crear || matches!(s, "esta preso" | "esta presa") && !crear
+        {
+            return Ok(Some(Cambio::Liberar(a)));
+        }
+        if crear {
+            if s == "deja el grupo" {
+                return Ok(Some(Cambio::DejarGrupo(a)));
+            }
+            if let Some(b) = tras(s, "se suma a el grupo de") {
+                return Ok(Some(Cambio::Unir(a, self.exigir(b)?)));
+            }
+            if s == "se suma a el grupo" {
+                return Ok(Some(Cambio::Unir(a, Ref::Papel(0))));
+            }
+            if let Some(b) = tras(s, "aparece en") {
+                return Ok(Some(Cambio::Aparecer(a, self.exigir(b)?)));
+            }
+            if let Some(b) = tras(s, "mata a") {
+                return Ok(Some(Cambio::Matar(a, self.exigir(b)?)));
+            }
+            if let Some(b) = tras(s, "se lleva a").or_else(|| tras(s, "se lleva")) {
+                return Ok(Some(Cambio::Llevar(a, self.exigir(b)?)));
+            }
+            if let Some(b) = tras(s, "entra en") {
+                return Ok(Some(Cambio::Entrar(a, self.compania(b)?)));
+            }
+            if let Some(b) = tras(s, "sale de") {
+                return Ok(Some(Cambio::Salir(a, self.compania(b)?)));
+            }
+            if let Some(b) = tras(s, "encabeza") {
+                return Ok(Some(Cambio::Encabezar(a, self.compania(b)?)));
+            }
+        }
+        // «Zarabad le vende cerveza a Nuris».
+        if let Some(r) = tras(s, "le vende")
+            && let Some((m, b)) = r.split_once(" a ")
+            && !m.is_empty()
+        {
+            let b = self.exigir(b)?;
+            return Ok(Some(Cambio::Relacion(
+                T::Vende,
+                a,
+                b,
+                Some(m.to_owned()),
+                crear,
+            )));
+        }
+        if let Some((tipos, r)) = relacion(s) {
+            let Otro::Uno(b) = self.otro(r)? else {
+                return Err(format!("hay que decir cuál: «{r}»"));
+            };
+            let &[(tipo, inversa)] = tipos else {
+                return Err(format!("«{s}»: eso no cambia durante la partida"));
+            };
+            let (o, d) = if inversa { (b, a) } else { (a, b) };
+            return Ok(Some(match (tipo, crear) {
+                (T::PrisioneroDe, true) => Cambio::Apresar(o, d),
+                (T::EsclavoDe, true) => Cambio::Esclavizar(o, d),
+                (T::PrisioneroDe | T::EsclavoDe, false) => Cambio::Liberar(o),
+                (T::Conoce, true) => Cambio::Conocer(o, d),
+                (T::LlevadoPor, true) => Cambio::Llevar(d, o),
+                (T::Vende, true) => {
+                    return Err("falta decir qué vende: «Zarabad le vende cerveza a Nuris»".into());
+                }
+                (t, _) if t.cambia_por_evento() => Cambio::Relacion(t, o, d, None, crear),
+                _ => return Err(format!("«{s}»: eso un evento no lo puede cambiar")),
+            }));
+        }
+        for v in ["es", "esta"] {
+            if let Some(r) = tras(s, v)
+                && let Some(c) = self.nombres.caracteristica(r)
+            {
+                return Ok(Some(Cambio::Caracteristica(a, c, crear)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Un texto con `{nombres}`.
+    pub fn texto(&self, s: &str) -> R<Texto> {
+        let mut partes = Vec::new();
+        let mut resto = s;
+        while let Some(i) = resto.find('{') {
+            let fin = resto[i..].find('}').ok_or("falta cerrar una llave «}»")? + i;
+            if i > 0 {
+                partes.push(Parte::Fija(resto[..i].to_owned()));
+            }
+            partes.push(Parte::Nombre(self.exigir(&normalizar(&resto[i + 1..fin]))?));
+            resto = &resto[fin + 1..];
+        }
+        if !resto.is_empty() {
+            partes.push(Parte::Fija(resto.to_owned()));
+        }
+        Ok(partes)
+    }
+}
+/// `sumar 1 a sospecha`, `restar 2 en el mundo a sospecha`.
+pub(super) fn suma(s: &str) -> R<Option<(bool, String, i64)>> {
+    let (r, signo) = if let Some(r) = tras(s, "sumar") {
+        (r, 1)
+    } else if let Some(r) = tras(s, "restar") {
+        (r, -1)
+    } else {
+        return Ok(None);
+    };
+    let (n, r) = r.split_once(' ').ok_or("falta decir a qué se suma")?;
+    let n: i32 = n.parse().map_err(|_| format!("«{n}» no es un número"))?;
+    let (mundo, r) = match tras(r, "en el mundo") {
+        Some(r) => (true, r),
+        None => (false, r),
+    };
+    let nota = tras(r, "a").ok_or("se escribe «sumar 1 a …»")?;
+    Ok(Some((mundo, nota.to_owned(), signo * i64::from(n))))
+}

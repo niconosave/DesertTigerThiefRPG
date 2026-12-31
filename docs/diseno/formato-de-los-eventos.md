@@ -239,7 +239,7 @@ La escena de Zarabad, con los textos de hoy recortados:
 ```
 # Ante las puertas de Zahrim
 
-Cuando: termina una acción
+Cuando: el jugador puede elegir qué hacer
 Protagonista: Ashur
 Si: Ashur está en Zarabad
 Si: Rashak va en el grupo de Ashur
@@ -467,9 +467,14 @@ el autor escribe la suya con `Porque:`, y con `Porque: nada` no se muestra.
 
 - **Preso:** el jugador solo puede acampar, un día por vez. No hay nada que lo
   saque de ahí.
-- **Herido:** entra a cada combate con un golpe ya recibido, para siempre.
-- **Incapacitado** (dos golpes): solo puede acampar, igual que el preso, y tampoco
-  hay nada que lo recupere. **También queda trabado.**
+- **Herido:** entra a cada combate con un golpe ya recibido~~, para siempre~~.
+- **Incapacitado** (dos golpes): solo puede acampar, igual que el preso~~, y tampoco
+  hay nada que lo recupere. **También queda trabado.**~~
+- **Corrección (2026-12-30):** estaba mal. Acampar un día entero baja la herida un
+  paso a todo el grupo: el incapacitado queda herido, y el herido, sano. Existe
+  desde el primer ataque (2026-11-19) y el usuario no lo sabía. Es justo la cura
+  mecánica que no quiere: **propongo sacarla cuando entre la tabla de §20**, no
+  antes, porque el incapacitado quedaría trabado.
 
 ### 16.2. Esperar
 
@@ -541,7 +546,14 @@ incapacitado conviene que tarde menos, porque mientras tanto no puede hacer nada
 Cada una con su commit:
 
 1. **Leer el formato con toda su lógica** (§15), revisar los errores y reescribir
-   la apertura. Si el jugador es Ashur, se ve igual que hoy.
+   la apertura. Si el jugador es Ashur, se ve igual que hoy. **Hecha**
+   (2026-12-30), con las búsquedas y «para cada» de §19. Lo que se puede escribir
+   está en la [guía para escribir eventos](../guia-para-escribir-eventos.md).
+   - Quedó afuera: las tablas (parte 2), los pedazos de Lua (§15.6), `hacer` con
+     una escena de otro archivo (§15.5) y que un evento interrumpa un viaje o un
+     ataque.
+   - Si el protagonista no es el jugador, los eventos sin opciones ya ocurren sin
+     mostrarse; los que tienen opciones esperan el dado de la parte 2.
 2. **El dado, las tablas, las opciones especiales con su porqué y los NPC que
    eligen.** La apertura funciona con otro protagonista.
 3. **Esperar y los eventos por papel** (§16), con unos pocos de muestra: el
@@ -581,8 +593,8 @@ Cada una con su commit:
 
 ## 19. Encontrar a quién *(agregado mío)*
 
-Un papel se llena con una **búsqueda**, y una búsqueda se puede usar en cualquier
-lugar donde va un nombre.
+Un papel se llena con una **búsqueda**~~, y una búsqueda se puede usar en cualquier
+lugar donde va un nombre~~. En el resto del evento se usa el papel.
 
 ```
 Papeles:

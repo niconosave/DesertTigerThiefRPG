@@ -5432,6 +5432,17 @@ mod pruebas {
         )"#,
         )
         .unwrap();
+        // Sin la apertura, que habla de Ashur: Rashak ya va en el grupo.
+        fs::remove_dir_all(destino.join("events")).unwrap();
+        let world = destino.join("world.ron");
+        fs::write(
+            &world,
+            fs::read_to_string(&world).unwrap().replace(
+                "companeros_iniciales: [",
+                "companeros_iniciales: [\"bandido\",",
+            ),
+        )
+        .unwrap();
         for nombre in ["bandido", "sirviente"] {
             let ruta = destino.join("actors").join(format!("{nombre}.ron"));
             let original = fs::read_to_string(&ruta).unwrap();

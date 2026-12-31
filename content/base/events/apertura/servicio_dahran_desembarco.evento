@@ -1,0 +1,18 @@
+# El permiso de Dahran
+
+Cuando: termina el turno de los demás
+Protagonista: Ashur
+Si: Ashur está en la Compañía de Dahran
+Si: pasaron 14 días desde Al servicio de Zahrim
+
+== Un permiso para bajar a tierra ==
+> la Compañía de Dahran aparece en Zarabad
+> el grupo de Ashur sale de la Compañía de Dahran
+
+Después de dos semanas de servicio, la compañía regresa a Zarabad. Les permiten
+desembarcar mientras se prepara la siguiente salida. Tu sirviente vuelve a caminar
+a tu lado entre los almacenes; pueden moverse por su cuenta, aunque Zahrim todavía
+los considere suyos. Este permiso no es la libertad, pero abre otra vez un camino
+ante ustedes.
+
+-> Fin

@@ -1,5 +1,8 @@
 # Apertura de la campaña del príncipe
 
+Los archivos `.evento` se leen como un cuento. Cómo se escriben:
+[guía para escribir eventos](../../../docs/guia-para-escribir-eventos.md).
+
 La partida normal empieza en Costa Ámbar con el príncipe y el sirviente.
 `naufragio_y_bandido` se activa en la fecha inicial de `world.ron` (31/01/2025),
 antes de la primera acción, y presenta a Bandido. Al confirmar el encuentro,
@@ -12,11 +15,9 @@ rechazar la audiencia permite continuar sin quedar incorporado a la compañía.
 En ambos casos Bandido deja el grupo. La venta registra `EsclavoDe` hacia Zahrim para el príncipe y el
 sirviente y los incorpora juntos a la compañía de Dahran, al servicio de Zahrim.
 
-El servicio utiliza sucesos por punto `fase_npc.terminada`, con plazos relativos
-a `inicioServicioDahran`: una primera salida al Mar del Viento después de un día
+El servicio se cuenta desde la escena «Al servicio de Zahrim»: una primera salida al Mar del Viento después de un día
 y un regreso a Zarabad con permiso para desembarcar después de catorce. Se
 comprueban días del calendario, no cantidad de pulsaciones o entradas al menú.
-`ctx:ahora().dia_absoluto` permite comparar fechas incluso al cambiar mes o año.
 
 El permiso devuelve el movimiento independiente y conserva la relación `EsclavoDe`: no resuelve
 la guerra, no concede la libertad ni define todavía cómo abandonar esa obligación.

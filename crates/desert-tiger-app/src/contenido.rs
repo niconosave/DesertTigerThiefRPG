@@ -2100,14 +2100,6 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
         .iter_mut()
         .filter_map(|actor| actor.politica.take())
         .collect();
-    let eventos = crate::eventos::contenido::cargar(&raiz_canonica, &claves)
-        .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?;
-    if eventos.fechas.keys().any(|f| *f < fecha) {
-        return Err(error_mundo(
-            ClaseDiagnosticoContenido::ValorInvalido,
-            "cita anterior a la fecha inicial".into(),
-        ));
-    }
     // Los oficios de la gente; sin el archivo, la gente se llama «Vecino».
     let gente = match fs::read_to_string(raiz_canonica.join("gente.ron")) {
         Ok(texto) => crate::gente::CatalogoGente::de_texto(&texto)
@@ -2205,6 +2197,36 @@ pub fn cargar_contenido(raiz: &Path) -> Result<ContenidoValidado, ErrorContenido
             .nucleo
             .de_actor(actor.caracteristicas.iter())
             .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, format!("actor {:?}: {e}", actor.id)))?;
+    }
+    // Los eventos, al final: nombran lugares, personas y características.
+    let mut nombres = crate::eventos::relato::Nombres::default();
+    for (clave, c) in &caracteristicas {
+        nombres.agregar_caracteristica(clave, &c.nombre);
+    }
+    for a in &actores {
+        let id = a.presentacion.id;
+        nombres.agregar(ExtremoRelacion::Actor(id), claves.clave_actor(id), &a.presentacion.nombre);
+    }
+    for l in &lugares {
+        let id = l.presentacion.id;
+        nombres.agregar(ExtremoRelacion::Lugar(id), claves.clave_lugar(id), &l.presentacion.nombre);
+    }
+    for o in &presentacion_objetos {
+        nombres.agregar(ExtremoRelacion::Objeto(o.id), claves.clave_objeto(o.id), &o.nombre);
+    }
+    for c in &presentacion_colectivos {
+        nombres.agregar(ExtremoRelacion::Colectivo(c.id), claves.clave_colectivo(c.id), &c.nombre);
+    }
+    for c in &conceptos {
+        nombres.agregar(ExtremoRelacion::Concepto(c.id), claves.clave_concepto(c.id), &c.nombre);
+    }
+    let eventos = crate::eventos::contenido::cargar(&raiz_canonica, &claves, nombres)
+        .map_err(|e| error_mundo(ClaseDiagnosticoContenido::ValorInvalido, e))?;
+    if eventos.fechas.keys().any(|f| *f < fecha) {
+        return Err(error_mundo(
+            ClaseDiagnosticoContenido::ValorInvalido,
+            "cita anterior a la fecha inicial".into(),
+        ));
     }
     let contenido = ContenidoValidado {
         interno: Arc::new(ContenidoValidadoInterno {

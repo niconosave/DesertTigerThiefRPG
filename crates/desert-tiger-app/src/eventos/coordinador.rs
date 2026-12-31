@@ -1,6 +1,7 @@
 use super::{
     contenido::{Catalogo, Control, Definicion, Modo, Observacion, Paso},
     lua::{Respuesta, TipoPrograma},
+    relato::{Bloque, Estado, Memoria, Parada},
 };
 use crate::contenido::CatalogoClaves;
 use desert_tiger_core::acciones::intervenciones::ContextoIntervencion;
@@ -56,6 +57,12 @@ pub struct Coordinador {
     pub posiciones_observadas: Vec<IdLugar>,
     futuras: Vec<IdColectivo>,
     indice_punto: usize,
+    /// Lo que recuerdan los eventos escritos como un cuento, y por dónde va el
+    /// que está abierto.
+    memoria: Memoria,
+    relato: Option<Estado>,
+    /// Los que se repiten, una sola vez por momento.
+    repetidos: BTreeSet<String>,
 }
 pub enum Salida {
     Pendiente,
@@ -127,6 +134,7 @@ impl Coordinador {
         self.contexto = Some(ctx);
         self.agenda = false;
         self.indice_punto = 0;
+        self.repetidos.clear();
         self.sustituir = false;
         self.interrumpir = false;
         Ok(())
@@ -202,6 +210,18 @@ impl Coordinador {
             return Ok(());
         }
         let e = cat.eventos.get(&v.evento).ok_or("evento ausente")?;
+        if let Some(bloque) = &e.relato {
+            let estado = self.relato.as_mut().ok_or("relato ausente")?;
+            match (opcion, v.opciones.is_empty()) {
+                (None, true) => {}
+                (Some(i), false) if v.opciones.iter().any(|o| o.id == i) => {
+                    bloque.elegir(estado, i.0)?;
+                }
+                _ => return Err("opción de evento inválida".into()),
+            }
+            self.vista = None;
+            return Ok(());
+        }
         let Paso::Vigneta {
             opciones,
             siguiente,
@@ -341,6 +361,119 @@ impl Coordinador {
         Ok(salida)
     }
 
+    /// Sigue el bloque abierto hasta la próxima viñeta o hasta el final. El
+    /// mundo cambia solo si todo salió bien.
+    fn seguir_relato(
+        &mut self,
+        k: String,
+        bloque: &Bloque,
+        mundo: &mut Mundo,
+        cat: &Catalogo,
+        validar: &impl Fn(&Mundo, bool) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let mut estado = self.relato.take().ok_or("relato ausente")?;
+        let mut candidato = mundo.clone();
+        let (mut posiciones, mut actividades) = (vec![], vec![]);
+        let mut cambio = false;
+        let parada = bloque.seguir(
+            &mut estado,
+            &mut candidato,
+            &mut self.memoria,
+            &cat.nombres,
+            |m, operaciones| {
+                for op in &operaciones {
+                    if let desert_tiger_core::OperacionMundo::TrasladarColectivo {
+                        colectivo,
+                        destino,
+                    } = op
+                        && m.colectivo(*colectivo)
+                            .is_some_and(|c| c.lugar() != *destino)
+                    {
+                        actividades.push(*colectivo);
+                    }
+                }
+                let antes = m.ubicacion_grupo();
+                let preparado = m
+                    .preparar_operaciones(operaciones)
+                    .map_err(|e| e.to_string())?;
+                preparado.confirmar(m);
+                if m.ubicacion_grupo() != antes {
+                    posiciones.push(m.ubicacion_grupo());
+                }
+                cambio = true;
+                Ok(())
+            },
+        )?;
+        if cambio {
+            validar(&candidato, self.interrumpir)?;
+            *mundo = candidato;
+        }
+        self.posiciones_observadas.extend(posiciones);
+        self.actividades.extend(actividades);
+        match parada {
+            Parada::Mostrar {
+                titulo,
+                momentos,
+                opciones,
+            } => {
+                self.ordinal = self.ordinal.checked_add(1).ok_or("IDs agotados")?;
+                let mut momentos: VecDeque<_> = momentos.into();
+                let total_momentos = momentos.len();
+                let primero = momentos.pop_front().ok_or("presentación vacía")?;
+                let mut opciones: Vec<_> = opciones
+                    .into_iter()
+                    .map(|(i, texto)| OpcionEvento {
+                        id: IdOpcionEvento(i),
+                        clave: i.to_string(),
+                        texto,
+                    })
+                    .collect();
+                let opciones_finales = if momentos.is_empty() {
+                    vec![]
+                } else {
+                    std::mem::take(&mut opciones)
+                };
+                self.vista = Some(VistaEvento {
+                    hablante: primero.actor,
+                    momento: 0,
+                    total_momentos,
+                    pendientes: momentos,
+                    opciones_finales,
+                    id: IdPresentacionEvento(self.ordinal),
+                    evento: k,
+                    paso: titulo.clone(),
+                    titulo,
+                    texto: primero.texto,
+                    detalle: None,
+                    ilustracion: None,
+                    expresion: None,
+                    opciones,
+                    lugar: mundo.ubicacion_grupo(),
+                    fecha: self
+                        .contexto
+                        .as_ref()
+                        .ok_or("contexto ausente")?
+                        .instante
+                        .fecha,
+                    fecha_suceso: self.fecha_suceso,
+                });
+                self.relato = Some(estado);
+            }
+            Parada::Fin => {
+                if bloque.se_repite {
+                    self.repetidos.insert(k);
+                } else {
+                    self.terminados.insert(k);
+                }
+                self.activo = None;
+                if !self.agenda {
+                    self.indice_punto = 0;
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn paso_interno(
         &mut self,
         mundo: &mut Mundo,
@@ -377,6 +510,7 @@ impl Coordinador {
             };
             let e = &cat.eventos[&k];
             if self.terminados.contains(&k)
+                || self.repetidos.contains(&k)
                 || (self.sustituir && e.modo == Modo::SustituirRelato)
                 || (!self.agenda && self.interrumpir && !solicitado)
             {
@@ -386,6 +520,15 @@ impl Coordinador {
                 return Err("control incompatible".into());
             }
             self.fecha_suceso = e.fecha;
+            if let Some(bloque) = &e.relato {
+                self.relato = bloque.empezar(mundo, &self.memoria);
+                if self.relato.is_some() {
+                    self.activo = Some((k, String::new()));
+                } else if self.agenda {
+                    self.terminados.insert(k);
+                }
+                return Ok(None);
+            }
             if !coincide(
                 e,
                 mundo,
@@ -417,6 +560,10 @@ impl Coordinador {
         }
         let (k, p) = self.activo.clone().ok_or("evento ausente")?;
         let e = &cat.eventos[&k];
+        if let Some(bloque) = &e.relato {
+            self.seguir_relato(k, bloque, mundo, cat, validar)?;
+            return Ok(None);
+        }
         match e.paso(&p)? {
             Paso::Vigneta { siguiente, .. } if !self.observado => {
                 self.activo = Some((

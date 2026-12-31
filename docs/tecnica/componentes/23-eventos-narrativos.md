@@ -683,6 +683,18 @@ sección 14 no se presentan como implementadas ni como sintaxis aceptada. El
 contenido dramático definitivo y los puntos de acciones todavía inexistentes se
 diseñarán en sus documentos específicos.
 
+## Archivos `.evento` (2026-12-30)
+
+Los eventos nuevos se escriben en texto (`content/base/events/**/*.evento`;
+[guía](../../guia-para-escribir-eventos.md),
+[diseño](../../diseno/formato-de-los-eventos.md)). `eventos/relato/` los lee: un
+árbol por margen, y de ahí una lista de instrucciones con saltos. Todo se revisa
+al cargar, con archivo y línea. El Coordinador los recorre junto con los RON, con
+la misma agenda y las mismas viñetas. Los cambios entre dos viñetas se confirman
+juntos o no se confirma ninguno. Lo anotado y las escenas que ya pasaron viven en
+el Coordinador, no en las variables globales. La apertura ya usa este formato; lo
+que sigue describe los constructores Lua, que quedan para los RON.
+
 ## Ampliación de la apertura del príncipe
 
 La campaña en `content/base/events/apertura/` utiliza dos constructores nuevos

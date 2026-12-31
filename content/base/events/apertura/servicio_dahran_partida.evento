@@ -1,0 +1,17 @@
+# La primera salida
+
+Cuando: termina el turno de los demás
+Protagonista: Ashur
+Primero: sí
+Si: Ashur está en la Compañía de Dahran
+Si: pasó un día desde Al servicio de Zahrim
+
+== Las órdenes de Dahran ==
+> la Compañía de Dahran aparece en el Mar del Viento
+
+Dahran ordena zarpar para escoltar mercancías de Zarabad. Aprendés a tirar de los
+cabos junto a tu sirviente, mientras los marineros vigilan las velas que podrían
+venir de Nuris. Nadie les pregunta por el Drâa ni por el trono perdido: hoy les
+toca mantener este barco en marcha.
+
+-> Fin

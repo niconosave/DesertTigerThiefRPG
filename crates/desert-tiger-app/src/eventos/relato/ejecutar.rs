@@ -1,0 +1,623 @@
+//! Recorre un bloque: junta lo que se dice, cambia el mundo y para cuando hay
+//! algo que mostrar.
+use super::nombres::{Nombres, normalizar};
+use super::{
+    Bloque, Busqueda, Cambio, Clase, Comparacion, Condicion, Filtro, Instruccion as I, Otro, Parte,
+    Ref, Texto, Unidad,
+};
+use crate::eventos::lua::Momento;
+use desert_tiger_core::{
+    Caracteristica, ExtremoRelacion as E, Fecha, IdActor, IdColectivo, IdLugar, Mundo,
+    OperacionMundo as Op, TipoRelacion as T,
+};
+use std::collections::{BTreeMap, VecDeque};
+
+/// Un bloque que da más vueltas que esto sin mostrar nada está mal escrito.
+const MAXIMO_PASOS: usize = 100_000;
+
+/// Lo que los eventos recuerdan durante toda la partida.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Memoria {
+    notas: BTreeMap<String, i64>,
+    /// La última vez que pasó cada escena.
+    escenas: BTreeMap<String, Fecha>,
+}
+#[derive(Clone, Debug)]
+struct Vuelta {
+    papel: usize,
+    quedan: VecDeque<E>,
+}
+/// Por dónde va un bloque.
+#[derive(Clone, Debug)]
+pub(crate) struct Estado {
+    papeles: Vec<Option<E>>,
+    notas: BTreeMap<String, i64>,
+    donde: usize,
+    escena: usize,
+    /// A dónde vuelve cada «hacer», y cuántas repeticiones había abiertas.
+    llamadas: Vec<(usize, usize)>,
+    vueltas: Vec<Vuelta>,
+    momentos: Vec<Momento>,
+    ultimo: Option<Momento>,
+    /// Si el jugador lo ve.
+    pub visible: bool,
+}
+pub(crate) enum Parada {
+    Mostrar {
+        titulo: String,
+        momentos: Vec<Momento>,
+        /// El número de cada opción en el bloque, y su texto.
+        opciones: Vec<(usize, String)>,
+    },
+    Fin,
+}
+pub(super) fn claves_de_escena(bloque: &str, escena: &str) -> [String; 2] {
+    let e = normalizar(escena);
+    [format!("{} / {e}", normalizar(bloque)), e]
+}
+/// Con qué se responden las preguntas.
+struct Mirada<'a> {
+    mundo: &'a Mundo,
+    memoria: &'a Memoria,
+    notas: &'a BTreeMap<String, i64>,
+    papeles: &'a [Option<E>],
+}
+fn actor(e: E) -> Result<IdActor, String> {
+    match e {
+        E::Actor(a) => Ok(a),
+        _ => Err("eso solo le puede pasar a una persona".into()),
+    }
+}
+fn lugar(e: E) -> Result<IdLugar, String> {
+    match e {
+        E::Lugar(l) => Ok(l),
+        _ => Err("ahí hace falta un lugar".into()),
+    }
+}
+fn compania(e: E) -> Result<IdColectivo, String> {
+    match e {
+        E::Colectivo(c) => Ok(c),
+        _ => Err("ahí hace falta una compañía".into()),
+    }
+}
+impl Mirada<'_> {
+    fn quien(&self, r: Ref) -> Option<E> {
+        match r {
+            Ref::Fijo(e) => Some(e),
+            Ref::Papel(i) => self.papeles.get(i).copied().flatten(),
+            Ref::Jugador => Some(E::Actor(self.mundo.actor_jugador())),
+        }
+    }
+    fn persona(&self, r: Ref) -> Option<IdActor> {
+        self.quien(r).and_then(|e| actor(e).ok())
+    }
+    fn tiene(&self, e: E, c: &Caracteristica) -> bool {
+        match e {
+            E::Actor(a) => self
+                .mundo
+                .actor(a)
+                .is_some_and(|a| a.tiene_caracteristica(c)),
+            E::Lugar(l) => self
+                .mundo
+                .lugar(l)
+                .is_some_and(|l| l.tiene_caracteristica(c)),
+            E::Objeto(o) => self
+                .mundo
+                .objeto(o)
+                .is_some_and(|o| o.caracteristicas().any(|x| x == c)),
+            E::Concepto(_) | E::Colectivo(_) => false,
+        }
+    }
+    /// Los que tienen esa relación con `a`.
+    fn relacionados(&self, a: E, tipo: T, inversa: bool) -> impl Iterator<Item = E> {
+        self.mundo
+            .relaciones_de(a)
+            .unwrap_or(&[])
+            .iter()
+            .filter_map(|&id| self.mundo.relacion(id))
+            .filter(move |r| r.tipo() == tipo)
+            .filter_map(move |r| {
+                let (o, d) = r.extremos();
+                if tipo.es_simetrica() {
+                    r.otro_extremo(a)
+                } else if inversa {
+                    (d == a).then_some(o)
+                } else {
+                    (o == a).then_some(d)
+                }
+            })
+    }
+    /// En ese lugar, o en uno que esa región abarca.
+    fn dentro(&self, donde: IdLugar, region: IdLugar) -> bool {
+        let mut pendientes = vec![E::Lugar(region)];
+        let mut vistos = Vec::new();
+        while let Some(l) = pendientes.pop() {
+            if l == E::Lugar(donde) {
+                return true;
+            }
+            if !vistos.contains(&l) {
+                vistos.push(l);
+                pendientes.extend(self.relacionados(l, T::Abarca, false));
+            }
+        }
+        false
+    }
+    fn nota(&self, n: &str) -> i64 {
+        self.notas
+            .get(n)
+            .or_else(|| self.memoria.notas.get(n))
+            .copied()
+            .unwrap_or(0)
+    }
+    fn cumple(&self, c: &Condicion) -> bool {
+        match c {
+            Condicion::Todas(c) => c.iter().all(|c| self.cumple(c)),
+            Condicion::Alguna(c) => c.iter().any(|c| self.cumple(c)),
+            Condicion::No(c) => !self.cumple(c),
+            Condicion::Es(a, c) => self.quien(*a).is_some_and(|a| self.tiene(a, c)),
+            Condicion::Mismo(a, b) => self.quien(*a).is_some_and(|a| self.quien(*b) == Some(a)),
+            Condicion::Relacion(a, tipos, otro) => {
+                let Some(a) = self.quien(*a) else {
+                    return false;
+                };
+                tipos.iter().any(|&(tipo, inversa)| {
+                    self.relacionados(a, tipo, inversa).any(|b| match otro {
+                        Otro::Uno(r) => self.quien(*r) == Some(b),
+                        Otro::Alguno(c) => c.iter().all(|c| self.tiene(b, c)),
+                    })
+                })
+            }
+            Condicion::Hermano(a, b) => self
+                .persona(*a)
+                .zip(self.persona(*b))
+                .and_then(|(a, b)| Some(self.mundo.hermanos_de(a)?.iter().any(|h| h.actor == b)))
+                .unwrap_or(false),
+            Condicion::En(a, b) => match (self.quien(*a), self.quien(*b)) {
+                (Some(E::Actor(a)), Some(E::Colectivo(c))) => self.mundo.colectivo_de(a) == Some(c),
+                (Some(a), Some(E::Lugar(l))) => {
+                    let donde = match a {
+                        E::Colectivo(c) => self.mundo.colectivo(c).map(|c| c.lugar()),
+                        E::Lugar(l) => Some(l),
+                        a => self.mundo.ubicacion_elemento(a),
+                    };
+                    donde.is_some_and(|d| self.dentro(d, l))
+                }
+                _ => false,
+            },
+            Condicion::Grupo(a, b) => {
+                let Some((a, b)) = self.persona(*a).zip(self.persona(*b)) else {
+                    return false;
+                };
+                let lider = self.mundo.lider_de(b).unwrap_or(b);
+                a != b && (a == lider || self.mundo.grupo_de(lider).contiene(a))
+            }
+            Condicion::Encabeza(a) => self
+                .persona(*a)
+                .is_some_and(|a| !self.mundo.grupo_de(a).integrantes().is_empty()),
+            Condicion::Preso(a) => self.persona(*a).is_some_and(|a| self.mundo.preso(a)),
+            Condicion::EsJugador(a) => self.persona(*a) == Some(self.mundo.actor_jugador()),
+            Condicion::Anotado(n) => self.nota(n) != 0,
+            Condicion::Contador(n, c, v) => match c {
+                Comparacion::Igual => self.nota(n) == *v,
+                Comparacion::OMas => self.nota(n) >= *v,
+                Comparacion::OMenos => self.nota(n) <= *v,
+            },
+            Condicion::YaPaso(e) => self.memoria.escenas.contains_key(e),
+            Condicion::Pasaron(n, unidad, e) => self
+                .memoria
+                .escenas
+                .get(e)
+                .is_some_and(|desde| pasaron(*desde, self.mundo.fecha(), *n, *unidad)),
+            Condicion::Antes(f) => self.mundo.fecha() < *f,
+            Condicion::Despues(f) => self.mundo.fecha() > *f,
+        }
+    }
+    /// Los que pasan el filtro, siempre en el mismo orden; el jugador, primero.
+    fn todos(&self, f: &Filtro) -> Vec<E> {
+        let mut candidatos: Vec<E> = match f.clase {
+            Clase::Persona => std::iter::once(self.mundo.actor_jugador())
+                .chain(
+                    self.mundo
+                        .actores()
+                        .iter()
+                        .map(|a| a.id())
+                        .filter(|&a| a != self.mundo.actor_jugador()),
+                )
+                .map(E::Actor)
+                .collect(),
+            Clase::Lugar => self
+                .mundo
+                .lugares()
+                .iter()
+                .map(|l| E::Lugar(l.id()))
+                .collect(),
+            Clase::Objeto => self
+                .mundo
+                .objetos()
+                .iter()
+                .map(|o| E::Objeto(o.id()))
+                .collect(),
+        };
+        let mut papeles = self.papeles.to_vec();
+        candidatos.retain(|&e| {
+            if f.vivos
+                && let E::Actor(a) = e
+                && self
+                    .mundo
+                    .actor(a)
+                    .is_some_and(|a| a.caracteristicas().any(|c| c.como_str() == "muerto"))
+            {
+                return false;
+            }
+            papeles[f.papel] = Some(e);
+            Mirada {
+                papeles: &papeles,
+                ..*self
+            }
+            .cumple(&f.condicion)
+        });
+        candidatos
+    }
+    fn buscar(&self, b: &Busqueda) -> Option<E> {
+        match b {
+            Busqueda::Fija(r) => self.quien(*r),
+            Busqueda::Primero(b) => b.iter().find_map(|b| self.buscar(b)),
+            Busqueda::Que(f) => self.todos(f).first().copied(),
+        }
+    }
+    fn escribir(&self, t: &Texto, nombres: &Nombres) -> String {
+        t.iter()
+            .map(|p| match p {
+                Parte::Fija(s) => s.as_str(),
+                Parte::Nombre(r) => self.quien(*r).map_or("alguien", |e| nombres.nombre(e)),
+            })
+            .collect()
+    }
+    fn exigir(&self, r: Ref) -> Result<E, String> {
+        self.quien(r).ok_or_else(|| "un papel quedó vacío".into())
+    }
+    /// Lo que hay que hacerle al mundo.
+    fn operaciones(&self, c: &Cambio) -> Result<Vec<Op>, String> {
+        let persona = |r: &Ref| self.exigir(*r).and_then(actor);
+        let donde = |a: IdActor| {
+            self.mundo
+                .ubicacion_actor(a)
+                .ok_or_else(|| "esa persona no está en ningún lugar".to_owned())
+        };
+        Ok(match c {
+            Cambio::Anotar { .. } | Cambio::Borrar(_) | Cambio::Sumar { .. } => vec![],
+            Cambio::Caracteristica(a, c, presente) => vec![Op::CambiarCaracteristicaElemento {
+                elemento: self.exigir(*a)?,
+                caracteristica: c.clone(),
+                presente: *presente,
+            }],
+            Cambio::Relacion(tipo, a, b, mercancia, crear) => {
+                let (origen, destino) = (self.exigir(*a)?, self.exigir(*b)?);
+                let (tipo, mercancia) = (*tipo, mercancia.clone());
+                vec![if *crear {
+                    Op::CrearRelacion {
+                        tipo,
+                        origen,
+                        destino,
+                        mercancia,
+                    }
+                } else {
+                    Op::QuitarRelacion {
+                        tipo,
+                        origen,
+                        destino,
+                        mercancia,
+                    }
+                }]
+            }
+            Cambio::Apresar(a, b) => vec![Op::RegistrarCautiverio {
+                actor: persona(a)?,
+                captor: persona(b)?,
+            }],
+            Cambio::Esclavizar(a, b) => vec![Op::RegistrarEsclavitud {
+                actor: persona(a)?,
+                amo: persona(b)?,
+            }],
+            Cambio::Liberar(a) => vec![Op::Liberar { actor: persona(a)? }],
+            Cambio::Conocer(a, b) => vec![Op::RegistrarConocimiento {
+                actor: persona(a)?,
+                lugar: self.exigir(*b).and_then(lugar)?,
+            }],
+            Cambio::Llevar(a, b) => vec![Op::SituarElemento {
+                elemento: self.exigir(*b)?,
+                destino: E::Actor(persona(a)?),
+            }],
+            Cambio::Matar(a, b) => vec![
+                Op::CambiarCaracteristicaElemento {
+                    elemento: E::Actor(persona(b)?),
+                    caracteristica: Caracteristica::nueva("muerto".into())
+                        .map_err(|e| e.to_string())?,
+                    presente: true,
+                },
+                Op::CrearRelacion {
+                    tipo: T::MatadoPor,
+                    origen: self.exigir(*b)?,
+                    destino: E::Actor(persona(a)?),
+                    mercancia: None,
+                },
+            ],
+            Cambio::Unir(a, b) => vec![Op::IncorporarCompanero {
+                actor: persona(a)?,
+                lider: persona(b)?,
+            }],
+            Cambio::DejarGrupo(a) => {
+                let actor = persona(a)?;
+                // El que no iba con nadie no deja nada.
+                if self.mundo.lider_de(actor).is_none() {
+                    return Ok(vec![]);
+                }
+                vec![Op::SepararCompanero {
+                    actor,
+                    lugar: donde(actor)?,
+                }]
+            }
+            Cambio::Aparecer(a, b) => {
+                let destino = self.exigir(*b)?;
+                match self.exigir(*a)? {
+                    E::Colectivo(colectivo) => vec![Op::TrasladarColectivo {
+                        colectivo,
+                        destino: lugar(destino)?,
+                    }],
+                    E::Actor(actor) if !self.mundo.preso(actor) => vec![Op::Trasladar {
+                        actor,
+                        destino: lugar(destino)?,
+                    }],
+                    elemento => vec![Op::SituarElemento { elemento, destino }],
+                }
+            }
+            Cambio::GrupoEntra(a, b) | Cambio::GrupoSale(a, b) => {
+                let (a, colectivo) = (persona(a)?, self.exigir(*b).and_then(compania)?);
+                let entra = matches!(c, Cambio::GrupoEntra(..));
+                let lider = self.mundo.lider_de(a).unwrap_or(a);
+                if lider == self.mundo.actor_jugador() {
+                    return Ok(vec![if entra {
+                        Op::IngresarGrupoEnColectivo { colectivo }
+                    } else {
+                        Op::SalirGrupoDeColectivo { colectivo }
+                    }]);
+                }
+                std::iter::once(lider)
+                    .chain(self.mundo.grupo_de(lider).integrantes().iter().copied())
+                    .map(|actor| {
+                        if entra {
+                            Op::IngresarActorEnColectivo { actor, colectivo }
+                        } else {
+                            Op::SalirActorDeColectivo { actor, colectivo }
+                        }
+                    })
+                    .collect()
+            }
+            Cambio::Entrar(a, c) => vec![Op::IngresarActorEnColectivo {
+                actor: persona(a)?,
+                colectivo: self.exigir(*c).and_then(compania)?,
+            }],
+            Cambio::Salir(a, c) => vec![Op::SalirActorDeColectivo {
+                actor: persona(a)?,
+                colectivo: self.exigir(*c).and_then(compania)?,
+            }],
+            Cambio::Encabezar(a, c) => vec![Op::EstablecerLiderColectivo {
+                lider: Some(persona(a)?),
+                colectivo: self.exigir(*c).and_then(compania)?,
+            }],
+        })
+    }
+}
+fn pasaron(desde: Fecha, hoy: Fecha, n: i64, unidad: Unidad) -> bool {
+    let dias = hoy.ordinal() as i64 - desde.ordinal() as i64;
+    let meses = || {
+        let cuenta = |f: Fecha| i64::from(f.anio()) * 12 + i64::from(f.mes().numero());
+        cuenta(hoy) - cuenta(desde) - i64::from(hoy.dia() < desde.dia())
+    };
+    match unidad {
+        Unidad::Dias => dias >= n,
+        Unidad::Semanas => dias >= n * 7,
+        Unidad::Meses => meses() >= n,
+        Unidad::Anios => meses() >= n * 12,
+    }
+}
+impl Bloque {
+    /// Si ahora ocurre, con quién: llena los papeles y mira las condiciones.
+    pub fn empezar(&self, mundo: &Mundo, memoria: &Memoria) -> Option<Estado> {
+        let mut papeles = vec![None; self.huecos];
+        let notas = BTreeMap::new();
+        for (i, b) in self.papeles.iter().enumerate() {
+            papeles[i] = Some(
+                Mirada {
+                    mundo,
+                    memoria,
+                    notas: &notas,
+                    papeles: &papeles,
+                }
+                .buscar(b)?,
+            );
+        }
+        let mirada = Mirada {
+            mundo,
+            memoria,
+            notas: &notas,
+            papeles: &papeles,
+        };
+        if !mirada.cumple(&self.si) {
+            return None;
+        }
+        let visible = papeles[0] == Some(E::Actor(mundo.actor_jugador()));
+        // Falta el dado con el que elige un NPC.
+        if !visible && self.codigo.iter().any(|i| matches!(i, I::Opciones(_))) {
+            return None;
+        }
+        Some(Estado {
+            papeles,
+            notas,
+            donde: 0,
+            escena: 0,
+            llamadas: vec![],
+            vueltas: vec![],
+            momentos: vec![],
+            ultimo: None,
+            visible,
+        })
+    }
+    /// Sigue hasta que haya algo para mostrar o se termine. `cambiar` aplica
+    /// las operaciones al mundo.
+    pub fn seguir(
+        &self,
+        e: &mut Estado,
+        mundo: &mut Mundo,
+        memoria: &mut Memoria,
+        nombres: &Nombres,
+        mut cambiar: impl FnMut(&mut Mundo, Vec<Op>) -> Result<(), String>,
+    ) -> Result<Parada, String> {
+        for _ in 0..MAXIMO_PASOS {
+            let instruccion = self.codigo.get(e.donde).ok_or("el bloque se cortó")?;
+            let mirada = Mirada {
+                mundo,
+                memoria,
+                notas: &e.notas,
+                papeles: &e.papeles,
+            };
+            let mostrar = |e: &mut Estado, opciones| Parada::Mostrar {
+                titulo: self.escenas[e.escena].clone(),
+                momentos: std::mem::take(&mut e.momentos),
+                opciones,
+            };
+            match instruccion {
+                I::Escena(i) => {
+                    // Cada escena se muestra aparte, con su título.
+                    if !e.momentos.is_empty() {
+                        return Ok(mostrar(e, vec![]));
+                    }
+                    e.escena = *i;
+                    for k in claves_de_escena(&self.titulo, &self.escenas[*i]) {
+                        memoria.escenas.insert(k, mundo.fecha());
+                    }
+                }
+                I::Decir(quien, texto) => {
+                    if e.visible {
+                        let m = Momento {
+                            actor: quien.and_then(|r| mirada.persona(r)),
+                            texto: mirada.escribir(texto, nombres),
+                        };
+                        e.ultimo = Some(m.clone());
+                        e.momentos.push(m);
+                    }
+                }
+                I::Cambio(c, linea) => {
+                    let error = |m: String| format!("{}, línea {linea}: {m}", self.archivo);
+                    let operaciones = mirada.operaciones(c).map_err(error)?;
+                    match c {
+                        Cambio::Anotar { mundo, nota } => {
+                            if *mundo {
+                                &mut memoria.notas
+                            } else {
+                                &mut e.notas
+                            }
+                            .insert(nota.clone(), 1);
+                        }
+                        Cambio::Borrar(nota) => {
+                            e.notas.remove(nota);
+                            memoria.notas.remove(nota);
+                        }
+                        Cambio::Sumar { mundo, nota, n } => {
+                            let v = if *mundo {
+                                &mut memoria.notas
+                            } else {
+                                &mut e.notas
+                            }
+                            .entry(nota.clone())
+                            .or_default();
+                            *v = v.saturating_add(*n);
+                        }
+                        _ => {}
+                    }
+                    if !operaciones.is_empty() {
+                        cambiar(mundo, operaciones).map_err(error)?;
+                    }
+                }
+                I::SiNo(c, si_no) => {
+                    if !mirada.cumple(c) {
+                        e.donde = *si_no;
+                        continue;
+                    }
+                }
+                I::Saltar(d) => {
+                    e.donde = *d;
+                    continue;
+                }
+                I::IrA(d) => {
+                    e.vueltas.truncate(e.llamadas.last().map_or(0, |l| l.1));
+                    e.donde = *d;
+                    continue;
+                }
+                I::Opciones(o) => {
+                    let opciones = o
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, o)| o.si.as_ref().is_none_or(|c| mirada.cumple(c)))
+                        .map(|(i, o)| (i, mirada.escribir(&o.texto, nombres)))
+                        .collect();
+                    if e.momentos.is_empty() {
+                        e.momentos.extend(e.ultimo.clone());
+                    }
+                    return Ok(mostrar(e, opciones));
+                }
+                I::ParaCada(f) => {
+                    let quedan = mirada.todos(f).into();
+                    e.vueltas.push(Vuelta {
+                        papel: f.papel,
+                        quedan,
+                    });
+                }
+                I::Siguiente(fin) => {
+                    let v = e.vueltas.last_mut().ok_or("repetición perdida")?;
+                    let papel = v.papel;
+                    let Some(quien) = v.quedan.pop_front() else {
+                        e.vueltas.pop();
+                        e.donde = *fin;
+                        continue;
+                    };
+                    e.papeles[papel] = Some(quien);
+                }
+                I::Hacer(d) => {
+                    if e.llamadas.len() >= 64 {
+                        return Err(format!("{}: «hacer» se llama a sí misma", self.archivo));
+                    }
+                    e.llamadas.push((e.donde + 1, e.vueltas.len()));
+                    e.donde = *d;
+                    continue;
+                }
+                I::FinEscena => {
+                    let Some((vuelta, vueltas)) = e.llamadas.pop() else {
+                        return Err("la escena no dice cómo sigue".into());
+                    };
+                    e.vueltas.truncate(vueltas);
+                    e.donde = vuelta;
+                    continue;
+                }
+                I::Fin => {
+                    if !e.momentos.is_empty() {
+                        return Ok(mostrar(e, vec![]));
+                    }
+                    return Ok(Parada::Fin);
+                }
+            }
+            e.donde += 1;
+        }
+        Err(format!(
+            "{}: da vueltas sin mostrar nada ni terminar",
+            self.archivo
+        ))
+    }
+    /// El jugador eligió la opción con ese número.
+    pub fn elegir(&self, e: &mut Estado, opcion: usize) -> Result<(), String> {
+        let Some(I::Opciones(o)) = self.codigo.get(e.donde) else {
+            return Err("no hay nada que elegir".into());
+        };
+        e.donde = o.get(opcion).ok_or("opción de evento inválida")?.inicio;
+        Ok(())
+    }
+}

@@ -1,5 +1,5 @@
 use super::*;
-use desert_tiger_core::{ClaveVariableGlobal, LoteOperaciones, OperacionMundo};
+use desert_tiger_core::{LoteOperaciones, OperacionMundo};
 fn nueva() -> Partida {
     let c = crate::cargar_contenido(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/base"),
@@ -131,11 +131,6 @@ fn apertura_pruebas_venta_servicio_y_permiso_de_tierra_sin_declarar_libertad() {
     assert_eq!(
         p.mundo.ubicacion_grupo(),
         p.contenido.claves().lugar_por_clave("zarabad").unwrap()
-    );
-    assert!(
-        p.mundo
-            .variable_booleana(&ClaveVariableGlobal::nueva("permisoTierraZarabad".into()).unwrap())
-            .unwrap()
     );
     assert!(es_esclavo(&p, p.mundo.actor_jugador()));
 }

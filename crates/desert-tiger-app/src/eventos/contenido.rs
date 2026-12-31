@@ -1,4 +1,5 @@
 use super::lua::Programa;
+use super::relato::{self, Bloque, Cuando, Nombres};
 use crate::contenido::{CatalogoClaves, clave_externa_valida, validar_texto_presentacion};
 use desert_tiger_core::acciones::intervenciones::ClasePunto;
 use desert_tiger_core::{ExtremoRelacion, Fecha, Mes};
@@ -91,9 +92,13 @@ pub enum Observacion {
 fn puntos_legados<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<String>>, D::Error> {
     Vec::<String>::deserialize(d).map(Some)
 }
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Definicion {
+    /// Los escritos como un cuento (`.evento`); no usan los demás campos,
+    /// salvo cuándo y en qué orden.
+    #[serde(skip)]
+    pub(crate) relato: Option<Bloque>,
     pub clave: String,
     #[serde(default, rename = "puntos", deserialize_with = "puntos_legados")]
     puntos_legados: Option<Vec<String>>,
@@ -207,6 +212,7 @@ pub struct Catalogo {
     pub eventos: BTreeMap<String, Definicion>,
     pub indice: BTreeMap<ClasePunto, Vec<String>>,
     pub fechas: BTreeMap<Fecha, Vec<String>>,
+    pub(crate) nombres: Nombres,
 }
 fn clave(s: &str) -> Result<(), String> {
     if clave_externa_valida(s) {
@@ -262,13 +268,17 @@ fn archivos(dir: &Path, salida: &mut Vec<PathBuf>) -> Result<(), String> {
         }
         if t.is_dir() {
             archivos(&p, salida)?;
-        } else if t.is_file() && p.extension().is_some_and(|e| e == "ron") {
+        } else if t.is_file() && p.extension().is_some_and(|e| e == "ron" || e == "evento") {
             salida.push(p);
         }
     }
     Ok(())
 }
-pub fn cargar(raiz: &Path, claves: &CatalogoClaves) -> Result<Catalogo, String> {
+pub(crate) fn cargar(
+    raiz: &Path,
+    claves: &CatalogoClaves,
+    nombres: Nombres,
+) -> Result<Catalogo, String> {
     let dir = raiz.join("events");
     if !dir.exists() {
         return Ok(Catalogo::default());
@@ -284,9 +294,20 @@ pub fn cargar(raiz: &Path, claves: &CatalogoClaves) -> Result<Catalogo, String> 
     archivos(&dir, &mut rutas)?;
     rutas.sort();
     let mut c = Catalogo::default();
+    let mut relatos = vec![];
     for ruta in rutas {
         let texto =
             std::fs::read_to_string(&ruta).map_err(|e| format!("{}: {e}", ruta.display()))?;
+        if ruta.extension().is_some_and(|e| e == "evento") {
+            let nombre = |s: Option<&std::ffi::OsStr>| {
+                s.map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            };
+            let k = nombre(ruta.file_stem());
+            clave(&k).map_err(|e| format!("{}: {e}", ruta.display()))?;
+            relatos.push((k, nombre(ruta.file_name()), texto));
+            continue;
+        }
         let mut e: Definicion =
             ron::from_str(&texto).map_err(|err| format!("{}: {err}", ruta.display()))?;
         let validar = |e: &mut Definicion| -> Result<(), String> {
@@ -438,6 +459,26 @@ pub fn cargar(raiz: &Path, claves: &CatalogoClaves) -> Result<Catalogo, String> 
             return Err("clave de evento repetida".into());
         }
     }
+    for (k, relato) in relato::leer_todos(&relatos, &nombres)? {
+        let e = Definicion {
+            clave: k.clone(),
+            prioridad: if relato.primero { 100 } else { 0 },
+            puntos: match relato.cuando {
+                Cuando::Punto(p) => vec![p.clave().to_owned()],
+                Cuando::Fecha(_) => vec![],
+            },
+            fecha: match relato.cuando {
+                Cuando::Fecha(f) => Some(f),
+                Cuando::Punto(_) => None,
+            },
+            relato: Some(relato),
+            ..Definicion::default()
+        };
+        if c.eventos.insert(k, e).is_some() {
+            return Err("clave de evento repetida".into());
+        }
+    }
+    c.nombres = nombres;
     let g = c
         .eventos
         .iter()

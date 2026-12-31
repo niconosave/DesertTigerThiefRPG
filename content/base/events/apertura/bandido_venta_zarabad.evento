@@ -1,0 +1,58 @@
+# La venta en Zarabad
+
+Cuando: el jugador puede elegir qué hacer
+Protagonista: Ashur
+Primero: sí
+Si: Ashur está en Zarabad
+Si: Rashak va en el grupo de Ashur
+Si: Ashur no está en la Compañía de Dahran
+
+== Ante las puertas de Zahrim ==
+Rashak se adelanta hacia las puertas del palacio. Nadin te retiene un instante,
+antes de que lo sigas.
+
+Nadin: No confío en él, señor. Sería mejor irnos y dejarlo aquí.
+
+Nadin mira hacia la entrada. No tiene pruebas contra Rashak: solo una sospecha.
+Del otro lado de las puertas, Zahrim puede recibirte.
+
+* Seguir a Rashak hasta el rey
+  -> Al servicio de Zahrim
+* Rechazar la audiencia y alejarte
+  -> Por tu cuenta
+
+== Al servicio de Zahrim ==
+> Rashak deja el grupo
+> Ashur pasa a ser esclavo de Zahrim
+> Nadin pasa a ser esclavo de Zahrim
+> el grupo de Ashur entra en la Compañía de Dahran
+
+Rashak recibe una bolsa de manos del tesorero. Zahrim te invita a acercarte antes
+de que puedas preguntar por la paga.
+
+Zahrim: Rashak me ha ofrecido sus servicios. Tendrán alimento, alojamiento y
+equipo. A cambio servirán en mis barcos, bajo las órdenes del capitán Dahran.
+
+Ashur: Veníamos a pedir ayuda. Rashak no nos dijo que ya había cerrado un trato
+por nosotros.
+
+Zahrim: Eso tendrán que hablarlo con él. Yo ya he pagado. Cumplan su servicio y
+tendrán lugar en esta casa; si saben conducir hombres, no les faltarán
+responsabilidades.
+
+Nadin: No es lo que habíamos acordado, señor.
+
+Zahrim llama a un encargado para que les dé comida y un lugar donde descansar. La
+oferta tiene sus ventajas, pero el trato se hizo sin ustedes: ahora servirán a
+Zarabad en su disputa con Nuris por el comercio del Mar del Viento.
+
+-> Fin
+
+== Por tu cuenta ==
+> Rashak deja el grupo
+
+Te alejás de las puertas con tu sirviente. Rashak insiste una vez, luego deja de
+seguirlos. La ciudad continúa abierta ante vos, aunque la ayuda que prometía tu
+guía tenga ahora otro significado.
+
+-> Fin
