@@ -383,7 +383,8 @@ de la riqueza (§9).
      con que un evento pueda darla y quitarla, que es el punto siguiente;
    - que un evento pueda dar y quitar objetos y relaciones *(ajuste
      propuesto)*.
-2. **Eventos simples como datos:**
+2. **Eventos simples como datos** — propuesta en
+   [formato de los eventos](./formato-de-los-eventos.md) (2026-12-30):
    - texto, opciones con requisitos, tirada con riesgo legible y efectos sobre
      las fichas;
    - el protagonista, y los pesos para cuando elige un NPC;
