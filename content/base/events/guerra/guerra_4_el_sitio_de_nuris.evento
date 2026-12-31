@@ -1,0 +1,22 @@
+# El sitio de Nuris
+
+// Si Dahran murió, está preso o ya no sirve a Zahrim, nadie ataca Nuris. El sitio
+// dura hasta el 1 de octubre: en ese mes el jugador puede ir a ayudar.
+
+Cuando: el 1 de septiembre de 2025
+Protagonista: Dahran
+Si: Dahran está vivo y está libre y sirve a Zahrim
+Si: Zahrim está vivo y está libre
+Si: Miraz está vivo y está libre y gobierna Nuris y es enemigo de Zahrim
+
+== Los barcos frente a Nuris ==
+> la Compañía de Dahran aparece en Nuris
+
+Tus barcos cierran la boca del puerto. En los muelles de Nuris ya apilan maderas
+para frenarte.
+
+Se ve: Los barcos de Dahran cierran la boca del puerto. En los muelles de Nuris, los guardias apilan maderas, cajas, lo que haya.
+
+- Si: el jugador está en Nuris
+  > anotar en el mundo: supo del sitio
+-> Fin

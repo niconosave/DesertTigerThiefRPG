@@ -10,6 +10,9 @@ Si: Zahrim está muerto y gobierna Zarabad
 == El capitán en el trono ==
 > Zahrim ya no gobierna Zarabad
 > Dahran gobierna Zarabad
+// Si estaba sitiando Nuris, se vuelve.
+- Si: Dahran está en Nuris
+  > la Compañía de Dahran aparece en Zarabad
 - Para cada persona que mató a Zahrim y no es Dahran:
   > Dahran pasa a ser enemigo de esa persona
 

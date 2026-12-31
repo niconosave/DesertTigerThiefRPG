@@ -8,7 +8,7 @@ mod nombres;
 #[cfg(test)]
 mod pruebas;
 
-pub(crate) use ejecutar::{Desenlace, Estado, Memoria, Parada};
+pub(crate) use ejecutar::{Desenlace, Estado, Memoria, Parada, Pelea};
 pub(crate) use lector::leer_todos;
 pub(crate) use nombres::Nombres;
 
@@ -140,6 +140,15 @@ pub(super) struct Opcion {
     pub menos: Vec<Condicion>,
     pub inicio: usize,
 }
+/// Quiénes pelean en un combate, además del grupo del protagonista.
+#[derive(Clone, Debug)]
+pub(super) struct Bandos {
+    /// El primero que pueda pelear es el que manda.
+    pub enemigos: Vec<Ref>,
+    pub soldados: u8,
+    pub aliados: Vec<Ref>,
+    pub guardias: u8,
+}
 /// El bloque es una lista de instrucciones con saltos.
 #[derive(Clone, Debug)]
 pub(super) enum Instruccion {
@@ -159,6 +168,8 @@ pub(super) enum Instruccion {
     Tabla(i64, Vec<(i64, Condicion)>, Vec<(i64, usize)>),
     /// El riesgo, lo que ayuda, lo que complica y a dónde va si sale mal.
     Dado(usize, Vec<Condicion>, Vec<Condicion>, usize),
+    /// Los dos bandos, y a dónde va si se pierde.
+    Combate(Bandos, usize),
     /// Sigue en esa escena cuando pase ese tiempo.
     Despues(usize, i64, Unidad),
     ParaCada(Filtro),

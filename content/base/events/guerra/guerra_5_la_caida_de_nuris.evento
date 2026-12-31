@@ -1,9 +1,10 @@
 # La caída de Nuris
 
-// Si Dahran murió, está preso o ya no sirve a Zahrim, nadie ataca Nuris.
+// Termina el sitio. No ocurre si alguien venció a Dahran, o si falta alguno.
 
-Cuando: el 1 de septiembre de 2025
+Cuando: el 1 de octubre de 2025
 Protagonista: Dahran
+Si: ya pasó Los barcos frente a Nuris
 Si: Dahran está vivo y está libre y sirve a Zahrim
 Si: Zahrim está vivo y está libre
 Si: Miraz está vivo y está libre y gobierna Nuris y es enemigo de Zahrim
@@ -15,12 +16,12 @@ Si: Miraz está vivo y está libre y gobierna Nuris y es enemigo de Zahrim
 > Miraz queda preso de Zahrim
 > Miraz aparece en Zarabad
 
-Entrás en Nuris con la primera luz. En el muelle casi no hay pelea. En el palacio,
+Un mes frente a Nuris. Entrás con la primera luz. En el muelle casi no hay pelea. En el palacio,
 sí.
 
 Se ve: Con la primera luz, los hombres de Dahran saltan al muelle de Nuris. Al mediodía bajan los estandartes de Miraz y a él se lo llevan atado, rumbo a Zarabad.
 
-- Si: Qasim está vivo y es guardia de Miraz
+- Si: Qasim está vivo y es guardia de Miraz y está libre y está en Nuris
   > Dahran mata a Qasim
 
   Qasim no suelta la puerta. Lo matás ahí mismo.

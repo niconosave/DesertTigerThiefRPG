@@ -41,6 +41,10 @@ Revisión completa de la documentación: 2026-12-27.
   angostos los rivales no atacaron. En la escalera se quedaron arriba. En el
   robo en el vacío nunca llegaron. Detalle:
   [PLAN-2026-094](../planes/completados/2026-12-23-94-combates-de-prueba.md), 4.3 y 6.
+- **En una batalla, los dos bandos pueden quedarse esperando** (2026-12-30): el
+  grupo prepara la carga una y otra vez y no carga, y enfrente nadie sale. Pasó en
+  una de 37 batallas de prueba. El jugador puede retirarse. Y en un combate común,
+  si el grupo se retira y queda encerrado, la única opción es «Reintentar».
 - **Una carga bien formada se arruinó a mitad de camino** (2026-12-23); quizá
   se quedaron sin distancia. Detalle: PLAN-2026-094, 4.3.
 - **La retirada que no termina** (2026-12-23). En «8 contra 8, sin alerta»,

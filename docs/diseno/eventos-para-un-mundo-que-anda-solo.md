@@ -642,7 +642,8 @@ usar los cambios de relaciones y características. Está en
 | 1 de marzo | Zahrim cierra el mar | Miraz es enemigo de Zahrim |
 | 15 de abril | Arden los muelles de Zarabad | incendiado por Miraz, deja de ser puerto; Rima se escapa a Shahraz |
 | 1 de julio | Descubren a Sahmun | pierde el pacto con Miraz, preso de Zahrim |
-| 1 de septiembre | Cae Nuris | la gobierna Zahrim; Miraz preso; Dahran mata a Qasim |
+| 1 de septiembre | ~~Cae Nuris~~ Dahran sitia Nuris | la Compañía de Dahran está en Nuris |
+| 1 de octubre | Cae Nuris, si nadie la salvó | la gobierna Zahrim; Miraz preso; Dahran mata a Qasim |
 | 1 de diciembre | Termina la guerra | si Miraz está preso, Zahrim lo mata; si está libre y son enemigos, hay tregua |
 
 - **Depende de quién queda.** Si falta alguien de esa fecha, no ocurre: sin Dahran,
@@ -674,6 +675,13 @@ historia sigue con Nadin», y hay un epílogo con lo que fue de cada uno. En
 Nadin,~~ el evento que ofrece seguir con quien tenga esa relación con el muerto, sea
 quien sea, y tres finales de muestra. Esos tres todavía no se alcanzan jugando: ningún
 evento le da Ur Eshan a Ashur y el tío no está en el mapa.
+
+**El primer final que se alcanza jugando** (pedido del usuario, 2026-12-30): ser rey
+de Nuris. Durante septiembre, mientras dura el sitio, quien esté en Nuris puede
+pelear por ella. Es un combate en el tablero, con Idris, Qasim y guardias de la
+ciudad de su lado, contra Dahran y sus soldados. Si gana, le avisan que a Miraz lo
+hirieron de muerte. Como no tiene herederos, le deja la corona al que salvó la
+ciudad. Si pierde, el sitio sigue y Nuris cae el 1 de octubre.
 
 **Para después** (usuario): que el príncipe, cuando es parte de la tripulación de
 Dahran, participe de los eventos de la guerra.

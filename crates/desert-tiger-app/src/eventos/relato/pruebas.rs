@@ -59,6 +59,10 @@ fn recorrer(c: &crate::ContenidoValidado, m: &mut Mundo, texto: &str, elige: &st
             .unwrap()
         {
             Parada::Fin | Parada::Esperar(..) => return dicho,
+            Parada::Combatir(p) => {
+                dicho.push(format!("combate: {p:?}"));
+                b.pelear(&mut e, true).unwrap();
+            }
             Parada::Mostrar {
                 momentos, opciones, ..
             } => {
@@ -74,6 +78,33 @@ fn recorrer(c: &crate::ContenidoValidado, m: &mut Mundo, texto: &str, elige: &st
     panic!("no termina")
 }
 
+#[test]
+fn un_combate_con_los_que_estan_y_errores_claros() {
+    let (c, mut m) = base();
+    let texto = |cuando: &str, contra: &str| {
+        format!(
+            "# Prueba\n\nCuando: {cuando}\nProtagonista: el jugador\n\n== Uno ==\nHola.\n\nCombate: contra {contra}\nAliados: Nadin, Idris y 4 guardias\nSe gana -> Dos\nSe pierde: Perdiste.\n-> Fin\n\n== Dos ==\nGanaste.\n-> Fin\n"
+        )
+    };
+    let disponible = "el jugador puede elegir qué hacer";
+    // Idris está en Nuris, y Zahrim también está lejos: no hay contra quién.
+    let dicho = recorrer(&c, &mut m, &texto(disponible, "Zahrim y 3 soldados"), "");
+    assert_eq!(dicho, ["Hola.", "Ganaste."]);
+    let zarabad = c.claves().lugar_por_clave("zarabad").unwrap();
+    m.trasladar(m.actor_jugador(), zarabad).unwrap();
+    let dicho = recorrer(&c, &mut m, &texto(disponible, "Zahrim y 3 soldados"), "");
+    assert!(dicho[1].starts_with("combate") && dicho[1].contains("soldados: 3"));
+    assert!(dicho[1].contains("guardias: 4") && dicho[2] == "Ganaste.");
+    for (cuando, contra, dice) in [
+        (disponible, "Zarim y 3 soldados", "Zahrim"),
+        (disponible, "3 soldados", "falta quién manda"),
+        (disponible, "Zahrim y 30 soldados", "de 1 a 10"),
+        ("viaja entre dos lugares", "Zahrim", "en medio de otra cosa"),
+    ] {
+        let e = leer(&c, &texto(cuando, contra)).unwrap_err();
+        assert!(e.contains(dice), "{e}");
+    }
+}
 #[test]
 fn la_logica_completa_condiciones_contadores_repeticion_y_reuso() {
     let (c, mut m) = base();
@@ -336,6 +367,7 @@ fn vivir(c: &crate::ContenidoValidado, m: &mut Mundo, k: &str, dados: Vec<usize>
                     .1;
             }
             Parada::Mostrar { momentos, .. } => dicho.extend(momentos.into_iter().map(|m| m.texto)),
+            Parada::Combatir(_) => b.pelear(&mut e, true).unwrap(),
         }
     }
     panic!("no termina")

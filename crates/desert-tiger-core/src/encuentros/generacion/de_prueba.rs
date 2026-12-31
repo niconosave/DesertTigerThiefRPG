@@ -514,6 +514,7 @@ impl CombateDePrueba {
             ambiente: BTreeSet::new(),
             receta,
             hora: mision::HORA_DE_LLEGADA,
+            batalla: false,
         };
         let mut e = Encuentro::construir(&pedido, azar, None)?;
         self.ubicar(&mut e, vacia, azar)?;

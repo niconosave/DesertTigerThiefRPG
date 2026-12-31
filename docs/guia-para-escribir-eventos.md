@@ -133,6 +133,33 @@ líneas van una debajo de la otra, sin correr.
 **Esperar.** `-> Un año, después de 7 meses` sigue en esa escena cuando pase ese
 tiempo. Mientras tanto el juego continúa. Sirven días, semanas, meses y años.
 
+## Un combate
+
+El evento lleva al tablero y sigue según quién gana:
+
+```
+Combate: contra Dahran y 8 soldados
+Aliados: Idris, Qasim y 6 guardias
+Se gana -> La última hora de Miraz
+Se pierde -> El muelle perdido
+```
+
+- El primero que se nombra es el que manda. Si cae, o si no queda nadie de su lado,
+  se gana.
+- Se pierde si cae todo el grupo del jugador, si se retira, o si no tiene por dónde
+  escapar.
+- `Aliados:` es opcional. Al grupo del jugador no hace falta nombrarlo.
+- Solo pelean los que están en ese lugar, vivos, libres y en pie. Si no hay nadie
+  contra quien pelear, se gana.
+- Los soldados y los guardias no tienen nombre: hasta 10 de cada lado.
+- Lo que pasa en el tablero queda en el mundo: heridos, muertos y presos. Pelear acá
+  no es un crimen para quien gobierna.
+- Si no le pasa al jugador, se define a suerte, sin mostrarse.
+- No sirve en un evento que ocurre en medio de un viaje, ni al empezar una acción.
+
+Hay uno entero en
+[la defensa de Nuris](../content/base/events/guerra/la_defensa_de_nuris.evento).
+
 ## Cuando no le pasa al jugador
 
 El evento ocurre igual, sin mostrarse.
@@ -181,8 +208,8 @@ aceptan «no».
 
 Sin nadie adelante:
 
-- `ya pasó La venta`, `pasaron 14 días desde La venta` (días, semanas, meses,
-  años). Vale para escenas de otros archivos; si hay dos con el mismo nombre,
+- `ya pasó La venta`, `todavía no pasó La venta`,
+  `pasaron 14 días desde La venta` (días, semanas, meses, años). Vale para escenas de otros archivos; si hay dos con el mismo nombre,
   `Bloque / La venta`.
 - `es antes del 3 de marzo de 2025`, `es después del 3 de marzo de 2025`.
 - `anotado que mintió`, `sospecha es 3 o más`, `sospecha es 2 o menos`.

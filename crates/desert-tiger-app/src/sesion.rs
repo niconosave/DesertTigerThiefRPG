@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod apertura_pruebas;
 mod ataque;
+mod batalla;
 mod encuadre;
 mod espera;
 mod eventos_partida;
@@ -392,6 +393,8 @@ pub struct Partida {
     cierre: Option<IdCierre>,
     eventos: crate::eventos::coordinador::Coordinador,
     continuacion_evento: Option<eventos_partida::Continuacion>,
+    /// Hubo una batalla dentro de un evento y falta mirar lo que dejó.
+    hubo_batalla: bool,
     acampada: Option<acciones::Acampada>,
     mundo: Mundo,
     mapa: EstadoMapa,
@@ -476,6 +479,7 @@ impl Partida {
             ataque: None,
             eventos: Default::default(),
             continuacion_evento: None,
+            hubo_batalla: false,
             acampada: None,
             mundo,
             mapa,

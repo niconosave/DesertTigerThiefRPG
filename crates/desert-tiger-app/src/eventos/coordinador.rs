@@ -1,7 +1,7 @@
 use super::{
     contenido::{Catalogo, Control, Definicion, Modo, Observacion, Paso},
     lua::{Respuesta, TipoPrograma},
-    relato::{Bloque, Cuando, Estado, Memoria, Parada},
+    relato::{Bloque, Cuando, Estado, Memoria, Parada, Pelea},
 };
 use crate::contenido::CatalogoClaves;
 use desert_tiger_core::acciones::intervenciones::{ClasePunto, ContextoIntervencion};
@@ -62,6 +62,8 @@ pub struct Coordinador {
     /// que está abierto.
     memoria: Memoria,
     relato: Option<Estado>,
+    /// El combate que el relato espera.
+    pelea: Option<Pelea>,
     /// Los que se repiten, una sola vez por momento.
     repetidos: BTreeSet<String>,
     /// Si en este momento ya se miró quién cayó herido o preso.
@@ -70,7 +72,12 @@ pub struct Coordinador {
 pub enum Salida {
     Pendiente,
     Vista(Box<VistaEvento>),
-    Fin { omitir: bool, interrumpir: bool },
+    /// El evento sigue con `combate_terminado`.
+    Combate(Pelea),
+    Fin {
+        omitir: bool,
+        interrumpir: bool,
+    },
 }
 fn observar(e: &Definicion, m: &Mundo, c: &CatalogoClaves) -> bool {
     match &e.observacion {
@@ -327,6 +334,19 @@ impl Coordinador {
     pub fn desenlace(&self) -> Option<&super::relato::Desenlace> {
         self.memoria.desenlace.as_ref()
     }
+    /// El combate que esperaba el evento abierto ya se definió.
+    pub fn combate_terminado(&mut self, gano: bool, cat: &Catalogo) -> Result<(), String> {
+        self.pelea
+            .take()
+            .ok_or("ningún evento esperaba un combate")?;
+        let (k, _) = self.activo.as_ref().ok_or("evento ausente")?;
+        let bloque = cat
+            .eventos
+            .get(k)
+            .and_then(|e| e.relato.as_ref())
+            .ok_or("evento ausente")?;
+        bloque.pelear(self.relato.as_mut().ok_or("relato ausente")?, gano)
+    }
     pub fn conducir(
         &mut self,
         mundo: &mut Mundo,
@@ -471,6 +491,10 @@ impl Coordinador {
                 });
                 self.relato = Some(estado);
             }
+            Parada::Combatir(pelea) => {
+                self.pelea = Some(pelea);
+                self.relato = Some(estado);
+            }
             Parada::Esperar(..) | Parada::Fin => {
                 if let Parada::Esperar(n, unidad) = parada {
                     self.memoria
@@ -503,6 +527,9 @@ impl Coordinador {
     ) -> Result<Option<Salida>, String> {
         if let Some(v) = &self.vista {
             return Ok(Some(Salida::Vista(Box::new(v.clone()))));
+        }
+        if let Some(p) = &self.pelea {
+            return Ok(Some(Salida::Combate(p.clone())));
         }
         let ctx = self.contexto.as_ref().ok_or("sin punto narrativo")?;
         if self.activo.is_none() && self.memoria.desenlace.is_some() {

@@ -184,7 +184,7 @@ pub(super) fn cautivo(m: &Mundo, a: IdActor) -> bool {
         .any(|r| r.tipo() == TipoRelacion::PrisioneroDe && r.origen() == ExtremoRelacion::Actor(a))
 }
 /// El jugador y los integrantes vivos del grupo, en ese orden.
-fn grupo_de_ataque(m: &Mundo) -> Vec<IdActor> {
+pub(super) fn grupo_de_ataque(m: &Mundo) -> Vec<IdActor> {
     std::iter::once(m.actor_jugador())
         .chain(m.grupo().integrantes().iter().copied())
         .filter(|&id| {
@@ -503,6 +503,21 @@ pub(super) fn vista(a: &AtaqueActivo, c: &ContenidoValidado, mundo: &Mundo) -> V
             format!(
                 "El grupo busca alcanzar a {quien}, soltar sus ataduras y sacarlo del lugar. Los guardias intentarán impedirlo."
             )
+        }
+    } else if m.batalla.is_some() {
+        let jefe = nombre(m.fichas[m.indice_objetivo().unwrap()].identidad);
+        match m.desenlace {
+            Some(Desenlace::Exito) => {
+                format!("Los hombres de {jefe} dejan de pelear. El campo es de ustedes.")
+            }
+            Some(Desenlace::Retirada) => {
+                format!("El grupo abandona la batalla. El campo queda para {jefe}.")
+            }
+            Some(_) => format!("Ya no queda nadie en pie de su lado. {jefe} ganó la batalla."),
+            None if m.retirandose() => {
+                "El grupo intenta salir de la batalla con sus compañeros.".into()
+            }
+            None => format!("Los dos bandos pelean en las calles. Enfrente manda {jefe}."),
         }
     } else if let Some(fin) = m.desenlace {
         match fin {
@@ -1048,7 +1063,9 @@ impl Partida {
     pub(super) fn publicar_frontera_encuentro(&mut self) -> Result<bool, String> {
         // Los combates de prueba no tienen relato; durante la viñeta, la
         // frontera espera a que termine (contrato 21, §2).
-        if self.serie.is_some() || self.vineta.is_some() {
+        // Una batalla ocurre adentro de un evento, que ya está abierto.
+        let batalla = self.ataque.as_ref().is_some_and(|a| a.motor.batalla.is_some());
+        if self.serie.is_some() || self.vineta.is_some() || batalla {
             return Ok(false);
         }
         let a = self.ataque.as_mut().ok_or("ataque ausente")?;
@@ -1313,6 +1330,12 @@ impl Partida {
             a.motor
                 .validar_conclusion(resultado)
                 .map_err(|_| ErrorIntencion::FaseIncompatible)?;
+            if a.motor.batalla.is_some() {
+                if let Err(e) = self.cerrar_batalla() {
+                    self.fatal(CodigoFatalSesion::EventoNarrativo, e);
+                }
+                return Ok(self.vista());
+            }
             if self.serie.is_some() {
                 self.cerrar_combate_de_prueba();
                 return Ok(self.vista());

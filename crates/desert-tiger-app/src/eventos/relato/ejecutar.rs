@@ -192,7 +192,18 @@ pub(crate) enum Parada {
     },
     /// Sigue cuando pase ese tiempo.
     Esperar(i64, Unidad),
+    /// Pelean, y sigue con `Bloque::pelear`.
+    Combatir(Pelea),
     Fin,
+}
+/// Los que pelean, además del grupo del jugador.
+#[derive(Clone, Debug)]
+pub(crate) struct Pelea {
+    pub jefe: IdActor,
+    pub otros: Vec<IdActor>,
+    pub soldados: u8,
+    pub aliados: Vec<IdActor>,
+    pub guardias: u8,
 }
 pub(super) fn claves_de_escena(bloque: &str, escena: &str) -> [String; 2] {
     let e = normalizar(escena);
@@ -872,6 +883,50 @@ impl Bloque {
                         continue;
                     }
                 }
+                I::Combate(bandos, perder) => {
+                    if !e.momentos.is_empty() {
+                        return Ok(mostrar(e, vec![]));
+                    }
+                    let jugador = mundo.actor_jugador();
+                    let puede = |a: IdActor| {
+                        mundo.ubicacion_actor(a) == Some(mundo.ubicacion_grupo())
+                            && !mundo.preso(a)
+                            && mundo.actor(a).is_some_and(|a| {
+                                !a.caracteristicas()
+                                    .any(|c| matches!(c.como_str(), "muerto" | "incapacitado"))
+                            })
+                    };
+                    let presentes = |quienes: &[Ref]| {
+                        let mut salida = vec![];
+                        for a in quienes.iter().filter_map(|r| mirada.persona(*r)) {
+                            if puede(a) && !salida.contains(&a) {
+                                salida.push(a);
+                            }
+                        }
+                        salida
+                    };
+                    let del_grupo = |a: &IdActor| *a == jugador || mundo.grupo().contiene(*a);
+                    let mut otros = presentes(&bandos.enemigos);
+                    otros.retain(|a| !del_grupo(a));
+                    if !e.visible || !puede(jugador) {
+                        // Se define lejos del jugador.
+                        if tirar(azar, 2)? == 1 {
+                            e.donde = *perder;
+                            continue;
+                        }
+                    } else if !otros.is_empty() {
+                        let jefe = otros.remove(0);
+                        let mut aliados = presentes(&bandos.aliados);
+                        aliados.retain(|a| !del_grupo(a) && *a != jefe && !otros.contains(a));
+                        return Ok(Parada::Combatir(Pelea {
+                            jefe,
+                            otros,
+                            soldados: bandos.soldados,
+                            aliados,
+                            guardias: bandos.guardias,
+                        }));
+                    }
+                }
                 I::Despues(donde, n, unidad) => {
                     if !e.momentos.is_empty() {
                         return Ok(mostrar(e, vec![]));
@@ -976,6 +1031,14 @@ impl Bloque {
             "{}: da vueltas sin mostrar nada ni terminar",
             self.archivo
         ))
+    }
+    /// Terminó el combate en el que estaba.
+    pub fn pelear(&self, e: &mut Estado, gano: bool) -> Result<(), String> {
+        let Some(I::Combate(_, perder)) = self.codigo.get(e.donde) else {
+            return Err("no había ningún combate".into());
+        };
+        e.donde = if gano { e.donde + 1 } else { *perder };
+        Ok(())
     }
     /// El jugador eligió la opción con ese número.
     pub fn elegir(&self, e: &mut Estado, opcion: usize) -> Result<(), String> {

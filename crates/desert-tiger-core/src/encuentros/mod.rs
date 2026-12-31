@@ -28,6 +28,7 @@ use pulso::ResultadoGolpes;
 #[cfg(test)]
 use reglas::mover::{movimientos_permitidos, repartir_destinos};
 mod mundo;
+pub use generacion::Batalla;
 pub use generacion::{
     Ambiente, Asentamiento, EscenarioForzado, Franja, HORA_DE_LLEGADA, Mision, SituacionMision,
     Terreno, TipoEscenario, ambientacion, claves_de_caracteristicas, deducir_tipo,
@@ -1241,6 +1242,10 @@ pub struct Encuentro {
     /// Opción de desarrollo: los golpes no hieren al grupo (un acierto solo
     /// lo hace ceder). Para probar escenarios sin perder cada pelea.
     pub invulnerables: bool,
+    /// Una batalla de un evento: se gana al vencer, sin salir. Dice cuántas de
+    /// las primeras fichas son del grupo del jugador; las demás de su lado son
+    /// aliados.
+    pub batalla: Option<usize>,
     /// Marca de cierre: todos los defensores huyeron.
     pub rival_disperso: bool,
     /// Rutina y estado de cada guardia mientras el grupo se infiltra.

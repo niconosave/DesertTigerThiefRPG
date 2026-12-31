@@ -2,6 +2,7 @@
 //! lo arma y lo valida sin saber qué receta lo hizo (contrato 15).
 mod amueblar;
 pub(crate) mod analisis;
+mod batalla;
 mod colocacion;
 mod de_prueba;
 mod forzado;
@@ -18,6 +19,7 @@ mod vocabulario;
 use super::*;
 use crate::azar::{AzarDerivado, mezclar};
 pub(crate) use amueblar::Uso;
+pub use batalla::Batalla;
 pub use de_prueba::{CombateDePrueba, Inicio, combates_de_prueba, combates_extra_de_prueba};
 pub use forzado::{EscenarioForzado, escenarios_de_desarrollo};
 pub use mision::{
@@ -58,6 +60,9 @@ struct Pedido<'a> {
     receta: Receta,
     /// La hora del encuentro (contrato 15, 4.17).
     hora: u8,
+    /// Los guardias de la ciudad pelean del lado del grupo, y nadie está de
+    /// paso.
+    batalla: bool,
 }
 
 /// La defensa del campamento la elige quien lo manda: si es estratega, hizo
@@ -230,6 +235,7 @@ impl Encuentro {
             ambiente,
             receta,
             hora: situacion.hora,
+            batalla: false,
         };
         let mut azar_lugar = AzarDerivado::nuevo(mezclar(semilla_lugar, tipo.codigo()));
         Self::construir(&pedido, &mut azar_lugar, Some(azar))
@@ -262,6 +268,7 @@ impl Encuentro {
             ambiente: BTreeSet::new(),
             receta,
             hora: mision::HORA_DE_LLEGADA,
+            batalla: false,
         };
         // Con guardias apostados, las pruebas fijas van escondidas, como
         // antes de la preparación (contrato 21, §8.1).
@@ -423,7 +430,7 @@ impl Encuentro {
             plano.echar_llaves();
         }
         let disciplina = pedido.tipo.asentamiento == Asentamiento::Palacio;
-        let fichas = colocacion::fichas(
+        let mut fichas = colocacion::fichas(
             mundo,
             grupo,
             objetivo,
@@ -433,6 +440,12 @@ impl Encuentro {
             disciplina,
             plano.entrada,
         )?;
+        if pedido.batalla {
+            for f in &mut fichas {
+                f.presente = false;
+                f.aliado |= f.de_la_ciudad();
+            }
+        }
         let azar = match azar_ataque {
             Some(azar) => azar,
             None => azar_lugar,
@@ -695,6 +708,7 @@ impl Encuentro {
             sin_progreso: 0,
             bloqueado: false,
             invulnerables: false,
+            batalla: None,
             rival_disperso: false,
             vigias: BTreeMap::new(),
             alarma: false,

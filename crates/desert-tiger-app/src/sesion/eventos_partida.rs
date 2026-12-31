@@ -167,6 +167,7 @@ impl Partida {
                 };
                 Ok(())
             }
+            Salida::Combate(pelea) => self.iniciar_batalla(&pelea),
             Salida::Fin {
                 omitir,
                 interrumpir,
@@ -258,6 +259,13 @@ impl Partida {
                         self.contexto_sesion(ClasePunto::Disponible),
                         Continuacion::Disponible,
                     ),
+                    // Lo que dejó la batalla (heridos, presos, muertos) tiene
+                    // sus propios eventos.
+                    Continuacion::Disponible if std::mem::take(&mut self.hubo_batalla) => self
+                        .abrir_eventos(
+                            self.contexto_sesion(ClasePunto::AccionTerminada),
+                            Continuacion::Disponible,
+                        ),
                     Continuacion::Disponible => self.terminar_cierre(),
                 }
             }

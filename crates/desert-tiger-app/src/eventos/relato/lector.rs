@@ -3,8 +3,8 @@
 use super::frases::{Lengua, fecha, suma, tiempo};
 use super::nombres::{Nombres, normalizar, parecida};
 use super::{
-    Bloque, Busqueda, Clase, Condicion, Cuando, GANAS, Hecho, Instruccion as I, Opcion, Parte,
-    RIESGOS, Ref, Texto,
+    Bandos, Bloque, Busqueda, Clase, Condicion, Cuando, GANAS, Hecho, Instruccion as I, Opcion,
+    Parte, RIESGOS, Ref, Texto,
 };
 use desert_tiger_core::acciones::intervenciones::ClasePunto;
 use std::collections::{BTreeMap, BTreeSet};
@@ -124,6 +124,8 @@ struct Lector<'a> {
     llamadas: BTreeSet<usize>,
     /// Quién elige en las próximas opciones.
     elige: Option<Ref>,
+    /// Si en este momento de la partida puede empezar un combate.
+    combate: bool,
     /// La línea de cada «ya pasó».
     pasadas: Vec<(usize, String)>,
 }
@@ -270,6 +272,9 @@ impl Lector<'_> {
             } else if let Some(riesgo) = campo(&n.texto, "dado") {
                 self.sin_hijos(n)?;
                 sigue = self.dado(linea, riesgo, nodos, &mut i)?;
+            } else if let Some(contra) = campo(&n.texto, "combate") {
+                self.sin_hijos(n)?;
+                sigue = self.combate(linea, contra, nodos, &mut i)?;
             } else if let Some((d, cuanto)) = n
                 .texto
                 .strip_prefix("->")
@@ -350,7 +355,7 @@ impl Lector<'_> {
         Ok(sigue)
     }
     fn parrafo(&self, nodos: &[&Nodo], i: &mut usize, texto: &mut String) -> R<()> {
-        const CLAVES: [&str; 5] = ["se ve", "tabla", "dado", "elige", "dura"];
+        const CLAVES: [&str; 6] = ["se ve", "tabla", "dado", "combate", "elige", "dura"];
         while let Some(o) = nodos.get(*i).filter(|o| {
             !o.aparte
                 && !["->", ">", "*", "- "]
@@ -472,6 +477,16 @@ impl Lector<'_> {
         let (Some(bien), Some(mal)) = (bien, mal) else {
             return Err((linea, "faltan «Sale bien» y «Sale mal»".into()));
         };
+        self.dos_finales(bien, mal, |mal| I::Dado(riesgo, ayuda, complica, mal))
+    }
+    /// Lo que se decide en `instruccion`: si sale bien sigue de largo; si no,
+    /// salta a donde empieza el otro final.
+    fn dos_finales(
+        &mut self,
+        bien: &Nodo,
+        mal: &Nodo,
+        instruccion: impl FnOnce(usize) -> I,
+    ) -> R<bool> {
         fn resto(n: &Nodo) -> &str {
             let r = n.texto.splitn(3, ' ').nth(2).unwrap_or_default();
             r.strip_prefix(':').unwrap_or(r)
@@ -479,23 +494,90 @@ impl Lector<'_> {
         let lugar = self.codigo.len();
         self.codigo.push(I::Fin);
         let mut finales = vec![];
-        for (k, n) in [bien, mal].into_iter().enumerate() {
-            if k == 1 {
-                let aqui = self.codigo.len();
-                self.codigo[lugar] = I::Dado(
-                    riesgo,
-                    std::mem::take(&mut ayuda),
-                    std::mem::take(&mut complica),
-                    aqui,
-                );
-            }
-            if self.resultado(n, resto(n))? {
-                finales.push(self.codigo.len());
-                self.codigo.push(I::Saltar(0));
-            }
+        let final_bien = self.resultado(bien, resto(bien))?;
+        if final_bien {
+            finales.push(self.codigo.len());
+            self.codigo.push(I::Saltar(0));
+        }
+        self.codigo[lugar] = instruccion(self.codigo.len());
+        if self.resultado(mal, resto(mal))? {
+            finales.push(self.codigo.len());
+            self.codigo.push(I::Saltar(0));
         }
         self.cerrar(&finales);
         Ok(!finales.is_empty())
+    }
+    /// «Dahran, Samir y 6 soldados»: los que tienen nombre, y cuántos no.
+    fn bando(&self, linea: usize, s: &str, sin_nombre: [&str; 2]) -> R<(Vec<Ref>, u8)> {
+        let (mut nombres, mut cuantos) = (vec![], 0);
+        let s = s.replace(" y ", ", ");
+        for parte in s.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+            let plano = normalizar(parte);
+            if let Some((n, que)) = plano.split_once(' ')
+                && sin_nombre.contains(&que)
+            {
+                cuantos = if matches!(n, "un" | "una") {
+                    Some(1)
+                } else {
+                    n.parse().ok()
+                }
+                .filter(|n| (1..=10).contains(n))
+                .ok_or((linea, format!("de 1 a 10 {}", sin_nombre[1])))?;
+                continue;
+            }
+            nombres.push(
+                self.lengua
+                    .referencia(&plano)
+                    .map_err(|e| (linea, e))?
+                    .ok_or_else(|| (linea, self.lengua.desconocido(parte)))?,
+            );
+        }
+        if nombres.len() > 5 {
+            return Err((linea, "hasta cinco con nombre de cada lado".into()));
+        }
+        Ok((nombres, cuantos))
+    }
+    /// `Combate: contra Dahran y 6 soldados`, con los aliados y los dos finales
+    /// en las líneas que siguen.
+    fn combate(&mut self, linea: usize, contra: &str, nodos: &[&Nodo], i: &mut usize) -> R<bool> {
+        if !self.combate {
+            return Err((
+                linea,
+                "acá no puede haber un combate: el evento ocurre en medio de otra cosa".into(),
+            ));
+        }
+        let contra = contra.strip_prefix("contra ").ok_or((
+            linea,
+            "se escribe «Combate: contra Dahran y 6 soldados»".to_owned(),
+        ))?;
+        let (enemigos, soldados) = self.bando(linea, contra, ["soldado", "soldados"])?;
+        if enemigos.is_empty() {
+            return Err((linea, "falta quién manda del otro lado, con nombre".into()));
+        }
+        let (mut aliados, mut guardias, mut bien, mut mal) = (vec![], 0, None, None);
+        while let Some(n) = nodos.get(*i) {
+            let plano = normalizar(&n.texto);
+            if let Some(a) = campo(&n.texto, "aliados") {
+                (aliados, guardias) = self.bando(n.linea, a, ["guardia", "guardias"])?;
+            } else if plano.starts_with("se gana") {
+                bien = Some(*n);
+            } else if plano.starts_with("se pierde") {
+                mal = Some(*n);
+            } else {
+                break;
+            }
+            *i += 1;
+        }
+        let (Some(bien), Some(mal)) = (bien, mal) else {
+            return Err((linea, "faltan «Se gana» y «Se pierde»".into()));
+        };
+        let bandos = Bandos {
+            enemigos,
+            soldados,
+            aliados,
+            guardias,
+        };
+        self.dos_finales(bien, mal, |mal| I::Combate(bandos, mal))
     }
     /// «(porque sos ladrón)», «(Nadin)»: sale del primer requisito.
     fn razon(&self, c: &Condicion) -> Option<Texto> {
@@ -743,6 +825,7 @@ fn leer(
         usadas: BTreeSet::new(),
         llamadas: BTreeSet::new(),
         elige: None,
+        combate: false,
         pasadas: vec![],
     };
     // La cabecera.
@@ -837,6 +920,14 @@ fn leer(
             .extend(l.lengua.escenas.drain(..).map(|e| (n.linea, e)));
     }
     let cuando = cuando.ok_or((1, "falta «Cuando: …»".to_owned()))?;
+    // Un viaje o un ataque a medio hacer no se pueden cortar con una batalla.
+    l.combate = match cuando {
+        Cuando::Fecha(_) | Cuando::Hecho(_) => true,
+        Cuando::Punto(p) => matches!(
+            p,
+            ClasePunto::Disponible | ClasePunto::AccionTerminada | ClasePunto::FaseNpcTerminada
+        ),
+    };
     if matches!(cuando, Cuando::Hecho(_)) && !hay_protagonista {
         // A quien le pasó, sea quien sea.
         papeles[0] = Busqueda::Que(super::Filtro {

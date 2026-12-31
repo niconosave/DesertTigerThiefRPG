@@ -1,0 +1,74 @@
+# El héroe de Nuris
+
+// El jugador puede pelear por Nuris mientras dura el sitio. Si gana, Miraz muere y
+// le deja la ciudad: es un final. Si pierde, el sitio sigue como si nada.
+
+Cuando: el jugador puede elegir qué hacer
+Protagonista: el jugador
+Si: ya pasó Los barcos frente a Nuris
+Si: Miraz está vivo y está libre y gobierna Nuris y está en Nuris
+Si: Dahran está vivo y está libre y sirve a Zahrim y está en Nuris
+Si: el jugador está en Nuris y está vivo y está libre y no está incapacitado
+Si: el jugador no está en la Compañía de Dahran
+Si: el jugador no es Miraz y no es Dahran y no es Zahrim
+Si: el jugador no sirve a Zahrim y no es enemigo de Miraz
+
+== El muelle ==
+> anotar en el mundo: supo del sitio
+
+Las calles que bajan al puerto están cortadas con carros. Del otro lado, los
+hombres de Dahran esperan. Los guardias de la ciudad son pocos, y lo saben.
+
+Miraz: Necesito a cualquiera que sepa pelear. No te voy a mentir: no sé si alcanza.
+
+* Pelear por Nuris
+  -> La batalla
+* Esta guerra no es tuya
+  -> Lejos del muelle
+
+== Lejos del muelle ==
+Miraz no insiste. Ya está mirando a otro.
+-> Fin
+
+== La batalla ==
+Los guardias te hacen lugar en la fila.
+
+Combate: contra Dahran y 8 soldados
+Aliados: Idris, Qasim y 6 guardias
+Se gana -> La última hora de Miraz
+Se pierde -> El muelle perdido
+
+== El muelle perdido ==
+- Si: el protagonista está vivo
+  El muelle es de Dahran. Los que quedan en pie corren a encerrarse en el palacio.
+-> Fin
+
+== La última hora de Miraz ==
+> la Compañía de Dahran aparece en Zarabad
+> el protagonista pasa a ser enemigo de Zahrim
+
+Los barcos de Dahran se van. En el muelle gritan tu nombre.
+
+- Si: Zulema está viva y está libre
+  Zulema: Vení. Es Miraz. Lo hirieron en la pelea y no va a pasar de esta noche.
+- Si no:
+  Un guardia te agarra del brazo. A Miraz lo hirieron en la pelea, y no va a pasar
+  de esta noche.
+-> La corona
+
+== La corona ==
+Miraz está acostado en el piso de la sala, porque no llegaron a subirlo. Respira
+mal.
+
+Miraz: No tengo hijos. No tengo a nadie. Nuris estaba perdida y vos viniste igual.
+
+Miraz: Es tuya. Cuidala mejor que yo.
+
+> Dahran mata a Miraz
+> Miraz ya no gobierna Nuris
+> el protagonista gobierna Nuris
+> el jugador gana
+
+Afuera todavía festejan. Alguien trae la corona, la limpia con la manga y te la
+da.
+-> Fin

@@ -201,8 +201,11 @@ impl Lengua<'_> {
         let error = match self.simple(&s, sujeto) {
             // «ya pasó La venta y Nadin es ladrón»: la escena termina antes, si
             // lo que sigue se entiende solo.
-            Ok(Some(Condicion::YaPaso(_) | Condicion::Pasaron(..)))
-                if self.sigue_otra(&s, sujeto) =>
+            Ok(Some(c))
+                if match &c {
+                    Condicion::No(c) => matches!(**c, Condicion::YaPaso(_)),
+                    c => matches!(c, Condicion::YaPaso(_) | Condicion::Pasaron(..)),
+                } && self.sigue_otra(&s, sujeto) =>
             {
                 self.escenas.truncate(escenas);
                 None
@@ -279,6 +282,12 @@ impl Lengua<'_> {
         }
     }
     fn simple(&mut self, s: &str, heredado: Option<Ref>) -> R<Option<Condicion>> {
+        if let Some(e) = tras(s, "todavia no paso") {
+            self.escenas.push(e.to_owned());
+            return Ok(Some(Condicion::No(Box::new(Condicion::YaPaso(
+                e.to_owned(),
+            )))));
+        }
         if let Some(e) = tras(s, "ya paso") {
             self.escenas.push(e.to_owned());
             return Ok(Some(Condicion::YaPaso(e.to_owned())));

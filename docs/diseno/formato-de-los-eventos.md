@@ -700,3 +700,11 @@ A los 4 años lo encuentra Nadin, si está vivo y libre. No es la madre, como de
 
 **Todavía no:** las marcas no cambian el combate, solo sirven para los eventos. Y
 faltan los eventos genéricos de §20.5.
+
+## 22. Un combate dentro de un evento (2026-12-30)
+
+Pedido del usuario: un evento que provoca un combate, suma aliados al grupo y sigue
+según el resultado. Se escribe con `Combate:`, `Aliados:`, `Se gana` y `Se pierde`;
+el detalle está en la [guía](../guia-para-escribir-eventos.md). El evento queda
+abierto mientras se pelea, y no pasa el tiempo. Cuando termina, los heridos, los
+presos y los muertos que dejó tienen sus eventos de siempre.

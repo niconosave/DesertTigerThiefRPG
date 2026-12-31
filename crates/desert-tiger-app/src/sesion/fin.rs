@@ -7,9 +7,10 @@ impl Partida {
     /// jugador y nadie sigue su historia.
     pub(super) fn terminar_partida(&mut self) {
         let jugador = self.mundo.actor_jugador();
-        let murio = self.mundo.actor(jugador).is_some_and(|a| {
-            a.caracteristicas().any(|c| c.como_str() == "muerto")
-        });
+        let murio = self
+            .mundo
+            .actor(jugador)
+            .is_some_and(|a| a.caracteristicas().any(|c| c.como_str() == "muerto"));
         let (titulo, gana) = match self.eventos.desenlace() {
             Some(d) if d.gana || !murio => (d.titulo.clone(), d.gana),
             _ => (
@@ -99,6 +100,15 @@ impl Partida {
                         otros.push(otro);
                     }
                 }
+            }
+        }
+        // Y los que gobernaban cuando empezó, aunque no los haya conocido.
+        for r in inicial.iter().flat_map(|m| m.relaciones()) {
+            if let (T::Gobierna, E::Actor(a)) = (r.tipo(), r.extremos().0)
+                && !suyos.contains(&a)
+                && !otros.contains(&a)
+            {
+                otros.push(a);
             }
         }
         lineas.extend(otros.into_iter().map(|a| self.destino_de(a)));

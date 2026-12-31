@@ -744,3 +744,18 @@ Diseño «fichas que valen», §3.3. Un elemento se escribe
 `ctx:ahora().dia_absoluto` expone el ordinal del calendario, comenzando en cero
 el 1 de enero del año 1. Sirve para plazos relativos entre fechas reales, sin
 contar meses artificialmente ni incrementar contadores por cada consulta.
+
+### Combates dentro de un evento (2026-12-30)
+
+- `Combate:` hace que el coordinador devuelva `Salida::Combate(Pelea)`. La sesión
+  arma el tablero con `Encuentro::batalla` y conserva la continuación. Al cerrar el
+  tablero, `Coordinador::combate_terminado` dice si se ganó y el evento sigue.
+- `Encuentro::batalla` guarda cuántas de las primeras fichas son del grupo del
+  jugador. Arranca en combate abierto, sin gobernante ofendido. Los guardias de la
+  ciudad pelean del lado del grupo.
+- Durante la batalla no se publican los momentos del encuentro
+  (`encuentro.momento` y los demás), porque ya hay un evento abierto.
+- Al terminar la cadena de eventos se abre una vez más `accion.terminada`, para que
+  la batalla tenga sus consecuencias.
+- La lectura rechaza un combate en los momentos de un viaje, del comienzo de una
+  acción o de acampar.

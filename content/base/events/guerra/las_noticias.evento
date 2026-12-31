@@ -22,6 +22,10 @@ Si: el jugador está en un lugar civilizado y está libre y está vivo
 
   Cuentan que Zahrim tenía un traidor en su propia casa: Sahmun, el consejero.
   Ahora está preso.
+- Si: ya pasó Los barcos frente a Nuris y todavía no pasó El asalto a Nuris y no anotado que supo del sitio
+  > anotar en el mundo: supo del sitio
+
+  Los barcos de Dahran sitian Nuris. Miraz busca a cualquiera que sepa pelear.
 - Si: ya pasó El asalto a Nuris y no anotado que supo de Nuris
   > anotar en el mundo: supo de Nuris
 

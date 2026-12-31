@@ -194,6 +194,27 @@ impl Encuentro {
         capturas
     }
     pub(super) fn evaluar_conclusion(&mut self) -> Result<(), ErrorEncuentro> {
+        if self.batalla_ganada() && self.fichas.iter().any(|f| f.aliado && f.sigue_en_pie()) {
+            // El campo es suyo: nadie queda atrás, ni los caídos.
+            for f in self.fichas.iter_mut().filter(|f| f.aliado && !f.muerto()) {
+                f.salio = true;
+                f.derribado = false;
+                f.transportado_por = None;
+            }
+            self.evacuados.clear();
+        }
+        // Cayó todo el grupo del jugador, o quiso irse y no tiene por dónde: los
+        // que quedan se rinden.
+        if let Some(propios) = self.batalla
+            && !self.batalla_ganada()
+            && (!self.fichas[..propios].iter().any(|f| f.sigue_en_pie())
+                || (self.bloqueado && self.retirandose()))
+        {
+            for f in self.fichas.iter_mut().filter(|f| f.aliado && f.sigue_en_pie()) {
+                f.golpes = f.golpes.max(2);
+                f.derribado = false;
+            }
+        }
         // Un derribado cuenta como todavía en pie a estos efectos: se levanta
         // al quedar libre su casilla, así que no termina el encuentro.
         let libres = self.fichas.iter().any(|f| f.aliado && f.sigue_en_pie());
@@ -236,7 +257,7 @@ impl Encuentro {
         let logro = if self.rescate || self.botin.is_some() {
             self.extraccion_fuera()
         } else {
-            self.objetivo_muerto()
+            self.objetivo_muerto() || self.batalla_ganada()
         };
         let causa = if salieron {
             if logro {
@@ -408,7 +429,7 @@ impl Encuentro {
         let logro = if self.rescate || self.botin.is_some() {
             self.extraccion_fuera()
         } else {
-            self.objetivo_muerto()
+            self.objetivo_muerto() || self.batalla_ganada()
         };
         let valida = match r.causa {
             CausaFin::SalidaResuelta => salieron && logro,
