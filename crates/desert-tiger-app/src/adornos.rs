@@ -247,8 +247,9 @@ impl CatalogoAdornos {
 }
 
 /// Lee un dibujo del editor. Con ancho impar se apoya en el carácter del
-/// medio de la fila de abajo; con ancho par, en su primera columna (para
-/// dibujos de una o dos casillas exactas, sin sobrar de un lado).
+/// medio de la fila de abajo; con ancho par, sus dos glifos centrales caen
+/// en las dos columnas de la casilla del adorno, así el dibujo queda
+/// centrado sobre ella y crece de a dos (una casilla son dos columnas).
 fn leer_dibujo(ruta: &Path) -> Result<DibujoAdorno, String> {
     let error = |e: &dyn std::fmt::Display| format!("{}: {e}", ruta.display());
     let texto = std::fs::read_to_string(ruta).map_err(|e| error(&e))?;
@@ -273,11 +274,7 @@ fn leer_dibujo(ruta: &Path) -> Result<DibujoAdorno, String> {
     }
     Ok(DibujoAdorno {
         filas,
-        ancla: if lienzo.ancho % 2 == 1 {
-            lienzo.ancho / 2
-        } else {
-            0
-        },
+        ancla: lienzo.ancho / 2,
     })
 }
 
