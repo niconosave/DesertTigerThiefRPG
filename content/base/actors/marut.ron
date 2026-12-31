@@ -8,6 +8,83 @@
         (tipo: EsclavoDe, destino: Actor("zahrim")),
         (tipo: Conoce, destino: Lugar("zarabad")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#8a5a3c",fondo:None),
+            '$': (frente:"#6a4028",fondo:Some("#948e84")),
+            '%': (frente:"#8a5a3c",fondo:Some("#6a4028")),
+            '&': (frente:"#948e84",fondo:None),
+            '(': (frente:"#6a4028",fondo:Some("#8a5a3c")),
+            ')': (frente:"#8a5a3c",fondo:Some("#948e84")),
+            '*': (frente:"#6a4028",fondo:None),
+            '+': (frente:"#000000",fondo:Some("#000000")),
+            ',': (frente:"#c8c8b8",fondo:Some("#000000")),
+            '-': (frente:"#c4beb0",fondo:None),
+            '.': (frente:"#c4beb0",fondo:Some("#e4e0d4")),
+            '/': (frente:"#c4beb0",fondo:Some("#948e84")),
+            '0': (frente:"#e4e0d4",fondo:Some("#c4beb0")),
+            '1': (frente:"#a8966e",fondo:None),
+            '2': (frente:"#8c7c5c",fondo:None),
+            '3': (frente:"#948e84",fondo:Some("#8c7c5c")),
+            '4': (frente:"#c4beb0",fondo:Some("#8c7c5c")),
+            '5': (frente:"#a8966e",fondo:Some("#8c7c5c")),
+            '6': (frente:"#8c7c5c",fondo:Some("#a8966e")),
+            '7': (frente:"#8a5a3c",fondo:Some("#6e6046")),
+            '8': (frente:"#6e6046",fondo:None),
+            '9': (frente:"#8c7c5c",fondo:Some("#6e6046")),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+                        
+        ▄█████▄         
+       ▀██▀█▀██         
+       █▀███▀▀▀         
+       ██████o█▄        
+       ▀█▀██▀▀██        
+        ██▀██▀██▄       
+         █▀▀█▀▀██       
+     ▄██▄▄▀▀█▀█▀▄██▄    
+    ████▀▀█▀▀▀██▀████   
+    █▀▀▀██▀█▀█████▀▀█   
+    █▀██▀██▀███████▀█   
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!#######!!!!!!!!!
+!!!!!!!$##%#%##!!!!!!!!!
+!!!!!!!&(###))#!!!!!!!!!
+!!!!!!!&#*##+,##!!!!!!!!
+!!!!!!!&&%##))##!!!!!!!!
+!!!!!!!!&-.--.---!!!!!!!
+!!!!!!!!!-/0-.0--!!!!!!!
+!!!!!###123/-0-41###!!!!
+!!!!##*#5623/0-25#*##!!!
+!!!!#%(722623-228#(%#!!!
+!!!!#(#8922522288##(#!!!
+"#),
+        ),
+        // Dónde puede ir el equipo; las letras se explican en guardia_qasim.ron.
+        partes_del_cuerpo: Some(r#"
+.......RRREE............
+......RRR.EE............
+.....RRRAAAAAA..........
+.......AAAAAAAA.........
+.......AAAAAAAVV........
+......NNOOOOCCCC........
+....TTNNOOOMCCCC........
+....TTNNOOOMMCCC........
+....TTNNMMMMCCCC........
+.........PPUUUPP........
+....DDDDDPPUUUPPPIII....
+...DDDDDDPPPUUPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+"#),
+    )),
     politica: Ninguna,
 )

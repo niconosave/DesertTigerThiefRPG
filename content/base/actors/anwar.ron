@@ -9,6 +9,97 @@
         (tipo: EnemigoDe, destino: Actor("dahran")),
         (tipo: Conoce, destino: Lugar("nuris")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#e0a030",fondo:None),
+            '$': (frente:"#b87020",fondo:None),
+            '%': (frente:"#e0a030",fondo:Some("#b87020")),
+            '&': (frente:"#b87020",fondo:Some("#e0a030")),
+            '(': (frente:"#201010",fondo:None),
+            ')': (frente:"#d0602c",fondo:Some("#201010")),
+            '*': (frente:"#201010",fondo:Some("#d0602c")),
+            '+': (frente:"#b87020",fondo:Some("#201010")),
+            ',': (frente:"#d0602c",fondo:None),
+            '-': (frente:"#f0dcc8",fondo:None),
+            '.': (frente:"#b89c94",fondo:None),
+            '/': (frente:"#000000",fondo:Some("#000000")),
+            '0': (frente:"#f6d668",fondo:Some("#000000")),
+            '1': (frente:"#902020",fondo:None),
+            '2': (frente:"#e0a030",fondo:Some("#201010")),
+            '3': (frente:"#e06050",fondo:None),
+            '4': (frente:"#201010",fondo:Some("#605a52")),
+            '5': (frente:"#201010",fondo:Some("#8a8478")),
+            '6': (frente:"#d0602c",fondo:Some("#605a52")),
+            '7': (frente:"#605a52",fondo:None),
+            '8': (frente:"#605a52",fondo:Some("#8a8478")),
+            '9': (frente:"#8a8478",fondo:Some("#605a52")),
+            ':': (frente:"#8a8478",fondo:None),
+            ';': (frente:"#8a8478",fondo:Some("#d0602c")),
+            '<': (frente:"#8a8478",fondo:Some("#45403a")),
+            '=': (frente:"#d0602c",fondo:Some("#8a8478")),
+            '>': (frente:"#45403a",fondo:Some("#201010")),
+            '?': (frente:"#605a52",fondo:Some("#16305a")),
+            '@': (frente:"#24467c",fondo:None),
+            'A': (frente:"#45403a",fondo:Some("#24467c")),
+            'B': (frente:"#605a52",fondo:Some("#24467c")),
+            'C': (frente:"#45403a",fondo:Some("#16305a")),
+            'D': (frente:"#605a52",fondo:Some("#201010")),
+            'E': (frente:"#16305a",fondo:None),
+            'F': (frente:"#f0c050",fondo:None),
+            'G': (frente:"#f0c050",fondo:Some("#24467c")),
+        },
+        base: (
+            arte: r#"
+      ▄██▄██▄▄          
+     █▀▀█▀▀█▀▀█▀        
+    █▀▀██▀█▀▀▀▀▀▀       
+    ▀▀█▀▀▀▀▀█           
+   ▀▀▀ ████████▄▄       
+   ▀██████████)████     
+    ▀▀█████████████     
+     ▀▀█████████▀▀      
+     ▄██▀▀▀▀████        
+  ▄▀▀█▀▀████▀█████▄▄    
+ ▀▀▀██▀█▀▀▀▀▀█▀██▀▀▀█▄  
+▄██▀▀██▀▀▀▀▀▀████▀▀███  
+██████████████████████  
+█████▀▀▀▀▀▀▀▀▀▀▀▀█████  
+"#,
+            estilos: Some(r#"
+!!!!!!###$##$#!!!!!!!!!!
+!!!!!#%&#%&#%&#%!!!!!!!!
+!!!!#%&#$%#&%%&%#!!!!!!!
+!!!!&%$$()*+(!!!!!!!!!!!
+!!!%&%!((,(,--,,,!!!!!!!
+!!!%$#((,(,.(/01,,(!!!!!
+!!!!&%$,(,(...(.--.!!!!!
+!!!!!$2(3,,(((....!!!!!!
+!!!!!$334556,...!!!!!!!!
+!!789:89:,,,;:7::7:7!!!!
+!98<:7<:89==8:<7:<89::!!
+,,,>?@@AB<<BA@@@@CD,,,!!
+,,,(E@@@@FF@@@@@@E(,,,!!
+,,,(EGGGGGGGGGGGGE(,,,!!
+"#),
+        ),
+        // Dónde puede ir el equipo; las letras se explican en guardia_qasim.ron.
+        partes_del_cuerpo: Some(r#"
+.......RRREE............
+......RRR.EE............
+.....RRRAAAAAA..........
+.......AAAAAAA..........
+......NNAAAAAAVVVVV.....
+......NNOOOOOCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNMMMMMCCCCCC.....
+.........PPUUUPP........
+....DDDDDPPUUUPPPIII....
+...DDDDDDPPPUUPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+"#),
+    )),
     politica: Ninguna,
 )

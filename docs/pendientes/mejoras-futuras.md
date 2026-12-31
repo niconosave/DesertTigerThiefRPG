@@ -264,3 +264,9 @@ Hoy un evento ya cambia las características de un lugar, sus conexiones y su
 comercio, y las rutas se calculan de nuevo. Falta poder crear y borrar lugares y
 personas, y cambiar el dibujo del mapa. Detalle:
 [fichas que valen](../diseno/fichas-que-valen.md), §9.
+
+## Fondos de escena dibujados (2026-12-31)
+
+Hoy los fondos de los eventos son un color liso, negro, o el mar en una fila. El usuario
+quiere más adelante fondos con dibujos, y algunos hechos por código. Se agregan en
+`fondos.rs` de la terminal y en `decorado.rs` de la aplicación.

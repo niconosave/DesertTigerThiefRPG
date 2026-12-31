@@ -7,6 +7,91 @@
     relaciones: [
         (tipo: Sirviente, destino: Actor("hermano_del_rey")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#16302e",fondo:None),
+            '$': (frente:"#24504a",fondo:None),
+            '%': (frente:"#16302e",fondo:Some("#24504a")),
+            '&': (frente:"#24504a",fondo:Some("#16302e")),
+            '(': (frente:"#16302e",fondo:Some("#3f8a5a")),
+            ')': (frente:"#3f8a5a",fondo:Some("#16302e")),
+            '*': (frente:"#16302e",fondo:Some("#7fa8a0")),
+            '+': (frente:"#3f8a5a",fondo:None),
+            ',': (frente:"#000000",fondo:Some("#000000")),
+            '-': (frente:"#e8fff4",fondo:Some("#000000")),
+            '.': (frente:"#7fa8a0",fondo:None),
+            '/': (frente:"#557c7a",fondo:None),
+            '0': (frente:"#7fa8a0",fondo:Some("#557c7a")),
+            '1': (frente:"#557c7a",fondo:Some("#7fa8a0")),
+            '2': (frente:"#7fa8a0",fondo:Some("#38565a")),
+            '3': (frente:"#3f8a5a",fondo:Some("#2a6442")),
+            '4': (frente:"#1a222c",fondo:None),
+            '5': (frente:"#1a222c",fondo:Some("#2a3440")),
+            '6': (frente:"#16302e",fondo:Some("#2a3440")),
+            '7': (frente:"#2a3440",fondo:None),
+            '8': (frente:"#2a6442",fondo:None),
+            '9': (frente:"#2a3440",fondo:Some("#3f8a5a")),
+            ':': (frente:"#557c7a",fondo:Some("#2a3440")),
+            ';': (frente:"#7fa8a0",fondo:Some("#2a3440")),
+            '<': (frente:"#46566a",fondo:None),
+            '=': (frente:"#2a3440",fondo:Some("#2a6442")),
+            '>': (frente:"#2a6442",fondo:Some("#2a3440")),
+            '?': (frente:"#3f8a5a",fondo:Some("#2a3440")),
+            '@': (frente:"#2a3440",fondo:Some("#7fa8a0")),
+            'A': (frente:"#2a3440",fondo:Some("#1a222c")),
+        },
+        base: (
+            arte: r#"
+                        
+                        
+         ▄▄▄▄▄▄         
+      ▄▀█▀▀██▀▀██▄      
+      █▀▀██▀▀█▀▀▀▀      
+     █▀▀█████o███▀      
+     ▀█▀███▀█▀███▀      
+     █▀▀██▀▀▀██▀▀▀      
+     ▀▀█████▀▀██▀       
+      ▀▀▀█▀ ████        
+    ▄▀▀██▀▀█▀▀▀███▀▄    
+   ▀███▀▀██▀▀▀██████▀   
+   ▀▀█▀▀██████████▀▀▀   
+   ▀▀██▀█▀▀█▀████ ▀▀    
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!#$##$#!!!!!!!!!
+!!!!!!#%#&%##&%##$!!!!!!
+!!!!!!#%&##()#%*&%!!!!!!
+!!!!!#%&##+#,-...%!!!!!!
+!!!!!%#&#+#&/0...*!!!!!!
+!!!!!#&%+#&%1/.22.!!!!!!
+!!!!!&%#+#$.10...!!!!!!!
+!!!!!!%&3##!//..!!!!!!!!
+!!!!45678&97:0;77754!!!!
+!!!57<7=>77??977<7775!!!
+!!!0@4=>774777+747@0/!!!
+!!!0147775A777874!10!!!!
+"#),
+        ),
+        // Dónde puede ir el equipo; las letras se explican en guardia_qasim.ron.
+        partes_del_cuerpo: Some(r#"
+.......RRREE............
+......RRR.EE............
+.....RRRAAAAAA..........
+.......AAAAAAAA.........
+.......AAAAAAAVV........
+......NNOOOOCCCC........
+....TTNNOOOMCCCC........
+....TTNNOOOMMCCC........
+....TTNNMMMMCCCC........
+.........PPUUUPP........
+....DDDDDPPUUUPPPIII....
+...DDDDDDPPPUUPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+"#),
+    )),
     politica: Ninguna,
 )

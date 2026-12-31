@@ -8,6 +8,79 @@
         (tipo: Sirviente, destino: Actor("dahran")),
         (tipo: Conoce, destino: Lugar("zarabad")),
     ],
-    retrato: None,
+    retrato: Some((
+        paleta: {
+            '!': (frente:"#b6b8b8",fondo:None),
+            '#': (frente:"#4a96b0",fondo:None),
+            '$': (frente:"#4a96b0",fondo:Some("#2f6f8a")),
+            '%': (frente:"#2f6f8a",fondo:None),
+            '&': (frente:"#4a96b0",fondo:Some("#1f4c60")),
+            '(': (frente:"#2f6f8a",fondo:Some("#1f4c60")),
+            ')': (frente:"#1f4c60",fondo:None),
+            '*': (frente:"#2a1a14",fondo:None),
+            '+': (frente:"#e8963a",fondo:None),
+            ',': (frente:"#ffffff",fondo:None),
+            '-': (frente:"#d2cbc2",fondo:None),
+            '.': (frente:"#000000",fondo:Some("#000000")),
+            '/': (frente:"#f6d668",fondo:Some("#000000")),
+            '0': (frente:"#c8504a",fondo:None),
+            '1': (frente:"#f08878",fondo:None),
+            '2': (frente:"#e0b84a",fondo:None),
+            '3': (frente:"#3a6ea0",fondo:None),
+            '4': (frente:"#e8e2d2",fondo:Some("#3a6ea0")),
+            '5': (frente:"#e0b84a",fondo:Some("#3a6ea0")),
+        },
+        base: (
+            arte: r#"
+                        
+          ▄▄            
+      ▄▄██▀▀▀▀▄▄        
+     ▀▀▀▀▀▀▀▀▀▀▀▀▄▄     
+       ████████▄▄       
+      ████████)████     
+      █████████████     
+      ██████████▀▀      
+      ██████████        
+        ▄▄████▄▄        
+     ▄▀▀▀▀▀██▀▀▀▀▀▄     
+    ▀▀▀▀▀▀▀█▀▀▀▀▀▀▀▀    
+    ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀    
+    ██▀▀▀▀▀▀▀▀▀▀▀▀██    
+"#,
+            estilos: Some(r#"
+!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!##!!!!!!!!!!!!
+!!!!!!####$$$$%%!!!!!!!!
+!!!!!&&(((((((((())!!!!!
+!!!!!!!**+*+,,+++!!!!!!!
+!!!!!!**+*+-*./0++*!!!!!
+!!!!!!*+*+*---*-,,-!!!!!
+!!!!!!**1++***----!!!!!!
+!!!!!!11***++---!!!!!!!!
+!!!!!!!!22++++22!!!!!!!!
+!!!!!34444522544443!!!!!
+!!!!4444444244444444!!!!
+!!!!4444444444444444!!!!
+!!!!++444444444444++!!!!
+"#),
+        ),
+        // Dónde puede ir el equipo; las letras se explican en guardia_qasim.ron.
+        partes_del_cuerpo: Some(r#"
+.......RRREE............
+......RRR.EE............
+.....RRRAAAAAA..........
+.......AAAAAAA..........
+......NNAAAAAAVVVVV.....
+......NNOOOOOCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNOOOMMCCCCCC.....
+....TTNNMMMMMCCCCCC.....
+.........PPUUUPP........
+....DDDDDPPUUUPPPIII....
+...DDDDDDPPPUUPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+...DDDDDDPPPPPPPPIIII...
+"#),
+    )),
     politica: Ninguna,
 )
